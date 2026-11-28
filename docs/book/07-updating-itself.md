@@ -14,6 +14,8 @@ The Pi never installs an image just because it downloaded one. `arch/arm64/updat
 
 The signature is ECDSA over the image, under the name `os.image`. No app name can contain a dot, so no signed app can ever pass as a signed kernel.
 
+Two keys may sign a kernel. One is the app key, which lives on Joshua's Mac and also signs the apps in the store. The other is the release key: GitHub's release job holds it as a secret and signs each new `kernel8.img` the moment it is built, so an update needs no step on the Mac. The release key is trusted for the kernel only. `appsig_os_ok` takes either key; `appsig_ok`, the check every app goes through, takes the app key alone, so the release job can ship the system but never an app.
+
 **Listing 7-1:** The gate in `arch/arm64/update.c` (abridged)
 
 ```c
@@ -21,7 +23,7 @@ int st = get(UPDATE_DL, latest, "kernel8.img", &img, &il);
 ...
 st = get(UPDATE_DL, latest, "kernel8.sig", &sig, &sl);
 if (st != 200 || !sig || sl > SIG_MAX
-    || !appsig_ok("os.image", 8, img, il, (const unsigned char *)sig, sl)) {
+    || !appsig_os_ok(img, il, (const unsigned char *)sig, sl)) {
     fail(...);   /* nothing is written unless it is signed */
     uart_puts("update: refused\n");
     heap_release(mark);
