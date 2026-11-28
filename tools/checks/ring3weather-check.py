@@ -10,7 +10,7 @@ WEATHER.TXT for the app; with no NIC the file says "offline", so the window
 must show the honest offline face over labelled sample data. The check:
 
   1. asserts the launch, SYS_WINDOW_OPEN, the app's "wxwin=offline sample"
-     and the seven sample forecast days, and that the window is the cream
+     and the seven sample forecast days, and that the window is the blue sky (13.27.7, the Pi's)
      Weather surface;
      1c. proves from framebuffer pixels (not serial) that every section of the
      2.10.0 window drew, at the geometry the sample data implies: the hero's sun
@@ -25,7 +25,7 @@ must show the honest offline face over labelled sample data. The check:
      and shows the offline face again;
      Also crops the big temperature and the location label and asserts the
      type is antialiased: real intermediate colours along glyph edges, many
-     distinct levels between the ink and the cream, not just two colours
+     distinct levels between the ink and the sky, not just two colours
      (ring-3 text comes from user/libjt/text.c);
   3. closes on Esc with a clean exit 0 and a released window, and asserts
      the desktop is back (Mail opens).
@@ -121,7 +121,7 @@ try:
     time.sleep(0.5)
     bg = pixel(VIEW_X + 5, VIEW_Y + 5)
     print(f"surface pixel: {bg}")
-    if not near(bg, (0xF5, 0xF0, 0xEB), 6): fails.append(f"the window is not Weather's cream surface (got {bg})")
+    if not near(bg, (0x3D, 0x7F, 0xD6), 6): fails.append(f"the window is not Weather's blue sky, the Pi's (got {bg})")
 
     # 1b. antialiased type: temperature (display face) and a label (body face)
     img = frame()
@@ -132,8 +132,8 @@ try:
         for yy in range(y0 * SCALE, y1 * SCALE):
             for xx in range(x0 * SCALE, x1 * SCALE):
                 p = img.getpixel((xx, yy))
-                if near(p, (0xF5, 0xF0, 0xEB), 4): continue
-                if near(p, (0x40, 0x34, 0x39), 4) or near(p, (0x64, 0x50, 0x57), 4): ink += 1
+                if near(p, (0x3D, 0x7F, 0xD6), 4): continue
+                if near(p, (0xFF, 0xFF, 0xFF), 4) or near(p, (0xE6, 0xEF, 0xFB), 4): ink += 1
                 else: mid += 1; levels.add(lum(p) // 6)
         return ink, mid, len(levels)
     for name, box in (("temperature", (VIEW_X, VIEW_Y + 70, VIEW_X + 260, VIEW_Y + 140)),
@@ -149,7 +149,8 @@ try:
     # h202 (rows 24 tall from y+30), details title y222 then two rows of three tiles 41 tall from y244.
     # Colours are user/weather.c's: ACCENT sun and bars, CLOUD, CARD tiles, SEL the picked day's pill,
     # TRACK and MID the hourly scroll bar. Sample data (offline) is fixed, so so is every number below.
-    ACCENT, CLOUD, CARD, SEL, TRACK, MID = (0xB5, 0x50, 0x2C), (0xB9, 0xAE, 0xA6), (0xEC, 0xE5, 0xDC), (0xE1, 0xD6, 0xC9), (0xD9, 0xCD, 0xBF), (0x64, 0x50, 0x57)
+    # 13.27.7: the Pi's palette (user/weather_pi.c), so the PC, the web demo and the Pi draw the same blue sky and yellow sun
+    ACCENT, CLOUD, CARD, SEL, TRACK, MID = (0xFF, 0xC9, 0x3C), (0xEE, 0xF3, 0xFA), (0x56, 0x8F, 0xDD), (0x6E, 0x9F, 0xE4), (0x2F, 0x6B, 0xBE), (0xE6, 0xEF, 0xFB)
     img = frame()
     def vp(vx, vy, im=None): return pixel(VIEW_X + vx, VIEW_Y + vy, im or img)
     def run(vy, lo_x, hi_x, col, im=None, tol=10):
@@ -187,13 +188,13 @@ try:
     keys("tab")
     if not wait_serial("wxsec=details day=0 hoff=0", 5): fails.append("Tab did not move focus to the details section")
     time.sleep(0.4); img_d = frame()
-    if not ring(img_d, 385, 270): fails.append("no terracotta focus ring round the details tiles after Tab")
+    if not ring(img_d, 385, 270): fails.append("no yellow focus ring round the details tiles after Tab")
     keys("up")
     if not wait_serial("wxsec=week day=0 hoff=0", 5): fails.append("Up from details did not return to the week")
     keys("down"); keys("down")
     if not wait_serial("wxsec=week day=2 hoff=0", 5): fails.append("Down in the week did not pick the third day")
     time.sleep(0.4); img_w = frame()
-    if not ring(img_w, 385, 100): fails.append("no terracotta focus ring round the 7-day card")
+    if not ring(img_w, 385, 100): fails.append("no yellow focus ring round the 7-day card")
     if not (near(vp(394, 12 + 30 + 2 * 24 + 4, img_w), SEL) and near(vp(394, 12 + 30 + 4, img_w), CARD)):
         fails.append("the picked-day pill did not move to the third row")
     if changed(img, img_w, (386, 244, 784, 334)) < 60: fails.append("the details tiles did not change when another day was picked")
@@ -203,7 +204,7 @@ try:
     keys("right"); keys("right")
     if not wait_serial("wxsec=hourly day=2 hoff=2", 5): fails.append("Right in the hourly strip did not scroll it")
     time.sleep(0.4); img_h = frame()
-    if not ring(img_h, 19, 250): fails.append("no terracotta focus ring round the hourly card")
+    if not ring(img_h, 19, 250): fails.append("no yellow focus ring round the hourly card")
     # the thumb is 82 px of the 328 px track: it started at x32 and now starts at 32 + 246 * 2 / 18 = 59
     if not (near(vp(36, 321, img_h), TRACK) and near(vp(75, 321, img_h), MID)): fails.append("the hourly scroll thumb did not move")
     if changed(img, img_h, (20, 205, 100, 225)) < 20: fails.append("the hourly strip did not scroll (Now still first)")

@@ -1719,7 +1719,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 - `JT_KEEP_TMP=1` keeps it for debugging.
 - `tools/checks/tmp-paths-check.py` fails any new fixed `/tmp/jt-*` path.
 
-### The suite (410 checks)
+### The suite (411 checks)
 
 | What it proves | File | Mode |
 |---|---|---|
@@ -1990,6 +1990,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 | Landing hero: a real portrait before any click (pixels, undistorted), default boot opens Samantha's face, Esc reaches the desktop, ?desktop opts out, phone and tablet hold; fails if the poster is removed | `tools/checks/hero-poster-check.mjs` | retry |
 | Landing hero: Click or Tap to boot lifts the poster onto her face well before the 60 s fallback, even after the serial log is trimmed | `tools/checks/landing-poster-click-check.mjs` | once |
 | Landing page never overflows horizontally at phone widths | `tools/checks/mobile-overflow-check.mjs` | once |
+| Landing hero (13.27.7, back in CI): the H1 keeps 4.5:1 in light mode, the chart ticks too, the eyebrow never changes height, and the tour never rewrites the H1 | `tools/checks/hero-contrast-check.mjs` | once |
 | Landing opens on screenshots, the live demo is at ?demo | `tools/checks/landing-shots-hero-check.mjs` | once |
 | Landing: benchmark labels clear, one app count, See the desktop link styled, sections visible on load | `tools/checks/landing-layout-check.mjs` | once |
 | Portfolio voice: on by default, mute button top right, remembered across a reload, absent outside portfolio | `tools/checks/portfolio-mute-check.mjs` | once |

@@ -29,6 +29,26 @@ Usage: python3 tools/landing-shots.py [--record] [--clips] [name ...]   (from an
 import json, os, socket, subprocess, sys, threading, time
 from PIL import Image
 
+_wx_port = None
+def wx_server():
+    """The Weather checks' canned Open-Meteo reply and a Langley location, on 127.0.0.1 (the guest's 10.0.2.2)."""
+    global _wx_port
+    if _wx_port: return _wx_port
+    import http.server
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "checks"))
+    import wxfixture
+    geo, wx = b'{"status":"success","country":"Canada","city":"Langley","lat":49.0983,"lon":-122.6498}', wxfixture.reply()
+    class H(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *a): pass
+        def do_GET(self):
+            body = geo if self.path.startswith("/json/") else wx
+            self.send_response(200); self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(body)))
+            self.end_headers(); self.wfile.write(body)
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H); srv.daemon_threads = True
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    _wx_port = srv.server_address[1]
+    return _wx_port
+
 REPO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 os.chdir(REPO)
 LOG = "/tmp/jt-landingshots-serial.log"; DUMP = "/tmp/jt-landingshots.raw"
@@ -83,6 +103,12 @@ def shoot(name):
     net = [] if fleet else ["-net", "nic,model=rtl8139", "-net", "user"]
     boot = ["-append", "open=" + FLEET[name][0]] if fleet else []
     if name == "desktop-apps": boot = ["-append", "walltheme=photo"]   # 13.22.0: the hero on the Pi's painting (the PC's picture wall since then), like the Pi clips
+    if name in ("desktop-apps", "weather"):
+        # 13.27.7: Weather reads a canned forecast (tools/checks/wxfixture.py, the Weather checks' own) from a server on this
+        # host, not the live API through QEMU's NAT: a shot taken offline, or while Open-Meteo 503s, showed "Request failed"
+        # on the landing page. The same reply every run, so the tile only changes when the app does.
+        port = wx_server()
+        boot = ["-append", " ".join(([boot[1]] if boot else []) + ["wxhost=10.0.2.2:%d" % port])]
     q = subprocess.Popen(["qemu-system-i386", "-kernel", "kernel.elf", "-display", "none", "-vga", "std",
                           "-qmp", f"tcp:127.0.0.1:{PORT},server,nowait", "-serial", "file:" + LOG] + net + boot + [
                           "-rtc", "base=2026-10-03T12:00:00,clock=vm"],   # pinned clock: the Calendar tile is the same on every run
@@ -203,7 +229,7 @@ def shoot(name):
         elif name == "terminal":
             for line in ("uptime", "mem", "ls"): type_text(line); key("ret"); time.sleep(0.6)
         elif name == "weather":
-            # Real fetch through QEMU's NAT; the free forecast API sometimes 503s, so retry until serial says ok.
+            # The canned forecast (wx_server, 13.27.7); retry until serial says ok.
             for _ in range(8):
                 if "wxstate=ok" in serial(): break
                 time.sleep(4); key("r")
