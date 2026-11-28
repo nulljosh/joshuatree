@@ -132,7 +132,7 @@ pre:hover .copy, .copy:focus-visible { opacity: 1; }
   .print-only { display: inline; }
   nav.print-only { display: block; }
   .book { max-width: none; padding: 0; }
-  .cover { height: 7in; display: flex; flex-direction: column; border: 0; padding: 0; break-after: page; overflow: hidden; }
+  .cover { height: 7in; display: flex; flex-direction: column; border: 0; padding: 0; break-after: page; }
   .layout, .book { display: block !important; }
   .contents { break-before: page; }
   .contents .label { break-inside: avoid; line-height: 1.25; padding-top: 2pt; }
