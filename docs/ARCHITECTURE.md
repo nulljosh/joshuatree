@@ -176,6 +176,7 @@ Each layer only leans on the ones above it on this page, so it reads top to bott
 | `tools/wifi-fw.sh` | Fetches the three CYW43455 firmware files (`brcmfmac43455-sdio.bin`, `.txt`, `.clm_blob`) plus the licence `copyright` into. |
 | `tools/mkapp.sh` | The app SDK (6.52.0): one C file into `NAME.APP` for `JT/APPS/` on the card. |
 | `arch/arm64/update.c`, `tools/update-sign.sh` | Self-update with a fallback kernel (9.3.0). |
+| `arch/arm64/release_key.h`, `tools/release-key.sh`, `tools/release-sign.sh` | CI-signed updates (13.27.6): the release job signs each `kernel8.img` with CI's own key, so a Pi updates with no step on the Mac. `appsig_os_ok` takes it for the kernel image only; `appsig_ok` (apps) never does. `release-key.sh` makes the key once on the Mac and sets the `JT_RELEASE_KEY` secret; `release-sign.sh` refuses a key the header does not hold. All zero means no CI key yet. |
 | `arch/arm64/store.c`, `tools/store-add.sh`, `store/` | The app store (6.55.0). |
 | `tools/plankapp.sh`, `user/pklibc/`, `store/slide.pk`, `store/code.pk` | Plank programs as apps (6.57.0). |
 | `ask.c`'s `app_build`, `relay.py`'s `build_app` | Samantha writes apps (6.59.0). |
@@ -566,7 +567,7 @@ None of this is kernel code. It builds and runs on the Mac.
 - `fuzz_parsers.c` covers HTTP, HTML and JSON. `kmalloc_host.c` is the one heap call `drivers/fat.c` makes, as malloc, for every host build of it.
 - `fuzz_decoders.c` covers PNG and JPEG.
 - `fuzz_browser.c` (6.48.2) covers `arch/arm64/browser.c`'s `to_text` (tags, entities, `<style>` rules, forms, then `fill` and `open` on every field) and `take_cookies`.
-- `fuzz_appsig.c` (6.54.0) covers `arch/arm64/appsig.c` with the vendored BearSSL built for the host: a throwaway key signs an image through `tools/signapp.sh`, then every cut and mutation of the.
+- `fuzz_appsig.c` (6.54.0) covers `arch/arm64/appsig.c` with the vendored BearSSL built for the host: a throwaway key signs an image through `tools/signapp.sh`, then every cut and mutation of the signature is refused. Since 13.27.6 it also proves the kernel image passes `appsig_os_ok` under the app key and CI's release key (signed through `tools/release-sign.sh`), never under a third key, that the release key never passes `appsig_ok`, and that an all-zero release key trusts nothing.
 - `fuzz_uimg.c` (6.51.0) covers `arch/arm64/uimg.h`'s `uimg_ok`, the app image check, and applies every relocation it passes into a buffer of the image's own size; `tools/checks/uimg-fuzz-check.sh` runs it.
 - `fuzz_dns.c` (6.48.5) covers `drivers/dns.h`'s `dns_answer`, the DNS reply reader `drivers/net.c` calls in both kernels; `tools/checks/dns-fuzz-check.sh` runs it.
 - `fuzz_wifi.c` (6.48.4) covers `arch/arm64/wifi_proto.h`'s `escan_walk` (scan results, chosen by any access point in range), `sdpcm_parse` and `bcdc_reply`, with every short scan-entry length and a.
@@ -1497,7 +1498,7 @@ The Claude app section of GUIDE.md has the full list.
 
 10.0 is gated on an audit against this model: what is new since the 2026-10-08 network review, read against what an account, the card and the network may and may not be trusted with. Every surface below takes input from outside the kernel.
 
-- **Self-update (9.3.0, `update.c`).** The image and its signature come over HTTPS from GitHub (host name and chain checked as for any page), and nothing touches the card until `appsig_ok` passes.
+- **Self-update (9.3.0, `update.c`).** The image and its signature come over HTTPS from GitHub (host name and chain checked as for any page), and nothing touches the card until `appsig_os_ok` passes (the app key's signature, or since 13.27.6 CI's release key's, which no app check takes).
 - **Languages (9.2.0).** `utf8_next` stops at the first byte that is not a continuation, so it never reads past a string's end.
 - **USB touch (9.0.0, `hid_layout`).** A report descriptor is the device's to write.
 - **The screen reader (9.1.0).** It speaks the dock's names through the relay's `/api/tts`, with the same token and escaping as Samantha's own answers.
@@ -1906,7 +1907,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 | Wi-Fi scan result and frame parser fuzz (ASan/UBSan; 6.48.4) | `tools/checks/wifi-fuzz-check.sh` | once |
 | DNS reply reader fuzz, both kernels (ASan/UBSan; 6.48.5) | `tools/checks/dns-fuzz-check.sh` | once |
 | App image check fuzz (ASan/UBSan, truncation+mutation, relocations applied; 6.51.0) | `tools/checks/uimg-fuzz-check.sh` | once |
-| App signature check fuzz with the vendored BearSSL (ASan/UBSan; a throwaway key through tools/signapp.sh; cuts, mutations, a flipped image byte, another name; 6.54.0) and every store app in landing/apps signed by the shipped key (6.55.0) | `tools/checks/appsig-fuzz-check.sh` | once |
+| App signature check fuzz with the vendored BearSSL (ASan/UBSan; a throwaway key through tools/signapp.sh; cuts, mutations, a flipped image byte, another name; 6.54.0) and every store app in landing/apps signed by the shipped key (6.55.0); the kernel image under CI's release key through tools/release-sign.sh passes appsig_os_ok, never appsig_ok, and an all-zero release key trusts nothing (13.27.6) | `tools/checks/appsig-fuzz-check.sh` | once |
 | HTTP/JSON/FAT16 parser fuzz (ASan/UBSan, truncation+mutation+nasties) | `tools/checks/parser-fuzz-check.sh` | once |
 | Text-input bounds: json.c maxlen 0/1/truncation + auth const-time compare (ASan/UBSan) | `tools/checks/input-bounds-check.sh` | once |
 | Password hashing, host harness: PBKDF2-HMAC-SHA256 vectors (RFC 7914, RFC 6070 for SHA-256), legacy record upgrade, USERS.TXT parse | `tools/checks/auth-check.sh` | once |
@@ -2062,7 +2063,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 | Spawn and wait (8.4.0): a card app spawns kids with words and waits for each exit status, two at once in the other order, a fault reported as -1, -ENOENT for no such app and -ECHILD for a stranger's pid, every kid's line in the Terminal before the parent's summary (skips where the tools are missing) | `tools/checks/arm64-spawn-check.py` | retry |
 | Sockets (8.5.0): a card app connects to a TCP server on the host, writes a line and reads the server's capitalised answer through fd 100, a write after close is -EBADF, a dead port is -ECONNREFUSED and a bad name -EHOSTUNREACH (skips where the tools are missing) | `tools/checks/arm64-sock-check.py` | retry |
 | The desktop comes first (8.6.0): a single-threaded card app that computes for seconds without yielding is cut off at least ten times, finishes with the right sum, and `sched` says no app held the core longer than 60 ms in a turn (skips where the tools are missing) | `tools/checks/arm64-sched-check.py` | retry |
-| Self-update (9.3.0): with a throwaway key and a stub release, update opens Software Update, a bad signature stages nothing, a good one stages KERNEL8.NEW, TRYBOOT.TXT and UPDATE.VER, the old kernel drops an update that never started and a kernel built as the new version commits it after 20 s (skips where the tools are missing) | `tools/checks/arm64-update-check.py` | retry |
+| Self-update (9.3.0): with throwaway keys and a stub release signed as release.yml signs it (tools/release-sign.sh, CI's key, 13.27.6), update opens Software Update, a bad signature stages nothing, a good one stages KERNEL8.NEW, TRYBOOT.TXT and UPDATE.VER, the old kernel drops an update that never started and a kernel built as the new version commits it after 20 s (skips where the tools are missing) | `tools/checks/arm64-update-check.py` | retry |
 | Languages (9.2.0): every word of twelve rows has a glyph and is read as characters, Settings' Language page draws all twelve names, Español is kept on the card across a reboot and the screen reader speaks Spanish, then Japanese (skips where the tools are missing) | `tools/checks/arm64-lang-check.py` | retry |
 | Screen reader (9.1.0): Cmd+F5 turns it on, three quick arrows along the dock give three caption lines and only the resting one is spoken, and `reader off` in the Terminal stops it (skips where the tools are missing) | `tools/checks/arm64-reader-check.py` | retry |
 | Touch screens (9.0.0): on QEMU virt a usb-tablet on qemu-xhci is read from its report descriptor as an absolute pointer, and taps open the Terminal and Samantha's tiles they land on (skips where the tools are missing) | `tools/checks/arm64-touch-check.py` | retry |

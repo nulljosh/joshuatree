@@ -2,7 +2,9 @@
 """9.3.0, self-update with a fallback kernel (arch/arm64/update.c): signed or not at all, staged beside the kernel that
 works, kept only once the new one has run.
 
-A throwaway key (tools/signapp.sh --new-key) is built in as APP_KEY, and update points at a stub release on the host
+A throwaway key (tools/signapp.sh --new-key) is built in as APP_KEY, and since 13.27.6 a throwaway CI release key
+(tools/release-key.sh --local) as RELEASE_KEY; every signature here is made by tools/release-sign.sh, the script release.yml
+runs, so a release CI signs is one a Pi installs. Update points at a stub release on the host
 (UPDATE_BASE and UPDATE_DL=http://10.0.2.2:PORT/rel/) serving version.txt (99.0.0 and a line on what is new), then
 99.0.0/kernel8.img (a made-up image) and 99.0.0/kernel8.sig, the tag's own files. The card is tools/checks/sdcard.py's, with CONFIG.TXT and a KERNEL8.IMG at its root.
 Boot 1 (this tree's version): a release older than it is never offered, nor one whose kernel8.sig is not up yet; `update` says 99.0.0 is out and opens Software Update, whose Update and Restart button is
@@ -14,7 +16,7 @@ KERNEL8.IMG stays.
 Boot 3 (built as 99.0.0, the files staged again): it says it started from KERNEL8.NEW, and after running 20 s KERNEL8.IMG
 is the new image and the staged files are gone.
 The firmware's tryboot itself (mailbox tag 0x00038064, then TRYBOOT.TXT for one boot) needs the board.
-Discriminating: make appsig_ok return 1 and the bad signature stages (and boot 3a commits the short image); drop `newer` and 9.0.0 is offered; take update_boot out of boot.c and boot 2 keeps the
+Discriminating: call appsig_ok rather than appsig_os_ok in update.c and the good signature is refused; make appsig_os_ok return 1 and the bad signature stages (and boot 3a commits the short image); drop `newer` and 9.0.0 is offered; take update_boot out of boot.c and boot 2 keeps the
 files and boot 3 never commits.
 Skips (exit 0) without clang, ld.lld, qemu-system-aarch64, mtools or openssl.
 Usage: tools/checks/arm64-update-check.py   (from the repo root)
@@ -52,17 +54,18 @@ port = server.server_address[1]
 threading.Thread(target=server.serve_forever, daemon=True).start()
 
 run(root / "tools/signapp.sh", "--new-key", tmp / "key.pem", tmp / "key.h")
+run(root / "tools/release-key.sh", "--local", tmp / "rel.pem", tmp / "rel.h")   # 13.27.6: CI's key, a throwaway one
 NEW = bytes((i * 7 + 3) & 0xFF for i in range(300000)) + b"kernel 99.0.0"
-def sign(data):
-    (tmp / "msg").write_bytes(b"JTAPP1\0os.image\0" + data)
-    run("openssl", "dgst", "-sha256", "-sign", tmp / "key.pem", "-out", tmp / "sig", tmp / "msg")
+def sign(data):   # as release.yml signs a release: tools/release-sign.sh with CI's key, not the app key
+    (tmp / "img").write_bytes(data)
+    run(root / "tools/release-sign.sh", tmp / "img", tmp / "rel.pem", tmp / "rel.h", tmp / "sig")
     return (tmp / "sig").read_bytes()
 GOOD, BAD = sign(NEW), sign(NEW[:-1] + b"!")
 files.update({"/rel/version.txt": b"99.0.0\nA screen reader, twelve languages and safer updates.\n", "/rel/99.0.0/kernel8.img": NEW})
 
 def build(*extra):
     subprocess.run(["make", "-C", str(arch), "clean"], capture_output=True, timeout=60)
-    run("make", "-C", arch, "kernel8.elf", "APP_KEY=%s" % (tmp / "key.h"), "UPDATE_BASE=http://10.0.2.2:%d/rel/" % port, "UPDATE_DL=http://10.0.2.2:%d/rel/" % port, *extra)
+    run("make", "-C", arch, "kernel8.elf", "APP_KEY=%s" % (tmp / "key.h"), "RELEASE_KEY=%s" % (tmp / "rel.h"), "UPDATE_BASE=http://10.0.2.2:%d/rel/" % port, "UPDATE_DL=http://10.0.2.2:%d/rel/" % port, *extra)
     shutil.copy(arch / "kernel8.elf", tmp / ("kernel%s.elf" % (extra[0].split("=")[1] if extra else "")))
     return tmp / ("kernel%s.elf" % (extra[0].split("=")[1] if extra else ""))
 
