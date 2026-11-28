@@ -99,10 +99,12 @@ def figure(caption, src, fig):
     if path.endswith(".svg"):
         body = open(path).read().strip()
     else:
-        from PIL import Image
-        os.makedirs("landing/book/img", exist_ok=True)
         name = os.path.splitext(os.path.basename(path))[0] + ".jpg"
-        im = Image.open(path).convert("RGB"); im.thumbnail((1200, 1200)); im.save(os.path.join("landing/book/img", name), quality=82, optimize=True)
+        out = os.path.join("landing/book/img", name)
+        if not os.path.exists(out):   # made once and committed, so --check (and CI's landing job) needs no Pillow
+            from PIL import Image
+            os.makedirs("landing/book/img", exist_ok=True)
+            im = Image.open(path).convert("RGB"); im.thumbnail((1200, 1200)); im.save(out, quality=82, optimize=True)
         body = f'<img src="img/{name}" alt="{html.escape(caption)}" loading="lazy">'
     return f'<figure class="fig">{body}<figcaption><b>Figure {fig}:</b> {inline(caption)}</figcaption></figure>'
 
