@@ -24,6 +24,14 @@
   <nav class="toc" aria-label="Chapters"><p class="label">Chapters</p><ol>
 <li><a href="#00-preface"><small></small>Preface</a></li>
 <li><a href="#01-first-boot"><small>1</small>Your first boot</a></li>
+<li><a href="#02-power-to-pixel"><small>2</small>From power to pixel</a></li>
+<li><a href="#03-the-desktop"><small>3</small>The desktop</a></li>
+<li><a href="#04-apps"><small>4</small>Apps</a></li>
+<li><a href="#05-the-card"><small>5</small>Files and the card</a></li>
+<li><a href="#06-online"><small>6</small>Online</a></li>
+<li><a href="#07-updating-itself"><small>7</small>Updating itself</a></li>
+<li><a href="#08-samantha"><small>8</small>Samantha</a></li>
+<li><a href="#09-checks"><small>9</small>How it stays working</a></li>
   </ol></nav>
   <main class="book">
     <div class="cover">
@@ -37,6 +45,14 @@
     <nav class="contents print-only" aria-hidden="true"><p class="label">Contents</p><ol>
 <li><a href="#00-preface"><small></small>Preface</a></li>
 <li><a href="#01-first-boot"><small>1</small>Your first boot</a></li>
+<li><a href="#02-power-to-pixel"><small>2</small>From power to pixel</a></li>
+<li><a href="#03-the-desktop"><small>3</small>The desktop</a></li>
+<li><a href="#04-apps"><small>4</small>Apps</a></li>
+<li><a href="#05-the-card"><small>5</small>Files and the card</a></li>
+<li><a href="#06-online"><small>6</small>Online</a></li>
+<li><a href="#07-updating-itself"><small>7</small>Updating itself</a></li>
+<li><a href="#08-samantha"><small>8</small>Samantha</a></li>
+<li><a href="#09-checks"><small>9</small>How it stays working</a></li>
     </ol></nav>
 <section class="chapter" data-src="docs/book/00-preface.md">
 <header class="opener"><div class="plate" style="--img: url(art/park.png)" aria-hidden="true"></div></header>
@@ -75,6 +91,114 @@ brew install lld qemu</code></pre>
 <h2 id="01-first-boot-summary">Summary</h2>
 <p>You built a kernel with one command and booted it twice, once in a virtual PC and once on real hardware. The next chapter follows it through its first second: from the firmware's jump to the first pixel.</p>
 <a class="edit" href="https://github.com/nulljosh/joshuatree/edit/main/docs/book/01-first-boot.md">Edit this page</a>
+</section>
+<section class="chapter" data-src="docs/book/02-power-to-pixel.md">
+<header class="opener"><div class="plate" style="--img: url(art/first-boot.png)" aria-hidden="true"></div><p class="chap-no"><span>Chapter 2</span><b>2</b></p></header>
+<h1 id="02-power-to-pixel">From power to pixel</h1>
+<p>This chapter follows the kernel through its first second, from the firmware's jump to the first pixel on the screen.</p>
+<h2 id="02-power-to-pixel-two-machines-one-desktop">Two machines, one desktop</h2>
+<p>Joshua Tree runs on two kinds of computer. On a PC the firmware loads <code>kernel.elf</code> and jumps into it in 32-bit protected mode; the code under <code>kernel/</code> and <code>drivers/</code> takes it from there. On the Raspberry Pi 4 the GPU's firmware reads <code>kernel8.img</code> from the card's first partition and starts it on an ARM core; that build lives in <code>arch/arm64/</code>, beside its own <code>main.c</code>.</p>
+<p>The two share a lot: the FAT driver, the PNG, JPEG and inflate decoders in <code>drivers/</code>, the fonts and the look. They do not share a boot.</p>
+<h2 id="02-power-to-pixel-the-splash">The splash</h2>
+<p>On the Pi the first thing you see is a grey screen with the tree drawn in one ink. <code>arch/arm64/crash.c</code> draws it, <code>splash_mark</code>, from a 400 pixel coverage map in <code>splash_mark.h</code>. The map ships deflated and is unpacked the first time it is needed, by the same <code>drivers/inflate.c</code> that reads PNG files.</p>
+<aside class="box note"><p class="box-h">Note</p><p>Why compress a picture inside a kernel? Because a Pi updates itself over the network into a buffer of about 4 MB, and every byte of the image counts. Chapter 7 tells that story.</p></aside>
+<h2 id="02-power-to-pixel-the-wallpaper">The wallpaper</h2>
+<p><code>arch/arm64/wall.c</code> paints the desktop's background. The default on the Pi is a painting, Joshua Tree at dusk, kept as 960 by 540 pixels in 256 colours and scaled up to the screen. <code>wall_span</code> works out one row at a time with a fixed-point step, because dragging a window repaints wallpaper every frame and a division per pixel would show.</p>
+<h2 id="02-power-to-pixel-summary">Summary</h2>
+<p>The firmware hands over, the kernel draws a splash, then the wallpaper, then the desktop on top. The next chapter is that desktop.</p>
+<a class="edit" href="https://github.com/nulljosh/joshuatree/edit/main/docs/book/02-power-to-pixel.md">Edit this page</a>
+</section>
+<section class="chapter" data-src="docs/book/03-the-desktop.md">
+<header class="opener"><div class="plate" style="--img: url(art/usb-first-light.png)" aria-hidden="true"></div><p class="chap-no"><span>Chapter 3</span><b>3</b></p></header>
+<h1 id="03-the-desktop">The desktop</h1>
+<p>The desktop is the part of Joshua Tree you touch: the menu bar along the top, the dock along the bottom, and windows in between.</p>
+<h2 id="03-the-desktop-windows">Windows</h2>
+<p>Every window has the same frame: rounded corners, a hairline under the title, the name centred, a red close dot on the left. Drag the title band and the window follows; it clamps to the screen so you can never lose it.</p>
+<h2 id="03-the-desktop-the-dock">The dock</h2>
+<p>The dock holds the apps you use most. Its icons are small paintings, each on a soft rounded tile with one light from the top. They live in <code>art/icons/</code> and are turned into kernel data by <code>tools/gen/gen_icon_art.py</code>. Checks read the real dock on a booted kernel and fail if an icon loses its light or gains a dark outline.</p>
+<h2 id="03-the-desktop-finding-things">Finding things</h2>
+<p>Press Cmd and Space for Spotlight. Type a few letters and press Return to open an app. The Apps tile opens Launchpad, a grid of everything installed; Escape or a click outside the grid closes it.</p>
+<h2 id="03-the-desktop-summary">Summary</h2>
+<p>The desktop is a handful of rules applied everywhere: one window frame, one light, one dock. Next, the apps that live in those windows.</p>
+<a class="edit" href="https://github.com/nulljosh/joshuatree/edit/main/docs/book/03-the-desktop.md">Edit this page</a>
+</section>
+<section class="chapter" data-src="docs/book/04-apps.md">
+<header class="opener"><div class="plate" style="--img: url(art/usb-keyboard.png)" aria-hidden="true"></div><p class="chap-no"><span>Chapter 4</span><b>4</b></p></header>
+<h1 id="04-apps">Apps</h1>
+<p>An app on Joshua Tree is a small program that runs in user mode, ring 3, with its own window. If it crashes, the kernel ends that app and the desktop keeps going.</p>
+<h2 id="04-apps-where-they-live">Where they live</h2>
+<p>Each app is one C file under <code>user/</code>: Notes, Calculator, Mines, Hamurabi and the rest. They link against <code>user/libjt</code>, a tiny library that draws, reads keys and talks to the kernel through system calls. There is no libc here either.</p>
+<h2 id="04-apps-building-one">Building one</h2>
+<p>The Makefile compiles each app, compresses it and embeds it in the kernel, so a fresh card already has every app. Apps you add later come as signed bundles from the store.</p>
+<h2 id="04-apps-signed-apps">Signed apps</h2>
+<p>A store app comes with a signature, an ECDSA P-256 signature over the app's name and its bytes. <code>arch/arm64/appsig.c</code> checks it with BearSSL before a single byte is written to the card. An app signed as one name will not verify under another.</p>
+<h2 id="04-apps-summary">Summary</h2>
+<p>Apps are ordinary C programs held at arm's length by the kernel. Next, where they keep their files.</p>
+<a class="edit" href="https://github.com/nulljosh/joshuatree/edit/main/docs/book/04-apps.md">Edit this page</a>
+</section>
+<section class="chapter" data-src="docs/book/05-the-card.md">
+<header class="opener"><div class="plate" style="--img: url(art/first-boot-console.png)" aria-hidden="true"></div><p class="chap-no"><span>Chapter 5</span><b>5</b></p></header>
+<h1 id="05-the-card">Files and the card</h1>
+<p>Everything you save on a Pi lands on its micro SD card, in a FAT32 file system any Mac or PC can read.</p>
+<h2 id="05-the-card-fat32">FAT32</h2>
+<p><code>drivers/fat.c</code> reads and writes the card's FAT32 partition: directories, long names, and files that grow cluster by cluster. Notes, Reminders and your settings are files you could open on your Mac.</p>
+<h2 id="05-the-card-accounts">Accounts</h2>
+<p>A card can hold more than one person. Passwords are stored hashed, and a standard user cannot read the files that hold them. Some names are protected outright, because an 8.3 short name can reach the same file as a long one; the kernel compares protected names in that short form.</p>
+<h2 id="05-the-card-summary">Summary</h2>
+<p>The card is plain FAT32, readable anywhere, with the kernel guarding the few files that must stay private. Next, the network.</p>
+<a class="edit" href="https://github.com/nulljosh/joshuatree/edit/main/docs/book/05-the-card.md">Edit this page</a>
+</section>
+<section class="chapter" data-src="docs/book/06-online.md">
+<header class="opener"><div class="plate" style="--img: url(art/park.png)" aria-hidden="true"></div><p class="chap-no"><span>Chapter 6</span><b>6</b></p></header>
+<h1 id="06-online">Online</h1>
+<p>A computer you can trust has to reach the internet without trusting everything on it.</p>
+<h2 id="06-online-wi-fi-and-tls">Wi-Fi and TLS</h2>
+<p>On the Pi the kernel brings up the Wi-Fi chip itself, asks for an address over DHCP and speaks TLS through BearSSL, a small library vendored under <code>third_party/</code>. HTTPS needs the right time to check a certificate, so the Pi sets its clock before it trusts a site.</p>
+<h2 id="06-online-blackcomb">Blackcomb</h2>
+<p>Blackcomb is the browser, <code>arch/arm64/browser.c</code>. It fetches a page into one buffer of up to 4 MB, inflates a gzip body if there is one, and draws text and pictures. That 4 MB ceiling matters well beyond browsing, as the next chapter shows.</p>
+<h2 id="06-online-summary">Summary</h2>
+<p>The Pi joins Wi-Fi, checks certificates and fetches pages with code you can read. Next, how it updates itself.</p>
+<a class="edit" href="https://github.com/nulljosh/joshuatree/edit/main/docs/book/06-online.md">Edit this page</a>
+</section>
+<section class="chapter" data-src="docs/book/07-updating-itself.md">
+<header class="opener"><div class="plate" style="--img: url(art/breadboard.png)" aria-hidden="true"></div><p class="chap-no"><span>Chapter 7</span><b>7</b></p></header>
+<h1 id="07-updating-itself">Updating itself</h1>
+<p>Every change merged to the repository becomes a release on GitHub, and a Pi can install it from Settings or the Terminal.</p>
+<h2 id="07-updating-itself-what-a-release-holds">What a release holds</h2>
+<p>The release job builds the Pi's <code>kernel8.img</code> and attaches it with <code>version.txt</code>, which names the version and one line about it. The Pi's <code>update</code> command reads that first and offers the release only when it is newer than what is running.</p>
+<h2 id="07-updating-itself-trust">Trust</h2>
+<p>The Pi never installs an image just because it downloaded one. <code>arch/arm64/update.c</code> fetches <code>kernel8.img</code> and <code>kernel8.sig</code> from that version's own release and checks the signature before it writes a byte. A wrong signature changes nothing.</p>
+<h2 id="07-updating-itself-trying-it-safely">Trying it safely</h2>
+<p>A new kernel is staged beside the old one, and the Pi restarts into it once with the firmware's try-boot. Only when the new kernel comes up healthy does it become the default; otherwise the next restart is the old kernel again.</p>
+<h2 id="07-updating-itself-when-the-image-got-too-big">When the image got too big</h2>
+<p>In 13.27 the new painted icons and wallpaper pushed <code>kernel8.img</code> past the 4 MB a Pi can fetch, and two releases went out with no Pi kernel at all. The fix stored the two biggest pictures deflated, and a check now builds the image on every pull request and fails if it grows past the limit again.</p>
+<h2 id="07-updating-itself-summary">Summary</h2>
+<p>Updates are fetched, verified, tried once and only then kept. Next, Samantha.</p>
+<a class="edit" href="https://github.com/nulljosh/joshuatree/edit/main/docs/book/07-updating-itself.md">Edit this page</a>
+</section>
+<section class="chapter" data-src="docs/book/08-samantha.md">
+<header class="opener"><div class="plate" style="--img: url(art/first-boot.png)" aria-hidden="true"></div><p class="chap-no"><span>Chapter 8</span><b>8</b></p></header>
+<h1 id="08-samantha">Samantha</h1>
+<p>Samantha is the voice of Joshua Tree: ask her something and she answers.</p>
+<h2 id="08-samantha-the-relay">The relay</h2>
+<p>The Pi does not run a large model itself. It sends your question over TLS to a relay on your Mac, <code>tools/claude-relay/relay.py</code>, which asks Claude and sends the answer back. The Pi finds the relay on the local network by itself.</p>
+<h2 id="08-samantha-actions">Actions</h2>
+<p>Some answers do things. When Samantha replies with an action such as writing a note, <code>arch/arm64/ask.c</code> carries it out on the Pi, and only the actions it knows.</p>
+<h2 id="08-samantha-summary">Summary</h2>
+<p>Samantha is a conversation carried over a small, checked protocol. The last chapter is how all of this is kept working.</p>
+<a class="edit" href="https://github.com/nulljosh/joshuatree/edit/main/docs/book/08-samantha.md">Edit this page</a>
+</section>
+<section class="chapter" data-src="docs/book/09-checks.md">
+<header class="opener"><div class="plate" style="--img: url(art/usb-first-light.png)" aria-hidden="true"></div><p class="chap-no"><span>Chapter 9</span><b>9</b></p></header>
+<h1 id="09-checks">How it stays working</h1>
+<p>Joshua Tree has about four hundred checks, and every pull request runs them before it can merge.</p>
+<h2 id="09-checks-checks-are-programs">Checks are programs</h2>
+<p>Each check is a script under <code>tools/checks/</code>. Most boot a real kernel in QEMU, drive it with keys and clicks through QMP, and read the screen or the serial log. A check that only passes when the code is right is called discriminating: undo the fix and it must fail.</p>
+<h2 id="09-checks-the-suite">The suite</h2>
+<p><code>tools/checks/ci-suite.sh</code> lists every check and the shard it runs on. GitHub runs eleven shards side by side, five for the PC and six for the Pi, so the whole suite finishes in about a quarter of an hour.</p>
+<h2 id="09-checks-summary">Summary</h2>
+<p>Every feature carries a test that would notice if it broke. That is the last idea in this book, and the one that let the rest of it be built.</p>
+<a class="edit" href="https://github.com/nulljosh/joshuatree/edit/main/docs/book/09-checks.md">Edit this page</a>
 </section>
   </main>
 </div>
