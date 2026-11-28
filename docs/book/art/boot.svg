@@ -1,0 +1,30 @@
+<svg viewBox="0 0 680 180" role="img" aria-label="The PC and the Pi boot differently and meet at the same desktop" font-family="Tree Sans, -apple-system, Helvetica, sans-serif" font-size="13">
+<text x="0" y="24" font-size="11" letter-spacing=".08em" fill="currentColor" class="fig-sub">PC</text>
+<rect x="0.0" y="30" width="206.7" height="46" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="103.3" y="50.5" text-anchor="middle" fill="currentColor" font-weight="600">Firmware</text>
+<text x="103.3" y="65.5" text-anchor="middle" fill="currentColor">loads kernel.elf</text>
+<path d="M210.7 53.0H230.7" stroke="currentColor" stroke-width="1.5"/><path d="M226.7 49.0L232.7 53.0L226.7 57.0" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<rect x="236.7" y="30" width="206.7" height="46" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="340.0" y="50.5" text-anchor="middle" fill="currentColor" font-weight="600">kmain</text>
+<text x="340.0" y="65.5" text-anchor="middle" fill="currentColor">kernel/</text>
+<path d="M447.3 53.0H467.3" stroke="currentColor" stroke-width="1.5"/><path d="M463.3 49.0L469.3 53.0L463.3 57.0" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<rect x="473.3" y="30" width="206.7" height="46" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="576.7" y="50.5" text-anchor="middle" fill="currentColor" font-weight="600">Desktop</text>
+<text x="576.7" y="65.5" text-anchor="middle" fill="currentColor">flat blue</text>
+<text x="0" y="104" font-size="11" letter-spacing=".08em" fill="currentColor" class="fig-sub">RASPBERRY PI 4</text>
+<rect x="0.0" y="110" width="147.5" height="46" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="73.8" y="130.5" text-anchor="middle" fill="currentColor" font-weight="600">GPU firmware</text>
+<text x="73.8" y="145.5" text-anchor="middle" fill="currentColor">reads kernel8.img</text>
+<path d="M151.5 133.0H171.5" stroke="currentColor" stroke-width="1.5"/><path d="M167.5 129.0L173.5 133.0L167.5 137.0" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<rect x="177.5" y="110" width="147.5" height="46" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="251.2" y="130.5" text-anchor="middle" fill="currentColor" font-weight="600">Splash</text>
+<text x="251.2" y="145.5" text-anchor="middle" fill="currentColor">crash.c</text>
+<path d="M329.0 133.0H349.0" stroke="currentColor" stroke-width="1.5"/><path d="M345.0 129.0L351.0 133.0L345.0 137.0" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<rect x="355.0" y="110" width="147.5" height="46" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="428.8" y="130.5" text-anchor="middle" fill="currentColor" font-weight="600">Wallpaper</text>
+<text x="428.8" y="145.5" text-anchor="middle" fill="currentColor">wall.c</text>
+<path d="M506.5 133.0H526.5" stroke="currentColor" stroke-width="1.5"/><path d="M522.5 129.0L528.5 133.0L522.5 137.0" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<rect x="532.5" y="110" width="147.5" height="46" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="606.2" y="130.5" text-anchor="middle" fill="currentColor" font-weight="600">Desktop</text>
+<text x="606.2" y="145.5" text-anchor="middle" fill="currentColor">the park</text>
+</svg>
