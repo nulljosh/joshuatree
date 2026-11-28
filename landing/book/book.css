@@ -46,7 +46,7 @@ button { font: inherit; }
 
 .book { max-width: 720px; padding: 48px clamp(16px, 4vw, 48px) 120px; }
 .plate { position: relative; overflow: hidden; background: color-mix(in srgb, var(--accent) 10%, var(--bg)); aspect-ratio: 19 / 7; border-radius: 4px; }
-.plate::before { content: ""; position: absolute; inset: 0; background: var(--text); -webkit-mask: var(--img) center / cover no-repeat; mask: var(--img) center / cover no-repeat; opacity: .82; }
+.plate::before { content: ""; position: absolute; inset: 0; background: var(--img) center / cover no-repeat; }   /* the ink is baked into the image: a CSS mask printed as a black bar in some PDF viewers */
 .cover { padding-bottom: 48px; border-bottom: 1px solid var(--rule); }
 .cover .plate { aspect-ratio: 19 / 10; margin-bottom: 32px; }
 .cover-h { font: 700 clamp(40px, 6vw, 60px)/1.02 var(--font); letter-spacing: -.035em; text-wrap: balance; }
@@ -80,7 +80,8 @@ button { font: inherit; }
 .box.try ol { margin-bottom: 0; }
 
 .fig { margin: 32px 0; padding: 20px; border: 1px solid var(--rule); border-radius: 6px; color: var(--text); }
-.fig svg { display: block; width: 100%; height: auto; }
+.fig svg, .fig img { display: block; width: 100%; height: auto; }
+.fig img { border-radius: 4px; }
 .fig .fig-sub { opacity: .7; }
 .fig .fig-ink { fill: var(--text); }
 .fig .fig-on-ink { fill: var(--bg); }

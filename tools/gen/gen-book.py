@@ -18,7 +18,7 @@ os.chdir(ROOT)
 CHAPTERS = sorted(glob.glob("docs/book/*.md"))
 OUT = "landing/book/index.html"
 PDF = "landing/book/joshua-tree-book.pdf"
-APPENDICES = []   # the user guide joins as Appendix A once its image paths resolve from landing/book
+APPENDICES = [("docs/GUIDE.md", "A", "The user guide")]
 ART = ["park", "pi", "chip", "desktop", "apps", "files", "weather", "terminal", "samantha", "kit"]  # one plate a section, in order: dithered with scanlines; pi and chip are Wikimedia Commons photos (credited in the preface), the rest Joshua Tree's own art and screenshots
 
 KW = r"\b(fn|tool|let|var|if|else|while|for|in|return|break|continue|true|false|and|or|not|struct|enum|match|nil|import|as|try|catch|throw|extern|self)\b"
@@ -92,8 +92,19 @@ def slug(s):
 
 
 def figure(caption, src, fig):
-    svg = open(os.path.join("docs/book", src)).read().strip()
-    return f'<figure class="fig">{svg}<figcaption><b>Figure {fig}:</b> {inline(caption)}</figcaption></figure>'
+    """An SVG is inlined so it takes the page's colours; a photo (the user guide's, Appendix A) is shrunk into landing/book/img."""
+    path = next((p for p in (os.path.join("docs/book", src), os.path.join("docs", src)) if os.path.exists(p)), None)
+    if not path or "breadboard" in src:   # Joshua, 2026-11-28: no breadboard picture in the book
+        return ""
+    if path.endswith(".svg"):
+        body = open(path).read().strip()
+    else:
+        from PIL import Image
+        os.makedirs("landing/book/img", exist_ok=True)
+        name = os.path.splitext(os.path.basename(path))[0] + ".jpg"
+        im = Image.open(path).convert("RGB"); im.thumbnail((1200, 1200)); im.save(os.path.join("landing/book/img", name), quality=82, optimize=True)
+        body = f'<img src="img/{name}" alt="{html.escape(caption)}" loading="lazy">'
+    return f'<figure class="fig">{body}<figcaption><b>Figure {fig}:</b> {inline(caption)}</figcaption></figure>'
 
 
 def table(rows):
@@ -211,7 +222,8 @@ def page():
     for n, (path, letter, name) in enumerate(APPENDICES):
         cid = "appendix-" + letter.lower()
         text = re.sub(r"^# .*", "# " + name, open(path).read(), count=1)
-        title, number, body = render(text, cid, label="Appendix " + letter, plain="plank")
+        text = re.sub(r"^\s*</?details>.*$|^\s*<details><summary>.*$", "", text, flags=re.M)   # a printed book shows it all
+        title, number, body = render(text, cid, label="Appendix " + letter, plain="shell")
         toc.append(f'<li><a href="#{cid}"><small>{letter}</small>{inline(title)}</a></li>')
         parts.append(section(path, number, title, body, n + len(CHAPTERS)))
     version = open("VERSION").read().strip()

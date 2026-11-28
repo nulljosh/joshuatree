@@ -28,7 +28,8 @@ static unsigned take_actions(char *s, unsigned n) {
         if (m == 9 && starts(p, m, "led blink")) kind = ACT_LED;
         else if (m == 6 && starts(p, m, "status")) kind = ACT_STATUS;
         ...
-        if (kind == ACT_UNKNOWN) skip = 0;   /* keep the whole marker, so the log says what was ignored */
+        /* keep the whole marker, so the log says what was ignored */
+        if (kind == ACT_UNKNOWN) skip = 0;
 ```
 
 A line that looks like an action but names nothing the Pi knows is recorded as unknown, logged and ignored. A link to browse must start with `http://` or `https://`. The block is pure, no kernel calls, so `tools/checks/pi-actions-check.py` compiles it on the Mac and feeds it every awkward answer it can think of.

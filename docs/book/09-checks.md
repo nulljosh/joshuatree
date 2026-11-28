@@ -8,10 +8,12 @@ Each check is a script under `tools/checks/`. Most boot a real kernel in QEMU, d
 
 Take the size check from Chapter 7. It builds the real Pi image and fails if it is too big to fetch. When it landed, it was run once with the old, uncompressed wallpaper put back, and it failed, as it should.
 
-**Listing 9-1:** One line of `tools/checks/ci-suite.sh`
+**Listing 9-1:** One line of `tools/checks/ci-suite.sh`, broken here to fit the page
 
 ```shell
-once |5|Pi image size (13.27.3): kernel8.img stays under the 4128768 bytes a Pi's update can fetch ...|python3 ./tools/checks/arm64-image-size-check.py
+once |5|Pi image size (13.27.3): kernel8.img stays under the 4128768
+        bytes a Pi's update can fetch ...
+    |python3 ./tools/checks/arm64-image-size-check.py
 ```
 
 Four fields, separated by bars: whether a flaky failure may be retried once, which shard runs it, what it proves in plain words, and the command. The plain words matter. When a check fails, its description is the first thing anyone reads.

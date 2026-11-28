@@ -47,7 +47,8 @@ On the Pi the first thing you see is a grey screen with the tree drawn in one in
 **Listing 2-2:** Drawing one row of the wallpaper, from `arch/arm64/wall.c`
 
 ```c
-void wall_span(unsigned *dst, int x, int y, int n, int w, int h, int swap) {
+void wall_span(unsigned *dst, int x, int y, int n,
+               int w, int h, int swap) {
     if (!(wall_rgb & WALL_PARK) || !park_ready()) {
         unsigned flat = (wall_rgb & WALL_PARK) ? 0x003B6EA5u : wall_rgb;
         unsigned c = swap ? rb_swap(flat) : flat;
@@ -55,7 +56,8 @@ void wall_span(unsigned *dst, int x, int y, int n, int w, int h, int swap) {
         return;
     }
     ...
-    const unsigned char *row = park_px + (unsigned)y * PARK_H / (unsigned)h * PARK_W;
+    const unsigned char *row = park_px
+                             + (unsigned)y * PARK_H / (unsigned)h * PARK_W;
     const unsigned *pal = lut[swap ? 1 : 0];
     unsigned step = (PARK_W << 16) / (unsigned)w, at = (unsigned)x * step;
     for (int i = 0; i < n; i++, at += step) dst[i] = pal[row[at >> 16]];

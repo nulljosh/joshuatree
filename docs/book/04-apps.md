@@ -59,8 +59,10 @@ int appsig_ok(const char *name, unsigned n, const void *img, unsigned long len,
     br_sha256_update(&h, "", 1);
     br_sha256_update(&h, img, len);
     br_sha256_out(&h, d);
-    br_ec_public_key pk = { BR_EC_secp256r1, (unsigned char *)app_key, sizeof app_key };
-    return br_ecdsa_i31_vrfy_asn1(&br_ec_all_m31, d, sizeof d, &pk, sig, siglen) == 1;
+    br_ec_public_key pk = { BR_EC_secp256r1,
+                            (unsigned char *)app_key, sizeof app_key };
+    return br_ecdsa_i31_vrfy_asn1(&br_ec_all_m31, d, sizeof d,
+                                  &pk, sig, siglen) == 1;
 }
 ```
 
