@@ -49,6 +49,7 @@ button { font: inherit; }
 .plate::before { content: ""; position: absolute; inset: 0; background: var(--img) center / cover no-repeat; }   /* the ink is baked into the image: a CSS mask printed as a black bar in some PDF viewers */
 .cover { padding-bottom: 48px; border-bottom: 1px solid var(--rule); }
 .cover .plate { aspect-ratio: 19 / 10; margin-bottom: 32px; }
+.cover .cover-art::before { background-position: center 78%; }   /* 13.27.5: the cover illustration, its tree and tortoise in frame */
 .cover-h { font: 700 clamp(40px, 6vw, 60px)/1.02 var(--font); letter-spacing: -.035em; text-wrap: balance; }
 .cover-sub { margin-top: 20px; color: var(--text2); max-width: 560px; }
 .cover-by { margin-top: 20px; font: 600 15px var(--font); letter-spacing: .04em; text-transform: uppercase; }
@@ -124,7 +125,7 @@ pre:hover .copy, .copy:focus-visible { opacity: 1; }
 
 /* the PDF: a trade paperback page, light ink whatever the reader's theme */
 @page { size: 7in 9.25in; margin: .8in .7in .85in; @bottom-center { content: counter(page); font: 9pt var(--serif); color: #666; } }
-@page :first { @bottom-center { content: none; } }
+@page :first { margin: 0; @bottom-center { content: none; } }
 @media print {
   :root { --accent: #a33d18; --bg: #fff; --bg2: #f2f2f0; --text: #1a1a1a; --text2: #555; --border: #d8d8d4; --code-bg: #f5f4f0; --try: #f8f0ec;
           --code-k: #a33d18; --code-s: #2f6f3e; --code-c: #8a8a86; --code-t: #24569c; --code-n: #8a4b9a; }
@@ -133,13 +134,17 @@ pre:hover .copy, .copy:focus-visible { opacity: 1; }
   .print-only { display: inline; }
   nav.print-only { display: block; }
   .book { max-width: none; padding: 0; }
-  .cover { height: 7in; display: flex; flex-direction: column; border: 0; padding: 0; break-after: page; }
+  .cover { position: relative; width: 7in; height: 9.25in; display: block; border: 0; padding: .75in .7in 0; break-after: page;
+           background: url(art/cover.jpg) center bottom / cover no-repeat; }
+  .cover .plate { display: none; }
+  .cover .label { color: var(--text); }
+  .cover-by { position: absolute; top: .75in; right: .7in; margin: 0; font-size: 9pt; }   /* clear of the branches */
   .layout, .book { display: block !important; }
   .contents { break-before: page; }
   .contents .label { break-inside: avoid; line-height: 1.25; padding-top: 2pt; }
   .cover .plate { order: 2; margin: auto 0 0; }
-  .cover-h { font-size: 34pt; }
-  .cover-sub { font-size: 11pt; }
+  .cover-h { font-size: 40pt; line-height: 1.02; max-width: 5.4in; }
+  .cover-sub { font-size: 12pt; max-width: 4.8in; color: var(--text); }
   .toc { display: none; }
   .contents { display: block; break-after: page; font: 11pt var(--font); }
   .contents .label { font-size: 20pt; letter-spacing: -.02em; text-transform: none; color: var(--text); margin-bottom: 18pt; font-weight: 700; }
