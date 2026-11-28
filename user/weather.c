@@ -10,7 +10,7 @@
  * (hs start hour, ht temperature, hc code, hp chance of rain, hd is_day) and
  * "d weekday code hi lo rain uv10 sunrise sunset" for each of seven days.
  *
- * 2.10.0 layout (house style: flat, sans serif only, terracotta accent):
+ * 2.10.0 layout (house style: flat, sans serif only; since 13.27.7 the Pi's blue sky and yellow sun):
  *   overview  city, the big temperature, a condition glyph drawn from discs and
  *             capsules, high and low, feels like, humidity, wind
  *   hourly    the next 24 hours as a strip, Left and Right scroll it
@@ -19,7 +19,7 @@
  *   details   sunrise, sunset, UV, chance of rain for the picked day, and
  *             pressure and visibility right now
  * Wide windows use two columns; narrow ones stack the sections and scroll.
- * Tab and the arrow keys move between the three sections (a terracotta ring
+ * Tab and the arrow keys move between the three sections (a yellow ring
  * marks the focused one once a key has been used). R refetches through
  * SYS_REFRESH, Esc exits 0. The window shows one of three honest faces: live,
  * the last good reading (labelled stale), or a labelled sample (every section
@@ -32,17 +32,18 @@
 #include "jtsys.h"
 #include "libjt/text.h"
 
-#define BG     0x00F5F0EB
-#define CARD   0x00ECE5DC
-#define SEL    0x00E1D6C9
-#define TRACK  0x00D9CDBF
-#define TEXT   0x00403439
-#define MID    0x00645057
-#define DIM    0x00857A7C
-#define ACCENT 0x00B5502C
-#define CLOUD  0x00B9AEA6
-#define MOON   0x00645057
-#define ERRC   0x009A3B2E
+/* 13.27.7: the Pi's blue sky (user/weather_pi.c, 13.21.0: "Weather app should be blue"), so the PC, the web demo and the Pi match */
+#define BG     0x003D7FD6
+#define CARD   0x00568FDD
+#define SEL    0x006E9FE4
+#define TRACK  0x002F6BBE
+#define TEXT   0x00FFFFFF
+#define MID    0x00E6EFFB
+#define DIM    0x00C3D7F3
+#define ACCENT 0x00FFC93C   /* the Pi's sun: the sun glyph, rain chances, the high/low bars, the focus ring */
+#define CLOUD  0x00EEF3FA
+#define MOON   0x00E6EFFB
+#define ERRC   0x00FFD2C8
 #define DAYS   7
 #define HOURS  24
 
@@ -91,7 +92,7 @@ static void rr(int x, int y, int w, int h, int r, unsigned c) { /* rounded recta
     rect(x + r, y, w - 2 * r, h, c); rect(x, y + r, w, h - 2 * r, c);
     disc(x + r, y + r, r, c); disc(x + w - r - 1, y + r, r, c); disc(x + r, y + h - r - 1, r, c); disc(x + w - r - 1, y + h - r - 1, r, c);
 }
-/* A section card; focused (after a key press) it gets a terracotta ring around it. */
+/* A section card; focused (after a key press) it gets a yellow ring around it. */
 static void card(int x, int y, int w, int h, int ring) {
     if (ring) rr(x - 2, y - 2, w + 4, h + 4, 8, ACCENT);
     rr(x, y, w, h, 6, CARD);
