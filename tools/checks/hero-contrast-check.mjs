@@ -1,6 +1,6 @@
-// MANUAL: needs Playwright's Chromium browser binaries plus a local dev server at localhost:3000 (landing/), neither installed in CI (.github/workflows/check.yml has no npm/playwright step). Run by hand after npm install && npx playwright install.
+// Serves landing/ itself and needs Playwright's Chromium (CHROMIUM_PATH to point at another).
 // v0.76.56: three real landing-page bugs, one check.
-//  1. The H1 that ships in the HTML (injected from ROADMAP.md's **Latest**
+//  1. (Since 13.21.3 the tour never rewrites the H1, so this asserts it can't.) The H1 that ships in the HTML (injected from ROADMAP.md's **Latest**
 //     by tools/gen/inject-landing-headline.sh) was being overwritten a
 //     second after load by embed.js's hardcoded 'Joshua Tree.' reset, so
 //     every visitor watched the real announcement get replaced by a
@@ -129,8 +129,15 @@ try {
     fail("resetHeadline still hardcodes 'Joshua Tree.' instead of the injected headline");
   if (/setInterval/.test(source.slice(source.indexOf('function setHeadline'), source.indexOf('function setEyebrow'))) || /typewriter/i.test(source))
     fail('the typewriter is back: the headline must swap instantly (Joshua, 2026-11-18)');
-  if (!/DEFAULT_HEADLINE/.test(source))
-    fail('embed.js no longer derives the default headline from the injected h1');
+  // 13.21.3: the H1 is the page's one line and never changes; the tour names the open app in the eyebrow instead. So the two
+  // functions the tour calls may touch only the eyebrow (13.27.7: this replaced a DEFAULT_HEADLINE assert 13.21.5 made stale).
+  const fnBody = (name) => { const i = source.indexOf('function ' + name); return i < 0 ? '' : source.slice(i, source.indexOf('\n  }', i)); };
+  for (const name of ['updateHeadline', 'resetHeadline']) {
+    const body = fnBody(name);
+    if (!body) fail(`embed.js has no ${name}, the tour's headline hook`);
+    else if (/h1|textContent|innerHTML/.test(body) || !/jtEyebrow/.test(body)) fail(`${name} must change only the eyebrow, never the H1`);
+  }
+  if (injected !== (await page.locator('h1').textContent()).trim()) fail('the H1 changed after load');
   console.log(`injected headline: "${injected}"`);
   if (process.exitCode !== 1) console.log('PASS: light-mode contrast, stable eyebrow height, headline reset uses the injected text');
 } finally {
