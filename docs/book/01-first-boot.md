@@ -32,6 +32,12 @@ tools/flash-pi.sh
 
 It builds `kernel8.img`, writes it and the Pi's firmware to the card, and keeps whatever was there as a backup. Put the card in the Pi, connect a screen, a keyboard and a mouse, and turn it on. The Pi boots on its own painting, Joshua Tree at dusk.
 
+> **Try it yourself** Open the Terminal from the dock and type `mem`, then `cores`. The first shows how much memory the kernel has handed out; the second lists the Pi's four cores. Both answers come from code you just built.
+
+## What just happened
+
+Two builds came out of one repository. The PC kernel is 32-bit x86 and boots under QEMU or from a USB stick. The Pi kernel is 64-bit ARM and boots from the card. They share drivers, fonts and the look, and each has its own way of starting, which is the next chapter.
+
 ## Summary
 
 You built a kernel with one command and booted it twice, once in a virtual PC and once on real hardware. The next chapter follows it through its first second: from the firmware's jump to the first pixel.

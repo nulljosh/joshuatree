@@ -1,0 +1,28 @@
+<svg viewBox="0 0 680 180" role="img" aria-label="An update is read, fetched, verified and tried once before it is kept" font-family="Tree Sans, -apple-system, Helvetica, sans-serif" font-size="13">
+<text x="0" y="24" font-size="11" letter-spacing=".08em" fill="currentColor" class="fig-sub">ON GITHUB</text>
+<rect x="0.0" y="30" width="206.7" height="46" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="103.3" y="50.5" text-anchor="middle" fill="currentColor" font-weight="600">version.txt</text>
+<text x="103.3" y="65.5" text-anchor="middle" fill="currentColor">newer?</text>
+<path d="M210.7 53.0H230.7" stroke="currentColor" stroke-width="1.5"/><path d="M226.7 49.0L232.7 53.0L226.7 57.0" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<rect x="236.7" y="30" width="206.7" height="46" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="340.0" y="58.0" text-anchor="middle" fill="currentColor" font-weight="600">kernel8.img</text>
+<path d="M447.3 53.0H467.3" stroke="currentColor" stroke-width="1.5"/><path d="M463.3 49.0L469.3 53.0L463.3 57.0" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<rect x="473.3" y="30" width="206.7" height="46" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="576.7" y="58.0" text-anchor="middle" fill="currentColor" font-weight="600">kernel8.sig</text>
+<text x="0" y="104" font-size="11" letter-spacing=".08em" fill="currentColor" class="fig-sub">ON THE PI</text>
+<rect x="0.0" y="110" width="147.5" height="46" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="73.8" y="130.5" text-anchor="middle" fill="currentColor" font-weight="600">Verify</text>
+<text x="73.8" y="145.5" text-anchor="middle" fill="currentColor">appsig.c</text>
+<path d="M151.5 133.0H171.5" stroke="currentColor" stroke-width="1.5"/><path d="M167.5 129.0L173.5 133.0L167.5 137.0" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<rect x="177.5" y="110" width="147.5" height="46" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="251.2" y="130.5" text-anchor="middle" fill="currentColor" font-weight="600">Stage</text>
+<text x="251.2" y="145.5" text-anchor="middle" fill="currentColor">KERNEL8.NEW</text>
+<path d="M329.0 133.0H349.0" stroke="currentColor" stroke-width="1.5"/><path d="M345.0 129.0L351.0 133.0L345.0 137.0" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<rect x="355.0" y="110" width="147.5" height="46" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="428.8" y="130.5" text-anchor="middle" fill="currentColor" font-weight="600">Try boot</text>
+<text x="428.8" y="145.5" text-anchor="middle" fill="currentColor">once</text>
+<path d="M506.5 133.0H526.5" stroke="currentColor" stroke-width="1.5"/><path d="M522.5 129.0L528.5 133.0L522.5 137.0" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<rect x="532.5" y="110" width="147.5" height="46" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="606.2" y="130.5" text-anchor="middle" fill="currentColor" font-weight="600">Keep</text>
+<text x="606.2" y="145.5" text-anchor="middle" fill="currentColor">if healthy</text>
+</svg>

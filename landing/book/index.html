@@ -8,7 +8,6 @@
 <meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#111110" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="../icon.svg">
-<link rel="stylesheet" href="../tokens.css">
 <link rel="stylesheet" href="book.css">
 </head>
 <body>
@@ -37,7 +36,7 @@
     <div class="cover">
       <div class="plate" style="--img: url(art/park.png)" aria-hidden="true"></div>
       <p class="label">The Joshua Tree Book <span class="print-only">&middot; v13.27.4</span></p>
-      <p class="cover-h">Write a language. Then read its compiler.</p>
+      <p class="cover-h">Build a computer. Then read every line of it.</p>
       <p class="cover-sub">A computer, from scratch: a kernel for the PC and the Raspberry Pi 4, its desktop, its apps and Samantha, explained by the code that runs them.</p>
       <p class="cover-by">Joshua Trommel</p>
       <p class="cover-get"><a class="btn" href="joshua-tree-book.pdf" download>Download the PDF</a> <a href="https://github.com/nulljosh/joshuatree/tree/main/docs/book">Source on GitHub</a></p>
@@ -88,6 +87,9 @@ brew install lld qemu</code></pre>
 <p>The Pi build lives in <code>arch/arm64/</code>. Put a micro SD card in your Mac and run:</p>
 <pre class="shell"><code>tools/flash-pi.sh</code></pre>
 <p>It builds <code>kernel8.img</code>, writes it and the Pi's firmware to the card, and keeps whatever was there as a backup. Put the card in the Pi, connect a screen, a keyboard and a mouse, and turn it on. The Pi boots on its own painting, Joshua Tree at dusk.</p>
+<aside class="box try"><p class="box-h">Try it yourself</p><p>Open the Terminal from the dock and type <code>mem</code>, then <code>cores</code>. The first shows how much memory the kernel has handed out; the second lists the Pi's four cores. Both answers come from code you just built.</p></aside>
+<h2 id="01-first-boot-what-just-happened">What just happened</h2>
+<p>Two builds came out of one repository. The PC kernel is 32-bit x86 and boots under QEMU or from a USB stick. The Pi kernel is 64-bit ARM and boots from the card. They share drivers, fonts and the look, and each has its own way of starting, which is the next chapter.</p>
 <h2 id="01-first-boot-summary">Summary</h2>
 <p>You built a kernel with one command and booted it twice, once in a virtual PC and once on real hardware. The next chapter follows it through its first second: from the firmware's jump to the first pixel.</p>
 <a class="edit" href="https://github.com/nulljosh/joshuatree/edit/main/docs/book/01-first-boot.md">Edit this page</a>
@@ -99,11 +101,45 @@ brew install lld qemu</code></pre>
 <h2 id="02-power-to-pixel-two-machines-one-desktop">Two machines, one desktop</h2>
 <p>Joshua Tree runs on two kinds of computer. On a PC the firmware loads <code>kernel.elf</code> and jumps into it in 32-bit protected mode; the code under <code>kernel/</code> and <code>drivers/</code> takes it from there. On the Raspberry Pi 4 the GPU's firmware reads <code>kernel8.img</code> from the card's first partition and starts it on an ARM core; that build lives in <code>arch/arm64/</code>, beside its own <code>main.c</code>.</p>
 <p>The two share a lot: the FAT driver, the PNG, JPEG and inflate decoders in <code>drivers/</code>, the fonts and the look. They do not share a boot.</p>
+<figure class="fig"><svg viewBox="0 0 680 180" role="img" aria-label="The PC and the Pi boot differently and meet at the same desktop" font-family="Tree Sans, -apple-system, Helvetica, sans-serif" font-size="13">
+<text x="0" y="24" font-size="11" letter-spacing=".08em" fill="currentColor" class="fig-sub">PC</text>
+<rect x="0.0" y="30" width="206.7" height="46" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="103.3" y="50.5" text-anchor="middle" fill="currentColor" font-weight="600">Firmware</text>
+<text x="103.3" y="65.5" text-anchor="middle" fill="currentColor">loads kernel.elf</text>
+<path d="M210.7 53.0H230.7" stroke="currentColor" stroke-width="1.5"/><path d="M226.7 49.0L232.7 53.0L226.7 57.0" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<rect x="236.7" y="30" width="206.7" height="46" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="340.0" y="50.5" text-anchor="middle" fill="currentColor" font-weight="600">kmain</text>
+<text x="340.0" y="65.5" text-anchor="middle" fill="currentColor">kernel/</text>
+<path d="M447.3 53.0H467.3" stroke="currentColor" stroke-width="1.5"/><path d="M463.3 49.0L469.3 53.0L463.3 57.0" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<rect x="473.3" y="30" width="206.7" height="46" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="576.7" y="50.5" text-anchor="middle" fill="currentColor" font-weight="600">Desktop</text>
+<text x="576.7" y="65.5" text-anchor="middle" fill="currentColor">flat blue</text>
+<text x="0" y="104" font-size="11" letter-spacing=".08em" fill="currentColor" class="fig-sub">RASPBERRY PI 4</text>
+<rect x="0.0" y="110" width="147.5" height="46" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="73.8" y="130.5" text-anchor="middle" fill="currentColor" font-weight="600">GPU firmware</text>
+<text x="73.8" y="145.5" text-anchor="middle" fill="currentColor">reads kernel8.img</text>
+<path d="M151.5 133.0H171.5" stroke="currentColor" stroke-width="1.5"/><path d="M167.5 129.0L173.5 133.0L167.5 137.0" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<rect x="177.5" y="110" width="147.5" height="46" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="251.2" y="130.5" text-anchor="middle" fill="currentColor" font-weight="600">Splash</text>
+<text x="251.2" y="145.5" text-anchor="middle" fill="currentColor">crash.c</text>
+<path d="M329.0 133.0H349.0" stroke="currentColor" stroke-width="1.5"/><path d="M345.0 129.0L351.0 133.0L345.0 137.0" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<rect x="355.0" y="110" width="147.5" height="46" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="428.8" y="130.5" text-anchor="middle" fill="currentColor" font-weight="600">Wallpaper</text>
+<text x="428.8" y="145.5" text-anchor="middle" fill="currentColor">wall.c</text>
+<path d="M506.5 133.0H526.5" stroke="currentColor" stroke-width="1.5"/><path d="M522.5 129.0L528.5 133.0L522.5 137.0" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<rect x="532.5" y="110" width="147.5" height="46" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="606.2" y="130.5" text-anchor="middle" fill="currentColor" font-weight="600">Desktop</text>
+<text x="606.2" y="145.5" text-anchor="middle" fill="currentColor">the park</text>
+</svg><figcaption><b>Figure 2-1:</b> The PC and the Pi boot differently and meet at the same desktop.</figcaption></figure>
+<h2 id="02-power-to-pixel-the-first-instructions">The first instructions</h2>
+<p>On the PC, <code>boot/</code> holds the few lines of assembly the firmware jumps to. They set up a stack and call <code>kmain</code>, the kernel's C entry point. From there every subsystem starts in turn: memory, interrupts, the timer, the keyboard and mouse, the disk, then the screen.</p>
+<p>On the Pi the firmware starts the kernel on core 0 and parks the other three. <code>arch/arm64/main.c</code> turns on the MMU and the caches, wakes the other cores, finds the framebuffer through the firmware's mailbox and starts drawing.</p>
 <h2 id="02-power-to-pixel-the-splash">The splash</h2>
 <p>On the Pi the first thing you see is a grey screen with the tree drawn in one ink. <code>arch/arm64/crash.c</code> draws it, <code>splash_mark</code>, from a 400 pixel coverage map in <code>splash_mark.h</code>. The map ships deflated and is unpacked the first time it is needed, by the same <code>drivers/inflate.c</code> that reads PNG files.</p>
 <aside class="box note"><p class="box-h">Note</p><p>Why compress a picture inside a kernel? Because a Pi updates itself over the network into a buffer of about 4 MB, and every byte of the image counts. Chapter 7 tells that story.</p></aside>
 <h2 id="02-power-to-pixel-the-wallpaper">The wallpaper</h2>
 <p><code>arch/arm64/wall.c</code> paints the desktop's background. The default on the Pi is a painting, Joshua Tree at dusk, kept as 960 by 540 pixels in 256 colours and scaled up to the screen. <code>wall_span</code> works out one row at a time with a fixed-point step, because dragging a window repaints wallpaper every frame and a division per pixel would show.</p>
+<aside class="box try"><p class="box-h">Try it yourself</p><p>Open Settings and pick a flat colour for the wallpaper, then pick Park again. The flat colours cost almost nothing to draw; the painting costs one table lookup a pixel.</p></aside>
 <h2 id="02-power-to-pixel-summary">Summary</h2>
 <p>The firmware hands over, the kernel draws a splash, then the wallpaper, then the desktop on top. The next chapter is that desktop.</p>
 <a class="edit" href="https://github.com/nulljosh/joshuatree/edit/main/docs/book/02-power-to-pixel.md">Edit this page</a>
@@ -114,10 +150,14 @@ brew install lld qemu</code></pre>
 <p>The desktop is the part of Joshua Tree you touch: the menu bar along the top, the dock along the bottom, and windows in between.</p>
 <h2 id="03-the-desktop-windows">Windows</h2>
 <p>Every window has the same frame: rounded corners, a hairline under the title, the name centred, a red close dot on the left. Drag the title band and the window follows; it clamps to the screen so you can never lose it.</p>
+<p>Up to four apps can be open at once, each in its own window. Click one to bring it forward. Spaces gives you more than one desktop, and Mission Control shows every window at once so you can pick one.</p>
 <h2 id="03-the-desktop-the-dock">The dock</h2>
 <p>The dock holds the apps you use most. Its icons are small paintings, each on a soft rounded tile with one light from the top. They live in <code>art/icons/</code> and are turned into kernel data by <code>tools/gen/gen_icon_art.py</code>. Checks read the real dock on a booted kernel and fail if an icon loses its light or gains a dark outline.</p>
 <h2 id="03-the-desktop-finding-things">Finding things</h2>
 <p>Press Cmd and Space for Spotlight. Type a few letters and press Return to open an app. The Apps tile opens Launchpad, a grid of everything installed; Escape or a click outside the grid closes it.</p>
+<aside class="box try"><p class="box-h">Try it yourself</p><p>Press Cmd and Space, type <code>wea</code> and press Return. Weather opens with the forecast for where you are. Now press Cmd and W to close it.</p></aside>
+<h2 id="03-the-desktop-one-light-everywhere">One light, everywhere</h2>
+<p>The same rule lights the dock, the windows and the menus: one soft light from the top, no dark outlines, and one accent colour, terracotta. The Design rules in <code>docs/ARCHITECTURE.md</code> write these down as numbers, and checks hold the code to them.</p>
 <h2 id="03-the-desktop-summary">Summary</h2>
 <p>The desktop is a handful of rules applied everywhere: one window frame, one light, one dock. Next, the apps that live in those windows.</p>
 <a class="edit" href="https://github.com/nulljosh/joshuatree/edit/main/docs/book/03-the-desktop.md">Edit this page</a>
@@ -128,10 +168,32 @@ brew install lld qemu</code></pre>
 <p>An app on Joshua Tree is a small program that runs in user mode, ring 3, with its own window. If it crashes, the kernel ends that app and the desktop keeps going.</p>
 <h2 id="04-apps-where-they-live">Where they live</h2>
 <p>Each app is one C file under <code>user/</code>: Notes, Calculator, Mines, Hamurabi and the rest. They link against <code>user/libjt</code>, a tiny library that draws, reads keys and talks to the kernel through system calls. There is no libc here either.</p>
+<figure class="fig"><svg viewBox="0 0 680 100" role="img" aria-label="Apps run in ring 3 and reach the hardware only through the kernel" font-family="Tree Sans, -apple-system, Helvetica, sans-serif" font-size="13">
+<rect x="0.0" y="30" width="112.0" height="46" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="56.0" y="50.5" text-anchor="middle" fill="currentColor" font-weight="600">Apps</text>
+<text x="56.0" y="65.5" text-anchor="middle" fill="currentColor">user/*.c, ring 3</text>
+<path d="M116.0 53.0H136.0" stroke="currentColor" stroke-width="1.5"/><path d="M132.0 49.0L138.0 53.0L132.0 57.0" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<rect x="142.0" y="30" width="112.0" height="46" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="198.0" y="50.5" text-anchor="middle" fill="currentColor" font-weight="600">libjt</text>
+<text x="198.0" y="65.5" text-anchor="middle" fill="currentColor">user/libjt</text>
+<path d="M258.0 53.0H278.0" stroke="currentColor" stroke-width="1.5"/><path d="M274.0 49.0L280.0 53.0L274.0 57.0" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<rect x="284.0" y="30" width="112.0" height="46" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="340.0" y="58.0" text-anchor="middle" fill="currentColor" font-weight="600">System calls</text>
+<path d="M400.0 53.0H420.0" stroke="currentColor" stroke-width="1.5"/><path d="M416.0 49.0L422.0 53.0L416.0 57.0" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<rect x="426.0" y="30" width="112.0" height="46" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="482.0" y="50.5" text-anchor="middle" fill="currentColor" font-weight="600">Kernel</text>
+<text x="482.0" y="65.5" text-anchor="middle" fill="currentColor">ring 0</text>
+<path d="M542.0 53.0H562.0" stroke="currentColor" stroke-width="1.5"/><path d="M558.0 49.0L564.0 53.0L558.0 57.0" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<rect x="568.0" y="30" width="112.0" height="46" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="624.0" y="58.0" text-anchor="middle" fill="currentColor" font-weight="600">Hardware</text>
+</svg><figcaption><b>Figure 4-1:</b> Apps run in ring 3 and reach the hardware only through the kernel.</figcaption></figure>
+<h2 id="04-apps-system-calls">System calls</h2>
+<p>An app cannot touch the screen, the card or the network directly. It asks the kernel with a system call: draw this rectangle, read this file, what key was pressed. The kernel checks the request, does the work and hands back the answer. That boundary is why one app crashing never takes the others with it.</p>
 <h2 id="04-apps-building-one">Building one</h2>
 <p>The Makefile compiles each app, compresses it and embeds it in the kernel, so a fresh card already has every app. Apps you add later come as signed bundles from the store.</p>
 <h2 id="04-apps-signed-apps">Signed apps</h2>
 <p>A store app comes with a signature, an ECDSA P-256 signature over the app's name and its bytes. <code>arch/arm64/appsig.c</code> checks it with BearSSL before a single byte is written to the card. An app signed as one name will not verify under another.</p>
+<aside class="box try"><p class="box-h">Try it yourself</p><p>Open Hamurabi and rule your city for a few years. Then look at <code>user/hamurabi.c</code>: the whole game, its window and its rules, in one file you can read in an evening.</p></aside>
 <h2 id="04-apps-summary">Summary</h2>
 <p>Apps are ordinary C programs held at arm's length by the kernel. Next, where they keep their files.</p>
 <a class="edit" href="https://github.com/nulljosh/joshuatree/edit/main/docs/book/04-apps.md">Edit this page</a>
@@ -142,6 +204,9 @@ brew install lld qemu</code></pre>
 <p>Everything you save on a Pi lands on its micro SD card, in a FAT32 file system any Mac or PC can read.</p>
 <h2 id="05-the-card-fat32">FAT32</h2>
 <p><code>drivers/fat.c</code> reads and writes the card's FAT32 partition: directories, long names, and files that grow cluster by cluster. Notes, Reminders and your settings are files you could open on your Mac.</p>
+<aside class="box try"><p class="box-h">Try it yourself</p><p>Write a note, shut the Pi down, put the card in your Mac and open it. Your note is there as a plain text file.</p></aside>
+<h2 id="05-the-card-encryption">Encryption</h2>
+<p>Some files should stay private even if someone takes the card. The <code>age</code> command encrypts and decrypts files in the same format as the <code>age</code> tool on your Mac, so a file locked on one opens on the other.</p>
 <h2 id="05-the-card-accounts">Accounts</h2>
 <p>A card can hold more than one person. Passwords are stored hashed, and a standard user cannot read the files that hold them. Some names are protected outright, because an 8.3 short name can reach the same file as a long one; the kernel compares protected names in that short form.</p>
 <h2 id="05-the-card-summary">Summary</h2>
@@ -154,8 +219,11 @@ brew install lld qemu</code></pre>
 <p>A computer you can trust has to reach the internet without trusting everything on it.</p>
 <h2 id="06-online-wi-fi-and-tls">Wi-Fi and TLS</h2>
 <p>On the Pi the kernel brings up the Wi-Fi chip itself, asks for an address over DHCP and speaks TLS through BearSSL, a small library vendored under <code>third_party/</code>. HTTPS needs the right time to check a certificate, so the Pi sets its clock before it trusts a site.</p>
+<h2 id="06-online-mail-and-calendars">Mail and calendars</h2>
+<p>Mail signs in from its own window: the kernel draws the sheet that asks for your password, so the password never passes through the app. Calendar syncs over CalDAV, the same protocol your phone uses.</p>
 <h2 id="06-online-blackcomb">Blackcomb</h2>
 <p>Blackcomb is the browser, <code>arch/arm64/browser.c</code>. It fetches a page into one buffer of up to 4 MB, inflates a gzip body if there is one, and draws text and pictures. That 4 MB ceiling matters well beyond browsing, as the next chapter shows.</p>
+<aside class="box try"><p class="box-h">Try it yourself</p><p>Open Blackcomb from the dock and visit a plain page such as <code>example.com</code>. Then type <code>update</code> in the Terminal: the same networking code asks GitHub whether there is a newer Joshua Tree.</p></aside>
 <h2 id="06-online-summary">Summary</h2>
 <p>The Pi joins Wi-Fi, checks certificates and fetches pages with code you can read. Next, how it updates itself.</p>
 <a class="edit" href="https://github.com/nulljosh/joshuatree/edit/main/docs/book/06-online.md">Edit this page</a>
@@ -168,10 +236,40 @@ brew install lld qemu</code></pre>
 <p>The release job builds the Pi's <code>kernel8.img</code> and attaches it with <code>version.txt</code>, which names the version and one line about it. The Pi's <code>update</code> command reads that first and offers the release only when it is newer than what is running.</p>
 <h2 id="07-updating-itself-trust">Trust</h2>
 <p>The Pi never installs an image just because it downloaded one. <code>arch/arm64/update.c</code> fetches <code>kernel8.img</code> and <code>kernel8.sig</code> from that version's own release and checks the signature before it writes a byte. A wrong signature changes nothing.</p>
+<figure class="fig"><svg viewBox="0 0 680 180" role="img" aria-label="An update is read, fetched, verified and tried once before it is kept" font-family="Tree Sans, -apple-system, Helvetica, sans-serif" font-size="13">
+<text x="0" y="24" font-size="11" letter-spacing=".08em" fill="currentColor" class="fig-sub">ON GITHUB</text>
+<rect x="0.0" y="30" width="206.7" height="46" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="103.3" y="50.5" text-anchor="middle" fill="currentColor" font-weight="600">version.txt</text>
+<text x="103.3" y="65.5" text-anchor="middle" fill="currentColor">newer?</text>
+<path d="M210.7 53.0H230.7" stroke="currentColor" stroke-width="1.5"/><path d="M226.7 49.0L232.7 53.0L226.7 57.0" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<rect x="236.7" y="30" width="206.7" height="46" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="340.0" y="58.0" text-anchor="middle" fill="currentColor" font-weight="600">kernel8.img</text>
+<path d="M447.3 53.0H467.3" stroke="currentColor" stroke-width="1.5"/><path d="M463.3 49.0L469.3 53.0L463.3 57.0" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<rect x="473.3" y="30" width="206.7" height="46" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="576.7" y="58.0" text-anchor="middle" fill="currentColor" font-weight="600">kernel8.sig</text>
+<text x="0" y="104" font-size="11" letter-spacing=".08em" fill="currentColor" class="fig-sub">ON THE PI</text>
+<rect x="0.0" y="110" width="147.5" height="46" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="73.8" y="130.5" text-anchor="middle" fill="currentColor" font-weight="600">Verify</text>
+<text x="73.8" y="145.5" text-anchor="middle" fill="currentColor">appsig.c</text>
+<path d="M151.5 133.0H171.5" stroke="currentColor" stroke-width="1.5"/><path d="M167.5 129.0L173.5 133.0L167.5 137.0" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<rect x="177.5" y="110" width="147.5" height="46" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="251.2" y="130.5" text-anchor="middle" fill="currentColor" font-weight="600">Stage</text>
+<text x="251.2" y="145.5" text-anchor="middle" fill="currentColor">KERNEL8.NEW</text>
+<path d="M329.0 133.0H349.0" stroke="currentColor" stroke-width="1.5"/><path d="M345.0 129.0L351.0 133.0L345.0 137.0" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<rect x="355.0" y="110" width="147.5" height="46" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="428.8" y="130.5" text-anchor="middle" fill="currentColor" font-weight="600">Try boot</text>
+<text x="428.8" y="145.5" text-anchor="middle" fill="currentColor">once</text>
+<path d="M506.5 133.0H526.5" stroke="currentColor" stroke-width="1.5"/><path d="M522.5 129.0L528.5 133.0L522.5 137.0" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<rect x="532.5" y="110" width="147.5" height="46" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="606.2" y="130.5" text-anchor="middle" fill="currentColor" font-weight="600">Keep</text>
+<text x="606.2" y="145.5" text-anchor="middle" fill="currentColor">if healthy</text>
+</svg><figcaption><b>Figure 7-1:</b> An update is read, fetched, verified and tried once before it is kept.</figcaption></figure>
+<p>The signature is ECDSA over the image, under the name <code>os.image</code>. No app name can contain a dot, so no signed app can ever pass as a signed kernel.</p>
 <h2 id="07-updating-itself-trying-it-safely">Trying it safely</h2>
 <p>A new kernel is staged beside the old one, and the Pi restarts into it once with the firmware's try-boot. Only when the new kernel comes up healthy does it become the default; otherwise the next restart is the old kernel again.</p>
 <h2 id="07-updating-itself-when-the-image-got-too-big">When the image got too big</h2>
 <p>In 13.27 the new painted icons and wallpaper pushed <code>kernel8.img</code> past the 4 MB a Pi can fetch, and two releases went out with no Pi kernel at all. The fix stored the two biggest pictures deflated, and a check now builds the image on every pull request and fails if it grows past the limit again.</p>
+<aside class="box try"><p class="box-h">Try it yourself</p><p>Type <code>update</code> in the Terminal. It tells you whether a newer release is out and opens Software Update if there is one.</p></aside>
 <h2 id="07-updating-itself-summary">Summary</h2>
 <p>Updates are fetched, verified, tried once and only then kept. Next, Samantha.</p>
 <a class="edit" href="https://github.com/nulljosh/joshuatree/edit/main/docs/book/07-updating-itself.md">Edit this page</a>
@@ -182,6 +280,37 @@ brew install lld qemu</code></pre>
 <p>Samantha is the voice of Joshua Tree: ask her something and she answers.</p>
 <h2 id="08-samantha-the-relay">The relay</h2>
 <p>The Pi does not run a large model itself. It sends your question over TLS to a relay on your Mac, <code>tools/claude-relay/relay.py</code>, which asks Claude and sends the answer back. The Pi finds the relay on the local network by itself.</p>
+<figure class="fig"><svg viewBox="0 0 680 180" role="img" aria-label="A question goes from the Pi to the relay on the Mac and back" font-family="Tree Sans, -apple-system, Helvetica, sans-serif" font-size="13">
+<rect x="0.0" y="30" width="112.0" height="46" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="56.0" y="50.5" text-anchor="middle" fill="currentColor" font-weight="600">You ask</text>
+<text x="56.0" y="65.5" text-anchor="middle" fill="currentColor">sam QUESTION</text>
+<path d="M116.0 53.0H136.0" stroke="currentColor" stroke-width="1.5"/><path d="M132.0 49.0L138.0 53.0L132.0 57.0" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<rect x="142.0" y="30" width="112.0" height="46" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="198.0" y="50.5" text-anchor="middle" fill="currentColor" font-weight="600">Pi</text>
+<text x="198.0" y="65.5" text-anchor="middle" fill="currentColor">ask.c</text>
+<path d="M258.0 53.0H278.0" stroke="currentColor" stroke-width="1.5"/><path d="M274.0 49.0L280.0 53.0L274.0 57.0" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<rect x="284.0" y="30" width="112.0" height="46" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="340.0" y="58.0" text-anchor="middle" fill="currentColor" font-weight="600">TLS</text>
+<path d="M400.0 53.0H420.0" stroke="currentColor" stroke-width="1.5"/><path d="M416.0 49.0L422.0 53.0L416.0 57.0" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<rect x="426.0" y="30" width="112.0" height="46" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="482.0" y="50.5" text-anchor="middle" fill="currentColor" font-weight="600">Relay</text>
+<text x="482.0" y="65.5" text-anchor="middle" fill="currentColor">on the Mac</text>
+<path d="M542.0 53.0H562.0" stroke="currentColor" stroke-width="1.5"/><path d="M558.0 49.0L564.0 53.0L558.0 57.0" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<rect x="568.0" y="30" width="112.0" height="46" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="624.0" y="58.0" text-anchor="middle" fill="currentColor" font-weight="600">Claude</text>
+<rect x="0.0" y="110" width="206.7" height="46" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="103.3" y="130.5" text-anchor="middle" fill="currentColor" font-weight="600">Answer</text>
+<text x="103.3" y="145.5" text-anchor="middle" fill="currentColor">spoken and shown</text>
+<path d="M210.7 133.0H230.7" stroke="currentColor" stroke-width="1.5"/><path d="M226.7 129.0L232.7 133.0L226.7 137.0" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<rect x="236.7" y="110" width="206.7" height="46" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="340.0" y="130.5" text-anchor="middle" fill="currentColor" font-weight="600">Actions</text>
+<text x="340.0" y="145.5" text-anchor="middle" fill="currentColor">note, led</text>
+<path d="M447.3 133.0H467.3" stroke="currentColor" stroke-width="1.5"/><path d="M463.3 129.0L469.3 133.0L463.3 137.0" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<rect x="473.3" y="110" width="206.7" height="46" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="576.7" y="130.5" text-anchor="middle" fill="currentColor" font-weight="600">Pi runs</text>
+<text x="576.7" y="145.5" text-anchor="middle" fill="currentColor">only known ones</text>
+</svg><figcaption><b>Figure 8-1:</b> A question goes from the Pi to the relay on the Mac and back.</figcaption></figure>
+<aside class="box try"><p class="box-h">Try it yourself</p><p>With the relay running on your Mac, type <code>sam what's the weather like</code> in the Terminal. Hold Space on the desktop to ask her out loud instead.</p></aside>
 <h2 id="08-samantha-actions">Actions</h2>
 <p>Some answers do things. When Samantha replies with an action such as writing a note, <code>arch/arm64/ask.c</code> carries it out on the Pi, and only the actions it knows.</p>
 <h2 id="08-samantha-summary">Summary</h2>
@@ -194,8 +323,28 @@ brew install lld qemu</code></pre>
 <p>Joshua Tree has about four hundred checks, and every pull request runs them before it can merge.</p>
 <h2 id="09-checks-checks-are-programs">Checks are programs</h2>
 <p>Each check is a script under <code>tools/checks/</code>. Most boot a real kernel in QEMU, drive it with keys and clicks through QMP, and read the screen or the serial log. A check that only passes when the code is right is called discriminating: undo the fix and it must fail.</p>
+<p>Take the size check from Chapter 7. It builds the real Pi image and fails if it is too big to fetch. When it landed, it was run once with the old, uncompressed wallpaper put back, and it failed, as it should.</p>
 <h2 id="09-checks-the-suite">The suite</h2>
 <p><code>tools/checks/ci-suite.sh</code> lists every check and the shard it runs on. GitHub runs eleven shards side by side, five for the PC and six for the Pi, so the whole suite finishes in about a quarter of an hour.</p>
+<figure class="fig"><svg viewBox="0 0 680 100" role="img" aria-label="Every pull request runs the whole suite before it can merge" font-family="Tree Sans, -apple-system, Helvetica, sans-serif" font-size="13">
+<rect x="0.0" y="30" width="112.0" height="46" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="56.0" y="58.0" text-anchor="middle" fill="currentColor" font-weight="600">Pull request</text>
+<path d="M116.0 53.0H136.0" stroke="currentColor" stroke-width="1.5"/><path d="M132.0 49.0L138.0 53.0L132.0 57.0" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<rect x="142.0" y="30" width="112.0" height="46" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="198.0" y="50.5" text-anchor="middle" fill="currentColor" font-weight="600">Eleven shards</text>
+<text x="198.0" y="65.5" text-anchor="middle" fill="currentColor">5 PC, 6 Pi</text>
+<path d="M258.0 53.0H278.0" stroke="currentColor" stroke-width="1.5"/><path d="M274.0 49.0L280.0 53.0L274.0 57.0" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<rect x="284.0" y="30" width="112.0" height="46" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="340.0" y="58.0" text-anchor="middle" fill="currentColor" font-weight="600">All green</text>
+<path d="M400.0 53.0H420.0" stroke="currentColor" stroke-width="1.5"/><path d="M416.0 49.0L422.0 53.0L416.0 57.0" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<rect x="426.0" y="30" width="112.0" height="46" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="482.0" y="58.0" text-anchor="middle" fill="currentColor" font-weight="600">Merge</text>
+<path d="M542.0 53.0H562.0" stroke="currentColor" stroke-width="1.5"/><path d="M558.0 49.0L564.0 53.0L558.0 57.0" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<rect x="568.0" y="30" width="112.0" height="46" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="624.0" y="50.5" text-anchor="middle" fill="currentColor" font-weight="600">Release</text>
+<text x="624.0" y="65.5" text-anchor="middle" fill="currentColor">the Pi pulls</text>
+</svg><figcaption><b>Figure 9-1:</b> Every pull request runs the whole suite before it can merge.</figcaption></figure>
+<aside class="box try"><p class="box-h">Try it yourself</p><p>Run <code>./check.sh</code> on your Mac. It boots the kernel without a window and tells you whether it reached the desktop. That one check is where the other four hundred started.</p></aside>
 <h2 id="09-checks-summary">Summary</h2>
 <p>Every feature carries a test that would notice if it broke. That is the last idea in this book, and the one that let the rest of it be built.</p>
 <a class="edit" href="https://github.com/nulljosh/joshuatree/edit/main/docs/book/09-checks.md">Edit this page</a>

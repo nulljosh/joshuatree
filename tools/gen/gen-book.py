@@ -92,7 +92,7 @@ def slug(s):
 
 
 def figure(caption, src, fig):
-    svg = open(os.path.join("book", src)).read().strip()
+    svg = open(os.path.join("docs/book", src)).read().strip()
     return f'<figure class="fig">{svg}<figcaption><b>Figure {fig}:</b> {inline(caption)}</figcaption></figure>'
 
 
