@@ -14,6 +14,14 @@ Mail signs in from its own window: the kernel draws the sheet that asks for your
 
 Blackcomb is the browser, `arch/arm64/browser.c`. It fetches a page into one buffer of up to 4 MB, inflates a gzip body if there is one, and draws text and pictures. That 4 MB ceiling matters well beyond browsing, as the next chapter shows.
 
+**Listing 6-1:** The ceiling, from `arch/arm64/browser.c`
+
+```c
+#define RAW_MAX (4u << 20)  /* the reply as it came, headers and all */
+```
+
+One line, and it decides what the Pi can download in one go: 4 MiB, headers included. The release job reads the same number, as you will see.
+
 > **Try it yourself** Open Blackcomb from the dock and visit a plain page such as `example.com`. Then type `update` in the Terminal: the same networking code asks GitHub whether there is a newer Joshua Tree.
 
 ## Summary

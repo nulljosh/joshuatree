@@ -14,6 +14,23 @@ The Pi never installs an image just because it downloaded one. `arch/arm64/updat
 
 The signature is ECDSA over the image, under the name `os.image`. No app name can contain a dot, so no signed app can ever pass as a signed kernel.
 
+**Listing 7-1:** The gate in `arch/arm64/update.c` (abridged)
+
+```c
+int st = get(UPDATE_DL, latest, "kernel8.img", &img, &il);
+...
+st = get(UPDATE_DL, latest, "kernel8.sig", &sig, &sl);
+if (st != 200 || !sig || sl > SIG_MAX
+    || !appsig_ok("os.image", 8, img, il, (const unsigned char *)sig, sl)) {
+    fail(...);   /* nothing is written unless it is signed */
+    uart_puts("update: refused\n");
+    heap_release(mark);
+    return;
+}
+```
+
+Everything before this point only reads. Everything after it writes to the card. The `if` is the whole boundary: a missing signature, an oversized one or a wrong one all end the same way, with `update: refused` on the serial port and the card untouched. `UPDATE_DL` and `latest` build a URL to that exact version's release, never to "latest", so a release published halfway through cannot mix one version's image with another's signature.
+
 ## Trying it safely
 
 A new kernel is staged beside the old one, and the Pi restarts into it once with the firmware's try-boot. Only when the new kernel comes up healthy does it become the default; otherwise the next restart is the old kernel again.

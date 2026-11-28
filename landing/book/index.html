@@ -137,11 +137,39 @@ brew install lld qemu</code></pre>
 <h2 id="02-power-to-pixel-the-first-instructions">The first instructions</h2>
 <p>On the PC, <code>boot/</code> holds the few lines of assembly the firmware jumps to. They set up a stack and call <code>kmain</code>, the kernel's C entry point. From there every subsystem starts in turn: memory, interrupts, the timer, the keyboard and mouse, the disk, then the screen.</p>
 <p>On the Pi the firmware starts the kernel on core 0 and parks the other three. <code>arch/arm64/main.c</code> turns on the MMU and the caches, wakes the other cores, finds the framebuffer through the firmware's mailbox and starts drawing.</p>
+<p>Here is how the PC's <code>kmain</code>, in <code>kernel/kmain.c</code>, begins. The first thing it does is make the serial port work, because serial is how every check in Chapter 9 watches a boot it cannot see:</p>
+<p><b>Listing 2-1:</b> The first lines of <code>kmain</code> (abridged)</p>
+<pre class="shell"><code>void kmain(unsigned int multiboot_info_addr){
+    serial_init();
+    serial_puts("=== kmain boot start === v" JT_VERSION_STR "\n");
+    entropy_init();   /* seed the DRBG before anything asks for a salt */
+    ...
+    if (multiboot_info_addr &amp;&amp; multiboot_info_addr &lt; 0x400000
+        &amp;&amp; (*(unsigned int *)multiboot_info_addr &amp; (1u &lt;&lt; 12))) {
+        const unsigned char *mb = (const unsigned char *)multiboot_info_addr;
+        ...</code></pre>
+<p>The bootloader hands <code>kmain</code> one number, the address of a multiboot information block. Bit 12 of its flags says the bootloader also set up a framebuffer, and the bytes after it say where the framebuffer is and how wide. The check against <code>0x400000</code> matters: at this moment only the first few megabytes of memory are mapped, so the kernel reads the block only while it can still reach it.</p>
 <h2 id="02-power-to-pixel-the-splash">The splash</h2>
 <p>On the Pi the first thing you see is a grey screen with the tree drawn in one ink. <code>arch/arm64/crash.c</code> draws it, <code>splash_mark</code>, from a 400 pixel coverage map in <code>splash_mark.h</code>. The map ships deflated and is unpacked the first time it is needed, by the same <code>drivers/inflate.c</code> that reads PNG files.</p>
 <aside class="box note"><p class="box-h">Note</p><p>Why compress a picture inside a kernel? Because a Pi updates itself over the network into a buffer of about 4 MB, and every byte of the image counts. Chapter 7 tells that story.</p></aside>
 <h2 id="02-power-to-pixel-the-wallpaper">The wallpaper</h2>
 <p><code>arch/arm64/wall.c</code> paints the desktop's background. The default on the Pi is a painting, Joshua Tree at dusk, kept as 960 by 540 pixels in 256 colours and scaled up to the screen. <code>wall_span</code> works out one row at a time with a fixed-point step, because dragging a window repaints wallpaper every frame and a division per pixel would show.</p>
+<p><b>Listing 2-2:</b> Drawing one row of the wallpaper, from <code>arch/arm64/wall.c</code></p>
+<pre class="shell"><code>void wall_span(unsigned *dst, int x, int y, int n, int w, int h, int swap) {
+    if (!(wall_rgb &amp; WALL_PARK) || !park_ready()) {
+        unsigned flat = (wall_rgb &amp; WALL_PARK) ? 0x003B6EA5u : wall_rgb;
+        unsigned c = swap ? rb_swap(flat) : flat;
+        for (int i = 0; i &lt; n; i++) dst[i] = c;
+        return;
+    }
+    ...
+    const unsigned char *row = park_px + (unsigned)y * PARK_H / (unsigned)h * PARK_W;
+    const unsigned *pal = lut[swap ? 1 : 0];
+    unsigned step = (PARK_W &lt;&lt; 16) / (unsigned)w, at = (unsigned)x * step;
+    for (int i = 0; i &lt; n; i++, at += step) dst[i] = pal[row[at &gt;&gt; 16]];
+}</code></pre>
+<p>Read it from the bottom. <code>step</code> is how far to move through the picture for each screen pixel, in 16.16 fixed point: the top 16 bits are whole pixels, the bottom 16 are fractions. So the loop does one add and one shift per pixel, never a division. Each byte of the picture is a colour number, and <code>pal</code> turns it into the screen's colour, in whichever byte order the screen wants.</p>
+<p>The first branch is the safety net. If you picked a flat colour, or the stored picture failed its checksum when <code>park_ready</code> unpacked it, the screen gets one colour instead of garbage.</p>
 <aside class="box try"><p class="box-h">Try it yourself</p><p>Open Settings and pick a flat colour for the wallpaper, then pick Park again. The flat colours cost almost nothing to draw; the painting costs one table lookup a pixel.</p></aside>
 <h2 id="02-power-to-pixel-summary">Summary</h2>
 <p>The firmware hands over, the kernel draws a splash, then the wallpaper, then the desktop on top. The next chapter is that desktop.</p>
@@ -192,10 +220,45 @@ brew install lld qemu</code></pre>
 </svg><figcaption><b>Figure 4-1:</b> Apps run in ring 3 and reach the hardware only through the kernel.</figcaption></figure>
 <h2 id="04-apps-system-calls">System calls</h2>
 <p>An app cannot touch the screen, the card or the network directly. It asks the kernel with a system call: draw this rectangle, read this file, what key was pressed. The kernel checks the request, does the work and hands back the answer. That boundary is why one app crashing never takes the others with it.</p>
+<p>The smallest real app in the repository is <code>user/hello.c</code>. It exists to prove the system call interface, and it is worth reading whole. Here is its start:</p>
+<p><b>Listing 4-1:</b> An app with no libc and no crt0, from <code>user/hello.c</code> (abridged)</p>
+<pre class="shell"><code>#include "jtsys.h"
+
+__attribute__((section(".text.start"), used))
+void _start(void) {
+    put("jt-hello: start\n");
+
+    int fd = jt_open("HELLO.TXT", 0);
+    if (fd &lt; 0) {
+        put_num("jt-hello: open failed ", fd);
+        jt_exit(1);
+    }
+    put_num("jt-hello: fd=", fd);
+
+    char buf[64];
+    int n = jt_read(fd, buf, sizeof buf);
+    ...</code></pre>
+<p>There is no <code>main</code>. The kernel jumps to the load address itself, so <code>_start</code> must be the first thing in the binary, which is what the <code>section(".text.start")</code> attribute arranges. It can never <code>return</code>, because nothing called it; it ends with <code>jt_exit</code>. Every <code>jt_</code> function is one system call, one of eight numbers written down in <code>docs/ARCHITECTURE.md</code>. If any of those numbers changed, this program would break, and that is exactly what a major version is meant to protect you from.</p>
 <h2 id="04-apps-building-one">Building one</h2>
 <p>The Makefile compiles each app, compresses it and embeds it in the kernel, so a fresh card already has every app. Apps you add later come as signed bundles from the store.</p>
 <h2 id="04-apps-signed-apps">Signed apps</h2>
 <p>A store app comes with a signature, an ECDSA P-256 signature over the app's name and its bytes. <code>arch/arm64/appsig.c</code> checks it with BearSSL before a single byte is written to the card. An app signed as one name will not verify under another.</p>
+<p><b>Listing 4-2:</b> Checking an app's signature, from <code>arch/arm64/appsig.c</code></p>
+<pre class="shell"><code>int appsig_ok(const char *name, unsigned n, const void *img, unsigned long len,
+              const unsigned char *sig, unsigned siglen) {
+    if (!n || n &gt; 8 || siglen &lt; APPSIG_MIN || siglen &gt; APPSIG_MAX) return 0;
+    br_sha256_context h;
+    unsigned char d[32];
+    br_sha256_init(&amp;h);
+    br_sha256_update(&amp;h, "JTAPP1", 7);   /* the NUL too */
+    br_sha256_update(&amp;h, name, n);
+    br_sha256_update(&amp;h, "", 1);
+    br_sha256_update(&amp;h, img, len);
+    br_sha256_out(&amp;h, d);
+    br_ec_public_key pk = { BR_EC_secp256r1, (unsigned char *)app_key, sizeof app_key };
+    return br_ecdsa_i31_vrfy_asn1(&amp;br_ec_all_m31, d, sizeof d, &amp;pk, sig, siglen) == 1;
+}</code></pre>
+<p>The hash covers more than the app. It starts with <code>JTAPP1</code> and a zero byte, so the key's signatures mean something only to this check. Then comes the app's name, so a signed <code>SUN.APP</code> renamed to something else no longer verifies. Only then come the app's bytes. BearSSL does the elliptic-curve arithmetic; this function decides what is being signed.</p>
 <aside class="box try"><p class="box-h">Try it yourself</p><p>Open Hamurabi and rule your city for a few years. Then look at <code>user/hamurabi.c</code>: the whole game, its window and its rules, in one file you can read in an evening.</p></aside>
 <h2 id="04-apps-summary">Summary</h2>
 <p>Apps are ordinary C programs held at arm's length by the kernel. Next, where they keep their files.</p>
@@ -226,6 +289,9 @@ brew install lld qemu</code></pre>
 <p>Mail signs in from its own window: the kernel draws the sheet that asks for your password, so the password never passes through the app. Calendar syncs over CalDAV, the same protocol your phone uses.</p>
 <h2 id="06-online-blackcomb">Blackcomb</h2>
 <p>Blackcomb is the browser, <code>arch/arm64/browser.c</code>. It fetches a page into one buffer of up to 4 MB, inflates a gzip body if there is one, and draws text and pictures. That 4 MB ceiling matters well beyond browsing, as the next chapter shows.</p>
+<p><b>Listing 6-1:</b> The ceiling, from <code>arch/arm64/browser.c</code></p>
+<pre class="shell"><code>#define RAW_MAX (4u &lt;&lt; 20)  /* the reply as it came, headers and all */</code></pre>
+<p>One line, and it decides what the Pi can download in one go: 4 MiB, headers included. The release job reads the same number, as you will see.</p>
 <aside class="box try"><p class="box-h">Try it yourself</p><p>Open Blackcomb from the dock and visit a plain page such as <code>example.com</code>. Then type <code>update</code> in the Terminal: the same networking code asks GitHub whether there is a newer Joshua Tree.</p></aside>
 <h2 id="06-online-summary">Summary</h2>
 <p>The Pi joins Wi-Fi, checks certificates and fetches pages with code you can read. Next, how it updates itself.</p>
@@ -268,6 +334,18 @@ brew install lld qemu</code></pre>
 <text x="606.2" y="145.5" text-anchor="middle" fill="currentColor">if healthy</text>
 </svg><figcaption><b>Figure 7-1:</b> An update is read, fetched, verified and tried once before it is kept.</figcaption></figure>
 <p>The signature is ECDSA over the image, under the name <code>os.image</code>. No app name can contain a dot, so no signed app can ever pass as a signed kernel.</p>
+<p><b>Listing 7-1:</b> The gate in <code>arch/arm64/update.c</code> (abridged)</p>
+<pre class="shell"><code>int st = get(UPDATE_DL, latest, "kernel8.img", &amp;img, &amp;il);
+...
+st = get(UPDATE_DL, latest, "kernel8.sig", &amp;sig, &amp;sl);
+if (st != 200 || !sig || sl &gt; SIG_MAX
+    || !appsig_ok("os.image", 8, img, il, (const unsigned char *)sig, sl)) {
+    fail(...);   /* nothing is written unless it is signed */
+    uart_puts("update: refused\n");
+    heap_release(mark);
+    return;
+}</code></pre>
+<p>Everything before this point only reads. Everything after it writes to the card. The <code>if</code> is the whole boundary: a missing signature, an oversized one or a wrong one all end the same way, with <code>update: refused</code> on the serial port and the card untouched. <code>UPDATE_DL</code> and <code>latest</code> build a URL to that exact version's release, never to "latest", so a release published halfway through cannot mix one version's image with another's signature.</p>
 <h2 id="07-updating-itself-trying-it-safely">Trying it safely</h2>
 <p>A new kernel is staged beside the old one, and the Pi restarts into it once with the firmware's try-boot. Only when the new kernel comes up healthy does it become the default; otherwise the next restart is the old kernel again.</p>
 <h2 id="07-updating-itself-when-the-image-got-too-big">When the image got too big</h2>
@@ -316,6 +394,19 @@ brew install lld qemu</code></pre>
 <aside class="box try"><p class="box-h">Try it yourself</p><p>With the relay running on your Mac, type <code>sam what's the weather like</code> in the Terminal. Hold Space on the desktop to ask her out loud instead.</p></aside>
 <h2 id="08-samantha-actions">Actions</h2>
 <p>Some answers do things. When Samantha replies with an action such as writing a note, <code>arch/arm64/ask.c</code> carries it out on the Pi, and only the actions it knows.</p>
+<p>The rules are strict on purpose. An action is a line on its own, wrapped in double brackets, at most 80 characters, at most four per answer. Here is the start of the function that finds them:</p>
+<p><b>Listing 8-1:</b> Finding actions in an answer, from <code>arch/arm64/ask.c</code> (abridged)</p>
+<pre class="shell"><code>#define ACT_MAX 4
+static unsigned take_actions(char *s, unsigned n) {
+    ...
+    if (z - i &gt;= 4 &amp;&amp; z - i &lt;= ACT_LEN &amp;&amp; act_n &lt; ACT_MAX
+        &amp;&amp; starts(s + i, z - i, "[[") &amp;&amp; s[z - 2] == ']' &amp;&amp; s[z - 1] == ']') {
+        ...
+        if (m == 9 &amp;&amp; starts(p, m, "led blink")) kind = ACT_LED;
+        else if (m == 6 &amp;&amp; starts(p, m, "status")) kind = ACT_STATUS;
+        ...
+        if (kind == ACT_UNKNOWN) skip = 0;   /* keep the whole marker, so the log says what was ignored */</code></pre>
+<p>A line that looks like an action but names nothing the Pi knows is recorded as unknown, logged and ignored. A link to browse must start with <code>http://</code> or <code>https://</code>. The block is pure, no kernel calls, so <code>tools/checks/pi-actions-check.py</code> compiles it on the Mac and feeds it every awkward answer it can think of.</p>
 <h2 id="08-samantha-summary">Summary</h2>
 <p>Samantha is a conversation carried over a small, checked protocol. The last chapter is how all of this is kept working.</p>
 <a class="edit" href="https://github.com/nulljosh/joshuatree/edit/main/docs/book/08-samantha.md">Edit this page</a>
@@ -327,6 +418,9 @@ brew install lld qemu</code></pre>
 <h2 id="09-checks-checks-are-programs">Checks are programs</h2>
 <p>Each check is a script under <code>tools/checks/</code>. Most boot a real kernel in QEMU, drive it with keys and clicks through QMP, and read the screen or the serial log. A check that only passes when the code is right is called discriminating: undo the fix and it must fail.</p>
 <p>Take the size check from Chapter 7. It builds the real Pi image and fails if it is too big to fetch. When it landed, it was run once with the old, uncompressed wallpaper put back, and it failed, as it should.</p>
+<p><b>Listing 9-1:</b> One line of <code>tools/checks/ci-suite.sh</code></p>
+<pre class="shell"><code>once |5|Pi image size (13.27.3): kernel8.img stays under the 4128768 bytes a Pi's update can fetch ...|python3 ./tools/checks/arm64-image-size-check.py</code></pre>
+<p>Four fields, separated by bars: whether a flaky failure may be retried once, which shard runs it, what it proves in plain words, and the command. The plain words matter. When a check fails, its description is the first thing anyone reads.</p>
 <h2 id="09-checks-the-suite">The suite</h2>
 <p><code>tools/checks/ci-suite.sh</code> lists every check and the shard it runs on. GitHub runs eleven shards side by side, five for the PC and six for the Pi, so the whole suite finishes in about a quarter of an hour.</p>
 <figure class="fig"><svg viewBox="0 0 680 100" role="img" aria-label="Every pull request runs the whole suite before it can merge" font-family="Tree Sans, -apple-system, Helvetica, sans-serif" font-size="13">
