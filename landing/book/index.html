@@ -69,10 +69,13 @@
 cd joshuatree
 brew install lld qemu</code></pre>
 <p>That is all. Stock Apple clang builds the kernel; QEMU runs it.</p>
+<h2 id="00-preface-pictures">Pictures</h2>
+<p>The chapter plates are dithered, with scanlines, from Joshua Tree's own painting and screenshots, and from two photographs on Wikimedia Commons:</p>
+<ul><li>Chapter 1: <em>Raspberry Pi 4 Model B - Side</em> by Laserlicht, CC BY-SA 4.0. The plate made from it is shared under the same licence.</li><li>Chapter 2: <em>Intel 80386 DX die</em> by Pauli Rautakorpi, CC BY 3.0.</li></ul>
 <a class="edit" href="https://github.com/nulljosh/joshuatree/edit/main/docs/book/00-preface.md">Edit this page</a>
 </section>
 <section class="chapter" data-src="docs/book/01-first-boot.md">
-<header class="opener"><div class="plate" style="--img: url(art/breadboard.png)" aria-hidden="true"></div><p class="chap-no"><span>Chapter 1</span><b>1</b></p></header>
+<header class="opener"><div class="plate" style="--img: url(art/pi.png)" aria-hidden="true"></div><p class="chap-no"><span>Chapter 1</span><b>1</b></p></header>
 <h1 id="01-first-boot">Your first boot</h1>
 <p>In this chapter you build the kernel and boot it, first in QEMU and then on a real Raspberry Pi 4.</p>
 <h2 id="01-first-boot-building-it">Building it</h2>
@@ -95,7 +98,7 @@ brew install lld qemu</code></pre>
 <a class="edit" href="https://github.com/nulljosh/joshuatree/edit/main/docs/book/01-first-boot.md">Edit this page</a>
 </section>
 <section class="chapter" data-src="docs/book/02-power-to-pixel.md">
-<header class="opener"><div class="plate" style="--img: url(art/first-boot.png)" aria-hidden="true"></div><p class="chap-no"><span>Chapter 2</span><b>2</b></p></header>
+<header class="opener"><div class="plate" style="--img: url(art/chip.png)" aria-hidden="true"></div><p class="chap-no"><span>Chapter 2</span><b>2</b></p></header>
 <h1 id="02-power-to-pixel">From power to pixel</h1>
 <p>This chapter follows the kernel through its first second, from the firmware's jump to the first pixel on the screen.</p>
 <h2 id="02-power-to-pixel-two-machines-one-desktop">Two machines, one desktop</h2>
@@ -145,7 +148,7 @@ brew install lld qemu</code></pre>
 <a class="edit" href="https://github.com/nulljosh/joshuatree/edit/main/docs/book/02-power-to-pixel.md">Edit this page</a>
 </section>
 <section class="chapter" data-src="docs/book/03-the-desktop.md">
-<header class="opener"><div class="plate" style="--img: url(art/usb-first-light.png)" aria-hidden="true"></div><p class="chap-no"><span>Chapter 3</span><b>3</b></p></header>
+<header class="opener"><div class="plate" style="--img: url(art/desktop.png)" aria-hidden="true"></div><p class="chap-no"><span>Chapter 3</span><b>3</b></p></header>
 <h1 id="03-the-desktop">The desktop</h1>
 <p>The desktop is the part of Joshua Tree you touch: the menu bar along the top, the dock along the bottom, and windows in between.</p>
 <h2 id="03-the-desktop-windows">Windows</h2>
@@ -163,7 +166,7 @@ brew install lld qemu</code></pre>
 <a class="edit" href="https://github.com/nulljosh/joshuatree/edit/main/docs/book/03-the-desktop.md">Edit this page</a>
 </section>
 <section class="chapter" data-src="docs/book/04-apps.md">
-<header class="opener"><div class="plate" style="--img: url(art/usb-keyboard.png)" aria-hidden="true"></div><p class="chap-no"><span>Chapter 4</span><b>4</b></p></header>
+<header class="opener"><div class="plate" style="--img: url(art/apps.png)" aria-hidden="true"></div><p class="chap-no"><span>Chapter 4</span><b>4</b></p></header>
 <h1 id="04-apps">Apps</h1>
 <p>An app on Joshua Tree is a small program that runs in user mode, ring 3, with its own window. If it crashes, the kernel ends that app and the desktop keeps going.</p>
 <h2 id="04-apps-where-they-live">Where they live</h2>
@@ -199,7 +202,7 @@ brew install lld qemu</code></pre>
 <a class="edit" href="https://github.com/nulljosh/joshuatree/edit/main/docs/book/04-apps.md">Edit this page</a>
 </section>
 <section class="chapter" data-src="docs/book/05-the-card.md">
-<header class="opener"><div class="plate" style="--img: url(art/first-boot-console.png)" aria-hidden="true"></div><p class="chap-no"><span>Chapter 5</span><b>5</b></p></header>
+<header class="opener"><div class="plate" style="--img: url(art/files.png)" aria-hidden="true"></div><p class="chap-no"><span>Chapter 5</span><b>5</b></p></header>
 <h1 id="05-the-card">Files and the card</h1>
 <p>Everything you save on a Pi lands on its micro SD card, in a FAT32 file system any Mac or PC can read.</p>
 <h2 id="05-the-card-fat32">FAT32</h2>
@@ -214,7 +217,7 @@ brew install lld qemu</code></pre>
 <a class="edit" href="https://github.com/nulljosh/joshuatree/edit/main/docs/book/05-the-card.md">Edit this page</a>
 </section>
 <section class="chapter" data-src="docs/book/06-online.md">
-<header class="opener"><div class="plate" style="--img: url(art/park.png)" aria-hidden="true"></div><p class="chap-no"><span>Chapter 6</span><b>6</b></p></header>
+<header class="opener"><div class="plate" style="--img: url(art/weather.png)" aria-hidden="true"></div><p class="chap-no"><span>Chapter 6</span><b>6</b></p></header>
 <h1 id="06-online">Online</h1>
 <p>A computer you can trust has to reach the internet without trusting everything on it.</p>
 <h2 id="06-online-wi-fi-and-tls">Wi-Fi and TLS</h2>
@@ -229,7 +232,7 @@ brew install lld qemu</code></pre>
 <a class="edit" href="https://github.com/nulljosh/joshuatree/edit/main/docs/book/06-online.md">Edit this page</a>
 </section>
 <section class="chapter" data-src="docs/book/07-updating-itself.md">
-<header class="opener"><div class="plate" style="--img: url(art/breadboard.png)" aria-hidden="true"></div><p class="chap-no"><span>Chapter 7</span><b>7</b></p></header>
+<header class="opener"><div class="plate" style="--img: url(art/terminal.png)" aria-hidden="true"></div><p class="chap-no"><span>Chapter 7</span><b>7</b></p></header>
 <h1 id="07-updating-itself">Updating itself</h1>
 <p>Every change merged to the repository becomes a release on GitHub, and a Pi can install it from Settings or the Terminal.</p>
 <h2 id="07-updating-itself-what-a-release-holds">What a release holds</h2>
@@ -275,7 +278,7 @@ brew install lld qemu</code></pre>
 <a class="edit" href="https://github.com/nulljosh/joshuatree/edit/main/docs/book/07-updating-itself.md">Edit this page</a>
 </section>
 <section class="chapter" data-src="docs/book/08-samantha.md">
-<header class="opener"><div class="plate" style="--img: url(art/first-boot.png)" aria-hidden="true"></div><p class="chap-no"><span>Chapter 8</span><b>8</b></p></header>
+<header class="opener"><div class="plate" style="--img: url(art/samantha.png)" aria-hidden="true"></div><p class="chap-no"><span>Chapter 8</span><b>8</b></p></header>
 <h1 id="08-samantha">Samantha</h1>
 <p>Samantha is the voice of Joshua Tree: ask her something and she answers.</p>
 <h2 id="08-samantha-the-relay">The relay</h2>
@@ -318,7 +321,7 @@ brew install lld qemu</code></pre>
 <a class="edit" href="https://github.com/nulljosh/joshuatree/edit/main/docs/book/08-samantha.md">Edit this page</a>
 </section>
 <section class="chapter" data-src="docs/book/09-checks.md">
-<header class="opener"><div class="plate" style="--img: url(art/usb-first-light.png)" aria-hidden="true"></div><p class="chap-no"><span>Chapter 9</span><b>9</b></p></header>
+<header class="opener"><div class="plate" style="--img: url(art/kit.png)" aria-hidden="true"></div><p class="chap-no"><span>Chapter 9</span><b>9</b></p></header>
 <h1 id="09-checks">How it stays working</h1>
 <p>Joshua Tree has about four hundred checks, and every pull request runs them before it can merge.</p>
 <h2 id="09-checks-checks-are-programs">Checks are programs</h2>

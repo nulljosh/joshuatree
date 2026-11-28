@@ -27,3 +27,10 @@ brew install lld qemu
 ```
 
 That is all. Stock Apple clang builds the kernel; QEMU runs it.
+
+## Pictures
+
+The chapter plates are dithered, with scanlines, from Joshua Tree's own painting and screenshots, and from two photographs on Wikimedia Commons:
+
+- Chapter 1: *Raspberry Pi 4 Model B - Side* by Laserlicht, CC BY-SA 4.0. The plate made from it is shared under the same licence.
+- Chapter 2: *Intel 80386 DX die* by Pauli Rautakorpi, CC BY 3.0.

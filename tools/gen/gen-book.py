@@ -19,7 +19,7 @@ CHAPTERS = sorted(glob.glob("docs/book/*.md"))
 OUT = "landing/book/index.html"
 PDF = "landing/book/joshua-tree-book.pdf"
 APPENDICES = []   # the user guide joins as Appendix A once its image paths resolve from landing/book
-ART = ["park", "breadboard", "first-boot", "usb-first-light", "usb-keyboard", "first-boot-console"]  # plates in landing/book/art, from docs/brand/park-wall.png and docs/book photos
+ART = ["park", "pi", "chip", "desktop", "apps", "files", "weather", "terminal", "samantha", "kit"]  # one plate a section, in order: dithered with scanlines; pi and chip are Wikimedia Commons photos (credited in the preface), the rest Joshua Tree's own art and screenshots
 
 KW = r"\b(fn|tool|let|var|if|else|while|for|in|return|break|continue|true|false|and|or|not|struct|enum|match|nil|import|as|try|catch|throw|extern|self)\b"
 TY = r"\b(int|float|bool|str|Result|Json|Set)\b|\b[A-Z]\w*\b"
