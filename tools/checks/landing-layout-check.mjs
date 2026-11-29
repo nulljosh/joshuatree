@@ -90,7 +90,7 @@ try {
       return {
         facts, counts, sections,
         linkColor: ls && ls.color, bodyColor: body,
-        ad: !!(want && want.querySelector('video source[src*="joshua-tree-ad-v"][src$=".mp4"]')),
+        ad: !!(want && want.querySelector('video source[src^="joshua-tree-ad"][src$=".mp4"]')),
         videos: want ? want.querySelectorAll('video').length : 0,
         scrolled: scrollY,
       };

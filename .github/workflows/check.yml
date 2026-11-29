@@ -68,7 +68,8 @@ jobs:
           # 13.21.6: also landing-only when the rest is docs, images, the architecture map, the sticker
           # sheet, or the landing's own checks and generators (13.21.5 ran the whole OS suite for a hero redesign).
           # 13.27.5: the book (docs/book, landing/book, tools/gen/gen-book.py) too: every push to it ran ~16 minutes of OS checks.
-          if echo "$files" | grep -qvE '^landing/|^VERSION$|\.md$|^docs/brand/stickers/|^docs/.*\.(png|jpg|webp|svg)$|^architecture\.svg$|^tools/checks/(landing-|hero-|headline-sync-check\.mjs$)|^docs/book/page\.html$|^tools/gen/(map\.py|gen_stickers\.py|landing-roadmap\.py|inject-landing-|gen-book\.py)'; then
+          # 13.27.9: and the screenshot scripts and their checks (13.27.8 ran the whole suite for a README picture); the demo job runs those checks.
+          if echo "$files" | grep -qvE '^landing/|^VERSION$|\.md$|^docs/brand/stickers/|^docs/.*\.(png|jpg|webp|svg)$|^architecture\.svg$|^tools/checks/(landing-|hero-|headline-sync-check\.mjs$)|^docs/book/page\.html$|^tools/gen/(map\.py|gen_stickers\.py|landing-roadmap\.py|inject-landing-|gen-book\.py|readme-shots\.py|gen_readme_banner\.py)|^tools/(landing-shots\.py|landing_shots_manifest\.py)$|^tools/checks/readme-banner-check\.py$'; then
             echo kernel=true >> "$GITHUB_OUTPUT"
           else
             echo kernel=false >> "$GITHUB_OUTPUT"
@@ -270,7 +271,7 @@ jobs:
           # slow runner fails fast and tries again instead of spending the shard's 30 minutes (17 minutes once, 2026-10-26)
           echo 'Acquire::Retries "5"; Acquire::http::Timeout "20"; Acquire::https::Timeout "20";' | sudo tee /etc/apt/apt.conf.d/80-retries >/dev/null
           for i in 1 2 3; do timeout 4m sudo apt-get update && break; done
-          sudo apt-get install -y --no-install-recommends clang lld qemu-system-x86
+          sudo apt-get install -y --no-install-recommends clang lld qemu-system-x86 python3-pil
       - name: Build kernel.elf (also copies to landing/v86/kernel.elf)
         run: make kernel.elf
       - name: Install Node dependencies
@@ -288,6 +289,8 @@ jobs:
         with:
           path: ~/apt-debs
           key: apt-debs-demo-24.04-v1
+      - name: README banner and screenshot, landing tiles match their sources (also in the suite; here so landing-only PRs keep them)
+        run: python3 tools/checks/readme-banner-check.py && python3 tools/checks/landing-shots-fresh-check.py
       - name: Landing specs and footer in Chromium and WebKit (moved from the suite, which installs no WebKit)
         run: node tools/checks/landing-specs-footer-check.mjs
       - name: Landing demo Chat check (retries once on a timing flake)

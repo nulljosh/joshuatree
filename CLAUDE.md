@@ -46,5 +46,3 @@ Read this section before touching `arch/arm64/`.
 - PRs open as drafts (`gh pr create --draft`). Run targeted checks, `gh pr ready` before the first push, then merge on green CI, one PR at a time (the repo requires up-to-date branches).
 - On a conflict in a generated file (`VERSION`, `landing/index.html`, `landing/version.txt`, generated blocks in `docs/ARCHITECTURE.md`), take main's side, then regenerate.
 - Never resolve a Makefile conflict by taking one side blindly. Never push conflict markers.
-## Other agents
-`AGENTS.md` points Codex here. Codex starts with the Loop handoff in `docs/ROADMAP.md`, then its Top 10, one task, one branch, one PR. Good fits: reviews against checks, `tools/ci-local.sh` (one run at a time), small tested fixes, relay and script work, docs, regenerating `tools/gen/` graphs. Poor fits: long unattended loops, the big `kernel/kernel.c` split, anything needing the real Pi board.

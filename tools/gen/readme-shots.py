@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""The README's screenshot: the Pi desktop on its own park painting with Weather open, taken headless.
+"""The README's screenshot: the Pi desktop on its own park painting with nothing open, taken headless.
 
 One boot of the ARM kernel on QEMU's virt machine (ramfb, virtio keyboard and tablet), built with PARK_WALL so it shows
 the Pi's wallpaper rather than the checks' flat blue, and with feedsfix so Weather reads a fixed reading from this
 script's own server (illustration data, as the landing clips use), not the live feed. It closes the boot Console,
-opens Weather from the dock, parks the pointer, takes a QMP screendump and writes docs/brand/readme-weather.png with
+parks the pointer, takes a QMP screendump and writes docs/brand/readme-desktop.png with
 the hero card's rounded corners. Never opens a window.
 Usage: python3 tools/gen/readme-shots.py   (from anywhere; needs clang's aarch64 target, ld.lld, qemu-system-aarch64, Pillow)
 """
@@ -13,7 +13,7 @@ from PIL import Image, ImageDraw
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 ARCH = os.path.join(ROOT, "arch", "arm64")
-OUT = os.path.join(ROOT, "docs", "brand", "readme-weather.png")
+OUT = os.path.join(ROOT, "docs", "brand", "readme-desktop.png")
 W, H, R = 800, 600, 14
 ICON = max(16, min(H * 7 // 100, (min(740, W - 40) - 2 * 10 - 11 * 6) // 12))
 DX0, DY0 = (W - (12 * ICON + 11 * 6 + 2 * 10)) // 2, H - ICON - 2 * 10 - 24
@@ -65,8 +65,6 @@ def main():
             time.sleep(0.3)
         n = len(uart()); click((W - 500) // 2 + 24, 100 + 16)                   # the boot Console's red dot
         if not wait_for("console closed", 6, n): sys.exit("readme-shots: the boot Console did not close")
-        n = len(uart()); click(*slot(8))                                          # Weather
-        if not wait_for("weather: temp", 15, n): sys.exit("readme-shots: Weather did not open: %r" % uart()[n:][-300:])
         point(W - 1, H - 1); time.sleep(1.5)                                       # the pointer out of the picture, the tooltip gone
         cmd("screendump", filename=shot)
         for _ in range(30):

@@ -4,7 +4,7 @@
 Fails if README.md's first image is not docs/brand/readme-banner.png, if the banner is missing or not 1600 x 640
 with transparent corners, if the README goes back to a wall of screenshots (landing/shots/), or if the banner's
 headline drifts from the landing's <h1>. Regenerate with tools/gen/gen_readme_banner.py.
-13.25.0: the README also shows one real Pi screenshot, docs/brand/readme-weather.png (tools/gen/readme-shots.py): it must
+13.25.0: the README also shows one real Pi screenshot, docs/brand/readme-desktop.png (tools/gen/readme-shots.py): it must
 be there, 800 x 600 with rounded corners, and come after the banner.
 """
 import os, re, sys
@@ -18,12 +18,12 @@ imgs = re.findall(r'<img[^>]+src="([^"]+)"|!\[[^\]]*\]\(([^)]+)\)', readme)
 first = next((a or b for a, b in imgs), None)
 if first != "docs/brand/readme-banner.png": fails.append(f"the README's first image is {first}, not the banner")
 if "landing/shots/" in readme: fails.append("the README shows landing screenshots again; the banner is its one picture")
-shot = os.path.join(ROOT, "docs/brand/readme-weather.png")
-if "docs/brand/readme-weather.png" not in [a or b for a, b in imgs][1:]: fails.append("the README does not show the Pi screenshot after the banner")
-elif not os.path.exists(shot): fails.append("docs/brand/readme-weather.png is missing; tools/gen/readme-shots.py takes it")
+shot = os.path.join(ROOT, "docs/brand/readme-desktop.png")
+if "docs/brand/readme-desktop.png" not in [a or b for a, b in imgs][1:]: fails.append("the README does not show the Pi screenshot after the banner")
+elif not os.path.exists(shot): fails.append("docs/brand/readme-desktop.png is missing; tools/gen/readme-shots.py takes it")
 else:
     sh = Image.open(shot)
-    if sh.size != (800, 600) or sh.mode != "RGBA" or sh.getpixel((0, 0))[3] != 0: fails.append("readme-weather.png is not 800 x 600 with transparent corners")
+    if sh.size != (800, 600) or sh.mode != "RGBA" or sh.getpixel((0, 0))[3] != 0: fails.append("readme-desktop.png is not 800 x 600 with transparent corners")
 p = os.path.join(ROOT, "docs/brand/readme-banner.png")
 if not os.path.exists(p): fails.append("docs/brand/readme-banner.png is missing")
 else:
