@@ -83,7 +83,6 @@ A freestanding kernel for i386 and the Raspberry Pi 4, no libc. This is the forw
   - Next: make `iconinset-check.py` measure fleet margins, then fix what it finds.
   - Details in PR 425.
 - [ ] [Joshua] Judge the live landing against the Plank landing, the bar for the whole site. List what still falls short, in his words.
-- [x] Trim the repeats (13.21.2): top divider, stats row and the Pi tile that repeated Protected are gone; Download PC ISO joins the hero; the desktop clips are one scroll-snap strip.
 - [ ] Reorder toward apple.com/macos (Joshua, 2026-11-18, graded B-): a sticky local nav (Overview, Apps, Pi, Specs, a Try it pill), then hero, the clips strip, three one-idea chapters (38 apps, protected apps, a real Pi), specs, and one closer with the film, waitlist and Build. The six Nimbus build steps move to their own page.
   - [x] 13.21.2: the local nav (fixed, 52 px, Overview, Apps, Pi, Specs and a Try it pill) and an app wall that ends on a full row (a grid, Depths full width as the feature). `landing-layout-check.mjs` fails if the nav lets go on scroll, links to a missing section, or the wall's last row is short.
   - [ ] On a phone the wall is 19 tiles in one column, about 3,000 px of scroll: make it a sideways strip like the desktop clips.
@@ -288,7 +287,6 @@ Measured against the closest from-scratch peers: SerenityOS (the one-person-scal
 - [ ] [Opus] Input routing by focus instead of the current global key/click pull.
 - [ ] [Opus] Every app converted from a blocking loop to open/draw/on_key/on_click handlers, or its own task.
 - [ ] [Sonnet] Right-click context menus.
-- [x] [Sonnet] Lock screen, sleep, and ACPI shutdown. Lock screen and Sleep shipped on the Pi (11.0.0, 13.24.0); 13.25.0 makes the PC's Shut Down really power off through ACPI (`kernel/acpi.c`, `acpi-off-check.py`).
 - [ ] [Sonnet] Maps app. The wallpaper already fetches map tiles.
 - [ ] [Sonnet] Files app view options: list, grid, columns, with adjustable sorting and grouping.
 - [ ] [Sonnet] Mail account configuration: setup for multiple accounts, IMAP/POP/SMTP settings.
