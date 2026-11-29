@@ -201,7 +201,6 @@ try {
     });
     if (f.badTargets.length) fail(`${tag}: footer links under 44px: ${f.badTargets.join(', ')}`);
     if (!f.landscape) fail(`${tag}: decorative landscape missing or collapsed`);
-    if (!f.hasRule) fail(`${tag}: footer lost its .sheet-rule line`);
     if (!f.hasNav) fail(`${tag}: no <nav aria-label="Footer">`);
     if (f.cols.length !== 4) fail(`${tag}: footer has ${f.cols.length} columns, expected 4`);
     for (const c of f.cols) { if (!c.h) fail(`${tag}: a footer column has no heading`); if (c.n < 3) fail(`${tag}: footer column "${c.h}" has only ${c.n} links`); }

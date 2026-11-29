@@ -199,15 +199,8 @@ def shoot(name):
                 time.sleep(1.0)
             if name == "windgate":
                 key("spc"); time.sleep(2.0)    # start the breath: the tile shows the circle growing
-        elif name == "desktop-apps":           # the hero (README and landing): the desktop at work, two apps open
-            for app in ("terminal", "weather"):   # two windows: the most i386 keeps open at once
-                click(SLOT0_X + SLOT[app] * PITCH + ICON // 2, DOCK_Y); time.sleep(2.5)
-                move(700, 250); time.sleep(0.5)   # off the dock before the next window: no hover label under it
-                if app == "terminal":
-                    for line in ("uptime", "mem", "ls"): type_text(line); key("ret"); time.sleep(0.6)
-            for _ in range(8):
-                if "wxstate=ok" in serial(): break
-                time.sleep(4); key("r")
+        elif name == "desktop-apps":           # the hero (README and landing): the bare desktop, no windows open (13.27.8)
+            time.sleep(2.0)
         else:
             start_clip()                       # from before the click, so the clip shows the window opening
             click(SLOT0_X + SLOT[name] * PITCH + ICON // 2, DOCK_Y)

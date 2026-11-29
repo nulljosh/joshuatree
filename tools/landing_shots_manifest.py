@@ -27,7 +27,7 @@ EXTRA = {"app-chess": ["user/chess_core.h"], "app-hamurapi": ["user/hamurabi_spr
 # Shared drawing code every program links in. Changing it can change every tile.
 SHARED = ["lib/text_ink.h", "user/libjt/mono.c", "user/libjt/aamono.h", "user/jtsys.h", "user/libjt/text.c", "user/libjt/text.h", "user/libjt/aafont.h",
           "user/libjt/stdio.c", "user/libjt/stdio.h", "user/libjt/string.c", "user/libjt/stdlib.c"]
-KERNEL["desktop-apps"] += ["user/weather.c", "user/terminal.c"] + SHARED
+KERNEL["desktop-apps"] += SHARED
 # The shot script itself: a new crop, size or clock changes every tile.
 SCRIPT = "tools/landing-shots.py"
 

@@ -16,7 +16,7 @@
 
 ## On a Pi
 
-<img src="docs/brand/readme-weather.png" width="100%" alt="The Joshua Tree desktop on a Raspberry Pi, on its park painting, with Weather open: Vancouver, BC, 14 degrees and partly cloudy, then the next five days">
+<img src="docs/brand/readme-desktop.png" width="100%" alt="The Joshua Tree desktop on a Raspberry Pi, on its park painting">
 
 ## Docs
 
