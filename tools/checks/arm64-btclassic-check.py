@@ -383,7 +383,8 @@ try:
     check("its control request before encryption hears pending, then yes; interrupt hears yes",
           resp == [(0x40, 0x70, 1, 1), (0x40, 0x70, 0, 0), (0x41, 0x71, 0, 0)], resp)
     check("we open no channel of our own", not [d for c, d in b.fake.sig if c == 0x02], b.fake.sig)
-    check("SET_PROTOCOL boot on control, and it types", b.fake.ctrl_data[:1] == [b"\x70"] and b.wait_for("key 35 down", 5), (b.fake.ctrl_data, b.uart()[-400:]))
+    typed = b.wait_for("key 35 down", 10)   # the fake types only after SET_PROTOCOL reached it; "ready" prints as it is queued, before the radio has sent it
+    check("SET_PROTOCOL boot on control, and it types", typed and b.fake.ctrl_data[:1] == [b"\x70"], (b.fake.ctrl_data, b.uart()[-400:]))
     check("only the first dial went out", b.fake.dials == 1, b.fake.dials)
     check("the fake keyboard saw nothing malformed", not b.fake.problems, b.fake.problems)
 finally: b.close()
