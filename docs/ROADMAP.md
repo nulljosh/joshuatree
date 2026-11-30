@@ -528,3 +528,10 @@ Rules kept:
 - No keys on the public card. Flash only the dev card, and only when Joshua says it is in.
 - Every X.0.0 ships a refreshed logo and UI.
 - No number in landing or ad copy without a source (the $35 Pi price was wrong).
+
+## Ingested 2026-11-29
+- [ ] Remove power icon from top status/menu bar; it belongs in the top-left menu icon, like Apple
+- [ ] Icons still look sandy, under-saturated and faded; find icon inspiration (screenshot in notes/attachments/2026-11-29/23556-1.png)
+- [ ] Refresh Product Hunt, work out how to keep it updated
+- [ ] Post to Reddit, OSdev etc.
+- [ ] Try reposting (screenshot notes/attachments/2026-11-29/23550-1.png)
