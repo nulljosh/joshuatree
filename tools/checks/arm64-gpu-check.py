@@ -10,6 +10,10 @@ copies (no response-bit gate, no ACK wait) must fail.
 13.20.1 adds gpu_copy: the same job with a LOAD_TILE_BUFFER_GENERAL (packet 30) per tile, the fake V3D reads the source
 rectangle at the load's address and writes it to the destination, and a copy with a wrong source address, no load or a
 wrong load stride must fail.
+13.28.0 adds `gpu bench` (v14, slice 3): five presents each way, the CPU's (a stand-in that takes longer) and the V3D's, a
+line with each frame's time and the V3D's split into cache cleans and the job, every pixel matching the source, and
+"the V3D is faster"; a bench with no back buffer refuses. A list longer than gpu_cl holds (2048x2048, 1024 tiles) is a
+bad rectangle, not an overrun. A bench that skips the V3D's copy and a paint with no tile bound must fail.
 Part 2, QEMU: `gpu` typed in virt's Terminal says "gpu: no V3D on this machine". raspi4b has no keyboard, so the gpu image
 (-DGPU_TEST) runs it once the screen is up: it has no bridge, so one line ("gpu: no V3D bridge"), no V3D register read,
 and the boot goes on to the desktop with no crash.
@@ -155,6 +159,8 @@ static void job_l2t(unsigned v) {
     if (v == 0x100 && done) tmu = 1;
     if (v == 5 && done && tmu) { job_write(); done = tmu = 0; }
 }
+static int cpu_calls;
+static void slow_cpu_copy(int x, int y, int w, int h) { (void)x; (void)y; (void)w; (void)h; cpu_calls++; now_t += 50000; }
 static char said[512];
 static void say(const char *s) { strncat(said, s, sizeof said - strlen(said) - 1); }
 static void reset(void) { nt = ntag = nw = 0; v3d_reads = 0; said[0] = 0; gpu_up = 0; asb_m = asb_s = 1; grafx = 0x1000; deny_bit = ack_stuck = 0; bridge = 0x62726467u; }
@@ -210,6 +216,20 @@ int main(void) {
       said[0] = 0; assert(gpu_copy(say, sbuf, 256, dbuf, 300, 0, 10) == 0 && strstr(said, "bad rectangle"));
       said[0] = 0; assert(gpu_copy(say, sbuf, 100, dbuf, 300, 150, 90) == 0 && strstr(said, "bad rectangle"));
       job_base = gpu_px; }
+    /* gpu bench: a 320x200 frame, five presents each way; the stand-in CPU copy is slow, so the V3D wins, and its frame
+       must be the back buffer's, pixel for pixel */
+    { static unsigned bsrc[320 * 200] __attribute__((aligned(16))), bdst[320 * 200] __attribute__((aligned(16)));
+      for (unsigned i = 0; i < 320 * 200; i++) bsrc[i] = 0xb0000000u + i;
+      memset(bdst, 0, sizeof bdst);
+      job_base = bdst; job_src_base = bsrc; said[0] = 0; cpu_calls = 0;
+      assert(gpu_bench(say, bsrc, bdst, 320, 320, 200, slow_cpu_copy) == 1);
+      assert(cpu_calls == 5 && strstr(said, "gpu bench 320x200, a frame: cpu ") && strstr(said, " ms (cache cleans ") && strstr(said, ", the V3D ")
+             && strstr(said, "gpu: the V3D is faster, frames match\n") && job_tiles == 20 && job_loads == 20);
+      for (unsigned i = 0; i < 320 * 200; i++) assert(bdst[i] == bsrc[i]);
+      said[0] = 0; assert(gpu_bench(say, bsrc, bsrc, 320, 320, 200, slow_cpu_copy) == 0 && strstr(said, "no back buffer"));
+      job_base = gpu_px; }
+    /* one list holds 720 tiles: a 2048x2048 frame is refused before a byte of it is written */
+    said[0] = 0; assert(gpu_paint(gpu_px, 2048, 2048, 2048, 1, 0, 0) == 0 && strstr(said, "bad rectangle"));
     hang = 1; said[0] = 0;   /* a V3D that never finishes: the poll times out and says where the CLE stopped */
     assert(gpu_clear(say, 1) == 0 && strstr(said, "gpu: the job hung (CT1CS ")); hang = 0;
     job_base = gpu_px;
@@ -257,13 +277,16 @@ for name, a, b in (("no response-bit gate", "!(mbox[4] & 0x80000000u) || ", ""),
                    ("the copy's load from the wrong source address", "cw(GPU_BUS(src), 4);", "cw(GPU_BUS(src) + 256, 4);"),
                    ("the copy with no load per tile", "if (src) cload(src, spitch, h);", ""),
                    ("the copy's load with the wrong stride", "((unsigned long long)spitch * 4 << 28)", "((unsigned long long)(spitch + 1) * 4 << 28)"),
-                   ("no up check", "if (!gpu_up) { show(\"gpu: not up, run gpu first\\n\"); return 0; }", "")):
+                   ("no up check", "if (!gpu_up) { show(\"gpu: not up, run gpu first\\n\"); return 0; }   /* paint */", ""),
+                   ("a bench that skips the V3D's copy", "for (int i = 0; i < 5; i++) if (!gpu_paint(dst, pitch, w, h, 0, src, pitch)) return 0;", ""),
+                   ("no tile bound", "if (tw * th > GPU_TILES) { show(\"gpu: bad rectangle\\n\"); return 0; }", "")):
     assert a in src, "mutation anchor gone: " + name
     assert host_rc(src.replace(a, b, 1)) != 0, "the copy with %s passed" % name
 print("PASS: host: Linux's sequence on a fake Pi 4 reads back V3D 4.2; a refused tag, a missing bridge and a stuck ACK stop "
       "before any V3D register is read; `gpu clear` hands a fake V3D Mesa's clear list and reads its colour back, and refuses "
       "before bring-up; `gpu_copy` loads each tile from the source and the fake V3D copies the pattern, edges clipped "
-      "(sixteen broken copies fail)", flush=True)
+      "(sixteen broken copies fail); `gpu bench` times five presents each way, splits the V3D's into cache cleans and the job "
+      "and checks every pixel; a list too long for gpu_cl is refused", flush=True)
 
 subprocess.run(["make", "-s", "-C", str(ARCH), "kernel8.elf", "gpu-kernel8.img"], check=True, capture_output=True)
 
