@@ -1,6 +1,6 @@
 /* 10.3.0, the battery. A Pi laptop or UPS board reports its cell through a MAX17048 fuel gauge at I2C address 0x36 on
    the HAT pins (GPIO 2 and 3, BSC1), as Geekworm's boards do: VCELL (register 0x02, 78.125 uV a step) and SOC (0x04, the
-   percent in the high byte). Read once at boot and once a minute; with no gauge the menu bar keeps its power symbol.
+   percent in the high byte). Read once at boot and once a minute; with no gauge the menu bar shows no battery (13.28.1: and no power symbol either; Sleep, Restart and Shut Down are in the tree menu).
    ponytail: one chip, one bus. Another gauge (an INA219, a PiSugar) is another reader beside bat_read. */
 static int bat_pct = -1, bat_mv;   /* -1: no battery found */
 /* register bytes 0x02 to 0x05 in, the percent out (0 to 100), or -1 when VCELL reads zero (no cell) */

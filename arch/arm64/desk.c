@@ -486,13 +486,13 @@ void menubar_wifi(int state) {
 #ifdef WIFI_ICON_TEST   /* the wifiicon check's builds: where the fan is, for arm64-quietboot-check.py to look at its pixels */
     uart_puts("wifi icon "); uart_dec((unsigned)ox); uart_putc(','); uart_dec((unsigned)oy); uart_putc(','); uart_dec((unsigned)R); uart_putc('\n');
 #endif
-    /* 3.13.0: two more status icons left of the fan, a speaker (dim and without waves at volume 0) and a power symbol. A click on
-       any of them, the fan and the clock too, opens Settings at its section (menubar_click). */
+    /* 3.13.0: status icons left of the fan, a speaker (dim and without waves at volume 0) and, with a gauge, the battery. A click
+       on any of them, the fan and the clock too, opens Settings at its section (menubar_click). 13.28.1 (#1215): no power
+       symbol, as on a Mac: Sleep, Restart and Shut Down live in the tree menu at the left. */
     int isz = sg(16), sx = ox - R - sg(14) - isz, wx = sx - sg(12) - isz, iy = (mb - 1 - isz) / 2, vol = audio_volume();
     glyph_paint(GL_SOUND, vol == 0 ? 0 : vol <= 50 ? 1 : 2, sx, iy, isz, WIFI_INK);   /* ink at every volume: the waves say the level, not a grey */
-    int lx = wx;   /* the left edge of the status icons: the mic and the reader's mark go left of it */
-    if (bat_pct < 0) glyph_paint(GL_POWER, 0, wx, iy, isz, WIFI_INK);
-    else {   /* 10.3.0: a battery in the power symbol's place, filled to the charge (terracotta at 20 and under), its percent to the left */
+    int lx = sx;   /* the left edge of the status icons: the mic and the reader's mark go left of it */
+    if (bat_pct >= 0) {   /* 10.3.0: a battery left of the speaker, filled to the charge (terracotta at 20 and under), its percent to the left */
         int k = sg(1) > 1 ? sg(1) : 1, bw = isz - sg(3), bh = isz / 2, by = iy + (isz - bh) / 2;
         unsigned ink = fb_color(WIFI_INK);
         fb_rect(wx, by, bw, k, ink); fb_rect(wx, by + bh - k, bw, k, ink); fb_rect(wx, by, k, bh, ink); fb_rect(wx + bw - k, by, k, bh, ink);
@@ -504,7 +504,7 @@ void menubar_wifi(int state) {
         lx = wx - sg(6) - tw;
         text_draw(2, pc, lx, (mb + sg(8)) / 2, sg(120), fb_color(0x001C1C1E), fb, fb_pitch, W, H);
     }
-    if (mb_mic) {   /* voice mode is listening (ask.c): a terracotta microphone left of the power symbol, a capsule on a stem */
+    if (mb_mic) {   /* voice mode is listening (ask.c): a terracotta microphone left of the status icons, a capsule on a stem */
         int mx = lx - sg(12) - isz, cw = isz * 2 / 5, ch = isz * 3 / 5, cx0 = mx + (isz - cw) / 2;
         unsigned t = fb_color(ui_accent);
         fb_rect(cx0, iy, cw, ch, t);
@@ -521,7 +521,7 @@ void menubar_wifi(int state) {
         text_draw(2, "Focus", fx - tw, (mb + sg(8)) / 2, sg(120), fb_color(0x001C1C1E), fb, fb_pitch, fx, H);
         focus_hit[0] = fx - tw - sg(5); focus_hit[1] = fx + sg(5);
     }
-    mb_hit[0][0] = wx - sg(5); mb_hit[0][1] = wx + isz + sg(5);         /* power */
+    mb_hit[0][0] = bat_pct >= 0 ? wx - sg(5) : 0; mb_hit[0][1] = bat_pct >= 0 ? wx + isz + sg(5) : 0;   /* the battery, when there is one */
     mb_hit[1][0] = sx - sg(5); mb_hit[1][1] = sx + isz + sg(5);         /* sound */
     mb_hit[2][0] = ox - R - sg(5); mb_hit[2][1] = ox + R + sg(5);       /* Wi-Fi */
     mb_hit[3][0] = cx - sg(5); mb_hit[3][1] = W;                        /* the clock */
@@ -529,20 +529,20 @@ void menubar_wifi(int state) {
         int moved = 0;
         for (int i = 0; i < 4; i++) for (int j = 0; j < 2; j++) if (said[i][j] != mb_hit[i][j]) { said[i][j] = mb_hit[i][j]; moved = 1; }
         if (moved) {
-            static const char *const nm[4] = { "power", "sound", "wifi", "clock" };
+            static const char *const nm[4] = { "battery", "sound", "wifi", "clock" };
             con_quiet = 1; uart_puts("menubar icons");
-            for (int i = 0; i < 4; i++) { uart_putc(' '); uart_puts(nm[i]); uart_putc(' '); uart_dec((unsigned)mb_hit[i][0]); uart_putc('-'); uart_dec((unsigned)mb_hit[i][1]); }
+            for (int i = 0; i < 4; i++) { if (mb_hit[i][1] <= mb_hit[i][0]) continue; uart_putc(' '); uart_puts(nm[i]); uart_putc(' '); uart_dec((unsigned)mb_hit[i][0]); uart_putc('-'); uart_dec((unsigned)mb_hit[i][1]); }
             uart_putc('\n');
         }
     }
-    int nx = mb_x0 + sg(12), nw = wx - sg(16) - nx;
+    int nx = mb_x0 + sg(12), nw = lx - sg(16) - nx;
     if (notice.text[0] && nw > 0)
         text_draw(2, notice.text, nx, (mb + sg(8)) / 2, sg(120), fb_color(0x001C1C1E), fb, fb_pitch, nx + nw, H);
     fb_flush(mb_x0, 0, W - mb_x0, mb);
 }
 int menubar_click(int x, int y) {
-    static const int section[4] = { SET_ABOUT, SET_SOUND, SET_ABOUT, SET_TIME };
-    static const char *const name[4] = { "power", "sound", "wifi", "clock" };
+    static const int section[4] = { SET_DISPLAY, SET_SOUND, SET_ABOUT, SET_TIME };   /* the battery: Display, where dimming and the saver are */
+    static const char *const name[4] = { "battery", "sound", "wifi", "clock" };
     if (!fb || y >= mb_h) return 0;
     if (focus_hit[1] > focus_hit[0] && x >= focus_hit[0] && x < focus_hit[1]) { focus_set(0); return 1; }
     for (int i = 0; i < 4; i++) if (mb_hit[i][1] > mb_hit[i][0] && x >= mb_hit[i][0] && x < mb_hit[i][1]) {
@@ -551,8 +551,7 @@ int menubar_click(int x, int y) {
            arrow went missing until it moved. Lift it first, put it back after. */
         void cur_hide(void); void cur_show(void);
         cur_hide();
-        if (i == 0) tree_open();   /* the power symbol is Sleep, Restart and Shut Down, not Settings */
-        else settings_open(section[i]);
+        settings_open(section[i]);
         cur_show();
         return 1;
     }

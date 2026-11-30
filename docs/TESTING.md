@@ -43,7 +43,7 @@ Bench first. On the Mac, run the relay with `--bench-dir ~/.cache/joshuatree/ben
 35. **Scan.** `scan` (or `scan ADDRESS`) saves `PHOTOS/SCAN0001.JPG`, and Photos shows it.
 36. **Clock after a stale card (13.9.3).** The menu bar clock sets itself within a minute. `google.com` opens in Blackcomb. `update` reaches the release.
 37. **Paddle and dragging (13.9.3).** Paddle stays smooth while a window is dragged.
-38. **Menu bar icons (13.9.3).** The power symbol shows Sleep, Restart and Shut Down. The clock opens Date and Time.
+38. **Menu bar icons (13.28.1).** No power symbol at the top right; the tree menu at the top left has Sleep, Restart and Shut Down. The clock opens Date and Time.
 39. **Update over the air (13.19.0).** On a card flashed with 13.19.0 or later: `update`, then `update install`. It restarts into the newest release; Wi-Fi, `sam` and `bench` still work.
 40. **Blue by default (13.21.0).** Selections, buttons and the caret are blue; Weather is a blue sky. Settings, Display, Accent: step to Green, and Settings, Spotlight and the next app you open turn green. Restart: still green.
 41. **Auto lock (13.24.0).** Signed in, Screen saver after 1 minute. When the clock shows, press a key: the lock card with your name, not the desktop, and the key is not typed. A wrong password says so. Your password brings your windows back as they were.
