@@ -14,8 +14,9 @@ status icons and JT/SETTINGS.TXT.
      on the second boot. Right changes the wallpaper to Clay and the whole desktop repaints (wallpaper, the menu bar's blend, the dock
      tray's surroundings), Right again to Ink, Left back to Clay. Esc closes: the window's place is the new wallpaper. The
      Calculator then opens and closes: the pixels it saved at boot are refilled, so its place is the new wallpaper too, not the old one.
-  4. The menu bar's icons (speaker, power, and the Wi-Fi fan and the clock beside them): their columns come off the UART, a click
-     on each opens Settings at its section (Sound, About, About, Date and Time). In Sound the + and - buttons step the volume by
+  4. The menu bar's icons (the speaker, the Wi-Fi fan and the clock): their columns come off the UART, a click on each opens
+     Settings at its section (Sound, About, Date and Time). 13.28.1 (#1215): no power symbol, as on a Mac: nothing is drawn
+     where it stood, a click there does nothing, and F10's tree menu holds Sleep, Restart and Shut Down. In Sound the + and - buttons step the volume by
      10 and the menu bar's speaker follows; Mute toggles to 0 and back. In Dock the + button steps the tile size.
   5. The card: after the session JT/SETTINGS.TXT (read back with mtools) holds the last choices, and a second boot on the same
      card says `settings loaded ...` with them and shows the saved wallpaper without opening anything.
@@ -259,14 +260,17 @@ try:
     base = S.shot()
     check("boot: no settings file on a fresh card, the wallpaper is grey (the default) and the clock page has no card message yet",
           "settings loaded" not in S.uart() and px(base, 30, 300) == GREY)
-    icons = re.search(r"menubar icons power (\d+)-(\d+) sound (\d+)-(\d+) wifi (\d+)-(\d+) clock (\d+)-(\d+)", S.uart())
-    check("the menu bar says where its four status icons are, left to right: power, sound, Wi-Fi, clock",
-          bool(icons) and all(int(icons.group(i)) < int(icons.group(i + 1)) for i in (1, 3, 5, 7)) and int(icons.group(2)) < int(icons.group(3)) and int(icons.group(4)) < int(icons.group(5)), S.uart()[-500:])
-    ic = [int(g) for g in icons.groups()] if icons else [0] * 8
+    icons = re.search(r"menubar icons sound (\d+)-(\d+) wifi (\d+)-(\d+) clock (\d+)-(\d+)\n", S.uart())
+    check("the menu bar says where its three status icons are, left to right: sound, Wi-Fi, clock; no power symbol (no gauge, no battery)",
+          bool(icons) and all(int(icons.group(i)) < int(icons.group(i + 1)) for i in (1, 3, 5)) and int(icons.group(2)) < int(icons.group(3)) and int(icons.group(4)) < int(icons.group(5))
+          and "menubar icons power" not in S.uart() and "menubar icons battery" not in S.uart(), S.uart()[-500:])
+    ic = [0, 0] + [int(g) for g in icons.groups()] if icons else [0] * 8   # slot 0 is the battery's, empty here
     mid = lambda i: (ic[2 * i] + ic[2 * i + 1]) // 2
-    # the sound and power glyphs are inked in the bar: dark pixels in each column
     dark = lambda lo, hi: sum(1 for p in box(base, lo, 3, hi - lo, 19) if max(p) < 0x60)
-    check("the speaker and the power symbol are drawn in the bar (ink in both columns)", dark(ic[0] + 4, ic[1] - 4) > 20 and dark(ic[2] + 4, ic[3] - 4) > 20, (dark(ic[0] + 4, ic[1] - 4), dark(ic[2] + 4, ic[3] - 4)))
+    shift = (ic[3] - ic[2]) * 28 // 26   # where the power symbol stood: sg(12) + the icon left of the speaker, the speaker's span being sg(26)
+    old = (ic[2] - shift, ic[3] - shift)
+    check("the speaker is drawn in the bar (ink in its column)", dark(ic[2] + 4, ic[3] - 4) > 20, dark(ic[2] + 4, ic[3] - 4))
+    check("13.28.1: nothing is drawn where the power symbol stood", dark(old[0] + 4, old[1] - 4) < 5, (old, dark(old[0] + 4, old[1] - 4)))
     # ---- open from Spotlight ----
     S.key("f1"); S.key("s", "e", "t", "t")
     check("Spotlight lists exactly Settings for 'sett'", S.wait_for("spotlight: sett 1\n", 5), S.uart()[-300:])
@@ -355,7 +359,9 @@ try:
     check("the Mute row's switch turns volume back up from 0 (last level 10)", S.click(mx, my, "settings volume 10\n"))
     check("and again mutes", S.click(mx, my, "settings volume 0\n"))
     check("m also toggles, back to 10", S.press("m", "settings volume 10\n"))
-    check("a click on the power symbol opens the power menu, not Settings", S.click(mid(0), 12, "treemenu open\n") and S.wait_for("menubar click power\n", 2))
+    n = len(S.uart())
+    check("13.28.1: a click where the power symbol stood does nothing", not S.click((old[0] + old[1]) // 2, 12, "menubar click", 2) and "treemenu open" not in S.uart()[n:], S.uart()[n:][-300:])
+    check("F10's tree menu is where Sleep, Restart and Shut Down are now", S.press("f10", "treemenu open\n"))
     S.key("esc"); time.sleep(0.3)
     check("the Wi-Fi fan opens About too", S.click(mid(2), 12, "menubar click wifi\n"))
     check("the clock opens Date and Time", S.click(mid(3), 12, "settings section 4 Date and Time\n") and S.wait_for("menubar click clock\n", 2))
