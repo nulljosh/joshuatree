@@ -535,3 +535,5 @@ Rules kept:
 - [ ] Refresh Product Hunt, work out how to keep it updated
 - [ ] Post to Reddit, OSdev etc.
 - [ ] Try reposting (screenshot notes/attachments/2026-11-29/23550-1.png)
+  - Context from the screenshot: the r/osdev post was removed by the moderators (1 upvote, 0 comments, 4 views, 41 days old). Reposting there as-is will not work; check the sub rules or pick another sub first.
+- [ ] Icon inspiration is the Jaku iOS theme (skeuomorphic textured icons, notes/attachments/2026-11-29/23556-1.png); use it as the target for fixing the sandy, faded look
