@@ -25,7 +25,7 @@ on:
 # here (this job has no side effects to leave half-done, unlike deploy.yml).
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}   # 13.28.2: a newer commit cancels a PR's run, never main's
 
 jobs:
   # A PR that only touches prose (any .md except docs/ROADMAP.md, which the
@@ -97,7 +97,7 @@ jobs:
     # gives each individual check its own 5-minute ceiling, so a single
     # wedged QEMU is one named FAIL rather than a job-level timeout that
     # takes every check after it down with no result. 30 minutes leaves
-    # room for the suite's one automatic retry of timing-sensitive checks
+    # room for a slow runner (13.28.2: no automatic retries any more)
     # on top of the ~12 minutes the slowest shard takes. The ARM checks used to
     # share shard 6 alone and ran about 46 minutes, gating every merge; since
     # 4.12.2 they are packed across shards 6, 8, 9 and 10. 45 since 6.6.0: on

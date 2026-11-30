@@ -4,6 +4,7 @@
 A `|` inside a check's name (8.3.0's `userrun gen | userrun wc`) cut the name short and handed
 the rest of the sentence to bash as the command, which died on an unmatched backtick. Each row's
 command must start with a runner the suite uses, and each name must have its backticks paired.
+13.28.2: and every row is `once`. A retry hid a real race (pdesync, about one run in 66); a check that needs one has a bug.
 """
 import pathlib
 import re
@@ -21,6 +22,8 @@ for line in body.splitlines():
         bad.append(f"too few fields: {line[:80]}")
         continue
     name, command = parts[2], parts[3].lstrip()
+    if parts[0].strip() != "once":
+        bad.append(f"mode is {parts[0].strip()!r}, not 'once' (no retries: fix the flake): {name[:80]}")
     if name.count("`") % 2:
         bad.append(f"unpaired backtick in the name (a | inside it?): {name[:80]}")
     if not command.startswith(RUNNERS):
