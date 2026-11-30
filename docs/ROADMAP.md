@@ -6,14 +6,14 @@ Where it is going, and what has shipped. The open items are kept here; finished 
 
 A freestanding kernel for i386 and the Raspberry Pi 4, no libc. This is the forward plan; what shipped is in the [Shipped list](#shipped) and the [releases](https://github.com/nulljosh/joshuatree/releases).
 
-**Latest**: 13.29: GPU present.
+**Latest**: 14.0: GPU graphics.
 
 <!-- NOTE: The **Latest** field is public-facing copy synced to the landing page's h1/eyebrow. Must read as a feature announcement ("Introducing X."), never a changelog line. Update alongside version bumps. tools/gen/inject-landing-headline.sh reads this line automatically. -->
 
 **Model tag on each item**: `[Haiku]` mechanical, known-correct shape, cheap. `[Sonnet]` general feature work with a clear pattern to follow. `[Opus]` anything where a subtly wrong answer still boots fine: privilege isolation, exact register/stack layouts, wire-protocol bytes, memory-model changes. `[Joshua]` a design or scope call, not code. Re-tag if an item turns out easier or harder once opened. (2026-11-27: Fable left the plan, so its items are Opus now.)
 
 ## Next priorities (reviewed 2026-11-27)
-**Now: 14.0, graphics acceleration** (Joshua, 2026-11-02: "do v12-15"). The Pi 4's V3D GPU draws and composites the desktop. After it: 15 a second chip family.
+**Now: 15.0, a 64-bit PC** (Joshua, 2026-11-02: "do v12-15"). x86-64 slices 4 and 5 (the Raspberry Pi and ARM64 section), then a real UEFI PC. 14.0, graphics acceleration, shipped 2026-11-30.
 **Polish still open** (Joshua, 2026-10-26, from the Snow Leopard and Mac OS X introductions, and posts.design): long movies streamed from the card with trim, Dock Exposé, Stacks for Downloads and Documents, window buttons that react on hover, Finder icon sizes with thumbnails, full-text history in the browser, the Launchpad card fading in, and Cmd+M for the kernel-drawn windows. The magnifying Dock (6.4.0), the genie (6.5.0) and Top Sites (6.37.0) are done.
 - [ ] [Opus] Later, not a 7.0 blocker: TLS 1.3 (BearSSL stops at 1.2, and most sites still offer 1.2), Ethernet through the Pi 4's GENET, and keep-alive (`net.c` holds one connection, so requests send `Connection: close`; 6.45.0's TLS session resumption already skips the costly part of each new connection, decided 2026-10-28).
 **Still open from the 2026-10-11 review:**
@@ -371,7 +371,7 @@ A computer you talk to, that anyone can trust, that anyone can read. The version
 
 ## Version plan
 
-Where this goes, one major version at a time. 1 to 13 shipped (see Shipped). Past that it's a direction, not a schedule. The loop works top down and moves this file as versions ship.
+Where this goes, one major version at a time. 1 to 14 shipped (see Shipped). Past that it's a direction, not a schedule. The loop works top down and moves this file as versions ship.
 
 <details><summary>Details (107 lines)</summary>
 
@@ -385,7 +385,7 @@ Where this goes, one major version at a time. 1 to 13 shipped (see Shipped). Pas
   - The rest are goals, not numbers: each takes the next major when its gate passes, in whatever order they finish (Wi-Fi, once the 12, shipped as 7.0). Steps along the way are minors. A goal that only the board can prove waits for Joshua's board test, so the count may stop well short of 20, and that is the point.
   - Printers and scanners: print a note to a real printer over IPP, scan into Photos over eSCL. Gate: both against the Mac's stub printer in QEMU, then a real printer on the desk.
   - External displays and HiDPI everywhere: both HDMI ports, and every app sharp at 2x. Gate: two monitors on the Pi (board).
-  - Graphics acceleration on the reference board: the V3D draws the desktop (13.2.0 brought it up). Gate: the board.
+  - Graphics acceleration on the reference board: the V3D draws the desktop (13.2.0 brought it up). Shipped as 14.0 (2026-11-30, Joshua's call, before a board run): opt-in with `gpu present on`, CPU fallback; `gpu test` is the board proof.
   - A 64-bit PC, the third port (it replaces "an ARM port": the Pi has been ARM since 3.0): the x86-64 slices in the Raspberry Pi and ARM64 section. Gate: the desktop in `qemu-system-x86_64`, then a real UEFI PC.
   - Power management that beats the laptop's stock OS on battery life. Gate: the board, timed.
   - Three shipping devices: the dev kit, a laptop and a desktop. Gate: a stranger buys and boots each one.
@@ -499,6 +499,7 @@ One line per major version. Each point release is in the GitHub releases and `gi
 - **11.0, A laptop (2026-11-02)**: USB precision touchpads, sleep, and battery readout.
 - **12.0, macOS 27 parity (2026-11-02)**: Spaces, Mission Control, Shortcuts, tab groups, Photos edits and parental controls.
 - **13.0, Bluetooth (2026-11-02)**: Bluetooth headphones and keyboards on the Pi's own radio.
+- **14.0, Graphics (2026-11-30)**: the Pi's V3D GPU draws the screen with `gpu present on`, falling back to the CPU on any error; `gpu test` checks every step on the Pi itself. Shipped at Joshua's call before a board run: proven against a fake V3D and in CI.
 
 ## Loop handoff
 

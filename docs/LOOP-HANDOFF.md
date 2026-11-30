@@ -20,6 +20,12 @@ Claude works the roadmap's goals one pull request at a time until weekly usage r
 - Next for v14: Joshua's `gpu bench` lines from the board pick slice 4 (ROADMAP, Session task queue, item 1).
 - Next for Bluetooth: several saved devices and two LE links (ROADMAP, Raspberry Pi and ARM64).
 
+## 2026-11-30
+
+- 14.0.0, graphics acceleration, at Joshua's call ("test it yourself"): 13.29.0's `gpu present` and the on-Pi `gpu test`. No V3D job has run on the board yet; presenting is opt-in, so the default boot never touches the GPU. The first board run is `gpu test`.
+- Nothing may need the Mac relay (ROADMAP, Next few weeks: delete the relay).
+- Next: 15.0, x86-64 slices 4 and 5.
+
 ## Next, in order
 
 1. Land PR 1194 once CI is green.
