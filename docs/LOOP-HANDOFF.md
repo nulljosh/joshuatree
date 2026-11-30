@@ -11,7 +11,7 @@ Claude works the roadmap's goals one pull request at a time until weekly usage r
 - AGENTS.md is deleted and its section is dropped from CLAUDE.md.
 - Main is 13.23.1 until PR 1194 merges.
 - The roadmap lost its checked items (they live in git history now), and 20 open roadmap items were mirrored to issues.
-- Still open from before: the GPU work for v14 needs Joshua's board test of `gpu` and `gpu clear`, and the 64-bit PC (v15) needs a spare PC that boots from USB.
+- Still open from before: the GPU work for v14: `gpu` bring-up is confirmed on the board (Joshua, 2026-11-15); `gpu clear`, `fill`, `copy`, `bench` and `present` have not run on the board yet, and the 64-bit PC (v15) needs a spare PC that boots from USB.
 
 ## 2026-11-29 night
 

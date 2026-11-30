@@ -14,7 +14,11 @@ wrong load stride must fail.
 line with each frame's time and the V3D's split into cache cleans and the job, every pixel matching the source, and
 "the V3D is faster"; a bench with no back buffer refuses. A list longer than gpu_cl holds (2048x2048, 1024 tiles) is a
 bad rectangle, not an overrun. A bench that skips the V3D's copy and a paint with no tile bound must fail.
-Part 2, QEMU: `gpu` typed in virt's Terminal says "gpu: no V3D on this machine". raspi4b has no keyboard, so the gpu image
+13.29.0 adds gpu_present (`gpu present on`, v14 slice 4): off, it copies nothing; on, a dirty rectangle at x=5 is widened to
+x=4 and copied pixel for pixel; a 1920x1600 frame is split into bands one list holds and copied whole; a V3D that hangs
+makes it return 0 with presenting off, one failure counted, the reason kept and nothing said (a line would redraw the
+screen back into the present). A present that stays on after a failure and one with no widening to 4 pixels must fail.
+Part 2, QEMU: `gpu` typed in virt's Terminal says "gpu: no V3D on this machine", and `gpu test` (13.29.0) reports a FAIL bring-up and stops. raspi4b has no keyboard, so the gpu image
 (-DGPU_TEST) runs it once the screen is up: it has no bridge, so one line ("gpu: no V3D bridge"), no V3D register read,
 and the boot goes on to the desktop with no crash.
 The real GPU on a real board is docs/TESTING.md.
@@ -228,6 +232,26 @@ int main(void) {
       for (unsigned i = 0; i < 320 * 200; i++) assert(bdst[i] == bsrc[i]);
       said[0] = 0; assert(gpu_bench(say, bsrc, bsrc, 320, 320, 200, slow_cpu_copy) == 0 && strstr(said, "no back buffer"));
       job_base = gpu_px; }
+    /* gpu_present: off does nothing; on copies a widened rectangle; a big frame in bands; a hang falls back quietly */
+    { static unsigned pb[320 * 200] __attribute__((aligned(16))), ps[320 * 200] __attribute__((aligned(16)));
+      for (unsigned i = 0; i < 320 * 200; i++) { pb[i] = 0xc0000000u + i; ps[i] = 0x33333333u; }
+      job_base = ps; job_src_base = pb; said[0] = 0;
+      gpu_presenting = 0; assert(gpu_present(ps, pb, 320, 5, 3, 50, 40) == 0 && ps[3 * 320 + 5] == 0x33333333u);
+      gpu_presenting = 1;
+      assert(gpu_present(ps, pb, 320, 5, 3, 50, 40) == 1 && gpu_present_n == 1 && !said[0]);
+      for (unsigned j = 0; j < 200; j++) for (unsigned i = 0; i < 320; i++) {
+          int in = i >= 4 && i < 56 && j >= 3 && j < 43;   /* x 5..55 widened to 4..56 */
+          assert(ps[j * 320 + i] == (in ? pb[j * 320 + i] : 0x33333333u));
+      }
+      static unsigned bb[1920 * 1600] __attribute__((aligned(16))), bs[1920 * 1600] __attribute__((aligned(16)));
+      for (unsigned i = 0; i < 1920 * 1600; i++) { bb[i] = 0xd0000000u + i; bs[i] = 0; }
+      job_base = bs; job_src_base = bb;
+      assert(gpu_present(bs, bb, 1920, 0, 0, 1920, 1600) == 1 && gpu_present_n == 2);
+      assert(!memcmp(bs, bb, sizeof bs));   /* 30 tiles a row: bands of 1536 and 64 rows */
+      hang = 1; said[0] = 0;
+      assert(gpu_present(bs, bb, 1920, 0, 0, 64, 64) == 0 && !gpu_presenting && gpu_present_fails == 1 && !said[0] && strstr(glast, "gpu: the job hung"));
+      hang = 0; gpu_presenting = 0;
+      job_base = gpu_px; }
     /* one list holds 720 tiles: a 2048x2048 frame is refused before a byte of it is written */
     said[0] = 0; assert(gpu_paint(gpu_px, 2048, 2048, 2048, 1, 0, 0) == 0 && strstr(said, "bad rectangle"));
     hang = 1; said[0] = 0;   /* a V3D that never finishes: the poll times out and says where the CLE stopped */
@@ -279,14 +303,17 @@ for name, a, b in (("no response-bit gate", "!(mbox[4] & 0x80000000u) || ", ""),
                    ("the copy's load with the wrong stride", "((unsigned long long)spitch * 4 << 28)", "((unsigned long long)(spitch + 1) * 4 << 28)"),
                    ("no up check", "if (!gpu_up) { show(\"gpu: not up, run gpu first\\n\"); return 0; }   /* paint */", ""),
                    ("a bench that skips the V3D's copy", "for (int i = 0; i < 5; i++) if (!gpu_paint(dst, pitch, w, h, 0, src, pitch)) return 0;", ""),
-                   ("no tile bound", "if (tw * th > GPU_TILES) { show(\"gpu: bad rectangle\\n\"); return 0; }", "")):
+                   ("no tile bound", "if (tw * th > GPU_TILES) { show(\"gpu: bad rectangle\\n\"); return 0; }", ""),
+                   ("a present that stays on after a failure", "if (!ok) { gpu_presenting = 0; gpu_present_fails++; return 0; }", "if (!ok) { gpu_present_fails++; return 0; }"),
+                   ("a present with no widening to 4 pixels", "int x0 = x & ~3; w = (w + (x - x0) + 3) & ~3;", "int x0 = x;")):
     assert a in src, "mutation anchor gone: " + name
     assert host_rc(src.replace(a, b, 1)) != 0, "the copy with %s passed" % name
 print("PASS: host: Linux's sequence on a fake Pi 4 reads back V3D 4.2; a refused tag, a missing bridge and a stuck ACK stop "
       "before any V3D register is read; `gpu clear` hands a fake V3D Mesa's clear list and reads its colour back, and refuses "
       "before bring-up; `gpu_copy` loads each tile from the source and the fake V3D copies the pattern, edges clipped "
       "(sixteen broken copies fail); `gpu bench` times five presents each way, splits the V3D's into cache cleans and the job "
-      "and checks every pixel; a list too long for gpu_cl is refused", flush=True)
+      "and checks every pixel; a list too long for gpu_cl is refused; `gpu present` copies widened rectangles and big frames in "
+      "bands and falls back to the CPU quietly when the V3D hangs", flush=True)
 
 subprocess.run(["make", "-s", "-C", str(ARCH), "kernel8.elf", "gpu-kernel8.img"], check=True, capture_output=True)
 
@@ -327,6 +354,11 @@ try:
     key("ret")
     ok = wait_for("gpu: no V3D on this machine", 15, n)
     print("  %s: virt: `gpu clear` says so too" % ("ok" if ok else "FAIL")); assert ok, uart()[n:][-600:]
+    n = len(uart())
+    for ch in ("g", "p", "u", "spc", "t", "e", "s", "t"): key(ch)
+    key("ret")
+    ok = wait_for("gpu test: stopped, the V3D did not come up", 15, n) and "gpu test: FAIL bring-up" in uart()[n:]
+    print("  %s: virt: 13.29.0 `gpu test` runs on the machine itself and stops at a FAIL bring-up" % ("ok" if ok else "FAIL")); assert ok, uart()[n:][-600:]
     assert "KERNEL CRASH" not in uart()
 finally:
     q.kill(); q.wait()

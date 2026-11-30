@@ -6,7 +6,7 @@ Where it is going, and what has shipped. The open items are kept here; finished 
 
 A freestanding kernel for i386 and the Raspberry Pi 4, no libc. This is the forward plan; what shipped is in the [Shipped list](#shipped) and the [releases](https://github.com/nulljosh/joshuatree/releases).
 
-**Latest**: 13.28: Always paired.
+**Latest**: 13.29: GPU present.
 
 <!-- NOTE: The **Latest** field is public-facing copy synced to the landing page's h1/eyebrow. Must read as a feature announcement ("Introducing X."), never a changelog line. Update alongside version bumps. tools/gen/inject-landing-headline.sh reads this line automatically. -->
 
@@ -24,6 +24,13 @@ A freestanding kernel for i386 and the Raspberry Pi 4, no libc. This is the forw
 - A trademark search before any rename.
 
 ## Next few weeks
+- [ ] [Opus] Delete the Mac relay (Joshua, 2026-11-30: "it either works on the pi by itself or it doesn't"). Nothing on the Pi may need the Mac. Move each relay feature onto the Pi, then delete `tools/claude-relay/`:
+  1. Samantha (`sam`, `arch/arm64/ask.c`): the Pi calls the model itself over its own HTTPS, the key on the card.
+  2. Voice speech-to-text (`stt.py`): the same service from the Pi, or a small on-device model.
+  3. Spotify (`spotify.py`): the Web API from the Pi.
+  4. YouTube (`yt.py`): the Pi decodes the video itself. The big one.
+  5. The `bench` remote: replaced for the GPU by `gpu test` (13.29.0); the rest of the board list becomes on-Pi tests too.
+  - Check: a boot check with no relay reachable where `sam`, Spotify and the board self-tests still answer.
 - [ ] [Opus] The browser grows up, after the text browser ships (Joshua, 2026-10-12: "then we'll get JS working etcetera"). In order:
   1. Images (the Pi already has a PNG decoder, JPEG next).
   2. CSS layout (block and inline flow, colours, fonts, a box model, no floats at first).
@@ -345,7 +352,7 @@ Measured against the closest from-scratch peers: SerenityOS (the one-person-scal
 
 ## Session task queue
 Feeds the landing page's "Where it's going" card automatically via `tools/gen/landing-roadmap.py`. Keep titles short, bold, and current. Each item also needs a `(plain: ...)` phrase right after the title, a few plain words a 20-year-old visitor would understand with zero dev background, that phrase is what actually shows on the landing page, never the dev title. Internal refactor work that a visitor has no way to try (nothing to click, nothing that looks different) uses `(plain: skip)`, which the generator drops from the card entirely instead of translating it into vague visitor-facing words.
-1. **The desktop drawn by the GPU** (plain: a faster desktop drawn by the Pi's graphics chip) [Opus]: `gpu bench` shipped in 13.28.0. Its board numbers pick slice 4: the V3D presents each frame without the CPU waiting (`gpu present on|off`), or the scanout mapped write-combining first if cache cleans are most of the time, or the V3D draws fills and glass instead if its copy is slower. Then 14.0.
+1. **The desktop drawn by the GPU** (plain: a faster desktop drawn by the Pi's graphics chip) [Opus]: `gpu bench` shipped in 13.28.0, and 13.29.0's `gpu present on` puts every frame through the V3D (synchronous, CPU fallback). Board numbers pick what follows: the V3D presents each frame without the CPU waiting (`gpu present on|off`), or the scanout mapped write-combining first if cache cleans are most of the time, or the V3D draws fills and glass instead if its copy is slower. Then 14.0.
 2. **Every icon painted** (plain: icons that match) [Sonnet]: the 13 dock icons are painted, the rest are still flat; Burrow needs a new picture.
 3. **Samantha back in the web demo** (plain: Samantha back in the demo) [Sonnet]: she is opt-in (`?samantha`) until she works reliably.
 4. **Split the biggest files** (plain: skip) [Sonnet]: `landing/v86/embed.js` first, then `user/samantha.c`, `arch/arm64/ask.c`.

@@ -61,6 +61,8 @@ int gpu_clear(void (*say)(const char *), unsigned rgba) { (void)rgba; say("gpu: 
 int gpu_fill(void (*say)(const char *), unsigned *scr, unsigned pitch, int x, int y, int w, int h, unsigned px) { (void)scr; (void)pitch; (void)x; (void)y; (void)w; (void)h; (void)px; say("gpu: no V3D on this machine\n"); return 0; }
 int gpu_copy(void (*say)(const char *), unsigned *src, unsigned spitch, unsigned *dst, unsigned dpitch, int w, int h) { (void)src; (void)spitch; (void)dst; (void)dpitch; (void)w; (void)h; say("gpu: no V3D on this machine\n"); return 0; }
 int gpu_bench(void (*say)(const char *), unsigned *src, unsigned *dst, unsigned pitch, unsigned w, unsigned h, void (*cpu_copy)(int, int, int, int)) { (void)src; (void)dst; (void)pitch; (void)w; (void)h; (void)cpu_copy; say("gpu: no V3D on this machine\n"); return 0; }
+int gpu_presenting; unsigned gpu_present_n, gpu_present_fails; static const char glast[1] = "";
+int gpu_present(unsigned *scan, unsigned *back, unsigned pitch, int x, int y, int w, int h) { (void)scan; (void)back; (void)pitch; (void)x; (void)y; (void)w; (void)h; return 0; }
 #else
 /* One clock tag for clock 5, value then a zero (SET_CLOCK_RATE's skip-turbo). 1 with *out the answer, 0 refused: the call
    or the tag's own response bit (bit 31 of the size word, as power.h checks it). */
@@ -86,7 +88,13 @@ static void gx(unsigned v) { ga("0x"); for (int s = 28; s >= 0; s -= 4) { char c
 /* The bring-up; each step's line goes to say, and to the screen at once: if a step hangs the bus on a board, the last line
    shown names it. Returns 1 when the GPU answered. */
 static void (*gsay)(const char *);
-static void show(const char *s) { gsay(s); GPU_FLUSH(); }
+/* 13.29.0: while gpu_present runs, a line would redraw the screen, and the redraw comes straight back into gpu_present.
+   So a present is quiet: its reason is kept in glast for `gpu present`, nothing is drawn. */
+static int gquiet; static char glast[96];
+static void show(const char *s) {
+    if (gquiet) { unsigned i = 0; for (; s[i] && s[i] != '\n' && i < sizeof glast - 1; i++) glast[i] = s[i]; glast[i] = 0; return; }
+    gsay(s); GPU_FLUSH();
+}
 static void showl(void) { ga("\n"); show(gl); gn = 0; }
 int gpu_bringup(void (*say)(const char *)) {
     gsay = say; gn = 0;
@@ -258,15 +266,84 @@ int gpu_bench(void (*say)(const char *), unsigned *src, unsigned *dst, unsigned 
     show(gpu < cpu ? "gpu: the V3D is faster, frames match\n" : "gpu: the CPU is faster, frames match\n");
     return 1;
 }
+/* 13.29.0 (v14, slice 4): `gpu present on`. main.c's fb_copy, the one place the back buffer reaches the screen, hands each
+   dirty rectangle here first. The V3D copies it (a load and a store per tile, as gpu copy), widened left to a multiple of
+   4 pixels (the store wants 16-byte rows) and split into bands one list holds. Synchronous for now: the CPU waits, so
+   nothing draws into the back buffer under a running job. Any failure turns presenting off and returns 0, and the caller
+   copies with the CPU, so the screen is never left stale; the reason waits in glast for `gpu present`. */
+int gpu_presenting; unsigned gpu_present_n, gpu_present_fails;
+int gpu_present(unsigned *scan, unsigned *back, unsigned pitch, int x, int y, int w, int h) {
+    if (!gpu_presenting) return 0;
+    if (!gpu_up || !scan || !back || x < 0 || y < 0 || w <= 0 || h <= 0) return 0;
+    int x0 = x & ~3; w = (w + (x - x0) + 3) & ~3;
+    if (x0 + w > (int)pitch) w = (int)pitch - x0;
+    if (w <= 0 || w > GPU_MAX) return 0;   /* wider than one list: the CPU, presenting stays on */
+    int band = (int)(GPU_TILES / ((unsigned)(w + 63) / 64)) * 64; if (band > GPU_MAX) band = GPU_MAX;
+    gquiet = 1; glast[0] = 0;
+    int ok = 1;
+    for (int r = 0; r < h && ok; r += band) {
+        unsigned long o = (unsigned long)(y + r) * pitch + (unsigned)x0;
+        ok = gpu_paint(scan + o, pitch, (unsigned)w, (unsigned)(h - r < band ? h - r : band), 0, back + o, pitch);
+    }
+    gquiet = 0;
+    if (!ok) { gpu_presenting = 0; gpu_present_fails++; return 0; }
+    gpu_present_n++;
+    return 1;
+}
 #endif
 
 #ifndef GPU_HOST_TEST
 extern void (*cmd_out)(const char *s);
 static int gpu_word(const char *q, const char *w) { for (; *w; w++, q++) if (*q != *w) return 0; return 1; }
 void fb_copy_now(int x, int y, int w, int h);   /* main.c: the CPU's present */
-int gpu_command(const char *q, unsigned n) {   /* cmd.c: `gpu`, `gpu clear`, `gpu fill`, `gpu copy`, `gpu bench` */
+static void gpu_num(const char *a, unsigned v, const char *b) {   /* one line for cmd_out: a, v, b */
+    char t[96]; unsigned k = 0, i = 0; char d[12];
+    while (*a && k < 60) t[k++] = *a++;
+    do d[i++] = (char)('0' + v % 10); while ((v /= 10) && i < 11);
+    while (i) t[k++] = d[--i];
+    while (*b && k < 94) t[k++] = *b++;
+    t[k] = 0; cmd_out(t);
+}
+/* 13.29.0: `gpu test`, the v14 board test on the Pi itself, nothing on the Mac: bring-up, a clear, a fill and a copy on the
+   screen, the bench, then one full-screen present through the V3D, each PASS or FAIL, and one summary line. Presenting is
+   left off; `gpu present on` keeps it. */
+static int gpu_test_step(const char *name, int ok, int *pass) { cmd_out(ok ? "gpu test: PASS " : "gpu test: FAIL "); cmd_out(name); cmd_out("\n"); *pass += ok; return ok; }
+static void gpu_test(void) {
+    int pass = 0;
+    if (!gpu_test_step("bring-up", gpu_bringup(cmd_out), &pass)) { cmd_out("gpu test: stopped, the V3D did not come up\n"); return; }
+    if (!gpu_test_step("clear", gpu_clear(cmd_out, 0xff2c50b5u), &pass)) { cmd_out("gpu test: stopped, the V3D ran no job\n"); return; }
+    int w = (int)fb_w / 3 & ~15, h = (int)fb_h / 3, x = ((int)fb_w - w) / 2 & ~15, y = ((int)fb_h - h) / 2;
+    gpu_test_step("fill", gpu_fill(cmd_out, fb, fb_pitch, x, y, w, h, fb_color(0xb5502cu) | 0xff000000u), &pass);
+    gpu_test_step("copy", gpu_copy(cmd_out, fb, fb_pitch, fb + w, fb_pitch, w, h), &pass);
+    fb_flush(0, 0, (int)fb_w, (int)fb_h);
+    gpu_test_step("bench", gpu_bench(cmd_out, fb, fb_scan, fb_pitch, fb_w, fb_h, fb_copy_now), &pass);
+    unsigned n0 = gpu_present_n, f0 = gpu_present_fails;
+    gpu_presenting = 1; fb_copy_now(0, 0, (int)fb_w, (int)fb_h); gpu_presenting = 0;   /* fb_copy itself: fb_flush only notes the rectangle while a redraw holds the screen */
+    gpu_test_step("present", gpu_present_n > n0 && gpu_present_fails == f0, &pass);
+    if (gpu_present_fails != f0) { cmd_out("gpu test: the present fell back: "); cmd_out(glast); cmd_out("\n"); }
+    gpu_num("gpu test: ", (unsigned)pass, pass == 6 ? " of 6 passed. gpu present on to keep the V3D presenting\n" : " of 6 passed. Send these lines\n");
+}
+int gpu_command(const char *q, unsigned n) {   /* cmd.c: `gpu`, `gpu clear`, `gpu fill`, `gpu copy`, `gpu bench`, `gpu present [on|off]`, `gpu test` */
     if (n < 3 || q[0] != 'g' || q[1] != 'p' || q[2] != 'u') return 0;
     if (n == 3) { gpu_bringup(cmd_out); return 1; }
+    if (n == 8 && gpu_word(q + 3, " test")) { gpu_test(); return 1; }
+    if (n >= 11 && gpu_word(q + 3, " present")) {   /* 13.29.0 */
+        if (n == 14 && gpu_word(q + 11, " on")) {
+#if defined(PI_BUILD)
+            if (!gpu_up) { cmd_out("gpu: not up, run gpu first\n"); return 1; }
+            gpu_presenting = 1; cmd_out("gpu: the V3D presents every frame now (gpu present off for the CPU)\n");
+#else
+            cmd_out("gpu: no V3D on this machine\n");
+#endif
+            return 1;
+        }
+        if (n == 15 && gpu_word(q + 11, " off")) { gpu_presenting = 0; cmd_out("gpu: the CPU presents every frame\n"); return 1; }
+        if (n != 11) return 0;
+        cmd_out(gpu_presenting ? "gpu: presenting through the V3D\n" : "gpu: presenting with the CPU\n");
+        gpu_num("gpu: ", gpu_present_n, " frames by the V3D\n");
+        if (gpu_present_fails) { gpu_num("gpu: ", gpu_present_fails, " fell back to the CPU, last: "); cmd_out(glast); cmd_out("\n"); }
+        return 1;
+    }
     if (n == 9 && gpu_word(q + 3, " clear")) { gpu_clear(cmd_out, 0xff2c50b5u); return 1; }   /* terracotta #b5502c as RGBA8 bytes */
     if (n == 9 && gpu_word(q + 3, " bench")) { gpu_bench(cmd_out, fb, fb_scan, fb_pitch, fb_w, fb_h, fb_copy_now); return 1; }
     if (n != 8) return 0;

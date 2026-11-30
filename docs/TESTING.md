@@ -4,7 +4,7 @@ What to try on the real Pi, most important first. Flash the card first (`tools/f
 
 Done on the board, 2026-11-01 and 11-02 (8.0 to 8.9): the flat boot, mouse pairing from Settings, Notes kept through a restart, `cores` says 4 of 4, the blue wallpaper. A pink speckle was a loose HDMI plug. The crackle on restart is the Pi's own boot stage.
 
-Bench first. On the Mac, run the relay with `--bench-dir ~/.cache/joshuatree/bench`. On the Pi, type `bench` (it says `bench: on`). From then on the Mac can run Terminal steps (`tools/pi-bench.py gpu`), press keys and click (`tools/pi-bench.py click 400 300`) and take a screenshot (`tools/pi-bench.py shot`). `bench` again turns it off.
+Everything here runs on the Pi by itself (Joshua, 2026-11-30: nothing may need the Mac). The `bench` remote and every other relay feature are being moved onto the Pi and then deleted; for the GPU, `gpu test` (step 47) is the whole check.
 
 1. **10.0 on the monitor.** Boot to the tree, then the desktop. `mem` shows heap pages; `cores` lists cores 1 to 3. Settings, About says 10.0.0.
 2. **Screen reader.** Cmd+F5 or `reader on`. Left and Right along the dock are captioned and spoken.
@@ -35,7 +35,7 @@ Bench first. On the Mac, run the relay with `--bench-dir ~/.cache/joshuatree/ben
 27. **YouTube.** With `yt.py --lan` running on the Mac, Blackcomb plays `youtube.com/watch?v=QW29Ly55Kvs` in full, with sound.
 28. **Parental controls.** `adduser kid kidpass`, `sudo limits kid apps notes,calculator`, `sudo limits kid web off`. Signed in as kid, Mines is refused.
 29. **Bluetooth headphones and keyboard.** `bt find`, `bt connect 1`, then play a song. Then a keyboard: `bt connect N`.
-30. **GPU.** `gpu` ends with `gpu: ready`. `gpu clear` paints a 64x64 tile. `gpu fill` (13.20.0) paints a terracotta panel in the middle of the screen. `gpu copy` copies the top-left third of the screen one third to the right. `gpu bench` (13.28.0) prints a frame's time by the CPU and by the GPU, then which is faster: send both lines word for word, they decide v14. Any other line, send it word for word.
+30. **GPU.** `gpu` ends with `gpu: ready` (confirmed on the board, Joshua, 2026-11-15; the rest of this step has not run on the board yet). `gpu clear` paints a 64x64 tile. `gpu fill` (13.20.0) paints a terracotta panel in the middle of the screen. `gpu copy` copies the top-left third of the screen one third to the right. `gpu bench` (13.28.0) prints a frame's time by the CPU and by the GPU, then which is faster: send both lines word for word, they decide v14. Any other line, send it word for word.
 31. **Install from the web.** Blackcomb, `joshuatree.jaybulb.com/apps/fortune.app`, then `userrun fortune`.
 32. **Heat and fan.** Fan spins at power on. `temp` reads about 40 to 60 C.
 33. **Screen saver.** Settings, Display, Screen saver after 1 minute. The saver starts, a key brings the screen back.
@@ -52,5 +52,7 @@ Bench first. On the Mac, run the relay with `--bench-dir ~/.cache/joshuatree/ben
 44. **age on the Pi (13.26.0).** Terminal: `age keygen`, then `age enc NOTE.TXT NOTE.AGE`. Card in the Mac: `age -d -i AGEKEY.TXT NOTE.AGE` prints the note. Back in the Pi, `age dec NOTE.AGE BACK.TXT` and `cat BACK.TXT` match.
 45. **New look (13.27.0).** Boot the Pi: the soft dusk painting fills the screen with no stripes, and the dock shows the new textured icons with today's date on Calendar. Drag a window: the painting comes back behind it.
 46. **Keyboard stays paired (13.28).** With a USB keyboard: `bt find`, `bt connect N` for the Bluetooth keyboard, type a little. Restart: the keyboard types within half a minute with nothing typed (the UART says `bt: reconnecting`). Leave it until it sleeps, then press a key: `is calling, reconnecting` and it types. `bt` says `press a key on it to reconnect` while it is away. The Bluetooth mouse keeps working throughout.
+
+47. **The GPU draws the screen (13.29.0).** `gpu test` on the Pi runs steps 30 and 47 by itself and prints PASS or FAIL for each, then `6 of 6 passed`; send the lines if not. Then by eye: `gpu`, then `gpu present on`. Drag a window, open apps, scroll Blackcomb for a minute: nothing smears or stays stale. `gpu present` counts the frames and says if any fell back to the CPU (send that line). `gpu present off` goes back. With `gpu bench`'s lines this decides 14.0.
 
 Steps 1 to 3 are 10.0. Step 4 is 9.0's touch screen. Steps 5 to 9 are the 8.x fixes.
