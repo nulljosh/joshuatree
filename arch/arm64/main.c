@@ -1586,7 +1586,9 @@ void dcache_clean(void *p, unsigned long n) {   /* push lines out to RAM, where 
 unsigned *fb_scan;
 int fb_defer, fb_mute, fb_tag, fd_x0, fd_y0, fd_x1, fd_y1;   /* fb_tag: the batch moved a window (FB_TRACE prints it) */
 int off_on;   /* off_begin's buffer is the target: a flush waits for off_end, as fb points into that buffer */
+int gpu_present(unsigned *scan, unsigned *back, unsigned pitch, int x, int y, int w, int h);   /* gpu.c, 13.29.0 */
 static void fb_copy(int x, int y, int w, int h) {   /* clipped already */
+    if (fb_scan && gpu_present(fb_scan, fb, fb_pitch, x, y, w, h)) return;   /* 13.29.0: `gpu present on`; 0 means the CPU copies, as before */
     for (int j = y; j < y + h; j++) {
         unsigned o = (unsigned)j * fb_pitch + (unsigned)x;
         if (fb_scan) {

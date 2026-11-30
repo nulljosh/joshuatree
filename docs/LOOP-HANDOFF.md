@@ -11,7 +11,7 @@ Claude works the roadmap's goals one pull request at a time until weekly usage r
 - AGENTS.md is deleted and its section is dropped from CLAUDE.md.
 - Main is 13.23.1 until PR 1194 merges.
 - The roadmap lost its checked items (they live in git history now), and 20 open roadmap items were mirrored to issues.
-- Still open from before: the GPU work for v14 needs Joshua's board test of `gpu` and `gpu clear`, and the 64-bit PC (v15) needs a spare PC that boots from USB.
+- Still open from before: the GPU work for v14: `gpu` bring-up is confirmed on the board (Joshua, 2026-11-15); `gpu clear`, `fill`, `copy`, `bench` and `present` have not run on the board yet, and the 64-bit PC (v15) needs a spare PC that boots from USB.
 
 ## 2026-11-29 night
 
@@ -19,6 +19,12 @@ Claude works the roadmap's goals one pull request at a time until weekly usage r
 - Also in 13.28.0: `gpu bench` (v14, slice 3) and a 720-tile cap on a GPU list, the old `gpu_cl` overflow. Host part of `arm64-gpu-check.py` passes here with every mutation failing.
 - Next for v14: Joshua's `gpu bench` lines from the board pick slice 4 (ROADMAP, Session task queue, item 1).
 - Next for Bluetooth: several saved devices and two LE links (ROADMAP, Raspberry Pi and ARM64).
+
+## 2026-11-30
+
+- 14.0.0, graphics acceleration, at Joshua's call ("test it yourself"): 13.29.0's `gpu present` and the on-Pi `gpu test`. No V3D job has run on the board yet; presenting is opt-in, so the default boot never touches the GPU. The first board run is `gpu test`.
+- Nothing may need the Mac relay (ROADMAP, Next few weeks: delete the relay).
+- Next: 15.0, x86-64 slices 4 and 5.
 
 ## Next, in order
 
