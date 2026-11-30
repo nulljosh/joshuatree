@@ -141,7 +141,7 @@ CI now installs ARM QEMU, so ARM regressions run instead of skipping for a missi
   4. The Pi pulls the new `kernel8.img` over Wi-Fi from a release, writes it to the card and reboots into it.
   - Needs Wi-Fi stage 2, SD writes and plain-HTTP downloads from a mirror.
 - [ ] [Opus] Several saved Bluetooth devices (Joshua, 2026-11-29): 13.28 keeps a classic keyboard paired for good, but there is one classic slot and one LE slot and one LE link, so headphones replace the keyboard and an LE keyboard replaces the LE mouse. A list of saved devices per kind, and two LE links. Check: `arm64-btclassic-check.py` and `arm64-bt-check.py` with a mouse and a keyboard saved together.
-- [ ] [Opus] The other three cores: wake them from the spin table, give each a stack, run the desktop on one and the drivers on another.
+- [ ] [Opus] The kernel on more than core 0. Cores 1 to 3 have been awake since 8.2.0 and run app threads since 8.11.0 (`core_pick`, `cores` in the Terminal), but the kernel, the drivers and the desktop all stay on core 0. Next: the drivers' polling (USB, Bluetooth, Wi-Fi) on core 1, behind locks. Check: a two-core boot check where a busy app does not slow a key's echo.
 - [ ] [Opus] The Pi 5 (M5): the RP1 chip over PCIe for every peripheral.
 Gaps against Linux distributions (Kali, Ubuntu, Arch), 2026-10-06 night. Most are already on the version road (4.0 processes and a real shell, 6.0 users and backups, 7.0 TLS and a browser, 8.0 a compiler and `get`); these are the ones it did not name:
 - [ ] [Opus] An SSH server: log in to the Pi from the Mac over Wi-Fi, with its own crypto (ed25519, ChaCha20-Poly1305). It makes the serial cable optional for everything but early boot.
