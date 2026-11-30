@@ -99,6 +99,7 @@ static unsigned char extra_table_free[MAX_EXTRA_TABLES];
    table at KERNEL_PDE_INDEX + 1). Zero extra memory, one 6-slot loop per
    table change, and table changes are rare (once per 4 MB of growth). */
 #include "task.h"
+#include "irqlock.h"
 #include "memmap.h"
 #define BRK_PDE_FIRST (JT_BRK_BASE >> 22)
 #define BRK_PDE_LAST ((JT_BRK_BASE + JT_BRK_MAX_PAGES * 4096u - 1) >> 22)
@@ -114,8 +115,10 @@ static int paging_pde_is_private(u32 pde) { return pde == PAGING_PRIVATE_PDE || 
 static void paging_flush_current(void) { u32 cr3; __asm__ volatile ("mov %%cr3, %0" : "=r"(cr3)); __asm__ volatile ("mov %0, %%cr3" :: "r"(cr3) : "memory"); }
 static unsigned int pde_changes; /* 1.9.24: bumps on every kernel PDE create or remove, read by stress=pde */
 unsigned int paging_pde_change_count(void) { return pde_changes; }
-static void paging_sync_task_dirs(u32 pde) {
-    pde_changes++;
+static void paging_write_through(u32 pde);
+static void paging_sync_task_dirs(u32 pde) { pde_changes++; paging_write_through(pde); }
+/* 13.28.2: the copy without counting a new table, for a flag change (paging_set_user's user bit) */
+static void paging_write_through(u32 pde) {
     if (paging_pde_is_private(pde)) return;
     u32 me = phys(page_directory);
     for (int id = 0; id < TASK_SLOTS; id++) {
@@ -180,7 +183,12 @@ void paging_install(void) {
     __asm__ volatile ("mov %0, %%cr0" :: "r"(cr0));
 }
 
-int paging_map_region(u32 phys_addr, u32 length) {
+/* 13.28.2: map, unmap and set_user run with interrupts off. A tick between `page_directory[pde] = ...` and its write
+   through let another task run on a directory missing that entry (pdesync-check.py saw the drift about once in 66 runs);
+   kmalloc's own lock covered only the heap's calls, not the framebuffer's, a window's or task_create's. */
+static int paging_map_region_locked(u32 phys_addr, u32 length);
+int paging_map_region(u32 phys_addr, u32 length) { unsigned int f = irq_save(); int ok = paging_map_region_locked(phys_addr, length); irq_restore(f); return ok; }
+static int paging_map_region_locked(u32 phys_addr, u32 length) {
     u32 start_pde = phys_addr / 0x400000;
     u32 end_pde   = (phys_addr + length - 1) / 0x400000;
 
@@ -226,7 +234,9 @@ int paging_map_region(u32 phys_addr, u32 length) {
    window_close() or other subsystems finish with large mappings
    (framebuffers, etc.), they can now call this to reclaim the mapping
    budget. Unmapped PDEs have their table slots freed for reuse. */
-void paging_unmap_region(u32 phys_addr, u32 length) {
+static void paging_unmap_region_locked(u32 phys_addr, u32 length);
+void paging_unmap_region(u32 phys_addr, u32 length) { unsigned int f = irq_save(); paging_unmap_region_locked(phys_addr, length); irq_restore(f); }
+static void paging_unmap_region_locked(u32 phys_addr, u32 length) {
     u32 start_pde = phys_addr / 0x400000;
     u32 end_pde   = (phys_addr + length - 1) / 0x400000;
 
@@ -265,10 +275,13 @@ void paging_set_user(void *virt_addr) {
     int t = base_table_index(addr);
     if (t < 0) return; /* outside the base map: paging.h documents this as unsupported */
     u32 pte = (addr % 0x400000) / 0x1000;
+    unsigned int f = irq_save();
     base_page_tables[t][pte] |= 0x4;
     page_directory[t] |= 0x4;
     page_directory[KERNEL_PDE_INDEX + t] |= 0x4;
+    paging_write_through((u32)t); paging_write_through((u32)(KERNEL_PDE_INDEX + t));   /* 13.28.2: the user bit reaches every live task directory too, or a task born before the first call kept a copy without it */
     paging_flush_current();
+    irq_restore(f);
 }
 
 /* 1.7.8: see paging.h. Per page, and per alias for the TLB: the same
