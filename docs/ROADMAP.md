@@ -539,4 +539,3 @@ Rules kept:
 - [ ] Icon inspiration is the Jaku iOS theme (skeuomorphic textured icons, notes/attachments/2026-11-29/23556-1.png); use it as the target for fixing the sandy, faded look
 
 ## Ingested 2026-11-30
-- [x] Set the latest wallpaper as our machine's wallpaper (art/wallpaper/park-dusk.jpg, copied to ~/Pictures/Wallpapers, set 2026-11-30)
