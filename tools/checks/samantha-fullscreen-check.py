@@ -813,13 +813,20 @@ def mouth_check(m, tag, base):
     if 0 not in summary: return fail(tag, "her mouth never closed for the silent second")
     # the silent second is in the middle of her speech: between the first and last time she was open there must be a
     # stretch of at least 0.3 s with the mouth shut
+    # 13.28.2: each sample takes a screendump, so on a loaded runner samples land ~0.25 s apart and two shut samples
+    # spanned only 0.24 s of a silent second. A run of k shut samples dt apart stands for k * dt of shut mouth (each
+    # sample holds until the next), so the run's span gets one median interval added. One shut sample in a row (a
+    # flicker) still counts as a single interval, under 0.3 s on any runner that samples faster than 0.3 s.
     live = [i for i, (a, _) in enumerate(pairs) if a > 0]
+    steps = sorted(t2 - t1 for t1, t2 in zip(times, times[1:]))
+    dt = steps[len(steps) // 2] if steps else 0.0
     gap = 0.0; run_start = None
     for i in range(live[0], live[-1] + 1):
         if pairs[i][0] == 0:
-            run_start = times[i] if run_start is None else run_start; gap = max(gap, times[i] - run_start)
+            run_start = times[i] if run_start is None else run_start; gap = max(gap, times[i] - run_start + dt)
         else: run_start = None
-    print(tag + f"longest shut stretch inside her speech: {gap:.2f} s")
+    print(tag + f"longest shut stretch inside her speech: {gap:.2f} s (samples {dt:.2f} s apart)")
+    if dt >= 0.3: fail(tag, f"mouth samples {dt:.2f} s apart, too slow to see a 0.3 s silence")
     if gap < 0.3: fail(tag, f"her mouth stayed open through the silent second of her speech (longest shut stretch {gap:.2f} s)")
     if not quiet: fail(tag, "no poll caught the mouth settled shut inside her speech, so silence could not be measured")
     else:
