@@ -97,11 +97,16 @@ void tasks_init(void) {
    a ring-3 task additionally gets IOPL 0's guarantee that any in/out it
    tries is a #GP. Returns the slot id or -1. */
 static int task_create_frame(u32 eip, u32 cs, u32 data_sel, int user, u32 user_esp) {
+    /* 13.28.2: interrupts off from picking the slot to marking it used. The directory below is a by-value copy of the
+       kernel's, and paging_sync_task_dirs only writes a new kernel PDE through to slots already marked used: a tick that
+       let another task grow the heap into a new 4 MB region between the copy and `used = 1` left this task's copy stale
+       (pdesync-check.py caught it about once in 66 runs). It also stops two tasks taking the same free slot. */
+    unsigned int fl = irq_save();
     int id = -1;
     for (int i = 0; i < MAX_TASKS; i++) if (!tasks[i].used) { id = i; break; }
-    if (id < 0) return -1;
+    if (id < 0) { irq_restore(fl); return -1; }
     void *stack = kmalloc(STACK_SIZE + STACK_GUARD);
-    if (!stack) return -1;
+    if (!stack) { irq_restore(fl); return -1; }
     for (u32 i = 0; i < STACK_GUARD / 4; i++) ((u32 *)stack)[i] = GUARD_WORD;
 
     u32 *sp = (u32 *)((char *)stack + STACK_GUARD + STACK_SIZE);
@@ -121,12 +126,13 @@ static int task_create_frame(u32 eip, u32 cs, u32 data_sel, int user, u32 user_e
     tasks[id].esp = (u32)sp;
     tasks[id].stack_base = stack;
     u32 dir = paging_new_task_directory();
-    if (!dir) { kfree(stack); return -1; } /* real OOM, not swallowed: no isolated directory means no task */
+    if (!dir) { kfree(stack); irq_restore(fl); return -1; } /* real OOM, not swallowed: no isolated directory means no task */
     tasks[id].page_dir = dir;
     if (!fpu_clean_ready) { __asm__ volatile ("fninit; fnsave %0; fwait" : "=m"(fpu_clean)); fpu_clean_ready = 1; } /* x87 is empty at a call boundary, so resetting it here costs the caller nothing */
     for (int i = 0; i < 108; i++) tasks[id].fpu[i] = fpu_clean[i];
     tasks[id].used = 1;
     if (id >= n_tasks) n_tasks = id + 1; /* n_tasks is a high-water mark for the round-robin scan below, not a live count */
+    irq_restore(fl);
     return id;
 }
 
