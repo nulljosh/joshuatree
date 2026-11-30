@@ -1599,6 +1599,7 @@ static void fb_copy(int x, int y, int w, int h) {   /* clipped already */
     }
     __asm__ volatile ("dsb sy" ::: "memory");
 }
+void fb_copy_now(int x, int y, int w, int h) { fb_copy(x, y, w, h); }   /* 13.28.0: gpu bench times the CPU's present */
 int saver_hold;   /* 13.9.0: screen_idle.h's dim or saver owns the scanout; drawing goes on in fb and shows when it ends */
 void fb_flush(int x, int y, int w, int h) {
     if (saver_hold) return;

@@ -35,7 +35,7 @@ Bench first. On the Mac, run the relay with `--bench-dir ~/.cache/joshuatree/ben
 27. **YouTube.** With `yt.py --lan` running on the Mac, Blackcomb plays `youtube.com/watch?v=QW29Ly55Kvs` in full, with sound.
 28. **Parental controls.** `adduser kid kidpass`, `sudo limits kid apps notes,calculator`, `sudo limits kid web off`. Signed in as kid, Mines is refused.
 29. **Bluetooth headphones and keyboard.** `bt find`, `bt connect 1`, then play a song. Then a keyboard: `bt connect N`.
-30. **GPU.** `gpu` ends with `gpu: ready`. `gpu clear` paints a 64x64 tile. `gpu fill` (13.20.0) paints a terracotta panel in the middle of the screen. `gpu copy` copies the top-left third of the screen one third to the right. Any other line, send it word for word.
+30. **GPU.** `gpu` ends with `gpu: ready`. `gpu clear` paints a 64x64 tile. `gpu fill` (13.20.0) paints a terracotta panel in the middle of the screen. `gpu copy` copies the top-left third of the screen one third to the right. `gpu bench` (13.28.0) prints a frame's time by the CPU and by the GPU, then which is faster: send both lines word for word, they decide v14. Any other line, send it word for word.
 31. **Install from the web.** Blackcomb, `joshuatree.jaybulb.com/apps/fortune.app`, then `userrun fortune`.
 32. **Heat and fan.** Fan spins at power on. `temp` reads about 40 to 60 C.
 33. **Screen saver.** Settings, Display, Screen saver after 1 minute. The saver starts, a key brings the screen back.
@@ -51,5 +51,6 @@ Bench first. On the Mac, run the relay with `--bench-dir ~/.cache/joshuatree/ben
 43. **PC Shut Down (13.25.0).** On a real PC booted from the USB stick: tree menu, Shut Down. The machine powers off by itself, fans and lights out, not the "safe to turn off" screen.
 44. **age on the Pi (13.26.0).** Terminal: `age keygen`, then `age enc NOTE.TXT NOTE.AGE`. Card in the Mac: `age -d -i AGEKEY.TXT NOTE.AGE` prints the note. Back in the Pi, `age dec NOTE.AGE BACK.TXT` and `cat BACK.TXT` match.
 45. **New look (13.27.0).** Boot the Pi: the soft dusk painting fills the screen with no stripes, and the dock shows the new textured icons with today's date on Calendar. Drag a window: the painting comes back behind it.
+46. **Keyboard stays paired (13.28).** With a USB keyboard: `bt find`, `bt connect N` for the Bluetooth keyboard, type a little. Restart: the keyboard types within half a minute with nothing typed (the UART says `bt: reconnecting`). Leave it until it sleeps, then press a key: `is calling, reconnecting` and it types. `bt` says `press a key on it to reconnect` while it is away. The Bluetooth mouse keeps working throughout.
 
 Steps 1 to 3 are 10.0. Step 4 is 9.0's touch screen. Steps 5 to 9 are the 8.x fixes.

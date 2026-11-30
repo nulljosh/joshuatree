@@ -60,6 +60,7 @@ int gpu_bringup(void (*say)(const char *)) { say("gpu: no V3D on this machine\n"
 int gpu_clear(void (*say)(const char *), unsigned rgba) { (void)rgba; say("gpu: no V3D on this machine\n"); return 0; }
 int gpu_fill(void (*say)(const char *), unsigned *scr, unsigned pitch, int x, int y, int w, int h, unsigned px) { (void)scr; (void)pitch; (void)x; (void)y; (void)w; (void)h; (void)px; say("gpu: no V3D on this machine\n"); return 0; }
 int gpu_copy(void (*say)(const char *), unsigned *src, unsigned spitch, unsigned *dst, unsigned dpitch, int w, int h) { (void)src; (void)spitch; (void)dst; (void)dpitch; (void)w; (void)h; say("gpu: no V3D on this machine\n"); return 0; }
+int gpu_bench(void (*say)(const char *), unsigned *src, unsigned *dst, unsigned pitch, unsigned w, unsigned h, void (*cpu_copy)(int, int, int, int)) { (void)src; (void)dst; (void)pitch; (void)w; (void)h; (void)cpu_copy; say("gpu: no V3D on this machine\n"); return 0; }
 #else
 /* One clock tag for clock 5, value then a zero (SET_CLOCK_RATE's skip-turbo). 1 with *out the answer, 0 refused: the call
    or the tag's own response bit (bit 31 of the size word, as power.h checks it). */
@@ -125,9 +126,11 @@ int gpu_bringup(void (*say)(const char *)) {
    column to the frame. After a stored tile, a CLEAR_TILE_BUFFERS sets the buffer back to the clear colour for the next.
    `gpu fill` points it at the screen's back buffer, so the V3D paints pixels you can see. */
 #define GPU_MAX 2048   /* frame side, in pixels: 32x32 tiles at most */
+#define GPU_TILES 720  /* 13.28.0: tiles one list holds: 69 bytes of head and tail, at most 32 a tile, in gpu_cl's 24 KB (2048x2048 overran it) */
 static unsigned char gpu_cl[24 * 1024] __attribute__((aligned(256)));
 static unsigned gpu_px[64 * 64] __attribute__((aligned(4096)));
 static unsigned gcn;
+static unsigned long gt_cache, gt_job;   /* ticks gpu_paint spent in the CPU's cache cleans and on the V3D's job */
 static void cb(unsigned v) { gpu_cl[gcn++] = (unsigned char)v; }
 static void cw(unsigned long long v, int n) { while (n--) { cb((unsigned)v & 255); v >>= 8; } }
 static int gpu_wait(unsigned long reg, unsigned bit) {
@@ -143,10 +146,11 @@ static void cload(unsigned *src, unsigned spitch, unsigned h) {
    no clear goes between tiles, so the result is src's pixels; with src NULL the tiles start from rgba, as before.
    1 done, 0 with a line said. */
 static int gpu_paint(unsigned *dst, unsigned pitch, unsigned w, unsigned h, unsigned rgba, unsigned *src, unsigned spitch) {
-    if (!gpu_up) { show("gpu: not up, run gpu first\n"); return 0; }
+    if (!gpu_up) { show("gpu: not up, run gpu first\n"); return 0; }   /* paint */
     if (!w || !h || w > GPU_MAX || h > GPU_MAX || w > pitch || ((unsigned long)dst & 15)) { show("gpu: bad rectangle\n"); return 0; }
     if (src && (spitch < w || spitch > 65536 || ((unsigned long)src & 15))) { show("gpu: bad rectangle\n"); return 0; }
     unsigned tw = (w + 63) / 64, th = (h + 63) / 64;
+    if (tw * th > GPU_TILES) { show("gpu: bad rectangle\n"); return 0; }   /* the list would run past gpu_cl */
     unsigned long span = ((unsigned long)(h - 1) * pitch + w) * 4;
     unsigned long sspan = src ? ((unsigned long)(h - 1) * spitch + w) * 4 : 0;
     gcn = 0;
@@ -167,9 +171,11 @@ static int gpu_paint(unsigned *dst, unsigned pitch, unsigned w, unsigned h, unsi
             if (tx + 1 < tw || ty + 1 < th) { if (!src) { cb(25); cb(3); } cb(27); }   /* the next tile starts from the clear colour, or from its load */
         }
     cb(27); cb(19); cb(13);                                                        /* END_OF_TILE, FLUSH_VCD_CACHE, END_OF_RENDERING */
+    unsigned long tc = gpu_now();   /* 13.28.0: gpu bench splits a frame into the CPU's cache cleans and the V3D's job */
     dcache_clean(gpu_cl, sizeof gpu_cl);
     dcache_clean(dst, span);   /* no dirty CPU line left to land on top of what the GPU writes */
     if (src) dcache_clean(src, sspan);   /* nor under what it reads */
+    unsigned long tj = gpu_now(); gt_cache += tj - tc;
     GW(GPU_CORE0 + GPU_L2TCACTL, 1);   /* L2TFLS, mode flush */
     if (!gpu_wait(GPU_CORE0 + GPU_L2TCACTL, 1)) { show("gpu: the L2T flush never finished\n"); return 0; }
     GW(GPU_CORE0 + GPU_SLCACTL, 0x0f0f0f0fu);
@@ -185,7 +191,9 @@ static int gpu_paint(unsigned *dst, unsigned pitch, unsigned w, unsigned h, unsi
     if (!gpu_wait(GPU_CORE0 + GPU_L2TCACTL, 1u << 8)) { show("gpu: the TMU write cache never cleaned\n"); return 0; }
     GW(GPU_CORE0 + GPU_L2TCACTL, 1 | (2u << 1));
     if (!gpu_wait(GPU_CORE0 + GPU_L2TCACTL, 1)) { show("gpu: the L2T clean never finished\n"); return 0; }
+    tc = gpu_now(); gt_job += tc - tj;
     dcache_clean(dst, span);   /* dc civac: drops any stale line before the CPU reads what the GPU wrote */
+    gt_cache += gpu_now() - tc;
     return 1;
 }
 int gpu_clear(void (*say)(const char *), unsigned rgba) {
@@ -224,15 +232,43 @@ int gpu_copy(void (*say)(const char *), unsigned *src, unsigned spitch, unsigned
     ga("gpu: the V3D copied "); gd((unsigned)w); ga("x"); gd((unsigned)h); ga(" pixels"); showl();
     return 1;
 }
+/* 13.28.0 (v14, slice 3): `gpu bench`, the question v14 turns on: is the V3D's present of a frame faster than the CPU's?
+   Five presents each way, back buffer to scanout, as big as one list holds: the CPU's (cpu_copy, main.c's fb_copy: the
+   copy and its cache clean), then the V3D's (gpu_paint with a load per tile), whose time is split into the CPU's cache
+   cleans around the job and the job itself. The scanout gets the same pixels either way, so the screen does not change;
+   then every pixel is checked. The numbers say what slice 4 is: a present through the V3D, the scanout mapped
+   write-combining first, or the V3D drawing something else. */
+static void gms(unsigned long t) { unsigned long d = t * 10000 / gpu_hz(); gd((unsigned)(d / 10)); ga("."); gd((unsigned)(d % 10)); ga(" ms"); }
+int gpu_bench(void (*say)(const char *), unsigned *src, unsigned *dst, unsigned pitch, unsigned w, unsigned h, void (*cpu_copy)(int, int, int, int)) {
+    gsay = say; gn = 0;
+    if (!gpu_up) { show("gpu: not up, run gpu first\n"); return 0; }
+    if (!src || !dst || src == dst || !w || !h) { show("gpu: no back buffer to copy from\n"); return 0; }
+    if (w > GPU_MAX) w = GPU_MAX;
+    unsigned rows = GPU_TILES / ((w + 63) / 64) * 64; if (h > rows) h = rows;
+    unsigned long t = gpu_now();
+    for (int i = 0; i < 5; i++) cpu_copy(0, 0, (int)w, (int)h);
+    unsigned long cpu = gpu_now() - t;
+    gt_cache = gt_job = 0; t = gpu_now();
+    for (int i = 0; i < 5; i++) if (!gpu_paint(dst, pitch, w, h, 0, src, pitch)) return 0;
+    unsigned long gpu = gpu_now() - t, bad = 0;
+    for (unsigned j = 0; j < h; j++) for (unsigned i = 0; i < w; i++) bad += dst[(unsigned long)j * pitch + i] != src[(unsigned long)j * pitch + i];
+    ga("gpu bench "); gd(w); ga("x"); gd(h); ga(", a frame: cpu "); gms(cpu / 5); ga(", gpu "); gms(gpu / 5);
+    ga(" (cache cleans "); gms(gt_cache / 5); ga(", the V3D "); gms(gt_job / 5); ga(")"); showl();
+    if (bad) { ga("gpu: the V3D's frame has "); gd((unsigned)bad); ga(" wrong pixels"); showl(); return 0; }
+    show(gpu < cpu ? "gpu: the V3D is faster, frames match\n" : "gpu: the CPU is faster, frames match\n");
+    return 1;
+}
 #endif
 
 #ifndef GPU_HOST_TEST
 extern void (*cmd_out)(const char *s);
 static int gpu_word(const char *q, const char *w) { for (; *w; w++, q++) if (*q != *w) return 0; return 1; }
-int gpu_command(const char *q, unsigned n) {   /* cmd.c: `gpu`, `gpu clear`, `gpu fill`, `gpu copy` */
+void fb_copy_now(int x, int y, int w, int h);   /* main.c: the CPU's present */
+int gpu_command(const char *q, unsigned n) {   /* cmd.c: `gpu`, `gpu clear`, `gpu fill`, `gpu copy`, `gpu bench` */
     if (n < 3 || q[0] != 'g' || q[1] != 'p' || q[2] != 'u') return 0;
     if (n == 3) { gpu_bringup(cmd_out); return 1; }
     if (n == 9 && gpu_word(q + 3, " clear")) { gpu_clear(cmd_out, 0xff2c50b5u); return 1; }   /* terracotta #b5502c as RGBA8 bytes */
+    if (n == 9 && gpu_word(q + 3, " bench")) { gpu_bench(cmd_out, fb, fb_scan, fb_pitch, fb_w, fb_h, fb_copy_now); return 1; }
     if (n != 8) return 0;
     if (gpu_word(q + 3, " copy")) {   /* the top-left third of the back buffer, one third to the right */
         int w = (int)fb_w / 3 & ~15, h = (int)fb_h / 3;

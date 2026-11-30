@@ -40,8 +40,15 @@ static unsigned long until;
 static unsigned sent;                    /* the opcode of ours in flight, 0 when none */
 static unsigned handle;
 static unsigned char peer[6], peer_cod[3], peer_psrm; static char peer_name[32];
-static unsigned char saved_addr[6]; static int has_saved;
-static void ch_open(unsigned c); static void let_go(void); void btc_flush(void);
+static unsigned char saved_addr[6], saved_cod[3]; static int has_saved;
+static void ch_open(unsigned c); static void ch_accept(unsigned c, unsigned id); static void let_go(void); void btc_flush(void);
+/* 13.28: the saved keyboard comes back by itself. inbound: it called us; dev_opens: it opened its own HID channels;
+   wait_dev: an inbound link is encrypted and we give it a moment to open them; pend: its channel requests answered
+   "pending" until encryption is on; quiet: a link nobody typed for, so nothing goes to the Terminal. */
+static int inbound, dev_opens, wait_dev, quiet, unattended, pend[2]; static unsigned pend_id[2];   /* unattended: nobody typed for this link, so only the saved key may pass, no new pairing */
+static int listening, boot_done, auto_on; static unsigned tries; static unsigned long next_try;
+#define AUTO_TRIES 5
+static const unsigned auto_gap[AUTO_TRIES - 1] = { 2000, 4000, 8000, 15000 };   /* ms between dials at boot or after a lost link */
 static unsigned credits, hs, as, acl_max = 1021;   /* 12.2: the radio's classic ACL buffers free and their size; the HID channels' stage; 13.0 AVDTP's (1 discover .. 7 streaming) */
 #define AQ 6
 static unsigned char aq[AQ][40], aqn[AQ]; static unsigned aqh, aqt;
@@ -62,7 +69,7 @@ static void say(void) { line[ln++] = '\n'; line[ln] = 0; ln = 0; if (term) term_
 static void say_now(void) { line[ln++] = '\n'; line[ln] = 0; ln = 0; cmd_out(line); }
 
 /* ---- Commands wait here for bt.c's slot. ---- */
-#define CQ 6
+#define CQ 8   /* 13.28: boot queues the classic setup (4), page scan and a dial at once */
 static unsigned short cq_op[CQ]; static unsigned char cq_p[CQ][24], cq_n[CQ]; static unsigned cqh, cqt;
 static void queue(unsigned op, const unsigned char *p, unsigned n) {
     if (cqt - cqh == CQ || n > 24) return;           /* full: the step waiting on it times out with a plain line */
@@ -86,10 +93,38 @@ static int link_load(unsigned char *b) {   /* the record into b (LINK_SIZE), 1 w
     fat_chdir("..");
     return got == LINK_SIZE && b[0] == 'J' && b[1] == 'T' && b[2] == 'L' && b[3] == '1';
 }
+static int saved_hid(void) { return has_saved && (saved_cod[1] & 31) == 5; }   /* the saved device is a keyboard or mouse */
+static void listen_update(void) {   /* 13.28: page scan on while a keyboard is saved, so it can call us; never discoverable */
+    int want = setup && saved_hid();
+    if (want == listening) return;
+    unsigned char m[1] = { (unsigned char)(want ? 0x02 : 0x00) };
+    queue(0x0C1A, m, 1); listening = want;   /* Write Scan Enable: page scan only, or off */
+}
 static void link_check(void) {
     unsigned char b[LINK_SIZE]; has_saved = link_load(b);
-    if (has_saved) for (int i = 0; i < 6; i++) saved_addr[i] = b[4 + i];
+    if (has_saved) { for (int i = 0; i < 6; i++) saved_addr[i] = b[4 + i]; for (int i = 0; i < 3; i++) saved_cod[i] = b[27 + i]; }
     wipe(b, sizeof b);
+    listen_update();
+}
+static int load_saved(void) {   /* the saved device into peer, 1 when there is one */
+    unsigned char b[LINK_SIZE];
+    if (!link_load(b)) { wipe(b, sizeof b); return 0; }
+    for (int j = 0; j < 6; j++) peer[j] = b[4 + j];
+    for (int j = 0; j < 3; j++) peer_cod[j] = b[27 + j];
+    unsigned m = 0; for (; b[30 + m] && m < 31; m++) peer_name[m] = (char)b[30 + m]; peer_name[m] = 0;
+    peer_psrm = 1; wipe(b, sizeof b);
+    return 1;
+}
+static void classic_setup(void) {   /* the classic events, Simple Pairing, extended inquiry results, the ACL buffers */
+    if (setup) return;
+    static const unsigned char mask[8] = { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x3F, 0x20 }, one[1] = { 1 }, two[1] = { 2 };
+    queue(0x0C01, mask, 8); queue(0x0C56, one, 1); queue(0x0C45, two, 1); queue(0x1005, 0, 0); setup = 1;
+}
+static void link_fresh(int in) { inbound = in; unattended = in || quiet; dev_opens = wait_dev = pend[0] = pend[1] = 0; hs = 0; handle = 0; }
+static void dial(void) {   /* Create Connection to peer: DM1-DH5 packets (0xCC18, as Linux), its page scan mode, no clock offset, a role switch allowed */
+    unsigned char rest[7] = { 0x18, 0xCC, peer_psrm, 0, 0, 0, 1 };
+    link_fresh(0); q_addr(0x0405, peer, rest, 7);
+    st = CONNECTING; until = now() + ms(PAGE_MS);
 }
 static void link_save(const unsigned char *key, unsigned type) {
     unsigned char b[LINK_SIZE];
@@ -150,7 +185,13 @@ static void fail(const char *msg, int code) {
     if (hs) { let_go(); hs = 0; }
     as = 0;
     st = IDLE; until = 0; term = 0;
+    if (auto_on) {   /* a dial nobody typed: the next one after a pause, then rest and wait for the keyboard to call */
+        if (!tries) {}   /* no dial yet: the one waiting stays as it is */
+        else if (tries < AUTO_TRIES) next_try = now() + ms(auto_gap[tries - 1]);
+        else { auto_on = 0; next_try = 0; put("bt: the keyboard is asleep. Press a key on it and it reconnects"); say(); }
+    }
 }
+static void auto_start(unsigned delay) { auto_on = 1; tries = 0; next_try = now() + ms(delay); }
 
 int btc_command(const char *q, unsigned n) {   /* q is what follows "bt " */
     int find = n == 4 && q[0] == 'f' && q[1] == 'i' && q[2] == 'n' && q[3] == 'd';
@@ -163,10 +204,8 @@ int btc_command(const char *q, unsigned n) {   /* q is what follows "bt " */
         q_handle(0x0406, 0x13, 1); put("bt: hanging up "); put(peer_name[0] ? peer_name : "the device"); say_now(); return 1;
     }
     if (st != IDLE) { put("bt: busy, one thing at a time"); say_now(); return 1; }
-    if (!setup) {   /* the classic events, Simple Pairing, extended inquiry results */
-        static const unsigned char mask[8] = { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x3F, 0x20 }, one[1] = { 1 }, two[1] = { 2 };
-        queue(0x0C01, mask, 8); queue(0x0C56, one, 1); queue(0x0C45, two, 1); queue(0x1005, 0, 0); setup = 1;
-    }
+    auto_on = 0; next_try = 0; quiet = 0;   /* a person is driving now */
+    classic_setup();
     term = 1;
     if (find) {
         static const unsigned char inq[5] = { 0x33, 0x8B, 0x9E, 6, 0 };   /* GIAC, 6 x 1.28 s, no limit */
@@ -181,19 +220,9 @@ int btc_command(const char *q, unsigned n) {   /* q is what follows "bt " */
         for (int j = 0; j < 3; j++) peer_cod[j] = dev[k].cod[j];
         peer_psrm = dev[k].psrm;
         unsigned m = 0; for (; dev[k].name[m] && m < 31; m++) peer_name[m] = dev[k].name[m]; peer_name[m] = 0;
-    } else {
-        unsigned char b[LINK_SIZE];
-        if (!link_load(b)) { wipe(b, sizeof b); put("bt: nothing saved, bt find then bt connect N"); say_now(); term = 0; return 1; }
-        for (int j = 0; j < 6; j++) peer[j] = b[4 + j];
-        for (int j = 0; j < 3; j++) peer_cod[j] = b[27 + j];
-        unsigned m = 0; for (; b[30 + m] && m < 31; m++) peer_name[m] = (char)b[30 + m]; peer_name[m] = 0;
-        peer_psrm = 1; wipe(b, sizeof b);
-    }
+    } else if (!load_saved()) { put("bt: nothing saved, bt find then bt connect N"); say_now(); term = 0; return 1; }
     link_check();
-    /* Create Connection: DM1-DH5 packets (0xCC18, as Linux), its page scan mode, no clock offset, a role switch allowed */
-    unsigned char rest[7] = { 0x18, 0xCC, peer_psrm, 0, 0, 0, 1 };
-    q_addr(0x0405, peer, rest, 7); handle = 0;
-    st = CONNECTING; until = now() + ms(PAGE_MS);
+    dial();
     put("bt: connecting to "); put(peer_name[0] ? peer_name : kind(peer_cod)); say_now();
     return 1;
 }
@@ -204,7 +233,26 @@ void btc_done(unsigned op, const unsigned char *r, unsigned n) {   /* Command Co
     if (op == 0x1005 && n >= 6 && !r[0]) { credits = r[4] | r[5] << 8u; acl_max = r[1] | r[2] << 8u; return; }   /* status, ACL length, SCO length, ACL packets */
     if (!n || !r[0]) return;
     if (op == 0x0401) { put("bt: the radio would not look, status "); put_hex(r[0]); say(); st = IDLE; term = 0; return; }
-    if (op == 0x0405 || op == 0x0411 || op == 0x0413) fail("bt: the radio refused to connect", r[0]);
+    if (op == 0x0405 || op == 0x0409 || op == 0x0411 || op == 0x0413) fail("bt: the radio refused to connect", r[0]);
+}
+
+/* 13.28: Connection Request (0x04: address, Class of Device, link type). Only the saved keyboard, on an ACL link, while
+   nothing else is under way, gets Accept Connection Request (we stay peripheral, role 0x01, as Linux does without link
+   mode master); then the same Authentication Requested and saved key as a dial. Anyone else gets Reject Connection
+   Request, reason 0x0F (unacceptable address). The saved keyboard calling while we are busy is left to time out and
+   call again. */
+static void called(const unsigned char *p) {
+    if (same6(p, saved_addr) && saved_hid()) {
+        if (st != IDLE || p[9] != 1 || !load_saved()) return;
+        static const unsigned char role[1] = { 0x01 };
+        quiet = 1; link_fresh(1); auto_on = 0; next_try = 0; term = 0;
+        q_addr(0x0409, peer, role, 1);
+        st = CONNECTING; until = now() + ms(PAGE_MS);
+        put("bt: "); put(peer_name[0] ? peer_name : kind(peer_cod)); put(" is calling, reconnecting"); say();
+        return;
+    }
+    static const unsigned char why[1] = { 0x0F };
+    q_addr(0x040A, p, why, 1);
 }
 
 void btc_event(unsigned code, const unsigned char *p, unsigned n) {
@@ -213,6 +261,7 @@ void btc_event(unsigned code, const unsigned char *p, unsigned n) {
             if (handle && ((p[1 + 2 * k] | p[2 + 2 * k] << 8u) & 0xFFF) == handle) credits += p[1 + 2 * m + 2 * k] | p[2 + 2 * m + 2 * k] << 8u;
         btc_flush(); return;
     }
+    if (code == 0x04 && n >= 10) { called(p); return; }
     if (code == 0x2F && n >= 255 && st == FINDING && p[0] == 1) heard(p + 1, p[7], p + 9, (signed char)p[14], p + 15, 240);   /* one result, its 240 bytes of data */
     else if (code == 0x22 && n >= 1 && st == FINDING) for (unsigned k = 0; k < p[0] && 1 + 14 * (k + 1) <= n; k++) { const unsigned char *r = p + 1 + 14 * k; heard(r, r[6], r + 8, (signed char)r[13], 0, 0); }
     else if (code == 0x02 && n >= 1 && st == FINDING) for (unsigned k = 0; k < p[0] && 1 + 14 * (k + 1) <= n; k++) { const unsigned char *r = p + 1 + 14 * k; heard(r, r[6], r + 9, 127, 0, 0); }
@@ -223,21 +272,31 @@ void btc_event(unsigned code, const unsigned char *p, unsigned n) {
         put("bt: link up, pairing"); say();
         q_handle(0x0411, 0, 0); st = PAIRING; until = now() + ms(PAIR_MS);   /* Authentication Requested */
     }
-    else if (st < CONNECTING || st > ENCRYPTING) { if (code == 0x05 && st == UP && n >= 4 && ((p[1] | p[2] << 8u) & 0xFFF) == handle) { put("bt: "); put(peer_name[0] ? peer_name : "the device"); put(" disconnected, reason "); put_hex(p[3]); say(); st = IDLE; if (hs) let_go(); hs = 0; as = 0; aqh = aqt; mqh = mqt; } }
+    else if (st < CONNECTING || st > ENCRYPTING) {
+        if (code == 0x05 && st == UP && n >= 4 && ((p[1] | p[2] << 8u) & 0xFFF) == handle) {
+            put("bt: "); put(peer_name[0] ? peer_name : "the device"); put(" disconnected, reason "); put_hex(p[3]); say(); st = IDLE; if (hs) let_go(); hs = 0; as = 0; aqh = aqt; mqh = mqt;
+            /* 13.28: a keyboard lost to a supervision timeout (0x08) is dialled again; one that hung up (it slept) calls us */
+            if (p[3] == 0x08 && saved_hid() && same6(peer, saved_addr)) { quiet = 1; auto_start(auto_gap[0]); }
+        }
+    }
     else if (code == 0x17 && n >= 6 && same6(p, peer)) {   /* Link Key Request: ours, if this is the saved device */
         unsigned char b[LINK_SIZE];
         if (link_load(b) && same6(b + 4, peer)) q_addr(0x040B, peer, b + 10, 16);
         else q_addr(0x040C, peer, 0, 0);
         wipe(b, sizeof b);
     }
-    else if (code == 0x31 && n >= 6 && same6(p, peer)) { static const unsigned char io[3] = { 0x03, 0x00, 0x04 }; q_addr(0x042B, peer, io, 3); }   /* NoInputNoOutput, no OOB, general bonding */
-    else if (code == 0x33 && n >= 6 && same6(p, peer)) q_addr(0x042C, peer, 0, 0);   /* Just Works: yes */
-    else if (code == 0x16 && n >= 6 && same6(p, peer)) { unsigned char pin[17] = { 4, '0', '0', '0', '0' }; q_addr(0x040D, peer, pin, 17); }
+    /* 13.28: on a link nobody typed for, the saved key is the only way in. A device that wants to pair anew there (it
+       may only be wearing the keyboard's address) is refused: IO Capability Negative Reply, pairing not allowed (0x18),
+       and the User Confirmation and PIN negative replies; its key is never saved and ours never erased. */
+    else if (code == 0x31 && n >= 6 && same6(p, peer)) { static const unsigned char io[3] = { 0x03, 0x00, 0x04 }, no[1] = { 0x18 }; if (unattended) q_addr(0x0434, peer, no, 1); else q_addr(0x042B, peer, io, 3); }   /* NoInputNoOutput, no OOB, general bonding */
+    else if (code == 0x33 && n >= 6 && same6(p, peer)) q_addr(unattended ? 0x042D : 0x042C, peer, 0, 0);   /* Just Works: yes, only when asked for */
+    else if (code == 0x16 && n >= 6 && same6(p, peer)) { unsigned char pin[17] = { 4, '0', '0', '0', '0' }; if (unattended) q_addr(0x040E, peer, 0, 0); else q_addr(0x040D, peer, pin, 17); }
     else if (code == 0x36 && n >= 7 && p[0] && same6(p + 1, peer)) fail("bt: pairing failed", p[0]);
-    else if (code == 0x18 && n >= 23 && same6(p, peer)) link_save(p + 6, p[22]);
+    else if (code == 0x18 && n >= 23 && same6(p, peer) && !unattended) link_save(p + 6, p[22]);
     else if (code == 0x06 && n >= 3 && ((p[1] | p[2] << 8u) & 0xFFF) == handle && st == PAIRING) {   /* Authentication Complete */
         if (p[0] == 0x05 || p[0] == 0x06) {
-            if (has_saved && same6(saved_addr, peer)) { sd_remove(LINK_FILE); has_saved = 0; put("bt: the device no longer knows us, its pairing is forgotten. Pairing mode, then bt find"); say(); }
+            if (unattended) { fail("bt: the keyboard's key did not match, so it stays out. bt connect to try by hand", p[0]); return; }
+            if (has_saved && same6(saved_addr, peer)) { sd_remove(LINK_FILE); has_saved = 0; listen_update(); auto_on = 0; put("bt: the device no longer knows us, its pairing is forgotten. Pairing mode, then bt find"); say(); }
             fail("bt: pairing failed", p[0]); return;
         }
         if (p[0]) { fail("bt: pairing failed", p[0]); return; }
@@ -247,7 +306,12 @@ void btc_event(unsigned code, const unsigned char *p, unsigned n) {
         if (p[0] || !p[3]) { fail("bt: encryption did not come on", p[0]); return; }
         put("bt: "); put(peer_name[0] ? peer_name : kind(peer_cod)); put(" connected"); say();
         st = UP; until = 0; term = 0;
-        if ((peer_cod[1] & 31) == 5) { term = 1; ch_open(0); until = now() + ms(10000); }   /* a keyboard or mouse: its HID channels */
+        if ((peer_cod[1] & 31) == 5) {   /* a keyboard or mouse: its HID channels */
+            term = !quiet; until = now() + ms(10000);
+            if (dev_opens) { for (unsigned k = 0; k < 2; k++) if (pend[k]) { pend[k] = 0; ch_accept(k, pend_id[k]); } }   /* 13.28: it asked while we paired */
+            else if (inbound) { wait_dev = 1; until = now() + ms(3000); }   /* it called, so it opens them; if it does not, we do */
+            else ch_open(0);
+        }
         if ((peer_cod[1] & 31) == 4) { term = 1; as = 0; ch_open(2); until = now() + ms(10000); }   /* headphones or a speaker: AVDTP */
     }
     else if (code == 0x05 && n >= 4 && ((p[1] | p[2] << 8u) & 0xFFF) == handle) { put("bt: the device hung up, reason "); put_hex(p[3]); say(); st = IDLE; until = 0; term = 0; if (hs) let_go(); hs = 0; as = 0; aqh = aqt; mqh = mqt; }
@@ -303,12 +367,22 @@ static void let_go(void) {
 static void configured(unsigned c) {
     if (!cfg_in[c] || !cfg_out[c]) return;
     if (c >= 2) { av_configured(c); return; }
-    if (c == 0) { ch_open(1); return; }
+    if (c == 0 && !dev_opens) { ch_open(1); return; }
+    if (!(cfg_in[0] && cfg_out[0] && cfg_in[1] && cfg_out[1])) return;   /* 13.28: a keyboard that opens its own may finish them in either order */
     static const unsigned char boot = 0x70;   /* SET_PROTOCOL: boot */
     l2_send(rcid[0], &boot, 1);
-    hs = 3; until = 0;
-    put("bt: "); put(peer_name[0] ? peer_name : kind(peer_cod)); put(" ready"); say(); term = 0;
+    hs = 3; until = 0; auto_on = 0; next_try = 0; tries = 0;
+    put("bt: "); put(peer_name[0] ? peer_name : kind(peer_cod)); put(" ready"); say(); term = 0; quiet = 0;
 }
+static void cfg_ask(unsigned c) {   /* our Configuration Request on channel c: flags 0, MTU 672 */
+    unsigned char q[8] = { (unsigned char)rcid[c], (unsigned char)(rcid[c] >> 8), 0, 0, 0x01, 0x02, 0xA0, 0x02 };
+    sig_id = sig_id % 255 + 1; sig(0x04, sig_id, q, 8);
+}
+static void ch_reply(unsigned c, unsigned id, unsigned res, unsigned why) {   /* Connection Response: our CID, its CID, result, status */
+    unsigned char r[8] = { (unsigned char)lcid[c], (unsigned char)(lcid[c] >> 8), (unsigned char)rcid[c], (unsigned char)(rcid[c] >> 8), (unsigned char)res, 0, (unsigned char)why, 0 };
+    sig(0x03, id, r, 8);
+}
+static void ch_accept(unsigned c, unsigned id) { ch_reply(c, id, 0, 0); cfg_ask(c); }   /* 13.28: yes, then our side of the configuration */
 static void on_sig(const unsigned char *p, unsigned n) {   /* signalling: commands back to back, each code, id, length, data */
     for (unsigned i = 0; i + 4 <= n;) {
         unsigned code = p[i], id = p[i + 1], len = p[i + 2] | p[i + 3] << 8u;
@@ -323,8 +397,7 @@ static void on_sig(const unsigned char *p, unsigned n) {   /* signalling: comman
             if (res == 1) continue;   /* pending: the answer comes later */
             if (res) { fail(c >= 2 ? "bt: the headphones refused their audio channel" : c ? "bt: the device refused its interrupt channel" : "bt: the device refused its control channel", (int)res); continue; }
             rcid[c] = d[0] | d[1] << 8u;
-            unsigned char q[8] = { (unsigned char)rcid[c], (unsigned char)(rcid[c] >> 8), 0, 0, 0x01, 0x02, 0xA0, 0x02 };   /* flags 0, MTU 672 */
-            sig_id = sig_id % 255 + 1; sig(0x04, sig_id, q, 8);
+            cfg_ask((unsigned)c);
         } else if (code == 0x04 && len >= 4) {   /* Configuration Request for our CID: yes, success */
             for (int k = 0; k < 4; k++) if ((unsigned)(d[0] | d[1] << 8u) == lcid[k] && rcid[k]) c = k;
             if (c < 0) { unsigned char r[2] = { 0x02, 0 }; sig(0x01, id, r, 2); continue; }   /* invalid CID */
@@ -343,7 +416,17 @@ static void on_sig(const unsigned char *p, unsigned n) {   /* signalling: comman
             unsigned char r[4] = { d[0], d[1], d[2], d[3] }; sig(0x07, id, r, 4);
         } else if (code == 0x01) { if (hs && hs < 3) fail("bt: the device rejected a HID request", d[0]); }   /* AVDTP waits time out on their own */
         else if (!(code & 1) && code != 0x02) { unsigned char r[2] = { 0, 0 }; sig(0x01, id, r, 2); }   /* a request we do not know */
-        else if (code == 0x02) { unsigned char r[8] = { 0, 0, d[2], d[3], 0x02, 0, 0, 0 }; sig(0x03, id, r, 8); }   /* its own Connection Request: PSM not supported */
+        else if (code == 0x02 && len >= 4) {   /* its own Connection Request: PSM, its CID */
+            unsigned want = d[0] | d[1] << 8u; int k = want == 0x11 ? 0 : want == 0x13 ? 1 : -1;
+            if (k < 0 || (peer_cod[1] & 31) != 5 || (hs && !dev_opens)) {   /* not HID, not a keyboard, or we already opened ours */
+                unsigned char r[8] = { 0, 0, d[2], d[3], (unsigned char)(k < 0 || (peer_cod[1] & 31) != 5 ? 0x02 : 0x04), 0, 0, 0 }; sig(0x03, id, r, 8); continue;   /* PSM not supported, or no resources */
+            }
+            /* 13.28: a keyboard that called us opens control and interrupt itself. Before encryption it hears "pending,
+               authentication pending" (result 1, status 1), as Linux answers; Encryption Change sends the yes. */
+            dev_opens = 1; wait_dev = 0; rcid[k] = d[2] | d[3] << 8u; cfg_in[k] = cfg_out[k] = rmtu[k] = 0; if ((unsigned)k + 1 > hs) hs = (unsigned)k + 1;
+            if (st == UP) { ch_accept((unsigned)k, id); until = now() + ms(10000); }
+            else { pend[k] = 1; pend_id[k] = id; ch_reply((unsigned)k, id, 1, 1); }
+        }
     }
 }
 static void on_avdtp(const unsigned char *p, unsigned n);
@@ -443,7 +526,7 @@ void btc_audio(const short *pcm) {   /* 128 stereo frames, 44.1 kHz: one SBC fra
 }
 static unsigned char l2[160]; static unsigned l2n, l2want;
 int btc_acl(const unsigned char *p, unsigned n) {   /* bt.c: an ACL packet; 1 when it was on our link */
-    if (n < 4 || st != UP || ((p[0] | p[1] << 8u) & 0xFFF) != handle) return 0;
+    if (n < 4 || st < PAIRING || ((p[0] | p[1] << 8u) & 0xFFF) != handle) return 0;   /* 13.28: from Connection Complete on, so a keyboard's early channel request is heard */
     unsigned pb = p[1] >> 4 & 3, len = p[2] | p[3] << 8u;
     if (4 + len > n) return 1;
     if (pb != 1) { l2n = 0; l2want = len >= 4 ? 4 + (p[4] | p[5] << 8u) : 0; }
@@ -457,7 +540,17 @@ int btc_acl(const unsigned char *p, unsigned n) {   /* bt.c: an ACL packet; 1 wh
 }
 
 int btc_poll(void) {   /* bt.c's slot is free: a deadline, or the next command. 1 when one was sent */
+    if (!boot_done && st == IDLE && bt_radio_ready()) {   /* 13.28: once, when the radio is up: a saved keyboard is listened for and dialled */
+        boot_done = 1; link_check();
+        if (saved_hid()) { classic_setup(); listen_update(); quiet = 1; auto_start(0); }
+    }
+    if (auto_on && next_try && st == IDLE && now() > next_try && !sent && cqh == cqt) {
+        next_try = 0;
+        if (!load_saved()) auto_on = 0;
+        else { tries++; quiet = 1; term = 0; dial(); put("bt: reconnecting "); put(peer_name[0] ? peer_name : kind(peer_cod)); put(", try "); put_dec((int)tries); say(); }
+    }
     if (until && now() > until && !sent) {
+        if (st == UP && wait_dev && !hs) { wait_dev = 0; ch_open(0); until = now() + ms(10000); return btc_poll(); }   /* 13.28: it called but opened nothing: we do */
         if (st == UP && hs && hs < 3) fail("bt: the device did not open its keyboard channels", -1);
         else if (st == UP && as < 7) fail("bt: the headphones did not get ready to play", -1);
         else if (st == FINDING) { list(); st = IDLE; term = 0; }
@@ -470,9 +563,9 @@ int btc_poll(void) {   /* bt.c's slot is free: a deadline, or the next command. 
     sent = cq_op[k]; bt_hci_cmd(cq_op[k], cq_p[k], cq_n[k]); wipe(cq_p[k], 24);
     return 1;
 }
-int btc_busy(void) { return st != IDLE || cqh != cqt || sent; }
+int btc_busy(void) { return st != IDLE || cqh != cqt || sent || listening || auto_on || !boot_done; }   /* 13.28: listening for the saved keyboard keeps the UART read */
 void btc_status(void) {   /* for `bt`: the saved classic device and the link */
     unsigned char b[LINK_SIZE];
-    if (link_load(b)) { put("bt: saved headphones or keyboard: "); put(b[30] ? (const char *)b + 30 : "unnamed"); put(st == UP ? ", connected" : ", not connected"); say_now(); }
+    if (link_load(b)) { put("bt: saved headphones or keyboard: "); put(b[30] ? (const char *)b + 30 : "unnamed"); put(st == UP ? ", connected" : ", not connected"); if (listening && st != UP) put(", press a key on it to reconnect"); say_now(); }
     wipe(b, sizeof b);
 }

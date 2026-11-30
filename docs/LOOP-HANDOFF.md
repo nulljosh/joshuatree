@@ -13,6 +13,13 @@ Claude works the roadmap's goals one pull request at a time until weekly usage r
 - The roadmap lost its checked items (they live in git history now), and 20 open roadmap items were mirrored to issues.
 - Still open from before: the GPU work for v14 needs Joshua's board test of `gpu` and `gpu clear`, and the 64-bit PC (v15) needs a spare PC that boots from USB.
 
+## 2026-11-29 night
+
+- 13.28.0 (branch `bt-keyboard-reconnect`): a classic Bluetooth keyboard stays paired. Boot dials it, page scan listens for it, its own call is accepted, and it may open its own HID channels. On a link nobody typed for, only the saved key passes. Checked by boots 6 to 8 of `arm64-btclassic-check.py` in CI (this Mac has no ld.lld, QEMU or mtools). Board proof: `docs/TESTING.md` step 46.
+- Also in 13.28.0: `gpu bench` (v14, slice 3) and a 720-tile cap on a GPU list, the old `gpu_cl` overflow. Host part of `arm64-gpu-check.py` passes here with every mutation failing.
+- Next for v14: Joshua's `gpu bench` lines from the board pick slice 4 (ROADMAP, Session task queue, item 1).
+- Next for Bluetooth: several saved devices and two LE links (ROADMAP, Raspberry Pi and ARM64).
+
 ## Next, in order
 
 1. Land PR 1194 once CI is green.

@@ -25,6 +25,18 @@ not from btc.c. A FAT32 card (sdcard.py) is the virtio disk. Three boots on one 
      keyboard's Information Request answered "not supported", a Configuration Request each way (ours asks MTU 672), then
      PSM 0x13 (interrupt) the same, then SET_PROTOCOL boot (0x70) on control: `bt: keyboard ready`. Two boot reports on
      interrupt (DATA Input 0xA1, report ID 1: H down, then nothing held) type `key 35 down` and `key 35 up`.
+  6. autodial (13.28): the card from boot 4 has the keyboard saved. With nothing typed, boot turns page scan on (Write
+     Scan Enable 0x02, never discoverable) and dials the keyboard; the first dial finds it asleep (Connection Complete
+     0x04, page timeout), the next one a pause later connects with the saved key and opens its HID channels: it types.
+  7. calls (13.28): every dial finds the keyboard asleep, then a stranger and the keyboard each send a Connection Request
+     (0x04). The stranger gets Reject Connection Request, reason 0x0F; the keyboard gets Accept Connection Request, role
+     0x01 (stay peripheral), then the saved key. The keyboard asks for its control channel (PSM 0x11) before encryption
+     is on and hears "pending, authentication pending" (result 1, status 1), then the yes once encrypted; then it opens
+     interrupt (0x13) itself. We open no channel of our own, send SET_PROTOCOL boot, and it types.
+  8. spoof (13.28): something with the keyboard's address calls, is accepted, then answers the saved key by asking to
+     pair anew (IO Capability Request). Nobody typed for this link, so it gets IO Capability Negative Reply, pairing not
+     allowed (0x18), never the Just Works yes; its Authentication Complete 0x06 hangs it up, and BTLINK.BIN still holds
+     the keyboard and its key.
   5. headphones (13.0): a card with JT/MUSIC/ALPHA.WAV (440 Hz, 8-bit mono 8000 Hz, tools/media/musicfix.py). `bt connect
      1` pairs the headphones, then A2DP over AVDTP (PSM 0x19, Linux's include/net/bluetooth/l2cap.h and the A2DP spec's
      SBC codec bytes): DISCOVER, where the first endpoint is in use and the second (SEID 5) a free audio sink; GET
@@ -35,7 +47,9 @@ not from btc.c. A FAT32 card (sdcard.py) is the virtio disk. Three boots on one 
      SBC frames ffmpeg decodes to 44.1 kHz stereo whose loudest tone is 440 Hz, and the stream's line ends ", bluetooth".
 Discriminating: answer every Link Key Request with the negative reply and boot 2's Link Key Reply never comes; drop the
 interrupt channel's reports in btc.c's on_data and boot 4 never types the H; make bt_pump hand over silence and boot 5
-hears no 440 Hz.
+hears no 440 Hz; take out btc_poll's boot dial and boot 6 never connects; drop the Connection Request event in
+btc_event and boot 7 is never accepted; answer IO Capability Requests the same on every link and boot 8 pairs the
+impostor.
 Skips (exit 0) without clang, ld.lld, qemu-system-aarch64 or mtools, or a QEMU that builds no second PL011.
 Usage: tools/checks/arm64-btclassic-check.py   (from the repo root)
 """
@@ -62,9 +76,12 @@ OP_EVENT_MASK, OP_INQUIRY_MODE, OP_SSP_MODE = 0x0C01, 0x0C45, 0x0C56
 EV_INQ_COMPLETE, EV_CONN_COMPLETE, EV_DISCONN, EV_AUTH_COMPLETE, EV_ENCRYPT = 0x01, 0x03, 0x05, 0x06, 0x08
 EV_LINK_KEY_REQ, EV_LINK_KEY_NOTIFY, EV_INQ_RSSI, EV_EXT_INQ = 0x17, 0x18, 0x22, 0x2F
 EV_IO_CAPA_REQ, EV_IO_CAPA_REPLY, EV_USER_CONFIRM, EV_SSP_COMPLETE = 0x31, 0x32, 0x33, 0x36
+EV_CONN_REQUEST, OP_ACCEPT_CONN, OP_REJECT_CONN, OP_SCAN_ENABLE = 0x04, 0x0409, 0x040A, 0x0C1A
+OP_IO_CAP_NEG, OP_USER_CONFIRM_NEG = 0x0434, 0x042D
 
 HEAD = bytes([0x66, 0x55, 0x44, 0x33, 0x22, 0x11])   # 11:22:33:44:55:66
 KEYB = bytes([0x01, 0x02, 0x03, 0x04, 0x05, 0x06])
+STRANGER = bytes([0x99, 0x88, 0x77, 0x66, 0x55, 0x44])
 HEAD_COD, KEYB_COD = bytes([0x18, 0x04, 0x24]), bytes([0x40, 0x25, 0x00])
 HANDLE = 0x000B
 KEY = os.urandom(16)
@@ -74,7 +91,8 @@ class Fake(threading.Thread):
     def __init__(self, path, mode):
         super().__init__(daemon=True)
         self.mode, self.log, self.problems = mode, [], []
-        self.peer = KEYB if mode == "keyboard" else HEAD
+        self.peer = KEYB if mode in ("keyboard", "asleep_once", "calls", "spoof") else HEAD
+        self.dials, self.intr_asked = 0, False
         self.sig, self.chan, self.ctrl_data = [], {}, []   # signalling commands from the kernel; PSM -> (kernel CID, our CID)
         self.av, self.media, self.av_chans = [], [], []     # AVDTP commands (signal, params); media packets; (kernel CID, ours) on PSM 0x19
         self.srv = socket.socket(socket.AF_UNIX); self.srv.bind(path); self.srv.listen(1); self.srv.settimeout(60)
@@ -132,6 +150,15 @@ class Fake(threading.Thread):
             self.l2(1, bytes([0x03, ident, 8, 0]) + struct.pack("<HHHH", ours, scid, 0, 0))
             mtu = b"\x7f\x03" if ours == 0x0073 else b"\xa0\x02"   # the media channel takes 895
             self.l2(1, bytes([0x04, 0x41 + len(self.chan) + len(self.av_chans), 8, 0]) + struct.pack("<HH", scid, 0) + b"\x01\x02" + mtu)
+        elif code == 0x03 and self.mode == "calls":   # the kernel's answer to the keyboard's own Connection Request
+            dcid, scid, res, why = struct.unpack("<HHHH", d[:8])
+            if res == 0:
+                self.chan[0x11 if scid == 0x0070 else 0x13] = (dcid, scid)
+                self.l2(1, bytes([0x04, 0x30 + len(self.chan), 8, 0]) + struct.pack("<HH", dcid, 0) + b"\x01\x02\xa0\x02")
+        elif code == 0x05 and self.mode == "calls":   # the kernel took our configuration: control done, so interrupt next
+            if struct.unpack("<H", d[:2])[0] == 0x0070 and not self.intr_asked:
+                self.intr_asked = True
+                self.l2(1, bytes([0x02, 0x22, 4, 0]) + struct.pack("<HH", 0x13, 0x0071))
         elif code == 0x04:   # the kernel's Configuration Request: must name our CID
             dcid = struct.unpack("<H", d[:2])[0]
             k = [scid for scid, ours in list(self.chan.values()) + self.av_chans if ours == dcid]
@@ -157,8 +184,21 @@ class Fake(threading.Thread):
             self.event(EV_INQ_RSSI, b"\x01" + KEYB + b"\x01\x00" + KEYB_COD + u16(0) + bytes([256 - 70]))
             self.event(EV_INQ_COMPLETE, b"\x00"); return
         if op == OP_CREATE_CONN:
-            self.status(op)
+            self.status(op); self.dials += 1
+            if self.mode in ("calls", "spoof") or (self.mode == "asleep_once" and self.dials == 1):   # asleep: page timeout
+                self.event(EV_CONN_COMPLETE, b"\x04" + u16(0) + p[:6] + b"\x01\x00")
+                if self.mode in ("calls", "spoof") and self.dials == 1:   # then it wakes and calls, after a stranger does
+                    self.event(EV_CONN_REQUEST, STRANGER + KEYB_COD + b"\x01")
+                    self.event(EV_CONN_REQUEST, KEYB + KEYB_COD + b"\x01")
+                return
             self.event(EV_CONN_COMPLETE, b"\x00" + u16(HANDLE) + p[:6] + b"\x01\x00"); return
+        if op == OP_REJECT_CONN:
+            self.status(op)
+            self.event(EV_CONN_COMPLETE, b"\x0f" + u16(0) + p[:6] + b"\x01\x00"); return
+        if op == OP_ACCEPT_CONN:
+            self.status(op)
+            self.event(EV_CONN_COMPLETE, b"\x00" + u16(HANDLE) + p[:6] + b"\x01\x00")
+            self.l2(1, bytes([0x02, 0x21, 4, 0]) + struct.pack("<HH", 0x11, 0x0070)); return   # it asks for control at once, before encryption
         if op == OP_AUTH_REQUESTED:
             self.status(op)
             self.event(EV_LINK_KEY_REQ, self.peer); return
@@ -176,7 +216,11 @@ class Fake(threading.Thread):
             self.event(EV_AUTH_COMPLETE, b"\x00" + u16(HANDLE)); return
         if op == OP_LINK_KEY_REPLY:
             self.complete(op, b"\x00" + p[:6])
+            if self.mode == "spoof": self.event(EV_IO_CAPA_REQ, self.peer); return   # no key: it asks to pair anew
             self.event(EV_AUTH_COMPLETE, (b"\x06" if self.mode == "forgotten" else b"\x00") + u16(HANDLE)); return
+        if op == OP_IO_CAP_NEG:
+            self.complete(op, b"\x00" + p[:6])
+            self.event(EV_AUTH_COMPLETE, b"\x06" + u16(HANDLE)); return
         if op == OP_SET_CONN_ENCRYPT:
             self.status(op)
             self.event(EV_ENCRYPT, b"\x00" + u16(HANDLE) + b"\x01"); return
@@ -314,6 +358,48 @@ try:
     check("the fake keyboard saw nothing malformed", not b.fake.problems, b.fake.problems)
 finally: b.close()
 
+# ---- 6 and 7 (13.28): the saved keyboard comes back with nothing typed ----
+b = Boot("autodial", "asleep_once", card)
+try:
+    b.wait_for("bt: ready", 30); b.key("f2")
+    ok = b.wait_for("bt: keyboard ready", 40)
+    check("with nothing typed, boot dials the saved keyboard, finds it asleep, dials again and opens its HID channels",
+          ok and "bt: reconnecting keyboard, try 2" in b.uart() and [p[:6] for p in b.p(OP_CREATE_CONN)] == [KEYB, KEYB], (b.uart()[-700:], b.fake.dials))
+    check("boot listens for it: Write Scan Enable, page scan only, never discoverable", b.p(OP_SCAN_ENABLE) == [b"\x02"], b.p(OP_SCAN_ENABLE))
+    check("the second dial uses the saved key, no new pairing", b.p(OP_LINK_KEY_REPLY) == [KEYB + KEY] and not b.p(OP_IO_CAP_REPLY), b.fake.log[-8:])
+    check("it types: key 35 down, then up", b.wait_for("key 35 down", 5) and b.wait_for("key 35 up", 5), b.uart()[-600:])
+    check("the key is never on the UART", not leaked(b.uart()))
+    check("the fake keyboard saw nothing malformed", not b.fake.problems, b.fake.problems)
+finally: b.close()
+
+b = Boot("calls", "calls", card)
+try:
+    b.wait_for("bt: ready", 30); b.key("f2")
+    ok = b.wait_for("bt: keyboard ready", 40)
+    check("the keyboard wakes and calls: accepted and ready, nothing typed", ok and "bt: keyboard is calling" in b.uart(), (b.uart()[-700:], b.fake.sig))
+    check("a stranger's call is turned away: Reject Connection Request, unacceptable address", b.p(OP_REJECT_CONN) == [STRANGER + b"\x0f"], b.p(OP_REJECT_CONN))
+    check("the keyboard's call is accepted, staying peripheral, with the saved key", b.p(OP_ACCEPT_CONN) == [KEYB + b"\x01"] and b.p(OP_LINK_KEY_REPLY) == [KEYB + KEY], b.fake.log[-10:])
+    resp = [struct.unpack("<HHHH", d[:8]) for c, d in b.fake.sig if c == 0x03]
+    check("its control request before encryption hears pending, then yes; interrupt hears yes",
+          resp == [(0x40, 0x70, 1, 1), (0x40, 0x70, 0, 0), (0x41, 0x71, 0, 0)], resp)
+    check("we open no channel of our own", not [d for c, d in b.fake.sig if c == 0x02], b.fake.sig)
+    check("SET_PROTOCOL boot on control, and it types", b.fake.ctrl_data[:1] == [b"\x70"] and b.wait_for("key 35 down", 5), (b.fake.ctrl_data, b.uart()[-400:]))
+    check("only the first dial went out", b.fake.dials == 1, b.fake.dials)
+    check("the fake keyboard saw nothing malformed", not b.fake.problems, b.fake.problems)
+finally: b.close()
+
+b = Boot("spoof", "spoof", card)
+try:
+    b.wait_for("bt: ready", 30)
+    ok = b.wait_for("so it stays out", 40); time.sleep(0.5)
+    check("an impostor at the keyboard's address that asks to pair anew is refused: pairing not allowed, never the yes",
+          ok and b.p(OP_IO_CAP_NEG) == [KEYB + b"\x18"] and not b.p(OP_IO_CAP_REPLY) and not b.p(OP_USER_CONFIRM), (b.uart()[-500:], b.fake.log[-6:]))
+    check("and hung up", b.p(OP_DISCONNECT) == [u16(HANDLE) + b"\x13"], b.fake.log[-4:])
+    check("nothing typed", "key 35" not in b.uart(), b.uart()[-300:])
+finally: b.close()
+f = link_file(card)
+check("BTLINK.BIN still holds the keyboard and its key", f is not None and f[4:10] == KEYB and f[10:26] == KEY, f)
+
 # ---- 5: headphones play Music's song ----
 sys.path.insert(0, os.path.join(root, "tools", "media"))
 from musicfix import wav
@@ -361,4 +447,4 @@ try:
 finally: b.close()
 
 if fails: print("FAIL: " + "; ".join(fails)); sys.exit(1)
-print("PASS: bt find lists classic headphones and keyboards by name and kind, bt connect pairs with Secure Simple Pairing and keeps the link key in JT/BTLINK.BIN, a later bt connect uses it, a key the device forgot is erased, a classic keyboard opens HID control and interrupt over L2CAP in boot protocol and types, and headphones set up A2DP over AVDTP and play Music's song as SBC in RTP")
+print("PASS: bt find lists classic headphones and keyboards by name and kind, bt connect pairs with Secure Simple Pairing and keeps the link key in JT/BTLINK.BIN, a later bt connect uses it, a key the device forgot is erased, a classic keyboard opens HID control and interrupt over L2CAP in boot protocol and types, a saved keyboard is dialled at boot and accepted when it calls (strangers turned away, an impostor that asks to pair anew refused and the key kept), and headphones set up A2DP over AVDTP and play Music's song as SBC in RTP")
