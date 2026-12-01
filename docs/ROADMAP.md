@@ -25,7 +25,9 @@ A freestanding kernel for i386 and the Raspberry Pi 4, no libc. This is the forw
 
 ## Next few weeks
 - [ ] [Opus] Delete the Mac relay (Joshua, 2026-11-30: "it either works on the pi by itself or it doesn't"). Nothing on the Pi may need the Mac. Move each relay feature onto the Pi, then delete `tools/claude-relay/`:
-  1. Samantha (`sam`, `arch/arm64/ask.c`): the Pi calls the model itself over its own HTTPS, the key on the card.
+  1. [x] Samantha (`sam`, `arch/arm64/ask.c`, `arch/arm64/samdirect.h`): the Pi asks Turing's hosted Samantha (`turing.jaybulb.com/api/chat`) itself over its own HTTPS, or the service in the card's `JT/SAMANTHA.TXT` with its token. It carries her system text and the conversation, so `[[note]]` and `[[led blink]]` still run. The relay is only a dev card's fallback. No Claude credit is spent.
+     - Check: `tools/checks/sam-direct-check.py` (host) and `tools/checks/arm64-sam-direct-check.py` (QEMU, with the old relay-only path as a mutation that must fail).
+     - Left: Turing's Worker answers only the last question, so it ignores the system text and never sends actions. A Turing change, not a Pi one.
   2. Voice speech-to-text (`stt.py`): the same service from the Pi, or a small on-device model.
   3. Spotify (`spotify.py`): the Web API from the Pi.
   4. YouTube (`yt.py`): the Pi decodes the video itself. The big one.
@@ -45,7 +47,7 @@ A freestanding kernel for i386 and the Raspberry Pi 4, no libc. This is the forw
 - [ ] [Opus] Samantha on the device, no relay.
   - A small chat model (Qwen 0.5B class, int8, under 1 GB) baked into the card image and run by the kernel's own inference code.
   - `arch/arm64/llm.c` is a float32 llama2 forward pass today. It needs int8 weights, a tokenizer for that model and a KV cache that fits the Pi's 4 GB.
-  - The relay stays the default when the Mac answers. The local model answers when it does not.
+  - The hosted service stays the default when it answers (14.1). The local model answers when it does not.
   - Check: `tools/checks/arm64-llm-check.py` extended to the real model's tokenizer and a fixed prompt.
 - [ ] [Sonnet] Dock magnification on the i386 desktop, to match the Pi's (7.4.0 has the Settings row there: Off, Small, Large), through a shared `kernel/dock_draw.c`.
   - Check: an i386 dock hover check like `tools/checks/arm64-dockmag-check.py`.
