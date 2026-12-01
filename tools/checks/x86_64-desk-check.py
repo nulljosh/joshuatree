@@ -213,7 +213,7 @@ src = open(os.path.join(arch, "main.c")).read()
 anchor = "    if (screen && !text_mode) desk_loop();\n"
 check("the mutation anchor is in main.c", src.count(anchor) == 1)
 if src.count(anchor) == 1:
-    m = Guest(build(arch, "nodesk", src.replace(anchor, "")), "nodesk")
+    m = Guest(build(arch, "nodesk", src.replace(anchor, "    (void)desk_loop;   /* the mutation: never called */\n")), "nodesk")
     try:
         out = m.wait(lambda o: "JT64 timer still ticking" in o, 60)
         time.sleep(2)
