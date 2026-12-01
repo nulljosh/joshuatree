@@ -615,8 +615,9 @@ None of this is kernel code. It builds and runs on the Mac.
 | `landing/ad/icons/*.png` | The 26 app icons as the OS draws them: 23 rendered from `art/icons/*.svg`, plus Portfolio, Activity and Clock cropped. |
 | `tools/ad-desktop-capture.py` | Headless QEMU run that drives the real kernel over QMP (Apps grid scroll, snap Samantha and Notes, send a line) and. |
 | `tools/ad-audio.py` | Narration and sound for the ad: Samantha's ElevenLabs voice per line, the `docs/hardware/ad/music2.py` bed cut to 30 s. |
-| `landing/joshua-tree-ad.mp4` | The film on the landing, in the calm Fable style: 17 s, silent, 1920x1080 h264, 10 steady shots, real OS screens only under one curved horizon. Its title card names the major version; `tools/film/bump.py` redraws it from VERSION (14.0.1). |
-| `tools/film/bump.py` | Patches the film's title card to the current major: covers the old number with the same sky rows and draws the new one in Tree Sans Regular 39 px at the original's fade; `--major 13 --check` redraws the number already there as its proof. |
+| `landing/joshua-tree-ad.mp4` | The film on the landing, in the calm Fable style: 17 s, silent, 1920x1080 h264, 10 steady shots, real OS screens only under one curved horizon. It ends once, on the mark and "Joshua Tree 14" (`tools/film/bump.py` cuts the old title card and puts the major from VERSION on the end card), with the previous film's music and dissolves at the cuts (`tools/film/recut.py`, 14.1.1). |
+| `tools/film/recut.py` | Smooths the film: a lone flash frame replaced, every hard cut an 8-frame dissolve, `tools/film/music.m4a` under it with a 1.5 s fade-out. |
+| `tools/film/bump.py` | Puts the current major on the film's end card and cuts the old title card (one ending, 14.1.1); with `--check` it redraws the title card's number in place as its proof. Before 14.1.1 it patched the title card: covers the old number with the same sky rows and draws the new one in Tree Sans Regular 39 px at the original's fade; `--major 13 --check` redraws the number already there as its proof. |
 | `landing/joshua-tree-ad-poster.jpg` | The film's poster: the end card, the mark and Joshua Tree on the desert horizon. |
 
 ### Where to go next

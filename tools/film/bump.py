@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bump the landing film's title card to the current major version (14.0.1).
+"""Bump the landing film to the current major version (14.0.1; 14.1.1: one ending).
 
 landing/joshua-tree-ad.mp4 ends on "Joshua Tree 13" over the dusk sky (about 11.5 s to 13.75 s, fading in and out). The
 film has no source project, so this patches the pixels: on every frame where the title shows, the old number is covered
@@ -66,6 +66,22 @@ def patch(im, alpha, ink, left):
     d.text((x0, 514 - top), major, font=FONT, fill=ink + (int(255 * alpha),))
     return Image.alpha_composite(im.convert("RGBA"), layer).convert("RGB")
 
+def is_end(im):
+    """The end card: the mark at x 823..856 and "Tree" across the space the title card keeps dark (x 1047..1054)."""
+    px = im.load()
+    sky = sorted(lum(px[x, y]) for x in range(BAND[0], BAND[2], 7) for y in range(BAND[1], BAND[3], 5))
+    if sky[len(sky) // 2] > 140: return False
+    lit = lambda xa, xb: max(lum(px[x, y]) for x in range(xa, xb) for y in range(514, 545)) - sky[len(sky) // 2] > 25
+    return lit(823, 856) and lit(1047, 1054)
+
+def end_patch(im, alpha, ink, right):
+    """ " NN" after the end card's "Joshua Tree", at the same fade (14.1.1: one ending, the version on it). """
+    layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    top = FONT.getbbox(major)[1]
+    d.text((right + int(FONT.getlength(" ")), 514 - top), major, font=FONT, fill=ink + (int(255 * alpha),))
+    return Image.alpha_composite(im.convert("RGBA"), layer).convert("RGB")
+
 # pass 1: the frames the title is on, its left edge and ink at full strength
 peak, left, ink, on = 0.0, None, (244, 243, 236), []
 for n, im in enumerate(frames(a.film)):
@@ -79,12 +95,31 @@ for n, im in enumerate(frames(a.film)):
         left = BAND[0] + min(xs) if xs else 820
 if not on: sys.exit("bump: no title card found in " + a.film)
 print("bump: title on frames %d..%d, left edge x=%d, drawing %r" % (on[0], on[-1], left, PREFIX + major))
+# 14.1.1: the film ended on two titles ("Joshua Tree 13", then the end card "Joshua Tree" with the mark). By default the
+# title card is cut and the version goes on the end card; --check keeps the old redraw in place as its proof.
+end, right, end_ink, end_peak = [], 0, ink, 0.0
+if not a.check:
+    for n, im in enumerate(frames(a.film)):
+        if n in on or not is_end(im): continue
+        end.append(n)
+        al, top = title_alpha(im)
+        if al > end_peak:
+            end_peak, end_ink = al, top
+            reg = im.crop(BAND).load()
+            xs = [x for x in range(BAND[2] - BAND[0]) for y in range(514 - BAND[1], 545 - BAND[1]) if lum(reg[x, y]) > lum(top) - 60]
+            right = BAND[0] + max(xs) + 1 if xs else 1100
+    if not end: sys.exit("bump: no end card found")
+    print("bump: dropping the title card, %r after the end card's text at x=%d on frames %d..%d" % (major, right, end[0], end[-1]))
 
 tmp = out + ".tmp.mp4"
 enc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "%dx%d" % (W, H), "-r", str(FPS), "-i", "-",
                         "-c:v", "libx264", "-crf", "18", "-preset", "slow", "-pix_fmt", "yuv420p", "-movflags", "+faststart", tmp], stdin=subprocess.PIPE)
 worst = 0
 for n, im in enumerate(frames(a.film)):
+    if not a.check and on[0] - 1 <= n < end[0]: continue   # one ending: the whole title stretch goes, its faint fade frames too
+    if n in end:
+        al, _ = title_alpha(im)
+        im = end_patch(im, al, end_ink[:3], right)
     if n in on:
         al, _ = title_alpha(im)
         new = patch(im, al, ink[:3], left)
