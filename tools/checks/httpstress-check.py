@@ -25,7 +25,7 @@ from freeport import free_port
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 os.chdir(ROOT)
-subprocess.run(["make", "-s", "kernel.elf"], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+subprocess.run(["make", "-s", "kernel.elf"], check=True, stdout=subprocess.DEVNULL)   # make's errors stay in the log
 
 QMP_PORT = free_port()
 

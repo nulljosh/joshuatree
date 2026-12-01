@@ -83,7 +83,7 @@ Each layer only leans on the ones above it on this page, so it reads top to bott
 | `arch/arm64/btc.c`, `arch/arm64/btc.h` | Classic Bluetooth (12.1, BR/EDR) beside `bt.c`'s LE mouse, on the same UART and command slot: `bt.c` hands it every event and the answers to commands. 13.28: a saved keyboard is dialled at boot, page scan is on while one is saved, its Connection Request is accepted (anyone else's rejected), and it may open its own HID channels; on a link nobody typed for, only the saved key passes. |
 | `arch/arm64/btpair.h` | The saved pairing's record, a 70 byte versioned file (magic `JTBP`, version, address type, address, LTK, Rand, EDIV, name, a 16 bit sum) as static. |
 | `arch/arm64/emmc.c`, `arch/arm64/emmc.h` | M4 SD card (2.53.0 reads, 2.57.0 writes): the Pi 4 reads and writes the card it booted from. |
-| `arch/x86_64/boot.S`, `arch/x86_64/main.c`, `arch/x86_64/linker.ld`, `arch/x86_64/Makefile`, `tools/checks/x86_64-m0-check.py`, `tools/checks/x86_64-irq-check.py`, `tools/checks/x86_64-mem-check.py` | 13.18.0, the third port's first slice: a 64-bit kernel for PCs. 13.22.0 (v15, slice 2): a 64-bit IDT with the 32 exception stubs, the 8259 PIC remapped to 32-47, the PIT at 100 Hz on IRQ0 and the PS/2 keyboard on IRQ1, each key printed on COM1. 13.23.0 (slice 3): the multiboot memory map, a 4 KiB frame bitmap with a small kmalloc on top, and the PS/2 mouse on IRQ12 moving a cursor clamped to the screen. |
+| `arch/x86_64/boot.S`, `arch/x86_64/main.c`, `arch/x86_64/linker.ld`, `arch/x86_64/Makefile`, `tools/checks/x86_64-m0-check.py`, `tools/checks/x86_64-irq-check.py`, `tools/checks/x86_64-mem-check.py`, `tools/checks/x86_64-ring3-check.py` | 13.18.0, the third port's first slice: a 64-bit kernel for PCs. 13.22.0 (v15, slice 2): a 64-bit IDT with the 32 exception stubs, the 8259 PIC remapped to 32-47, the PIT at 100 Hz on IRQ0 and the PS/2 keyboard on IRQ1, each key printed on COM1. 13.23.0 (slice 3): the multiboot memory map, a 4 KiB frame bitmap with a small kmalloc on top, and the PS/2 mouse on IRQ12 moving a cursor clamped to the screen. Slice 4a (14.1.0): a GDT with user segments and a TSS, SYSCALL/SYSRET through STAR, LSTAR and FMASK, one 2 MiB user page; a ring-3 program writes and exits through syscalls, and a fault from ring 3 kills only the program. Slice 4b: each program gets its own PML4 (the kernel's slot 0 shared by reference with U clear, its own zeroed 4 KiB code, data and stack pages at the same addresses), CR3 switched on entry and back on return, its frames freed after it ends; a SYSRET to a non-canonical RIP kills the program instead. |
 | `arch/arm64/start.S`, `arch/arm64/vectors.S`, `arch/arm64/user.S`, `arch/arm64/main.c`, `arch/arm64/text.c`, `arch/arm64/libc.c`, `arch/arm64/linker.ld`, `arch/arm64/Makefile` | The ARM64 port (the ARM64 and the Raspberry Pi section), milestones M0, M1a, M1b, M1c, the first M2 drivers and M3a, the first userland. |
 | `arch/arm64/ip.c`, `drivers/nic.h` | The IP stack on ARM. |
 | `arch/arm64/rng.c`, `arch/arm64/rng.h` | Seeds TLS from the Pi 4 RNG200 hardware FIFO with health checks and a one-second deadline. |
@@ -1720,7 +1720,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 - `JT_KEEP_TMP=1` keeps it for debugging.
 - `tools/checks/tmp-paths-check.py` fails any new fixed `/tmp/jt-*` path.
 
-### The suite (411 checks)
+### The suite (412 checks)
 
 | What it proves | File | Mode |
 |---|---|---|
@@ -2011,6 +2011,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 | ARM64: a tiny local language model answers under QEMU (skips where the tools are missing) | `tools/checks/arm64-llm-check.py` | once |
 | x86-64 slice 2 (13.22.0): the IDT loads, the PIC and PIT tick at 100 Hz for 20 ticks, and IRQ1 reads the keyboard (a is scancode 0x1e, b is 0x30) on the serial port | `tools/checks/x86_64-irq-check.py` | once |
 | x86-64 slice 3 (13.23.0): the multiboot memory map gives 200 to 256 MB under -m 256, the frame allocator and kmalloc pass a self-test, and QMP mouse moves draw a white cursor, print its position on the serial port and clamp at the screen edge | `tools/checks/x86_64-mem-check.py` | once |
+| x86-64 slices 4a (14.1.0) and 4b: ring 3, SYSCALL and an address space per program in qemu-system-x86_64: a user program writes and exits 42 through syscalls, each program has its own address space (B at the same address cannot see A's marker; a shared page fails that), a #GP or a #PF on the kernel from ring 3 kills only the program, a non-canonical SYSRET is refused, every frame comes back, the timer ticks on, and without the leaf's U bit ring 3 faults instead | `tools/checks/x86_64-ring3-check.py` | once |
 | ARM64: with the relay out of reach, Samantha answers from the hosted Turing over HTTPS (skips where the tools are missing) | `tools/checks/arm64-sam-hosted-check.py` | once |
 | ARM64 M1c: the aarch64 kernel draws a desktop into a ramfb framebuffer and QEMU screendump shows it (skips where the tools are missing) | `tools/checks/arm64-m1c-check.py` | once |
 | ARM64 M2: the aarch64 kernel drives virtio disk, network, keyboard and mouse: a sector read back, a real ARP answer, key presses, moves and clicks (skips where the tools are missing) | `tools/checks/arm64-m2-check.py` | once |
@@ -2199,26 +2200,27 @@ How a change gets from a branch to joshuatree.jaybulb.com, on one page.
    - It builds `kernel.elf`.
    - It runs the eleven shards of `tools/checks/ci-suite.sh` in parallel QEMUs (the four ARM shards in turn).
    - Then it runs the check-refs scripts and the browser demo checks.
-   - It mirrors `.github/workflows/check.yml` job for job, except the `network` job.
+   - It mirrors `.github/workflows/check.yml` job for job, except the offline `wrangler deploy --dry-run` step.
    - Only one suite runs at a time (`tools/ci-lock.sh`).
 2. **Flip the PR ready.** `gh pr ready <N>` starts `.github/workflows/check.yml`. It runs on pull requests only, never on push. Its jobs:
    - `changes` decides what the PR touches. A prose-only PR skips the QEMU suite.
    - `suite` runs the eleven shards of `ci-suite.sh`. `demo` runs the Playwright landing checks.
    - `check` passes only if `changes`, `suite` and `demo` passed or were rightly skipped.
-   - `check-refs` checks doc paths, the version sync and the VERSION bump.
-   - `network` talks to real internet hosts. It is `continue-on-error`, so it reports but never blocks.
+   - `check-refs` checks doc paths, the version sync and the VERSION bump. It also runs `wrangler deploy --dry-run`, offline: the config parses, `worker.js` bundles, `landing/` is read. No Cloudflare API call, so an outage there cannot block a merge.
+   - `network` only prints where the live-internet checks went (`live-smoke.yml`). The job stays because branch protection lists it.
    - `ci` passes only if `check` and `check-refs` both passed.
 3. **The gate.**
    - Branch protection on `main` requires `check`, `check-refs` and `network`. The branch must be strictly up to date, and no reviews are needed.
-   - `network` can never fail. So in practice the gate is `check` plus `check-refs`.
+   - `network` has nothing to fail. So in practice the gate is `check` plus `check-refs`.
    - The `ci` job says the same thing in one place, but it is not on the required list.
 4. **Deploy.** Merging pushes to `main`.
    - `.github/workflows/deploy.yml` runs on any push to `main` that touches `landing/**`, `wrangler.toml`, `worker.js`, the kernel sources or a few generators.
-   - It builds `kernel.elf` fresh, refreshes the landing facts, headline and roadmap card, and runs `wrangler deploy`.
+   - It first uploads a version without deploying it (`wrangler versions upload`), so Cloudflare's real API checks the config. Then it builds `kernel.elf` fresh, refreshes the landing facts, headline and roadmap card, and runs `wrangler deploy`.
    - Deploys queue and never cancel each other.
 5. **Release.** A push that changes `VERSION` cuts a GitHub release through `.github/workflows/release.yml`.
 6. **Smoke the live site.** `.github/workflows/live-smoke.yml` loads the live page. It checks that `/api/proxy` refuses a host off its allowlist.
-   - It is manual (`workflow_dispatch`). Run it after a deploy finishes.
+   - Its `network` job runs the live-internet checks (geo, map, rain and satellite wallpaper, live Chat) with no `|| true`. Its `cloudflare` job uploads a version so Cloudflare's API checks the config.
+   - It runs daily and by hand (`workflow_dispatch`). A failure turns the run red. Run it by hand after a deploy finishes.
    - It does not run on push, because nothing guarantees the deploy is finished first.
 
 ## Benchmarks

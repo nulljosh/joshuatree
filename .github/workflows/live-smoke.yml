@@ -5,20 +5,27 @@ name: Live site smoke test
 # deployed domain outright (confirmed repeatedly, see ROADMAP.md's CORS-fix
 # entries) -- there was previously no way for a session to check what a
 # real visitor actually sees without asking a human to open DevTools.
-# GitHub's own hosted runners have ordinary internet access (already proven
-# by check.yml's `network` job reaching ip-api.com/opentopomap.org/etc
-# directly), so this job runs the same checks against the REAL production
-# URL instead, and any session (or human) can trigger it on demand and read
-# the real result back from the Actions log.
+# GitHub's own hosted runners have ordinary internet access (the `network`
+# job below reaches ip-api.com/opentopomap.org/etc directly), so this job
+# runs the same checks against the REAL production URL instead, and any
+# session (or human) can trigger it on demand and read the real result
+# back from the Actions log.
 #
-# workflow_dispatch only, deliberately not on every push: a push to main
-# also triggers deploy.yml in a separate workflow file with no ordering
-# guarantee between the two, so running this automatically on push could
-# race a not-yet-finished deploy and report a false negative against the
-# previous version. Trigger this manually a few seconds after a deploy is
-# confirmed done instead.
+# Not on push: a push to main also triggers deploy.yml in a separate
+# workflow file with no ordering guarantee between the two, so running this
+# automatically on push could race a not-yet-finished deploy and report a
+# false negative against the previous version. Trigger it by hand a few
+# seconds after a deploy is confirmed done, or wait for the daily run.
+#
+# 2026-11-30: everything here that talks to a third party lives here, not on
+# the PR path, so a merge never waits on someone else's server being up. In
+# exchange nothing here is softened: no `|| true`, no retries, no
+# continue-on-error. A provider outage or a real regression turns the
+# scheduled run red, and GitHub emails about a failed scheduled run.
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '17 13 * * *'   # daily, 06:17 MST
 
 jobs:
   smoke:
@@ -62,3 +69,89 @@ jobs:
           echo "bytes: $(wc -c < /tmp/sat.bin)"
           file /tmp/sat.bin || true
           head -c 300 /tmp/sat.bin | xxd | head -5 || true
+
+  # Moved from check.yml's `network` job on 2026-11-30. There every step
+  # ended in `|| true` (or a ::warning:: and exit 0) under continue-on-error,
+  # so these checks could not fail. Here a failing check fails the job.
+  # Each check runs even when an earlier one failed, so one red run shows
+  # every check that broke, not just the first.
+  network:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - name: Restore downloaded packages
+        id: debs
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/apt-debs
+          key: apt-debs-network-24.04-v1
+      - name: Keep apt's downloads and put the cached ones back
+        run: |
+          echo 'Binary::apt::APT::Keep-Downloaded-Packages "true"; APT::Keep-Downloaded-Packages "true";' | sudo tee /etc/apt/apt.conf.d/01keep-debs >/dev/null
+          sudo rm -f /etc/apt/apt.conf.d/docker-clean
+          if ls ~/apt-debs/*.deb >/dev/null 2>&1; then sudo cp ~/apt-debs/*.deb /var/cache/apt/archives/; fi
+      - name: Install clang, lld, qemu
+        run: |
+          echo 'Acquire::Retries "5"; Acquire::http::Timeout "20"; Acquire::https::Timeout "20";' | sudo tee /etc/apt/apt.conf.d/80-retries >/dev/null
+          for i in 1 2 3; do timeout 4m sudo apt-get update && break; done
+          sudo apt-get install -y --no-install-recommends clang lld qemu-system-x86 qemu-system-arm openssl python3-pil librsvg2-bin curl
+      - name: Copy the downloaded packages for the cache
+        if: always() && steps.debs.outputs.cache-hit != 'true'
+        run: mkdir -p ~/apt-debs && cp /var/cache/apt/archives/*.deb ~/apt-debs/ 2>/dev/null || true
+      - name: Save downloaded packages
+        if: always() && steps.debs.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/apt-debs
+          key: apt-debs-network-24.04-v1
+      - name: Build
+        id: build
+        run: make kernel.elf
+      - name: Weather location (ip-api + Open-Meteo)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: ./tools/checks/geo-check.sh
+      - name: Map wallpaper (OpenTopoMap, byte-for-byte vs host)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: python3 tools/checks/wallpaper-check.py
+      - name: Rain over the map wallpaper
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: python3 tools/checks/wallfx-check.py rain
+      - name: Satellite wallpaper theme (real geo + tile fetch)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: python3 tools/checks/satellite-wallpaper-check.py
+      # The kernel's compiled-in Chat default (turing.jaybulb.com, port 80,
+      # model "samantha") answers over plain HTTP, real DNS included. If the
+      # host ever forces HTTPS (which this kernel cannot speak), --live says
+      # so and fails.
+      - name: Chat reaches the real turing.jaybulb.com:80 (Samantha, plain HTTP)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        timeout-minutes: 3
+        run: python3 tools/checks/chat-samantha-check.py --live
+      # chattools-check.py --live is a report, not a test: it exits 0 when the
+      # real picker names another tool or does not answer (the live model's
+      # call, not a kernel bug), and fails only if the script itself errors.
+      # Read its PASS/NOTE line.
+      - name: Chat's tool picker reaches the real turing.jaybulb.com:80 (/api/pick)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        timeout-minutes: 3
+        run: python3 tools/checks/chattools-check.py --live
+
+  # Moved from check.yml's `check-refs` job on 2026-11-30 (the PR gate now
+  # runs an offline `wrangler deploy --dry-run`). Only Cloudflare's real API
+  # rejects a binding or id the account refuses (error 10021, 1.7.4). This
+  # uploads a version without deploying it: nothing routes to it. deploy.yml
+  # does the same before every deploy on main; this daily run also catches
+  # drift on Cloudflare's side (an expired token, a deleted namespace) on
+  # days nothing deploys.
+  cloudflare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - name: Deploy config passes Cloudflare's own validation (upload, no deploy)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then echo "FAIL: CLOUDFLARE_API_TOKEN is not set"; exit 1; fi
+          npx --yes wrangler versions upload --message "live-smoke ${GITHUB_SHA::12} config check"

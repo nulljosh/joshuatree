@@ -113,6 +113,7 @@ gdt_ptr:
     .long gdt
 
 .section .bss
+.globl pml4   /* main.c: every user address space copies its slot 0 (supervisor only) and CR3 comes back to it */
 .align 4096
 pml4: .skip 4096
 pdpt: .skip 4096

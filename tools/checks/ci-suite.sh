@@ -355,6 +355,7 @@ once|10|x86-64 slice 1 (13.18.0): the 64-bit kernel boots in qemu-system-x86_64 
 once|10|ARM64: a tiny local language model answers under QEMU (skips where the tools are missing)|python3 ./tools/checks/arm64-llm-check.py
 once|5|x86-64 slice 2 (13.22.0): the IDT loads, the PIC and PIT tick at 100 Hz for 20 ticks, and IRQ1 reads the keyboard (a is scancode 0x1e, b is 0x30) on the serial port|python3 ./tools/checks/x86_64-irq-check.py
 once|6|x86-64 slice 3 (13.23.0): the multiboot memory map gives 200 to 256 MB under -m 256, the frame allocator and kmalloc pass a self-test, and QMP mouse moves draw a white cursor, print its position on the serial port and clamp at the screen edge|python3 ./tools/checks/x86_64-mem-check.py
+once|5|x86-64 slices 4a (14.1.0) and 4b: ring 3, SYSCALL and an address space per program in qemu-system-x86_64: a user program writes and exits 42 through syscalls, each program has its own address space (B at the same address cannot see A's marker; a shared page fails that), a #GP or a #PF on the kernel from ring 3 kills only the program, a non-canonical SYSRET is refused, every frame comes back, the timer ticks on, and without the leaf's U bit ring 3 faults instead|python3 ./tools/checks/x86_64-ring3-check.py
 once|8|ARM64: with the relay out of reach, Samantha answers from the hosted Turing over HTTPS (skips where the tools are missing)|python3 ./tools/checks/arm64-sam-hosted-check.py
 once|6|ARM64 M1c: the aarch64 kernel draws a desktop into a ramfb framebuffer and QEMU screendump shows it (skips where the tools are missing)|python3 ./tools/checks/arm64-m1c-check.py
 once|8|ARM64 M2: the aarch64 kernel drives virtio disk, network, keyboard and mouse: a sector read back, a real ARP answer, key presses, moves and clicks (skips where the tools are missing)|python3 ./tools/checks/arm64-m2-check.py
@@ -527,6 +528,21 @@ failed_names=""
 # order, so the log reads exactly as a serial run's. Unset or 1 is the serial run, streaming as before.
 SUITE_JOBS=${SUITE_JOBS:-1}
 RES="$TMPDIR/suite-results"; mkdir -p "$RES"
+# 14.1.0: with retries off (13.28.2), two parallel checks' `make -s kernel.elf` collided on shard 4 (make exit 2, HTTP
+# stress). Parallel checks now get a `make` that waits its turn (flock), and the shard fails up front, saying why, if the
+# prebuilt kernel is not up to date: a make that is not a no-op would rewrite kernel.elf under a running check.
+if [ "$SUITE_JOBS" -gt 1 ]; then
+    if ! make -q kernel.elf; then
+        echo "::error title=Prebuilt kernel::kernel.elf is not up to date, so parallel checks would rebuild it under each other"
+        make -n kernel.elf | head -20
+        exit 1
+    fi
+    if command -v flock >/dev/null 2>&1; then
+        SHIM="$TMPDIR/suite-make"; mkdir -p "$SHIM"
+        printf '#!/bin/sh\nexec flock "%s" "%s" "$@"\n' "$SHIM/lock" "$(command -v make)" > "$SHIM/make"
+        chmod +x "$SHIM/make"; export PATH="$SHIM:$PATH"
+    fi
+fi
 run_check() {   # index mode name command: runs one check (its one retry too) and leaves "status flaky seconds" in RES/index.res
     local i=$1 mode=$2 name=$3 command=$4 start status flaky=0
     start=$(date +%s)

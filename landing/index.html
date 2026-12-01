@@ -655,9 +655,10 @@ p,li,.sub{text-wrap:pretty}
   @media (max-width: 700px) { .hero-card { min-height: 88svh; padding-top: 112px; background-position: 30% 100%; } .hero .boot-btn, .hero-ghost { min-width: 240px; justify-content: center; } .hero-sub { font-size:var(--t17);line-height:var(--lh17);letter-spacing:var(--tr17)} .g-m, .g-l:nth-child(n+5), .g-r:nth-child(n+12) { display: none; } }
   @media (prefers-reduced-motion: reduce) { .g, .hero .eyebrow a::after { animation: none; } }
 
-  .hero-shot { position: relative; z-index: 2; width: calc(100% - 40px); max-width: 1040px; margin: -16vh auto 0; }
-  .hero-shot img { display: block; width: 100%; height: auto; border-radius: 16px; box-shadow: 0 40px 80px -30px rgba(20, 10, 40, .55), 0 0 0 1px rgba(0, 0, 0, .06); }
-  @media (max-width: 700px) { .hero-shot { margin-top: -10vh; } }
+  /* 14.1.0, Joshua: "combine the screenshot and the image above, should be one not two". The desktop shot is the hero
+     card's picture, full bleed behind the words; the painted wall under it shows only in ?demo, where the shot is hidden. */
+  .hero-card .hero-shot { position: absolute; inset: 0; z-index: -2; width: auto; max-width: none; margin: 0; }
+  .hero-card .hero-shot img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 100%; border-radius: 0; box-shadow: none; }
   html.demo .hero-card { min-height: 0; padding-bottom: 96px; }
 </style>
 </head>
@@ -731,6 +732,7 @@ p,li,.sub{text-wrap:pretty}
   <!-- 13.21.3: one painted card, after Plank, Keyrate and Joshua's reference: the park at dusk fills it, the line
        sits in its sky, and frosted glass tiles (the painting's own pixels, blown up) float over the desert. -->
   <div class="hero-card">
+    <div class="hero-shot"><img src="shots/desktop-apps.webp" alt="The Joshua Tree desktop: the park painting, the menu bar and the dock" width="1920" height="1080"></div>
     <div class="glass" aria-hidden="true" inert><i class="g g-l" style="--c:0;--r:1;--d:0"></i><i class="g g-l" style="--c:1;--r:1;--d:2"></i><i class="g g-l" style="--c:0;--r:2;--d:4"></i><i class="g g-l" style="--c:1;--r:2;--d:1"></i><i class="g g-l" style="--c:2;--r:0;--d:3"></i><i class="g g-l" style="--c:0;--r:3;--d:0"></i><i class="g g-l" style="--c:-1;--r:2;--d:2"></i><i class="g g-r" style="--c:0;--r:0;--d:0"></i><i class="g g-r" style="--c:0;--r:1;--d:2"></i><i class="g g-r" style="--c:1;--r:1;--d:4"></i><i class="g g-r" style="--c:0;--r:2;--d:1"></i><i class="g g-r" style="--c:1;--r:3;--d:3"></i><i class="g g-r" style="--c:-1;--r:1;--d:0"></i><i class="g g-r" style="--c:2;--r:2;--d:2"></i><i class="g g-m" style="--c:0;--r:0;--d:0"></i><i class="g g-m" style="--c:1;--r:0;--d:2"></i><i class="g g-m" style="--c:1;--r:1;--d:4"></i><i class="g g-m" style="--c:2;--r:1;--d:1"></i></div>
     <div class="hero-copy">
       <h1>A computer, <em>from scratch.</em></h1>
@@ -738,9 +740,6 @@ p,li,.sub{text-wrap:pretty}
       <p class="hero-cta"><a class="boot-btn" href="?demo">Try it in your browser</a><a class="hero-ghost" href="https://github.com/nulljosh/joshuatree/releases/latest/download/joshuatree.iso">Download for PC</a></p>
       <p class="eyebrow" data-latest="14.0: GPU graphics"><span class="prompt">joshua@tree %</span><a href="https://github.com/nulljosh/joshuatree/releases"><span id="kernel-version" class="kernel-version"></span></a></p>
     </div>
-  </div>
-  <div class="hero-shot">
-    <img src="shots/desktop-apps.webp" alt="The Joshua Tree desktop: the park painting, the menu bar and the dock" width="960" height="540">
   </div>
 </header>
 
@@ -1038,7 +1037,7 @@ p,li,.sub{text-wrap:pretty}
     </div>
   </nav>
   <div class="foot-bar">
-    <p class="foot-meta">Joshua Tree v<span data-fact="version">14.0.1</span> &middot; Apache License 2.0 &middot; &copy; 2026 Joshua Trommel &middot; Made with <span class="heart">&hearts;</span> in Vancouver, BC</p>
+    <p class="foot-meta">Joshua Tree v<span data-fact="version">14.1.0</span> &middot; Apache License 2.0 &middot; &copy; 2026 Joshua Trommel &middot; Made with <span class="heart">&hearts;</span> in Vancouver, BC</p>
   </div>
   <div class="foot-landscape" aria-hidden="true"><canvas></canvas></div>
 </footer>
