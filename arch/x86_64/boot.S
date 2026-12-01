@@ -113,6 +113,7 @@ gdt_ptr:
     .long gdt
 
 .section .bss
+.globl pml4, pdpt, pd   /* 14.1.0: main.c marks the user page */
 .align 4096
 pml4: .skip 4096
 pdpt: .skip 4096

@@ -193,7 +193,7 @@ Sources: Tom's Guide and TechRadar on macOS Tahoe 26, Pureinfotech and Digital C
 ### x86-64 (Joshua, 2026-10-06 night: "let's do x86-64 next")
 - [ ] [Opus] x86-64 slice 2, a machine: the 64-bit IDT and exception frames, the APIC timer, the heap and the page allocator, a keyboard and a mouse.
 - [ ] [Opus] x86-64 slice 3, the shared drivers: split the code that assumes 32-bit pointers (`u32` addresses in `kernel/syscall.c`, the PCI and network drivers) behind a pointer-size type, and share the PCIe and xHCI code the ARM port already proved on the Pi.
-- [ ] [Opus] x86-64 slice 4, apps: the 64-bit syscall entry (`syscall`/`sysret`), a 64-bit `user/libjt`, and the ring-3 apps rebuilt for it. The 32-bit app ABI stays supported on i386.
+- [ ] [Opus] x86-64 slice 4, apps: the 64-bit syscall entry (`syscall`/`sysret`), a 64-bit `user/libjt`, and the ring-3 apps rebuilt for it. The 32-bit app ABI stays supported on i386. 4a shipped in 14.1.0: ring 3, SYSCALL/SYSRET, write and exit, a ring-3 fault kills only the program (`x86_64-ring3-check.py`). Left (4b): an address space per program, `user/libjt` for 64-bit, and the apps.
 - [ ] [Opus] x86-64 slice 5, a real PC: UEFI boot from a USB stick with a GOP framebuffer, USB keyboard and mouse, NVMe or AHCI disks. The first photo from a real x86-64 board closes the slice.
 - [ ] [Sonnet] A single `make` per target and one CI line each, so a change to shared code is checked on all three.
 - [ ] [Opus] RISC-V (later): the open chip family. Same shape as the ARM port; a cheap board and QEMU's `virt` machine make it the cheapest fourth port to try.

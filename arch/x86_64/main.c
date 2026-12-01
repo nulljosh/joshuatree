@@ -15,7 +15,7 @@
    the image, and a small kmalloc and kfree sit on a 4 MiB arena of those frames; a self-test proves them. The PS/2 mouse
    on IRQ12 (through the 8042's aux port) moves a white square cursor on the framebuffer, clamped to the screen, and
    prints its position on COM1 at most every 10 ticks. tools/checks/x86_64-mem-check.py reads these lines. */
-typedef unsigned char u8; typedef unsigned short u16; typedef unsigned int u32; typedef unsigned long long u64;
+typedef unsigned char u8; typedef unsigned short u16; typedef unsigned int u32; typedef unsigned long long u64; typedef signed long long i64;
 _Static_assert(sizeof(void *) == 8 && sizeof(long) == 8, "this is the 64-bit kernel");
 
 static inline void outb(u16 p, u8 v) { __asm__ volatile ("outb %0,%1" :: "a"(v), "Nd"(p)); }
@@ -249,6 +249,7 @@ __asm__(
 "    movq 0(%rsp), %rdi            /* vector */\n"
 "    movq 8(%rsp), %rsi            /* error code, or 0 */\n"
 "    movq 16(%rsp), %rdx           /* RIP the CPU saved */\n"
+"    movq 24(%rsp), %rcx           /* CS the CPU saved: its low bits are the ring the fault came from (14.1.0) */\n"
 "    andq $-16, %rsp\n"
 "    call exc_halt\n"
 "1:  hlt\n"
@@ -279,8 +280,13 @@ static void idt_set(u32 v, u64 handler) {
     idt[v].off_mid = (u16)(handler >> 16); idt[v].off_hi = (u32)(handler >> 32); idt[v].zero = 0;
 }
 
-/* called from exc_common: say which exception, where, and stop */
-void exc_halt(u64 vec, u64 err, u64 rip) {
+void user_return(i64 code);   /* slice 4, below: back to the kernel code that ran the user program */
+/* called from exc_common: say which exception, where, and stop. 14.1.0: a fault from ring 3 kills only the user program. */
+void exc_halt(u64 vec, u64 err, u64 rip, u64 cs) {
+    if ((cs & 3) == 3) {
+        ser_puts("JT64 user fault "); ser_hex(vec, 2); ser_puts(" at ring 3 (CS "); ser_hex(cs, 2); ser_puts(", RIP "); ser_hex(rip, 8); ser_puts("), killed\n");
+        user_return(-(i64)vec);
+    }
     __asm__ volatile ("cli");
     ser_puts("JT64 exception "); ser_hex(vec, 2); ser_puts(" at RIP "); ser_hex(rip, 16);
     ser_puts(", error "); ser_hex(err, 8); ser_puts(", halted\n");
@@ -416,6 +422,127 @@ static void idt_load(void) {
     __asm__ volatile ("lidt %0" :: "m"(idtr));
 }
 
+/* ---- slice 4a (14.1.0): ring 3 and the syscall instruction ----
+
+   A GDT built here with user segments and a TSS: 0x08 kernel code, 0x10 kernel data, 0x18 user data, 0x20 user code
+   (both DPL 3, so a user selector is 0x1B and 0x23), 0x28 the 64-bit TSS (16 bytes). STAR holds 0x08 for SYSCALL and
+   0x10 for SYSRET, which loads SS = 0x10 + 8 and CS = 0x10 + 16, both | 3. The TSS's rsp0 is the stack the CPU switches to
+   when an interrupt or a fault arrives from ring 3. SYSCALL itself does not switch stacks: syscall_entry saves the user's
+   rsp and takes its own. FMASK clears IF, DF and TF on entry.
+
+   One 2 MiB page, 2 MiB aligned, cut from a 4 MiB run of frames, is the only memory marked user (U in the PML4, PDPT and
+   PD entries for it; the leaf is what restricts). Two programs are copied into it: A writes a line with syscall 1 and
+   exits with 42 through syscall 60; B runs `cli`, which a ring-3 program may not, so the CPU raises #GP and exc_halt,
+   seeing CS & 3 == 3, kills it instead of halting. enter_user keeps the kernel's callee-saved registers and stack and
+   iretqs into ring 3; user_return, from the exit syscall or the fault, restores them, so enter_user returns the code.
+   ponytail: one user program at a time, no scheduler, no address space of its own; slice 4b is libjt and real apps. */
+typedef struct __attribute__((packed)) { u32 r0; u64 rsp0, rsp1, rsp2, r1, ist[7], r2; u16 r3, iomap; } tss64;
+static tss64 tss;
+static u64 gdt64[7] __attribute__((aligned(16)));
+static u8 tss_stack[16384] __attribute__((aligned(16)));
+u8 syscall_stack[16384] __attribute__((aligned(16)));
+u64 user_rsp_save, user_ctx_rsp;
+extern u64 pml4[512], pdpt[512], pd[2048];   /* boot.S */
+extern const u8 user_prog_a[], user_prog_a_end[], user_prog_b[], user_prog_b_end[];
+i64 enter_user(u64 entry, u64 stack);
+void syscall_entry(void);
+static u64 user_base;
+static void wrmsr(u32 m, u64 v) { __asm__ volatile ("wrmsr" :: "c"(m), "a"((u32)v), "d"((u32)(v >> 32))); }
+static u64 rdmsr(u32 m) { u32 lo, hi; __asm__ volatile ("rdmsr" : "=a"(lo), "=d"(hi) : "c"(m)); return (u64)hi << 32 | lo; }
+
+__asm__(
+".pushsection .text\n"
+".globl enter_user\n"
+"enter_user:                       /* rdi = entry, rsi = user stack */\n"
+"    pushq %rbx\n    pushq %rbp\n    pushq %r12\n    pushq %r13\n    pushq %r14\n    pushq %r15\n"
+"    movq %rsp, user_ctx_rsp(%rip)\n"
+"    pushq $0x1B                   /* SS: user data */\n"
+"    pushq %rsi                    /* RSP */\n"
+"    pushq $0x202                  /* RFLAGS: IF on, IOPL 0 */\n"
+"    pushq $0x23                   /* CS: user code */\n"
+"    pushq %rdi                    /* RIP */\n"
+"    iretq\n"
+".globl user_return\n"
+"user_return:                      /* rdi = the code enter_user returns */\n"
+"    movq user_ctx_rsp(%rip), %rsp\n"
+"    movq %rdi, %rax\n"
+"    popq %r15\n    popq %r14\n    popq %r13\n    popq %r12\n    popq %rbp\n    popq %rbx\n"
+"    ret\n"
+".globl syscall_entry\n"
+"syscall_entry:                    /* rax = number, rdi rsi rdx = arguments, rcx = user RIP, r11 = user RFLAGS */\n"
+"    movq %rsp, user_rsp_save(%rip)\n"
+"    leaq syscall_stack+16384(%rip), %rsp\n"
+"    pushq %rcx\n"
+"    pushq %r11\n"
+"    movq %rdx, %rcx\n    movq %rsi, %rdx\n    movq %rdi, %rsi\n    movq %rax, %rdi\n"
+"    call syscall_dispatch\n"
+"    popq %r11\n"
+"    popq %rcx\n"
+"    movq user_rsp_save(%rip), %rsp\n"
+"    sysretq\n"
+".popsection\n"
+".pushsection .rodata\n"
+".globl user_prog_a, user_prog_a_end, user_prog_b, user_prog_b_end\n"
+"user_prog_a:                      /* copied to the user page; rip-relative, so it runs wherever it lands */\n"
+"    leaq 1f(%rip), %rsi\n"
+"    movl $(2f - 1f), %edx\n"
+"    movl $1, %edi\n"
+"    movl $1, %eax                 /* write(1, msg, len) */\n"
+"    syscall\n"
+"    movl $42, %edi\n"
+"    movl $60, %eax                /* exit(42) */\n"
+"    syscall\n"
+"3:  jmp 3b\n"
+"1:  .ascii \"hello from ring 3\\n\"\n"
+"2:\n"
+"user_prog_a_end:\n"
+"user_prog_b:\n"
+"    cli                           /* privileged: #GP from ring 3 */\n"
+"4:  jmp 4b\n"
+"user_prog_b_end:\n"
+".popsection\n");
+
+/* rax, rdi, rsi, rdx from syscall_entry. 1 write: the bytes, if they lie in the user page, go to the serial port.
+   60 exit: never returns to ring 3. Anything else: -38 (ENOSYS). */
+i64 syscall_dispatch(u64 num, u64 a1, u64 a2, u64 a3) {
+    if (num == 1) {
+        if (a3 > 256 || a2 < user_base || a2 + a3 > user_base + 0x200000) return -14;   /* EFAULT: not the user's memory */
+        ser_puts("JT64 user: ");
+        for (u64 i = 0; i < a3; i++) serial_putc(((const char *)a2)[i]);
+        (void)a1; return (i64)a3;
+    }
+    if (num == 60) { ser_puts("JT64 user exit "); ser_dec(a1); ser_puts("\n"); user_return((i64)a1); }
+    return -38;
+}
+
+static int ring3_init(void) {
+    gdt64[0] = 0;
+    gdt64[1] = 0x00AF9A000000FFFFull;   /* 0x08 kernel code, 64-bit */
+    gdt64[2] = 0x00CF92000000FFFFull;   /* 0x10 kernel data */
+    gdt64[3] = 0x00CFF2000000FFFFull;   /* 0x18 user data, DPL 3 */
+    gdt64[4] = 0x00AFFA000000FFFFull;   /* 0x20 user code, 64-bit, DPL 3 */
+    u64 b = (u64)&tss, l = sizeof(tss) - 1;
+    tss.rsp0 = (u64)(tss_stack + sizeof(tss_stack)); tss.iomap = sizeof(tss);
+    gdt64[5] = (l & 0xFFFF) | (b & 0xFFFFFF) << 16 | 0x89ull << 40 | (l >> 16 & 0xF) << 48 | (b >> 24 & 0xFF) << 56;   /* available 64-bit TSS */
+    gdt64[6] = b >> 32;
+    desc_ptr g = { (u16)(sizeof(gdt64) - 1), (u64)gdt64 };
+    __asm__ volatile ("lgdt %0" :: "m"(g));   /* 0x08 and 0x10 are the same as boot.S's, so CS and the data registers stay valid */
+    __asm__ volatile ("ltr %w0" :: "r"(0x28));
+    wrmsr(0xC0000080u, rdmsr(0xC0000080u) | 1);              /* EFER.SCE */
+    wrmsr(0xC0000081u, 0x10ull << 48 | 0x08ull << 32);       /* STAR */
+    wrmsr(0xC0000082u, (u64)syscall_entry);                  /* LSTAR */
+    wrmsr(0xC0000084u, 0x200 | 0x400 | 0x100);               /* FMASK: IF, DF, TF */
+    u64 run = frame_alloc(1024);
+    if (!run) return 0;
+    user_base = (run + 0x1FFFFF) & ~0x1FFFFFull;
+    pml4[0] |= 4; pdpt[user_base >> 30] |= 4;
+    pd[user_base >> 21] |= 4;                                /* this 2 MiB page, and only it, is the user's */
+    __asm__ volatile ("mov %%cr3, %%rax\n mov %%rax, %%cr3" ::: "rax", "memory");
+    for (const u8 *p = user_prog_a; p < user_prog_a_end; p++) ((u8 *)user_base)[p - user_prog_a] = *p;
+    for (const u8 *p = user_prog_b; p < user_prog_b_end; p++) ((u8 *)user_base + 0x1000)[p - user_prog_b] = *p;
+    return 1;
+}
+
 void kmain(u32 magic, u32 info) {
     serial_init();
     font_dump();
@@ -450,5 +577,17 @@ void kmain(u32 magic, u32 info) {
     while (ticks < 20) __asm__ volatile ("hlt");
     u64 t = ticks;
     ser_puts("JT64 timer 100 Hz, "); ser_dec(t); ser_puts(" ticks\n");
+
+    if (!ring3_init()) { ser_puts("JT64 ring 3 FAIL: no frames for the user page\n"); for (;;) __asm__ volatile ("hlt"); }
+    ser_puts("JT64 ring 3 page at "); ser_hex(user_base, 8); ser_puts("\n");
+    i64 r = enter_user(user_base, user_base + 0x200000 - 16);
+    __asm__ volatile ("sti");
+    ser_puts("JT64 back in ring 0, exit "); ser_dec((u64)r); ser_puts("\n");
+    r = enter_user(user_base + 0x1000, user_base + 0x200000 - 16);
+    __asm__ volatile ("sti");
+    ser_puts("JT64 back in ring 0 after the fault, code "); ser_puts(r < 0 ? "-" : ""); ser_dec((u64)(r < 0 ? -r : r)); ser_puts("\n");
+    u64 t2 = ticks;
+    while (ticks < t2 + 5) __asm__ volatile ("hlt");
+    ser_puts("JT64 timer still ticking\n");
     for (;;) __asm__ volatile ("hlt");
 }
