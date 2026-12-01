@@ -528,6 +528,21 @@ failed_names=""
 # order, so the log reads exactly as a serial run's. Unset or 1 is the serial run, streaming as before.
 SUITE_JOBS=${SUITE_JOBS:-1}
 RES="$TMPDIR/suite-results"; mkdir -p "$RES"
+# 14.1.0: with retries off (13.28.2), two parallel checks' `make -s kernel.elf` collided on shard 4 (make exit 2, HTTP
+# stress). Parallel checks now get a `make` that waits its turn (flock), and the shard fails up front, saying why, if the
+# prebuilt kernel is not up to date: a make that is not a no-op would rewrite kernel.elf under a running check.
+if [ "$SUITE_JOBS" -gt 1 ]; then
+    if ! make -q kernel.elf; then
+        echo "::error title=Prebuilt kernel::kernel.elf is not up to date, so parallel checks would rebuild it under each other"
+        make -n kernel.elf | head -20
+        exit 1
+    fi
+    if command -v flock >/dev/null 2>&1; then
+        SHIM="$TMPDIR/suite-make"; mkdir -p "$SHIM"
+        printf '#!/bin/sh\nexec flock "%s" "%s" "$@"\n' "$SHIM/lock" "$(command -v make)" > "$SHIM/make"
+        chmod +x "$SHIM/make"; export PATH="$SHIM:$PATH"
+    fi
+fi
 run_check() {   # index mode name command: runs one check (its one retry too) and leaves "status flaky seconds" in RES/index.res
     local i=$1 mode=$2 name=$3 command=$4 start status flaky=0
     start=$(date +%s)
