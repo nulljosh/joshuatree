@@ -4,7 +4,8 @@
 `make -C arch/x86_64` links kernel64.bin, a flat multiboot image. The serial log must say, in order: multiboot ok, long
 mode ok with EFER 0x500 (LME and LMA), 64-bit math ok, paging ok, screen ok 1024x768, done. A QMP screendump must be
 1024x768, the calm blue #3B6EA5 away from the text, with white text where the lines are drawn (more than 2000 white
-pixels in the text block, none in the bottom half).
+pixels in the text block, none in the bottom half). 14.2.0: booted with -append text, so the desktop (x86_64-desk-check.py)
+does not paint over the M0 screen.
 
 Discriminating: the same image on a CPU without long mode (-cpu pentium3 under qemu-system-x86_64) prints
 "JT64 no long mode" and none of the ok lines, so the checks read the CPU's real state and not a constant.
@@ -30,7 +31,7 @@ def boot(tag, extra, secs, want):
     log, sock = os.path.join(tmp, tag + ".serial"), os.path.join(tmp, tag + ".qmp")
     for f in (log, sock):
         if os.path.exists(f): os.unlink(f)
-    q = subprocess.Popen(["qemu-system-x86_64", "-kernel", img, "-vga", "std", "-display", "none", "-no-reboot", "-m", "256",
+    q = subprocess.Popen(["qemu-system-x86_64", "-kernel", img, "-append", "text", "-vga", "std", "-display", "none", "-no-reboot", "-m", "256",
                           "-serial", "file:" + log, "-qmp", "unix:%s,server,nowait" % sock, *extra], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     out, end = "", time.time() + secs
     while time.time() < end:

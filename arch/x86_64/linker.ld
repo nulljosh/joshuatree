@@ -10,5 +10,6 @@ SECTIONS {
     _load_end = .;
     .bss : ALIGN(4096) { *(.bss*) *(COMMON) }
     _bss_end = .;
+    ASSERT(_bss_end <= 0x400000, "the image and its bss must end under 4 MiB: kmain's paging test writes there (main.c)")
     /DISCARD/ : { *(.comment) *(.note*) *(.eh_frame*) }
 }

@@ -131,8 +131,11 @@ try:
     if not b.wait("ring3app: launching BURROW.BIN at ring 3", 20): fails.append("Files was never launched as a ring-3 program from the dock")
     if not b.wait("syscall: window opened for ring-3 task", 10): fails.append("SYS_WINDOW_OPEN never succeeded from ring 3")
     if not b.wait("burrow: ring-3 window", 10): fails.append("Files never announced its window")
+    # 14.2.0: wait for the listing line. The app prints its window line, then view=1, then repaints, then the listing;
+    # a single read right after the window line raced that repaint on a loaded runner (CI run 46703941517, shard 0:
+    # the marker was in the log, but after the read).
+    if not b.wait("burrow: cwd= n=", 10): fails.append("no root listing marker (burrow: cwd= n=N)")
     root = b.serial().count("burrow: cwd= n=")
-    if root < 1: fails.append("no root listing marker (burrow: cwd= n=N)")
     time.sleep(0.5)
     if not tile_has_glyph(b.frame()): fails.append("the folder grid is not drawn: no glyph in the first tile")
     b.keys("ret")
