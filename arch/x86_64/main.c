@@ -284,7 +284,9 @@ void user_return(i64 code);   /* slice 4, below: back to the kernel code that ra
 /* called from exc_common: say which exception, where, and stop. 14.1.0: a fault from ring 3 kills only the user program. */
 void exc_halt(u64 vec, u64 err, u64 rip, u64 cs) {
     if ((cs & 3) == 3) {
-        ser_puts("JT64 user fault "); ser_hex(vec, 2); ser_puts(" at ring 3 (CS "); ser_hex(cs, 2); ser_puts(", RIP "); ser_hex(rip, 8); ser_puts("), killed\n");
+        ser_puts("JT64 user fault "); ser_hex(vec, 2); ser_puts(" at ring 3 (CS "); ser_hex(cs, 2); ser_puts(", RIP "); ser_hex(rip, 16);
+        if (vec == 14) { u64 cr2; __asm__ volatile ("mov %%cr2,%0" : "=r"(cr2)); ser_puts(", CR2 "); ser_hex(cr2, 16); }   /* the address it touched */
+        ser_puts("), killed\n");
         user_return(-(i64)vec);
     }
     __asm__ volatile ("cli");
@@ -422,7 +424,7 @@ static void idt_load(void) {
     __asm__ volatile ("lidt %0" :: "m"(idtr));
 }
 
-/* ---- slice 4a (14.1.0): ring 3 and the syscall instruction ----
+/* ---- slice 4a (14.1.0): ring 3 and the syscall instruction; slice 4b: an address space per program ----
 
    A GDT built here with user segments and a TSS: 0x08 kernel code, 0x10 kernel data, 0x18 user data, 0x20 user code
    (both DPL 3, so a user selector is 0x1B and 0x23), 0x28 the 64-bit TSS (16 bytes). STAR holds 0x08 for SYSCALL and
@@ -430,32 +432,52 @@ static void idt_load(void) {
    when an interrupt or a fault arrives from ring 3. SYSCALL itself does not switch stacks: syscall_entry saves the user's
    rsp and takes its own. FMASK clears IF, DF and TF on entry.
 
-   One 2 MiB page, 2 MiB aligned, cut from a 4 MiB run of frames, is the only memory marked user (U in the PML4, PDPT and
-   PD entries for it; the leaf is what restricts). Two programs are copied into it: A writes a line with syscall 1 and
-   exits with 42 through syscall 60; B runs `cli`, which a ring-3 program may not, so the CPU raises #GP and exc_halt,
-   seeing CS & 3 == 3, kills it instead of halting. enter_user keeps the kernel's callee-saved registers and stack and
-   iretqs into ring 3; user_return, from the exit syscall or the fault, restores them, so enter_user returns the code.
-   ponytail: one user program at a time, no scheduler, no address space of its own; slice 4b is libjt and real apps. */
+   4b: every program gets its own PML4. Its slot 0 is a copy of the kernel's: the same PDPT (shared by reference), the
+   4 GiB identity map in 2 MiB pages, with U clear, so ring 3 cannot touch the kernel; the CPU ANDs the U bits of all four
+   levels. Slot 1 (USER_VA, 512 GiB) holds the program's own 4 KiB pages, the same addresses in every program: code at
+   USER_VA, data at USER_DATA, a stack at USER_STACK, each a fresh zeroed frame, with tables made for it, U at every level.
+   enter_user loads the program's PML4 into CR3 before the iretq; user_return loads the kernel's back before anything else.
+   A CR3 write flushes the TLB (no global pages: CR4.PGE is off), so no stale user mapping outlives its address space, and
+   only then are the program's tables and frames freed. The kernel half stays mapped in every address space, so the
+   interrupt, fault and syscall paths run on the kernel's stacks under whichever CR3 is loaded.
+
+   Five programs: A writes a line (syscall 1), puts a marker in its data page, reads it back and reports it (syscall 2),
+   then exits 42 (syscall 60). B, made before A runs and so alive at the same time, reads the same address and reports
+   zero: its own page. C runs `cli` (#GP from ring 3), D reads the kernel image at 1 MiB (#PF from ring 3: mapped, but
+   supervisor only); exc_halt kills each, seeing CS & 3 == 3. E sits so its syscall ends at 0x800000000000, the first
+   non-canonical address: SYSRET to it would #GP in ring 0 on the user's stack on Intel, so syscall_entry kills the
+   program instead. ponytail: one program at a time, no scheduler; a new kernel PML4 slot would not reach live copies. */
 typedef struct __attribute__((packed)) { u32 r0; u64 rsp0, rsp1, rsp2, r1, ist[7], r2; u16 r3, iomap; } tss64;
 static tss64 tss;
 static u64 gdt64[7] __attribute__((aligned(16)));
 static u8 tss_stack[16384] __attribute__((aligned(16)));
 u8 syscall_stack[16384] __attribute__((aligned(16)));
 u64 user_rsp_save, user_ctx_rsp;
-extern u64 pml4[512], pdpt[512], pd[2048];   /* boot.S */
-extern const u8 user_prog_a[], user_prog_a_end[], user_prog_b[], user_prog_b_end[];
-i64 enter_user(u64 entry, u64 stack);
+extern u64 pml4[512];   /* boot.S: the kernel's PML4, slot 0 only, supervisor only */
+extern const u8 user_prog_a[], user_prog_a_end[], user_prog_b[], user_prog_b_end[], user_prog_c[], user_prog_c_end[];
+extern const u8 user_prog_d[], user_prog_d_end[], user_prog_e[], user_prog_e_end[];
+i64 enter_user(u64 entry, u64 stack, u64 cr3);
 void syscall_entry(void);
-static u64 user_base;
+static u64 cur_as;   /* the PML4 of the program in ring 3, or 0 */
 static void wrmsr(u32 m, u64 v) { __asm__ volatile ("wrmsr" :: "c"(m), "a"((u32)v), "d"((u32)(v >> 32))); }
 static u64 rdmsr(u32 m) { u32 lo, hi; __asm__ volatile ("rdmsr" : "=a"(lo), "=d"(hi) : "c"(m)); return (u64)hi << 32 | lo; }
+
+#define STR_(x) #x
+#define STR(x) STR_(x)
+#define USER_VA    0x8000000000      /* PML4 slot 1: the code page, at the same address in every program */
+#define USER_DATA  0x8000001000      /* the data page */
+#define USER_STACK 0x8000002000      /* the stack page; the stack starts near its top */
+#define USER_TOP   0x800000000000    /* the end of the lower canonical half: every user address is under it */
+#define MARKER     0x4A5436344A543634
+#define PTE_ADDR   0x000FFFFFFFFFF000ull
 
 __asm__(
 ".pushsection .text\n"
 ".globl enter_user\n"
-"enter_user:                       /* rdi = entry, rsi = user stack */\n"
+"enter_user:                       /* rdi = entry, rsi = user stack, rdx = the program's PML4 */\n"
 "    pushq %rbx\n    pushq %rbp\n    pushq %r12\n    pushq %r13\n    pushq %r14\n    pushq %r15\n"
 "    movq %rsp, user_ctx_rsp(%rip)\n"
+"    movq %rdx, %cr3               /* its address space: the kernel slot is in it, so this code and stack stay mapped */\n"
 "    pushq $0x1B                   /* SS: user data */\n"
 "    pushq %rsi                    /* RSP */\n"
 "    pushq $0x202                  /* RFLAGS: IF on, IOPL 0 */\n"
@@ -465,6 +487,8 @@ __asm__(
 ".globl user_return\n"
 "user_return:                      /* rdi = the code enter_user returns */\n"
 "    movq user_ctx_rsp(%rip), %rsp\n"
+"    leaq pml4(%rip), %rax\n"
+"    movq %rax, %cr3               /* the kernel's own tables, and a TLB flush, before the program's frames are freed */\n"
 "    movq %rdi, %rax\n"
 "    popq %r15\n    popq %r14\n    popq %r13\n    popq %r12\n    popq %rbp\n    popq %rbx\n"
 "    ret\n"
@@ -478,16 +502,29 @@ __asm__(
 "    call syscall_dispatch\n"
 "    popq %r11\n"
 "    popq %rcx\n"
+"    movq %rcx, %rdx               /* rdx is clobbered anyway (caller-saved in the dispatcher) */\n"
+"    shrq $47, %rdx\n"
+"    jnz sysret_bad                /* RIP at or above 0x800000000000: SYSRET would #GP in ring 0 with the user's rsp */\n"
 "    movq user_rsp_save(%rip), %rsp\n"
 "    sysretq\n"
+"sysret_bad:                       /* still on the syscall stack, 16-byte aligned */\n"
+"    movq %rcx, %rdi\n"
+"    call sysret_refused           /* never returns */\n"
 ".popsection\n"
 ".pushsection .rodata\n"
-".globl user_prog_a, user_prog_a_end, user_prog_b, user_prog_b_end\n"
-"user_prog_a:                      /* copied to the user page; rip-relative, so it runs wherever it lands */\n"
+".globl user_prog_a, user_prog_a_end, user_prog_b, user_prog_b_end, user_prog_c, user_prog_c_end\n"
+".globl user_prog_d, user_prog_d_end, user_prog_e, user_prog_e_end\n"
+"user_prog_a:                      /* copied into a code page; rip-relative, so it runs wherever it lands */\n"
 "    leaq 1f(%rip), %rsi\n"
 "    movl $(2f - 1f), %edx\n"
 "    movl $1, %edi\n"
 "    movl $1, %eax                 /* write(1, msg, len) */\n"
+"    syscall\n"
+"    movabsq $" STR(MARKER) ", %rax\n"
+"    movabsq $" STR(USER_DATA) ", %rbx\n"
+"    movq %rax, (%rbx)             /* the marker, in A's data page */\n"
+"    movq (%rbx), %rdi\n"
+"    movl $2, %eax                 /* report(what it reads back) */\n"
 "    syscall\n"
 "    movl $42, %edi\n"
 "    movl $60, %eax                /* exit(42) */\n"
@@ -496,26 +533,126 @@ __asm__(
 "1:  .ascii \"hello from ring 3\\n\"\n"
 "2:\n"
 "user_prog_a_end:\n"
-"user_prog_b:\n"
+"user_prog_b:                      /* the same address in its own address space */\n"
+"    movabsq $" STR(USER_DATA) ", %rbx\n"
+"    movq (%rbx), %rdi\n"
+"    movl $2, %eax                 /* report(what B sees there) */\n"
+"    syscall\n"
+"    movl $7, %edi\n"
+"    movl $60, %eax                /* exit(7) */\n"
+"    syscall\n"
+"5:  jmp 5b\n"
+"user_prog_b_end:\n"
+"user_prog_c:\n"
 "    cli                           /* privileged: #GP from ring 3 */\n"
 "4:  jmp 4b\n"
-"user_prog_b_end:\n"
+"user_prog_c_end:\n"
+"user_prog_d:\n"
+"    movl $0x100000, %ebx\n"
+"    movq (%rbx), %rax             /* the kernel image: mapped, but not user, so #PF from ring 3 */\n"
+"6:  jmp 6b\n"
+"user_prog_d_end:\n"
+"user_prog_e:                      /* loaded so the syscall's last byte is 0x7fffffffffff */\n"
+"    xorl %eax, %eax\n"
+"    syscall\n"
+"user_prog_e_end:\n"
 ".popsection\n");
 
-/* rax, rdi, rsi, rdx from syscall_entry. 1 write: the bytes, if they lie in the user page, go to the serial port.
-   60 exit: never returns to ring 3. Anything else: -38 (ENOSYS). */
+/* one zeroed frame (through the identity map), or 0 */
+static u64 zframe(void) {
+    u64 f = frame_alloc(1);
+    if (f) for (u64 i = 0; i < FRAME / 8; i++) ((volatile u64 *)f)[i] = 0;
+    return f;
+}
+static u32 frames_free(void) { u32 n = 0; for (u32 i = 0; i < frame_count; i++) n += (u32)frame_is_free(i); return n; }
+
+/* map one 4 KiB user page into the address space `top`. The PDPT, PD and PT under its slot are made on demand, each
+   entry present, writable and user. A slot the kernel uses is refused, so no user entry lands in a shared table. */
+static int map_page(u64 top, u64 va, u64 frame) {
+    if (va >= USER_TOP || pml4[va >> 39 & 511]) return 0;
+    u64 *t = (u64 *)top;
+    for (int shift = 39; shift > 12; shift -= 9) {
+        u64 *e = &t[va >> shift & 511];
+        if (!(*e & 1)) { u64 n = zframe(); if (!n) return 0; *e = n | 7; }
+        t = (u64 *)(*e & PTE_ADDR);
+    }
+    t[va >> 12 & 511] = frame | 7;   /* the leaf: present, writable, user */
+    return 1;
+}
+
+/* a PDPT (level 3), PD (2) or PT (1) of a user slot: free what it maps, then the table */
+static void free_table(u64 table, int level) {
+    const u64 *t = (const u64 *)table;
+    for (int i = 0; i < 512; i++) if (t[i] & 1) {
+        if (level > 1) free_table(t[i] & PTE_ADDR, level - 1);
+        else frame_release(t[i] & PTE_ADDR);
+    }
+    frame_release(table);
+}
+/* only with another PML4 in CR3: the user slots' tables and frames, then the PML4; the kernel's slots are not its own */
+static void as_destroy(u64 top) {
+    const u64 *t = (const u64 *)top;
+    for (int k = 0; k < 512; k++) if ((t[k] & 1) && !pml4[k]) free_table(t[k] & PTE_ADDR, 3);
+    frame_release(top);
+}
+
+/* a new address space: the kernel's PML4 slots copied (by reference), then three zeroed pages of its own, code at the
+   page of `entry` (the program copied in at entry's offset), data at USER_DATA, stack at USER_STACK. Its PML4 (the CR3
+   value), or 0 when frames run out. */
+static u64 as_create(const u8 *prog, u64 len, u64 entry) {
+    u64 top = zframe();
+    if (!top) return 0;
+    for (int k = 0; k < 512; k++) ((u64 *)top)[k] = pml4[k];
+    u64 off = entry & (FRAME - 1), va[3] = { entry - off, USER_DATA, USER_STACK }, f[3];
+    f[0] = zframe();
+    f[1] = zframe();                   /* the data page: this program's alone */
+    f[2] = zframe();
+    int ok = len <= FRAME - off;
+    for (int i = 0; i < 3; i++) {
+        if (ok && f[i] && map_page(top, va[i], f[i])) continue;
+        ok = 0;
+        if (f[i]) frame_release(f[i]);
+    }
+    if (!ok) { as_destroy(top); return 0; }
+    for (u64 i = 0; i < len; i++) ((volatile u8 *)f[0])[off + i] = prog[i];
+    return top;
+}
+
+/* is [va, va + len) all user memory in the address space `top`? Every page walked: each level present and U. */
+static int user_range_ok(u64 top, u64 va, u64 len) {
+    if (!top || va + len < va || va + len > USER_TOP) return 0;
+    for (u64 p = va & ~(FRAME - 1); p < va + len; p += FRAME) {
+        const u64 *t = (const u64 *)top;
+        for (int shift = 39; shift >= 12; shift -= 9) {
+            u64 e = t[p >> shift & 511];
+            if ((e & 5) != 5) return 0;
+            t = (const u64 *)(e & PTE_ADDR);
+        }
+    }
+    return 1;
+}
+
+/* rax, rdi, rsi, rdx from syscall_entry, under the program's CR3. 1 write: the bytes, if every page of them is the
+   program's, go to the serial port. 2 report: print a value the program read. 60 exit: never returns to ring 3.
+   Anything else: -38 (ENOSYS). */
 i64 syscall_dispatch(u64 num, u64 a1, u64 a2, u64 a3) {
     if (num == 1) {
-        if (a3 > 256 || a2 < user_base || a2 + a3 > user_base + 0x200000) return -14;   /* EFAULT: not the user's memory */
+        if (a3 > 256 || !user_range_ok(cur_as, a2, a3)) return -14;   /* EFAULT: not the user's memory */
         ser_puts("JT64 user: ");
         for (u64 i = 0; i < a3; i++) serial_putc(((const char *)a2)[i]);
         (void)a1; return (i64)a3;
     }
+    if (num == 2) { ser_puts("JT64 user reads "); ser_hex(a1, 16); ser_puts("\n"); return 0; }
     if (num == 60) { ser_puts("JT64 user exit "); ser_dec(a1); ser_puts("\n"); user_return((i64)a1); }
     return -38;
 }
+/* from syscall_entry when the saved RIP is not a canonical user address: the program dies instead of the kernel */
+void sysret_refused(u64 rip) {
+    ser_puts("JT64 sysret refused: user RIP "); ser_hex(rip, 16); ser_puts(" is not canonical, killed\n");
+    user_return(-13);
+}
 
-static int ring3_init(void) {
+static void ring3_init(void) {
     gdt64[0] = 0;
     gdt64[1] = 0x00AF9A000000FFFFull;   /* 0x08 kernel code, 64-bit */
     gdt64[2] = 0x00CF92000000FFFFull;   /* 0x10 kernel data */
@@ -532,15 +669,21 @@ static int ring3_init(void) {
     wrmsr(0xC0000081u, 0x10ull << 48 | 0x08ull << 32);       /* STAR */
     wrmsr(0xC0000082u, (u64)syscall_entry);                  /* LSTAR */
     wrmsr(0xC0000084u, 0x200 | 0x400 | 0x100);               /* FMASK: IF, DF, TF */
-    u64 run = frame_alloc(1024);
-    if (!run) return 0;
-    user_base = (run + 0x1FFFFF) & ~0x1FFFFFull;
-    pml4[0] |= 4; pdpt[user_base >> 30] |= 4;
-    pd[user_base >> 21] |= 4;                                /* this 2 MiB page, and only it, is the user's */
-    __asm__ volatile ("mov %%cr3, %%rax\n mov %%rax, %%cr3" ::: "rax", "memory");
-    for (const u8 *p = user_prog_a; p < user_prog_a_end; p++) ((u8 *)user_base)[p - user_prog_a] = *p;
-    for (const u8 *p = user_prog_b; p < user_prog_b_end; p++) ((u8 *)user_base + 0x1000)[p - user_prog_b] = *p;
-    return 1;
+}
+
+/* run one program in its address space, then free that space; enter_user returns its exit code, or minus the vector */
+static i64 run(const char *name, u64 as, u64 entry) {
+    if (!as) { ser_puts("JT64 address space FAIL: no frames\n"); for (;;) __asm__ volatile ("hlt"); }
+    ser_puts("JT64 program "); ser_puts(name); ser_puts(" in address space "); ser_hex(as, 8); ser_puts("\n");
+    cur_as = as;
+    i64 r = enter_user(entry, USER_STACK + FRAME - 16, as);
+    __asm__ volatile ("sti");
+    cur_as = 0;
+    as_destroy(as);
+    if (r >= 0) { ser_puts("JT64 back in ring 0, exit "); ser_dec((u64)r); }
+    else { ser_puts("JT64 back in ring 0 after the fault, code -"); ser_dec((u64)-r); }
+    ser_puts("\n");
+    return r;
 }
 
 void kmain(u32 magic, u32 info) {
@@ -578,14 +721,18 @@ void kmain(u32 magic, u32 info) {
     u64 t = ticks;
     ser_puts("JT64 timer 100 Hz, "); ser_dec(t); ser_puts(" ticks\n");
 
-    if (!ring3_init()) { ser_puts("JT64 ring 3 FAIL: no frames for the user page\n"); for (;;) __asm__ volatile ("hlt"); }
-    ser_puts("JT64 ring 3 page at "); ser_hex(user_base, 8); ser_puts("\n");
-    i64 r = enter_user(user_base, user_base + 0x200000 - 16);
-    __asm__ volatile ("sti");
-    ser_puts("JT64 back in ring 0, exit "); ser_dec((u64)r); ser_puts("\n");
-    r = enter_user(user_base + 0x1000, user_base + 0x200000 - 16);
-    __asm__ volatile ("sti");
-    ser_puts("JT64 back in ring 0 after the fault, code "); ser_puts(r < 0 ? "-" : ""); ser_dec((u64)(r < 0 ? -r : r)); ser_puts("\n");
+    ring3_init();
+    u32 free0 = frames_free();
+    ser_puts("JT64 ring 3 ready, programs at "); ser_hex(USER_VA, 16); ser_puts(", "); ser_dec(free0); ser_puts(" frames free\n");
+    u64 as_a = as_create(user_prog_a, (u64)(user_prog_a_end - user_prog_a), USER_VA);
+    u64 as_b = as_create(user_prog_b, (u64)(user_prog_b_end - user_prog_b), USER_VA);   /* alive while A runs */
+    run("A", as_a, USER_VA);
+    run("B", as_b, USER_VA);
+    run("C", as_create(user_prog_c, (u64)(user_prog_c_end - user_prog_c), USER_VA), USER_VA);
+    run("D", as_create(user_prog_d, (u64)(user_prog_d_end - user_prog_d), USER_VA), USER_VA);
+    u64 e_len = (u64)(user_prog_e_end - user_prog_e);
+    run("E", as_create(user_prog_e, e_len, USER_TOP - e_len), USER_TOP - e_len);
+    ser_puts("JT64 frames free "); ser_dec(frames_free()); ser_puts(" of "); ser_dec(free0); ser_puts(" after five address spaces\n");
     u64 t2 = ticks;
     while (ticks < t2 + 5) __asm__ volatile ("hlt");
     ser_puts("JT64 timer still ticking\n");
