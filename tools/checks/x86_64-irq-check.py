@@ -40,9 +40,14 @@ def wait_for(text, secs):
         time.sleep(0.1)
     return serial()
 try:
-    out = wait_for("JT64 timer 100 Hz", 30)
-    lines = [l for l in out.splitlines() if l.startswith("JT64")]
-    timer = [l for l in lines if l.startswith("JT64 timer")]
+    # 14.2.0: wait for the whole timer line, its newline too: a read right after the text first showed caught it half
+    # written ("20 tic"). Only the 100 Hz line counts; slice 4's "JT64 timer still ticking" comes later, and a slower
+    # read saw both. "JT64 mouse ready" printing before the timer line is main.c's real order.
+    end, out = time.time() + 30, serial()
+    while not any(l.startswith("JT64 timer 100 Hz") for l in out.split("\n")[:-1]) and q.poll() is None and time.time() < end:
+        time.sleep(0.1); out = serial()
+    lines = [l for l in out.split("\n")[:-1] if l.startswith("JT64")]   # whole lines only: the last piece may be half written
+    timer = [l for l in lines if l.startswith("JT64 timer 100 Hz")]
     check("the timer line says 100 Hz after 20 ticks", len(timer) == 1 and timer[0] == "JT64 timer 100 Hz, 20 ticks", lines[-3:])
     order = ["JT64 M0 done", "JT64 idt ok", "JT64 timer 100 Hz, 20 ticks"]
     check("M0 done, idt ok and the timer come in that order", all(w in lines for w in order) and
