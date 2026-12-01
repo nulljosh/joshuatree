@@ -14,6 +14,8 @@ wrong load stride must fail.
 line with each frame's time and the V3D's split into cache cleans and the job, every pixel matching the source, and
 "the V3D is faster"; a bench with no back buffer refuses. A list longer than gpu_cl holds (2048x2048, 1024 tiles) is a
 bad rectangle, not an overrun. A bench that skips the V3D's copy and a paint with no tile bound must fail.
+14.1.2: with `gpu present on`, the bench's CPU copies (main.c's fb_copy) still run on the CPU, not through the V3D's present,
+and presenting stays on after; a bench that leaves presenting on for them must fail.
 13.29.0 adds gpu_present (`gpu present on`, v14 slice 4): off, it copies nothing; on, a dirty rectangle at x=5 is widened to
 x=4 and copied pixel for pixel; a 1920x1600 frame is split into bands one list holds and copied whole; a V3D that hangs
 makes it return 0 with presenting off, one failure counted, the reason kept and nothing said (a line would redraw the
@@ -165,6 +167,8 @@ static void job_l2t(unsigned v) {
 }
 static int cpu_calls;
 static void slow_cpu_copy(int x, int y, int w, int h) { (void)x; (void)y; (void)w; (void)h; cpu_calls++; now_t += 50000; }
+static unsigned *fbs, *fbb;   /* main.c's fb_copy, as the bench gets it: the V3D first while presenting, else the CPU */
+static void fb_copy_like(int x, int y, int w, int h) { if (gpu_present(fbs, fbb, 320, x, y, w, h)) return; cpu_calls++; now_t += 50000; }
 static char said[512];
 static void say(const char *s) { strncat(said, s, sizeof said - strlen(said) - 1); }
 static void reset(void) { nt = ntag = nw = 0; v3d_reads = 0; said[0] = 0; gpu_up = 0; asb_m = asb_s = 1; grafx = 0x1000; deny_bit = ack_stuck = 0; bridge = 0x62726467u; }
@@ -231,6 +235,10 @@ int main(void) {
              && strstr(said, "gpu: the V3D is faster, frames match\n") && job_tiles == 20 && job_loads == 20);
       for (unsigned i = 0; i < 320 * 200; i++) assert(bdst[i] == bsrc[i]);
       said[0] = 0; assert(gpu_bench(say, bsrc, bsrc, 320, 320, 200, slow_cpu_copy) == 0 && strstr(said, "no back buffer"));
+      /* 14.1.2: with `gpu present on` the five CPU copies are still the CPU's, never the V3D's present, and presenting stays on */
+      fbs = bdst; fbb = bsrc; gpu_presenting = 1; cpu_calls = 0; said[0] = 0; unsigned pn = gpu_present_n;
+      assert(gpu_bench(say, bsrc, bdst, 320, 320, 200, fb_copy_like) == 1 && cpu_calls == 5 && gpu_present_n == pn && gpu_presenting == 1);
+      gpu_presenting = 0;
       job_base = gpu_px; }
     /* gpu_present: off does nothing; on copies a widened rectangle; a big frame in bands; a hang falls back quietly */
     { static unsigned pb[320 * 200] __attribute__((aligned(16))), ps[320 * 200] __attribute__((aligned(16)));
@@ -302,6 +310,7 @@ for name, a, b in (("no response-bit gate", "!(mbox[4] & 0x80000000u) || ", ""),
                    ("the copy with no load per tile", "if (src) cload(src, spitch, h);", ""),
                    ("the copy's load with the wrong stride", "((unsigned long long)spitch * 4 << 28)", "((unsigned long long)(spitch + 1) * 4 << 28)"),
                    ("no up check", "if (!gpu_up) { show(\"gpu: not up, run gpu first\\n\"); return 0; }   /* paint */", ""),
+                   ("a bench that times the V3D's present as the CPU's", "int was = gpu_presenting; gpu_presenting = 0;", "int was = gpu_presenting;"),
                    ("a bench that skips the V3D's copy", "for (int i = 0; i < 5; i++) if (!gpu_paint(dst, pitch, w, h, 0, src, pitch)) return 0;", ""),
                    ("no tile bound", "if (tw * th > GPU_TILES) { show(\"gpu: bad rectangle\\n\"); return 0; }", ""),
                    ("a present that stays on after a failure", "if (!ok) { gpu_presenting = 0; gpu_present_fails++; return 0; }", "if (!ok) { gpu_present_fails++; return 0; }"),
@@ -311,7 +320,7 @@ for name, a, b in (("no response-bit gate", "!(mbox[4] & 0x80000000u) || ", ""),
 print("PASS: host: Linux's sequence on a fake Pi 4 reads back V3D 4.2; a refused tag, a missing bridge and a stuck ACK stop "
       "before any V3D register is read; `gpu clear` hands a fake V3D Mesa's clear list and reads its colour back, and refuses "
       "before bring-up; `gpu_copy` loads each tile from the source and the fake V3D copies the pattern, edges clipped "
-      "(sixteen broken copies fail); `gpu bench` times five presents each way, splits the V3D's into cache cleans and the job "
+      "(sixteen broken copies fail); `gpu bench` times five presents each way (the CPU's on the CPU even while presenting), splits the V3D's into cache cleans and the job "
       "and checks every pixel; a list too long for gpu_cl is refused; `gpu present` copies widened rectangles and big frames in "
       "bands and falls back to the CPU quietly when the V3D hangs", flush=True)
 

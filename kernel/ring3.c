@@ -107,7 +107,10 @@ void ring3_test(const char *mode) {
     } else {
         int code = task_last_exit_code();
         puts("exit code "); puthex((u32)code); puts("\n");
-        int ok = MARKER == 0xABCD001F && code == 42; /* 0x1F = 31 bytes, the message's length, returned by the kernel and written back from ring 3 */
+        /* 14.1.2: the pages were made user at their high alias only; ring 3 must not reach them at their physical address */
+        int alias = paging_low_alias_user(ring3_code_page) || paging_low_alias_user(ring3_stack_page);
+        if (alias) { puts("ring 3 could reach its pages through the low identity alias: FAILED\n"); serial_puts("ring3test: low identity alias is user\n"); }
+        int ok = MARKER == 0xABCD001F && code == 42 && !alias; /* 0x1F = 31 bytes, the message's length, returned by the kernel and written back from ring 3 */
         puts(ok ? "int 0x80 round trip (write returned 31, exit 42): ok\n" : "int 0x80 round trip: FAILED\n");
         serial_puts(ok ? "ring3test: ok\n" : "ring3test: FAILED\n");
     }

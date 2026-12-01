@@ -23,8 +23,10 @@ void paging_unmap_region(unsigned int phys_addr, unsigned int length);
    ponytail: only handles the base map (paging_install's
    base_page_tables) -- that covers every ring-3 page this kernel needs
    today; extend if one ever needs to live in a region paging_map_region
-   mapped instead. */
+   mapped instead. 14.1.2: the U/S bit goes on the high alias's PDE only;
+   the low identity alias stays supervisor-only (paging_low_alias_user). */
 void paging_set_user(void *virt_addr);
+int paging_low_alias_user(const void *virt);   /* 14.1.2: 1 when ring 3 could reach virt through the low identity alias */
 
 /* v64 (0.61.0): 1 if every page of [addr, addr+len) is mapped user-
    accessible, the check a syscall makes on a ring-3 pointer before

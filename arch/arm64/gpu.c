@@ -246,6 +246,7 @@ int gpu_copy(void (*say)(const char *), unsigned *src, unsigned spitch, unsigned
    cleans around the job and the job itself. The scanout gets the same pixels either way, so the screen does not change;
    then every pixel is checked. The numbers say what slice 4 is: a present through the V3D, the scanout mapped
    write-combining first, or the V3D drawing something else. */
+extern int gpu_presenting;   /* gpu_present's switch, below */
 static void gms(unsigned long t) { unsigned long d = t * 10000 / gpu_hz(); gd((unsigned)(d / 10)); ga("."); gd((unsigned)(d % 10)); ga(" ms"); }
 int gpu_bench(void (*say)(const char *), unsigned *src, unsigned *dst, unsigned pitch, unsigned w, unsigned h, void (*cpu_copy)(int, int, int, int)) {
     gsay = say; gn = 0;
@@ -253,9 +254,13 @@ int gpu_bench(void (*say)(const char *), unsigned *src, unsigned *dst, unsigned 
     if (!src || !dst || src == dst || !w || !h) { show("gpu: no back buffer to copy from\n"); return 0; }
     if (w > GPU_MAX) w = GPU_MAX;
     unsigned rows = GPU_TILES / ((w + 63) / 64) * 64; if (h > rows) h = rows;
+    /* 14.1.2: the CPU's copy is fb_copy, which hands a rectangle to gpu_present first: with `gpu present on` the "cpu" time
+       was the V3D's own present. Presenting is off for those five and back as it was after. */
+    int was = gpu_presenting; gpu_presenting = 0;
     unsigned long t = gpu_now();
     for (int i = 0; i < 5; i++) cpu_copy(0, 0, (int)w, (int)h);
     unsigned long cpu = gpu_now() - t;
+    gpu_presenting = was;
     gt_cache = gt_job = 0; t = gpu_now();
     for (int i = 0; i < 5; i++) if (!gpu_paint(dst, pitch, w, h, 0, src, pitch)) return 0;
     unsigned long gpu = gpu_now() - t, bad = 0;
