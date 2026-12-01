@@ -127,11 +127,19 @@ try:
         print(f"window line: {win_line}")
         if "804x345" not in win_line:
             fails.append(f"expected the dock viewport's 804x345, got: {win_line}")
-    time.sleep(0.5)
+# 14.1.2: the first frame, not one sample a fixed 0.5 s after the app's line: on a loaded runner the window's first
+    # present landed after it and the rows read the wallpaper (CI run 46698398118). Same 10 s deadline as the waits above.
+    def settle(drawn, secs=10):
+        end = time.time() + secs
+        while True:
+            img = frame()
+            if drawn(img) or time.time() > end: return img
+            time.sleep(0.2)
+    img = settle(lambda im: near(row_pixel(0, im), SEL_COLOR) and near(row_pixel(1, im), ROW_COLOR))
 
     # 2. content drawn: row 0 is selected by default, row 1 is plain
-    row0 = row_pixel(0)
-    row1 = row_pixel(1)
+    row0 = row_pixel(0, img)
+    row1 = row_pixel(1, img)
     print(f"row 0 (selected) {row0}, row 1 (plain) {row1}")
     if not near(row0, SEL_COLOR):
         fails.append(f"row 0 was not drawn as selected by default (got {row0}, expected {SEL_COLOR})")

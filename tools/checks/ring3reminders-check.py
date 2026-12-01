@@ -118,8 +118,16 @@ try:
         fails.append("the program did not report the app viewport's size (expected 804x345) through write()")
     if not wait_serial("reminders: loaded 0", 10):
         fails.append("expected \"reminders: loaded 0\" on a disk with no REMINDERS.TXT")
-    time.sleep(0.5)
-    r0 = row_pixel(0)
+# 14.1.2: the first frame, not one sample a fixed 0.5 s after the app's line: on a loaded runner the window's first
+    # present landed after it and the rows read the wallpaper (CI run 46698398118). Same 10 s deadline as the waits above.
+    def settle(drawn, secs=10):
+        end = time.time() + secs
+        while True:
+            img = frame()
+            if drawn(img) or time.time() > end: return img
+            time.sleep(0.2)
+    img = settle(lambda im: near(row_pixel(0, im), BG_COLOR) or near(row_pixel(0, im), SEL_COLOR))
+    r0 = row_pixel(0, img)
     print(f"row 0 with an empty list {r0}")
     if near(r0, SEL_COLOR):
         fails.append("an empty list drew a selected row")
