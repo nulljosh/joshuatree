@@ -1,4 +1,4 @@
-# Joshua Tree loop handoff (2026-11-29, afternoon)
+# Joshua Tree loop handoff (2026-12-01, night)
 
 ## What the loop is
 
@@ -6,36 +6,19 @@ Claude works the roadmap's goals one pull request at a time until weekly usage r
 
 ## Where things stand
 
-- PR 1194 (13.27.8, branch `polish-landing-docs`) is open with CI running and is not merged. It shows a bare desktop in the README and landing hero (no apps open, the Weather shot is gone, `docs/brand/readme-desktop.png` replaces `readme-weather.png`), a landing footer with one tagline, one version line and four link columns, and the duplicate hardware photos and unused images are deleted from `docs/`.
-- The landing trailer is re-cut: silent, 17 seconds, no hardware photos, renders or blueprints, renamed `landing/joshua-tree-ad.mp4`.
-- AGENTS.md is deleted and its section is dropped from CLAUDE.md.
-- Main is 13.23.1 until PR 1194 merges.
-- The roadmap lost its checked items (they live in git history now), and 20 open roadmap items were mirrored to issues.
-- Still open from before: the GPU work for v14: `gpu` bring-up is confirmed on the board (Joshua, 2026-11-15); `gpu clear`, `fill`, `copy`, `bench` and `present` have not run on the board yet, and the 64-bit PC (v15) needs a spare PC that boots from USB.
-
-## 2026-11-29 night
-
-- 13.28.0 (branch `bt-keyboard-reconnect`): a classic Bluetooth keyboard stays paired. Boot dials it, page scan listens for it, its own call is accepted, and it may open its own HID channels. On a link nobody typed for, only the saved key passes. Checked by boots 6 to 8 of `arm64-btclassic-check.py` in CI (this Mac has no ld.lld, QEMU or mtools). Board proof: `docs/TESTING.md` step 46.
-- Also in 13.28.0: `gpu bench` (v14, slice 3) and a 720-tile cap on a GPU list, the old `gpu_cl` overflow. Host part of `arm64-gpu-check.py` passes here with every mutation failing.
-- Next for v14: Joshua's `gpu bench` lines from the board pick slice 4 (ROADMAP, Session task queue, item 1).
-- Next for Bluetooth: several saved devices and two LE links (ROADMAP, Raspberry Pi and ARM64).
-
-## 2026-11-30
-
-- 14.0.0, graphics acceleration, at Joshua's call ("test it yourself"): 13.29.0's `gpu present` and the on-Pi `gpu test`. No V3D job has run on the board yet; presenting is opt-in, so the default boot never touches the GPU. The first board run is `gpu test`.
-- Nothing may need the Mac relay (ROADMAP, Next few weeks: delete the relay).
-- Next: 15.0, x86-64 slices 4 and 5.
+- Main is on 14.1.0 (PR 1226): 14.0.0 brought graphics acceleration, 14.0.1 fixed the film's title, and 14.1.0 adds 64-bit (x86-64) user programs that run in ring 3 with their own address space check, a one-image landing hero, and a CI cleanup that stops hiding flaky checks.
+- v14 still needs its first board run: `gpu test` on the Pi, which Joshua runs. Presenting is opt-in, so the default boot never touches the GPU.
+- v15, the 64-bit PC: slice 4 (apps) is partly done. `user/libjt` for 64-bit and the ring-3 apps are left. Slice 5 (a real UEFI PC) needs a spare PC that boots from USB.
 
 ## Next, in order
 
-1. Land PR 1194 once CI is green.
-2. Joshua's weekend board test: `docs/TESTING.md`, steps 37 (the bench) and 30 to 36.
-3. v14, graphics acceleration: the V3D drawing the desktop, step by step, each proven on the board.
-4. v15, the 64-bit PC: x86-64 slices 2 to 5 (the Raspberry Pi and ARM64 section of `docs/ROADMAP.md`).
-5. Carried over from 2026-11-21, not rechecked in this checkpoint: the reverted 13.22.0 fixes (the park as its own PC wall theme, the gpu_cl overflow), the accent repaint on an already drawn desktop, and refilming the Bluetooth, update and Samantha landing clips on the park.
+1. Joshua's board test for graphics acceleration: `gpu test` on the Pi, with `docs/TESTING.md` for the steps. Nothing else in v14 moves until that comes back.
+2. x86-64 slice 4 (apps): 64-bit `user/libjt` and the ring-3 apps rebuilt for it, with the 32-bit app ABI kept on i386.
+3. x86-64 slice 5, a real PC: UEFI boot from USB, the GOP framebuffer, USB input and a disk. Needs Joshua's spare PC.
+4. Carried over: the accent repaint on an already drawn desktop, and refilming the Bluetooth, update and Samantha landing clips on the park.
 
 ## Restart prompt
 
 ```
-/loop joshuatree: land PR 1194 once CI is green, then GPU steps toward v14 and x86-64 slice 2 toward v15; stop at 75% weekly usage
+/loop joshuatree: x86-64 slice 4 (64-bit libjt and the ring-3 apps) toward v15, and wait on Joshua's gpu test for v14; stop at 75% weekly usage
 ```
