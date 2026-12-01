@@ -238,8 +238,8 @@ jobs:
   # all). demochat-check.mjs proves the landing demo's real Chat app
   # talks to Samantha through the proxied fetch and renders her reply on
   # screen -- hermetic (page.route intercepts /api/proxy, real internet
-  # is never touched), so unlike the `network` job below this one is not
-  # continue-on-error and does gate `check`.
+  # is never touched), so it runs on every PR and gates `check` (the
+  # live-internet checks are in live-smoke.yml).
   #
   # package-lock.json is intentionally gitignored (see .gitignore) --
   # `npm ci` has nothing to lock against, so this uses a plain
@@ -375,135 +375,36 @@ jobs:
         if: github.event_name == 'pull_request'
         run: ./tools/checks/version-bump-check.sh "origin/${{ github.base_ref }}"
       # 1.7.9: 1.7.4 merged green, then every deploy failed on a wrangler.toml
-      # binding Cloudflare's API rejected (error 10021), and the live site sat
-      # on the old version. Only the real API catches that, so upload a
-      # version here without deploying it: nothing routes to it, but the
-      # config goes through the same validation the deploy will.
-      - name: Deploy config passes Cloudflare's own validation (upload, no deploy)
-        if: github.event_name == 'pull_request'
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: |
-          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then echo "no token on this PR (fork), skipping"; exit 0; fi
-          npx --yes wrangler versions upload --message "PR ${{ github.event.pull_request.number }} config check"
+      # binding Cloudflare's API rejected (error 10021). This step used to
+      # catch that with a live `wrangler versions upload` on every PR, until
+      # 2026-11-30, when a Cloudflare API outage (code 10500) failed a PR
+      # that changed nothing Cloudflare cares about. A merge must not wait on
+      # a third party being up, so the PR gate is offline now: a dry-run
+      # deploy with the same wrangler.toml parses and validates the config
+      # (every binding, route and ratelimit block), bundles worker.js with
+      # esbuild, and reads the landing/ assets directory. No token, no
+      # Cloudflare API call, so fork PRs get it too. What only the real API
+      # can reject (a binding or id the account refuses, like 10021) is
+      # checked live where it belongs: deploy.yml uploads a version before
+      # every deploy on main, and live-smoke.yml uploads one on its schedule.
+      - name: Deploy config validates and the Worker bundles (wrangler dry-run, offline)
+        run: npx --yes wrangler deploy --dry-run --outdir "$RUNNER_TEMP/wrangler-dry-run"
 
-  # v75: real-network checks. geo-check.sh (v71) and wallpaper-check.py /
-  # wallfx-check.py (v75) talk to ip-api.com, Open-Meteo and OpenTopoMap
-  # for real; a provider hiccup must not block a kernel push, so this job
-  # reports rather than gates. Read its log when it goes red two runs in
-  # a row, that is a real regression or a provider change, not noise.
+  # The live-internet checks (geo-check.sh, wallpaper-check.py,
+  # wallfx-check.py rain, satellite-wallpaper-check.py and the two --live
+  # Chat checks against turing.jaybulb.com) moved to the `network` job in
+  # live-smoke.yml on 2026-11-30. Here they ran with continue-on-error and
+  # `|| true`, so they could never fail; there they run on a schedule with
+  # no `|| true` and a failure turns the run red. This job stays, with one
+  # honest step, so the `network` name any branch protection rule may still
+  # list keeps reporting.
   network:
     runs-on: ubuntu-24.04
-    continue-on-error: true
-    # 2026-10-27: 15 minutes was not enough once the Azure mirror crawled (about 20 KB/s): the installs ate the time, the
-    # job was cancelled, and a cancelled job shows as a failure that blocks the PR even with continue-on-error. Its
-    # .deb files are now cached like the demo job's, and it gets 25 minutes.
-    timeout-minutes: 25
+    timeout-minutes: 2
     if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
     steps:
-      - uses: actions/checkout@v5
-      - name: Restore downloaded packages
-        id: debs
-        uses: actions/cache/restore@v4
-        with:
-          path: ~/apt-debs
-          key: apt-debs-network-24.04-v1
-      - name: Keep apt's downloads and put the cached ones back
-        run: |
-          echo 'Binary::apt::APT::Keep-Downloaded-Packages "true"; APT::Keep-Downloaded-Packages "true";' | sudo tee /etc/apt/apt.conf.d/01keep-debs >/dev/null
-          sudo rm -f /etc/apt/apt.conf.d/docker-clean
-          if ls ~/apt-debs/*.deb >/dev/null 2>&1; then sudo cp ~/apt-debs/*.deb /var/cache/apt/archives/; fi
-      - name: Install clang, lld, qemu
-        run: |
-          # a stalled mirror connection gives up after 20 s and retries, and the update is tried up to three times, so a
-          # slow runner fails fast and tries again instead of spending the shard's 30 minutes (17 minutes once, 2026-10-26)
-          echo 'Acquire::Retries "5"; Acquire::http::Timeout "20"; Acquire::https::Timeout "20";' | sudo tee /etc/apt/apt.conf.d/80-retries >/dev/null
-          for i in 1 2 3; do timeout 4m sudo apt-get update && break; done
-          sudo apt-get install -y --no-install-recommends clang lld qemu-system-x86 qemu-system-arm openssl python3-pil librsvg2-bin curl
-      - name: Copy the downloaded packages for the cache
-        if: always() && steps.debs.outputs.cache-hit != 'true'
-        run: mkdir -p ~/apt-debs && cp /var/cache/apt/archives/*.deb ~/apt-debs/ 2>/dev/null || true
-      - name: Save downloaded packages
-        if: always() && steps.debs.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: ~/apt-debs
-          key: apt-debs-network-24.04-v1
-      - name: Build
-        run: make kernel.elf
-      # Real one-off transient failures (a ConnectionResetError from
-      # GitHub's own runner reaching a real external host, e.g. OpenTopoMap
-      # resetting connections from GH datacenter IPs) were showing up as a
-      # plain red X on the repo's commit-status indicator, even though this
-      # job's own continue-on-error already kept them from blocking merges.
-      # A retry absorbs a genuine one-off blip; the trailing `|| true`
-      # accepts that this specific external host resets GH's IPs often
-      # enough that even a retry isn't reliable, and this job was never
-      # meant to be a merge gate in the first place, so it shouldn't be a
-      # visual alarm either. Read the step's own log for the real PASS/FAIL,
-      # that's still accurate, just no longer painted red on a host hiccup.
-      - name: Weather location (ip-api + Open-Meteo)
-        run: ./tools/checks/geo-check.sh || (sleep 15 && ./tools/checks/geo-check.sh) || true
-      # 1.1.1: these three were failing on every real run for over a week
-      # (found by bisecting network job logs 2026-09-15..2026-09-24) with
-      # the trailing `|| true` hiding it completely -- root cause was
-      # kernel.c's WALL_SAT default (v0.76.7, commit 1088065) outrunning
-      # wallpaper-check.py, which never issues an explicit `wallpaper map`
-      # and so silently captured whatever the first automatic weather-cycle
-      # fetch produced. That code path is fixed in 1.1.1 (see docs/
-      # ROADMAP.md's 1.1.1 entry and tools/checks/wallcompose-check.py, the
-      # new hermetic proof of it in the `suite` job above), but this exact
-      # step still can't be proven green from here: this repo's own dev
-      # sandbox has no route to a.tile.opentopomap.org/mt0.google.com/
-      # ip-api.com at all (confirmed directly -- see the PR/commit this
-      # comment shipped with), so the real proof is this job's own next
-      # run. Until that's confirmed, `|| true` stays (a provider hiccup
-      # still must not block a push) but a silent red-herring PASS is no
-      # longer possible either: each step now prints a loud ::warning::
-      # annotation (shows up in the run's own Summary tab, not just deep in
-      # a step's log) the moment it fails twice, so a real regression here
-      # is visible again instead of swallowed whole.
-      - name: Map wallpaper (OpenTopoMap, byte-for-byte vs host)
-        run: |
-          python3 tools/checks/wallpaper-check.py && exit 0
-          sleep 15
-          python3 tools/checks/wallpaper-check.py && exit 0
-          echo "::warning::Map wallpaper check (wallpaper-check.py) failed twice against the real internet -- see this step's own log for the PASS/FAIL detail. Not fatal to the push (continue-on-error), but read it: this job's whole point is catching a real regression here."
-      - name: Rain over the map wallpaper
-        run: |
-          python3 tools/checks/wallfx-check.py rain && exit 0
-          sleep 15
-          python3 tools/checks/wallfx-check.py rain && exit 0
-          echo "::warning::Rain-over-map wallpaper check (wallfx-check.py rain) failed twice against the real internet -- see this step's own log for the PASS/FAIL detail. Not fatal to the push (continue-on-error), but read it: this job's whole point is catching a real regression here."
-      - name: Satellite wallpaper theme (real geo + tile fetch)
-        run: |
-          python3 tools/checks/satellite-wallpaper-check.py && exit 0
-          sleep 15
-          python3 tools/checks/satellite-wallpaper-check.py && exit 0
-          echo "::warning::Satellite wallpaper check (satellite-wallpaper-check.py) failed twice against the real internet -- see this step's own log for the PASS/FAIL detail. Not fatal to the push (continue-on-error), but read it: this job's whole point is catching a real regression here."
-      # 1.0.12: real proof that Chat's compiled-in default (turing.jaybulb.com,
-      # port 80, model "samantha") actually answers over plain HTTP -- the
-      # sandbox this kernel is normally developed in has that host blocked
-      # at its own outbound proxy, so tools/checks/chat-samantha-check.py's
-      # own non-live run only ever proves the wire shape against a local
-      # fake server. This step boots the real kernel with no llmhost=/
-      # llmport= override at all, so the compiled-in default is what's
-      # actually exercised, real DNS and a real cross-internet round trip
-      # included. If turing.jaybulb.com ever starts forcing HTTPS
-      # (which this kernel cannot speak), --live prints that plainly and
-      # fails this one step rather than passing silently on a misread.
-      - name: Chat reaches the real turing.jaybulb.com:80 (Samantha, plain HTTP)
-        timeout-minutes: 3   # a hung live answer must not run out the whole job's 15 minutes (it did on #692)
-        run: python3 tools/checks/chat-samantha-check.py --live || (sleep 15 && python3 tools/checks/chat-samantha-check.py --live) || true
-      # 1.1.0: same real-network proof for the tool picker, chat_pick's own
-      # /api/pick. No host override, so this exercises the real, deployed
-      # Turing Worker and its real small-model picker, not a scripted fake
-      # answer -- informational only (chat_pick failing outright, or the
-      # real picker just not naming new_reminder for this exact phrasing,
-      # is not this kernel's bug), so this never fails the job.
-      - name: Chat's tool picker reaches the real turing.jaybulb.com:80 (/api/pick)
-        timeout-minutes: 3
-        run: python3 tools/checks/chattools-check.py --live || (sleep 15 && python3 tools/checks/chattools-check.py --live) || true
+      - name: Live-internet checks run in live-smoke.yml (scheduled), not on PRs
+        run: echo "Nothing to check here. geo, map/rain/satellite wallpaper and live Chat checks run in .github/workflows/live-smoke.yml (job network) on a schedule and fail loudly there."
 
   # One status, one gate. main's branch protection used to require three
   # separate contexts: `check`, `check-refs` and `network`. Two real
@@ -519,8 +420,8 @@ jobs:
   # So: protection requires exactly `ci`, and `ci` is this job. It runs no
   # tests of its own, it only reports whether the jobs that actually gate
   # merges passed. Adding or renaming a gating job is a `needs:` edit here
-  # and nothing else. `network` is deliberately absent -- read its log,
-  # don't merge on it.
+  # and nothing else. `network` is absent: since 2026-11-30 it only says
+  # where the live-internet checks went (live-smoke.yml, on a schedule).
   ci:
     runs-on: ubuntu-24.04
     timeout-minutes: 5

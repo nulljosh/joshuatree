@@ -2199,26 +2199,27 @@ How a change gets from a branch to joshuatree.jaybulb.com, on one page.
    - It builds `kernel.elf`.
    - It runs the eleven shards of `tools/checks/ci-suite.sh` in parallel QEMUs (the four ARM shards in turn).
    - Then it runs the check-refs scripts and the browser demo checks.
-   - It mirrors `.github/workflows/check.yml` job for job, except the `network` job.
+   - It mirrors `.github/workflows/check.yml` job for job, except the offline `wrangler deploy --dry-run` step.
    - Only one suite runs at a time (`tools/ci-lock.sh`).
 2. **Flip the PR ready.** `gh pr ready <N>` starts `.github/workflows/check.yml`. It runs on pull requests only, never on push. Its jobs:
    - `changes` decides what the PR touches. A prose-only PR skips the QEMU suite.
    - `suite` runs the eleven shards of `ci-suite.sh`. `demo` runs the Playwright landing checks.
    - `check` passes only if `changes`, `suite` and `demo` passed or were rightly skipped.
-   - `check-refs` checks doc paths, the version sync and the VERSION bump.
-   - `network` talks to real internet hosts. It is `continue-on-error`, so it reports but never blocks.
+   - `check-refs` checks doc paths, the version sync and the VERSION bump. It also runs `wrangler deploy --dry-run`, offline: the config parses, `worker.js` bundles, `landing/` is read. No Cloudflare API call, so an outage there cannot block a merge.
+   - `network` only prints where the live-internet checks went (`live-smoke.yml`). The job stays because branch protection lists it.
    - `ci` passes only if `check` and `check-refs` both passed.
 3. **The gate.**
    - Branch protection on `main` requires `check`, `check-refs` and `network`. The branch must be strictly up to date, and no reviews are needed.
-   - `network` can never fail. So in practice the gate is `check` plus `check-refs`.
+   - `network` has nothing to fail. So in practice the gate is `check` plus `check-refs`.
    - The `ci` job says the same thing in one place, but it is not on the required list.
 4. **Deploy.** Merging pushes to `main`.
    - `.github/workflows/deploy.yml` runs on any push to `main` that touches `landing/**`, `wrangler.toml`, `worker.js`, the kernel sources or a few generators.
-   - It builds `kernel.elf` fresh, refreshes the landing facts, headline and roadmap card, and runs `wrangler deploy`.
+   - It first uploads a version without deploying it (`wrangler versions upload`), so Cloudflare's real API checks the config. Then it builds `kernel.elf` fresh, refreshes the landing facts, headline and roadmap card, and runs `wrangler deploy`.
    - Deploys queue and never cancel each other.
 5. **Release.** A push that changes `VERSION` cuts a GitHub release through `.github/workflows/release.yml`.
 6. **Smoke the live site.** `.github/workflows/live-smoke.yml` loads the live page. It checks that `/api/proxy` refuses a host off its allowlist.
-   - It is manual (`workflow_dispatch`). Run it after a deploy finishes.
+   - Its `network` job runs the live-internet checks (geo, map, rain and satellite wallpaper, live Chat) with no `|| true`. Its `cloudflare` job uploads a version so Cloudflare's API checks the config.
+   - It runs daily and by hand (`workflow_dispatch`). A failure turns the run red. Run it by hand after a deploy finishes.
    - It does not run on push, because nothing guarantees the deploy is finished first.
 
 ## Benchmarks
