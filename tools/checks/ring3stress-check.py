@@ -60,6 +60,9 @@ try:
     s = serial()
     if "r3stress: syscall side ran" not in s: fails.append("the ring-3 side never entered the stress hook")
     if "r3stress: stamp mismatches seen" in s or "kheap: CORRUPT stamp" in s: fails.append("a heap block was handed to two owners")
+    # 14.1.2: a short read-back of the syscall's file is a FAT failure, not the heap's; r3stress.c names it on its own line
+    for l in s.splitlines():
+        if l.startswith("r3stress: R3SYS.TXT read back short"): fails.append("the syscall's FAT write and read-back disagreed: " + l)
     if "kheap: ok" not in s: fails.append("the heap walk never reported ok")
     if "kheap: CORRUPT" in s: fails.append("heap walk: " + [l for l in s.splitlines() if "kheap: CORRUPT" in l][0])
     if "r3stress: R3SYS.TXT at root" not in s: fails.append("the syscall's file did not land at the root")
@@ -69,5 +72,7 @@ try:
 finally:
     q.kill(); q.wait()
 if fails:
-    print("FAIL: ring3stress"); [print("  - " + f) for f in fails]; sys.exit(1)
+    print("FAIL: ring3stress"); [print("  - " + f) for f in fails]
+    print("--- serial tail ---"); print("\n".join(serial().splitlines()[-40:]))   # 14.1.2: the run's own words, for a failure seen only on CI
+    sys.exit(1)
 print("OK: ring3stress: ring-3 window and desktop hammered heap and FAT together, heap intact, desktop alive")
