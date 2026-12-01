@@ -615,7 +615,8 @@ None of this is kernel code. It builds and runs on the Mac.
 | `landing/ad/icons/*.png` | The 26 app icons as the OS draws them: 23 rendered from `art/icons/*.svg`, plus Portfolio, Activity and Clock cropped. |
 | `tools/ad-desktop-capture.py` | Headless QEMU run that drives the real kernel over QMP (Apps grid scroll, snap Samantha and Notes, send a line) and. |
 | `tools/ad-audio.py` | Narration and sound for the ad: Samantha's ElevenLabs voice per line, the `docs/hardware/ad/music2.py` bed cut to 30 s. |
-| `landing/joshua-tree-ad.mp4` | The film on the landing (13.x), in the calm Fable style: 17 s, silent, 1920x1080 h264, 10 steady shots, real OS screens only under one curved horizon. |
+| `landing/joshua-tree-ad.mp4` | The film on the landing, in the calm Fable style: 17 s, silent, 1920x1080 h264, 10 steady shots, real OS screens only under one curved horizon. Its title card names the major version; `tools/film/bump.py` redraws it from VERSION (14.0.1). |
+| `tools/film/bump.py` | Patches the film's title card to the current major: covers the old number with the same sky rows and draws the new one in Tree Sans Regular 39 px at the original's fade; `--major 13 --check` redraws the number already there as its proof. |
 | `landing/joshua-tree-ad-poster.jpg` | The film's poster: the end card, the mark and Joshua Tree on the desert horizon. |
 
 ### Where to go next
