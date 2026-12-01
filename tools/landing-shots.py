@@ -238,15 +238,15 @@ def shoot(name):
             time.sleep(1.5)
             stop_clip()
 
-        if name == "desktop-apps":            # the whole screen, half size: menu bar, wallpaper, dock
-            img = frame().resize((W // 2, H // 2), Image.LANCZOS)
+        if name == "desktop-apps":            # the whole screen at full size (14.0.2: it is the hero card's picture now, full bleed)
+            img = frame()
         else:
             x, y, w, h = WIN_OF.get(name, WIN)
             img = frame().crop((x * SCALE, y * SCALE, (x + w) * SCALE, (y + h) * SCALE)).resize(OUT, Image.LANCZOS)
         out = f"landing/shots/{FILE[name]}.webp"
         for qual in (85, 80, 70, 60):
             img.save(out, "WEBP", quality=qual, method=6)
-            if os.path.getsize(out) < 120 * 1024: break
+            if os.path.getsize(out) < (400 if name == "desktop-apps" else 120) * 1024: break
         sys.path.insert(0, os.path.join(REPO, "tools")); import landing_shots_manifest as M
         M.record(FILE[name])
         print(f"saved {out} {img.size[0]}x{img.size[1]} ({os.path.getsize(out)} bytes, q={qual})")
