@@ -75,8 +75,8 @@ jobs:
             echo kernel=false >> "$GITHUB_OUTPUT"
           fi
 
-  # The suite runs as eleven parallel shards (ci-suite.sh SHARD/SHARDS),
-  # about eleven minutes of checks each. `check` below stays the one
+  # The suite runs as sixteen parallel shards (ci-suite.sh SHARD/SHARDS),
+  # about eight minutes of checks each. `check` below stays the one
   # required status and passes only when every shard did.
   suite:
     needs: [changes]
@@ -87,9 +87,12 @@ jobs:
     # exact shape of "it was green yesterday and red today with no commit
     # in between". Bump this line deliberately when the toolchain should
     # move, so the bump is a commit that CI itself proves out.
-    # ARM lives on shards 5 to 10 and needs QEMU with raspi4b support. Six of eleven since 13.21.4: the ARM checks are
+    # ARM lives on shards 6 to 15 and needs QEMU with raspi4b support. Six of eleven since 13.21.4: the ARM checks are
     # about half the suite's time, and on four shards they ran 21 minutes or more while the host shards sat at 11.
-    runs-on: ${{ contains(fromJSON('[5, 6, 7, 8, 9, 10]'), matrix.shard) && 'ubuntu-26.04' || 'ubuntu-24.04' }}
+    # 14.1.3: ten of sixteen. The six ARM shards ran 12 to 15 minutes, one check at a time, and set every PR's wait
+    # (p50 15.6 minutes over 150 runs); ten bring each to about 8. A free account runs 20 jobs at once, and a run's
+    # peak is these 16 plus demo, check-refs and network (19). More shards would queue a second PR's run behind this one.
+    runs-on: ${{ contains(fromJSON('[6, 7, 8, 9, 10, 11, 12, 13, 14, 15]'), matrix.shard) && 'ubuntu-26.04' || 'ubuntu-24.04' }}
     # A wedged QEMU process (hung boot, a script waiting forever on a socket
     # that will never answer) used to have no ceiling: the job would sit
     # "in_progress" indefinitely, which reads the same as "still fine" on
@@ -107,7 +110,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
     steps:
       # fetch-depth: 0 for the kernel.elf sync step at the end of this job,
       # which compares real commit ancestry. It used to paper over the
@@ -128,7 +131,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ~/apt-debs
-          key: apt-debs-suite-${{ contains(fromJSON('[5, 6, 7, 8, 9, 10]'), matrix.shard) && '26.04' || '24.04' }}-v1
+          key: apt-debs-suite-${{ contains(fromJSON('[6, 7, 8, 9, 10, 11, 12, 13, 14, 15]'), matrix.shard) && '26.04' || '24.04' }}-v1
       - name: Keep apt's downloads and put the cached ones back
         run: |
           echo 'Binary::apt::APT::Keep-Downloaded-Packages "true"; APT::Keep-Downloaded-Packages "true";' | sudo tee /etc/apt/apt.conf.d/01keep-debs >/dev/null
@@ -146,7 +149,7 @@ jobs:
         run: |
           nproc
           qemu-system-aarch64 --version
-          if [ "${{ contains(fromJSON('[5, 6, 7, 8, 9, 10]'), matrix.shard) }}" = true ]; then
+          if [ "${{ contains(fromJSON('[6, 7, 8, 9, 10, 11, 12, 13, 14, 15]'), matrix.shard) }}" = true ]; then
             qemu-system-aarch64 -machine help | awk '$1 == "raspi4b" { found = 1 } END { if (!found) { print "FAIL: QEMU lacks raspi4b"; exit 1 } }'
           fi
           openssl version
@@ -164,9 +167,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/ccache
-          key: ccache-ubuntu-${{ contains(fromJSON('[5, 6, 7, 8, 9, 10]'), matrix.shard) && '26.04' || '24.04' }}-${{ hashFiles('kernel/**', 'drivers/**', 'boot/**', 'lib/**', 'arch/arm64/**', 'third_party/bearssl/**', 'Makefile') }}
+          key: ccache-ubuntu-${{ contains(fromJSON('[6, 7, 8, 9, 10, 11, 12, 13, 14, 15]'), matrix.shard) && '26.04' || '24.04' }}-${{ hashFiles('kernel/**', 'drivers/**', 'boot/**', 'lib/**', 'arch/arm64/**', 'third_party/bearssl/**', 'Makefile') }}
           restore-keys: |
-            ccache-ubuntu-${{ contains(fromJSON('[5, 6, 7, 8, 9, 10]'), matrix.shard) && '26.04' || '24.04' }}-
+            ccache-ubuntu-${{ contains(fromJSON('[6, 7, 8, 9, 10, 11, 12, 13, 14, 15]'), matrix.shard) && '26.04' || '24.04' }}-
       - name: Build
         run: |
           echo "/usr/lib/ccache" >> "$GITHUB_PATH"
@@ -195,7 +198,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: ~/apt-debs
-          key: apt-debs-suite-${{ contains(fromJSON('[5, 6, 7, 8, 9, 10]'), matrix.shard) && '26.04' || '24.04' }}-v1
+          key: apt-debs-suite-${{ contains(fromJSON('[6, 7, 8, 9, 10, 11, 12, 13, 14, 15]'), matrix.shard) && '26.04' || '24.04' }}-v1
       # One step, the whole suite. tools/checks/ci-suite.sh holds the
       # manifest and the per-check comments that used to live here as ~40
       # separate workflow steps. That shape stopped the job at the first
@@ -215,9 +218,9 @@ jobs:
           git -C "$RUNNER_TEMP/plank" checkout -q c3679ca8989ada3483429e25a62e0da2c92c622e
           echo "PLANK=$RUNNER_TEMP/plank/plank.py" >> "$GITHUB_ENV"
       - name: Regression suite (all checks, full summary)
-        # 13.22.0: the i386 shards (0 to 4) run three checks at once on the 4-core runner; their checks share only the
+        # 13.22.0: the i386 shards (0 to 5 since 14.1.3) run three checks at once on the 4-core runner; their checks share only the
         # prebuilt kernel.elf. ARM shards rebuild arch/arm64 per check, so they stay one at a time.
-        run: SHARD=${{ matrix.shard }} SHARDS=11 SUITE_JOBS=${{ matrix.shard < 5 && 3 || 1 }} ./tools/checks/ci-suite.sh
+        run: SHARD=${{ matrix.shard }} SHARDS=16 SUITE_JOBS=${{ matrix.shard < 6 && 3 || 1 }} ./tools/checks/ci-suite.sh
       # A check that fails only on the runner is unreadable from the log
       # alone. Keep what every check leaves in /tmp (serial logs, raw
       # framebuffer dumps, PNGs) so the failure can be looked at, not guessed.

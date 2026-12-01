@@ -97,15 +97,15 @@ echo
 # plus their Playwright Chromes at once ran the Mac out of memory and
 # rebooted it twice on 2026-10-02.
 CI_LOCAL_JOBS=${CI_LOCAL_JOBS:-2}
-echo "-- suite job: 11 shards, $CI_LOCAL_JOBS jobs at a time, each its own QEMU (-display none); the ARM shards 5 6 7 8 9 10 run in turn in one job --"
+echo "-- suite job: 16 shards, $CI_LOCAL_JOBS jobs at a time, each its own QEMU (-display none); the ARM shards 6 7 8 9 10 11 12 13 14 15 run in turn in one job --"
 SUITE_LOGS=()
 suite_start=$(date +%s)
-for group in "5 6 7 8 9 10" 0 1 2 3 4; do   # the ARM shards share arch/arm64 (each check cleans it), so never two at once; every
+for group in "6 7 8 9 10 11 12 13 14 15" 0 1 2 3 4 5; do   # the ARM shards share arch/arm64 (each check cleans it), so never two at once; every
   # check that builds arch/arm64 is on one of them (ci-balance.py). Longest job first, so it overlaps the host shards.
   log="/tmp/jt-ci-local-$$-shard${group// /-}.log"
   SUITE_LOGS+=("$log")
   while [ "$(jobs -rp | wc -l)" -ge "$CI_LOCAL_JOBS" ]; do sleep 2; done
-  ( rc=0; for shard in $group; do SHARD=$shard SHARDS=11 ./tools/checks/ci-suite.sh >> "$log" 2>&1 || rc=1; done; echo $rc > "$log.rc" ) &
+  ( rc=0; for shard in $group; do SHARD=$shard SHARDS=16 ./tools/checks/ci-suite.sh >> "$log" 2>&1 || rc=1; done; echo $rc > "$log.rc" ) &
 done
 wait
 suite_ok=1
@@ -118,7 +118,7 @@ for log in "${SUITE_LOGS[@]}"; do
   tail -n 3 "$log" | sed 's/^/    /'
 done
 if [ "$suite_ok" = 1 ]; then
-  echo "PASS ($suite_dur s): all 11 suite shards"
+  echo "PASS ($suite_dur s): all 16 suite shards"
   PASS=$((PASS + 1))
 else
   echo "FAIL ($suite_dur s): one or more suite shards"

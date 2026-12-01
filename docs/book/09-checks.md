@@ -20,7 +20,7 @@ Four fields, separated by bars: whether a flaky failure may be retried once, whi
 
 ## The suite
 
-`tools/checks/ci-suite.sh` lists every check and the shard it runs on. GitHub runs eleven shards side by side, five for the PC and six for the Pi, so the whole suite finishes in about a quarter of an hour.
+`tools/checks/ci-suite.sh` lists every check and the shard it runs on. GitHub runs sixteen shards side by side, six for the PC and ten for the Pi, so the whole suite finishes in about ten minutes.
 
 ![Every pull request runs the whole suite before it can merge.](art/suite.svg)
 

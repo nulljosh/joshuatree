@@ -49,7 +49,8 @@ else:
     assert suite.read_text() == original, "--check changed the manifest"
     subprocess.run(cmd + ["1"], cwd=root, env=env, check=True)
     rows = [line.split("|") for line in suite.read_text().splitlines()]
-    arm = {"5", "6", "7", "8", "9", "10"}   # the raspi4b runner's shards (check.yml)
+    arm = set(re.search(r"contains\(fromJSON\('\[([0-9, ]+)\]'\), matrix\.shard\)",
+                        (ROOT / ".github/workflows/check.yml").read_text()).group(1).replace(",", "").split())   # the raspi4b runner's shards
     assert all(row[1] in arm for row in rows[:2]), "an ARM check (by what it runs) is off the ARM shards"
     assert rows[0][1] != rows[1][1], "ARM checks were not spread across the ARM shards"
     assert all(row[1] not in arm for row in rows[2:]), "a host check (from an ARM shard) stayed on one"

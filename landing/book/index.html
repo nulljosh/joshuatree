@@ -432,7 +432,7 @@ static unsigned take_actions(char *s, unsigned n) {
     |python3 ./tools/checks/arm64-image-size-check.py</code></pre>
 <p>Four fields, separated by bars: whether a flaky failure may be retried once, which shard runs it, what it proves in plain words, and the command. The plain words matter. When a check fails, its description is the first thing anyone reads.</p>
 <h2 id="09-checks-the-suite">The suite</h2>
-<p><code>tools/checks/ci-suite.sh</code> lists every check and the shard it runs on. GitHub runs eleven shards side by side, five for the PC and six for the Pi, so the whole suite finishes in about a quarter of an hour.</p>
+<p><code>tools/checks/ci-suite.sh</code> lists every check and the shard it runs on. GitHub runs sixteen shards side by side, six for the PC and ten for the Pi, so the whole suite finishes in about ten minutes.</p>
 <figure class="fig"><svg viewBox="0 0 680 100" role="img" aria-label="Every pull request runs the whole suite before it can merge" font-family="Tree Sans, -apple-system, Helvetica, sans-serif" font-size="13">
 <rect x="0.0" y="30" width="112.0" height="46" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
 <text x="56.0" y="58.0" text-anchor="middle" fill="currentColor" font-weight="600">Pull request</text>

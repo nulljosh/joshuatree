@@ -2199,13 +2199,13 @@ How a change gets from a branch to joshuatree.jaybulb.com, on one page.
 
 1. **Verify locally.** Every PR opens as a draft, and a draft runs no CI. You run `tools/ci-local.sh` on the Mac instead.
    - It builds `kernel.elf`.
-   - It runs the eleven shards of `tools/checks/ci-suite.sh` in parallel QEMUs (the four ARM shards in turn).
+   - It runs the sixteen shards of `tools/checks/ci-suite.sh` in parallel QEMUs (the ten ARM shards in turn).
    - Then it runs the check-refs scripts and the browser demo checks.
    - It mirrors `.github/workflows/check.yml` job for job, except the offline `wrangler deploy --dry-run` step.
    - Only one suite runs at a time (`tools/ci-lock.sh`).
 2. **Flip the PR ready.** `gh pr ready <N>` starts `.github/workflows/check.yml`. It runs on pull requests only, never on push. Its jobs:
    - `changes` decides what the PR touches. A prose-only PR skips the QEMU suite.
-   - `suite` runs the eleven shards of `ci-suite.sh`. `demo` runs the Playwright landing checks.
+   - `suite` runs the sixteen shards of `ci-suite.sh` (six i386, ten ARM, 14.1.3). `demo` runs the Playwright landing checks.
    - `check` passes only if `changes`, `suite` and `demo` passed or were rightly skipped.
    - `check-refs` checks doc paths, the version sync and the VERSION bump. It also runs `wrangler deploy --dry-run`, offline: the config parses, `worker.js` bundles, `landing/` is read. No Cloudflare API call, so an outage there cannot block a merge.
    - `network` only prints where the live-internet checks went (`live-smoke.yml`). The job stays because branch protection lists it.
