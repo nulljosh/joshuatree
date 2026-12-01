@@ -20,10 +20,18 @@
    built for x86-64. The mouse IRQ only records where the pointer went and the keyboard IRQ queues its scancodes; the loop
    at the end of kmain draws both, never an interrupt. `text` on the multiboot command line (QEMU's -append text) keeps
    the slice 1 to 3 screen instead: the M0 lines on flat blue and the white square cursor drawn from the IRQ, which
-   x86_64-m0-check.py and x86_64-mem-check.py read. tools/checks/x86_64-desk-check.py reads the desktop. */
+   x86_64-m0-check.py and x86_64-mem-check.py read. tools/checks/x86_64-desk-check.py reads the desktop.
+
+   15.0.0, UEFI: efi.c, the BOOTX64.EFI that OVMF (or a PC's firmware) runs, carries this kernel and jumps into it through
+   boot.S's start64_efi with EFI_MAGIC and an info block it fills itself in multiboot 1's layout: the memory map, made from
+   the UEFI map after ExitBootServices, and the GOP framebuffer. Then kmain draws on GOP's framebuffer instead of
+   programming the Bochs display, skips the VGA font (there is no VGA BIOS), and quiets the local APIC's timer and the
+   IOAPIC the firmware may have left running, so the 8259 is the one interrupt source, as under multiboot.
+   tools/checks/x86_64-uefi-check.py boots it under OVMF. */
 typedef unsigned char u8; typedef unsigned short u16; typedef unsigned int u32; typedef unsigned long long u64; typedef signed long long i64;
 _Static_assert(sizeof(void *) == 8 && sizeof(long) == 8, "this is the 64-bit kernel");
 #include "desk.h"
+#include "handoff.h"
 #include "kheap.h"   /* kernel/kheap.h: drivers/png.c and drivers/ttf.c call kmalloc and kfree through it, so the ones below must match */
 
 static inline void outb(u16 p, u8 v) { __asm__ volatile ("outb %0,%1" :: "a"(v), "Nd"(p)); }
@@ -112,6 +120,20 @@ static u64 rdefer(void) { u32 lo, hi; __asm__ volatile ("rdmsr" : "=a"(lo), "=d"
 extern char _bss_end[];   /* end of the image (linker.ld): code, data, page tables, stack and the bitmap below it */
 static u32 rd32(u64 a) { u32 v = 0; for (int i = 3; i >= 0; i--) v = v << 8 | *(const u8 *)(a + i); return v; }
 static u64 rd64(u64 a) { return (u64)rd32(a + 4) << 32 | rd32(a); }
+
+/* the GOP framebuffer efi.c handed over (multiboot 1's framebuffer fields, flags bit 12): 32-bit 0x00RRGGBB with no padding
+   at the row ends, under 4 GiB where the identity map reaches; anything else is refused and there is no screen */
+static int gop_screen(u32 info) {
+    if (!(rd32(info + MBI_FLAGS) & (1u << 12))) return 0;
+    u64 addr = rd64(info + MBI_FB_ADDR);
+    u32 pitch = rd32(info + MBI_FB_PITCH), w = rd32(info + MBI_FB_WIDTH), h = rd32(info + MBI_FB_HEIGHT);
+    const u8 *f = (const u8 *)(u64)info;
+    if (f[MBI_FB_BPP] != 32 || f[MBI_FB_TYPE] != 1 || f[MBI_FB_RED] != 16 || f[MBI_FB_RED + 2] != 8 || f[MBI_FB_RED + 4] != 0) return 0;   /* bpp, RGB, red 16, green 8, blue 0 */
+    if (!w || !h || pitch != w * 4 || addr + (u64)pitch * h > (1ull << 32)) return 0;
+    fb = (volatile u32 *)addr; fb_w = w; fb_h = h;
+    for (u32 i = 0; i < fb_w * fb_h; i++) fb[i] = BLUE;
+    return 1;
+}
 
 #define FRAME 4096ull
 #define FRAMES (1u << 20)                 /* 4 GiB of frames: the most the identity map reaches */
@@ -400,12 +422,14 @@ static int aux_send(u8 b) {   /* 0xD4 routes the next byte to the mouse */
 }
 static int mouse_init(void) {
     if (!i8042_wait_in()) return 0;
+    outb(0x64, 0xAE);                       /* enable the keyboard port (15.0.0: UEFI firmware may leave it off) */
+    if (!i8042_wait_in()) return 0;
     outb(0x64, 0xA8);                       /* enable the aux port */
     if (!i8042_wait_in()) return 0;
     outb(0x64, 0x20);                       /* read the controller config byte */
     if (!i8042_wait_out()) return 0;
-    u8 cfg = inb(0x60) | 0x02;              /* IRQ12 on */
-    cfg &= (u8)~0x20;                       /* mouse clock on */
+    u8 cfg = inb(0x60) | 0x43;              /* IRQ1, IRQ12 and set 1 translation on: a BIOS leaves them so, UEFI firmware may not */
+    cfg &= (u8)~0x30;                       /* both clocks on */
     if (!i8042_wait_in()) return 0;
     outb(0x64, 0x60);                       /* write the config byte back */
     if (!i8042_wait_in()) return 0;
@@ -781,13 +805,39 @@ static void desk_loop(void) {
     }
 }
 
+/* 15.0.0, the UEFI path: the firmware's local APIC timer and any IOAPIC pin it routed would arrive on vectors this IDT has no
+   gate for. The timer and the error and counter lines are masked, LINT0 is the 8259's ExtINT line and LINT1 NMI (virtual
+   wire, what a BIOS leaves), spurious interrupts land on vector 39, which takes them as a spurious IRQ7, and every IOAPIC
+   pin is masked. */
+static void apic_quiet(void) {
+    u64 abase = rdmsr(0x1B), base = abase & 0xFFFFFF000ull;
+    if (abase & (1u << 10)) {   /* x2APIC mode: the same registers as MSRs 0x800 + offset / 16 */
+        wrmsr(0x832, 0x10000); wrmsr(0x838, 0); wrmsr(0x834, 0x10000); wrmsr(0x837, 0x10000);
+        wrmsr(0x835, 0x700); wrmsr(0x836, 0x400); wrmsr(0x80F, 0x100 | 39);
+    } else if (base && base < (1ull << 32)) {
+        volatile u32 *l = (volatile u32 *)base;
+        l[0x320 / 4] = 0x10000; l[0x380 / 4] = 0;            /* timer masked, its count stopped */
+        l[0x340 / 4] = 0x10000; l[0x370 / 4] = 0x10000;      /* performance counter and error masked */
+        l[0x350 / 4] = 0x700; l[0x360 / 4] = 0x400;          /* LINT0 ExtINT, LINT1 NMI */
+        l[0xF0 / 4] = 0x100 | 39;                            /* enabled, spurious vector 39 */
+    }
+    volatile u32 *io = (volatile u32 *)0xFEC00000ull;        /* the PC's IOAPIC */
+    io[0] = 1;
+    u32 ver = io[4];
+    if (ver == 0xFFFFFFFFu) return;
+    for (u32 i = 0; i <= (ver >> 16 & 0xFF); i++) { io[0] = 0x10 + 2 * i; io[4] = io[4] | 0x10000; }
+    ser_puts("JT64 apic quiet\n");
+}
+
 void kmain(u32 magic, u32 info) {
     serial_init();
+    int efi = magic == EFI_MAGIC;
+    if (efi) ser_puts("\n");   /* the firmware's console may have left a line open */
     text_mode = cmdline_has(info, "text");
-    font_dump();
-    int screen = screen_init();
+    if (!efi) font_dump();      /* UEFI ran no VGA BIOS: no font in plane 2, so the M0 lines go to the serial port only */
+    int screen = efi ? gop_screen(info) : screen_init();
     kputs("JT64 M0 Joshua Tree, x86-64\n");
-    kputs(magic == 0x2BADB002u ? "JT64 multiboot ok\n" : "JT64 multiboot FAIL\n");
+    kputs(efi ? "JT64 uefi ok\n" : magic == 0x2BADB002u ? "JT64 multiboot ok\n" : "JT64 multiboot FAIL\n");
     u64 cr0 = rdcr0(), cr4 = rdcr4(), efer = rdefer();
     int lm = (cr0 >> 31 & 1) && (cr4 >> 5 & 1) && (efer >> 8 & 1) && (efer >> 10 & 1);   /* PG, PAE, LME and LMA: the CPU says it is in long mode */
     kputs(lm ? "JT64 long mode ok, EFER " : "JT64 long mode FAIL, EFER "); khex(efer); kputs("\n");
@@ -809,6 +859,7 @@ void kmain(u32 magic, u32 info) {
 
     idt_load();
     ser_puts("JT64 idt ok\n");
+    if (efi) apic_quiet();
     pic_init();
     pit_100hz();
     mouse_start(screen);
