@@ -30,13 +30,24 @@ static inline void outw(u16 p, u16 v){ __asm__ volatile("outw %0,%1"::"a"(v),"Nd
 #define STATUS_DRQ 0x08
 #define STATUS_BSY 0x80
 
-static int wait_ready(void) {
-    for (int i = 0; i < 100000; i++) {
-        u8 s = inb(ATA_STATUS);
-        if (s & STATUS_ERR) return 0;
-        if (!(s & STATUS_BSY) && (s & STATUS_DRQ)) return 1;
-    }
-    return 0; /* timeout */
+/* 14.2.1: BSY first. Every wait polls the status port, the only clock this driver has with interrupts off (vfs.c's
+   entry points run under irq_save). Until now one wait, `!BSY && DRQ` for at most 100000 polls, served three jobs:
+   - after CACHE FLUSH, which never raises DRQ, so it always spun out its whole budget and gave up while a slow host
+     flush (QEMU's fdatasync of the image, on a busy runner) was still BSY;
+   - before the next command, which it never waited for at all: ATA, and QEMU's ide_exec_cmd, drop a command written
+     while BSY, so the next sector read or write after such a flush timed out and failed;
+   - a read the host served slowly, cut off at the same fixed count.
+   ring3stress saw it as R3SYS.TXT short on read-back and missing from the root (CI run 46758385956). Now: wait for BSY
+   to clear before a command, after it for DRQ (or the error), and after the flush for BSY to clear and no error. */
+#define ATA_POLLS 20000000   /* status reads before a drive counts as gone: tens of seconds under QEMU, ATA allows 30 s */
+static int wait_not_busy(void) {   /* 1 once BSY is clear; 0xFF is a floating bus, no drive at all, so it fails at once */
+    for (int i = 0; i < ATA_POLLS; i++) { u8 s = inb(ATA_STATUS); if (s == 0xFF) return 0; if (!(s & STATUS_BSY)) return 1; }
+    return 0;
+}
+static int wait_ready(void) {      /* 1 when the command finished without error and wants its data */
+    if (!wait_not_busy()) return 0;
+    u8 s = inb(ATA_STATUS);
+    return !(s & STATUS_ERR) && (s & STATUS_DRQ);
 }
 
 static void select_lba(unsigned int lba) {
@@ -48,6 +59,7 @@ static void select_lba(unsigned int lba) {
 }
 
 int ata_read_sector(unsigned int lba, void *buf) {
+    if (!wait_not_busy()) return 0;   /* a command written while BSY is dropped */
     select_lba(lba);
     outb(ATA_COMMAND, ATA_CMD_READ);
     if (!wait_ready()) return 0;
@@ -57,14 +69,15 @@ int ata_read_sector(unsigned int lba, void *buf) {
 }
 
 int ata_write_sector(unsigned int lba, const void *buf) {
+    if (!wait_not_busy()) return 0;
     select_lba(lba);
     outb(ATA_COMMAND, ATA_CMD_WRITE);
     if (!wait_ready()) return 0;
     const u16 *p = (const u16 *)buf;
     for (int i = 0; i < 256; i++) outw(ATA_DATA, p[i]);
+    if (!wait_not_busy()) return 0;   /* the sector is taken */
     outb(ATA_COMMAND, 0xE7); /* CACHE FLUSH, so QEMU actually persists it */
-    wait_ready();
-    return 1;
+    return wait_not_busy() && !(inb(ATA_STATUS) & STATUS_ERR);   /* it raises no DRQ: done is BSY clear */
 }
 
 /* v33 (0.33.0): ata's own functions already match struct blockdev_ops's
