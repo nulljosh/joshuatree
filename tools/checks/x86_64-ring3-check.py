@@ -39,7 +39,7 @@ def build(src_dir, tag, main_text=None):
     if os.path.exists(d): shutil.rmtree(d)
     shutil.copytree(src_dir, d, ignore=shutil.ignore_patterns("*.o", "*.bin"))
     if main_text is not None: open(os.path.join(d, "main.c"), "w").write(main_text)
-    r = subprocess.run(["make", "-C", d, "-B", "kernel64.bin"], capture_output=True, text=True, timeout=300)
+    r = subprocess.run(["make", "-C", d, "-B", "kernel64.bin", "ROOT=" + root], capture_output=True, text=True, timeout=300)   # the copy finds the shared sources (14.2.0)
     if r.returncode: print(r.stdout[-1500:], r.stderr[-1500:]); print("FAIL: %s does not build" % tag); sys.exit(1)
     return os.path.join(d, "kernel64.bin")
 

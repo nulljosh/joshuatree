@@ -92,8 +92,8 @@ typedef unsigned int ttf_size_t;
 #ifdef TTF_HOST_BUILD
 #include <math.h>
 static float ttf_sqrtf(float x) { return sqrtf(x); }
-#elif defined(__aarch64__)
-static float ttf_sqrtf(float x) { return x <= 0.0f ? 0.0f : __builtin_sqrtf(x); }   /* one fsqrt instruction */
+#elif defined(__aarch64__) || defined(__x86_64__)
+static float ttf_sqrtf(float x) { return x <= 0.0f ? 0.0f : __builtin_sqrtf(x); }   /* one fsqrt instruction (sqrtss on x86-64, 14.2.0) */
 #else
 static float ttf_sqrtf(float x) {
     if (x <= 0.0f) return 0.0f;
@@ -124,7 +124,7 @@ static float ttf_fmodf(float x, float y) {
 static float ttf_powf(float x, float y) { return powf(x, y); }
 static float ttf_cosf(float x) { return cosf(x); }
 static float ttf_acosf(float x) { return acosf(x); }
-#elif defined(__aarch64__)
+#elif defined(__aarch64__) || defined(__x86_64__)
 /* The only callers are in the SDF path nothing here uses; a cube-root Newton step and no cos or acos keep it linking. */
 static float ttf_powf(float x, float y) {
     if (x == 0.0f) return 0.0f;

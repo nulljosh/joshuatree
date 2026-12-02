@@ -14,9 +14,17 @@
    Slice 3: the multiboot memory map gives the usable RAM (printed in MB). A bitmap of 4 KiB frames covers the RAM above
    the image, and a small kmalloc and kfree sit on a 4 MiB arena of those frames; a self-test proves them. The PS/2 mouse
    on IRQ12 (through the 8042's aux port) moves a white square cursor on the framebuffer, clamped to the screen, and
-   prints its position on COM1 at most every 10 ticks. tools/checks/x86_64-mem-check.py reads these lines. */
+   prints its position on COM1 at most every 10 ticks. tools/checks/x86_64-mem-check.py reads these lines.
+
+   The desktop (14.2.0, desk.c): after the ring 3 programs the screen becomes the Pi's desktop, drawn by the Pi's own code
+   built for x86-64. The mouse IRQ only records where the pointer went and the keyboard IRQ queues its scancodes; the loop
+   at the end of kmain draws both, never an interrupt. `text` on the multiboot command line (QEMU's -append text) keeps
+   the slice 1 to 3 screen instead: the M0 lines on flat blue and the white square cursor drawn from the IRQ, which
+   x86_64-m0-check.py and x86_64-mem-check.py read. tools/checks/x86_64-desk-check.py reads the desktop. */
 typedef unsigned char u8; typedef unsigned short u16; typedef unsigned int u32; typedef unsigned long long u64; typedef signed long long i64;
 _Static_assert(sizeof(void *) == 8 && sizeof(long) == 8, "this is the 64-bit kernel");
+#include "desk.h"
+#include "kheap.h"   /* kernel/kheap.h: drivers/png.c and drivers/ttf.c call kmalloc and kfree through it, so the ones below must match */
 
 static inline void outb(u16 p, u8 v) { __asm__ volatile ("outb %0,%1" :: "a"(v), "Nd"(p)); }
 static inline void outw(u16 p, u16 v) { __asm__ volatile ("outw %0,%1" :: "a"(v), "Nd"(p)); }
@@ -29,11 +37,21 @@ static void serial_init(void) {
     outb(COM1 + 1, 0); outb(COM1 + 3, 0x80); outb(COM1, 1); outb(COM1 + 1, 0);   /* 115200 baud */
     outb(COM1 + 3, 0x03); outb(COM1 + 2, 0xC7); outb(COM1 + 4, 0x03);            /* 8N1, FIFOs, DTR and RTS */
 }
-static void serial_putc(char c) { for (int i = 0; i < 100000 && !(inb(COM1 + 5) & 0x20); i++) { } outb(COM1, (u8)c); }
+/* Every serial byte also goes into boot_log until it is full: the desktop's Console shows it. Interrupts are off around the
+   append, so a line printed from an IRQ cannot interleave with the length kmain is bumping. */
+char boot_log[BOOT_LOG_SIZE];
+u32 boot_log_len;
+static void log_putc(char c) {
+    u64 f;
+    __asm__ volatile ("pushfq\n popq %0\n cli" : "=r"(f) :: "memory");
+    if (boot_log_len < sizeof boot_log) boot_log[boot_log_len++] = c;
+    __asm__ volatile ("pushq %0\n popfq" :: "r"(f) : "memory", "cc");
+}
+static void serial_putc(char c) { for (int i = 0; i < 100000 && !(inb(COM1 + 5) & 0x20); i++) { } outb(COM1, (u8)c); log_putc(c); }
 
 /* the screen: a text cursor over a 32-bit framebuffer, 8x16 cells drawn at twice their size */
 static u8 glyphs[256 * 16];
-static volatile u32 *fb; static u32 fb_w, fb_h; static int cx, cy;
+volatile u32 *fb; u32 fb_w, fb_h; static int cx, cy;
 #define BLUE 0x003B6EA5u
 #define INK  0x00FFFFFFu
 static void fb_putc(char c) {
@@ -51,9 +69,9 @@ static void khex(u64 v) { kputs("0x"); for (int i = 60; i >= 0; i -= 4) { if (i 
 static void kdec(u64 v) { char t[21]; int k = 0; do t[k++] = (char)('0' + v % 10); while (v /= 10); while (k) kputc(t[--k]); }
 
 /* serial only: the interrupt lines, printed from the handlers too */
-static void ser_puts(const char *s) { while (*s) serial_putc(*s++); }
+void ser_puts(const char *s) { while (*s) serial_putc(*s++); }
 static void ser_hex(u64 v, int digits) { ser_puts("0x"); for (int i = (digits - 1) * 4; i >= 0; i -= 4) serial_putc("0123456789abcdef"[(v >> i) & 15]); }
-static void ser_dec(u64 v) { char t[21]; int k = 0; do t[k++] = (char)('0' + v % 10); while (v /= 10); while (k) serial_putc(t[--k]); }
+void ser_dec(u64 v) { char t[21]; int k = 0; do t[k++] = (char)('0' + v % 10); while (v /= 10); while (k) serial_putc(t[--k]); }
 
 static void font_dump(void) {   /* plane 2 of VGA memory holds the text-mode font: read it, then put the registers back */
     u8 s2, s4, g4, g5, g6;
@@ -141,11 +159,15 @@ static u64 frame_alloc(u32 n) {
 static void frame_release(u64 addr) { frame_mark((u32)((addr - frame_base) / FRAME), 1); }
 
 /* kmalloc and kfree: bumped out of a 4 MiB arena of frames. A freed block goes on a list and is reused for the first request
-   that fits. No splitting or merging, so it stays small. Each block has a 16-byte header that holds its size. */
+   that fits. No splitting or merging, so it stays small. Each block has a 16-byte header that holds its size.
+   heap_mark and heap_release (14.2.0) are the Pi's bump-heap pair, which arch/arm64/text.c rolls back after every glyph:
+   while a mark is out, kmalloc only bumps, so a release that rewinds to the mark gets back everything taken since, and
+   the freed blocks above the mark leave the list with it. */
 #define HEAP_FRAMES 1024
 typedef struct blk { u64 size; struct blk *next; } blk;
 static u8 *heap_next, *heap_end;
 static blk *heap_free;
+static int heap_marks;   /* marks not yet released */
 
 static int heap_init(void) {
     u64 a = frame_alloc(HEAP_FRAMES);
@@ -154,10 +176,10 @@ static int heap_init(void) {
     heap_end = heap_next + HEAP_FRAMES * FRAME;
     return 1;
 }
-void *kmalloc(u64 n) {
-    n = (n + 15) & ~15ull;
+void *kmalloc(u32 size) {
+    u64 n = ((u64)size + 15) & ~15ull;
     if (!n) n = 16;
-    for (blk **pp = &heap_free; *pp; pp = &(*pp)->next)
+    if (!heap_marks) for (blk **pp = &heap_free; *pp; pp = &(*pp)->next)
         if ((*pp)->size >= n) { blk *b = *pp; *pp = b->next; return b + 1; }
     if ((u64)(heap_end - heap_next) < sizeof(blk) + n) return 0;
     blk *b = (blk *)heap_next;
@@ -170,6 +192,13 @@ void kfree(void *p) {
     blk *b = (blk *)p - 1;
     b->next = heap_free;
     heap_free = b;
+}
+unsigned long heap_mark(void) { heap_marks++; return (unsigned long)heap_next; }
+void heap_release(unsigned long mark) {
+    for (blk **pp = &heap_free; *pp; )
+        if ((u64)*pp >= mark) *pp = (*pp)->next; else pp = &(*pp)->next;
+    heap_next = (u8 *)mark;
+    if (heap_marks) heap_marks--;
 }
 
 /* the self-test: one frame comes back from the bitmap; a block is written, freed, and the same block comes back */
@@ -195,6 +224,14 @@ static int mem_selftest(void) {
     c[4999] = 0x7E;
     ok &= c[4999] == 0x7E;
     kfree((void *)b); kfree((void *)c);
+    unsigned long m = heap_mark();   /* 14.2.0: under a mark kmalloc bumps past the free blocks, and the release takes it all back */
+    u8 *d = kmalloc(6000), *e = kmalloc(16);
+    ok &= d && e > d;
+    kfree(e);
+    heap_release(m);
+    for (blk *f = heap_free; f; f = f->next) ok &= (unsigned long)f < m;
+    ok &= kmalloc(6000) == d;
+    kfree(d);
     return ok;
 }
 
@@ -300,13 +337,20 @@ static u8 pic_isr_slave(void) { outb(0xA0, 0x0B); return inb(0xA0); }
 
 static void mouse_tick(void);   /* the mouse section, below */
 static void mouse_byte(u8 b);
+static int text_mode;             /* `text` on the command line: the slice 1 to 3 screen, no desktop */
+static volatile u8 keyq[64];      /* scancodes for the desktop, from IRQ1; the loop at the end of kmain takes them */
+static volatile u32 keyq_head, keyq_tail;
 
 /* called from irq_common with the vector in edi */
 void irq_dispatch(u32 vec) {
     if (vec == 39 && !(pic_isr() & 0x80)) return;   /* a spurious IRQ7 gets no EOI */
     if (vec == 47 && !(pic_isr_slave() & 0x80)) { outb(0x20, 0x20); return; }   /* spurious IRQ15: the master only */
     if (vec == 32) { ticks++; mouse_tick(); }
-    else if (vec == 33) { u8 sc = inb(0x60); ser_puts("JT64 key "); ser_hex(sc, 2); ser_puts("\n"); }
+    else if (vec == 33) {
+        u8 sc = inb(0x60);
+        ser_puts("JT64 key "); ser_hex(sc, 2); ser_puts("\n");
+        if (!text_mode && keyq_head - keyq_tail < sizeof keyq) keyq[keyq_head++ % sizeof keyq] = sc;   /* full: the key is dropped */
+    }
     else if (vec == 44) mouse_byte(inb(0x60));
     if (vec >= 40) outb(0xA0, 0x20);   /* IRQ8 to 15 also need an end of interrupt on the slave */
     outb(0x20, 0x20);   /* end of interrupt to the master PIC */
@@ -328,7 +372,8 @@ static void pit_100hz(void) {
 /* ---- slice 3: the PS/2 mouse on IRQ12 ---- */
 
 #define CURSOR 8
-static int mouse_x, mouse_y, mouse_dirty, mouse_n;
+static int mouse_x, mouse_y, mouse_dirty, mouse_n, mouse_ok;
+static volatile int ptr_moved;    /* the desktop: the arrow needs drawing at mouse_x, mouse_y */
 static u64 mouse_last;            /* tick of the last "JT64 mouse" line; starts far back so the first move prints at once */
 static u8 mouse_pkt[3];
 static u32 under[CURSOR * CURSOR];   /* the pixels the cursor covers, put back when it moves */
@@ -392,9 +437,10 @@ static void mouse_byte(u8 b) {
     int nx = clampi(mouse_x + dx, 0, (int)fb_w - 1);
     int ny = clampi(mouse_y - dy, 0, (int)fb_h - 1);   /* the packet's y grows upward, the screen's downward */
     if (nx == mouse_x && ny == mouse_y) return;
-    cursor_put(mouse_x, mouse_y, 0);
+    if (text_mode) cursor_put(mouse_x, mouse_y, 0);
     mouse_x = nx; mouse_y = ny;
-    cursor_put(mouse_x, mouse_y, 1);
+    if (text_mode) cursor_put(mouse_x, mouse_y, 1);
+    else ptr_moved = 1;   /* the desktop's arrow is drawn by the loop in kmain, not here */
     mouse_dirty = 1;
 }
 
@@ -413,7 +459,8 @@ static void mouse_start(int screen) {
     if (!ok) { ser_puts("JT64 mouse none\n"); return; }
     mouse_x = (int)(fb_w / 2); mouse_y = (int)(fb_h / 2);
     mouse_last = (u64)-10;
-    cursor_put(mouse_x, mouse_y, 1);
+    mouse_ok = 1;
+    if (text_mode) cursor_put(mouse_x, mouse_y, 1);
     outb(0xA1, inb(0xA1) & ~0x10);   /* unmask IRQ12 (the cascade IRQ2 is open from pic_init) */
     ser_puts("JT64 mouse ready\n");
 }
@@ -686,8 +733,57 @@ static i64 run(const char *name, u64 as, u64 entry) {
     return r;
 }
 
+/* is w a word of the multiboot command line? (flags bit 2: the line's address at offset 16; QEMU puts the kernel's own path
+   first, then -append's words) */
+static int cmdline_has(u32 info, const char *w) {
+    if (!(rd32(info) & (1u << 2))) return 0;
+    for (const char *s = (const char *)(u64)rd32(info + 16); *s; ) {
+        while (*s == ' ') s++;
+        const char *a = s, *b = w;
+        while (*a && *a != ' ' && *a == *b) { a++; b++; }
+        if (!*b && (!*a || *a == ' ')) return 1;
+        while (*s && *s != ' ') s++;
+    }
+    return 0;
+}
+
+/* SSE for arch/arm64/text.c and drivers/ttf.c, the two files built with floating point (the Makefile's FPFLAGS): CR0.EM off
+   and MP on, CR4.OSFXSR and OSXMMEXCPT on. Everything else is built integer only, so no interrupt handler touches an XMM
+   register and none needs saving. */
+static void sse_on(void) {
+    u64 cr0 = rdcr0(), cr4 = rdcr4();
+    cr0 = (cr0 & ~(1ull << 2)) | 1ull << 1;
+    cr4 |= 1ull << 9 | 1ull << 10;
+    __asm__ volatile ("mov %0,%%cr0\n mov %1,%%cr4" :: "r"(cr0), "r"(cr4));
+}
+
+/* The desktop: painted once, then the loop draws what the interrupts recorded, keys first. The check and the hlt run with
+   interrupts off until sti, whose one-instruction shadow means no IRQ lands between them and sleeps through a key or a move. */
+static void desk_loop(void) {
+    sse_on();
+    desk_paint(mouse_x, mouse_y, mouse_ok);
+    for (;;) {
+        __asm__ volatile ("cli" ::: "memory");
+        if (keyq_head != keyq_tail) {
+            u8 sc = keyq[keyq_tail++ % sizeof keyq];
+            __asm__ volatile ("sti" ::: "memory");
+            desk_scancode(sc);
+            continue;
+        }
+        if (ptr_moved && mouse_ok) {
+            int x = mouse_x, y = mouse_y;
+            ptr_moved = 0;
+            __asm__ volatile ("sti" ::: "memory");
+            desk_pointer(x, y);
+            continue;
+        }
+        __asm__ volatile ("sti\n hlt" ::: "memory");
+    }
+}
+
 void kmain(u32 magic, u32 info) {
     serial_init();
+    text_mode = cmdline_has(info, "text");
     font_dump();
     int screen = screen_init();
     kputs("JT64 M0 Joshua Tree, x86-64\n");
@@ -736,5 +832,6 @@ void kmain(u32 magic, u32 info) {
     u64 t2 = ticks;
     while (ticks < t2 + 5) __asm__ volatile ("hlt");
     ser_puts("JT64 timer still ticking\n");
+    if (screen && !text_mode) desk_loop();
     for (;;) __asm__ volatile ("hlt");
 }

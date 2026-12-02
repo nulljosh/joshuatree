@@ -5,7 +5,8 @@
 between 200 and 256 (QEMU's map gives 255), then "JT64 heap ok" after the frame and kmalloc self-test, and "JT64 mouse
 ready" once the mouse streams on IRQ12. Then QMP input-send-event moves the pointer 20 right and 10 down (rel events). The
 log must give "JT64 mouse 532 y" with y moved off 384, and a screendump must show the white square at that spot and the
-old spot back to blue. Ten more right moves must clamp x to 1023, the last column of the 1024-wide screen.
+old spot back to blue. Ten more right moves must clamp x to 1023, the last column of the 1024-wide screen. 14.2.0: booted
+with -append text, the slice 1 to 3 screen whose square cursor the mouse IRQ draws (the desktop has its own arrow).
 
 Discriminating: the memory number is whatever the map says, so it must fall in the band for 256 MiB; the mouse line has to
 follow the injected moves, and the clamp to 1023 can only come from the clamp in the code. Skips (exit 0) without clang,
@@ -28,7 +29,7 @@ if r.returncode: print(r.stdout[-1500:], r.stderr[-1500:]); print("FAIL: arch/x8
 img = os.path.join(arch, "kernel64.bin")
 
 log, sock_path = os.path.join(tmp, "serial"), os.path.join(tmp, "qmp")
-q = subprocess.Popen(["qemu-system-x86_64", "-kernel", img, "-vga", "std", "-display", "none", "-no-reboot", "-m", "256",
+q = subprocess.Popen(["qemu-system-x86_64", "-kernel", img, "-append", "text", "-vga", "std", "-display", "none", "-no-reboot", "-m", "256",
                       "-serial", "file:" + log, "-qmp", "unix:%s,server,nowait" % sock_path],
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 def serial():
