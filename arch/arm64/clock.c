@@ -10,7 +10,11 @@
 #endif
 unsigned ticks(void);
 void kputs(const char *s);
+#ifdef SHOT_UTC
+static unsigned long clock_utc0 = SHOT_UTC;   /* 14.2.1: tools/gen/readme-shots.py's build only: the clock starts set, so the README shot's menu bar reads 9:41 AM, not --:-- */
+#else
 static unsigned long clock_utc0;
+#endif
 static unsigned clock_tick0;
 unsigned long net_clock_floor(void) { return BUILD_UTC; }
 unsigned long net_clock_utc(void) {
@@ -63,6 +67,9 @@ int http_date_past(const char *d, unsigned n) {
     return t < (now ? now : BUILD_UTC);
 }
 void net_clock_sync(void) {
+#ifdef SHOT_UTC
+    return;   /* the shot's clock stays where SHOT_UTC set it */
+#endif
     if (!net_get_gateway()) return;
     static const char req[] = "HEAD / HTTP/1.0\r\nHost: www.google.com\r\nConnection: close\r\n\r\n";
     static char rep[4096];

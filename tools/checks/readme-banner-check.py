@@ -24,6 +24,12 @@ elif not os.path.exists(shot): fails.append("docs/brand/readme-desktop.png is mi
 else:
     sh = Image.open(shot)
     if sh.size != (800, 600) or sh.mode != "RGBA" or sh.getpixel((0, 0))[3] != 0: fails.append("readme-desktop.png is not 800 x 600 with transparent corners")
+    else:
+        # 14.2.1: the menu bar clock shows a time. The 13.27.8 shot read "--:--": dashes and a colon ink at most four
+        # rows of any column at the clock's right end, while "AM" has strokes eight or more tall.
+        px = sh.convert("RGB").load()
+        tall = max(sum(1 for y in range(3, 26) if sum(px[x, y]) < 300) for x in range(760, 788))
+        if tall < 6: fails.append("the README shot's menu bar clock reads --:--, not a time; rerun tools/gen/readme-shots.py (it sets the clock with SHOT_UTC)")
 p = os.path.join(ROOT, "docs/brand/readme-banner.png")
 if not os.path.exists(p): fails.append("docs/brand/readme-banner.png is missing")
 else:
