@@ -15,7 +15,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 ARCH = os.path.join(ROOT, "arch", "arm64")
 OUT = os.path.join(ROOT, "docs", "brand", "readme-desktop.png")
 W, H, R = 800, 600, 14
-SHOT_UTC = 1796146860   # 14.2.1: 9:41 AM in Vancouver, 1 December 2026. The 13.27.8 shot read --:-- because it was taken before the network set the clock
+SHOT_UTC = 1796143260   # 14.2.1: 9:41 AM in Vancouver (UTC-7 all year), 1 December 2026. The 13.27.8 shot read --:-- because it was taken before the network set the clock
 ICON = max(16, min(H * 7 // 100, (min(740, W - 40) - 2 * 10 - 11 * 6) // 12))
 DX0, DY0 = (W - (12 * ICON + 11 * 6 + 2 * 10)) // 2, H - ICON - 2 * 10 - 24
 def slot(i): return DX0 + 10 + i * (ICON + 6) + ICON // 2, DY0 + 10 + ICON // 2
