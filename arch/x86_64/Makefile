@@ -1,6 +1,7 @@
 # x86-64 port, slice 1. Separate from the i386 and ARM64 builds: nothing in those changes.
 #   make -C arch/x86_64        kernel64.bin, a flat multiboot image for `qemu-system-x86_64 -kernel`
 #   make -C arch/x86_64 run    boots it headless and prints the serial port
+#   make -C arch/x86_64 efi    BOOTX64.EFI (15.0.0): the UEFI loader carrying kernel64.bin, for EFI/BOOT/ on a FAT ESP
 # 14.2.0, the desktop (desk.c): the painters the i386 and Pi desktops share and the Pi's wallpaper and text engine, built
 # again here from the same files under ROOT. A check that builds a copy of this folder elsewhere passes ROOT=<the repo>.
 CC = clang
@@ -14,10 +15,13 @@ CFLAGS = $(BASE) -mgeneral-regs-only
 FPFLAGS = $(BASE) -fno-math-errno -fno-builtin -Wno-unused-parameter
 SHARED = -I$(ROOT)/kernel -I$(ROOT)/drivers -I$(ROOT)/lib
 OBJ = boot.o main.o desk.o gui_paint.o dock_geom.o png.o inflate.o wall.o text.o ttf.o libc.o
+# efi.c is a PE32+ EFI application: COFF from the same clang, linked by lld-link (CI's lld package; locally any lld-link)
+LLD_LINK ?= lld-link
+EFIFLAGS = -target x86_64-unknown-windows -ffreestanding -fno-builtin -fno-strict-aliasing -fshort-wchar -mno-stack-arg-probe -fno-stack-protector -O2 -Wall -Wextra -Werror
 all: kernel64.bin
 boot.o: boot.S
 	$(CC) -target x86_64-unknown-none -c $< -o $@
-main.o: main.c desk.h $(ROOT)/kernel/kheap.h
+main.o: main.c desk.h handoff.h $(ROOT)/kernel/kheap.h
 	$(CC) $(CFLAGS) $(SHARED) -c $< -o $@
 desk.o: desk.c desk.h $(ROOT)/kernel/gui_paint.h $(ROOT)/kernel/dock_geom.h $(ROOT)/kernel/icon_art.h $(ROOT)/kernel/boot_mark.h
 	$(CC) $(CFLAGS) $(SHARED) -c $< -o $@
@@ -39,8 +43,13 @@ libc.o: $(ROOT)/arch/arm64/libc.c
 	$(CC) $(CFLAGS) -fno-builtin -c $< -o $@
 kernel64.bin: $(OBJ) linker.ld
 	$(LD) -m elf_x86_64 -T linker.ld --oformat binary -o $@ $(OBJ)
+efi.obj: efi.c handoff.h kernel64.bin
+	$(CC) $(EFIFLAGS) -c $< -o $@
+BOOTX64.EFI: efi.obj
+	$(LLD_LINK) /subsystem:efi_application /entry:efi_main /nodefaultlib /out:$@ efi.obj
+efi: BOOTX64.EFI
 run: kernel64.bin
 	qemu-system-x86_64 -kernel kernel64.bin -vga std -display none -serial stdio -no-reboot
 clean:
-	rm -f *.o kernel64.bin
-.PHONY: all run clean
+	rm -f *.o *.obj kernel64.bin BOOTX64.EFI
+.PHONY: all run clean efi
