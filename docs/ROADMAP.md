@@ -512,39 +512,13 @@ One line per major version. Each point release is in the GitHub releases and `gi
 - **14.0, Graphics (2026-11-30)**: the Pi's V3D GPU draws the screen with `gpu present on`, falling back to the CPU on any error; `gpu test` checks every step on the Pi itself. Shipped at Joshua's call before a board run: proven against a fake V3D and in CI.
 - **15.0, A 64-bit PC (2026-12-02)**: the x86-64 kernel boots through UEFI firmware (OVMF) to the desktop in `qemu-system-x86_64`, on a GOP framebuffer; `x86_64-uefi-check.py` proves it. A real PC from USB is a 15.x step.
 
-## Loop handoff
+## Open from board night (2026-11-15)
 
-Updated 2026-11-28. The loop's working notes live in `~/.claude/loops/joshuatree.md` on Joshua's Mac; this is the public summary.
+Loop state and its restart prompt live in `docs/LOOP-HANDOFF.md`.
 
-**What the loop is.** One task, one branch, one PR, merged the moment CI is green. Every code PR bumps `VERSION` and adds a line to the Shipped log. The repo requires branches to be up to date, so PRs merge one at a time, the next rebased on main.
-
-**Still open from board night (2026-11-15).**
 1. Plain-HTTP downloads stop after the first segment on the board: a 2.1 MB MP3 said "reply cut short, 800 of 2100300 bytes". Reproduce in QEMU against a 2 MB file served from the host, then fix the receive path.
 2. A 20 second freeze on the board, cause unknown; and the arrow vanished after a menu bar clock click (fixed blind in 13.9.3, TESTING.md 36 confirms).
 3. Paddle, second /mobbin pass (Atari Recharged, Pongfinity, Pong Quest): a title screen with Easy, Normal and Hard; two players on one keyboard (w and s against the arrows); a win screen; special shots last.
 4. A Joshua Tree board: a Compute Module 5 carrier designed in KiCad, with a 3D render like a real board's.
 5. A verbose always-on self-test screen on the Pi, a boot mode for the bench.
 6. Board 1's Blender mockup to A+ (scripts on `pi/wall-anime` in `docs/hardware/board1/`): labels clear of parts, real port shapes, the mark on the silkscreen.
-
-**Where things stand (2026-11-29, night).** 13.28.0: a classic Bluetooth keyboard stays paired (dialled at boot, accepted when it calls, an impostor refused; `arm64-btclassic-check.py` boots 6 to 8), and `gpu bench` times a frame's present by the CPU and the V3D, whose board numbers pick v14's next slice (`arm64-gpu-check.py`). Before that, 2026-11-28: 13.27.7 makes the PC (and so the web demo) match the Pi: Weather on the Pi's blue sky and yellow sun (`ring3weather-check.py`), a blue Files icon of a folder with a burrow door in place of the Finder-like face, and more colour in every painted icon (`iconart`, `iconlight`, `calicon`). The landing shots read a canned forecast (`tools/checks/wxfixture.py`), so the hero no longer says "Request failed", and the footer loses its repeated links. Next: corner-drag resize on the PC, which only snaps today, and one source per app for both kernels. 13.27.6 lets CI sign the Pi's updates: the release job signs each `kernel8.img` with its own key (`tools/release-sign.sh`), which the kernel trusts for the OS image only, never for an app, so a Pi updates with no step on the Mac once Joshua runs `tools/release-key.sh` (check: `appsig-fuzz-check.sh`, `arm64-update-check.py`). 13.27.4 and 13.27.5 are the Joshua Tree Book (`landing/book/`, with its PDF) and a fast lane for book-only PRs. 13.27.3 gets `update` working again on the Pi: 13.27.0's painted art took `kernel8.img` to 4.33 MB, over the 3.9 MiB a Pi can fetch, so the 13.27.x releases shipped without a Pi kernel. The wallpaper and splash now ship deflated (3.89 MB), and `arm64-image-size-check.py` fails any PR that goes over. It also tidies the repo (the root's loose SVGs into `docs/`, unused leftovers gone) and puts the brand kit on the new look, with iPhone wallpapers in `docs/brand/wallpaper/`. 13.27.2 takes Samantha out of the landing's web demo: it boots the desktop, and `?samantha` opts back in. 13.27.1 and 13.27.0 are the new look: Surenix-style painted dock icons and a soft dusk wallpaper. 13.26.0 brings age encryption to the Pi, 13.25.0 real ACPI power off on the PC and Mail sign-in from its window, 13.24.0 auto lock. Older releases: the Shipped section and each release's notes.
-
-**Waiting on Joshua.** Once, on the Mac: `tools/release-key.sh` (sets the `JT_RELEASE_KEY` secret, writes `arch/arm64/release_key.h`), then commit that header or paste its `RELEASE_KEY` line to Claude. The first release built with it still needs `tools/update-sign.sh`, since Pis trust CI's key only once they run it; every release after signs itself. The board pass (`docs/TESTING.md`), with the newest card flashed when it is in. The physical halves of 9.0 and 10.0 (a stranger builds a Nimbus from the guide; a month as Joshua's only computer), the GPU and the camera stay open as board work.
-
-**Next, in order.**
-1. Whatever the board shows broken (`docs/TESTING.md`), `update` first now that the image fits.
-2. Corner-drag resize on the PC and web demo (the Pi has it; the PC only snaps), then one source per app for both kernels (Weather and Stocks first).
-3. Split the biggest files: `landing/v86/embed.js` (2,574 lines), then `user/samantha.c`, `arch/arm64/ask.c`, `main.c` and `browser.c`.
-4. The GPU present slice (`gpu_blit` behind `fb_copy`, `gpu present on|off`, `gpu bench`), then 14.0.
-
-Restart prompt:
-
-```
-/loop Joshua Tree to 14.0: (1) whatever the board pass in docs/TESTING.md shows broken, update first; (2) the Burrow icon redrawn; (3) split the biggest files, embed.js first; (4) the GPU present slice (gpu_blit, gpu present on|off, gpu bench, host test); then 14.0. One PR at a time, merge on green CI. Very short replies.
-```
-
-Rules kept:
-- No bare `git stash` (shared across worktrees).
-- Generated files (VERSION, landing/*) take main's side in a merge and are regenerated.
-- No keys on the public card. Flash only the dev card, and only when Joshua says it is in.
-- Every X.0.0 ships a refreshed logo and UI.
-- No number in landing or ad copy without a source (the $35 Pi price was wrong).

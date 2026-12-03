@@ -42,7 +42,10 @@ Read this section before touching `arch/arm64/`.
 - The SD card drops off the Mac for a second or two. Flash with a loop that waits for the card, then mounts and writes in one step.
 - New arm64 checks must be wired into `tools/checks/ci-suite.sh`.
 ## Loop
-- Where the loop stands and its restart prompt: `docs/LOOP-HANDOFF.md`. Resume state: the Loop handoff section of `docs/ROADMAP.md`. What keeps going wrong: the Lessons section of `docs/ARCHITECTURE.md`.
-- PRs open as drafts (`gh pr create --draft`). Run targeted checks, `gh pr ready` before the first push, then merge on green CI, one PR at a time (the repo requires up-to-date branches).
+- Where the loop stands and its restart prompt: `docs/LOOP-HANDOFF.md`. What keeps going wrong: the Lessons section of `docs/ARCHITECTURE.md`.
+- PRs open as drafts (`gh pr create --draft`). Run targeted checks, `gh pr ready` before the first push, then merge on green CI. Branches need not be up to date (turned off 2026-12-03), so PRs can merge back to back.
 - On a conflict in a generated file (`VERSION`, `landing/index.html`, `landing/version.txt`, generated blocks in `docs/ARCHITECTURE.md`), take main's side, then regenerate.
 - Never resolve a Makefile conflict by taking one side blindly. Never push conflict markers.
+- No bare `git stash`: it is shared across worktrees.
+- Every X.0.0 ships a refreshed logo and UI, and a new book edition (`python3 tools/gen/gen-book.py`; its `--check` fails until it is rebuilt).
+- No number in landing or ad copy without a source (the $35 Pi price was wrong).
