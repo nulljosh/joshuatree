@@ -3,7 +3,7 @@
 <p align="center">An operating system written from the boot code up: its own kernel, desktop and 38 apps, with no libc.<br>It runs on a Raspberry Pi 4, a 64-bit PC or in your browser. Free and open source.</p>
 
 <p align="center">
-  <img src="docs/brand/readme-desktop.png" width="100%" alt="The Joshua Tree desktop on a Raspberry Pi, on its park painting">
+  <img src="docs/brand/readme-desktop.png" width="100%" alt="The Joshua Tree desktop on a Raspberry Pi, on its Dunes wallpaper">
 </p>
 
 <p align="center">
