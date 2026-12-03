@@ -29,6 +29,8 @@ static inline void outw(u16 p, u16 v){ __asm__ volatile("outw %0,%1"::"a"(v),"Nd
 #define STATUS_ERR 0x01
 #define STATUS_DRQ 0x08
 #define STATUS_BSY 0x80
+#define ATA_ALTSTATUS   0x3F6
+#define ERROR_ABRT 0x04
 
 /* 14.2.1: BSY first. Every wait polls the status port, the only clock this driver has with interrupts off (vfs.c's
    entry points run under irq_save). Until now one wait, `!BSY && DRQ` for at most 100000 polls, served three jobs:
@@ -44,10 +46,19 @@ static int wait_not_busy(void) {   /* 1 once BSY is clear; 0xFF is a floating bu
     for (int i = 0; i < ATA_POLLS; i++) { u8 s = inb(ATA_STATUS); if (s == 0xFF) return 0; if (!(s & STATUS_BSY)) return 1; }
     return 0;
 }
+/* 15.0.2: a real drive may not raise BSY for a new command at once. Wait the ATA 400 ns (four alternate status
+   reads) after each command, and wait for DRQ or ERR, not just one read after BSY clears. QEMU sets BSY at once. */
+static void delay400(void) { for (int i = 0; i < 4; i++) (void)inb(ATA_ALTSTATUS); }
 static int wait_ready(void) {      /* 1 when the command finished without error and wants its data */
-    if (!wait_not_busy()) return 0;
-    u8 s = inb(ATA_STATUS);
-    return !(s & STATUS_ERR) && (s & STATUS_DRQ);
+    delay400();
+    for (int i = 0; i < ATA_POLLS; i++) {
+        u8 s = inb(ATA_STATUS);
+        if (s == 0xFF) return 0;
+        if (s & STATUS_BSY) continue;
+        if (s & STATUS_ERR) return 0;
+        if (s & STATUS_DRQ) return 1;
+    }
+    return 0;
 }
 
 static void select_lba(unsigned int lba) {
@@ -77,7 +88,10 @@ int ata_write_sector(unsigned int lba, const void *buf) {
     for (int i = 0; i < 256; i++) outw(ATA_DATA, p[i]);
     if (!wait_not_busy()) return 0;   /* the sector is taken */
     outb(ATA_COMMAND, 0xE7); /* CACHE FLUSH, so QEMU actually persists it */
-    return wait_not_busy() && !(inb(ATA_STATUS) & STATUS_ERR);   /* it raises no DRQ: done is BSY clear */
+    delay400();
+    if (!wait_not_busy()) return 0;   /* it raises no DRQ: done is BSY clear */
+    if (!(inb(ATA_STATUS) & STATUS_ERR)) return 1;
+    return (inb(ATA_ERROR) & ERROR_ABRT) != 0;   /* a drive without CACHE FLUSH aborts it; the sector is still written */
 }
 
 /* v33 (0.33.0): ata's own functions already match struct blockdev_ops's
