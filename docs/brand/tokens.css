@@ -1,4 +1,4 @@
-/* Joshua Tree design tokens: the one place the colours, type scale, space ladder and radii are written down.
+/* Joshua Tree design tokens (15.0): the one place the colours, type scale, space ladder and radii are written down.
    docs/brand/index.html links this file; tools/gen/map.py reads the light colours out of it for docs/architecture.svg.
    The type and space numbers are the ones tools/gen/typetokens.py generates into landing/index.html (nine sizes,
    a 4 px grid, one space ladder); the desktop colours are the kernel's constants, named in docs/ARCHITECTURE.md. */
@@ -26,6 +26,22 @@
   --wallpaper: #3b6ea5;    /* the flat Blue wallpaper (8.9.0), and the park picture's sky */
   --night-floor: #201009;  /* NIGHT_FLOOR */
   --day-tint: #dddddd;     /* DAY_TINT */
+  /* NEXT, not shipped: the proposed cool palette (issue 1216: the warm paper and cream read sandy and faded).
+     White and cool greys, the same terracotta, and a few real colours from the walls and icons. Nothing reads these yet;
+     the landing, the kernel and the map keep the live tokens above until a PR moves them over in one go. */
+  --next-bg: #ffffff;       /* page */
+  --next-surface: #f5f6f8;  /* grouped background, a second page tone */
+  --next-rule: #e3e6ea;     /* hairline */
+  --next-sub: #5b6470;      /* secondary text, 5.9:1 on white */
+  --next-fg: #16191d;       /* ink, cool near-black */
+  --next-window: #f7f8fa;   /* window body, replaces the cream */
+  --next-tray: #eef3fa;     /* dock tray, glass white */
+  --next-tray-edge: #d5dae1;
+  --next-blue: #3b6ea5;     /* the Blue wall */
+  --next-green: #2f8f5b;
+  --next-gold: #e3a21a;
+  --next-red: #d9483b;
+  --next-bg-dark: #111317; --next-card-dark: #1a1d22; --next-rule-dark: #2b3038; --next-sub-dark: #9aa3ae; --next-fg-dark: #eef1f4;
   /* Type: Tree Sans, Text below 22 px and Display from 22 px up. */
   --sans: "Tree Sans", system-ui, -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif;
   --display: "Tree Sans Display", var(--sans);

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""The Joshua Tree type system, one source. Generates the token block in landing/index.html and docs/ARCHITECTURE.md, and with
+"""The Joshua Tree type system, one source. Generates the token block in landing/index.html and docs/ARCHITECTURE.md (docs/brand/tokens.css
+and the brand kit restate the same numbers; brand-tokens-check.py holds tokens.css to SIZES and SPACE here), and with
 --snap rewrites every font-size in the landing's CSS onto the scale (run once; tools/checks/type-grid-check.py keeps it so).
 
 The constraints, in order of authority:
@@ -52,6 +53,7 @@ def type_md():
     return f"""The face is **Tree Sans**, built by `tools/fonts/treesans/build.py` from Inter 4.1 (SIL OFL 1.1) and renamed as the licence asks.
 Two optical sizes: **Text** (opsz 14, open and generously fitted) below 22 px, **Display** (opsz 32, tighter) from 22 px up.
 Proportional by default, kerned, with tabular digits one feature away (`font-variant-numeric: tabular-nums`).
+The same scale, ladder and radii are the `--t`, `--lh`, `--tr`, `--s` and `--r` tokens in `docs/brand/tokens.css`, shown in the brand kit (`docs/brand/index.html`).
 
 ### Constraints
 

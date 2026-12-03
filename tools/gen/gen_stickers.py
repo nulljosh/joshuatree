@@ -8,7 +8,7 @@ upload docs/brand/tree.png, the painting on nothing, and the shop cuts around it
   prompt    rounded bar: the Terminal prompt, joshua@tree %, with a terracotta caret
   scratch   rounded square: the glyph and "A computer, from scratch."
 
-Run: python3 tools/gen/gen_stickers.py. The PNGs beside them are rendered from these SVGs at 1200 px."""
+Run: python3 tools/gen/gen_stickers.py. The PNGs beside them are rendered from these SVGs at 1800 px (a headless WebKit snapshot)."""
 import base64, os
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
@@ -45,7 +45,7 @@ def park():
     r = S / 2
     return svg(S, S, f'<defs><clipPath id="c"><circle cx="{r}" cy="{r}" r="{r - 18}"/></clipPath></defs>'
                      f'<circle cx="{r}" cy="{r}" r="{r}" fill="#fff"/>'
-                     f'<g clip-path="url(#c)"><image href="{img}" x="-420" y="-60" width="{S * 16 / 9 + 120}" height="{S + 60}" preserveAspectRatio="xMidYMax slice" style="image-rendering:pixelated"/></g>'
+                     f'<g clip-path="url(#c)"><image href="{img}" x="-420" y="-60" width="{S * 16 / 9 + 120}" height="{S + 60}" preserveAspectRatio="xMidYMax slice"/></g>'
                      f'<text x="{r}" y="340" text-anchor="middle" font-family="Tree Sans Display" font-weight="700" font-size="128" letter-spacing="-4" fill="#fff">Joshua Tree</text>',
                fonts(DISPLAY, SEMI))
 
