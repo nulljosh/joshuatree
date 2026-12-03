@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Studio wallpaper (15.1.0) from our own Nimbus render: silver body and sweep, the real desktop on its screen, a quiet tree mark.
-Usage (PHONE=1 for the iPhone copy, 1290 x 2796): NOGRAIN=1 python3 tools/gen/gen_studio_art.py docs/hardware/nimbus-hero.jpg docs/brand/studies/tree-sticker.png art/wallpaper/studio.jpg"""
+Usage (PHONE=1 for the iPhone copy, 1290 x 2796; SCREEN=shot.webp puts a desktop shot on the display): NOGRAIN=1 python3 tools/gen/gen_studio_art.py docs/hardware/nimbus-hero.jpg docs/brand/studies/tree-sticker.png art/wallpaper/studio.jpg"""
 import sys, numpy as np
 from PIL import Image
 from scipy import ndimage as nd
@@ -13,6 +13,27 @@ lab, n = nd.label(dark); sizes = nd.sum(dark, lab, range(1, n + 1))
 ring = lab == (1 + int(np.argmax(sizes)))
 scr = nd.binary_fill_holes(ring)
 scr = nd.gaussian_filter(scr.astype(np.float32), 0.7)[..., None]
+# 15.1.0: the screen shows today's desktop (SCREEN=path, a 1920 x 1080 shot), not the October one baked into the render.
+# The display's four corners come from the bezel's inner edge; the shot is mapped onto them with a homography.
+inner = nd.binary_erosion(nd.binary_fill_holes(ring) & ~ring, iterations=2)
+if __import__("os").environ.get("SCREEN"):
+    yy, xx = np.nonzero(inner)
+    q = [(xx[np.argmin(xx + yy)], yy[np.argmin(xx + yy)]), (xx[np.argmax(xx - yy)], yy[np.argmax(xx - yy)]),
+         (xx[np.argmax(xx + yy)], yy[np.argmax(xx + yy)]), (xx[np.argmin(xx - yy)], yy[np.argmin(xx - yy)])]
+    shot = np.asarray(Image.open(__import__("os").environ["SCREEN"]).convert("RGB"), np.float32)
+    sh, sw = shot.shape[:2]
+    src = [(0, 0), (sw - 1, 0), (sw - 1, sh - 1), (0, sh - 1)]
+    A = []
+    for (X, Y), (u, v) in zip(q, src):           # image (X, Y) -> shot (u, v)
+        A += [[X, Y, 1, 0, 0, 0, -u * X, -u * Y, -u], [0, 0, 0, X, Y, 1, -v * X, -v * Y, -v]]
+    Hm = np.linalg.svd(np.float64(A))[2][-1].reshape(3, 3)
+    pts = np.stack([xx, yy, np.ones_like(xx)]).astype(np.float64)
+    uvw = Hm @ pts; u, v = uvw[0] / uvw[2], uvw[1] / uvw[2]
+    soft = nd.gaussian_filter(shot, (1.2, 1.2, 0))          # the shot is ~5x the screen's size: soften before sampling
+    col = np.stack([nd.map_coordinates(soft[..., c], [v, u], order=1, mode="nearest") for c in range(3)], -1)
+    t = np.clip(((xx - q[0][0]) / max(q[1][0] - q[0][0], 1) * -0.5 + (yy - q[0][1]) / max(q[3][1] - q[0][1], 1) * -0.5 + 0.55), 0, 1)
+    col = col * 0.93 + 255 * 0.07 * t[:, None]              # a soft sheen from the top left, as the render's glass
+    im[yy, xx] = col
 # silver: luma, a hair cool, the sweep a little darker than the body so the computer stands off it
 Ls = (L - 128) * 1.04 + 128
 sil = np.clip(np.stack([Ls * 0.975, Ls * 0.985, Ls * 1.0], -1), 0, 255)
