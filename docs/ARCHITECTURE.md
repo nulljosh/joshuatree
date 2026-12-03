@@ -1725,7 +1725,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 - `JT_KEEP_TMP=1` keeps it for debugging.
 - `tools/checks/tmp-paths-check.py` fails any new fixed `/tmp/jt-*` path.
 
-### The suite (416 checks)
+### The suite (417 checks)
 
 | What it proves | File | Mode |
 |---|---|---|
@@ -1772,7 +1772,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 | CI tooling packs ARM checks across the ARM shards only and rejects fixed test paths before builds (host only) | `tools/checks/ci-tooling-check.py` | once |
 | Dock slot constants agree with kernel.c (static drift guard) | `tools/checks/dockslots-check.py` | once |
 | Keyrate (13.24.0): the page `keyrate` serves is one offline file of about 42 KB, loading nothing by src, href, import, CSS url() or @import, fetch() or a Worker | `tools/checks/keyrate-offline-check.py` | once |
-| README opener (13.24.0, #1156; 14.2.1): the README opens on the landing h1 and one real desktop shot whose clock shows a time, with no screenshot wall and no banner | `tools/checks/readme-banner-check.py` | once |
+| README opener (13.24.0, #1156; 14.2.1; 15.0.1): the README opens on its name, Joshua Tree, and one real desktop shot whose clock shows a time, with no screenshot wall and no banner | `tools/checks/readme-banner-check.py` | once |
 | No check hard-codes a fixed temp path or socket, so two suites cannot corrupt each other (static, baseline only shrinks) | `tools/checks/tmp-paths-check.py` | once |
 | docs/ARCHITECTURE.md states only what the source says: icon shape and light, fonts, colours, dock and window numbers, caption timings (static) | `tools/checks/design-doc-check.py` | once |
 | every source file the progress graph counts has a row in docs/ARCHITECTURE.md (docs at 100 percent, 6.59.1) (static) | `tools/checks/doc-coverage-check.py` | once |
@@ -1958,6 +1958,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 | Boot splash draws the brand glyph, not the old crayon or stick tree | `tools/checks/bootmark-check.py` | once |
 | Boot splash draws the tree on stroke by stroke, never pops in whole, terracotta ground last | `tools/checks/bootanim-check.py` | once |
 | Landing eyebrow tracks roadmap Latest, H1 stays the brand line | `tools/checks/landing-headline-check.sh` | once |
+| Landing: Try it zooms into the OS in 2 to 3 s, then opens the demo full screen; reduced motion and Cmd-click skip it | `tools/checks/landing-zoom-check.mjs` | once |
 | Landing app wall: clips load early, sit over their stills and fade in only when playing (no flash on scroll) | `tools/checks/landing-clip-still-check.py` | once |
 | Idle tour still cycles all 8 real dock apps | `tools/checks/tourappcount-check.mjs` | once |
 | Idle tour autoplay fix is in place (tourArmed reset) | `tools/checks/idletour-arm-reset-check.mjs` | once |

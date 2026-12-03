@@ -6,7 +6,7 @@ Usage: tools/checks/landing-clip-still-check.py   (from anywhere)"""
 import os, sys
 html = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "landing", "index.html")).read()
 need = {
-    "the still behind each clip": "v.parentNode.style.backgroundImage = 'url(' + v.poster + ')'",
+    "the still behind each clip": "ps.backgroundImage = 'url(' + v.poster + ')'",
     "loading before it scrolls in": "rootMargin: '600px 0px'",
     "invisible until it plays": "video.clip.wait { opacity: 0; }",
     "shown on its first frame": "v.addEventListener('playing', function () { v.classList.remove('wait'); }",

@@ -492,14 +492,14 @@ p,li,.sub{text-wrap:pretty}
   .mark-tree { --src: url(mark-tree.svg); }
   .closing { color: var(--fg); font-size:var(--t17); line-height:var(--lh17); max-width: 52ch; text-align: center; margin: 0 auto; ;letter-spacing:var(--tr17)}
 
-  footer { text-align: center; padding: 48px 0 0; color: var(--sub); font-size:var(--t13); background: var(--bg);line-height:var(--lh13);letter-spacing:var(--tr13)}
-  footer .grain-zone { display: grid; grid-template-columns: 120px 1fr; align-items: start; gap: 48px; max-width: 1120px; margin: 0 auto; padding: 0 32px 64px; text-align: left; }
+  footer { text-align: center; padding: 120px 0 0; color: var(--sub); font-size:var(--t13); background: var(--bg);line-height:var(--lh13);letter-spacing:var(--tr13)}
+  footer .grain-zone { display: grid; grid-template-columns: 120px 1fr; align-items: start; gap: 48px; max-width: 1120px; margin: 0 auto; padding: 0 32px 96px; text-align: left; }
   footer .seal { margin: 6px 0 0; }
   .foot-story h2 { margin: 0 0 24px; color: var(--fg); font-size: clamp(36px, 5.2vw, 64px); line-height: 1.08; letter-spacing: -0.045em; }
   footer .closing-name { font-size:var(--t15); font-weight: 400; line-height:var(--lh15); text-align: left; color: var(--sub); ;letter-spacing:var(--tr15)}
   footer .closing { font-size:var(--t17); max-width: 60ch; margin: 0; text-align: left;line-height:var(--lh17);letter-spacing:var(--tr17)}
   footer .sheet-rule { max-width: 1120px; margin: 0 auto; padding: 14px 32px 40px; }
-  .foot-landscape { height: clamp(240px, 27vw, 460px); margin-top: 32px; background: url(nimbus-footer.webp) center / auto 84% no-repeat; pointer-events: none; }
+  .foot-landscape { height: clamp(240px, 27vw, 460px); margin-top: 96px; margin-bottom: 64px; background: url(nimbus-footer.webp) center / auto 84% no-repeat; pointer-events: none; }
   /* 4.16: Nimbus closes the page, cut out on the paper. A shader hatches its shadow in the accent and sends waves out from
      it. The plain cutout above stays as the fallback (no WebGL, or the shader would not compile). */
   .foot-landscape.live { background: none; }
@@ -540,12 +540,12 @@ p,li,.sub{text-wrap:pretty}
   .specs a { position: relative; }
 
   /* Footer directory: four columns like apple.com, two-by-two on phones. */
-  .foot-dir { display: grid; grid-template-columns: repeat(4, 1fr); gap: 28px 24px; max-width: 1120px; margin: 0 auto; padding: 0 32px 40px; text-align: left; }
+  .foot-dir { display: grid; grid-template-columns: repeat(4, 1fr); gap: 28px 24px; max-width: 1120px; margin: 0 auto; padding: 0 32px 56px; text-align: left; }
   .foot-col h3 { margin: 0 0 8px; font-size:var(--t13); font-weight: 600; color: var(--fg); letter-spacing: 0.02em;line-height:var(--lh13)}
   .foot-col ul { list-style: none; margin: 0; padding: 0; }
   .foot-col a { position: relative; display: inline-block; min-height: 44px; min-width: 44px; padding: 12px 0; color: var(--sub); text-decoration: none; font-size:var(--t15); line-height:var(--lh15); ;letter-spacing:var(--tr15)}
   .foot-col a:hover { color: var(--fg); text-decoration: underline; }
-  .foot-bar { max-width: 1056px; margin: 0 32px; padding: 24px 0 0; border-top: 1px solid var(--border); }
+  .foot-bar { max-width: 1056px; margin: 0 32px; padding: 32px 0 0; border-top: 1px solid var(--border); }
   @media (min-width: 1120px) { .foot-bar { margin-inline: auto; } }
   .foot-bar .foot-meta { margin: 0; }
   @media (max-width: 700px) { .foot-dir { grid-template-columns: repeat(2, 1fr); } }
@@ -660,6 +660,17 @@ p,li,.sub{text-wrap:pretty}
   .hero-card .hero-shot { position: absolute; inset: 0; z-index: -2; width: auto; max-width: none; margin: 0; }
   .hero-card .hero-shot img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 100%; border-radius: 0; box-shadow: none; }
   html.demo .hero-card { min-height: 0; padding-bottom: 96px; }
+  /* 15.0.1, Joshua: "Try it in your browser should zoom into the operating system". A click grows the hero's desktop
+     picture from the card to the whole window while it zooms toward the dock, then fades to the boot screen and
+     loads ?demo, which opens straight to full screen. 2.5 s in all; reduced motion skips it. */
+  #zoom-veil { position: fixed; z-index: 100; overflow: hidden; background: #000; pointer-events: none; }
+  #zoom-veil > img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 100%; transform-origin: 50% 86%; }
+  #zoom-veil .zoom-boot { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: #000; opacity: 0; }
+  #zoom-veil .zoom-boot img { width: 64px; height: 64px; }
+  #zoom-veil .zoom-boot span { color: #fff; font-size: var(--t13); line-height: var(--lh13); letter-spacing: 0.04em; opacity: 0.8; }
+  .hero-card.zooming > :not(.hero-shot) { opacity: 0; transform: translateY(-12px) scale(0.98); transition: opacity .45s ease, transform .45s ease; }
+  body.zooming .localnav { opacity: 0; transition: opacity .3s ease; }
+  body.zooming { overflow: hidden; }
 </style>
 </head>
 <body>
@@ -738,7 +749,7 @@ p,li,.sub{text-wrap:pretty}
       <h1>A computer, <em>from scratch.</em></h1>
       <p class="hero-sub">Free and open source. Runs on a Raspberry Pi, a PC, or right here.</p>
       <p class="hero-cta"><a class="boot-btn" href="?demo">Try it in your browser</a><a class="hero-ghost" href="https://github.com/nulljosh/joshuatree/releases/latest/download/joshuatree.iso">Download for PC</a></p>
-      <p class="eyebrow" data-latest="14.0: GPU graphics"><span class="prompt">joshua@tree %</span><a href="https://github.com/nulljosh/joshuatree/releases"><span id="kernel-version" class="kernel-version"></span></a></p>
+      <p class="eyebrow" data-latest="15.0: a 64-bit PC"><span class="prompt">joshua@tree %</span><a href="https://github.com/nulljosh/joshuatree/releases"><span id="kernel-version" class="kernel-version"></span></a></p>
     </div>
   </div>
 </header>
@@ -750,12 +761,16 @@ p,li,.sub{text-wrap:pretty}
   <p class="sub">Built from nothing but a screen and a keyboard.</p>
   <div class="wall-grid">
     <figure class="wall-item">
-      <video class="clip" src="clips/app-depths.mp4" poster="shots/app-depths.webp" muted loop playsinline preload="none" aria-label="Depths app showing a terracotta corridor in first person with a creature in the crosshair" width="984" height="462"></video>
-      <span class="wall-name" aria-hidden="true">Depths</span>
+      <video class="clip" src="clips/app-files.mp4" poster="shots/app-files.webp" muted loop playsinline preload="none" aria-label="Files app showing a folder of files" width="984" height="462"></video>
+      <span class="wall-name" aria-hidden="true">Files</span>
     </figure>
     <figure class="wall-item">
       <video class="clip" src="clips/app-notes.mp4" poster="shots/app-notes.webp" muted loop playsinline preload="none" aria-label="Notes app showing a short grocery list" width="984" height="462"></video>
       <span class="wall-name" aria-hidden="true">Notes</span>
+    </figure>
+    <figure class="wall-item">
+      <video class="clip" src="clips/app-terminal.mp4" poster="shots/app-terminal.webp" muted loop playsinline preload="none" aria-label="Terminal app after uptime, mem and ls" width="984" height="462"></video>
+      <span class="wall-name" aria-hidden="true">Terminal</span>
     </figure>
     <figure class="wall-item">
       <video class="clip" src="clips/app-calendar.mp4" poster="shots/app-calendar.webp" muted loop playsinline preload="none" aria-label="Calendar app showing a month view" width="984" height="462"></video>
@@ -766,64 +781,12 @@ p,li,.sub{text-wrap:pretty}
       <span class="wall-name" aria-hidden="true">Weather</span>
     </figure>
     <figure class="wall-item">
-      <video class="clip" src="clips/app-files.mp4" poster="shots/app-files.webp" muted loop playsinline preload="none" aria-label="Files app showing a folder of files" width="984" height="462"></video>
-      <span class="wall-name" aria-hidden="true">Files</span>
+      <video class="clip" src="clips/app-depths.mp4" poster="shots/app-depths.webp" muted loop playsinline preload="none" aria-label="Depths app showing a terracotta corridor in first person with a creature in the crosshair" width="984" height="462"></video>
+      <span class="wall-name" aria-hidden="true">Depths</span>
     </figure>
     <figure class="wall-item">
-      <video class="clip" src="clips/app-terminal.mp4" poster="shots/app-terminal.webp" muted loop playsinline preload="none" aria-label="Terminal app after uptime, mem and ls" width="984" height="462"></video>
-      <span class="wall-name" aria-hidden="true">Terminal</span>
-    </figure>
-    <figure class="wall-item">
-      <video class="clip" src="clips/app-stocks.mp4" poster="shots/app-stocks.webp" muted loop playsinline preload="none" aria-label="Stocks app showing live quotes and an intraday chart" width="984" height="462"></video>
+      <video class="clip" src="clips/app-stocks.mp4" poster="shots/app-stocks.webp" muted loop playsinline preload="none" aria-label="Stocks app showing a watchlist and a day chart for Amazon" width="984" height="462"></video>
       <span class="wall-name" aria-hidden="true">Stocks</span>
-    </figure>
-    <figure class="wall-item">
-      <video class="clip" src="clips/app-bookrank.mp4" poster="shots/app-bookrank.webp" muted loop playsinline preload="none" aria-label="Bookrank app showing a ranked list of books with the author and a short summary of the selected one" width="984" height="462"></video>
-      <span class="wall-name" aria-hidden="true">Bookrank</span>
-    </figure>
-    <figure class="wall-item">
-      <video class="clip" src="clips/app-tonchi.mp4" poster="shots/app-tonchi.webp" muted loop playsinline preload="none" aria-label="Patois app showing a Spanish word and four answers to pick from" width="984" height="462"></video>
-      <span class="wall-name" aria-hidden="true">Patois</span>
-    </figure>
-    <figure class="wall-item">
-      <video class="clip" src="clips/app-curbfind.mp4" poster="shots/app-curbfind.webp" muted loop playsinline preload="none" aria-label="Scrounge app showing local listings with prices and a deal score for the selected one" width="984" height="462"></video>
-      <span class="wall-name" aria-hidden="true">Scrounge</span>
-    </figure>
-    <figure class="wall-item">
-      <video class="clip" src="clips/app-epiphany.mp4" poster="shots/app-epiphany.webp" muted loop playsinline preload="none" aria-label="Epiphany app showing a watchlist, crypto and commodities, and a fear and greed gauge" width="984" height="462"></video>
-      <span class="wall-name" aria-hidden="true">Epiphany</span>
-    </figure>
-    <figure class="wall-item">
-      <video class="clip" src="clips/app-hamurapi.mp4" poster="shots/app-hamurapi.webp" muted loop playsinline preload="none" aria-label="Hamurapi app showing a drawn city of houses and villagers around a ziggurat, with a button to start a new game" width="984" height="462"></video>
-      <span class="wall-name" aria-hidden="true">Hamurapi</span>
-    </figure>
-    <figure class="wall-item">
-      <video class="clip" src="clips/app-windgate.mp4" poster="shots/app-windgate.webp" muted loop playsinline preload="none" aria-label="Airwell app showing a blue circle growing inside a ring, with four breathing presets and a countdown" width="984" height="462"></video>
-      <span class="wall-name" aria-hidden="true">Airwell</span>
-    </figure>
-    <figure class="wall-item">
-      <video class="clip" src="clips/app-panes.mp4" poster="shots/app-panes.webp" muted loop playsinline preload="none" aria-label="Panes app showing two shells side by side, with a rail of tabs on the left" width="984" height="462"></video>
-      <span class="wall-name" aria-hidden="true">Panes</span>
-    </figure>
-    <figure class="wall-item">
-      <video class="clip" src="clips/app-solitaire.mp4" poster="shots/app-solitaire.webp" muted loop playsinline preload="none" aria-label="Solitaire app showing seven columns of cards, the stock and four empty foundations" width="984" height="462"></video>
-      <span class="wall-name" aria-hidden="true">Solitaire</span>
-    </figure>
-    <figure class="wall-item">
-      <video class="clip" src="clips/app-bricks.mp4" poster="shots/app-bricks.webp" muted loop playsinline preload="none" aria-label="Bricks app showing six rows of clay-coloured bricks over a paddle and a ball" width="984" height="462"></video>
-      <span class="wall-name" aria-hidden="true">Bricks</span>
-    </figure>
-    <figure class="wall-item">
-      <video class="clip" src="clips/app-paddle.mp4" poster="shots/app-paddle.webp" muted loop playsinline preload="none" aria-label="Paddle app showing two paddles, a ball and the score" width="984" height="462"></video>
-      <span class="wall-name" aria-hidden="true">Paddle</span>
-    </figure>
-    <figure class="wall-item">
-      <video class="clip" src="clips/app-snake.mp4" poster="shots/app-snake.webp" muted loop playsinline preload="none" aria-label="Snake app showing a snake on a checked grid and an apple" width="984" height="462"></video>
-      <span class="wall-name" aria-hidden="true">Snake</span>
-    </figure>
-    <figure class="wall-item">
-      <video class="clip" src="clips/app-chess.mp4" poster="shots/app-chess.webp" muted loop playsinline preload="none" aria-label="Chess app showing the board at the start of a game" width="984" height="462"></video>
-      <span class="wall-name" aria-hidden="true">Chess</span>
     </figure>
   </div>
 </section>
@@ -852,12 +815,12 @@ p,li,.sub{text-wrap:pretty}
   <h2>On a real Raspberry Pi.</h2>
   <p class="sub">The same desktop, on a board you can hold.</p>
   <div class="tile-grid">
-    <div class="tile"><p><strong>Its own graphics chip.</strong> Joshua Tree wakes the Pi's GPU and hands it work by itself, with no driver from anyone else. It is the first step to a desktop the GPU draws.</p></div>
+    <div class="tile"><p><strong>Its own graphics chip.</strong> Joshua Tree wakes the Pi's GPU by itself, with no driver from anyone else. Type gpu present on and the GPU draws the desktop; on any error the CPU takes over.</p></div>
     <div class="tile"><p><strong>Updates over the air.</strong> Type update and it fetches the newest release, checks its signature and restarts into it. Your Wi-Fi and keys stay on the card.</p></div>
-    <div class="tile"><p><strong>Drive it from your Mac.</strong> Type bench once and your Mac can type, click and take a picture of the screen. Testing a board needs no second keyboard.</p></div>
+    <div class="tile"><p><strong>It checks itself.</strong> Type gpu test and the Pi proves its graphics chip step by step: bring-up, a clear, a fill and a copy. No second computer needed.</p></div>
     <div class="tile"><p><strong>Print and scan.</strong> Send a note to any AirPrint printer, or scan a page straight into Photos. It finds the printer on the network by itself.</p></div>
     <div class="tile"><p><strong>Wi-Fi, Bluetooth and sound.</strong> It joins your network, pairs mice, keyboards and headphones, and plays the music you own.</p></div>
-    <div class="tile"><p><strong>Next: a 64-bit PC.</strong> The same OS on the PC under your desk. Its 64-bit kernel already boots; the desktop comes next.</p></div>
+    <div class="tile"><p><strong>Now on a 64-bit PC.</strong> The same desktop boots on 64-bit PC firmware (UEFI), in an emulator for now. A real PC from a USB stick is next.</p></div>
   </div>
   <p class="sub" style="margin-top:16px"><a href="https://github.com/nulljosh/joshuatree/blob/main/docs/GUIDE.md">Put it on your own Pi</a></p>
 </section>
@@ -887,7 +850,7 @@ p,li,.sub{text-wrap:pretty}
       <summary>Architecture</summary>
       <div class="spec-body">
         <dl class="spec-dl">
-          <div><dt>Kernel</dt><dd>A freestanding kernel for PCs (i386) and the Raspberry Pi 4 (ARM64). No libc, and no dependencies beyond the toolchain.</dd></div>
+          <div><dt>Kernel</dt><dd>A freestanding kernel for PCs (i386 and x86-64) and the Raspberry Pi 4 (ARM64). No libc, and no dependencies beyond the toolchain.</dd></div>
           <div><dt>Apps</dt><dd><span data-fact="apps">38</span> built in, <span data-fact="ring3">38</span> of them running as their own protected programs at ring 3.</dd></div>
           <div><dt>Read more</dt><dd><a href="https://github.com/nulljosh/joshuatree/blob/main/docs/ARCHITECTURE.md">Architecture</a> &middot; <a href="https://github.com/nulljosh/joshuatree/blob/main/docs/ARCHITECTURE.md">System calls</a> &middot; <a href="https://github.com/nulljosh/joshuatree/blob/main/docs/ARCHITECTURE.md">Threat model</a></dd></div>
         </dl>
@@ -897,7 +860,7 @@ p,li,.sub{text-wrap:pretty}
       <summary>Build</summary>
       <div class="spec-body">
         <dl class="spec-dl">
-          <div><dt>Toolchain</dt><dd>Stock clang and <code>ld.lld</code>, cross-compiling straight to i386. No cross-toolchain to install.</dd></div>
+          <div><dt>Toolchain</dt><dd>Stock clang and <code>ld.lld</code>, cross-compiling straight to i386, x86-64 and ARM64. No cross-toolchain to install.</dd></div>
           <div><dt>Runs on</dt><dd>QEMU, a real PC from a USB stick, or a Raspberry Pi 4 from an SD card.</dd></div>
           <div><dt>Commands</dt><dd><code>make</code> builds <code>kernel.elf</code>. <code>make run</code> boots it. <code>./check.sh</code> is the boot test.</dd></div>
           <div><dt>Read more</dt><dd><a href="https://github.com/nulljosh/joshuatree/blob/main/docs/ARCHITECTURE.md">Testing</a></dd></div>
@@ -945,7 +908,7 @@ p,li,.sub{text-wrap:pretty}
   #progress-chart-live .progress-pt:focus { outline: none; }
 </style><rect width="100%" height="100%" fill="var(--bg)"/><line x1="17" y1="10" x2="437" y2="10" stroke="var(--grid)"/><line x1="17" y1="80" x2="437" y2="80" stroke="var(--grid)"/><text x="13" y="13" font-size="9" fill="var(--muted)" text-anchor="end">38</text><text x="13" y="83" font-size="9" fill="var(--muted)" text-anchor="end">19</text><text x="13" y="153" font-size="9" fill="var(--muted)" text-anchor="end">0</text><line x1="17" y1="10" x2="17" y2="150" stroke="var(--axis)"/><line x1="17" y1="150" x2="437" y2="150" stroke="var(--axis)"/><polyline points="17,150 27,150 37,150 47,150 57,121 68,95 78,84 88,73 98,73 109,73 119,66 129,58 139,58 150,58 160,55 170,55 180,55 191,55 201,55 211,62 221,62 232,55 242,55 252,44 262,40 273,40 283,40 293,40 303,36 314,36 324,33 334,33 344,33 355,33 365,33 375,14 385,10 396,10 406,10 416,10 426,10 437,10" fill="none" stroke="var(--line)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><g class="progress-pt" tabindex="0" role="img" aria-label="Aug 31, 0 apps shipped" data-tooltip="Aug 31 &#183; 0 apps"><circle class="progress-hit" cx="17" cy="150" r="11" fill="transparent"/><circle class="progress-dot" cx="17" cy="150" r="3" fill="var(--bg)" stroke="var(--line2)" stroke-width="2"/></g><g class="progress-pt" tabindex="0" role="img" aria-label="Sep 13, 8 apps shipped" data-tooltip="Sep 13 &#183; 8 apps"><circle class="progress-hit" cx="57" cy="121" r="11" fill="transparent"/><circle class="progress-dot" cx="57" cy="121" r="3" fill="var(--bg)" stroke="var(--line2)" stroke-width="2"/></g><g class="progress-pt" tabindex="0" role="img" aria-label="Sep 16, 21 apps shipped" data-tooltip="Sep 16 &#183; 21 apps"><circle class="progress-hit" cx="98" cy="73" r="11" fill="transparent"/><circle class="progress-dot" cx="98" cy="73" r="3" fill="var(--bg)" stroke="var(--line2)" stroke-width="2"/></g><g class="progress-pt" tabindex="0" role="img" aria-label="Sep 25, 25 apps shipped" data-tooltip="Sep 25 &#183; 25 apps"><circle class="progress-hit" cx="139" cy="58" r="11" fill="transparent"/><circle class="progress-dot" cx="139" cy="58" r="3" fill="var(--bg)" stroke="var(--line2)" stroke-width="2"/></g><g class="progress-pt" tabindex="0" role="img" aria-label="Sep 29, 26 apps shipped" data-tooltip="Sep 29 &#183; 26 apps"><circle class="progress-hit" cx="180" cy="55" r="11" fill="transparent"/><circle class="progress-dot" cx="180" cy="55" r="3" fill="var(--bg)" stroke="var(--line2)" stroke-width="2"/></g><g class="progress-pt" tabindex="0" role="img" aria-label="Oct 3, 24 apps shipped" data-tooltip="Oct 3 &#183; 24 apps"><circle class="progress-hit" cx="221" cy="62" r="11" fill="transparent"/><circle class="progress-dot" cx="221" cy="62" r="3" fill="var(--bg)" stroke="var(--line2)" stroke-width="2"/></g><g class="progress-pt" tabindex="0" role="img" aria-label="Oct 7, 30 apps shipped" data-tooltip="Oct 7 &#183; 30 apps"><circle class="progress-hit" cx="262" cy="40" r="11" fill="transparent"/><circle class="progress-dot" cx="262" cy="40" r="3" fill="var(--bg)" stroke="var(--line2)" stroke-width="2"/></g><g class="progress-pt" tabindex="0" role="img" aria-label="Oct 11, 31 apps shipped" data-tooltip="Oct 11 &#183; 31 apps"><circle class="progress-hit" cx="303" cy="36" r="11" fill="transparent"/><circle class="progress-dot" cx="303" cy="36" r="3" fill="var(--bg)" stroke="var(--line2)" stroke-width="2"/></g><g class="progress-pt" tabindex="0" role="img" aria-label="Oct 18, 32 apps shipped" data-tooltip="Oct 18 &#183; 32 apps"><circle class="progress-hit" cx="344" cy="33" r="11" fill="transparent"/><circle class="progress-dot" cx="344" cy="33" r="3" fill="var(--bg)" stroke="var(--line2)" stroke-width="2"/></g><g class="progress-pt" tabindex="0" role="img" aria-label="Oct 25, 38 apps shipped" data-tooltip="Oct 25 &#183; 38 apps"><circle class="progress-hit" cx="385" cy="10" r="11" fill="transparent"/><circle class="progress-dot" cx="385" cy="10" r="3" fill="var(--bg)" stroke="var(--line2)" stroke-width="2"/></g><g class="progress-pt" tabindex="0" role="img" aria-label="Oct 27, 38 apps shipped" data-tooltip="Oct 27 &#183; 38 apps"><circle class="progress-hit" cx="426" cy="10" r="11" fill="transparent"/><circle class="progress-dot" cx="426" cy="10" r="3" fill="var(--bg)" stroke="var(--line2)" stroke-width="2"/></g><g class="progress-pt" tabindex="0" role="img" aria-label="Oct 28, 38 apps shipped" data-tooltip="Oct 28 &#183; 38 apps"><circle class="progress-hit" cx="437" cy="10" r="11" fill="transparent"/><circle class="progress-dot" cx="437" cy="10" r="3" fill="var(--bg)" stroke="var(--line2)" stroke-width="2"/></g><text x="17" y="166" font-size="10" fill="var(--label)" text-anchor="middle">Aug 31</text><text x="68" y="166" font-size="10" fill="var(--label)" text-anchor="middle">Sep 14</text><text x="119" y="166" font-size="10" fill="var(--label)" text-anchor="middle">Sep 20</text><text x="180" y="166" font-size="10" fill="var(--label)" text-anchor="middle">Sep 29</text><text x="242" y="166" font-size="10" fill="var(--label)" text-anchor="middle">Oct 4</text><text x="293" y="166" font-size="10" fill="var(--label)" text-anchor="middle">Oct 9</text><text x="344" y="166" font-size="10" fill="var(--label)" text-anchor="middle">Oct 18</text><text x="437" y="166" font-size="10" fill="var(--label)" text-anchor="middle">Oct 28</text><text x="17" y="184" font-size="14" fill="var(--muted)">38 apps &#183; 100% documented</text></svg>
 <!-- progress-chart:end -->
-            <!-- roadmap-summary:start --><p class="roadmap-next">Next up: a faster desktop drawn by the Pi&#x27;s graphics chip, icons that match, and Samantha back in the demo.</p><!-- roadmap-summary:end -->
+            <!-- roadmap-summary:start --><p class="roadmap-next">Next up: every app on a 64-bit PC, Joshua Tree on a real PC from a USB stick, and icons that match.</p><!-- roadmap-summary:end -->
           </div>
         </div>
       </div>
@@ -964,7 +927,7 @@ p,li,.sub{text-wrap:pretty}
     </form>
     <p class="waitlist-status" id="waitlist-status" role="status" aria-live="polite"></p>
     <video id="film" class="ad-video" controls preload="none" playsinline poster="joshua-tree-ad-poster.jpg" aria-label="A 17 second silent film of Joshua Tree: a desert at dusk under one curved horizon, real screens from the OS (Terminal, Weather, Stocks, Music, Settings, Bricks), the work in numbers, then back to the desert for the name"><source src="joshua-tree-ad.mp4" type="video/mp4"></video>
-    <p class="neo-cap">Joshua Tree 14 on a Pi, and Nimbus, the small square computer it ends on: a Pi 4 and a screen in a printed shell. Not for sale yet, but you can <a class="neo-more" href="#build">build one yourself</a>.</p>
+    <p class="neo-cap">Joshua Tree on a Pi, and Nimbus, the small square computer it ends on: a Pi 4 and a screen in a printed shell. Not for sale yet, but you can <a class="neo-more" href="#build">build one yourself</a>.</p>
   </div>
 </section>
 
@@ -996,9 +959,9 @@ p,li,.sub{text-wrap:pretty}
 <footer>
 <section class="grain-zone" aria-label="About Joshua Tree">
   <img class="seal" src="tree.png" alt="The Joshua Tree mark: a painted Joshua tree with its branches raised like arms" width="160" height="160" loading="lazy">
-  <div class="foot-story"><h2>Rooted ideas.<br>Bolder tomorrows.</h2>
+  <div class="foot-story"><h2>Built from nothing.<br>Runs on anything.</h2>
   <p class="closing-name">Settlers named the Joshua tree for Joshua, arms raised to the sky.</p>
-  <p class="closing">A real computer built from nothing, not a skin on someone else's. <span data-fact="apps">38</span> apps, and now a real Raspberry Pi with Wi-Fi. Free and open source, named for the tree that survives on nothing.</p>
+  <p class="closing">Not a skin on someone else's: every line, from the boot code up, is its own. <span data-fact="apps">38</span> apps on a Raspberry Pi, a 64-bit PC or right in your browser. Free and open source, named for the tree that survives on nothing.</p>
   </div>
 </section>
   <nav class="foot-dir" aria-label="Footer">
@@ -1037,7 +1000,7 @@ p,li,.sub{text-wrap:pretty}
     </div>
   </nav>
   <div class="foot-bar">
-    <p class="foot-meta">Joshua Tree v<span data-fact="version">15.0.0</span> &middot; Apache License 2.0 &middot; &copy; 2026 Joshua Trommel &middot; Made with <span class="heart">&hearts;</span> in Vancouver, BC</p>
+    <p class="foot-meta">Joshua Tree v<span data-fact="version">15.1.0</span> &middot; Apache License 2.0 &middot; &copy; 2026 Joshua Trommel &middot; Made with <span class="heart">&hearts;</span> in Vancouver, BC</p>
   </div>
   <div class="foot-landscape" aria-hidden="true"><canvas></canvas></div>
 </footer>
@@ -1163,11 +1126,61 @@ p,li,.sub{text-wrap:pretty}
     window.dispatchEvent(new Event('resize')); // embed.js re-letterboxes the canvas on resize
   }
   btn.addEventListener('click', function () { setFull(!isFull()); });
+  // 15.0.1: a visitor who came through the hero's zoom lands on the machine already full screen (Exit still works).
+  try { if (sessionStorage.getItem('jt-zoom')) { sessionStorage.removeItem('jt-zoom'); if (!/[?&]full\b/.test(location.search)) setFull(true); } } catch (e) {}
   // ?full: the portfolio's /os page frames this site and wants only the machine, no landing page around it.
   if (/[?&]full\b/.test(location.search)) { setFull(true); btn.hidden = true; }
   // capture phase, never preventDefault: embed.js's own Escape interceptor still runs after this
   window.addEventListener('keydown', function (ev) { if (isFull() && ev.key === 'Escape' && !/[?&]full\b/.test(location.search)) { ev.jtFullExit = true; setFull(false); } }, true); // ?full has no page to fall back to, Escape belongs to the OS there
   document.addEventListener('fullscreenchange', function () { if (!document.fullscreenElement && isFull()) setFull(false); });
+})();
+// 15.0.1, Joshua: "Try it in your browser should zoom into the operating system (show animation, 2-3s)".
+// Every ?demo link (hero button, the nav's Try it, the footer's Try it live) plays it. The veil copies the hero card's
+// own desktop picture at the card's exact box, grows to the window (1.4 s) while the picture zooms toward the dock
+// (2.2 s), fades to the same tree-and-Booting screen the demo starts on, and at 2.5 s loads ?demo. Modified clicks
+// (new tab, new window) and reduced motion go straight through, as a plain link.
+(function () {
+  if (document.documentElement.classList.contains('demo')) return;
+  var card = document.querySelector('.hero-card');
+  var shot = card && card.querySelector('.hero-shot img');
+  if (!card || !shot || !Element.prototype.animate) return;
+  var ZOOM_MS = 2500;
+  function go(href) { try { sessionStorage.setItem('jt-zoom', '1'); } catch (e) {} location.href = href; }
+  function zoom(href) {
+    if (document.getElementById('zoom-veil')) return;
+    var pre = document.createElement('link'); pre.rel = 'prefetch'; pre.href = 'v86/libv86.js'; document.head.appendChild(pre);
+    var vw = window.innerWidth, vh = window.innerHeight, r = card.getBoundingClientRect();
+    var from = (r.bottom > 0 && r.top < vh) ? { top: r.top, left: r.left, width: r.width, height: r.height, radius: getComputedStyle(card).borderTopLeftRadius }
+      : { top: vh * 0.2, left: vw * 0.2, width: vw * 0.6, height: vh * 0.6, radius: '28px' };   // card scrolled away: grow from the middle
+    var veil = document.createElement('div'); veil.id = 'zoom-veil'; veil.setAttribute('aria-hidden', 'true');
+    var pic = document.createElement('img'); pic.src = shot.currentSrc || shot.src; pic.alt = ''; veil.appendChild(pic);
+    var boot = document.createElement('div'); boot.className = 'zoom-boot';
+    boot.innerHTML = '<img src="tree.png" alt="" width="64" height="64"><span>Booting...</span>'; veil.appendChild(boot);
+    veil.style.cssText = 'top:' + from.top + 'px;left:' + from.left + 'px;width:' + from.width + 'px;height:' + from.height + 'px;border-radius:' + from.radius;
+    document.body.appendChild(veil);
+    card.classList.add('zooming'); document.body.classList.add('zooming');
+    var ease = 'cubic-bezier(.65,0,.35,1)';
+    veil.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 450, easing: 'ease-out' });
+    veil.animate([{ top: from.top + 'px', left: from.left + 'px', width: from.width + 'px', height: from.height + 'px', borderRadius: from.radius },
+                  { top: '0px', left: '0px', width: vw + 'px', height: vh + 'px', borderRadius: '0px' }], { duration: 1400, easing: ease, fill: 'forwards' });
+    pic.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.6)' }], { duration: 2200, easing: 'cubic-bezier(.45,0,.2,1)', fill: 'forwards' });
+    boot.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, delay: 1800, easing: 'ease-out', fill: 'forwards' });
+    window.jtZoomStarted = performance.now();
+    setTimeout(function () { go(href); }, ZOOM_MS);
+  }
+  document.querySelectorAll('a[href="?demo"]').forEach(function (a) {
+    a.addEventListener('click', function (ev) {
+      if (ev.defaultPrevented || ev.button || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) { ev.preventDefault(); go(a.getAttribute('href')); return; }
+      ev.preventDefault(); zoom(a.getAttribute('href'));
+    });
+  });
+  // Back from the demo (bfcache): the page comes back as it was left, so take the veil down.
+  window.addEventListener('pageshow', function (e) {
+    if (!e.persisted) return;
+    var v = document.getElementById('zoom-veil'); if (v) v.remove();
+    card.classList.remove('zooming'); document.body.classList.remove('zooming');
+  });
 })();
 // Direct request: a dynamic version number next to the "Joshua Tree"
 // header, sourced from the same VERSION file every real release already
@@ -1241,7 +1254,7 @@ p,li,.sub{text-wrap:pretty}
     es.forEach(function (e) { if (e.isIntersecting) e.target.play().catch(function () {}); else e.target.pause(); });
   }, { threshold: 0.3 });
   document.querySelectorAll('video.clip').forEach(function (v) {
-    if (v.poster) v.parentNode.style.backgroundImage = 'url(' + v.poster + ')';
+    if (v.poster) { var ps = v.parentNode.style; ps.backgroundImage = 'url(' + v.poster + ')'; ps.backgroundRepeat = 'no-repeat'; ps.backgroundPosition = 'center top'; ps.backgroundSize = '100% auto'; }
     v.classList.add('wait');
     v.addEventListener('playing', function () { v.classList.remove('wait'); }, { once: true });
     near.observe(v); io.observe(v);

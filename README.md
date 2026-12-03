@@ -1,6 +1,6 @@
-<h1 align="center">A computer, <em>from scratch.</em></h1>
+<h1 align="center">Joshua Tree</h1>
 
-<p align="center">Free and open source. Runs on a Raspberry Pi, a PC, or your browser.</p>
+<p align="center">An operating system written from the boot code up: its own kernel, desktop and 38 apps, with no libc.<br>It runs on a Raspberry Pi 4, a 64-bit PC or in your browser. Free and open source.</p>
 
 <p align="center">
   <img src="docs/brand/readme-desktop.png" width="100%" alt="The Joshua Tree desktop on a Raspberry Pi, on its park painting">
@@ -14,9 +14,17 @@
 
 ## Try it
 
-- **Browser:** [joshuatree.jaybulb.com/?demo](https://joshuatree.jaybulb.com/?demo)
-- **Pi 4:** `tools/flash-pi.sh` ([steps](docs/GUIDE.md#raspberry-pi))
-- **Build:** `brew install lld qemu`, then `make run`
+- **In your browser:** [joshuatree.jaybulb.com/?demo](https://joshuatree.jaybulb.com/?demo)
+- **On a Raspberry Pi 4:** `tools/flash-pi.sh` ([steps](docs/GUIDE.md#raspberry-pi))
+- **On a 64-bit PC:** `make -C arch/x86_64 efi` builds `BOOTX64.EFI` for UEFI firmware (runs in an emulator today; a USB stick is next)
+- **Build it:** `brew install lld qemu`, then `make run`
+
+## What's in it
+
+- **Three ports:** i386, ARM64 for the Pi 4, and x86-64 on UEFI.
+- **A desktop:** windows, a dock, Spotlight, Mission Control and Launchpad, in its own typeface.
+- **On the Pi:** the GPU draws the desktop, with Wi-Fi, Bluetooth keyboards and updates over the air.
+- **Checked:** every feature has a permanent test, and every merge runs the full suite.
 
 ## Docs
 
