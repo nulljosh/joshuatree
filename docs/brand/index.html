@@ -155,9 +155,24 @@ footer { margin-top: 96px; padding-top: 24px; border-top: 1px solid var(--rule);
   </ul>
 </section>
 
+<section id="dunes">
+  <h2>Dunes, the default wallpaper</h2>
+  <p>Since 15.1, the Pi starts on Dunes: soft glass ridges at dusk in the manner of a macOS desktop, slate blue over silver, lavender and sage, a terracotta glow on the far horizon and one tiny Joshua tree on the last ridge. The top half stays empty for windows and the bottom is calm for the dock. The source is <code>art/wallpaper/dunes.jpg</code>; <code>tools/gen/gen_park_wall.py dunes</code> turns it into <code>arch/arm64/dunes_wall.h</code>. Studio and the park stay in Settings.</p>
+  <img class="wall" src="dunes-wall.jpg" width="1920" height="1080" alt="The Dunes wallpaper: layered glass ridges in slate blue, lavender and sage under a dusk sky, a tiny Joshua tree on the far ridge">
+  <p>For your phone: <a href="wallpaper/iphone-dunes.jpg">Dunes, 1290 by 2796</a>, the ridges low so the clock sits in the sky.</p>
+  <h3 class="sub">Its colours</h3>
+  <ul class="pal"><li style="background:#2f5f96" title="#2f5f96 sky"></li><li style="background:#3f6aa8" title="#3f6aa8 the Settings swatch"></li><li style="background:#b8bfd8" title="#b8bfd8 lavender ridge"></li><li style="background:#7f9e96" title="#7f9e96 sage floor"></li><li style="background:#d98a5a" title="#d98a5a horizon glow"></li></ul>
+</section>
+
+<section id="icons">
+  <h2>Dock icons</h2>
+  <p>Since 15.1 the dock's twelve icons are macOS 26-style glass tiles: a continuous-curvature squircle, a glass rim, light from the top and one glossy object for the glyph. The tiles are cool: white, silver, graphite, sky blue, with terracotta and orange for Calendar and Samantha. No paper, no cream. The art is <code>art/icons/*.png</code>; <code>tools/gen/gen_icon_art.py</code> packs it into <code>kernel/icon_art.h</code>.</p>
+  <div class="row icons"><img src="icons/apps.png" width="64" alt="Apps"><img src="icons/burrow.png" width="64" alt="Files"><img src="icons/mail.png" width="64" alt="Mail"><img src="icons/calendar.png" width="64" alt="Calendar"><img src="icons/notes.png" width="64" alt="Notes"><img src="icons/reminders.png" width="64" alt="Reminders"><img src="icons/terminal.png" width="64" alt="Terminal"><img src="icons/chat.png" width="64" alt="Samantha"><img src="icons/weather.png" width="64" alt="Weather"><img src="icons/stocks.png" width="64" alt="Stocks"><img src="icons/settings.png" width="64" alt="Settings"><img src="icons/trash.png" width="64" alt="Trash"></div>
+</section>
+
 <section id="studio">
-  <h2>Studio, the default wallpaper</h2>
-  <p>Since 15.1, the Pi starts on Studio: our own computer, Nimbus (<code>docs/hardware/</code>), in silver on a silver sweep, with the real desktop on its screen and a small tree on its front where a maker's mark goes. The tree is printed in sage-grey close to the body, so it belongs to the computer and does not shout. The source is <code>art/wallpaper/studio.jpg</code>, made by <code>tools/gen/gen_studio_art.py</code>; <code>tools/gen/gen_park_wall.py studio</code> turns it into <code>arch/arm64/studio_wall.h</code>. The park below stays in Settings.</p>
+  <h2>Studio</h2>
+  <p>From 15.1, in Settings: our own computer, Nimbus (<code>docs/hardware/</code>), in silver on a silver sweep, with the real desktop on its screen and a small tree on its front where a maker's mark goes. The tree is printed in sage-grey close to the body, so it belongs to the computer and does not shout. The source is <code>art/wallpaper/studio.jpg</code>, made by <code>tools/gen/gen_studio_art.py</code>; <code>tools/gen/gen_park_wall.py studio</code> turns it into <code>arch/arm64/studio_wall.h</code>. </p>
   <img class="wall" src="studio-wall.jpg" width="1920" height="1080" alt="The Studio wallpaper: the Nimbus computer in silver on a soft grey sweep, our desktop on its screen and a small sage-grey tree on its front">
   <p>For your phone: <a href="wallpaper/iphone-studio.jpg">Studio, 1290 by 2796</a>, the computer low so the clock sits on the silver.</p>
   <h3 class="sub">Its colours</h3>

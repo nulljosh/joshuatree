@@ -10,7 +10,9 @@ the 1920 x 1080 brand copy docs/brand/park-wall.png (or the path given), which t
 15.1.0: the same for the Studio picture (art/wallpaper/studio.jpg, made by tools/gen/gen_studio_art.py from our own Nimbus
 render), now the Pi's default: `gen_park_wall.py studio` writes arch/arm64/studio_wall.h (STUDIO_*, studio_pal, studio_z)
 and docs/brand/studio-wall.jpg. The park stays in Settings.
-Usage: tools/gen/gen_park_wall.py [park|studio]"""
+15.1.0 too: Dunes (art/wallpaper/dunes.jpg), the default: soft glass ridges at dusk in the macOS manner, a tiny tree on the
+far ridge; `gen_park_wall.py dunes` writes arch/arm64/dunes_wall.h and docs/brand/dunes-wall.jpg.
+Usage: tools/gen/gen_park_wall.py [park|studio|dunes]"""
 import sys, zlib
 from pathlib import Path
 from PIL import Image
@@ -18,7 +20,7 @@ from PIL import Image
 root = Path(__file__).resolve().parents[2]
 W, H = 960, 540
 name = sys.argv[1] if len(sys.argv) > 1 else "park"
-art = {"park": "park-dusk.jpg", "studio": "studio.jpg"}[name]
+art = {"park": "park-dusk.jpg", "studio": "studio.jpg", "dunes": "dunes.jpg"}[name]
 P, p = name.upper(), name
 src = Image.open(root / "art/wallpaper" / art).convert("RGB")
 small = src.resize((W, H), Image.LANCZOS).quantize(256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.FLOYDSTEINBERG)

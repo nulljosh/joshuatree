@@ -71,8 +71,8 @@ int sudo_may_write(void) { return may; }
 #define dock_scale_pct dock_scale_pct
 #include "arch/arm64/settings.c"
 int main(void) {
-#ifdef PI_BUILD   /* 8.9.0: the Pi's own defaults: dock zoom off, a picture (15.1.0: Studio, not the park) */
-    assert(settings_mag() == 0 && settings_wall() == 5 && !strcmp(settings_wall_name(5), "Studio"));
+#ifdef PI_BUILD   /* 8.9.0: the Pi's own defaults: dock zoom off, a picture (15.1.0: Dunes, not the park) */
+    assert(settings_mag() == 0 && settings_wall() == 6 && !strcmp(settings_wall_name(6), "Dunes"));
     puts("PASS: pi defaults"); return 0;
 #endif
     char out[64]; unsigned n = settings_format(out, 70, 0, 7, 2, 2);
@@ -80,7 +80,7 @@ int main(void) {
     n = settings_format(out, 100, 3, 25, 0, 4); assert(!memcmp(out, "volume=100\nwall=3\ndock=25\nzoom=0\nglass=4\n", n));
     int v = 1, w = 1, d = 7, m = 2, g = 2; const char *t;
     t = "volume=40\nwall=3\ndock=12\n"; settings_parse(t, (unsigned)strlen(t), &v, &w, &d, &m, &g); assert(v == 40 && w == 3 && d == 12);
-    v = 1; w = 1; d = 7; t = "volume=101\nwall=5\ndock=4\n"; settings_parse(t, (unsigned)strlen(t), &v, &w, &d, &m, &g); assert(v == 1 && w == 1 && d == 7);
+    v = 1; w = 1; d = 7; t = "volume=101\nwall=7\ndock=4\n";   /* 15.1.0: 7 walls, so 7 is the first out of range */ settings_parse(t, (unsigned)strlen(t), &v, &w, &d, &m, &g); assert(v == 1 && w == 1 && d == 7);
     t = "volume=26\nwall=1\ndock=26\n"; settings_parse(t, (unsigned)strlen(t), &v, &w, &d, &m, &g); assert(v == 26 && w == 1 && d == 7);
     t = "volume=12345\nvolume\n=5\nwall=x\nwall=\ndock=9z\nvolumes=5\n"; v = 1; w = 1; d = 7; settings_parse(t, (unsigned)strlen(t), &v, &w, &d, &m, &g); assert(v == 1 && w == 1 && d == 7);
     t = "volume=55\r\nwall=3\r\ndock=20"; settings_parse(t, (unsigned)strlen(t), &v, &w, &d, &m, &g); assert(v == 55 && w == 3 && d == 20);   /* CRLF, and no final newline */
@@ -93,9 +93,9 @@ int main(void) {
     settings_set_glass(-3); assert(settings_glass() == 0 && settings_glass_alpha() == 64); settings_set_glass(9); assert(settings_glass() == 4 && !strcmp(settings_glass_name(4), "Tinted"));
     settings_set_glass(2); assert(settings_glass_alpha() == 128);
     settings_set_mag(-1); assert(settings_mag() == 0); settings_set_mag(9); assert(settings_mag() == 2 && !strcmp(settings_mag_name(1), "Small"));
-    assert(settings_walls() == 6 && !strcmp(settings_wall_name(4), "Park") && settings_wall_rgb(4) == 0x00EC9E76u && !strcmp(settings_wall_name(5), "Studio") && settings_wall_rgb(5) == 0x00D6D7DBu && !strcmp(settings_wall_name(0), "Blue") && settings_wall_rgb(0) == 0x003B6EA5u && !strcmp(settings_wall_name(1), "Terracotta") && settings_wall_rgb(1) == 0x00B5502Cu && settings_wall_rgb(3) == 0x00141311u);
-    settings_set_wall(-1); assert(settings_wall() == 5 && wall_rgb == 0x02000000); settings_set_wall(6); assert(settings_wall() == 0 && wall_rgb == 0x003B6EA5);
-    settings_set_wall(4); assert(wall_rgb == 0x01000000);   /* 15.1.0: the park is still there, one step back from Studio */
+    assert(settings_walls() == 7 && !strcmp(settings_wall_name(6), "Dunes") && settings_wall_rgb(6) == 0x003F6AA8u && !strcmp(settings_wall_name(4), "Park") && settings_wall_rgb(4) == 0x00EC9E76u && !strcmp(settings_wall_name(5), "Studio") && settings_wall_rgb(5) == 0x00D6D7DBu && !strcmp(settings_wall_name(0), "Blue") && settings_wall_rgb(0) == 0x003B6EA5u && !strcmp(settings_wall_name(1), "Terracotta") && settings_wall_rgb(1) == 0x00B5502Cu && settings_wall_rgb(3) == 0x00141311u);
+    settings_set_wall(-1); assert(settings_wall() == 6 && wall_rgb == 0x03000000); settings_set_wall(7); assert(settings_wall() == 0 && wall_rgb == 0x003B6EA5);
+    settings_set_wall(4); assert(wall_rgb == 0x01000000); settings_set_wall(5); assert(wall_rgb == 0x02000000);   /* 15.1.0: the park and Studio are still there, behind Dunes */
     settings_set_dock(2); assert(settings_dock() == 5); settings_set_dock(99); assert(settings_dock() == 25); settings_set_dock(7);
     vol = 30; settings_set_wall(2); settings_set_dock(11); settings_save();
     assert(settings_saved() == 1 && file_len == 57 && !memcmp(file, "volume=30\nwall=2\ndock=11\nzoom=2\nglass=2\nsleep=2\naccent=2\n", 57));
@@ -150,14 +150,14 @@ with tempfile.TemporaryDirectory(prefix="jt-settings-") as tmp:
     if cc.returncode == 0:
         r = subprocess.run([exe], capture_output=True, text=True, timeout=30)
         check("settings.c: text, parsing, load, save and no card", r.returncode == 0 and "PASS" in r.stdout, r.stdout + r.stderr)
-    # 8.9.0: the Pi image starts with dock zoom off and a picture (15.1.0: Studio; the park stays in Settings). Built from pi-settings.o and pi-wall.o (with
+    # 8.9.0: the Pi image starts with dock zoom off and a picture (15.1.0: Dunes; Studio and the park stay in Settings). Built from pi-settings.o and pi-wall.o (with
     # PI_BUILD); before, the Pi linked the QEMU objects and the zoom stayed on (Joshua: "remove the grow animation by default").
     pexe = os.path.join(tmp, "tpi")
     cc = subprocess.run(["clang", "-std=gnu11", "-DPI_BUILD", "-Wall", "-Wextra", "-Werror", "-Wno-unused-function", "-I", root, "-I", os.path.join(root, "arch/arm64"), src, "-o", pexe], capture_output=True, text=True)
     r = subprocess.run([pexe], capture_output=True, text=True, timeout=30) if cc.returncode == 0 else None
     mk = open(os.path.join(root, "arch/arm64/Makefile")).read()
     pisd = re.search(r"^PISDOBJ = (.*)$", mk, re.M); pilink = re.search(r"^pi-kernel8.elf: (.*)$", mk, re.M)
-    check("on the Pi, dock zoom is off and the Studio picture is the wallpaper, and the Pi image links those objects",
+    check("on the Pi, dock zoom is off and the Dunes picture is the wallpaper, and the Pi image links those objects",
           r is not None and "PASS: pi defaults" in r.stdout and pisd and "pi-settings.o" in pisd.group(1).split() and pilink and "pi-wall.o" in pilink.group(1).split(),
           (cc.stderr[-300:], r and r.stdout + r.stderr))
 

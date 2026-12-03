@@ -67,7 +67,13 @@ FULL_BLEED = {"Files": range(42, 54)}
 # 7.7.0: Samantha is her glasses on a lit copper tile again, so she is measured. Calendar is a page edge to edge (a
 # terracotta band over a white page, Joshua's board test), not a glyph on a lit tile, so it has no falloff to measure;
 # calicon-check.py, iconart-check.py and iconinset-check.py still hold its art, colour and edge.
-PORTRAIT = {"Calendar"}
+PORTRAIT = {"Calendar", "Notes"}   # 15.1.0: Notes is a page too (a yellow band over a ruled white page)
+# 15.1.0: the glass icons (Joshua: "refresh icons, make them more macOS inspired"). Every dock tile is now a macOS 26-style
+# glass picture (art/icons/*.png): deeper light than Big Sur's few percent, a glass rim instead of a one-row top line, and
+# glyphs that fill the tile, so they cross the bands this check samples. Rules 1 (lit from the top, at least DEPTH_MIN) and
+# 3 (no dark bottom outline, the glossy pass's real defect) still hold for every tile; the falloff ceiling, the one-row
+# highlight and the band-range rule are Big Sur's and are not applied. iconart-check.py still pins every pixel to the art.
+GLASS = True
 
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 for f in (LOG, DUMP):
@@ -150,10 +156,10 @@ for slot, name in enumerate(SLOTS):
     depth, hl, edge = top - bot, rows[HL_ROW][0] - top, bot - rows[EDGE_ROW][0]
     why = []
     if depth < DEPTH_MIN: why.append("not lit from the top")
-    if depth > DEPTH_MAX: why.append("falloff too heavy (glossy/vignetted)")
-    if hl < HL_MIN or hl < HL_FRAC * (255 - top): why.append("no top highlight")
+    if not GLASS and depth > DEPTH_MAX: why.append("falloff too heavy (glossy/vignetted)")
+    if not GLASS and (hl < HL_MIN or hl < HL_FRAC * (255 - top)): why.append("no top highlight")
     if edge > EDGE_MAX: why.append("dark bottom outline")
-    if band_range > BAND_RANGE_MAX: why.append("glyph crosses the measured bands")
+    if not GLASS and band_range > BAND_RANGE_MAX: why.append("glyph crosses the measured bands")
     print("%-10s top %5.1f bottom %5.1f depth %5.1f  highlight +%5.1f  bottom-edge drop %5.1f  band range %5.1f  %s"
           % (name, top, bot, depth, hl, edge, band_range, "ok" if not why else "FAIL: " + ", ".join(why)))
     if why:
@@ -162,4 +168,4 @@ for slot, name in enumerate(SLOTS):
 if fail:
     print("FAIL: a dock icon is not lit the Big Sur way (one top light, a few percent of falloff, highlight, no dark outline)")
     sys.exit(1)
-print("PASS: all %d dock icons share one soft top light, a top highlight and no dark outline" % len(SLOTS))
+print("PASS: all %d dock icons are lit from the top with no dark outline" % len(SLOTS))
