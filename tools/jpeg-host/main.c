@@ -118,7 +118,13 @@ int main(void) {
     {
         unsigned n = sizeof jpegt_photo_q90_420;
         unsigned char *c = malloc(n); memcpy(c, jpegt_photo_q90_420, n);
-        c[n / 2] ^= 0xFF;
+        /* 15.1.0: the middle of the scan itself, not of the file: the Dunes crop compresses so well that n/2 fell in
+           the Huffman tables, on a code no block uses, and the flip changed nothing. */
+        unsigned sos = 0;
+        for (unsigned i = 2; i + 3 < n; i++) if (c[i] == 0xFF && c[i + 1] == 0xDA) { sos = i; break; }
+        unsigned s0 = sos + 2 + ((unsigned)c[sos + 2] << 8 | c[sos + 3]), pos = (s0 + n - 2) / 2;
+        while (pos + 2 < n && (c[pos] == 0xFF || c[pos - 1] == 0xFF)) pos++;   /* not a marker or a stuffed byte */
+        c[pos] ^= 0xFF;
         unsigned char *o = 0; unsigned w, h, ch;
         int r = jpeg_decode(c, n, &o, &w, &h, &ch);
         int changed = 1;
