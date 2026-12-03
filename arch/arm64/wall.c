@@ -5,20 +5,42 @@
    use, into park_px; a damaged copy draws the flat blue instead. */
 #include "park_wall.h"
 #include "studio_wall.h"
-#include "dunes_wall.h"
 #include "../../drivers/inflate.h"
 /* 15.1.0: two pictures. Studio (studio_wall.h: our own Nimbus in silver, a quiet tree on its front) is the Pi's default; the
    park stays in Settings. Each is unpacked on first use only, so a Pi that never shows the park never spends its 518 KB.
-   15.1.0 too: Dunes (dunes_wall.h: soft glass ridges at dusk in the macOS manner, a tiny tree on the far ridge) is the
-   default now; Studio and the park stay in Settings. */
+   15.1.0 too: Dunes, the default now, below. */
 struct pic { const unsigned *pal; const unsigned char *z; unsigned zn, sum; unsigned char *px; int state; unsigned lut[2][256]; };
-static unsigned char park_px[PARK_W * PARK_H], studio_px[STUDIO_W * STUDIO_H], dunes_px[DUNES_W * DUNES_H];
-static struct pic pics[3] = { { park_pal, park_z, sizeof park_z, PARK_Z_SUM, park_px, 0, { { 0 } } },
-                              { studio_pal, studio_z, sizeof studio_z, STUDIO_Z_SUM, studio_px, 0, { { 0 } } },
-                              { dunes_pal, dunes_z, sizeof dunes_z, DUNES_Z_SUM, dunes_px, 0, { { 0 } } } };
-#define PIC_W 960   /* every picture are 960 x 540 (gen_park_wall.py) */
+static unsigned char park_px[PARK_W * PARK_H], studio_px[STUDIO_W * STUDIO_H];
+static struct pic pics[2] = { { park_pal, park_z, sizeof park_z, PARK_Z_SUM, park_px, 0, { { 0 } } },
+                              { studio_pal, studio_z, sizeof studio_z, STUDIO_Z_SUM, studio_px, 0, { { 0 } } } };
+#define PIC_W 960   /* the park and Studio are 960 x 540 in 256 colours (gen_park_wall.py) */
 #define PIC_H 540
-_Static_assert(PARK_W == PIC_W && PARK_H == PIC_H && STUDIO_W == PIC_W && STUDIO_H == PIC_H && DUNES_W == PIC_W && DUNES_H == PIC_H, "wallpaper pictures are 960 x 540");
+_Static_assert(PARK_W == PIC_W && PARK_H == PIC_H && STUDIO_W == PIC_W && STUDIO_H == PIC_H, "the 256-colour pictures are 960 x 540");
+/* 15.1.0: Dunes (dunes_wall.h: soft glass ridges at dusk in the macOS manner, a tiny tree on the far ridge), in HD (Joshua:
+   "make the wallpaper HD"): 1920 x 1080 in full colour, one pixel per screen pixel on a 1080p screen where the others are
+   stretched twice over. It ships as a baseline JPEG (126 KB) that drivers/jpeg.c decodes once, on first use, one MCU row at
+   a time straight into dunes_px as 0RGB; the decoder's few KB of rows go back to the heap. The 8 MB of pixels are static,
+   so the heap (16 MiB) never holds them, and main.c's arena moves up past them as it does past a big heap. ARM only: the
+   x86-64 desktop has no Settings and stays on its flat blue, so it carries neither the bytes nor the buffer. */
+#ifdef __aarch64__
+#include "dunes_wall.h"
+#include "../../drivers/jpeg.h"
+unsigned long heap_mark(void);
+void heap_release(unsigned long m);
+static unsigned dunes_px[DUNES_W * DUNES_H];
+static int dunes_state;   /* 0 not decoded yet, 1 ready, -1 damaged */
+static const unsigned *dunes_ready(void) {
+    if (!dunes_state) {
+        unsigned long m = heap_mark();
+        unsigned w = 0, h = 0;
+        dunes_state = inflate_adler32(dunes_jpg, sizeof dunes_jpg) == DUNES_JPG_SUM
+                      && jpeg_decode_scaled32(dunes_jpg, sizeof dunes_jpg, dunes_px, DUNES_W, DUNES_H, &w, &h) == 0
+                      && w == DUNES_W && h == DUNES_H ? 1 : -1;
+        heap_release(m);
+    }
+    return dunes_state > 0 ? dunes_px : 0;
+}
+#endif
 static unsigned rb_swap(unsigned c);
 static int pic_ready(struct pic *p) {   /* 0 not unpacked yet, 1 ready, -1 damaged; the colour tables in both byte orders once */
     if (!p->state) {
@@ -29,7 +51,7 @@ static int pic_ready(struct pic *p) {   /* 0 not unpacked yet, 1 ready, -1 damag
 }
 #define WALL_PARK 0x01000000u     /* settings.c's walls[]: a picture, not a colour */
 #define WALL_STUDIO 0x02000000u
-#define WALL_DUNES 0x03000000u   /* 15.1.0: the third picture, the default */
+#define WALL_DUNES 0x03000000u   /* 15.1.0: the third picture, the default, in HD */
 #define WALL_PIC 0x03000000u
 #if defined(PI_BUILD) || defined(PARK_WALL)   /* 13.22.0: PARK_WALL (KFLAGS=-DPARK_WALL) films the landing clips on the Pi's own picture */
 static unsigned wall_rgb = WALL_DUNES;   /* 15.1.0: Dunes, not the park */
@@ -42,9 +64,19 @@ static unsigned rb_swap(unsigned c) { return (c & 0xFF) << 16 | (c & 0xFF00) | c
    each pixel a fixed-point step (the drag path repaints wallpaper every frame, so no division per pixel). */
 void wall_span(unsigned *dst, int x, int y, int n, int w, int h, int swap) {
     unsigned k = (wall_rgb & WALL_PIC) >> 24;
-    struct pic *p = k >= 1 && k <= 3 ? &pics[k - 1] : 0;
+#ifdef __aarch64__
+    const unsigned *hd = k == 3 ? dunes_ready() : 0;
+    if (hd) {   /* 15.1.0: Dunes, full colour; the same fixed-point walk as below, a word a pixel instead of a palette byte */
+        const unsigned *row = hd + (unsigned)y * DUNES_H / (unsigned)h * DUNES_W;
+        unsigned step = (DUNES_W << 16) / (unsigned)w, at = (unsigned)x * step;
+        if (swap) for (int i = 0; i < n; i++, at += step) dst[i] = rb_swap(row[at >> 16]);
+        else for (int i = 0; i < n; i++, at += step) dst[i] = row[at >> 16];
+        return;
+    }
+#endif
+    struct pic *p = k == 1 || k == 2 ? &pics[k - 1] : 0;
     if (!p || !pic_ready(p)) {
-        unsigned flat = p ? 0x003B6EA5u : wall_rgb, c = swap ? rb_swap(flat) : flat;   /* a damaged picture draws the flat blue */
+        unsigned flat = p || k == 3 ? 0x003B6EA5u : wall_rgb, c = swap ? rb_swap(flat) : flat;   /* a damaged picture draws the flat blue */
         for (int i = 0; i < n; i++) dst[i] = c;
         return;
     }

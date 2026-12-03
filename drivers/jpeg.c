@@ -631,7 +631,7 @@ int jpeg_decode_scaled(const unsigned char *data, unsigned int len, unsigned sho
 int jpeg_decode_scaled32(const unsigned char *data, unsigned int len, unsigned int *dst, unsigned int dw, unsigned int dh,
                          unsigned int *w, unsigned int *h) {
     unsigned char *none = 0; unsigned int ch = 0;
-    if (!dst || dw == 0 || dh == 0 || dw > 1024) return JPEG_E_FORMAT;
+    if (!dst || dw == 0 || dh == 0 || dw > 2048) return JPEG_E_FORMAT;   /* 15.1.0: 2048, for the 1920-wide HD wallpaper (wall.c) */
     jpeg_out32 = 1;
     int r = jpeg_run(data, len, &none, w, h, &ch, dst, dw, dh);
     jpeg_out32 = 0;
