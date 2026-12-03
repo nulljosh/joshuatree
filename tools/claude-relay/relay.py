@@ -650,7 +650,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if not isinstance(src, str): return self.reply(400, "Bad JSON.", n, t0)
         if not r.build_busy.acquire(blocking=False): return self.reply(429, "Another app is building.", n, t0)
         try: status, out = build_app(name, src, getattr(r.cfg, "plank", ""))
-        finally: r.build_busy.release()
+        finally: r.build_busy.release()   # released before any reply goes out: a client that sends again at once is not refused
         if status != 200: return self.reply(status, out, n, t0)
         self.send_response(200)
         self.send_header("Content-Type", "application/octet-stream"); self.send_header("Content-Length", str(len(out)))
@@ -702,9 +702,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
         text = "".join(c for c in text if c == "\n" or c >= " ").strip()
         if not text: return self.reply(400, "Empty text.", n, t0)
         if not r.tts_busy.acquire(blocking=False): return self.reply(429, "A voice request is already running.", n, t0)
-        try: pcm = run_tts(r.cfg, r.tts_usage, text)
+        # The lock is released before the reply: with `finally` around a `return self.reply(...)` the reply went out
+        # first, and a client that sent its next request at once got 429 "already running" (relay-tts-check, PR 1233).
+        try:
+            try: pcm = run_tts(r.cfg, r.tts_usage, text)
+            finally: r.tts_busy.release()
         except TtsError as e: return self.reply(e.status, e.msg, n, t0)
-        finally: r.tts_busy.release()
         return self.reply_bytes(pcm, n, t0)
 
     def do_GET(self): self.reply(405, "POST only.")

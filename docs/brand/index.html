@@ -82,6 +82,7 @@ footer { margin-top: 96px; padding-top: 24px; border-top: 1px solid var(--rule);
   h1 { font-size: 48px; line-height: 64px; }
   .ty { grid-template-columns: 1fr; gap: 4px; }
 }
+  #studies .row { display: flex; gap: 16px; flex-wrap: wrap; } #studies .row img { width: 240px; height: auto; border-radius: 12px; background: #fbfaf5; padding: 12px; box-sizing: border-box; }
 </style>
 </head>
 <body>
@@ -154,9 +155,39 @@ footer { margin-top: 96px; padding-top: 24px; border-top: 1px solid var(--rule);
   </ul>
 </section>
 
+<section id="dunes">
+  <h2>Dunes, the default wallpaper</h2>
+  <p>Since 15.1, the Pi starts on Dunes: soft glass ridges at dusk in the manner of a macOS desktop, slate blue over silver, lavender and sage, a terracotta glow on the far horizon and one tiny Joshua tree on the last ridge. The top half stays empty for windows and the bottom is calm for the dock. It is the first wallpaper in HD: the Pi shows it at 1920 by 1080 in full colour, one pixel per screen pixel. The master is <code>art/wallpaper/dunes.jpg</code>, 3840 by 2160; <code>tools/gen/gen_park_wall.py dunes</code> turns it into <code>arch/arm64/dunes_wall.h</code>, and the copy here is 4K, for a Mac. Studio and the park stay in Settings.</p>
+  <img class="wall" src="dunes-wall.jpg" width="3840" height="2160" alt="The Dunes wallpaper: layered glass ridges in slate blue, lavender and sage under a dusk sky, a tiny Joshua tree on the far ridge">
+  <p>For your phone: <a href="wallpaper/iphone-dunes.jpg">Dunes, 1290 by 2796</a>, the ridges low so the clock sits in the sky.</p>
+  <h3 class="sub">Its colours</h3>
+  <ul class="pal"><li style="background:#2f5f96" title="#2f5f96 sky"></li><li style="background:#3f6aa8" title="#3f6aa8 the Settings swatch"></li><li style="background:#b8bfd8" title="#b8bfd8 lavender ridge"></li><li style="background:#7f9e96" title="#7f9e96 sage floor"></li><li style="background:#d98a5a" title="#d98a5a horizon glow"></li></ul>
+</section>
+
+<section id="icons">
+  <h2>Dock icons</h2>
+  <p>Since 15.1 the dock's twelve icons are macOS 26-style glass tiles: a continuous-curvature squircle, a glass rim, light from the top and one glossy object for the glyph. The tiles are cool: white, silver, graphite, sky blue, with terracotta and orange for Calendar and Samantha. No paper, no cream. The art is <code>art/icons/*.png</code>; <code>tools/gen/gen_icon_art.py</code> packs it into <code>kernel/icon_art.h</code>.</p>
+  <div class="row icons"><img src="icons/apps.png" width="64" alt="Apps"><img src="icons/burrow.png" width="64" alt="Files"><img src="icons/mail.png" width="64" alt="Mail"><img src="icons/calendar.png" width="64" alt="Calendar"><img src="icons/notes.png" width="64" alt="Notes"><img src="icons/reminders.png" width="64" alt="Reminders"><img src="icons/terminal.png" width="64" alt="Terminal"><img src="icons/chat.png" width="64" alt="Samantha"><img src="icons/weather.png" width="64" alt="Weather"><img src="icons/stocks.png" width="64" alt="Stocks"><img src="icons/settings.png" width="64" alt="Settings"><img src="icons/trash.png" width="64" alt="Trash"></div>
+</section>
+
+<section id="studio">
+  <h2>Studio</h2>
+  <p>From 15.1, in Settings: our own computer, Nimbus (<code>docs/hardware/</code>), in silver on a silver sweep, with the real desktop on its screen and a small tree on its front where a maker's mark goes. The tree is printed in sage-grey close to the body, so it belongs to the computer and does not shout. The source is <code>art/wallpaper/studio.jpg</code>, made by <code>tools/gen/gen_studio_art.py</code>; <code>tools/gen/gen_park_wall.py studio</code> turns it into <code>arch/arm64/studio_wall.h</code>. </p>
+  <img class="wall" src="studio-wall.jpg" width="1920" height="1080" alt="The Studio wallpaper: the Nimbus computer in silver on a soft grey sweep, our desktop on its screen and a small sage-grey tree on its front">
+  <p>For your phone: <a href="wallpaper/iphone-studio.jpg">Studio, 1290 by 2796</a>, the computer low so the clock sits on the silver.</p>
+  <h3 class="sub">Its colours</h3>
+  <ul class="pal"><li style="background:#d6d7db" title="#d6d7db sweep"></li><li style="background:#c4c5c9" title="#c4c5c9 body"></li><li style="background:#a8b0a2" title="#a8b0a2 tree crowns"></li><li style="background:#808082" title="#808082 tree trunk"></li><li style="background:#2a2a2c" title="#2a2a2c bezel"></li></ul>
+</section>
+
+<section id="studies">
+  <h2>Tree studies</h2>
+  <p>Three takes on the mark (2026-12-02): a line drawing, a sticker and a clay model. They are references for the next mark and for illustration, not UI. Where the tree sits on our hardware or our wallpapers, its crowns take a tone near the surface it is on (sage-grey on silver), never a loud lime.</p>
+  <div class="row"><img src="studies/tree-line.png" width="240" alt="Tree study: line drawing"><img src="studies/tree-sticker.png" width="240" alt="Tree study: sticker with a dark outline, lime crowns and white rocks"><img src="studies/tree-clay.jpg" width="240" alt="Tree study: clay model with a terracotta trunk and lime crowns on yellow"></div>
+</section>
+
 <section id="wallpaper">
-  <h2>The wallpaper</h2>
-  <p>Joshua Tree National Park at dusk, painted soft: rose and violet ridges, backlit trees and a quiet middle for the dock. It is the Pi's default since 13.27, and the landing and the README use it too. The source is <code>art/wallpaper/park-dusk.jpg</code>. <code>tools/gen/gen_park_wall.py</code> turns it into <code>arch/arm64/park_wall.h</code>: 960 by 540 in 256 colours, scaled up smoothly with no scanlines. Settings can still pick a flat colour.</p>
+  <h2>The park wallpaper</h2>
+  <p>Joshua Tree National Park at dusk, painted soft: rose and violet ridges, backlit trees and a quiet middle for the dock. It was the Pi's default from 13.27 to 15.0 and is still in Settings, and the landing and the README use it too. The source is <code>art/wallpaper/park-dusk.jpg</code>. <code>tools/gen/gen_park_wall.py</code> turns it into <code>arch/arm64/park_wall.h</code>: 960 by 540 in 256 colours, scaled up smoothly with no scanlines. Settings can still pick a flat colour.</p>
   <img class="wall" src="park-wall.png" width="1920" height="1080" alt="The park wallpaper: a soft painted dusk over rose and violet ridges, with Joshua trees and granite boulders">
   <h3 class="sub">Its colours</h3>
   <ul class="pal"><li style="background:#463064" title="#463064"></li><li style="background:#593962" title="#593962"></li><li style="background:#653f6c" title="#653f6c"></li><li style="background:#7b4863" title="#7b4863"></li><li style="background:#825070" title="#825070"></li><li style="background:#8f515c" title="#8f515c"></li><li style="background:#9c5b6c" title="#9c5b6c"></li><li style="background:#b06270" title="#b06270"></li><li style="background:#ba6b6f" title="#ba6b6f"></li><li style="background:#c47764" title="#c47764"></li><li style="background:#d28369" title="#d28369"></li><li style="background:#e9956f" title="#e9956f"></li></ul>

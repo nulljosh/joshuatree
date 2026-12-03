@@ -35,7 +35,6 @@ Usage: tools/checks/music-qa-check.py   (from the repo root, after make kernel.e
 """
 import json, os, re, socket, subprocess, sys, time
 from PIL import Image
-from freeport import free_port
 from scratch import scratch_dir
 
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -62,19 +61,30 @@ class Boot:
         disk = os.path.join(TMP, label + ".img")
         subprocess.run([sys.executable, "tools/media/musicfix.py", disk, os.path.join(TMP, label + "-files"), "--set", which],
                        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        port = free_port()
-        self.q = subprocess.Popen(["qemu-system-i386", "-kernel", "kernel.elf", "-append", "open=musi", "-nic", "none",
-                                   "-display", "none", "-vga", "std", "-name", "jt-musicqa-" + label,
-                                   "-drive", f"file={disk},format=raw,if=ide,index=0",
-                                   "-audiodev", "wav,id=snd,path=" + os.path.join(TMP, label + ".wav"), "-device", "sb16,audiodev=snd",
-                                   "-qmp", f"tcp:127.0.0.1:{port},server,nowait", "-serial", "file:" + self.log],
-                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        # 14.1.2: QMP on a Unix socket in this run's own scratch directory, not a TCP port from free_port(). CI runs three
+        # checks at once on the i386 shards (SUITE_JOBS=3), and free_port() closes the port it found before QEMU binds it, so
+        # another check's QEMU or connection could take it; QEMU then exits at once, and with its stderr thrown away the
+        # only trace was "QMP socket never came up" (run 46612101782, shard 2, on a PR that changed no code). QEMU's stderr
+        # now goes to a file and is shown if it exits before the socket is up.
+        sock, errlog = os.path.join(TMP, label + ".qmp"), os.path.join(TMP, label + ".stderr")
+        with open(errlog, "w") as err:
+            self.q = subprocess.Popen(["qemu-system-i386", "-kernel", "kernel.elf", "-append", "open=musi", "-nic", "none",
+                                       "-display", "none", "-vga", "std", "-name", "jt-musicqa-" + label,
+                                       "-drive", f"file={disk},format=raw,if=ide,index=0",
+                                       "-audiodev", "wav,id=snd,path=" + os.path.join(TMP, label + ".wav"), "-device", "sb16,audiodev=snd",
+                                       "-qmp", f"unix:{sock},server,nowait", "-serial", "file:" + self.log],
+                                      stdout=subprocess.DEVNULL, stderr=err)
         s = None
         for _ in range(50):
             time.sleep(0.2)
-            try: s = socket.create_connection(("127.0.0.1", port)); break
-            except OSError: pass
-        if s is None: raise SystemExit("FAIL: QEMU's QMP socket never came up")
+            try:
+                c = socket.socket(socket.AF_UNIX); c.connect(sock); s = c; break
+            except OSError:
+                c.close()
+                if self.q.poll() is not None: break
+        if s is None:
+            why = open(errlog, errors="replace").read().strip()[-400:]
+            raise SystemExit("FAIL: QEMU's QMP socket never came up" + (f" (QEMU exited {self.q.returncode}: {why})" if self.q.poll() is not None else " in 10 s"))
         self.f = s.makefile("rw")
         self.f.readline()
         self.cmd({"execute": "qmp_capabilities"})

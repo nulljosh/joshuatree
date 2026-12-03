@@ -9,8 +9,8 @@ Boots arch/arm64 on QEMU's virt machine and reads the UART. Checks, in this orde
     into the kernel; the kernel carries on.
   - "M3 EL0 fault: instruction abort, permission fault level 2, address 0x0000000040000000": an EL0 branch to kernel text
     (the first kernel instruction) is an instruction abort, printed, and the kernel carries on to the next task.
-  - "M3 EL0 fault: data abort, permission fault level 3, address 0x0000000044004000": a direct EL0 load from the kernel-only
-    page faults, and the kernel prints the fault.
+  - "M3 EL0 fault: data abort, permission fault level 3, address <arena + 0x4000>": a direct EL0 load from the kernel-only
+    page faults, and the kernel prints the fault (the arena is 0x44000000, or KERN_END once the kernel grows past it).
   - 4.4, "M4 arena isolation ok": with slot 0 running, a load from a page mapped for EL0 in slot 1's arena faults.
   - "M3 kernel survived the fault", then a second EL0 task that prints and exits with status 7 ("M3 EL0 exit 7",
     "M3 userland ok"): the kernel kept running and can enter EL0 again.
@@ -23,7 +23,7 @@ Boots arch/arm64 on QEMU's virt machine and reads the UART. Checks, in this orde
 Skips (exit 0) when clang's aarch64 target, ld.lld or qemu-system-aarch64 is missing.
 Usage: tools/checks/arm64-m3-check.py   (from the repo root)
 """
-import os, shutil, subprocess, sys, tempfile, time
+import os, re, shutil, subprocess, sys, tempfile, time
 
 root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 arch = os.path.join(root, "arch/arm64")
@@ -56,7 +56,10 @@ want = ["M3 EL0 task starts",
         "EL0: write returned 20",
         "EL0: kernel memory refused, write returned -14",
         "EL0: wrapped pointer refused, write returned -14",
-        "M3 EL0 fault: data abort, permission fault level 3, address 0x0000000044004000",
+        # 15.1.0: the arena starts at ARENA_LOW (0x44000000) or, once the kernel image ends past it (the 8 MB Dunes
+        # wallpaper), at KERN_END: the kernel-only page is UP_KERN (0x4000) into a 2 MiB-aligned arena at or above 0x44000000.
+        lambda l: (lambda m: bool(m) and int(m.group(1), 16) >= 0x44004000 and int(m.group(1), 16) % 0x200000 == 0x4000)(
+            re.fullmatch(r"M3 EL0 fault: data abort, permission fault level 3, address 0x([0-9a-f]{16})", l)),
         "M3 kernel survived the fault",
         "M3 EL0 jump task starts",
         "M3 EL0 fault: instruction abort, permission fault level 2, address 0x0000000040000000",
@@ -77,7 +80,7 @@ want = ["M3 EL0 task starts",
         "M3b userland C ok"]
 at = -1
 for w in want:
-    nxt = next((i for i in range(at + 1, len(lines)) if lines[i] == w), -1)
+    nxt = next((i for i in range(at + 1, len(lines)) if (w(lines[i]) if callable(w) else lines[i] == w)), -1)
     if nxt < 0: fails.append(f"missing or out of order serial line {w!r}, got {out[-600:]!r}"); break
     at = nxt; print(f"  ok: {w}")
 for bad in ("EL0: reached code after the blocked access", "M3 userland FAIL", "M3b userland C FAIL", "jt-hello: nosys=", "M4 arena isolation FAIL"):

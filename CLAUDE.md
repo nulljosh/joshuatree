@@ -29,7 +29,7 @@ Docs: `docs/GUIDE.md` (use, Pi, hardware), `docs/ARCHITECTURE.md` (design, sysca
 - Do not renumber or delete shipped tags. Release notes say what shipped, the root cause and how it was checked.
 - Before a MINOR: rerun the full suite, review any security edge the code touches, take one screenshot.
 ## Theme
-- Pi wallpaper: the park picture (`arch/arm64/park_wall.h`). QEMU starts on flat blue `#3B6EA5`. Settings offers Blue, Terracotta, Clay, Ink and Park. Brand accent: terracotta `#b5502c`. UI face: Tree Sans.
+- Pi wallpaper: Dunes, glass ridges at dusk in the macOS manner, HD: 1920 x 1080 full colour from a JPEG (`arch/arm64/dunes_wall.h`, 15.1.0). QEMU starts on flat blue `#3B6EA5`. Settings offers Blue, Terracotta, Clay, Ink, Park, Studio and Dunes. Dock icons: macOS 26-style glass tiles (`art/icons/*.png`, 15.1.0). Brand accent: terracotta `#b5502c`. UI face: Tree Sans.
 - Mark: a painted Joshua tree (`docs/brand/tree.png`), a flat traced glyph at 32 px and under, every copy from `tools/gen/gen_brand_art.py`. Boot splashes and menu bars show the glyph in one ink (`tools/gen/gen_boot_mark.py`).
 - Landing: paper `#f4f3ec`, bark ink `#261a13`, one terracotta accent, rounded cards. No teal, purple or gradients. Dark mode `#15110e`.
 - More in `docs/ARCHITECTURE.md` (Design rules).

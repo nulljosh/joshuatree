@@ -277,11 +277,24 @@ void paging_set_user(void *virt_addr) {
     u32 pte = (addr % 0x400000) / 0x1000;
     unsigned int f = irq_save();
     base_page_tables[t][pte] |= 0x4;
-    page_directory[t] |= 0x4;
+    /* 14.1.2: the high alias only. The page table is shared by both aliases, so a user bit on the low identity PDE as well
+       (set here until now, and since 13.28.2 written through to every live task) let any ring-3 program, a window app
+       with its own private image among them, read and write this page at its physical address: exec_user's program
+       image and stack at 0x0059F000. Every ring-3 address is a high one (JT_USER_BASE, ring3.c's pages, JT_USER_FB). */
     page_directory[KERNEL_PDE_INDEX + t] |= 0x4;
-    paging_write_through((u32)t); paging_write_through((u32)(KERNEL_PDE_INDEX + t));   /* 13.28.2: the user bit reaches every live task directory too, or a task born before the first call kept a copy without it */
+    paging_write_through((u32)(KERNEL_PDE_INDEX + t));   /* 13.28.2: the user bit reaches every live task directory too, or a task born before the first call kept a copy without it */
     paging_flush_current();
     irq_restore(f);
+}
+
+/* 14.1.2: 1 when ring 3 could reach virt's page through the low identity alias, that is when the low PDE over it has the
+   user bit in the kernel's directory or in any live task's. ring3test fails on it. */
+int paging_low_alias_user(const void *virt) {
+    int t = base_table_index((u32)virt);
+    if (t < 0) return 0;
+    if (page_directory[t] & 0x4) return 1;
+    for (int id = 0; id < TASK_SLOTS; id++) { u32 d = task_page_dir(id); if (d && (((const u32 *)d)[t] & 0x4)) return 1; }
+    return 0;
 }
 
 /* 1.7.8: see paging.h. Per page, and per alias for the TLB: the same

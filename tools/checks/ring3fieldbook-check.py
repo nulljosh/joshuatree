@@ -111,12 +111,20 @@ try:
         fails.append("SYS_WINDOW_OPEN never succeeded from ring 3")
     if not wait_serial("fieldbook: ring-3 window 804x345", 10):
         fails.append("the program did not report the app viewport's size (expected 804x345) through write()")
-    time.sleep(0.5)
 
     # 2. content drawn: row 0 is the selected color, row 1 the plain one
     def row_pixel(i, img=None):
         return pixel(VIEW_X + FB_LIST_X, VIEW_Y + FB_TOP + i * 28, img)
-    r0, r1 = row_pixel(0), row_pixel(1)
+# 14.1.2: the first frame, not one sample a fixed 0.5 s after the app's line: on a loaded runner the window's first
+    # present landed after it and the rows read the wallpaper (CI run 46698398118). Same 10 s deadline as the waits above.
+    def settle(drawn, secs=10):
+        end = time.time() + secs
+        while True:
+            img = frame()
+            if drawn(img) or time.time() > end: return img
+            time.sleep(0.2)
+    img = settle(lambda im: near(row_pixel(0, im), SEL_COLOR) and near(row_pixel(1, im), ROW_COLOR))
+    r0, r1 = row_pixel(0, img), row_pixel(1, img)
     print(f"row 0 (selected) {r0}, row 1 {r1}")
     if not near(r0, SEL_COLOR):
         fails.append(f"row 0 did not draw the selected color (got {r0}, expected {SEL_COLOR})")

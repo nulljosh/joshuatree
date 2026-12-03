@@ -212,10 +212,15 @@ def ramfs_boot(cmd):
         fails.append(f"expected README.TXT and NOTES.TXT in the ramfs listing, got {listed}")
     if "dirs 1" not in serial():  # ramfs_seed_demo_docs() seeds one real folder for the tour's Files scene
         fails.append("ramfs has exactly the one seeded demo folder but the listing did not report it")
-    time.sleep(0.5)
+# 14.1.2: the first frame, not one sample a fixed 0.5 s after the app's line: on a loaded runner the window's first
+    # present landed after it and the rows read the wallpaper (CI run 46698398118). Same 10 s deadline as the waits above.
+    end = time.time() + 10
+    while True:
+        img = d.frame()
+        if (near(d.row_pixel(0, img), SEL_COLOR) and near(d.row_pixel(1, img), BG_COLOR)) or time.time() > end: break
+        time.sleep(0.2)
 
     # 2. two rows of ink, row 0 highlighted
-    img = d.frame()
     r0, r1 = d.row_pixel(0, img), d.row_pixel(1, img)
     ink0, ink1 = d.row_ink(0, img), d.row_ink(1, img)
     print(f"row 0 {r0} ink {ink0}, row 1 {r1} ink {ink1}")

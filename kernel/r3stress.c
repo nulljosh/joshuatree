@@ -20,7 +20,7 @@
 #include "paging.h"
 
 extern int syscall_stress_on;
-static unsigned int desk_rounds, desk_bad, sys_rounds, sys_bad;
+static unsigned int desk_rounds, desk_bad, sys_rounds, sys_bad, sys_short;   /* 14.1.2: sys_short, a short read-back of R3SYS.TXT, kept apart from a stamp mismatch */
 
 /* 1.9.24: `stress=pde`, the kernel-PDE sync proof (kernel/paging.c,
    paging_sync_task_dirs). Once the ring-3 window is up the desktop grows
@@ -91,7 +91,7 @@ void r3stress_syscall_round(void) {
     for (int i = 0; i < 64; i++) buf[i] = (char)('a' + (sys_rounds + (unsigned)i) % 26);
     vfs_replace_file("R3SYS.TXT", buf, sizeof buf);
     char back[64];
-    if (vfs_read_file("R3SYS.TXT", back, sizeof back) != 64) sys_bad++;
+    if (vfs_read_file("R3SYS.TXT", back, sizeof back) != 64) sys_short++;
     vfs_cwd_set(cwd);
 }
 
@@ -109,6 +109,14 @@ void r3stress_desktop_round(void) {
     if (desk_rounds == DESK_ROUNDS) {
         serial_puts(sys_rounds ? "r3stress: syscall side ran\n" : "r3stress: syscall side never ran\n");
         serial_puts(desk_bad || sys_bad ? "r3stress: stamp mismatches seen\n" : "r3stress: no stamp mismatch\n");
+        /* 14.1.2: a FAT read-back that came up short is its own line. It used to count as a stamp mismatch, so the check
+           blamed the heap for it (run 46612101782, shard 3: the verdict with no "kheap: CORRUPT" line anywhere). */
+        if (sys_short) {
+            char d[11]; int k = 0; unsigned int v = sys_short;
+            do d[k++] = (char)('0' + v % 10); while ((v /= 10) && k < 10);
+            char n[12]; int m = 0; while (k) n[m++] = d[--k]; n[m] = 0;
+            serial_puts("r3stress: R3SYS.TXT read back short "); serial_puts(n); serial_puts(" times\n");
+        }
         char probe[4];
         serial_puts(vfs_read_file("R3SYS.TXT", probe, sizeof probe) >= 0 ? "r3stress: R3SYS.TXT at root\n" : "r3stress: R3SYS.TXT missing from root\n");
         vfs_chdir("NOTES");

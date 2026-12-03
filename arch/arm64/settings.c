@@ -19,15 +19,17 @@ int home_in(const char *dir, int make);
 int home_save(const char *name, const void *data, unsigned len);
 
 #define SET_FILE "SETTINGS.TXT"
-#define SET_WALLS 5
+#define SET_WALLS 7
 #define SET_DOCK_MIN 5
 #define SET_DOCK_MAX 25
-#define WALL_PARK 0x01000000u          /* wall.c's: the picture, not a colour */
+#define WALL_PARK 0x01000000u          /* wall.c's: a picture, not a colour */
+#define WALL_STUDIO 0x02000000u        /* 15.1.0: Studio, our Nimbus in silver */
+#define WALL_DUNES 0x03000000u         /* 15.1.0: Dunes, glass ridges at dusk, the default */
 static const struct { const char *name; unsigned rgb; } walls[SET_WALLS] = {
     { "Blue", 0x003B6EA5u }, { "Terracotta", 0x00B5502Cu }, { "Clay", 0x00923F20u }, { "Ink", 0x00141311u },
-    { "Park", WALL_PARK } };   /* 8.9.0: the picture, Joshua Tree at dusk */
+    { "Park", WALL_PARK }, { "Studio", WALL_STUDIO }, { "Dunes", WALL_DUNES } };   /* 8.9.0: the park at dusk; 15.1.0: Studio and Dunes, after it so saved indices keep */
 #if defined(PI_BUILD) || defined(PARK_WALL)   /* 13.22.0: the landing clips film on the park, see wall.c */
-#define WALL_DEFAULT 4                /* 8.9.0: the park picture on the Pi */
+#define WALL_DEFAULT 6                /* 15.1.0: Dunes on the Pi (8.9.0 to 15.0: the park; both it and Studio still in the list) */
 #else
 #define WALL_DEFAULT 0                /* the flat blue on QEMU, which the checks read */
 #endif
@@ -45,7 +47,7 @@ const char *settings_version(void) {
 }
 int settings_wall(void) { return wall_pick; }
 const char *settings_wall_name(int i) { return i >= 0 && i < SET_WALLS ? walls[i].name : ""; }
-unsigned settings_wall_rgb(int i) { unsigned c = i >= 0 && i < SET_WALLS ? walls[i].rgb : walls[0].rgb; return c == WALL_PARK ? 0x00EC9E76u : c; }   /* the picture's swatch: its horizon */
+unsigned settings_wall_rgb(int i) { unsigned c = i >= 0 && i < SET_WALLS ? walls[i].rgb : walls[0].rgb; return c == WALL_PARK ? 0x00EC9E76u : c == WALL_STUDIO ? 0x00D6D7DBu : c == WALL_DUNES ? 0x003F6AA8u : c; }   /* a picture's swatch: the park's horizon, Studio's silver */
 int settings_walls(void) { return SET_WALLS; }
 void settings_set_wall(int i) { wall_pick = ((i % SET_WALLS) + SET_WALLS) % SET_WALLS; wall_set(walls[wall_pick].rgb); }
 #ifndef DOCK_ZOOM
