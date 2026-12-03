@@ -12,8 +12,8 @@ A freestanding kernel for i386 and the Raspberry Pi 4, no libc. This is the forw
 
 **Model tag on each item**: `[Haiku]` mechanical, known-correct shape, cheap. `[Sonnet]` general feature work with a clear pattern to follow. `[Opus]` anything where a subtly wrong answer still boots fine: privilege isolation, exact register/stack layouts, wire-protocol bytes, memory-model changes. `[Joshua]` a design or scope call, not code. Re-tag if an item turns out easier or harder once opened. (2026-11-27: Fable left the plan, so its items are Opus now.)
 
-## Next priorities (reviewed 2026-11-27)
-**Now: 15.x, the real 64-bit PC.** 15.0.0 (2026-12-02) booted the x86-64 desktop through UEFI firmware (OVMF) in qemu-system-x86_64 on a GOP framebuffer. Next: slice 4b's 64-bit libjt and apps, then a real PC from a USB stick (slice 5). 14.0, graphics acceleration, shipped 2026-11-30.
+## Next priorities (reviewed 2026-12-03)
+**Now: 15.x, the real 64-bit PC.** Main is 15.0.1. 15.0.0 (2026-12-02) booted the x86-64 desktop through UEFI firmware (OVMF) in qemu-system-x86_64 on a GOP framebuffer. First the open patches: the book (PR 1240), the film, the cleanup and brand kit PRs. Then fix the FAT race and land PR 1233, get the live smoke green (issue 1238), and cut one signed release. Then 15.1, slice 4b's 64-bit libjt and apps, and 15.2, a real PC from a USB stick (slice 5). The full order is in `docs/LOOP-HANDOFF.md`.
 **Polish still open** (Joshua, 2026-10-26, from the Snow Leopard and Mac OS X introductions, and posts.design): long movies streamed from the card with trim, Dock Exposé, Stacks for Downloads and Documents, window buttons that react on hover, Finder icon sizes with thumbnails, full-text history in the browser, the Launchpad card fading in, and Cmd+M for the kernel-drawn windows. The magnifying Dock (6.4.0), the genie (6.5.0) and Top Sites (6.37.0) are done.
 - [ ] [Opus] Later, not a 7.0 blocker: TLS 1.3 (BearSSL stops at 1.2, and most sites still offer 1.2), Ethernet through the Pi 4's GENET, and keep-alive (`net.c` holds one connection, so requests send `Connection: close`; 6.45.0's TLS session resumption already skips the costly part of each new connection, decided 2026-10-28).
 **Still open from the 2026-10-11 review:**
@@ -372,7 +372,7 @@ A computer you talk to, that anyone can trust, that anyone can read. The version
 
 ## Version plan
 
-Where this goes, one major version at a time. 1 to 15 shipped (see Shipped). Past that it's a direction, not a schedule. The loop works top down and moves this file as versions ship.
+Where this goes, one major version at a time. 1 to 15 shipped (see Shipped). The loop aims at 16, 17 and 18 next; 19 and 20 need the board and Joshua's sign-off. Past that it's a direction, not a schedule. The loop works top down and moves this file as versions ship.
 
 <details><summary>Details (107 lines)</summary>
 
@@ -384,7 +384,7 @@ Where this goes, one major version at a time. 1 to 15 shipped (see Shipped). Pas
   - 12 macOS 27 Golden Gate parity (Joshua, 2026-11-02: "bridge those gaps for v12"; Wi-Fi, the old 12, shipped in 7.0): GPU compositing and a glass slider, Spaces and Mission Control, Samantha as a system-wide assistant that writes Shortcuts, tab grouping in Blackcomb, Photos edits, parental controls.
   - 13 Bluetooth: headphones, keyboards
   - 14 Graphics: the Pi's V3D draws the desktop (shipped 2026-11-30).
-  - 15 A 64-bit PC: the x86-64 desktop through UEFI firmware (shipped 2026-12-02). Its 15.x steps: 15.1 a 64-bit `user/libjt` and every app at ring 3 (slice 4b); 15.2 a real UEFI PC from a USB stick (slice 5); signed releases a Pi accepts again; the 15 film.
+  - 15 A 64-bit PC: the x86-64 desktop through UEFI firmware (shipped 2026-12-02). Its 15.x steps: the 15 film and a signed release a Pi accepts again (15.0.x patches); 15.1 a 64-bit `user/libjt` and every app at ring 3 (slice 4b); 15.2 a real UEFI PC from a USB stick (slice 5).
   - Planned to 20 (proposed 2026-12-02; each waits on its gate, and Joshua confirms the number):
     - 16 On its own: nothing needs the Mac. Samantha calls the model from the Pi over its own HTTPS with the key on the card, speech-to-text and Spotify move onto the Pi, and `tools/claude-relay/` is deleted (issues 1227, 1195). Gate: the suite has no relay process anywhere, and `sam` answers on the board with the Mac off.
     - 17 Every core: the kernel schedules on all four Pi cores and on every PC core, with per-core run queues and spinlocks (issues 1206, 1229). Gate: `smp test` passes in QEMU with `-smp 4` on all three ports, then on the board.
@@ -514,9 +514,9 @@ One line per major version. Each point release is in the GitHub releases and `gi
 
 ## Loop handoff
 
-Updated 2026-11-28. The loop's working notes live in `~/.claude/loops/joshuatree.md` on Joshua's Mac; this is the public summary.
+Updated 2026-12-03. The full state and the restart prompt are in `docs/LOOP-HANDOFF.md`; the loop's private notes live in `~/.claude/loops/joshuatree.md` on Joshua's Mac.
 
-**What the loop is.** One task, one branch, one PR, merged the moment CI is green. Every code PR bumps `VERSION` and adds a line to the Shipped log. The repo requires branches to be up to date, so PRs merge one at a time, the next rebased on main.
+**What the loop is.** One task, one branch, one PR, merged the moment CI is green. Every code PR bumps `VERSION` and adds a line to the Shipped log. The repo requires branches to be up to date, so PRs merge one at a time, the next rebased on main. The loop stops when weekly usage reaches 75% (85% on 2026-12-03; it resets Monday 2026-12-07, 11:00 MST).
 
 **Still open from board night (2026-11-15).**
 1. Plain-HTTP downloads stop after the first segment on the board: a 2.1 MB MP3 said "reply cut short, 800 of 2100300 bytes". Reproduce in QEMU against a 2 MB file served from the host, then fix the receive path.
@@ -526,20 +526,22 @@ Updated 2026-11-28. The loop's working notes live in `~/.claude/loops/joshuatree
 5. A verbose always-on self-test screen on the Pi, a boot mode for the bench.
 6. Board 1's Blender mockup to A+ (scripts on `pi/wall-anime` in `docs/hardware/board1/`): labels clear of parts, real port shapes, the mark on the silkscreen.
 
-**Where things stand (2026-11-29, night).** 13.28.0: a classic Bluetooth keyboard stays paired (dialled at boot, accepted when it calls, an impostor refused; `arm64-btclassic-check.py` boots 6 to 8), and `gpu bench` times a frame's present by the CPU and the V3D, whose board numbers pick v14's next slice (`arm64-gpu-check.py`). Before that, 2026-11-28: 13.27.7 makes the PC (and so the web demo) match the Pi: Weather on the Pi's blue sky and yellow sun (`ring3weather-check.py`), a blue Files icon of a folder with a burrow door in place of the Finder-like face, and more colour in every painted icon (`iconart`, `iconlight`, `calicon`). The landing shots read a canned forecast (`tools/checks/wxfixture.py`), so the hero no longer says "Request failed", and the footer loses its repeated links. Next: corner-drag resize on the PC, which only snaps today, and one source per app for both kernels. 13.27.6 lets CI sign the Pi's updates: the release job signs each `kernel8.img` with its own key (`tools/release-sign.sh`), which the kernel trusts for the OS image only, never for an app, so a Pi updates with no step on the Mac once Joshua runs `tools/release-key.sh` (check: `appsig-fuzz-check.sh`, `arm64-update-check.py`). 13.27.4 and 13.27.5 are the Joshua Tree Book (`landing/book/`, with its PDF) and a fast lane for book-only PRs. 13.27.3 gets `update` working again on the Pi: 13.27.0's painted art took `kernel8.img` to 4.33 MB, over the 3.9 MiB a Pi can fetch, so the 13.27.x releases shipped without a Pi kernel. The wallpaper and splash now ship deflated (3.89 MB), and `arm64-image-size-check.py` fails any PR that goes over. It also tidies the repo (the root's loose SVGs into `docs/`, unused leftovers gone) and puts the brand kit on the new look, with iPhone wallpapers in `docs/brand/wallpaper/`. 13.27.2 takes Samantha out of the landing's web demo: it boots the desktop, and `?samantha` opts back in. 13.27.1 and 13.27.0 are the new look: Surenix-style painted dock icons and a soft dusk wallpaper. 13.26.0 brings age encryption to the Pi, 13.25.0 real ACPI power off on the PC and Mail sign-in from its window, 13.24.0 auto lock. Older releases: the Shipped section and each release's notes.
+**Where things stand (2026-12-03).** Main is 15.0.1 (PR 1239). Since 2026-12-01: 14.2.0 (PR 1234) put the x86-64 kernel on the desktop in `qemu-system-x86_64`, 14.2.1 (PR 1237) put one real desktop shot atop the README, and 15.0.0 (PR 1236) booted that desktop through UEFI firmware (`x86_64-uefi-check.py`). In flight: PR 1240 (15.0.2, the book catches up with 14 and 15), branch `film-15` (15.0.3, the film ends on "Joshua Tree 15", `film-major-check.py`), a cleanup PR (15.0.4) and a brand kit PR (15.0.5). Still open: PR 1233 (15.1.0, glass icons and the bug hunt) is red on a FAT and heap race in ring3stress and fatcycle; PR 1235 (CI on 16 shards) is an unreviewed draft; PR 1231 closes once 1233 lands; issue 1238, the live smoke, is red because Chat calls turing.jaybulb.com over plain HTTP.
 
-**Waiting on Joshua.** Once, on the Mac: `tools/release-key.sh` (sets the `JT_RELEASE_KEY` secret, writes `arch/arm64/release_key.h`), then commit that header or paste its `RELEASE_KEY` line to Claude. The first release built with it still needs `tools/update-sign.sh`, since Pis trust CI's key only once they run it; every release after signs itself. The board pass (`docs/TESTING.md`), with the newest card flashed when it is in. The physical halves of 9.0 and 10.0 (a stranger builds a Nimbus from the guide; a month as Joshua's only computer), the GPU and the camera stay open as board work.
+**Waiting on Joshua.** No release since 13.19.1 has `kernel8.sig`, so every Pi refuses `update`. One release signed with the app key is needed: `tools/update-sign.sh TAG` on the Mac Mini, which holds the key. The board pass (`docs/TESTING.md`), with the newest card flashed when it is in. The physical halves of 9.0 and 10.0 (a stranger builds a Nimbus from the guide; a month as Joshua's only computer), the GPU and the camera stay open as board work. 19 and 20 need the board and his sign-off.
 
 **Next, in order.**
-1. Whatever the board shows broken (`docs/TESTING.md`), `update` first now that the image fits.
-2. Corner-drag resize on the PC and web demo (the Pi has it; the PC only snaps), then one source per app for both kernels (Weather and Stocks first).
-3. Split the biggest files: `landing/v86/embed.js` (2,574 lines), then `user/samantha.c`, `arch/arm64/ask.c`, `main.c` and `browser.c`.
-4. The GPU present slice (`gpu_blit` behind `fb_copy`, `gpu present on|off`, `gpu bench`), then 14.0.
+1. Merge PR 1240 (15.0.2), then the film (15.0.3), then the cleanup (15.0.4) and brand kit (15.0.5) PRs.
+2. Fix the FAT and heap race, land PR 1233 (15.1.0), close 1231.
+3. Get the live smoke green (issue 1238).
+4. One release signed with the app key, so Pis can `update` again.
+5. 15.1: a 64-bit `user/libjt` and every app at ring 3. 15.2: a real UEFI PC from a USB stick.
+6. Majors 16 (nothing needs the Mac relay), 17 (every core, SMP) and 18 (USB storage and ELF apps from disk), each on its gate.
 
 Restart prompt:
 
 ```
-/loop Joshua Tree to 14.0: (1) whatever the board pass in docs/TESTING.md shows broken, update first; (2) the Burrow icon redrawn; (3) split the biggest files, embed.js first; (4) the GPU present slice (gpu_blit, gpu present on|off, gpu bench, host test); then 14.0. One PR at a time, merge on green CI. Very short replies.
+/loop joshuatree to v18. Each tick: read ~/.claude/usage.json; if five_hour >= 95% wait until resets_at; if seven_day >= 75% stop. Work docs/LOOP-HANDOFF.md "Next, in order", one PR at a time, merged on green, no reruns of real failures. Never the Mac relay, never ask Joshua to test, headless only, terse replies.
 ```
 
 Rules kept:
