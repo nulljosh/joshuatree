@@ -295,34 +295,37 @@ void _start(void) {
 <section class="chapter" data-src="docs/book/05-the-card.md">
 <header class="opener"><div class="plate" style="--img: url(art/files.png)" aria-hidden="true"></div><p class="chap-no"><span>Chapter 5</span><b>5</b></p></header>
 <h1 id="05-the-card">Files and the card</h1>
-<p>Everything you save on a Pi lands on its micro SD card, in a FAT32 file system any Mac or PC can read.</p>
+<p>Everything you save on a Pi lands on its micro SD card. The card uses <b>FAT32</b>, a way of laying out files that any Mac or PC can read.</p>
 <h2 id="05-the-card-fat32">FAT32</h2>
-<p><code>drivers/fat.c</code> reads and writes the card's FAT32 partition: directories, long names, and files that grow cluster by cluster. Notes, Reminders and your settings are files you could open on your Mac.</p>
+<p>A <b>file system</b> is the set of rules that turns a card full of numbered blocks into folders and files with names. FAT32 is one of the oldest and most widely understood, which is why Joshua Tree uses it.</p>
+<p><code>drivers/fat.c</code> reads and writes the card's FAT32 area: folders, long file names, and files that grow one <b>cluster</b> (a fixed-size block of the card) at a time. Your notes, your reminders and your settings are all ordinary files you could open on a Mac.</p>
 <aside class="box try"><p class="box-h">Try it yourself</p><p>Write a note, shut the Pi down, put the card in your Mac and open it. Your note is there as a plain text file.</p></aside>
 <h2 id="05-the-card-encryption">Encryption</h2>
-<p>Some files should stay private even if someone takes the card. The <code>age</code> command encrypts and decrypts files in the same format as the <code>age</code> tool on your Mac, so a file locked on one opens on the other.</p>
+<p>Some files should stay private even if someone takes the card. <b>Encryption</b> scrambles a file so it can only be read with the right key. The <code>age</code> command encrypts and decrypts files in the same format as the <code>age</code> tool on a Mac, so a file locked on one opens on the other.</p>
 <h2 id="05-the-card-accounts">Accounts</h2>
-<p>A card can hold more than one person. Passwords are stored hashed, and a standard user cannot read the files that hold them. Some names are protected outright, because an 8.3 short name can reach the same file as a long one; the kernel compares protected names in that short form.</p>
+<p>One card can hold more than one person. Passwords are never stored as they are typed. They are stored <b>hashed</b>, as fingerprints, like the ones in Chapter 4: the system can check that a password matches without ever keeping the password itself. A standard user can't read the files that hold those fingerprints.</p>
+<p>Some file names are protected outright. FAT32 gives every file two names: its long name and an old-style short one, eight letters plus a three-letter ending, like <code>PASSWORD.TXT</code>. Both lead to the same file. So the kernel compares protected names in their short form, and nobody can slip past a guard by using the other name.</p>
 <h2 id="05-the-card-summary">Summary</h2>
-<p>The card is plain FAT32, readable anywhere, with the kernel guarding the few files that must stay private. Next, the network.</p>
+<p>The card is plain FAT32, readable anywhere, and the kernel guards the few files that must stay private. Next, the internet.</p>
 <a class="edit" href="https://github.com/nulljosh/joshuatree/edit/main/docs/book/05-the-card.md">Edit this page</a>
 </section>
 <section class="chapter" data-src="docs/book/06-online.md">
 <header class="opener"><div class="plate" style="--img: url(art/weather.png)" aria-hidden="true"></div><p class="chap-no"><span>Chapter 6</span><b>6</b></p></header>
 <h1 id="06-online">Online</h1>
-<p>A computer you can trust has to reach the internet without trusting everything on it.</p>
+<p>A computer you can trust has to reach the internet without trusting everything it finds there.</p>
 <h2 id="06-online-wi-fi-and-tls">Wi-Fi and TLS</h2>
-<p>On the Pi the kernel brings up the Wi-Fi chip itself, asks for an address over DHCP and speaks TLS through BearSSL, a small library vendored under <code>third_party/</code>. HTTPS needs the right time to check a certificate, so the Pi sets its clock before it trusts a site.</p>
+<p>On the Pi, the kernel starts the Wi-Fi chip itself. It asks the router for an address, using a set of rules called <b>DHCP</b>, and then speaks <b>TLS</b>, the lock behind the padlock in your browser, through BearSSL, the small security library kept in <code>third_party/</code>.</p>
+<p>A secure website proves who it is with a <b>certificate</b>, and every certificate has dates it is valid between. A computer with the wrong time can't tell a good certificate from an expired one. So the Pi sets its clock before it trusts any site.</p>
 <h2 id="06-online-mail-and-calendars">Mail and calendars</h2>
-<p>Mail signs in from its own window: the kernel draws the sheet that asks for your password, so the password never passes through the app. Calendar syncs over CalDAV, the same protocol your phone uses.</p>
+<p>Mail signs in from its own window. The box that asks for your password is drawn by the kernel, not by the app, so your password never passes through the app at all. Calendar keeps in step with your other calendars over <b>CalDAV</b>, the same system your phone uses.</p>
 <h2 id="06-online-blackcomb">Blackcomb</h2>
-<p>Blackcomb is the browser, <code>arch/arm64/browser.c</code>. It fetches a page into one buffer of up to 4 MB, inflates a gzip body if there is one, and draws text and pictures. That 4 MB ceiling matters well beyond browsing, as the next chapter shows.</p>
-<p><b>Listing 6-1:</b> The ceiling, from <code>arch/arm64/browser.c</code></p>
+<p>Blackcomb is the web browser, in <code>arch/arm64/browser.c</code>. It downloads a page into one space in memory of up to 4 MB, unpacks it if it arrived squeezed, and draws the text and pictures. That 4 MB limit matters far beyond browsing, as the next chapter shows.</p>
+<p><b>Listing 6-1:</b> The limit, from <code>arch/arm64/browser.c</code></p>
 <pre class="shell"><code>#define RAW_MAX (4u &lt;&lt; 20)  /* the reply as it came, headers and all */</code></pre>
-<p>One line, and it decides what the Pi can download in one go: 4 MiB, headers included. The release job reads the same number, as you will see.</p>
-<aside class="box try"><p class="box-h">Try it yourself</p><p>Open Blackcomb from the dock and visit a plain page such as <code>example.com</code>. Then type <code>update</code> in the Terminal: the same networking code asks GitHub whether there is a newer Joshua Tree.</p></aside>
+<p>One line, and it decides how much the Pi can download in one go. <code>4u &lt;&lt; 20</code> means 4 shifted left by 20 bits, which is 4 × 1,048,576 bytes: 4 MiB, including the <b>headers</b>, the short labels a web server sends before the page itself. The job that builds each release reads this same number, as you will see.</p>
+<aside class="box try"><p class="box-h">Try it yourself</p><p>Open Blackcomb from the dock and visit a plain page such as <code>example.com</code>. Then type <code>update</code> in Terminal. The same networking code asks GitHub whether a newer Joshua Tree is out.</p></aside>
 <h2 id="06-online-summary">Summary</h2>
-<p>The Pi joins Wi-Fi, checks certificates and fetches pages with code you can read. Next, how it updates itself.</p>
+<p>The Pi joins Wi-Fi, checks certificates and fetches pages, all with code you can read. Next, how it updates itself.</p>
 <a class="edit" href="https://github.com/nulljosh/joshuatree/edit/main/docs/book/06-online.md">Edit this page</a>
 </section>
 <section class="chapter" data-src="docs/book/07-updating-itself.md">
