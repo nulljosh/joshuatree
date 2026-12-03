@@ -111,7 +111,7 @@ once |1|The whole web's roots: the Pi's trust anchors hold every root in Mozilla
 once |7|CI tooling packs ARM checks across the ARM shards only and rejects fixed test paths before builds (host only)|python3 ./tools/checks/ci-tooling-check.py
 once |1|Dock slot constants agree with kernel.c (static drift guard)|python3 ./tools/checks/dockslots-check.py
 once |1|Keyrate (13.24.0): the page `keyrate` serves is one offline file of about 42 KB, loading nothing by src, href, import, CSS url() or @import, fetch() or a Worker|python3 ./tools/checks/keyrate-offline-check.py
-once |1|README opener (13.24.0, #1156; 14.2.1): the README opens on the landing h1 and one real desktop shot whose clock shows a time, with no screenshot wall and no banner|python3 ./tools/checks/readme-banner-check.py
+once |1|README opener (13.24.0, #1156; 14.2.1; 15.0.1): the README opens on its name, Joshua Tree, and one real desktop shot whose clock shows a time, with no screenshot wall and no banner|python3 ./tools/checks/readme-banner-check.py
 once |1|No check hard-codes a fixed temp path or socket, so two suites cannot corrupt each other (static, baseline only shrinks)|python3 ./tools/checks/tmp-paths-check.py
 once |1|docs/ARCHITECTURE.md states only what the source says: icon shape and light, fonts, colours, dock and window numbers, caption timings (static)|python3 ./tools/checks/design-doc-check.py
 once |1|every source file the progress graph counts has a row in docs/ARCHITECTURE.md (docs at 100 percent, 6.59.1) (static)|python3 ./tools/checks/doc-coverage-check.py
@@ -297,6 +297,7 @@ once|3|Menu bar mark AA (no false interior seams) on its terracotta ground|pytho
 once|2|Boot splash draws the brand glyph, not the old crayon or stick tree|python3 ./tools/checks/bootmark-check.py
 once|0|Boot splash draws the tree on stroke by stroke, never pops in whole, terracotta ground last|python3 ./tools/checks/bootanim-check.py
 once |1|Landing eyebrow tracks roadmap Latest, H1 stays the brand line|./tools/checks/landing-headline-check.sh
+once |1|Landing: Try it zooms into the OS in 2 to 3 s, then opens the demo full screen; reduced motion and Cmd-click skip it|node ./tools/checks/landing-zoom-check.mjs
 once |1|Landing app wall: clips load early, sit over their stills and fade in only when playing (no flash on scroll)|python3 ./tools/checks/landing-clip-still-check.py
 once |1|Idle tour still cycles all 8 real dock apps|node ./tools/checks/tourappcount-check.mjs
 once |1|Idle tour autoplay fix is in place (tourArmed reset)|node ./tools/checks/idletour-arm-reset-check.mjs
