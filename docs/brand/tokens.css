@@ -13,6 +13,8 @@
   --accent: #b5502c;    /* terracotta: the mark's soil, focus rings, links */
   /* The painting's own colours, for illustration only (brand art, the brand page), never UI chrome. */
   --bark: #5a3623; --sienna: #9f693c; --ochre: #dca872; --sage: #6b6640; --soil: #d98a5a;
+  /* Studio (15.1.0): the silver wallpaper and the tree printed on our hardware, crowns near the surface's own tone. */
+  --silver: #d6d7db; --silver-body: #c4c5c9; --crown-quiet: #a8b0a2; --trunk-quiet: #808082;
   /* The desktop (kernel constants). */
   --window-body: #f5f0eb;  /* WINDOW_BODY */
   --window-ink: #1c1c1e;   /* WINDOW_INK */

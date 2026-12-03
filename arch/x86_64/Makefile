@@ -33,7 +33,7 @@ png.o: $(ROOT)/drivers/png.c $(ROOT)/drivers/png.h $(ROOT)/drivers/inflate.h
 	$(CC) $(CFLAGS) $(SHARED) -c $< -o $@
 inflate.o: $(ROOT)/drivers/inflate.c $(ROOT)/drivers/inflate.h
 	$(CC) $(CFLAGS) $(SHARED) -c $< -o $@
-wall.o: $(ROOT)/arch/arm64/wall.c $(ROOT)/arch/arm64/park_wall.h
+wall.o: $(ROOT)/arch/arm64/wall.c $(ROOT)/arch/arm64/park_wall.h $(ROOT)/arch/arm64/studio_wall.h
 	$(CC) $(CFLAGS) $(SHARED) -c $< -o $@
 text.o: $(ROOT)/arch/arm64/text.c $(ROOT)/drivers/ttf.h $(ROOT)/lib/text_ink.h
 	$(CC) $(FPFLAGS) -c $< -o $@

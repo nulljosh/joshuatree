@@ -148,9 +148,9 @@ inflate.o: ../../drivers/inflate.c
 	$(CC) $(SHARED) -c $< -o $@
 jpeg.o: ../../drivers/jpeg.c ../../drivers/jpeg.h   # 6.14.0: Blackcomb's inline JPEGs (Movies has its own ring-3 copy)
 	$(CC) $(SHARED) -c $< -o $@
-wall.o: wall.c park_wall.h
+wall.o: wall.c park_wall.h studio_wall.h
 	$(CC) $(SHARED) -c $< -o $@
-pi-wall.o: wall.c park_wall.h   # 8.9.0: the Pi starts on the park picture
+pi-wall.o: wall.c park_wall.h studio_wall.h   # 8.9.0: the Pi starts on the park picture
 	$(CC) $(SHARED) -DPI_BUILD -c $< -o $@
 # The dock: the i386 desktop's own painters and dock layout, the same source files, drawn through main.c's window shim.
 GUIOBJ = gui_paint.o dock_geom.o

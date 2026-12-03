@@ -7,7 +7,7 @@ of 4128768 bytes or more and the Pi's `update` has nothing to install. 13.27.0's
 over the same limit, read from .github/workflows/release.yml so the two cannot drift.
 
 Discriminating: store park_wall.h's pixels raw again (park_px, 518 KB) and the image is 4.39 MB, over the limit.
-It also proves the stored pictures unpack: park_wall.h and splash_mark.h each carry an Adler-32 of the unpacked bytes.
+It also proves the stored pictures unpack: park_wall.h, studio_wall.h (15.1.0) and splash_mark.h each carry an Adler-32 of the unpacked bytes.
 Usage: python3 tools/checks/arm64-image-size-check.py"""
 import os, re, subprocess, sys, zlib
 
@@ -19,7 +19,7 @@ if not m: sys.exit("FAIL: release.yml no longer names the kernel8.img size limit
 LIMIT = int(m.group(1))
 
 bad = []
-for hdr, name, total, sumdef in (("park_wall.h", "park_z", 960 * 540, "PARK_Z_SUM"), ("splash_mark.h", "splash_mark_z", 400 * 400, "SPLASH_MARK_Z_SUM")):
+for hdr, name, total, sumdef in (("park_wall.h", "park_z", 960 * 540, "PARK_Z_SUM"), ("studio_wall.h", "studio_z", 960 * 540, "STUDIO_Z_SUM"), ("splash_mark.h", "splash_mark_z", 400 * 400, "SPLASH_MARK_Z_SUM")):
     src = open(os.path.join(ARCH, hdr)).read()
     if name + "[" not in src: bad.append(f"{hdr}: no {name}, the picture is stored raw"); continue
     body = src[src.index(name + "["):]

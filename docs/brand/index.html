@@ -82,6 +82,7 @@ footer { margin-top: 96px; padding-top: 24px; border-top: 1px solid var(--rule);
   h1 { font-size: 48px; line-height: 64px; }
   .ty { grid-template-columns: 1fr; gap: 4px; }
 }
+  #studies .row { display: flex; gap: 16px; flex-wrap: wrap; } #studies .row img { width: 240px; height: auto; border-radius: 12px; background: #fbfaf5; padding: 12px; box-sizing: border-box; }
 </style>
 </head>
 <body>
@@ -154,9 +155,23 @@ footer { margin-top: 96px; padding-top: 24px; border-top: 1px solid var(--rule);
   </ul>
 </section>
 
+<section id="studio">
+  <h2>Studio, the default wallpaper</h2>
+  <p>Since 15.1, the Pi starts on Studio: our own computer, Nimbus (<code>docs/hardware/</code>), in silver on a silver sweep, with the real desktop on its screen and a small tree on its front where a maker's mark goes. The tree is printed in sage-grey close to the body, so it belongs to the computer and does not shout. The source is <code>art/wallpaper/studio.jpg</code>, made by <code>tools/gen/gen_studio_art.py</code>; <code>tools/gen/gen_park_wall.py studio</code> turns it into <code>arch/arm64/studio_wall.h</code>. The park below stays in Settings.</p>
+  <img class="wall" src="studio-wall.jpg" width="1920" height="1080" alt="The Studio wallpaper: the Nimbus computer in silver on a soft grey sweep, our desktop on its screen and a small sage-grey tree on its front">
+  <h3 class="sub">Its colours</h3>
+  <ul class="pal"><li style="background:#d6d7db" title="#d6d7db sweep"></li><li style="background:#c4c5c9" title="#c4c5c9 body"></li><li style="background:#a8b0a2" title="#a8b0a2 tree crowns"></li><li style="background:#808082" title="#808082 tree trunk"></li><li style="background:#2a2a2c" title="#2a2a2c bezel"></li></ul>
+</section>
+
+<section id="studies">
+  <h2>Tree studies</h2>
+  <p>Three takes on the mark (2026-12-02): a line drawing, a sticker and a clay model. They are references for the next mark and for illustration, not UI. Where the tree sits on our hardware or our wallpapers, its crowns take a tone near the surface it is on (sage-grey on silver), never a loud lime.</p>
+  <div class="row"><img src="studies/tree-line.png" width="240" alt="Tree study: line drawing"><img src="studies/tree-sticker.png" width="240" alt="Tree study: sticker with a dark outline, lime crowns and white rocks"><img src="studies/tree-clay.jpg" width="240" alt="Tree study: clay model with a terracotta trunk and lime crowns on yellow"></div>
+</section>
+
 <section id="wallpaper">
-  <h2>The wallpaper</h2>
-  <p>Joshua Tree National Park at dusk, painted soft: rose and violet ridges, backlit trees and a quiet middle for the dock. It is the Pi's default since 13.27, and the landing and the README use it too. The source is <code>art/wallpaper/park-dusk.jpg</code>. <code>tools/gen/gen_park_wall.py</code> turns it into <code>arch/arm64/park_wall.h</code>: 960 by 540 in 256 colours, scaled up smoothly with no scanlines. Settings can still pick a flat colour.</p>
+  <h2>The park wallpaper</h2>
+  <p>Joshua Tree National Park at dusk, painted soft: rose and violet ridges, backlit trees and a quiet middle for the dock. It was the Pi's default from 13.27 to 15.0 and is still in Settings, and the landing and the README use it too. The source is <code>art/wallpaper/park-dusk.jpg</code>. <code>tools/gen/gen_park_wall.py</code> turns it into <code>arch/arm64/park_wall.h</code>: 960 by 540 in 256 colours, scaled up smoothly with no scanlines. Settings can still pick a flat colour.</p>
   <img class="wall" src="park-wall.png" width="1920" height="1080" alt="The park wallpaper: a soft painted dusk over rose and violet ridges, with Joshua trees and granite boulders">
   <h3 class="sub">Its colours</h3>
   <ul class="pal"><li style="background:#463064" title="#463064"></li><li style="background:#593962" title="#593962"></li><li style="background:#653f6c" title="#653f6c"></li><li style="background:#7b4863" title="#7b4863"></li><li style="background:#825070" title="#825070"></li><li style="background:#8f515c" title="#8f515c"></li><li style="background:#9c5b6c" title="#9c5b6c"></li><li style="background:#b06270" title="#b06270"></li><li style="background:#ba6b6f" title="#ba6b6f"></li><li style="background:#c47764" title="#c47764"></li><li style="background:#d28369" title="#d28369"></li><li style="background:#e9956f" title="#e9956f"></li></ul>
