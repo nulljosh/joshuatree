@@ -60,55 +60,65 @@
 <section class="chapter" data-src="docs/book/00-preface.md">
 <header class="opener"><div class="plate" style="--img: url(art/park.png)" aria-hidden="true"></div></header>
 <h1 id="00-preface">Preface</h1>
-<p>This book builds a whole computer from nothing and shows you every part of it. Joshua Tree is a kernel for the PC, the Raspberry Pi 4 and, since 15, a 64-bit PC that boots through UEFI, the desktop it draws, the apps that run on it and Samantha, who answers when you talk to it. There is no libc and no borrowed operating system underneath. When something happens on the screen, some file in this repository made it happen, and this book shows you which one.</p>
-<p>You do not need to have written a kernel before. You need to have written a little code in something, C or Python or Swift, and to be curious about what happens between pressing the power button and seeing a desktop.</p>
+<p>This book is about one computer system, built from nothing, and how every part of it works.</p>
+<p>The system is called Joshua Tree. It is an <b>operating system</b>: the program that starts when you switch a computer on, draws the screen, listens to the keyboard and runs every other app. Windows, macOS and Android are operating systems too. Joshua Tree is much smaller, and that is the point. It is small enough to read all the way through.</p>
+<p>Joshua Tree runs on three kinds of computer: an older 32-bit PC, the Raspberry Pi 4 (a whole computer about the size of a deck of cards), and, since version 15, a modern 64-bit PC. It has its own desktop, its own apps, and Samantha, a voice that answers when you talk to it. Nothing underneath it was borrowed from another operating system. It doesn't even use libc, the standard toolbox almost every C program leans on. When something happens on the screen, a file in the Joshua Tree project made it happen, and this book shows you which one.</p>
+<h2 id="00-preface-who-this-book-is-for">Who this book is for</h2>
+<p>You don't need to have built an operating system before. It helps to have written a little code in any language: Python, Scratch, Swift or C. More than that, you need to be curious about what happens between pressing the power button and seeing a desktop.</p>
+<p>Every new word is explained the first time it appears, in <b>bold</b>. Code comes in short pieces, and every piece is explained.</p>
 <p>This edition covers Joshua Tree 15.</p>
 <h2 id="00-preface-how-to-read-it">How to read it</h2>
-<p>Read the chapters in order the first time. Each one builds on the last and ends with something you can boot. Type the commands in yourself; you learn a machine through your fingers.</p>
-<aside class="box note"><p class="box-h">Note</p><p>The book is built from the same repository as the system, so a chapter and the code it describes change together.</p></aside>
-<p>When you see a block like this one, it is something to type in a terminal on your Mac:</p>
+<p>Read the chapters in order the first time. Each one builds on the one before and ends with something you can run. Type the commands yourself instead of copying them. You learn a machine through your fingers.</p>
+<aside class="box note"><p class="box-h">Note</p><p>This book is built from the same files as the system. When the code changes, the chapter that describes it changes with it.</p></aside>
+<p>When you see a block like this one, it is something to type into the Terminal app on a Mac:</p>
 <pre class="shell"><code>make run</code></pre>
 <h2 id="00-preface-getting-joshua-tree">Getting Joshua Tree</h2>
-<p>Clone the repository and install the two tools it needs:</p>
+<p>Open Terminal and type these three lines. The first copies the project onto your computer, the second steps into its folder, and the third installs the two tools it needs:</p>
 <pre class="shell"><code>git clone https://github.com/nulljosh/joshuatree
 cd joshuatree
 brew install lld qemu</code></pre>
-<p>That is all. Stock Apple clang builds the kernel; QEMU runs it.</p>
+<p>If Terminal says it can't find <code>brew</code>, install Homebrew first from brew.sh.</p>
+<p><code>lld</code> is a <b>linker</b>: it joins the pieces of the system into one file a computer can start. QEMU is an <b>emulator</b>: a pretend computer that runs inside your Mac, so you can start Joshua Tree without touching real hardware. The <b>compiler</b>, which turns code into instructions the processor understands, is already on your Mac. It's called clang.</p>
 <h2 id="00-preface-pictures">Pictures</h2>
-<p>The chapter plates are dithered, with scanlines, from Joshua Tree's own painting and screenshots, and from two photographs on Wikimedia Commons:</p>
+<p>The pictures at the start of each chapter are printed in dots and lines, like an old book, from Joshua Tree's own painting and screenshots, and from two photographs on Wikimedia Commons:</p>
 <ul><li>Chapter 1: <em>Raspberry Pi 4 Model B - Side</em> by Laserlicht, CC BY-SA 4.0. The plate made from it is shared under the same licence.</li><li>Chapter 2: <em>Intel 80386 DX die</em> by Pauli Rautakorpi, CC BY 3.0.</li></ul>
 <a class="edit" href="https://github.com/nulljosh/joshuatree/edit/main/docs/book/00-preface.md">Edit this page</a>
 </section>
 <section class="chapter" data-src="docs/book/01-first-boot.md">
 <header class="opener"><div class="plate" style="--img: url(art/pi.png)" aria-hidden="true"></div><p class="chap-no"><span>Chapter 1</span><b>1</b></p></header>
 <h1 id="01-first-boot">Your first boot</h1>
-<p>In this chapter you build the kernel and boot it, first in QEMU and then on a real Raspberry Pi 4.</p>
+<p>In this chapter you build Joshua Tree and start it twice: first on a pretend computer inside your Mac, then on a real Raspberry Pi 4.</p>
 <h2 id="01-first-boot-building-it">Building it</h2>
-<p>From the top of the repository:</p>
+<p>In Terminal, inside the <code>joshuatree</code> folder, type:</p>
 <pre class="shell"><code>make</code></pre>
-<p><code>make</code> compiles every file under <code>kernel/</code>, <code>drivers/</code> and <code>lib/</code> with clang for a bare i386 machine and links them into one file, <code>kernel.elf</code>. Nothing in it calls an operating system, because there is none: the kernel is the first code that runs after the firmware.</p>
+<p><code>make</code> is a tool that follows a recipe. Joshua Tree's recipe, the <code>Makefile</code>, tells it to compile every file under <code>kernel/</code>, <code>drivers/</code> and <code>lib/</code> for an i386 processor (the 32-bit Intel family) and join them into one file called <code>kernel.elf</code>.</p>
+<p>The <b>kernel</b> is the heart of an operating system. It is the first program to run after the computer's built-in startup code, the <b>firmware</b>, has finished. That means the kernel has no one to ask for help. There is no operating system underneath it to open files or draw text. The kernel has to do all of that itself.</p>
 <h2 id="01-first-boot-booting-it">Booting it</h2>
+<p><b>Booting</b> means starting a computer and its operating system. Type:</p>
 <pre class="shell"><code>make run</code></pre>
-<p>QEMU starts a virtual PC, loads <code>kernel.elf</code> and jumps to it. A few seconds later you see the desktop: a menu bar, the dock and the flat blue wallpaper the PC starts on.</p>
-<aside class="box note"><p class="box-h">Note</p><p><code>./check.sh</code> boots the same kernel without a window and proves it reached the desktop. Every change to this repository is checked that way, and by about four hundred other checks, before it can merge.</p></aside>
+<p>QEMU starts a pretend PC, loads <code>kernel.elf</code> and jumps to its first instruction. A few seconds later you see the desktop: a menu bar along the top, the dock along the bottom, and the plain blue wallpaper the PC version starts with.</p>
+<aside class="box note"><p class="box-h">Note</p><p><code>./check.sh</code> boots the same kernel without opening a window and checks that it reached the desktop. Every change to Joshua Tree has to pass that check, and about four hundred others, before it is allowed in.</p></aside>
 <h2 id="01-first-boot-on-a-raspberry-pi">On a Raspberry Pi</h2>
-<p>The Pi build lives in <code>arch/arm64/</code>. Put a micro SD card in your Mac and run:</p>
+<p>The Pi version lives in its own folder, <code>arch/arm64/</code>. Put a micro SD card in your Mac and type:</p>
 <pre class="shell"><code>tools/flash-pi.sh</code></pre>
-<p>It builds <code>kernel8.img</code>, writes it and the Pi's firmware to the card, and keeps whatever was there as a backup. Put the card in the Pi, connect a screen, a keyboard and a mouse, and turn it on. The Pi boots on its own painting, Joshua Tree at dusk.</p>
-<aside class="box try"><p class="box-h">Try it yourself</p><p>Open the Terminal from the dock and type <code>mem</code>, then <code>cores</code>. The first shows how much memory the kernel has handed out; the second lists the Pi's four cores. Both answers come from code you just built.</p></aside>
+<p>This builds <code>kernel8.img</code>, the Pi's version of the kernel, and copies it to the card along with the Pi's own startup files. Anything already on the card is saved as a backup first. Put the card in the Pi, plug in a screen, a keyboard and a mouse, and switch it on. The Pi starts on its own painting: the Joshua Tree park at dusk.</p>
+<aside class="box try"><p class="box-h">Try it yourself</p><p>Open Terminal from the dock and type <code>mem</code>, then <code>cores</code>. <code>mem</code> shows how much memory the kernel has handed out so far. <code>cores</code> lists the Pi's four <b>cores</b>, the parts of its processor that can each run a program at the same time. Both answers come from code you just built.</p></aside>
 <h2 id="01-first-boot-what-just-happened">What just happened</h2>
-<p>Two builds came out of one repository. The PC kernel is 32-bit x86 and boots under QEMU or from a USB stick. The Pi kernel is 64-bit ARM and boots from the card. They share drivers, fonts and the look, and each has its own way of starting, which is the next chapter.</p>
+<p>One project made two different systems. The PC kernel is written for <b>32-bit x86</b>, the kind of processor in older PCs, and runs in QEMU or from a USB stick. The Pi kernel is written for <b>64-bit ARM</b>, the kind of processor in phones and in the Pi, and runs from the card.</p>
+<p>Because the processors are different, the two kernels start up in different ways. But they share a lot: the <b>drivers</b> (code that talks to one piece of hardware, like the disk or the keyboard), the fonts and the look. How each one starts is the next chapter.</p>
 <h2 id="01-first-boot-summary">Summary</h2>
-<p>You built a kernel with one command and booted it twice, once in a virtual PC and once on real hardware. The next chapter follows it through its first second: from the firmware's jump to the first pixel.</p>
+<p>You built a kernel with one command and booted it twice: once on a pretend PC and once on a real computer. Next, you follow it through its first second, from the moment the firmware lets go to the first dot of colour on the screen.</p>
 <a class="edit" href="https://github.com/nulljosh/joshuatree/edit/main/docs/book/01-first-boot.md">Edit this page</a>
 </section>
 <section class="chapter" data-src="docs/book/02-power-to-pixel.md">
 <header class="opener"><div class="plate" style="--img: url(art/chip.png)" aria-hidden="true"></div><p class="chap-no"><span>Chapter 2</span><b>2</b></p></header>
 <h1 id="02-power-to-pixel">From power to pixel</h1>
-<p>This chapter follows the kernel through its first second, from the firmware's jump to the first pixel on the screen.</p>
+<p>This chapter follows the kernel through its first second, from the moment the firmware lets go to the first dot of colour on the screen. Each of those dots is a <b>pixel</b>.</p>
 <h2 id="02-power-to-pixel-two-machines-one-desktop">Two machines, one desktop</h2>
-<p>Joshua Tree runs on two kinds of computer. On a PC the firmware loads <code>kernel.elf</code> and jumps into it in 32-bit protected mode; the code under <code>kernel/</code> and <code>drivers/</code> takes it from there. On the Raspberry Pi 4 the GPU's firmware reads <code>kernel8.img</code> from the card's first partition and starts it on an ARM core; that build lives in <code>arch/arm64/</code>, beside its own <code>main.c</code>.</p>
-<p>The two share a lot: the FAT driver, the PNG, JPEG and inflate decoders in <code>drivers/</code>, the fonts and the look. They do not share a boot.</p>
+<p>Joshua Tree runs on two kinds of computer, and each one starts in its own way.</p>
+<p>On a PC, the firmware loads <code>kernel.elf</code> into memory and jumps to it. By then the processor is in <b>32-bit protected mode</b>, the mode that lets it use lots of memory and keep programs from damaging each other. From there, the code in <code>kernel/</code> and <code>drivers/</code> takes over.</p>
+<p>On a Raspberry Pi 4, something surprising happens first: the graphics chip, the <b>GPU</b>, wakes up before the main processor does. The GPU's firmware reads <code>kernel8.img</code> from the card and starts it on one of the ARM cores. That version of the kernel lives in <code>arch/arm64/</code>, with its own starting file, <code>main.c</code>.</p>
+<p>The two versions share a lot: the FAT driver that reads files from the disk, the decoders in <code>drivers/</code> that open PNG and JPEG pictures and unpack squeezed data, the fonts and the look. They do not share the way they start.</p>
 <figure class="fig"><svg viewBox="0 0 680 180" role="img" aria-label="The PC and the Pi boot differently and meet at the same desktop" font-family="Tree Sans, -apple-system, Helvetica, sans-serif" font-size="13">
 <text x="0" y="24" font-size="11" letter-spacing=".08em" fill="currentColor" class="fig-sub">PC</text>
 <rect x="0.0" y="30" width="206.7" height="46" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
@@ -140,9 +150,9 @@ brew install lld qemu</code></pre>
 <text x="606.2" y="145.5" text-anchor="middle" fill="currentColor">the park</text>
 </svg><figcaption><b>Figure 2-1:</b> The PC and the Pi boot differently and meet at the same desktop.</figcaption></figure>
 <h2 id="02-power-to-pixel-the-first-instructions">The first instructions</h2>
-<p>On the PC, <code>boot/</code> holds the few lines of assembly the firmware jumps to. They set up a stack and call <code>kmain</code>, the kernel's C entry point. From there every subsystem starts in turn: memory, interrupts, the timer, the keyboard and mouse, the disk, then the screen.</p>
-<p>On the Pi the firmware starts the kernel on core 0 and parks the other three. <code>arch/arm64/main.c</code> turns on the MMU and the caches, wakes the other cores, finds the framebuffer through the firmware's mailbox and starts drawing.</p>
-<p>Here is how the PC's <code>kmain</code>, in <code>kernel/kmain.c</code>, begins. The first thing it does is make the serial port work, because serial is how every check in Chapter 9 watches a boot it cannot see:</p>
+<p>On the PC, the <code>boot/</code> folder holds a few lines of <b>assembly</b>, the language closest to what the processor actually reads. Those lines set up a <b>stack</b>, the scratch pad the processor uses to remember where it is, and then call <code>kmain</code>, the kernel's first function written in C. From there, each part of the system starts in turn: memory, <b>interrupts</b> (signals hardware sends to say "something happened"), the timer, the keyboard and mouse, the disk, and last of all the screen.</p>
+<p>On the Pi, the firmware starts the kernel on core 0 and keeps the other three cores waiting. <code>arch/arm64/main.c</code> turns on the <b>MMU</b>, the part of the chip that decides which memory each program may touch, and the <b>caches</b>, small fast memories that keep recently used data close by. It wakes the other cores. Then it asks the firmware, through a channel called the mailbox, where the <b>framebuffer</b> is: the block of memory that holds every pixel on the screen. Change those bytes and the picture changes. Then it starts drawing.</p>
+<p>Here is how the PC's <code>kmain</code> begins, in <code>kernel/kmain.c</code>. The very first thing it does is get the <b>serial port</b> working. A serial port sends text out one letter at a time, and it is how every check in Chapter 9 watches a boot it can't see.</p>
 <p><b>Listing 2-1:</b> The first lines of <code>kmain</code> (abridged)</p>
 <pre class="shell"><code>void kmain(unsigned int multiboot_info_addr){
     serial_init();
@@ -153,12 +163,16 @@ brew install lld qemu</code></pre>
         &amp;&amp; (*(unsigned int *)multiboot_info_addr &amp; (1u &lt;&lt; 12))) {
         const unsigned char *mb = (const unsigned char *)multiboot_info_addr;
         ...</code></pre>
-<p>The bootloader hands <code>kmain</code> one number, the address of a multiboot information block. Bit 12 of its flags says the bootloader also set up a framebuffer, and the bytes after it say where the framebuffer is and how wide. The check against <code>0x400000</code> matters: at this moment only the first few megabytes of memory are mapped, so the kernel reads the block only while it can still reach it.</p>
+<p>Line by line:</p>
+<ul><li><code>serial_init()</code> switches the serial port on, and <code>serial_puts</code> sends the first message, with the version number in it.</li><li><code>entropy_init()</code> starts collecting randomness. Later, the system needs numbers nobody can guess, for example to protect passwords, so it begins gathering them straight away. The comment's DRBG is the random number generator, and a salt is a random value mixed into each password.</li><li>The long <code>if</code> reads a message from the <b>bootloader</b>, the small program that loaded the kernel.</li></ul>
+<p>The bootloader hands <code>kmain</code> exactly one number: the address in memory of an information block. Bit 12 of the block's first number is a yes-or-no flag that means "I also set up a screen for you." If it is on, the bytes after it say where the screen's memory is and how wide the screen is.</p>
+<p>Why check that the address is below <code>0x400000</code>? That number is 4 MB, written in <b>hexadecimal</b>, counting in sixteens, which programmers use for memory addresses. At this moment only the first few megabytes of memory are set up for the kernel to use. So it reads the block only if the block is inside that area, where it can still reach it.</p>
 <h2 id="02-power-to-pixel-the-splash">The splash</h2>
-<p>On the Pi the first thing you see is a grey screen with the tree drawn in one ink. <code>arch/arm64/crash.c</code> draws it, <code>splash_mark</code>, from a 400 pixel coverage map in <code>splash_mark.h</code>. The map ships deflated and is unpacked the first time it is needed, by the same <code>drivers/inflate.c</code> that reads PNG files.</p>
-<aside class="box note"><p class="box-h">Note</p><p>Why compress a picture inside a kernel? Because a Pi updates itself over the network into a buffer of about 4 MB, and every byte of the image counts. Chapter 7 tells that story.</p></aside>
+<p>On the Pi, the first thing you see is a grey screen with the tree drawn in one colour. This is the <b>splash screen</b>. The function <code>splash_mark</code> in <code>arch/arm64/crash.c</code> draws it from a small map in <code>splash_mark.h</code> that records how much of each pixel the tree covers. The map is stored squeezed, the way a zip file is, and unpacked the first time it is needed by <code>drivers/inflate.c</code>, the same code that opens PNG pictures.</p>
+<aside class="box note"><p class="box-h">Note</p><p>Why squeeze a picture inside a kernel? Because a Pi updates itself over the internet into a space of about 4 MB, so every byte counts. Chapter 7 tells that story.</p></aside>
 <h2 id="02-power-to-pixel-the-wallpaper">The wallpaper</h2>
-<p><code>arch/arm64/wall.c</code> paints the desktop's background. The default on the Pi is a painting, Joshua Tree at dusk, kept as 960 by 540 pixels in 256 colours and scaled up to the screen. <code>wall_span</code> works out one row at a time with a fixed-point step, because dragging a window repaints wallpaper every frame and a division per pixel would show.</p>
+<p><code>arch/arm64/wall.c</code> paints the desktop's background. On the Pi, the default is a painting of Joshua Tree at dusk. It is stored at 960 by 540 pixels in 256 colours, then stretched to fill the screen.</p>
+<p>The function <code>wall_span</code> paints one row at a time, and it has to be fast. When you drag a window, the wallpaper behind it is repainted every frame, many times a second.</p>
 <p><b>Listing 2-2:</b> Drawing one row of the wallpaper, from <code>arch/arm64/wall.c</code></p>
 <pre class="shell"><code>void wall_span(unsigned *dst, int x, int y, int n,
                int w, int h, int swap) {
@@ -175,11 +189,13 @@ brew install lld qemu</code></pre>
     unsigned step = (PARK_W &lt;&lt; 16) / (unsigned)w, at = (unsigned)x * step;
     for (int i = 0; i &lt; n; i++, at += step) dst[i] = pal[row[at &gt;&gt; 16]];
 }</code></pre>
-<p>Read it from the bottom. <code>step</code> is how far to move through the picture for each screen pixel, in 16.16 fixed point: the top 16 bits are whole pixels, the bottom 16 are fractions. So the loop does one add and one shift per pixel, never a division. Each byte of the picture is a colour number, and <code>pal</code> turns it into the screen's colour, in whichever byte order the screen wants.</p>
-<p>The first branch is the safety net. If you picked a flat colour, or the stored picture failed its checksum when <code>park_ready</code> unpacked it, the screen gets one colour instead of garbage.</p>
-<aside class="box try"><p class="box-h">Try it yourself</p><p>Open Settings and pick a flat colour for the wallpaper, then pick Park again. The flat colours cost almost nothing to draw; the painting costs one table lookup a pixel.</p></aside>
+<p>Read it from the bottom up.</p>
+<p>The clever part is <code>step</code>. The painting is 960 pixels wide, but a screen might be 1920, so each screen pixel moves half a painting pixel along. Computers are slow at dividing and fast at adding, so <code>wall_span</code> does its one division before the loop starts. It keeps the answer in <b>fixed point</b>: the top 16 bits hold whole pixels and the bottom 16 bits hold the fraction. Inside the loop, each pixel costs one add and one shift (<code>at &gt;&gt; 16</code>, which drops the fraction). Not a single division.</p>
+<p>Each byte of the painting is a colour number from 0 to 255. <code>pal</code>, short for palette, is a table that turns that number into a real screen colour, in whichever byte order this screen expects.</p>
+<p>The <code>if</code> at the top is a safety net. If you picked a flat colour in Settings, or the painting failed its <b>checksum</b> (a quick test that stored data wasn't damaged) when <code>park_ready</code> unpacked it, the row gets one colour instead of garbage.</p>
+<aside class="box try"><p class="box-h">Try it yourself</p><p>Open Settings and pick a flat colour for the wallpaper, then pick Park again. A flat colour costs almost nothing to draw. The painting costs one table lookup per pixel.</p></aside>
 <h2 id="02-power-to-pixel-summary">Summary</h2>
-<p>The firmware hands over, the kernel draws a splash, then the wallpaper, then the desktop on top. The next chapter is that desktop.</p>
+<p>The firmware lets go. The kernel draws a splash, then the wallpaper, then the desktop on top. The next chapter is that desktop.</p>
 <a class="edit" href="https://github.com/nulljosh/joshuatree/edit/main/docs/book/02-power-to-pixel.md">Edit this page</a>
 </section>
 <section class="chapter" data-src="docs/book/03-the-desktop.md">
