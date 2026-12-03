@@ -66,3 +66,14 @@ enc.stdin.close(); enc.wait()
 if enc.returncode: sys.exit("recut: ffmpeg failed")
 os.replace(tmp, a.film)
 print("recut: wrote %s (%.2f s, with music)" % (a.film, dur))
+# 15.0.3: stamp the major bump.py drew (its .major sidecar) and the film's bytes, only for the landing film;
+# tools/checks/film-major-check.py holds VERSION to it.
+import hashlib
+side = a.film + ".major"
+if os.path.exists(side):
+    major = open(side).read().strip(); os.remove(side)
+    landing = os.path.join(ROOT, "landing", "joshua-tree-ad.mp4")
+    if os.path.realpath(a.film) == os.path.realpath(landing):
+        with open(os.path.join(ROOT, "landing", "film-major.txt"), "w") as f:
+            f.write("%s %s\n" % (major, hashlib.sha256(open(a.film, "rb").read()).hexdigest()))
+        print("recut: stamped landing/film-major.txt with major " + major)
