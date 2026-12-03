@@ -2,7 +2,7 @@
 """docs/brand/tokens.css is the one place the brand's colours are written down, and the kernel and the map read theirs
 elsewhere, so this fails when they drift: every desktop token must equal the kernel constant it names, the accent must be
 the house terracotta from docs/ARCHITECTURE.md, the brand page must link the file and not carry its own :root, and
-tools/gen/map.py must read it. Proof it discriminates: change one hex in tokens.css and it prints the pair.
+tools/gen/map.py must read it, the type and space tokens must equal tools/gen/typetokens.py, and every --next-* colour must sit in the kit's "Next, not shipped" box. Proof it discriminates: change one hex in tokens.css and it prints the pair.
 """
 import os, re, sys
 
@@ -27,7 +27,21 @@ if re.search(r"^\s*:root\s*\{", page, re.M): bad.append("docs/brand/index.html c
 if "tokens.css" not in read("tools/gen/map.py"): bad.append("tools/gen/map.py does not read tokens.css")
 for k in ("bg", "fg", "sub", "rule", "card", "accent", "window-ink"): 
     if k not in tok: bad.append("tokens.css has no --%s, which map.py needs" % k)
+# type and space: tokens.css restates tools/gen/typetokens.py's scale (15.0.5), so the kit cannot drift from the landing
+sys.path.insert(0, os.path.join(ROOT, "tools", "gen")); import typetokens as tt
+css = read("docs/brand/tokens.css").split("@media")[0]
+for s in tt.SIZES:
+    for k, v in (("t", "%dpx" % s), ("lh", "%dpx" % tt.lh(s)), ("tr", tt.tracking(s))):
+        m = re.search(r"--%s%d:\s*([^;]+);" % (k, s), css)
+        if not m or m.group(1).strip() != v: bad.append("--%s%d is %s, typetokens.py says %s" % (k, s, m and m.group(1).strip(), v))
+got = sorted(int(x) for x in re.findall(r"--s(\d+):", css))
+if got != sorted(tt.SPACE): bad.append("tokens.css space ladder is %s, typetokens.py says %s" % (got, tt.SPACE))
+# the proposed palette stays labelled as one: every light --next-* colour is in the kit's box marked "Next, not shipped"
+box = page.split('id="next"', 1)[1].split("</section>", 1)[0] if 'id="next"' in page else ""
+if "Next, not shipped" not in box: bad.append("docs/brand/index.html has no Next, not shipped box")
+for k in (k for k in tok if k.startswith("next-") and not k.endswith("-dark")):
+    if tok[k] not in box: bad.append("--%s (%s) is not shown in the kit's Next box" % (k, tok[k]))
 if bad:
     for b in bad: print("FAIL:", b)
     sys.exit(1)
-print("PASS: docs/brand/tokens.css matches the kernel's colours, the accent, the brand page and the map (%d tokens)" % len(tok))
+print("PASS: docs/brand/tokens.css matches the kernel's colours, the accent, the brand page, the map and the type scale; the Next palette is labelled (%d tokens)" % len(tok))

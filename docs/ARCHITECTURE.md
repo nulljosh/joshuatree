@@ -740,7 +740,7 @@ The tests for this section are `tools/checks/arm64-crash-check.py`, `arm64-fp-ch
 
 ## Design rules
 
-This is the one page of rules for how Joshua Tree looks and what it never does. The brand kit, every mark, colour, type size and icon on one page you can open in a browser, is `docs/brand/index.html`. Every number in a code span below is read back from the source by `tools/checks/design-doc-check.py`, so when a rule drifts the suite says so.
+This is the one page of rules for how Joshua Tree looks and what it never does. The brand kit, every mark, colour, type size, wallpaper and icon as 15.0 ships them on one page you can open in a browser, is `docs/brand/index.html`; its tokens are `docs/brand/tokens.css`. Every number in a code span below is read back from the source by `tools/checks/design-doc-check.py`, so when a rule drifts the suite says so.
 
 <details><summary>Details (141 lines)</summary>
 
@@ -755,21 +755,20 @@ It never draws an emoji. UI text covers `UI_GLYPH_RANGE = 32-126`, plain ASCII, 
 
 8.0.0: the mark is one Joshua tree, painted in gouache and watercolour in the manner of a wildlife album cover: a shaggy bark trunk leaning left, three arms, a spiky rosette at each tip, and a wash of terracotta soil with a few stones. The source is `docs/brand/tree.png` (1024 px on nothing, cut from its paper once); it keeps its own colours on light and dark pages. Below 48 px the brushwork turns to mud, so `tools/gen/gen_brand_art.py` traces it flat into `docs/brand/glyph.png`, bark ink with terracotta soil in the same pose, for the favicon (`landing/favicon-32.png`) and anything 32 px or under. The same script writes every other copy: `landing/tree.png` (hero and footer seal), `landing/mark.png`, `landing/badge.png`, the share card, the README marks and the X avatar. The page colours come from the painting: paper `#f4f3ec`, ink `#261a13` (its darkest bark), and the terracotta accent, which is its soil. Its other colours (bark, sienna, ochre, sage, soil) are in `docs/brand/tokens.css` for brand art only. Nimbus is painted to match (`docs/hardware/nimbus-painted.png`, on the landing's Want one and footer), and the build section shows the Nimbus plans as a brown print, the CAD's own sheets recoloured.
 
-The kernels draw the flat glyph in one ink, Apple style: the Pi boot splash, the i386 splash, where it grows up from its foot, and both menu bars. `tools/gen/logo.py` and the crayon SVGs remain only for the landing's boot placeholder mask.
-
-The crayon mark it replaced (3.0 to 7.9) is one Joshua tree drawn in crayon: steady ink lines for a leaning trunk, three arms ending in dense looping tufts, and one terracotta stroke for the ground.
+The kernels draw the flat glyph in one ink, Apple style: the Pi boot splash, the i386 splash, where it grows up from its foot, and both menu bars. `tools/gen/logo.py` and its crayon SVGs remain only as the landing's one-colour CSS masks (`landing/mark-tree.svg`, the nav and hero marks).
 
 #### Mark history
 
-Every minor version refreshes the mark above the landing footer, one step at a time. File: `landing/logo.svg`, the seal over the footer, inverted for a dark page with the hue turned back so the ground stays terracotta. Built with the `logo-refresh` skill and `tools/gen/logo.py`.
+The kit shows the short version. Before 8.0 the seal over the landing footer was `landing/logo.svg`, drawn by `tools/gen/logo.py`.
 
 - 1.3: the engraved badge traced to clean vector lines, sky hatching and small text dropped, window buttons, power-symbol sun and prompt added.
 - 1.4: new mark. The engraved Joshua tree on its own with a ground line at its base, one color, ink only. Poster: `docs/brand/history/mark-1.4.png`.
-- 2.0: the brand mark (favicon, boot splash, landing seal) gets the engraved look. Tapered spike tufts in two rings, a flared trunk and a ground line, still one ink color. Built by `tools/gen/logo.py`, boot splash rebuilt by `tools/gen/gen_boot_mark.py`. Preview: `mark-2.0-preview.png`.
+- 2.0: the brand mark (favicon, boot splash, landing seal) gets the engraved look. Tapered spike tufts in two rings, a flared trunk and a ground line, still one ink color. Built by `tools/gen/logo.py`, boot splash rebuilt by `tools/gen/gen_boot_mark.py`.
 - 2.12: the same tree, finished more carefully. The corners where the limbs meet the trunk and each other are rounded off, the arms run straight into their crowns with no knob, the blades alternate long and short and the two inner crowns lean apart so all four crowns stay separate at 32 px, the trunk stands on a short tapered ground line instead of a flat cut, and thin engraved grooves follow the trunk and each limb, lit from the upper left. Still one ink, the grooves are real holes so it works as a mask on light and dark. Built by `tools/gen/logo.py`, boot splash by `tools/gen/gen_boot_mark.py`, PNG copies by `tools/gen/gen_brand_art.py`. Preview: `docs/brand/history/mark-2.12.png`.
 - 2.25: a new mark, much simpler. A crayon scribble of one Joshua tree in the style of a hand-drawn album cover: thin, wobbly lines for the trunk, three arms and the ground, a dense looping scribble for each tuft with a few blades flicking out, and a light crayon grain. Black ink on off-white, no fill. A clean, heavier copy drawn down the middle of each limb (`landing/mark-bold.svg`) keeps it a tree at 16 px. Built by `tools/gen/logo.py`. Preview: `landing/badge.png`.
 - 2.60 (the 3.0 mark): the same crayon tree, tightened. Steadier, heavier lines, a trunk that swells where the marker pressed, denser tufts with paper showing through, three or four short blades over each instead of a fan, a lighter grain, and the ground drawn in terracotta, the mark's first and only colour. The small copy leans with it and keeps the terracotta ground, which lands on one pixel row at 16 px. The boot placeholder's mask (`landing/mark-tree.svg`) stays one colour by nature; the hero and the footer seal keep the terracotta in both themes. Built by `tools/gen/logo.py`. Preview: `landing/badge.png`.
 - 8.0: a painting replaces the crayon. One Joshua tree in gouache, like a wildlife album cover, with a flat traced glyph for small sizes. `docs/brand/tree.png` is the source, `tools/gen/gen_brand_art.py` makes every copy.
+- 13.27: the mark stays; the dock icons are painted to match it and the park at dusk becomes the Pi's wallpaper.
 
 ### Mascot
 
@@ -777,7 +776,7 @@ Retired in 8.0.0. The crayon friend (a chubby tree with dot eyes and pink cheeks
 
 ### Icons
 
-The dock's 13 icons are painted (13.27): Surenix-style pictures in `art/icons/*.png`, which win over the SVGs in `tools/gen/gen_icon_art.py`. They keep the rules below that a painting can keep: one soft light from the top, a highlight, no dark rim, no words. `iconart-check.py` matches every dock tile to its art, `iconlight-check.py` reads the light and `iconedge-check.py` keeps the Trash base solid. The rest of the icons are still the SVGs this section describes.
+The dock's 13 icons are painted (13.27): Surenix-style pictures in `art/icons/*.png`, which win over the SVGs in `tools/gen/gen_icon_art.py`. They keep the rules below that a painting can keep: one soft light from the top, a highlight, no dark rim, no words. `iconart-check.py` matches every dock tile to its art, `iconlight-check.py` reads the light and `iconedge-check.py` keeps the Trash base solid. The rest of the icons are still the SVGs this section describes. Issue 1216 says the painted tiles still read sandy and faded; the cooler grounds they should move to are the kit's Next palette (Colour and light).
 
 Every icon is one picture on one tile. The tile is a superellipse, `SQUIRCLE_N = 4.8`, over the whole 128 unit canvas, and an icon's edge must land within `TOL_SQUIRCLE = 1.0` unit of that curve at every angle, with a soft anti-aliased edge. A plain rounded rectangle fails.
 
@@ -814,11 +813,15 @@ The retina rule holds for type as it does for icons: stems are inked dense but s
 
 The wallpaper: the Pi's default is the park at dusk, painted soft (13.27): `art/wallpaper/park-dusk.jpg`, made 960 by 540 in 256 colours by `tools/gen/gen_park_wall.py` and scaled up smoothly with no scanlines. The landing, the README banner and the brand kit read the same picture (`docs/brand/park-wall.png`). iPhone copies are in `docs/brand/wallpaper/`.
 
-The wallpaper is plain grey, `DEFAULT_WALLPAPER = WALL_GREY`, the Pi's default colour. Terracotta, Clay and Ink are the other plain walls; none of them fetch anything or get tinted. The satellite photo (live tiles with a network, the baked capture without), the map themes and the tree photo are choices in Settings, never the boot default.
+The PC and QEMU start on flat Blue `#3B6EA5`, `DEFAULT_WALLPAPER = WALL_GREY` (the constant keeps its 4.11 name; since 13.22 its colour is the Pi's blue). Terracotta, Clay and Ink are the other plain walls, and the Pi's Settings adds Park; none of them fetch anything or get tinted. On the PC the satellite photo (live tiles with a network, the baked capture without), the map themes and the tree photo are choices in Settings, never the boot default.
 
 Day and night are a blend on the wallpaper. They are read from the same clock as the menu bar, and they never go toward black or blue.
 - From `NIGHT_HOURS = 21-5` the wallpaper sits `NIGHT_PCT = 65` percent of the way to the espresso brown `NIGHT_FLOOR = 0x00201009`. It eases in over the evening and out over the morning.
 - In `DAY_HOURS = 8-18` it lifts `DAY_PCT = 10` percent toward silver, `DAY_TINT = 0x00DDDDDD`.
+
+The page colours (the landing, the kit, the drawn diagrams) are `docs/brand/tokens.css`: paper `#f4f3ec`, bark ink `#261a13`, one terracotta, and `#15110e` in dark mode. `brand-tokens-check.py` holds the desktop tokens equal to the kernel constants below.
+
+Next, not shipped: `tokens.css` also carries a `--next-*` palette, white and cool greys (`#ffffff`, `#f5f6f8`, `#e3e6ea`, `#5b6470`, `#16191d`), a glass-white tray `#eef3fa`, the same terracotta, and blue, green, gold and red for meaning. It answers issue 1216 and nothing reads it yet; the landing and the kernel move over together in one later PR. New work does not add beige, sand or warm-paper neutrals.
 
 The chrome colours:
 - The menu bar is `GUI_MENUBAR_H = 26` pixels tall, half wallpaper and half white (`MENUBAR_WHITE = 50` percent). It is closed by a one pixel rule, `MENUBAR_RULE = 0x00BDB8B0`.
@@ -878,7 +881,7 @@ What moves is Samantha's captions, on a clock of `TICK_HZ = 100` ticks a second.
 - When the talk has been quiet for `CAP_QUIET = 4 s`, the whole stack fades together over `CAP_OUT = 0.6 s`.
 - Her caption backdrop is black at `CAP_ALPHA = 150` out of 256.
 
-Apps move only when the movement is the app: Airwell's breathing circle, Samantha's mouth. The tree photo wallpaper sways in the wind; the satellite default stands still.
+Apps move only when the movement is the app: Airwell's breathing circle, Samantha's mouth. On the PC the tree photo wallpaper can sway in the wind (Settings, Wind); the park and the plain walls stand still.
 
 ### How it is enforced
 
@@ -900,6 +903,7 @@ Generated by `tools/gen/typetokens.py`; edit the rules there. The landing page, 
 The face is **Tree Sans**, built by `tools/fonts/treesans/build.py` from Inter 4.1 (SIL OFL 1.1) and renamed as the licence asks.
 Two optical sizes: **Text** (opsz 14, open and generously fitted) below 22 px, **Display** (opsz 32, tighter) from 22 px up.
 Proportional by default, kerned, with tabular digits one feature away (`font-variant-numeric: tabular-nums`).
+The same scale, ladder and radii are the `--t`, `--lh`, `--tr`, `--s` and `--r` tokens in `docs/brand/tokens.css`, shown in the brand kit (`docs/brand/index.html`).
 
 ### Constraints
 

@@ -6,8 +6,9 @@
 <title>Joshua Tree Brand Kit</title>
 <link rel="stylesheet" href="tokens.css">
 <style>
-/* One page of the brand: the mark, the glyph, colour, type, icons and the desktop pieces.
-   The tokens (colour, type, space, radii) are in tokens.css next to this file, which tools/gen/map.py also reads; open this file straight from disk. */
+/* The brand on one page, as it ships in 15.0: the mark, the glyph, colour, type, the wallpapers, the icons, the desktop and the rules.
+   Tokens live in tokens.css next to this file (tools/gen/map.py reads it too). Open this file straight from disk.
+   The "Next" palette is a proposal and is marked as one; nothing ships it yet. */
 @font-face { font-family: "Tree Sans"; font-weight: 400; src: url(../../landing/fonts/TreeSans-Regular.woff2) format("woff2"); }
 @font-face { font-family: "Tree Sans"; font-weight: 500; src: url(../../landing/fonts/TreeSans-Medium.woff2) format("woff2"); }
 @font-face { font-family: "Tree Sans"; font-weight: 600; src: url(../../landing/fonts/TreeSans-SemiBold.woff2) format("woff2"); }
@@ -17,13 +18,16 @@
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--fg); font: 400 17px/24px var(--sans); letter-spacing: -0.01em; -webkit-font-smoothing: antialiased; }
 main { max-width: 1040px; margin: 0 auto; padding: 64px 24px 96px; }
-header { display: grid; grid-template-columns: 1fr auto; gap: 32px; align-items: end; padding-bottom: 48px; border-bottom: 1px solid var(--rule); }
+header { display: grid; grid-template-columns: 1fr auto; gap: 32px; align-items: end; padding-bottom: 32px; }
 header img { width: 160px; height: 160px; }
 h1 { font: 700 64px/84px var(--display); letter-spacing: -0.02em; margin: 0; }
 h2 { font: 600 28px/40px var(--display); letter-spacing: -0.02em; margin: 0 0 8px; }
 h3 { font: 600 17px/24px var(--sans); margin: 0 0 4px; }
 p { margin: 0; max-width: 62ch; }
+code { font-size: 15px; }
 .lede { font-size: 22px; line-height: 32px; color: var(--sub); margin-top: 8px; }
+nav { display: flex; flex-wrap: wrap; gap: 8px; padding: 16px 0 32px; border-bottom: 1px solid var(--rule); }
+nav a { font: 500 13px/20px var(--sans); text-decoration: none; color: var(--fg); padding: 4px 12px; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--rule); }
 section { padding: 64px 0 0; }
 section > p { color: var(--sub); margin-bottom: 32px; }
 a { color: var(--accent); }
@@ -31,30 +35,45 @@ a { color: var(--accent); }
 .plate { border-radius: 18px; padding: 24px; display: grid; gap: 16px; align-content: start; }
 .plate img { width: 100%; aspect-ratio: 1; object-fit: contain; }
 .plate.paper { background: #f4f3ec; color: #261a13; box-shadow: inset 0 0 0 1px #ddd6c6; }
+.plate.white { background: #ffffff; color: #16191d; box-shadow: inset 0 0 0 1px #e3e6ea; }
 .plate.ink { background: #261a13; color: #f2ece1; }
-.plate.grey { background: #e5e5e7; color: #1c1c1e; }
+.plate.blue { background: #3b6ea5; color: #ffffff; }
 .plate small { font-size: 13px; line-height: 20px; opacity: .75; }
-.small-sizes { display: flex; gap: 24px; align-items: end; padding: 24px; border-radius: 18px; background: var(--card); box-shadow: inset 0 0 0 1px var(--rule); margin-top: 16px; flex-wrap: wrap; }
+.small-sizes { display: flex; gap: 24px; align-items: end; padding: 24px; border-radius: 18px; background: var(--card); box-shadow: inset 0 0 0 1px var(--rule); flex-wrap: wrap; }
 .small-sizes img { display: block; }
 .small-sizes span { display: block; font-size: 11px; line-height: 16px; color: var(--sub); text-align: center; margin-top: 4px; }
-.sws { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 24px 16px; }
-.sw { display: grid; gap: 4px; }
-.sw .chip { height: 96px; border-radius: 12px; display: flex; align-items: end; padding: 12px; font: 500 13px/20px var(--sans); font-variant-numeric: tabular-nums; box-shadow: inset 0 0 0 1px var(--rule); }
+.sws { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 24px 16px; }
+.sw { display: grid; gap: 4px; align-content: start; }
+.sw .chip { height: 88px; border-radius: 12px; display: flex; align-items: end; padding: 12px; font: 500 13px/20px var(--sans); font-variant-numeric: tabular-nums; box-shadow: inset 0 0 0 1px var(--rule); }
+.next .sw .chip { box-shadow: inset 0 0 0 1px #e3e6ea; }
 .sw b { font-weight: 600; }
 .sw span:last-child { color: var(--sub); font-size: 13px; line-height: 20px; }
-h3.sub { margin: 48px 0 16px; }
-.ty { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 24px; align-items: baseline; padding: 16px 0; border-top: 1px solid var(--rule); }
+h3.sub { margin: 48px 0 8px; }
+h3.sub + p { color: var(--sub); margin-bottom: 24px; }
+.next { margin-top: 48px; padding: 32px; border-radius: 18px; background: #ffffff; color: #16191d; box-shadow: inset 0 0 0 2px #3b6ea5; }
+.next .tag { display: inline-block; font: 600 11px/16px var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: #ffffff; background: #3b6ea5; padding: 4px 8px; border-radius: 4px; margin-bottom: 12px; }
+.next h3 { font-size: 22px; line-height: 32px; font-family: var(--display); }
+.next p { color: #5b6470; margin-bottom: 24px; }
+.next .sw span:last-child { color: #5b6470; }
+.next .preview { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 32px; }
+.next .preview div { border-radius: 18px; padding: 24px; display: grid; gap: 8px; }
+.ty { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 24px; align-items: baseline; padding: 16px 0; border-top: 1px solid var(--rule); }
 .tm { font-size: 13px; line-height: 20px; color: var(--sub); font-variant-numeric: tabular-nums; }
 .sample { overflow-wrap: anywhere; }
 .space { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
 .space li { display: flex; align-items: center; gap: 16px; font-size: 13px; color: var(--sub); font-variant-numeric: tabular-nums; }
 .space i { display: block; height: 16px; background: var(--accent); border-radius: 4px; }
+.radii { display: flex; gap: 24px; flex-wrap: wrap; }
+.radii div { width: 96px; height: 72px; background: var(--card); box-shadow: inset 0 0 0 1px var(--rule); display: flex; align-items: end; justify-content: center; padding-bottom: 8px; font-size: 13px; color: var(--sub); }
 .icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 24px 8px; }
 .icons figure { margin: 0; display: grid; justify-items: center; gap: 8px; }
-.phones { display: flex; gap: 16px; } .phones img { width: min(200px, 44%); height: auto; border-radius: 24px; }
 .icons figcaption { font-size: 11px; line-height: 16px; color: var(--sub); text-transform: capitalize; }
-.rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 24px 32px; margin-bottom: 40px; }
+.rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 24px 32px; margin-bottom: 40px; }
 .rules p { color: var(--sub); font-size: 15px; line-height: 20px; }
+.wall { display: block; width: 100%; height: auto; border-radius: var(--r18); }
+.pal { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 8px; }
+.pal li { aspect-ratio: 1; border-radius: 8px; }
+.phones { display: flex; gap: 16px; } .phones img { width: min(200px, 44%); height: auto; border-radius: 24px; }
 .desk { border-radius: var(--r18); padding: 48px 24px 24px; display: grid; justify-items: center; gap: 40px; background: var(--wallpaper) url(park-wall.png) center / cover; overflow: hidden; }
 .win { width: min(520px, 100%); background: #f5f0eb; color: #1c1c1e; border-radius: 18px; box-shadow: 0 12px 32px rgba(32,16,9,.25); overflow: hidden; }
 .win .bar { height: 44px; display: grid; grid-template-columns: 64px 1fr 64px; align-items: center; border-bottom: 1px solid #d9d3cb; font: 600 15px/20px var(--sans); text-align: center; }
@@ -65,13 +84,15 @@ h3.sub { margin: 48px 0 16px; }
 .win .body p { max-width: none; }
 .dock { display: flex; gap: 6px; padding: 10px; background: #efebe4; border-radius: 18px; box-shadow: inset 0 1px 0 #d6d0c6, inset 0 -1px 0 #d6d0c6, 0 6px 14px rgba(32,16,9,.18); max-width: 100%; overflow-x: auto; }
 .dock img { flex: none; }
-.wall { display: block; width: 100%; height: auto; border-radius: var(--r18); }
-.pal { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; }
-.pal li { aspect-ratio: 1; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--rule); }
-.never { columns: 2 280px; column-gap: 32px; padding-left: 20px; color: var(--sub); margin: 0; }
-.never li { break-inside: avoid; margin-bottom: 8px; }
-.history { list-style: none; padding: 0; margin: 0; display: grid; gap: 0; }
-.history li { display: grid; grid-template-columns: 80px minmax(0, 1fr); gap: 24px; padding: 16px 0; border-top: 1px solid var(--rule); }
+.stickers { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; align-items: center; }
+.stickers img { width: 100%; height: auto; }
+.dodont { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.dodont div { border-radius: 18px; padding: 24px; background: var(--card); box-shadow: inset 0 0 0 1px var(--rule); }
+.dodont ul { margin: 8px 0 0; padding-left: 20px; color: var(--sub); }
+.dodont li { margin-bottom: 8px; }
+.dodont h3 b { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 8px; }
+.history { list-style: none; padding: 0; margin: 0; }
+.history li { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 24px; padding: 12px 0; border-top: 1px solid var(--rule); }
 .history b { font-variant-numeric: tabular-nums; }
 .history span { color: var(--sub); }
 footer { margin-top: 96px; padding-top: 24px; border-top: 1px solid var(--rule); color: var(--sub); font-size: 13px; line-height: 20px; }
@@ -81,6 +102,8 @@ footer { margin-top: 96px; padding-top: 24px; border-top: 1px solid var(--rule);
   header img { width: 112px; height: 112px; }
   h1 { font-size: 48px; line-height: 64px; }
   .ty { grid-template-columns: 1fr; gap: 4px; }
+  .dodont, .next .preview, .stickers { grid-template-columns: 1fr; }
+  .pal { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
 </style>
 </head>
@@ -89,24 +112,26 @@ footer { margin-top: 96px; padding-top: 24px; border-top: 1px solid var(--rule);
 <header>
   <div>
     <h1>Joshua Tree</h1>
-    <p class="lede">A computer you can read end to end. This page is the brand in one place: the mark, the colours, the type and the pieces of the desktop.</p>
+    <p class="lede">A computer you can read end to end. The brand as it ships in 15.0: one painted tree, one terracotta, Tree Sans, painted dock icons and the park at dusk.</p>
   </div>
   <img src="tree.png" alt="The Joshua Tree mark: a painted Joshua tree">
 </header>
+<nav aria-label="Sections"><a href="#mark">Mark</a><a href="#glyph">Glyph</a><a href="#colour">Colour</a><a href="#next">Next palette</a><a href="#type">Type</a><a href="#wallpaper">Wallpapers</a><a href="#icons">Icons</a><a href="#desktop">Window and dock</a><a href="#stickers">Stickers</a><a href="#rules">Do and don't</a></nav>
 
 <section id="mark">
   <h2>The mark</h2>
-  <p>One Joshua tree, painted. Gouache and watercolour in the manner of a wildlife plate: a shaggy bark trunk leaning left, three arms, a spiky rosette at each tip, and a wash of terracotta soil with a few stones. It keeps its own colours on every page, light or dark. The source is <code>docs/brand/tree.png</code>; every copy comes from <code>tools/gen/gen_brand_art.py</code>.</p>
+  <p>One Joshua tree, painted in gouache like a wildlife plate: a shaggy trunk leaning left, three arms, a rosette at each tip, a wash of terracotta soil. It keeps its own colours on any ground. Source <code>docs/brand/tree.png</code>; every copy comes from <code>tools/gen/gen_brand_art.py</code>.</p>
   <div class="marks">
-    <div class="plate paper"><img src="tree.png" alt="The painted tree on paper"><small>On paper. The default.</small></div>
+    <div class="plate white"><img src="tree.png" alt="The painted tree on white"><small>On white.</small></div>
+    <div class="plate paper"><img src="tree.png" alt="The painted tree on paper"><small>On paper, the landing today.</small></div>
+    <div class="plate blue"><img src="tree.png" alt="The painted tree on the Blue wall"><small>On the Blue wall.</small></div>
     <div class="plate ink"><img src="tree.png" alt="The painted tree on a dark page"><small>On a dark page. Nothing changes.</small></div>
-    <div class="plate grey"><img src="tree.png" alt="The painted tree on splash grey"><small>On splash grey.</small></div>
   </div>
 </section>
 
 <section id="glyph">
   <h2>The glyph</h2>
-  <p>Below 48 px the brushwork turns to mud, so the painting is traced flat: the tree in bark ink, the soil in terracotta, the same pose. The favicon, menu bars and anything 32 px or smaller use it. Never use the glyph large where the painting fits.</p>
+  <p>Below 48 px the brushwork turns to mud, so the painting is traced flat in the same pose. The favicon, both menu bars and the boot splashes use it, in one ink (<code>tools/gen/gen_boot_mark.py</code>). Never use the glyph where the painting fits.</p>
   <div class="small-sizes" aria-label="The glyph and the painting at small sizes">
     <div><img src="glyph.png" width="16" height="16" alt=""><span>16</span></div>
     <div><img src="glyph.png" width="24" height="24" alt=""><span>24</span></div>
@@ -118,122 +143,132 @@ footer { margin-top: 96px; padding-top: 24px; border-top: 1px solid var(--rule);
 
 <section id="colour">
   <h2>Colour</h2>
-  <p>Paper, ink and one terracotta, each taken from the painting: its paper, its darkest bark, its soil. The accent is used sparingly: focus rings, links, the one button. Never purple, never teal, never a gradient that changes hue.</p>
-  <ul class="sws">
-<li class="sw"><span class="chip" style="background:#b5502c;color:#f4f3ec">#b5502c</span><b>Terracotta</b><span>The one accent. Ground stroke of the mark, focus rings, links.</span></li>
-<li class="sw"><span class="chip" style="background:#e08a5f;color:#f4f3ec">#e08a5f</span><b>Terracotta, on dark</b><span>The same accent on a dark page.</span></li>
-<li class="sw"><span class="chip" style="background:#f4f3ec;color:#261a13">#f4f3ec</span><b>Paper</b><span>Page ground in light.</span></li>
-<li class="sw"><span class="chip" style="background:#261a13;color:#f4f3ec">#261a13</span><b>Ink</b><span>Text and the mark's line.</span></li>
-<li class="sw"><span class="chip" style="background:#66574a;color:#f4f3ec">#66574a</span><b>Ink soft</b><span>Secondary text on paper.</span></li>
-<li class="sw"><span class="chip" style="background:#b8aa96;color:#261a13">#b8aa96</span><b>Ink soft, on dark</b><span>Secondary text on ink.</span></li>
-<li class="sw"><span class="chip" style="background:#ddd6c6;color:#261a13">#ddd6c6</span><b>Hairline</b><span>Rules and card edges in light.</span></li>
-  </ul>
+  <p>One accent, terracotta <code>#b5502c</code>, used sparingly: focus rings, links, the one button. Never purple or teal in chrome or icons, never a gradient that changes hue, never a second accent.</p>
+  <h3 class="sub">Live: the landing and this page</h3>
+  <p>What <code>landing/</code> and <code>tokens.css</code> ship today.</p>
+  <ul class="sws"><li class="sw"><span class="chip" style="background:#b5502c;color:#f4f3ec">#b5502c</span><b>Terracotta</b><span>The one accent: the mark's soil, focus rings, links, the one button.</span></li><li class="sw"><span class="chip" style="background:#e08a5f;color:#261a13">#e08a5f</span><b>Terracotta, on dark</b><span>The same accent on a dark page.</span></li><li class="sw"><span class="chip" style="background:#f4f3ec;color:#261a13">#f4f3ec</span><b>Paper</b><span>Landing and kit page ground, light.</span></li><li class="sw"><span class="chip" style="background:#261a13;color:#f4f3ec">#261a13</span><b>Ink</b><span>Text and the glyph. The painting's darkest bark.</span></li><li class="sw"><span class="chip" style="background:#66574a;color:#f4f3ec">#66574a</span><b>Ink soft</b><span>Secondary text on paper.</span></li><li class="sw"><span class="chip" style="background:#ddd6c6;color:#261a13">#ddd6c6</span><b>Hairline</b><span>Rules and card edges, light.</span></li><li class="sw"><span class="chip" style="background:#15110e;color:#f4f3ec">#15110e</span><b>Night page</b><span>Landing ground in dark mode.</span></li></ul>
+  <h3 class="sub">Live: the desktop</h3>
+  <p>The kernel's constants; <code>brand-tokens-check.py</code> keeps the tokens equal to them.</p>
+  <ul class="sws"><li class="sw"><span class="chip" style="background:#f5f0eb;color:#261a13">#f5f0eb</span><b>Window body</b><span>WINDOW_BODY</span></li><li class="sw"><span class="chip" style="background:#1c1c1e;color:#f4f3ec">#1c1c1e</span><b>Window ink</b><span>WINDOW_INK</span></li><li class="sw"><span class="chip" style="background:#d9d3cb;color:#261a13">#d9d3cb</span><b>Window rule</b><span>WINDOW_RULE</span></li><li class="sw"><span class="chip" style="background:#efebe4;color:#261a13">#efebe4</span><b>Dock tray</b><span>DOCK_TRAY_COLOR</span></li><li class="sw"><span class="chip" style="background:#d6d0c6;color:#261a13">#d6d0c6</span><b>Tray edge</b><span>TRAY_EDGE</span></li><li class="sw"><span class="chip" style="background:#bdb8b0;color:#261a13">#bdb8b0</span><b>Menu bar rule</b><span>MENUBAR_RULE</span></li><li class="sw"><span class="chip" style="background:#f4f1ec;color:#261a13">#f4f1ec</span><b>Dock label</b><span>DOCK_LABEL_BG</span></li><li class="sw"><span class="chip" style="background:#ff5f57;color:#f4f3ec">#ff5f57</span><b>Close dot</b><span>CLOSE_DOT</span></li><li class="sw"><span class="chip" style="background:#e5e5e7;color:#261a13">#e5e5e7</span><b>Splash grey</b><span>The Pi boot splash</span></li><li class="sw"><span class="chip" style="background:#201009;color:#f4f3ec">#201009</span><b>Night floor</b><span>NIGHT_FLOOR: where the wallpaper eases at night</span></li><li class="sw"><span class="chip" style="background:#dddddd;color:#261a13">#dddddd</span><b>Day tint</b><span>DAY_TINT</span></li></ul>
   <h3 class="sub">From the painting</h3>
-  <p>For brand art only: illustrations, the share card, this page. Never window chrome or text.</p>
-  <ul class="sws">
-<li class="sw"><span class="chip" style="background:#5a3623;color:#f4f3ec">#5a3623</span><b>Bark</b><span>The trunk in shadow.</span></li>
-<li class="sw"><span class="chip" style="background:#9f693c;color:#f4f3ec">#9f693c</span><b>Sienna</b><span>The trunk in light.</span></li>
-<li class="sw"><span class="chip" style="background:#dca872;color:#261a13">#dca872</span><b>Ochre</b><span>Dry leaves under each rosette.</span></li>
-<li class="sw"><span class="chip" style="background:#6b6640;color:#f4f3ec">#6b6640</span><b>Sage</b><span>The living leaves.</span></li>
-<li class="sw"><span class="chip" style="background:#d98a5a;color:#261a13">#d98a5a</span><b>Soil</b><span>The ground wash, the accent's lighter self.</span></li>
-  </ul>
-  <h3 class="sub">On the desktop</h3>
-  <ul class="sws">
-<li class="sw"><span class="chip" style="background:#f5f0eb;color:#261a13">#f5f0eb</span><b>Window body</b><span>WINDOW_BODY</span></li>
-<li class="sw"><span class="chip" style="background:#1c1c1e;color:#f4f3ec">#1c1c1e</span><b>Window ink</b><span>WINDOW_INK</span></li>
-<li class="sw"><span class="chip" style="background:#d9d3cb;color:#261a13">#d9d3cb</span><b>Window rule</b><span>WINDOW_RULE</span></li>
-<li class="sw"><span class="chip" style="background:#efebe4;color:#261a13">#efebe4</span><b>Dock tray</b><span>DOCK_TRAY_COLOR</span></li>
-<li class="sw"><span class="chip" style="background:#d6d0c6;color:#261a13">#d6d0c6</span><b>Tray edge</b><span>TRAY_EDGE</span></li>
-<li class="sw"><span class="chip" style="background:#bdb8b0;color:#261a13">#bdb8b0</span><b>Menu bar rule</b><span>MENUBAR_RULE</span></li>
-<li class="sw"><span class="chip" style="background:#f4f1ec;color:#261a13">#f4f1ec</span><b>Dock label</b><span>DOCK_LABEL_BG</span></li>
-<li class="sw"><span class="chip" style="background:#ff5f57;color:#f4f3ec">#ff5f57</span><b>Close dot</b><span>CLOSE_DOT</span></li>
-<li class="sw"><span class="chip" style="background:#e5e5e7;color:#261a13">#e5e5e7</span><b>Splash grey</b><span>the Pi boot splash</span></li>
-<li class="sw"><span class="chip" style="background:#3b6ea5;color:#f4f3ec">#3b6ea5</span><b>Blue</b><span>the flat wallpaper, and the park picture's sky</span></li>
-<li class="sw"><span class="chip" style="background:#201009;color:#f4f3ec">#201009</span><b>Night floor</b><span>NIGHT_FLOOR, where the wallpaper goes at night</span></li>
-<li class="sw"><span class="chip" style="background:#dddddd;color:#261a13">#dddddd</span><b>Day tint</b><span>DAY_TINT</span></li>
-  </ul>
-</section>
+  <p>Brand art only: illustrations, the share card, stickers. Never window chrome or text.</p>
+  <ul class="sws"><li class="sw"><span class="chip" style="background:#5a3623;color:#f4f3ec">#5a3623</span><b>Bark</b><span>The trunk in shadow.</span></li><li class="sw"><span class="chip" style="background:#9f693c;color:#f4f3ec">#9f693c</span><b>Sienna</b><span>The trunk in light.</span></li><li class="sw"><span class="chip" style="background:#dca872;color:#261a13">#dca872</span><b>Ochre</b><span>Dry leaves under each rosette.</span></li><li class="sw"><span class="chip" style="background:#6b6640;color:#f4f3ec">#6b6640</span><b>Sage</b><span>The living leaves.</span></li><li class="sw"><span class="chip" style="background:#d98a5a;color:#261a13">#d98a5a</span><b>Soil</b><span>The ground wash, the accent's lighter self.</span></li></ul>
 
-<section id="wallpaper">
-  <h2>The wallpaper</h2>
-  <p>Joshua Tree National Park at dusk, painted soft: rose and violet ridges, backlit trees and a quiet middle for the dock. It is the Pi's default since 13.27, and the landing and the README use it too. The source is <code>art/wallpaper/park-dusk.jpg</code>. <code>tools/gen/gen_park_wall.py</code> turns it into <code>arch/arm64/park_wall.h</code>: 960 by 540 in 256 colours, scaled up smoothly with no scanlines. Settings can still pick a flat colour.</p>
-  <img class="wall" src="park-wall.png" width="1920" height="1080" alt="The park wallpaper: a soft painted dusk over rose and violet ridges, with Joshua trees and granite boulders">
-  <h3 class="sub">Its colours</h3>
-  <ul class="pal"><li style="background:#463064" title="#463064"></li><li style="background:#593962" title="#593962"></li><li style="background:#653f6c" title="#653f6c"></li><li style="background:#7b4863" title="#7b4863"></li><li style="background:#825070" title="#825070"></li><li style="background:#8f515c" title="#8f515c"></li><li style="background:#9c5b6c" title="#9c5b6c"></li><li style="background:#b06270" title="#b06270"></li><li style="background:#ba6b6f" title="#ba6b6f"></li><li style="background:#c47764" title="#c47764"></li><li style="background:#d28369" title="#d28369"></li><li style="background:#e9956f" title="#e9956f"></li></ul>
-  <h3 class="sub">For your phone</h3>
-  <p>The same dusk at iPhone size, 1290 by 2796. <a href="wallpaper/iphone-1.jpg">Wallpaper 1</a> · <a href="wallpaper/iphone-2.jpg">Wallpaper 2</a> · <a href="../../art/wallpaper/park-dusk.jpg">Desktop, 1920 by 1080</a></p>
-  <div class="phones"><img src="wallpaper/iphone-1.jpg" width="1290" height="2796" alt="iPhone wallpaper: the park at dusk, tall"><img src="wallpaper/iphone-2.jpg" width="1290" height="2796" alt="iPhone wallpaper: the park at dusk, a second crop"></div>
+  <div class="next" id="next">
+    <span class="tag">Next, not shipped</span>
+    <h3>A cool palette: white, cool greys, the same terracotta</h3>
+    <p>Issue 1216: the paper, cream and sand neutrals make the icons and pages read sandy and faded. This is the proposed replacement, written as <code>--next-*</code> in <code>tokens.css</code>. Nothing reads it yet; the landing and the kernel keep the live colours above until one PR moves them over together.</p>
+    <ul class="sws"><li class="sw"><span class="chip" style="background:#ffffff;color:#16191d">#ffffff</span><b>White</b><span>--next-bg. Page ground.</span></li><li class="sw"><span class="chip" style="background:#f5f6f8;color:#16191d">#f5f6f8</span><b>Surface</b><span>--next-surface. Grouped background.</span></li><li class="sw"><span class="chip" style="background:#e3e6ea;color:#16191d">#e3e6ea</span><b>Hairline</b><span>--next-rule.</span></li><li class="sw"><span class="chip" style="background:#5b6470;color:#ffffff">#5b6470</span><b>Grey</b><span>--next-sub. Secondary text, 5.9:1 on white.</span></li><li class="sw"><span class="chip" style="background:#16191d;color:#ffffff">#16191d</span><b>Ink</b><span>--next-fg. Cool near-black.</span></li><li class="sw"><span class="chip" style="background:#f7f8fa;color:#16191d">#f7f8fa</span><b>Window</b><span>--next-window. Replaces the cream body.</span></li><li class="sw"><span class="chip" style="background:#eef3fa;color:#16191d">#eef3fa</span><b>Glass tray</b><span>--next-tray. Dock tray, glass white.</span></li><li class="sw"><span class="chip" style="background:#d5dae1;color:#16191d">#d5dae1</span><b>Tray edge</b><span>--next-tray-edge. Replaces the warm tray hairline.</span></li><li class="sw"><span class="chip" style="background:#b5502c;color:#ffffff">#b5502c</span><b>Terracotta</b><span>Unchanged. Still the one accent.</span></li><li class="sw"><span class="chip" style="background:#3b6ea5;color:#ffffff">#3b6ea5</span><b>Blue</b><span>--next-blue. The Blue wall, for links on art and info.</span></li><li class="sw"><span class="chip" style="background:#2f8f5b;color:#ffffff">#2f8f5b</span><b>Green</b><span>--next-green. Done, online, gains.</span></li><li class="sw"><span class="chip" style="background:#e3a21a;color:#16191d">#e3a21a</span><b>Gold</b><span>--next-gold. Warnings, the sun.</span></li><li class="sw"><span class="chip" style="background:#d9483b;color:#ffffff">#d9483b</span><b>Red</b><span>--next-red. Errors, losses, destructive.</span></li></ul>
+    <div class="preview">
+      <div style="background:#ffffff;box-shadow:inset 0 0 0 1px #e3e6ea"><b style="color:#16191d">Light</b><span style="color:#5b6470;font-size:15px;line-height:20px">White page, #f5f6f8 groups, #e3e6ea hairlines.</span><a href="#next" style="color:#b5502c;font-size:15px">A terracotta link</a></div>
+      <div style="background:#111317;box-shadow:inset 0 0 0 1px #2b3038"><b style="color:#eef1f4">Dark</b><span style="color:#9aa3ae;font-size:15px;line-height:20px">#111317 page, #1a1d22 cards, #2b3038 hairlines.</span><a href="#next" style="color:#e08a5f;font-size:15px">A terracotta link</a></div>
+    </div>
+  </div>
 </section>
 
 <section id="type">
   <h2>Type</h2>
-  <p>Tree Sans, our own face built from Inter. Text cut below 22 px, Display cut from 22 px up. Nine sizes on a 4 px grid, and weights with jobs: 400 reads, 500 labels, 600 leads, 700 headlines. Sans-serif only.</p>
-<div class="ty"><span class="tm">caption<br>11 / 16 px</span><span class="sample" style="font:400 11px/16px 'Tree Sans',system-ui,sans-serif;letter-spacing:0.01em">Joshua Tree boots into its own desktop.</span></div>
-<div class="ty"><span class="tm">footnote<br>13 / 20 px</span><span class="sample" style="font:400 13px/20px 'Tree Sans',system-ui,sans-serif;letter-spacing:0">Joshua Tree boots into its own desktop.</span></div>
-<div class="ty"><span class="tm">callout<br>15 / 20 px</span><span class="sample" style="font:500 15px/20px 'Tree Sans',system-ui,sans-serif;letter-spacing:0">Joshua Tree boots into its own desktop.</span></div>
-<div class="ty"><span class="tm">body<br>17 / 24 px</span><span class="sample" style="font:400 17px/24px 'Tree Sans',system-ui,sans-serif;letter-spacing:-0.01em">Joshua Tree boots into its own desktop.</span></div>
-<div class="ty"><span class="tm">title3<br>22 / 32 px</span><span class="sample" style="font:600 22px/32px 'Tree Sans Display',system-ui,sans-serif;letter-spacing:-0.01em">Joshua Tree boots into its own desktop.</span></div>
-<div class="ty"><span class="tm">title2<br>28 / 40 px</span><span class="sample" style="font:600 28px/40px 'Tree Sans Display',system-ui,sans-serif;letter-spacing:-0.02em">Joshua Tree boots into its own desktop.</span></div>
-<div class="ty"><span class="tm">title1<br>36 / 48 px</span><span class="sample" style="font:700 36px/48px 'Tree Sans Display',system-ui,sans-serif;letter-spacing:-0.02em">Joshua Tree boots into its own desktop.</span></div>
-<div class="ty"><span class="tm">large<br>48 / 64 px</span><span class="sample" style="font:700 48px/64px 'Tree Sans Display',system-ui,sans-serif;letter-spacing:-0.02em">Joshua Tree boots into its own desktop.</span></div>
-<div class="ty"><span class="tm">hero<br>64 / 84 px</span><span class="sample" style="font:700 64px/84px 'Tree Sans Display',system-ui,sans-serif;letter-spacing:-0.02em">Joshua Tree boots into its own desktop.</span></div>
-
+  <p>Tree Sans, our own face built from Inter 4.1. Text cut below 22 px, Display from 22 px up. Nine sizes on a 4 px grid; weights have jobs: 400 reads, 500 labels, 600 leads, 700 headlines. Sans only, mono only in a shell grid. The table is generated by <code>tools/gen/typetokens.py</code>.</p>
+<div class="ty"><span class="tm">caption<br>11 / 16 px · 400</span><span class="sample" style="font:400 11px/16px 'Tree Sans',system-ui,sans-serif;letter-spacing:0.01em">Joshua Tree boots into its own desktop.</span></div>
+<div class="ty"><span class="tm">footnote<br>13 / 20 px · 400</span><span class="sample" style="font:400 13px/20px 'Tree Sans',system-ui,sans-serif;letter-spacing:0">Joshua Tree boots into its own desktop.</span></div>
+<div class="ty"><span class="tm">callout<br>15 / 20 px · 500</span><span class="sample" style="font:500 15px/20px 'Tree Sans',system-ui,sans-serif;letter-spacing:0">Joshua Tree boots into its own desktop.</span></div>
+<div class="ty"><span class="tm">body<br>17 / 24 px · 400</span><span class="sample" style="font:400 17px/24px 'Tree Sans',system-ui,sans-serif;letter-spacing:-0.01em">Joshua Tree boots into its own desktop.</span></div>
+<div class="ty"><span class="tm">title3<br>22 / 32 px · 600</span><span class="sample" style="font:600 22px/32px 'Tree Sans Display',system-ui,sans-serif;letter-spacing:-0.01em">Joshua Tree boots into its own desktop.</span></div>
+<div class="ty"><span class="tm">title2<br>28 / 40 px · 600</span><span class="sample" style="font:600 28px/40px 'Tree Sans Display',system-ui,sans-serif;letter-spacing:-0.02em">Joshua Tree boots into its own desktop.</span></div>
+<div class="ty"><span class="tm">title1<br>36 / 48 px · 700</span><span class="sample" style="font:700 36px/48px 'Tree Sans Display',system-ui,sans-serif;letter-spacing:-0.02em">Joshua Tree boots into its own desktop.</span></div>
+<div class="ty"><span class="tm">large<br>48 / 64 px · 700</span><span class="sample" style="font:700 48px/64px 'Tree Sans Display',system-ui,sans-serif;letter-spacing:-0.02em">Joshua Tree boots into its own desktop.</span></div>
+<div class="ty"><span class="tm">hero<br>64 / 84 px · 700</span><span class="sample" style="font:700 64px/84px 'Tree Sans Display',system-ui,sans-serif;letter-spacing:-0.02em">Joshua Tree boots into its own desktop.</span></div>
   <h3 class="sub">Space</h3>
+  <p>One ladder for padding and gaps.</p>
   <ul class="space"><li><i style="width:4px"></i><span>4</span></li><li><i style="width:8px"></i><span>8</span></li><li><i style="width:12px"></i><span>12</span></li><li><i style="width:16px"></i><span>16</span></li><li><i style="width:24px"></i><span>24</span></li><li><i style="width:32px"></i><span>32</span></li><li><i style="width:48px"></i><span>48</span></li><li><i style="width:64px"></i><span>64</span></li><li><i style="width:96px"></i><span>96</span></li></ul>
+  <h3 class="sub">Radii</h3>
+  <p>Windows, cards and the dock tray 18, chips 12, small 8 and 4. Icons are a superellipse, not a radius.</p>
+  <div class="radii"><div style="border-radius:18px">18</div><div style="border-radius:12px">12</div><div style="border-radius:8px">8</div><div style="border-radius:4px">4</div></div>
+</section>
+
+<section id="wallpaper">
+  <h2>Wallpapers</h2>
+  <p>The Pi starts on the park at dusk (13.27): soft rose and violet ridges, backlit trees, a quiet middle for the dock. Source <code>art/wallpaper/park-dusk.jpg</code>; <code>tools/gen/gen_park_wall.py</code> makes <code>arch/arm64/park_wall.h</code>, 960 by 540 in 256 colours, scaled up smoothly. The landing, the README and this page read <code>park-wall.png</code>.</p>
+  <img class="wall" src="park-wall.png" width="1920" height="1080" alt="The park wallpaper: a soft painted dusk over rose and violet ridges, with Joshua trees and granite boulders">
+  <h3 class="sub">Its colours</h3>
+  <p>For art around the wallpaper, never for chrome.</p>
+  <ul class="pal"><li style="background:#463064" title="#463064"></li><li style="background:#593962" title="#593962"></li><li style="background:#653f6c" title="#653f6c"></li><li style="background:#7b4863" title="#7b4863"></li><li style="background:#825070" title="#825070"></li><li style="background:#8f515c" title="#8f515c"></li><li style="background:#9c5b6c" title="#9c5b6c"></li><li style="background:#b06270" title="#b06270"></li><li style="background:#ba6b6f" title="#ba6b6f"></li><li style="background:#c47764" title="#c47764"></li><li style="background:#d28369" title="#d28369"></li><li style="background:#e9956f" title="#e9956f"></li></ul>
+  <h3 class="sub">Flat walls</h3>
+  <p>Settings offers Blue, Terracotta, Clay and Ink beside Park. QEMU and the PC start on Blue. A flat wall is exactly the colour picked: no tint, no fetch.</p>
+  <ul class="sws"><li class="sw"><span class="chip" style="background:#3b6ea5;color:#f4f3ec">#3b6ea5</span><b>Blue</b><span>QEMU and the PC start here. WALL_GREY by its old name.</span></li><li class="sw"><span class="chip" style="background:#b5502c;color:#f4f3ec">#b5502c</span><b>Terracotta</b><span>The accent as a wall.</span></li><li class="sw"><span class="chip" style="background:#923f20;color:#f4f3ec">#923f20</span><b>Clay</b><span>Terracotta in shade.</span></li><li class="sw"><span class="chip" style="background:#141311;color:#f4f3ec">#141311</span><b>Ink</b><span>Near black, warm.</span></li></ul>
+  <h3 class="sub">For your phone</h3>
+  <p>The same dusk at 1290 by 2796. <a href="wallpaper/iphone-1.jpg">Wallpaper 1</a> · <a href="wallpaper/iphone-2.jpg">Wallpaper 2</a> · <a href="../../art/wallpaper/park-dusk.jpg">Desktop, 1920 by 1080</a></p>
+  <div class="phones"><img src="wallpaper/iphone-1.jpg" width="1290" height="2796" alt="iPhone wallpaper: the park at dusk, tall"><img src="wallpaper/iphone-2.jpg" width="1290" height="2796" alt="iPhone wallpaper: the park at dusk, a second crop"></div>
 </section>
 
 <section id="icons">
   <h2>Icons</h2>
   <div class="rules">
-    <div><h3>Painted, not drawn</h3><p>Each dock icon is a small painting on a soft rounded tile, in the spirit of Surenix's Ayeris: real colour, a little depth, no clutter.</p></div>
-    <div><h3>One light, from the top</h3><p>A soft highlight across the top, the tile a touch darker below, and no dark outline. <code>iconlight-check.py</code> reads it on the real dock.</p></div>
-    <div><h3>No words</h3><p>No text, letters or wordmarks on any icon. No emblem, no speech bubble, no purple or teal.</p></div>
+    <div><h3>Painted, not drawn</h3><p>Each dock icon is a small painting on a soft rounded tile: real colour, a little depth, no clutter. <code>art/icons/*.png</code>.</p></div>
+    <div><h3>One light, from the top</h3><p>A soft highlight across the top, a touch darker below, no dark rim. <code>iconlight-check.py</code> reads it on the real dock.</p></div>
+    <div><h3>No words</h3><p>No text, letters or wordmarks. No emblem, no speech bubble, no purple or teal.</p></div>
   </div>
-  <div class="icons"><figure><img src="../../art/icons/activity.svg" alt="activity icon" width="64" height="64"><figcaption>activity</figcaption></figure><figure><img src="../../art/icons/apps.png" alt="apps icon" width="64" height="64"><figcaption>apps</figcaption></figure><figure><img src="../../art/icons/bookrank.svg" alt="bookrank icon" width="64" height="64"><figcaption>bookrank</figcaption></figure><figure><img src="../../art/icons/books.svg" alt="books icon" width="64" height="64"><figcaption>books</figcaption></figure><figure><img src="../../art/icons/burrow.png" alt="files icon" width="64" height="64"><figcaption>files</figcaption></figure><figure><img src="../../art/icons/calculator.svg" alt="calculator icon" width="64" height="64"><figcaption>calculator</figcaption></figure><figure><img src="../../art/icons/calendar.png" alt="calendar icon" width="64" height="64"><figcaption>calendar</figcaption></figure><figure><img src="../../art/icons/chat.png" alt="chat icon" width="64" height="64"><figcaption>chat</figcaption></figure><figure><img src="../../art/icons/claude.svg" alt="claude icon" width="64" height="64"><figcaption>claude</figcaption></figure><figure><img src="../../art/icons/clock.svg" alt="clock icon" width="64" height="64"><figcaption>clock</figcaption></figure><figure><img src="../../art/icons/contacts.svg" alt="contacts icon" width="64" height="64"><figcaption>contacts</figcaption></figure><figure><img src="../../art/icons/curbfind.svg" alt="curbfind icon" width="64" height="64"><figcaption>curbfind</figcaption></figure><figure><img src="../../art/icons/epiphany.svg" alt="epiphany icon" width="64" height="64"><figcaption>epiphany</figcaption></figure><figure><img src="../../art/icons/fieldbook.svg" alt="fieldbook icon" width="64" height="64"><figcaption>fieldbook</figcaption></figure><figure><img src="../../art/icons/hamurabi.svg" alt="hamurabi icon" width="64" height="64"><figcaption>hamurabi</figcaption></figure><figure><img src="../../art/icons/hikko.svg" alt="hikko icon" width="64" height="64"><figcaption>hikko</figcaption></figure><figure><img src="../../art/icons/keyrate.svg" alt="keyrate icon" width="64" height="64"><figcaption>keyrate</figcaption></figure><figure><img src="../../art/icons/mail.png" alt="mail icon" width="64" height="64"><figcaption>mail</figcaption></figure><figure><img src="../../art/icons/mines.svg" alt="mines icon" width="64" height="64"><figcaption>mines</figcaption></figure><figure><img src="../../art/icons/movies.svg" alt="movies icon" width="64" height="64"><figcaption>movies</figcaption></figure><figure><img src="../../art/icons/music.svg" alt="music icon" width="64" height="64"><figcaption>music</figcaption></figure><figure><img src="../../art/icons/notes.png" alt="notes icon" width="64" height="64"><figcaption>notes</figcaption></figure><figure><img src="../../art/icons/panes.svg" alt="panes icon" width="64" height="64"><figcaption>panes</figcaption></figure><figure><img src="../../art/icons/portfolio.svg" alt="portfolio icon" width="64" height="64"><figcaption>portfolio</figcaption></figure><figure><img src="../../art/icons/quotes.svg" alt="quotes icon" width="64" height="64"><figcaption>quotes</figcaption></figure><figure><img src="../../art/icons/reminders.png" alt="reminders icon" width="64" height="64"><figcaption>reminders</figcaption></figure><figure><img src="../../art/icons/search.svg" alt="search icon" width="64" height="64"><figcaption>search</figcaption></figure><figure><img src="../../art/icons/stocks.png" alt="stocks icon" width="64" height="64"><figcaption>stocks</figcaption></figure><figure><img src="../../art/icons/terminal.png" alt="terminal icon" width="64" height="64"><figcaption>terminal</figcaption></figure><figure><img src="../../art/icons/tonchi.svg" alt="tonchi icon" width="64" height="64"><figcaption>tonchi</figcaption></figure><figure><img src="../../art/icons/toroid.svg" alt="toroid icon" width="64" height="64"><figcaption>toroid</figcaption></figure><figure><img src="../../art/icons/trash.png" alt="trash icon" width="64" height="64"><figcaption>trash</figcaption></figure><figure><img src="../../art/icons/trash_full.png" alt="trash_full icon" width="64" height="64"><figcaption>trash full</figcaption></figure><figure><img src="../../art/icons/weather.png" alt="weather icon" width="64" height="64"><figcaption>weather</figcaption></figure><figure><img src="../../art/icons/windgate.svg" alt="windgate icon" width="64" height="64"><figcaption>windgate</figcaption></figure></div>
+  <h3 class="sub">The dock, painted (13)</h3>
+  <p>The 12 dock tiles plus the full trash.</p>
+  <div class="icons"><figure><img src="../../art/icons/apps.png" alt="apps icon" width="64" height="64"><figcaption>apps</figcaption></figure><figure><img src="../../art/icons/burrow.png" alt="files icon" width="64" height="64"><figcaption>files</figcaption></figure><figure><img src="../../art/icons/mail.png" alt="mail icon" width="64" height="64"><figcaption>mail</figcaption></figure><figure><img src="../../art/icons/calendar.png" alt="calendar icon" width="64" height="64"><figcaption>calendar</figcaption></figure><figure><img src="../../art/icons/notes.png" alt="notes icon" width="64" height="64"><figcaption>notes</figcaption></figure><figure><img src="../../art/icons/reminders.png" alt="reminders icon" width="64" height="64"><figcaption>reminders</figcaption></figure><figure><img src="../../art/icons/terminal.png" alt="terminal icon" width="64" height="64"><figcaption>terminal</figcaption></figure><figure><img src="../../art/icons/chat.png" alt="samantha icon" width="64" height="64"><figcaption>samantha</figcaption></figure><figure><img src="../../art/icons/weather.png" alt="weather icon" width="64" height="64"><figcaption>weather</figcaption></figure><figure><img src="../../art/icons/stocks.png" alt="stocks icon" width="64" height="64"><figcaption>stocks</figcaption></figure><figure><img src="../../art/icons/settings.png" alt="settings icon" width="64" height="64"><figcaption>settings</figcaption></figure><figure><img src="../../art/icons/trash.png" alt="trash icon" width="64" height="64"><figcaption>trash</figcaption></figure><figure><img src="../../art/icons/trash_full.png" alt="trash full icon" width="64" height="64"><figcaption>trash full</figcaption></figure></div>
+  <h3 class="sub">Everything else, drawn (30)</h3>
+  <p>SVG squircles from <code>tools/gen/gen_icon_art.py</code> and the fleet importer, checked for the curve, the edge and the margin.</p>
+  <div class="icons"><figure><img src="../../art/icons/activity.svg" alt="activity icon" width="64" height="64"><figcaption>activity</figcaption></figure><figure><img src="../../art/icons/bookrank.svg" alt="bookrank icon" width="64" height="64"><figcaption>bookrank</figcaption></figure><figure><img src="../../art/icons/books.svg" alt="books icon" width="64" height="64"><figcaption>books</figcaption></figure><figure><img src="../../art/icons/bricks.svg" alt="bricks icon" width="64" height="64"><figcaption>bricks</figcaption></figure><figure><img src="../../art/icons/calculator.svg" alt="calculator icon" width="64" height="64"><figcaption>calculator</figcaption></figure><figure><img src="../../art/icons/chess.svg" alt="chess icon" width="64" height="64"><figcaption>chess</figcaption></figure><figure><img src="../../art/icons/claude.svg" alt="claude icon" width="64" height="64"><figcaption>claude</figcaption></figure><figure><img src="../../art/icons/clock.svg" alt="clock icon" width="64" height="64"><figcaption>clock</figcaption></figure><figure><img src="../../art/icons/contacts.svg" alt="contacts icon" width="64" height="64"><figcaption>contacts</figcaption></figure><figure><img src="../../art/icons/curbfind.svg" alt="curbfind icon" width="64" height="64"><figcaption>curbfind</figcaption></figure><figure><img src="../../art/icons/depths.svg" alt="depths icon" width="64" height="64"><figcaption>depths</figcaption></figure><figure><img src="../../art/icons/epiphany.svg" alt="epiphany icon" width="64" height="64"><figcaption>epiphany</figcaption></figure><figure><img src="../../art/icons/fieldbook.svg" alt="fieldbook icon" width="64" height="64"><figcaption>fieldbook</figcaption></figure><figure><img src="../../art/icons/hamurabi.svg" alt="hamurabi icon" width="64" height="64"><figcaption>hamurabi</figcaption></figure><figure><img src="../../art/icons/hikko.svg" alt="hikko icon" width="64" height="64"><figcaption>hikko</figcaption></figure><figure><img src="../../art/icons/keyrate.svg" alt="keyrate icon" width="64" height="64"><figcaption>keyrate</figcaption></figure><figure><img src="../../art/icons/mines.svg" alt="mines icon" width="64" height="64"><figcaption>mines</figcaption></figure><figure><img src="../../art/icons/movies.svg" alt="movies icon" width="64" height="64"><figcaption>movies</figcaption></figure><figure><img src="../../art/icons/music.svg" alt="music icon" width="64" height="64"><figcaption>music</figcaption></figure><figure><img src="../../art/icons/paddle.svg" alt="paddle icon" width="64" height="64"><figcaption>paddle</figcaption></figure><figure><img src="../../art/icons/panes.svg" alt="panes icon" width="64" height="64"><figcaption>panes</figcaption></figure><figure><img src="../../art/icons/photos.svg" alt="photos icon" width="64" height="64"><figcaption>photos</figcaption></figure><figure><img src="../../art/icons/portfolio.svg" alt="portfolio icon" width="64" height="64"><figcaption>portfolio</figcaption></figure><figure><img src="../../art/icons/quotes.svg" alt="quotes icon" width="64" height="64"><figcaption>quotes</figcaption></figure><figure><img src="../../art/icons/search.svg" alt="search icon" width="64" height="64"><figcaption>search</figcaption></figure><figure><img src="../../art/icons/snake.svg" alt="snake icon" width="64" height="64"><figcaption>snake</figcaption></figure><figure><img src="../../art/icons/solitaire.svg" alt="solitaire icon" width="64" height="64"><figcaption>solitaire</figcaption></figure><figure><img src="../../art/icons/tonchi.svg" alt="tonchi icon" width="64" height="64"><figcaption>tonchi</figcaption></figure><figure><img src="../../art/icons/toroid.svg" alt="toroid icon" width="64" height="64"><figcaption>toroid</figcaption></figure><figure><img src="../../art/icons/windgate.svg" alt="windgate icon" width="64" height="64"><figcaption>windgate</figcaption></figure></div>
+  <p style="margin-top:32px;color:var(--sub)"><b style="color:var(--fg)">Next:</b> glass dock tiles on cool, not cream, grounds are in review in PR #1233. They replace the painted set only when that merges; until then this grid is what ships.</p>
 </section>
 
 <section id="desktop">
   <h2>Window and dock</h2>
-  <p>One frame for every window: an 18 px corner, a hairline under the title, the name centred in ink, a red close dot on the left. The dock is a warm cream tray with a soft shadow. Behind them is the park at dusk.</p>
+  <p>One frame for every window: an 18 px corner, a hairline under the title, the name centred in ink, a red close dot on the left. The dock holds 12 tiles in a cream tray with a soft shadow. Nothing magnifies, bounces or animates open.</p>
   <div class="desk">
     <div class="win" role="img" aria-label="A Joshua Tree window">
       <div class="bar"><span class="dots"><i></i><i></i><i></i></span><span>Notes</span><span></span></div>
       <div class="body"><p><b>Groceries</b></p><p>Bread, eggs, coffee, a new SD card for the Pi.</p></div>
     </div>
-    <div class="dock" role="img" aria-label="The dock"><img src="../../art/icons/apps.png" alt="apps" width="52" height="52"><img src="../../art/icons/burrow.png" alt="files" width="52" height="52"><img src="../../art/icons/mail.png" alt="mail" width="52" height="52"><img src="../../art/icons/calendar.png" alt="calendar" width="52" height="52"><img src="../../art/icons/notes.png" alt="notes" width="52" height="52"><img src="../../art/icons/reminders.png" alt="reminders" width="52" height="52"><img src="../../art/icons/terminal.png" alt="terminal" width="52" height="52"><img src="../../art/icons/chat.png" alt="chat" width="52" height="52"><img src="../../art/icons/weather.png" alt="weather" width="52" height="52"><img src="../../art/icons/stocks.png" alt="stocks" width="52" height="52"><img src="../../art/icons/trash.png" alt="trash" width="52" height="52"></div>
+    <div class="dock" role="img" aria-label="The dock"><img src="../../art/icons/apps.png" alt="Apps" width="44" height="44"><img src="../../art/icons/burrow.png" alt="Files" width="44" height="44"><img src="../../art/icons/mail.png" alt="Mail" width="44" height="44"><img src="../../art/icons/calendar.png" alt="Calendar" width="44" height="44"><img src="../../art/icons/notes.png" alt="Notes" width="44" height="44"><img src="../../art/icons/reminders.png" alt="Reminders" width="44" height="44"><img src="../../art/icons/terminal.png" alt="Terminal" width="44" height="44"><img src="../../art/icons/chat.png" alt="Samantha" width="44" height="44"><img src="../../art/icons/weather.png" alt="Weather" width="44" height="44"><img src="../../art/icons/stocks.png" alt="Stocks" width="44" height="44"><img src="../../art/icons/settings.png" alt="Settings" width="44" height="44"><img src="../../art/icons/trash.png" alt="Trash" width="44" height="44"></div>
   </div>
 </section>
 
-<section id="never">
-  <h2>What it never does</h2>
-  <ul class="never">
-    <li>Shows a pixel by accident. Text, icons and the wallpaper are all smooth at 2x.</li>
-    <li>Draws an emoji.</li>
-    <li>Uses purple or teal in an icon or the window chrome.</li>
-    <li>Puts a border, stripe or card edge on something just to decorate it.</li>
-    <li>Animates windows open, closed or into a snap.</li>
-    <li>Turns the wallpaper black and white, or night toward black or blue.</li>
-    <li>Uses serif or monospace outside a shell grid.</li>
-    <li>Adds a second accent colour.</li>
-  </ul>
+<section id="stickers">
+  <h2>Stickers</h2>
+  <p>Three 3 inch die-cuts, SVG with the fonts and art inside, from <code>tools/gen/gen_stickers.py</code>. The fourth is the tree itself: send <code>tree.png</code> and the shop cuts around it.</p>
+  <div class="stickers"><img src="stickers/park.png" alt="Sticker: the park at dusk in a circle, Joshua Tree in its sky"><img src="stickers/prompt.png" alt="Sticker: the joshua@tree prompt with a terracotta caret"><img src="stickers/scratch.png" alt="Sticker: the glyph and A computer, from scratch."></div>
+</section>
+
+<section id="rules">
+  <h2>Do and don't</h2>
+  <div class="dodont">
+    <div><h3><b style="background:#2f8f5b"></b>Do</h3><ul>
+      <li>Use the painting at 48 px and up, the glyph below.</li>
+      <li>Keep terracotta the only accent.</li>
+      <li>Set everything in Tree Sans on the 4 px grid and the nine sizes.</li>
+      <li>Draw text, icons and wallpaper smooth at 2x.</li>
+      <li>Reach for white and cool greys in new work (see Next).</li>
+      <li>Keep one window frame, one dock, one light from the top.</li>
+    </ul></div>
+    <div><h3><b style="background:#d9483b"></b>Don't</h3><ul>
+      <li>Show a pixel by accident, or draw an emoji.</li>
+      <li>Use purple or teal in an icon or the chrome.</li>
+      <li>Add beige, sand or warm-paper neutrals to new work.</li>
+      <li>Put text on an icon, or a border or stripe just to decorate.</li>
+      <li>Animate windows open, closed or into a snap.</li>
+      <li>Use serif, or mono outside a shell grid.</li>
+      <li>Turn the wallpaper black and white, or night toward black or blue.</li>
+    </ul></div>
+  </div>
 </section>
 
 <section id="history">
   <h2>Mark history</h2>
-  <p>The mark grew one small step at a time, until 8.0 traded the crayon for a painting.</p>
   <ul class="history">
-    <li><b>1.3</b><span>The engraved badge traced to clean lines; window buttons, a power-symbol sun and a prompt added.</span></li>
-    <li><b>1.4</b><span>New mark: the engraved tree on its own, a ground line, one ink colour.</span></li>
-    <li><b>2.0</b><span>The engraved look reaches the favicon, the boot splash and the landing seal.</span></li>
-    <li><b>2.12</b><span>The same tree finished more carefully: rounded joints, alternating blades, crowns that stay separate at 32 px.</span></li>
-    <li><b>2.25</b><span>A new, much simpler mark: one tree scribbled in crayon like a hand-drawn album cover.</span></li>
-    <li><b>3.0</b><span>The crayon tree tightened: steadier lines, denser tufts, and the ground in terracotta, its first colour.</span></li>
-    <li><b>4.0</b><span>One more crayon stroke at the foot of the trunk. From here the mark is touched with every major release.</span></li>
-    <li><b>8.0</b><span>A painting replaces the crayon: one Joshua tree in gouache, like a wildlife album cover, with a flat traced glyph for small sizes. Paper, ink and soil come from it.</span></li>
+    <li><b>1.4 to 2.12</b><span>An engraved tree in one ink (<a href="history/mark-1.4.png">1.4</a>, <a href="history/mark-2.12.png">2.12</a>).</span></li>
+    <li><b>2.25 to 7.9</b><span>A crayon scribble, from 3.0 with a terracotta ground, its first colour.</span></li>
+    <li><b>8.0</b><span>The painting, with a flat glyph for small sizes. Paper, ink and soil come from it.</span></li>
+    <li><b>13.27</b><span>Painted dock icons and the park at dusk.</span></li>
   </ul>
 </section>
 
-<footer>35 icons from art/icons: the 13 dock icons are painted PNGs, the rest SVG. Wallpaper: art/wallpaper/park-dusk.jpg. Sources: tokens.css, docs/ARCHITECTURE.md (Design rules), landing/, docs/brand/tree.png, tools/gen/gen_brand_art.py. Apache 2.0.</footer>
+<footer>43 icons in art/icons: the 13 dock icons are painted PNGs, the other 30 SVG. Wallpaper art/wallpaper/park-dusk.jpg. Sources: tokens.css, docs/ARCHITECTURE.md (Design rules, Type system), docs/brand/tree.png, tools/gen/gen_brand_art.py, tools/gen/typetokens.py. Apache 2.0.</footer>
 </main>
 </body>
 </html>
