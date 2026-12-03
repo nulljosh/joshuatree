@@ -331,11 +331,11 @@ void _start(void) {
 <section class="chapter" data-src="docs/book/07-updating-itself.md">
 <header class="opener"><div class="plate" style="--img: url(art/terminal.png)" aria-hidden="true"></div><p class="chap-no"><span>Chapter 7</span><b>7</b></p></header>
 <h1 id="07-updating-itself">Updating itself</h1>
-<p>Every change merged to the repository becomes a release on GitHub, and a Pi can install it from Settings or the Terminal.</p>
+<p>Every change accepted into Joshua Tree becomes a <b>release</b> on GitHub, a numbered version anyone can download. A Pi can install it from Settings or from Terminal.</p>
 <h2 id="07-updating-itself-what-a-release-holds">What a release holds</h2>
-<p>The release job builds the Pi's <code>kernel8.img</code> and attaches it with <code>version.txt</code>, which names the version and one line about it. The Pi's <code>update</code> command reads that first and offers the release only when it is newer than what is running.</p>
+<p>The release job builds the Pi's <code>kernel8.img</code> and attaches it, along with <code>version.txt</code>, a tiny file holding the version number and one line about what changed. The Pi's <code>update</code> command reads that file first, and offers the release only if it is newer than what is running.</p>
 <h2 id="07-updating-itself-trust">Trust</h2>
-<p>The Pi never installs an image just because it downloaded one. <code>arch/arm64/update.c</code> fetches <code>kernel8.img</code> and <code>kernel8.sig</code> from that version's own release and checks the signature before it writes a byte. A wrong signature changes nothing.</p>
+<p>The Pi never installs a kernel just because it downloaded one. <code>arch/arm64/update.c</code> fetches <code>kernel8.img</code> and its signature, <code>kernel8.sig</code>, from that version's own release, and checks the signature before it writes a single byte. If the signature is wrong, nothing changes.</p>
 <figure class="fig"><svg viewBox="0 0 680 180" role="img" aria-label="An update is read, fetched, verified and tried once before it is kept" font-family="Tree Sans, -apple-system, Helvetica, sans-serif" font-size="13">
 <text x="0" y="24" font-size="11" letter-spacing=".08em" fill="currentColor" class="fig-sub">ON GITHUB</text>
 <rect x="0.0" y="30" width="206.7" height="46" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
@@ -364,8 +364,8 @@ void _start(void) {
 <text x="606.2" y="130.5" text-anchor="middle" fill="currentColor" font-weight="600">Keep</text>
 <text x="606.2" y="145.5" text-anchor="middle" fill="currentColor">if healthy</text>
 </svg><figcaption><b>Figure 7-1:</b> An update is read, fetched, verified and tried once before it is kept.</figcaption></figure>
-<p>The signature is ECDSA over the image, under the name <code>os.image</code>. No app name can contain a dot, so no signed app can ever pass as a signed kernel.</p>
-<p>Two keys may sign a kernel. One is the app key, which lives on Joshua's Mac and also signs the apps in the store. The other is the release key: GitHub's release job holds it as a secret and signs each new <code>kernel8.img</code> the moment it is built, so an update needs no step on the Mac. The release key is trusted for the kernel only. <code>appsig_os_ok</code> takes either key; <code>appsig_ok</code>, the check every app goes through, takes the app key alone, so the release job can ship the system but never an app.</p>
+<p>The signature is the same kind as an app's in Chapter 4, made over the kernel under the name <code>os.image</code>. App names can't contain a dot, so no signed app can ever pass itself off as a signed kernel.</p>
+<p>Two keys may sign a kernel. The <b>app key</b> lives on Joshua's Mac and also signs the apps in the store. The <b>release key</b> is held as a secret by GitHub's release job, which signs each new <code>kernel8.img</code> the moment it is built, so an update needs no step on the Mac. The release key is trusted for the kernel only. <code>appsig_os_ok</code> accepts either key. <code>appsig_ok</code>, the check every app goes through, accepts the app key alone. So the release job can ship the system but never an app.</p>
 <p><b>Listing 7-1:</b> The gate in <code>arch/arm64/update.c</code> (abridged)</p>
 <pre class="shell"><code>int st = get(UPDATE_DL, latest, "kernel8.img", &amp;img, &amp;il);
 ...
@@ -377,22 +377,23 @@ if (st != 200 || !sig || sl &gt; SIG_MAX
     heap_release(mark);
     return;
 }</code></pre>
-<p>Everything before this point only reads. Everything after it writes to the card. The <code>if</code> is the whole boundary: a missing signature, an oversized one or a wrong one all end the same way, with <code>update: refused</code> on the serial port and the card untouched. <code>UPDATE_DL</code> and <code>latest</code> build a URL to that exact version's release, never to "latest", so a release published halfway through cannot mix one version's image with another's signature.</p>
+<p>Everything before this point only reads. Everything after it writes to the card. That one <code>if</code> is the whole border. <code>st != 200</code> means the download failed (200 is the web's "OK"). A missing signature, one too big, or one that doesn't match: they all end the same way, with <code>update: refused</code> on the serial port and the card untouched.</p>
+<p><code>UPDATE_DL</code> and <code>latest</code> build a web address for that exact version's release, never for "whatever is newest right now". If a new release appeared halfway through the download, the Pi still can't end up with one version's kernel and another version's signature.</p>
 <h2 id="07-updating-itself-trying-it-safely">Trying it safely</h2>
-<p>A new kernel is staged beside the old one, and the Pi restarts into it once with the firmware's try-boot. Only when the new kernel comes up healthy does it become the default; otherwise the next restart is the old kernel again.</p>
+<p>The new kernel is placed next to the old one, and the Pi restarts into it once, using the firmware's <b>try-boot</b>: a one-time test start. Only if the new kernel comes up healthy does it become the one the Pi always starts. If anything goes wrong, the next restart is the old kernel again. A bad update can't leave you with a dead computer.</p>
 <h2 id="07-updating-itself-when-the-image-got-too-big">When the image got too big</h2>
-<p>In 13.27 the new painted icons and wallpaper pushed <code>kernel8.img</code> past the 4 MB a Pi can fetch, and two releases went out with no Pi kernel at all. The fix stored the two biggest pictures deflated, and a check now builds the image on every pull request and fails if it grows past the limit again.</p>
-<aside class="box try"><p class="box-h">Try it yourself</p><p>Type <code>update</code> in the Terminal. It tells you whether a newer release is out and opens Software Update if there is one.</p></aside>
+<p>In version 13.27, new painted icons and a new wallpaper pushed <code>kernel8.img</code> past the 4 MB a Pi can download in one go (remember <code>RAW_MAX</code> in Chapter 6). Two releases went out with no Pi kernel at all. The fix stored the two biggest pictures squeezed. Now a check builds the image for every proposed change and fails if it grows past the limit again. A mistake became a rule.</p>
+<aside class="box try"><p class="box-h">Try it yourself</p><p>Type <code>update</code> in Terminal. It tells you whether a newer release is out, and opens Software Update if there is one.</p></aside>
 <h2 id="07-updating-itself-summary">Summary</h2>
-<p>Updates are fetched, verified, tried once and only then kept. Next, Samantha.</p>
+<p>Updates are fetched, checked, tried once and only then kept. Next, Samantha.</p>
 <a class="edit" href="https://github.com/nulljosh/joshuatree/edit/main/docs/book/07-updating-itself.md">Edit this page</a>
 </section>
 <section class="chapter" data-src="docs/book/08-samantha.md">
 <header class="opener"><div class="plate" style="--img: url(art/samantha.png)" aria-hidden="true"></div><p class="chap-no"><span>Chapter 8</span><b>8</b></p></header>
 <h1 id="08-samantha">Samantha</h1>
-<p>Samantha is the voice of Joshua Tree: ask her something and she answers.</p>
+<p>Samantha is the voice of Joshua Tree. Ask her something and she answers.</p>
 <h2 id="08-samantha-the-relay">The relay</h2>
-<p>The Pi does not run a large model itself. It sends your question over TLS to a relay on your Mac, <code>tools/claude-relay/relay.py</code>, which asks Claude and sends the answer back. The Pi finds the relay on the local network by itself.</p>
+<p>The Pi doesn't run a big AI model itself; it is far too small. Instead it sends your question, over TLS, to a <b>relay</b>: a small program on your Mac, <code>tools/claude-relay/relay.py</code>. The relay asks Claude and sends the answer back. The Pi finds the relay on your home network by itself.</p>
 <figure class="fig"><svg viewBox="0 0 680 180" role="img" aria-label="A question goes from the Pi to the relay on the Mac and back" font-family="Tree Sans, -apple-system, Helvetica, sans-serif" font-size="13">
 <rect x="0.0" y="30" width="112.0" height="46" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
 <text x="56.0" y="50.5" text-anchor="middle" fill="currentColor" font-weight="600">You ask</text>
@@ -423,10 +424,10 @@ if (st != 200 || !sig || sl &gt; SIG_MAX
 <text x="576.7" y="130.5" text-anchor="middle" fill="currentColor" font-weight="600">Pi runs</text>
 <text x="576.7" y="145.5" text-anchor="middle" fill="currentColor">only known ones</text>
 </svg><figcaption><b>Figure 8-1:</b> A question goes from the Pi to the relay on the Mac and back.</figcaption></figure>
-<aside class="box try"><p class="box-h">Try it yourself</p><p>With the relay running on your Mac, type <code>sam what's the weather like</code> in the Terminal. Hold Space on the desktop to ask her out loud instead.</p></aside>
+<aside class="box try"><p class="box-h">Try it yourself</p><p>With the relay running on your Mac, type <code>sam what's the weather like</code> in Terminal. Or hold Space on the desktop and ask her out loud.</p></aside>
 <h2 id="08-samantha-actions">Actions</h2>
-<p>Some answers do things. When Samantha replies with an action such as writing a note, <code>arch/arm64/ask.c</code> carries it out on the Pi, and only the actions it knows.</p>
-<p>The rules are strict on purpose. An action is a line on its own, wrapped in double brackets, at most 80 characters, at most four per answer. Here is the start of the function that finds them:</p>
+<p>Some answers do things. When Samantha replies with an <b>action</b>, such as writing a note or blinking the Pi's light, <code>arch/arm64/ask.c</code> carries it out on the Pi. It only carries out actions it already knows.</p>
+<p>The rules are strict on purpose. An action must be a line on its own, wrapped in double square brackets, like <code>[[led blink]]</code>. It can be at most 80 characters long, and an answer can hold at most four. Here is the start of the function that finds them:</p>
 <p><b>Listing 8-1:</b> Finding actions in an answer, from <code>arch/arm64/ask.c</code> (abridged)</p>
 <pre class="shell"><code>#define ACT_MAX 4
 static unsigned take_actions(char *s, unsigned n) {
@@ -439,9 +440,12 @@ static unsigned take_actions(char *s, unsigned n) {
         ...
         /* keep the whole marker, so the log says what was ignored */
         if (kind == ACT_UNKNOWN) skip = 0;</code></pre>
-<p>A line that looks like an action but names nothing the Pi knows is recorded as unknown, logged and ignored. A link to browse must start with <code>http://</code> or <code>https://</code>. The block is pure, no kernel calls, so <code>tools/checks/pi-actions-check.py</code> compiles it on the Mac and feeds it every awkward answer it can think of.</p>
+<p>The big <code>if</code> checks every rule at once: long enough, not too long, not past the limit of four, starts with <code>[[</code> and ends with <code>]]</code>. Then the line is matched against the list of actions the Pi knows, one by one. Each match checks the length (<code>m == 9</code>) as well as the words, so <code>led blinking</code> can't sneak in as <code>led blink</code>.</p>
+<p>A line that looks like an action but names nothing the Pi knows is marked unknown, written to the log and ignored. A link to open in the browser must start with <code>http://</code> or <code>https://</code>.</p>
+<p>This block of code never calls the kernel. That makes it easy to test on its own: <code>tools/checks/pi-actions-check.py</code> compiles it on the Mac and feeds it every tricky answer it can think of.</p>
+<aside class="box note"><p class="box-h">Note</p><p>Why so strict? Samantha's words come from outside the Pi. Anything that turns outside words into actions on your computer has to treat them with suspicion, however friendly they sound.</p></aside>
 <h2 id="08-samantha-summary">Summary</h2>
-<p>Samantha is a conversation carried over a small, checked protocol. The last chapter is how all of this is kept working.</p>
+<p>Samantha is a conversation carried over a small, carefully checked set of rules. Next, how all of this is kept working.</p>
 <a class="edit" href="https://github.com/nulljosh/joshuatree/edit/main/docs/book/08-samantha.md">Edit this page</a>
 </section>
 <section class="chapter" data-src="docs/book/09-checks.md">

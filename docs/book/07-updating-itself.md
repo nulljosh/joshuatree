@@ -1,20 +1,20 @@
 # 7. Updating itself
 
-Every change merged to the repository becomes a release on GitHub, and a Pi can install it from Settings or the Terminal.
+Every change accepted into Joshua Tree becomes a **release** on GitHub, a numbered version anyone can download. A Pi can install it from Settings or from Terminal.
 
 ## What a release holds
 
-The release job builds the Pi's `kernel8.img` and attaches it with `version.txt`, which names the version and one line about it. The Pi's `update` command reads that first and offers the release only when it is newer than what is running.
+The release job builds the Pi's `kernel8.img` and attaches it, along with `version.txt`, a tiny file holding the version number and one line about what changed. The Pi's `update` command reads that file first, and offers the release only if it is newer than what is running.
 
 ## Trust
 
-The Pi never installs an image just because it downloaded one. `arch/arm64/update.c` fetches `kernel8.img` and `kernel8.sig` from that version's own release and checks the signature before it writes a byte. A wrong signature changes nothing.
+The Pi never installs a kernel just because it downloaded one. `arch/arm64/update.c` fetches `kernel8.img` and its signature, `kernel8.sig`, from that version's own release, and checks the signature before it writes a single byte. If the signature is wrong, nothing changes.
 
 ![An update is read, fetched, verified and tried once before it is kept.](art/update.svg)
 
-The signature is ECDSA over the image, under the name `os.image`. No app name can contain a dot, so no signed app can ever pass as a signed kernel.
+The signature is the same kind as an app's in Chapter 4, made over the kernel under the name `os.image`. App names can't contain a dot, so no signed app can ever pass itself off as a signed kernel.
 
-Two keys may sign a kernel. One is the app key, which lives on Joshua's Mac and also signs the apps in the store. The other is the release key: GitHub's release job holds it as a secret and signs each new `kernel8.img` the moment it is built, so an update needs no step on the Mac. The release key is trusted for the kernel only. `appsig_os_ok` takes either key; `appsig_ok`, the check every app goes through, takes the app key alone, so the release job can ship the system but never an app.
+Two keys may sign a kernel. The **app key** lives on Joshua's Mac and also signs the apps in the store. The **release key** is held as a secret by GitHub's release job, which signs each new `kernel8.img` the moment it is built, so an update needs no step on the Mac. The release key is trusted for the kernel only. `appsig_os_ok` accepts either key. `appsig_ok`, the check every app goes through, accepts the app key alone. So the release job can ship the system but never an app.
 
 **Listing 7-1:** The gate in `arch/arm64/update.c` (abridged)
 
@@ -31,18 +31,20 @@ if (st != 200 || !sig || sl > SIG_MAX
 }
 ```
 
-Everything before this point only reads. Everything after it writes to the card. The `if` is the whole boundary: a missing signature, an oversized one or a wrong one all end the same way, with `update: refused` on the serial port and the card untouched. `UPDATE_DL` and `latest` build a URL to that exact version's release, never to "latest", so a release published halfway through cannot mix one version's image with another's signature.
+Everything before this point only reads. Everything after it writes to the card. That one `if` is the whole border. `st != 200` means the download failed (200 is the web's "OK"). A missing signature, one too big, or one that doesn't match: they all end the same way, with `update: refused` on the serial port and the card untouched.
+
+`UPDATE_DL` and `latest` build a web address for that exact version's release, never for "whatever is newest right now". If a new release appeared halfway through the download, the Pi still can't end up with one version's kernel and another version's signature.
 
 ## Trying it safely
 
-A new kernel is staged beside the old one, and the Pi restarts into it once with the firmware's try-boot. Only when the new kernel comes up healthy does it become the default; otherwise the next restart is the old kernel again.
+The new kernel is placed next to the old one, and the Pi restarts into it once, using the firmware's **try-boot**: a one-time test start. Only if the new kernel comes up healthy does it become the one the Pi always starts. If anything goes wrong, the next restart is the old kernel again. A bad update can't leave you with a dead computer.
 
 ## When the image got too big
 
-In 13.27 the new painted icons and wallpaper pushed `kernel8.img` past the 4 MB a Pi can fetch, and two releases went out with no Pi kernel at all. The fix stored the two biggest pictures deflated, and a check now builds the image on every pull request and fails if it grows past the limit again.
+In version 13.27, new painted icons and a new wallpaper pushed `kernel8.img` past the 4 MB a Pi can download in one go (remember `RAW_MAX` in Chapter 6). Two releases went out with no Pi kernel at all. The fix stored the two biggest pictures squeezed. Now a check builds the image for every proposed change and fails if it grows past the limit again. A mistake became a rule.
 
-> **Try it yourself** Type `update` in the Terminal. It tells you whether a newer release is out and opens Software Update if there is one.
+> **Try it yourself** Type `update` in Terminal. It tells you whether a newer release is out, and opens Software Update if there is one.
 
 ## Summary
 
-Updates are fetched, verified, tried once and only then kept. Next, Samantha.
+Updates are fetched, checked, tried once and only then kept. Next, Samantha.
