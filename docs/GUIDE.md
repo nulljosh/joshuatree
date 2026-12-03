@@ -488,7 +488,7 @@ NIMBUS_WALL=wall-desktop NIMBUS_W=5120 NIMBUS_H=2880 CAM="-1210,-1880,1020" AIM=
 
 ### Build a Nimbus, step by step
 
-Plan an afternoon for the build and a day for the print. Stop at the first step that goes wrong and ask (trommatic@icloud.com).
+Plan an afternoon for the build and a day for the print. Stop at the first step that goes wrong and ask (info@jaybulb.com).
 
 1. **Buy the parts.** Everything is in `docs/hardware/nimbus/pack/bom.csv`, with stores in the Shopping list. The main ones: a Raspberry Pi 4 Model B, a 16:9 HDMI panel, a right-angle micro-HDMI cable, a 5 V 3 A USB-C supply and a 16 GB microSD card.
 2. **Measure the panel.** With digital calipers, measure its outline, its lit area and its thickness. If they differ from the stand-ins at the top of `docs/hardware/nimbus_cad.py`, change them there and make the pack again. The script refuses a part that no longer fits.

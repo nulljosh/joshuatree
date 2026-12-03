@@ -14,4 +14,4 @@ Refer to them accurately. "Runs on Joshua Tree", "a review of the Neo Kit" and "
 
 The software is Apache 2.0 and the hardware designs are CC BY-NC-SA 4.0. Neither grants rights to the names or the mark. If you fork the code or remix the designs, rename your version and use your own mark. Do not use the names or the mark in a way that suggests yours is the original or endorsed by me.
 
-Questions or permission requests: trommatic@icloud.com. This is a plain statement of how I use the names, not legal advice.
+Questions or permission requests: info@jaybulb.com. This is a plain statement of how I use the names, not legal advice.
