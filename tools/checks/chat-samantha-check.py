@@ -137,7 +137,7 @@ def boot_and_ask(name, append, wait_secs):
     args = ["qemu-system-i386", "-kernel", "kernel.elf", "-display", "none",
             "-monitor", "stdio", "-serial", "file:" + log,
             "-net", "nic,model=rtl8139", "-net", "user"]
-    args += ["-append", ("samantha " + append).strip()]
+    args += ["-append", ("samantha " + (append or "")).strip()]   # --live passes None: no override
 
     proc = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
