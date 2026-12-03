@@ -7,7 +7,11 @@
    start32 identity-maps the first 4 GiB with 2 MiB pages (one PML4 entry, one PDPT, four page directories), turns on
    PAE, sets EFER.LME, turns on paging, and far-jumps through a 64-bit code segment into start64, which loads the data
    segments, takes a stack and calls kmain (main.c) with the multiboot magic and info pointer. A CPU without long mode
-   says so on the serial port and halts. */
+   says so on the serial port and halts.
+
+   15.0.0, UEFI: efi.c (BOOTX64.EFI) carries this same image, copies it to 1 MiB and jumps, in long mode on the firmware's
+   page tables, to efi_entry at offset 32, right after the multiboot header. start64_efi builds the same 4 GiB identity map
+   in 64-bit code, loads this GDT with a far return, and calls kmain with efi.c's magic and info block. */
 #define MB_MAGIC 0x1BADB002
 #define MB_FLAGS 0x00010003   /* page-align modules, memory info, and the address fields below */
 
@@ -22,6 +26,10 @@ mb_header:
     .long _load_end          /* load_end_addr */
     .long _bss_end           /* bss_end_addr */
     .long start32            /* entry_addr */
+.code64
+efi_entry:                   /* offset 32: efi.c checks for this jmp before it jumps here */
+    jmp start64_efi
+.code32
 
 .section .text
 .code32
@@ -74,6 +82,56 @@ start32:
     lgdt gdt_ptr
     ljmp $0x08, $start64
 
+.code64
+start64_efi:                      /* from efi.c: long mode, interrupts off, rdi = magic, rsi = info (both under 4 GiB) */
+    cli
+    movl %edi, %r12d
+    movl %esi, %r13d
+    leaq stack_top(%rip), %rsp
+    leaq pdpt + 3(%rip), %rax     /* the tables start32 builds, here in 64-bit code */
+    movq %rax, pml4(%rip)
+    leaq pd + 3(%rip), %rax
+    leaq pdpt(%rip), %rdx
+    movq %rax, (%rdx)
+    addq $0x1000, %rax
+    movq %rax, 8(%rdx)
+    addq $0x1000, %rax
+    movq %rax, 16(%rdx)
+    addq $0x1000, %rax
+    movq %rax, 24(%rdx)
+    leaq pd(%rip), %rdx
+    xorl %ecx, %ecx
+5:  movq %rcx, %rax
+    shlq $21, %rax
+    orq $0x83, %rax
+    movq %rax, (%rdx,%rcx,8)
+    incl %ecx
+    cmpl $2048, %ecx
+    jne 5b
+    leaq pml4(%rip), %rax
+    movq %rax, %cr3               /* the firmware's map and this one agree on every address the code runs at */
+    movq %cr4, %rax               /* off: PGE (the kernel counts on CR3 writes flushing everything; this flushes the */
+    andq $~(1 << 7 | 1 << 17 | 1 << 20 | 1 << 21 | 1 << 22 | 1 << 23), %rax   /* firmware's global pages), PCIDE, SMEP, SMAP, PKE, CET */
+    movq %rax, %cr4
+    lgdt gdt_ptr64(%rip)
+    pushq $0x08
+    leaq 6f(%rip), %rax
+    pushq %rax
+    lretq                         /* CS = 0x08 */
+6:  movw $0x10, %ax
+    movw %ax, %ds
+    movw %ax, %es
+    movw %ax, %ss
+    movw %ax, %fs
+    movw %ax, %gs
+    movl %r12d, %edi
+    movl %r13d, %esi
+    xorl %ebp, %ebp
+    call kmain
+7:  hlt
+    jmp 7b
+.code32
+
 no_long_mode:                     /* "JT64 no long mode" on COM1, then stop */
     movl $nolm, %esi
 2:  lodsb
@@ -111,6 +169,9 @@ gdt:
 gdt_ptr:
     .word . - gdt - 1
     .long gdt
+gdt_ptr64:                        /* lgdt in long mode reads a 64-bit base */
+    .word 3 * 8 - 1
+    .quad gdt
 
 .section .bss
 .globl pml4   /* main.c: every user address space copies its slot 0 (supervisor only) and CR3 comes back to it */

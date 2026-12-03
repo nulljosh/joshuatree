@@ -374,6 +374,27 @@ if (typeof document !== "undefined") (function () {
     }
   }, true); // capture phase, BEFORE v86's own global listener (both on window, FIFO order)
 
+  // 14.2.1: the tour drives the demo by turning v86's keyboard adapter on (emu_enabled) while nobody has clicked in, and
+  // v86 hears keys on `window`: it took every key not typed into a text field, preventDefault and all, so mid-tour Enter
+  // and Space on the page's own summaries, links and buttons went to the kernel instead (landing-specs-footer-check,
+  // WebKit 1280px, 2026-12-02). A key aimed outside the demo, with the visitor not in it, now passes v86 by: the adapter
+  // is off for that one event and back on a task later (setTimeout, not a microtask: microtasks run between listeners,
+  // before v86's). The page's own listeners and the browser's default action still get the key, and the tour's own
+  // keys never were DOM events (keyboard_send_*), so the tour types as before.
+  var pageKeyHeld = false;
+  function passPageKey(ev) {
+    var kb = emulator && emulator.keyboard_adapter;
+    if (focused || !kb || !kb.emu_enabled || (ev.target && ev.target.nodeType === 1 && container.contains(ev.target))) return;
+    kb.emu_enabled = false;
+    pageKeyHeld = true;
+    setTimeout(function () {
+      if (pageKeyHeld && !focused && emulator && emulator.keyboard_adapter) emulator.keyboard_adapter.emu_enabled = true;
+      pageKeyHeld = false;
+    }, 0);
+  }
+  window.addEventListener("keydown", passPageKey, true);
+  window.addEventListener("keyup", passPageKey, true);
+
   // Deferred, real construction: everything below used to run right here,
   // unconditionally, at parse time. It's now wrapped in startEmulator(),
   // called for real once (see the IntersectionObserver right after it,
@@ -1019,6 +1040,7 @@ if (typeof document !== "undefined") (function () {
   container.addEventListener("keydown", function (ev) { if (ev.key === "Tab") return; focusIn(); });
   function releaseKeyboard() {
     focused = false;
+    pageKeyHeld = false;   // a page key's hold must not turn the adapter back on after this
     if (emulator && emulator.keyboard_adapter) emulator.keyboard_adapter.emu_enabled = false;
     if (emulator && emulator.mouse_adapter) emulator.mouse_adapter.emu_enabled = false;
     container.focus();
@@ -1093,6 +1115,7 @@ if (typeof document !== "undefined") (function () {
     get ready() { return adaptersReady; },
     get focused() { return focused; },
     get mouseOn() { return !!(emulator && emulator.mouse_adapter && emulator.mouse_adapter.emu_enabled); },
+    get keysOn() { return !!(emulator && emulator.keyboard_adapter && emulator.keyboard_adapter.emu_enabled); }, /* landing-specs-footer-check.mjs: the tour has v86's keyboard on */
     get absolute() { return absoluteMouse; }, /* v62: did the kernel enable v86's vmmouse backdoor */
     get serial() { return serialLog; },
     get faceHd() { return faceHd; }, get samanthaOpen() { return samanthaOpen; }, /* landing-poster-click-check.mjs: the line-parser flags facePainted() reads, which survive the serialLog trim */

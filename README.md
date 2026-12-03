@@ -1,5 +1,9 @@
+<h1 align="center">A computer, <em>from scratch.</em></h1>
+
+<p align="center">Free and open source. Runs on a Raspberry Pi, a PC, or your browser.</p>
+
 <p align="center">
-  <img src="docs/brand/readme-banner.png" width="100%" alt="Joshua Tree. A computer, from scratch. Free and open source. Runs on a Raspberry Pi, a PC, or your browser.">
+  <img src="docs/brand/readme-desktop.png" width="100%" alt="The Joshua Tree desktop on a Raspberry Pi, on its park painting">
 </p>
 
 <p align="center">
@@ -13,10 +17,6 @@
 - **Browser:** [joshuatree.jaybulb.com/?demo](https://joshuatree.jaybulb.com/?demo)
 - **Pi 4:** `tools/flash-pi.sh` ([steps](docs/GUIDE.md#raspberry-pi))
 - **Build:** `brew install lld qemu`, then `make run`
-
-## On a Pi
-
-<img src="docs/brand/readme-desktop.png" width="100%" alt="The Joshua Tree desktop on a Raspberry Pi, on its park painting">
 
 ## Docs
 

@@ -19,6 +19,14 @@
 //   6. Footer text keeps 4.5:1 contrast against its real background.
 //   7. Summaries are 44px tall, show a focus ring, and toggle with Enter
 //      and Space from the keyboard.
+//   8. (14.2.1) They still toggle while the demo's tour is driving v86. The tour
+//      turns v86's keyboard adapter on, and v86 hears keys on window: it used to
+//      take Enter and Space from the whole page. At 1280 in each engine, once
+//      __jt.keysOn says the tour has the keyboard (nobody clicked in), Enter
+//      opens a summary and Space closes it. Discriminating: the same page served
+//      with embed.js's passPageKey listeners taken out must lose the Enter
+//      (Chromium). Needs landing/v86/kernel.elf (make kernel.elf); without it
+//      this step fails on CI and is skipped elsewhere.
 // LANDING_DIR points the check at another copy of landing/ (to prove it
 // fails on the old page); CHROMIUM_PATH at an installed Chromium.
 import { chromium, webkit } from 'playwright';
@@ -31,20 +39,53 @@ const REPO = new URL('../../', import.meta.url).pathname;
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.svg': 'image/svg+xml',
                 '.wasm': 'application/wasm', '.png': 'image/png', '.jpg': 'image/jpeg',
                 '.webp': 'image/webp', '.txt': 'text/plain' };
-const server = createServer(async (req, res) => {
-  const path = join(ROOT, decodeURIComponent(req.url.split('?')[0]).replace(/^\/+/, '') || 'index.html');
-  try {
-    const body = await readFile(path);
-    res.writeHead(200, { 'content-type': TYPES[extname(path)] || 'application/octet-stream' });
-    res.end(body);
-  } catch { res.writeHead(404).end('nope'); }
-});
-await new Promise(r => server.listen(0, r));
+// serve(over): landing/ as is, with any file in `over` (a path -> body map) served from memory instead
+const serve = async (over = {}) => {
+  const srv = createServer(async (req, res) => {
+    const rel = decodeURIComponent(req.url.split('?')[0]).replace(/^\/+/, '') || 'index.html';
+    const path = join(ROOT, rel);
+    try {
+      const body = rel in over ? over[rel] : await readFile(path);
+      res.writeHead(200, { 'content-type': TYPES[extname(path)] || 'application/octet-stream' });
+      res.end(body);
+    } catch { res.writeHead(404).end('nope'); }
+  });
+  await new Promise(r => srv.listen(0, r));
+  return srv;
+};
+const server = await serve();
 const url = `http://127.0.0.1:${server.address().port}/index.html`;
+// 8: the mutant, embed.js without the fix that keeps page keys from v86 mid-tour
+const EMBED = await readFile(join(ROOT, 'v86', 'embed.js'), 'utf8');
+const FIX = 'window.addEventListener("keydown", passPageKey, true);\n  window.addEventListener("keyup", passPageKey, true);\n';
+const HAVE_KERNEL = await stat(join(ROOT, 'v86', 'kernel.elf')).then(() => true, () => false);
+const mutant = EMBED.includes(FIX) && HAVE_KERNEL ? await serve({ 'v86/embed.js': EMBED.replace(FIX, '') }) : null;
 
 let failed = 0;
 const fail = (msg) => { console.log('FAIL: ' + msg); failed++; process.exitCode = 1; };
 const exists = async (p) => { try { await stat(p); return true; } catch { return false; } };
+
+// 8. at 1280 on ?demo, wait for the tour to turn v86's keyboard on with nobody in the demo, then Enter and Space on the
+// first summary; the same 2 s per key as step 7. Returns { on, opened, closed }.
+async function tourKeys(browser, base) {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  try {
+    const page = await ctx.newPage();
+    await page.goto(base + '?demo', { waitUntil: 'load' });
+    const on = await page.waitForFunction(() => window.__jt && window.__jt.ready && window.__jt.keysOn && !window.__jt.focused, null, { timeout: 120000 }).then(() => true, () => false);
+    if (!on) return { on };
+    const first = page.locator('#specs details > summary').first();
+    await first.focus();
+    const openIs = (want) => page.waitForFunction((w) => document.querySelector('#specs details').open === w, want, { timeout: 2000 }).then(() => true, () => false);
+    await page.keyboard.press('Enter');
+    const opened = await openIs(true);
+    await page.keyboard.press('Space');
+    const closed = await openIs(false);
+    return { on, opened, closed };
+  } finally {
+    await ctx.close();
+  }
+}
 
 const BENCH = [['Boot to shell', 'ms'], ['Alloc + free', 'ns/op'], ['memcpy', 'MB/s'], ['Context switch', 'ns/switch'], ['Disk read', 'KB/s']];
 const DEV_WORDS = ['ns/op', 'MB/s', 'ns/switch', 'KB/s', 'tools/bench.sh'];
@@ -55,8 +96,8 @@ const launch = process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIU
 // ceiling on a Mac without coreutils' timeout: WebKit's newPage once hung here for 52 minutes and took the shard with it.
 // (On macOS 27.0.1 Playwright 1.64's WebKit Networking process blocks at start in an XPC service lookup inside CFNetwork,
 // so the WebContent process waits forever for its network connection and newPage never returns.)
-// The whole check takes about 25 seconds, so after WATCHDOG_S without finishing it is one named FAIL, not a wedged shard.
-const WATCHDOG_S = 180;
+// Steps 1 to 7 take about 25 seconds and step 8 a minute or two, so after WATCHDOG_S without finishing it is one named FAIL, not a wedged shard.
+const WATCHDOG_S = 600;   // 14.2.1: step 8 boots the demo three times (Chromium, WebKit, the mutant), each up to 2 minutes
 let stage = 'starting';
 setTimeout(() => { console.log(`FAIL: no answer from the browser for ${WATCHDOG_S}s, stuck at: ${stage}`); process.exit(1); }, WATCHDOG_S * 1000).unref();
 if (!await exists(join(ROOT, 'nimbus-footer.webp'))) fail('footer Nimbus cutout is missing');
@@ -253,6 +294,31 @@ try {
     console.log(`${tag}: ${s.count} accordions, footer ${f.cols.map(c => c.n).join('/')} links, ${f.anchors.length} anchors ok`);
     await ctx.close();
   }
+  // 8. during the tour
+  const ttag = `${engine.name()} 1280px during the tour`;
+  if (!HAVE_KERNEL) {
+    if (process.env.GITHUB_ACTIONS) fail(`${ttag}: no landing/v86/kernel.elf (make kernel.elf), so no tour to test`);
+    else console.log(`SKIP ${ttag}: no landing/v86/kernel.elf (make kernel.elf)`);
+  } else {
+    stage = `${ttag}: waiting for the tour`;
+    const t = await tourKeys(browser, url);
+    if (!t.on) fail(`${ttag}: the tour never turned v86's keyboard on in 120 s`);
+    else {
+      if (!t.opened) fail(`${ttag}: Enter on a summary did not open it (v86 took the key)`);
+      if (!t.closed) fail(`${ttag}: Space on a summary did not close it (v86 took the key)`);
+      if (t.opened && t.closed) console.log(`${ttag}: Enter and Space reach the summary while the tour has the keyboard`);
+    }
+    if (engine === chromium) {
+      stage = `${ttag}: the mutant`;
+      if (!mutant) fail(`${ttag}: the passPageKey listeners are not in embed.js, nothing to take out`);
+      else {
+        const m = await tourKeys(browser, `http://127.0.0.1:${mutant.address().port}/index.html`);
+        if (!m.on) fail(`${ttag}: without the fix the tour never turned the keyboard on, so the mutant proves nothing`);
+        else if (m.opened) fail(`${ttag}: without the fix Enter still opened the summary: this step does not catch the bug`);
+        else console.log(`${ttag}: without the fix v86 takes the Enter, as it should in the mutant`);
+      }
+    }
+  }
   if (!failed) console.log(`PASS: ${engine.name()} specs, footer landscape, 44px links, keyboard and contrast hold`);
 } finally {
   await browser.close();
@@ -260,4 +326,5 @@ try {
 }
 } finally {
   server.close();
+  if (mutant) mutant.close();
 }
