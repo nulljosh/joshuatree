@@ -272,6 +272,7 @@ Each layer only leans on the ones above it on this page, so it reads top to bott
 | the Design rules section, `tools/checks/design-doc-check.py` | The design system as one page of written rules (2.12.2): what the OS never does, the shared icon shape and light, the fleet-icon rule, type, colour and day and night, window and dock numbers, and the caption timings. The check reads every `NAME = value` in the page and compares it with the file that defines it, so a rule cannot drift from the code; it also scans `art/icons` for text, purple, teal and gradient hue. |
 | `tools/landing-shots.py`, `tools/landing_shots_manifest.py`, `tools/checks/landing-shots-fresh-check.py` | The landing app tiles in `landing/shots/`. The script retakes a tile headlessly (the fleet apps boot with `open=<app>` and no network, so they show their offline samples) and records a hash of the sources that draw it in `landing/shots/sources.json`. The check fails when an app changed and its tile was not retaken. `--clips` (13.20.0) also films each tile through a short scripted use (`PLAY`) into `landing/clips/app-*.mp4`, the still as its poster. |
 | `tools/checks/landing-clip-still-check.py` | The app wall never flashes blank on scroll (13.22.0): each clip's still is its figure's background, a clip loads 600 px early, and it stays invisible until it plays. |
+| `tools/checks/film-major-check.py`, `landing/film-major.txt` | The landing film ends on the current major (15.0.3): `tools/film/recut.py` stamps the major and the film's SHA-256, the check fails when the film's bytes differ and warns when VERSION's major has moved on. |
 | `.github/workflows/landing-shots.yml` | Refilms landing stills on a runner for a Mac without QEMU or ld.lld (13.22.0): a pushed commit with `[shots] NAMES` (none means the hero) runs `tools/landing-shots.py` and uploads the webp files and `sources.json` as an artifact to commit by hand. |
 | `tools/feature-clips.py` | The landing's Pi feature clips (13.20.0): boots the ARM kernel headless on QEMU virt with a USB keyboard and mouse, runs a short scripted use of Spaces, Mission Control, Spotlight or Launchpad, and records screendumps into `landing/clips/feature-*.mp4` plus a poster `.jpg`. `--cut FILMED START END NAME [SPEED]` trims a filmed boot into a clip (13.21.0). |
 | `tools/film/qemu-system-aarch64` | Films any ARM check that draws a desktop (13.21.0): first on PATH with JT_FILM_DIR set, it execs the real QEMU with a second QMP socket and a recorder process beside it that screendumps about 10 times a second into `boot-N.mp4`. The check runs unchanged; the update, Bluetooth and Samantha landing clips came from it. |
@@ -1726,7 +1727,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 - `JT_KEEP_TMP=1` keeps it for debugging.
 - `tools/checks/tmp-paths-check.py` fails any new fixed `/tmp/jt-*` path.
 
-### The suite (417 checks)
+### The suite (418 checks)
 
 | What it proves | File | Mode |
 |---|---|---|
@@ -1961,6 +1962,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 | Landing eyebrow tracks roadmap Latest, H1 stays the brand line | `tools/checks/landing-headline-check.sh` | once |
 | Landing: Try it zooms into the OS in 2 to 3 s, then opens the demo full screen; reduced motion and Cmd-click skip it | `tools/checks/landing-zoom-check.mjs` | once |
 | Landing app wall: clips load early, sit over their stills and fade in only when playing (no flash on scroll) | `tools/checks/landing-clip-still-check.py` | once |
+| Landing film ends on the current major (stamp matches VERSION and the film's bytes) | `tools/checks/film-major-check.py` | once |
 | Idle tour still cycles all 8 real dock apps | `tools/checks/tourappcount-check.mjs` | once |
 | Idle tour autoplay fix is in place (tourArmed reset) | `tools/checks/idletour-arm-reset-check.mjs` | once |
 | RTC local-time shift math (v86's CMOS answers in UTC) | `tools/checks/rtc-timezone-check.mjs` | once |

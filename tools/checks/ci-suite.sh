@@ -299,6 +299,7 @@ once|0|Boot splash draws the tree on stroke by stroke, never pops in whole, terr
 once |1|Landing eyebrow tracks roadmap Latest, H1 stays the brand line|./tools/checks/landing-headline-check.sh
 once |1|Landing: Try it zooms into the OS in 2 to 3 s, then opens the demo full screen; reduced motion and Cmd-click skip it|node ./tools/checks/landing-zoom-check.mjs
 once |1|Landing app wall: clips load early, sit over their stills and fade in only when playing (no flash on scroll)|python3 ./tools/checks/landing-clip-still-check.py
+once |1|Landing film ends on the current major (stamp matches VERSION and the film's bytes)|python3 ./tools/checks/film-major-check.py
 once |1|Idle tour still cycles all 8 real dock apps|node ./tools/checks/tourappcount-check.mjs
 once |1|Idle tour autoplay fix is in place (tourArmed reset)|node ./tools/checks/idletour-arm-reset-check.mjs
 once |1|RTC local-time shift math (v86's CMOS answers in UTC)|node ./tools/checks/rtc-timezone-check.mjs

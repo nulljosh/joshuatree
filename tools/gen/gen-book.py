@@ -262,8 +262,12 @@ if __name__ == "__main__":
         for f in fails:
             print("FAIL", f)
         stale = not os.path.exists(OUT) or open(OUT).read() != page()
+        major = open("VERSION").read().split(".")[0]   # the book keeps up with every major: bump the preface line and add the chapter
+        if f"This edition covers Joshua Tree {major}." not in open("docs/book/00-preface.md").read():
+            print(f"FAIL the book is behind: VERSION is {major}.x, the preface's edition line is not; write the new major into docs/book")
+            stale = True
         if stale:
-            print(f"FAIL {OUT} is stale, run python3 tools/gen-book.py")
+            print(f"FAIL {OUT} is stale, run python3 tools/gen/gen-book.py")
         print(f"{len(progs)} programs in the book, {len(fails)} wrong")
         sys.exit(1 if fails or stale else 0)
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
