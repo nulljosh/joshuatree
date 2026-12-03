@@ -219,9 +219,9 @@ brew install lld qemu</code></pre>
 <section class="chapter" data-src="docs/book/04-apps.md">
 <header class="opener"><div class="plate" style="--img: url(art/apps.png)" aria-hidden="true"></div><p class="chap-no"><span>Chapter 4</span><b>4</b></p></header>
 <h1 id="04-apps">Apps</h1>
-<p>An app on Joshua Tree is a small program that runs in user mode, ring 3, with its own window. If it crashes, the kernel ends that app and the desktop keeps going.</p>
+<p>An app on Joshua Tree is a small program with its own window. It runs in <b>user mode</b>, also called <b>ring 3</b>: a fenced-off area where a program can only do what the kernel allows. If an app crashes, the kernel closes that app and the desktop carries on.</p>
 <h2 id="04-apps-where-they-live">Where they live</h2>
-<p>Each app is one C file under <code>user/</code>: Notes, Calculator, Mines, Hamurabi and the rest. They link against <code>user/libjt</code>, a tiny library that draws, reads keys and talks to the kernel through system calls. There is no libc here either.</p>
+<p>Each app is one C file in the <code>user/</code> folder: Notes, Calculator, Mines, Hamurabi and the rest. They all use <code>user/libjt</code>, a tiny <b>library</b> (a shared set of ready-made functions) that draws, reads keys and talks to the kernel. There is no libc here either.</p>
 <figure class="fig"><svg viewBox="0 0 680 100" role="img" aria-label="Apps run in ring 3 and reach the hardware only through the kernel" font-family="Tree Sans, -apple-system, Helvetica, sans-serif" font-size="13">
 <rect x="0.0" y="30" width="112.0" height="46" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
 <text x="56.0" y="50.5" text-anchor="middle" fill="currentColor" font-weight="600">Apps</text>
@@ -242,8 +242,8 @@ brew install lld qemu</code></pre>
 <text x="624.0" y="58.0" text-anchor="middle" fill="currentColor" font-weight="600">Hardware</text>
 </svg><figcaption><b>Figure 4-1:</b> Apps run in ring 3 and reach the hardware only through the kernel.</figcaption></figure>
 <h2 id="04-apps-system-calls">System calls</h2>
-<p>An app cannot touch the screen, the card or the network directly. It asks the kernel with a system call: draw this rectangle, read this file, what key was pressed. The kernel checks the request, does the work and hands back the answer. That boundary is why one app crashing never takes the others with it.</p>
-<p>The smallest real app in the repository is <code>user/hello.c</code>. It exists to prove the system call interface, and it is worth reading whole. Here is its start:</p>
+<p>An app can't touch the screen, the card or the network itself. It has to ask the kernel, with a <b>system call</b>: "draw this rectangle", "read this file", "which key was pressed?" The kernel checks the request, does the work and hands back the answer. Think of a bank counter: you never walk into the vault, you ask the teller. That wall between apps and hardware is why one app crashing never takes the others down with it.</p>
+<p>The smallest real app in the project is <code>user/hello.c</code>. It exists to prove that system calls work, and it's worth reading all of it. Here is how it begins:</p>
 <p><b>Listing 4-1:</b> An app with no libc and no crt0, from <code>user/hello.c</code> (abridged)</p>
 <pre class="shell"><code>#include "jtsys.h"
 
@@ -261,11 +261,12 @@ void _start(void) {
     char buf[64];
     int n = jt_read(fd, buf, sizeof buf);
     ...</code></pre>
-<p>There is no <code>main</code>. The kernel jumps to the load address itself, so <code>_start</code> must be the first thing in the binary, which is what the <code>section(".text.start")</code> attribute arranges. It can never <code>return</code>, because nothing called it; it ends with <code>jt_exit</code>. Every <code>jt_</code> function is one system call, one of eight numbers written down in <code>docs/ARCHITECTURE.md</code>. If any of those numbers changed, this program would break, and that is exactly what a major version is meant to protect you from.</p>
+<p>Most C programs start at a function called <code>main</code>. This one has none. The kernel jumps straight to the start of the program, so <code>_start</code> must be the very first thing in the file the compiler produces. The <code>section(".text.start")</code> line makes sure it is.</p>
+<p><code>_start</code> can never <code>return</code>, because nothing called it, so there is nowhere to return to. It finishes with <code>jt_exit</code> instead. Each <code>jt_</code> function is one system call, and each system call has a number. There are eight of them, written down in <code>docs/ARCHITECTURE.md</code>. If one of those numbers changed, every app would break. Protecting you from that kind of change is exactly what a major version number is for.</p>
 <h2 id="04-apps-building-one">Building one</h2>
-<p>The Makefile compiles each app, compresses it and embeds it in the kernel, so a fresh card already has every app. Apps you add later come as signed bundles from the store.</p>
+<p>The Makefile compiles each app, squeezes it and packs it inside the kernel, so a fresh card already has every app on it. Apps you add later come from the store as <b>signed</b> bundles.</p>
 <h2 id="04-apps-signed-apps">Signed apps</h2>
-<p>A store app comes with a signature, an ECDSA P-256 signature over the app's name and its bytes. <code>arch/arm64/appsig.c</code> checks it with BearSSL before a single byte is written to the card. An app signed as one name will not verify under another.</p>
+<p>A store app arrives with a <b>digital signature</b>: a number that only the holder of a secret key can make, but that anyone with the matching public key can check. Joshua Tree uses a kind called ECDSA P-256. Before a single byte is written to the card, <code>arch/arm64/appsig.c</code> checks the signature with BearSSL, a small security library. An app signed under one name won't pass under another.</p>
 <p><b>Listing 4-2:</b> Checking an app's signature, from <code>arch/arm64/appsig.c</code></p>
 <pre class="shell"><code>int appsig_ok(const char *name, unsigned n, const void *img, unsigned long len,
               const unsigned char *sig, unsigned siglen) {
@@ -283,10 +284,12 @@ void _start(void) {
     return br_ecdsa_i31_vrfy_asn1(&amp;br_ec_all_m31, d, sizeof d,
                                   &amp;pk, sig, siglen) == 1;
 }</code></pre>
-<p>The hash covers more than the app. It starts with <code>JTAPP1</code> and a zero byte, so the key's signatures mean something only to this check. Then comes the app's name, so a signed <code>SUN.APP</code> renamed to something else no longer verifies. Only then come the app's bytes. BearSSL does the elliptic-curve arithmetic; this function decides what is being signed.</p>
-<aside class="box try"><p class="box-h">Try it yourself</p><p>Open Hamurabi and rule your city for a few years. Then look at <code>user/hamurabi.c</code>: the whole game, its window and its rules, in one file you can read in an evening.</p></aside>
+<p>The first line throws out anything the wrong size: no name, a name longer than eight letters, or a signature too short or too long.</p>
+<p>Next comes a <b>hash</b>. SHA-256 boils any amount of data down to a 32-byte fingerprint. Change one byte of the input and the fingerprint changes completely. This fingerprint covers more than the app. It starts with the word <code>JTAPP1</code> and a zero byte, so a signature made for apps can't be reused anywhere else. Then comes the app's name, so a signed <code>SUN.APP</code> renamed to something else no longer passes. Only then come the app's own bytes.</p>
+<p>The last line asks BearSSL whether the signature matches that fingerprint and the public key built into the system. BearSSL does the heavy maths. This function decides exactly what is being signed.</p>
+<aside class="box try"><p class="box-h">Try it yourself</p><p>Open Hamurabi and rule your city for a few years. Then open <code>user/hamurabi.c</code>: the whole game, its window and its rules, in one file you can read in an evening.</p></aside>
 <h2 id="04-apps-summary">Summary</h2>
-<p>Apps are ordinary C programs held at arm's length by the kernel. Next, where they keep their files.</p>
+<p>Apps are ordinary C programs that the kernel keeps at arm's length. Next, where they keep their files.</p>
 <a class="edit" href="https://github.com/nulljosh/joshuatree/edit/main/docs/book/04-apps.md">Edit this page</a>
 </section>
 <section class="chapter" data-src="docs/book/05-the-card.md">
