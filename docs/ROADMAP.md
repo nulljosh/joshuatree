@@ -383,6 +383,15 @@ Where this goes, one major version at a time. 1 to 15 shipped (see Shipped). Pas
   - 11 A laptop: battery, suspend, trackpad
   - 12 macOS 27 Golden Gate parity (Joshua, 2026-11-02: "bridge those gaps for v12"; Wi-Fi, the old 12, shipped in 7.0): GPU compositing and a glass slider, Spaces and Mission Control, Samantha as a system-wide assistant that writes Shortcuts, tab grouping in Blackcomb, Photos edits, parental controls.
   - 13 Bluetooth: headphones, keyboards
+  - 14 Graphics: the Pi's V3D draws the desktop (shipped 2026-11-30).
+  - 15 A 64-bit PC: the x86-64 desktop through UEFI firmware (shipped 2026-12-02). Its 15.x steps: 15.1 a 64-bit `user/libjt` and every app at ring 3 (slice 4b); 15.2 a real UEFI PC from a USB stick (slice 5); signed releases a Pi accepts again; the 15 film.
+  - Planned to 20 (proposed 2026-12-02; each waits on its gate, and Joshua confirms the number):
+    - 16 On its own: nothing needs the Mac. Samantha calls the model from the Pi over its own HTTPS with the key on the card, speech-to-text and Spotify move onto the Pi, and `tools/claude-relay/` is deleted (issues 1227, 1195). Gate: the suite has no relay process anywhere, and `sam` answers on the board with the Mac off.
+    - 17 Every core: the kernel schedules on all four Pi cores and on every PC core, with per-core run queues and spinlocks (issues 1206, 1229). Gate: `smp test` passes in QEMU with `-smp 4` on all three ports, then on the board.
+    - 18 Your files anywhere: USB mass storage, FAT32 read and write, and apps loaded from disk as ELF files at run time (issues 1207, 1209, 1210). Gate: a stick formatted on a Mac mounts, and an app copied onto it runs.
+    - 19 Any screen: both HDMI ports, external displays, and every app sharp at 2x. Gate: two monitors on the Pi (board).
+    - A mobile companion (Joshua, 2026-12-02: "an iOS counterpart"), not the 2027 phone port: a SwiftUI iPhone app that talks to the machine directly over Bluetooth and the local network, never through a Mac. It sets up Wi-Fi on a fresh card, runs `update`, syncs Notes, Calendar and files, mirrors the screen and drives it as a keyboard and trackpad, and talks to Samantha. Steps are minors; it takes the next major when its gate passes. Gate: a fresh Pi set up and updated from the phone alone, with no keyboard plugged in.
+    - 20 The poster redesign and themes (below). Gate: Joshua signs off on the desktop, the dock, one app and the login screen on the board.
   - The rest are goals, not numbers: each takes the next major when its gate passes, in whatever order they finish (Wi-Fi, once the 12, shipped as 7.0). Steps along the way are minors. A goal that only the board can prove waits for Joshua's board test, so the count may stop well short of 20, and that is the point.
   - Printers and scanners: print a note to a real printer over IPP, scan into Photos over eSCL. Gate: both against the Mac's stub printer in QEMU, then a real printer on the desk.
   - External displays and HiDPI everywhere: both HDMI ports, and every app sharp at 2x. Gate: two monitors on the Pi (board).
