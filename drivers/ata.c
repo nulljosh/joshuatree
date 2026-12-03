@@ -51,9 +51,12 @@ static int wait_not_busy(void) {   /* 1 once BSY is clear; 0xFF is a floating bu
 static void delay400(void) { for (int i = 0; i < 4; i++) (void)inb(ATA_ALTSTATUS); }
 static int wait_ready(void) {      /* 1 when the command finished without error and wants its data */
     delay400();
+    int idle = 0;   /* 15.1.0: status 0x00 (no BSY, no DRDY) is QEMU's empty channel; give up after the old 100000-poll
+                       budget instead of ATA_POLLS, which stalled every diskless boot (CI's -kernel runs) for seconds */
     for (int i = 0; i < ATA_POLLS; i++) {
         u8 s = inb(ATA_STATUS);
         if (s == 0xFF) return 0;
+        if (s == 0x00) { if (++idle > 100000) return 0; continue; }
         if (s & STATUS_BSY) continue;
         if (s & STATUS_ERR) return 0;
         if (s & STATUS_DRQ) return 1;
