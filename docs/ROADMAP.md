@@ -6,14 +6,14 @@ Where it is going, and what has shipped. The open items are kept here; finished 
 
 A freestanding kernel for i386 and the Raspberry Pi 4, no libc. This is the forward plan; what shipped is in the [Shipped list](#shipped) and the [releases](https://github.com/nulljosh/joshuatree/releases).
 
-**Latest**: 14.0: GPU graphics.
+**Latest**: 15.0: a 64-bit PC.
 
 <!-- NOTE: The **Latest** field is public-facing copy synced to the landing page's h1/eyebrow. Must read as a feature announcement ("Introducing X."), never a changelog line. Update alongside version bumps. tools/gen/inject-landing-headline.sh reads this line automatically. -->
 
 **Model tag on each item**: `[Haiku]` mechanical, known-correct shape, cheap. `[Sonnet]` general feature work with a clear pattern to follow. `[Opus]` anything where a subtly wrong answer still boots fine: privilege isolation, exact register/stack layouts, wire-protocol bytes, memory-model changes. `[Joshua]` a design or scope call, not code. Re-tag if an item turns out easier or harder once opened. (2026-11-27: Fable left the plan, so its items are Opus now.)
 
 ## Next priorities (reviewed 2026-11-27)
-**Now: 15.0, a 64-bit PC through UEFI** (Joshua, 2026-11-02: "do v12-15"; the gate, Joshua 2026-12-01: "U decide"). Decided: 15.0 is the x86-64 desktop booting through UEFI firmware (OVMF) in qemu-system-x86_64 on a GOP framebuffer; 15.0.0 does it. The real PC from a USB stick becomes a 15.x step (slice 5), with slice 4b's 64-bit libjt and apps. 14.0, graphics acceleration, shipped 2026-11-30.
+**Now: 15.x, the real 64-bit PC.** 15.0.0 (2026-12-02) booted the x86-64 desktop through UEFI firmware (OVMF) in qemu-system-x86_64 on a GOP framebuffer. Next: slice 4b's 64-bit libjt and apps, then a real PC from a USB stick (slice 5). 14.0, graphics acceleration, shipped 2026-11-30.
 **Polish still open** (Joshua, 2026-10-26, from the Snow Leopard and Mac OS X introductions, and posts.design): long movies streamed from the card with trim, Dock Exposé, Stacks for Downloads and Documents, window buttons that react on hover, Finder icon sizes with thumbnails, full-text history in the browser, the Launchpad card fading in, and Cmd+M for the kernel-drawn windows. The magnifying Dock (6.4.0), the genie (6.5.0) and Top Sites (6.37.0) are done.
 - [ ] [Opus] Later, not a 7.0 blocker: TLS 1.3 (BearSSL stops at 1.2, and most sites still offer 1.2), Ethernet through the Pi 4's GENET, and keep-alive (`net.c` holds one connection, so requests send `Connection: close`; 6.45.0's TLS session resumption already skips the costly part of each new connection, decided 2026-10-28).
 **Still open from the 2026-10-11 review:**
@@ -352,12 +352,13 @@ Measured against the closest from-scratch peers: SerenityOS (the one-person-scal
 
 ## Session task queue
 Feeds the landing page's "Where it's going" card automatically via `tools/gen/landing-roadmap.py`. Keep titles short, bold, and current. Each item also needs a `(plain: ...)` phrase right after the title, a few plain words a 20-year-old visitor would understand with zero dev background, that phrase is what actually shows on the landing page, never the dev title. Internal refactor work that a visitor has no way to try (nothing to click, nothing that looks different) uses `(plain: skip)`, which the generator drops from the card entirely instead of translating it into vague visitor-facing words.
-1. **The desktop drawn by the GPU** (plain: a faster desktop drawn by the Pi's graphics chip) [Opus]: `gpu bench` shipped in 13.28.0, and 13.29.0's `gpu present on` puts every frame through the V3D (synchronous, CPU fallback). Board numbers pick what follows: the V3D presents each frame without the CPU waiting (`gpu present on|off`), or the scanout mapped write-combining first if cache cleans are most of the time, or the V3D draws fills and glass instead if its copy is slower. Then 14.0.
-2. **Every icon painted** (plain: icons that match) [Sonnet]: the 13 dock icons are painted, the rest are still flat; Burrow needs a new picture.
-3. **Samantha back in the web demo** (plain: Samantha back in the demo) [Sonnet]: she is opt-in (`?samantha`) until she works reliably.
-4. **Split the biggest files** (plain: skip) [Sonnet]: `landing/v86/embed.js` first, then `user/samantha.c`, `arch/arm64/ask.c`.
-5. **Per-check QMP ports** (plain: skip) [Haiku]: parallel test runs stop colliding on fixed ports.
-6. **Photos, Solitaire, Voice Memos** (plain: photos, games and voice notes) [Haiku]: the "Apps after 2.2" list.
+1. **x86-64 slice 4b: a 64-bit libjt and the apps** (plain: every app on a 64-bit PC) [Opus]: 15.0 boots the desktop; the ring-3 apps still need a 64-bit `user/libjt`.
+2. **x86-64 slice 5: a real PC from USB** (plain: Joshua Tree on a real PC from a USB stick) [Opus]: boot BOOTX64.EFI on real UEFI hardware.
+3. **Every icon painted** (plain: icons that match) [Sonnet]: the 13 dock icons are painted, the rest are still flat; Burrow needs a new picture.
+4. **Samantha back in the web demo** (plain: Samantha back in the demo) [Sonnet]: she is opt-in (`?samantha`) until she works reliably.
+5. **Split the biggest files** (plain: skip) [Sonnet]: `landing/v86/embed.js` first, then `user/samantha.c`, `arch/arm64/ask.c`.
+6. **Per-check QMP ports** (plain: skip) [Haiku]: parallel test runs stop colliding on fixed ports.
+7. **Photos, Solitaire, Voice Memos** (plain: photos, games and voice notes) [Haiku]: the "Apps after 2.2" list.
 
 ## Landing roadmap summary
 `tools/gen/landing-roadmap.py` reads this file's Session task queue and takes up to three open, numbered, bold task titles for the landing page's "Where it's going" card, skipping completed entries and escaping for HTML. `tools/checks/landing-roadmap-check.py` and `tools/gen/landing-roadmap.py --check` are the regression checks. A roadmap change triggers the landing deploy workflow, which regenerates the card before upload.
@@ -371,7 +372,7 @@ A computer you talk to, that anyone can trust, that anyone can read. The version
 
 ## Version plan
 
-Where this goes, one major version at a time. 1 to 14 shipped (see Shipped). Past that it's a direction, not a schedule. The loop works top down and moves this file as versions ship.
+Where this goes, one major version at a time. 1 to 15 shipped (see Shipped). Past that it's a direction, not a schedule. The loop works top down and moves this file as versions ship.
 
 <details><summary>Details (107 lines)</summary>
 
@@ -500,6 +501,7 @@ One line per major version. Each point release is in the GitHub releases and `gi
 - **12.0, macOS 27 parity (2026-11-02)**: Spaces, Mission Control, Shortcuts, tab groups, Photos edits and parental controls.
 - **13.0, Bluetooth (2026-11-02)**: Bluetooth headphones and keyboards on the Pi's own radio.
 - **14.0, Graphics (2026-11-30)**: the Pi's V3D GPU draws the screen with `gpu present on`, falling back to the CPU on any error; `gpu test` checks every step on the Pi itself. Shipped at Joshua's call before a board run: proven against a fake V3D and in CI.
+- **15.0, A 64-bit PC (2026-12-02)**: the x86-64 kernel boots through UEFI firmware (OVMF) to the desktop in `qemu-system-x86_64`, on a GOP framebuffer; `x86_64-uefi-check.py` proves it. A real PC from USB is a 15.x step.
 
 ## Loop handoff
 
