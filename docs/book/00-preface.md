@@ -1,8 +1,10 @@
 # Preface
 
-This book builds a whole computer from nothing and shows you every part of it. Joshua Tree is a kernel for the PC and the Raspberry Pi 4, the desktop it draws, the apps that run on it and Samantha, who answers when you talk to it. There is no libc and no borrowed operating system underneath. When something happens on the screen, some file in this repository made it happen, and this book shows you which one.
+This book builds a whole computer from nothing and shows you every part of it. Joshua Tree is a kernel for the PC, the Raspberry Pi 4 and, since 15, a 64-bit PC that boots through UEFI, the desktop it draws, the apps that run on it and Samantha, who answers when you talk to it. There is no libc and no borrowed operating system underneath. When something happens on the screen, some file in this repository made it happen, and this book shows you which one.
 
 You do not need to have written a kernel before. You need to have written a little code in something, C or Python or Swift, and to be curious about what happens between pressing the power button and seeing a desktop.
+
+This edition covers Joshua Tree 15.
 
 ## How to read it
 

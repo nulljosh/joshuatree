@@ -19,6 +19,7 @@ Docs: `docs/GUIDE.md` (use, Pi, hardware), `docs/ARCHITECTURE.md` (design, sysca
 - A QEMU run with `-d` and `-D <file>` gets `timeout` in front (`timeout 60 qemu-system-i386 ... -d int -D /tmp/x.log`). Delete the log after.
 ## Docs
 - Docs stay at 100 percent: every source file the progress graph counts has a row in the Architecture section of `docs/ARCHITECTURE.md`, in the same PR.
+- The book (`docs/book/`) keeps up: a MINOR worth a reader's time gets its lines in the matching chapter, and a new MAJOR gets its chapter and the preface's edition line in the same PR (`gen-book.py --check` fails otherwise). Then `python3 tools/gen/gen-book.py`.
 - Plain words, short sentences. A roadmap entry says what changed and why in two or three lines, then names its check. Long stories go in the commit or PR.
 ## Versioning
 - `VERSION` is semver. A code PR must bump it. The merge cuts a release (bare `X.Y.Z` tag).
