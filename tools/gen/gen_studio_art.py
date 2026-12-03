@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Studio wallpaper (15.1.0) from our own Nimbus render: silver body and sweep, the real desktop on its screen, a quiet tree mark.
-Usage: NOGRAIN=1 python3 tools/gen/gen_studio_art.py docs/hardware/nimbus-hero.jpg docs/brand/studies/tree-sticker.png art/wallpaper/studio.jpg"""
+Usage (PHONE=1 for the iPhone copy, 1290 x 2796): NOGRAIN=1 python3 tools/gen/gen_studio_art.py docs/hardware/nimbus-hero.jpg docs/brand/studies/tree-sticker.png art/wallpaper/studio.jpg"""
 import sys, numpy as np
 from PIL import Image
 from scipy import ndimage as nd
@@ -38,6 +38,18 @@ ox, oy = int(cx - pw / 2), int(cy - ph / 2)
 reg = img[oy:oy + ph, ox:ox + pw]
 shade = (reg @ np.float32([0.299, 0.587, 0.114]))[..., None] / 215.0
 img[oy:oy + ph, ox:ox + pw] = reg * (1 - a) + np.clip(rgb * shade, 0, 255) * a
+if __import__("os").environ.get("PHONE"):                      # iPhone, 1290 x 2796: the computer in the lower middle, the sweep run on
+    Wp, Hp, sc = 1290, 2796, 1.4
+    big = np.asarray(Image.fromarray(np.clip(img, 0, 255).astype(np.uint8)).resize((round(img.shape[1] * sc), round(img.shape[0] * sc)), Image.LANCZOS), np.float32)
+    x0 = round(828 * sc - Wp / 2); y0 = round(1600 - 470 * sc)  # the computer's centre near x 828, y 470 in the render
+    top, bot = big[:40, x0:x0 + Wp].mean((0, 1)), big[-40:, x0:x0 + Wp].mean((0, 1))
+    t = np.linspace(0, 1, Hp, dtype=np.float32)[:, None, None]
+    phone = np.broadcast_to(top + (bot - top) * t, (Hp, Wp, 3)).copy()
+    band = big[:, x0:x0 + Wp]; hb = band.shape[0]
+    f = np.ones(hb, np.float32); e = 160; f[:e] = np.linspace(0, 1, e); f[-e:] = np.linspace(1, 0, e); f = f[:, None, None]
+    ys0, ys1 = max(y0, 0), min(y0 + hb, Hp)
+    phone[ys0:ys1] = phone[ys0:ys1] * (1 - f[ys0 - y0:ys1 - y0]) + band[ys0 - y0:ys1 - y0] * f[ys0 - y0:ys1 - y0]
+    Image.fromarray(np.clip(phone, 0, 255).astype(np.uint8)).save(out, quality=92); print("phone", phone.shape); raise SystemExit
 img = img[60:960]                                              # 16:9, the computer centred
 if not __import__("os").environ.get("NOGRAIN"): img += np.random.default_rng(5).normal(0, 0.8, img.shape)
 o = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8))
