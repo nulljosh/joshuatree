@@ -47,5 +47,5 @@ Read this section before touching `arch/arm64/`.
 - On a conflict in a generated file (`VERSION`, `landing/index.html`, `landing/version.txt`, generated blocks in `docs/ARCHITECTURE.md`), take main's side, then regenerate.
 - Never resolve a Makefile conflict by taking one side blindly. Never push conflict markers.
 - No bare `git stash`: it is shared across worktrees.
-- Every X.0.0 ships a refreshed logo and UI.
+- Every X.0.0 ships a refreshed logo and UI, and a new book edition (`python3 tools/gen/gen-book.py`; its `--check` fails until it is rebuilt).
 - No number in landing or ad copy without a source (the $35 Pi price was wrong).
