@@ -133,3 +133,4 @@ if enc.returncode: sys.exit("bump: ffmpeg failed")
 os.replace(tmp, out)
 if a.check: print("bump: worst mean luminance change in the title band: %.2f (redrawing the same number should stay small)" % worst)
 print("bump: wrote " + out)
+open(out + ".major", "w").write(major + "\n")   # 15.0.3: recut.py stamps the number actually drawn, not VERSION's
