@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Samantha's agent loop on the ARM Terminal (docs/GUIDE.md), against a fake relay on the host.
+"""Samantha's agent loop on the ARM Terminal (docs/GUIDE.md), against a stand-in for Turing on the host (turing_stub.py, v16: no relay).
 
-Boots arch/arm64/kernel8.elf on QEMU virt with virtio-net and a keyboard, built with a throwaway token pointed at a
-fake relay (a tiny HTTP server here, scripted answers, every prompt logged) and a plain http page server for
+Boots arch/arm64/kernel8.elf on QEMU virt with virtio-net and a keyboard, built naming a stand-in
+for Turing as its service (HTTPS here, scripted answers, every turn logged) and a plain http page server for
 [[browse]]. Three boots, three scenarios:
   1. browse then answer: the answer ends with [[browse http://10.0.2.2:PORT/page]]; the Pi fetches the page and sends
-     its text back as step 2, and the relay's final answer is printed. The log has "agent: step 1" and "agent: step 2".
+     its text back as step 2, and the service's final answer is printed. The log has "agent: step 1" and "agent: step 2".
   2. caps: every answer ends with five [[note N]] lines; only four run (the fifth stays as text) and the loop stops at
-     "agent: step limit" after exactly 5 relay calls. Then an Esc after a step 1 answer stops the loop at step 2.
+     "agent: step limit" after exactly 5 service calls. Then an Esc after a step 1 answer stops the loop at step 2.
   3. unknown: [[reboot]] and [[browse ftp://x]] are logged as "agent: ignored [[...]]" and nothing runs; one call only.
   4. open: [[open Notes]] and [[open Music]] start the apps Spotlight would, [[open Nonsense]] is "no app named". --mutate
      builds without the Spotlight fallback in app_open_name and runs only this boot, which must then fail.
@@ -15,19 +15,15 @@ Headless; python subprocess timeouts throughout. Skips where clang, lld or qemu-
 """
 import http.server, json, os, re, shutil, socket, subprocess, sys, tempfile, threading, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from freeport import free_port
+from turing_stub import serve
 
 root = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 arch = os.path.join(root, "arch/arm64")
 if not all(shutil.which(t) for t in ("clang", "ld.lld", "qemu-system-aarch64")):
     print("SKIP: clang, ld.lld or qemu-system-aarch64 not installed"); sys.exit(0)
 
-TOKEN = "arm-agent-check-token-0123456789abc"
 PAGE = "The weather in Vancouver is rain. Marker PAGEWORD here."
 tmp = tempfile.mkdtemp(prefix="jt-arm-agent-")
-token_file = tmp + "/token"
-with open(token_file, "w") as f: f.write(TOKEN + "\n")
-os.chmod(token_file, 0o600)
 fails = []
 def check(name, ok, detail=""):
     print(("  ok: " if ok else "  FAIL: ") + name + (("  (" + detail + ")") if detail and not ok else ""))
@@ -44,23 +40,19 @@ pages = http.server.HTTPServer(("127.0.0.1", 0), Page)
 page_port = pages.server_address[1]
 threading.Thread(target=pages.serve_forever, daemon=True).start()
 
-# the fake relay: the same wire shape as relay.py, answers from a script, logs every prompt
+# the stand-in for Turing: /api/chat in Ollama's shape, answers from a script, logs every turn (prompt: the newest)
 calls, script, delay = [], [], [0.0]   # delay: seconds before each answer, so a key can land mid-request
-class Relay(http.server.BaseHTTPRequestHandler):
+class Service(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
-        n = int(self.headers.get("Content-Length", "0")); d = json.loads(self.rfile.read(n))
+        d = json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0"))))
+        d["prompt"] = d.get("messages", [{}])[-1].get("content", "")
         calls.append(d); time.sleep(delay[0])
-        if self.headers.get("Authorization") != "Bearer " + TOKEN:
-            body = b"Wrong or missing relay token."; self.send_response(401)
-        else:
-            text = script[min(len(calls), len(script)) - 1]
-            body = ("S 12345678-1234-1234-1234-123456789abc\n" + text).encode(); self.send_response(200)
-        self.send_header("Content-Type", "text/plain"); self.send_header("Content-Length", str(len(body)))
-        self.send_header("Connection", "close"); self.end_headers(); self.wfile.write(body)
+        text = script[min(len(calls), len(script)) - 1]
+        body = json.dumps({"model": "samantha", "message": {"role": "assistant", "content": text}, "done": True}).encode()
+        self.send_response(200); self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(body)))
+        self.end_headers(); self.wfile.write(body)
     def log_message(self, *a): pass
-relay = http.server.HTTPServer(("127.0.0.1", free_port()), Relay)
-relay_port = relay.server_address[1]
-threading.Thread(target=relay.serve_forever, daemon=True).start()
+hport, ca = serve(tmp, Service)
 
 class Boot:
     def __init__(self, name):
@@ -97,7 +89,7 @@ class Boot:
     def close(self): self.q.kill(); self.q.wait()
 
 def run(name, lines, question, settle):
-    """One boot: script the relay, type the question, wait for the loop to end, return the UART text."""
+    """One boot: script the service, type the question, wait for the loop to end, return the UART text."""
     del calls[:]; script[:] = lines
     b = Boot(name)
     try:
@@ -110,16 +102,17 @@ def run(name, lines, question, settle):
         b.close(); raise
 
 try:
-    print("arm64 agent loop: fake relay on 127.0.0.1:%d, page server on %d" % (relay_port, page_port))
-    env = dict({k: v for k, v in os.environ.items() if not k.startswith("CLAUDE_RELAY")}, CLAUDE_RELAY_HOST="10.0.2.2",
-               CLAUDE_RELAY_PORT=str(relay_port), CLAUDE_RELAY_TOKEN_FILE=token_file)
+    print("arm64 agent loop: the Turing stand-in on 127.0.0.1:%d, page server on %d" % (hport, page_port))
+    env = dict({k: v for k, v in os.environ.items() if not k.startswith(("CLAUDE_RELAY", "SAM_HOSTED"))},
+               SAM_HOSTED_HOST="10.0.2.2", SAM_HOSTED_PORT=str(hport), CLAUDE_RELAY_TOKEN_FILE=tmp + "/no-token")
     mutate = "--mutate" in sys.argv
     main_c = os.path.join(arch, "main.c"); main_src = open(main_c).read()
     if mutate:   # app_open_name without its Spotlight fallback: only the old named list opens
         cut = re.sub(r"\n    for \(int s = 1; s <= SPOT_LAST; s\+\+\) \{   /\* [0-9.]+: anything Spotlight.*?\n    \}", "", main_src, count=1, flags=re.S)
         if cut == main_src: print("FAIL: the mutation found no Spotlight fallback to cut"); sys.exit(1)
         open(main_c, "w").write(cut)
-    try: r = subprocess.run(["make", "-C", arch], env=env, capture_output=True, text=True, timeout=300)
+    subprocess.run(["make", "-C", arch, "clean"], capture_output=True, timeout=120)   # a new TLS_TA and SAM_HOSTED_*
+    try: r = subprocess.run(["make", "-C", arch, "TLS_TA=" + ca], env=env, capture_output=True, text=True, timeout=300)
     finally: open(main_c, "w").write(main_src)
     if r.returncode: print("FAIL: arch/arm64 does not build:\n" + r.stdout[-2000:] + r.stderr[-2000:]); sys.exit(1)
 
@@ -138,21 +131,20 @@ try:
     b, out = run("browse", ["Let me look.\n[[browse %s]]" % url, "It is raining in Vancouver. FINALWORD"], "weather", "FINALWORD")
     b.close()
     check("step 1 and step 2 are logged", "agent: step 1\n" in out and "agent: step 2\n" in out, out[-600:])
-    check("the relay was called twice", len(calls) == 2, repr(len(calls)))
+    check("the service was called twice", len(calls) == 2, repr(len(calls)))
     check("the Pi fetched the page and printed it", "PAGEWORD" in out, out[-600:])
-    check("step 2 sent the page text back as the next turn, in the same session",
+    check("step 2 sent the page text back as the next turn, in the same conversation",
           len(calls) == 2 and "PAGEWORD" in calls[1]["prompt"] and calls[1]["prompt"].startswith("The Pi ran your actions")
-          and calls[1]["session"] == "12345678-1234-1234-1234-123456789abc", repr(calls[1:]))
+          and len(calls[1]["messages"]) == len(calls[0]["messages"]) + 2, repr(calls[1:]))
     check("the final answer is printed and no third step runs", "FINALWORD" in out and "agent: step 3" not in out)
-    check("the token never appears on the UART", TOKEN not in out)
 
     # 2. the caps: 4 actions per turn, 5 steps per question, then Esc
     five = "More.\n" + "".join("[[note n%d]]\n" % i for i in range(1, 6))
     b, out = run("caps", [five] * 6, "go", "agent: step limit")
     check("only four notes ran per turn, the fifth stayed as text", out.count("pi: n4") >= 1 and "pi: n5" not in out and "[[note n5]]" in out, out[-800:])
     check("the loop stopped at five steps", "agent: step 5\n" in out and "agent: step 6" not in out and "agent: step limit" in out, out[-400:])
-    check("the relay was called exactly five times", len(calls) == 5, repr(len(calls)))
-    check("each result turn fits the relay's body cap", all(len(c["prompt"]) <= 1200 for c in calls[1:]), repr([len(c["prompt"]) for c in calls]))
+    check("the service was called exactly five times", len(calls) == 5, repr(len(calls)))
+    check("each result turn fits the body cap", all(len(c["prompt"]) <= 1200 for c in calls[1:]), repr([len(c["prompt"]) for c in calls]))
     # Esc during a loop: typed while step 1's request is in flight, read between steps
     del calls[:]; delay[0] = 1.5
     b.ask("sam again"); b.key("esc")
@@ -167,9 +159,9 @@ try:
     b.close()
     check("[[reboot]] and a non-http browse are logged and ignored", "agent: ignored [[reboot]]" in out and "agent: ignored [[browse ftp://x]]" in out, out[-400:])
     check("the known action still ran", "pi: fine" in out)
-    check("the loop sends only the known action's result and stops at the relay's second answer", len(calls) == 2 and "reboot" not in calls[1]["prompt"] and "note fine" in calls[1]["prompt"] and "agent: step 3" not in out, repr(calls[1:]))
+    check("the loop sends only the known action's result and stops at the service's second answer", len(calls) == 2 and "reboot" not in calls[1]["prompt"] and "note fine" in calls[1]["prompt"] and "agent: step 3" not in out, repr(calls[1:]))
 finally:
-    relay.shutdown(); pages.shutdown()
+    pages.shutdown()
     subprocess.run(["make", "-C", arch, "clean"], capture_output=True, timeout=120)
     shutil.rmtree(tmp, ignore_errors=True)
 if fails:

@@ -2,12 +2,12 @@
 """Nimble on the Pi (arch/arm64/nimble.c and ask.c's plugin table), against a stub Nimble API on the host.
 
 No real network: the kernel is built with NIMBLE_BASE pointing at an HTTP stub on 127.0.0.1 (QEMU's 10.0.2.2) that serves
-`GET /api/answer?q=...` the way nimble.jaybulb.com does, and a fake Claude relay. The stub logs every question it sees, so a
+`GET /api/answer?q=...` the way nimble.jaybulb.com does, and a stand-in for Turing (turing_stub.py, v16: no relay). The stub logs every question it sees, so a
 pass also proves nothing went anywhere else. One boot with a keyboard and a network card, then one with no network card:
   1. Terminal: `nimble capital of france` prints the answer and the numbered sources; the stub saw the question.
-  2. Samantha: `sam ...` with the relay replying `[[nimble eiffel tower height]]` runs the nimble plugin; the relay's
+  2. Samantha: `sam ...` with the service replying `[[nimble eiffel tower height]]` runs the nimble plugin; the service's
      second call carries the answer and the source title as the result turn, its first call told the model about the
-     plugin, the stub saw the question, and the relay token never reaches the serial log.
+     plugin, and the stub saw the question.
   3. A 502 with a reason, a 1 MB reply and not-JSON each end in a plain-words line; a hostile reply (a 5 KB title,
      javascript: and file: and over-long source URLs, a body past 1000 characters, a tail cut off mid-array) prints at
      most 1000 characters of answer and only the two safe sources; the Terminal still answers after.
@@ -22,6 +22,7 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[2]
 arch = root / "arch/arm64"
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from turing_stub import serve
 try:
     from PIL import Image
     from scratch import scratch_dir
@@ -31,9 +32,6 @@ if not all(shutil.which(t) for t in ("clang", "ld.lld", "qemu-system-aarch64")):
     print("SKIP: clang, ld.lld or qemu-system-aarch64 not installed"); sys.exit(0)
 tmp = Path(scratch_dir("nimble"))
 
-TOKEN = "arm-nimble-check-token-0123456789abc"
-token_file = tmp / "token"
-token_file.write_text(TOKEN + "\n"); os.chmod(token_file, 0o600)
 
 asked = []   # every question the stub Nimble saw, decoded
 fails = []
@@ -88,16 +86,16 @@ stub_port[0] = stub.server_address[1]
 threading.Thread(target=stub.serve_forever, daemon=True).start()
 
 calls, script = [], []
-class Relay(http.server.BaseHTTPRequestHandler):
+class Service(http.server.BaseHTTPRequestHandler):   # Turing's /api/chat, Ollama's shape; prompt: the newest turn
     def do_POST(self):
-        n = int(self.headers.get("Content-Length", "0")); d = json.loads(self.rfile.read(n)); calls.append(d)
+        d = json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0"))))
+        d["prompt"] = d.get("messages", [{}])[-1].get("content", ""); calls.append(d)
         text = script[min(len(calls), len(script)) - 1]
-        body = ("S 12345678-1234-1234-1234-123456789abc\n" + text).encode()
-        self.send_response(200); self.send_header("Content-Type", "text/plain"); self.send_header("Content-Length", str(len(body)))
-        self.send_header("Connection", "close"); self.end_headers(); self.wfile.write(body)
+        body = json.dumps({"model": "samantha", "message": {"role": "assistant", "content": text}, "done": True}).encode()
+        self.send_response(200); self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(body)))
+        self.end_headers(); self.wfile.write(body)
     def log_message(self, *a): pass
-relay = http.server.HTTPServer(("127.0.0.1", 0), Relay)
-threading.Thread(target=relay.serve_forever, daemon=True).start()
+hport, ca = serve(str(tmp), Service)
 
 class Boot:
     def __init__(self, name, net=True):
@@ -152,13 +150,13 @@ def count(img, box, near, tol=14):
 
 b = None
 try:
-    env = dict({k: v for k, v in os.environ.items() if not k.startswith("CLAUDE_RELAY")}, CLAUDE_RELAY_HOST="10.0.2.2",
-               CLAUDE_RELAY_PORT=str(relay.server_address[1]), CLAUDE_RELAY_TOKEN_FILE=str(token_file),
+    env = dict({k: v for k, v in os.environ.items() if not k.startswith(("CLAUDE_RELAY", "SAM_HOSTED"))},
+               SAM_HOSTED_HOST="10.0.2.2", SAM_HOSTED_PORT=str(hport), CLAUDE_RELAY_TOKEN_FILE=str(tmp / "no-token"),
                NIMBLE_BASE="http://10.0.2.2:%d" % stub_port[0])
     subprocess.run(["make", "-C", str(arch), "clean"], capture_output=True, timeout=60)
-    r = subprocess.run(["make", "-C", str(arch), "kernel8.elf"], env=env, capture_output=True, text=True, timeout=600)
+    r = subprocess.run(["make", "-C", str(arch), "kernel8.elf", "TLS_TA=" + ca], env=env, capture_output=True, text=True, timeout=600)
     if r.returncode: print(r.stdout[-2000:], r.stderr[-2000:]); print("FAIL: arch/arm64 does not build"); sys.exit(1)
-    print("arm64 nimble: stub Nimble on 127.0.0.1:%d, fake relay on %d" % (stub_port[0], relay.server_address[1]))
+    print("arm64 nimble: stub Nimble on 127.0.0.1:%d, the Turing stand-in on %d" % (stub_port[0], hport))
 
     b = Boot("main")
     # 1. the Terminal command
@@ -174,14 +172,13 @@ try:
     b.type("sam how tall is the eiffel tower"); b.key("ret")
     check("sam routes the web question through the nimble plugin", b.wait_for("FINALNIMBLE", 40), b.uart()[-800:])
     out = b.uart()
-    check("the relay was called twice", len(calls) == 2, len(calls))
-    check("the first call told the model about the plugin", len(calls) >= 1 and "[[nimble QUESTION]]" in calls[0].get("pi", "") and len(calls[0]["pi"]) <= 240, calls[:1])
+    check("the service was called twice", len(calls) == 2, len(calls))
+    check("the first call told the model about the plugin", len(calls) >= 1 and "[[nimble QUESTION]]" in calls[0]["messages"][0]["content"], calls[:1])
     check("the question text itself is unchanged", len(calls) >= 1 and calls[0]["prompt"] == "how tall is the eiffel tower", calls[:1])
     check("the stub saw the plugin's question", asked == ["eiffel tower height"], asked)
     check("the result turn carries the answer and the source", len(calls) == 2 and calls[1]["prompt"].startswith("The Pi ran your actions")
           and "nimble eiffel tower height:" in calls[1]["prompt"] and "The Eiffel Tower is 330 metres tall." in calls[1]["prompt"] and "[1] Eiffel Tower" in calls[1]["prompt"]
           and len(calls[1]["prompt"]) <= 1200, calls[1:])
-    check("the token never appears on the serial log", TOKEN not in out)
     # 3. failures and a hostile reply at the Terminal, each in plain words and bounded
     def ask_fresh(q, want, why):
         before = b.uart().count(want)
@@ -208,7 +205,7 @@ try:
     check("the stub saw nothing from the card-less boot", not asked, asked)
 finally:
     if b: b.close()
-    stub.shutdown(); relay.shutdown()
+    stub.shutdown()
     subprocess.run(["make", "-C", str(arch), "clean"], capture_output=True, timeout=60)
 if fails: print("FAIL: " + ", ".join(fails)); sys.exit(1)
 print("PASS: nimble answers at the Terminal and as a Samantha plugin, with numbered sources; a 502, a 1 MB reply, not-JSON and a hostile "
