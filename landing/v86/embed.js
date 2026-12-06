@@ -2206,6 +2206,7 @@ if (typeof document !== "undefined") (function () {
     // swallowed at the source. Fixed by enabling both here.
     emulator.mouse_adapter.emu_enabled = true;
     emulator.keyboard_adapter.emu_enabled = true;
+    var exitsBeforeOpen = ring3Exits;
     await clickAt(pos[0], pos[1]); // opens the app, a real dock click
     if (focused || tourGen !== gen) return;
     var dwellStart = Date.now();
@@ -2218,10 +2219,15 @@ if (typeof document !== "undefined") (function () {
     updateHeadline(app.name);
     await runScript(app.script, gen);
     if (focused || tourGen !== gen) return;
+    // The script itself can close the app (Mail's last Escape when no compose sheet is up). Then the
+    // window is already gone, so stop announcing it now: escClose() only returns early on an exit it
+    // sees start after it begins, and would otherwise keep the headline up for its whole retry loop.
+    var closedByScript = ring3Exits > exitsBeforeOpen;
+    if (closedByScript) resetHeadline();
     var remaining = (app.dwell || DWELL_MS) - (Date.now() - dwellStart);
     if (remaining > 0) await sleep(remaining);
     if (focused || tourGen !== gen) return;
-    await escClose(); // Escape closes a ring-3 window; a click inside one never does
+    if (!closedByScript) await escClose(); // Escape closes a ring-3 window; a click inside one never does
     if (focused || tourGen !== gen) return;
     resetHeadline(); // the app is gone, so stop announcing it over an empty desktop
     await sleep(1200); // a beat before the next app opens, reads as a real transition not a jump-cut
