@@ -1,4 +1,4 @@
-# Joshua Tree loop handoff (2026-12-06, 6 AM)
+# Joshua Tree loop handoff (2026-12-06, afternoon)
 
 ## What the loop is
 
@@ -6,15 +6,15 @@ Claude works toward v20 one pull request at a time until weekly usage reaches 75
 
 ## Where things stand
 
-Released: 15.9.0 (PR 1268), version 17's first i386 step: the PC wakes every core the MADT names and parks it. Every check that can leave the relay has; the rest test relay-only features and go with it in 16.0.0.
+Released: 15.9.3 (PR 1271), the Bluetooth and update clips on the wave wallpaper. The card holds `v16/no-relay` rebased on 15.9.2, ready for TESTING.md step 49. After this card, no more flashing: the board updates from GitHub releases with `update` (Joshua, 2026-12-06).
 
-In flight, branch `v17/next` in `../jt-btfix`: 15.9.1, the same for x86-64 (arch/x86_64/smp.c, `x86_64-smp-check.py`).
+Issues: 88 folded to about 20, one checklist issue per roadmap area plus the version-plan issues. PR 1272 (dial a lost mouse once a minute forever) was closed unmerged: review found it holds Wi-Fi every minute and stalls Wi-Fi rejoin and calendar sync.
 
 ## Next, in order
 
-1. Land 15.9.1, then 15.9.2 (first-frame line for the checks, the Picasso line gone, diagram and landing clips on the current desktop, today's board steps 49 to 53 in docs/TESTING.md).
-2. 16.0.0 is roadmap step 7: delete `tools/claude-relay/`, the relay fallbacks in `arch/arm64/ask.c` and `hear.h`, YouTube in Blackcomb, the i386 Claude app, and the 24 relay checks or their relay halves (2026-12-06: Joshua said "Decide", Claude picked drop YouTube and delete all relay-only features). It removes features, so it is the major itself: build it as one PR and merge it only after Joshua's TESTING.md step 49 (`sam` with the Mac off) passes. Nothing of it lands in a 15.x release. The landing's Samantha clip shows `sam make me an app`, a relay feature: refilm it on a timer or weather question in the same PR.
-3. 17 meanwhile: `smp test` on all three ports (the gate names it; no port has it yet), then the i386 and x86-64 cores take app threads (per-core run queues, a scheduler spinlock). x86-64 under UEFI: efi.c saves the RSDP into handoff.h, arch/x86_64/smp.c follows the XSDT.
+1. The mouse gone after warm reboots, and the saver with it (ROADMAP, Next 1). Find whether the radio failed (`FAILED`, the 10 ms `BT_ON` low) or the reconnect run gave up, from code and QEMU, before changing the run.
+2. 16.0.0: step 49 on the board, then the i386 half (the Claude app at slot 29 and its 41 indexes, relay rows in settings, `JT_POST_CLAUDE`, the relay-only checks and their ci-suite lines), refilm Samantha, VERSION 16.0.0, push once with auto-merge off, merge after step 49.
+3. 17: `smp test` on all three ports, then efi.c saves the RSDP into handoff.h and arch/x86_64/smp.c follows the XSDT.
 4. Board-night queue (TESTING.md 51 to 53): two LE devices at once, Blackcomb scroll lag, Wi-Fi frames over 2048 bytes.
 
 ## Restart prompt

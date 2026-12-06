@@ -18,6 +18,17 @@ Rules:
 - Every X.0.0 ships a refreshed logo and UI.
 - No number in landing or ad copy without a source.
 
+**Tracker**: GitHub issues mirror this file, one checklist issue per area (the `[Later]` and `[Roadmap]` issues) plus the issues named in the version plan. Tick a line when it ships; a line that grows its own thread gets its own issue back.
+
+### Next, in order
+
+1. **The Bluetooth mouse after warm reboots** [Opus]. On the board (2026-12-06) the mouse was gone after a few reboots and the saver stopped. Two causes fit: the radio failed to come back (`FAILED` makes `bt_can_wake()` false, so the saver stays off by design), or the reconnect run gave up after 30 tries. `bt` and `bt status` say which. Dialling forever was tried and dropped (PR 1272): it holds Wi-Fi every minute and stalls rejoin and calendar sync. If it is the radio, the 10 ms `BT_ON` low in bring-up is the first suspect.
+2. **16.0.0, no Mac relay** [Opus]. Branch `v16/no-relay` is on the card. TESTING.md step 49 on the board, then the i386 half (the Claude app, relay settings, relay-only checks), then merge.
+3. **17, every core** [Opus]. `efi.c` saves the ACPI RSDP so UEFI boots see every core, then `smp test` with `-smp 4` on all three ports.
+4. **A 64-bit libjt** [Opus], so the ring-3 apps run on the PC (slice 4b).
+5. **Benchmarks in CI** [Sonnet]. Record `tools/bench.sh` and `perf` each release, fail a PR that slows one by more than 10%.
+6. **Tracker hygiene** [Haiku]. Labels by area and size, and a pinned good-first-issue list (Asterinas and Managarm do this; their trackers stay readable at thousands of issues).
+
 ### Version plan
 
 Where this goes, one major version at a time. 1 to 15 have shipped (see Shipped). 16 to 20 each have a gate: the proof that the major is done. Joshua confirms each number. 21 to 100 follow, each with a gate too.
@@ -167,9 +178,9 @@ Each major below has a gate, the same as 16 to 20. The order inside an era can s
 
 #### 16 On its own
 
-- **Delete the Mac relay**, one step at a time [Opus]. 24 checks still start a relay process; the gate wants none. (1) Done in 15.2.0, with actions from Turing 10.3.0: `sam` asks Turing's hosted Samantha over the Pi's own HTTPS (`sam-direct-check.py`). (2) Done in 15.5.0: voice mode posts its recording to Turing's `/api/stt` (Whisper on Workers AI, Turing 10.4.0) over the Pi's own HTTPS, the relay only a fallback (`arm64-hear-direct-check.py`). (3) Done in 15.6.0: `[[say]]` and the reader speak from Turing's `/api/speak` as 8-bit 16 kHz PCM, the relay's `/api/tts` only a fallback (`arm64-hear-direct-check.py`). (4) Done in 15.7.0: Spotify in Blackcomb goes through Turing's `/api/spotify/page` (10.5.0) with the card's `JT/SPOTIFY.TXT`; a rotated token is written back (`arm64-spotify-direct-check.py`). (5) The i386 Claude app is Claude Code on the Mac, so it goes with the relay in step 7; Samantha's Chat app already asks Turing. (6) YouTube needs `yt-dlp` on the Mac: dropped with the relay (2026-12-06, Joshua said "Decide", Claude picked drop). (7) Delete `tools/claude-relay/` and rewrite its checks against a local stand-in for Turing (`tools/checks/turing_stub.py`, 15.8.1; moved so far: the three direct checks, shortcut, tree menu, zsh, the chat view, agent, nimble, sambuild). These go with the relay, because they need the Mac itself: `bench` (the Mac runs Terminal commands on the Pi), `backup` to the Mac, `/model` and `/effort`, [[app]] built on the Mac (`sambuild` builds on the Pi instead), YouTube (step 6), and the i386 Claude app. All of them go (2026-12-06, Joshua said "Decide", Claude picked delete all); the deletions land only in the 16.0.0 PR, after its board test. Check: the suite starts no relay, then `sam` on the board with the Mac off.
+- **Delete the Mac relay** [Opus] (#1227). Steps 1 to 4 shipped in 15.2 to 15.7: `sam`, voice, speech and Spotify reach Turing over the Pi's own HTTPS. Left, in one 16.0.0 PR from branch `v16/no-relay` (the Pi side is built): delete `tools/claude-relay/`, the i386 Claude app, `bench`, `backup` to the Mac, `/model`, `/effort`, Mac-built [[app]] and YouTube (Joshua, 2026-12-06: "Decide"), and move the last relay checks onto `tools/checks/turing_stub.py`. It merges only after TESTING.md step 49 passes on the board. Check: the suite starts no relay, then `sam` on the board with the Mac off.
 - **Samantha on the device** [Opus]. The `llm` command and a Samantha fallback are in. Still open: int8 weights for a small chat model (Qwen 0.5B class, under 1 GB) read from the card, its tokenizer, and a KV cache that fits 4 GB. The hosted service stays the default when it answers (15.2.0). Check: `tools/checks/arm64-llm-check.py` on the real tokenizer and a fixed prompt.
-- **`sam` takes about 10 s on the board** [Sonnet]. 15.2.2 on the board: `sam hi` 10.1 s (find 3.0, tls 6.7, wait 0.3). 15.2.4 drops the 3 s relay search. Left: 6 to 7 s of TLS, a full handshake every question. Found 2026-12-06: Turing's Cloudflare front hands out a session id but resumes only from a session ticket (`openssl s_client -tls1_2 -no_ticket -sess_in` says New), and BearSSL has no tickets, so 6.45.0's resumption never fires there. 15.8.0 keeps the connection open between questions for 60 s (`tls_ask`, checked in `arm64-sam-direct-check.py`), so only the first question of a conversation pays the handshake. Left: measure on the board whether the rest is crypto (`br_ec_all_m31`; m64 is not vendored and `BR_INT128=0`) or network waits. Check: a stub check that fails when two questions cost two handshakes.
+- **`sam`'s first question pays a full TLS handshake, 6 to 7 s on the board** [Sonnet]. 15.8.0 keeps the link open 60 s, so later questions skip it. Turing's Cloudflare front resumes only from session tickets, which BearSSL lacks. Next: time the handshake on the board, crypto (`br_ec_all_m31`, no m64) or network waits. Check: a stub check that fails when two questions cost two handshakes.
 - **Pi security** [Opus]. Verify the HTTPS clock, then drop the build-time clock bootstrap.
 
 #### 17 Every core
@@ -227,9 +238,6 @@ No version yet. Grouped by area, roughly in priority order.
 **Landing and Joshua's calls.** The tour is silent after the intro, so Samantha speaks each stop [Sonnet]. Judge the live landing against the Plank landing [Joshua]. Reorder the landing toward apple.com/macos, with a sideways strip on a phone [Sonnet]. Accessibility: text size and high contrast [Haiku]. Landing polish: slower tour, device-frame chrome [Joshua]. Repost to r/osdev once the account has 5 karma (the launch roadmap in the labs repo) [Joshua]. Public APIs, plugins (a design pass first), AI agent accounts (too undefined to scope), and a boot-to-disk install with install-speed numbers [Joshua]. Performance: 100+ fps in every app [Joshua]. Claude phase 2: tools on the OS itself, after real TLS [Opus].
 
 **Known limits to recheck.** `SYS_READFILE` reads with interrupts off, so loading mid-song can glitch the audio. Music and Movies live only in the Apps folder. Silent movie clips play about twice too fast on this QEMU build.
-
-### Pi follow-ups
-- Rendered browse, as above under Browser.
 
 ## Vision
 
