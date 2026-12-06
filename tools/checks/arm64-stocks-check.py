@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """ARM64 Stocks: the dock tile and Spotlight open user/stocks_pi.c in a window at EL0: a watchlist with green and red
 change pills on the left and an anti-aliased line chart of the selected symbol on the right (headless QEMU, own private
-scratch).
+scratch). The pill and the detail line show the same day change (latest quote against previous close), and the app
+prints "stocks: day SYM row R detail D" in basis points; this check fails if the two disagree or are not the day change.
 
 7.6.0: no sample data. Opening Stocks makes the kernel fetch today's quotes (arch/arm64/feeds.c) and serve STOCKS.TXT
 from RAM. Here the feedsfix build fetches them from this script's own server on the host (a fixture, test only) through
@@ -31,11 +32,21 @@ if not all(shutil.which(t) for t in ("clang", "ld.lld", "qemu-system-aarch64")):
 if subprocess.run(["make", "-s", "-C", arch, "kernel8.elf", "feedsfixtest"], capture_output=True).returncode:
     print("FAIL: arch/arm64 `make kernel8.elf feedsfixtest` does not build"); sys.exit(1)
 import http.server, threading
-def fixture_row(i):   # test data only: 64 closes, AAPL and every other row up, the rest down, so both pill colours show
-    up = i % 2 == 0
+def fixture_quote(i):   # test data only: the latest price, the previous close (1000 cents off it, so the day change is not the chart's range), the 64 closes
+    up = i % 2 == 0   # AAPL and every other row up, the rest down, so both pill colours show
     pts = [20000 + i * 3000 + (j * 25 if up else -j * 25) + (j % 5) * 40 for j in range(64)]
-    return "%d %d 1793390401 64 %s" % (pts[-1], pts[0], " ".join(map(str, pts)))
+    price = pts[-1]; prev = price - 1000 if up else price + 1000
+    return price, prev, pts
+def fixture_row(i):
+    price, prev, pts = fixture_quote(i)
+    return "%d %d 1793390401 64 %s" % (price, prev, " ".join(map(str, pts)))
+def day_bp(i):   # the day change in basis points, truncated like the C code's change * 10000 / previous close
+    price, prev, _ = fixture_quote(i)
+    return int((price - prev) * 10000 / prev)
 FIXTURE = ("\n".join(fixture_row(i) for i in range(8)) + "\n").encode()
+def day_line(out, sym):   # "stocks: day SYM row R detail D" as drawn for the selected row
+    m = re.search(r"stocks: day %s row (-?\d+) detail (-?\d+)\n" % sym, out)
+    return (int(m.group(1)), int(m.group(2))) if m else None
 PATHS = []   # every path the kernel asked for: 7.7.0 sends the watchlist as &symbols=
 class Fixture(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
@@ -113,6 +124,9 @@ try:
           ok and "M3c app stocks starts" in out and "not on ARM yet" not in out, out[-500:])
     check("the kernel fetched the quotes and the app drew them, AAPL first",
           "stocks: live prices fetched\n" in out and "stocks: prices\n" in out and "stocks: sel AAPL\n" in out, out[-300:])
+    d = day_line(out, "AAPL")
+    check("AAPL's watchlist row and detail show the same day change (%s bp)" % (d,),
+          d is not None and d[0] == d[1] == day_bp(0) and d[0] != 0, (d, day_bp(0)))
     m = re.search(r"M3c window stocks (\d+)x(\d+) at (\d+),(\d+)\n", out)
     if not m: fails.append("no 'M3c window stocks WxH at X,Y' line"); raise SystemExit
     vw, vh, cx0, cy0 = map(int, m.groups())
@@ -132,6 +146,8 @@ try:
     # ---- Down picks MSFT: the chart changes ----
     n = len(uart()); key("down")
     check("Down selects MSFT", wait_for("stocks: sel MSFT", 4, n), uart()[n:][-300:])
+    d = day_line(uart()[n:], "MSFT")
+    check("MSFT's row and detail show the same day change (%s bp)" % (d,), d is not None and d[0] == d[1] == day_bp(1), (d, day_bp(1)))
     time.sleep(0.5)
     b2 = shot()
     chart_b = region(b2, sx, cy0 + ch0, cw_, vh - ch0 - 72)
