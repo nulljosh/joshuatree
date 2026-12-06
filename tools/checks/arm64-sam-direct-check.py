@@ -13,10 +13,12 @@ QMP, the answers read off the UART.
         whole conversation; her "Done." prints. The relay is never asked.
      b. a follow-up carries the history: system, the four turns before it, the new question.
      c. the service answers 500: "samantha: 10.0.2.2 said 500", "samantha: trying the relay", and the relay's answer.
+     d. the next question goes to the service again with every turn before the failed one, and not the failed one.
   2. The mutation, the old relay path (ask_relay_steps calls post() alone): 1a must fail, so the check can tell.
   3. A build that names no service and has no token, with JT/SAMANTHA.TXT on the card (url= .../v1/chat/completions on
      the stub's port, token=): the Pi asks that path with "Authorization: Bearer TOKEN", reads OpenAI's reply shape,
      and never prints the token. Needs mtools; skipped (with a line) without them.
+  4. A card whose SAMANTHA.TXT does not parse (an http:// url): `sam` says so, asks nobody, and never prints the file.
 Skips (exit 0) when clang's aarch64 target, ld.lld, openssl or qemu-system-aarch64 is missing.
 Usage: tools/checks/arm64-sam-direct-check.py   (from the repo root)
 """
@@ -170,13 +172,19 @@ try:
         check("a 500 from the service: it says so, then the relay answers as the fallback",
               "samantha: 10.0.2.2 said 500" in out and "samantha: trying the relay" in out and "sam: The relay answered." in out
               and len(relay_calls) == 1, out[-400:])
-        mode["status"] = 200
+        mode["status"] = 200; script[:] = ["Still here."]; n = len(seen)
+        m = b.ask("sam still there"); b.wait_for(r"sam: Still here|did not answer|said \d+", 60, m); out = b.uart()[m:]
+        after = msgs_of(seen[n]) if len(seen) > n else []
+        check("after a failed question the service still has the conversation, without the failed question",
+              [x.get("content") for x in after][1:2] == ["blink the light"] and after[-2:-1] == [{"role": "assistant", "content": "Again, yes."}]
+              and after[-1] == {"role": "user", "content": "still there"} and not any(x.get("content") == "hello" for x in after)
+              and "sam: Still here." in out, ([x.get("content", "")[:20] for x in after], out[-200:]))
         check("no fault", "KERNEL CRASH" not in b.uart(), b.uart()[-300:])
     finally: b.close()
 
     # ---- 2. the mutation: the old relay path. 1a must fail. ----
     src = os.path.join(arch, "ask.c"); orig = open(src).read()
-    line = "int got = sv ? direct_post(sv, prompt, plen, reply, &ans) : post(prompt, plen, reply, &ans);"
+    line = "int got = direct ? direct_post(sv, prompt, plen, reply, &ans) : post(prompt, plen, reply, &ans);"
     if orig.count(line) != 1: check("the mutation finds the direct_post call to cut", False, "ask_relay_steps changed; update the mutation")
     else:
         try:
@@ -215,6 +223,20 @@ try:
                   and req[1].get("Authorization") == "Bearer " + TOKEN and msgs_of(req)[-1].get("content") == "hello there", (req[0], list(req[1])))
             check("OpenAI's reply shape reads, the curly quote as ASCII", "sam: It's fine." in out and "Yes." in out, out[-300:])
             check("the token never reaches the screen or the UART", TOKEN not in out)
+        finally: b.close()
+
+        # ---- 4. a SAMANTHA.TXT that does not parse ----
+        bad_card = tmp + "/bad.img"; build_card(bad_card, False)
+        open(conf, "w").write("url=http://10.0.2.2:%d/api/chat\ntoken=%s\n" % (hport, TOKEN))
+        for a in (["mmd", "::JT"], ["mcopy", "-o", conf, "::JT/SAMANTHA.TXT"]):
+            subprocess.run([a[0], "-i", "%s@@%d" % (bad_card, PART * 512), *a[1:]], capture_output=True, env=MT, check=True)
+        b = Boot("badcard", bad_card)
+        try:
+            del seen[:]
+            m = b.ask("sam hello"); b.wait_for(r"no token|did not answer", 30, m); time.sleep(0.5); out = b.uart()
+            check("a SAMANTHA.TXT that does not parse is said, nobody is asked, the file never shows",
+                  "samantha: JT/SAMANTHA.TXT is not well formed, not used" in out[m:] and not seen and TOKEN not in out
+                  and "http://10.0.2.2" not in out, out[m:][-300:])
         finally: b.close()
 finally:
     srv.shutdown(); relay.shutdown()

@@ -16,8 +16,9 @@
 #define SAMD_HOST_MAX 64       /* with its NUL */
 #define SAMD_PATH_MAX 96
 #define SAMD_TOKEN_MAX 128
-#define SAMD_HIST_MAX 6144     /* the conversation kept for the next turn, escaped; the oldest turns drop first */
-#define SAMD_TURN_MAX 1500     /* one turn's text in the history, at most (an answer can be 8 KB) */
+#define SAMD_HIST_MAX 12288    /* the conversation kept for the next turn, escaped; the oldest turns drop first */
+#define SAMD_TURN_MAX 1500     /* one question's (or action results') text in the history, at most */
+#define SAMD_ANSWER_MAX 4096   /* one of her answers, at most: whole enough that the code she is asked to fix is still there */
 #define SAMD_DEFAULT_PATH "/api/chat"
 
 struct samd_service { char host[SAMD_HOST_MAX], path[SAMD_PATH_MAX], token[SAMD_TOKEN_MAX]; unsigned port, token_n; };
@@ -110,14 +111,14 @@ static inline unsigned samd_put(char *o, unsigned k, unsigned cap, const char *w
    an escaped string, so it is a safe separator). */
 struct samd_hist { char buf[SAMD_HIST_MAX]; unsigned n; };
 static inline void samd_hist_clear(struct samd_hist *h) { samd_wipe(h->buf, sizeof h->buf); h->n = 0; }
-/* Adds one message ("user" or "assistant", the text cut to SAMD_TURN_MAX), dropping the oldest whole messages until it
-   fits. 1, or 0 when the role is not one of those two. */
+/* Adds one message ("user" cut to SAMD_TURN_MAX, "assistant" to SAMD_ANSWER_MAX), dropping the oldest whole messages
+   until it fits. 1, or 0 when the role is not one of those two. */
 static inline int samd_hist_add(struct samd_hist *h, const char *role, const char *s, unsigned n) {
-    static char m[2 * SAMD_TURN_MAX + 64];
+    static char m[2 * SAMD_ANSWER_MAX + 64];
     unsigned k = 0;
     int user = role[0] == 'u' && samd_starts(role, 5, "user") && !role[4], bot = role[0] == 'a' && samd_starts(role, 10, "assistant") && !role[9];
     if (!user && !bot) return 0;
-    if (n > SAMD_TURN_MAX) n = SAMD_TURN_MAX;
+    if (n > (user ? SAMD_TURN_MAX : SAMD_ANSWER_MAX)) n = user ? SAMD_TURN_MAX : SAMD_ANSWER_MAX;
     k = samd_put(m, k, sizeof m, "{\"role\":\"");
     k = samd_put(m, k, sizeof m, role);
     k = samd_put(m, k, sizeof m, "\",\"content\":\"");
@@ -134,6 +135,19 @@ static inline int samd_hist_add(struct samd_hist *h, const char *role, const cha
     h->n += k;
     return 1;
 }
+
+/* Takes the newest message back out: a question the service never answered leaves the turns before it as they were. */
+static inline void samd_hist_pop(struct samd_hist *h) {
+    unsigned e = h->n ? h->n - 1 : 0;   /* buf[n - 1] is the newest message's '\n' */
+    while (e && h->buf[e - 1] != '\n') e--;
+    samd_wipe(h->buf + e, h->n - e);
+    h->n = e;
+}
+
+/* Whether `sam` asks the service before the relay. named: the service was chosen on purpose (the card's SAMANTHA.TXT or
+   a build's SAM_HOSTED_HOST); relay: there is a relay token. Turing's public Worker, the Pi's default, keeps no
+   conversation and runs no actions yet, so it goes ahead of a dev card's relay only when someone chose it. */
+static inline int samd_service_first(int have_service, int named, int relay) { return have_service && (named || !relay); }
 
 /* The request body: the system text, then the history. Its length, or 0 when it does not fit in cap. */
 static inline unsigned samd_body(char *o, unsigned cap, const char *sys, unsigned sn, const struct samd_hist *h) {

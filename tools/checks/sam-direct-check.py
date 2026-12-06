@@ -8,11 +8,16 @@ Host-only, no hardware: compiles samdirect.h with clang under address and undefi
      The file tools/gen/card-keys.py writes from a samantha.txt parses back the same, and the token never shows in its output.
   2. samd_hist_add and samd_body build the request: valid JSON, the system text first, then the turns in order, quotes,
      backslashes and newlines round-trip, controls and non-ASCII bytes cannot break it. Fifty long turns keep the newest
-     and stay within SAMD_HIST_MAX. A role other than user or assistant is refused.
+     and stay within SAMD_HIST_MAX; her answers stay whole up to SAMD_ANSWER_MAX, questions are cut at SAMD_TURN_MAX.
+     A role other than user or assistant is refused. samd_hist_pop takes back only the newest turn (a failed question),
+     and is safe on an empty history.
   3. samd_content reads the answer from both reply shapes: Ollama's (turing.jaybulb.com /api/chat) and OpenAI's (Turing's
      serve.py, what relay.py --turing calls, with json.dumps' spaces and \\u escapes), curly quotes and dashes as ASCII in
      either encoding, a "content": null passed over, nothing from a reply with no content, a cut at the cap.
-  4. ask.c: `sam` asks the service first (direct_post), the relay only after it, and a Pi build's default is Turing's host.
+  4. Who goes first (samd_service_first): a chosen service (the card's file or a build's SAM_HOSTED_HOST) before the relay,
+     the public default only after a dev card's relay. ask.c: the other is the fallback, the Pi's status goes only to a
+     chosen service, a SAMANTHA.TXT that does not parse is said and never falls back to the public default, and a Pi
+     build's default is Turing's host.
 Usage: python3 tools/checks/sam-direct-check.py   (from the repo root)
 """
 import json, os, re, shutil, subprocess, sys, tempfile
@@ -54,6 +59,16 @@ int main(int argc, char **argv) {
         static struct samd_hist h; samd_hist_clear(&h);
         printf("%d%d%d%d", samd_hist_add(&h, "user", "a", 1), samd_hist_add(&h, "assistant", "b", 1),
                samd_hist_add(&h, "system", "c", 1), samd_hist_add(&h, "users", "d", 1));
+    } else if (!strcmp(argv[1], "pop")) {   /* add u, a, u; pop; then the body. Then pop everything and once more. */
+        static struct samd_hist h; samd_hist_clear(&h);
+        samd_hist_add(&h, "user", "first", 5); samd_hist_add(&h, "assistant", "answer", 6); samd_hist_add(&h, "user", "failed", 6);
+        samd_hist_pop(&h);
+        unsigned k = samd_body(out, sizeof out, "S", 1, &h);
+        fwrite(out, 1, k, stdout);
+        samd_hist_pop(&h); samd_hist_pop(&h); samd_hist_pop(&h);
+        printf("|%u", h.n);
+    } else if (!strcmp(argv[1], "first")) {   /* the truth table, have_service named relay in binary order */
+        for (int i = 0; i < 8; i++) printf("%d", samd_service_first(i >> 2 & 1, i >> 1 & 1, i & 1));
     } else if (!strcmp(argv[1], "content")) {
         unsigned cap = argc > 2 ? (unsigned)atoi(argv[2]) : sizeof out;
         unsigned m = samd_content(in, n, out, cap);
@@ -117,9 +132,19 @@ try:
     body = run("body", SYS + "\x01" + "\x01".join(long_turns))
     try: d = json.loads(body); msgs = d["messages"]
     except (ValueError, KeyError): msgs = []
-    check("fifty long turns: still JSON, the newest kept, the oldest dropped, each cut to SAMD_TURN_MAX",
+    check("fifty long turns: still JSON, the newest kept, the oldest dropped, questions cut to SAMD_TURN_MAX, her answers whole",
           len(msgs) >= 3 and msgs[0]["role"] == "system" and msgs[-1]["content"].startswith("turn 49") and not any(m["content"].startswith("turn 00") for m in msgs)
-          and all(len(m["content"]) <= 1500 for m in msgs[1:]), [m["content"][:8] for m in msgs])
+          and all(len(m["content"]) == (1500 if m["role"] == "user" else 1608) for m in msgs[1:]), [(m["role"], len(m["content"])) for m in msgs])
+    big = "x" * 5000
+    body = run("body", SYS + "\x01q\x01" + big)
+    try: msgs = json.loads(body)["messages"]
+    except (ValueError, KeyError): msgs = []
+    check("an answer past SAMD_ANSWER_MAX is cut there", len(msgs) == 3 and len(msgs[2]["content"]) == 4096, [len(m["content"]) for m in msgs])
+    popped = run("pop", "")
+    try: pm = json.loads(popped.split("|")[0])["messages"]
+    except (ValueError, KeyError): pm = []
+    check("samd_hist_pop takes back only the failed question; popping past empty is safe",
+          [m["content"] for m in pm] == ["S", "first", "answer"] and popped.endswith("|0"), popped[-200:])
     check("a body that does not fit comes back empty, not cut", run("body", SYS + "\x01" + turns[0], 60) == "")
     check("only user and assistant turns go in the history", run("role", "") == "1100")
 
@@ -136,13 +161,24 @@ try:
     check("a cut-off reply: what arrived", run("content", '{"message":{"content":"half an ans') == "11:half an ans")
     check("the cap holds", run("content", ollama, 5) == "5:Hi, I")
 
-    # ---- 4. ask.c asks the service first ----
+    # ---- 4. who goes first, and ask.c ----
+    check("samd_service_first: a chosen service before the relay, the default only without a relay, nothing without a service",
+          run("first", "") == "00001011", run("first", ""))
     ask = open(os.path.join(root, "arch/arm64/ask.c")).read()
     steps = re.search(r"static void ask_relay_steps\(.*?\n}\n", ask, re.S)
     steps = steps.group(0) if steps else ""
-    check("ask_relay_steps asks the service (direct_post) and the relay only when there is none or it failed",
-          "sv ? direct_post(sv, prompt, plen, reply, &ans) : post(prompt, plen, reply, &ans)" in steps
-          and re.search(r"got == -1 && step == 1 && sv && tok_len\(\)", steps) is not None, steps[:300])
+    check("ask_relay_steps asks whoever goes first (sam_first) and the other only when the first never answered",
+          "int direct = sam_first() != 0;" in steps
+          and "direct ? direct_post(sv, prompt, plen, reply, &ans) : post(prompt, plen, reply, &ans)" in steps
+          and "got == -1 && step == 1 && direct && tok_len()" in steps and "got == -1 && step == 1 && !direct && sv" in steps, steps[:300])
+    post_fn = re.search(r"static int direct_post\(.*?\n}\n", ask, re.S)
+    post_fn = post_fn.group(0) if post_fn else ""
+    check("the Pi's status goes only to a chosen service", re.search(r"if \(sam_named\(\)\) \{[^}]*pi_status", post_fn, re.S) is not None
+          and post_fn.count("pi_status") == 1, post_fn[:400])
+    check("a failed question comes back out of the history, the turns before it stay",
+          "samd_hist_pop(&ac->hist)" in post_fn and "samd_hist_clear" not in post_fn)
+    check("a SAMANTHA.TXT that does not parse is said, and never falls back to the public default",
+          "if (card_svc_bad) return 0;" in ask and "JT/SAMANTHA.TXT is not well formed" in steps)
     check("a Pi build's default service is Turing's host", '#define HOSTED_HOST (SAM_HOSTED_HOST[0] ? SAM_HOSTED_HOST : "turing.jaybulb.com")' in ask)
     check("the card's SAMANTHA.TXT is read with samd_parse", re.search(r'fat_read_file\("SAMANTHA\.TXT".*\n.*samd_parse', ask) is not None)
 finally:

@@ -50,7 +50,7 @@ int sudo_may_write(void);   /* sudo.c: no accounts, or the signed-in user is an 
 #include "cardkeys.h"
 #include "samdirect.h"
 static char card_tok[64]; static unsigned card_tok_n; static int card_keys_read, card_wifi;
-static struct samd_service card_svc; static int card_svc_ok;   /* 15.2.0: JT/SAMANTHA.TXT, where `sam` asks (samdirect.h) */
+static struct samd_service card_svc; static int card_svc_ok, card_svc_bad;   /* 15.2.0: JT/SAMANTHA.TXT, where `sam` asks (samdirect.h); bad: there but not well formed */
 static void tok_load(void) {
     if (card_keys_read || !sd_ready()) return;
     card_keys_read = 1;
@@ -59,7 +59,7 @@ static void tok_load(void) {
     int r = fat_read_file("RELAYKEY.TXT", b, 128);
     if (r > 0) card_tok_n = cardkey_token(b, (unsigned)r, card_tok);
     r = fat_read_file("SAMANTHA.TXT", b, 512);
-    if (r > 0 && r < 512) card_svc_ok = samd_parse(b, (unsigned)r, &card_svc);
+    if (r > 0) { card_svc_ok = r < 512 && samd_parse(b, (unsigned)r, &card_svc); card_svc_bad = !card_svc_ok; }
     r = fat_read_file("RELAYTA.BIN", b, sizeof b);
     if (r > 0 && r <= (int)sizeof b) tls_card_anchor((const unsigned char *)b, (unsigned)r);
     card_wifi = fat_read_file("WIFI.TXT", b, 8) > 0;
@@ -67,7 +67,7 @@ static void tok_load(void) {
     fat_chdir("..");
 }
 static const struct samd_service *sam_service(void);   /* below: where `sam` asks, the card's SAMANTHA.TXT or the hosted default */
-static int direct_state;
+static const struct samd_service *sam_first(void);     /* below: that service when it goes ahead of the relay, else 0 */
 static unsigned tok_len(void) { tok_load(); return card_tok_n ? card_tok_n : (unsigned)CLAUDE_TOKEN_LEN; }
 static void tok_copy(char *token) {   /* token holds 64 */
     tok_load();
@@ -115,7 +115,7 @@ extern void (*net_idle)(void);   /* drivers/net.c */
 struct ask_context {
     char line[ASK_MAX + 1], question[ASK_MAX + 1], session[37], last_name[MODEL_MAX + 1];
     unsigned len, qlen, steps_total;
-    int pending, model_i, effort_i, relay_state;
+    int pending, model_i, effort_i, relay_state, direct_state;   /* direct_state: the service, 0 not tried, 1 answered last time, 2 did not */
     struct samd_hist hist;   /* 15.2.0: the conversation with the service, which keeps none (samdirect.h) */
 };
 static struct ask_context contexts[2] = {{.effort_i = 1}, {.effort_i = 1}};
@@ -173,7 +173,7 @@ void ask_forget(void) {   /* main.c's login_show: a sign-out takes any half-type
     for (unsigned c = 0; c < 2; c++) {
         accounts_wipe(contexts[c].line, sizeof contexts[c].line); contexts[c].len = 0;
         accounts_wipe(contexts[c].question, sizeof contexts[c].question);
-        contexts[c].session[0] = 0; contexts[c].last_name[0] = 0; contexts[c].steps_total = 0; contexts[c].relay_state = 0;   /* the next user's `sam` starts a new conversation */
+        contexts[c].session[0] = 0; contexts[c].last_name[0] = 0; contexts[c].steps_total = 0; contexts[c].relay_state = 0; contexts[c].direct_state = 0;   /* the next user's `sam` starts a new conversation */
         samd_hist_clear(&contexts[c].hist);
     }
     tui_forget();
@@ -534,20 +534,21 @@ static int slash(const char *q, unsigned n) {
         if (i == count) { kputs(is_model ? "model: not one of auto, haiku, sonnet, opus\n" : "effort: not one of low, medium, high\n"); return 1; }
         if (is_model) { ac->model_i = (int)i; ac->last_name[0] = 0; } else ac->effort_i = (int)i;
         kputs(is_model ? "model: " : "effort: "); kputs(list[i]); kputs("\n");
+        if (sam_first()) kputs(is_model ? "model: the relay's only; the service picks its own\n" : "effort: the relay's only; the service picks its own\n");
         ask_redraw();                                      /* the prompt shows it */
     } else if (word_is(w, wn, "status")) {
-        kputs("status: model "); kputs(models[ac->model_i]); kputs(", effort "); kputs(efforts[ac->effort_i]); kputs("\n");
+        kputs("status: model "); kputs(models[ac->model_i]); kputs(", effort "); kputs(efforts[ac->effort_i]); kputs(sam_first() ? " (relay only)\n" : "\n");
         kputs("status: last answer "); kputs(ac->last_name[0] ? ac->last_name : ASK_DEFAULT_MODEL); kputs("\n");
         { const struct samd_service *sv = sam_service();   /* 15.2.0: where `sam` asks first */
-          kputs("status: service "); kputs(sv ? sv->host : "none");
-          if (sv) kputs(!net_get_gateway() ? ", no network" : direct_state == 1 ? ", answered last time" : direct_state == 2 ? ", did not answer last time" : ", not tried yet");
+          kputs("status: service "); kputs(card_svc_bad ? "JT/SAMANTHA.TXT not well formed" : sv ? sv->host : "none");
+          if (sv) kputs(!net_get_gateway() ? ", no network" : ac->direct_state == 1 ? ", answered last time" : ac->direct_state == 2 ? ", did not answer last time" : ", not tried yet");
           kputs("\n"); }
         kputs("status: relay ");
         kputs(!tok_len() ? "no token" : !net_get_gateway() ? "no network" : ac->relay_state == 1 ? "answered last time"
               : ac->relay_state == 2 ? "did not answer last time" : "not tried yet");
         kputs("\nstatus: steps used "); kdec(ac->steps_total); kputs("\n");
     } else if (word_is(w, wn, "clear")) {
-        ac->session[0] = 0; ac->last_name[0] = 0; ac->steps_total = 0; ac->relay_state = 0; samd_hist_clear(&ac->hist);
+        ac->session[0] = 0; ac->last_name[0] = 0; ac->steps_total = 0; ac->relay_state = 0; ac->direct_state = 0; samd_hist_clear(&ac->hist);
         if (tui_on) { tui_n = 0; tui_up = 0; }
         con_clear(); kputs("clear: new conversation\n"); ask_redraw();
     } else if (word_is(w, wn, "help")) {
@@ -942,10 +943,10 @@ static const char SAM_SYSTEM[] =   /* tools/checks/pi-actions-check.py: names ev
     "calc for arithmetic, status when asked about the Pi, save when asked to write code or a file under a name. "
     "Nothing else you can do changes a file; if a task would need to, ask first and explain what would change.";
 static struct samd_service svc;      /* sam_service's answer */
-static int direct_state;             /* /status: 0 not tried, 1 answered last time, 2 did not */
 static const struct samd_service *sam_service(void) {   /* where `sam` asks, or 0 when there is no service (a plain QEMU build) */
     tok_load();
     if (card_svc_ok) return &card_svc;
+    if (card_svc_bad) return 0;          /* the card named a service it got wrong: the conversation never goes to the default */
     const char *h = HOSTED_HOST; unsigned k = 0;
     if (!h[0]) return 0;
     for (; h[k] && k < SAMD_HOST_MAX - 1; k++) svc.host[k] = h[k];
@@ -954,6 +955,11 @@ static const struct samd_service *sam_service(void) {   /* where `sam` asks, or 
     svc.path[k] = 0;
     svc.port = SAM_HOSTED_PORT; svc.token_n = 0; svc.token[0] = 0;
     return &svc;
+}
+static int sam_named(void) { tok_load(); return card_svc_ok || SAM_HOSTED_HOST[0]; }   /* the service was chosen, not the default */
+static const struct samd_service *sam_first(void) {
+    const struct samd_service *sv = sam_service();
+    return samd_service_first(sv != 0, sam_named(), tok_len() != 0) ? sv : 0;
 }
 
 /* One turn to the service: the question (or an action's results) joins the history and the whole conversation goes out.
@@ -964,9 +970,12 @@ static int direct_post(const struct samd_service *sv, const char *q, unsigned n,
     static char req[SAMD_HIST_MAX + 2 * sizeof SAM_SYSTEM + 2048];
     unsigned sn = 0, k = 0;
     for (const char *p = SAM_SYSTEM; *p; p++) sys[sn++] = *p;
-    for (const char *p = " Live status of the Pi you run on (ip, clock in UTC seconds since 1970, Wi-Fi bars): "; *p; p++) sys[sn++] = *p;
-    sn += pi_status(sys + sn);
-    for (const char *p = ". Reply in one or two sentences unless asked for detail."; *p; p++) sys[sn++] = *p;
+    if (sam_named()) {   /* the Pi's address, clock and Wi-Fi go only to a service someone chose, never to the public default */
+        for (const char *p = " Live status of the Pi you run on (ip, clock in UTC seconds since 1970, Wi-Fi bars): "; *p; p++) sys[sn++] = *p;
+        sn += pi_status(sys + sn);
+        sys[sn++] = '.';
+    }
+    for (const char *p = " Reply in one or two sentences unless asked for detail."; *p; p++) sys[sn++] = *p;
     if (lang_cur) {   /* 9.2.0: the language picked in Settings */
         for (const char *p = " Answer in "; *p; p++) sys[sn++] = *p;
         for (const char *p = lang_english(lang_cur); *p && sn < sizeof sys - 2; p++) sys[sn++] = *p;
@@ -981,7 +990,7 @@ static int direct_post(const struct samd_service *sv, const char *q, unsigned n,
        known once it is built */
     char head[SAMD_PATH_MAX + SAMD_HOST_MAX + SAMD_TOKEN_MAX + 160]; unsigned hn = 0;
     unsigned bl = samd_body(req + sizeof head, sizeof req - sizeof head, sys, sn, &ac->hist);
-    if (!bl) { kputs("samantha: the question is too long\n"); samd_hist_clear(&ac->hist); return -2; }
+    if (!bl) { kputs("samantha: the question is too long\n"); samd_hist_pop(&ac->hist); return -2; }
     const char *parts[] = {"POST ", sv->path, " HTTP/1.0\r\nHost: ", sv->host, "\r\nContent-Type: application/json\r\n"};
     for (unsigned i = 0; i < 5; i++) for (const char *p = parts[i]; *p; p++) head[hn++] = *p;
     if (sv->token_n) {
@@ -1001,8 +1010,8 @@ static int direct_post(const struct samd_service *sv, const char *q, unsigned n,
     unsigned p0 = ticks(), ip = 0;
     unsigned long mark = heap_mark();
     char *raw = kmalloc(REPLY_MAX + 2048);
-    int got = -1, status = 0;
-    if (raw && http_resolve_host(sv->host, &ip)) {
+    int got = -1, status = 0, found = raw && http_resolve_host(sv->host, &ip);
+    if (found) {
         t_find += ticks() - p0;
         unsigned t0 = ticks();
         int ok = tls_connect(ip, (unsigned short)sv->port, sv->host) == 0 && tls_handshake() == 0;
@@ -1019,20 +1028,21 @@ static int direct_post(const struct samd_service *sv, const char *q, unsigned n,
     }
     heap_release(mark);
     if (!m) {
-        direct_state = 2;
-        samd_hist_clear(&ac->hist);            /* a turn that failed leaves no half conversation behind */
+        ac->direct_state = 2;
+        samd_hist_pop(&ac->hist);              /* the question that failed comes back out; the turns before it stay */
         if (got < 0 && request_sent && (tls_last_error() == TLS_ERR_TIMEOUT || net_last_error() == NET_ERR_REPLY_TIMEOUT)) {
             kputs("sam: no answer in "); kdec(ASK_SECS); kputs("s ("); kputs(sv->host); kputs(")\n");
             return -2;                         /* she may still be answering: never ask twice */
         }
         kputs("samantha: "); kputs(sv->host);
-        if (got < 0 && tls_last_error() == TLS_ERR_ENTROPY) kputs(": hardware randomness unavailable\n");
+        if (raw && !found) kputs(": the name did not resolve\n");
+        else if (got < 0 && tls_last_error() == TLS_ERR_ENTROPY) kputs(": hardware randomness unavailable\n");
         else if (status && status != 200) { kputs(" said "); kdec((unsigned)status); kputs("\n"); }
         else kputs(" did not answer\n");
         return -1;
     }
     reply[m] = 0;
-    direct_state = 1;
+    ac->direct_state = 1;
     take_model(ASK_DEFAULT_MODEL, sizeof ASK_DEFAULT_MODEL - 1);
     samd_hist_add(&ac->hist, "assistant", reply, m);
     *ans = reply;
@@ -1316,7 +1326,7 @@ static void tui_paint(int full) {
     static char head[TUI_W + 8], rule[TUI_W + 8], think[TUI_W + 8];
     static const char *rows[96];
     unsigned R = (unsigned)con_rows_total(), w = tui_width(), body = tui_body(), total = tui_total(), ip = tui_relay();
-    const struct samd_service *sv = sam_service();   /* 15.2.0: the service she is asked through, when there is one */
+    const struct samd_service *sv = sam_first();   /* 15.2.0: the service, when she is asked through it first */
     char right[24]; unsigned rn = 0;
     if (sv) { for (const char *p = sv->host; *p && rn < 22; p++) right[rn++] = *p; }
     else if (ip) {
@@ -1702,7 +1712,9 @@ void sam_command(const char *q, unsigned n) {   /* cmd.c: `sam QUESTION` queues 
 }
 static void ask_relay_steps(const char *q, unsigned n) {   /* the whole exchange for one question, run from ask_relay */
     static char reply[REPLY_MAX + 1];
-    const struct samd_service *sv = sam_service();   /* 15.2.0: the service first; the relay only when there is none or it failed */
+    const struct samd_service *sv = sam_service();   /* 15.2.0: the service and the relay, one first, the other if it never answered */
+    int direct = sam_first() != 0;
+    if (card_svc_bad) kputs("samantha: JT/SAMANTHA.TXT is not well formed, not used\n");
     if (!sv && !tok_len()) { kputs("samantha: no token\n"); fallback(q, n); return; }
     if (!net_get_gateway()) {                  /* no DHCP lease, or no card at all */
 #ifdef PI_BUILD
@@ -1721,10 +1733,13 @@ static void ask_relay_steps(const char *q, unsigned n) {   /* the whole exchange
     for (unsigned step = 1; step <= AGENT_STEPS; step++) {
         char *ans;
         kputs("agent: step "); kdec(step); kputs("\n");
-        int got = sv ? direct_post(sv, prompt, plen, reply, &ans) : post(prompt, plen, reply, &ans);
-        if (got == -1 && step == 1 && sv && tok_len()) {   /* a dev card's relay, only when the service never answered */
+        int got = direct ? direct_post(sv, prompt, plen, reply, &ans) : post(prompt, plen, reply, &ans);
+        if (got == -1 && step == 1 && direct && tok_len()) {   /* a dev card's relay, only when the service never answered */
             kputs("samantha: trying the relay\n");
-            sv = 0; got = post(prompt, plen, reply, &ans);
+            direct = 0; ac->steps_total--; got = post(prompt, plen, reply, &ans);   /* still one step */
+        } else if (got == -1 && step == 1 && !direct && sv) {   /* the default service, only when the relay never answered */
+            kputs("samantha: trying "); kputs(sv->host); kputs("\n");
+            direct = 1; ac->steps_total--; got = direct_post(sv, prompt, plen, reply, &ans);
         }
         if (got == -1 && step == 1) fallback(q, n);   /* nobody answered the question: the local model does */
         if (got < 0) return;
