@@ -87,7 +87,6 @@ static void desk_compose(int x0, int y0, int x1, int y1) {
     if (fb_scan) fb = (unsigned *)(FB_RAM_BASE + FB_RAM_MAX);
     fb_mute++;
     wall_fill(x0, y0, x1 - x0, y1 - y0);
-    if (text_ok && y1 > (gui_dock_band_top() - 40) * s) tribute_paint();
     int con_top = !calc_front && !app_front, con_in = con_live && box_meets(x0, y0, x1, y1, win_lx, win_ly, win_lw, win_lh);   /* 7.5.5: the Console in front is drawn last */
     if (con_in && !con_top) { int cf = calc_front, af = app_front; calc_front = app_front = 0; pane_draw(); calc_front = cf; app_front = af; }
     if (calc_live && box_meets(x0, y0, x1, y1, calc_lx, calc_ly, calc_lw, calc_lh)) calc_paint();

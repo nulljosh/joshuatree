@@ -79,7 +79,8 @@ try:
         fails.append("Bricks was never launched as a ring-3 program (open=bric flag or ring3app.c broken)")
     if not wait_serial("bricks: ring-3 window ", 10):
         fails.append("the program did not report its window through write()")
-    time.sleep(0.5)
+    if not wait_serial("syscall: first frame on screen for ring-3 task", 10):   # 15.9.2: not a guessed 0.5 s
+        fails.append("the first frame never reached the screen")
     img = frame()
     if os.environ.get("JT_SHOT"): img.save(os.environ["JT_SHOT"])
     x0 = paddle_x(img)

@@ -12,10 +12,10 @@ In flight, branch `v17/next` in `../jt-btfix`: 15.9.1, the same for x86-64 (arch
 
 ## Next, in order
 
-1. Land 15.9.1. Then 17 on i386: the parked cores take app threads (per-core run queues, a spinlock around the scheduler), as the Pi's did in 8.11.0. 16.0.0 waits on Joshua: his YouTube pick, his yes on the relay-only features that go (roadmap step 7), and the board test with the Mac off.
-2. 16.0.0 is step 7: delete `tools/claude-relay/`, the relay fallbacks in `arch/arm64/ask.c` and `hear.h`, the i386 Claude app, and the 26 relay checks or their relay halves. It removes features, so it is the major itself, and 16's gate has a board half (`sam` with the Mac off). It waits for Joshua's board test and his YouTube pick (step 6: drop it, or a hosted fetch).
-3. Board-night queue: Blackcomb scroll lag, Wi-Fi frames over 2048 bytes, two LE devices at once. Feeds from the main loop once TLS can yield.
-4. Version 17 after that: x86-64 cores under UEFI (RSDP from the system table), then the Pi's drivers polled on core 1.
+1. Land 15.9.1, then 15.9.2 (first-frame line for the checks, the Picasso line gone, diagram and landing clips on the current desktop, today's board steps 49 to 53 in docs/TESTING.md).
+2. 16.0.0 is roadmap step 7: delete `tools/claude-relay/`, the relay fallbacks in `arch/arm64/ask.c` and `hear.h`, YouTube in Blackcomb, the i386 Claude app, and the 24 relay checks or their relay halves (2026-12-06: Joshua said "Decide", Claude picked drop YouTube and delete all relay-only features). It removes features, so it is the major itself: build it as one PR and merge it only after Joshua's TESTING.md step 49 (`sam` with the Mac off) passes. Nothing of it lands in a 15.x release. The landing's Samantha clip shows `sam make me an app`, a relay feature: refilm it on a timer or weather question in the same PR.
+3. 17 meanwhile: `smp test` on all three ports (the gate names it; no port has it yet), then the i386 and x86-64 cores take app threads (per-core run queues, a scheduler spinlock). x86-64 under UEFI: efi.c saves the RSDP into handoff.h, arch/x86_64/smp.c follows the XSDT.
+4. Board-night queue (TESTING.md 51 to 53): two LE devices at once, Blackcomb scroll lag, Wi-Fi frames over 2048 bytes.
 
 ## Restart prompt
 

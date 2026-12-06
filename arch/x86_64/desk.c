@@ -36,7 +36,6 @@ unsigned wall_px(int x, int y, int w, int h);
 #define INK 0x001C1C1Eu
 #define CON_FG 0x00202020u        /* arch/arm64/console.c */
 #define CON_BG 0x00FFFFFFu
-#define TRIBUTE_LINE "Great artists steal. Picasso"   /* arch/arm64/kmain.h: the quiet line above the dock */
 #define DOCK_BAND_LIFT 6          /* arch/arm64/kmain.h: the hover band's copy starts this far above band_top */
 
 static int sg(int v) { return v * (int)fb_h / 540; }   /* arch/arm64/main.c: a length on the 960x540 grid, at this screen's size */
@@ -134,13 +133,6 @@ static int dock_paint(void) {
     int drawn = 0;
     for (int slot = 0; slot < GUI_ICON_COUNT; slot++) drawn += dock_tile(slot);
     return drawn;
-}
-
-/* pointer.c's tribute_paint, on the flat wallpaper of the first paint */
-static void tribute(void) {
-    int W = (int)fb_w, band_y = gui_dock_band_top() * (int)window_scale();
-    int tw = text_width(2, TRIBUTE_LINE, sc(110));
-    if (text_ok) text_draw(2, TRIBUTE_LINE, (W - tw) / 2, band_y - sc(4), sc(110), 0x00F0F4F8, FB, fb_w, W, (int)fb_h);
 }
 
 /* The Console: fb_desktop's window (sc(500) x sc(350), sc(100) down, centred) in the shared frame with console_frame's
@@ -247,7 +239,6 @@ void desk_paint(int px, int py, int pointer) {
     int icons = dock_paint();
     console();
     input_row();
-    tribute();
     band_y = (gui_dock_band_top() - DOCK_BAND_LIFT) * s;
     band = kmalloc(((unsigned)H - (unsigned)band_y) * fb_w * 4);   /* outside any heap mark: kept for good */
     if (band) for (unsigned i = 0; i < ((unsigned)H - (unsigned)band_y) * fb_w; i++) band[i] = FB[(unsigned)band_y * fb_w + i];
