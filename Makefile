@@ -196,6 +196,18 @@ user/wc.o: user/wc.c user/jtsys.h
 user/wc.bin: user/wc.o user/libjt.a user/note.ld boot/memmap.ld
 	$(LD) -m elf_i386 -T user/note.ld --oformat binary -o $@ user/wc.o user/libjt.a
 
+user/cat.o: user/cat.c user/jtsys.h
+	$(CC) $(USER_CFLAGS) -c $< -o $@
+
+user/cat.bin: user/cat.o user/libjt.a user/note.ld boot/memmap.ld
+	$(LD) -m elf_i386 -T user/note.ld --oformat binary -o $@ user/cat.o user/libjt.a
+
+user/grep.o: user/grep.c user/jtsys.h
+	$(CC) $(USER_CFLAGS) -c $< -o $@
+
+user/grep.bin: user/grep.o user/libjt.a user/note.ld boot/memmap.ld
+	$(LD) -m elf_i386 -T user/note.ld --oformat binary -o $@ user/grep.o user/libjt.a
+
 # 1.7.7: Keyrate as a ring-3 program (kernel/ring3app.c launches it from
 # the dock). Same flags, same link script, same flat image as the others;
 # it also pulls in drivers/vgafont.h as plain data for its glyphs.
@@ -406,6 +418,12 @@ drivers/user_note.h: user/note.bin tools/gen/gen_user_bin.py
 
 drivers/user_wc.h: user/wc.bin tools/gen/gen_user_bin.py
 	python3 tools/gen/gen_user_bin.py user/wc.bin drivers/user_wc.h user_wc
+
+drivers/user_cat.h: user/cat.bin tools/gen/gen_user_bin.py
+	python3 tools/gen/gen_user_bin.py user/cat.bin drivers/user_cat.h user_cat
+
+drivers/user_grep.h: user/grep.bin tools/gen/gen_user_bin.py
+	python3 tools/gen/gen_user_bin.py user/grep.bin drivers/user_grep.h user_grep
 
 drivers/user_keyrate.h: user/keyrate.bin tools/gen/gen_user_bin.py
 	python3 tools/gen/gen_user_bin.py user/keyrate.bin drivers/user_keyrate.h user_keyrate
@@ -636,7 +654,7 @@ drivers/user_stocks.h: user/stocks.bin tools/gen/gen_user_bin.py
 drivers/user_activity.h: user/activity.bin tools/gen/gen_user_bin.py
 	python3 tools/gen/gen_user_bin.py user/activity.bin drivers/user_activity.h user_activity
 
-kernel/kmain.o: drivers/user_wc.h drivers/version.h   # 4.25.1: kmain.c holds the wc program and prints the version
+kernel/kmain.o: drivers/user_wc.h drivers/user_cat.h drivers/user_grep.h drivers/version.h   # 4.25.1: kmain.c holds the wc program and prints the version
 kernel/desktop.o: drivers/version.h
 kernel/progtest.o: drivers/user_hello.h drivers/user_note.h
 drivers/user_fbpoke.h: user/fbpoke.bin tools/gen/gen_user_bin.py

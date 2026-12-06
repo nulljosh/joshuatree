@@ -262,6 +262,7 @@ Each layer only leans on the ones above it on this page, so it reads top to bott
 | `arch/arm64/perf.c` | 15.4.0: `perf` (`cmd.c`) times boot to desktop, kmalloc and release, memcpy and a card read, the same rows as i386's `tools/bench.sh`; context switch waits for 17. Check: `arm64-perf-check.py`. |
 | `tools/checks/ring3seed-stale-check.py` | Boots twice on one FAT disk with the app's bytes changed between boots: the kernel replaces the stale copy, and leaves a matching one alone. |
 | `tools/checks/arm64-notify-check.py` | A card app posts a notice with `jt_notify`: it shows under the app's name, Focus holds it, and turning Focus off says how many were held. |
+| `tools/checks/user-catgrep-check.sh` | Boots the i386 kernel disk-less and runs ring-3 `cat` and `grep` on README.TXT: whole file back, only matching lines, exit codes 0, 1 and 2. |
 | `tools/checks/ping-check.py` | `ping 10.0.2.2` in the Pi Terminal gets real ICMP replies from QEMU's gateway, and an address nobody holds gets none. |
 | `arch/arm64/man.h` | The Terminal's `man NAME` pages, one per command, included once by `cmd.c`. |
 | `tools/checks/arm64-man-check.py` | Fails when a command in `help` or `cmd_run` has no page, then runs `man cat` and `man zzz` in headless QEMU. |
@@ -283,6 +284,8 @@ Each layer only leans on the ones above it on this page, so it reads top to bott
 | `tools/feature-clips.py` | The landing's Pi feature clips (13.20.0): boots the ARM kernel headless on QEMU virt with a USB keyboard and mouse, runs a short scripted use of Spaces, Mission Control, Spotlight or Launchpad, and records screendumps into `landing/clips/feature-*.mp4` plus a poster `.jpg`. `--cut FILMED START END NAME [SPEED]` trims a filmed boot into a clip (13.21.0). |
 | `tools/film/qemu-system-aarch64` | Films any ARM check that draws a desktop (13.21.0): first on PATH with JT_FILM_DIR set, it execs the real QEMU with a second QMP socket and a recorder process beside it that screendumps about 10 times a second into `boot-N.mp4`. The check runs unchanged; the update, Bluetooth and Samantha landing clips came from it. |
 | `landing/hero/samantha.webp`, `landing/hero/samantha-phone.webp`, `tools/checks/hero-poster-check.mjs` | The hero poster (2.11.1): real stills of Samantha's full-screen view, 1920x1080 for desktop and tablet and 860x1520 (430x760 at 2x) for phones, captured from the booted kernel's own canvas so lifting the poster on the first click shows the same picture, alive. `#hero-poster` in `landing/index.html` covers the stage; `landing/v86/embed.js` lifts it and takes the keyboard (the machine boots behind it from page load, with the `samantha` token on its command line unless `?desktop`). The check proves the poster is a real undistorted portrait by pixels, the default boot reaches her face, Esc closes her to the desktop, `?desktop` opts out, phone and tablet do not scroll sideways, and that it fails when the poster is removed. |
+| `user/cat.c` | Unix `cat`, copies a file or stdin to stdout. A libjt program installed as CAT.BIN at boot; `exec cat FILE` runs it (the text shell's own `cat` stays built in). |
+| `user/grep.c` | Fixed-string `grep TEXT [FILE]`: prints matching lines, exits 0 for a match, 1 for none, 2 on a usage or open error. Installed as GREP.BIN at boot, so `grep` works bare. |
 | `user/wc.c` | Unix `wc`, counts lines, words and bytes. The first program linked against libjt instead of raw syscalls; installed as WC.BIN at boot for the text shell. |
 | `user/brkpoke.c` | The `SYS_BRK` leak probe (1.9.27): grows 3 MB, touches every page, checks each came back zero, shrinks, then crashes on purpose so `tools/checks/ring3brk-check.py` can assert the PMM free count and brk live count return to baseline. Run by `kernel/ring3app.c` under the `brkpoke` boot flag. |
 | `user/fbpoke.c` | The program that must not work (1.7.8): runs after a window closed, hands `write` a kernel pointer and a pointer into the released framebuffer (both must be `-EFAULT`), then stores into it and must page-fault. Run by `kernel/ring3app.c` under the `fbpoke` boot flag. |
@@ -1734,7 +1737,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 - `JT_KEEP_TMP=1` keeps it for debugging.
 - `tools/checks/tmp-paths-check.py` fails any new fixed `/tmp/jt-*` path.
 
-### The suite (424 checks)
+### The suite (425 checks)
 
 | What it proves | File | Mode |
 |---|---|---|
@@ -2083,6 +2086,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 | App threads on four cores (8.11.0): on QEMU virt with -smp 4 three threads of a card app add to a shared count under a jt_mutex, the total is exact, the app ran on a core above 0 and `cores` counts app slices on cores 1 to 3; built with SMP_APPS_OFF the same app stays on core 0 (skips where the tools are missing) | `tools/checks/arm64-smp-threads-check.py` | once |
 | Threads (8.1.0): a card app's two threads add to a shared count under a jt_mutex and the total is exact, a count with no lock comes out short, the threads took turns in 10 ms slices, a thread outside the app's code or on a crooked stack is refused, and the same app with the lock taken out comes out short (skips where the tools are missing) | `tools/checks/arm64-threads-check.py` | once |
 | Four cores (8.2.0): on QEMU virt with -smp 4 cores 1 to 3 come up through PSCI, each with its own MPIDR, and `cores` in the Terminal shows each one's wake-up count climbing; with one CPU the boot says they are not there and carries on; the Pi image on raspi4b brings all three up through the spin table (skips where the tools are missing) | `tools/checks/arm64-smp-check.py` | once |
+| Ring-3 cat and grep (15.10.0): exec cat README.TXT copies the whole file, grep live README.TXT prints only the matching line and exits 0, no match exits 1, a missing file says so and exits 2 | `tools/checks/user-catgrep-check.sh` | once |
 | i386 cores (15.9.0): with -smp 4 kernel/smp.c wakes cores 1 to 3 from the MADT through INIT and Startup IPIs, each says up once and the boot goes on; with -smp 1 it says 1 core | `tools/checks/i386-smp-check.py` | once |
 | x86-64 cores (15.9.1): with -smp 4 arch/x86_64/smp.c wakes cores 1 to 3 into long mode through INIT and Startup IPIs, each says up once and ring 3 still runs; with -smp 1 it says 1 core | `tools/checks/x86_64-smp-check.py` | once |
 | Pipes (8.3.0): `userrun gen` piped into `userrun wc` in the Terminal carries 600 lines, more than the 4 KiB pipe, into wc in order (count and checksum match), both exit 0; `userrun gen` piped into `userrun head` ends with gen getting -EPIPE and exiting 32 (skips where the tools are missing) | `tools/checks/arm64-pipe-check.py` | once |
