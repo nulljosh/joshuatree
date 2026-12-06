@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """ARM64 tree menu (the mark and "Joshua Tree" at the left of the menu bar): About, Sleep, Restart, Shut Down, Log Out.
 
-Part 1, QEMU virt with ramfb, a USB keyboard and mouse behind a hub, virtio-net and a slow fake relay. Through QMP it:
+Part 1, QEMU virt with ramfb, a USB keyboard and mouse behind a hub, virtio-net and a slow stand-in for Turing (turing_stub.py, v16: no relay). Through QMP it:
   - clicks the tree: the cream card opens under the bar (pixels), five rows hold text, row 0 is accent;
   - Down moves the accent to row 1; Esc puts the desktop back pixel for pixel; F10 and Ctrl+Option+T open it again;
     a click outside dismisses it; a click on the mark while it is open closes it; Sleep says the virt build has no display power;
@@ -10,7 +10,7 @@ Part 1, QEMU virt with ramfb, a USB keyboard and mouse behind a hub, virtio-net 
   - Restart by a mouse click and Shut Down by Up/Down/Enter reach the same Enter-confirms prompt as the chords, Esc cancels;
     Enter on a confirmed Restart reaches power_apply (the virt build has no watchdog and says so);
   - Log Out with a Terminal and a Calculator open closes both and leaves the bare wallpaper;
-  - mid-question (`sam` waiting on the relay) Restart and Shut Down refuse politely and arm nothing; after the answer they ask.
+  - mid-question (`sam` waiting on the service) Restart and Shut Down refuse politely and arm nothing; after the answer they ask.
 Part 2, QEMU raspi4b (no USB; the TREEMENU_SELFTEST builds click the tree and press the keys through the board's own input
 path): Restart reboots the model (the banner prints twice), Shut Down halts it (QEMU exits 0), and Sleep blanks the screen
 (its Enter's own release does not cancel it) and a key wakes it (11.0.0).
@@ -21,7 +21,7 @@ import http.server, json, os, shutil, socket, subprocess, sys, threading, time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from scratch import scratch_dir
-from freeport import free_port
+from turing_stub import serve
 
 root = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 arch = os.path.join(root, "arch/arm64")
@@ -45,25 +45,18 @@ WALL = (0x3B, 0x6E, 0xA5)   # the graphite grey wallpaper, the default since 3.9
 wx, wy, ww, wh = (W - 500) // 2, 100, 500, 350   # the Console's and the Terminal's frame
 
 tmp = scratch_dir("arm64-treemenu")
-TOKEN = "arm-treemenu-check-token-0123456789"
-token_file = tmp + "/token"
-with open(token_file, "w") as f: f.write(TOKEN + "\n")
-os.chmod(token_file, 0o600)
 
-# a relay that sits on every question until released: the Terminal is then busy with a `sam` request
+# a service that sits on every question until released: the Terminal is then busy with a `sam` request
 release = threading.Event()
-class Relay(http.server.BaseHTTPRequestHandler):
+class Service(http.server.BaseHTTPRequestHandler):   # Turing's /api/chat, Ollama's shape
     def do_POST(self):
         self.rfile.read(int(self.headers.get("Content-Length", "0")))
         release.wait(60)
-        body = b"S 12345678-1234-1234-1234-123456789abc\nAll done."
-        self.send_response(200); self.send_header("Content-Type", "text/plain"); self.send_header("Content-Length", str(len(body)))
-        self.send_header("Connection", "close"); self.end_headers(); self.wfile.write(body)
+        body = json.dumps({"model": "samantha", "message": {"role": "assistant", "content": "All done."}, "done": True}).encode()
+        self.send_response(200); self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(body)))
+        self.end_headers(); self.wfile.write(body)
     def log_message(self, *a): pass
-class Quiet(http.server.ThreadingHTTPServer):
-    daemon_threads = True
-relay = Quiet(("127.0.0.1", free_port()), Relay)
-threading.Thread(target=relay.serve_forever, daemon=True).start()
+hport, ca = serve(tmp, Service)
 
 def build(*targets, env=None):
     r = subprocess.run(["make", "-C", arch, *targets], env=env, capture_output=True, text=True, timeout=600)
@@ -72,9 +65,9 @@ def build(*targets, env=None):
 q = None
 try:
     subprocess.run(["make", "-C", arch, "clean"], capture_output=True)
-    env = dict({k: v for k, v in os.environ.items() if not k.startswith("CLAUDE_RELAY")}, CLAUDE_RELAY_HOST="10.0.2.2",
-               CLAUDE_RELAY_PORT=str(relay.server_address[1]), CLAUDE_RELAY_TOKEN_FILE=token_file)
-    build(env=env)
+    env = dict({k: v for k, v in os.environ.items() if not k.startswith(("CLAUDE_RELAY", "SAM_HOSTED"))},
+               SAM_HOSTED_HOST="10.0.2.2", SAM_HOSTED_PORT=str(hport), CLAUDE_RELAY_TOKEN_FILE=tmp + "/no-token")
+    build("kernel8.elf", "TLS_TA=" + ca, env=env)
     log, sock = tmp + "/uart", tmp + "/qmp"
     q = subprocess.Popen(["qemu-system-aarch64", "-machine", "virt", "-cpu", "cortex-a72", "-m", "256",
                           "-global", "virtio-mmio.force-legacy=false", "-netdev", "user,id=n", "-device", "virtio-net-device,netdev=n",
@@ -257,7 +250,6 @@ except SystemExit:
 finally:
     release.set()
     if q: q.kill(); q.wait()
-    relay.shutdown()
     subprocess.run(["make", "-C", arch, "clean"], capture_output=True)
 
 # Part 2: the Pi model, real watchdog

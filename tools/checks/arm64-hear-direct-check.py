@@ -13,6 +13,8 @@ Skips (exit 0) when clang, ld.lld, openssl or qemu-system-aarch64 is missing.
 Usage: tools/checks/arm64-hear-direct-check.py   (from the repo root)
 """
 import http.server, json, math, os, shutil, socket, ssl, subprocess, sys, tempfile, threading, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from turing_stub import serve
 
 root = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 arch = os.path.join(root, "arch/arm64")
@@ -24,14 +26,6 @@ def check(what, ok, detail=""):
     if not ok: fails.append(what)
 
 tmp = tempfile.mkdtemp(prefix="jt-hear-direct-")
-def sh(*a): subprocess.run(a, cwd=tmp, check=True, capture_output=True)
-sh("openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "365", "-subj", "/CN=hear check CA",
-   "-addext", "basicConstraints=critical,CA:TRUE", "-addext", "keyUsage=critical,keyCertSign,cRLSign", "-keyout", "ca.key", "-out", "ca.pem")
-open(tmp + "/server.ext", "w").write("basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\n"
-                                     "extendedKeyUsage=serverAuth\nsubjectAltName=DNS:10.0.2.2,IP:10.0.2.2\n")
-sh("openssl", "req", "-new", "-newkey", "rsa:2048", "-nodes", "-subj", "/CN=10.0.2.2", "-keyout", "s.key", "-out", "s.csr")
-sh("openssl", "x509", "-req", "-in", "s.csr", "-CA", "ca.pem", "-CAkey", "ca.key", "-CAcreateserial", "-days", "30",
-   "-sha256", "-extfile", "server.ext", "-out", "s.pem")
 
 seen, mode, chat = [], {"stt": 200, "speak": 200}, []
 class Service(http.server.BaseHTTPRequestHandler):   # Turing: /api/stt (raw PCM in, words out) and /api/chat
@@ -50,10 +44,7 @@ class Service(http.server.BaseHTTPRequestHandler):   # Turing: /api/stt (raw PCM
         self.send_response(st); self.send_header("Content-Type", typ); self.send_header("Content-Length", str(len(out)))
         self.end_headers(); self.wfile.write(out)
     def log_message(self, *a): pass
-srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Service)
-ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); ctx.load_cert_chain(tmp + "/s.pem", tmp + "/s.key")
-srv.socket = ctx.wrap_socket(srv.socket, server_side=True)
-threading.Thread(target=srv.serve_forever, daemon=True).start()
+hport, ca = serve(tmp, Service)
 
 relay_calls, relay_heard, spoke = [], [], []
 TOKEN = "hear-direct-check-token-0123456789"
@@ -85,9 +76,9 @@ open(tmp + "/token", "w").write(TOKEN)
 
 subprocess.run(["make", "-C", arch, "clean"], capture_output=True)   # make does not see the flags change
 env = dict({k: v for k, v in os.environ.items() if not k.startswith(("CLAUDE_RELAY", "SAM_HOSTED", "JT_WIFI"))},
-           SAM_HOSTED_HOST="10.0.2.2", SAM_HOSTED_PORT=str(srv.server_address[1]),
+           SAM_HOSTED_HOST="10.0.2.2", SAM_HOSTED_PORT=str(hport),
            CLAUDE_RELAY_HOST="10.0.2.2", CLAUDE_RELAY_PORT=str(port), CLAUDE_RELAY_TOKEN_FILE=tmp + "/token")
-r = subprocess.run(["make", "-C", arch, "heartest", "TLS_TA=" + tmp + "/ca.pem"], env=env, capture_output=True, text=True, timeout=600)
+r = subprocess.run(["make", "-C", arch, "heartest", "TLS_TA=" + ca], env=env, capture_output=True, text=True, timeout=600)
 if r.returncode: print("FAIL: `make heartest` does not build:\n" + r.stdout[-1500:] + r.stderr[-1500:]); sys.exit(1)
 
 log, sock = tmp + "/uart", tmp + "/qmp"
@@ -154,7 +145,7 @@ try:
           "voice: 10.0.2.2 said 429" in out and [c for c in relay_calls if c[0] == "/api/tts"], (relay_calls, out[-300:]))
 finally:
     q.kill(); q.wait()
-    for x in servers + [srv]: x.shutdown()
+    for x in servers: x.shutdown()
     subprocess.run(["make", "-C", arch, "clean"], capture_output=True)   # no hosted-service objects left for the next build
 if fails: print("FAIL: " + ", ".join(fails)); sys.exit(1)
 print("PASS: voice mode hears and [[say]] speaks through the service over the Pi's own HTTPS (no relay), and each falls back to the relay when the service refuses")
