@@ -13,6 +13,10 @@ user/note.bin
 drivers/user_note.h
 user/wc.bin
 drivers/user_wc.h
+user/cat.bin
+drivers/user_cat.h
+user/grep.bin
+drivers/user_grep.h
 user/keyrate.bin
 drivers/user_keyrate.h
 user/toroid.bin
