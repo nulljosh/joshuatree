@@ -7,7 +7,7 @@ kernel with `update install` and still join Wi-Fi and reach the Mac's relay.
   RELAYKEY.TXT  the relay token from CLAUDE_RELAY_TOKEN_FILE (default ~/.claude-relay-token), one line
   RELAYTA.BIN   the relay CA from JT_RELAY_CA (default ~/.config/joshuatree/relay-tls/ca.pem) as one trust anchor
   WIFI.TXT      ssid= and pmk= in hex from WIFI_CONF (default ~/.config/joshuatree/wifi.conf), as wifi.c's net_load reads
-  SAMANTHA.TXT  14.1: where the Pi asks Samantha itself, no Mac (arch/arm64/samdirect.h), from SAM_SERVICE_FILE (default
+  SAMANTHA.TXT  15.2.0: where the Pi asks Samantha itself, no Mac (arch/arm64/samdirect.h), from SAM_SERVICE_FILE (default
                 ~/.config/joshuatree/samantha.txt): url=https://HOST[:PORT][/PATH] and an optional token= of 16 to 127
                 printable characters. With no file the Pi asks turing.jaybulb.com/api/chat, which needs no token.
 A file whose source is missing is left out, and the line says so. Never prints a key, a token or a passphrase.

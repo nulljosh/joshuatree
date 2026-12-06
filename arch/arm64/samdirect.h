@@ -1,4 +1,4 @@
-/* 14.1: Samantha straight from the Pi, no Mac relay (ask.c direct_post). The Pi posts the conversation to the AI
+/* 15.2.0: Samantha straight from the Pi, no Mac relay (ask.c direct_post). The Pi posts the conversation to the AI
    service itself over its own HTTPS (tls.c), in the chat shape both of Turing's servers take:
      {"model":"samantha","stream":false,"messages":[{"role":"system","content":...},{"role":"user","content":...},...]}
    Turing's hosted Worker (turing.jaybulb.com /api/chat) answers in Ollama's shape, {"message":{"content":...}}; Turing's

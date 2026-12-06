@@ -50,7 +50,7 @@ int sudo_may_write(void);   /* sudo.c: no accounts, or the signed-in user is an 
 #include "cardkeys.h"
 #include "samdirect.h"
 static char card_tok[64]; static unsigned card_tok_n; static int card_keys_read, card_wifi;
-static struct samd_service card_svc; static int card_svc_ok;   /* 14.1: JT/SAMANTHA.TXT, where `sam` asks (samdirect.h) */
+static struct samd_service card_svc; static int card_svc_ok;   /* 15.2.0: JT/SAMANTHA.TXT, where `sam` asks (samdirect.h) */
 static void tok_load(void) {
     if (card_keys_read || !sd_ready()) return;
     card_keys_read = 1;
@@ -116,7 +116,7 @@ struct ask_context {
     char line[ASK_MAX + 1], question[ASK_MAX + 1], session[37], last_name[MODEL_MAX + 1];
     unsigned len, qlen, steps_total;
     int pending, model_i, effort_i, relay_state;
-    struct samd_hist hist;   /* 14.1: the conversation with the service, which keeps none (samdirect.h) */
+    struct samd_hist hist;   /* 15.2.0: the conversation with the service, which keeps none (samdirect.h) */
 };
 static struct ask_context contexts[2] = {{.effort_i = 1}, {.effort_i = 1}};
 static struct ask_context *ac = &contexts[0];
@@ -538,7 +538,7 @@ static int slash(const char *q, unsigned n) {
     } else if (word_is(w, wn, "status")) {
         kputs("status: model "); kputs(models[ac->model_i]); kputs(", effort "); kputs(efforts[ac->effort_i]); kputs("\n");
         kputs("status: last answer "); kputs(ac->last_name[0] ? ac->last_name : ASK_DEFAULT_MODEL); kputs("\n");
-        { const struct samd_service *sv = sam_service();   /* 14.1: where `sam` asks first */
+        { const struct samd_service *sv = sam_service();   /* 15.2.0: where `sam` asks first */
           kputs("status: service "); kputs(sv ? sv->host : "none");
           if (sv) kputs(!net_get_gateway() ? ", no network" : direct_state == 1 ? ", answered last time" : direct_state == 2 ? ", did not answer last time" : ", not tried yet");
           kputs("\n"); }
@@ -1316,7 +1316,7 @@ static void tui_paint(int full) {
     static char head[TUI_W + 8], rule[TUI_W + 8], think[TUI_W + 8];
     static const char *rows[96];
     unsigned R = (unsigned)con_rows_total(), w = tui_width(), body = tui_body(), total = tui_total(), ip = tui_relay();
-    const struct samd_service *sv = sam_service();   /* 14.1: the service she is asked through, when there is one */
+    const struct samd_service *sv = sam_service();   /* 15.2.0: the service she is asked through, when there is one */
     char right[24]; unsigned rn = 0;
     if (sv) { for (const char *p = sv->host; *p && rn < 22; p++) right[rn++] = *p; }
     else if (ip) {
@@ -1702,7 +1702,7 @@ void sam_command(const char *q, unsigned n) {   /* cmd.c: `sam QUESTION` queues 
 }
 static void ask_relay_steps(const char *q, unsigned n) {   /* the whole exchange for one question, run from ask_relay */
     static char reply[REPLY_MAX + 1];
-    const struct samd_service *sv = sam_service();   /* 14.1: the service first; the relay only when there is none or it failed */
+    const struct samd_service *sv = sam_service();   /* 15.2.0: the service first; the relay only when there is none or it failed */
     if (!sv && !tok_len()) { kputs("samantha: no token\n"); fallback(q, n); return; }
     if (!net_get_gateway()) {                  /* no DHCP lease, or no card at all */
 #ifdef PI_BUILD
