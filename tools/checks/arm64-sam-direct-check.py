@@ -25,6 +25,7 @@ Usage: tools/checks/arm64-sam-direct-check.py   (from the repo root)
 import http.server, json, os, re, shutil, socket, ssl, subprocess, sys, tempfile, threading, time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from turing_stub import serve
 
 root = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 arch = os.path.join(root, "arch/arm64")
@@ -38,14 +39,6 @@ def check(name, ok, detail=""):
     return ok
 
 tmp = tempfile.mkdtemp(prefix="jt-arm-direct-")
-def sh(*args): subprocess.run(args, cwd=tmp, check=True, capture_output=True)
-sh("openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "365", "-subj", "/CN=direct check CA",
-   "-addext", "basicConstraints=critical,CA:TRUE", "-addext", "keyUsage=critical,keyCertSign,cRLSign", "-keyout", "ca.key", "-out", "ca.pem")
-open(tmp + "/server.ext", "w").write("basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\n"
-                                     "extendedKeyUsage=serverAuth\nsubjectAltName=DNS:10.0.2.2,IP:10.0.2.2\n")
-sh("openssl", "req", "-new", "-newkey", "rsa:2048", "-nodes", "-subj", "/CN=10.0.2.2", "-keyout", "s.key", "-out", "s.csr")
-sh("openssl", "x509", "-req", "-in", "s.csr", "-CA", "ca.pem", "-CAkey", "ca.key", "-CAcreateserial", "-days", "30",
-   "-sha256", "-extfile", "server.ext", "-out", "s.pem")
 
 # ---- the service stub: Turing's two chat shapes, scripted answers, every request kept ----
 seen, script, mode, conns = [], [], {"status": 200}, [0]
@@ -65,11 +58,7 @@ class Service(http.server.BaseHTTPRequestHandler):
         self.send_response(mode["status"]); self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(out)))
         self.end_headers(); self.wfile.write(out)
     def log_message(self, *a): pass
-srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Service)
-ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); ctx.load_cert_chain(tmp + "/s.pem", tmp + "/s.key")
-srv.socket = ctx.wrap_socket(srv.socket, server_side=True)
-threading.Thread(target=srv.serve_forever, daemon=True).start()
-hport = srv.server_address[1]
+hport, ca = serve(tmp, Service)
 
 # ---- the fake relay: the old path, counted ----
 RELAY_TOKEN = "arm-direct-check-relay-token-0123456789"
@@ -92,7 +81,7 @@ def build(service, relay_token):
     if relay_token: env.update(CLAUDE_RELAY_HOST="10.0.2.2", CLAUDE_RELAY_PORT=str(relay.server_address[1]), CLAUDE_RELAY_TOKEN_FILE=token_file)
     else: env.update(CLAUDE_RELAY_TOKEN_FILE=tmp + "/no-such-token")
     subprocess.run(["make", "-C", arch, "clean"], capture_output=True)
-    r = subprocess.run(["make", "-C", arch, "kernel8.elf", "TLS_TA=" + tmp + "/ca.pem"], env=env, capture_output=True, text=True, timeout=600)
+    r = subprocess.run(["make", "-C", arch, "kernel8.elf", "TLS_TA=" + ca], env=env, capture_output=True, text=True, timeout=600)
     if r.returncode: print("FAIL: arch/arm64 does not build:\n" + r.stdout[-2000:] + r.stderr[-2000:]); sys.exit(1)
 
 class Boot:
@@ -246,7 +235,7 @@ try:
                   and "http://10.0.2.2" not in out, out[m:][-300:])
         finally: b.close()
 finally:
-    srv.shutdown(); relay.shutdown()
+    relay.shutdown()
     subprocess.run(["make", "-C", arch, "clean"], capture_output=True)
     shutil.rmtree(tmp, ignore_errors=True)
 for m in fails: print("FAIL: " + m)

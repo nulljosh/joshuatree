@@ -13,6 +13,7 @@ Usage: tools/checks/arm64-spotify-direct-check.py   (from the repo root)
 """
 import http.server, json, os, shutil, socket, ssl, subprocess, sys, tempfile, threading, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from turing_stub import serve
 
 root = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 arch = os.path.join(root, "arch/arm64")
@@ -25,14 +26,6 @@ def check(what, ok, detail=""):
     if not ok: fails.append(what)
 
 tmp = tempfile.mkdtemp(prefix="jt-spotify-direct-")
-def sh(*a): subprocess.run(a, cwd=tmp, check=True, capture_output=True)
-sh("openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "365", "-subj", "/CN=spotify check CA",
-   "-addext", "basicConstraints=critical,CA:TRUE", "-addext", "keyUsage=critical,keyCertSign,cRLSign", "-keyout", "ca.key", "-out", "ca.pem")
-open(tmp + "/server.ext", "w").write("basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\n"
-                                     "extendedKeyUsage=serverAuth\nsubjectAltName=DNS:10.0.2.2,IP:10.0.2.2\n")
-sh("openssl", "req", "-new", "-newkey", "rsa:2048", "-nodes", "-subj", "/CN=10.0.2.2", "-keyout", "s.key", "-out", "s.csr")
-sh("openssl", "x509", "-req", "-in", "s.csr", "-CA", "ca.pem", "-CAkey", "ca.key", "-CAcreateserial", "-days", "30",
-   "-sha256", "-extfile", "server.ext", "-out", "s.pem")
 
 CID, R1, R2 = "0123456789abcdef0123456789abcdef", "refresh-one-AQDx7f3k9", "refresh-two-BQEy8g4m0"
 seen = []
@@ -46,10 +39,7 @@ class Service(http.server.BaseHTTPRequestHandler):
         if len(seen) == 1: self.send_header("X-Spotify-Refresh", R2)
         self.end_headers(); self.wfile.write(out)
     def log_message(self, *a): pass
-srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Service)
-ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); ctx.load_cert_chain(tmp + "/s.pem", tmp + "/s.key")
-srv.socket = ctx.wrap_socket(srv.socket, server_side=True)
-threading.Thread(target=srv.serve_forever, daemon=True).start()
+hport, ca = serve(tmp, Service)
 
 card = tmp + "/card.img"; build_card(card, False)
 open(tmp + "/SPOTIFY.TXT", "w").write("client_id=%s\nrefresh=%s\n" % (CID, R1))
@@ -59,8 +49,8 @@ for a in (["mmd", "::JT"], ["mcopy", tmp + "/SPOTIFY.TXT", "::JT/SPOTIFY.TXT"]):
 
 subprocess.run(["make", "-C", arch, "clean"], capture_output=True)   # make does not see the flags change
 env = dict({k: v for k, v in os.environ.items() if not k.startswith(("CLAUDE_RELAY", "SAM_HOSTED", "JT_WIFI"))},
-           SAM_HOSTED_HOST="10.0.2.2", SAM_HOSTED_PORT=str(srv.server_address[1]), CLAUDE_RELAY_TOKEN_FILE=tmp + "/no-such-token")
-r = subprocess.run(["make", "-C", arch, "kernel8.elf", "TLS_TA=" + tmp + "/ca.pem"], env=env, capture_output=True, text=True, timeout=600)
+           SAM_HOSTED_HOST="10.0.2.2", SAM_HOSTED_PORT=str(hport), CLAUDE_RELAY_TOKEN_FILE=tmp + "/no-such-token")
+r = subprocess.run(["make", "-C", arch, "kernel8.elf", "TLS_TA=" + ca], env=env, capture_output=True, text=True, timeout=600)
 if r.returncode: print("FAIL: arch/arm64 does not build:\n" + r.stdout[-1500:] + r.stderr[-1500:]); sys.exit(1)
 log, sock = tmp + "/uart", tmp + "/qmp"
 q = subprocess.Popen(["qemu-system-aarch64", "-machine", "virt", "-cpu", "cortex-a72", "-m", "256", "-global", "virtio-mmio.force-legacy=false",
@@ -106,7 +96,7 @@ try:
     check("the next command carries the saved token", len(seen) >= 2 and seen[1][1].get("cmd") == "prev" and seen[1][1].get("refresh_token") == R2, seen)
     check("neither token reaches the UART", R1 not in uart() and R2 not in uart())
 finally:
-    q.kill(); q.wait(); srv.shutdown()
+    q.kill(); q.wait()
     subprocess.run(["make", "-C", arch, "clean"], capture_output=True)   # no hosted-service objects left for the next build
 if fails: print("FAIL: " + ", ".join(fails)); sys.exit(1)
 print("PASS: Spotify in Blackcomb goes through the service with the card's login, saves a rotated token and uses it next, and never prints either")

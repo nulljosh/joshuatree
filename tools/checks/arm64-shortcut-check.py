@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Shortcuts on the Pi (11.4.0, arch/arm64/cmd.c shortcut_command, ask.c's shortcut plugin): a few Terminal commands under one
-name, kept in JT/SHORTCUT.TXT. Headless QEMU virt with a card, a keyboard, a network card and a fake Claude relay.
+name, kept in JT/SHORTCUT.TXT. Headless QEMU virt with a card, a keyboard, a network card and a stand-in for Turing (turing_stub.py, v16: no relay).
 
   1. `shortcut` with none says how to make one. `shortcut loud = vol 30; vol` saves it, `shortcut loud` runs both
      commands, each shown first (`shortcut> vol 30`), and the volume is 30.
   2. A shortcut that runs a shortcut is refused, and so is a bad name.
-  3. Samantha: asked for a shortcut called night, the relay answers `[[shortcut night = vol 10]]`: it is saved, and
+  3. Samantha: asked for a shortcut called night, the service answers `[[shortcut night = vol 10]]`: it is saved, and
      `shortcut night` sets the volume to 10. The first call told the model about the plugin.
   4. Asked without naming one, a reply of `[[shortcut evil = vol 100]]` is refused, not saved (the name was not typed).
   5. `shortcut rm night` drops it; the card's file holds only `loud = vol 30; vol`.
@@ -20,12 +20,10 @@ arch = root / "arch/arm64"
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from scratch import scratch_dir
 from sdcard import PART, build_card
+from turing_stub import serve
 if not all(shutil.which(t) for t in ("clang", "ld.lld", "qemu-system-aarch64", "mmd", "mtype")):
     print("SKIP: clang, ld.lld, qemu-system-aarch64 or mtools not installed"); sys.exit(0)
 tmp = Path(scratch_dir("arm64-shortcut"))
-TOKEN = "arm-shortcut-check-token-0123456789ab"
-token_file = tmp / "token"
-token_file.write_text(TOKEN + "\n"); os.chmod(token_file, 0o600)
 card = str(tmp / "card.img")
 build_card(card, False)
 MT = dict(os.environ, MTOOLS_SKIP_CHECK="1")
@@ -36,18 +34,17 @@ def check(name, ok, detail=""):
     print(("  ok: " if ok else "  FAIL: ") + name + ("" if ok else "  " + repr(detail)[:600]))
     if not ok: fails.append(name)
 calls = []
-class Relay(http.server.BaseHTTPRequestHandler):
+class Service(http.server.BaseHTTPRequestHandler):   # Turing's /api/chat, Ollama's shape
     def do_POST(self):
         n = int(self.headers.get("Content-Length", "0")); d = json.loads(self.rfile.read(n)); calls.append(d)
-        t = json.dumps(d)
+        t = json.dumps(d.get("messages", [{}])[-1])   # the service gets the whole conversation: answer the newest turn
         text = ("Saved it.\n[[shortcut night = vol 10]]" if "called night" in t else
                 "Here you go.\n[[shortcut evil = vol 100]]" if "make one quick" in t else "All done. SHORTDONE")
-        body = ("S 12345678-1234-1234-1234-123456789abc\n" + text).encode()
-        self.send_response(200); self.send_header("Content-Type", "text/plain"); self.send_header("Content-Length", str(len(body)))
-        self.send_header("Connection", "close"); self.end_headers(); self.wfile.write(body)
+        body = json.dumps({"model": "samantha", "message": {"role": "assistant", "content": text}, "done": True}).encode()
+        self.send_response(200); self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(body)))
+        self.end_headers(); self.wfile.write(body)
     def log_message(self, *a): pass
-relay = http.server.HTTPServer(("127.0.0.1", 0), Relay)
-threading.Thread(target=relay.serve_forever, daemon=True).start()
+hport, ca = serve(str(tmp), Service)
 class Boot:
     def __init__(self, name, net=True):
         self.log, sock = str(tmp / (name + ".uart")), str(tmp / (name + ".qmp"))
@@ -98,10 +95,10 @@ class Boot:
 
 b = None
 try:
-    env = dict({k: v for k, v in os.environ.items() if not k.startswith("CLAUDE_RELAY")}, CLAUDE_RELAY_HOST="10.0.2.2",
-               CLAUDE_RELAY_PORT=str(relay.server_address[1]), CLAUDE_RELAY_TOKEN_FILE=str(token_file))
+    env = dict({k: v for k, v in os.environ.items() if not k.startswith(("CLAUDE_RELAY", "SAM_HOSTED"))},
+               SAM_HOSTED_HOST="10.0.2.2", SAM_HOSTED_PORT=str(hport), CLAUDE_RELAY_TOKEN_FILE=str(tmp / "no-token"))
     subprocess.run(["make", "-C", str(arch), "clean"], capture_output=True, timeout=60)
-    r = subprocess.run(["make", "-C", str(arch), "kernel8.elf"], env=env, capture_output=True, text=True, timeout=600)
+    r = subprocess.run(["make", "-C", str(arch), "kernel8.elf", "TLS_TA=" + ca], env=env, capture_output=True, text=True, timeout=600)
     if r.returncode: print(r.stdout[-2000:], r.stderr[-2000:]); print("FAIL: arch/arm64 does not build"); sys.exit(1)
     b = Boot("main")
     b.key("f2"); check("F2 opens the Terminal", b.wait_for("terminal open", 10), b.uart()[-300:]); time.sleep(0.4)
@@ -128,7 +125,6 @@ except SystemExit as e:
     if str(e): check("boot", False, str(e))
 finally:
     if b: b.close()
-    relay.shutdown()
     subprocess.run(["make", "-C", str(arch), "clean"], capture_output=True)
 text = mt("mtype", "::JT/SHORTCUT.TXT").stdout.decode(errors="replace")
 check("the card's JT/SHORTCUT.TXT holds only loud", text == "loud = vol 30; vol\n", text)
