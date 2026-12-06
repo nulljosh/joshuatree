@@ -26,15 +26,15 @@ HOST = r'''
 #include <string.h>
 #define HEAT_HOST_TEST
 volatile unsigned mbox[36];
-static unsigned deny_now, deny_max, deny_clk, calls, arm_hz = 600000000u;
+static unsigned deny_now, deny_max, deny_clk, calls, arm_hz = 600000000u, throttle_hz;
 int mbox_call(void) {
     calls++;
     unsigned tag = mbox[2];
-    if ((tag & 0xffff0fffu) == 0x00030002u || tag == 0x00030004u) {   /* 15.1.2: the ARM clock (id 3): get, max, set */
+    if ((tag & 0xffff0fffu) == 0x00030002u || tag == 0x00030004u || tag == 0x00030047u) {   /* 15.1.2: the ARM clock (id 3): get, max, set */
         mbox[4] = deny_clk ? 12 : 0x80000000u | 8;
         if (mbox[5] != 3) { mbox[6] = 0; return 1; }
         if (tag == 0x00038002u) arm_hz = mbox[6] <= 1800000000u ? mbox[6] : arm_hz;
-        mbox[6] = tag == 0x00030004u ? 1800000000u : arm_hz;
+        mbox[6] = tag == 0x00030004u ? 1800000000u : tag == 0x00030047u && throttle_hz ? throttle_hz : arm_hz;   /* 15.3.1: measured */
         return 1;
     }
     unsigned deny = tag == 0x00030006u ? deny_now : deny_max;
@@ -47,6 +47,7 @@ int main(void) {
     assert(!strcmp(heat_line(), "temp: 52.1 C, the chip slows down at 85.0 C, cpu 600 MHz\n"));   /* the firmware's idle clock */
     assert(heat_full_speed() == 1800 && arm_hz == 1800000000u);   /* 15.1.2: asked for the maximum, and set */
     assert(!strcmp(heat_line(), "temp: 52.1 C, the chip slows down at 85.0 C, cpu 1800 MHz\n"));
+    throttle_hz = 600000000u; assert(!strcmp(heat_line(), "temp: 52.1 C, the chip slows down at 85.0 C, cpu 600 MHz\n")); throttle_hz = 0;   /* 15.3.1: hot: the real speed */
     deny_clk = 1; arm_hz = 600000000u; assert(heat_full_speed() == 0 && arm_hz == 600000000u);   /* refused: nothing set */
     assert(!strcmp(heat_line(), "temp: 52.1 C, the chip slows down at 85.0 C\n")); deny_clk = 0;
     deny_max = 1; assert(!strcmp(heat_line(), "temp: 52.1 C, cpu 600 MHz\n"));
@@ -69,6 +70,7 @@ gate = "!(mbox[4] & 0x80000000u) || "
 assert gate in src and host(src.replace(gate, "", 1)) != 0, "the copy with no response-bit gate passed"
 full = "!clk_tag(0x00030004u, 0, &max) || !clk_tag(0x00038002u, max, &set)"
 assert full in src and host(src.replace(full, "!clk_tag(0x00030004u, 0, &max) || !clk_tag(0x00030002u, 0, &set)", 1)) != 0, "the copy that never sets the clock passed"
+assert host(src.replace("clk_tag(0x00030047u, 0, &hz)", "clk_tag(0x00030002u, 0, &hz)", 1)) != 0, "the copy that shows the asked-for clock passed"
 print("PASS: host: the chip's temperature and its slow-down point to a tenth of a degree; a refused tag says so (the copy with no response-bit gate fails); 15.1.2: the ARM clock goes from 600 to its 1800 MHz maximum and temp shows it (the copy that only reads the clock fails)", flush=True)
 
 subprocess.run(["make", "-s", "-C", str(ARCH), "kernel8.elf", "heat-kernel8.img"], check=True, capture_output=True)
@@ -124,4 +126,6 @@ ok = len(lines) == 1 and re.fullmatch(r"temp: \d+\.\d C(, the chip slows down at
 print("  %s: raspi4b's firmware answers a temperature: %s" % ("ok" if ok else "FAIL", lines)); assert ok
 ok = "boot done" in out and "KERNEL CRASH" not in out
 print("  %s: the Pi image boots on to the desktop" % ("ok" if ok else "FAIL")); assert ok
+ok = re.search(r"^cpu: \d+ MHz", out, re.M) is not None   # 15.3.1: boot asks for full speed (boot.c's heat_full_speed call)
+print("  %s: boot reports the cpu clock it asked for" % ("ok" if ok else "FAIL")); assert ok, [l for l in out.splitlines() if "cpu" in l]
 print("PASS: `temp` reads the chip's temperature from the firmware on raspi4b, says virt has no sensor, and a refused tag says so", flush=True)

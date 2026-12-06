@@ -78,6 +78,10 @@ static void screen_tick(void) {
     int asked = 0;
     if (sleep_at) { if ((int)(now - sleep_at) < 0) return; sleep_at = 0; asked = input_present(); }
     if (!asked) {
+        if (screen_asleep && !input_present() && screen_blank(0)) {   /* 15.3.1: the last thing that could wake it is gone (a mouse
+            run gave up, the radio died): never dark for good, the 7.5.3 bug */
+            screen_asleep = 0; uart_puts("screen: awake, nothing left could wake it\n");
+        }
         if (ask_pending() || brick_live || !input_present()) { screen_last = now; screen_unstage(); return; }   /* busy shows, never dimmed */
         unsigned wait = settings_sleep_cs(), idle = now - screen_last;
         if (screen_asleep || !wait) return;

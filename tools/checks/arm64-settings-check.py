@@ -73,6 +73,11 @@ int sudo_may_write(void) { return may; }
 int main(void) {
 #ifdef PI_BUILD   /* 8.9.0: the Pi's own defaults: dock zoom off, a picture (15.1.0: Dunes, not the park) */
     assert(settings_mag() == 0 && settings_wall() == 6 && !strcmp(settings_wall_name(6), "Dunes"));
+    /* 15.3.1: only here was the park the default, so only here does a pre-15.1 park give way: to the default on the card,
+       and to the card's choice for a person (never the default over the card) */
+    memcpy(file, "volume=40\nwall=4\ndock=9\nzoom=0\naccent=2\n", 40); file_len = 40; settings_load(); assert(settings_wall() == 6);
+    memcpy(file, "volume=40\nwall=2\ndock=9\nzoom=0\nlook=1\n", 38); file_len = 38; settings_load(); assert(settings_wall() == 2);
+    signed_in = 1; memcpy(home_file, "wall=4\n", 7); home_len = 7; settings_user_wall(); assert(settings_wall() == 2); signed_in = 0;
     puts("PASS: pi defaults"); return 0;
 #endif
     char out[64]; unsigned n = settings_format(out, 70, 0, 7, 2, 2);
@@ -123,9 +128,9 @@ int main(void) {
         char keep[96]; int kl = file_len; memcpy(keep, file, sizeof keep);
         memcpy(file, "volume=40\nwall=3\ndock=9\n", 24); file_len = 24;
         int wp = settings_wall(); settings_load(); assert(vol == 40 && settings_wall() == wp && settings_dock() == 9);
-        memcpy(file, "volume=40\nwall=4\ndock=9\nzoom=0\naccent=2\n", 41); file_len = 41;   /* 15.1.2: a pre-15.1 save's park is the old default */
-        settings_set_wall(2); settings_load(); assert(settings_wall() == 0);
-        memcpy(file, "volume=40\nwall=4\ndock=9\nzoom=0\nlook=1\n", 39); file_len = 39;   /* a park saved since: kept */
+        memcpy(file, "volume=40\nwall=4\ndock=9\nzoom=0\naccent=2\n", 40); file_len = 40;   /* 15.3.1: QEMU never defaulted to the park: a chosen one, kept */
+        settings_set_wall(2); settings_load(); assert(settings_wall() == 4);
+        memcpy(file, "volume=40\nwall=4\ndock=9\nzoom=0\nlook=1\n", 38); file_len = 38;   /* a park saved since: kept */
         settings_set_wall(2); settings_load(); assert(settings_wall() == 4);
         memcpy(file, keep, sizeof keep); file_len = kl; settings_set_dock(11); settings_set_wall(2);
     }
@@ -140,7 +145,7 @@ int main(void) {
     signed_in = 1; settings_user_wall(); assert(settings_wall() == 3 && wall_rgb == 0x00141311);    /* bob signs in: his */
     home_len = -1; settings_user_wall(); assert(settings_wall() == 2);                               /* no WALL.TXT: the card's */
     memcpy(home_file, "wall=9\n", 7); home_len = 7; settings_user_wall(); assert(settings_wall() == 2);   /* out of range: ignored */
-    memcpy(home_file, "wall=4\n", 7); home_len = 7; settings_user_wall(); assert(settings_wall() == 0);   /* 15.1.2: a pre-15.1 park: the default */
+    memcpy(home_file, "wall=4\n", 7); home_len = 7; settings_user_wall(); assert(settings_wall() == 4);   /* 15.3.1: on QEMU a park was always chosen */
     memcpy(home_file, "wall=4\nlook=1\n", 14); home_len = 14; settings_user_wall(); assert(settings_wall() == 4);   /* chosen since: kept */
     signed_in = 0; may = 1;
     puts("PASS: settings.c file text, bounded parsing, load, save, the no-card case and each person's own wallpaper");
