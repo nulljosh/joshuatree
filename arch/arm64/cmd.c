@@ -18,8 +18,6 @@ void kputs(const char *s);   /* main.c: the UART and the log of the window in fr
 void say_wrapped(const char *prefix, const char *s, unsigned n);   /* ask.c */
 int browse_command(const char *q, unsigned n);                     /* browser.c */
 int nimble_command(const char *q, unsigned n);                     /* nimble.c: `nimble QUESTION` */
-void backup_command(void);                                         /* ask.c: `backup`, the home folder to the relay on the Mac */
-void restore_mac_command(void);                                    /* ask.c: `restore mac yes`, the newest backup back from the Mac */
 int ask_command(const char *q, unsigned n);                        /* ask.c: "stop" and the /model, /effort, /status, /clear, /help commands */
 void ask_claude(const char *q, unsigned n);                        /* ask.c: `llm PROMPT` */
 void sam_command(const char *q, unsigned n);                       /* ask.c: `sam QUESTION`, queued and answered without blocking the prompt */
@@ -757,12 +755,6 @@ static void snap_command(const char *q, unsigned n) {   /* snapshot | snapshots 
     unsigned used = word(q + 8, n - 8, w1, sizeof w1);
     word(q + 8 + used, n - 8 - used, w2, sizeof w2);
     int v, yes = w2[0] == 'y' && w2[1] == 'e' && w2[2] == 's' && !w2[3];
-    if (w1[0] == 'm' && w1[1] == 'a' && w1[2] == 'c' && !w1[3]) {
-        if (yes) { restore_mac_command(); return; }
-        cmd_out("restore mac: this puts your newest backup on the Mac into your home folder, over any file of the same name. "
-                "A snapshot is taken first, so restore N yes undoes it (with three kept, the oldest goes). Type restore mac yes to go on\n");
-        return;
-    }
     if (!num(w1, slen_(w1), &v)) { cmd_out("restore: use restore N yes (N from snapshots), or restore mac yes\n"); return; }
     if (!yes) {
         cmd_out("restore "); cmd_dec((unsigned)v); cmd_out(": this makes your home folder exactly as that snapshot was, files made since are removed. Type restore ");
@@ -888,8 +880,6 @@ void cmd_run(const char *q, unsigned n, void (*out)(const char *)) {
     if (word_is(q, n, "passwd") || is(q, n, "passwd")) { passwd_command(q + 6 + (n > 6), n > 6 ? n - 7 : 0); return; }
     if (word_is(q, n, "makeadmin") || is(q, n, "makeadmin")) { admin_command(q + 9 + (n > 9), n > 9 ? n - 10 : 0, 1); return; }
     if (word_is(q, n, "unadmin") || is(q, n, "unadmin")) { admin_command(q + 7 + (n > 7), n > 7 ? n - 8 : 0, 0); return; }
-    if (word_is(q, n, "backup")) { backup_command(); return; }
-    if (word_is(q, n, "bench")) { void bench_command(void); bench_command(); return; }   /* 13.16.0: ask.c */
     if (word_is(q, n, "boottime")) { const char *boot_stamps(void); const char *t = boot_stamps(); cmd_out(*t ? t : "boottime: no key yet and no slow step\n"); return; }   /* boot.c: the dead first seconds, timed */
     if (word_is(q, n, "logout")) { if (accounts_count()) { cmd_out("logout: signing out\n"); logout_request(); } else cmd_out("logout: no accounts, nobody to sign out\n"); return; }
     if (word_is(q, n, "adduser") || is(q, n, "adduser")) { account_command(q + 7 + (n > 7), n > 7 ? n - 8 : 0, 0); return; }
