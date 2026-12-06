@@ -126,7 +126,8 @@ try:
         fails.append("SYS_WINDOW_OPEN never succeeded from ring 3")
     if not wait_serial("quotes: ring-3 window 804x345", 10):
         fails.append("the program did not report the app viewport's size (expected 804x345) through write()")
-    time.sleep(0.5)
+    if not wait_serial("syscall: first frame on screen for ring-3 task", 10):   # 15.9.2: not a guessed 0.5 s
+        fails.append("the first frame never reached the screen")
 
     # 2. content drawn: the undecided option row is the undecided color
     before = option_pixel(0)

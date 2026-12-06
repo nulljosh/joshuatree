@@ -3,7 +3,7 @@ x86_64-uefi-check.py (OVMF). The geometry is worked out here from the Pi's own n
 
 desktop_faults(size, px) lists every way a screen (px: rows of RGB bytes) is not the desktop; [] when it is: the
 wallpaper flat blue #3B6EA5, the menu bar's glass, rule, mark and title, the dock's tray, hairline and 12 distinct tiles,
-the Console's frame, title and boot log, and the light line above the dock.
+the Console's frame, title and boot log, and no tribute line above the dock (15.9.2).
 """
 W, H = 1024, 768
 BLUE, GLASS, RULE = (0x3B, 0x6E, 0xA5), (157, 183, 210), (0xBD, 0xB8, 0xB0)
@@ -58,5 +58,5 @@ def desktop_faults(size, px):
     if dark(px, W // 2 - 30, WIN_Y + 4, W // 2 + 30, WIN_Y + 26) < 15: bad.append("Console: no title in ink in the title band")
     if dark(px, CON_X, CON_Y, WIN_X + WIN_W - 8, INPUT_Y) < 2000: bad.append("Console: no boot log in its well (%d dark pixels)" % dark(px, CON_X, CON_Y, WIN_X + WIN_W - 8, INPUT_Y))
     light = sum(1 for y in range(BAND_Y - 30, BAND_Y + 6) for x in range(W // 2 - 110, W // 2 + 110) if min(at(px, x, y)) > 0xC8)
-    if light < 40: bad.append("no light line above the dock (%d light pixels)" % light)
+    if light >= 40: bad.append("a light line above the dock (%d light pixels): 15.9.2 took the tribute out" % light)
     return bad

@@ -59,15 +59,6 @@ void calc_raise(void);
 void app_raise(void);
 int calc_lx, calc_ly, calc_lw, calc_lh;   /* its frame on the logical grid, set in fb_init */
 void wall_fill(int x, int y, int w, int h);
-void tribute_paint(void) {   /* the line over the dock, drawn on the flat wallpaper at boot and again after a window leaves near it */
-    int W = (int)fb_w, H = (int)fb_h, band_y = gui_dock_band_top() * (int)window_scale();
-    const char *thanks = TRIBUTE_LINE;   /* kmain.h; Picasso since 8.9 (Joshua's ask), the apple went with Jobs */
-    int ar = sc(6), tw = text_width(2, thanks, sc(110)), tx = (W - tw) / 2, ty = band_y - sc(4);
-    {   int bx = tx - 4, by = ty - sc(4) + ar - 7 * ar / 2 - 2;   /* the line's whole box back to flat wallpaper first: a repaint over half of it would blend the edges twice */
-        wall_fill(bx, by, tw + 8, band_y + sc(6) - by);   /* down past the descenders: the line's own pixels, nothing of the hover band's label capsule above the tiles */
-    }
-    text_draw(2, thanks, tx, ty, sc(110), fb_color(0x00f0f4f8), fb, fb_pitch, W, H);
-}
 void wall_fill(int x, int y, int w, int h) {   /* physical px: the wallpaper there (wall.c works out any pixel), so a window can leave from anywhere */
     if (w <= 0) return;
     for (int j = 0; j < h; j++) wall_span(fb + (unsigned)(y + j) * fb_pitch + (unsigned)x, x, y + j, w, (int)fb_w, (int)fb_h, fb_swap);
@@ -102,7 +93,6 @@ void wall_vacate(int lx, int ly, int lw, int lh, int ring_only) {
         if (x1 > fx + fw) wall_fill(fx + fw, fy, x1 - fx - fw, fh);
     }
     fb_flush(x0, y0, x1 - x0, y1 - y0);
-    if (text_ok && y1 > (gui_dock_band_top() - 40) * s) { tribute_paint(); fb_flush(0, (gui_dock_band_top() - 40) * s, (int)fb_w, 40 * s); }   /* the ring may have cut into the line over the dock */
 }
 void console_close(void) {
     if (!con_live || !fb) return;

@@ -69,13 +69,14 @@ class Pic:
                 rules.append(f"@font-face{{font-family:'{fam}';font-weight:{wt};src:url(data:font/woff2;base64,{b}) format('woff2')}}")
         return ''.join(rules)
 
-    def save(self, path, h):
+    def save(self, path, h, bg=None, arrow=None):
+        bg, arrow = bg or PAPER, arrow or T
         open(os.path.join(ROOT, path), 'w').write(
             f'<svg xmlns="http://www.w3.org/2000/svg" width="{self.w}" height="{h}" viewBox="0 0 {self.w} {h}" '
-            f'style="background:{PAPER};font-family:\'Tree Sans\',-apple-system,BlinkMacSystemFont,Helvetica,sans-serif">\n'
+            f'style="background:{bg};font-family:\'Tree Sans\',-apple-system,BlinkMacSystemFont,Helvetica,sans-serif">\n'
             f'<defs><style>{self.fonts()}</style>'
             f'<pattern id="dither" width="2" height="2" patternUnits="userSpaceOnUse"><rect width="1" height="1" fill="#fff" fill-opacity=".22"/>'
             f'<rect x="1" y="1" width="1" height="1" fill="#fff" fill-opacity=".22"/></pattern>'
             f'<pattern id="scan" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="1" fill="#000" fill-opacity=".14"/></pattern>'
-            f'<marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8z" fill="{T}"/></marker></defs>\n'
-            f'<rect width="100%" height="100%" fill="{PAPER}"/>\n' + '\n'.join(self.out) + '\n</svg>\n')
+            f'<marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8z" fill="{arrow}"/></marker></defs>\n'
+            f'<rect width="100%" height="100%" fill="{bg}"/>\n' + '\n'.join(self.out) + '\n</svg>\n')

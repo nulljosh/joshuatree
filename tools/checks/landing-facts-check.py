@@ -38,6 +38,11 @@ def main():
             print("  " + line)
         return 1
 
+    # 15.9.2: the README's diagram carries the version too, so a release cannot ship it stale
+    svg = (ROOT / "docs" / "architecture.svg").read_text()
+    if f"Joshua Tree {expected['version']}." not in svg:
+        print(f"FAIL: docs/architecture.svg is not stamped {expected['version']}, run: python3 ./tools/gen/map.py")
+        return 1
     print("PASS: landing facts match the source (" + ", ".join(f"{k}={v}" for k, v in expected.items()) + ")")
     return 0
 

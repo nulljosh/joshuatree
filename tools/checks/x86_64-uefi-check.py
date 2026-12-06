@@ -127,7 +127,7 @@ try:
     check("no exception and no FAIL", "JT64 exception" not in out and not any("FAIL" in l for l in lines), lines[-6:])
     size, px = g.shot()
     faults = desktop_faults(size, px)
-    check("the screen is the desktop: wallpaper, menu bar, dock, Console and the line above the dock", not faults, faults)
+    check("the screen is the desktop: wallpaper, menu bar, dock and Console, no tribute line", not faults, faults)
 finally:
     g.kill()
 

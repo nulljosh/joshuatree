@@ -572,6 +572,7 @@ static int sys_sched_yield(u32 a, u32 b, u32 c) {
 static int win_owner = -1;
 static u32 text_n = 0, text_used = 0; /* SYS_TEXT queue, below */
 static u32 win_w = 0, win_h = 0;
+static int win_shown = 0; /* 15.9.2: the first present of this window logged once, for the checks */
 
 int syscall_window_owner(void) { return win_owner; }
 static int window_owned(void) { return win_owner >= 0; }
@@ -591,8 +592,9 @@ int  gui_poll_event(int *a, int *b);                        /* non-blocking: JT_
    blocking launcher, so nothing unconverted changes. */
 #define R3WIN_MAX 4
 #define R3WIN_RING 64
-struct r3win { int task; u32 *fb; void *fb_raw; void *old_raw; u32 old_w, old_h; u32 want_w, want_h; void *image; u32 w, h; int dirty; struct jt_event ring[R3WIN_RING]; u32 rh, rt; };
+struct r3win { int task; u32 *fb; void *fb_raw; void *old_raw; u32 old_w, old_h; u32 want_w, want_h; void *image; u32 w, h; int dirty, shown; struct jt_event ring[R3WIN_RING]; u32 rh, rt; };
 static struct r3win r3wins[R3WIN_MAX];
+static int first_frame_due; /* 15.9.2: a window's first frame is drawn, the next present shows it */
 static struct r3win *r3win_of(int task) {
     if (task < 0) return 0;
     for (int i = 0; i < R3WIN_MAX; i++) if (r3wins[i].task == task) return &r3wins[i];
@@ -609,7 +611,7 @@ int syscall_window_register(int task, u32 w, u32 h, void *image) {
     u32 *fb = (u32 *)(((u32)raw + 4095) & ~4095u);
     for (u32 i = 0; i < w * h; i++) fb[i] = 0;
     if (!paging_task_map_private(task_page_dir(task), JT_USER_FB, (u32)fb, bytes)) { kfree(raw); return 0; }
-    r->task = task; r->fb = fb; r->fb_raw = raw; r->old_raw = 0; r->old_w = r->old_h = 0; r->want_w = w; r->want_h = h; r->image = image; r->w = w; r->h = h; r->dirty = 0; r->rh = r->rt = 0;
+    r->task = task; r->fb = fb; r->fb_raw = raw; r->old_raw = 0; r->old_w = r->old_h = 0; r->want_w = w; r->want_h = h; r->image = image; r->w = w; r->h = h; r->dirty = 0; r->shown = 0; r->rh = r->rt = 0;
     return 1;
 }
 /* 1.10.x resize: the buffer a re-open replaced is freed here, on the next
@@ -660,8 +662,15 @@ const u32 *syscall_window_fb(int task, u32 *w, u32 *h, int *dirty) {
     struct r3win *r = r3win_of(task);
     if (!r) return 0;
     r3win_free_old(r);
-    *w = r->w; *h = r->h; *dirty = r->dirty; r->dirty = 0;
+    *w = r->w; *h = r->h; *dirty = r->dirty;
+    if (r->dirty && !r->shown) { r->shown = 1; first_frame_due = 1; }
+    r->dirty = 0;
     return r->fb;
+}
+/* 15.9.2: desktop.c calls this right after window_present. The first frame a ring-3 window presented is on the real
+   framebuffer now, so a check samples its pixels after this line instead of after a guessed sleep. */
+void syscall_after_present(void) {
+    if (first_frame_due) { first_frame_due = 0; serial_puts("syscall: first frame on screen for ring-3 task\n"); }
 }
 void syscall_window_push_event(int task, int kind, int a, int b) {
     unsigned int f = irq_save(); /* 1.9.23: the compositor fills with IF on, SYS_WINDOW_POLL drains under the gate; the slot is written before rt moves */
@@ -722,7 +731,7 @@ static int sys_window_open(u32 info, u32 b, u32 c) {
        fail: a refused open leaves the pages supervisor-only. */
     for (u32 off = 0; off < JT_USER_FB_BYTES; off += 4096) paging_set_user((void *)(JT_USER_FB + off));
     win_owner = id; win_w = w; win_h = h;
-    text_n = 0; text_used = 0;
+    text_n = 0; text_used = 0; win_shown = 0;
     struct jt_window_info *out = (struct jt_window_info *)info;
     out->width = w; out->height = h; out->pitch = w * 4; out->pixels = fb;
     serial_puts("syscall: window opened for ring-3 task\n");
@@ -781,6 +790,8 @@ static void window_present_user(void) {
     for (u32 i = 0; i < text_n; i++)
         font_draw_string(text_pool + text_ops[i].off, text_ops[i].x, text_ops[i].y, text_ops[i].fg, -1);
     window_present();
+    /* 15.9.2: the frame is on the real framebuffer now; a check samples pixels after this line, not after a guessed sleep */
+    if (!win_shown) { win_shown = 1; serial_puts("syscall: first frame on screen for ring-3 task\n"); }
 }
 
 static int sys_window_poll(u32 ev, u32 flags, u32 c) {
