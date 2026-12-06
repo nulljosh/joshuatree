@@ -14,8 +14,8 @@ Host-only, no hardware: compiles samdirect.h with clang under address and undefi
   3. samd_content reads the answer from both reply shapes: Ollama's (turing.jaybulb.com /api/chat) and OpenAI's (Turing's
      serve.py, what relay.py --turing calls, with json.dumps' spaces and \\u escapes), curly quotes and dashes as ASCII in
      either encoding, a "content": null passed over, nothing from a reply with no content, a cut at the cap.
-  4. Who goes first (samd_service_first): a chosen service (the card's file or a build's SAM_HOSTED_HOST) before the relay,
-     the public default only after a dev card's relay. ask.c: the other is the fallback, the Pi's status goes only to a
+  4. Who goes first (samd_service_first): the service whenever there is one, the relay only as its fallback (15.2.4).
+     ask.c: the other is the fallback, the Pi's status goes only to a
      chosen service, a SAMANTHA.TXT that does not parse is said and never falls back to the public default, and a Pi
      build's default is Turing's host.
 Usage: python3 tools/checks/sam-direct-check.py   (from the repo root)
@@ -162,8 +162,8 @@ try:
     check("the cap holds", run("content", ollama, 5) == "5:Hi, I")
 
     # ---- 4. who goes first, and ask.c ----
-    check("samd_service_first: a chosen service before the relay, the default only without a relay, nothing without a service",
-          run("first", "") == "00001011", run("first", ""))
+    check("samd_service_first: the service whenever there is one, the relay only as its fallback, nothing without a service",
+          run("first", "") == "00001111", run("first", ""))
     ask = open(os.path.join(root, "arch/arm64/ask.c")).read()
     steps = re.search(r"static void ask_relay_steps\(.*?\n}\n", ask, re.S)
     steps = steps.group(0) if steps else ""
