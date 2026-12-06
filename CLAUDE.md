@@ -43,7 +43,7 @@ Read this section before touching `arch/arm64/`.
 - The SD card drops off the Mac for a second or two. Flash with a loop that waits for the card, then mounts and writes in one step.
 - New arm64 checks must be wired into `tools/checks/ci-suite.sh`.
 ## Loop
-- Where the loop stands and its restart prompt: `docs/LOOP-HANDOFF.md`. Resume state: the Loop handoff section of `docs/ROADMAP.md`. What keeps going wrong: the Lessons section of `docs/ARCHITECTURE.md`.
+- Where the loop stands and its restart prompt: `docs/LOOP-HANDOFF.md`. What keeps going wrong: the Lessons section of `docs/ARCHITECTURE.md`.
 - PRs open as drafts (`gh pr create --draft`). Run targeted checks, `gh pr ready` before the first push, then merge on green CI, one PR at a time (the repo requires up-to-date branches).
 - On a conflict in a generated file (`VERSION`, `landing/index.html`, `landing/version.txt`, generated blocks in `docs/ARCHITECTURE.md`), take main's side, then regenerate.
 - Never resolve a Makefile conflict by taking one side blindly. Never push conflict markers.
