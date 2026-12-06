@@ -6,14 +6,9 @@ Claude works toward v20 one pull request at a time until weekly usage reaches 75
 
 ## Where things stand
 
-- PR 1250, 15.1.2, branch `saver-blue`: a background job merges it on green, then waits for the signed release. Then tell Joshua he can run `update` and `update install` on the Pi (his card is 15.1.1 and trusts CI's key). It holds:
-  - the saver with Bluetooth-only input (`bt_can_wake`: mouse connected or redialling, or the saved classic keyboard);
-  - pre-15.1 cards start on Dunes (`look=1` in SETTINGS.TXT and ~/WALL.TXT);
-  - `gpu test` repaints (`desk_redraw`), it tore a title bar on the board;
-  - full CPU speed: `heat_full_speed` sets the ARM clock to its maximum at boot (the Pi ran at 600 MHz); `temp` ends with `cpu N MHz`;
-  - the brand accent is blue `#0062cc` (`#4da3ff` dark), `TILE_ACCENT = #b5502c` for the kernel tiles.
-- Next PR, 15.2.0, worktree `../jt-samdirect`, branch `v16/sam-direct` (not pushed): Samantha with no Mac, rebased on 15.1.1 with host and QEMU checks green. After 1250 merges: rebase on main, take main's generated files, set VERSION 15.2.0, run `tools/gen/inject-landing-facts.py`, `tools/gen/testing-doc.py`, `tools/gen/gen-book.py`, push once, open ready, merge on green. Step 1 of v16.
-- Agents running (Haiku, worktrees): `board-polish` in joshuatree (Stocks row vs detail percent, Launchpad off the left edge, Files and Finder listed twice; no VERSION change, no PR) and `fix/chat-lookup` in turing (every real /api/chat question answers "couldn't find anything"; chat answers cached 24 h). Review each, then ship: board-polish as the PR after 15.2.0; Turing deployed with `wrangler deploy` after review.
+- 15.1.2 shipped 2026-12-06 06:04 UTC (PR 1250): the saver with Bluetooth-only input, Dunes on pre-15.1 cards, `gpu test` repaints, full CPU speed at boot (`temp` ends with `cpu N MHz`), the blue accent `#0062cc`. Joshua runs `update` on the board.
+- 15.2.0, PR from `v16/sam-direct` (worktree `../jt-samdirect`): Samantha with no Mac. Step 1 of v16. Merge on green.
+- Agents running (Haiku, worktrees): `board-polish` in joshuatree (Stocks row vs detail percent, Launchpad off the left edge, Files and Finder listed twice; no VERSION change, no PR) and `fix/chat-lookup` in turing (every real /api/chat question answers "couldn't find anything"; chat answers cached 24 h). Turing's shipped as Turing 10.1.6 (small talk answers again, chat cached 5 minutes). board-polish ships as the PR after 15.2.0.
 
 ## Board night, 2026-12-05 (15.1.1 card)
 
@@ -30,5 +25,5 @@ Found, queued in this order:
 ## Restart prompt
 
 ```
-/loop joshuatree to v20. Each tick: check usage from the hook line; if the session is past 95% wait for its reset; if weekly is past 75% stop. First: PR 1250 (15.1.2) merged and released, then tell Joshua to run update. Then 15.2.0 from ../jt-samdirect, then review the board-polish and turing agents' branches, then docs/LOOP-HANDOFF.md's board-night queue, then the Version plan toward 20. One PR at a time, merged on green, no reruns of real failures. Never the Mac relay, never ask Joshua to test, headless only, one-line replies.
+/loop joshuatree to v20. Each tick: check usage from the hook line; if the session is past 95% wait for its reset; if weekly is past 75% stop. First: 15.2.0 merged, then review and ship the board-polish branch, then docs/LOOP-HANDOFF.md's board-night queue, then the Version plan toward 20. One PR at a time, merged on green, no reruns of real failures. Never the Mac relay, never ask Joshua to test, headless only, one-line replies.
 ```
