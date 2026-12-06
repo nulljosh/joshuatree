@@ -24,8 +24,8 @@ void *kmalloc(unsigned int n);
 
 #define URL_MAX 1024   /* 13.9.3: was 256; a GitHub release download redirects to a signed address about 900 long, cut short it failed (update said 618) */
 #define LINK_MAX 32
-#define RAW_MAX (4u << 20)  /* the reply as it came, headers and all */
-#define PAGE_MAX (8u << 20)  /* the most a gzip body may inflate to (its trailer names the size): with RAW_MAX, 12 of the 16 MiB heap */
+#define RAW_MAX (6u << 20)  /* the reply as it came, headers and all. 15.2.2: 6 MiB, so a kernel8.img over 4 MB still updates (update_tick holds 6) */
+#define PAGE_MAX (8u << 20)  /* the most a gzip body may inflate to (its trailer names the size): with RAW_MAX, 14 of the 16 MiB heap */
 #define TEXT_MAX 8192       /* the readable text: half the Terminal's log, so a page never pushes itself out */
 #define HIST_MAX 8
 /* 6.13.0: style marks in the page text, for the Blackcomb window (browser_ui.h); the Terminal prints without them. A line

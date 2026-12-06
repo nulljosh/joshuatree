@@ -1,18 +1,23 @@
-# Joshua Tree loop handoff (2026-12-05, 23:10 MST)
+# Joshua Tree loop handoff (2026-12-06, 01:46 MST)
 
 ## What the loop is
 
 Claude works toward v20 one pull request at a time until weekly usage reaches 75% or nothing an emulator can prove is left. Goals and gates: `docs/ROADMAP.md`, Version plan (16 on its own: no Mac relay; 17 every core; 18 files anywhere; 19 any screen; 20 the poster redesign and themes). A major only when its gate passes; board-only gates wait for Joshua's board test. Never the Mac relay, never ask Joshua to test, headless only, one-line replies. Merge on green, no reruns of real failures. Two Haiku agents at most, only when Joshua asks.
 
-## Where things stand (2026-12-06, 00:05 MST)
+## Where things stand (2026-12-06)
 
-Shipped tonight: 15.1.3 (PR 1252, Root YR/YE so `update` reaches GitHub), 15.1.4 (PR 1253, ARM shards MAKEFLAGS=-j$(nproc), Stocks hint, landing "Its own HTTPS" tile). The dev card holds 15.1.4 (flashed 2026-12-06). Turing 10.1.7 (PR 148) merged. QA of 15.1.4 in QEMU passed: Launchpad one Files, `update` reads the real release, Stocks day change, arm64-samapp and arm64-sambuild.
+Shipped: 15.2.0 merged (PR 1251): `sam` on the Pi asks Samantha at turing.jaybulb.com over the Pi's own HTTPS, with no Mac relay. Its release had no Pi kernel: kernel8.img grew to 4.15 MB, over the 3.9 MiB the Pi's update could download. 15.2.2 (PR 1255, branch fix/update-6mib, auto-merging on green) raises the limit to 6 MiB, and Joshua flashed 15.2.2 to the card. Roadmap (PR 1254) is merged.
 
-Ship order, one PR at a time, merge on green:
-1. Roadmap, PR 1254 (`docs/roadmap-tidy`, worktree `../jt-roadmap`): tidy plus 21 to 100 as ten eras with a gate each. A watcher merges it on green.
-2. 15.2.0, PR 1251 (`v16/sam-direct`, worktree `../jt-samdirect`): review fixes committed, not pushed. Rebase on main after 1254 (ROADMAP.md conflicts: take main, re-add 1251's lines), VERSION 15.2.0, regenerate, push once.
-3. Blue sweep (a Haiku agent is on it in worktree `../jt-blue`, branch `ui/blue-accent`, local commits only): Joshua said "blues over reds". The Pi's default terracotta #b5502c (about 40 uses: Launchpad selection and tiles, Settings tiles, Calendar band, game art) goes blue. The landing is already blue.
-4. Then the caption-fade flake, the demo-job retries, ccache seeding, the board-night queue below, then the Version plan.
+Board test, 12:44 AM: `sam hi` answered from the Pi alone in 10 s. `sam blink the light` answered "couldn't find anything": Turing's hosted model does not run her actions, and the Pi still tries the Mac relay on the LAN first. 15.2.1 (house blue accent, branch ui/blue-accent in worktree `../jt-blue`) failed to push; retry after the 04:00 usage reset.
+
+## Next, in order
+
+1. Sam actions on Turing, and skip the LAN relay first (the Pi asks Turing before it tries the Mac).
+2. Push 15.2.1, the house blue accent, after the usage reset.
+3. The four Pi bugs from the 15.1.2 review (listed under Queued below).
+4. Live smoke (#1238).
+
+Earlier ship order and the blue sweep notes are in git history.
 
 Known CI flake: samantha-fullscreen-check.py's caption fade ("went from full to nothing in 1 in-between polls") failed once on 1251's shard 4 (three checks at once). Its QMP cont/stop stepping is wall-clock, so a loaded runner gets coarse steps and the guest draws fewer fade frames. Fix with a guest-side fade marker, not a retry.
 
@@ -35,7 +40,7 @@ Found, queued in this order:
 ## Restart prompt
 
 ```
-/loop joshuatree to v20. Each tick: check usage from the hook line; if the session is past 95% wait for its reset; if weekly is past 75% stop. First: the ship order in docs/LOOP-HANDOFF.md (15.1.3, 15.1.4 CI speedup, roadmap tidy, 15.2.0 with its review fixes, the blue sweep), then docs/LOOP-HANDOFF.md's board-night queue, then the Version plan toward 20. One PR at a time, merged on green, no reruns of real failures. Never the Mac relay, never ask Joshua to test, headless only, one-line replies.
+/loop joshuatree to v20. Each tick: check usage from the hook line; if the session is past 95% wait for its reset; if weekly is past 75% stop. First: the Next, in order list in docs/LOOP-HANDOFF.md (sam actions on Turing with the LAN relay skipped, 15.2.1 blue, the four Pi bugs, live smoke), then the board-night queue, then the Version plan toward 20. One PR at a time, merged on green, no reruns of real failures. Never the Mac relay, never ask Joshua to test, headless only, one-line replies.
 ```
 
 ### Queued after the blue sweep (found 2026-12-06 00:15)

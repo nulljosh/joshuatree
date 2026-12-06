@@ -1733,7 +1733,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 
 | What it proves | File | Mode |
 |---|---|---|
-| Pi image size (13.27.3): kernel8.img stays under the 4128768 bytes a Pi's update can fetch (release.yml's limit), and the deflated wallpaper and splash unpack to their checksums | `tools/checks/arm64-image-size-check.py` | once |
+| Pi image size (13.27.3): kernel8.img stays under the 6225920 bytes a Pi's update can fetch (release.yml's limit), and the deflated wallpaper and splash unpack to their checksums | `tools/checks/arm64-image-size-check.py` | once |
 | ARM menu notices: bounded messages, expiry, pixels and input | `tools/checks/arm64-notice-check.py` | once |
 | Pi screen sleep and deep idle (10.1.0): idle deadline, wrap, active apps, refused mailbox requests, keyboard/mouse wake, and 50 loop passes a second asleep | `tools/checks/arm64-screen-idle-check.py` | once |
 | Auto lock on the Pi (13.24.0): the saver locks, a key wakes the card and is not typed, only the signed-in password opens it, and the desktop comes back exactly | `tools/checks/arm64-lock-check.py` | once |
