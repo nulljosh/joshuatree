@@ -41,10 +41,10 @@ typedef unsigned long long u64;
 #define NOINL __attribute__((noinline))
 
 #define INK    0x00232338u /* house ink */
-#define ACCENT 0x00B5502Cu /* terracotta */
+#define ACCENT 0x000062CCu /* the house accent */
 #define GOOD   0x0033692Au /* a good harvest's number */
 #define MUTED  0x00666B75u
-#define PRESSED_ACCENT 0x008C3E20u
+#define PRESSED_ACCENT 0x004C9Fu
 
 static struct jt_window_info win JT_DATA = {0, 0, 0, 0}; /* the real window: only ever written by present() in one quick copy */
 static struct jt_window_info cv JT_DATA = {0, 0, 0, 0};  /* the back buffer every draw goes to, same size, on the heap; drawing straight into the window let the compositor catch half-painted frames */
@@ -965,7 +965,7 @@ static void button(int x, int y, int w, int h, const char *label, int primary, i
     int down = enabled && pressed_act == act && pressed_arg == arg, dy = down ? 1 : 0;
     if (enabled) hit_add(x, y, w, h, act, arg);
     u32 fill = primary ? (!enabled ? 0xA9ADB5u : down ? PRESSED_ACCENT : ACCENT) : (down ? 0xD9DADFu : 0xFFFFFFu);
-    if (focused && enabled) rrect(x - 2, y - 2, w + 4, h + 4, 14, primary ? INK : ACCENT, 255);   /* focus ring: two pixels round the button, ink on a terracotta one */
+    if (focused && enabled) rrect(x - 2, y - 2, w + 4, h + 4, 14, primary ? INK : ACCENT, 255);   /* focus ring: two pixels round the button, ink on the blue one */
     if (primary) rrect(x, y + dy, w, h, 12, fill, 255);
     else { rrect(x, y + dy, w, h, 12, 0xDDDEE3u, 255); rrect(x + 1, y + dy + 1, w - 2, h - 2, 11, fill, 255); }  /* a 1-pixel border so a white button reads on the white panel */
     text_c(JT_FACE_BOLD, x + w / 2, y + dy + (h - 16) / 2, primary ? 0xFFFFFFu : enabled ? INK : 0xA9ADB5u, label);

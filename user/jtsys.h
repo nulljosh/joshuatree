@@ -285,12 +285,12 @@ static inline int jt_shell_run(const char *line, char *out, unsigned outlen) { r
    si->version is first so the struct can grow; check si->size for what the kernel really wrote. */
 static inline int jt_sysinfo(struct jt_sysinfo *si)               { return jt_syscall(JT_SYS_SYSINFO, (jt_arg)si, sizeof *si, 0); }
 /* 13.21.0, the Pi: the accent colour Settings picked (Display, Accent), 0x00RRGGBB, read once per run. Where the
-   kernel has no such call (i386 answers -ENOSYS): terracotta, as it always was there. */
+   kernel has no such call (i386 answers -ENOSYS): the house blue, #0062cc. */
 #define JT_SYS_ACCENT 415
 #define JT_SYS_MAIL         416 /* 13.25.0, Pi only: (op) 0 asks the kernel for Mail's sign-in sheet (1 asked, 0 already signed in), 1 says whether mail is signed in */
 static unsigned jt_accent_c JT_DATA __attribute__((unused));
 static inline unsigned jt_accent(void) {
-    if (!jt_accent_c) { int r = jt_syscall(JT_SYS_ACCENT, 0, 0, 0); jt_accent_c = r > 0 ? (unsigned)r : 0x00B5502Cu; }
+    if (!jt_accent_c) { int r = jt_syscall(JT_SYS_ACCENT, 0, 0, 0); jt_accent_c = r > 0 ? (unsigned)r : 0x000062CCu; }
     return jt_accent_c;
 }
 /* the accent a quarter darker: a pressed button, a hover */

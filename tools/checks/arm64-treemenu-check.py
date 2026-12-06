@@ -2,8 +2,8 @@
 """ARM64 tree menu (the mark and "Joshua Tree" at the left of the menu bar): About, Sleep, Restart, Shut Down, Log Out.
 
 Part 1, QEMU virt with ramfb, a USB keyboard and mouse behind a hub, virtio-net and a slow fake relay. Through QMP it:
-  - clicks the tree: the cream card opens under the bar (pixels), five rows hold text, row 0 is terracotta;
-  - Down moves the terracotta to row 1; Esc puts the desktop back pixel for pixel; F10 and Ctrl+Option+T open it again;
+  - clicks the tree: the cream card opens under the bar (pixels), five rows hold text, row 0 is accent;
+  - Down moves the accent to row 1; Esc puts the desktop back pixel for pixel; F10 and Ctrl+Option+T open it again;
     a click outside dismisses it; a click on the mark while it is open closes it; Sleep says the virt build has no display power;
   - About: Enter shows a window in the middle of the screen (7.6.0) with the mark and the version, any key closes it
     and puts the screen back;
@@ -40,8 +40,8 @@ MB = 26 * H // 540                       # the menu bar, sg(26)
 MARK = (12 * H // 540, MB // 2)          # the mark's centre
 CX, CY, CW = 8, MB + 2, 220              # the card on the logical grid (main.c TREE_W)
 ROW_Y = [CY + 6, CY + 37, CY + 59, CY + 81, CY + 103]
-CREAM, TERRA = (0xfa, 0xf8, 0xf4), (0xb5, 0x50, 0x2c)
-WALL = (0x3B, 0x6E, 0xA5)   # the graphite grey wallpaper, the default since 3.9.0; terracotta is the selection, not the wall
+CREAM, ACCENT = (0xfa, 0xf8, 0xf4), (0x00, 0x62, 0xcc)
+WALL = (0x3B, 0x6E, 0xA5)   # the graphite grey wallpaper, the default since 3.9.0; accent is the selection, not the wall
 wx, wy, ww, wh = (W - 500) // 2, 100, 500, 350   # the Console's and the Terminal's frame
 
 tmp = scratch_dir("arm64-treemenu")
@@ -148,11 +148,11 @@ try:
           and region(a, *CARD) != region(base, *CARD), (px(a, CX + CW - 6, CY + 60), px(a, CX + CW // 2, CY + 100)))
     check("the card's corners keep the wallpaper (rounded)", px(a, CX, CY) == WALL, px(a, CX, CY))
     check("all five rows hold text", all(row_ink(a, r) > 15 for r in range(5)), [row_ink(a, r) for r in range(5)])
-    check("row 0 is the terracotta selection, row 1 is not", px(a, CX + 12, ROW_Y[0] + 3) == TERRA and px(a, CX + 12, ROW_Y[1] + 3) == CREAM)
+    check("row 0 is the accent selection, row 1 is not", px(a, CX + 12, ROW_Y[0] + 3) == ACCENT and px(a, CX + 12, ROW_Y[1] + 3) == CREAM)
     check("a hairline sits between About and Sleep", px(a, CX + 100, CY + 31) != CREAM, px(a, CX + 100, CY + 31))
     ok = step("treemenu: row 1", lambda: keys("down"))
     b = shot()
-    check("Down moves the selection to Sleep", ok and px(b, CX + 12, ROW_Y[1] + 3) == TERRA and px(b, CX + 12, ROW_Y[0] + 3) == CREAM)
+    check("Down moves the selection to Sleep", ok and px(b, CX + 12, ROW_Y[1] + 3) == ACCENT and px(b, CX + 12, ROW_Y[0] + 3) == CREAM)
     ok = step("treemenu close", lambda: keys("esc"))
     time.sleep(0.2); c = shot()
     check("Esc closes it and the desktop is back pixel for pixel", ok and same(c, base)[0], same(c, base))
@@ -195,8 +195,8 @@ try:
     if os.environ.get("JT_POWER_SHOT"): open(os.environ["JT_POWER_SHOT"], "wb").write(b"P6\n%d %d\n255\n" % (W, H) + dl[1])
     DX, DY = (W - 300) // 2, (H - 180) // 2 - 20   # 7.7.0: the confirm is a dialog in the middle of the screen, not the Terminal
     BY, BW = DY + 180 - 44, (300 - 48) // 2
-    check("clicking Restart opens the power dialog in the middle: cream card, the terracotta Restart button",
-          ok and "power dialog: restart" in uart() and px(dl, DX + 10, DY + 120) == CREAM and px(dl, DX + 16 + BW + 16 + 6, BY + 14) == TERRA,
+    check("clicking Restart opens the power dialog in the middle: cream card, the accent Restart button",
+          ok and "power dialog: restart" in uart() and px(dl, DX + 10, DY + 120) == CREAM and px(dl, DX + 16 + BW + 16 + 6, BY + 14) == ACCENT,
           (px(dl, DX + 10, DY + 120), px(dl, DX + 16 + BW + 16 + 6, BY + 14)))
     ok = step("Power action cancelled.", lambda: click(DX + 16 + BW // 2, BY + 14))
     time.sleep(0.2)

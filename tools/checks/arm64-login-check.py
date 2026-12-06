@@ -186,7 +186,7 @@ def accent_in_bar(sh):
     for y in range(0, 24):
         for x in range(0, w // 2):
             r, g, b = d[(y * w + x) * 3:(y * w + x) * 3 + 3]
-            if abs(r - 0xB5) < 40 and abs(g - 0x50) < 40 and abs(b - 0x2C) < 40: n += 1
+            if abs(r - 0x00) < 40 and abs(g - 0x62) < 40 and abs(b - 0xCC) < 40: n += 1
     return n
 
 
@@ -222,7 +222,7 @@ try:
     check("the screendump is the desktop again (the menu bar is back)", desktop_up(sh3))
     check("ann's own wallpaper (Ink, from ~/WALL.TXT) is the desktop's", S.px(sh3, 30, 300) == INK, S.px(sh3, 30, 300))
     na = accent_in_bar(sh3)
-    check("the signed-in name is in the menu bar in terracotta (%d accent pixels)" % na, na > 10)
+    check("the signed-in name is in the menu bar in the accent colour (%d accent pixels)" % na, na > 10)
     # the Terminal's logout
     n = S.uart().count("terminal open"); S.key("f2"); end = time.time() + 10
     while time.time() < end and S.uart().count("terminal open") < n + 1: time.sleep(0.1)

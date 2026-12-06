@@ -7,10 +7,10 @@ reminderstest` builds remw and remr, the NOTES_SELFTEST=3 and 4 variants).
   1. remw-kernel8.img: Right six times and Enter walk the dock to its sixth tile, Reminders (it used to log "not on ARM
      yet"); user/remindpi.c starts at EL0 in its own window. "buy milk" Enter and "call mom" Enter add two items, Up Up
      selects the first and Space ticks it, which sinks it under the other. The card holds JT/REMINDER.TXT, i386's line
-     format, exactly "0 call mom\n1 buy milk\n"; the screen has the terracotta (#b5502c) done circle.
+     format, exactly "0 call mom\n1 buy milk\n"; the screen has the accent (#0062cc) done circle.
   2. remr-kernel8.img on the same card, as after a reboot: Reminders says "loaded 2" and "checked 1", and the window is
      pixel for pixel the one boot 1 left.
-  3. remr-kernel8.img with no card: "no card, memory only", and the window says so on screen (terracotta ink under the title).
+  3. remr-kernel8.img with no card: "no card, memory only", and the window says so on screen (accent ink under the title).
 No EL0 fault, no KERNEL CRASH and no `sd FAIL` once Reminders starts. Skips (exit 0) without clang, ld.lld, qemu-system-aarch64,
 its raspi4b model, or mtools. REMINDERS_SHOT=DIR keeps the window screendumps (PPM) there.
 Usage: tools/checks/arm64-reminders-check.py   (from the repo root)
@@ -93,9 +93,8 @@ def crop(img, x0, y0, w, h):   # rows of (r, g, b) bytes; window_scale is 1 at Q
     return [pix[((y0 + j) * W + x0) * 3:((y0 + j) * W + x0 + w) * 3] for j in range(h)]
 
 
-# 13.22.0: the app draws in the Settings accent (jt_accent, 13.21.0): blue #007AFF on the Pi build these images are,
-# terracotta #b5502c on a QEMU build. Either counts; a check that wanted only terracotta failed once the Pi went blue.
-ACCENTS = ((0xB5, 0x50, 0x2C), (0x00, 0x7A, 0xFF))
+# 13.22.0: the app draws in the Settings accent (jt_accent, 13.21.0), the house blue #0062cc on both builds.
+ACCENTS = ((0x00, 0x62, 0xCC),)
 def accent(rows):   # pixels within a few levels of the accent: the done circle's fill (the title is the same ink, so count a box below it)
     return sum(1 for r in rows for i in range(len(r) // 3) for a in ACCENTS if abs(r[i * 3] - a[0]) < 12 and abs(r[i * 3 + 1] - a[1]) < 12 and abs(r[i * 3 + 2] - a[2]) < 12)
 
@@ -139,7 +138,7 @@ try:
         cw, chh, cx, cy = wb
         e, s = crop(empty, cx, cy, cw, chh), crop(saved, cx, cy, cw, chh)
         below = lambda rows: rows[60:chh - 50]   # under the title and subtitle, above the text field
-        check("on screen, the list has no terracotta before the adds and a done circle in it after the tick", accent(below(e)) == 0 and accent(below(s)) > 120,
+        check("on screen, the list has no accent before the adds and a done circle in it after the tick", accent(below(e)) == 0 and accent(below(s)) > 120,
               "before %d, after %d" % (accent(below(e)), accent(below(s))))
 
     print("arm64 reminders: the card from the host")
@@ -166,7 +165,7 @@ try:
     wr = window(out2)
     if wb and wr and saved and listed:
         check("the window is where boot 1 had it", wr == wb, "%r %r" % (wb, wr))
-        mask = lambda img, w: [(j, i) for j, r in enumerate(crop(img, *w[2:], w[0], w[1])) for i in range(w[0]) if 60 < j < w[1] - 70 and r[i * 3:i * 3 + 3] in (b"\xb5\x50\x2c", b"\x00\x7a\xff")]   # fully terracotta pixels under the title: the circle's core, the same on either row background
+        mask = lambda img, w: [(j, i) for j, r in enumerate(crop(img, *w[2:], w[0], w[1])) for i in range(w[0]) if 60 < j < w[1] - 70 and r[i * 3:i * 3 + 3] in (b"\x00\x62\xcc",)]   # fully accent pixels under the title: the circle's core, the same on either row background
         check("on screen, the done circle after the reboot is exactly where boot 1 drew it (the row highlight differs: boot 1 left the row selected)",
               mask(listed, wr) == mask(saved, wb) and len(mask(listed, wr)) > 120, "%d vs %d" % (len(mask(listed, wr)), len(mask(saved, wb))))
 
@@ -185,7 +184,7 @@ try:
         keep(bare, "reminders-nocard")
         cw, chh, cx, cy = w3
         sub = crop(bare, cx, cy, cw, chh)[18 + 14:18 + 40]
-        check("on screen, the no-card line is in terracotta under the title", accent(sub) > 60 or accent(crop(bare, cx, cy, cw, chh)[40:90]) > 60, accent(sub))
+        check("on screen, the no-card line is in the accent under the title", accent(sub) > 60 or accent(crop(bare, cx, cy, cw, chh)[40:90]) > 60, accent(sub))
 finally:
     subprocess.run(["make", "-C", arch, "clean"], capture_output=True)
 

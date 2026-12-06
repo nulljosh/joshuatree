@@ -54,7 +54,7 @@ fails = []
 
 def boot_calctest():
     """The calctest build on QEMU virt, headless: the Calculator opens at boot and four sums are typed into it. The
-    kernel's own FPU must give the same answers on the UART, and a QMP screendump must show the window's terracotta
+    kernel's own FPU must give the same answers on the UART, and a QMP screendump must show the window's accent
     "=" key. A path as the first argument keeps the screendump (a .ppm)."""
     import json, socket, time
     want = ["calc: sin(30deg) = 0.5", "calc: 5! = 120", "calc: 2^10 = 1024", "calc: 1/0 = Error"]
@@ -82,9 +82,9 @@ def boot_calctest():
             data = open(shot, "rb").read()
             parts = data.split(b"\n", 3)   # P6, size, maxval, pixels
             px = parts[3]
-            accent = sum(1 for i in range(0, len(px) - 2, 3) if abs(px[i] - 0xb5) < 6 and abs(px[i + 1] - 0x50) < 6 and abs(px[i + 2] - 0x2c) < 6)
-            if accent < 300: fails.append(f"calctest screendump: only {accent} terracotta pixels, the Calculator window is not on screen")
-            else: print(f"  ok: the screendump shows the Calculator ({accent} pixels of its terracotta = key and error text)")
+            accent = sum(1 for i in range(0, len(px) - 2, 3) if abs(px[i] - 0x00) < 6 and abs(px[i + 1] - 0x62) < 6 and abs(px[i + 2] - 0xcc) < 6)
+            if accent < 300: fails.append(f"calctest screendump: only {accent} accent pixels, the Calculator window is not on screen")
+            else: print(f"  ok: the screendump shows the Calculator ({accent} pixels of its accent = key and error text)")
         finally:
             q.kill(); q.wait()
 

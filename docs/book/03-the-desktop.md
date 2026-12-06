@@ -20,7 +20,7 @@ Press Cmd and Space for Spotlight. Type a few letters and press Return to open a
 
 ## One light, everywhere
 
-The same rule lights the dock, the windows and the menus: one soft light from the top, no dark outlines, and one accent colour, terracotta. The Design rules in `docs/ARCHITECTURE.md` write these down as numbers, and checks hold the code to them.
+The same rule lights the dock, the windows and the menus: one soft light from the top, no dark outlines, and one accent colour, blue. The Design rules in `docs/ARCHITECTURE.md` write these down as numbers, and checks hold the code to them.
 
 ## Summary
 

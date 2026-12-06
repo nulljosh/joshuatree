@@ -22,7 +22,7 @@
 #define DARK   0x00C29A74
 #define LASTL  0x00E8C9A0
 #define LASTD  0x00B98455
-#define SEL    0x00B5502C
+#define SEL    0x000062CC
 #define INK    0x001C1C1E
 #define CREAM  0x00FAF8F4
 #define EBONY  0x00302C29

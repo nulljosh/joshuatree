@@ -115,7 +115,7 @@ try:
     ink = sum(1 for c in region(a, cx0 + 18, cy0 + 40, 110, 60) if min(c) > 0xd0)   # white on the sky
     check("the temperature is drawn large at the top left (%d ink pixels)" % ink, ink > 400, ink)
     sun = sum(1 for c in region(a, cx0 + vw - 20 - 52 - 40, cy0 + 82 - 40, 80, 80) if c == ACCENT)
-    check("the clear-sky glyph is the terracotta sun (%d accent pixels)" % sun, sun > 300, sun)
+    check("the clear-sky glyph is the yellow sun (%d accent pixels)" % sun, sun > 300, sun)
     pad, gap, n = 20, 10, 5
     ch = min(140, max(100, vh - 166)); cardtop = vh - 16 - ch; cw = (vw - 2 * pad - (n - 1) * gap) // n
     cards, gaps, inked = 0, 0, 0

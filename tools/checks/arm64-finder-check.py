@@ -94,7 +94,7 @@ class Boot:
 
 def ink(img, x, y, w, h, thr=0x60): return sum(1 for j in range(y, y + h) for i in range(x, x + w) if max(img[1][(j * img[0] + i) * 3:(j * img[0] + i) * 3 + 3]) < thr)
 def px(img, x, y): i = (y * img[0] + x) * 3; return tuple(img[1][i:i + 3])
-def accent(img, x, y, w, h): return sum(1 for j in range(y, y + h) for i in range(x, x + w) if abs(px(img, i, j)[0] - 0xB5) < 12 and abs(px(img, i, j)[1] - 0x50) < 12 and abs(px(img, i, j)[2] - 0x2C) < 12)
+def accent(img, x, y, w, h): return sum(1 for j in range(y, y + h) for i in range(x, x + w) if abs(px(img, i, j)[0] - 0x00) < 12 and abs(px(img, i, j)[1] - 0x62) < 12 and abs(px(img, i, j)[2] - 0xCC) < 12)
 
 def open_finder(b, word="finder"):
     n0 = len(b.uart())
@@ -119,7 +119,7 @@ try:
     img = b.shot(os.environ.get("FINDER_SHOT"))
     rows = [ink(img, cx + 170, cy + 32 + i * 24, 120, 24) for i in range(5)]
     check("on screen, the four rows have ink in the name column and the fifth does not (%s)" % rows, all(v > 20 for v in rows[:4]) and rows[4] == 0, rows)
-    check("the folder icons are the house accent (#b5502c)", accent(img, cx + 146, cy + 32, 20, 72) > 60, accent(img, cx + 146, cy + 32, 20, 72))
+    check("the folder icons are the house accent (#0062cc)", accent(img, cx + 146, cy + 32, 20, 72) > 60, accent(img, cx + 146, cy + 32, 20, 72))
     check("the sidebar carries ink", ink(img, cx, cy, 130, 160) > 40, ink(img, cx, cy, 130, 160))
     check("the selected row is shaded (#ede6dc) and the one under it is not", px(img, cx + 300, cy + 32 + 3) == (0xed, 0xe6, 0xdc) and px(img, cx + 300, cy + 32 + 24 + 3) == (0xfa, 0xf8, 0xf6),
           (px(img, cx + 300, cy + 35), px(img, cx + 300, cy + 59)))

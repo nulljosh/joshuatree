@@ -16,7 +16,7 @@ launcher (kernel/ring3app.c, RING3_APPS). The check then:
      and the same test run on the sky must fail (so the test is not vacuous);
   4. dumps twice a second apart: the town is alive (villagers walk, the river moves), so the frames differ;
   5. clicks each of the three buttons and reads "hamurabi: <label> chosen" off the serial port; the first one
-     must also be seen drawn pressed (the darker terracotta) and released again when the title is back. Each button
+     must also be seen drawn pressed (the darker accent) and released again when the title is back. Each button
      must start what it names (the story's opening card, a classic year, the robot's demo), and Esc or any key
      brings the title back;
   6. moves the focus ring with the arrow keys and presses Enter: the second button is chosen, from the keyboard.
@@ -64,8 +64,8 @@ CLOSE_RED = (0xFF, 0x5F, 0x57)
 VIEW_X, VIEW_Y = 78, 72   # gui_launch_from_dock: viewport at (x+8, y+32) for x=70, y=40
 VIEW_W, VIEW_H = 804, 345
 PARK = (480, 452)         # on the desktop, below the window and above the dock: the pointer is not in any picture
-ACCENT = (0xB5, 0x50, 0x2C)      # the primary button
-PRESSED = (0x8C, 0x3E, 0x20)     # the same button while pressed
+ACCENT = (0x00, 0x62, 0xCC)      # the primary button
+PRESSED = (0x00, 0x4C, 0x9F)     # the same button while pressed
 NOISE = {"present", "menubarredraw", "fullrepaint", "mwchrome", "wxfetch"}
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
@@ -382,7 +382,7 @@ try:
         time.sleep(0.2)
         if serial().count(line) != before + 1:
             fails.append(f"clicking '{labels[i]}' did not log exactly one '{line}'")
-        if i == 0 and not saw_pressed: fails.append("the primary button was never drawn pressed (darker terracotta) after a click")
+        if i == 0 and not saw_pressed: fails.append("the primary button was never drawn pressed (darker accent) after a click")
         if not wait_re(starts[i], pos, 5):
             fails.append(f"clicking '{labels[i]}' did not start what it names (no '{starts[i]}' in the log)")
         time.sleep(0.6)

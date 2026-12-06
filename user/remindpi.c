@@ -1,7 +1,7 @@
 /* remindpi: Reminders for the ARM (Pi) build, a ring-3 program at EL0 (3.17.0).
  *
  * user/reminders.c is the i386 app: a "[ ]" list and an add prompt behind the a key. This is the macOS-shaped one the Pi
- * gets: a title and a count, a list of rows with round check circles (terracotta when done), and a text field along the
+ * gets: a title and a count, a list of rows with round check circles (accent when done), and a text field along the
  * bottom that is always there. Type, Enter adds. Up from the field walks into the list; Space, Enter or a click on the
  * circle toggles done; Backspace or Delete on a row removes it; Down past the last row, Esc, or typing goes back to the
  * field; Esc in the field closes. A done item sinks to the bottom of the list; ticking it again lifts it above the done ones.

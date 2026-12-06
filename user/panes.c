@@ -22,7 +22,7 @@
  * Look: warm near-black page, scrollback in sand, a "> " prompt pinned to the
  * bottom of each pane in amber, block cursor in the focused pane. The grid is
  * libjt's antialiased DejaVu Sans Mono (jt_mono_draw, 8 px advance); the rail,
- * labels and hint are the proportional body face. Accent #b5502c.
+ * labels and hint are the proportional body face. Accent #0062cc.
  *
  * Commands go to the kernel through the one syscall SYS_SHELL_RUN, which
  * answers from a short allowlist (help echo uptime mem ps ls cat, see

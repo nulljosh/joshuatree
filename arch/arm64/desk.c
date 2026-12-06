@@ -504,7 +504,7 @@ void menubar_wifi(int state) {
         lx = wx - sg(6) - tw;
         text_draw(2, pc, lx, (mb + sg(8)) / 2, sg(120), fb_color(0x001C1C1E), fb, fb_pitch, W, H);
     }
-    if (mb_mic) {   /* voice mode is listening (ask.c): a terracotta microphone left of the status icons, a capsule on a stem */
+    if (mb_mic) {   /* voice mode is listening (ask.c): an accent microphone left of the status icons, a capsule on a stem */
         int mx = lx - sg(12) - isz, cw = isz * 2 / 5, ch = isz * 3 / 5, cx0 = mx + (isz - cw) / 2;
         unsigned t = fb_color(ui_accent);
         fb_rect(cx0, iy, cw, ch, t);

@@ -24,7 +24,7 @@
 #define INK    0x001C1C1E
 #define RED    0x00C0362C
 #define HINT   0x0075726E
-#define SEL    0x00B5502C
+#define SEL    0x000062CC
 
 #define CW 54
 #define CH 72
