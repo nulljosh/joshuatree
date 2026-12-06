@@ -59,9 +59,9 @@ try:
         parts = open(p, "rb").read().split(b"\n", 3); w, h = map(int, parts[1].split()); return w, h, parts[3]
     def count(img, rgb):
         w, h, b = img; return sum(1 for i in range(0, len(b), 3) if b[i:i + 3] == bytes(rgb))
-    def mark_edges(img):   # accent pixels with the bar's off-white 3 px to their left: the Spotlight caret mark. The wallpaper is the accent
-        w, h, b = img                       # itself since 3.0.0, so counting accent pixels would see the bar cover them and fall.
-        acc, off = bytes((0xb5, 0x50, 0x2c)), bytes((0xfa, 0xf8, 0xf4)); n = 0
+    def mark_edges(img):   # accent pixels with the bar's off-white 3 px to their left: the Spotlight caret mark. The wallpaper was the accent
+        w, h, b = img                       # itself in 3.0.0, so counting accent pixels would see the bar cover them and fall.
+        acc, off = bytes((0x00, 0x62, 0xcc)), bytes((0xfa, 0xf8, 0xf4)); n = 0
         for y in range(h):
             row = y * w * 3
             for x in range(3, w):
@@ -106,7 +106,7 @@ try:
         key(*shortcut); done(); opened()
         key("esc")
     step("closing Spotlight puts the desktop back (no accent mark left where the bar was)",
-         count(after, (0xb5, 0x50, 0x2c)) <= count(base, (0xb5, 0x50, 0x2c)))
+         count(after, (0x00, 0x62, 0xcc)) <= count(base, (0x00, 0x62, 0xcc)))
 
     # ---- 6 and 7: key repeat and Caps Lock ----
     def hold(qcode, secs):   # send-key taps for only 100 ms; this presses, waits, then releases

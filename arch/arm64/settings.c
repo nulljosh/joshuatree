@@ -87,18 +87,14 @@ const char *settings_sleep_name(int i) { return i >= 0 && i < SET_SLEEPS ? sleep
 void settings_set_sleep(int i) { sleep_pick = i < 0 ? 0 : i >= SET_SLEEPS ? SET_SLEEPS - 1 : i; }
 unsigned settings_sleep_cs(void) { return sleeps[sleep_pick].cs; }
 /* 13.21.0, Accent (Display): the colour of selections, buttons and carets, the kernel's and every app's (JT_SYS_ACCENT
-   hands it to ring 3). macOS's own accent choices. Blue on the Pi (Joshua: "default blue, not red orange"); QEMU builds keep
-   terracotta, as they keep the flat wallpaper, so the checks that read accent pixels read one colour. Saved as accent=. */
+   hands it to ring 3). macOS's own accent choices. Blue is the house accent, #0062cc (docs/ARCHITECTURE.md ACCENT), on the
+   Pi and on QEMU alike (Joshua: "no more reds, only blues"). Terracotta stays here as a choice only. Saved as accent=. */
 #define SET_ACCENTS 6
-static const struct { const char *name; unsigned rgb; } accents[SET_ACCENTS] = { { "Blue", 0x00007AFFu }, { "Purple", 0x00AF52DEu },
+static const struct { const char *name; unsigned rgb; } accents[SET_ACCENTS] = { { "Blue", 0x000062CCu }, { "Purple", 0x00AF52DEu },
     { "Terracotta", 0x00B5502Cu }, { "Orange", 0x00FF9500u }, { "Green", 0x0034C759u }, { "Graphite", 0x008E8E93u } };
-#ifdef PI_BUILD
 #define ACCENT_DEFAULT 0
-#else
-#define ACCENT_DEFAULT 2
-#endif
 static int accent_pick = ACCENT_DEFAULT;
-unsigned ui_accent = ACCENT_DEFAULT ? 0x00B5502Cu : 0x00007AFFu;
+unsigned ui_accent = 0x000062CCu;
 int settings_accent(void) { return accent_pick; }
 const char *settings_accent_name(int i) { return i >= 0 && i < SET_ACCENTS ? accents[i].name : ""; }
 void settings_set_accent(int i) { accent_pick = ((i % SET_ACCENTS) + SET_ACCENTS) % SET_ACCENTS; ui_accent = accents[accent_pick].rgb; }

@@ -14,9 +14,9 @@ must show the honest offline face over labelled sample data. The check:
      Weather surface;
      1c. proves from framebuffer pixels (not serial) that every section of the
      2.10.0 window drew, at the geometry the sample data implies: the hero's sun
-     disc, one terracotta high/low bar per day in the 7-day card at the x range its
+     disc, one yellow high/low bar per day in the 7-day card at the x range its
      low and high give, the hourly strip's sun and cloud glyphs and its scroll
-     thumb, and six detail tiles; then Tab/arrow keys: the terracotta focus ring
+     thumb, and six detail tiles; then Tab/arrow keys: the yellow focus ring
      appears on the details tiles, moves to the week card, Down picks the next
      day (selection pill moves, the tiles and their title change), and Right in
      the hourly strip scrolls it (the thumb moves, "Now" leaves);

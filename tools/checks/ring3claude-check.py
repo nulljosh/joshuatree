@@ -10,7 +10,7 @@ sees either.
 
 Boot 1, `open=claude` with the relay set:
   1. ask: types a question with QMP send-key letters, Enter; "claude: reply" on serial, the stub got
-     exactly the typed text on stdin, and the transcript gains real ink plus the terracotta "Claude"
+     exactly the typed text on stdin, and the transcript gains real ink plus the accent "Claude"
      label. A reply from the relay at all proves the kernel added the right bearer: the relay answers
      401 without it.
   2. resume: a second question reaches the stub with --resume <the session the first reply named>.
@@ -40,7 +40,7 @@ TOKEN = "jt-check-token-0123456789abcdef"
 OTHER = "jt-other-token-fedcba9876543210"
 WX, WY, WW, WH = 78, 72, 805, 345          # the dock-launch window content, logical px
 TOP, BOTTOM = WY + 46, WY + 270            # the transcript band
-ACCENT, ERR, BODY = (0xB5, 0x50, 0x2C), (0xA3, 0x3B, 0x3B), (0xF5, 0xF0, 0xEB)
+ACCENT, ERR, BODY = (0x00, 0x62, 0xCC), (0xA3, 0x3B, 0x3B), (0xF5, 0xF0, 0xEB)
 QUESTION = "what is in version"
 SECOND = "and again"
 fails = []
@@ -165,7 +165,7 @@ def main():
         check("read-only tools reached claude", bool(calls) and "--tools" in calls[0]["argv"] and "Bash" not in calls[0]["argv"])
         dink = ink(after) - ink0
         check("the answer is drawn (transcript ink grew)", dink > 1000, "+%d" % dink)
-        check("the terracotta Claude label is drawn", accent(after) - acc0 > 40, "+%d" % (accent(after) - acc0))
+        check("the accent Claude label is drawn", accent(after) - acc0 > 40, "+%d" % (accent(after) - acc0))
         print("     ink +%d, accent +%d" % (dink, accent(after) - acc0))
 
         # 2. resume

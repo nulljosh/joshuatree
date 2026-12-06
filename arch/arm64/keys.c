@@ -194,7 +194,7 @@ static int mc_n, mc_sel, mc_r[APP_SLOTS][4];
 static unsigned char mc_slot[APP_SLOTS];
 #define MC_CHIP_W 110
 #define MC_CHIP_H 26
-#define MC_TERRA ui_accent
+#define MC_ACCENT ui_accent
 static int mc_chip_x(int k) { return spot_lx + (LP_W - (4 * MC_CHIP_W + 3 * 10)) / 2 + k * (MC_CHIP_W + 10); }
 static int mc_chip_y(void) { return spot_ly + 14; }
 static void mc_ring(int i, unsigned c) {   /* the selection: a 3 px ring just outside the thumbnail */
@@ -233,7 +233,7 @@ void mc_open(void) {
     for (int k = 0; k < 4; k++) {
         char t[] = "Desktop 1"; t[8] = (char)('1' + k);
         int on = k == space_now(), x = mc_chip_x(k), y = mc_chip_y();
-        window_rect(x, y, MC_CHIP_W, MC_CHIP_H, on ? MC_TERRA : 0x00E6E1D9);
+        window_rect(x, y, MC_CHIP_W, MC_CHIP_H, on ? MC_ACCENT : 0x00E6E1D9);
         gui_text(t, x + (MC_CHIP_W - gui_text_width(t)) / 2, y + 5, on ? 0x00FFFFFF : 0x001C1C1E);
     }
     for (int i = 0; i < mc_n; i++) {
@@ -244,7 +244,7 @@ void mc_open(void) {
     if (!mc_n) { const char *e = "No windows on this desktop"; gui_text(e, spot_lx + (LP_W - gui_text_width(e)) / 2, ay + ah / 2 - 8, 0x0075726E); }
     heap_release(mark);
     fb_flush(spot_lx * s, spot_ly * s, w, h);
-    if (mc_n) mc_ring(0, MC_TERRA);
+    if (mc_n) mc_ring(0, MC_ACCENT);
     cur_frozen--; cur_show(); fb_release();
     con_quiet = 1; uart_puts("mission control open, desktop "); uart_dec((unsigned)space_now() + 1); uart_puts(", "); uart_dec((unsigned)mc_n); uart_puts(" windows\n");
 }
@@ -263,7 +263,7 @@ static int mc_key(unsigned code) {   /* every key is the card's while it is up *
     else if ((code == 105 || code == 106) && mc_n > 1) {
         mc_ring(mc_sel, 0x00faf8f4);
         mc_sel = (mc_sel + (code == 106 ? 1 : mc_n - 1)) % mc_n;
-        mc_ring(mc_sel, MC_TERRA);
+        mc_ring(mc_sel, MC_ACCENT);
         con_quiet = 1; uart_puts("mission control: selected "); uart_dec((unsigned)mc_sel); uart_putc('\n');
     }
     return 1;

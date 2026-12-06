@@ -1,6 +1,7 @@
 /* desk.c: cut out of main.c (the god-file split). The tree menu, the menu bar and its clock, the boot splash and the desktop's first paint. Built as part of main.o (the Makefile's MAINSRC) with
    main.c's own flags; what it shares with main.c is declared in kmain.h. */
 #include "kmain.h"
+#include "login.h"   /* LOGIN_SETUP_ON (15.3.0) */
 #include "lang.h"
 int ask_busy(void);   /* ask.c: a `sam` request is queued or waiting on the relay */
 #include "power.h"
@@ -504,7 +505,7 @@ void menubar_wifi(int state) {
         lx = wx - sg(6) - tw;
         text_draw(2, pc, lx, (mb + sg(8)) / 2, sg(120), fb_color(0x001C1C1E), fb, fb_pitch, W, H);
     }
-    if (mb_mic) {   /* voice mode is listening (ask.c): a terracotta microphone left of the status icons, a capsule on a stem */
+    if (mb_mic) {   /* voice mode is listening (ask.c): an accent microphone left of the status icons, a capsule on a stem */
         int mx = lx - sg(12) - isz, cw = isz * 2 / 5, ch = isz * 3 / 5, cx0 = mx + (isz - cw) / 2;
         unsigned t = fb_color(ui_accent);
         fb_rect(cx0, iy, cw, ch, t);
@@ -946,7 +947,7 @@ void splash_finish(void) {   /* everything boot waits for is done: the one deskt
     if (splash_on) {
         splash_step(6, "desktop");
         splash_on = 0;
-        if (accounts_count()) { desktop_deferred = 1; text_ok = text_init(); text_early = 1; }   /* the login card goes over the splash's colour; the desktop is first drawn after the sign-in */
+        if (accounts_count() || login_setup_wanted()) { desktop_deferred = 1; text_ok = text_init(); text_early = 1; }   /* the login card goes over the splash's colour; the desktop is first drawn after the sign-in */
         else fb_desktop();
     }
     if (!desktop_deferred) fb_diag();             /* it measures the console font, which the desktop's layout does */

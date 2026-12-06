@@ -67,7 +67,7 @@ static void tok_load(void) {
     fat_chdir("..");
 }
 static const struct samd_service *sam_service(void);   /* below: where `sam` asks, the card's SAMANTHA.TXT or the hosted default */
-static const struct samd_service *sam_first(void);     /* below: that service when it goes ahead of the relay, else 0 */
+static const struct samd_service *sam_first(void);     /* below: the service, asked before the relay, else 0 */
 static unsigned tok_len(void) { tok_load(); return card_tok_n ? card_tok_n : (unsigned)CLAUDE_TOKEN_LEN; }
 static void tok_copy(char *token) {   /* token holds 64 */
     tok_load();

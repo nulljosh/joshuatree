@@ -193,7 +193,7 @@ try:
     if not S.boot(ANN) or not S.users_pane(): check("ann signs in and Settings opens at Users", False, S.uart()[-700:]); raise SystemExit
     check("Settings has six sidebar sections and Down from Date and Time reaches Users", "settings section 5 Users\n" in S.uart())
     a = S.shot()
-    check("Users' sidebar tile is terracotta with a glyph", sum(1 for p in box(a, WX + 20, WY + 40 + 5 * 30, 18, 18) if p == (0xb5, 0x50, 0x2c)) > 100 and sum(1 for p in box(a, WX + 20, WY + 40 + 5 * 30, 18, 18) if sum(abs(p[k] - (0xfa, 0xf8, 0xf4)[k]) for k in range(3)) < 40) > 5)
+    check("Users' sidebar tile is accent with a glyph", sum(1 for p in box(a, WX + 20, WY + 40 + 5 * 30, 18, 18) if p == (0x00, 0x62, 0xcc)) > 100 and sum(1 for p in box(a, WX + 20, WY + 40 + 5 * 30, 18, 18) if sum(abs(p[k] - (0xfa, 0xf8, 0xf4)[k]) for k in range(3)) < 40) > 5)
     check("Return enters the pane", S.step("ret", "settings users view list\n"))
     time.sleep(0.4)
     lst = S.shot()

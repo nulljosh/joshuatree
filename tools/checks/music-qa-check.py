@@ -43,7 +43,7 @@ FB = 0xfd000000; W, H = 1920, 1080
 LOGICAL_W, LOGICAL_H = 960, 540
 VIEW_X, VIEW_Y = 78, 72     # the app viewport sits at (window x + 8, y + 32) for a window at 70, 40
 LIST_Y, ROW_H = 46, 26      # user/music.c
-TINT, ACCENT, BG = (0xF2, 0xE4, 0xDC), (0xB5, 0x50, 0x2C), (0xFA, 0xF8, 0xF6)
+TINT, ACCENT, BG = (0xF2, 0xE4, 0xDC), (0x00, 0x62, 0xCC), (0xFA, 0xF8, 0xF6)   # 15.2.3: the accent is house blue
 fails = []
 
 

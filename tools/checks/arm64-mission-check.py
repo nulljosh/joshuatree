@@ -3,7 +3,7 @@
 desktop's app windows as thumbnails, on a card of Spotlight's machinery. Headless QEMU virt, USB keyboard and mouse.
 
   1. Calendar, then Notes, open on desktop 1. Ctrl+Up: `mission control open, desktop 1, 2 windows`, the chip for desktop 1
-     is terracotta, and both thumbnails hold a window's pixels (not a blank card).
+     is the accent, and both thumbnails hold a window's pixels (not a blank card).
   2. Right, Enter: the second window (Calendar) comes to the front and the card closes.
   3. Ctrl+Up, a click on the Desktop 2 chip: `space 2`. Ctrl+Up there says 0 windows; Esc puts the screen back pixel for
      pixel. A click outside the card closes it too.
@@ -82,7 +82,7 @@ try:
     def keys(*k): cmd("send-key", keys=[{"type": "qcode", "data": x} for x in k]); time.sleep(0.3)
     def keys(*k): cmd("send-key", keys=[{"type": "qcode", "data": x} for x in k]); time.sleep(0.3)
     def px(img, x, y): i = (y * W + x) * 3; return img[i:i + 3]
-    TERRA, CREAM = b"\xb5\x50\x2c", b"\xfa\xf8\xf4"
+    ACCENT, CREAM = b"\x00\x62\xcc", b"\xfa\xf8\xf4"
     n = len(uart()); move_to((W - 500) // 2 + 24, 100 + 16); time.sleep(0.2); click()
     check("the boot Console closes first", wait_for("console closed", 40, n), uart()[n:][-200:])
     for slot, name in ((3, "calendar"), (4, "notes")):
@@ -93,10 +93,10 @@ try:
     check("Ctrl+Up opens Mission Control with both windows", wait_for("mission control open, desktop 1, 2 windows", 40, n), uart()[n:][-300:])
     time.sleep(0.5); mc = shot()
     if os.environ.get("JT_MC_SHOT"): open(os.environ["JT_MC_SHOT"], "wb").write(b"P6\n%d %d\n255\n" % (W, H) + mc)
-    terra = [(i // 3 % W, i // 3 // W) for i in range(0, len(mc), 3) if mc[i:i + 3] == TERRA and i // 3 // W < H // 2]
-    if not terra: check("the Desktop 1 chip is terracotta", False); raise SystemExit
+    terra = [(i // 3 % W, i // 3 // W) for i in range(0, len(mc), 3) if mc[i:i + 3] == ACCENT and i // 3 // W < H // 2]
+    if not terra: check("the Desktop 1 chip is the accent", False); raise SystemExit
     top = min(y for _, y in terra); chip = (min(x for x, y in terra if y == top), top)   # the chips sit above the selection ring
-    check("the Desktop 1 chip is terracotta", px(mc, chip[0] + 4, chip[1] + 3) == TERRA, chip)
+    check("the Desktop 1 chip is the accent", px(mc, chip[0] + 4, chip[1] + 3) == ACCENT, chip)
     cy = chip[1] + 13
     def ink(x0, y0, x1, y1): return sum(1 for y in range(y0, y1, 2) for x in range(x0, x1, 2) if px(mc, x, y) != CREAM)
     left, right = ink(chip[0], chip[1] + 50, W // 2 - 10, chip[1] + 250), ink(W // 2 + 10, chip[1] + 50, W - chip[0], chip[1] + 250)

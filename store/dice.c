@@ -11,7 +11,7 @@
 #define EDGE   0x00DDD8CE
 #define INK    0x001C1C1E
 #define HINT   0x0075726E
-#define ACCENT 0x00B5502C
+#define ACCENT 0x000062CC
 #define SIDE   112
 
 static struct jt_window_info win JT_DATA = {0, 0, 0, 0};

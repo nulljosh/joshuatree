@@ -221,7 +221,7 @@ void calc_paint(void) {
     gui_text(*in ? in : "Type or click a sum", x0 + 6, y0 + 3, *in ? 0x001C1C1E : 0x0075726E);
     gui_text(f & 1 ? (f & 2 ? "DEG" : "RAD") : "", x0 + w0 - 34, y0 + 3, 0x0075726E);
     if (f & 4) gui_text("M", x0 + w0 - 50, y0 + 3, ui_accent);
-    if (*out) gui_icon_text(out, x0 + w0 - 8 - gui_icon_text_w(out, 1, s), y0 + 20, 1, s, *out == 'E' ? 0x00b5502c : 0x001C1C1E);
+    if (*out) gui_icon_text(out, x0 + w0 - 8 - gui_icon_text_w(out, 1, s), y0 + 20, 1, s, *out == 'E' ? 0x000062cc : 0x001C1C1E);
     int cols, n = calc_keys(&cols);
     for (int i = 0; i < n; i++) {
         const char *k = calc_key(i);

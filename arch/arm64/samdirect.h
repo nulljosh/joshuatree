@@ -144,10 +144,9 @@ static inline void samd_hist_pop(struct samd_hist *h) {
     h->n = e;
 }
 
-/* Whether `sam` asks the service before the relay. named: the service was chosen on purpose (the card's SAMANTHA.TXT or
-   a build's SAM_HOSTED_HOST); relay: there is a relay token. Turing's public Worker, the Pi's default, keeps no
-   conversation and runs no actions yet, so it goes ahead of a dev card's relay only when someone chose it. */
-static inline int samd_service_first(int have_service, int named, int relay) { return have_service && (named || !relay); }
+/* Whether `sam` asks the service before the relay: whenever there is one (15.2.4). Turing's Worker runs the Pi's
+   actions since its 10.2.0, so the Mac relay (16 deletes it) is only the fallback, never a 3 s LAN search first. */
+static inline int samd_service_first(int have_service, int named, int relay) { (void)named; (void)relay; return have_service; }
 
 /* The request body: the system text, then the history. Its length, or 0 when it does not fit in cap. */
 static inline unsigned samd_body(char *o, unsigned cap, const char *sys, unsigned sn, const struct samd_hist *h) {
