@@ -33,8 +33,8 @@ dock_x0, dock_y0 = (W - (12 * icon + 11 * 6 + 2 * 10)) // 2, H - icon - 2 * 10 -
 def slot_centre(slot): return dock_x0 + 10 + slot * (icon + 6) + icon // 2, dock_y0 + 10 + icon // 2
 CREAM, RED = (0xfa, 0xf8, 0xf4), (0xff, 0x5f, 0x57)
 CARD_W, CARD_H, PAD, TOP, CW, CH, COLS = 646, 430, 22, 20, 86, 78, 7   # 4.24.0: the five games made 27, seven across; 4.25.0 Chess made 28; 6.1.0 Movies 29, a fifth row; 12.0 Photos 30
-SLOTS = [s_ for s_ in range(1, 31) if s_ != 18]   # slot 18 is the Finder, which is the Files tile (slot 1): the grid lists it once
-N = len(SLOTS)   # 29
+LP_SLOTS = [s_ for s_ in range(1, 31) if s_ != 18]   # slot 18 is the Finder, which is the Files tile (slot 1): the grid lists it once
+N = len(LP_SLOTS)   # 29
 CALC = 16   # the Calculator is the 17th name (slot 17; 7.8.0 Settings joined the dock)
 GREYED = ["Trash"]
 
@@ -133,7 +133,7 @@ try:
                 got = re.findall(r"launchpad: (\d+) (\w+)\n", uart())[-1:]
                 names.append(got[0] if got else None)
             nm = [g[1] for g in names if g]
-            if [g[0] for g in names if g] != [str(i) for i in SLOTS] or len(set(nm)) != N: fails.append(f"the arrow walk did not visit {N} distinct cells in order: {names}")
+            if [g[0] for g in names if g] != [str(i) for i in LP_SLOTS] or len(set(nm)) != N: fails.append(f"the arrow walk did not visit {N} distinct cells in order: {names}")
             else: print("  ok: Right and Down walk the selection over " + str(N) + " distinct names: " + ", ".join(nm))
             if "Finder" in nm or nm.count("Files") != 1: fails.append(f"the grid lists Files and Finder twice or Finder at all: {nm}")
             else: print("  ok: Files is listed once and there is no second Finder")
@@ -174,7 +174,7 @@ try:
                 for _ in range(8): key("down")
                 for _ in range(COLS): key("right")
                 k1 = re.findall(r"launchpad: (\d+) (\w+)\n", uart())[-1:]
-                if k0 != ["1"] or k1 != [(str(SLOTS[-1]), "Photos")]: fails.append(f"selection did not stop at the edges: {k0} {k1}")
+                if k0 != ["1"] or k1 != [(str(LP_SLOTS[-1]), "Photos")]: fails.append(f"selection did not stop at the edges: {k0} {k1}")
                 else: print("  ok: the selection stops at the first and last cell")
                 if not click(30, 100, "launchpad close"): pass
                 elif region(base, *box) != region(shot(), *box): fails.append("a click outside the card did not put the desktop back")
