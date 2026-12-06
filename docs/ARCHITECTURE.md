@@ -128,7 +128,7 @@ Each layer only leans on the ones above it on this page, so it reads top to bott
 | `arch/arm64/ask.c` (sam speed), `arch/arm64/tls.c`, `tools/checks/arm64-samfast-check.py` | `sam` is fast on the board (3.7.6). |
 | `arch/arm64/ask.c` (the bench), `tools/pi-bench.py`, `tools/checks/arm64-bench-check.py` | 13.16.0: `bench` lets the Mac run Terminal commands on the Pi, so a board test needs no second keyboard. |
 | `arch/arm64/ask.c`, `arch/arm64/claude_cfg.sh` | Claude in the ARM Terminal. |
-| `arch/arm64/ask.c` (`direct_post`), `arch/arm64/hear.h` (`hear_direct`), `arch/arm64/samdirect.h`, `tools/checks/sam-direct-check.py`, `tools/checks/arm64-sam-direct-check.py`, `tools/checks/arm64-hear-direct-check.py` | 15.2.0: Samantha with no Mac. 15.5.0: voice mode hears through the same service (`/api/stt`, Turing 10.4.0) before the relay. 15.6.0: `[[say]]` speaks from its `/api/speak` (8-bit 16 kHz) before the relay's `/api/tts`. `sam` asks the AI service from the Pi over its own HTTPS: the card's `JT/SAMANTHA.TXT` (`url=`, optional `token=`), else Turing's hosted `turing.jaybulb.com/api/chat`. The Pi sends her system text and the conversation in the chat shape both of Turing's servers take, and reads either reply shape. The relay is only a fallback. |
+| `arch/arm64/ask.c` (`direct_post`), `arch/arm64/hear.h` (`hear_direct`, `speak_direct`, `spotify_direct`), `arch/arm64/samdirect.h`, `tools/checks/sam-direct-check.py`, `tools/checks/arm64-sam-direct-check.py`, `tools/checks/arm64-hear-direct-check.py`, `tools/checks/arm64-spotify-direct-check.py` | 15.2.0: Samantha with no Mac. 15.5.0: voice mode hears through the same service (`/api/stt`, Turing 10.4.0) before the relay. 15.6.0: `[[say]]` speaks from its `/api/speak` (8-bit 16 kHz) before the relay's `/api/tts`. 15.7.0: Spotify in Blackcomb through its `/api/spotify/page` (Turing 10.5.0) with the card's `JT/SPOTIFY.TXT`, a rotated token written back. `sam` asks the AI service from the Pi over its own HTTPS: the card's `JT/SAMANTHA.TXT` (`url=`, optional `token=`), else Turing's hosted `turing.jaybulb.com/api/chat`. The Pi sends her system text and the conversation in the chat shape both of Turing's servers take, and reads either reply shape. The relay is only a fallback. |
 | `arch/arm64/main.c` (Console and Terminal) | The Console and two switchable Terminal sessions share one log renderer, each with its own scrollback: the Console (boot log. |
 | `arch/arm64/ask.c` (agent loop), `docs/GUIDE.md` (Samantha's agent loop on the Pi), `tools/checks/arm64-agent-check.py`, `tools/checks/pi-release-notoken-check.sh` | Samantha as an agent on the Pi. |
 | `arch/arm64/llm.c`, `arch/arm64/llm_model.S` | A small language model in the ARM kernel, no network. |
@@ -1731,7 +1731,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 - `JT_KEEP_TMP=1` keeps it for debugging.
 - `tools/checks/tmp-paths-check.py` fails any new fixed `/tmp/jt-*` path.
 
-### The suite (421 checks)
+### The suite (422 checks)
 
 | What it proves | File | Mode |
 |---|---|---|
@@ -1769,6 +1769,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 | YouTube clips are the whole video: yt.py fits a video into the Pi's bytes by bitrate across its full length, 320 wide when generous, cut only below a watchable floor, on generated videos with no network (static) | `tools/checks/yt-fit-check.py` | once |
 | Spotify remote on the Mac: spotify.py renders now playing, Play/Pause links and search hits from a saved Web API reply (HTML escaped), and refuses a wrong token, a bad command or URI, a GET and another path, with no network or account | `tools/checks/spotify-check.py` | once |
 | Spotify in Blackcomb: a spotify: address sends one command to spotify.py (a saved Web API reply) and shows the remote as a page whose Prev link sends the next command, with the token kept off the UART, in headless QEMU | `tools/checks/arm64-spotify-check.py` | once |
+| Spotify direct (15.7.0): spotify: in Blackcomb goes to the service's /api/spotify/page (Turing) over the Pi's own HTTPS with the card's JT/SPOTIFY.TXT, a rotated token is saved and used next, neither token is printed | `tools/checks/arm64-spotify-direct-check.py` | once |
 | SBC encoder: A2DP's codec in fixed point, its frames read back by ffmpeg's own SBC decoder as the 1000 and 440 Hz tones that went in, above 20 dB SNR, every frame a valid CRC-8, on a generated tone with no network (static) | `tools/checks/sbc-encode-check.py` | once |
 | Tab groups on the Pi: tab group save NAME keeps the open tabs in JT/TABGROUP.TXT, saving again rewrites the group, tab group NAME swaps them in, rm drops one, bad names and unknown groups are refused, and a second boot brings a group back from the card, in headless QEMU | `tools/checks/arm64-tabgroups-check.py` | once |
 | Photos on the Pi: the PHOTOS folder as a grid, one full size, a quarter turn, black and white and light kept in PHOTOEDT.TXT across a restart and reverted with 0, the photo itself never rewritten, in headless QEMU | `tools/checks/arm64-photos-check.py` | once |

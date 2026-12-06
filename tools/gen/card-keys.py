@@ -2,7 +2,7 @@
 """The dev card's keys as files on the card (13.19.0, arch/arm64/cardkeys.h), so a signed release image can replace the
 kernel with `update install` and still join Wi-Fi and reach the Mac's relay.
 
-    tools/gen/card-keys.py OUT_DIR    writes RELAYKEY.TXT, RELAYTA.BIN, WIFI.TXT and SAMANTHA.TXT into OUT_DIR (the card's JT/)
+    tools/gen/card-keys.py OUT_DIR    writes RELAYKEY.TXT, RELAYTA.BIN, WIFI.TXT, SAMANTHA.TXT and SPOTIFY.TXT into OUT_DIR (the card's JT/)
 
   RELAYKEY.TXT  the relay token from CLAUDE_RELAY_TOKEN_FILE (default ~/.claude-relay-token), one line
   RELAYTA.BIN   the relay CA from JT_RELAY_CA (default ~/.config/joshuatree/relay-tls/ca.pem) as one trust anchor
@@ -10,6 +10,9 @@ kernel with `update install` and still join Wi-Fi and reach the Mac's relay.
   SAMANTHA.TXT  15.2.0: where the Pi asks Samantha itself, no Mac (arch/arm64/samdirect.h), from SAM_SERVICE_FILE (default
                 ~/.config/joshuatree/samantha.txt): url=https://HOST[:PORT][/PATH] and an optional token= of 16 to 127
                 printable characters. With no file the Pi asks turing.jaybulb.com/api/chat, which needs no token.
+  SPOTIFY.TXT   15.7.0: the Spotify login the Pi sends with each command (arch/arm64/hear.h), from SPOTIFY_LOGIN (default
+                ~/.claude-relay-spotify.json, written once by spotify.py --login): client_id= and refresh=. The Pi
+                rewrites it when Spotify rotates the token.
 A file whose source is missing is left out, and the line says so. Never prints a key, a token or a passphrase.
 Run with --selftest for the format checks.
 """
@@ -46,6 +49,14 @@ def samantha(path):
         raise SystemExit("card-keys: the Samantha token must be 16 to 127 printable characters")
     return "url=%s\n" % url + ("token=%s\n" % tok if tok else "")
 
+def spotify(path):
+    """spotify.py's login store as the card's SPOTIFY.TXT, two lines hear.h reads."""
+    import json
+    d = json.load(open(path)); cid, rt = d.get("client_id", ""), d.get("refresh_token", "")
+    if not re.fullmatch(r"[A-Za-z0-9]{16,64}", cid) or not re.fullmatch(r"[!-~]{8,380}", rt):
+        raise SystemExit("card-keys: the Spotify login needs a client_id and a refresh_token")
+    return "client_id=%s\nrefresh=%s\n" % (cid, rt)
+
 def wifi(path):
     conf = dict(l.split("=", 1) for l in open(path).read().splitlines() if "=" in l)
     ssid, psk = conf.get("ssid", ""), conf.get("psk", "")
@@ -68,6 +79,8 @@ def main(out):
     if os.path.exists(wc): write("WIFI.TXT", wifi(wc)); done.append("Wi-Fi")
     sf = os.path.expanduser(os.environ.get("SAM_SERVICE_FILE", "~/.config/joshuatree/samantha.txt"))
     if os.path.exists(sf): write("SAMANTHA.TXT", samantha(sf)); done.append("Samantha service")
+    sp = os.path.expanduser(os.environ.get("SPOTIFY_LOGIN", "~/.claude-relay-spotify.json"))
+    if os.path.exists(sp): write("SPOTIFY.TXT", spotify(sp)); done.append("Spotify login")
     print("card keys: " + (", ".join(done) if done else "none (no token, CA or wifi.conf here)") + " on the card, so update install keeps them")
 
 def selftest():
@@ -84,6 +97,12 @@ def selftest():
     for bad in ("url=http://x.com\n", "url=https://x.com/a b\n", "url=https://x.com\ntoken=short\n", "url=https://x.com\nkey=1\n", "token=0123456789abcdef0123\n"):
         open(d + "/s", "w").write(bad)
         try: samantha(d + "/s"); raise AssertionError("accepted " + repr(bad))
+        except SystemExit: pass
+    open(d + "/p", "w").write('{"client_id": "0123456789abcdef0123456789abcdef", "refresh_token": "AQDx-7f_3k9"}')
+    assert spotify(d + "/p") == "client_id=0123456789abcdef0123456789abcdef\nrefresh=AQDx-7f_3k9\n"
+    for bad in ('{"client_id": "x", "refresh_token": "AQDx7f3k9"}', '{"client_id": "0123456789abcdef", "refresh_token": "a b"}'):
+        open(d + "/p", "w").write(bad)
+        try: spotify(d + "/p"); raise AssertionError("accepted " + bad)
         except SystemExit: pass
     print("card-keys selftest ok")
 
