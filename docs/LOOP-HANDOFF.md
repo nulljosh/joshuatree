@@ -37,3 +37,12 @@ Found, queued in this order:
 ```
 /loop joshuatree to v20. Each tick: check usage from the hook line; if the session is past 95% wait for its reset; if weekly is past 75% stop. First: the ship order in docs/LOOP-HANDOFF.md (15.1.3, 15.1.4 CI speedup, roadmap tidy, 15.2.0 with its review fixes, the blue sweep), then docs/LOOP-HANDOFF.md's board-night queue, then the Version plan toward 20. One PR at a time, merged on green, no reruns of real failures. Never the Mac relay, never ask Joshua to test, headless only, one-line replies.
 ```
+
+### Queued after the blue sweep (found 2026-12-06 00:15)
+- Live smoke (#1238): `wallfx-check.py rain` types `weatherfx rain` but it never reaches the shell (no `weatherfx:` on serial). WIP on branch `fix/live-smoke` in `../jt-flash` (local): a `weather_fx_force` so a live fetch cannot undo the knob. `satellite-wallpaper-check.py`: kernel JPEG hash differs from PIL's, likely the runner's libjpeg moved.
+- Code review of 15.1.2 (all real, all board-visible):
+  1. `arch/arm64/boot.c:542`: with a saved BT keyboard the dark screen never naps and runs at full clock. Use `bt_can_wake()` only in `input_present()`.
+  2. `arch/arm64/bt.c:952`: BT-mouse-only Pi can go dark for good once RETRY gives up after 30 tries. Wake the screen when the run gives up.
+  3. `arch/arm64/gpu.c:329`: `gpu test` leaves Settings, Spotlight, Calculator etc. open but undrawn.
+  4. `arch/arm64/settings.c:195`: a Park wallpaper picked on 15.1.0/15.1.1 resets to Dunes.
+  5. Nits: `temp` reads the asked clock (use 0x00030047), no check for bt_can_wake or the gpu repaint, landing marks still #b5502c.
