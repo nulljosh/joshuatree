@@ -38,8 +38,14 @@ k = open(os.path.join(root, "kernel/kernel.c")).read()
 apps = re.findall(r'\{"([^\"]+)"', re.search(r"struct app APPS\[GUI_APP_COUNT\] = \{(.*?)\n\};", k, re.S).group(1))
 symbols = {"GUI_APPS_FOLDER": apps.index("Apps"), "GUI_TRASH": apps.index("Trash"), "GUI_SETTINGS": apps.index("Settings")}
 def _slot(t): return symbols[t] if t in symbols else int(t)
-DOCK_ART = [art_vars[_slot(t)] for t in dock_order]
 DOCK_NAMES = [apps[_slot(t)] for t in dock_order]
+# 15.11.0: the Pi's dock draws sixteen tiles (arch/arm64/crash.c dock_tiles): the twelve, with Blackcomb, Photos, Music and
+# Movies (keys.c lp_art: APPS 19, 41, 24 and 25).
+d = dock_order   # 15.11.0, macOS's order: Files, Apps, Blackcomb, Mail, Photos, Calendar, Reminders, Notes, Movies, Music, then ours
+PI_ORDER = [d[1], d[0], "19", d[2], "41", d[3], d[5], d[4], "25", "24", d[7], d[8], d[9], d[6], d[10], d[11]]
+DOCK_ART = [art_vars[_slot(t)] for t in PI_ORDER]
+TILE_NAMES = [apps[_slot(t)] if _slot(t) < len(apps) else art_vars[_slot(t)] for t in PI_ORDER]   # Photos (41) is past the i386 APPS table
+TILES = len(PI_ORDER)
 def art_tile(var, pw, under=(0xef, 0xeb, 0xe4)):
     body = re.search(r"%s\[\d+\] = \{(.*?)\};" % var, icon_h, re.S).group(1)
     png = Image.open(io.BytesIO(bytes(int(b) for b in body.replace("\n", "").split(",") if b.strip()))).convert("RGBA")
@@ -117,8 +123,8 @@ def shoot(name, qemu_args, image, size=(800, 600), hover=False):
         # The dock is the i386 desktop's own (kernel/gui_paint.c, kernel/dock_geom.c): a 1080p screen is the 960x540
         # grid at scale 2, a smaller one scale 1. Same layout math as dock_geom.c, dock_scale_pct 7, 12 icons.
         s2 = 2 if h >= 1080 else 1; lw, lh = w // s2, h // s2
-        icon = max(16, min(lh * 7 // 100, (min(740, lw - 40) - 2 * 10 - 11 * 6) // 12))
-        dock_w = 12 * icon + 11 * 6 + 2 * 10; dock_x0 = (lw - dock_w) // 2; dock_y0 = lh - icon - 2 * 10 - 24
+        icon = max(16, min(lh * 7 // 100, (min(740, lw - 40) - 2 * 10 - 15 * 6) // 16))
+        dock_w = 16 * icon + 15 * 6 + 2 * 10; dock_x0 = (lw - dock_w) // 2; dock_y0 = lh - icon - 2 * 10 - 24
         dock_y = (dock_y0 - 24) * s2                                 # the top of the dock's band: the tribute sits above it
         win = [tuple(px[(y * w + x) * 3:(y * w + x) * 3 + 3]) for y in range(win_y + sc(32), win_y + win_h - sc(14)) for x in range(win_x + sc(8), win_x + win_w - sc(4))]
         ink = sum(1 for c in win if max(c) < 0x90)                  # dark text pixels
@@ -170,29 +176,29 @@ def shoot(name, qemu_args, image, size=(800, 600), hover=False):
         if quiet: pass
         elif sum(1 for c in title if max(c) < 0x80) < 15 * s2: fails.append(f"{name}: no 'Console' title in ink at the centre of the title band")
         else: print(f"  ok: {name} 'Console' title centred in the title band")
-        # The dock's hover label (gui_draw_dock_label): the dockhover test build hovers slot 3, Calendar. A pale capsule
+        # The dock's hover label (gui_draw_dock_label): the dockhover test build hovers tile 5, Calendar (15.11.0, macOS's order). A pale capsule
         # (DOCK_LABEL_BG) whose centre line is gui_dock_y0() - 13, with the name in ink. The shipped kernel has none.
-        cx, ly = dock_x0 + 10 + 3 * (icon + 6) + icon // 2, dock_y0 - 21
+        cx, ly = dock_x0 + 10 + 5 * (icon + 6) + icon // 2, dock_y0 - 21
         cap = [at(*L(x, ly + 1)) for x in range(cx - 10, cx + 11, 2)]
         lab = [at(x, y) for y in range((ly + 3) * s2, (ly + 16) * s2) for x in range((cx - 30) * s2, (cx + 30) * s2)]
         ink_ = sum(1 for c in lab if max(c) < 0x80)
         if hover:
-            if "M1d hover 3 Calendar" not in out: fails.append(f"{name}: no 'M1d hover 3 Calendar' line from the dockhover build")
-            if any(c != (0xf4, 0xf1, 0xec) for c in cap): fails.append(f"{name}: no hover label capsule over slot 3: {cap}")
+            if "M1d hover 5 Calendar" not in out: fails.append(f"{name}: no 'M1d hover 5 Calendar' line from the dockhover build")
+            if any(c != (0xf4, 0xf1, 0xec) for c in cap): fails.append(f"{name}: no hover label capsule over tile 5: {cap}")
             elif ink_ < 20 * s2: fails.append(f"{name}: the hover label has no name in ink ({ink_} pixels)")
-            else: print(f"  ok: {name} hover label over slot 3: capsule {cap[0]}, {ink_} ink pixels of 'Calendar'")
+            else: print(f"  ok: {name} hover label over tile 5: capsule {cap[0]}, {ink_} ink pixels of 'Calendar'")
         elif sum(1 for c in cap if c == (0xf4, 0xf1, 0xec)) > 2: fails.append(f"{name}: a hover label shows with nothing hovered")
-        if "M1d dock 12 icons" not in out: fails.append(f"{name}: no 'M1d dock 12 icons' line: the icon artwork did not draw")
+        if "M1d dock %d icons" % TILES not in out: fails.append(f"{name}: no 'M1d dock {TILES} icons' line: the icon artwork did not draw")
         tiles = []                                                   # each slot's tile: the icon artwork, not bare tray
-        for slot in range(12):
+        for slot in range(TILES):
             x0, y0 = (dock_x0 + 10 + slot * (icon + 6)) * s2, (dock_y0 + 10) * s2
             px_ = [at(x, y) for y in range(y0 + 4 * s2, y0 + (icon - 4) * s2, s2) for x in range(x0 + 4 * s2, x0 + (icon - 4) * s2, s2)]
             tiles.append((sum(1 for c in px_ if c != (0xef, 0xeb, 0xe4)) * 100 // len(px_), len(set(px_))))
         bare = [i for i, (cover, _) in enumerate(tiles) if cover < 60]
         if bare: fails.append(f"{name}: dock slots {bare} show the tray, not an icon (cover % per slot: {[t[0] for t in tiles]})")
-        elif len({at((dock_x0 + 10 + k * (icon + 6) + icon // 2) * s2, (dock_y0 + 10 + icon // 3) * s2) for k in range(12)}) < 6:
-            fails.append(f"{name}: the 12 dock tiles look alike, the artwork is not drawing")
-        else: print(f"  ok: {name} dock: 12 icon tiles of {icon} at scale {s2}, {min(t[1] for t in tiles)}+ colours each")
+        elif len({at((dock_x0 + 10 + k * (icon + 6) + icon // 2) * s2, (dock_y0 + 10 + icon // 3) * s2) for k in range(TILES)}) < 6:
+            fails.append(f"{name}: the {TILES} dock tiles look alike, the artwork is not drawing")
+        else: print(f"  ok: {name} dock: {TILES} icon tiles of {icon} at scale {s2}, {min(t[1] for t in tiles)}+ colours each")
         y0 = (dock_y0 + 10) * s2
         if s2 == 2 and icon * s2 < ART_SIZE:                         # at 1080p each tile is the shared art, area-filtered exactly
             off = []
@@ -200,7 +206,7 @@ def shoot(name, qemu_args, image, size=(800, 600), hover=False):
                 want_t = art_tile(var, icon * s2)
                 x0 = (dock_x0 + 10 + slot * (icon + 6)) * s2
                 bad_px = sum(1 for (j, i), c in want_t.items() if at(x0 + i, y0 + j) != c)
-                if bad_px: off.append(f"{DOCK_NAMES[slot]} ({bad_px} px)")
+                if bad_px: off.append(f"{TILE_NAMES[slot]} ({bad_px} px)")
             if off: fails.append(f"{name}: dock tiles differ from the shared icon art (kernel/icon_art.h): {', '.join(off)}")
             else: print(f"  ok: {name} the other 10 dock tiles are the shared icon art, pixel for pixel")
         for what, (x, y), c in want:
@@ -213,6 +219,7 @@ def shoot(name, qemu_args, image, size=(800, 600), hover=False):
 
 # Compare the ARM labels with the same APPS[] mapping used for artwork above.
 i386_names = DOCK_NAMES
+if "{1, 0, SPOT_BROWSER, 2, SPOT_GAME0 + 11, 3, 5, 4, SPOT_GAME0 + 10, SPOT_MUSIC, 7, 8, 9, 6, DOCK_SETTINGS, GUI_ICON_COUNT - 1}" not in open(os.path.join(root, "arch/arm64/crash.c")).read(): fails.append("crash.c dock_tiles is not the order PI_ORDER expects")
 arm_names = re.findall(r'"([^"]+)"', re.search(r"dock_names\[GUI_ICON_COUNT\] = \{(.*?)\};", main_c).group(1))
 if arm_names != i386_names: fails.append(f"main.c dock_names {arm_names} differ from the i386 dock {i386_names}")
 else: print("  ok: the ARM dock's names match APPS[] for the default order")

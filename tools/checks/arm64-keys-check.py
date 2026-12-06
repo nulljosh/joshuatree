@@ -7,7 +7,7 @@ virtio keyboard, and keys go in through QMP send-key, the path arm64-claude-cons
   2. typing "term" narrows it to one name ("spotlight: term 1"); Enter opens the Terminal ("terminal open") and the
      Terminal has the keyboard: "sam hi" and Enter reach ask.c, which answers with a samantha: line.
   3. Esc hands the keys back to the desktop ("console open"); Right three times moves the dock's label to Calendar
-     ("M1d hover 2 Mail" on the way) and Enter opens that tile: Calendar, user/calendar.c in its own window ("M3c window
+     ("M1d hover 3 Mail" on the way) and Enter opens that tile: Calendar, user/calendar.c in its own window ("M3c window
      calendar first frame"), which takes the keys, so Esc closes it ("M3c app calendar exit 0").
   4. F2 opens the Terminal at once; Esc back; F1 opens Spotlight and Esc closes it ("spotlight close").
   5. Every Spotlight shortcut toggles it closed and restores the covered pixels exactly. F2 and Ctrl+T also dismiss
@@ -81,8 +81,8 @@ try:
     done = expect("terminal open", "Enter opens the Terminal"); key("ret"); done()
     done = expect("samantha:", "the Terminal has the keyboard: 'sam hi' and Enter get a samantha: line", 150); key("s", "a", "m", "spc", "h", "i", "ret"); done()
     done = expect("console open", "Esc hands the keys back to the desktop"); key("esc"); done()
-    done = expect("M1d hover 2 Mail", "Right moves the dock's label along"); key("right", "right", "right"); done()
-    done = expect("M1d hover 3 Calendar", "to Calendar"); key("right"); done()
+    done = expect("M1d hover 3 Mail", "Right moves the dock's label along"); key("right", "right", "right", "right"); done()
+    done = expect("M1d hover 5 Calendar", "to Calendar"); key("right", "right"); done()
     done = expect("M3c window calendar first frame", "Enter opens the selected dock tile: Calendar, at EL0 in its own window"); key("ret"); done()
     done = expect("M3c app calendar exit 0", "Esc goes to Calendar, which closes itself"); key("esc"); done()
     done = expect("terminal open", "F2 opens the Terminal at once"); key("f2"); done()

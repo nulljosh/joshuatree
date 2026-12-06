@@ -445,6 +445,9 @@ extern int off_on;
 extern int con_to_term;
 extern int face_mouth;
 extern const char *const dock_names[GUI_ICON_COUNT];   /* crash.c */
+extern const int dock_tiles[DOCK_TILES];   /* crash.c, 15.10.0: the slot each dock tile opens */
+const char *dock_tile_label(int tile), *dock_tile_name(int tile);    /* crash.c: a tile's name in the picked language where lang.h has it */
+int lp_art(int slot);                      /* keys.c: a slot's ICON_ART index */
 extern const char *const game_names[12];
 #define DOCK_BAND_LIFT 6   /* logical px of the hover band copy above band_top (crash.c dock_band_y) */
 int dock_band_y(void);

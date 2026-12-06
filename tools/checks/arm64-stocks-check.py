@@ -63,8 +63,8 @@ def check(name, ok, detail=""):
     if not ok: fails.append(name)
 
 W, H = 800, 600
-icon = max(16, min(H * 7 // 100, (min(740, W - 40) - 2 * 10 - 11 * 6) // 12))
-dock_x0, dock_y0 = (W - (12 * icon + 11 * 6 + 2 * 10)) // 2, H - icon - 2 * 10 - 24
+icon = max(16, min(H * 7 // 100, (min(740, W - 40) - 2 * 10 - 15 * 6) // 16))
+dock_x0, dock_y0 = (W - (16 * icon + 15 * 6 + 2 * 10)) // 2, H - icon - 2 * 10 - 24
 def slot_centre(slot): return dock_x0 + 10 + slot * (icon + 6) + icon // 2, dock_y0 + 10 + icon // 2
 BG, GREEN, PILLRED, RED = (0xf5, 0xf0, 0xeb), (0x41, 0x85, 0x4b), (0xb5, 0x16, 0x16), (0xff, 0x5f, 0x57)
 
@@ -117,7 +117,7 @@ try:
     base = shot()
     # ---- Stocks from the dock ----
     n0 = len(uart())
-    click(*slot_centre(9))
+    click(*slot_centre(12))
     ok = wait_for("M3c window stocks first frame", 8, n0)
     out = uart()[n0:]
     check("the Stocks tile starts user/stocks_pi.c under the scheduler, not the old 'not on ARM yet' line",
@@ -209,7 +209,7 @@ try:
     if wait_for("M2 input ready", 40):
         s_ = socket.socket(socket.AF_UNIX); s_.settimeout(20); s_.connect(sock + "2"); f = s_.makefile("rw"); f.readline()
         cmd("qmp_capabilities")
-        n = len(uart()); click(*slot_centre(9))
+        n = len(uart()); click(*slot_centre(12))
         ok = wait_for("M3c window stocks first frame", 8, n)
         check("with no network Stocks opens with no prices and says so, nothing made up",
               ok and "stocks: no network, no prices\n" in uart()[n:] and "stocks: no prices\n" in uart()[n:], uart()[n:][-300:])

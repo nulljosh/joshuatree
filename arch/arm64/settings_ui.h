@@ -99,7 +99,7 @@ static void set_value(int sec, int r, char *b) {
 #endif
         }
     } else if (sec == SET_DOCK) {
-        if (r == 0) { s_num(b, (unsigned)settings_dock()); s_cat(b, "%"); } else if (r == 1) s_cat(b, settings_mag_name(settings_mag())); else s_num(b, GUI_ICON_COUNT);
+        if (r == 0) { s_num(b, (unsigned)settings_dock()); s_cat(b, "%"); } else if (r == 1) s_cat(b, settings_mag_name(settings_mag())); else s_num(b, DOCK_TILES);
     } else {
         char time[40]; set_time_text(time, date, zone);
         s_cat(b, r == 0 ? time : r == 1 ? date : r == 2 ? zone : "Network, over HTTPS");

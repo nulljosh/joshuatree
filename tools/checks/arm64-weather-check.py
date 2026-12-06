@@ -45,8 +45,8 @@ def check(name, ok, detail=""):
     if not ok: fails.append(name)
 
 W, H = 800, 600
-icon = max(16, min(H * 7 // 100, (min(740, W - 40) - 2 * 10 - 11 * 6) // 12))
-dock_x0, dock_y0 = (W - (12 * icon + 11 * 6 + 2 * 10)) // 2, H - icon - 2 * 10 - 24
+icon = max(16, min(H * 7 // 100, (min(740, W - 40) - 2 * 10 - 15 * 6) // 16))
+dock_x0, dock_y0 = (W - (16 * icon + 15 * 6 + 2 * 10)) // 2, H - icon - 2 * 10 - 24
 def slot_centre(slot): return dock_x0 + 10 + slot * (icon + 6) + icon // 2, dock_y0 + 10 + icon // 2
 BG, CARD, ACCENT, RED = (0x3d, 0x7f, 0xd6), (0x56, 0x8f, 0xdd), (0xff, 0xc9, 0x3c), (0xff, 0x5f, 0x57)   # 13.21.0: sky, card, sun
 
@@ -99,7 +99,7 @@ try:
     base = shot()
     # ---- Weather from the dock ----
     n0 = len(uart())
-    click(*slot_centre(8))
+    click(*slot_centre(11))
     ok = wait_for("M3c window weather first frame", 8, n0)
     out = uart()[n0:]
     check("the Weather tile starts user/weather_pi.c under the scheduler, not the old 'not on ARM yet' line",
@@ -162,7 +162,7 @@ try:
     if wait_for("M2 input ready", 40):
         s_ = socket.socket(socket.AF_UNIX); s_.settimeout(20); s_.connect(sock + "2"); f = s_.makefile("rw"); f.readline()
         cmd("qmp_capabilities")
-        n = len(uart()); click(*slot_centre(8))
+        n = len(uart()); click(*slot_centre(11))
         ok = wait_for("M3c window weather first frame", 8, n)
         check("with no network Weather opens with no reading and says so, nothing made up",
               ok and "weather: no network, no reading\n" in uart()[n:] and "weather: 0 saved, days 0\n" in uart()[n:], uart()[n:][-300:])

@@ -31,8 +31,8 @@ BAR_TINT = ((WALL[2] + 255) // 2) - ((WALL[0] + 255) // 2)   # 8.9.0: the bar is
 
 def geom(w, h):
     s = 2 if h >= 1080 else 1; lw, lh = w // s, h // s
-    icon = max(16, min(lh * 7 // 100, (min(740, lw - 40) - 2 * 10 - 11 * 6) // 12))
-    dock_w = 12 * icon + 11 * 6 + 2 * 10; x0 = (lw - dock_w) // 2; y0 = lh - icon - 2 * 10 - 24
+    icon = max(16, min(lh * 7 // 100, (min(740, lw - 40) - 2 * 10 - 15 * 6) // 16))
+    dock_w = 16 * icon + 15 * 6 + 2 * 10; x0 = (lw - dock_w) // 2; y0 = lh - icon - 2 * 10 - 24
     return s, icon, x0, y0
 
 
@@ -142,7 +142,7 @@ try:
             def click():
                 cmd("input-send-event", events=[{"type": "btn", "data": {"down": True, "button": "left"}}])
                 cmd("input-send-event", events=[{"type": "btn", "data": {"down": False, "button": "left"}}])
-            mx, my = slot_centre(W, H, 11)   # 7.8: Trash is the twelfth tile, Settings sits before it
+            mx, my = slot_centre(W, H, 15)   # 7.8: Trash is the last tile (15.11.0: the sixteenth), Settings sits before it
             if not move_to(mx, my): fails.append("could not move onto the Trash tile")
             else:
                 click()
@@ -153,7 +153,7 @@ try:
                     ink = sum(1 for c in well if max(c) < 0x90)
                     if px(img, W // 2, wy + wh - 8 - 2) != (255, 255, 255) or ink < 300: fails.append(f"the opened Console does not show the boot log ({ink} ink pixels)")
                     else: print(f"  ok: a dock click opens the Console with the buffered boot log ({ink} ink pixels)")
-            tx, ty = slot_centre(W, H, 6)
+            tx, ty = slot_centre(W, H, 13)
             if not move_to(tx, ty): fails.append("could not move onto the Terminal tile")
             else:
                 click()

@@ -63,5 +63,6 @@ Everything here runs on the Pi by itself (Joshua, 2026-11-30: nothing may need t
 51. **Two Bluetooth mice at once.** Pair the first mouse in Settings, Bluetooth, then the second. Both move the one pointer, and both still work after a restart. Board-night list: two LE devices at once.
 52. **Blackcomb scrolling.** Open a long page (`en.wikipedia.org/wiki/Raspberry_Pi`) and scroll top to bottom with the wheel and with the keys. Say if it lags or tears.
 53. **A big download over Wi-Fi.** On Wi-Fi only, open a page with large pictures, then `update`. Neither stalls. Board-night list: Wi-Fi frames over 2048 bytes.
+54. **The dock as on a Mac (15.11.0).** Sixteen tiles in a Mac's order: Files, Apps, Blackcomb, Mail, Photos, Calendar, Reminders, Notes, Movies, Music, then Samantha, Weather, Stocks, Terminal, Settings and the Trash. The four new icons are glass like the rest. Hover each new one: its name shows. Click each: it opens, and a dot shows under it while it is open. Left and right arrows with nothing open walk all sixteen.
 
 Steps 1 to 3 are 10.0. Step 4 is 9.0's touch screen. Steps 5 to 9 are the 8.x fixes.
