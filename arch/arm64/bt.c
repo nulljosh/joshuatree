@@ -36,7 +36,7 @@
    the mouse advertises when it wakes), then LE Start Encryption with the saved LTK, EDIV and Rand in place of the STK,
    Encryption Change, `bt: reconnected`, and the same GATT steps as a first pairing. An LE mouse needs no Link Key Request
    reply; that is the BR/EDR flow. Each try waits at most 12 seconds (RECONN_MS), then the next
-   follows after 2, 4, 8, 15 and then 30 seconds (state RETRY, no busy wait), up to 30 tries (RC_MAX); the record is kept.
+   follows after 2, 4, 8, 15 and then 30 seconds (state RETRY, no busy wait), 30 quick tries (RC_MAX), then one a minute for good; the record is kept.
    The same run starts when a connected mouse drops (it slept) and on `bt reconnect`, so no reboot is needed. Wi-Fi stays
    held through the short pauses and goes back during the long ones. `bt status` shows searching, connected or idle, the
    saved address with all but its last byte masked, the tries and the last error. The record is erased only when the mouse does not know the
@@ -116,7 +116,7 @@ int pi_exp_gpio(unsigned pin, unsigned on);    /* wifi.c */
 #define LINK_MS 10000                    /* the most we wait on the mouse for any one step */
 #define PASSKEY_MS 30000                 /* 6.89.0: SMP's own limit, for a person typing the passkey */
 #define RECONN_MS 12000                  /* the most one reconnect try waits for the saved mouse to answer */
-#define RC_MAX 30                        /* tries in one reconnect run (boot, a dropped link or `bt reconnect`), then it rests */
+#define RC_MAX 30                        /* quick tries in a reconnect run (boot, a dropped link or `bt reconnect`), then one a minute */
 #define PAIR_FILE "BTPAIR.BIN"
 #define FOREVER (~0UL)
 
@@ -174,11 +174,12 @@ static void rc_begin(unsigned delay) {   /* a reconnect run: the first try after
 }
 static void settle(void) {   /* a link try is over and the radio idle: ready again, or the next reconnect try after a pause (2, 4, 8, 15, then 30 s) */
     static const unsigned wait[5] = { 2000, 4000, 8000, 15000, 30000 };
-    if (rc_on && rc_n >= RC_MAX) {
-        rc_on = 0; put("bt: gave up reconnecting after "); put_dec((int)rc_n); put(" tries. Wake the mouse, then bt reconnect"); note_err(); say();
-    }
+    /* 15.9.4: a run never ends on its own. Giving up after RC_MAX left a mouse that slept through a few reboots unpaired
+       until `bt reconnect`, and with nothing left to wake the screen the saver stayed off too (input_present). Past RC_MAX
+       it tries once a minute, quietly, Wi-Fi given back between tries. */
+    if (rc_on && rc_n == RC_MAX) { put("bt: no mouse after "); put_dec((int)rc_n); put(" tries, now once a minute. Wake it, or bt reconnect"); note_err(); say(); }
     if (!rc_on) { st = READY; until = FOREVER; wifi_release(); return; }
-    unsigned w = wait[rc_n ? (rc_n - 1 < 4 ? rc_n - 1 : 4) : 0];
+    unsigned w = rc_n >= RC_MAX ? 60000 : wait[rc_n ? (rc_n - 1 < 4 ? rc_n - 1 : 4) : 0];
     if (w > 8000) wifi_release();         /* a long pause gives the antenna back to Wi-Fi; the next try holds it again */
     st = RETRY; until = now() + ms(w);
 }
@@ -740,7 +741,7 @@ static void rc_try(void) {   /* one reconnect try from the saved record: the car
     struct btp r;
     if (!pair_load(&r)) { wipe(&r, sizeof r); rc_on = 0; { const char *m = "no saved pairing"; unsigned i = 0; for (; m[i]; i++) rc_err[i] = m[i]; rc_err[i] = 0; } settle(); return; }   /* a card-less session says nothing */
     rc_n++;
-    if (rc_n > 1 && rc_n % 5 == 1) { put("bt: still looking for "); put(r.name[0] ? r.name : "the saved mouse"); put(", try "); put_dec((int)rc_n); say(); }
+    if (rc_n > 1 && rc_n < RC_MAX && rc_n % 5 == 1) { put("bt: still looking for "); put(r.name[0] ? r.name : "the saved mouse"); put(", try "); put_dec((int)rc_n); say(); }
     reconn_start(&r); wipe(&r, sizeof r);
 }
 static void step(void) {
