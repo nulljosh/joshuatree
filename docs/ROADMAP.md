@@ -20,7 +20,7 @@ Rules:
 
 ### Version plan
 
-Where this goes, one major version at a time. 1 to 15 have shipped (see Shipped). 16 to 20 each have a gate: the proof that the major is done. Joshua confirms each number. Past 20 it is a direction, not a schedule (in the details below).
+Where this goes, one major version at a time. 1 to 15 have shipped (see Shipped). 16 to 20 each have a gate: the proof that the major is done. Joshua confirms each number. 21 to 100 follow, each with a gate too.
 
 - **11 to 15, shipped.** 11 a laptop. 12 macOS 27 parity. 13 Bluetooth. 14 graphics: the Pi's V3D draws the desktop. 15 a 64-bit PC: the x86-64 desktop boots through UEFI firmware. Its 15.x steps are still open (see Now).
 - **16 On its own.** Nothing needs the Mac. Samantha calls the model from the Pi over its own HTTPS, with the key on the card. Speech-to-text and Spotify move onto the Pi, and `tools/claude-relay/` is deleted (issues 1227, 1195). Gate: the suite has no relay process anywhere, and `sam` answers on the board with the Mac off.
@@ -29,100 +29,131 @@ Where this goes, one major version at a time. 1 to 15 have shipped (see Shipped)
 - **19 Any screen.** Both HDMI ports, external displays, and every app sharp at 2x. Gate: two monitors on the Pi (board).
 - **20 Poster redesign and themes.** A flat mid-century concert poster look (`docs/brand/v20-reference.jpg`): cream paper, blocks of cobalt and black, a red sun, a yellow moon, dots for clouds and stars, green land, one big serif face. Flat shapes only, no gradients, shadows or glass. The desktop by day, a dark mode by night. Three to five whole-system themes in Settings, the poster one first. Gate: Joshua signs off on the desktop, the dock, one app and the login screen on the board.
 - **Mobile companion** (Joshua, 2026-12-02: "an iOS counterpart"). Not the 2027 phone port. A SwiftUI iPhone app that talks to the machine over Bluetooth and the local network, never through a Mac. It sets up Wi-Fi on a fresh card, runs `update`, syncs Notes, Calendar and files, mirrors the screen, and talks to Samantha. Its steps are minors. It takes the next major when its gate passes. Gate: a fresh Pi set up and updated from the phone alone, with no keyboard plugged in.
-- **Goals with no number yet.** Each takes the next major when its gate passes, in whatever order they finish. Printers and scanners (IPP and eSCL; gate: the Mac's stub printer in QEMU, then a real printer). Power management that beats the laptop's stock OS on battery (gate: timed on the board). Three shipping devices, the dev kit, a laptop and a desktop (gate: a stranger buys and boots each one). No phone before 2027 (Joshua, 2026-11-15: "it's a computer not a phone").
+- **Goals with no number yet.** Each takes the next major when its gate passes, in whatever order they finish. Printers and scanners (IPP and eSCL; gate: the Mac's stub printer in QEMU, then a real printer). Power management that beats the laptop's stock OS on battery (gate: timed on the board). No phone before 2027 (Joshua, 2026-11-15: "it's a computer not a phone").
 
-<details><summary>21 to 100, a direction, not a schedule</summary>
+### 21 to 100
 
-- **21 to 30: an ecosystem**
-  - 21 An SDK anyone can build apps with
-  - 22 A package manager and updates for every app
-  - 23 An app store
-  - 24 Accounts and more than one person per machine
-  - 25 Backups and restore
-  - 26 Sync between your Joshua Tree devices
-  - 27 Plugins for the desktop and for Samantha
-  - 28 The first hundred apps by other people
-  - 29 Localization into the top 25 languages
-  - 30 Accessibility complete: screen reader, voice control, high contrast
-- **31 to 40: Samantha grows up**
-  - 31 You speak, she hears. Voice in, not just voice out
-  - 32 She sees the screen and understands it
-  - 33 She runs every app for you, end to end
-  - 34 She remembers you, on the device, private
-  - 35 She plans multi-step tasks and checks her own work
-  - 36 Her face is a real-time, fully lip-synced video, on the device
-  - 37 Custom characters: pick her face and voice, or make your own
-  - 38 She learns from your corrections without the cloud
-  - 39 Samantha for developers: she writes and ships apps with you
-  - 40 Most people use Joshua Tree by talking
-- **41 to 50: trust**
-  - 41 A security audit by outsiders
-  - 42 The kernel core formally verified
-  - 43 Every app sandboxed with explicit permissions
-  - 44 Encrypted disk by default
-  - 45 Reproducible builds: anyone can prove the image matches the source
-  - 46 A bug bounty
-  - 47 Messaging, end to end encrypted
-  - 48 Federated services you can host yourself
-  - 49 Ten years of updates promised per device
-  - 50 Trusted enough for banks and hospitals
-- **51 to 60: pro tools**
-  - 51 The terminal trades, through real brokers
-  - 52 Research: fundamentals, filings, screeners
-  - 53 A photo editor
-  - 54 A music studio
-  - 55 A video editor
-  - 56 A full IDE
-  - 57 A spreadsheet that runs a business
-  - 58 A word processor that runs a publisher
-  - 59 Design and 3D tools
-  - 60 Professionals switch for the tools, not the novelty
-- **61 to 70: scale**
-  - 61 10,000 devices shipped
-  - 62 An education edition for schools
-  - 63 Fleet management for companies
-  - 64 100 languages
-  - 65 100,000 devices
-  - 66 Manufacturing partners build their own Joshua Tree machines
-  - 67 Joshua Tree certified hardware program
-  - 68 A foundation to steward the OS
-  - 69 A million devices
-  - 70 Profitable on hardware alone
-- **71 to 80: new shapes**
-  - 71 The kitchen display: Samantha on the counter
-  - 72 The car
-  - 73 The watch
-  - 74 Glasses
-  - 75 One OS across all your devices, handing tasks between them
-  - 76 Tiny embedded Joshua Tree for appliances
-  - 77 Joshua Tree in space (a satellite or a rover payload)
-  - 78 A home server edition
-  - 79 Accessibility devices built on it
-  - 80 Ten form factors, one kernel
-- **81 to 90: it improves itself**
-  - 81 Samantha writes most new code, reviewed
-  - 82 Updates proven safe before they ship
-  - 83 The OS tunes itself to your hardware
-  - 84 Drivers written by Samantha from a chip's datasheet
-  - 85 Every bug report fixed by Samantha within a day
-  - 86 A verified compiler
-  - 87 New apps generated from a sentence
-  - 88 The OS explains every decision it makes
-  - 89 People customize the OS by asking
-  - 90 It keeps getting better on its own
-- **91 to 100: the computer after the phone**
-  - 91 10 million devices
-  - 92 Talking replaces tapping for most people who use it
-  - 93 100 million people
-  - 94 Joshua Tree in every classroom that wants it
-  - 95 The default OS on a major hardware brand
-  - 96 A billion people
-  - 97 The trillion dollar plan in the Money section, reached
-  - 98 Fully open, fully verified, fully yours
-  - 99 The next person builds their own OS on it
-  - 100 A computer you talk to, that anyone can trust, that anyone can read
+Each major below has a gate, the same as 16 to 20. The order inside an era can shift, Joshua confirms each number, and the mobile companion and the goals with no number take the next free number when their gate passes. The details for most of these are in Later.
 
-</details>
+#### 21 to 30: a daily computer
+
+| | What | Gate |
+|---|---|---|
+| 21 | **Smooth desktop.** Every app draws from open, draw and key handlers, each window keeps its own backing store, and input goes to the focused window. | Dragging a window over all the apps repaints only what changed, and a key echoes within one frame in QEMU. |
+| 22 | **A network you can lean on.** TCP that survives lost segments, keep-alive, TLS 1.3, and wired Ethernet on the Pi (GENET) and on PCs (e1000). | 100 MB through a proxy that drops 5% of segments arrives with the right SHA-256, over TLS 1.3. |
+| 23 | **Ports.** A POSIX subset (open, read, write, fork, exec, pipes) and a small C library for outside programs, Lua first. | Lua's own test suite passes on the machine. |
+| 24 | **Locked memory.** No page both writable and executable, ASLR, and pledge and unveil for every app. | One check tries every escape (write then jump, a path outside its unveil, a syscall it gave up) and sees each one refused. |
+| 25 | **Verified boot.** A tampered kernel is refused, and a release that fails to start falls back to the last good one. | A flipped byte is refused and a crashing release rolls back, in QEMU and then on the board. |
+| 26 | **A real browser, part one.** JPEG and PNG, CSS block and inline layout, fonts, colours, forms and cookies. | Ten saved pages match their reference shots. |
+| 27 | **A real browser, part two.** QuickJS ported freestanding, with a DOM big enough for the sites Joshua reads. | A fixed list of real sites loads, clicks through and submits a form. |
+| 28 | **Sound in and out.** Stereo 16-bit everywhere, a USB microphone, Intel HD Audio on PCs. | A tone played into the virtual mic comes back at the right pitch. |
+| 29 | **Samantha on the device.** A small chat model in int8 from the card, its tokenizer, and a KV cache that fits in 4 GB. | With no network at all, `sam` answers a fixed prompt on the board. |
+| 30 | **She hears on the device.** Speech to text runs on the Pi. | A recorded sentence comes back as the right words with Wi-Fi off. |
+
+#### 31 to 40: Samantha does things
+
+| | What | Gate |
+|---|---|---|
+| 31 | **Tools for every app.** Notes, Files, Calendar, Reminders, Weather, Stocks, Mail and Music. | A scripted chat does one real action in each app, and the check reads each result from the disk. |
+| 32 | **Memory.** Kept on the card, readable and forgettable in Settings. | A fact told before a reboot is used after it, and is gone after "forget that". |
+| 33 | **She sees the screen.** | On a known screen she names the open app and the button to press. |
+| 34 | **Plans she checks herself.** Multi-step tasks with a step list you can watch and stop. | A five-step task finishes, and the check verifies every step. |
+| 35 | **Set it up by talking.** Wallpaper, theme, dock and alerts, all saved. | Ten spoken changes survive a reboot. |
+| 36 | **One search box** across apps, files, contacts and actions, through her. | A fixed set of queries each finds the right thing first. |
+| 37 | **GPU 3D.** Shaders on the V3D and a small 3D API. | A lit mesh spins at 60 fps on the board. |
+| 38 | **Her face, live.** Lip-synced on the GPU from her own voice. | The face benchmark scores A+ (best so far 55 of 100). |
+| 39 | **She fixes her own bugs.** A failing check becomes a draft PR she wrote, gated on the local CI. | Three real bugs fixed this way and merged. |
+| 40 | **Talk first.** Every app driven by voice, and a screen reader for people who cannot see the screen. | A check walks every app by spoken commands alone. |
+
+#### 41 to 50: the apps people live in
+
+| | What | Gate |
+|---|---|---|
+| 41 | **Docs.** Notes as a word processor, saved as plain Markdown. | A reference document round-trips with its styles intact. |
+| 42 | **Sheets.** Formulas and charts, saved as CSV. | A reference workbook computes the same numbers as a known spreadsheet. |
+| 43 | **Slides.** A Markdown file as full-screen slides, notes on the second screen. | A deck runs across two monitors on the board. |
+| 44 | **Mail with real accounts.** IMAP, SMTP and sign in with Google. | Send and receive with a real mailbox. |
+| 45 | **Messages and calls** between Joshua Tree machines, end to end encrypted. | Two machines in QEMU trade messages and a call, and a packet capture shows no plain text. |
+| 46 | **Photos.** Import from a camera or a stick, edit, albums. | An edit exports and matches its reference. |
+| 47 | **Music studio.** A step sequencer, an equalizer, recording. | A pattern renders to a WAV that matches its reference. |
+| 48 | **Video.** A trimmer and a simple editor on top of the decoder from 16. | A trim exports with sound in sync. |
+| 49 | **Maps.** Offline tiles, search and directions. | A fixed route matches its reference. |
+| 50 | **Games.** Doom with sound, a gamepad, and a NES emulator for homebrew. | Doom's demo plays through on the board at full speed. |
+
+#### 51 to 60: every machine
+
+| | What | Gate |
+|---|---|---|
+| 51 | **Install to disk on a PC.** AHCI and NVMe, a partitioner, an installer. | Install from the USB stick to a blank disk, pull the stick, and it boots. |
+| 52 | **Laptops.** Battery, lid, brightness, suspend and resume, CPU scaling. | 100 suspend and resume cycles in QEMU, and battery life on a real laptop beats its stock OS. |
+| 53 | **Wi-Fi and Bluetooth on PCs.** | A real laptop joins Wi-Fi and pairs a mouse. |
+| 54 | **Pi 5.** RP1 over PCIe, with its USB, Ethernet and HDMI. | The desktop on a Pi 5. |
+| 55 | **Touch.** A touchscreen over DSI or USB, gestures, an on-screen keyboard. | Touch drives the desktop on the board. |
+| 56 | **Camera.** The Pi camera over CSI, for photos and calls. | A photo from the board's camera lands in Photos. |
+| 57 | **RISC-V,** a fourth port. | The desktop boots on QEMU's RISC-V virt machine. |
+| 58 | **Sensors and small screens.** I2C and SPI. | A sensor reading shows in an app on the board. |
+| 59 | **Every USB class.** Audio, Ethernet, serial, Bluetooth adapters and hubs. | Each class works in QEMU. |
+| 60 | **One image for everything.** | One release file boots the Pi 4, the Pi 5, PCs and RISC-V. |
+
+#### 61 to 70: machines you can buy
+
+| | What | Gate |
+|---|---|---|
+| 61 | **Nimbus dev kit.** The printed shell, and setup on first boot with no keyboard, by phone or by voice. | A stranger unboxes, sets up and updates one with no help [Joshua]. |
+| 62 | **More than one person.** Accounts, guest mode, factory reset. | Two users never see each other's files, and a reset leaves a clean machine. |
+| 63 | **Backups.** Snapshots to a stick or another machine, and restore. | Wipe and restore gives the same files, bit for bit. |
+| 64 | **Sync between your machines,** no cloud needed. | Two machines edit the same note offline and merge. |
+| 65 | **The Joshua Tree board.** A CM5 carrier designed in KiCad. | The first boards boot the desktop [Joshua]. |
+| 66 | **The laptop.** | A stranger buys one and boots it [Joshua]. |
+| 67 | **The desktop.** | A stranger buys one and boots it [Joshua]. |
+| 68 | **Repair.** Every part listed, every screw documented. | A part is swapped using the guide alone. |
+| 69 | **Certified hardware.** A test kit any maker can run on their board. | A board from someone else passes. |
+| 70 | **Three devices shipping.** The dev kit, the laptop and the desktop. | All three on sale and in strangers' hands [Joshua]. |
+
+#### 71 to 80: trust you can check
+
+| | What | Gate |
+|---|---|---|
+| 71 | **Every syscall fuzzed.** Bad pointers, huge lengths, closed handles. | An hour of fuzzing per release with no kernel fault. |
+| 72 | **Encrypted disk** by default, unlocked by your passphrase. | The card read on a Mac shows nothing but noise. |
+| 73 | **SSH,** with its own crypto. | OpenSSH logs in with a key, and a password guesser is refused. |
+| 74 | **Reproducible builds.** | Two different machines build the same release, hash for hash. |
+| 75 | **A public log of releases.** Every signed release is listed in an append-only log. | A Pi refuses a signed release that is missing from the log. |
+| 76 | **An outside security audit.** | The report is public and every finding is closed. |
+| 77 | **A bug bounty.** | The first paid report, fixed with a check [Joshua]. |
+| 78 | **The core proven.** The scheduler, IPC and page tables checked by a proof tool. | The proofs run in CI. |
+| 79 | **Ten years of updates** for every device. | A check updates the oldest supported release straight to the newest. |
+| 80 | **A trust page.** Every privacy and security claim, each with the check that proves it. | Every claim links a passing check. |
+
+#### 81 to 90: anyone can build on it
+
+| | What | Gate |
+|---|---|---|
+| 81 | **An SDK.** Headers, a template, a simulator and the book's app chapter. | Someone outside writes and runs an app from the docs alone. |
+| 82 | **Packages.** Signed, with updates for every app. | Install, update, remove and roll back. |
+| 83 | **An app store,** signed and reviewed. | A stranger installs the first outside app. |
+| 84 | **Plugins** for the desktop and for Samantha, after a design pass. | A plugin adds a menu item and a Samantha tool, and a bad one is sandboxed. |
+| 85 | **25 languages,** right to left and CJK text included. | Every screen shot in Arabic and Japanese, with nothing clipped. |
+| 86 | **The fleet apps, native.** Nimble, Wordroot, Brick and the rest. | Each passes its own check. |
+| 87 | **Big ports.** Python, git, a web server. | git clones this repo on the Pi. |
+| 88 | **Self-hosting.** clang and lld run on Joshua Tree. | A Pi builds the release, and it matches the reproducible hash. |
+| 89 | **A full IDE.** Editor, debugger, profiler, hex editor. | An app is built and debugged on the Pi with no other computer. |
+| 90 | **A hundred apps by other people.** | 100 in the store. |
+
+#### 91 to 100: it gets better on its own
+
+| | What | Gate |
+|---|---|---|
+| 91 | **Drivers from datasheets.** Samantha writes a driver and its check from a chip's datasheet. | One new device supported this way, reviewed and merged. |
+| 92 | **Updates proven safe before they ship.** Every release boots across emulated machines and a canary group of boards first. | A deliberately bad release is stopped before anyone gets it. |
+| 93 | **Apps from a sentence.** Real apps with their own tests, past the small Plank apps of today. | Ten described apps each pass a test she did not write. |
+| 94 | **It tunes itself** to the hardware it finds. | Boot time and a benchmark improve on a machine it has never seen. |
+| 95 | **It explains itself.** Ask why anything happened and get the real cause from the logs. | Ten planted problems explained correctly. |
+| 96 | **Hand-off.** Start on one machine, finish on another. | A half-written note moves between two machines mid-sentence. |
+| 97 | **Fixed within a day.** A bug report becomes a reviewed fix with a check within 24 hours. | A month of reports, each fixed in time. |
+| 98 | **Everything covered.** Every kernel line covered by a test, a proof or both. | The coverage report reads 100%. |
+| 99 | **The next person builds their own OS.** The book takes a reader from nothing to their own kernel. | A reader does it. |
+| 100 | **The vision.** A computer you talk to, that anyone can trust, that anyone can read. | 40, 80 and 90 all hold on the newest release, and Joshua signs off. |
 
 ### Open work, by version
 
