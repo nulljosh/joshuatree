@@ -431,6 +431,7 @@ void main(void) {
     SPLASH(5, "bt");
     splash_finish();
 #endif
+    { void perf_boot_done(void); perf_boot_done(); }   /* 15.4.0: perf's boot_to_desktop, on every build ("boot done" is QUIET_BOOT only) */
     login_show();   /* login_ui.h: with an account on the card the desktop waits behind the login screen; with none this does nothing */
 #ifdef PI_BUILD
     {   /* 8.9.0: with a mouse paired, the arrow is on screen from the start. A Bluetooth mouse sleeps until it is moved, so it
