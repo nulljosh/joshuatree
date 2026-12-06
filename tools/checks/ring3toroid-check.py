@@ -186,7 +186,10 @@ try:
         time.sleep(0.5)
         return True
     def assert_closed(tag, exits_before):
-        if not wait_serial("syscall: window released, task gone", 5) or serial().count("TOROID.BIN exited 0") <= exits_before:
+        # 15.9.1: poll for this close's exit line; "window released" is already in the log from earlier closes
+        end = time.time() + 8
+        while time.time() < end and serial().count("TOROID.BIN exited 0") <= exits_before: time.sleep(0.1)
+        if serial().count("TOROID.BIN exited 0") <= exits_before:
             fails.append(f"{tag}: Toroid did not exit 0 and release its window on a normal close")
         keys("esc"); time.sleep(0.8)  # the Apps folder itself
         move(*PARK); time.sleep(0.3)
@@ -206,6 +209,9 @@ try:
         assert_closed("esc-close", exits)
     exits = serial().count("TOROID.BIN exited 0")
     if open_toroid_from_grid("dot-close"):
+        for _ in range(50):   # 15.9.1: the close dot drawn before it is clicked
+            if near(pixel(APPS_CLOSE_X, APPS_CLOSE_Y), CLOSE_RED): break
+            time.sleep(0.1)
         move(APPS_CLOSE_X, APPS_CLOSE_Y); time.sleep(0.3); click(); time.sleep(0.5)
         assert_closed("dot-close", exits)
 

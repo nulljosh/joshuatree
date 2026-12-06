@@ -114,7 +114,8 @@ try:
         fails.append('SYS_HTTP_GET did not come back -ENODEV ("epiphany: fetch -19") on a guest with no NIC this kernel drives')
     if not wait_serial("epiphany: offline 0", 10):
         fails.append('the program did not fall back to the offline prices ("epiphany: offline 0")')
-    time.sleep(0.5)
+    end = time.time() + 8   # 15.9.1: poll for the first painted frame; a fixed 0.5 s read the tab bar before it drew on a slow runner
+    while time.time() < end and active_tab() != 0: time.sleep(0.25)
     t = active_tab()
     print(f"active tab after launch: {t}")
     if t != 0: fails.append(f"Markets was not the highlighted tab after launch (got {t})")
