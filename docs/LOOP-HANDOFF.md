@@ -7,9 +7,9 @@ Claude works toward v20 one pull request at a time until weekly usage reaches 75
 ## Where things stand
 
 - 15.1.2 shipped 2026-12-06 06:04 UTC (PR 1250): the saver with Bluetooth-only input, Dunes on pre-15.1 cards, `gpu test` repaints, full CPU speed at boot (`temp` ends with `cpu N MHz`), the blue accent `#0062cc`. Joshua runs `update` on the board.
-- 15.2.0, PR from `v16/sam-direct` (worktree `../jt-samdirect`): Samantha with no Mac. Step 1 of v16. Merge on green.
-- 15.2.1, branch `board-polish` (worktree `joshuatree/.claude/worktrees/agent-a99dc6c817e5b81d5`, committed, not pushed): after 15.2.0 merges, rebase on main, VERSION 15.2.1, regenerate, push once, PR, merge on green. It holds:
-  - the Pi trusts Let's Encrypt's Root YR and Root YE (`arch/arm64/certs/isrg-root-y*.pem`). GitHub's release downloads moved to a chain ending at Root YR, so `update` said "the release could not be reached" on the board. `tls-roots-check.py` fails without them. Old cards cannot update over the air past this: Joshua reflashes once with 15.2.1;
+- 15.2.0, PR 1251 from `v16/sam-direct` (worktree `../jt-samdirect`): Samantha with no Mac. Step 1 of v16. HELD, not merged: the code review found it sends the Pi's status and history to the public Worker, loses [[actions]] on a dev card with a relay (the Worker is tried first), wipes the history on one failed turn, ignores /model and /effort, cuts her own answers to 1500 characters, and drops a bad SAMANTHA.TXT silently. Fix those on the branch, push once, then merge.
+- 15.1.3, PR from branch `board-polish` (worktree `joshuatree/.claude/worktrees/agent-a99dc6c817e5b81d5`), shipped before 15.2.0 so Joshua's reflash gets a working `update`:
+  - the Pi trusts Let's Encrypt's Root YR and Root YE (`arch/arm64/certs/isrg-root-y*.pem`). GitHub's release downloads moved to a chain ending at Root YR, so `update` said "the release could not be reached" on the board. `tls-roots-check.py` fails without them. Old cards cannot update over the air past this: Joshua reflashes once with 15.1.3;
   - Stocks' row and detail both show the day change (`arm64-stocks-check.py`);
   - Launchpad lists Files once, 29 cells (`arm64-launchpad-check.py`).
 - Turing 10.1.6 shipped: small talk answers again, chat cached 5 minutes.
@@ -31,5 +31,5 @@ Found, queued in this order:
 ## Restart prompt
 
 ```
-/loop joshuatree to v20. Each tick: check usage from the hook line; if the session is past 95% wait for its reset; if weekly is past 75% stop. First: 15.2.0 merged, then 15.2.1 from the board-polish branch and flash Joshua's card when he says it is in, then docs/LOOP-HANDOFF.md's board-night queue, then the Version plan toward 20. One PR at a time, merged on green, no reruns of real failures. Never the Mac relay, never ask Joshua to test, headless only, one-line replies.
+/loop joshuatree to v20. Each tick: check usage from the hook line; if the session is past 95% wait for its reset; if weekly is past 75% stop. First: 15.1.3 (board-polish) merged, then fix and merge 15.2.0 (PR 1251, review findings in the handoff) and flash Joshua's card when he says it is in, then docs/LOOP-HANDOFF.md's board-night queue, then the Version plan toward 20. One PR at a time, merged on green, no reruns of real failures. Never the Mac relay, never ask Joshua to test, headless only, one-line replies.
 ```

@@ -35,7 +35,7 @@ check("Mozilla's list is there (%d roots)" % len(moz), len(moz) >= 100)
 check("every root is an anchor, each once (%d unique of %d)" % (len(set(every)), len(every)), num == len(set(every)), "TAS_NUM %d" % num)
 check("roots in both the bundle and a single file were folded", len(set(every)) < len(every))
 check("ISRG Root X1 is trusted", any(b"ISRG Root X1" in dn for dn, _ in moz))
-# 15.2.1: GitHub's release downloads (release-assets.githubusercontent.com) chain to Let's Encrypt's Root YR, which only
+# 15.1.3: GitHub's release downloads (release-assets.githubusercontent.com) chain to Let's Encrypt's Root YR, which only
 # ships as a cross-sign from ISRG Root X1 that a browser fetches on the fly; the Pi cannot, so `update` failed on the board.
 for gen_y in (b"Root YR", b"Root YE"):
     check("Let's Encrypt's %s is an anchor" % gen_y.decode(), any(gen_y in dn for dn, _ in every))
