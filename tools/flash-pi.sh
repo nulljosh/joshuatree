@@ -36,10 +36,6 @@ fi
 [ -d "$CARD" ] || { echo "$CARD is not mounted" >&2; exit 1; }
 echo "flashing $CARD"
 
-# The dev card trusts our relay's private CA and nothing else for it (the Pi refuses a relay whose certificate is not signed by
-# a TLS_TA anchor, 2.46.0): without this the Terminal says "TLS failed" however well the relay runs. docs/GUIDE.md.
-CA="${JT_RELAY_CA:-$HOME/.config/joshuatree/relay-tls/ca.pem}"
-[ -f "$CA" ] && export TLS_TA="$CA"
 JT_WIFI_DEV=1 make -B -C arch/arm64 pi >/dev/null   # JT_WIFI_DEV: this card joins our network; release builds never carry it   # -B: the Makefile does not track headers
 
 FW="${FLASH_PI_FW:-build/pifw}"
@@ -61,8 +57,8 @@ for f in kernel8.img config.txt; do [ -f "$CARD/$f" ] && cp "$CARD/$f" "$CARD/$f
 cp -R "$FW"/. "$CARD"/
 cp arch/arm64/kernel8.img "$CARD"/kernel8.img
 cp tools/pi-config.txt "$CARD"/config.txt
-# 13.19.0: the keys go on the card too (tools/gen/card-keys.py): Wi-Fi, the relay token and its CA, so a signed release
-# image, which carries none of them, keeps joining the network and reaching the Mac after `update install`.
+# 13.19.0: the keys go on the card too (tools/gen/card-keys.py): Wi-Fi, Samantha's service and the Spotify login, so a
+# signed release image, which carries none of them, keeps joining the network after `update install`.
 mkdir -p "$CARD"/JT
 python3 tools/gen/card-keys.py "$CARD"/JT
 # 2.66: Books' library, JT/BOOKS/ on the card. One public domain sample, The Yellow Wallpaper, with its
@@ -79,8 +75,8 @@ if ! ls "$CARD"/JT/MUSIC 2>/dev/null | grep -qi '\.\(wav\|mp3\)$'; then
 fi
 
 # 6.94.0: plankc on the card, so Samantha's apps ([[app NAME]]) are built on the Pi with no Mac: JT/APPS/PLANKC.APP, signed
-# here with Joshua's key, and its runtime as JT/PLANKC/RT.PK. Without Plank the card goes without, and the relay builds her
-# apps as before. 7.1.0: without the key (anyone's card but Joshua's, landing/sdk.html) plankc goes on unsigned, so an admin
+# here with Joshua's key, and its runtime as JT/PLANKC/RT.PK. Without Plank the card goes without, and she
+# says she cannot build apps. 7.1.0: without the key (anyone's card but Joshua's, landing/sdk.html) plankc goes on unsigned, so an admin
 # runs it, or anyone on a Pi with no accounts. JT_APP_KEY names another key file (tools/checks/flash-pi-check.sh).
 pc_tmp=$(mktemp -d)
 if tools/plankapp.sh --plankc user/plankc/plankc.pk "$pc_tmp/PLANKC.APP" >/dev/null 2>&1; then

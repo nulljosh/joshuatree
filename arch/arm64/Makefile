@@ -27,9 +27,8 @@
 #   notestest   notesw-kernel8.img opens Notes from the dock with made-up USB key reports, types a note and saves it;
 #               notesr-kernel8.img, booted next on the same card, opens Notes and the note again; notesa-kernel8.img types a line,
 #               leaves it for four seconds and clicks the red dot, with no network clock (arm64-notes-check.py)
-# The Console's ask> prompt asks the Claude relay. claude_cfg.sh writes its address and token (gitignored) on every build
-# from CLAUDE_RELAY_HOST, CLAUDE_RELAY_PORT and CLAUDE_RELAY_TOKEN_FILE (default ~/.claude-relay-token), but only when
-# JT_WIFI_DEV=1 (tools/flash-pi.sh) or CLAUDE_RELAY_TOKEN_FILE is set explicitly (the checks); a release build has neither.
+# `sam` asks the speech service (ask.c direct_post). sam_cfg.sh writes where the hosted default is (SAM_HOSTED_HOST and
+# SAM_HOSTED_PORT, gitignored) on every build; no secret goes in.
 JT_VERSION := $(shell tr -d '\n' < ../../VERSION)   # the tree menu's About line (main.c)
 CC = clang -target aarch64-none-elf -ffreestanding -fno-stack-protector -mgeneral-regs-only -O2 -Wall -Wextra -DJT_VERSION='"$(JT_VERSION)"' $(KFLAGS)
 # ttf.c, text.c and libc.c are the one part that uses floating point (the TrueType rasterizer), so they skip
@@ -58,8 +57,7 @@ clock.o: clock.c tls.h ../../drivers/net.h ../../drivers/http.h
 ip.o: ip.c ../../drivers/nic.h tls.h
 	$(NETCC) -DNETPORT=$(NETPORT) -DTLSPORT=$(TLSPORT) -c $< -o $@
 # HTTPS (tls.c) over BearSSL. The trust anchors are generated from certs/*.pem (plus TLS_TA=extra.pem, the check's
-# throwaway server cert, or the relay's private CA) into tls_ta.h, gitignored; nothing is fetched at run time. The
-# Claude relay is trusted only through the TLS_TA anchors, never a public root. The whole vendored subset goes
+# throwaway server cert) into tls_ta.h, gitignored; nothing is fetched at run time. The whole vendored subset goes
 # behind --start-lib so the link pulls only what tls.c uses.
 TLS_TA ?=
 BSSL = ../../third_party/bearssl
@@ -69,7 +67,7 @@ bearssl/%.o: $(BSSL)/src/%.c $(BSSL)/src/inner.h $(BSSL)/src/config.h
 	@mkdir -p bearssl
 	$(BSSLCC) -c $< -o $@
 tls_ta.h: ../../tools/gen/tls-ta.py $(wildcard certs/*.pem) $(TLS_TA)
-	python3 ../../tools/gen/tls-ta.py $@ $(wildcard certs/*.pem) --private $(TLS_TA)
+	python3 ../../tools/gen/tls-ta.py $@ $(wildcard certs/*.pem) $(TLS_TA)
 # Nimble's answer API (nimble.c). NIMBLE_BASE= points it at a stub on the host for tools/checks/arm64-nimble-check.py only; FORCE
 # rebuilds this one object on every make, so a stub address can never survive into a build made without it.
 NIMBLE_BASE ?=
@@ -103,16 +101,14 @@ UPDATE_BASE ?=
 UPDATE_DL ?=
 update.o: update.c appsig.h FORCE
 	$(NETCC) $(if $(UPDATE_BASE),-DUPDATE_BASE='"$(UPDATE_BASE)"') $(if $(UPDATE_DL),-DUPDATE_DL='"$(UPDATE_DL)"') -c $< -o $@
-claude_cfg.h: claude_cfg.sh FORCE
-	@./claude_cfg.sh
+sam_cfg.h: sam_cfg.sh FORCE
+	@./sam_cfg.sh
 wifi_cfg.h: wifi_cfg.sh FORCE
 	@./wifi_cfg.sh
-ask.o: ask.c home.h samdirect.h claude_cfg.h tls.h ../../drivers/http.h ../../drivers/net.h
+ask.o: ask.c home.h samdirect.h sam_cfg.h tls.h ../../drivers/http.h ../../drivers/net.h
 	$(NETCC) -c ask.c -o $@
-# A Pi image carries the relay token only on the dev card (JT_WIFI_DEV=1, the same flag that carries the Wi-Fi key);
-# a release build has no relay config at all. tools/checks/pi-release-notoken-check.sh proves it. QEMU builds are unchanged.
-pi-ask.o: ask.c home.h samdirect.h claude_cfg.h tls.h ../../drivers/http.h ../../drivers/net.h
-	$(NETCC) -DPI_BUILD $(if $(filter 1,$(JT_WIFI_DEV)),,-DCLAUDE_RELEASE) -c ask.c -o $@
+pi-ask.o: ask.c home.h samdirect.h sam_cfg.h tls.h ../../drivers/http.h ../../drivers/net.h
+	$(NETCC) -DPI_BUILD -c ask.c -o $@
 ttf.o: ../../drivers/ttf.c
 	$(FPCC) -c $< -o $@
 text.o: text.c ../../drivers/ttf.h ../../lib/text_ink.h
@@ -415,7 +411,7 @@ run: kernel8.elf
 run-pi: kernel8.img
 	qemu-system-aarch64 -machine raspi4b -nographic -serial null -serial mon:stdio -kernel kernel8.img   # serial 0 is the PL011 (the radio's), serial 1 the mini UART console
 clean:
-	rm -rf *.o *.a *.elf *.img hello_c.bin uapp_*.bin claude_cfg.h claude_cfg.h.tmp tls_ta.h bearssl llm.cfg bt_fw.S bt_fw.S.tmp
+	rm -rf *.o *.a *.elf *.img hello_c.bin uapp_*.bin sam_cfg.h sam_cfg.h.tmp tls_ta.h bearssl llm.cfg bt_fw.S bt_fw.S.tmp
 FORCE:
 .PHONY: feedsfixtest lowmemtest ptrbursttest glitchtest dirtyrecttest brtracetest wifi-fw bt-fw FORCE crashtest fpsave fpnosave oomtest hovertest cursortest dragtest apptest keydbgtest calctest caltest sdtest sdwtest notestest reminderstest
 

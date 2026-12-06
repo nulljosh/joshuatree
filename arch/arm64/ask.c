@@ -27,7 +27,7 @@
 #include "../../drivers/net.h"
 #include "../../drivers/http.h"
 #include "tls.h"
-#include "claude_cfg.h"
+#include "sam_cfg.h"
 #include "emmc.h"
 #include "accounts.h"
 #include "login.h"
