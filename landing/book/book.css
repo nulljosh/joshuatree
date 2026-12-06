@@ -8,9 +8,9 @@
 @font-face { font-family: "Tree Sans"; src: url(../fonts/TreeSans-Bold.woff2) format("woff2"); font-weight: 700; font-display: swap; }
 @font-face { font-family: "Tree Sans Display"; src: url(../fonts/TreeSansDisplay-SemiBold.woff2) format("woff2"); font-weight: 600; font-display: swap; }
 @font-face { font-family: "Tree Sans Display"; src: url(../fonts/TreeSansDisplay-Bold.woff2) format("woff2"); font-weight: 700; font-display: swap; }
-:root { --bg: #f4f3ec; --text: #261a13; --text2: #66574a; --border: #ddd6c6; --card: #fbfaf5; --accent: #0066cc;
+:root { --bg: #f4f3ec; --text: #261a13; --text2: #66574a; --border: #ddd6c6; --card: #fbfaf5; --accent: #0062cc;
         --font: "Tree Sans", -apple-system, BlinkMacSystemFont, Helvetica, sans-serif; --display: "Tree Sans Display", var(--font);
-        --code-bg: #ece8dd; --code-k: #0066cc; --code-s: #5a6b2f; --code-c: #8a7f72; --code-t: #3b6ea5; --code-n: #8a5a2b; --rule: var(--border);
+        --code-bg: #ece8dd; --code-k: #0062cc; --code-s: #5a6b2f; --code-c: #8a7f72; --code-t: #3b6ea5; --code-n: #8a5a2b; --rule: var(--border);
         --serif: var(--font); --mono: ui-monospace, "SF Mono", Menlo, monospace;
         --try: color-mix(in srgb, var(--accent) 7%, var(--bg)); }
 @media (prefers-color-scheme: dark) { :root { --bg: #15110e; --text: #f2ece1; --text2: #b8aa96; --border: #3b3128; --card: #1e1813; --accent: #4da3ff;

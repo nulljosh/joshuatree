@@ -10,7 +10,7 @@
   --sub: #66574a;       /* ink soft: secondary text */
   --rule: #ddd6c6;      /* hairline: rules and card edges */
   --card: #fbfaf5;      /* a card on paper */
-  --accent: #0066cc;    /* blue: focus rings, links, the one button */
+  --accent: #0062cc;    /* blue: focus rings, links, the one button */
   /* The painting's own colours, for illustration only (brand art, the brand page), never UI chrome. */
   --bark: #5a3623; --sienna: #9f693c; --ochre: #dca872; --sage: #6b6640; --soil: #d98a5a;
   /* Studio (15.1.0): the silver wallpaper and the tree printed on our hardware, crowns near the surface's own tone. */

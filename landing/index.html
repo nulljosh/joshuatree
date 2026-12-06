@@ -67,7 +67,7 @@ p,li,.sub{text-wrap:pretty}
      link color). 15.1.2, Joshua: "no more reds, only blues", matching
      the Pi's Blue accent; still no teal/purple/gradients. */
   :root { color-scheme: light dark; --bg:#f4f3ec; --fg:#261a13;
-    --sub:#66574a; --border:#ddd6c6; --card:#fbfaf5; --accent:#0066cc; --accent2:#0066cc; }
+    --sub:#66574a; --border:#ddd6c6; --card:#fbfaf5; --accent:#0062cc; --accent2:#0062cc; }
   @media (prefers-color-scheme: dark) { :root { --bg:#15110e; --fg:#f2ece1; --sub:#b8aa96; --border:#3b3128; --card:#1e1813; --accent:#4da3ff; --accent2:#4da3ff; } }
   * { box-sizing: border-box; }
   /* v144: typographic widows -- a lede wrapping to leave one lonely word
@@ -1070,7 +1070,7 @@ p,li,.sub{text-wrap:pretty}
     var cs = getComputedStyle(document.documentElement);
     gl.uniform2f(u('res'), w, h); gl.uniform1f(u('time'), (performance.now() - t0) / 1000); gl.uniform1f(u('dpr'), dpr);
     gl.uniform3fv(u('paper'), rgb(cs.getPropertyValue('--bg').trim() || '#f4f3ec'));
-    gl.uniform3fv(u('ink'), rgb(cs.getPropertyValue('--accent').trim() || '#0066cc'));
+    gl.uniform3fv(u('ink'), rgb(cs.getPropertyValue('--accent').trim() || '#0062cc'));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   function loop() { draw(); if (on && !still) raf = requestAnimationFrame(loop); }
