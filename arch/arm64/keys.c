@@ -29,7 +29,7 @@ int spot_hmax(void) { return 34 + SPOT_ROW * SPOT_MAX + 6; }
 static void spot_paint(void) {
     int s = (int)window_scale();
     spot_n = 0;
-    for (int i = 1; i <= SPOT_LAST && spot_n < SPOT_MAX; i++) if (spot_match(spot_name(i)) || (i >= SPOT_GAME0 && spot_match(game_names[i - SPOT_GAME0])) || (i == SPOT_BROWSER && spot_match("Browser"))) spot_hits[spot_n++] = i;   /* 6.7.0: Blackcomb is still found as the Browser */
+    for (int i = 1; i <= SPOT_LAST && spot_n < SPOT_MAX; i++) if ((i != SPOT_FINDER && spot_match(spot_name(i))) || (i == 1 && spot_len && spot_match("Finder")) || (i >= SPOT_GAME0 && spot_match(game_names[i - SPOT_GAME0])) || (i == SPOT_BROWSER && spot_match("Browser"))) spot_hits[spot_n++] = i;   /* 6.7.0: Blackcomb is still found as the Browser */
     for (int c = 0; c < card_n && spot_n < SPOT_MAX; c++) if (spot_match(card_disp[c])) spot_hits[spot_n++] = SPOT_CARD0 + c;
     if (spot_sel >= spot_n) spot_sel = spot_n ? spot_n - 1 : 0;
     cur_hide();
@@ -52,7 +52,11 @@ static void spot_paint(void) {
 /* 4.1.2: the Launchpad, the Apps tile's card. It reuses Spotlight's whole mechanism: spot_live, the saved pixels (spot_under, sized for
    the bigger of the two), spot_close's restore, and the SPOT_* slot table, so one list (spot_name, slots 1..SPOT_LAST) drives both. */
 #define LP_COLS 7                     /* 4.24.0: seven across keeps the entries (28 with Chess) to four rows */
-#define LP_ROWS ((SPOT_LAST + LP_COLS - 1) / LP_COLS)
+/* The Finder is the Files tile (slot 1), so the grid has no cell for SPOT_FINDER: LP_N cells, slots 1..SPOT_LAST without it.
+   Spotlight still finds "finder" as Files (spot_paint). */
+#define LP_N (SPOT_LAST - 1)
+#define LP_ROWS ((LP_N + LP_COLS - 1) / LP_COLS)
+static int lp_slot(int k) { return k + 1 >= SPOT_FINDER ? k + 2 : k + 1; }   /* cell k to its slot number */
 #define LP_CW 86                      /* a cell: the icon over its name */
 #define LP_CH 78
 #define LP_PAD 22
@@ -133,8 +137,8 @@ static void lp_paint(void) {
     cur_hide();
     for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) fb[(unsigned)(y + j) * fb_pitch + (unsigned)(x + i)] = spot_under[j * w + i];
     gui_rounded_rect_on_wallpaper(spot_lx, spot_ly, LP_W, LP_H, 0x00faf8f4, 12);
-    for (int k = 0; k < SPOT_LAST; k++) {
-        int slot = k + 1, cx = spot_lx + LP_PAD + (k % LP_COLS) * LP_CW, cy = spot_ly + LP_TOP + (k / LP_COLS) * LP_CH;
+    for (int k = 0; k < LP_N; k++) {
+        int slot = lp_slot(k), cx = spot_lx + LP_PAD + (k % LP_COLS) * LP_CW, cy = spot_ly + LP_TOP + (k / LP_COLS) * LP_CH;
         int on = k == lp_sel, grey = !lp_on_arm(slot);
         unsigned under = on ? ui_accent : 0x00faf8f4;
         if (on) window_rect(cx + 3, cy + 1, LP_CW - 6, LP_CH - 2, under);
@@ -144,7 +148,7 @@ static void lp_paint(void) {
     }
     fb_flush(x, y, w, h);
     cur_show();
-    con_quiet = 1; uart_puts("launchpad: "); uart_dec((unsigned)(lp_sel + 1)); uart_putc(' '); uart_puts(spot_name(lp_sel + 1)); uart_putc('\n');
+    con_quiet = 1; uart_puts("launchpad: "); uart_dec((unsigned)lp_slot(lp_sel)); uart_putc(' '); uart_puts(spot_name(lp_slot(lp_sel))); uart_putc('\n');
 }
 void lp_open(void) {
     if (spot_live || !fb) return;
@@ -155,7 +159,7 @@ void lp_open(void) {
     cur_hide();
     for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) spot_under[j * w + i] = fb[(unsigned)(spot_ly * s + j) * fb_pitch + (unsigned)(spot_lx * s + i)];
     spot_bw = LP_W; spot_bh = LP_H; spot_live = 1; lp_mode = 1; lp_sel = 0;
-    con_quiet = 1; uart_puts("launchpad open "); uart_dec(SPOT_LAST); uart_putc('\n');
+    con_quiet = 1; uart_puts("launchpad open "); uart_dec(LP_N); uart_putc('\n');
     lp_paint();
 }
 static void lp_pick(int slot) { spot_close(); dock_activate(slot); }
@@ -164,17 +168,17 @@ void lp_click(int lx, int ly) {
     if (lx < spot_lx || ly < spot_ly || lx >= spot_lx + LP_W || ly >= spot_ly + LP_H) { spot_close(); return; }   /* outside the card */
     if (cx < 0 || cy < 0 || cx >= LP_COLS * LP_CW || cy >= LP_ROWS * LP_CH) return;
     int k = cy / LP_CH * LP_COLS + cx / LP_CW;
-    if (k < SPOT_LAST) lp_pick(k + 1);
+    if (k < LP_N) lp_pick(lp_slot(k));
 }
 static int lp_key(unsigned code) {   /* arrows move the selection, Enter opens it, Esc closes; every other key is the card's too */
     if (code == 1) spot_close();
-    else if (code == 28 || code == 96) lp_pick(lp_sel + 1);
+    else if (code == 28 || code == 96) lp_pick(lp_slot(lp_sel));
     else {
         int k = lp_sel;
         if (code == 105 && k % LP_COLS) k--;
-        else if (code == 106 && k % LP_COLS < LP_COLS - 1 && k + 1 < SPOT_LAST) k++;
+        else if (code == 106 && k % LP_COLS < LP_COLS - 1 && k + 1 < LP_N) k++;
         else if (code == 103 && k >= LP_COLS) k -= LP_COLS;
-        else if (code == 108 && k + LP_COLS < SPOT_LAST) k += LP_COLS;
+        else if (code == 108 && k + LP_COLS < LP_N) k += LP_COLS;
         if (k != lp_sel) { lp_sel = k; lp_paint(); }
     }
     return 1;

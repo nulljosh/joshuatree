@@ -1,42 +1,35 @@
-# Joshua Tree loop handoff (2026-12-01, 15:45 MST)
+# Joshua Tree loop handoff (2026-12-05, 23:10 MST)
 
 ## What the loop is
 
-Claude works the roadmap's goals one pull request at a time until weekly usage reaches 75% or nothing an emulator can prove is left. Each step is a minor version, each fix a patch. A goal becomes the next major only when its gate passes. The goals and gates are in `docs/ROADMAP.md`, under Version plan. Joshua's rules: nothing may need the Mac relay, never ask Joshua to test, headless only, no reruns of a real failure. On 2026-12-01 the loop runs for that day only.
+Claude works toward v20 one pull request at a time until weekly usage reaches 75% or nothing an emulator can prove is left. Goals and gates: `docs/ROADMAP.md`, Version plan (16 on its own: no Mac relay; 17 every core; 18 files anywhere; 19 any screen; 20 the poster redesign and themes). A major only when its gate passes; board-only gates wait for Joshua's board test. Never the Mac relay, never ask Joshua to test, headless only, one-line replies. Merge on green, no reruns of real failures. Two Haiku agents at most, only when Joshua asks.
 
 ## Where things stand
 
-- Main is 14.1.1 (PR 1232): the landing film has its music back and ends once, on "Joshua Tree 14". 14.1.0 (PR 1226) gave x86-64 ring 3, an address space per program and the one-image hero.
-- Open PRs. Merge one at a time: the repo wants up-to-date branches, so every merge reruns the others.
-  - 1234, 14.2.0: the x86-64 kernel boots to the Pi's desktop in `qemu-system-x86_64` (`x86_64-desk-check.py`). Every shard passed except suite (2), whose runner died before checkout; only that job was rerun. Merge it next.
-  - 1233, to become 14.2.1. It holds:
-    - a spoofed Bluetooth keyboard can no longer type before its key is checked (`btc-spoof-check.py`);
-    - no user bit on the low PDE;
-    - an honest `gpu bench`;
-    - release.yml goes red on an unsigned release;
-    - CI's public release key (`arch/arm64/release_key.h`);
-    - the X banner from PR 1231;
-    - fixes for ring-3 checks that read the screen before the app drew it.
+- 15.1.2 shipped 2026-12-06 06:04 UTC (PR 1250): the saver with Bluetooth-only input, Dunes on pre-15.1 cards, `gpu test` repaints, full CPU speed at boot (`temp` ends with `cpu N MHz`), the blue accent `#0062cc`. Joshua runs `update` on the board.
+- 15.2.0, PR 1251 from `v16/sam-direct` (worktree `../jt-samdirect`): Samantha with no Mac. Step 1 of v16. HELD, not merged: the code review found it sends the Pi's status and history to the public Worker, loses [[actions]] on a dev card with a relay (the Worker is tried first), wipes the history on one failed turn, ignores /model and /effort, cuts her own answers to 1500 characters, and drops a bad SAMANTHA.TXT silently. Fix those on the branch, push once, then merge.
+- 15.1.3, PR from branch `board-polish` (worktree `joshuatree/.claude/worktrees/agent-a99dc6c817e5b81d5`), shipped before 15.2.0 so Joshua's reflash gets a working `update`:
+  - the Pi trusts Let's Encrypt's Root YR and Root YE (`arch/arm64/certs/isrg-root-y*.pem`). GitHub's release downloads moved to a chain ending at Root YR, so `update` said "the release could not be reached" on the board. `tls-roots-check.py` fails without them. Old cards cannot update over the air past this: Joshua reflashes once with 15.1.3;
+  - Stocks' row and detail both show the day change (`arm64-stocks-check.py`);
+  - Launchpad lists Files once, 29 cells (`arm64-launchpad-check.py`).
+- Turing 10.1.6 shipped: small talk answers again, chat cached 5 minutes.
+- Launchpad clipped off the left edge on the board: QEMU at 1920x1080 centres it, so it needs the Pi's boot log (framebuffer mode).
+- After a Haiku agent hands back, `pgrep -x sleep` and kill strays (one left 32 sleep shells, 2026-12-05).
 
-    It is red on real races: ring3stress (a FAT write reads back short and the file misses the root; on main, once, a heap block was handed to two owners) and fatcycle ("mkdir cyc did not report created"). Find the root cause before it merges. Clues so far: every `drivers/vfs.c` entry already runs under `irq_save`, and FAT reuses deleted (0xE5) slots, so neither a plain preemption nor a full root directory explains it. Check whether anything under `drivers/fat.c` or the disk driver turns interrupts back on. The short read-back already happened on main (run 46612101782, shard 3, counted then as a stamp mismatch). fatcycle types its commands with `sendkey`, so also check whether it only fails when 1233's new suite row moves it next to heavy checks.
-  - 1235 (CI on 16 shards) comes from a stopped agent and has not been reviewed. Close 1231 once 1233 merges. 1230 is this file.
-- The 15.0 gate was decided on 2026-12-01 (Joshua: "U decide"): the x86-64 desktop booting through UEFI firmware (OVMF) in `qemu-system-x86_64`. A real PC booting from USB becomes a 15.x step. Branch `x86-64-uefi` (6903078, VERSION 15.0.0) is built and pushed with no PR, so CI has never booted it: `arch/x86_64/efi.c` makes a BOOTX64.EFI that hands the kernel GOP's framebuffer and the memory map, `tools/checks/x86_64-uefi-check.py` boots OVMF headless from a vvfat ESP, and check.yml installs `ovmf`. The ROADMAP gate line is already on the branch. After 1234 merges: rebase on main (take main's VERSION and landing files, set 15.0.0, run inject-landing-facts), push once, open it ready.
-- The film: branch `film-15` has no commits yet. Measured on 14.1.1: the pop is the end-card text jumping from contrast 32 to 114 between frames 345 and 346; each frozen-frame dissolve also jumps 23 to 31 at its edges (frames 77, 85, 137, 193, 247, 280, 307). In the 14.0.1 source (ae51775, 503 frames) a one-frame flash at 341 sits on a real cut: cut it with the title shot. `film-check.py` must measure the title row, not the whole frame (the pop scores 5.6 there, a normal dissolve 10.6). CI has no ffmpeg: put the check in the demo job, add ffmpeg to its apt line and bump its cache key. Build with `tools/film/bump.py --major 15 && tools/film/recut.py`, and ship it alone right after 15.0.
-- Release signing: the JT_RELEASE_KEY secret was set on 2026-12-01; the private key is `~/.config/joshuatree/release-signing.pem` on Dad's Mac. No release since 13.19.1 has `kernel8.sig`, so every Pi refuses `update`. Once 1233 ships the public key, CI signs each release. A Pi still on an older kernel needs one release signed with the app key: run `tools/update-sign.sh TAG` on the Mac that holds `~/.config/joshuatree/app-signing.pem` (the Mac Mini). The Mac's SD reader is dead, so until then a Pi can't be updated at all.
-- `samantha-direct` still has no PR. Its key handling in `tools/gen/card-keys.py` needs a review first.
-- On 2026-12-01, 9 dead branches were deleted (closed PRs, restorable from each PR). Still without a PR, and each still differs from main: ci-no-third-party-gate, hero-one, pi/wall-anime, v14/gpu-desktop, v15/x64-mem, x86-64-address-spaces and polish-landing-docs. Check each before deleting.
-- Still open from 2026-11-21: the accent repaint on an already drawn desktop, and refilming the Bluetooth, update and Samantha clips on the park.
+## Board night, 2026-12-05 (15.1.1 card)
 
-## Next, in order
-
-1. Merge 1234 (14.2.0).
-2. Fix the FAT and heap race behind ring3stress and fatcycle, merge 1233 as 14.2.1, then close 1231.
-3. Release 15.0.0 from `x86-64-uefi`, with the gate decision written into the ROADMAP.
-4. Release the film from `film-15`, built with `--major 15`, as 15.0.1.
-5. Then the 15.x steps: the real UEFI PC, a 64-bit `user/libjt` with the apps (slice 4b), then the ROADMAP's next slices up to 15.5.
+Passed: GPU `gpu test` 6 of 6 (cpu 7.1 ms, V3D 6.3 ms a frame), the saver (USB keyboard), Bluetooth mouse re-paired, Weather, Notes across a restart, Spaces, Calculator, Sleep, Photos' empty state, Stocks, Launchpad, `update` reaching the release, `temp` 52.5 C, Dunes after a restart, nimble.
+Found, queued in this order:
+1. Lag everywhere: the 600 MHz clock (fixed in 15.1.2). `sched` said 808 ms: Weather and Stocks fetch over HTTPS inside the `jt_feed` syscall (`arch/arm64/feeds.c`, `browser_get`), so the whole Pi waits on the TLS handshake. Make feed fetches run from the main loop, not the syscall.
+2. Blackcomb's scroll on en.wikipedia.org lags and once froze the Pi (with `gpu present on`; still slow with it off). Recheck at full speed, then profile the scroll redraw.
+3. Wi-Fi drops frames over 2048 bytes (`wifi: dropped a frame of 2208 bytes`, `F2_FRAME_MAX` in `arch/arm64/wifi_proto.h`, `frame[2048]` in wifi.c). Likely why `sam` sometimes "did not answer". Probably A-MSDU or a glom: read brcmfmac before raising the cap.
+4. Two Bluetooth LE devices at once: the Pi holds one LE link, so a Logitech LE keyboard cannot pair while the LE mouse is up. `bt find` (classic) only saw the TV.
+5. Launchpad's seven terracotta tiles: ask Joshua whether they go blue (he said "no more reds, only blues" for the landing).
+6. nimble cited the wrong source for "capital of France" (nimble repo, not the OS).
+7. Samantha fully offline (a small model read from the card), after v16.
 
 ## Restart prompt
 
 ```
-/loop joshuatree to v15.5. Each tick: read ~/.claude/usage.json; if five_hour >= 95% wait until resets_at; if seven_day >= 75% stop. Work docs/LOOP-HANDOFF.md "Next, in order", one PR at a time, merged on green, no reruns of real failures. Never the Mac relay, never ask Joshua to test, headless only, terse replies.
+/loop joshuatree to v20. Each tick: check usage from the hook line; if the session is past 95% wait for its reset; if weekly is past 75% stop. First: 15.1.3 (board-polish) merged, then fix and merge 15.2.0 (PR 1251, review findings in the handoff) and flash Joshua's card when he says it is in, then docs/LOOP-HANDOFF.md's board-night queue, then the Version plan toward 20. One PR at a time, merged on green, no reruns of real failures. Never the Mac relay, never ask Joshua to test, headless only, one-line replies.
 ```
