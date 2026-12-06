@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/nulljosh/joshuatree/releases"><img src="https://img.shields.io/github/v/release/nulljosh/joshuatree?label=version&color=b5502c" alt="version"></a>
+  <a href="https://github.com/nulljosh/joshuatree/releases"><img src="https://img.shields.io/github/v/release/nulljosh/joshuatree?label=version&color=0066cc" alt="version"></a>
   <a href="https://github.com/nulljosh/joshuatree/actions/workflows/check.yml"><img src="https://img.shields.io/github/actions/workflow/status/nulljosh/joshuatree/check.yml?branch=main&label=checks" alt="checks"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache_2.0-261a13" alt="license"></a>
 </p>

@@ -98,7 +98,7 @@ int main(void) {
     settings_set_wall(4); assert(wall_rgb == 0x01000000); settings_set_wall(5); assert(wall_rgb == 0x02000000);   /* 15.1.0: the park and Studio are still there, behind Dunes */
     settings_set_dock(2); assert(settings_dock() == 5); settings_set_dock(99); assert(settings_dock() == 25); settings_set_dock(7);
     vol = 30; settings_set_wall(2); settings_set_dock(11); settings_save();
-    assert(settings_saved() == 1 && file_len == 57 && !memcmp(file, "volume=30\nwall=2\ndock=11\nzoom=2\nglass=2\nsleep=2\naccent=2\n", 57));
+    assert(settings_saved() == 1 && file_len == 64 && !memcmp(file, "volume=30\nwall=2\ndock=11\nzoom=2\nglass=2\nsleep=2\naccent=2\nlook=1\n", 64));
     {   /* 13.4.0, Energy Saver: sleep= round-trips, an out-of-range one is ignored */
         settings_set_sleep(4); settings_save(); assert(!memcmp(file + 40, "sleep=4\n", 8));
         settings_set_sleep(0); settings_load(); assert(settings_sleep() == 4 && settings_sleep_cs() == 90000);
@@ -109,7 +109,7 @@ int main(void) {
     {   /* 13.21.0, Accent: terracotta on a QEMU build, cycles through six, round-trips as accent=, sets ui_accent */
         assert(settings_accent() == 2 && ui_accent == 0x00B5502Cu && !strcmp(settings_accent_name(0), "Blue"));
         settings_set_accent(0); assert(ui_accent == 0x00007AFFu); settings_set_accent(-1); assert(settings_accent() == 5 && ui_accent == 0x008E8E93u);
-        settings_set_accent(4); settings_save(); assert(file_len == 57 && !memcmp(file + 48, "accent=4\n", 9));
+        settings_set_accent(4); settings_save(); assert(file_len == 64 && !memcmp(file + 48, "accent=4\n", 9));
         { int r0 = repaints; settings_set_accent(1); settings_load(); assert(settings_accent() == 4 && ui_accent == 0x0034C759u);
           assert(repaints == r0 + 1);   /* 13.23.1: a different accent from the card repaints the desktop... */
           r0 = repaints; settings_load(); assert(repaints == r0); }   /* ...the same one does not */
@@ -123,19 +123,25 @@ int main(void) {
         char keep[96]; int kl = file_len; memcpy(keep, file, sizeof keep);
         memcpy(file, "volume=40\nwall=3\ndock=9\n", 24); file_len = 24;
         int wp = settings_wall(); settings_load(); assert(vol == 40 && settings_wall() == wp && settings_dock() == 9);
-        memcpy(file, keep, sizeof keep); file_len = kl; settings_set_dock(11);
+        memcpy(file, "volume=40\nwall=4\ndock=9\nzoom=0\naccent=2\n", 41); file_len = 41;   /* 15.1.2: a pre-15.1 save's park is the old default */
+        settings_set_wall(2); settings_load(); assert(settings_wall() == 0);
+        memcpy(file, "volume=40\nwall=4\ndock=9\nzoom=0\nlook=1\n", 39); file_len = 39;   /* a park saved since: kept */
+        settings_set_wall(2); settings_load(); assert(settings_wall() == 4);
+        memcpy(file, keep, sizeof keep); file_len = kl; settings_set_dock(11); settings_set_wall(2);
     }
-    may = 0; { int w = written; vol = 10; settings_save(); assert(settings_saved() == -2 && written == w && vol == 10 && file_len == 57); }   /* 4.10.0: not an admin, so nothing is written and the choice stays */
+    may = 0; { int w = written; vol = 10; settings_save(); assert(settings_saved() == -2 && written == w && vol == 10 && file_len == 64); }   /* 4.10.0: not an admin, so nothing is written and the choice stays */
     may = 1;
     card = 0; vol = 20; settings_save(); assert(settings_saved() == -1 && vol == 20 && settings_wall() == 2);   /* no card: said, and the choices stay */
     file_len = -1; card = 1; vol = 70; settings_load(); assert(vol == 70);                                         /* no file: nothing changes */
     /* 6.0, Yours: the card says Clay (2); bob, not an admin, saves Ink; his wallpaper is his, the card's stays Clay */
     file_len = -1; card = 1; settings_set_wall(2); settings_save(); assert(settings_saved() == 1);
-    signed_in = 1; may = 0; settings_set_wall(3); { int w = written; settings_save(); assert(settings_saved() == 2 && written == w && home_len == 7 && !memcmp(home_file, "wall=3\n", 7)); }
+    signed_in = 1; may = 0; settings_set_wall(3); { int w = written; settings_save(); assert(settings_saved() == 2 && written == w && home_len == 14 && !memcmp(home_file, "wall=3\nlook=1\n", 14)); }
     signed_in = 0; settings_user_wall(); assert(settings_wall() == 2 && wall_rgb == 0x00923F20);    /* the login screen: the card's */
     signed_in = 1; settings_user_wall(); assert(settings_wall() == 3 && wall_rgb == 0x00141311);    /* bob signs in: his */
     home_len = -1; settings_user_wall(); assert(settings_wall() == 2);                               /* no WALL.TXT: the card's */
     memcpy(home_file, "wall=9\n", 7); home_len = 7; settings_user_wall(); assert(settings_wall() == 2);   /* out of range: ignored */
+    memcpy(home_file, "wall=4\n", 7); home_len = 7; settings_user_wall(); assert(settings_wall() == 0);   /* 15.1.2: a pre-15.1 park: the default */
+    memcpy(home_file, "wall=4\nlook=1\n", 14); home_len = 14; settings_user_wall(); assert(settings_wall() == 4);   /* chosen since: kept */
     signed_in = 0; may = 1;
     puts("PASS: settings.c file text, bounded parsing, load, save, the no-card case and each person's own wallpaper");
     return 0;
@@ -393,7 +399,7 @@ finally:
 # ---- the card: what the first boot left, and a second boot on the same card ----
 r = mt("mtype", "::JT/SETTINGS.TXT")
 text = r.stdout.decode(errors="replace")
-check("JT/SETTINGS.TXT on the card holds the last choices", text == "volume=20\nwall=2\ndock=8\nzoom=1\nglass=3\nsleep=2\naccent=2\n", text)
+check("JT/SETTINGS.TXT on the card holds the last choices", text == "volume=20\nwall=2\ndock=8\nzoom=1\nglass=3\nsleep=2\naccent=2\nlook=1\n", text)
 S = Session("b")
 try:
     if not S.wait_for("M2 input ready", 60) or not S.wait_for("settings loaded", 30):

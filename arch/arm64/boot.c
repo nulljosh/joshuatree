@@ -12,12 +12,12 @@ void ask_poll(void);
 void wifi_tick(void);   /* wifi.c, 7.5.4: a failed join is tried again */
 #ifdef PI_BUILD
 int usb_input_count(void);   /* xhci.c: keyboards plus mice found on the hubs */
-int bt_input_live(void);     /* bt.c: a Bluetooth mouse is connected */
+int bt_can_wake(void);       /* bt.c, 15.1.2: a Bluetooth mouse or keyboard that can still wake the screen */
 /* 7.5.3: the screen only sleeps when something attached could wake it (SCREEN_SELFTEST injects its own input). */
 #if defined(SCREEN_SELFTEST) || defined(LOCK_SELFTEST) || TREEMENU_SELFTEST == 3
 static int input_present(void) { return 1; }
 #else
-static int input_present(void) { return usb_input_count() > 0 || bt_input_live(); }
+static int input_present(void) { return usb_input_count() > 0 || bt_can_wake(); }
 #endif
 /* 10.1.0: deep idle's nap. Core 0 waits in wfe, woken by the timer's event stream (about every millisecond: CNTKCTL_EL1
    EVNTI picks the counter bit) until the deadline. Polling the counter, not counting wake-ups, so a wfe that returns
@@ -538,7 +538,7 @@ void main(void) {
 #ifdef PI_BUILD
         (void)step;
         for (;;) {   /* awake, the Pi spins and polls; with the screen asleep and nothing working, each pass naps first (10.1.0) */
-            screen_nap(ask_pending() || brick_live || apps_live() || audio_busy() || browser_busy() || reader_waiting() || bt_input_live());   /* a Bluetooth keyboard or mouse: its reports come over the UART, so full speed (bt_busy() stays true with no chip at all) */
+            screen_nap(ask_pending() || brick_live || apps_live() || audio_busy() || browser_busy() || reader_waiting() || bt_can_wake());   /* a Bluetooth keyboard or mouse: its reports come over the UART, so full speed (bt_busy() stays true with no chip at all) */
 #ifdef SCREEN_SELFTEST
             deep_selftest_tick();
 #endif

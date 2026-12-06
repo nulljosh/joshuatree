@@ -946,7 +946,10 @@ void bt_poll(void) {
 
 int bt_starting(void) { return st == STARTING; }
 int bt_has_pairing(void) { struct btp r; return pair_load(&r); }   /* 8.9.0: a saved mouse, so boot shows the arrow before it reconnects */
-int bt_input_live(void) { return st == MOUSE; }   /* 7.5.3: a connected Bluetooth mouse can wake the screen */
+/* 7.5.3, 15.1.2: what can still wake the screen: the mouse, connected or being dialled back (a mouse naps and drops its link after a
+   few idle minutes, and counting only MOUSE kept the saver off for good), or the saved keyboard btc.c listens for. */
+int btc_can_wake(void);
+int bt_can_wake(void) { return st == MOUSE || st == RETRY || btc_can_wake(); }
 int bt_busy(void) { return st == STARTING || st == SCANNING || st == PAIRING || st == MOUSE || st == RETRY || (st == READY && btc_busy()); }
 int bt_settling(void) { return st == STARTING || st == SCANNING || st == PAIRING || st == RETRY; }   /* 6.87.0: the radio's own deadlines are running (a connected mouse is not) */
 
