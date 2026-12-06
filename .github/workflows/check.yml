@@ -217,7 +217,11 @@ jobs:
       - name: Regression suite (all checks, full summary)
         # 13.22.0: the i386 shards (0 to 4) run three checks at once on the 4-core runner; their checks share only the
         # prebuilt kernel.elf. ARM shards rebuild arch/arm64 per check, so they stay one at a time.
-        run: SHARD=${{ matrix.shard }} SHARDS=11 SUITE_JOBS=${{ matrix.shard < 5 && 3 || 1 }} ./tools/checks/ci-suite.sh
+        # 15.1.4: ARM checks run one at a time, but each one cleans and rebuilds arch/arm64 with a serial make on a 4-core
+        # runner. MAKEFLAGS gives every one of those builds all the cores (locally 32 s to 12 s for arm64-tls-check.py).
+        run: |
+          if [ ${{ matrix.shard }} -ge 5 ]; then export MAKEFLAGS=-j$(nproc); fi
+          SHARD=${{ matrix.shard }} SHARDS=11 SUITE_JOBS=${{ matrix.shard < 5 && 3 || 1 }} ./tools/checks/ci-suite.sh
       # A check that fails only on the runner is unreadable from the log
       # alone. Keep what every check leaves in /tmp (serial logs, raw
       # framebuffer dumps, PNGs) so the failure can be looked at, not guessed.

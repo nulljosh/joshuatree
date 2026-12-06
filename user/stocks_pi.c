@@ -235,7 +235,10 @@ static void draw(void) {
         } else cat(b, q, "time unknown");
         text(b, px, sy, MUTED, 0);
     } else text("Prices unavailable right now", px, sy, MUTED, 0);
-    text("+ adds a symbol, Delete takes one off", px, sy + 22, MUTED, 0);
+    {   /* 15.1.4: at 800x600 the whole hint ran past the window edge; the short one fits */
+        static const char HINT[] = "+ adds a symbol, Delete takes one off";
+        text(tw(HINT, 0) <= pw ? HINT : "+ adds, Delete removes", px, sy + 22, MUTED, 0);
+    }
     if (adding) {   /* the symbol being typed, in the watchlist's own row style, under the last row */
         int ay = TOP + 28 + (nrows - first < vis ? nrows - first : vis - 1) * ROW_H;
         rect(8, ay, SIDE_W - 16, ROW_H - 4, SELBG);
