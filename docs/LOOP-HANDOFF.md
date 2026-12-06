@@ -8,16 +8,16 @@ Claude works toward v20 one pull request at a time until weekly usage reaches 75
 
 Released: 15.7.0 (PR 1263), v16 step 4: Spotify from the Pi through Turing (10.5.0). With 15.5.0 and 15.6.0, the Pi hears, speaks, asks and plays Spotify with no Mac.
 
-In flight, branch `fix/feeds-async` in `../jt-btfix`: 15.7.1, Weather and Stocks keep a fresh reading instead of refetching (each fetch blocks the Pi for its TLS handshake).
+Also released: 15.7.1 (PR 1264), Weather and Stocks keep a fresh reading.
+
+In flight, branch `v16/keepalive` in `../jt-btfix`: 15.8.0, `sam` keeps its TLS connection between questions (Cloudflare never resumed our sessions, so every question paid a full handshake).
 
 ## Next, in order
 
-1. Land 15.7.1.
+1. Land 15.8.0.
 2. 16.0.0 is step 7: delete `tools/claude-relay/`, the relay fallbacks in `arch/arm64/ask.c` and `hear.h`, the i386 Claude app, and the 26 relay checks or their relay halves. It removes features, so it is the major itself, and 16's gate has a board half (`sam` with the Mac off). It waits for Joshua's board test and his YouTube pick (step 6: drop it, or a hosted fetch).
 3. Board-night queue: Blackcomb scroll lag, Wi-Fi frames over 2048 bytes, two LE devices at once. Feeds from the main loop once TLS can yield.
 4. Version 17: every core.
-
-Known CI flake: samantha-fullscreen-check.py's caption fade is wall-clock stepped, so a loaded runner sees fewer frames. Fix with a guest-side fade marker, not a retry.
 
 ## Restart prompt
 

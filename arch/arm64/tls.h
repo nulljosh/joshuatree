@@ -12,6 +12,7 @@ int tls_card_anchor(const unsigned char *b, unsigned n);   /* 13.19.0: JT/RELAYT
 void tls_time_bootstrap(int on);   /* 13.9.3: clock.c, check the chain without the time while the clock is unset */
 int tls_time_window(unsigned long *nb, unsigned long *na);   /* the bootstrapped chain's validity, 0 when none was checked */
 int tls_exchange(const void *request, unsigned request_len, char *out, unsigned max);
+int tls_ask(unsigned ip, unsigned short port, const char *host, const void *request, unsigned request_len, char *out, unsigned max, unsigned reply_ticks, unsigned *hs);   /* 15.8.0: over a kept connection when it can */
 int tls_exchange_timeout(const void *request, unsigned request_len, char *out, unsigned max, unsigned reply_ticks);
 int https_fetch(const char *host, unsigned short port, const void *request, unsigned request_len, char *out, unsigned max);
 int https_fetch_timeout(const char *host, unsigned short port, const void *request, unsigned request_len, char *out, unsigned max, unsigned reply_ticks);
