@@ -253,6 +253,7 @@ void kmain(unsigned int multiboot_info_addr){
     klog("pmm_init: physical memory map parsed");
     paging_install();
     klog("paging_install: higher-half paging active");
+    { void smp_start(void); smp_start(); }   /* 15.9.0: the other cores up and parked (kernel/smp.c) */
     tasks_init();
     syscall_windows_init(); /* 1.9.23: compositor window rows start empty */
     klog("tasks_init: scheduler ready");

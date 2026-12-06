@@ -174,7 +174,7 @@ Each major below has a gate, the same as 16 to 20. The order inside an era can s
 
 #### 17 Every core
 
-- **The kernel on more than core 0** [Opus]. Cores 1 to 3 run app threads since 8.11.0 (`cores` in the Terminal), but the kernel, the drivers and the desktop still stay on core 0. Next: the USB, Bluetooth and Wi-Fi polling on core 1, behind locks. Then i386 and x86-64. Check: a two-core boot check where a busy app does not slow a key's echo.
+- **The kernel on more than core 0** [Opus]. Cores 1 to 3 run app threads since 8.11.0 (`cores` in the Terminal), but the kernel, the drivers and the desktop still stay on core 0. Next: the USB, Bluetooth and Wi-Fi polling on core 1, behind locks. i386: 15.9.0 wakes every core the MADT names and parks it (`i386-smp-check.py`); next they take app threads, as the Pi's did in 8.11.0. Then x86-64. Check: a two-core boot check where a busy app does not slow a key's echo.
 
 #### 18 Your files anywhere
 

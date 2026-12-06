@@ -1,0 +1,66 @@
+/* 15.9.0: every PC core awake, the i386 half of version 17's first step (arch/arm64/main.c smp_start did it for the Pi in
+   8.2.0). The MADT (acpi_cpus) names each processor's local APIC; for every one but ours, smp_start copies
+   smp_tramp.S to 0x8000, gives it a stack, and sends INIT, then two Startup IPIs with vector 8 through the local APIC.
+   The core comes up in real mode, turns on protection and paging with the kernel's own page directory, and lands in
+   ap_main, which marks it up and parks it: cli, hlt. They run nothing of the kernel's yet, so nothing needs a lock;
+   giving them work (per-core run queues, spinlocks) is the rest of 17. tools/checks/i386-smp-check.py boots -smp 4 and -smp 1.
+   ponytail: one INIT-SIPI-SIPI per core in turn, waits counted in 100 Hz ticks; parallel wake-up if boot time matters. */
+#include "acpi.h"
+#include "paging.h"
+#include "serial.h"
+
+#define MAX_CPUS 16
+#define TRAMP 0x8000u
+extern char smp_tramp_start[], smp_tramp_end[], smp_tramp_cr3[], smp_tramp_stack[], smp_tramp_entry[];
+unsigned int ticks(void);   /* irq.c, 100 a second */
+
+static volatile unsigned *lapic;
+static unsigned char ap_id[MAX_CPUS];
+static volatile int ap_up[MAX_CPUS];
+static unsigned char ap_stack[MAX_CPUS][4096] __attribute__((aligned(16)));
+static int cores = 1;
+int smp_cores(void) { return cores; }
+
+static void ap_main(void) {   /* on the new core, paging on, its own stack, interrupts off */
+    unsigned id = lapic[0x20 / 4] >> 24;
+    for (int i = 0; i < MAX_CPUS; i++) if (ap_id[i] == id) { ap_up[i] = 1; break; }
+    for (;;) __asm__ volatile ("cli; hlt");
+}
+static void ipi(unsigned id, unsigned cmd) {
+    lapic[0x310 / 4] = id << 24;
+    lapic[0x300 / 4] = cmd;
+    for (int t = 0; t < 1000000 && (lapic[0x300 / 4] & (1u << 12)); t++) __asm__ volatile ("pause");   /* delivery status */
+}
+static void wait_ticks(unsigned n) { unsigned t0 = ticks(); for (unsigned k = 0; ticks() - t0 < n && k < 50000000u; k++) __asm__ volatile ("pause"); }
+static void dec(unsigned v) { char b[12]; int i = 11; b[i] = 0; do b[--i] = (char)('0' + v % 10); while (v /= 10); serial_puts(b + i); }
+
+void smp_start(void) {
+    unsigned base = 0; unsigned char ids[MAX_CPUS];
+    int n = acpi_cpus(&base, ids, MAX_CPUS);
+    if (n < 2 || !base || !paging_map_region(base, 4096)) { serial_puts("smp: 1 core\n"); return; }
+    lapic = (volatile unsigned *)base;
+    lapic[0xF0 / 4] |= 0x100;   /* spurious vector register: the APIC on */
+    unsigned me = lapic[0x20 / 4] >> 24, cr3;
+    __asm__ volatile ("mov %%cr3, %0" : "=r"(cr3));
+    unsigned char *t = (unsigned char *)TRAMP;
+    for (char *p = smp_tramp_start; p < smp_tramp_end; p++) t[p - smp_tramp_start] = (unsigned char)*p;
+    *(unsigned *)(t + (smp_tramp_cr3 - smp_tramp_start)) = cr3;
+    *(unsigned *)(t + (smp_tramp_entry - smp_tramp_start)) = (unsigned)ap_main;
+    for (int i = 0, k = 0; i < n; i++) {
+        if (ids[i] == me) continue;
+        ap_id[k] = ids[i]; ap_up[k] = 0;
+        *(unsigned *)(t + (smp_tramp_stack - smp_tramp_start)) = (unsigned)&ap_stack[k][4096];
+        __asm__ volatile ("" ::: "memory");
+        ipi(ids[i], 0x4500);                              /* INIT, asserted */
+        wait_ticks(1);
+        ipi(ids[i], 0x4600 | (TRAMP >> 12));              /* Startup, twice, as the MP spec says */
+        wait_ticks(1);
+        if (!ap_up[k]) ipi(ids[i], 0x4600 | (TRAMP >> 12));
+        for (unsigned t0 = ticks(); !ap_up[k] && ticks() - t0 < 20; ) __asm__ volatile ("pause");
+        serial_puts("smp: core "); dec((unsigned)k + 1); serial_puts(", apic "); dec(ids[i]);
+        serial_puts(ap_up[k] ? " up\n" : " did not answer\n");
+        if (ap_up[k]) cores++;
+        k++;
+    }
+    serial_puts("smp: "); dec((unsigned)cores); serial_puts(" cores\n");
+}

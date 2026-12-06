@@ -63,7 +63,8 @@ Each layer only leans on the ones above it on this page, so it reads top to bott
 |---|---|
 | `kernel/pmm.c` | Physical memory as a bitmap of 4KB frames, sized from what the bootloader reports. |
 | `kernel/paging.c` | Decides which memory each program can see, and keeps programs out of the kernel's. |
-| `kernel/acpi.c` + `kernel/acpi.h` | Turns the PC off: finds the RSDP, FADT and `\_S5_` in the firmware's ACPI tables and writes the sleep type to PM1a_CNT. Shut Down, `shutdown` and the `poweroff` boot word call it. |
+| `kernel/acpi.c` + `kernel/acpi.h` | Turns the PC off: finds the RSDP, FADT and `\_S5_` in the firmware's ACPI tables and writes the sleep type to PM1a_CNT. Shut Down, `shutdown` and the `poweroff` boot word call it. 15.9.0: `acpi_cpus` reads the MADT for kernel/smp.c. |
+| `kernel/smp.c` + `kernel/smp_tramp.S` | 15.9.0: every PC core awake. For each processor the MADT names, the trampoline goes to 0x8000 and INIT then two Startup IPIs wake the core; it turns on protection and paging with the kernel's page directory and parks in `ap_main` (cli, hlt). No work on them yet (17). Check: `tools/checks/i386-smp-check.py`. |
 | `kernel/kheap.c` | `kmalloc` and `kfree`. A first-fit free list that grows one frame at a time. |
 | `lib/text_ink.h` | The shared coverage curve: gives kernel and ring-3 text dense stems while keeping smooth edges; light text uses contrast only. |
 | `lib/ease.h` | 6.4.0: the one motion curve, `ease_out`, 1 - (1 - p)^5 in thousandths (close to the web's `cubic-bezier(.23,1,.32,1)`), shared by the i386 boot mark. |
@@ -1732,7 +1733,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 - `JT_KEEP_TMP=1` keeps it for debugging.
 - `tools/checks/tmp-paths-check.py` fails any new fixed `/tmp/jt-*` path.
 
-### The suite (422 checks)
+### The suite (423 checks)
 
 | What it proves | File | Mode |
 |---|---|---|
@@ -2081,6 +2082,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 | App threads on four cores (8.11.0): on QEMU virt with -smp 4 three threads of a card app add to a shared count under a jt_mutex, the total is exact, the app ran on a core above 0 and `cores` counts app slices on cores 1 to 3; built with SMP_APPS_OFF the same app stays on core 0 (skips where the tools are missing) | `tools/checks/arm64-smp-threads-check.py` | once |
 | Threads (8.1.0): a card app's two threads add to a shared count under a jt_mutex and the total is exact, a count with no lock comes out short, the threads took turns in 10 ms slices, a thread outside the app's code or on a crooked stack is refused, and the same app with the lock taken out comes out short (skips where the tools are missing) | `tools/checks/arm64-threads-check.py` | once |
 | Four cores (8.2.0): on QEMU virt with -smp 4 cores 1 to 3 come up through PSCI, each with its own MPIDR, and `cores` in the Terminal shows each one's wake-up count climbing; with one CPU the boot says they are not there and carries on; the Pi image on raspi4b brings all three up through the spin table (skips where the tools are missing) | `tools/checks/arm64-smp-check.py` | once |
+| i386 cores (15.9.0): with -smp 4 kernel/smp.c wakes cores 1 to 3 from the MADT through INIT and Startup IPIs, each says up once and the boot goes on; with -smp 1 it says 1 core | `tools/checks/i386-smp-check.py` | once |
 | Pipes (8.3.0): `userrun gen` piped into `userrun wc` in the Terminal carries 600 lines, more than the 4 KiB pipe, into wc in order (count and checksum match), both exit 0; `userrun gen` piped into `userrun head` ends with gen getting -EPIPE and exiting 32 (skips where the tools are missing) | `tools/checks/arm64-pipe-check.py` | once |
 | Spawn and wait (8.4.0): a card app spawns kids with words and waits for each exit status, two at once in the other order, a fault reported as -1, -ENOENT for no such app and -ECHILD for a stranger's pid, every kid's line in the Terminal before the parent's summary (skips where the tools are missing) | `tools/checks/arm64-spawn-check.py` | once |
 | Sockets (8.5.0): a card app connects to a TCP server on the host, writes a line and reads the server's capitalised answer through fd 100, a write after close is -EBADF, a dead port is -ECONNREFUSED and a bad name -EHOSTUNREACH (skips where the tools are missing) | `tools/checks/arm64-sock-check.py` | once |

@@ -6,16 +6,16 @@ Claude works toward v20 one pull request at a time until weekly usage reaches 75
 
 ## Where things stand
 
-Released: 15.8.1 (PR 1266), `tools/checks/turing_stub.py` and the first relay checks moved onto it. 15.8.0 keeps `sam`'s TLS connection between questions.
+Released: 15.8.2 (PR 1267), five more checks on the Turing stand-in, and the chat view keeps progress lines out of its history. Every check that can leave the relay has; the rest test relay-only features and go with it in 16.0.0.
 
-In flight, branch `v16/stub2` in `../jt-btfix`: 15.8.2, the zsh, chat view, agent, nimble and sambuild checks on the stand-in, and the chat view hides the service's and TLS's progress lines.
+In flight, branch `v17/i386-smp` in `../jt-btfix`: 15.9.0, version 17's first i386 step: kernel/smp.c wakes every core the MADT names and parks it (`i386-smp-check.py`).
 
 ## Next, in order
 
-1. Land 15.8.2. Then samfast, the last check left to move (its relay-memory parts go with the relay). The checks for relay-only features (bench, backup, /model, voice and voicemode, relay discovery, token gate, YouTube, samapp, ring3claude) go with the relay in 16.0.0.
+1. Land 15.9.0. Then 17 on i386: the parked cores take app threads (per-core run queues, a spinlock around the scheduler), as the Pi's did in 8.11.0. 16.0.0 waits on Joshua: his YouTube pick, his yes on the relay-only features that go (roadmap step 7), and the board test with the Mac off.
 2. 16.0.0 is step 7: delete `tools/claude-relay/`, the relay fallbacks in `arch/arm64/ask.c` and `hear.h`, the i386 Claude app, and the 26 relay checks or their relay halves. It removes features, so it is the major itself, and 16's gate has a board half (`sam` with the Mac off). It waits for Joshua's board test and his YouTube pick (step 6: drop it, or a hosted fetch).
 3. Board-night queue: Blackcomb scroll lag, Wi-Fi frames over 2048 bytes, two LE devices at once. Feeds from the main loop once TLS can yield.
-4. Version 17: every core.
+4. Version 17 after i386: x86-64 cores, then the Pi's drivers polled on core 1.
 
 ## Restart prompt
 
