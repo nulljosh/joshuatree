@@ -6,10 +6,13 @@ service (SAM_HOSTED_HOST=10.0.2.2, a throwaway CA as TLS_TA) and with a relay to
      notes", then `sam` asks the same service /api/chat. The relay and its words service are never asked. The old
      ask.c (relay only) fails this.
   2. The service's /api/stt says 500: "hear: 10.0.2.2 said 500", "hear: trying the relay", and the relay's words win.
+  3. 15.6.0, v16 step 3: `sam hi` gets [[say hello there]]; the Pi asks the service's /api/speak for {"text":"hello
+     there","format":"pcm8"} and queues its 8-bit 16 kHz clip ("voice: 6400 samples at 16000 Hz"), the relay never asked.
+  4. /api/speak says 429: "voice: 10.0.2.2 said 429" and the relay's /api/tts is asked instead.
 Skips (exit 0) when clang, ld.lld, openssl or qemu-system-aarch64 is missing.
 Usage: tools/checks/arm64-hear-direct-check.py   (from the repo root)
 """
-import http.server, json, os, shutil, socket, ssl, subprocess, sys, tempfile, threading, time
+import http.server, json, math, os, shutil, socket, ssl, subprocess, sys, tempfile, threading, time
 
 root = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 arch = os.path.join(root, "arch/arm64")
@@ -30,17 +33,20 @@ sh("openssl", "req", "-new", "-newkey", "rsa:2048", "-nodes", "-subj", "/CN=10.0
 sh("openssl", "x509", "-req", "-in", "s.csr", "-CA", "ca.pem", "-CAkey", "ca.key", "-CAcreateserial", "-days", "30",
    "-sha256", "-extfile", "server.ext", "-out", "s.pem")
 
-seen, mode = [], {"stt": 200}
+seen, mode, chat = [], {"stt": 200, "speak": 200}, []
 class Service(http.server.BaseHTTPRequestHandler):   # Turing: /api/stt (raw PCM in, words out) and /api/chat
     def do_POST(self):
         body = self.rfile.read(int(self.headers.get("Content-Length", "0")))
         seen.append((self.path, self.headers.get("Authorization"), len(body)))
-        if self.path == "/api/stt":
+        if self.path == "/api/speak":
+            st, typ = mode["speak"], "application/octet-stream"
+            spoke.append(json.loads(body)); out = bytes(128 + int(60 * math.sin(i / 5)) for i in range(6400))
+        elif self.path == "/api/stt":
             st, out, typ = mode["stt"], b"open notes", "text/plain"
             if len(body) % 2 or len(body) < 8000: st, out = 400, b"bad body"
         else:
             st, typ = 200, "application/json"
-            out = json.dumps({"model": "samantha", "message": {"role": "assistant", "content": "Opening Notes. DONEWORD"}, "done": True}).encode()
+            out = json.dumps({"model": "samantha", "message": {"role": "assistant", "content": chat.pop(0) if chat else "Opening Notes. DONEWORD"}, "done": True}).encode()
         self.send_response(st); self.send_header("Content-Type", typ); self.send_header("Content-Length", str(len(out)))
         self.end_headers(); self.wfile.write(out)
     def log_message(self, *a): pass
@@ -49,11 +55,11 @@ ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); ctx.load_cert_chain(tmp + "/s.pem
 srv.socket = ctx.wrap_socket(srv.socket, server_side=True)
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 
-relay_calls, relay_heard = [], []
+relay_calls, relay_heard, spoke = [], [], []
 TOKEN = "hear-direct-check-token-0123456789"
 class Relay(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
-        relay_calls.append(self.rfile.read(int(self.headers.get("Content-Length", "0"))))
+        relay_calls.append((self.path, self.rfile.read(int(self.headers.get("Content-Length", "0")))))
         out = b"S 12345678-1234-1234-1234-123456789abc\nThe relay answered. DONEWORD"
         self.send_response(200); self.send_header("Content-Type", "text/plain"); self.send_header("Content-Length", str(len(out)))
         self.send_header("Connection", "close"); self.end_headers(); self.wfile.write(out)
@@ -128,9 +134,27 @@ try:
     done = talk(2); time.sleep(0.5); out = uart()
     check("a refusal is reported and the relay's words win",
           "hear: 10.0.2.2 said 500" in out and "hear: trying the relay" in out and relay_heard and "you: relay words" in out, out[-400:])
+
+    def typed(t):
+        for ch in t: cmd("send-key", keys=[{"type": "qcode", "data": "spc" if ch == " " else ch}]); time.sleep(0.1)
+        cmd("send-key", keys=[{"type": "qcode", "data": "ret"}])
+    # 3: [[say]] is spoken from the service's /api/speak
+    del relay_calls[:]; chat[:] = ["Sure.\n[[say hello there]]", "Done."]
+    n0 = uart().count("voice: queued"); typed("sam hi")
+    wait_for("voice: queued", 60, n0 + 1); time.sleep(0.5); out = uart()
+    check("[[say]] asks the service's /api/speak for pcm8 and queues its 16 kHz clip",
+          spoke and spoke[-1] == {"text": "hello there", "format": "pcm8"} and "voice: 6400 samples at 16000 Hz" in out
+          and "voice: queued 6400 samples" in out, (spoke, out[-300:]))
+    check("the relay's /api/tts is never asked", not [c for c in relay_calls if c[0] == "/api/tts"], relay_calls)
+    # 4: the service refuses the voice; the relay's /api/tts is asked
+    mode["speak"] = 429; chat[:] = ["Sure.\n[[say hello there]]", "Done."]
+    n0 = uart().count("say: hello there"); typed("sam hi")
+    wait_for("say: hello there", 60, n0 + 1); time.sleep(3); out = uart()
+    check("a refused voice is reported and the relay's /api/tts is asked",
+          "voice: 10.0.2.2 said 429" in out and [c for c in relay_calls if c[0] == "/api/tts"], (relay_calls, out[-300:]))
 finally:
     q.kill(); q.wait()
     for x in servers + [srv]: x.shutdown()
     subprocess.run(["make", "-C", arch, "clean"], capture_output=True)   # no hosted-service objects left for the next build
 if fails: print("FAIL: " + ", ".join(fails)); sys.exit(1)
-print("PASS: voice mode hears through the service over the Pi's own HTTPS (no relay), and falls back to the relay's words when the service refuses")
+print("PASS: voice mode hears and [[say]] speaks through the service over the Pi's own HTTPS (no relay), and each falls back to the relay when the service refuses")

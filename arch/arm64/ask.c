@@ -1444,12 +1444,14 @@ static void tui_submit(void) {   /* Enter in the chat view: your line, then the 
 #define VOICE_RATE 22050
 #define VOICE_MAX (VOICE_RATE * 8)
 #define VOICE_TEXT_MAX 400                                       /* relay.py --tts-max-chars */
+#define SPEAK_RATE 16000                                         /* 15.6.0: the service's pcm8 (hear.h) */
+static unsigned voice_rate = VOICE_RATE;                        /* this clip's rate */
 int audio_app_queue(const unsigned char *pcm, unsigned len, unsigned rate, int end);   /* audio.c: bytes taken */
 static unsigned char voice_pcm[VOICE_MAX];
 static unsigned voice_len, voice_pos;
 static void voice_pump(void) {
     if (voice_pos >= voice_len) return;
-    int took = audio_app_queue(voice_pcm + voice_pos, voice_len - voice_pos, VOICE_RATE, 1);
+    int took = audio_app_queue(voice_pcm + voice_pos, voice_len - voice_pos, voice_rate, 1);
     if (took > 0) voice_pos += (unsigned)took;
     if (voice_pos >= voice_len) { kputs("voice: queued "); kdec(voice_len); kputs(" samples\n"); }
 }
@@ -1459,7 +1461,7 @@ int voice_level(void) {   /* 0 to 100, how open her mouth is right now: the loud
     if (!voice_len) return 0;
     unsigned st[7]; audio_app_status(st);
     if (!st[2]) return 0;
-    unsigned at = st[6], win = VOICE_RATE / 25;
+    unsigned at = st[6], win = voice_rate / 25;
     if (at >= voice_len) return 0;
     if (at + win > voice_len) win = voice_len - at;
     unsigned sum = 0;
@@ -1484,9 +1486,11 @@ static void reader_speak(void) {   /* ask_poll, while Samantha is not mid-turn: 
     t[k] = 0; reader_text[0] = 0;
     voice_fetch(t, k);   /* ponytail: blocks the loop for that one round trip, as [[say]] does; async TLS if it ever stutters */
 }
+static int speak_direct(const struct samd_service *sv, char *body, unsigned b);   /* hear.h */
 static void voice_fetch(const char *t, unsigned k) {
-    if (!tok_len() || !net_get_gateway()) return;        /* no relay: the caption is all there is */
-    static char body[VOICE_TEXT_MAX * 2 + 16];
+    const struct samd_service *sv = sam_service();
+    if ((!sv && !tok_len()) || !net_get_gateway()) return;   /* no service and no relay: the caption is all there is */
+    static char body[VOICE_TEXT_MAX * 2 + 40];
     unsigned b = 0;
     for (const char *p = "{\"text\":\""; *p; p++) body[b++] = *p;
     if (k > VOICE_TEXT_MAX) k = VOICE_TEXT_MAX;
@@ -1496,6 +1500,9 @@ static void voice_fetch(const char *t, unsigned k) {
         else body[b++] = (unsigned char)c < 32 ? ' ' : c;
     }
     body[b++] = '"'; body[b++] = '}';
+    if (sv && speak_direct(sv, body, b)) return;       /* 15.6.0, v16 step 3: the service first, the relay only after it */
+    if (!tok_len()) return;
+    body[b - 1] = '}';                                  /* speak_direct may have written past it: the relay gets the plain body */
     static char token[64];
     tok_copy(token);
     unsigned long mark = heap_mark();
@@ -1520,7 +1527,7 @@ static void voice_fetch(const char *t, unsigned k) {
         voice_pcm[i] = (unsigned char)((v >> 8) + 128);
     }
     heap_release(mark);
-    voice_len = n; voice_pos = 0;
+    voice_len = n; voice_pos = 0; voice_rate = VOICE_RATE;
     kputs("voice: "); kdec(n); kputs(" samples at 22050 Hz\n");
     voice_pump();
 }
