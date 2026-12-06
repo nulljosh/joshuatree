@@ -1000,7 +1000,7 @@ static int direct_post(const struct samd_service *sv, const char *q, unsigned n,
     }
     for (const char *p = "Content-Length: "; *p; p++) head[hn++] = *p;
     hn += put_dec(head + hn, bl);
-    for (const char *p = "\r\nConnection: close\r\n\r\n"; *p; p++) head[hn++] = *p;
+    for (const char *p = "\r\nConnection: keep-alive\r\n\r\n"; *p; p++) head[hn++] = *p;   /* 15.8.0: tls_ask */
     for (unsigned i = 0; i < hn; i++) req[k++] = head[i];
     for (unsigned i = 0; i < bl; i++) req[k++] = req[sizeof head + i];   /* hn <= sizeof head, so this only moves the body down */
     samd_wipe(head, sizeof head);
@@ -1013,10 +1013,9 @@ static int direct_post(const struct samd_service *sv, const char *q, unsigned n,
     int got = -1, status = 0, found = raw && http_resolve_host(sv->host, &ip);
     if (found) {
         t_find += ticks() - p0;
-        unsigned t0 = ticks();
-        int ok = tls_connect(ip, (unsigned short)sv->port, sv->host) == 0 && tls_handshake() == 0;
-        t_tls += ticks() - t0;
-        if (ok) { request_sent = 1; unsigned w0 = ticks(); got = tls_exchange_timeout(req, k, raw, REPLY_MAX + 2047, ASK_TICKS); t_wait += ticks() - w0; }
+        unsigned w0 = ticks(), hs = 0;
+        got = tls_ask(ip, (unsigned short)sv->port, sv->host, req, k, raw, REPLY_MAX + 2047, ASK_TICKS, &hs);
+        request_sent = got >= 0 || ticks() - w0 > hs; t_tls += hs; t_wait += ticks() - w0 - hs;
     } else t_find += ticks() - p0;
     samd_wipe(req, sizeof req);                /* it held the token */
     ac->steps_total++;

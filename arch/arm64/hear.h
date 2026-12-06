@@ -21,12 +21,11 @@ static int svc_post(const struct samd_service *sv, const char *who, const char *
     }
     for (const char *p = "Content-Length: "; *p; p++) req[k++] = *p;
     k += put_dec(req + k, blen);
-    for (const char *p = "\r\nConnection: close\r\n\r\n"; *p; p++) req[k++] = *p;
+    for (const char *p = "\r\nConnection: keep-alive\r\n\r\n"; *p; p++) req[k++] = *p;   /* 15.8.0: tls_ask keeps it */
     for (unsigned i = 0; i < blen; i++) req[k++] = body[i];
     kputs(who); kputs(": asking "); kputs(sv->host); kputs("\n");
     int n = -1;
-    if (http_resolve_host(sv->host, &ip) && tls_connect(ip, (unsigned short)sv->port, sv->host) == 0 && tls_handshake() == 0)
-        n = tls_exchange_timeout(req, k, raw, max - 1, ASK_TICKS);
+    if (http_resolve_host(sv->host, &ip)) n = tls_ask(ip, (unsigned short)sv->port, sv->host, req, k, raw, max - 1, ASK_TICKS, 0);
     samd_wipe(req, k);                         /* it held the token */
     heap_release(mark);
     if (n <= 0) return -1;

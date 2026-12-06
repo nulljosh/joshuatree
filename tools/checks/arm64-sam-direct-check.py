@@ -48,9 +48,12 @@ sh("openssl", "x509", "-req", "-in", "s.csr", "-CA", "ca.pem", "-CAkey", "ca.key
    "-sha256", "-extfile", "server.ext", "-out", "s.pem")
 
 # ---- the service stub: Turing's two chat shapes, scripted answers, every request kept ----
-seen, script, mode = [], [], {"status": 200}
+seen, script, mode, conns = [], [], {"status": 200}, [0]
 class Service(http.server.BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"   # 15.8.0: keeps the connection when the kernel asks (Connection: keep-alive), as Cloudflare does
+    def setup(self): conns[0] += 1; super().setup()   # one per TLS connection, so one per handshake
     def do_POST(self):
+        if mode.get("close"): self.close_connection = True; mode["close"] = False   # this reply, then the connection goes
         body = self.rfile.read(int(self.headers.get("Content-Length", "0")))
         seen.append((self.path, dict(self.headers), body.decode("utf-8", "replace")))
         text = script.pop(0) if script else "Nothing scripted."
@@ -160,18 +163,22 @@ try:
     b = Boot("direct")
     try:
         act_turn(b)
-        script[:] = ["Again, yes."]; n = len(seen)
+        script[:] = ["Again, yes."]; n = len(seen); mode["close"] = True   # the service closes after this answer
         m = b.ask("sam and again"); b.wait_for(r"sam: Again|did not answer|said \d+", 60, m); out = b.uart()[m:]
         follow = msgs_of(seen[n]) if len(seen) > n else []
         check("a follow-up carries the history: system, the four turns before it, the new question",
               [x.get("role") for x in follow] == ["system", "user", "assistant", "user", "assistant", "user"]
               and follow[1]["content"] == "blink the light" and follow[4]["content"] == "Done." and follow[5]["content"] == "and again"
               and "sam: Again, yes." in out, (follow[1:], out[-200:]))
-        mode["status"] = 500; script[:] = ["busy"]; del relay_calls[:]
+        check("15.8.0: the question, its action step and the follow-up share one TLS connection, one handshake",
+              conns[0] == 1 and "tls: kept connection reused" in b.uart(), conns[0])
+        mode["status"] = 500; script[:] = ["busy", "busy"]; del relay_calls[:]
         m = b.ask("sam hello"); b.wait_for(r"relay answered|no answer", 60, m); time.sleep(0.3); out = b.uart()[m:]
         check("a 500 from the service: it says so, then the relay answers as the fallback",
               "samantha: 10.0.2.2 said 500" in out and "samantha: trying the relay" in out and "sam: The relay answered." in out
               and len(relay_calls) == 1, out[-400:])
+        check("15.8.0: a kept connection the service had closed is tried, then the question goes on a new one",
+              conns[0] == 2 and out.count("tls: kept connection reused") == 1, (conns[0], out[-300:]))
         mode["status"] = 200; script[:] = ["Still here."]; n = len(seen)
         m = b.ask("sam still there"); b.wait_for(r"sam: Still here|did not answer|said \d+", 60, m); out = b.uart()[m:]
         after = msgs_of(seen[n]) if len(seen) > n else []
