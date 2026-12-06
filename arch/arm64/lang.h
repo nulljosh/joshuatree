@@ -12,7 +12,7 @@ extern int lang_cur;                  /* 0 English, in the order of the Settings
 const char *tr_say(int id);           /* the same word as text to speak: Hindi's source, never its shaped glyph codes */
 const char *tr(int id);               /* the current language's word, English where it has none */
 const char *lang_name(int lang);      /* each language in its own words, for the picker */
-const char *lang_english(int lang);   /* "Spanish": what the relay is told to answer in */
-const char *lang_code(int lang);      /* "en", "es", ...: LANG.TXT and the relay */
+const char *lang_english(int lang);   /* "Spanish": what Samantha is told to answer in */
+const char *lang_code(int lang);      /* "en", "es", ...: LANG.TXT */
 void lang_set(int lang);              /* picks, saves JT/LANG.TXT, repaints */
 void lang_load(void);                 /* after sd_mount, with settings_load */

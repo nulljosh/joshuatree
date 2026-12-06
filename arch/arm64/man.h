@@ -4,7 +4,6 @@ static const char *const man_pages[][2] = {
     {"adduser", "adduser NAME PASSWORD\nMakes an account. The password is never shown."},
     {"admins", "admins\nLists the accounts that are admins."},
     {"back", "back\nThe browser goes to the page before this one."},
-    {"backup", "backup\nSends your home folder to the Mac, through the relay. restore mac yes brings the newest one back."},
     {"beep", "beep [FREQ MS]\nPlays a tone, at that frequency for that many milliseconds."},
     {"boottime", "boottime\nWhen the first key came at boot, and what held the keys up."},
     {"bottom", "bottom\nThe browser goes to the end of the page."},

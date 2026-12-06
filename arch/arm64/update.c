@@ -96,7 +96,7 @@ void update_install(void) {   /* `update install`, or Update and Restart */
     if (!latest[0]) { fail("update: run update first, to see what is out\n", "Check for updates first"); return; }
     if (!sd_ready()) { fail("update: no card to put it on\n", "The update needs the card"); return; }
     if (ask_keys_only_in_kernel()) {   /* 13.19.0: a key only this kernel holds would be lost; once the card holds them all, it may update */
-        fail("update: this kernel holds your relay key or Wi-Fi and the card does not; flash it once more with tools/flash-pi.sh, which puts them on the card, and update works from then on\n", "Flash once more with flash-pi.sh");
+        fail("update: this kernel holds your Wi-Fi key and the card does not; flash it once more with tools/flash-pi.sh, which puts them on the card, and update works from then on\n", "Flash once more with flash-pi.sh");
         uart_puts("update: keys only in the kernel, not replaced\n"); return;
     }
     unsigned long mark = heap_mark();

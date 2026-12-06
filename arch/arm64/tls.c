@@ -60,20 +60,20 @@ br_prng_seeder br_prng_seeder_system(const char **name) { if (name) *name = "pla
 #define SESS_TICKS (60u * 60 * 100)
 unsigned int ticks(void);   /* ip.c, 100 a second */
 void kputs(const char *s);
-static struct { char host[128]; int private_only; unsigned at; br_ssl_session_parameters p; } sess[SESS_MAX];
-static int sess_slot(const char *host, int private_only) {   /* the slot that holds host's session, or -1 */
+static struct { char host[128]; unsigned at; br_ssl_session_parameters p; } sess[SESS_MAX];
+static int sess_slot(const char *host) {   /* the slot that holds host's session, or -1 */
     for (int i = 0; i < SESS_MAX; i++) {
         unsigned k = 0; while (k < sizeof sess[i].host - 1 && host[k] && sess[i].host[k] == host[k]) k++;
-        if (sess[i].host[0] && !host[k] && !sess[i].host[k] && sess[i].private_only == private_only) return i;
+        if (sess[i].host[0] && !host[k] && !sess[i].host[k]) return i;
     }
     return -1;
 }
-static char cur_host[128]; static int cur_private, cur_offered;
+static char cur_host[128]; static int cur_offered;
 static void sess_wipe(int i) { volatile unsigned char *b = (volatile unsigned char *)&sess[i]; for (unsigned k = 0; k < sizeof sess[i]; k++) b[k] = 0; }
 static void sess_keep(void) {   /* after a handshake: resumed (logged) or new (kept) */
     br_ssl_session_parameters now;
     br_ssl_engine_get_session_parameters(&sc.eng, &now);
-    int i = sess_slot(cur_host, cur_private);
+    int i = sess_slot(cur_host);
     if (cur_offered && i >= 0 && now.session_id_len && now.session_id_len == sess[i].p.session_id_len) {
         unsigned k = 0; while (k < now.session_id_len && now.session_id[k] == sess[i].p.session_id[k]) k++;
         if (k == now.session_id_len) { kputs("tls: session resumed for "); kputs(cur_host); kputs("\n"); return; }
@@ -82,7 +82,7 @@ static void sess_keep(void) {   /* after a handshake: resumed (logged) or new (k
     if (i < 0) { i = 0; for (int j = 1; j < SESS_MAX; j++) if (sess[j].at < sess[i].at || !sess[j].host[0]) i = j; }   /* a free slot, else the oldest */
     sess_wipe(i);
     for (unsigned k = 0; k < sizeof sess[i].host - 1 && cur_host[k]; k++) sess[i].host[k] = cur_host[k];
-    sess[i].private_only = cur_private; sess[i].at = ticks(); sess[i].p = now;
+    sess[i].at = ticks(); sess[i].p = now;
     for (unsigned k = 0; k < sizeof now; k++) ((volatile unsigned char *)&now)[k] = 0;
 }
 /* 13.9.3, Joshua's board test (tls error 54 on every site, the clock stuck at --:--): with no battery clock, a card checks
@@ -102,32 +102,7 @@ static int boot_time(void *ctx, uint32_t nbd, uint32_t nbs, uint32_t nad, uint32
     if (na < boot_na) boot_na = na;
     return 0;
 }
-/* 13.19.0: the relay CA from the card (JT/RELAYTA.BIN, cardkeys.h), when there is one, is the only anchor that can vouch
-   for the relay: a release image is built with no private anchor at all, and a dev image's built-in one gives way to
-   the card's, so a CA renewed on the Mac and written by flash-pi.sh wins without a rebuild. */
-#include "cardkeys.h"
-static unsigned char card_ta_buf[2048];
-static br_x509_trust_anchor card_ta;
-static int card_ta_ok;
-int tls_card_anchor(const unsigned char *b, unsigned n) {
-    struct cardta t;
-    if (n > sizeof card_ta_buf || !cardta_parse(b, n, &t)) return 0;
-    for (unsigned i = 0; i < n; i++) card_ta_buf[i] = b[i];
-    card_ta.dn.data = card_ta_buf + t.dn_at; card_ta.dn.len = t.dn_len;
-    card_ta.flags = BR_X509_TA_CA;
-    if (t.type == 1) {
-        card_ta.pkey.key_type = BR_KEYTYPE_RSA;
-        card_ta.pkey.key.rsa.n = card_ta_buf + t.a_at; card_ta.pkey.key.rsa.nlen = t.a_len;
-        card_ta.pkey.key.rsa.e = card_ta_buf + t.b_at; card_ta.pkey.key.rsa.elen = t.b_len;
-    } else {
-        card_ta.pkey.key_type = BR_KEYTYPE_EC;
-        card_ta.pkey.key.ec.curve = (int)t.curve;
-        card_ta.pkey.key.ec.q = card_ta_buf + t.a_at; card_ta.pkey.key.ec.qlen = t.a_len;
-    }
-    card_ta_ok = 1;
-    return 1;
-}
-static int setup(const char *host, int private_only) {
+static int setup(const char *host) {
     static const uint16_t suites[] = {
         BR_TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256, BR_TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,
         BR_TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384, BR_TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
@@ -137,9 +112,7 @@ static int setup(const char *host, int private_only) {
     static const br_hash_class *const hashes[] = { &br_md5_vtable, &br_sha1_vtable, &br_sha224_vtable, &br_sha256_vtable, &br_sha384_vtable, &br_sha512_vtable };
     br_ssl_client_zero(&sc);
     br_ssl_engine_set_versions(&sc.eng, BR_TLS12, BR_TLS12);
-    /* The relay's own CA (TLS_TA, the anchors from TAS_PRIVATE on) is the only one that can vouch for the relay. */
-    if (private_only && card_ta_ok) br_x509_minimal_init(&xc, &br_sha256_vtable, &card_ta, 1);
-    else br_x509_minimal_init(&xc, &br_sha256_vtable, private_only ? TAS + TAS_PRIVATE : TAS, private_only ? TAS_NUM - TAS_PRIVATE : TAS_NUM);
+    br_x509_minimal_init(&xc, &br_sha256_vtable, TAS, TAS_NUM);   /* the public roots, plus a check's TLS_TA test CA */
     unsigned long now = net_clock_utc(), floor = net_clock_floor();
     if (now < floor) now = floor;
     br_x509_minimal_set_time(&xc, (uint32_t)(now / 86400 + 719528), (uint32_t)(now % 86400));
@@ -169,11 +142,11 @@ static int setup(const char *host, int private_only) {
     if (!tls_entropy(seed, sizeof seed)) { wipe_seed(seed, sizeof seed); return 0; }
     br_ssl_engine_inject_entropy(&sc.eng, seed, sizeof seed);
     wipe_seed(seed, sizeof seed);
-    int i = sess_slot(host, private_only); cur_offered = 0;
+    int i = sess_slot(host); cur_offered = 0;
     if (i >= 0 && ticks() - sess[i].at > SESS_TICKS) { sess_wipe(i); i = -1; }   /* an hour old: a full handshake again */
     if (i >= 0) { br_ssl_engine_set_session_parameters(&sc.eng, &sess[i].p); cur_offered = 1; }
     unsigned k = 0; for (; k < sizeof cur_host - 1 && host[k]; k++) cur_host[k] = host[k];
-    cur_host[k] = 0; cur_private = private_only;
+    cur_host[k] = 0;
     if (!br_ssl_client_reset(&sc, host, cur_offered)) return 0;
     br_sslio_init(&ioc, &sc.eng, sock_read, 0, sock_write, 0);
     return 1;
@@ -198,21 +171,17 @@ static int failed(void) {   /* -1, with the engine's error or the network's in t
     tcp_close();
     return -1;
 }
-static int connect_with(unsigned ip, unsigned short port, const char *host, int private_only) {
+int tls_connect(unsigned ip, unsigned short port, const char *host) {
     kept_lport = 0; kept_port = port;
     tls_err = 0; read_ticks = TLS_READ_TICKS;
     if (!host || !*host) { tls_err = TLS_ERR_CONNECT; return -1; }   /* no name would mean no name check */
     if (!tcp_open(ip, port)) { tls_err = TLS_ERR_CONNECT; return -1; }
-    if (!setup(host, private_only)) { tls_err = TLS_ERR_ENTROPY; tcp_close(); return -1; }
+    if (!setup(host)) { tls_err = TLS_ERR_ENTROPY; tcp_close(); return -1; }
     return 0;
 }
-int tls_connect(unsigned ip, unsigned short port, const char *host) { return connect_with(ip, port, host, 0); }
-/* The Claude relay (ask.c): whatever address it was found at, its certificate must name `name` and chain to the
-   private CA alone. */
-int tls_connect_private(unsigned ip, unsigned short port, const char *name) { return connect_with(ip, port, name, 1); }
 int tls_handshake(void) {
     if (br_sslio_flush(&ioc) != 0) {   /* nothing to send yet, so flush runs the handshake and no more */
-        int i = sess_slot(cur_host, cur_private); if (cur_offered && i >= 0) sess_wipe(i);   /* a refused resumption is not offered again */
+        int i = sess_slot(cur_host); if (cur_offered && i >= 0) sess_wipe(i);   /* a refused resumption is not offered again */
         return failed();
     }
     sess_keep();
@@ -269,7 +238,7 @@ void tls_close(void) { tcp_close(); }
 int tls_upgrade(const char *host) {
     tls_err = 0; read_ticks = TLS_READ_TICKS;
     if (!host || !*host) { tls_err = TLS_ERR_CONNECT; tcp_close(); return -1; }
-    if (!setup(host, 0)) { tls_err = TLS_ERR_ENTROPY; tcp_close(); return -1; }
+    if (!setup(host)) { tls_err = TLS_ERR_ENTROPY; tcp_close(); return -1; }
     return 0;
 }
 /* The three steps in one, after a DNS lookup of host (TLS_ERR_DNS when that fails). */

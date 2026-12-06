@@ -70,7 +70,7 @@ static int speak_direct(const struct samd_service *sv, char *body, unsigned b) {
 /* 15.7.0, v16 step 4: Spotify in Blackcomb through the service's /api/spotify/page (Turing 10.5.0), not the Mac's
    spotify.py. The card's JT/SPOTIFY.TXT (client_id= and refresh=, from tools/gen/card-keys.py) goes with each command;
    the service keeps nothing. A refresh token Spotify rotates comes back in X-Spotify-Refresh and is written to the card,
-   or the next command would spend a dead one. -1 with no file or no answer (the relay is tried). */
+   or the next command would spend a dead one. -1 with no file or no answer. */
 int fat_replace_file(const char *name, const void *data, unsigned len); int fat_read_file(const char *name, void *buf, unsigned bufsize);
 static unsigned spot_len(const char *s) { unsigned n = 0; while (s[n]) n++; return n; }
 static int spotify_direct(const struct samd_service *sv, const char *cmd, unsigned n, char *out, unsigned max, int *status) {

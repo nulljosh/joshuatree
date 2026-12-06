@@ -1,35 +1,20 @@
 #!/usr/bin/env python3
-"""The dev card's keys as files on the card (13.19.0, arch/arm64/cardkeys.h), so a signed release image can replace the
-kernel with `update install` and still join Wi-Fi and reach the Mac's relay.
+"""The dev card's keys as files on the card (13.19.0), so a signed release image can replace the kernel with
+`update install` and still join Wi-Fi and reach Samantha.
 
-    tools/gen/card-keys.py OUT_DIR    writes RELAYKEY.TXT, RELAYTA.BIN, WIFI.TXT, SAMANTHA.TXT and SPOTIFY.TXT into OUT_DIR (the card's JT/)
+    tools/gen/card-keys.py OUT_DIR    writes WIFI.TXT, SAMANTHA.TXT and SPOTIFY.TXT into OUT_DIR (the card's JT/)
 
-  RELAYKEY.TXT  the relay token from CLAUDE_RELAY_TOKEN_FILE (default ~/.claude-relay-token), one line
-  RELAYTA.BIN   the relay CA from JT_RELAY_CA (default ~/.config/joshuatree/relay-tls/ca.pem) as one trust anchor
   WIFI.TXT      ssid= and pmk= in hex from WIFI_CONF (default ~/.config/joshuatree/wifi.conf), as wifi.c's net_load reads
   SAMANTHA.TXT  15.2.0: where the Pi asks Samantha itself, no Mac (arch/arm64/samdirect.h), from SAM_SERVICE_FILE (default
                 ~/.config/joshuatree/samantha.txt): url=https://HOST[:PORT][/PATH] and an optional token= of 16 to 127
                 printable characters. With no file the Pi asks turing.jaybulb.com/api/chat, which needs no token.
   SPOTIFY.TXT   15.7.0: the Spotify login the Pi sends with each command (arch/arm64/hear.h), from SPOTIFY_LOGIN (default
-                ~/.claude-relay-spotify.json, written once by spotify.py --login): client_id= and refresh=. The Pi
+                ~/.claude-relay-spotify.json, written once by tools/spotify-login.py): client_id= and refresh=. The Pi
                 rewrites it when Spotify rotates the token.
 A file whose source is missing is left out, and the line says so. Never prints a key, a token or a passphrase.
 Run with --selftest for the format checks.
 """
-import hashlib, importlib.util, os, re, struct, sys
-here = os.path.dirname(os.path.abspath(__file__))
-spec = importlib.util.spec_from_file_location("tlsta", os.path.join(here, "tls-ta.py")); tlsta = importlib.util.module_from_spec(spec); spec.loader.exec_module(tlsta)
-
-def anchor_bin(der):
-    dn, key = tlsta.anchor(der)
-    if key[0] == "rsa":
-        return b"JTTA1\x01" + struct.pack(">H", len(dn)) + dn + struct.pack(">H", len(key[1])) + key[1] + struct.pack(">H", len(key[2])) + key[2]
-    return b"JTTA1\x02" + struct.pack(">H", len(dn)) + dn + bytes([key[1]]) + struct.pack(">H", len(key[2])) + key[2]
-
-def token(path):
-    t = open(path).read().strip()
-    if not 16 <= len(t) <= 63 or any(not "!" <= c <= "~" for c in t): raise SystemExit("card-keys: the relay token must be 16 to 63 printable characters")
-    return t
+import hashlib, os, re, sys
 
 SAM_URL = re.compile(r"https://[A-Za-z0-9][A-Za-z0-9.-]{0,62}(:([1-9][0-9]{0,4}))?(/[!-~]{0,94})?")
 
@@ -71,22 +56,17 @@ def main(out):
         with open(tmp, mode) as fh: fh.write(data)
         os.replace(tmp, os.path.join(out, name))
     done = []
-    tf = os.path.expanduser(os.environ.get("CLAUDE_RELAY_TOKEN_FILE", "~/.claude-relay-token"))
-    if os.path.exists(tf): write("RELAYKEY.TXT", token(tf) + "\n"); done.append("relay key")
-    ca = os.path.expanduser(os.environ.get("JT_RELAY_CA", "~/.config/joshuatree/relay-tls/ca.pem"))
-    if os.path.exists(ca): write("RELAYTA.BIN", anchor_bin(next(tlsta.pems(ca))), "wb"); done.append("relay CA")
     wc = os.path.expanduser(os.environ.get("WIFI_CONF", "~/.config/joshuatree/wifi.conf"))
     if os.path.exists(wc): write("WIFI.TXT", wifi(wc)); done.append("Wi-Fi")
     sf = os.path.expanduser(os.environ.get("SAM_SERVICE_FILE", "~/.config/joshuatree/samantha.txt"))
     if os.path.exists(sf): write("SAMANTHA.TXT", samantha(sf)); done.append("Samantha service")
     sp = os.path.expanduser(os.environ.get("SPOTIFY_LOGIN", "~/.claude-relay-spotify.json"))
     if os.path.exists(sp): write("SPOTIFY.TXT", spotify(sp)); done.append("Spotify login")
-    print("card keys: " + (", ".join(done) if done else "none (no token, CA or wifi.conf here)") + " on the card, so update install keeps them")
+    print("card keys: " + (", ".join(done) if done else "none (no wifi.conf, samantha.txt or Spotify login here)") + " on the card, so update install keeps them")
 
 def selftest():
     import tempfile
     d = tempfile.mkdtemp()
-    open(d + "/t", "w").write("0123456789abcdef0123\n"); assert token(d + "/t") == "0123456789abcdef0123"
     open(d + "/w", "w").write("ssid=Cafe\npsk=password1\n")
     w = wifi(d + "/w"); assert w.startswith("ssid=43616665\npmk=") and len(w.split("pmk=")[1].strip()) == 64
     # the PMK is IEEE 802.11's PBKDF2-SHA1, 4096 rounds: the published test vector for "password" / "IEEE"

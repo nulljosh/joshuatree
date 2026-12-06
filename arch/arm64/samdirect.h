@@ -1,8 +1,8 @@
-/* 15.2.0: Samantha straight from the Pi, no Mac relay (ask.c direct_post). The Pi posts the conversation to the AI
+/* 15.2.0: Samantha straight from the Pi (ask.c direct_post). The Pi posts the conversation to the AI
    service itself over its own HTTPS (tls.c), in the chat shape both of Turing's servers take:
      {"model":"samantha","stream":false,"messages":[{"role":"system","content":...},{"role":"user","content":...},...]}
    Turing's hosted Worker (turing.jaybulb.com /api/chat) answers in Ollama's shape, {"message":{"content":...}}; Turing's
-   own serve.py (/v1/chat/completions, what relay.py --turing calls) answers in OpenAI's, {"choices":[{"message":
+   own serve.py (/v1/chat/completions) answers in OpenAI's, {"choices":[{"message":
    {"content":...}}]}. samd_content reads either.
    Where the service is comes from the card, JT/SAMANTHA.TXT (tools/gen/card-keys.py writes it), never printed:
      url=https://HOST[:PORT][/PATH]   https only; PATH defaults to /api/chat
@@ -144,9 +144,6 @@ static inline void samd_hist_pop(struct samd_hist *h) {
     h->n = e;
 }
 
-/* Whether `sam` asks the service before the relay: whenever there is one (15.2.4). Turing's Worker runs the Pi's
-   actions since its 10.2.0, so the Mac relay (16 deletes it) is only the fallback, never a 3 s LAN search first. */
-static inline int samd_service_first(int have_service, int named, int relay) { (void)named; (void)relay; return have_service; }
 
 /* The request body: the system text, then the history. Its length, or 0 when it does not fit in cap. */
 static inline unsigned samd_body(char *o, unsigned cap, const char *sys, unsigned sn, const struct samd_hist *h) {
