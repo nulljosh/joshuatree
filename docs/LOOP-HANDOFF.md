@@ -12,7 +12,7 @@ Ship order, one PR at a time, merge on green:
 1. Roadmap, PR 1254 (`docs/roadmap-tidy`, worktree `../jt-roadmap`): tidy plus 21 to 100 as ten eras with a gate each. A watcher merges it on green.
 2. 15.2.0, PR 1251 (`v16/sam-direct`, worktree `../jt-samdirect`): review fixes committed, not pushed. Rebase on main after 1254 (ROADMAP.md conflicts: take main, re-add 1251's lines), VERSION 15.2.0, regenerate, push once.
 3. Blue sweep (a Haiku agent is on it in worktree `../jt-blue`, branch `ui/blue-accent`, local commits only): Joshua said "blues over reds". The Pi's default terracotta #b5502c (about 40 uses: Launchpad selection and tiles, Settings tiles, Calendar band, game art) goes blue. The landing is already blue.
-6. Then the board-night queue below, then the Version plan.
+4. Then the caption-fade flake, the demo-job retries, ccache seeding, the board-night queue below, then the Version plan.
 
 Known CI flake: samantha-fullscreen-check.py's caption fade ("went from full to nothing in 1 in-between polls") failed once on 1251's shard 4 (three checks at once). Its QMP cont/stop stepping is wall-clock, so a loaded runner gets coarse steps and the guest draws fewer fade frames. Fix with a guest-side fade marker, not a retry.
 
