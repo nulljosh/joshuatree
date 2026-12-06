@@ -14,13 +14,17 @@ CFLAGS = $(BASE) -mgeneral-regs-only
 # integer code ever touches an XMM register. -fno-builtin keeps libc.c's loops from becoming calls to themselves.
 FPFLAGS = $(BASE) -fno-math-errno -fno-builtin -Wno-unused-parameter
 SHARED = -I$(ROOT)/kernel -I$(ROOT)/drivers -I$(ROOT)/lib
-OBJ = boot.o main.o desk.o gui_paint.o dock_geom.o png.o inflate.o wall.o text.o ttf.o libc.o
+OBJ = boot.o main.o smp.o smp_tramp.o desk.o gui_paint.o dock_geom.o png.o inflate.o wall.o text.o ttf.o libc.o
 # efi.c is a PE32+ EFI application: COFF from the same clang, linked by lld-link (CI's lld package; locally any lld-link)
 LLD_LINK ?= lld-link
 EFIFLAGS = -target x86_64-unknown-windows -ffreestanding -fno-builtin -fno-strict-aliasing -fshort-wchar -mno-stack-arg-probe -fno-stack-protector -O2 -Wall -Wextra -Werror
 all: kernel64.bin
 boot.o: boot.S
 	$(CC) -target x86_64-unknown-none -c $< -o $@
+smp_tramp.o: smp_tramp.S
+	$(CC) -target x86_64-unknown-none -c $< -o $@
+smp.o: smp.c
+	$(CC) $(CFLAGS) -c $< -o $@
 main.o: main.c desk.h handoff.h $(ROOT)/kernel/kheap.h
 	$(CC) $(CFLAGS) $(SHARED) -c $< -o $@
 desk.o: desk.c desk.h $(ROOT)/kernel/gui_paint.h $(ROOT)/kernel/dock_geom.h $(ROOT)/kernel/icon_art.h $(ROOT)/kernel/boot_mark.h
