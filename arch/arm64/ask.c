@@ -1630,7 +1630,13 @@ static int yt_post(const char *path, const char *body, unsigned blen, char *out,
 int yt_page(const char *vid, char *out, unsigned max, int *status) { return yt_post("/api/yt/page", vid, 11, out, max, status, ASK_TICKS, 2); }
 /* 13.3.1: Spotify in Blackcomb. A spotify: address is one command for tools/claude-relay/spotify.py (port plus three):
    now, play [URI], pause, next, prev or search WORDS; the reply is the remote as a page. */
-int spotify_page(const char *cmd, unsigned n, char *out, unsigned max, int *status) { return yt_post("/api/spotify/page", cmd, n, out, max, status, ASK_TICKS, 3); }
+static int spotify_direct(const struct samd_service *sv, const char *cmd, unsigned n, char *out, unsigned max, int *status);   /* hear.h, 15.7.0 */
+int spotify_page(const char *cmd, unsigned n, char *out, unsigned max, int *status) {
+    const struct samd_service *sv = sam_service();
+    int got = sv ? spotify_direct(sv, cmd, n, out, max, status) : -1;
+    if (got >= 0 || !tok_len()) return got;     /* the service answered, or there is no relay to try */
+    return yt_post("/api/spotify/page", cmd, n, out, max, status, ASK_TICKS, 3);
+}
 int yt_avi(const char *vid, unsigned cap, char *out, int *status) {   /* the clip, made to fit cap bytes; up to two minutes for yt-dlp and ffmpeg */
     char body[24]; unsigned k = 0, dn = 0, max = cap; char d[10];
     for (int i = 0; i < 11; i++) body[k++] = vid[i];

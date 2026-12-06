@@ -6,14 +6,14 @@ Claude works toward v20 one pull request at a time until weekly usage reaches 75
 
 ## Where things stand
 
-Released: 15.5.0 (PR 1261), v16 step 2: voice mode hears through Turing's `/api/stt` (Turing 10.4.0, live), not the Mac.
+Released: 15.6.0 (PR 1262), v16 step 3: `[[say]]` speaks from Turing. Turing 10.5.0 is live with `/api/spotify/page`.
 
-In flight, branch `v16/speak` in `../jt-btfix`: 15.6.0, v16 step 3, `[[say]]` speaks from Turing's `/api/speak`.
+In flight, branch `v16/spotify` in `../jt-btfix`: 15.7.0, v16 step 4, Spotify from the Pi through Turing.
 
 ## Next, in order
 
-1. Land 15.6.0.
-2. Version 16, the steps left under Delete the Mac relay in `docs/ROADMAP.md`: Spotify from the Pi, the i386 Claude app on Turing, then delete `tools/claude-relay/`. YouTube waits on Joshua's pick.
+1. Land 15.7.0.
+2. Version 16, step 7: delete `tools/claude-relay/` and the i386 Claude app, rewrite the 26 relay checks against a stand-in for Turing. YouTube (step 6) waits on Joshua's pick.
 3. Board-night queue: weather and stock fetches off the syscall path, Blackcomb scroll lag, Wi-Fi frames over 2048 bytes, two LE devices at once.
 4. Version 17: every core.
 
