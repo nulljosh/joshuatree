@@ -294,6 +294,10 @@ else:
         if up:
             S.connect(); time.sleep(0.5)
             check("... the screendump has no menu bar", not desktop_up(S.shot()))
+            n = len(S.uart()); S.typ("bob"); time.sleep(0.5)   # the welcome comes first: typing there does nothing
+            for _ in range(4): S.key("ret"); time.sleep(0.3)
+            check("the welcome shows four cards before the form, and typing on them types nothing",
+                  S.wait_for("login: welcome 4", 10, n) and "login: welcome 5" not in S.uart(), S.uart()[-300:])
             n = len(S.uart()); S.typ("ann"); S.key("ret"); S.typ("hunter22"); S.key("ret"); S.typ("hunter23"); S.key("ret"); time.sleep(1.5)
             check("two different passwords make no account", "login: admin account made" not in S.uart()[n:] and "ann" not in mtype(card, "::JT/USERS.TXT"))
             S.typ("hunter22"); S.key("ret"); S.typ("hunter22"); S.key("ret")

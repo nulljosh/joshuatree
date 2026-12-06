@@ -55,6 +55,32 @@ int login_setup_wanted(void) {
     fat_cwd_set(0);
     return fat_read_file("NOSETUP.TXT", b, sizeof b) < 0;
 }
+/* 15.3.0, the welcome before setup, after macOS's Setup Assistant: a hello, a short tour, then the admin account.
+   Return moves on; every other key waits. */
+static const char *const intro_title[] = {"hello", "Talk to Samantha", "Your apps", "Yours alone"};
+static const char *const intro_line[][2] = {
+    {"Welcome to Joshua Tree.", "A computer, built from scratch."},
+    {"Type sam and a question in the Terminal.", "She can take a note or blink the light."},
+    {"Notes, Files, Music and more are in the dock.", "Settings changes the wallpaper and colour."},
+    {"Next, make the admin account.", "Its password guards this Pi's settings."},
+};
+#define INTRO_N 4
+static int intro;   /* 1 to INTRO_N: that welcome card is up; 0: the form */
+static void intro_paint(void) {
+    int s = (int)window_scale(), W = (int)fb_w, H = (int)fb_h, lh = LG_H + 40;
+    int cx = (W / s - LG_W) / 2, cy = (H / s - lh) / 2 - 8, i = intro - 1;
+    cur_hide();
+    wall_fill((cx - 6) * s, (cy - 6) * s, (LG_W + 12) * s, (lh + 12) * s);
+    gui_rounded_rect_on_wallpaper(cx, cy, LG_W, lh, 0x00faf8f4, 14);
+    menu_mark_paint(W / 2, (cy + 52) * s, sg(56), LG_INK);
+    lg_centred(intro_title[i], cy + 96, 1, i ? LG_INK : LG_ACCENT);
+    lg_centred(intro_line[i][0], cy + 140, 0, LG_INK);
+    lg_centred(intro_line[i][1], cy + 162, 0, LG_INK);
+    for (int k = 0; k < INTRO_N; k++)   /* where you are: one dot a card */
+        fb_rect((W / s / 2 - INTRO_N * 7 + k * 14 + 3) * s, (cy + 204) * s, 6 * s, 6 * s, k == i ? LG_ACCENT : LG_EDGE);
+    lg_centred(intro < INTRO_N ? "Return to go on." : "Return to make the account.", cy + lh - 44, 0, LG_HINT);
+    fb_flush((cx - 6) * s, (cy - 6) * s, (LG_W + 12) * s, (lh + 12) * s);
+}
 static void lg_stars(char *o, unsigned n) { unsigned k = 0; for (; k < n && k < ACC_PASS_MAX; k++) o[k] = '*'; o[k] = 0; }
 static void login_paint(void) {
     int s = (int)window_scale(), W = (int)fb_w, H = (int)fb_h, su = login_is_setup(), lh = LG_H + (su ? 40 : 0);
@@ -96,6 +122,7 @@ static void login_show(void) {
     login_setup(login_setup_wanted());                    /* 15.3.0: a Pi with no account asks for the admin account first */
     if (!accounts_count() && !login_is_setup()) return;   /* nobody to ask (the web demo, plain QEMU): the desktop as before */
     login_reset();
+    intro = login_is_setup() ? 1 : 0;                     /* 15.3.0: first boot opens on the welcome */
     sudo_drop(); ask_forget();                            /* a sign-out forgets sudo, any half-typed password and the chat */
     terminals_forget();                                   /* and clears the Terminals' scrollback */
     login_live = 1;
@@ -103,7 +130,7 @@ static void login_show(void) {
     settings_user_wall();                                 /* nobody is signed in: the card's wallpaper, not the last person's */
     wall_paint(fb, fb_pitch, (int)fb_w, (int)fb_h, fb_swap);
     fb_flush(0, 0, (int)fb_w, (int)fb_h);
-    login_paint();
+    if (intro) intro_paint(); else login_paint();
     con_quiet = 1; uart_puts(login_is_setup() ? "login: setup screen up\n" : "login: screen up\n");
 }
 static void login_done(void) {
@@ -124,6 +151,12 @@ static int lg_char(struct input_event e) {               /* a key press as a for
 static void login_event(struct input_event e) {          /* input_event, while the screen is up: keys only, nothing else gets in */
     int ch = lg_char(e);
     if (!ch) return;
+    if (intro) {   /* the welcome: Return moves on, the rest waits */
+        if (ch != '\n') return;
+        con_quiet = 1; uart_puts("login: welcome "); uart_putc((char)('0' + intro)); uart_putc('\n');
+        if (++intro > INTRO_N) { intro = 0; login_paint(); } else intro_paint();
+        return;
+    }
     int was_setup = login_is_setup(), r = login_key(ch);
     if (r == LOGIN_DONE && was_setup) { con_quiet = 1; uart_puts("login: admin account made\n"); }
     if (r == LOGIN_DONE) { login_done(); return; }
