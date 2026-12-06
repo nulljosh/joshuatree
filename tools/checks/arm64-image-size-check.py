@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """The Pi's kernel8.img must stay small enough for a Pi's `update` to fetch (13.27.3).
 
-browser.c reads a reply into at most RAW_MAX (4 MiB, headers and all), so the release job refuses to publish a kernel8.img
-of 4128768 bytes or more and the Pi's `update` has nothing to install. 13.27.0's painted icons and wallpaper took it to
+browser.c reads a reply into at most RAW_MAX (6 MiB since 15.2.2, headers and all), so the release job refuses to publish a kernel8.img
+of 6225920 bytes or more (4128768 until 15.2.2) and the Pi's `update` has nothing to install. 13.27.0's painted icons and wallpaper took it to
 4.33 MB and no PR check noticed: only the release job went red, after the merge. This builds the real image and fails
 over the same limit, read from .github/workflows/release.yml so the two cannot drift.
 
