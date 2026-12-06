@@ -355,6 +355,7 @@ void main(void) {
     if (inputs) { uart_puts("M2 input ready, devices "); uart_dec((unsigned)inputs); uart_putc('\n'); }
 #ifdef PI_BUILD
     { void battery_tick(void); battery_tick(); }   /* 10.3.0: the gauge, if there is one, before the loop (QEMU's raspi4b never runs it) */
+    { unsigned heat_full_speed(void); unsigned mhz = heat_full_speed(); uart_puts("cpu: "); uart_dec(mhz); uart_puts(mhz ? " MHz\n" : " MHz, the firmware kept its clock\n"); }   /* 15.1.2: the chip at full speed, not the firmware's idle 600 MHz */
 #endif
     int usb_ok = usb_init();   /* USB first: the keyboard is the way in, and Wi-Fi bring-up is a blocking stretch of seconds on the real Pi */
 #ifdef USB_AUDIO_TEST   /* the usbaudiotest build: a USB speaker plays 440 Hz for half a second at boot (arm64-usbaudio-check.py) */
