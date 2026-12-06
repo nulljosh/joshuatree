@@ -4,13 +4,13 @@
    a 4 px grid, one space ladder); the desktop colours are the kernel's constants, named in docs/ARCHITECTURE.md. */
 :root {
   color-scheme: light dark;
-  /* Colour: paper, ink and one terracotta, all taken from the painted tree (8.0): its paper, its darkest bark, its soil. */
+  /* Colour: paper and ink from the painted tree (8.0), and one blue (15.1.2): the Pi's Blue accent, deepened to pass AA on paper. */
   --bg: #f4f3ec;        /* paper */
   --fg: #261a13;        /* ink: the painting's darkest bark */
   --sub: #66574a;       /* ink soft: secondary text */
   --rule: #ddd6c6;      /* hairline: rules and card edges */
   --card: #fbfaf5;      /* a card on paper */
-  --accent: #b5502c;    /* terracotta: the mark's soil, focus rings, links */
+  --accent: #0062cc;    /* blue: focus rings, links, the one button */
   /* The painting's own colours, for illustration only (brand art, the brand page), never UI chrome. */
   --bark: #5a3623; --sienna: #9f693c; --ochre: #dca872; --sage: #6b6640; --soil: #d98a5a;
   /* Studio (15.1.0): the silver wallpaper and the tree printed on our hardware, crowns near the surface's own tone. */
@@ -46,5 +46,5 @@
   --r18: 18px; --r12: 12px; --r8: 8px; --r4: 4px;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --bg: #15110e; --fg: #f2ece1; --sub: #b8aa96; --rule: #3b3128; --card: #1e1813; --accent: #e08a5f; }
+  :root { --bg: #15110e; --fg: #f2ece1; --sub: #b8aa96; --rule: #3b3128; --card: #1e1813; --accent: #4da3ff; }
 }

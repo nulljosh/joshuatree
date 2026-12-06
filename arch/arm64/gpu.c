@@ -326,6 +326,7 @@ static void gpu_test(void) {
     gpu_presenting = 1; fb_copy_now(0, 0, (int)fb_w, (int)fb_h); gpu_presenting = 0;   /* fb_copy itself: fb_flush only notes the rectangle while a redraw holds the screen */
     gpu_test_step("present", gpu_present_n > n0 && gpu_present_fails == f0, &pass);
     if (gpu_present_fails != f0) { cmd_out("gpu test: the present fell back: "); cmd_out(glast); cmd_out("\n"); }
+    desk_redraw();   /* 15.1.2: fill and copy drew into fb itself; the board showed a window's title bar torn by the copy */
     gpu_num("gpu test: ", (unsigned)pass, pass == 6 ? " of 6 passed. gpu present on to keep the V3D presenting\n" : " of 6 passed. Send these lines\n");
 }
 int gpu_command(const char *q, unsigned n) {   /* cmd.c: `gpu`, `gpu clear`, `gpu fill`, `gpu copy`, `gpu bench`, `gpu present [on|off]`, `gpu test` */

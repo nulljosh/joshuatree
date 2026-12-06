@@ -38,6 +38,15 @@ static int saved_state;               /* 0 not yet saved, 1 on the card, 2 only 
 static int card_wall = WALL_DEFAULT;  /* JT/SETTINGS.TXT's wallpaper: the login screen's, and anyone's with no ~/WALL.TXT */
 #define WALL_FILE "WALL.TXT"          /* 6.0, Yours: each person's wallpaper, `wall=N`, in their own home folder */
 
+/* 15.1.2: every save before 15.1 wrote the wallpaper down, so a card from then holds the Pi's old default, the park (4),
+   as if it were chosen, and Dunes never showed. A file with no look= line gives that 4 up for the default once; each save
+   now writes look=1, so a park picked from here on sticks. ponytail: a park picked on purpose before 15.1 goes once too. */
+#define WALL_OLD_DEFAULT 4
+static int key_is(const char *t, unsigned len, const char *key);
+static int pre_look(const char *t, int n) {   /* 1 when no line of t starts look= */
+    for (int i = 0; i + 5 <= n; i++) if ((!i || t[i - 1] == '\n') && key_is(t + i, 5, "look=")) return 0;
+    return 1;
+}
 const char *settings_version(void) {
 #ifdef JT_VERSION
     return JT_VERSION;
@@ -142,13 +151,14 @@ void settings_save(void) {
     char buf[80];
     int mine = 0;
     if (home_active()) {                                      /* 6.0: the wallpaper is yours, saved in your home with no admin needed */
-        char w[8] = "wall=0\n"; w[5] = (char)('0' + wall_pick);
-        mine = sd_ready() && home_save(WALL_FILE, w, 7) == 1;
+        char w[] = "wall=0\nlook=1\n"; w[5] = (char)('0' + wall_pick);
+        mine = sd_ready() && home_save(WALL_FILE, w, 14) == 1;
     }
     unsigned n = settings_format(buf, audio_volume(), wall_pick, dock_scale_pct, dock_mag, glass_pick);
     buf[n++] = 's'; buf[n++] = 'l'; buf[n++] = 'e'; buf[n++] = 'e'; buf[n++] = 'p'; buf[n++] = '='; buf[n++] = (char)('0' + sleep_pick); buf[n++] = '\n';
     for (const char *p = "accent="; *p; p++) buf[n++] = *p;
     buf[n++] = (char)('0' + accent_pick); buf[n++] = '\n';   /* 13.21.0 */
+    for (const char *p = "look=1\n"; *p; p++) buf[n++] = *p;   /* 15.1.2: this file's wall= is a choice, see pre_look */
     if (!sudo_may_write()) { saved_state = mine ? 2 : -2; return; }     /* 4.10.0: only an admin saves the rest; anyone else's lasts until restart */
     saved_state = sd_ready() && sd_write(SET_FILE, buf, n) == 1 ? 1 : -1;
     if (saved_state == 1) card_wall = wall_pick;
@@ -159,7 +169,11 @@ void settings_user_wall(void) {
     int w = card_wall, v = 0, d = 0, m = 0, g = 0;
     char dir[9], t[16];
     if (home_active() && home_mine(dir) && sd_ready() && sd_enter_jt(0)) {
-        if (home_in(dir, 0)) { int got = fat_read_file(WALL_FILE, t, sizeof t); if (got > 0) settings_parse(t, (unsigned)got, &v, &w, &d, &m, &g); }
+        if (home_in(dir, 0)) {
+            int got = fat_read_file(WALL_FILE, t, sizeof t), fw = -1;
+            if (got > 0) settings_parse(t, (unsigned)got, &v, &fw, &d, &m, &g);
+            if (fw >= 0) w = fw == WALL_OLD_DEFAULT && pre_look(t, got) ? WALL_DEFAULT : fw;
+        }
         fat_cwd_set(0);
     }
     if (w != wall_pick) settings_set_wall(w);
@@ -178,6 +192,7 @@ void settings_load(void) {
     if (mag < 0) { mag = mag0; wall = wall_pick; }   /* 8.9.0: a file from before 8.9 (no zoom= line) keeps its volume and dock,
                                                        but its wallpaper was the old default, so the new default (the park on
                                                        the Pi) shows once; the next save writes zoom= and the choice sticks */
+    if (wall == WALL_OLD_DEFAULT && pre_look(buf, got)) wall = WALL_DEFAULT;
     for (int i = 0; i + 7 < got; i++)   /* 13.4.0: sleep=N, a line settings_parse does not know */
         if ((!i || buf[i - 1] == '\n') && key_is(buf + i, 6, "sleep=") && buf[i + 6] >= '0' && buf[i + 6] < '0' + SET_SLEEPS) settings_set_sleep(buf[i + 6] - '0');
     int accent0 = accent_pick;

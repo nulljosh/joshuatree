@@ -101,12 +101,16 @@ def depth(i):
 
 
 def accent():
-    """The landing page's --accent, which the Music and Hamurapi tiles (restyle_icons.py) and the Movies art must match.
-    Apps keep their own window accents (Epiphany and Windgate are blue today), so those are not read here."""
-    want = hexval(rx("landing/index.html", r":root \{[^}]*?--accent:\s*(#[0-9a-fA-F]{6})", flags=re.S))
-    seen = {"landing/index.html": want}
+    """The landing page's --accent (15.1.2: blue). The brand tokens hold it to the same value (brand-tokens-check.py)."""
+    return hexval(rx("landing/index.html", r":root \{[^}]*?--accent:\s*(#[0-9a-fA-F]{6})", flags=re.S))
+
+
+def tile_accent():
+    """The terracotta the Music and Hamurapi tiles (restyle_icons.py) and the Movies art share; the landing left it in 15.1.2."""
+    seen = {}
     for name in ("music", "hamurabi"):
         seen["restyle_icons.py " + name] = hexval(rx("tools/gen/restyle_icons.py", r'^    "%s": \("(#[0-9A-Fa-f]{6})"' % name))
+    want = seen["restyle_icons.py music"]
     seen["art/icons/movies.svg"] = want if hexs(want) in text("art/icons/movies.svg").lower() else 0
     if len(set(seen.values())) != 1:
         return "; ".join("%s %s" % (k, hexs(v)) for k, v in sorted(seen.items()))
@@ -335,7 +339,8 @@ FACTS = {
     "MARGIN_TILES": ("num", margin_tiles, "art/icons/*.svg (the Tile header iconinset-check.py keys on)"),
     "ICON_TEXT_ELEMENTS": ("num", icon_text_elements, "art/icons/*.svg"),
     "ICON_PURPLE_TEAL": ("num", icon_purple_teal, "art/icons/*.svg"),
-    "ACCENT": ("hex", accent, "landing/index.html, tools/gen/restyle_icons.py, art/icons/movies.svg"),
+    "ACCENT": ("hex", accent, "landing/index.html"),
+    "TILE_ACCENT": ("hex", tile_accent, "tools/gen/restyle_icons.py, art/icons/movies.svg"),
     "LEXLY_BLUE": ("hex", lexly_blue, "tools/gen/import_fleet_icons.py and art/icons/tonchi.svg"),
     "FLEET_ICONS": ("num", fleet_count, "tools/gen/import_fleet_icons.py"),
     "DEJAVU_FACES": ("num", dejavu_faces, "drivers/ttf.h, drivers/ttf.c"),
