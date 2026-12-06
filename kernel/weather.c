@@ -204,7 +204,9 @@ void weather_fx_tick_kind(int kind, int w){
 /* The real, live entry point: derives kind from the actually-fetched
    weather_code10, "nothing fabricated" the same way weather_fetch's own
    callers already require. */
+int weather_fx_force = -1;
 void weather_fx_tick(int w){
+    if (weather_fx_force >= 0) { weather_fx_tick_kind(weather_fx_force, w); return; }
     weather_fx_tick_kind(weather_have ? weather_fx_kind(weather_code10 / 10) : WEATHER_FX_NONE, w);
 }
 
