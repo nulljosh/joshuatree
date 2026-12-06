@@ -1,18 +1,14 @@
 /* Claude in the Terminal. The bottom row of the Terminal window (its dock tile, or F1) is a one-line editor behind a zsh style prompt, `joshua@tree % ` (`NAME@tree % ` once someone is signed in):
    typed keys land there, Backspace takes one back, Enter runs the line. `browse`, `open N` and `llm` are commands, and so is
    `sam QUESTION`: since 14.1 the Pi asks the AI service itself over its own HTTPS (direct_post, samdirect.h: the card's
-   JT/SAMANTHA.TXT, else Turing's hosted Samantha), with no Mac in the way. The Claude relay on the Mac
-   (tools/claude-relay/relay.py) is only a fallback on a dev card when the service does not answer, and the only path in
-   a QEMU build that names no service: one POST through the shared IP stack, HTTPS on the Pi, loopback HTTP in QEMU. Everything a command prints goes into the Terminal, above the prompt, wrapped to 53 columns (the house
+   JT/SAMANTHA.TXT, else Turing's hosted Samantha), with no Mac in the way (16.0.0: the Mac relay is gone). Everything a command prints goes into the Terminal, above the prompt, wrapped to 53 columns (the house
    rule, so a photo of the Pi screen and the UART log read the same); the Console only keeps logs (docs/GUIDE.md).
    No app, no ring 3: the kernel asks.
 
-   Where the relay is and the token it wants come from claude_cfg.h, generated at build time by claude_cfg.sh from the
-   environment and a file outside the repo; the token is sent only in the Authorization header of this one request and
-   is never printed. Enter hands the line to cmd.c's cmd_run; this file answers what is not a browser command. Every outcome is one short honest line: `claude: thinking`, `claude: no token`, `claude: no
-   network` (no DHCP lease: on a Pi that means Wi-Fi has not joined yet), `claude: error -401` for a relay refusal,
-   `claude: timeout`. The Pi keeps the conversation for the service (the relay keeps its own session), so a follow-up
-   question knows what came before.
+   Enter hands the line to cmd.c's cmd_run; this file answers what is not a browser command. Every outcome is one short
+   honest line: `samantha: asking HOST`, `samantha: no service`, `samantha: no network` (no DHCP lease: on a Pi that
+   means Wi-Fi has not joined yet), `samantha: HOST said N`, `sam: no answer in 30s`. The Pi keeps the conversation for
+   the service, which keeps none, so a follow-up question knows what came before.
    An answer may end with actions for the Pi ([[note TEXT]], [[browse URL]] and the rest: see take_actions); the Pi
    runs them and sends what they printed back as the next turn, up to AGENT_STEPS times (docs/GUIDE.md).
 
@@ -24,7 +20,7 @@
 
    `sam` with no question opens the chat view (docs/GUIDE.md): the Terminal window becomes a header, a scrolling history
    of your lines and hers, and an input row. Each line goes through the same sam_command as `sam QUESTION`, so sums, the
-   slash commands and the relay behave alike; her output is captured into the history instead of the Terminal's log. Esc or
+   slash commands and the service behave alike; her output is captured into the history instead of the Terminal's log. Esc or
    /quit goes back to the shell (after her answer, when one is in flight). Every drawn line is also written to the UART as
    `tui| ...` so a headless check reads the screen. */
 #include "lang.h"
@@ -39,49 +35,29 @@
 #include "snap.h"
 int sudo_may_write(void);   /* sudo.c: no accounts, or the signed-in user is an admin */
 #include "../../drivers/fat.h"
-#ifdef CLAUDE_RELEASE        /* a Pi release image: no token, so the Console says `claude: no token` (the Makefile sets it) */
-#undef CLAUDE_TOKEN_LEN
-#define CLAUDE_TOKEN_LEN 0
-#endif
 
-/* 13.19.0: the relay key on the card. JT/RELAYKEY.TXT (and the relay CA in JT/RELAYTA.BIN, handed to tls.c) win over the
-   ones built into the kernel, so a signed release image, built with neither, still reaches the Mac after `update
-   install`. tools/flash-pi.sh writes both (tools/gen/card-keys.py). Read once the card is up; never printed. */
-#include "cardkeys.h"
+/* JT/SAMANTHA.TXT names the speech service (samdirect.h), JT/WIFI.TXT the network. Read once the card is up. */
 #include "samdirect.h"
-static char card_tok[64]; static unsigned card_tok_n; static int card_keys_read, card_wifi;
+static int card_keys_read, card_wifi;
 static struct samd_service card_svc; static int card_svc_ok, card_svc_bad;   /* 15.2.0: JT/SAMANTHA.TXT, where `sam` asks (samdirect.h); bad: there but not well formed */
 static void tok_load(void) {
     if (card_keys_read || !sd_ready()) return;
     card_keys_read = 1;
     static char b[2048];
     if (!sd_enter_jt(0)) return;
-    int r = fat_read_file("RELAYKEY.TXT", b, 128);
-    if (r > 0) card_tok_n = cardkey_token(b, (unsigned)r, card_tok);
-    r = fat_read_file("SAMANTHA.TXT", b, 512);
+    int r = fat_read_file("SAMANTHA.TXT", b, 512);
     if (r > 0) { card_svc_ok = r < 512 && samd_parse(b, (unsigned)r, &card_svc); card_svc_bad = !card_svc_ok; }
-    r = fat_read_file("RELAYTA.BIN", b, sizeof b);
-    if (r > 0 && r <= (int)sizeof b) tls_card_anchor((const unsigned char *)b, (unsigned)r);
     card_wifi = fat_read_file("WIFI.TXT", b, 8) > 0;
     for (int i = 0; i < (int)sizeof b; i++) ((volatile char *)b)[i] = 0;
     fat_chdir("..");
 }
 static const struct samd_service *sam_service(void);   /* below: where `sam` asks, the card's SAMANTHA.TXT or the hosted default */
-static const struct samd_service *sam_first(void);     /* below: the service, asked before the relay, else 0 */
-static unsigned tok_len(void) { tok_load(); return card_tok_n ? card_tok_n : (unsigned)CLAUDE_TOKEN_LEN; }
-static void tok_copy(char *token) {   /* token holds 64 */
-    tok_load();
-    unsigned n = card_tok_n ? card_tok_n : (unsigned)CLAUDE_TOKEN_LEN;
-    if (n > 63) n = 63;
-    for (unsigned i = 0; i < n; i++) token[i] = card_tok_n ? card_tok[i] : (char)claude_token[i];
-    token[n] = 0;
-}
-/* update.c: 1 when replacing this kernel with a release image would lose a key only the kernel holds (a built-in token
-   or Wi-Fi network with no copy on the card). */
+/* update.c: 1 when replacing this kernel with a release image would lose a key only the kernel holds (a built-in Wi-Fi
+   network with no copy on the card). */
 int wifi_built_in(void);   /* wifi.c */
 int ask_keys_only_in_kernel(void) {
     tok_load();
-    return (CLAUDE_TOKEN_LEN && !card_tok_n) || (wifi_built_in() && !card_wifi);
+    return wifi_built_in() && !card_wifi;
 }
 
 void kputs(const char *s);                     /* main.c */
@@ -100,35 +76,32 @@ unsigned long heap_mark(void);
 unsigned long net_clock_utc(void);   /* ip.c: seconds since 1970, 0 until the network set it */
 int wifi_signal_level(void);         /* wifi.c: 1 to 3 */
 void heap_release(unsigned long m);
-void http_post_set_bearer(const char *token);
 void led_blink(unsigned times);      /* main.c, Pi only: the green light, through the firmware mailbox */
 
 static void ask_service(void);
 extern void (*net_idle)(void);   /* drivers/net.c */
-#define ASK_MAX 200          /* one question; the relay takes up to 4 KB, this keeps the JSON body small */
+#define ASK_MAX 200          /* one question, so the JSON body stays small */
 #define ASK_WIDTH 53         /* the Pi console rule: every printed line fits a 53-column row */
 #define ASK_TICKS 3000       /* 30 s at 100 Hz: no answer by then and `sam` stops waiting (the board once took 2 to 3 minutes) */
 #define ASK_SECS 30
-#define REPLY_MAX 8192       /* the relay caps its answer at 8191 bytes */
+#define REPLY_MAX 8192       /* the longest answer kept */
 
 #define MODEL_MAX 32
 struct ask_context {
-    char line[ASK_MAX + 1], question[ASK_MAX + 1], session[37], last_name[MODEL_MAX + 1];
+    char line[ASK_MAX + 1], question[ASK_MAX + 1], last_name[MODEL_MAX + 1];
     unsigned len, qlen, steps_total;
-    int pending, model_i, effort_i, relay_state, direct_state;   /* direct_state: the service, 0 not tried, 1 answered last time, 2 did not */
+    int pending, direct_state;   /* direct_state: the service, 0 not tried, 1 answered last time, 2 did not */
     struct samd_hist hist;   /* 15.2.0: the conversation with the service, which keeps none (samdirect.h) */
 };
-static struct ask_context contexts[2] = {{.effort_i = 1}, {.effort_i = 1}};
+static struct ask_context contexts[2];
 static struct ask_context *ac = &contexts[0];
 static int shift;
-static const char *const models[] = {"auto", "haiku", "sonnet", "opus"};
-static const char *const efforts[] = {"low", "medium", "high"};
 /* A request keeps its session and output target until it finishes or is stopped. */
-static int sam_state;        /* 0 idle, 1 queued by `sam`, 2 waiting on the relay */
+static int sam_state;        /* 0 idle, 1 queued by `sam`, 2 waiting on the service */
 static int tui_on, tui_quit;         /* the chat view has the window; leave it when the question in flight ends */
 static unsigned tui_n, tui_up;       /* history lines held; how many lines the view is scrolled back from the newest */
 void sam_command(const char *q, unsigned n);
-static void voice_fetch(const char *t, unsigned k);   /* [[say]]: her voice from the relay */
+static void voice_fetch(const char *t, unsigned k);   /* [[say]]: her voice from the service */
 static int vm_key(unsigned code, unsigned value);
 static void vm_poll(void);
 unsigned hear_fake(short *pcm, unsigned max);   /* main.c */
@@ -155,8 +128,7 @@ int ask_select(unsigned pane) {
 }
 
 /* The prompt is zsh style: `joshua@tree % `, or `NAME@tree % ` for the signed-in account. The model that last answered shows in /status, not on the
-   prompt (Samantha is a command now, not the shell). tools/checks/relay-api-check.py keeps ASK_DEFAULT_MODEL in step
-   with relay.py's TURING_NAME. */
+   prompt (Samantha is a command now, not the shell). */
 #define ASK_DEFAULT_MODEL "Samantha"
 /* A password prompt (4.10.0, `sudo` and `passwd` in cmd.c): while pw_on is set the bottom row shows its label instead of the shell
    prompt, every typed character is a star, the next Enter goes to cmd_password and not to cmd_run, and Esc cancels. */
@@ -173,7 +145,7 @@ void ask_forget(void) {   /* main.c's login_show: a sign-out takes any half-type
     for (unsigned c = 0; c < 2; c++) {
         accounts_wipe(contexts[c].line, sizeof contexts[c].line); contexts[c].len = 0;
         accounts_wipe(contexts[c].question, sizeof contexts[c].question);
-        contexts[c].session[0] = 0; contexts[c].last_name[0] = 0; contexts[c].steps_total = 0; contexts[c].relay_state = 0; contexts[c].direct_state = 0;   /* the next user's `sam` starts a new conversation */
+        contexts[c].last_name[0] = 0; contexts[c].steps_total = 0; contexts[c].direct_state = 0;   /* the next user's `sam` starts a new conversation */
         samd_hist_clear(&contexts[c].hist);
     }
     tui_forget();
@@ -190,8 +162,8 @@ const char *ask_prompt(void) {
     buf[k] = 0;
     return buf;   /* main.c draws it on the bottom row */
 }
-/* The relay's "M <name>" line is network data: only "Samantha" (Turing) or a short printable name that starts
-   "Claude" is used. */
+/* The name the prompt shows for the last answer: only "Samantha" (Turing) or a short printable name that starts
+   "Claude" is taken. */
 static void take_model(const char *s, unsigned n) {
     static const char sam[] = "Samantha";
     int is_sam = n == sizeof sam - 1;
@@ -291,9 +263,9 @@ int ask_edit(unsigned code) {
     return 1;
 }
 
-/* The agent loop's result buffer: what an action printed, sent back to the relay as the next turn (docs/GUIDE.md).
+/* The agent loop's result buffer: what an action printed, sent back to the service as the next turn (docs/GUIDE.md).
    Only filled while `capturing` is set, by say_wrapped and the action runner; cut at RESULT_MAX, never more. */
-#define RESULT_MAX 1200      /* escaped twice over it still fits the relay's 4 KB body */
+#define RESULT_MAX 1200      /* escaped twice over it still fits a 4 KB body */
 #define AGENT_STEPS 5
 static char result[RESULT_MAX + 1];
 static unsigned rlen, capturing;
@@ -465,22 +437,13 @@ int ask_secret(void) {   /* main.c: the line being typed holds a password, so th
     return pw_on || hide_password(ac->line, ac->len, tmp);
 }
 
-static int is_session(const char *s, unsigned n) {
-    if (n != 36) return 0;
-    for (unsigned i = 0; i < n; i++) {
-        char c = s[i];
-        if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F') || c == '-')) return 0;
-    }
-    return 1;
-}
-
 static unsigned put_dec(char *o, unsigned long v) {   /* decimal digits of v at o, returns how many */
     char t[20]; unsigned n = 0, k = 0;
     do { t[n++] = (char)('0' + v % 10); v /= 10; } while (v);
     while (n) o[k++] = t[--n];
     return k;
 }
-/* The local model (llm.c): `llm PROMPT` at the Terminal's prompt, and Samantha's answer when the relay cannot be reached. */
+/* The local model (llm.c): `llm PROMPT` at the Terminal's prompt, and Samantha's answer when the service cannot be reached. */
 int llm_generate(const char *prompt, unsigned n, char *out, unsigned cap, unsigned *npos, unsigned *tps10);
 static void local(const char *q, unsigned n) {
     static char out[2048];
@@ -497,7 +460,7 @@ static void local(const char *q, unsigned n) {
 int llm_present(void);
 
 static const char *said; static unsigned said_n;   /* the answer she says out loud (voice mode) */
-static void fallback(const char *q, unsigned n) { if (llm_present()) local(q, n); }   /* neither the service nor the relay answered */
+static void fallback(const char *q, unsigned n) { if (llm_present()) local(q, n); }   /* the service did not answer */
 
 static unsigned pi_status(char *st) {   /* "ip 10.0.0.189, utc 1791..., wifi 3/3" into st (80 bytes), returns its length */
     unsigned k = 0, ip = net_get_ip(); unsigned long u = net_clock_utc();
@@ -513,11 +476,6 @@ static unsigned pi_status(char *st) {   /* "ip 10.0.0.189, utc 1791..., wifi 3/3
 
 /* Slash commands run on the Pi and are never sent (docs/GUIDE.md). Returns 1 when q was one. */
 static int word_is(const char *s, unsigned n, const char *w) { unsigned i = 0; for (; w[i]; i++) if (i >= n || s[i] != w[i]) return 0; return i == n; }
-static void choices(const char *label, const char *const *list, unsigned count, unsigned cur) {
-    kputs(label); kputs(":");
-    for (unsigned i = 0; i < count; i++) { kputs(i == cur ? " [" : " "); kputs(list[i]); if (i == cur) kputs("]"); }
-    kputs("\n");
-}
 void con_clear(void);   /* main.c: empties the Console window, keeps the log */
 static int slash(const char *q, unsigned n) {
     if (!n || q[0] != '/') return 0;
@@ -526,39 +484,24 @@ static int slash(const char *q, unsigned n) {
     while (an && *a == ' ') { a++; an--; }
     while (an && a[an - 1] == ' ') an--;
     const char *w = q + 1; unsigned wn = c - 1;
-    if (word_is(w, wn, "model") || word_is(w, wn, "effort")) {
-        int is_model = w[0] == 'm';
-        const char *const *list = is_model ? models : efforts; unsigned count = is_model ? 4 : 3, i;
-        if (!an) { choices(is_model ? "model" : "effort", list, count, is_model ? (unsigned)ac->model_i : (unsigned)ac->effort_i); return 1; }
-        for (i = 0; i < count; i++) if (word_is(a, an, list[i])) break;
-        if (i == count) { kputs(is_model ? "model: not one of auto, haiku, sonnet, opus\n" : "effort: not one of low, medium, high\n"); return 1; }
-        if (is_model) { ac->model_i = (int)i; ac->last_name[0] = 0; } else ac->effort_i = (int)i;
-        kputs(is_model ? "model: " : "effort: "); kputs(list[i]); kputs("\n");
-        if (sam_first()) kputs(is_model ? "model: the relay's only; the service picks its own\n" : "effort: the relay's only; the service picks its own\n");
-        ask_redraw();                                      /* the prompt shows it */
-    } else if (word_is(w, wn, "status")) {
-        kputs("status: model "); kputs(models[ac->model_i]); kputs(", effort "); kputs(efforts[ac->effort_i]); kputs(sam_first() ? " (relay only)\n" : "\n");
+    if (word_is(w, wn, "status")) {
         kputs("status: last answer "); kputs(ac->last_name[0] ? ac->last_name : ASK_DEFAULT_MODEL); kputs("\n");
         { const struct samd_service *sv = sam_service();   /* 15.2.0: where `sam` asks first */
           kputs("status: service "); kputs(card_svc_bad ? "JT/SAMANTHA.TXT not well formed" : sv ? sv->host : "none");
           if (sv) kputs(!net_get_gateway() ? ", no network" : ac->direct_state == 1 ? ", answered last time" : ac->direct_state == 2 ? ", did not answer last time" : ", not tried yet");
           kputs("\n"); }
-        kputs("status: relay ");
-        kputs(!tok_len() ? "no token" : !net_get_gateway() ? "no network" : ac->relay_state == 1 ? "answered last time"
-              : ac->relay_state == 2 ? "did not answer last time" : "not tried yet");
-        kputs("\nstatus: steps used "); kdec(ac->steps_total); kputs("\n");
+        kputs("status: steps used "); kdec(ac->steps_total); kputs("\n");
     } else if (word_is(w, wn, "clear")) {
-        ac->session[0] = 0; ac->last_name[0] = 0; ac->steps_total = 0; ac->relay_state = 0; ac->direct_state = 0; samd_hist_clear(&ac->hist);
+        ac->last_name[0] = 0; ac->steps_total = 0; ac->direct_state = 0; samd_hist_clear(&ac->hist);
         if (tui_on) { tui_n = 0; tui_up = 0; }
         con_clear(); kputs("clear: new conversation\n"); ask_redraw();
     } else if (word_is(w, wn, "help")) {
-        kputs("/model [auto|haiku|sonnet|opus]  pick the model\n/effort [low|medium|high]  how hard it thinks\n"
-              "/status  model, effort, relay, steps\n/clear  new conversation\n");
+        kputs("/status  the service, steps\n/clear  new conversation\n");
     } else kputs("unknown command, try /help\n");
     return 1;
 }
 
-/* Where one question's time went, in ticks (100 a second): finding the relay (name lookup, the LAN probe), the TLS connect
+/* Where one question's time went, in ticks (100 a second): finding the service (the name lookup), the TLS connect
    and handshake, and the wait from the request going out to the whole answer back. Summed over the agent steps and
    printed as one `sam: N.Ns (find a, tls b, wait c)` line when the question ends. */
 static unsigned t_find, t_tls, t_wait, timed;
@@ -571,257 +514,10 @@ static void timing_line(void) {
     kputs(", wait "); put_secs(t_wait); kputs(")\n");
 }
 
-#if defined(PI_BUILD) || CLAUDE_TLS
-/* The Pi never sends its bearer over HTTP. QEMU retains its existing HTTP path unless TLS is requested.
-   Finding the relay (2.46): the Mac's LAN address can change under the card, so the address does not matter. The relay's
-   certificate names RELAY_NAME and chains to our private CA (TLS_TA), and that is what is checked, whatever the IP.
-   The Pi tries the address that answered last, else the baked CLAUDE_HOST; if that will not connect or will not prove
-   itself, it broadcasts one probe on the LAN (relay.py answers on its own port) and tries the address the reply came
-   from. The reply is untrusted and carries nothing secret: it only says where to try. The token goes out only after
-   a verified handshake, and nothing is retried once the request has been sent, so Claude never runs twice. */
-#define RELAY_NAME "jt-relay"
-#define RELAY_PROBE_SRC 53101        /* our side of the probe */
-#define RELAY_PROBE_TICKS 150        /* 1.5 s for an answer from the LAN */
-#define RELAY_CONNECT_TICKS 300      /* 3 s for a SYN-ACK: the relay is on the LAN, a dead address should fail fast */
-static unsigned relay_ip;            /* the relay that last proved itself, 0 until one has */
-static unsigned short relay_port;
-
-/* The card remembers it too: JT/RELAY.TXT holds "a.b.c.d:port" and nothing else (no token), so the first question after
-   a reboot goes straight to the relay. It is only a hint; the TLS handshake still has to prove the name jt-relay. */
-#define RELAY_FILE "RELAY.TXT"
-#define RELAY_CACHED_TICKS 200       /* 2 s for a SYN-ACK from the relay that worked last time; failing it falls back to the probe */
-static unsigned card_ip; static unsigned short card_port; static int card_loaded;
-static void card_load(void) {
-    char b[32]; unsigned got, ip = 0, i = 0, port = 0;
-    card_loaded = 1;
-    if (!sd_ready() || !sd_enter_jt(0)) return;
-    int r = fat_read_file(RELAY_FILE, b, sizeof b - 1);
-    fat_chdir("..");
-    if (r < 7) return;
-    got = (unsigned)r;
-    for (int o = 0; o < 4; o++) {
-        unsigned v = 0, d = 0;
-        while (i < got && b[i] >= '0' && b[i] <= '9' && v < 1000) { v = v * 10 + (unsigned)(b[i++] - '0'); d++; }
-        if (!d || v > 255 || i >= got || b[i] != (o < 3 ? '.' : ':')) return;
-        ip = ip << 8 | v; i++;
-    }
-    while (i < got && b[i] >= '0' && b[i] <= '9' && port <= 65535) port = port * 10 + (unsigned)(b[i++] - '0');
-    if (port < 1 || port > 65535) return;
-    card_ip = ip; card_port = (unsigned short)port;
-}
-static void card_save(unsigned ip, unsigned short port) {   /* only when the address changed: a write a question would be wasteful */
-    char b[24]; unsigned n = 0;
-    if (card_loaded && ip == card_ip && port == card_port) return;
-    if (!sd_ready()) return;
-    for (int s = 24; s >= 0; s -= 8) { n += put_dec(b + n, (ip >> s) & 255); b[n++] = s ? '.' : ':'; }
-    n += put_dec(b + n, port); b[n++] = '\n';
-    if (sd_write(RELAY_FILE, b, n) == 1) { card_ip = ip; card_port = port; card_loaded = 1; }
-}
-
-static void put_ip(unsigned ip) {
-    for (int s = 24; s >= 0; s -= 8) { kdec((ip >> s) & 255); if (s) kputs("."); }
-}
-
-/* "JT-RELAY? <8 hex>" padded to 32 bytes; the answer "JT-RELAY <port> <same 8 hex>" is never longer than the probe. */
-static int relay_discover(unsigned *ip, unsigned short *port) {
-    static unsigned salt;
-    char probe[32], nonce[8], rep[48];
-    unsigned v = ticks() ^ (++salt * 2654435761u) ^ (unsigned)net_get_ip();
-    for (int i = 0; i < 8; i++) nonce[i] = "0123456789abcdef"[(v >> (28 - 4 * i)) & 15];
-    unsigned n = 0;
-    for (const char *p = "JT-RELAY? "; *p; p++) probe[n++] = *p;
-    for (int i = 0; i < 8; i++) probe[n++] = nonce[i];
-    while (n < sizeof probe) probe[n++] = ' ';
-    for (int attempt = 0; attempt < 2; attempt++) {
-        unsigned from = 0;
-        int got = udp_broadcast_ask(CLAUDE_PORT ? CLAUDE_PORT : 8765, RELAY_PROBE_SRC, probe, n, rep, sizeof rep, &from, RELAY_PROBE_TICKS);
-        if (got < 0) continue;
-        unsigned i = 0, p = 0;
-        for (const char *m = "JT-RELAY "; *m; m++, i++) if (i >= (unsigned)got || rep[i] != *m) goto bad;
-        while (i < (unsigned)got && rep[i] >= '0' && rep[i] <= '9' && p <= 65535) p = p * 10 + (unsigned)(rep[i++] - '0');
-        if (p < 1 || p > 65535 || i >= (unsigned)got || rep[i++] != ' ' || (unsigned)got - i < 8) goto bad;
-        for (int k = 0; k < 8; k++) if (rep[i + k] != nonce[k]) goto bad;
-        unsigned mask = net_get_netmask() ? net_get_netmask() : 0xFFFFFF00u, me = net_get_ip();
-        if (((from ^ me) & mask) || from == me || !(from & ~mask) || (from & ~mask) == ~mask) goto bad;   /* a LAN host, not us or a broadcast */
-        *ip = from; *port = (unsigned short)p;
-        return 1;
-    bad:;
-    }
-    return 0;
-}
-
-/* A verified TLS connection to the relay, ready for the request: 0, or -1 with tls_last_error set. `wait` is the SYN-ACK wait. */
-static int relay_try(unsigned ip, unsigned short port, unsigned wait) {
-    unsigned saved = net_connect_wait_ticks, t0 = ticks();
-    net_connect_wait_ticks = wait;
-    int r = tls_connect_private(ip, port, RELAY_NAME) < 0 || tls_handshake() < 0 ? -1 : 0;
-    net_connect_wait_ticks = saved;
-    t_tls += ticks() - t0;
-    if (!r) { relay_ip = ip; relay_port = port; card_save(ip, port); }
-    return r;
-}
-static int relay_open(void) {
-    unsigned f0 = ticks(), tls0 = t_tls, ret;
-    unsigned ip = relay_ip, wait = RELAY_CACHED_TICKS; unsigned short port = relay_port;
-    if (!ip && !card_loaded) card_load();
-    if (!ip && card_ip) { ip = card_ip; port = card_port; }      /* the card's last good relay */
-    if (!ip) {                                                    /* never found one: the baked address, at the full wait */
-        port = CLAUDE_PORT; wait = RELAY_CONNECT_TICKS;
-        if (CLAUDE_HOST[0] && !http_resolve_host(CLAUDE_HOST, &ip)) ip = 0;
-    }
-    if (ip && relay_try(ip, port, wait) == 0) { ret = 0; goto done; }
-    relay_ip = 0; ret = (unsigned)-1;
-    if (ip && tls_last_error() == TLS_ERR_ENTROPY) goto done;     /* no randomness: another address would not help */
-    unsigned found; unsigned short fport;
-    if (!relay_discover(&found, &fport)) { kputs("samantha: no relay answered on the LAN\n"); goto done; }
-    if ((found == ip && fport == port) || relay_try(found, fport, RELAY_CONNECT_TICKS) < 0) goto done;
-    kputs("samantha: relay found at "); put_ip(found); kputs("\n");
-    ret = 0;
-done:
-    t_find += (ticks() - f0) - (t_tls - tls0);                    /* everything but the TLS tries is finding */
-    return (int)ret;
-}
-
-static unsigned relay_ticks = ASK_TICKS;   /* 6.59.0: an app build waits longer than an answer */
-static int relay_post_tls_to(const char *path, const char *body, unsigned body_len, const char *token, char *reply, unsigned reply_max, int *status) {
-    static char req_s[2 * RESULT_MAX + 640 + sizeof(RELAY_NAME)];   /* +128 for the plugin rows in the pi field */
-    char *req = req_s;   /* a backup's body is bigger: the caller's heap mark gives this back */
-    if (body_len + 512 + sizeof(RELAY_NAME) > sizeof req_s && !(req = kmalloc(body_len + 512 + sizeof(RELAY_NAME)))) return -1;
-    char digits[10]; unsigned n = 0, dn = 0, v = body_len;
-    *status = 0;
-    if (relay_open() < 0) return -1;          /* nothing sent: the token stays home */
-    do { digits[dn++] = (char)('0' + v % 10); v /= 10; } while (v);
-    const char *parts[] = {"POST ", path, " HTTP/1.0\r\nHost: ", RELAY_NAME, "\r\nAuthorization: Bearer ", token,
-                          "\r\nContent-Type: application/json\r\nContent-Length: "};
-    for (unsigned i = 0; i < 7; i++) for (const char *p = parts[i]; *p; p++) req[n++] = *p;
-    while (dn) req[n++] = digits[--dn];
-    for (const char *p = "\r\nConnection: close\r\n\r\n"; *p; p++) req[n++] = *p;
-    for (unsigned i = 0; i < body_len; i++) req[n++] = body[i];
-    char *raw = kmalloc(reply_max + 2048);
-    request_sent = 1;
-    int got = raw ? tls_exchange_timeout(req, n, raw, reply_max + 2048, relay_ticks) : -1;
-    if (!raw) tcp_close();
-    for (unsigned i = 0; i < n; i++) ((volatile char *)req)[i] = 0;
-    *status = got > 0 ? http_status_of(raw, (unsigned)got) : 0;
-    if (got <= 0) return -1;
-    int start = http_body_start(raw, (unsigned)got);
-    if (start < 0 || (unsigned)(got - start) > reply_max) return -1;
-    got -= start;
-    for (int i = 0; i < got; i++) reply[i] = raw[start + i];
-    return got;
-}
-static int relay_post_tls(const char *body, unsigned body_len, const char *token, char *reply, int *status) {
-    return relay_post_tls_to("/api/claude", body, body_len, token, reply, REPLY_MAX, status);
-}
-#endif
-
-static void no_answer(void) {   /* "sam: no answer in 30s (relay at a.b.c.d)": the prompt comes back, the busy flag clears in sam_run */
-    kputs("sam: no answer in "); kdec(ASK_SECS); kputs("s (relay at ");
-#if defined(PI_BUILD) || CLAUDE_TLS
-    if (relay_ip) put_ip(relay_ip); else
-#endif
-    kputs(CLAUDE_HOST);
-    kputs(")\n");
-}
-
-/* One POST to the relay. Returns the answer's length with *ans pointing into reply, -1 when the relay never answered
-   (the caller may fall back to the local model) and -2 for a refusal it already printed. */
-static int post(const char *q, unsigned n, char *reply, char **ans) {
-    static char body[2 * RESULT_MAX + 384];   /* +128 over the pi status for the plugin rows */
-    unsigned b = 0;                            /* {"prompt":"...","session":"...","pi":"..."}: " and \ escaped, newlines as \n, other controls as spaces */
-    for (const char *p = "{\"prompt\":\""; *p; p++) body[b++] = *p;
-    for (unsigned i = 0; i < n; i++) {
-        char c = q[i];
-        if (c == '"' || c == '\\') { body[b++] = '\\'; body[b++] = c; }
-        else if (c == '\n') { body[b++] = '\\'; body[b++] = 'n'; }
-        else body[b++] = (unsigned char)c < 32 ? ' ' : c;
-    }
-    for (const char *p = "\",\"session\":\""; *p; p++) body[b++] = *p;
-    for (const char *p = ac->session; *p; p++) body[b++] = *p;
-    if (ac->model_i) { for (const char *p = "\",\"model\":\""; *p; p++) body[b++] = *p; for (const char *p = models[ac->model_i]; *p; p++) body[b++] = *p; }
-    if (ac->effort_i != 1) { for (const char *p = "\",\"effort\":\""; *p; p++) body[b++] = *p; for (const char *p = efforts[ac->effort_i]; *p; p++) body[b++] = *p; }
-    for (const char *p = "\",\"pi\":\""; *p; p++) body[b++] = *p;
-    unsigned pi0 = b;
-    b += pi_status(body + b);                  /* the Pi's live status, so the answer can be about this machine */
-    /* The relay puts this field in Samantha's system text (never changes the question), 240 characters at most. It is the one
-       place the Pi can ask for a short answer without touching relay.py, and the persona lines stay the relay's own. */
-    for (const char *p = ". Reply in one or two sentences unless asked for detail."; *p; p++) body[b++] = *p;
-    if (lang_cur) {   /* 9.2.0: the language picked in Settings, so she answers in it */
-        for (const char *p = " Answer in "; *p; p++) body[b++] = *p;
-        for (const char *p = lang_english(lang_cur); *p; p++) body[b++] = *p;
-        body[b++] = '.';
-    }
-    for (unsigned i = 0; i < PLUGIN_N; i++) {   /* then "; [[nimble QUESTION]] web answer with sources": the relay passes 240 characters of this field to the model, so a row that would not fit whole is left out */
-        const char *parts[] = {"; [[", plugins[i].name, " ", plugins[i].arg, "]] ", plugins[i].help};
-        unsigned len = 0;
-        for (unsigned k = 0; k < 6; k++) for (const char *c = parts[k]; *c; c++) len++;
-        if (b - pi0 + len > 239) break;
-        for (unsigned k = 0; k < 6; k++) for (const char *c = parts[k]; *c; c++) body[b++] = *c;
-    }
-    body[b++] = '"'; body[b++] = '}';
-    kputs("samantha: thinking\n");
-    timed = 1; request_sent = 0;
-    unsigned p0 = ticks(), find0 = t_find, tls0 = t_tls;
-    static char token[64];
-    tok_copy(token);
-    unsigned long mark = heap_mark();          /* http.c borrows two buffers from the bump heap; give them back */
-    int status;
-#if defined(PI_BUILD) || CLAUDE_TLS
-    int got = relay_post_tls(body, b, token, reply, &status);
-#else
-    http_post_set_bearer(token);
-    int got = http_post_timeout(CLAUDE_HOST, "/api/claude", CLAUDE_PORT, body, b, reply, REPLY_MAX, ASK_TICKS);
-    http_post_set_bearer(0);
-    status = http_last_status();
-#endif
-    heap_release(mark);
-    for (int i = 0; i < 64; i++) token[i] = 0;
-    t_wait += (ticks() - p0) - (t_find - find0) - (t_tls - tls0);   /* the rest of this call: send, the relay thinking, the reply */
-    ac->steps_total++;
-    if (got < 0) {
-        ac->relay_state = 2; ac->last_name[0] = 0;     /* out of reach: the prompt goes back to the default model */
-        int e = net_last_error();
-#if defined(PI_BUILD) || CLAUDE_TLS
-        if (request_sent && (tls_last_error() == TLS_ERR_TIMEOUT || e == NET_ERR_REPLY_TIMEOUT)) { no_answer(); return -2; }
-        if (tls_last_error() == TLS_ERR_ENTROPY) { kputs("samantha: hardware randomness unavailable\n"); return -1; }
-        kputs("samantha: TLS failed, no HTTP fallback\n");
-#else
-        if (e == NET_ERR_REPLY_TIMEOUT) { no_answer(); return -2; }
-#endif
-        if (e == NET_ERR_CONNECT_TIMEOUT || e == NET_ERR_REPLY_TIMEOUT) kputs("samantha: timeout\n");
-        else { kputs("samantha: error "); kputs(e == NET_ERR_NONE ? "busy" : net_error_name(e)); kputs("\n"); }
-        return -1;
-    }
-    reply[got] = 0;
-    ac->relay_state = status == 200 ? 1 : 2;
-    if (status != 200) {                       /* the relay's own one-line reason follows its code */
-        if (!status) { kputs("samantha: error bad reply\n"); return -2; }
-        kputs("samantha: error -"); kdec((unsigned)status); kputs("\n");
-        say_wrapped("", reply, (unsigned)got);
-        return -2;
-    }
-    unsigned start = 0;                        /* "S <session uuid>\nM <model>\n<answer>" */
-    if (got >= 2 && reply[0] == 'S' && reply[1] == ' ') {
-        unsigned e = 2; while (e < (unsigned)got && reply[e] != '\n') e++;
-        if (e - 2 >= 36 && is_session(reply + 2, 36)) {
-            for (unsigned i = 0; i < 36; i++) ac->session[i] = reply[2 + i];
-            ac->session[36] = 0;
-        }
-        start = e < (unsigned)got ? e + 1 : e;
-    }
-    if (start + 2 <= (unsigned)got && reply[start] == 'M' && reply[start + 1] == ' ') {   /* "M <model>": the one that answered, for the prompt */
-        unsigned e = start + 2; while (e < (unsigned)got && reply[e] != '\n') e++;
-        take_model(reply + start + 2, e - start - 2);
-        start = e < (unsigned)got ? e + 1 : e;
-    }
-    *ans = reply + start;
-    return got - (int)start;
-}
-
 /* 14.1, Samantha with no Mac (docs/ROADMAP.md, "Delete the Mac relay"): the Pi asks the AI service itself, over its own
    HTTPS with the public roots, in the chat shape samdirect.h describes. The service is the card's JT/SAMANTHA.TXT, else
    Turing's hosted Samantha (turing.jaybulb.com /api/chat; QEMU only when a check names SAM_HOSTED_HOST). The Pi keeps the
-   conversation itself (ac->hist) and carries Samantha's system text below, the persona relay.py used to add, so her
+   conversation itself (ac->hist) and carries Samantha's system text below, the persona the Mac relay used to add, so her
    [[note]], [[led blink]] and other actions run here exactly as they did. Nothing spends Claude Platform credit. The
    card's token, when there is one, goes only in the Authorization header after a verified handshake, and is wiped. */
 #ifdef PI_BUILD
@@ -867,14 +563,10 @@ static const struct samd_service *sam_service(void) {   /* where `sam` asks, or 
     return &svc;
 }
 static int sam_named(void) { tok_load(); return card_svc_ok || SAM_HOSTED_HOST[0]; }   /* the service was chosen, not the default */
-static const struct samd_service *sam_first(void) {
-    const struct samd_service *sv = sam_service();
-    return samd_service_first(sv != 0, sam_named(), tok_len() != 0) ? sv : 0;
-}
 
 /* One turn to the service: the question (or an action's results) joins the history and the whole conversation goes out.
-   The same contract as post(): the answer's length with *ans in reply, -1 when the service never answered (the caller
-   tries the relay, then the local model) and -2 for a failure it already printed. */
+   The answer's length with *ans in reply, -1 when the service never answered (the caller tries the local model) and
+   -2 for a failure it already printed. */
 static int direct_post(const struct samd_service *sv, const char *q, unsigned n, char *reply, char **ans) {
     static char sys[sizeof SAM_SYSTEM + 512];
     static char req[SAMD_HIST_MAX + 2 * sizeof SAM_SYSTEM + 2048];
@@ -891,7 +583,7 @@ static int direct_post(const struct samd_service *sv, const char *q, unsigned n,
         for (const char *p = lang_english(lang_cur); *p && sn < sizeof sys - 2; p++) sys[sn++] = *p;
         sys[sn++] = '.';
     }
-    for (unsigned i = 0; i < PLUGIN_N; i++) {   /* the plugin actions, as the relay's pi field carried them */
+    for (unsigned i = 0; i < PLUGIN_N; i++) {   /* the plugin actions */
         const char *parts[] = {" [[", plugins[i].name, " ", plugins[i].arg, "]] ", plugins[i].help, "."};
         for (unsigned j = 0; j < 7; j++) for (const char *c = parts[j]; *c && sn < sizeof sys - 1; c++) sys[sn++] = *c;
     }
@@ -963,18 +655,13 @@ int browse_command(const char *q, unsigned n);   /* browser.c: the agent's [[bro
 int calc_eval_str(const char *src, int deg, char *out);   /* calc.c: 0 ok, out holds 32 bytes */
 void input_drain(void);                      /* main.c: the keys that queued during a request */
 
-/* 6.59.0, [[app NAME]]: the answer's first ``` block, a Plank program, goes to the relay's /api/build; the Mac builds it with
-   tools/plankapp.sh and sends the image back, or the compiler's words, which go back to Samantha as the next turn so she can
-   fix her own code. Only when the person asked for an app, and only an admin's (or a Pi with no accounts): it writes JT/APPS.
-   The app is never signed, so card_find runs it only for an admin; it opens at once when it may. */
-#define APP_BUILD_MAX 0x40000
-#define APP_BUILD_TICKS 18000      /* 3 minutes: the Mac compiles Plank, its runtime and the C library under it */
-int store_put(const char *low, unsigned n, const char *img, unsigned il);   /* store.c */
+/* [[app NAME]]: the answer's first ``` block, a Plank program, built on the Pi. Only when the person asked for an app,
+   and only an admin's (or a Pi with no accounts): it writes JT/APPS. The app is never signed, so card_find runs it only
+   for an admin; it opens at once when it may. */
 int app_dock_card(const char *name);                                         /* appwin.c */
 /* 6.94.0: plankc on the card builds it here, with no Mac: her code goes to JT/NAME.PK, then `plankc img NAME.PK
    PLANKC/RT.PK APPS/NAME.APP` runs to its end. When it cannot build it, plankc leaves its reason in JT/APPS/NAME.ERR, which
-   goes back to her as the next turn, as the relay's compiler words do. 0 when the card has no plankc or no runtime, so the
-   relay builds it exactly as before. */
+   goes back to her as the next turn. 0 when the card has no plankc or no runtime. */
 #define APP_HERE_SECS 120          /* plankc compiles her program and its runtime; a few seconds on the board */
 int userrun_wait(const char *name, unsigned n, const char *words, unsigned wn, unsigned secs, unsigned long *status);   /* main.c */
 static int app_build_here(const char *name, unsigned k, const char *src, unsigned len) {
@@ -1002,7 +689,7 @@ static int app_build_here(const char *name, unsigned k, const char *src, unsigne
     kputs("app: building "); kputs(name); kputs(" on the Pi\n");
     unsigned long st = 1;
     int r = userrun_wait("plankc", 6, words, w, APP_HERE_SECS, &st);
-    if (r == -1) return 0;   /* plankc went between the look and the run: the relay, as before */
+    if (r == -1) return 0;   /* plankc went between the look and the run */
     if (r == -6) { kputs("app: the build ran too long\n"); result_puts("the build ran too long\n"); return 1; }
     if (r < 0) { kputs("app: plankc would not start\n"); result_puts("plankc would not start\n"); return 1; }
     if (st == 0) {
@@ -1031,54 +718,7 @@ static void app_build(const char *t, unsigned k) {
     if (!sudo_may_write()) { kputs("app: only an admin adds an app\n"); result_puts("refused, not an admin\n"); return; }
     if (!len) { kputs("app: no code block to build\n"); result_puts("no code block\n"); return; }
     if (app_build_here(name, k, said + at, len)) return;
-    if (!tok_len() || !net_get_gateway()) { kputs("app: no relay to build it\n"); result_puts("no relay\n"); return; }
-    unsigned long mark = heap_mark();
-    char *body = kmalloc(len * 2 + 32), *reply = kmalloc(APP_BUILD_MAX + 1);
-    if (!body || !reply) { kputs("app: out of memory\n"); result_puts("out of memory\n"); heap_release(mark); return; }
-    unsigned b = 0;
-    for (const char *p = "{\"source\":\""; *p; p++) body[b++] = *p;
-    for (unsigned i = 0; i < len; i++) {
-        char c = said[at + i];
-        if (c == '"' || c == '\\') { body[b++] = '\\'; body[b++] = c; }
-        else if (c == '\n') { body[b++] = '\\'; body[b++] = 'n'; }
-        else if (c == '\t') { body[b++] = '\\'; body[b++] = 't'; }
-        else body[b++] = (unsigned char)c < 32 ? ' ' : c;
-    }
-    body[b++] = '"'; body[b++] = '}';
-    char path[32]; unsigned o = 0;
-    for (const char *p = "/api/build?name="; *p; p++) path[o++] = *p;
-    for (unsigned i = 0; i < k; i++) path[o++] = name[i];
-    path[o] = 0;
-    static char token[64];
-    tok_copy(token);
-    kputs("app: building "); kputs(name); kputs(" on the Mac\n");
-    int status = 0, got;
-#if defined(PI_BUILD) || CLAUDE_TLS
-    relay_ticks = APP_BUILD_TICKS;
-    got = relay_post_tls_to(path, body, b, token, reply, APP_BUILD_MAX, &status);
-    relay_ticks = ASK_TICKS;
-#else
-    http_post_set_bearer(token);
-    got = http_post_timeout(CLAUDE_HOST, path, CLAUDE_PORT, body, b, reply, APP_BUILD_MAX, APP_BUILD_TICKS);
-    http_post_set_bearer(0);
-    status = http_last_status();
-#endif
-    for (int i = 0; i < 64; i++) token[i] = 0;
-    if (status == 200 && got > 32) {
-        if (store_put(name, k, reply, (unsigned)got)) {
-            int opened = app_dock_card(name);
-            kputs("app: built "); kputs(name); kputs(opened ? ", opened it\n" : ", in JT/APPS: sudo userrun "); if (!opened) { kputs(name); kputs("\n"); }
-            result_puts(opened ? "built and opened\n" : "built; not signed, so an admin opens it with sudo userrun\n");
-        } else { kputs("app: the card did not take it\n"); result_puts("built, but the card did not take it\n"); }
-    } else {
-        if (got < 0) got = 0;
-        if (got > 500) got = 500;
-        reply[got] = 0;
-        kputs("app: it did not build ("); kdec((unsigned)status); kputs(")\n");
-        say_wrapped("app: ", reply, (unsigned)got);   /* the compiler's words, into the result for her next turn */
-        if (!got) result_puts("no answer from the relay\n");
-    }
-    heap_release(mark);
+    kputs("app: no plankc on the card to build it\n"); result_puts("no plankc on the card\n");
 }
 
 /* Runs the recorded actions, printing each outcome, and writes the same outcomes into `result` for the next turn. */
@@ -1096,7 +736,7 @@ static void run_actions(void) {
         result_puts(act_kind[a] >= ACT_PLUGIN ? plugins[act_kind[a] - ACT_PLUGIN].name : names[act_kind[a]]); if (k) { result_puts(" "); result_puts(t); } result_puts(": ");
         switch (act_kind[a]) {
         case ACT_NOTE: say_wrapped("pi: ", t, k); break;
-        case ACT_SAY: say_wrapped("say: ", t, k); voice_fetch(t, k); break;   /* the caption, then her voice from the relay */
+        case ACT_SAY: say_wrapped("say: ", t, k); voice_fetch(t, k); break;   /* the caption, then her voice from the service */
         case ACT_LED:
 #ifdef PI_BUILD
             led_blink(4); result_puts("blinked\n");
@@ -1173,10 +813,10 @@ int ask_command(const char *q, unsigned n) {   /* cmd.c, before the browser: "st
 void ask_claude(const char *q, unsigned n) {   /* cmd.c: `llm PROMPT` */
     if (n > 4 && q[0] == 'l' && q[1] == 'l' && q[2] == 'm' && q[3] == ' ') local(q + 4, n - 4);
 }
-int ask_busy(void) { return sam_state != 0; }   /* cmd.c: `sam` is waiting on the relay, so the network and the heap are taken */
+int ask_busy(void) { return sam_state != 0; }   /* cmd.c: `sam` is waiting on the service, so the network and the heap are taken */
 /* Plain arithmetic is answered on the Pi at once and never sent: digits, spaces, . + - * / ^ and parentheses, with an
    optional "what is" in front, quotes around it and a ? or = behind. The evaluator is the Calculator's (calc.c), so there
-   is one parser. A sum it cannot do (1/0, an unbalanced bracket) goes to the relay like any question. */
+   is one parser. A sum it cannot do (1/0, an unbalanced bracket) goes to the service like any question. */
 static int has_word(const char *q, unsigned n, const char *w) { unsigned i = 0; for (; w[i]; i++) if (i >= n || q[i] != w[i]) return 0; return 1; }
 static int local_math(const char *q, unsigned n) {
     static const char *const lead[] = {"what is ", "what's ", "whats ", "calculate ", "calc "};
@@ -1221,27 +861,16 @@ static void tlog(const char *a, const char *b) {              /* "tui| a b" to t
     o[n++] = '\n'; o[n] = 0;
     tui_log(o);
 }
-static unsigned tui_relay(void) {   /* the relay the header names: the one in memory, else the card's, else none (local only) */
-#if defined(PI_BUILD) || CLAUDE_TLS
-    if (!relay_ip && !card_loaded) card_load();
-    return relay_ip ? relay_ip : card_ip;
-#else
-    return 0;
-#endif
-}
 static unsigned tui_body(void) { unsigned r = (unsigned)con_rows_total(); return r > 2 ? r - 2 : r ? 1 : 20; }   /* history rows: the window less the header and its rule */
 static unsigned tui_total(void) { return tui_n + (sam_state ? 1 : 0); }                                           /* the thinking marker is a row too */
 static void tui_paint(int full) {
     static char head[TUI_W + 8], rule[TUI_W + 8], think[TUI_W + 8];
     static const char *rows[96];
-    unsigned R = (unsigned)con_rows_total(), w = tui_width(), body = tui_body(), total = tui_total(), ip = tui_relay();
-    const struct samd_service *sv = sam_first();   /* 15.2.0: the service, when she is asked through it first */
+    unsigned R = (unsigned)con_rows_total(), w = tui_width(), body = tui_body(), total = tui_total();
+    const struct samd_service *sv = sam_service();   /* 15.2.0: the service, when she is asked through it first */
     char right[24]; unsigned rn = 0;
     if (sv) { for (const char *p = sv->host; *p && rn < 22; p++) right[rn++] = *p; }
-    else if (ip) {
-        for (const char *p = "relay "; *p; p++) right[rn++] = *p;
-        for (int sh = 24; sh >= 0; sh -= 8) { rn += put_dec(right + rn, (ip >> sh) & 255); if (sh) right[rn++] = '.'; }
-    } else for (const char *p = "local only"; *p; p++) right[rn++] = *p;
+    else for (const char *p = "local only"; *p; p++) right[rn++] = *p;
     right[rn] = 0;
     for (unsigned i = 0; i < w; i++) { head[i] = ' '; rule[i] = '-'; }
     head[w] = rule[w] = 0;
@@ -1283,7 +912,7 @@ static void tui_commit(const char *l) {
 }
 static int tui_chatter(const char *l) {   /* progress lines that belong to the UART log, not the conversation */
     unsigned n = 0; while (l[n]) n++;
-    if (starts(l, n, "agent: step ") || starts(l, n, "samantha: thinking") || starts(l, n, "samantha: relay found")
+    if (starts(l, n, "agent: step ") || starts(l, n, "samantha: thinking")
         || starts(l, n, "samantha: asking ") || starts(l, n, "tls: ")) return 1;   /* 15.8.2: the service path's and tls_ask's too */
     if (!starts(l, n, "sam: ")) return 0;                         /* "sam: 3.2s (find 0.1, tls 0.2, wait 2.9)" */
     unsigned i = 5; while (i < n && l[i] >= '0' && l[i] <= '9') i++;
@@ -1305,7 +934,7 @@ static void tui_enter(void) {
     if (sam_state) { kputs("sam: still thinking\n"); return; }
     tui_on = 1; tui_quit = 0; tui_up = 0; tui_cn = 0; ac->len = 0;
     tui_head_last[0] = 0;
-    tui_relay();                                  /* reads the card's hint now, from the main loop */
+    tok_load();                                   /* reads the card now, from the main loop */
     tui_log("tui| open\n");
     if (!tui_n) tui_commit("Type a question and press Enter. Esc leaves.");
     tui_paint(1);
@@ -1347,13 +976,12 @@ static void tui_submit(void) {   /* Enter in the chat view: your line, then the 
     cmd_out = saved;
     tui_paint(0);
 }
-/* Her voice on the Pi: [[say TEXT]] posts the text to the relay's /api/tts and 22050 Hz 16-bit mono PCM comes back. It is
-   boxed to the app sound path's 8-bit unsigned mono (audio.c, DMA on the Pi) and queued a piece at a time from ask_poll,
-   so the desktop never waits on the speaker. A clip is capped at VOICE_MAX samples (8 seconds). The relay's 413 and 429
-   (text or day cap) and a missing key (503) print as "voice: no audio (N)" and the caption stands on its own. */
+/* Her voice on the Pi: [[say TEXT]] goes to the service's speech (hear.h speak_direct) and 8-bit mono PCM comes back,
+   queued on the app sound path (audio.c, DMA on the Pi) a piece at a time from ask_poll, so the desktop never waits on
+   the speaker. A clip is capped at VOICE_MAX samples. No answer and the caption stands on its own. */
 #define VOICE_RATE 22050
 #define VOICE_MAX (VOICE_RATE * 8)
-#define VOICE_TEXT_MAX 400                                       /* relay.py --tts-max-chars */
+#define VOICE_TEXT_MAX 400                                       /* the longest text spoken */
 #define SPEAK_RATE 16000                                         /* 15.6.0: the service's pcm8 (hear.h) */
 static unsigned voice_rate = VOICE_RATE;                        /* this clip's rate */
 int audio_app_queue(const unsigned char *pcm, unsigned len, unsigned rate, int end);   /* audio.c: bytes taken */
@@ -1390,7 +1018,7 @@ static void face_tick(void) {   /* ask_poll: the mouth follows the voice, 25 tim
     if (m / 25 != last) { last = m / 25; kputs("face: mouth="); kdec((unsigned)m); kputs("\n"); }
 }
 void reader_say(const char *t) { unsigned k = 0; while (t[k] && k + 1 < sizeof reader_text) { reader_text[k] = t[k]; k++; } reader_text[k] = 0; }   /* the newest line wins */
-static void reader_speak(void) {   /* ask_poll, while Samantha is not mid-turn: one TLS round trip to the relay's voice */
+static void reader_speak(void) {   /* ask_poll, while Samantha is not mid-turn: one TLS round trip to the service's voice */
     char t[sizeof reader_text]; unsigned k = 0;
     for (; reader_text[k]; k++) t[k] = reader_text[k];
     t[k] = 0; reader_text[0] = 0;
@@ -1399,7 +1027,7 @@ static void reader_speak(void) {   /* ask_poll, while Samantha is not mid-turn: 
 static int speak_direct(const struct samd_service *sv, char *body, unsigned b);   /* hear.h */
 static void voice_fetch(const char *t, unsigned k) {
     const struct samd_service *sv = sam_service();
-    if ((!sv && !tok_len()) || !net_get_gateway()) return;   /* no service and no relay: the caption is all there is */
+    if (!sv || !net_get_gateway()) return;   /* no service: the caption is all there is */
     static char body[VOICE_TEXT_MAX * 2 + 40];
     unsigned b = 0;
     for (const char *p = "{\"text\":\""; *p; p++) body[b++] = *p;
@@ -1410,86 +1038,20 @@ static void voice_fetch(const char *t, unsigned k) {
         else body[b++] = (unsigned char)c < 32 ? ' ' : c;
     }
     body[b++] = '"'; body[b++] = '}';
-    if (sv && speak_direct(sv, body, b)) return;       /* 15.6.0, v16 step 3: the service first, the relay only after it */
-    if (!tok_len()) return;
-    body[b - 1] = '}';                                  /* speak_direct may have written past it: the relay gets the plain body */
-    static char token[64];
-    tok_copy(token);
-    unsigned long mark = heap_mark();
-    char *raw = kmalloc(VOICE_MAX * 2);
-    int status = 0, got = -1;
-    if (raw) {
-#if defined(PI_BUILD) || CLAUDE_TLS
-        got = relay_post_tls_to("/api/tts", body, b, token, raw, VOICE_MAX * 2, &status);
-#else
-        http_post_set_bearer(token);
-        got = http_post_timeout(CLAUDE_HOST, "/api/tts", CLAUDE_PORT, body, b, raw, VOICE_MAX * 2, ASK_TICKS);
-        http_post_set_bearer(0);
-        status = http_last_status();
-#endif
-    }
-    for (int i = 0; i < 64; i++) token[i] = 0;
-    if (got <= 1 || status != 200) { kputs("voice: no audio ("); kdec((unsigned)status); kputs(")\n"); heap_release(mark); return; }
-    unsigned n = (unsigned)got / 2;
-    if (n > VOICE_MAX) n = VOICE_MAX;
-    for (unsigned i = 0; i < n; i++) {
-        int v = (short)((unsigned char)raw[2 * i] | (unsigned char)raw[2 * i + 1] << 8);
-        voice_pcm[i] = (unsigned char)((v >> 8) + 128);
-    }
-    heap_release(mark);
-    voice_len = n; voice_pos = 0; voice_rate = VOICE_RATE;
-    kputs("voice: "); kdec(n); kputs(" samples at 22050 Hz\n");
-    voice_pump();
+    speak_direct(sv, body, b);   /* 15.6.0: the service speaks; no answer leaves the caption */
 }
 
-/* Speech into Samantha: voice mode (below) records while Space is held, then hear_post sends the samples to the Mac's
-   words service (tools/claude-relay/stt.py, the relay's port plus one, the same token and on the Pi the same TLS name),
-   prints the words as "you: ..." and hands them to `sam`. HEAR_TEST (QEMU virt, which has no microphone) sends half a
+/* Speech into Samantha: voice mode (below) records while Space is held, then hear_post sends the samples to the service
+   (hear.h hear_direct), prints the words as "you: ..." and hands them to `sam`. HEAR_TEST (QEMU virt, which has no microphone) sends half a
    second of a 440 Hz tone instead. 4.19.0: the typed `hear` command is gone, the Space hold is the one way in. */
 int usb_mic_ok(void);                                             /* xhci.c */
 #define HEAR_HZ 16000
-#include "hear.h"   /* 15.5.0: hear_direct, the samples to the service before the relay */
+#include "hear.h"   /* 15.5.0: hear_direct, the samples to the service */
 static void hear_post(const short *pcm, unsigned got, char *raw) {   /* the samples to the words service, the words to sam; raw: REPLY_MAX + 2048 */
-    static char token[64];
     kputs("hear: sending "); kdec(got * 10 / HEAR_HZ); kputs(" tenths of a second\n");
     int status = 0, n;
     const struct samd_service *sv = sam_service();
-    if (sv && (n = hear_direct(sv, pcm, got, raw, &status)) >= 0) goto words;
-    if (sv && !tok_len()) { kputs("hear: no words (no service answered)\n"); return; }
-    if (sv) kputs("hear: trying the relay\n");
-    tok_copy(token);
-#if defined(PI_BUILD) || CLAUDE_TLS
-    /* one request buffer: the header, then the samples; the words service sits beside the relay, one port up */
-    if (!relay_ip && relay_open() < 0) { kputs("hear: no relay\n"); return; }
-    if (relay_ip) tcp_close();
-    char *req = kmalloc(got * 2 + 512);
-    if (!req) { kputs("hear: out of memory\n"); return; }
-    unsigned k = 0; char digits[10]; unsigned dn = 0, v = got * 2;
-    do { digits[dn++] = (char)('0' + v % 10); v /= 10; } while (v);
-    const char *parts[] = {"POST /api/stt HTTP/1.0\r\nHost: ", RELAY_NAME, "\r\nAuthorization: Bearer ", token,
-                          "\r\nContent-Type: application/octet-stream\r\nContent-Length: "};
-    for (unsigned i = 0; i < 5; i++) for (const char *p = parts[i]; *p; p++) req[k++] = *p;
-    while (dn) req[k++] = digits[--dn];
-    for (const char *p = "\r\nConnection: close\r\n\r\n"; *p; p++) req[k++] = *p;
-    for (unsigned i = 0; i < got * 2; i++) req[k++] = ((const char *)pcm)[i];
-    n = tls_connect_private(relay_ip, (unsigned short)(relay_port + 1), RELAY_NAME) < 0 || tls_handshake() < 0 ? -1
-        : tls_exchange_timeout(req, k, raw, REPLY_MAX + 2048, ASK_TICKS);
-    for (unsigned i = 0; i < k; i++) ((volatile char *)req)[i] = 0;
-    if (n > 0) {
-        status = http_status_of(raw, (unsigned)n);
-        int start = http_body_start(raw, (unsigned)n);
-        n = start < 0 ? -1 : n - start;
-        for (int i = 0; i < n; i++) raw[i] = raw[start + i];
-    }
-#else
-    http_post_set_bearer(token);
-    n = http_post_timeout(CLAUDE_HOST, "/api/stt", (unsigned short)(CLAUDE_PORT + 1), (const char *)pcm, got * 2, raw, REPLY_MAX, ASK_TICKS);
-    http_post_set_bearer(0);
-    status = http_last_status();
-#endif
-    for (int i = 0; i < 64; i++) token[i] = 0;
-    if (n < 0 || status != 200) { kputs("hear: no words ("); kdec((unsigned)status); kputs(")\n"); return; }
-words:
+    if (!sv || (n = hear_direct(sv, pcm, got, raw, &status)) < 0) { kputs("hear: no words (no service answered)\n"); return; }
     unsigned len = 0;
     while (len < (unsigned)n && len < ASK_MAX && raw[len] >= 32 && raw[len] < 127) len++;
     while (len && raw[len - 1] == ' ') len--;
@@ -1500,8 +1062,8 @@ words:
     kputs("you: "); kputs(said); kputs("\n");
     sam_command(said, len);
 }
-/* 13.3.1: Spotify in Blackcomb. A spotify: address is one command for tools/claude-relay/spotify.py (port plus three):
-   now, play [URI], pause, next, prev or search WORDS; the reply is the remote as a page. 16.0.0: the service only. */
+/* 13.3.1: Spotify in Blackcomb. A spotify: address is one command for the service (hear.h spotify_direct): now,
+   play [URI], pause, next, prev or search WORDS; the reply is the remote as a page. */
 static int spotify_direct(const struct samd_service *sv, const char *cmd, unsigned n, char *out, unsigned max, int *status);   /* hear.h, 15.7.0 */
 int spotify_page(const char *cmd, unsigned n, char *out, unsigned max, int *status) {
     const struct samd_service *sv = sam_service();
@@ -1550,7 +1112,7 @@ static void vm_poll(void) {
     unsigned now = ticks();
     if (vm_state == 2 && now - vm_t >= VM_HOLD_TICKS) {           /* the hold is real */
         unsigned n = 0; while (n < 2 && ac->len && ac->line[ac->len - 1] == ' ') { ac->len--; n++; }   /* the two taps' spaces */
-        const char *why = !tok_len() ? "voice: no relay token in this build\n"
+        const char *why = !sam_service() ? "voice: no speech service in this build\n"
                         : !hear_fake(0, 0) && !usb_mic_ok() ? "voice: no USB microphone found (plug it into a Pi port, then wait a second)\n" : 0;
         if (why) { kputs(why); vm_state = 0; prompt_row(ac->line, ac->len); return; }
         vm_mark = heap_mark(); vm_pcm = kmalloc(VM_MAX_SECS * HEAR_HZ * 2); vm_got = 0; vm_level = 0;
@@ -1586,17 +1148,16 @@ void sam_command(const char *q, unsigned n) {   /* cmd.c: `sam QUESTION` queues 
     while (n && q[0] == ' ') { q++; n--; }
     if (!n) { if (!tui_on) tui_enter(); return; }   /* `sam` alone opens the chat view */
     if (sam_state) { kputs("sam: still thinking\n"); return; }
-    if (local_math(q, n)) return;              /* 20 for 10+10, on the Pi, no relay and no busy flag */
+    if (local_math(q, n)) return;              /* 20 for 10+10, on the Pi, no network and no busy flag */
     if (n > ASK_MAX) n = ASK_MAX;
     for (unsigned i = 0; i < n; i++) sam_q[i] = q[i];
     sam_qn = n; sam_state = 1;
 }
-static void ask_relay_steps(const char *q, unsigned n) {   /* the whole exchange for one question, run from ask_relay */
+static void ask_steps(const char *q, unsigned n) {   /* the whole exchange for one question, run from ask_question */
     static char reply[REPLY_MAX + 1];
-    const struct samd_service *sv = sam_service();   /* 15.2.0: the service and the relay, one first, the other if it never answered */
-    int direct = sam_first() != 0;
+    const struct samd_service *sv = sam_service();   /* 15.2.0: the card's JT/SAMANTHA.TXT or Turing's hosted Samantha */
     if (card_svc_bad) kputs("samantha: JT/SAMANTHA.TXT is not well formed, not used\n");
-    if (!sv && !tok_len()) { kputs("samantha: no token\n"); fallback(q, n); return; }
+    if (!sv) { kputs("samantha: no service\n"); fallback(q, n); return; }
     if (!net_get_gateway()) {                  /* no DHCP lease, or no card at all */
 #ifdef PI_BUILD
         kputs("samantha: no network, Wi-Fi has not joined yet\n");
@@ -1604,7 +1165,7 @@ static void ask_relay_steps(const char *q, unsigned n) {   /* the whole exchange
         kputs("samantha: no network\n");
 #endif
         ac->last_name[0] = 0;                      /* out of reach: the prompt goes back to the default model */
-        fallback(q, n);                        /* the relay is out of reach: the local model answers */
+        fallback(q, n);                        /* the service is out of reach: the local model answers */
         return;
     }
     /* The agent loop (docs/GUIDE.md): an answer that ends with actions gets them run, and what they printed goes back
@@ -1614,14 +1175,7 @@ static void ask_relay_steps(const char *q, unsigned n) {   /* the whole exchange
     for (unsigned step = 1; step <= AGENT_STEPS; step++) {
         char *ans;
         kputs("agent: step "); kdec(step); kputs("\n");
-        int got = direct ? direct_post(sv, prompt, plen, reply, &ans) : post(prompt, plen, reply, &ans);
-        if (got == -1 && step == 1 && direct && tok_len()) {   /* a dev card's relay, only when the service never answered */
-            kputs("samantha: trying the relay\n");
-            direct = 0; ac->steps_total--; got = post(prompt, plen, reply, &ans);   /* still one step */
-        } else if (got == -1 && step == 1 && !direct && sv) {   /* the default service, only when the relay never answered */
-            kputs("samantha: trying "); kputs(sv->host); kputs("\n");
-            direct = 1; ac->steps_total--; got = direct_post(sv, prompt, plen, reply, &ans);
-        }
+        int got = direct_post(sv, prompt, plen, reply, &ans);
         if (got == -1 && step == 1) fallback(q, n);   /* nobody answered the question: the local model does */
         if (got < 0) return;
         said_n = take_actions(ans, (unsigned)got); said = ans;
@@ -1635,9 +1189,9 @@ static void ask_relay_steps(const char *q, unsigned n) {   /* the whole exchange
     }
 }
 
-static void ask_relay(const char *q, unsigned n) {   /* one question, then the line that says where the time went */
+static void ask_question(const char *q, unsigned n) {   /* one question, then the line that says where the time went */
     t_find = t_tls = t_wait = timed = 0; t_mark = ticks();
-    ask_relay_steps(q, n);
+    ask_steps(q, n);
     timing_line();
 }
 
@@ -1664,7 +1218,7 @@ static void sam_run(void) {   /* the queued question, on a main loop pass of its
     cmd_out = tui_on ? tui_puts : real_puts;
     sam_state = 2; stop_flag = 0;
     net_idle = ask_service;
-    ask_relay(sam_q, sam_qn);
+    ask_question(sam_q, sam_qn);
     net_idle = 0;
     sam_state = 0;
     poll_depth--; term_output(poll_depth ? 1 : 0);
