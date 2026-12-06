@@ -11,7 +11,7 @@ no exception. Then a QMP screendump:
   (189, 184, 176) on row 35, with the tree mark and the bold "Joshua Tree" in dark ink at the left;
 - the dock: the tray colour in its pad, its hairline, and 12 tiles of art, not bare tray, that differ from each other;
 - the Console: rounded corner, cream title band, red close and yellow minimize dots, the title in ink, the boot log in
-  dark ink in a white well; and the light line above the dock.
+  dark ink in a white well; and no tribute line above the dock (15.9.2).
 Then input. QMP moves the PS/2 mouse onto dock slot 3: the log must give "JT64 desk hover 3 Calendar", the screen the
 label's pale capsule over slot 3 and the black arrow at the pointer; moved away, "hover none", and the dock's band is back
 pixel for pixel. Keys h, i, Shift+J and Backspace give "JT64 desk line" h, hi, hiJ, hi, and dark ink in the Console's
@@ -104,7 +104,7 @@ try:
 
     size, px0 = g.shot()
     faults = desktop_faults(size, px0)
-    check("the screen is the desktop: wallpaper, menu bar, dock, Console and the line above the dock", not faults, faults)
+    check("the screen is the desktop: wallpaper, menu bar, dock and Console, no tribute line", not faults, faults)
 
     def last_pos(o):
         found = re.findall(r"^JT64 mouse (\d+) (\d+)$", o, re.M)

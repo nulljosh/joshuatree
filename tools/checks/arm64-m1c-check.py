@@ -6,7 +6,7 @@ Boots each build, waits for "M1c fb ok" on the UART, then asks QEMU for a screen
 the menu bar (its rule, and half wallpaper half white), the Satellite wallpaper (real photo pixels, in colour, not the old flat fill), the i386 dock (its tray,
 hairline and 12 icon tiles, from the shared kernel/gui_paint.c; at 1080p every tile, Calendar included, must be the shared icon art pixel for pixel,
 so nothing is drawn over Calendar's page-and-grid picture), the i386 window frame on the Console (cream body, rounded
-corner, title hairline, traffic lights, centred title, white well) and the tribute line above the dock. A dockhover test build
+corner, title hairline, traffic lights, centred title, white well) (15.9.2: no tribute line). A dockhover test build
 (`make hovertest`) must show the i386 hover label, capsule and name, over slot 3; the shipped kernel must not. On the Pi model it also fakes a 1080p
 and a 4K monitor and checks the desktop fills a 1920x1080 screen. This proves what the screen shows, not just what the
 kernel believes. The cache cleaning a real board needs is invisible to QEMU, so that part is checked in the source.
@@ -132,10 +132,6 @@ def shoot(name, qemu_args, image, size=(800, 600), hover=False):
         elif ink < 300: fails.append(f"{name}: the boot log is not on screen (only {ink} text pixels in the window)")
         elif soft < 150: fails.append(f"{name}: the text is not anti-aliased ({soft} soft edge pixels), the smooth font is not drawing")
         else: print(f"  ok: {name} boot log drawn in the window ({ink} text pixels, {soft} soft edge pixels: smooth text)")
-        band = [tuple(px[(y * w + x) * 3:(y * w + x) * 3 + 3]) for y in range(dock_y - sc(30), dock_y) for x in range(w // 2 - sc(150), w // 2 + sc(150))]
-        light = sum(1 for c in band if c[0] > 0x70)
-        if light < 40: fails.append(f"{name}: no tribute line above the dock ({light} light pixels)")
-        else: print(f"  ok: {name} tribute line above the dock ({light} light pixels)")
         at = lambda x, y: tuple(px[(y * w + x) * 3:(y * w + x) * 3 + 3])
         mb = 26 * h // 540                                           # docs/ARCHITECTURE.md: GUI_MENUBAR_H = 26 on the 960x540 grid
         if at(w // 2, mb - 1) != (0xbd, 0xb8, 0xb0): fails.append(f"{name}: menu bar rule at y={mb - 1}: got {at(w // 2, mb - 1)}, want (189, 184, 176)")
