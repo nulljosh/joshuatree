@@ -31,7 +31,7 @@ Where this goes, one major version at a time. 1 to 15 have shipped (see Shipped)
 - **Mobile companion** (Joshua, 2026-12-02: "an iOS counterpart"). Not the 2027 phone port. A SwiftUI iPhone app that talks to the machine over Bluetooth and the local network, never through a Mac. It sets up Wi-Fi on a fresh card, runs `update`, syncs Notes, Calendar and files, mirrors the screen, and talks to Samantha. Its steps are minors. It takes the next major when its gate passes. Gate: a fresh Pi set up and updated from the phone alone, with no keyboard plugged in.
 - **Goals with no number yet.** Each takes the next major when its gate passes, in whatever order they finish. Printers and scanners (IPP and eSCL; gate: the Mac's stub printer in QEMU, then a real printer). Power management that beats the laptop's stock OS on battery (gate: timed on the board). No phone before 2027 (Joshua, 2026-11-15: "it's a computer not a phone").
 
-- **Benchmarks, a number for every major** (Joshua, 2026-12-06). Today there are two: `tools/bench.sh` (i386 in QEMU: boot to shell 270 ms, heap 225 ns, memcpy 769 MB/s, context switch 3236 ns, disk 10253 KB/s, table in docs/ARCHITECTURE.md) and `tools/bench/face_bench.py` (Samantha's face, best 55 of 100, gate of 38). `tools/pi-bench.py` is remote control, not a benchmark. Next: port `kernel/bench.c` to the Pi and the PC so every build reports the same five, add frame time (21), per-core scaling (17), USB and card throughput (18) and TLS handshake time (22), record each release's numbers in CI, and fail a PR that slows one by more than 10%.
+- **Benchmarks, a number for every major** (Joshua, 2026-12-06). Today there are two: `tools/bench.sh` (i386 in QEMU: boot to shell 270 ms, heap 225 ns, memcpy 769 MB/s, context switch 3236 ns, disk 10253 KB/s, table in docs/ARCHITECTURE.md) and `tools/bench/face_bench.py` (Samantha's face, best 55 of 100, gate of 38). `tools/pi-bench.py` is remote control, not a benchmark. 15.4.0 ports it to the Pi: `perf` in the Terminal prints boot to desktop, heap, memcpy and card read (`arm64-perf-check.py`); context switch waits for 17. Next: the PC, add frame time (21), per-core scaling (17), USB and card throughput (18) and TLS handshake time (22), record each release's numbers in CI, and fail a PR that slows one by more than 10%.
 
 ### 21 to 100
 
@@ -161,9 +161,8 @@ Each major below has a gate, the same as 16 to 20. The order inside an era can s
 
 #### Now: 15.x
 
-- **15.1, a 64-bit libjt and the apps** [Opus]. `user/libjt` is 32-bit only, so every ring-3 app still needs a 64-bit build (slice 4b). Check: `x86_64-ring3-check.py` plus the apps.
-- **15.2, a real PC from USB** [Opus]. UEFI boot from a USB stick, USB keyboard and mouse, a disk, and one photo of the desktop on real hardware [Joshua]. Today this is proven only in QEMU.
-- **Signed releases** [Joshua, once on the Mac]. Run `tools/release-key.sh`, then `tools/update-sign.sh` for the first signed release, since Pis trust CI's key only after that. Until then a Pi can't run `update`.
+- **A 64-bit libjt and the apps** [Opus]. `user/libjt` is 32-bit only, so every ring-3 app still needs a 64-bit build (slice 4b). Check: `x86_64-ring3-check.py` plus the apps.
+- **A real PC from USB** [Opus]. UEFI boot from a USB stick, USB keyboard and mouse, a disk, and one photo of the desktop on real hardware [Joshua]. Today this is proven only in QEMU.
 - **The 15 film.** Branch `film-15`, built with `tools/film/bump.py --major 15`, shipped on its own.
 
 #### 16 On its own
