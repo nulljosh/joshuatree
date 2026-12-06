@@ -10,6 +10,22 @@ Released: 15.9.0 (PR 1268), version 17's first i386 step: the PC wakes every cor
 
 In flight, branch `v17/next` in `../jt-btfix`: 15.9.1, the same for x86-64 (arch/x86_64/smp.c, `x86_64-smp-check.py`).
 
+## 16.0.0 in progress (branch `v16/no-relay`, worktree `../jt-v16`, local commits only)
+
+Done and building clean: the bench, Mac backup and restore, YouTube and the in-page video player, the relay transport,
+token, `/model` and `/effort` out of `arch/arm64/ask.c` (1251 lines); Spotify, voice and hearing on the service only;
+[[app]] builds with plankc on the card or says it cannot; tls.c has no private anchor; `cardkeys.h` gone; card-keys.py
+writes Wi-Fi, Samantha and Spotify only; `tools/spotify-login.py` replaces `spotify.py --login`.
+
+Left, in order: `claude_cfg.sh` down to SAM_HOSTED_HOST/PORT (and the Makefile, .gitignore, flash-pi.sh lines);
+`kernel/` (settings.c, settings_ui.c, syscall.c, kernel.c, kmain.c) and `user/claude.c`; delete `tools/claude-relay/`,
+`tools/pi-bench.py` and the relay-only checks (backup, bench, cardkeys, claude-console, relay-discovery, youtube,
+claude-relay, relay-api, relay-tts, ring3claude, spotify, stt, yt-fit, token-gate, pi-release-notoken) with their
+ci-suite lines; move arm64-voice, arm64-voicemode, pi-actions, arm64-samfast and arm64-spotify onto a stub service
+(the way arm64-sam-direct builds with SAM_HOSTED_HOST and TLS_TA) and cut the relay halves of sam-direct and
+hear-direct; docs (ARCHITECTURE, ROADMAP, TESTING, book, CLAUDE.md); VERSION 16.0.0; refilm Samantha. Push once,
+auto-merge off until Joshua's step 49 passes.
+
 ## Next, in order
 
 1. Land 15.9.1, then 15.9.2 (first-frame line for the checks, the Picasso line gone, diagram and landing clips on the current desktop, today's board steps 49 to 53 in docs/TESTING.md).
