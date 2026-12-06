@@ -13,6 +13,13 @@ extern unsigned int net_dns_wait_ticks, net_connect_wait_ticks;   /* net.c */
 unsigned long heap_mark(void);
 void heap_release(unsigned long m);
 void kputs(const char *s);
+unsigned long cnt_now(void); unsigned long cnt_hz(void);   /* main.c: the arch timer, which never stops counting */
+/* 15.7.1: each fetch blocks the whole Pi for its TLS handshake (6 to 7 s on the board, `sched` 808 ms on board night), so a
+   reading still fresh is kept instead of fetched again on every open. ponytail: a cache, not async TLS; the first open
+   still waits. The upgrade is fetching from the main loop once TLS can yield. */
+#define WEATHER_FRESH_S 600   /* the Worker's forecast moves slower than this */
+#define STOCKS_FRESH_S 60
+static int fresh(unsigned long at, unsigned secs) { return at && (cnt_now() - at) / cnt_hz() < secs; }
 
 #ifdef FEEDS_TEST_PORT   /* the feedsfix build: arm64-stocks-check.py and arm64-weather-check.py serve fixtures on the host */
 #define STR_(x) #x
@@ -26,8 +33,9 @@ void kputs(const char *s);
 #define ROWS 8
 #define PTS 32   /* stocks_pi.c's PTS: the points are cut to this by even sampling, as kernel/stocks.c does */
 
-static char stocks_txt[4096], stocks_new[4096];
+static char stocks_txt[4096], stocks_new[4096], stocks_syms[160];
 static unsigned stocks_len;
+static unsigned long stocks_at;
 /* The open waits on this: short DNS and connect waits, as the Browser's own page view (browser.c show) uses, not the
    20 to 50 s WAN defaults, so a Wi-Fi with no internet costs a few seconds, not the desktop for a minute. */
 static int get(const char *url, char **body, unsigned *n) {
@@ -75,6 +83,10 @@ static int row(const char **pp, char **oo, const char *end, unsigned i) {
    a good reply was kept. */
 int feeds_stocks_for(const char *syms) {   /* a good reply replaces the kept quotes; a failed one leaves the last good ones */
     if (!net_get_gateway()) { kputs("stocks: no network, no prices\n"); return 0; }
+    unsigned same = 1, j = 0;
+    for (const char *p = syms ? syms : ""; *p; p++, j++) if (j >= sizeof stocks_syms - 1 || stocks_syms[j] != *p) same = 0;
+    if (same && stocks_syms[j]) same = 0;
+    if (same && stocks_len && fresh(stocks_at, STOCKS_FRESH_S)) { kputs("stocks: prices still fresh, kept\n"); return 1; }
     static char url[160];
     unsigned u = 0;
     for (const char *p = STOCKS_URL; *p && u < sizeof url - 1; p++) url[u++] = *p;
@@ -89,7 +101,11 @@ int feeds_stocks_for(const char *syms) {   /* a good reply replaces the kept quo
         unsigned good = 0;
         *o++ = 'r'; *o++ = ' '; *o++ = '0'; *o++ = ' '; *o++ = '0'; *o++ = '\n';
         for (unsigned i = 0; i < ROWS && *p && end - o > 480; i++) good += (unsigned)row(&p, &o, end, i);
-        if (good) { stocks_len = (unsigned)(o - stocks_new); for (unsigned k = 0; k < stocks_len; k++) stocks_txt[k] = stocks_new[k]; kept = 1; }
+        if (good) {
+            stocks_len = (unsigned)(o - stocks_new); for (unsigned k = 0; k < stocks_len; k++) stocks_txt[k] = stocks_new[k]; kept = 1;
+            unsigned k = 0; for (const char *q = syms ? syms : ""; *q && k < sizeof stocks_syms - 1; q++) stocks_syms[k++] = *q;
+            stocks_syms[k] = 0; stocks_at = cnt_now();
+        }
         kputs(good ? "stocks: live prices fetched\n" : "stocks: the reply held no prices\n");
     } else kputs("stocks: could not fetch prices\n");
     heap_release(mark);
@@ -98,14 +114,16 @@ int feeds_stocks_for(const char *syms) {   /* a good reply replaces the kept quo
 void feeds_stocks(void) { feeds_stocks_for(0); }
 static char weather_txt[1024];
 static unsigned weather_len;
+static unsigned long weather_at;
 void feeds_weather(void) {   /* the same: a failed fetch keeps the last good reading */
     if (!net_get_gateway()) { kputs("weather: no network, no reading\n"); return; }
+    if (weather_len && fresh(weather_at, WEATHER_FRESH_S)) { kputs("weather: reading still fresh, kept\n"); return; }
     unsigned long mark = heap_mark();
     char *body = 0; unsigned n = 0;
     int st = get(WEATHER_URL, &body, &n);
     int ok = st == 200 && body && n > 5 && n < sizeof weather_txt && body[0] == 'c' && body[1] == 'i' && body[2] == 't' && body[3] == 'y' && body[4] == ' ';
     for (unsigned i = 0; ok && i < n; i++) if ((unsigned char)body[i] < ' ' && body[i] != '\n') ok = 0;   /* text lines only */
-    if (ok) { for (unsigned i = 0; i < n; i++) weather_txt[i] = body[i]; weather_len = n; }
+    if (ok) { for (unsigned i = 0; i < n; i++) weather_txt[i] = body[i]; weather_len = n; weather_at = cnt_now(); }
     kputs(ok ? "weather: live reading fetched\n" : "weather: could not fetch a reading\n");
     heap_release(mark);
 }
