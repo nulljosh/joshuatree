@@ -1373,7 +1373,8 @@ static void tui_commit(const char *l) {
 }
 static int tui_chatter(const char *l) {   /* progress lines that belong to the UART log, not the conversation */
     unsigned n = 0; while (l[n]) n++;
-    if (starts(l, n, "agent: step ") || starts(l, n, "samantha: thinking") || starts(l, n, "samantha: relay found")) return 1;
+    if (starts(l, n, "agent: step ") || starts(l, n, "samantha: thinking") || starts(l, n, "samantha: relay found")
+        || starts(l, n, "samantha: asking ") || starts(l, n, "tls: ")) return 1;   /* 15.8.2: the service path's and tls_ask's too */
     if (!starts(l, n, "sam: ")) return 0;                         /* "sam: 3.2s (find 0.1, tls 0.2, wait 2.9)" */
     unsigned i = 5; while (i < n && l[i] >= '0' && l[i] <= '9') i++;
     return i > 5 && i + 4 < n && l[i] == '.' && l[i + 2] == 's' && l[i + 3] == ' ' && l[i + 4] == '(';
