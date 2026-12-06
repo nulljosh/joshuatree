@@ -4,11 +4,21 @@
 
 Claude works toward v20 one pull request at a time until weekly usage reaches 75% or nothing an emulator can prove is left. Goals and gates: `docs/ROADMAP.md`, Version plan (16 on its own: no Mac relay; 17 every core; 18 files anywhere; 19 any screen; 20 the poster redesign and themes). A major only when its gate passes; board-only gates wait for Joshua's board test. Never the Mac relay, never ask Joshua to test, headless only, one-line replies. Merge on green, no reruns of real failures. Two Haiku agents at most, only when Joshua asks.
 
-## Where things stand
+## Where things stand (2026-12-05, 23:45 MST)
 
-- 15.1.2 shipped 2026-12-06 06:04 UTC (PR 1250): the saver with Bluetooth-only input, Dunes on pre-15.1 cards, `gpu test` repaints, full CPU speed at boot (`temp` ends with `cpu N MHz`), the blue accent `#0062cc`. Joshua runs `update` on the board.
-- 15.2.0, PR from `v16/sam-direct` (worktree `../jt-samdirect`): Samantha with no Mac. Step 1 of v16. Merge on green.
-- Agents running (Haiku, worktrees): `board-polish` in joshuatree (Stocks row vs detail percent, Launchpad off the left edge, Files and Finder listed twice; no VERSION change, no PR) and `fix/chat-lookup` in turing (every real /api/chat question answers "couldn't find anything"; chat answers cached 24 h). Turing's shipped as Turing 10.1.6 (small talk answers again, chat cached 5 minutes). board-polish ships as the PR after 15.2.0.
+Ship order, one PR at a time, merge on green:
+1. 15.1.3, PR 1252 (branch `board-polish`, worktree `joshuatree/.claude/worktrees/agent-a99dc6c817e5b81d5`): the Pi trusts Let's Encrypt Root YR and YE (`update` reaches GitHub again, proven in QEMU against the real release), Stocks day change, Launchpad lists Files once. A background watcher merges it on green and waits for the release. Then tell Joshua the card can go in, and flash with the flash-card skill only when he says it is in (one last reflash; after it `update` works over the air).
+2. 15.1.4, branch `ci/parallel-arm-make` (worktree `../jt-ci`, committed, not pushed): ARM shards build with MAKEFLAGS=-j$(nproc) (locally 32 s to 12 s a check) and the Stocks hint fits at 800x600. Rebase on main, VERSION 15.1.4, regenerate, push, measure with `~/.claude/skills/ci/scripts/audit.py --branch ci/parallel-arm-make --runs 5 --compare ~/.claude/ci-audits/nulljosh__joshuatree/before-2026-12-06.json`. Baseline: PR result p50 16.2 min, p95 26.2 min; ARM shards run about 170 checks one at a time, most cleaning and rebuilding arch/arm64.
+3. Roadmap tidy, branch `docs/roadmap-tidy` (worktree `../jt-roadmap`, committed, not pushed): docs/ROADMAP.md 550 to 238 lines, version plan on top, CLAUDE.md pointer fixed. Prose only, no VERSION bump.
+4. 15.2.0, PR 1251 (`v16/sam-direct`, worktree `../jt-samdirect`): review fixes committed (e77eee46), not pushed. No Pi status to the public default; a dev card with a relay token and no SAMANTHA.TXT keeps the relay first; a failed turn pops only itself; answers kept whole to 4 KB; bad SAMANTHA.TXT said and never falls back to the public host; /model and /effort say relay only; per-session /status. sam-direct-check, arm64-sam-direct-check (new scenarios d and 4), model, samtui, console, samfast, cardkeys, llm, pi-actions and notoken checks pass locally. Rebase on main (take main for generated files, regenerate), push once, merge on green.
+5. Blue sweep: Joshua said "blues over reds". The Pi's default terracotta #b5502c (about 40 uses: Launchpad selection and tiles, Settings tiles, Calendar band, game art) goes blue. The landing is already blue.
+6. Then the board-night queue below, then the Version plan.
+
+Known CI flake: samantha-fullscreen-check.py's caption fade ("went from full to nothing in 1 in-between polls") failed once on 1251's shard 4 (three checks at once). Its QMP cont/stop stepping is wall-clock, so a loaded runner gets coarse steps and the guest draws fewer fade frames. Fix with a guest-side fade marker, not a retry.
+
+Turing: 10.1.6 shipped (small talk). 10.1.7, PR 148: "hi, I am Josh" gets "Nice to meet you, Josh." A watcher merges it on green; deploy.yml deploys.
+
+QA 2026-12-05 (sheet sent to Joshua): desktop, Launchpad, `update` in QEMU, Stocks, live landing all pass.
 
 ## Board night, 2026-12-05 (15.1.1 card)
 
