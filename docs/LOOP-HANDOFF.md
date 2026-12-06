@@ -1,4 +1,4 @@
-# Joshua Tree loop handoff (2026-12-06, morning)
+# Joshua Tree loop handoff (2026-12-06, 6 AM)
 
 ## What the loop is
 
@@ -6,20 +6,16 @@ Claude works toward v20 one pull request at a time until weekly usage reaches 75
 
 ## Where things stand
 
-Released: 15.2.2 (a Pi's update fetches a kernel up to 5.9 MiB). PR 1258 carries 15.2.3 to 15.3.0 and merges itself on green: the house blue accent, `sam` asking Turing before any LAN relay search, and a first-boot welcome plus admin account on the Pi.
+Released: 15.4.0 (PR 1259): the code review's fixes, `perf` on ARM, docs refreshed. Turing 10.3.0 is live: Samantha emits `[[open]]`, `[[calc]]` and `[[browse]]` for the Pi.
 
-Next PR, branch `v15/bt-wake` in `../jt-btfix`, waits for 1258: 15.3.1 (the 15.1.2 code review's fixes: a Bluetooth-only Pi never stays dark, a sleeping Pi naps, a dead radio wakes nothing, wallpapers kept, `temp` reads the measured clock, brand marks blue), 15.4.0 (`perf`, the kernel benchmark on ARM), and this docs refresh.
-
-Turing 10.3.0: Samantha's hosted model emits `[[open]]`, `[[calc]]` and `[[browse]]` for the Pi, not just notes and the light.
+In flight, branch `fix/live-smoke` in `../jt-flash`: 15.4.1, the live smoke test honest again (#1238: satellite compared against the kernel's own decoder, rain waits for the desktop) and the headline sync check fixed and gated on the PR's own landing (#1245).
 
 ## Next, in order
 
-1. Land `v15/bt-wake` after 1258: rebase on main (generated files take ours, then regenerate), PR, auto-merge.
-2. Headline sync check (#1245), being root-caused on branch `fix/headline-sync` in `../jt-headline`.
-3. Live smoke (#1238): `wallfx-check.py rain` never reaches the shell; WIP on `fix/live-smoke` in `../jt-flash`.
-4. Version 16: speech to text and Spotify on the Pi, then delete `tools/claude-relay/`.
-5. Board-night queue: weather and stock fetches off the syscall path, Blackcomb scroll lag, Wi-Fi frames over 2048 bytes, two LE devices at once.
-6. Version 17: every core.
+1. Land 15.4.1.
+2. Version 16, the steps under Delete the Mac relay in `docs/ROADMAP.md`: hear and speak through Turing, Spotify from the Pi, the i386 Claude app on Turing, then delete `tools/claude-relay/`. YouTube waits on Joshua's pick.
+3. Board-night queue: weather and stock fetches off the syscall path, Blackcomb scroll lag, Wi-Fi frames over 2048 bytes, two LE devices at once.
+4. Version 17: every core.
 
 Known CI flake: samantha-fullscreen-check.py's caption fade is wall-clock stepped, so a loaded runner sees fewer frames. Fix with a guest-side fade marker, not a retry.
 
