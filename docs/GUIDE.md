@@ -111,12 +111,16 @@ sudo cat jt/home/bob/NOTE.TXT    # another person's folder, as admin
 
 ### Samantha
 
-Samantha does not run on the Pi. The Pi sends your question to the relay on your Mac, which asks the model and sends the answer back over HTTPS. If the Mac is off or Wi-Fi is down, she cannot answer.
+Samantha needs no Mac. The Pi sends your question straight to the AI service over its own HTTPS and runs her actions itself. By default that is Turing's hosted Samantha, `turing.jaybulb.com`, which needs no key and spends no Claude credit. If Wi-Fi is down, she cannot answer.
+
+To use another service, put `JT/SAMANTHA.TXT` on the card. It has a `url=https://HOST/PATH` line and, if the service needs one, a `token=` line. The service must take the chat shape Turing's servers take (`/api/chat` or `/v1/chat/completions`). `tools/flash-pi.sh` writes the file from `~/.config/joshuatree/samantha.txt` (`chmod 600` it, never commit it). The token is never printed.
+
+A development card that also carries a relay token asks the Mac relay only when the service does not answer.
 
 - `sam QUESTION` returns the prompt at once. Her answer prints above it, with the time it took.
 - `sam` alone opens a chat view. Enter sends. Esc or `/quit` goes back to the shell.
 - Hold Space (tap Space, then hold it the second time) to talk. Let go to send. This needs a USB microphone and the words service on the Mac.
-- `/status` shows the model, effort and whether the relay answered. `/clear` starts over. `/model auto`, `/model haiku`, `/model sonnet`, `/model opus` choose a model. `/effort low`, `/effort medium`, `/effort high` set effort.
+- `/status` shows the model, effort, the service and whether it answered, and the relay. `/clear` starts over. `/model auto`, `/model haiku`, `/model sonnet`, `/model opus` choose a model. `/effort low`, `/effort medium`, `/effort high` set effort.
 
 Samantha can act on the Pi. She does it with action lines at the end of an answer, inside `[[ ]]`, at most 80 characters:
 
@@ -155,6 +159,7 @@ If something fails:
 |---|---|
 | Wi-Fi scans but never joins | The network name and password, then reflash the development card |
 | `claude: no network` | Console's Wi-Fi lines, and whether the router gave the Pi an address |
+| `samantha: HOST did not answer` | Wi-Fi and the Pi's clock, then the service. `said 401` means the token in `JT/SAMANTHA.TXT` is wrong |
 | `claude: no token` | Set the relay token on the Mac, then rebuild the development card |
 | `claude: error -401` | The Pi's token and the relay's token do not match |
 | `claude: timeout` | The Mac is awake, the relay runs, and the address is reachable |
@@ -186,7 +191,7 @@ python3 tools/claude-relay/yt.py --token-file ~/.claude-relay-token    # YouTube
 Pick a backend when you start the relay:
 
 - No flag: `claude -p`, on your logged-in Claude plan.
-- `--turing`: Samantha, Joshua's own model. Start `./.venv/bin/python app/serve.py` in the turing repo first. The relay needs it running.
+- `--turing`: Samantha, Joshua's own model. Start `./.venv/bin/python app/serve.py` in the turing repo first. The relay needs it running. The Pi no longer needs this for `sam`: it asks Turing itself (see Samantha above).
 - `--api-key-file FILE --allow-api-spend`: the Messages API, paid from your credit. It refuses to start without `--allow-api-spend`.
 
 To try it in QEMU, the relay listens on `127.0.0.1:8765`. QEMU reaches the Mac's loopback at `10.0.2.2`:

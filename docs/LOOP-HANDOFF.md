@@ -4,17 +4,21 @@
 
 Claude works toward v20 one pull request at a time until weekly usage reaches 75% or nothing an emulator can prove is left. Goals and gates: `docs/ROADMAP.md`, Version plan (16 on its own: no Mac relay; 17 every core; 18 files anywhere; 19 any screen; 20 the poster redesign and themes). A major only when its gate passes; board-only gates wait for Joshua's board test. Never the Mac relay, never ask Joshua to test, headless only, one-line replies. Merge on green, no reruns of real failures. Two Haiku agents at most, only when Joshua asks.
 
-## Where things stand
+## Where things stand (2026-12-06, 00:05 MST)
 
-- 15.1.2 shipped 2026-12-06 06:04 UTC (PR 1250): the saver with Bluetooth-only input, Dunes on pre-15.1 cards, `gpu test` repaints, full CPU speed at boot (`temp` ends with `cpu N MHz`), the blue accent `#0062cc`. Joshua runs `update` on the board.
-- 15.2.0, PR 1251 from `v16/sam-direct` (worktree `../jt-samdirect`): Samantha with no Mac. Step 1 of v16. HELD, not merged: the code review found it sends the Pi's status and history to the public Worker, loses [[actions]] on a dev card with a relay (the Worker is tried first), wipes the history on one failed turn, ignores /model and /effort, cuts her own answers to 1500 characters, and drops a bad SAMANTHA.TXT silently. Fix those on the branch, push once, then merge.
-- 15.1.3, PR from branch `board-polish` (worktree `joshuatree/.claude/worktrees/agent-a99dc6c817e5b81d5`), shipped before 15.2.0 so Joshua's reflash gets a working `update`:
-  - the Pi trusts Let's Encrypt's Root YR and Root YE (`arch/arm64/certs/isrg-root-y*.pem`). GitHub's release downloads moved to a chain ending at Root YR, so `update` said "the release could not be reached" on the board. `tls-roots-check.py` fails without them. Old cards cannot update over the air past this: Joshua reflashes once with 15.1.3;
-  - Stocks' row and detail both show the day change (`arm64-stocks-check.py`);
-  - Launchpad lists Files once, 29 cells (`arm64-launchpad-check.py`).
-- Turing 10.1.6 shipped: small talk answers again, chat cached 5 minutes.
-- Launchpad clipped off the left edge on the board: QEMU at 1920x1080 centres it, so it needs the Pi's boot log (framebuffer mode).
-- After a Haiku agent hands back, `pgrep -x sleep` and kill strays (one left 32 sleep shells, 2026-12-05).
+Shipped tonight: 15.1.3 (PR 1252, Root YR/YE so `update` reaches GitHub), 15.1.4 (PR 1253, ARM shards MAKEFLAGS=-j$(nproc), Stocks hint, landing "Its own HTTPS" tile). The dev card holds 15.1.4 (flashed 2026-12-06). Turing 10.1.7 (PR 148) merged. QA of 15.1.4 in QEMU passed: Launchpad one Files, `update` reads the real release, Stocks day change, arm64-samapp and arm64-sambuild.
+
+Ship order, one PR at a time, merge on green:
+1. Roadmap, PR 1254 (`docs/roadmap-tidy`, worktree `../jt-roadmap`): tidy plus 21 to 100 as ten eras with a gate each. A watcher merges it on green.
+2. 15.2.0, PR 1251 (`v16/sam-direct`, worktree `../jt-samdirect`): review fixes committed, not pushed. Rebase on main after 1254 (ROADMAP.md conflicts: take main, re-add 1251's lines), VERSION 15.2.0, regenerate, push once.
+3. Blue sweep (a Haiku agent is on it in worktree `../jt-blue`, branch `ui/blue-accent`, local commits only): Joshua said "blues over reds". The Pi's default terracotta #b5502c (about 40 uses: Launchpad selection and tiles, Settings tiles, Calendar band, game art) goes blue. The landing is already blue.
+4. Then the caption-fade flake, the demo-job retries, ccache seeding, the board-night queue below, then the Version plan.
+
+Known CI flake: samantha-fullscreen-check.py's caption fade ("went from full to nothing in 1 in-between polls") failed once on 1251's shard 4 (three checks at once). Its QMP cont/stop stepping is wall-clock, so a loaded runner gets coarse steps and the guest draws fewer fade frames. Fix with a guest-side fade marker, not a retry.
+
+Turing: 10.1.6 shipped (small talk). 10.1.7, PR 148: "hi, I am Josh" gets "Nice to meet you, Josh." A watcher merges it on green; deploy.yml deploys.
+
+QA 2026-12-05 (sheet sent to Joshua): desktop, Launchpad, `update` in QEMU, Stocks, live landing all pass.
 
 ## Board night, 2026-12-05 (15.1.1 card)
 
@@ -31,5 +35,14 @@ Found, queued in this order:
 ## Restart prompt
 
 ```
-/loop joshuatree to v20. Each tick: check usage from the hook line; if the session is past 95% wait for its reset; if weekly is past 75% stop. First: 15.1.3 (board-polish) merged, then fix and merge 15.2.0 (PR 1251, review findings in the handoff) and flash Joshua's card when he says it is in, then docs/LOOP-HANDOFF.md's board-night queue, then the Version plan toward 20. One PR at a time, merged on green, no reruns of real failures. Never the Mac relay, never ask Joshua to test, headless only, one-line replies.
+/loop joshuatree to v20. Each tick: check usage from the hook line; if the session is past 95% wait for its reset; if weekly is past 75% stop. First: the ship order in docs/LOOP-HANDOFF.md (15.1.3, 15.1.4 CI speedup, roadmap tidy, 15.2.0 with its review fixes, the blue sweep), then docs/LOOP-HANDOFF.md's board-night queue, then the Version plan toward 20. One PR at a time, merged on green, no reruns of real failures. Never the Mac relay, never ask Joshua to test, headless only, one-line replies.
 ```
+
+### Queued after the blue sweep (found 2026-12-06 00:15)
+- Live smoke (#1238): `wallfx-check.py rain` types `weatherfx rain` but it never reaches the shell (no `weatherfx:` on serial). WIP on branch `fix/live-smoke` in `../jt-flash` (local): a `weather_fx_force` so a live fetch cannot undo the knob. `satellite-wallpaper-check.py`: kernel JPEG hash differs from PIL's, likely the runner's libjpeg moved.
+- Code review of 15.1.2 (all real, all board-visible):
+  1. `arch/arm64/boot.c:542`: with a saved BT keyboard the dark screen never naps and runs at full clock. Use `bt_can_wake()` only in `input_present()`.
+  2. `arch/arm64/bt.c:952`: BT-mouse-only Pi can go dark for good once RETRY gives up after 30 tries. Wake the screen when the run gives up.
+  3. `arch/arm64/gpu.c:329`: `gpu test` leaves Settings, Spotlight, Calculator etc. open but undrawn.
+  4. `arch/arm64/settings.c:195`: a Park wallpaper picked on 15.1.0/15.1.1 resets to Dunes.
+  5. Nits: `temp` reads the asked clock (use 0x00030047), no check for bt_can_wake or the gpu repaint, landing marks still #b5502c.

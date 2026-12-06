@@ -2,13 +2,15 @@
 
 Samantha is the voice of Joshua Tree: ask her something and she answers.
 
-## The relay
+## Where she answers from
 
-The Pi does not run a large model itself. It sends your question over TLS to a relay on your Mac, `tools/claude-relay/relay.py`, which asks Claude and sends the answer back. The Pi finds the relay on the local network by itself.
+The Pi does not run a large model itself. Since 15.2 it asks one over its own HTTPS, with no Mac in the way: the service a file on the card names (SAMANTHA.TXT in the JT folder, a url and an optional token), or else Turing's hosted Samantha at turing.jaybulb.com. The Pi keeps the conversation and sends it each time, so a follow-up knows what came before. Your Pi's address, clock and Wi-Fi go only to a service you named, never to the public default.
+
+A dev card can still use a relay on your Mac, `tools/claude-relay/relay.py`, which asks Claude and runs her actions. On that card the relay goes first unless the card names a service, and each is the other's fallback.
 
 ![A question goes from the Pi to the relay on the Mac and back.](art/relay.svg)
 
-> **Try it yourself** With the relay running on your Mac, type `sam what's the weather like` in the Terminal. Hold Space on the desktop to ask her out loud instead.
+> **Try it yourself** With the Pi on Wi-Fi, type `sam what's the weather like` in the Terminal. Hold Space on the desktop to ask her out loud instead.
 
 ## Actions
 
