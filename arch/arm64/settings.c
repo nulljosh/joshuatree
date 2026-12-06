@@ -42,6 +42,11 @@ static int card_wall = WALL_DEFAULT;  /* JT/SETTINGS.TXT's wallpaper: the login 
    as if it were chosen, and Dunes never showed. A file with no look= line gives that 4 up for the default once; each save
    now writes look=1, so a park picked from here on sticks. ponytail: a park picked on purpose before 15.1 goes once too. */
 #define WALL_OLD_DEFAULT 4
+#if defined(PI_BUILD) || defined(PARK_WALL)   /* 15.3.1: only there was the park ever the default; QEMU's park was always chosen */
+#define PARK_WAS_DEFAULT 1
+#else
+#define PARK_WAS_DEFAULT 0
+#endif
 static int key_is(const char *t, unsigned len, const char *key);
 static int pre_look(const char *t, int n) {   /* 1 when no line of t starts look= */
     for (int i = 0; i + 5 <= n; i++) if ((!i || t[i - 1] == '\n') && key_is(t + i, 5, "look=")) return 0;
@@ -168,7 +173,7 @@ void settings_user_wall(void) {
         if (home_in(dir, 0)) {
             int got = fat_read_file(WALL_FILE, t, sizeof t), fw = -1;
             if (got > 0) settings_parse(t, (unsigned)got, &v, &fw, &d, &m, &g);
-            if (fw >= 0) w = fw == WALL_OLD_DEFAULT && pre_look(t, got) ? WALL_DEFAULT : fw;
+            if (fw >= 0) w = PARK_WAS_DEFAULT && fw == WALL_OLD_DEFAULT && pre_look(t, got) ? card_wall : fw;   /* 15.3.1: the card's choice, not the default */
         }
         fat_cwd_set(0);
     }
@@ -188,7 +193,7 @@ void settings_load(void) {
     if (mag < 0) { mag = mag0; wall = wall_pick; }   /* 8.9.0: a file from before 8.9 (no zoom= line) keeps its volume and dock,
                                                        but its wallpaper was the old default, so the new default (the park on
                                                        the Pi) shows once; the next save writes zoom= and the choice sticks */
-    if (wall == WALL_OLD_DEFAULT && pre_look(buf, got)) wall = WALL_DEFAULT;
+    if (PARK_WAS_DEFAULT && wall == WALL_OLD_DEFAULT && pre_look(buf, got)) wall = WALL_DEFAULT;
     for (int i = 0; i + 7 < got; i++)   /* 13.4.0: sleep=N, a line settings_parse does not know */
         if ((!i || buf[i - 1] == '\n') && key_is(buf + i, 6, "sleep=") && buf[i + 6] >= '0' && buf[i + 6] < '0' + SET_SLEEPS) settings_set_sleep(buf[i + 6] - '0');
     int accent0 = accent_pick;

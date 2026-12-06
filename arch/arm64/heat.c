@@ -43,7 +43,8 @@ const char *heat_line(void) {
     if (!heat_tag(0x00030006u, &now)) { ha("temp: the firmware did not say\n"); return hl; }
     ha("temp: "); hc(now);
     if (heat_tag(0x0003000au, &max)) { ha(", the chip slows down at "); hc(max); }
-    if (clk_tag(0x00030002u, 0, &hz)) { ha(", cpu "); hd(hz / 1000000u); ha(" MHz"); }   /* 15.1.2: proof of full speed */
+    if (clk_tag(0x00030047u, 0, &hz)) { ha(", cpu "); hd(hz / 1000000u); ha(" MHz"); }   /* 15.1.2: proof of full speed; 15.3.1: the measured
+                                                                                                   clock, so a chip the firmware slowed for heat shows it */
     ha("\n");
     return hl;
 }

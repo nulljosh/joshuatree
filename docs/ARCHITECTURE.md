@@ -256,6 +256,7 @@ Each layer only leans on the ones above it on this page, so it reads top to bott
 | `user/finder.c`, `tools/checks/arm64-finder-check.py` | Finder on the ARM64 build (3.14.0), the file window of the Burrow tile and Spotlight (`SPOT_FINDER`), a ring-3 program built only for aarch64. |
 | `tools/checks/debugger-check.py` | Boots both kernels paused under QEMU's gdb stub, lldb stops each at its first C function and reads the program counter. |
 | `arch/arm64/heat.c` | 13.3.0: `temp` (`cmd.c`) prints the chip's temperature and the point the firmware slows it down, from mailbox tags 0x00030006 and. |
+| `arch/arm64/perf.c` | 15.4.0: `perf` (`cmd.c`) times boot to desktop, kmalloc and release, memcpy and a card read, the same rows as i386's `tools/bench.sh`; context switch waits for 17. Check: `arm64-perf-check.py`. |
 | `tools/checks/ring3seed-stale-check.py` | Boots twice on one FAT disk with the app's bytes changed between boots: the kernel replaces the stale copy, and leaves a matching one alone. |
 | `tools/checks/arm64-notify-check.py` | A card app posts a notice with `jt_notify`: it shows under the app's name, Focus holds it, and turning Focus off says how many were held. |
 | `tools/checks/ping-check.py` | `ping 10.0.2.2` in the Pi Terminal gets real ICMP replies from QEMU's gateway, and an address nobody holds gets none. |
@@ -1729,7 +1730,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 - `JT_KEEP_TMP=1` keeps it for debugging.
 - `tools/checks/tmp-paths-check.py` fails any new fixed `/tmp/jt-*` path.
 
-### The suite (419 checks)
+### The suite (420 checks)
 
 | What it proves | File | Mode |
 |---|---|---|
@@ -1740,6 +1741,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 | Trackpad (10.2.0): one finger moves the pointer, two scroll, a tap clicks left and a two-finger tap right, on the host and through QEMU virtio-multitouch | `tools/checks/arm64-trackpad-check.py` | once |
 | USB precision touchpads (11.0.0): a PTP descriptor is found and a mouse's or touch screen's is not; its reports drag, scroll, tap, click and lift through trackpad.h | `tools/checks/arm64-ptp-check.py` | once |
 | Heat (13.3.0): `temp` reads the chip's temperature from the firmware on raspi4b to a tenth of a degree, virt says it has no sensor, a refused tag says so | `tools/checks/arm64-heat-check.py` | once |
+| Perf (15.4.0): `perf` on ARM prints boot to desktop, heap alloc and free, memcpy and card read speed as positive numbers; context switch waits for 17 | `tools/checks/arm64-perf-check.py` | once |
 | GPU (13.2.0): gpu.c brings the V3D up in Linux's order on a fake Pi 4 and stops before any V3D read at a refused tag, a missing bridge or a stuck ACK; gpu bench times both presents and checks every pixel, and a list too long for gpu_cl is refused (13.28.0); gpu present copies dirty rectangles through the V3D and falls back to the CPU quietly (13.29.0); virt has none, raspi4b has no bridge and boots on | `tools/checks/arm64-gpu-check.py` | once |
 | Battery (10.3.0): a MAX17048 gauge read over the Pi's own I2C driver (an EEPROM stands in for it on QEMU raspi4b), none without one, and the menu bar shows it | `tools/checks/arm64-battery-check.py` | once |
 | Brick on ARM: collision rules, lives and win under sanitizers; keyboard/mouse play, timed animation, pause, restart, Spotlight and close in QEMU | `tools/checks/arm64-brick-check.py` | once |

@@ -571,7 +571,8 @@ int btc_poll(void) {   /* bt.c's slot is free: a deadline, or the next command. 
     sent = cq_op[k]; bt_hci_cmd(cq_op[k], cq_p[k], cq_n[k]); wipe(cq_p[k], 24);
     return 1;
 }
-int btc_can_wake(void) { return saved_hid() && (listening || st == UP); }   /* 15.1.2: the saved keyboard, linked or listened for */
+int btc_can_wake(void) { return saved_hid() && (listening || st == UP); }
+int btc_link_up(void) { return st == UP; }   /* 15.1.2: the saved keyboard, linked or listened for */
 int btc_busy(void) { return st != IDLE || cqh != cqt || sent || listening || auto_on || !boot_done; }   /* 13.28: listening for the saved keyboard keeps the UART read */
 void btc_status(void) {   /* for `bt`: the saved classic device and the link */
     unsigned char b[LINK_SIZE];

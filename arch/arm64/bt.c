@@ -948,8 +948,9 @@ int bt_starting(void) { return st == STARTING; }
 int bt_has_pairing(void) { struct btp r; return pair_load(&r); }   /* 8.9.0: a saved mouse, so boot shows the arrow before it reconnects */
 /* 7.5.3, 15.1.2: what can still wake the screen: the mouse, connected or being dialled back (a mouse naps and drops its link after a
    few idle minutes, and counting only MOUSE kept the saver off for good), or the saved keyboard btc.c listens for. */
-int btc_can_wake(void);
-int bt_can_wake(void) { return st == MOUSE || st == RETRY || btc_can_wake(); }
+int btc_can_wake(void), btc_link_up(void);
+int bt_can_wake(void) { return st == MOUSE || st == RETRY || (st != FAILED && st != NO_RADIO && st != OFF && btc_can_wake()); }   /* 15.3.1: a dead radio wakes nothing */
+int bt_link_live(void) { return st == MOUSE || btc_link_up(); }   /* 15.3.1: a live link streams reports, so no nap (a listening keyboard's one connect event fits the UART's FIFO) */
 int bt_busy(void) { return st == STARTING || st == SCANNING || st == PAIRING || st == MOUSE || st == RETRY || (st == READY && btc_busy()); }
 int bt_settling(void) { return st == STARTING || st == SCANNING || st == PAIRING || st == RETRY; }   /* 6.87.0: the radio's own deadlines are running (a connected mouse is not) */
 

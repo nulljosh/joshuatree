@@ -3,7 +3,7 @@
 # The 2.25 marker scribble drawn again with a surer hand: steadier, heavier lines for the trunk and the three arms,
 # a trunk that swells where the marker pressed, a dense knot of loops at the end of every arm with paper showing
 # through it, a few short blades over the top of each knot, and a light crayon grain. The tree leans 8 degrees like
-# a real one. The ground is the one colour: a single terracotta stroke (#b5502c) under the tree. Everything else is
+# a real one. The ground is the one colour: a single house-blue stroke (#0062cc) under the tree. Everything else is
 # ink #161513 on paper #faf8f4, no fill, no gradients, no text. Every point is placed by hand below and then shaken
 # a little by a seeded hand, so the line wavers like a real pen but the file is the same on every run
 # (tools/checks/logo-check.sh rebuilds it byte for byte).
@@ -13,9 +13,9 @@
 #                           card, README, boot splash
 #   landing/mark-tree.svg   the same drawing with no grain, the name the landing CSS masks use
 #   landing/mark-bold.svg   no grain, the leaning tree drawn down its middle in heavy strokes on a tight box, with
-#                           the same terracotta ground, for 16 to 48 px (favicon, menu bar, About)
+#                           the same blue ground, for 16 to 48 px (favicon, menu bar, About)
 #   landing/icon.svg             the mark on an off-white square
-# The ground is painted first and the tree over it, so the trunk's feet stand on the terracotta. The ground is its
+# The ground is painted first and the tree over it, so the trunk's feet stand on the blue. The ground is its
 # own path with its own stroke colour, which is how the copies downstream find it: the boot splash draws it last.
 # The PNG copies (landing/mark.png, landing/badge.png, landing/og-image.png, docs/brand/) come from
 # tools/gen/gen_brand_art.py, the kernel's copies from tools/gen/gen_boot_mark.py.
@@ -25,7 +25,7 @@ import random
 
 ink = "#161513"
 paper = "#faf8f4"
-accent = "#b5502c"
+accent = "#0062cc"   # 15.3.1: house blue (was terracotta #b5502c; no reds in brand or landing)
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 
 

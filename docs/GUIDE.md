@@ -2,6 +2,14 @@
 
 How to use it, put it on a Raspberry Pi 4, and build the hardware.
 
+<img src="brand/readme-desktop.png" width="100%" alt="The desktop on a Raspberry Pi, on its Dunes wallpaper">
+
+<p>
+<img src="../landing/shots/app-notes.webp" width="32%" alt="Notes">
+<img src="../landing/shots/app-terminal.webp" width="32%" alt="The Terminal">
+<img src="../landing/shots/app-weather.webp" width="32%" alt="Weather">
+</p>
+
 ## Use it
 
 ### Keys
@@ -165,7 +173,19 @@ If something fails:
 | `claude: timeout` | The Mac is awake, the relay runs, and the address is reachable |
 | A web page fails with a TLS error | The certificate, the name or the clock. Never turn certificate checks off |
 
-## The Claude app and the Mac relay
+## Software Update
+
+**Clock.** The Pi sets its clock from the Date header of a verified HTTPS reply from `www.google.com`. It refuses dates before the build and dates before a time it already accepted. There is no HTTP fallback. Before the first sync, the build date is still trusted, so this is a bootstrap, not a battery clock.
+
+**Software Update.** Type `update` in the Terminal. Update and Restart download the new kernel and its signature, and the Pi writes nothing unless the signature is one it trusts. The new kernel runs beside the old one as `KERNEL8.NEW`. If it runs for 20 seconds it becomes `KERNEL8.IMG`. If it does not, turn the Pi off and on to fall back. A card flashed by `tools/flash-pi.sh` keeps your relay key in its kernel, so `update` refuses to replace it. Flash it again instead. Each release's kernel is signed by GitHub's release job with CI's release key (`tools/release-sign.sh`), so a Pi updates with no step on the Mac. That key is trusted for the kernel only, never for an app. Setting it up is one time: run `tools/release-key.sh` on the Mac (it stores the key as the repo's `JT_RELEASE_KEY` secret and writes `arch/arm64/release_key.h`), commit the header, and sign that first release with `tools/update-sign.sh`, since Pis trust the new key only once they run a kernel built with it.
+
+## The Mac relay (going away in 16)
+
+`sam` no longer needs it: the Pi asks Samantha itself (see Samantha above). The relay still serves voice, YouTube and the i386 Claude app until 16 moves them onto the Pi.
+
+<details><summary>Relay setup</summary>
+
+### The Claude app and the Mac relay
 
 Joshua Tree has no native TLS or Node, so Claude Code runs on your Mac and the Pi talks to it through the relay, `tools/claude-relay/relay.py`. The relay is one Python file with only the standard library.
 
@@ -213,7 +233,7 @@ In Joshua Tree, open Settings, then Assistant. Set **Claude relay** to `10.0.2.2
 
 **Voice.** `POST /api/tts` turns text into 22050 Hz PCM for the Pi. The ElevenLabs key stays on the Mac in `~/.config/joshuatree/elevenlabs.key`, which needs `chmod 600`. Requests are capped at 400 characters and 5000 a day.
 
-## Encrypted Pi relay
+### Encrypted Pi relay
 
 The Pi sends its relay token over HTTPS. It refuses a plain HTTP relay and never retries without encryption. The i386 build and the default QEMU Terminal still use HTTP on loopback.
 
@@ -261,11 +281,7 @@ CLAUDE_RELAY_HOST=192.168.1.10 TLS_TA="$HOME/.config/joshuatree/relay-tls/ca.pem
 
 `CLAUDE_RELAY_HOST` is only a first guess. If the Mac moves, the Pi broadcasts one small probe on the LAN and finds the relay. The answer is not trusted. The token goes out only after the Pi proves the `jt-relay` name and our CA.
 
-**Clock.** The Pi sets its clock from the Date header of a verified HTTPS reply from `www.google.com`. It refuses dates before the build and dates before a time it already accepted. There is no HTTP fallback. Before the first sync, the build date is still trusted, so this is a bootstrap, not a battery clock.
-
-**Software Update.** Type `update` in the Terminal. Update and Restart download the new kernel and its signature, and the Pi writes nothing unless the signature is one it trusts. The new kernel runs beside the old one as `KERNEL8.NEW`. If it runs for 20 seconds it becomes `KERNEL8.IMG`. If it does not, turn the Pi off and on to fall back. A card flashed by `tools/flash-pi.sh` keeps your relay key in its kernel, so `update` refuses to replace it. Flash it again instead. Each release's kernel is signed by GitHub's release job with CI's release key (`tools/release-sign.sh`), so a Pi updates with no step on the Mac. That key is trusted for the kernel only, never for an app. Setting it up is one time: run `tools/release-key.sh` on the Mac (it stores the key as the repo's `JT_RELEASE_KEY` secret and writes `arch/arm64/release_key.h`), commit the header, and sign that first release with `tools/update-sign.sh`, since Pis trust the new key only once they run a kernel built with it.
-
-A real board still needs testing for Wi-Fi timing, the probe over a real router, and certificate renewal.
+</details>
 
 ## Raspberry Pi
 
@@ -456,18 +472,6 @@ The fan runs off the header: red to pin 4 (5 V), black to pin 6 (ground). Pin 6 
 ### Software release history
 
 The release notes and `git log` hold the history. Each major version has one line in [ROADMAP.md](ROADMAP.md#shipped).
-
-### 7.0 board day
-
-Check Wi-Fi, mail and calendar on the real Pi. Stop at the first failure and send that step's lines.
-
-1. **Sign in.** Time from Enter at the login screen to the desktop.
-2. **Wi-Fi.** `wifi` lists networks. In Settings, Wi-Fi, press R, pick a second network and type its password. It says `Joined.` within about 15 seconds.
-3. **Web.** `browse en.wikipedia.org/wiki/Raspberry_Pi`, then the same page in Blackcomb. Note any page that comes back blank or with a TLS error.
-4. **Mail.** `mail login imap.mail.me.com YOUR-APPLE-ID`, then `mail`, then `mail 1`. Reply to yourself and check it arrives.
-5. **Calendar.** Use a scratch calendar. `calendar caldav https://caldav.icloud.com/ YOUR-APPLE-ID`, `calendar use N`, add a day, then `calendar sync`.
-6. **History.** Open a second tab with Cmd+T. Type two letters of a page you visited. It should offer it.
-7. **Bluetooth keyboard.** `bt scan`, `bt pair NAME`, then type the six digits.
 
 </details>
 

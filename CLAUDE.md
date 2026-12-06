@@ -1,6 +1,6 @@
 # Joshua Tree
 
-A from-scratch OS: an i386 kernel plus an ARM64 build for the Raspberry Pi 4. No libc. Needs clang, ld.lld and qemu. "Joshua Tree" is the name; "Leopard Gecko" is dropped, and it is not to be confused with gato, a separate macOS voice app.
+A from-scratch OS: an i386 kernel, an ARM64 build for the Raspberry Pi 4 and an x86-64 build on UEFI. No libc. Needs clang, ld.lld and qemu. "Joshua Tree" is the name; "Leopard Gecko" is dropped, and it is not to be confused with gato, a separate macOS voice app.
 
 Docs: `docs/GUIDE.md` (use, Pi, hardware), `docs/ARCHITECTURE.md` (design, syscalls, tests), `docs/ROADMAP.md` (plan), `docs/TESTING.md` (board list), `docs/LOOP-HANDOFF.md` (loop state). Add to these. No new .md files.
 ## Build and test
@@ -37,13 +37,14 @@ Docs: `docs/GUIDE.md` (use, Pi, hardware), `docs/ARCHITECTURE.md` (design, sysca
 Read this section before touching `arch/arm64/`.
 - `arch/arm64/` is a separate build. `make -C arch/arm64 run` boots it; `tools/checks/arm64-m0-check.py` proves it. The i386 Makefile stays untouched.
 - Flash with `tools/flash-pi.sh`. Only the dev card carries the Wi-Fi key and relay token. Keys live in `~/.config/joshuatree/` and `~/.claude-relay-token`. Never print or commit one.
-- The relay (`tools/claude-relay/relay.py`) answers `sam QUESTION`. Run it with `--turing`. `--api-key-file` spends Claude Platform credit and starts only with `--allow-api-spend`.
-- Samantha's `[[note TEXT]]` and `[[led blink]]` actions run in `arch/arm64/ask.c`. A new action goes in the relay, `ask.c` and `tools/checks/pi-actions-check.py`.
+- `sam QUESTION` asks Turing's hosted Samantha (`turing.jaybulb.com/api/chat`) over the Pi's own HTTPS, no Mac (15.2.0). The Mac relay (`tools/claude-relay/`) is on its way out for 16: never build on it.
+- Samantha's actions (`[[note]]`, `[[led blink]]`, `[[open]]`, `[[calc]]`, `[[browse]]` and more) run in `arch/arm64/ask.c`; Turing's `piAction` emits them. A new action goes in Turing, `ask.c` and `tools/checks/pi-actions-check.py`.
 - The green light is GPIO 42, never driven at boot. Never wait on `ticks` in `arch/arm64/main.c`: it stops counting and hangs the boot loop.
 - The SD card drops off the Mac for a second or two. Flash with a loop that waits for the card, then mounts and writes in one step.
 - New arm64 checks must be wired into `tools/checks/ci-suite.sh`.
 ## Loop
 - Where the loop stands and its restart prompt: `docs/LOOP-HANDOFF.md`. What keeps going wrong: the Lessons section of `docs/ARCHITECTURE.md`.
-- PRs open as drafts (`gh pr create --draft`). Run targeted checks, `gh pr ready` before the first push, then merge on green CI, one PR at a time (the repo requires up-to-date branches).
+- Run targeted checks, open the PR, then `gh pr merge N --auto --squash`: GitHub merges it on green. One PR at a time (the repo requires up-to-date branches). Fold several versions into one PR to save CI cycles.
+- A check that builds with new `MAINFLAGS` runs `make clean` first: make does not see a flag change, so it would test a stale kernel.
 - On a conflict in a generated file (`VERSION`, `landing/index.html`, `landing/version.txt`, generated blocks in `docs/ARCHITECTURE.md`), take main's side, then regenerate.
 - Never resolve a Makefile conflict by taking one side blindly. Never push conflict markers.
