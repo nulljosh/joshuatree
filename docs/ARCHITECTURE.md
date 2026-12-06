@@ -452,7 +452,7 @@ The desktop is laid out at 960x540 and drawn at 1920x1080.
 | `kernel/auth_kdf.c` + `kernel/auth_kdf.h` | PBKDF2-HMAC-SHA256 (RFC 8018) as one block loop over BearSSL's `br_hmac`; no primitive of its own. |
 | `kernel/wall_sat.h` | A real satellite photo, baked in, used as the wallpaper when there is no network to fetch map tiles. |
 | `user/stocks_pi.c`, `tools/checks/arm64-stocks-check.py` | Stocks on the ARM64 build (3.18.0), a small ring-3 program the Makefile builds as `stocks` (the dock tile named Stocks. |
-| `arch/arm64/feeds.c` | 7.6.0: live data held in RAM. |
+| `arch/arm64/feeds.c` | 7.6.0: live data held in RAM. 15.7.1: a reading still fresh (Weather 10 min, the same Stocks list 1 min) is kept, not fetched again, since each fetch blocks the Pi for its TLS handshake. |
 | `kernel/boot_mark.h` | The brand mark as 8-bit coverage, written by `tools/gen/gen_boot_mark.py` from the painted tree's flat glyph. |
 | `kernel/phone_home.c` + `kernel/phone_home.h` | The phone home screen for `boot_to_phone`: a 5-column, no-scroll grid of all 26 apps, a status bar with the real clock. |
 | `kernel/shell.c` + `kernel/shell.h` | The shell's dispatcher, out of kernel.c since 4.20.21: `split_argv` and `run()`, where a typed line becomes a command. |

@@ -29,8 +29,10 @@ if subprocess.run(["make", "-s", "-C", arch, "kernel8.elf", "feedsfixtest"], cap
     print("FAIL: arch/arm64 `make kernel8.elf feedsfixtest` does not build"); sys.exit(1)
 import http.server, threading
 FIXTURE = b"city Testville\nhave 1\ntemp 18\ncode 0\nd 0 0 21 12\nd 1 2 19 11\nd 2 3 17 10\nd 3 61 15 9\nd 4 71 3 -2\n"   # test data only
+gets = []
 class Fixture(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
+        gets.append(self.path)
         self.send_response(200); self.send_header("Content-Type", "text/plain"); self.send_header("Content-Length", str(len(FIXTURE)))
         self.end_headers(); self.wfile.write(FIXTURE)
     def log_message(self, *a): pass
@@ -138,6 +140,8 @@ try:
     for k in "weat": key(k)
     key("ret")
     check("Spotlight finds Weather and Enter opens its window", wait_for("M3c window weather first frame", 8, n), uart()[n:][-300:])
+    check("15.7.1: the second open keeps the fresh reading, no second fetch (each fetch blocks the Pi for its TLS handshake)",
+          "weather: reading still fresh, kept" in uart()[n:] and len(gets) == 1, (gets, uart()[n:][-300:]))
     n = len(uart()); time.sleep(0.5); click(fx + 19, fy + 16)
     check("its red dot closes it: the app exits 0", wait_for("M3c app weather exit 0", 6, n), uart()[n:][-300:])
     u = uart()
