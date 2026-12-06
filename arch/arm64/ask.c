@@ -1531,11 +1531,16 @@ static void voice_fetch(const char *t, unsigned k) {
    second of a 440 Hz tone instead. 4.19.0: the typed `hear` command is gone, the Space hold is the one way in. */
 int usb_mic_ok(void);                                             /* xhci.c */
 #define HEAR_HZ 16000
+#include "hear.h"   /* 15.5.0: hear_direct, the samples to the service before the relay */
 static void hear_post(const short *pcm, unsigned got, char *raw) {   /* the samples to the words service, the words to sam; raw: REPLY_MAX + 2048 */
     static char token[64];
-    tok_copy(token);
     kputs("hear: sending "); kdec(got * 10 / HEAR_HZ); kputs(" tenths of a second\n");
     int status = 0, n;
+    const struct samd_service *sv = sam_service();
+    if (sv && (n = hear_direct(sv, pcm, got, raw, &status)) >= 0) goto words;
+    if (sv && !tok_len()) { kputs("hear: no words (no service answered)\n"); return; }
+    if (sv) kputs("hear: trying the relay\n");
+    tok_copy(token);
 #if defined(PI_BUILD) || CLAUDE_TLS
     /* one request buffer: the header, then the samples; the words service sits beside the relay, one port up */
     if (!relay_ip && relay_open() < 0) { kputs("hear: no relay\n"); return; }
@@ -1567,6 +1572,7 @@ static void hear_post(const short *pcm, unsigned got, char *raw) {   /* the samp
 #endif
     for (int i = 0; i < 64; i++) token[i] = 0;
     if (n < 0 || status != 200) { kputs("hear: no words ("); kdec((unsigned)status); kputs(")\n"); return; }
+words:
     unsigned len = 0;
     while (len < (unsigned)n && len < ASK_MAX && raw[len] >= 32 && raw[len] < 127) len++;
     while (len && raw[len - 1] == ' ') len--;

@@ -6,14 +6,14 @@ Claude works toward v20 one pull request at a time until weekly usage reaches 75
 
 ## Where things stand
 
-Released: 15.4.0 (PR 1259): the code review's fixes, `perf` on ARM, docs refreshed. Turing 10.3.0 is live: Samantha emits `[[open]]`, `[[calc]]` and `[[browse]]` for the Pi.
+Released: 15.4.1 (PR 1260): the live smoke test and the headline check are honest again. Turing 10.4.0 is live: `/api/stt` hears for the Pi (Whisper on Workers AI).
 
-In flight, branch `fix/live-smoke` in `../jt-flash`: 15.4.1, the live smoke test honest again (#1238: satellite compared against the kernel's own decoder, rain waits for the desktop) and the headline sync check fixed and gated on the PR's own landing (#1245).
+In flight, branch `v16/hear` in `../jt-btfix`: 15.5.0, v16 step 2, voice mode hears through Turing, not the Mac.
 
 ## Next, in order
 
-1. Land 15.4.1.
-2. Version 16, the steps under Delete the Mac relay in `docs/ROADMAP.md`: hear and speak through Turing, Spotify from the Pi, the i386 Claude app on Turing, then delete `tools/claude-relay/`. YouTube waits on Joshua's pick.
+1. Land 15.5.0.
+2. Version 16, the steps left under Delete the Mac relay in `docs/ROADMAP.md`: speak through Turing, Spotify from the Pi, the i386 Claude app on Turing, then delete `tools/claude-relay/`. YouTube waits on Joshua's pick.
 3. Board-night queue: weather and stock fetches off the syscall path, Blackcomb scroll lag, Wi-Fi frames over 2048 bytes, two LE devices at once.
 4. Version 17: every core.
 

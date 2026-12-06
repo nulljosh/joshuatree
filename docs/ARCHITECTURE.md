@@ -128,7 +128,7 @@ Each layer only leans on the ones above it on this page, so it reads top to bott
 | `arch/arm64/ask.c` (sam speed), `arch/arm64/tls.c`, `tools/checks/arm64-samfast-check.py` | `sam` is fast on the board (3.7.6). |
 | `arch/arm64/ask.c` (the bench), `tools/pi-bench.py`, `tools/checks/arm64-bench-check.py` | 13.16.0: `bench` lets the Mac run Terminal commands on the Pi, so a board test needs no second keyboard. |
 | `arch/arm64/ask.c`, `arch/arm64/claude_cfg.sh` | Claude in the ARM Terminal. |
-| `arch/arm64/ask.c` (`direct_post`), `arch/arm64/samdirect.h`, `tools/checks/sam-direct-check.py`, `tools/checks/arm64-sam-direct-check.py` | 15.2.0: Samantha with no Mac. `sam` asks the AI service from the Pi over its own HTTPS: the card's `JT/SAMANTHA.TXT` (`url=`, optional `token=`), else Turing's hosted `turing.jaybulb.com/api/chat`. The Pi sends her system text and the conversation in the chat shape both of Turing's servers take, and reads either reply shape. The relay is only a fallback. |
+| `arch/arm64/ask.c` (`direct_post`), `arch/arm64/hear.h` (`hear_direct`), `arch/arm64/samdirect.h`, `tools/checks/sam-direct-check.py`, `tools/checks/arm64-sam-direct-check.py`, `tools/checks/arm64-hear-direct-check.py` | 15.2.0: Samantha with no Mac. 15.5.0: voice mode hears through the same service (`/api/stt`, Turing 10.4.0) before the relay. `sam` asks the AI service from the Pi over its own HTTPS: the card's `JT/SAMANTHA.TXT` (`url=`, optional `token=`), else Turing's hosted `turing.jaybulb.com/api/chat`. The Pi sends her system text and the conversation in the chat shape both of Turing's servers take, and reads either reply shape. The relay is only a fallback. |
 | `arch/arm64/main.c` (Console and Terminal) | The Console and two switchable Terminal sessions share one log renderer, each with its own scrollback: the Console (boot log. |
 | `arch/arm64/ask.c` (agent loop), `docs/GUIDE.md` (Samantha's agent loop on the Pi), `tools/checks/arm64-agent-check.py`, `tools/checks/pi-release-notoken-check.sh` | Samantha as an agent on the Pi. |
 | `arch/arm64/llm.c`, `arch/arm64/llm_model.S` | A small language model in the ARM kernel, no network. |
@@ -1731,7 +1731,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 - `JT_KEEP_TMP=1` keeps it for debugging.
 - `tools/checks/tmp-paths-check.py` fails any new fixed `/tmp/jt-*` path.
 
-### The suite (420 checks)
+### The suite (421 checks)
 
 | What it proves | File | Mode |
 |---|---|---|
@@ -2154,6 +2154,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 | ARM64 sam chat view: bare `sam` opens a full-window Samantha in the Terminal with a header, scrolling history and `you: ` input row; a sum answers on the Pi, a question shows a thinking marker and her reply from the stub relay, Up/Page/Home/End scroll, and Esc or /quit return to a working zsh prompt with the busy flag clear (skips where the tools are missing) | `tools/checks/arm64-samtui-check.py` | once |
 | ARM64 USB audio: a UAC1 speaker behind xHCI is configured and streamed 440 Hz over isochronous transfers, and the tone arrives intact | `tools/checks/arm64-usbaudio-check.py` | once |
 | ARM64 voice mode: double-tap and hold Space listens with a mic mark in the menu bar and a live level bar, the release posts the samples and the words reach sam, the taps leave no spaces, a quick double tap stays two spaces | `tools/checks/arm64-voicemode-check.py` | once |
+| Hear direct (15.5.0): voice mode posts its samples to the service sam asks (Turing /api/stt) over the Pi's own HTTPS, never the relay, and falls back to the relay's words when the service refuses | `tools/checks/arm64-hear-direct-check.py` | once |
 | ARM64 voice and face: [[say TEXT]] fetches Samantha's voice from the relay's /api/tts with the token and queues every sample into the Pi's sound ring, the chat view draws the mascot's face and its mouth moves with the clip, and a 413 leaves the caption with "voice: no audio" | `tools/checks/arm64-voice-check.py` | once |
 
 `retry` checks boot a VM and get one retry for host timing noise; `once` checks are pure and never retried.
