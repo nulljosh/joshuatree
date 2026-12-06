@@ -35,5 +35,5 @@ Found, queued in this order:
 ## Restart prompt
 
 ```
-/loop joshuatree to v20. Each tick: check usage from the hook line; if the session is past 95% wait for its reset; if weekly is past 75% stop. First: 15.2.0 merged, then review and ship the board-polish branch, then docs/LOOP-HANDOFF.md's board-night queue, then the Version plan toward 20. One PR at a time, merged on green, no reruns of real failures. Never the Mac relay, never ask Joshua to test, headless only, one-line replies.
+/loop joshuatree to v20. Each tick: check usage from the hook line; if the session is past 95% wait for its reset; if weekly is past 75% stop. First: the ship order in docs/LOOP-HANDOFF.md (15.1.3, 15.1.4 CI speedup, roadmap tidy, 15.2.0 with its review fixes, the blue sweep), then docs/LOOP-HANDOFF.md's board-night queue, then the Version plan toward 20. One PR at a time, merged on green, no reruns of real failures. Never the Mac relay, never ask Joshua to test, headless only, one-line replies.
 ```
