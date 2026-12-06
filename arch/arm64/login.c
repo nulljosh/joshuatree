@@ -7,33 +7,54 @@
 #include "accounts.h"
 
 char current_user[ACC_NAME_MAX + 1];
-static char name[ACC_NAME_MAX + 1], pass[ACC_PASS_MAX + 1];
-static unsigned nl, pl;
-static int field, msg;
+static char name[ACC_NAME_MAX + 1], pass[ACC_PASS_MAX + 1], conf[ACC_PASS_MAX + 1];
+static unsigned nl, pl, cl;
+static int field, msg, setup;
+int sudo_first(const char *name);   /* sudo.c: the first account ever made becomes the only admin */
+void keychain_unlock(const char *name, const char *pass);   /* keychain.c; the host test stubs it */
 
 void login_reset(void) {
-    accounts_wipe(pass, sizeof pass); accounts_wipe(name, sizeof name);
+    accounts_wipe(pass, sizeof pass); accounts_wipe(name, sizeof name); accounts_wipe(conf, sizeof conf);
     accounts_wipe(current_user, ACC_NAME_MAX + 1);
-    nl = pl = 0; field = 0; msg = 0;
+    nl = pl = cl = 0; field = 0; msg = 0;
+}
+void login_setup(int on) { setup = on; }
+int login_is_setup(void) { return setup; }
+unsigned login_conf_len(void) { return cl; }
+static void forget_passwords(void) { accounts_wipe(pass, sizeof pass); accounts_wipe(conf, sizeof conf); pl = cl = 0; }
+static int make_admin(void) {   /* setup's last Enter: both passwords typed. LOGIN_DONE or LOGIN_REDRAW with the message set */
+    pass[pl] = 0; conf[cl] = 0;
+    int same = pl == cl;
+    for (unsigned i = 0; i < pl && same; i++) same = pass[i] == conf[i];
+    if (!same) { forget_passwords(); field = 1; msg = 2; return LOGIN_REDRAW; }
+    int r = accounts_add(name, pass);
+    if (r != ACC_OK) { forget_passwords(); field = r == ACC_E_NAME || r == ACC_E_DUP ? 0 : 1; msg = LOGIN_MSG_ACC + r; return LOGIN_REDRAW; }
+    sudo_first(name);
+    for (unsigned i = 0; i <= nl; i++) current_user[i] = name[i];
+    keychain_unlock(name, pass);
+    forget_passwords(); accounts_wipe(name, sizeof name); nl = 0; field = 0; setup = 0;
+    return LOGIN_DONE;
 }
 const char *login_name(void) { return name; }
 unsigned login_pass_len(void) { return pl; }
 int login_field(void) { return field; }
 int login_message(void) { return msg; }
 
-void keychain_unlock(const char *name, const char *pass);   /* keychain.c; the host test stubs it */
 int login_key(int ch) {
     int had = msg; msg = 0;
-    if (ch == '\t') { field = !field; return LOGIN_REDRAW; }
+    if (ch == '\t') { field = (field + 1) % (setup ? 3 : 2); return LOGIN_REDRAW; }
     if (ch == '\b') {
         if (field == 0 && nl) name[--nl] = 0;
         else if (field == 1 && pl) pass[--pl] = 0;
+        else if (field == 2 && cl) conf[--cl] = 0;
         else return had ? LOGIN_REDRAW : LOGIN_NONE;
         return LOGIN_REDRAW;
     }
     if (ch == '\n') {
         if (field == 0) { if (nl) field = 1; return nl || had ? LOGIN_REDRAW : LOGIN_NONE; }
+        if (field == 2) return cl ? make_admin() : had ? LOGIN_REDRAW : LOGIN_NONE;
         if (!pl) return had ? LOGIN_REDRAW : LOGIN_NONE;
+        if (setup) { field = 2; return LOGIN_REDRAW; }
         pass[pl] = 0;
         int r = accounts_check(name, pass);
         if (r == ACC_OK) {   /* signed in; then the keychain's key is made (6.21.0), before the password goes */
@@ -55,9 +76,12 @@ int login_key(int ch) {
         int ok = (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch == '_' || ch == '-';
         if (!ok || nl >= ACC_NAME_MAX) return had ? LOGIN_REDRAW : LOGIN_NONE;
         name[nl++] = (char)ch; name[nl] = 0;
-    } else {
+    } else if (field == 1) {
         if (pl >= ACC_PASS_MAX) return had ? LOGIN_REDRAW : LOGIN_NONE;
         pass[pl++] = (char)ch; pass[pl] = 0;
+    } else {
+        if (cl >= ACC_PASS_MAX) return had ? LOGIN_REDRAW : LOGIN_NONE;
+        conf[cl++] = (char)ch; conf[cl] = 0;
     }
     return LOGIN_REDRAW;
 }

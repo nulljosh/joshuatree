@@ -1,6 +1,7 @@
 /* desk.c: cut out of main.c (the god-file split). The tree menu, the menu bar and its clock, the boot splash and the desktop's first paint. Built as part of main.o (the Makefile's MAINSRC) with
    main.c's own flags; what it shares with main.c is declared in kmain.h. */
 #include "kmain.h"
+#include "login.h"   /* LOGIN_SETUP_ON (15.3.0) */
 #include "lang.h"
 int ask_busy(void);   /* ask.c: a `sam` request is queued or waiting on the relay */
 #include "power.h"
@@ -946,7 +947,7 @@ void splash_finish(void) {   /* everything boot waits for is done: the one deskt
     if (splash_on) {
         splash_step(6, "desktop");
         splash_on = 0;
-        if (accounts_count()) { desktop_deferred = 1; text_ok = text_init(); text_early = 1; }   /* the login card goes over the splash's colour; the desktop is first drawn after the sign-in */
+        if (accounts_count() || login_setup_wanted()) { desktop_deferred = 1; text_ok = text_init(); text_early = 1; }   /* the login card goes over the splash's colour; the desktop is first drawn after the sign-in */
         else fb_desktop();
     }
     if (!desktop_deferred) fb_diag();             /* it measures the console font, which the desktop's layout does */

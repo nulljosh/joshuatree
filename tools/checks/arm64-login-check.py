@@ -14,6 +14,10 @@
      6.0: ann's ~/WALL.TXT says Ink, so her desktop is Ink while the login screen before and after is the card's grey.
   3. A card with no accounts boots with no login screen and `logout` says there is nobody to sign out.
   4. Mutation: login.c made to accept any password must FAIL part 2's wrong-password step (it is restored afterwards).
+  5. First boot (15.3.0), a LOGIN_SETUP build (what every Pi build is) and a card with no account: the setup screen, not
+     the desktop; two different passwords make nothing; matching ones make ann a PBKDF2 record in USERS.TXT and the admin
+     in SUDOERS.TXT, sign her in and bring the desktop; the next boot is the normal login screen. The host test covers
+     the same in login.c: the third field, the mismatch, a refused password, and sudo_first only on success.
 Skips (exit 0) when the tools are missing.
 """
 import hashlib, json, os, shutil, socket, subprocess, sys, tempfile, time
@@ -47,6 +51,9 @@ static int unlocks;
 void keychain_unlock(const char *n, const char *p) { unlocks++; assert(!strcmp(n, "ann") && !strcmp(p, "hunter22")); }   /* 6.21.0: handed the right password, once, before the wipe */
 void accounts_wipe(void *p, unsigned n) { volatile unsigned char *v = p; while (n--) *v++ = 0; }
 void login_wait_ms(unsigned ms) { waits++; last_wait = ms; }
+static int adds, firsts; static char added[32];
+int accounts_add(const char *n, const char *p) { adds++; strcpy(added, n); return strlen(p) < 4 ? ACC_E_PASS : ACC_OK; }
+int sudo_first(const char *n) { firsts++; assert(!strcmp(n, added)); return 0; }
 static void typ(const char *s) { for (; *s; s++) login_key(*s); }
 int main(void) {
     login_reset(); assert(login_field() == 0 && !login_name()[0] && !login_pass_len() && !current_user[0]);
@@ -76,6 +83,19 @@ int main(void) {
     typ("abcdefghijklmnopqrstuvwxyz"); assert(strlen(login_name()) == 24);         /* the name caps at 24 */
     login_key('\n'); for (int i = 0; i < 80; i++) login_key('p'); assert(login_pass_len() == 64);   /* the password at 64 */
     login_key('\n'); assert(login_pass_len() == 0 && waits == 3);
+    /* 15.3.0, first boot: the admin account, its password twice */
+    login_reset(); login_setup(1); assert(login_is_setup() && adds == 0); int c0 = checks;
+    typ("ann"); login_key('\n'); typ("hunter22");
+    assert(login_key('\n') == LOGIN_REDRAW && login_field() == 2 && checks == c0);    /* Enter in the password goes to the second one, checks nothing */
+    assert(login_key('\t') == LOGIN_REDRAW && login_field() == 0 && login_key('\t') == LOGIN_REDRAW && login_key('\t') == LOGIN_REDRAW && login_field() == 2);
+    typ("hunter23"); assert(login_key('\n') == LOGIN_REDRAW && login_message() == 2 && adds == 0);   /* they differ: nothing made */
+    assert(login_field() == 1 && !login_pass_len() && !login_conf_len() && !current_user[0]);
+    typ("abc"); login_key('\n'); typ("abc");
+    assert(login_key('\n') == LOGIN_REDRAW && login_message() == LOGIN_MSG_ACC + ACC_E_PASS && adds == 1 && firsts == 0 && !current_user[0]);
+    typ("hunter22"); login_key('\n'); typ("hunter22");
+    assert(login_key('\n') == LOGIN_DONE && adds == 2 && firsts == 1 && !strcmp(current_user, "ann") && unlocks == 2);
+    assert(!login_is_setup() && !login_pass_len() && !login_conf_len() && !login_name()[0]);
+    puts("ok setup makes the admin account only when both passwords match");
     puts("PASS: login.c");
     return 0;
 }
@@ -257,6 +277,42 @@ except SystemExit:
 finally:
     S.close()
 
+# ---- 5. first boot (15.3.0): a setup build with no account asks for the admin account ----
+def mtype(card, path):
+    return subprocess.run(["mtype", "-i", f"{card}@@{PART * 512}", path], capture_output=True, text=True, env=MT).stdout
+
+subprocess.run(["make", "-C", arch, "clean"], capture_output=True)   # make does not see a flag change: rebuild everything
+b = subprocess.run(["make", "-C", arch, "kernel8.elf", "MAINFLAGS=-DLOGIN_SETUP"], capture_output=True, text=True, timeout=900)
+if b.returncode: check("the LOGIN_SETUP build", False, (b.stdout + b.stderr)[-800:])
+else:
+    card = make_card("s", "")
+    subprocess.run(["mdel", "-i", f"{card}@@{PART * 512}", "::NOSETUP.TXT"], capture_output=True, env=MT)   # a fresh card: no skip marker
+    S = Session("s", card)
+    try:
+        up = S.wait_for("M2 input ready", 90) and S.wait_for("login: setup screen up", 60)
+        check("a card with no account boots to the setup screen, not the desktop", up and "login: desktop up" not in S.uart(), S.uart()[-400:])
+        if up:
+            S.connect(); time.sleep(0.5)
+            check("... the screendump has no menu bar", not desktop_up(S.shot()))
+            n = len(S.uart()); S.typ("ann"); S.key("ret"); S.typ("hunter22"); S.key("ret"); S.typ("hunter23"); S.key("ret"); time.sleep(1.5)
+            check("two different passwords make no account", "login: admin account made" not in S.uart()[n:] and "ann" not in mtype(card, "::JT/USERS.TXT"))
+            S.typ("hunter22"); S.key("ret"); S.typ("hunter22"); S.key("ret")
+            ok = S.wait_for("login: admin account made", 60, n) and S.wait_for("login: signed in ann", 30, n) and S.wait_for("login: desktop up", 30, n)
+            check("matching passwords make ann, sign her in and bring the desktop", ok, S.uart()[-300:])
+            time.sleep(0.5); check("... the screendump is the desktop", desktop_up(S.shot()))
+            check("ann is in JT/USERS.TXT as a PBKDF2 record and is the admin in JT/SUDOERS.TXT",
+                  mtype(card, "::JT/USERS.TXT").startswith("ann:p2:") and "ann" in mtype(card, "::JT/SUDOERS.TXT"))
+            check("no typed password reached the UART", not [x for x in SECRETS + ["hunter23"] if x in S.uart()])
+    finally:
+        S.close()
+    S = Session("s2", card)
+    try:
+        check("the next boot of that card is the normal login screen", boot_to_login(S) and "setup screen" not in S.uart(), S.uart()[-300:])
+    finally:
+        S.close()
+subprocess.run(["make", "-C", arch, "clean"], capture_output=True)   # no LOGIN_SETUP objects left for the next build
+build()
+
 # ---- 4. mutation: any password accepted ----
 LOGIN_C = os.path.join(arch, "login.c")
 orig = open(LOGIN_C).read()
@@ -282,4 +338,4 @@ finally:
 
 if fails:
     print("FAIL: %d of the login checks failed" % len(fails)); sys.exit(1)
-print("PASS: with an account the Pi boots to a login screen, a wrong password costs a second and shows a plain line, the right one brings the desktop and the name, logout returns to it, no password reaches the UART, and a login that accepts any password is caught")
+print("PASS: with an account the Pi boots to a login screen, a wrong password costs a second and shows a plain line, the right one brings the desktop and the name, logout returns to it, a first boot makes the admin account, no password reaches the UART, and a login that accepts any password is caught")

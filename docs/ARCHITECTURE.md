@@ -1487,11 +1487,11 @@ The engineering bar that follows:
 - Do the hashing for real: real salt, real iteration, constant-time comparison. A weak or timing-leaky hash is a cheap avoidable mistake.
 - Imply no stronger boundary than exists.
 
-The gate is opt-in. The login screen engages only once at least one account exists in `USERS.TXT`.
-- An unconfigured system boots straight to the desktop, deliberately.
-- A gate with no account behind it would be a lock on a door with no one behind it.
-- The live v86 demo on `landing/index.html` boots this exact `kernel.elf` for anonymous visitors, who cannot create an account first.
-- Creating the first account is a deliberate in-desktop action (Settings' "Add user" row).
+The login screen engages once at least one account exists in `USERS.TXT`. With none, the build decides (15.3.0, `login_ui.h`):
+- A Pi build asks for the admin account on first boot: a name, a password and the password again. That account becomes the only admin (`sudo_first`) and is signed in. `tools/checks/arm64-login-check.py` part 5.
+- A card with `NOSETUP.TXT` at its root skips that, as macOS's `.AppleSetupDone` does. The checks' cards carry it. A card with no file system cannot keep an account, so it boots to the desktop too.
+- The i386 build and the live v86 demo on `landing/index.html` boot straight to the desktop, deliberately: anonymous visitors cannot create an account first.
+- More accounts are added in the desktop (Settings' "Add user" row).
 
 ### The Claude relay (2.14.0)
 
