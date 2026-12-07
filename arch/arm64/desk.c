@@ -759,7 +759,7 @@ static void desktop_chrome(void) {   /* the mark, the title, the status icons an
     if (text_ok) {
         menu_mark_paint(sg(24), mb / 2, sg(20), 0x001C1C1E);   /* the mark in the corner, the i386 menu bar's */
         text_draw(1, "Joshua Tree", sg(40), (mb + sg(8)) / 2, sg(130), fb_color(0x001C1C1E), fb, fb_pitch, W, H);   /* menu bar title: bold sans, 13 on the grid, ink */
-        if (current_user[0]) text_draw(1, current_user, sg(40) + text_width(1, "Joshua Tree", sg(130)) + sg(14), (mb + sg(8)) / 2, sg(130), fb_color(ui_accent), fb, fb_pitch, W, H);   /* 4.9.0: who is signed in, after the title */
+        if (current_user[0]) text_draw(1, current_user, sg(40) + text_width(1, "Joshua Tree", sg(130)) + sg(14), (mb + sg(8)) / 2, sg(130), fb_color(0x003A3A3C), fb, fb_pitch, W, H);   /* 4.9.0: who is signed in, after the title; 15.12.0: dark grey, the sand accent could not be read on the board */
         menubar_wifi(mb_wifi < 0 ? 1 : mb_wifi);   /* replaces the ARM64 badge: wifi.c moves it along as the chip comes up */
     } else uart_puts(heap_oom ? "oom text\n" : "M1d text FAIL\n");
 }

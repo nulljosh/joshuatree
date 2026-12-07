@@ -567,6 +567,7 @@ static unsigned request_sent;    /* the request is out: a timeout after this is 
 static void put_secs(unsigned t) { kdec(t / 100); kputs("."); kdec((t % 100) / 10); }
 static void timing_line(void) {
     if (!timed) return;
+    extern int con_quiet; if (!tui_on) con_quiet = 1;   /* 15.12.0: for the serial log, not the person who asked */
     kputs("sam: "); put_secs(ticks() - t_mark); kputs("s (find "); put_secs(t_find); kputs(", tls "); put_secs(t_tls);
     kputs(", wait "); put_secs(t_wait); kputs(")\n");
 }
@@ -1264,33 +1265,7 @@ void ask_claude(const char *q, unsigned n) {   /* cmd.c: `llm PROMPT` */
     if (n > 4 && q[0] == 'l' && q[1] == 'l' && q[2] == 'm' && q[3] == ' ') local(q + 4, n - 4);
 }
 int ask_busy(void) { return sam_state != 0; }   /* cmd.c: `sam` is waiting on the relay, so the network and the heap are taken */
-/* Plain arithmetic is answered on the Pi at once and never sent: digits, spaces, . + - * / ^ and parentheses, with an
-   optional "what is" in front, quotes around it and a ? or = behind. The evaluator is the Calculator's (calc.c), so there
-   is one parser. A sum it cannot do (1/0, an unbalanced bracket) goes to the relay like any question. */
-static int has_word(const char *q, unsigned n, const char *w) { unsigned i = 0; for (; w[i]; i++) if (i >= n || q[i] != w[i]) return 0; return 1; }
-static int local_math(const char *q, unsigned n) {
-    static const char *const lead[] = {"what is ", "what's ", "whats ", "calculate ", "calc "};
-    char e[ASK_MAX + 1]; unsigned m = 0, digit = 0, op = 0;
-    while (n && (q[0] == ' ' || q[0] == '"' || q[0] == '\'')) { q++; n--; }
-    while (n && (q[n - 1] == ' ' || q[n - 1] == '"' || q[n - 1] == '\'' || q[n - 1] == '?' || q[n - 1] == '=')) n--;
-    for (unsigned k = 0; k < sizeof lead / sizeof *lead; k++) {
-        unsigned w = 0; while (lead[k][w]) w++;
-        if (has_word(q, n, lead[k])) { q += w; n -= w; break; }
-    }
-    for (unsigned i = 0; i < n; i++) {
-        char c = q[i];
-        if (c >= '0' && c <= '9') digit = 1;
-        else if (c == '+' || c == '-' || c == '*' || c == '/' || c == '^') op = 1;
-        else if (c != ' ' && c != '.' && c != '(' && c != ')') return 0;
-        e[m++] = c;
-    }
-    if (!digit || !op) return 0;
-    e[m] = 0;
-    char out[32];
-    if (calc_eval_str(e, 0, out)) return 0;
-    kputs("sam: "); kputs(out); kputs("\n");
-    return 1;
-}
+#include "samlocal.h"   /* 15.12.0: sums, the weather, the time, the date and "open X", answered here */
 /* ---- The chat view. Lines are kept as plain text, already wrapped; the window shows the newest ones above the input row. */
 #define TUI_LINES 160
 #define TUI_W 64
@@ -1358,6 +1333,7 @@ static void tui_paint(int full) {
 static void prompt_row(const char *s, unsigned n) {
     char shown[ASK_MAX + 1];
     if (hide_password(s, n, shown)) s = shown;      /* the password is never drawn, in the Terminal or the chat view */
+    if (!tui_on && sam_state && !n) { s = "thinking..."; n = 11; }   /* 15.12.0: the only sign of a question in flight; typing replaces it */
     if (!tui_on) { con_prompt(s, n); return; }
     char line[ASK_MAX + 8]; unsigned k = 0;
     for (; k < n; k++) line[k] = s[k];
@@ -1579,7 +1555,7 @@ static void hear_post(const short *pcm, unsigned got, char *raw) {   /* the samp
 #endif
     for (int i = 0; i < 64; i++) token[i] = 0;
     if (n < 0 || status != 200) { kputs("hear: no words ("); kdec((unsigned)status); kputs(")\n"); return; }
-words:
+words:;
     unsigned len = 0;
     while (len < (unsigned)n && len < ASK_MAX && raw[len] >= 32 && raw[len] < 127) len++;
     while (len && raw[len - 1] == ' ') len--;
@@ -1715,13 +1691,19 @@ static void vm_poll(void) {
         prompt_row(ac->line, ac->len);
         char *raw = kmalloc(REPLY_MAX + 2048);
         if (vm_got < HEAR_HZ / 4 || !raw) kputs("hear: heard nothing\n");
-        else hear_post(vm_pcm, vm_got, raw);
+        else {   /* 15.12.0: what she heard shows where the answer will, not in the Console */
+            if (!tui_on) term_output(1);
+            cmd_out = tui_on ? tui_puts : real_puts;
+            hear_post(vm_pcm, vm_got, raw);
+            cmd_out = real_puts; term_output(0);
+        }
         heap_release(vm_mark); vm_pcm = 0; vm_state = 0;
     }
 }
 
 void sam_command(const char *q, unsigned n) {   /* cmd.c: `sam QUESTION` queues the question and returns; ask_poll sends it */
     while (n && q[0] == ' ') { q++; n--; }
+    while (n > 4 && has_word(q, n, "sam ")) { q += 4; n -= 4; while (n && q[0] == ' ') { q++; n--; } }   /* the dock tile typed `sam `, and so did the person */
     if (!n) { if (!tui_on) tui_enter(); return; }   /* `sam` alone opens the chat view */
     if (sam_state) { kputs("sam: still thinking\n"); return; }
     if (local_math(q, n)) return;              /* 20 for 10+10, on the Pi, no relay and no busy flag */
@@ -1774,6 +1756,7 @@ static void ask_relay_steps(const char *q, unsigned n) {   /* the whole exchange
 }
 
 static void ask_relay(const char *q, unsigned n) {   /* one question, then the line that says where the time went */
+    if (local_answer(q, n)) return;
     t_find = t_tls = t_wait = timed = 0; t_mark = ticks();
     ask_relay_steps(q, n);
     timing_line();

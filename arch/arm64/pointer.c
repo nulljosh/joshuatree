@@ -20,9 +20,32 @@ void cur_hide(void) {
     cur_on = 0;
 }
 int cur_frozen;   /* 4.3.0: win_set is putting several windows back: the arrow waits for the end, or its saved pixels go stale */
+/* 15.12.0: over a window's edge the arrow is a double one, dark with a white rim, centred on the pointer. u runs along it and
+   v across, in half pixels; g fattens the shape for the rim. */
+static int rs_ink(int u, int v, int s, int g) {
+    if (u < 0) u = -u;
+    if (v < 0) v = -v;
+    return (v <= s + g && u <= 8 * s) || (u >= 5 * s - g && u + v <= 10 * s + g + g / 2);
+}
+static void rs_draw(int x, int y, int e) {
+    int s = (int)window_scale();
+    for (int j = 0; j < 13 * s; j++) for (int i = 0; i < 13 * s; i++) {
+        int a = 2 * i + 1 - 13 * s, b = 2 * j + 1 - 13 * s, u = a, v = b;
+        if (e == 4) { u = b; v = a; }                                                        /* the bottom: up and down */
+        else if (e & 4) { u = (e & 2 ? a + b : a - b) * 181 / 256; v = (e & 2 ? a - b : a + b) * 181 / 256; }   /* a corner */
+        if (rs_ink(u, v, s, 0)) window_pixel_phys(x * s + i, y * s + j, 0x001C1C1E);
+        else if (rs_ink(u, v, s, 2 * s)) window_pixel_phys(x * s + i, y * s + j, 0x00FFFFFF);
+    }
+}
 void cur_show(void) {
     if (cur_on || !cur_wanted || !fb || cur_frozen) return;
-    int s = (int)window_scale(), x = (int)mouse_x / s, y = (int)mouse_y / s;
+    int s = (int)window_scale(), x = (int)mouse_x / s, y = (int)mouse_y / s, e = win_edge();
+    if (e) {
+        x = x < 6 ? 0 : x - 6; y = y < 6 ? 0 : y - 6;
+        gui_cursor_save(x, y); rs_draw(x, y, e); cur_flush(x, y);
+        cur_on = 1;
+        return;
+    }
     gui_cursor_save(x, y);
     gui_draw_cursor(x, y);
     cur_flush(x, y);

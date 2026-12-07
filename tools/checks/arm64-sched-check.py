@@ -10,7 +10,10 @@ or more and only asks the time now and then, never yielding. `sched` in the Term
    yielded or the 3 s watchdog fired, so the pointer and the sound stopped for that long.
 4. (8.9.0) quiet, a windowless app that computes for more than 3 s with no call at all, is not stopped: only an app with a
    window is frozen after 3 s; one without (plankc compiling) gets 30 s. Before, a slow CI runner stopped plankc mid-build.
-Discriminating: put wd_arm back to 3 s for a lone thread (8.1.0's rule) and busy holds the core for its whole run (3).
+5. (15.12.0) hog, an app with a window that presents a full repaint in a loop and never yields, holds the core no longer
+   either, and a key typed meanwhile reaches it. Its time is nearly all inside the kernel, which a slice does not count: Bricks
+   on a slow runner kept the desktop from reading a single key.
+Discriminating: take the app_park out of JT_SYS_WINDOW_POLL and hog fails (5). Put wd_arm back to 3 s for a lone thread (8.1.0's rule) and busy holds the core for its whole run (3).
 Skips (exit 0) when clang's aarch64 target, ld.lld, qemu-system-aarch64 or mtools is missing.
 Usage: tools/checks/arm64-sched-check.py   (from the repo root)
 """
@@ -60,13 +63,32 @@ void _start(void) {
     jt_exit(0);
 }
 """.replace("QUIET_N", "2400000000u"))
+(tmp / "hog.c").write_text(r"""#include "jtsys.h"
+static void say(const char *s) { int n = 0; while (s[n]) n++; jt_syscall(JT_SYS_WRITE, 1, (jt_arg)s, (jt_arg)n); }
+static unsigned now(void) { struct jt_tasks t = {0, 0, 0, 0, 0}; jt_tasks(&t, 0); return t.ticks; }
+__attribute__((section(".text.start"), used))
+void _start(void) {
+    struct jt_window_info win = {0, 0, 0, 0};
+    if (jt_window_open(&win) != 0 || !win.pixels) { say("hog: no window\n"); jt_exit(1); }
+    say("hog: up\n");
+    unsigned t0 = now(), c = 0;
+    while (now() - t0 < 400) {   /* four seconds: two far corners change, so the kernel puts the whole window up every time */
+        struct jt_event ev;
+        c ^= 0x00FFFFFF;
+        win.pixels[0] = c; win.pixels[(win.height - 1) * (win.pitch / 4) + win.width - 1] = c;
+        if (jt_window_poll(&ev, JT_POLL_PRESENT) == 1 && ev.kind == JT_EV_KEY && ev.a == 'k') say("hog: key k\n");
+    }
+    say("hog: done\n");
+    jt_exit(0);
+}
+""")
 def busy_sum():   # busy.c's sum, in chunks so it stays a few seconds
     total = 0
     for base in range(0, 120000000, 4000000):
         total += sum(i ^ (i >> 3) for i in range(base, base + 4000000))
     return total & 0xFFFFFFFF
 WANT = busy_sum()
-for app in ("busy", "quiet"):
+for app in ("busy", "quiet", "hog"):
     mk = subprocess.run([str(root / "tools/mkapp.sh"), str(tmp / (app + ".c")), str(tmp / (app.upper() + ".APP"))], capture_output=True, text=True, timeout=300)
     if mk.returncode: print(mk.stdout + mk.stderr); print("FAIL: tools/mkapp.sh could not build " + app + ".c"); sys.exit(1)
 card = str(tmp / "card.img")
@@ -74,7 +96,7 @@ build_card(card, False)
 MT = dict(os.environ, MTOOLS_SKIP_CHECK="1")
 def mt(*a): return subprocess.run([a[0], "-i", f"{card}@@{PART * 512}", *a[1:]], capture_output=True, env=MT)
 if mt("mmd", "::JT").returncode or mt("mmd", "::JT/APPS").returncode: print("FAIL: mtools could not make JT/APPS"); sys.exit(1)
-for f in ("BUSY.APP", "QUIET.APP"):
+for f in ("BUSY.APP", "QUIET.APP", "HOG.APP"):
     if mt("mcopy", "-o", str(tmp / f), "::JT/APPS/" + f).returncode: print("FAIL: mtools could not copy " + f); sys.exit(1)
 
 log, sock = tmp / "uart", tmp / "qmp"
@@ -123,9 +145,16 @@ try:
     c = re.search(r"M3c app quiet was cut off (\d+) times", out); qc = int(c.group(1)) if c else 0
     check("quiet, with no window, computes past 3 s with no call (%d slices) and is not stopped" % qc,
           "quiet: sum ok" in out and "userrun quiet: exit 0" in out and qc > 300 and "watchdog" not in out, out[-600:])
+    say("sched", "sched:", 10)
+    n = len(uart()); say("userrun hog", "hog: up", 30); key("k")
+    check("hog, presenting in a loop and never yielding, still gets a key typed meanwhile", wait_for("hog: key k", 2, n), uart()[n:][-600:])
+    check("... and runs to its end", wait_for("userrun hog: exit 0", 30, n), uart()[n:][-600:]); time.sleep(0.5)
+    out = say("sched", "sched:", 10)
+    w = re.search(r"the longest turn an app took was (\d+) ms", out)
+    check("... and held the core no more than 100 ms in one turn (%s ms)" % (w.group(1) if w else "?"), w and int(w.group(1)) <= 100, out[-400:])
     check("no kernel crash", "KERNEL CRASH" not in uart() and "stopped by a fault" not in uart() and q.poll() is None, uart()[-600:])
 finally:
     q.kill(); q.wait()
     subprocess.run(["make", "-C", str(arch), "clean"], capture_output=True, timeout=60)
 if fails: print("FAIL: %d of the scheduler checks" % len(fails)); sys.exit(1)
-print("PASS: a busy app that never yields runs in 10 ms slices with the desktop between them, and finishes with the right answer")
+print("PASS: a busy app that never yields runs in 10 ms slices with the desktop between them, and finishes with the right answer; so does one that only draws")

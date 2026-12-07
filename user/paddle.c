@@ -233,7 +233,7 @@ void _start(int argc, char **argv) {
                 else if (k == ' ' && !ready) { ready = 1; scores(); }
             } else if (ev.kind == JT_EV_CLICK || ev.kind == JT_EV_DRAG) {   /* the paddle goes under the pointer; a plain click serves or plays again */
                 if (ev.b >= TOP) { aim = clampy(ev.b - PH / 2); hold = 0; }
-                if (ev.kind == JT_EV_DRAG) dragged = 1;
+                if (ev.kind == JT_EV_DRAG) dragged = jt_syscall(JT_SYS_HELD, 0, 0, 0) < 0;   /* the Pi sends no click for the release */
                 else if (dragged) dragged = 0;   /* the release that ends a drag (jtsys.h): it never restarts or serves */
                 else if (ev.b >= TOP) { if (over) { reset(); full(); } else if (!ready) { ready = 1; scores(); } }
             } else if (ev.kind == JT_EV_WHEEL) { pv = ev.a > 0 ? -GLIDE : GLIDE; hold = HOLD; aim = -1; }   /* a > 0 is wheel up, as in claude.c and portfolio.c */
@@ -244,6 +244,8 @@ void _start(int argc, char **argv) {
         unsigned t = now();
         if (t != last) {
             unsigned n = t - last; if (n > 5) n = 5;   /* a long stall does not fast-forward the game */
+            int h = jt_held();   /* 15.12.0: a held key keeps the glide going */
+            if (h & (JT_HELD_UP | JT_HELD_DOWN)) { pv = h & JT_HELD_UP ? -GLIDE : GLIDE; hold = (int)n; aim = -1; }
             while (n--) { glide(); step(); }
             last = t;
             frame(); flags = JT_POLL_PRESENT;

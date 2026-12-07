@@ -144,6 +144,25 @@ try:
           "weather: reading still fresh, kept" in uart()[n:] and len(gets) == 1, (gets, uart()[n:][-300:]))
     n = len(uart()); time.sleep(0.5); click(fx + 19, fy + 16)
     check("its red dot closes it: the app exits 0", wait_for("M3c app weather exit 0", 6, n), uart()[n:][-300:])
+    # ---- 15.12.0: Samantha answers from the same reading, the clock and the app list, and sends none of it (samlocal.h) ----
+    KEYS = {" ": "spc", "'": "apostrophe", "?": ("shift", "slash"), "%": ("shift", "5")}
+    def ask(text, want, secs=8):
+        n = len(uart())
+        for c in text: k = KEYS.get(c, c); key(*(k if isinstance(k, tuple) else (k,)))
+        key("ret"); ok = wait_for(want, secs, n); time.sleep(0.4)
+        return ok, uart()[n:]
+    n = len(uart()); click(*slot_centre(13)); time.sleep(1)
+    for text, want in (("sam sam whats the weather", "sam: 18 degrees and clear in Testville. High 21, low 12."),
+                       ("sam what's the weather tomorrow?", "sam: Tomorrow: partly cloudy in Testville. High 19, low 11."),
+                       ("sam what time is it", "sam: 4:33 PM"), ("sam what day is it", "sam: Tuesday, March 31."), ("sam what is 17% of 240", "sam: 40.8"),
+                       ("echo hello", "\nhello\n"), ("sam open the calculator", "sam: OK.")):
+        ok, out = ask(text, want)
+        ok = ok or want in " ".join(out.split())   # a long answer wraps
+        check("%r is answered on the Pi" % text, ok and "agent: step" not in out and "samantha:" not in out, out[-400:])
+        if text.endswith("weather") and os.environ.get("JT_SAM_SHOT"): shot(os.environ["JT_SAM_SHOT"])
+    key("esc"); time.sleep(0.5)
+    ok, out = ask("sam whats the weather in paris", "agent: step 1")
+    check("the weather somewhere else is still a question for the service", ok or "samantha:" in out, out[-400:])
     u = uart()
     for bad in ("KERNEL CRASH", "M3c load FAIL", "oom"):
         check("%r never printed" % bad, bad not in u)

@@ -255,9 +255,9 @@ void cal_overlay(unsigned *tile, int pw, int today) {
         for (int x = pw * 12 / 128; x < pw * 116 / 128; x++) tile[y * pw + x] = 0x00EEF3FA;   /* 15.1.0: the glass page's cool white (13.27.7 to 15.0: the painted linen cream) */
     int month_size = pw * 16 / 10, day_size = pw * 38 / 10;
     text_draw(1, months[mo], (pw - text_width(1, months[mo], month_size)) / 2,
-              pw * 44 / 128, month_size, 0x00FFFFFF, tile, pw, pw, pw);
+              pw * 26 / 128, month_size, 0x00FFFFFF, tile, pw, pw, pw);
     text_draw(1, day, (pw - text_width(1, day, day_size)) / 2,
-              pw * 96 / 128, day_size, 0x001C1C1E, tile, pw, pw, pw);
+              pw * 99 / 128, day_size, 0x001C1C1E, tile, pw, pw, pw);   /* 15.12.0: both centred, the month on the glass art's band (it ends at 35 of 128) */
 }
 int dock_tile(int slot, int shadow) {   /* one slot's art onto the dock; shadow 0 repaints the tile alone, its corners keep the old shadow */
     int size = DOCK_ICON, pw = size * (int)window_scale(), drawn = 0;

@@ -22,6 +22,7 @@
 #define RS_R 2
 #define RS_B 4
 #define RS_ZONE 12   /* logical px inside an edge that take hold of it */
+#define RS_OUT 5     /* 15.12.0: and outside it, where a hand used to a Mac reaches */
 #define MIN_WIN_W 320   /* the smallest the Console, Terminal, Browser and Clock shrink to (Brick keeps its first size) */
 #define MIN_WIN_H 220
 #define MIN_CALC_W 220
@@ -43,6 +44,7 @@ int drag_on, drag_dx, drag_dy;   /* a title-band press is moving the window; whe
 static int rs_on, rs_dx, rs_dy;         /* an edge press is resizing it: the edges taken (RS_*), and how far the pointer was past the right and bottom edges */
 static int drag_t;                      /* which window (WT_*) either is acting on */
 int win_dragging(void) { return drag_on || rs_on; }   /* 13.23.1: app_tick gives the apps no slices while a window is held, so a pass is the drag alone */
+int app_drag;
 int win_sizing;                  /* win_set is redrawing a window at a new size: the Clock keeps its log line for the minute */
 static int win_target(void) {   /* the window that takes a drag: the one in front, -1 for none */
     if (spot_live) return -1;
@@ -59,12 +61,20 @@ static void win_limits(int t, int *minw, int *minh) {   /* a window opens at its
 }
 static int win_grab(int t, int x, int y) {   /* what a press at (x, y) takes hold of: GRAB_TITLE, a mask of RS_* edges, or 0 for the window's inside */
     int wx = *win_rc(t, 0), wy = *win_rc(t, 1), ww = *win_rc(t, 2), wh = *win_rc(t, 3);
-    if (!in_box(x, y, wx, wy, ww, wh)) return 0;
+    if (!in_box(x, y, wx - RS_OUT, wy, ww + 2 * RS_OUT, wh + RS_OUT)) return 0;
+    if (y < wy + 30 && !in_box(x, y, wx, wy, ww, wh)) return 0;
     if (y < wy + 30) {   /* the title band, but not the three dots (radius 7, a pixel spare) */
         for (int d = 0; d < 3; d++) { int dx = x - (wx + 24 + 22 * d), dy = y - (wy + 16); if (dx * dx + dy * dy <= 8 * 8) return 0; }
         return GRAB_TITLE;
     }
     return (x < wx + RS_ZONE ? RS_L : 0) | (x >= wx + ww - RS_ZONE ? RS_R : 0) | (y >= wy + wh - RS_ZONE ? RS_B : 0);
+}
+int win_edge(void) {   /* 15.12.0, pointer.c: the edges (RS_*) under the pointer, or held, which turn the arrow into a double one */
+    int s = (int)window_scale(), x = (int)mouse_x / s, y = (int)mouse_y / s, t = win_target(), g;
+    if (rs_on) return rs_on;
+    if (drag_on || t < 0 || (t == WT_MAIN && brick_live) || gui_dock_hit_test(x, y) >= 0) return 0;
+    g = win_grab(t, x, y);
+    return g > 0 ? g : 0;
 }
 static void app_note_resize(void) {   /* JT_EV_RESIZE for the app; one waiting event is updated rather than a second queued, so a long drag asks once for the size it ends on */
     if (!app_cur) return;
@@ -220,6 +230,8 @@ void pointer_moved(void) {   /* one report done: the arrow to its new place, the
     }
     if (spot_live && spot_tree) tree_hover((int)mouse_x / s, (int)mouse_y / s);
     if (brick_live) brick_mouse((int)mouse_x / s, (int)mouse_y / s);
+    if (app_drag && app_front && app_wbytes && app_qt - app_qh < APP_EVQ / 2 && in_box((int)mouse_x / s, (int)mouse_y / s, app_lx + 8, app_ly + 32, (int)app_cw, (int)app_ch))
+        app_push(5, (int)mouse_x / s - (app_lx + 8), (int)mouse_y / s - (app_ly + 32));   /* 15.12.0: JT_EV_DRAG */
     cur_wanted = 1;
     cur_hide();
     if (dock_mag_zone((int)mouse_x / s, (int)mouse_y / s)) { hover_slot = slot; dock_magnify((int)mouse_x / s, slot); }   /* 6.3.0 */
@@ -236,7 +248,7 @@ static int on_zoom_dot(int x, int y, int wx, int wy) { int dx = x - (wx + 68), d
 static int on_close_dot(int x, int y, int wx, int wy) { int dx = x - (wx + 24), dy = y - (wy + 16); return dx * dx + dy * dy <= 8 * 8; }   /* gui_draw_window_frame's red dot, radius 7 */
 void dock_activate(int slot);
 void ask_prefill(const char *s);   /* ask.c: type s on the Terminal's empty line */
-const char *const game_names[12] = {"Mines", "Toroid", "Hamurabi", "Keyrate", "Solitaire", "Paddle", "Bricks", "Depths", "Snake", "Chess", "Movies", "Photos"};   /* 6.1.0: Movies, then 12.0 Photos, not games */
+const char *const game_names[13] = {"Mines", "Toroid", "Hamurabi", "Keyrate", "Solitaire", "Paddle", "Bricks", "Depths", "Snake", "Chess", "Movies", "Photos", "Coda"};   /* 6.1.0: Movies, then 12.0 Photos, not games */
 int lp_mode;                       /* 4.1.2: spot_live holds the Launchpad's card, not Spotlight's bar */
 void lp_open(void);
 void lp_click(int lx, int ly);
@@ -285,7 +297,7 @@ void pointer_click(void) {   /* the left button went down */
             if (!app_close_at) app_close_at = cnt_now() + cnt_hz() / 4;   /* and an app that ignores it is ended in a quarter second */
         }
         else if (on_min_dot(lx, ly, app_lx, app_ly)) app_minimize();   /* 6.5.0: into the dock with the genie */
-        else if (in_box(lx, ly, app_lx + 8, app_ly + 32, (int)app_cw, (int)app_ch)) app_push(2, lx - (app_lx + 8), ly - (app_ly + 32));
+        else if (in_box(lx, ly, app_lx + 8, app_ly + 32, (int)app_cw, (int)app_ch)) { app_drag = 1; app_push(2, lx - (app_lx + 8), ly - (app_ly + 32)); }
     } else if (on_calc && calc_front) {
         if (on_close_dot(lx, ly, calc_lx, calc_ly)) { calc_close(); return; }
         int cols, n = calc_keys(&cols);

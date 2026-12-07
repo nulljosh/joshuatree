@@ -86,7 +86,7 @@ static void lock_selftest_tick(void) {
 }
 #endif
 /* Key repeat. A USB keyboard (SET_IDLE(0)) reports only a change, so a held key sends one press and then nothing.
-   The last typed key down (a typed character or Backspace; not a function key, Brick's keys, a modifier or a chord)
+   The last typed key down (a typed character, Backspace or, 15.12.0, an arrow; not a function key, Brick's keys, a modifier or a chord)
    is remembered with the generic counter's time. After KEY_REPEAT_DELAY_MS the main loop feeds it back through
    input_event as value 2, which every handler treats as a press, so it lands wherever the first press went (Terminal,
    Calculator, Spotlight), every KEY_REPEAT_RATE_MS, until its release or any other key or button goes down.
@@ -98,6 +98,17 @@ static unsigned long rep_next;       /* when it repeats next, in counter millise
 static unsigned long key_ms(void) {
     unsigned long f, c; __asm__ volatile ("mrs %0, cntfrq_el0\n mrs %1, cntpct_el0" : "=r"(f), "=r"(c));
     return c / ((f ? f : 54000000) / 1000);
+}
+/* 15.12.0: the game keys, for JT_SYS_HELD. A game moves once on the press (a JT_EV_KEY) and, from HELD_MS on, a little every
+   tick while the key is down, so a held key glides. While a game asks, these keys are not repeated as presses too. */
+#define HELD_MS 120
+static const unsigned char held_codes[8] = { 103, 17, 108, 31, 105, 30, 106, 32 };   /* up w, down s, left a, right d */
+static unsigned long held_at[8], held_asked;   /* when each went down, 0 for up; when a game last asked */
+static int held_key(unsigned code) { for (int i = 0; i < 8; i++) if (held_codes[i] == code) return i; return -1; }
+long keys_held(void) {
+    long r = 0; unsigned long t = held_asked = key_ms();
+    for (int i = 0; i < 8; i++) if (held_at[i] && t - held_at[i] >= HELD_MS) r |= 1 << (i / 2);
+    return r;
 }
 static void app_key(unsigned code) {   /* a key down for the app in front, as the codes user/jtsys.h gives every program */
     static const unsigned short map[][2] = { {1, 259}, {28, 258}, {96, 258}, {14, 8}, {15, 9}, {103, 256}, {108, 257},
@@ -148,8 +159,9 @@ void input_event(struct input_event e) {
 #endif
     if (tp_event(e.type, e.code, (int)e.value, (unsigned)key_ms(), fb_w, fb_h)) return;                  /* 10.2.0: fingers on a trackpad, as mouse events */
     if (e.type == 1 && e.value < 2) {                                                                      /* a real press or release; value 2 is our own repeat */
+        int hk = held_key(e.code); if (hk >= 0) held_at[hk] = e.value ? key_ms() : 0;
         if (!e.value) { if (e.code == rep_code) rep_code = 0; }
-        else if ((e.code == 14 || (e.code < 58 && ask_char(e.code))) && !(brick_live && !spot_live) && !ctrl_held && !gui_held && !alt_held) {
+        else if ((e.code == 14 || e.code == 103 || e.code == 105 || e.code == 106 || e.code == 108 || (e.code < 58 && ask_char(e.code))) && !(brick_live && !spot_live) && !ctrl_held && !gui_held && !alt_held) {
             rep_code = e.code; rep_next = key_ms() + KEY_REPEAT_DELAY_MS;
         } else rep_code = 0;
     }
@@ -163,7 +175,7 @@ void input_event(struct input_event e) {
         uart_puts("key "); uart_dec(e.code); uart_puts(e.value ? " down\n" : " up\n");
         pointer_flush();   /* the moves queued before this press land first: a drag ends where the pointer let go */
         if (e.code == 272 && e.value) pointer_click();
-        else if (e.code == 272) drag_end();
+        else if (e.code == 272) { drag_end(); app_drag = 0; }
         return;
     }
     if (e.type == 1 && (e.code == 29 || e.code == 97)) ctrl_held = e.value != 0;                          /* Ctrl, either side; the key still echoes below */
@@ -218,8 +230,10 @@ void input_event(struct input_event e) {
     } else if (e.type == 0 && (mouse_moved || wheel_acc)) {                                                /* EV_SYN: one report done */
         if (wheel_acc) { int v = wheel_acc; wheel_acc = 0; browser_wheel(v); }
         if (!mouse_moved) return;
+#if !defined(PI_BUILD) || defined(SCREEN_SELFTEST)   /* 15.12.0: over a millisecond a report on the board's serial line; the screen check reads it */
         con_quiet = 1;   /* the UART only: every report would scroll the Console */
         uart_puts("mouse "); uart_dec(mouse_x); uart_putc(','); uart_dec(mouse_y); uart_putc('\n');
+#endif
         mouse_moved = 0;
         ptr_due = 1;   /* 7.5.5: drawn once per pass by pointer_flush, after every queued report is in */
     }
@@ -227,6 +241,7 @@ void input_event(struct input_event e) {
 void kinput(unsigned type, unsigned code, int value) { input_event((struct input_event){ (unsigned short)type, (unsigned short)code, (unsigned)value }); }
 static void key_repeat_tick(void) {   /* the main loop, right after the polls: a release that queued while the loop was busy is seen first */
     if (!rep_code || key_ms() < rep_next) return;
+    if (app_front && held_key(rep_code) >= 0 && key_ms() - held_asked < 200) return;   /* a game reads the held key itself */
     rep_next = key_ms() + KEY_REPEAT_RATE_MS;   /* from now, not from the last due time: a late loop never bursts */
     input_event((struct input_event){ 1, (unsigned short)rep_code, 2 });
 }

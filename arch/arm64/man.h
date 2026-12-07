@@ -18,6 +18,7 @@ static const char *const man_pages[][2] = {
     {"deluser", "deluser NAME PASSWORD\nRemoves an account. The password is never shown."},
     {"disk", "disk\nThe block cache's counts since boot."},
     {"down", "down\nThe browser scrolls down."},
+    {"echo", "echo TEXT\nPrints the text back."},
     {"fetch", "fetch URL\nSaves what is at that address to the card."},
     {"fill", "fill N TEXT\nSets form field N on the browser's page."},
     {"find", "find WORD\nFinds a word on the browser's page."},

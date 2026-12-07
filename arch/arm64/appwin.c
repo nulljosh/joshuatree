@@ -221,6 +221,7 @@ long app_window_poll(unsigned long ev, unsigned long flags) {
     if (app_qh == app_qt) return -11;
     unsigned i = app_qh++ % APP_EVQ;
     st32(ev, app_q[i].kind); st32(ev + 4, (unsigned)app_q[i].a); st32(ev + 8, (unsigned)app_q[i].b);
+    if (app_q[i].kind == 5) return 1;   /* a drag is many events a second: not logged */
     con_quiet = 1; uart_puts("M3c event "); uart_puts(app_q[i].kind == 1 ? "key " : app_q[i].kind == 4 ? "resize " : "click "); uart_dec((unsigned)app_q[i].a);
     if (app_q[i].kind != 1) { int y = app_q[i].b; uart_putc(','); if (y < 0) { uart_putc('-'); y = -y; } uart_dec((unsigned)y); }   /* a close click is above the content */
     uart_puts(" to "); uart_puts(app_cur->name); uart_putc('\n');

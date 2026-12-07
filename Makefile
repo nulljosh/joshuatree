@@ -232,7 +232,7 @@ user/calculator.bin: user/calculator.o user/libjt.a user/note.ld boot/memmap.ld
 	$(LD) -m elf_i386 -T user/note.ld --oformat binary -o $@ user/calculator.o user/libjt.a
 
 # 1.7.14: Quotes, the fourth app out of the kernel, built the same way.
-user/quotes.o: user/quotes.c user/jtsys.h user/libjt/text.h
+user/quotes.o: user/quotes.c user/quotes_deck.h user/jtsys.h user/libjt/text.h
 	$(CC) $(USER_CFLAGS) -c $< -o $@
 
 user/quotes.bin: user/quotes.o user/libjt.a user/note.ld boot/memmap.ld

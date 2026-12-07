@@ -108,6 +108,39 @@ try:
     time.sleep(.4); b = shot("keyrate-b")
     assert win(a) != win(b), "Keyrate: typing changed nothing"
     keep("keyrate", b); close("keyrate")
+    # 15.12.0: a held arrow or a mouse drag slides the paddle in Bricks, a held key keeps turning in Depths (JT_SYS_HELD, JT_EV_DRAG)
+    def paddle():   # the left edge of the 72 px ink bar near the window's bottom
+        im = shot("hold")
+        for y in range(WIN[3] - 70, WIN[3] - 8):
+            run = 0
+            for x in range(WIN[0], WIN[2]):
+                run = run + 1 if im.getpixel((x, y)) == (0x1C, 0x1C, 0x1E) else 0
+                if run == 60: return x - 59
+        raise AssertionError("Bricks: no paddle found")
+    def button(down): command("input-send-event", {"events": [{"type": "btn", "data": {"button": "left", "down": down}}]}); time.sleep(.15)
+    def move(x, y): command("input-send-event", {"events": [{"type": "abs", "data": {"axis": "x", "value": int(x * 32767 / 800)}}, {"type": "abs", "data": {"axis": "y", "value": int(y * 32767 / 600)}}]}); time.sleep(.15)
+    def press(name, secs):   # send-key queues a long hold and the keys after it, so down and up are sent by hand
+        for down in (True, False):
+            command("input-send-event", {"events": [{"type": "key", "data": {"down": down, "key": {"type": "qcode", "data": name}}}]})
+            if down: time.sleep(secs)
+        time.sleep(.3)
+    open_app("bricks", "bricks")
+    press("left", 1.5); p0 = paddle()
+    press("right", .05); p1 = paddle()
+    assert 20 <= p1 - p0 <= 36, "Bricks: a tap moved the paddle from %d to %d, not one step\n%s" % (p0, p1, uart()[-700:])
+    press("right", .9); p2 = paddle()
+    assert p2 - p1 > 100, "Bricks: a held arrow moved the paddle only %d px" % (p2 - p1)
+    move(WIN[0] + 150, 300); button(True); p3 = paddle(); move(WIN[0] + 260, 300); move(WIN[0] + 350, 300); time.sleep(.3); p4 = paddle(); button(False)
+    move(WIN[0] + 150, 300); time.sleep(.3)
+    assert abs(p4 - p3 - 200) < 12 and paddle() == p4, "Bricks: the paddle did not follow a held mouse (%d to %d), or followed a free one" % (p3, p4)
+    close("bricks")
+    open_app("depths", "depths")
+    key("left", 50); time.sleep(.3); a = shot("d1"); command("input-send-event", {"events": [{"type": "key", "data": {"down": True, "key": {"type": "qcode", "data": "left"}}}]})
+    time.sleep(.5); b = shot("d2"); time.sleep(.4); c = shot("d3")
+    command("input-send-event", {"events": [{"type": "key", "data": {"down": False, "key": {"type": "qcode", "data": "left"}}}]}); time.sleep(.4); d = shot("d4"); time.sleep(.4); e = shot("d5")
+    assert win(a) != win(b) and win(b) != win(c), "Depths: a held key did not keep turning"
+    close("depths")
+
     for app, move in (("solitaire", "d"), ("paddle", "w"), ("bricks", "a"), ("depths", "a"), ("snake", "w")):
         open_app(app, app)                          # 4.24.0: the 4.23 games wait for a key, then one move each
         a = shot(app + "-a")
@@ -117,6 +150,8 @@ try:
         while win(a) == win(b) and time.time() < end: key(move, 60); time.sleep(.5); b = shot(app + "-b")
         assert win(a) != win(b), app + ": " + move + " changed nothing\n" + uart()[-1200:]
         keep(app, b); close(app)
+    open_app("coda", "coda")                        # 15.12.0: a film line and four titles; the first round's answer is 1
+    n = len(uart()); key("1"); wait("quotes: pick 1 right", after=n); close("coda")
     open_app("chess", "chess")                      # 4.25.0: a typed e2e4, then the computer's answer
     a = shot("chess-a"); n = len(uart())
     for k in "e2e4": key(k, 60)
