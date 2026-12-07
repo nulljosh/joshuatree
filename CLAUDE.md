@@ -36,8 +36,8 @@ Docs: `docs/GUIDE.md` (use, Pi, hardware), `docs/ARCHITECTURE.md` (design, sysca
 ## ARM64 and the Pi
 Read this section before touching `arch/arm64/`.
 - `arch/arm64/` is a separate build. `make -C arch/arm64 run` boots it; `tools/checks/arm64-m0-check.py` proves it. The i386 Makefile stays untouched.
-- Flash with `tools/flash-pi.sh`. Only the dev card carries the Wi-Fi key and relay token. Keys live in `~/.config/joshuatree/` and `~/.claude-relay-token`. Never print or commit one.
-- `sam QUESTION` asks Turing's hosted Samantha (`turing.jaybulb.com/api/chat`) over the Pi's own HTTPS, no Mac (15.2.0). The Mac relay (`tools/claude-relay/`) is on its way out for 16: never build on it.
+- Flash with `tools/flash-pi.sh`. Only the dev card carries the Wi-Fi key. Keys live in `~/.config/joshuatree/`. Never print or commit one.
+- `sam QUESTION` asks Turing's hosted Samantha (`turing.jaybulb.com/api/chat`) over the Pi's own HTTPS, no Mac. The Mac relay is gone (16.0.0): never build a feature that needs the Mac.
 - Samantha's actions (`[[note]]`, `[[led blink]]`, `[[open]]`, `[[calc]]`, `[[browse]]` and more) run in `arch/arm64/ask.c`; Turing's `piAction` emits them. A new action goes in Turing, `ask.c` and `tools/checks/pi-actions-check.py`.
 - The green light is GPIO 42, never driven at boot. Never wait on `ticks` in `arch/arm64/main.c`: it stops counting and hangs the boot loop.
 - The SD card drops off the Mac for a second or two. Flash with a loop that waits for the card, then mounts and writes in one step.

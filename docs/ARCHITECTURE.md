@@ -109,11 +109,10 @@ Each layer only leans on the ones above it on this page, so it reads top to bott
 | `arch/arm64/glyphs.h` | Flat anti-aliased glyphs drawn from circles, rounded boxes and capsules, 4x4 samples a pixel: the Settings sidebar tiles and the menu bar's speaker. The power symbol is still drawable, but the menu bar dropped it in 13.28.1 (#1215). |
 | `arch/arm64/clock.c` | Gives the Pi a clock from a verified HTTPS Date header, never plain HTTP. |
 | `arch/arm64/tls.c`, `arch/arm64/tls.h`, `arch/arm64/certs/` (Mozilla's list since 6.11.0, `mozilla-roots.pem` from curl's extract, beside the 37 roots picked in 3.0.0 that BearSSL still needs when a chain ends in one Mozilla has retired; 126 anchors, a root in both kept once), `tools/gen/tls-ta.py`, `tools/gen/tls-roots.py` | HTTPS on the Pi. 15.8.0: `tls_ask` keeps one connection open after a reply for 60 s, so the next `sam` question or service call to the same host skips the handshake (Turing's Cloudflare front resumes only from tickets, which BearSSL lacks); a kept connection the server closed is tried once, then a new one. |
-| `arch/arm64/cardkeys.h`, `tools/gen/card-keys.py` | 13.19.0: the dev card keeps its relay token, relay CA and Wi-Fi key in `JT/` on the card, not in the kernel, so a signed release can replace the kernel with `update install`. Two pure parsers check every length. `tools/checks/arm64-cardkeys-check.py`. |
+| `tools/gen/card-keys.py` | 13.19.0: the dev card keeps its Wi-Fi key, Samantha service and Spotify login in `JT/` on the card, not in the kernel, so a signed release can replace the kernel with `update install`. |
 | `arch/arm64/cmd.c` | The one command line on ARM. |
 | `arch/arm64/audio.c`, `arch/arm64/audio.h` | Sound out of the Pi 4's 3.5 mm jack, polled for `beep`, through DMA for an app (M3e). |
 | `arch/arm64/sbc.c`, `arch/arm64/sbc.h` | SBC, the Bluetooth A2DP audio codec, encoder side, in fixed point with no libc. |
-| `arch/arm64/ask.c` (relay discovery), `tools/checks/arm64-relay-discovery-check.py` | The Pi finds the Claude relay by itself (2.46.0). |
 | `arch/arm64/keychain.c`, `tools/checks/arm64-keychain-check.py` | The keychain (6.21.0): an account's secrets sealed on the card in its home folder as `KEYCHAIN.BIN`. |
 | `arch/arm64/ics.c`, `tools/checks/arm64-ics-check.py` | Calendar subscriptions (6.19.0). |
 | `arch/arm64/mail.c`, `tools/checks/arm64-mail-check.py` | Mail over IMAP and TLS (6.18.0), at the Terminal. |
@@ -128,14 +127,12 @@ Each layer only leans on the ones above it on this page, so it reads top to bott
 | `user/libjt/hires.h` | Sharp 2x drawing for ring-3 apps, header-only (3.9.0). |
 | `user/libjt/mascot.h`, `tools/checks/arm64-mascot-empty-check.py` | The mascot in a ring-3 app window, ARM64 build only (3.7.0). |
 | `arch/arm64/ask.c` (sam speed), `arch/arm64/tls.c`, `tools/checks/arm64-samfast-check.py` | `sam` is fast on the board (3.7.6). |
-| `arch/arm64/ask.c` (the bench), `tools/pi-bench.py`, `tools/checks/arm64-bench-check.py` | 13.16.0: `bench` lets the Mac run Terminal commands on the Pi, so a board test needs no second keyboard. |
-| `arch/arm64/ask.c`, `arch/arm64/claude_cfg.sh` | Claude in the ARM Terminal. |
-| `arch/arm64/ask.c` (`direct_post`), `arch/arm64/hear.h` (`hear_direct`, `speak_direct`, `spotify_direct`), `arch/arm64/samdirect.h`, `tools/checks/sam-direct-check.py`, `tools/checks/arm64-sam-direct-check.py`, `tools/checks/arm64-hear-direct-check.py`, `tools/checks/arm64-spotify-direct-check.py` | 15.2.0: Samantha with no Mac. 15.5.0: voice mode hears through the same service (`/api/stt`, Turing 10.4.0) before the relay. 15.6.0: `[[say]]` speaks from its `/api/speak` (8-bit 16 kHz) before the relay's `/api/tts`. 15.7.0: Spotify in Blackcomb through its `/api/spotify/page` (Turing 10.5.0) with the card's `JT/SPOTIFY.TXT`, a rotated token written back. `sam` asks the AI service from the Pi over its own HTTPS: the card's `JT/SAMANTHA.TXT` (`url=`, optional `token=`), else Turing's hosted `turing.jaybulb.com/api/chat`. The Pi sends her system text and the conversation in the chat shape both of Turing's servers take, and reads either reply shape. The relay is only a fallback. |
+| `arch/arm64/ask.c`, `arch/arm64/sam_cfg.sh` | Samantha in the ARM Terminal. `sam_cfg.sh` writes where a build asks for her; no secret goes in. |
+| `arch/arm64/ask.c` (`direct_post`), `arch/arm64/hear.h` (`hear_direct`, `speak_direct`, `spotify_direct`), `arch/arm64/samdirect.h`, `tools/checks/sam-direct-check.py`, `tools/checks/arm64-sam-direct-check.py`, `tools/checks/arm64-spotify-direct-check.py` | 15.2.0: Samantha with no Mac; 16.0.0 deleted the Mac relay. 15.5.0: voice mode hears through the same service (`/api/stt`, Turing 10.4.0). 15.6.0: `[[say]]` speaks from its `/api/speak` (8-bit 16 kHz). 15.7.0: Spotify in Blackcomb through its `/api/spotify/page` (Turing 10.5.0) with the card's `JT/SPOTIFY.TXT`, a rotated token written back. `sam` asks the AI service from the Pi over its own HTTPS: the card's `JT/SAMANTHA.TXT` (`url=`, optional `token=`), else Turing's hosted `turing.jaybulb.com/api/chat`. The Pi sends her system text and the conversation in the chat shape both of Turing's servers take, and reads either reply shape. When nobody answers, the local model does (`llm.c`), if the build has one. |
 | `arch/arm64/main.c` (Console and Terminal) | The Console and two switchable Terminal sessions share one log renderer, each with its own scrollback: the Console (boot log. |
 | `arch/arm64/samlocal.h`, `tools/checks/arm64-weather-check.py` | 15.12.0: the weather, the time, the date and "open X", answered on the Pi. Only a question made wholly of words it knows counts; the rest goes to the service. |
-| `arch/arm64/ask.c` (agent loop), `docs/GUIDE.md` (Samantha's agent loop on the Pi), `tools/checks/arm64-agent-check.py`, `tools/checks/pi-release-notoken-check.sh` | Samantha as an agent on the Pi. |
+| `arch/arm64/ask.c` (agent loop), `docs/GUIDE.md` (Samantha's agent loop on the Pi), `tools/checks/arm64-agent-check.py` | Samantha as an agent on the Pi. |
 | `arch/arm64/llm.c`, `arch/arm64/llm_model.S` | A small language model in the ARM kernel, no network. |
-| `tools/checks/arm64-claude-console-check.py` | Boots the ARM build on QEMU virt with virtio-net, ramfb and a virtio keyboard, runs the real relay on 127.0.0.1 with a stub. |
 | `arch/arm64/main.c` (dock) | The ARM desktop's dock (2.22.0) is the i386 dock: the same tray, shadows, icon artwork and layout from `kernel/gui_paint.c` and `kernel/dock_geom.c`. |
 | `tools/checks/arm64-mouse-check.py` | Boots the ARM build on QEMU virt with ramfb and a USB keyboard and mouse behind a hub, moves the mouse through QMP and checks. |
 | `tools/checks/arm64-focus-check.py` | Boots the ARM build on QEMU virt with a USB keyboard and mouse behind a hub, opens the Terminal and then the Calculator, and types into each after clicking it. |
@@ -175,11 +172,8 @@ Each layer only leans on the ones above it on this page, so it reads top to bott
 | `arch/arm64/eltests.c` | The EL0 self-tests that run at boot, out of `main.c` since 4.25.2 (`user_demo`): a data abort, a jump into kernel text, a clean exit, arena isolation. |
 | `tools/checks/armcore.py` | The Pi core's source for checks that read it: `main.c`, every `MAINSRC` part and `kmain.h` as one text, and which part holds a. |
 | `arch/arm64/xhci.c` (USB audio) | A USB microphone or speaker works through isochronous transfers, one a millisecond. |
-| `tools/claude-relay/stt.py` | Speech to text on the Mac, a small HTTP service beside relay.py (which it never touches): raw 16 kHz mono PCM in with the relay's bearer token. |
-| `tools/claude-relay/yt.py` | 6.9.0: YouTube for Blackcomb on the Mac, beside relay.py and stt.py. |
-| `tools/claude-relay/spotify.py` | 13.3.0: Spotify as a remote, on the Mac beside yt.py (port 8769, same token, TLS on the LAN). |
-| `arch/arm64/ask.c` (`hear_post`) | Speech into Samantha on the Pi: the samples voice mode recorded go raw (16 kHz) to the words service one port above the relay (the same token, and on. |
-| `arch/arm64/ask.c` (voice) | Samantha's voice on the Pi: a `[[say TEXT]]` action prints the caption, posts the text to the relay's `/api/tts` (TLS on the Pi. |
+| `arch/arm64/ask.c` (`hear_post`) | Speech into Samantha on the Pi: the samples voice mode recorded go raw (16 kHz) to the service's `/api/stt`, and the words come back as the question. |
+| `arch/arm64/ask.c` (voice) | Samantha's voice on the Pi: a `[[say TEXT]]` action prints the caption, posts the text to the service's `/api/speak` and plays what comes back. |
 | `arch/arm64/ask.c` (voice mode) | Double-tap Space and hold: `vm_key` watches the taps in the key handler, `vm_poll` confirms the hold 250 ms later from the main. |
 | `arch/arm64/main.c` (the chat view's face) | `con_tui_begin` gives the chat view seven rows of face when the window has fourteen or more: Samantha's portrait from. |
 | `arch/arm64/fptest.c` | Test support for the ARM64 floating point check, linked into the `fpsave`, `fpnosave` and (since M3e) `musictest` builds only, never the real kernel. |
@@ -189,7 +183,7 @@ Each layer only leans on the ones above it on this page, so it reads top to bott
 | `arch/arm64/release_key.h`, `tools/release-key.sh`, `tools/release-sign.sh` | CI-signed updates (13.27.6): the release job signs each `kernel8.img` with CI's own key, so a Pi updates with no step on the Mac. `appsig_os_ok` takes it for the kernel image only; `appsig_ok` (apps) never does. `release-key.sh` makes the key once on the Mac and sets the `JT_RELEASE_KEY` secret; `release-sign.sh` refuses a key the header does not hold. All zero means no CI key yet. |
 | `arch/arm64/store.c`, `tools/store-add.sh`, `store/` | The app store (6.55.0). |
 | `tools/plankapp.sh`, `user/pklibc/`, `store/slide.pk`, `store/code.pk` | Plank programs as apps (6.57.0). |
-| `ask.c`'s `app_build`, `relay.py`'s `build_app` | Samantha writes apps (6.59.0). |
+| `ask.c`'s `app_build` | Samantha writes apps (6.59.0), built on the Pi by plankc (6.94.0). |
 | `user/plankc/` | plankc, the Plank compiler written in Plank: the true bootstrap (8.0; its steps are in docs/ROADMAP.md). `lex.pk` and `parse.pk` give exactly plank.py's tokens and tree (6.60.0, 6.61.0). `gen.pk` writes aarch64 assembly from the tree as a stack machine: every value ends in x0, sp moves 16 bytes at a time, and anything it cannot do stops with "not supported yet". `rt.pk` is the runtime, written in Plank and built only by plankc, with built-ins plank.py lacks (`syscall`, `peek`, `poke`, `peek8`, `poke8`, `global`, `addr`, `as_str`, `as_float`, `as_int`, `bxor`, `shl`, `shr`, `fma`): strings, lists, dicts, printing, floats rounded as printf rounds them, regular expressions, JSON, files, dates and `random`, and a collector (6.70.0: conservative, non-moving mark and sweep; its roots are the stack and the runtime's cells, which holds because generated code never keeps a heap address only in a register across a call). `shake` (6.93.0) then keeps only the functions `main` reaches, by the `pk_` names written in each, so an app carries only the runtime it uses. `enc.pk` (6.71.0) turns that assembly into a JTU1 app image with no clang or linker. `plankc.pk` is the command: `plankc lex| parse FILE.pk`, `plankc asm FILE.pk RT.pk`, or on the Pi `plankc build NAME.PK` (6.95.0: the card's runtime, into. |
 | `tools/signapp.sh` | App signing (6.54.0): `NAME.APP` into `NAME.SIG` with openssl, over the message `appsig.h` defines, with `~/.config/joshuatree/app-signing.pem` unless a key is named. |
 | `tools/bt-fw.sh` | Fetches the Bluetooth patch `BCM4345C0.hcd` and `LICENSE.cypress` into `build/bt-fw/` (gitignored), pinned to one. |
@@ -273,10 +267,8 @@ Each layer only leans on the ones above it on this page, so it reads top to bott
 | `tools/ci-local.sh`, `tools/hooks/pre-push` | Run the fixed-path guard before builds; local CI then runs the release suite with two workers. |
 | `tools/ci-lock.sh` | One suite at a time on this Mac. |
 | `tools/checks/scratch.py` | Gives each QEMU check its own temp directory, removed at exit. `JT_KEEP_TMP=1` keeps it for debugging. |
-| `tools/checks/turing_stub.py` | 15.8.1: a local stand-in for Turing over HTTPS (a throwaway CA, a certificate for 10.0.2.2, the check's own handler), so a check needs neither the internet nor the Mac relay. |
+| `tools/checks/turing_stub.py` | 15.8.1: a local stand-in for Turing over HTTPS (a throwaway CA, a certificate for 10.0.2.2, the check's own handler), so a check needs no internet. |
 | `tools/checks/tmp-paths-check.py`, `tools/checks/tmp-paths-baseline.txt` | Fails when a check hard-codes a fixed `/tmp/jt-*` path or socket. The baseline lists the older offenders and only ever shrinks. |
-| `tools/checks/relay-tts-check.py` | Proves the relay's voice endpoint (2.45.0) against a stub ElevenLabs server on loopback, with no network and no money: the stub's PCM comes back, text over the per-request cap and requests past the per-day cap are refused with no upstream call, the day count survives a relay restart, a new date starts fresh, a failed call gives its characters back, the key never shows in any response, header or log (even when the stub echoes it), a tokenless request is 401 and a key file others can read is refused. |
-| `tools/claude-relay/relay.py`, `tools/checks/claude-relay-check.py` | The relay behind the Claude app (2.14.0), also Samantha's voice (2.45.0): `POST /api/tts` with the same token and TLS rules returns 22050 Hz mono 16-bit PCM from ElevenLabs, with caps and a private key file (`docs/GUIDE.md` (The Claude app)), Python standard library only. It takes `POST /api/claude` with a shared token and runs headless Claude Code (`claude -p`) with read-only tools in the repo, one request at a time, with a hard timeout. It is a command-capable agent behind an HTTP port: it binds loopback unless told `--lan`. The check proves the token, session, argv, timeout, size and logging rules against a stub `claude`. LAN binding requires a TLS certificate and key; loopback HTTP is retained for i386/QEMU. `docs/GUIDE.md` (Encrypted Pi relay) covers the card and certificate setup. API file tools open relative to a pinned directory with no symlink following, check the opened file is regular and refuse replacements without blocking; `relay-api-check.py` covers symlink, FIFO and deletion races. `docs/GUIDE.md` (The Claude app) explains it. |
 | the Design rules section, `tools/checks/design-doc-check.py` | The design system as one page of written rules (2.12.2): what the OS never does, the shared icon shape and light, the fleet-icon rule, type, colour and day and night, window and dock numbers, and the caption timings. The check reads every `NAME = value` in the page and compares it with the file that defines it, so a rule cannot drift from the code; it also scans `art/icons` for text, purple, teal and gradient hue. |
 | `tools/landing-shots.py`, `tools/landing_shots_manifest.py`, `tools/checks/landing-shots-fresh-check.py` | The landing app tiles in `landing/shots/`. The script retakes a tile headlessly (the fleet apps boot with `open=<app>` and no network, so they show their offline samples) and records a hash of the sources that draw it in `landing/shots/sources.json`. The check fails when an app changed and its tile was not retaken. `--clips` (13.20.0) also films each tile through a short scripted use (`PLAY`) into `landing/clips/app-*.mp4`, the still as its poster. |
 | `tools/checks/landing-clip-still-check.py` | The app wall never flashes blank on scroll (13.22.0): each clip's still is its figure's background, a clip loads 600 px early, and it stays invisible until it plays. |
@@ -306,7 +298,6 @@ Each layer only leans on the ones above it on this page, so it reads top to bott
 | `user/windgate.c` | Airwell, guided breathing, as a ring-3 program (2.8). The web app's four presets (Box 4-4-4-4, 4-7-8, Relax, Coherent): a circle that grows on the in-breath, holds, and shrinks on the out-breath, the phase word, the seconds left, a round counter and a session timer. Each frame is painted into a back buffer on the `SYS_BRK` heap and copied over the window in one pass. Time comes from `SYS_TIME` (true wall seconds); the tick counter only places it inside the second and is re-learned at every boundary, because QEMU's runs about twice too fast. Exercise time stops while paused. It writes one serial line per phase start with the exact boundary time, which `tools/checks/ring3windgate-check.py` verifies. Backquote is the deliberate crash `ring3crash-all-check.py` presses. |
 | `user/panes.c` | Panes, a cmux-style terminal multiplexer, as a ring-3 program (2.11.0), beside the Terminal rather than inside it. A sans tab rail on the left (up to nine tabs, named for the last command or folder, an accent dot on a tab that printed while you were elsewhere), each tab holding one or two panes side by side or stacked. Every pane is its own shell: its own 3 KB scrollback, input line, five-entry history and working directory, carved from one 47 KB arena past the image (12 panes in the pool). `cd`, `clear` and the shell commands come from `user/shellcore.h`; `sleep N [text]` is local, the one background timer, which prints when it ends and so lights the dot. Keys: Ctrl+T new tab, Ctrl+W close pane then tab (the last tab resets), Ctrl+1 to 9 and Ctrl+Left/Right switch, Ctrl+D split, Ctrl+E stack, Ctrl+O next pane; clicks on a tab, the New tab row or a pane work too. The kernel hands only this window those chords, as `KEY_CTL_*` (`kernel/app.h`, `key_ctl_code`, in `gui_multiwin_key_nonblock`); the Terminal and every other app keep plain keys. Apps folder, `open=pane`. `tools/checks/panes-check.py` proves it from framebuffer pixels and the `panes: tabs/panes/job done` serial markers. |
 | `user/shellcore.h` | The shell engine the Terminal and Panes share (2.11.0): the echoed prompt line, `cd` against `jt_readdir`, `clear`, and the `SYS_SHELL_RUN` round trip with its `terminal: ran=N` serial line. Header-only and callback-driven (each app owns its scrollback and input), so a fix lands in both. |
-| `user/claude.c` | Claude, a front end for Claude Code, as a ring-3 program (2.14.0). Claude Code itself runs on the relay machine (`tools/claude-relay/relay.py`), because this OS has no TLS and no Node. You type a question, the app posts it with `SYS_HTTP_POST` and `JT_POST_CLAUDE`, and the answer comes back as plain text: a transcript with You and Claude turns, word-wrapped and scrollable, a thinking line while it waits, and a red line saying why when it fails (no relay set, relay down, wrong token, too slow). It keeps the session id the relay hands back, so a conversation carries on; `/new` starts over. It never sees the relay's address or token: Settings owns both and the kernel adds the token. Apps folder, `open=claude`. `tools/checks/ring3claude-check.py` proves it in QEMU against the real relay and a stub `claude`. |
 | `user/books.c` | Books, a plain-text reader as a ring-3 program (2.66), Apps folder and Spotlight, no dock tile. The library lists every `.TXT` in `BOOKS/` (the card's `JT/BOOKS/`), or the Files root when `BOOKS/` is missing. A book is read whole with `SYS_READFILE` into the heap (3 MB cap, refused with a message above it) and paged one wrapped page at a time: Right or Space next, Left back, Esc to the library. Each page turn saves the page to `NAME.POS`, read back on open. `tools/checks/books-check.py` proves the refusal, the page turns and the reopen on a FAT image. `open=books` opens it. |
 | `user/mines.c` | Mines, Minesweeper as a ring-3 program: a 9x9 board with 10 mines. A click or space reveals, f flags, arrows move the cursor, r deals a new board, esc closes. The first board of every run comes from a fixed seed, so `tools/checks/ring3mines-check.py` can replay the same game blind and expect a win. Apps folder, `open=mine`. |
 | `user/solitaire.c` | Solitaire, Klondike draw one, as a ring-3 program (4.23.0). Thirteen piles: stock, waste, four foundations by suit, seven columns. d or space draws and turns the waste over, a pick then a place moves (w, 1 to 7, f), a sends every card it can to the foundations, r deals again, esc closes; a click on a pile is its key. Suits are drawn from discs and rows, not a font. The first deal comes from a fixed seed so `tools/checks/ring3-solitaire-check.py` can replay it. Apps folder, `open=soli`. |
@@ -545,7 +536,6 @@ Full screen since 2.9.0:
 | Hamurapi | `user/hamurabi.c`, `user/hamurabi_sprites.h`, `art/hamurabi/sprites.png` | The 1968 game of Hamurabi, rebuilt with a living city, shown as Hamurapi because the store name was taken (the files. |
 | Airwell | `user/windgate.c`, `kernel/ring3app.c` | Guided breathing: a circle grows on the in-breath, holds, shrinks on the out-breath. |
 | Panes | `user/panes.c`, `user/shellcore.h`, `kernel/ring3app.c` | Terminal tabs and split panes, cmux-style: a tab rail, a shell per pane, an activity dot on a tab that printed in the. |
-| Claude | `user/claude.c`, `tools/claude-relay/relay.py`, `kernel/ring3app.c` | Ask Claude Code a question from inside Joshua Tree. |
 | Mines | `user/mines.c`, `kernel/ring3app.c` | Minesweeper, the 9x9 beginner board. In the Apps folder, opened with `open=mine`. A ring-3 app from the start. |
 | Solitaire | `user/solitaire.c`, `kernel/ring3app.c` | Klondike, draw one. In the Apps folder, opened with `open=soli`. A ring-3 app from the start. |
 | Paddle | `user/paddle.c`, `kernel/ring3app.c` | A bounce game against the computer. In the Apps folder, opened with `open=padd`. A ring-3 app from the start. |
@@ -1321,7 +1311,7 @@ Since 1.9.24 the ring-3 key paths also deliver Home, End, Delete (0xE0 0x47, 0x4
 
 | # | Name | ebx | ecx | edx | Returns |
 |---|---|---|---|---|---|
-| 392 | `http_post` | `struct jt_http_post *` | flags (0, or `JT_POST_WORKER` 1, `JT_POST_BIG` 2, `JT_POST_CLAUDE` 4) | 0 | reply body bytes, -status, or -errno |
+| 392 | `http_post` | `struct jt_http_post *` | flags (0, or `JT_POST_WORKER` 1, `JT_POST_BIG` 2) | 0 | reply body bytes, -status, or -errno |
 
 ```c
 struct jt_http_post {
@@ -1339,8 +1329,6 @@ On HTTP 200 the reply body is copied out, at most `out_len` bytes, and the count
 `ecx` is a flags word; 0 is the behaviour above, so old callers are untouched.
 
 One path is special. A `JT_POST_WORKER` post to exactly `/api/mail/send` (the Mail app's Send) gets an `Authorization: Bearer <token>` header added by the kernel, from the Mail token in Settings (Assistant, `mailtoken=` in `SETTINGS.TXT`).
-
-`JT_POST_CLAUDE` (4, 2.14.0) is the Claude app's selector.
 
 #### audio (1.9.26)
 
@@ -1503,17 +1491,6 @@ The login screen engages once at least one account exists in `USERS.TXT`. With n
 - The i386 build and the live v86 demo on `landing/index.html` boot straight to the desktop, deliberately: anonymous visitors cannot create an account first.
 - More accounts are added in the desktop (Settings' "Add user" row).
 
-### The Claude relay (2.14.0)
-
-The Claude app is the first thing here with a remote caller. The relay (`tools/claude-relay/relay.py`) runs Claude Code on the host for anyone who presents its token.
-
-- The token is a shared secret kept in plain text in `SETTINGS.TXT`, like the Mail token.
-- The kernel adds it to the request. It is never handed to ring 3.
-- The relay listens on loopback by default. A LAN relay now requires TLS (see the Encrypted Pi relay section of GUIDE.md).
-- Claude's tools are read-only and scoped to the relay's working directory. So the worst case for a stolen token is reading that directory and spending the owner's plan.
-
-The Claude app section of GUIDE.md has the full list.
-
 ### The 10.0 audit (2026-11-02)
 
 10.0 is gated on an audit against this model: what is new since the 2026-10-08 network review, read against what an account, the card and the network may and may not be trusted with. Every surface below takes input from outside the kernel.
@@ -1521,7 +1498,7 @@ The Claude app section of GUIDE.md has the full list.
 - **Self-update (9.3.0, `update.c`).** The image and its signature come over HTTPS from GitHub (host name and chain checked as for any page), and nothing touches the card until `appsig_os_ok` passes (the app key's signature, or since 13.27.6 CI's release key's, which no app check takes).
 - **Languages (9.2.0).** `utf8_next` stops at the first byte that is not a continuation, so it never reads past a string's end.
 - **USB touch (9.0.0, `hid_layout`).** A report descriptor is the device's to write.
-- **The screen reader (9.1.0).** It speaks the dock's names through the relay's `/api/tts`, with the same token and escaping as Samantha's own answers.
+- **The screen reader (9.1.0).** It speaks the dock's names through the service's `/api/speak`, with the same escaping as Samantha's own answers.
 - **Swap (8.12.0).** App memory that is paged out sits in plain text in `JT/SWAP.BIN` until the next boot recreates the file as zeros.
 - **Pipes, sockets, spawn, threads (8.1.0 to 8.6.0).** These were reviewed when built.
 
@@ -1540,8 +1517,6 @@ What it covered:
 - the text browser (`arch/arm64/browser.c`)
 - HTTPS (`arch/arm64/tls.c`, the roots in `arch/arm64/certs/`, `tools/gen/tls-ta.py`, `tools/gen/tls-roots.py`)
 - the DNS path (`drivers/net.c`, `drivers/http.c`)
-- the relay client (`arch/arm64/ask.c`, `claude_cfg.sh`)
-- the relay (`tools/claude-relay/relay.py`)
 
 Condensed 2026-10-12. The line numbers and per-finding write-ups are in git history. The status below says which findings have since moved.
 
@@ -1577,20 +1552,17 @@ Condensed 2026-10-12. The line numbers and per-finding write-ups are in git hist
   - The request buffer is sized from `URL_MAX`.
   - Redirects stop after three hops (`arm64-browser-check.py` proves a self-loop stops).
   - The HTML walker stays inside its input. `put` refuses to write past `TEXT_MAX`.
-- The relay token is never printed.
-  - It is one static buffer and one Authorization header, zeroed after the request.
-  - Browser requests carry no token, cookie or session id. A browsed page is never sent to Claude.
-  - The relay compares the token in constant time and does not log prompts or replies.
+- The card's service token (`JT/SAMANTHA.TXT`) is never printed.
+  - It goes in one Authorization header, zeroed after the request.
+  - Browser requests never carry it.
 - The Wi-Fi passphrase never reaches the kernel. `wifi_cfg.sh` derives the PMK on the Mac. Only the PMK is embedded, and only when `JT_WIFI_DEV=1`.
 
 ### Findings, most severe first, with status
 
-1. **High: the relay token was embedded in every Pi build made on the dev Mac.**
-   - `claude_cfg.sh` read `~/.claude-relay-token` whenever it existed. Only the Wi-Fi key was gated.
-   - Fixed: only `JT_WIFI_DEV=1` or an explicitly supplied token file embeds a token.
-   - Check idea: build with the flag unset and fail if the token bytes appear in `kernel8.img`.
+1. **High: the Mac relay's token was embedded in every Pi build made on the dev Mac.**
+   - Closed in 16.0.0: the relay and its token are gone, and no build holds a service secret.
 2. **High: the token crossed the Wi-Fi in clear text** over plain TCP with `--lan`.
-   - Fixed 2026-10-09: Pi relay requests use verified HTTPS with no fallback. A LAN relay needs a certificate and key.
+   - Closed in 16.0.0 with the relay. Every service request is verified HTTPS.
 3. **High: the certificate clock came from an unauthenticated HTTP Date header.**
    - Reduced, not closed. The clock now takes only a verified HTTPS Date. It refuses dates before the build or a previously accepted time.
    - But the first handshake still validates at build time. So a certificate valid at build and expired now can pass that bootstrap check.
@@ -1624,8 +1596,7 @@ Condensed 2026-10-12. The line numbers and per-finding write-ups are in git hist
 | | Dev card (`tools/flash-pi.sh`) | Release card |
 |---|---|---|
 | Wi-Fi SSID and PMK | Embedded, from `~/.config/joshuatree/wifi.conf` | Absent: the Pi only scans |
-| Relay host, port, token | Embedded, from `~/.claude-relay-token` | Absent |
-| Trust anchors | The seven roots, plus any `TLS_TA=` extra (the relay CA) | The seven roots |
+| Trust anchors | The seven roots, plus any `TLS_TA=` extra (a check's throwaway CA) | The seven roots |
 
 ### What was not verified
 
@@ -1633,13 +1604,6 @@ Condensed 2026-10-12. The line numbers and per-finding write-ups are in git hist
 - BearSSL's minimal X.509 engine is known not to enforce name constraints in intermediate certificates. This is untested, and the roots are all public CAs.
 - `drivers/net.c`'s TCP (one connection, no retransmission) and the WPA2 handshake were not reviewed.
 - Whether `www.google.com` keeps answering plain `HEAD /` with a Date header.
-- The relay's tool sandbox (`~/pi-files`, read only) was read in its header comment only.
-
-### Relay follow-up, 2026-10-09
-
-The API relay's shared-folder reader had a high-severity check/open race. A local process with write access to `~/pi-files` could replace an approved file with a symlink and make the model read outside the folder.
-
-The reader now pins the folder, opens with `O_NOFOLLOW` and checks the opened descriptor.
 
 </details>
 
@@ -1705,7 +1669,7 @@ What keeps going wrong when agents work this repo, and the rule that stops it.
 
 Standing answers, so nobody has to ask again. Locked 2026-10-06 night by Joshua. Change one by editing it here, with the date.
 
-1. **Who can push.** The Claude relay needs a token and listens on the local network only. Claude opens pull requests and never merges. CI merges on green, like everything else.
+1. **Who can push.** Claude opens pull requests and never merges. CI merges on green, like everything else.
 2. **Power cuts.** Keep a spare card with the last good build. A fallback kernel boots the old build if a new one fails. A journaling filesystem comes later.
 3. **Who owns what.** The OS stays free forever, under Apache 2.0. The hardware designs are CC BY-NC-SA. The Wi-Fi firmware is not ours: it downloads at flash time and never enters the repo.
 4. **When 3.0 is done.** The desktop boots on a real Raspberry Pi 4, you can type and click on it, mouse included, and one app from the shared `user/` tree runs on the Pi in user mode (Joshua, 2026-10-11: "Focus on user mode by v3").

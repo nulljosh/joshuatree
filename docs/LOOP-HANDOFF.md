@@ -14,21 +14,9 @@ Board night, 2026-12-06. Passed: hosted Samantha by voice (0.3 to 1.6 s, no Mac)
 
 Issues: 88 folded to about 20, one checklist issue per roadmap area plus the version-plan issues. PR 1272 (dial a lost mouse once a minute forever) was closed unmerged: review found it holds Wi-Fi every minute and stalls Wi-Fi rejoin and calendar sync.
 
-## 16.0.0 in progress (branch `v16/no-relay`, worktree `../jt-v16`, local commits only)
+## 16.0.0 (branch `v16/no-relay`)
 
-Done and building clean: the bench, Mac backup and restore, YouTube and the in-page video player, the relay transport,
-token, `/model` and `/effort` out of `arch/arm64/ask.c` (1251 lines); Spotify, voice and hearing on the service only;
-[[app]] builds with plankc on the card or says it cannot; tls.c has no private anchor; `cardkeys.h` gone; card-keys.py
-writes Wi-Fi, Samantha and Spotify only; `tools/spotify-login.py` replaces `spotify.py --login`.
-
-Left, in order: `claude_cfg.sh` down to SAM_HOSTED_HOST/PORT (and the Makefile, .gitignore, flash-pi.sh lines);
-`kernel/` (settings.c, settings_ui.c, syscall.c, kernel.c, kmain.c) and `user/claude.c`; delete `tools/claude-relay/`,
-`tools/pi-bench.py` and the relay-only checks (backup, bench, cardkeys, claude-console, relay-discovery, youtube,
-claude-relay, relay-api, relay-tts, ring3claude, spotify, stt, yt-fit, token-gate, pi-release-notoken) with their
-ci-suite lines; move arm64-voice, arm64-voicemode, pi-actions, arm64-samfast and arm64-spotify onto a stub service
-(the way arm64-sam-direct builds with SAM_HOSTED_HOST and TLS_TA) and cut the relay halves of sam-direct and
-hear-direct; docs (ARCHITECTURE, ROADMAP, TESTING, book, CLAUDE.md); VERSION 16.0.0; refilm Samantha. Push once,
-auto-merge off until Joshua's step 49 passes.
+The code is done. The relay, its tools and 18 checks are deleted, and the rest run against `tools/checks/turing_stub.py`. On the PC the Claude app, its Settings rows and `JT_POST_CLAUDE` are gone; Chess took slot 29, so slots 30 to 36 kept their numbers and Apps, Trash and Settings are 37, 38 and 39. Turing 10.6.0 is live and covers code, pages, files and apps. The pull request has auto-merge off until TESTING.md step 49 passes on the board.
 
 ## Next, in order
 
@@ -40,7 +28,7 @@ auto-merge off until Joshua's step 49 passes.
 6. Once the book is live, send Joshua https://joshuatree.jaybulb.com/book/.
 7. Windows: app windows slide their pixels when dragged, and can go under the dock.
 8. Wi-Fi after a warm restart. The mouse too, if it goes again: `bt status` says whether the reconnect run gave up. Do not dial forever (PR 1272).
-9. 16.0.0: the Pi can already write code, build apps, read a page and list files (`[[save]]`, `[[app]]`, `[[browse]]`, `[[list]]`, `[[read]]`); hosted Samantha never used them. The fix is in the Turing repo, and 16 needs it live first. Then merge `v16/no-relay` forward, the i386 half (the Claude app at slot 29 and its 41 indexes, relay rows in settings, `JT_POST_CLAUDE`, the relay-only checks and their ci-suite lines), step 49 on the board, refilm Samantha, VERSION 16.0.0, push once with auto-merge off.
+9. 16.0.0: step 49 on the board, then merge its pull request.
 10. 17: UEFI cores are 15.12.1. Left: the PC cores take work behind a lock, and `smp test` on all three ports.
 11. Board-night queue (TESTING.md 51 to 53): two LE devices at once, Blackcomb scroll lag, Wi-Fi frames over 2048 bytes.
 

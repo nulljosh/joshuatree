@@ -4,7 +4,7 @@ What to try on the real Pi, most important first. Flash the card first (`tools/f
 
 Done on the board, 2026-11-01 and 11-02 (8.0 to 8.9): the flat boot, mouse pairing from Settings, Notes kept through a restart, `cores` says 4 of 4, the blue wallpaper. A pink speckle was a loose HDMI plug. The crackle on restart is the Pi's own boot stage.
 
-Everything here runs on the Pi by itself (Joshua, 2026-11-30: nothing may need the Mac). The `bench` remote and every other relay feature are being moved onto the Pi and then deleted; for the GPU, `gpu test` (step 47) is the whole check.
+Everything here runs on the Pi by itself (Joshua, 2026-11-30: nothing may need the Mac). For the GPU, `gpu test` (step 47) is the whole check.
 
 **Today, 2026-12-06: steps 49 to 53, in that order.** Step 49 is the 16.0.0 gate.
 
@@ -58,7 +58,7 @@ Everything here runs on the Pi by itself (Joshua, 2026-11-30: nothing may need t
 47. **The GPU draws the screen (13.29.0).** `gpu test` on the Pi runs steps 30 and 47 by itself and prints PASS or FAIL for each, then `6 of 6 passed`; send the lines if not. Then by eye: `gpu`, then `gpu present on`. Drag a window, open apps, scroll Blackcomb for a minute: nothing smears or stays stale. `gpu present` counts the frames and says if any fell back to the CPU (send that line). `gpu present off` goes back. With `gpu bench`'s lines this decides 14.0.
 48. **Bluetooth only, the saver still comes (15.1.2).** No USB keyboard or mouse: only the Bluetooth ones. Screen saver after 1 minute, then leave it, even once the mouse naps. The screen dims, the clock shows, and a key or a click brings it back. On a card from before 15.1 the desktop starts on Dunes, not the park. `gpu test` leaves every window whole. `temp` ends `cpu 1500 MHz` or more, not 600, and Paddle and Blackcomb's scroll keep up (5 December 2026: GPU 6 of 6 and the saver with a USB keyboard passed on the board).
 
-49. **Samantha with the Mac off (16.0.0 gate).** Mac shut down or asleep. `sam why is the sky blue`, then `sam what is 17% of 240`, then `sam open notes`. She answers the first two, Notes opens, and the UART says `samantha: asking`, never the relay. Then voice: `sam`, tap Space, press it again and hold, ask a question, let go: she answers aloud. The other half of the gate is ROADMAP, Next 2: what the hosted service cannot answer yet.
+49. **Samantha with the Mac off (16.0.0 gate).** Mac shut down or asleep. `sam why is the sky blue`, then `sam what is 17% of 240`, then `sam open notes`. She answers the first two, Notes opens, and the UART says `samantha: asking`. Then voice: `sam`, tap Space, press it again and hold, ask a question, let go: she answers aloud.
 50. **Every core (15.9).** Terminal: `cores` lists cores 0 to 3, each up, with a count. Run it again a minute later: every count grew.
 51. **Two Bluetooth mice at once.** Pair the first mouse in Settings, Bluetooth, then the second. Both move the one pointer, and both still work after a restart. Board-night list: two LE devices at once.
 52. **Blackcomb scrolling.** Open a long page (`en.wikipedia.org/wiki/Raspberry_Pi`) and scroll top to bottom with the wheel and with the keys. Say if it lags or tears.
