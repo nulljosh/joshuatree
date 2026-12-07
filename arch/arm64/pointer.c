@@ -20,9 +20,32 @@ void cur_hide(void) {
     cur_on = 0;
 }
 int cur_frozen;   /* 4.3.0: win_set is putting several windows back: the arrow waits for the end, or its saved pixels go stale */
+/* 15.12.0: over a window's edge the arrow is a double one, dark with a white rim, centred on the pointer. u runs along it and
+   v across, in half pixels; g fattens the shape for the rim. */
+static int rs_ink(int u, int v, int s, int g) {
+    if (u < 0) u = -u;
+    if (v < 0) v = -v;
+    return (v <= s + g && u <= 8 * s) || (u >= 5 * s - g && u + v <= 10 * s + g + g / 2);
+}
+static void rs_draw(int x, int y, int e) {
+    int s = (int)window_scale();
+    for (int j = 0; j < 13 * s; j++) for (int i = 0; i < 13 * s; i++) {
+        int a = 2 * i + 1 - 13 * s, b = 2 * j + 1 - 13 * s, u = a, v = b;
+        if (e == 4) { u = b; v = a; }                                                        /* the bottom: up and down */
+        else if (e & 4) { u = (e & 2 ? a + b : a - b) * 181 / 256; v = (e & 2 ? a - b : a + b) * 181 / 256; }   /* a corner */
+        if (rs_ink(u, v, s, 0)) window_pixel_phys(x * s + i, y * s + j, 0x001C1C1E);
+        else if (rs_ink(u, v, s, 2 * s)) window_pixel_phys(x * s + i, y * s + j, 0x00FFFFFF);
+    }
+}
 void cur_show(void) {
     if (cur_on || !cur_wanted || !fb || cur_frozen) return;
-    int s = (int)window_scale(), x = (int)mouse_x / s, y = (int)mouse_y / s;
+    int s = (int)window_scale(), x = (int)mouse_x / s, y = (int)mouse_y / s, e = win_edge();
+    if (e) {
+        x = x < 6 ? 0 : x - 6; y = y < 6 ? 0 : y - 6;
+        gui_cursor_save(x, y); rs_draw(x, y, e); cur_flush(x, y);
+        cur_on = 1;
+        return;
+    }
     gui_cursor_save(x, y);
     gui_draw_cursor(x, y);
     cur_flush(x, y);
@@ -59,15 +82,6 @@ void calc_raise(void);
 void app_raise(void);
 int calc_lx, calc_ly, calc_lw, calc_lh;   /* its frame on the logical grid, set in fb_init */
 void wall_fill(int x, int y, int w, int h);
-void tribute_paint(void) {   /* the line over the dock, drawn on the flat wallpaper at boot and again after a window leaves near it */
-    int W = (int)fb_w, H = (int)fb_h, band_y = gui_dock_band_top() * (int)window_scale();
-    const char *thanks = TRIBUTE_LINE;   /* kmain.h; Picasso since 8.9 (Joshua's ask), the apple went with Jobs */
-    int ar = sc(6), tw = text_width(2, thanks, sc(110)), tx = (W - tw) / 2, ty = band_y - sc(4);
-    {   int bx = tx - 4, by = ty - sc(4) + ar - 7 * ar / 2 - 2;   /* the line's whole box back to flat wallpaper first: a repaint over half of it would blend the edges twice */
-        wall_fill(bx, by, tw + 8, band_y + sc(6) - by);   /* down past the descenders: the line's own pixels, nothing of the hover band's label capsule above the tiles */
-    }
-    text_draw(2, thanks, tx, ty, sc(110), fb_color(0x00f0f4f8), fb, fb_pitch, W, H);
-}
 void wall_fill(int x, int y, int w, int h) {   /* physical px: the wallpaper there (wall.c works out any pixel), so a window can leave from anywhere */
     if (w <= 0) return;
     for (int j = 0; j < h; j++) wall_span(fb + (unsigned)(y + j) * fb_pitch + (unsigned)x, x, y + j, w, (int)fb_w, (int)fb_h, fb_swap);
@@ -102,7 +116,6 @@ void wall_vacate(int lx, int ly, int lw, int lh, int ring_only) {
         if (x1 > fx + fw) wall_fill(fx + fw, fy, x1 - fx - fw, fh);
     }
     fb_flush(x0, y0, x1 - x0, y1 - y0);
-    if (text_ok && y1 > (gui_dock_band_top() - 40) * s) { tribute_paint(); fb_flush(0, (gui_dock_band_top() - 40) * s, (int)fb_w, 40 * s); }   /* the ring may have cut into the line over the dock */
 }
 void console_close(void) {
     if (!con_live || !fb) return;
@@ -221,7 +234,7 @@ void calc_paint(void) {
     gui_text(*in ? in : "Type or click a sum", x0 + 6, y0 + 3, *in ? 0x001C1C1E : 0x0075726E);
     gui_text(f & 1 ? (f & 2 ? "DEG" : "RAD") : "", x0 + w0 - 34, y0 + 3, 0x0075726E);
     if (f & 4) gui_text("M", x0 + w0 - 50, y0 + 3, ui_accent);
-    if (*out) gui_icon_text(out, x0 + w0 - 8 - gui_icon_text_w(out, 1, s), y0 + 20, 1, s, *out == 'E' ? 0x00b5502c : 0x001C1C1E);
+    if (*out) gui_icon_text(out, x0 + w0 - 8 - gui_icon_text_w(out, 1, s), y0 + 20, 1, s, *out == 'E' ? 0x000062cc : 0x001C1C1E);
     int cols, n = calc_keys(&cols);
     for (int i = 0; i < n; i++) {
         const char *k = calc_key(i);

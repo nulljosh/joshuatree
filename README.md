@@ -3,11 +3,11 @@
 <p align="center">An operating system written from the boot code up: its own kernel, desktop and 38 apps, with no libc.<br>It runs on a Raspberry Pi 4, a 64-bit PC or in your browser. Free and open source.</p>
 
 <p align="center">
-  <img src="docs/brand/readme-desktop.png" width="100%" alt="The Joshua Tree desktop on a Raspberry Pi, on its park painting">
+  <img src="docs/brand/readme-desktop.png" width="100%" alt="The Joshua Tree desktop on a Raspberry Pi, on its Dunes wallpaper">
 </p>
 
 <p align="center">
-  <a href="https://github.com/nulljosh/joshuatree/releases"><img src="https://img.shields.io/github/v/release/nulljosh/joshuatree?label=version&color=b5502c" alt="version"></a>
+  <a href="https://github.com/nulljosh/joshuatree/releases"><img src="https://img.shields.io/github/v/release/nulljosh/joshuatree?label=version&color=0062cc" alt="version"></a>
   <a href="https://github.com/nulljosh/joshuatree/actions/workflows/check.yml"><img src="https://img.shields.io/github/actions/workflow/status/nulljosh/joshuatree/check.yml?branch=main&label=checks" alt="checks"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache_2.0-261a13" alt="license"></a>
 </p>
@@ -28,7 +28,7 @@
 
 ## Docs
 
-<img src="docs/architecture.svg" width="100%" alt="Joshua Tree at a glance: where it runs, the layers, and Samantha">
+<img src="docs/architecture.svg" width="560" alt="Joshua Tree at a glance: where it runs, the layers, and Samantha">
 
 [Guide](docs/GUIDE.md) · [Architecture](docs/ARCHITECTURE.md) · [Roadmap](docs/ROADMAP.md) · [Testing](docs/TESTING.md)
 

@@ -1,6 +1,6 @@
 # Joshua Tree
 
-A from-scratch OS: an i386 kernel plus an ARM64 build for the Raspberry Pi 4. No libc. Needs clang, ld.lld and qemu. "Joshua Tree" is the name; "Leopard Gecko" is dropped, and it is not to be confused with gato, a separate macOS voice app.
+A from-scratch OS: an i386 kernel, an ARM64 build for the Raspberry Pi 4 and an x86-64 build on UEFI. No libc. Needs clang, ld.lld and qemu. "Joshua Tree" is the name; "Leopard Gecko" is dropped, and it is not to be confused with gato, a separate macOS voice app.
 
 Docs: `docs/GUIDE.md` (use, Pi, hardware), `docs/ARCHITECTURE.md` (design, syscalls, tests), `docs/ROADMAP.md` (plan), `docs/TESTING.md` (board list), `docs/LOOP-HANDOFF.md` (loop state). Add to these. No new .md files.
 ## Build and test
@@ -29,21 +29,22 @@ Docs: `docs/GUIDE.md` (use, Pi, hardware), `docs/ARCHITECTURE.md` (design, sysca
 - Do not renumber or delete shipped tags. Release notes say what shipped, the root cause and how it was checked.
 - Before a MINOR: rerun the full suite, review any security edge the code touches, take one screenshot.
 ## Theme
-- Pi wallpaper: the park picture (`arch/arm64/park_wall.h`). QEMU starts on flat blue `#3B6EA5`. Settings offers Blue, Terracotta, Clay, Ink and Park. Brand accent: terracotta `#b5502c`. UI face: Tree Sans.
+- Pi wallpaper: Dunes, glass ridges at dusk in the macOS manner, HD: 1920 x 1080 full colour from a JPEG (`arch/arm64/dunes_wall.h`, 15.1.0). QEMU starts on flat blue `#3B6EA5`. Settings offers Blue, Terracotta, Clay, Ink, Park, Studio and Dunes. Dock icons: macOS 26-style glass tiles (`art/icons/*.png`, 15.1.0). Brand accent: blue `#0062cc` (dark `#4da3ff`; the Pi's Blue `#007AFF` deepened for AA, 15.1.2). No reds in brand or landing. UI face: Tree Sans.
 - Mark: a painted Joshua tree (`docs/brand/tree.png`), a flat traced glyph at 32 px and under, every copy from `tools/gen/gen_brand_art.py`. Boot splashes and menu bars show the glyph in one ink (`tools/gen/gen_boot_mark.py`).
-- Landing: paper `#f4f3ec`, bark ink `#261a13`, one terracotta accent, rounded cards. No teal, purple or gradients. Dark mode `#15110e`.
+- Landing: paper `#f4f3ec`, bark ink `#261a13`, one blue accent, rounded cards. No teal, purple or gradients. Dark mode `#15110e`.
 - More in `docs/ARCHITECTURE.md` (Design rules).
 ## ARM64 and the Pi
 Read this section before touching `arch/arm64/`.
 - `arch/arm64/` is a separate build. `make -C arch/arm64 run` boots it; `tools/checks/arm64-m0-check.py` proves it. The i386 Makefile stays untouched.
 - Flash with `tools/flash-pi.sh`. Only the dev card carries the Wi-Fi key and relay token. Keys live in `~/.config/joshuatree/` and `~/.claude-relay-token`. Never print or commit one.
-- The relay (`tools/claude-relay/relay.py`) answers `sam QUESTION`. Run it with `--turing`. `--api-key-file` spends Claude Platform credit and starts only with `--allow-api-spend`.
-- Samantha's `[[note TEXT]]` and `[[led blink]]` actions run in `arch/arm64/ask.c`. A new action goes in the relay, `ask.c` and `tools/checks/pi-actions-check.py`.
+- `sam QUESTION` asks Turing's hosted Samantha (`turing.jaybulb.com/api/chat`) over the Pi's own HTTPS, no Mac (15.2.0). The Mac relay (`tools/claude-relay/`) is on its way out for 16: never build on it.
+- Samantha's actions (`[[note]]`, `[[led blink]]`, `[[open]]`, `[[calc]]`, `[[browse]]` and more) run in `arch/arm64/ask.c`; Turing's `piAction` emits them. A new action goes in Turing, `ask.c` and `tools/checks/pi-actions-check.py`.
 - The green light is GPIO 42, never driven at boot. Never wait on `ticks` in `arch/arm64/main.c`: it stops counting and hangs the boot loop.
 - The SD card drops off the Mac for a second or two. Flash with a loop that waits for the card, then mounts and writes in one step.
 - New arm64 checks must be wired into `tools/checks/ci-suite.sh`.
 ## Loop
-- Where the loop stands and its restart prompt: `docs/LOOP-HANDOFF.md`. Resume state: the Loop handoff section of `docs/ROADMAP.md`. What keeps going wrong: the Lessons section of `docs/ARCHITECTURE.md`.
-- PRs open as drafts (`gh pr create --draft`). Run targeted checks, `gh pr ready` before the first push, then merge on green CI, one PR at a time (the repo requires up-to-date branches).
+- Where the loop stands and its restart prompt: `docs/LOOP-HANDOFF.md`. What keeps going wrong: the Lessons section of `docs/ARCHITECTURE.md`.
+- Run targeted checks, open the PR, then `gh pr merge N --auto --squash`: GitHub merges it on green. One PR at a time (the repo requires up-to-date branches). Fold several versions into one PR to save CI cycles.
+- A check that builds with new `MAINFLAGS` runs `make clean` first: make does not see a flag change, so it would test a stale kernel.
 - On a conflict in a generated file (`VERSION`, `landing/index.html`, `landing/version.txt`, generated blocks in `docs/ARCHITECTURE.md`), take main's side, then regenerate.
 - Never resolve a Makefile conflict by taking one side blindly. Never push conflict markers.

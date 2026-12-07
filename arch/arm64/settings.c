@@ -19,15 +19,17 @@ int home_in(const char *dir, int make);
 int home_save(const char *name, const void *data, unsigned len);
 
 #define SET_FILE "SETTINGS.TXT"
-#define SET_WALLS 5
+#define SET_WALLS 7
 #define SET_DOCK_MIN 5
 #define SET_DOCK_MAX 25
-#define WALL_PARK 0x01000000u          /* wall.c's: the picture, not a colour */
+#define WALL_PARK 0x01000000u          /* wall.c's: a picture, not a colour */
+#define WALL_STUDIO 0x02000000u        /* 15.1.0: Studio, our Nimbus in silver */
+#define WALL_DUNES 0x03000000u         /* 15.1.0: Dunes, glass ridges at dusk, the default */
 static const struct { const char *name; unsigned rgb; } walls[SET_WALLS] = {
     { "Blue", 0x003B6EA5u }, { "Terracotta", 0x00B5502Cu }, { "Clay", 0x00923F20u }, { "Ink", 0x00141311u },
-    { "Park", WALL_PARK } };   /* 8.9.0: the picture, Joshua Tree at dusk */
+    { "Park", WALL_PARK }, { "Studio", WALL_STUDIO }, { "Dunes", WALL_DUNES } };   /* 8.9.0: the park at dusk; 15.1.0: Studio and Dunes, after it so saved indices keep */
 #if defined(PI_BUILD) || defined(PARK_WALL)   /* 13.22.0: the landing clips film on the park, see wall.c */
-#define WALL_DEFAULT 4                /* 8.9.0: the park picture on the Pi */
+#define WALL_DEFAULT 6                /* 15.1.0: Dunes on the Pi (8.9.0 to 15.0: the park; both it and Studio still in the list) */
 #else
 #define WALL_DEFAULT 0                /* the flat blue on QEMU, which the checks read */
 #endif
@@ -36,6 +38,20 @@ static int saved_state;               /* 0 not yet saved, 1 on the card, 2 only 
 static int card_wall = WALL_DEFAULT;  /* JT/SETTINGS.TXT's wallpaper: the login screen's, and anyone's with no ~/WALL.TXT */
 #define WALL_FILE "WALL.TXT"          /* 6.0, Yours: each person's wallpaper, `wall=N`, in their own home folder */
 
+/* 15.1.2: every save before 15.1 wrote the wallpaper down, so a card from then holds the Pi's old default, the park (4),
+   as if it were chosen, and Dunes never showed. A file with no look= line gives that 4 up for the default once; each save
+   now writes look=1, so a park picked from here on sticks. ponytail: a park picked on purpose before 15.1 goes once too. */
+#define WALL_OLD_DEFAULT 4
+#if defined(PI_BUILD) || defined(PARK_WALL)   /* 15.3.1: only there was the park ever the default; QEMU's park was always chosen */
+#define PARK_WAS_DEFAULT 1
+#else
+#define PARK_WAS_DEFAULT 0
+#endif
+static int key_is(const char *t, unsigned len, const char *key);
+static int pre_look(const char *t, int n) {   /* 1 when no line of t starts look= */
+    for (int i = 0; i + 5 <= n; i++) if ((!i || t[i - 1] == '\n') && key_is(t + i, 5, "look=")) return 0;
+    return 1;
+}
 const char *settings_version(void) {
 #ifdef JT_VERSION
     return JT_VERSION;
@@ -45,7 +61,7 @@ const char *settings_version(void) {
 }
 int settings_wall(void) { return wall_pick; }
 const char *settings_wall_name(int i) { return i >= 0 && i < SET_WALLS ? walls[i].name : ""; }
-unsigned settings_wall_rgb(int i) { unsigned c = i >= 0 && i < SET_WALLS ? walls[i].rgb : walls[0].rgb; return c == WALL_PARK ? 0x00EC9E76u : c; }   /* the picture's swatch: its horizon */
+unsigned settings_wall_rgb(int i) { unsigned c = i >= 0 && i < SET_WALLS ? walls[i].rgb : walls[0].rgb; return c == WALL_PARK ? 0x00EC9E76u : c == WALL_STUDIO ? 0x00D6D7DBu : c == WALL_DUNES ? 0x003F6AA8u : c; }   /* a picture's swatch: the park's horizon, Studio's silver */
 int settings_walls(void) { return SET_WALLS; }
 void settings_set_wall(int i) { wall_pick = ((i % SET_WALLS) + SET_WALLS) % SET_WALLS; wall_set(walls[wall_pick].rgb); }
 #ifndef DOCK_ZOOM
@@ -76,18 +92,14 @@ const char *settings_sleep_name(int i) { return i >= 0 && i < SET_SLEEPS ? sleep
 void settings_set_sleep(int i) { sleep_pick = i < 0 ? 0 : i >= SET_SLEEPS ? SET_SLEEPS - 1 : i; }
 unsigned settings_sleep_cs(void) { return sleeps[sleep_pick].cs; }
 /* 13.21.0, Accent (Display): the colour of selections, buttons and carets, the kernel's and every app's (JT_SYS_ACCENT
-   hands it to ring 3). macOS's own accent choices. Blue on the Pi (Joshua: "default blue, not red orange"); QEMU builds keep
-   terracotta, as they keep the flat wallpaper, so the checks that read accent pixels read one colour. Saved as accent=. */
+   hands it to ring 3). macOS's own accent choices. Blue is the house accent, #0062cc (docs/ARCHITECTURE.md ACCENT), on the
+   Pi and on QEMU alike (Joshua: "no more reds, only blues"). Terracotta stays here as a choice only. Saved as accent=. */
 #define SET_ACCENTS 6
-static const struct { const char *name; unsigned rgb; } accents[SET_ACCENTS] = { { "Blue", 0x00007AFFu }, { "Purple", 0x00AF52DEu },
+static const struct { const char *name; unsigned rgb; } accents[SET_ACCENTS] = { { "Blue", 0x000062CCu }, { "Purple", 0x00AF52DEu },
     { "Terracotta", 0x00B5502Cu }, { "Orange", 0x00FF9500u }, { "Green", 0x0034C759u }, { "Graphite", 0x008E8E93u } };
-#ifdef PI_BUILD
 #define ACCENT_DEFAULT 0
-#else
-#define ACCENT_DEFAULT 2
-#endif
 static int accent_pick = ACCENT_DEFAULT;
-unsigned ui_accent = ACCENT_DEFAULT ? 0x00B5502Cu : 0x00007AFFu;
+unsigned ui_accent = 0x000062CCu;
 int settings_accent(void) { return accent_pick; }
 const char *settings_accent_name(int i) { return i >= 0 && i < SET_ACCENTS ? accents[i].name : ""; }
 void settings_set_accent(int i) { accent_pick = ((i % SET_ACCENTS) + SET_ACCENTS) % SET_ACCENTS; ui_accent = accents[accent_pick].rgb; }
@@ -140,13 +152,14 @@ void settings_save(void) {
     char buf[80];
     int mine = 0;
     if (home_active()) {                                      /* 6.0: the wallpaper is yours, saved in your home with no admin needed */
-        char w[8] = "wall=0\n"; w[5] = (char)('0' + wall_pick);
-        mine = sd_ready() && home_save(WALL_FILE, w, 7) == 1;
+        char w[] = "wall=0\nlook=1\n"; w[5] = (char)('0' + wall_pick);
+        mine = sd_ready() && home_save(WALL_FILE, w, 14) == 1;
     }
     unsigned n = settings_format(buf, audio_volume(), wall_pick, dock_scale_pct, dock_mag, glass_pick);
     buf[n++] = 's'; buf[n++] = 'l'; buf[n++] = 'e'; buf[n++] = 'e'; buf[n++] = 'p'; buf[n++] = '='; buf[n++] = (char)('0' + sleep_pick); buf[n++] = '\n';
     for (const char *p = "accent="; *p; p++) buf[n++] = *p;
     buf[n++] = (char)('0' + accent_pick); buf[n++] = '\n';   /* 13.21.0 */
+    for (const char *p = "look=1\n"; *p; p++) buf[n++] = *p;   /* 15.1.2: this file's wall= is a choice, see pre_look */
     if (!sudo_may_write()) { saved_state = mine ? 2 : -2; return; }     /* 4.10.0: only an admin saves the rest; anyone else's lasts until restart */
     saved_state = sd_ready() && sd_write(SET_FILE, buf, n) == 1 ? 1 : -1;
     if (saved_state == 1) card_wall = wall_pick;
@@ -157,7 +170,11 @@ void settings_user_wall(void) {
     int w = card_wall, v = 0, d = 0, m = 0, g = 0;
     char dir[9], t[16];
     if (home_active() && home_mine(dir) && sd_ready() && sd_enter_jt(0)) {
-        if (home_in(dir, 0)) { int got = fat_read_file(WALL_FILE, t, sizeof t); if (got > 0) settings_parse(t, (unsigned)got, &v, &w, &d, &m, &g); }
+        if (home_in(dir, 0)) {
+            int got = fat_read_file(WALL_FILE, t, sizeof t), fw = -1;
+            if (got > 0) settings_parse(t, (unsigned)got, &v, &fw, &d, &m, &g);
+            if (fw >= 0) w = PARK_WAS_DEFAULT && fw == WALL_OLD_DEFAULT && pre_look(t, got) ? card_wall : fw;   /* 15.3.1: the card's choice, not the default */
+        }
         fat_cwd_set(0);
     }
     if (w != wall_pick) settings_set_wall(w);
@@ -176,6 +193,7 @@ void settings_load(void) {
     if (mag < 0) { mag = mag0; wall = wall_pick; }   /* 8.9.0: a file from before 8.9 (no zoom= line) keeps its volume and dock,
                                                        but its wallpaper was the old default, so the new default (the park on
                                                        the Pi) shows once; the next save writes zoom= and the choice sticks */
+    if (PARK_WAS_DEFAULT && wall == WALL_OLD_DEFAULT && pre_look(buf, got)) wall = WALL_DEFAULT;
     for (int i = 0; i + 7 < got; i++)   /* 13.4.0: sleep=N, a line settings_parse does not know */
         if ((!i || buf[i - 1] == '\n') && key_is(buf + i, 6, "sleep=") && buf[i + 6] >= '0' && buf[i + 6] < '0' + SET_SLEEPS) settings_set_sleep(buf[i + 6] - '0');
     int accent0 = accent_pick;

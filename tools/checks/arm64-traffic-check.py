@@ -26,8 +26,8 @@ def check(name, ok, detail=""):
     if not ok: fails.append(name)
 
 W, H = 800, 600
-icon = max(16, min(H * 7 // 100, (min(740, W - 40) - 2 * 10 - 11 * 6) // 12))
-dock_x0, dock_y0 = (W - (12 * icon + 11 * 6 + 2 * 10)) // 2, H - icon - 2 * 10 - 24
+icon = max(16, min(H * 7 // 100, (min(740, W - 40) - 2 * 10 - 15 * 6) // 16))
+dock_x0, dock_y0 = (W - (16 * icon + 15 * 6 + 2 * 10)) // 2, H - icon - 2 * 10 - 24
 def slot_centre(slot): return dock_x0 + 10 + slot * (icon + 6) + icon // 2, dock_y0 + 10 + icon // 2
 Y_TOP, Y_BOT = 30, dock_y0 - 50   # below the menu bar (its clock ticks), above the dock and the magnify room
 PARK = (W - 40, 60)
@@ -83,7 +83,7 @@ try:
     n = len(uart()); move_to(con[0] + 22, con[1]); 
     hov = wait_for("traffic front 1 hover", 40, n); time.sleep(0.3); b = shot()
     check("the pointer over its dots puts the X on", hov and dark(b, *con) > 5, (hov, dark(b, *con)))
-    n = len(uart()); move_to(*slot_centre(3)); time.sleep(0.3); click()
+    n = len(uart()); move_to(*slot_centre(5)); time.sleep(0.3); click()
     check("Calendar opens from the dock", wait_for("M3c window calendar first frame", 80, n), uart()[n:][-300:])
     move_to(*PARK); time.sleep(0.8)
     c = shot()

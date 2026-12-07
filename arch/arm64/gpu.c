@@ -246,6 +246,7 @@ int gpu_copy(void (*say)(const char *), unsigned *src, unsigned spitch, unsigned
    cleans around the job and the job itself. The scanout gets the same pixels either way, so the screen does not change;
    then every pixel is checked. The numbers say what slice 4 is: a present through the V3D, the scanout mapped
    write-combining first, or the V3D drawing something else. */
+extern int gpu_presenting;   /* gpu_present's switch, below */
 static void gms(unsigned long t) { unsigned long d = t * 10000 / gpu_hz(); gd((unsigned)(d / 10)); ga("."); gd((unsigned)(d % 10)); ga(" ms"); }
 int gpu_bench(void (*say)(const char *), unsigned *src, unsigned *dst, unsigned pitch, unsigned w, unsigned h, void (*cpu_copy)(int, int, int, int)) {
     gsay = say; gn = 0;
@@ -253,9 +254,13 @@ int gpu_bench(void (*say)(const char *), unsigned *src, unsigned *dst, unsigned 
     if (!src || !dst || src == dst || !w || !h) { show("gpu: no back buffer to copy from\n"); return 0; }
     if (w > GPU_MAX) w = GPU_MAX;
     unsigned rows = GPU_TILES / ((w + 63) / 64) * 64; if (h > rows) h = rows;
+    /* 14.1.2: the CPU's copy is fb_copy, which hands a rectangle to gpu_present first: with `gpu present on` the "cpu" time
+       was the V3D's own present. Presenting is off for those five and back as it was after. */
+    int was = gpu_presenting; gpu_presenting = 0;
     unsigned long t = gpu_now();
     for (int i = 0; i < 5; i++) cpu_copy(0, 0, (int)w, (int)h);
     unsigned long cpu = gpu_now() - t;
+    gpu_presenting = was;
     gt_cache = gt_job = 0; t = gpu_now();
     for (int i = 0; i < 5; i++) if (!gpu_paint(dst, pitch, w, h, 0, src, pitch)) return 0;
     unsigned long gpu = gpu_now() - t, bad = 0;
@@ -321,6 +326,7 @@ static void gpu_test(void) {
     gpu_presenting = 1; fb_copy_now(0, 0, (int)fb_w, (int)fb_h); gpu_presenting = 0;   /* fb_copy itself: fb_flush only notes the rectangle while a redraw holds the screen */
     gpu_test_step("present", gpu_present_n > n0 && gpu_present_fails == f0, &pass);
     if (gpu_present_fails != f0) { cmd_out("gpu test: the present fell back: "); cmd_out(glast); cmd_out("\n"); }
+    desk_redraw();   /* 15.1.2: fill and copy drew into fb itself; the board showed a window's title bar torn by the copy */
     gpu_num("gpu test: ", (unsigned)pass, pass == 6 ? " of 6 passed. gpu present on to keep the V3D presenting\n" : " of 6 passed. Send these lines\n");
 }
 int gpu_command(const char *q, unsigned n) {   /* cmd.c: `gpu`, `gpu clear`, `gpu fill`, `gpu copy`, `gpu bench`, `gpu present [on|off]`, `gpu test` */

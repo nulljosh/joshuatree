@@ -100,7 +100,8 @@ try:
         fails.append("Mines was never launched as a ring-3 program (open=mine flag or ring3app.c broken)")
     if not wait_serial("mines: ring-3 window 804x345", 10):
         fails.append("the program did not report the app viewport's size (expected 804x345) through write()")
-    time.sleep(0.5)
+    if not wait_serial("syscall: first frame on screen for ring-3 task", 10):   # 15.9.2: not a guessed 0.5 s
+        fails.append("the first frame never reached the screen")
     if os.environ.get("JT_SHOT"): frame().save(os.environ["JT_SHOT"])
 
     # A help-panel click belongs to the app; only Escape or the red dot closes.

@@ -77,6 +77,11 @@
 #define JT_SYS_WAIT         411 /* 8.4.0, Pi only: (pid) waits for a child to end; returns its exit status (-1 for a fault or a kill) or -ECHILD */
 #define JT_SYS_NOTIFY       413 /* 13.7.0, Pi only: (text) a one-line notice in the menu bar under the app's name, held while Focus is on */
 #define JT_SYS_PRINT        414 /* 13.13.0, Pi only: (title, text, len) prints the text on the first printer that answers; 0 or -errno */
+#define JT_SYS_HELD         417 /* 15.12.0, Pi only: which game keys have been down for 120 ms or more, JT_HELD_* bits, while this app is in front; a tap is still one JT_EV_KEY. -ENOSYS on i386, whose keyboard repeats by itself */
+#define JT_HELD_UP    1        /* the arrow, or w */
+#define JT_HELD_DOWN  2        /* s */
+#define JT_HELD_LEFT  4        /* a */
+#define JT_HELD_RIGHT 8        /* d */
 #define JT_SYS_CONNECT      412 /* 8.5.0, Pi only: (host, port) opens a TCP connection; returns fd 100 for read, write and close, or -errno */
 #define JT_SOCK_FD          100
 #define JT_SYS_CLIPBOARD   399 /* 1.9.28: the one system clipboard, 4 KB; see kernel/syscall.h */
@@ -123,7 +128,7 @@ struct jt_text { int x, y; unsigned int fg; const char *s; };
 #define JT_EV_CLICK 2
 #define JT_EV_WHEEL 3
 #define JT_EV_RESIZE 4
-#define JT_EV_DRAG  5   /* the pointer moved with the button held inside the window: a and b are where it is, in viewport coordinates; the press's own position comes first, and the release still sends a JT_EV_CLICK */
+#define JT_EV_DRAG  5   /* on the Pi (15.12.0) the press sends the JT_EV_CLICK, the moves send these and the release sends nothing. On i386: the pointer moved with the button held inside the window: a and b are where it is, in viewport coordinates; the press's own position comes first, and the release still sends a JT_EV_CLICK */
 /* Key codes above ASCII, the same values the desktop's own apps see. */
 #define JT_KEY_UP    256
 #define JT_KEY_DOWN  257
@@ -239,6 +244,7 @@ static inline void jt_exit(int code) {
     jt_syscall(JT_SYS_EXIT, (jt_arg)code, 0, 0);
     for (;;) { } /* SYS_EXIT never returns; the loop only tells the compiler that too */
 }
+static inline int jt_held(void) { int r = jt_syscall(JT_SYS_HELD, 0, 0, 0); return r > 0 ? r : 0; }
 static inline int jt_notify(const char *text)                     { return jt_syscall(JT_SYS_NOTIFY, (jt_arg)text, 0, 0); }
 static inline int jt_read(int fd, void *buf, unsigned len)        { return jt_syscall(JT_SYS_READ,  (jt_arg)fd, (jt_arg)buf, len); }
 static inline int jt_write(int fd, const void *buf, unsigned len) { return jt_syscall(JT_SYS_WRITE, (jt_arg)fd, (jt_arg)buf, len); }
@@ -285,12 +291,12 @@ static inline int jt_shell_run(const char *line, char *out, unsigned outlen) { r
    si->version is first so the struct can grow; check si->size for what the kernel really wrote. */
 static inline int jt_sysinfo(struct jt_sysinfo *si)               { return jt_syscall(JT_SYS_SYSINFO, (jt_arg)si, sizeof *si, 0); }
 /* 13.21.0, the Pi: the accent colour Settings picked (Display, Accent), 0x00RRGGBB, read once per run. Where the
-   kernel has no such call (i386 answers -ENOSYS): terracotta, as it always was there. */
+   kernel has no such call (i386 answers -ENOSYS): the house blue, #0062cc. */
 #define JT_SYS_ACCENT 415
 #define JT_SYS_MAIL         416 /* 13.25.0, Pi only: (op) 0 asks the kernel for Mail's sign-in sheet (1 asked, 0 already signed in), 1 says whether mail is signed in */
 static unsigned jt_accent_c JT_DATA __attribute__((unused));
 static inline unsigned jt_accent(void) {
-    if (!jt_accent_c) { int r = jt_syscall(JT_SYS_ACCENT, 0, 0, 0); jt_accent_c = r > 0 ? (unsigned)r : 0x00B5502Cu; }
+    if (!jt_accent_c) { int r = jt_syscall(JT_SYS_ACCENT, 0, 0, 0); jt_accent_c = r > 0 ? (unsigned)r : 0x000062CCu; }
     return jt_accent_c;
 }
 /* the accent a quarter darker: a pressed button, a hover */

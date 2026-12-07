@@ -25,6 +25,7 @@ extern int weather_particles_seeded;
 int weather_fx_kind(int code);               /* a WMO code to NONE, RAIN or SNOW */
 void weather_particles_seed(int w);
 void weather_fx_tick_kind(int kind, int w);
+extern int weather_fx_force;                 /* -1: the live weather picks the overlay; else the shell's `weatherfx` kind, which a later fetch does not undo */
 int wind_pct_for_weather_code(int code);     /* the wallpaper's sway, percent of Cloudy: 40 (Fog) to 200 (Storm) */
 const char *weather_word(int code);          /* a WMO code as one word: Clear, Rain, Snow */
 int json_current_number(const char *json, const char *key, int *out_x10);   /* a number from inside "current":{...}, x10 */

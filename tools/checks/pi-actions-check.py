@@ -5,7 +5,8 @@
 Host-only, no hardware. Compiles the real take_actions block out of arch/arm64/ask.c with clang and feeds it replies:
 known markers are stripped and recorded, an unknown marker line is recorded as kind 0 (the kernel logs and ignores
 it), a fifth action, a long one or one inside a sentence stays in the printed text, and [[browse]] takes http and
-https only. Also checks the relay's system prompt names every action and the ask-before-changing-files rule.
+https only. Also checks the relay's system prompt and the Pi's own (ask.c SAM_SYSTEM, which direct_post sends when
+the Pi asks the service itself, 14.1) name every action and the ask-before-changing-files rule.
 """
 import os, re, subprocess, sys, tempfile
 
@@ -19,6 +20,12 @@ ACTIONS = ["[[note TEXT]]", "[[say TEXT]]", "[[led blink]]", "[[open APP]]", "[[
 missing = [a for a in ACTIONS if not prompt or a not in prompt.group(1)]
 if missing or "ask first" not in prompt.group(1):
     print("FAIL: the relay's SAMANTHA prompt lacks %s or the ask-first rule" % (missing or "nothing")); sys.exit(1)
+# 14.1: with no relay the Pi carries Samantha's system text itself (ask.c SAM_SYSTEM, sent by direct_post)
+pi_sys = re.search(r"static const char SAM_SYSTEM\[\] =[^\n]*\n(.*?);\n", src, re.S)
+pi_text = "".join(re.findall(r'"((?:[^"\\]|\\.)*)"', pi_sys.group(1))).replace('\\"', '"').replace("\\\\", "\\") if pi_sys else ""
+missing = [a for a in ACTIONS if a not in pi_text]
+if missing or "ask first" not in pi_text or "direct_post" not in src or "SAM_SYSTEM" not in src[src.find("static int direct_post"):]:
+    print("FAIL: ask.c's SAM_SYSTEM lacks %s or the ask-first rule, or direct_post does not send it" % (missing or "nothing")); sys.exit(1)
 
 LONG = "[[note " + "x" * 80 + "]]"
 CASES = [   # reply -> printed text, actions as "kind:text"

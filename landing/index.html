@@ -63,12 +63,12 @@ p,li,.sub{text-wrap:pretty}
 
   /* Black and white, off-white paper in light mode, near-black ink in dark,
      both automatic off prefers-color-scheme. One restrained accent color,
-     a warm terracotta, used sparingly (the step-card top rule, focus
-     rings, footer link color) -- direct request, "too much blue", no
-     teal/purple/gradients anywhere on the page. */
+     blue, used sparingly (the step-card top rule, focus rings, footer
+     link color). 15.1.2, Joshua: "no more reds, only blues", matching
+     the Pi's Blue accent; still no teal/purple/gradients. */
   :root { color-scheme: light dark; --bg:#f4f3ec; --fg:#261a13;
-    --sub:#66574a; --border:#ddd6c6; --card:#fbfaf5; --accent:#b5502c; --accent2:#b5502c; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#15110e; --fg:#f2ece1; --sub:#b8aa96; --border:#3b3128; --card:#1e1813; --accent:#e08a5f; --accent2:#e08a5f; } }
+    --sub:#66574a; --border:#ddd6c6; --card:#fbfaf5; --accent:#0062cc; --accent2:#0062cc; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#15110e; --fg:#f2ece1; --sub:#b8aa96; --border:#3b3128; --card:#1e1813; --accent:#4da3ff; --accent2:#4da3ff; } }
   * { box-sizing: border-box; }
   /* v144: typographic widows -- a lede wrapping to leave one lonely word
      on its own last line ("it."). text-wrap: balance evens a heading's
@@ -100,8 +100,8 @@ p,li,.sub{text-wrap:pretty}
   body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font); }
 
   /* Keyboard focus needs to be visible for anyone not using a mouse; the
-     warm accent color instead of a generic blue keeps it consistent with
-     the rest of the page rather than looking like an unstyled default. */
+     house accent keeps it consistent with the rest of the page rather
+     than looking like an unstyled default. */
   a:focus-visible, .skip-link:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
 
   .skip-link { position: absolute; left: 12px; top: -48px; z-index: 20; background: var(--bg); color: var(--fg); padding: 10px 16px; border-radius: 8px; text-decoration: none; font-size:var(--t15); transition: top 0.15s;line-height:var(--lh15);letter-spacing:var(--tr15)}
@@ -816,7 +816,7 @@ p,li,.sub{text-wrap:pretty}
   <p class="sub">The same desktop, on a board you can hold.</p>
   <div class="tile-grid">
     <div class="tile"><p><strong>Its own graphics chip.</strong> Joshua Tree wakes the Pi's GPU by itself, with no driver from anyone else. Type gpu present on and the GPU draws the desktop; on any error the CPU takes over.</p></div>
-    <div class="tile"><p><strong>Updates over the air.</strong> Type update and it fetches the newest release, checks its signature and restarts into it. Your Wi-Fi and keys stay on the card.</p></div>
+    <div class="tile"><p><strong>Its own HTTPS, no Mac needed.</strong> TLS 1.2 written for the Pi, trusting the same root certificates as Firefox. Type sam and the Pi asks Samantha itself, and she still runs her actions, like taking a note or blinking the light. update fetches a signed release straight from GitHub the same way.</p></div>
     <div class="tile"><p><strong>It checks itself.</strong> Type gpu test and the Pi proves its graphics chip step by step: bring-up, a clear, a fill and a copy. No second computer needed.</p></div>
     <div class="tile"><p><strong>Print and scan.</strong> Send a note to any AirPrint printer, or scan a page straight into Photos. It finds the printer on the network by itself.</p></div>
     <div class="tile"><p><strong>Wi-Fi, Bluetooth and sound.</strong> It joins your network, pairs mice, keyboards and headphones, and plays the music you own.</p></div>
@@ -1001,7 +1001,7 @@ p,li,.sub{text-wrap:pretty}
     </div>
   </nav>
   <div class="foot-bar">
-    <p class="foot-meta">Joshua Tree v<span data-fact="version">15.0.8</span> &middot; Apache License 2.0 &middot; &copy; 2026 Joshua Trommel &middot; Made with <span class="heart">&hearts;</span> in Vancouver, BC</p>
+    <p class="foot-meta">Joshua Tree v<span data-fact="version">15.12.2</span> &middot; Apache License 2.0 &middot; &copy; 2026 Joshua Trommel &middot; Made with <span class="heart">&hearts;</span> in Vancouver, BC</p>
   </div>
   <div class="foot-landscape" aria-hidden="true"><canvas></canvas></div>
 </footer>
@@ -1070,7 +1070,7 @@ p,li,.sub{text-wrap:pretty}
     var cs = getComputedStyle(document.documentElement);
     gl.uniform2f(u('res'), w, h); gl.uniform1f(u('time'), (performance.now() - t0) / 1000); gl.uniform1f(u('dpr'), dpr);
     gl.uniform3fv(u('paper'), rgb(cs.getPropertyValue('--bg').trim() || '#f4f3ec'));
-    gl.uniform3fv(u('ink'), rgb(cs.getPropertyValue('--accent').trim() || '#b5502c'));
+    gl.uniform3fv(u('ink'), rgb(cs.getPropertyValue('--accent').trim() || '#0062cc'));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   function loop() { draw(); if (on && !still) raf = requestAnimationFrame(loop); }

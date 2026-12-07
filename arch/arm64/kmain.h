@@ -294,7 +294,7 @@ extern int settings_live;
 #define SPOT_FINDER (GUI_ICON_COUNT + 6)  /* 3.14.0: the Finder, user/finder.c at EL0; the dock has no Finder tile, so Spotlight and Samantha's open reach it */
 int spot_hmax(void);
 int spot_key(unsigned code);
-#define SPOT_LAST (GUI_ICON_COUNT + 18)   /* 4.24.0: the games end the list (game_names, windows.c); 4.25.0 added Chess, 6.1.0 Movies, 12.0 Photos */
+#define SPOT_LAST (GUI_ICON_COUNT + 19)   /* 4.24.0: the games end the list (game_names, windows.c); 4.25.0 added Chess, 6.1.0 Movies, 12.0 Photos, 15.12.0 Coda */
 #define SPOT_CARD0 (SPOT_LAST + 1)   /* 6.53.0: Spotlight's rows past the table are the apps in JT/APPS (keys.c card_disp), never the Launchpad's */
 #define CARD_MAX 8
 extern int spot_lx;
@@ -336,7 +336,6 @@ void win_move_to(int nx, int ny);
 extern unsigned long fp_spin(volatile unsigned *t, unsigned want);
 void uart_hex(unsigned long v);
 void splash_mark(int cx, int cy, int T, unsigned bg);
-#define TRIBUTE_LINE "Great artists steal. Picasso"   /* the quiet line above the dock (pointer.c tribute_paint) */
 #define app_close_at (ap->close_at)
 void term_output(int on);
 #define BUSY (1u << 3)
@@ -384,6 +383,8 @@ extern int lp_mode;
 #define DOCK_SETTINGS (GUI_ICON_COUNT - 2) /* 7.8.0: Settings' own dock tile, just before the Trash (Joshua, board test) */
 #define SPOT_SETTINGS DOCK_SETTINGS       /* 3.13.0: Settings in Spotlight and the menu bar's status icons; 7.8.0 it is the dock slot, listed once */
 extern const struct user_app user_apps[];
+int win_edge(void);   /* windows.c, 15.12.0 */
+extern int app_drag;   /* windows.c, 15.12.0: the button went down in the front app's content and is still down */
 void lp_click(int lx, int ly);
 void lp_open(void);
 #define app_bh (ap->bh)
@@ -414,7 +415,6 @@ extern int fb_mute;
 void fb_release(void);
 extern int fb_tag;
 void pane_draw(void);
-void tribute_paint(void);
 #define UWIN_MAX (0x2000000UL - UP_WIN)   /* the arena's end, 32 MiB, less where the buffer starts */
 void wall_minus(int ox, int oy, int ow, int oh, int nx, int ny, int nw, int nh);
 void wall_vacate(int lx, int ly, int lw, int lh, int ring_only);
@@ -447,7 +447,11 @@ extern int off_on;
 extern int con_to_term;
 extern int face_mouth;
 extern const char *const dock_names[GUI_ICON_COUNT];   /* crash.c */
-extern const char *const game_names[12];
+extern const int dock_tiles[DOCK_TILES];   /* crash.c, 15.10.0: the slot each dock tile opens */
+const char *dock_tile_label(int tile), *dock_tile_name(int tile);
+int dock_tile_str(int tile);    /* crash.c: a tile's name in the picked language where lang.h has it */
+int lp_art(int slot);                      /* keys.c: a slot's ICON_ART index */
+extern const char *const game_names[13];
 #define DOCK_BAND_LIFT 6   /* logical px of the hover band copy above band_top (crash.c dock_band_y) */
 int dock_band_y(void);
 int dock_mag_on(void); int dock_mag_zone(int lx, int ly); void dock_magnify(int mx, int slot); void dock_unmagnify(void); void dock_mag_forget(void); void dock_mag_tick(void); void dock_magnify_now(int mx, int slot);   /* crash.c, 6.3.0 and 6.4.0 */               /* windows.c */

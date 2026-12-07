@@ -22,8 +22,8 @@ fails = []
 
 def geom(w, h):
     s = 2 if h >= 1080 else 1; lw, lh = w // s, h // s
-    icon = max(16, min(lh * 7 // 100, (min(740, lw - 40) - 2 * 10 - 11 * 6) // 12))
-    dock_w = 12 * icon + 11 * 6 + 2 * 10; x0 = (lw - dock_w) // 2; y0 = lh - icon - 2 * 10 - 24
+    icon = max(16, min(lh * 7 // 100, (min(740, lw - 40) - 2 * 10 - 15 * 6) // 16))
+    dock_w = 16 * icon + 15 * 6 + 2 * 10; x0 = (lw - dock_w) // 2; y0 = lh - icon - 2 * 10 - 24
     return s, icon, x0, y0
 
 
@@ -93,13 +93,13 @@ try:
                 time.sleep(0.1)
 
         n0 = len(uart())
-        if not move_to(*slot_centre(W, H, 6)): fails.append("could not move onto the Terminal tile")
+        if not move_to(*slot_centre(W, H, 13)): fails.append("could not move onto the Terminal tile")
         else:
             click()
             if not wait_for("terminal open", 30, n0): fails.append("the Terminal tile printed no 'terminal open'")
             else:
                 n1 = len(uart())
-                if not move_to(*slot_centre(W, H, 7)): fails.append("could not move onto the Samantha tile")
+                if not move_to(*slot_centre(W, H, 10)): fails.append("could not move onto the Samantha tile")
                 else:
                     click()
                     if not wait_for("dock Samantha: sam ready", 30, n1):

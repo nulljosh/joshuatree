@@ -29,7 +29,7 @@ int spot_hmax(void) { return 34 + SPOT_ROW * SPOT_MAX + 6; }
 static void spot_paint(void) {
     int s = (int)window_scale();
     spot_n = 0;
-    for (int i = 1; i <= SPOT_LAST && spot_n < SPOT_MAX; i++) if (spot_match(spot_name(i)) || (i >= SPOT_GAME0 && spot_match(game_names[i - SPOT_GAME0])) || (i == SPOT_BROWSER && spot_match("Browser"))) spot_hits[spot_n++] = i;   /* 6.7.0: Blackcomb is still found as the Browser */
+    for (int i = 1; i <= SPOT_LAST && spot_n < SPOT_MAX; i++) if ((i != SPOT_FINDER && spot_match(spot_name(i))) || (i == 1 && spot_len && spot_match("Finder")) || (i >= SPOT_GAME0 && spot_match(game_names[i - SPOT_GAME0])) || (i == SPOT_BROWSER && spot_match("Browser"))) spot_hits[spot_n++] = i;   /* 6.7.0: Blackcomb is still found as the Browser */
     for (int c = 0; c < card_n && spot_n < SPOT_MAX; c++) if (spot_match(card_disp[c])) spot_hits[spot_n++] = SPOT_CARD0 + c;
     if (spot_sel >= spot_n) spot_sel = spot_n ? spot_n - 1 : 0;
     cur_hide();
@@ -52,7 +52,11 @@ static void spot_paint(void) {
 /* 4.1.2: the Launchpad, the Apps tile's card. It reuses Spotlight's whole mechanism: spot_live, the saved pixels (spot_under, sized for
    the bigger of the two), spot_close's restore, and the SPOT_* slot table, so one list (spot_name, slots 1..SPOT_LAST) drives both. */
 #define LP_COLS 7                     /* 4.24.0: seven across keeps the entries (28 with Chess) to four rows */
-#define LP_ROWS ((SPOT_LAST + LP_COLS - 1) / LP_COLS)
+/* The Finder is the Files tile (slot 1), so the grid has no cell for SPOT_FINDER: LP_N cells, slots 1..SPOT_LAST without it.
+   Spotlight still finds "finder" as Files (spot_paint). */
+#define LP_N (SPOT_LAST - 1)
+#define LP_ROWS ((LP_N + LP_COLS - 1) / LP_COLS)
+static int lp_slot(int k) { return k + 1 >= SPOT_FINDER ? k + 2 : k + 1; }   /* cell k to its slot number */
 #define LP_CW 86                      /* a cell: the icon over its name */
 #define LP_CH 78
 #define LP_PAD 22
@@ -105,10 +109,10 @@ int lp_on_arm(int slot) {   /* the slot starts something here: a kernel-drawn wi
     }
     return 0;
 }
-static int lp_art(int slot) {   /* the ICON_ART slot of an entry: a dock tile's own art, else the app's APPS[] art (Brick has none of its own: the apps glyph; 7.8.0 Settings is a dock tile with its own gear) */
+int lp_art(int slot) {   /* the ICON_ART slot of an entry: a dock tile's own art, else the app's APPS[] art (Brick has none of its own: the apps glyph; 7.8.0 Settings is a dock tile with its own gear) */
     static const int order[GUI_ICON_COUNT] = GUI_DOCK_DEFAULT_ORDER;
     return slot < GUI_ICON_COUNT ? order[slot] : slot == GUI_ICON_COUNT ? 23 : slot == GUI_ICON_COUNT + 1 ? GUI_APPS_FOLDER : slot == SPOT_MUSIC ? 24 : slot == SPOT_BROWSER ? 19 : slot == SPOT_BOOKS ? 31
-         : slot == SPOT_FINDER ? 0 : slot == SPOT_GAME0 ? 30 : slot == SPOT_GAME0 + 1 ? 13 : slot == SPOT_GAME0 + 2 ? 26 : slot == SPOT_GAME0 + 3 ? 9 : slot == SPOT_GAME0 + 10 ? 25 : slot == SPOT_GAME0 + 11 ? 41 : slot >= SPOT_GAME0 + 4 ? 32 + (slot - SPOT_GAME0 - 4) : 17;   /* 4.24.0: Solitaire to Snake are APPS 32 to 36, Chess (4.25.0) 37 */
+         : slot == SPOT_FINDER ? 0 : slot == SPOT_GAME0 ? 30 : slot == SPOT_GAME0 + 1 ? 13 : slot == SPOT_GAME0 + 2 ? 26 : slot == SPOT_GAME0 + 3 ? 9 : slot == SPOT_GAME0 + 10 ? 25 : slot == SPOT_GAME0 + 11 ? 41 : slot == SPOT_GAME0 + 12 ? 11 : slot >= SPOT_GAME0 + 4 ? 32 + (slot - SPOT_GAME0 - 4) : 17;   /* 4.24.0: Solitaire to Snake are APPS 32 to 36, Chess (4.25.0) 37 */
 }
 static void lp_tile(int icon, int x, int y, int size, unsigned under, int grey) {   /* one icon, the dock tile's art on the card (or its selection plate); grey draws it washed out */
     int pw = size * (int)window_scale();
@@ -133,8 +137,8 @@ static void lp_paint(void) {
     cur_hide();
     for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) fb[(unsigned)(y + j) * fb_pitch + (unsigned)(x + i)] = spot_under[j * w + i];
     gui_rounded_rect_on_wallpaper(spot_lx, spot_ly, LP_W, LP_H, 0x00faf8f4, 12);
-    for (int k = 0; k < SPOT_LAST; k++) {
-        int slot = k + 1, cx = spot_lx + LP_PAD + (k % LP_COLS) * LP_CW, cy = spot_ly + LP_TOP + (k / LP_COLS) * LP_CH;
+    for (int k = 0; k < LP_N; k++) {
+        int slot = lp_slot(k), cx = spot_lx + LP_PAD + (k % LP_COLS) * LP_CW, cy = spot_ly + LP_TOP + (k / LP_COLS) * LP_CH;
         int on = k == lp_sel, grey = !lp_on_arm(slot);
         unsigned under = on ? ui_accent : 0x00faf8f4;
         if (on) window_rect(cx + 3, cy + 1, LP_CW - 6, LP_CH - 2, under);
@@ -144,7 +148,7 @@ static void lp_paint(void) {
     }
     fb_flush(x, y, w, h);
     cur_show();
-    con_quiet = 1; uart_puts("launchpad: "); uart_dec((unsigned)(lp_sel + 1)); uart_putc(' '); uart_puts(spot_name(lp_sel + 1)); uart_putc('\n');
+    con_quiet = 1; uart_puts("launchpad: "); uart_dec((unsigned)lp_slot(lp_sel)); uart_putc(' '); uart_puts(spot_name(lp_slot(lp_sel))); uart_putc('\n');
 }
 void lp_open(void) {
     if (spot_live || !fb) return;
@@ -155,7 +159,7 @@ void lp_open(void) {
     cur_hide();
     for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) spot_under[j * w + i] = fb[(unsigned)(spot_ly * s + j) * fb_pitch + (unsigned)(spot_lx * s + i)];
     spot_bw = LP_W; spot_bh = LP_H; spot_live = 1; lp_mode = 1; lp_sel = 0;
-    con_quiet = 1; uart_puts("launchpad open "); uart_dec(SPOT_LAST); uart_putc('\n');
+    con_quiet = 1; uart_puts("launchpad open "); uart_dec(LP_N); uart_putc('\n');
     lp_paint();
 }
 static void lp_pick(int slot) { spot_close(); dock_activate(slot); }
@@ -164,17 +168,17 @@ void lp_click(int lx, int ly) {
     if (lx < spot_lx || ly < spot_ly || lx >= spot_lx + LP_W || ly >= spot_ly + LP_H) { spot_close(); return; }   /* outside the card */
     if (cx < 0 || cy < 0 || cx >= LP_COLS * LP_CW || cy >= LP_ROWS * LP_CH) return;
     int k = cy / LP_CH * LP_COLS + cx / LP_CW;
-    if (k < SPOT_LAST) lp_pick(k + 1);
+    if (k < LP_N) lp_pick(lp_slot(k));
 }
 static int lp_key(unsigned code) {   /* arrows move the selection, Enter opens it, Esc closes; every other key is the card's too */
     if (code == 1) spot_close();
-    else if (code == 28 || code == 96) lp_pick(lp_sel + 1);
+    else if (code == 28 || code == 96) lp_pick(lp_slot(lp_sel));
     else {
         int k = lp_sel;
         if (code == 105 && k % LP_COLS) k--;
-        else if (code == 106 && k % LP_COLS < LP_COLS - 1 && k + 1 < SPOT_LAST) k++;
+        else if (code == 106 && k % LP_COLS < LP_COLS - 1 && k + 1 < LP_N) k++;
         else if (code == 103 && k >= LP_COLS) k -= LP_COLS;
-        else if (code == 108 && k + LP_COLS < SPOT_LAST) k += LP_COLS;
+        else if (code == 108 && k + LP_COLS < LP_N) k += LP_COLS;
         if (k != lp_sel) { lp_sel = k; lp_paint(); }
     }
     return 1;
@@ -190,7 +194,7 @@ static int mc_n, mc_sel, mc_r[APP_SLOTS][4];
 static unsigned char mc_slot[APP_SLOTS];
 #define MC_CHIP_W 110
 #define MC_CHIP_H 26
-#define MC_TERRA ui_accent
+#define MC_ACCENT ui_accent
 static int mc_chip_x(int k) { return spot_lx + (LP_W - (4 * MC_CHIP_W + 3 * 10)) / 2 + k * (MC_CHIP_W + 10); }
 static int mc_chip_y(void) { return spot_ly + 14; }
 static void mc_ring(int i, unsigned c) {   /* the selection: a 3 px ring just outside the thumbnail */
@@ -229,7 +233,7 @@ void mc_open(void) {
     for (int k = 0; k < 4; k++) {
         char t[] = "Desktop 1"; t[8] = (char)('1' + k);
         int on = k == space_now(), x = mc_chip_x(k), y = mc_chip_y();
-        window_rect(x, y, MC_CHIP_W, MC_CHIP_H, on ? MC_TERRA : 0x00E6E1D9);
+        window_rect(x, y, MC_CHIP_W, MC_CHIP_H, on ? MC_ACCENT : 0x00E6E1D9);
         gui_text(t, x + (MC_CHIP_W - gui_text_width(t)) / 2, y + 5, on ? 0x00FFFFFF : 0x001C1C1E);
     }
     for (int i = 0; i < mc_n; i++) {
@@ -240,7 +244,7 @@ void mc_open(void) {
     if (!mc_n) { const char *e = "No windows on this desktop"; gui_text(e, spot_lx + (LP_W - gui_text_width(e)) / 2, ay + ah / 2 - 8, 0x0075726E); }
     heap_release(mark);
     fb_flush(spot_lx * s, spot_ly * s, w, h);
-    if (mc_n) mc_ring(0, MC_TERRA);
+    if (mc_n) mc_ring(0, MC_ACCENT);
     cur_frozen--; cur_show(); fb_release();
     con_quiet = 1; uart_puts("mission control open, desktop "); uart_dec((unsigned)space_now() + 1); uart_puts(", "); uart_dec((unsigned)mc_n); uart_puts(" windows\n");
 }
@@ -259,7 +263,7 @@ static int mc_key(unsigned code) {   /* every key is the card's while it is up *
     else if ((code == 105 || code == 106) && mc_n > 1) {
         mc_ring(mc_sel, 0x00faf8f4);
         mc_sel = (mc_sel + (code == 106 ? 1 : mc_n - 1)) % mc_n;
-        mc_ring(mc_sel, MC_TERRA);
+        mc_ring(mc_sel, MC_ACCENT);
         con_quiet = 1; uart_puts("mission control: selected "); uart_dec((unsigned)mc_sel); uart_putc('\n');
     }
     return 1;

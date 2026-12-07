@@ -7,7 +7,7 @@ virtio keyboard, and keys go in through QMP send-key, the path arm64-claude-cons
   2. typing "term" narrows it to one name ("spotlight: term 1"); Enter opens the Terminal ("terminal open") and the
      Terminal has the keyboard: "sam hi" and Enter reach ask.c, which answers with a samantha: line.
   3. Esc hands the keys back to the desktop ("console open"); Right three times moves the dock's label to Calendar
-     ("M1d hover 2 Mail" on the way) and Enter opens that tile: Calendar, user/calendar.c in its own window ("M3c window
+     ("M1d hover 3 Mail" on the way) and Enter opens that tile: Calendar, user/calendar.c in its own window ("M3c window
      calendar first frame"), which takes the keys, so Esc closes it ("M3c app calendar exit 0").
   4. F2 opens the Terminal at once; Esc back; F1 opens Spotlight and Esc closes it ("spotlight close").
   5. Every Spotlight shortcut toggles it closed and restores the covered pixels exactly. F2 and Ctrl+T also dismiss
@@ -59,9 +59,9 @@ try:
         parts = open(p, "rb").read().split(b"\n", 3); w, h = map(int, parts[1].split()); return w, h, parts[3]
     def count(img, rgb):
         w, h, b = img; return sum(1 for i in range(0, len(b), 3) if b[i:i + 3] == bytes(rgb))
-    def mark_edges(img):   # accent pixels with the bar's off-white 3 px to their left: the Spotlight caret mark. The wallpaper is the accent
-        w, h, b = img                       # itself since 3.0.0, so counting accent pixels would see the bar cover them and fall.
-        acc, off = bytes((0xb5, 0x50, 0x2c)), bytes((0xfa, 0xf8, 0xf4)); n = 0
+    def mark_edges(img):   # accent pixels with the bar's off-white 3 px to their left: the Spotlight caret mark. The wallpaper was the accent
+        w, h, b = img                       # itself in 3.0.0, so counting accent pixels would see the bar cover them and fall.
+        acc, off = bytes((0x00, 0x62, 0xcc)), bytes((0xfa, 0xf8, 0xf4)); n = 0
         for y in range(h):
             row = y * w * 3
             for x in range(3, w):
@@ -81,8 +81,8 @@ try:
     done = expect("terminal open", "Enter opens the Terminal"); key("ret"); done()
     done = expect("samantha:", "the Terminal has the keyboard: 'sam hi' and Enter get a samantha: line", 150); key("s", "a", "m", "spc", "h", "i", "ret"); done()
     done = expect("console open", "Esc hands the keys back to the desktop"); key("esc"); done()
-    done = expect("M1d hover 2 Mail", "Right moves the dock's label along"); key("right", "right", "right"); done()
-    done = expect("M1d hover 3 Calendar", "to Calendar"); key("right"); done()
+    done = expect("M1d hover 3 Mail", "Right moves the dock's label along"); key("right", "right", "right", "right"); done()
+    done = expect("M1d hover 5 Calendar", "to Calendar"); key("right", "right"); done()
     done = expect("M3c window calendar first frame", "Enter opens the selected dock tile: Calendar, at EL0 in its own window"); key("ret"); done()
     done = expect("M3c app calendar exit 0", "Esc goes to Calendar, which closes itself"); key("esc"); done()
     done = expect("terminal open", "F2 opens the Terminal at once"); key("f2"); done()
@@ -106,7 +106,7 @@ try:
         key(*shortcut); done(); opened()
         key("esc")
     step("closing Spotlight puts the desktop back (no accent mark left where the bar was)",
-         count(after, (0xb5, 0x50, 0x2c)) <= count(base, (0xb5, 0x50, 0x2c)))
+         count(after, (0x00, 0x62, 0xcc)) <= count(base, (0x00, 0x62, 0xcc)))
 
     # ---- 6 and 7: key repeat and Caps Lock ----
     def hold(qcode, secs):   # send-key taps for only 100 ms; this presses, waits, then releases

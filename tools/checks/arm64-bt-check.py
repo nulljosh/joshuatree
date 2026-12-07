@@ -26,6 +26,8 @@ The kernel is built with BT_HCD= a small made-up patch file, so the upload is ch
   2. order:  the controller expects the records in another order, so it goes quiet at the first one: the driver prints
              "bt: no answer from the radio", never "bt: ready", and the Terminal still answers (`bt`, `help`).
   3. silent: no Command Complete for Read Local Version: the same plain line, and the kernel stays up.
+  15.11.1, warm: the first HCI Reset is lost, as after a warm reboot that left the radio at the fast baud: the kernel
+     powers it off for longer, once, and bring-up still ends in bt: ready. Without the retry it stops at "no answer".
   4. badconfirm: the mouse's confirm value does not match its random: `bt: pairing failed`, the kernel tells the mouse
              (Pairing Failed, Confirm Value Failed) and hangs up, never sends LE Start Encryption, and answers `bt`, `help`.
   5. absent: one -serial, so no second UART: the probe's fault is skipped, "bt: no radio found at boot" (serial only,
@@ -169,6 +171,7 @@ class Fake(threading.Thread):
     checks every ACL packet the kernel sends: flow control, SMP, ATT. Anything wrong goes in self.problems."""
     def __init__(self, path, mode, saved=None, uart=None):
         super().__init__(daemon=True)
+        self.lost = False
         self.uartpath, self.tk = uart, bytes(16)   # TK: zero for Just Works, the typed passkey for the keyboard
         self.db = KB_DB if mode == "keyboard" else DB
         self.saved = saved   # (ltk, rand, ediv) the mouse gave in an earlier boot: a reconnect must encrypt with these
@@ -232,6 +235,8 @@ class Fake(threading.Thread):
     def answer(self, op, p):
         self.log.append((op, p))
         if self.quiet: return
+        if op == 0x0C03 and self.mode == "warm" and not self.lost:   # 15.11.1: a warm reboot left it at the fast baud, the first Reset is lost
+            self.lost = True; return
         if op == 0xFC4C:
             want = self.expect[self.nwrite] if self.nwrite < len(self.expect) else None
             self.nwrite += 1
@@ -252,8 +257,8 @@ class Fake(threading.Thread):
             if p[5] != 1 or p[6:12] != MOUSE or p[12] != 0: self.problems.append("LE Create Connection to the wrong peer: %s" % p.hex())
             self.connected = True; self.encrypted = False; self.creates += 1
             if self.mode == "nomouse" or (self.mode == "flaky" and self.creates == 1): return    # the saved mouse is asleep: Create Connection stays pending
-            self.at(0.05, b"\x04\x3e\x13\x01\x00" + u16(HANDLE) + b"\x00\x01" + MOUSE + u16(6) + u16(0) + u16(200) + b"\x00")
-            self.l2(5, b"\x12\x01\x08\x00" + CONN_UPDATE, delay=0.15)        # the mouse's own asks, right after it connects
+            self.at(0.05, b"\x04\x3e\x13\x01\x00" + u16(HANDLE) + b"\x00\x01" + MOUSE + u16(39 if self.mode == "keyboard" else 6) + u16(0) + u16(200) + b"\x00")   # 15.12.0: a slow link, and this one never asks for better
+            if self.mode != "keyboard": self.l2(5, b"\x12\x01\x08\x00" + CONN_UPDATE, delay=0.15)        # the mouse's own asks, right after it connects
             self.l2(4, b"\x02\x40\x00", delay=0.15)                           # Exchange MTU, 64
             self.l2(4, b"\x10\x01\x00\xff\xff\x00\x28", delay=0.15)           # Read By Group Type: our services
             self.l2(4, b"\x1d\x05\x00\x01\x00\xff\xff", delay=0.15)           # an indication (Service Changed)
@@ -423,8 +428,8 @@ class Boot:
 # It was Stocks (slot 9) until 3.9.0 ported Stocks to EL0 (arm64-stocks-check.py); at 800x600 each half-move onto slot 10 is 120 px, inside a report's signed byte.
 def slot_centre(w, h, slot):
     s = 2 if h >= 1080 else 1; lw, lh = w // s, h // s
-    icon = max(16, min(lh * 7 // 100, (min(740, lw - 40) - 2 * 10 - 11 * 6) // 12))
-    dock_w = 12 * icon + 11 * 6 + 2 * 10; x0 = (lw - dock_w) // 2; y0 = lh - icon - 2 * 10 - 24
+    icon = max(16, min(lh * 7 // 100, (min(740, lw - 40) - 2 * 10 - 15 * 6) // 16))
+    dock_w = 16 * icon + 15 * 6 + 2 * 10; x0 = (lw - dock_w) // 2; y0 = lh - icon - 2 * 10 - 24
     return (x0 + 10 + slot * (icon + 6) + icon // 2) * s, (y0 + 10 + icon // 2) * s
 
 fails = []
@@ -491,7 +496,7 @@ try:
         check("ramfb gives the desktop a screen", bool(size), size)
         W, Hh = size or (800, 600)
         x0, y0 = W // 2, Hh // 2
-        tx, ty = slot_centre(W, Hh, 11)
+        tx, ty = slot_centre(W, Hh, 15)
         dx, dy = tx - x0, ty - y0
         fx, fy = dx // 3, dy // 3   # 7.8.0: the Trash moved to slot 11, 264 px away: three moves, each inside a report's signed byte
         first = (x0 + fx, y0 + fy)
@@ -534,7 +539,7 @@ try:
         check("first report: the pointer moves by its deltas", b.wait_for("mouse %d,%d\n" % first, 15), b.uart()[-400:])
         check("second report: and again", b.wait_for("mouse %d,%d\n" % mid, 10), b.uart()[-400:])
         check("third report (with a wheel byte): onto the Trash tile", b.wait_for("mouse %d,%d\n" % (tx, ty), 10), b.uart()[-400:])
-        check("the hover label follows it", b.wait_for("M1d hover 11 Trash", 10), b.uart()[-400:])
+        check("the hover label follows it", b.wait_for("M1d hover 15 Trash", 10), b.uart()[-400:])
         check("fourth report: the left button goes down", b.wait_for("key 272 down", 10), b.uart()[-400:])
         check("the click lands on the dock: Trash opens the Console", b.wait_for("dock Trash: not on ARM yet", 10), b.uart()[-400:])
         check("fifth report: the button comes up", b.wait_for("key 272 up", 10), b.uart()[-400:])
@@ -566,6 +571,13 @@ try:
             check(f"{mode}: no crash", "KERNEL CRASH" not in b.uart(), b.uart()[-300:])
             b.close()
 
+        b = Boot("warm", "warm"); boots.append(b)   # 15.11.1: the radio misses the first Reset after a warm reboot
+        check("warm: a lost first Reset powers the radio off for longer, once, and bring-up still ends in bt: ready",
+              b.wait_for("bt: ready, type bt scan", 30) and b.uart().count("powering the radio off for longer") == 1, lines(b.uart()))
+        check("warm: no 'no answer' stop", "no answer from the radio" not in b.uart(), lines(b.uart()))
+        check("warm: no crash", "KERNEL CRASH" not in b.uart(), b.uart()[-300:])
+        b.close()
+
         b = Boot("keyboard", "keyboard"); boots.append(b)   # 6.89.0: a Bluetooth keyboard, Passkey Entry, then it types help
         check("keyboard: bring-up ends in bt: ready", b.wait_for("bt: ready, type bt scan", 30), b.uart()[-800:])
         check("keyboard: the Terminal opens", b.terminal(), b.uart()[-300:])
@@ -577,6 +589,12 @@ try:
         check("keyboard: its keys type in the Terminal: help, Enter", b.wait_for("browse URL", 15), b.uart()[-400:])
         check("keyboard: no random, confirm value or key on the UART", not leaked(b.uart(), b.fake.secrets), leaked(b.uart(), b.fake.secrets))
         check("keyboard: no crash", "KERNEL CRASH" not in b.uart(), b.uart()[-300:])
+        for _ in range(50):
+            upd = [prm for op, prm in b.fake.log if op == 0x2013]
+            if upd: break
+            time.sleep(.1)
+        check("keyboard: a 48.7 ms link whose device never asks is asked down to 11.25 to 15 ms, once (15.12.0)",
+              upd == [u16(HANDLE) + u16(9) + u16(12) + u16(30) + u16(300) + bytes(4)], upd)
         b.close()
 
         b = Boot("badconfirm", "badconfirm"); boots.append(b)

@@ -57,6 +57,9 @@ int main(void) {
     input_ok=0; now=0x7520u+90000u; screen_tick(); assert(calls==8 && !screen_asleep);
     input_ok=1; now+=29999; screen_tick(); assert(calls==8);
     now+=1; screen_tick(); assert(calls==9 && screen_asleep);
+    /* 15.3.1: asleep, and the last wake path goes (a Bluetooth reconnect gave up): it lights again by itself */
+    input_ok=0; screen_tick(); assert(calls==10 && !last_blank && !screen_asleep); input_ok=1;
+    now+=30000; screen_tick(); assert(calls==11 && screen_asleep); calls=9;
     /* 10.1.0 deep idle: asleep and idle naps every pass; busy, or awake, never */
     screen_nap(0); screen_nap(0); assert(naps==2 && nap_count==2);
     screen_nap(1); assert(naps==2);
@@ -106,6 +109,7 @@ def host_check(text):
 assert host_check(header).returncode == 0, 'idle/wake state check failed'
 assert host_check(header.replace('screen_asleep = 0;', 'screen_asleep = 1;')).returncode != 0, 'broken-wake control passed'
 assert host_check(header.replace(' || !input_present()', '')).returncode != 0, 'sleeps-with-no-input control passed'
+assert host_check(header.replace('if (screen_asleep && !input_present() && screen_blank(0))', 'if (0)')).returncode != 0, 'dark-for-good control passed'
 assert host_check(header.replace('(fb[i] >> 1) & 0x7f7f7f7fu', 'fb[i]')).returncode != 0, 'no-dim control passed'
 assert host_check(header.replace('if (!screen_asleep || busy) return;', '(void)busy; if (!screen_asleep) return;')).returncode != 0, 'naps-while-busy control passed'
 # 13.24.0 auto lock: each way a locked screen could show the desktop, or not lock at all, must fail

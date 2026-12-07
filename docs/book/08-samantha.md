@@ -2,13 +2,17 @@
 
 Samantha is the voice of Joshua Tree. Ask her something and she answers.
 
-## The relay
+## Where she answers from
 
-The Pi doesn't run a big AI model itself; it is far too small. Instead it sends your question, over TLS, to a **relay**: a small program on your Mac, `tools/claude-relay/relay.py`. The relay asks Claude and sends the answer back. The Pi finds the relay on your home network by itself.
+The Pi doesn't run a big AI model itself; it is far too small. Instead it sends your question over the internet, locked with TLS so nobody on the way can read it, to a **service**: a bigger computer that runs the model and sends the answer back. No Mac is needed. The usual service is Turing, at turing.jaybulb.com. To use another one, put its address in a file on the card, `SAMANTHA.TXT` in the JT folder. Your Pi's own details, its address, clock and Wi-Fi, go only to a service you chose, never to the usual one.
+
+Some questions never leave the Pi at all. Ask for the weather, the time, the date or a sum, or say "open Notes", and `arch/arm64/samlocal.h` answers on the spot, from the Weather app's own reading and the Pi's own clock. It answers only when it knows every word of the question. "What's the weather" stays on the Pi; "what's the weather in Paris" goes to the service.
+
+A developer's card can also use a **relay**, a small program on a Mac, `tools/claude-relay/relay.py`, that asks Claude and sends the answer back.
 
 ![A question goes from the Pi to the relay on the Mac and back.](art/relay.svg)
 
-> **Try it yourself** With the relay running on your Mac, type `sam what's the weather like` in Terminal. Or hold Space on the desktop and ask her out loud.
+> **Try it yourself** With the Pi on Wi-Fi, type `sam what's the weather like` in Terminal, then `sam why is the sky blue`. The Pi answers the first one itself. Or hold Space on the desktop and ask her out loud.
 
 ## Actions
 

@@ -60,14 +60,19 @@ try:
     # Ctrl+Alt+Backspace: the deliberate shell chord (plain Esc on a bare
     # desktop is now a no-op, kernel.c gui_run).
     key_combo("ctrl", "alt", "backspace"); time.sleep(1.0)          # into the shell
-    type_line("weatherfx " + MODE)
     type_line("wallpaper map")           # 4.11.4: the default is plain grey now, pick the map first
     type_line("wallpaper fetch")
     for _ in range(60):
         time.sleep(1)
         log = open(LOG, errors="replace").read()
         if re.search(r"^wall=", log, re.M) or re.search(r"^wallerr=", log, re.M): break
-    type_line("gui"); time.sleep(4.0)    # desktop again, wind tick drawing particles
+    type_line("weatherfx " + MODE)        # 15.4.1: after the fetch, when the shell surely has the keys (first in line, it was lost)
+    seen = open(LOG, errors="replace").read().count("guidesktop")
+    type_line("gui")                     # desktop again, wind tick drawing particles
+    for _ in range(300):                 # 15.4.1: `gui` replays the splash; a fixed 4 s grabbed it on a slow runner
+        if open(LOG, errors="replace").read().count("guidesktop") > seen: break
+        time.sleep(0.1)
+    time.sleep(2.0)
     cmd({"execute": "pmemsave", "arguments": {"val": FB, "size": W * H * 4, "filename": RAW}})
     # QEMU can tear down the QMP socket the instant it processes quit,
     # before this side ever reads a reply -- a real race, not a bug in

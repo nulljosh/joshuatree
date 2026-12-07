@@ -119,13 +119,14 @@ def trace(out, want_time):
     check("data pages start right after the 8 code pages, page aligned", di == ci + 8 * 4096 and ci % 4096 == 0, "%s %s" % (code, data))
     check("the pool starts inside the last data page, past the image", di <= bi < di + 4096 and bi % 16 == 0 and bi - ci == (int(size) + 15) // 16 * 16, "%s %s" % (data, bss))
     fault = "M3 EL0 fault: data abort, permission fault level 3, address " + code
+    kern = "0x%016x" % (ci - 0x10000 + 0x4000)   # 15.1.0: UP_KERN in the arena (UP_APP = code - 0x10000), wherever the arena starts
     probe = [r"EL0: relocated pointer in the data page points into the image", "EL0: pool reads zero", "EL0: data page and pool are writable",
              re.compile(r"M3c svc 13 a0=%s -> %d$" % (bss, want_time)), "EL0: time stored through a pool pointer",
              "M3c svc 13 a0=%s -> -14" % code, "EL0: time into a code page refused, returned -14",
              re.compile(r"M3c svc 20 a0=0x0{16} -> [1-9]\d*$"), "EL0: getpid answered", fault, "M3c probe survived the code write"]
     want = ["M3b EL0 C task starts", re.compile(r"M3c load hello: \d+ bytes, 1 code pages, 0 relocations, "), "jt-hello: start",
             re.compile(r"M3c svc 5 a0=0x[0-9a-f]{16} -> -2$"), "jt-hello: open failed -2", "M3 EL0 exit 1", "M3b userland C ok",
-            "M3d file call abuse starts", "M3c svc 5 a0=0x0000000044004000 -> -14", "EL0: open of a kernel pointer refused, -14",
+            "M3d file call abuse starts", "M3c svc 5 a0=%s -> -14" % kern, "EL0: open of a kernel pointer refused, -14",
             "EL0: read into kernel memory refused, -14", re.compile(r"M3c svc 5 a0=0x[0-9a-f]{16} -> -22$"), "EL0: open of a path with .. refused, -22",
             re.compile(r"M3c svc 389 a0=0x[0-9a-f]{16} -> -22$"), re.compile(r"M3c svc 390 a0=0x[0-9a-f]{16} -> -22$"),
             "EL0: mkdir and unlink of a path with .. refused, -22", re.compile(r"M3c svc 401 a0=0x[0-9a-f]{16} -> -22$"), "EL0: readfile of 4 GB refused, -22",
@@ -148,7 +149,7 @@ def trace(out, want_time):
                 "M3 userland FAIL", "jt-hello: nosys=", "KERNEL CRASH"):
         check("%r never printed" % bad, bad not in out, bad)
     check("the M3a deliberate faults still fault (kernel page, kernel text)",
-          "M3 EL0 fault: data abort, permission fault level 3, address 0x0000000044004000" in out
+          "M3 EL0 fault: data abort, permission fault level 3, address %s" % kern in out
           and "M3 EL0 fault: instruction abort, permission fault level 2, address 0x0000000040000000" in out, out[:900])
 
 try:

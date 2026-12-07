@@ -8,9 +8,9 @@ LD := ld.lld
 # as a general-purpose register and the chain walk has nothing to follow.
 
 KERNEL_SRCS := kernel/gdt.c kernel/idt.c kernel/pic.c kernel/irq.c kernel/pmm.c \
-               kernel/paging.c kernel/acpi.c kernel/kheap.c kernel/task.c kernel/exec.c kernel/ring3.c kernel/ring3app.c kernel/syscall.c kernel/brk.c kernel/shellsys.c kernel/r3stress.c \
+               kernel/paging.c kernel/acpi.c kernel/smp.c kernel/kheap.c kernel/task.c kernel/exec.c kernel/ring3.c kernel/ring3app.c kernel/syscall.c kernel/brk.c kernel/shellsys.c kernel/r3stress.c \
                kernel/gui_prims.c kernel/gui_paint.c kernel/dock_geom.c kernel/dock_draw.c kernel/app.c kernel/backtrace.c kernel/entropy.c kernel/auth_kdf.c kernel/picker.c kernel/weather.c kernel/wallmap.c kernel/settings.c kernel/selftest.c kernel/taskdemo.c kernel/shellfs.c kernel/shellnet.c kernel/wxtest.c kernel/multiwin.c kernel/progtest.c kernel/guitest.c kernel/panic.c kernel/gui_shapes.c kernel/klog.c kernel/icons.c kernel/appsfolder.c kernel/bootscreen.c kernel/menu.c kernel/clockicon.c kernel/hint.c kernel/stocks.c kernel/auth.c kernel/settings_ui.c kernel/phone_home.c kernel/shell.c kernel/bench.c kernel/wallpaint.c kernel/uitext.c kernel/menubar.c kernel/appview.c kernel/desktop.c kernel/kmain.c kernel/kernel.c
-KERNEL_ASM  := kernel/isr.S kernel/irq_stubs.S kernel/ring3_asm.S
+KERNEL_ASM  := kernel/isr.S kernel/irq_stubs.S kernel/ring3_asm.S kernel/smp_tramp.S
 DRIVER_SRCS := drivers/ata.c drivers/blockdev.c drivers/ramdisk.c drivers/trash.c drivers/fat.c drivers/vfs.c drivers/ramfs.c drivers/pci.c drivers/vbe.c drivers/mouse.c drivers/vmmouse.c \
                drivers/window.c drivers/rtl8139.c drivers/ne2k.c drivers/net.c drivers/http.c drivers/html.c \
                drivers/json.c drivers/font.c \
@@ -196,6 +196,18 @@ user/wc.o: user/wc.c user/jtsys.h
 user/wc.bin: user/wc.o user/libjt.a user/note.ld boot/memmap.ld
 	$(LD) -m elf_i386 -T user/note.ld --oformat binary -o $@ user/wc.o user/libjt.a
 
+user/cat.o: user/cat.c user/jtsys.h
+	$(CC) $(USER_CFLAGS) -c $< -o $@
+
+user/cat.bin: user/cat.o user/libjt.a user/note.ld boot/memmap.ld
+	$(LD) -m elf_i386 -T user/note.ld --oformat binary -o $@ user/cat.o user/libjt.a
+
+user/grep.o: user/grep.c user/jtsys.h
+	$(CC) $(USER_CFLAGS) -c $< -o $@
+
+user/grep.bin: user/grep.o user/libjt.a user/note.ld boot/memmap.ld
+	$(LD) -m elf_i386 -T user/note.ld --oformat binary -o $@ user/grep.o user/libjt.a
+
 # 1.7.7: Keyrate as a ring-3 program (kernel/ring3app.c launches it from
 # the dock). Same flags, same link script, same flat image as the others;
 # it also pulls in drivers/vgafont.h as plain data for its glyphs.
@@ -220,7 +232,7 @@ user/calculator.bin: user/calculator.o user/libjt.a user/note.ld boot/memmap.ld
 	$(LD) -m elf_i386 -T user/note.ld --oformat binary -o $@ user/calculator.o user/libjt.a
 
 # 1.7.14: Quotes, the fourth app out of the kernel, built the same way.
-user/quotes.o: user/quotes.c user/jtsys.h user/libjt/text.h
+user/quotes.o: user/quotes.c user/quotes_deck.h user/jtsys.h user/libjt/text.h
 	$(CC) $(USER_CFLAGS) -c $< -o $@
 
 user/quotes.bin: user/quotes.o user/libjt.a user/note.ld boot/memmap.ld
@@ -406,6 +418,12 @@ drivers/user_note.h: user/note.bin tools/gen/gen_user_bin.py
 
 drivers/user_wc.h: user/wc.bin tools/gen/gen_user_bin.py
 	python3 tools/gen/gen_user_bin.py user/wc.bin drivers/user_wc.h user_wc
+
+drivers/user_cat.h: user/cat.bin tools/gen/gen_user_bin.py
+	python3 tools/gen/gen_user_bin.py user/cat.bin drivers/user_cat.h user_cat
+
+drivers/user_grep.h: user/grep.bin tools/gen/gen_user_bin.py
+	python3 tools/gen/gen_user_bin.py user/grep.bin drivers/user_grep.h user_grep
 
 drivers/user_keyrate.h: user/keyrate.bin tools/gen/gen_user_bin.py
 	python3 tools/gen/gen_user_bin.py user/keyrate.bin drivers/user_keyrate.h user_keyrate
@@ -636,7 +654,7 @@ drivers/user_stocks.h: user/stocks.bin tools/gen/gen_user_bin.py
 drivers/user_activity.h: user/activity.bin tools/gen/gen_user_bin.py
 	python3 tools/gen/gen_user_bin.py user/activity.bin drivers/user_activity.h user_activity
 
-kernel/kmain.o: drivers/user_wc.h drivers/version.h   # 4.25.1: kmain.c holds the wc program and prints the version
+kernel/kmain.o: drivers/user_wc.h drivers/user_cat.h drivers/user_grep.h drivers/version.h   # 4.25.1: kmain.c holds the wc program and prints the version
 kernel/desktop.o: drivers/version.h
 kernel/progtest.o: drivers/user_hello.h drivers/user_note.h
 drivers/user_fbpoke.h: user/fbpoke.bin tools/gen/gen_user_bin.py

@@ -76,6 +76,8 @@
 #include "symtab.h"
 #include "entropy.h"
 #include "user_wc.h"   /* the wc program kmain installs; only this file includes its bytes */
+#include "user_cat.h"
+#include "user_grep.h"
 
 static int bench_at_boot = 0;
 static int poweroff_at_boot = 0; /* 13.25.0: "poweroff" on the boot line, tools/checks/acpi-off-check.py */
@@ -253,6 +255,7 @@ void kmain(unsigned int multiboot_info_addr){
     klog("pmm_init: physical memory map parsed");
     paging_install();
     klog("paging_install: higher-half paging active");
+    { void smp_start(void); smp_start(); }   /* 15.9.0: the other cores up and parked (kernel/smp.c) */
     tasks_init();
     syscall_windows_init(); /* 1.9.23: compositor window rows start empty */
     klog("tasks_init: scheduler ready");
@@ -304,6 +307,12 @@ void kmain(unsigned int multiboot_info_addr){
       if (vfs_read_file("WC.BIN", &probe, 1) < 0 &&
           ring3app_write_packed("WC.BIN", user_wc, USER_WC_CLEN, USER_WC_LEN, USER_WC_SUM, 0) < 0)
           klog("wc: could not install WC.BIN");
+      if (vfs_read_file("CAT.BIN", &probe, 1) < 0 &&
+          ring3app_write_packed("CAT.BIN", user_cat, USER_CAT_CLEN, USER_CAT_LEN, USER_CAT_SUM, 0) < 0)
+          klog("cat: could not install CAT.BIN");
+      if (vfs_read_file("GREP.BIN", &probe, 1) < 0 &&
+          ring3app_write_packed("GREP.BIN", user_grep, USER_GREP_CLEN, USER_GREP_LEN, USER_GREP_SUM, 0) < 0)
+          klog("grep: could not install GREP.BIN");
     }
     settings_load(); /* v47: real settings, saved defaults if SETTINGS.TXT doesn't exist yet */
     /* 1.0.12: apply llmhost=/llmport= AFTER settings_load(), not before --

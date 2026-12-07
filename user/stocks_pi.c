@@ -163,6 +163,19 @@ static int bp_of(int change, int now) {
     while ((change < 0 ? -change : change) > 200000) { change /= 2; pv /= 2; }
     return pv > 0 ? change * 10000 / pv : 0;
 }
+/* The day change, the one number the row and the detail both show: the latest quote against the previous close (dprice and
+   dprev are the same 1D quote, the kernel's feed). The chart's range change is never a day change. */
+static int day_chg(int i) { return dprice[i] - dprev[i]; }
+static int day_bp(int i) { return bp_of(day_chg(i), dprice[i]); }
+static int row_bp[ROWS] JT_DATA;   /* what the last frame drew in each row's pill, in basis points */
+static int det_bp JT_DATA;         /* what it drew in the detail line */
+static int put_int(char *b, int p, int v) {
+    if (v < 0) { b[p++] = '-'; v = -v; }
+    char t[12]; int k = 0;
+    do t[k++] = (char)('0' + v % 10); while ((v /= 10) > 0);
+    while (k) b[p++] = t[--k];
+    b[p] = 0; return p;
+}
 
 static int rows_visible(void) { int n = ((int)win.height - (TOP + 28) - 8) / ROW_H; return n < 1 ? 1 : n; }
 
@@ -185,7 +198,7 @@ static void draw(void) {
         chart(118, y + 10, 60, 26, pts[i], np[i], col);
         fmt_price(price[i], b);
         text(b, SIDE_W - 16 - tw(b, 0), y + 6, INK, 0);
-        fmt_pct(bp_of(dprice[i] - dprev[i], dprice[i]), b);
+        row_bp[i] = day_bp(i); fmt_pct(row_bp[i], b);
         int pw2 = tw(b, 0) + 12;
         rect(SIDE_W - 16 - pw2, y + 26, pw2, 20, col);
         text(b, SIDE_W - 16 - pw2 + 6, y + 28, 0x00FFFFFF, 0);
@@ -193,12 +206,12 @@ static void draw(void) {
     text(SYM(sel), px, TOP, MUTED, 0);
     text(NAME(sel), px, TOP + 22, INK, 1);
     int n = have[sel] ? np[sel] : 0, delta = 0;
-    if (n) delta = pts[sel][n - 1] - pts[sel][0];
+    if (n) delta = day_chg(sel);
     unsigned col = delta >= 0 ? GREEN : RED;
     if (n) {
         fmt_price(price[sel], b); text(b, px, TOP + 50, INK, 1);
         fmt_signed(delta, 1, b); int dx = text(b, px, TOP + 72, col, 0);   /* its own row: the window can be narrow */
-        fmt_pct(bp_of(delta, pts[sel][n - 1]), b); text(b, dx + 14, TOP + 72, col, 0);
+        det_bp = day_bp(sel); fmt_pct(det_bp, b); text(b, dx + 14, TOP + 72, col, 0);
     } else text("Prices unavailable", px, TOP + 50, MUTED, 0);
     int cy0 = TOP + 108, ch = HH - cy0 - 72;
     if (ch < 60) ch = 60;
@@ -222,7 +235,10 @@ static void draw(void) {
         } else cat(b, q, "time unknown");
         text(b, px, sy, MUTED, 0);
     } else text("Prices unavailable right now", px, sy, MUTED, 0);
-    text("+ adds a symbol, Delete takes one off", px, sy + 22, MUTED, 0);
+    {   /* 15.1.4: at 800x600 the whole hint ran past the window edge; the short one fits */
+        static const char HINT[] = "+ adds a symbol, Delete takes one off";
+        text(tw(HINT, 0) <= pw ? HINT : "+ adds, Delete removes", px, sy + 22, MUTED, 0);
+    }
     if (adding) {   /* the symbol being typed, in the watchlist's own row style, under the last row */
         int ay = TOP + 28 + (nrows - first < vis ? nrows - first : vis - 1) * ROW_H;
         rect(8, ay, SIDE_W - 16, ROW_H - 4, SELBG);
@@ -230,6 +246,11 @@ static void draw(void) {
         text(b, 20, ay + 16, INK, 1);
     }
     int ln = cat(b, cat(b, 0, "stocks: sel "), SYM(sel)); b[ln++] = '\n'; jt_write(1, b, (unsigned)ln);
+    if (n) {   /* one line per pick: the row's and the detail's day change in basis points, for tools/checks/arm64-stocks-check.py */
+        ln = cat(b, cat(b, 0, "stocks: day "), SYM(sel));
+        ln = cat(b, ln, " row "); ln = put_int(b, ln, row_bp[sel]);
+        ln = cat(b, ln, " detail "); ln = put_int(b, ln, det_bp); b[ln++] = '\n'; jt_write(1, b, (unsigned)ln);
+    }
 }
 
 __attribute__((section(".text.start"), used))

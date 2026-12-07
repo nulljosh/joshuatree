@@ -2,6 +2,14 @@
 
 How to use it, put it on a Raspberry Pi 4, and build the hardware.
 
+<img src="brand/readme-desktop.png" width="100%" alt="The desktop on a Raspberry Pi, on its Dunes wallpaper">
+
+<p>
+<img src="../landing/shots/app-notes.webp" width="32%" alt="Notes">
+<img src="../landing/shots/app-terminal.webp" width="32%" alt="The Terminal">
+<img src="../landing/shots/app-weather.webp" width="32%" alt="Weather">
+</p>
+
 ## Use it
 
 ### Keys
@@ -105,18 +113,40 @@ sudo cat jt/home/bob/NOTE.TXT    # another person's folder, as admin
 - **Music.** Plays `.WAV` and `.MP3` from `JT/` and `JT/MUSIC/`. Space plays and pauses. Left and Right seek. N and P skip. S shuffles, R repeats. Songs over 3 MB are refused.
 - **Blackcomb (the browser).** Tab picks the next link, Enter follows it. Ctrl+L or a letter starts a new address. Cmd+T opens a tab. The star saves a page as a bookmark. Type `mail:` in the address bar for your inbox. Pages have no JavaScript and no images in the text browser. HTTPS checks against Mozilla's root list. A site signed by anyone else fails on purpose.
 - **Photos.** Shows `.JPG` files in a `PHOTOS` folder. Enter opens one, then r, b and + edit it. Edits are kept. 0 undoes them.
-- **Games.** Chess (you play White), Solitaire, Paddle, Bricks, Depths (a first-person maze, find the pale door), Snake, Mines, Toroid, Hamurapi and Keyrate. Esc closes each one.
+- **Games.** Chess (you play White), Solitaire, Paddle, Bricks, Depths (a first-person maze, find the pale door), Snake, Mines, Toroid, Hamurapi, Keyrate and Coda (name the film from the line). Esc closes each one. In Paddle, Bricks and Depths hold a key to keep moving; in Paddle and Bricks you can also drag with the mouse.
 - **Settings.** Wallpaper, sound, dock size and magnify, Wi-Fi, Bluetooth, Language (twelve languages), Users, and a screen saver.
 - **Blackcomb tabs and Top Sites.** A second tab shows a tab strip. Type two letters of a page you visited to get it offered.
 
 ### Samantha
 
-Samantha does not run on the Pi. The Pi sends your question to the relay on your Mac, which asks the model and sends the answer back over HTTPS. If the Mac is off or Wi-Fi is down, she cannot answer.
+Samantha needs no Mac. The Pi sends your question straight to the AI service over its own HTTPS and runs her actions itself. By default that is Turing's hosted Samantha, `turing.jaybulb.com`, which needs no key and spends no Claude credit. If Wi-Fi is down, she cannot answer.
 
-- `sam QUESTION` returns the prompt at once. Her answer prints above it, with the time it took.
+To use another service, put `JT/SAMANTHA.TXT` on the card. It has a `url=https://HOST/PATH` line and, if the service needs one, a `token=` line. The service must take the chat shape Turing's servers take (`/api/chat` or `/v1/chat/completions`). `tools/flash-pi.sh` writes the file from `~/.config/joshuatree/samantha.txt` (`chmod 600` it, never commit it). The token is never printed.
+
+A development card that also carries a relay token asks the Mac relay only when the service does not answer.
+
+- `sam QUESTION` returns the prompt at once. The prompt says `thinking...` until her answer prints above it.
 - `sam` alone opens a chat view. Enter sends. Esc or `/quit` goes back to the shell.
-- Hold Space (tap Space, then hold it the second time) to talk. Let go to send. This needs a USB microphone and the words service on the Mac.
-- `/status` shows the model, effort and whether the relay answered. `/clear` starts over. `/model auto`, `/model haiku`, `/model sonnet`, `/model opus` choose a model. `/effort low`, `/effort medium`, `/effort high` set effort.
+- Hold Space (tap Space, then hold it the second time) to talk. Let go to send. This needs a USB microphone.
+- `/status` shows the model, effort, the service and whether it answered, and the relay. `/clear` starts over. `/model auto`, `/model haiku`, `/model sonnet`, `/model opus` choose a model. `/effort low`, `/effort medium`, `/effort high` set effort.
+
+#### What to ask her
+
+Put `sam` in front of each. The Pi answers the first four rows itself (15.12.0) and sends nothing. The rest worked on the hosted Samantha on 2026-12-06.
+
+| Ask | What happens |
+|---|---|
+| `what's the weather`, `what's the weather tomorrow` | The Weather app's reading, for your city |
+| `what time is it`, `what day is it` | The Pi's own clock |
+| `open notes`, `open the calculator` | The app opens |
+| `what is 17% of 240` | The sum |
+| `why is the sky blue`, `who wrote Hamlet`, `how far away is the moon` | A short answer |
+| `convert 10 miles to km` | The conversion |
+| `blink the light`, `pi status` | The green light blinks, or the Pi's address, clock and Wi-Fi print |
+| `say good morning` | She says it out loud |
+| `tell me a joke` | A joke |
+
+Not yet, on the hosted service: the weather or the time in another city, writing code, reading a web page, listing files, making an app and follow-up questions. For stocks open the app. She has no timer: the Clock app has a countdown. `take a note` prints the note in the Terminal, it does not save it in Notes. Ask many questions in a row and the service answers 429: wait a minute.
 
 Samantha can act on the Pi. She does it with action lines at the end of an answer, inside `[[ ]]`, at most 80 characters:
 
@@ -155,12 +185,25 @@ If something fails:
 |---|---|
 | Wi-Fi scans but never joins | The network name and password, then reflash the development card |
 | `claude: no network` | Console's Wi-Fi lines, and whether the router gave the Pi an address |
+| `samantha: HOST did not answer` | Wi-Fi and the Pi's clock, then the service. `said 401` means the token in `JT/SAMANTHA.TXT` is wrong |
 | `claude: no token` | Set the relay token on the Mac, then rebuild the development card |
 | `claude: error -401` | The Pi's token and the relay's token do not match |
 | `claude: timeout` | The Mac is awake, the relay runs, and the address is reachable |
 | A web page fails with a TLS error | The certificate, the name or the clock. Never turn certificate checks off |
 
-## The Claude app and the Mac relay
+## Software Update
+
+**Clock.** The Pi sets its clock from the Date header of a verified HTTPS reply from `www.google.com`. It refuses dates before the build and dates before a time it already accepted. There is no HTTP fallback. Before the first sync, the build date is still trusted, so this is a bootstrap, not a battery clock.
+
+**Software Update.** Type `update` in the Terminal. Update and Restart download the new kernel and its signature, and the Pi writes nothing unless the signature is one it trusts. The new kernel runs beside the old one as `KERNEL8.NEW`. If it runs for 20 seconds it becomes `KERNEL8.IMG`. If it does not, turn the Pi off and on to fall back. A card flashed by `tools/flash-pi.sh` keeps your relay key in its kernel, so `update` refuses to replace it. Flash it again instead. Each release's kernel is signed by GitHub's release job with CI's release key (`tools/release-sign.sh`), so a Pi updates with no step on the Mac. That key is trusted for the kernel only, never for an app. Setting it up is one time: run `tools/release-key.sh` on the Mac (it stores the key as the repo's `JT_RELEASE_KEY` secret and writes `arch/arm64/release_key.h`), commit the header, and sign that first release with `tools/update-sign.sh`, since Pis trust the new key only once they run a kernel built with it.
+
+## The Mac relay (going away in 16)
+
+`sam` no longer needs it: the Pi asks Samantha itself (see Samantha above). The relay still serves voice, YouTube and the i386 Claude app until 16 moves them onto the Pi.
+
+<details><summary>Relay setup</summary>
+
+### The Claude app and the Mac relay
 
 Joshua Tree has no native TLS or Node, so Claude Code runs on your Mac and the Pi talks to it through the relay, `tools/claude-relay/relay.py`. The relay is one Python file with only the standard library.
 
@@ -186,7 +229,7 @@ python3 tools/claude-relay/yt.py --token-file ~/.claude-relay-token    # YouTube
 Pick a backend when you start the relay:
 
 - No flag: `claude -p`, on your logged-in Claude plan.
-- `--turing`: Samantha, Joshua's own model. Start `./.venv/bin/python app/serve.py` in the turing repo first. The relay needs it running.
+- `--turing`: Samantha, Joshua's own model. Start `./.venv/bin/python app/serve.py` in the turing repo first. The relay needs it running. The Pi no longer needs this for `sam`: it asks Turing itself (see Samantha above).
 - `--api-key-file FILE --allow-api-spend`: the Messages API, paid from your credit. It refuses to start without `--allow-api-spend`.
 
 To try it in QEMU, the relay listens on `127.0.0.1:8765`. QEMU reaches the Mac's loopback at `10.0.2.2`:
@@ -208,7 +251,7 @@ In Joshua Tree, open Settings, then Assistant. Set **Claude relay** to `10.0.2.2
 
 **Voice.** `POST /api/tts` turns text into 22050 Hz PCM for the Pi. The ElevenLabs key stays on the Mac in `~/.config/joshuatree/elevenlabs.key`, which needs `chmod 600`. Requests are capped at 400 characters and 5000 a day.
 
-## Encrypted Pi relay
+### Encrypted Pi relay
 
 The Pi sends its relay token over HTTPS. It refuses a plain HTTP relay and never retries without encryption. The i386 build and the default QEMU Terminal still use HTTP on loopback.
 
@@ -256,11 +299,7 @@ CLAUDE_RELAY_HOST=192.168.1.10 TLS_TA="$HOME/.config/joshuatree/relay-tls/ca.pem
 
 `CLAUDE_RELAY_HOST` is only a first guess. If the Mac moves, the Pi broadcasts one small probe on the LAN and finds the relay. The answer is not trusted. The token goes out only after the Pi proves the `jt-relay` name and our CA.
 
-**Clock.** The Pi sets its clock from the Date header of a verified HTTPS reply from `www.google.com`. It refuses dates before the build and dates before a time it already accepted. There is no HTTP fallback. Before the first sync, the build date is still trusted, so this is a bootstrap, not a battery clock.
-
-**Software Update.** Type `update` in the Terminal. Update and Restart download the new kernel and its signature, and the Pi writes nothing unless the signature is one it trusts. The new kernel runs beside the old one as `KERNEL8.NEW`. If it runs for 20 seconds it becomes `KERNEL8.IMG`. If it does not, turn the Pi off and on to fall back. A card flashed by `tools/flash-pi.sh` keeps your relay key in its kernel, so `update` refuses to replace it. Flash it again instead. Each release's kernel is signed by GitHub's release job with CI's release key (`tools/release-sign.sh`), so a Pi updates with no step on the Mac. That key is trusted for the kernel only, never for an app. Setting it up is one time: run `tools/release-key.sh` on the Mac (it stores the key as the repo's `JT_RELEASE_KEY` secret and writes `arch/arm64/release_key.h`), commit the header, and sign that first release with `tools/update-sign.sh`, since Pis trust the new key only once they run a kernel built with it.
-
-A real board still needs testing for Wi-Fi timing, the probe over a real router, and certificate renewal.
+</details>
 
 ## Raspberry Pi
 
@@ -451,18 +490,6 @@ The fan runs off the header: red to pin 4 (5 V), black to pin 6 (ground). Pin 6 
 ### Software release history
 
 The release notes and `git log` hold the history. Each major version has one line in [ROADMAP.md](ROADMAP.md#shipped).
-
-### 7.0 board day
-
-Check Wi-Fi, mail and calendar on the real Pi. Stop at the first failure and send that step's lines.
-
-1. **Sign in.** Time from Enter at the login screen to the desktop.
-2. **Wi-Fi.** `wifi` lists networks. In Settings, Wi-Fi, press R, pick a second network and type its password. It says `Joined.` within about 15 seconds.
-3. **Web.** `browse en.wikipedia.org/wiki/Raspberry_Pi`, then the same page in Blackcomb. Note any page that comes back blank or with a TLS error.
-4. **Mail.** `mail login imap.mail.me.com YOUR-APPLE-ID`, then `mail`, then `mail 1`. Reply to yourself and check it arrives.
-5. **Calendar.** Use a scratch calendar. `calendar caldav https://caldav.icloud.com/ YOUR-APPLE-ID`, `calendar use N`, add a day, then `calendar sync`.
-6. **History.** Open a second tab with Cmd+T. Type two letters of a page you visited. It should offer it.
-7. **Bluetooth keyboard.** `bt scan`, `bt pair NAME`, then type the six digits.
 
 </details>
 

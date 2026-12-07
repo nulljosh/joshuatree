@@ -31,7 +31,7 @@
 # from CLAUDE_RELAY_HOST, CLAUDE_RELAY_PORT and CLAUDE_RELAY_TOKEN_FILE (default ~/.claude-relay-token), but only when
 # JT_WIFI_DEV=1 (tools/flash-pi.sh) or CLAUDE_RELAY_TOKEN_FILE is set explicitly (the checks); a release build has neither.
 JT_VERSION := $(shell tr -d '\n' < ../../VERSION)   # the tree menu's About line (main.c)
-CC = clang -target aarch64-none-elf -ffreestanding -fno-stack-protector -mgeneral-regs-only -O2 -Wall -Wextra -DJT_VERSION='"$(JT_VERSION)"' $(KFLAGS)
+CC = clang -target aarch64-none-elf -ffreestanding -fno-stack-protector -mgeneral-regs-only -O2 -Wall -Wextra -DJT_VERSION='"$(JT_VERSION)"' -DDOCK_TILES=16 $(KFLAGS)
 # ttf.c, text.c and libc.c are the one part that uses floating point (the TrueType rasterizer), so they skip
 # -mgeneral-regs-only; start.S turns the FPU on at EL1. Everything else stays integer-only.
 FPCC = clang -target aarch64-none-elf -ffreestanding -fno-stack-protector -fno-math-errno -fno-builtin -O2 -Wall -Wextra -Wno-unused-parameter
@@ -107,11 +107,11 @@ claude_cfg.h: claude_cfg.sh FORCE
 	@./claude_cfg.sh
 wifi_cfg.h: wifi_cfg.sh FORCE
 	@./wifi_cfg.sh
-ask.o: ask.c home.h claude_cfg.h tls.h ../../drivers/http.h ../../drivers/net.h
+ask.o: ask.c home.h samdirect.h claude_cfg.h tls.h ../../drivers/http.h ../../drivers/net.h
 	$(NETCC) -c ask.c -o $@
 # A Pi image carries the relay token only on the dev card (JT_WIFI_DEV=1, the same flag that carries the Wi-Fi key);
 # a release build has no relay config at all. tools/checks/pi-release-notoken-check.sh proves it. QEMU builds are unchanged.
-pi-ask.o: ask.c home.h claude_cfg.h tls.h ../../drivers/http.h ../../drivers/net.h
+pi-ask.o: ask.c home.h samdirect.h claude_cfg.h tls.h ../../drivers/http.h ../../drivers/net.h
 	$(NETCC) -DPI_BUILD $(if $(filter 1,$(JT_WIFI_DEV)),,-DCLAUDE_RELEASE) -c ask.c -o $@
 ttf.o: ../../drivers/ttf.c
 	$(FPCC) -c $< -o $@
@@ -148,9 +148,9 @@ inflate.o: ../../drivers/inflate.c
 	$(CC) $(SHARED) -c $< -o $@
 jpeg.o: ../../drivers/jpeg.c ../../drivers/jpeg.h   # 6.14.0: Blackcomb's inline JPEGs (Movies has its own ring-3 copy)
 	$(CC) $(SHARED) -c $< -o $@
-wall.o: wall.c park_wall.h
+wall.o: wall.c park_wall.h studio_wall.h dunes_wall.h
 	$(CC) $(SHARED) -c $< -o $@
-pi-wall.o: wall.c park_wall.h   # 8.9.0: the Pi starts on the park picture
+pi-wall.o: wall.c park_wall.h studio_wall.h dunes_wall.h   # 8.9.0: the Pi starts on the park picture
 	$(CC) $(SHARED) -DPI_BUILD -c $< -o $@
 # The dock: the i386 desktop's own painters and dock layout, the same source files, drawn through main.c's window shim.
 GUIOBJ = gui_paint.o dock_geom.o
@@ -215,7 +215,7 @@ user.o: user.S
 # mp3.c (minimp3) does its sums in floating point, so it alone is built without -mgeneral-regs-only (UFPCC); EL0 may use
 # the FPU and vectors.S keeps an app's FP registers across every call and park. The kernel stays integer-only.
 # userapps.S bakes the images in with .incbin and lists them; a new app is a name in UAPPS and a row there.
-UAPPS = hello calendar notes music books finder mail weather stocks reminders mines toroid hamurabi keyrate solitaire paddle bricks depths snake chess movies photos
+UAPPS = hello calendar notes music books finder mail weather stocks reminders mines toroid hamurabi keyrate solitaire paddle bricks depths snake chess movies photos coda
 USEROBJ = user.o userapps.o
 UCC = clang -target aarch64-none-elf -ffreestanding -fno-stack-protector -mgeneral-regs-only -mstrict-align -fPIE -fdirect-access-external-data -fno-builtin -fno-asynchronous-unwind-tables -Os -Wall -Wextra -I../../user
 UFPCC = $(filter-out -mgeneral-regs-only,$(UCC))
@@ -249,6 +249,9 @@ uapp_%.o: ../../user/%.c ../../user/jtsys.h $(UJT)/text.h $(UJT)/osk.h $(UJT)/hi
 # 3.17.0: the app called reminders is user/remindpi.c (the Pi's macOS-shaped list), not user/reminders.c, which is the i386 one; this rule beats the pattern above.
 uapp_reminders.o: ../../user/remindpi.c ../../user/jtsys.h $(UJT)/text.h
 	$(UCC) -c $< -o $@
+# 15.12.0: Coda is i386's Quotes under its own name.
+uapp_coda.o: ../../user/quotes.c ../../user/quotes_deck.h ../../user/jtsys.h $(UJT)/text.h
+	$(UCC) -c $< -o $@
 uapp_music.o: $(UJT)/wav.h $(UJT)/mp3.h $(UJT)/stdlib.h $(UJT)/string.h $(UJT)/mascot.h mascot_art.h
 uapp_books.o: $(UJT)/mascot.h mascot_art.h
 # Mail (3.15.0) is the three-pane user/mailpi.c, not i386's user/mail.c: the app is still called mail.
@@ -271,7 +274,7 @@ vectors.o: vectors.S
 # main.c is being split (4.23.2 on): MAINSRC is main.c and the files cut out of it. Every build that compiles main.c
 # compiles each of them with the same flags (a test build's -D, PI_BUILD, MAINFLAGS) and links them into the one
 # object (ld -r) the image links, so the split never changes what a test build turns on, nor any link line.
-MAINSRC = main.c virtio.c boot.c desk.c keys.c windows.c appwin.c pointer.c crash.c console.c eltests.c feeds.c gpu.c heat.c
+MAINSRC = main.c virtio.c boot.c desk.c keys.c windows.c appwin.c pointer.c crash.c console.c eltests.c feeds.c gpu.c heat.c perf.c
 # Each rule sets MAINFLAGS_PART (a target-specific variable, so flags holding commas, like APP_NAME=a,b,c, survive)
 # and runs MAINLINK.
 MAINLINK = set -e; for f in $(MAINSRC); do $(CC) $(MAINFLAGS_PART) -c $$f -o $@.$${f%.c}.o; done; ld.lld -r -o $@ $(patsubst %.c,$@.%.o,$(MAINSRC))
@@ -361,7 +364,7 @@ $(eval $(call variant,heat,-DHEAT_TEST,,))
 $(eval $(call variant,fp,-DFP_TEST,fptest.o,))
 $(eval $(call variant,fpnosave,-DFP_TEST,fptest.o,-DFP_NOSAVE))
 $(eval $(call variant,oom,-DOOM_TEST -DHEAP_SIZE=$(OOM_HEAP)UL,,))
-$(eval $(call variant,hover,-DDOCK_HOVER_TEST=3,,))
+$(eval $(call variant,hover,-DDOCK_HOVER_TEST=5,,))
 $(eval $(call variant,cursor,-DCURSOR_TEST,,))
 $(eval $(call variant,drag,-DDRAG_TEST,,))
 APP_NAME ?= calendar
@@ -386,7 +389,7 @@ $(eval $(call variant,ptrburst,-DPTR_BURST_TEST,,))
 ptrbursttest: ptrburst-kernel8.elf
 $(eval $(call variant,lowmem,-DBROWSER_LOWMEM_TEST,,))
 lowmemtest: lowmem-kernel8.elf
-$(eval $(call variant,feedsfix,-DFEEDS_TEST_PORT=18471,,))
+$(eval $(call variant,feedsfix,-DFEEDS_TEST_PORT=18471 -DCAL_TEST_UTC=1775000000UL,,))
 feedsfixtest: feedsfix-kernel8.elf
 $(eval $(call variant,glitch,-DFB_BOOT_W=1920 -DFB_BOOT_H=1080 -DHEAP_SIZE=40UL*1024*1024,,))
 glitchtest: glitch-kernel8.elf

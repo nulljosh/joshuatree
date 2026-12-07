@@ -103,7 +103,9 @@ try:
         fails.append("SYS_WINDOW_OPEN never succeeded from ring 3")
     if not wait_serial("portfolio: ring-3 window 804x345", 10):
         fails.append("the program did not report the app viewport's size (expected 804x345) through write()")
-    time.sleep(0.5)
+    # 15.9.1: wait for the first painted frame (a deadline and a poll); a fixed 0.5 s sampled the wallpaper on a slow runner
+    end = time.time() + 8
+    while time.time() < end and not near(row_pixel(6), SEL_COLOR): time.sleep(0.25)
 
     # 2. the About block is above, Epiphany (row 6) is the selected app row
     r6, r7 = row_pixel(6), row_pixel(7)

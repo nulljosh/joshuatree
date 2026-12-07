@@ -6,6 +6,8 @@ Done on the board, 2026-11-01 and 11-02 (8.0 to 8.9): the flat boot, mouse pairi
 
 Everything here runs on the Pi by itself (Joshua, 2026-11-30: nothing may need the Mac). The `bench` remote and every other relay feature are being moved onto the Pi and then deleted; for the GPU, `gpu test` (step 47) is the whole check.
 
+**Today, 2026-12-06: steps 49 to 53, in that order.** Step 49 is the 16.0.0 gate.
+
 1. **10.0 on the monitor.** Boot to the tree, then the desktop. `mem` shows heap pages; `cores` lists cores 1 to 3. Settings, About says 10.0.0.
 2. **Screen reader.** Cmd+F5 or `reader on`. Left and Right along the dock are captioned and spoken.
 3. **Language.** Settings, Language, Español, restart. It stays Spanish.
@@ -32,7 +34,7 @@ Everything here runs on the Pi by itself (Joshua, 2026-11-30: nothing may need t
 24. **Shortcuts.** `shortcut loud = vol 30; vol`, then `shortcut loud`.
 25. **Tab groups.** `tab new`, then `tab group save work`. Close the tab, then `tab group work` brings both back.
 26. **Photos.** Two `.JPG` files in a `PHOTOS` folder show in the grid. r, b and + edit. Edits survive a restart. 0 undoes them.
-27. **YouTube.** With `yt.py --lan` running on the Mac, Blackcomb plays `youtube.com/watch?v=QW29Ly55Kvs` in full, with sound.
+27. **YouTube.** Dropped in 16.0.0 with the Mac relay (decided 2026-12-06): it needed `yt-dlp` on the Mac. Skip it.
 28. **Parental controls.** `adduser kid kidpass`, `sudo limits kid apps notes,calculator`, `sudo limits kid web off`. Signed in as kid, Mines is refused.
 29. **Bluetooth headphones and keyboard.** `bt find`, `bt connect 1`, then play a song. Then a keyboard: `bt connect N`.
 30. **GPU.** `gpu` ends with `gpu: ready` (confirmed on the board, Joshua, 2026-11-15; the rest of this step has not run on the board yet). `gpu clear` paints a 64x64 tile. `gpu fill` (13.20.0) paints a terracotta panel in the middle of the screen. `gpu copy` copies the top-left third of the screen one third to the right. `gpu bench` (13.28.0) prints a frame's time by the CPU and by the GPU, then which is faster: send both lines word for word, they decide v14. Any other line, send it word for word.
@@ -54,5 +56,16 @@ Everything here runs on the Pi by itself (Joshua, 2026-11-30: nothing may need t
 46. **Keyboard stays paired (13.28).** With a USB keyboard: `bt find`, `bt connect N` for the Bluetooth keyboard, type a little. Restart: the keyboard types within half a minute with nothing typed (the UART says `bt: reconnecting`). Leave it until it sleeps, then press a key: `is calling, reconnecting` and it types. `bt` says `press a key on it to reconnect` while it is away. The Bluetooth mouse keeps working throughout.
 
 47. **The GPU draws the screen (13.29.0).** `gpu test` on the Pi runs steps 30 and 47 by itself and prints PASS or FAIL for each, then `6 of 6 passed`; send the lines if not. Then by eye: `gpu`, then `gpu present on`. Drag a window, open apps, scroll Blackcomb for a minute: nothing smears or stays stale. `gpu present` counts the frames and says if any fell back to the CPU (send that line). `gpu present off` goes back. With `gpu bench`'s lines this decides 14.0.
+48. **Bluetooth only, the saver still comes (15.1.2).** No USB keyboard or mouse: only the Bluetooth ones. Screen saver after 1 minute, then leave it, even once the mouse naps. The screen dims, the clock shows, and a key or a click brings it back. On a card from before 15.1 the desktop starts on Dunes, not the park. `gpu test` leaves every window whole. `temp` ends `cpu 1500 MHz` or more, not 600, and Paddle and Blackcomb's scroll keep up (5 December 2026: GPU 6 of 6 and the saver with a USB keyboard passed on the board).
+
+49. **Samantha with the Mac off (16.0.0 gate).** Mac shut down or asleep. `sam why is the sky blue`, then `sam what is 17% of 240`, then `sam open notes`. She answers the first two, Notes opens, and the UART says `samantha: asking`, never the relay. Then voice: `sam`, tap Space, press it again and hold, ask a question, let go: she answers aloud. The other half of the gate is ROADMAP, Next 2: what the hosted service cannot answer yet.
+50. **Every core (15.9).** Terminal: `cores` lists cores 0 to 3, each up, with a count. Run it again a minute later: every count grew.
+51. **Two Bluetooth mice at once.** Pair the first mouse in Settings, Bluetooth, then the second. Both move the one pointer, and both still work after a restart. Board-night list: two LE devices at once.
+52. **Blackcomb scrolling.** Open a long page (`en.wikipedia.org/wiki/Raspberry_Pi`) and scroll top to bottom with the wheel and with the keys. Say if it lags or tears.
+53. **A big download over Wi-Fi.** On Wi-Fi only, open a page with large pictures, then `update`. Neither stalls. Board-night list: Wi-Fi frames over 2048 bytes.
+54. **The dock as on a Mac (15.11.0).** Sixteen tiles in a Mac's order: Files, Apps, Blackcomb, Mail, Photos, Calendar, Reminders, Notes, Movies, Music, then Samantha, Weather, Stocks, Terminal, Settings and the Trash. The four new icons are glass like the rest. Hover each new one: its name shows. Click each: it opens, and a dot shows under it while it is open. Left and right arrows with nothing open walk all sixteen. In Settings, Language, pick Español: Photos, Music and Movies read Fotos, Música and Películas (15.11.1).
+55. **A quicker mouse (15.12.0).** With the Bluetooth mouse: `bt` ends with how often it reports, 15 ms or less (it was 48). Drag a window: it keeps up. Rest the pointer just outside a window's edge: a double arrow, and a drag from there resizes.
+56. **Hold to move (15.12.0).** Bricks: hold an arrow and the paddle slides, then drag it with the mouse. Depths: hold two arrows to walk and turn at once.
+57. **Samantha on the Pi (15.12.0).** `sam what's the weather`, `sam what time is it`, `sam open notes`. Each answers at once, with only the answer on screen.
 
 Steps 1 to 3 are 10.0. Step 4 is 9.0's touch screen. Steps 5 to 9 are the 8.x fixes.

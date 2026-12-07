@@ -41,7 +41,7 @@ static unsigned sent;                    /* the opcode of ours in flight, 0 when
 static unsigned handle;
 static unsigned char peer[6], peer_cod[3], peer_psrm; static char peer_name[32];
 static unsigned char saved_addr[6], saved_cod[3]; static int has_saved;
-static void ch_open(unsigned c); static void ch_accept(unsigned c, unsigned id); static void let_go(void); void btc_flush(void);
+static void ch_open(unsigned c); static void ch_accept(unsigned c, unsigned id); static void let_go(void); void btc_flush(void); static void l2_fresh(void);
 /* 13.28: the saved keyboard comes back by itself. inbound: it called us; dev_opens: it opened its own HID channels;
    wait_dev: an inbound link is encrypted and we give it a moment to open them; pend: its channel requests answered
    "pending" until encryption is on; quiet: a link nobody typed for, so nothing goes to the Terminal. */
@@ -120,7 +120,7 @@ static void classic_setup(void) {   /* the classic events, Simple Pairing, exten
     static const unsigned char mask[8] = { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x3F, 0x20 }, one[1] = { 1 }, two[1] = { 2 };
     queue(0x0C01, mask, 8); queue(0x0C56, one, 1); queue(0x0C45, two, 1); queue(0x1005, 0, 0); setup = 1;
 }
-static void link_fresh(int in) { inbound = in; unattended = in || quiet; dev_opens = wait_dev = pend[0] = pend[1] = 0; hs = 0; handle = 0; }
+static void link_fresh(int in) { inbound = in; unattended = in || quiet; dev_opens = wait_dev = pend[0] = pend[1] = 0; hs = 0; handle = 0; l2_fresh(); }
 static void dial(void) {   /* Create Connection to peer: DM1-DH5 packets (0xCC18, as Linux), its page scan mode, no clock offset, a role switch allowed */
     unsigned char rest[7] = { 0x18, 0xCC, peer_psrm, 0, 0, 0, 1 };
     link_fresh(0); q_addr(0x0405, peer, rest, 7);
@@ -333,6 +333,10 @@ static unsigned sig_id, held;   /* hs: 0 none, 1 control opening, 2 interrupt op
 static unsigned lcid[4] = { 0x0040, 0x0041, 0x0042, 0x0043 }, rcid[4], cfg_in[4], cfg_out[4], rmtu[4];   /* HID control, HID interrupt, AVDTP signalling, AVDTP media */
 static const unsigned psm[4] = { 0x11, 0x13, 0x19, 0x19 };
 static unsigned char kb_prev[8];
+static unsigned char l2[160]; static unsigned l2n, l2want;   /* btc_acl's reassembly */
+/* 14.1.2: a new link starts with no channel and no half packet of the last one. A keyboard that called again kept the last
+   link's configured interrupt channel and was "ready" (SET_PROTOCOL sent) with only control open. */
+static void l2_fresh(void) { for (int k = 0; k < 4; k++) rcid[k] = cfg_in[k] = cfg_out[k] = rmtu[k] = 0; l2n = l2want = 0; }
 void btc_flush(void) {
     while (aqh != aqt && credits && bt_tx(aq[aqh % AQ], aqn[aqh % AQ])) { wipe(aq[aqh % AQ], 40); aqh++; credits--; }
     while (aqh == aqt && mqh != mqt && credits && bt_tx(mq[mqh % MQ], mqn[mqh % MQ])) { mqh++; credits--; }   /* signalling first */
@@ -390,6 +394,10 @@ static void on_sig(const unsigned char *p, unsigned n) {   /* signalling: comman
         if (i + 4 + len > n) return;
         i += 4 + len;
         int c = -1;
+        /* 14.1.2: before encryption a channel is only ever pending. Its configuration is refused (invalid CID) and a
+           Connection Response for one of ours ignored, so a device wearing the saved keyboard's address cannot finish
+           the HID channels and type before the saved key is proven (it did: on_data took its reports at hs 3). */
+        if (st != UP && (code == 0x03 || code == 0x04 || code == 0x05)) { if (code == 0x04) { unsigned char r[2] = { 0x02, 0 }; sig(0x01, id, r, 2); } continue; }
         if (code == 0x03 && len >= 8) {   /* Connection Response: dcid, scid, result, status */
             for (int k = 0; k < 4; k++) if ((unsigned)(d[2] | d[3] << 8u) == lcid[k]) c = k;
             if (c < 0) continue;
@@ -432,6 +440,7 @@ static void on_sig(const unsigned char *p, unsigned n) {   /* signalling: comman
 static void on_avdtp(const unsigned char *p, unsigned n);
 static void on_data(unsigned cid, const unsigned char *p, unsigned n) {
     if (cid == 1) { on_sig(p, n); return; }
+    if (st != UP) return;   /* 14.1.2: no keys and no AVDTP from a link whose key is not proven and encrypted yet */
     if (cid == lcid[2]) { on_avdtp(p, n); return; }
     if (hs != 3 || cid != lcid[1] || n < 2 || p[0] != 0xA1) return;   /* DATA Input on interrupt; HANDSHAKE on control is not waited for */
     if (p[1] == 1 && n >= 10) hid_kbd(p + 2, 8, kb_prev);
@@ -524,7 +533,6 @@ void btc_audio(const short *pcm) {   /* 128 stereo frames, 44.1 kHz: one SBC fra
     mseq = (mseq + 1) & 0xFFFF; mts += fpp * 128; pkt_frames = 0;
     btc_flush();
 }
-static unsigned char l2[160]; static unsigned l2n, l2want;
 int btc_acl(const unsigned char *p, unsigned n) {   /* bt.c: an ACL packet; 1 when it was on our link */
     if (n < 4 || st < PAIRING || ((p[0] | p[1] << 8u) & 0xFFF) != handle) return 0;   /* 13.28: from Connection Complete on, so a keyboard's early channel request is heard */
     unsigned pb = p[1] >> 4 & 3, len = p[2] | p[3] << 8u;
@@ -563,6 +571,8 @@ int btc_poll(void) {   /* bt.c's slot is free: a deadline, or the next command. 
     sent = cq_op[k]; bt_hci_cmd(cq_op[k], cq_p[k], cq_n[k]); wipe(cq_p[k], 24);
     return 1;
 }
+int btc_can_wake(void) { return saved_hid() && (listening || st == UP); }
+int btc_link_up(void) { return st == UP; }   /* 15.1.2: the saved keyboard, linked or listened for */
 int btc_busy(void) { return st != IDLE || cqh != cqt || sent || listening || auto_on || !boot_done; }   /* 13.28: listening for the saved keyboard keeps the UART read */
 void btc_status(void) {   /* for `bt`: the saved classic device and the link */
     unsigned char b[LINK_SIZE];

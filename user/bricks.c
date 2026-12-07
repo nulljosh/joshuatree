@@ -180,7 +180,8 @@ void _start(int argc, char **argv) {
         unsigned t = now();
         if (t != last) {
             unsigned n = t - last; if (n > 5) n = 5;
-            while (n--) step();
+            int h = paused || over ? 0 : jt_held(), v = (h & JT_HELD_RIGHT ? 5 : 0) - (h & JT_HELD_LEFT ? 5 : 0);   /* 15.12.0: a held key slides the paddle */
+            while (n--) { if (v) px = clampx(px + v); step(); }
             last = t;
             frame(); flags = JT_POLL_PRESENT;
         } else jt_sched_yield();

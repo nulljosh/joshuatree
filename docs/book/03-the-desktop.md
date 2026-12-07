@@ -20,7 +20,7 @@ Press Cmd and Space to open **Spotlight**, the search box. Type a few letters an
 
 ## One light, everywhere
 
-The dock, the windows and the menus all follow the same rules: one soft light from the top, no dark outlines, and a single accent colour, terracotta, the red-orange of desert clay. The Design rules in `docs/ARCHITECTURE.md` write these down as exact numbers, and checks hold the code to them. That is why the whole system looks like one thing and not a pile of parts.
+The dock, the windows and the menus all follow the same rules: one soft light from the top, no dark outlines, and a single accent colour, blue, which you can change in Settings. The Design rules in `docs/ARCHITECTURE.md` write these down as exact numbers, and checks hold the code to them. That is why the whole system looks like one thing and not a pile of parts.
 
 ## Summary
 

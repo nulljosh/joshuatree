@@ -46,7 +46,7 @@ def screendump(cmd, tmp):
 def px(img, x, y):
     w, h, b = img; i = (y * w + x) * 3
     return tuple(b[i:i + 3])
-def arrow(x, y): return (x, y, 13, 19)
+def arrow(x, y): return (x - 6, y - 6, 19, 25)   # 15.12.0: over an edge the cursor is a double arrow centred on the pointer
 def inside(box, x, y): return box[0] <= x < box[0] + box[2] and box[1] <= y < box[1] + box[3]
 def dots(img, x, y): return [px(img, x + d - 5, y + 16) for d in (24, 46, 68)]
 def not_flat_outside(img, old, new, skip):   # pixels of the old rectangle outside the new one that are not wallpaper
@@ -97,7 +97,7 @@ try:
         W, H = screendump(cmd, tmp)[:2]
         S = 2 if H >= 1080 else 1
         lw_, lh_ = W // S, H // S
-        icon = max(16, min(lh_ * 7 // 100, (min(740, lw_ - 40) - 2 * 10 - 11 * 6) // 12))
+        icon = max(16, min(lh_ * 7 // 100, (min(740, lw_ - 40) - 2 * 10 - 15 * 6) // 16))
         BAND = lh_ - icon - 2 * 10 - 24 - 24
         TOP, BOTTOM, SW = (26 * H // 540) // S + 8, BAND - 22, lw_
         pos = [W // 2, H // 2]

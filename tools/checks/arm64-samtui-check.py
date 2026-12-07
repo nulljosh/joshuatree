@@ -1,80 +1,58 @@
 #!/usr/bin/env python3
 """`sam` with no question opens Samantha as a full-window chat view inside the ARM Terminal (docs/GUIDE.md).
 
-Built like arm64-samfast-check.py: TLS on, a throwaway private CA, the real tools/claude-relay/relay.py with a stub `claude`
-that waits STUB_DELAY seconds before it answers, the relay at the baked host 10.0.2.2. Keys go in through QMP send-key on a
+Against a stand-in for Turing (turing_stub.py, v16: no relay) that waits DELAY seconds before it answers, named at
+10.0.2.2 as the service. Keys go in through QMP send-key on a
 virtio keyboard; everything is read from the UART, where the chat view writes each row it draws as `tui| ...` (the same text
 it hands the renderer). One boot, Terminal open (F2):
-  1. `sam` alone: `tui| open`, the header `Samantha ... local only` (no relay found yet), the input row `you: `, and the
+  1. `sam` alone: `tui| open`, the header `Samantha ... 10.0.2.2` (the service), the input row `you: `, and the
      Terminal's own log still has no Samantha line. The stub is never asked.
-  2. a sum: `you: 10+10` and `sam: 20` land in the history, instantly, with no `thinking` marker and nothing sent to the relay.
+  2. a sum: `you: 10+10` and `sam: 20` land in the history, instantly, with no `thinking` marker and nothing sent to the service.
   3. a question: the `thinking...` marker shows while the stub waits, keys typed meanwhile land on the input row, then
-     `sam: ANSWER` lands in the history, the marker goes, and the header now names `relay 10.0.2.2`. The stub has the one
+     `sam: ANSWER` lands in the history, the marker goes, and the header still names `10.0.2.2`. The stub has the one
      question. A sum typed meanwhile is `sam: still thinking`, as in the shell.
   4. scroll: with more lines than the window, Up, Page Up and Home move the view back (`up N` grows, the last line shown
      falls), Down, Page Down and End bring it back to `up 0`. A new line snaps the view to the newest.
   5. Esc: `tui| closed`, the screen changes (a screendump differs), the zsh prompt works (`sam 3*3` prints 9, the shell's
-     `sam: 9` with no `tui|`), and the busy flag is clear (a relay question runs with no `still thinking`).
+     `sam: 9` with no `tui|`), and the busy flag is clear (a question runs with no `still thinking`).
   6. Esc while she is thinking: the marker says it will leave, the view closes after her answer, and the next question is not
      refused. `/quit` leaves too. A key that is not the chat view's still works (`/status` prints the model line in the history).
-Discriminating: print the usage line for a bare `sam` and step 1 fails; run sums through the relay and step 2 fails; let Esc
+Discriminating: print the usage line for a bare `sam` and step 1 fails; run sums through the service and step 2 fails; let Esc
 return to the desktop without clearing the view and step 5 fails; skip the busy-flag reset and step 6's next sum fails.
 Skips (exit 0) when clang's aarch64 target, ld.lld, openssl or qemu-system-aarch64 is missing.
 Usage: tools/checks/arm64-samtui-check.py   (from the repo root)
 """
-import hashlib, json, os, re, shutil, socket, subprocess, sys, tempfile, time
+import hashlib, http.server, json, os, re, shutil, socket, subprocess, sys, tempfile, time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from freeport import free_port
+from turing_stub import serve
 
 root = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 arch = os.path.join(root, "arch/arm64")
-relay_py = os.path.join(root, "tools/claude-relay/relay.py")
 if not all(shutil.which(t) for t in ("clang", "ld.lld", "qemu-system-aarch64", "openssl")):
     print("SKIP: clang, ld.lld, openssl or qemu-system-aarch64 not installed"); sys.exit(0)
 
-TOKEN = "arm-samtui-check-token-0123456789a"
 ANSWER = "the chat view works"
 DELAY = 6
-STUB = r'''#!/usr/bin/env python3
-import json, os, sys, time, uuid
-prompt = sys.stdin.read()
-with open(os.environ["STUB_LOG"], "a") as f: f.write(json.dumps({"stdin": prompt}) + "\n")
-time.sleep(float(os.environ["STUB_DELAY"]))
-print(json.dumps({"type": "result", "subtype": "success", "is_error": False, "result": os.environ["STUB_ANSWER"], "session_id": str(uuid.uuid4())}))
-'''
 fails = []
 def check(name, ok, detail=""):
     print(("  ok: " if ok else "  FAIL: ") + name + (("  (" + detail[-500:] + ")") if detail and not ok else ""))
     if not ok: fails.append(name)
 
 tmp = tempfile.mkdtemp(prefix="jt-arm-samtui-")
-os.makedirs(tmp + "/bin")
-with open(tmp + "/bin/claude", "w") as f: f.write(STUB)
-os.chmod(tmp + "/bin/claude", 0o755)
-token_file = tmp + "/token"
-with open(token_file, "w") as f: f.write(TOKEN + "\n")
-os.chmod(token_file, 0o600)
-stub_log = tmp + "/stub.log"
-port = free_port()
-
-def sh(*args):
-    subprocess.run(args, cwd=tmp, check=True, capture_output=True)
-sh("openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "365", "-subj", "/CN=Joshua Tree relay CA",
-   "-addext", "basicConstraints=critical,CA:TRUE", "-addext", "keyUsage=critical,keyCertSign,cRLSign", "-keyout", "ca.key", "-out", "ca.pem")
-with open(tmp + "/server.ext", "w") as f:
-    f.write("basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\n"
-            "extendedKeyUsage=serverAuth\nsubjectAltName=DNS:jt-relay\n")
-sh("openssl", "req", "-new", "-newkey", "rsa:2048", "-nodes", "-subj", "/CN=jt-relay", "-keyout", "jt-relay.key", "-out", "server.csr")
-sh("openssl", "x509", "-req", "-in", "server.csr", "-CA", "ca.pem", "-CAkey", "ca.key", "-CAcreateserial", "-days", "30",
-   "-sha256", "-extfile", "server.ext", "-out", "jt-relay.pem")
-
-base_env = {k: v for k, v in os.environ.items() if not k.startswith("CLAUDE_RELAY")}
-def stub_calls():
-    try: return [json.loads(l) for l in open(stub_log)]
-    except FileNotFoundError: return []
-
-relay = None
+calls = []
+class Service(http.server.BaseHTTPRequestHandler):   # Turing's /api/chat, Ollama's shape, slow on purpose
+    def do_POST(self):
+        d = json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0"))))
+        calls.append({"stdin": d.get("messages", [{}])[-1].get("content", "")})
+        time.sleep(DELAY)
+        out = json.dumps({"model": "samantha", "message": {"role": "assistant", "content": ANSWER}, "done": True}).encode()
+        self.send_response(200); self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(out)))
+        self.end_headers(); self.wfile.write(out)
+    def log_message(self, *a): pass
+hport, ca = serve(tmp, Service)
+base_env = {k: v for k, v in os.environ.items() if not k.startswith(("CLAUDE_RELAY", "SAM_HOSTED"))}
+def stub_calls(): return list(calls)
 class Boot:
     def __init__(self):
         self.log, self.sock = tmp + "/boot.uart", tmp + "/boot.qmp"
@@ -121,21 +99,11 @@ class Boot:
     def close(self): self.q.kill(); self.q.wait()
 
 try:
-    print("arm64 samtui: relay on 127.0.0.1:%d (TLS, baked host 10.0.2.2), stub answers after %ds" % (port, DELAY))
+    print("arm64 samtui: the Turing stand-in on 127.0.0.1:%d answers after %ds" % (hport, DELAY))
     subprocess.run(["make", "-C", arch, "clean"], check=True, capture_output=True, timeout=120)
-    env = dict(base_env, CLAUDE_RELAY_HOST="10.0.2.2", CLAUDE_RELAY_PORT=str(port), CLAUDE_RELAY_TOKEN_FILE=token_file, CLAUDE_RELAY_TLS="1")
-    r = subprocess.run(["make", "-C", arch, "TLS_TA=" + tmp + "/ca.pem"], env=env, capture_output=True, text=True, timeout=600)
+    env = dict(base_env, SAM_HOSTED_HOST="10.0.2.2", SAM_HOSTED_PORT=str(hport), CLAUDE_RELAY_TOKEN_FILE=tmp + "/no-token")
+    r = subprocess.run(["make", "-C", arch, "kernel8.elf", "TLS_TA=" + ca], env=env, capture_output=True, text=True, timeout=600)
     if r.returncode: print("FAIL: arch/arm64 does not build:\n" + r.stdout[-2000:] + r.stderr[-2000:]); sys.exit(1)
-    renv = dict(base_env, PATH=tmp + "/bin" + os.pathsep + os.environ["PATH"], STUB_LOG=stub_log, STUB_ANSWER=ANSWER,
-                STUB_DELAY=str(DELAY), CLAUDE_RELAY_TOKEN=TOKEN)
-    err = open(tmp + "/relay.log", "w+")
-    relay = subprocess.Popen([sys.executable, relay_py, "--port", str(port), "--cwd", tmp, "--timeout", "30",
-                              "--tls-cert", tmp + "/jt-relay.pem", "--tls-key", tmp + "/jt-relay.key"],
-                             env=renv, stdout=subprocess.DEVNULL, stderr=err)
-    for _ in range(100):
-        time.sleep(0.05); err.seek(0)
-        if re.search(r"listening on ([\d.]+):(\d+)", err.read()): break
-    else: raise SystemExit("FAIL: the relay did not start")
 
     b = Boot()
     try:
@@ -145,7 +113,7 @@ try:
         check("sam alone opens the chat view, not a usage line", b.wait_for("tui| open\n", 10, since=m) and "usage: sam" not in b.uart()[m:], b.uart()[m:][-300:])
         time.sleep(0.6)
         out = b.uart()[m:]
-        check("the header is Samantha and says local only before any relay", re.search(r"tui\| head Samantha +local only\n", out) is not None, out[-300:])
+        check("the header is Samantha and names the service", re.search(r"tui\| head Samantha +10\.0\.2\.2\n", out) is not None, out[-300:])
         check("the input row is `you: `", "tui| input you: \n" in out, out[-300:])
         opened = b.screen()
         check("the screen changed (the chat view is drawn)", shell is None or opened != shell)
@@ -173,8 +141,8 @@ try:
         time.sleep(0.8)
         out = b.uart()[m:]
         check("the stub had the one question", len(stub_calls()) == 1 and stub_calls()[0]["stdin"] == "hello there friend", repr(stub_calls()))
-        check("the progress lines stay out of the history", "tui| line agent: step" not in out and "tui| line samantha: thinking" not in out and not re.search(r"tui\| line sam: \d+\.\ds \(", out), out[-400:])
-        check("the header now names the relay", re.search(r"tui\| head Samantha +relay 10\.0\.2\.2\n", out) is not None, out[-300:])
+        check("the progress lines stay out of the history", "tui| line agent: step" not in out and "tui| line samantha: thinking" not in out and "tui| line samantha: asking" not in out and "tui| line tls:" not in out and not re.search(r"tui\| line sam: \d+\.\ds \(", out), out[-400:])
+        check("the header still names the service", (re.findall(r"tui\| head Samantha +(\S.*)\n", b.uart()) or [""])[-1] == "10.0.2.2", out[-300:])
         v = b.view(m)
         check("the marker is gone", v is not None and "tui| marker" not in out[out.rindex("tui| view"):], out[-300:])
         # 4. scroll
@@ -215,15 +183,15 @@ try:
         m = b.mark(); b.run("sam 3*3")
         check("the shell works: sam 3*3 prints 9 with no chat view", b.wait_for("sam: 9\n", 5, since=m) and "tui|" not in b.uart()[m:] and "still thinking" not in b.uart()[m:], b.uart()[m:][-300:])
         m = b.mark(); b.run("sam is this still ok")
-        check("the busy flag is clear: a relay question runs", b.wait_for("samantha: thinking", 10, since=m) and "still thinking" not in b.uart()[m:], b.uart()[m:][-300:])
+        check("the busy flag is clear: a question runs", b.wait_for("samantha: asking 10.0.2.2", 10, since=m) and "still thinking" not in b.uart()[m:], b.uart()[m:][-300:])
         check("... and its answer prints in the shell", b.wait_for("sam: " + ANSWER, DELAY + 20, since=m) and "tui|" not in b.uart()[m:], b.uart()[m:][-300:])
         time.sleep(0.8)
         # 6. Esc while she thinks, /quit, and slash commands
         m = b.mark(); b.run("sam"); b.wait_for("tui| open\n", 10, since=m)
-        check("reopened: the header already knows the relay", re.search(r"tui\| head Samantha +relay 10\.0\.2\.2\n", b.uart()[m:]) is not None, b.uart()[m:][-300:])
+        check("reopened: the header names the service", re.search(r"tui\| head Samantha +10\.0\.2\.2\n", b.uart()[m:]) is not None, b.uart()[m:][-300:])
         check("... and the earlier lines are still there", re.search(r"tui\| view 1-\d+/\d+ up 0\n", b.uart()[m:]) is None and b.view(m) is not None and b.view(m)[1] > 10, repr(b.view(m)))
         m = b.mark(); b.run("/status")
-        check("/status prints into the history", b.wait_for("tui| line status: model auto, effort medium\n", 5, since=m), b.uart()[m:][-300:])
+        check("/status prints into the history", b.wait_for("tui| line status: service 10.0.2.2", 5, since=m), b.uart()[m:][-300:])
         m = b.mark(); b.run("another question please")
         b.wait_for("tui| marker thinking...\n", 10, since=m)
         b.key("esc")
@@ -239,15 +207,13 @@ try:
         time.sleep(0.5)
         m = b.mark(); b.run("sam 8*8")
         check("... to a working prompt", b.wait_for("sam: 64\n", 5, since=m), b.uart()[m:][-200:])
-        check("the stub was asked for exactly the three relay questions (two in the chat view, one in the shell)", len(stub_calls()) == 3, repr(stub_calls()))
-        check("the token never appears on the UART", TOKEN not in b.uart())
+        check("the stub was asked for exactly the three questions (two in the chat view, one in the shell)", len(stub_calls()) == 3, repr(stub_calls()))
     finally:
         b.close()
 finally:
-    if relay: relay.kill(); relay.wait()
     subprocess.run(["make", "-C", arch, "clean"], capture_output=True, timeout=120)
     shutil.rmtree(tmp, ignore_errors=True)
 if fails:
     print("FAIL: %d of the samtui checks failed" % len(fails)); sys.exit(1)
-print("PASS: bare sam opens a chat view in the Terminal: header, history, input row, sums answered on the Pi, relay replies with a thinking marker, "
+print("PASS: bare sam opens a chat view in the Terminal: header, history, input row, sums answered on the Pi, service replies with a thinking marker, "
       "Up/Page/Home/End scroll, and Esc or /quit return to a working zsh prompt with the busy flag clear")

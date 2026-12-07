@@ -184,13 +184,22 @@ static int setup(const char *host, int private_only) {
    the request and reads the whole reply (status line, headers, body) into out, then closes. Each returns -1 with
    tls_last_error set: a BearSSL code (BR_ERR_X509_NOT_TRUSTED is 62, BR_ERR_X509_BAD_SERVER_NAME 56), or TLS_ERR_CONNECT,
    TLS_ERR_TIMEOUT for the network under it. */
+/* 15.8.0: one connection kept open after a reply (tls_ask), so the next question to the same host skips the handshake.
+   Turing's Cloudflare front resumes only from session tickets, which BearSSL lacks, so without this every `sam` paid a
+   full handshake (6 to 7 s on the board). net.c has one TCP stream: anyone else's tcp_open changes tcp_stream_port and
+   the kept one is dropped. ponytail: one kept connection, reused only within KEEP_TICKS; per-host pools if more hosts matter. */
+#define KEEP_TICKS 6000   /* 60 s: within a conversation, and short of Cloudflare's idle close */
+static unsigned kept_lport, kept_at; static unsigned short kept_port; static int keep_next;
+unsigned tcp_stream_port(void);   /* net.c */
 static int failed(void) {   /* -1, with the engine's error or the network's in tls_err; closes the connection */
+    kept_lport = 0;
     int e = br_ssl_engine_last_error(&sc.eng);
     tls_err = e != BR_ERR_OK && e != BR_ERR_IO ? e : net_last_error() == NET_ERR_REPLY_TIMEOUT ? TLS_ERR_TIMEOUT : TLS_ERR_CONNECT;
     tcp_close();
     return -1;
 }
 static int connect_with(unsigned ip, unsigned short port, const char *host, int private_only) {
+    kept_lport = 0; kept_port = port;
     tls_err = 0; read_ticks = TLS_READ_TICKS;
     if (!host || !*host) { tls_err = TLS_ERR_CONNECT; return -1; }   /* no name would mean no name check */
     if (!tcp_open(ip, port)) { tls_err = TLS_ERR_CONNECT; return -1; }
@@ -239,7 +248,9 @@ int tls_exchange(const void *request, unsigned request_len, char *out, unsigned 
     int e = br_ssl_engine_last_error(&sc.eng);
     if (e != BR_ERR_OK && e != BR_ERR_IO) return failed();   /* BR_ERR_IO is the plain FIN an HTTP/1.0 server ends with */
     if (total <= 0 && net_last_error() == NET_ERR_REPLY_TIMEOUT) return failed();
-    tcp_close();
+    if (keep_next && (e == BR_ERR_OK) && reply_complete(out, (unsigned)total)) { kept_lport = tcp_stream_port(); kept_at = ticks(); }
+    else { kept_lport = 0; tcp_close(); }
+    keep_next = 0;
     return total;
 }
 /* 6.18.0: a conversation (IMAP) over the open connection: send everything, read what arrives within ticks, close. */
@@ -274,6 +285,26 @@ int tls_exchange_timeout(const void *request, unsigned request_len, char *out, u
     int got = tls_exchange(request, request_len, out, max);
     read_ticks = TLS_READ_TICKS;
     return got;
+}
+/* 15.8.0: one request to host over the kept connection when it is still ours, else a new one (its handshake ticks in
+   *hs). A kept connection the server has since closed answers nothing: the request goes once more on a new one. The
+   request must not say Connection: close. */
+int tls_ask(unsigned ip, unsigned short port, const char *host, const void *request, unsigned request_len, char *out, unsigned max, unsigned reply_ticks, unsigned *hs) {
+    int reused = kept_lport && kept_lport == tcp_stream_port() && kept_port == port && ticks() - kept_at < KEEP_TICKS;
+    for (unsigned k = 0; reused && (host[k] || cur_host[k]); k++) if (host[k] != cur_host[k]) reused = 0;
+    for (int tries = reused ? 2 : 1; tries; tries--, reused = 0) {
+        if (reused) kputs("tls: kept connection reused\n");
+        else {
+            unsigned t0 = ticks();
+            int ok = tls_connect(ip, port, host) == 0 && tls_handshake() == 0;
+            if (hs) *hs += ticks() - t0;
+            if (!ok) return -1;
+        }
+        keep_next = 1;
+        int got = tls_exchange_timeout(request, request_len, out, max, reply_ticks);
+        if (got > 0 || !reused) return got;
+    }
+    return -1;
 }
 int https_fetch(const char *host, unsigned short port, const void *request, unsigned request_len, char *out, unsigned max) {
     return https_fetch_timeout(host, port, request, request_len, out, max, TLS_READ_TICKS);

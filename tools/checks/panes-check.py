@@ -6,7 +6,7 @@ shells. Everything is read from real framebuffer pixels (pmemsave) and the app's
 Panes (user/panes.c) opens with `open=pane`. Geometry, logical px (each shows as a 2x2 block):
 the window content starts at (78,72); the tab rail is the first 148 columns, a tab row is 30 tall from y+14,
 its activity dot sits 20 px in and the row's vertical middle; the pane area starts at rail+1 and each cell
-is 8 wide. The accent #b5502c is the dot colour.
+is 8 wide. The accent #0062cc is the dot colour.
 
 What it proves, in order, each stage named in its FAIL message:
   1. tabs: Ctrl+T makes a second tab; the two tabs print different scrollback (their third text row inks 5
@@ -30,7 +30,7 @@ from jtvm import VM, SCALE
 WX, WY = 78, 72              # window content origin, logical
 RAIL = 148
 PANE_X = WX + RAIL + 1 + 16  # first text column of a single pane
-ACCENT = (0xB5, 0x50, 0x2C)
+ACCENT = (0x00, 0x62, 0xCC)
 CELL = 8
 DEADLINE = 120               # seconds for any one condition on a slow runner
 SLEEP_S = 25                 # the background timer; the pre-dot assertions must land inside it

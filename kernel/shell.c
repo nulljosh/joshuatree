@@ -126,10 +126,12 @@ static void run(char *line){
         /* v75: force the particle overlay's input (rain/snow/off) without
            waiting for real weather, so tools/wallfx-check.py can prove
            particles composite over a fetched map wallpaper headlessly.
-           Sets exactly the fields weather_fetch would, nothing else. */
-        if (!strcmp(arg, "rain")) { weather_have = 1; weather_code10 = 610; puts("weatherfx: rain\n"); }
-        else if (!strcmp(arg, "snow")) { weather_have = 1; weather_code10 = 710; puts("weatherfx: snow\n"); }
-        else if (!strcmp(arg, "off")) { weather_have = 0; puts("weatherfx: off\n"); }
+           Sets the fields weather_fetch would, plus weather_fx_force so the
+           desktop's own live fetch on re-entry cannot undo it (it did, so the
+           live smoke check passed only when it really rained). */
+        if (!strcmp(arg, "rain")) { weather_have = 1; weather_code10 = 610; weather_fx_force = WEATHER_FX_RAIN; puts("weatherfx: rain\n"); }
+        else if (!strcmp(arg, "snow")) { weather_have = 1; weather_code10 = 710; weather_fx_force = WEATHER_FX_SNOW; puts("weatherfx: snow\n"); }
+        else if (!strcmp(arg, "off")) { weather_have = 0; weather_fx_force = WEATHER_FX_NONE; puts("weatherfx: off\n"); }
         else puts("usage: weatherfx rain|snow|off\n");
     }
     else if (!strcmp(line, "wallpaper")) {

@@ -1,5 +1,5 @@
 /* The Settings window (3.13.0), in the Console's rectangle like the Clock and Brick, drawn by main.c. A sidebar of six
-   sections, each with a flat glyph on a terracotta tile (glyphs.h), and a card of rows beside it. The layout numbers come from
+   sections, each with a flat glyph on an accent tile (glyphs.h), and a card of rows beside it. The layout numbers come from
    kernel/settings_ui.h (the i386 Settings: sidebar and detail pane, 36 pixel rows, 22 pixel tiles). What each choice is, and
    JT/SETTINGS.TXT, are in settings.c. Left and Right (or the - and + buttons) change a value, Tab picks the row, Up and Down
    the section, Esc closes. Every change is saved at once, and the UART says so: `settings open`, `settings section N Name`,
@@ -99,7 +99,7 @@ static void set_value(int sec, int r, char *b) {
 #endif
         }
     } else if (sec == SET_DOCK) {
-        if (r == 0) { s_num(b, (unsigned)settings_dock()); s_cat(b, "%"); } else if (r == 1) s_cat(b, settings_mag_name(settings_mag())); else s_num(b, GUI_ICON_COUNT);
+        if (r == 0) { s_num(b, (unsigned)settings_dock()); s_cat(b, "%"); } else if (r == 1) s_cat(b, settings_mag_name(settings_mag())); else s_num(b, DOCK_TILES);
     } else {
         char time[40]; set_time_text(time, date, zone);
         s_cat(b, r == 0 ? time : r == 1 ? date : r == 2 ? zone : "Network, over HTTPS");

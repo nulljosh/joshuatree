@@ -80,10 +80,10 @@ jobs:
           shasum -a 256 kernel8.img > kernel8.img.sha256
           # 9.3.0: what a Pi's `update` reads first: the version, then the roadmap's Latest line (the next step, or tools/update-sign.sh, adds kernel8.sig)
           { tr -d ' \n' < VERSION; echo; sed -n 's/^\*\*Latest\*\*: [0-9.]*: //p' docs/ROADMAP.md | head -1; } > version.txt
-          # 10.0.0 audit: browser.c fetches into at most 4 MiB (RAW_MAX), headers included. Over the cap the kernel is not attached, so
+          # 10.0.0 audit: browser.c fetches into at most 6 MiB (RAW_MAX, 4 until 15.2.2), headers included. Over the cap the kernel is not attached, so
           # Joshua never signs it and Pis say "not signed yet" rather than fail the download; the job goes red to say so
           size=$(stat -c%s kernel8.img)
-          if [ "$size" -ge 4128768 ]; then gh release upload "${{ steps.rel.outputs.tag }}" version.txt; echo "::error::kernel8.img is $size bytes, over the 3.9 MiB a Pi can fetch (browser.c RAW_MAX)"; exit 1; fi
+          if [ "$size" -ge 6225920 ]; then gh release upload "${{ steps.rel.outputs.tag }}" version.txt; echo "::error::kernel8.img is $size bytes, over the 5.9 MiB a Pi can fetch (browser.c RAW_MAX)"; exit 1; fi
           gh release upload "${{ steps.rel.outputs.tag }}" kernel8.img kernel8.img.sha256 version.txt
       # 13.27.6: CI signs the kernel it just attached, so a Pi's `update` installs it with no step on Joshua's Mac. The key is
       # trusted for the OS image only (arch/arm64/release_key.h, appsig_os_ok), and the secret lives in this step alone, never in
@@ -126,3 +126,21 @@ jobs:
               echo "$1 unchanged"
             fi
           done
+      # 14.1.2: a release a Pi cannot install turns the run red. From 13.19.1 to 14.1.0 every release went out with no
+      # kernel8.sig (no JT_RELEASE_KEY secret, arch/arm64/release_key.h all zero), each run was green with a warning, and every
+      # Pi's `update` said "not signed yet". Last, so the steps above still run. tools/update-sign.sh TAG on the Mac signs one
+      # release by hand; tools/release-key.sh once lets this job sign every release.
+      - name: A Pi can install this release (kernel8.img, kernel8.sig and version.txt attached)
+        if: always() && steps.rel.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${{ steps.rel.outputs.tag }}"
+          have=" $(gh release view "$tag" --json assets -q '[.assets[].name] | join(" ")') "
+          echo "assets:$have"
+          missing=
+          for f in kernel8.img kernel8.sig version.txt; do
+            case "$have" in *" $f "*) ;; *) missing="$missing $f";; esac
+          done
+          if [ -n "$missing" ]; then echo "::error::release $tag has no$missing, so a Pi's update cannot install it: tools/update-sign.sh $tag on the Mac, or tools/release-key.sh once"; exit 1; fi
+          echo "a Pi can install $tag"

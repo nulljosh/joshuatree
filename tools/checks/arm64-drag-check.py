@@ -31,7 +31,7 @@ def check(name, ok, detail=""):
     if not ok: fails.append(name)
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from parkwall import park   # 8.9.0: the Pi image boots on the park picture
+from parkwall import park   # 8.9.0: the Pi image boots on its picture (15.1.0: Dunes)
 WALL, RED, YELLOW, GREEN, WHITE = (0x3B, 0x6E, 0xA5), (0xFF, 0x5F, 0x57), (0xFF, 0xD6, 0x4A), (0x28, 0xC8, 0x40), (255, 255, 255)
 
 def geom(w, h):   # main.c's numbers: scale, the window's logical rectangle, the lowest and highest places it may sit
@@ -40,7 +40,7 @@ def geom(w, h):   # main.c's numbers: scale, the window's logical rectangle, the
     lw, lh = sc(500) // s, sc(350) // s
     lx, ly = (w - sc(500)) // 2 // s, sc(100) // s
     lgh = h // s
-    icon = max(16, min(lgh * 7 // 100, (min(740, w // s - 40) - 2 * 10 - 11 * 6) // 12))
+    icon = max(16, min(lgh * 7 // 100, (min(740, w // s - 40) - 2 * 10 - 15 * 6) // 16))
     band_top = lgh - icon - 2 * 10 - 24 - 24
     top = (26 * h // 540) // s + 8
     return s, lx, ly, lw, lh, top, band_top - 22 - lh, w // s - lw, band_top
@@ -243,7 +243,7 @@ if "raspi4b" in subprocess.run(["qemu-system-aarch64", "-machine", "help"], capt
                 img = screendump(cmd, tmp)
                 old = (wx * s, wy * s, lw * s, lh * s)
                 check("pi 1080p: the dots are at the clamped place", dots(img, nx, ny, s) == [RED, YELLOW, GREEN], dots(img, nx, ny, s))
-                check("pi 1080p: the old area is the park wallpaper again", left_over(img, old, (nx * s, ny * s), [], True) == 0, left_over(img, old, (nx * s, ny * s), [], True))
+                check("pi 1080p: the old area is the Pi wallpaper (Dunes) again", left_over(img, old, (nx * s, ny * s), [], True) == 0, left_over(img, old, (nx * s, ny * s), [], True))
                 well = [px(img, x, y) for y in range((ny + 40) * s, (ny + lh - 12) * s, 7) for x in range((nx + 12) * s, (nx + lw - 12) * s, 7)]
                 check("pi 1080p: the white well came along", sum(1 for c in well if c == WHITE) * 2 > len(well), len(well))
         finally:

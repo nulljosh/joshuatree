@@ -41,16 +41,35 @@ static const unsigned char *table(unsigned phys, const char *want) {
     return t;
 }
 
-int acpi_poweroff(void) {
+static const unsigned char *rsdp_find(void) {
     unsigned ebda = (unsigned)*(const unsigned short *)0x40E << 4;
     const unsigned char *rsdp = (ebda >= 0x80000 && ebda < 0xA0000) ? rsdp_in(ebda, 1024) : 0;
-    if (!rsdp) rsdp = rsdp_in(0xE0000, 0x20000);
-    if (!rsdp) { serial_puts("acpi: no RSDP\n"); return -1; }
-    const unsigned char *rsdt = table(rd32(rsdp + 16), "RSDT"), *fadt = 0;
-    for (unsigned i = 36; rsdt && i + 4 <= rd32(rsdt + 4) && !fadt; i += 4) {
+    return rsdp ? rsdp : rsdp_in(0xE0000, 0x20000);
+}
+/* A table the RSDT lists, by signature, mapped and checked; 0 when there is none. */
+static const unsigned char *rsdt_find(const unsigned char *rsdp, const char *want) {
+    const unsigned char *rsdt = table(rd32(rsdp + 16), "RSDT");
+    for (unsigned i = 36; rsdt && i + 4 <= rd32(rsdt + 4); i += 4) {
         unsigned a = rd32(rsdt + i);
-        if (a >= 0x1000 && paging_map_region(a, 36) && sig((const unsigned char *)a, "FACP")) fadt = table(a, "FACP");
+        if (a >= 0x1000 && paging_map_region(a, 36) && sig((const unsigned char *)a, want)) return table(a, want);
     }
+    return 0;
+}
+/* 15.9.0: the MADT ("APIC"): the local APIC's address and every enabled processor's APIC id, for kernel/smp.c. */
+int acpi_cpus(unsigned *lapic, unsigned char *ids, int max) {
+    const unsigned char *rsdp = rsdp_find(), *m = rsdp ? rsdt_find(rsdp, "APIC") : 0;
+    if (!m) return 0;
+    *lapic = rd32(m + 36);
+    int n = 0;
+    for (unsigned i = 44, len = rd32(m + 4); i + 2 <= len && m[i + 1] >= 2; i += m[i + 1])
+        if (m[i] == 0 && m[i + 1] >= 8 && (rd32(m + i + 4) & 1) && n < max) ids[n++] = m[i + 3];   /* type 0: a processor's local APIC */
+    return n;
+}
+
+int acpi_poweroff(void) {
+    const unsigned char *rsdp = rsdp_find();
+    if (!rsdp) { serial_puts("acpi: no RSDP\n"); return -1; }
+    const unsigned char *fadt = rsdt_find(rsdp, "FACP");
     if (!fadt || rd32(fadt + 4) < 72) { serial_puts("acpi: no FADT\n"); return -2; }
     unsigned smi = rd32(fadt + 48), pm1a = rd32(fadt + 64), pm1b = rd32(fadt + 68);
     unsigned char enable = fadt[52];

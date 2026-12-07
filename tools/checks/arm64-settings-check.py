@@ -71,8 +71,13 @@ int sudo_may_write(void) { return may; }
 #define dock_scale_pct dock_scale_pct
 #include "arch/arm64/settings.c"
 int main(void) {
-#ifdef PI_BUILD   /* 8.9.0: the Pi's own defaults: dock zoom off, the park picture */
-    assert(settings_mag() == 0 && settings_wall() == 4);
+#ifdef PI_BUILD   /* 8.9.0: the Pi's own defaults: dock zoom off, a picture (15.1.0: Dunes, not the park) */
+    assert(settings_mag() == 0 && settings_wall() == 6 && !strcmp(settings_wall_name(6), "Dunes"));
+    /* 15.3.1: only here was the park the default, so only here does a pre-15.1 park give way: to the default on the card,
+       and to the card's choice for a person (never the default over the card) */
+    memcpy(file, "volume=40\nwall=4\ndock=9\nzoom=0\naccent=2\n", 40); file_len = 40; settings_load(); assert(settings_wall() == 6);
+    memcpy(file, "volume=40\nwall=2\ndock=9\nzoom=0\nlook=1\n", 38); file_len = 38; settings_load(); assert(settings_wall() == 2);
+    signed_in = 1; memcpy(home_file, "wall=4\n", 7); home_len = 7; settings_user_wall(); assert(settings_wall() == 2); signed_in = 0;
     puts("PASS: pi defaults"); return 0;
 #endif
     char out[64]; unsigned n = settings_format(out, 70, 0, 7, 2, 2);
@@ -80,7 +85,7 @@ int main(void) {
     n = settings_format(out, 100, 3, 25, 0, 4); assert(!memcmp(out, "volume=100\nwall=3\ndock=25\nzoom=0\nglass=4\n", n));
     int v = 1, w = 1, d = 7, m = 2, g = 2; const char *t;
     t = "volume=40\nwall=3\ndock=12\n"; settings_parse(t, (unsigned)strlen(t), &v, &w, &d, &m, &g); assert(v == 40 && w == 3 && d == 12);
-    v = 1; w = 1; d = 7; t = "volume=101\nwall=5\ndock=4\n"; settings_parse(t, (unsigned)strlen(t), &v, &w, &d, &m, &g); assert(v == 1 && w == 1 && d == 7);
+    v = 1; w = 1; d = 7; t = "volume=101\nwall=7\ndock=4\n";   /* 15.1.0: 7 walls, so 7 is the first out of range */ settings_parse(t, (unsigned)strlen(t), &v, &w, &d, &m, &g); assert(v == 1 && w == 1 && d == 7);
     t = "volume=26\nwall=1\ndock=26\n"; settings_parse(t, (unsigned)strlen(t), &v, &w, &d, &m, &g); assert(v == 26 && w == 1 && d == 7);
     t = "volume=12345\nvolume\n=5\nwall=x\nwall=\ndock=9z\nvolumes=5\n"; v = 1; w = 1; d = 7; settings_parse(t, (unsigned)strlen(t), &v, &w, &d, &m, &g); assert(v == 1 && w == 1 && d == 7);
     t = "volume=55\r\nwall=3\r\ndock=20"; settings_parse(t, (unsigned)strlen(t), &v, &w, &d, &m, &g); assert(v == 55 && w == 3 && d == 20);   /* CRLF, and no final newline */
@@ -93,11 +98,12 @@ int main(void) {
     settings_set_glass(-3); assert(settings_glass() == 0 && settings_glass_alpha() == 64); settings_set_glass(9); assert(settings_glass() == 4 && !strcmp(settings_glass_name(4), "Tinted"));
     settings_set_glass(2); assert(settings_glass_alpha() == 128);
     settings_set_mag(-1); assert(settings_mag() == 0); settings_set_mag(9); assert(settings_mag() == 2 && !strcmp(settings_mag_name(1), "Small"));
-    assert(settings_walls() == 5 && !strcmp(settings_wall_name(4), "Park") && settings_wall_rgb(4) == 0x00EC9E76u && !strcmp(settings_wall_name(0), "Blue") && settings_wall_rgb(0) == 0x003B6EA5u && !strcmp(settings_wall_name(1), "Terracotta") && settings_wall_rgb(1) == 0x00B5502Cu && settings_wall_rgb(3) == 0x00141311u);
-    settings_set_wall(-1); assert(settings_wall() == 4 && wall_rgb == 0x01000000); settings_set_wall(5); assert(settings_wall() == 0 && wall_rgb == 0x003B6EA5);
+    assert(settings_walls() == 7 && !strcmp(settings_wall_name(6), "Dunes") && settings_wall_rgb(6) == 0x003F6AA8u && !strcmp(settings_wall_name(4), "Park") && settings_wall_rgb(4) == 0x00EC9E76u && !strcmp(settings_wall_name(5), "Studio") && settings_wall_rgb(5) == 0x00D6D7DBu && !strcmp(settings_wall_name(0), "Blue") && settings_wall_rgb(0) == 0x003B6EA5u && !strcmp(settings_wall_name(1), "Terracotta") && settings_wall_rgb(1) == 0x00B5502Cu && settings_wall_rgb(3) == 0x00141311u);
+    settings_set_wall(-1); assert(settings_wall() == 6 && wall_rgb == 0x03000000); settings_set_wall(7); assert(settings_wall() == 0 && wall_rgb == 0x003B6EA5);
+    settings_set_wall(4); assert(wall_rgb == 0x01000000); settings_set_wall(5); assert(wall_rgb == 0x02000000);   /* 15.1.0: the park and Studio are still there, behind Dunes */
     settings_set_dock(2); assert(settings_dock() == 5); settings_set_dock(99); assert(settings_dock() == 25); settings_set_dock(7);
     vol = 30; settings_set_wall(2); settings_set_dock(11); settings_save();
-    assert(settings_saved() == 1 && file_len == 57 && !memcmp(file, "volume=30\nwall=2\ndock=11\nzoom=2\nglass=2\nsleep=2\naccent=2\n", 57));
+    assert(settings_saved() == 1 && file_len == 64 && !memcmp(file, "volume=30\nwall=2\ndock=11\nzoom=2\nglass=2\nsleep=2\naccent=0\nlook=1\n", 64));
     {   /* 13.4.0, Energy Saver: sleep= round-trips, an out-of-range one is ignored */
         settings_set_sleep(4); settings_save(); assert(!memcmp(file + 40, "sleep=4\n", 8));
         settings_set_sleep(0); settings_load(); assert(settings_sleep() == 4 && settings_sleep_cs() == 90000);
@@ -105,15 +111,15 @@ int main(void) {
         settings_set_sleep(99); assert(settings_sleep() == 6 && settings_sleep_cs() == 0 && !strcmp(settings_sleep_name(6), "Never"));
         settings_set_sleep(2); settings_save();
     }
-    {   /* 13.21.0, Accent: terracotta on a QEMU build, cycles through six, round-trips as accent=, sets ui_accent */
-        assert(settings_accent() == 2 && ui_accent == 0x00B5502Cu && !strcmp(settings_accent_name(0), "Blue"));
-        settings_set_accent(0); assert(ui_accent == 0x00007AFFu); settings_set_accent(-1); assert(settings_accent() == 5 && ui_accent == 0x008E8E93u);
-        settings_set_accent(4); settings_save(); assert(file_len == 57 && !memcmp(file + 48, "accent=4\n", 9));
+    {   /* 13.21.0, Accent: blue by default on both builds, cycles through six, round-trips as accent=, sets ui_accent */
+        assert(settings_accent() == 0 && ui_accent == 0x000062CCu && !strcmp(settings_accent_name(0), "Blue"));
+        settings_set_accent(0); assert(ui_accent == 0x000062CCu); settings_set_accent(-1); assert(settings_accent() == 5 && ui_accent == 0x008E8E93u);
+        settings_set_accent(4); settings_save(); assert(file_len == 64 && !memcmp(file + 48, "accent=4\n", 9));
         { int r0 = repaints; settings_set_accent(1); settings_load(); assert(settings_accent() == 4 && ui_accent == 0x0034C759u);
           assert(repaints == r0 + 1);   /* 13.23.1: a different accent from the card repaints the desktop... */
           r0 = repaints; settings_load(); assert(repaints == r0); }   /* ...the same one does not */
         file[55] = '9'; settings_set_accent(3); settings_load(); assert(settings_accent() == 3);   /* out of range: ignored */
-        settings_set_accent(2); settings_save();
+        settings_set_accent(0); settings_save();
     }
     vol = 70; settings_set_wall(0); settings_set_dock(7); repaints = 0; wall_rgb = 0; settings_load();
     assert(vol == 30 && settings_wall() == 2 && wall_rgb == 0x00923F20 && settings_dock() == 11 && repaints == 1 && settings_saved() == 1);
@@ -122,19 +128,25 @@ int main(void) {
         char keep[96]; int kl = file_len; memcpy(keep, file, sizeof keep);
         memcpy(file, "volume=40\nwall=3\ndock=9\n", 24); file_len = 24;
         int wp = settings_wall(); settings_load(); assert(vol == 40 && settings_wall() == wp && settings_dock() == 9);
-        memcpy(file, keep, sizeof keep); file_len = kl; settings_set_dock(11);
+        memcpy(file, "volume=40\nwall=4\ndock=9\nzoom=0\naccent=2\n", 40); file_len = 40;   /* 15.3.1: QEMU never defaulted to the park: a chosen one, kept */
+        settings_set_wall(2); settings_load(); assert(settings_wall() == 4);
+        memcpy(file, "volume=40\nwall=4\ndock=9\nzoom=0\nlook=1\n", 38); file_len = 38;   /* a park saved since: kept */
+        settings_set_wall(2); settings_load(); assert(settings_wall() == 4);
+        memcpy(file, keep, sizeof keep); file_len = kl; settings_set_dock(11); settings_set_wall(2);
     }
-    may = 0; { int w = written; vol = 10; settings_save(); assert(settings_saved() == -2 && written == w && vol == 10 && file_len == 57); }   /* 4.10.0: not an admin, so nothing is written and the choice stays */
+    may = 0; { int w = written; vol = 10; settings_save(); assert(settings_saved() == -2 && written == w && vol == 10 && file_len == 64); }   /* 4.10.0: not an admin, so nothing is written and the choice stays */
     may = 1;
     card = 0; vol = 20; settings_save(); assert(settings_saved() == -1 && vol == 20 && settings_wall() == 2);   /* no card: said, and the choices stay */
     file_len = -1; card = 1; vol = 70; settings_load(); assert(vol == 70);                                         /* no file: nothing changes */
     /* 6.0, Yours: the card says Clay (2); bob, not an admin, saves Ink; his wallpaper is his, the card's stays Clay */
     file_len = -1; card = 1; settings_set_wall(2); settings_save(); assert(settings_saved() == 1);
-    signed_in = 1; may = 0; settings_set_wall(3); { int w = written; settings_save(); assert(settings_saved() == 2 && written == w && home_len == 7 && !memcmp(home_file, "wall=3\n", 7)); }
+    signed_in = 1; may = 0; settings_set_wall(3); { int w = written; settings_save(); assert(settings_saved() == 2 && written == w && home_len == 14 && !memcmp(home_file, "wall=3\nlook=1\n", 14)); }
     signed_in = 0; settings_user_wall(); assert(settings_wall() == 2 && wall_rgb == 0x00923F20);    /* the login screen: the card's */
     signed_in = 1; settings_user_wall(); assert(settings_wall() == 3 && wall_rgb == 0x00141311);    /* bob signs in: his */
     home_len = -1; settings_user_wall(); assert(settings_wall() == 2);                               /* no WALL.TXT: the card's */
     memcpy(home_file, "wall=9\n", 7); home_len = 7; settings_user_wall(); assert(settings_wall() == 2);   /* out of range: ignored */
+    memcpy(home_file, "wall=4\n", 7); home_len = 7; settings_user_wall(); assert(settings_wall() == 4);   /* 15.3.1: on QEMU a park was always chosen */
+    memcpy(home_file, "wall=4\nlook=1\n", 14); home_len = 14; settings_user_wall(); assert(settings_wall() == 4);   /* chosen since: kept */
     signed_in = 0; may = 1;
     puts("PASS: settings.c file text, bounded parsing, load, save, the no-card case and each person's own wallpaper");
     return 0;
@@ -149,14 +161,14 @@ with tempfile.TemporaryDirectory(prefix="jt-settings-") as tmp:
     if cc.returncode == 0:
         r = subprocess.run([exe], capture_output=True, text=True, timeout=30)
         check("settings.c: text, parsing, load, save and no card", r.returncode == 0 and "PASS" in r.stdout, r.stdout + r.stderr)
-    # 8.9.0: the Pi image starts with dock zoom off and the park wallpaper. Built from pi-settings.o and pi-wall.o (with
+    # 8.9.0: the Pi image starts with dock zoom off and a picture (15.1.0: Dunes; Studio and the park stay in Settings). Built from pi-settings.o and pi-wall.o (with
     # PI_BUILD); before, the Pi linked the QEMU objects and the zoom stayed on (Joshua: "remove the grow animation by default").
     pexe = os.path.join(tmp, "tpi")
     cc = subprocess.run(["clang", "-std=gnu11", "-DPI_BUILD", "-Wall", "-Wextra", "-Werror", "-Wno-unused-function", "-I", root, "-I", os.path.join(root, "arch/arm64"), src, "-o", pexe], capture_output=True, text=True)
     r = subprocess.run([pexe], capture_output=True, text=True, timeout=30) if cc.returncode == 0 else None
     mk = open(os.path.join(root, "arch/arm64/Makefile")).read()
     pisd = re.search(r"^PISDOBJ = (.*)$", mk, re.M); pilink = re.search(r"^pi-kernel8.elf: (.*)$", mk, re.M)
-    check("on the Pi, dock zoom is off and the park picture is the wallpaper, and the Pi image links those objects",
+    check("on the Pi, dock zoom is off and the Dunes picture is the wallpaper, and the Pi image links those objects",
           r is not None and "PASS: pi defaults" in r.stdout and pisd and "pi-settings.o" in pisd.group(1).split() and pilink and "pi-wall.o" in pilink.group(1).split(),
           (cc.stderr[-300:], r and r.stdout + r.stderr))
 
@@ -176,7 +188,7 @@ W, H = 800, 600
 WX, WY, WW, WH = (W - 500) // 2, 100, 500, 350      # the window: the Console's rectangle (fb_desktop)
 SX, SY = (W - 510) // 2, 36                            # 8.9.0: Settings' own window (settings_ui.h SET_WIN_W 510, at y 36)
 GREY = (0x3B, 0x6E, 0xA5)
-ACCENT, CLAY, INK, TERRA, RED, GLYPH = (0xb5, 0x50, 0x2c), (0x92, 0x3f, 0x20), (0x14, 0x13, 0x11), (0xb5, 0x50, 0x2c), (0xff, 0x5f, 0x57), (0xfa, 0xf8, 0xf4)
+ACCENT, CLAY, INK, TERRA, RED, GLYPH = (0x00, 0x62, 0xcc), (0x92, 0x3f, 0x20), (0x14, 0x13, 0x11), (0xb5, 0x50, 0x2c), (0xff, 0x5f, 0x57), (0xfa, 0xf8, 0xf4)
 def bar(c, a=128): return tuple((v * (256 - a) >> 8) + a for v in c)    # the menu bar over a wallpaper colour: a/256 white (Glass, 11.3.0); Standard is half itself, half white
 fails_boot = []
 
@@ -302,11 +314,11 @@ try:
     check("Up, Up, Up, Up: Date and Time, Dock, Sound, Display", S.press("up", "settings section 4 Date and Time\n") and S.press("up", "settings section 3 Dock\n") and S.press("up", "settings section 2 Sound\n") and S.press("up", "settings section 1 Display\n"))
     # ---- wallpaper ----
     check("Right in Display: wallpaper 1, Terracotta (Grey is first and the default)", S.press("right", "settings wall 1 Terracotta\n"))
-    t_ = S.settle(lambda i: all(px(i, x, y) == TERRA for x, y in [(30, 300), (770, 300), (60, 560), (100, 90)]))
-    check("Terracotta everywhere the wallpaper shows", all(px(t_, x, y) == TERRA for x, y in [(30, 300), (770, 300), (60, 560), (100, 90)]), [px(t_, x, y) for x, y in [(30, 300), (770, 300), (60, 560), (100, 90)]])
+    t_ = S.settle(lambda i: all(px(i, x, y) == TERRA for x, y in [(30, 300), (770, 300), (8, 560), (100, 90)]))
+    check("Terracotta everywhere the wallpaper shows", all(px(t_, x, y) == TERRA for x, y in [(30, 300), (770, 300), (8, 560), (100, 90)]), [px(t_, x, y) for x, y in [(30, 300), (770, 300), (8, 560), (100, 90)]])
     check("Right again: wallpaper 2, Clay", S.press("right", "settings wall 2 Clay\n"))
     check("... and it is saved", S.wait_for("settings saved\n", 6))
-    spots = [(30, 300), (770, 300), (60, 560), (100, 90)]
+    spots = [(30, 300), (770, 300), (8, 560), (100, 90)]
     c = S.settle(lambda i: all(px(i, x, y) == CLAY for x, y in spots) and px(i, SX + 19, SY + 16) == RED)
     check("the whole desktop is Clay: wallpaper at four places", all(px(c, x, y) == CLAY for x, y in spots), [px(c, x, y) for x, y in spots])
     check("the menu bar was blended again over the new colour (half Clay, half white)", px(c, 300, 8) == bar(CLAY), (px(c, 300, 8), bar(CLAY)))
@@ -379,9 +391,9 @@ try:
         os.makedirs(os.path.dirname(keep), exist_ok=True); png(shot, keep); print("  (screenshot kept at %s)" % keep)
     S.press("esc", "settings closed\n")
     # 7.8.0: Settings has its own dock tile, just before the Trash (Joshua, board test)
-    icon = max(16, min(H * 7 // 100, (min(740, W - 40) - 2 * 10 - 11 * 6) // 12))
-    dx0, dy0 = (W - (12 * icon + 11 * 6 + 2 * 10)) // 2, H - icon - 2 * 10 - 24
-    check("7.8.0: the Settings tile in the dock opens Settings", S.click(dx0 + 10 + 10 * (icon + 6) + icon // 2, dy0 + 10 + icon // 2, "settings open\n"), S.uart()[-300:])
+    icon = max(16, min(H * 7 // 100, (min(740, W - 40) - 2 * 10 - 15 * 6) // 16))
+    dx0, dy0 = (W - (16 * icon + 15 * 6 + 2 * 10)) // 2, H - icon - 2 * 10 - 24
+    check("7.8.0: the Settings tile in the dock opens Settings", S.click(dx0 + 10 + 14 * (icon + 6) + icon // 2, dy0 + 10 + icon // 2, "settings open\n"), S.uart()[-300:])
     S.press("esc", "settings closed\n")
     check("no fault, no crash", "KERNEL CRASH" not in S.uart() and "M1c fb FAIL" not in S.uart() and "oom" not in S.uart(), S.uart()[-300:])
 except SystemExit:
@@ -392,7 +404,7 @@ finally:
 # ---- the card: what the first boot left, and a second boot on the same card ----
 r = mt("mtype", "::JT/SETTINGS.TXT")
 text = r.stdout.decode(errors="replace")
-check("JT/SETTINGS.TXT on the card holds the last choices", text == "volume=20\nwall=2\ndock=8\nzoom=1\nglass=3\nsleep=2\naccent=2\n", text)
+check("JT/SETTINGS.TXT on the card holds the last choices", text == "volume=20\nwall=2\ndock=8\nzoom=1\nglass=3\nsleep=2\naccent=0\nlook=1\n", text)
 S = Session("b")
 try:
     if not S.wait_for("M2 input ready", 60) or not S.wait_for("settings loaded", 30):
@@ -403,13 +415,13 @@ try:
     g = S.shot()
     check("and the desktop is Clay without opening anything (the card was read after the desktop was drawn, which repainted it)", px(g, 30, 300) == CLAY and px(g, 400, 8) == bar(CLAY, 176), (px(g, 30, 300), px(g, 400, 8)))
     check("the Console is whole after the repaint (its white well)", px(g, WX + 200, WY + 200) == (255, 255, 255), px(g, WX + 200, WY + 200))
-    # 7.4.0: Small, loaded from the card, grows the tile under the pointer to 1.3 times, not 1.6 (dock 8: 48 px tiles from x 79, y 508; slot 5 is centred at x 373)
+    # 7.4.0: Small, loaded from the card, grows the tile under the pointer to 1.3 times, not 1.6 (x 373 is on a tile at dock 8 with twelve tiles or sixteen; 15.11.0's sixteen shrink to fit, 39 px; (8, 560) is wallpaper left of the wider tray)
     n = len(S.uart())
     S.cmd("input-send-event", events=[{"type": "abs", "data": {"axis": "x", "value": int(373.5 * 32768 / W)}}, {"type": "abs", "data": {"axis": "y", "value": int(542.5 * 32768 / H)}}])
-    S.wait_for("dock magnify 5 size", 4, n); time.sleep(0.4)
+    S.wait_for("dock magnify ", 4, n); time.sleep(0.4)
     S.cmd("input-send-event", events=[{"type": "abs", "data": {"axis": "x", "value": int(374.5 * 32768 / W)}}, {"type": "abs", "data": {"axis": "y", "value": int(542.5 * 32768 / H)}}]); time.sleep(0.4)   # a nudge: the grown-in frame logs
-    sizes = [int(x) for x in re.findall(r"dock magnify 5 size (\d+) of 48", S.uart()[n:])]
-    check("a small magnify: the hovered tile grows past 48 but stays at 1.3 times", bool(sizes) and 48 < sizes[-1] <= 48 * 13 // 10, (sizes, S.uart()[n:][-300:]))
+    sizes = [(int(a), int(b)) for a, b in re.findall(r"dock magnify \d+ size (\d+) of (\d+)", S.uart()[n:])]   # 15.11.0: sixteen tiles fit by shrinking, so the base is read, not assumed
+    check("a small magnify: the hovered tile grows past its size but stays at 1.3 times", bool(sizes) and sizes[-1][1] < sizes[-1][0] <= sizes[-1][1] * 13 // 10, (sizes, S.uart()[n:][-300:]))
 except SystemExit:
     pass
 finally:

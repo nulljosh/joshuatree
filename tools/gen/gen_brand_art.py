@@ -18,11 +18,11 @@ page; it keeps its own colours on light and dark pages alike.
   landing/nimbus-print-front.webp, landing/nimbus-print-parts.webp   1600 wide, the Nimbus front elevation and
                              exploded sheets as a brown print, for the landing's build section
   landing/brand/x-avatar.png 400x400, the painting on paper with room for X's round crop
-  landing/brand/x-banner.png 1500x500, the footer desert (landing/footer-landscape.svg) along the bottom of paper
+  landing/brand/x-banner.png 1500x500, the dusk park (docs/brand/park-wall.png) with the painted dock on the sand
                              (release.yml sends both to @joshuatreeOS when they change)
 
 From the repo root:  python3 tools/gen/gen_brand_art.py
-Uses Pillow, and rsvg-convert for the footer desert.
+Uses Pillow, and rsvg-convert for the Nimbus prints.
 """
 import io
 import os
@@ -32,7 +32,6 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 TREE = os.path.join(ROOT, "docs", "brand", "tree.png")
-LANDSCAPE = os.path.join(ROOT, "landing", "footer-landscape.svg")
 MARK_BG = (244, 243, 236)    # #f4f3ec, the page: the painting's own paper
 OG_BG = (250, 248, 244)
 BARK = (38, 26, 19)          # #261a13, the ink: the painting's darkest bark
@@ -81,6 +80,39 @@ def flat(px, bg):
     im.alpha_composite(render(px))
     return im.convert("RGB")
 
+DOCK = ["apps", "burrow", "mail", "calendar", "notes", "reminders", "terminal", "chat", "weather", "stocks", "settings", "trash"]
+
+
+def smooth(icon):
+    """Even out a painted icon's flat fills, keep its edges. The calendar's red band and paper read blotchy at dock size."""
+    soft = icon.filter(ImageFilter.GaussianBlur(5))
+    edges = icon.convert("L").filter(ImageFilter.FIND_EDGES).point(lambda v: 255 if v > 18 else 0)
+    keep = edges.filter(ImageFilter.MaxFilter(7)).filter(ImageFilter.GaussianBlur(2))
+    out = Image.composite(icon, soft, keep)
+    out.putalpha(icon.getchannel("A"))
+    return out
+
+
+def banner(W=1500, H=500, px=76, gap=16, pad=16):
+    wall = Image.open(os.path.join(ROOT, "docs", "brand", "park-wall.png")).convert("RGBA")
+    wall = wall.resize((W, round(wall.height * W / wall.width)), Image.LANCZOS)
+    out = wall.crop((0, wall.height - H, W, wall.height))   # anchored at its foot, like the desktop
+    n = len(DOCK)
+    dw, dh = n * px + (n - 1) * gap + 2 * pad, px + 2 * pad
+    x0, y0 = (W - dw) // 2, H - dh - 34
+    shadow = Image.new("RGBA", (W, H))
+    ImageDraw.Draw(shadow).rounded_rectangle((x0, y0 + 8, x0 + dw, y0 + dh + 8), 24, fill=(40, 20, 30, 90))
+    out.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(14)))
+    plate = Image.new("RGBA", (W, H))
+    ImageDraw.Draw(plate).rounded_rectangle((x0, y0, x0 + dw, y0 + dh), 24, fill=(250, 244, 240, 120), outline=(255, 255, 255, 150), width=2)
+    out.alpha_composite(plate)
+    for i, name in enumerate(DOCK):
+        icon = Image.open(os.path.join(ROOT, "art", "icons", name + ".png")).convert("RGBA")
+        if name == "calendar":
+            icon = smooth(icon)
+        out.alpha_composite(icon.resize((px, px), Image.LANCZOS), (x0 + pad + i * (px + gap), y0 + pad))
+    return out.convert("RGB")
+
 
 def main():
     g = glyph()
@@ -96,11 +128,7 @@ def main():
     avatar.save(os.path.join(ROOT, "landing", "brand", "x-avatar.png"), optimize=True)
     brownprint("sheet1.svg", 1600).save(os.path.join(ROOT, "landing", "nimbus-print-front.webp"), "WEBP", quality=90)
     brownprint("sheet6.svg", 1600).save(os.path.join(ROOT, "landing", "nimbus-print-parts.webp"), "WEBP", quality=90)
-    land = subprocess.run(["rsvg-convert", "-w", "1500", LANDSCAPE], check=True, capture_output=True).stdout
-    land = Image.open(io.BytesIO(land)).convert("RGBA")
-    banner = Image.new("RGBA", (1500, 500), MARK_BG + (255,))
-    banner.alpha_composite(land, (0, 500 - land.height))
-    banner.convert("RGB").save(os.path.join(ROOT, "landing", "brand", "x-banner.png"), optimize=True)
+    banner().save(os.path.join(ROOT, "landing", "brand", "x-banner.png"), optimize=True)
     og_path = os.path.join(ROOT, "landing", "og-image.png")
     og = Image.open(og_path).convert("RGB")
     og.paste(Image.new("RGB", (og.width, 400), OG_BG), (0, 0))   # wipe the old mark, keep the title below

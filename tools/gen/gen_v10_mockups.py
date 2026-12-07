@@ -52,7 +52,6 @@ def desktop(time="9:41 PM"):
         x = x0 + pad + i * (s + gap)
         im.alpha_composite(icon(n, s), (x, y0 + pad))
         slots.append((x, y0 + pad, s))
-    d.text((W // 2, y0 - 34), "Great artists steal. Picasso", font=font("Medium", 22), fill=(240, 244, 248), anchor="mm")
     return im, slots
 
 def window(im, box, title):

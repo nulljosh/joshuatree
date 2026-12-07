@@ -41,6 +41,7 @@ void gui_notice_draw(void);
 void gui_order_init(void);   /* the dock's slot order, the portfolio build's or the default */
 extern const char SC[128];   /* PS/2 set 1 scancode to ASCII */
 void r3stress_desktop_round(void);   /* kernel/r3stress.c */
+void syscall_after_present(void);    /* kernel/syscall.c, 15.9.2: logs a ring-3 window's first frame once it is on screen */
 void pdestress_desktop_round(void);
 void boot_chime(void);   /* kernel.c: the PC speaker's boot notes (4.25.1: kmain.c plays them) */
 char getch(void);        /* kernel.c: the next key off the IRQ ring, halting between ticks */

@@ -24,13 +24,11 @@ Boots with QEMU user networking, escapes gui_run into the shell, forces
      the tinted satellite mosaic (same gui_map_tint dispatch every other
      map theme goes through), not the baked photo;
   4. discriminating vs the topo style: real photographic satellite tiles
-     have far higher pixel-to-pixel variance (texture: roofs, trees,
-     roads, shadow) than OpenTopoMap's flat-shaded contour/hillshade
-     art, which is mostly large flat color regions. The kernel's own
-     decoded+cropped satellite buffer's stddev is compared against the
-     equivalent topo buffer (fetched fresh here too) and must be
-     meaningfully higher -- proven by hand: the topo buffer alone is
-     nowhere close to this stddev floor, so this genuinely distinguishes
+     have a colour for nearly every pixel, OpenTopoMap's art a palette.
+     The kernel's own decoded+cropped satellite buffer must have 4x the
+     distinct colours of the equivalent topo buffer (fetched fresh here
+     too). Spread and edge measures lost to a suburb's sharp topo roads
+     and labels (15.4.1), so this is the one that genuinely distinguishes
      "real satellite photography landed" from "still topo art, mislabeled."
 
 Writes /tmp/jt-sat-fb.png (the real screen) and /tmp/jt-sat-map.png (the
@@ -39,6 +37,7 @@ host-composed reference). Needs internet on the host, python3-pil, curl.
 Usage: tools/checks/satellite-wallpaper-check.py   (from the repo root, after make kernel.elf)
 """
 import io, json, math, os, re, socket, statistics, subprocess, sys, time
+import tempfile
 from PIL import Image
 from freeport import free_port
 
@@ -128,15 +127,25 @@ print(f"kernel wall (satellite): z{zoom} tiles ({tx},{ty}) crop ({cx},{cy}) fnv=
 if (zoom, tx, ty) != (ZOOM, want_tx, want_ty):
     print(f"FAIL: kernel fetched tiles ({tx},{ty}) but the host's own location says ({want_tx},{want_ty})"); sys.exit(1)
 
-# host-side reference: same twelve Google satellite tiles, same crop
+# host-side reference: same twelve Google satellite tiles, same crop. 15.4.1: decoded twice. drivers/jpeg.c built on
+# the host (tools/jpeg-host/tile.c, wallmap.c's exact jpeg_decode call) must match the kernel byte for byte, which
+# proves the fetch, the tile copy and the crop. PIL's libjpeg upsamples chroma differently (mean 2, max 24 a channel
+# on a real tile), so PIL is a closeness bound that still catches a broken decode, not a hash.
+tile_exe = os.path.join(tempfile.mkdtemp(prefix="jt-sat-"), "tile")
+subprocess.run(["clang", "-O2", "-I", "tools/jpeg-host", "-I", "drivers", "-o", tile_exe,
+                "tools/jpeg-host/tile.c", "drivers/jpeg.c"], check=True)
 mosaic = Image.new("RGB", (COLS * TILE, ROWS * TILE))
+pil_mosaic = Image.new("RGB", (COLS * TILE, ROWS * TILE))
 for i in range(COLS * ROWS):
     col, row = i % COLS, i // COLS
     url = f"http://mt0.google.com/vt/lyrs=s&x={tx + col}&y={ty + row}&z={ZOOM}"
     jpg = subprocess.check_output(["curl", "-s", "--max-time", "15", url])
+    raw = subprocess.run([tile_exe], input=jpg, check=True, stdout=subprocess.PIPE).stdout
+    assert len(raw) == TILE * TILE * 3, (url, len(raw))
+    mosaic.paste(Image.frombytes("RGB", (TILE, TILE), raw), (col * TILE, row * TILE))
     im = Image.open(io.BytesIO(jpg)).convert("RGB")
     assert im.size == (TILE, TILE), (url, im.size)
-    mosaic.paste(im, (col * TILE, row * TILE))
+    pil_mosaic.paste(im, (col * TILE, row * TILE))
 ref = mosaic.crop((cx, cy, cx + WALL_W, cy + WALL_H))
 ref.save("/tmp/jt-sat-map.png")
 data = ref.tobytes()
@@ -146,7 +155,12 @@ for b in data:
 fnv_h = f"{h:08x}"
 print(f"host fnv:    {fnv_h}")
 if fnv_h != fnv_k:
-    print("FAIL: kernel's composed satellite wallpaper differs from the host's decode of the same tiles"); sys.exit(1)
+    print("FAIL: kernel's composed satellite wallpaper differs from drivers/jpeg.c's host decode of the same tiles"); sys.exit(1)
+pil = pil_mosaic.crop((cx, cy, cx + WALL_W, cy + WALL_H)).tobytes()
+mad = sum(abs(a - b) for a, b in zip(data, pil)) / len(data)
+print(f"mean difference from PIL's decode: {mad:.2f} a channel")
+if mad > 4:
+    print("FAIL: the kernel's decode is more than 4 levels a channel from PIL's on average: a broken decode, not rounding"); sys.exit(1)
 
 # discriminator: real satellite photography has far more per-pixel texture
 # than OpenTopoMap's flat-shaded contour art. Fetch the equivalent topo
@@ -159,13 +173,12 @@ for i in range(COLS * ROWS):
     im = Image.open(io.BytesIO(png)).convert("RGB")
     topo_mosaic.paste(im, (col * TILE, row * TILE))
 topo_ref = topo_mosaic.crop((cx, cy, cx + WALL_W, cy + WALL_H))
-def stddev(im):
-    b = im.tobytes()
-    return statistics.pstdev(b)
-sat_sd, topo_sd = stddev(ref), stddev(topo_ref)
-print(f"pixel stddev: satellite={sat_sd:.1f} topo={topo_sd:.1f}")
-if sat_sd <= topo_sd:
-    print("FAIL: satellite mosaic is not more textured than the topo art -- doesn't look like real photography"); sys.exit(1)
+def colours(im):   # 15.4.1: a photo has a colour for nearly every pixel, map art a palette. Spread and edge measures both
+    return len(set(zip(*[iter(im.tobytes())] * 3)))   # lost to a suburb's topo roads and labels (Langley: 42 vs 65, 18 vs 30)
+sat_sd, topo_sd = colours(ref), colours(topo_ref)
+print(f"distinct colours: satellite={sat_sd} topo={topo_sd}")
+if sat_sd <= 4 * topo_sd:
+    print("FAIL: satellite mosaic has not 4x the topo art's colours -- doesn't look like real photography"); sys.exit(1)
 
 # the screen itself: wind band must be the tinted satellite map, not the photo
 raw = open(RAW, "rb").read()
@@ -201,6 +214,6 @@ m_photo = tint(mean(photo.crop((0, src_y0, WALL_W, src_y1))))
 m_fb = mean(band_fb)
 d_sat = max(abs(a - b) for a, b in zip(m_fb, m_sat)); d_photo = max(abs(a - b) for a, b in zip(m_fb, m_photo))
 print(f"screen band mean {tuple(round(v) for v in m_fb)}  tinted satellite {tuple(round(v) for v in m_sat)} (d={d_sat:.1f})  tinted photo {tuple(round(v) for v in m_photo)} (d={d_photo:.1f})  hour={hour}")
-if d_sat > 12 or d_photo < 25:
+if d_sat > 12 or d_photo < 3 * max(d_sat, 4):   # 15.4.1: relative, the night tint (65%) pulls both toward one dark colour (d_photo 24 at 4 AM)
     print("FAIL: the framebuffer's wind band is not the color satellite map (still the photo, or the color/tint/compose is off)"); sys.exit(1)
-print(f"PASS: real satellite imagery of ({lat},{lon}) fetched over plain HTTP from Google, decoded in-kernel with jpeg_decode byte-for-byte equal to the host's PIL decode, distinguishably more textured than the topo style, and on screen with the hour's tint")
+print(f"PASS: real satellite imagery of ({lat},{lon}) fetched over plain HTTP from Google, decoded in-kernel byte-for-byte equal to drivers/jpeg.c on the host and within 4 levels of PIL's decode, with 4x the topo style's colours, and on screen with the hour's tint")

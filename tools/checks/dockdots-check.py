@@ -5,7 +5,7 @@ i386: boots with `open=note`, so Notes opens as a window; the serial line must s
 the dock band, against the same band once Notes is closed, must differ only in one small dark disc, under slot 4,
 whose closed pixel is the tray again. Esc must take the dot away ("dock dots" all 0).
 Pi (QEMU virt): the Console is up at boot there, so the Terminal's slot 6 has a dot (they share one window); Spotlight
-opens Calendar (slot 3) and its dot follows it open and closed, as one small dark disc on the tray.
+opens Calendar (tile 5 of the Pi's 16) and its dot follows it open and closed, as one small dark disc on the tray.
 
 Discriminating: drop the gui_app_open call in kernel/dock_draw.c, dock_dots_tick in arch/arm64/boot.c, or the dot's
 erase, and a step here fails.
@@ -28,7 +28,7 @@ def check(name, ok, detail=""):
     print(("  ok: " if ok else "  FAIL: ") + name + (f" ({detail})" if detail and not ok else ""))
     if not ok: fails.append(name)
 
-def dot_blob(open_img, closed_img, band_top):
+def dot_blob(open_img, closed_img, band_top, tiles=11):
     """The pixels that differ in the dock band: their box, and whether it is a small dark disc on the tray."""
     w, h = open_img.size
     a = open_img.crop((0, band_top, w, h)).load(); b = closed_img.crop((0, band_top, w, h)).load()
@@ -41,9 +41,9 @@ def dot_blob(open_img, closed_img, band_top):
     cx, cy = (x0 + x1) // 2, (y0 + y1) // 2
     dark = sum(a[cx, cy]) / 3 < 110
     tray = all(abs(b[cx, cy][i] - TRAY[i]) <= 6 for i in range(3))
-    # the tray's run on the dot's row tells the slot: 11 equal tiles across it
+    # the tray's run on the dot's row tells the slot: equal tiles across it (11 on i386, the Pi's 16)
     row = [x for x in range(w) if all(abs(b[x, cy][i] - TRAY[i]) <= 6 for i in range(3))]
-    slot = (cx - row[0]) * 11 // (row[-1] - row[0] + 1) if row else -1
+    slot = (cx - row[0]) * tiles // (row[-1] - row[0] + 1) if row else -1
     return dict(w=x1 - x0 + 1, h=y1 - y0 + 1, dark=dark, tray=tray, slot=slot)
 
 # ---- i386 ------------------------------------------------------------------------------------------------------
@@ -127,12 +127,12 @@ def pi():
         n = len(uart()); key("f1")
         for k in "calendar": key(k)
         key("ret")
-        bit = lambda k, after: [m[k] for m in re.findall(r"dock dots ([01]{11})", uart()[after:])][-1:]
-        check("Pi: the Console's window, up at boot on QEMU virt, dots the Terminal's slot 6", bit(6, 0) == ["1"], uart()[-300:])
+        bit = lambda k, after: [m[k] for m in re.findall(r"dock dots ([01]{16})", uart()[after:])][-1:]
+        check("Pi: the Console's window, up at boot on QEMU virt, dots the Terminal's tile 13", bit(13, 0) == ["1"], uart()[-300:])
         for _ in range(100):
-            if bit(3, n) == ["1"]: break
+            if bit(5, n) == ["1"]: break
             time.sleep(.1)
-        check("Pi: Calendar opened and slot 3 got a dot", bit(3, n) == ["1"], uart()[-300:])
+        check("Pi: Calendar opened and tile 5 got a dot", bit(5, n) == ["1"], uart()[-300:])
         time.sleep(.5); opened = shot("cal-open")
         if os.environ.get("JT_SHOT_PI"): opened.crop((0, opened.size[1] - 120, opened.size[0], opened.size[1])).save(os.environ["JT_SHOT_PI"])
         n = len(uart())
@@ -140,11 +140,11 @@ def pi():
             key("esc"); time.sleep(.3)
             if "M3c app calendar exit 0" in uart()[n:]: break
         time.sleep(1)
-        check("Pi: closing Calendar took its dot away", bit(3, n) == ["0"], uart()[-300:])
+        check("Pi: closing Calendar took its dot away", bit(5, n) == ["0"], uart()[-300:])
         time.sleep(.5); closed = shot("cal-closed")
-        blob = dot_blob(opened, closed, opened.size[1] - 80)
-        check("Pi: the dock band differs only in one small disc, dark on the tray, under slot 3",
-              blob is not None and blob["w"] <= 10 and blob["dark"] and blob["tray"] and blob["slot"] == 3, str(blob))
+        blob = dot_blob(opened, closed, opened.size[1] - 80, 16)
+        check("Pi: the dock band differs only in one small disc, dark on the tray, under Calendar's tile 5 of 16",
+              blob is not None and blob["w"] <= 10 and blob["dark"] and blob["tray"] and blob["slot"] == 5, str(blob))
     finally:
         q.terminate()
         try: q.wait(5)

@@ -333,6 +333,7 @@ typedef struct __attribute__((packed)) { u16 limit; u64 base; } desc_ptr;
 static gate idt[256];
 extern const u64 exc_table[32], irq_table[16];
 static volatile u64 ticks;
+u64 jt_ticks(void) { return ticks; }   /* smp.c */
 
 static void idt_set(u32 v, u64 handler) {
     idt[v].off_lo = (u16)handler; idt[v].sel = 0x08; idt[v].ist = 0; idt[v].type = 0x8E;   /* present, ring 0, interrupt gate */
@@ -867,6 +868,7 @@ void kmain(u32 magic, u32 info) {
     while (ticks < 20) __asm__ volatile ("hlt");
     u64 t = ticks;
     ser_puts("JT64 timer 100 Hz, "); ser_dec(t); ser_puts(" ticks\n");
+    { void smp_start(void); smp_start(); }   /* 15.9.1: the other cores up and parked (smp.c) */
 
     ring3_init();
     u32 free0 = frames_free();

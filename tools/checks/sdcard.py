@@ -86,6 +86,8 @@ def build_card(path, with_bad):
     for i in range(1, 10):
         t = b"file %d\n" % i
         c = alloc(1); put(t, c); root_dir.append(entry(b"FILE%02d  TXT" % i, 0x20, c[0], len(t))); files.append(("FILE%02d.TXT" % i, len(t)))
+    t = b"skip the first-boot account setup (15.3.0, login_ui.h)\n"   # a check card boots to the desktop, as before
+    c = alloc(1); put(t, c); root_dir.append(entry(b"NOSETUP TXT", 0x20, c[0], len(t))); files.append(("NOSETUP.TXT", len(t)))
     t = b"the last entry, in the root's second cluster\n"
     c = alloc(1); put(t, c); root_dir.append(entry(b"ZLAST   TXT", 0x20, c[0], len(t))); files.append(("ZLAST.TXT", len(t)))
     if pad: link(pad); root_dir.append(entry(b"PAD     BIN", 0x20, pad[0], len(pad) * 512)); files.append(("PAD.BIN", len(pad) * 512))

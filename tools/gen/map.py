@@ -1,77 +1,76 @@
 #!/usr/bin/env python3
 """Draws docs/architecture.svg: Joshua Tree at a glance, three panels (where it runs, the layers, talking to Samantha). 13.21.3 cut
 it from seven panels and 2092 px to these, so the README stays short. The app count is read from landing/progress.svg. Colours, spacing, radii
-and type come from the brand kit's tokens (docs/brand/tokens.css) through tools/gen/svgkit.py, so the map cannot drift."""
+and type come from the brand kit's tokens (docs/brand/tokens.css) through tools/gen/svgkit.py, so the map cannot drift. 15.9.2: drawn in
+the desktop's own colours, the flat Blue wallpaper with cream window cards, and stamped with VERSION so every release bumps it.
+15.11.0: 420 wide with 13 px and up, two lines a row, so it reads on a phone (the README shows it at 560)."""
 import re, os
-from svgkit import Pic, ROOT, M, S, R, PAPER, INK, MUT, RULE, CARD, T, G
+from svgkit import Pic, ROOT, M, S, R, PAPER, INK, MUT, RULE, CARD, T, G, TOK
 
-W = 640
+WALL, WIN, WRULE, TRAY, ON, ONMUT = TOK['wallpaper'], TOK['window-body'], TOK['window-rule'], TOK['dock-tray'], '#ffffff', TOK['dock-label']
+VERSION = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'VERSION')).read().strip()
+
+W = 420
 p = Pic(W)
 IW = W - 2 * M                                    # inner width
+BODY, NAME = 13, 15
 
 def box(x, y, w, h, a, b, kind='core'):
-    fill = {'core': f'fill="{G}" fill-opacity=".08" stroke="{G}" stroke-opacity=".5"', 'host': f'fill="{CARD}" stroke="{RULE}"',
-            'new': f'fill="{T}" fill-opacity=".1" stroke="{T}"', 'todo': f'fill="{PAPER}" stroke="{MUT}" stroke-dasharray="3 3"'}[kind]
+    fill = {'core': f'fill="{WIN}" stroke="{WRULE}"', 'host': f'fill="{WIN}" stroke="{WRULE}"',
+            'new': f'fill="{WIN}" stroke="{T}" stroke-width="2"'}[kind]
     p.add(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{R[8]}" {fill}/>')
-    c = MUT if kind == 'todo' else INK
-    p.text(x + w / 2, y + h / 2 - 2 if b else y + h / 2 + 4, a, 11, c, 600, 'middle')
-    if b: p.text(x + w / 2, y + h / 2 + 12, b, 11, MUT, anchor='middle')
+    p.text(x + w / 2, y + h / 2 - 3, a, NAME, INK, 600, 'middle')
+    p.text(x + w / 2, y + h / 2 + 15, b, BODY, MUT, anchor='middle')
 
 def sec(y, icon, t):
     """A section head: its pixel icon and its name. Returns where the section's body starts."""
     p.icon(M, y, icon)
-    p.text(M + 24 + S[12], y + 17, t, 15, weight=700)
+    p.text(M + 24 + S[12], y + 18, t, 18, ON, weight=700)
     return y + 24 + S[16]
 
-def chain(y, steps, kinds, back=None):
-    n = len(steps); gap = S[16]; sw = (IW - (n - 1) * gap) / n
-    for i, ((a, b), k) in enumerate(zip(steps, kinds)):
-        x = M + i * (sw + gap); box(x, y, sw, 48, a, b, k)
-        if i < n - 1: p.add(f'<path d="M{x + sw + 2} {y + 24}h{gap - 4}" stroke="{T}" stroke-width="1.5" marker-end="url(#a)"/>')
-    y += 48
-    if back:
-        p.add(f'<path d="M{W - M - sw / 2} {y}v{S[12]}H{M + sw / 2}v-{S[8]}" fill="none" stroke="{T}" stroke-width="1.2" stroke-dasharray="3 3" marker-end="url(#a)"/>')
-        p.text(W / 2, y + S[12] + 16, back, 11, MUT, anchor='middle'); y += S[32]
-    return y
+def row(y, a, b, fill=None):
+    """One full-width card: a name, and under it one line about it."""
+    p.add(f'<rect x="{M}" y="{y}" width="{IW}" height="54" rx="{R[8]}" fill="{fill or WIN}" stroke="{WRULE}"/>')
+    p.text(M + S[16], y + 23, a, NAME, weight=600)
+    p.text(M + S[16], y + 42, b, BODY, MUT)
+    return y + 54
 
-def note(y, s): p.text(M, y + 12, s, 11, MUT); return y + 16
+def down(y, hand):
+    p.add(f'<path d="M{M + 28} {y + 2}v{S[16] - 4}" stroke="{ON}" stroke-width="1.5" marker-end="url(#a)"/>')
+    if hand: p.text(M + 40, y + 15, hand, BODY, ONMUT)
+    return y + S[16] + 4
+
+def note(y, s): p.text(M, y + 14, s, BODY, ONMUT); return y + 20
 
 svg = open(os.path.join(ROOT, 'landing', 'progress.svg')).read()
 APPS = re.findall(r'data-apps="(\d+)"', svg)[-1]
 
 p.strip(0)
-p.text(M, 56, 'Joshua Tree at a glance', 22, weight=700, face='Tree Sans Display')
-p.text(M, 80, 'A computer that knows what you want before you ask, and keeps it on your machine.', 13, MUT)
+p.text(M, 58, 'Joshua Tree at a glance', 26, ON, weight=700, face='Tree Sans Display')
+p.text(M, 84, 'A computer that knows what you want before you ask,', 15, ONMUT)
+p.text(M, 104, 'and keeps it on your machine.', 15, ONMUT)
 
-y = sec(112, 'screen', 'Where it runs')
-bw = (IW - 3 * S[16]) / 4
-for i, (a, b, k) in enumerate([('Browser', 'the landing page', 'host'), ('QEMU', 'dev and CI', 'host'),
-                               ('Raspberry Pi 4', 'the real board', 'new'), ('Real PC', 'from a USB stick', 'host')]):
-    box(M + i * (bw + S[16]), y, bw, 48, a, b, k)
-y += 48 + S[32]
+y = sec(132, 'screen', 'Where it runs')
+bw = (IW - S[16]) / 2
+for i, (a, b, k) in enumerate([('Raspberry Pi 4', 'the real board', 'new'), ('Real PC', '32 or 64-bit, from USB', 'host'),
+                               ('QEMU', 'dev and CI', 'host'), ('Browser', 'the landing page', 'host')]):
+    box(M + i % 2 * (bw + S[16]), y + i // 2 * (56 + S[12]), bw, 56, a, b, k)
+y += 2 * 56 + S[12] + S[32]
 
 y = sec(y, 'stack', 'The layers')
-y = note(y, 'The same in all four places. Each layer only talks to the one under it.') + S[8]
-stack = [('Apps', f'{APPS} apps, each walled off, so one crash stays one crash', 'asks by system call'),
-         ('Desktop', 'windows, dock, menu bar, Spotlight, Settings, Samantha', 'draws off-screen, then shows it'),
-         ('Kernel', 'four cores, 10 ms turns, threads, pipes, sockets, files, network', 'drives the parts'),
-         ('Drivers', 'screen, keyboard, mouse, mic, Wi-Fi, Bluetooth, SD card, USB stick, sound', ''),
-         ('The machine', 'a Raspberry Pi 4, a PC, or QEMU pretending to be one', '')]
-for i, (a, b, hand) in enumerate(stack):
-    p.add(f'<rect x="{M}" y="{y}" width="{IW}" height="40" rx="{R[8]}" ' + (f'fill="{CARD}" stroke="{RULE}"/>' if i == 4 else f'fill="{G}" fill-opacity=".08" stroke="{G}" stroke-opacity=".5"/>'))
-    p.text(M + S[16], y + 25, a, 13, weight=600)
-    p.text(M + 184, y + 25, b, 11, MUT)
-    y += 40
-    if hand:
-        p.add(f'<path d="M{M + 40} {y + 1}v{S[12] - 2}" stroke="{T}" stroke-width="1.5" marker-end="url(#a)"/>')
-        p.text(M + 52, y + 12, hand, 11, MUT)
-    y += S[16]
-y = note(y, 'Out on the internet: Turing (her brain), ElevenLabs (her voice), a Cloudflare Worker and Open-Meteo.') + S[32]
+y = note(y, 'The same in all four. Each talks only to the one under it.') + S[8]
+y = down(row(y, 'Apps', f'{APPS} apps, each walled off: one crash stays one'), 'asks by system call')
+y = down(row(y, 'Desktop', 'windows, dock, menu bar, Spotlight, Samantha'), 'draws off-screen, then shows it')
+y = down(row(y, 'Kernel', 'every core, threads, pipes, sockets, files'), 'drives the parts')
+y = row(y, 'Drivers', 'screen, input, Wi-Fi, Bluetooth, SD, USB, sound') + S[8]
+y = row(y, 'The machine', 'a Pi 4, a PC, or QEMU pretending to be one', TRAY) + S[8]
+y = note(y, 'Online: Turing (her brain), ElevenLabs (her voice),')
+y = note(y, 'a Cloudflare Worker and Open-Meteo.') + S[32]
 
 y = sec(y, 'talk', 'Talking to Samantha')
-y = chain(y, [('You type or say', '"call Mom at 5"'), ('Turing', 'picks the tool'), ('Joshua Tree', 'does it'), ('She answers', 'voice and face')],
-          ['host', 'host', 'core', 'core']) + S[32]
-
-y -= S[16]
-p.text(M, y + 4, 'Drawn by tools/gen/map.py. More in docs/ARCHITECTURE.md.', 11, MUT)
-p.save('docs/architecture.svg', y + 4 + M)
+for i, (a, b) in enumerate([('You type or say', '"call Mom at 5"'), ('Turing', 'picks the tool'), ('Joshua Tree', 'does it'), ('She answers', 'out loud, with her face')]):
+    y = row(y, a, b)
+    if i < 3: y = down(y, '')
+y += S[16]
+p.text(M, y + 4, f'Joshua Tree {VERSION}. Drawn by tools/gen/map.py.', BODY, ONMUT)
+p.save('docs/architecture.svg', y + 4 + M, bg=WALL, arrow=ON)
