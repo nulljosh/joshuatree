@@ -743,9 +743,9 @@ static void th_next(void) {   /* the next ready thread after this one takes the 
     th_unlock();
 }
 static unsigned long spsr_now(void) { unsigned long v; __asm__ volatile ("mrs %0, spsr_el1" : "=r"(v)); return v; }
-static void app_park(const struct frame *f, const unsigned long *fp) {
+static void app_park(const struct frame *f, const unsigned long *fp, long answer) {
     th_save(f, fp, spsr_now());
-    app_frame.x[0] = 0;
+    app_frame.x[0] = (unsigned long)answer;
     th_next();
     app_parked = 1;
     leave_user(0);
@@ -1050,14 +1050,19 @@ void exc_el0_sync(struct frame *f, const unsigned long *fp) {   /* fp: the app's
             uart_puts("M3 EL0 exit "); uart_dec((unsigned)f->x[0]); uart_putc('\n');
             leave_user(f->x[0]);
         } else if (n == JT_SYS_SCHED_YIELD) {   /* every turn of an app's loop, so never logged */
-            if (app_running) app_park(f, fp);
+            if (app_running) app_park(f, fp, 0);
             f->x[0] = 0;                         /* outside the scheduler (the boot self-test) there is nothing to yield to */
         } else if (n == JT_SYS_FUTEX) {   /* 8.1.0: sleeps (never returns) or answers */
             f->x[0] = (unsigned long)th_futex(f, fp);
         } else if (n == JT_SYS_THREAD_EXIT && app_running) {
             th_exit(a0);
-        } else if (n == JT_SYS_WINDOW_POLL) f->x[0] = (unsigned long)app_window_poll(a0, f->x[1]);   /* the same */
-        else {
+        } else if (n == JT_SYS_WINDOW_POLL) {   /* the same */
+            long r = app_window_poll(a0, f->x[1]);
+            /* 15.12.0: a slice counts the app's own time, not its calls, so a game whose frame took 10 ms to put on the screen never
+               fell behind its clock enough to yield and the desktop read no keys. Nothing waiting and 10 ms gone: the desktop's turn. */
+            if (r == -11 && app_running && cnt_now() - app_last >= cnt_hz() / 100 && !((int)ap->slot == dbg_slot && dbg_left)) app_park(f, fp, r);
+            f->x[0] = (unsigned long)r;
+        } else {
             long r;
             if (n == JT_SYS_TIME) {   /* seconds since the epoch, 0 until the clock is set; a non-null pointer is also stored through */
                 unsigned long t = cal_local();   /* local, like the Clock: the Calendar app circles the day the Clock names, not the UTC one */
