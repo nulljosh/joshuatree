@@ -106,7 +106,7 @@ def masks(utc):
         return bytes(v for y in range(pw * y0 // 128, pw * y1 // 128)
                      for x in range(pw * 24 // 128, pw * 104 // 128)
                      for v in b[((ty+y)*w+tx+x)*3:((ty+y)*w+tx+x)*3+3])
-    month, day = region(23, 46), region(49, 103)
+    month, day = region(10, 34), region(49, 103)   # 15.12.0: the month sits on the glass art's band, baseline 26 of 128
     ink = sum(day[i] < 100 and day[i+1] < 100 and day[i+2] < 100 for i in range(0,len(day),3))
     if utc: assert ink > 12, "No readable day number"
     print("  ok: date", utc, "Clock opens/closes; Samantha opens Terminal; day ink", ink, flush=True)

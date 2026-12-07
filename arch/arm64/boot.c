@@ -230,7 +230,7 @@ void input_event(struct input_event e) {
     } else if (e.type == 0 && (mouse_moved || wheel_acc)) {                                                /* EV_SYN: one report done */
         if (wheel_acc) { int v = wheel_acc; wheel_acc = 0; browser_wheel(v); }
         if (!mouse_moved) return;
-#ifndef PI_BUILD   /* 15.12.0: over a millisecond a report on the board's serial line */
+#if !defined(PI_BUILD) || defined(SCREEN_SELFTEST)   /* 15.12.0: over a millisecond a report on the board's serial line; the screen check reads it */
         con_quiet = 1;   /* the UART only: every report would scroll the Console */
         uart_puts("mouse "); uart_dec(mouse_x); uart_putc(','); uart_dec(mouse_y); uart_putc('\n');
 #endif
