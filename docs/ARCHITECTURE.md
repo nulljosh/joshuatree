@@ -1438,6 +1438,7 @@ Threads (8.1.0) and processes (8.4.0), the Pi only; i386 answers -ENOSYS. `user/
 | 411 | `wait` | pid | 0 | 0 | the child's exit status (-1 for a fault or a kill), or -ECHILD |
 | 412 | `connect` | `const char *host`, a name or a dotted address | port | 0 | fd 100, or -EBUSY, -EHOSTUNREACH, -ECONNREFUSED, -EFAULT, -EINVAL |
 | 413 | `notify` (13.7.0, the Pi only) | `const char *text`, up to 63 bytes | 0 | 0 | 0, or -EFAULT, -EINVAL |
+| 417 | `held` (15.12.0, the Pi only) | 0 | 0 | 0 | the game keys down for 120 ms or more, 1 up, 2 down, 4 left, 8 right (the arrows and w, s, a, d); 0 when the app is not in front |
 
 An app has up to four threads, each with its own registers, pc, stack and FP block (`struct thread` in `arch/arm64/kmain.h`).
 
