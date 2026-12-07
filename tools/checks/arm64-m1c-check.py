@@ -66,7 +66,8 @@ def art_tile(var, pw, under=(0xef, 0xeb, 0xe4)):
                 sy += 1
             a = (as_ + half) // total
             c = tuple(min(255, (s_ + half) // total + (u * (255 - a) + 127) // 255) for s_, u in zip((rs, gs, bs), under))
-            if c != under: out[(py, px)] = c
+            # 15.13.0: a half-covered pixel over the shadow takes the shadow's colour, not the tray's (gui_blit_tile)
+            if c != under and (a == 255 or py < pw - pw // 9 - 4): out[(py, px)] = c
     return out
 
 # The board-only half: QEMU has no cache, so a missing cache clean can never show up in a screendump. On the real Pi 4
