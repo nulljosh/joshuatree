@@ -127,8 +127,23 @@ A development card that also carries a relay token asks the Mac relay only when 
 
 - `sam QUESTION` returns the prompt at once. Her answer prints above it, with the time it took.
 - `sam` alone opens a chat view. Enter sends. Esc or `/quit` goes back to the shell.
-- Hold Space (tap Space, then hold it the second time) to talk. Let go to send. This needs a USB microphone and the words service on the Mac.
+- Hold Space (tap Space, then hold it the second time) to talk. Let go to send. This needs a USB microphone.
 - `/status` shows the model, effort, the service and whether it answered, and the relay. `/clear` starts over. `/model auto`, `/model haiku`, `/model sonnet`, `/model opus` choose a model. `/effort low`, `/effort medium`, `/effort high` set effort.
+
+#### What to ask her
+
+These worked on the hosted Samantha on 2026-12-06. Put `sam` in front of each.
+
+| Ask | What happens |
+|---|---|
+| `why is the sky blue`, `who wrote Hamlet`, `how far away is the moon` | A short answer |
+| `what is 17% of 240`, `convert 10 miles to km` | The sum or the conversion |
+| `open notes`, `open the calculator` | The app opens |
+| `blink the light`, `pi status` | The green light blinks, or the Pi's address, clock and Wi-Fi print |
+| `say good morning` | She says it out loud |
+| `tell me a joke` | A joke |
+
+Not yet, on the hosted service: live weather, the time, writing code, reading a web page, listing files, making an app and follow-up questions. For weather and stocks open their apps. She has no timer: the Clock app has a countdown. `take a note` prints the note in the Terminal, it does not save it in Notes. Ask many questions in a row and the service answers 429: wait a minute.
 
 Samantha can act on the Pi. She does it with action lines at the end of an answer, inside `[[ ]]`, at most 80 characters:
 
