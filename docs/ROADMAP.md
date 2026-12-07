@@ -200,7 +200,7 @@ Each major below has a gate, the same as 16 to 20. The order inside an era can s
 
 - **Both HDMI ports** [Opus]. A second framebuffer through the mailbox display id, the desktop spanning or mirroring. Plus a Screen settings page (resolution, scale, which HDMI) saved on the card [Sonnet].
 - **External displays on the PC** [Opus]. A second framebuffer (QEMU `-device secondary-vga`), the desktop across both, windows dragged between them. Needs per-window backing stores.
-- **Every app sharp at 2x** [Sonnet]. Audit icons and small type at retina scale, the same bar as the retina polish rule.
+- **Every app sharp at 2x** [Sonnet]. Audit icons and small type at retina scale, the same bar as the retina polish rule. Asked again 2026-12-07, "Sharpen icons": dock photos show soft edges on Files, Mail and Calendar, and the month on the Calendar icon is cut off (notes/attachments/2026-12-07/23994-1.png, 23994-2.png).
 - Gate: two monitors on the Pi (board).
 
 #### 20 Poster redesign and themes
