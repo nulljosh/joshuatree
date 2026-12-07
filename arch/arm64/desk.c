@@ -608,8 +608,8 @@ static unsigned rd_num(char *b, unsigned n, int v) { if (v >= 10) b[n++] = (char
 _Static_assert(S_SEC0 == GUI_ICON_COUNT, "lang.h: one dock name per dock slot, then the Settings sections");
 static const char *rd_line(int tile, const char *(*w)(int)) {   /* w: tr to draw, tr_say to speak (Hindi's source row) */
     static char b[192];   /* 9.2.0: in the picked language (lang.c), UTF-8 */
-    int slot = dock_tiles[tile];   /* 15.11.0: a tile past the table's twelve says its Spotlight name */
-    unsigned n = rd_put(b, 0, slot < GUI_ICON_COUNT ? w(S_DOCK0 + slot) : spot_name(slot));
+    int slot = dock_tiles[tile], id = dock_tile_str(tile);   /* 15.11.1: Photos, Music and Movies in the picked language too; Blackcomb is a name */
+    unsigned n = rd_put(b, 0, id >= 0 ? w(id) : spot_name(slot));
     if (slot != GUI_ICON_COUNT - 1) { n = rd_put(b, n, ", "); n = rd_put(b, n, w(S_APP)); }
     n = rd_put(b, n, ", "); n = rd_num(b, n, tile + 1); n = rd_put(b, n, " "); n = rd_put(b, n, w(S_OF)); n = rd_put(b, n, " "); n = rd_num(b, n, DOCK_TILES);
     n = rd_put(b, n, ". "); rd_put(b, n, w(S_RETURN));

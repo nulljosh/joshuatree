@@ -8,7 +8,7 @@ Boots the ARM64 kernel on QEMU's virt machine with a virtio card (tools/checks/s
    हिन्दी, Ελληνικά) is drawn with ink in every row;
 3. Right picks Español: the UART says so, JT/LANG.TXT on the card reads lang=es, and the sidebar is drawn in other words;
 4. after a reboot on the same card the desktop is still in Spanish ("lang loaded es"), and the screen reader reads the dock
-   in Spanish ("Archivos, app, 1 de 16. Pulsa Retorno para abrir.");
+   in Spanish ("Archivos, app, 1 de 16. Pulsa Retorno para abrir."), Photos too ("Fotos, app, 5 de 16", 15.11.1);
 5. six more Rights give 日本語, and the reader's line is Japanese.
 Discriminating: take the UTF-8 decode out of text.c (bytes read as Latin-1) or drop the world faces, and step 1 says fewer
 than 12; take lang_load out of boot.c and step 4 reads the dock in English.
@@ -120,6 +120,8 @@ try:
     time.sleep(1.0); S.connect()
     S.key("meta_l", "f5"); n = len(S.uart()); S.key("right")
     check("the screen reader reads the dock in Spanish", S.wait_for("reader: Archivos, app, 1 de 16. Pulsa Retorno para abrir.\n", 5, n), S.uart()[n:][-300:])
+    for _ in range(4): S.key("right"); time.sleep(0.2)
+    check("and Photos, a tile past the old twelve, in Spanish too", S.wait_for("reader: Fotos, app, 5 de 16. Pulsa Retorno para abrir.\n", 5, n), S.uart()[n:][-300:])
     S.key("esc"); S.settings(); S.press("up", "settings section 8 Language\n")
     for _ in range(6): S.key("right"); time.sleep(0.2)
     check("six more Rights give 日本語", S.wait_for("settings lang 7 ja\n", 5), S.uart()[-300:])
