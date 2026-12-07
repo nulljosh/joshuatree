@@ -42,7 +42,7 @@ class Words(http.server.BaseHTTPRequestHandler):
         heard.append((self.path, self.headers.get("Authorization"), n))
         if refuse[0] or self.headers.get("Authorization") != "Bearer " + TOKEN: body, st = b"no or wrong token", 401
         elif self.path != "/api/stt" or n % 2 or n < 8000: body, st = b"bad body", 400
-        else: body, st = b"open notes", 200
+        else: body, st = b"tell me a joke", 200
         self.send_response(st); self.send_header("Content-Type", "text/plain"); self.send_header("Content-Length", str(len(body)))
         self.send_header("Connection", "close"); self.end_headers(); self.wfile.write(body)
     def log_message(self, *a): pass
@@ -111,7 +111,7 @@ try:
     check("holding Space starts listening", listening and "mic mark on" in out2, out2[-300:])
     check("the level bar is drawn while held", "listening [" in out2 and "release to send" in out2, out2[-300:])
     check("the release sends the samples with the token", "voice: released" in out3 and len(heard) == 1 and heard[0][0] == "/api/stt" and heard[0][1] == "Bearer " + TOKEN, repr(heard) + out3[-300:])
-    check("the words came back and reached sam", "you: open notes" in out3 and len(calls) == 1 and calls[0]["prompt"].startswith("open notes"), repr(calls) + out3[-300:])
+    check("the words came back and reached sam", "you: tell me a joke" in out3 and len(calls) == 1 and calls[0]["prompt"].startswith("tell me a joke"), repr(calls) + out3[-300:])
     check("the mic mark went away", "mic mark off" in out3, out3[-300:])
     b.key("ret"); time.sleep(0.5)
     out4 = b.uart()

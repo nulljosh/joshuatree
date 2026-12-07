@@ -36,7 +36,7 @@ class Service(http.server.BaseHTTPRequestHandler):   # Turing: /api/stt (raw PCM
             st, typ = mode["speak"], "application/octet-stream"
             spoke.append(json.loads(body)); out = bytes(128 + int(60 * math.sin(i / 5)) for i in range(6400))
         elif self.path == "/api/stt":
-            st, out, typ = mode["stt"], b"open notes", "text/plain"
+            st, out, typ = mode["stt"], b"tell me a joke", "text/plain"
             if len(body) % 2 or len(body) < 8000: st, out = 400, b"bad body"
         else:
             st, typ = 200, "application/json"
@@ -117,7 +117,7 @@ try:
     stt = [x for x in seen if x[0] == "/api/stt"]
     check("the samples go to the service's /api/stt over HTTPS, whole 16-bit, no Authorization",
           "hear: asking 10.0.2.2" in out and len(stt) == 1 and stt[0][1] is None and stt[0][2] % 2 == 0 and stt[0][2] >= 8000, (seen, out[-300:]))
-    check("the words come back and sam asks the same service", done and "you: open notes" in out and any(x[0] == "/api/chat" for x in seen), out[-300:])
+    check("the words come back and sam asks the same service", done and "you: tell me a joke" in out and any(x[0] == "/api/chat" for x in seen), out[-300:])
     check("the relay and its words service are never asked", not relay_calls and not relay_heard, (relay_calls, relay_heard))
 
     # 2: the service refuses; the relay's words service answers

@@ -386,7 +386,7 @@ $(eval $(call variant,ptrburst,-DPTR_BURST_TEST,,))
 ptrbursttest: ptrburst-kernel8.elf
 $(eval $(call variant,lowmem,-DBROWSER_LOWMEM_TEST,,))
 lowmemtest: lowmem-kernel8.elf
-$(eval $(call variant,feedsfix,-DFEEDS_TEST_PORT=18471,,))
+$(eval $(call variant,feedsfix,-DFEEDS_TEST_PORT=18471 -DCAL_TEST_UTC=1775000000UL,,))
 feedsfixtest: feedsfix-kernel8.elf
 $(eval $(call variant,glitch,-DFB_BOOT_W=1920 -DFB_BOOT_H=1080 -DHEAP_SIZE=40UL*1024*1024,,))
 glitchtest: glitch-kernel8.elf
