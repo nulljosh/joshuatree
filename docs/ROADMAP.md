@@ -24,7 +24,7 @@ Rules:
 
 1. **The Bluetooth mouse after warm reboots** [Opus]. On the board (2026-12-06) the mouse was gone after a few reboots and the saver stopped. Two causes fit: the radio failed to come back (`FAILED` makes `bt_can_wake()` false, so the saver stays off by design), or the reconnect run gave up after 30 tries. `bt` and `bt status` say which. Dialling forever was tried and dropped (PR 1272): it holds Wi-Fi every minute and stalls rejoin and calendar sync. If it is the radio, the 10 ms `BT_ON` low in bring-up is the first suspect: 15.11.2 powers it off for 500 ms and tries once more when the first Reset goes unanswered (`arm64-bt-check.py`, warm). If the mouse still goes, `bt status` says whether the reconnect run gave up.
 2. **16.0.0, no Mac relay** [Opus]. Branch `v16/no-relay` is on the card. TESTING.md step 49 on the board, then the i386 half (the Claude app, relay settings, relay-only checks), then merge. Before the merge, the hosted Samantha has to cover what the relay did: on 2026-12-06 it could not write code, read a page, list files, build an app or take a follow-up (docs/GUIDE.md, What to ask her). The weather, the time and the date are answered on the Pi since 15.12.0. The test card says 16.0.0, and `update` takes only a higher number, so that card needs 16.0.1 or one more flash.
-3. **17, every core** [Opus]. `efi.c` saves the ACPI RSDP so UEFI boots see every core, then `smp test` with `-smp 4` on all three ports.
+3. **17, every core** [Opus]. Every core wakes on all three ports, through UEFI too since 15.12.1. Next: the PC's cores take work behind a lock, then `smp test` with `-smp 4` on all three ports.
 4. **A 64-bit libjt** [Opus], so the ring-3 apps run on the PC (slice 4b).
 5. **Benchmarks in CI** [Sonnet]. Record `tools/bench.sh` and `perf` each release, fail a PR that slows one by more than 10%.
 6. **Tracker hygiene** [Haiku]. Labels by area and size, and a pinned good-first-issue list (Asterinas and Managarm do this; their trackers stay readable at thousands of issues).
@@ -185,7 +185,7 @@ Each major below has a gate, the same as 16 to 20. The order inside an era can s
 
 #### 17 Every core
 
-- **The kernel on more than core 0** [Opus]. Cores 1 to 3 run app threads since 8.11.0 (`cores` in the Terminal), but the kernel, the drivers and the desktop still stay on core 0. Next: the USB, Bluetooth and Wi-Fi polling on core 1, behind locks. i386: 15.9.0 wakes every core the MADT names and parks it (`i386-smp-check.py`); next they take app threads, as the Pi's did in 8.11.0. x86-64: 15.9.1 does the same into long mode (`x86_64-smp-check.py`); under OVMF a UEFI boot says 1 core until efi.c saves the ACPI RSDP from the ConfigurationTable into handoff.h and arch/x86_64/smp.c follows the XSDT too. Check: a two-core boot check where a busy app does not slow a key's echo.
+- **The kernel on more than core 0** [Opus]. Cores 1 to 3 run app threads since 8.11.0 (`cores` in the Terminal), but the kernel, the drivers and the desktop still stay on core 0. Next: the USB, Bluetooth and Wi-Fi polling on core 1, behind locks. i386: 15.9.0 wakes every core the MADT names and parks it (`i386-smp-check.py`); next they take app threads, as the Pi's did in 8.11.0. x86-64: 15.9.1 does the same into long mode (`x86_64-smp-check.py`); 15.12.1 does it through UEFI as well (`x86_64-uefi-check.py`). Check: a two-core boot check where a busy app does not slow a key's echo.
 
 #### 18 Your files anywhere
 

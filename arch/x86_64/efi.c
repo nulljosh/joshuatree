@@ -9,8 +9,8 @@
    2. GOP: 1024x768 at 32 bits with no row padding is picked when the firmware offers it (the desktop's own size),
       otherwise the current mode if it is that shape; its framebuffer must sit under 4 GiB, where the kernel's map reaches;
    3. the memory map is read and ExitBootServices called with its key (once more if the key went stale);
-   4. the map becomes a multiboot 1 memory map in an info block under 4 GiB (handoff.h), with the framebuffer, and the
-      loader jumps to the image's efi_entry with EFI_MAGIC. It never comes back.
+   4. the map becomes a multiboot 1 memory map in an info block under 4 GiB (handoff.h), with the framebuffer
+      and the ACPI RSDP (15.12.1, so smp.c finds every core), and the loader jumps to the image's efi_entry with EFI_MAGIC. It never comes back.
    Every refusal says why on the firmware's console and returns to the firmware. The UEFI types below are the few fields
    this file touches, in the specification's order; everything is the Microsoft x64 calling convention, the target's own. */
 #include "handoff.h"
@@ -45,6 +45,8 @@ typedef struct {
     text_out *con_out;
     void *err_handle, *err, *runtime;
     boot_services *boot;
+    u64 tables;
+    struct { guid id; u64 table; } *config;   /* ACPI's RSDP is one of these */
 } system_table;
 typedef struct { u32 version, width, height, format; u32 masks[4]; u32 pixels_per_line; } gop_info;   /* format 1: BGR, 8 bits each */
 typedef struct { u32 max_mode, mode; gop_info *info; u64 info_size; u64 fb_base, fb_size; } gop_mode;
@@ -99,6 +101,15 @@ static u32 mb_type(u32 t) {   /* a UEFI memory type as the kernel's map sees it 
     return 2;                                   /* the rest, this loader's own pages (the kernel, the info block) among them */
 }
 
+static int same_guid(const guid *a, const guid *b) { const u8 *p = (const u8 *)a, *q = (const u8 *)b; for (unsigned i = 0; i < sizeof *a; i++) if (p[i] != q[i]) return 0; return 1; }
+static u64 find_rsdp(const system_table *st) {   /* ACPI 2.0's entry, or 1.0's; under 4 GiB, where the kernel's map reaches */
+    static const guid acpi[2] = { { 0x8868e871, 0xe4f1, 0x11d3, { 0xbc, 0x22, 0x00, 0x80, 0xc7, 0x3c, 0x88, 0x81 } },
+                                  { 0xeb9d2d30, 0x2d88, 0x11d3, { 0x9a, 0x16, 0x00, 0x90, 0x27, 0x3f, 0xc1, 0x4d } } };
+    for (int v = 0; v < 2; v++) for (u64 i = 0; i < st->tables; i++)
+        if (same_guid(&st->config[i].id, &acpi[v]) && st->config[i].table < 0xFFFFF000ull) return st->config[i].table;
+    return 0;
+}
+
 status efi_main(void *image, system_table *st) {
     con = st->con_out;
     boot_services *bs = st->boot;
@@ -140,6 +151,7 @@ status efi_main(void *image, system_table *st) {
     if (bs->allocate_pages(1, 2, 8, &info) != EFI_SUCCESS) return refuse("no pages under 4 GiB for the info block");
     u8 *ib = (u8 *)info;
     for (u64 i = 0; i < 8 * 4096; i++) ib[i] = 0;
+    u64 rsdp = find_rsdp(st), tramp = 0;
     u64 msize = 0, key = 0, dsize = 0; u32 dver = 0;
     bs->get_memory_map(&msize, 0, &key, &dsize, &dver);
     if (!dsize) return refuse("GetMemoryMap gave no descriptor size");
@@ -155,13 +167,14 @@ status efi_main(void *image, system_table *st) {
     if (r != EFI_SUCCESS) return refuse("ExitBootServices refused the map twice");
     __asm__ volatile ("cli");
 
-    /* 4. the map in multiboot 1's form after the 120-byte header: size 20, base, length, type; neighbours of one type merged */
+    /* 4. the map in multiboot 1's form after the 128-byte header: size 20, base, length, type; neighbours of one type merged */
     u8 *mm = ib + 128, *out = mm;
     u64 room = 8 * 4096 - 128;
     for (u64 o = 0; o + dsize <= msize; o += dsize) {
         const mem_desc *d = (const mem_desc *)(mbuf + o);
         u64 lo = d->phys, n = d->pages * 4096;
         u32 t = mb_type(d->type);
+        if (t == 1 && lo <= SMP_TRAMP && lo + n >= SMP_TRAMP + 4096) tramp = 1;
         if (out > mm) {
             u8 *prev = out - 24;
             u64 pb = *(u64 *)(prev + 4), pl = *(u64 *)(prev + 12);
@@ -174,6 +187,7 @@ status efi_main(void *image, system_table *st) {
     *(u32 *)(ib + MBI_FLAGS) = 1u << 6 | 1u << 12;
     *(u32 *)(ib + MBI_MMAP_LENGTH) = (u32)(out - mm);
     *(u32 *)(ib + MBI_MMAP_ADDR) = (u32)(u64)mm;
+    *(u64 *)(ib + MBI_RSDP) = tramp ? rsdp : 0;
     *(u64 *)(ib + MBI_FB_ADDR) = fbase;
     *(u32 *)(ib + MBI_FB_PITCH) = gi->pixels_per_line * 4;
     *(u32 *)(ib + MBI_FB_WIDTH) = gi->width;
