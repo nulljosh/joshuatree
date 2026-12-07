@@ -23,7 +23,7 @@ boot.o: boot.S
 	$(CC) -target x86_64-unknown-none -c $< -o $@
 smp_tramp.o: smp_tramp.S
 	$(CC) -target x86_64-unknown-none -c $< -o $@
-smp.o: smp.c
+smp.o: smp.c handoff.h
 	$(CC) $(CFLAGS) -c $< -o $@
 main.o: main.c desk.h handoff.h $(ROOT)/kernel/kheap.h
 	$(CC) $(CFLAGS) $(SHARED) -c $< -o $@

@@ -127,7 +127,7 @@ try:
     open_app("bricks", "bricks")
     press("left", 1.5); p0 = paddle()
     press("right", .05); p1 = paddle()
-    assert 20 <= p1 - p0 <= 36, "Bricks: a tap moved the paddle %d px, not one step" % (p1 - p0)
+    assert 20 <= p1 - p0 <= 36, "Bricks: a tap moved the paddle from %d to %d, not one step\n%s" % (p0, p1, uart()[-700:])
     press("right", .9); p2 = paddle()
     assert p2 - p1 > 100, "Bricks: a held arrow moved the paddle only %d px" % (p2 - p1)
     move(WIN[0] + 150, 300); button(True); p3 = paddle(); move(WIN[0] + 260, 300); move(WIN[0] + 350, 300); time.sleep(.3); p4 = paddle(); button(False)
