@@ -295,7 +295,8 @@ const char *const dock_names[GUI_ICON_COUNT] = {"Apps", "Files", "Mail", "Calend
    or the reader turns a tile into its slot here; positions, magnify and the dots stay in tiles. */
 const int dock_tiles[DOCK_TILES] = {1, 0, SPOT_BROWSER, 2, SPOT_GAME0 + 11, 3, 5, 4, SPOT_GAME0 + 10, SPOT_MUSIC, 7, 8, 9, 6, DOCK_SETTINGS, GUI_ICON_COUNT - 1};   /* macOS's order: Finder, Launchpad, Safari, Mail, Photos, Calendar, Reminders, Notes, TV, Music, then ours */
 const char *dock_tile_name(int t) { int s = dock_tiles[t]; return s < GUI_ICON_COUNT ? dock_names[s] : spot_name(s); }   /* English, for the UART */
-const char *dock_tile_label(int t) { int s = dock_tiles[t]; return s < GUI_ICON_COUNT ? tr(S_DOCK0 + s) : spot_name(s); }   /* lang.h names the twelve */
+int dock_tile_str(int t) { int s = dock_tiles[t]; return s < GUI_ICON_COUNT ? S_DOCK0 + s : s == SPOT_GAME0 + 11 ? S_PHOTOS : s == SPOT_MUSIC ? S_MUSIC : s == SPOT_GAME0 + 10 ? S_MOVIES : -1; }   /* lang.h's word for a tile; -1 for Blackcomb, a name */
+const char *dock_tile_label(int t) { int id = dock_tile_str(t); return id >= 0 ? tr(id) : spot_name(dock_tiles[t]); }
 unsigned *dock_band, *dock_mem;   /* dock_mem is the band copy's memory, taken at boot like the Browser's buffer so no mark's release can rewind over it */
 int cur_on;           /* slice 4: the pointer's arrow is on the screen */
 void cur_hide(void);
