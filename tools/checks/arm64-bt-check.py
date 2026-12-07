@@ -257,8 +257,8 @@ class Fake(threading.Thread):
             if p[5] != 1 or p[6:12] != MOUSE or p[12] != 0: self.problems.append("LE Create Connection to the wrong peer: %s" % p.hex())
             self.connected = True; self.encrypted = False; self.creates += 1
             if self.mode == "nomouse" or (self.mode == "flaky" and self.creates == 1): return    # the saved mouse is asleep: Create Connection stays pending
-            self.at(0.05, b"\x04\x3e\x13\x01\x00" + u16(HANDLE) + b"\x00\x01" + MOUSE + u16(6) + u16(0) + u16(200) + b"\x00")
-            self.l2(5, b"\x12\x01\x08\x00" + CONN_UPDATE, delay=0.15)        # the mouse's own asks, right after it connects
+            self.at(0.05, b"\x04\x3e\x13\x01\x00" + u16(HANDLE) + b"\x00\x01" + MOUSE + u16(39 if self.mode == "keyboard" else 6) + u16(0) + u16(200) + b"\x00")   # 15.12.0: a slow link, and this one never asks for better
+            if self.mode != "keyboard": self.l2(5, b"\x12\x01\x08\x00" + CONN_UPDATE, delay=0.15)        # the mouse's own asks, right after it connects
             self.l2(4, b"\x02\x40\x00", delay=0.15)                           # Exchange MTU, 64
             self.l2(4, b"\x10\x01\x00\xff\xff\x00\x28", delay=0.15)           # Read By Group Type: our services
             self.l2(4, b"\x1d\x05\x00\x01\x00\xff\xff", delay=0.15)           # an indication (Service Changed)
@@ -589,6 +589,12 @@ try:
         check("keyboard: its keys type in the Terminal: help, Enter", b.wait_for("browse URL", 15), b.uart()[-400:])
         check("keyboard: no random, confirm value or key on the UART", not leaked(b.uart(), b.fake.secrets), leaked(b.uart(), b.fake.secrets))
         check("keyboard: no crash", "KERNEL CRASH" not in b.uart(), b.uart()[-300:])
+        for _ in range(50):
+            upd = [prm for op, prm in b.fake.log if op == 0x2013]
+            if upd: break
+            time.sleep(.1)
+        check("keyboard: a 48.7 ms link whose device never asks is asked down to 11.25 to 15 ms, once (15.12.0)",
+              upd == [u16(HANDLE) + u16(9) + u16(12) + u16(30) + u16(300) + bytes(4)], upd)
         b.close()
 
         b = Boot("badconfirm", "badconfirm"); boots.append(b)

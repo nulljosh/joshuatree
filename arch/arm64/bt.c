@@ -1061,7 +1061,7 @@ int bt_command(const char *q, unsigned n) {
     case SCANNING: put("bt: scanning"); break;
     case PAIRING: put(reconn ? "bt: reconnecting " : "bt: pairing with "); put(peer_name[0] ? peer_name : "the mouse"); break;
     case RETRY: put("bt: waiting to look for the saved mouse again"); break;
-    case MOUSE: put("bt: mouse ready, "); put(peer_name[0] ? peer_name : "no name"); break;
+    case MOUSE: put("bt: mouse ready, "); put(peer_name[0] ? peer_name : "no name"); put(", a report every "); put_dec((int)(link_iv * 125 / 100)); put(" ms"); break;
     case STARTING:
         if (pc == 6 && nrec && bt_fw_hcd_len) { put("bt: loading the radio's patch, "); put_dec((int)(fwpos * 100u / bt_fw_hcd_len)); put("% done"); }
         else put("bt: starting");
