@@ -37,7 +37,7 @@ void _start(void) {
 
 Most C programs start at a function called `main`. This one has none. The kernel jumps straight to the start of the program, so `_start` must be the very first thing in the file the compiler produces. The `section(".text.start")` line makes sure it is.
 
-`_start` can never `return`, because nothing called it, so there is nowhere to return to. It finishes with `jt_exit` instead. Each `jt_` function is one system call, and each system call has a number. There are eight of them, written down in `docs/ARCHITECTURE.md`. If one of those numbers changed, every app would break. Protecting you from that kind of change is exactly what a major version number is for.
+`_start` can never `return`, because nothing called it, so there is nowhere to return to. It finishes with `jt_exit` instead. Each `jt_` function is one system call, and each system call has a number. This program uses the first eight, written down in `docs/ARCHITECTURE.md`. If one of those numbers changed, every app would break. Protecting you from that kind of change is exactly what a major version number is for.
 
 ## Building one
 
@@ -47,12 +47,15 @@ The Makefile compiles each app, squeezes it and packs it inside the kernel, so a
 
 A store app arrives with a **digital signature**: a number that only the holder of a secret key can make, but that anyone with the matching public key can check. Joshua Tree uses a kind called ECDSA P-256. Before a single byte is written to the card, `arch/arm64/appsig.c` checks the signature with BearSSL, a small security library. An app signed under one name won't pass under another.
 
-**Listing 4-2:** Checking an app's signature, from `arch/arm64/appsig.c`
+**Listing 4-2:** Checking a signature, from `arch/arm64/appsig.c`
 
 ```c
-int appsig_ok(const char *name, unsigned n, const void *img, unsigned long len,
-              const unsigned char *sig, unsigned siglen) {
-    if (!n || n > 8 || siglen < APPSIG_MIN || siglen > APPSIG_MAX) return 0;
+static int signed_by(const unsigned char *key,
+                     const char *name, unsigned n,
+                     const void *img, unsigned long len,
+                     const unsigned char *sig, unsigned siglen) {
+    if (!n || n > 8 || siglen < APPSIG_MIN || siglen > APPSIG_MAX
+        || key[0] != 0x04) return 0;
     br_sha256_context h;
     unsigned char d[32];
     br_sha256_init(&h);
@@ -61,18 +64,17 @@ int appsig_ok(const char *name, unsigned n, const void *img, unsigned long len,
     br_sha256_update(&h, "", 1);
     br_sha256_update(&h, img, len);
     br_sha256_out(&h, d);
-    br_ec_public_key pk = { BR_EC_secp256r1,
-                            (unsigned char *)app_key, sizeof app_key };
+    br_ec_public_key pk = { BR_EC_secp256r1, (unsigned char *)key, 65 };
     return br_ecdsa_i31_vrfy_asn1(&br_ec_all_m31, d, sizeof d,
                                   &pk, sig, siglen) == 1;
 }
 ```
 
-The first line throws out anything the wrong size: no name, a name longer than eight letters, or a signature too short or too long.
+The first line throws out anything the wrong size: no name, a name longer than eight letters, or a signature too short or too long. It also refuses a key that isn't written the usual way, which always starts with the byte 4.
 
 Next comes a **hash**. SHA-256 boils any amount of data down to a 32-byte fingerprint. Change one byte of the input and the fingerprint changes completely. This fingerprint covers more than the app. It starts with the word `JTAPP1` and a zero byte, so a signature made for apps can't be reused anywhere else. Then comes the app's name, so a signed `SUN.APP` renamed to something else no longer passes. Only then come the app's own bytes.
 
-The last line asks BearSSL whether the signature matches that fingerprint and the public key built into the system. BearSSL does the heavy maths. This function decides exactly what is being signed.
+The last line asks BearSSL whether the signature matches that fingerprint and the public key it was given. For an app, `appsig_ok` always passes the app key built into the system. BearSSL does the heavy maths. This function decides exactly what is being signed.
 
 > **Try it yourself** Open Hamurabi and rule your city for a few years. Then open `user/hamurabi.c`: the whole game, its window and its rules, in one file you can read in an evening.
 

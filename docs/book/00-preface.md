@@ -42,7 +42,7 @@ If Terminal says it can't find `brew`, install Homebrew first from brew.sh.
 
 ## Pictures
 
-The pictures at the start of each chapter are printed in dots and lines, like an old book, from Joshua Tree's own painting and screenshots, and from two photographs on Wikimedia Commons:
+Most pictures in this book are screenshots of Joshua Tree itself, taken by a script (`tools/gen/book-shots.py`) that starts the real system and presses the keys. A few are printed in blue dots and lines, like an old book. Two of those began as photographs on Wikimedia Commons:
 
 - Chapter 1: *Raspberry Pi 4 Model B - Side* by Laserlicht, CC BY-SA 4.0. The plate made from it is shared under the same licence.
 - Chapter 2: *Intel 80386 DX die* by Pauli Rautakorpi, CC BY 3.0.

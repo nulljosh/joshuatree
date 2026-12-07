@@ -50,43 +50,40 @@ Why check that the address is below `0x400000`? That number is 4 MB, written in 
 
 On the Pi, the first thing you see is a grey screen with the tree drawn in one colour. This is the **splash screen**. The function `splash_mark` in `arch/arm64/crash.c` draws it from a small map in `splash_mark.h` that records how much of each pixel the tree covers. The map is stored squeezed, the way a zip file is, and unpacked the first time it is needed by `drivers/inflate.c`, the same code that opens PNG pictures.
 
-> **Note** Why squeeze a picture inside a kernel? Because a Pi updates itself over the internet into a space of about 4 MB, so every byte counts. Chapter 7 tells that story.
+> **Note** Why squeeze a picture inside a kernel? Because a Pi downloads its own updates into a space of 6 MB, so every byte counts. Chapter 7 tells that story.
 
 ## The wallpaper
 
-`arch/arm64/wall.c` paints the desktop's background. On the Pi, the default is a painting of Joshua Tree at dusk. It is stored at 960 by 540 pixels in 256 colours, then stretched to fill the screen.
+`arch/arm64/wall.c` paints the desktop's background. On the Pi, the default is Dunes, a picture 1920 by 1080 pixels. At that size it would fill 8 MB, more than the whole system, so it is stored as a **JPEG**, the same kind of squeezed picture a camera makes, in just 126 KB. `drivers/jpeg.c` unpacks it once, the first time it is drawn.
 
 The function `wall_span` paints one row at a time, and it has to be fast. When you drag a window, the wallpaper behind it is repainted every frame, many times a second.
 
-**Listing 2-2:** Drawing one row of the wallpaper, from `arch/arm64/wall.c`
+**Listing 2-2:** Drawing one row of Dunes, from `arch/arm64/wall.c` (abridged)
 
 ```c
 void wall_span(unsigned *dst, int x, int y, int n,
                int w, int h, int swap) {
-    if (!(wall_rgb & WALL_PARK) || !park_ready()) {
-        unsigned flat = (wall_rgb & WALL_PARK) ? 0x003B6EA5u : wall_rgb;
-        unsigned c = swap ? rb_swap(flat) : flat;
-        for (int i = 0; i < n; i++) dst[i] = c;
+    unsigned k = (wall_rgb & WALL_PIC) >> 24;
+    const unsigned *hd = k == 3 ? dunes_ready() : 0;
+    if (hd) {
+        const unsigned *row = hd
+                            + (unsigned)y * DUNES_H / (unsigned)h * DUNES_W;
+        unsigned step = (DUNES_W << 16) / (unsigned)w;
+        unsigned at = (unsigned)x * step;
+        ...
+        for (int i = 0; i < n; i++, at += step) dst[i] = row[at >> 16];
         return;
     }
     ...
-    const unsigned char *row = park_px
-                             + (unsigned)y * PARK_H / (unsigned)h * PARK_W;
-    const unsigned *pal = lut[swap ? 1 : 0];
-    unsigned step = (PARK_W << 16) / (unsigned)w, at = (unsigned)x * step;
-    for (int i = 0; i < n; i++, at += step) dst[i] = pal[row[at >> 16]];
-}
 ```
 
 Read it from the bottom up.
 
-The clever part is `step`. The painting is 960 pixels wide, but a screen might be 1920, so each screen pixel moves half a painting pixel along. Computers are slow at dividing and fast at adding, so `wall_span` does its one division before the loop starts. It keeps the answer in **fixed point**: the top 16 bits hold whole pixels and the bottom 16 bits hold the fraction. Inside the loop, each pixel costs one add and one shift (`at >> 16`, which drops the fraction). Not a single division.
+The clever part is `step`. The picture is 1920 pixels wide, but a screen might be 1280, so each screen pixel moves one and a half picture pixels along. Computers are slow at dividing and fast at adding, so `wall_span` does its divisions before the loop starts. It keeps the answer in **fixed point**: the top 16 bits hold whole pixels and the bottom 16 bits hold the fraction. Inside the loop, each pixel costs one add and one shift (`at >> 16`, which drops the fraction). Not a single division.
 
-Each byte of the painting is a colour number from 0 to 255. `pal`, short for palette, is a table that turns that number into a real screen colour, in whichever byte order this screen expects.
+`k` says which wallpaper you picked, and 3 is Dunes. `dunes_ready` unpacks the picture the first time and checks it with a **checksum**, a quick test that stored data wasn't damaged. If the test fails it returns 0, the `if` is skipped, and the rest of the function paints a plain blue instead of garbage.
 
-The `if` at the top is a safety net. If you picked a flat colour in Settings, or the painting failed its **checksum** (a quick test that stored data wasn't damaged) when `park_ready` unpacked it, the row gets one colour instead of garbage.
-
-> **Try it yourself** Open Settings and pick a flat colour for the wallpaper, then pick Park again. A flat colour costs almost nothing to draw. The painting costs one table lookup per pixel.
+> **Try it yourself** Open Settings and pick a flat colour for the wallpaper, then pick Dunes again. A flat colour costs almost nothing to draw. The picture costs one trip to memory per pixel.
 
 ## Summary
 

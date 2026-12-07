@@ -34,7 +34,7 @@ The Pi version lives in its own folder, `arch/arm64/`. Put a micro SD card in yo
 tools/flash-pi.sh
 ```
 
-This builds `kernel8.img`, the Pi's version of the kernel, and copies it to the card along with the Pi's own startup files. Anything already on the card is saved as a backup first. Put the card in the Pi, plug in a screen, a keyboard and a mouse, and switch it on. The Pi starts on its own painting: the Joshua Tree park at dusk.
+This builds `kernel8.img`, the Pi's version of the kernel, and copies it to the card along with the Pi's own startup files. Anything already on the card is saved as a backup first. Put the card in the Pi, plug in a screen, a keyboard and a mouse, and switch it on. The Pi starts on a wallpaper called Dunes: glass hills at sunset, with one tiny Joshua tree on the far ridge. The first time, it says hello and helps you make your account.
 
 > **Try it yourself** Open Terminal from the dock and type `mem`, then `cores`. `mem` shows how much memory the kernel has handed out so far. `cores` lists the Pi's four **cores**, the parts of its processor that can each run a program at the same time. Both answers come from code you just built.
 

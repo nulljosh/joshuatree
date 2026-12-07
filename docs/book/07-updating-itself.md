@@ -41,7 +41,7 @@ The new kernel is placed next to the old one, and the Pi restarts into it once, 
 
 ## When the image got too big
 
-In version 13.27, new painted icons and a new wallpaper pushed `kernel8.img` past the 4 MB a Pi can download in one go (remember `RAW_MAX` in Chapter 6). Two releases went out with no Pi kernel at all. The fix stored the two biggest pictures squeezed. Now a check builds the image for every proposed change and fails if it grows past the limit again. A mistake became a rule.
+In version 13.27, new painted icons and a new wallpaper pushed `kernel8.img` past the 4 MB a Pi could then download in one go (`RAW_MAX` in Chapter 6 was 4, not 6). Two releases went out with no Pi kernel at all. The fix stored the two biggest pictures squeezed. Now a check builds the image for every proposed change and fails if it grows past the limit again. A mistake became a rule. Version 15.2.2 raised the limit to 6 MB, and the check moved with it.
 
 > **Try it yourself** Type `update` in Terminal. It tells you whether a newer release is out, and opens Software Update if there is one.
 

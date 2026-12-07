@@ -49,6 +49,18 @@ If any step fails, it prints the reason on the screen and stops. A PC that won't
 
 `tools/checks/x86_64-uefi-check.py` does the rest. It puts `BOOTX64.EFI` on a pretend FAT disk, starts OVMF, a free UEFI firmware, in `qemu-system-x86_64` with no shortcuts at all, and checks that the desktop appears. Like every check in Chapter 9, it is discriminating: a kernel that ignores the screen the loader handed it must fail.
 
+## Waking every core
+
+A modern processor is really several processors, its cores, on one chip. A PC starts only one of them. The others sleep until the first one wakes them, and it has to find them first. It reads a table the firmware leaves in memory that lists every core. Then it sends each one a **startup signal** with the address of a few instructions to run.
+
+A sleeping PC core wakes up as if it were 1978: in **real mode**, the 16-bit mode of the first PC processors. So `arch/x86_64/smp_tramp.S`, a tiny piece of assembly called a **trampoline**, bounces it up from 16 bits to 32 to 64. Then the core reports in and waits.
+
+Since 15.12 this works on all three machines, including a PC that starts through UEFI. On the Pi, the extra cores already run apps. On the PC they are awake but have no work yet. Sharing work safely between cores is the next big step, because two cores changing the same thing at the same moment can wreck it.
+
+> **Try it yourself** On the Pi, type `cores` in Terminal. It shows which cores are up and how many slices of app work each one has run.
+
 ## What's next
+
+Version 16 cuts the last cord. Until now a few developer tools still leaned on a program running on a Mac. In 16 that program is deleted, and nothing in Joshua Tree needs a second computer. Version 17 gives every core real work.
 
 The 64-bit PC still needs its own `user/libjt` before the apps can run on it. After that comes a real PC starting from a USB stick, and the proof will be a photograph of its screen. `docs/ROADMAP.md` keeps the order. When those land, this chapter grows with them.

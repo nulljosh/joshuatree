@@ -8,9 +8,7 @@ The Pi doesn't run a big AI model itself; it is far too small. Instead it sends 
 
 Some questions never leave the Pi at all. Ask for the weather, the time, the date or a sum, or say "open Notes", and `arch/arm64/samlocal.h` answers on the spot, from the Weather app's own reading and the Pi's own clock. It answers only when it knows every word of the question. "What's the weather" stays on the Pi; "what's the weather in Paris" goes to the service.
 
-A developer's card can also use a **relay**, a small program on a Mac, `tools/claude-relay/relay.py`, that asks Claude and sends the answer back.
-
-![A question goes from the Pi to the relay on the Mac and back.](art/relay.svg)
+![Samantha in Terminal. The Pi answered all three of these itself.](shots/samantha.png)
 
 > **Try it yourself** With the Pi on Wi-Fi, type `sam what's the weather like` in Terminal, then `sam why is the sky blue`. The Pi answers the first one itself. Or hold Space on the desktop and ask her out loud.
 

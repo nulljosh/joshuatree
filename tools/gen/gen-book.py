@@ -1,14 +1,13 @@
-"""The Plank book: book/*.md plus docs/SPEC.md and docs/ARCHITECTURE.md as appendices, to site/book/index.html, with
-every program in it checked. The appendices are read from docs/ at build time, so the book and the docs cannot drift.
+"""The Joshua Tree Book: docs/book/*.md plus docs/GUIDE.md as Appendix A, to landing/book/index.html. The appendix is read
+from docs/ at build time, so the book and the guide cannot drift.
 
-Markdown it knows beyond paragraphs, headings and lists: ```plank and ```output blocks, `> **Note**` and
-`> **Try it yourself**` boxes, `![caption](art/name.svg)` figures (inlined so they take the page's colours, numbered
-Figure <chapter>-<n>) and `|` tables.
+Markdown it knows beyond paragraphs, headings and lists: `> **Note**` and `> **Try it yourself**` boxes,
+`![caption](art/name.svg)` figures (inlined so they take the page's colours), `![caption](shots/name.png)` screenshots
+(tools/gen/book-shots.py takes them), all numbered Figure <chapter>-<n>, and `|` tables.
 
-`python3 tools/gen-book.py` writes the page. `--pdf` also prints site/book/plank-book.pdf with headless Chrome
-(gitignored, release.sh makes it before deploying). `--check` compiles every ```plank block that has a fn main, runs it,
-diffs it against the ```output block right under it, checks it is laid out the way plank fmt would, and fails if
-site/book/index.html is stale. test.py runs the check, so a page and the compiler can never disagree.
+`python3 tools/gen/gen-book.py` writes the page. `--pdf` also prints two PDFs beside it with headless Chrome: the book
+(7 x 9.25 in, colour) and the printer version (US Letter, black on white, landing/book/printer.css). `--check` fails if
+the page is stale or the preface's edition is not VERSION's major.
 """
 import glob, html, os, re, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -18,8 +17,11 @@ os.chdir(ROOT)
 CHAPTERS = sorted(glob.glob("docs/book/*.md"))
 OUT = "landing/book/index.html"
 PDF = "landing/book/joshua-tree-book.pdf"
+PRINT_PDF = "landing/book/joshua-tree-book-print.pdf"   # US Letter, little ink (landing/book/printer.css)
 APPENDICES = [("docs/GUIDE.md", "A", "The user guide")]
-ART = ["park", "pi", "chip", "desktop", "apps", "files", "weather", "terminal", "samantha", "kit"]  # one plate a section, in order: dithered with scanlines; pi and chip are Wikimedia Commons photos (credited in the preface), the rest Joshua Tree's own art and screenshots
+# one plate a section, in order. pi, chip and samantha are dithered in the house blue (pi and chip from Wikimedia Commons
+# photos, credited in the preface); the rest are the system itself, from tools/gen/book-shots.py
+ART = ["dunes", "pi", "chip", "desktop", "launchpad", "files", "weather", "about", "samantha", "terminal", "pc64", "notes"]
 
 KW = r"\b(fn|tool|let|var|if|else|while|for|in|return|break|continue|true|false|and|or|not|struct|enum|match|nil|import|as|try|catch|throw|extern|self)\b"
 TY = r"\b(int|float|bool|str|Result|Json|Set)\b|\b[A-Z]\w*\b"
@@ -208,7 +210,7 @@ def section(cid, number, title, body, n):
     """A chapter opener in the No Starch way: a big number, the title, a halftone plate; then the text."""
     big = number.split()[-1] if number else ""
     plate = ART[n % len(ART)]
-    head = f'<header class="opener"><div class="plate" style="--img: url(art/{plate}.png)" aria-hidden="true"></div>'
+    head = f'<header class="opener"><div class="plate" style="--img: url(art/{plate}.jpg)" aria-hidden="true"></div>'
     head += f'<p class="chap-no"><span>{number or ""}</span><b>{big}</b></p></header>' if number else "</header>"
     edit = f'<a class="edit" href="https://github.com/nulljosh/joshuatree/edit/main/{cid}">Edit this page</a>'
     return f'<section class="chapter" data-src="{cid}">\n{head}\n{body}\n{edit}\n</section>'
@@ -225,6 +227,7 @@ def page():
         cid = "appendix-" + letter.lower()
         text = re.sub(r"^# .*", "# " + name, open(path).read(), count=1)
         text = re.sub(r"^\s*</?details>.*$|^\s*<details><summary>.*$", "", text, flags=re.M)   # a printed book shows it all
+        text = re.sub(r"^## The Mac relay.*?(?=^## )", "", text, flags=re.M | re.S)   # nobody needs it; 16 deletes it from the guide too
         title, number, body = render(text, cid, label="Appendix " + letter, plain="shell")
         toc.append(f'<li><a href="#{cid}"><small>{letter}</small>{inline(title)}</a></li>')
         parts.append(section(path, number, title, body, n + len(CHAPTERS)))
@@ -245,14 +248,21 @@ def pdf():
     class Quiet(http.server.SimpleHTTPRequestHandler):
         def log_message(self, *a):
             pass
+        def do_GET(self):   # /book/?book is the page without printer.css: the 7 x 9.25 in edition
+            if self.path != "/book/?book":
+                return super().do_GET()
+            body = re.sub(r'<link [^>]*printer\.css[^>]*>', "", open(OUT).read()).encode()
+            self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8"); self.send_header("Content-Length", str(len(body)))
+            self.end_headers(); self.wfile.write(body)
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory="landing"))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     try:
-        subprocess.run([chrome, "--headless", "--disable-gpu", "--no-pdf-header-footer", "--virtual-time-budget=4000",
-                        f"--print-to-pdf={os.path.join(ROOT, PDF)}", f"http://127.0.0.1:{srv.server_port}/book/"], check=True, capture_output=True)
+        for out, query in ((PDF, "?book"), (PRINT_PDF, "")):
+            subprocess.run([chrome, "--headless", "--disable-gpu", "--no-pdf-header-footer", "--virtual-time-budget=4000",
+                            f"--print-to-pdf={os.path.join(ROOT, out)}", f"http://127.0.0.1:{srv.server_port}/book/{query}"], check=True, capture_output=True, timeout=240)
+            print(f"wrote {out}, {os.path.getsize(out) // 1024} KB")
     finally:
         srv.shutdown()
-    print(f"wrote {PDF}, {os.path.getsize(PDF) // 1024} KB")
 
 
 if __name__ == "__main__":

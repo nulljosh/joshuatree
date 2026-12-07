@@ -13,7 +13,7 @@ Take the size check from Chapter 7. It builds the real Pi image and fails if the
 **Listing 9-1:** One line of `tools/checks/ci-suite.sh`, split here to fit the page
 
 ```shell
-once |5|Pi image size (13.27.3): kernel8.img stays under the 4128768
+once |8|Pi image size (13.27.3): kernel8.img stays under the 6225920
         bytes a Pi's update can fetch ...
     |python3 ./tools/checks/arm64-image-size-check.py
 ```
@@ -21,7 +21,7 @@ once |5|Pi image size (13.27.3): kernel8.img stays under the 4128768
 The line has four parts, separated by bars:
 
 1. `once`: if it fails by bad luck, it may be retried once.
-2. `5`: which group of checks, or **shard**, runs it.
+2. `8`: which group of checks, or **shard**, runs it.
 3. What it proves, in plain words.
 4. The command that runs it.
 

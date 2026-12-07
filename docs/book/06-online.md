@@ -14,15 +14,15 @@ Mail signs in from its own window. The box that asks for your password is drawn 
 
 ## Blackcomb
 
-Blackcomb is the web browser, in `arch/arm64/browser.c`. It downloads a page into one space in memory of up to 4 MB, unpacks it if it arrived squeezed, and draws the text and pictures. That 4 MB limit matters far beyond browsing, as the next chapter shows.
+Blackcomb is the web browser, in `arch/arm64/browser.c`. It downloads a page into one space in memory of up to 6 MB, unpacks it if it arrived squeezed, and draws the text and pictures. That 6 MB limit matters far beyond browsing, as the next chapter shows.
 
 **Listing 6-1:** The limit, from `arch/arm64/browser.c`
 
 ```c
-#define RAW_MAX (4u << 20)  /* the reply as it came, headers and all */
+#define RAW_MAX (6u << 20)  /* the reply as it came, headers and all */
 ```
 
-One line, and it decides how much the Pi can download in one go. `4u << 20` means 4 shifted left by 20 bits, which is 4 × 1,048,576 bytes: 4 MiB, including the **headers**, the short labels a web server sends before the page itself. The job that builds each release reads this same number, as you will see.
+One line, and it decides how much the Pi can download in one go. `6u << 20` means 6 shifted left by 20 bits, which is 6 × 1,048,576 bytes: 6 MiB, including the **headers**, the short labels a web server sends before the page itself. The job that builds each release reads this same number, as you will see.
 
 > **Try it yourself** Open Blackcomb from the dock and visit a plain page such as `example.com`. Then type `update` in Terminal. The same networking code asks GitHub whether a newer Joshua Tree is out.
 

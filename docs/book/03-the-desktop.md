@@ -10,11 +10,13 @@ Up to four apps can be open at once, each in its own window. Click a window to b
 
 ## The dock
 
-The dock holds the apps you use most. Each icon is a small painting on a soft rounded tile, lit by one light from above. The paintings live in `art/icons/`, and `tools/gen/gen_icon_art.py` turns them into data the kernel can draw. Checks look at the real dock on a booted kernel and fail if an icon loses its light or gains a dark outline.
+The dock holds the apps you use most. On the Pi that is sixteen tiles, in the order a Mac uses: Files first, then Apps, the Blackcomb browser, Mail, Photos, Calendar and the rest, with Settings and the Trash at the end. Each icon looks like a small piece of coloured glass on a rounded tile, lit by one light from above. The drawings live in `art/icons/`, and `tools/gen/gen_icon_art.py` turns them into data the kernel can draw. Checks look at the real dock on a booted kernel and fail if an icon loses its light or gains a dark outline.
 
 ## Finding things
 
 Press Cmd and Space to open **Spotlight**, the search box. Type a few letters and press Return to open an app. The Apps tile in the dock opens **Launchpad**, a grid of everything installed. Press Escape, or click outside the grid, to close it.
+
+![The Pi's desktop, with Notes and Calculator open.](shots/windows.png)
 
 > **Try it yourself** Press Cmd and Space, type `wea` and press Return. Weather opens with the forecast for where you are. Now press Cmd and W to close it.
 
