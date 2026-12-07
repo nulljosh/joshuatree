@@ -868,7 +868,7 @@ void kmain(u32 magic, u32 info) {
     while (ticks < 20) __asm__ volatile ("hlt");
     u64 t = ticks;
     ser_puts("JT64 timer 100 Hz, "); ser_dec(t); ser_puts(" ticks\n");
-    { void smp_start(void); smp_start(); }   /* 15.9.1: the other cores up and parked (smp.c) */
+    { void smp_start(int efi, u64 rsdp); smp_start(efi, efi ? rd64(info + MBI_RSDP) : 0); }   /* 15.9.1: the other cores up and parked (smp.c) */
 
     ring3_init();
     u32 free0 = frames_free();

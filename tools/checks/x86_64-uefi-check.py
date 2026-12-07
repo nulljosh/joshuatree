@@ -6,7 +6,7 @@ check puts it at EFI/BOOT/BOOTX64.EFI in a directory QEMU serves as a FAT disk (
 -kernel (no multiboot at all), and waits for "JT64 desk up". The serial log must show the loader finding GOP at 1024x768
 and jumping; the kernel taking the UEFI hand-off (JT64 uefi ok, no multiboot line); the GOP screen (JT64 screen ok
 1024x768); a memory map made from UEFI's (150 to 256 MB under -m 256); the APICs quieted and the 8259 timer at 100 Hz;
-the ring 3 programs; and the desktop's own reading of its screen (fb ok, fonts, 12 of 12 icons). The QMP screendump must
+the ring 3 programs; all four cores of -smp 4 up, found through the RSDP efi.c hands over (15.12.1); and the desktop's own reading of its screen (fb ok, fonts, 12 of 12 icons). The QMP screendump must
 pass every desktop assert x86_64-desk-check.py makes (x86_64_screen.py: wallpaper, menu bar, dock, Console, the line).
 
 Discriminating: a copy of the kernel whose kmain ignores the framebuffer efi.c hands over is booted the same way. It
@@ -55,7 +55,7 @@ def build(src_dir, tag, main_text=None):   # BOOTX64.EFI from src_dir, or from a
 
 ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 class Guest:
-    def __init__(self, efi, tag):
+    def __init__(self, efi, tag, cpus=1):
         esp = os.path.join(tmp, tag + "-esp", "EFI", "BOOT")
         os.makedirs(esp)
         shutil.copy(efi, os.path.join(esp, "BOOTX64.EFI"))
@@ -66,7 +66,7 @@ class Guest:
             fw = ["-bios", FW[0]]
         self.log, sock = os.path.join(tmp, tag + ".serial"), os.path.join(tmp, tag + ".qmp")
         self.tag, self.n = tag, 0
-        self.q = subprocess.Popen(["qemu-system-x86_64", "-machine", "pc", "-m", "256", "-vga", "std", "-display", "none", "-no-reboot", "-nic", "none",
+        self.q = subprocess.Popen(["qemu-system-x86_64", "-machine", "pc", "-smp", str(cpus), "-m", "256", "-vga", "std", "-display", "none", "-no-reboot", "-nic", "none",
                                    *fw, "-drive", "format=raw,file=fat:rw:" + os.path.join(tmp, tag + "-esp"),
                                    "-serial", "file:" + self.log, "-qmp", "unix:%s,server,nowait" % sock],
                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -105,7 +105,7 @@ class Guest:
 def jt(out): return [l.strip() for l in out.split("\n") if l.strip().startswith(("JT64", "fonts"))]
 stop = lambda o: any(k in o for k in ("JT64 desk up", "JT64 efi FAIL", "JT64 exception", "halted"))
 
-g = Guest(build(arch, "uefi"), "uefi")
+g = Guest(build(arch, "uefi"), "uefi", 4)
 try:
     out = g.wait(stop, 240)
     lines = jt(out)
@@ -122,6 +122,8 @@ try:
                  "fonts 3 of 3 ok", "JT64 desk fb ok", "JT64 desk up"):
         check("the log says %s" % want, want in lines, lines[-10:])
     check("all 12 dock icons draw", any(l.startswith("JT64 desk dock 12 of 12 icons") for l in lines), [l for l in lines if "desk dock" in l])
+    check("-smp 4: the RSDP efi.c hands over names every core, and cores 1 to 3 each say up once (15.12.1)",
+          all(lines.count("JT64 smp: core %d, apic %d up" % (c, c)) == 1 for c in (1, 2, 3)) and "JT64 smp: 4 cores" in lines, [l for l in lines if "smp" in l])
     fr = [l for l in lines if l.startswith("JT64 frames free")]
     check("every ring 3 address space's frames come back", len(fr) == 1 and re.fullmatch(r"JT64 frames free (\d+) of \1 after five address spaces", fr[0]) is not None, fr)
     check("no exception and no FAIL", "JT64 exception" not in out and not any("FAIL" in l for l in lines), lines[-6:])
@@ -146,9 +148,10 @@ if src.count(anchor) == 1:
         check("ignoring GOP's framebuffer: JT64 screen none, no desktop, and the same screen asserts fail in the menu bar, the dock and the Console",
               "JT64 uefi ok" in lines and "JT64 screen none" in lines and "JT64 desk up" not in lines and hit("menu bar") and hit("dock") and hit("Console"),
               (lines[-6:], mf[:4]))
+        check("one CPU through UEFI says JT64 smp: 1 core", "JT64 smp: 1 core" in lines and not any(l.startswith("JT64 smp: core") for l in lines), [l for l in lines if "smp" in l])
     finally:
         m.kill()
 subprocess.run(["make", "-s", "-C", arch, "clean"], capture_output=True)
 if fails: print("FAIL: " + ", ".join(fails)); sys.exit(1)
-print("PASS: x86-64 through UEFI: OVMF runs BOOTX64.EFI, which hands the kernel GOP's 1024x768 framebuffer and UEFI's memory map; the "
+print("PASS: x86-64 through UEFI: OVMF runs BOOTX64.EFI, which hands the kernel GOP's 1024x768 framebuffer, UEFI's memory map and the ACPI tables that wake all four cores; the "
       "kernel boots to the desktop with the same pixels as the multiboot path, and a kernel that ignores GOP fails the same screen asserts")
