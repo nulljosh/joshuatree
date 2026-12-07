@@ -5,7 +5,7 @@ Boots the ARM64 kernel on QEMU's virt machine with qemu-xhci behind a PCIe root 
 like a touch panel, a HID device that is not a boot mouse and reports X and Y as absolute values. Then:
 1. xhci.c reads its report descriptor and says "usb touch" (not "no absolute pointer");
 2. a tap (move to the Terminal's dock tile, press, release) opens the Terminal;
-3. a tap on the Samantha tile, at the other end of the same row, opens her prompt: the X axis is scaled, not just passed through.
+3. a tap on the Samantha tile, on the same row, opens her prompt: the X axis is scaled, not just passed through.
 There is no virtio tablet in this boot, so only the USB path can move the pointer.
 Discriminating: take kind 4 out of the configuration walk (xhci.c) and the line is "usb hid if 0 ..." and nothing opens;
 scale X by the wrong maximum and the second tap lands on the wrong tile.
@@ -33,7 +33,7 @@ r = subprocess.run(["make", "-C", str(arch), "kernel8.elf"], capture_output=True
 if r.returncode: print(r.stdout[-2000:], r.stderr[-2000:]); print("FAIL: arch/arm64 does not build"); sys.exit(1)
 
 # The dock on QEMU's 800x600 ramfb at scale 1, from kernel/dock_geom.c with the default dock_scale_pct of 7.
-W, H, PCT, ICONS, GAP, PAD, MBOT = 800, 600, 7, 12, 6, 10, 24
+W, H, PCT, ICONS, GAP, PAD, MBOT = 800, 600, 7, 16, 6, 10, 24
 icon = min(H * PCT // 100, (min(740, W - 40) - 2 * PAD - (ICONS - 1) * GAP) // ICONS)
 x0 = (W - (ICONS * icon + (ICONS - 1) * GAP + 2 * PAD)) // 2
 y0 = H - icon - 2 * PAD - MBOT
@@ -70,11 +70,11 @@ try:
         time.sleep(0.4)
         for down in (True, False):
             command("input-send-event", events=[{"type": "btn", "data": {"button": "left", "down": down}}]); time.sleep(0.25)
-    n = len(uart()); tap(*tile(6))
-    check("a tap on the Terminal's tile %s opens the Terminal" % (tile(6),), wait_for("terminal open", 10, n), uart()[n:][-400:])
+    n = len(uart()); tap(*tile(13))
+    check("a tap on the Terminal's tile %s opens the Terminal" % (tile(13),), wait_for("terminal open", 10, n), uart()[n:][-400:])
     time.sleep(0.5)
-    n = len(uart()); tap(*tile(7))
-    check("a tap on Samantha's tile %s opens her prompt" % (tile(7),), wait_for("dock Samantha", 10, n), uart()[n:][-400:])
+    n = len(uart()); tap(*tile(10))
+    check("a tap on Samantha's tile %s opens her prompt" % (tile(10),), wait_for("dock Samantha", 10, n), uart()[n:][-400:])
     check("no kernel crash", "KERNEL CRASH" not in uart() and q.poll() is None, uart()[-400:])
 finally:
     q.kill(); q.wait()
