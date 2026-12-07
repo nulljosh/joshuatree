@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The local language model on ARM (arch/arm64/llm.c): `llm PROMPT` at the Terminal's prompt, and Samantha falling back
-to it when the Claude relay cannot be reached. Headless QEMU, keys through QMP, the answer read off the UART.
+to it when her service cannot be reached. Headless QEMU, keys through QMP, the answer read off the UART.
 
 The checkpoint is tiny and random (dim 64, 2 layers, 4 heads sharing 2 key/value heads, a 377-token vocab, its own classifier, made here
 with a fixed seed in llama2.c's model.bin and tokenizer.bin formats), so the text it writes is nonsense on purpose. What
@@ -8,8 +8,8 @@ the check proves is that the kernel runs the llama2.c forward pass exactly: this
 that pass (float64, no numpy), and the kernel's text and token count must match it. The seed is one where every greedy
 pick wins by a clear margin, so float32 against float64 rounding cannot flip a token.
 
-  1. net, relay not listening: `llm once upon a time` prints the reference text and "llm: N tokens, X tok/s";
-     `sam QUESTION` gets "samantha: error ..." (the relay is unreachable) and then the local model's answer to it.
+  1. net, the service not listening: `llm once upon a time` prints the reference text and "llm: N tokens, X tok/s";
+     `sam QUESTION` gets "samantha: 10.0.2.2 did not answer" and then the local model's answer to it.
   2. no network card: `sam QUESTION` prints "samantha: no network", then the local model's answer. This build pads the
      checkpoint with 64 MiB of zeros, so the image and heap reach past the EL0 arena's usual place (RAM + 64 MiB):
      without main.c moving the arena past the heap, this build stops booting right after "M1 vectors set".
@@ -121,14 +121,11 @@ while True:   # a seed where no greedy pick is a near tie, so float32 rounding i
     seed += 1
 print("arm64 llm: tiny random checkpoint (seed %d, %d bytes), the reference text for %r: %r" % (seed, len(model), PROMPT, refs[PROMPT][0][:60]))
 open(tmp + "/model.bin", "wb").write(model); open(tmp + "/tokenizer.bin", "wb").write(tok)
-token_file = tmp + "/token"
-open(token_file, "w").write("arm-llm-check-token-0123456789\n")
-port = free_port()   # nothing listens here: the relay is unreachable
+port = free_port()   # nothing listens here: the service is unreachable
 
 def build(extra="", pad=0):
     open(tmp + "/model.bin", "wb").write(model + bytes(pad))   # zeros after the weights: llm.c ignores them, the image grows
-    env = {k: v for k, v in os.environ.items() if not k.startswith("CLAUDE_RELAY")}
-    env.update(CLAUDE_RELAY_HOST="10.0.2.2", CLAUDE_RELAY_PORT=str(port), CLAUDE_RELAY_TOKEN_FILE=token_file)
+    env = dict(os.environ, SAM_HOSTED_HOST="10.0.2.2", SAM_HOSTED_PORT=str(port))
     subprocess.run(["make", "-C", arch, "clean"], capture_output=True)
     r = subprocess.run(["make", "-C", arch, "kernel8.elf", "LLM_MODEL=" + tmp + "/model.bin", "LLM_TOK=" + tmp + "/tokenizer.bin",
                         "LLM_CFLAGS=" + extra], env=env, capture_output=True, text=True, timeout=300)
@@ -193,7 +190,7 @@ try:
         b.ask("sam " + QUESTION)
         b.wait_for(DONE, 60, 2)
         out = b.uart()
-        check("a question with the relay not listening: claude reports the error", re.search(r"samantha: (error|timeout)", out) is not None, out[-300:])
+        check("a question with the service not listening: she says so", "samantha: 10.0.2.2 did not answer" in out, out[-300:])
         got = answer(out, 2)
         check("then the local model answers it", same(got, refs[QUESTION]), "%r vs %r" % (got[0][:80], refs[QUESTION][0][:80]))
     finally: b.close()
@@ -225,4 +222,4 @@ finally:
 for m in fails: print("FAIL: " + m)
 if fails: sys.exit(1)
 print("PASS: the kernel runs the llama2.c forward pass exactly (tiny random checkpoint, QEMU, %s tok/s), `llm` answers at the prompt row, "
-      "and Samantha falls back to it when the relay is unreachable" % " and ".join(speeds))
+      "and Samantha falls back to it when her service is unreachable" % " and ".join(speeds))

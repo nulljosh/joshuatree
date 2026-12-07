@@ -6,7 +6,7 @@ at about 10 fps into landing/clips/feature-<name>.mp4, muted, 800x600, with its 
 Clips: spaces (Ctrl+Left/Right between desktops), mission (Ctrl+Up), spotlight (Cmd+Space, type, Enter), launchpad
 (the Apps tile, second in macOS's order since 15.11.0).
 
-Features that need a fake relay, radio or signed release are filmed through their own check instead (tools/film/), then cut:
+Features that need a stand-in service, radio or signed release are filmed through their own check instead (tools/film/), then cut:
 
 Usage: python3 tools/feature-clips.py [name ...]   (from anywhere; default: all)
        python3 tools/feature-clips.py --cut FILMED.mp4 START END NAME [SPEED]   (seconds; SPEED 2 plays a slow wait twice as fast)

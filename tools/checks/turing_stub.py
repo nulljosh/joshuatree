@@ -1,5 +1,5 @@
 """A local stand-in for Turing (turing.jaybulb.com) that the QEMU guest reaches over its own HTTPS, so a check needs
-neither the internet nor the Mac relay (v16).
+no internet.
 
 serve(tmp, Handler) makes a throwaway CA and a certificate for 10.0.2.2 in tmp, serves Handler (an
 http.server.BaseHTTPRequestHandler: the check's own answers) over TLS on a free port, and returns (port, ca). Build the

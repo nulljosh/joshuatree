@@ -1,6 +1,6 @@
 /* arch/arm64/hear.h: included once, from ask.c, which keeps it under the god-file ceiling. Uses ask.c's statics.
    v16 steps 2 and 3: the Pi's voice both ways goes to the service `sam` asks (Turing: /api/stt, Whisper on Workers AI,
-   and /api/speak, ElevenLabs), over the Pi's own HTTPS like direct_post, before the Mac's stt.py and /api/tts. A card's
+   and /api/speak, ElevenLabs), over the Pi's own HTTPS like direct_post. A card's
    token goes only to the service the card named. */
 
 /* One POST to the service: the body moved to raw[0] and its length, or -1 when it never answered or said no (printed). */
@@ -67,8 +67,8 @@ static int speak_direct(const struct samd_service *sv, char *body, unsigned b) {
     return 1;
 }
 
-/* 15.7.0, v16 step 4: Spotify in Blackcomb through the service's /api/spotify/page (Turing 10.5.0), not the Mac's
-   spotify.py. The card's JT/SPOTIFY.TXT (client_id= and refresh=, from tools/gen/card-keys.py) goes with each command;
+/* 15.7.0, v16 step 4: Spotify in Blackcomb through the service's /api/spotify/page (Turing 10.5.0).
+   The card's JT/SPOTIFY.TXT (client_id= and refresh=, from tools/gen/card-keys.py) goes with each command;
    the service keeps nothing. A refresh token Spotify rotates comes back in X-Spotify-Refresh and is written to the card,
    or the next command would spend a dead one. -1 with no file or no answer. */
 int fat_replace_file(const char *name, const void *data, unsigned len); int fat_read_file(const char *name, void *buf, unsigned bufsize);

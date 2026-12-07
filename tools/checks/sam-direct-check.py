@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Samantha with no Mac (14.1, arch/arm64/samdirect.h): the pure half of `sam` asking the AI service straight from the Pi.
+"""Samantha on the Pi (14.1, arch/arm64/samdirect.h): the pure half of `sam` asking the AI service straight from the Pi.
 
 Host-only, no hardware: compiles samdirect.h with clang under address and undefined-behaviour sanitizers and drives it.
   1. samd_parse reads JT/SAMANTHA.TXT: url= alone (port 443, path /api/chat), a port and a path, a token, comments, CRLF.
@@ -12,10 +12,9 @@ Host-only, no hardware: compiles samdirect.h with clang under address and undefi
      A role other than user or assistant is refused. samd_hist_pop takes back only the newest turn (a failed question),
      and is safe on an empty history.
   3. samd_content reads the answer from both reply shapes: Ollama's (turing.jaybulb.com /api/chat) and OpenAI's (Turing's
-     serve.py, what relay.py --turing calls, with json.dumps' spaces and \\u escapes), curly quotes and dashes as ASCII in
+     serve.py, with json.dumps' spaces and \\u escapes), curly quotes and dashes as ASCII in
      either encoding, a "content": null passed over, nothing from a reply with no content, a cut at the cap.
-  4. Who goes first (samd_service_first): the service whenever there is one, the relay only as its fallback (15.2.4).
-     ask.c: the other is the fallback, the Pi's status goes only to a
+  4. ask.c: the Pi's status goes only to a
      chosen service, a SAMANTHA.TXT that does not parse is said and never falls back to the public default, and a Pi
      build's default is Turing's host.
 Usage: python3 tools/checks/sam-direct-check.py   (from the repo root)
@@ -67,8 +66,6 @@ int main(int argc, char **argv) {
         fwrite(out, 1, k, stdout);
         samd_hist_pop(&h); samd_hist_pop(&h); samd_hist_pop(&h);
         printf("|%u", h.n);
-    } else if (!strcmp(argv[1], "first")) {   /* the truth table, have_service named relay in binary order */
-        for (int i = 0; i < 8; i++) printf("%d", samd_service_first(i >> 2 & 1, i >> 1 & 1, i & 1));
     } else if (!strcmp(argv[1], "content")) {
         unsigned cap = argc > 2 ? (unsigned)atoi(argv[2]) : sizeof out;
         unsigned m = samd_content(in, n, out, cap);
@@ -108,8 +105,8 @@ try:
     for text in bad: check("refuses %r and wipes it" % text[:40], run("parse", text) == "0 wiped", run("parse", text))
 
     src = tmp + "/samantha.txt"; open(src, "w").write("url=https://ai.example.com/v1/chat/completions\ntoken=%s\n" % TOK)
-    env = {k: v for k, v in os.environ.items() if k not in ("CLAUDE_RELAY_TOKEN_FILE", "JT_RELAY_CA", "WIFI_CONF")}
-    env.update(SAM_SERVICE_FILE=src, CLAUDE_RELAY_TOKEN_FILE=tmp + "/none", JT_RELAY_CA=tmp + "/none", WIFI_CONF=tmp + "/none")
+    env = {k: v for k, v in os.environ.items() if k not in ("WIFI_CONF",)}
+    env.update(SAM_SERVICE_FILE=src, WIFI_CONF=tmp + "/none")
     r = subprocess.run([sys.executable, os.path.join(root, "tools/gen/card-keys.py"), tmp + "/card"], env=env, capture_output=True, text=True)
     written = open(tmp + "/card/SAMANTHA.TXT").read() if os.path.exists(tmp + "/card/SAMANTHA.TXT") else ""
     check("card-keys.py writes SAMANTHA.TXT and says so without the token", r.returncode == 0 and "Samantha service" in r.stdout
@@ -161,16 +158,10 @@ try:
     check("a cut-off reply: what arrived", run("content", '{"message":{"content":"half an ans') == "11:half an ans")
     check("the cap holds", run("content", ollama, 5) == "5:Hi, I")
 
-    # ---- 4. who goes first, and ask.c ----
-    check("samd_service_first: the service whenever there is one, the relay only as its fallback, nothing without a service",
-          run("first", "") == "00001111", run("first", ""))
+    # ---- 4. ask.c ----
     ask = open(os.path.join(root, "arch/arm64/ask.c")).read()
-    steps = re.search(r"static void ask_relay_steps\(.*?\n}\n", ask, re.S)
+    steps = re.search(r"static void ask_steps\(.*?\n}\n", ask, re.S)
     steps = steps.group(0) if steps else ""
-    check("ask_relay_steps asks whoever goes first (sam_first) and the other only when the first never answered",
-          "int direct = sam_first() != 0;" in steps
-          and "direct ? direct_post(sv, prompt, plen, reply, &ans) : post(prompt, plen, reply, &ans)" in steps
-          and "got == -1 && step == 1 && direct && tok_len()" in steps and "got == -1 && step == 1 && !direct && sv" in steps, steps[:300])
     post_fn = re.search(r"static int direct_post\(.*?\n}\n", ask, re.S)
     post_fn = post_fn.group(0) if post_fn else ""
     check("the Pi's status goes only to a chosen service", re.search(r"if \(sam_named\(\)\) \{[^}]*pi_status", post_fn, re.S) is not None

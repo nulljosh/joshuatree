@@ -66,7 +66,7 @@ jobs:
             echo "README mark unchanged"
           fi
       # The Pi's kernel8.img and its sha256, so a self-update has one fixed URL to fetch (docs/ROADMAP.md, 7.6.0). Best effort:
-      # a failed Pi build never blocks the release above. This is the generic image; the relay CA stays on Joshua's card.
+      # a failed Pi build never blocks the release above. This is the generic image; the card keys stay on Joshua's card.
       - name: Attach the Pi kernel and its checksum
         id: pi
         if: steps.rel.outputs.tag != ''

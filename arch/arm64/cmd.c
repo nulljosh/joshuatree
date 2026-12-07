@@ -755,7 +755,7 @@ static void snap_command(const char *q, unsigned n) {   /* snapshot | snapshots 
     unsigned used = word(q + 8, n - 8, w1, sizeof w1);
     word(q + 8 + used, n - 8 - used, w2, sizeof w2);
     int v, yes = w2[0] == 'y' && w2[1] == 'e' && w2[2] == 's' && !w2[3];
-    if (!num(w1, slen_(w1), &v)) { cmd_out("restore: use restore N yes (N from snapshots), or restore mac yes\n"); return; }
+    if (!num(w1, slen_(w1), &v)) { cmd_out("restore: use restore N yes (N from snapshots)\n"); return; }
     if (!yes) {
         cmd_out("restore "); cmd_dec((unsigned)v); cmd_out(": this makes your home folder exactly as that snapshot was, files made since are removed. Type restore ");
         cmd_dec((unsigned)v); cmd_out(" yes to go on\n"); return;

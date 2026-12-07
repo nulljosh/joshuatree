@@ -250,7 +250,7 @@ static int fetch_once(const char *url, char *raw, unsigned max) {
         if (n > 96) { kputs("browser: spotify command too long\n"); return -1; }   /* one short command */
         kputs("browser: spotify "); kputs(c); kputs("\n");
         int got = spotify_page(c, n, raw + h, max - h, &status);
-        if (got <= 0 || status != 200) {   /* spotify.py says why in one short line (no login, no device, bad command) */
+        if (got <= 0 || status != 200) {   /* the service says why in one short line (no login, no device, bad command) */
             kputs("browser: spotify service "); kputs(got < 0 ? "not reachable" : "refused");
             if (got > 0) { char why[81]; int i = 0; for (; i < got && i < 80 && raw[h + i] >= ' ' && raw[h + i] < 127; i++) why[i] = raw[h + i]; why[i] = 0; kputs(": "); kputs(why); }
             kputs("\n"); return -1;

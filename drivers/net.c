@@ -7,7 +7,7 @@
 #include "net.h"
 
 /* A kernel may point this at a function that keeps its keyboard alive: every client wait loop calls it once a pass
-   (arch/arm64/ask.c sets it while `sam` waits for the relay, so the prompt stays usable). Null on i386 and in host builds. */
+   (arch/arm64/ask.c sets it while `sam` waits for an answer, so the prompt stays usable). Null on i386 and in host builds. */
 void (*net_idle)(void);
 #define NET_IDLE() do { if (net_idle) net_idle(); } while (0)
 #ifdef NET_NIC   /* a build that brings its own card (ARM64): nic.h is the whole hardware interface */
@@ -167,8 +167,8 @@ struct dhcp_packet {
 
 /* One UDP datagram as a broadcast frame: dest MAC ff:ff:ff:ff:ff:ff, no ARP. Bypasses udp_send/resolve_next_hop
    entirely -- both assume a real our_ip and a real ARP-resolvable next hop, neither of which exist yet during DHCP's
-   DISCOVER. DHCP sends from 0.0.0.0 to 255.255.255.255; the Pi's relay probe (udp_broadcast_ask) from our lease to
-   the subnet's broadcast address. */
+   DISCOVER. DHCP sends from 0.0.0.0 to 255.255.255.255; udp_group_ask from our
+   lease to a group address. */
 static int udp_broadcast_frame(u32 src_ip, u32 dst_ip, u16 src_port, u16 dst_port, const void *data, u32 len) {
     u8 frame[sizeof(struct eth_header) + sizeof(struct ip_header) + sizeof(struct udp_header) + sizeof(struct dhcp_packet)];
     if (len > sizeof(struct dhcp_packet)) return 0;
@@ -544,15 +544,10 @@ static int resolve_next_hop(u32 dest_ip, u8 mac_out[6]) {
     return arp_resolve(next_hop, mac_out);
 }
 
-/* Broadcasts one UDP datagram to port on our subnet and returns the first reply that comes back from that port to
-   src_port (2.46: how the Pi finds the Claude relay when the Mac's address changed). Copies at most max bytes into
-   reply and the sender's address into *from_ip; -1 when the send failed or nothing answered in wait_ticks. Answers ARP
-   while it waits: the replier learned our address from a broadcast, not from an ARP request, so it has to ask. The
-   reply is whatever the network sent: the caller must not trust it. */
-int udp_broadcast_ask(u16 port, u16 src_port, const void *probe, u32 len, void *reply, u32 max, u32 *from_ip, u32 wait_ticks) {
-    u32 mask = dhcp_netmask ? dhcp_netmask : LOCAL_SUBNET_MASK;
-    return udp_group_ask(our_ip | ~mask, port, src_port, probe, len, reply, max, from_ip, wait_ticks);
-}
+/* Sends one UDP datagram to group (a multicast or broadcast address) and returns the first reply that comes back from
+   port to src_port. Copies at most max bytes into reply and the sender's address into *from_ip; -1 when the send failed
+   or nothing answered in wait_ticks. Answers ARP while it waits: the replier learned our address from the datagram, not
+   from an ARP request, so it has to ask. The reply is whatever the network sent: the caller must not trust it. */
 int udp_group_ask(u32 group, u16 port, u16 src_port, const void *probe, u32 len, void *reply, u32 max, u32 *from_ip, u32 wait_ticks) {
     net_err = NET_ERR_NONE;
     if (!active_send || !udp_broadcast_frame(our_ip, group, src_port, port, probe, len)) { net_err = NET_ERR_SEND; return -1; }

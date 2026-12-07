@@ -700,7 +700,7 @@ static void civil(unsigned days, int *y, int *m, int *d) {
 static const char *const APPNAME[] = {
     "Files", "Mail", "Calendar", "Notes", "Reminders", "Terminal", "Samantha", "Weather", "Scrounge", "Keyrate",
     "Bookrank", "Quotes", "Patois", "Toroid", "Thinkpond", "Fieldbook", "Contacts", "Calculator",
-    "Stocks", "Search", "Epiphany", "Portfolio", "Activity", "Clock", "Music", "Movies", "Hamurapi", "Airwell", "Panes", "Claude",
+    "Stocks", "Search", "Epiphany", "Portfolio", "Activity", "Clock", "Music", "Movies", "Hamurapi", "Airwell", "Panes", "Chess",
 };
 #define NAPPS ((int)(sizeof APPNAME / sizeof APPNAME[0]))
 #define HIKKO_SLOT 14 /* Thinkpond: its index in APPNAME */

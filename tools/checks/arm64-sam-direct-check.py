@@ -1,24 +1,22 @@
 #!/usr/bin/env python3
-"""Samantha with no Mac (14.1, arch/arm64/ask.c direct_post, samdirect.h): `sam` asks the AI service straight from the Pi
-over its own HTTPS, in the chat shape Turing's servers take, and the Mac relay is only a fallback.
+"""Samantha on the Pi (14.1, arch/arm64/ask.c direct_post, samdirect.h): `sam` asks the AI service straight from the Pi
+over its own HTTPS, in the chat shape Turing's servers take.
 
 A stub of the service runs here over TLS (a throwaway CA passed as TLS_TA, a cert for 10.0.2.2), speaking both of
-Turing's shapes: Ollama's on /api/chat (turing.jaybulb.com) and OpenAI's on /v1/chat/completions (Turing's serve.py, what
-relay.py --turing calls). A fake relay (plain HTTP, the QEMU relay path) counts every call. Headless QEMU, keys through
-QMP, the answers read off the UART.
-  1. A dev build that names the service (SAM_HOSTED_HOST=10.0.2.2) and also has a relay token:
+Turing's shapes: Ollama's on /api/chat (turing.jaybulb.com) and OpenAI's on /v1/chat/completions (Turing's serve.py).
+Headless QEMU, keys through QMP, the answers read off the UART.
+  1. A dev build that names the service (SAM_HOSTED_HOST=10.0.2.2):
      a. `sam blink the light`: one POST /api/chat with Samantha's system text (it names [[note TEXT]] and [[led blink]]),
         the question last, no Authorization. Her answer ends with [[note hello from turing]] and [[led blink]]; the Pi
         runs both ("pi: hello from turing", "pi: no green light on QEMU") and sends the results back as step 2 with the
-        whole conversation; her "Done." prints. The relay is never asked.
+        whole conversation; her "Done." prints.
      b. a follow-up carries the history: system, the four turns before it, the new question.
-     c. the service answers 500: "samantha: 10.0.2.2 said 500", "samantha: trying the relay", and the relay's answer.
+     c. the service answers 500: "samantha: 10.0.2.2 said 500", and nobody else is asked.
      d. the next question goes to the service again with every turn before the failed one, and not the failed one.
-  2. The mutation, the old relay path (ask_relay_steps calls post() alone): 1a must fail, so the check can tell.
-  3. A build that names no service and has no token, with JT/SAMANTHA.TXT on the card (url= .../v1/chat/completions on
+  2. A build that names no service, with JT/SAMANTHA.TXT on the card (url= .../v1/chat/completions on
      the stub's port, token=): the Pi asks that path with "Authorization: Bearer TOKEN", reads OpenAI's reply shape,
      and never prints the token. Needs mtools; skipped (with a line) without them.
-  4. A card whose SAMANTHA.TXT does not parse (an http:// url): `sam` says so, asks nobody, and never prints the file.
+  3. A card whose SAMANTHA.TXT does not parse (an http:// url): `sam` says so, asks nobody, and never prints the file.
 Skips (exit 0) when clang's aarch64 target, ld.lld, openssl or qemu-system-aarch64 is missing.
 Usage: tools/checks/arm64-sam-direct-check.py   (from the repo root)
 """
@@ -60,26 +58,9 @@ class Service(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
 hport, ca = serve(tmp, Service)
 
-# ---- the fake relay: the old path, counted ----
-RELAY_TOKEN = "arm-direct-check-relay-token-0123456789"
-relay_calls = []
-class Relay(http.server.BaseHTTPRequestHandler):
-    def do_POST(self):
-        relay_calls.append(self.rfile.read(int(self.headers.get("Content-Length", "0"))))
-        out = b"S 12345678-1234-1234-1234-123456789abc\nM Claude Haiku 5.5\nThe relay answered."
-        self.send_response(200); self.send_header("Content-Type", "text/plain"); self.send_header("Content-Length", str(len(out)))
-        self.send_header("Connection", "close"); self.end_headers(); self.wfile.write(out)
-    def log_message(self, *a): pass
-relay = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Relay)
-threading.Thread(target=relay.serve_forever, daemon=True).start()
-token_file = tmp + "/relay-token"
-open(token_file, "w").write(RELAY_TOKEN + "\n")
-
-def build(service, relay_token):
-    env = {k: v for k, v in os.environ.items() if not k.startswith(("CLAUDE_RELAY", "SAM_HOSTED", "JT_WIFI"))}
+def build(service):
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("SAM_HOSTED", "JT_WIFI"))}
     if service: env.update(SAM_HOSTED_HOST="10.0.2.2", SAM_HOSTED_PORT=str(hport))
-    if relay_token: env.update(CLAUDE_RELAY_HOST="10.0.2.2", CLAUDE_RELAY_PORT=str(relay.server_address[1]), CLAUDE_RELAY_TOKEN_FILE=token_file)
-    else: env.update(CLAUDE_RELAY_TOKEN_FILE=tmp + "/no-such-token")
     subprocess.run(["make", "-C", arch, "clean"], capture_output=True)
     r = subprocess.run(["make", "-C", arch, "kernel8.elf", "TLS_TA=" + ca], env=env, capture_output=True, text=True, timeout=600)
     if r.returncode: print("FAIL: arch/arm64 does not build:\n" + r.stdout[-2000:] + r.stderr[-2000:]); sys.exit(1)
@@ -126,9 +107,9 @@ def msgs_of(req):
 
 def act_turn(b, label=""):
     """1a: the question, her actions run on the Pi, the results back as step 2, her last word. True when all of it held."""
-    del seen[:]; del relay_calls[:]
+    del seen[:]
     script[:] = ["On it.\n[[note hello from turing]]\n[[led blink]]", "Done."]
-    m = b.ask("sam blink the light"); b.wait_for(r"sam: Done\.|did not answer|said \d+|relay answered|no answer in", 90, m); time.sleep(0.5)
+    m = b.ask("sam blink the light"); b.wait_for(r"sam: Done\.|did not answer|said \d+|no answer in", 90, m); time.sleep(0.5)
     out = b.uart()[m:]
     first = msgs_of(seen[0]) if seen else []
     ok = check(label + "one POST /api/chat to the service with Samantha's system text and the question last, no Authorization",
@@ -143,12 +124,12 @@ def act_turn(b, label=""):
                 [x.get("role") for x in second] == ["system", "user", "assistant", "user"]
                 and "[[note hello from turing]]" in second[2].get("content", "")
                 and "note hello from turing" in second[3].get("content", "") and "no light on QEMU" in second[3].get("content", ""), second[1:])
-    ok &= check(label + "her last word prints and the relay is never asked", "sam: Done." in out and not relay_calls, (out[-300:], len(relay_calls)))
+    ok &= check(label + "her last word prints", "sam: Done." in out, out[-300:])
     return ok
 
 try:
-    # ---- 1. the service, with a relay token on the card as well ----
-    build(service=True, relay_token=True)
+    # ---- 1. the service the build names ----
+    build(service=True)
     b = Boot("direct")
     try:
         act_turn(b)
@@ -161,11 +142,10 @@ try:
               and "sam: Again, yes." in out, (follow[1:], out[-200:]))
         check("15.8.0: the question, its action step and the follow-up share one TLS connection, one handshake",
               conns[0] == 1 and "tls: kept connection reused" in b.uart(), conns[0])
-        mode["status"] = 500; script[:] = ["busy", "busy"]; del relay_calls[:]
-        m = b.ask("sam hello"); b.wait_for(r"relay answered|no answer", 60, m); time.sleep(0.3); out = b.uart()[m:]
-        check("a 500 from the service: it says so, then the relay answers as the fallback",
-              "samantha: 10.0.2.2 said 500" in out and "samantha: trying the relay" in out and "sam: The relay answered." in out
-              and len(relay_calls) == 1, out[-400:])
+        mode["status"] = 500; script[:] = ["busy", "busy"]; n = len(seen)
+        m = b.ask("sam hello"); b.wait_for(r"said 500|no answer", 60, m); time.sleep(0.3); out = b.uart()[m:]
+        check("a 500 from the service: it says so and asks once",
+              "samantha: 10.0.2.2 said 500" in out and "busy" not in out and len(seen) == n + 1, (len(seen) - n, out[-400:]))
         check("15.8.0: a kept connection the service had closed is tried, then the question goes on a new one",
               conns[0] == 2 and out.count("tls: kept connection reused") == 1, (conns[0], out[-300:]))
         mode["status"] = 200; script[:] = ["Still here."]; n = len(seen)
@@ -178,26 +158,7 @@ try:
         check("no fault", "KERNEL CRASH" not in b.uart(), b.uart()[-300:])
     finally: b.close()
 
-    # ---- 2. the mutation: the old relay path. 1a must fail. ----
-    src = os.path.join(arch, "ask.c"); orig = open(src).read()
-    line = "int got = direct ? direct_post(sv, prompt, plen, reply, &ans) : post(prompt, plen, reply, &ans);"
-    if orig.count(line) != 1: check("the mutation finds the direct_post call to cut", False, "ask_relay_steps changed; update the mutation")
-    else:
-        try:
-            open(src, "w").write(orig.replace(line, "int got = post(prompt, plen, reply, &ans);"))
-            build(service=True, relay_token=True)
-        finally:
-            open(src, "w").write(orig)
-        b = Boot("mutant")
-        try:
-            before = len(fails)
-            print("  (the mutation, the relay path alone: the next checks must fail)", flush=True)
-            survived = act_turn(b, "MUTANT: ")
-            del fails[before:]
-            check("the mutation (the old relay path) is caught", not survived)
-        finally: b.close()
-
-    # ---- 3. the service named by the card's JT/SAMANTHA.TXT, with its token ----
+    # ---- 2. the service named by the card's JT/SAMANTHA.TXT, with its token ----
     if not all(shutil.which(t) for t in ("mmd", "mcopy")):
         print("  SKIP: the card's SAMANTHA.TXT (no mtools)")
     else:
@@ -209,11 +170,11 @@ try:
         MT = dict(os.environ, MTOOLS_SKIP_CHECK="1")
         for a in (["mmd", "::JT"], ["mcopy", conf, "::JT/SAMANTHA.TXT"]):
             subprocess.run([a[0], "-i", "%s@@%d" % (card, PART * 512), *a[1:]], capture_output=True, env=MT, check=True)
-        build(service=False, relay_token=False)
+        build(service=False)
         b = Boot("card", card)
         try:
             del seen[:]; script[:] = ["It’s fine.\nYes."]
-            m = b.ask("sam hello there"); b.wait_for(r"sam: It's fine|did not answer|said \d+|no token", 60, m); out = b.uart()
+            m = b.ask("sam hello there"); b.wait_for(r"sam: It's fine|did not answer|said \d+|no service", 60, m); out = b.uart()
             req = seen[-1] if seen else ("", {}, "")
             check("the card's service: its path, its token as the bearer", req[0] == "/v1/chat/completions"
                   and req[1].get("Authorization") == "Bearer " + TOKEN and msgs_of(req)[-1].get("content") == "hello there", (req[0], list(req[1])))
@@ -221,7 +182,7 @@ try:
             check("the token never reaches the screen or the UART", TOKEN not in out)
         finally: b.close()
 
-        # ---- 4. a SAMANTHA.TXT that does not parse ----
+        # ---- 3. a SAMANTHA.TXT that does not parse ----
         bad_card = tmp + "/bad.img"; build_card(bad_card, False)
         open(conf, "w").write("url=http://10.0.2.2:%d/api/chat\ntoken=%s\n" % (hport, TOKEN))
         for a in (["mmd", "::JT"], ["mcopy", "-o", conf, "::JT/SAMANTHA.TXT"]):
@@ -229,15 +190,14 @@ try:
         b = Boot("badcard", bad_card)
         try:
             del seen[:]
-            m = b.ask("sam hello"); b.wait_for(r"no token|did not answer", 30, m); time.sleep(0.5); out = b.uart()
+            m = b.ask("sam hello"); b.wait_for(r"no service|did not answer", 30, m); time.sleep(0.5); out = b.uart()
             check("a SAMANTHA.TXT that does not parse is said, nobody is asked, the file never shows",
                   "samantha: JT/SAMANTHA.TXT is not well formed, not used" in out[m:] and not seen and TOKEN not in out
                   and "http://10.0.2.2" not in out, out[m:][-300:])
         finally: b.close()
 finally:
-    relay.shutdown()
     subprocess.run(["make", "-C", arch, "clean"], capture_output=True)
     shutil.rmtree(tmp, ignore_errors=True)
 for m in fails: print("FAIL: " + m)
 if fails: sys.exit(1)
-print("PASS: `sam` asks the service from the Pi itself, runs her actions, keeps the conversation, falls back to the relay only when the service fails, and the old relay path is caught")
+print("PASS: `sam` asks the service from the Pi itself, runs her actions and keeps the conversation, and a card can name another service")

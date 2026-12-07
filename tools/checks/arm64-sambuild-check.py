@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Samantha's apps built on the Pi (6.94.0): with plankc and its runtime on the card, [[app NAME]] needs no Mac.
 
-A stand-in for Turing (turing_stub.py, v16: no relay) answers /api/chat from a script, and the card carries
+A stand-in for Turing (turing_stub.py) answers /api/chat from a script, and the card carries
 JT/APPS/PLANKC.APP (tools/plankapp.sh --plankc) and JT/PLANKC/RT.PK. Anything else asked of it answers 500 and counts.
   1. "sam make me an app called sun": her first answer has a mistake. The Pi writes JT/SUN.PK, runs plankc on it, which
      fails and leaves its reason in JT/APPS/SUN.ERR; those words go back to her as the next turn. Her fixed answer builds
      on the Pi ("app: built sun on the Pi, opened it") and the app runs to its line.
   2. Nothing was asked to build off the Pi.
+  3. "sam hello there" with an answer that still says [[app moon]]: refused, she was not asked for an app.
 After QEMU stops the card holds JT/SUN.PK and JT/APPS/SUN.APP.
 Discriminating: drop app_build_here's call and nothing builds sun, so it never opens.
 Skips (exit 0) without clang's aarch64 target, ld.lld, qemu-system-aarch64, mtools, uv or Plank (PLANK=, as plankapp.sh).
@@ -52,8 +53,8 @@ hport, ca = serve(str(tmp), Service)
 subprocess.run(["make", "-C", str(arch), "clean"], capture_output=True, timeout=60)
 q = None
 try:
-    env = dict({k: v for k, v in os.environ.items() if not k.startswith(("CLAUDE_RELAY", "SAM_HOSTED"))},
-               SAM_HOSTED_HOST="10.0.2.2", SAM_HOSTED_PORT=str(hport), CLAUDE_RELAY_TOKEN_FILE=str(tmp / "no-token"))
+    env = dict({k: v for k, v in os.environ.items() if not k.startswith("SAM_HOSTED")},
+               SAM_HOSTED_HOST="10.0.2.2", SAM_HOSTED_PORT=str(hport))
     r = subprocess.run(["make", "-C", str(arch), "TLS_TA=" + ca], env=env, capture_output=True, text=True, timeout=600)
     if r.returncode: print(r.stderr[-1500:]); print("FAIL: arch/arm64 does not build"); sys.exit(1)
     card = str(tmp / "card.img"); build_card(card, False)
@@ -108,6 +109,9 @@ try:
     check("the app plankc built on the Pi ran", "sun: made by samantha" in out and "M3c app sun exit 0" in out, out[-800:])
     check("her third turn heard it was built and opened", len(calls) == 3 and "built and opened" in calls[2]["prompt"], [c["prompt"][:200] for c in calls[2:]])
     check("nothing off the Pi was asked to build", builds == [], builds)
+    del calls[:]; script[:] = ["Sure.\n```plank\n" + GOOD + "```\n[[app moon]]", "OK. SECONDWORD"]
+    n = len(uart()); ask("sam hello there"); wait_for("SECONDWORD", 120, n); time.sleep(1); out = uart()[n:]
+    check("an app nobody asked for is refused and nothing is built", "app: you did not ask for an app, not built" in out and "app: building" not in out, out[-500:])
     check("no kernel crash", "KERNEL CRASH" not in uart(), uart()[-600:])
     q.kill(); q.wait(); q = None
     check("the card holds her code, JT/SUN.PK, and JT/APPS/SUN.APP", mt("mtype", "::JT/SUN.PK").returncode == 0 and mt("mtype", "::JT/APPS/SUN.APP").returncode == 0)
