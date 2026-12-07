@@ -26,6 +26,8 @@ The kernel is built with BT_HCD= a small made-up patch file, so the upload is ch
   2. order:  the controller expects the records in another order, so it goes quiet at the first one: the driver prints
              "bt: no answer from the radio", never "bt: ready", and the Terminal still answers (`bt`, `help`).
   3. silent: no Command Complete for Read Local Version: the same plain line, and the kernel stays up.
+  15.11.1, warm: the first HCI Reset is lost, as after a warm reboot that left the radio at the fast baud: the kernel
+     powers it off for longer, once, and bring-up still ends in bt: ready. Without the retry it stops at "no answer".
   4. badconfirm: the mouse's confirm value does not match its random: `bt: pairing failed`, the kernel tells the mouse
              (Pairing Failed, Confirm Value Failed) and hangs up, never sends LE Start Encryption, and answers `bt`, `help`.
   5. absent: one -serial, so no second UART: the probe's fault is skipped, "bt: no radio found at boot" (serial only,
@@ -169,6 +171,7 @@ class Fake(threading.Thread):
     checks every ACL packet the kernel sends: flow control, SMP, ATT. Anything wrong goes in self.problems."""
     def __init__(self, path, mode, saved=None, uart=None):
         super().__init__(daemon=True)
+        self.lost = False
         self.uartpath, self.tk = uart, bytes(16)   # TK: zero for Just Works, the typed passkey for the keyboard
         self.db = KB_DB if mode == "keyboard" else DB
         self.saved = saved   # (ltk, rand, ediv) the mouse gave in an earlier boot: a reconnect must encrypt with these
@@ -232,6 +235,8 @@ class Fake(threading.Thread):
     def answer(self, op, p):
         self.log.append((op, p))
         if self.quiet: return
+        if op == 0x0C03 and self.mode == "warm" and not self.lost:   # 15.11.1: a warm reboot left it at the fast baud, the first Reset is lost
+            self.lost = True; return
         if op == 0xFC4C:
             want = self.expect[self.nwrite] if self.nwrite < len(self.expect) else None
             self.nwrite += 1
@@ -565,6 +570,13 @@ try:
             check(f"{mode}: the kernel answers a command after it", b.wait_for("browse URL", 10), b.uart()[-300:])
             check(f"{mode}: no crash", "KERNEL CRASH" not in b.uart(), b.uart()[-300:])
             b.close()
+
+        b = Boot("warm", "warm"); boots.append(b)   # 15.11.1: the radio misses the first Reset after a warm reboot
+        check("warm: a lost first Reset powers the radio off for longer, once, and bring-up still ends in bt: ready",
+              b.wait_for("bt: ready, type bt scan", 30) and b.uart().count("powering the radio off for longer") == 1, lines(b.uart()))
+        check("warm: no 'no answer' stop", "no answer from the radio" not in b.uart(), lines(b.uart()))
+        check("warm: no crash", "KERNEL CRASH" not in b.uart(), b.uart()[-300:])
+        b.close()
 
         b = Boot("keyboard", "keyboard"); boots.append(b)   # 6.89.0: a Bluetooth keyboard, Passkey Entry, then it types help
         check("keyboard: bring-up ends in bt: ready", b.wait_for("bt: ready, type bt scan", 30), b.uart()[-800:])

@@ -22,7 +22,7 @@ Rules:
 
 ### Next, in order
 
-1. **The Bluetooth mouse after warm reboots** [Opus]. On the board (2026-12-06) the mouse was gone after a few reboots and the saver stopped. Two causes fit: the radio failed to come back (`FAILED` makes `bt_can_wake()` false, so the saver stays off by design), or the reconnect run gave up after 30 tries. `bt` and `bt status` say which. Dialling forever was tried and dropped (PR 1272): it holds Wi-Fi every minute and stalls rejoin and calendar sync. If it is the radio, the 10 ms `BT_ON` low in bring-up is the first suspect.
+1. **The Bluetooth mouse after warm reboots** [Opus]. On the board (2026-12-06) the mouse was gone after a few reboots and the saver stopped. Two causes fit: the radio failed to come back (`FAILED` makes `bt_can_wake()` false, so the saver stays off by design), or the reconnect run gave up after 30 tries. `bt` and `bt status` say which. Dialling forever was tried and dropped (PR 1272): it holds Wi-Fi every minute and stalls rejoin and calendar sync. If it is the radio, the 10 ms `BT_ON` low in bring-up is the first suspect: 15.11.2 powers it off for 500 ms and tries once more when the first Reset goes unanswered (`arm64-bt-check.py`, warm). If the mouse still goes, `bt status` says whether the reconnect run gave up.
 2. **16.0.0, no Mac relay** [Opus]. Branch `v16/no-relay` is on the card. TESTING.md step 49 on the board, then the i386 half (the Claude app, relay settings, relay-only checks), then merge.
 3. **17, every core** [Opus]. `efi.c` saves the ACPI RSDP so UEFI boots see every core, then `smp test` with `-smp 4` on all three ports.
 4. **A 64-bit libjt** [Opus], so the ring-3 apps run on the PC (slice 4b).

@@ -128,6 +128,7 @@ static int by_step;                      /* that command was sent by a step, so 
 static unsigned last_op;                 /* the last command sent, for the "refused" line */
 static unsigned long until;              /* the next step's time: the end of a pause, or a deadline on the mouse */
 static unsigned long cmd_until;          /* the command in flight's deadline */
+static int cold;                         /* 15.11.1: this bring-up already powered the radio off for longer once */
 static unsigned char ret[16]; static unsigned retn;   /* the last Command Complete's return parameters, status first */
 static unsigned fwpos, nrec, launched;   /* where the patch upload is */
 static int to_term;                      /* the command was typed at the Terminal: its lines go there */
@@ -759,7 +760,7 @@ static void step(void) {
     switch (pc++) {
     case 0:
 #ifdef PI_BUILD
-        pi_exp_gpio(BT_ON, 0); pause_ms(10); return;   /* off a moment, so the chip starts from its ROM at 115200 */
+        pi_exp_gpio(BT_ON, 0); pause_ms(cold ? 500 : 10); return;   /* off a moment, so the chip starts from its ROM at 115200 (half a second the second time) */
 #endif
     case 1:
 #ifdef PI_BUILD
@@ -910,7 +911,7 @@ void bt_init(void) {
     pc = 2;
 #endif
     U(CR) = 0; U(IMSC) = 0; U(ICR) = 0x7FF;
-    st = STARTING; until = now();
+    st = STARTING; until = now(); cold = 0;
 #endif
 }
 
@@ -931,6 +932,10 @@ void bt_poll(void) {
         if (d & 0xF00) rx_err++;          /* framing, parity, break or overrun */
         rx_byte((unsigned char)d);
         if (st == FAILED) return;
+    }
+    if (want && now() > cmd_until && last_op == OP_RESET && pc == 3 && !cold) {   /* 15.11.1: after a warm reboot the radio can still be */
+        cold = 1; want = 0; pc = 0; until = now();                               /* running its patch at the fast baud and miss a 10 ms */
+        put("bt: no answer to the first reset, powering the radio off for longer"); say(); return;   /* power-off: once more, longer */
     }
     if (want) { if (now() > cmd_until) stop("bt: no answer from the radio"); return; }
     if (pend_op && (pend_op != OP_DISCONNECT || aqh == aqt)) {   /* a hang-up waits for what is queued before it */
