@@ -73,7 +73,7 @@ try:
         check("%dx%d: the menu bar and a window above the dock drew (M1c fb ok)" % (w, h), "M1c fb ok" in out and "KERNEL CRASH" not in out, out[-400:])
         if img:
             sw, sh, _ = img
-            check("%dx%d: QEMU shows %dx%d, and the dock drew its 12 tiles" % (w, h, sw, sh), (sw, sh) == (w, h) and "M1d dock 12 icons" in out, (sw, sh, out[-300:]))
+            check("%dx%d: QEMU shows %dx%d, and the dock drew its 16 tiles" % (w, h, sw, sh), (sw, sh) == (w, h) and "M1d dock 16 icons" in out, (sw, sh, out[-300:]))
         else: check("%dx%d: a screen to look at" % (w, h), False, out[-300:])
 finally:
     subprocess.run(["make", "-C", str(arch), "clean"], capture_output=True, timeout=60)

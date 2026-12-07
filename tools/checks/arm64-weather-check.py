@@ -45,8 +45,8 @@ def check(name, ok, detail=""):
     if not ok: fails.append(name)
 
 W, H = 800, 600
-icon = max(16, min(H * 7 // 100, (min(740, W - 40) - 2 * 10 - 11 * 6) // 12))
-dock_x0, dock_y0 = (W - (12 * icon + 11 * 6 + 2 * 10)) // 2, H - icon - 2 * 10 - 24
+icon = max(16, min(H * 7 // 100, (min(740, W - 40) - 2 * 10 - 15 * 6) // 16))
+dock_x0, dock_y0 = (W - (16 * icon + 15 * 6 + 2 * 10)) // 2, H - icon - 2 * 10 - 24
 def slot_centre(slot): return dock_x0 + 10 + slot * (icon + 6) + icon // 2, dock_y0 + 10 + icon // 2
 BG, CARD, ACCENT, RED = (0x3d, 0x7f, 0xd6), (0x56, 0x8f, 0xdd), (0xff, 0xc9, 0x3c), (0xff, 0x5f, 0x57)   # 13.21.0: sky, card, sun
 
@@ -99,7 +99,7 @@ try:
     base = shot()
     # ---- Weather from the dock ----
     n0 = len(uart())
-    click(*slot_centre(8))
+    click(*slot_centre(11))
     ok = wait_for("M3c window weather first frame", 8, n0)
     out = uart()[n0:]
     check("the Weather tile starts user/weather_pi.c under the scheduler, not the old 'not on ARM yet' line",
@@ -144,6 +144,25 @@ try:
           "weather: reading still fresh, kept" in uart()[n:] and len(gets) == 1, (gets, uart()[n:][-300:]))
     n = len(uart()); time.sleep(0.5); click(fx + 19, fy + 16)
     check("its red dot closes it: the app exits 0", wait_for("M3c app weather exit 0", 6, n), uart()[n:][-300:])
+    # ---- 15.12.0: Samantha answers from the same reading, the clock and the app list, and sends none of it (samlocal.h) ----
+    KEYS = {" ": "spc", "'": "apostrophe", "?": ("shift", "slash"), "%": ("shift", "5")}
+    def ask(text, want, secs=8):
+        n = len(uart())
+        for c in text: k = KEYS.get(c, c); key(*(k if isinstance(k, tuple) else (k,)))
+        key("ret"); ok = wait_for(want, secs, n); time.sleep(0.4)
+        return ok, uart()[n:]
+    n = len(uart()); click(*slot_centre(13)); time.sleep(1)
+    for text, want in (("sam sam whats the weather", "sam: 18 degrees and clear in Testville. High 21, low 12."),
+                       ("sam what's the weather tomorrow?", "sam: Tomorrow: partly cloudy in Testville. High 19, low 11."),
+                       ("sam what time is it", "sam: 4:33 PM"), ("sam what day is it", "sam: Tuesday, March 31."), ("sam what is 17% of 240", "sam: 40.8"),
+                       ("echo hello", "\nhello\n"), ("sam open the calculator", "sam: OK.")):
+        ok, out = ask(text, want)
+        ok = ok or want in " ".join(out.split())   # a long answer wraps
+        check("%r is answered on the Pi" % text, ok and "agent: step" not in out and "samantha:" not in out, out[-400:])
+        if text.endswith("weather") and os.environ.get("JT_SAM_SHOT"): shot(os.environ["JT_SAM_SHOT"])
+    key("esc"); time.sleep(0.5)
+    ok, out = ask("sam whats the weather in paris", "agent: step 1")
+    check("the weather somewhere else is still a question for the service", ok or "samantha:" in out, out[-400:])
     u = uart()
     for bad in ("KERNEL CRASH", "M3c load FAIL", "oom"):
         check("%r never printed" % bad, bad not in u)
@@ -162,7 +181,7 @@ try:
     if wait_for("M2 input ready", 40):
         s_ = socket.socket(socket.AF_UNIX); s_.settimeout(20); s_.connect(sock + "2"); f = s_.makefile("rw"); f.readline()
         cmd("qmp_capabilities")
-        n = len(uart()); click(*slot_centre(8))
+        n = len(uart()); click(*slot_centre(11))
         ok = wait_for("M3c window weather first frame", 8, n)
         check("with no network Weather opens with no reading and says so, nothing made up",
               ok and "weather: no network, no reading\n" in uart()[n:] and "weather: 0 saved, days 0\n" in uart()[n:], uart()[n:][-300:])

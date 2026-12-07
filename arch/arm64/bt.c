@@ -128,6 +128,7 @@ static int by_step;                      /* that command was sent by a step, so 
 static unsigned last_op;                 /* the last command sent, for the "refused" line */
 static unsigned long until;              /* the next step's time: the end of a pause, or a deadline on the mouse */
 static unsigned long cmd_until;          /* the command in flight's deadline */
+static int cold;                         /* 15.11.1: this bring-up already powered the radio off for longer once */
 static unsigned char ret[16]; static unsigned retn;   /* the last Command Complete's return parameters, status first */
 static unsigned fwpos, nrec, launched;   /* where the patch upload is */
 static int to_term;                      /* the command was typed at the Terminal: its lines go there */
@@ -211,6 +212,7 @@ static void send_cmd(unsigned op, const unsigned char *p, unsigned n, int steppe
 }
 static void cmd(unsigned op, const unsigned char *p, unsigned n) { send_cmd(op, p, n, 1); }
 static void pause_ms(unsigned n) { until = now() + ms(n); }
+static unsigned link_iv;   /* the link's interval now, in 1.25 ms steps */
 static unsigned pend_op, pend_n; static unsigned char pend_p[14];   /* one command the link needs, sent when none is in flight */
 
 /* ---- What the radio heard: a short table, one row per address ---- */
@@ -598,6 +600,14 @@ static void on_att(const unsigned char *p, unsigned n) {
     } else if (gs == 4) {
         if (op == 0x13) {
             put(is_kb ? "bt: keyboard ready" : "bt: mouse ready"); say();
+            /* 15.12.0: the call is made at 30 to 50 ms (OP_CONNECT says why), which is 20 to 33 reports a second: the pointer and a
+               dragged window crawled on the board (48.7 ms). A mouse that did not ask for better by now is asked: 11.25 to 15 ms,
+               up to 30 turns skipped while it is still, 3 s to a lost link. */
+            if (link_iv > 12 && !pend_op) {
+                static const unsigned char q[12] = { 9, 0, 12, 0, 30, 0, 0x2C, 1, 0, 0, 0, 0 };
+                pend_op = OP_CONN_UPDATE; pend_n = 14; pend_p[0] = (unsigned char)handle; pend_p[1] = (unsigned char)(handle >> 8);
+                for (int i = 0; i < 12; i++) pend_p[2 + i] = q[i];
+            }
             st = MOUSE; gs = 5; until = FOREVER; rc_on = 0; wifi_release(); to_term = 0;   /* Wi-Fi back first, so its lines land in the Terminal */
         } else if (op == 0x01 && n >= 5) { put("bt: the mouse would not send reports, error "); put_hex(p[4]); fail(0); }
     }
@@ -643,7 +653,7 @@ static void connected(const unsigned char *p, unsigned n) {   /* LE Connection C
     if (p[0]) { put("bt: could not connect, status "); put_hex(p[0]); fail(0); return; }
     conn = 1; handle = h; peer_type = p[4];
     for (int i = 0; i < 6; i++) peer[i] = p[5 + i];
-    conn_t0 = now();
+    conn_t0 = now(); link_iv = p[11] | p[12] << 8u;
     put("bt: connected, link interval "); { unsigned iv = (p[11] | p[12] << 8u) * 125u; put_dec((int)(iv / 100)); put("."); put_dec((int)(iv / 10 % 10)); } put(" ms"); say();
     pc = reconn ? 42 : 40; until = 0;   /* a saved mouse skips SMP and encrypts with the key it gave us */
 }
@@ -682,6 +692,7 @@ static void on_event(unsigned code, const unsigned char *p, unsigned n) {
         ret[0] = p[0]; retn = 1; until = 0;
     } else if (code == 0x3E && n >= 2 && p[0] == 0x02 && st == SCANNING) adv_reports(p + 1, n - 1);
     else if (code == 0x3E && n >= 2 && p[0] == 0x01) connected(p + 1, n - 1);
+    else if (code == 0x3E && n >= 6 && p[0] == 0x03 && !p[1] && conn && ((p[2] | p[3] << 8u) & 0xFFF) == handle) link_iv = p[4] | p[5] << 8u;   /* LE Connection Update Complete */
     else if (code == 0x13 && n >= 1) {            /* Number of Completed Packets: handles, then counts */
         for (unsigned k = 0, m = p[0]; k < m && 1 + 4 * m <= n; k++)
             if (((p[1 + 2 * k] | p[2 + 2 * k] << 8u) & 0xFFF) == handle) credits += p[1 + 2 * m + 2 * k] | p[2 + 2 * m + 2 * k] << 8u;
@@ -759,7 +770,7 @@ static void step(void) {
     switch (pc++) {
     case 0:
 #ifdef PI_BUILD
-        pi_exp_gpio(BT_ON, 0); pause_ms(10); return;   /* off a moment, so the chip starts from its ROM at 115200 */
+        pi_exp_gpio(BT_ON, 0); pause_ms(cold ? 500 : 10); return;   /* off a moment, so the chip starts from its ROM at 115200 (half a second the second time) */
 #endif
     case 1:
 #ifdef PI_BUILD
@@ -910,7 +921,7 @@ void bt_init(void) {
     pc = 2;
 #endif
     U(CR) = 0; U(IMSC) = 0; U(ICR) = 0x7FF;
-    st = STARTING; until = now();
+    st = STARTING; until = now(); cold = 0;
 #endif
 }
 
@@ -931,6 +942,10 @@ void bt_poll(void) {
         if (d & 0xF00) rx_err++;          /* framing, parity, break or overrun */
         rx_byte((unsigned char)d);
         if (st == FAILED) return;
+    }
+    if (want && now() > cmd_until && last_op == OP_RESET && pc == 3 && !cold) {   /* 15.11.1: after a warm reboot the radio can still be */
+        cold = 1; want = 0; pc = 0; until = now();                               /* running its patch at the fast baud and miss a 10 ms */
+        put("bt: no answer to the first reset, powering the radio off for longer"); say(); return;   /* power-off: once more, longer */
     }
     if (want) { if (now() > cmd_until) stop("bt: no answer from the radio"); return; }
     if (pend_op && (pend_op != OP_DISCONNECT || aqh == aqt)) {   /* a hang-up waits for what is queued before it */
@@ -1046,7 +1061,7 @@ int bt_command(const char *q, unsigned n) {
     case SCANNING: put("bt: scanning"); break;
     case PAIRING: put(reconn ? "bt: reconnecting " : "bt: pairing with "); put(peer_name[0] ? peer_name : "the mouse"); break;
     case RETRY: put("bt: waiting to look for the saved mouse again"); break;
-    case MOUSE: put("bt: mouse ready, "); put(peer_name[0] ? peer_name : "no name"); break;
+    case MOUSE: put("bt: mouse ready, "); put(peer_name[0] ? peer_name : "no name"); put(", a report every "); put_dec((int)(link_iv * 125 / 100)); put(" ms"); break;
     case STARTING:
         if (pc == 6 && nrec && bt_fw_hcd_len) { put("bt: loading the radio's patch, "); put_dec((int)(fwpos * 100u / bt_fw_hcd_len)); put("% done"); }
         else put("bt: starting");

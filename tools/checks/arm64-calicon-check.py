@@ -11,8 +11,8 @@ if not all(shutil.which(t) for t in ("clang", "ld.lld", "qemu-system-aarch64")):
 
 def geom(w, h):   # kernel/dock_geom.c at this screen (800x600 under virt: scale 1)
     s = 2 if h >= 1080 else 1; lw, lh = w // s, h // s
-    icon = max(16, min(lh * 7 // 100, (min(740, lw - 40) - 2 * 10 - 11 * 6) // 12))
-    dock_w = 12 * icon + 11 * 6 + 2 * 10; x0 = (lw - dock_w) // 2; y0 = lh - icon - 2 * 10 - 24
+    icon = max(16, min(lh * 7 // 100, (min(740, lw - 40) - 2 * 10 - 15 * 6) // 16))
+    dock_w = 16 * icon + 15 * 6 + 2 * 10; x0 = (lw - dock_w) // 2; y0 = lh - icon - 2 * 10 - 24
     return s, icon, x0, y0
 
 def boot_shot(utc, calendar=False):
@@ -101,12 +101,12 @@ def boot_shot(utc, calendar=False):
 
 def masks(utc):
     w, h, b = boot_shot(utc); scale, icon, x0, y0 = geom(w, h); pw = icon * scale
-    tx, ty = (x0 + 10 + 3 * (icon + 6)) * scale, (y0 + 10) * scale
+    tx, ty = (x0 + 10 + 5 * (icon + 6)) * scale, (y0 + 10) * scale
     def region(y0, y1):
         return bytes(v for y in range(pw * y0 // 128, pw * y1 // 128)
                      for x in range(pw * 24 // 128, pw * 104 // 128)
                      for v in b[((ty+y)*w+tx+x)*3:((ty+y)*w+tx+x)*3+3])
-    month, day = region(23, 46), region(49, 103)
+    month, day = region(10, 34), region(49, 103)   # 15.12.0: the month sits on the glass art's band, baseline 26 of 128
     ink = sum(day[i] < 100 and day[i+1] < 100 and day[i+2] < 100 for i in range(0,len(day),3))
     if utc: assert ink > 12, "No readable day number"
     print("  ok: date", utc, "Clock opens/closes; Samantha opens Terminal; day ink", ink, flush=True)

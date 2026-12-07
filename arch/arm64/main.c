@@ -95,7 +95,9 @@ static int con_noise(const char *s) {
         "usb ", "wifi power", "wifi sdio", "wifi f1", "wifi alp", "wifi chip", "wifi cores", "wifi arm", "wifi fw ", "wifi ht ",
         "wifi bus", "wifi radio up", "wifi ver", "wifi mac", "wifi found", "wifi scan", "wifi joining", "wifi handshake", "wifi assoc",
         "Wi-Fi: found", "Wi-Fi: looked", "Wi-Fi: this Pi", "Wi-Fi: chip", "Wi-Fi: connecting", "Wi-Fi: the router", "Wi-Fi: we answered", "Wi-Fi: handshake",
-        "dhcp: lease", "net dhcp", "@", "Wi-Fi: connected", "Internet: online", "bt: no radio found" };
+        "dhcp: lease", "net dhcp", "@", "Wi-Fi: connected", "Internet: online", "bt: no radio found",
+        /* 15.12.0: Samantha's progress. A question in the Terminal shows her answer; every error line still shows. */
+        "agent: step ", "samantha: thinking", "samantha: asking ", "samantha: relay found", "tls: kept connection", "weather: live reading", "weather: reading still" };
     for (unsigned i = 0; i < sizeof skip / sizeof skip[0]; i++) {
         const char *a = s, *b = skip[i];
         while (*b && *a == *b) { a++; b++; }
@@ -392,6 +394,7 @@ extern unsigned long resume_user(const struct frame *f, unsigned long sp, const 
 #define JT_SYS_FUTEX 409
 #define JT_SYS_SPAWN 410        /* 8.4.0: spawn and wait, see app_spawn */
 #define JT_SYS_WAIT 411
+#define JT_SYS_HELD 417         /* 15.12.0: boot.c's keys_held */
 #define JT_SYS_NOTIFY 413       /* 13.7.0: see ufile_notify */
 #define JT_SYS_PRINT 414        /* 13.13.0: see ufile_print */
 #define JT_SYS_ACCENT 415       /* 13.21.0: the accent colour Settings picked, as the return value */
@@ -740,9 +743,9 @@ static void th_next(void) {   /* the next ready thread after this one takes the 
     th_unlock();
 }
 static unsigned long spsr_now(void) { unsigned long v; __asm__ volatile ("mrs %0, spsr_el1" : "=r"(v)); return v; }
-static void app_park(const struct frame *f, const unsigned long *fp) {
+static void app_park(const struct frame *f, const unsigned long *fp, long answer) {
     th_save(f, fp, spsr_now());
-    app_frame.x[0] = 0;
+    app_frame.x[0] = (unsigned long)answer;
     th_next();
     app_parked = 1;
     leave_user(0);
@@ -899,6 +902,9 @@ static void wd_kill(void) {   /* 4.5: from exc_irq, the app has had its three se
     leave_user((unsigned long)-1);
 }
 static void svc_log(unsigned long n, unsigned long a0, long r) {   /* the calls that are not write and exit, on the UART: how a program's progress shows with no debugger */
+#ifdef PI_BUILD
+    (void)n; (void)a0; (void)r; return;   /* 15.12.0: a line is 4 ms of waiting at 115200 baud, and a game makes several calls a frame: on the board this was most of the frame */
+#endif
     static unsigned long last_n, last_a0; static long last_r = 1;   /* M3e: a call that repeats the last line exactly (Music asks the time on every pass) is not logged again */
     if (n == last_n && a0 == last_a0 && r == last_r) return;
     last_n = n; last_a0 = a0; last_r = r;
@@ -1044,14 +1050,19 @@ void exc_el0_sync(struct frame *f, const unsigned long *fp) {   /* fp: the app's
             uart_puts("M3 EL0 exit "); uart_dec((unsigned)f->x[0]); uart_putc('\n');
             leave_user(f->x[0]);
         } else if (n == JT_SYS_SCHED_YIELD) {   /* every turn of an app's loop, so never logged */
-            if (app_running) app_park(f, fp);
+            if (app_running) app_park(f, fp, 0);
             f->x[0] = 0;                         /* outside the scheduler (the boot self-test) there is nothing to yield to */
         } else if (n == JT_SYS_FUTEX) {   /* 8.1.0: sleeps (never returns) or answers */
             f->x[0] = (unsigned long)th_futex(f, fp);
         } else if (n == JT_SYS_THREAD_EXIT && app_running) {
             th_exit(a0);
-        } else if (n == JT_SYS_WINDOW_POLL) f->x[0] = (unsigned long)app_window_poll(a0, f->x[1]);   /* the same */
-        else {
+        } else if (n == JT_SYS_WINDOW_POLL) {   /* the same */
+            long r = app_window_poll(a0, f->x[1]);
+            /* 15.12.0: a slice counts the app's own time, not its calls, so a game whose frame took 10 ms to put on the screen never
+               fell behind its clock enough to yield and the desktop read no keys. Nothing waiting and 10 ms gone: the desktop's turn. */
+            if (r == -11 && app_running && cnt_now() - app_last >= cnt_hz() / 100 && !((int)ap->slot == dbg_slot && dbg_left)) app_park(f, fp, r);
+            f->x[0] = (unsigned long)r;
+        } else {
             long r;
             if (n == JT_SYS_TIME) {   /* seconds since the epoch, 0 until the clock is set; a non-null pointer is also stored through */
                 unsigned long t = cal_local();   /* local, like the Clock: the Calendar app circles the day the Clock names, not the UTC one */
@@ -1070,6 +1081,7 @@ void exc_el0_sync(struct frame *f, const unsigned long *fp) {   /* fp: the app's
             else if (n == JT_SYS_WAIT) r = app_wait(f, fp, a0);
             else if (n == JT_SYS_MAIL) { long mail_sheet_ask(unsigned long); r = mail_sheet_ask(a0); }   /* 13.25.0 */
             else if (n == JT_SYS_PRINT) { long ufile_print(unsigned long, unsigned long, unsigned long, const char *); extern char current_user[]; r = ufile_print(a0, f->x[1], f->x[2], current_user); }
+            else if (n == JT_SYS_HELD) { long keys_held(void); r = app_front && (int)ap->slot == app_top ? keys_held() : 0; }
             else if (n == JT_SYS_NOTIFY) { long ufile_notify(unsigned long text, const char *app); r = ufile_notify(a0, app_cur ? app_cur->name : "App"); }
             else if (n == JT_SYS_CONNECT) r = sock_connect(a0, f->x[1]);   /* 8.5.0 */
             else if (n == JT_SYS_CLIPBOARD) r = app_clip(a0, f->x[1], f->x[2]);   /* 3.10.0 */
@@ -1079,7 +1091,7 @@ void exc_el0_sync(struct frame *f, const unsigned long *fp) {   /* fp: the app's
                 else { unsigned t = (unsigned)(cnt_now() / (cnt_hz() / 100)); for (int i = 0; i < 20; i++) ((unsigned char *)a0)[i] = i < 4 ? (unsigned char)(t >> (8 * i)) : 0; r = 0; }
             }
             else r = ufile_syscall(n, a0, f->x[1], f->x[2]);   /* M3d: the file calls; -ENOSYS (-38) for every number the ARM kernel does not answer yet, JT_SYS_AUDIO_RECORD (394) among them */
-            if (n != JT_SYS_READ && n != JT_SYS_AUDIO && n != JT_SYS_TEXT2) svc_log(n, a0, r);   /* a read is every few hundred bytes of a file, audio a hundred calls a second: the UART would drown */
+            if (n != JT_SYS_READ && n != JT_SYS_AUDIO && n != JT_SYS_TEXT2 && n != JT_SYS_HELD) svc_log(n, a0, r);   /* a read is every few hundred bytes of a file, audio a hundred calls a second: the UART would drown */
             f->x[0] = (unsigned long)r;
         }
         return;

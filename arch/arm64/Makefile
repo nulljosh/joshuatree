@@ -30,7 +30,7 @@
 # `sam` asks the speech service (ask.c direct_post). sam_cfg.sh writes where the hosted default is (SAM_HOSTED_HOST and
 # SAM_HOSTED_PORT, gitignored) on every build; no secret goes in.
 JT_VERSION := $(shell tr -d '\n' < ../../VERSION)   # the tree menu's About line (main.c)
-CC = clang -target aarch64-none-elf -ffreestanding -fno-stack-protector -mgeneral-regs-only -O2 -Wall -Wextra -DJT_VERSION='"$(JT_VERSION)"' $(KFLAGS)
+CC = clang -target aarch64-none-elf -ffreestanding -fno-stack-protector -mgeneral-regs-only -O2 -Wall -Wextra -DJT_VERSION='"$(JT_VERSION)"' -DDOCK_TILES=16 $(KFLAGS)
 # ttf.c, text.c and libc.c are the one part that uses floating point (the TrueType rasterizer), so they skip
 # -mgeneral-regs-only; start.S turns the FPU on at EL1. Everything else stays integer-only.
 FPCC = clang -target aarch64-none-elf -ffreestanding -fno-stack-protector -fno-math-errno -fno-builtin -O2 -Wall -Wextra -Wno-unused-parameter
@@ -211,7 +211,7 @@ user.o: user.S
 # mp3.c (minimp3) does its sums in floating point, so it alone is built without -mgeneral-regs-only (UFPCC); EL0 may use
 # the FPU and vectors.S keeps an app's FP registers across every call and park. The kernel stays integer-only.
 # userapps.S bakes the images in with .incbin and lists them; a new app is a name in UAPPS and a row there.
-UAPPS = hello calendar notes music books finder mail weather stocks reminders mines toroid hamurabi keyrate solitaire paddle bricks depths snake chess movies photos
+UAPPS = hello calendar notes music books finder mail weather stocks reminders mines toroid hamurabi keyrate solitaire paddle bricks depths snake chess movies photos coda
 USEROBJ = user.o userapps.o
 UCC = clang -target aarch64-none-elf -ffreestanding -fno-stack-protector -mgeneral-regs-only -mstrict-align -fPIE -fdirect-access-external-data -fno-builtin -fno-asynchronous-unwind-tables -Os -Wall -Wextra -I../../user
 UFPCC = $(filter-out -mgeneral-regs-only,$(UCC))
@@ -244,6 +244,9 @@ uapp_%.o: ../../user/%.c ../../user/jtsys.h $(UJT)/text.h $(UJT)/osk.h $(UJT)/hi
 	$(UCC) -c $< -o $@
 # 3.17.0: the app called reminders is user/remindpi.c (the Pi's macOS-shaped list), not user/reminders.c, which is the i386 one; this rule beats the pattern above.
 uapp_reminders.o: ../../user/remindpi.c ../../user/jtsys.h $(UJT)/text.h
+	$(UCC) -c $< -o $@
+# 15.12.0: Coda is i386's Quotes under its own name.
+uapp_coda.o: ../../user/quotes.c ../../user/quotes_deck.h ../../user/jtsys.h $(UJT)/text.h
 	$(UCC) -c $< -o $@
 uapp_music.o: $(UJT)/wav.h $(UJT)/mp3.h $(UJT)/stdlib.h $(UJT)/string.h $(UJT)/mascot.h mascot_art.h
 uapp_books.o: $(UJT)/mascot.h mascot_art.h
@@ -357,7 +360,7 @@ $(eval $(call variant,heat,-DHEAT_TEST,,))
 $(eval $(call variant,fp,-DFP_TEST,fptest.o,))
 $(eval $(call variant,fpnosave,-DFP_TEST,fptest.o,-DFP_NOSAVE))
 $(eval $(call variant,oom,-DOOM_TEST -DHEAP_SIZE=$(OOM_HEAP)UL,,))
-$(eval $(call variant,hover,-DDOCK_HOVER_TEST=3,,))
+$(eval $(call variant,hover,-DDOCK_HOVER_TEST=5,,))
 $(eval $(call variant,cursor,-DCURSOR_TEST,,))
 $(eval $(call variant,drag,-DDRAG_TEST,,))
 APP_NAME ?= calendar
@@ -382,7 +385,7 @@ $(eval $(call variant,ptrburst,-DPTR_BURST_TEST,,))
 ptrbursttest: ptrburst-kernel8.elf
 $(eval $(call variant,lowmem,-DBROWSER_LOWMEM_TEST,,))
 lowmemtest: lowmem-kernel8.elf
-$(eval $(call variant,feedsfix,-DFEEDS_TEST_PORT=18471,,))
+$(eval $(call variant,feedsfix,-DFEEDS_TEST_PORT=18471 -DCAL_TEST_UTC=1775000000UL,,))
 feedsfixtest: feedsfix-kernel8.elf
 $(eval $(call variant,glitch,-DFB_BOOT_W=1920 -DFB_BOOT_H=1080 -DHEAP_SIZE=40UL*1024*1024,,))
 glitchtest: glitch-kernel8.elf

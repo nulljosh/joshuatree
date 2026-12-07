@@ -27,8 +27,8 @@ def check(name, ok, detail=""):
     if not ok: fails.append(name)
 
 W, H = 800, 600
-icon = max(16, min(H * 7 // 100, (min(740, W - 40) - 2 * 10 - 11 * 6) // 12))
-dock_x0, dock_y0 = (W - (12 * icon + 11 * 6 + 2 * 10)) // 2, H - icon - 2 * 10 - 24
+icon = max(16, min(H * 7 // 100, (min(740, W - 40) - 2 * 10 - 15 * 6) // 16))
+dock_x0, dock_y0 = (W - (16 * icon + 15 * 6 + 2 * 10)) // 2, H - icon - 2 * 10 - 24
 def slot_centre(slot): return dock_x0 + 10 + slot * (icon + 6) + icon // 2, dock_y0 + 10 + icon // 2
 Y_TOP, Y_BOT = 30, dock_y0 - 50   # below the menu bar (its clock ticks), above the dock and the magnify room
 PARK = (W - 40, 60)
@@ -85,7 +85,7 @@ try:
     ACCENT, CREAM = b"\x00\x62\xcc", b"\xfa\xf8\xf4"
     n = len(uart()); move_to((W - 500) // 2 + 24, 100 + 16); time.sleep(0.2); click()
     check("the boot Console closes first", wait_for("console closed", 40, n), uart()[n:][-200:])
-    for slot, name in ((3, "calendar"), (4, "notes")):
+    for slot, name in ((5, "calendar"), (7, "notes")):   # dock tiles in macOS's order (15.11.0)
         n = len(uart()); move_to(*slot_centre(slot)); time.sleep(0.3); click()
         check(name + " opens", wait_for("M3c window %s first frame" % name, 80, n), uart()[n:][-300:])
     move_to(*PARK); time.sleep(0.6)

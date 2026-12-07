@@ -5,7 +5,7 @@ follows it, and clicks do something on screen.
 QEMU's virt machine with ramfb, an xHCI controller behind a PCIe root port and a usb-hub, with a USB keyboard and a
 USB boot mouse both behind the hub (no virtio input, so every event came through xhci.c's HID path). Through QMP
 input-send-event it:
-  - moves the mouse onto dock slot 3 (Calendar): the UART says "mouse X,Y" and "M1d hover 3 Calendar", and a
+  - moves the mouse onto dock tile 5 (Calendar): the UART says "mouse X,Y" and "M1d hover 5 Calendar", and a
     screendump shows the arrow (black body, white outline) at the pointer and the pale hover capsule above the tile;
   - moves it off onto the wallpaper: the capsule is gone, the dock's band matches the untouched boot screen pixel for
     pixel (no ghost of the arrow left in the band's saved copy), and the arrow shows at the new spot;
@@ -14,7 +14,7 @@ input-send-event it:
   - clicks the Terminal tile: "terminal open", the same window empty with the ask> prompt on its bottom row;
   - plugs a second mouse into the hub after boot and moves it ("usb mouse ... port N.3", then a new "mouse X,Y").
 Then the cursortest build on QEMU's Raspberry Pi 4B model at 1080p (window_scale 2): the arrow and the label over
-slot 3. The cache cleaning a real board needs is invisible to QEMU, so the source is checked for it.
+tile 5. The cache cleaning a real board needs is invisible to QEMU, so the source is checked for it.
 Skips (exit 0) when clang's aarch64 target, ld.lld or qemu-system-aarch64 is missing.
 Usage: tools/checks/arm64-mouse-check.py   (from the repo root)
 """
@@ -45,8 +45,8 @@ if not fails: print("  ok: the arrow, the close button and the reopen clean the 
 # Geometry: the same math as kernel/dock_geom.c and fb_init, at 800x600 (scale 1).
 def geom(w, h):
     s = 2 if h >= 1080 else 1; lw, lh = w // s, h // s
-    icon = max(16, min(lh * 7 // 100, (min(740, lw - 40) - 2 * 10 - 11 * 6) // 12))
-    dock_w = 12 * icon + 11 * 6 + 2 * 10; x0 = (lw - dock_w) // 2; y0 = lh - icon - 2 * 10 - 24
+    icon = max(16, min(lh * 7 // 100, (min(740, lw - 40) - 2 * 10 - 15 * 6) // 16))
+    dock_w = 16 * icon + 15 * 6 + 2 * 10; x0 = (lw - dock_w) // 2; y0 = lh - icon - 2 * 10 - 24
     return s, icon, x0, y0
 def slot_centre(w, h, slot):
     s, icon, x0, y0 = geom(w, h)
@@ -119,18 +119,18 @@ try:
         def click():
             cmd("input-send-event", events=[{"type": "btn", "data": {"down": True, "button": "left"}}])
             cmd("input-send-event", events=[{"type": "btn", "data": {"down": False, "button": "left"}}])
-        b0, w0 = arrow(base, *slot_centre(W, H, 3), 1)
-        cx, cy = slot_centre(W, H, 3)
-        if not move_to(cx, cy): fails.append(f"moving onto slot 3: no 'mouse {cx},{cy}' on the UART, got {uart()[-300:]!r}")
-        elif not wait_for("M1d hover 3 Calendar", 30): fails.append("the pointer over slot 3 printed no 'M1d hover 3 Calendar'")
+        b0, w0 = arrow(base, *slot_centre(W, H, 5), 1)
+        cx, cy = slot_centre(W, H, 5)
+        if not move_to(cx, cy): fails.append(f"moving onto tile 5: no 'mouse {cx},{cy}' on the UART, got {uart()[-300:]!r}")
+        elif not wait_for("M1d hover 5 Calendar", 30): fails.append("the pointer over tile 5 printed no 'M1d hover 5 Calendar'")
         else:
             img = screendump(cmd, tmp)
             b, wh = arrow(img, cx, cy, 1)
-            if b < 25 + b0 or wh < 15: fails.append(f"no arrow at the pointer over slot 3: {b} black (boot screen {b0}), {wh} white pixels")
+            if b < 25 + b0 or wh < 15: fails.append(f"no arrow at the pointer over tile 5: {b} black (boot screen {b0}), {wh} white pixels")
             else: print(f"  ok: the arrow is drawn at {cx},{cy}: {b} black body, {wh} white outline pixels")
-            cap = capsule(img, 3)
-            if not has_label(img, 3): fails.append(f"no hover label capsule over slot 3 when the pointer is on it: {cap}")
-            else: print("  ok: the hover label follows the pointer onto slot 3 (Calendar)")
+            cap = capsule(img, 5)
+            if not has_label(img, 5): fails.append(f"no hover label capsule over tile 5 when the pointer is on it: {cap}")
+            else: print("  ok: the hover label follows the pointer onto tile 5 (Calendar)")
         # off the dock, onto bare wallpaper right of the window: label gone, the band exactly as at boot, arrow at the new spot
         ox, oy = W - 60, H // 3
         if not move_to(ox, oy): fails.append(f"moving off the dock: no 'mouse {ox},{oy}', got {uart()[-300:]!r}")
@@ -139,7 +139,7 @@ try:
             img = screendump(cmd, tmp)
             s, icon, x0, y0 = geom(W, H); top = (y0 - 24) * s
             diff = sum(1 for y in range(top, H) for x in range(0, W, 1) if px(img, x, y) != px(base, x, y))
-            if any(c == LABEL for c in capsule(img, 3)): fails.append("the hover label stayed after the pointer left the dock")
+            if any(c == LABEL for c in capsule(img, 5)): fails.append("the hover label stayed after the pointer left the dock")
             elif diff: fails.append(f"the dock's band differs from the boot screen in {diff} pixels after the pointer left: a ghost of the arrow or the label")
             else: print("  ok: off the dock the label is gone and the band is the boot screen, pixel for pixel")
             b, wh = arrow(img, ox, oy, 1); bb, _ = arrow(base, ox, oy, 1)
@@ -158,7 +158,7 @@ try:
                 # 2.65.0: the wallpaper is one flat colour (blue 0x003B6EA5 since 8.9.0), so a closed window leaves exactly one colour, not a gradient
                 if white * 10 > len(well) or set(well) != {(0x3B, 0x6E, 0xA5)}: fails.append(f"the window is still there after closing ({white} of {len(well)} white, {len(set(well))} colours)")
                 else: print(f"  ok: closing the Console puts the wallpaper back ({len(set(well))} colours where the window was)")
-        tx, ty = slot_centre(W, H, 11)
+        tx, ty = slot_centre(W, H, 15)
         if not move_to(tx, ty): fails.append("could not move onto the Trash tile")
         else:
             click()
@@ -175,7 +175,7 @@ try:
                     if ink < 300: fails.append(f"the reopened Console shows no log ({ink} ink pixels)")
                     else: print(f"  ok: a dock click reopens the Console with its log ({ink} ink pixels) and prints 'dock Trash: not on ARM yet'")
         # the Terminal tile opens the Terminal in the same rectangle: an empty scrollback and the ask> prompt on its bottom row
-        tx, ty = slot_centre(W, H, 6)
+        tx, ty = slot_centre(W, H, 13)
         if not move_to(tx, ty): fails.append("could not move onto the Terminal tile")
         else:
             click()
@@ -204,7 +204,7 @@ try:
 finally:
     q.kill(); q.wait()
 
-# The Pi 4B model has no USB in QEMU, so the cursortest build puts the pointer over slot 3 at boot: the scale-2 arrow at 1080p.
+# The Pi 4B model has no USB in QEMU, so the cursortest build puts the pointer over tile 5 at boot: the scale-2 arrow at 1080p.
 if "raspi4b" in subprocess.run(["qemu-system-aarch64", "-machine", "help"], capture_output=True, text=True).stdout:
     if subprocess.run(["make", "-C", arch, "cursortest"], capture_output=True).returncode: fails.append("`make cursortest` does not build")
     else:
@@ -218,7 +218,7 @@ if "raspi4b" in subprocess.run(["qemu-system-aarch64", "-machine", "help"], capt
                 time.sleep(0.1)
                 out = open(log2, errors="replace").read() if os.path.exists(log2) else ""
                 if "M1c" in out: break
-            if "M1c fb ok" not in out or "M1d hover 3 Calendar" not in out: fails.append(f"pi 1080p cursortest: no 'M1c fb ok' and 'M1d hover 3 Calendar', got {out[-300:]!r}")
+            if "M1c fb ok" not in out or "M1d hover 5 Calendar" not in out: fails.append(f"pi 1080p cursortest: no 'M1c fb ok' and 'M1d hover 5 Calendar', got {out[-300:]!r}")
             else:
                 s_ = socket.socket(socket.AF_UNIX); s_.connect(sock2); f = s_.makefile("rw"); f.readline()
                 def cmd(c, **a):
@@ -230,11 +230,11 @@ if "raspi4b" in subprocess.run(["qemu-system-aarch64", "-machine", "help"], capt
                 img = screendump(cmd, tmp)
                 if (img[0], img[1]) != (1920, 1080): fails.append(f"pi cursortest: screen is {img[0]}x{img[1]}")
                 else:
-                    cx, cy = slot_centre(1920, 1080, 3)
+                    cx, cy = slot_centre(1920, 1080, 5)
                     b, wh = arrow(img, cx, cy, 2)
-                    if b < 100 or wh < 60: fails.append(f"pi 1080p: no scale-2 arrow over slot 3 ({b} black, {wh} white pixels)")
-                    elif not has_label(img, 3): fails.append("pi 1080p: no hover label under the arrow over slot 3")
-                    else: print(f"  ok: pi 1080p, the arrow at scale 2 ({b} black, {wh} white pixels) with the label over slot 3")
+                    if b < 100 or wh < 60: fails.append(f"pi 1080p: no scale-2 arrow over tile 5 ({b} black, {wh} white pixels)")
+                    elif not has_label(img, 5): fails.append("pi 1080p: no hover label under the arrow over tile 5")
+                    else: print(f"  ok: pi 1080p, the arrow at scale 2 ({b} black, {wh} white pixels) with the label over tile 5")
         finally:
             q.kill(); q.wait()
 else:

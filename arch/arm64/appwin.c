@@ -221,6 +221,7 @@ long app_window_poll(unsigned long ev, unsigned long flags) {
     if (app_qh == app_qt) return -11;
     unsigned i = app_qh++ % APP_EVQ;
     st32(ev, app_q[i].kind); st32(ev + 4, (unsigned)app_q[i].a); st32(ev + 8, (unsigned)app_q[i].b);
+    if (app_q[i].kind == 5) return 1;   /* a drag is many events a second: not logged */
     con_quiet = 1; uart_puts("M3c event "); uart_puts(app_q[i].kind == 1 ? "key " : app_q[i].kind == 4 ? "resize " : "click "); uart_dec((unsigned)app_q[i].a);
     if (app_q[i].kind != 1) { int y = app_q[i].b; uart_putc(','); if (y < 0) { uart_putc('-'); y = -y; } uart_dec((unsigned)y); }   /* a close click is above the content */
     uart_puts(" to "); uart_puts(app_cur->name); uart_putc('\n');
@@ -296,12 +297,12 @@ int app_dock_card(const char *name) {
    copies, it minimizes without the animation. */
 #define GENIE_MS 400
 static int genie_slot(void) {   /* the app's own dock tile, else the last before the Trash, where a Mac keeps minimized windows */
-    for (int k = 1; k < GUI_ICON_COUNT - 1; k++) {
-        const char *n = dock_app_name(k), *a = app_cur->name; unsigned i = 0;
+    for (int k = 0; k < DOCK_TILES - 1; k++) {   /* from tile 0: Files leads the dock since 15.11.0; Apps never matches an app's name */
+        const char *n = dock_app_name(dock_tiles[k]), *a = app_cur->name; unsigned i = 0;
         while (n[i] && (n[i] | 32) == a[i]) i++;
         if (!n[i] && !a[i]) return k;
     }
-    return GUI_ICON_COUNT - 2;
+    return DOCK_TILES - 2;
 }
 static unsigned genie_frames;
 static void genie_run(const unsigned *snap, const unsigned *bg, int out) {   /* out: window to tile; else tile to window */

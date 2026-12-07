@@ -210,8 +210,8 @@ static void hud(void) {
 }
 static void render(void) { cast(); sprites(); hud(); dirty = 0; }
 
-static void walk(int sign) {
-    int step = sign * (ONE / 5), nx = px + (int)((long long)dirx() * step >> 14), ny = py + (int)((long long)diry() * step >> 14);
+static void walk(int step) {
+    int nx = px + (int)((long long)dirx() * step >> 14), ny = py + (int)((long long)diry() * step >> 14);
     int m = ONE / 5, ex = nx + (nx > px ? m : -m), ey = ny + (ny > py ? m : -m);
     if (at(ex >> 16, py >> 16) == 'E' || at(px >> 16, ey >> 16) == 'E') { over = 1; say("depths: escaped\n"); return; }
     if (!solid(ex >> 16, py >> 16)) px = nx;
@@ -287,8 +287,8 @@ void _start(int argc, char **argv) {
                 if (k == JT_KEY_ESC) break;
                 if (!over) awake = 1;
                 if (over) { if (k == ' ') start(); }
-                else if (k == JT_KEY_UP || k == 'w') walk(1);
-                else if (k == JT_KEY_DOWN || k == 's') walk(-1);
+                else if (k == JT_KEY_UP || k == 'w') walk(ONE / 5);
+                else if (k == JT_KEY_DOWN || k == 's') walk(-ONE / 5);
                 else if (k == JT_KEY_LEFT || k == 'a') ang = (ang + 8) & 255;
                 else if (k == JT_KEY_RIGHT || k == 'd') ang = (ang - 8) & 255;
                 else if (k == ' ') fire();
@@ -300,6 +300,12 @@ void _start(int argc, char **argv) {
         unsigned t = now();
         if (t != last) {
             unsigned n = t - last; if (n > 5) n = 5;
+            int h = over ? 0 : jt_held();   /* 15.12.0: held keys walk and turn smoothly, both at once; about 3 tiles and 250 degrees a second */
+            for (unsigned i = 0; h && i < n && !over; i++) {
+                if (h & (JT_HELD_UP | JT_HELD_DOWN)) walk(h & JT_HELD_UP ? ONE / 33 : -ONE / 33);
+                if (((t - i) & 3) != 3) ang = (ang + (h & JT_HELD_LEFT ? 2 : 0) - (h & JT_HELD_RIGHT ? 2 : 0)) & 255;
+                dirty = 1;
+            }
             while (n--) tick();
             last = t;
             if (dirty && t - drawn >= 3) { render(); drawn = t; flags = JT_POLL_PRESENT; }

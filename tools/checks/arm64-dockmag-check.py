@@ -3,11 +3,11 @@
 
   0. A plain hover (the pointer in the label zone above the tray) and back leaves no pixel behind: the band copy starts
      DOCK_BAND_LIFT above band_top, under the label capsule's soft edge (it left 387 pixels on the line above the dock).
-  1. The pointer on a dock tile grows it: `dock magnify 5 size S of B` with S over B * 1.4, and the hover label still names
-     it (`M1d hover 5 Reminders`).
+  1. The pointer on a dock tile grows it: `dock magnify 6 size S of B` with S over B * 1.4, and the hover label still names
+     it (`M1d hover 6 Reminders`).
   2. The grown tile reaches up into the room above the tray: pixels there change, and only near the pointer (the room at
      the screen's far left is untouched).
-  3. Moving along the dock follows the pointer (`dock magnify 6`).
+  3. Moving along the dock follows the pointer (`dock magnify 13`).
   4. Leaving the dock puts the screen back exactly: every pixel from the room's top to the bottom of the screen equals the
      screen before the pointer arrived (`dock magnify off`).
   5. A click on the magnified Terminal tile opens the Terminal (the tile under the pointer is still the one it hits).
@@ -32,8 +32,8 @@ def check(name, ok, detail=""):
     if not ok: fails.append(name)
 
 W, H = 800, 600
-icon = max(16, min(H * 7 // 100, (min(740, W - 40) - 2 * 10 - 11 * 6) // 12))
-dock_x0, dock_y0 = (W - (12 * icon + 11 * 6 + 2 * 10)) // 2, H - icon - 2 * 10 - 24
+icon = max(16, min(H * 7 // 100, (min(740, W - 40) - 2 * 10 - 15 * 6) // 16))
+dock_x0, dock_y0 = (W - (16 * icon + 15 * 6 + 2 * 10)) // 2, H - icon - 2 * 10 - 24
 ROOM = 46
 def slot_centre(slot): return dock_x0 + 10 + slot * (icon + 6) + icon // 2, dock_y0 + 10 + icon // 2
 
@@ -80,25 +80,25 @@ try:
         return True
     move_to(W // 2, 200); time.sleep(0.3)
     base = shot()
-    n = len(uart()); move_to(slot_centre(5)[0], dock_y0 - 14); time.sleep(0.4)   # the label zone above the tray: the plain hover, no magnify
-    labelled = "M1d hover 5" in uart()[n:]
+    n = len(uart()); move_to(slot_centre(6)[0], dock_y0 - 14); time.sleep(0.4)   # the label zone above the tray: the plain hover, no magnify
+    labelled = "M1d hover 6" in uart()[n:]
     move_to(W // 2, 200); time.sleep(0.4)
     d0 = changed(base, shot(), 0, dock_y0 - ROOM, W, H)
     check("a plain hover label leaves nothing behind, its soft edge over the line above the dock included", labelled and d0 == 0, (labelled, d0))
     n = len(uart())
-    move_to(*slot_centre(5)); time.sleep(0.4)
+    move_to(*slot_centre(6)); time.sleep(0.4)
     import re
-    m = re.findall(r"dock magnify 5 size (\d+) of (\d+)", uart()[n:])
+    m = re.findall(r"dock magnify 6 size (\d+) of (\d+)", uart()[n:])
     check("the pointer on a tile grows it to at least 1.4 times", bool(m) and int(m[-1][0]) * 10 >= int(m[-1][1]) * 14, (m, uart()[n:][-200:]))
     check("it grows in (6.4.0, lib/ease.h): the first size on arrival is below the last", len(m) >= 2 and int(m[0][0]) < int(m[-1][0]), m)
-    check("the hover label still names it", "M1d hover 5 Reminders" in uart()[n:], uart()[n:][-200:])
+    check("the hover label still names it", "M1d hover 6 Reminders" in uart()[n:], uart()[n:][-200:])
     mag = shot()
-    cx = slot_centre(5)[0]
+    cx = slot_centre(6)[0]
     near = changed(base, mag, max(0, cx - 60), dock_y0 - ROOM, min(W, cx + 60), dock_y0)
-    far = changed(base, mag, 0, dock_y0 - ROOM, 40, dock_y0)
+    far = changed(base, mag, 0, dock_y0 - ROOM, 40, dock_y0 - 12)   # 15.11.0: sixteen tiles widen to x 27 when grown, so the tray's own shadow (8 rows) may reach here; the room above it may not
     check("the grown tile reaches into the room above the tray, near the pointer only", near > 300 and far == 0, (near, far))
-    n = len(uart()); move_to(*slot_centre(6)); time.sleep(0.4)
-    check("moving along follows the pointer (dock magnify 6)", "dock magnify 6" in uart()[n:], uart()[n:][-200:])
+    n = len(uart()); move_to(*slot_centre(13)); time.sleep(0.4)
+    check("moving along follows the pointer (dock magnify 13)", "dock magnify 13" in uart()[n:], uart()[n:][-200:])
     n = len(uart()); move_to(W // 2, 200); time.sleep(0.5)
     check("leaving the dock says so (dock magnify off)", "dock magnify off" in uart()[n:], uart()[n:][-200:])
     back = shot()
@@ -109,7 +109,7 @@ try:
     box = [(x, y) for y in range(y_top, H) for x in range(W) if base[(y * W + x) * 3:(y * W + x) * 3 + 3] != back[(y * W + x) * 3:(y * W + x) * 3 + 3]]
     bb = (min(p[0] for p in box), min(p[1] for p in box), max(p[0] for p in box), max(p[1] for p in box)) if box else None
     check("and puts every pixel from the room's top to the screen's bottom back", diff == 0, (diff, "box", bb, "dock_y0", dock_y0))
-    move_to(*slot_centre(6)); time.sleep(0.4)
+    move_to(*slot_centre(13)); time.sleep(0.4)
     n = len(uart())
     cmd("input-send-event", events=[{"type": "btn", "data": {"down": True, "button": "left"}}])
     cmd("input-send-event", events=[{"type": "btn", "data": {"down": False, "button": "left"}}])

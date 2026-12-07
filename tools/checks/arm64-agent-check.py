@@ -117,7 +117,7 @@ try:
     if r.returncode: print("FAIL: arch/arm64 does not build:\n" + r.stdout[-2000:] + r.stderr[-2000:]); sys.exit(1)
 
     # 4. [[open]] reaches every app Spotlight opens, not only the old named few
-    b, out = run("open", ["Opening.\n[[open Notes]]\n[[open Music]]\n[[open Nonsense]]", "Both up. OPENWORD"], "open notes", "OPENWORD")
+    b, out = run("open", ["Opening.\n[[open Notes]]\n[[open Music]]\n[[open Nonsense]]", "Both up. OPENWORD"], "open notes and music", "OPENWORD")
     b.close()
     check("[[open Notes]] and [[open Music]] open them", "pi: opened Notes" in out and "pi: opened Music" in out, out[-600:])
     check("[[open Nonsense]] says no app", "pi: no app named Nonsense" in out, out[-600:])
@@ -128,7 +128,7 @@ try:
 
     # 1. browse, then a final answer built from the page
     url = "http://10.0.2.2:%d/page" % page_port
-    b, out = run("browse", ["Let me look.\n[[browse %s]]" % url, "It is raining in Vancouver. FINALWORD"], "weather", "FINALWORD")
+    b, out = run("browse", ["Let me look.\n[[browse %s]]" % url, "It is raining in Vancouver. FINALWORD"], "look up the weather in vancouver", "FINALWORD")
     b.close()
     check("step 1 and step 2 are logged", "agent: step 1\n" in out and "agent: step 2\n" in out, out[-600:])
     check("the service was called twice", len(calls) == 2, repr(len(calls)))

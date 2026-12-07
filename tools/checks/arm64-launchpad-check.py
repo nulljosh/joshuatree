@@ -5,7 +5,7 @@ QEMU's virt machine with ramfb and a USB keyboard and mouse behind a hub (the fo
   - clicks the Apps tile: "launchpad open 30", a cream card (646x430 at scale 1) appears, every one of its 30 cells has icon art
     in it and a name under it, the one name with no ARM app (Trash) is greyed
     (no dark ink in the name strip), and no "calc open" is printed (the Apps tile used to open the Calculator);
-  - the arrow keys walk the selection over all 29 names (Right, Left, Down, Up, edges stop), and every name the grid shows is a
+  - the arrow keys walk the selection over all 30 names (Right, Left, Down, Up, edges stop), and every name the grid shows is a
     name Spotlight finds when typed ("spotlight: NAME n", n >= 1), so one list drives both; "apps" finds nothing in Spotlight;
   - Esc closes the card and the pixels under it are the desktop again, pixel for pixel; so does a click outside the card;
   - a click on the Calculator cell closes the card and opens the Calculator window (red dot on screen), whose red dot closes it;
@@ -28,13 +28,13 @@ if subprocess.run(["make", "-C", arch], capture_output=True).returncode:
 fails = []
 
 W, H = 800, 600                                            # scale 1, the same dock math as the focus check
-icon = max(16, min(H * 7 // 100, (min(740, W - 40) - 2 * 10 - 11 * 6) // 12))
-dock_x0, dock_y0 = (W - (12 * icon + 11 * 6 + 2 * 10)) // 2, H - icon - 2 * 10 - 24
+icon = max(16, min(H * 7 // 100, (min(740, W - 40) - 2 * 10 - 15 * 6) // 16))
+dock_x0, dock_y0 = (W - (16 * icon + 15 * 6 + 2 * 10)) // 2, H - icon - 2 * 10 - 24
 def slot_centre(slot): return dock_x0 + 10 + slot * (icon + 6) + icon // 2, dock_y0 + 10 + icon // 2
 CREAM, RED = (0xfa, 0xf8, 0xf4), (0xff, 0x5f, 0x57)
-CARD_W, CARD_H, PAD, TOP, CW, CH, COLS = 646, 430, 22, 20, 86, 78, 7   # 4.24.0: the five games made 27, seven across; 4.25.0 Chess made 28; 6.1.0 Movies 29, a fifth row; 12.0 Photos 30
-LP_SLOTS = [s_ for s_ in range(1, 31) if s_ != 18]   # slot 18 is the Finder, which is the Files tile (slot 1): the grid lists it once
-N = len(LP_SLOTS)   # 29
+CARD_W, CARD_H, PAD, TOP, CW, CH, COLS = 646, 430, 22, 20, 86, 78, 7   # 4.24.0: the five games made 27, seven across; 4.25.0 Chess made 28; 6.1.0 Movies 29, a fifth row; 12.0 Photos 30; 15.12.0 Coda
+LP_SLOTS = [s_ for s_ in range(1, 32) if s_ != 18]   # slot 18 is the Finder, which is the Files tile (slot 1): the grid lists it once
+N = len(LP_SLOTS)   # 30
 CALC = 16   # the Calculator is the 17th name (slot 17; 7.8.0 Settings joined the dock)
 GREYED = ["Trash"]
 
@@ -108,7 +108,7 @@ try:
         return True
 
     n0 = len(uart())
-    ok = click(*slot_centre(0), "launchpad open %d" % N)
+    ok = click(*slot_centre(1), "launchpad open %d" % N)
     if ok:
         a = shot(); box = card_box(a)
         if not box or (box[2], box[3]) != (CARD_W, CARD_H): fails.append(f"the Launchpad card is not {CARD_W}x{CARD_H} cream, got {box}")
@@ -169,18 +169,18 @@ try:
             elif region(base, *box) != region(shot(), *box): fails.append("Esc did not put the desktop back pixel for pixel under the card")
             else: print("  ok: Esc closes the card and the pixels under it are the desktop again")
             # edges: selection stops at the corners
-            if click(*slot_centre(0), "launchpad open"):
+            if click(*slot_centre(1), "launchpad open"):
                 key("left"); key("up"); k0 = re.findall(r"launchpad: (\d+) ", uart())[-1:]
                 for _ in range(8): key("down")
                 for _ in range(COLS): key("right")
                 k1 = re.findall(r"launchpad: (\d+) (\w+)\n", uart())[-1:]
-                if k0 != ["1"] or k1 != [(str(LP_SLOTS[-1]), "Photos")]: fails.append(f"selection did not stop at the edges: {k0} {k1}")
+                if k0 != ["1"] or k1 != [(str(LP_SLOTS[-1]), "Coda")]: fails.append(f"selection did not stop at the edges: {k0} {k1}")
                 else: print("  ok: the selection stops at the first and last cell")
                 if not click(30, 100, "launchpad close"): pass
                 elif region(base, *box) != region(shot(), *box): fails.append("a click outside the card did not put the desktop back")
                 else: print("  ok: a click outside the card closes it, desktop back pixel for pixel")
             # a click on the Calculator cell
-            if click(*slot_centre(0), "launchpad open"):
+            if click(*slot_centre(1), "launchpad open"):
                 cx, cy = cell(box, CALC)
                 nn = len(uart())
                 if click(cx + 43, cy + 30, "calc open"):
@@ -191,7 +191,7 @@ try:
                         print("  ok: a click on the Calculator cell closes the card and opens the Calculator")
                         click(reds[0][0], reds[0][1], "calc closed")
             # Enter on Calendar
-            if click(*slot_centre(0), "launchpad open"):
+            if click(*slot_centre(1), "launchpad open"):
                 nn = len(uart())
                 key("right"); key("right"); sel(3, "Calendar", "Right, Right")
                 key("ret")

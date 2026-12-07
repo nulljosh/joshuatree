@@ -44,6 +44,7 @@ Usage:
     python3 tools/gen/gen_icon_art.py --check    # fail if the header is stale
 """
 import os
+import re
 import struct
 import subprocess
 import sys
@@ -119,6 +120,13 @@ def from_png(name):
     import io
     from PIL import Image
     im = Image.open(os.path.join(SVG_DIR, name + ".png")).convert("RGBA").resize((SIZE, SIZE), Image.LANCZOS)
+    # 15.11.0: Pillow's zlib output differs between the Mac and CI's Ubuntu for the same pixels, so keep the
+    # bytes already in kernel/icon_art.h whenever they decode to exactly these pixels; only a real change re-encodes.
+    m = re.search(r"icon_art_%s\[\d+\] = \{(.*?)\};" % name, open(OUT).read() if os.path.exists(OUT) else "", re.S)
+    if m:
+        old = bytes(int(x) for x in re.findall(r"\d+", m.group(1)))
+        if Image.open(io.BytesIO(old)).convert("RGBA").tobytes() == im.tobytes():
+            return old
     b = io.BytesIO(); im.save(b, "PNG", optimize=True); return b.getvalue()
 
 

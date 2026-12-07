@@ -6,6 +6,11 @@
    in. No drawing here, that stays in kernel.c's gui_draw_dock* code. */
 
 #define GUI_ICON_COUNT 12
+/* 15.10.0: how many tiles the dock draws. The i386 and x86-64 docks draw their twelve; the Pi's draws sixteen (its
+   Makefile sets DOCK_TILES), each a slot of the Spotlight table (arch/arm64/crash.c dock_tiles). */
+#ifndef DOCK_TILES
+#define DOCK_TILES GUI_ICON_COUNT
+#endif
 
 /* v36 (0.36.0): the icon size is *derived* from how many icons there are,
    instead of a constant that silently overflows the screen. DOCK_BUDGET is

@@ -113,7 +113,7 @@ sudo cat jt/home/bob/NOTE.TXT    # another person's folder, as admin
 - **Music.** Plays `.WAV` and `.MP3` from `JT/` and `JT/MUSIC/`. Space plays and pauses. Left and Right seek. N and P skip. S shuffles, R repeats. Songs over 3 MB are refused.
 - **Blackcomb (the browser).** Tab picks the next link, Enter follows it. Ctrl+L or a letter starts a new address. Cmd+T opens a tab. The star saves a page as a bookmark. Type `mail:` in the address bar for your inbox. Pages have no JavaScript and no images in the text browser. HTTPS checks against Mozilla's root list. A site signed by anyone else fails on purpose.
 - **Photos.** Shows `.JPG` files in a `PHOTOS` folder. Enter opens one, then r, b and + edit it. Edits are kept. 0 undoes them.
-- **Games.** Chess (you play White), Solitaire, Paddle, Bricks, Depths (a first-person maze, find the pale door), Snake, Mines, Toroid, Hamurapi and Keyrate. Esc closes each one.
+- **Games.** Chess (you play White), Solitaire, Paddle, Bricks, Depths (a first-person maze, find the pale door), Snake, Mines, Toroid, Hamurapi, Keyrate and Coda (name the film from the line). Esc closes each one. In Paddle, Bricks and Depths hold a key to keep moving; in Paddle and Bricks you can also drag with the mouse.
 - **Settings.** Wallpaper, sound, dock size and magnify, Wi-Fi, Bluetooth, Language (twelve languages), Users, and a screen saver.
 - **Blackcomb tabs and Top Sites.** A second tab shows a tab strip. Type two letters of a page you visited to get it offered.
 
@@ -125,10 +125,28 @@ To use another service, put `JT/SAMANTHA.TXT` on the card. It has a `url=https:/
 
 A development card that also carries a relay token asks the Mac relay only when the service does not answer.
 
-- `sam QUESTION` returns the prompt at once. Her answer prints above it, with the time it took.
+- `sam QUESTION` returns the prompt at once. The prompt says `thinking...` until her answer prints above it.
 - `sam` alone opens a chat view. Enter sends. Esc or `/quit` goes back to the shell.
-- Hold Space (tap Space, then hold it the second time) to talk. Let go to send. This needs a USB microphone and the words service on the Mac.
+- Hold Space (tap Space, then hold it the second time) to talk. Let go to send. This needs a USB microphone.
 - `/status` shows the model, effort, the service and whether it answered, and the relay. `/clear` starts over. `/model auto`, `/model haiku`, `/model sonnet`, `/model opus` choose a model. `/effort low`, `/effort medium`, `/effort high` set effort.
+
+#### What to ask her
+
+Put `sam` in front of each. The Pi answers the first four rows itself (15.12.0) and sends nothing. The rest worked on the hosted Samantha on 2026-12-06.
+
+| Ask | What happens |
+|---|---|
+| `what's the weather`, `what's the weather tomorrow` | The Weather app's reading, for your city |
+| `what time is it`, `what day is it` | The Pi's own clock |
+| `open notes`, `open the calculator` | The app opens |
+| `what is 17% of 240` | The sum |
+| `why is the sky blue`, `who wrote Hamlet`, `how far away is the moon` | A short answer |
+| `convert 10 miles to km` | The conversion |
+| `blink the light`, `pi status` | The green light blinks, or the Pi's address, clock and Wi-Fi print |
+| `say good morning` | She says it out loud |
+| `tell me a joke` | A joke |
+
+Not yet, on the hosted service: the weather or the time in another city, writing code, reading a web page, listing files, making an app and follow-up questions. For stocks open the app. She has no timer: the Clock app has a countdown. `take a note` prints the note in the Terminal, it does not save it in Notes. Ask many questions in a row and the service answers 429: wait a minute.
 
 Samantha can act on the Pi. She does it with action lines at the end of an answer, inside `[[ ]]`, at most 80 characters:
 

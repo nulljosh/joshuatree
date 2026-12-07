@@ -16,8 +16,8 @@ ARCH = os.path.join(ROOT, "arch", "arm64")
 OUT = os.path.join(ROOT, "docs", "brand", "readme-desktop.png")
 W, H, R = 800, 600, 14
 SHOT_UTC = 1796143260   # 14.2.1: 9:41 AM in Vancouver (UTC-7 all year), 1 December 2026. The 13.27.8 shot read --:-- because it was taken before the network set the clock
-ICON = max(16, min(H * 7 // 100, (min(740, W - 40) - 2 * 10 - 11 * 6) // 12))
-DX0, DY0 = (W - (12 * ICON + 11 * 6 + 2 * 10)) // 2, H - ICON - 2 * 10 - 24
+ICON = max(16, min(H * 7 // 100, (min(740, W - 40) - 2 * 10 - 15 * 6) // 16))
+DX0, DY0 = (W - (16 * ICON + 15 * 6 + 2 * 10)) // 2, H - ICON - 2 * 10 - 24
 def slot(i): return DX0 + 10 + i * (ICON + 6) + ICON // 2, DY0 + 10 + ICON // 2
 READING = b"city Vancouver, BC\nhave 1\ntemp 14\ncode 2\nd 0 2 15 8\nd 1 0 16 9\nd 2 3 13 7\nd 3 61 12 7\nd 4 2 14 8\n"
 

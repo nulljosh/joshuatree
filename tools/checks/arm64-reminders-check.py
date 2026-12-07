@@ -4,7 +4,7 @@
 QEMU's Raspberry Pi 4B model with arm64-sd-check.py's clean FAT32 card (tools/checks/sdcard.py) in EMMC2, and the notes
 check's way in: made-up boot keyboard reports through xhci.c's hid_kbd, one key every 150 ms (`make -C arch/arm64
 reminderstest` builds remw and remr, the NOTES_SELFTEST=3 and 4 variants).
-  1. remw-kernel8.img: Right six times and Enter walk the dock to its sixth tile, Reminders (it used to log "not on ARM
+  1. remw-kernel8.img: Right seven times and Enter walk the dock to its seventh tile, Reminders (it used to log "not on ARM
      yet"); user/remindpi.c starts at EL0 in its own window. "buy milk" Enter and "call mom" Enter add two items, Up Up
      selects the first and Space ticks it, which sinks it under the other. The card holds JT/REMINDER.TXT, i386's line
      format, exactly "0 call mom\n1 buy milk\n"; the screen has the accent (#0062cc) done circle.
@@ -125,8 +125,8 @@ try:
         out1 = b.uart()
     finally:
         b.close()
-    check("the dock's sixth tile opens Reminders from the keyboard (Right six times, Enter) and the kernel starts the app at EL0 in its own window, not the Console",
-          up and out1.count("key 106 down\n") == 6 and in_order(out1, ["usb key 0x28\n", "M3c load reminders: ", "M3c app reminders starts\n", "M3c window reminders ", "reminders: ring-3 window "]) and "Reminders: not on ARM yet" not in out1, out1[-800:])
+    check("the dock's seventh tile opens Reminders from the keyboard (Right seven times, Enter) and the kernel starts the app at EL0 in its own window, not the Console",
+          up and out1.count("key 106 down\n") == 7 and in_order(out1, ["usb key 0x28\n", "M3c load reminders: ", "M3c app reminders starts\n", "M3c window reminders ", "reminders: ring-3 window "]) and "Reminders: not on ARM yet" not in out1, out1[-800:])
     check("no card yet: Reminders loads an empty list", "reminders: loaded 0\n" in out1 and "reminders: no card" not in out1, out1[-600:])
     check("two adds, one tick: counts 1, 2, then done 1 (the first item, sunk under the second)",
           in_order(out1, ["reminders: count 1\n", "reminders: count 2\n", "reminders: sel 1\n", "reminders: sel 0\n", "reminders: done 1\n", "notestest: done"]) and done, out1[-900:])

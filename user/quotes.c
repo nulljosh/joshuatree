@@ -30,29 +30,15 @@
 
 typedef struct { const char *line; const char *film; } QsQuote;
 static const QsQuote QS_DECK[] = {
-    {"I'm going to make him an offer he can't refuse.", "The Godfather"},
-    {"May the Force be with you.", "Star Wars"},
-    {"You talking to me?", "Taxi Driver"},
-    {"Here's looking at you, kid.", "Casablanca"},
-    {"I'll be back.", "The Terminator"},
-    {"You can't handle the truth!", "A Few Good Men"},
-    {"Why so serious?", "The Dark Knight"},
-    {"Life is like a box of chocolates.", "Forrest Gump"},
-    {"I see dead people.", "The Sixth Sense"},
-    {"Houston, we have a problem.", "Apollo 13"},
-    {"There's no place like home.", "The Wizard of Oz"},
-    {"To infinity and beyond!", "Toy Story"},
-    {"Roads? Where we're going we don't need roads.", "Back to the Future"},
-    {"Sell me this pen.", "The Wolf of Wall Street"},
-    {"The first rule of Fight Club is: you do not talk about Fight Club.", "Fight Club"},
-    {"Just keep swimming.", "Finding Nemo"},
+#include "quotes_deck.h"   /* 15.12.0: 107 lines from Coda, tools/gen/gen_quotes_deck.py */
 };
 #define QS_COUNT ((int)(sizeof(QS_DECK) / sizeof(QS_DECK[0])))
 
 static struct jt_window_info win JT_DATA = {0, 0, 0, 0};
 static int qs_round JT_DATA = 0, qs_streak JT_DATA = 0, qs_best JT_DATA = 0, qs_pick JT_DATA = -1;
 
-static int qs_cur(void){ return (qs_round * 7) % QS_COUNT; } /* 7 is coprime with 16, so every line comes up once per lap */
+static int qs_seed JT_DATA = 0;   /* 15.12.0: where this game starts in the deck, from the clock */
+static int qs_cur(void){ return (qs_seed + qs_round * 7) % QS_COUNT; } /* 7 is coprime with 107, so every line comes up once per lap */
 /* Option slot -> deck index. The right answer sits in slot (round % 4);
    the other three are the next deck rows that are not the answer. */
 static int qs_option(int slot){
@@ -160,6 +146,7 @@ void _start(int argc, char **argv) {
         jt_write(1, line, (unsigned)l);
     }
 
+    { struct jt_tasks t = {0, 0, 0, 0, 0}; jt_tasks(&t, 0); qs_seed = (int)(t.ticks % (unsigned)QS_COUNT); }
     qs_round = 0; qs_streak = 0; qs_best = 0; qs_pick = -1;
     qs_draw();
 

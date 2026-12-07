@@ -94,7 +94,7 @@ static void login_paint(void) {
     lg_field(fx, cy + 114, fw, 30, f == 0);
     lg_field(fx, cy + 154, fw, 30, f == 1);
     const char *n = login_name();
-    if (n[0]) gui_text(n, fx + 9, cy + 114 + 7, LG_INK); else gui_text("Name", fx + 9, cy + 114 + 7, LG_HINT);
+    if (n[0]) gui_text(n, fx + 9, cy + 114 + 7, LG_INK); else gui_text(su ? "Name, in lowercase" : "Name", fx + 9, cy + 114 + 7, LG_HINT);   /* 15.11.2: capitals are typed as lowercase, so setup says so */
     unsigned pl = login_pass_len(), cl = login_conf_len();
     char stars[ACC_PASS_MAX + 1];
     if (pl) { lg_stars(stars, pl); gui_text(stars, fx + 9, cy + 154 + 8, LG_INK); }

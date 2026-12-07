@@ -43,8 +43,8 @@ def check(name, ok, detail=""):
 
 # The desktop at 800x600 (scale 1), the same math as kernel/dock_geom.c and fb_init.
 W, H = 800, 600
-icon = max(16, min(H * 7 // 100, (min(740, W - 40) - 2 * 10 - 11 * 6) // 12))
-dock_x0, dock_y0 = (W - (12 * icon + 11 * 6 + 2 * 10)) // 2, H - icon - 2 * 10 - 24
+icon = max(16, min(H * 7 // 100, (min(740, W - 40) - 2 * 10 - 15 * 6) // 16))
+dock_x0, dock_y0 = (W - (16 * icon + 15 * 6 + 2 * 10)) // 2, H - icon - 2 * 10 - 24
 def slot_centre(slot): return dock_x0 + 10 + slot * (icon + 6) + icon // 2, dock_y0 + 10 + icon // 2
 con = ((W - 500) // 2, 100, 500, 350)   # the Console's frame
 BG, ACCENT, RULE, SEL = (0xfa, 0xf8, 0xf6), (0xa0, 0x55, 0x3f), (0xdd, 0xd9, 0xd3), (0xed, 0xe6, 0xdc)   # calendar.c's colours
@@ -137,7 +137,7 @@ try:
     base = shot()
     # ---- Calendar from the dock ----
     n0 = len(uart())
-    if not click(*slot_centre(3), "M3c window calendar first frame"): raise SystemExit
+    if not click(*slot_centre(5), "M3c window calendar first frame"): raise SystemExit
     out = uart()[n0:]
     # 8.6.0: a slice may end between a call and the app's next line, and the desktop's own lines land in between
     check("the Calendar tile starts user/calendar.c under the scheduler and its window opens at EL0",
@@ -152,8 +152,8 @@ try:
     a = shot()
     check("the window wears the Calculator's frame: its red dot, and the content inside the screen", px(a, fx + 19, fy + 16) == RED and fx + fw <= W and fy + fh <= dock_y0, (fx, fy, fw, fh))
     title, tx, tw = ink_mask(a, fx + 80, fy + 4, fw - 100, 22)
-    lx = slot_centre(3)[0]
-    grow = re.findall(r"dock magnify 3 size (\d+) of (\d+)", uart())   # 6.3.0: the tile under the pointer is magnified, its label rides above it
+    lx = slot_centre(5)[0]
+    grow = re.findall(r"dock magnify 5 size (\d+) of (\d+)", uart())   # 6.3.0: the tile under the pointer is magnified, its label rides above it
     up = int(grow[-1][0]) - int(grow[-1][1]) if grow else 0
     label, _, lw = ink_mask(a, lx - 38, dock_y0 - 22 - (up - 8 if up else 0), 76, 19)   # the dock's hover label, "Calendar", the pointer is on its tile (raised by the growth)
     same = len(title ^ label) <= max(4, len(label) // 20)
