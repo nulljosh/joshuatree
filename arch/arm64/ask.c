@@ -1265,34 +1265,7 @@ void ask_claude(const char *q, unsigned n) {   /* cmd.c: `llm PROMPT` */
     if (n > 4 && q[0] == 'l' && q[1] == 'l' && q[2] == 'm' && q[3] == ' ') local(q + 4, n - 4);
 }
 int ask_busy(void) { return sam_state != 0; }   /* cmd.c: `sam` is waiting on the relay, so the network and the heap are taken */
-/* Plain arithmetic is answered on the Pi at once and never sent: digits, spaces, . + - * / ^ and parentheses, with an
-   optional "what is" in front, quotes around it and a ? or = behind. The evaluator is the Calculator's (calc.c), so there
-   is one parser. A sum it cannot do (1/0, an unbalanced bracket) goes to the relay like any question. */
-static int has_word(const char *q, unsigned n, const char *w) { unsigned i = 0; for (; w[i]; i++) if (i >= n || q[i] != w[i]) return 0; return 1; }
-static int local_math(const char *q, unsigned n) {
-    static const char *const lead[] = {"what is ", "what's ", "whats ", "calculate ", "calc "};
-    char e[ASK_MAX + 1]; unsigned m = 0, digit = 0, op = 0;
-    while (n && (q[0] == ' ' || q[0] == '"' || q[0] == '\'')) { q++; n--; }
-    while (n && (q[n - 1] == ' ' || q[n - 1] == '"' || q[n - 1] == '\'' || q[n - 1] == '?' || q[n - 1] == '=')) n--;
-    for (unsigned k = 0; k < sizeof lead / sizeof *lead; k++) {
-        unsigned w = 0; while (lead[k][w]) w++;
-        if (has_word(q, n, lead[k])) { q += w; n -= w; break; }
-    }
-    for (unsigned i = 0; i < n; i++) {
-        char c = q[i];
-        if (has_word(q + i, n - i, "% of ")) { for (const char *p = "/100*"; *p; p++) e[m++] = *p; op = 1; i += 4; continue; }   /* 15.12.0: 17% of 240 */
-        if (c >= '0' && c <= '9') digit = 1;
-        else if (c == '+' || c == '-' || c == '*' || c == '/' || c == '^') op = 1;
-        else if (c != ' ' && c != '.' && c != '(' && c != ')') return 0;
-        e[m++] = c;
-    }
-    if (!digit || !op) return 0;
-    e[m] = 0;
-    char out[32];
-    if (calc_eval_str(e, 0, out)) return 0;
-    kputs("sam: "); kputs(out); kputs("\n");
-    return 1;
-}
+#include "samlocal.h"   /* 15.12.0: sums, the weather, the time, the date and "open X", answered here */
 /* ---- The chat view. Lines are kept as plain text, already wrapped; the window shows the newest ones above the input row. */
 #define TUI_LINES 160
 #define TUI_W 64
@@ -1582,7 +1555,7 @@ static void hear_post(const short *pcm, unsigned got, char *raw) {   /* the samp
 #endif
     for (int i = 0; i < 64; i++) token[i] = 0;
     if (n < 0 || status != 200) { kputs("hear: no words ("); kdec((unsigned)status); kputs(")\n"); return; }
-words:
+words:;
     unsigned len = 0;
     while (len < (unsigned)n && len < ASK_MAX && raw[len] >= 32 && raw[len] < 127) len++;
     while (len && raw[len - 1] == ' ') len--;
@@ -1782,7 +1755,6 @@ static void ask_relay_steps(const char *q, unsigned n) {   /* the whole exchange
     }
 }
 
-#include "samlocal.h"   /* 15.12.0: weather, time, date and "open X", answered here */
 static void ask_relay(const char *q, unsigned n) {   /* one question, then the line that says where the time went */
     if (local_answer(q, n)) return;
     t_find = t_tls = t_wait = timed = 0; t_mark = ticks();

@@ -1,9 +1,37 @@
 /* samlocal.h, 15.12.0: what the Pi knows itself is never sent to the service. Included by ask.c, run from the main loop.
  *
- * The weather, the time, the date and "open X". A question counts only when every word of it is in the list below, so
+ * Sums, the weather, the time, the date and "open X". A question counts only when every word of it is in the list below, so
  * "what's the weather in Paris" or "what time is it in Tokyo" still goes to the service. The weather is the reading the
  * Weather app uses (feeds.c), fetched if it is over ten minutes old.
  */
+/* Plain arithmetic is answered on the Pi at once and never sent: digits, spaces, . + - * / ^ and parentheses, with an
+   optional "what is" in front, quotes around it and a ? or = behind. The evaluator is the Calculator's (calc.c), so there
+   is one parser. A sum it cannot do (1/0, an unbalanced bracket) goes to the relay like any question. */
+static int has_word(const char *q, unsigned n, const char *w) { unsigned i = 0; for (; w[i]; i++) if (i >= n || q[i] != w[i]) return 0; return 1; }
+static int local_math(const char *q, unsigned n) {
+    static const char *const lead[] = {"what is ", "what's ", "whats ", "calculate ", "calc "};
+    char e[ASK_MAX + 1]; unsigned m = 0, digit = 0, op = 0;
+    while (n && (q[0] == ' ' || q[0] == '"' || q[0] == '\'')) { q++; n--; }
+    while (n && (q[n - 1] == ' ' || q[n - 1] == '"' || q[n - 1] == '\'' || q[n - 1] == '?' || q[n - 1] == '=')) n--;
+    for (unsigned k = 0; k < sizeof lead / sizeof *lead; k++) {
+        unsigned w = 0; while (lead[k][w]) w++;
+        if (has_word(q, n, lead[k])) { q += w; n -= w; break; }
+    }
+    for (unsigned i = 0; i < n; i++) {
+        char c = q[i];
+        if (has_word(q + i, n - i, "% of ")) { for (const char *p = "/100*"; *p; p++) e[m++] = *p; op = 1; i += 4; continue; }   /* 15.12.0: 17% of 240 */
+        if (c >= '0' && c <= '9') digit = 1;
+        else if (c == '+' || c == '-' || c == '*' || c == '/' || c == '^') op = 1;
+        else if (c != ' ' && c != '.' && c != '(' && c != ')') return 0;
+        e[m++] = c;
+    }
+    if (!digit || !op) return 0;
+    e[m] = 0;
+    char out[32];
+    if (calc_eval_str(e, 0, out)) return 0;
+    kputs("sam: "); kputs(out); kputs("\n");
+    return 1;
+}
 int feeds_read(const char *leaf, char *buf, unsigned cap); void feeds_weather(void);   /* feeds.c */
 void clock_local(unsigned long utc, unsigned *hh, unsigned *mm, unsigned *mon, unsigned *day);   /* desk.c */
 unsigned long cal_utc(void); unsigned long cal_local(void);   /* crash.c and main.c: the Calendar's clock, 0 until the network set it */

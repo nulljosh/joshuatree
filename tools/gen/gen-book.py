@@ -146,7 +146,7 @@ def render(text, chapter_id, label=None, plain="shell", figs=None):
                 out.append(f'<pre class="shell"><code>{html.escape(body, quote=False)}</code></pre>')
             i = j + 1
             continue
-        m = re.match(r"^(#{1,3}) (.*)", line)
+        m = re.match(r"^(#{1,4}) (.*)", line)
         f = re.match(r"^!\[([^\]]*)\]\(([^)]+)\)$", line)
         if m:
             flush()
