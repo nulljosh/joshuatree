@@ -287,8 +287,8 @@ void usb_poll(void);
    Notes stays open for the check's screendump. */
 void hid_kbd(const unsigned char *r, unsigned len, unsigned char *p);
 static void notes_tick(void) {
-    static const char *const script = NOTES_SELFTEST == 1 ? ">>>>>\n|nhello from the pi\033" : NOTES_SELFTEST == 2 ? ">>>>>\n|\n"
-        : NOTES_SELFTEST == 3 ? ">>>>>>\n|buy milk\ncall mom\n^^ " : NOTES_SELFTEST == 5 ? ">>>>>\n|nautosaved with no clock!@" : ">>>>>>\n|";   /* 3, 4: Reminders (arm64-reminders-check.py): the sixth tile, two adds, Up Up, Space on the first; then just open it; 5: Notes with no clock set, a line typed and left, '!' waits four seconds, '@' clicks the red dot (arm64-notes-check.py) */
+    static const char *const script = NOTES_SELFTEST == 1 ? ">>>>>>>>\n|nhello from the pi\033" : NOTES_SELFTEST == 2 ? ">>>>>>>>\n|\n"
+        : NOTES_SELFTEST == 3 ? ">>>>>>>\n|buy milk\ncall mom\n^^ " : NOTES_SELFTEST == 5 ? ">>>>>>>>\n|nautosaved with no clock!@" : ">>>>>>>\n|";   /* 3, 4: Reminders (arm64-reminders-check.py): the seventh tile, two adds, Up Up, Space on the first; then just open it; 5: Notes with no clock set, a line typed and left, '!' waits four seconds, '@' clicks the red dot (arm64-notes-check.py) */
     static unsigned at; static unsigned long next; static unsigned char last[8]; static int done;
     unsigned long now = cnt_now();
     if (!next) next = now + cnt_hz();   /* a second after the loop starts: the desktop has settled */
@@ -530,7 +530,7 @@ void main(void) {
           /* 7.6.0: magnifying the dock takes nothing from the heap (its buffers are kept from the desktop's first paint),
              so a heap mark held around it can never free them */
           unsigned long h0 = heap_mark(); int s = (int)window_scale();
-          mouse_x = (unsigned)((gui_slot_x(5) + DOCK_ICON / 2) * s); mouse_y = (unsigned)((gui_dock_y0() + DOCK_PAD + DOCK_ICON / 2) * s);
+          mouse_x = (unsigned)((gui_slot_x(6) + DOCK_ICON / 2) * s); mouse_y = (unsigned)((gui_dock_y0() + DOCK_PAD + DOCK_ICON / 2) * s);
           pointer_moved();
           con_quiet = 1; uart_puts("ptrburst: dock magnify took "); uart_dec((unsigned)(heap_mark() - h0)); uart_puts(" heap bytes\n");
           /* 13.23.1: a held window gives the apps no slices: app_tick skips once with drag_on set, never with it clear */

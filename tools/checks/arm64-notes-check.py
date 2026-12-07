@@ -4,7 +4,7 @@
 QEMU's Raspberry Pi 4B model with arm64-sd-check.py's clean FAT32 card (tools/checks/sdcard.py) in EMMC2. QEMU's raspi4b
 has no USB, so the two test builds (`make -C arch/arm64 notestest`) feed made-up boot keyboard reports through xhci.c's
 hid_kbd, the parser a real keyboard's reports go through, one key every 150 ms from the desktop's loop:
-  1. notesw-kernel8.img: Right five times and Enter walk the dock to its fifth tile, Notes. The kernel makes JT/NOTES/NOTES
+  1. notesw-kernel8.img: Right eight times and Enter walk the dock to its eighth tile, Notes. The kernel makes JT/NOTES/NOTES
      (the default folder, as i386 does) and starts the unchanged user/notes.c at EL0; its window opens with an empty list
      ("notes: folders=01 notes=00", a screendump with no ink in the notes column). Then n (a new note), "hello from the
      pi" and Esc: Notes saves through open, write and close ("notes: saved=17") and lists the note by its first line.
@@ -189,8 +189,8 @@ try:
         out1 = b.uart()
     finally:
         b.close()
-    check("the dock's fifth tile opens Notes from the keyboard (Right five times, Enter) and the kernel starts user/notes.c at EL0 in its own window",
-          up and out1.count("key 106 down\n") == 5 and in_order(out1, ["usb key 0x28\n", "M3c load notes: ", "M3c app notes starts\n", "M3c window notes 560x"]), out1[-800:])
+    check("the dock's eighth tile opens Notes from the keyboard (Right eight times, Enter) and the kernel starts user/notes.c at EL0 in its own window",
+          up and out1.count("key 106 down\n") == 8 and in_order(out1, ["usb key 0x28\n", "M3c load notes: ", "M3c app notes starts\n", "M3c window notes 560x"]), out1[-800:])
     check("Notes finds JT/NOTES with its default folder and no notes yet", "notes: ring-3 window\nnotes: folders=01 notes=00\n" in out1, out1[-600:])
     wb = window(out1)
     want = ["notestest: notes is up", "notes: new=N0000001.TXT", "notes: edit=N0000001.TXT", "M3c event key 259 to notes", "notes: saved=17", "notestest: done"]

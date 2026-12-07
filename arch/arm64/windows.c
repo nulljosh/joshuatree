@@ -276,7 +276,7 @@ void pointer_click(void) {   /* the left button went down */
         if (on_close_dot(lx, ly, win_lx, win_ly)) browser_close();
         else if (on_win) browser_click(lx, ly);
     } else if (slot >= 0) {
-        dock_activate(slot);   /* it unmagnifies first, so what opens saves the plain dock */
+        dock_activate(dock_tiles[slot]);   /* it unmagnifies first, so what opens saves the plain dock; 15.11.0: the tile's slot */
         if (dock_mag_zone(lx, ly)) dock_magnify_now(lx, slot);   /* the pointer is still on the tile: magnified again at once, as on a Mac */
     }
     else if (on_app && app_front) {   /* the front window takes the click: an app's red dot ends it, its content gets the click */
@@ -299,7 +299,7 @@ void pointer_click(void) {   /* the left button went down */
     else if (on_win && con_live) pane_open(cp);
 }
 const char *dock_app_name(int slot) {   /* the EL0 app a slot starts, by its user_apps name; 0 for the kernel-drawn ones */
-    return slot == SPOT_MUSIC ? "Music" : slot == SPOT_BOOKS ? "Books" : slot == SPOT_FINDER || slot == 1 ? "Finder" : slot >= SPOT_GAME0 ? game_names[slot - SPOT_GAME0] : dock_names[slot];
+    return slot == SPOT_MUSIC ? "Music" : slot == SPOT_BOOKS ? "Books" : slot == SPOT_FINDER || slot == 1 ? "Finder" : slot >= SPOT_GAME0 ? game_names[slot - SPOT_GAME0] : slot >= GUI_ICON_COUNT ? spot_name(slot) : dock_names[slot];
 }
 int limits_app_ok(const char *app);   /* limits.c (12.0) */
 int limits_cleared;   /* 12.0: set while an app the limits already allowed is starting, so app_go and pane_open do not ask again */

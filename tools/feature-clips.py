@@ -4,7 +4,7 @@ mouse behind a hub, the same machine arm64-spaces-check.py drives), a short scri
 at about 10 fps into landing/clips/feature-<name>.mp4, muted, 800x600, with its first frame as feature-<name>.jpg.
 
 Clips: spaces (Ctrl+Left/Right between desktops), mission (Ctrl+Up), spotlight (Cmd+Space, type, Enter), launchpad
-(the dock's first tile).
+(the Apps tile, second in macOS's order since 15.11.0).
 
 Features that need a fake relay, radio or signed release are filmed through their own check instead (tools/film/), then cut:
 
@@ -19,11 +19,11 @@ from sdcard import build_card
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 ARCH = os.path.join(ROOT, "arch", "arm64")
 W, H = 800, 600
-ICON = max(16, min(H * 7 // 100, (min(740, W - 40) - 2 * 10 - 11 * 6) // 12))
-DOCK_X0, DOCK_Y0 = (W - (12 * ICON + 11 * 6 + 2 * 10)) // 2, H - ICON - 2 * 10 - 24
+ICON = max(16, min(H * 7 // 100, (min(740, W - 40) - 2 * 10 - 15 * 6) // 16))
+DOCK_X0, DOCK_Y0 = (W - (16 * ICON + 15 * 6 + 2 * 10)) // 2, H - ICON - 2 * 10 - 24
 def slot(i): return DOCK_X0 + 10 + i * (ICON + 6) + ICON // 2, DOCK_Y0 + 10 + ICON // 2
 PARK = (W - 40, 60)
-REMIND, NOTES = 5, 4   # dock slots, as arm64-spaces-check.py has them
+REMIND, NOTES = 6, 7   # dock tiles in macOS's order (15.11.0), as arm64-spaces-check.py has them
 
 
 def film(name):
@@ -100,7 +100,7 @@ def film(name):
             keys("meta_l", "spc", wait=0.8); type_text("term"); time.sleep(0.8); keys("ret", wait=1.5)
             type_text("cores"); keys("ret", wait=1.5); type_text("mem"); keys("ret", wait=1.5)
         elif name == "launchpad":
-            move_to(*slot(0)); time.sleep(0.3); click(); move_to(*PARK); time.sleep(1.5)
+            move_to(*slot(1)); time.sleep(0.3); click(); move_to(*PARK); time.sleep(1.5)
             for k in ("right", "right", "down", "right"): keys(k, wait=0.5)
             time.sleep(0.8); keys("esc", wait=1.0)
         time.sleep(1.0)

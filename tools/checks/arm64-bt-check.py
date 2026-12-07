@@ -423,8 +423,8 @@ class Boot:
 # It was Stocks (slot 9) until 3.9.0 ported Stocks to EL0 (arm64-stocks-check.py); at 800x600 each half-move onto slot 10 is 120 px, inside a report's signed byte.
 def slot_centre(w, h, slot):
     s = 2 if h >= 1080 else 1; lw, lh = w // s, h // s
-    icon = max(16, min(lh * 7 // 100, (min(740, lw - 40) - 2 * 10 - 11 * 6) // 12))
-    dock_w = 12 * icon + 11 * 6 + 2 * 10; x0 = (lw - dock_w) // 2; y0 = lh - icon - 2 * 10 - 24
+    icon = max(16, min(lh * 7 // 100, (min(740, lw - 40) - 2 * 10 - 15 * 6) // 16))
+    dock_w = 16 * icon + 15 * 6 + 2 * 10; x0 = (lw - dock_w) // 2; y0 = lh - icon - 2 * 10 - 24
     return (x0 + 10 + slot * (icon + 6) + icon // 2) * s, (y0 + 10 + icon // 2) * s
 
 fails = []
@@ -491,7 +491,7 @@ try:
         check("ramfb gives the desktop a screen", bool(size), size)
         W, Hh = size or (800, 600)
         x0, y0 = W // 2, Hh // 2
-        tx, ty = slot_centre(W, Hh, 11)
+        tx, ty = slot_centre(W, Hh, 15)
         dx, dy = tx - x0, ty - y0
         fx, fy = dx // 3, dy // 3   # 7.8.0: the Trash moved to slot 11, 264 px away: three moves, each inside a report's signed byte
         first = (x0 + fx, y0 + fy)
@@ -534,7 +534,7 @@ try:
         check("first report: the pointer moves by its deltas", b.wait_for("mouse %d,%d\n" % first, 15), b.uart()[-400:])
         check("second report: and again", b.wait_for("mouse %d,%d\n" % mid, 10), b.uart()[-400:])
         check("third report (with a wheel byte): onto the Trash tile", b.wait_for("mouse %d,%d\n" % (tx, ty), 10), b.uart()[-400:])
-        check("the hover label follows it", b.wait_for("M1d hover 11 Trash", 10), b.uart()[-400:])
+        check("the hover label follows it", b.wait_for("M1d hover 15 Trash", 10), b.uart()[-400:])
         check("fourth report: the left button goes down", b.wait_for("key 272 down", 10), b.uart()[-400:])
         check("the click lands on the dock: Trash opens the Console", b.wait_for("dock Trash: not on ARM yet", 10), b.uart()[-400:])
         check("fifth report: the button comes up", b.wait_for("key 272 up", 10), b.uart()[-400:])

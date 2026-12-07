@@ -314,11 +314,11 @@ try:
     check("Up, Up, Up, Up: Date and Time, Dock, Sound, Display", S.press("up", "settings section 4 Date and Time\n") and S.press("up", "settings section 3 Dock\n") and S.press("up", "settings section 2 Sound\n") and S.press("up", "settings section 1 Display\n"))
     # ---- wallpaper ----
     check("Right in Display: wallpaper 1, Terracotta (Grey is first and the default)", S.press("right", "settings wall 1 Terracotta\n"))
-    t_ = S.settle(lambda i: all(px(i, x, y) == TERRA for x, y in [(30, 300), (770, 300), (60, 560), (100, 90)]))
-    check("Terracotta everywhere the wallpaper shows", all(px(t_, x, y) == TERRA for x, y in [(30, 300), (770, 300), (60, 560), (100, 90)]), [px(t_, x, y) for x, y in [(30, 300), (770, 300), (60, 560), (100, 90)]])
+    t_ = S.settle(lambda i: all(px(i, x, y) == TERRA for x, y in [(30, 300), (770, 300), (8, 560), (100, 90)]))
+    check("Terracotta everywhere the wallpaper shows", all(px(t_, x, y) == TERRA for x, y in [(30, 300), (770, 300), (8, 560), (100, 90)]), [px(t_, x, y) for x, y in [(30, 300), (770, 300), (8, 560), (100, 90)]])
     check("Right again: wallpaper 2, Clay", S.press("right", "settings wall 2 Clay\n"))
     check("... and it is saved", S.wait_for("settings saved\n", 6))
-    spots = [(30, 300), (770, 300), (60, 560), (100, 90)]
+    spots = [(30, 300), (770, 300), (8, 560), (100, 90)]
     c = S.settle(lambda i: all(px(i, x, y) == CLAY for x, y in spots) and px(i, SX + 19, SY + 16) == RED)
     check("the whole desktop is Clay: wallpaper at four places", all(px(c, x, y) == CLAY for x, y in spots), [px(c, x, y) for x, y in spots])
     check("the menu bar was blended again over the new colour (half Clay, half white)", px(c, 300, 8) == bar(CLAY), (px(c, 300, 8), bar(CLAY)))
@@ -391,9 +391,9 @@ try:
         os.makedirs(os.path.dirname(keep), exist_ok=True); png(shot, keep); print("  (screenshot kept at %s)" % keep)
     S.press("esc", "settings closed\n")
     # 7.8.0: Settings has its own dock tile, just before the Trash (Joshua, board test)
-    icon = max(16, min(H * 7 // 100, (min(740, W - 40) - 2 * 10 - 11 * 6) // 12))
-    dx0, dy0 = (W - (12 * icon + 11 * 6 + 2 * 10)) // 2, H - icon - 2 * 10 - 24
-    check("7.8.0: the Settings tile in the dock opens Settings", S.click(dx0 + 10 + 10 * (icon + 6) + icon // 2, dy0 + 10 + icon // 2, "settings open\n"), S.uart()[-300:])
+    icon = max(16, min(H * 7 // 100, (min(740, W - 40) - 2 * 10 - 15 * 6) // 16))
+    dx0, dy0 = (W - (16 * icon + 15 * 6 + 2 * 10)) // 2, H - icon - 2 * 10 - 24
+    check("7.8.0: the Settings tile in the dock opens Settings", S.click(dx0 + 10 + 14 * (icon + 6) + icon // 2, dy0 + 10 + icon // 2, "settings open\n"), S.uart()[-300:])
     S.press("esc", "settings closed\n")
     check("no fault, no crash", "KERNEL CRASH" not in S.uart() and "M1c fb FAIL" not in S.uart() and "oom" not in S.uart(), S.uart()[-300:])
 except SystemExit:
@@ -415,13 +415,13 @@ try:
     g = S.shot()
     check("and the desktop is Clay without opening anything (the card was read after the desktop was drawn, which repainted it)", px(g, 30, 300) == CLAY and px(g, 400, 8) == bar(CLAY, 176), (px(g, 30, 300), px(g, 400, 8)))
     check("the Console is whole after the repaint (its white well)", px(g, WX + 200, WY + 200) == (255, 255, 255), px(g, WX + 200, WY + 200))
-    # 7.4.0: Small, loaded from the card, grows the tile under the pointer to 1.3 times, not 1.6 (dock 8: 48 px tiles from x 79, y 508; slot 5 is centred at x 373)
+    # 7.4.0: Small, loaded from the card, grows the tile under the pointer to 1.3 times, not 1.6 (x 373 is on a tile at dock 8 with twelve tiles or sixteen; 15.11.0's sixteen shrink to fit, 39 px; (8, 560) is wallpaper left of the wider tray)
     n = len(S.uart())
     S.cmd("input-send-event", events=[{"type": "abs", "data": {"axis": "x", "value": int(373.5 * 32768 / W)}}, {"type": "abs", "data": {"axis": "y", "value": int(542.5 * 32768 / H)}}])
-    S.wait_for("dock magnify 5 size", 4, n); time.sleep(0.4)
+    S.wait_for("dock magnify ", 4, n); time.sleep(0.4)
     S.cmd("input-send-event", events=[{"type": "abs", "data": {"axis": "x", "value": int(374.5 * 32768 / W)}}, {"type": "abs", "data": {"axis": "y", "value": int(542.5 * 32768 / H)}}]); time.sleep(0.4)   # a nudge: the grown-in frame logs
-    sizes = [int(x) for x in re.findall(r"dock magnify 5 size (\d+) of 48", S.uart()[n:])]
-    check("a small magnify: the hovered tile grows past 48 but stays at 1.3 times", bool(sizes) and 48 < sizes[-1] <= 48 * 13 // 10, (sizes, S.uart()[n:][-300:]))
+    sizes = [(int(a), int(b)) for a, b in re.findall(r"dock magnify \d+ size (\d+) of (\d+)", S.uart()[n:])]   # 15.11.0: sixteen tiles fit by shrinking, so the base is read, not assumed
+    check("a small magnify: the hovered tile grows past its size but stays at 1.3 times", bool(sizes) and sizes[-1][1] < sizes[-1][0] <= sizes[-1][1] * 13 // 10, (sizes, S.uart()[n:][-300:]))
 except SystemExit:
     pass
 finally:

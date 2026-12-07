@@ -33,8 +33,8 @@ def check(name, ok, detail=""):
     if not ok: fails.append(name)
 
 W, H = 800, 600
-icon = max(16, min(H * 7 // 100, (min(740, W - 40) - 2 * 10 - 11 * 6) // 12))
-dock_x0, dock_y0 = (W - (12 * icon + 11 * 6 + 2 * 10)) // 2, H - icon - 2 * 10 - 24
+icon = max(16, min(H * 7 // 100, (min(740, W - 40) - 2 * 10 - 15 * 6) // 16))
+dock_x0, dock_y0 = (W - (16 * icon + 15 * 6 + 2 * 10)) // 2, H - icon - 2 * 10 - 24
 def slot_centre(slot): return dock_x0 + 10 + slot * (icon + 6) + icon // 2, dock_y0 + 10 + icon // 2
 MB = 26 * H // 540                       # the menu bar, sg(26)
 MARK = (12 * H // 540, MB // 2)          # the mark's centre
@@ -207,7 +207,7 @@ try:
     check("Enter on the prompt reaches power_apply (virt has no watchdog)", ok and ok2, uart()[-300:])
 
     # Log Out closes every window
-    click(*slot_centre(6)); wait_for("terminal open", 4)
+    click(*slot_centre(13)); wait_for("terminal open", 4)
     keys("f1"); wait_for("spotlight open", 4); keys("c", "a", "l", "c", "ret"); wait_for("calc open", 4)   # 4.1.2: the Apps tile is the Launchpad, the Calculator comes from Spotlight
     e = shot()
     check("a Terminal and a Calculator are on screen first", px(e, wx + 19, wy + 16) == (0xd9, 0xd3, 0xcb), px(e, wx + 19, wy + 16))   # 6.6.0: the Terminal is behind the Calculator, so its dots are grey

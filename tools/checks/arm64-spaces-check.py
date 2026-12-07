@@ -29,8 +29,8 @@ def check(name, ok, detail=""):
     if not ok: fails.append(name)
 
 W, H = 800, 600
-icon = max(16, min(H * 7 // 100, (min(740, W - 40) - 2 * 10 - 11 * 6) // 12))
-dock_x0, dock_y0 = (W - (12 * icon + 11 * 6 + 2 * 10)) // 2, H - icon - 2 * 10 - 24
+icon = max(16, min(H * 7 // 100, (min(740, W - 40) - 2 * 10 - 15 * 6) // 16))
+dock_x0, dock_y0 = (W - (16 * icon + 15 * 6 + 2 * 10)) // 2, H - icon - 2 * 10 - 24
 def slot_centre(slot): return dock_x0 + 10 + slot * (icon + 6) + icon // 2, dock_y0 + 10 + icon // 2
 Y_TOP, Y_BOT = 30, dock_y0 - 50   # below the menu bar (its clock ticks), above the dock and the magnify room
 PARK = (W - 40, 60)
@@ -86,7 +86,7 @@ try:
     check("the boot Console closes first", wait_for("console closed", 40, n), uart()[n:][-200:])
     move_to(*PARK); time.sleep(0.4)
     base = shot()
-    n = len(uart()); move_to(*slot_centre(3)); time.sleep(0.3); click()
+    n = len(uart()); move_to(*slot_centre(5)); time.sleep(0.3); click()
     check("Calendar opens from its dock tile", wait_for("M3c window calendar first frame", 80, n), uart()[n:][-300:])
     move_to(*PARK); time.sleep(0.6)
     cal = shot()
@@ -99,7 +99,7 @@ try:
     n = len(uart()); move_to((box[0] + box[2]) // 2, (box[1] + box[3]) // 2 + 30); time.sleep(0.2); click(); time.sleep(1.0)
     check("a click where Calendar was reaches nothing", "to calendar" not in uart()[n:], uart()[n:][-300:])
     check("Calendar is still running", "M3c app calendar" not in uart()[n0:], uart()[n0:][-200:])
-    n = len(uart()); move_to(*slot_centre(4)); time.sleep(0.3); click()
+    n = len(uart()); move_to(*slot_centre(7)); time.sleep(0.3); click()
     check("Notes opens on desktop 2", wait_for("M3c window notes first frame", 80, n), uart()[n:][-300:])
     move_to(*PARK); time.sleep(0.6)
     notes = shot()
@@ -109,7 +109,7 @@ try:
     check("desktop 1 is Calendar's screen as it was, Notes gone", ndiff(band(cal), band(d1)) == 0, (ndiff(band(cal), band(d1)), where(band(cal), band(d1))))
     n = len(uart()); keys("meta_l", "tab"); time.sleep(0.8)
     check("Cmd+Tab on desktop 1 does not bring Notes over", "switch notes" not in uart()[n:] and "space 2" not in uart()[n:], uart()[n:][-300:])
-    n = len(uart()); move_to(*slot_centre(4)); time.sleep(0.3); click()
+    n = len(uart()); move_to(*slot_centre(7)); time.sleep(0.3); click()
     check("Notes' dock tile goes to desktop 2", wait_for("space 2", 40, n), uart()[n:][-300:])
     move_to(*PARK); time.sleep(0.6); back = shot()
     if os.environ.get("JT_SPACES_SHOTS"):

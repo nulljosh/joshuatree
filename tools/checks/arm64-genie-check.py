@@ -27,8 +27,8 @@ def check(name, ok, detail=""):
     if not ok: fails.append(name)
 
 W, H = 800, 600
-icon = max(16, min(H * 7 // 100, (min(740, W - 40) - 2 * 10 - 11 * 6) // 12))
-dock_x0, dock_y0 = (W - (12 * icon + 11 * 6 + 2 * 10)) // 2, H - icon - 2 * 10 - 24
+icon = max(16, min(H * 7 // 100, (min(740, W - 40) - 2 * 10 - 15 * 6) // 16))
+dock_x0, dock_y0 = (W - (16 * icon + 15 * 6 + 2 * 10)) // 2, H - icon - 2 * 10 - 24
 def slot_centre(slot): return dock_x0 + 10 + slot * (icon + 6) + icon // 2, dock_y0 + 10 + icon // 2
 Y_TOP, Y_BOT = 30, dock_y0 - 50   # below the menu bar (its clock ticks), above the dock and the magnify room
 PARK = (W - 40, 60)
@@ -83,7 +83,7 @@ try:
     check("the boot Console closes first", wait_for("console closed", 40, n), uart()[n:][-200:])
     move_to(*PARK); time.sleep(0.4)
     base = shot()
-    n = len(uart()); move_to(*slot_centre(3)); time.sleep(0.3); click()
+    n = len(uart()); move_to(*slot_centre(5)); time.sleep(0.3); click()
     check("a click on Calendar's dock tile opens its window", wait_for("M3c window calendar first frame", 80, n), uart()[n:][-300:])
     move_to(*PARK); time.sleep(0.6)
     up = shot()
@@ -98,7 +98,7 @@ try:
     gone = shot()
     check("every pixel between the menu bar and the dock is the desktop from before it opened", ndiff(band(base), band(gone)) == 0, (ndiff(band(base), band(gone)), where(band(base), band(gone))))
     check("the app is still running", "M3c app calendar" not in uart()[n:], uart()[n:][-200:])
-    n = len(uart()); move_to(*slot_centre(3)); time.sleep(0.3); click()
+    n = len(uart()); move_to(*slot_centre(5)); time.sleep(0.3); click()
     m = re.findall(r"app restore calendar, genie (\d+) frames", uart()[n:]) if wait_for("app restore calendar", 40, n) else []
     check("its dock tile brings it back with the genie (5 frames or more)", bool(m) and int(m[-1]) >= 5, (m, uart()[n:][-300:]))
     move_to(*PARK); time.sleep(0.6)

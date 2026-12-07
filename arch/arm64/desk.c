@@ -280,8 +280,8 @@ int ui_key(unsigned code) {   /* a key down, before any pane sees it: 1 if the d
     if (term_front() && (ctrl_held || gui_held) && ask_edit(code)) return 1;   /* Cmd or Ctrl with C X V A on the input line */
     if (term_front()) { if (code == 1 && !ask_pending()) { console_open(); return 1; } return 0; }   /* Esc: the keys back to the desktop */
     if (!fb) return 0;
-    if (code == 105 || code == 106) { dock_select(dock_sel < 0 ? (code == 106 ? 0 : GUI_ICON_COUNT - 1) : (dock_sel + (code == 106 ? 1 : GUI_ICON_COUNT - 1)) % GUI_ICON_COUNT); return 1; }
-    if ((code == 28 || code == 96) && dock_sel >= 0) { int slot = dock_sel; dock_select(-1); dock_activate(slot); return 1; }
+    if (code == 105 || code == 106) { dock_select(dock_sel < 0 ? (code == 106 ? 0 : DOCK_TILES - 1) : (dock_sel + (code == 106 ? 1 : DOCK_TILES - 1)) % DOCK_TILES); return 1; }
+    if ((code == 28 || code == 96) && dock_sel >= 0) { int slot = dock_tiles[dock_sel]; dock_select(-1); dock_activate(slot); return 1; }
     if (code == 1) { if (dock_sel >= 0) dock_select(-1); return 1; }   /* Esc with nothing open does nothing */
     /* The bare desktop: no pane has the keys (the Console is logs only). A letter or digit opens Spotlight with it
        typed, so a keyboard whose F-keys or Cmd never arrive still gets in. Space, Enter and Tab alone do nothing. */
@@ -606,11 +606,12 @@ unsigned ticks(void);   /* clock.c, 100 Hz */
 static unsigned rd_put(char *b, unsigned n, const char *s) { while (*s && n < 190) b[n++] = *s++; b[n] = 0; return n; }
 static unsigned rd_num(char *b, unsigned n, int v) { if (v >= 10) b[n++] = (char)('0' + v / 10); b[n++] = (char)('0' + v % 10); b[n] = 0; return n; }
 _Static_assert(S_SEC0 == GUI_ICON_COUNT, "lang.h: one dock name per dock slot, then the Settings sections");
-static const char *rd_line(int slot, const char *(*w)(int)) {   /* w: tr to draw, tr_say to speak (Hindi's source row) */
+static const char *rd_line(int tile, const char *(*w)(int)) {   /* w: tr to draw, tr_say to speak (Hindi's source row) */
     static char b[192];   /* 9.2.0: in the picked language (lang.c), UTF-8 */
-    unsigned n = rd_put(b, 0, w(S_DOCK0 + slot));
+    int slot = dock_tiles[tile];   /* 15.11.0: a tile past the table's twelve says its Spotlight name */
+    unsigned n = rd_put(b, 0, slot < GUI_ICON_COUNT ? w(S_DOCK0 + slot) : spot_name(slot));
     if (slot != GUI_ICON_COUNT - 1) { n = rd_put(b, n, ", "); n = rd_put(b, n, w(S_APP)); }
-    n = rd_put(b, n, ", "); n = rd_num(b, n, slot + 1); n = rd_put(b, n, " "); n = rd_put(b, n, w(S_OF)); n = rd_put(b, n, " "); n = rd_num(b, n, GUI_ICON_COUNT);
+    n = rd_put(b, n, ", "); n = rd_num(b, n, tile + 1); n = rd_put(b, n, " "); n = rd_put(b, n, w(S_OF)); n = rd_put(b, n, " "); n = rd_num(b, n, DOCK_TILES);
     n = rd_put(b, n, ". "); rd_put(b, n, w(S_RETURN));
     return b;
 }
@@ -633,7 +634,7 @@ void reader_tick(void) {   /* the poll loop: speak the focus once it has rested 
     if (reader_slot < 0 || ticks() - reader_at < READER_REST) return;
     int s = reader_slot; reader_slot = -1;
     if (s != dock_sel) return;   /* Return opened it, or Esc let go: nothing to say */
-    con_quiet = 1; uart_puts("reader speak "); uart_puts(dock_names[s]); uart_putc('\n');
+    con_quiet = 1; uart_puts("reader speak "); uart_puts(dock_tile_name(s)); uart_putc('\n');
     reader_say(rd_line(s, tr_say));
 }
 void reader_load(void) {   /* boot.c, after sd_mount: JT/READER.TXT, 1 when it was left on */
@@ -647,8 +648,8 @@ static void cal_tick(void) {   /* the day has changed (or the clock just arrived
     int s = (int)window_scale(), h = hover_slot, top = dock_band_y(), rows = (int)fb_h - top;
     if (dock_band) dock_hover(-1);   /* the plain band back first, so the copy below holds no label */
     cur_hide();
-    dock_tile(3, 0);   /* slot 3, Calendar */
-    fb_flush(gui_slot_x(3) * s, gui_dock_y0() * s, DOCK_ICON * s + s, (DOCK_PAD + DOCK_ICON) * s + s);
+    dock_tile(5, 0);   /* tile 5, Calendar (15.11.0, macOS's order) */
+    fb_flush(gui_slot_x(5) * s, gui_dock_y0() * s, DOCK_ICON * s + s, (DOCK_PAD + DOCK_ICON) * s + s);
     if (dock_band) for (unsigned i = 0; i < (unsigned)rows * fb_pitch; i++) dock_band[i] = fb[(unsigned)top * fb_pitch + i];
     cur_show();
     if (h >= 0) dock_hover(h);
@@ -835,8 +836,8 @@ void fb_desktop(void) {
 #ifdef DOCK_HOVER_TEST   /* the dockhover test build: the label over one slot, then (arm64-m1c-check.py) its pixels */
     dock_hover(DOCK_HOVER_TEST);
 #endif
-#ifdef CURSOR_TEST   /* the cursortest build: the pointer over dock slot 3 at boot, the 1080p (scale 2) arrow for arm64-mouse-check.py */
-    mouse_x = (unsigned)((gui_slot_x(3) + DOCK_ICON / 2) * s); mouse_y = (unsigned)((gui_dock_y0() + DOCK_PAD + DOCK_ICON / 2) * s);
+#ifdef CURSOR_TEST   /* the cursortest build: the pointer over dock tile 5, Calendar, at boot, the 1080p (scale 2) arrow for arm64-mouse-check.py */
+    mouse_x = (unsigned)((gui_slot_x(5) + DOCK_ICON / 2) * s); mouse_y = (unsigned)((gui_dock_y0() + DOCK_PAD + DOCK_ICON / 2) * s);
     pointer_moved();
 #endif
     fb_flush(0, 0, W, H);   /* the whole still picture to the screen; con_glyph flushes as it goes from here */

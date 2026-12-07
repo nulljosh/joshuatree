@@ -28,8 +28,8 @@ if subprocess.run(["make", "-C", arch], capture_output=True).returncode:
 fails = []
 
 W, H = 800, 600                                            # scale 1, the same dock math as the focus check
-icon = max(16, min(H * 7 // 100, (min(740, W - 40) - 2 * 10 - 11 * 6) // 12))
-dock_x0, dock_y0 = (W - (12 * icon + 11 * 6 + 2 * 10)) // 2, H - icon - 2 * 10 - 24
+icon = max(16, min(H * 7 // 100, (min(740, W - 40) - 2 * 10 - 15 * 6) // 16))
+dock_x0, dock_y0 = (W - (16 * icon + 15 * 6 + 2 * 10)) // 2, H - icon - 2 * 10 - 24
 def slot_centre(slot): return dock_x0 + 10 + slot * (icon + 6) + icon // 2, dock_y0 + 10 + icon // 2
 CREAM, RED = (0xfa, 0xf8, 0xf4), (0xff, 0x5f, 0x57)
 CARD_W, CARD_H, PAD, TOP, CW, CH, COLS = 646, 430, 22, 20, 86, 78, 7   # 4.24.0: the five games made 27, seven across; 4.25.0 Chess made 28; 6.1.0 Movies 29, a fifth row; 12.0 Photos 30
@@ -108,7 +108,7 @@ try:
         return True
 
     n0 = len(uart())
-    ok = click(*slot_centre(0), "launchpad open %d" % N)
+    ok = click(*slot_centre(1), "launchpad open %d" % N)
     if ok:
         a = shot(); box = card_box(a)
         if not box or (box[2], box[3]) != (CARD_W, CARD_H): fails.append(f"the Launchpad card is not {CARD_W}x{CARD_H} cream, got {box}")
@@ -169,7 +169,7 @@ try:
             elif region(base, *box) != region(shot(), *box): fails.append("Esc did not put the desktop back pixel for pixel under the card")
             else: print("  ok: Esc closes the card and the pixels under it are the desktop again")
             # edges: selection stops at the corners
-            if click(*slot_centre(0), "launchpad open"):
+            if click(*slot_centre(1), "launchpad open"):
                 key("left"); key("up"); k0 = re.findall(r"launchpad: (\d+) ", uart())[-1:]
                 for _ in range(8): key("down")
                 for _ in range(COLS): key("right")
@@ -180,7 +180,7 @@ try:
                 elif region(base, *box) != region(shot(), *box): fails.append("a click outside the card did not put the desktop back")
                 else: print("  ok: a click outside the card closes it, desktop back pixel for pixel")
             # a click on the Calculator cell
-            if click(*slot_centre(0), "launchpad open"):
+            if click(*slot_centre(1), "launchpad open"):
                 cx, cy = cell(box, CALC)
                 nn = len(uart())
                 if click(cx + 43, cy + 30, "calc open"):
@@ -191,7 +191,7 @@ try:
                         print("  ok: a click on the Calculator cell closes the card and opens the Calculator")
                         click(reds[0][0], reds[0][1], "calc closed")
             # Enter on Calendar
-            if click(*slot_centre(0), "launchpad open"):
+            if click(*slot_centre(1), "launchpad open"):
                 nn = len(uart())
                 key("right"); key("right"); sel(3, "Calendar", "Right, Right")
                 key("ret")

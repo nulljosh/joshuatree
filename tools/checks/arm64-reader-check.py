@@ -3,7 +3,7 @@
 
 Boots the ARM64 kernel on QEMU's virt machine with a virtio keyboard and an 800x600 ramfb. Then:
 1. Cmd+F5 says "reader on", and the menu bar reads "Screen reader on" (dark ink left of the status icons);
-2. three quick right arrows give three lines, "Apps, app, 1 of 12. Press Return to open." through Mail, 3 of 12;
+2. three quick right arrows give three lines, "Apps, app, 1 of 16. Press Return to open." through Mail, 3 of 16;
 3. after the focus rests (600 ms), Mail alone is spoken ("reader speak Mail"), not Apps or Files;
 4. the caption is a wide pill centred over the dock, not the short label over Mail's tile;
 5. `reader off` in the Terminal turns it off: the menu bar mark goes, and the next arrow says nothing;
@@ -89,10 +89,10 @@ try:
     time.sleep(1.5)
     out = uart()[n:]
     lines = [l for l in out.splitlines() if l.startswith("reader: ")]
-    want = ["reader: Apps, app, 1 of 12. Press Return to open.", "reader: Files, app, 2 of 12. Press Return to open.", "reader: Mail, app, 3 of 12. Press Return to open."]
-    check("three arrows read Apps, Files and Mail with their places", lines == want, lines)
+    want = ["reader: Files, app, 1 of 16. Press Return to open.", "reader: Apps, app, 2 of 16. Press Return to open.", "reader: Blackcomb, app, 3 of 16. Press Return to open."]
+    check("three arrows read Files, Apps and Blackcomb with their places (15.11.0: macOS's order)", lines == want, lines)
     spoken = [l for l in out.splitlines() if l.startswith("reader speak")]
-    check("only the resting focus is spoken (Mail)", spoken == ["reader speak Mail"], spoken)
+    check("only the resting focus is spoken (Blackcomb, a tile past the old twelve)", spoken == ["reader speak Blackcomb"], spoken)
     px = screen(); on_cap, on_mark = caption(px), mark(px)
     check("the caption is a wide pill centred over the dock (%d label pixels)" % on_cap, on_cap > 2500, on_cap)
     check("the menu bar says Screen reader on (%d ink pixels)" % on_mark, on_mark > 40, on_mark)

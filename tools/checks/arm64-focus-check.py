@@ -29,8 +29,8 @@ fails = []
 
 # Geometry at 800x600 (scale 1), the same math as kernel/dock_geom.c and fb_init.
 W, H = 800, 600
-icon = max(16, min(H * 7 // 100, (min(740, W - 40) - 2 * 10 - 11 * 6) // 12))
-dock_x0, dock_y0 = (W - (12 * icon + 11 * 6 + 2 * 10)) // 2, H - icon - 2 * 10 - 24
+icon = max(16, min(H * 7 // 100, (min(740, W - 40) - 2 * 10 - 15 * 6) // 16))
+dock_x0, dock_y0 = (W - (16 * icon + 15 * 6 + 2 * 10)) // 2, H - icon - 2 * 10 - 24
 def slot_centre(slot): return dock_x0 + 10 + slot * (icon + 6) + icon // 2, dock_y0 + 10 + icon // 2
 wx, wy, ww, wh = (W - 500) // 2, 100, 500, 350                    # the Console's and the Terminal's frame
 cx, cy, cw = wx + ww - 150, wy + 40, 280                            # the Calculator's
@@ -99,7 +99,7 @@ try:
         n = len(uart()); keys("f1")
         if not wait_for(has("spotlight open", n), 30): return False
         keys("c", "a", "l", "c", "ret"); return wait_for(has("calc open", n), 30)
-    if click(*slot_centre(6), "terminal open") and spotlight_calc():
+    if click(*slot_centre(13), "terminal open") and spotlight_calc():
         a = shot()
         if px(a, wx + 19, wy + 16) != (0xd9, 0xd3, 0xcb) or px(a, cx + 19, cy + 16) != (0xff, 0x5f, 0x57):   # 6.6.0: the one behind wears grey dots
             fails.append("the Terminal (grey dots, behind) and the Calculator (red dot, in front) are not both on screen")

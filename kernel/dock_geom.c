@@ -10,13 +10,13 @@ int gui_dock_icon(void){
     int budget = DOCK_BUDGET;
     int screen_budget = (int)window_width() - 40;
     if (screen_budget < budget) budget = screen_budget;
-    int max_by_width = (budget - 2 * DOCK_PAD - (GUI_ICON_COUNT - 1) * DOCK_GAP) / GUI_ICON_COUNT;
+    int max_by_width = (budget - 2 * DOCK_PAD - (DOCK_TILES - 1) * DOCK_GAP) / DOCK_TILES;
     if (by_height > max_by_width) by_height = max_by_width;
     if (by_height < 16) by_height = 16; /* below this the vector glyphs stop being legible at all */
     return by_height;
 }
 
-int gui_dock_w(void){ return GUI_ICON_COUNT * DOCK_ICON + (GUI_ICON_COUNT - 1) * DOCK_GAP + 2 * DOCK_PAD; }
+int gui_dock_w(void){ return DOCK_TILES * DOCK_ICON + (DOCK_TILES - 1) * DOCK_GAP + 2 * DOCK_PAD; }
 int gui_dock_x0(void){ return ((int)window_width() - gui_dock_w()) / 2; }
 int gui_dock_y0(void){ return (int)window_height() - DOCK_ICON - 2 * DOCK_PAD - DOCK_MARGIN_BOT; }
 int gui_slot_x(int slot){ return gui_dock_x0() + DOCK_PAD + slot * (DOCK_ICON + DOCK_GAP); }
@@ -39,7 +39,7 @@ int gui_slot_at(int mx){
     int slot = rel / (DOCK_ICON + DOCK_GAP);
     if (rel < 0) slot = 0;
     if (slot < 0) slot = 0;
-    if (slot >= GUI_ICON_COUNT) slot = GUI_ICON_COUNT - 1;
+    if (slot >= DOCK_TILES) slot = DOCK_TILES - 1;
     return slot;
 }
 
