@@ -1,5 +1,5 @@
 /* SETTINGS.TXT: the settings that survive a reboot, read once at boot and written on every change, and the LLM, Mail
- and Claude relay settings it carries. Moved out of kernel.c in 4.18.4; kernel/settings.h is what the rest of the
+ settings it carries. Moved out of kernel.c in 4.18.4; kernel/settings.h is what the rest of the
  kernel calls. */
 #include "libc.h"
 #include "vfs.h"
@@ -31,17 +31,6 @@ int llm_port_get(void) { return llm_port; }
    build the Authorization header for /api/mail/send; no syscall hands it to ring 3. */
 char mail_token[MAIL_TOKEN_MAX] = "";
 const char *mail_token_get(void) { return mail_token; }
-/* 2.14.0: the Claude relay (tools/claude-relay/relay.py) Settings owns: SETTINGS.TXT claudehost=,
-   claudeport=, claudetoken=. Its own host, never the LLM host: the token must only ever go to a
-   relay the owner pointed at, not to turing.jaybulb.com. Empty host or token means "not set
-   up", and SYS_HTTP_POST refuses JT_POST_CLAUDE without touching the network. Only SYS_HTTP_POST
-   reads the token, to build the bearer for /api/claude; no syscall hands it to ring 3. */
-char claude_host[CLAUDE_HOST_MAX] = "";
-int claude_port = 8765;
-char claude_token[CLAUDE_TOKEN_MAX] = "";
-const char *claude_host_get(void) { return claude_host; }
-int claude_port_get(void) { return claude_port; }
-const char *claude_token_get(void) { return claude_token; }
 /* v85: real chat models actually installed on the host (checked via
    `ollama list`), not a free-text field a typo can point at nothing.
    nomic-embed-text is also installed but is embedding-only, deliberately
@@ -80,7 +69,7 @@ int key_is(const char *k, int len, const char *want){
     return i == len && !want[i];
 }
 void settings_load(void){
-    static char buf[1024]; /* 2.14.0: was 512; the Claude relay's host and token would not fit beside the rest */
+    static char buf[1024]; /* a card that set up the old Claude relay still holds its three lines: skipped on load, gone on the next save (16.0.0) */
     int n = vfs_read_file(SETTINGS_FILE, buf, sizeof(buf) - 1);
     if (n <= 0) return; /* no file yet: compiled-in defaults stand */
     buf[n] = 0;
@@ -101,23 +90,6 @@ void settings_load(void){
         int is_llmport  = keylen == 7 && buf[start]=='l' && buf[start+1]=='l' && buf[start+2]=='m' && buf[start+3]=='p' && buf[start+4]=='o' && buf[start+5]=='r' && buf[start+6]=='t';
         int is_mailtoken = keylen == 9 && buf[start]=='m' && buf[start+1]=='a' && buf[start+2]=='i' && buf[start+3]=='l' && buf[start+4]=='t' && buf[start+5]=='o' && buf[start+6]=='k' && buf[start+7]=='e' && buf[start+8]=='n';
         int is_loc = keylen == 3 && buf[start]=='l' && buf[start+1]=='o' && buf[start+2]=='c';
-        int is_claudehost = key_is(buf + start, keylen, "claudehost");
-        int is_claudeport = key_is(buf + start, keylen, "claudeport");
-        int is_claudetoken = key_is(buf + start, keylen, "claudetoken");
-        if (is_claudehost || is_claudetoken) {
-            char *dst = is_claudehost ? claude_host : claude_token;
-            int cap = is_claudehost ? CLAUDE_HOST_MAX : CLAUDE_TOKEN_MAX;
-            int j = 0, k = eq + 1;
-            while (k < line_end && j < cap - 1 && buf[k] > ' ' && buf[k] < 0x7F) dst[j++] = buf[k++];
-            dst[j] = 0;
-            continue;
-        }
-        if (is_claudeport) {
-            int v = 0, k = eq + 1;
-            while (k < line_end && buf[k] >= '0' && buf[k] <= '9' && v < 100000) v = v * 10 + (buf[k++] - '0');
-            if (v > 0 && v <= 65535) claude_port = v;
-            continue;
-        }
         if (is_loc) {
             /* value shape: name;lat;lon -- the same three fields
                loc_geocode fills in, ';'-joined since '=' is already the
@@ -219,22 +191,6 @@ void settings_save(void){
     if (mail_token[0]) {
         const char *k8 = "mailtoken="; while (*k8) buf[n++] = *k8++;
         { const char *s = mail_token; while (*s && n < (int)sizeof(buf) - 80) buf[n++] = *s++; }
-        buf[n++] = '\n';
-    }
-    if (claude_host[0]) {
-        const char *k9 = "claudehost="; while (*k9) buf[n++] = *k9++;
-        { const char *s = claude_host; while (*s && n < (int)sizeof(buf) - 200) buf[n++] = *s++; }
-        buf[n++] = '\n';
-        const char *k10 = "claudeport="; while (*k10) buf[n++] = *k10++;
-        { char digits[8]; int nd = 0; int v = claude_port;
-          if (v == 0) digits[nd++] = '0';
-          while (v) { digits[nd++] = (char)('0' + v % 10); v /= 10; }
-          while (nd) buf[n++] = digits[--nd]; }
-        buf[n++] = '\n';
-    }
-    if (claude_token[0]) {
-        const char *k11 = "claudetoken="; while (*k11) buf[n++] = *k11++;
-        { const char *s = claude_token; while (*s && n < (int)sizeof(buf) - 120) buf[n++] = *s++; }
         buf[n++] = '\n';
     }
     if (loc_have) {

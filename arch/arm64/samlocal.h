@@ -6,7 +6,7 @@
  */
 /* Plain arithmetic is answered on the Pi at once and never sent: digits, spaces, . + - * / ^ and parentheses, with an
    optional "what is" in front, quotes around it and a ? or = behind. The evaluator is the Calculator's (calc.c), so there
-   is one parser. A sum it cannot do (1/0, an unbalanced bracket) goes to the relay like any question. */
+   is one parser. A sum it cannot do (1/0, an unbalanced bracket) goes to the service like any question. */
 static int has_word(const char *q, unsigned n, const char *w) { unsigned i = 0; for (; w[i]; i++) if (i >= n || q[i] != w[i]) return 0; return 1; }
 static int local_math(const char *q, unsigned n) {
     static const char *const lead[] = {"what is ", "what's ", "whats ", "calculate ", "calc "};

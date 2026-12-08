@@ -2,7 +2,7 @@
 """Nimble on the Pi (arch/arm64/nimble.c and ask.c's plugin table), against a stub Nimble API on the host.
 
 No real network: the kernel is built with NIMBLE_BASE pointing at an HTTP stub on 127.0.0.1 (QEMU's 10.0.2.2) that serves
-`GET /api/answer?q=...` the way nimble.jaybulb.com does, and a stand-in for Turing (turing_stub.py, v16: no relay). The stub logs every question it sees, so a
+`GET /api/answer?q=...` the way nimble.jaybulb.com does, and a stand-in for Turing (turing_stub.py). The stub logs every question it sees, so a
 pass also proves nothing went anywhere else. One boot with a keyboard and a network card, then one with no network card:
   1. Terminal: `nimble capital of france` prints the answer and the numbered sources; the stub saw the question.
   2. Samantha: `sam ...` with the service replying `[[nimble eiffel tower height]]` runs the nimble plugin; the service's
@@ -150,8 +150,8 @@ def count(img, box, near, tol=14):
 
 b = None
 try:
-    env = dict({k: v for k, v in os.environ.items() if not k.startswith(("CLAUDE_RELAY", "SAM_HOSTED"))},
-               SAM_HOSTED_HOST="10.0.2.2", SAM_HOSTED_PORT=str(hport), CLAUDE_RELAY_TOKEN_FILE=str(tmp / "no-token"),
+    env = dict({k: v for k, v in os.environ.items() if not k.startswith("SAM_HOSTED")},
+               SAM_HOSTED_HOST="10.0.2.2", SAM_HOSTED_PORT=str(hport),
                NIMBLE_BASE="http://10.0.2.2:%d" % stub_port[0])
     subprocess.run(["make", "-C", str(arch), "clean"], capture_output=True, timeout=60)
     r = subprocess.run(["make", "-C", str(arch), "kernel8.elf", "TLS_TA=" + ca], env=env, capture_output=True, text=True, timeout=600)

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """ARM64 tree menu (the mark and "Joshua Tree" at the left of the menu bar): About, Sleep, Restart, Shut Down, Log Out.
 
-Part 1, QEMU virt with ramfb, a USB keyboard and mouse behind a hub, virtio-net and a slow stand-in for Turing (turing_stub.py, v16: no relay). Through QMP it:
+Part 1, QEMU virt with ramfb, a USB keyboard and mouse behind a hub, virtio-net and a slow stand-in for Turing (turing_stub.py). Through QMP it:
   - clicks the tree: the cream card opens under the bar (pixels), five rows hold text, row 0 is accent;
   - Down moves the accent to row 1; Esc puts the desktop back pixel for pixel; F10 and Ctrl+Option+T open it again;
     a click outside dismisses it; a click on the mark while it is open closes it; Sleep says the virt build has no display power;
@@ -65,8 +65,8 @@ def build(*targets, env=None):
 q = None
 try:
     subprocess.run(["make", "-C", arch, "clean"], capture_output=True)
-    env = dict({k: v for k, v in os.environ.items() if not k.startswith(("CLAUDE_RELAY", "SAM_HOSTED"))},
-               SAM_HOSTED_HOST="10.0.2.2", SAM_HOSTED_PORT=str(hport), CLAUDE_RELAY_TOKEN_FILE=tmp + "/no-token")
+    env = dict({k: v for k, v in os.environ.items() if not k.startswith("SAM_HOSTED")},
+               SAM_HOSTED_HOST="10.0.2.2", SAM_HOSTED_PORT=str(hport))
     build("kernel8.elf", "TLS_TA=" + ca, env=env)
     log, sock = tmp + "/uart", tmp + "/qmp"
     q = subprocess.Popen(["qemu-system-aarch64", "-machine", "virt", "-cpu", "cortex-a72", "-m", "256",
@@ -255,7 +255,7 @@ finally:
 # Part 2: the Pi model, real watchdog
 if not fails:
     try:
-        build("treerestart-kernel8.img", "treeshutdown-kernel8.img", "treesleep-kernel8.img", env={k: v for k, v in os.environ.items() if not k.startswith("CLAUDE_RELAY")})
+        build("treerestart-kernel8.img", "treeshutdown-kernel8.img", "treesleep-kernel8.img", env=dict(os.environ))
         for name, action in (("treerestart", "restart"), ("treeshutdown", "shutdown"), ("treesleep", "sleep")):
             plog = "%s/%s.log" % (tmp, name)
             p = subprocess.Popen(["qemu-system-aarch64", "-machine", "raspi4b", "-serial", "null", "-display", "none", "-serial", "file:" + plog,

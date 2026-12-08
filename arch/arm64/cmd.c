@@ -18,12 +18,10 @@ void kputs(const char *s);   /* main.c: the UART and the log of the window in fr
 void say_wrapped(const char *prefix, const char *s, unsigned n);   /* ask.c */
 int browse_command(const char *q, unsigned n);                     /* browser.c */
 int nimble_command(const char *q, unsigned n);                     /* nimble.c: `nimble QUESTION` */
-void backup_command(void);                                         /* ask.c: `backup`, the home folder to the relay on the Mac */
-void restore_mac_command(void);                                    /* ask.c: `restore mac yes`, the newest backup back from the Mac */
 int ask_command(const char *q, unsigned n);                        /* ask.c: "stop" and the /model, /effort, /status, /clear, /help commands */
 void ask_claude(const char *q, unsigned n);                        /* ask.c: `llm PROMPT` */
 void sam_command(const char *q, unsigned n);                       /* ask.c: `sam QUESTION`, queued and answered without blocking the prompt */
-int ask_busy(void);                                                /* ask.c: a `sam` request is waiting on the relay */
+int ask_busy(void);                                                /* ask.c: a `sam` request is waiting on the service */
 int userrun(const char *name, unsigned n, int allow_unsigned, unsigned long *status, int *faulted);
 void ufile_args_next(const char *s, unsigned n);   /* ufile.c, 6.69.0: the words after userrun NAME */
 void store_install(const char *name, unsigned n);   /* store.c, 6.55.0 */
@@ -47,7 +45,7 @@ void power_run(int off);                                   /* main.c: the confir
 static const char help[] = "echo TEXT, browse URL (a bare host is https), open N, back, forward, reload, links, more, up, down, "
                            "top, bottom, find WORD, fill N TEXT (a form field), fetch URL (save it), tabs, mail (login HOST USER, N, send TO SUBJECT | BODY, reply N BODY, logout), calendar subscribe URL, calendar caldav URL USER, calendar sync, cookies [clear], history [WORDS|top|clear], wifi (join NAME), nimble QUESTION (a web answer with sources), beep [FREQ MS], mic [SECONDS], double-tap and hold Space (speak to Samantha), vol [0-100|up|down], llm PROMPT, bt, bt scan, bt pair, userrun NAME [WORDS] (the words go to the app), userrun A | userrun B (A's output is B's input), cores, sched, disk, stick [ls|cat NAME|copy NAME] (a USB stick), debug NAME [STEPS] (run an app one instruction at a time: where it is, the instruction, the registers that changed, then its registers and stack), install NAME (an app from the store), "
                            "ls [DIR], cat NAME, write NAME.EXT TEXT, rm NAME, mkdir NAME (the last three in JT/, admins only; ~ is your own home folder, JT/HOME/YOU, open to you alone: write ~/NOTE.TXT TEXT, cat ~/NOTE.TXT, ls ~), users, admins, adduser NAME PASSWORD, deluser NAME PASSWORD (the password is never shown), "
-                           "sudo COMMAND (an admin's password for five minutes, sudo -k forgets it), passwd [NAME], makeadmin NAME, unadmin NAME, logout, snapshot (copy your home folder, the last three are kept), snapshots, restore N yes (put it back as that snapshot was), backup (your home folder to the Mac, through the relay), restore mac yes (the newest backup back from the Mac), boottime (when the first key came and what held the keys up), sam QUESTION (ask Samantha), shortcut [NAME] (NAME = A; B saves one, rm NAME drops it), reboot, shutdown, ping HOST, print FILE [PRINTER], printers, age keygen, age pub, age enc IN OUT [age1...], age dec IN OUT (age files in JT/, the format `age` reads), scan [SCANNER] (one page into PHOTOS), bench (the Mac may run commands here, on or off), focus [on|off] (quiet notices from apps), man NAME (how a command works), help.";
+                           "sudo COMMAND (an admin's password for five minutes, sudo -k forgets it), passwd [NAME], makeadmin NAME, unadmin NAME, logout, snapshot (copy your home folder, the last three are kept), snapshots, restore N yes (put it back as that snapshot was), boottime (when the first key came and what held the keys up), sam QUESTION (ask Samantha), shortcut [NAME] (NAME = A; B saves one, rm NAME drops it), reboot, shutdown, ping HOST, print FILE [PRINTER], printers, age keygen, age pub, age enc IN OUT [age1...], age dec IN OUT (age files in JT/, the format `age` reads), scan [SCANNER] (one page into PHOTOS), bench (the Mac may run commands here, on or off), focus [on|off] (quiet notices from apps), man NAME (how a command works), help.";
 #include "man.h"
 int net_ping(unsigned ip, unsigned seq, unsigned wait_ticks, unsigned *rtt_ticks);
 int http_resolve_host(const char *host, unsigned *ip);
@@ -757,13 +755,7 @@ static void snap_command(const char *q, unsigned n) {   /* snapshot | snapshots 
     unsigned used = word(q + 8, n - 8, w1, sizeof w1);
     word(q + 8 + used, n - 8 - used, w2, sizeof w2);
     int v, yes = w2[0] == 'y' && w2[1] == 'e' && w2[2] == 's' && !w2[3];
-    if (w1[0] == 'm' && w1[1] == 'a' && w1[2] == 'c' && !w1[3]) {
-        if (yes) { restore_mac_command(); return; }
-        cmd_out("restore mac: this puts your newest backup on the Mac into your home folder, over any file of the same name. "
-                "A snapshot is taken first, so restore N yes undoes it (with three kept, the oldest goes). Type restore mac yes to go on\n");
-        return;
-    }
-    if (!num(w1, slen_(w1), &v)) { cmd_out("restore: use restore N yes (N from snapshots), or restore mac yes\n"); return; }
+    if (!num(w1, slen_(w1), &v)) { cmd_out("restore: use restore N yes (N from snapshots)\n"); return; }
     if (!yes) {
         cmd_out("restore "); cmd_dec((unsigned)v); cmd_out(": this makes your home folder exactly as that snapshot was, files made since are removed. Type restore ");
         cmd_dec((unsigned)v); cmd_out(" yes to go on\n"); return;
@@ -890,8 +882,6 @@ void cmd_run(const char *q, unsigned n, void (*out)(const char *)) {
     if (word_is(q, n, "passwd") || is(q, n, "passwd")) { passwd_command(q + 6 + (n > 6), n > 6 ? n - 7 : 0); return; }
     if (word_is(q, n, "makeadmin") || is(q, n, "makeadmin")) { admin_command(q + 9 + (n > 9), n > 9 ? n - 10 : 0, 1); return; }
     if (word_is(q, n, "unadmin") || is(q, n, "unadmin")) { admin_command(q + 7 + (n > 7), n > 7 ? n - 8 : 0, 0); return; }
-    if (word_is(q, n, "backup")) { backup_command(); return; }
-    if (word_is(q, n, "bench")) { void bench_command(void); bench_command(); return; }   /* 13.16.0: ask.c */
     if (word_is(q, n, "boottime")) { const char *boot_stamps(void); const char *t = boot_stamps(); cmd_out(*t ? t : "boottime: no key yet and no slow step\n"); return; }   /* boot.c: the dead first seconds, timed */
     if (word_is(q, n, "logout")) { if (accounts_count()) { cmd_out("logout: signing out\n"); logout_request(); } else cmd_out("logout: no accounts, nobody to sign out\n"); return; }
     if (word_is(q, n, "adduser") || is(q, n, "adduser")) { account_command(q + 7 + (n > 7), n > 7 ? n - 8 : 0, 0); return; }

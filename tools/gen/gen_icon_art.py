@@ -84,8 +84,8 @@ ART = {
     26: "hamurabi",
     27: "windgate",
     28: "panes",
-    29: "claude",
-    # 30 is Mines, 31 is Books, 32 is Solitaire, 33 is Paddle, 34 is Bricks, 35 is Depths, 36 is Snake, 37 is Chess. Apps and Trash are 38/39.
+    29: "chess",   # 16.0.0: in the Claude app's old slot
+    # 30 is Mines, 31 is Books, 32 is Solitaire, 33 is Paddle, 34 is Bricks, 35 is Depths, 36 is Snake. Apps and Trash are 37/38.
     30: "mines",
     31: "books",
     32: "solitaire",
@@ -93,11 +93,10 @@ ART = {
     34: "bricks",
     35: "depths",
     36: "snake",
-    37: "chess",
-    38: "apps",
-    39: "trash",
-    40: "settings",
-    41: "photos",   # 12.0: Photos on the Pi, its Spotlight and Launchpad art; no APPS row on i386
+    37: "apps",
+    38: "trash",
+    39: "settings",
+    40: "photos",   # 12.0: Photos on the Pi, its Spotlight and Launchpad art; no APPS row on i386
 }
 
 # Icons whose glyph depends on runtime state get a second artwork keyed by

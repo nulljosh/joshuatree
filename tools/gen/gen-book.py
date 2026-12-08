@@ -259,7 +259,6 @@ def page():
         text = re.sub(r"^\s*</?details>.*$|^\s*<details><summary>.*$", "", text, flags=re.M)   # a printed book shows it all
         text = re.sub(r"^</?p>$|^<img .*$|^---$", "", text, flags=re.M)   # GitHub's pictures and rule: the book has its own
         text = re.sub(r"\]\((?!https?:|#|hardware/|brand/|shots/|art/)([^)]+\.md[^)]*)\)", r"](https://github.com/nulljosh/joshuatree/blob/main/docs/\1)", text)
-        text = re.sub(r"^## The Mac relay.*?(?=^## )", "", text, flags=re.M | re.S)   # nobody needs it; 16 deletes it from the guide too
         title, number, body = render(text, cid, label="Appendix " + letter, plain="shell")
         body = re.sub(r'(<figure class="fig">(?:(?!</figure>).)*</figure>)\s*(<figure class="fig">(?:(?!</figure>).)*</figure>)', r'<div class="pair">\1\2</div>', body, flags=re.S)   # front and rear, side by side
         toc.append(f'<li><a href="#{cid}"><small>{letter}</small>{inline(title)}</a></li>')

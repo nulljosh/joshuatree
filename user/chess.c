@@ -77,9 +77,9 @@ static void band(void) {
     int st = ch_status(&game);
     const char *msg = st == 1 ? (game.side ? "Checkmate. You win. n plays again." : "Checkmate. The computer wins. n plays again.")
                     : st == 2 ? "Stalemate, a draw. n plays again." : st == 3 ? "Only kings left, a draw. n plays again."
-                    : typed[0] ? typed : ch_in_check(&game) ? "Check. Your move." : said[0] ? said : "Your move: arrows and Enter, a click, or type e2e4";
-    int x = text(msg, 16, 12, st == 1 && game.side ? WIN : HINT, JT_FACE_BODY);
-    if (!st && !typed[0] && !said[0]) text("   n new game   esc closes", x, 12, HINT, JT_FACE_BODY);
+                    : typed[0] ? typed : ch_in_check(&game) ? "Check. Your move." : said[0] ? said : "Your move: arrows and Enter, a click, or type e2e4   n new game   esc closes";
+    char fit[96];
+    text(jt_text_hints(JT_FACE_BODY, msg, (int)win.width - 32, fit), 16, 12, st == 1 && game.side ? WIN : HINT, JT_FACE_BODY);
 }
 static void full(void) {
     sq = ((int)win.height - TOP - 32) / 8;

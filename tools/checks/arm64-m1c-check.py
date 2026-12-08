@@ -40,11 +40,11 @@ symbols = {"GUI_APPS_FOLDER": apps.index("Apps"), "GUI_TRASH": apps.index("Trash
 def _slot(t): return symbols[t] if t in symbols else int(t)
 DOCK_NAMES = [apps[_slot(t)] for t in dock_order]
 # 15.11.0: the Pi's dock draws sixteen tiles (arch/arm64/crash.c dock_tiles): the twelve, with Blackcomb, Photos, Music and
-# Movies (keys.c lp_art: APPS 19, 41, 24 and 25).
+# Movies (keys.c lp_art: APPS 19, 40, 24 and 25).
 d = dock_order   # 15.11.0, macOS's order: Files, Apps, Blackcomb, Mail, Photos, Calendar, Reminders, Notes, Movies, Music, then ours
-PI_ORDER = [d[1], d[0], "19", d[2], "41", d[3], d[5], d[4], "25", "24", d[7], d[8], d[9], d[6], d[10], d[11]]
+PI_ORDER = [d[1], d[0], "19", d[2], "40", d[3], d[5], d[4], "25", "24", d[7], d[8], d[9], d[6], d[10], d[11]]
 DOCK_ART = [art_vars[_slot(t)] for t in PI_ORDER]
-TILE_NAMES = [apps[_slot(t)] if _slot(t) < len(apps) else art_vars[_slot(t)] for t in PI_ORDER]   # Photos (41) is past the i386 APPS table
+TILE_NAMES = [apps[_slot(t)] if _slot(t) < len(apps) else art_vars[_slot(t)] for t in PI_ORDER]   # Photos (40) is past the i386 APPS table
 TILES = len(PI_ORDER)
 def art_tile(var, pw, under=(0xef, 0xeb, 0xe4)):
     body = re.search(r"%s\[\d+\] = \{(.*?)\};" % var, icon_h, re.S).group(1)

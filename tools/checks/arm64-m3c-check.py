@@ -197,7 +197,7 @@ try:
         out = b.say("userrun nope", "userrun: no program")
         check("an unknown program is refused in one line", "userrun: no program called that, try hello, calendar, notes, music or loop, or put NAME.APP in JT/APPS\n" in out and "M3c load" not in out, out[-300:])
         out = b.say("/help", "/clear  new conversation")
-        check("the kernel still answers a command after all of that", "/model [auto|haiku|sonnet|opus]" in out and "/clear  new conversation" in out, out[-300:])
+        check("the kernel still answers a command after all of that", "/status  the service, steps" in out and "/clear  new conversation" in out, out[-300:])
         check("no kernel crash and no oom after the Terminal runs", "KERNEL CRASH" not in b.uart() and "oom" not in b.uart().split("terminal open")[-1])
     finally:
         b.close()

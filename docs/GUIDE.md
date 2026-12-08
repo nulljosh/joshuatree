@@ -129,7 +129,7 @@ To use another service, put `JT/SAMANTHA.TXT` on the card. It has a `url=https:/
 - `sam QUESTION` returns the prompt at once. The prompt says `thinking...` until her answer prints above it.
 - `sam` alone opens a chat view. Enter sends. Esc or `/quit` goes back to the shell.
 - Hold Space (tap Space, then hold it the second time) to talk. Let go to send. This needs a USB microphone.
-- `/status` shows the model, effort, the service and whether it answered. `/clear` starts over. `/model auto`, `/model haiku`, `/model sonnet`, `/model opus` choose a model. `/effort low`, `/effort medium`, `/effort high` set effort.
+- `/status` shows the service and whether it answered. `/clear` starts over.
 
 #### What to ask her
 
@@ -185,7 +185,7 @@ If something fails:
 | What you see | What to check |
 |---|---|
 | Wi-Fi scans but never joins | The network name and password, then reflash the development card |
-| `/status` says `no network` | Console's Wi-Fi lines, and whether the router gave the Pi an address |
+| `samantha: no network` | Console's Wi-Fi lines, and whether the router gave the Pi an address |
 | `samantha: HOST did not answer` | Wi-Fi and the Pi's clock, then the service. `said 401` means the token in `JT/SAMANTHA.TXT` is wrong |
 | A web page fails with a TLS error | The certificate, the name or the clock. Never turn certificate checks off |
 
@@ -193,121 +193,11 @@ If something fails:
 
 **Clock.** The Pi sets its clock from the Date header of a verified HTTPS reply from `www.google.com`. It refuses dates before the build and dates before a time it already accepted. There is no HTTP fallback. Before the first sync, the build date is still trusted, so this is a bootstrap, not a battery clock.
 
-**Software Update.** Type `update` in the Terminal. Update and Restart download the new kernel and its signature, and the Pi writes nothing unless the signature is one it trusts. The new kernel runs beside the old one as `KERNEL8.NEW`. If it runs for 20 seconds it becomes `KERNEL8.IMG`. If it does not, turn the Pi off and on to fall back. A development card flashed by `tools/flash-pi.sh` can hold private keys in its kernel, so `update` refuses to replace it. Flash it again instead. Each release's kernel is signed by GitHub's release job with CI's release key (`tools/release-sign.sh`), so a Pi updates with no step on the Mac. That key is trusted for the kernel only, never for an app.
+**Software Update.** Type `update` in the Terminal. Update and Restart download the new kernel and its signature, and the Pi writes nothing unless the signature is one it trusts. The new kernel runs beside the old one as `KERNEL8.NEW`. If it runs for 20 seconds it becomes `KERNEL8.IMG`. If it does not, turn the Pi off and on to fall back. A card flashed by `tools/flash-pi.sh` keeps its keys in `JT/`, so an update leaves them alone. Each release's kernel is signed by GitHub's release job with CI's release key (`tools/release-sign.sh`), so a Pi updates with no step on the Mac. That key is trusted for the kernel only, never for an app.
 
 <!-- book: skip -->
 Setting it up is one time: run `tools/release-key.sh` on the Mac (it stores the key as the repo's `JT_RELEASE_KEY` secret and writes `arch/arm64/release_key.h`), commit the header, and sign that first release with `tools/update-sign.sh`, since Pis trust the new key only once they run a kernel built with it.
 <!-- book: go on -->
-
-## The Mac relay (going away in 16)
-
-`sam` no longer needs it: the Pi asks Samantha itself (see Samantha above). The relay still serves voice, YouTube and the i386 Claude app until 16 moves them onto the Pi. A development card that also carries a relay token asks the Mac relay only when the service does not answer. `backup` sends your home folder to the relay when it runs with `--backup-dir FOLDER`, and `restore mac yes` brings the newest backup back after taking a snapshot.
-
-| What you see | What to check |
-|---|---|
-| `claude: no token` | Set the relay token on the Mac, then rebuild the development card |
-| `claude: error -401` | The Pi's token and the relay's token do not match |
-| `claude: timeout` | The Mac is awake, the relay runs, and the address is reachable |
-
-<details><summary>Relay setup</summary>
-
-### The Claude app and the Mac relay
-
-Joshua Tree has no native TLS or Node, so Claude Code runs on your Mac and the Pi talks to it through the relay, `tools/claude-relay/relay.py`. The relay is one Python file with only the standard library.
-
-Make a token once and keep it private:
-
-```sh
-openssl rand -hex 24 > ~/.claude-relay-token && chmod 600 ~/.claude-relay-token
-```
-
-Start the relay from the repo root:
-
-```sh
-python3 tools/claude-relay/relay.py --token-file ~/.claude-relay-token
-```
-
-Two helpers run beside it with the same token. Install `yt-dlp` first with `brew install yt-dlp`:
-
-```sh
-python3 tools/claude-relay/stt.py --token-file ~/.claude-relay-token   # speech to words, port 8766, whisper.cpp on the Mac
-python3 tools/claude-relay/yt.py --token-file ~/.claude-relay-token    # YouTube in Blackcomb, port 8767, needs yt-dlp (and ffmpeg for Movies)
-```
-
-Pick a backend when you start the relay:
-
-- No flag: `claude -p`, on your logged-in Claude plan.
-- `--turing`: Samantha, Joshua's own model. Start `./.venv/bin/python app/serve.py` in the turing repo first. The relay needs it running. The Pi no longer needs this for `sam`: it asks Turing itself (see Samantha above).
-- `--api-key-file FILE --allow-api-spend`: the Messages API, paid from your credit. It refuses to start without `--allow-api-spend`.
-
-To try it in QEMU, the relay listens on `127.0.0.1:8765`. QEMU reaches the Mac's loopback at `10.0.2.2`:
-
-```sh
-make kernel.elf
-qemu-system-i386 -kernel kernel.elf -vga std -net nic,model=rtl8139 -net user
-```
-
-In Joshua Tree, open Settings, then Assistant. Set **Claude relay** to `10.0.2.2`, the port to `8765`, and **Claude token** to the text in `~/.claude-relay-token`. Then open Claude from the Launchpad.
-
-**Security.** Anyone with the token can make Claude read the relay's `--cwd` and spend your plan. Treat the token like a password.
-
-- The relay binds loopback only, unless you pass `--lan`, which needs both TLS flags.
-- Claude gets read-only tools (Read, Grep, Glob) and no MCP servers or hooks.
-- One question at a time. A 4 KB request cap, and a 150 second timeout.
-- The token sits in `SETTINGS.TXT` on the Joshua Tree disk, in plain text.
-- `--tools` with write tools turns the relay into an agent that changes files. It warns you.
-
-**Voice.** `POST /api/tts` turns text into 22050 Hz PCM for the Pi. The ElevenLabs key stays on the Mac in `~/.config/joshuatree/elevenlabs.key`, which needs `chmod 600`. Requests are capped at 400 characters and 5000 a day.
-
-### Encrypted Pi relay
-
-The Pi sends its relay token over HTTPS. It refuses a plain HTTP relay and never retries without encryption. The i386 build and the default QEMU Terminal still use HTTP on loopback.
-
-Make a private certificate authority (CA) on the Mac. Give the Pi only the public CA. Keep both private keys on the Mac.
-
-```sh
-mkdir -p ~/.config/joshuatree/relay-tls
-chmod 700 ~/.config/joshuatree/relay-tls
-cd ~/.config/joshuatree/relay-tls
-umask 077
-openssl req -x509 -newkey rsa:2048 -nodes -days 365 -subj '/CN=Joshua Tree relay CA' -addext 'basicConstraints=critical,CA:TRUE' -addext 'keyUsage=critical,keyCertSign,cRLSign' -keyout ca.key -out ca.pem
-openssl req -new -newkey rsa:2048 -nodes -subj '/CN=jt-relay' -keyout server.key -out server.csr
-```
-
-Create `server.ext` in that folder:
-
-```text
-basicConstraints=critical,CA:FALSE
-keyUsage=critical,digitalSignature,keyEncipherment
-extendedKeyUsage=serverAuth
-subjectAltName=DNS:jt-relay
-```
-
-Sign the server certificate:
-
-```sh
-openssl x509 -req -in server.csr -CA ca.pem -CAkey ca.key -CAcreateserial -days 30 -sha256 -extfile server.ext -out server.pem
-```
-
-The Pi trusts only this CA and checks the name `jt-relay`, so the Mac's address can change. A certificate made for an IP address is refused. Renew the server certificate before it expires.
-
-Start the relay with TLS, from the repo root:
-
-```sh
-python3 tools/claude-relay/relay.py --lan --turing --token-file ~/.claude-relay-token --tls-cert ~/.config/joshuatree/relay-tls/server.pem --tls-key ~/.config/joshuatree/relay-tls/server.key
-python3 tools/claude-relay/stt.py --lan --token-file ~/.claude-relay-token --tls-cert ~/.config/joshuatree/relay-tls/server.pem --tls-key ~/.config/joshuatree/relay-tls/server.key
-python3 tools/claude-relay/yt.py --lan --token-file ~/.claude-relay-token --tls-cert ~/.config/joshuatree/relay-tls/server.pem --tls-key ~/.config/joshuatree/relay-tls/server.key
-```
-
-Flash the development card with the public CA:
-
-```sh
-CLAUDE_RELAY_HOST=192.168.1.10 TLS_TA="$HOME/.config/joshuatree/relay-tls/ca.pem" tools/flash-pi.sh "/Volumes/PI"
-```
-
-`CLAUDE_RELAY_HOST` is only a first guess. If the Mac moves, the Pi broadcasts one small probe on the LAN and finds the relay. The answer is not trusted. The token goes out only after the Pi proves the `jt-relay` name and our CA.
-
-</details>
 
 ## Raspberry Pi
 

@@ -203,9 +203,11 @@ static void hud(void) {
     utoa10((unsigned)(health < 0 ? 0 : health), num); x = text(num, x, H + 7, DOOR, JT_FACE_BOLD);
     x = text("   Down ", x, H + 7, HINT, JT_FACE_BODY);
     utoa10((unsigned)kills, num); x = text(num, x, H + 7, DOOR, JT_FACE_BOLD);
-    x = text(" of ", x, H + 7, HINT, JT_FACE_BODY); utoa10((unsigned)nfoes, num); text(num, x, H + 7, DOOR, JT_FACE_BOLD);
+    x = text(" of ", x, H + 7, HINT, JT_FACE_BODY); utoa10((unsigned)nfoes, num); x = text(num, x, H + 7, DOOR, JT_FACE_BOLD);
+    char fit[96];
     const char *msg = over == 1 ? "You got out. Space plays again." : over == 2 ? "They got you. Space plays again."
-                    : "arrows walk and turn   space fires   find the pale door";
+                    : "find the pale door   space fires   arrows walk and turn";
+    msg = jt_text_hints(JT_FACE_BODY, msg, W - 14 - x - 20, fit);   /* clear of the counts */
     text(msg, W - 14 - jt_text_width(JT_FACE_BODY, msg), H + 7, over == 1 ? 0x0097C9A0 : HINT, JT_FACE_BODY);
 }
 static void render(void) { cast(); sprites(); hud(); dirty = 0; }

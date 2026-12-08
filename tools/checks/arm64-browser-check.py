@@ -12,7 +12,7 @@ The server has a throwaway self-signed certificate for 10.0.2.2, built into the 
   4. browse .../heavy -> a page that is mostly script and style prints its one sentence.
   5. browse .../loop -> a redirect to itself stops at "browser: too many redirects"; the server saw 4 GETs at most.
   6. open 9 -> "browser: no such link". help lists the commands. All through cmd.c's one cmd_run.
-Nothing typed here ever reaches Claude: the build has no relay token and "claude:" never appears.
+Nothing typed here ever reaches Claude: the build names no service and "claude:" never appears.
 Skips (exit 0) when clang's aarch64 target, ld.lld, openssl or qemu-system-aarch64 is missing.
 Usage: tools/checks/arm64-browser-check.py   (from the repo root)
 """
@@ -92,7 +92,7 @@ fails = []
 def check(name, ok, detail=""):
     print(("  ok: " if ok else "  FAIL: ") + name + ("" if ok else "  " + repr(detail)[:600]))
     if not ok: fails.append(name)
-PROMPT_RE = re.compile(r"(?:Samantha|Claude(?: [A-Z][a-z]+ \d+\.\d+)?) \$ ")   # ask.c's prompt: Samantha by default, a Claude model that answered, or Claude alone with no relay token
+PROMPT_RE = re.compile(r"(?:Samantha|Claude(?: [A-Z][a-z]+ \d+\.\d+)?) \$ ")   # ask.c's prompt
 def lines_after(out, n):   # the browser's output after the n-th "browser: fetching"
     return [l for l in PROMPT_RE.split(out.split("browser: fetching\n")[n])[0].splitlines() if l and not l.startswith("key ")]
 

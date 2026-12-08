@@ -6,7 +6,7 @@ Where it is going, and what has shipped. Open work only. Finished work is in the
 
 A freestanding kernel for i386 and the Raspberry Pi 4, no libc.
 
-**Latest**: 15.0: a 64-bit PC.
+**Latest**: 16: no Mac needed.
 
 <!-- NOTE: The **Latest** field is public-facing copy synced to the landing page's h1/eyebrow. Must read as a feature announcement ("Introducing X."), never a changelog line. Update alongside version bumps. tools/gen/inject-landing-headline.sh reads this line automatically. -->
 
@@ -23,7 +23,7 @@ Rules:
 ### Next, in order
 
 1. **The Bluetooth mouse after warm reboots** [Opus]. On the board (2026-12-06) the mouse was gone after a few reboots and the saver stopped. Two causes fit: the radio failed to come back (`FAILED` makes `bt_can_wake()` false, so the saver stays off by design), or the reconnect run gave up after 30 tries. `bt` and `bt status` say which. Dialling forever was tried and dropped (PR 1272): it holds Wi-Fi every minute and stalls rejoin and calendar sync. If it is the radio, the 10 ms `BT_ON` low in bring-up is the first suspect: 15.11.2 powers it off for 500 ms and tries once more when the first Reset goes unanswered (`arm64-bt-check.py`, warm). If the mouse still goes, `bt status` says whether the reconnect run gave up.
-2. **16.0.0, no Mac relay** [Opus]. Branch `v16/no-relay` is on the card. TESTING.md step 49 on the board, then the i386 half (the Claude app, relay settings, relay-only checks), then merge. Before the merge, the hosted Samantha has to cover what the relay did: on 2026-12-06 it could not write code, read a page, list files, build an app or take a follow-up (docs/GUIDE.md, What to ask her). The weather, the time and the date are answered on the Pi since 15.12.0. The test card says 16.0.0, and `update` takes only a higher number, so that card needs 16.0.1 or one more flash.
+2. **16.0.0, on its own** [Opus]. Built: the Mac relay, the PC's Claude app and their checks are gone, and the hosted Samantha (Turing 10.6.0) writes code, reads pages, lists files and builds apps. Released before its board test on Joshua's word (2026-12-07). Left: TESTING.md step 49 on the board. The test card says 16.0.0, and `update` takes only a higher number, so that card needs 16.0.1 or one more flash.
 3. **17, every core** [Opus]. Every core wakes on all three ports, through UEFI too since 15.12.1. Next: the PC's cores take work behind a lock, then `smp test` with `-smp 4` on all three ports.
 4. **A 64-bit libjt** [Opus], so the ring-3 apps run on the PC (slice 4b).
 5. **Benchmarks in CI** [Sonnet]. Record `tools/bench.sh` and `perf` each release, fail a PR that slows one by more than 10%.
@@ -34,7 +34,7 @@ Rules:
 Where this goes, one major version at a time. 1 to 15 have shipped (see Shipped). 16 to 20 each have a gate: the proof that the major is done. Joshua confirms each number. 21 to 100 follow, each with a gate too.
 
 - **11 to 15, shipped.** 11 a laptop. 12 macOS 27 parity. 13 Bluetooth. 14 graphics: the Pi's V3D draws the desktop. 15 a 64-bit PC: the x86-64 desktop boots through UEFI firmware. Its 15.x steps are still open (see Now).
-- **16 On its own.** Nothing needs the Mac. Samantha calls the model from the Pi over its own HTTPS, with the key on the card. Speech-to-text and Spotify move onto the Pi, and `tools/claude-relay/` is deleted (issues 1227, 1195). Gate: the suite has no relay process anywhere, and `sam` answers on the board with the Mac off.
+- **16 On its own.** Nothing needs the Mac. Samantha calls the model from the Pi over its own HTTPS, with the key on the card. Speech-to-text and Spotify go the same way, and the Mac relay is deleted (issues 1227, 1195). Gate: the suite has no relay process anywhere, and `sam` answers on the board with the Mac off.
 - **17 Every core.** The kernel schedules on all four Pi cores and every PC core, with per-core run queues and spinlocks (issues 1206, 1229). Gate: `smp test` passes with `-smp 4` on all three ports, then on the board.
 - **18 Your files anywhere.** USB mass storage, and apps loaded from disk as ELF files at run time (issues 1207, 1210). FAT32 reads and writes since 2.57.0. Gate: a stick formatted on a Mac mounts, and an app copied onto it runs.
 - **19 Any screen.** Both HDMI ports, external displays, and every app sharp at 2x. Gate: two monitors on the Pi (board).
@@ -42,7 +42,7 @@ Where this goes, one major version at a time. 1 to 15 have shipped (see Shipped)
 - **Mobile companion** (Joshua, 2026-12-02: "an iOS counterpart"). Not the 2027 phone port. A SwiftUI iPhone app that talks to the machine over Bluetooth and the local network, never through a Mac. It sets up Wi-Fi on a fresh card, runs `update`, syncs Notes, Calendar and files, mirrors the screen, and talks to Samantha. Its steps are minors. It takes the next major when its gate passes. Gate: a fresh Pi set up and updated from the phone alone, with no keyboard plugged in.
 - **Goals with no number yet.** Each takes the next major when its gate passes, in whatever order they finish. Printers and scanners (IPP and eSCL; gate: the Mac's stub printer in QEMU, then a real printer). Power management that beats the laptop's stock OS on battery (gate: timed on the board). No phone before 2027 (Joshua, 2026-11-15: "it's a computer not a phone").
 
-- **Benchmarks, a number for every major** (Joshua, 2026-12-06). Today there are two: `tools/bench.sh` (i386 in QEMU: boot to shell 270 ms, heap 225 ns, memcpy 769 MB/s, context switch 3236 ns, disk 10253 KB/s, table in docs/ARCHITECTURE.md) and `tools/bench/face_bench.py` (Samantha's face, best 55 of 100, gate of 38). `tools/pi-bench.py` is remote control, not a benchmark. 15.4.0 ports it to the Pi: `perf` in the Terminal prints boot to desktop, heap, memcpy and card read (`arm64-perf-check.py`); context switch waits for 17. Next: the PC, add frame time (21), per-core scaling (17), USB and card throughput (18) and TLS handshake time (22), record each release's numbers in CI, and fail a PR that slows one by more than 10%.
+- **Benchmarks, a number for every major** (Joshua, 2026-12-06). Today there are two: `tools/bench.sh` (i386 in QEMU: boot to shell 270 ms, heap 225 ns, memcpy 769 MB/s, context switch 3236 ns, disk 10253 KB/s, table in docs/ARCHITECTURE.md) and `tools/bench/face_bench.py` (Samantha's face, best 55 of 100, gate of 38). 15.4.0 ports it to the Pi: `perf` in the Terminal prints boot to desktop, heap, memcpy and card read (`arm64-perf-check.py`); context switch waits for 17. Next: the PC, add frame time (21), per-core scaling (17), USB and card throughput (18) and TLS handshake time (22), record each release's numbers in CI, and fail a PR that slows one by more than 10%.
 
 ### 21 to 100
 
@@ -174,11 +174,10 @@ Each major below has a gate, the same as 16 to 20. The order inside an era can s
 
 - **A 64-bit libjt and the apps** [Opus]. `user/libjt` is 32-bit only, so every ring-3 app still needs a 64-bit build (slice 4b). Check: `x86_64-ring3-check.py` plus the apps.
 - **A real PC from USB** [Opus]. UEFI boot from a USB stick, USB keyboard and mouse, a disk, and one photo of the desktop on real hardware [Joshua]. Today this is proven only in QEMU.
-- **The 15 film.** Branch `film-15`, built with `tools/film/bump.py --major 15`, shipped on its own.
 
 #### 16 On its own
 
-- **Delete the Mac relay** [Opus] (#1227). Steps 1 to 4 shipped in 15.2 to 15.7: `sam`, voice, speech and Spotify reach Turing over the Pi's own HTTPS. Left, in one 16.0.0 PR from branch `v16/no-relay` (the Pi side is built): delete `tools/claude-relay/`, the i386 Claude app, `bench`, `backup` to the Mac, `/model`, `/effort`, Mac-built [[app]] and YouTube (Joshua, 2026-12-06: "Decide"), and move the last relay checks onto `tools/checks/turing_stub.py`. It merges only after TESTING.md step 49 passes on the board. Check: the suite starts no relay, then `sam` on the board with the Mac off.
+- **Delete the Mac relay** (#1227). Done in 16.0.0. With it went `bench`, `backup` to the Mac, `/model`, `/effort`, Mac-built [[app]] and YouTube. The board half of the gate is TESTING.md step 49.
 - **Samantha on the device** [Opus]. The `llm` command and a Samantha fallback are in. Still open: int8 weights for a small chat model (Qwen 0.5B class, under 1 GB) read from the card, its tokenizer, and a KV cache that fits 4 GB. The hosted service stays the default when it answers (15.2.0). Check: `tools/checks/arm64-llm-check.py` on the real tokenizer and a fixed prompt.
 - **`sam`'s first question pays a full TLS handshake, 6 to 7 s on the board** [Sonnet]. 15.8.0 keeps the link open 60 s, so later questions skip it. Turing's Cloudflare front resumes only from session tickets, which BearSSL lacks. Next: time the handshake on the board, crypto (`br_ec_all_m31`, no m64) or network waits. Check: a stub check that fails when two questions cost two handshakes.
 - **Pi security** [Opus]. Verify the HTTPS clock, then drop the build-time clock bootstrap.

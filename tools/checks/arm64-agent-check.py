@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Samantha's agent loop on the ARM Terminal (docs/GUIDE.md), against a stand-in for Turing on the host (turing_stub.py, v16: no relay).
+"""Samantha's agent loop on the ARM Terminal (docs/GUIDE.md), against a stand-in for Turing on the host (turing_stub.py).
 
 Boots arch/arm64/kernel8.elf on QEMU virt with virtio-net and a keyboard, built naming a stand-in
 for Turing as its service (HTTPS here, scripted answers, every turn logged) and a plain http page server for
@@ -103,8 +103,8 @@ def run(name, lines, question, settle):
 
 try:
     print("arm64 agent loop: the Turing stand-in on 127.0.0.1:%d, page server on %d" % (hport, page_port))
-    env = dict({k: v for k, v in os.environ.items() if not k.startswith(("CLAUDE_RELAY", "SAM_HOSTED"))},
-               SAM_HOSTED_HOST="10.0.2.2", SAM_HOSTED_PORT=str(hport), CLAUDE_RELAY_TOKEN_FILE=tmp + "/no-token")
+    env = dict({k: v for k, v in os.environ.items() if not k.startswith("SAM_HOSTED")},
+               SAM_HOSTED_HOST="10.0.2.2", SAM_HOSTED_PORT=str(hport))
     mutate = "--mutate" in sys.argv
     main_c = os.path.join(arch, "main.c"); main_src = open(main_c).read()
     if mutate:   # app_open_name without its Spotlight fallback: only the old named list opens

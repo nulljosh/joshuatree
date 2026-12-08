@@ -27,6 +27,21 @@ int jt_text_draw_half(struct jt_window_info *w, int face, int x, int y, unsigned
    the 1x advances times pct/100. Returns the logical x after the last glyph, or -1 when the window is not hi-res. */
 int jt_text_draw_pct(struct jt_window_info *w, int face, int x, int y, unsigned rgb, const char *s, int pct);
 
+/* A line of hints, three spaces between them, cut to room pixels (16.0.0): whole hints go from the end until the rest fits, so
+   put the one that matters first. The first always stays. Returns buf, 96 bytes. */
+static inline const char *jt_text_hints(int face, const char *s, int room, char buf[96]) {
+    int n = 0;
+    while (s[n] && n < 95) { buf[n] = s[n]; n++; }
+    buf[n] = 0;
+    while (jt_text_width(face, buf) > room) {
+        int i = n - 3;
+        while (i > 0 && !(buf[i] == ' ' && buf[i + 1] == ' ' && buf[i + 2] == ' ')) i--;
+        if (i <= 0) break;
+        buf[n = i] = 0;
+    }
+    return buf;
+}
+
 /* Mono face: DejaVu Sans Mono, ASCII 0x20..0x7E only (anything else draws
    '?'), one size, every glyph the same 8 px advance. Lives in its own object
    (user/libjt/mono.c, own atlas) so only apps that call it pay for it; this

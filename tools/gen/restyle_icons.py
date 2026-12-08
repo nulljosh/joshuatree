@@ -322,18 +322,6 @@ APPS_ONLY = {
         <rect x="59" y="42" width="10" height="62"/>
       </g>"""),
 
-    # Claude (2.14): an eight-spoke spark, cream on the design-system accent #b5502c. Flat, the same
-    # ramp as Music, so only the shared top lip and the contact shadow remain. No text.
-    "claude": ("#B5502C", "#B5502C", "",
-               """
-      <g stroke="#FAF8F4" stroke-width="11" stroke-linecap="round">
-        <line x1="64" y1="28" x2="64" y2="96"/>
-        <line x1="30" y1="62" x2="98" y2="62"/>
-        <line x1="40" y1="38" x2="88" y2="86"/>
-        <line x1="88" y1="38" x2="40" y2="86"/>
-      </g>
-      <circle cx="64" cy="62" r="12" fill="#FAF8F4"/>"""),
-
     # Books: one closed book, cream cover with a deep terracotta spine and a page edge, on the
     # accent #b5502c. Flat, no text, no lines across the cover. Apps folder only.
     "books": ("#B5502C", "#B5502C", "",
@@ -342,7 +330,7 @@ APPS_ONLY = {
       <rect x="30" y="24" width="16" height="80" rx="8" fill="#8E3A1E"/>
       <rect x="50" y="94" width="42" height="5" rx="2.5" fill="#E4DDD3"/>"""),
 
-    # Mines (2.32): one cream mine on the accent #b5502c, flat like Claude and Hamurapi. A round
+    # Mines (2.32): one cream mine on the accent #b5502c, flat like Hamurapi. A round
     # body, four bold spikes and a small accent glint. No text, no flag, no grid.
     "mines": ("#B5502C", "#B5502C", "",
               """

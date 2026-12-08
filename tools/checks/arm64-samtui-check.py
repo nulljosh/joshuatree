@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """`sam` with no question opens Samantha as a full-window chat view inside the ARM Terminal (docs/GUIDE.md).
 
-Against a stand-in for Turing (turing_stub.py, v16: no relay) that waits DELAY seconds before it answers, named at
+Against a stand-in for Turing (turing_stub.py) that waits DELAY seconds before it answers, named at
 10.0.2.2 as the service. Keys go in through QMP send-key on a
 virtio keyboard; everything is read from the UART, where the chat view writes each row it draws as `tui| ...` (the same text
 it hands the renderer). One boot, Terminal open (F2):
@@ -51,7 +51,7 @@ class Service(http.server.BaseHTTPRequestHandler):   # Turing's /api/chat, Ollam
         self.end_headers(); self.wfile.write(out)
     def log_message(self, *a): pass
 hport, ca = serve(tmp, Service)
-base_env = {k: v for k, v in os.environ.items() if not k.startswith(("CLAUDE_RELAY", "SAM_HOSTED"))}
+base_env = {k: v for k, v in os.environ.items() if not k.startswith("SAM_HOSTED")}
 def stub_calls(): return list(calls)
 class Boot:
     def __init__(self):
@@ -101,7 +101,7 @@ class Boot:
 try:
     print("arm64 samtui: the Turing stand-in on 127.0.0.1:%d answers after %ds" % (hport, DELAY))
     subprocess.run(["make", "-C", arch, "clean"], check=True, capture_output=True, timeout=120)
-    env = dict(base_env, SAM_HOSTED_HOST="10.0.2.2", SAM_HOSTED_PORT=str(hport), CLAUDE_RELAY_TOKEN_FILE=tmp + "/no-token")
+    env = dict(base_env, SAM_HOSTED_HOST="10.0.2.2", SAM_HOSTED_PORT=str(hport))
     r = subprocess.run(["make", "-C", arch, "kernel8.elf", "TLS_TA=" + ca], env=env, capture_output=True, text=True, timeout=600)
     if r.returncode: print("FAIL: arch/arm64 does not build:\n" + r.stdout[-2000:] + r.stderr[-2000:]); sys.exit(1)
 

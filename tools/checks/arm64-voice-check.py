@@ -1,45 +1,41 @@
 #!/usr/bin/env python3
-"""ARM64 voice: Samantha's [[say TEXT]] is spoken on the Pi. A stub relay answers `sam hi` with "[[say hello there]]" and
-serves /api/tts (0.4 s of a 440 Hz 16-bit mono PCM at 22050 Hz, relay.py's wire shape); the Terminal must print the
-caption, fetch the clip with the token and the text, report "voice: 8820 samples at 22050 Hz" and queue every sample
-into the app sound ring ("voice: queued 8820 samples"; virt has no PWM, audio.c drains into nothing). Then the stub
-answers /api/tts with 413 and the caption stands alone with "voice: no audio (413)". The token never reaches the UART.
-Skips where clang, ld.lld or qemu is missing.
+"""ARM64 voice: Samantha's [[say TEXT]] is spoken on the Pi. A stand-in for Turing (turing_stub.py, over TLS) answers
+`sam hi` with "[[say hello there]]" and serves /api/speak (0.4 s of a tone, 8-bit 16 kHz PCM); the Terminal must print the
+caption, ask for {"text":"hello there","format":"pcm8"} with no Authorization, report "voice: 6400 samples at 16000 Hz"
+and queue every sample into the app sound ring ("voice: queued 6400 samples"; virt has no PWM, audio.c drains into
+nothing). The chat view's mouth moves with the clip. Then /api/speak says 429 and the caption stands alone.
+Skips where clang, ld.lld, openssl or qemu is missing.
 Usage: tools/checks/arm64-voice-check.py   (from the repo root)
 """
-import http.server, json, math, re, os, shutil, socket, struct, subprocess, sys, tempfile, threading, time
+import http.server, json, math, re, os, shutil, socket, subprocess, sys, tempfile, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from turing_stub import serve
 
 root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 arch = os.path.join(root, "arch/arm64")
-if not all(shutil.which(t) for t in ("clang", "ld.lld", "qemu-system-aarch64")):
-    print("SKIP: clang, ld.lld or qemu-system-aarch64 not installed"); sys.exit(0)
-TOKEN = "voice-check-token-0123456789abcdef"
-tmp = tempfile.mkdtemp(); token_file = tmp + "/token"; open(token_file, "w").write(TOKEN)
+if not all(shutil.which(t) for t in ("clang", "ld.lld", "openssl", "qemu-system-aarch64")):
+    print("SKIP: clang, ld.lld, openssl or qemu-system-aarch64 not installed"); sys.exit(0)
+tmp = tempfile.mkdtemp()
 fails = []
 def check(what, ok, detail=""):
     print(("  ok: " if ok else "  FAIL: ") + what + ("" if ok or not detail else " :: " + detail))
     if not ok: fails.append(what)
-CLIP = b"".join(struct.pack("<h", int(8000 * math.sin(2 * math.pi * 440 * i / 22050))) for i in range(8820))
-tts, calls, refuse = [], [], [False]
-class Relay(http.server.BaseHTTPRequestHandler):
+CLIP = bytes(128 + int(60 * math.sin(i / 5)) for i in range(6400))
+spoke, calls, refuse = [], [], [False]
+class Service(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
-        n = int(self.headers.get("Content-Length", "0")); raw = self.rfile.read(n)
-        auth_ok = self.headers.get("Authorization") == "Bearer " + TOKEN
-        if self.path == "/api/tts":
-            tts.append((auth_ok, json.loads(raw).get("text")))
-            if refuse[0]: body, st, ct = b"text over the cap", 413, "text/plain"
-            elif not auth_ok: body, st, ct = b"no", 401, "text/plain"
-            else: body, st, ct = CLIP, 200, "application/octet-stream"
-        else:   # the first turn speaks, the result turn ends the loop (relay.py's wire shape)
-            calls.append(json.loads(raw).get("prompt", ""))
-            text = b"Sure.\n[[say hello there]]" if len(calls) % 2 else b"Done."
-            body, st, ct = b"S 12345678-1234-1234-1234-123456789abc\n" + text, 200, "text/plain"
+        raw = self.rfile.read(int(self.headers.get("Content-Length", "0"))); st, ct = 200, "application/json"
+        if self.path == "/api/speak":
+            spoke.append((self.headers.get("Authorization"), json.loads(raw)))
+            st, ct, body = (429, "text/plain", b"busy") if refuse[0] else (200, "application/octet-stream", CLIP)
+        else:   # the first turn speaks, the result turn ends the loop
+            calls.append(self.path)
+            text = "Sure.\n[[say hello there]]" if len(calls) % 2 else "Done."
+            body = json.dumps({"model": "samantha", "message": {"role": "assistant", "content": text}, "done": True}).encode()
         self.send_response(st); self.send_header("Content-Type", ct); self.send_header("Content-Length", str(len(body)))
-        if st == 200 and self.path == "/api/tts": self.send_header("X-Sample-Rate", "22050")
-        self.send_header("Connection", "close"); self.end_headers(); self.wfile.write(body)
+        self.end_headers(); self.wfile.write(body)
     def log_message(self, *a): pass
-relay = http.server.HTTPServer(("127.0.0.1", 0), Relay); port = relay.server_address[1]
-threading.Thread(target=relay.serve_forever, daemon=True).start()
+hport, ca = serve(tmp, Service)
 
 class Boot:
     def __init__(self):
@@ -76,10 +72,9 @@ class Boot:
     def close(self): self.q.kill(); self.q.wait()
 
 try:
-    subprocess.run(["make", "-C", arch, "clean"], capture_output=True)   # a plain `make` before leaves claude_cfg.h without the token
-    env = dict({k: v for k, v in os.environ.items() if not k.startswith("CLAUDE_RELAY")}, CLAUDE_RELAY_HOST="10.0.2.2",
-               CLAUDE_RELAY_PORT=str(port), CLAUDE_RELAY_TOKEN_FILE=token_file)
-    r = subprocess.run(["make", "-C", arch], env=env, capture_output=True, text=True, timeout=300)
+    subprocess.run(["make", "-C", arch, "clean"], capture_output=True)   # make does not see the service change
+    env = dict(os.environ, SAM_HOSTED_HOST="10.0.2.2", SAM_HOSTED_PORT=str(hport))
+    r = subprocess.run(["make", "-C", arch, "TLS_TA=" + ca], env=env, capture_output=True, text=True, timeout=300)
     if r.returncode: print("FAIL: arch/arm64 does not build:\n" + r.stdout[-2000:] + r.stderr[-2000:]); sys.exit(1)
     b = Boot()
     if not b.wait_for("net dhcp 10.0.2.15", 20): check("DHCP leased an address", False, b.uart()[-300:])
@@ -87,15 +82,14 @@ try:
     b.wait_for("voice: queued", 60); time.sleep(1)
     out = b.uart()
     check("the caption is printed", "say: hello there" in out, out[-500:])
-    check("the clip was fetched with the token and the text", tts == [(True, "hello there")], repr(tts))
-    check("the clip's size is reported", "voice: 8820 samples at 22050 Hz" in out, out[-500:])
-    check("every sample reached the sound ring", "voice: queued 8820 samples" in out, out[-500:])
-    check("the token never appears on the UART", TOKEN not in out)
+    check("the service was asked for the text as pcm8, no Authorization", spoke == [(None, {"text": "hello there", "format": "pcm8"})], repr(spoke))
+    check("the clip's size is reported", "voice: 6400 samples at 16000 Hz" in out, out[-500:])
+    check("every sample reached the sound ring", "voice: queued 6400 samples" in out, out[-500:])
     # the chat view: the face above the rows, the mouth moving with the clip
     b.ask("sam"); b.wait_for("face: on", 10); time.sleep(0.5)
     for ch in "hi": b.key(ch)
     b.key("ret")
-    b.wait_for("voice: queued", 60); time.sleep(2)
+    b.wait_for("voice: queued", 60, 2); time.sleep(2)
     outf = b.uart()[len(out):]
     mouths = sorted(set(int(m) for m in re.findall(r"face: mouth=(\d+)", outf)))
     check("the chat view drew the face", "face: on" in outf, outf[-300:])
@@ -104,13 +98,13 @@ try:
     out = b.uart()
     refuse[0] = True
     b.ask("sam again")
-    b.wait_for("voice: no audio", 60); time.sleep(0.5)
+    b.wait_for("voice: 10.0.2.2 said 429", 60); time.sleep(0.5)
     out2 = b.uart()[len(out):]
-    check("a refusal leaves the caption and says so", "say: hello there" in out2 and "voice: no audio (413)" in out2 and "voice: queued" not in out2, out2[-400:])
+    check("a refusal leaves the caption and says so", "say: hello there" in out2 and "voice: 10.0.2.2 said 429" in out2 and "voice: queued" not in out2, out2[-400:])
     b.close()
 finally:
-    relay.shutdown()
+    subprocess.run(["make", "-C", arch, "clean"], capture_output=True)   # no stand-in service left for the next build
     shutil.rmtree(tmp, ignore_errors=True)
 if fails:
     print("FAIL: %d of the voice checks failed" % len(fails)); sys.exit(1)
-print("PASS: [[say TEXT]] is fetched from the relay's /api/tts with the token and queued into the Pi's sound ring; a refusal leaves the caption")
+print("PASS: [[say TEXT]] is fetched from the service's /api/speak and queued into the Pi's sound ring; a refusal leaves the caption")

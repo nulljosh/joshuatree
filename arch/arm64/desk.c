@@ -3,7 +3,7 @@
 #include "kmain.h"
 #include "login.h"   /* LOGIN_SETUP_ON (15.3.0) */
 #include "lang.h"
-int ask_busy(void);   /* ask.c: a `sam` request is queued or waiting on the relay */
+int ask_busy(void);   /* ask.c: a `sam` request is queued or waiting on the service */
 #include "power.h"
 #ifdef POWER_FILE_TEST   /* the power check's output catcher: what a Terminal command printed, searched for a word */
 char seen[256];
@@ -595,8 +595,8 @@ void menubar_notify(const char *message) {
 }
 /* 10.0.0, the screen reader (Cmd+F5, or `reader on` in the Terminal). Each arrow along the dock puts "Notes, app, 5 of 12.
    Press Return to open." in the caption above it (dock_hover) and on the UART; once the focus has rested READER_REST, her
-   voice reads it through the relay (ask.c reader_say), so a run of arrows speaks only the last. No relay token: the caption
-   is all there is. */
+   voice reads it through the speech service (ask.c reader_say), so a run of arrows speaks only the last. No service: the
+   caption is all there is. */
 int sd_ready(void); int sd_write(const char *name, const void *data, unsigned len); int sd_enter_jt(int make);
 int fat_read_file(const char *name, void *buf, unsigned bufsize); void fat_cwd_set(unsigned cluster);
 #define READER_REST 60   /* ticks at 100 Hz: 600 ms */

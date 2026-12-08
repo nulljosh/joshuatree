@@ -641,12 +641,15 @@ def scenario_desktop():
         # host's clock saw "full, then nothing" and called the fade broken. Once her fade marker appears we step her clock instead:
         # pause the guest (QMP stop), then loop {cont, 10 ms of host time, stop, read the strip}. Her clock does not run while she
         # is paused, so the number of in-between frames depends on her ticks, not on how slow the runner is.
-        stepping = False
+        # 15.13: reading the marker could itself take most of the fade on a slow runner (three red runs in two days), so her clock is
+        # stepped from before the fade: once the caption is up and her face has been measured, 50 ms at a time, then 10 ms in the fade.
+        stepping = fading = False
         while time.time() < t_end:
             if stepping:
-                m.cmd({"execute": "cont"}); time.sleep(0.01); m.cmd({"execute": "stop"})
+                m.cmd({"execute": "cont"}); time.sleep(0.01 if fading else 0.05); m.cmd({"execute": "stop"})
             img = m.frame((capbox[1] - 4, capbox[3] + 4)); v = darkened(img, base, capbox); samples.append(v)
-            if not stepping and max(samples) > 8 and len(ticks(m, "fade")) > n_fade0:
+            if not fading and max(samples) > 8 and len(ticks(m, "fade")) > n_fade0: fading = True
+            if not stepping and max(samples) > 8 and (fading or (zone_polls >= 8 and "speak: status=" in m.serial())):
                 stepping = True; m.cmd({"execute": "stop"})
             if not stepping and len(samples) % 4 == 0:
                 a = last_open(m); zimg = m.frame((zy0, zy1)); b = last_open(m)

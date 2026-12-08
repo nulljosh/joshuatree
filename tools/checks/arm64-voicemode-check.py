@@ -1,53 +1,40 @@
 #!/usr/bin/env python3
 """ARM64 voice mode: double-tap Space and hold the second tap to talk to Samantha, release to send. The heartest kernel on QEMU virt (no
 microphone: a tone stands in). QMP holds the key down: the UART must say "voice: listening" and "mic mark on", the
-release must say "voice: released", "mic mark off", post the samples to the stub words service and print "you: open
-notes", which reaches the stub relay as the question; with the words service refusing (401) the Terminal says so and
-nothing reaches the relay. The two taps leave no spaces: a line typed around the hold comes out
-as "hi" alone. A quick double tap without the hold stays two spaces. Skips where clang, ld.lld or qemu is missing.
+release must say "voice: released", "mic mark off", post whole 16-bit samples to /api/stt on a stand-in for Turing
+(turing_stub.py, over TLS) with no Authorization and print "you: tell me a joke", which reaches its /api/chat as the
+question; with /api/stt refusing (500) the Terminal says so and nothing is asked. The two taps leave no spaces: a line typed around the hold comes out
+as "hi" alone. A quick double tap without the hold stays two spaces. Skips where clang, ld.lld, openssl or qemu is missing.
 Usage: tools/checks/arm64-voicemode-check.py   (from the repo root)
 """
-import http.server, json, os, shutil, socket, subprocess, sys, tempfile, threading, time
+import http.server, json, os, shutil, socket, subprocess, sys, tempfile, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from turing_stub import serve
 
 root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 arch = os.path.join(root, "arch/arm64")
-if not all(shutil.which(t) for t in ("clang", "ld.lld", "qemu-system-aarch64")):
-    print("SKIP: clang, ld.lld or qemu-system-aarch64 not installed"); sys.exit(0)
-TOKEN = "hear-check-token-0123456789abcdef"
-tmp = tempfile.mkdtemp(); token_file = tmp + "/token"; open(token_file, "w").write(TOKEN)
+if not all(shutil.which(t) for t in ("clang", "ld.lld", "openssl", "qemu-system-aarch64")):
+    print("SKIP: clang, ld.lld, openssl or qemu-system-aarch64 not installed"); sys.exit(0)
+tmp = tempfile.mkdtemp()
 fails = []
 def check(what, ok, detail=""):
     print(("  ok: " if ok else "  FAIL: ") + what + ("" if ok or not detail else " :: " + detail))
     if not ok: fails.append(what)
 
-def free_pair():   # two free ports, P and P + 1, like relay.py at 8765 and stt.py at 8766
-    for p in range(20000, 60000, 7):
-        try:
-            with socket.socket() as a, socket.socket() as b:
-                a.bind(("127.0.0.1", p)); b.bind(("127.0.0.1", p + 1)); return p
-        except OSError: continue
-    sys.exit("no free port pair")
-port = free_pair()
 calls, heard, refuse = [], [], [False]
-class Relay(http.server.BaseHTTPRequestHandler):
+class Service(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
-        n = int(self.headers.get("Content-Length", "0")); d = json.loads(self.rfile.read(n)); calls.append(d)
-        body = b"S 12345678-1234-1234-1234-123456789abc\nOpening Notes. DONEWORD"
-        self.send_response(200); self.send_header("Content-Type", "text/plain"); self.send_header("Content-Length", str(len(body)))
-        self.send_header("Connection", "close"); self.end_headers(); self.wfile.write(body)
+        raw = self.rfile.read(int(self.headers.get("Content-Length", "0"))); st, ct = 200, "text/plain"
+        if self.path == "/api/stt":
+            heard.append((self.headers.get("Authorization"), len(raw)))
+            st, body = (500, b"busy") if refuse[0] else (400, b"bad body") if len(raw) % 2 or len(raw) < 8000 else (200, b"tell me a joke")
+        else:
+            calls.append((self.path, json.loads(raw)["messages"][-1]["content"])); ct = "application/json"
+            body = json.dumps({"model": "samantha", "message": {"role": "assistant", "content": "Here is one. DONEWORD"}, "done": True}).encode()
+        self.send_response(st); self.send_header("Content-Type", ct); self.send_header("Content-Length", str(len(body)))
+        self.end_headers(); self.wfile.write(body)
     def log_message(self, *a): pass
-class Words(http.server.BaseHTTPRequestHandler):
-    def do_POST(self):
-        n = int(self.headers.get("Content-Length", "0")); pcm = self.rfile.read(n)
-        heard.append((self.path, self.headers.get("Authorization"), n))
-        if refuse[0] or self.headers.get("Authorization") != "Bearer " + TOKEN: body, st = b"no or wrong token", 401
-        elif self.path != "/api/stt" or n % 2 or n < 8000: body, st = b"bad body", 400
-        else: body, st = b"tell me a joke", 200
-        self.send_response(st); self.send_header("Content-Type", "text/plain"); self.send_header("Content-Length", str(len(body)))
-        self.send_header("Connection", "close"); self.end_headers(); self.wfile.write(body)
-    def log_message(self, *a): pass
-relay = http.server.HTTPServer(("127.0.0.1", port), Relay); words = http.server.HTTPServer(("127.0.0.1", port + 1), Words)
-for s in (relay, words): threading.Thread(target=s.serve_forever, daemon=True).start()
+hport, ca = serve(tmp, Service)
 
 class Boot:
     def __init__(self):
@@ -84,10 +71,9 @@ class Boot:
     def close(self): self.q.kill(); self.q.wait()
 
 try:
-    subprocess.run(["make", "-C", arch, "clean"], capture_output=True)   # a plain `make` before leaves claude_cfg.h without the token
-    env = dict({k: v for k, v in os.environ.items() if not k.startswith("CLAUDE_RELAY")}, CLAUDE_RELAY_HOST="10.0.2.2",
-               CLAUDE_RELAY_PORT=str(port), CLAUDE_RELAY_TOKEN_FILE=token_file)
-    r = subprocess.run(["make", "-C", arch, "heartest"], env=env, capture_output=True, text=True, timeout=300)
+    subprocess.run(["make", "-C", arch, "clean"], capture_output=True)   # make does not see the service change
+    env = dict(os.environ, SAM_HOSTED_HOST="10.0.2.2", SAM_HOSTED_PORT=str(hport))
+    r = subprocess.run(["make", "-C", arch, "heartest", "TLS_TA=" + ca], env=env, capture_output=True, text=True, timeout=300)
     if r.returncode: print("FAIL: arch/arm64 `make heartest` does not build:\n" + r.stdout[-2000:] + r.stderr[-2000:]); sys.exit(1)
     b = Boot()
     def space(down): b.cmd("input-send-event", events=[{"type": "key", "data": {"down": down, "key": {"type": "qcode", "data": "spc"}}}])
@@ -110,23 +96,22 @@ try:
     out3 = b.uart()
     check("holding Space starts listening", listening and "mic mark on" in out2, out2[-300:])
     check("the level bar is drawn while held", "listening [" in out2 and "release to send" in out2, out2[-300:])
-    check("the release sends the samples with the token", "voice: released" in out3 and len(heard) == 1 and heard[0][0] == "/api/stt" and heard[0][1] == "Bearer " + TOKEN, repr(heard) + out3[-300:])
-    check("the words came back and reached sam", "you: tell me a joke" in out3 and len(calls) == 1 and calls[0]["prompt"].startswith("tell me a joke"), repr(calls) + out3[-300:])
+    check("the release sends the samples to the service, no Authorization", "voice: released" in out3 and len(heard) == 1 and heard[0][0] is None and heard[0][1] >= 8000, repr(heard) + out3[-300:])
+    check("the words came back and reached sam", "you: tell me a joke" in out3 and calls == [("/api/chat", "tell me a joke")], repr(calls) + out3[-300:])
     check("the mic mark went away", "mic mark off" in out3, out3[-300:])
     b.key("ret"); time.sleep(0.5)
     out4 = b.uart()
     check("the taps left no spaces on the line", "% hi\n" in out4 and "% hi " not in out4, out4[-300:])
-    check("the token never appears on the UART", TOKEN not in out4)
-    # the words service refusing (401): reported, and nothing reaches the relay
+    # the service refusing: reported, and sam is not asked
     refuse[0] = True; del calls[:]; del heard[:]
     space(True); time.sleep(0.05); space(False); time.sleep(0.1)
     space(True); b.wait_for("voice: listening", 5, 2); time.sleep(0.6); space(False)
     b.wait_for("hear: no words", 30); time.sleep(0.5)
     out5 = b.uart()[len(out4):]
-    check("a refusal is reported and nothing reaches the relay", "hear: no words (401)" in out5 and len(heard) == 1 and not calls, out5[-300:])
+    check("a refusal is reported and sam is not asked", "hear: 10.0.2.2 said 500" in out5 and "hear: no words" in out5 and len(heard) == 1 and not calls, out5[-300:])
     b.close()
 finally:
-    relay.shutdown(); words.shutdown()
+    subprocess.run(["make", "-C", arch, "clean"], capture_output=True)   # no stand-in service left for the next build
     shutil.rmtree(tmp, ignore_errors=True)
 if fails:
     print("FAIL: %d of the voice mode checks failed" % len(fails)); sys.exit(1)

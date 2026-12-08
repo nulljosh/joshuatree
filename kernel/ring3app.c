@@ -80,7 +80,6 @@
 #include "user_hamurabi.h"
 #include "user_windgate.h"
 #include "user_panes.h"
-#include "user_claude.h"
 #include "user_mines.h"
 #include "user_books.h"
 #include "user_solitaire.h"
@@ -151,7 +150,7 @@ static const struct ring3_app RING3_APPS[] = {
     {"Hamurapi", user_hamurabi, USER_HAMURABI_LEN, USER_HAMURABI_CLEN, USER_HAMURABI_SUM, "HAMURABI.BIN"}, /* shown as Hamurapi; the file, the open= flag and the sources keep the old spelling */
     {"Airwell", user_windgate, USER_WINDGATE_LEN, USER_WINDGATE_CLEN, USER_WINDGATE_SUM, "WINDGATE.BIN"},
     {"Panes", user_panes, USER_PANES_LEN, USER_PANES_CLEN, USER_PANES_SUM, "PANES.BIN"},
-    {"Claude", user_claude, USER_CLAUDE_LEN, USER_CLAUDE_CLEN, USER_CLAUDE_SUM, "CLAUDE.BIN"},
+    {"Chess", user_chess, USER_CHESS_LEN, USER_CHESS_CLEN, USER_CHESS_SUM, "CHESS.BIN"},
     {"Mines", user_mines, USER_MINES_LEN, USER_MINES_CLEN, USER_MINES_SUM, "MINES.BIN"},
     {"Books", user_books, USER_BOOKS_LEN, USER_BOOKS_CLEN, USER_BOOKS_SUM, "BOOKS.BIN"},
     {"Solitaire", user_solitaire, USER_SOLITAIRE_LEN, USER_SOLITAIRE_CLEN, USER_SOLITAIRE_SUM, "SOLITAIRE.BIN"},
@@ -159,7 +158,6 @@ static const struct ring3_app RING3_APPS[] = {
     {"Bricks", user_bricks, USER_BRICKS_LEN, USER_BRICKS_CLEN, USER_BRICKS_SUM, "BRICKS.BIN"},
     {"Depths", user_depths, USER_DEPTHS_LEN, USER_DEPTHS_CLEN, USER_DEPTHS_SUM, "DEPTHS.BIN"},
     {"Snake", user_snake, USER_SNAKE_LEN, USER_SNAKE_CLEN, USER_SNAKE_SUM, "SNAKE.BIN"},
-    {"Chess", user_chess, USER_CHESS_LEN, USER_CHESS_CLEN, USER_CHESS_SUM, "CHESS.BIN"},
 };
 
 /* 2.7.1: the embedded binaries are stored compressed (tools/gen/gen_user_bin.py).
@@ -380,7 +378,6 @@ void movies_ring3_open(void)     { ring3app_launch(&RING3_APPS[25]); } /* 2.2: A
 void hamurabi_ring3_open(void)   { ring3app_launch(&RING3_APPS[26]); } /* 2.7: Apps folder, open=hamu */
 void windgate_ring3_open(void)   { ring3app_launch(&RING3_APPS[27]); } /* 2.8: Apps folder, open=wind */
 void panes_ring3_open(void)      { ring3app_launch(&RING3_APPS[28]); } /* 2.11: Apps folder, open=pane */
-void claude_ring3_open(void)     { ring3app_launch(&RING3_APPS[29]); } /* 2.14: Apps folder, open=claude */
 void mines_ring3_open(void)      { ring3app_launch(&RING3_APPS[30]); } /* Minesweeper: Apps folder, open=mine */
 void books_ring3_open(void)     { ring3app_launch(&RING3_APPS[31]); } /* 2.66: plain-text reader, Apps folder, open=books */
 void solitaire_ring3_open(void) { ring3app_launch(&RING3_APPS[32]); } /* 4.23: Klondike, Apps folder, open=soli */
@@ -388,7 +385,7 @@ void paddle_ring3_open(void)      { ring3app_launch(&RING3_APPS[33]); } /* 4.23:
 void bricks_ring3_open(void)    { ring3app_launch(&RING3_APPS[34]); } /* 4.23: Bricks, Apps folder, open=bric */
 void depths_ring3_open(void)    { ring3app_launch(&RING3_APPS[35]); } /* 4.23: Depths, Apps folder, open=dept */
 void snake_ring3_open(void)     { ring3app_launch(&RING3_APPS[36]); } /* 4.23: Snake, Apps folder, open=snak */
-void chess_ring3_open(void)     { ring3app_launch(&RING3_APPS[37]); } /* 4.25: Chess, Apps folder, open=ches */
+void chess_ring3_open(void)     { ring3app_launch(&RING3_APPS[29]); } /* 4.25: Chess, Apps folder, open=ches */
 void samantha_ring3_open(void)   { ring3app_launch(&RING3_APPS[23]); } /* 1.9.26: dock slot 6, the shell commands and phone mode */
 void notes_ring3_launch(void)    { ring3app_launch(&RING3_APPS[21]); } /* kernel.c's notes_ring3_open runs the legacy NOTES.TXT migration first */
 int  weather_ring3_run(void)     { return ring3app_launch(&RING3_APPS[17]); } 
@@ -476,7 +473,6 @@ void ring3app_autoopen_arm(const char *cl){
         if (pc[0]=='o' && pc[1]=='p' && pc[2]=='e' && pc[3]=='n' && pc[4]=='=' && pc[5]=='h' && pc[6]=='a' && pc[7]=='m' && pc[8]=='u') { ring3app_autoopen_slot = 26; serial_puts("autoopen=hamurapi\n"); } /* the row is named Hamurapi; the flag letters and the files keep the old spelling */
         if (pc[0]=='o' && pc[1]=='p' && pc[2]=='e' && pc[3]=='n' && pc[4]=='=' && pc[5]=='w' && pc[6]=='i' && pc[7]=='n' && pc[8]=='d') { ring3app_autoopen_slot = 27; serial_puts("autoopen=windgate\n"); }
         if (pc[0]=='o' && pc[1]=='p' && pc[2]=='e' && pc[3]=='n' && pc[4]=='=' && pc[5]=='p' && pc[6]=='a' && pc[7]=='n' && pc[8]=='e') { ring3app_autoopen_slot = 28; serial_puts("autoopen=panes\n"); }
-        if (pc[0]=='o' && pc[1]=='p' && pc[2]=='e' && pc[3]=='n' && pc[4]=='=' && pc[5]=='c' && pc[6]=='l' && pc[7]=='a' && pc[8]=='u') { ring3app_autoopen_slot = 29; serial_puts("autoopen=claude\n"); }
         if (pc[0]=='o' && pc[1]=='p' && pc[2]=='e' && pc[3]=='n' && pc[4]=='=' && pc[5]=='m' && pc[6]=='i' && pc[7]=='n' && pc[8]=='e') { ring3app_autoopen_slot = 30; serial_puts("autoopen=mines\n"); }
         if (pc[0]=='o' && pc[1]=='p' && pc[2]=='e' && pc[3]=='n' && pc[4]=='=' && pc[5]=='b' && pc[6]=='o' && pc[7]=='o' && pc[8]=='k' && pc[9]=='s') { ring3app_autoopen_slot = 31; serial_puts("autoopen=books\n"); }
         if (pc[0]=='o' && pc[1]=='p' && pc[2]=='e' && pc[3]=='n' && pc[4]=='=' && pc[5]=='s' && pc[6]=='o' && pc[7]=='l' && pc[8]=='i') { ring3app_autoopen_slot = 32; serial_puts("autoopen=solitaire\n"); }
@@ -484,7 +480,7 @@ void ring3app_autoopen_arm(const char *cl){
         if (pc[0]=='o' && pc[1]=='p' && pc[2]=='e' && pc[3]=='n' && pc[4]=='=' && pc[5]=='b' && pc[6]=='r' && pc[7]=='i' && pc[8]=='c') { ring3app_autoopen_slot = 34; serial_puts("autoopen=bricks\n"); }
         if (pc[0]=='o' && pc[1]=='p' && pc[2]=='e' && pc[3]=='n' && pc[4]=='=' && pc[5]=='d' && pc[6]=='e' && pc[7]=='p' && pc[8]=='t') { ring3app_autoopen_slot = 35; serial_puts("autoopen=depths\n"); }
         if (pc[0]=='o' && pc[1]=='p' && pc[2]=='e' && pc[3]=='n' && pc[4]=='=' && pc[5]=='s' && pc[6]=='n' && pc[7]=='a' && pc[8]=='k') { ring3app_autoopen_slot = 36; serial_puts("autoopen=snake\n"); }
-        if (pc[0]=='o' && pc[1]=='p' && pc[2]=='e' && pc[3]=='n' && pc[4]=='=' && pc[5]=='c' && pc[6]=='h' && pc[7]=='e' && pc[8]=='s') { ring3app_autoopen_slot = 37; serial_puts("autoopen=chess\n"); }
+        if (pc[0]=='o' && pc[1]=='p' && pc[2]=='e' && pc[3]=='n' && pc[4]=='=' && pc[5]=='c' && pc[6]=='h' && pc[7]=='e' && pc[8]=='s') { ring3app_autoopen_slot = 29; serial_puts("autoopen=chess\n"); }
         if (pc[0]=='f' && pc[1]=='b' && pc[2]=='p' && pc[3]=='o' && pc[4]=='k' && pc[5]=='e') { fbpoke_armed = 1; serial_puts("fbpoke armed\n"); }
         if (pc[0]=='b' && pc[1]=='r' && pc[2]=='k' && pc[3]=='p' && pc[4]=='o' && pc[5]=='k' && pc[6]=='e') { brkpoke_armed = 1; serial_puts("brkpoke armed\n"); }
     }

@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """15.7.0, v16 step 4 (arch/arm64/hear.h spotify_direct): Spotify in Blackcomb goes through the service `sam` asks
-(Turing's /api/spotify/page, 10.5.0) over the Pi's own HTTPS, with the card's JT/SPOTIFY.TXT, not the Mac's spotify.py.
+(Turing's /api/spotify/page, 10.5.0) over the Pi's own HTTPS, with the card's JT/SPOTIFY.TXT.
 
 QEMU virt with a card holding JT/SPOTIFY.TXT (client_id=, refresh=R1), the kernel built naming a TLS stand-in for Turing
-(SAM_HOSTED_HOST=10.0.2.2, a throwaway CA as TLS_TA) and no relay token. Blackcomb opens `spotify:`:
+(SAM_HOSTED_HOST=10.0.2.2, a throwaway CA as TLS_TA). Blackcomb opens `spotify:`:
   1. One POST /api/spotify/page with {"cmd":"now", the card's client id, refresh_token R1}; the page (title Spotify) shows.
   2. The stand-in rotates the token (X-Spotify-Refresh: R2): "spotify: saved the new login", and the Prev link's command
-     carries R2, so the card's file really changed. The old spotify_page (relay only) asks nobody and fails 1.
-  3. Neither token ever reaches the UART.
+     carries R2, so the card's file really changed.
+  3. Reload and Back ask for now again: neither ever repeats a command.
+  4. Neither token ever reaches the UART.
 Skips (exit 0) when clang, ld.lld, openssl, mtools or qemu-system-aarch64 is missing.
 Usage: tools/checks/arm64-spotify-direct-check.py   (from the repo root)
 """
@@ -48,8 +49,8 @@ for a in (["mmd", "::JT"], ["mcopy", tmp + "/SPOTIFY.TXT", "::JT/SPOTIFY.TXT"]):
     subprocess.run([a[0], "-i", "%s@@%d" % (card, PART * 512), *a[1:]], capture_output=True, env=MT, check=True)
 
 subprocess.run(["make", "-C", arch, "clean"], capture_output=True)   # make does not see the flags change
-env = dict({k: v for k, v in os.environ.items() if not k.startswith(("CLAUDE_RELAY", "SAM_HOSTED", "JT_WIFI"))},
-           SAM_HOSTED_HOST="10.0.2.2", SAM_HOSTED_PORT=str(hport), CLAUDE_RELAY_TOKEN_FILE=tmp + "/no-such-token")
+env = dict({k: v for k, v in os.environ.items() if not k.startswith(("SAM_HOSTED", "JT_WIFI"))},
+           SAM_HOSTED_HOST="10.0.2.2", SAM_HOSTED_PORT=str(hport))
 r = subprocess.run(["make", "-C", arch, "kernel8.elf", "TLS_TA=" + ca], env=env, capture_output=True, text=True, timeout=600)
 if r.returncode: print("FAIL: arch/arm64 does not build:\n" + r.stdout[-1500:] + r.stderr[-1500:]); sys.exit(1)
 log, sock = tmp + "/uart", tmp + "/qmp"
@@ -94,6 +95,9 @@ try:
     n = len(uart()); key("tab"); wait_for("browser: selected link 1", 10, n); key("ret")
     wait_for("browser: page ", 60, n); time.sleep(0.5)
     check("the next command carries the saved token", len(seen) >= 2 and seen[1][1].get("cmd") == "prev" and seen[1][1].get("refresh_token") == R2, seen)
+    for what, keys in (("reload", ("f5",)), ("Back", ("alt", "left"))):
+        n = len(uart()); k = len(seen); key(*keys); wait_for("browser: page ", 60, n); time.sleep(0.5)
+        check(what + " asks for now, it never presses Prev twice", [c[1].get("cmd") for c in seen[k:]] == ["now"], (seen[k:], uart()[n:][-300:]))
     check("neither token reaches the UART", R1 not in uart() and R2 not in uart())
 finally:
     q.kill(); q.wait()

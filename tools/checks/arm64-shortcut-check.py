@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Shortcuts on the Pi (11.4.0, arch/arm64/cmd.c shortcut_command, ask.c's shortcut plugin): a few Terminal commands under one
-name, kept in JT/SHORTCUT.TXT. Headless QEMU virt with a card, a keyboard, a network card and a stand-in for Turing (turing_stub.py, v16: no relay).
+name, kept in JT/SHORTCUT.TXT. Headless QEMU virt with a card, a keyboard, a network card and a stand-in for Turing (turing_stub.py).
 
   1. `shortcut` with none says how to make one. `shortcut loud = vol 30; vol` saves it, `shortcut loud` runs both
      commands, each shown first (`shortcut> vol 30`), and the volume is 30.
@@ -95,8 +95,8 @@ class Boot:
 
 b = None
 try:
-    env = dict({k: v for k, v in os.environ.items() if not k.startswith(("CLAUDE_RELAY", "SAM_HOSTED"))},
-               SAM_HOSTED_HOST="10.0.2.2", SAM_HOSTED_PORT=str(hport), CLAUDE_RELAY_TOKEN_FILE=str(tmp / "no-token"))
+    env = dict({k: v for k, v in os.environ.items() if not k.startswith("SAM_HOSTED")},
+               SAM_HOSTED_HOST="10.0.2.2", SAM_HOSTED_PORT=str(hport))
     subprocess.run(["make", "-C", str(arch), "clean"], capture_output=True, timeout=60)
     r = subprocess.run(["make", "-C", str(arch), "kernel8.elf", "TLS_TA=" + ca], env=env, capture_output=True, text=True, timeout=600)
     if r.returncode: print(r.stdout[-2000:], r.stderr[-2000:]); print("FAIL: arch/arm64 does not build"); sys.exit(1)
