@@ -1,14 +1,23 @@
 # Joshua Tree Privacy Policy
 
-*Last updated October 2026*
+*Last updated December 8, 2026*
 
-Joshua Tree is an operating system. It doesn't want your data, and it collects as little as it can.
+Joshua Tree is an operating system. Your notes, reminders and files stay on your own disk or card. Some features need the internet, and this page says what each one sends.
 
 ## What leaves your device
-- **The OS.** Joshua Tree itself sends nothing anywhere. Network apps inside it only reach the sites you open.
-- **AI.** Samantha talks to a relay you run on your own Mac. Her answers come from the model that relay uses, so your questions go where you point it and nowhere else.
-- **Voice.** The microphone listens only while you hold Space or run `mic`. What it hears goes to speech-to-text on your own Mac, as text, and is not stored.
-- **Site analytics.** The website uses Cloudflare Web Analytics, which counts visits without cookies and without tracking you across sites. This applies to the website only.
+- **Samantha.** Your question and the recent conversation go to her service, turing.jaybulb.com, which runs on Cloudflare. The Pi encrypts them (HTTPS). The PC version doesn't yet, so someone on your network could read them. If she needs to read a file or look something up to answer, that text goes too. The service doesn't save conversations. To answer, it may search Wikipedia or DuckDuckGo for your question. You can point a Pi at a service of your own in `JT/SAMANTHA.TXT`.
+- **The microphone.** It listens only while you hold Space or run `mic`. The recording goes to our service on Cloudflare to be turned into text, and isn't saved.
+- **Her voice.** The words she says aloud go to ElevenLabs to be spoken. The finished audio is kept for up to a day, so the same line isn't made twice.
+- **Weather and the map.** Your rough location comes from your internet address. It is used to fetch the forecast (Open-Meteo) and, on a PC, a map of your area.
+- **Spotify, mail and calendars.** Only if you set them up. Their keys stay on your card and are sent only to sign in. Spotify's pass through Samantha's service, which doesn't save them.
+- **Other apps and updates.** Apps such as Stocks fetch what they show, and `update` asks for the newest version.
+
+Like any website, these services see your internet address, and Cloudflare keeps short-term request logs.
+
+## The website
+- **The demo.** It is the real system running in your browser tab. What you type stays in the tab, apart from the features above, which go through this site's server. Don't tell the demo's Samantha anything private.
+- **Dev kit waitlist.** Your email is kept so we can tell you when the kit ships. Resend delivers the mail.
+- **Visits.** Cloudflare Web Analytics counts them without cookies and without following you to other sites.
 
 ## What we never do
 No ads. No selling data. No tracking cookies.

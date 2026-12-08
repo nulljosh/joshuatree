@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Privacy · Joshua Tree</title>
-<meta name="description" content="What the Joshua Tree demo sends over the network, and what it keeps.">
+<meta name="description" content="What Joshua Tree and its website send over the network, and what is kept.">
 <link rel="icon" type="image/png" href="mark.png">
 <style>
   :root { color-scheme: light dark; --bg:#f4f3ec; --fg:#261a13; --sub:#66574a; --border:#ddd6c6; --accent:#0062cc; }
@@ -24,29 +24,37 @@
 <body>
 <main>
   <h1>Privacy</h1>
-  <p class="sub">Updated September 25, 2026</p>
+  <p class="sub">Updated December 8, 2026</p>
 
-  <p>Joshua Tree has no accounts, no cookies and no ads. The demo on this site is the real operating system running inside your browser tab. What you type into it stays in that tab and disappears when you close or reload the page.</p>
+  <p>Joshua Tree is an operating system. Your notes, reminders and files stay on your own disk or card. Some features need the internet, and this page says what each one sends.</p>
 
-  <h2>What leaves your browser</h2>
-  <p>A few apps in the demo reach the internet. Those requests go through this site's server, which forwards them and keeps nothing:</p>
+  <h2>What leaves your device</h2>
   <ul>
-    <li><strong>Chat.</strong> Your messages go to Samantha, the assistant from the Turing project, so she can answer. Don't type anything private into the demo's Chat.</li>
-    <li><strong>Weather and the map wallpaper.</strong> Your approximate location comes from your IP address (ip-api.com), and is used to fetch local weather and a satellite map of your area.</li>
-    <li><strong>Stocks.</strong> Market prices come from Yahoo Finance. Nothing about you is sent.</li>
+    <li><strong>Samantha.</strong> Your question and the recent conversation go to her service, turing.jaybulb.com, which runs on Cloudflare. The Pi encrypts them (HTTPS). The PC version doesn't yet, so someone on your network could read them. If she needs to read a file or look something up to answer, that text goes too. The service doesn't save conversations. To answer, it may search Wikipedia or DuckDuckGo for your question. You can point a Pi at a service of your own in <code>JT/SAMANTHA.TXT</code>.</li>
+    <li><strong>The microphone.</strong> It listens only while you hold Space or run <code>mic</code>. The recording goes to our service on Cloudflare to be turned into text, and isn't saved.</li>
+    <li><strong>Her voice.</strong> The words she says aloud go to ElevenLabs to be spoken. The finished audio is kept for up to a day, so the same line isn't made twice.</li>
+    <li><strong>Weather and the map.</strong> Your rough location comes from your internet address. It is used to fetch the forecast (Open-Meteo) and, on a PC, a map of your area.</li>
+    <li><strong>Spotify, mail and calendars.</strong> Only if you set them up. Their keys stay on your card and are sent only to sign in. Spotify's pass through Samantha's service, which doesn't save them.</li>
+    <li><strong>Other apps and updates.</strong> Apps such as Stocks fetch what they show, and <code>update</code> asks for the newest version.</li>
   </ul>
 
-  <h2>Dev kit waitlist</h2>
-  <p>If you leave your email for the dev kit waitlist, it's stored only so we can tell you when it ships, and it's never shared with anyone else.</p>
+  <p>Like any website, these services see your internet address, and Cloudflare keeps short-term request logs.</p>
 
-  <h2>Analytics</h2>
-  <p>The site counts visits with Cloudflare Web Analytics, which uses no cookies and doesn't track you across sites.</p>
+  <h2>The website</h2>
+  <ul>
+    <li><strong>The demo.</strong> It is the real system running in your browser tab. What you type stays in the tab, apart from the features above, which go through this site's server. Don't tell the demo's Samantha anything private.</li>
+    <li><strong>Dev kit waitlist.</strong> Your email is kept so we can tell you when the kit ships. Resend delivers the mail.</li>
+    <li><strong>Visits.</strong> Cloudflare Web Analytics counts them without cookies and without following you to other sites.</li>
+  </ul>
 
-  <h2>Running it yourself</h2>
-  <p>If you boot Joshua Tree from a USB stick or in your own emulator, the same three features make the same requests from your machine. Everything else, your notes, reminders and files, lives on your own disk.</p>
+  <h2>What we never do</h2>
+  <p>No ads. No selling data. No tracking cookies.</p>
 
-  <h2>Questions</h2>
-  <p>Open an issue on <a href="https://github.com/nulljosh/joshuatree/issues">GitHub</a>.</p>
+  <h2>Kids</h2>
+  <p>Joshua Tree isn't aimed at children under 13 and doesn't knowingly collect anything from them.</p>
+
+  <h2>Contact</h2>
+  <p>Questions: <a href="mailto:info@jaybulb.com">info@jaybulb.com</a></p>
 
   <footer><a href="/">Joshua Tree</a> · Apache License 2.0</footer>
 </main>
