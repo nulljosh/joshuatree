@@ -402,6 +402,17 @@ class Shut:
         return self.since is not None and time.time() - self.since >= 0.4
 
 
+class Worst:
+    """The darkest each zone has been in two settled polls running. A caption stands for seconds, so it is in both; on a loaded runner
+    the last frame of her mouth closing can reach the screen after Shut's 0.4 s, and that is in one only (16.1.0)."""
+    def __init__(self, zones): self.zones, self.last, self.worst = zones, None, {k: 0.0 for k in zones}
+
+    def poll(self, img, base):
+        now = {k: darkened(img, base, z) for k, z in self.zones.items()}
+        if self.last: self.worst = {k: max(w, min(now[k], self.last[k])) for k, w in self.worst.items()}
+        self.last = now
+
+
 def window_origin(m, img):
     """Where an ordinary window's picture starts on the screen (physical px), for a screen too big for a full-screen window: the
     test portrait's left eye is a solid green patch, so its top left on the screen less its top left in the window is the origin."""
@@ -442,7 +453,7 @@ def caption_run(m, tag, base, org=(0, 0)):
         return
     tight, fits, boxtop, capB = slot_geom(m)
     zones = face_zones(m, org); slot = slot_box(m, org)
-    worst = {k: 0.0 for k in zones}; seen = 0.0; shut = Shut(); polls = 0
+    zw = Worst(zones); seen = 0.0; shut = Shut(); polls = 0
     y0 = max(0, min([slot[1]] + [z[1] for z in zones.values()]) - 4); y1 = min(m.PH, max([slot[3]] + [z[3] for z in zones.values()]) + 14)
     speech["pcm"] = SILENT
     try:
@@ -455,13 +466,14 @@ def caption_run(m, tag, base, org=(0, 0)):
             v = darkened(img, base, slot)
             if settled:
                 polls += 1; seen = max(seen, v)
-                for k, z in zones.items(): worst[k] = max(worst[k], darkened(img, base, z))
+                zw.poll(img, base)
             if SHOTS and not shot and v > 20: shot = True; m.shot(m.frame(), "14-caption-slot-" + tag.split()[0].replace("/", "-"))
             if m.serial().count("samface: captions=1") > n0: started = True
             if started and captions_gone(m): break
             time.sleep(0.03)
     finally:
         speech["pcm"] = TONE
+    worst = zw.worst
     print(tag + f"captions (one compact row at the bottom, y {boxtop} to {capB}, {'clears' if fits else 'cannot clear'} her lips): darkest in the slot {seen:.1f}; on " + ", ".join(f"{k} {w:.2f}" for k, w in worst.items()) + f" ({polls} polls with her mouth settled shut)")
     if polls < 5: fail(tag, f"her mouth was never settled shut while the captions were up ({polls} polls), so nothing could be measured")
     if not tight: fail(tag, "this check expects a window with no room under her lips for two rows; the slot arithmetic says there is")
@@ -632,7 +644,7 @@ def scenario_desktop():
         tight, fits, boxtop, capB = slot_geom(m)
         capbox = slot_box(m) if tight else bot_box   # her caption's row; the fade and the degree sign are read here
         zones = face_zones(m); zy0 = min(z[1] for z in zones.values()); zy1 = max(z[3] for z in zones.values())
-        zone_worst = {k: 0.0 for k in zones}; shut = Shut(); zone_polls = 0
+        zw = Worst(zones); shut = Shut(); zone_polls = 0
         speech["pcm"] = SILENT   # her mouth stays shut: only a caption can darken her lips, and an open mouth cannot be mistaken for one
         n_lines = len(ticks(m, "line")); n_fade0 = len(ticks(m, "fade"))
         m.typ(MSG); m.keys("ret")
@@ -654,8 +666,7 @@ def scenario_desktop():
             if not stepping and len(samples) % 4 == 0:
                 a = last_open(m); zimg = m.frame((zy0, zy1)); b = last_open(m)
                 settled = shut.poll(a, b); zone_polls += settled
-                if settled:
-                    for k, z in zones.items(): zone_worst[k] = max(zone_worst[k], darkened(zimg, base, z))
+                if settled: zw.poll(zimg, base)
             top = max(samples)
             if top > 8 and not shot_cap and v > 0.9 * top and len(samples) > 8: shot_cap = True; m.shot(m.frame(), "02-caption-visible")
             if top > 8 and not shot_half and 0.3 * top < v < 0.7 * top and len(samples) > 2 and samples[-2] > v: shot_half = True; m.shot(m.frame(), "03-caption-half-faded")
@@ -663,7 +674,7 @@ def scenario_desktop():
             if not stepping: time.sleep(0.03)
         m.cmd({"execute": "cont"})
         speech["pcm"] = TONE
-        top = max(samples)
+        top = max(samples); zone_worst = zw.worst
         print(tag + "captions against her face: one compact row at the bottom, darkest on " + ", ".join(f"{k} {w:.2f}" for k, w in zone_worst.items()) + f" ({zone_polls} polls with her mouth settled shut)")
         if zone_polls < 5: fail(tag, f"her mouth was never settled shut while the captions were up ({zone_polls} polls), so nothing could be measured")
         if not tight: fail(tag, "at 1920x1080 fewer than two rows fit under her lips; the arithmetic in slot_geom says there is room")
