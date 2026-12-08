@@ -131,9 +131,9 @@ def pc64(out):
 
 PLATE = (1520, 560)   # 19:7, book.css .plate
 # scene: the crop's top left corner and its width at the plate's shape
-CROPS = {"desktop": (200, 500, 1520), "launchpad": (0, 62, 1920), "files": (0, 70, 1920), "weather": (0, 70, 1920), "about": (200, 225, 1520),
-         "terminal": (0, 150, 1920), "notes": (0, 70, 1920), "pc64": (0, 391, 1024)}
-FIGURES = ("windows", "samantha")
+CROPS = {"desktop": (200, 500, 1520), "launchpad": (275, 75, 1370), "files": (340, 70, 1240), "weather": (0, 70, 1920), "about": (200, 225, 1520),
+         "terminal": (400, 150, 1120), "notes": (340, 70, 1240), "pc64": (0, 391, 1024)}
+FIGURES = {"windows": (0, 0, 1920, 1080), "samantha": (440, 140, 1480, 850)}   # her answers, large enough to read in print
 def plates(shots):
     art, fig, img = (os.path.join(ROOT, d) for d in ("landing/book/art", "docs/book/shots", "landing/book/img"))
     for d in (art, fig, img): os.makedirs(d, exist_ok=True)
@@ -145,8 +145,8 @@ def plates(shots):
     save(dunes.crop((1920, 900, 3840, 900 + 1920 * 7 // 19)).resize(PLATE, Image.LANCZOS), art + "/dunes.jpg")
     save(dunes.crop((2205, 0, 3840, 2160)).resize((1400, 1850), Image.LANCZOS), art + "/cover-print.jpg", 86)   # 7 x 9.25 in at 200 dpi
     save(Image.open(shots + "/desktop.png"), art + "/cover.jpg")
-    for name in FIGURES:
-        im = Image.open("%s/%s.png" % (shots, name)).convert("RGB"); im.save("%s/%s.png" % (fig, name), optimize=True); save(im, "%s/%s.jpg" % (img, name))
+    for name, box in FIGURES.items():
+        im = Image.open("%s/%s.png" % (shots, name)).convert("RGB").crop(box); im.save("%s/%s.png" % (fig, name), optimize=True); save(im, "%s/%s.jpg" % (img, name))
 
 def ink(src, dst):
     """A two-tone plate (dots and scanlines, the ink baked in) in the house blue on white, whatever ink it was printed in."""

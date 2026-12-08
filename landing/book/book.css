@@ -79,6 +79,7 @@ button { font: inherit; }
 
 .fig { margin: 32px 0; padding: 20px; border: 1px solid var(--rule); border-radius: 6px; color: var(--text); }
 .fig svg, .fig img { display: block; width: 100%; height: auto; }
+.fig svg { overflow: visible; }   /* the outer boxes' strokes sit on the edge */
 .fig img { border-radius: 4px; }
 .fig .fig-sub { opacity: .7; }
 .fig .fig-ink { fill: var(--text); }
@@ -115,12 +116,12 @@ pre:hover .copy, .copy:focus-visible { opacity: 1; }
 :focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 40%, transparent); outline-offset: 2px; }
 
 /* the PDF: a trade paperback page, light ink whatever the reader's theme */
-@page { size: 7in 9.25in; margin: .8in .7in .85in; @bottom-center { content: counter(page); font: 9pt var(--serif); color: #666; } }
+@page { size: 7in 9.25in; margin: .7in .7in .75in; @bottom-center { content: counter(page); font: 9pt var(--serif); color: #666; } }
 @page :first { margin: 0; @bottom-center { content: none; } }
 @media print {
   :root { --accent: #0062cc; --bg: #fff; --bg2: #f3f5f8; --card: #f7f9fb; --text: #14171c; --text2: #4d5663; --border: #d5dbe3; --code-bg: #f5f7fa; --try: #eef5fd;
           --code-k: #0062cc; --code-s: #2f7a4d; --code-c: #6b7684; --code-t: #3b5ea5; --code-n: #7a4fb0; }
-  body { font-size: 10.5pt; line-height: 1.5; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { font-size: 10.5pt; line-height: 1.47; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .bar, .progress, .edit, .copy, .cover-get { display: none !important; }
   .print-only { display: inline; }
   nav.print-only { display: block; }
@@ -140,7 +141,8 @@ pre:hover .copy, .copy:focus-visible { opacity: 1; }
   .contents { display: block; break-after: page; font: 11pt var(--font); }
   .contents .label { font-size: 20pt; letter-spacing: -.02em; text-transform: none; color: var(--text); margin-bottom: 18pt; font-weight: 700; }
   .contents ol { list-style: none; padding: 0; }
-  .contents a { display: grid; grid-template-columns: 28pt 1fr; padding: 5pt 0; border-bottom: .5pt solid var(--border); color: var(--text); }
+  .contents i { font-style: normal; font-variant-numeric: tabular-nums; }
+  .contents a { display: grid; grid-template-columns: 28pt 1fr auto; padding: 5pt 0; border-bottom: .5pt solid var(--border); color: var(--text); }
   .contents small { font: 600 9pt/16pt var(--mono); color: var(--accent); }
   .chapter { break-before: page; padding-top: 0; }
   .chapter + .chapter { border: 0; margin-top: 0; }
@@ -148,7 +150,13 @@ pre:hover .copy, .copy:focus-visible { opacity: 1; }
   .chapter h1 { font-size: 24pt; }
   .chapter h2 { font-size: 15pt; margin-top: 20pt; break-after: avoid; }
   .chapter h3 { break-after: avoid; }
-  pre { font-size: 8.5pt; padding: 8pt 10pt; white-space: pre-wrap; overflow: visible; break-inside: avoid; }
+  .lead { break-after: avoid; }
+  .box, .fig { margin: 14pt 0; }
+  .fig { padding: 10pt; }
+  .fig img { width: auto; max-width: 100%; max-height: 2.6in; margin: 0 auto; }
+  .fig figcaption { margin-top: 8pt; font-size: 9.5pt; }
+  .chapter p, .chapter ul, .chapter ol { margin-bottom: 9pt; }
+  pre { font-size: 7.9pt; padding: 8pt 10pt; white-space: pre-wrap; overflow: visible; break-inside: avoid; }
   pre.output::before { top: 5pt; left: 10pt; }
   pre.output { padding-top: 18pt; }
   .fig, .box, tr { break-inside: avoid; }

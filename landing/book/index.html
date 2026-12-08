@@ -44,18 +44,18 @@
       <p class="cover-get"><a class="btn" href="joshua-tree-book.pdf" download>Download the PDF</a> <a href="joshua-tree-book-print.pdf">Printer version</a> <a href="https://github.com/nulljosh/joshuatree/tree/main/docs/book">Source on GitHub</a></p>
     </div>
     <nav class="contents print-only" aria-hidden="true"><p class="label">Contents</p><ol>
-<li><a href="#00-preface"><small></small>Preface</a></li>
-<li><a href="#01-first-boot"><small>1</small>Your first boot</a></li>
-<li><a href="#02-power-to-pixel"><small>2</small>From power to pixel</a></li>
-<li><a href="#03-the-desktop"><small>3</small>The desktop</a></li>
-<li><a href="#04-apps"><small>4</small>Apps</a></li>
-<li><a href="#05-the-card"><small>5</small>Files and the card</a></li>
-<li><a href="#06-online"><small>6</small>Online</a></li>
-<li><a href="#07-updating-itself"><small>7</small>Updating itself</a></li>
-<li><a href="#08-samantha"><small>8</small>Samantha</a></li>
-<li><a href="#09-checks"><small>9</small>How it stays working</a></li>
-<li><a href="#10-new-ground"><small>10</small>New ground</a></li>
-<li><a href="#appendix-a"><small>A</small>The user guide</a></li>
+<li><a href="#00-preface"><small></small>Preface<i data-page="00-preface"></i></a></li>
+<li><a href="#01-first-boot"><small>1</small>Your first boot<i data-page="01-first-boot"></i></a></li>
+<li><a href="#02-power-to-pixel"><small>2</small>From power to pixel<i data-page="02-power-to-pixel"></i></a></li>
+<li><a href="#03-the-desktop"><small>3</small>The desktop<i data-page="03-the-desktop"></i></a></li>
+<li><a href="#04-apps"><small>4</small>Apps<i data-page="04-apps"></i></a></li>
+<li><a href="#05-the-card"><small>5</small>Files and the card<i data-page="05-the-card"></i></a></li>
+<li><a href="#06-online"><small>6</small>Online<i data-page="06-online"></i></a></li>
+<li><a href="#07-updating-itself"><small>7</small>Updating itself<i data-page="07-updating-itself"></i></a></li>
+<li><a href="#08-samantha"><small>8</small>Samantha<i data-page="08-samantha"></i></a></li>
+<li><a href="#09-checks"><small>9</small>How it stays working<i data-page="09-checks"></i></a></li>
+<li><a href="#10-new-ground"><small>10</small>New ground<i data-page="10-new-ground"></i></a></li>
+<li><a href="#appendix-a"><small>A</small>The user guide<i data-page="appendix-a"></i></a></li>
     </ol></nav>
 <section class="chapter" data-src="docs/book/00-preface.md">
 <header class="opener"><div class="plate" style="--img: url(art/dunes.jpg)" aria-hidden="true"></div></header>
@@ -70,17 +70,17 @@
 <h2 id="00-preface-how-to-read-it">How to read it</h2>
 <p>Read the chapters in order the first time. Each one builds on the one before and ends with something you can run. Type the commands yourself instead of copying them. You learn a machine through your fingers.</p>
 <aside class="box note"><p class="box-h">Note</p><p>This book is built from the same files as the system. When the code changes, the chapter that describes it changes with it.</p></aside>
-<p>When you see a block like this one, it is something to type into the Terminal app on a Mac:</p>
+<p class="lead">When you see a block like this one, it is something to type into the Terminal app on a Mac:</p>
 <pre class="shell"><code>make run</code></pre>
 <h2 id="00-preface-getting-joshua-tree">Getting Joshua Tree</h2>
-<p>Open Terminal and type these three lines. The first copies the project onto your computer, the second steps into its folder, and the third installs the two tools it needs:</p>
+<p class="lead">Open Terminal and type these three lines. The first copies the project onto your computer, the second steps into its folder, and the third installs the two tools it needs:</p>
 <pre class="shell"><code>git clone https://github.com/nulljosh/joshuatree
 cd joshuatree
 brew install lld qemu</code></pre>
 <p>If Terminal says it can't find <code>brew</code>, install Homebrew first from brew.sh.</p>
 <p><code>lld</code> is a <b>linker</b>: it joins the pieces of the system into one file a computer can start. QEMU is an <b>emulator</b>: a pretend computer that runs inside your Mac, so you can start Joshua Tree without touching real hardware. The <b>compiler</b>, which turns code into instructions the processor understands, is already on your Mac. It's called clang.</p>
 <h2 id="00-preface-pictures">Pictures</h2>
-<p>Most pictures in this book are screenshots of Joshua Tree itself, taken by a script (<code>tools/gen/book-shots.py</code>) that starts the real system and presses the keys. A few are printed in blue dots and lines, like an old book. Two of those began as photographs on Wikimedia Commons:</p>
+<p class="lead">Most pictures in this book are screenshots of Joshua Tree itself, taken by a script (<code>tools/gen/book-shots.py</code>) that starts the real system and presses the keys. A few are printed in blue dots and lines, like an old book. Two of those began as photographs on Wikimedia Commons:</p>
 <ul><li>Chapter 1: <em>Raspberry Pi 4 Model B - Side</em> by Laserlicht, CC BY-SA 4.0. The plate made from it is shared under the same licence.</li><li>Chapter 2: <em>Intel 80386 DX die</em> by Pauli Rautakorpi, CC BY 3.0.</li></ul>
 <a class="edit" href="https://github.com/nulljosh/joshuatree/edit/main/docs/book/00-preface.md">Edit this page</a>
 </section>
@@ -89,17 +89,17 @@ brew install lld qemu</code></pre>
 <h1 id="01-first-boot">Your first boot</h1>
 <p>In this chapter you build Joshua Tree and start it twice: first on a pretend computer inside your Mac, then on a real Raspberry Pi 4.</p>
 <h2 id="01-first-boot-building-it">Building it</h2>
-<p>In Terminal, inside the <code>joshuatree</code> folder, type:</p>
+<p class="lead">In Terminal, inside the <code>joshuatree</code> folder, type:</p>
 <pre class="shell"><code>make</code></pre>
 <p><code>make</code> is a tool that follows a recipe. Joshua Tree's recipe, the <code>Makefile</code>, tells it to compile every file under <code>kernel/</code>, <code>drivers/</code> and <code>lib/</code> for an i386 processor (the 32-bit Intel family) and join them into one file called <code>kernel.elf</code>.</p>
 <p>The <b>kernel</b> is the heart of an operating system. It is the first program to run after the computer's built-in startup code, the <b>firmware</b>, has finished. That means the kernel has no one to ask for help. There is no operating system underneath it to open files or draw text. The kernel has to do all of that itself.</p>
 <h2 id="01-first-boot-booting-it">Booting it</h2>
-<p><b>Booting</b> means starting a computer and its operating system. Type:</p>
+<p class="lead"><b>Booting</b> means starting a computer and its operating system. Type:</p>
 <pre class="shell"><code>make run</code></pre>
 <p>QEMU starts a pretend PC, loads <code>kernel.elf</code> and jumps to its first instruction. A few seconds later you see the desktop: a menu bar along the top, the dock along the bottom, and the plain blue wallpaper the PC version starts with.</p>
 <aside class="box note"><p class="box-h">Note</p><p><code>./check.sh</code> boots the same kernel without opening a window and checks that it reached the desktop. Every change to Joshua Tree has to pass that check, and about four hundred others, before it is allowed in.</p></aside>
 <h2 id="01-first-boot-on-a-raspberry-pi">On a Raspberry Pi</h2>
-<p>The Pi version lives in its own folder, <code>arch/arm64/</code>. Put a micro SD card in your Mac and type:</p>
+<p class="lead">The Pi version lives in its own folder, <code>arch/arm64/</code>. Put a micro SD card in your Mac and type:</p>
 <pre class="shell"><code>tools/flash-pi.sh</code></pre>
 <p>This builds <code>kernel8.img</code>, the Pi's version of the kernel, and copies it to the card along with the Pi's own startup files. Anything already on the card is saved as a backup first. Put the card in the Pi, plug in a screen, a keyboard and a mouse, and switch it on. The Pi starts on a wallpaper called Dunes: glass hills at sunset, with one tiny Joshua tree on the far ridge. The first time, it says hello and helps you make your account.</p>
 <aside class="box try"><p class="box-h">Try it yourself</p><p>Open Terminal from the dock and type <code>mem</code>, then <code>cores</code>. <code>mem</code> shows how much memory the kernel has handed out so far. <code>cores</code> lists the Pi's four <b>cores</b>, the parts of its processor that can each run a program at the same time. Both answers come from code you just built.</p></aside>
@@ -153,7 +153,7 @@ brew install lld qemu</code></pre>
 <p>On the PC, the <code>boot/</code> folder holds a few lines of <b>assembly</b>, the language closest to what the processor actually reads. Those lines set up a <b>stack</b>, the scratch pad the processor uses to remember where it is, and then call <code>kmain</code>, the kernel's first function written in C. From there, each part of the system starts in turn: memory, <b>interrupts</b> (signals hardware sends to say "something happened"), the timer, the keyboard and mouse, the disk, and last of all the screen.</p>
 <p>On the Pi, the firmware starts the kernel on core 0 and keeps the other three cores waiting. <code>arch/arm64/main.c</code> turns on the <b>MMU</b>, the part of the chip that decides which memory each program may touch, and the <b>caches</b>, small fast memories that keep recently used data close by. It wakes the other cores. Then it asks the firmware, through a channel called the mailbox, where the <b>framebuffer</b> is: the block of memory that holds every pixel on the screen. Change those bytes and the picture changes. Then it starts drawing.</p>
 <p>Here is how the PC's <code>kmain</code> begins, in <code>kernel/kmain.c</code>. The very first thing it does is get the <b>serial port</b> working. A serial port sends text out one letter at a time, and it is how every check in Chapter 9 watches a boot it can't see.</p>
-<p><b>Listing 2-1:</b> The first lines of <code>kmain</code> (abridged)</p>
+<p class="lead"><b>Listing 2-1:</b> The first lines of <code>kmain</code> (abridged)</p>
 <pre class="code"><code><span class="t">void</span> kmain(<span class="k">unsigned</span> <span class="t">int</span> multiboot_info_addr){
     serial_init();
     serial_puts(<span class="s">"=== kmain boot start === v"</span> JT_VERSION_STR <span class="s">"\n"</span>);
@@ -163,7 +163,7 @@ brew install lld qemu</code></pre>
         &amp;&amp; (*(<span class="k">unsigned</span> <span class="t">int</span> *)multiboot_info_addr &amp; (<span class="n">1u</span> &lt;&lt; <span class="n">12</span>))) {
         <span class="k">const</span> <span class="k">unsigned</span> <span class="t">char</span> *mb = (<span class="k">const</span> <span class="k">unsigned</span> <span class="t">char</span> *)multiboot_info_addr;
         ...</code></pre>
-<p>Line by line:</p>
+<p class="lead">Line by line:</p>
 <ul><li><code>serial_init()</code> switches the serial port on, and <code>serial_puts</code> sends the first message, with the version number in it.</li><li><code>entropy_init()</code> starts collecting randomness. Later, the system needs numbers nobody can guess, for example to protect passwords, so it begins gathering them straight away. The comment's DRBG is the random number generator, and a salt is a random value mixed into each password.</li><li>The long <code>if</code> reads a message from the <b>bootloader</b>, the small program that loaded the kernel.</li></ul>
 <p>The bootloader hands <code>kmain</code> exactly one number: the address in memory of an information block. Bit 12 of the block's first number is a yes-or-no flag that means "I also set up a screen for you." If it is on, the bytes after it say where the screen's memory is and how wide the screen is.</p>
 <p>Why check that the address is below <code>0x400000</code>? That number is 4 MB, written in <b>hexadecimal</b>, counting in sixteens, which programmers use for memory addresses. At this moment only the first few megabytes of memory are set up for the kernel to use. So it reads the block only if the block is inside that area, where it can still reach it.</p>
@@ -173,7 +173,7 @@ brew install lld qemu</code></pre>
 <h2 id="02-power-to-pixel-the-wallpaper">The wallpaper</h2>
 <p><code>arch/arm64/wall.c</code> paints the desktop's background. On the Pi, the default is Dunes, a picture 1920 by 1080 pixels. At that size it would fill 8 MB, more than the whole system, so it is stored as a <b>JPEG</b>, the same kind of squeezed picture a camera makes, in just 126 KB. <code>drivers/jpeg.c</code> unpacks it once, the first time it is drawn.</p>
 <p>The function <code>wall_span</code> paints one row at a time, and it has to be fast. When you drag a window, the wallpaper behind it is repainted every frame, many times a second.</p>
-<p><b>Listing 2-2:</b> Drawing one row of Dunes, from <code>arch/arm64/wall.c</code> (abridged)</p>
+<p class="lead"><b>Listing 2-2:</b> Drawing one row of Dunes, from <code>arch/arm64/wall.c</code> (abridged)</p>
 <pre class="code"><code><span class="t">void</span> wall_span(<span class="k">unsigned</span> *dst, <span class="t">int</span> x, <span class="t">int</span> y, <span class="t">int</span> n,
                <span class="t">int</span> w, <span class="t">int</span> h, <span class="t">int</span> swap) {
     <span class="k">unsigned</span> k = (wall_rgb &amp; WALL_PIC) &gt;&gt; <span class="n">24</span>;
@@ -242,8 +242,8 @@ brew install lld qemu</code></pre>
 </svg><figcaption><b>Figure 4-1:</b> Apps run in ring 3 and reach the hardware only through the kernel.</figcaption></figure>
 <h2 id="04-apps-system-calls">System calls</h2>
 <p>An app can't touch the screen, the card or the network itself. It has to ask the kernel, with a <b>system call</b>: "draw this rectangle", "read this file", "which key was pressed?" The kernel checks the request, does the work and hands back the answer. Think of a bank counter: you never walk into the vault, you ask the teller. That wall between apps and hardware is why one app crashing never takes the others down with it.</p>
-<p>The smallest real app in the project is <code>user/hello.c</code>. It exists to prove that system calls work, and it's worth reading all of it. Here is how it begins:</p>
-<p><b>Listing 4-1:</b> An app with no libc and no crt0, from <code>user/hello.c</code> (abridged)</p>
+<p class="lead">The smallest real app in the project is <code>user/hello.c</code>. It exists to prove that system calls work, and it's worth reading all of it. Here is how it begins:</p>
+<p class="lead"><b>Listing 4-1:</b> An app with no libc and no crt0, from <code>user/hello.c</code> (abridged)</p>
 <pre class="code"><code><span class="k">#include</span> <span class="s">"jtsys.h"</span>
 
 __attribute__((section(<span class="s">".text.start"</span>), used))
@@ -266,7 +266,7 @@ __attribute__((section(<span class="s">".text.start"</span>), used))
 <p>The Makefile compiles each app, squeezes it and packs it inside the kernel, so a fresh card already has every app on it. Apps you add later come from the store as <b>signed</b> bundles.</p>
 <h2 id="04-apps-signed-apps">Signed apps</h2>
 <p>A store app arrives with a <b>digital signature</b>: a number that only the holder of a secret key can make, but that anyone with the matching public key can check. Joshua Tree uses a kind called ECDSA P-256. Before a single byte is written to the card, <code>arch/arm64/appsig.c</code> checks the signature with BearSSL, a small security library. An app signed under one name won't pass under another.</p>
-<p><b>Listing 4-2:</b> Checking a signature, from <code>arch/arm64/appsig.c</code></p>
+<p class="lead"><b>Listing 4-2:</b> Checking a signature, from <code>arch/arm64/appsig.c</code></p>
 <pre class="code"><code><span class="k">static</span> <span class="t">int</span> signed_by(<span class="k">const</span> <span class="k">unsigned</span> <span class="t">char</span> *key,
                      <span class="k">const</span> <span class="t">char</span> *name, <span class="k">unsigned</span> n,
                      <span class="k">const</span> <span class="t">void</span> *img, <span class="k">unsigned</span> <span class="t">long</span> len,
@@ -321,7 +321,7 @@ __attribute__((section(<span class="s">".text.start"</span>), used))
 <p>Mail signs in from its own window. The box that asks for your password is drawn by the kernel, not by the app, so your password never passes through the app at all. Calendar keeps in step with your other calendars over <b>CalDAV</b>, the same system your phone uses.</p>
 <h2 id="06-online-blackcomb">Blackcomb</h2>
 <p>Blackcomb is the web browser, in <code>arch/arm64/browser.c</code>. It downloads a page into one space in memory of up to 6 MB, unpacks it if it arrived squeezed, and draws the text and pictures. That 6 MB limit matters far beyond browsing, as the next chapter shows.</p>
-<p><b>Listing 6-1:</b> The limit, from <code>arch/arm64/browser.c</code></p>
+<p class="lead"><b>Listing 6-1:</b> The limit, from <code>arch/arm64/browser.c</code></p>
 <pre class="code"><code><span class="k">#define</span> RAW_MAX (<span class="n">6u</span> &lt;&lt; <span class="n">20</span>)  <span class="c">/* the reply as it came, headers and all */</span></code></pre>
 <p>One line, and it decides how much the Pi can download in one go. <code>6u &lt;&lt; 20</code> means 6 shifted left by 20 bits, which is 6 × 1,048,576 bytes: 6 MiB, including the <b>headers</b>, the short labels a web server sends before the page itself. The job that builds each release reads this same number, as you will see.</p>
 <aside class="box try"><p class="box-h">Try it yourself</p><p>Open Blackcomb from the dock and visit a plain page such as <code>example.com</code>. Then type <code>update</code> in Terminal. The same networking code asks GitHub whether a newer Joshua Tree is out.</p></aside>
@@ -367,7 +367,7 @@ __attribute__((section(<span class="s">".text.start"</span>), used))
 </svg><figcaption><b>Figure 7-1:</b> An update is read, fetched, verified and tried once before it is kept.</figcaption></figure>
 <p>The signature is the same kind as an app's in Chapter 4, made over the kernel under the name <code>os.image</code>. App names can't contain a dot, so no signed app can ever pass itself off as a signed kernel.</p>
 <p>Two keys may sign a kernel. The <b>app key</b> lives on Joshua's Mac and also signs the apps in the store. The <b>release key</b> is held as a secret by GitHub's release job, which signs each new <code>kernel8.img</code> the moment it is built, so an update needs no step on the Mac. The release key is trusted for the kernel only. <code>appsig_os_ok</code> accepts either key. <code>appsig_ok</code>, the check every app goes through, accepts the app key alone. So the release job can ship the system but never an app.</p>
-<p><b>Listing 7-1:</b> The gate in <code>arch/arm64/update.c</code> (abridged)</p>
+<p class="lead"><b>Listing 7-1:</b> The gate in <code>arch/arm64/update.c</code> (abridged)</p>
 <pre class="code"><code><span class="t">int</span> st = get(UPDATE_DL, latest, <span class="s">"kernel8.img"</span>, &amp;img, &amp;il);
 ...
 st = get(UPDATE_DL, latest, <span class="s">"kernel8.sig"</span>, &amp;sig, &amp;sl);
@@ -400,8 +400,8 @@ st = get(UPDATE_DL, latest, <span class="s">"kernel8.sig"</span>, &amp;sig, &amp
 <aside class="box try"><p class="box-h">Try it yourself</p><p>With the Pi on Wi-Fi, type <code>sam what's the weather like</code> in Terminal, then <code>sam why is the sky blue</code>. The Pi answers the first one itself. Or hold Space on the desktop and ask her out loud.</p></aside>
 <h2 id="08-samantha-actions">Actions</h2>
 <p>Some answers do things. When Samantha replies with an <b>action</b>, such as writing a note or blinking the Pi's light, <code>arch/arm64/ask.c</code> carries it out on the Pi. It only carries out actions it already knows.</p>
-<p>The rules are strict on purpose. An action must be a line on its own, wrapped in double square brackets, like <code>[[led blink]]</code>. It can be at most 80 characters long, and an answer can hold at most four. Here is the start of the function that finds them:</p>
-<p><b>Listing 8-1:</b> Finding actions in an answer, from <code>arch/arm64/ask.c</code> (abridged)</p>
+<p class="lead">The rules are strict on purpose. An action must be a line on its own, wrapped in double square brackets, like <code>[[led blink]]</code>. It can be at most 80 characters long, and an answer can hold at most four. Here is the start of the function that finds them:</p>
+<p class="lead"><b>Listing 8-1:</b> Finding actions in an answer, from <code>arch/arm64/ask.c</code> (abridged)</p>
 <pre class="code"><code><span class="k">#define</span> ACT_MAX <span class="n">4</span>
 <span class="k">static</span> <span class="k">unsigned</span> take_actions(<span class="t">char</span> *s, <span class="k">unsigned</span> n) {
     ...
@@ -429,11 +429,11 @@ st = get(UPDATE_DL, latest, <span class="s">"kernel8.sig"</span>, &amp;sig, &amp
 <p>Each check is a script in <code>tools/checks/</code>. Most of them boot a real kernel in QEMU, press keys and click the mouse through <b>QMP</b> (QEMU's remote control), then read what is on the screen or in the serial log.</p>
 <p>A good check passes only when the code is right. Joshua Tree calls that <b>discriminating</b>: if you undo the fix, the check must fail. A check that passes no matter what proves nothing.</p>
 <p>Take the size check from Chapter 7. It builds the real Pi image and fails if the image is too big to download. When it was added, it was run once with the old, unsqueezed wallpaper put back, and it failed, exactly as it should. Only then was it trusted.</p>
-<p><b>Listing 9-1:</b> One line of <code>tools/checks/ci-suite.sh</code>, split here to fit the page</p>
+<p class="lead"><b>Listing 9-1:</b> One line of <code>tools/checks/ci-suite.sh</code>, split here to fit the page</p>
 <pre class="shell"><code>once |8|Pi image size (13.27.3): kernel8.img stays under the 6225920
         bytes a Pi's update can fetch ...
     |python3 ./tools/checks/arm64-image-size-check.py</code></pre>
-<p>The line has four parts, separated by bars:</p>
+<p class="lead">The line has four parts, separated by bars:</p>
 <ol><li><code>once</code>: it runs one time. A check that fails has failed, with no second try to hide a real fault.</li><li><code>8</code>: which group of checks, or <b>shard</b>, runs it.</li><li>What it proves, in plain words.</li><li>The command that runs it.</li></ol>
 <p>The plain words matter most. When a check fails, its description is the first thing anyone reads.</p>
 <h2 id="09-checks-the-suite">The suite</h2>
@@ -473,12 +473,12 @@ st = get(UPDATE_DL, latest, <span class="s">"kernel8.sig"</span>, &amp;sig, &amp
 <p>The PC in Chapter 2 runs in 32-bit protected mode. <code>arch/x86_64/</code> is the start of what comes next: a kernel that runs in <b>long mode</b>, where every memory address is 64 bits wide, so it can reach far more memory.</p>
 <p>It was built in slices. First the machine itself: interrupts, the timer, memory, a keyboard and mouse. Then ring 3, with each program in its own separate memory. Then the desktop.</p>
 <p>The desktop is not a copy. <code>arch/x86_64/desk.c</code> takes the Pi's own drawing, wallpaper and text code and builds it for the 64-bit PC, so the menu bar, the dock and the Console look the same on all three machines.</p>
-<aside class="box try"><p class="box-h">Try it yourself</p><p>Build the 64-bit kernel and boot it in QEMU:</p>
+<aside class="box try"><p class="box-h">Try it yourself</p><p class="lead">Build the 64-bit kernel and boot it in QEMU:</p>
 <pre class="shell"><code>make -C arch/x86_64 run</code></pre>
 <p>The serial log ends with <code>JT64 desk up</code>.</p></aside>
 <h2 id="10-new-ground-booting-through-uefi">Booting through UEFI</h2>
 <p>That <code>run</code> command cheats a little: QEMU loads the kernel itself. A real PC doesn't. Its firmware is <b>UEFI</b>, and UEFI will only start a program called <code>BOOTX64.EFI</code> from a FAT disk.</p>
-<p><code>arch/x86_64/efi.c</code> is that program. It carries the kernel inside it. When the firmware starts it, it does four things, in order:</p>
+<p class="lead"><code>arch/x86_64/efi.c</code> is that program. It carries the kernel inside it. When the firmware starts it, it does four things, in order:</p>
 <ol><li>It copies the kernel to the place in memory it was built for, the 1 MiB mark, and clears the memory the kernel will use.</li><li>It asks the firmware for a screen of 1024 by 768 pixels, the desktop's own size.</li><li>It reads the <b>memory map</b>, the firmware's list of which memory is free, and tells the firmware it is finished with it.</li><li>It writes the map and the screen's details into a small block the kernel already knows how to read (<code>handoff.h</code>), and jumps into the kernel. It never comes back.</li></ol>
 <figure class="fig"><svg viewBox="0 0 680 66" role="img" aria-label="UEFI loads BOOTX64.EFI, which hands the kernel a screen and a memory map" font-family="Tree Sans, -apple-system, Helvetica, sans-serif" font-size="13">
 <rect x="0.0" y="10" width="147.5" height="46" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
@@ -498,7 +498,7 @@ st = get(UPDATE_DL, latest, <span class="s">"kernel8.sig"</span>, &amp;sig, &amp
 <text x="606.2" y="45.5" text-anchor="middle" fill="currentColor">desk.c</text>
 </svg><figcaption><b>Figure 10-1:</b> UEFI loads BOOTX64.EFI, which hands the kernel a screen and a memory map.</figcaption></figure>
 <p>If any step fails, it prints the reason on the screen and stops. A PC that won't start tells you why.</p>
-<aside class="box try"><p class="box-h">Try it yourself</p><p>Build the loader:</p>
+<aside class="box try"><p class="box-h">Try it yourself</p><p class="lead">Build the loader:</p>
 <pre class="shell"><code>make -C arch/x86_64 efi</code></pre></aside>
 <p><code>tools/checks/x86_64-uefi-check.py</code> does the rest. It puts <code>BOOTX64.EFI</code> on a pretend FAT disk, starts OVMF, a free UEFI firmware, in <code>qemu-system-x86_64</code> with no shortcuts at all, and checks that the desktop appears. Like every check in Chapter 9, it is discriminating: a kernel that ignores the screen the loader handed it must fail.</p>
 <h2 id="10-new-ground-waking-every-core">Waking every core</h2>
@@ -515,8 +515,6 @@ st = get(UPDATE_DL, latest, <span class="s">"kernel8.sig"</span>, &amp;sig, &amp
 <header class="opener"><div class="plate" style="--img: url(art/notes.jpg)" aria-hidden="true"></div><p class="chap-no"><span>Appendix A</span><b>A</b></p></header>
 <h1 id="appendix-a">The user guide</h1>
 <p>How to use it, put it on a Raspberry Pi 4, and build the hardware.</p>
-<p>&lt;img src="brand/readme-desktop.png" width="100%" alt="The desktop on a Raspberry Pi, on its Dunes wallpaper"&gt;</p>
-<p>&lt;p&gt; &lt;img src="../landing/shots/app-notes.webp" width="32%" alt="Notes"&gt; &lt;img src="../landing/shots/app-terminal.webp" width="32%" alt="The Terminal"&gt; &lt;img src="../landing/shots/app-weather.webp" width="32%" alt="Weather"&gt; &lt;/p&gt;</p>
 <h2 id="appendix-a-use-it">Use it</h2>
 <h3 id="appendix-a-keys">Keys</h3>
 <div class="table"><table><thead><tr><th>Key</th><th>What it does</th></tr></thead><tbody><tr><td>F1, Cmd+Space</td><td>Spotlight: type an app name, Enter opens it. Up and Down pick, Esc closes</td></tr><tr><td>F2, Ctrl+T</td><td>The Terminal</td></tr><tr><td>F3</td><td>Switch between Terminal 1 and 2 (not while a question runs)</td></tr><tr><td>F11, F12</td><td>Volume down and up by 10</td></tr><tr><td>Cmd+W, Cmd+Q</td><td>Close the front window, quit the front app</td></tr><tr><td>Cmd+N, Cmd+A, Cmd+C, Cmd+X, Cmd+V</td><td>New note, select all, copy, cut, paste (one clipboard, plain text, 4 KB)</td></tr><tr><td>Cmd+Tab</td><td>Bring the window behind to the front</td></tr><tr><td>Cmd+F5</td><td>Screen reader on or off (<code>reader on</code>, <code>reader off</code> in the Terminal)</td></tr><tr><td>Ctrl+Alt+arrows, Ctrl+Alt+U, I, J, K</td><td>PC build: snap the front window to a half or a corner</td></tr><tr><td>Ctrl+Alt+Delete, Ctrl+Alt+End</td><td>Restart, shut down (Terminal asks first)</td></tr><tr><td>Esc</td><td>Closes Spotlight, a window or a chat. Stops Samantha between steps</td></tr><tr><td>Caps Lock</td><td>Capitals until you press it again</td></tr><tr><td>Page Up, Page Down, Home, End</td><td>Scroll the window in front</td></tr></tbody></table></div>
@@ -526,10 +524,10 @@ st = get(UPDATE_DL, latest, <span class="s">"kernel8.sig"</span>, &amp;sig, &amp
 <ul><li><b>Dock.</b> A dot under a tile means that app has a window open. The green dot on a window fills the space between the menu bar and the dock. Press it again to put the window back.</li><li><b>Windows.</b> Drag by the title bar. Drag an edge to resize. Each window has a minimum size.</li><li><b>Menu bar.</b> Shows the clock, the Wi-Fi fan and short messages. The tree menu at the left has Restart, Shut Down, Sleep and Log Out.</li><li><b>Screen sleep.</b> Five minutes with no key or mouse blanks the picture. A key wakes it. This is not suspend.</li><li><b>Power.</b> <code>reboot</code> and <code>shutdown</code> in the Terminal. Both write open files to the card first.</li><li><b>Focus.</b> <code>focus on</code> keeps app notices out of the menu bar. <code>focus off</code> turns it back on.</li><li><b>Calendar.</b> Views 1 Day, 2 Week, 3 Month, 4 Year. T jumps to today. Enter edits the selected day. Events are in <code>JT/EVENTS.TXT</code>.</li></ul>
 <h3 id="appendix-a-terminal">Terminal</h3>
 <p>The Terminal has a zsh style prompt, <code>joshua@tree % </code>. Each of the two sessions keeps its own line and scrollback. The Console beside it shows boot messages and takes no input.</p>
-<div class="table"><table><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody><tr><td><code>help</code></td><td>Lists the commands</td></tr><tr><td><code>sam QUESTION</code>, <code>sam</code></td><td>Ask Samantha, or open the chat view with <code>sam</code> alone</td></tr><tr><td><code>ls</code>, <code>ls DIR</code>, <code>cat NAME</code></td><td>List the card's files, print one (first 4 KB)</td></tr><tr><td><code>write NAME.EXT TEXT</code>, <code>rm NAME</code>, <code>mkdir NAME</code></td><td>Make, remove or create files inside <code>JT/</code> (8.3 names)</td></tr><tr><td><code>browse ADDRESS</code>, <code>open</code>, <code>back</code>, <code>forward</code>, <code>reload</code>, <code>links</code>, <code>more</code>, <code>find</code></td><td>The text browser</td></tr><tr><td><code>fetch URL</code></td><td>Save any address to your Downloads folder</td></tr><tr><td><code>history</code>, <code>history WORDS</code>, <code>history top</code>, <code>history clear</code></td><td>Recent pages</td></tr><tr><td><code>cookies</code>, <code>cookies clear</code></td><td>Cookies a site asked to keep</td></tr><tr><td><code>bt scan</code>, <code>bt find</code>, <code>bt pair N</code>, <code>bt connect N</code>, <code>bt status</code>, <code>bt forget</code></td><td>Bluetooth (see Mouse and Bluetooth)</td></tr><tr><td><code>beep</code>, <code>vol</code>, <code>vol 40</code>, <code>vol up</code>, <code>vol down</code></td><td>Sound, volume 0 to 100</td></tr><tr><td><code>mic</code>, <code>mic 5</code></td><td>Listen through a USB microphone for 1 to 5 seconds. Nothing is saved</td></tr><tr><td><code>wifi</code>, <code>wifi join NAME</code></td><td>List networks, join one and save it (asks for the password with stars)</td></tr><tr><td><code>calendar subscribe URL</code>, <code>calendar unsubscribe</code></td><td>Read-only calendar feeds (<code>webcal://</code> works too)</td></tr><tr><td><code>calendar caldav https://.../ YOU</code>, <code>calendar use N</code>, <code>calendar sync</code></td><td>Two-way calendar sync (iCloud: <code>https://caldav.icloud.com/</code>, with an app password)</td></tr><tr><td><code>mail login imap.mail.me.com you@icloud.com</code>, <code>mail logout</code></td><td>Sign in to mail with an app password, kept in your keychain</td></tr><tr><td><code>mail</code>, <code>mail N</code></td><td>The ten newest messages, or open one</td></tr><tr><td>`mail send ADDRESS Subject \</td><td>TEXT<code>, </code>mail reply N TEXT<code>, </code>mail smtp HOST[:PORT]`</td><td>Send or answer mail</td></tr><tr><td><code>print NAME.TXT ADDRESS</code>, <code>printers</code>, <code>scan</code>, <code>scan ADDRESS</code></td><td>Print a card file to a network printer, list printers, scan into Photos</td></tr><tr><td><code>snapshot</code>, <code>snapshots</code>, <code>restore N yes</code></td><td>Copy your home folder, list copies, go back to one</td></tr><tr><td><code>install NAME</code></td><td>Fetch a signed app from the store</td></tr><tr><td><code>update</code>, <code>update install</code></td><td>Check for a new release, install it (admin)</td></tr><tr><td><code>userrun NAME</code></td><td>Start an app from <code>JT/APPS/</code></td></tr><tr><td><code>debug NAME [STEPS]</code></td><td>Run an app one instruction at a time</td></tr><tr><td><code>userrun plankc build NAME.PK</code></td><td>Build a Plank program on the Pi</td></tr><tr><td><code>userrun code NAME.PK</code></td><td>Open the editor</td></tr><tr><td><code>llm PROMPT</code></td><td>The tiny model in the kernel (only in builds that have one)</td></tr><tr><td><code>focus on</code>, <code>focus off</code>, <code>reader on</code>, <code>reader off</code></td><td>Menu bar focus and the screen reader</td></tr><tr><td><code>reboot</code>, <code>shutdown</code></td><td>Restart or switch off</td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody><tr><td><code>help</code></td><td>Lists the commands</td></tr><tr><td><code>sam QUESTION</code>, <code>sam</code></td><td>Ask Samantha, or open the chat view with <code>sam</code> alone</td></tr><tr><td><code>ls</code>, <code>ls DIR</code>, <code>cat NAME</code></td><td>List the card's files, print one (first 4 KB)</td></tr><tr><td><code>write NAME.EXT TEXT</code>, <code>rm NAME</code>, <code>mkdir NAME</code></td><td>Make, remove or create files inside <code>JT/</code> (8.3 names)</td></tr><tr><td><code>browse ADDRESS</code>, <code>open</code>, <code>back</code>, <code>forward</code>, <code>reload</code>, <code>links</code>, <code>more</code>, <code>find</code></td><td>The text browser</td></tr><tr><td><code>fetch URL</code></td><td>Save any address to your Downloads folder</td></tr><tr><td><code>history</code>, <code>history WORDS</code>, <code>history top</code>, <code>history clear</code></td><td>Recent pages</td></tr><tr><td><code>cookies</code>, <code>cookies clear</code></td><td>Cookies a site asked to keep</td></tr><tr><td><code>bt scan</code>, <code>bt find</code>, <code>bt pair N</code>, <code>bt connect N</code>, <code>bt status</code>, <code>bt forget</code></td><td>Bluetooth (see Mouse and Bluetooth)</td></tr><tr><td><code>beep</code>, <code>vol</code>, <code>vol 40</code>, <code>vol up</code>, <code>vol down</code></td><td>Sound, volume 0 to 100</td></tr><tr><td><code>mic</code>, <code>mic 5</code></td><td>Listen through a USB microphone for 1 to 5 seconds. Nothing is saved</td></tr><tr><td><code>wifi</code>, <code>wifi join NAME</code></td><td>List networks, join one and save it (asks for the password with stars)</td></tr><tr><td><code>calendar subscribe URL</code>, <code>calendar unsubscribe</code></td><td>Read-only calendar feeds (<code>webcal://</code> works too)</td></tr><tr><td><code>calendar caldav https://.../ YOU</code>, <code>calendar use N</code>, <code>calendar sync</code></td><td>Two-way calendar sync (iCloud: <code>https://caldav.icloud.com/</code>, with an app password)</td></tr><tr><td><code>mail login imap.mail.me.com you@icloud.com</code>, <code>mail logout</code></td><td>Sign in to mail with an app password, kept in your keychain</td></tr><tr><td><code>mail</code>, <code>mail N</code></td><td>The ten newest messages, or open one</td></tr><tr><td><code>mail send ADDRESS Subject | TEXT</code>, <code>mail reply N TEXT</code>, <code>mail smtp HOST[:PORT]</code></td><td>Send or answer mail</td></tr><tr><td><code>print NAME.TXT ADDRESS</code>, <code>printers</code>, <code>scan</code>, <code>scan ADDRESS</code></td><td>Print a card file to a network printer, list printers, scan into Photos</td></tr><tr><td><code>snapshot</code>, <code>snapshots</code>, <code>restore N yes</code></td><td>Copy your home folder, list copies, go back to one</td></tr><tr><td><code>install NAME</code></td><td>Fetch a signed app from the store</td></tr><tr><td><code>update</code>, <code>update install</code></td><td>Check for a new release, install it (admin)</td></tr><tr><td><code>userrun NAME</code></td><td>Start an app from <code>JT/APPS/</code></td></tr><tr><td><code>debug NAME [STEPS]</code></td><td>Run an app one instruction at a time</td></tr><tr><td><code>userrun plankc build NAME.PK</code></td><td>Build a Plank program on the Pi</td></tr><tr><td><code>userrun code NAME.PK</code></td><td>Open the editor</td></tr><tr><td><code>llm PROMPT</code></td><td>The tiny model in the kernel (only in builds that have one)</td></tr><tr><td><code>focus on</code>, <code>focus off</code>, <code>reader on</code>, <code>reader off</code></td><td>Menu bar focus and the screen reader</td></tr><tr><td><code>reboot</code>, <code>shutdown</code></td><td>Restart or switch off</td></tr></tbody></table></div>
 <p>With accounts, these need <code>sudo</code> for another person's files or for admin work.</p>
 <div class="table"><table><thead><tr><th>Account command</th><th>What it does</th></tr></thead><tbody><tr><td><code>users</code>, <code>admins</code></td><td>List accounts and admins</td></tr><tr><td><code>adduser NAME PASSWORD</code>, <code>deluser NAME PASSWORD</code></td><td>Add or remove an account (admin)</td></tr><tr><td><code>passwd</code>, <code>sudo passwd NAME</code></td><td>Change your password, or reset someone's (admin)</td></tr><tr><td><code>sudo makeadmin NAME</code>, <code>sudo unadmin NAME</code></td><td>Change who is an admin (the last one stays)</td></tr><tr><td><code>sudo COMMAND</code></td><td>Run one command as admin. Remembered for five minutes. <code>sudo -k</code> forgets it</td></tr><tr><td><code>logout</code></td><td>Back to the login screen</td></tr></tbody></table></div>
-<p>Your files live in <code>JT/</code>. With accounts, each person gets <code>JT/HOME/NAME</code>, and <code>~</code> in the Terminal means that folder:</p>
+<p class="lead">Your files live in <code>JT/</code>. With accounts, each person gets <code>JT/HOME/NAME</code>, and <code>~</code> in the Terminal means that folder:</p>
 <pre class="shell"><code>write ~/NOTE.TXT hello
 cat ~/NOTE.TXT
 ls ~
@@ -546,21 +544,21 @@ sudo cat jt/home/bob/NOTE.TXT    # another person's folder, as admin</code></pre
 <p>Put <code>sam</code> in front of each. The Pi answers the first four rows itself (15.12.0) and sends nothing. The rest worked on the hosted Samantha on 2026-12-06.</p>
 <div class="table"><table><thead><tr><th>Ask</th><th>What happens</th></tr></thead><tbody><tr><td><code>what's the weather</code>, <code>what's the weather tomorrow</code></td><td>The Weather app's reading, for your city</td></tr><tr><td><code>what time is it</code>, <code>what day is it</code></td><td>The Pi's own clock</td></tr><tr><td><code>open notes</code>, <code>open the calculator</code></td><td>The app opens</td></tr><tr><td><code>what is 17% of 240</code></td><td>The sum</td></tr><tr><td><code>why is the sky blue</code>, <code>who wrote Hamlet</code>, <code>how far away is the moon</code></td><td>A short answer</td></tr><tr><td><code>convert 10 miles to km</code></td><td>The conversion</td></tr><tr><td><code>blink the light</code>, <code>pi status</code></td><td>The green light blinks, or the Pi's address, clock and Wi-Fi print</td></tr><tr><td><code>say good morning</code></td><td>She says it out loud</td></tr><tr><td><code>tell me a joke</code></td><td>A joke</td></tr></tbody></table></div>
 <p>Not yet, on the hosted service: the weather or the time in another city, writing code, reading a web page, listing files, making an app and follow-up questions. For stocks open the app. She has no timer: the Clock app has a countdown. <code>take a note</code> prints the note in the Terminal, it does not save it in Notes. Ask many questions in a row and the service answers 429: wait a minute.</p>
-<p>Samantha can act on the Pi. She does it with action lines at the end of an answer, inside <code>[[ ]]</code>, at most 80 characters:</p>
+<p class="lead">Samantha can act on the Pi. She does it with action lines at the end of an answer, inside <code>[[ ]]</code>, at most 80 characters:</p>
 <div class="table"><table><thead><tr><th>Action</th><th>What the Pi does</th></tr></thead><tbody><tr><td><code>[[note TEXT]]</code></td><td>Prints TEXT</td></tr><tr><td><code>[[say TEXT]]</code></td><td>Says it out loud through the jack</td></tr><tr><td><code>[[led blink]]</code></td><td>Blinks the green light (not on QEMU)</td></tr><tr><td><code>[[open APP]]</code></td><td>Opens an app by name</td></tr><tr><td><code>[[browse URL]]</code></td><td>Reads a page as text</td></tr><tr><td><code>[[calc EXPR]]</code></td><td>Works out a sum</td></tr><tr><td><code>[[status]]</code></td><td>Prints the Pi's address, clock and Wi-Fi</td></tr><tr><td><code>[[save NAME]]</code></td><td>Saves the answer's first code block to <code>JT/NAME</code>. Only a name you typed</td></tr><tr><td><code>[[list]]</code>, <code>[[read NAME]]</code></td><td>List <code>JT/</code>, or read a file back to her</td></tr><tr><td><code>[[app NAME]]</code></td><td>Builds the first code block as a Plank app in <code>JT/APPS/</code>, only when you asked for an app</td></tr></tbody></table></div>
 <p>She can change files only where you named them, inside <code>JT/</code>. Boot files are refused. The loop runs up to 5 steps per question, with 4 actions per answer. Esc stops it.</p>
 <h2 id="appendix-a-wi-fi">Wi-Fi</h2>
 <p>The Pi joins a network you pick on the Pi: Settings, Wi-Fi, or <code>wifi join NAME</code> in the Terminal. Press R in Settings to look again. The key is saved on the card as <code>JT/WIFI.TXT</code>, never the password.</p>
-<p>A development card can carry a network built in. Prepare it on the Mac:</p>
+<p class="lead">A development card can carry a network built in. Prepare it on the Mac:</p>
 <ol><li>Create <code>~/.config/joshuatree/wifi.conf</code> with two lines: <code>ssid=YOUR_NETWORK_NAME</code> and <code>psk=YOUR_NETWORK_PASSWORD</code>.</li><li>Run <code>chmod 600 ~/.config/joshuatree/wifi.conf</code>. Never put it in the repository.</li><li>Run <code>tools/flash-pi.sh "/Volumes/PI"</code> with your development card mounted.</li></ol>
 <p>The image holds a key derived from the password. Keep the card private. A release build has no Wi-Fi key.</p>
-<p>If something fails:</p>
+<p class="lead">If something fails:</p>
 <div class="table"><table><thead><tr><th>What you see</th><th>What to check</th></tr></thead><tbody><tr><td>Wi-Fi scans but never joins</td><td>The network name and password, then reflash the development card</td></tr><tr><td><code>claude: no network</code></td><td>Console's Wi-Fi lines, and whether the router gave the Pi an address</td></tr><tr><td><code>samantha: HOST did not answer</code></td><td>Wi-Fi and the Pi's clock, then the service. <code>said 401</code> means the token in <code>JT/SAMANTHA.TXT</code> is wrong</td></tr><tr><td>A web page fails with a TLS error</td><td>The certificate, the name or the clock. Never turn certificate checks off</td></tr></tbody></table></div>
 <h2 id="appendix-a-software-update">Software Update</h2>
 <p><b>Clock.</b> The Pi sets its clock from the Date header of a verified HTTPS reply from <code>www.google.com</code>. It refuses dates before the build and dates before a time it already accepted. There is no HTTP fallback. Before the first sync, the build date is still trusted, so this is a bootstrap, not a battery clock.</p>
 <p><b>Software Update.</b> Type <code>update</code> in the Terminal. Update and Restart download the new kernel and its signature, and the Pi writes nothing unless the signature is one it trusts. The new kernel runs beside the old one as <code>KERNEL8.NEW</code>. If it runs for 20 seconds it becomes <code>KERNEL8.IMG</code>. If it does not, turn the Pi off and on to fall back. A development card flashed by <code>tools/flash-pi.sh</code> can hold private keys in its kernel, so <code>update</code> refuses to replace it. Flash it again instead. Each release's kernel is signed by GitHub's release job with CI's release key (<code>tools/release-sign.sh</code>), so a Pi updates with no step on the Mac. That key is trusted for the kernel only, never for an app. Setting it up is one time: run <code>tools/release-key.sh</code> on the Mac (it stores the key as the repo's <code>JT_RELEASE_KEY</code> secret and writes <code>arch/arm64/release_key.h</code>), commit the header, and sign that first release with <code>tools/update-sign.sh</code>, since Pis trust the new key only once they run a kernel built with it.</p>
 <h2 id="appendix-a-raspberry-pi">Raspberry Pi</h2>
-<p>Joshua Tree booted on a real Pi 4 on 2026-10-06. The board list to try is <a href="TESTING.md">TESTING.md</a>.</p>
+<p>Joshua Tree booted on a real Pi 4 on 2026-10-06. The board list to try is <a href="https://github.com/nulljosh/joshuatree/blob/main/docs/TESTING.md">TESTING.md</a>.</p>
 <h3 id="appendix-a-what-works">What works</h3>
 <div class="table"><table><thead><tr><th>Part</th><th>Status</th></tr></thead><tbody><tr><td>Desktop on the board, at the monitor's own size (4K is drawn at half size, sharp)</td><td>Works</td></tr><tr><td>Console text and scrollback</td><td>Works</td></tr><tr><td>USB keyboard and mouse</td><td>Works. Keys repeat in the kernel, since USB sends a held key once</td></tr><tr><td>Wi-Fi (CYW43455)</td><td>Joins and holds on the board</td></tr><tr><td>Bluetooth LE mouse</td><td>Pairs and moves the pointer on the board. Classic headphones and keyboards are still being tested (see Mouse and Bluetooth)</td></tr><tr><td>SD card files</td><td>Read, write and apps across a reboot (SD card in the EMMC2 slot)</td></tr><tr><td>Sound out of the 3.5 mm jack</td><td>Works in QEMU. Not yet heard on the board in every case</td></tr><tr><td>Wired Ethernet</td><td>Not yet</td></tr></tbody></table></div>
 <p>Each app runs in user mode, in its own window. It cannot touch the kernel or another app.</p>
@@ -572,21 +570,21 @@ sudo cat jt/home/bob/NOTE.TXT    # another person's folder, as admin</code></pre
 <ul><li>Pi pin 6 (ground) to adapter GND.</li><li>Pin 8 (the Pi's TX) to adapter RX.</li><li>Pin 10 (the Pi's RX) to adapter TX.</li></ul>
 <p>If you see nothing, swap the two data wires first.</p>
 <h3 id="appendix-a-build-flash-and-boot">Build, flash and boot</h3>
-<p>You need <code>clang</code>, <code>ld.lld</code> and <code>qemu-system-aarch64</code>. To try the Pi build in QEMU first:</p>
+<p class="lead">You need <code>clang</code>, <code>ld.lld</code> and <code>qemu-system-aarch64</code>. To try the Pi build in QEMU first:</p>
 <pre class="shell"><code>make -C arch/arm64 pi          # builds arch/arm64/kernel8.img
 make -C arch/arm64 run         # boots the ARM build in QEMU
 make -C arch/arm64 run-pi      # runs it on QEMU's Pi 4B model</code></pre>
 <p>Then flash the card. You do not need Raspberry Pi OS.</p>
 <pre class="shell"><code>tools/flash-pi.sh "/Volumes/NO NAME"</code></pre>
 <p>The script builds the kernel, downloads five firmware files from the official <a href="https://github.com/raspberrypi/firmware/tree/stable/boot">raspberrypi/firmware</a> repo, copies <code>tools/pi-config.txt</code> over as <code>config.txt</code>, keeps any old <code>kernel8.img</code> or <code>config.txt</code> as <code>.bak</code>, and ejects the card. It never formats the card. For a used card, format it first with <code>diskutil eraseDisk FAT32 PI MBRFormat diskN</code>.</p>
-<p>The <code>config.txt</code> it writes:</p>
+<p class="lead">The <code>config.txt</code> it writes:</p>
 <pre class="shell"><code>arm_64bit=1
 kernel=kernel8.img
 kernel_address=0x80000
 disable_overscan=1
 enable_uart=1
 uart_2ndstage=1</code></pre>
-<p>With a serial cable, find the adapter with <code>ls /dev/cu.usb*</code>, then open it:</p>
+<p class="lead">With a serial cable, find the adapter with <code>ls /dev/cu.usb*</code>, then open it:</p>
 <pre class="shell"><code>screen /dev/cu.usbserial-0001 115200</code></pre>
 <p>Leave <code>screen</code> with Ctrl-A then K. A good boot prints <code>Joshua Tree on ARM64</code>, <code>booted at EL2</code>, <code>EL1</code>, a run of <code>M0</code> to <code>M1c</code> lines and then <code>tick</code> lines. The last line of the framebuffer check is a measurement, for example <code>fb 1920x1080&gt;1920x1080</code>. <code>M1c fb ok</code> means the desktop is drawn.</p>
 <p>The Pi has no battery clock. The menu bar clock reads <code>--:--</code> until Wi-Fi gives it the time.</p>
@@ -602,12 +600,12 @@ cat JT/NOTE.TXT</code></pre>
 <p>Apps see <code>JT/</code> as their whole disk. Names are the short 8.3 ones that <code>ls</code> shows. An app image in <code>JT/APPS/</code> is named <code>NAME.APP</code> and runs with <code>userrun NAME</code>. Spotlight lists the apps there too.</p>
 <h3 id="appendix-a-write-an-app">Write an app</h3>
 <p>The walk-through from a blank card to a running app is the SDK page, <code>landing/sdk.html</code>. Its example is the one the suite builds and runs.</p>
-<p>You can write an app on a Mac without touching the kernel. It is one C file that includes <code>jtsys.h</code> and starts at <code>_start</code>:</p>
+<p class="lead">You can write an app on a Mac without touching the kernel. It is one C file that includes <code>jtsys.h</code> and starts at <code>_start</code>:</p>
 <pre class="shell"><code>tools/mkapp.sh sun.c           # builds SUN.APP
 tools/signapp.sh SUN.APP       # signs it as SUN.SIG</code></pre>
 <p>Copy both to <code>JT/APPS/</code> on the card. <code>userrun sun</code> runs it. An unsigned app runs only for an admin (<code>sudo userrun NAME</code>). A signed one runs for anyone. The kernel trusts one key, Joshua's. <code>tools/signapp.sh --new-key</code> makes a new one, and its private half stays in <code>~/.config/joshuatree/app-signing.pem</code>.</p>
 <p>The store: <code>install NAME</code> (or <code>sudo install NAME</code> with accounts) fetches a signed app from joshuatree.jaybulb.com/apps, checks the signature, and saves it in <code>JT/APPS/</code>. To add one to the store, run <code>tools/store-add.sh store/NAME.c</code> (or <code>.pk</code>) and it goes live when main deploys.</p>
-<p><b>Plank apps.</b> Plank is Joshua's compiled language (github.com/nulljosh/plank):</p>
+<p class="lead"><b>Plank apps.</b> Plank is Joshua's compiled language (github.com/nulljosh/plank):</p>
 <pre class="shell"><code>tools/plankapp.sh hello.pk     # builds HELLO.APP on the Mac</code></pre>
 <p>A card flashed with <code>tools/flash-pi.sh</code> carries plankc, so the Pi builds Plank apps itself. Write <code>JT/HELLO.PK</code>, then in the Terminal <code>userrun plankc build HELLO.PK</code> and <code>userrun hello</code>. A mistake prints the line and the reason, and goes in <code>JT/APPS/HELLO.ERR</code>.</p>
 <p>A Plank app gets a window through <code>jtw</code>: <code>jtw_open()</code>, <code>jtw_fill(x, y, w, h, colour)</code>, <code>jtw_text(x, y, text, colour, bold)</code>, <code>jtw_present()</code> and <code>jtw_wait()</code>. <code>store/slide.pk</code> is a whole example.</p>
@@ -622,15 +620,15 @@ sudo makeadmin bob
 sudo deluser bob</code></pre>
 <p>Each signed-in person has a home folder, <code>JT/HOME/NAME</code>. <code>snapshot</code> copies it to <code>~/SNAP/N</code>, the newest three are kept, and <code>restore N yes</code> brings snapshot N back.</p>
 <h3 id="appendix-a-music-on-the-pi">Music on the Pi</h3>
-<p>Put songs in <code>JT/MUSIC</code> from the Mac. Use short names (<code>SONG.MP3</code>), or copy with <code>cp -X</code>. Then remove the <code>._</code> files Finder leaves:</p>
+<p class="lead">Put songs in <code>JT/MUSIC</code> from the Mac. Use short names (<code>SONG.MP3</code>), or copy with <code>cp -X</code>. Then remove the <code>._</code> files Finder leaves:</p>
 <pre class="shell"><code>dot_clean /Volumes/CARD/JT/MUSIC</code></pre>
 <p>The Pi plays WAV (8 or 16 bit) and MP3 from 4000 to 44100 Hz. A 48 kHz file is refused. Test with <code>beep</code> (or <code>beep 880 500</code>) first. <code>vol 20</code> sets the volume, and F11 and F12 change it too.</p>
 <h3 id="appendix-a-mouse-and-bluetooth">Mouse and Bluetooth</h3>
-<p>The Pi pairs one Bluetooth mouse. Put it in pairing mode, then:</p>
+<p class="lead">The Pi pairs one Bluetooth mouse. Put it in pairing mode, then:</p>
 <pre class="shell"><code>bt scan          # 5 seconds, numbered, mice first
 bt pair 1        # or `bt pair` for the strongest mouse, or `bt pair NAME`</code></pre>
 <p>The pairing is saved in <code>JT/BTPAIR.BIN</code>. The Pi reconnects on each boot, and when the mouse wakes. <code>bt status</code> shows the radio state. <code>bt forget</code> deletes the pairing.</p>
-<p>Classic Bluetooth (headphones, speakers and keyboards) works from the same Terminal:</p>
+<p class="lead">Classic Bluetooth (headphones, speakers and keyboards) works from the same Terminal:</p>
 <pre class="shell"><code>bt find          # lists headphones, speakers and keyboards by name
 bt connect 1     # pairs with Secure Simple Pairing and saves the link key</code></pre>
 <p>A Bluetooth keyboard may show six digits. Type them on the keyboard, then Enter. Keep the wired mouse plugged in while you pair a keyboard.</p>
@@ -640,12 +638,12 @@ bt connect 1     # pairs with Secure Simple Pairing and saves the link key</code
 <h3 id="appendix-a-fan-and-case">Fan and case</h3>
 <p>The fan runs off the header: red to pin 4 (5 V), black to pin 6 (ground). Pin 6 is also the serial cable's ground, so share it or use pin 9.</p>
 <h3 id="appendix-a-software-release-history">Software release history</h3>
-<p>The release notes and <code>git log</code> hold the history. Each major version has one line in <a href="ROADMAP.md#shipped">ROADMAP.md</a>.</p>
+<p>The release notes and <code>git log</code> hold the history. Each major version has one line in <a href="https://github.com/nulljosh/joshuatree/blob/main/docs/ROADMAP.md#shipped">ROADMAP.md</a>.</p>
 <h2 id="appendix-a-nimbus">Nimbus</h2>
 <p>Nimbus is the small square computer: a Pi 4 and the official 7 inch touch display in a printed shell. It is a concept with a full print pack.</p>
 <figure class="fig"><img src="img/nimbus-hero.jpg" alt="Nimbus, front" loading="lazy"><figcaption><b>Figure A-1:</b> Nimbus, front</figcaption></figure>
 <figure class="fig"><img src="img/nimbus-rear.jpg" alt="Nimbus, rear" loading="lazy"><figcaption><b>Figure A-2:</b> Nimbus, rear</figcaption></figure>
-<p>The print pack in <code>docs/hardware/nimbus/pack/</code> has the parts checked against a 256 mm bed, a 1:1 blueprint, a bill of materials and six assembly drawings. Everything is generated:</p>
+<p class="lead">The print pack in <code>docs/hardware/nimbus/pack/</code> has the parts checked against a 256 mm bed, a 1:1 blueprint, a bill of materials and six assembly drawings. Everything is generated:</p>
 <pre class="shell"><code>uv run --with build123d --with shapely python docs/hardware/nimbus_cad.py docs/hardware        # STL and STEP per part
 python3 docs/hardware/nimbus_desktop.py --compose                                               # the desktop picture
 blender -b -t 4 -P docs/hardware/render_nimbus.py -- docs/hardware                             # hero, rear and side renders
@@ -654,12 +652,12 @@ uv run --with build123d --with shapely python docs/hardware/nimbus_blueprint.py 
 uv run --with build123d --with shapely --with trimesh python docs/hardware/nimbus_pack.py docs/hardware   # the print pack
 NIMBUS_WALL=wall-desktop NIMBUS_W=5120 NIMBUS_H=2880 CAM="-1210,-1880,1020" AIM="-10,0,110" SS=1 python3 docs/hardware/render_nimbus.py OUT   # a 5K desktop wallpaper</code></pre>
 <h3 id="appendix-a-build-a-nimbus-step-by-step">Build a Nimbus, step by step</h3>
-<p>Plan an afternoon for the build and a day for the print. Stop at the first step that goes wrong and ask (trommatic@icloud.com).</p>
+<p>Plan an afternoon for the build and a day for the print. Stop at the first step that goes wrong and ask (info@jaybulb.com).</p>
 <ol><li><b>Buy the parts.</b> Everything is in <code>docs/hardware/nimbus/pack/bom.csv</code>, with stores in the Shopping list. The main ones: a Raspberry Pi 4 Model B, a 16:9 HDMI panel, a right-angle micro-HDMI cable, a 5 V 3 A USB-C supply and a 16 GB microSD card.</li><li><b>Measure the panel.</b> With digital calipers, measure its outline, its lit area and its thickness. If they differ from the stand-ins at the top of <code>docs/hardware/nimbus_cad.py</code>, change them there and make the pack again. The script refuses a part that no longer fits.</li><li><b>Print.</b> The parts are <code>docs/hardware/nimbus/pack/front_shell.stl</code>, <code>back_cover.stl</code> and <code>ground_inlay.stl</code>. Settings are in <code>docs/hardware/nimbus/pack/print-sheet.csv</code>. Print the front shell first and drop the panel in. It should sit flush. A print shop can take <code>docs/hardware/nimbus/pack/print-shop.pdf</code>.</li><li><b>Put it together.</b> Follow the six drawings in <code>docs/hardware/nimbus/pack/assembly/</code>. Glue the glass to the ledge, seat the display, screw the Pi down (four M2.5 x 6), fit the back ports, close the case (two M3 x 12 from underneath), and press the terracotta mark into its groove. No heat-set inserts are needed. No fan either: a vent slot in the foot and the open shell behind the Pi cool it.</li><li><b>Make the card.</b> On a Mac with clang, ld.lld and qemu (<code>brew install llvm lld qemu</code>), run <code>tools/flash-pi.sh /Volumes/NAME</code>. Put the card in the slot in Nimbus's chin.</li><li><b>First boot.</b> Plug in the supply. In under ten seconds the tree appears, then the desktop at the panel's own size (800x480, 1024x600, 1280x800 or 1080p all fill the screen). A USB keyboard and mouse work at once. Wi-Fi and Bluetooth are in Settings.</li><li><b>If the screen stays black.</b> Check the micro-HDMI is in the port next to the power (HDMI 0). If it is still black, the serial cable (see Wire the serial cable) shows where the boot stopped. Send that text.</li></ol>
 <p><code>tools/checks/guide-nimbus-check.py</code> keeps this chapter true to the repo.</p>
 <h3 id="appendix-a-shopping-list">Shopping list</h3>
 <p>Rough Canadian estimates, not quotes.</p>
-<p>For Nimbus, in buying order:</p>
+<p class="lead">For Nimbus, in buying order:</p>
 <div class="table"><table><thead><tr><th>#</th><th>Item</th><th>About</th><th>Where</th></tr></thead><tbody><tr><td>1</td><td>The screen: a 16:9 HDMI panel, 8 inch class, touch if you want it (about 194 x 110 mm outline)</td><td>$60 to $100</td><td>PiShop.ca, Amazon.ca</td></tr><tr><td>2</td><td>Digital calipers, to measure the screen before printing</td><td>$15 to $25</td><td>Canadian Tire, Princess Auto</td></tr><tr><td>3</td><td>A right-angle micro-HDMI to HDMI cable, 20 to 30 cm</td><td>$10 to $15</td><td>Canada Computers, Amazon.ca</td></tr><tr><td>4</td><td>Double-sided foam tape, 2 mm</td><td>about $5</td><td>Canadian Tire, Home Depot</td></tr><tr><td>5</td><td>Screws: four M2.5 x 6, two M3 x 12</td><td>$5 to $10</td><td>Lee's Electronics, Amazon.ca</td></tr><tr><td>6</td><td>Two USB-C panel-mount extension cables</td><td>$10 to $15</td><td>Amazon.ca</td></tr><tr><td>7</td><td>A short microSD to SD extension cable, for the front slot</td><td>$8 to $12</td><td>Amazon.ca</td></tr><tr><td>8</td><td>A 3.5 mm panel-mount jack (optional, for sound)</td><td>about $5</td><td>Lee's Electronics</td></tr><tr><td>9</td><td>The print: three parts in cream PLA or PETG. Print the front shell alone first as a fit test</td><td>$40 to $80</td><td>Canada Computers</td></tr></tbody></table></div>
 <p>All in, about $160 to $270.</p>
 <p>Also worth having: a 3.3 V USB to serial cable, a second 32 GB microSD card (one for the last good build, one for experiments), a wired USB mouse, a real USB-C data cable, and an Ethernet cable.</p>
@@ -669,7 +667,7 @@ NIMBUS_WALL=wall-desktop NIMBUS_W=5120 NIMBUS_H=2880 CAM="-1210,-1880,1020" AIM=
 <figure class="fig"><img src="img/samantha-box-front.jpg" alt="The box, from the front" loading="lazy"><figcaption><b>Figure A-3:</b> The box, from the front</figcaption></figure>
 <div class="table"><table><thead><tr><th>File</th><th>What it is</th></tr></thead><tbody><tr><td><code>back_shell.stl</code></td><td>The floor, walls, screw bosses, Pi standoffs, speaker ring, grille and port windows</td></tr><tr><td><code>front_bezel.stl</code></td><td>The frame, the screen's pocket and the lit-area window</td></tr><tr><td><code>stand.stl</code></td><td>Two cradles that lean the box back 15 degrees</td></tr><tr><td><code>fit_test.stl</code></td><td>A thin tray with the screen's pocket. Print it first</td></tr><tr><td><code>samantha-box.step</code></td><td>The shell and bezel for CAD</td></tr></tbody></table></div>
 <p>Four M3 x 10 socket head screws hold the bezel to the shell.</p>
-<p>Every part number in <code>samantha_cad.py</code> is a stand-in until you measure the real screen, speaker and plug. Print <code>fit_test.stl</code>, drop the screen in and adjust <code>SCREEN_W</code>, <code>SCREEN_H</code> and <code>SCREEN_T</code> until it sits flush. Then build the box:</p>
+<p class="lead">Every part number in <code>samantha_cad.py</code> is a stand-in until you measure the real screen, speaker and plug. Print <code>fit_test.stl</code>, drop the screen in and adjust <code>SCREEN_W</code>, <code>SCREEN_H</code> and <code>SCREEN_T</code> until it sits flush. Then build the box:</p>
 <pre class="shell"><code>uv run --with build123d python3 docs/hardware/samantha_cad.py /tmp/box
 python3 docs/hardware/render_samantha.py    # both views, rendered in Blender with no window</code></pre>
 <p>The script checks each fit before it writes a file. <code>tools/checks/samantha-box-check.py</code> runs it in the suite.</p>
@@ -681,7 +679,7 @@ python3 docs/hardware/render_samantha.py    # both views, rendered in Blender wi
 <p>Power the Pi off before you wire it. Only the serial cable works today. The LED, button and speaker wait for their drivers.</p>
 <h2 id="appendix-a-the-x86-box-later">The x86 box (later)</h2>
 <p>The i386 kernel runs on QEMU's emulated devices today. A PC board is the later target. The plan is an ASRock J4125B-ITX with a Realtek NIC, Intel HDA audio and an AHCI disk. Each driver is a separate step in the roadmap, and the first gate is whether the board's BIOS can boot a multiboot kernel from GRUB.</p>
-<p>--- Nimbus and Joshua Tree are trademarks of Joshua Trommel. Designs licensed CC BY-NC-SA 4.0. Build one for yourself; please do not sell copies.</p>
+<p>Nimbus and Joshua Tree are trademarks of Joshua Trommel. Designs licensed CC BY-NC-SA 4.0. Build one for yourself; please do not sell copies.</p>
 <a class="edit" href="https://github.com/nulljosh/joshuatree/edit/main/docs/GUIDE.md">Edit this page</a>
 </section>
   </main>
