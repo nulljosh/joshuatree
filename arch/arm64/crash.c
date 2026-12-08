@@ -251,8 +251,11 @@ void cal_overlay(unsigned *tile, int pw, int today) {
     char day[3]; int n = 0;
     if (d >= 10) day[n++] = '0' + d / 10;
     day[n++] = '0' + d % 10; day[n] = 0;
-    for (int y = pw * 50 / 128; y < pw * 116 / 128; y++)   /* 7.8.0: the page under the edge-to-edge band, as the PC clears it (clockicon.c) */
-        for (int x = pw * 12 / 128; x < pw * 116 / 128; x++) tile[y * pw + x] = 0x00EEF3FA;   /* 15.1.0: the glass page's cool white (13.27.7 to 15.0: the painted linen cream) */
+    int x0 = pw * 16 / 128, x1 = pw * 112 / 128;
+    for (int y = pw * 44 / 128; y < pw * 113 / 128; y++) {   /* 15.13.0: the day squares go, each row filled from the page on either side of them, as the PC does (clockicon.c) */
+        unsigned l = tile[y * pw + x0], r = tile[y * pw + x1];
+        for (int x = x0 + 1; x < x1; x++) tile[y * pw + x] = gui_lerp(l, r, x - x0, x1 - x0);
+    }
     int month_size = pw * 16 / 10, day_size = pw * 38 / 10;
     text_draw(1, months[mo], (pw - text_width(1, months[mo], month_size)) / 2,
               pw * 26 / 128, month_size, 0x00FFFFFF, tile, pw, pw, pw);
@@ -270,6 +273,7 @@ int dock_tile(int slot, int shadow) {   /* one slot's art onto the dock; shadow 
     if (tile && png_decode(ICON_ART[icon], ICON_ART_LEN[icon], &art, &aw, &ah, &ach) == 0 && art && aw == ICON_ART_SIZE && ah == ICON_ART_SIZE && ach == 4) {
         gui_icon_art_scale(art, tile, pw, DOCK_TRAY_COLOR);
         if (icon == 2) { cal_shown = cal_today(); if (cal_shown >= 0) cal_overlay(tile, pw, cal_shown); }   /* ICON_ART[2], Calendar */
+        if (!shadow) for (int i = 0; i < pw * pw; i++) if (tile[i] >> 24) tile[i] = DOCK_TRAY_COLOR;   /* 15.13.0: the soft edge is on the screen already; mixing it in twice would harden it */
         gui_blit_tile(tile, cx - size / 2, cy_bottom - size, size, DOCK_TRAY_COLOR);
         drawn = 1;
     }

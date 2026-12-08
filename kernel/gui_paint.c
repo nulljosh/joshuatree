@@ -377,7 +377,7 @@ void gui_icon_art_bilinear(const unsigned char *art, unsigned int *out, int pw, 
             if (r > 255) r = 255;
             if (g > 255) g = 255;
             if (b > 255) b = 255;
-            out[py * pw + px] = (r << 16) | (g << 8) | b;
+            out[py * pw + px] = (a && a < 255 ? (255 - a) << 24 : 0) | (r << 16) | (g << 8) | b;   /* the top byte: how much of `under` shows through (gui_blit_tile) */
         }
     }
 }
@@ -423,7 +423,7 @@ void gui_icon_art_scale(const unsigned char *art, unsigned int *out, int pw, uns
             if (r > 255) r = 255;
             if (g > 255) g = 255;
             if (b > 255) b = 255;
-            out[py * pw + px] = (r << 16) | (g << 8) | b;
+            out[py * pw + px] = (a && a < 255 ? (255 - a) << 24 : 0) | (r << 16) | (g << 8) | b;   /* the top byte: how much of `under` shows through (gui_blit_tile) */
         }
     }
 }
@@ -436,8 +436,26 @@ void gui_blit_tile(const unsigned int *tile, int x, int y, int size, unsigned in
     int pw = size * (int)sc;
     for (int py = 0; py < pw; py++)
         for (int px = 0; px < pw; px++)
-            if (tile[py * pw + px] != under)
-                window_pixel_phys(x * (int)sc + px, y * (int)sc + py, tile[py * pw + px]);
+        {
+            unsigned int c = tile[py * pw + px], inv = c >> 24;
+            int X = x * (int)sc + px, Y = y * (int)sc + py;
+            if (c == under) continue;
+            c &= 0x00FFFFFF;
+            /* 15.13.0: an edge pixel was mixed with the plain tray, but at the bottom corners the icon's shadow is
+               under it, and the pale mix showed there as crumbs. Swap the tray's share for what is on the screen,
+               easing in from the middle half, where the same swap would rule a dark line under a light icon. */
+            int d = 2 * px + 1 - pw, k = ((d < 0 ? -d : d) * 2 - pw) * 512 / pw;
+            inv = inv * (unsigned int)(k < 0 ? 0 : k > 256 ? 256 : k) / 256;
+            if (inv && under == DOCK_TRAY_COLOR) {
+                unsigned int on = window_get_pixel_phys(X, Y), mix = 0;
+                for (int sh = 16; sh >= 0; sh -= 8) {
+                    int v = (int)((c >> sh) & 255) + ((int)((on >> sh) & 255) - (int)((under >> sh) & 255)) * (int)inv / 255;
+                    mix |= (unsigned int)(v < 0 ? 0 : v > 255 ? 255 : v) << sh;
+                }
+                c = mix;
+            }
+            window_pixel_phys(X, Y, c);
+        }
 }
 
 /* The circle and capsule primitives, moved verbatim out of kernel.c for the dock's hover label and the window

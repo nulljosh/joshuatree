@@ -114,7 +114,7 @@ OUT = os.path.join(ROOT, "kernel", "icon_art.h")
 
 
 def from_png(name):
-    """13.27.0: a painted icon, art/icons/NAME.png (296 px RGBA; 15.1.0: macOS 26-style glass tiles), wins over its SVG.
+    """13.27.0: a painted icon, art/icons/NAME.png (296 px RGBA; 15.1.0: macOS 26-style glass tiles; 15.13.0: every app, cut by mask_icons.py), wins over its SVG.
     Scaled to SIZE with Lanczos and written as 8-bit RGBA, the one PNG form drivers/png.c decodes."""
     import io
     from PIL import Image

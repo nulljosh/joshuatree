@@ -51,7 +51,7 @@ TOL = 8
 FULL_BLEED = {"Files": range(42, 54)}
 # 7.7.0: Calendar is a page edge to edge, a terracotta band over its top rows, so only a white strip under the band is sampled.
 OWN_BANDS = {"Calendar": (range(29, 33),)}   # under the band, above the live day number (clockicon.c)
-PAINTED_BANDS = {"Calendar": (range(3, 8),)}   # 13.27.0: the painted page is cleared for the live date, so the header above the month is sampled
+PAINTED_BANDS = {"Calendar": (range(1, 4),)}   # 13.27.0: the painted page is cleared for the live date, so the header above the month is sampled
 
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 for f in (LOG, DUMP):

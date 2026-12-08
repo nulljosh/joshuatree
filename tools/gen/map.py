@@ -74,3 +74,15 @@ for i, (a, b) in enumerate([('You type or say', '"call Mom at 5"'), ('Turing', '
 y += S[16]
 p.text(M, y + 4, f'Joshua Tree {VERSION}. Drawn by tools/gen/map.py.', BODY, ONMUT)
 p.save('docs/architecture.svg', y + 4 + M, bg=WALL, arrow=ON)
+
+# The README's version and license badges, as files here: GitHub's image proxy gives up on shields.io when it is slow, and then
+# every badge shows as a broken image. Same size, font and greys as GitHub's own checks badge beside them. (w: text widths at 11 px)
+def badge(name, a, aw, b, bw, fill):
+    w = aw + bw + 24
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="20" role="img" aria-label="{a}: {b}"><title>{a}: {b}</title>'
+           f'<rect width="{w}" height="20" rx="3" fill="{fill}"/><path d="M3 0h{aw + 9}v20H3a3 3 0 0 1-3-3V3a3 3 0 0 1 3-3z" fill="#24292e"/>'
+           f'<g fill="#fff" font-family="DejaVu Sans,Verdana,Geneva,sans-serif" font-size="11"><text x="6" y="14" textLength="{aw}">{a}</text>'
+           f'<text x="{aw + 18}" y="14" textLength="{bw}">{b}</text></g></svg>\n')
+    open(os.path.join(ROOT, 'docs', 'brand', f'badge-{name}.svg'), 'w').write(svg)
+badge('version', 'version', 42, VERSION, sum(4 if c == '.' else 7 for c in VERSION), '#0062cc')
+badge('license', 'license', 38, 'Apache 2.0', 62, '#0062cc')

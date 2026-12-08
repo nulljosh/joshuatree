@@ -1,26 +1,35 @@
 # 9. How it stays working
 
-Joshua Tree has about four hundred checks, and every pull request runs them before it can merge.
+Joshua Tree has about four hundred **checks**: small programs that test one thing each. Every proposed change, called a **pull request**, has to pass all of them before it can join the project.
 
 ## Checks are programs
 
-Each check is a script under `tools/checks/`. Most boot a real kernel in QEMU, drive it with keys and clicks through QMP, and read the screen or the serial log. A check that only passes when the code is right is called discriminating: undo the fix and it must fail.
+Each check is a script in `tools/checks/`. Most of them boot a real kernel in QEMU, press keys and click the mouse through **QMP** (QEMU's remote control), then read what is on the screen or in the serial log.
 
-Take the size check from Chapter 7. It builds the real Pi image and fails if it is too big to fetch. When it landed, it was run once with the old, uncompressed wallpaper put back, and it failed, as it should.
+A good check passes only when the code is right. Joshua Tree calls that **discriminating**: if you undo the fix, the check must fail. A check that passes no matter what proves nothing.
 
-**Listing 9-1:** One line of `tools/checks/ci-suite.sh`, broken here to fit the page
+Take the size check from Chapter 7. It builds the real Pi image and fails if the image is too big to download. When it was added, it was run once with the old, unsqueezed wallpaper put back, and it failed, exactly as it should. Only then was it trusted.
+
+**Listing 9-1:** One line of `tools/checks/ci-suite.sh`, split here to fit the page
 
 ```shell
-once |5|Pi image size (13.27.3): kernel8.img stays under the 4128768
+once |8|Pi image size (13.27.3): kernel8.img stays under the 6225920
         bytes a Pi's update can fetch ...
     |python3 ./tools/checks/arm64-image-size-check.py
 ```
 
-Four fields, separated by bars: whether a flaky failure may be retried once, which shard runs it, what it proves in plain words, and the command. The plain words matter. When a check fails, its description is the first thing anyone reads.
+The line has four parts, separated by bars:
+
+1. `once`: it runs one time. A check that fails has failed, with no second try to hide a real fault.
+2. `8`: which group of checks, or **shard**, runs it.
+3. What it proves, in plain words.
+4. The command that runs it.
+
+The plain words matter most. When a check fails, its description is the first thing anyone reads.
 
 ## The suite
 
-`tools/checks/ci-suite.sh` lists every check and the shard it runs on. GitHub runs eleven shards side by side, five for the PC and six for the Pi, so the whole suite finishes in about a quarter of an hour.
+`tools/checks/ci-suite.sh` lists every check and its shard. GitHub runs eleven shards side by side, five for the PC and six for the Pi, so the whole set finishes in about a quarter of an hour instead of many hours.
 
 ![Every pull request runs the whole suite before it can merge.](art/suite.svg)
 
@@ -28,4 +37,4 @@ Four fields, separated by bars: whether a flaky failure may be retried once, whi
 
 ## Summary
 
-Every feature carries a test that would notice if it broke. That is the last idea in this book, and the one that let the rest of it be built.
+Every feature carries a test that would notice if it broke. That idea let everything else be built. One chapter is left: the newest ground.

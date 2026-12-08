@@ -1,0 +1,17 @@
+<svg viewBox="0 0 680 66" role="img" aria-label="UEFI loads BOOTX64.EFI, which hands the kernel a screen and a memory map" font-family="Tree Sans, -apple-system, Helvetica, sans-serif" font-size="13">
+<rect x="0.0" y="10" width="147.5" height="46" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="73.8" y="30.5" text-anchor="middle" fill="currentColor" font-weight="600">UEFI</text>
+<text x="73.8" y="45.5" text-anchor="middle" fill="currentColor">reads the FAT disk</text>
+<path d="M151.5 33H171.5" stroke="currentColor" stroke-width="1.5"/><path d="M167.5 29L173.5 33L167.5 37" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<rect x="177.5" y="10" width="147.5" height="46" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="251.2" y="30.5" text-anchor="middle" fill="currentColor" font-weight="600">BOOTX64.EFI</text>
+<text x="251.2" y="45.5" text-anchor="middle" fill="currentColor">efi.c</text>
+<path d="M329.0 33H349.0" stroke="currentColor" stroke-width="1.5"/><path d="M345.0 29L351.0 33L345.0 37" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<rect x="355.0" y="10" width="147.5" height="46" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="428.8" y="30.5" text-anchor="middle" fill="currentColor" font-weight="600">Kernel</text>
+<text x="428.8" y="45.5" text-anchor="middle" fill="currentColor">screen, memory map</text>
+<path d="M506.5 33H526.5" stroke="currentColor" stroke-width="1.5"/><path d="M522.5 29L528.5 33L522.5 37" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<rect x="532.5" y="10" width="147.5" height="46" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="606.2" y="30.5" text-anchor="middle" fill="currentColor" font-weight="600">Desktop</text>
+<text x="606.2" y="45.5" text-anchor="middle" fill="currentColor">desk.c</text>
+</svg>

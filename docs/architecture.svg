@@ -24,7 +24,7 @@
 <text x="24" y="382" fill="#f4f1ec" font-size="13" font-weight="400" text-anchor="start">The same in all four. Each talks only to the one under it.</text>
 <rect x="24" y="396" width="372" height="54" rx="8" fill="#f5f0eb" stroke="#d9d3cb"/>
 <text x="40" y="419" fill="#261a13" font-size="15" font-weight="600" text-anchor="start">Apps</text>
-<text x="40" y="438" fill="#66574a" font-size="13" font-weight="400" text-anchor="start">38 apps, each walled off: one crash stays one</text>
+<text x="40" y="438" fill="#66574a" font-size="13" font-weight="400" text-anchor="start">37 apps, each walled off: one crash stays one</text>
 <path d="M52 452v12" stroke="#ffffff" stroke-width="1.5" marker-end="url(#a)"/>
 <text x="64" y="465" fill="#f4f1ec" font-size="13" font-weight="400" text-anchor="start">asks by system call</text>
 <rect x="24" y="470" width="372" height="54" rx="8" fill="#f5f0eb" stroke="#d9d3cb"/>
