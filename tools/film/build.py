@@ -1,95 +1,162 @@
 #!/usr/bin/env python3
-"""Cuts the landing film from real footage of the Pi's desktop (16.0.0: one camera, no hard jumps). Run it on every new major.
+"""Cuts the landing film (16.0.1): a warm 4:3 trailer, cut to the beat of a Satie waltz. Run it on every new major.
 
-tools/film/shoot.py films the scenes at 1920x1080 into tools/film/clips. Every scene has the same wallpaper, menu bar and dock, so
-the camera glides from one to the next while the windows change under it (and cuts straight into the game), each change on a beat of music.m4a:
-  the bare desktop and "A computer, from scratch.", then SCENES, then the desktop with the tree, "Joshua Tree <major>" and the address.
-It stamps landing/film-major.txt for film-major-check.py.
+It opens on match cuts: one Joshua tree, and inside its outline 21 museum pieces (Cleveland Museum of Art, Open Access, CC0),
+faster and faster, until it is our painted tree. Later, five of the museum's drawn and painted trees become ours
+(tools/film/art, named by the museum's artwork id). The rest is ours: the Dunes wallpaper, the painted tree (docs/brand),
+Nimbus (docs/hardware) and the Pi's desktop filmed by tools/film/shoot.py (tools/film/clips). Renders and art only, no
+photos of the desk (Joshua, 2026-12-07).
+Every frame gets the same light film look: warm highlights, a soft glow, a trace of grain. The music is tools/film/music.m4a
+(tools/film/score.py). It stamps landing/film-major.txt for film-major-check.py and writes the poster.
 
-Needs ffmpeg and Pillow.
+Needs ffmpeg, numpy and Pillow, and a Mac for the title face (Charter).
 Usage: tools/film/build.py [--out film.mp4]"""
-import argparse, hashlib, os, subprocess
+import argparse, hashlib, math, os, subprocess, tempfile
+from multiprocessing import Pool
+import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 at = lambda *p: os.path.join(ROOT, *p)
-FILM = at("landing/joshua-tree-ad.mp4")
-ap = argparse.ArgumentParser(); ap.add_argument("--out", default=FILM); a = ap.parse_args()
-W, H, FPS = 1920, 1080, 30
-BEAT, BEAT0 = 0.672, 0.010          # music.m4a's beat grid (onset-flux fit over its first 15 s, ~89 bpm)
-GLIDE, PUSH = 0.6, 0.025            # seconds the camera takes to reach a scene; how much closer it creeps while there
-FULL = (960, 540, 1920)
-WINDOW, TERM = (960, 437, 1390), (958, 490, 1230)
-# clip, start (s), speed, beats, camera (centre x, centre y, width)
-SCENES = [("launchpad", 0.25, 1, 3, (960, 530, 1800)), ("notes", 0.5, 1.9, 3, WINDOW), ("weather", 0.3, 1, 2, WINDOW), ("samantha", 0.55, 1.25, 4, TERM),
-          ("samantha", 10.85, 1, 3, WINDOW), ("depths", 4.75, 1, 3, (1383, 408, 912))]
-INTRO, OUTRO = 4, 3.7               # beats, seconds
+FILM, POSTER = at("landing/joshua-tree-ad.mp4"), at("landing/joshua-tree-ad-poster.jpg")
+W, H, FPS, BEAT = 1440, 1080, 24, 60 / 84     # score.py's 84 to the minute, three to the bar
+GOLD, CREAM = (250, 196, 62), (255, 246, 226)
 major = open(at("VERSION")).read().strip().split(".")[0]
-font = lambda size: ImageFont.truetype(at("tools/fonts/treesans/TreeSansDisplay-SemiBold.ttf"), size)
-ease = lambda t: (lambda t: t * t * t * (t * (6 * t - 15) + 10))(max(0.0, min(1.0, t)))
+ease = lambda t: (lambda t: t * t * (3 - 2 * t))(max(0.0, min(1.0, t)))
+serif = lambda s: next(f for f in (ImageFont.truetype("/System/Library/Fonts/Supplemental/Charter.ttc", s, index=i) for i in range(8)) if f.getname()[1] == "Black Italic")
+mono = lambda s: ImageFont.truetype(at("tools/fonts/DejaVuSansMono-Bold.ttf"), s)
+
+# Shots: (beats, source, camera from, camera to, light, title). A camera is (centre x, centre y, width) in the source's own
+# pixels. A clip source is "name@start"; "#rrggbb" after a source with a clear background is the paper behind it.
+DUNES, CLIP = "art/wallpaper/dunes.jpg", "tools/film/clips/%s.mp4"
+FILLS = "103716 159102 98054 98738 95058 157667 163016 140309 299303 135197 441664 141274 147395 140283 168486 104769 380089 155049 160962 160966 160965".split()   # green, blue, white, gold
+TREES = "95283 117931 118976 151025 123754".split()                                             # dark to light, so the cuts do not flash
+SHOTS = [
+    (10, "fills", None, None, 1, None),
+    (5, DUNES, (3416, 1195, 560), (2850, 1080, 1900), 1, None),                                        # the tree on the far ridge, then the dunes
+    (6, "docs/hardware/nimbus-hero.jpg", (830, 520, 1340), (890, 400, 740), .95, None),                # Nimbus, and in to its screen
+    (2, DUNES, (1100, 600, 1500), (1180, 620, 1450), 1, ("mid", "No Linux.")),
+    (2, DUNES, (1500, 1720, 1000), (1560, 1720, 960), 1, ("mid", "No libc.")),
+    (2, DUNES, (2500, 1130, 1300), (2440, 1130, 1260), .8, ("mid", "All from scratch.")),
+    (3, "docs/hardware/nimbus-box.jpg", (800, 520, 1300), (800, 500, 1200), .95, None),
+    (6, "docs/hardware/ad/nimbus-rear-clip.mp4@0", (960, 540, 1430), (960, 540, 1250), 1.1, None),     # the tree cut into its back
+    # bar 13: the desktop
+    (3, CLIP % "samantha" + "@0.4", (780, 750, 620), (830, 750, 590), 1, None),
+    (3, CLIP % "notes" + "@1", (740, 330, 640), (760, 330, 610), 1, None),
+    (2, CLIP % "launchpad" + "@1.25", (920, 420, 800), (960, 440, 740), 1, None),
+    (2, CLIP % "weather" + "@1", (760, 400, 760), (800, 410, 720), 1, None),
+    *[(.5, "tools/film/art/tree-%s.jpg" % n, (760, 570, 1500), (760, 570, 1490), 1, None) for n in TREES],
+    (2.5, "docs/brand/tree.png#f2b23e", (512, 505, 1400), (512, 505, 1340), 1, None),
+    (3, "docs/hardware/nimbus-hero.jpg", (850, 470, 1120), (830, 520, 1340), .95, None),
+    (14, DUNES, (1500, 1080, 2780), (2400, 1080, 2880), 1, ("title",)),
+]
+BEATS = [sum(s[0] for s in SHOTS[:k]) for k in range(len(SHOTS) + 1)]
+FRAME = [round((b * BEAT + (.12 if b else 0)) * FPS) for b in BEATS]      # the piano comes in .12 s after the film starts
+LAST = len(SHOTS) - 1
 
 
-def card(lines, glyph=False):
-    """A full-frame transparent picture: centred white lines over a soft navy shadow, optionally the tree above."""
-    ink = Image.new("RGBA", (W, H), (255, 255, 255, 0)); shade = Image.new("L", (W, H), 0)
-    d, s, y = ImageDraw.Draw(ink), ImageDraw.Draw(shade), int(H * 0.40)
-    if glyph:
-        g = Image.open(at("docs/brand/glyph.png")).convert("RGBA").getchannel("A").resize((132, 132), Image.LANCZOS)
-        ink.paste(Image.merge("RGBA", [Image.new("L", g.size, 255)] * 3 + [g]), ((W - 132) // 2, y - 190)); shade.paste(g, ((W - 132) // 2, y - 186))
-    for text, size, alpha in lines:
-        f = font(size); s.text((W // 2, y + 4), text, font=f, fill=170, anchor="mm"); d.text((W // 2, y), text, font=f, fill=(255, 255, 255, alpha), anchor="mm"); y += int(size * 1.15)
-    soft = shade.filter(ImageFilter.GaussianBlur(16))
-    return Image.alpha_composite(Image.merge("RGBA", [Image.new("L", (W, H), v) for v in (12, 24, 60)] + [soft]), ink)
+def spaced(d, xy, text, font, gap):
+    w = sum(d.textlength(c, font=font) + gap for c in text) - gap; x, y = xy; x -= w / 2
+    for c in text: d.text((x, y), c, font=font, fill=255, anchor="ls"); x += d.textlength(c, font=font) + gap
 
 
-def over(frame, pic, t):
-    if t <= 0: return frame
-    return Image.composite(pic.convert("RGB"), frame, pic.getchannel("A").point(lambda v: round(v * t))) if t < 1 else Image.alpha_composite(frame.convert("RGBA"), pic).convert("RGB")
+def words(spec):
+    """A full-frame mask: italic serif, small spaced capitals under it."""
+    m = Image.new("L", (W, H), 0); d = ImageDraw.Draw(m)
+    if spec[0] == "mid": d.text((W // 2, H // 2 + 36), spec[1], font=serif(136), fill=255, anchor="ms")
+    else:
+        d.text((W // 2, 340), "JOSHUA", font=serif(150), fill=255, anchor="ms"); d.text((W // 2, 510), "TREE", font=serif(206), fill=255, anchor="ms")
+        spaced(d, (W // 2, 588), "A COMPUTER, FROM SCRATCH", mono(31), 6)
+        spaced(d, (W // 2, 985), "VERSION %s    BY JOSHUA TROMMEL    JOSHUATREE.JAYBULB.COM" % major, mono(25), 3)
+    return m
 
 
-def clip(name, start, speed, n):
-    """n frames of a clip from start; the last one holds if it runs out."""
-    p = subprocess.Popen(["ffmpeg", "-v", "error", "-ss", "%.3f" % start, "-i", at("tools/film/clips", name + ".mp4"), "-vf", "setpts=PTS/%g,fps=%d" % (speed, FPS), "-frames:v", str(n),
-                          "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE)
-    last = None
-    for _ in range(n):
-        raw = p.stdout.read(W * H * 3)
-        if len(raw) == W * H * 3: last = Image.frombytes("RGB", (W, H), raw)
-        if last is None: raise SystemExit("%s.mp4 has nothing at %.2f s" % (name, start))
-        yield last
-    p.stdout.close(); p.wait()
+def footage(src, n):
+    """n frames of a picture (the same one) or of a clip from its start time; the last frame holds if it runs out."""
+    if src == "fills":   # one a beat, then two, then four, then the painted tree for the last beat
+        turn = [0, 1, 2] + [3 + i / 2 for i in range(6)] + [6 + i / 4 for i in range(12)] + [9]; done = {}
+        tree = camera(Image.open(at("docs/brand/tree.png")).convert("RGBA"), (512, 505, 1300), None); shape = tree.getchannel("A")
+        shade = Image.new("L", (W, H), 0); shade.paste(shape.point(lambda v: v * 70 // 255), (0, 18)); shade = shade.filter(ImageFilter.GaussianBlur(20))
+        for i in range(n):
+            k = sum(b * BEAT + .12 <= i / FPS + .001 for b in turn) or 1
+            if k not in done:
+                page = Image.composite(Image.new("RGB", (W, H), (120, 92, 60)), Image.new("RGB", (W, H), (244, 232, 206)), shade)
+                art = tree.convert("RGB")
+                if k <= len(FILLS): art.paste(Image.open(at("tools/film/art/fill-%s.jpg" % FILLS[k - 1])).resize((1120, 1120), Image.LANCZOS), (160, -20))
+                page = Image.composite(art, page, shape)
+                done[k] = page
+            yield done[k], None
+        return
+    if "@" not in src:
+        path, _, paper = src.partition("#"); im = Image.open(at(path))
+        if paper: im = im.convert("RGBA"); im = Image.alpha_composite(Image.new("RGBA", im.size, "#" + paper), im)
+        im = im.convert("RGB")
+        for _ in range(n): yield im, "#" + paper if paper else None
+        return
+    path, start = src.split("@"); w, h = 1920, 1080; size = w * h * 3
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", start, "-i", at(path), "-vf", "fps=%d" % FPS, "-frames:v", str(n), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE, check=True).stdout
+    have = len(raw) // size
+    if not have: raise SystemExit("%s has nothing at %s s" % (path, start))
+    for i in range(n): k = min(i, have - 1); yield Image.frombytes("RGB", (w, h), raw[k * size:(k + 1) * size]), None
 
 
-def shot(frame, cam):
-    x, y, w = cam; h = w * H / W
-    x, y = max(w / 2, min(W - w / 2, x)), max(h / 2, min(H - h / 2, y))
-    return frame if w >= W else frame.resize((W, H), Image.BICUBIC, box=(x - w / 2, y - h / 2, x + w / 2, y + h / 2))
+def camera(im, cam, paper):
+    if not cam: return im
+    x, y, w = cam; s = w / W
+    return im.transform((W, H), Image.AFFINE, (s, 0, x - w / 2, 0, s, y - s * H / 2), Image.BICUBIC, fillcolor=paper)
 
 
-desk = Image.open(at("tools/film/clips/desktop.png")).convert("RGB")
-title, end = card([("A computer, from scratch.", 104, 255)]), card([("Joshua Tree %s" % major, 120, 255), ("joshuatree.jaybulb.com", 44, 225)], glyph=True)
-cut = [round((BEAT0 + b * BEAT) * FPS) for b in [sum([INTRO] + [s[3] for s in SCENES[:k]]) for k in range(len(SCENES) + 1)]]
-total = cut[-1] + round(OUTRO * FPS); secs = total / FPS
-enc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "%dx%d" % (W, H), "-r", str(FPS), "-i", "-", "-i", at("tools/film/music.m4a"),
-                        "-filter_complex", "[1:a]atrim=0:%.2f,afade=in:d=0.3,afade=out:st=%.2f:d=1.8,treble=g=-3:f=6000,volume=-4dB,alimiter=limit=0.75:level=false[a]" % (secs, secs - 1.8),
-                        "-map", "0:v", "-map", "[a]", "-c:v", "libx264", "-preset", "slow", "-crf", "20", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", a.out], stdin=subprocess.PIPE)
-cam = FULL
-def play(frames, n, goal, draw=lambda f, t: f):
-    """n frames with the camera gliding from where it is to goal, then creeping closer."""
-    global cam
-    start = cam
-    for i, f in enumerate(frames):
-        t = i / FPS; g, creep = ease(t / GLIDE), 1 - PUSH * ease(t / (n / FPS)) if goal[2] < W or start is FULL and n == cut[0] else 1
-        cam = tuple(p + (q - p) * g for p, q in zip(start, (goal[0], goal[1], goal[2] * creep)))
-        enc.stdin.write(draw(shot(f, cam), t).tobytes())
-play((desk for _ in range(cut[0])), cut[0], FULL, lambda f, t: over(f, title, ease((t - 0.2) / 0.5) * ease((cut[0] / FPS - 0.05 - t) / 0.4)))
-for k, (name, start, speed, beats, goal) in enumerate(SCENES):
-    if name == "depths": cam = goal   # a straight cut into the game
-    n = cut[k + 1] - cut[k]; play(clip(name, start, speed, n), n, goal)
-n, black = total - cut[-1], Image.new("RGB", (W, H))
-play((desk for _ in range(n)), n, FULL, lambda f, t: Image.blend(over(f, end, ease((t - 0.35) / 0.6)), black, ease((t - OUTRO + 0.6) / 0.55)))
-enc.stdin.close()
-if enc.wait(): raise SystemExit("ffmpeg failed")
-if os.path.abspath(a.out) == FILM:
-    open(at("landing/film-major.txt"), "w").write("%s %s\n" % (major, hashlib.sha256(open(FILM, "rb").read()).hexdigest()))
-print("film: %.1f s, %d scenes, ends on Joshua Tree %s -> %s" % (secs, len(SCENES), major, a.out))
+def develop(im, light, glow, grain, vignette):
+    v = np.asarray(im, np.float32) / 255 * light
+    v = v / (1 + np.clip(light - 1, 0, 1) * v)                                                    # a lifted photo keeps its whites
+    soft = np.asarray(im.resize((W // 8, H // 8)).filter(ImageFilter.GaussianBlur(7)).resize((W, H), Image.BICUBIC), np.float32) / 255 * light
+    v = v + .4 * glow * np.clip(soft - .45, 0, 1) * np.float32([.26, .17, .08])                        # highlights bloom, warm
+    l = (v @ np.float32([.3, .59, .11]))[..., None]
+    v = (l + (v - l) * 1.06) * np.float32([1.02, 1.0, .955])
+    v = (np.float32([.035, .028, .030]) + .965 * v) * vignette
+    return v + grain[..., None]
+
+
+def shoot(job):
+    """One shot, to a lossless file."""
+    k, path = job
+    beats, src, c0, c1, light, title = SHOTS[k]; n = FRAME[k + 1] - FRAME[k]; rng = np.random.default_rng(k)
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32); r2 = ((xx - W / 2) / (W / 2)) ** 2 + ((yy - H / 2) / (H / 2)) ** 2
+    vignette = (1 - .09 * np.clip(r2 - .5, 0, 2))[..., None]
+    plates = [np.asarray(Image.fromarray(rng.integers(0, 256, (H, W), dtype=np.uint8)).filter(ImageFilter.GaussianBlur(.6)), np.float32) for _ in range(6)]
+    plates = [(g - g.mean()) / g.std() * .0075 for g in plates]
+    if title:
+        mask = words(title); m0 = np.asarray(mask, np.float32)[..., None] / 255
+        shade = np.asarray(mask.filter(ImageFilter.GaussianBlur(18)), np.float32)[..., None] / 255; ink = np.float32(GOLD) / 255
+        if k == LAST: ink = np.where(yy[..., None] > 540, np.float32(CREAM), np.float32(GOLD)) / 255       # the small type in cream, it reads better on the dusk
+    enc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "%dx%d" % (W, H), "-r", str(FPS), "-i", "-", "-c:v", "libx264rgb", "-preset", "ultrafast", "-qp", "0", path], stdin=subprocess.PIPE)
+    for i, (im, paper) in enumerate(footage(src, n)):
+        t, p = i / FPS, i / max(1, n - 1); secs = n / FPS
+        g = ease(p) if beats in (5, 6) else p
+        if k == LAST: g = ease(p * 1.5)
+        f = FRAME[k] + i; cam = [a + (b - a) * g for a, b in zip(c0, c1)] if c0 else None
+        if cam: cam[0] += cam[2] * .0012 * math.sin(f * .05); cam[1] += cam[2] * .0012 * math.sin(f * .037 + 1)
+        v = develop(camera(im, cam, paper), light, 1, plates[f % 6], vignette)
+        if title:
+            end = k == LAST; a = ease((t - (1.4 if end else .15)) / (1.3 if end else .45))
+            v = v * (1 - .38 * shade * a); m = m0 * a; v = v * (1 - m) + ink * m
+        if k == 0: v = np.float32([.97, .91, .79]) * (1 - ease((t + .1) / .6)) + v * ease((t + .1) / .6)
+        if k == LAST: v = v * ease((secs - t) / 1.5)
+        v = (np.clip(v, 0, 1) * 255).astype(np.uint8); enc.stdin.write(v.tobytes())
+        if k == LAST and i == int(n * .72): Image.fromarray(v).save(path + ".png")
+    enc.stdin.close()
+    if enc.wait(): raise SystemExit("ffmpeg failed on shot %d" % k)
+    return path
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(); ap.add_argument("--out", default=FILM); a = ap.parse_args()
+    with tempfile.TemporaryDirectory() as tmp:
+        with Pool(6) as pool: parts = pool.map(shoot, [(k, "%s/%02d.mkv" % (tmp, k)) for k in range(len(SHOTS))], 1)
+        open(tmp + "/list", "w").write("".join("file '%s'\n" % p for p in parts))
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", tmp + "/list", "-i", at("tools/film/music.m4a"), "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-preset", "medium", "-crf", "21",
+                        "-maxrate", "4M", "-bufsize", "8M", "-pix_fmt", "yuv420p", "-c:a", "copy", "-shortest", "-movflags", "+faststart", a.out], check=True)
+        if os.path.abspath(a.out) == FILM:
+            Image.open(parts[-1] + ".png").save(POSTER, quality=86, optimize=True)
+            open(at("landing/film-major.txt"), "w").write("%s %s\n" % (major, hashlib.sha256(open(FILM, "rb").read()).hexdigest()))
+    print("film: %.1f s, %d shots, ends on version %s, %.1f MB -> %s" % (FRAME[-1] / FPS, len(SHOTS), major, os.path.getsize(a.out) / 1e6, a.out))

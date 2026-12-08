@@ -134,7 +134,7 @@ pre:hover .copy, .copy:focus-visible { opacity: 1; }
   nav.print-only { display: block; }
   .book { max-width: none; padding: 0; }
   .cover { position: relative; width: 7in; height: 9.25in; display: block; border: 0; padding: .75in .7in 0; break-after: page;
-           background: url(art/cover-print.jpg) center bottom / cover no-repeat; }
+           background: url(art/cover-print.png) center bottom / cover no-repeat; }
   .cover .plate { display: none; }
   .cover, .cover .label, .cover .cover-sub { color: #fff; }   /* on the dusk sky */
   .cover-by { position: absolute; top: .75in; right: .7in; margin: 0; font-size: 9pt; }

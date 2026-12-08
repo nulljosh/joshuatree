@@ -20,8 +20,8 @@ OUT = "landing/book/index.html"
 PDF = "landing/book/joshua-tree-book.pdf"
 PRINT_PDF = "landing/book/joshua-tree-book-print.pdf"   # US Letter, little ink (landing/book/printer.css)
 APPENDICES = [("docs/GUIDE.md", "A", "The user guide", None, "## Nimbus"), ("docs/GUIDE.md", "B", "Build a Nimbus", "## Nimbus", None)]   # file, letter, title, from and up to these headings
-# one plate a section, in order. pi, chip, samantha and nimbus are dithered in the house blue (pi and chip from Wikimedia
-# Commons photos, credited at the back); the rest are the system itself
+# one plate a section, in order, all in the house blue as dots and scanlines (bookink.py). pi and chip are from Wikimedia
+# Commons photos, credited at the back; the rest are the system itself
 ART = ["dunes", "pi", "chip", "desktop", "launchpad", "files", "weather", "about", "samantha", "terminal", "pc64", "notes", "nimbus"]
 
 KW = r"\b(static|const|unsigned|signed|struct|enum|union|extern|inline|volatile|if|else|while|for|do|switch|case|default|return|break|continue|goto|sizeof)\b|^#\w+"
@@ -102,12 +102,13 @@ def figure(caption, src, fig):
     if path.endswith(".svg"):
         body = open(path).read().strip()
     else:
-        name = os.path.splitext(os.path.basename(path))[0] + ".jpg"
+        name = os.path.splitext(os.path.basename(path))[0] + ".png"
         out = os.path.join("landing/book/img", name)
         if not os.path.exists(out):   # made once and committed, so --check (and CI's landing job) needs no Pillow
             from PIL import Image
+            from bookink import ink
             os.makedirs("landing/book/img", exist_ok=True)
-            im = Image.open(path).convert("RGB"); im.thumbnail((1200, 1200)); im.save(out, quality=82, optimize=True)
+            im = Image.open(path).convert("RGB"); im.thumbnail((1200, 1200)); ink(im, out)
         body = f'<img src="img/{name}" alt="{html.escape(caption)}" loading="lazy">'
     return f'<figure class="fig">{body}<figcaption><b>Figure {fig}:</b> {inline(caption)}</figcaption></figure>'
 
@@ -212,7 +213,7 @@ def section(cid, number, title, body, n):
     """A chapter opener in the No Starch way: a big number, the title, a halftone plate; then the text."""
     big = number.split()[-1] if number else ""
     plate = ART[n % len(ART)]
-    head = f'<header class="opener"><div class="plate" style="--img: url(art/{plate}.jpg)" aria-hidden="true"></div>'
+    head = f'<header class="opener"><div class="plate" style="--img: url(art/{plate}.png)" aria-hidden="true"></div>'
     head += f'<p class="chap-no"><span>{number or ""}</span><b>{big}</b></p></header>' if number else "</header>"
     edit = f'<a class="edit" href="https://github.com/nulljosh/joshuatree/edit/main/{cid}">Edit this page</a>'
     return f'<section class="chapter" data-src="{cid}">\n{head}\n{body}\n{edit}\n</section>'
@@ -329,9 +330,12 @@ if __name__ == "__main__":
         if f"This edition covers Joshua Tree {major}." not in open("docs/book/00-preface.md").read():
             print(f"FAIL the book is behind: VERSION is {major}.x, the preface's edition line is not; write the new major into docs/book")
             stale = True
+        for p in glob.glob("landing/book/art/*") + glob.glob("landing/book/img/*"):   # byte 25 of a PNG is its colour type, 3 is a palette
+            if open(p, "rb").read(26)[1:4] + open(p, "rb").read(26)[25:] != b"PNG\x03":
+                fails.append(p); print(f"FAIL {p} has no dots and scanlines, save it with tools/gen/bookink.py")
         if stale:
             print(f"FAIL {OUT} is stale, run python3 tools/gen/gen-book.py")
-        print(f"{len(progs)} programs in the book, {len(fails)} wrong")
+        print(f"{len(progs)} programs in the book, {len(fails)} programs or pictures wrong")
         sys.exit(1 if fails or stale else 0)
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     open(OUT, "w").write(page())
