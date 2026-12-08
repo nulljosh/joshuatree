@@ -72,7 +72,7 @@ def main(out):
             point(x, y); cmd("input-send-event", events=[{"type": "btn", "data": {"down": True, "button": "left"}}]); time.sleep(0.3)
             for i in range(1, 9): point(x + dx * i // 8, y + dy * i // 8)
             cmd("input-send-event", events=[{"type": "btn", "data": {"down": False, "button": "left"}}]); time.sleep(0.8)
-        def centre(): drag(1384, 108, -424, 0)   # an app's window opens at the right, 864 to 1904: to the middle, for the wide plates
+        def centre(): drag(1384, 108, -424, 0)   # the first app's window opens at the right, 864 to 1904: to the middle, for the wide plates. The next one opens where it was left
         def keys(*k, wait=0.5): cmd("send-key", keys=[{"type": "qcode", "data": x} for x in k]); time.sleep(wait)
         def text(t):
             for ch in t: keys(*(KEYS.get(ch) or (["shift", ch.lower()] if ch.isupper() else [ch])), wait=0.13)
@@ -92,17 +92,17 @@ def main(out):
         if not wait_for("console closed", 5, n): shot("stuck"); sys.exit("book-shots: the boot Console did not close")
         shot("desktop")
         open_app("weather"); time.sleep(3); centre(); shot("weather"); close()
-        keys("f2", wait=2)                       # a home folder with something in it
-        for line in ("mkdir ~/DOCS", "mkdir ~/MUSIC", "write ~/ROUTE.TXT West gate, then Cottonwood.", "write ~/BUDGET.TXT Gas 120, food 90, camp 40.",
-                     "write ~/PACKING.TXT Tent, stove, water, map."): run(line, 1.5)
-        run("ls ~"); run("cat ~/PACKING.TXT"); run("cores"); run("mem"); shot("terminal")
+        keys("f2", wait=2)                       # some files for the Finder to show
+        for line in ("mkdir DOCS", "mkdir MUSIC", "write ROUTE.TXT West gate, then Cottonwood.", "write BUDGET.TXT Gas 120, food 90, camp 40.",
+                     "write PACKING.TXT Tent, stove, water, map."): run(line, 1.5)
+        run("ls JT"); run("cat JT/PACKING.TXT"); run("cores"); shot("terminal")
         keys("f3", wait=2)                       # the second Terminal, empty
         run("sam what time is it", 4); run("sam what's the weather like", 6); run("sam what is 17*24", 4); shot("samantha"); close()
-        open_app("files"); centre(); shot("files"); close()
-        open_app("notes"); text("P"); time.sleep(3)   # the first key opens the editor: wait for it, or the next letters are lost
-        text("acking list\nTent, two sleeping bags, a stove.\nWater for three days.\nThe map. No signal past Cottonwood.\n"); time.sleep(3)
-        centre(); shot("notes")
-        drag(960, 108, -276, 60); open_app("weather"); time.sleep(3); shot("windows"); close(); close()
+        open_app("files"); shot("files"); close()
+        open_app("notes"); text("n"); time.sleep(3)   # n is New Note
+        text("Packing list\nTent, two sleeping bags, a stove.\nWater for three days.\nThe map. No signal past Cottonwood.\n"); time.sleep(3)
+        shot("notes")
+        drag(960, 108, -376, 60); open_app("weather"); time.sleep(3); shot("windows"); close(); close()
         click(60, 26); shot("treemenu"); keys("ret", wait=2); shot("about"); keys("esc", wait=1)
         click(315 + 86, 975); time.sleep(1.5); shot("launchpad")
         if "KERNEL CRASH" in uart(): sys.exit("book-shots: the kernel crashed\n" + uart()[-1500:])
