@@ -61,6 +61,6 @@ Since 15.12 this works on all three machines, including a PC that starts through
 
 ## What's next
 
-Version 16 cuts the last cord. Until now a few developer tools still leaned on a program running on a Mac. In 16 that program is deleted, and nothing in Joshua Tree needs a second computer. Version 17 gives every core real work.
+Version 16 cut the last cord. A few tools used to lean on a program running on a Mac. That program is gone, and nothing in Joshua Tree needs a second computer. Version 17 gives every core real work.
 
 The 64-bit PC still needs its own `user/libjt` before the apps can run on it. After that comes a real PC starting from a USB stick, and the proof will be a photograph of its screen. `docs/ROADMAP.md` keeps the order. When those land, this chapter grows with them.

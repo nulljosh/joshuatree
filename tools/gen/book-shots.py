@@ -133,7 +133,7 @@ PLATE = (1520, 560)   # 19:7, book.css .plate
 # scene: the crop's top left corner and its width at the plate's shape
 CROPS = {"desktop": (200, 500, 1520), "launchpad": (275, 75, 1370), "files": (340, 70, 1240), "weather": (0, 70, 1920), "about": (200, 225, 1520),
          "terminal": (400, 150, 1120), "notes": (340, 70, 1240), "pc64": (0, 391, 1024)}
-FIGURES = {"windows": (0, 0, 1920, 1080), "samantha": (440, 140, 1480, 850)}   # her answers, large enough to read in print
+FIGURES = {"windows": (0, 0, 1920, 1080), "samantha": (440, 140, 1480, 600)}   # her answers, large enough to read in print
 def plates(shots):
     art, fig, img = (os.path.join(ROOT, d) for d in ("landing/book/art", "docs/book/shots", "landing/book/img"))
     for d in (art, fig, img): os.makedirs(d, exist_ok=True)

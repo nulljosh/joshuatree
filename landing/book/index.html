@@ -401,7 +401,8 @@ st = get(UPDATE_DL, latest, <span class="s">"kernel8.sig"</span>, &amp;sig, &amp
 <aside class="box try"><p class="box-h">Try it yourself</p><p>With the Pi on Wi-Fi, type <code>sam what's the weather like</code> in Terminal, then <code>sam why is the sky blue</code>. The Pi answers the first one itself. Or hold Space on the desktop and ask her out loud.</p></aside>
 <h2 id="08-samantha-actions">Actions</h2>
 <p>Some answers do things. When Samantha replies with an <b>action</b>, such as writing a note or blinking the Pi's light, <code>arch/arm64/ask.c</code> carries it out on the Pi. It only carries out actions it already knows.</p>
-<p class="lead">The rules are strict on purpose. An action must be a line on its own, wrapped in double square brackets, like <code>[[led blink]]</code>. It can be at most 80 characters long, and an answer can hold at most four. Here is the start of the function that finds them:</p>
+<p>The rules are strict on purpose. An action must be a line on its own, wrapped in double square brackets, like <code>[[led blink]]</code>. It can be at most 80 characters long, and an answer can hold at most four.</p>
+<p class="lead">Here is the start of the function that finds them:</p>
 <p class="lead"><b>Listing 8-1:</b> Finding actions in an answer, from <code>arch/arm64/ask.c</code> (abridged)</p>
 <pre class="code"><code><span class="k">#define</span> ACT_MAX <span class="n">4</span>
 <span class="k">static</span> <span class="k">unsigned</span> take_actions(<span class="t">char</span> *s, <span class="k">unsigned</span> n) {
@@ -429,7 +430,7 @@ st = get(UPDATE_DL, latest, <span class="s">"kernel8.sig"</span>, &amp;sig, &amp
 <h2 id="09-checks-checks-are-programs">Checks are programs</h2>
 <p>Each check is a script in <code>tools/checks/</code>. Most of them boot a real kernel in QEMU, press keys and click the mouse through <b>QMP</b> (QEMU's remote control), then read what is on the screen or in the serial log.</p>
 <p>A good check passes only when the code is right. Joshua Tree calls that <b>discriminating</b>: if you undo the fix, the check must fail. A check that passes no matter what proves nothing.</p>
-<p>Take the size check from Chapter 7. It builds the real Pi image and fails if the image is too big to download. When it was added, it was run once with the old, unsqueezed wallpaper put back, and it failed, exactly as it should. Only then was it trusted.</p>
+<p>Take the size check from Chapter 7. It builds the real Pi image and fails if the image is too big to download. When it was added, it was run once with the old, unsqueezed wallpaper put back, and it failed, as it should.</p>
 <p class="lead"><b>Listing 9-1:</b> One line of <code>tools/checks/ci-suite.sh</code>, split here to fit the page</p>
 <pre class="shell"><code>once |8|Pi image size (13.27.3): kernel8.img stays under the 6225920
         bytes a Pi's update can fetch ...
@@ -457,7 +458,7 @@ st = get(UPDATE_DL, latest, <span class="s">"kernel8.sig"</span>, &amp;sig, &amp
 <text x="624.0" y="50.5" text-anchor="middle" fill="currentColor" font-weight="600">Release</text>
 <text x="624.0" y="65.5" text-anchor="middle" fill="currentColor">the Pi pulls</text>
 </svg><figcaption><b>Figure 9-1:</b> Every pull request runs the whole suite before it can merge.</figcaption></figure>
-<aside class="box try"><p class="box-h">Try it yourself</p><p>Run <code>./check.sh</code> on your Mac. It boots the kernel without a window and tells you whether it reached the desktop. That one check is where the other four hundred started.</p></aside>
+<aside class="box try"><p class="box-h">Try it yourself</p><p>Run <code>./check.sh</code> on your Mac. It boots the kernel without a window and tells you whether it reached the desktop.</p></aside>
 <h2 id="09-checks-summary">Summary</h2>
 <p>Every feature carries a test that would notice if it broke. That idea let everything else be built. One chapter is left: the newest ground.</p>
 <a class="edit" href="https://github.com/nulljosh/joshuatree/edit/main/docs/book/09-checks.md">Edit this page</a>
@@ -508,7 +509,7 @@ st = get(UPDATE_DL, latest, <span class="s">"kernel8.sig"</span>, &amp;sig, &amp
 <p>Since 15.12 this works on all three machines, including a PC that starts through UEFI. On the Pi, the extra cores already run apps. On the PC they are awake but have no work yet. Sharing work safely between cores is the next big step, because two cores changing the same thing at the same moment can wreck it.</p>
 <aside class="box try"><p class="box-h">Try it yourself</p><p>On the Pi, type <code>cores</code> in Terminal. It shows which cores are up and how many slices of app work each one has run.</p></aside>
 <h2 id="10-new-ground-what-s-next">What's next</h2>
-<p>Version 16 cuts the last cord. Until now a few developer tools still leaned on a program running on a Mac. In 16 that program is deleted, and nothing in Joshua Tree needs a second computer. Version 17 gives every core real work.</p>
+<p>Version 16 cut the last cord. A few tools used to lean on a program running on a Mac. That program is gone, and nothing in Joshua Tree needs a second computer. Version 17 gives every core real work.</p>
 <p>The 64-bit PC still needs its own <code>user/libjt</code> before the apps can run on it. After that comes a real PC starting from a USB stick, and the proof will be a photograph of its screen. <code>docs/ROADMAP.md</code> keeps the order. When those land, this chapter grows with them.</p>
 <a class="edit" href="https://github.com/nulljosh/joshuatree/edit/main/docs/book/10-new-ground.md">Edit this page</a>
 </section>

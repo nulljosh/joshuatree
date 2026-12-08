@@ -8,7 +8,7 @@ Each check is a script in `tools/checks/`. Most of them boot a real kernel in QE
 
 A good check passes only when the code is right. Joshua Tree calls that **discriminating**: if you undo the fix, the check must fail. A check that passes no matter what proves nothing.
 
-Take the size check from Chapter 7. It builds the real Pi image and fails if the image is too big to download. When it was added, it was run once with the old, unsqueezed wallpaper put back, and it failed, exactly as it should. Only then was it trusted.
+Take the size check from Chapter 7. It builds the real Pi image and fails if the image is too big to download. When it was added, it was run once with the old, unsqueezed wallpaper put back, and it failed, as it should.
 
 **Listing 9-1:** One line of `tools/checks/ci-suite.sh`, split here to fit the page
 
@@ -33,7 +33,7 @@ The plain words matter most. When a check fails, its description is the first th
 
 ![Every pull request runs the whole suite before it can merge.](art/suite.svg)
 
-> **Try it yourself** Run `./check.sh` on your Mac. It boots the kernel without a window and tells you whether it reached the desktop. That one check is where the other four hundred started.
+> **Try it yourself** Run `./check.sh` on your Mac. It boots the kernel without a window and tells you whether it reached the desktop.
 
 ## Summary
 

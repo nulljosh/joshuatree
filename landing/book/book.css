@@ -116,12 +116,12 @@ pre:hover .copy, .copy:focus-visible { opacity: 1; }
 :focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 40%, transparent); outline-offset: 2px; }
 
 /* the PDF: a trade paperback page, light ink whatever the reader's theme */
-@page { size: 7in 9.25in; margin: .7in .7in .75in; @bottom-center { content: counter(page); font: 9pt var(--serif); color: #666; } }
+@page { size: 7in 9.25in; margin: .68in .7in .7in; @bottom-center { content: counter(page); font: 9pt var(--serif); color: #666; } }
 @page :first { margin: 0; @bottom-center { content: none; } }
 @media print {
   :root { --accent: #0062cc; --bg: #fff; --bg2: #f3f5f8; --card: #f7f9fb; --text: #14171c; --text2: #4d5663; --border: #d5dbe3; --code-bg: #f5f7fa; --try: #eef5fd;
           --code-k: #0062cc; --code-s: #2f7a4d; --code-c: #6b7684; --code-t: #3b5ea5; --code-n: #7a4fb0; }
-  body { font-size: 10.5pt; line-height: 1.47; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { font-size: 10.2pt; line-height: 1.45; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .bar, .progress, .edit, .copy, .cover-get { display: none !important; }
   .print-only { display: inline; }
   nav.print-only { display: block; }
@@ -148,12 +148,15 @@ pre:hover .copy, .copy:focus-visible { opacity: 1; }
   .chapter + .chapter { border: 0; margin-top: 0; }
   .chap-no b { font-size: 54pt; }
   .chapter h1 { font-size: 24pt; }
-  .chapter h2 { font-size: 15pt; margin-top: 20pt; break-after: avoid; }
+  .opener { margin-bottom: 14pt; }
+  .chapter h2 { font-size: 15pt; margin-top: 15pt; break-after: avoid; }
   .chapter h3 { break-after: avoid; }
   .lead { break-after: avoid; }
-  .box, .fig { margin: 14pt 0; }
-  .fig { padding: 10pt; }
-  .fig img { width: auto; max-width: 100%; max-height: 2.6in; margin: 0 auto; }
+  .box, .fig { margin: 11pt 0; }
+  .box { padding: 8pt 0; }
+  .box.try { padding: 9pt 12pt; }
+  .fig { padding: 8pt; }
+  .fig img { width: auto; max-width: 100%; max-height: 2.3in; margin: 0 auto; }
   .fig figcaption { margin-top: 8pt; font-size: 9.5pt; }
   .chapter p, .chapter ul, .chapter ol { margin-bottom: 9pt; }
   pre { font-size: 7.9pt; padding: 8pt 10pt; white-space: pre-wrap; overflow: visible; break-inside: avoid; }
