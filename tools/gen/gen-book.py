@@ -14,14 +14,15 @@ from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 os.chdir(ROOT)
-CHAPTERS = sorted(glob.glob("docs/book/*.md"))
+CHAPTERS = sorted(glob.glob("docs/book/[0-9]*.md"))
+WORDS = "docs/book/words.md"   # the glossary at the back: "- **word**: meaning", each linked to the chapter that puts it in bold
 OUT = "landing/book/index.html"
 PDF = "landing/book/joshua-tree-book.pdf"
 PRINT_PDF = "landing/book/joshua-tree-book-print.pdf"   # US Letter, little ink (landing/book/printer.css)
-APPENDICES = [("docs/GUIDE.md", "A", "The user guide")]
-# one plate a section, in order. pi, chip and samantha are dithered in the house blue (pi and chip from Wikimedia Commons
-# photos, credited in the preface); the rest are the system itself
-ART = ["dunes", "pi", "chip", "desktop", "launchpad", "files", "weather", "about", "samantha", "terminal", "pc64", "notes"]
+APPENDICES = [("docs/GUIDE.md", "A", "The user guide", None, "## Nimbus"), ("docs/GUIDE.md", "B", "Build a Nimbus", "## Nimbus", None)]   # file, letter, title, from and up to these headings
+# one plate a section, in order. pi, chip, samantha and nimbus are dithered in the house blue (pi and chip from Wikimedia
+# Commons photos, credited at the back); the rest are the system itself
+ART = ["dunes", "pi", "chip", "desktop", "launchpad", "files", "weather", "about", "samantha", "terminal", "pc64", "notes", "nimbus"]
 
 KW = r"\b(static|const|unsigned|signed|struct|enum|union|extern|inline|volatile|if|else|while|for|do|switch|case|default|return|break|continue|goto|sizeof)\b|^#\w+"
 TY = r"\b(void|char|short|int|long|float|double|\w+_(?:t|context|key))\b"
@@ -217,6 +218,31 @@ def section(cid, number, title, body, n):
     return f'<section class="chapter" data-src="{cid}">\n{head}\n{body}\n{edit}\n</section>'
 
 
+def glossary(parts):
+    """The word list, and the chapters with an id on the first bold use of each word. A word no chapter explains, or a
+    bold word missing from the list, stops the build, so the two cannot drift."""
+    plain = {"bold", "32-bit x86", "64-bit ARM", "signed", "hashed"}   # bold, but not a word to look up
+    entries = re.findall(r"^- \*\*(.+?)\*\*: (.+)$", open(WORDS).read(), flags=re.M)
+    rows, found = [], set()
+    for word, meaning in entries:
+        bold = re.compile(r"<b>((?:32-bit )?" + re.escape(word) + r"(?:e?s)?)</b>", re.I)
+        n = next((i for i, p in enumerate(parts) if bold.search(p)), None)
+        if n is None:
+            sys.exit(f"{WORDS}: no chapter has **{word}** in bold")
+        wid = "w-" + slug(word)
+        found.add(bold.search(parts[n]).group(1))
+        parts[n] = bold.sub(lambda m: f'<b id="{wid}">{m.group(1)}</b>', parts[n], count=1)
+        rows.append(f'<li><a href="#{wid}"><b>{inline(word)}</b><span>{inline(meaning)}</span><i data-page="{wid}"></i></a></li>')
+    left = {b for p in parts for b in re.findall(r"<b>([^<]+)</b>", p)} - found - plain
+    left = {b for b in left if not re.match(r"(Listing|Figure) |\d+$", b)}
+    if left:
+        sys.exit(f"{WORDS}: no meaning for {', '.join(sorted(left))}")
+    tail = open(WORDS).read().partition("\n## ")   # the picture credits, after the list
+    credits = render("# x\n\n## " + tail[2], "words")[2].split("</h1>", 1)[1]
+    intro = re.search(r"^# .+\n\n(.+)$", open(WORDS).read(), flags=re.M).group(1)
+    return parts, f'<section class="chapter" data-src="{WORDS}">\n<h1 id="words">Words to know</h1>\n<p>{inline(intro)}</p>\n<ul class="words">\n' + "\n".join(rows) + f"\n</ul>\n{credits}\n</section>"
+
+
 def page():
     parts, toc = [], []
     for n, path in enumerate(CHAPTERS):
@@ -224,16 +250,21 @@ def page():
         title, number, body = render(open(path).read(), cid)
         toc.append(f'<li><a href="#{cid}"><small>{(number or "").removeprefix("Chapter ")}</small>{inline(title)}</a></li>')
         parts.append(section(path, number, title, body, n))
-    for n, (path, letter, name) in enumerate(APPENDICES):
+    parts, words = glossary(parts)
+    for n, (path, letter, name, first, last) in enumerate(APPENDICES):
         cid = "appendix-" + letter.lower()
-        text = re.sub(r"^# .*", "# " + name, open(path).read(), count=1)
+        text = open(path).read()
+        text = text[text.index(first) + len(first) if first else text.index("\n"):text.index(last) if last else None]
+        text = re.sub(r"<!-- book: skip -->.*?<!-- book: go on -->", "", f"# {name}\n{text}", flags=re.S)   # for the people who build it, not for readers
         text = re.sub(r"^\s*</?details>.*$|^\s*<details><summary>.*$", "", text, flags=re.M)   # a printed book shows it all
         text = re.sub(r"^</?p>$|^<img .*$|^---$", "", text, flags=re.M)   # GitHub's pictures and rule: the book has its own
         text = re.sub(r"\]\((?!https?:|#|hardware/|brand/|shots/|art/)([^)]+\.md[^)]*)\)", r"](https://github.com/nulljosh/joshuatree/blob/main/docs/\1)", text)
-        text = re.sub(r"^## The Mac relay.*?(?=^## )", "", text, flags=re.M | re.S)   # nobody needs it; 16 deletes it from the guide too
         title, number, body = render(text, cid, label="Appendix " + letter, plain="shell")
+        body = re.sub(r'(<figure class="fig">(?:(?!</figure>).)*</figure>)\s*(<figure class="fig">(?:(?!</figure>).)*</figure>)', r'<div class="pair">\1\2</div>', body, flags=re.S)   # front and rear, side by side
         toc.append(f'<li><a href="#{cid}"><small>{letter}</small>{inline(title)}</a></li>')
         parts.append(section(path, number, title, body, n + len(CHAPTERS)))
+    toc.append('<li><a href="#words"><small></small>Words to know</a></li>')
+    parts.append(words)
     # One edition per major (Joshua, 2026-12-03): a patch or minor leaves the book alone, a new major makes --check fail until it is rebuilt.
     version = open("VERSION").read().strip().split(".")[0]
     tpl = open("docs/book/page.html").read()
@@ -249,7 +280,7 @@ def pdf():
         sys.exit("no Chrome found for --pdf; set CHROME=/path/to/chrome")
     # served over http, not file://: Chrome refuses CSS masks (the halftone plates) from file URLs
     import functools, http.server, threading
-    from pypdf import PdfReader   # reads the chapters' page numbers back for the contents page
+    from pypdf import PdfReader, PdfWriter   # reads the chapters' page numbers back for the contents page, adds the bookmarks
     pages = {}
     class Quiet(http.server.SimpleHTTPRequestHandler):
         def log_message(self, *a):
@@ -275,6 +306,12 @@ def pdf():
             missing = [c for c in re.findall(r'data-page="([^"]+)"', open(OUT).read()) if c not in pages]
             if missing:
                 sys.exit(f"{out}: no page number for {', '.join(missing)}")
+            w = PdfWriter(clone_from=out)
+            w.add_metadata({"/Title": "The Joshua Tree Book", "/Author": "Joshua Trommel", "/Subject": "How a computer works, from the first instruction to the desktop"})
+            contents = re.search(r'<nav class="contents.*?</nav>', open(OUT).read(), flags=re.S).group(0)
+            for cid, no, name in re.findall(r'<a href="#([^"]+)"><small>(.*?)</small>(.*?)<i ', contents):   # the sidebar in Preview
+                w.add_outline_item(title=html.unescape(re.sub(r"<[^>]+>", "", f"{no}  {name}" if no else name)), page_number=pages[cid] - 1)
+            w.write(out)
             print(f"wrote {out}, {os.path.getsize(out) // 1024} KB")
     finally:
         srv.shutdown()

@@ -10,7 +10,7 @@ Joshua Tree runs on three kinds of computer: an older 32-bit PC, the Raspberry P
 
 You don't need to have built an operating system before. It helps to have written a little code in any language: Python, Scratch, Swift or C. More than that, you need to be curious about what happens between pressing the power button and seeing a desktop.
 
-Every new word is explained the first time it appears, in **bold**. Code comes in short pieces, and every piece is explained.
+Every new word is explained the first time it appears, in **bold**, and the back of the book lists them all. Code comes in short pieces, and every piece is explained.
 
 This edition covers Joshua Tree 16.
 
@@ -39,10 +39,3 @@ brew install lld qemu
 If Terminal says it can't find `brew`, install Homebrew first from brew.sh.
 
 `lld` is a **linker**: it joins the pieces of the system into one file a computer can start. QEMU is an **emulator**: a pretend computer that runs inside your Mac, so you can start Joshua Tree without touching real hardware. The **compiler**, which turns code into instructions the processor understands, is already on your Mac. It's called clang.
-
-## Pictures
-
-Most pictures in this book are screenshots of Joshua Tree itself, taken by a script (`tools/gen/book-shots.py`) that starts the real system and presses the keys. A few are printed in blue dots and lines, like an old book. Two of those began as photographs on Wikimedia Commons:
-
-- Chapter 1: *Raspberry Pi 4 Model B - Side* by Laserlicht, CC BY-SA 4.0. The plate made from it is shared under the same licence.
-- Chapter 2: *Intel 80386 DX die* by Pauli Rautakorpi, CC BY 3.0.
