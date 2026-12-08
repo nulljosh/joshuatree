@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Cuts the landing film (16.0.1): a warm 4:3 trailer, cut to the beat of a Satie waltz. Run it on every new major.
 
-It opens on match cuts: 21 round things from the Cleveland Museum of Art (Open Access, CC0), each in the same place, faster and faster,
-until the last gold coin is the sun. Later, six of its trees become ours (tools/film/art, named by the museum's artwork id).
-The rest is ours: the crayon desert and the painted tree (docs/brand), the photos of the first boot on the Pi
-(docs/book/*2026-10-06.jpg), Nimbus (docs/hardware) and the Pi's desktop filmed by tools/film/shoot.py (tools/film/clips).
+It opens on match cuts: one Joshua tree, and inside its outline 21 museum pieces (Cleveland Museum of Art, Open Access, CC0),
+faster and faster, until it is our painted tree. Later, five of the museum's drawn and painted trees become ours
+(tools/film/art, named by the museum's artwork id). The rest is ours: the Dunes wallpaper, the painted tree (docs/brand),
+Nimbus (docs/hardware) and the Pi's desktop filmed by tools/film/shoot.py (tools/film/clips). Renders and art only, no
+photos of the desk (Joshua, 2026-12-07).
 Every frame gets the same light film look: warm highlights, a soft glow, a trace of grain. The music is tools/film/music.m4a
 (tools/film/score.py). It stamps landing/film-major.txt for film-major-check.py and writes the poster.
 
@@ -27,45 +28,42 @@ mono = lambda s: ImageFont.truetype(at("tools/fonts/DejaVuSansMono-Bold.ttf"), s
 
 # Shots: (beats, source, camera from, camera to, light, title). A camera is (centre x, centre y, width) in the source's own
 # pixels. A clip source is "name@start"; "#rrggbb" after a source with a clear background is the paper behind it.
-BOOT, USB = "docs/book/first-boot-2026-10-06.jpg", "docs/book/usb-first-light-2026-10-06.jpg"
-CRAYON, PARK, DUNES, CLIP = "docs/brand/crayon-park-desktop.png", "docs/brand/park-wall.png", "art/wallpaper/dunes.jpg", "tools/film/clips/%s.mp4"
-DISCS = "103716 159102 98054 98738 95058 157667 163016 140309 299303 135197 441664 141274 147395 140283 168486 104769 380089 155049 160962 160966 160965".split()   # green, blue, white, gold
-TREES = "119572 95283 117931 118976 151025 123754".split()                                             # dark to light, so the cuts do not flash
+DUNES, CLIP = "art/wallpaper/dunes.jpg", "tools/film/clips/%s.mp4"
+FILLS = "103716 159102 98054 98738 95058 157667 163016 140309 299303 135197 441664 141274 147395 140283 168486 104769 380089 155049 160962 160966 160965".split()   # green, blue, white, gold
+TREES = "95283 117931 118976 151025 123754".split()                                             # dark to light, so the cuts do not flash
 SHOTS = [
-    (9, "discs", None, None, 1, None),
-    (6, CRAYON, (1278, 500, 339), (1180, 560, 1380), 1, None),                                         # the sun, as big as the last coin, then the desert
-    (3, BOOT, (190, 950, 330), (165, 960, 300), 1.3, None),                                            # the Pi
-    (6, BOOT, (450, 650, 890), (450, 640, 820), 1.15, ("low", "October 6", "FIRST BOOT, RASPBERRY PI 4")),
-    (2, CRAYON, (800, 625, 620), (830, 625, 600), .8, ("mid", "No Linux.")),
-    (2, DUNES, (1100, 700, 1500), (1200, 720, 1450), 1, ("mid", "No libc.")),
-    (2, PARK, (1250, 330, 800), (1250, 360, 840), 1, ("mid", "All from scratch.")),
-    (6, USB, (690, 450, 500), (717, 690, 340), 1, None),                                               # the boot log, down to Steve Jobs
+    (10, "fills", None, None, 1, None),
+    (5, DUNES, (3416, 1195, 560), (2850, 1080, 1900), 1, None),                                        # the tree on the far ridge, then the dunes
+    (6, "docs/hardware/nimbus-hero.jpg", (830, 520, 1340), (890, 400, 740), .95, None),                # Nimbus, and in to its screen
+    (2, DUNES, (1100, 600, 1500), (1180, 620, 1450), 1, ("mid", "No Linux.")),
+    (2, DUNES, (1500, 1720, 1000), (1560, 1720, 960), 1, ("mid", "No libc.")),
+    (2, DUNES, (2500, 1130, 1300), (2440, 1130, 1260), .8, ("mid", "All from scratch.")),
+    (3, "docs/hardware/nimbus-box.jpg", (800, 520, 1300), (800, 500, 1200), .95, None),
+    (6, "docs/hardware/ad/nimbus-rear-clip.mp4@0", (960, 540, 1430), (960, 540, 1250), 1.1, None),     # the tree cut into its back
     # bar 13: the desktop
     (3, CLIP % "samantha" + "@0.4", (780, 750, 620), (830, 750, 590), 1, None),
     (3, CLIP % "notes" + "@1", (740, 330, 640), (760, 330, 610), 1, None),
     (2, CLIP % "launchpad" + "@1.25", (920, 420, 800), (960, 440, 740), 1, None),
     (2, CLIP % "weather" + "@1", (760, 400, 760), (800, 410, 720), 1, None),
     *[(.5, "tools/film/art/tree-%s.jpg" % n, (760, 570, 1500), (760, 570, 1490), 1, None) for n in TREES],
-    (2, "docs/brand/tree.png#f2b23e", (512, 505, 1400), (512, 505, 1340), 1, None),
-    (3, "docs/hardware/nimbus-hero.jpg", (830, 520, 1340), (830, 500, 1180), .95, None),
-    (14, DUNES, (3300, 1180, 1000), (2400, 1080, 2880), 1, ("title",)),
+    (2.5, "docs/brand/tree.png#f2b23e", (512, 505, 1400), (512, 505, 1340), 1, None),
+    (3, "docs/hardware/nimbus-hero.jpg", (850, 470, 1120), (830, 520, 1340), .95, None),
+    (14, DUNES, (1500, 1080, 2780), (2400, 1080, 2880), 1, ("title",)),
 ]
 BEATS = [sum(s[0] for s in SHOTS[:k]) for k in range(len(SHOTS) + 1)]
 FRAME = [round((b * BEAT + (.12 if b else 0)) * FPS) for b in BEATS]      # the piano comes in .12 s after the film starts
 LAST = len(SHOTS) - 1
 
 
-def spaced(d, xy, text, font, gap, centre=True):
-    w = sum(d.textlength(c, font=font) + gap for c in text) - gap; x, y = xy
-    if centre: x -= w / 2
+def spaced(d, xy, text, font, gap):
+    w = sum(d.textlength(c, font=font) + gap for c in text) - gap; x, y = xy; x -= w / 2
     for c in text: d.text((x, y), c, font=font, fill=255, anchor="ls"); x += d.textlength(c, font=font) + gap
 
 
 def words(spec):
     """A full-frame mask: italic serif, small spaced capitals under it."""
     m = Image.new("L", (W, H), 0); d = ImageDraw.Draw(m)
-    if spec[0] == "low": d.text((90, 944), spec[1], font=serif(92), fill=255, anchor="ls"); spaced(d, (95, 998), spec[2], mono(28), 4, False)
-    elif spec[0] == "mid": d.text((W // 2, H // 2 + 36), spec[1], font=serif(136), fill=255, anchor="ms")
+    if spec[0] == "mid": d.text((W // 2, H // 2 + 36), spec[1], font=serif(136), fill=255, anchor="ms")
     else:
         d.text((W // 2, 340), "JOSHUA", font=serif(150), fill=255, anchor="ms"); d.text((W // 2, 510), "TREE", font=serif(206), fill=255, anchor="ms")
         spaced(d, (W // 2, 588), "A COMPUTER, FROM SCRATCH", mono(31), 6)
@@ -75,15 +73,18 @@ def words(spec):
 
 def footage(src, n):
     """n frames of a picture (the same one) or of a clip from its start time; the last frame holds if it runs out."""
-    if src == "discs":   # one a beat, then two, then four
-        turn = [0, 1, 2] + [3 + i / 2 for i in range(6)] + [6 + i / 4 for i in range(12)]; done = {}
-        ring = Image.new("L", (2720, 2720), 0); ImageDraw.Draw(ring).ellipse((8, 8, 2712, 2712), fill=255); ring = ring.resize((680, 680), Image.LANCZOS)
-        shade = Image.new("L", (W, H), 0); shade.paste(ring.point(lambda v: v * 80 // 255), (380, 224)); shade = shade.filter(ImageFilter.GaussianBlur(26))
+    if src == "fills":   # one a beat, then two, then four, then the painted tree for the last beat
+        turn = [0, 1, 2] + [3 + i / 2 for i in range(6)] + [6 + i / 4 for i in range(12)] + [9]; done = {}
+        tree = camera(Image.open(at("docs/brand/tree.png")).convert("RGBA"), (512, 505, 1300), None); shape = tree.getchannel("A")
+        shade = Image.new("L", (W, H), 0); shade.paste(shape.point(lambda v: v * 70 // 255), (0, 18)); shade = shade.filter(ImageFilter.GaussianBlur(20))
         for i in range(n):
             k = sum(b * BEAT + .12 <= i / FPS + .001 for b in turn) or 1
             if k not in done:
                 page = Image.composite(Image.new("RGB", (W, H), (120, 92, 60)), Image.new("RGB", (W, H), (244, 232, 206)), shade)
-                page.paste(Image.open(at("tools/film/art/disc-%s.jpg" % DISCS[k - 1])), (380, 200), ring); done[k] = page
+                art = tree.convert("RGB")
+                if k <= len(FILLS): art.paste(Image.open(at("tools/film/art/fill-%s.jpg" % FILLS[k - 1])).resize((1120, 1120), Image.LANCZOS), (160, -20))
+                page = Image.composite(art, page, shape)
+                done[k] = page
             yield done[k], None
         return
     if "@" not in src:
@@ -126,12 +127,12 @@ def shoot(job):
     plates = [(g - g.mean()) / g.std() * .0075 for g in plates]
     if title:
         mask = words(title); m0 = np.asarray(mask, np.float32)[..., None] / 255
-        shade = np.asarray(mask.filter(ImageFilter.GaussianBlur(18)), np.float32)[..., None] / 255; ink = np.float32(CREAM if title[0] == "low" else GOLD) / 255
+        shade = np.asarray(mask.filter(ImageFilter.GaussianBlur(18)), np.float32)[..., None] / 255; ink = np.float32(GOLD) / 255
         if k == LAST: ink = np.where(yy[..., None] > 540, np.float32(CREAM), np.float32(GOLD)) / 255       # the small type in cream, it reads better on the dusk
     enc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "%dx%d" % (W, H), "-r", str(FPS), "-i", "-", "-c:v", "libx264rgb", "-preset", "ultrafast", "-qp", "0", path], stdin=subprocess.PIPE)
     for i, (im, paper) in enumerate(footage(src, n)):
         t, p = i / FPS, i / max(1, n - 1); secs = n / FPS
-        g = ease(p) if src in (USB, CRAYON) and beats == 6 else p
+        g = ease(p) if beats in (5, 6) else p
         if k == LAST: g = ease(p * 1.5)
         f = FRAME[k] + i; cam = [a + (b - a) * g for a, b in zip(c0, c1)] if c0 else None
         if cam: cam[0] += cam[2] * .0012 * math.sin(f * .05); cam[1] += cam[2] * .0012 * math.sin(f * .037 + 1)
