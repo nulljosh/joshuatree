@@ -93,8 +93,18 @@ unsigned wall_px(int x, int y, int w, int h) {   /* the wallpaper's colour at sc
 void wall_set(unsigned rgb) { wall_rgb = rgb & (0x00FFFFFFu | WALL_PIC); }
 unsigned wall_get(void) { return wall_rgb; }
 
+/* 16.1.0: the whole screen, WALL_BAND rows an item, on every free core (kernel/smpwork.h) */
+#define WALL_BAND 32
+void smp_for(void (*fn)(void *, int), void *arg, int n);
+struct wall_job { unsigned *fb; unsigned pitch; int w, h, swap; };
+static void wall_band(void *arg, int i) {
+    const struct wall_job *j = arg;
+    for (int y = i * WALL_BAND; y < j->h && y < (i + 1) * WALL_BAND; y++) wall_span(j->fb + (unsigned long)y * j->pitch, 0, y, j->w, j->w, j->h, j->swap);
+}
 /* Paints the whole w x h screen. `swap` says red and blue are the other way round in memory. Always succeeds. */
 int wall_paint(unsigned *fb, unsigned pitch, int w, int h, int swap) {
-    for (int y = 0; y < h; y++) wall_span(fb + (unsigned long)y * pitch, 0, y, w, w, h, swap);
+    struct wall_job j = { fb, pitch, w, h, swap };
+    wall_px(0, 0, w, h);                              /* the picture is unpacked here, on this core, before any other reads it */
+    smp_for(wall_band, &j, (h + WALL_BAND - 1) / WALL_BAND);
     return 1;
 }

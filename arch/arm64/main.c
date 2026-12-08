@@ -504,7 +504,13 @@ static void core_pick(unsigned c) {
     (void)c;
 #endif
 }
-void core_loop(unsigned long c) { for (;;) { core_pick((unsigned)c); core_runs[c * 8]++; __asm__ volatile ("wfe"); } }
+/* 16.1.0: kernel work shared between the cores (kernel/smpwork.h): an idle core takes its items before an app's thread. A core
+   in the middle of a slice joins when the slice ends; core 0 does the rest itself meanwhile. */
+static int smp_count(void) { return (int)cores_count(); }
+static void smp_wake(void) { __asm__ volatile ("dsb ish\n sev" ::: "memory"); }
+#define SMP_PAUSE() __asm__ volatile ("yield")
+#include "../../kernel/smpwork.h"
+void core_loop(unsigned long c) { for (;;) { while (smp_work((int)c)) { } core_pick((unsigned)c); core_runs[c * 8]++; __asm__ volatile ("wfe"); } }
 /* JT_SYS_FUTEX from thread t on core c, answered there: 1 with the answer in x0 (it runs on), 0 asleep (the core is free),
    -1 core 0's to answer (a word on a page not mapped yet, which only core 0 maps, or not the app's to write) */
 static int core_futex(unsigned c, struct app *a, struct thread *t) {

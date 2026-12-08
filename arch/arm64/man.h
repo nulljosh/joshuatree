@@ -12,6 +12,7 @@ static const char *const man_pages[][2] = {
     {"calendar", "calendar subscribe URL\ncalendar caldav URL USER\ncalendar sync\nAdds a calendar from the web or a CalDAV account, and fetches it again."},
     {"cat", "cat NAME\nPrints a file."},
     {"cookies", "cookies [clear]\nLists the browser's cookies, or clears them."},
+    {"smp test", "smp test\nSplits a small job between the cores behind a lock and checks nothing was lost."},
     {"cores", "cores\nWhich of the four cores are up, and how often each has woken."},
     {"debug", "debug NAME [STEPS]\nRuns an app one instruction at a time: where it is, the instruction, the registers that changed, then its registers and stack."},
     {"deluser", "deluser NAME PASSWORD\nRemoves an account. The password is never shown."},
