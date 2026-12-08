@@ -8,7 +8,7 @@ Everything in `docs/hardware/` is © 2026 Joshua Trommel, licensed CC BY-NC-SA 4
 - **You may not** sell kits or prints, or sell it as a service, without written permission. A print shop may print your copy for your own use.
 - Build one for yourself. To sell them, ask first: info@jaybulb.com.
 
-The full license is in `LICENSE` next to this file. This notice is not legal advice. It is not "open source hardware", and it grants no rights to the names or the mark (see `TRADEMARKS.md`).
+The full license is in `LICENSE` next to this file. This notice is not legal advice. It is not "open source hardware", and it grants no rights to the names or the mark (see `docs/TRADEMARKS.md`).
 
 ## Radio firmware
 
