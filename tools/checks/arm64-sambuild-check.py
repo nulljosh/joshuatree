@@ -119,6 +119,8 @@ try:
     for q_, want in (("sam take a note Buy milk", "sam: It's in Notes."), ("sam remind me to call Sam", "sam: It's in Reminders."), ("sam could you open sun please", "sam: OK.")):
         n = len(uart()); ask(q_); check(q_ + ": " + want, wait_for(want, 30, n), uart()[n:][-300:])
     check("her app opened again and the service heard none of the three", wait_for("M3c app sun exit 0", 30, n) and calls == [], calls)
+    n = len(uart()); ask("sam set a timer for 2 seconds")
+    check("a timer rings in the menu bar", wait_for("sam: Timer set for 2 seconds.", 30, n) and wait_for("notice: Time is up", 30, n) and calls == [], uart()[n:][-300:])
     check("no kernel crash", "KERNEL CRASH" not in uart(), uart()[-600:])
     q.kill(); q.wait(); q = None
     check("the note is a note", mt("mtype", "::JT/NOTES/NOTES/N0000001.TXT").stdout.strip() == b"Buy milk", mt("mtype", "::JT/NOTES/NOTES/N0000001.TXT").stdout)

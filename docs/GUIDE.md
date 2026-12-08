@@ -133,7 +133,7 @@ To use another service, put `JT/SAMANTHA.TXT` on the card. It has a `url=https:/
 
 #### What to ask her
 
-Put `sam` in front of each, and say it your way: "can you open the calculator for me" works as well as "open calculator". The Pi does the first seven rows itself and sends nothing (15.12.0, more in 16.2.0).
+Put `sam` in front of each, and say it your way: "can you open the calculator for me" works as well as "open calculator". The Pi does the first eight rows itself and sends nothing (15.12.0, more in 16.2.0).
 
 | Ask | What happens |
 |---|---|
@@ -141,6 +141,7 @@ Put `sam` in front of each, and say it your way: "can you open the calculator fo
 | `what time is it`, `what day is it` | The Pi's own clock |
 | `open notes`, `launch chess`, `play some music`, `open dice` | The app opens, one she built too |
 | `turn it up`, `volume 40`, `mute` | The volume |
+| `set a timer for 5 minutes`, `remind me in an hour to call mom`, `how long is left`, `cancel the timer` | It chimes and shows in the menu bar. A restart forgets it |
 | `take a note buy milk` | A new note in Notes |
 | `remind me to call mom`, `add eggs to my list` | A line in Reminders. It does not ring |
 | `what is 17% of 240` | The sum |
@@ -151,7 +152,7 @@ Put `sam` in front of each, and say it your way: "can you open the calculator fo
 | `blink the light`, `pi status` | The green light blinks, or the Pi's address, clock and Wi-Fi print |
 | `say good morning` | She says it out loud |
 
-Not yet: the weather or the time in another city, and stocks (open the app). She has no timer of her own: the Clock app has a countdown. Small apps and games work best. Ask many questions in a row and the service answers 429: wait a minute.
+Not yet: the weather or the time in another city, and stocks (open the app). No alarm at a set hour either. Small apps and games work best. Ask many questions in a row and the service answers 429: wait a minute.
 
 Samantha can act on the Pi. She does it with action lines at the end of an answer, inside `[[ ]]`, at most 80 characters:
 

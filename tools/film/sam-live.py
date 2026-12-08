@@ -15,7 +15,7 @@ OUT, ONLY = os.path.abspath(sys.argv[1]), sys.argv[2:]
 book.KEYS.update({"%": ["shift", "5"], ":": ["shift", "semicolon"], "+": ["shift", "equal"], "=": ["equal"], "\"": ["shift", "apostrophe"], "!": ["shift", "1"]})
 GROUPS = {   # name: the questions, in one conversation and one Terminal
     "open": ["open notes", "can you open the calculator for me", "open my calendar please", "play chess", "play some music"],
-    "do": ["take a note Buy milk", "remind me to call mom", "turn it up", "what is 17% of 240", "what's the weather", "set a timer for 5 minutes"],
+    "do": ["take a note Buy milk", "remind me to call mom", "turn it up", "what is 17% of 240", "what's the weather", "set a timer for 2 seconds", "set a timer for 5 minutes", "how long is left", "remind me in 20 minutes to check the oven"],
     "code": ["write a python script that counts to ten and save it as count.py", "read count.py", "go to example.com"],
     "talk": ["why is the sky blue", "what can you do", "write me a haiku about rain", "who wrote 1984"],
     "dice": ["build an app called dice that rolls a die", "open dice"],

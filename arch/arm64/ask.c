@@ -915,7 +915,8 @@ static void tui_commit(const char *l) {
 static int tui_chatter(const char *l) {   /* progress lines that belong to the UART log, not the conversation */
     unsigned n = 0; while (l[n]) n++;
     if (starts(l, n, "agent: step ") || starts(l, n, "samantha: thinking")
-        || starts(l, n, "samantha: asking ") || starts(l, n, "tls: ")) return 1;   /* 15.8.2: the service path's and tls_ask's too */
+        || starts(l, n, "samantha: asking ") || starts(l, n, "tls: ") || starts(l, n, "browser: dns ok") || starts(l, n, "browser: tcp ok")
+        || starts(l, n, "browser: tls ok") || starts(l, n, "browser: http 200") || starts(l, n, "browser: body ")) return 1;   /* 15.8.2: the service path's and tls_ask's too */
     if (!starts(l, n, "sam: ")) return 0;                         /* "sam: 3.2s (find 0.1, tls 0.2, wait 2.9)" */
     unsigned i = 5; while (i < n && l[i] >= '0' && l[i] <= '9') i++;
     return i > 5 && i + 4 < n && l[i] == '.' && l[i + 2] == 's' && l[i + 3] == ' ' && l[i + 4] == '(';
@@ -1161,11 +1162,24 @@ void sam_command(const char *q, unsigned n) {   /* cmd.c: `sam QUESTION` queues 
     for (unsigned i = 0; i < n; i++) sam_q[i] = q[i];
     sam_qn = n; sam_state = 1;
 }
+static void say_code(const char *s, unsigned n) {   /* 16.2.0: her words and her code, without the ``` lines around it */
+    const char *pre = "sam: "; unsigned a = 0, i = 0;
+    while (i < n) {
+        unsigned e = i; while (e < n && s[e] != '\n') e++;
+        unsigned next = e < n ? e + 1 : n;
+        if (e - i >= 3 && s[i] == '`' && s[i + 1] == '`' && s[i + 2] == '`') {
+            if (i > a + 1) { say_wrapped(pre, s + a, i - a - 1); pre = ""; }
+            a = next;
+        }
+        i = next;
+    }
+    if (a < n) say_wrapped(pre, s + a, n - a);
+}
 static void say_answer(void) {   /* 16.2.0: an app's program is for plankc, so it is not printed; other code is */
     unsigned at = 0, len = 0, a = 0, e = 0;
     while (a < act_n && act_kind[a] != ACT_APP) a++;
     if (a < act_n) len = code_block(said, said_n, &at);
-    if (!len) { say_wrapped("sam: ", said, said_n); return; }
+    if (!len) { say_code(said, said_n); return; }
     while (!(said[e] == '`' && said[e + 1] == '`' && said[e + 2] == '`')) e++;   /* code_block found the fence */
     while (e && (said[e - 1] == '\n' || said[e - 1] == ' ')) e--;
     if (e) say_wrapped("sam: ", said, e);

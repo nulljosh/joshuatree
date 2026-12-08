@@ -1,6 +1,6 @@
 /* samlocal.h, 15.12.0: what the Pi knows itself is never sent to the service. Included by ask.c, run from the main loop.
  *
- * Sums, the weather, the time, the date, opening an app, the volume, a note and a reminder (16.2.0: in plain speech, l_do). A
+ * Sums, the weather, the time, the date, opening an app, the volume, a timer, a note and a reminder (16.2.0: in plain speech, l_do). A
  * question about the weather or the clock counts only when every word of it is in the list below, so
  * "what's the weather in Paris" or "what time is it in Tokyo" still goes to the service. The weather is the reading the
  * Weather app uses (feeds.c), fetched if it is over ten minutes old.
@@ -172,15 +172,87 @@ static int l_keep(const char *q, unsigned n) {
     } else if (!l_lead(&q, &n, L_OF(add)) || !l_tail(q, &n, L_OF(list))) return 0;
     l_put(l_kept(is_note, q, n)); return l_say();
 }
+/* 16.2.0: "set a timer for 5 minutes", "remind me in an hour to call mom" (desk.c timer_set rings it). */
+int timer_set(unsigned secs, const char *label, unsigned n); unsigned timer_left(void); int timer_stop(void);   /* desk.c */
+static unsigned l_secs(const char *q, unsigned n) {   /* "5 minutes", "an hour and 30 minutes", "90 second": every word of it, up to a day, or 0 */
+    static const struct { const char *w; unsigned v; } num[] = {{"a", 1}, {"an", 1}, {"one", 1}, {"two", 2}, {"three", 3}, {"four", 4}, {"five", 5}, {"six", 6}, {"seven", 7},
+        {"eight", 8}, {"nine", 9}, {"ten", 10}, {"fifteen", 15}, {"twenty", 20}, {"thirty", 30}, {"forty", 40}, {"sixty", 60}, {"ninety", 90}},
+        unit[] = {{"seconds", 1}, {"second", 1}, {"secs", 1}, {"sec", 1}, {"minutes", 60}, {"minute", 60}, {"mins", 60}, {"min", 60}, {"hours", 3600}, {"hour", 3600}};
+    static const char *const and[] = {"and"};
+    unsigned total = 0;
+    if (l_starts(q, n, "half an hour") == n) return 1800;
+    while (n) {
+        unsigned v = 0, i = 0, u = 0;
+        while (i < n && i < 5 && q[i] >= '0' && q[i] <= '9') v = v * 10 + (unsigned)(q[i++] - '0');
+        for (unsigned k = 0; !i && k < sizeof num / sizeof *num; k++) if ((i = l_starts(q, n, num[k].w))) v = num[k].v;
+        if (!i) v = 1;                       /* "set an hour timer": its "an" is gone by now */
+        while (i < n && (q[i] == ' ' || q[i] == '-')) i++;
+        q += i; n -= i; i = 0;
+        for (unsigned k = 0; !i && k < sizeof unit / sizeof *unit; k++) if ((i = l_starts(q, n, unit[k].w))) u = unit[k].v;
+        if (!i) return 0;
+        total += v * u;                      /* at most 99999 hours a turn, and past a day it ends here */
+        if (total > 86400) return 0;
+        while (i < n && (q[i] == ' ' || q[i] == ',')) i++;
+        q += i; n -= i;
+        l_lead(&q, &n, L_OF(and));
+    }
+    return total;
+}
+static void l_span(unsigned s) {
+    static const struct { unsigned v; const char *w; } u[] = {{3600, " hour"}, {60, " minute"}, {1, " second"}};
+    for (unsigned k = 0, any = 0; k < 3; k++) {
+        unsigned v = s / u[k].v; s %= u[k].v;
+        if (!v) continue;
+        if (any++) l_put(" ");
+        l_num((int)v); l_put(u[k].w); if (v > 1) l_put("s");
+    }
+}
+static int l_ring(unsigned secs, const char *label, unsigned n) {
+    if (!timer_set(secs, label, n)) { l_put("Four timers are running already. Say cancel the timer first."); return l_say(); }
+    l_put(n ? "I'll tell you in " : "Timer set for "); l_span(secs); l_put("."); return l_say();
+}
+static int l_later(const char *q, unsigned n) {   /* "remind me in 10 minutes to check the oven", "remind me to check the oven in 10 minutes" */
+    static const char *const in[] = {"remind me in", "tell me in"}, *const to[] = {"remind me to", "remind me about", "tell me to"};
+    unsigned s;
+    while (n && (q[n - 1] == '.' || q[n - 1] == '!' || q[n - 1] == '?' || q[n - 1] == ' ')) n--;
+    if (l_lead(&q, &n, L_OF(in))) {
+        for (unsigned i = 1; i + 4 < n; i++)
+            if (has_word(q + i, n - i, " to ") && (s = l_secs(q, i))) return l_ring(s, q + i + 4, n - i - 4);
+    } else if (l_lead(&q, &n, L_OF(to))) {
+        for (unsigned i = n; i-- > 1; )
+            if (has_word(q + i, n - i, " in ") && (s = l_secs(q + i + 4, n - i - 4))) return l_ring(s, q, i);
+    }
+    return 0;
+}
+static int l_timer(const char *q, unsigned n) {
+    static const char *const verb[] = {"set", "start", "make", "give me", "put on"}, *const the[] = {"me a", "a", "an", "the", "another", "my"};
+    static const char *const word[] = {"timer for", "timer of", "timer", "countdown for", "countdown of", "countdown"}, *const end[] = {" timer", " countdown"};
+    static const char *const stop[] = {"cancel", "stop", "clear", "turn off", "end"}, *const it[] = {"timer", "the timer", "my timer", "all timers", "the timers", "my timers"};
+    static const char *const left[] = {"how long is left", "how much time is left", "how long left", "how much time left", "how much longer", "time left", "check"}, *const on[] = {"on", "for"};
+    const char *p = q; unsigned m = n, s = 0;
+    for (unsigned i = 0; i < sizeof left / sizeof *left; i++) if (l_starts(q, n, left[i]) == n && i + 1 < sizeof left / sizeof *left && timer_left()) s = 1;
+    if (!s && l_lead(&p, &m, L_OF(left))) { l_lead(&p, &m, L_OF(on)); for (unsigned i = 0; i < 3; i++) s |= l_starts(p, m, it[i]) == m; }
+    if (s) { if (timer_left()) { l_span(timer_left()); l_put(" left."); } else l_put("No timer is running."); return l_say(); }
+    p = q; m = n;
+    if (l_lead(&p, &m, L_OF(stop))) {
+        for (unsigned i = 0; i < sizeof it / sizeof *it; i++) if (l_starts(p, m, it[i]) == m) { l_put(timer_stop() ? "Timer off." : "No timer is running."); return l_say(); }
+        return 0;
+    }
+    int asked = l_lead(&q, &n, L_OF(verb));
+    l_lead(&q, &n, L_OF(the));
+    if (asked && (l_starts(q, n, "timer") == n || l_starts(q, n, "countdown") == n)) { l_put("For how long? Say: set a timer for 5 minutes."); return l_say(); }
+    if (!l_lead(&q, &n, L_OF(word)) && !l_tail(q, &n, L_OF(end))) return 0;
+    return (s = l_secs(q, n)) ? l_ring(s, "", 0) : 0;
+}
 static int l_do(const char *q, unsigned n) {
     static const char *const hello[] = {"hey", "hi", "ok", "okay", "sam", "samantha", "please", "can you", "could you", "would you", "will you", "i want you to", "i need you to", "just"};
     static const char *const bye[] = {" please", " for me", " thanks", " thank you", " sam", " samantha"};
     while (n && q[0] == ' ') { q++; n--; }
     while (n && q[n - 1] == ' ') n--;
     while (l_lead(&q, &n, L_OF(hello))) ;
-    if (l_keep(q, n)) return 1;              /* before the end is trimmed: "remind me to call Sam" */
+    if (l_later(q, n) || l_keep(q, n)) return 1;              /* before the end is trimmed: "remind me to call Sam" */
     while (l_tail(q, &n, L_OF(bye))) ;
-    return n && (l_volume(q, n) || l_open(q, n));
+    return n && (l_timer(q, n) || l_volume(q, n) || l_open(q, n));
 }
 static int local_answer(const char *q, unsigned n) {
     char s[ASK_MAX + 1]; unsigned k = 0, got = 0;

@@ -24,7 +24,12 @@ CASES = [
     ("write down pick up Ann at 5", "note pick up Ann at 5"), ("note thanks for me", "note thanks for me"),
     ("remind me to call Sam", "remind call Sam"), ("can you remind me to call mom", "remind call mom"), ("add eggs to my list", "remind eggs"),
     ("Please add a reminder to pay rent", "remind pay rent"),
+    ("set a timer for 5 minutes", "timer 300 "), ("Set a 10 minute timer please", "timer 600 "), ("start a timer for an hour and 30 minutes", "timer 5400 "),
+    ("can you set a 90-second timer", "timer 90 "), ("timer 5min", "timer 300 "), ("set an hour timer", "timer 3600 "), ("set a timer for half an hour", "timer 1800 "),
+    ("set a timer for ten minutes", "timer 600 "), ("remind me in 10 minutes to check the Oven", "timer 600 check the Oven"),
+    ("remind me to call Sam in an hour", "timer 3600 call Sam"), ("remind me to put it in the oven", "remind put it in the oven"), ("cancel the timer", "timer off"),
     # hers: nothing is done here
+    ("make me a timer app", ""), ("set a timer for soon", ""), ("set a timer for 99999 hours", ""), ("how much longer", ""), ("stop", ""), ("make a game", ""),
     ("open a bank account", ""), ("run a marathon", ""), ("play", ""), ("open", ""), ("can you", ""), ("notes", ""), ("make a note app", ""),
     ("make a note taking app called jot", ""), ("remind me what a prime is", ""), ("volume of a sphere", ""), ("volume 300", ""), ("add 5 and 6", ""),
     ("show me how to cook rice", ""), ("why is the sky blue", ""), ("turn off", ""), ("start", ""), ("what is mute", ""),
@@ -53,6 +58,8 @@ int audio_volume(void) { return vol; } void audio_set_volume(int v) { vol = v; s
 int audio_mute(void) { strcpy(did, "mute"); return 0; }
 int note_add(const char *t, unsigned n) { snprintf(did, sizeof did, "note %.*s", (int)n, t); return 1; }
 int remind_add(const char *t, unsigned n) { snprintf(did, sizeof did, "remind %.*s", (int)n, t); return 1; }
+int timer_set(unsigned s, const char *l, unsigned n) { snprintf(did, sizeof did, "timer %u %.*s", s, (int)n, l); return 1; }
+unsigned timer_left(void) { return 0; } int timer_stop(void) { strcpy(did, "timer off"); return 1; }
 int main(int argc, char **argv) {
     (void)local_math;
     for (int i = 1; i < argc; i++) {
@@ -75,4 +82,4 @@ for (q, want), got in zip(CASES, r.stdout.split("\n")):
 if "--mutate" in sys.argv:
     print("PASS: --mutate: without the polite words, 'could you open notes' fails as it should" if bad else "FAIL: --mutate changed nothing"); sys.exit(0 if bad else 1)
 if bad: print("FAIL: " + bad); sys.exit(1)
-print("PASS: %d things people say: apps open, the volume moves, notes and reminders keep the words as typed, and the rest goes to the service" % len(CASES))
+print("PASS: %d things people say: apps open, the volume moves, timers run, notes and reminders keep the words as typed, and the rest goes to the service" % len(CASES))

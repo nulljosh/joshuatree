@@ -670,12 +670,47 @@ void battery_tick(void) {   /* 10.3.0: the gauge, now and then once a minute; th
     if (fb && text_ok && !splash_on) { cur_hide(); menubar_wifi(mb_wifi); cur_show(); }   /* at boot the splash is up: fb_desktop paints it later */
 #endif
 }
+/* 16.2.0: timers, set by asking Samantha (samlocal.h). They count ticks, not the wall clock, so they need no network; a restart
+   forgets them. One that is up says so in the menu bar and chimes three times, two seconds apart. */
+static struct { unsigned at; int on, rings; char label[48]; } timers[4];
+int timer_set(unsigned secs, const char *label, unsigned n) {
+    for (unsigned i = 0; i < 4; i++) if (!timers[i].on) {
+        unsigned k = 0;
+        for (; k < n && k < sizeof timers[i].label - 1; k++) timers[i].label[k] = label[k];
+        timers[i].label[k] = 0; timers[i].on = 1; timers[i].rings = 0; timers[i].at = notice_now() + secs * 100;
+        return 1;
+    }
+    return 0;
+}
+unsigned timer_left(void) {   /* seconds, of the next one with no label ("remind me in" has one); 0: none */
+    unsigned best = 0;
+    for (unsigned i = 0; i < 4; i++) if (timers[i].on && !timers[i].rings && !timers[i].label[0]) {
+        int d = (int)(timers[i].at - notice_now()); unsigned s = d > 0 ? ((unsigned)d + 99) / 100 : 1;
+        if (!best || s < best) best = s;
+    }
+    return best;
+}
+int timer_stop(void) {   /* every timer, and a reminder only while it is ringing */
+    int n = 0;
+    for (unsigned i = 0; i < 4; i++) if (timers[i].on && (!timers[i].label[0] || timers[i].rings)) { timers[i].on = 0; n++; }
+    return n;
+}
+static void timer_tick(void) {
+    for (unsigned i = 0; i < 4; i++) {
+        if (!timers[i].on || (int)(notice_now() - timers[i].at) < 0) continue;
+        menubar_notify(timers[i].label[0] ? timers[i].label : "Time is up");   /* again with each chime, so it stays up eight seconds */
+        unsigned long f; __asm__ volatile ("mrs %0, cntfrq_el0" : "=r"(f));
+        if (f == 54000000UL && !audio_busy()) audio_chime();   /* the board only, as power.h */
+        if (++timers[i].rings == 3) timers[i].on = 0; else timers[i].at = notice_now() + 200;
+    }
+}
 void menubar_tick(void) {   /* the poll loop calls this; it redraws only when the minute has changed */
     battery_tick();
     if (notice_expire(&notice, notice_now())) {
         cur_hide(); menubar_wifi(mb_wifi); cur_show();
         uart_puts("notice cleared\n");
     }
+    timer_tick();
     cal_tick();
     clock_tick();
     bp_tick();   /* 7.8.0: Settings' Bluetooth page follows the radio */

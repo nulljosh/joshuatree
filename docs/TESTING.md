@@ -67,6 +67,6 @@ Everything here runs on the Pi by itself (Joshua, 2026-11-30: nothing may need t
 55. **A quicker mouse (15.12.0).** With the Bluetooth mouse: `bt` ends with how often it reports, 15 ms or less (it was 48). Drag a window: it keeps up. Rest the pointer just outside a window's edge: a double arrow, and a drag from there resizes.
 56. **Hold to move (15.12.0).** Bricks: hold an arrow and the paddle slides, then drag it with the mouse. Depths: hold two arrows to walk and turn at once.
 57. **Samantha on the Pi (15.12.0).** `sam what's the weather`, `sam what time is it`, `sam open notes`. Each answers at once, with only the answer on screen.
-58. **Samantha does it (16.2.0).** `sam can you open the calculator for me`, `sam turn it up`, `sam take a note buy milk`, then open Notes: it is there. `sam remind me to call mom` with Reminders open: the line appears. `sam build an app called dice that rolls a die`: it opens in under a minute with no code on screen, and Space rolls. Close it, then `sam open dice`.
+58. **Samantha does it (16.2.0).** `sam can you open the calculator for me`, `sam turn it up`, `sam take a note buy milk`, then open Notes: it is there. `sam remind me to call mom` with Reminders open: the line appears. `sam build an app called dice that rolls a die`: it opens in under a minute with no code on screen, and Space rolls. Close it, then `sam open dice`. `sam set a timer for 10 seconds`: three chimes, and Time is up in the menu bar.
 
 Steps 1 to 3 are 10.0. Step 4 is 9.0's touch screen. Steps 5 to 9 are the 8.x fixes.
