@@ -103,7 +103,7 @@ static void copy(char *dst, const char *src, int max) {
 static void starter(void) {
     copy(list[0].name, "Joshua", NAME_N);
     copy(list[0].phone, "(778) 201-4533", PHONE_N);
-    copy(list[0].email, "info@jaybulb.com", EMAIL_N);
+    copy(list[0].email, "trommatic@icloud.com", EMAIL_N);
     count = 1;
 }
 

@@ -107,7 +107,7 @@ try:
     check("the screen is the desktop: wallpaper, menu bar, dock and Console, no tribute line", not faults, faults)
 
     def last_pos(o):
-        found = re.findall(r"JT64 mouse (\d+) (\d+)$", o, re.M)   # no ^: the mouse interrupt can print in the middle of another line
+        found = re.findall(r"^JT64 mouse (\d+) (\d+)$", o, re.M)
         return (int(found[-1][0]), int(found[-1][1])) if found else (W // 2, H // 2)
     def move_to(tx, ty):
         pos = last_pos(g.serial())
@@ -122,10 +122,9 @@ try:
             out = g.wait(lambda o: last_pos(o) == (tx, ty), 5)
             pos = last_pos(out)
         return pos
-    def said(o): return re.sub(r"JT64 mouse \d+ \d+\n", "", o)   # 15.13: "J", a whole mouse line, then "T64 desk hover none" is still "hover none"
     tx, ty = slot_cx(3), DOCK_Y0 + 10 + ICON // 2
     pos = move_to(tx, ty)
-    out = said(g.wait(lambda o: "JT64 desk hover 3 Calendar" in said(o), 10))
+    out = g.wait(lambda o: "JT64 desk hover 3 Calendar" in o, 10)
     check("the mouse reaches dock slot 3 (%d, %d)" % (tx, ty), abs(pos[0] - tx) <= 8 and abs(pos[1] - ty) <= 8, pos)
     check("the hover label follows: JT64 desk hover 3 Calendar", "JT64 desk hover 3 Calendar" in out, out[-300:])
     time.sleep(0.5)
@@ -137,7 +136,7 @@ try:
     check("the black arrow is drawn at the pointer", at(px1, pos[0] + 2, pos[1] + 6) == (0, 0, 0) and at(px1, pos[0] + 2, pos[1] + 9) == (0, 0, 0),
           (at(px1, pos[0] + 2, pos[1] + 6), at(px1, pos[0] + 2, pos[1] + 9)))
     pos2 = move_to(940, 400)
-    out = said(g.wait(lambda o: said(o).rfind("JT64 desk hover none") > said(o).rfind("JT64 desk hover 3 Calendar"), 10))
+    out = g.wait(lambda o: o.rfind("JT64 desk hover none") > o.rfind("JT64 desk hover 3 Calendar"), 10)
     check("moved off the dock: JT64 desk hover none", out.rfind("JT64 desk hover none") > out.rfind("JT64 desk hover 3 Calendar"), out[-300:])
     time.sleep(0.5)
     size, px2 = g.shot()

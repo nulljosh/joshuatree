@@ -80,7 +80,7 @@ brew install lld qemu</code></pre>
 <p>If Terminal says it can't find <code>brew</code>, install Homebrew first from brew.sh.</p>
 <p><code>lld</code> is a <b>linker</b>: it joins the pieces of the system into one file a computer can start. QEMU is an <b>emulator</b>: a pretend computer that runs inside your Mac, so you can start Joshua Tree without touching real hardware. The <b>compiler</b>, which turns code into instructions the processor understands, is already on your Mac. It's called clang.</p>
 <h2 id="00-preface-pictures">Pictures</h2>
-<p class="lead">Most pictures in this book are screenshots of Joshua Tree itself, taken by a script (<code>tools/gen/book-shots.py</code>) that starts the real system and presses the keys. A few are printed in blue dots and lines, like an old book. Two of those began as photographs on Wikimedia Commons:</p>
+<p class="lead">Most pictures in this book are screenshots of Joshua Tree itself, taken by a script that starts the real system and presses the keys. A few are printed in blue dots and lines, like an old book. Two of those began as photographs on Wikimedia Commons:</p>
 <ul><li>Chapter 1: <em>Raspberry Pi 4 Model B - Side</em> by Laserlicht, CC BY-SA 4.0. The plate made from it is shared under the same licence.</li><li>Chapter 2: <em>Intel 80386 DX die</em> by Pauli Rautakorpi, CC BY 3.0.</li></ul>
 <a class="edit" href="https://github.com/nulljosh/joshuatree/edit/main/docs/book/00-preface.md">Edit this page</a>
 </section>
@@ -400,7 +400,8 @@ st = get(UPDATE_DL, latest, <span class="s">"kernel8.sig"</span>, &amp;sig, &amp
 <aside class="box try"><p class="box-h">Try it yourself</p><p>With the Pi on Wi-Fi, type <code>sam what's the weather like</code> in Terminal, then <code>sam why is the sky blue</code>. The Pi answers the first one itself. Or hold Space on the desktop and ask her out loud.</p></aside>
 <h2 id="08-samantha-actions">Actions</h2>
 <p>Some answers do things. When Samantha replies with an <b>action</b>, such as writing a note or blinking the Pi's light, <code>arch/arm64/ask.c</code> carries it out on the Pi. It only carries out actions it already knows.</p>
-<p class="lead">The rules are strict on purpose. An action must be a line on its own, wrapped in double square brackets, like <code>[[led blink]]</code>. It can be at most 80 characters long, and an answer can hold at most four. Here is the start of the function that finds them:</p>
+<p>The rules are strict on purpose. An action must be a line on its own, wrapped in double square brackets, like <code>[[led blink]]</code>. It can be at most 80 characters long, and an answer can hold at most four.</p>
+<p class="lead">Here is the start of the function that finds them:</p>
 <p class="lead"><b>Listing 8-1:</b> Finding actions in an answer, from <code>arch/arm64/ask.c</code> (abridged)</p>
 <pre class="code"><code><span class="k">#define</span> ACT_MAX <span class="n">4</span>
 <span class="k">static</span> <span class="k">unsigned</span> take_actions(<span class="t">char</span> *s, <span class="k">unsigned</span> n) {
@@ -428,7 +429,7 @@ st = get(UPDATE_DL, latest, <span class="s">"kernel8.sig"</span>, &amp;sig, &amp
 <h2 id="09-checks-checks-are-programs">Checks are programs</h2>
 <p>Each check is a script in <code>tools/checks/</code>. Most of them boot a real kernel in QEMU, press keys and click the mouse through <b>QMP</b> (QEMU's remote control), then read what is on the screen or in the serial log.</p>
 <p>A good check passes only when the code is right. Joshua Tree calls that <b>discriminating</b>: if you undo the fix, the check must fail. A check that passes no matter what proves nothing.</p>
-<p>Take the size check from Chapter 7. It builds the real Pi image and fails if the image is too big to download. When it was added, it was run once with the old, unsqueezed wallpaper put back, and it failed, exactly as it should. Only then was it trusted.</p>
+<p>Take the size check from Chapter 7. It builds the real Pi image and fails if the image is too big to download. When it was added, it was run once with the old, unsqueezed wallpaper put back, and it failed, as it should.</p>
 <p class="lead"><b>Listing 9-1:</b> One line of <code>tools/checks/ci-suite.sh</code>, split here to fit the page</p>
 <pre class="shell"><code>once |8|Pi image size (13.27.3): kernel8.img stays under the 6225920
         bytes a Pi's update can fetch ...
@@ -456,7 +457,7 @@ st = get(UPDATE_DL, latest, <span class="s">"kernel8.sig"</span>, &amp;sig, &amp
 <text x="624.0" y="50.5" text-anchor="middle" fill="currentColor" font-weight="600">Release</text>
 <text x="624.0" y="65.5" text-anchor="middle" fill="currentColor">the Pi pulls</text>
 </svg><figcaption><b>Figure 9-1:</b> Every pull request runs the whole suite before it can merge.</figcaption></figure>
-<aside class="box try"><p class="box-h">Try it yourself</p><p>Run <code>./check.sh</code> on your Mac. It boots the kernel without a window and tells you whether it reached the desktop. That one check is where the other four hundred started.</p></aside>
+<aside class="box try"><p class="box-h">Try it yourself</p><p>Run <code>./check.sh</code> on your Mac. It boots the kernel without a window and tells you whether it reached the desktop.</p></aside>
 <h2 id="09-checks-summary">Summary</h2>
 <p>Every feature carries a test that would notice if it broke. That idea let everything else be built. One chapter is left: the newest ground.</p>
 <a class="edit" href="https://github.com/nulljosh/joshuatree/edit/main/docs/book/09-checks.md">Edit this page</a>

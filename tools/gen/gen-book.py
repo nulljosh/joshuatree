@@ -2,8 +2,7 @@
 from docs/ at build time, so the book and the guide cannot drift.
 
 Markdown it knows beyond paragraphs, headings and lists: `> **Note**` and `> **Try it yourself**` boxes,
-`![caption](art/name.svg)` figures (inlined so they take the page's colours), `![caption](shots/name.png)` screenshots
-(tools/gen/book-shots.py takes them), all numbered Figure <chapter>-<n>, and `|` tables.
+`![caption](art/name.svg)` figures (inlined so they take the page's colours), `![caption](shots/name.png)` screenshots, all numbered Figure <chapter>-<n>, and `|` tables.
 
 `python3 tools/gen/gen-book.py` writes the page. `--pdf` also prints two PDFs beside it with headless Chrome: the book
 (7 x 9.25 in, colour) and the printer version (US Letter, black on white, landing/book/printer.css). It needs pypdf, for
@@ -21,7 +20,7 @@ PDF = "landing/book/joshua-tree-book.pdf"
 PRINT_PDF = "landing/book/joshua-tree-book-print.pdf"   # US Letter, little ink (landing/book/printer.css)
 APPENDICES = [("docs/GUIDE.md", "A", "The user guide")]
 # one plate a section, in order. pi, chip and samantha are dithered in the house blue (pi and chip from Wikimedia Commons
-# photos, credited in the preface); the rest are the system itself, from tools/gen/book-shots.py
+# photos, credited in the preface); the rest are the system itself
 ART = ["dunes", "pi", "chip", "desktop", "launchpad", "files", "weather", "about", "samantha", "terminal", "pc64", "notes"]
 
 KW = r"\b(static|const|unsigned|signed|struct|enum|union|extern|inline|volatile|if|else|while|for|do|switch|case|default|return|break|continue|goto|sizeof)\b|^#\w+"

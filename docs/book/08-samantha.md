@@ -16,7 +16,9 @@ Some questions never leave the Pi at all. Ask for the weather, the time, the dat
 
 Some answers do things. When Samantha replies with an **action**, such as writing a note or blinking the Pi's light, `arch/arm64/ask.c` carries it out on the Pi. It only carries out actions it already knows.
 
-The rules are strict on purpose. An action must be a line on its own, wrapped in double square brackets, like `[[led blink]]`. It can be at most 80 characters long, and an answer can hold at most four. Here is the start of the function that finds them:
+The rules are strict on purpose. An action must be a line on its own, wrapped in double square brackets, like `[[led blink]]`. It can be at most 80 characters long, and an answer can hold at most four.
+
+Here is the start of the function that finds them:
 
 **Listing 8-1:** Finding actions in an answer, from `arch/arm64/ask.c` (abridged)
 
