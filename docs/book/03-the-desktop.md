@@ -16,7 +16,7 @@ The dock holds the apps you use most. On the Pi that is sixteen tiles, in the or
 
 Press Cmd and Space to open **Spotlight**, the search box. Type a few letters and press Return to open an app. The Apps tile in the dock opens **Launchpad**, a grid of everything installed. Press Escape, or click outside the grid, to close it.
 
-![The Pi's desktop, with Notes and Calculator open.](shots/windows.png)
+![The Pi's desktop, with Notes and Weather open.](shots/windows.png)
 
 > **Try it yourself** Press Cmd and Space, type `wea` and press Return. Weather opens with the forecast for where you are. Now press Cmd and W to close it.
 

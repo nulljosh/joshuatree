@@ -3,7 +3,7 @@
 clock at 9:41 AM, a fixed weather reading), driven by the keyboard, one full PNG per scene into the folder given. Run it
 again when the desktop changes, so the book never shows an old dock.
 
-Scenes: desktop, launchpad, notes, windows (Notes and Calculator), files, weather, terminal, samantha (questions the Pi
+Scenes: desktop, launchpad, notes, windows (Weather and Notes), files, weather, terminal, samantha (questions the Pi
 answers itself, samlocal.h), about, and pc64 (the x86-64 desktop, from its own kernel at 1024x768).
 Then the pictures made from them: the cover, a wide plate for each chapter (landing/book/art) and the figures
 (docs/book/shots, and landing/book/img as the page shows them).
@@ -19,8 +19,8 @@ from sdcard import build_card
 
 ARCH, W, H = os.path.join(ROOT, "arch", "arm64"), 1920, 1080
 SHOT_UTC = 1796143260   # 9:41 AM in Vancouver, 1 December 2026, as tools/gen/readme-shots.py
-READING = b"city Vancouver, BC\nhave 1\ntemp 14\ncode 2\nd 0 2 15 8\nd 1 0 16 9\nd 2 3 13 7\nd 3 61 12 7\nd 4 2 14 8\n"
-KEYS = {" ": ["spc"], "'": ["apostrophe"], ".": ["dot"], ",": ["comma"], "*": ["shift", "8"], "?": ["shift", "slash"], "\n": ["ret"], "-": ["minus"]}
+READING = b"city Vancouver, BC\nhave 1\ntemp 14\ncode 2\nd 2 2 15 8\nd 3 0 16 9\nd 4 3 13 7\nd 5 61 12 7\nd 6 2 14 8\n"   # d WEEKDAY SKY HIGH LOW; 1 December 2026 is a Tuesday
+KEYS = {" ": ["spc"], "'": ["apostrophe"], ".": ["dot"], ",": ["comma"], "*": ["shift", "8"], "?": ["shift", "slash"], "\n": ["ret"], "-": ["minus"], "~": ["shift", "grave_accent"], "/": ["slash"]}
 
 class Reading(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
@@ -68,6 +68,11 @@ def main(out):
             point(x, y)
             for down in (True, False): cmd("input-send-event", events=[{"type": "btn", "data": {"down": down, "button": "left"}}]); time.sleep(0.1)
             time.sleep(0.4); point(W - 1, H - 1)
+        def drag(x, y, dx, dy):
+            point(x, y); cmd("input-send-event", events=[{"type": "btn", "data": {"down": True, "button": "left"}}]); time.sleep(0.3)
+            for i in range(1, 9): point(x + dx * i // 8, y + dy * i // 8)
+            cmd("input-send-event", events=[{"type": "btn", "data": {"down": False, "button": "left"}}]); time.sleep(0.8)
+        def centre(): drag(1384, 108, -424, 0)   # an app's window opens at the right, 864 to 1904: to the middle, for the wide plates
         def keys(*k, wait=0.5): cmd("send-key", keys=[{"type": "qcode", "data": x} for x in k]); time.sleep(wait)
         def text(t):
             for ch in t: keys(*(KEYS.get(ch) or (["shift", ch.lower()] if ch.isupper() else [ch])), wait=0.13)
@@ -86,12 +91,18 @@ def main(out):
         n = len(uart()); click(558, 212)   # the boot Console's red dot at 1080p
         if not wait_for("console closed", 5, n): shot("stuck"); sys.exit("book-shots: the boot Console did not close")
         shot("desktop")
-        open_app("weather"); time.sleep(3); shot("weather"); close()
-        open_app("notes"); text("Packing list\n\nTent, two sleeping bags, a stove.\nWater for three days.\nThe map. No signal past Cottonwood.\n"); time.sleep(3); shot("notes")
-        open_app("calculator"); text("12*12\n"); shot("windows"); close(); close()
-        open_app("files"); shot("files"); close()
-        keys("f2", wait=2); run("cores"); run("mem"); run("perf", 8); shot("terminal"); run("clear", 1)
+        open_app("weather"); time.sleep(3); centre(); shot("weather"); close()
+        keys("f2", wait=2)                       # a home folder with something in it
+        for line in ("mkdir ~/DOCS", "mkdir ~/MUSIC", "write ~/ROUTE.TXT West gate, then Cottonwood.", "write ~/BUDGET.TXT Gas 120, food 90, camp 40.",
+                     "write ~/PACKING.TXT Tent, stove, water, map."): run(line, 1.5)
+        run("ls ~"); run("cat ~/PACKING.TXT"); run("cores"); run("mem"); shot("terminal")
+        keys("f3", wait=2)                       # the second Terminal, empty
         run("sam what time is it", 4); run("sam what's the weather like", 6); run("sam what is 17*24", 4); shot("samantha"); close()
+        open_app("files"); centre(); shot("files"); close()
+        open_app("notes"); text("P"); time.sleep(3)   # the first key opens the editor: wait for it, or the next letters are lost
+        text("acking list\nTent, two sleeping bags, a stove.\nWater for three days.\nThe map. No signal past Cottonwood.\n"); time.sleep(3)
+        centre(); shot("notes")
+        drag(960, 108, -276, 60); open_app("weather"); time.sleep(3); shot("windows"); close(); close()
         click(60, 26); shot("treemenu"); keys("ret", wait=2); shot("about"); keys("esc", wait=1)
         click(315 + 86, 975); time.sleep(1.5); shot("launchpad")
         if "KERNEL CRASH" in uart(): sys.exit("book-shots: the kernel crashed\n" + uart()[-1500:])
@@ -120,8 +131,8 @@ def pc64(out):
 
 PLATE = (1520, 560)   # 19:7, book.css .plate
 # scene: the crop's top left corner and its width at the plate's shape
-CROPS = {"desktop": (200, 500, 1520), "launchpad": (200, 200, 1520), "files": (200, 150, 1520), "weather": (200, 150, 1520), "about": (200, 250, 1520),
-         "terminal": (200, 150, 1520), "notes": (200, 150, 1520), "pc64": (0, 60, 1024)}
+CROPS = {"desktop": (200, 500, 1520), "launchpad": (0, 62, 1920), "files": (0, 70, 1920), "weather": (0, 70, 1920), "about": (200, 225, 1520),
+         "terminal": (0, 150, 1920), "notes": (0, 70, 1920), "pc64": (0, 391, 1024)}
 FIGURES = ("windows", "samantha")
 def plates(shots):
     art, fig, img = (os.path.join(ROOT, d) for d in ("landing/book/art", "docs/book/shots", "landing/book/img"))
