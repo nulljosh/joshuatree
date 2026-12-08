@@ -16,6 +16,7 @@ from PIL import Image
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 sys.path.insert(0, os.path.join(ROOT, "tools", "checks"))
 from sdcard import build_card
+from bookink import ink
 
 ARCH, W, H = os.path.join(ROOT, "arch", "arm64"), 1920, 1080
 SHOT_UTC = 1796143260   # 9:41 AM in Vancouver, 1 December 2026, as tools/gen/readme-shots.py
@@ -138,26 +139,18 @@ FIGURES = {"windows": (0, 0, 1920, 1080), "samantha": (440, 140, 1480, 600)}   #
 def plates(shots):
     art, fig, img = (os.path.join(ROOT, d) for d in ("landing/book/art", "docs/book/shots", "landing/book/img"))
     for d in (art, fig, img): os.makedirs(d, exist_ok=True)
-    def save(im, path, q=88): im.convert("RGB").save(path, quality=q, optimize=True, progressive=True); print("made", os.path.relpath(path, ROOT), im.size)
+    def save(im, path, **how): ink(im, path, **{"gamma": 1.4, **how}); print("made", os.path.relpath(path, ROOT), im.size)   # darker mid tones, so white labels read
     for name, (x, y, w) in CROPS.items():
         im = Image.open("%s/%s.png" % (shots, name)).convert("RGB"); h = w * PLATE[1] // PLATE[0]
-        save(im.crop((x, y, x + w, y + h)).resize(PLATE, Image.LANCZOS), "%s/%s.jpg" % (art, name))
+        save(im.crop((x, y, x + w, y + h)).resize(PLATE, Image.LANCZOS), "%s/%s.png" % (art, name))
     dunes = Image.open(os.path.join(ROOT, "art/wallpaper/dunes.jpg")).convert("RGB")                  # 3840x2160, the tree at the right
-    save(dunes.crop((1920, 900, 3840, 900 + 1920 * 7 // 19)).resize(PLATE, Image.LANCZOS), art + "/dunes.jpg")
-    save(dunes.crop((2205, 0, 3840, 2160)).resize((1400, 1850), Image.LANCZOS), art + "/cover-print.jpg", 86)   # 7 x 9.25 in at 200 dpi
-    save(Image.open(shots + "/desktop.png"), art + "/cover.jpg")
+    save(dunes.crop((1920, 900, 3840, 900 + 1920 * 7 // 19)).resize(PLATE, Image.LANCZOS), art + "/dunes.png", gamma=1)
+    save(dunes.crop((2205, 0, 3840, 2160)).resize((1400, 1850), Image.LANCZOS), art + "/cover-print.png", gamma=1.9, line=(44, 92, 150))   # 7 x 9.25 in at 200 dpi
+    save(Image.open(shots + "/desktop.png"), art + "/cover.png")
+    save(Image.open(os.path.join(ROOT, "docs/hardware/nimbus-hero.jpg")).crop((0, 90, 1600, 90 + 1600 * 7 // 19)).resize(PLATE, Image.LANCZOS), art + "/nimbus.png", gamma=1)
     for name, box in FIGURES.items():
-        im = Image.open("%s/%s.png" % (shots, name)).convert("RGB").crop(box); im.save("%s/%s.png" % (fig, name), optimize=True); save(im, "%s/%s.jpg" % (img, name))
-
-def ink(src, dst):
-    """A two-tone plate (dots and scanlines, the ink baked in) in the house blue on white, whatever ink it was printed in."""
-    g = Image.open(src).convert("L"); lo, hi = g.getextrema()
-    ramp = [max(0.0, min(1.0, (v - lo) / max(1, hi - lo))) for v in range(256)]
-    Image.merge("RGB", [g.point([round(a + (b - a) * t) for t in ramp]) for a, b in zip((11, 61, 122), (255, 255, 255))]).save(dst, quality=90, optimize=True)
+        im = Image.open("%s/%s.png" % (shots, name)).convert("RGB").crop(box); im.save("%s/%s.png" % (fig, name), optimize=True); save(im, "%s/%s.png" % (img, name))
 
 if __name__ == "__main__":
     if sys.argv[1] != "--plates": main(sys.argv[1]); pc64(sys.argv[1])
     plates(sys.argv[-1])
-    for name in ("pi", "chip", "samantha"):
-        old = os.path.join(ROOT, "landing/book/art", name + ".png")
-        if os.path.exists(old): ink(old, old[:-4] + ".jpg"); os.remove(old)   # once: the .jpg is the plate from then on

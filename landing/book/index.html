@@ -38,7 +38,7 @@
   </ol></nav>
   <main class="book">
     <div class="cover">
-      <div class="plate cover-art" style="--img: url(art/cover.jpg)" aria-hidden="true"></div>
+      <div class="plate cover-art" style="--img: url(art/cover.png)" aria-hidden="true"></div>
       <p class="label">The Joshua Tree Book <span class="print-only">&middot; Edition 16</span></p>
       <p class="cover-h">Build a computer. Then read every line of it.</p>
       <p class="cover-sub">A computer, from scratch: a kernel for the PC and the Raspberry Pi 4, its desktop, its apps and Samantha, explained by the code that runs them.</p>
@@ -62,7 +62,7 @@
 <li><a href="#words"><small></small>Words to know<i data-page="words"></i></a></li>
     </ol></nav>
 <section class="chapter" data-src="docs/book/00-preface.md">
-<header class="opener"><div class="plate" style="--img: url(art/dunes.jpg)" aria-hidden="true"></div></header>
+<header class="opener"><div class="plate" style="--img: url(art/dunes.png)" aria-hidden="true"></div></header>
 <h1 id="00-preface">Preface</h1>
 <p>This book is about one computer system, built from nothing, and how every part of it works.</p>
 <p>The system is called Joshua Tree. It is an <b id="w-operating-system">operating system</b>: the program that starts when you switch a computer on, draws the screen, listens to the keyboard and runs every other app. Windows, macOS and Android are operating systems too. Joshua Tree is much smaller, and that is the point. It is small enough to read all the way through.</p>
@@ -86,7 +86,7 @@ brew install lld qemu</code></pre>
 <a class="edit" href="https://github.com/nulljosh/joshuatree/edit/main/docs/book/00-preface.md">Edit this page</a>
 </section>
 <section class="chapter" data-src="docs/book/01-first-boot.md">
-<header class="opener"><div class="plate" style="--img: url(art/pi.jpg)" aria-hidden="true"></div><p class="chap-no"><span>Chapter 1</span><b>1</b></p></header>
+<header class="opener"><div class="plate" style="--img: url(art/pi.png)" aria-hidden="true"></div><p class="chap-no"><span>Chapter 1</span><b>1</b></p></header>
 <h1 id="01-first-boot">Your first boot</h1>
 <p>In this chapter you build Joshua Tree and start it twice: first on a pretend computer inside your Mac, then on a real Raspberry Pi 4.</p>
 <h2 id="01-first-boot-building-it">Building it</h2>
@@ -112,7 +112,7 @@ brew install lld qemu</code></pre>
 <a class="edit" href="https://github.com/nulljosh/joshuatree/edit/main/docs/book/01-first-boot.md">Edit this page</a>
 </section>
 <section class="chapter" data-src="docs/book/02-power-to-pixel.md">
-<header class="opener"><div class="plate" style="--img: url(art/chip.jpg)" aria-hidden="true"></div><p class="chap-no"><span>Chapter 2</span><b>2</b></p></header>
+<header class="opener"><div class="plate" style="--img: url(art/chip.png)" aria-hidden="true"></div><p class="chap-no"><span>Chapter 2</span><b>2</b></p></header>
 <h1 id="02-power-to-pixel">From power to pixel</h1>
 <p>This chapter follows the kernel through its first second, from the moment the firmware lets go to the first dot of colour on the screen. Each of those dots is a <b id="w-pixel">pixel</b>.</p>
 <h2 id="02-power-to-pixel-two-machines-one-desktop">Two machines, one desktop</h2>
@@ -198,7 +198,7 @@ brew install lld qemu</code></pre>
 <a class="edit" href="https://github.com/nulljosh/joshuatree/edit/main/docs/book/02-power-to-pixel.md">Edit this page</a>
 </section>
 <section class="chapter" data-src="docs/book/03-the-desktop.md">
-<header class="opener"><div class="plate" style="--img: url(art/desktop.jpg)" aria-hidden="true"></div><p class="chap-no"><span>Chapter 3</span><b>3</b></p></header>
+<header class="opener"><div class="plate" style="--img: url(art/desktop.png)" aria-hidden="true"></div><p class="chap-no"><span>Chapter 3</span><b>3</b></p></header>
 <h1 id="03-the-desktop">The desktop</h1>
 <p>The desktop is the part of Joshua Tree you touch: the menu bar along the top, the dock along the bottom, and the windows in between.</p>
 <h2 id="03-the-desktop-windows">Windows</h2>
@@ -208,7 +208,7 @@ brew install lld qemu</code></pre>
 <p>The dock holds the apps you use most. On the Pi that is sixteen tiles, in the order a Mac uses: Files first, then Apps, the Blackcomb browser, Mail, Photos, Calendar and the rest, with Settings and the Trash at the end. Each icon looks like a small piece of coloured glass on a rounded tile, lit by one light from above. The drawings live in <code>art/icons/</code>, and <code>tools/gen/gen_icon_art.py</code> turns them into data the kernel can draw. Checks look at the real dock on a booted kernel and fail if an icon loses its light or gains a dark outline.</p>
 <h2 id="03-the-desktop-finding-things">Finding things</h2>
 <p>Press Cmd and Space to open <b id="w-spotlight">Spotlight</b>, the search box. Type a few letters and press Return to open an app. The Apps tile in the dock opens <b id="w-launchpad">Launchpad</b>, a grid of everything installed. Press Escape, or click outside the grid, to close it.</p>
-<figure class="fig"><img src="img/windows.jpg" alt="The Pi&#x27;s desktop, with Notes and Weather open." loading="lazy"><figcaption><b>Figure 3-1:</b> The Pi's desktop, with Notes and Weather open.</figcaption></figure>
+<figure class="fig"><img src="img/windows.png" alt="The Pi&#x27;s desktop, with Notes and Weather open." loading="lazy"><figcaption><b>Figure 3-1:</b> The Pi's desktop, with Notes and Weather open.</figcaption></figure>
 <aside class="box try"><p class="box-h">Try it yourself</p><p>Press Cmd and Space, type <code>wea</code> and press Return. Weather opens with the forecast for where you are. Now press Cmd and W to close it.</p></aside>
 <h2 id="03-the-desktop-one-light-everywhere">One light, everywhere</h2>
 <p>The dock, the windows and the menus all follow the same rules: one soft light from the top, no dark outlines, and a single accent colour, blue, which you can change in Settings. The Design rules in <code>docs/ARCHITECTURE.md</code> write these down as exact numbers, and checks hold the code to them. That is why the whole system looks like one thing and not a pile of parts.</p>
@@ -217,7 +217,7 @@ brew install lld qemu</code></pre>
 <a class="edit" href="https://github.com/nulljosh/joshuatree/edit/main/docs/book/03-the-desktop.md">Edit this page</a>
 </section>
 <section class="chapter" data-src="docs/book/04-apps.md">
-<header class="opener"><div class="plate" style="--img: url(art/launchpad.jpg)" aria-hidden="true"></div><p class="chap-no"><span>Chapter 4</span><b>4</b></p></header>
+<header class="opener"><div class="plate" style="--img: url(art/launchpad.png)" aria-hidden="true"></div><p class="chap-no"><span>Chapter 4</span><b>4</b></p></header>
 <h1 id="04-apps">Apps</h1>
 <p>An app on Joshua Tree is a small program with its own window. It runs in <b id="w-user-mode">user mode</b>, also called <b id="w-ring-3">ring 3</b>: a fenced-off area where a program can only do what the kernel allows. If an app crashes, the kernel closes that app and the desktop carries on.</p>
 <h2 id="04-apps-where-they-live">Where they live</h2>
@@ -295,7 +295,7 @@ __attribute__((section(<span class="s">".text.start"</span>), used))
 <a class="edit" href="https://github.com/nulljosh/joshuatree/edit/main/docs/book/04-apps.md">Edit this page</a>
 </section>
 <section class="chapter" data-src="docs/book/05-the-card.md">
-<header class="opener"><div class="plate" style="--img: url(art/files.jpg)" aria-hidden="true"></div><p class="chap-no"><span>Chapter 5</span><b>5</b></p></header>
+<header class="opener"><div class="plate" style="--img: url(art/files.png)" aria-hidden="true"></div><p class="chap-no"><span>Chapter 5</span><b>5</b></p></header>
 <h1 id="05-the-card">Files and the card</h1>
 <p>Everything you save on a Pi lands on its micro SD card. The card uses <b id="w-fat32">FAT32</b>, a way of laying out files that any Mac or PC can read.</p>
 <h2 id="05-the-card-fat32">FAT32</h2>
@@ -312,7 +312,7 @@ __attribute__((section(<span class="s">".text.start"</span>), used))
 <a class="edit" href="https://github.com/nulljosh/joshuatree/edit/main/docs/book/05-the-card.md">Edit this page</a>
 </section>
 <section class="chapter" data-src="docs/book/06-online.md">
-<header class="opener"><div class="plate" style="--img: url(art/weather.jpg)" aria-hidden="true"></div><p class="chap-no"><span>Chapter 6</span><b>6</b></p></header>
+<header class="opener"><div class="plate" style="--img: url(art/weather.png)" aria-hidden="true"></div><p class="chap-no"><span>Chapter 6</span><b>6</b></p></header>
 <h1 id="06-online">Online</h1>
 <p>A computer you can trust has to reach the internet without trusting everything it finds there.</p>
 <h2 id="06-online-wi-fi-and-tls">Wi-Fi and TLS</h2>
@@ -331,7 +331,7 @@ __attribute__((section(<span class="s">".text.start"</span>), used))
 <a class="edit" href="https://github.com/nulljosh/joshuatree/edit/main/docs/book/06-online.md">Edit this page</a>
 </section>
 <section class="chapter" data-src="docs/book/07-updating-itself.md">
-<header class="opener"><div class="plate" style="--img: url(art/about.jpg)" aria-hidden="true"></div><p class="chap-no"><span>Chapter 7</span><b>7</b></p></header>
+<header class="opener"><div class="plate" style="--img: url(art/about.png)" aria-hidden="true"></div><p class="chap-no"><span>Chapter 7</span><b>7</b></p></header>
 <h1 id="07-updating-itself">Updating itself</h1>
 <p>Every change accepted into Joshua Tree becomes a <b id="w-release">release</b> on GitHub, a numbered version anyone can download. A Pi can install it from Settings or from Terminal.</p>
 <h2 id="07-updating-itself-what-a-release-holds">What a release holds</h2>
@@ -391,14 +391,14 @@ st = get(UPDATE_DL, latest, <span class="s">"kernel8.sig"</span>, &amp;sig, &amp
 <a class="edit" href="https://github.com/nulljosh/joshuatree/edit/main/docs/book/07-updating-itself.md">Edit this page</a>
 </section>
 <section class="chapter" data-src="docs/book/08-samantha.md">
-<header class="opener"><div class="plate" style="--img: url(art/samantha.jpg)" aria-hidden="true"></div><p class="chap-no"><span>Chapter 8</span><b>8</b></p></header>
+<header class="opener"><div class="plate" style="--img: url(art/samantha.png)" aria-hidden="true"></div><p class="chap-no"><span>Chapter 8</span><b>8</b></p></header>
 <h1 id="08-samantha">Samantha</h1>
 <p>Samantha is the voice of Joshua Tree. Ask her something and she answers.</p>
 <h2 id="08-samantha-where-she-answers-from">Where she answers from</h2>
 <p>The Pi doesn't run a big AI model itself; it is far too small. Instead it sends your question over the internet, locked with TLS so nobody on the way can read it, to a <b id="w-service">service</b>: a bigger computer that runs the model and sends the answer back. No Mac is needed. The usual service is Turing, at turing.jaybulb.com. To use another one, put its address in a file on the card, <code>SAMANTHA.TXT</code> in the JT folder. Your Pi's own details, its address, clock and Wi-Fi, go only to a service you chose, never to the usual one.</p>
 <p>Some questions never leave the Pi at all. Ask for the weather, the time, the date or a sum, or say "open Notes", and <code>arch/arm64/samlocal.h</code> answers on the spot, from the Weather app's own reading and the Pi's own clock. It answers only when it knows every word of the question. "What's the weather" stays on the Pi; "what's the weather in Paris" goes to the service.</p>
 <p>Until version 16 a program on a Mac could stand in between. It is gone: nothing in Joshua Tree needs a second computer.</p>
-<figure class="fig"><img src="img/samantha.jpg" alt="Samantha in Terminal. The Pi answered all three of these itself." loading="lazy"><figcaption><b>Figure 8-1:</b> Samantha in Terminal. The Pi answered all three of these itself.</figcaption></figure>
+<figure class="fig"><img src="img/samantha.png" alt="Samantha in Terminal. The Pi answered all three of these itself." loading="lazy"><figcaption><b>Figure 8-1:</b> Samantha in Terminal. The Pi answered all three of these itself.</figcaption></figure>
 <aside class="box try"><p class="box-h">Try it yourself</p><p>With the Pi on Wi-Fi, type <code>sam what's the weather like</code> in Terminal, then <code>sam why is the sky blue</code>. The Pi answers the first one itself. Or hold Space on the desktop and ask her out loud.</p></aside>
 <h2 id="08-samantha-actions">Actions</h2>
 <p>Some answers do things. When Samantha replies with an <b id="w-action">action</b>, such as writing a note or blinking the Pi's light, <code>arch/arm64/ask.c</code> carries it out on the Pi. It only carries out actions it already knows.</p>
@@ -425,7 +425,7 @@ st = get(UPDATE_DL, latest, <span class="s">"kernel8.sig"</span>, &amp;sig, &amp
 <a class="edit" href="https://github.com/nulljosh/joshuatree/edit/main/docs/book/08-samantha.md">Edit this page</a>
 </section>
 <section class="chapter" data-src="docs/book/09-checks.md">
-<header class="opener"><div class="plate" style="--img: url(art/terminal.jpg)" aria-hidden="true"></div><p class="chap-no"><span>Chapter 9</span><b>9</b></p></header>
+<header class="opener"><div class="plate" style="--img: url(art/terminal.png)" aria-hidden="true"></div><p class="chap-no"><span>Chapter 9</span><b>9</b></p></header>
 <h1 id="09-checks">How it stays working</h1>
 <p>Joshua Tree has about four hundred <b id="w-check">checks</b>: small programs that test one thing each. Every proposed change, called a <b id="w-pull-request">pull request</b>, has to pass all of them before it can join the project.</p>
 <h2 id="09-checks-checks-are-programs">Checks are programs</h2>
@@ -465,7 +465,7 @@ st = get(UPDATE_DL, latest, <span class="s">"kernel8.sig"</span>, &amp;sig, &amp
 <a class="edit" href="https://github.com/nulljosh/joshuatree/edit/main/docs/book/09-checks.md">Edit this page</a>
 </section>
 <section class="chapter" data-src="docs/book/10-new-ground.md">
-<header class="opener"><div class="plate" style="--img: url(art/pc64.jpg)" aria-hidden="true"></div><p class="chap-no"><span>Chapter 10</span><b>10</b></p></header>
+<header class="opener"><div class="plate" style="--img: url(art/pc64.png)" aria-hidden="true"></div><p class="chap-no"><span>Chapter 10</span><b>10</b></p></header>
 <h1 id="10-new-ground">New ground</h1>
 <p>Two major versions came after this book's first edition. Joshua Tree 14 put the Pi's graphics chip to work. Joshua Tree 15 starts a third kind of machine, a modern 64-bit PC, the same way a real PC starts.</p>
 <h2 id="10-new-ground-the-gpu-draws-the-desktop">The GPU draws the desktop</h2>
@@ -515,7 +515,7 @@ st = get(UPDATE_DL, latest, <span class="s">"kernel8.sig"</span>, &amp;sig, &amp
 <a class="edit" href="https://github.com/nulljosh/joshuatree/edit/main/docs/book/10-new-ground.md">Edit this page</a>
 </section>
 <section class="chapter" data-src="docs/GUIDE.md">
-<header class="opener"><div class="plate" style="--img: url(art/notes.jpg)" aria-hidden="true"></div><p class="chap-no"><span>Appendix A</span><b>A</b></p></header>
+<header class="opener"><div class="plate" style="--img: url(art/notes.png)" aria-hidden="true"></div><p class="chap-no"><span>Appendix A</span><b>A</b></p></header>
 <h1 id="appendix-a">The user guide</h1>
 <p>How to use it and put it on a Raspberry Pi 4.</p>
 <h2 id="appendix-a-use-it">Use it</h2>
@@ -643,10 +643,10 @@ bt connect 1     # pairs with Secure Simple Pairing and saves the link key</code
 <a class="edit" href="https://github.com/nulljosh/joshuatree/edit/main/docs/GUIDE.md">Edit this page</a>
 </section>
 <section class="chapter" data-src="docs/GUIDE.md">
-<header class="opener"><div class="plate" style="--img: url(art/nimbus.jpg)" aria-hidden="true"></div><p class="chap-no"><span>Appendix B</span><b>B</b></p></header>
+<header class="opener"><div class="plate" style="--img: url(art/nimbus.png)" aria-hidden="true"></div><p class="chap-no"><span>Appendix B</span><b>B</b></p></header>
 <h1 id="appendix-b">Build a Nimbus</h1>
 <p>Nimbus is the small square computer: a Pi 4 and an 8 inch screen in a printed shell. It is a concept with a full print pack.</p>
-<div class="pair"><figure class="fig"><img src="img/nimbus-hero.jpg" alt="Nimbus, front" loading="lazy"><figcaption><b>Figure B-1:</b> Nimbus, front</figcaption></figure><figure class="fig"><img src="img/nimbus-rear.jpg" alt="Nimbus, rear" loading="lazy"><figcaption><b>Figure B-2:</b> Nimbus, rear</figcaption></figure></div>
+<div class="pair"><figure class="fig"><img src="img/nimbus-hero.png" alt="Nimbus, front" loading="lazy"><figcaption><b>Figure B-1:</b> Nimbus, front</figcaption></figure><figure class="fig"><img src="img/nimbus-rear.png" alt="Nimbus, rear" loading="lazy"><figcaption><b>Figure B-2:</b> Nimbus, rear</figcaption></figure></div>
 <p>The print pack in <code>docs/hardware/nimbus/pack/</code> has the parts checked against a 256 mm bed, a 1:1 blueprint, a bill of materials and six assembly drawings.</p>
 <h3 id="appendix-b-build-a-nimbus-step-by-step">Build a Nimbus, step by step</h3>
 <p>Plan an afternoon for the build and a day for the print. Stop at the first step that goes wrong and ask (info@jaybulb.com).</p>
