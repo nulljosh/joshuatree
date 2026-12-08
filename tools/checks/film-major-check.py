@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """The landing film ends on the current major (15.0.3). It ended on "Joshua Tree 14" for all of 15.0.x because nothing
-tied the film to VERSION. tools/film/recut.py now writes landing/film-major.txt ("MAJOR SHA256") after it encodes the
+tied the film to VERSION. tools/film/build.py writes landing/film-major.txt ("MAJOR SHA256") after it encodes the
 film; this warns (a CI annotation) when that major is not VERSION's, and fails when the film's bytes are not the ones the stamp was written for
 (a film swapped in by hand). No ffmpeg needed, so it runs in CI.
-Fix: git show ae51775:landing/joshua-tree-ad.mp4 > landing/joshua-tree-ad.mp4, then tools/film/bump.py && tools/film/recut.py.
+Fix: tools/film/build.py
 Usage: tools/checks/film-major-check.py   (from anywhere)"""
 import hashlib, os, sys
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))

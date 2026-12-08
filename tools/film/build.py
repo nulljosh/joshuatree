@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Build the landing film from real OS shots (15.1.1): full screen, quick cuts, no dome.
 
-The old film had no source project and framed everything in a dome over a desert painting; bump.py and recut.py only
-patched its pixels. This builds it fresh from the tiles tools/landing-shots.py films:
+Run it on every new major. It builds the film fresh from the tiles tools/landing-shots.py films:
   1. the bare desktop (landing/shots/desktop-apps.webp) full frame, a slow push in, "A computer, from scratch." over it;
   2. each app clip (landing/clips/app-*.mp4) large on that desktop, SHOT seconds apiece, hard cuts; each clip's part
      is its busiest stretch (most pixels changing), and the window rises and fades in like an opening window;

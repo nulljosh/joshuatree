@@ -174,7 +174,6 @@ Each major below has a gate, the same as 16 to 20. The order inside an era can s
 
 - **A 64-bit libjt and the apps** [Opus]. `user/libjt` is 32-bit only, so every ring-3 app still needs a 64-bit build (slice 4b). Check: `x86_64-ring3-check.py` plus the apps.
 - **A real PC from USB** [Opus]. UEFI boot from a USB stick, USB keyboard and mouse, a disk, and one photo of the desktop on real hardware [Joshua]. Today this is proven only in QEMU.
-- **The 15 film.** Branch `film-15`, built with `tools/film/bump.py --major 15`, shipped on its own.
 
 #### 16 On its own
 
