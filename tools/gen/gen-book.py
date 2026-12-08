@@ -23,8 +23,8 @@ APPENDICES = [("docs/GUIDE.md", "A", "The user guide")]
 # photos, credited in the preface); the rest are the system itself, from tools/gen/book-shots.py
 ART = ["dunes", "pi", "chip", "desktop", "launchpad", "files", "weather", "about", "samantha", "terminal", "pc64", "notes"]
 
-KW = r"\b(fn|tool|let|var|if|else|while|for|in|return|break|continue|true|false|and|or|not|struct|enum|match|nil|import|as|try|catch|throw|extern|self)\b"
-TY = r"\b(int|float|bool|str|Result|Json|Set)\b|\b[A-Z]\w*\b"
+KW = r"\b(static|const|unsigned|signed|struct|enum|union|extern|inline|volatile|if|else|while|for|do|switch|case|default|return|break|continue|goto|sizeof)\b|^#\w+"
+TY = r"\b(void|char|short|int|long|float|double|\w+_(?:t|context|key))\b"
 
 
 def blocks(text):
@@ -77,9 +77,9 @@ def inline(s):
 
 
 def highlight(code):
-    """Plank source to HTML: comments, strings (with their \\( ) holes), keywords, types and numbers."""
+    """C source to HTML: comments, strings, keywords, types and numbers."""
     out, i = [], 0
-    tok = re.compile(r"(?P<c>#[^\n]*)|(?P<s>\"(?:\\.|[^\"\\])*\")|(?P<k>" + KW + ")|(?P<t>" + TY + r")|(?P<n>\b\d+(?:\.\d+)?(?:e\d+)?\b)")
+    tok = re.compile(r"(?P<c>/\*.*?\*/|//[^\n]*)|(?P<s>\"(?:\\.|[^\"\\\n])*\"|'(?:\\.|[^'\\\n])')|(?P<k>" + KW + ")|(?P<t>" + TY + r")|(?P<n>\b(?:0x[0-9a-fA-F]+|\d+)[uUlL]*\b)", re.S | re.M)
     for m in tok.finditer(code):
         out.append(html.escape(code[i:m.start()], quote=False))
         t = html.escape(m.group(0), quote=False)
@@ -140,7 +140,7 @@ def render(text, chapter_id, label=None, plain="shell", figs=None):
             while not lines[j].startswith("```"):
                 j += 1
             body = "\n".join(lines[i + 1:j])
-            if lang == "plank":
+            if lang == "c":
                 out.append(f'<pre class="code"><code>{highlight(body)}</code></pre>')
             elif lang == "output":
                 out.append(f'<pre class="output" aria-label="Output"><code>{html.escape(body, quote=False)}</code></pre>')

@@ -29,9 +29,7 @@ button { font: inherit; }
 .brand img { border-radius: 22.5%; }
 .crumb { color: var(--text2); font-size: 15px; }
 .crumb small { font: 12px var(--mono); margin-left: 4px; }
-.quiz { margin-left: auto; min-height: 36px; padding: 0 14px; border: 1px solid var(--rule); border-radius: 999px; background: none; color: var(--text2); font-size: 14px; cursor: pointer; white-space: nowrap; }
-.quiz[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
-.pdf { display: flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 14px; font-weight: 600; text-decoration: none; }
+.pdf { margin-left: auto; display: flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 999px; background: #0062cc; color: #fff; font-size: 14px; font-weight: 600; text-decoration: none; }
 .progress { position: sticky; top: 56px; z-index: 5; height: 2px; }
 .progress i { display: block; height: 100%; background: var(--accent); transform: scaleX(0); transform-origin: 0 50%; }
 
@@ -53,7 +51,7 @@ button { font: inherit; }
 .cover-sub { margin-top: 20px; color: var(--text2); max-width: 560px; }
 .cover-by { margin-top: 20px; font: 600 15px var(--font); letter-spacing: .04em; text-transform: uppercase; }
 .cover-get { margin-top: 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; font: 15px var(--font); }
-.btn { display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border-radius: 999px; background: var(--text); color: var(--bg); font-weight: 600; text-decoration: none; }
+.btn { display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border-radius: 999px; background: #0062cc; color: #fff; font-weight: 600; text-decoration: none; }
 .print-only { display: none; }
 
 .chapter { padding-top: 64px; }
@@ -104,11 +102,6 @@ pre.shell { background: #14171c; color: #eef1f5; }
 pre:hover .copy, .copy:focus-visible { opacity: 1; }
 @media (hover: none) { .copy { opacity: 1; } }
 
-/* guess the output: blurred until clicked */
-.quizzing pre.output:not(.shown) { cursor: pointer; }
-.quizzing pre.output:not(.shown) code { filter: blur(6px); user-select: none; }
-.quizzing pre.output:not(.shown)::after { content: "Guess first, then tap to see"; position: absolute; inset: 28px 0 0; display: grid; place-items: center; font: 600 13px var(--font); color: var(--text); }
-
 @media (max-width: 860px) {
   .layout { grid-template-columns: minmax(0, 1fr); }
   .toc { position: static; max-height: none; padding: 24px 16px 0; }
@@ -119,7 +112,6 @@ pre:hover .copy, .copy:focus-visible { opacity: 1; }
   .chap-no b { font-size: 64px; }
   .box.try { padding: 16px; }
 }
-@media (max-width: 420px) { .quiz { padding: 0 10px; font-size: 13px; } }
 :focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 40%, transparent); outline-offset: 2px; }
 
 /* the PDF: a trade paperback page, light ink whatever the reader's theme */
@@ -129,7 +121,7 @@ pre:hover .copy, .copy:focus-visible { opacity: 1; }
   :root { --accent: #0062cc; --bg: #fff; --bg2: #f3f5f8; --card: #f7f9fb; --text: #14171c; --text2: #4d5663; --border: #d5dbe3; --code-bg: #f5f7fa; --try: #eef5fd;
           --code-k: #0062cc; --code-s: #2f7a4d; --code-c: #6b7684; --code-t: #3b5ea5; --code-n: #7a4fb0; }
   body { font-size: 10.5pt; line-height: 1.5; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .bar, .progress, .edit, .copy, .cover-get, .quiz { display: none !important; }
+  .bar, .progress, .edit, .copy, .cover-get { display: none !important; }
   .print-only { display: inline; }
   nav.print-only { display: block; }
   .book { max-width: none; padding: 0; }

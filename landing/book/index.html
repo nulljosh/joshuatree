@@ -16,7 +16,6 @@
 <header class="bar">
   <a class="brand" href="../"><img src="../icon.svg" alt="" width="24" height="24"><span>Joshua Tree</span></a>
   <span class="crumb">The Book <small>Edition 15</small></span>
-  <button type="button" class="quiz" id="quiz" aria-pressed="false" title="Hide every output until you have guessed it">Guess the output</button>
   <a class="pdf" href="joshua-tree-book.pdf" download>PDF</a>
 </header>
 <div class="progress" aria-hidden="true"><i id="progress"></i></div>
@@ -155,14 +154,14 @@ brew install lld qemu</code></pre>
 <p>On the Pi, the firmware starts the kernel on core 0 and keeps the other three cores waiting. <code>arch/arm64/main.c</code> turns on the <b>MMU</b>, the part of the chip that decides which memory each program may touch, and the <b>caches</b>, small fast memories that keep recently used data close by. It wakes the other cores. Then it asks the firmware, through a channel called the mailbox, where the <b>framebuffer</b> is: the block of memory that holds every pixel on the screen. Change those bytes and the picture changes. Then it starts drawing.</p>
 <p>Here is how the PC's <code>kmain</code> begins, in <code>kernel/kmain.c</code>. The very first thing it does is get the <b>serial port</b> working. A serial port sends text out one letter at a time, and it is how every check in Chapter 9 watches a boot it can't see.</p>
 <p><b>Listing 2-1:</b> The first lines of <code>kmain</code> (abridged)</p>
-<pre class="shell"><code>void kmain(unsigned int multiboot_info_addr){
+<pre class="code"><code><span class="t">void</span> kmain(<span class="k">unsigned</span> <span class="t">int</span> multiboot_info_addr){
     serial_init();
-    serial_puts("=== kmain boot start === v" JT_VERSION_STR "\n");
-    entropy_init();   /* seed the DRBG before anything asks for a salt */
+    serial_puts(<span class="s">"=== kmain boot start === v"</span> JT_VERSION_STR <span class="s">"\n"</span>);
+    entropy_init();   <span class="c">/* seed the DRBG before anything asks for a salt */</span>
     ...
-    if (multiboot_info_addr &amp;&amp; multiboot_info_addr &lt; 0x400000
-        &amp;&amp; (*(unsigned int *)multiboot_info_addr &amp; (1u &lt;&lt; 12))) {
-        const unsigned char *mb = (const unsigned char *)multiboot_info_addr;
+    <span class="k">if</span> (multiboot_info_addr &amp;&amp; multiboot_info_addr &lt; <span class="n">0x400000</span>
+        &amp;&amp; (*(<span class="k">unsigned</span> <span class="t">int</span> *)multiboot_info_addr &amp; (<span class="n">1u</span> &lt;&lt; <span class="n">12</span>))) {
+        <span class="k">const</span> <span class="k">unsigned</span> <span class="t">char</span> *mb = (<span class="k">const</span> <span class="k">unsigned</span> <span class="t">char</span> *)multiboot_info_addr;
         ...</code></pre>
 <p>Line by line:</p>
 <ul><li><code>serial_init()</code> switches the serial port on, and <code>serial_puts</code> sends the first message, with the version number in it.</li><li><code>entropy_init()</code> starts collecting randomness. Later, the system needs numbers nobody can guess, for example to protect passwords, so it begins gathering them straight away. The comment's DRBG is the random number generator, and a salt is a random value mixed into each password.</li><li>The long <code>if</code> reads a message from the <b>bootloader</b>, the small program that loaded the kernel.</li></ul>
@@ -175,18 +174,18 @@ brew install lld qemu</code></pre>
 <p><code>arch/arm64/wall.c</code> paints the desktop's background. On the Pi, the default is Dunes, a picture 1920 by 1080 pixels. At that size it would fill 8 MB, more than the whole system, so it is stored as a <b>JPEG</b>, the same kind of squeezed picture a camera makes, in just 126 KB. <code>drivers/jpeg.c</code> unpacks it once, the first time it is drawn.</p>
 <p>The function <code>wall_span</code> paints one row at a time, and it has to be fast. When you drag a window, the wallpaper behind it is repainted every frame, many times a second.</p>
 <p><b>Listing 2-2:</b> Drawing one row of Dunes, from <code>arch/arm64/wall.c</code> (abridged)</p>
-<pre class="shell"><code>void wall_span(unsigned *dst, int x, int y, int n,
-               int w, int h, int swap) {
-    unsigned k = (wall_rgb &amp; WALL_PIC) &gt;&gt; 24;
-    const unsigned *hd = k == 3 ? dunes_ready() : 0;
-    if (hd) {
-        const unsigned *row = hd
-                            + (unsigned)y * DUNES_H / (unsigned)h * DUNES_W;
-        unsigned step = (DUNES_W &lt;&lt; 16) / (unsigned)w;
-        unsigned at = (unsigned)x * step;
+<pre class="code"><code><span class="t">void</span> wall_span(<span class="k">unsigned</span> *dst, <span class="t">int</span> x, <span class="t">int</span> y, <span class="t">int</span> n,
+               <span class="t">int</span> w, <span class="t">int</span> h, <span class="t">int</span> swap) {
+    <span class="k">unsigned</span> k = (wall_rgb &amp; WALL_PIC) &gt;&gt; <span class="n">24</span>;
+    <span class="k">const</span> <span class="k">unsigned</span> *hd = k == <span class="n">3</span> ? dunes_ready() : <span class="n">0</span>;
+    <span class="k">if</span> (hd) {
+        <span class="k">const</span> <span class="k">unsigned</span> *row = hd
+                            + (<span class="k">unsigned</span>)y * DUNES_H / (<span class="k">unsigned</span>)h * DUNES_W;
+        <span class="k">unsigned</span> step = (DUNES_W &lt;&lt; <span class="n">16</span>) / (<span class="k">unsigned</span>)w;
+        <span class="k">unsigned</span> at = (<span class="k">unsigned</span>)x * step;
         ...
-        for (int i = 0; i &lt; n; i++, at += step) dst[i] = row[at &gt;&gt; 16];
-        return;
+        <span class="k">for</span> (<span class="t">int</span> i = <span class="n">0</span>; i &lt; n; i++, at += step) dst[i] = row[at &gt;&gt; <span class="n">16</span>];
+        <span class="k">return</span>;
     }
     ...</code></pre>
 <p>Read it from the bottom up.</p>
@@ -245,21 +244,21 @@ brew install lld qemu</code></pre>
 <p>An app can't touch the screen, the card or the network itself. It has to ask the kernel, with a <b>system call</b>: "draw this rectangle", "read this file", "which key was pressed?" The kernel checks the request, does the work and hands back the answer. Think of a bank counter: you never walk into the vault, you ask the teller. That wall between apps and hardware is why one app crashing never takes the others down with it.</p>
 <p>The smallest real app in the project is <code>user/hello.c</code>. It exists to prove that system calls work, and it's worth reading all of it. Here is how it begins:</p>
 <p><b>Listing 4-1:</b> An app with no libc and no crt0, from <code>user/hello.c</code> (abridged)</p>
-<pre class="shell"><code>#include "jtsys.h"
+<pre class="code"><code><span class="k">#include</span> <span class="s">"jtsys.h"</span>
 
-__attribute__((section(".text.start"), used))
-void _start(void) {
-    put("jt-hello: start\n");
+__attribute__((section(<span class="s">".text.start"</span>), used))
+<span class="t">void</span> _start(<span class="t">void</span>) {
+    put(<span class="s">"jt-hello: start\n"</span>);
 
-    int fd = jt_open("HELLO.TXT", 0);
-    if (fd &lt; 0) {
-        put_num("jt-hello: open failed ", fd);
-        jt_exit(1);
+    <span class="t">int</span> fd = jt_open(<span class="s">"HELLO.TXT"</span>, <span class="n">0</span>);
+    <span class="k">if</span> (fd &lt; <span class="n">0</span>) {
+        put_num(<span class="s">"jt-hello: open failed "</span>, fd);
+        jt_exit(<span class="n">1</span>);
     }
-    put_num("jt-hello: fd=", fd);
+    put_num(<span class="s">"jt-hello: fd="</span>, fd);
 
-    char buf[64];
-    int n = jt_read(fd, buf, sizeof buf);
+    <span class="t">char</span> buf[<span class="n">64</span>];
+    <span class="t">int</span> n = jt_read(fd, buf, <span class="k">sizeof</span> buf);
     ...</code></pre>
 <p>Most C programs start at a function called <code>main</code>. This one has none. The kernel jumps straight to the start of the program, so <code>_start</code> must be the very first thing in the file the compiler produces. The <code>section(".text.start")</code> line makes sure it is.</p>
 <p><code>_start</code> can never <code>return</code>, because nothing called it, so there is nowhere to return to. It finishes with <code>jt_exit</code> instead. Each <code>jt_</code> function is one system call, and each system call has a number. This program uses the first eight, written down in <code>docs/ARCHITECTURE.md</code>. If one of those numbers changed, every app would break. Protecting you from that kind of change is exactly what a major version number is for.</p>
@@ -268,23 +267,23 @@ void _start(void) {
 <h2 id="04-apps-signed-apps">Signed apps</h2>
 <p>A store app arrives with a <b>digital signature</b>: a number that only the holder of a secret key can make, but that anyone with the matching public key can check. Joshua Tree uses a kind called ECDSA P-256. Before a single byte is written to the card, <code>arch/arm64/appsig.c</code> checks the signature with BearSSL, a small security library. An app signed under one name won't pass under another.</p>
 <p><b>Listing 4-2:</b> Checking a signature, from <code>arch/arm64/appsig.c</code></p>
-<pre class="shell"><code>static int signed_by(const unsigned char *key,
-                     const char *name, unsigned n,
-                     const void *img, unsigned long len,
-                     const unsigned char *sig, unsigned siglen) {
-    if (!n || n &gt; 8 || siglen &lt; APPSIG_MIN || siglen &gt; APPSIG_MAX
-        || key[0] != 0x04) return 0;
-    br_sha256_context h;
-    unsigned char d[32];
+<pre class="code"><code><span class="k">static</span> <span class="t">int</span> signed_by(<span class="k">const</span> <span class="k">unsigned</span> <span class="t">char</span> *key,
+                     <span class="k">const</span> <span class="t">char</span> *name, <span class="k">unsigned</span> n,
+                     <span class="k">const</span> <span class="t">void</span> *img, <span class="k">unsigned</span> <span class="t">long</span> len,
+                     <span class="k">const</span> <span class="k">unsigned</span> <span class="t">char</span> *sig, <span class="k">unsigned</span> siglen) {
+    <span class="k">if</span> (!n || n &gt; <span class="n">8</span> || siglen &lt; APPSIG_MIN || siglen &gt; APPSIG_MAX
+        || key[<span class="n">0</span>] != <span class="n">0x04</span>) <span class="k">return</span> <span class="n">0</span>;
+    <span class="t">br_sha256_context</span> h;
+    <span class="k">unsigned</span> <span class="t">char</span> d[<span class="n">32</span>];
     br_sha256_init(&amp;h);
-    br_sha256_update(&amp;h, "JTAPP1", 7);   /* the NUL too */
+    br_sha256_update(&amp;h, <span class="s">"JTAPP1"</span>, <span class="n">7</span>);   <span class="c">/* the NUL too */</span>
     br_sha256_update(&amp;h, name, n);
-    br_sha256_update(&amp;h, "", 1);
+    br_sha256_update(&amp;h, <span class="s">""</span>, <span class="n">1</span>);
     br_sha256_update(&amp;h, img, len);
     br_sha256_out(&amp;h, d);
-    br_ec_public_key pk = { BR_EC_secp256r1, (unsigned char *)key, 65 };
-    return br_ecdsa_i31_vrfy_asn1(&amp;br_ec_all_m31, d, sizeof d,
-                                  &amp;pk, sig, siglen) == 1;
+    <span class="t">br_ec_public_key</span> pk = { BR_EC_secp256r1, (<span class="k">unsigned</span> <span class="t">char</span> *)key, <span class="n">65</span> };
+    <span class="k">return</span> br_ecdsa_i31_vrfy_asn1(&amp;br_ec_all_m31, d, <span class="k">sizeof</span> d,
+                                  &amp;pk, sig, siglen) == <span class="n">1</span>;
 }</code></pre>
 <p>The first line throws out anything the wrong size: no name, a name longer than eight letters, or a signature too short or too long. It also refuses a key that isn't written the usual way, which always starts with the byte 4.</p>
 <p>Next comes a <b>hash</b>. SHA-256 boils any amount of data down to a 32-byte fingerprint. Change one byte of the input and the fingerprint changes completely. This fingerprint covers more than the app. It starts with the word <code>JTAPP1</code> and a zero byte, so a signature made for apps can't be reused anywhere else. Then comes the app's name, so a signed <code>SUN.APP</code> renamed to something else no longer passes. Only then come the app's own bytes.</p>
@@ -323,7 +322,7 @@ void _start(void) {
 <h2 id="06-online-blackcomb">Blackcomb</h2>
 <p>Blackcomb is the web browser, in <code>arch/arm64/browser.c</code>. It downloads a page into one space in memory of up to 6 MB, unpacks it if it arrived squeezed, and draws the text and pictures. That 6 MB limit matters far beyond browsing, as the next chapter shows.</p>
 <p><b>Listing 6-1:</b> The limit, from <code>arch/arm64/browser.c</code></p>
-<pre class="shell"><code>#define RAW_MAX (6u &lt;&lt; 20)  /* the reply as it came, headers and all */</code></pre>
+<pre class="code"><code><span class="k">#define</span> RAW_MAX (<span class="n">6u</span> &lt;&lt; <span class="n">20</span>)  <span class="c">/* the reply as it came, headers and all */</span></code></pre>
 <p>One line, and it decides how much the Pi can download in one go. <code>6u &lt;&lt; 20</code> means 6 shifted left by 20 bits, which is 6 × 1,048,576 bytes: 6 MiB, including the <b>headers</b>, the short labels a web server sends before the page itself. The job that builds each release reads this same number, as you will see.</p>
 <aside class="box try"><p class="box-h">Try it yourself</p><p>Open Blackcomb from the dock and visit a plain page such as <code>example.com</code>. Then type <code>update</code> in Terminal. The same networking code asks GitHub whether a newer Joshua Tree is out.</p></aside>
 <h2 id="06-online-summary">Summary</h2>
@@ -369,15 +368,15 @@ void _start(void) {
 <p>The signature is the same kind as an app's in Chapter 4, made over the kernel under the name <code>os.image</code>. App names can't contain a dot, so no signed app can ever pass itself off as a signed kernel.</p>
 <p>Two keys may sign a kernel. The <b>app key</b> lives on Joshua's Mac and also signs the apps in the store. The <b>release key</b> is held as a secret by GitHub's release job, which signs each new <code>kernel8.img</code> the moment it is built, so an update needs no step on the Mac. The release key is trusted for the kernel only. <code>appsig_os_ok</code> accepts either key. <code>appsig_ok</code>, the check every app goes through, accepts the app key alone. So the release job can ship the system but never an app.</p>
 <p><b>Listing 7-1:</b> The gate in <code>arch/arm64/update.c</code> (abridged)</p>
-<pre class="shell"><code>int st = get(UPDATE_DL, latest, "kernel8.img", &amp;img, &amp;il);
+<pre class="code"><code><span class="t">int</span> st = get(UPDATE_DL, latest, <span class="s">"kernel8.img"</span>, &amp;img, &amp;il);
 ...
-st = get(UPDATE_DL, latest, "kernel8.sig", &amp;sig, &amp;sl);
-if (st != 200 || !sig || sl &gt; SIG_MAX
-    || !appsig_os_ok(img, il, (const unsigned char *)sig, sl)) {
-    fail(...);   /* nothing is written unless it is signed */
-    uart_puts("update: refused\n");
+st = get(UPDATE_DL, latest, <span class="s">"kernel8.sig"</span>, &amp;sig, &amp;sl);
+<span class="k">if</span> (st != <span class="n">200</span> || !sig || sl &gt; SIG_MAX
+    || !appsig_os_ok(img, il, (<span class="k">const</span> <span class="k">unsigned</span> <span class="t">char</span> *)sig, sl)) {
+    fail(...);   <span class="c">/* nothing is written unless it is signed */</span>
+    uart_puts(<span class="s">"update: refused\n"</span>);
     heap_release(mark);
-    return;
+    <span class="k">return</span>;
 }</code></pre>
 <p>Everything before this point only reads. Everything after it writes to the card. That one <code>if</code> is the whole border. <code>st != 200</code> means the download failed (200 is the web's "OK"). A missing signature, one too big, or one that doesn't match: they all end the same way, with <code>update: refused</code> on the serial port and the card untouched.</p>
 <p><code>UPDATE_DL</code> and <code>latest</code> build a web address for that exact version's release, never for "whatever is newest right now". If a new release appeared halfway through the download, the Pi still can't end up with one version's kernel and another version's signature.</p>
@@ -403,17 +402,17 @@ if (st != 200 || !sig || sl &gt; SIG_MAX
 <p>Some answers do things. When Samantha replies with an <b>action</b>, such as writing a note or blinking the Pi's light, <code>arch/arm64/ask.c</code> carries it out on the Pi. It only carries out actions it already knows.</p>
 <p>The rules are strict on purpose. An action must be a line on its own, wrapped in double square brackets, like <code>[[led blink]]</code>. It can be at most 80 characters long, and an answer can hold at most four. Here is the start of the function that finds them:</p>
 <p><b>Listing 8-1:</b> Finding actions in an answer, from <code>arch/arm64/ask.c</code> (abridged)</p>
-<pre class="shell"><code>#define ACT_MAX 4
-static unsigned take_actions(char *s, unsigned n) {
+<pre class="code"><code><span class="k">#define</span> ACT_MAX <span class="n">4</span>
+<span class="k">static</span> <span class="k">unsigned</span> take_actions(<span class="t">char</span> *s, <span class="k">unsigned</span> n) {
     ...
-    if (z - i &gt;= 4 &amp;&amp; z - i &lt;= ACT_LEN &amp;&amp; act_n &lt; ACT_MAX
-        &amp;&amp; starts(s + i, z - i, "[[") &amp;&amp; s[z - 2] == ']' &amp;&amp; s[z - 1] == ']') {
+    <span class="k">if</span> (z - i &gt;= <span class="n">4</span> &amp;&amp; z - i &lt;= ACT_LEN &amp;&amp; act_n &lt; ACT_MAX
+        &amp;&amp; starts(s + i, z - i, <span class="s">"[["</span>) &amp;&amp; s[z - <span class="n">2</span>] == <span class="s">']'</span> &amp;&amp; s[z - <span class="n">1</span>] == <span class="s">']'</span>) {
         ...
-        if (m == 9 &amp;&amp; starts(p, m, "led blink")) kind = ACT_LED;
-        else if (m == 6 &amp;&amp; starts(p, m, "status")) kind = ACT_STATUS;
+        <span class="k">if</span> (m == <span class="n">9</span> &amp;&amp; starts(p, m, <span class="s">"led blink"</span>)) kind = ACT_LED;
+        <span class="k">else</span> <span class="k">if</span> (m == <span class="n">6</span> &amp;&amp; starts(p, m, <span class="s">"status"</span>)) kind = ACT_STATUS;
         ...
-        /* keep the whole marker, so the log says what was ignored */
-        if (kind == ACT_UNKNOWN) skip = 0;</code></pre>
+        <span class="c">/* keep the whole marker, so the log says what was ignored */</span>
+        <span class="k">if</span> (kind == ACT_UNKNOWN) skip = <span class="n">0</span>;</code></pre>
 <p>The big <code>if</code> checks every rule at once: long enough, not too long, not past the limit of four, starts with <code>[[</code> and ends with <code>]]</code>. Then the line is matched against the list of actions the Pi knows, one by one. Each match checks the length (<code>m == 9</code>) as well as the words, so <code>led blinking</code> can't sneak in as <code>led blink</code>.</p>
 <p>A line that looks like an action but names nothing the Pi knows is marked unknown, written to the log and ignored. A link to open in the browser must start with <code>http://</code> or <code>https://</code>.</p>
 <p>This block of code never calls the kernel. That makes it easy to test on its own: <code>tools/checks/pi-actions-check.py</code> compiles it on the Mac and feeds it every tricky answer it can think of.</p>
