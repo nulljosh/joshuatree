@@ -200,12 +200,11 @@ Each major below has a gate, the same as 16 to 20. The order inside an era can s
 
 - **Both HDMI ports** [Opus]. A second framebuffer through the mailbox display id, the desktop spanning or mirroring. Plus a Screen settings page (resolution, scale, which HDMI) saved on the card [Sonnet].
 - **External displays on the PC** [Opus]. A second framebuffer (QEMU `-device secondary-vga`), the desktop across both, windows dragged between them. Needs per-window backing stores.
-- **Every app sharp at 2x** [Sonnet]. Audit icons and small type at retina scale, the same bar as the retina polish rule. Asked again 2026-12-07, "Sharpen icons": dock photos show soft edges on Files, Mail and Calendar, and the month on the Calendar icon is cut off (notes/attachments/2026-12-07/23994-1.png, 23994-2.png).
+- **Every app sharp at 2x** [Sonnet]. Audit icons and small type at retina scale, the same bar as the retina polish rule. Asked again 2026-12-07, "Sharpen icons": the month on the Calendar icon fits since 15.12.0, and 15.13.0 painted every icon and cleaned the dock's bottom corners. Still to do: look at Files, Mail and Calendar on the real screen again, and the small type.
 - Gate: two monitors on the Pi (board).
 
 #### 20 Poster redesign and themes
 
-- **Every icon painted.** The 13 dock icons are painted, the rest are still flat. Burrow needs a new picture [Sonnet]. Fleet icons keep their own tile colour and share the squircle, edge and margin (`iconinset-check.py` measures the margins) [Sonnet].
 - **Window chrome.** A 1px ink border, a hatched title bar, no shadows. Title bar buttons get proper proportions, and dock icon padding gets even spacing [Sonnet].
 - **Typeface.** Proportional fonts beyond DejaVu, loaded from disk and picked in Settings. Reference from Joshua: a tight grotesque sans for body and headlines, one display face for titles, hairline rules, flat colour blocks. Sans only in the UI chrome [Sonnet].
 - **Type QA.** Spacing, baselines and weights across Notes, the document app and the Terminal, every printable character, long lines, selection [Opus].
@@ -247,11 +246,10 @@ A computer you talk to, that anyone can trust, that anyone can read. The version
 Feeds the landing page's "Where it's going" card automatically via `tools/gen/landing-roadmap.py`. Keep titles short, bold, and current. Each item also needs a `(plain: ...)` phrase right after the title, a few plain words a 20-year-old visitor would understand with zero dev background, that phrase is what actually shows on the landing page, never the dev title. Internal refactor work that a visitor has no way to try (nothing to click, nothing that looks different) uses `(plain: skip)`, which the generator drops from the card entirely instead of translating it into vague visitor-facing words.
 1. **x86-64 slice 4b: a 64-bit libjt and the apps** (plain: every app on a 64-bit PC) [Opus]: 15.0 boots the desktop; the ring-3 apps still need a 64-bit `user/libjt`.
 2. **x86-64 slice 5: a real PC from USB** (plain: Joshua Tree on a real PC from a USB stick) [Opus]: boot BOOTX64.EFI on real UEFI hardware.
-3. **Every icon painted** (plain: icons that match) [Sonnet]: the 13 dock icons are painted, the rest are still flat; Burrow needs a new picture.
-4. **Samantha back in the web demo** (plain: Samantha back in the demo) [Sonnet]: she is opt-in (`?samantha`) until she works reliably.
-5. **Split the biggest files** (plain: skip) [Sonnet]: `landing/v86/embed.js` first, then `user/samantha.c`, `arch/arm64/ask.c`.
-6. **Per-check QMP ports** (plain: skip) [Haiku]: parallel test runs stop colliding on fixed ports.
-7. **Solitaire and Voice Memos** (plain: a card game and voice notes) [Sonnet]: from the Apps list.
+3. **Samantha back in the web demo** (plain: Samantha back in the demo) [Sonnet]: she is opt-in (`?samantha`) until she works reliably.
+4. **Split the biggest files** (plain: skip) [Sonnet]: `landing/v86/embed.js` first, then `user/samantha.c`, `arch/arm64/ask.c`.
+5. **Per-check QMP ports** (plain: skip) [Haiku]: parallel test runs stop colliding on fixed ports.
+6. **Solitaire and Voice Memos** (plain: a card game and voice notes) [Sonnet]: from the Apps list.
 
 ## Landing roadmap summary
 `tools/gen/landing-roadmap.py` reads this file's Session task queue and takes up to three open, numbered, bold task titles for the landing page's "Where it's going" card, skipping completed entries and escaping for HTML. `tools/checks/landing-roadmap-check.py` and `tools/gen/landing-roadmap.py --check` are the regression checks. A roadmap change triggers the landing deploy workflow, which regenerates the card before upload.
