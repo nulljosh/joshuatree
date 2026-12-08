@@ -135,8 +135,17 @@ try:
     GEOM = dict(kv.split("=") for kv in [l for l in open(LOG, errors="replace").read().splitlines() if l.startswith("appsgeom")][-1].split()[1:])
     GEOM = {k: int(v) for k, v in GEOM.items()}
 
-    for _ in range(6):
-        wheel_down(); time.sleep(0.3)
+    # 16.1.0: turn the wheel until the grid has stopped moving, not six times: a loaded runner took four of the six and the
+    # picture was of a full row two rows above the end, which the count below read as ghost icons.
+    def repaints(): return open(LOG, errors="replace").read().count("appsgridrepaint")
+    still = 0
+    for _ in range(30):
+        n, end = repaints(), time.time() + 1.5
+        wheel_down()
+        while repaints() == n and time.time() < end: time.sleep(0.05)
+        still = still + 1 if repaints() == n else 0
+        if still == 2: break   # two turns in a row moved nothing: the end
+    time.sleep(0.5)
     dump(DUMP2)
 
     try: cmd({"execute": "quit"})

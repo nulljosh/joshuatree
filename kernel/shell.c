@@ -85,6 +85,7 @@ static void run(char *line){
         else { puts("pick: "); puts(picker_pick(arg)); puts("\n"); }
     }
     else if (!strcmp(line, "uptime")){ putn(ticks() / 100); puts("s\n"); }
+    else if (!strcmp(line, "smp")) { int smp_test(void (*say)(const char *), void (*num)(unsigned)); if (strcmp(arg, "test")) puts("usage: smp test\n"); else smp_test(puts, putn); }   /* 16.1.0, kernel/smpwork.h */
     else if (!strcmp(line, "fonts")) {
         /* 2.27.0 font registry: every embedded face, by name. */
         for (int i = 0; i < TTF_FACE_COUNT; i++) {

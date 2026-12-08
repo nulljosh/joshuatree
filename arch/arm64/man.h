@@ -57,6 +57,7 @@ static const char *const man_pages[][2] = {
     {"sched", "sched\nThe longest one app held the core in a turn since the last time this was asked."},
     {"shortcut", "shortcut [NAME]\nshortcut NAME = A; B\nshortcut rm NAME\nRuns a saved shortcut, saves one, or drops one."},
     {"shutdown", "shutdown\nTurns the computer off. Typing the word is the confirmation."},
+    {"smp", "smp test\nSplits a small job between the cores behind a lock and checks nothing was lost."},
     {"snapshot", "snapshot\nCopies your home folder. The last three are kept."},
     {"snapshots", "snapshots\nLists the snapshots of your home folder."},
     {"stick", "stick ls\nstick cat NAME\nstick copy NAME\nReads a USB stick."},

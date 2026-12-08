@@ -863,6 +863,10 @@ void cmd_run(const char *q, unsigned n, void (*out)(const char *)) {
         cmd_dec((unsigned)swap_outs); cmd_out(" sent to the card, "); cmd_dec((unsigned)swap_ins); cmd_out(" read back\n");
         return;
     }
+    if (word_is(q, n, "smp test")) {   /* 16.1.0: the cores share a job behind a lock (kernel/smpwork.h), and the total comes out exact */
+        int smp_test(void (*say)(const char *), void (*num)(unsigned));
+        smp_test(cmd_out, cmd_dec); return;
+    }
     if (word_is(q, n, "cores")) {   /* 8.2.0: which of the four cores are up, and how often each has woken */
         extern volatile unsigned long core_runs[4 * 8], core_jobs[4 * 8], core_mpidr[4]; extern volatile int core_up[4]; unsigned cores_count(void);
         cmd_out("cores: "); cmd_dec(cores_count()); cmd_out(" of 4 running\n");

@@ -1,6 +1,6 @@
 /* 15.9.1: every x86-64 core awake, as kernel/smp.c does for i386 (15.9.0) and the Pi since 8.2.0 (version 17). The MADT
    names each processor's local APIC; for each one but ours, smp_start copies smp_tramp.S to 0x8000 and sends INIT then two
-   Startup IPIs with vector 8. The core reaches long mode on the kernel's PML4 and parks in ap_main: cli, hlt.
+   Startup IPIs with vector 8. The core reaches long mode on the kernel's PML4 and waits in ap_main for a share of smp_for's work (16.1.0, kernel/smpwork.h).
    Everything below 4 GiB is identity mapped (boot.S), so the tables and the APIC are read where they are.
    15.12.1: a UEFI boot has no BIOS area, so efi.c hands the RSDP over (handoff.h) and the XSDT is followed when there is
    one. Firmware may leave the local APIC in x2APIC mode, where its registers are MSRs: ipi and apic_id speak both. */
@@ -54,10 +54,41 @@ static int cpus(const u8 *rsdp, u32 *base, u8 *ids) {   /* the MADT's processors
 static u64 rdmsr(u32 r) { u32 a, d; __asm__ volatile ("rdmsr" : "=a"(a), "=d"(d) : "c"(r)); return a | (u64)d << 32; }
 static int x2apic(void) { return (rdmsr(0x1B) >> 10 & 1) != 0; }   /* this core's own mode */
 static u32 apic_id(void) { return x2apic() ? (u32)rdmsr(0x802) : lapic[0x20 / 4] >> 24; }
+static int cores = 1;
+static int smp_count(void) { return cores; }
+static void smp_wake(void);
+#define SMP_PAUSE() __asm__ volatile ("pause")
+#include "smpwork.h"
+
+/* 16.1.0: a core waits for work with interrupts on only while it halts. smp_wake's IPI ends the hlt; the gate is a bare iretq,
+   and the loop tells the APIC once it is back. "sti; hlt" cannot be split, so a call that lands just before it still wakes it.
+   Its own IDT, since the trampoline's GDT is not the kernel's: anything but the wake-up is a kernel bug, said once on the serial line. */
+#define WAKE 0xF0
+__asm__ (".text\nap_iret: iretq\nap_bad: cld\n call ap_fault\n");
+extern char ap_iret[], ap_bad[];
+__attribute__((used)) static void ap_fault(void) { ser_puts("JT64 smp: a core faulted\n"); for (;;) __asm__ volatile ("cli; hlt"); }
+static struct { unsigned short lo, sel; u8 ist, type; unsigned short mid; u32 hi, zero; } ap_idt[256];
+static void ap_gates(void) {   /* core 0, before the first core starts */
+    for (int v = 0; v < 256; v++) {
+        u64 h = (u64)(v == WAKE || v == 0xFF ? ap_iret : ap_bad);
+        ap_idt[v].lo = (unsigned short)h; ap_idt[v].sel = 0x18; ap_idt[v].ist = 0; ap_idt[v].type = 0x8E;   /* 0x18: the trampoline's 64-bit code */
+        ap_idt[v].mid = (unsigned short)(h >> 16); ap_idt[v].hi = (u32)(h >> 32); ap_idt[v].zero = 0;
+    }
+}
+static void wrmsr32(u32 r, u32 v) { __asm__ volatile ("wrmsr" :: "a"(v), "d"(0), "c"(r)); }
+static void apic_eoi(void) { if (x2apic()) wrmsr32(0x80B, 0); else lapic[0xB0 / 4] = 0; }
 static void ap_main(void) {
     u32 id = apic_id();
-    for (int i = 0; i < MAX_CPUS; i++) if (ap_id[i] == id) { ap_up[i] = 1; break; }
-    for (;;) __asm__ volatile ("cli; hlt");
+    int me = 0;
+    struct { unsigned short n; u64 at; } __attribute__((packed)) idtr = { sizeof ap_idt - 1, (u64)ap_idt };
+    __asm__ volatile ("lidt %0" :: "m"(idtr));
+    if (x2apic()) wrmsr32(0x80F, 0x1FF); else lapic[0xF0 / 4] = 0x1FF;   /* this core's APIC on, spurious vector 0xFF */
+    for (int i = 0; i < MAX_CPUS - 1; i++) if (ap_id[i] == id) { me = i + 1; ap_up[i] = 1; break; }
+    for (;;) {
+        while (me && smp_work(me)) { }
+        __asm__ volatile ("sti; hlt; cli");
+        apic_eoi();
+    }
 }
 static void ipi(u32 id, u32 cmd) {
     if (x2apic()) { __asm__ volatile ("mfence; lfence; wrmsr" :: "a"(cmd), "d"(id), "c"(0x830)); return; }   /* the ICR in one write, no delivery bit */
@@ -65,15 +96,18 @@ static void ipi(u32 id, u32 cmd) {
     lapic[0x300 / 4] = cmd;
     for (int t = 0; t < 1000000 && (lapic[0x300 / 4] & (1u << 12)); t++) __asm__ volatile ("pause");
 }
+static void smp_wake(void) { for (int k = 0; k < MAX_CPUS; k++) if (ap_up[k]) ipi(ap_id[k], 0x4000 | WAKE); }   /* fixed, edge */
 static void wait_ticks(u64 n) { u64 t0 = jt_ticks(); for (u64 k = 0; jt_ticks() - t0 < n && k < 50000000ull; k++) __asm__ volatile ("pause"); }
 
+static void say_num(unsigned v) { ser_dec(v); }
 void smp_start(int efi, u64 rsdp) {
     u32 base = 0; u8 ids[MAX_CPUS];
-    int n = cpus(efi ? (const u8 *)rsdp : bios_rsdp(), &base, ids), cores = 1;
+    int n = cpus(efi ? (const u8 *)rsdp : bios_rsdp(), &base, ids);
     if (n < 2 || !base) { ser_puts("JT64 smp: 1 core\n"); return; }
     lapic = (volatile u32 *)(u64)base;
     if (!x2apic()) lapic[0xF0 / 4] |= 0x100;   /* in x2APIC mode main.c's apic_quiet turned it on */
     u32 me = apic_id();
+    ap_gates();
     u8 *t = (u8 *)(u64)TRAMP;
     for (char *p = smp_tramp_start; p < smp_tramp_end; p++) t[p - smp_tramp_start] = (u8)*p;
     *(u64 *)(t + (smp_tramp_cr3 - smp_tramp_start)) = (u64)pml4;
@@ -95,4 +129,5 @@ void smp_start(int efi, u64 rsdp) {
         k++;
     }
     ser_puts("JT64 smp: "); ser_dec((u64)cores); ser_puts(" cores\n");
+    ser_puts("JT64 "); smp_test(ser_puts, say_num);
 }

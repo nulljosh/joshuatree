@@ -23,8 +23,8 @@ boot.o: boot.S
 	$(CC) -target x86_64-unknown-none -c $< -o $@
 smp_tramp.o: smp_tramp.S
 	$(CC) -target x86_64-unknown-none -c $< -o $@
-smp.o: smp.c handoff.h
-	$(CC) $(CFLAGS) -c $< -o $@
+smp.o: smp.c handoff.h $(ROOT)/kernel/smpwork.h
+	$(CC) $(CFLAGS) $(SHARED) -c $< -o $@
 main.o: main.c desk.h handoff.h $(ROOT)/kernel/kheap.h
 	$(CC) $(CFLAGS) $(SHARED) -c $< -o $@
 desk.o: desk.c desk.h $(ROOT)/kernel/gui_paint.h $(ROOT)/kernel/dock_geom.h $(ROOT)/kernel/icon_art.h $(ROOT)/kernel/boot_mark.h
