@@ -20,12 +20,12 @@ once |8|Pi image size (13.27.3): kernel8.img stays under the 6225920
 
 The line has four parts, separated by bars:
 
-1. `once`: it runs one time. A check that fails has failed, with no second try to hide a real fault.
+1. `once`: it runs one time. There is no second try to hide a real fault.
 2. `8`: which group of checks, or **shard**, runs it.
 3. What it proves, in plain words.
 4. The command that runs it.
 
-The plain words matter most. When a check fails, its description is the first thing anyone reads.
+The plain words matter most: when a check fails, they are what people read first.
 
 ## The suite
 

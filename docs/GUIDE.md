@@ -1,6 +1,6 @@
 # Joshua Tree guide
 
-How to use it, put it on a Raspberry Pi 4, and build the hardware.
+How to use it and put it on a Raspberry Pi 4.<!-- book: skip --> Then build the hardware.<!-- book: go on -->
 
 <img src="brand/readme-desktop.png" width="100%" alt="The desktop on a Raspberry Pi, on its Dunes wallpaper">
 
@@ -11,6 +11,8 @@ How to use it, put it on a Raspberry Pi 4, and build the hardware.
 </p>
 
 ## Use it
+
+Everything works from the keyboard. These are the keys worth learning first.
 
 ### Keys
 
@@ -35,7 +37,9 @@ How to use it, put it on a Raspberry Pi 4, and build the hardware.
 
 Mac keyboards: Alt is Option, and End may need Fn+Right.
 
+<!-- book: skip -->
 Other make targets: `make run` boots the PC build, `make samantha` boots straight to Samantha, `make talk` adds a Sound Blaster wired to the Mac's microphone and speakers, and `make iso` builds the PC ISO.
+<!-- book: go on -->
 
 ### Desktop
 
@@ -181,7 +185,7 @@ If something fails:
 | What you see | What to check |
 |---|---|
 | Wi-Fi scans but never joins | The network name and password, then reflash the development card |
-| `claude: no network` | Console's Wi-Fi lines, and whether the router gave the Pi an address |
+| `/status` says `no network` | Console's Wi-Fi lines, and whether the router gave the Pi an address |
 | `samantha: HOST did not answer` | Wi-Fi and the Pi's clock, then the service. `said 401` means the token in `JT/SAMANTHA.TXT` is wrong |
 | A web page fails with a TLS error | The certificate, the name or the clock. Never turn certificate checks off |
 
@@ -189,7 +193,11 @@ If something fails:
 
 **Clock.** The Pi sets its clock from the Date header of a verified HTTPS reply from `www.google.com`. It refuses dates before the build and dates before a time it already accepted. There is no HTTP fallback. Before the first sync, the build date is still trusted, so this is a bootstrap, not a battery clock.
 
-**Software Update.** Type `update` in the Terminal. Update and Restart download the new kernel and its signature, and the Pi writes nothing unless the signature is one it trusts. The new kernel runs beside the old one as `KERNEL8.NEW`. If it runs for 20 seconds it becomes `KERNEL8.IMG`. If it does not, turn the Pi off and on to fall back. A development card flashed by `tools/flash-pi.sh` can hold private keys in its kernel, so `update` refuses to replace it. Flash it again instead. Each release's kernel is signed by GitHub's release job with CI's release key (`tools/release-sign.sh`), so a Pi updates with no step on the Mac. That key is trusted for the kernel only, never for an app. Setting it up is one time: run `tools/release-key.sh` on the Mac (it stores the key as the repo's `JT_RELEASE_KEY` secret and writes `arch/arm64/release_key.h`), commit the header, and sign that first release with `tools/update-sign.sh`, since Pis trust the new key only once they run a kernel built with it.
+**Software Update.** Type `update` in the Terminal. Update and Restart download the new kernel and its signature, and the Pi writes nothing unless the signature is one it trusts. The new kernel runs beside the old one as `KERNEL8.NEW`. If it runs for 20 seconds it becomes `KERNEL8.IMG`. If it does not, turn the Pi off and on to fall back. A development card flashed by `tools/flash-pi.sh` can hold private keys in its kernel, so `update` refuses to replace it. Flash it again instead. Each release's kernel is signed by GitHub's release job with CI's release key (`tools/release-sign.sh`), so a Pi updates with no step on the Mac. That key is trusted for the kernel only, never for an app.
+
+<!-- book: skip -->
+Setting it up is one time: run `tools/release-key.sh` on the Mac (it stores the key as the repo's `JT_RELEASE_KEY` secret and writes `arch/arm64/release_key.h`), commit the header, and sign that first release with `tools/update-sign.sh`, since Pis trust the new key only once they run a kernel built with it.
+<!-- book: go on -->
 
 ## The Mac relay (going away in 16)
 
@@ -487,21 +495,26 @@ A Logitech receiver is a plain USB mouse and keyboard. It needs no extra setup.
 
 The fan runs off the header: red to pin 4 (5 V), black to pin 6 (ground). Pin 6 is also the serial cable's ground, so share it or use pin 9.
 
+<!-- book: skip -->
 ### Software release history
 
 The release notes and `git log` hold the history. Each major version has one line in [ROADMAP.md](ROADMAP.md#shipped).
+<!-- book: go on -->
 
 </details>
 
 ## Nimbus
 
-Nimbus is the small square computer: a Pi 4 and the official 7 inch touch display in a printed shell. It is a concept with a full print pack.
+Nimbus is the small square computer: a Pi 4 and an 8 inch screen in a printed shell. It is a concept with a full print pack.
 
 ![Nimbus, front](hardware/nimbus-hero.jpg)
 
 ![Nimbus, rear](hardware/nimbus-rear.jpg)
 
-The print pack in `docs/hardware/nimbus/pack/` has the parts checked against a 256 mm bed, a 1:1 blueprint, a bill of materials and six assembly drawings. Everything is generated:
+The print pack in `docs/hardware/nimbus/pack/` has the parts checked against a 256 mm bed, a 1:1 blueprint, a bill of materials and six assembly drawings.
+
+<!-- book: skip -->
+Everything is generated:
 
 ```
 uv run --with build123d --with shapely python docs/hardware/nimbus_cad.py docs/hardware        # STL and STEP per part
@@ -512,6 +525,7 @@ uv run --with build123d --with shapely python docs/hardware/nimbus_blueprint.py 
 uv run --with build123d --with shapely --with trimesh python docs/hardware/nimbus_pack.py docs/hardware   # the print pack
 NIMBUS_WALL=wall-desktop NIMBUS_W=5120 NIMBUS_H=2880 CAM="-1210,-1880,1020" AIM="-10,0,110" SS=1 python3 docs/hardware/render_nimbus.py OUT   # a 5K desktop wallpaper
 ```
+<!-- book: go on -->
 
 ### Build a Nimbus, step by step
 
@@ -525,13 +539,13 @@ Plan an afternoon for the build and a day for the print. Stop at the first step 
 6. **First boot.** Plug in the supply. In under ten seconds the tree appears, then the desktop at the panel's own size (800x480, 1024x600, 1280x800 or 1080p all fill the screen). A USB keyboard and mouse work at once. Wi-Fi and Bluetooth are in Settings.
 7. **If the screen stays black.** Check the micro-HDMI is in the port next to the power (HDMI 0). If it is still black, the serial cable (see Wire the serial cable) shows where the boot stopped. Send that text.
 
+<!-- book: skip -->
 `tools/checks/guide-nimbus-check.py` keeps this chapter true to the repo.
+<!-- book: go on -->
 
 ### Shopping list
 
-Rough Canadian estimates, not quotes.
-
-For Nimbus, in buying order:
+For Nimbus, in buying order. The prices are rough Canadian estimates:
 
 | # | Item | About | Where |
 |---|---|---|---|
@@ -545,12 +559,13 @@ For Nimbus, in buying order:
 | 8 | A 3.5 mm panel-mount jack (optional, for sound) | about $5 | Lee's Electronics |
 | 9 | The print: three parts in cream PLA or PETG. Print the front shell alone first as a fit test | $40 to $80 | Canada Computers |
 
-All in, about $160 to $270.
+All in, about $160 to $270, plus the Pi, its power supply and a microSD card.
 
 Also worth having: a 3.3 V USB to serial cable, a second 32 GB microSD card (one for the last good build, one for experiments), a wired USB mouse, a real USB-C data cable, and an Ethernet cable.
 
 Books: *Operating Systems: Three Easy Pieces* (free online), *The Elements of Computing Systems* (Nand2Tetris), *Code* by Charles Petzold.
 
+<!-- book: skip -->
 ## Samantha box
 
 A 7 inch screen, a Raspberry Pi 4B, a round speaker and a mic hole in one printable box, about 171 x 124 x 34 mm. Samantha lives in it.
@@ -597,6 +612,7 @@ Power the Pi off before you wire it. Only the serial cable works today. The LED,
 ## The x86 box (later)
 
 The i386 kernel runs on QEMU's emulated devices today. A PC board is the later target. The plan is an ASRock J4125B-ITX with a Realtek NIC, Intel HDA audio and an AHCI disk. Each driver is a separate step in the roadmap, and the first gate is whether the board's BIOS can boot a multiboot kernel from GRUB.
+<!-- book: go on -->
 
 ---
 Nimbus and Joshua Tree are trademarks of Joshua Trommel. Designs licensed CC BY-NC-SA 4.0. Build one for yourself; please do not sell copies.
