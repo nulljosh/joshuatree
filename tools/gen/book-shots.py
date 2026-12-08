@@ -10,7 +10,7 @@ Then the pictures made from them: the cover, a wide plate for each chapter (land
 Usage: python3 tools/gen/book-shots.py OUTDIR            (both; needs clang, ld.lld, qemu-system-aarch64, qemu-system-x86_64, Pillow)
        python3 tools/gen/book-shots.py --plates OUTDIR   (only the second half, from shots already there)
 """
-import http.server, json, os, shutil, socket, subprocess, sys, tempfile, threading, time
+import http.server, json, os, shutil, socket, subprocess, sys, tempfile, threading, time, types
 from PIL import Image
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -28,7 +28,7 @@ class Reading(http.server.BaseHTTPRequestHandler):
         self.end_headers(); self.wfile.write(READING)
     def log_message(self, *a): pass
 
-def main(out):
+def main(out, film=None):   # film: tools/film/shoot.py's scenes, played on the same desktop instead of the book's
     os.makedirs(out, exist_ok=True)
     tmp = tempfile.mkdtemp(prefix="jt-book-shots-")
     log, sock, card = tmp + "/uart", tmp + "/qmp", tmp + "/card.img"
@@ -90,6 +90,7 @@ def main(out):
 
         n = len(uart()); click(558, 212)   # the boot Console's red dot at 1080p
         if not wait_for("console closed", 5, n): shot("stuck"); sys.exit("book-shots: the boot Console did not close")
+        if film: return film(types.SimpleNamespace(**locals()))
         shot("desktop")
         open_app("weather"); time.sleep(3); centre(); shot("weather"); close()
         keys("f2", wait=2)                       # some files for the Finder to show

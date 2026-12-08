@@ -206,6 +206,7 @@ Each layer only leans on the ones above it on this page, so it reads top to bott
 | `tools/gen/breadboard.py` | Blender script that renders the breadboard prototype picture in `docs/hardware/`; the wiring it shows is written in `docs/GUIDE.md` (Breadboard prototype). |
 | `docs/hardware/nimbus_cad.py` | Nimbus, a small square computer for a Pi 4 and the 7 inch touch display. build123d lofts the front outline from the icon squircle. |
 | `docs/hardware/render_nimbus.py` | Nimbus product renders from the real CAD: builds the parts, then headless Cycles with one overhead soft key on a cream sweep, the. |
+| `docs/hardware/nimbus_screen.py` | Puts a current desktop shot on the Nimbus photo's screen without Blender: fits the old picture to find the angle and the light, then draws the new one the same way. Updates the photo, its copies on the landing and in the book, and the book's blue-dot plate. |
 | `docs/hardware/nimbus_desktop.py` | The picture on Nimbus's screen: a saved 1920 x 1080 desktop screendump of the Pi build with Weather, Calendar and Notes composed. |
 | `docs/hardware/nimbus_blueprint.py` | The Nimbus print blueprint: projects the tessellated parts into front, side, rear, top, underside and exploded views with the overall sizes, M3. |
 | `docs/hardware/nimbus_box.py` | The Nimbus retail box render: a plain white two-piece box with the tree mark and the name on the lid, same light and sweep as the product views, to `nimbus-box.jpg`. |
