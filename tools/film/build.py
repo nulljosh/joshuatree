@@ -36,7 +36,7 @@ SHOTS = [
     (6, CRAYON, (1278, 500, 339), (1180, 560, 1380), 1, None),                                         # the sun, as big as the last coin, then the desert
     (3, BOOT, (190, 950, 330), (165, 960, 300), 1.3, None),                                            # the Pi
     (6, BOOT, (450, 650, 890), (450, 640, 820), 1.15, ("low", "October 6", "FIRST BOOT, RASPBERRY PI 4")),
-    (2, CRAYON, (760, 720, 620), (800, 720, 600), .9, ("mid", "No Linux.")),
+    (2, CRAYON, (800, 625, 620), (830, 625, 600), .8, ("mid", "No Linux.")),
     (2, DUNES, (1100, 700, 1500), (1200, 720, 1450), 1, ("mid", "No libc.")),
     (2, PARK, (1250, 330, 800), (1250, 360, 840), 1, ("mid", "All from scratch.")),
     (6, USB, (690, 450, 500), (717, 690, 340), 1, None),                                               # the boot log, down to Steve Jobs
