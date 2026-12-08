@@ -623,8 +623,9 @@ None of this is kernel code. It builds and runs on the Mac.
 | `landing/ad/icons/*.png` | The 26 app icons as the OS draws them: 23 rendered from `art/icons/*.svg`, plus Portfolio, Activity and Clock cropped. |
 | `tools/ad-desktop-capture.py` | Headless QEMU run that drives the real kernel over QMP (Apps grid scroll, snap Samantha and Notes, send a line) and. |
 | `tools/ad-audio.py` | Narration and sound for the ad: Samantha's ElevenLabs voice per line, the `docs/hardware/ad/music2.py` bed cut to 30 s. |
-| `landing/joshua-tree-ad.mp4` | The film on the landing (15.1.1): 15 s, 1920x1080 h264, full screen, no dome. The Dunes desktop with "A computer, from scratch.", seven app clips at their busiest on that desktop, cut on the music's beat, then the glyph and "Joshua Tree 16". Built by `tools/film/build.py`. |
-| `tools/film/build.py` | Builds the landing film from the real tiles: the desktop still, the app clips (each at its busiest stretch, rising in like a window), the title cards, cuts on music.m4a's 0.672 s beat grid, audio -4 dB with the top end eased; stamps `landing/film-major.txt`. |
+| `landing/joshua-tree-ad.mp4` | The film on the landing (16.0.0): 18 s, 1920x1080 h264, the Pi's own desktop. "A computer, from scratch.", then the apps grid, Notes, Weather, Samantha answering and opening Calendar, and Depths, one gliding camera with each change on the music's beat, then the tree and "Joshua Tree 16". Built by `tools/film/build.py`. |
+| `tools/film/shoot.py`, `tools/film/clips/` | Films the scenes on the Pi's desktop at 1920x1080 (needs QEMU), on the boot `tools/gen/book-shots.py` uses: typing and the pointer one frame a step, games as they run. |
+| `tools/film/build.py` | Cuts the landing film from those clips: the camera, the title cards, changes on music.m4a's 0.672 s beat grid, audio -4 dB with the top end eased; stamps `landing/film-major.txt`. |
 | `landing/joshua-tree-ad-poster.jpg` | The film's poster: the end card, the mark and Joshua Tree on the desert horizon. |
 
 ### Where to go next
