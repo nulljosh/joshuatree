@@ -142,6 +142,15 @@ void app_push(unsigned kind, int a, int b) {   /* one event for the app; a full 
     app_q[app_qt % APP_EVQ].kind = kind; app_q[app_qt % APP_EVQ].a = a; app_q[app_qt % APP_EVQ].b = b;
     app_qt++; app_kick = 1;   /* it runs on this pass, not 10 ms from now */
 }
+void app_reload(const char *name) {   /* 16.2.0: a file this open app shows changed under it (Samantha kept a note): JT_EV_RELOAD, and it reads again */
+    for (unsigned k = 0; k < APP_SLOTS; k++) {
+        const struct user_app *c = apps[k].cur; unsigned i = 0;
+        if (!c) continue;
+        while (name[i] && name[i] == c->name[i]) i++;
+        if (name[i] || c->name[i]) continue;
+        struct app *was = ap; ap = &apps[k]; app_push(6, 0, 0); ap = was;
+    }
+}
 static void st32(unsigned long a, unsigned v) { for (int i = 0; i < 4; i++) ((unsigned char *)a)[i] = (unsigned char)(v >> (8 * i)); }   /* any alignment: the pointer is the program's */
 /* JT_SYS_WINDOW_OPEN: only for an app the scheduler runs (the boot self-test gets -ENODEV, as i386 answers a program run
    from the text shell). The first call maps the buffer, zeroed, EL0 read-write and never executable, and puts the window up
@@ -221,7 +230,7 @@ long app_window_poll(unsigned long ev, unsigned long flags) {
     if (app_qh == app_qt) return -11;
     unsigned i = app_qh++ % APP_EVQ;
     st32(ev, app_q[i].kind); st32(ev + 4, (unsigned)app_q[i].a); st32(ev + 8, (unsigned)app_q[i].b);
-    if (app_q[i].kind == 5) return 1;   /* a drag is many events a second: not logged */
+    if (app_q[i].kind == 5 || app_q[i].kind == 6) return 1;   /* a drag is many events a second: not logged */
     con_quiet = 1; uart_puts("M3c event "); uart_puts(app_q[i].kind == 1 ? "key " : app_q[i].kind == 4 ? "resize " : "click "); uart_dec((unsigned)app_q[i].a);
     if (app_q[i].kind != 1) { int y = app_q[i].b; uart_putc(','); if (y < 0) { uart_putc('-'); y = -y; } uart_dec((unsigned)y); }   /* a close click is above the content */
     uart_puts(" to "); uart_puts(app_cur->name); uart_putc('\n');

@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
-"""Samantha's apps built on the Pi (6.94.0): with plankc and its runtime on the card, [[app NAME]] needs no Mac.
+"""Samantha's apps built on the Pi (6.94.0), by the plankc the image carries (16.2.0, make PLANKC_APP=, as release.yml builds it).
 
-A stand-in for Turing (turing_stub.py) answers /api/chat from a script, and the card carries
-JT/APPS/PLANKC.APP (tools/plankapp.sh --plankc) and JT/PLANKC/RT.PK. Anything else asked of it answers 500 and counts.
+A stand-in for Turing (turing_stub.py) answers /api/chat from a script. The card has no plankc and no runtime, as a card that
+only ever ran `update`. Anything else asked of the stand-in answers 500 and counts.
   1. "sam make me an app called sun": her first answer has a mistake. The Pi writes JT/SUN.PK, runs plankc on it, which
      fails and leaves its reason in JT/APPS/SUN.ERR; those words go back to her as the next turn. Her fixed answer builds
      on the Pi ("app: built sun on the Pi, opened it") and the app runs to its line.
   2. Nothing was asked to build off the Pi.
   3. "sam hello there" with an answer that still says [[app moon]]: refused, she was not asked for an app.
-After QEMU stops the card holds JT/SUN.PK and JT/APPS/SUN.APP.
+  4. Her program is not printed, only what she says, and a bare "Done." after the work is not printed either.
+  5. "sam take a note Buy milk" and "sam remind me to call Sam" are kept with no service: after QEMU stops the card holds
+     NOTES/NOTES/N0000001.TXT and the line in REMINDER.TXT, above the done one that was there. "sam open sun" opens her app again.
+After QEMU stops the card holds JT/SUN.PK, JT/APPS/SUN.APP and the runtime the image put there.
 Discriminating: drop app_build_here's call and nothing builds sun, so it never opens.
 Skips (exit 0) without clang's aarch64 target, ld.lld, qemu-system-aarch64, mtools, uv or Plank (PLANK=, as plankapp.sh).
 """
@@ -55,16 +58,15 @@ q = None
 try:
     env = dict({k: v for k, v in os.environ.items() if not k.startswith("SAM_HOSTED")},
                SAM_HOSTED_HOST="10.0.2.2", SAM_HOSTED_PORT=str(hport))
-    r = subprocess.run(["make", "-C", str(arch), "TLS_TA=" + ca], env=env, capture_output=True, text=True, timeout=600)
+    r = subprocess.run([str(root / "tools/plankapp.sh"), "--plankc", str(root / "user/plankc/plankc.pk"), str(tmp / "PLANKC.APP")], capture_output=True, text=True, timeout=900)
+    if r.returncode: print((r.stdout + r.stderr)[-1500:]); print("FAIL: plankc does not build into PLANKC.APP"); sys.exit(1)
+    r = subprocess.run(["make", "-C", str(arch), "TLS_TA=" + ca, "PLANKC_APP=" + str(tmp / "PLANKC.APP")], env=env, capture_output=True, text=True, timeout=600)
     if r.returncode: print(r.stderr[-1500:]); print("FAIL: arch/arm64 does not build"); sys.exit(1)
     card = str(tmp / "card.img"); build_card(card, False)
     MT = dict(os.environ, MTOOLS_SKIP_CHECK="1")
     def mt(*a): return subprocess.run([a[0], "-i", f"{card}@@{PART * 512}", *map(str, a[1:])], capture_output=True, env=MT)
-    r = subprocess.run([str(root / "tools/plankapp.sh"), "--plankc", str(root / "user/plankc/plankc.pk"), str(tmp / "PLANKC.APP")], capture_output=True, text=True, timeout=900)
-    if r.returncode: print((r.stdout + r.stderr)[-1500:]); print("FAIL: plankc does not build into PLANKC.APP"); sys.exit(1)
-    mt("mmd", "::JT"); mt("mmd", "::JT/APPS"); mt("mmd", "::JT/PLANKC")
-    mt("mcopy", "-o", tmp / "PLANKC.APP", "::JT/APPS/PLANKC.APP")
-    mt("mcopy", "-o", root / "user/plankc/rt.pk", "::JT/PLANKC/RT.PK")
+    (tmp / "REMINDER.TXT").write_text("0 pay rent\n1 buy eggs\n")
+    mt("mmd", "::JT"); mt("mcopy", "-o", tmp / "REMINDER.TXT", "::JT/REMINDER.TXT")
     log, sock = tmp / "uart", tmp / "qmp"
     q = subprocess.Popen(["qemu-system-aarch64", "-machine", "virt", "-cpu", "cortex-a72", "-m", "256", "-global", "virtio-mmio.force-legacy=false",
                           "-netdev", "user,id=n", "-device", "virtio-net-device,netdev=n", "-device", "ramfb", "-device", "virtio-keyboard-device",
@@ -90,7 +92,7 @@ try:
     command("qmp_capabilities")
     def key(*k): command("send-key", keys=[{"type": "qcode", "data": x} for x in k]); time.sleep(0.12)
     def ask(text):
-        for ch in text: key("spc" if ch == " " else ch)
+        for ch in text: key(*(["shift", ch.lower()] if ch.isupper() else ["spc" if ch == " " else ch]))
         key("ret")
     check("DHCP leased an address", wait_for("net dhcp 10.0.2.15", 30), uart()[-300:])
     key("f2")
@@ -99,21 +101,29 @@ try:
 
     script[:] = ["Here is your app.\n```plank\n" + BROKEN + "```\n[[app sun]]",
                  "Fixed it.\n```plank\n" + GOOD + "```\n[[app sun]]",
-                 "It is open. DONEWORD"]
+                 "Done."]
     n = len(uart()); ask("sam make me an app called sun")
-    wait_for("DONEWORD", 600, n); time.sleep(1.5)
+    wait_for("sam: Fixed it.", 600, n); wait_for("agent: step 3", 300, n); time.sleep(3)
     out = uart()[n:]
     check("her first program was built on the Pi and did not build", "app: building sun on the Pi" in out and "app: it did not build on the Pi" in out, out[-800:])
     check("plankc's words went back to her as the next turn", len(calls) >= 2 and "nope" in calls[1]["prompt"] and "app:" in calls[1]["prompt"], [c["prompt"][:300] for c in calls[1:2]])
     check("her fixed program built on the Pi and opened", "app: built sun on the Pi, opened it" in out, out[-800:])
     check("the app plankc built on the Pi ran", "sun: made by samantha" in out and "M3c app sun exit 0" in out, out[-800:])
     check("her third turn heard it was built and opened", len(calls) == 3 and "built and opened" in calls[2]["prompt"], [c["prompt"][:200] for c in calls[2:]])
+    check("her program is not printed, her words are, and no bare Done.", "print(nope)" not in out and "```" not in out and "sam: Here is your app." in out and "sam: Done." not in out, out[-800:])
     check("nothing off the Pi was asked to build", builds == [], builds)
     del calls[:]; script[:] = ["Sure.\n```plank\n" + GOOD + "```\n[[app moon]]", "OK. SECONDWORD"]
     n = len(uart()); ask("sam hello there"); wait_for("SECONDWORD", 120, n); time.sleep(1); out = uart()[n:]
     check("an app nobody asked for is refused and nothing is built", "app: you did not ask for an app, not built" in out and "app: building" not in out, out[-500:])
+    del calls[:]
+    for q_, want in (("sam take a note Buy milk", "sam: It's in Notes."), ("sam remind me to call Sam", "sam: It's in Reminders."), ("sam could you open sun please", "sam: OK.")):
+        n = len(uart()); ask(q_); check(q_ + ": " + want, wait_for(want, 30, n), uart()[n:][-300:])
+    check("her app opened again and the service heard none of the three", wait_for("M3c app sun exit 0", 30, n) and calls == [], calls)
     check("no kernel crash", "KERNEL CRASH" not in uart(), uart()[-600:])
     q.kill(); q.wait(); q = None
+    check("the note is a note", mt("mtype", "::JT/NOTES/NOTES/N0000001.TXT").stdout.strip() == b"Buy milk", mt("mtype", "::JT/NOTES/NOTES/N0000001.TXT").stdout)
+    check("the reminder sits above the done one", mt("mtype", "::JT/REMINDER.TXT").stdout.replace(b"\r", b"") == b"0 pay rent\n0 call Sam\n1 buy eggs\n", mt("mtype", "::JT/REMINDER.TXT").stdout)
+    check("the image put its runtime on the card", mt("mtype", "::JT/PLANKC/RT.PK").stdout.replace(b"\r", b"") == (root / "user/plankc/rt.pk").read_bytes().replace(b"\r", b""))
     check("the card holds her code, JT/SUN.PK, and JT/APPS/SUN.APP", mt("mtype", "::JT/SUN.PK").returncode == 0 and mt("mtype", "::JT/APPS/SUN.APP").returncode == 0)
 finally:
     if q: q.kill(); q.wait()

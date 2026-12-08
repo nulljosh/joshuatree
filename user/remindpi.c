@@ -298,6 +298,7 @@ void _start(int argc, char **argv) {
             } else if (ev.b >= field_y()) sel = -1;
             draw(); flags = JT_POLL_PRESENT; continue;
         }
+        if (ev.kind == JT_EV_RELOAD) { load(); sel = -1; top = 0; say("reminders: loaded ", (unsigned)count); draw(); flags = JT_POLL_PRESENT; continue; }   /* 16.2.0: Samantha added one */
         if (ev.kind != JT_EV_KEY) { flags = JT_POLL_PRESENT; continue; }
         int k = ev.a;
         if (k == '`') { jt_write(1, "reminders: crashing on purpose\n", 31); *(volatile int *)0 = 1; }

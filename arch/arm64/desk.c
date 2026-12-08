@@ -1037,6 +1037,7 @@ static int app_open_name_go(const char *name) {
         for (; w[i] && name[i] && (name[i] | 32) == (w[i] | 32); i++) ;
         if (!w[i] && !name[i] && lp_on_arm(s)) { dock_activate(s); return 1; }
     }
-    return 0;
+    int app_dock_card(const char *card);
+    return app_dock_card(name);   /* 16.2.0: "open dice", an app on the card: one Samantha built, or one from the store */
 }
 

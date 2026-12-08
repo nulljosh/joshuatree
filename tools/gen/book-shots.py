@@ -14,7 +14,7 @@ import http.server, json, os, shutil, socket, subprocess, sys, tempfile, threadi
 from PIL import Image
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
-sys.path.insert(0, os.path.join(ROOT, "tools", "checks"))
+sys.path[:0] = [os.path.join(ROOT, "tools", d) for d in ("checks", "gen")]   # gen: bookink, when tools/film loads this file
 from sdcard import build_card
 from bookink import ink
 

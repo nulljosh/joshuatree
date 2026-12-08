@@ -70,7 +70,8 @@ static void path_leave(void) { fat_cwd_set(saved_cwd); }
    remove; 0: a folder to list), starting from JT/ (made first when `make`), or from the signed-in person's JT/HOME/<name>/
    (`home`, made too) when there are accounts. *leaf is what is left. On an error nothing has
    moved. */
-static const char *cur_home(char *buf) { return home_mine(buf) ? buf : 0; }   /* 4.11.0: the signed-in person's folder name, 0 with no accounts */
+unsigned ufile_shared;   /* 16.2.0: the app (slot + 1) whose root is JT/ itself whoever is signed in: plankc, while it builds Samantha's app (main.c userrun_wait) */
+static const char *cur_home(char *buf) { return !(ufile_shared && ufile_shared == ufile_owner) && home_mine(buf) ? buf : 0; }   /* 4.11.0: the signed-in person's folder name, 0 with no accounts */
 static long path_enter(char *path, int keep, char **leaf, int make, const char *home) {
     char *comp[PATH_DEPTH + 1];
     int n = 0;
@@ -461,6 +462,77 @@ void ufile_mkdirs(const char *path) {
         fat_mkdir(leaf);   /* fails harmlessly when it is there */
         path_leave();
     }
+}
+/* 16.2.0: "take a note" and "remind me to" (ask.c). Both land where the app looks, in the app root (JT/, or JT/HOME/<name>/ with
+   accounts). A note is the first free NOTES/NOTES/Nnnnnnnn.TXT, its first line the title. A reminder joins REMINDER.TXT above the
+   done ones, in user/remindpi.c's format. 1 when written; remind_add says 2 when the list is full. */
+#define REMIND_N 24      /* user/remindpi.c MAXR and TEXT_N - 1 */
+#define REMIND_LEN 47
+void app_reload(const char *name);   /* appwin.c */
+int note_add(const char *t, unsigned n) {
+    char p[32] = "NOTES/NOTES/N0000000.TXT", walk[32], *leaf, c, hb[HOME_DIR_MAX + 1];
+    if (!n || !sd_ready()) return 0;
+    ufile_mkdirs("NOTES/NOTES");
+    const char *home = cur_home(hb);
+    for (int i = 0; i < 32; i++) walk[i] = p[i];
+    if (path_enter(walk, 1, &leaf, 1, home)) return 0;
+    int ok = 0;
+    for (unsigned k = 1; k < 10000; k++) {
+        for (int i = 7, v = (int)k; i >= 1; i--, v /= 10) leaf[i] = (char)('0' + v % 10);
+        if (fat_read_at(leaf, 0, &c, 1) >= 0) continue;   /* taken */
+        ok = fat_replace_file(leaf, t, n);
+        break;
+    }
+    path_leave();
+    if (ok) app_reload("notes");
+    return ok;
+}
+int remind_add(const char *t, unsigned n) {
+    static char in[REMIND_N * (REMIND_LEN + 4) + 1], out[sizeof in + REMIND_LEN + 4];
+    char walk[16] = "REMINDER.TXT", *leaf, hb[HOME_DIR_MAX + 1];
+    if (!n) return 0;
+    if (n > REMIND_LEN) n = REMIND_LEN;
+    if (path_enter(walk, 1, &leaf, 1, cur_home(hb))) return 0;
+    int got = fat_read_file(leaf, in, sizeof in - 1), full = 0, ok = 0;
+    unsigned o = 0, items = 0, put = 0;
+    if (got < 0) got = 0;
+    if (got < (int)sizeof in - 1) {   /* a longer file is not one this can rewrite whole: left alone */
+        for (int i = 0; i <= got; ) {
+            int e = i; while (e < got && in[e] != '\n') e++;
+            int item = e - i >= 3 && (in[i] == '0' || in[i] == '1');
+            if (!put && (i >= got || (item && in[i] == '1'))) { out[o++] = '0'; out[o++] = ' '; for (unsigned k = 0; k < n; k++) out[o++] = t[k]; out[o++] = '\n'; put = 1; }
+            if (item) { items++; while (i < e) out[o++] = in[i++]; out[o++] = '\n'; }
+            i = e + 1;
+        }
+        if (!put) { out[o++] = '0'; out[o++] = ' '; for (unsigned k = 0; k < n; k++) out[o++] = t[k]; out[o++] = '\n'; }
+        full = items >= REMIND_N;
+        if (!full) ok = fat_replace_file(leaf, out, o);
+    }
+    path_leave();
+    if (ok) app_reload("reminders");
+    return full ? 2 : ok;
+}
+/* 16.2.0: the release image carries plankc (userapps.S) and its runtime. The runtime goes where plankc reads it, PLANKC/RT.PK in
+   the app root, when the one there is missing or another version's. Nothing in a build without PLANKC_APP=. */
+extern const char plankc_rt[]; extern const unsigned long plankc_rt_len;
+int plankc_inside(void) { return plankc_rt_len != 0; }
+void plankc_runtime(int shared) {   /* shared: JT/ itself, for Samantha's build; else the signed-in person's root, for `userrun plankc` */
+    unsigned n = (unsigned)plankc_rt_len, same = 0;
+    char hb[HOME_DIR_MAX + 1];
+    static char part[512];
+    const char *home = shared ? 0 : cur_home(hb);
+    if (!n || !sd_ready()) return;
+    saved_cwd = fat_cwd_get();
+    fat_cwd_set(0);
+    if (sd_enter_jt(1) && (!home || home_in(home, 1)) && (fat_chdir("PLANKC") || (fat_mkdir("PLANKC") && fat_chdir("PLANKC")))) {
+        for (int k; same <= n && (k = fat_read_at("RT.PK", same, part, sizeof part)) > 0; same += (unsigned)k) {
+            int i = 0;
+            while (i < k && same + (unsigned)i < n && part[i] == plankc_rt[same + (unsigned)i]) i++;
+            if (i < k) { same = 0; break; }   /* another version's */
+        }
+        if (same != n) fat_replace_file("RT.PK", plankc_rt, n);
+    }
+    path_leave();
 }
 /* 13.14.0: a scan lands where Photos looks, PHOTOS/ in the app root (JT/, or JT/HOME/<name>/ with accounts), as the first
    free SCANnnnn.JPG; name gets it. 1 when written. */

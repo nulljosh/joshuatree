@@ -474,6 +474,8 @@ static void ed_key(int k) {
 static void new_note(void) {
     if (nno >= MAX_NOTES) { note = "This folder is full."; return; }
     char f[13], p[40];
+    load_notes();   /* 16.2.0: Samantha may have kept a note since; its name must not be taken again */
+    if (nno >= MAX_NOTES) { note = "This folder is full."; return; }
     next_filename(f);
     note_path(p, f);
     if (!flat) { char d[24]; jt_mkdir("NOTES"); folder_path(d); jt_mkdir(d); } /* harmless when they exist */
@@ -618,6 +620,10 @@ void _start(int argc, char **argv) {
             continue;
         }
         if (r != 1) break;
+        if (ev.kind == JT_EV_RELOAD) {   /* 16.2.0: Samantha kept a note; an open editor reads the list when it closes */
+            if (!editing) { load_notes(); if (nsel >= nno) nsel = nno ? nno - 1 : 0; say("notes: reloaded=", nno); draw(); flags = JT_POLL_PRESENT; }
+            continue;
+        }
         if (editing) {
             int key = ev.a;
             if (phone && ev.kind == JT_EV_CLICK) { key = jt_osk_hit(&win, ev.a, ev.b); if (!key) { flags = JT_POLL_PRESENT; continue; } if (key > 32 && key < 127) { char m[20] = "notes: osk key X\n"; m[15] = (char)key; jt_write(1, m, 17); } }
