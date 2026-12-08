@@ -1,18 +1,18 @@
 # 4. Apps
 
-An app on Joshua Tree is a small program that runs in user mode, ring 3, with its own window. If it crashes, the kernel ends that app and the desktop keeps going.
+An app on Joshua Tree is a small program with its own window. It runs in **user mode**, also called **ring 3**: a fenced-off area where a program can only do what the kernel allows. If an app crashes, the kernel closes that app and the desktop carries on.
 
 ## Where they live
 
-Each app is one C file under `user/`: Notes, Calculator, Mines, Hamurabi and the rest. They link against `user/libjt`, a tiny library that draws, reads keys and talks to the kernel through system calls. There is no libc here either.
+Each app is one C file in the `user/` folder: Notes, Calculator, Mines, Hamurabi and the rest. They all use `user/libjt`, a tiny **library** (a shared set of ready-made functions) that draws, reads keys and talks to the kernel. There is no libc here either.
 
 ![Apps run in ring 3 and reach the hardware only through the kernel.](art/layers.svg)
 
 ## System calls
 
-An app cannot touch the screen, the card or the network directly. It asks the kernel with a system call: draw this rectangle, read this file, what key was pressed. The kernel checks the request, does the work and hands back the answer. That boundary is why one app crashing never takes the others with it.
+An app can't touch the screen, the card or the network itself. It has to ask the kernel, with a **system call**: "draw this rectangle", "read this file", "which key was pressed?" The kernel checks the request, does the work and hands back the answer. Think of a bank counter: you never walk into the vault, you ask the teller. That wall between apps and hardware is why one app crashing never takes the others down with it.
 
-The smallest real app in the repository is `user/hello.c`. It exists to prove the system call interface, and it is worth reading whole. Here is its start:
+The smallest real app in the project is `user/hello.c`. It exists to prove that system calls work, and it's worth reading all of it. Here is how it begins:
 
 **Listing 4-1:** An app with no libc and no crt0, from `user/hello.c` (abridged)
 
@@ -35,22 +35,27 @@ void _start(void) {
     ...
 ```
 
-There is no `main`. The kernel jumps to the load address itself, so `_start` must be the first thing in the binary, which is what the `section(".text.start")` attribute arranges. It can never `return`, because nothing called it; it ends with `jt_exit`. Every `jt_` function is one system call, one of eight numbers written down in `docs/ARCHITECTURE.md`. If any of those numbers changed, this program would break, and that is exactly what a major version is meant to protect you from.
+Most C programs start at a function called `main`. This one has none. The kernel jumps straight to the start of the program, so `_start` must be the very first thing in the file the compiler produces. The `section(".text.start")` line makes sure it is.
+
+`_start` can never `return`, because nothing called it, so there is nowhere to return to. It finishes with `jt_exit` instead. Each `jt_` function is one system call, and each system call has a number. This program uses the first eight, written down in `docs/ARCHITECTURE.md`. If one of those numbers changed, every app would break. Protecting you from that kind of change is exactly what a major version number is for.
 
 ## Building one
 
-The Makefile compiles each app, compresses it and embeds it in the kernel, so a fresh card already has every app. Apps you add later come as signed bundles from the store.
+The Makefile compiles each app, squeezes it and packs it inside the kernel, so a fresh card already has every app on it. Apps you add later come from the store as **signed** bundles.
 
 ## Signed apps
 
-A store app comes with a signature, an ECDSA P-256 signature over the app's name and its bytes. `arch/arm64/appsig.c` checks it with BearSSL before a single byte is written to the card. An app signed as one name will not verify under another.
+A store app arrives with a **digital signature**: a number that only the holder of a secret key can make, but that anyone with the matching public key can check. Joshua Tree uses a kind called ECDSA P-256. Before a single byte is written to the card, `arch/arm64/appsig.c` checks the signature with BearSSL, a small security library. An app signed under one name won't pass under another.
 
-**Listing 4-2:** Checking an app's signature, from `arch/arm64/appsig.c`
+**Listing 4-2:** Checking a signature, from `arch/arm64/appsig.c`
 
 ```c
-int appsig_ok(const char *name, unsigned n, const void *img, unsigned long len,
-              const unsigned char *sig, unsigned siglen) {
-    if (!n || n > 8 || siglen < APPSIG_MIN || siglen > APPSIG_MAX) return 0;
+static int signed_by(const unsigned char *key,
+                     const char *name, unsigned n,
+                     const void *img, unsigned long len,
+                     const unsigned char *sig, unsigned siglen) {
+    if (!n || n > 8 || siglen < APPSIG_MIN || siglen > APPSIG_MAX
+        || key[0] != 0x04) return 0;
     br_sha256_context h;
     unsigned char d[32];
     br_sha256_init(&h);
@@ -59,17 +64,20 @@ int appsig_ok(const char *name, unsigned n, const void *img, unsigned long len,
     br_sha256_update(&h, "", 1);
     br_sha256_update(&h, img, len);
     br_sha256_out(&h, d);
-    br_ec_public_key pk = { BR_EC_secp256r1,
-                            (unsigned char *)app_key, sizeof app_key };
+    br_ec_public_key pk = { BR_EC_secp256r1, (unsigned char *)key, 65 };
     return br_ecdsa_i31_vrfy_asn1(&br_ec_all_m31, d, sizeof d,
                                   &pk, sig, siglen) == 1;
 }
 ```
 
-The hash covers more than the app. It starts with `JTAPP1` and a zero byte, so the key's signatures mean something only to this check. Then comes the app's name, so a signed `SUN.APP` renamed to something else no longer verifies. Only then come the app's bytes. BearSSL does the elliptic-curve arithmetic; this function decides what is being signed.
+The first line throws out anything the wrong size: no name, a name longer than eight letters, or a signature too short or too long. It also refuses a key that isn't written the usual way, which always starts with the byte 4.
 
-> **Try it yourself** Open Hamurabi and rule your city for a few years. Then look at `user/hamurabi.c`: the whole game, its window and its rules, in one file you can read in an evening.
+Next comes a **hash**. SHA-256 boils any amount of data down to a 32-byte fingerprint. Change one byte of the input and the fingerprint changes completely. This fingerprint covers more than the app. It starts with the word `JTAPP1` and a zero byte, so a signature made for apps can't be reused anywhere else. Then comes the app's name, so a signed `SUN.APP` renamed to something else no longer passes. Only then come the app's own bytes.
+
+The last line asks BearSSL whether the signature matches that fingerprint and the public key it was given. For an app, `appsig_ok` always passes the app key built into the system. BearSSL does the heavy maths. This function decides exactly what is being signed.
+
+> **Try it yourself** Open Hamurabi and rule your city for a few years. Then open `user/hamurabi.c`: the whole game, its window and its rules, in one file you can read in an evening.
 
 ## Summary
 
-Apps are ordinary C programs held at arm's length by the kernel. Next, where they keep their files.
+Apps are ordinary C programs that the kernel keeps at arm's length. Next, where they keep their files.

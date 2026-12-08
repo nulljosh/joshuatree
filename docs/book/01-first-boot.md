@@ -1,43 +1,49 @@
 # 1. Your first boot
 
-In this chapter you build the kernel and boot it, first in QEMU and then on a real Raspberry Pi 4.
+In this chapter you build Joshua Tree and start it twice: first on a pretend computer inside your Mac, then on a real Raspberry Pi 4.
 
 ## Building it
 
-From the top of the repository:
+In Terminal, inside the `joshuatree` folder, type:
 
 ```shell
 make
 ```
 
-`make` compiles every file under `kernel/`, `drivers/` and `lib/` with clang for a bare i386 machine and links them into one file, `kernel.elf`. Nothing in it calls an operating system, because there is none: the kernel is the first code that runs after the firmware.
+`make` is a tool that follows a recipe. Joshua Tree's recipe, the `Makefile`, tells it to compile every file under `kernel/`, `drivers/` and `lib/` for an i386 processor (the 32-bit Intel family) and join them into one file called `kernel.elf`.
+
+The **kernel** is the heart of an operating system. It is the first program to run after the computer's built-in startup code, the **firmware**, has finished. That means the kernel has no one to ask for help. There is no operating system underneath it to open files or draw text. The kernel has to do all of that itself.
 
 ## Booting it
+
+**Booting** means starting a computer and its operating system. Type:
 
 ```shell
 make run
 ```
 
-QEMU starts a virtual PC, loads `kernel.elf` and jumps to it. A few seconds later you see the desktop: a menu bar, the dock and the flat blue wallpaper the PC starts on.
+QEMU starts a pretend PC, loads `kernel.elf` and jumps to its first instruction. A few seconds later you see the desktop: a menu bar along the top, the dock along the bottom, and the plain blue wallpaper the PC version starts with.
 
-> **Note** `./check.sh` boots the same kernel without a window and proves it reached the desktop. Every change to this repository is checked that way, and by about four hundred other checks, before it can merge.
+> **Note** `./check.sh` boots the same kernel without opening a window and checks that it reached the desktop. Every change to Joshua Tree has to pass that check, and about four hundred others, before it is allowed in.
 
 ## On a Raspberry Pi
 
-The Pi build lives in `arch/arm64/`. Put a micro SD card in your Mac and run:
+The Pi version lives in its own folder, `arch/arm64/`. Put a micro SD card in your Mac and type:
 
 ```shell
 tools/flash-pi.sh
 ```
 
-It builds `kernel8.img`, writes it and the Pi's firmware to the card, and keeps whatever was there as a backup. Put the card in the Pi, connect a screen, a keyboard and a mouse, and turn it on. The Pi boots on its own painting, Joshua Tree at dusk.
+This builds `kernel8.img`, the Pi's version of the kernel, and copies it to the card along with the Pi's own startup files. Anything already on the card is saved as a backup first. Put the card in the Pi, plug in a screen, a keyboard and a mouse, and switch it on. The Pi starts on a wallpaper called Dunes: glass hills at sunset, with one tiny Joshua tree on the far ridge. The first time, it says hello and helps you make your account.
 
-> **Try it yourself** Open the Terminal from the dock and type `mem`, then `cores`. The first shows how much memory the kernel has handed out; the second lists the Pi's four cores. Both answers come from code you just built.
+> **Try it yourself** Open Terminal from the dock and type `mem`, then `cores`. `mem` shows how much memory the kernel has handed out so far. `cores` lists the Pi's four **cores**, the parts of its processor that can each run a program at the same time. Both answers come from code you just built.
 
 ## What just happened
 
-Two builds came out of one repository. The PC kernel is 32-bit x86 and boots under QEMU or from a USB stick. The Pi kernel is 64-bit ARM and boots from the card. They share drivers, fonts and the look, and each has its own way of starting, which is the next chapter.
+One project made two different systems. The PC kernel is written for **32-bit x86**, the kind of processor in older PCs, and runs in QEMU or from a USB stick. The Pi kernel is written for **64-bit ARM**, the kind of processor in phones and in the Pi, and runs from the card.
+
+Because the processors are different, the two kernels start up in different ways. But they share a lot: the **drivers** (code that talks to one piece of hardware, like the disk or the keyboard), the fonts and the look. How each one starts is the next chapter.
 
 ## Summary
 
-You built a kernel with one command and booted it twice, once in a virtual PC and once on real hardware. The next chapter follows it through its first second: from the firmware's jump to the first pixel.
+You built a kernel with one command and booted it twice: once on a pretend PC and once on a real computer. Next, you follow it through its first second, from the moment the firmware lets go to the first dot of colour on the screen.

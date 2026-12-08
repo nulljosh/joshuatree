@@ -1,24 +1,24 @@
 # 8. Samantha
 
-Samantha is the voice of Joshua Tree: ask her something and she answers.
+Samantha is the voice of Joshua Tree. Ask her something and she answers.
 
 ## Where she answers from
 
-The Pi does not run a large model itself. Since 15.2 it asks one over its own HTTPS, with no Mac in the way: the service a file on the card names (SAMANTHA.TXT in the JT folder, a url and an optional token), or else Turing's hosted Samantha at turing.jaybulb.com. The Pi keeps the conversation and sends it each time, so a follow-up knows what came before. Your Pi's address, clock and Wi-Fi go only to a service you named, never to the public default.
+The Pi doesn't run a big AI model itself; it is far too small. Instead it sends your question over the internet, locked with TLS so nobody on the way can read it, to a **service**: a bigger computer that runs the model and sends the answer back. No Mac is needed. The usual service is Turing, at turing.jaybulb.com. To use another one, put its address in a file on the card, `SAMANTHA.TXT` in the JT folder. Your Pi's own details, its address, clock and Wi-Fi, go only to a service you chose, never to the usual one.
 
-Some questions never leave the Pi. Since 15.12 the weather, the time, the date, a sum and "open Notes" are answered by `arch/arm64/samlocal.h`, from the same reading the Weather app shows and the Pi's own clock. It answers only when it knows every word of the question, so "what's the weather in Paris" still goes to the service.
+Some questions never leave the Pi at all. Ask for the weather, the time, the date or a sum, or say "open Notes", and `arch/arm64/samlocal.h` answers on the spot, from the Weather app's own reading and the Pi's own clock. It answers only when it knows every word of the question. "What's the weather" stays on the Pi; "what's the weather in Paris" goes to the service.
 
-A dev card can still use a relay on your Mac, `tools/claude-relay/relay.py`, which asks Claude and runs her actions. On that card the relay goes first unless the card names a service, and each is the other's fallback.
+![Samantha in Terminal. The Pi answered all three of these itself.](shots/samantha.png)
 
-![A question goes from the Pi to the relay on the Mac and back.](art/relay.svg)
-
-> **Try it yourself** With the Pi on Wi-Fi, type `sam what's the weather like` in the Terminal, then `sam why is the sky blue`. The Pi answers the first itself. Hold Space on the desktop to ask her out loud instead.
+> **Try it yourself** With the Pi on Wi-Fi, type `sam what's the weather like` in Terminal, then `sam why is the sky blue`. The Pi answers the first one itself. Or hold Space on the desktop and ask her out loud.
 
 ## Actions
 
-Some answers do things. When Samantha replies with an action such as writing a note, `arch/arm64/ask.c` carries it out on the Pi, and only the actions it knows.
+Some answers do things. When Samantha replies with an **action**, such as writing a note or blinking the Pi's light, `arch/arm64/ask.c` carries it out on the Pi. It only carries out actions it already knows.
 
-The rules are strict on purpose. An action is a line on its own, wrapped in double brackets, at most 80 characters, at most four per answer. Here is the start of the function that finds them:
+The rules are strict on purpose. An action must be a line on its own, wrapped in double square brackets, like `[[led blink]]`. It can be at most 80 characters long, and an answer can hold at most four.
+
+Here is the start of the function that finds them:
 
 **Listing 8-1:** Finding actions in an answer, from `arch/arm64/ask.c` (abridged)
 
@@ -36,8 +36,14 @@ static unsigned take_actions(char *s, unsigned n) {
         if (kind == ACT_UNKNOWN) skip = 0;
 ```
 
-A line that looks like an action but names nothing the Pi knows is recorded as unknown, logged and ignored. A link to browse must start with `http://` or `https://`. The block is pure, no kernel calls, so `tools/checks/pi-actions-check.py` compiles it on the Mac and feeds it every awkward answer it can think of.
+The big `if` checks every rule at once: long enough, not too long, not past the limit of four, starts with `[[` and ends with `]]`. Then the line is matched against the list of actions the Pi knows, one by one. Each match checks the length (`m == 9`) as well as the words, so `led blinking` can't sneak in as `led blink`.
+
+A line that looks like an action but names nothing the Pi knows is marked unknown, written to the log and ignored. A link to open in the browser must start with `http://` or `https://`.
+
+This block of code never calls the kernel. That makes it easy to test on its own: `tools/checks/pi-actions-check.py` compiles it on the Mac and feeds it every tricky answer it can think of.
+
+> **Note** Why so strict? Samantha's words come from outside the Pi. Anything that turns outside words into actions on your computer has to treat them with suspicion, however friendly they sound.
 
 ## Summary
 
-Samantha is a conversation carried over a small, checked protocol. The last chapter is how all of this is kept working.
+Samantha is a conversation carried over a small, carefully checked set of rules. Next, how all of this is kept working.

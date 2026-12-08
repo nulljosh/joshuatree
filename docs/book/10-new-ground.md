@@ -1,52 +1,66 @@
 # 10. New ground
 
-Two majors came after the book's first edition. Joshua Tree 14 gave the Pi's graphics chip work to do. Joshua Tree 15 boots a third machine, a 64-bit PC, through the same firmware a real PC uses.
+Two major versions came after this book's first edition. Joshua Tree 14 put the Pi's graphics chip to work. Joshua Tree 15 starts a third kind of machine, a modern 64-bit PC, the same way a real PC starts.
 
 ## The GPU draws the desktop
 
-Until 14.0 the Pi's CPU drew every pixel. The Pi 4 has a graphics core of its own, the V3D, and `arch/arm64/gpu.c` now drives it: it brings the chip up, fills rectangles and copies the finished frame to the screen.
+Until 14.0, the Pi's main processor, the **CPU**, drew every pixel itself. But the Pi 4 has a graphics core of its own, the **V3D**, and `arch/arm64/gpu.c` now drives it. It switches the chip on, fills rectangles, and copies each finished picture, or **frame**, to the screen.
 
-It is opt-in. Type `gpu present on` in the Console and the V3D presents each frame. If any step fails, the desktop goes back to the CPU and keeps drawing, so a bad GPU can slow the Pi down but never blank it. `gpu test` runs every step on the Pi itself and says which one broke, and `gpu bench` times a present both ways.
+You choose to turn it on. Type `gpu present on` in Terminal and the V3D shows each frame. If any step fails, the desktop hands the work back to the CPU and keeps drawing. A faulty GPU can slow the Pi down, but it can never leave you with a blank screen. `gpu test` runs every step on the Pi itself and tells you which one broke, and `gpu bench` times the work both ways.
 
-> **Note** On a machine with no V3D, every `gpu` call answers "gpu: no V3D on this machine" and returns. The PC build and QEMU share the same desktop code without a single `#ifdef` in it.
+> **Note** On a machine with no V3D, every `gpu` command answers "gpu: no V3D on this machine" and stops. The PC version and QEMU share the same desktop code, without a single special case for them.
 
 ## A 64-bit kernel
 
-The PC in Chapter 2 runs in 32-bit protected mode. `arch/x86_64/` is the start of its successor: a kernel that runs in long mode with 64-bit pointers. It came in slices. First a machine (interrupts, the timer, memory, a keyboard and mouse), then ring 3 with an address space per program, then the desktop.
+The PC in Chapter 2 runs in 32-bit protected mode. `arch/x86_64/` is the start of what comes next: a kernel that runs in **long mode**, where every memory address is 64 bits wide, so it can reach far more memory.
 
-The desktop is not a copy. `arch/x86_64/desk.c` builds the Pi's own painters, wallpaper and text code for x86-64, so the menu bar, dock and Console look the same on all three machines.
+It was built in slices. First the machine itself: interrupts, the timer, memory, a keyboard and mouse. Then ring 3, with each program in its own separate memory. Then the desktop.
 
-**Try it yourself** Build the 64-bit kernel and boot it in QEMU:
+The desktop is not a copy. `arch/x86_64/desk.c` takes the Pi's own drawing, wallpaper and text code and builds it for the 64-bit PC, so the menu bar, the dock and the Console look the same on all three machines.
 
-```shell
-make -C arch/x86_64 run
-```
-
-The serial log ends on `JT64 desk up`.
+> **Try it yourself** Build the 64-bit kernel and boot it in QEMU:
+>
+> ```shell
+> make -C arch/x86_64 run
+> ```
+>
+> The serial log ends with `JT64 desk up`.
 
 ## Booting through UEFI
 
-That `run` target cheats a little: QEMU loads the kernel itself, the way a multiboot loader would. A real PC does not. Its firmware is UEFI, and UEFI only starts a program called `BOOTX64.EFI` from a FAT partition.
+That `run` command cheats a little: QEMU loads the kernel itself. A real PC doesn't. Its firmware is **UEFI**, and UEFI will only start a program called `BOOTX64.EFI` from a FAT disk.
 
-`arch/x86_64/efi.c` is that program. It carries the kernel inside it, and when the firmware calls it, it does four things in order:
+`arch/x86_64/efi.c` is that program. It carries the kernel inside it. When the firmware starts it, it does four things, in order:
 
-1. copies the kernel to the address it was linked for, 1 MiB, and zeroes its memory;
-2. asks the firmware's graphics output for a 1024 by 768 screen, the desktop's own size;
-3. reads the memory map and tells the firmware it is done (ExitBootServices);
-4. writes the map and the screen into a small block the kernel already understands (`handoff.h`) and jumps. It never comes back.
+1. It copies the kernel to the place in memory it was built for, the 1 MiB mark, and clears the memory the kernel will use.
+2. It asks the firmware for a screen of 1024 by 768 pixels, the desktop's own size.
+3. It reads the **memory map**, the firmware's list of which memory is free, and tells the firmware it is finished with it.
+4. It writes the map and the screen's details into a small block the kernel already knows how to read (`handoff.h`), and jumps into the kernel. It never comes back.
 
-![UEFI loads BOOTX64.EFI, which hands the kernel a screen and a memory map.](art/boot.svg)
+![UEFI loads BOOTX64.EFI, which hands the kernel a screen and a memory map.](art/uefi.svg)
 
-Every refusal prints its reason on the firmware's console and returns, so a PC that will not boot says why.
+If any step fails, it prints the reason on the screen and stops. A PC that won't start tells you why.
 
-**Try it yourself** Build the loader:
+> **Try it yourself** Build the loader:
+>
+> ```shell
+> make -C arch/x86_64 efi
+> ```
 
-```shell
-make -C arch/x86_64 efi
-```
+`tools/checks/x86_64-uefi-check.py` does the rest. It puts `BOOTX64.EFI` on a pretend FAT disk, starts OVMF, a free UEFI firmware, in `qemu-system-x86_64` with no shortcuts at all, and checks that the desktop appears. Like every check in Chapter 9, it is discriminating: a kernel that ignores the screen the loader handed it must fail.
 
-`tools/checks/x86_64-uefi-check.py` does the rest: it puts `BOOTX64.EFI` on a FAT disk, boots OVMF, the open source UEFI firmware, in `qemu-system-x86_64` with no shortcut at all, and checks the desktop on screen. Like every check in Chapter 9, it is discriminating: a kernel that ignores the screen the loader handed it must fail.
+## Waking every core
 
-## What is next
+A modern processor is really several processors, its cores, on one chip. A PC starts only one of them. The others sleep until the first one wakes them, and it has to find them first. It reads a table the firmware leaves in memory that lists every core. Then it sends each one a **startup signal** with the address of a few instructions to run.
 
-The 64-bit apps still need their own `user/libjt`, and the next step after that is a real PC booting from a USB stick, closed by a photograph of the screen. `docs/ROADMAP.md` keeps the order. When they land, this chapter grows with them.
+A sleeping PC core wakes up as if it were 1978: in **real mode**, the 16-bit mode of the first PC processors. So `arch/x86_64/smp_tramp.S`, a tiny piece of assembly called a **trampoline**, bounces it up from 16 bits to 32 to 64. Then the core reports in and waits.
+
+Since 15.12 this works on all three machines, including a PC that starts through UEFI. On the Pi, the extra cores already run apps. On the PC they are awake but have no work yet. Sharing work safely between cores is the next big step, because two cores changing the same thing at the same moment can wreck it.
+
+> **Try it yourself** On the Pi, type `cores` in Terminal. It shows which cores are up and how many slices of app work each one has run.
+
+## What's next
+
+Version 16 cuts the last cord. Until now a few developer tools still leaned on a program running on a Mac. In 16 that program is deleted, and nothing in Joshua Tree needs a second computer. Version 17 gives every core real work.
+
+The 64-bit PC still needs its own `user/libjt` before the apps can run on it. After that comes a real PC starting from a USB stick, and the proof will be a photograph of its screen. `docs/ROADMAP.md` keeps the order. When those land, this chapter grows with them.

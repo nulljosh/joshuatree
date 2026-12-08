@@ -1,20 +1,20 @@
 /* The Joshua Tree Book (13.27.4), dressed like a No Starch programming book (chapter openers with a big number and a
-   halftone plate, ruled Note boxes, shaded Try It Yourself boxes, numbered figures) in the house style: the brand
-   tokens of docs/brand/tokens.css (paper, bark ink, one terracotta accent; no teal, purple or gradients) and Tree Sans,
-   the UI face (landing/fonts). The same page prints to the PDF: one chapter per new page, page numbers at the foot. */
+   picture, ruled Note boxes, shaded Try It Yourself boxes, numbered figures) on white with cool greys, the house blue and
+   Tree Sans, the UI face (landing/fonts). The same page prints to the PDF: one chapter per new page, page numbers at the
+   foot. printer.css, on top of this, is the plain-paper version. */
 @font-face { font-family: "Tree Sans"; src: url(../fonts/TreeSans-Regular.woff2) format("woff2"); font-weight: 400; font-display: swap; }
 @font-face { font-family: "Tree Sans"; src: url(../fonts/TreeSans-Medium.woff2) format("woff2"); font-weight: 500; font-display: swap; }
 @font-face { font-family: "Tree Sans"; src: url(../fonts/TreeSans-SemiBold.woff2) format("woff2"); font-weight: 600; font-display: swap; }
 @font-face { font-family: "Tree Sans"; src: url(../fonts/TreeSans-Bold.woff2) format("woff2"); font-weight: 700; font-display: swap; }
 @font-face { font-family: "Tree Sans Display"; src: url(../fonts/TreeSansDisplay-SemiBold.woff2) format("woff2"); font-weight: 600; font-display: swap; }
 @font-face { font-family: "Tree Sans Display"; src: url(../fonts/TreeSansDisplay-Bold.woff2) format("woff2"); font-weight: 700; font-display: swap; }
-:root { --bg: #f4f3ec; --text: #261a13; --text2: #66574a; --border: #ddd6c6; --card: #fbfaf5; --accent: #0062cc;
+:root { --bg: #fff; --bg2: #f3f5f8; --text: #14171c; --text2: #56606d; --border: #dde2e9; --card: #f7f9fb; --accent: #0062cc;
         --font: "Tree Sans", -apple-system, BlinkMacSystemFont, Helvetica, sans-serif; --display: "Tree Sans Display", var(--font);
-        --code-bg: #ece8dd; --code-k: #0062cc; --code-s: #5a6b2f; --code-c: #8a7f72; --code-t: #3b6ea5; --code-n: #8a5a2b; --rule: var(--border);
+        --code-bg: #f5f7fa; --code-k: #0062cc; --code-s: #2f7a4d; --code-c: #6b7684; --code-t: #3b5ea5; --code-n: #7a4fb0; --rule: var(--border);
         --serif: var(--font); --mono: ui-monospace, "SF Mono", Menlo, monospace;
         --try: color-mix(in srgb, var(--accent) 7%, var(--bg)); }
-@media (prefers-color-scheme: dark) { :root { --bg: #15110e; --text: #f2ece1; --text2: #b8aa96; --border: #3b3128; --card: #1e1813; --accent: #4da3ff;
-        --code-bg: #1e1813; --code-k: #4da3ff; --code-s: #a9bb7a; --code-c: #8a7f72; --code-t: #8fb3dc; --code-n: #d4a373; } }
+@media (prefers-color-scheme: dark) { :root { --bg: #101317; --bg2: #1b2027; --text: #eef1f5; --text2: #a3adba; --border: #2b323c; --card: #171b21; --accent: #4da3ff;
+        --code-bg: #171b21; --code-k: #4da3ff; --code-s: #7fcf9b; --code-c: #8b96a4; --code-t: #8fb3dc; --code-n: #c3a5ea; } }
 h1, h2, .chap-no b, .cover-h { font-family: var(--display); letter-spacing: -.02em; }
 * { box-sizing: border-box; margin: 0; }
 html { scroll-behavior: smooth; scroll-padding-top: 72px; }
@@ -29,9 +29,7 @@ button { font: inherit; }
 .brand img { border-radius: 22.5%; }
 .crumb { color: var(--text2); font-size: 15px; }
 .crumb small { font: 12px var(--mono); margin-left: 4px; }
-.quiz { margin-left: auto; min-height: 36px; padding: 0 14px; border: 1px solid var(--rule); border-radius: 999px; background: none; color: var(--text2); font-size: 14px; cursor: pointer; white-space: nowrap; }
-.quiz[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
-.pdf { display: flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 14px; font-weight: 600; text-decoration: none; }
+.pdf { margin-left: auto; display: flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 999px; background: #0062cc; color: #fff; font-size: 14px; font-weight: 600; text-decoration: none; }
 .progress { position: sticky; top: 56px; z-index: 5; height: 2px; }
 .progress i { display: block; height: 100%; background: var(--accent); transform: scaleX(0); transform-origin: 0 50%; }
 
@@ -48,13 +46,12 @@ button { font: inherit; }
 .plate { position: relative; overflow: hidden; background: color-mix(in srgb, var(--accent) 10%, var(--bg)); aspect-ratio: 19 / 7; border-radius: 4px; }
 .plate::before { content: ""; position: absolute; inset: 0; background: var(--img) center / cover no-repeat; }   /* the ink is baked into the image: a CSS mask printed as a black bar in some PDF viewers */
 .cover { padding-bottom: 48px; border-bottom: 1px solid var(--rule); }
-.cover .plate { aspect-ratio: 19 / 10; margin-bottom: 32px; }
-.cover .cover-art::before { background-position: center 78%; }   /* 13.27.5: the cover illustration, its tree and tortoise in frame */
+.cover .plate { aspect-ratio: 16 / 9; margin-bottom: 32px; border-radius: 10px; }
 .cover-h { font: 700 clamp(40px, 6vw, 60px)/1.02 var(--font); letter-spacing: -.035em; text-wrap: balance; }
 .cover-sub { margin-top: 20px; color: var(--text2); max-width: 560px; }
 .cover-by { margin-top: 20px; font: 600 15px var(--font); letter-spacing: .04em; text-transform: uppercase; }
 .cover-get { margin-top: 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; font: 15px var(--font); }
-.btn { display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border-radius: 999px; background: var(--text); color: var(--bg); font-weight: 600; text-decoration: none; }
+.btn { display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border-radius: 999px; background: #0062cc; color: #fff; font-weight: 600; text-decoration: none; }
 .print-only { display: none; }
 
 .chapter { padding-top: 64px; }
@@ -82,6 +79,7 @@ button { font: inherit; }
 
 .fig { margin: 32px 0; padding: 20px; border: 1px solid var(--rule); border-radius: 6px; color: var(--text); }
 .fig svg, .fig img { display: block; width: 100%; height: auto; }
+.fig svg { overflow: visible; }   /* the outer boxes' strokes sit on the edge */
 .fig img { border-radius: 4px; }
 .fig .fig-sub { opacity: .7; }
 .fig .fig-ink { fill: var(--text); }
@@ -99,16 +97,11 @@ pre { margin: 0 0 18px; padding: 18px 20px; border-radius: 6px; overflow-x: auto
 pre.code { background: var(--code-bg); border: 1px solid var(--rule); }
 pre.output { background: transparent; border: 1px dashed var(--rule); color: var(--text2); margin-top: -8px; padding-top: 28px; }
 pre.output::before { content: "output"; position: absolute; top: 8px; left: 20px; font: 600 11px/1 var(--font); letter-spacing: .08em; text-transform: uppercase; color: var(--text2); }
-pre.shell { background: var(--text); color: var(--bg); }
+pre.shell { background: #14171c; color: #eef1f5; }
 .k { color: var(--code-k); font-weight: 600; } .s { color: var(--code-s); } .c { color: var(--code-c); font-style: italic; } .t { color: var(--code-t); } .n { color: var(--code-n); }
 .copy { position: absolute; top: 8px; right: 8px; min-height: 28px; padding: 0 10px; border: 1px solid var(--rule); border-radius: 999px; background: var(--bg); color: var(--text2); font: 12px var(--font); cursor: pointer; opacity: 0; transition: opacity .15s; }
 pre:hover .copy, .copy:focus-visible { opacity: 1; }
 @media (hover: none) { .copy { opacity: 1; } }
-
-/* guess the output: blurred until clicked */
-.quizzing pre.output:not(.shown) { cursor: pointer; }
-.quizzing pre.output:not(.shown) code { filter: blur(6px); user-select: none; }
-.quizzing pre.output:not(.shown)::after { content: "Guess first, then tap to see"; position: absolute; inset: 28px 0 0; display: grid; place-items: center; font: 600 13px var(--font); color: var(--text); }
 
 @media (max-width: 860px) {
   .layout { grid-template-columns: minmax(0, 1fr); }
@@ -120,44 +113,53 @@ pre:hover .copy, .copy:focus-visible { opacity: 1; }
   .chap-no b { font-size: 64px; }
   .box.try { padding: 16px; }
 }
-@media (max-width: 420px) { .quiz { padding: 0 10px; font-size: 13px; } }
 :focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 40%, transparent); outline-offset: 2px; }
 
 /* the PDF: a trade paperback page, light ink whatever the reader's theme */
-@page { size: 7in 9.25in; margin: .8in .7in .85in; @bottom-center { content: counter(page); font: 9pt var(--serif); color: #666; } }
+@page { size: 7in 9.25in; margin: .68in .7in .7in; @bottom-center { content: counter(page); font: 9pt var(--serif); color: #666; } }
 @page :first { margin: 0; @bottom-center { content: none; } }
 @media print {
-  :root { --accent: #a33d18; --bg: #fff; --bg2: #f2f2f0; --text: #1a1a1a; --text2: #555; --border: #d8d8d4; --code-bg: #f5f4f0; --try: #f8f0ec;
-          --code-k: #a33d18; --code-s: #2f6f3e; --code-c: #8a8a86; --code-t: #24569c; --code-n: #8a4b9a; }
-  body { font-size: 10.5pt; line-height: 1.5; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .bar, .progress, .edit, .copy, .cover-get, .quiz { display: none !important; }
+  :root { --accent: #0062cc; --bg: #fff; --bg2: #f3f5f8; --card: #f7f9fb; --text: #14171c; --text2: #4d5663; --border: #d5dbe3; --code-bg: #f5f7fa; --try: #eef5fd;
+          --code-k: #0062cc; --code-s: #2f7a4d; --code-c: #6b7684; --code-t: #3b5ea5; --code-n: #7a4fb0; }
+  body { font-size: 10.2pt; line-height: 1.45; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .bar, .progress, .edit, .copy, .cover-get { display: none !important; }
   .print-only { display: inline; }
   nav.print-only { display: block; }
   .book { max-width: none; padding: 0; }
   .cover { position: relative; width: 7in; height: 9.25in; display: block; border: 0; padding: .75in .7in 0; break-after: page;
-           background: url(art/cover.jpg) center bottom / cover no-repeat; }
+           background: url(art/cover-print.jpg) center bottom / cover no-repeat; }
   .cover .plate { display: none; }
-  .cover .label { color: var(--text); }
-  .cover-by { position: absolute; top: .75in; right: .7in; margin: 0; font-size: 9pt; }   /* clear of the branches */
+  .cover, .cover .label, .cover .cover-sub { color: #fff; }   /* on the dusk sky */
+  .cover-by { position: absolute; top: .75in; right: .7in; margin: 0; font-size: 9pt; }
   .layout, .book { display: block !important; }
   .contents { break-before: page; }
   .contents .label { break-inside: avoid; line-height: 1.25; padding-top: 2pt; }
   .cover .plate { order: 2; margin: auto 0 0; }
   .cover-h { font-size: 40pt; line-height: 1.02; max-width: 5.4in; }
-  .cover-sub { font-size: 12pt; max-width: 4.8in; color: var(--text); }
+  .cover-sub { font-size: 12pt; max-width: 4.8in; }
   .toc { display: none; }
   .contents { display: block; break-after: page; font: 11pt var(--font); }
   .contents .label { font-size: 20pt; letter-spacing: -.02em; text-transform: none; color: var(--text); margin-bottom: 18pt; font-weight: 700; }
   .contents ol { list-style: none; padding: 0; }
-  .contents a { display: grid; grid-template-columns: 28pt 1fr; padding: 5pt 0; border-bottom: .5pt solid var(--border); color: var(--text); }
+  .contents i { font-style: normal; font-variant-numeric: tabular-nums; }
+  .contents a { display: grid; grid-template-columns: 28pt 1fr auto; padding: 5pt 0; border-bottom: .5pt solid var(--border); color: var(--text); }
   .contents small { font: 600 9pt/16pt var(--mono); color: var(--accent); }
   .chapter { break-before: page; padding-top: 0; }
   .chapter + .chapter { border: 0; margin-top: 0; }
   .chap-no b { font-size: 54pt; }
   .chapter h1 { font-size: 24pt; }
-  .chapter h2 { font-size: 15pt; margin-top: 20pt; break-after: avoid; }
+  .opener { margin-bottom: 14pt; }
+  .chapter h2 { font-size: 15pt; margin-top: 15pt; break-after: avoid; }
   .chapter h3 { break-after: avoid; }
-  pre { font-size: 8.5pt; padding: 8pt 10pt; white-space: pre-wrap; overflow: visible; break-inside: avoid; }
+  .lead { break-after: avoid; }
+  .box, .fig { margin: 11pt 0; }
+  .box { padding: 8pt 0; }
+  .box.try { padding: 9pt 12pt; }
+  .fig { padding: 8pt; }
+  .fig img { width: auto; max-width: 100%; max-height: 2.3in; margin: 0 auto; }
+  .fig figcaption { margin-top: 8pt; font-size: 9.5pt; }
+  .chapter p, .chapter ul, .chapter ol { margin-bottom: 9pt; }
+  pre { font-size: 7.9pt; padding: 8pt 10pt; white-space: pre-wrap; overflow: visible; break-inside: avoid; }
   pre.output::before { top: 5pt; left: 10pt; }
   pre.output { padding-top: 18pt; }
   .fig, .box, tr { break-inside: avoid; }

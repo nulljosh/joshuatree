@@ -1,0 +1,41 @@
+/* The printer version: US Letter, black on white, little ink. It is linked with media="print", so printing the page from a
+   browser uses it; gen-book.py --pdf prints joshua-tree-book-print.pdf with it and joshua-tree-book.pdf (the 7 x 9.25 in
+   book, for a screen) without it. No cover picture, no chapter plates, no filled panels: code and boxes get thin outlines.
+   Chapters run on instead of each taking a new page. The inside margin is wider, for holes or a staple. */
+@page { size: 8.5in 11in; margin: .75in .75in .8in; @bottom-center { content: "The Joshua Tree Book  \00b7  " counter(page); font: 8.5pt Helvetica, Arial, sans-serif; color: #000; } }
+@page :right { margin-left: 1.05in; margin-right: .65in; }
+@page :left { margin-left: .65in; margin-right: 1.05in; }
+@page :first { margin: .75in .65in .8in 1.05in; @bottom-center { content: none; } }
+:root { --accent: #000; --bg: #fff; --bg2: #fff; --card: #fff; --text: #000; --text2: #333; --border: #999; --rule: #999; --code-bg: #fff; --try: #fff;
+        --code-k: #000; --code-s: #000; --code-c: #444; --code-t: #000; --code-n: #000; }
+body { font-size: 10pt; line-height: 1.42; }
+.cover { width: auto; height: auto; padding: 0 0 14pt; background: none; border-bottom: 1.5pt solid #000; break-after: auto; }
+.cover, .cover .label, .cover .cover-sub { color: #000; }
+.cover-h { font-size: 30pt; max-width: none; margin-top: 4pt; }
+.cover-sub { font-size: 11pt; max-width: none; margin-top: 8pt; }
+.cover-by { position: static; margin-top: 8pt; }
+.contents { break-before: auto; break-after: page; margin-top: 18pt; }
+.contents a { padding: 4pt 0; }
+.plate { display: none; }
+.chapter { break-before: auto; padding-top: 0; }
+.chapter + .chapter { margin-top: 26pt; }
+.opener { margin-bottom: 8pt; break-inside: avoid; break-after: avoid; }
+.chap-no { margin-top: 0; border-bottom: 1.5pt solid #000; }
+.chap-no span { padding-bottom: 5pt; font-size: 9pt; }
+.chap-no b { font-size: 26pt; line-height: .95; }
+.chapter h1 { font-size: 19pt; margin-bottom: 10pt; break-after: avoid; }
+.chapter h2 { font-size: 13pt; margin: 14pt 0 5pt; }
+.chapter h3 { font-size: 11pt; margin: 10pt 0 4pt; }
+.chapter p, .chapter ul, .chapter ol { margin-bottom: 8pt; orphans: 3; widows: 3; }
+.chapter :not(pre) > code { border: 0; padding: 0; font-size: .9em; }
+pre, pre.code, pre.shell, pre.output { background: none; color: #000; border: .5pt solid #777; border-radius: 3pt; margin-bottom: 9pt; font-size: 8.3pt; line-height: 1.38; }
+pre.shell { border-left: 2.5pt solid #000; }
+.k { font-weight: 700; }
+.box { margin: 10pt 0; padding: 7pt 0; border-top: 1pt solid #000; border-bottom: .5pt solid #000; }
+.box.try { padding: 7pt 10pt; border: .5pt solid #777; border-left: 2.5pt solid #000; border-radius: 0; }
+.box-h { margin-bottom: 4pt !important; }
+.fig { margin: 10pt auto; padding: 8pt; border: .5pt solid #777; max-width: 5.2in; }
+.fig img { filter: grayscale(1) brightness(1.15) contrast(.95); }
+.fig figcaption { margin-top: 6pt; font-size: 9pt; }
+table { font-size: 8.5pt; }
+th, td { padding: 3.5pt 8pt 3.5pt 0; }
