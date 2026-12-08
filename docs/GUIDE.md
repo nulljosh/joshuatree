@@ -72,7 +72,6 @@ The Terminal has a zsh style prompt, `joshua@tree % `. Each of the two sessions 
 | `mail send ADDRESS Subject \| TEXT`, `mail reply N TEXT`, `mail smtp HOST[:PORT]` | Send or answer mail |
 | `print NAME.TXT ADDRESS`, `printers`, `scan`, `scan ADDRESS` | Print a card file to a network printer, list printers, scan into Photos |
 | `snapshot`, `snapshots`, `restore N yes` | Copy your home folder, list copies, go back to one |
-| `backup`, `restore mac yes` | Send your home folder to the Mac relay, or bring the newest back |
 | `install NAME` | Fetch a signed app from the store |
 | `update`, `update install` | Check for a new release, install it (admin) |
 | `userrun NAME` | Start an app from `JT/APPS/` |
@@ -123,12 +122,10 @@ Samantha needs no Mac. The Pi sends your question straight to the AI service ove
 
 To use another service, put `JT/SAMANTHA.TXT` on the card. It has a `url=https://HOST/PATH` line and, if the service needs one, a `token=` line. The service must take the chat shape Turing's servers take (`/api/chat` or `/v1/chat/completions`). `tools/flash-pi.sh` writes the file from `~/.config/joshuatree/samantha.txt` (`chmod 600` it, never commit it). The token is never printed.
 
-A development card that also carries a relay token asks the Mac relay only when the service does not answer.
-
 - `sam QUESTION` returns the prompt at once. The prompt says `thinking...` until her answer prints above it.
 - `sam` alone opens a chat view. Enter sends. Esc or `/quit` goes back to the shell.
 - Hold Space (tap Space, then hold it the second time) to talk. Let go to send. This needs a USB microphone.
-- `/status` shows the model, effort, the service and whether it answered, and the relay. `/clear` starts over. `/model auto`, `/model haiku`, `/model sonnet`, `/model opus` choose a model. `/effort low`, `/effort medium`, `/effort high` set effort.
+- `/status` shows the model, effort, the service and whether it answered. `/clear` starts over. `/model auto`, `/model haiku`, `/model sonnet`, `/model opus` choose a model. `/effort low`, `/effort medium`, `/effort high` set effort.
 
 #### What to ask her
 
@@ -177,7 +174,7 @@ A development card can carry a network built in. Prepare it on the Mac:
 2. Run `chmod 600 ~/.config/joshuatree/wifi.conf`. Never put it in the repository.
 3. Run `tools/flash-pi.sh "/Volumes/PI"` with your development card mounted.
 
-The image holds a key derived from the password. Keep the card private. A release build has no Wi-Fi key and no relay token.
+The image holds a key derived from the password. Keep the card private. A release build has no Wi-Fi key.
 
 If something fails:
 
@@ -186,20 +183,23 @@ If something fails:
 | Wi-Fi scans but never joins | The network name and password, then reflash the development card |
 | `claude: no network` | Console's Wi-Fi lines, and whether the router gave the Pi an address |
 | `samantha: HOST did not answer` | Wi-Fi and the Pi's clock, then the service. `said 401` means the token in `JT/SAMANTHA.TXT` is wrong |
-| `claude: no token` | Set the relay token on the Mac, then rebuild the development card |
-| `claude: error -401` | The Pi's token and the relay's token do not match |
-| `claude: timeout` | The Mac is awake, the relay runs, and the address is reachable |
 | A web page fails with a TLS error | The certificate, the name or the clock. Never turn certificate checks off |
 
 ## Software Update
 
 **Clock.** The Pi sets its clock from the Date header of a verified HTTPS reply from `www.google.com`. It refuses dates before the build and dates before a time it already accepted. There is no HTTP fallback. Before the first sync, the build date is still trusted, so this is a bootstrap, not a battery clock.
 
-**Software Update.** Type `update` in the Terminal. Update and Restart download the new kernel and its signature, and the Pi writes nothing unless the signature is one it trusts. The new kernel runs beside the old one as `KERNEL8.NEW`. If it runs for 20 seconds it becomes `KERNEL8.IMG`. If it does not, turn the Pi off and on to fall back. A card flashed by `tools/flash-pi.sh` keeps your relay key in its kernel, so `update` refuses to replace it. Flash it again instead. Each release's kernel is signed by GitHub's release job with CI's release key (`tools/release-sign.sh`), so a Pi updates with no step on the Mac. That key is trusted for the kernel only, never for an app. Setting it up is one time: run `tools/release-key.sh` on the Mac (it stores the key as the repo's `JT_RELEASE_KEY` secret and writes `arch/arm64/release_key.h`), commit the header, and sign that first release with `tools/update-sign.sh`, since Pis trust the new key only once they run a kernel built with it.
+**Software Update.** Type `update` in the Terminal. Update and Restart download the new kernel and its signature, and the Pi writes nothing unless the signature is one it trusts. The new kernel runs beside the old one as `KERNEL8.NEW`. If it runs for 20 seconds it becomes `KERNEL8.IMG`. If it does not, turn the Pi off and on to fall back. A development card flashed by `tools/flash-pi.sh` can hold private keys in its kernel, so `update` refuses to replace it. Flash it again instead. Each release's kernel is signed by GitHub's release job with CI's release key (`tools/release-sign.sh`), so a Pi updates with no step on the Mac. That key is trusted for the kernel only, never for an app. Setting it up is one time: run `tools/release-key.sh` on the Mac (it stores the key as the repo's `JT_RELEASE_KEY` secret and writes `arch/arm64/release_key.h`), commit the header, and sign that first release with `tools/update-sign.sh`, since Pis trust the new key only once they run a kernel built with it.
 
 ## The Mac relay (going away in 16)
 
-`sam` no longer needs it: the Pi asks Samantha itself (see Samantha above). The relay still serves voice, YouTube and the i386 Claude app until 16 moves them onto the Pi.
+`sam` no longer needs it: the Pi asks Samantha itself (see Samantha above). The relay still serves voice, YouTube and the i386 Claude app until 16 moves them onto the Pi. A development card that also carries a relay token asks the Mac relay only when the service does not answer. `backup` sends your home folder to the relay when it runs with `--backup-dir FOLDER`, and `restore mac yes` brings the newest backup back after taking a snapshot.
+
+| What you see | What to check |
+|---|---|
+| `claude: no token` | Set the relay token on the Mac, then rebuild the development card |
+| `claude: error -401` | The Pi's token and the relay's token do not match |
+| `claude: timeout` | The Mac is awake, the relay runs, and the address is reachable |
 
 <details><summary>Relay setup</summary>
 
@@ -445,7 +445,7 @@ sudo makeadmin bob
 sudo deluser bob
 ```
 
-Each signed-in person has a home folder, `JT/HOME/NAME`. `snapshot` copies it to `~/SNAP/N`, the newest three are kept, and `restore N yes` brings snapshot N back. `backup` sends the folder to the Mac relay when it runs with `--backup-dir FOLDER`. `restore mac yes` brings the newest backup back. It takes a snapshot first.
+Each signed-in person has a home folder, `JT/HOME/NAME`. `snapshot` copies it to `~/SNAP/N`, the newest three are kept, and `restore N yes` brings snapshot N back.
 
 ### Music on the Pi
 

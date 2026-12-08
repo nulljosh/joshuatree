@@ -6,7 +6,7 @@ Two major versions came after this book's first edition. Joshua Tree 14 put the 
 
 Until 14.0, the Pi's main processor, the **CPU**, drew every pixel itself. But the Pi 4 has a graphics core of its own, the **V3D**, and `arch/arm64/gpu.c` now drives it. It switches the chip on, fills rectangles, and copies each finished picture, or **frame**, to the screen.
 
-You choose to turn it on. Type `gpu present on` in the Console and the V3D shows each frame. If any step fails, the desktop hands the work back to the CPU and keeps drawing. A faulty GPU can slow the Pi down, but it can never leave you with a blank screen. `gpu test` runs every step on the Pi itself and tells you which one broke, and `gpu bench` times the work both ways.
+You choose to turn it on. Type `gpu present on` in Terminal and the V3D shows each frame. If any step fails, the desktop hands the work back to the CPU and keeps drawing. A faulty GPU can slow the Pi down, but it can never leave you with a blank screen. `gpu test` runs every step on the Pi itself and tells you which one broke, and `gpu bench` times the work both ways.
 
 > **Note** On a machine with no V3D, every `gpu` command answers "gpu: no V3D on this machine" and stops. The PC version and QEMU share the same desktop code, without a single special case for them.
 
@@ -37,7 +37,7 @@ That `run` command cheats a little: QEMU loads the kernel itself. A real PC does
 3. It reads the **memory map**, the firmware's list of which memory is free, and tells the firmware it is finished with it.
 4. It writes the map and the screen's details into a small block the kernel already knows how to read (`handoff.h`), and jumps into the kernel. It never comes back.
 
-![UEFI loads BOOTX64.EFI, which hands the kernel a screen and a memory map.](art/boot.svg)
+![UEFI loads BOOTX64.EFI, which hands the kernel a screen and a memory map.](art/uefi.svg)
 
 If any step fails, it prints the reason on the screen and stops. A PC that won't start tells you why.
 

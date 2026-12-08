@@ -20,7 +20,7 @@ once |8|Pi image size (13.27.3): kernel8.img stays under the 6225920
 
 The line has four parts, separated by bars:
 
-1. `once`: if it fails by bad luck, it may be retried once.
+1. `once`: it runs one time. A check that fails has failed, with no second try to hide a real fault.
 2. `8`: which group of checks, or **shard**, runs it.
 3. What it proves, in plain words.
 4. The command that runs it.
@@ -37,4 +37,4 @@ The plain words matter most. When a check fails, its description is the first th
 
 ## Summary
 
-Every feature carries a test that would notice if it broke. It's the last idea in this book, and the one that let everything else be built.
+Every feature carries a test that would notice if it broke. That idea let everything else be built. One chapter is left: the newest ground.

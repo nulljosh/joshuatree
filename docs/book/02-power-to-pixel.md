@@ -4,7 +4,7 @@ This chapter follows the kernel through its first second, from the moment the fi
 
 ## Two machines, one desktop
 
-Joshua Tree runs on two kinds of computer, and each one starts in its own way.
+This chapter follows two machines, the 32-bit PC and the Raspberry Pi 4, and each one starts in its own way. The 64-bit PC gets Chapter 10 to itself.
 
 On a PC, the firmware loads `kernel.elf` into memory and jumps to it. By then the processor is in **32-bit protected mode**, the mode that lets it use lots of memory and keep programs from damaging each other. From there, the code in `kernel/` and `drivers/` takes over.
 
