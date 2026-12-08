@@ -6,7 +6,7 @@ Claude works toward v20 one pull request at a time until weekly usage reaches 75
 
 ## Where things stand
 
-16.1.0 is the pull request this file ships in (branch `cores-16`). Live before it: 16.0.0 (PR 1299), which Joshua said to release ahead of its board test (TESTING.md step 49, Samantha with the Mac off), and 16.0.1 (PR 1300), the art-film trailer and the book's pictures in blue dots and scanlines.
+16.2.0 is the pull request this file ships in (branch `sam-162`). Live before it: 16.1.0 (PR 1301), 16.1.1 (PR 1302, the privacy page), 16.0.0 (PR 1299), which Joshua said to release ahead of its board test (TESTING.md step 49, Samantha with the Mac off), and 16.0.1 (PR 1300), the art-film trailer and the book's pictures in blue dots and scanlines.
 
 In 16: the Mac relay, its tools and the PC's Claude app are gone, and the checks run against `tools/checks/turing_stub.py`. `tools/film/build.py` cuts the landing film; 16.0.1 replaced 16's. Hints in Depths, Bricks and Chess fit their line (`jt_text_hints`). The starter contact has a made-up number; the real one is still in the git history. There is no 15.13.4: its fixes are here.
 
@@ -16,9 +16,13 @@ The card in the Pi is a 16.0.0 test build off 15.9.2, not the release. `update` 
 
 `kernel/smpwork.h` splits one kernel job between every core behind a lock on all three ports, the wallpaper first, and `smp test` proves it. The Pi's 16.0.0 test card can take this one with `update`.
 
+## In 16.2.0: Samantha does it
+
+Joshua asked for a QA of her with screenshots until A+. Plain speech, notes, reminders and the volume are handled on the Pi (`samlocal.h`), the release image carries plankc, and Turing 10.7.x writes the apps with a drawing kit and five examples (`web/plank_kit.js` there). `tools/film/sam-live.py` takes the pictures against the live service: run it in a throwaway workflow, look at every picture. Board step: TESTING.md 58.
+
 ## Next, in order
 
-1. See 16.1.0 live: the release, `landing/version.txt`, the README badges.
+1. See 16.2.0 live: the release, `landing/version.txt`, the README badges.
 2. The rest of 17: the PC's cores take app threads; the Pi's USB, Bluetooth and Wi-Fi polling on core 1 behind locks; a check that a busy app does not slow a key's echo. Then `smp test` on the board.
 3. Samantha's own window: chat bubbles, a text box, a mic button, opened from her dock icon.
 4. Our apps on the Pi (`/jt-sync`): Patois needs `JT_SYS_HTTP_GET` on arm64 and more than the 54 courses `worker.js` lets through. Then Keyrate, Clock and Toroid; then Melete, Scrounger, Airwell and Epiphany.
@@ -27,7 +31,7 @@ The card in the Pi is a 16.0.0 test build off 15.9.2, not the release. `update` 
 7. Wi-Fi after a warm restart, gone once in several on 2026-12-06, cause unknown. The mouse too: `bt status` says whether the reconnect run gave up. Do not dial forever (PR 1272).
 8. The Brick app has the Apps icon in Launchpad: give it its own.
 9. Board list (TESTING.md 49 to 55), when Joshua has the Pi in front of him.
-10. Clean up: remote branches `ci/v16-quick`, `ci/book-pdf`, `ci/icons`, `ci/film` and `ci/cores` are throwaways.
+10. Clean up: remote branches `ci/v16-quick`, `ci/book-pdf`, `ci/icons`, `ci/film`, `ci/cores`, `ci/sam-qa` and `ci/sam-qa2` are throwaways.
 
 ## Restart prompt
 
