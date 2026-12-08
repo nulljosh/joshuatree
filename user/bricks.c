@@ -75,8 +75,10 @@ static void band(void) {
     int x = text("Score ", cw() - 200, 12, HINT, JT_FACE_BODY); x = text(num, x, 12, INK, JT_FACE_BOLD);
     utoa10((unsigned)lives, num);
     x = text("   Balls ", x, 12, HINT, JT_FACE_BODY); text(num, x, 12, INK, JT_FACE_BOLD);
+    char fit[96];
     const char *msg = over ? (left ? "Out of balls. Space plays again." : "Cleared. Space plays again.")
                     : paused ? "Paused. p plays on." : held ? "Space launches   Left and Right move   esc closes" : "Left and Right move   p pauses   esc closes";
+    msg = jt_text_hints(JT_FACE_BODY, msg, cw() - 200 - 16 - 20, fit);   /* clear of the score */
     text(msg, 16, 12, over && !left ? 0x002F7B4F : HINT, JT_FACE_BODY);
 }
 static void full(void) {
