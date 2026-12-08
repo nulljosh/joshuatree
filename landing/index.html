@@ -648,9 +648,9 @@ p,li,.sub{text-wrap:pretty}
     background: rgba(255, 255, 255, .14); border: 1px solid rgba(255, 255, 255, .42); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 10px 24px -14px rgba(20, 10, 40, .5);
     -webkit-backdrop-filter: blur(8px) saturate(1.3); backdrop-filter: blur(8px) saturate(1.3);
     animation: jt-drift calc(6s + var(--d) * 1s) ease-in-out calc(var(--d) * -1.3s) infinite alternate; }
-  .g-l { left: calc(2% + var(--c) * var(--s) * 1.06); bottom: calc(8% + var(--r) * var(--s) * 1.06); }
-  .g-r { right: calc(3% + var(--c) * var(--s) * 1.06); bottom: calc(12% + var(--r) * var(--s) * 1.06); }
-  .g-m { --s: clamp(22px, 2.8vw, 38px); left: calc(50% + var(--c) * var(--s) * 1.06 - var(--s) * 1.5); bottom: calc(30% + var(--r) * var(--s) * 1.06); left: calc(14% + var(--c) * var(--s) * 1.06); }
+  .g-l { left: calc(2% + var(--c) * var(--s) * 1.06); bottom: calc(21% + var(--r) * var(--s) * 1.06); }   /* 16.1.2: every square clear of the dock */
+  .g-r { right: calc(3% + var(--c) * var(--s) * 1.06); bottom: calc(21% + var(--r) * var(--s) * 1.06); }
+  .g-m { --s: clamp(22px, 2.8vw, 38px); left: calc(50% + var(--c) * var(--s) * 1.06 - var(--s) * 1.5); bottom: calc(38% + var(--r) * var(--s) * 1.06); left: calc(14% + var(--c) * var(--s) * 1.06); }
   @keyframes jt-drift { from { transform: translateY(-5px); } to { transform: translateY(5px); } }
   @media (max-width: 700px) { .hero-card { min-height: 88svh; padding-top: 112px; background-position: 30% 100%; } .hero .boot-btn, .hero-ghost { min-width: 240px; justify-content: center; } .hero-sub { font-size:var(--t17);line-height:var(--lh17);letter-spacing:var(--tr17)} .g-m, .g-l:nth-child(n+5), .g-r:nth-child(n+12) { display: none; } }
   @media (prefers-reduced-motion: reduce) { .g, .hero .eyebrow a::after { animation: none; } }
@@ -743,7 +743,8 @@ p,li,.sub{text-wrap:pretty}
   <!-- 13.21.3: one painted card, after Plank, Keyrate and Joshua's reference: the park at dusk fills it, the line
        sits in its sky, and frosted glass tiles (the painting's own pixels, blown up) float over the desert. -->
   <div class="hero-card">
-    <div class="hero-shot"><img src="shots/desktop-apps.webp" alt="The Joshua Tree desktop: the park painting, the menu bar and the dock" width="1920" height="1080"></div>
+    <!-- 16.1.2: the Pi's desktop, all 16 dock icons (the PC's has 12): tools/film/clips/desktop.png, taken by tools/film/shoot.py -->
+    <div class="hero-shot"><img src="shots/desktop-pi.webp" alt="The Joshua Tree desktop: the park painting, the menu bar and the dock" width="1920" height="1080"></div>
     <div class="glass" aria-hidden="true" inert><i class="g g-l" style="--c:0;--r:1;--d:0"></i><i class="g g-l" style="--c:1;--r:1;--d:2"></i><i class="g g-l" style="--c:0;--r:2;--d:4"></i><i class="g g-l" style="--c:1;--r:2;--d:1"></i><i class="g g-l" style="--c:2;--r:0;--d:3"></i><i class="g g-l" style="--c:0;--r:3;--d:0"></i><i class="g g-l" style="--c:-1;--r:2;--d:2"></i><i class="g g-r" style="--c:0;--r:0;--d:0"></i><i class="g g-r" style="--c:0;--r:1;--d:2"></i><i class="g g-r" style="--c:1;--r:1;--d:4"></i><i class="g g-r" style="--c:0;--r:2;--d:1"></i><i class="g g-r" style="--c:1;--r:3;--d:3"></i><i class="g g-r" style="--c:-1;--r:1;--d:0"></i><i class="g g-r" style="--c:2;--r:2;--d:2"></i><i class="g g-m" style="--c:0;--r:0;--d:0"></i><i class="g g-m" style="--c:1;--r:0;--d:2"></i><i class="g g-m" style="--c:1;--r:1;--d:4"></i><i class="g g-m" style="--c:2;--r:1;--d:1"></i></div>
     <div class="hero-copy">
       <h1>A computer, <em>from scratch.</em></h1>
@@ -1001,7 +1002,7 @@ p,li,.sub{text-wrap:pretty}
     </div>
   </nav>
   <div class="foot-bar">
-    <p class="foot-meta">Joshua Tree v<span data-fact="version">16.1.1</span> &middot; Apache License 2.0 &middot; &copy; 2026 Joshua Trommel &middot; Made with <span class="heart">&hearts;</span> in Vancouver, BC</p>
+    <p class="foot-meta">Joshua Tree v<span data-fact="version">16.1.2</span> &middot; Apache License 2.0 &middot; &copy; 2026 Joshua Trommel &middot; Made with <span class="heart">&hearts;</span> in Vancouver, BC</p>
   </div>
   <div class="foot-landscape" aria-hidden="true"><canvas></canvas></div>
 </footer>
