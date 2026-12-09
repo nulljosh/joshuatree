@@ -1,6 +1,6 @@
 /* 15.4.0: `perf`, the kernel benchmark on ARM, the same numbers tools/bench.sh reads from kernel/bench.c on the PC, so
-   every build reports one table (docs/ROADMAP.md, Benchmarks). Timed with the generic counter. context_switch waits for
-   17 (Every core): this kernel has one core and no kernel threads to switch between. */
+   every build reports one table (docs/ROADMAP.md, Benchmarks). Timed with the generic counter. context_switch is n/a:
+   the kernel has no threads of its own to switch between (17 put four cores to work, but on app threads). */
 extern void (*cmd_out)(const char *s);
 unsigned long cnt_now(void); unsigned long cnt_hz(void);
 void *kmalloc(unsigned int n); unsigned long heap_mark(void); void heap_release(unsigned long m);
@@ -26,7 +26,7 @@ const char *perf_line(void) {
     unsigned long t = 0;
     if (a && b) { for (unsigned i = 0; i < 256 * 1024; i++) a[i] = (char)i; c = cnt_now(); for (int i = 0; i < 64; i++) memcpy(b, a, 256 * 1024); t = us(c); }
     row("memcpy", t ? 16UL * 1000000UL / t : 0, "MB/s");
-    pa("perf: context_switch n/a, one core and no kernel threads until 17\n");
+    pa("perf: context_switch n/a, the kernel has no threads of its own to switch between yet\n");   /* 17.1.0: four cores since 17, but app threads are not timed here */
     t = 0;
     if (a && sd_ready()) { c = cnt_now(); unsigned lba = 0; for (; lba < 256; lba += 8) if (!emmc_read(lba, 8, a)) break; if (lba >= 256) t = us(c); }
     heap_release(m);

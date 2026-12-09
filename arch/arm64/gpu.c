@@ -313,10 +313,10 @@ static void gpu_num(const char *a, unsigned v, const char *b) {   /* one line fo
    screen, the bench, then one full-screen present through the V3D, each PASS or FAIL, and one summary line. Presenting is
    left off; `gpu present on` keeps it. */
 static int gpu_test_step(const char *name, int ok, int *pass) { cmd_out(ok ? "gpu test: PASS " : "gpu test: FAIL "); cmd_out(name); cmd_out("\n"); *pass += ok; return ok; }
-static void gpu_test(void) {
+static int gpu_test(void) {   /* 17.1.0: returns how many of the six passed, for `board` */
     int pass = 0;
-    if (!gpu_test_step("bring-up", gpu_bringup(cmd_out), &pass)) { cmd_out("gpu test: stopped, the V3D did not come up\n"); return; }
-    if (!gpu_test_step("clear", gpu_clear(cmd_out, 0xff2c50b5u), &pass)) { cmd_out("gpu test: stopped, the V3D ran no job\n"); return; }
+    if (!gpu_test_step("bring-up", gpu_bringup(cmd_out), &pass)) { cmd_out("gpu test: stopped, the V3D did not come up\n"); return pass; }
+    if (!gpu_test_step("clear", gpu_clear(cmd_out, 0xff2c50b5u), &pass)) { cmd_out("gpu test: stopped, the V3D ran no job\n"); return pass; }
     int w = (int)fb_w / 3 & ~15, h = (int)fb_h / 3, x = ((int)fb_w - w) / 2 & ~15, y = ((int)fb_h - h) / 2;
     gpu_test_step("fill", gpu_fill(cmd_out, fb, fb_pitch, x, y, w, h, fb_color(0xb5502cu) | 0xff000000u), &pass);
     gpu_test_step("copy", gpu_copy(cmd_out, fb, fb_pitch, fb + w, fb_pitch, w, h), &pass);
@@ -328,7 +328,9 @@ static void gpu_test(void) {
     if (gpu_present_fails != f0) { cmd_out("gpu test: the present fell back: "); cmd_out(glast); cmd_out("\n"); }
     desk_redraw();   /* 15.1.2: fill and copy drew into fb itself; the board showed a window's title bar torn by the copy */
     gpu_num("gpu test: ", (unsigned)pass, pass == 6 ? " of 6 passed. gpu present on to keep the V3D presenting\n" : " of 6 passed. Send these lines\n");
+    return pass;
 }
+int gpu_test_passes(void) { return gpu_test(); }   /* board.c */
 int gpu_command(const char *q, unsigned n) {   /* cmd.c: `gpu`, `gpu clear`, `gpu fill`, `gpu copy`, `gpu bench`, `gpu present [on|off]`, `gpu test` */
     if (n < 3 || q[0] != 'g' || q[1] != 'p' || q[2] != 'u') return 0;
     if (n == 3) { gpu_bringup(cmd_out); return 1; }

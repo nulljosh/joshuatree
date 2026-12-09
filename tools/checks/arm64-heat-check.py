@@ -26,7 +26,7 @@ HOST = r'''
 #include <string.h>
 #define HEAT_HOST_TEST
 volatile unsigned mbox[36];
-static unsigned deny_now, deny_max, deny_clk, calls, arm_hz = 600000000u, throttle_hz;
+static unsigned deny_now, deny_max, deny_clk, calls, arm_hz = 600000000u, throttle_hz, temp_mc = 52143;
 int mbox_call(void) {
     calls++;
     unsigned tag = mbox[2];
@@ -39,7 +39,7 @@ int mbox_call(void) {
     }
     unsigned deny = tag == 0x00030006u ? deny_now : deny_max;
     mbox[4] = deny ? 8 : 0x80000000u | 8;
-    mbox[6] = tag == 0x00030006u ? 52143 : 85000;
+    mbox[6] = tag == 0x00030006u ? temp_mc : 85000;
     return 1;
 }
 #include "heat.c"
@@ -48,6 +48,10 @@ int main(void) {
     assert(heat_full_speed() == 1800 && arm_hz == 1800000000u);   /* 15.1.2: asked for the maximum, and set */
     assert(!strcmp(heat_line(), "temp: 52.1 C, the chip slows down at 85.0 C, cpu 1800 MHz\n"));
     throttle_hz = 600000000u; assert(!strcmp(heat_line(), "temp: 52.1 C, the chip slows down at 85.0 C, cpu 600 MHz\n")); throttle_hz = 0;   /* 15.3.1: hot: the real speed */
+    assert(heat_ok() == 1);   /* 17.1.0, `board`: 52.1 C against 85.0, and at its 1800 MHz top */
+    throttle_hz = 1500000000u; assert(heat_ok() == 0); throttle_hz = 0;   /* slowed for heat */
+    temp_mc = 76000; assert(heat_ok() == 0); temp_mc = 52143;   /* within 10 C of the slow-down point */
+    deny_clk = 1; assert(heat_ok() == -1); deny_clk = 0;   /* cannot tell */
     deny_clk = 1; arm_hz = 600000000u; assert(heat_full_speed() == 0 && arm_hz == 600000000u);   /* refused: nothing set */
     assert(!strcmp(heat_line(), "temp: 52.1 C, the chip slows down at 85.0 C\n")); deny_clk = 0;
     deny_max = 1; assert(!strcmp(heat_line(), "temp: 52.1 C, cpu 600 MHz\n"));
@@ -71,6 +75,8 @@ assert gate in src and host(src.replace(gate, "", 1)) != 0, "the copy with no re
 full = "!clk_tag(0x00030004u, 0, &max) || !clk_tag(0x00038002u, max, &set)"
 assert full in src and host(src.replace(full, "!clk_tag(0x00030004u, 0, &max) || !clk_tag(0x00030002u, 0, &set)", 1)) != 0, "the copy that never sets the clock passed"
 assert host(src.replace("clk_tag(0x00030047u, 0, &hz)", "clk_tag(0x00030002u, 0, &hz)", 1)) != 0, "the copy that shows the asked-for clock passed"
+assert host(src.replace("now + 10000u < max", "now < max", 1)) != 0, "17.1.0: the copy that calls a chip 1 C from slowing down cool passed"
+assert host(src.replace(" && hz / 10u >= top / 100u * 9u", "", 1)) != 0, "17.1.0: the copy that ignores a chip slowed for heat passed"
 print("PASS: host: the chip's temperature and its slow-down point to a tenth of a degree; a refused tag says so (the copy with no response-bit gate fails); 15.1.2: the ARM clock goes from 600 to its 1800 MHz maximum and temp shows it (the copy that only reads the clock fails)", flush=True)
 
 subprocess.run(["make", "-s", "-C", str(ARCH), "kernel8.elf", "heat-kernel8.img"], check=True, capture_output=True)

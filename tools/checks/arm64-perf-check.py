@@ -2,7 +2,7 @@
 """15.4.0, the kernel benchmark on ARM (arch/arm64/perf.c, the `perf` command).
 
 QEMU virt with a card: `perf` typed in the Terminal prints boot_to_desktop, heap_alloc_free, memcpy and disk_read, each
-a positive number in its unit, and says context_switch waits for 17. The numbers move with the host; the board's are
+a positive number in its unit, and says context_switch is n/a (no kernel threads to switch between). The numbers move with the host; the board's are
 in docs/TESTING.md once Joshua runs it there.
 
 Skips (exit 0) when clang, ld.lld or qemu-system-aarch64 is missing.
@@ -66,4 +66,4 @@ for name, unit in (("boot_to_desktop", "ms"), ("heap_alloc_free", "ns/op"), ("me
 if "perf: context_switch n/a" not in out: fails.append("context_switch line")
 if "KERNEL CRASH" in uart(): fails.append("crash")
 if fails: print("FAIL: " + ", ".join(fails)); sys.exit(1)
-print("PASS: `perf` on ARM prints boot to desktop, heap, memcpy and card read speed as positive numbers, and says context switch waits for 17")
+print("PASS: `perf` on ARM prints boot to desktop, heap, memcpy and card read speed as positive numbers, and says context switch is n/a")

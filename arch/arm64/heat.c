@@ -48,7 +48,15 @@ const char *heat_line(void) {
     ha("\n");
     return hl;
 }
+/* 17.1.0, for `board`: 1 when the chip is at least 10 C below the point where the firmware slows it, and running at 90% or
+   more of its top clock, so not slowed for heat. A fan on the Pi should keep both true under load. -1 when it cannot tell. */
+int heat_ok(void) {
+    unsigned now, max, hz, top;
+    if (!heat_tag(0x00030006u, &now) || !heat_tag(0x0003000au, &max) || !clk_tag(0x00030047u, 0, &hz) || !clk_tag(0x00030004u, 0, &top)) return -1;
+    return now + 10000u < max && hz / 10u >= top / 100u * 9u;
+}
 #else
+int heat_ok(void) { return -1; }
 const char *heat_line(void) { (void)hc; return "temp: no sensor on this machine\n"; }
 unsigned heat_full_speed(void) { return 0; }
 #endif

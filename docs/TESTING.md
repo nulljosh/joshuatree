@@ -68,5 +68,6 @@ Everything here runs on the Pi by itself (Joshua, 2026-11-30: nothing may need t
 56. **Hold to move (15.12.0).** Bricks: hold an arrow and the paddle slides, then drag it with the mouse. Depths: hold two arrows to walk and turn at once.
 57. **Samantha on the Pi (15.12.0).** `sam what's the weather`, `sam what time is it`, `sam open notes`. Each answers at once, with only the answer on screen.
 58. **Samantha does it (16.2.0).** `sam can you open the calculator for me`, `sam turn it up`, `sam take a note buy milk`, then open Notes: it is there. `sam remind me to call mom` with Reminders open: the line appears. `sam build an app called dice that rolls a die`: it opens in under a minute with no code on screen, and Space rolls. Close it, then `sam open dice`. `sam set a timer for 10 seconds`: three chimes, and Time is up in the menu bar.
+59. **The board checks in one (17.1.0).** With the fan on, open Terminal and type `board`. It runs `cores`, `smp test`, `temp` and `gpu test`, then `perf`, and ends `board: 4 of 4 passed`. Send a photo of the screen: the perf lines are the Pi's first benchmark numbers since 17.
 
 Steps 1 to 3 are 10.0. Step 4 is 9.0's touch screen. Steps 5 to 9 are the 8.x fixes.
