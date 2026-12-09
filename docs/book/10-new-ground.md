@@ -61,6 +61,6 @@ Since 15.12 this works on all three machines, including a PC that starts through
 
 ## What's next
 
-Version 16 cut the last cord. A few tools used to lean on a program running on a Mac. That program is gone, and nothing in Joshua Tree needs a second computer. Version 17 gave every core real work. Version 18 is about your files: a USB stick formatted on a Mac, and an app copied onto it that runs.
+Version 16 cut the last cord. A few tools used to lean on a program running on a Mac. That program is gone, and nothing in Joshua Tree needs a second computer. Version 17 gave every core real work. Version 18 carried your files anywhere: a USB stick formatted on a Mac, and an app copied onto it that runs (Chapter 5). Version 19 is about screens: two monitors on one Pi.
 
 The 64-bit PC still needs its own `user/libjt` before the apps can run on it. After that comes a real PC starting from a USB stick, and the proof will be a photograph of its screen. `docs/ROADMAP.md` keeps the order. When those land, this chapter grows with them.
