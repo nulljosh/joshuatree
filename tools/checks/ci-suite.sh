@@ -160,7 +160,8 @@ once|2|Shell regression suite (heap, task, preempt, kill, ring3, ps)|./tools/che
 once|3|Small tool picker in C agrees with its Python reference (pickcheck, no network)|./tools/checks/picker-check.sh
 once|1|Ring-3 reference program against the v1 syscall ABI|./tools/checks/usertest-check.sh
 once|1|Ring-3 program writing a real file against the v2 syscall ABI|./tools/checks/notetest-check.sh
-once|1|Keyrate runs as a ring-3 process with its own window; crashing it leaves the desktop alive (v3 syscall ABI)|python3 ./tools/checks/ring3app-check.py
+once|1|Keyrate runs as a ring-3 process with its own window, a 30-second run ends in its result (16.4.0); crashing it leaves the desktop alive (v3 syscall ABI)|python3 ./tools/checks/ring3app-check.py
+once |1|Keyrate scores exactly as the real app: all of nulljosh/keyrate's tests/vectors.json, and its worst-keys order (16.4.0) (static)|python3 ./tools/checks/keyrate-score-check.py
 once|4|Toroid runs as a ring-3 process through the table-driven launcher: draws generations, closes both ways, crashes safely, desktop alive|python3 ./tools/checks/ring3toroid-check.py
 once|3|Calculator runs as a ring-3 process through the table-driven launcher: evaluates 12*3=36 and 5/0=0 through the real parser, closes both ways, crashes safely, desktop alive|python3 ./tools/checks/ring3calc-check.py
 once|1|Quotes runs as a ring-3 process through the table-driven launcher: draws the option grid, answers right and wrong through the real logic, closes both ways, crashes safely, desktop alive|python3 ./tools/checks/ring3quotes-check.py

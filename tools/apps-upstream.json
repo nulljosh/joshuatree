@@ -13,7 +13,7 @@
       "repo": "nulljosh/keyrate",
       "synced": "7119e93205aeca9c2caed27b35ebeeb304115add",
       "date": "2026-10-13",
-      "note": "the copy is older than the upstream repo, so the baseline is its first commit"
+      "note": "the copy is older than the upstream repo, so the baseline is its first commit. 16.4.0 ported the scoring (held to tests/vectors.json at 3d6f5246), the 30-second run and the worst-keys result; the word list, quotes, modes, lessons and accounts are not here yet, so synced stays put"
     },
     "toroid": {
       "file": "user/toroid.c",
