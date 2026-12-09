@@ -20,6 +20,7 @@
 #include "jtsys.h"
 #include "libjt/text.h"
 #include "libjt/hires.h"
+#define JT_EV_RELOAD 6   /* 16.2.0, Pi only (arch/arm64/appwin.c app_reload): Samantha changed the file this app shows; read it again. Here, not in jtsys.h, which every app and picture is built from */
 
 #define BG     0x00FAF8F6
 #define INK    0x001C1C1E
@@ -298,6 +299,7 @@ void _start(int argc, char **argv) {
             } else if (ev.b >= field_y()) sel = -1;
             draw(); flags = JT_POLL_PRESENT; continue;
         }
+        if (ev.kind == JT_EV_RELOAD) { load(); sel = -1; top = 0; say("reminders: loaded ", (unsigned)count); draw(); flags = JT_POLL_PRESENT; continue; }   /* 16.2.0: Samantha added one */
         if (ev.kind != JT_EV_KEY) { flags = JT_POLL_PRESENT; continue; }
         int k = ev.a;
         if (k == '`') { jt_write(1, "reminders: crashing on purpose\n", 31); *(volatile int *)0 = 1; }

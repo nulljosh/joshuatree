@@ -14,9 +14,11 @@ m = re.search(r"/\* pi-actions begin.*?/\* pi-actions end \*/", src, re.S)
 if not m:
     print("FAIL: no pi-actions block in arch/arm64/ask.c"); sys.exit(1)
 ACTIONS = ["[[note TEXT]]", "[[say TEXT]]", "[[led blink]]", "[[open APP]]", "[[browse URL]]", "[[calc EXPR]]", "[[status]]", "[[save NAME]]", "[[list]]", "[[read NAME]]", "[[app NAME]]"]
+# 16.2.0: Turing looks for these words to know what this Pi can do (worker.js PI_KEEPS, PI_GAMES_TOO, "[[remind TEXT]]")
+TOLD = ["[[note TEXT]] keeps", "an app or a game"]
 pi_sys = re.search(r"static const char SAM_SYSTEM\[\] =[^\n]*\n(.*?);\n", src, re.S)
 pi_text = "".join(re.findall(r'"((?:[^"\\]|\\.)*)"', pi_sys.group(1))).replace('\\"', '"').replace("\\\\", "\\") if pi_sys else ""
-missing = [a for a in ACTIONS if a not in pi_text]
+missing = [a for a in ACTIONS + TOLD if a not in pi_text] + ([] if '{ "remind", "TEXT",' in src else ["the remind plugin"])
 if missing or "ask first" not in pi_text or "direct_post" not in src or "SAM_SYSTEM" not in src[src.find("static int direct_post"):]:
     print("FAIL: ask.c's SAM_SYSTEM lacks %s or the ask-first rule, or direct_post does not send it" % (missing or "nothing")); sys.exit(1)
 
@@ -39,12 +41,14 @@ CASES = [   # reply -> printed text, actions as "kind:text"
     ("No.\n[[listx]]\n[[read]]", "No.", ["0:listx", "0:read"]),
     ("Here.\n```c\nint main(void){}\n```\n[[save HELLO.C]]", "Here.\n```c\nint main(void){}\n```", ["8:HELLO.C"]),
     ("Built.\n```plank\nfn main() {}\n```\n[[app sun]]", "Built.\n```plank\nfn main() {}\n```", ["11:sun"]),   # 6.59.0
+    ("Kept.\n[[remind call mom]]", "Kept.", ["18:call mom"]),   # 16.2.0: the third plugin row
 ]
 harness = m.group(0) + r"""
 #include <stdio.h>
 #include <string.h>
 void nimble_say(const char *q, unsigned n) { (void)q; (void)n; }   /* the plugins' own code is the kernel's; only the table is under test */
 void shortcut_act(const char *q, unsigned n) { (void)q; (void)n; }
+void remind_act(const char *q, unsigned n) { (void)q; (void)n; }
 int main(int argc, char **argv) {
     {   /* [[save]]'s helpers: the first fenced block, and a name the person typed */
         const char *r = "Here.\n```c\nint x;\n```\nmore"; unsigned at = 0, l = code_block(r, (unsigned)strlen(r), &at);

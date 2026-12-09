@@ -133,27 +133,33 @@ To use another service, put `JT/SAMANTHA.TXT` on the card. It has a `url=https:/
 
 #### What to ask her
 
-Put `sam` in front of each. The Pi answers the first four rows itself (15.12.0) and sends nothing. The rest worked on the hosted Samantha on 2026-12-06.
+Put `sam` in front of each, and say it your way: "can you open the calculator for me" works as well as "open calculator". The Pi does the first eight rows itself and sends nothing (15.12.0, more in 16.2.0).
 
 | Ask | What happens |
 |---|---|
 | `what's the weather`, `what's the weather tomorrow` | The Weather app's reading, for your city |
 | `what time is it`, `what day is it` | The Pi's own clock |
-| `open notes`, `open the calculator` | The app opens |
+| `open notes`, `launch chess`, `play some music`, `open dice` | The app opens, one she built too |
+| `turn it up`, `volume 40`, `mute` | The volume |
+| `set a timer for 5 minutes`, `remind me in an hour to call mom`, `how long is left`, `cancel the timer` | It chimes and shows in the menu bar. A restart forgets it |
+| `take a note buy milk` | A new note in Notes |
+| `remind me to call mom`, `add eggs to my list` | A line in Reminders. It does not ring |
 | `what is 17% of 240` | The sum |
-| `why is the sky blue`, `who wrote Hamlet`, `how far away is the moon` | A short answer |
-| `convert 10 miles to km` | The conversion |
+| `why is the sky blue`, `who wrote Hamlet`, `write a haiku about rain` | A short answer |
+| `build an app called dice that rolls a die`, `make me a snake game` | She writes it, the Pi builds it and opens it. Often under half a minute |
+| `write a python script that counts to ten and save it as count.py` | The code, saved in `JT/` |
+| `read count.py`, `list my files`, `go to example.com` | The file, the list, the page as text |
 | `blink the light`, `pi status` | The green light blinks, or the Pi's address, clock and Wi-Fi print |
 | `say good morning` | She says it out loud |
-| `tell me a joke` | A joke |
 
-Not yet, on the hosted service: the weather or the time in another city, writing code, reading a web page, listing files, making an app and follow-up questions. For stocks open the app. She has no timer: the Clock app has a countdown. `take a note` prints the note in the Terminal, it does not save it in Notes. Ask many questions in a row and the service answers 429: wait a minute.
+Not yet: the weather or the time in another city, and stocks (open the app). No alarm at a set hour either. Small apps and games work best. Ask many questions in a row and the service answers 429: wait a minute.
 
 Samantha can act on the Pi. She does it with action lines at the end of an answer, inside `[[ ]]`, at most 80 characters:
 
 | Action | What the Pi does |
 |---|---|
-| `[[note TEXT]]` | Prints TEXT |
+| `[[note TEXT]]` | Keeps TEXT in Notes |
+| `[[remind TEXT]]` | Adds TEXT to Reminders |
 | `[[say TEXT]]` | Says it out loud through the jack |
 | `[[led blink]]` | Blinks the green light (not on QEMU) |
 | `[[open APP]]` | Opens an app by name |
@@ -162,7 +168,7 @@ Samantha can act on the Pi. She does it with action lines at the end of an answe
 | `[[status]]` | Prints the Pi's address, clock and Wi-Fi |
 | `[[save NAME]]` | Saves the answer's first code block to `JT/NAME`. Only a name you typed |
 | `[[list]]`, `[[read NAME]]` | List `JT/`, or read a file back to her |
-| `[[app NAME]]` | Builds the first code block as a Plank app in `JT/APPS/`, only when you asked for an app |
+| `[[app NAME]]` | Builds the first code block as a Plank app in `JT/APPS/`, only when you asked for an app or a game |
 
 She can change files only where you named them, inside `JT/`. Boot files are refused. The loop runs up to 5 steps per question, with 4 actions per answer. Esc stops it.
 
@@ -323,7 +329,7 @@ The store: `install NAME` (or `sudo install NAME` with accounts) fetches a signe
 tools/plankapp.sh hello.pk     # builds HELLO.APP on the Mac
 ```
 
-A card flashed with `tools/flash-pi.sh` carries plankc, so the Pi builds Plank apps itself. Write `JT/HELLO.PK`, then in the Terminal `userrun plankc build HELLO.PK` and `userrun hello`. A mistake prints the line and the reason, and goes in `JT/APPS/HELLO.ERR`.
+The release image carries plankc (16.2.0), so any Pi that ran `update` builds Plank apps itself. Write `JT/HELLO.PK`, then in the Terminal `userrun plankc build HELLO.PK` and `userrun hello`. A mistake prints the line and the reason, and goes in `JT/APPS/HELLO.ERR`.
 
 A Plank app gets a window through `jtw`: `jtw_open()`, `jtw_fill(x, y, w, h, colour)`, `jtw_text(x, y, text, colour, bold)`, `jtw_present()` and `jtw_wait()`. `store/slide.pk` is a whole example.
 

@@ -36,6 +36,23 @@
     app movies
     app photos
     app coda
+/* 16.2.0: plankc, the Plank compiler, when the build is given it (make PLANKC_APP=PLANKC.APP, tools/plankapp.sh --plankc; release.yml
+   does), with its runtime, so a Pi that only ever ran `update` builds Samantha's apps. ufile.c plankc_runtime puts the runtime on the card. */
+#ifdef PLANKC_APP
+    .balign 16
+plankc_img:
+    .incbin PLANKC_APP
+plankc_img_end:
+#endif
+    .balign 16
+    .global plankc_rt, plankc_rt_len
+plankc_rt:
+#ifdef PLANKC_APP
+    .incbin "../../user/plankc/rt.pk"
+#endif
+plankc_rt_end:
+    .balign 8
+plankc_rt_len: .quad plankc_rt_end - plankc_rt   /* a word, not two labels to compare: clang takes two arrays' addresses as never equal */
 
 /* M3c part 2: loop, the scheduler's test program, made by hand in the same image format: one code page, then the trailer
    { "JTU1", 4096 bytes of code, an empty relocation list }. It asks for its window, then yields forever: it never polls,
@@ -134,6 +151,7 @@ fpkeep_img_end:
 .Lname_movies: .asciz "movies"
 .Lname_photos: .asciz "photos"
 .Lname_coda: .asciz "coda"
+.Lname_plankc: .asciz "plankc"
 .Lname_loop:     .asciz "loop"
 .Lname_fpkeep:   .asciz "fpkeep"
 
@@ -163,6 +181,9 @@ user_apps:
     .quad .Lname_movies, movies_img, movies_img_end
     .quad .Lname_photos, photos_img, photos_img_end
     .quad .Lname_coda, coda_img, coda_img_end
+#ifdef PLANKC_APP
+    .quad .Lname_plankc, plankc_img, plankc_img_end
+#endif
     .quad .Lname_loop, loop_img, loop_img_end
     .quad .Lname_fpkeep, fpkeep_img, fpkeep_img_end
     .quad 0, 0, 0

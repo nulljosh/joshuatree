@@ -97,7 +97,9 @@ static int con_noise(const char *s) {
         "Wi-Fi: found", "Wi-Fi: looked", "Wi-Fi: this Pi", "Wi-Fi: chip", "Wi-Fi: connecting", "Wi-Fi: the router", "Wi-Fi: we answered", "Wi-Fi: handshake",
         "dhcp: lease", "net dhcp", "@", "Wi-Fi: connected", "Internet: online", "bt: no radio found",
         /* 15.12.0: Samantha's progress. A question in the Terminal shows her answer; every error line still shows. */
-        "agent: step ", "samantha: thinking", "samantha: asking ", "tls: kept connection", "weather: live reading", "weather: reading still" };
+        "agent: step ", "samantha: thinking", "samantha: asking ", "tls: kept connection", "calc open", "calc closed", "clock open", "clock closed", "browser open", "browser closed",
+        "browser: dns ok", "browser: tcp ok", "browser: tls ok", "browser: http 200", "browser: body ",   /* 16.2.0: a step that went well; one that failed still shows */
+        "weather: live reading", "weather: reading still" };
     for (unsigned i = 0; i < sizeof skip / sizeof skip[0]; i++) {
         const char *a = s, *b = skip[i];
         while (*b && *a == *b) { a++; b++; }
@@ -593,6 +595,7 @@ static long app_audio(unsigned long op, unsigned long arg, unsigned long size); 
 static int span(unsigned long a, unsigned long n, unsigned long base, unsigned long len) {   /* [a, a+n) inside [base, base+len), written so a + n can never wrap */
     return n <= len && a >= base && a - base <= len - n;
 }
+void plankc_runtime(int shared);        /* ufile.c */
 void ufile_args_start(unsigned slot);   /* ufile.c, 6.69.0: the words after userrun NAME go to this slot's app */
 long ufile_syscall(unsigned long n, unsigned long a0, unsigned long a1, unsigned long a2);   /* ufile.c, M3d: open, read, write (fd 3 and up), close, lseek, readdir, readfile, mkdir, unlink */
 void ufile_release(void);                 /* ...every descriptor the app left open, closed and written back */
@@ -756,10 +759,12 @@ static void app_park(const struct frame *f, const unsigned long *fp, long answer
     app_parked = 1;
     leave_user(0);
 }
+extern unsigned ufile_shared;   /* ufile.c: the app whose root is JT/ */
+static int wd_long(void) { return ap->term || ufile_shared == ap->slot + 1; }   /* 30 s, not 3: the Terminal's own programs, and (16.2.0) plankc on Samantha's app, which compiles for seconds without a call */
 int app_preempt(const struct frame *f, const unsigned long *fp, unsigned long spsr) {   /* from exc_irq at a slice's end: 0 the watchdog's case, 1 run on */
     /* 3 s of slices with no call from any thread stops an app: it is frozen. A job started from the Terminal (`userrun`: plankc
        compiling) gets 30 s, since the slices keep the desktop going and a slow runner took plankc past 3 s. */
-    if (!app_running || ++ap->spin >= (ap->term ? 3000u : 300u)) return 0;
+    if (!app_running || ++ap->spin >= (wd_long() ? 3000u : 300u)) return 0;
     if (!fp || ((int)ap->slot == dbg_slot && dbg_left)) { wd_arm(); return 1; }   /* the FP_NOSAVE control build, or being stepped: no switch, the next slice */
     ap->preempts++; ap->cut = 1;
     th_save(f, fp, spsr);
@@ -903,7 +908,7 @@ static void th_exit(unsigned long status) {   /* JT_SYS_THREAD_EXIT: this thread
 }
 static void wd_kill(void) {   /* 4.5: from exc_irq, the app has had its three seconds at EL0 without a syscall */
     wd_live = 0;
-    uart_puts("M4 watchdog: "); uart_puts(app_cur ? app_cur->name : "app"); uart_puts(ap->term ? " ran 30 s without a syscall, stopped\n" : " ran 3 s without a syscall, stopped\n");
+    uart_puts("M4 watchdog: "); uart_puts(app_cur ? app_cur->name : "app"); uart_puts(wd_long() ? " ran 30 s without a syscall, stopped\n" : " ran 3 s without a syscall, stopped\n");
     user_faulted = 1;
     leave_user((unsigned long)-1);
 }
@@ -1515,6 +1520,7 @@ int card_list(char (*out)[9], int max, int allow_unsigned) {
 }
 int userrun(const char *name, unsigned n, int allow_unsigned, unsigned long *status, int *faulted) {   /* -4 not signed, -5 a signature that does not match (6.54.0) */
     const struct user_app *a = user_find(name, n);
+    if (a && n == 6 && name[0] == 'p' && name[1] == 'l') plankc_runtime(0);   /* 16.2.0: the built-in plankc, its runtime beside the person's programs */
     if (!a) a = card_find(name, n, allow_unsigned);
     if (!a) return card_err ? -3 - card_err : -1;
     int r = app_start(a);
@@ -1565,12 +1571,14 @@ int userrun_wait(const char *name, unsigned n, const char *words, unsigned wn, u
     int r = app_start(a);
     if (r) return r;
     struct app *me = ap;
+    ufile_shared = me->slot + 1;   /* 16.2.0: ask.c put her code in JT/, not in the signed-in person's folder, where plankc looked and found nothing */
     unsigned long end = cnt_now() + cnt_hz() * secs;
     while (me->cur == a) {
-        if (cnt_now() > end) { struct app *was = ap; ap = me; app_kill_one("stopped, it ran too long"); ap = was; return -6; }
+        if (cnt_now() > end) { struct app *was = ap; ap = me; app_kill_one("stopped, it ran too long"); ap = was; ufile_shared = 0; return -6; }
         app_tick();
         input_drain();
     }
+    ufile_shared = 0;
     *status = user_status;
     return 0;
 }

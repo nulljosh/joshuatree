@@ -263,8 +263,12 @@ uapp_sdk.o: FORCE
 uapp_%.bin: uapp_%.o $(UJTOBJ) user_c.ld
 	ld.lld -pie --no-dynamic-linker -z norelro -T user_c.ld --oformat binary -o $@ $< --start-lib $(UJTOBJ) --end-lib
 	@test "$$(tail -c 16 $@ | head -c 4)" = JTU1 || { rm -f $@; echo "$@: the JTU1 trailer is not the last 16 bytes (this linker added sections after it)"; exit 1; }
-userapps.o: userapps.S $(UAPPS:%=uapp_%.bin)
-	$(CC) -c userapps.S -o $@
+# 16.2.0: PLANKC_APP= names plankc built by tools/plankapp.sh --plankc; it and its runtime go in the image (release.yml gives it).
+# plankc.cfg holds the last value, so changing it rebuilds.
+plankc.cfg: FORCE
+	@echo '$(abspath $(PLANKC_APP))' | cmp -s - $@ || echo '$(abspath $(PLANKC_APP))' > $@
+userapps.o: userapps.S $(UAPPS:%=uapp_%.bin) plankc.cfg $(PLANKC_APP) ../../user/plankc/rt.pk
+	$(CC) $(if $(PLANKC_APP),-DPLANKC_APP='"$(abspath $(PLANKC_APP))"') -c userapps.S -o $@
 vectors.o: vectors.S
 	$(CC) -c $< -o $@
 # main.c is being split (4.23.2 on): MAINSRC is main.c and the files cut out of it. Every build that compiles main.c
@@ -414,7 +418,7 @@ run: kernel8.elf
 run-pi: kernel8.img
 	qemu-system-aarch64 -machine raspi4b -nographic -serial null -serial mon:stdio -kernel kernel8.img   # serial 0 is the PL011 (the radio's), serial 1 the mini UART console
 clean:
-	rm -rf *.o *.a *.elf *.img hello_c.bin uapp_*.bin sam_cfg.h sam_cfg.h.tmp tls_ta.h bearssl llm.cfg bt_fw.S bt_fw.S.tmp
+	rm -rf *.o *.a *.elf *.img hello_c.bin uapp_*.bin sam_cfg.h sam_cfg.h.tmp tls_ta.h bearssl llm.cfg plankc.cfg bt_fw.S bt_fw.S.tmp
 FORCE:
 .PHONY: feedsfixtest lowmemtest ptrbursttest glitchtest dirtyrecttest brtracetest wifi-fw bt-fw FORCE crashtest fpsave fpnosave oomtest hovertest cursortest dragtest apptest keydbgtest calctest caltest sdtest sdwtest notestest reminderstest
 
