@@ -138,10 +138,13 @@ if LIVE:   # ---- --live: the real Turing, by the Pi's own path, the public root
         b = Boot("live")
         try:
             m = b.ask("sam what is 2 plus 2")
-            b.wait_for(r"(?m)^sam: \S|did not answer|said \d+|no network", 120, m); time.sleep(1); out = b.uart()[m:]
-            check("live: the Pi asks the real turing.jaybulb.com over its own HTTPS and her answer (4) prints",
-                  "samantha: asking turing.jaybulb.com" in out and re.search(r"(?m)^sam: .*\b4\b", out)
-                  and not re.search(r"did not answer|said \d+|no network", out), out[-600:])
+            # the question ends with her timing line; she may answer at once or run a tool first (the real Turing ran
+            # [[calc 2+2]] on the first try: "calc: 2+2 = 4", then a second step), so either carries the 4
+            b.wait_for(r"(?m)^sam: \d+(\.\d+)?s \(find|did not answer|said \d+|no network", 150, m); time.sleep(2); out = b.uart()[m:]
+            check("live: the Pi asks the real turing.jaybulb.com over its own HTTPS, reads her answer, and the 4 comes back",
+                  "samantha: asking turing.jaybulb.com" in out and re.search(r"(?m)^sam: (?!\d+(\.\d+)?s \(find)\S", out)
+                  and re.search(r"(?m)^(sam: (?!\d+(\.\d+)?s \(find)|calc: ).*\b4\b", out)
+                  and not re.search(r"did not answer|said \d+|no network", out), out[-900:])
         finally: b.close()
     finally:
         subprocess.run(["make", "-C", arch, "clean"], capture_output=True)
