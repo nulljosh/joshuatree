@@ -127,6 +127,13 @@ try:
     move(VIEW_X + 24 + 3 * TAB_PITCH + 20, VIEW_Y + 8 + 12); time.sleep(0.3); click(); time.sleep(0.4)
     t = active_tab()
     if t != 3: fails.append(f"clicking the Situation tab did not select it (got {t})")
+    # 2b. 16.3.0: Autopilot, offline. /api/trend came back -ENODEV, so the tab shows the labelled sample, hold SSO.
+    if not wait_serial("epiphany: trend fetch -19", 5):
+        fails.append('the Autopilot fetch of /api/trend did not come back -ENODEV ("epiphany: trend fetch -19")')
+    keys("3"); time.sleep(0.3)
+    if active_tab() != 2: fails.append(f"the 3 key did not select Autopilot (got {active_tab()})")
+    if not wait_serial("epiphany: autopilot hold SSO sample", 5):
+        fails.append('the Autopilot tab did not draw the offline sample ("epiphany: autopilot hold SSO sample")')
     keys("1"); time.sleep(0.3)
     if active_tab() != 0: fails.append("the 1 key did not return to Markets")
 

@@ -93,6 +93,7 @@ async function handleProxy(request, env) {
     if (targetUrl.pathname === "/api/stocks") return handleStocks(targetUrl);
     if (targetUrl.pathname === "/api/weather") return handleWeather(request);
     if (targetUrl.pathname === "/api/quotes") return handleQuotes();
+    if (targetUrl.pathname === "/api/trend") return handleTrend();
     if (targetUrl.pathname === "/api/books") return handleBooks();
     if (targetUrl.pathname === "/api/lexly") return handleLexly(targetUrl);
     if (targetUrl.pathname === "/api/hikko") return handleHikko();
@@ -357,6 +358,50 @@ async function handleQuotes() {
     } catch { return `${symbol} 0 0`; }
   }));
   return new Response(lines.join("\n") + "\n", {headers: WIRE});
+}
+
+// 16.3.0: Epiphany's Autopilot tab (user/epiphany.c), the one trading rule from nulljosh/epiphany's WHITEPAPER.md:
+// hold SSO while the S&P 500 (SPY) is above its 200-day average, else BIL, trading only when the side flips.
+// Lines, prices in cents: "have 1", "spy close ma200", "side SSO|BIL", "since days exact" (trading days on this
+// side; exact 0 when the flip is older than the history), "sso price prev", "bil price prev", then "c" and "m":
+// the last 60 closes and their 200-day averages, for the chart. About 1 KB, inside the 2 KB syscall body.
+// Anything missing: "have 0", and the app keeps its labelled sample.
+const TREND_POINTS = 60;
+function trendWire(closes, sso, bil) {
+  if (closes.length < 201) throw Error("short history");
+  const ma = [];
+  let sum = 0;
+  for (let i = 0; i < closes.length; i++) {
+    sum += closes[i];
+    if (i >= 200) sum -= closes[i - 200];
+    ma.push(i >= 199 ? Math.round(sum / 200) : 0);
+  }
+  const last = closes.length - 1, above = i => closes[i] > ma[i];
+  let since = 0, exact = 0;
+  for (let i = last; i >= 199; i--) { if (above(i) !== above(last)) { exact = 1; break; } since++; }
+  const k = Math.min(TREND_POINTS, closes.length - 199);
+  return ["have 1", `spy ${closes[last]} ${ma[last]}`, `side ${above(last) ? "SSO" : "BIL"}`, `since ${since} ${exact}`,
+    `sso ${sso[0]} ${sso[1]}`, `bil ${bil[0]} ${bil[1]}`, `c ${closes.slice(-k).join(" ")}`, `m ${ma.slice(-k).join(" ")}`].join("\n") + "\n";
+}
+async function handleTrend() {
+  const chart = async (symbol, range) => {
+    const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${symbol}?range=${range}&interval=1d`, {
+      headers: {"User-Agent": "Mozilla/5.0"}, signal: AbortSignal.timeout(8000), cf: {cacheTtl: 600, cacheEverything: true},
+    });
+    if (!r.ok) throw Error("chart");
+    return r.json();
+  };
+  const cents = v => typeof v === "number" && Number.isFinite(v) && v > 0 && v <= 100000 ? Math.round(v * 100) : 0;
+  const quote = d => {
+    const m = d?.chart?.result?.[0]?.meta, price = cents(m?.regularMarketPrice), prev = cents(m?.previousClose ?? m?.chartPreviousClose);
+    if (!price || !prev) throw Error("quote");
+    return [price, prev];
+  };
+  try {
+    const [spy, sso, bil] = await Promise.all([chart("SPY", "2y"), chart("SSO", "1d"), chart("BIL", "1d")]);
+    const closes = (spy?.chart?.result?.[0]?.indicators?.quote?.[0]?.close ?? []).map(cents).filter(Boolean);
+    return new Response(trendWire(closes, quote(sso), quote(bil)), {headers: WIRE});
+  } catch { return new Response("have 0\n", {headers: WIRE}); }
 }
 
 // Scrounge, local to the visitor: Cloudflare's own geo-IP city, slugged the
@@ -810,6 +855,7 @@ export default {
     if (url.pathname === "/api/stocks") return handleStocks(url);
     if (url.pathname === "/api/weather") return handleWeather(request);
     if (url.pathname === "/api/quotes") return handleQuotes();
+    if (url.pathname === "/api/trend") return handleTrend();
     if (url.pathname === "/api/books") return handleBooks();
     if (url.pathname === "/api/lexly") return handleLexly(url);
     if (url.pathname === "/api/hikko") return handleHikko();
@@ -835,7 +881,7 @@ export default {
 // response handling are still real, plain JS testable directly under Node.
 export { isAllowedTarget, handleProxy, ALLOWED_HOSTS };
 
-export { stockWire, handleStocks, handleWeather };
+export { stockWire, handleStocks, handleWeather, trendWire, handleTrend };
 export { bookrankWire, handleBooks };
 export { hikkoWire, hikkoText, handleHikko };
 export { lexlyQuestions, lexlyText, lexlyCourseWire, lexlyQuestionWire, handleLexly, LEXLY_COURSES };

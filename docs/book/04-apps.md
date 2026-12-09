@@ -78,6 +78,8 @@ The last line asks BearSSL whether the signature matches that fingerprint and th
 
 > **Try it yourself** Open Hamurabi and rule your city for a few years. Then open `user/hamurabi.c`: the whole game, its window and its rules, in one file you can read in an evening.
 
+Some apps here are copies of Joshua's other apps, and a copy goes stale while the real one moves on. `tools/apps-upstream.json` records which commit of the real app each copy caught up with, and `python3 tools/app-drift.py` counts the commits since, stalest first. In 16.3.0 Epiphany's Simulator tab became Autopilot. It shows the real Epiphany's one trading rule: hold SSO while the S&P 500 is above its average of the last 200 days, else BIL.
+
 ## Summary
 
 Apps are ordinary C programs that the kernel keeps at arm's length. Next, where they keep their files.

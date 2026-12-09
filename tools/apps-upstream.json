@@ -1,0 +1,30 @@
+{
+  "about": "Joshua Tree apps that copy one of Joshua's own apps: the upstream repo and the upstream commit the copy last caught up with. tools/app-drift.py says how far behind each one is. After porting an app's new work, run tools/app-drift.py --bump NAME.",
+  "apps": {
+    "epiphany": {
+      "file": "user/epiphany.c",
+      "repo": "nulljosh/epiphany",
+      "synced": "ead82841b576ca4dbe207d665c58cadfaa526937",
+      "date": "2026-10-18",
+      "note": "16.3.0 ported Autopilot (WHITEPAPER.md's one rule); the map, alerts and the synced brokerage are still to come, so synced stays put"
+    },
+    "keyrate": {
+      "file": "user/keyrate.c",
+      "repo": "nulljosh/keyrate",
+      "synced": "7119e93205aeca9c2caed27b35ebeeb304115add",
+      "date": "2026-10-13",
+      "note": "the copy is older than the upstream repo, so the baseline is its first commit"
+    },
+    "toroid": {
+      "file": "user/toroid.c",
+      "repo": "nulljosh/toroid",
+      "synced": "b78ded442d12aa0700adaf08a4b438e73c4988e1",
+      "date": "2026-10-13",
+      "note": "the copy is older than the upstream repo, so the baseline is its first commit"
+    },
+    "patois": { "file": null, "repo": "nulljosh/patois", "synced": null, "date": null },
+    "scrounger": { "file": null, "repo": "nulljosh/scrounger", "synced": null, "date": null },
+    "airwell": { "file": null, "repo": "nulljosh/airwell", "synced": null, "date": null },
+    "melete": { "file": null, "repo": "nulljosh/melete", "synced": null, "date": null }
+  }
+}

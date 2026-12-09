@@ -1,14 +1,21 @@
-/* epiphany: markets, portfolio, a trading simulator and a macro brief, as a
+/* epiphany: markets, portfolio, the Autopilot rule and a macro brief, as a
  * real ring-3 program.
  *
  * The nineteenth app to leave the kernel (roadmap 2.0), done
  * the way user/curbfind.c was. Same four tabs the old kernel/epiphany.h drew in
  * ring 0: Markets (a 40-ticker watchlist you add to and remove from, plus
  * crypto, commodities and fear and greed), Portfolio (five holdings valued
- * off the same prices, P/L, an allocation bar, +/- edits shares), Simulator
- * (a random-walk market you trade against, with the mean-reversion edge
- * readout) and Situation (macro pulse and a brief). The / command bar runs
+ * off the same prices, P/L, an allocation bar, +/- edits shares), Autopilot
+ * and Situation (macro pulse and a brief). The / command bar runs
  * "TICKER GP" and "TICKER DES".
+ *
+ * Autopilot (16.3.0) replaced the random-walk Simulator, whose mean-reversion
+ * readout said the opposite of what the real Epiphany (nulljosh/epiphany)
+ * found. It shows that app's one trading rule, from its WHITEPAPER.md: hold
+ * SSO while the S&P 500 is above its 200-day average, else BIL, trading only
+ * when the side flips. /api/trend works out the side, the days on it, both
+ * funds and 60 days of SPY against its average; offline it is a labelled
+ * sample. tools/apps-upstream.json tracks how far this copy is behind.
  *
  * Live prices come from joshuatree.jaybulb.com/api/quotes through
  * SYS_HTTP_GET (387), one "SYM price prev" line per ticker, about 700
@@ -68,7 +75,7 @@ static const row_t ALT[] = {
     {"GC", "Gold", 265000, 35}, {"CL", "WTI Crude", 7240, -90}, {"SI", "Silver", 3120, 120},
 };
 #define ALT_N 5
-static const char *TAB_NAME[4] = {"Markets", "Portfolio", "Simulator", "Situation"};
+static const char *TAB_NAME[4] = {"Markets", "Portfolio", "Autopilot", "Situation"};
 #define HOLD_N 5
 static struct { int pool; int shares; int cost; } hold[HOLD_N] JT_DATA = {
     {0, 40, 19500}, {1, 12, 38000}, {2, 25, 11800}, {4, 10, 26000}, {5, 30, 9200},
@@ -80,11 +87,12 @@ static int watch[POOL_N] JT_DATA;
 static int scroll_top JT_DATA, adding JT_DATA, live JT_DATA;
 static int tab JT_DATA, sel JT_DATA;
 
-/* simulator */
-#define SIM_PTS 120
-static int sim_px[SIM_PTS] JT_DATA, sim_n JT_DATA, sim_cash JT_DATA, sim_pos JT_DATA, sim_paused JT_DATA;
-static unsigned rng JT_DATA;
-static int rnd(int m) { rng = rng * 1103515245u + 12345u; return (int)((rng >> 16) & 0x7FFF) % m; }
+/* autopilot: SPY against its 200-day average, prices in cents */
+#define AP_PTS 60
+static int ap_live JT_DATA, ap_spy JT_DATA, ap_ma JT_DATA, ap_sso JT_DATA, ap_since JT_DATA, ap_exact JT_DATA, ap_logged JT_DATA;
+static int ap_q[2][2] JT_DATA;   /* SSO then BIL: price, previous close */
+static int ap_c[AP_PTS] JT_DATA, ap_m[AP_PTS] JT_DATA, ap_n JT_DATA;
+static int ap_tc[AP_PTS] JT_DATA, ap_tm[AP_PTS] JT_DATA;   /* a fetch parses into these, then commits whole */
 
 /* command bar */
 #define CMD_MAX 24
@@ -135,16 +143,20 @@ static void line(int x0, int y0, int x1, int y1, unsigned c) { /* Bresenham, two
         if (e2 <= dx) { err += dx; y0 += sy; }
     }
 }
-static void chart(int x, int y, int w, int h, const int *v, int n, unsigned c) {
-    if (n < 2) return;
-    int lo = v[0], hi = v[0];
-    for (int i = 1; i < n; i++) { if (v[i] < lo) lo = v[i]; if (v[i] > hi) hi = v[i]; }
-    if (hi - lo < 4) { hi += 2; lo -= 2; }
+static void plot(int x, int y, int w, int h, const int *v, int n, int lo, int hi, unsigned c) {
     int px = x, py = y + h - 1 - (int)((long)(v[0] - lo) * (h - 1) / (hi - lo));
     for (int i = 1; i < n; i++) {
         int cx = x + i * (w - 1) / (n - 1), cy = y + h - 1 - (int)((long)(v[i] - lo) * (h - 1) / (hi - lo));
         line(px, py, cx, cy, c); px = cx; py = cy;
     }
+}
+static void span(const int *v, int n, int *lo, int *hi) { for (int i = 0; i < n; i++) { if (v[i] < *lo) *lo = v[i]; if (v[i] > *hi) *hi = v[i]; } }
+static void chart(int x, int y, int w, int h, const int *v, int n, unsigned c) {
+    if (n < 2) return;
+    int lo = v[0], hi = v[0];
+    span(v, n, &lo, &hi);
+    if (hi - lo < 4) { hi += 2; lo -= 2; }
+    plot(x, y, w, h, v, n, lo, hi, c);
 }
 
 static int cat(char *b, int p, const char *s) { while (*s && p < 62) b[p++] = *s++; b[p] = 0; return p; }
@@ -208,16 +220,48 @@ static void fetch_quotes(void) {
     }
 }
 
-/* ---- simulator ---- */
-static void sim_reset(void) { rng = 4242; sim_n = 1; sim_px[0] = 10000; sim_cash = 1000000; sim_pos = 0; sim_paused = 0; }
-static void sim_step(void) {
-    int last = sim_px[sim_n - 1];
-    int next = last + last * (rnd(201) - 100) / 4000 + (rnd(50) == 0 ? last / 25 : 0);
-    if (next < 500) next = 500;
-    if (sim_n < SIM_PTS) sim_px[sim_n++] = next;
-    else { for (int i = 1; i < SIM_PTS; i++) sim_px[i - 1] = sim_px[i]; sim_px[SIM_PTS - 1] = next; }
+/* ---- autopilot ---- */
+/* The offline face: a labelled sample, never passed off as today's market. */
+static void ap_sample(void) {
+    ap_live = 0; ap_spy = 68250; ap_ma = 61840; ap_sso = 1; ap_since = 143; ap_exact = 1;
+    ap_q[0][0] = 11420; ap_q[0][1] = 11310; ap_q[1][0] = 9155; ap_q[1][1] = 9154;
+    ap_n = AP_PTS;
+    for (int i = 0; i < AP_PTS; i++) { ap_c[i] = 64100 + i * 70 + ((i * 37) % 11 - 5) * 90; ap_m[i] = 60600 + i * 21; }
+    ap_c[AP_PTS - 1] = ap_spy; ap_m[AP_PTS - 1] = ap_ma;
 }
-static int sim_equity(void) { return sim_cash + sim_pos * sim_px[sim_n - 1]; }
+static const char *num(const char *p, int *v) {
+    int x = 0;
+    while (*p == ' ') p++;
+    while (*p >= '0' && *p <= '9') { if (x < 100000000) x = x * 10 + (*p - '0'); p++; }
+    *v = x; return p;
+}
+static int key_is(const char *p, const char *k) { while (*k) if (*p++ != *k++) return 0; return *p == ' '; }
+static int nums(const char *p, int *out) { int n = 0; while (*p == ' ' && n < AP_PTS) { p = num(p, &out[n]); if (out[n] > 0) n++; } return n; }
+/* /api/trend's lines (worker.js, handleTrend); anything missing keeps what is on screen. */
+static void fetch_trend(void) {
+    int n = jt_http_get("/api/trend", body, sizeof(body) - 1);
+    say("epiphany: trend fetch ", n);
+    if (n <= 0 || n >= (int)sizeof(body) - 1) return;
+    body[n] = 0;
+    int have = 0, spy = 0, ma = 0, side = -1, since = 0, exact = 0, q[2][2] = {{0, 0}, {0, 0}}, cn = 0, mn = 0;
+    for (const char *p = body; *p;) {
+        if (key_is(p, "have")) num(p + 4, &have);
+        else if (key_is(p, "spy")) num(num(p + 3, &spy), &ma);
+        else if (key_is(p, "side")) side = p[5] == 'S' ? 1 : p[5] == 'B' ? 0 : -1;
+        else if (key_is(p, "since")) num(num(p + 5, &since), &exact);
+        else if (key_is(p, "sso")) num(num(p + 3, &q[0][0]), &q[0][1]);
+        else if (key_is(p, "bil")) num(num(p + 3, &q[1][0]), &q[1][1]);
+        else if (key_is(p, "c")) cn = nums(p + 1, ap_tc);
+        else if (key_is(p, "m")) mn = nums(p + 1, ap_tm);
+        while (*p && *p != '\n') p++;
+        if (*p) p++;
+    }
+    if (have != 1 || spy <= 0 || ma < 100 || side < 0 || q[0][1] < 100 || q[1][1] < 100 || cn < 2 || cn != mn) return;
+    ap_spy = spy; ap_ma = ma; ap_sso = side; ap_since = since; ap_exact = exact;
+    for (int i = 0; i < 2; i++) { ap_q[i][0] = q[i][0]; ap_q[i][1] = q[i][1]; }
+    for (int i = 0; i < cn; i++) { ap_c[i] = ap_tc[i]; ap_m[i] = ap_tm[i]; }
+    ap_n = cn; ap_live = 1;
+}
 
 /* ---- command bar ---- */
 static int cmd_split(const char *in, char *ticker, char *code) {
@@ -345,26 +389,40 @@ static void draw_portfolio(int x, int y, int w) {
     }
     right("up/down pick   + / - shares", x + w, ty + 48, MUTED); /* same row as the Allocation label, clear of the command bar below */
 }
-static void draw_sim(int x, int y, int w, int h) {
-    char b[64]; int px = sim_px[sim_n - 1];
-    text("Simulator", x, y, MUTED);
-    price_fmt(px, b); text(b, x, y + 22, INK);
-    int chg = px - sim_px[0];
-    pct((int)((long)chg * 10000 / sim_px[0]), b); text(b, x + 120, y + 22, col(chg));
-    int ch = h - 190; if (ch < 70) ch = 70;
-    rect(x, y + 54, w, 1, RULE);
-    if (sim_n > 1) chart(x, y + 62, w, ch, sim_px, sim_n, col(chg));
-    int by = y + 62 + ch + 16, eq = sim_equity();
-    int n1 = w < 560 ? w * 28 / 100 : 180, n2 = w < 560 ? w * 54 / 100 : 360, n3 = w < 560 ? w * 76 / 100 : 520;   /* the stats row scales on a phone */
-    money(eq, b); text("Equity", x, by, MUTED); text(b, x, by + 20, INK);
-    money(eq - 1000000, b); text("P/L", x + n1, by, MUTED); text(b, x + n1, by + 20, col(eq - 1000000));
-    itoa10(sim_pos, b); text("Position", x + n2, by, MUTED); text(b, x + n2, by + 20, INK);
-    int mean = 0, m = sim_n < 20 ? sim_n : 20;
-    for (int i = sim_n - m; i < sim_n; i++) mean += sim_px[i];
-    mean /= m;
-    int edge = (int)((long)(px - mean) * 10000 / mean);
-    pct(edge, b); text(w < 560 ? "Vs mean" : "Vs 20-tick mean", x + n3, by, MUTED); text(b, x + n3, by + 20, col(-edge));
-    text(sim_paused ? "b buy 10   s sell 10   space resume   r reset" : "b buy 10   s sell 10   space pause   r reset", x, by + 52, MUTED);
+static void draw_autopilot(int x, int y, int w, int h) {
+    char b[64], t[24]; int p;
+    if (!ap_logged) { emit("epiphany: autopilot hold ", ap_sso ? "SSO" : "BIL", ap_live ? "live" : "sample"); ap_logged = 1; }
+    text("Autopilot", x, y, MUTED);
+    right(ap_live ? "Practice only, not advice" : "Sample, offline. Not advice", x + w, y, MUTED);
+    text(ap_sso ? "Hold SSO, the S&P 500 twice over" : "Hold BIL, close to cash", x, y + 22, ap_sso ? GREEN : INK);
+    int gap = (ap_spy - ap_ma) * 100 / (ap_ma / 100);   /* basis points; no 64-bit divide without libgcc */
+    p = cat(b, 0, "SPY "); price_fmt(ap_spy, t); p = cat(b, p, t); p = cat(b, p, ", ");
+    price_fmt(gap < 0 ? -gap : gap, t); p = cat(b, p, t); p = cat(b, p, gap < 0 ? "% under its 200-day average " : "% over its 200-day average ");
+    price_fmt(ap_ma, t); cat(b, p, t);
+    text_fit(b, x, y + 44, w, INK);
+    p = cat(b, 0, ap_exact ? "" : "Over "); p += itoa10(ap_since, b + p);
+    cat(b, p, " trading days on this side; it trades only on a flip.");
+    text_fit(b, x, y + 66, w, MUTED);
+    int ch = h - 152; if (ch < 40) ch = 40;   /* 345 px window: the stats row ends 6 px above the command bar */
+    rect(x, y + 92, w, 1, RULE);
+    if (ap_n > 1) {   /* SPY and its average on one scale: the grey line is the rule's line in the sand */
+        int lo = ap_c[0], hi = ap_c[0];
+        span(ap_c, ap_n, &lo, &hi); span(ap_m, ap_n, &lo, &hi);
+        if (hi - lo < 4) { hi += 2; lo -= 2; }
+        plot(x, y + 100, w, ch, ap_m, ap_n, lo, hi, MUTED);
+        plot(x, y + 100, w, ch, ap_c, ap_n, lo, hi, ap_sso ? GREEN : RED);
+    }
+    int by = y + 100 + ch + 10;
+    int n1 = w < 560 ? w * 25 / 100 : 190, n2 = w < 560 ? w * 50 / 100 : 380, n3 = w < 560 ? w * 75 / 100 : 570;   /* the stats row scales on a phone */
+    static const char *fund[2] = {"SSO", "BIL"};
+    for (int i = 0; i < 2; i++) {
+        int fx = x + (i ? n1 : 0), bp = (ap_q[i][0] - ap_q[i][1]) * 100 / (ap_q[i][1] / 100);
+        text(fund[i], fx, by, MUTED);
+        price_fmt(ap_q[i][0], b); p = slen(b); b[p++] = ' '; pct(bp, b + p);
+        text(b, fx, by + 20, INK);
+    }
+    text(w < 560 ? "Rule, 1976 on" : "The rule since 1976", x + n2, by, MUTED); text("14.4% a year", x + n2, by + 20, INK);
+    text(w < 560 ? "S&P, 1976 on" : "Holding the S&P", x + n3, by, MUTED); text("12.1% a year", x + n3, by + 20, INK);
 }
 static void draw_situation(int x, int y) {
     static const struct { const char *n, *v; int bp; } r[] = {
@@ -392,12 +450,13 @@ static void draw(void) {
     }
     rect(0, TOP + 32, WW, 1, RULE);
     int x = 32, y = TOP + 48, w = WW - 64; if (w > 760) w = 760;
+    if (tab != 2 || cmd_view) ap_logged = 0;   /* one autopilot line each time the tab is shown */
     int bar_y = HH - 56;
     if (cmd_view == V_GP) draw_gp(x, y, w, bar_y - y - 12);
     else if (cmd_view == V_DES) draw_des(x, y);
     else if (tab == 0) draw_markets(x, y, w);
     else if (tab == 1) draw_portfolio(x, y, w);
-    else if (tab == 2) draw_sim(x, y, w, bar_y - y);
+    else if (tab == 2) draw_autopilot(x, y, w, bar_y - y);
     else draw_situation(x, y);
     rect(20, bar_y, WW - 40, 1, RULE);
     if (cmd_err[0]) text(cmd_err, 20, bar_y + 8, RED);
@@ -443,11 +502,7 @@ static int handle(const struct jt_event *ev) {
     else if (k == JT_KEY_DOWN && sel < lim - 1) sel++;
     else if (tab == 1 && (k == '+' || k == '=') && hold[sel].shares < 9999) hold[sel].shares++;
     else if (tab == 1 && k == '-' && hold[sel].shares > 0) hold[sel].shares--;
-    else if (tab == 2 && k == 'b' && sim_cash >= 10 * sim_px[sim_n - 1]) { sim_cash -= 10 * sim_px[sim_n - 1]; sim_pos += 10; }
-    else if (tab == 2 && k == 's' && sim_pos >= 10) { sim_cash += 10 * sim_px[sim_n - 1]; sim_pos -= 10; }
-    else if (tab == 2 && k == ' ') sim_paused = !sim_paused;
-    else if (tab == 2 && k == 'r') sim_reset();
-    else if (k == 'r' || k == 'R') { fetch_quotes(); say("epiphany: live ", live); }
+    else if (k == 'r' || k == 'R') { fetch_quotes(); say("epiphany: live ", live); fetch_trend(); ap_logged = 0; }
     return 1;
 }
 
@@ -465,18 +520,18 @@ void _start(int argc, char **argv) {
         jt_write(1, l, (unsigned)n);
     }
     for (int i = 0; i < POOL_N; i++) watch[i] = 1;
-    sim_reset();
-    for (int i = 0; i < 40; i++) sim_step();
+    ap_sample();
     draw(); /* first frame before the network round trip, so the window never opens blank */
     struct jt_event ev;
     int pending = jt_window_poll(&ev, JT_POLL_PRESENT) == 1;
     fetch_quotes();
     say(live ? "epiphany: live " : "epiphany: offline ", live);
+    fetch_trend();
     draw();
     if (pending && !handle(&ev)) goto done;
 
     struct jt_tasks t; jt_tasks(&t, 0);
-    unsigned last_step = t.ticks, last_fetch = t.ticks;
+    unsigned last_fetch = t.ticks;
     unsigned flags = JT_POLL_PRESENT;
     for (;;) {
         int r = jt_window_poll(&ev, flags);
@@ -485,7 +540,6 @@ void _start(int argc, char **argv) {
         if (r == -11 /* -EAGAIN */) {
             jt_tasks(&t, 0);
             if (t.ticks - last_fetch >= 6000) { last_fetch = t.ticks; fetch_quotes(); draw(); flags = JT_POLL_PRESENT; } /* once a minute */
-            else if (tab == 2 && !sim_paused && t.ticks - last_step >= 6) { last_step = t.ticks; sim_step(); draw(); flags = JT_POLL_PRESENT; }
             else jt_sched_yield();
             continue;
         }
