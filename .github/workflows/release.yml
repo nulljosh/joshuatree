@@ -16,7 +16,7 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
       - name: Install build dependencies for ISO
@@ -75,7 +75,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           sudo apt-get install -y --no-install-recommends openssl python3-pil librsvg2-bin
-          make -C arch/arm64 pi
+          # 16.2.0: plankc goes in the image, so a Pi that only ever ran `update` builds Samantha's apps. No fallback: an image
+          # without it would take that away again.
+          curl -LsSf https://astral.sh/uv/0.8.15/install.sh | sh
+          export PATH="$HOME/.local/bin:$PATH" PLANK="$RUNNER_TEMP/plank/plank.py"
+          tools/get-plank.sh "$RUNNER_TEMP/plank"
+          tools/plankapp.sh --plankc user/plankc/plankc.pk "$RUNNER_TEMP/PLANKC.APP"
+          make -C arch/arm64 pi PLANKC_APP="$RUNNER_TEMP/PLANKC.APP"
           cp arch/arm64/kernel8.img kernel8.img
           shasum -a 256 kernel8.img > kernel8.img.sha256
           # 9.3.0: what a Pi's `update` reads first: the version, then the roadmap's Latest line (the next step, or tools/update-sign.sh, adds kernel8.sig)

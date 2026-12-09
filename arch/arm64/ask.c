@@ -326,9 +326,11 @@ void say_wrapped(const char *prefix, const char *s, unsigned n) {   /* browser.c
 struct plugin { const char *name, *arg, *help; void (*run)(const char *text, unsigned n); };
 void nimble_say(const char *q, unsigned n);   /* nimble.c: ask Nimble and print the answer and its sources */
 void shortcut_act(const char *q, unsigned n);   /* below, 11.4.0: save a shortcut under a name the person typed */
+void remind_act(const char *q, unsigned n);     /* below, 16.2.0: a line in Reminders */
 static const struct plugin plugins[] = {
     { "nimble", "QUESTION", "web answer with sources", nimble_say },
     { "shortcut", "NAME = CMD; CMD", "save a shortcut", shortcut_act },
+    { "remind", "TEXT", "adds TEXT (under 48 characters) to the Reminders list; it does not ring", remind_act },
 };
 #define PLUGIN_N ((unsigned)(sizeof plugins / sizeof plugins[0]))
 #define ACT_PLUGIN 16            /* ACT_PLUGIN + i is plugins[i] */
@@ -530,20 +532,20 @@ static const char SAM_SYSTEM[] =   /* tools/checks/pi-actions-check.py: names ev
     "You are Samantha, the assistant inside Joshua Tree, a small operating system built from scratch that runs on "
     "a Raspberry Pi. You answer at its console. Be warm, plain and brief: a few short sentences, no markdown, no "
     "lists unless asked. You can also act on the Pi: end your answer with actions, each alone on its own line, "
-    "under 80 characters, at most 4 per answer. [[note TEXT]] prints TEXT on the Pi's console. [[say TEXT]] shows "
+    "under 80 characters, at most 4 per answer. [[note TEXT]] keeps TEXT in the Notes app. [[say TEXT]] shows "
     "TEXT as a spoken caption. [[led blink]] blinks the Pi's green light once. [[open APP]] opens an app by name "
-    "(Calculator or Clock). [[browse URL]] fetches an http or https page as text. [[calc EXPR]] works out a sum "
+    "(Calculator, Notes, Music, Chess). [[browse URL]] fetches an http or https page as text. [[calc EXPR]] works out a sum "
     "on the Pi. [[status]] reports the Pi's address, clock and Wi-Fi. [[list]] lists the files in JT/ on the Pi's "
     "SD card and [[read NAME]] reads one of them (an 8.3 name). [[save NAME]] saves the first ``` code block of "
     "your answer to JT/NAME on the Pi's SD card (an 8.3 name like HELLO.C); it only runs when the person's own "
     "question named that file. [[app NAME]] builds the first ``` block, a program in Plank, into an app called "
-    "NAME (1 to 8 of a-z, 0-9, - and _) and opens it; only when the person asked for an app. Plank: fn main() { "
+    "NAME (1 to 8 of a-z, 0-9, - and _) and opens it; only when the person asked for an app or a game. Plank: fn main() { "
     "}, let and var, if and while, for i in 0..n, lists [1, 2], \"text \\(x)\", print(x), and, or, not; no top-level "
     "let, no ?: (use if { } else { } as a value), no hex. A window: declare what you use, e.g. extern fn "
     "jtw_open() -> int, jtw_width() -> int, jtw_height() -> int, jtw_fill(x: int, y: int, w: int, h: int, rgb: "
     "int) -> int, jtw_text(x: int, y: int, s: str, rgb: int, bold: int) -> int, jtw_present() -> int, jtw_wait() "
     "-> int (1 key, 2 click, 4 resized, -1 closed), jtw_key() -> int (Esc 259, arrows 256 up 257 down 261 left "
-    "262 right), jtw_x() -> int, jtw_y() -> int. Colours are decimal 0xRRGGBB, background 16447732. If it does "
+    "262 right), jtw_x() -> int, jtw_y() -> int. Colours are decimal 0xRRGGBB, background 16119287. If it does "
     "not build, the error comes back to you: fix the code and send [[app NAME]] again. These are the only "
     "actions; never invent others. After the Pi runs them it sends you what they printed as the next message; use "
     "that to finish the task, up to 5 rounds. Use an action only when it helps: browse when you need a live page, "
@@ -564,6 +566,15 @@ static const struct samd_service *sam_service(void) {   /* where `sam` asks, or 
     return &svc;
 }
 static int sam_named(void) { tok_load(); return card_svc_ok || SAM_HOSTED_HOST[0]; }   /* the service was chosen, not the default */
+
+/* 16.2.0: a whole program takes her 5 to 40 seconds, so an app gets twice the wait. */
+static int wants_app(void) {
+    static const char *const make[] = {"make", "build", "create", "write", "code", "design"};
+    if (!named_in(sam_q, sam_qn, "app") && !named_in(sam_q, sam_qn, "game")) return 0;
+    for (unsigned i = 0; i < sizeof make / sizeof *make; i++) if (named_in(sam_q, sam_qn, make[i])) return 1;
+    return 0;
+}
+static unsigned ask_ticks(void) { return wants_app() ? 2 * ASK_TICKS : ASK_TICKS; }
 
 /* One turn to the service: the question (or an action's results) joins the history and the whole conversation goes out.
    The answer's length with *ans in reply, -1 when the service never answered (the caller tries the local model) and
@@ -617,7 +628,7 @@ static int direct_post(const struct samd_service *sv, const char *q, unsigned n,
     if (found) {
         t_find += ticks() - p0;
         unsigned w0 = ticks(), hs = 0;
-        got = tls_ask(ip, (unsigned short)sv->port, sv->host, req, k, raw, REPLY_MAX + 2047, ASK_TICKS, &hs);
+        got = tls_ask(ip, (unsigned short)sv->port, sv->host, req, k, raw, REPLY_MAX + 2047, ask_ticks(), &hs);
         request_sent = got >= 0 || ticks() - w0 > hs; t_tls += hs; t_wait += ticks() - w0 - hs;
     } else t_find += ticks() - p0;
     samd_wipe(req, sizeof req);                /* it held the token */
@@ -633,7 +644,7 @@ static int direct_post(const struct samd_service *sv, const char *q, unsigned n,
         ac->direct_state = 2;
         samd_hist_pop(&ac->hist);              /* the question that failed comes back out; the turns before it stay */
         if (got < 0 && request_sent && (tls_last_error() == TLS_ERR_TIMEOUT || net_last_error() == NET_ERR_REPLY_TIMEOUT)) {
-            kputs("sam: no answer in "); kdec(ASK_SECS); kputs("s ("); kputs(sv->host); kputs(")\n");
+            kputs("sam: no answer in "); kdec(ask_ticks() / 100); kputs("s ("); kputs(sv->host); kputs(")\n");
             return -2;                         /* she may still be answering: never ask twice */
         }
         kputs("samantha: "); kputs(sv->host);
@@ -663,20 +674,30 @@ int app_dock_card(const char *name);                                         /* 
 /* 6.94.0: plankc on the card builds it here, with no Mac: her code goes to JT/NAME.PK, then `plankc img NAME.PK
    PLANKC/RT.PK APPS/NAME.APP` runs to its end. When it cannot build it, plankc leaves its reason in JT/APPS/NAME.ERR, which
    goes back to her as the next turn. 0 when the card has no plankc or no runtime. */
+void plankc_runtime(int shared); int plankc_inside(void);   /* ufile.c */
+int fat_mkdir(const char *name);
 #define APP_HERE_SECS 120          /* plankc compiles her program and its runtime; a few seconds on the board */
 int userrun_wait(const char *name, unsigned n, const char *words, unsigned wn, unsigned secs, unsigned long *status);   /* main.c */
 static int app_build_here(const char *name, unsigned k, const char *src, unsigned len) {
     char up[9], file[16], words[64]; unsigned f = 0, w = 0; char probe[1];
     for (unsigned i = 0; i < k; i++) up[i] = (name[i] >= 'a' && name[i] <= 'z') ? (char)(name[i] - 32) : name[i];
     up[k] = 0;
-    if (!sd_ready() || !sd_enter_jt(0)) return 0;
-    int has_rt = fat_chdir("PLANKC") && fat_read_file("RT.PK", probe, 1) > 0;
+    if (!sd_ready() || !sd_enter_jt(1)) return 0;
     fat_cwd_set(0);
-    if (!has_rt || !sd_enter_jt(0)) return 0;
-    int has_pc = fat_chdir("APPS") && fat_read_file("PLANKC.APP", probe, 1) > 0;
-    if (has_pc) { for (unsigned i = 0; i < k; i++) file[f++] = up[i]; for (const char *p = ".ERR"; *p; p++) file[f++] = *p; file[f] = 0; fat_delete(file); }
+    if (plankc_inside()) plankc_runtime(1);   /* 16.2.0: the release image carries plankc, so a card that never had it builds too */
+    else {
+        int has_rt = sd_enter_jt(0) && fat_chdir("PLANKC") && fat_read_file("RT.PK", probe, 1) > 0;
+        fat_cwd_set(0);
+        int has_pc = has_rt && sd_enter_jt(0) && fat_chdir("APPS") && fat_read_file("PLANKC.APP", probe, 1) > 0;
+        fat_cwd_set(0);
+        if (!has_pc) return 0;
+    }
+    if (sd_enter_jt(0) && (fat_chdir("APPS") || (fat_mkdir("APPS") && fat_chdir("APPS")))) {   /* the reason from last time goes */
+        for (unsigned i = 0; i < k; i++) file[f++] = up[i];
+        for (const char *p = ".ERR"; *p; p++) file[f++] = *p;
+        file[f] = 0; fat_delete(file);
+    }
     fat_cwd_set(0);
-    if (!has_pc) return 0;
     f = 0;
     for (unsigned i = 0; i < k; i++) file[f++] = up[i];
     for (const char *p = ".PK"; *p; p++) file[f++] = *p;
@@ -715,7 +736,7 @@ static void app_build(const char *t, unsigned k) {
     for (unsigned i = 0; i < k && okname; i++) { char c = (char)(t[i] | 32); okname = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-'; name[i] = c; }
     if (!okname) { kputs("app: not an app name\n"); result_puts("not an app name (1 to 8 of a-z, 0-9, - and _)\n"); return; }
     name[k] = 0;
-    if (!named_in(sam_q, sam_qn, "app")) { kputs("app: you did not ask for an app, not built\n"); result_puts("refused, the person did not ask for an app\n"); return; }
+    if (!named_in(sam_q, sam_qn, "app") && !named_in(sam_q, sam_qn, "game")) { kputs("app: you did not ask for an app, not built\n"); result_puts("refused, the person did not ask for an app\n"); return; }
     if (!sudo_may_write()) { kputs("app: only an admin adds an app\n"); result_puts("refused, not an admin\n"); return; }
     if (!len) { kputs("app: no code block to build\n"); result_puts("no code block\n"); return; }
     if (app_build_here(name, k, said + at, len)) return;
@@ -725,6 +746,7 @@ static void app_build(const char *t, unsigned k) {
 /* Runs the recorded actions, printing each outcome, and writes the same outcomes into `result` for the next turn. */
 static unsigned rlen_before; static void (*saved_out)(const char *);
 static void tee(const char *s) { real_puts(s); result_puts(s); }   /* a command's line to the Terminal and into the result */   /* the answer whose actions run, for [[save]] */
+static const char *l_kept(int note, const char *t, unsigned n);   /* samlocal.h: keeps a note or a reminder, and says how it went */
 static void run_actions(void) {
     static const char *const names[] = {"", "note", "led blink", "say", "open", "browse", "calc", "status", "save", "list", "read", "app"};
     rlen = 0; capturing = 1;
@@ -736,7 +758,10 @@ static void run_actions(void) {
         capturing = 1;
         result_puts(act_kind[a] >= ACT_PLUGIN ? plugins[act_kind[a] - ACT_PLUGIN].name : names[act_kind[a]]); if (k) { result_puts(" "); result_puts(t); } result_puts(": ");
         switch (act_kind[a]) {
-        case ACT_NOTE: say_wrapped("pi: ", t, k); break;
+        case ACT_NOTE: {                       /* 16.2.0: kept in Notes; before, only printed */
+            const char *why = l_kept(1, t, k);
+            say_wrapped("pi: ", t, k); kputs("note: "); kputs(why); kputs("\n"); result_puts(why); result_puts("\n");
+            break; }
         case ACT_SAY: say_wrapped("say: ", t, k); voice_fetch(t, k); break;   /* the caption, then her voice from the service */
         case ACT_LED:
 #ifdef PI_BUILD
@@ -816,6 +841,7 @@ void ask_claude(const char *q, unsigned n) {   /* cmd.c: `llm PROMPT` */
 }
 int ask_busy(void) { return sam_state != 0; }   /* cmd.c: `sam` is waiting on the service, so the network and the heap are taken */
 #include "samlocal.h"   /* 15.12.0: sums, the weather, the time, the date and "open X", answered here */
+void remind_act(const char *q, unsigned n) { const char *why = l_kept(0, q, n); kputs("remind: "); kputs(why); kputs("\n"); result_puts(why); result_puts("\n"); }
 /* ---- The chat view. Lines are kept as plain text, already wrapped; the window shows the newest ones above the input row. */
 #define TUI_LINES 160
 #define TUI_W 64
@@ -889,7 +915,8 @@ static void tui_commit(const char *l) {
 static int tui_chatter(const char *l) {   /* progress lines that belong to the UART log, not the conversation */
     unsigned n = 0; while (l[n]) n++;
     if (starts(l, n, "agent: step ") || starts(l, n, "samantha: thinking")
-        || starts(l, n, "samantha: asking ") || starts(l, n, "tls: ")) return 1;   /* 15.8.2: the service path's and tls_ask's too */
+        || starts(l, n, "samantha: asking ") || starts(l, n, "tls: ") || starts(l, n, "browser: dns ok") || starts(l, n, "browser: tcp ok")
+        || starts(l, n, "browser: tls ok") || starts(l, n, "browser: http 200") || starts(l, n, "browser: body ")) return 1;   /* 15.8.2: the service path's and tls_ask's too */
     if (!starts(l, n, "sam: ")) return 0;                         /* "sam: 3.2s (find 0.1, tls 0.2, wait 2.9)" */
     unsigned i = 5; while (i < n && l[i] >= '0' && l[i] <= '9') i++;
     return i > 5 && i + 4 < n && l[i] == '.' && l[i + 2] == 's' && l[i + 3] == ' ' && l[i + 4] == '(';
@@ -1135,6 +1162,30 @@ void sam_command(const char *q, unsigned n) {   /* cmd.c: `sam QUESTION` queues 
     for (unsigned i = 0; i < n; i++) sam_q[i] = q[i];
     sam_qn = n; sam_state = 1;
 }
+static void say_code(const char *s, unsigned n) {   /* 16.2.0: her words and her code, without the ``` lines around it */
+    const char *pre = "sam: "; unsigned a = 0, i = 0;
+    while (i < n) {
+        unsigned e = i; while (e < n && s[e] != '\n') e++;
+        unsigned next = e < n ? e + 1 : n;
+        if (e - i >= 3 && s[i] == '`' && s[i + 1] == '`' && s[i + 2] == '`') {
+            if (i > a + 1) { say_wrapped(pre, s + a, i - a - 1); pre = ""; }
+            a = next;
+        }
+        i = next;
+    }
+    if (a < n) say_wrapped(pre, s + a, n - a);
+}
+static void say_answer(void) {   /* 16.2.0: an app's program is for plankc, so it is not printed; other code is */
+    unsigned at = 0, len = 0, a = 0, e = 0;
+    while (a < act_n && act_kind[a] != ACT_APP) a++;
+    if (a < act_n) len = code_block(said, said_n, &at);
+    if (!len) { say_code(said, said_n); return; }
+    while (!(said[e] == '`' && said[e + 1] == '`' && said[e + 2] == '`')) e++;   /* code_block found the fence */
+    while (e && (said[e - 1] == '\n' || said[e - 1] == ' ')) e--;
+    if (e) say_wrapped("sam: ", said, e);
+    for (at += len; at < said_n && (said[at] == '`' || said[at] == '\n' || said[at] == ' '); at++) ;
+    if (at < said_n) say_wrapped("sam: ", said + at, said_n - at);
+}
 static void ask_steps(const char *q, unsigned n) {   /* the whole exchange for one question, run from ask_question */
     static char reply[REPLY_MAX + 1];
     const struct samd_service *sv = sam_service();   /* 15.2.0: the card's JT/SAMANTHA.TXT or Turing's hosted Samantha */
@@ -1157,11 +1208,12 @@ static void ask_steps(const char *q, unsigned n) {   /* the whole exchange for o
     for (unsigned step = 1; step <= AGENT_STEPS; step++) {
         char *ans;
         kputs("agent: step "); kdec(step); kputs("\n");
+        if (step == 1 && wants_app()) kputs("sam: Writing it. Give me a moment.\n");
         int got = direct_post(sv, prompt, plen, reply, &ans);
         if (got == -1 && step == 1) fallback(q, n);   /* nobody answered the question: the local model does */
         if (got < 0) return;
         said_n = take_actions(ans, (unsigned)got); said = ans;
-        say_wrapped("sam: ", ans, said_n);   /* the answer first, then what she asked the Pi to do */
+        if (step == 1 || act_n || said_n != 5 || !starts(ans, 5, "Done.")) say_answer();   /* the answer first, then what she asked the Pi to do; 16.2.0: no bare "Done." after the thing itself */
         if (!act_n) return;
         run_actions();
         if (step == AGENT_STEPS) { kputs("agent: step limit\n"); return; }

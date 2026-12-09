@@ -16,7 +16,7 @@
 #define SAMD_HOST_MAX 64       /* with its NUL */
 #define SAMD_PATH_MAX 96
 #define SAMD_TOKEN_MAX 128
-#define SAMD_HIST_MAX 12288    /* the conversation kept for the next turn, escaped; the oldest turns drop first */
+#define SAMD_HIST_MAX 28672    /* the conversation kept for the next turn, escaped; the oldest turns drop first. 12288 until 16.2.0: three tries at an app pushed out the question that asked for it */
 #define SAMD_TURN_MAX 1500     /* one question's (or action results') text in the history, at most */
 #define SAMD_ANSWER_MAX 4096   /* one of her answers, at most: whole enough that the code she is asked to fix is still there */
 #define SAMD_DEFAULT_PATH "/api/chat"

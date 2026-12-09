@@ -320,7 +320,8 @@ static int fetch_once(const char *url, char *raw, unsigned max) {
         if ((unsigned)got >= max - 1) { kputs("browser: page too big, showing the first "); kdec(max >> 10); kputs(" KiB\n"); }
         take_cookies(raw, (unsigned)got, &u);
         int status = http_status_of(raw, (unsigned)got);
-        kputs("browser: http "); kdec((unsigned)status); kputs(status >= 400 ? " (the server refused)\n" : status < 200 ? " (not a page)\n" : "\n");
+        if (status == 200) kputs("browser: http 200\n");   /* whole, so main.c con_noise knows it */
+        else { kputs("browser: http "); kdec((unsigned)status); kputs(status >= 400 ? " (the server refused)\n" : status < 200 ? " (not a page)\n" : "\n"); }
         if (status >= 300 && status < 400) {
             int b = http_body_start(raw, (unsigned)got); if (b < 0) b = got;
             unsigned i = 0, found = 0;

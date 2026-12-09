@@ -9,7 +9,7 @@ Headless QEMU, keys through QMP, the answers read off the UART.
      a. `sam blink the light`: one POST /api/chat with Samantha's system text (it names [[note TEXT]] and [[led blink]]),
         the question last, no Authorization. Her answer ends with [[note hello from turing]] and [[led blink]]; the Pi
         runs both ("pi: hello from turing", "pi: no green light on QEMU") and sends the results back as step 2 with the
-        whole conversation; her "Done." prints.
+        whole conversation; her "All done." prints.
      b. a follow-up carries the history: system, the four turns before it, the new question.
      c. the service answers 500: "samantha: 10.0.2.2 said 500", and nobody else is asked.
      d. the next question goes to the service again with every turn before the failed one, and not the failed one.
@@ -108,8 +108,8 @@ def msgs_of(req):
 def act_turn(b, label=""):
     """1a: the question, her actions run on the Pi, the results back as step 2, her last word. True when all of it held."""
     del seen[:]
-    script[:] = ["On it.\n[[note hello from turing]]\n[[led blink]]", "Done."]
-    m = b.ask("sam blink the light"); b.wait_for(r"sam: Done\.|did not answer|said \d+|no answer in", 90, m); time.sleep(0.5)
+    script[:] = ["On it.\n[[note hello from turing]]\n[[led blink]]", "All done."]
+    m = b.ask("sam blink the light"); b.wait_for(r"sam: All done\.|did not answer|said \d+|no answer in", 90, m); time.sleep(0.5)
     out = b.uart()[m:]
     first = msgs_of(seen[0]) if seen else []
     ok = check(label + "one POST /api/chat to the service with Samantha's system text and the question last, no Authorization",
@@ -124,7 +124,7 @@ def act_turn(b, label=""):
                 [x.get("role") for x in second] == ["system", "user", "assistant", "user"]
                 and "[[note hello from turing]]" in second[2].get("content", "")
                 and "note hello from turing" in second[3].get("content", "") and "no light on QEMU" in second[3].get("content", ""), second[1:])
-    ok &= check(label + "her last word prints", "sam: Done." in out, out[-300:])
+    ok &= check(label + "her last word prints", "sam: All done." in out, out[-300:])
     return ok
 
 try:
@@ -138,7 +138,7 @@ try:
         follow = msgs_of(seen[n]) if len(seen) > n else []
         check("a follow-up carries the history: system, the four turns before it, the new question",
               [x.get("role") for x in follow] == ["system", "user", "assistant", "user", "assistant", "user"]
-              and follow[1]["content"] == "blink the light" and follow[4]["content"] == "Done." and follow[5]["content"] == "and again"
+              and follow[1]["content"] == "blink the light" and follow[4]["content"] == "All done." and follow[5]["content"] == "and again"
               and "sam: Again, yes." in out, (follow[1:], out[-200:]))
         check("15.8.0: the question, its action step and the follow-up share one TLS connection, one handshake",
               conns[0] == 1 and "tls: kept connection reused" in b.uart(), conns[0])

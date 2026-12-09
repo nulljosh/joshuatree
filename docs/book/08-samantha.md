@@ -6,7 +6,7 @@ Samantha is the voice of Joshua Tree. Ask her something and she answers.
 
 The Pi doesn't run a big AI model itself; it is far too small. Instead it sends your question over the internet, locked with TLS so nobody on the way can read it, to a **service**: a bigger computer that runs the model and sends the answer back. No Mac is needed. The usual service is Turing, at turing.jaybulb.com. To use another one, put its address in a file on the card, `SAMANTHA.TXT` in the JT folder. Your Pi's own details, its address, clock and Wi-Fi, go only to a service you chose, never to the usual one.
 
-Some questions never leave the Pi at all. Ask for the weather, the time, the date or a sum, or say "open Notes", and `arch/arm64/samlocal.h` answers on the spot, from the Weather app's own reading and the Pi's own clock. It answers only when it knows every word of the question. "What's the weather" stays on the Pi; "what's the weather in Paris" goes to the service.
+Some questions never leave the Pi at all. Ask for the weather, the time, the date or a sum, say "open Notes" or "turn it up", tell her to take a note, to set a timer or to remind you of something, and `arch/arm64/samlocal.h` does it on the spot. It drops the polite words first, so "could you open Notes please" is "open Notes". For the weather and the clock it answers only when it knows every word of the question. "What's the weather" stays on the Pi; "what's the weather in Paris" goes to the service.
 
 Until version 16 a program on a Mac could stand in between. It is gone: nothing in Joshua Tree needs a second computer.
 

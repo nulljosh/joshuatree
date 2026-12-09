@@ -110,6 +110,11 @@ int ask_busy(void) { return 0; }
 void *kmalloc(unsigned int n) { return malloc(n); }
 void kfree(void *p) { free(p); }
 void uart_puts(const char *s) { (void)s; }
+/* 16.2.0: ufile.c keeps the image's Plank runtime on the card for plankc; the host has none, so nothing is written */
+const char plankc_rt[1];
+const unsigned long plankc_rt_len = 0;
+/* 16.2.0: a note or reminder Samantha saves reopens its window (appwin.c); no windows here */
+void app_reload(const char *name) { (void)name; }
 static const char *names[8]; static unsigned nacc; static int sudo_on;
 unsigned accounts_count(void) { return nacc; }
 const char *accounts_name(unsigned i) { return i < nacc ? names[i] : ""; }
@@ -286,7 +291,7 @@ with tempfile.TemporaryDirectory(prefix="jt-home-") as t0:
         okm, outm = host_run(t0, **kw)
         check("mutation (%s) must fail the host test on an assertion, not a compile error" % tag, not okm and re.search(r"Assertion (failed|`.*' failed)", outm), outm)   # macOS and glibc wording
     mutate(HOME_C, "    return sudo_active();\n}", "    return 1;\n}", "home_may always yes")
-    mutate(UFILE_C, "static const char *cur_home(char *buf) { return home_mine(buf) ? buf : 0; }", "static const char *cur_home(char *buf) { (void)buf; return 0; }", "apps ignore the home folder")
+    mutate(UFILE_C, "static const char *cur_home(char *buf) { return !(ufile_shared && ufile_shared == ufile_owner) && home_mine(buf) ? buf : 0; }", "static const char *cur_home(char *buf) { (void)buf; return 0; }", "apps ignore the home folder")
 
 # ---- QEMU plumbing ----
 def build(*args):
