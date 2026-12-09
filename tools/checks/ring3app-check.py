@@ -141,6 +141,10 @@ try:
         fails.append('no result 30 seconds after the first key ("keyrate: result wpm ...")')
     else:
         print("result: " + serial().split("keyrate: result ")[1].split("\n")[0])
+        # 16.6.0: r starts a new run; Tab before the first key switches to one of the real app's quotes
+        keys("r"); time.sleep(0.4); keys("tab")
+        if not wait_serial("keyrate: mode quote", 5):
+            fails.append('Tab before the first key did not switch to a quote ("keyrate: mode quote")')
 
     # 3. the deliberate crash, and the supervisor's answer to it
     keys("grave_accent"); time.sleep(0.2)
