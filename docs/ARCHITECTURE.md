@@ -1718,7 +1718,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 - `JT_KEEP_TMP=1` keeps it for debugging.
 - `tools/checks/tmp-paths-check.py` fails any new fixed `/tmp/jt-*` path.
 
-### The suite (407 checks)
+### The suite (412 checks)
 
 | What it proves | File | Mode |
 |---|---|---|
@@ -1768,6 +1768,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 | No check hard-codes a fixed temp path or socket, so two suites cannot corrupt each other (static, baseline only shrinks) | `tools/checks/tmp-paths-check.py` | once |
 | docs/ARCHITECTURE.md states only what the source says: icon shape and light, fonts, colours, dock and window numbers, caption timings (static) | `tools/checks/design-doc-check.py` | once |
 | every source file the progress graph counts has a row in docs/ARCHITECTURE.md (docs at 100 percent, 6.59.1) (static) | `tools/checks/doc-coverage-check.py` | once |
+| tools/apps-upstream.json is sound and tools/app-drift.py names the stalest copied app first (16.2.1) (static) | `tools/checks/app-drift-check.py` | once |
 | plankc, the Plank compiler written in Plank (user/plankc), tokenizes (6.60.0) and parses (6.61.0) all of Plank's examples, its own files and its edge cases exactly as plank.py does, token for token and tree for tree, steps 1 and 2 of the true bootstrap (skips without Plank and uv; CI pins Plank on this shard) | `tools/checks/plankc-check.py` | once |
 | Kernel memory keeps 16KB clear of the program window (toolchain drift guard) | `tools/checks/bss-margin-check.py` | once |
 | Samantha's face loops wrap without a seam | `tools/checks/face-frames-check.py` | once |
@@ -1813,8 +1814,11 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 | Small tool picker in C agrees with its Python reference (pickcheck, no network) | `tools/checks/picker-check.sh` | once |
 | Ring-3 reference program against the v1 syscall ABI | `tools/checks/usertest-check.sh` | once |
 | Ring-3 program writing a real file against the v2 syscall ABI | `tools/checks/notetest-check.sh` | once |
-| Keyrate runs as a ring-3 process with its own window; crashing it leaves the desktop alive (v3 syscall ABI) | `tools/checks/ring3app-check.py` | once |
+| Keyrate runs as a ring-3 process with its own window, a 30-second run ends in its result (16.4.0); crashing it leaves the desktop alive (v3 syscall ABI) | `tools/checks/ring3app-check.py` | once |
+| Keyrate scores exactly as the real app: all of nulljosh/keyrate's tests/vectors.json, and its worst-keys order (16.4.0) (static) | `tools/checks/keyrate-score-check.py` | once |
+| Keyrate's words and quotes are the real app's, whole: 1000 lower-case words each once, quotes that fit (16.6.0) (static) | `tools/checks/keyrate-words-check.py` | once |
 | Toroid runs as a ring-3 process through the table-driven launcher: draws generations, closes both ways, crashes safely, desktop alive | `tools/checks/ring3toroid-check.py` | once |
+| Toroid's board and the real Toroid's six named patterns pass that repo's own life tests: rules, periods, the glider's trip, the gun, wrapping, centring (16.5.0) (static) | `tools/checks/toroid-life-check.py` | once |
 | Calculator runs as a ring-3 process through the table-driven launcher: evaluates 12*3=36 and 5/0=0 through the real parser, closes both ways, crashes safely, desktop alive | `tools/checks/ring3calc-check.py` | once |
 | Quotes runs as a ring-3 process through the table-driven launcher: draws the option grid, answers right and wrong through the real logic, closes both ways, crashes safely, desktop alive | `tools/checks/ring3quotes-check.py` | once |
 | Bookrank runs as a ring-3 process through the table-driven launcher: draws the ranked list, moves the selection by keyboard and mouse through the real logic, closes both ways, crashes safely, desktop alive | `tools/checks/ring3bookrank-check.py` | once |
@@ -1956,6 +1960,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 | Epiphany command bar: AAPL GP draws the chart, an unknown code errors cleanly | `tools/checks/epiphany-cmdbar-check.py` | once |
 | Worker /api/proxy allowlist | `tools/checks/worker-proxy-check.mjs` | once |
 | Worker /api/weather: WEATHER.TXT's lines for the caller's place, an ASCII city, have 0 when it cannot | `tools/checks/worker-weather-check.mjs` | once |
+| Worker /api/trend: Epiphany's Autopilot rule, SSO or BIL by SPY's 200-day average, the days on that side, both funds and the chart, have 0 when it cannot (16.3.0) | `tools/checks/worker-trend-check.mjs` | once |
 | Worker /api/waitlist store, validate, count | `tools/checks/waitlist-check.mjs` | once |
 | Mail Send: Worker /api/mail/send guards and Resend shape, kernel bearer wiring | `tools/checks/mailsend-check.py` | once |
 | Worker /api/proxy: a silent upstream cannot hang the guest (weather/chat freeze regression) | `tools/checks/weatherproxy-hang-check.mjs` | once |
@@ -2145,9 +2150,9 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 | Samantha | `tools/checks/arm64-calicon-check.py`, `tools/checks/arm64-home-check.py`, `tools/checks/arm64-nimble-check.py`, `tools/checks/arm64-sam-direct-check.py`, `tools/checks/arm64-sambuild-check.py`, `tools/checks/arm64-samtile-check.py`, `tools/checks/arm64-samtui-check.py`, `tools/checks/arm64-shortcut-check.py`, `tools/checks/arm64-touch-check.py`, `tools/checks/arm64-voice-check.py`, `tools/checks/burrow-rename-check.py`, `tools/checks/chat-samantha-check.py`, `tools/checks/chatapp-check.py`, `tools/checks/chattools-check.py`, `tools/checks/face-frames-check.py`, `tools/checks/hero-poster-check.mjs`, `tools/checks/iconart-check.py`, `tools/checks/mobile-type-check.mjs`, `tools/checks/phone-boot-check.py`, `tools/checks/phone-one-input-check.mjs`, `tools/checks/phone-samantha-back-check.py`, `tools/checks/pi-actions-check.py`, `tools/checks/ring3calendar-check.py`, `tools/checks/sam-direct-check.py`, `tools/checks/sam-local-check.py`, `tools/checks/samantha-boot-check.py`, `tools/checks/samantha-box-check.py`, `tools/checks/samantha-clock-check.py`, `tools/checks/samantha-fullscreen-check.py`, `tools/checks/samweather-check.py` |
 | Weather | `tools/checks/arm64-weather-check.py`, `tools/checks/read-long-files-check.py`, `tools/checks/ring3weather-check.py`, `tools/checks/samweather-check.py`, `tools/checks/weatherproxy-hang-check.mjs`, `tools/checks/worker-weather-check.mjs` |
 | Scrounge | `tools/checks/ring3curbfind-check.py` |
-| Keyrate | `tools/checks/arm64-games-check.py`, `tools/checks/keyrate-offline-check.py`, `tools/checks/ring3app-check.py`, `tools/checks/ring3seed-stale-check.py` |
+| Keyrate | `tools/checks/arm64-games-check.py`, `tools/checks/keyrate-offline-check.py`, `tools/checks/keyrate-score-check.py`, `tools/checks/keyrate-words-check.py`, `tools/checks/ring3app-check.py`, `tools/checks/ring3seed-stale-check.py` |
 | Bookrank | `tools/checks/ring3bookrank-check.py`, `tools/checks/ring3bookrank-live-check.py` |
-| Quotes | `tools/checks/arm64-stocks-check.py`, `tools/checks/ring3quotes-check.py`, `tools/checks/stocks-live-check.mjs` |
+| Quotes | `tools/checks/arm64-stocks-check.py`, `tools/checks/keyrate-words-check.py`, `tools/checks/ring3quotes-check.py`, `tools/checks/stocks-live-check.mjs` |
 | Patois | `tools/checks/ring3tonchi-check.py`, `tools/checks/ring3tonchi-live-check.py` |
 | Toroid | `tools/checks/arm64-dirtyrect-check.py`, `tools/checks/arm64-games-check.py`, `tools/checks/arm64-windows-check.py`, `tools/checks/ring3toroid-check.py`, `tools/checks/toroid-life-check.py` |
 | Thinkpond | `tools/checks/ring3hikko-check.py`, `tools/checks/ring3hikko-live-check.py` |
@@ -2156,7 +2161,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 | Calculator | `tools/checks/arm64-calc-check.py`, `tools/checks/arm64-closeglitch-check.py`, `tools/checks/arm64-focus-check.py`, `tools/checks/arm64-launchpad-check.py`, `tools/checks/arm64-resize-check.py`, `tools/checks/arm64-sharp2x-check.py`, `tools/checks/arm64-spotlight-check.py`, `tools/checks/ring3calc-check.py` |
 | Stocks | `tools/checks/arm64-stocks-check.py`, `tools/checks/ring3stocks-list-check.py`, `tools/checks/stocks-aa-check.py`, `tools/checks/stocks-dock-check.py`, `tools/checks/stocks-live-check.mjs` |
 | Search | `tools/checks/arm64-history-check.py`, `tools/checks/ring3search-check.py` |
-| Epiphany | `tools/checks/epiphany-cmdbar-check.py`, `tools/checks/portfolio-slowframes-check.mjs`, `tools/checks/ring3epiphany-check.py` |
+| Epiphany | `tools/checks/epiphany-cmdbar-check.py`, `tools/checks/portfolio-slowframes-check.mjs`, `tools/checks/ring3epiphany-check.py`, `tools/checks/worker-trend-check.mjs` |
 | Portfolio | `tools/checks/portfolio-check.py`, `tools/checks/portfolio-mute-check.mjs`, `tools/checks/portfolio-slowframes-check.mjs`, `tools/checks/ring3portfolio-check.py` |
 | Activity | `tools/checks/arm64-led-check.py`, `tools/checks/panes-check.py`, `tools/checks/ring3activity-check.py` |
 | Clock | `tools/checks/arm64-calendar-check.py`, `tools/checks/arm64-calicon-check.py`, `tools/checks/arm64-clock-check.py`, `tools/checks/arm64-m3c-check.py`, `tools/checks/arm64-music-check.py`, `tools/checks/arm64-resize-check.py`, `tools/checks/arm64-sharp2x-check.py`, `tools/checks/clock-check.py`, `tools/checks/clockicon-check.py`, `tools/checks/menuclock-check.sh`, `tools/checks/movie-check.py`, `tools/checks/readme-banner-check.py`, `tools/checks/ring3-paddle-check.py`, `tools/checks/ring3clock-check.py`, `tools/checks/ring3windgate-check.py`, `tools/checks/samantha-clock-check.py` |
@@ -2173,7 +2178,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 | Bricks | `tools/checks/arm64-games-check.py`, `tools/checks/games-sim-check.py`, `tools/checks/ring3-bricks-check.py` |
 | Depths | `tools/checks/arm64-games-check.py`, `tools/checks/ring3-depths-check.py` |
 | Snake | `tools/checks/arm64-games-check.py`, `tools/checks/ring3-snake-check.py` |
-| Apps | `tools/checks/appclose-check.py`, `tools/checks/appsfolder-layout-check.py`, `tools/checks/appsig-fuzz-check.sh`, `tools/checks/appswitcher-check.py`, `tools/checks/apptop-check.py`, `tools/checks/arm64-appboot-check.py`, `tools/checks/arm64-appsig-check.py`, `tools/checks/arm64-appsize-check.py`, `tools/checks/arm64-cardapp-check.py`, `tools/checks/arm64-finder-check.py`, `tools/checks/arm64-launchpad-check.py`, `tools/checks/arm64-limits-check.py`, `tools/checks/arm64-notify-check.py`, `tools/checks/arm64-resize-check.py`, `tools/checks/arm64-sambuild-check.py`, `tools/checks/arm64-screen-idle-check.py`, `tools/checks/arm64-smp-threads-check.py`, `tools/checks/arm64-store-check.py`, `tools/checks/arm64-watchdog-check.py`, `tools/checks/launchpad-exit-check.py`, `tools/checks/mwdupetoolbar-check.sh`, `tools/checks/ring3crash-all-check.py`, `tools/checks/sam-local-check.py`, `tools/checks/tourappcount-check.mjs`, `tools/checks/user-compress-check.py` |
+| Apps | `tools/checks/app-drift-check.py`, `tools/checks/appclose-check.py`, `tools/checks/appsfolder-layout-check.py`, `tools/checks/appsig-fuzz-check.sh`, `tools/checks/appswitcher-check.py`, `tools/checks/apptop-check.py`, `tools/checks/arm64-appboot-check.py`, `tools/checks/arm64-appsig-check.py`, `tools/checks/arm64-appsize-check.py`, `tools/checks/arm64-cardapp-check.py`, `tools/checks/arm64-finder-check.py`, `tools/checks/arm64-launchpad-check.py`, `tools/checks/arm64-limits-check.py`, `tools/checks/arm64-notify-check.py`, `tools/checks/arm64-resize-check.py`, `tools/checks/arm64-sambuild-check.py`, `tools/checks/arm64-screen-idle-check.py`, `tools/checks/arm64-smp-threads-check.py`, `tools/checks/arm64-store-check.py`, `tools/checks/arm64-watchdog-check.py`, `tools/checks/launchpad-exit-check.py`, `tools/checks/mwdupetoolbar-check.sh`, `tools/checks/ring3crash-all-check.py`, `tools/checks/sam-local-check.py`, `tools/checks/tourappcount-check.mjs`, `tools/checks/user-compress-check.py` |
 | Trash | `tools/checks/arm64-launchpad-check.py` |
 | Settings | `tools/checks/arm64-lang-check.py`, `tools/checks/arm64-scan-check.py`, `tools/checks/arm64-settings-check.py`, `tools/checks/arm64-spotlight-check.py`, `tools/checks/arm64-users-check.py`, `tools/checks/arm64-wifi-pane-check.py`, `tools/checks/location-check.py`, `tools/checks/settingsclick-check.sh`, `tools/checks/walldemo-regression-check.py` |
 
