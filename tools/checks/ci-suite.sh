@@ -114,6 +114,7 @@ once |1|README opener (13.24.0, #1156; 14.2.1; 15.0.1): the README opens on its 
 once |1|No check hard-codes a fixed temp path or socket, so two suites cannot corrupt each other (static, baseline only shrinks)|python3 ./tools/checks/tmp-paths-check.py
 once |1|docs/ARCHITECTURE.md states only what the source says: icon shape and light, fonts, colours, dock and window numbers, caption timings (static)|python3 ./tools/checks/design-doc-check.py
 once |1|every source file the progress graph counts has a row in docs/ARCHITECTURE.md (docs at 100 percent, 6.59.1) (static)|python3 ./tools/checks/doc-coverage-check.py
+once |1|tools/apps-upstream.json is sound and tools/app-drift.py names the stalest copied app first (16.2.1) (static)|python3 ./tools/checks/app-drift-check.py
 once |4|plankc, the Plank compiler written in Plank (user/plankc), tokenizes (6.60.0) and parses (6.61.0) all of Plank's examples, its own files and its edge cases exactly as plank.py does, token for token and tree for tree, steps 1 and 2 of the true bootstrap (skips without Plank and uv; CI pins Plank on this shard)|python3 ./tools/checks/plankc-check.py
 once |1|Kernel memory keeps 16KB clear of the program window (toolchain drift guard)|python3 ./tools/checks/bss-margin-check.py
 once |1|Samantha's face loops wrap without a seam|python3 ./tools/checks/face-frames-check.py
@@ -159,8 +160,11 @@ once|2|Shell regression suite (heap, task, preempt, kill, ring3, ps)|./tools/che
 once|3|Small tool picker in C agrees with its Python reference (pickcheck, no network)|./tools/checks/picker-check.sh
 once|1|Ring-3 reference program against the v1 syscall ABI|./tools/checks/usertest-check.sh
 once|1|Ring-3 program writing a real file against the v2 syscall ABI|./tools/checks/notetest-check.sh
-once|1|Keyrate runs as a ring-3 process with its own window; crashing it leaves the desktop alive (v3 syscall ABI)|python3 ./tools/checks/ring3app-check.py
+once|1|Keyrate runs as a ring-3 process with its own window, a 30-second run ends in its result (16.4.0); crashing it leaves the desktop alive (v3 syscall ABI)|python3 ./tools/checks/ring3app-check.py
+once |1|Keyrate scores exactly as the real app: all of nulljosh/keyrate's tests/vectors.json, and its worst-keys order (16.4.0) (static)|python3 ./tools/checks/keyrate-score-check.py
+once |1|Keyrate's words and quotes are the real app's, whole: 1000 lower-case words each once, quotes that fit (16.6.0) (static)|python3 ./tools/checks/keyrate-words-check.py
 once|4|Toroid runs as a ring-3 process through the table-driven launcher: draws generations, closes both ways, crashes safely, desktop alive|python3 ./tools/checks/ring3toroid-check.py
+once |1|Toroid's board and the real Toroid's six named patterns pass that repo's own life tests: rules, periods, the glider's trip, the gun, wrapping, centring (16.5.0) (static)|python3 ./tools/checks/toroid-life-check.py
 once|3|Calculator runs as a ring-3 process through the table-driven launcher: evaluates 12*3=36 and 5/0=0 through the real parser, closes both ways, crashes safely, desktop alive|python3 ./tools/checks/ring3calc-check.py
 once|1|Quotes runs as a ring-3 process through the table-driven launcher: draws the option grid, answers right and wrong through the real logic, closes both ways, crashes safely, desktop alive|python3 ./tools/checks/ring3quotes-check.py
 once|4|Bookrank runs as a ring-3 process through the table-driven launcher: draws the ranked list, moves the selection by keyboard and mouse through the real logic, closes both ways, crashes safely, desktop alive|python3 ./tools/checks/ring3bookrank-check.py
@@ -302,6 +306,7 @@ once |1|Stocks live quotes and kernel parsing|node ./tools/checks/stocks-live-ch
 once|3|Epiphany command bar: AAPL GP draws the chart, an unknown code errors cleanly|python3 ./tools/checks/epiphany-cmdbar-check.py
 once |1|Worker /api/proxy allowlist|node ./tools/checks/worker-proxy-check.mjs
 once |1|Worker /api/weather: WEATHER.TXT's lines for the caller's place, an ASCII city, have 0 when it cannot|node ./tools/checks/worker-weather-check.mjs
+once |1|Worker /api/trend: Epiphany's Autopilot rule, SSO or BIL by SPY's 200-day average, the days on that side, both funds and the chart, have 0 when it cannot (16.3.0)|node ./tools/checks/worker-trend-check.mjs
 once |1|Worker /api/waitlist store, validate, count|node ./tools/checks/waitlist-check.mjs
 once |1|Mail Send: Worker /api/mail/send guards and Resend shape, kernel bearer wiring|python3 ./tools/checks/mailsend-check.py
 once |3|Worker /api/proxy: a silent upstream cannot hang the guest (weather/chat freeze regression)|node ./tools/checks/weatherproxy-hang-check.mjs
