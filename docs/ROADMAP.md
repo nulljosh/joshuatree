@@ -6,7 +6,7 @@ Where it is going, and what has shipped. Open work only. Finished work is in the
 
 A freestanding kernel for i386 and the Raspberry Pi 4, no libc.
 
-**Latest**: 16: no Mac needed.
+**Latest**: 17: every core.
 
 <!-- NOTE: The **Latest** field is public-facing copy synced to the landing page's h1/eyebrow. Must read as a feature announcement ("Introducing X."), never a changelog line. Update alongside version bumps. tools/gen/inject-landing-headline.sh reads this line automatically. -->
 
@@ -24,7 +24,7 @@ Rules:
 
 1. **The Bluetooth mouse after warm reboots** [Opus]. On the board (2026-12-06) the mouse was gone after a few reboots and the saver stopped. Two causes fit: the radio failed to come back (`FAILED` makes `bt_can_wake()` false, so the saver stays off by design), or the reconnect run gave up after 30 tries. `bt` and `bt status` say which. Dialling forever was tried and dropped (PR 1272): it holds Wi-Fi every minute and stalls rejoin and calendar sync. If it is the radio, the 10 ms `BT_ON` low in bring-up is the first suspect: 15.11.2 powers it off for 500 ms and tries once more when the first Reset goes unanswered (`arm64-bt-check.py`, warm). If the mouse still goes, `bt status` says whether the reconnect run gave up.
 2. **16.0.0, on its own** [Opus]. Built: the Mac relay, the PC's Claude app and their checks are gone, and the hosted Samantha (Turing 10.6.0) writes code, reads pages, lists files and builds apps. Released before its board test on Joshua's word (2026-12-07). Left: TESTING.md step 49 on the board. The test card says 16.0.0, and `update` takes only a higher number, so that card needs 16.0.1 or one more flash.
-3. **17, every core** [Opus]. Every core wakes on all three ports, through UEFI too since 15.12.1. 16.1.0: they share kernel work behind a lock, and `smp test` passes with `-smp 4` on all three. Next: the PC's cores take app threads, then `smp test` on the board.
+3. **17.x, every core takes apps** [Opus]. 17.0.0 shipped the gate in QEMU. Next: the PC's cores take app threads (their own GDT, TSS and LAPIC timer, a lock around syscalls), per-core run queues, then `smp test` on the board.
 4. **A 64-bit libjt** [Opus], so the ring-3 apps run on the PC (slice 4b).
 5. **Benchmarks in CI** [Sonnet]. Record `tools/bench.sh` and `perf` each release, fail a PR that slows one by more than 10%.
 6. **Tracker hygiene** [Haiku]. Labels by area and size, and a pinned good-first-issue list (Asterinas and Managarm do this; their trackers stay readable at thousands of issues).
@@ -35,8 +35,8 @@ Rules:
 Where this goes, one major version at a time. 1 to 15 have shipped (see Shipped). 16 to 20 each have a gate: the proof that the major is done. Joshua confirms each number. 21 to 100 follow, each with a gate too.
 
 - **11 to 15, shipped.** 11 a laptop. 12 macOS 27 parity. 13 Bluetooth. 14 graphics: the Pi's V3D draws the desktop. 15 a 64-bit PC: the x86-64 desktop boots through UEFI firmware. Its 15.x steps are still open (see Now).
-- **16 On its own.** Nothing needs the Mac. Samantha calls the model from the Pi over its own HTTPS, with the key on the card. Speech-to-text and Spotify go the same way, and the Mac relay is deleted (issues 1227, 1195). Gate: the suite has no relay process anywhere, and `sam` answers on the board with the Mac off.
-- **17 Every core.** The kernel schedules on all four Pi cores and every PC core, with per-core run queues and spinlocks (issues 1206, 1229). Gate: `smp test` passes with `-smp 4` on all three ports, then on the board.
+- **16 On its own, shipped (2026-12-07).** Nothing needs the Mac. Samantha calls the model from the Pi over its own HTTPS, and the Mac relay is deleted. Left: TESTING.md step 49 on the board.
+- **17 Every core, shipped (2026-12-09).** Every core wakes on all three ports (15.9.0, x86-64 through UEFI 15.12.1), the Pi's cores 1 to 3 run app threads (8.11.0), and every core shares kernel work behind a lock (16.1.0). Gate passed in QEMU: `smp test` with `-smp 4` on all three ports (`i386-smp-check.py`, the arm64 and x86-64 smp checks). Released on Joshua's word before the board half, as 16 was. 17.x: the PC's cores take app threads, per-core run queues, the Pi's USB, Bluetooth and Wi-Fi polling on core 1 behind locks, then `smp test` on the board (issues 1206, 1229).
 - **18 Your files anywhere.** USB mass storage, and apps loaded from disk as ELF files at run time (issues 1207, 1210). FAT32 reads and writes since 2.57.0. Gate: a stick formatted on a Mac mounts, and an app copied onto it runs.
 - **19 Any screen.** Both HDMI ports, external displays, and every app sharp at 2x. Gate: two monitors on the Pi (board).
 - **20 Poster redesign and themes.** A flat mid-century concert poster look (`docs/brand/v20-reference.jpg`): cream paper, blocks of cobalt and black, a red sun, a yellow moon, dots for clouds and stars, green land, one big serif face. Flat shapes only, no gradients, shadows or glass. The desktop by day, a dark mode by night. Three to five whole-system themes in Settings, the poster one first. Gate: Joshua signs off on the desktop, the dock, one app and the login screen on the board.
@@ -272,3 +272,5 @@ One line per major version. Each point release is in the GitHub releases and `gi
 - **13.0, Bluetooth (2026-11-02)**: Bluetooth headphones and keyboards on the Pi's own radio.
 - **14.0, Graphics (2026-11-30)**: the Pi's V3D GPU draws the screen with `gpu present on`, falling back to the CPU on any error; `gpu test` checks every step on the Pi itself.
 - **15.0, A 64-bit PC (2026-12-02)**: the x86-64 kernel boots through UEFI firmware (OVMF) to the desktop in `qemu-system-x86_64`, on a GOP framebuffer; `x86_64-uefi-check.py` proves it.
+- **16.0, On its own (2026-12-07)**: nothing needs the Mac; Samantha, speech and updates go over the Pi's own HTTPS.
+- **17.0, Every core (2026-12-09)**: every core awake on the Pi, the PC and the 64-bit PC, sharing kernel work behind a lock; the Pi's extra cores run apps.

@@ -6,7 +6,9 @@ Joshua's current target is 18 (2026-12-08). Claude works toward v20 one pull req
 
 ## Where things stand
 
-Saved 2026-12-09, 13:30 MST. 16.2.0 is merged (PR 1306; its home-folder host test needed stubs for `plankc_rt` and `app_reload`). 16.6.0 is PR 1307: 16.3.0 Epiphany's Autopilot, 16.4.0 Keyrate, 16.5.0 Toroid, 16.6.0 Keyrate's real words and quotes, and the app drift tracker (16.2.1). Turing is at 10.7.2. The seven `ci/*` throwaway branches are deleted; `ci/plank-one` is left.
+Saved 2026-12-09, 14:15 MST. Joshua asked for 17 (`/loop to v17`) and left the call to Claude: 17.0.0 ships the gate's QEMU half (every core awake and sharing kernel work on all three ports, the Pi's cores 1 to 3 running apps), before the board half, as 16 did. 16.6.0 (PR 1307: Epiphany Autopilot, Keyrate, Toroid, the drift tracker) merges first, then 17.0.0 from branch `v17-every-core`. Turing is at 10.7.2.
+
+Owed for 17, on a runner (this Mac has no Pillow or numpy, and headless Chrome hangs here): the landing film for 17 (`tools/film/build.py`; `film-major-check.py` only warns) and the book PDFs (`gen-book.py --pdf`). Both are 17.0.1.
 
 In 16: the Mac relay, its tools and the PC's Claude app are gone, and the checks run against `tools/checks/turing_stub.py`. `tools/film/build.py` cuts the landing film; 16.0.1 replaced 16's. Hints in Depths, Bricks and Chess fit their line (`jt_text_hints`). The starter contact has a made-up number; the real one is still in the git history. There is no 15.13.4: its fixes are here.
 
@@ -26,10 +28,10 @@ Joshua asked for a QA of her with screenshots until A+. Plain speech, notes, rem
 
 ## Next, in order
 
-1. Ship 16.6.0 (PR 1307, on auto-merge; its Epiphany tile was retaken by the Landing shots workflow, run 48395345081), then `/api/trend` live (the deploy workflow runs on `worker.js`). Then check the release image carries plankc.
+1. Ship 16.6.0 (PR 1307), then 17.0.0 (`v17-every-core`: merge main, regenerate, PR, auto-merge). Then 17.0.1: the film and the book PDFs on a runner. Check the release image carries plankc.
    - Samantha from A- to A+, in Turing 10.7.3 (`web/plank_kit.js`), not written: add the example helpers a program forgot to define (field, has, two, now, money), join lines that end mid-expression, no dark digits on a dark window, no touching buttons or words, a colon in M:SS, capital titles, "$" only for money, a Pong example.
    - No check builds her app while an account is signed in.
-2. The rest of 17: the PC's cores take app threads; the Pi's USB, Bluetooth and Wi-Fi polling on core 1 behind locks; a check that a busy app does not slow a key's echo. Then `smp test` on the board.
+2. 17.x, every core takes apps: the PC's cores take app threads (each AP its own GDT, TSS and LAPIC timer; a lock around syscalls); per-core run queues; the Pi's USB, Bluetooth and Wi-Fi polling on core 1 behind locks; a check that a busy app does not slow a key's echo. Without QEMU or ld.lld on this Mac, iterate on a throwaway `ci/` branch. Then `smp test` on the board.
 3. Samantha's own window: chat bubbles, a text box, a mic button, opened from her dock icon.
 4. Our apps: run `python3 tools/app-drift.py` and port the stalest (Epiphany: alerts, then the map as a list; Keyrate: the 1,000-word list and quotes). On the Pi (`/jt-sync`): Patois needs `JT_SYS_HTTP_GET` on arm64 and more than the 54 courses `worker.js` lets through; then Clock; then Melete, Scrounger, Airwell. Each new copy gets a row in `tools/apps-upstream.json`.
 5. Sign-in shows the account names to pick from, then the password.
