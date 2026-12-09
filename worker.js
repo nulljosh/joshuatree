@@ -94,6 +94,7 @@ async function handleProxy(request, env) {
     if (targetUrl.pathname === "/api/weather") return handleWeather(request);
     if (targetUrl.pathname === "/api/quotes") return handleQuotes();
     if (targetUrl.pathname === "/api/trend") return handleTrend();
+    if (targetUrl.pathname === "/api/quakes") return handleQuakes(request);
     if (targetUrl.pathname === "/api/books") return handleBooks();
     if (targetUrl.pathname === "/api/lexly") return handleLexly(targetUrl);
     if (targetUrl.pathname === "/api/hikko") return handleHikko();
@@ -401,6 +402,41 @@ async function handleTrend() {
     const [spy, sso, bil] = await Promise.all([chart("SPY", "2y"), chart("SSO", "1d"), chart("BIL", "1d")]);
     const closes = (spy?.chart?.result?.[0]?.indicators?.quote?.[0]?.close ?? []).map(cents).filter(Boolean);
     return new Response(trendWire(closes, quote(sso), quote(bil)), {headers: WIRE});
+  } catch { return new Response("have 0\n", {headers: WIRE}); }
+}
+
+// 18.6.0: Epiphany's Situation map as a list (user/epiphany.c). The real app's earthquakes layer
+// (nulljosh/epiphany server/api/earthquakes.js): USGS's M2.5 and up of the past day, within 500 km of the caller,
+// whose place is Cloudflare's request.cf as for /api/weather. Newest first, five at most. Lines: "have 1",
+// "near CITY", then "q MAGx10 KM MINUTES PLACE" (KM from the caller, MINUTES since it happened, PLACE in ASCII).
+// No place, or USGS down: "have 0".
+const QUAKES_URL = "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_day.geojson";
+const QUAKE_RADIUS_KM = 500, QUAKE_MAX = 5;
+const quakeAscii = s => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^ -~]/g, "").trim();
+function quakeKm(lat1, lon1, lat2, lon2) {   // haversine, as the real app's haversineKm
+  const rad = d => d * Math.PI / 180, dLat = rad(lat2 - lat1), dLon = rad(lon2 - lon1);
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+function quakesWire(features, lat, lon, city, now) {
+  const rows = (Array.isArray(features) ? features : [])
+    .map(f => ({ mag: f?.properties?.mag, place: f?.properties?.place, time: f?.properties?.time, lat: f?.geometry?.coordinates?.[1], lon: f?.geometry?.coordinates?.[0] }))
+    .filter(q => [q.mag, q.time, q.lat, q.lon].every(v => typeof v === "number" && Number.isFinite(v)) && q.mag > 0)
+    .map(q => ({ ...q, km: quakeKm(lat, lon, q.lat, q.lon) }))
+    .filter(q => q.km <= QUAKE_RADIUS_KM)
+    .sort((a, b) => b.time - a.time).slice(0, QUAKE_MAX);
+  return ["have 1", `near ${city}`, ...rows.map(q =>
+    `q ${Math.round(q.mag * 10)} ${Math.round(q.km)} ${Math.max(0, Math.floor((now - q.time) / 60000))} ${quakeAscii(q.place).slice(0, 47) || "unnamed"}`)].join("\n") + "\n";
+}
+async function handleQuakes(request) {
+  const cf = request.cf ?? {};
+  const lat = cf.latitude == null ? NaN : Number(cf.latitude), lon = cf.longitude == null ? NaN : Number(cf.longitude);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return new Response("have 0\n", {headers: WIRE});
+  const city = quakeAscii(cf.city).replace(/[^A-Za-z0-9 .'-]/g, "").slice(0, 20) || "you";
+  try {
+    const r = await fetch(QUAKES_URL, {signal: AbortSignal.timeout(8000), cf: {cacheTtl: 300, cacheEverything: true}});
+    if (!r.ok) throw Error("usgs");
+    return new Response(quakesWire((await r.json())?.features, lat, lon, city, Date.now()), {headers: WIRE});
   } catch { return new Response("have 0\n", {headers: WIRE}); }
 }
 
@@ -856,6 +892,7 @@ export default {
     if (url.pathname === "/api/weather") return handleWeather(request);
     if (url.pathname === "/api/quotes") return handleQuotes();
     if (url.pathname === "/api/trend") return handleTrend();
+    if (url.pathname === "/api/quakes") return handleQuakes(request);
     if (url.pathname === "/api/books") return handleBooks();
     if (url.pathname === "/api/lexly") return handleLexly(url);
     if (url.pathname === "/api/hikko") return handleHikko();
@@ -881,7 +918,7 @@ export default {
 // response handling are still real, plain JS testable directly under Node.
 export { isAllowedTarget, handleProxy, ALLOWED_HOSTS };
 
-export { stockWire, handleStocks, handleWeather, trendWire, handleTrend };
+export { stockWire, handleStocks, handleWeather, trendWire, handleTrend, quakesWire, handleQuakes };
 export { bookrankWire, handleBooks };
 export { hikkoWire, hikkoText, handleHikko };
 export { lexlyQuestions, lexlyText, lexlyCourseWire, lexlyQuestionWire, handleLexly, LEXLY_COURSES };

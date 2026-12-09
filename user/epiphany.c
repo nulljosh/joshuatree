@@ -38,6 +38,13 @@
  * the Pi and "epiphany: alert AAPL: above $250.00, now $262.30" on serial.
  * Sample prices never fire one. Eight at most, while the app is open.
  *
+ * 18.6.0: the real app's Situation map, as a list. Its earthquakes layer
+ * (server/api/earthquakes.js) through worker.js's /api/quakes: the past day's
+ * M2.5 and up within 500 km of wherever the machine is (Cloudflare's own
+ * lookup, as Weather does), newest first, five at most, beside the macro
+ * pulse with magnitude, place, distance and age. Fetched as the app opens and
+ * on r; "epiphany: quakes 2 near Vancouver" on serial, or the fetch's error.
+ *
  * Type: the antialiased libjt face. Every state change writes
  * one serial line, which the checks read, and the command bar keeps the
  * "epicmd=" markers tools/checks/epiphany-cmdbar-check.py asserts on.
@@ -111,6 +118,10 @@ static int ap_tc[AP_PTS] JT_DATA, ap_tm[AP_PTS] JT_DATA;   /* a fetch parses int
 static char cmd_buf[CMD_MAX + 1] JT_DATA, cmd_err[40] JT_DATA, cmd_note[48] JT_DATA;   /* cmd_note: 18.4.0, the alert just set */
 static struct ea_alert alerts[EA_MAX] JT_DATA;
 static int nalerts JT_DATA;
+#define QK_MAX 5   /* 18.6.0: /api/quakes sends five at most */
+static struct { int mag10, km, mins; char place[48]; } qk[QK_MAX] JT_DATA;
+static int qk_n JT_DATA, qk_live JT_DATA;
+static char qk_near[24] JT_DATA;
 static int cmd_len JT_DATA, cmd_focus JT_DATA, cmd_view JT_DATA, cmd_idx JT_DATA;
 
 static void rect(int x, int y, int w, int h, unsigned c) {
@@ -274,6 +285,34 @@ static void fetch_trend(void) {
     for (int i = 0; i < 2; i++) { ap_q[i][0] = q[i][0]; ap_q[i][1] = q[i][1]; }
     for (int i = 0; i < cn; i++) { ap_c[i] = ap_tc[i]; ap_m[i] = ap_tm[i]; }
     ap_n = cn; ap_live = 1;
+}
+
+/* 18.6.0: /api/quakes (worker.js, handleQuakes): "have 1", "near CITY", then "q MAGx10 KM MINUTES PLACE".
+   Anything but "have 1" keeps what is on screen. */
+static int copy_line(const char *s, char *out, int cap) {   /* the rest of the line, printable ASCII only, bounded */
+    int i = 0; while (*s == ' ') s++;
+    for (; *s && *s != '\n'; s++) if (*s >= ' ' && *s <= '~' && i < cap - 1) out[i++] = *s;
+    out[i] = 0; return i;
+}
+static void fetch_quakes(void) {
+    int n = jt_http_get("/api/quakes", body, sizeof(body) - 1);
+    say("epiphany: quakes fetch ", n);
+    if (n <= 0 || n >= (int)sizeof(body) - 1) return;
+    body[n] = 0;
+    if (!key_is(body, "have") || body[5] != '1') return;
+    qk_n = 0; qk_near[0] = 0;
+    for (const char *p = body; *p;) {
+        if (key_is(p, "near")) copy_line(p + 4, qk_near, (int)sizeof qk_near);
+        else if (key_is(p, "q") && qk_n < QK_MAX) {
+            const char *s = num(num(num(p + 1, &qk[qk_n].mag10), &qk[qk_n].km), &qk[qk_n].mins);
+            if (copy_line(s, qk[qk_n].place, (int)sizeof qk[qk_n].place) && qk[qk_n].mag10 > 0) qk_n++;
+        }
+        while (*p && *p != '\n') p++;
+        if (*p) p++;
+    }
+    qk_live = 1;
+    char l[64]; int k = cat(l, 0, "epiphany: quakes "); k += itoa10(qk_n, l + k); k = cat(l, k, " near "); k = cat(l, k, qk_near[0] ? qk_near : "you");
+    l[k++] = '\n'; jt_write(1, l, (unsigned)k);
 }
 
 /* ---- command bar ---- */
@@ -501,7 +540,23 @@ static void draw_situation(int x, int y) {
     text("Daily brief", x, by, MUTED);
     text_fit("Risk appetite firm: fear and greed sits in Greed, volatility is soft.", x, by + 24, (int)win.width - x - 20, INK);
     text_fit("Rates steady, dollar flat. Mega-cap tech leads, autos and retail lag.", x, by + 46, (int)win.width - x - 20, INK);
-    text_fit("Sample macro data. The live map and People graph are not ported yet.", x, by + 78, (int)win.width - x - 20, MUTED);
+    text_fit("Macro pulse and brief are sample data. The People graph is not ported yet.", x, by + 78, (int)win.width - x - 20, MUTED);
+    /* 18.6.0: the map as a list, beside the macro pulse: the past day's earthquakes near here */
+    int qx = x + 420, qw = 320;
+    if ((int)win.width - 20 < qx + qw) return;
+    char h[64]; int p = cat(h, 0, "Earthquakes near "); p = cat(h, p, qk_near[0] ? qk_near : "you"); cat(h, p, ", past day");
+    text_fit(h, qx, y, qw, MUTED);
+    if (!qk_live) text_fit("Offline: the list needs the network", qx, y + 24, qw, MUTED);
+    else if (!qk_n) text_fit("None of M2.5 or more within 500 km", qx, y + 24, qw, INK);
+    for (int i = 0; i < qk_n; i++) {
+        int ry = y + 24 + i * 22, m = qk[i].mag10 > 99 ? 99 : qk[i].mag10;
+        char mg[8] = { 'M', (char)('0' + m / 10), '.', (char)('0' + m % 10), 0 };
+        text(mg, qx, ry, m >= 45 ? RED : INK);
+        char d[32]; int k = itoa10(qk[i].km, d); k = cat(d, k, " km  ");
+        k += itoa10(qk[i].mins < 60 ? qk[i].mins : qk[i].mins / 60, d + k); cat(d, k, qk[i].mins < 60 ? "m" : "h");
+        right(d, qx + qw, ry, MUTED);
+        text_fit(qk[i].place, qx + 46, ry, qw - 56 - jt_text_width(JT_FACE_BODY, d), INK);
+    }
 }
 static void draw(void) {
     int WW = (int)win.width, HH = (int)win.height;
@@ -567,7 +622,7 @@ static int handle(const struct jt_event *ev) {
     else if (k == JT_KEY_DOWN && sel < lim - 1) sel++;
     else if (tab == 1 && (k == '+' || k == '=') && hold[sel].shares < 9999) hold[sel].shares++;
     else if (tab == 1 && k == '-' && hold[sel].shares > 0) hold[sel].shares--;
-    else if (k == 'r' || k == 'R') { fetch_quotes(); say("epiphany: live ", live); fetch_trend(); ap_logged = 0; }
+    else if (k == 'r' || k == 'R') { fetch_quotes(); say("epiphany: live ", live); fetch_trend(); fetch_quakes(); ap_logged = 0; }
     return 1;
 }
 
@@ -592,6 +647,7 @@ void _start(int argc, char **argv) {
     fetch_quotes();
     say(live ? "epiphany: live " : "epiphany: offline ", live);
     fetch_trend();
+    fetch_quakes();   /* 18.6.0: the Situation list */
     draw();
     if (pending && !handle(&ev)) goto done;
 

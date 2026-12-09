@@ -174,6 +174,7 @@ once|3|Calculator runs as a ring-3 process through the table-driven launcher: ev
 once|1|Quotes runs as a ring-3 process through the table-driven launcher: draws the option grid, answers right and wrong through the real logic, closes both ways, crashes safely, desktop alive|python3 ./tools/checks/ring3quotes-check.py
 once|4|Bookrank runs as a ring-3 process through the table-driven launcher: draws the ranked list, moves the selection by keyboard and mouse through the real logic, closes both ways, crashes safely, desktop alive|python3 ./tools/checks/ring3bookrank-check.py
 once|0|Bookrank pulls the real shelf live (Worker text from a stub), scrolls it, bounds a hostile reply, and shows the ten samples for junk, a 500, an oversize body and no NIC|python3 ./tools/checks/ring3bookrank-live-check.py
+once|0|Epiphany's Situation tab lists the Worker's earthquakes near the machine (from a stub), the M5.1 in red, five of a hostile reply, and have 0 as no list (18.6.0)|python3 ./tools/checks/ring3quakes-live-check.py
 once|2|Patois runs as a ring-3 process through the table-driven launcher: draws the word and choices, answers right and wrong through the real drill, closes both ways, crashes safely, desktop alive|python3 ./tools/checks/ring3tonchi-check.py
 once|1|Patois lists the real courses live (Worker text from a stub), drills one with a score, bounds a hostile reply, and shows the Spanish deck for junk, a 500, an oversize body and no NIC|python3 ./tools/checks/ring3tonchi-live-check.py
 once|0|Fieldbook runs as a ring-3 process through the table-driven launcher: draws the ranked field list, moves the selection by keyboard and mouse through the real logic, closes both ways, crashes safely, desktop alive|python3 ./tools/checks/ring3fieldbook-check.py
@@ -312,6 +313,7 @@ once|3|Epiphany command bar: AAPL GP draws the chart, an unknown code errors cle
 once |1|Worker /api/proxy allowlist|node ./tools/checks/worker-proxy-check.mjs
 once |1|Worker /api/weather: WEATHER.TXT's lines for the caller's place, an ASCII city, have 0 when it cannot|node ./tools/checks/worker-weather-check.mjs
 once |1|Worker /api/trend: Epiphany's Autopilot rule, SSO or BIL by SPY's 200-day average, the days on that side, both funds and the chart, have 0 when it cannot (16.3.0)|node ./tools/checks/worker-trend-check.mjs
+once |1|Worker /api/quakes: Epiphany's Situation list, the past day's M2.5 and up within 500 km of the caller, newest first, five at most, ASCII, have 0 when it cannot (18.6.0)|node ./tools/checks/worker-quakes-check.mjs
 once |1|Worker /api/waitlist store, validate, count|node ./tools/checks/waitlist-check.mjs
 once |1|Mail Send: Worker /api/mail/send guards and Resend shape, kernel bearer wiring|python3 ./tools/checks/mailsend-check.py
 once |3|Worker /api/proxy: a silent upstream cannot hang the guest (weather/chat freeze regression)|node ./tools/checks/weatherproxy-hang-check.mjs
