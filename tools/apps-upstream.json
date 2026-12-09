@@ -18,13 +18,33 @@
     "toroid": {
       "file": "user/toroid.c",
       "repo": "nulljosh/toroid",
-      "synced": "b78ded442d12aa0700adaf08a4b438e73c4988e1",
-      "date": "2026-10-13",
-      "note": "the copy is older than the upstream repo, so the baseline is its first commit"
+      "synced": "7f121a6e44603b9776e0875f6309ef0ebd716c28",
+      "date": "2026-12-09",
+      "note": "16.5.0 caught up: the six named patterns, centred as the play page does, 1 to 60 generations a second, blue cells. Native-only work (icons, store, watch) does not apply here"
     },
-    "patois": { "file": null, "repo": "nulljosh/patois", "synced": null, "date": null },
-    "scrounger": { "file": null, "repo": "nulljosh/scrounger", "synced": null, "date": null },
-    "airwell": { "file": null, "repo": "nulljosh/airwell", "synced": null, "date": null },
-    "melete": { "file": null, "repo": "nulljosh/melete", "synced": null, "date": null }
+    "patois": {
+      "file": null,
+      "repo": "nulljosh/patois",
+      "synced": null,
+      "date": null
+    },
+    "scrounger": {
+      "file": null,
+      "repo": "nulljosh/scrounger",
+      "synced": null,
+      "date": null
+    },
+    "airwell": {
+      "file": null,
+      "repo": "nulljosh/airwell",
+      "synced": null,
+      "date": null
+    },
+    "melete": {
+      "file": null,
+      "repo": "nulljosh/melete",
+      "synced": null,
+      "date": null
+    }
   }
 }

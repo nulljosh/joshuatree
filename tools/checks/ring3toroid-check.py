@@ -127,6 +127,11 @@ try:
     if "syscall: write(1) from ring 3: toroid: crashing" in serial():
         fails.append("the program crashed before the crash key was pressed")
 
+    # 2b. 16.5.0: key 1 stamps the real Toroid's Glider on a cleared board, as its play page does
+    keys("1")
+    if not wait_serial("toroid: stamp Glider", 5):
+        fails.append('key 1 did not stamp the Glider ("toroid: stamp Glider")')
+
     # 3. the deliberate crash, and the supervisor's answer to it
     keys("grave_accent"); time.sleep(0.2)
     if not wait_serial("toroid: crashing on purpose", 5):
