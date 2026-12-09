@@ -7,6 +7,7 @@ static const char *const man_pages[][2] = {
     {"beep", "beep [FREQ MS]\nPlays a tone, at that frequency for that many milliseconds."},
     {"boottime", "boottime\nWhen the first key came at boot, and what held the keys up."},
     {"bottom", "bottom\nThe browser goes to the end of the page."},
+    {"board", "board\nThe board checks in one: every core up, smp test, cool and not slowed for heat, gpu test, then perf. Ends with how many passed."},
     {"browse", "browse URL\nOpens a page in the browser. A bare host is https."},
     {"bt", "bt\nBluetooth status. bt scan looks for devices, bt pair pairs one."},
     {"calendar", "calendar subscribe URL\ncalendar caldav URL USER\ncalendar sync\nAdds a calendar from the web or a CalDAV account, and fetches it again."},

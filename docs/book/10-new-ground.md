@@ -57,7 +57,7 @@ A sleeping PC core wakes up as if it were 1978: in **real mode**, the 16-bit mod
 
 Since 15.12 this works on all three machines, including a PC that starts through UEFI. On the Pi, the extra cores already run apps. Two cores changing the same thing at the same moment can wreck it, so in 16.1 the cores began sharing kernel work behind a **lock**: a flag only one core can hold at a time. `kernel/smpwork.h` cuts one job, like painting the wallpaper, into pieces, and every core takes pieces until none are left. That is Joshua Tree 17: every core, on every machine, has real work. Next, the PC's cores run apps too.
 
-> **Try it yourself** On the Pi, type `cores` in Terminal. It shows which cores are up and how many slices of app work each one has run.
+> **Try it yourself** On the Pi, type `cores` in Terminal. It shows which cores are up and how many slices of app work each one has run. Then type `board`: it checks every core, the heat and the graphics chip at once, and says how many passed.
 
 ## What's next
 

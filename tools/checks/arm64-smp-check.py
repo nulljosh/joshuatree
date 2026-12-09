@@ -5,6 +5,7 @@ is up, and counts the wake-ups core 0 sends every desktop pass.
 1. QEMU virt with -smp 4 (PSCI CPU_ON): the boot says core 1, 2 and 3 are up, each with its own MPIDR; `cores` in the
    Terminal says 4 of 4 running, and run twice a second apart, every one of cores 1 to 3 has woken more times.
    16.1.0: `smp test` splits a job between all four behind a lock (kernel/smpwork.h), each item once and the total exact.
+   17.1.0: `board` runs the board checks in one word (board.c): here the two core checks pass and heat and the GPU wait for the Pi.
 2. QEMU virt with one CPU: the boot says cores 1 to 3 are not there and carries on to the desktop (no crash).
 3. The Pi image on QEMU's raspi4b (the spin table at 0xe0, 0xe8 and 0xf0, as the real firmware leaves it): all three come up.
 Each core's count is on its own cache line, and the timer's event stream is off, so they sleep (8.9.0).
@@ -101,6 +102,14 @@ try:
     m = re.search(r"smp test: 4 cores, (\d+) items each ran once, total (\d+) of (\d+), core 0 ran (\d+), core 1 ran (\d+), core 2 ran (\d+), core 3 ran (\d+): ok", " ".join(o.split()))
     v = [int(x) for x in m.groups()] if m else []
     check("`smp test`: all four cores share a job behind a lock, each item once and the total exact", v and v[1] == v[2] == v[0] * 500 and sum(v[3:]) == v[0], o[-600:])
+    # 17.1.0: `board`, the board checks in one word (board.c). virt has no sensor and no V3D, so it runs the two core checks,
+    # prints perf, and says what it left for the Pi
+    n = len(uart_of(log))
+    for ch in "board": key(ch)
+    key("ret"); wait_for(q, log, "board: 2 of 2 passed", 20, n); time.sleep(0.3); o = " ".join(uart_of(log)[n:].split())
+    check("`board`: every core up and the shared job ok, perf's numbers, and 2 of 2 passed with heat and the GPU left for the Pi",
+          "board: ok every core is up" in o and "board: ok the cores share a job behind a lock" in o and "perf: memcpy" in o
+          and "board: 2 of 2 passed; heat and the GPU need the Pi" in o and "board: FAIL" not in o, o[-700:])
     check("no kernel crash", "KERNEL CRASH" not in uart_of(log) and q.poll() is None, uart_of(log)[-400:])
 finally:
     q.kill(); q.wait()
