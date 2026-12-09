@@ -1618,6 +1618,10 @@ What keeps going wrong when agents work this repo, and the rule that stops it.
 
 Epiphany's copy in `user/epiphany.c` sat still from 2026-10-18 while the real app made 447 commits; nobody could see it. Rule: every copied app has a row in `tools/apps-upstream.json` with the upstream commit it caught up with, `python3 tools/app-drift.py` names the stalest, and porting ends with `--bump` (16.2.1, `tools/checks/app-drift-check.py`).
 
+### A new call in a file a host test links
+
+16.2.0 gave `arch/arm64/ufile.c` two new outside calls, `plankc_rt` and `app_reload`. `arm64-home-check.py` links that file on the host with its own stubs, so it stopped linking, and its mutation target no longer matched the changed `cur_home`. Rule: when a file gains an extern or a changed line, grep `tools/checks/` for that file's name and update every host harness and mutation string in the same PR.
+
 ### Taking main's side of the landing page
 
 Merging main into `sam-162` took main's `landing/index.html` whole, as the generated-file rule says, and silently dropped the branch's new tile sentence. The rule is for the generated facts only. Rule: after taking a side, diff the branch's own commits on that file (`git show <commit> -- landing/index.html`) and put back any hand-written line.

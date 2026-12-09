@@ -78,7 +78,7 @@ The last line asks BearSSL whether the signature matches that fingerprint and th
 
 > **Try it yourself** Open Hamurabi and rule your city for a few years. Then open `user/hamurabi.c`: the whole game, its window and its rules, in one file you can read in an evening.
 
-Some apps here are copies of Joshua's other apps, and a copy goes stale while the real one moves on. `tools/apps-upstream.json` records which commit of the real app each copy caught up with, and `python3 tools/app-drift.py` counts the commits since, stalest first. In 16.3.0 Epiphany's Simulator tab became Autopilot. It shows the real Epiphany's one trading rule: hold SSO while the S&P 500 is above its average of the last 200 days, else BIL.
+Some apps here are copies of Joshua's other apps, and a copy goes stale while the real one moves on. `tools/apps-upstream.json` records which commit of the real app each copy caught up with, and `python3 tools/app-drift.py` counts the commits since, stalest first. In 16.3.0 Epiphany's Simulator tab became Autopilot. It shows the real Epiphany's one trading rule: hold SSO while the S&P 500 is above its average of the last 200 days, else BIL. In 16.4.0 Keyrate began scoring by the real app's own test cases, so a score means the same here as on the web, and 16.5.0 gave Toroid the real one's six named patterns.
 
 ## Summary
 
