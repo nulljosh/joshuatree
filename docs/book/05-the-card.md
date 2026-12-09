@@ -20,6 +20,16 @@ One card can hold more than one person. Passwords are never stored as they are t
 
 Some file names are protected outright. FAT32 gives every file two names: its long name and an old-style short one, eight letters plus a three-letter ending, like `PASSWORD.TXT`. Both lead to the same file. So the kernel compares protected names in their short form, and nobody can slip past a guard by using the other name.
 
+## A USB stick
+
+Your files don't have to live on the card. Plug a USB stick into the Pi and the kernel talks to it over USB, block by block, with the same FAT32 rules it uses for the card. For one command, `drivers/fat.c` reads the stick instead of the card, then goes back.
+
+A Mac formats a stick its own way. The first block of its file system starts in a different place, its clusters are a different size, and when it copies a file it leaves a hidden partner beside it, like `._Notes.txt`, holding the Mac's extra details. None of that matters to the kernel: it follows the rules written on the stick itself. The checks use a real stick image made on a Mac, so they would notice if that ever broke.
+
+An app can travel this way too. `stick run NAME` loads `NAME.APP` straight from the stick and runs it, under the same rules as an app on the card: a signed app runs for anyone, and an unsigned one only for an admin.
+
+> **Try it yourself** Format a stick on a Mac in Disk Utility as MS-DOS (FAT), copy `HI.APP` from the card's `JT/APPS` folder onto it, and plug it into the Pi. In Terminal, type `stick ls`, then `sudo stick run hi`.
+
 ## Summary
 
-The card is plain FAT32, readable anywhere, and the kernel guards the few files that must stay private. Next, the internet.
+The card is plain FAT32, readable anywhere, and so is a stick from a Mac, which can carry apps as well as files. The kernel guards the few files that must stay private. Next, the internet.
