@@ -1618,6 +1618,10 @@ What keeps going wrong when agents work this repo, and the rule that stops it.
 
 Epiphany's copy in `user/epiphany.c` sat still from 2026-10-18 while the real app made 447 commits; nobody could see it. Rule: every copied app has a row in `tools/apps-upstream.json` with the upstream commit it caught up with, `python3 tools/app-drift.py` names the stalest, and porting ends with `--bump` (16.2.1, `tools/checks/app-drift-check.py`).
 
+### A cache key that never changes
+
+check.yml cached apt's downloads under a fixed key (`apt-debs-suite-26.04-v1`). A cache is saved once per key, so it was never saved again, and as Ubuntu shipped new versions the cached debs went stale. On 2026-12-09 a shard got a cache hit and still downloaded 42 of 48 MB, 15 minutes at 48 kB/s, and looked hung. 17.0.1 keeps only the versions installed, names that set in the key, and restores the newest set by prefix. A cache's key has to change when its contents should.
+
 ### A new call in a file a host test links
 
 16.2.0 gave `arch/arm64/ufile.c` two new outside calls, `plankc_rt` and `app_reload`. `arm64-home-check.py` links that file on the host with its own stubs, so it stopped linking, and its mutation target no longer matched the changed `cur_home`. Rule: when a file gains an extern or a changed line, grep `tools/checks/` for that file's name and update every host harness and mutation string in the same PR.
