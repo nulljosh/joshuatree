@@ -30,12 +30,21 @@
  * tickers, where the old chart only covered eight. Market cap and P/E in DES
  * still show for those eight, from a compiled-in table.
  *
+ * 18.4.0: price alerts, the real app's AlertWatcher (user/epiphany_alerts.h):
+ * "SPY ABOVE 600", "SPY BELOW 580" or "NVDA MOVE 5" in the command bar sets
+ * one (the same ticker and kind again replaces it), "SPY OFF" clears a
+ * ticker's. After every live fetch, once a minute, each alert whose price is
+ * crossed or whose day's move is that big fires once: a menu bar notice on
+ * the Pi and "epiphany: alert SPY: above $600.00, now $612.30" on serial.
+ * Sample prices never fire one. Eight at most, while the app is open.
+ *
  * Type: the antialiased libjt face. Every state change writes
  * one serial line, which the checks read, and the command bar keeps the
  * "epicmd=" markers tools/checks/epiphany-cmdbar-check.py asserts on.
  */
 #include "jtsys.h"
 #include "libjt/text.h"
+#include "epiphany_alerts.h"
 
 #define BG     0x00FAF8F6 /* GUI_BG */
 #define INK    0x001C1C1E
@@ -99,7 +108,9 @@ static int ap_tc[AP_PTS] JT_DATA, ap_tm[AP_PTS] JT_DATA;   /* a fetch parses int
 #define V_NONE 0
 #define V_GP   1
 #define V_DES  2
-static char cmd_buf[CMD_MAX + 1] JT_DATA, cmd_err[40] JT_DATA;
+static char cmd_buf[CMD_MAX + 1] JT_DATA, cmd_err[40] JT_DATA, cmd_note[48] JT_DATA;   /* cmd_note: 18.4.0, the alert just set */
+static struct ea_alert alerts[EA_MAX] JT_DATA;
+static int nalerts JT_DATA;
 static int cmd_len JT_DATA, cmd_focus JT_DATA, cmd_view JT_DATA, cmd_idx JT_DATA;
 
 static void rect(int x, int y, int w, int h, unsigned c) {
@@ -196,6 +207,7 @@ static char up(char c) { return (c >= 'a' && c <= 'z') ? (char)(c - 32) : c; }
 static int streq_ci(const char *a, const char *b) { while (*a && *b) { if (up(*a) != up(*b)) return 0; a++; b++; } return *a == *b; }
 static int find_pool(const char *sym) { for (int i = 0; i < POOL_N; i++) if (streq_ci(sym, pool[i].sym)) return i; return -1; }
 
+static void alerts_fire(void);
 /* "SYM price prev" per line from /api/quotes; a 0 price keeps the last number. */
 static void fetch_quotes(void) {
     live = 0;
@@ -218,6 +230,7 @@ static void fetch_quotes(void) {
         pool[i].bp = (price - prev) * 100 / (prev / 100); /* no 64-bit divide without libgcc */
         live++;
     }
+    alerts_fire();
 }
 
 /* ---- autopilot ---- */
@@ -277,8 +290,58 @@ static void emit(const char *pfx, const char *a, const char *b) {
     if (b) { n = cat(l, n, " "); n = cat(l, n, b); }
     l[n++] = '\n'; jt_write(1, l, (unsigned)n);
 }
+/* 18.4.0: the bar's words, at most three of up to eleven characters each; 4 when there are more or one is longer */
+static int tokens(const char *in, char t[3][12]) {
+    int n = 0, k = 0;
+    for (;; in++) {
+        if (*in == ' ' || !*in) { if (k) { t[n][k] = 0; n++; k = 0; } if (!*in) return n; continue; }
+        if (n == 3 || k >= 11) return 4;
+        t[n][k++] = up(*in);
+    }
+}
+/* Every alert that fires on these prices: once each, and only on live ones (ea_next). */
+static void alerts_fire(void) {
+    int pr[POOL_N], bp[POOL_N];
+    for (int i = 0; i < POOL_N; i++) { pr[i] = pool[i].price; bp[i] = pool[i].bp; }
+    for (int i; (i = ea_next(alerts, nalerts, live, pr, bp)) >= 0;) {
+        char s[40], l[64]; ea_summary(&alerts[i], s);
+        int p = cat(l, 0, pool[alerts[i].pool].sym); p = cat(l, p, ": "); p = cat(l, p, s); p = cat(l, p, ", now $");
+        if (p < 50) p += ea_fmt(pool[alerts[i].pool].price, l + p);
+        jt_notify(l);   /* the Pi's menu bar; the i386 kernel has no notices, the serial line below is its record */
+        emit("epiphany: alert ", l, 0);
+    }
+}
+static void alert_set(char t[3][12]) {
+    int idx = find_pool(t[0]), kind = ea_kind(t[1]), v = 0;
+    if (idx < 0) { int p = cat(cmd_err, 0, "Unknown ticker: "); cat(cmd_err, p, t[0]); emit("epicmd=unknown_ticker:", t[0], 0); return; }
+    if (!ea_num(t[2], &v) || (kind == EA_MOVE && v > 10000)) {
+        cat(cmd_err, 0, kind == EA_MOVE ? "A move is a percent: NVDA MOVE 5" : "A price: SPY ABOVE 600");
+        emit("epicmd=bad_number:", t[2], 0); return;
+    }
+    int i = ea_add(alerts, &nalerts, idx, kind, v);
+    if (i < 0) { cat(cmd_err, 0, "8 alerts at most: SPY OFF clears"); emit("epicmd=alerts_full:", t[0], 0); return; }
+    cmd_err[0] = 0; watch[idx] = 1;
+    char s[40]; ea_summary(&alerts[i], s);
+    int p = cat(cmd_note, 0, "Alert: "); p = cat(cmd_note, p, t[0]); p = cat(cmd_note, p, " "); cat(cmd_note, p, s);
+    emit("epicmd=alert:", t[0], s);
+    alerts_fire();   /* already true on live prices: it fires now, as the real app's next check would */
+}
+static void alert_off(const char *ticker) {
+    int idx = find_pool(ticker);
+    if (idx < 0) { int p = cat(cmd_err, 0, "Unknown ticker: "); cat(cmd_err, p, ticker); emit("epicmd=unknown_ticker:", ticker, 0); return; }
+    char n[12]; itoa10(ea_clear(alerts, &nalerts, idx), n);
+    cmd_err[0] = 0;
+    int p = cat(cmd_note, 0, "Alerts off: "); p = cat(cmd_note, p, ticker); p = cat(cmd_note, p, " ("); p = cat(cmd_note, p, n); cat(cmd_note, p, ")");
+    emit("epicmd=alerts_off:", ticker, n);
+}
 static void cmd_run(void) {
     cmd_buf[cmd_len] = 0;
+    cmd_note[0] = 0;
+    {
+        char t[3][12]; int nt = tokens(cmd_buf, t);
+        if (nt == 3 && ea_kind(t[1])) { alert_set(t); return; }
+        if (nt == 2 && streq_ci(t[1], "OFF")) { alert_off(t[0]); return; }
+    }
     char ticker[8], code[8];
     if (!cmd_split(cmd_buf, ticker, code)) { cat(cmd_err, 0, "Type TICKER CODE, e.g. AAPL GP"); return; }
     int id = streq_ci(code, "GP") ? V_GP : streq_ci(code, "DES") ? V_DES : V_NONE;
@@ -461,7 +524,9 @@ static void draw(void) {
     rect(20, bar_y, WW - 40, 1, RULE);
     if (cmd_err[0]) text(cmd_err, 20, bar_y + 8, RED);
     else if (cmd_focus) { char s[CMD_MAX + 4]; int p = cat(s, 0, "/ "); p = cat(s, p, cmd_buf); cat(s, p, "_"); text(s, 20, bar_y + 8, ACCENT); }
-    else text("/ command   AAPL GP   AAPL DES", 20, bar_y + 8, MUTED);
+    else if (cmd_note[0]) text_fit(cmd_note, 20, bar_y + 8, WW - 40, ACCENT);
+    else text_fit(nalerts ? "/ command   AAPL GP   AAPL DES   SPY ABOVE 600   SPY OFF" : "/ command   AAPL GP   AAPL DES   SPY ABOVE 600   NVDA MOVE 5",
+                  20, bar_y + 8, WW - 40, MUTED);
     text_fit(live ? "Live quotes, crypto and macro are sample   r refresh   left/right tabs   esc closes"
                   : "Offline, sample prices   r retry   left/right tabs   esc closes", 20, HH - 26, WW - 40, MUTED);
 }
@@ -485,7 +550,7 @@ static int handle(const struct jt_event *ev) {
         else if (k >= 32 && k < 127 && cmd_len < CMD_MAX) cmd_buf[cmd_len++] = (char)k;
         return 1;
     }
-    if (k == '/') { cmd_focus = 1; cmd_len = 0; cmd_buf[0] = 0; cmd_err[0] = 0; return 1; }
+    if (k == '/') { cmd_focus = 1; cmd_len = 0; cmd_buf[0] = 0; cmd_err[0] = 0; cmd_note[0] = 0; return 1; }
     int lim = tab == 0 ? count(adding ? 0 : 1) : HOLD_N;
     if (k == JT_KEY_ESC) {
         if (cmd_view) { cmd_view = 0; cmd_err[0] = 0; return 1; }

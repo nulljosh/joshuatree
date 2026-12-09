@@ -72,5 +72,6 @@ Everything here runs on the Pi by itself (Joshua, 2026-11-30: nothing may need t
 60. **An app from a Mac's stick (17.2.0, the 18 gate).** On the Mac, format a USB stick in Disk Utility as MS-DOS (FAT), Master Boot Record, and copy an app onto it (`JT/APPS/HI.APP` from the card, or one `tools/mkapp.sh` built). Plug it into the Pi, open Terminal: `stick ls` lists it, `sudo stick run hi` runs it. Send a photo.
 61. **Two monitors (18.1.0, the 19 gate).** Plug a second monitor into the Pi's other micro HDMI port, then start it. Both show the desktop; move a window and both follow. Terminal: `screens` says `2 monitors, the second mirrors the first`. Send a photo of both, and say if the second is blank, stretched or slow.
 62. **Poster (18.2.0, the first of 20).** Settings, Display, press Left on Wallpaper: Poster, flat shapes, a red sun on blue by day. Leave it past 7 pm: within a minute it turns to night, a yellow crescent and stars on black. Send a photo of each, and say if any edge looks jagged or the colours look off.
+63. **Epiphany alerts (18.4.0).** Open Epiphany, press `/`, type `SPY MOVE 0.01` and Enter. Within a minute (or press r) the menu bar shows `Epiphany: SPY: moves 0.01% in a day, now $...`. Then `/` `SPY OFF`. Say if the notice never came or came twice.
 
 Steps 1 to 3 are 10.0. Step 4 is 9.0's touch screen. Steps 5 to 9 are the 8.x fixes.
