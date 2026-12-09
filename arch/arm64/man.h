@@ -61,7 +61,7 @@ static const char *const man_pages[][2] = {
     {"smp", "smp test\nSplits a small job between the cores behind a lock and checks nothing was lost."},
     {"snapshot", "snapshot\nCopies your home folder. The last three are kept."},
     {"snapshots", "snapshots\nLists the snapshots of your home folder."},
-    {"stick", "stick ls\nstick cat NAME\nstick copy NAME\nReads a USB stick."},
+    {"stick", "stick ls\nstick cat NAME\nstick copy NAME\nstick run NAME\nReads a USB stick, and runs NAME.APP from it (signed, or an admin's)."},
     {"sudo", "sudo COMMAND\nRuns a command as an admin. The password lasts five minutes, sudo -k forgets it."},
     {"tabs", "tabs\nLists the browser's tabs."},
     {"temp", "temp\nThe chip's temperature and the point where it slows down, from the firmware."},
