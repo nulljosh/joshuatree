@@ -6,7 +6,7 @@ Where it is going, and what has shipped. Open work only. Finished work is in the
 
 A freestanding kernel for i386 and the Raspberry Pi 4, no libc.
 
-**Latest**: 17.1: the board checks in one word.
+**Latest**: 17.1: board checks.
 
 <!-- NOTE: The **Latest** field is public-facing copy synced to the landing page's h1/eyebrow. Must read as a feature announcement ("Introducing X."), never a changelog line. Update alongside version bumps. tools/gen/inject-landing-headline.sh reads this line automatically. -->
 
