@@ -1,5 +1,5 @@
 # Refilms the landing's still shots on a runner, for a Mac without QEMU or ld.lld.
-# Runs only for a pushed commit whose message has [shots] (the names after it, space
+# Runs only for a pushed commit whose message has [shots] ([film] runs the film job below) (the names after it, space
 # separated, until the end of the line; none means the hero, desktop-apps). The new
 # webp files and landing/shots/sources.json come back as the "landing-shots" artifact:
 # commit them yourself, so the commit that carries them runs CI like any other
@@ -69,4 +69,32 @@ jobs:
             landing/clips/feature-*
             landing/clips/app-*
             docs/brand/readme-desktop.png
+          retention-days: 7
+
+  # [film] (17.0.0): the landing film for a new major, tools/film/build.py, and the book's two PDFs
+  # (tools/gen/gen-book.py --pdf). On macOS, for the title face (Charter) and Chrome. Comes back as the
+  # "landing-film" artifact: commit it yourself, as with the shots.
+  film:
+    if: contains(github.event.head_commit.message, '[film]')
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install ffmpeg, numpy, Pillow, pypdf
+        run: |
+          command -v ffmpeg >/dev/null || brew install ffmpeg
+          python3 -m pip install --break-system-packages numpy pillow pypdf
+      - name: Film
+        run: python3 tools/film/build.py && python3 tools/checks/film-major-check.py
+      - name: Book PDFs
+        run: python3 tools/gen/gen-book.py --pdf && python3 tools/gen/gen-book.py --check
+      - uses: actions/upload-artifact@v4
+        with:
+          name: landing-film
+          path: |
+            landing/joshua-tree-ad.mp4
+            landing/joshua-tree-ad-poster.jpg
+            landing/film-major.txt
+            landing/book/*.pdf
+            landing/book/index.html
           retention-days: 7
