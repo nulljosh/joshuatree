@@ -18,7 +18,11 @@ Headless QEMU, keys through QMP, the answers read off the UART.
      and never prints the token. Needs mtools; skipped (with a line) without them.
   3. A card whose SAMANTHA.TXT does not parse (an http:// url): `sam` says so, asks nobody, and never prints the file.
 Skips (exit 0) when clang's aarch64 target, ld.lld, openssl or qemu-system-aarch64 is missing.
-Usage: tools/checks/arm64-sam-direct-check.py   (from the repo root)
+--live (18.2.1, live-smoke.yml, daily): instead of the stub, the Pi's own path to the real Turing: a build that names
+turing.jaybulb.com:443 with only the public roots, real DNS and HTTPS through QEMU's network, `sam` asked what 2 plus 2
+is. Her answer must print and say 4, so a change on Turing's side that the Pi cannot read (the reply shape, the path, TLS)
+turns the next morning's run red. Here a missing tool fails instead of skipping: a smoke test that skips proves nothing.
+Usage: tools/checks/arm64-sam-direct-check.py [--live]   (from the repo root)
 """
 import http.server, json, os, re, shutil, socket, ssl, subprocess, sys, tempfile, threading, time
 
@@ -27,8 +31,9 @@ from turing_stub import serve
 
 root = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 arch = os.path.join(root, "arch/arm64")
+LIVE = "--live" in sys.argv[1:]
 if not all(shutil.which(t) for t in ("clang", "ld.lld", "qemu-system-aarch64", "openssl")):
-    print("SKIP: clang, ld.lld, openssl or qemu-system-aarch64 not installed"); sys.exit(0)
+    print(("FAIL" if LIVE else "SKIP") + ": clang, ld.lld, openssl or qemu-system-aarch64 not installed"); sys.exit(1 if LIVE else 0)
 
 fails = []
 def check(name, ok, detail=""):
@@ -58,11 +63,11 @@ class Service(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
 hport, ca = serve(tmp, Service)
 
-def build(service):
+def build(service, host="10.0.2.2", port=None, extra_ca=True):
     env = {k: v for k, v in os.environ.items() if not k.startswith(("SAM_HOSTED", "JT_WIFI"))}
-    if service: env.update(SAM_HOSTED_HOST="10.0.2.2", SAM_HOSTED_PORT=str(hport))
+    if service: env.update(SAM_HOSTED_HOST=host, SAM_HOSTED_PORT=str(port or hport))
     subprocess.run(["make", "-C", arch, "clean"], capture_output=True)
-    r = subprocess.run(["make", "-C", arch, "kernel8.elf", "TLS_TA=" + ca], env=env, capture_output=True, text=True, timeout=600)
+    r = subprocess.run(["make", "-C", arch, "kernel8.elf"] + (["TLS_TA=" + ca] if extra_ca else []), env=env, capture_output=True, text=True, timeout=600)
     if r.returncode: print("FAIL: arch/arm64 does not build:\n" + r.stdout[-2000:] + r.stderr[-2000:]); sys.exit(1)
 
 class Boot:
@@ -126,6 +131,25 @@ def act_turn(b, label=""):
                 and "note hello from turing" in second[3].get("content", "") and "no light on QEMU" in second[3].get("content", ""), second[1:])
     ok &= check(label + "her last word prints", "sam: All done." in out, out[-300:])
     return ok
+
+if LIVE:   # ---- --live: the real Turing, by the Pi's own path, the public roots alone ----
+    try:
+        build(service=True, host="turing.jaybulb.com", port=443, extra_ca=False)
+        b = Boot("live")
+        try:
+            m = b.ask("sam what is 2 plus 2")
+            b.wait_for(r"(?m)^sam: \S|did not answer|said \d+|no network", 120, m); time.sleep(1); out = b.uart()[m:]
+            check("live: the Pi asks the real turing.jaybulb.com over its own HTTPS and her answer (4) prints",
+                  "samantha: asking turing.jaybulb.com" in out and re.search(r"(?m)^sam: .*\b4\b", out)
+                  and not re.search(r"did not answer|said \d+|no network", out), out[-600:])
+        finally: b.close()
+    finally:
+        subprocess.run(["make", "-C", arch, "clean"], capture_output=True)
+        shutil.rmtree(tmp, ignore_errors=True)
+    for m in fails: print("FAIL: " + m)
+    if fails: sys.exit(1)
+    print("PASS: the Pi's own path reaches the real Turing: DNS, HTTPS on the public roots, /api/chat, and her answer (4) prints")
+    sys.exit(0)
 
 try:
     # ---- 1. the service the build names ----
