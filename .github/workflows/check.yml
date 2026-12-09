@@ -128,7 +128,8 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ~/apt-debs
-          key: apt-debs-suite-${{ contains(fromJSON('[5, 6, 7, 8, 9, 10]'), matrix.shard) && '26.04' || '24.04' }}-v1
+          key: apt-debs-suite-${{ contains(fromJSON('[5, 6, 7, 8, 9, 10]'), matrix.shard) && '26.04' || '24.04' }}-v2-${{ github.run_id }}   # never an exact hit: the newest saved set comes back through restore-keys
+          restore-keys: apt-debs-suite-${{ contains(fromJSON('[5, 6, 7, 8, 9, 10]'), matrix.shard) && '26.04' || '24.04' }}-v2-
       - name: Keep apt's downloads and put the cached ones back
         run: |
           echo 'Binary::apt::APT::Keep-Downloaded-Packages "true"; APT::Keep-Downloaded-Packages "true";' | sudo tee /etc/apt/apt.conf.d/01keep-debs >/dev/null
@@ -187,15 +188,27 @@ jobs:
       # mid --with-deps left its apt-get holding the dpkg lock, so the retry failed at once (6.5.2).
       - name: Install Chromium for Playwright
         run: npx playwright install-deps chromium && for i in 1 2; do timeout 7m npx playwright install chromium && exit 0; done; exit 1   # apt once, a stalled download tries once more
+      # 17.0.1: the key was fixed (v1), so the cache was saved once and never again; as Ubuntu updated packages its debs went
+      # stale and a cache hit still downloaded 42 of 48 MB, 15 minutes at 48 kB/s on 2026-12-09. Now it keeps only the versions
+      # installed, names the set in its key, and saves a new set whenever one changes.
       - name: Copy the downloaded packages for the cache
-        if: always() && steps.debs.outputs.cache-hit != 'true'
-        run: mkdir -p ~/apt-debs && cp /var/cache/apt/archives/*.deb ~/apt-debs/ 2>/dev/null || true
+        id: keep
+        if: always()
+        run: |
+          rm -rf ~/apt-debs && mkdir -p ~/apt-debs
+          for d in /var/cache/apt/archives/*.deb; do
+            [ -e "$d" ] || continue
+            p=$(dpkg-deb -f "$d" Package); v=$(dpkg-deb -f "$d" Version); a=$(dpkg-deb -f "$d" Architecture)
+            have=$(dpkg-query -W -f '${Version}' "$p:$a" 2>/dev/null || dpkg-query -W -f '${Version}' "$p" 2>/dev/null || true)
+            if [ "$have" = "$v" ]; then cp "$d" ~/apt-debs/; fi
+          done
+          echo "key=apt-debs-suite-${{ contains(fromJSON('[5, 6, 7, 8, 9, 10]'), matrix.shard) && '26.04' || '24.04' }}-v2-$(ls ~/apt-debs | sort | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
       - name: Save downloaded packages
-        if: always() && steps.debs.outputs.cache-hit != 'true'
+        if: always() && steps.keep.outputs.key != steps.debs.outputs.cache-matched-key
         uses: actions/cache/save@v4
         with:
           path: ~/apt-debs
-          key: apt-debs-suite-${{ contains(fromJSON('[5, 6, 7, 8, 9, 10]'), matrix.shard) && '26.04' || '24.04' }}-v1
+          key: ${{ steps.keep.outputs.key }}
       # One step, the whole suite. tools/checks/ci-suite.sh holds the
       # manifest and the per-check comments that used to live here as ~40
       # separate workflow steps. That shape stopped the job at the first
@@ -262,7 +275,8 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ~/apt-debs
-          key: apt-debs-demo-24.04-v1
+          key: apt-debs-demo-24.04-v2-${{ github.run_id }}   # never an exact hit: the newest saved set comes back through restore-keys
+          restore-keys: apt-debs-demo-24.04-v2-
       - name: Keep apt's downloads and put the cached ones back
         run: |
           echo 'Binary::apt::APT::Keep-Downloaded-Packages "true"; APT::Keep-Downloaded-Packages "true";' | sudo tee /etc/apt/apt.conf.d/01keep-debs >/dev/null
@@ -283,15 +297,27 @@ jobs:
         run: npx playwright install-deps chromium && for i in 1 2; do timeout 7m npx playwright install chromium && exit 0; done; exit 1   # apt once, a stalled download tries once more
       - name: Install a real WebKit for Playwright
         run: npx playwright install-deps webkit && for i in 1 2; do timeout 7m npx playwright install webkit && exit 0; done; exit 1   # apt once, a stalled download tries once more
+      # 17.0.1: the key was fixed (v1), so the cache was saved once and never again; as Ubuntu updated packages its debs went
+      # stale and a cache hit still downloaded 42 of 48 MB, 15 minutes at 48 kB/s on 2026-12-09. Now it keeps only the versions
+      # installed, names the set in its key, and saves a new set whenever one changes.
       - name: Copy the downloaded packages for the cache
-        if: always() && steps.debs.outputs.cache-hit != 'true'
-        run: mkdir -p ~/apt-debs && cp /var/cache/apt/archives/*.deb ~/apt-debs/ 2>/dev/null || true
+        id: keep
+        if: always()
+        run: |
+          rm -rf ~/apt-debs && mkdir -p ~/apt-debs
+          for d in /var/cache/apt/archives/*.deb; do
+            [ -e "$d" ] || continue
+            p=$(dpkg-deb -f "$d" Package); v=$(dpkg-deb -f "$d" Version); a=$(dpkg-deb -f "$d" Architecture)
+            have=$(dpkg-query -W -f '${Version}' "$p:$a" 2>/dev/null || dpkg-query -W -f '${Version}' "$p" 2>/dev/null || true)
+            if [ "$have" = "$v" ]; then cp "$d" ~/apt-debs/; fi
+          done
+          echo "key=apt-debs-demo-24.04-v2-$(ls ~/apt-debs | sort | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
       - name: Save downloaded packages
-        if: always() && steps.debs.outputs.cache-hit != 'true'
+        if: always() && steps.keep.outputs.key != steps.debs.outputs.cache-matched-key
         uses: actions/cache/save@v4
         with:
           path: ~/apt-debs
-          key: apt-debs-demo-24.04-v1
+          key: ${{ steps.keep.outputs.key }}
       - name: README banner and screenshot, landing tiles match their sources (also in the suite; here so landing-only PRs keep them)
         run: python3 tools/checks/readme-banner-check.py && python3 tools/checks/landing-shots-fresh-check.py
       - name: Landing specs and footer in Chromium and WebKit (moved from the suite, which installs no WebKit)
