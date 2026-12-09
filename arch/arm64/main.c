@@ -1639,6 +1639,8 @@ static void fb_copy(int x, int y, int w, int h) {   /* clipped already */
         for (a &= ~63UL; a < e; a += 64) __asm__ volatile ("dc civac, %0" :: "r"(a) : "memory");
     }
     __asm__ volatile ("dsb sy" ::: "memory");
+    { extern unsigned *disp2_fb; void disp2_copy(const unsigned *src, unsigned pitch, int x, int y, int w, int h);
+      if (disp2_fb) disp2_copy(fb, fb_pitch, x, y, w, h); }   /* 18.1.0: the second HDMI screen, a mirror (display2.c) */
 }
 void fb_copy_now(int x, int y, int w, int h) { fb_copy(x, y, w, h); }   /* 13.28.0: gpu bench times the CPU's present */
 int saver_hold;   /* 13.9.0: screen_idle.h's dim or saver owns the scanout; drawing goes on in fb and shows when it ends */

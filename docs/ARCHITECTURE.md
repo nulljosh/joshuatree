@@ -259,6 +259,7 @@ Each layer only leans on the ones above it on this page, so it reads top to bott
 | `arch/arm64/heat.c` | 13.3.0: `temp` (`cmd.c`) prints the chip's temperature and the point the firmware slows it down, from mailbox tags 0x00030006 and. |
 | `arch/arm64/perf.c` | 15.4.0: `perf` (`cmd.c`) times boot to desktop, kmalloc and release, memcpy and a card read, the same rows as i386's `tools/bench.sh`; context switch n/a (the kernel has no threads of its own). Check: `arm64-perf-check.py`. |
 | `arch/arm64/board.c` | 17.1.0: `board` (`cmd.c`), the board checks in one word: every core up, `smp test`, cool and not slowed for heat (`heat.c` heat_ok: 10 C under the slow-down point, 90% of the top clock), `gpu test` (six of six), then `perf` and "board: N of M passed". On QEMU's virt it runs the two core checks and leaves heat and the GPU to the Pi. Checks: `arm64-smp-check.py` (virt, four cores), `arm64-heat-check.py` (heat_ok on the host, a chip slowed or too hot fails). |
+| `arch/arm64/display2.c` | 18.1.0, the first step of 19: the Pi 4's second HDMI monitor mirrors the desktop. The firmware's display count (tag 0x00040013); with two, set display number 1 (0x00048013), the first screen's size, depth and order allocated there, display 0 selected again; `main.c` fb_copy copies every presented rectangle into it (disp2_copy). `screens` (`cmd.c`) says how many. The V3D's present does not reach it yet. Checks: `arm64-display2-check.py` (a fake firmware, three mutants), `arm64-heat-check.py` (`screens` on virt). |
 | `tools/checks/ring3seed-stale-check.py` | Boots twice on one FAT disk with the app's bytes changed between boots: the kernel replaces the stale copy, and leaves a matching one alone. |
 | `tools/checks/arm64-notify-check.py` | A card app posts a notice with `jt_notify`: it shows under the app's name, Focus holds it, and turning Focus off says how many were held. |
 | `tools/checks/user-catgrep-check.sh` | Boots the i386 kernel disk-less and runs ring-3 `cat` and `grep` on README.TXT: whole file back, only matching lines, exit codes 0, 1 and 2. |
@@ -1723,7 +1724,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 - `JT_KEEP_TMP=1` keeps it for debugging.
 - `tools/checks/tmp-paths-check.py` fails any new fixed `/tmp/jt-*` path.
 
-### The suite (412 checks)
+### The suite (413 checks)
 
 | What it proves | File | Mode |
 |---|---|---|
@@ -1821,6 +1822,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 | Ring-3 program writing a real file against the v2 syscall ABI | `tools/checks/notetest-check.sh` | once |
 | Keyrate runs as a ring-3 process with its own window, a 30-second run ends in its result (16.4.0); crashing it leaves the desktop alive (v3 syscall ABI) | `tools/checks/ring3app-check.py` | once |
 | Keyrate scores exactly as the real app: all of nulljosh/keyrate's tests/vectors.json, and its worst-keys order (16.4.0) (static) | `tools/checks/keyrate-score-check.py` | once |
+| A second HDMI monitor mirrors the first (18.1.0): display2.c on a fake firmware allocates display 1 at the first screen's size and order, selects display 0 again, copies at both pitches and clips; one monitor or an old firmware is left alone (static) | `tools/checks/arm64-display2-check.py` | once |
 | Keyrate's words and quotes are the real app's, whole: 1000 lower-case words each once, quotes that fit (16.6.0) (static) | `tools/checks/keyrate-words-check.py` | once |
 | Toroid runs as a ring-3 process through the table-driven launcher: draws generations, closes both ways, crashes safely, desktop alive | `tools/checks/ring3toroid-check.py` | once |
 | Toroid's board and the real Toroid's six named patterns pass that repo's own life tests: rules, periods, the glider's trip, the gun, wrapping, centring (16.5.0) (static) | `tools/checks/toroid-life-check.py` | once |
