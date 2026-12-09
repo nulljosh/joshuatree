@@ -37,6 +37,7 @@ Every word this book explains, and where to find it.
 - **kernel**: The heart of an operating system. It runs first and looks after everything else.
 - **Launchpad**: The grid that shows every app you have.
 - **library**: A shared set of ready-made functions that many programs use.
+- **lock**: A flag only one core can hold at a time, so two cores never change the same thing at once.
 - **linker**: A program that joins compiled pieces into one file a computer can start.
 - **long mode**: The 64-bit mode of a PC processor.
 - **memory map**: A list of which parts of memory are free to use.

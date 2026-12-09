@@ -55,12 +55,12 @@ A modern processor is really several processors, its cores, on one chip. A PC st
 
 A sleeping PC core wakes up as if it were 1978: in **real mode**, the 16-bit mode of the first PC processors. So `arch/x86_64/smp_tramp.S`, a tiny piece of assembly called a **trampoline**, bounces it up from 16 bits to 32 to 64. Then the core reports in and waits.
 
-Since 15.12 this works on all three machines, including a PC that starts through UEFI. On the Pi, the extra cores already run apps. On the PC they are awake but have no work yet. Sharing work safely between cores is the next big step, because two cores changing the same thing at the same moment can wreck it.
+Since 15.12 this works on all three machines, including a PC that starts through UEFI. On the Pi, the extra cores already run apps. Two cores changing the same thing at the same moment can wreck it, so in 16.1 the cores began sharing kernel work behind a **lock**: a flag only one core can hold at a time. `kernel/smpwork.h` cuts one job, like painting the wallpaper, into pieces, and every core takes pieces until none are left. That is Joshua Tree 17: every core, on every machine, has real work. Next, the PC's cores run apps too.
 
 > **Try it yourself** On the Pi, type `cores` in Terminal. It shows which cores are up and how many slices of app work each one has run.
 
 ## What's next
 
-Version 16 cut the last cord. A few tools used to lean on a program running on a Mac. That program is gone, and nothing in Joshua Tree needs a second computer. Version 17 gives every core real work.
+Version 16 cut the last cord. A few tools used to lean on a program running on a Mac. That program is gone, and nothing in Joshua Tree needs a second computer. Version 17 gave every core real work. Version 18 is about your files: a USB stick formatted on a Mac, and an app copied onto it that runs.
 
 The 64-bit PC still needs its own `user/libjt` before the apps can run on it. After that comes a real PC starting from a USB stick, and the proof will be a photograph of its screen. `docs/ROADMAP.md` keeps the order. When those land, this chapter grows with them.
