@@ -896,10 +896,10 @@ void cmd_run(const char *q, unsigned n, void (*out)(const char *)) {
     if (word_is(q, n, "reboot") || word_is(q, n, "restart")) { power_run(0); return; }     /* typing it is the confirmation the chord asks for */
     if (word_is(q, n, "shutdown") || word_is(q, n, "poweroff")) { power_run(1); return; }
     if (bt_command(q, n)) return;
-    { int gpu_command(const char *q, unsigned n); if (gpu_command(q, n)) return; }
-    { int heat_command(const char *q, unsigned n); if (heat_command(q, n)) return; }
-    { int perf_command(const char *q, unsigned n); if (perf_command(q, n)) return; }
-    { int board_command(const char *q, unsigned n); if (board_command(q, n)) return; }   /* 17.1.0: board.c, the board checks in one word */   /* 15.4.0: perf.c, the kernel benchmark */   /* 13.3.0: heat.c, how hot the chip is */   /* 13.2.0: gpu.c, the V3D brought up by hand */
+    { int gpu_command(const char *q, unsigned n); if (gpu_command(q, n)) return; }   /* 13.2.0: gpu.c, the V3D brought up by hand */
+    { int heat_command(const char *q, unsigned n); if (heat_command(q, n)) return; }   /* 13.3.0: heat.c, how hot the chip is */
+    { int perf_command(const char *q, unsigned n); if (perf_command(q, n)) return; }   /* 15.4.0: perf.c, the kernel benchmark */
+    { int board_command(const char *q, unsigned n); if (board_command(q, n)) return; }   /* 17.1.0: board.c, the board checks in one word */
     if (beep_command(q, n)) return;
     if (mic_command(q, n)) return;
     if (vol_command(q, n)) return;
