@@ -211,7 +211,7 @@ user/grep.bin: user/grep.o user/libjt.a user/note.ld boot/memmap.ld
 # 1.7.7: Keyrate as a ring-3 program (kernel/ring3app.c launches it from
 # the dock). Same flags, same link script, same flat image as the others;
 # it also pulls in drivers/vgafont.h as plain data for its glyphs.
-user/keyrate.o: user/keyrate.c user/jtsys.h drivers/vgafont.h
+user/keyrate.o: user/keyrate.c user/jtsys.h drivers/vgafont.h user/keyrate_score.h user/keyrate_words.h user/keyrate_drill.h
 	$(CC) $(USER_CFLAGS) -c $< -o $@
 
 user/keyrate.bin: user/keyrate.o user/libjt.a user/note.ld boot/memmap.ld
