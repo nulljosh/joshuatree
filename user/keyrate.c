@@ -30,6 +30,17 @@
  * weak keys q e x" (or ", no misses yet"). keyrate-drill-check.py holds the
  * pool to score.js word for word.
  *
+ * 18.5.0: lessons (the real app's 2343c2c, user/keyrate_lesson.h): Tab once
+ * more. The home row, then the top row, then the bottom row: 25 words made of
+ * the letters learned so far, each holding one from the newest row (made-up
+ * letter groups on the home row, where the list has too few real words).
+ * A keyboard under the words lights the next key and names the finger that
+ * plays it. 95% accuracy moves you up a row, for as long as the app is open.
+ * "keyrate: mode lesson 1 of 3, home row", and after the result
+ * "keyrate: lesson 1 of 3, home row: passed, next is the top row" (or
+ * "reach 95% accuracy to move on"). keyrate-lesson-check.py holds it to the
+ * real app's test and to score.js word for word.
+ *
  * The backquote key (`) is the deliberate crash: it writes through a null
  * pointer, which is a page fault at ring 3. The kernel reaps this task,
  * drops its window and goes back to the desktop. tools/checks/
@@ -46,6 +57,7 @@
 #include "keyrate_score.h"
 #include "keyrate_words.h"
 #include "keyrate_drill.h"
+#include "keyrate_lesson.h"
 
 #define BG    0x00FAF8F6
 #define INK   0x001C1C1E
@@ -64,7 +76,8 @@ static char target[256] JT_DATA;
 static unsigned char st[256] JT_DATA;      /* per target letter: 0 not yet, 1 right, 2 wrong or skipped */
 static char typed[TYPED_MAX] JT_DATA;      /* the word being typed now */
 static int tlen JT_DATA, ws JT_DATA, tn JT_DATA, phase JT_DATA;   /* phase: 0 waiting, 1 running, 2 result */
-static int mode JT_DATA;   /* 0 timed words; 1 one of the real app's quotes (16.6.0); 2 a drill (18.3.0). 1 and 2 end when typed */
+static int mode JT_DATA;   /* 0 timed words; 1 one of the real app's quotes (16.6.0); 2 a drill (18.3.0); 3 a lesson (18.5.0). 1 to 3 end when typed */
+static int stage JT_DATA, lesson_from JT_DATA;   /* 18.5.0: the lesson you are on, 0 to 2, and the one the last result was */
 static unsigned rng JT_DATA, start JT_DATA;
 static struct kr_tally tally JT_DATA;
 static unsigned misses[27] JT_DATA;
@@ -107,6 +120,15 @@ static int utoa10(unsigned v, char *buf) {
 }
 static int cat(char *b, int p, const char *s) { while (*s && p < 94) b[p++] = *s++; b[p] = 0; return p; }
 static int catn(char *b, int p, unsigned v) { char t[12]; utoa10(v, t); return cat(b, p, t); }
+/* "lesson 1 of 3, home row", the real app's label */
+static int lesson_label(char *b, int p, int s) { p = cat(b, p, "lesson "); p = catn(b, p, (unsigned)s + 1); p = cat(b, p, " of 3, "); return cat(b, p, KR_LESSON_NAMES[s]); }
+/* the line under a lesson's result: where it leaves you */
+static int lesson_outcome(char *b, int p) {
+    p = lesson_label(b, p, lesson_from); p = cat(b, p, ": ");
+    if (res.accuracy < KR_LESSON_PASS) return cat(b, p, "reach 95% accuracy to move on");
+    if (stage == lesson_from) return cat(b, p, "passed, all three rows done");
+    p = cat(b, p, "passed, next is the "); return cat(b, p, KR_LESSON_NAMES[stage]);
+}
 
 static unsigned ticks(void) { struct jt_tasks t; jt_tasks(&t, 0); return t.ticks; }
 static int word_len(void) { int n = 0; while (ws + n < tlen && target[ws + n] != ' ') n++; return n; }
@@ -120,6 +142,17 @@ static void new_words(void) {
             if (i) target[tlen++] = ' ';
             rng = rng * 1103515245u + 12345u;
             for (const char *w = KR_WORDS[pool[((rng >> 16) & 0x7fff) % (unsigned)npool]]; *w; w++) target[tlen++] = *w;
+        }
+        target[tlen] = 0;
+    } else if (mode == 3) {   /* 25 lesson words: real ones of this stage's letters, or made-up groups where too few */
+        npool = kr_lesson_words(KR_WORDS, KR_WORD_N, stage, pool);
+        tlen = 0;
+        for (int i = 0; i < KR_LESSON_WORDS && tlen < (int)sizeof target - 24; i++) {
+            char g[6]; const char *w = g;
+            if (i) target[tlen++] = ' ';
+            if (npool >= KR_LESSON_MIN) w = KR_WORDS[pool[kr_lesson_rand(&rng) % (unsigned)npool]];
+            else kr_lesson_group(stage, &rng, g);
+            while (*w) target[tlen++] = *w++;
         }
         target[tlen] = 0;
     } else if (mode == 1) {   /* one quote, whole: every one is under 256 characters */
@@ -152,10 +185,15 @@ static void finish(unsigned el) {
     if (tn) kr_seen(target + ws, word_len(), run_seen);   /* the word being typed counts as seen */
     kr_merge(miss10, misses); kr_merge(seen10, run_seen);   /* 18.3.0: what the next drill is drawn from */
     phase = 2;
-    char l[64]; int p = cat(l, 0, "keyrate: result wpm ");
+    char l[96]; int p = cat(l, 0, "keyrate: result wpm ");
     p = catn(l, p, res.wpm); p = cat(l, p, " raw "); p = catn(l, p, res.raw); p = cat(l, p, " acc "); p = catn(l, p, res.accuracy);
     l[p++] = '\n';
     jt_write(1, l, (unsigned)p);
+    if (mode == 3) {   /* 18.5.0: 95% accuracy moves you up a row */
+        lesson_from = stage; stage = kr_lesson_after(stage, (int)res.accuracy);
+        p = lesson_outcome(l, cat(l, 0, "keyrate: ")); l[p++] = '\n';
+        jt_write(1, l, (unsigned)p);
+    }
 }
 
 static void key(int k) {
@@ -182,6 +220,26 @@ static void key(int k) {
     tn++;
 }
 
+/* A keyboard, three letter rows over a space bar, the keys in lit drawn blue. The result's is big; the lesson guide's small. */
+static int keyboard(int W, int y0, int pmax, const char *lit) {
+    static const char *rows[4] = {"qwertyuiop", "asdfghjkl", "zxcvbnm", " "};
+    int pitch = (W - 40) / 10; if (pitch > pmax) pitch = pmax; if (pitch < 16) pitch = 16;
+    int kw = pitch - 4, kh = pitch * 30 / 38, x0 = (W - (10 * pitch - 4)) / 2;
+    for (int r = 0; r < 4; r++) {
+        int n = (int)strlen(rows[r]), y = y0 + r * (kh + 6);
+        for (int c = 0; c < n; c++) {
+            char k = rows[r][c];
+            int x = r == 3 ? (W - (5 * pitch - 4)) / 2 : x0 + c * pitch + r * pitch / 2;
+            int w = r == 3 ? 5 * pitch - 4 : kw, on = kr_lesson_has(lit, k);
+            rect(x, y, w, kh, on ? LIT : KEYBG);
+            if (k != ' ') { char t[2] = { (char)(k - 32), 0 }; text(t, x + (w - width(t)) / 2, y + (kh - 18) / 2, on ? 0x00FFFFFF : INK); }
+        }
+    }
+    return x0;
+}
+#define GUIDE_PITCH 26
+static int guide_kh(int W) { int p = (W - 40) / 10; if (p > GUIDE_PITCH) p = GUIDE_PITCH; if (p < 16) p = 16; return p * 30 / 38; }
+
 static void draw_run(int W, int H) {
     int x = 20, y = 44, i = 0, twn = word_len();
     while (i < tlen) {   /* wrap at word boundaries: a word that will not fit moves down whole */
@@ -200,6 +258,16 @@ static void draw_run(int W, int H) {
         if (i < tlen) { x += put1(' ', x, y, INK); i++; }
     }
     char b[96];
+    if (mode == 3) {   /* the lesson guide: the next key lit, and which finger plays it */
+        int kh = guide_kh(W), y0 = H - 30 - 26 - 4 * (kh + 6);
+        if (y0 >= y + 30) {
+            int t = word_len();
+            char c = tn < t ? target[ws + tn] : ' ', lit[2] = { c, 0 };
+            int x0 = keyboard(W, y0, GUIDE_PITCH, lit);
+            int p = cat(b, 0, c == ' ' ? "space" : lit); p = cat(b, p, ": "); cat(b, p, kr_finger(c));
+            text(b, x0, y0 + 4 * (kh + 6), INK);
+        }
+    }
     if (phase == 1) {
         unsigned el = ticks() - start;
         int p = mode ? catn(b, 0, el / 100) : catn(b, 0, el >= RUN_TICKS ? 0 : (RUN_TICKS - el + 99) / 100);
@@ -209,7 +277,10 @@ static void draw_run(int W, int H) {
     } else if (mode == 2) {
         int p = cat(b, 0, nweak ? "type to begin: drill for" : "type to begin: drill, no misses yet");
         for (int i = 0; i < nweak; i++) { char k[3] = { ' ', kr_key(weak[i]), 0 }; p = cat(b, p, k); }
-        cat(b, p, "   tab: words   esc closes");
+        cat(b, p, "   tab: a lesson   esc closes");
+        text(b, 20, H - 30, HINT);
+    } else if (mode == 3) {
+        int p = lesson_label(b, cat(b, 0, "type to begin: "), stage); cat(b, p, "   tab: words   esc closes");
         text(b, 20, H - 30, HINT);
     } else text(mode ? "type to begin: a quote   tab: drill   esc closes" : "type to begin: 30 seconds   tab: a quote   esc closes", 20, H - 30, HINT);
 }
@@ -219,20 +290,11 @@ static void draw_result(int W, int H) {
     p = catn(b, 0, res.wpm); p = cat(b, p, " wpm      "); p = catn(b, p, res.raw); p = cat(b, p, " raw      ");
     p = catn(b, p, res.accuracy); cat(b, p, "% accuracy");
     text(b, 20, 20, INK);
-    static const char *rows[4] = {"qwertyuiop", "asdfghjkl", "zxcvbnm", " "};
+    char lit[6]; int nl = 0;
+    for (int i = 0; i < ntop; i++) lit[nl++] = kr_key(top[i]);
+    lit[nl] = 0;
     int pitch = (W - 40) / 10; if (pitch > 38) pitch = 38; if (pitch < 16) pitch = 16;
-    int kw = pitch - 4, kh = pitch * 30 / 38, x0 = (W - (10 * pitch - 4)) / 2, y0 = 60;
-    for (int r = 0; r < 4; r++) {
-        int n = (int)strlen(rows[r]), y = y0 + r * (kh + 6);
-        for (int c = 0; c < n; c++) {
-            char k = rows[r][c];
-            int x = r == 3 ? (W - (5 * pitch - 4)) / 2 : x0 + c * pitch + r * pitch / 2;
-            int w = r == 3 ? 5 * pitch - 4 : kw, lit = 0;
-            for (int i = 0; i < ntop; i++) if (kr_key(top[i]) == k) lit = 1;
-            rect(x, y, w, kh, lit ? LIT : KEYBG);
-            if (k != ' ') { char t[2] = { (char)(k - 32), 0 }; text(t, x + (w - width(t)) / 2, y + (kh - 18) / 2, lit ? 0x00FFFFFF : INK); }
-        }
-    }
+    int kh = pitch * 30 / 38, y0 = 60, x0 = keyboard(W, y0, 38, lit);
     int ly = y0 + 4 * (kh + 6) + 8;
     if (!ntop) cat(b, 0, "no keys missed");
     else {
@@ -244,6 +306,7 @@ static void draw_result(int W, int H) {
         }
     }
     text(b, x0, ly, INK);
+    if (mode == 3) { lesson_outcome(b, 0); text(b, x0, ly + 26, res.accuracy >= KR_LESSON_PASS ? LIT : INK); }
     text("r or return: again   esc closes", 20, H - 30, HINT);
 }
 
@@ -305,9 +368,10 @@ void _start(int argc, char **argv) {
             continue;
         }
         if (ev.a > 255) continue;
-        if (phase == 0 && ev.a == '\t') {   /* words, a quote or a drill, chosen before the first key */
-            mode = (mode + 1) % 3; new_words(); dirty = 1;
-            char l[64]; int p = cat(l, 0, mode == 2 ? "keyrate: mode drill" : mode ? "keyrate: mode quote" : "keyrate: mode words");
+        if (phase == 0 && ev.a == '\t') {   /* words, a quote, a drill or a lesson, chosen before the first key */
+            mode = (mode + 1) % 4; new_words(); dirty = 1;
+            char l[64]; int p = cat(l, 0, mode == 3 ? "keyrate: mode " : mode == 2 ? "keyrate: mode drill" : mode ? "keyrate: mode quote" : "keyrate: mode words");
+            if (mode == 3) p = lesson_label(l, p, stage);
             if (mode == 2) {
                 p = cat(l, p, nweak ? ", weak keys" : ", no misses yet");
                 for (int i = 0; i < nweak; i++) { char k[3] = { ' ', kr_key(weak[i]), 0 }; p = cat(l, p, k); }
@@ -321,7 +385,7 @@ void _start(int argc, char **argv) {
             phase = 1; start = ticks(); shown = 0;
         }
         key(ev.a);
-        if (mode && (ws >= tlen || (ws + word_len() >= tlen && tn >= word_len()))) finish(ticks() - start);   /* the quote or drill is typed */
+        if (mode && (ws >= tlen || (ws + word_len() >= tlen && tn >= word_len()))) finish(ticks() - start);   /* the quote, drill or lesson is typed */
         dirty = 1;
     }
     jt_write(1, "keyrate: closed\n", 16);

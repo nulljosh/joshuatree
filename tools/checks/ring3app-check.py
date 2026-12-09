@@ -149,6 +149,10 @@ try:
         keys("tab")
         if not wait_serial("keyrate: mode drill", 5):
             fails.append('Tab after the quote did not switch to the drill ("keyrate: mode drill")')
+        # 18.5.0: Tab once more is a lesson, the home row first, with the next key lit and its finger named
+        keys("tab")
+        if not wait_serial("keyrate: mode lesson 1 of 3, home row", 5):
+            fails.append('Tab after the drill did not switch to the first lesson ("keyrate: mode lesson 1 of 3, home row")')
 
     # 3. the deliberate crash, and the supervisor's answer to it
     keys("grave_accent"); time.sleep(0.2)
