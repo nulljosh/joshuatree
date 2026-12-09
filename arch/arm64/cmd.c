@@ -43,7 +43,7 @@ void cmd_dec(unsigned v) { char t[11]; unsigned n = 10; t[n] = 0; do t[--n] = (c
 
 void power_run(int off);                                   /* main.c: the confirmed power action, refused while Samantha answers */
 static const char help[] = "echo TEXT, browse URL (a bare host is https), open N, back, forward, reload, links, more, up, down, "
-                           "top, bottom, find WORD, fill N TEXT (a form field), fetch URL (save it), tabs, mail (login HOST USER, N, send TO SUBJECT | BODY, reply N BODY, logout), calendar subscribe URL, calendar caldav URL USER, calendar sync, cookies [clear], history [WORDS|top|clear], wifi (join NAME), nimble QUESTION (a web answer with sources), beep [FREQ MS], mic [SECONDS], double-tap and hold Space (speak to Samantha), vol [0-100|up|down], llm PROMPT, bt, bt scan, bt pair, userrun NAME [WORDS] (the words go to the app), userrun A | userrun B (A's output is B's input), cores, board (the board checks in one: cores, smp test, temp, gpu test, perf), sched, disk, stick [ls|cat NAME|copy NAME] (a USB stick), debug NAME [STEPS] (run an app one instruction at a time: where it is, the instruction, the registers that changed, then its registers and stack), install NAME (an app from the store), "
+                           "top, bottom, find WORD, fill N TEXT (a form field), fetch URL (save it), tabs, mail (login HOST USER, N, send TO SUBJECT | BODY, reply N BODY, logout), calendar subscribe URL, calendar caldav URL USER, calendar sync, cookies [clear], history [WORDS|top|clear], wifi (join NAME), nimble QUESTION (a web answer with sources), beep [FREQ MS], mic [SECONDS], double-tap and hold Space (speak to Samantha), vol [0-100|up|down], llm PROMPT, bt, bt scan, bt pair, userrun NAME [WORDS] (the words go to the app), userrun A | userrun B (A's output is B's input), cores, board (the board checks in one: cores, smp test, temp, gpu test, perf), sched, disk, stick [ls|cat NAME|copy NAME|run NAME] (a USB stick), debug NAME [STEPS] (run an app one instruction at a time: where it is, the instruction, the registers that changed, then its registers and stack), install NAME (an app from the store), "
                            "ls [DIR], cat NAME, write NAME.EXT TEXT, rm NAME, mkdir NAME (the last three in JT/, admins only; ~ is your own home folder, JT/HOME/YOU, open to you alone: write ~/NOTE.TXT TEXT, cat ~/NOTE.TXT, ls ~), users, admins, adduser NAME PASSWORD, deluser NAME PASSWORD (the password is never shown), "
                            "sudo COMMAND (an admin's password for five minutes, sudo -k forgets it), passwd [NAME], makeadmin NAME, unadmin NAME, logout, snapshot (copy your home folder, the last three are kept), snapshots, restore N yes (put it back as that snapshot was), boottime (when the first key came and what held the keys up), sam QUESTION (ask Samantha), shortcut [NAME] (NAME = A; B saves one, rm NAME drops it), reboot, shutdown, ping HOST, print FILE [PRINTER], printers, age keygen, age pub, age enc IN OUT [age1...], age dec IN OUT (age files in JT/, the format `age` reads), scan [SCANNER] (one page into PHOTOS), bench (the Mac may run commands here, on or off), focus [on|off] (quiet notices from apps), man NAME (how a command works), help.";
 #include "man.h"
@@ -257,18 +257,21 @@ int volume_key(unsigned code) {
    on the screen, then say how it ended, or that it is still running: an app that yields (one with a window does) carries on
    from the desktop's loop (M3c part 2), and its red dot or its own Esc ends it. One app at a time. */
 static int sudo_run;   /* (below) */
+extern int card_from_stick;   /* main.c, 17.2.0: set around `stick run NAME`, so card_find reads the stick */
 static void userrun_command(const char *name, unsigned n) {
     unsigned long status = 0; int faulted = 0;
+    const char *who = card_from_stick ? "stick run " : "userrun ";
     int r = userrun(name, n, !accounts_count() || sudo_run, &status, &faulted);   /* 6.54.0: an unsigned app on the card is an admin's, like any write to JT/ */
+    if (r == -1 && card_from_stick) { cmd_out("stick run: no such NAME.APP on the stick, stick ls lists it\n"); return; }
     if (r == -1) { cmd_out("userrun: no program called that, try hello, calendar, notes, music or loop, or put NAME.APP in JT/APPS\n"); return; }
     if (r == -3) { cmd_out("userrun: an app is already running, close it first\n"); return; }
     if (r == -4 || r == -5) {
-        cmd_out("userrun ");
+        cmd_out(who);
         for (unsigned i = 0; i < n; i++) { char c[2] = { name[i], 0 }; cmd_out(c); }
         cmd_out(r == -4 ? ": not signed, so only an admin runs it: sudo userrun NAME\n" : ": its signature does not match it, so it does not run (tools/signapp.sh signs it again)\n");
         return;
     }
-    cmd_out("userrun ");
+    cmd_out(who);
     for (unsigned i = 0; i < n; i++) { char c[2] = { name[i], 0 }; cmd_out(c); }
     if (r == 2) cmd_out(": running in its window\n");
     else if (r == 1) cmd_out(": running, it yields to the desktop\n");
@@ -814,16 +817,24 @@ void cmd_run(const char *q, unsigned n, void (*out)(const char *)) {
         if (k < n && q[k] == '.') { jt_command(q + 6, n - 6, 0); return; }
         cmd_out("write: use write NAME.EXT TEXT\n"); return;
     }
-    if (word_is(q, n, "stick") || is(q, n, "stick")) {   /* 8.9.0: a USB stick: stick ls, stick cat NAME, stick copy NAME (into JT/) */
+    if (word_is(q, n, "stick") || is(q, n, "stick")) {   /* 8.9.0: a USB stick: stick ls, stick cat NAME, stick copy NAME (into JT/); 17.2.0: stick run NAME */
         int stick_begin(void); void stick_end(void); unsigned long usb_disk_blocks(void); void *kmalloc(unsigned int n);
         char verb[8], name[16]; unsigned u = word(q + 5, n - 5, verb, sizeof verb), vn = 0;   /* word skips the spaces before each */
         word(q + 5 + u, n - 5 - u, name, sizeof name);
         while (verb[vn]) vn++;
-        int ls = !vn || word_is(verb, vn, "ls"), cat = word_is(verb, vn, "cat"), copy = word_is(verb, vn, "copy");
-        if (!ls && !cat && !copy) { cmd_out("stick ls, stick cat NAME, stick copy NAME (into JT/ on the card)\n"); return; }
-        if ((cat || copy) && !name[0]) { cmd_out("stick: which file? stick ls lists them\n"); return; }
+        int ls = !vn || word_is(verb, vn, "ls"), cat = word_is(verb, vn, "cat"), copy = word_is(verb, vn, "copy"), run = word_is(verb, vn, "run");
+        if (!ls && !cat && !copy && !run) { cmd_out("stick ls, stick cat NAME, stick copy NAME (into JT/ on the card), stick run NAME (NAME.APP on the stick)\n"); return; }
+        if ((cat || copy || run) && !name[0]) { cmd_out("stick: which file? stick ls lists them\n"); return; }
         if (copy && accounts_count() && !priv("stick copy")) return;   /* a write to JT/, an admin's, like write */
         if (!usb_disk_blocks()) { cmd_out("stick: no USB stick\n"); return; }
+        if (run) {   /* 17.2.0: an app copied onto a stick (a Mac's too) runs from it: NAME.APP, signed or an admin's, as userrun's card apps */
+            unsigned nn = 0; while (name[nn]) nn++;
+            if (nn > 4 && name[nn - 4] == '.' && (name[nn - 3] | 32) == 'a' && (name[nn - 2] | 32) == 'p' && (name[nn - 1] | 32) == 'p') nn -= 4;
+            const struct user_app *user_find(const char *nm, unsigned k);
+            if (user_find(name, nn)) { cmd_out("stick run: that is a built-in app's name; userrun runs it\n"); return; }
+            card_from_stick = 1; userrun_command(name, nn); card_from_stick = 0;
+            return;
+        }
         static unsigned char *sbuf; const unsigned SMAX = 256 * 1024;
         if (!sbuf) sbuf = kmalloc(SMAX);
         if (!sbuf) { cmd_out("stick: out of memory\n"); return; }

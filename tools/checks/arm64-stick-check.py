@@ -10,6 +10,14 @@ device on qemu-xhci behind a PCIe root port, the Pi 4's shape. Then:
 4. `stick copy stick.txt` puts it in JT/ on the card, and `cat jt/stick.txt` reads the same text back from the card, so the
    card was mounted again after the stick and nothing went to the wrong disk;
 5. `stick cat nofile.txt` says there is no such file, and the kernel carries on.
+17.2.0, a stick formatted on a Mac (the 18 gate's QEMU half): tools/checks/macstick-fixture.img.gz is a 40 MB stick image a Mac
+made (hdiutil, "MS-DOS FAT32", MBR: newfs_msdos's "BSD  4.4" boot sector, its partition at block 1, one block a cluster), with
+Notes.txt and HI.APP copied on by the Mac's Finder, so it holds the AppleDouble ._Notes.txt beside them. The check puts the
+Makefile's uapp_hello.bin into HI.APP (mtools, over the Mac's own entry) and boots with it as the stick:
+6. `stick ls` lists NOTES.TXT and HI.APP; `stick cat notes.txt` prints the text the Mac wrote;
+7. `stick run hi` loads HI.APP from the stick (`M3c card app the stick's HI.APP`) and runs it at EL0 to its exit;
+8. `userrun hi` then finds no HI.APP in JT/APPS (the card is the disk again), and `stick run nope` says the stick has none.
+Discriminating: drop card_find's card_from_stick branch and step 7 reads JT/APPS, finds nothing, and fails.
 Discriminating: drop msc_start's call from enumerate and step 1 never prints; route dev_read to the card always and `stick ls`
 lists the card's root (no STICK.TXT); leave stick_end out and step 4's cat finds no JT/ on the stick.
 Skips (exit 0) when clang, ld.lld, qemu-system-aarch64 or mtools is missing.
@@ -102,6 +110,31 @@ try:
     check("no kernel crash, no USB timeout", "KERNEL CRASH" not in uart() and "usb disk timeout" not in uart() and q.poll() is None, uart()[-400:])
 finally:
     q.kill(); q.wait()
+
+# 17.2.0: a stick a Mac formatted, with an app copied onto it (the kernel and uapp_hello.bin from the build above)
+import gzip
+stick = str(tmp / "macstick.img")
+with gzip.open(root / "tools/checks/macstick-fixture.img.gz") as g, open(stick, "wb") as o: shutil.copyfileobj(g, o)
+build_card(card, False)
+if subprocess.run(["mcopy", "-i", f"{stick}@@512", "-o", str(arch / "uapp_hello.bin"), "::HI.APP"], capture_output=True, env=MT).returncode:
+    print("FAIL: mtools could not put the hello app on the Mac's stick"); sys.exit(1)
+q, uart, say = boot_once("mac")
+try:
+    check("the boot finds the Mac's stick", re.search(r"usb disk addr \d+ port \S+ \w+ \S+ (\d+) MB", uart()) is not None, uart()[-600:])
+    o = say("stick ls", "joshua@tree %")
+    check("stick ls lists what the Mac copied: NOTES.TXT and HI.APP", "NOTES.TXT" in o and "HI.APP" in o, o[-600:])
+    o = say("stick cat notes.txt", "from a mac")
+    check("stick cat prints the text the Mac wrote", "from a mac" in o, o[-400:])
+    o = say("stick run hi", "M3c app hi exit", 30)
+    check("stick run hi loads HI.APP from the stick and runs it at EL0 to its exit",
+          "M3c card app the stick's HI.APP: %d bytes" % (arch / "uapp_hello.bin").stat().st_size in o and "jt-hello: start" in o and "M3c app hi exit" in o, o[-700:])
+    o = say("userrun hi", "userrun: ")
+    check("userrun hi after it finds no HI.APP on the card: the card is the disk again", "no program called that" in o, o[-400:])
+    o = say("stick run nope", "stick run: ")
+    check("stick run with no such app on the stick says so", "no such NAME.APP on the stick" in o, o[-300:])
+    check("no kernel crash, no USB timeout (Mac stick)", "KERNEL CRASH" not in uart() and "usb disk timeout" not in uart() and q.poll() is None, uart()[-400:])
+finally:
+    q.kill(); q.wait()
     subprocess.run(["make", "-C", str(arch), "clean"], capture_output=True, timeout=60)
 if fails: print("FAIL: %d of the stick checks" % len(fails)); sys.exit(1)
-print("PASS: a USB stick on the xHCI controller is found, listed, read and copied from, and the card is the disk again after")
+print("PASS: a USB stick on the xHCI controller is found, listed, read and copied from, and the card is the disk again after; a stick a Mac formatted lists, reads, and runs the app copied onto it (17.2.0)")

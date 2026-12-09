@@ -1437,6 +1437,7 @@ static char card_img[UAPP_MAX + 16], card_name[APP_SLOTS + 1][9];
 static struct user_app card_row[APP_SLOTS + 1];
 static unsigned char card_sig[APPSIG_MAX + 1];
 int card_err;
+int card_from_stick;   /* 17.2.0: cmd.c's `stick run NAME`: NAME.APP and NAME.SIG from the USB stick's root, not JT/APPS */
 int card_unsigned_ok(void) { return !accounts_count() || sudo_active(); }   /* Spotlight's admin test; the Terminal's is cmd.c's priv */
 int card_name_taken(const char *low, unsigned n) {   /* 6.53.0 (6.55.0: store.c's install too): a built-in app's name, or any name Spotlight lists (Terminal, Settings): never a card app's */
     if (user_find(low, n)) return 1;
@@ -1462,23 +1463,35 @@ const struct user_app *card_find(const char *name, unsigned n, int allow_unsigne
     char low[9]; for (unsigned i = 0; i < n; i++) low[i] = (char)(f[i] | 32);
     if (card_name_taken(low, n)) return 0;   /* 6.53.0: a name means one app, and a card app never poses as the Terminal */
     for (;; sl++) { unsigned k = 0; while (k < APP_SLOTS && apps[k].cur != &card_row[sl]) k++; if (k == APP_SLOTS) break; }   /* a row no app runs on */
-    if (!sd_ready() || !sd_enter_jt(0)) return 0;
     int got = -1, sl_sig = -1;
-    if (fat_chdir("APPS") && (got = fat_read_file(f, card_img, UAPP_MAX + 1)) > 0) {
-        f[n + 1] = 'S'; f[n + 2] = 'I'; f[n + 3] = 'G';
-        sl_sig = fat_read_file(f, card_sig, sizeof card_sig);
-        f[n + 1] = 'A'; f[n + 2] = 'P'; f[n + 3] = 'P';
+    const char *where = card_from_stick ? "the stick's " : "JT/APPS/";
+    if (card_from_stick) {   /* 17.2.0: the same image and signature rules, read from the stick; the card is the disk again after */
+        int stick_begin(void); void stick_end(void);
+        if (!stick_begin()) return 0;
+        if ((got = fat_read_file(f, card_img, UAPP_MAX + 1)) > 0) {
+            f[n + 1] = 'S'; f[n + 2] = 'I'; f[n + 3] = 'G';
+            sl_sig = fat_read_file(f, card_sig, sizeof card_sig);
+            f[n + 1] = 'A'; f[n + 2] = 'P'; f[n + 3] = 'P';
+        }
+        stick_end();
+    } else {
+        if (!sd_ready() || !sd_enter_jt(0)) return 0;
+        if (fat_chdir("APPS") && (got = fat_read_file(f, card_img, UAPP_MAX + 1)) > 0) {
+            f[n + 1] = 'S'; f[n + 2] = 'I'; f[n + 3] = 'G';
+            sl_sig = fat_read_file(f, card_sig, sizeof card_sig);
+            f[n + 1] = 'A'; f[n + 2] = 'P'; f[n + 3] = 'P';
+        }
+        fat_cwd_set(0);
     }
-    fat_cwd_set(0);
     if (got <= 0) return 0;
     if ((unsigned long)got > UAPP_MAX) { uart_puts("M3c load FAIL "); uart_puts(f); uart_puts(": too big\n"); got = 1; }   /* a byte, so uimg_ok refuses it and says so */
     int signed_ok = sl_sig > 0 && appsig_ok(low, n, card_img, (unsigned long)got, card_sig, (unsigned)sl_sig);
-    if (sl_sig > 0 && !signed_ok) { card_err = 2; uart_puts("M3c card app JT/APPS/"); uart_puts(f); uart_puts(": its signature does not match\n"); return 0; }
-    if (!signed_ok && !allow_unsigned) { card_err = 1; uart_puts("M3c card app JT/APPS/"); uart_puts(f); uart_puts(": not signed\n"); return 0; }
+    if (sl_sig > 0 && !signed_ok) { card_err = 2; uart_puts("M3c card app "); uart_puts(where); uart_puts(f); uart_puts(": its signature does not match\n"); return 0; }
+    if (!signed_ok && !allow_unsigned) { card_err = 1; uart_puts("M3c card app "); uart_puts(where); uart_puts(f); uart_puts(": not signed\n"); return 0; }
     for (unsigned i = 0; i < n; i++) card_name[sl][i] = (char)(f[i] | 32);
     card_name[sl][n] = 0;
     card_row[sl].name = card_name[sl]; card_row[sl].start = card_img; card_row[sl].end = card_img + got;
-    uart_puts("M3c card app JT/APPS/"); uart_puts(f); uart_puts(": "); uart_dec((unsigned)got); uart_puts(signed_ok ? " bytes, signed\n" : " bytes, not signed, an admin's\n");
+    uart_puts("M3c card app "); uart_puts(where); uart_puts(f); uart_puts(": "); uart_dec((unsigned)got); uart_puts(signed_ok ? " bytes, signed\n" : " bytes, not signed, an admin's\n");
     return &card_row[sl];
 }
 /* 6.53.0: the apps in JT/APPS, for Spotlight: each NAME.APP whose NAME card_find would take, lower case, at most max. 6.54.0:

@@ -6,7 +6,7 @@ Where it is going, and what has shipped. Open work only. Finished work is in the
 
 A freestanding kernel for i386 and the Raspberry Pi 4, no libc.
 
-**Latest**: 17.1: board checks.
+**Latest**: 17.2: Mac stick apps.
 
 <!-- NOTE: The **Latest** field is public-facing copy synced to the landing page's h1/eyebrow. Must read as a feature announcement ("Introducing X."), never a changelog line. Update alongside version bumps. tools/gen/inject-landing-headline.sh reads this line automatically. -->
 
@@ -189,7 +189,7 @@ Each major below has a gate, the same as 16 to 20. The order inside an era can s
 
 #### 18 Your files anywhere
 
-- **USB storage** [Opus]. 8.9.0 reads a FAT32 stick on QEMU's xHCI (`stick ls`, `stick cat`, `stick copy`). Left: writing to the stick, an external SSD, and a stick on the board.
+- **USB storage** [Opus]. 8.9.0 reads a FAT32 stick on QEMU's xHCI (`stick ls`, `stick cat`, `stick copy`). 17.2.0: `stick run NAME` runs NAME.APP from the stick, held to a stick image a Mac formatted (the 18 gate's QEMU half). Left: writing to the stick, an external SSD, and a stick on the board.
 - **ELF loader** [Opus]. Load ELF programs from disk at run time, so apps built by normal toolchains run, and apps can ship outside the kernel. First step to installable apps. POSIX calls (open, read, write, fork, exec) come with it as ports need them.
 - **ext4, read-only** [Opus]. So a Linux-formatted stick or card can be opened. FAT stays the default.
 - **AHCI for real SATA disks** [Opus], on the e1000 work below.
