@@ -11,11 +11,19 @@
 #include "libjt/text.h"
 #include "libjt/hires.h"
 
-#define BG    0x00FAF8F6
-#define LINE  0x00D9D3CA
-#define INK   0x001C1C1E
-#define BALLC 0x00B5502C
-#define HINT  0x0075726E
+/* 19.11.0: each colour is a pair, Dark's first; the full repaint asks the theme (jt_dark, JT_SYS_THEME) and so does the
+   idle loop. Light is the old palette to the bit. On i386, which has no JT_SYS_THEME, dark is the constant 0. */
+#if defined(__i386__)
+#define dark 0
+#else
+static int dark JT_DATA;
+#endif
+#define BG    (dark ? 0x001C1C1Eu : 0x00FAF8F6u)
+#define LINE  (dark ? 0x0048484Au : 0x00D9D3CAu)
+#define INK   (dark ? 0x00F5F5F7u : 0x001C1C1Eu)
+#define BALLC (dark ? 0x00E0774Fu : 0x00B5502Cu)
+#define HINT  (dark ? 0x00AEAEB2u : 0x0075726Eu)
+#define WINC (dark ? 0x005CC98Au : 0x002F7B4Fu)   /* the won line's green */
 
 #define TOP   40      /* the score band */
 #define PW    72
@@ -29,7 +37,8 @@
 #define BTOP  (TOP + 30)
 #define LIVES 3
 
-static const unsigned ROWC[ROWS] = {0x008E3A1E, 0x00B5502C, 0x00C9673F, 0x00D9894F, 0x00A0553F, 0x006B4423};
+static const unsigned ROWC[2][ROWS] = {{0x008E3A1E, 0x00B5502C, 0x00C9673F, 0x00D9894F, 0x00A0553F, 0x006B4423},   /* Light, as before */
+                                       {0x00C0583A, 0x00E0774F, 0x00E8925F, 0x00F0AE73, 0x00D07A60, 0x00A8754F}};  /* 19.11.0: Dark, a shade lighter */
 
 static struct jt_window_info win JT_DATA = {0, 0, 0, 0};
 static unsigned char alive[ROWS][COLS] JT_DATA = {{0}};
@@ -79,12 +88,15 @@ static void band(void) {
     const char *msg = over ? (left ? "Out of balls. Space plays again." : "Cleared. Space plays again.")
                     : paused ? "Paused. p plays on." : held ? "Space launches   Left and Right move   esc closes" : "Left and Right move   p pauses   esc closes";
     msg = jt_text_hints(JT_FACE_BODY, msg, cw() - 200 - 16 - 20, fit);   /* clear of the score */
-    text(msg, 16, 12, over && !left ? 0x002F7B4F : HINT, JT_FACE_BODY);
+    text(msg, 16, 12, over && !left ? WINC : HINT, JT_FACE_BODY);
 }
 static void full(void) {
+#if !defined(__i386__)
+    dark = jt_dark();
+#endif
     rect(0, TOP, cw(), (int)win.height - TOP, BG);
     band();
-    for (int r = 0; r < ROWS; r++) for (int c = 0; c < COLS; c++) if (alive[r][c]) rect(brick_x(c), brick_y(r), brick_w(), BH, ROWC[r]);
+    for (int r = 0; r < ROWS; r++) for (int c = 0; c < COLS; c++) if (alive[r][c]) rect(brick_x(c), brick_y(r), brick_w(), BH, ROWC[dark][r]);
     oldbx = oldby = oldpx = -1;
 }
 static void frame(void) {
@@ -186,7 +198,12 @@ void _start(int argc, char **argv) {
             while (n--) { if (v) px = clampx(px + v); step(); }
             last = t;
             frame(); flags = JT_POLL_PRESENT;
-        } else jt_sched_yield();
+        } else {
+#if !defined(__i386__)
+            if (jt_dark() != dark) { jt_write(1, dark ? "bricks: theme light\n" : "bricks: theme dark\n", dark ? 20 : 19); full(); frame(); flags = JT_POLL_PRESENT; continue; }   /* Auto turned the theme */
+#endif
+            jt_sched_yield();
+        }
     }
     say("bricks: closed\n");
     jt_exit(0);

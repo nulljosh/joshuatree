@@ -13,13 +13,20 @@
 #include "libjt/text.h"
 #include "libjt/hires.h"
 
-#define BG    0x00FAF8F6
-#define GRID  0x00F1EDE7
-#define LINE  0x00D9D3CA
-#define BODY  0x00375A4A
-#define HEAD  0x001C1C1E
-#define APPLE 0x00B5502C
-#define HINT  0x0075726E
+/* 19.11.0: each colour is a pair, Dark's first; the full repaint asks the theme (jt_dark, JT_SYS_THEME) and so does the
+   idle loop. Light is the old palette to the bit. On i386, which has no JT_SYS_THEME, dark is the constant 0. */
+#if defined(__i386__)
+#define dark 0
+#else
+static int dark JT_DATA;
+#endif
+#define BG    (dark ? 0x001C1C1Eu : 0x00FAF8F6u)
+#define GRID  (dark ? 0x00252527u : 0x00F1EDE7u)
+#define LINE  (dark ? 0x0048484Au : 0x00D9D3CAu)
+#define BODY  (dark ? 0x006FAF8Fu : 0x00375A4Au)
+#define HEAD  (dark ? 0x00F5F5F7u : 0x001C1C1Eu)
+#define APPLE (dark ? 0x00E0774Fu : 0x00B5502Cu)
+#define HINT  (dark ? 0x00AEAEB2u : 0x0075726Eu)
 
 #define TOP   40
 #define CELL  16
@@ -74,6 +81,9 @@ static void band(void) {
          16, 12, HINT, JT_FACE_BODY);
 }
 static void full(void) {
+#if !defined(__i386__)
+    dark = jt_dark();
+#endif
     rect(0, TOP, (int)win.width, (int)win.height - TOP, BG);
     for (int y = 0; y < gh; y++) for (int x = 0; x < gw; x++) cell(y * MAXW + x, GRID);
     for (int i = len - 1; i >= 0; i--) cell(body[i], i ? BODY : HEAD);
@@ -163,7 +173,12 @@ void _start(int argc, char **argv) {
             unsigned n = t - last; if (n > 5) n = 5;
             while (n--) step();
             last = t; flags = JT_POLL_PRESENT;
-        } else jt_sched_yield();
+        } else {
+#if !defined(__i386__)
+            if (jt_dark() != dark) { jt_write(1, dark ? "snake: theme light\n" : "snake: theme dark\n", dark ? 19 : 18); full(); flags = JT_POLL_PRESENT; continue; }   /* Auto turned the theme */
+#endif
+            jt_sched_yield();
+        }
     }
     say("snake: closed\n");
     jt_exit(0);

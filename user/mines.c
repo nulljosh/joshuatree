@@ -15,13 +15,20 @@
 #include "libjt/text.h"
 #include "libjt/hires.h"
 
-#define BG     0x00FAF8F6 /* GUI_BG */
-#define HIDDEN 0x00D9D3CA
-#define SHOWN  0x00F1EDE7
-#define INK    0x001C1C1E
-#define HINT   0x0075726E
-#define FLAG   0x00B5502C
-#define MINE   0x001C1C1E
+/* 19.11.0: each colour is a pair, Dark's first; the full repaint asks the theme (jt_dark, JT_SYS_THEME) and so does the
+   idle loop. Light is the old palette to the bit. On i386, which has no JT_SYS_THEME, dark is the constant 0. */
+#if defined(__i386__)
+#define dark 0
+#else
+static int dark JT_DATA;
+#endif
+#define BG     (dark ? 0x001C1C1Eu : 0x00FAF8F6u) /* GUI_BG */
+#define HIDDEN (dark ? 0x0048484Au : 0x00D9D3CAu)
+#define SHOWN  (dark ? 0x002C2C2Eu : 0x00F1EDE7u)
+#define INK    (dark ? 0x00F5F5F7u : 0x001C1C1Eu)
+#define HINT   (dark ? 0x00AEAEB2u : 0x0075726Eu)
+#define FLAG   (dark ? 0x00E0774Fu : 0x00B5502Cu)
+#define MINE   (dark ? 0x00F5F5F7u : 0x001C1C1Eu)
 
 #define MW 9
 #define MH 9
@@ -82,7 +89,11 @@ static void rect(int x, int y, int w, int h, unsigned c) { jt_fill(&win, x, y, w
 static int text(const char *s, int x, int y, unsigned fg) { return jt_text_draw(&win, JT_FACE_BODY, x, y, fg, s); }
 
 static void draw(void) {
-    static const unsigned NUM[9] = {0, 0x001F5FA8, 0x002F7B4F, 0x00A13F3F, 0x00234A78, 0x008B4A9C, 0x00376E5E, INK, HINT};
+#if !defined(__i386__)
+    dark = jt_dark();
+#endif
+    const unsigned NUM[9] = {0, dark ? 0x0064A8FFu : 0x001F5FA8u, dark ? 0x005CC98Au : 0x002F7B4Fu, dark ? 0x00FF7A70u : 0x00A13F3Fu,
+                             dark ? 0x008FB4FFu : 0x00234A78u, dark ? 0x00D08AE0u : 0x008B4A9Cu, dark ? 0x005FC4B0u : 0x00376E5Eu, INK, HINT};   /* Dark: lighter, 5:1 on SHOWN */
     rect(0, 0, (int)win.width, (int)win.height, BG);
     for (int y = 0; y < MH; y++) for (int x = 0; x < MW; x++) {
         int px = PAD + x * CELL, py = TOP + y * CELL;
@@ -147,6 +158,9 @@ void _start(int argc, char **argv) {
             continue;
         }
         if (r != -11 /* -EAGAIN */) break;
+#if !defined(__i386__)
+        if (jt_dark() != dark) { jt_write(1, dark ? "mines: theme light\n" : "mines: theme dark\n", dark ? 19 : 18); draw(); flags = JT_POLL_PRESENT; continue; }   /* Auto turned the theme */
+#endif
         jt_sched_yield();
     }
     say("mines: closed\n");

@@ -16,8 +16,15 @@
 #define CH_DATA JT_DATA
 #include "chess_core.h"
 
-#define BG     0x00FAF8F6
-#define LINE   0x00D9D3CA
+/* 19.11.0: each colour is a pair, Dark's first; the full repaint asks the theme (jt_dark, JT_SYS_THEME) and so does the
+   idle loop. Light is the old palette to the bit. On i386, which has no JT_SYS_THEME, dark is the constant 0. */
+#if defined(__i386__)
+#define dark 0
+#else
+static int dark JT_DATA;
+#endif
+#define BG     (dark ? 0x001C1C1Eu : 0x00FAF8F6u)
+#define LINE   (dark ? 0x0048484Au : 0x00D9D3CAu)
 #define LIGHT  0x00F1E6D6
 #define DARK   0x00C29A74
 #define LASTL  0x00E8C9A0
@@ -26,8 +33,8 @@
 #define INK    0x001C1C1E
 #define CREAM  0x00FAF8F4
 #define EBONY  0x00302C29
-#define HINT   0x0075726E
-#define WIN    0x002F7B4F
+#define HINT   (dark ? 0x00AEAEB2u : 0x0075726Eu)
+#define WIN    (dark ? 0x005CC98Au : 0x002F7B4Fu)
 #define TOP    40
 
 static struct jt_window_info win JT_DATA = {0, 0, 0, 0};
@@ -82,6 +89,9 @@ static void band(void) {
     text(jt_text_hints(JT_FACE_BODY, msg, (int)win.width - 32, fit), 16, 12, st == 1 && game.side ? WIN : HINT, JT_FACE_BODY);
 }
 static void full(void) {
+#if !defined(__i386__)
+    dark = jt_dark();
+#endif
     sq = ((int)win.height - TOP - 32) / 8;
     if (((int)win.width - 48) / 8 < sq) sq = ((int)win.width - 48) / 8;
     if (sq < 16) sq = 16;
@@ -209,6 +219,9 @@ void _start(int argc, char **argv) {
             continue;
         }
         if (r != -11 /* -EAGAIN */) break;
+#if !defined(__i386__)
+        if (jt_dark() != dark) { jt_write(1, dark ? "chess: theme light\n" : "chess: theme dark\n", dark ? 19 : 18); full(); flags = JT_POLL_PRESENT; continue; }   /* Auto turned the theme */
+#endif
         jt_sched_yield();
     }
     say("chess: closed\n");

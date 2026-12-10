@@ -28,7 +28,7 @@ The dock, the windows and the menus all follow the same rules: one soft light fr
 
 Settings, Display, Theme picks how the whole desktop looks. **Light** is the one you have seen so far. **Dark** turns the menu bar, every window's title band and the dock near-black, with white text. **Auto** is Light by day and Dark from 7 in the evening to 7 in the morning.
 
-Apps can ask which one is showing. Stocks, Reminders, Mail, Notes, Calendar, Music, Books, Photos, Files, Coda, Movies and Keyrate paint their own pages dark too, Weather turns its blue sky to night, and so does the on-screen keyboard Notes shows on a phone. One left open turns by itself when Auto changes over, because each asks again whenever it is idle. Settings closes open apps when it opens, so after changing the theme there you open them again. A check measures every dark colour against the text drawn on it, so nothing gets too dim to read.
+Apps can ask which one is showing. Stocks, Reminders, Mail, Notes, Calendar, Music, Books, Photos, Files, Coda, Movies, Keyrate and the games paint their own pages dark too, Weather turns its blue sky to night, and so does the on-screen keyboard Notes shows on a phone. One left open turns by itself when Auto changes over, because each asks again whenever it is idle. Settings closes open apps when it opens, so after changing the theme there you open them again. A check measures every dark colour against the text drawn on it, so nothing gets too dim to read.
 
 ## Big screens and second screens
 

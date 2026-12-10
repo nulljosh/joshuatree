@@ -135,7 +135,20 @@ APPS = [("user/stocks_pi.c", {"BG": 0x00F5F0EB, "SIDEBG": 0x00F1ECE6, "RULE": 0x
          ["INK", "DIM"], ["BG", "SELROW"]),
         ("user/keyrate.c", {"BG": 0x00FAF8F6, "INK": 0x001C1C1E, "DONE": 0x00884B16, "HINT": 0x0075726E, "WRONG": 0x00B51616,   # 19.9.0
                             "LIT": 0x000062CC, "KEYBG": 0x00E8E5E0},
-         ["INK", "DONE", "HINT", "WRONG", "LIT"], ["BG", "KEYBG"])]
+         ["INK", "DONE", "HINT", "WRONG", "LIT"], ["BG", "KEYBG"]),
+        # 19.11.0: the games. Depths is already dark (its maze and HUD); Hamurapi is painted art and stays as drawn.
+        ("user/snake.c", {"BG": 0x00FAF8F6, "GRID": 0x00F1EDE7, "LINE": 0x00D9D3CA, "BODY": 0x00375A4A, "HEAD": 0x001C1C1E, "APPLE": 0x00B5502C,
+                          "HINT": 0x0075726E}, ["HEAD", "HINT"], ["BG"]),
+        ("user/mines.c", {"BG": 0x00FAF8F6, "HIDDEN": 0x00D9D3CA, "SHOWN": 0x00F1EDE7, "INK": 0x001C1C1E, "HINT": 0x0075726E, "FLAG": 0x00B5502C,
+                          "MINE": 0x001C1C1E}, ["INK", "HINT"], ["BG", "SHOWN"]),
+        ("user/toroid.c", {"BG": 0x00FAF8F6, "BOARD": 0x00F1EDE7, "INK": 0x001C1C1E, "CELL": 0x000062CC, "HINT": 0x0075726E}, ["INK", "HINT"], ["BG"]),
+        ("user/paddle.c", {"BG": 0x00FAF8F6, "LINE": 0x00D9D3CA, "INK": 0x001C1C1E, "BALLC": 0x00B5502C, "HITC": 0x007A3520, "HINT": 0x0075726E,
+                           "TRAILC": 0x00E9B9A2, "WINC": 0x002F7B4F}, ["INK", "HINT", "WINC"], ["BG"]),
+        ("user/bricks.c", {"BG": 0x00FAF8F6, "LINE": 0x00D9D3CA, "INK": 0x001C1C1E, "BALLC": 0x00B5502C, "HINT": 0x0075726E, "WINC": 0x002F7B4F},
+         ["INK", "HINT", "WINC"], ["BG"]),
+        ("user/solitaire.c", {"TABLE": 0x00E9E3D9, "FACE": 0x00FFFFFF, "EDGE": 0x00C9C1B5, "INK": 0x001C1C1E, "RED": 0x00C0362C, "HINT": 0x0075726E,
+                              "SEL": 0x000062CC, "WINC": 0x002F7B4F}, ["INK", "RED", "HINT", "WINC"], ["TABLE", "FACE"]),
+        ("user/chess.c", {"BG": 0x00FAF8F6, "LINE": 0x00D9D3CA, "HINT": 0x0075726E, "WIN": 0x002F7B4F}, ["HINT", "WIN"], ["BG"])]
 worst_app = 99.0
 for path, light, inks, grounds in APPS:
     src = open(os.path.join(ROOT, path)).read()
@@ -169,4 +182,4 @@ for name, a, b, want in [("the lane without its + 1", "(g + 1) * al", "g * al", 
 if fails: print("FAIL: " + "; ".join(fails)); sys.exit(1)
 print("PASS: theme.h: Light is the old bar and window frame to the bit at every Glass; Dark's ink is at least %s to 1 over any wallpaper at any Glass; "
       "every title reads on its band; the index wraps; desk.c's bar, gui_paint.c's frames and the dock read the theme (two mutants fail); "
-      "Stocks', Reminders', Mail's, Notes', Calendar's, Weather's, Music's, Books', Photos', Files', Coda's, Movies' and Keyrate's Light pages (and the phone keyboard) are the old ones and their Dark inks are at least %.2f to 1" % (out.split()[-1], worst_app))
+      "Stocks', Reminders', Mail's, Notes', Calendar's, Weather's, Music's, Books', Photos', Files', Coda's, Movies' and Keyrate's Light pages, and Snake's, Mines', Toroid's, Paddle's, Bricks', Solitaire's and Chess's (and the phone keyboard) are the old ones and their Dark inks are at least %.2f to 1" % (out.split()[-1], worst_app))

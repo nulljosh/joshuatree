@@ -1835,7 +1835,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 | Poster, the flat wallpaper (18.2.0): only its seven colours, the sun, clouds, crescent and stars where the design puts them, day and night sharing the hills, the same picture at any size (static) | `tools/checks/poster-wall-check.py` | once |
 | A second HDMI monitor mirrors the first (18.1.0): display2.c on a fake firmware allocates display 1 at the first screen's size and order, selects display 0 again, copies at both pitches and clips; one monitor or an old firmware is left alone; main.c's fb_copy mirrors while the V3D presents too (18.11.2); Settings' Second screen turns it off, black, and on again (19.0.0) (static) | `tools/checks/arm64-display2-check.py` | once |
 | Every Pi app sharp at 2x (19.0.0): each windowed app in arch/arm64/Makefile's UAPPS opens hires, none left at 1x, and Coda, Photos or Movies back on a plain window fails (static) | `tools/checks/arm64-hires-apps-check.py` | once |
-| Themes (18.12.0 to 19.9.0): theme.h's Light bar, window frame and dock are the old ones to the bit, Dark's bar ink is at least 4.5 to 1 over any wallpaper at any Glass and every title reads on its band, desk.c's bar, gui_paint.c's frames and the dock read the theme, and Stocks', Reminders', Mail's, Notes', Calendar's, Weather's, Music's, Books', Photos', Files', Coda's, Movies' and Keyrate's Light pages and the phone keyboard are the old ones and their Dark inks at least 4.5 to 1 on every surface (static) | `tools/checks/arm64-theme-check.py` | once |
+| Themes (18.12.0 to 19.11.0): theme.h's Light bar, window frame and dock are the old ones to the bit, Dark's bar ink is at least 4.5 to 1 over any wallpaper at any Glass and every title reads on its band, desk.c's bar, gui_paint.c's frames and the dock read the theme, and Stocks', Reminders', Mail's, Notes', Calendar's, Weather's, Music's, Books', Photos', Files', Coda's, Movies' and Keyrate's Light pages, the games' (Snake, Mines, Toroid, Paddle, Bricks, Solitaire, Chess) and the phone keyboard are the old ones and their Dark inks at least 4.5 to 1 on every surface (static) | `tools/checks/arm64-theme-check.py` | once |
 | Keyrate's words and quotes are the real app's, whole: 1000 lower-case words each once, quotes that fit (16.6.0) (static) | `tools/checks/keyrate-words-check.py` | once |
 | Toroid runs as a ring-3 process through the table-driven launcher: draws generations, closes both ways, crashes safely, desktop alive | `tools/checks/ring3toroid-check.py` | once |
 | Toroid's board and the real Toroid's six named patterns pass that repo's own life tests: rules, periods, the glider's trip, the gun, wrapping, centring (16.5.0) (static) | `tools/checks/toroid-life-check.py` | once |
@@ -2177,7 +2177,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 | Bookrank | `tools/checks/ring3bookrank-check.py`, `tools/checks/ring3bookrank-live-check.py` |
 | Quotes | `tools/checks/arm64-stocks-check.py`, `tools/checks/keyrate-words-check.py`, `tools/checks/ring3quotes-check.py`, `tools/checks/stocks-live-check.mjs` |
 | Patois | `tools/checks/ring3tonchi-check.py`, `tools/checks/ring3tonchi-live-check.py` |
-| Toroid | `tools/checks/arm64-dirtyrect-check.py`, `tools/checks/arm64-games-check.py`, `tools/checks/arm64-windows-check.py`, `tools/checks/ring3toroid-check.py`, `tools/checks/toroid-life-check.py` |
+| Toroid | `tools/checks/arm64-dirtyrect-check.py`, `tools/checks/arm64-games-check.py`, `tools/checks/arm64-theme-check.py`, `tools/checks/arm64-windows-check.py`, `tools/checks/ring3toroid-check.py`, `tools/checks/toroid-life-check.py` |
 | Thinkpond | `tools/checks/ring3hikko-check.py`, `tools/checks/ring3hikko-live-check.py` |
 | Fieldbook | `tools/checks/ring3fieldbook-check.py` |
 | Contacts | `tools/checks/ring3contacts-check.py` |
@@ -2193,14 +2193,14 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 | Hamurapi | `tools/checks/arm64-games-check.py`, `tools/checks/ring3hamurabi-check.py` |
 | Airwell | `tools/checks/ring3windgate-check.py` |
 | Panes | `tools/checks/arm64-lang-check.py`, `tools/checks/panes-check.py` |
-| Chess | `tools/checks/chess-core-check.py`, `tools/checks/ring3-chess-check.py` |
-| Mines | `tools/checks/arm64-games-check.py`, `tools/checks/ring3mines-check.py` |
+| Chess | `tools/checks/arm64-theme-check.py`, `tools/checks/chess-core-check.py`, `tools/checks/ring3-chess-check.py` |
+| Mines | `tools/checks/arm64-games-check.py`, `tools/checks/arm64-theme-check.py`, `tools/checks/ring3mines-check.py` |
 | Books | `tools/checks/arm64-appsize-check.py`, `tools/checks/arm64-mascot-empty-check.py`, `tools/checks/arm64-resize-check.py`, `tools/checks/arm64-sharp2x-check.py`, `tools/checks/arm64-theme-check.py`, `tools/checks/books-check.py` |
-| Solitaire | `tools/checks/arm64-games-check.py`, `tools/checks/ring3-solitaire-check.py` |
-| Paddle | `tools/checks/arm64-games-check.py`, `tools/checks/arm64-present-check.py`, `tools/checks/games-sim-check.py`, `tools/checks/ring3-bricks-check.py`, `tools/checks/ring3-paddle-check.py` |
-| Bricks | `tools/checks/arm64-games-check.py`, `tools/checks/games-sim-check.py`, `tools/checks/ring3-bricks-check.py` |
+| Solitaire | `tools/checks/arm64-games-check.py`, `tools/checks/arm64-theme-check.py`, `tools/checks/ring3-solitaire-check.py` |
+| Paddle | `tools/checks/arm64-games-check.py`, `tools/checks/arm64-present-check.py`, `tools/checks/arm64-theme-check.py`, `tools/checks/games-sim-check.py`, `tools/checks/ring3-bricks-check.py`, `tools/checks/ring3-paddle-check.py` |
+| Bricks | `tools/checks/arm64-games-check.py`, `tools/checks/arm64-theme-check.py`, `tools/checks/games-sim-check.py`, `tools/checks/ring3-bricks-check.py` |
 | Depths | `tools/checks/arm64-games-check.py`, `tools/checks/ring3-depths-check.py` |
-| Snake | `tools/checks/arm64-games-check.py`, `tools/checks/ring3-snake-check.py` |
+| Snake | `tools/checks/arm64-games-check.py`, `tools/checks/arm64-theme-check.py`, `tools/checks/ring3-snake-check.py` |
 | Apps | `tools/checks/app-drift-check.py`, `tools/checks/appclose-check.py`, `tools/checks/appsfolder-layout-check.py`, `tools/checks/appsig-fuzz-check.sh`, `tools/checks/appswitcher-check.py`, `tools/checks/apptop-check.py`, `tools/checks/arm64-appboot-check.py`, `tools/checks/arm64-appsig-check.py`, `tools/checks/arm64-appsize-check.py`, `tools/checks/arm64-cardapp-check.py`, `tools/checks/arm64-finder-check.py`, `tools/checks/arm64-hires-apps-check.py`, `tools/checks/arm64-launchpad-check.py`, `tools/checks/arm64-limits-check.py`, `tools/checks/arm64-notify-check.py`, `tools/checks/arm64-resize-check.py`, `tools/checks/arm64-sambuild-check.py`, `tools/checks/arm64-screen-idle-check.py`, `tools/checks/arm64-smp-threads-check.py`, `tools/checks/arm64-store-check.py`, `tools/checks/arm64-watchdog-check.py`, `tools/checks/launchpad-exit-check.py`, `tools/checks/mwdupetoolbar-check.sh`, `tools/checks/ring3crash-all-check.py`, `tools/checks/sam-local-check.py`, `tools/checks/tourappcount-check.mjs`, `tools/checks/user-compress-check.py` |
 | Trash | `tools/checks/arm64-launchpad-check.py` |
 | Settings | `tools/checks/arm64-display2-check.py`, `tools/checks/arm64-lang-check.py`, `tools/checks/arm64-scan-check.py`, `tools/checks/arm64-settings-check.py`, `tools/checks/arm64-spotlight-check.py`, `tools/checks/arm64-stocks-check.py`, `tools/checks/arm64-users-check.py`, `tools/checks/arm64-wifi-pane-check.py`, `tools/checks/location-check.py`, `tools/checks/settingsclick-check.sh`, `tools/checks/walldemo-regression-check.py` |
