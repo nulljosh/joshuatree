@@ -190,7 +190,7 @@ for ui in ("clock_ui.h", "brick_ui.h"):   # the Clock and Brick: the well, the c
 CALC = _re.search(r"void calc_paint\(void\) \{.*?\n\}", open(os.path.join(ROOT, "arch", "arm64", "pointer.c")).read(), _re.S)
 if not CALC or _re.search(r"0x00(DDD8CE|FFFFFF|EFEBE4|1C1C1E|75726E|0062cc|0062CC)", CALC.group(0).replace("eq ? 0x00FFFFFF", "")):
     fails.append("pointer.c's calc_paint still paints a fixed colour (the Calculator)")
-for ui in ("settings_ui.h", "lang_ui.h", "bt_ui.h", "users_ui.h", "wifi_ui.h"):   # Settings and its pages: a card, a rule, a page or a text colour is the theme's
+for ui in ("settings_ui.h", "lang_ui.h", "bt_ui.h", "users_ui.h", "wifi_ui.h", "login_ui.h"):   # Settings and its pages: a card, a rule, a page or a text colour is the theme's
     src = open(os.path.join(ROOT, "arch", "arm64", ui)).read()
     if _re.search(r"0x00(faf8f4|E8E2D8|F0EAE1|DDD5C8|E2D9C9|EFEBE4|C7C0B4|EDE6DC|F3E2D8|1C1C1E|75726E)|0x00FFFFFF, (10|7)\)", src):
         fails.append("arch/arm64/%s still paints a fixed colour (Settings)" % ui)
@@ -217,4 +217,4 @@ for name, a, b, want in [("the lane without its + 1", "(g + 1) * al", "g * al", 
 if fails: print("FAIL: " + "; ".join(fails)); sys.exit(1)
 print("PASS: theme.h: Light is the old bar and window frame to the bit at every Glass; Dark's ink is at least %s to 1 over any wallpaper at any Glass; "
       "every title reads on its band; the index wraps; desk.c's bar, gui_paint.c's frames and the dock read the theme (two mutants fail); "
-      "Stocks', Reminders', Mail's, Notes', Calendar's, Weather's, Music's, Books', Photos', Files', Coda's, Movies' and Keyrate's Light pages, and Snake's, Mines', Toroid's, Paddle's, Bricks', Solitaire's and Chess's (and the phone keyboard, and Spotlight's, the Launchpad's and Mission Control's card, the Clock, Brick, the Calculator and Settings) are the old ones and their Dark inks are at least %.2f to 1" % (out.split()[-1], worst_app))
+      "Stocks', Reminders', Mail's, Notes', Calendar's, Weather's, Music's, Books', Photos', Files', Coda's, Movies' and Keyrate's Light pages, and Snake's, Mines', Toroid's, Paddle's, Bricks', Solitaire's and Chess's (and the phone keyboard, and Spotlight's, the Launchpad's and Mission Control's card, the Clock, Brick, the Calculator, Settings and the login card) are the old ones and their Dark inks are at least %.2f to 1" % (out.split()[-1], worst_app))

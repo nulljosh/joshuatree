@@ -47,6 +47,7 @@ static void deep_selftest_tick(void) {
 }
 #endif
 #endif
+#include "theme.h"   /* 19.12.0: the login card's PANEL colours */
 #include "login_ui.h"   /* 4.9.0: the login screen, over everything while JT/USERS.TXT has an account and nobody has signed in */
 #include "mail_sheet.h" /* 13.25.0: Mail's sign-in sheet, asked for by the Mail window */
 #ifdef LOCK_SELFTEST
