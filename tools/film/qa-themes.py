@@ -42,15 +42,37 @@ def qa(d):
     os.makedirs(OUT, exist_ok=True)
     for a in ("notes", "reminders", "calendar"): d.open_app(a); live(0.8)
     d.point(W - 1, H - 1); live(1)
-    prev = None
+    def logged(line, secs, after):   # the UART line Settings writes for a step (settings_ui.h), so a lost key is a FAIL, not a wrong picture
+        t0 = time.time()
+        while time.time() - t0 < secs:
+            if line in d.uart()[after:]: return True
+            time.sleep(0.1)
+        return False
+
+    def section(after):
+        s = re.findall(r"settings section (\d+) ", d.uart()[after:])
+        return int(s[-1]) if s else None
+
+    prev, lost = None, []
     for k, name in enumerate(STEPS):
-        d.open_app("settings"); live(0.6)
-        d.keys("down", wait=0.6)                      # Display
+        n = len(d.uart()); d.open_app("settings")
+        if not logged("settings open", 5, n): lost.append("%s: Settings did not open" % name); continue
+        live(0.6)
+        # Settings reopens where it was left (settings_open keeps set_sec), so Up then Down until the log says Display,
+        # which also puts the row back on Wallpaper (set_section)
+        n = len(d.uart()); d.keys("up", wait=0.4)
+        for _ in range(12):
+            if section(n) == 1: break
+            d.keys("down", wait=0.4)
+        if section(n) != 1: lost.append("%s: never reached Display" % name); d.keys("esc", wait=1); continue
         for _ in range(4): d.keys("tab", wait=0.3)    # Wallpaper, Glass, Screen saver, Accent, Theme (arm64-settings-check.py)
-        for _ in range(k): d.keys("left", wait=0.25)  # back to Light, the row's first, so each step lands where it says
-        for _ in range(k): d.keys("right", wait=0.25)
+        if k:                                         # Light is the default; each step is one Right from the last
+            n = len(d.uart()); d.keys("right", wait=0)
+            if not logged("settings theme %d %s\n" % (k, name), 5, n): lost.append("%s: Right did not pick it" % name)
         live(1.0)
-        d.keys("esc", wait=0); live(2.0)              # 19.14.0: the apps stayed open behind Settings, now in the new theme
+        n = len(d.uart()); d.keys("esc", wait=0)
+        if not logged("settings closed", 5, n): lost.append("%s: Esc did not close Settings" % name)
+        live(2.0)                                     # 19.14.0: the apps stayed open behind Settings, now in the new theme
         d.point(W - 1, H - 1); time.sleep(0.8)
         p = grab(1.5)
         img = Image.open(p).convert("RGB")
@@ -73,11 +95,12 @@ def qa(d):
     r = subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", tmp + "/list", "-vf", "fps=30,scale=1280:-2",
                         "-an", "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p", OUT + "/themes.mp4"])
     shutil.rmtree(tmp, ignore_errors=True)
-    bad = [n for n, ok, _ in results if not ok]
+    bad = [n for n, ok, _ in results if not ok] + lost
     if r.returncode: bad.append("video")
     if "KERNEL CRASH" in d.uart(): bad.append("kernel crash")
     with open(OUT + "/report.txt", "w") as f:
         for n, ok, det in results: f.write("%s %s: %s\n" % ("PASS" if ok else "FAIL", n, det))
+        for l in lost: f.write("FAIL %s\n" % l)
         f.write("video: themes.mp4, %d frames\n" % len(frames))
     if bad: sys.exit("qa-themes: FAIL %s" % ", ".join(bad))
     print("PASS: all six themes reach the desktop, the dock and the open windows; themes.mp4 is the walk", flush=True)
