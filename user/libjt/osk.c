@@ -4,9 +4,11 @@
 #include "text.h"
 #include "hires.h"
 
-#define PANEL 0x00E9E4DD
-#define TILE  0x00FAF8F6
-#define INK   0x001C1C1E
+/* 19.1.0: each colour is a pair, Dark's first, picked by the caller's dark flag (jt_osk_draw_dark). Light is the old
+   keyboard to the bit; jt_osk_draw is Light, so apps that never ask for the theme draw as they always did. */
+#define PANEL (dark ? 0x00242426u : 0x00E9E4DDu)
+#define TILE  (dark ? 0x003A3A3Cu : 0x00FAF8F6u)
+#define INK   (dark ? 0x00F5F5F7u : 0x001C1C1Eu)
 
 static const char *const LETTERS[4] = {"1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm\b"};
 
@@ -16,7 +18,9 @@ static void fill(struct jt_window_info *w, int x, int y, int cw, int ch, unsigne
 
 static int row_off(int row, int cell) { return row == 2 ? cell / 2 : (row == 3 ? cell : 0); }
 
-void jt_osk_draw(struct jt_window_info *w) {
+void jt_osk_draw(struct jt_window_info *w) { jt_osk_draw_dark(w, 0); }
+
+void jt_osk_draw_dark(struct jt_window_info *w, int dark) {
     int sw = (int)w->width, top = (int)w->height - jt_osk_height(), cell = sw / 10;
     fill(w, 0, top, sw, jt_osk_height(), PANEL);
     for (int row = 0; row < JT_OSK_ROWS; row++) {

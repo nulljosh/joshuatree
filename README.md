@@ -37,7 +37,8 @@
 - **16:** no Mac needed: Samantha, voice and Spotify run from the Pi alone, and our apps (Epiphany, Keyrate, Toroid) catch up with their real versions.
 - **17:** every core runs apps, `board` checks the Pi in one word, and an app on a stick runs from it.
 - **18:** your files anywhere, a second monitor, the Poster wallpaper, Keyrate's drill, lessons, lengths, punctuation and your own text, Epiphany's price alerts, and the first themes: a dark menu bar, windows and dock, then Stocks and Reminders.
-- **Next:** 19 is any screen, every app sharp at 2x and the Pi's second HDMI port. 20 is whole-system themes in Settings.
+- **19:** any screen: every Pi app sharp at 2x, a second screen you can turn off, and dark Mail, Notes, Calendar, Weather, Music and Books.
+- **Next:** 20 is whole-system themes in Settings: every app dark, then named themes.
 
 ## Docs
 

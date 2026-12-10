@@ -12,7 +12,7 @@ You don't need to have built an operating system before. It helps to have writte
 
 Every new word is explained the first time it appears, in **bold**, and the back of the book lists them all. Code comes in short pieces, and every piece is explained.
 
-This edition covers Joshua Tree 18.
+This edition covers Joshua Tree 19.
 
 ## How to read it
 

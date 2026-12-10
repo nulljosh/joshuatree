@@ -35,12 +35,22 @@ int jpeg_decode_scaled32(const unsigned char *data, unsigned int len, unsigned i
                          unsigned int *w, unsigned int *h);
 int png_decode(const unsigned char *data, unsigned int len, unsigned char **out, unsigned int *w, unsigned int *h, unsigned int *channels);
 
-#define BG     0x00FAF8F6
-#define INK    0x001C1C1E
-#define HINT   0x0075726E
+/* 19.3.0: each colour is a pair, Dark's first; draw() asks the theme (jt_dark, JT_SYS_THEME) and so does the idle loop.
+   Light is the old palette to the bit. The accent's fills and the cream on them stay; accent text (the song playing, a
+   message) is ACC_INK, the accent in Light and the accent half way to white in Dark, where the accent itself is too dim
+   to read. On i386, which has no JT_SYS_THEME, dark is the constant 0 and Music stays Light, as Notes does. */
+#if defined(__i386__)
+#define dark 0
+#else
+static int dark JT_DATA;
+#endif
+#define BG     (dark ? 0x001C1C1Eu : 0x00FAF8F6u)
+#define INK    (dark ? 0x00F5F5F7u : 0x001C1C1Eu)
+#define HINT   (dark ? 0x00AEAEB2u : 0x0075726Eu)
 #define ACCENT jt_accent()   /* 13.21.0: the accent Settings picked */
-#define TINT   0x00F2E4DC
-#define RULE   0x00E4DED6
+#define ACC_INK (dark ? mix(jt_accent(), 0x00FFFFFFu) : jt_accent())
+#define TINT   (dark ? 0x002C2C2Eu : 0x00F2E4DCu)
+#define RULE   (dark ? 0x0038383Au : 0x00E4DED6u)
 #define CREAM  0x00FAF8F4
 
 #define MAX_TRACKS 64
@@ -527,6 +537,9 @@ static void pill(int x, int y, int pw, const char *label, int on) {
 }
 static void draw(void) {
     int W = (int)win.width, H = (int)win.height;
+#if !defined(__i386__)
+    dark = jt_dark();
+#endif
     layout();
     rect(0, 0, W, H, BG);
     rect(lw + 12, 16, 1, H - 16 - FOOT_H - 2, RULE);   /* stops above the key hint, which runs under both panes */
@@ -556,7 +569,7 @@ static void draw(void) {
             ellipsize(t, lw - 56 - dw);
             if (i == cur && state == ST_PLAYING) tri(18, y + ROW_H / 2 - 1, 7, 10, 1, ACCENT);
             else if (i == cur && state == ST_PAUSED) { rect(18, y + 6, 2, 11, ACCENT); rect(22, y + 6, 2, 11, ACCENT); }   /* as wide as the triangle; stopped shows no mark, since bars would say paused */
-            if (i == cur) btext(t, 30, y + 3, ACCENT); else text(t, 30, y + 3, INK);
+            if (i == cur) btext(t, 30, y + 3, ACC_INK); else text(t, 30, y + 3, INK);
         }
     }
 
@@ -581,7 +594,7 @@ static void draw(void) {
         }
         s[k] = 0;
         ellipsize(s, tw);
-        text(s, tx, ty + 42, msg[0] ? ACCENT : HINT);
+        text(s, tx, ty + 42, msg[0] ? ACC_INK : HINT);
         if (have_art && cur >= 0) {   /* the cover */
             for (int yy = 0; yy < ART; yy++) for (int xx = 0; xx < ART; xx++) {
                 int X = rx + xx, Y = ty + yy;
@@ -744,6 +757,9 @@ void _start(int argc, char **argv) {
             }
         }
         if (r == -EAGAIN_ || r == 0) {
+#if !defined(__i386__)
+            if (jt_dark() != dark) { jt_write(1, dark ? "music: theme light\n" : "music: theme dark\n", dark ? 19 : 18); dirty = 1; }   /* Auto turned the theme */
+#endif
             if (dirty) { draw(); flags = JT_POLL_PRESENT; dirty = 0; }
             else jt_sched_yield();
             continue;

@@ -5,6 +5,7 @@ Every word this book explains, and where to find it.
 - **action**: Something Samantha asks the Pi to do, such as open an app. The Pi only does the ones it knows.
 - **app key**: The secret key that signs the apps in the store.
 - **assembly**: The language closest to what a processor really reads, one small instruction at a time.
+- **Auto**: The theme that is Light by day and Dark from 7 in the evening to 7 in the morning.
 - **booting**: Starting a computer and its operating system.
 - **bootloader**: A small program whose only job is to load the kernel and start it.
 - **cache**: A small, very fast memory that keeps recently used data close to the processor.
@@ -16,6 +17,7 @@ Every word this book explains, and where to find it.
 - **compiler**: A program that turns code people write into instructions a processor can run.
 - **core**: One of the parts of a processor that can each run a program at the same time.
 - **CPU**: The main processor, the chip that runs the instructions.
+- **Dark**: The theme with a near-black menu bar, windows and dock, and white text.
 - **DHCP**: The rules a computer uses to ask a router for an address.
 - **digital signature**: A number only the holder of a secret key can make, and anyone can check.
 - **discriminating**: Said of a check that fails when the code is wrong, and not only passes when it is right.
@@ -37,6 +39,7 @@ Every word this book explains, and where to find it.
 - **kernel**: The heart of an operating system. It runs first and looks after everything else.
 - **Launchpad**: The grid that shows every app you have.
 - **library**: A shared set of ready-made functions that many programs use.
+- **Light**: The theme the desktop starts with: white glass and near-black text.
 - **lock**: A flag only one core can hold at a time, so two cores never change the same thing at once.
 - **linker**: A program that joins compiled pieces into one file a computer can start.
 - **long mode**: The 64-bit mode of a PC processor.

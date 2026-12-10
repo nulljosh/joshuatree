@@ -83,7 +83,15 @@ int main(void) {
     disp2_copy(first, P1, W - 4, H - 3, 20, 20);                       /* clipped to 4 x 3 */
     assert(screen2[(H - 1) * (W + PAD) + W - 1] == first[(H - 1) * P1 + W - 1] && screen2[(H - 1) * (W + PAD) + W] == 0);
     disp2_copy(first, P1, -1, 0, 4, 4);                                /* a negative start is not the mirror's to fix */
+    /* 19.0.0: Settings' Second screen. Off paints it black and stops the copies; Mirror copies the whole first screen back */
+    disp2_mirror_set(0, first, P1);
+    for (unsigned y = 0; y < H; y++) for (unsigned x = 0; x < W; x++) assert(screen2[y * (W + PAD) + x] == 0);
+    disp2_copy(first, P1, 0, 0, W, H); assert(screen2[0] == 0 && screen2[(H - 1) * (W + PAD) + W - 1] == 0);
+    disp2_mirror_set(0, first, P1); assert(!disp2_mirror);
+    disp2_mirror_set(1, first, P1);
+    for (unsigned y = 0; y < H; y++) for (unsigned x = 0; x < W; x++) assert(screen2[y * (W + PAD) + x] == first[y * P1 + x]);
     disp2_fb = 0; disp2_copy(first, P1, 0, 0, 4, 4);                   /* no second screen: nothing */
+    disp2_mirror_set(0, first, P1); disp2_mirror_set(1, first, P1); assert(disp2_mirror);   /* and turning it is only the choice */
     free(first); free(screen2);
     return 0;
 }
@@ -104,6 +112,8 @@ if r != 0: sys.exit("FAIL: display2.c on the fake firmware: %r" % (r,))
 fails = []
 for name, a, b in [("without the select back to display 0", "    d2_select(0);   /* always back", "    /* d2_select(0); */   /* always back"),
                    ("without the clip", "    if (x + w > (int)disp2_w) w = (int)disp2_w - x;\n    if (y + h > (int)disp2_h) h = (int)disp2_h - y;\n", ""),
+                   ("with Off still copying", "    if (!disp2_fb || !disp2_mirror || x < 0 || y < 0) return;", "    if (!disp2_fb || x < 0 || y < 0) return;"),
+                   ("with Mirror not refilling", "    if (on) { disp2_copy(src, pitch, 0, 0, (int)disp2_w, (int)disp2_h); return; }", "    if (on) return;"),
                    ("without the pixel-order test", "\n             && (int)(mbox[19] == 1) == swap;", ";")]:
     if a not in SRC: fails.append("the mutant %s no longer applies" % name); continue
     if run(SRC.replace(a, b, 1)) == 0: fails.append("the copy %s passed" % name)
@@ -169,4 +179,4 @@ else:
 if fails: print("FAIL: " + "; ".join(fails)); sys.exit(1)
 print("PASS: display2.c on a fake firmware: one monitor or an old firmware leaves it alone; two get a mirror allocated on display 1 "
       "with display 0 selected again; a refused, wrong-sized or other-order screen gives none; the copy keeps both pitches and clips; "
-      "main.c's fb_copy mirrors whether the CPU or the V3D presents (four mutants fail)")
+      "main.c's fb_copy mirrors whether the CPU or the V3D presents; Settings' Second screen, Off, blanks it and stops the copies and Mirror fills it again (six mutants fail)")

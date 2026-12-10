@@ -107,7 +107,22 @@ APPS = [("user/stocks_pi.c", {"BG": 0x00F5F0EB, "SIDEBG": 0x00F1ECE6, "RULE": 0x
          ["INK", "MUTED", "GREEN", "RED"], ["BG", "SIDEBG", "SELBG"]),
         ("user/remindpi.c", {"BG": 0x00FAF8F6, "INK": 0x001C1C1E, "DIM": 0x0075726E, "GREY": 0x00A39C92, "SEL": 0x00F1EBE3,   # 18.16.0
                              "FIELD": 0x00FFFFFF, "RULE": 0x00E4DED4},
-         ["INK", "DIM"], ["BG", "SEL", "FIELD"])]
+         ["INK", "DIM"], ["BG", "SEL", "FIELD"]),
+        ("user/mailpi.c", {"BG": 0x00FAF8F6, "INK": 0x001C1C1E, "DIM": 0x00807468, "FADE": 0x00A39C92, "SEL": 0x00EDE6DC,   # 19.0.0
+                           "RULE": 0x00E0D8CE, "SIDE": 0x00F1EDE6},
+         ["INK", "DIM", "FADE"], ["BG", "SIDE", "SEL"]),
+        ("user/notes.c", {"BG": 0x00FAF8F6, "INK": 0x001C1C1E, "DIM": 0x0075726E, "FADE": 0x00A29A90, "SEL": 0x00EDE6DC,   # 19.1.0
+                          "SELOFF": 0x00F4F0EA, "BAND": 0x00EAE4DC, "RULE": 0x00E4DDD3, "ED_CARET": 0x0085144B, "ED_HILITE": 0x00B4D5FE},
+         ["INK", "DIM", "FADE"], ["BG", "SEL", "SELOFF", "BAND"]),
+        ("user/calendar.c", {"BG": 0x00FAF8F6, "INK": 0x001C1C1E, "DIM": 0x00A39C92, "HINT": 0x00807468, "TITLE": 0x0085144B,   # 19.2.0
+                             "SEL": 0x00EDE6DC, "RULE": 0x00DDD9D3, "PILL": 0x00ECE6DE, "EVENT": 0x00A0553F},
+         ["INK", "DIM", "HINT", "TITLE", "EVENT"], ["BG", "SEL", "PILL"]),
+        ("user/weather_pi.c", {"BG": 0x003D7FD6, "CARD": 0x00568FDD, "TEXT": 0x00FFFFFF, "MID": 0x00E6EFFB, "DIM": 0x00C3D7F3},   # 19.2.0
+         ["TEXT", "MID", "DIM"], ["BG", "CARD"]),
+        ("user/music.c", {"BG": 0x00FAF8F6, "INK": 0x001C1C1E, "HINT": 0x0075726E, "TINT": 0x00F2E4DC, "RULE": 0x00E4DED6},   # 19.3.0
+         ["INK", "HINT"], ["BG", "TINT"]),
+        ("user/books.c", {"BG": 0x00FAF8F6, "INK": 0x001C1C1E, "DIM": 0x0075726E, "FADE": 0x00A29A90, "SEL": 0x00EDE6DC},   # 19.4.0
+         ["INK", "DIM", "FADE"], ["BG", "SEL"])]
 worst_app = 99.0
 for path, light, inks, grounds in APPS:
     src = open(os.path.join(ROOT, path)).read()
@@ -120,6 +135,16 @@ for path, light, inks, grounds in APPS:
             r = wratio(pal[i][0], pal[g][0]); worst_app = min(worst_app, r)
             if r < 4.5: fails.append("%s: Dark's %s on %s is %.2f to 1" % (path, i, g, r))
     if "dark = jt_dark();" not in src or "if (jt_dark() != dark)" not in src: fails.append("%s does not ask for the theme when it draws and when it is idle" % path)
+# 19.1.0: the phone keyboard under a dark Notes is dark too: Light is the old keyboard, Dark's letters read on its keys.
+OSK = open(os.path.join(ROOT, "user", "libjt", "osk.c")).read()
+opal = {m.group(1): (int(m.group(2), 16), int(m.group(3), 16)) for m in re.finditer(r"#define (\w+)\s+\(dark \? (0x[0-9A-Fa-f]+)u : (0x[0-9A-Fa-f]+)u\)", OSK)}
+if {k: v[1] for k, v in opal.items()} != {"PANEL": 0x00E9E4DD, "TILE": 0x00FAF8F6, "INK": 0x001C1C1E}:
+    fails.append("user/libjt/osk.c: its palette is not PANEL, TILE and INK with the old Light keyboard")
+else:
+    r = wratio(opal["INK"][0], opal["TILE"][0]); worst_app = min(worst_app, r)
+    if r < 4.5: fails.append("user/libjt/osk.c: Dark's INK on TILE is %.2f to 1" % r)
+if "jt_osk_draw_dark(&win, dark)" not in open(os.path.join(ROOT, "user", "notes.c")).read():
+    fails.append("user/notes.c does not draw the keyboard in the theme (jt_osk_draw_dark)")
 JTSYS = open(os.path.join(ROOT, "user", "jtsys.h")).read(); MAIN = open(os.path.join(ROOT, "arch", "arm64", "main.c")).read()
 if "#define JT_SYS_THEME 418" not in JTSYS or "#define JT_SYS_THEME 418" not in MAIN or "else if (n == JT_SYS_THEME) r = (long)ui_theme;" not in MAIN:
     fails.append("JT_SYS_THEME is not 418 in both jtsys.h and main.c, answered with ui_theme")
@@ -131,4 +156,4 @@ for name, a, b, want in [("the lane without its + 1", "(g + 1) * al", "g * al", 
 if fails: print("FAIL: " + "; ".join(fails)); sys.exit(1)
 print("PASS: theme.h: Light is the old bar and window frame to the bit at every Glass; Dark's ink is at least %s to 1 over any wallpaper at any Glass; "
       "every title reads on its band; the index wraps; desk.c's bar, gui_paint.c's frames and the dock read the theme (two mutants fail); "
-      "Stocks' and Reminders' Light pages are the old ones and their Dark inks are at least %.2f to 1" % (out.split()[-1], worst_app))
+      "Stocks', Reminders', Mail's, Notes', Calendar's, Weather's, Music's and Books' Light pages (and the phone keyboard) are the old ones and their Dark inks are at least %.2f to 1" % (out.split()[-1], worst_app))

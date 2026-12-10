@@ -14,9 +14,13 @@
  * the other three: a write through a null pointer, a page fault at ring
  * 3, reaped by the kernel. tools/checks/ring3quotes-check.py presses it
  * on purpose.
+ *
+ * 19.0.0: the window opens hires (libjt/hires.h), so on a 1080p Pi screen at scale 2 its boxes and text are drawn at
+ * device pixels, sharp, not a 1x picture doubled. At scale 1 and on i386 it draws as before.
  */
 #include "jtsys.h"
 #include "libjt/text.h"
+#include "libjt/hires.h"   /* 19.0.0 */
 
 #define BG    0x00FAF8F6 /* GUI_BG */
 #define OPT   0x00F1EDE7
@@ -48,16 +52,7 @@ static int qs_option(int slot){
     return (cur + 3 + n * 5) % QS_COUNT == cur ? (cur + 1) % QS_COUNT : (cur + 3 + n * 5) % QS_COUNT;
 }
 
-static void rect(int x, int y, int w, int h, unsigned c) {
-    if (x < 0) { w += x; x = 0; }
-    if (y < 0) { h += y; y = 0; }
-    if (x + w > (int)win.width)  w = (int)win.width - x;
-    if (y + h > (int)win.height) h = (int)win.height - y;
-    for (int yy = 0; yy < h; yy++) {
-        unsigned *row = win.pixels + (unsigned)(y + yy) * win.width + (unsigned)x;
-        for (int xx = 0; xx < w; xx++) row[xx] = c;
-    }
-}
+static void rect(int x, int y, int w, int h, unsigned c) { jt_fill(&win, x, y, w, h, c); }   /* 19.0.0: hires.h, logical pixels, sharp at scale 2 */
 static int text(const char *s, int x, int y, unsigned fg) { /* returns the x after the last glyph */
     return jt_text_draw(&win, JT_FACE_BODY, x, y, fg, s);
 }
@@ -133,7 +128,7 @@ static void qs_draw(void) {
 __attribute__((section(".text.start"), used))
 void _start(int argc, char **argv) {
     (void)argc; (void)argv;
-    if (jt_window_open(&win) != 0 || !win.pixels) {
+    if (jt_window_open_hires(&win) != 0 || !win.pixels) {
         jt_write(2, "quotes: no window\n", 19);
         jt_exit(1);
     }

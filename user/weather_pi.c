@@ -15,11 +15,14 @@
 #include "libjt/text.h"
 #include "libjt/hires.h"
 
-#define BG     0x003D7FD6   /* 13.21.0: a blue sky, as Joshua asked ("Weather app should be blue") */
-#define CARD   0x00568FDD
-#define TEXT   0x00FFFFFF
-#define MID    0x00E6EFFB
-#define DIM    0x00C3D7F3
+/* 19.2.0: each colour is a pair, Dark's first; draw() asks the theme (jt_dark, JT_SYS_THEME) and so does the idle loop.
+   Light is the day sky as it always was; Dark is a night sky, the cards a lighter navy. The sun and the clouds stay. */
+static int dark JT_DATA;
+#define BG     (dark ? 0x000E2240u : 0x003D7FD6u)   /* 13.21.0: a blue sky, as Joshua asked ("Weather app should be blue") */
+#define CARD   (dark ? 0x001B355Cu : 0x00568FDDu)
+#define TEXT   (dark ? 0x00FFFFFFu : 0x00FFFFFFu)
+#define MID    (dark ? 0x00E6EFFBu : 0x00E6EFFBu)
+#define DIM    (dark ? 0x00B4C8E6u : 0x00C3D7F3u)
 #define SUN    0x00FFC93C
 #define CLOUD  0x00EEF3FA
 #define DAYS   5
@@ -121,6 +124,7 @@ static void say(const char *a, int v1, const char *b, int v2) {
 }
 
 static void draw(void) {
+    dark = jt_dark();
     int vw = (int)win.width, vh = (int)win.height, pad = 20, gap = 10;
     char b[48];
     rect(0, 0, vw, vh, BG);
@@ -160,7 +164,10 @@ void _start(int argc, char **argv) {
         int r = jt_window_poll(&ev, flags);
         if (r == 1 && jt_window_resized(&ev, &win)) { draw(); flags = JT_POLL_PRESENT; continue; }
         flags = 0;
-        if (r == -11 /* -EAGAIN */) { jt_sched_yield(); continue; }
+        if (r == -11 /* -EAGAIN */) {
+            if (jt_dark() != dark) { draw(); jt_write(1, dark ? "weather: theme dark\n" : "weather: theme light\n", dark ? 20 : 21); flags = JT_POLL_PRESENT; continue; }   /* Auto turned the theme */
+            jt_sched_yield(); continue;
+        }
         if (r != 1) break;
         if (ev.kind == JT_EV_CLICK && (ev.a < 0 || ev.b < 0 || ev.a >= (int)win.width || ev.b >= (int)win.height)) break;   /* the red dot */
         if (ev.kind == JT_EV_KEY && ev.a == JT_KEY_ESC) break;

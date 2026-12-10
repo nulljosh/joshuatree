@@ -91,15 +91,25 @@ static void cal_ymd_from_epoch(unsigned t, int *y, int *m, int *d){
 
 #define T (-32) /* calendar.h's gui_app_dy() inside a dock window: same offsets, same pixels */
 
-#define BG     0x00FAF8F6 /* GUI_BG */
+/* 19.2.0: each colour is a pair, Dark's first; draw() asks the theme (jt_dark, JT_SYS_THEME) and so does the idle loop.
+   Light is the old palette to the bit. The accent's fills and the white on them stay as they are in both; an event
+   day's number and dot are EVENT, the accent in Light and a lighter one that reads on Dark's page. On i386, which has no
+   JT_SYS_THEME (it answers -ENOSYS and logs it), dark is the constant 0 and Calendar stays Light, as Notes does. */
+#if defined(__i386__)
+#define dark 0
+#else
+static int dark JT_DATA;
+#endif
+#define BG     (dark ? 0x001C1C1Eu : 0x00FAF8F6u) /* GUI_BG */
 #define ACCENT 0x00A0553F
-#define INK    0x001C1C1E
-#define DIM    0x00A39C92
-#define HINT   0x00807468
-#define TITLE  0x0085144B
-#define SEL    0x00EDE6DC
-#define RULE   0x00DDD9D3
-#define PILL   0x00ECE6DE
+#define INK    (dark ? 0x00F5F5F7u : 0x001C1C1Eu)
+#define DIM    (dark ? 0x009A9A9Fu : 0x00A39C92u)
+#define HINT   (dark ? 0x00AEAEB2u : 0x00807468u)
+#define TITLE  (dark ? 0x00FF7AB0u : 0x0085144Bu)
+#define SEL    (dark ? 0x002C2C2Eu : 0x00EDE6DCu)
+#define RULE   (dark ? 0x0038383Au : 0x00DDD9D3u)
+#define PILL   (dark ? 0x00303032u : 0x00ECE6DEu)
+#define EVENT  (dark ? 0x00F0956Fu : 0x00A0553Fu)
 #define WHITE  0x00FFFFFF
 
 #define VIEW_DAY   0
@@ -356,7 +366,7 @@ static void draw_month(void){
         if (d == sel_d) rect(x0 + col * cell_w + 2, y0 + row * cell_h + 2, cell_w - 4, cell_h - 4, SEL);
         if (today) fill_circle(cx, cy, 15, ACCENT);
         text(num, cx - text_w(num) / 2, cy - 8, today ? WHITE : ((col == 0 || col == 6) ? DIM : INK));
-        if (has_event(vy, vm, d)) fill_circle(cx, cy + 14, 2, today ? WHITE : ACCENT);
+        if (has_event(vy, vm, d)) fill_circle(cx, cy + 14, 2, today ? WHITE : EVENT);
     }
 }
 
@@ -472,7 +482,7 @@ static void draw_year(void){
             int today = (vy == ty && mo == tm && d == td);
             int sel = cur && d == sel_d;
             int ev = has_event(vy, mo, d);
-            unsigned fg = today ? WHITE : ev ? ACCENT : ((c == 0 || c == 6) ? DIM : INK);
+            unsigned fg = today ? WHITE : ev ? EVENT : ((c == 0 || c == 6) ? DIM : INK);
             int half = row_h / 2;
             if (sel) rect(cx - col_w / 2 + 1, cy - half, col_w - 2, row_h, SEL);
             if (today) fill_circle(cx, cy, half > 1 ? half : 2, ACCENT);
@@ -489,6 +499,9 @@ static void draw_year(void){
 }
 
 static void draw(void){
+#if !defined(__i386__)
+    dark = jt_dark();
+#endif
     rect(0, 0, (int)win.width, (int)win.height, BG);
     if (editing) {
         char ds[CAL_DATE_LEN + 1]; cal_date_str(vy, vm, sel_d, ds);
@@ -588,7 +601,12 @@ void _start(int argc, char **argv) {
         int r = jt_window_poll(&ev, flags);
         if (r == 1 && jt_window_resized(&ev, &win)) { draw(); flags = JT_POLL_PRESENT; continue; } /* JT_EV_RESIZE: remapped, repaint at the new size */
         flags = 0;
-        if (r == -11 /* -EAGAIN */) { jt_sched_yield(); continue; }
+        if (r == -11 /* -EAGAIN */) {
+#if !defined(__i386__)
+            if (jt_dark() != dark) { draw(); jt_write(1, dark ? "calendar: theme dark\n" : "calendar: theme light\n", dark ? 21 : 22); flags = JT_POLL_PRESENT; continue; }   /* Auto turned the theme */
+#endif
+            jt_sched_yield(); continue;
+        }
         if (r != 1) break;
 
         if (ev.kind == JT_EV_CLICK) {

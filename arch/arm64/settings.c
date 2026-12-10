@@ -122,6 +122,12 @@ static void theme_apply(int t) {
 static int theme_auto(void) { int h = limits_hour(); return h >= 0 && (h >= 19 || h < 7); }   /* 1, Dark, at night */
 int settings_theme(void) { return theme_pick; }
 const char *settings_theme_name(int i) { i = ((i % THEME_PICKS) + THEME_PICKS) % THEME_PICKS; return i == THEME_AUTO ? "Auto" : jt_themes[i].name; }
+/* 19.0.0, Second screen (Display): 0 Mirror, 1 Off, saved as second=. display2.c holds it (disp2_mirror) and blanks or
+   refills the second HDMI screen when it turns. */
+extern int disp2_mirror; void disp2_set_mirror(int on);
+int settings_second(void) { return disp2_mirror ? 0 : 1; }
+const char *settings_second_name(int i) { return i == 0 ? "Mirror" : i == 1 ? "Off" : ""; }
+void settings_set_second(int i) { disp2_set_mirror(((i % 2) + 2) % 2 == 0); }
 void settings_set_theme(int i) {
     theme_pick = ((i % THEME_PICKS) + THEME_PICKS) % THEME_PICKS;
     theme_apply(theme_pick == THEME_AUTO ? theme_auto() : theme_pick);
@@ -177,7 +183,7 @@ unsigned settings_format(char *out, int vol, int wall, int dock, int mag, int gl
     return n;
 }
 void settings_save(void) {
-    char buf[80];
+    char buf[96];   /* 19.0.0: 81 bytes with second= */
     int mine = 0;
     if (home_active()) {                                      /* 6.0: the wallpaper is yours, saved in your home with no admin needed */
         char w[] = "wall=0\nlook=1\n"; w[5] = (char)('0' + wall_pick);
@@ -189,6 +195,8 @@ void settings_save(void) {
     buf[n++] = (char)('0' + accent_pick); buf[n++] = '\n';   /* 13.21.0 */
     for (const char *p = "theme="; *p; p++) buf[n++] = *p;
     buf[n++] = (char)('0' + theme_pick); buf[n++] = '\n';   /* 18.12.0; 18.13.0: 2 is Auto */
+    for (const char *p = "second="; *p; p++) buf[n++] = *p;
+    buf[n++] = (char)('0' + settings_second()); buf[n++] = '\n';   /* 19.0.0 */
     for (const char *p = "look=1\n"; *p; p++) buf[n++] = *p;   /* 15.1.2: this file's wall= is a choice, see pre_look */
     if (!sudo_may_write()) { saved_state = mine ? 2 : -2; return; }     /* 4.10.0: only an admin saves the rest; anyone else's lasts until restart */
     saved_state = sd_ready() && sd_write(SET_FILE, buf, n) == 1 ? 1 : -1;
@@ -229,6 +237,8 @@ void settings_load(void) {
     int accent0 = accent_pick;
     for (int i = 0; i + 8 < got; i++)   /* 13.21.0: accent=N, the same way */
         if ((!i || buf[i - 1] == '\n') && key_is(buf + i, 7, "accent=") && buf[i + 7] >= '0' && buf[i + 7] < '0' + SET_ACCENTS) settings_set_accent(buf[i + 7] - '0');
+    for (int i = 0; i + 8 < got; i++)   /* 19.0.0: second=N, the same way */
+        if ((!i || buf[i - 1] == '\n') && key_is(buf + i, 7, "second=") && (buf[i + 7] == '0' || buf[i + 7] == '1')) settings_set_second(buf[i + 7] - '0');
     int theme0 = ui_theme, pick0 = theme_pick;
     for (int i = 0; i + 7 < got; i++)   /* 18.12.0: theme=N, the same way */
         if ((!i || buf[i - 1] == '\n') && key_is(buf + i, 6, "theme=") && buf[i + 6] >= '0' && buf[i + 6] < '0' + THEME_PICKS) settings_set_theme(buf[i + 6] - '0');

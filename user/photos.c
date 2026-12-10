@@ -15,6 +15,7 @@
  */
 #include "jtsys.h"
 #include "libjt/text.h"
+#include "libjt/hires.h"   /* 19.0.0 */
 #include "libjt/stdlib.h"
 #include "libjt/string.h"
 
@@ -48,16 +49,7 @@ static struct pic full JT_DATA = {0, 0, 0};
 static int full_for JT_DATA = -1;
 
 /* ---- small helpers ---------------------------------------------------- */
-static void rect(int x, int y, int w, int h, unsigned c) {
-    if (x < 0) { w += x; x = 0; }
-    if (y < 0) { h += y; y = 0; }
-    if (x + w > (int)win.width)  w = (int)win.width - x;
-    if (y + h > (int)win.height) h = (int)win.height - y;
-    for (int yy = 0; yy < h; yy++) {
-        unsigned *row = win.pixels + (unsigned)(y + yy) * win.width + (unsigned)x;
-        for (int xx = 0; xx < w; xx++) row[xx] = c;
-    }
-}
+static void rect(int x, int y, int w, int h, unsigned c) { jt_fill(&win, x, y, w, h, c); }   /* 19.0.0: hires.h, logical pixels, sharp at scale 2 */
 static int text(int face, const char *s, int x, int y, unsigned fg) { return jt_text_draw(&win, face, x, y, fg, s); }
 static int put_u(char *b, int k, unsigned v) { char t[12]; int m = 0; do t[m++] = (char)('0' + v % 10); while (v /= 10); while (m) b[k++] = t[--m]; return k; }
 static int put_i(char *b, int k, int v) { if (v < 0) { b[k++] = '-'; v = -v; } return put_u(b, k, (unsigned)v); }
@@ -124,15 +116,19 @@ static unsigned sample(const struct pic *s, int rot, unsigned u, unsigned v) {  
 }
 static void draw_pic(const struct photo *p, const struct pic *s, int x0, int y0, int bw, int bh) {   /* fitted, centred */
     if (!s->px) return;
+    /* 19.0.0: the box in device pixels, so at scale 2 the open photo shows twice the detail of its decode, not a 1x copy
+       doubled. Thumbnails stay THUMB (160) on the long side: 32 of them at 320 would not fit the heap beside a full decode. */
+    int k = jt_scale(&win), DW = (int)win.width * k, DH = (int)win.height * k;
+    x0 *= k; y0 *= k; bw *= k; bh *= k;
     unsigned W = p->rot & 1 ? s->h : s->w, H = p->rot & 1 ? s->w : s->h;
     unsigned dw = (unsigned)bw, dh = W ? (unsigned)((unsigned long)H * dw / W) : 0;
     if (dh > (unsigned)bh) { dh = (unsigned)bh; dw = (unsigned)((unsigned long)W * dh / H); }
     int ox = x0 + (bw - (int)dw) / 2, oy = y0 + (bh - (int)dh) / 2;
     for (unsigned y = 0; y < dh; y++) {
-        int sy = oy + (int)y; if (sy < 0 || sy >= (int)win.height) continue;
-        unsigned *row = win.pixels + (unsigned)sy * win.width;
+        int sy = oy + (int)y; if (sy < 0 || sy >= DH) continue;
+        unsigned *row = win.pixels + (unsigned)sy * (unsigned)DW;
         for (unsigned x = 0; x < dw; x++) {
-            int sx = ox + (int)x; if (sx < 0 || sx >= (int)win.width) continue;
+            int sx = ox + (int)x; if (sx < 0 || sx >= DW) continue;
             row[sx] = edited(p, sample(s, p->rot, x * W / dw, y * H / dh));
         }
     }
@@ -272,7 +268,7 @@ static void on_click(int x, int y) {
 __attribute__((section(".text.start"), used))
 void _start(int argc, char **argv) {
     (void)argc; (void)argv;
-    if (jt_window_open(&win) != 0 || !win.pixels) { jt_write(2, "photos: no window\n", 18); jt_exit(1); }
+    if (jt_window_open_hires(&win) != 0 || !win.pixels) { jt_write(2, "photos: no window\n", 18); jt_exit(1); }
     load();
     draw();
     unsigned flags = JT_POLL_PRESENT;
