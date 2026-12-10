@@ -1,0 +1,30 @@
+name: Update live
+
+# 20.0.1: `update` on an older kernel against the real latest release on GitHub, in QEMU. Off the PR path (it talks to
+# github.com); run by hand, or by a push to an update-live branch. Two kernels: the 16.0.0 tag itself (the Pi's test card)
+# and this tree's update code built as 16.0.0.
+on:
+  workflow_dispatch:
+  push:
+    branches: [update-live]
+
+jobs:
+  live:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        src: [tag-16.0.0, tree]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Install clang, lld, qemu, mtools
+        run: |
+          for i in 1 2 3; do timeout 4m sudo apt-get update && break; done
+          sudo apt-get install -y --no-install-recommends clang lld qemu-system-arm mtools openssl
+      - name: update against GitHub
+        run: |
+          if [ "${{ matrix.src }}" = tag-16.0.0 ]; then git worktree add /tmp/src16 16.0.0; src=/tmp/src16; else src=.; fi
+          python3 tools/checks/update-live-check.py "$src" 16.0.0
