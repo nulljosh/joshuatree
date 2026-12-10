@@ -1,4 +1,5 @@
-/* The Browser window: the text browser of browser.c in the Console's rectangle, like the Clock and Brick. A toolbar (Back,
+/* 19.12.0: the bar, the tabs, the page and the lists are the theme's panel colours (theme.h), Light as they were.
+   The Browser window: the text browser of browser.c in the Console's rectangle, like the Clock and Brick. A toolbar (Back,
    Forward, Reload and the address bar), the page as text in Tree Sans with link lines in the accent colour, and one status
    line. It runs the same commands the Terminal does (browse, open N, back, forward, reload) with cmd_out pointed at a
    sink, and reads the page back through browser.c's accessors. Loading blocks, as it does at the Terminal; "loading..."
@@ -246,15 +247,15 @@ void browser_paint(int report) {
 #endif
     int off = off_begin(win_lx * s, win_ly * s, win_lw * s, win_lh * s);   /* the whole window is drawn off screen, then copied over in one pass */
     if (br_frame) { gui_draw_window_frame(win_lx, win_ly, win_lw, win_lh, "Blackcomb"); br_frame = 0; }
-    else window_rect(win_lx + 8, win_ly + 30, win_lw - 16, win_lh - 34, 0x00F5F0EB);   /* the frame's own body colour, down to 4 px off the edge so the status line's descenders clear too */
+    else window_rect(win_lx + 8, win_ly + 30, win_lw - 16, win_lh - 34, WELL);   /* the frame's own body colour, down to 4 px off the edge so the status line's descenders clear too */
     static const char *const lbl[3] = { "<", ">", "R" };
     for (int i = 0; i < 3; i++) {
         int bx = win_lx + 10 + i * 26;
-        window_rect(bx, ty, 22, 22, 0x00DDD8CE); window_rect(bx + 1, ty + 1, 20, 20, 0x00FFFFFF);
-        gui_text(lbl[i], bx + (22 - gui_text_width(lbl[i])) / 2, ty + 3, 0x001C1C1E);
+        window_rect(bx, ty, 22, 22, PANEL_RULE); window_rect(bx + 1, ty + 1, 20, 20, FIELD_BOX);
+        gui_text(lbl[i], bx + (22 - gui_text_width(lbl[i])) / 2, ty + 3, PANEL_INK);
     }
     int fx = win_lx + 92, fw = win_lw - 102;
-    window_rect(fx, ty, fw, 22, br_edit ? BR_ACCENT : 0x00DDD8CE); window_rect(fx + 1, ty + 1, fw - 2, 20, 0x00FFFFFF);
+    window_rect(fx, ty, fw, 22, br_edit ? BR_ACCENT : PANEL_RULE); window_rect(fx + 1, ty + 1, fw - 2, 20, FIELD_BOX);
     {   /* the star at the bar's right end: the accent when the open page is a bookmark, a quiet grey when not */
         static const unsigned short star[11] = { 0x020, 0x020, 0x070, 0x070, 0x7FF, 0x3FE, 0x1FC, 0x0F8, 0x1FC, 0x1DC, 0x38E };
         int sx = fx + fw - 20, sy = ty + 5; unsigned saved = browser_url()[0] && bm_find(browser_url()) >= 0;
@@ -266,7 +267,7 @@ void browser_paint(int report) {
     stars[sn] = 0;
     const char *shown = br_field ? stars : br_edit ? br_addr : browser_url();
     while (*shown && gui_text_width(shown) > fw - 36) shown++;   /* a long address shows its end */
-    gui_text(*shown || (br_edit && !br_field) ? shown : br_field ? "Type the field's text" : "Type an address and press Enter", fx + 6, ty + 3, *shown || br_edit ? 0x001C1C1E : 0x0075726E);
+    gui_text(*shown || (br_edit && !br_field) ? shown : br_field ? "Type the field's text" : "Type an address and press Enter", fx + 6, ty + 3, *shown || br_edit ? PANEL_INK : PANEL_HINT);
     if (br_edit) window_rect(fx + 7 + gui_text_width(shown), ty + 4, 1, 14, BR_ACCENT);
     {   /* 6.39.0: the tab strip, with two tabs or more: one cell each, the front one white like the well, the rest sand */
         unsigned front, nt = browser_tabs(&front);
@@ -274,15 +275,15 @@ void browser_paint(int report) {
             int sy = win_ly + BR_PAGE_Y - 2, cw = w / (int)nt;
             for (unsigned t = 1; t <= nt; t++) {
                 int cx = x + (int)(t - 1) * cw;
-                window_rect(cx, sy, cw - 2, BR_STRIP - 4, t == front ? 0x00FFFFFF : 0x00EDE6DC);
+                window_rect(cx, sy, cw - 2, BR_STRIP - 4, t == front ? FIELD_BOX : BUTTON);
                 char nm[48]; br_set(nm, browser_tab_label(t - 1), sizeof nm);
                 for (unsigned c = br_slen(nm); c && gui_text_width(nm) > cw - 16; ) nm[--c] = 0;
-                gui_text(nm, cx + (cw - 2 - gui_text_width(nm)) / 2, sy + 1, t == front ? 0x001C1C1E : 0x0075726E);
+                gui_text(nm, cx + (cw - 2 - gui_text_width(nm)) / 2, sy + 1, t == front ? PANEL_INK : PANEL_HINT);
                 if (report) { con_quiet = 1; uart_puts(t == front ? "browser: shows tab front " : "browser: shows tab "); uart_dec(t); uart_puts(" at "); uart_dec((unsigned)(cx + cw / 2)); uart_putc(','); uart_dec((unsigned)(sy + 10)); uart_putc(' '); uart_puts(nm); uart_putc('\n'); }
             }
         }
     }
-    window_rect(x - 1, y - 1, w + 2, h + 2, 0x00DDD8CE); window_rect(x, y, w, h, 0x00faf8f4);
+    window_rect(x - 1, y - 1, w + 2, h + 2, PANEL_RULE); window_rect(x, y, w, h, PANEL);
     unsigned len; const char *t = browser_text(&len);
     int rows = br_rows();
     int hq_show = br_edit && !br_field && hq_n;   /* 6.38.0: the matches cover the page while you type */
@@ -291,7 +292,7 @@ void browser_paint(int report) {
         char buf[128]; for (unsigned k = 0; k < n; k++) buf[k] = t[br_off[vi] + k]; buf[n] = 0;
         unsigned num = br_mark(buf, n, 0, &e);
         int ly = y + 4 + r * BR_ROW;
-        for (unsigned f = 0, fe, k; br_sel && (k = br_mark(buf, n, f, &fe)); f = fe) if (k == br_sel) { window_rect(x + 2, ly - 2, w - 4, BR_ROW, 0x00F3E2D8); break; }
+        for (unsigned f = 0, fe, k; br_sel && (k = br_mark(buf, n, f, &fe)); f = fe) if (k == br_sel) { window_rect(x + 2, ly - 2, w - 4, BR_ROW, PICK); break; }
         unsigned kind = br_sty[vi] & 7; int bold = (br_sty[vi] & BR_ST_BOLD) != 0;
         if (kind == 3) continue;   /* the lower half of a big heading */
         if (kind == 4) {   /* one slice of an image, each logical pixel an s x s square */
@@ -307,7 +308,7 @@ void browser_paint(int report) {
             continue;
         }
         {   /* runs of one face: marks switch bold, the heading's own face and size cover the whole line */
-            unsigned fg = fb_color(num ? BR_ACCENT : 0x001C1C1E);
+            unsigned fg = fb_color(num ? BR_ACCENT : PANEL_INK);
             int px = (x + 6) * s, base = kind == 1 ? (ly + 24) * s : ly * s + 25 * s / 2;   /* gui_text's baseline; a big heading's sits 24 down its two rows */
             char run[128]; unsigned rn = 0;
             if ((br_sty[vi] & (BR_ST_CENTER | BR_ST_RIGHT)) && text_ok) {   /* 6.35.0: measure the runs first, then start half the room in (6.44.0: all of it, flush right) */
@@ -337,33 +338,33 @@ void browser_paint(int report) {
         if (report && num) { con_quiet = 1; uart_puts("browser: shows link "); uart_dec(num); uart_puts(" at "); uart_dec((unsigned)(x + 16) * (unsigned)s); uart_putc(','); uart_dec((unsigned)(ly + 8) * (unsigned)s); uart_putc('\n'); }
     }
     if (hq_show) {   /* 6.38.0: "History", then each match as a start-page row */
-        gui_text("History", x + 8, y + 6, 0x0075726E);
+        gui_text("History", x + 8, y + 6, PANEL_HINT);
         for (unsigned k = 1; k <= hq_n && BM_Y0 + (int)k * BM_ROW <= h; k++) {
             int ly = y + BM_Y0 + (int)(k - 1) * BM_ROW;
-            if (hq_sel == k) window_rect(x + 2, ly - 2, w - 4, BM_ROW, 0x00F3E2D8);
+            if (hq_sel == k) window_rect(x + 2, ly - 2, w - 4, BM_ROW, PICK);
             char nm[64]; br_set(nm, hq_title[k - 1][0] ? hq_title[k - 1] : hq_url[k - 1], sizeof nm);
             for (unsigned c = br_slen(nm); c && gui_text_width(nm) > w - 24; ) nm[--c] = 0;
-            gui_text(nm, x + 8, ly, 0x001C1C1E);
+            gui_text(nm, x + 8, ly, PANEL_INK);
         }
     } else if (!len && browser_url()[0]) {   /* 6.8.0: a page came back with no words: its text is built by script, which Blackcomb does not run */
         const char *l1 = "This page is built by JavaScript,", *l2 = "which Blackcomb does not run yet.";
         int top = y + (h - 40) / 2;
-        gui_text(l1, x + (w - gui_text_width(l1)) / 2, top, 0x0075726E);
-        gui_text(l2, x + (w - gui_text_width(l2)) / 2, top + 20, 0x0075726E);
+        gui_text(l1, x + (w - gui_text_width(l1)) / 2, top, PANEL_HINT);
+        gui_text(l2, x + (w - gui_text_width(l2)) / 2, top + 20, PANEL_HINT);
     } else if (!len) {   /* an empty well: the start page or the mascot */
         const char *none = "Nothing to show yet";
         int top = y + (h - 96 - 28) / 2;
         unsigned items = st_count();
         if (items) {   /* the start page: saved and recent pages stand in for the mascot */
-            if (bm_n) gui_text("Favorites", x + 8, y + 6, 0x0075726E);
-            if (tp_n && items > bm_n) gui_text("Top Sites", x + 8, y + st_y(bm_n + 1) - 24, 0x0075726E);
-            if (items > bm_n + tp_n) gui_text("Recent", x + 8, y + st_y(bm_n + tp_n + 1) - 24, 0x0075726E);
+            if (bm_n) gui_text("Favorites", x + 8, y + 6, PANEL_HINT);
+            if (tp_n && items > bm_n) gui_text("Top Sites", x + 8, y + st_y(bm_n + 1) - 24, PANEL_HINT);
+            if (items > bm_n + tp_n) gui_text("Recent", x + 8, y + st_y(bm_n + tp_n + 1) - 24, PANEL_HINT);
             for (unsigned k = 1; k <= items; k++) {
                 int ly = y + st_y(k);
-                if (bm_sel == k) window_rect(x + 2, ly - 2, w - 4, BM_ROW, 0x00F3E2D8);
+                if (bm_sel == k) window_rect(x + 2, ly - 2, w - 4, BM_ROW, PICK);
                 char nm[64]; br_set(nm, st_title(k)[0] ? st_title(k) : st_url(k), sizeof nm);
                 for (unsigned c = br_slen(nm); c && gui_text_width(nm) > w - 24; ) nm[--c] = 0;
-                gui_text(nm, x + 8, ly, 0x001C1C1E);
+                gui_text(nm, x + 8, ly, PANEL_INK);
                 if (report) {
                     unsigned at, sec = st_sec(k, &at);
                     con_quiet = 1; uart_puts(sec == 0 ? "browser: shows bookmark " : sec == 1 ? "browser: shows top " : "browser: shows recent ");
@@ -372,7 +373,7 @@ void browser_paint(int report) {
             }
         } else {
             br_mascot_draw(x + w / 2, top);
-            gui_text(none, x + (w - gui_text_width(none)) / 2, top + 96 + 10, 0x0075726E);
+            gui_text(none, x + (w - gui_text_width(none)) / 2, top + 96 + 10, PANEL_HINT);
         }
     }
     char st[BR_ADDR_MAX + 48]; unsigned o = 0;
@@ -389,8 +390,8 @@ void browser_paint(int report) {
     right[rn] = 0;
     int rw = gui_text_width(right);
     while (o && gui_text_width(st) > w - rw - 24) st[--o] = 0;
-    gui_text(st, x + 2, win_ly + win_lh - 22, 0x0075726E);
-    gui_text(right, x + w - rw - 2, win_ly + win_lh - 22, 0x0075726E);
+    gui_text(st, x + 2, win_ly + win_lh - 22, PANEL_HINT);
+    gui_text(right, x + w - rw - 2, win_ly + win_lh - 22, PANEL_HINT);
 #ifdef BR_TRACE   /* arm64-browser-flicker-check.py: until the copy, the real screen must hold exactly what it held before the paint */
     unsigned long h1 = off_screen_hash(win_lx * s, win_ly * s, win_lw * s, win_lh * s);
     con_quiet = 1; uart_puts(off ? "browser: paint offscreen, screen changed before the copy: " : "browser: paint direct, screen changed before the copy: ");
