@@ -6,7 +6,8 @@
    main.c's fb_copy copies every rectangle it presents into this second scanout as well (disp2_copy).
    `screens` in the Terminal says how many the firmware found and whether the second is mirrored. One monitor, an older
    firmware that does not know the tags, or a refused allocation: nothing changes. QEMU's raspi4b reports one display.
-   The V3D's present (`gpu present on`) does not reach the second screen yet; the CPU's does.
+   With `gpu present on` the V3D paints the first screen and the CPU still copies into this one (18.11.2; before, the
+   mirror froze while the V3D presented).
    Check: tools/checks/arm64-display2-check.py, a host harness with a fake firmware of one and of two displays. */
 #ifndef DISP2_HOST_TEST
 #include "kmain.h"

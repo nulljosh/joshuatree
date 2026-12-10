@@ -1626,8 +1626,12 @@ unsigned *fb_scan;
 int fb_defer, fb_mute, fb_tag, fd_x0, fd_y0, fd_x1, fd_y1;   /* fb_tag: the batch moved a window (FB_TRACE prints it) */
 int off_on;   /* off_begin's buffer is the target: a flush waits for off_end, as fb points into that buffer */
 int gpu_present(unsigned *scan, unsigned *back, unsigned pitch, int x, int y, int w, int h);   /* gpu.c, 13.29.0 */
+extern unsigned *disp2_fb; void disp2_copy(const unsigned *src, unsigned pitch, int x, int y, int w, int h);   /* display2.c, 18.1.0 */
 static void fb_copy(int x, int y, int w, int h) {   /* clipped already */
-    if (fb_scan && gpu_present(fb_scan, fb, fb_pitch, x, y, w, h)) return;   /* 13.29.0: `gpu present on`; 0 means the CPU copies, as before */
+    if (fb_scan && gpu_present(fb_scan, fb, fb_pitch, x, y, w, h)) {   /* 13.29.0: `gpu present on`; 0 means the CPU copies, as before */
+        if (disp2_fb) disp2_copy(fb, fb_pitch, x, y, w, h);   /* 18.11.2: the V3D paints the first screen only; the CPU mirrors */
+        return;
+    }
     for (int j = y; j < y + h; j++) {
         unsigned o = (unsigned)j * fb_pitch + (unsigned)x;
         if (fb_scan) {
@@ -1639,8 +1643,7 @@ static void fb_copy(int x, int y, int w, int h) {   /* clipped already */
         for (a &= ~63UL; a < e; a += 64) __asm__ volatile ("dc civac, %0" :: "r"(a) : "memory");
     }
     __asm__ volatile ("dsb sy" ::: "memory");
-    { extern unsigned *disp2_fb; void disp2_copy(const unsigned *src, unsigned pitch, int x, int y, int w, int h);
-      if (disp2_fb) disp2_copy(fb, fb_pitch, x, y, w, h); }   /* 18.1.0: the second HDMI screen, a mirror (display2.c) */
+    if (disp2_fb) disp2_copy(fb, fb_pitch, x, y, w, h);   /* 18.1.0: the second HDMI screen, a mirror (display2.c) */
 }
 void fb_copy_now(int x, int y, int w, int h) { fb_copy(x, y, w, h); }   /* 13.28.0: gpu bench times the CPU's present */
 int saver_hold;   /* 13.9.0: screen_idle.h's dim or saver owns the scanout; drawing goes on in fb and shows when it ends */
