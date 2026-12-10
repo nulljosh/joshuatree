@@ -107,9 +107,12 @@ const char *settings_accent_name(int i) { return i >= 0 && i < SET_ACCENTS ? acc
 void settings_set_accent(int i) { accent_pick = ((i % SET_ACCENTS) + SET_ACCENTS) % SET_ACCENTS; ui_accent = accents[accent_pick].rgb; }
 /* 18.12.0, Theme (Display): the desktop's look, arch/arm64/theme.h. Saved as theme=. The menu bar reads ui_theme, the theme
    showing now. 18.13.0: a third choice, Auto, is Dark from 19:00 to 07:00 and Light by day, as Poster turns (wall.c); before
-   the network gives the time it is Light. desk.c asks settings_theme_tick once a minute. */
-#define THEME_PICKS 3
+   the network gives the time it is Light. desk.c asks settings_theme_tick once a minute. 19.13.0: the named themes come
+   after Auto (Midnight, Graphite, Contrast), so a saved theme=0..2 means what it always did; pick 3 on is
+   jt_themes[pick - 1]. */
+#define THEME_PICKS (THEMES + 1)
 #define THEME_AUTO 2
+static int pick_theme(int p) { return p < THEME_AUTO ? p : p - 1; }   /* a pick other than Auto, as a jt_themes index */
 int limits_hour(void);   /* desk.c: the local hour, -1 while it is unknown */
 int ui_theme = THEME_DEFAULT;
 static int theme_pick = THEME_DEFAULT;
@@ -121,7 +124,8 @@ static void theme_apply(int t) {
 }
 static int theme_auto(void) { int h = limits_hour(); return h >= 0 && (h >= 19 || h < 7); }   /* 1, Dark, at night */
 int settings_theme(void) { return theme_pick; }
-const char *settings_theme_name(int i) { i = ((i % THEME_PICKS) + THEME_PICKS) % THEME_PICKS; return i == THEME_AUTO ? "Auto" : jt_themes[i].name; }
+const char *settings_theme_name(int i) { i = ((i % THEME_PICKS) + THEME_PICKS) % THEME_PICKS; return i == THEME_AUTO ? "Auto" : jt_themes[pick_theme(i)].name; }
+int settings_dark(void) { return jt_themes[theme_clamp(ui_theme)].dark; }   /* 19.13.0: JT_SYS_THEME, which palette apps paint */
 /* 19.0.0, Second screen (Display): 0 Mirror, 1 Off, saved as second=. display2.c holds it (disp2_mirror) and blanks or
    refills the second HDMI screen when it turns. */
 extern int disp2_mirror; void disp2_set_mirror(int on);
@@ -130,7 +134,7 @@ const char *settings_second_name(int i) { return i == 0 ? "Mirror" : i == 1 ? "O
 void settings_set_second(int i) { disp2_set_mirror(((i % 2) + 2) % 2 == 0); }
 void settings_set_theme(int i) {
     theme_pick = ((i % THEME_PICKS) + THEME_PICKS) % THEME_PICKS;
-    theme_apply(theme_pick == THEME_AUTO ? theme_auto() : theme_pick);
+    theme_apply(theme_pick == THEME_AUTO ? theme_auto() : pick_theme(theme_pick));
 }
 int settings_theme_tick(void) {   /* desk.c, once a minute: 1 when Auto has just turned (then repaint) */
     if (theme_pick != THEME_AUTO || theme_auto() == ui_theme) return 0;
