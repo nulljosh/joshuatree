@@ -30,7 +30,9 @@
 
 <img src="docs/architecture.svg" width="560" alt="Joshua Tree at a glance: where it runs, the layers, and Samantha">
 
-[Guide](docs/GUIDE.md) · [Architecture](docs/ARCHITECTURE.md) · [Roadmap](docs/ROADMAP.md) · [Testing](docs/TESTING.md)
+<img src="docs/timeline.svg" width="420" alt="Joshua Tree's major versions, from first boot on August 31 to 18 on December 9, then 19 and 20">
+
+[Guide](docs/GUIDE.md) · [Architecture](docs/ARCHITECTURE.md) · [Roadmap](docs/ROADMAP.md) · [Testing](docs/TESTING.md) · [Money](docs/MONEY.md)
 
 ## License
 
