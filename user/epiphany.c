@@ -45,6 +45,12 @@
  * pulse with magnitude, place, distance and age. Fetched as the app opens and
  * on r; "epiphany: quakes 2 near Vancouver" on serial, or the fetch's error.
  *
+ * 18.7.0: the map's weather warnings layer (server/api/weather-alerts.js)
+ * through worker.js's /api/wxalerts: Environment Canada's warnings where the
+ * machine is in Canada, the US Weather Service's in the US, worst first,
+ * three at most, under the earthquakes with a red, orange or yellow mark.
+ * "epiphany: warnings 1 near Vancouver" on serial, or the fetch's error.
+ *
  * Type: the antialiased libjt face. Every state change writes
  * one serial line, which the checks read, and the command bar keeps the
  * "epicmd=" markers tools/checks/epiphany-cmdbar-check.py asserts on.
@@ -62,6 +68,8 @@
 #define SELBG  0x00E2D9CC
 #define ACCENT 0x000A84FF
 #define TOP    8
+#define ORANGE 0x00E8710A /* 18.7.0: the warning marks, as Environment Canada colours them */
+#define YELLOW 0x00F2C200
 
 typedef struct { const char *sym, *name; int price, bp; } row_t; /* price x100, change in basis points */
 
@@ -122,6 +130,10 @@ static int nalerts JT_DATA;
 static struct { int mag10, km, mins; char place[48]; } qk[QK_MAX] JT_DATA;
 static int qk_n JT_DATA, qk_live JT_DATA;
 static char qk_near[24] JT_DATA;
+#define WX_MAX 3   /* 18.7.0: /api/wxalerts sends three at most */
+static struct { int rank; char text[64]; } wx[WX_MAX] JT_DATA;
+static int wx_n JT_DATA, wx_live JT_DATA, wx_none JT_DATA;
+static char wx_near[24] JT_DATA;
 static int cmd_len JT_DATA, cmd_focus JT_DATA, cmd_view JT_DATA, cmd_idx JT_DATA;
 
 static void rect(int x, int y, int w, int h, unsigned c) {
@@ -312,6 +324,30 @@ static void fetch_quakes(void) {
     }
     qk_live = 1;
     char l[64]; int k = cat(l, 0, "epiphany: quakes "); k += itoa10(qk_n, l + k); k = cat(l, k, " near "); k = cat(l, k, qk_near[0] ? qk_near : "you");
+    l[k++] = '\n'; jt_write(1, l, (unsigned)k);
+}
+
+/* 18.7.0: /api/wxalerts (worker.js, handleWxAlerts): "have 1", "near CITY", "src ec|nws|none", then
+   "w RANK TEXT" (3 red, 2 orange, 1 yellow). Anything but "have 1" keeps what is on screen. */
+static void fetch_wx(void) {
+    int n = jt_http_get("/api/wxalerts", body, sizeof(body) - 1);
+    say("epiphany: warnings fetch ", n);
+    if (n <= 0 || n >= (int)sizeof(body) - 1) return;
+    body[n] = 0;
+    if (!key_is(body, "have") || body[5] != '1') return;
+    wx_n = 0; wx_near[0] = 0; wx_none = 0;
+    for (const char *p = body; *p;) {
+        if (key_is(p, "near")) copy_line(p + 4, wx_near, (int)sizeof wx_near);
+        else if (key_is(p, "src")) wx_none = p[4] == 'n' && p[5] == 'o';
+        else if (key_is(p, "w") && wx_n < WX_MAX) {
+            const char *s = num(p + 1, &wx[wx_n].rank);
+            if (wx[wx_n].rank >= 1 && wx[wx_n].rank <= 3 && copy_line(s, wx[wx_n].text, (int)sizeof wx[wx_n].text)) wx_n++;
+        }
+        while (*p && *p != '\n') p++;
+        if (*p) p++;
+    }
+    wx_live = 1;
+    char l[64]; int k = cat(l, 0, "epiphany: warnings "); k += itoa10(wx_n, l + k); k = cat(l, k, " near "); k = cat(l, k, wx_near[0] ? wx_near : "you");
     l[k++] = '\n'; jt_write(1, l, (unsigned)k);
 }
 
@@ -526,21 +562,23 @@ static void draw_autopilot(int x, int y, int w, int h) {
     text(w < 560 ? "Rule, 1976 on" : "The rule since 1976", x + n2, by, MUTED); text("14.4% a year", x + n2, by + 20, INK);
     text(w < 560 ? "S&P, 1976 on" : "Holding the S&P", x + n3, by, MUTED); text("12.1% a year", x + n3, by + 20, INK);
 }
-static void draw_situation(int x, int y) {
+static void draw_situation(int x, int y, int bot) {   /* bot: the command bar's rule; nothing is drawn past it */
     static const struct { const char *n, *v; int bp; } r[] = {
         {"VIX", "16.42", -310}, {"US 10Y", "4.18%", 120}, {"DXY", "103.9", 20}, {"Fed funds", "4.50%", 0}, {"S&P 500", "5,812", 45},
     };
+    enum { SR = 20 };   /* 18.7.0: rows 20 apart, so both lists and the brief clear the bar in an 804x345 window */
     text("Macro pulse", x, y, MUTED);
     for (int i = 0; i < 5; i++) {
-        int ry = y + 24 + i * 22;
+        int ry = y + 24 + i * SR;
         text(r[i].n, x, ry, INK); right(r[i].v, x + 260, ry, INK);
         if (r[i].bp) { char b[32]; pct(r[i].bp, b); right(b, x + 380, ry, col(r[i].bp)); }
     }
-    int by = y + 24 + 5 * 22 + 16;
+    int by = y + 24 + 5 * SR + 14;
     text("Daily brief", x, by, MUTED);
-    text_fit("Risk appetite firm: fear and greed sits in Greed, volatility is soft.", x, by + 24, (int)win.width - x - 20, INK);
-    text_fit("Rates steady, dollar flat. Mega-cap tech leads, autos and retail lag.", x, by + 46, (int)win.width - x - 20, INK);
-    text_fit("Macro pulse and brief are sample data. The People graph is not ported yet.", x, by + 78, (int)win.width - x - 20, MUTED);
+    int bw = (int)win.width - x - 20; if (bw > 400) bw = 400;   /* 18.7.0: the warnings sit beside the brief */
+    text_fit("Risk appetite firm: fear and greed in Greed, volatility soft.", x, by + 24, bw, INK);
+    text_fit("Rates steady, dollar flat. Mega-cap tech leads, retail lags.", x, by + 24 + SR, bw, INK);
+    if (by + 68 + 16 <= bot) text_fit("Pulse and brief are samples. The People graph is to come.", x, by + 68, bw, MUTED);
     /* 18.6.0: the map as a list, beside the macro pulse: the past day's earthquakes near here */
     int qx = x + 420, qw = 320;
     if ((int)win.width - 20 < qx + qw) return;
@@ -549,13 +587,26 @@ static void draw_situation(int x, int y) {
     if (!qk_live) text_fit("Offline: the list needs the network", qx, y + 24, qw, MUTED);
     else if (!qk_n) text_fit("None of M2.5 or more within 500 km", qx, y + 24, qw, INK);
     for (int i = 0; i < qk_n; i++) {
-        int ry = y + 24 + i * 22, m = qk[i].mag10 > 99 ? 99 : qk[i].mag10;
+        int ry = y + 24 + i * SR, m = qk[i].mag10 > 99 ? 99 : qk[i].mag10;
         char mg[8] = { 'M', (char)('0' + m / 10), '.', (char)('0' + m % 10), 0 };
         text(mg, qx, ry, m >= 45 ? RED : INK);
         char d[32]; int k = itoa10(qk[i].km, d); k = cat(d, k, " km  ");
         k += itoa10(qk[i].mins < 60 ? qk[i].mins : qk[i].mins / 60, d + k); cat(d, k, qk[i].mins < 60 ? "m" : "h");
         right(d, qx + qw, ry, MUTED);
         text_fit(qk[i].place, qx + 46, ry, qw - 56 - jt_text_width(JT_FACE_BODY, d), INK);
+    }
+    /* 18.7.0: weather warnings, level with the brief: a mark in the warning's own colour, then what and where */
+    int wy = by;
+    p = cat(h, 0, "Weather warnings near "); cat(h, p, wx_near[0] ? wx_near : "you");
+    text_fit(h, qx, wy, qw, MUTED);
+    if (!wx_live) text_fit("Offline: the list needs the network", qx, wy + 24, qw, MUTED);
+    else if (wx_none) text_fit("Warnings cover Canada and the US for now", qx, wy + 24, qw, INK);
+    else if (!wx_n) text_fit("None in effect", qx, wy + 24, qw, INK);
+    for (int i = 0; i < wx_n; i++) {
+        int ry = wy + 24 + i * SR;
+        if (ry + 16 > bot) break;
+        rect(qx, ry + 3, 10, 10, wx[i].rank == 3 ? RED : wx[i].rank == 2 ? ORANGE : YELLOW);
+        text_fit(wx[i].text, qx + 18, ry, qw - 18, INK);
     }
 }
 static void draw(void) {
@@ -575,7 +626,7 @@ static void draw(void) {
     else if (tab == 0) draw_markets(x, y, w);
     else if (tab == 1) draw_portfolio(x, y, w);
     else if (tab == 2) draw_autopilot(x, y, w, bar_y - y);
-    else draw_situation(x, y);
+    else draw_situation(x, y, bar_y - 4);
     rect(20, bar_y, WW - 40, 1, RULE);
     if (cmd_err[0]) text(cmd_err, 20, bar_y + 8, RED);
     else if (cmd_focus) { char s[CMD_MAX + 4]; int p = cat(s, 0, "/ "); p = cat(s, p, cmd_buf); cat(s, p, "_"); text(s, 20, bar_y + 8, ACCENT); }
@@ -622,7 +673,7 @@ static int handle(const struct jt_event *ev) {
     else if (k == JT_KEY_DOWN && sel < lim - 1) sel++;
     else if (tab == 1 && (k == '+' || k == '=') && hold[sel].shares < 9999) hold[sel].shares++;
     else if (tab == 1 && k == '-' && hold[sel].shares > 0) hold[sel].shares--;
-    else if (k == 'r' || k == 'R') { fetch_quotes(); say("epiphany: live ", live); fetch_trend(); fetch_quakes(); ap_logged = 0; }
+    else if (k == 'r' || k == 'R') { fetch_quotes(); say("epiphany: live ", live); fetch_trend(); fetch_quakes(); fetch_wx(); ap_logged = 0; }
     return 1;
 }
 
@@ -648,6 +699,7 @@ void _start(int argc, char **argv) {
     say(live ? "epiphany: live " : "epiphany: offline ", live);
     fetch_trend();
     fetch_quakes();   /* 18.6.0: the Situation list */
+    fetch_wx();       /* 18.7.0: and its weather warnings */
     draw();
     if (pending && !handle(&ev)) goto done;
 

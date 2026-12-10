@@ -6,7 +6,7 @@
       "repo": "nulljosh/epiphany",
       "synced": "ead82841b576ca4dbe207d665c58cadfaa526937",
       "date": "2026-10-18",
-      "note": "16.3.0 ported Autopilot (WHITEPAPER.md's one rule); 18.4.0 its price and move alerts (Shared/AlertWatcher.swift, 71.0.0); 18.6.0 its Situation map's earthquakes layer as a list (server/api/earthquakes.js: USGS M2.5 and up, past day, 500 km). The map's other layers and the synced brokerage are still to come, so synced stays put"
+      "note": "16.3.0 ported Autopilot (WHITEPAPER.md's one rule); 18.4.0 its price and move alerts (Shared/AlertWatcher.swift, 71.0.0); 18.6.0 its Situation map's earthquakes layer as a list (server/api/earthquakes.js: USGS M2.5 and up, past day, 500 km); 18.7.0 its weather warnings (server/api/weather-alerts.js: Environment Canada's GeoMet, the US Weather Service). The map's wildfires and the synced brokerage are still to come, so synced stays put"
     },
     "keyrate": {
       "file": "user/keyrate.c",

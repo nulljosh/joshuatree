@@ -133,6 +133,8 @@ try:
     # 18.6.0: the Situation list's /api/quakes, offline too (ring3quakes-live-check.py feeds it the Worker's real reply)
     if not wait_serial("epiphany: quakes fetch -19", 5):
         fails.append('the Situation fetch of /api/quakes did not come back -ENODEV ("epiphany: quakes fetch -19")')
+    if not wait_serial("epiphany: warnings fetch -19", 5):   # 18.7.0: and its weather warnings
+        fails.append('the Situation fetch of /api/wxalerts did not come back -ENODEV ("epiphany: warnings fetch -19")')
     keys("3"); time.sleep(0.3)
     if active_tab() != 2: fails.append(f"the 3 key did not select Autopilot (got {active_tab()})")
     if not wait_serial("epiphany: autopilot hold SSO sample", 5):
