@@ -23,7 +23,7 @@
 
 - **Three ports:** i386, ARM64 for the Pi 4, and x86-64 on UEFI.
 - **A desktop:** windows, a dock, Spotlight, Mission Control and Launchpad, in its own typeface.
-- **On the Pi:** the GPU draws the desktop, with Wi-Fi, Bluetooth keyboards and updates over the air.
+- **On the Pi:** the GPU draws the desktop and apps run on all four cores, with Wi-Fi, Bluetooth keyboards, USB sticks, a dark theme and updates over the air. No Mac needed.
 - **Checked:** every feature has a permanent test, and every merge runs the full suite.
 
 ## Docs
