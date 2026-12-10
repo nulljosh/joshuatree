@@ -15,6 +15,7 @@ Docs: `docs/GUIDE.md` (use, Pi, hardware), `docs/ARCHITECTURE.md` (design, sysca
 - Every shipped feature gets a permanent test that fails if the fix is reverted: a command in `kernel/kernel.c` (like `heaptest`) or a `tools/checks/` script.
 - After any rename, move or delete, run `bash tools/checks/check-refs.sh`. `make hooks` installs the pre-push hook once per clone.
 - Never open a QEMU window or a browser to verify. A real screenshot needs the Mac display: `-display cocoa`, frontmost, then `screencapture`.
+- `make -C arch/arm64 run-desktop` opens the desktop in a window for Joshua to use; checks run it with `DESKTOP_DISPLAY=none`. A Mac with no Homebrew gets QEMU from `tools/mac-qemu.sh` (into `~/.local`).
 - The monitor's `sendkey ret` is unreliable; letters work. To see a command's output, call it from `kmain` before `clear()`, dump VGA memory, then revert.
 - A QEMU run with `-d` and `-D <file>` gets `timeout` in front (`timeout 60 qemu-system-i386 ... -d int -D /tmp/x.log`). Delete the log after.
 ## Docs

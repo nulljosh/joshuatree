@@ -694,6 +694,7 @@ void gui_close_glyph(int cx, int cy, unsigned int on){
 /* 18.13.0: the frame's title band and rim, its title ink and the hairline under the band. Every port starts on these, the
    frame as it always was; the Pi's Settings, Display, Theme replaces them (arch/arm64/theme.h, settings.c). */
 unsigned int gui_band = 0x00F5F0EB, gui_band_ink = 0x001C1C1E, gui_band_rule = 0x00D9D3CB;
+unsigned int gui_well = 0x00F5F0EB;   /* 20.0.3: the content well, cream; the Pi's Settings sets the theme's (theme.h's well) */
 void gui_draw_traffic(int x, int y, int st){
     unsigned int red = st == GUI_TL_BACK ? 0x00D9D3CB : 0x00FF5F57, yel = st == GUI_TL_BACK ? 0x00D9D3CB : 0x00FFD64A;
     window_rect(x + 14, y + 6, 64, 21, gui_band);
@@ -711,7 +712,7 @@ void gui_draw_traffic(int x, int y, int st){
 /* One app window's frame: rounded body, content well, traffic lights, title. */
 void gui_draw_window_frame_st(int x, int y, int w, int h, const char *name, int st){
     gui_rounded_rect_on_wallpaper(x, y, w, h, gui_band, 18);
-    window_rect(x + 8, y + 30, w - 16, h - 38, 0x00F5F0EB);   /* the content well: the app's own, cream in every theme */
+    window_rect(x + 8, y + 30, w - 16, h - 38, gui_well);   /* the content well, under the app's own; 20.0.3: the theme's, so the two rows above an app's content (it starts at 32) are not a light line in Dark */
     gui_hairline_h(x + 8, y + 29, w - 16, gui_band_rule); /* 2.0: one physical pixel rule under the title band */
     gui_draw_traffic(x, y, st);
     gui_text(name, x + (w - gui_text_width(name)) / 2, y + 8, gui_band_ink); /* 2.0: centered, full ink */

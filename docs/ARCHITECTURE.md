@@ -272,6 +272,7 @@ Each layer only leans on the ones above it on this page, so it reads top to bott
 | `tools/gen/ci-balance.py` | Rebalances the CI shards. |
 | `tools/checks/ci-tooling-check.py` | Host fixtures prove the balancer calls a check ARM by what it runs (the ARM QEMU or an arch/arm64 build), packs those across the. |
 | `tools/ci-local.sh`, `tools/hooks/pre-push` | Run the fixed-path guard before builds; local CI then runs the release suite with two workers. |
+| `tools/mac-qemu.sh` | QEMU, ld.lld and mtools on a Mac with no Homebrew and no admin password (20.0.3): conda-forge's libraries and lld through micromamba in `~/.local/jt-env`, QEMU 10.2 built from source into `~/.local/qemu`, links in `~/.local/bin`. Then `make -C arch/arm64 run-desktop` opens the desktop in a window (`arm64-run-desktop-check.py`). |
 | `tools/ci-lock.sh` | One suite at a time on this Mac. |
 | `tools/checks/scratch.py` | Gives each QEMU check its own temp directory, removed at exit. `JT_KEEP_TMP=1` keeps it for debugging. |
 | `tools/checks/turing_stub.py` | 15.8.1: a local stand-in for Turing over HTTPS (a throwaway CA, a certificate for 10.0.2.2, the check's own handler), so a check needs no internet. |
@@ -633,6 +634,7 @@ None of this is kernel code. It builds and runs on the Mac.
 | `tools/film/shoot.py`, `tools/film/clips/` | Films the scenes on the Pi's desktop at 1920x1080 (needs QEMU), on the boot `tools/gen/book-shots.py` uses: typing and the pointer one frame a step, games as they run. |
 | `tools/film/build.py`, `tools/film/art/` | Cuts the landing film on the beat: the camera moves, the warm film look and the titles; writes the poster and stamps `landing/film-major.txt`. The museum pictures are from the Cleveland Museum of Art (Open Access, CC0), named by artwork id. |
 | `tools/film/score.py`, `tools/film/music.m4a` | The film's music: Satie's first Gymnopedie (public domain), played from the Salamander Grand Piano samples (Alexander Holm, CC BY 3.0). |
+| `tools/film/qa-themes.py` | 20's themes QA in QEMU at 1920x1080 on the book's desktop (20.0.3): Notes, Reminders and Calendar open, Settings steps the Theme row through all six, steered by its UART lines, a still per theme and one video. Each passes when its window band and dock tray cover real area and the last theme's band is gone. Pushed with `[qa]`, landing-shots.yml runs it and keeps the artifact. |
 | `landing/joshua-tree-ad-poster.jpg` | The film's poster: its title, over the dunes. |
 
 ### Where to go next
@@ -1727,7 +1729,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 - `JT_KEEP_TMP=1` keeps it for debugging.
 - `tools/checks/tmp-paths-check.py` fails any new fixed `/tmp/jt-*` path.
 
-### The suite (426 checks)
+### The suite (427 checks)
 
 | What it proves | File | Mode |
 |---|---|---|
@@ -2088,6 +2090,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 | Spawn and wait (8.4.0): a card app spawns kids with words and waits for each exit status, two at once in the other order, a fault reported as -1, -ENOENT for no such app and -ECHILD for a stranger's pid, every kid's line in the Terminal before the parent's summary (skips where the tools are missing) | `tools/checks/arm64-spawn-check.py` | once |
 | Sockets (8.5.0): a card app connects to a TCP server on the host, writes a line and reads the server's capitalised answer through fd 100, a write after close is -EBADF, a dead port is -ECONNREFUSED and a bad name -EHOSTUNREACH (skips where the tools are missing) | `tools/checks/arm64-sock-check.py` | once |
 | The desktop comes first (8.6.0): a single-threaded card app that computes for seconds without yielding is cut off at least ten times, finishes with the right sum, and `sched` says no app held the core longer than 60 ms in a turn (skips where the tools are missing) | `tools/checks/arm64-sched-check.py` | once |
+| The desktop on this computer (20.0.3): `make -C arch/arm64 run-desktop` with no window and its own card boots the 1080p desktop with the network, reads the card, draws a 1920 x 1080 screen and never runs out of heap (skips where the tools are missing) | `tools/checks/arm64-run-desktop-check.py` | once |
 | Self-update (9.3.0): with throwaway keys and a stub release signed as release.yml signs it (tools/release-sign.sh, CI's key, 13.27.6), update opens Software Update, a bad signature stages nothing, a good one stages KERNEL8.NEW, TRYBOOT.TXT and UPDATE.VER, the old kernel drops an update that never started and a kernel built as the new version commits it after 20 s (skips where the tools are missing) | `tools/checks/arm64-update-check.py` | once |
 | Languages (9.2.0): every word of twelve rows has a glyph and is read as characters, Settings' Language page draws all twelve names, Español is kept on the card across a reboot and the screen reader speaks Spanish, then Japanese (skips where the tools are missing) | `tools/checks/arm64-lang-check.py` | once |
 | Screen reader (9.1.0): Cmd+F5 turns it on, three quick arrows along the dock give three caption lines and only the resting one is spoken, and `reader off` in the Terminal stops it (skips where the tools are missing) | `tools/checks/arm64-reader-check.py` | once |

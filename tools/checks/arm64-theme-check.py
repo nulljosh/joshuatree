@@ -81,12 +81,14 @@ if "fb_color(0x001C1C1E)" in DESK: fails.append("desk.c still draws bar text in 
 if "menu_mark_paint(sg(24), mb / 2, sg(20), BAR_INK)" not in DESK: fails.append("the bar's mark is not in the theme's ink")
 PAINT = open(os.path.join(ROOT, "kernel", "gui_paint.c")).read()
 frame = PAINT[PAINT.index("void gui_draw_traffic(int x, int y, int st){"):PAINT.index("void gui_draw_window_frame(int x, int y")]
-if frame.count("0x00F5F0EB") != 1 or "window_rect(x + 8, y + 30, w - 16, h - 38, 0x00F5F0EB)" not in frame:   # 18.13.0: only the content well stays cream
-    fails.append("gui_paint.c's frame still draws the band in a fixed cream, not gui_band")
+if frame.count("0x00F5F0EB") != 0 or "window_rect(x + 8, y + 30, w - 16, h - 38, gui_well)" not in frame:   # 18.13.0; 20.0.3: the well is the theme's too
+    fails.append("gui_paint.c's frame still draws the band or the well in a fixed cream, not gui_band and gui_well")
+if "unsigned int gui_well = 0x00F5F0EB;" not in PAINT: fails.append("gui_paint.c's well is not cream before a theme is set (i386 keeps it)")
 for want in ("gui_rounded_rect_on_wallpaper(x, y, w, h, gui_band, 18)", "gui_band_rule)", "gui_band_ink)"):
     if want not in frame: fails.append("gui_paint.c's frame lacks " + want)
 SET = open(os.path.join(ROOT, "arch", "arm64", "settings.c")).read()
 if "gui_band = jt_themes[ui_theme].band;" not in SET: fails.append("settings.c does not hand the theme's band to the frames")
+if "gui_well = jt_themes[ui_theme].well;" not in SET: fails.append("settings.c does not hand the theme's well to the frames (20.0.3: a light line under every title in Dark)")
 # 18.14.0: the dock. The tray and its hairlines are gui_tray's; the Pi's tiles blend against it and its kept tiles re-blend.
 CRASH = open(os.path.join(ROOT, "arch", "arm64", "crash.c")).read()
 tray = PAINT[PAINT.index("void gui_draw_dock_tray_at("):]; tray = tray[:tray.index("\n}\n")]

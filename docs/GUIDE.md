@@ -266,7 +266,14 @@ You need `clang`, `ld.lld` and `qemu-system-aarch64`. To try the Pi build in QEM
 make -C arch/arm64 pi          # builds arch/arm64/kernel8.img
 make -C arch/arm64 run         # boots the ARM build in QEMU
 make -C arch/arm64 run-pi      # runs it on QEMU's Pi 4B model
+make -C arch/arm64 run-desktop # the whole desktop in a window, 1080p, with the network and a card
 ```
+
+The desktop on a Mac: `run-desktop` opens the Pi's desktop in a QEMU window on this computer, the same kernel at 1920 x 1080
+with a keyboard, a pointer, the network and a card (`arch/arm64/desktop.card`) that keeps your notes and settings between
+runs. The Terminal you ran it from is the serial console; close the window to stop it. A Mac with no Homebrew (Homebrew no
+longer builds QEMU for Intel Macs) gets QEMU, ld.lld and mtools in `~/.local` with `tools/mac-qemu.sh`, no admin password,
+about 30 minutes once.
 
 Then flash the card. You do not need Raspberry Pi OS.
 

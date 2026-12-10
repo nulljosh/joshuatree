@@ -116,11 +116,12 @@ static int pick_theme(int p) { return p < THEME_AUTO ? p : p - 1; }   /* a pick 
 int limits_hour(void);   /* desk.c: the local hour, -1 while it is unknown */
 int ui_theme = THEME_DEFAULT;
 static int theme_pick = THEME_DEFAULT;
-extern unsigned int gui_band, gui_band_ink, gui_band_rule, gui_tray, gui_tray_rule;   /* kernel/gui_paint.c: the window frames (18.13.0) and the dock (18.14.0) read these */
+extern unsigned int gui_band, gui_band_ink, gui_band_rule, gui_tray, gui_tray_rule, gui_well;   /* kernel/gui_paint.c: the window frames (18.13.0) and the dock (18.14.0) read these */
 static void theme_apply(int t) {
     ui_theme = theme_clamp(t);
     gui_band = jt_themes[ui_theme].band; gui_band_ink = jt_themes[ui_theme].band_ink; gui_band_rule = jt_themes[ui_theme].band_rule;
     gui_tray = jt_themes[ui_theme].tray; gui_tray_rule = jt_themes[ui_theme].tray_rule;
+    gui_well = jt_themes[ui_theme].well;   /* 20.0.3 */
 }
 static int theme_auto(void) { int h = limits_hour(); return h >= 0 && (h >= 19 || h < 7); }   /* 1, Dark, at night */
 int settings_theme(void) { return theme_pick; }

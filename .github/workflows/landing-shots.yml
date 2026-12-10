@@ -26,7 +26,7 @@ permissions:
 
 jobs:
   shots:
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[shots]') || contains(github.event.head_commit.message, '[clips]') || contains(github.event.head_commit.message, '[readme]') || contains(github.event.head_commit.message, '[shoot]')
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[shots]') || contains(github.event.head_commit.message, '[clips]') || contains(github.event.head_commit.message, '[readme]') || contains(github.event.head_commit.message, '[shoot]') || contains(github.event.head_commit.message, '[qa]')
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -73,6 +73,16 @@ jobs:
       - name: Film footage
         if: steps.scenes.outputs.on == 'true'
         run: python3 tools/film/shoot.py tools/film/clips ${{ steps.scenes.outputs.names }}
+      # [qa] (20.0.2): tools/film/qa-themes.py walks all six themes at 1080p: a still each, one video, PASS/FAIL in report.txt
+      - name: Themes QA
+        if: contains(github.event.head_commit.message, '[qa]')
+        run: python3 tools/film/qa-themes.py qa-themes
+      - uses: actions/upload-artifact@v4
+        if: always() && contains(github.event.head_commit.message, '[qa]')
+        with:
+          name: qa-themes
+          path: qa-themes/
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         with:
           name: landing-shots
