@@ -98,3 +98,4 @@ arch/x86_64/kernel64.bin
 arch/x86_64/efi.obj
 arch/x86_64/BOOTX64.EFI
 qa-themes/
+arch/arm64/desktop.card

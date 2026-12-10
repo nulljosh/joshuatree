@@ -417,10 +417,23 @@ run: kernel8.elf
 	qemu-system-aarch64 -machine virt -cpu cortex-a72 -m 256 -nographic -kernel kernel8.elf
 run-pi: kernel8.img
 	qemu-system-aarch64 -machine raspi4b -nographic -serial null -serial mon:stdio -kernel kernel8.img   # serial 0 is the PL011 (the radio's), serial 1 the mini UART console
+# 20.0.3: the whole desktop in a window on this computer: 1080p, keyboard and pointer, the network, and a card kept
+# between runs (desktop.card, made once; make clean leaves it). The console is this terminal. DESKTOP_DISPLAY=none runs it
+# with no window, DESKTOP_CARD names another card and DESKTOP_EXTRA adds QEMU flags (arm64-run-desktop-check.py). A Mac with no Homebrew gets QEMU from tools/mac-qemu.sh.
+$(eval $(call variant,desktop,-DFB_BOOT_W=1920 -DFB_BOOT_H=1080 -DHEAP_RAMFB=8294400UL,,))
+DESKTOP_DISPLAY ?= default
+DESKTOP_CARD ?= desktop.card
+$(DESKTOP_CARD):
+	python3 -c 'import sys; sys.path.insert(0, "../../tools/checks"); from sdcard import build_card; build_card("$@", False)'
+run-desktop: desktop-kernel8.elf $(DESKTOP_CARD)
+	qemu-system-aarch64 -machine virt -cpu cortex-a72 -smp 4 -m 512 -netdev user,id=n -device virtio-net-device,netdev=n \
+	  -global virtio-mmio.force-legacy=false -drive if=none,id=card,file=$(DESKTOP_CARD),format=raw -device virtio-blk-device,drive=card \
+	  -device ramfb -device virtio-keyboard-device -device virtio-tablet-device -display $(DESKTOP_DISPLAY) -serial mon:stdio \
+	  -kernel desktop-kernel8.elf $(DESKTOP_EXTRA)
 clean:
 	rm -rf *.o *.a *.elf *.img hello_c.bin uapp_*.bin sam_cfg.h sam_cfg.h.tmp tls_ta.h bearssl llm.cfg plankc.cfg bt_fw.S bt_fw.S.tmp
 FORCE:
-.PHONY: feedsfixtest lowmemtest ptrbursttest glitchtest dirtyrecttest brtracetest wifi-fw bt-fw FORCE crashtest fpsave fpnosave oomtest hovertest cursortest dragtest apptest keydbgtest calctest caltest sdtest sdwtest notestest reminderstest
+.PHONY: run-desktop feedsfixtest lowmemtest ptrbursttest glitchtest dirtyrecttest brtracetest wifi-fw bt-fw FORCE crashtest fpsave fpnosave oomtest hovertest cursortest dragtest apptest keydbgtest calctest caltest sdtest sdwtest notestest reminderstest
 
 # Power checks invoke the real keyboard confirmation and Pi watchdog.
 $(eval $(call variant,poweroff,-DPOWER_SELFTEST=1,,))

@@ -50,7 +50,7 @@ static char file[96]; static int file_len = -1;
 int audio_volume(void) { return vol; }
 void audio_set_volume(int v) { vol = v < 0 ? 0 : v > 100 ? 100 : v; }
 int sd_ready(void) { return card; }
-unsigned int gui_band = 0x00F5F0EB, gui_band_ink = 0x001C1C1E, gui_band_rule = 0x00D9D3CB, gui_tray = 0x00EFEBE4, gui_tray_rule = 0x00D6D0C6;   /* kernel/gui_paint.c's */
+unsigned int gui_band = 0x00F5F0EB, gui_band_ink = 0x001C1C1E, gui_band_rule = 0x00D9D3CB, gui_tray = 0x00EFEBE4, gui_tray_rule = 0x00D6D0C6, gui_well = 0x00F5F0EB;   /* kernel/gui_paint.c's */
 static int hour = -1; int limits_hour(void) { return hour; }
 int disp2_mirror = 1; void disp2_set_mirror(int on) { disp2_mirror = on; }   /* display2.c's, 19.0.0 */
 int settings_theme_tick(void);
@@ -134,7 +134,7 @@ int main(void) {
         assert(!strcmp(settings_theme_name(3), "Midnight") && !strcmp(settings_theme_name(4), "Graphite") && !strcmp(settings_theme_name(5), "Contrast"));
         settings_set_theme(3); assert(ui_theme == 2 && settings_dark()); settings_set_theme(4); assert(ui_theme == 3 && !settings_dark()); settings_set_theme(5); assert(ui_theme == 4 && !settings_dark());
         settings_set_theme(1); assert(settings_dark()); settings_set_theme(0); assert(!settings_dark());
-        settings_set_theme(1); assert(ui_theme == 1 && gui_band == 0x002C2C2Eu && gui_band_ink == 0x00F5F5F7u && gui_tray == 0x003A3A3Cu); settings_set_theme(0); assert(gui_band == 0x00F5F0EBu && gui_tray == 0x00EFEBE4u);
+        settings_set_theme(1); assert(ui_theme == 1 && gui_band == 0x002C2C2Eu && gui_band_ink == 0x00F5F5F7u && gui_tray == 0x003A3A3Cu && gui_well == 0x001C1C1Eu); settings_set_theme(0); assert(gui_band == 0x00F5F0EBu && gui_tray == 0x00EFEBE4u && gui_well == 0x00F5F0EBu);   /* 20.0.3: the well too */
         {   /* 18.13.0, Auto: Light by day and with no clock, Dark from 19:00, Light again at 07:00; the tick says when it turns */
             hour = -1; settings_set_theme(2); assert(ui_theme == 0 && !settings_theme_tick());
             hour = 12; assert(!settings_theme_tick() && ui_theme == 0);
