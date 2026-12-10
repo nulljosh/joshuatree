@@ -153,6 +153,24 @@ try:
         keys("tab")
         if not wait_serial("keyrate: mode lesson 1 of 3, home row", 5):
             fails.append('Tab after the drill did not switch to the first lesson ("keyrate: mode lesson 1 of 3, home row")')
+        # 18.8.0: Tab once more is back to words, 30 seconds; left makes it 15, and the run must end at 15 by the guest's
+        #         own clock (a copy that keeps 30 says "in 30 s"); right from there walks to 50 words
+        keys("tab")
+        if not wait_serial("keyrate: mode words, 30 seconds", 5):
+            fails.append('Tab after the lesson did not come back to words, 30 seconds ("keyrate: mode words, 30 seconds")')
+        keys("left")
+        if not wait_serial("keyrate: length 15 seconds", 5):
+            fails.append('left before the first key did not pick 15 seconds ("keyrate: length 15 seconds")')
+        else:
+            keys("a")
+            if not wait_serial("keyrate: run 15 seconds in ", 40):
+                fails.append('no 15-second result ("keyrate: run 15 seconds in ...")')
+            elif "keyrate: run 15 seconds in 15 s, best " not in serial():
+                fails.append("the 15-second run did not end at 15 seconds: " + serial().split("keyrate: run 15 seconds")[1].split("\n")[0])
+            keys("r"); time.sleep(0.4)
+            for _ in range(4): keys("right"); time.sleep(0.2)
+            if not wait_serial("keyrate: length 50 words", 5):
+                fails.append('right four times from 15 seconds did not reach 50 words ("keyrate: length 50 words")')
 
     # 3. the deliberate crash, and the supervisor's answer to it
     keys("grave_accent"); time.sleep(0.2)
