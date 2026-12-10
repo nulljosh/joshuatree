@@ -101,7 +101,7 @@ static int hx[2] JT_DATA = {0, 0}, hy[2] JT_DATA = {0, 0}, ha[2] JT_DATA = {0, 0
 static int tx JT_DATA = 0, ty JT_DATA = 0;                   /* the beacon, world units */
 static int hold[4] JT_DATA = {0, 0, 0, 0};                    /* up, down, left, right: ticks left */
 static int camx JT_DATA = 0, camy JT_DATA = 0;
-static char msg[64] JT_DATA = {0};   /* 19.13.0: 48 cut the first hint short (CI's screendump showed "the beac") */
+static char msg[64] JT_DATA = {0};   /* the hint line; cat() stops at 46 characters, so hints stay shorter */
 static int msg_t JT_DATA = 0;
 static unsigned seed JT_DATA = 0x5EED1234u;
 
