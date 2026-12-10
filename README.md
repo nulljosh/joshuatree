@@ -23,8 +23,21 @@
 
 - **Three ports:** i386, ARM64 for the Pi 4, and x86-64 on UEFI.
 - **A desktop:** windows, a dock, Spotlight, Mission Control and Launchpad, in its own typeface.
-- **On the Pi:** the GPU draws the desktop and apps run on all four cores, with Wi-Fi, Bluetooth keyboards, USB sticks, a dark theme and updates over the air. No Mac needed.
+- **On the Pi:** the GPU draws the desktop and apps run on all four cores, with Wi-Fi, Bluetooth keyboards and headphones, USB sticks, a second monitor and updates over the air. No Mac needed.
+- **Themes:** light, dark or Auto, across the menu bar, windows, the dock and the apps that ask.
 - **Checked:** every feature has a permanent test, and every merge runs the full suite.
+
+## What's new since 10
+
+- **11:** laptops, USB touchpads and Sleep; Spaces, Mission Control, Shortcuts, tab groups in Blackcomb and Photos on the Pi.
+- **12:** parental controls, and YouTube plays whole songs.
+- **13:** Bluetooth headphones and keyboards, the Pi's GPU brought up by hand, installs from the web, auto lock, file encryption and a new look.
+- **14:** the GPU draws the desktop.
+- **15:** the 64-bit PC port boots to the desktop through UEFI, with glass dock icons, new wallpapers and Samantha on the Pi.
+- **16:** no Mac needed: Samantha, voice and Spotify run from the Pi alone, and our apps (Epiphany, Keyrate, Toroid) catch up with their real versions.
+- **17:** every core runs apps, `board` checks the Pi in one word, and an app on a stick runs from it.
+- **18:** your files anywhere, a second monitor, the Poster wallpaper, Keyrate's drill, lessons, lengths, punctuation and your own text, Epiphany's price alerts, and the first themes: a dark menu bar, windows and dock, then Stocks and Reminders.
+- **Next:** 19 is any screen, every app sharp at 2x and the Pi's second HDMI port. 20 is whole-system themes in Settings.
 
 ## Docs
 
