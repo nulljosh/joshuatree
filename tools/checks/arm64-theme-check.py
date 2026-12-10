@@ -161,6 +161,24 @@ for path, light, inks, grounds in APPS:
             r = wratio(pal[i][0], pal[g][0]); worst_app = min(worst_app, r)
             if r < 4.5: fails.append("%s: Dark's %s on %s is %.2f to 1" % (path, i, g, r))
     if "dark = jt_dark();" not in src or "if (jt_dark() != dark)" not in src: fails.append("%s does not ask for the theme when it draws and when it is idle" % path)
+# 19.12.0: Spotlight's, the Launchpad's and Mission Control's card read the theme's panel colours: Light is the old cream card,
+# Dark's text reads on it, and keys.c paints no fixed card colour any more.
+import re as _re
+ents = {m.group(1): [int(x, 16) for x in _re.findall(r"0x([0-9A-Fa-f]{8})u", m.group(2))]
+        for m in _re.finditer(r'\{ "(\w+)",(.*?)\}', THEME, _re.S)}
+PF = ["panel", "panel_ink", "panel_hint", "panel_rule", "panel_chip", "panel_grey"]
+if sorted(ents) != ["Dark", "Light"] or any(len(v) != 15 for v in ents.values()):
+    fails.append("theme.h's entries are not Light and Dark with the panel colours")
+else:
+    lp, dp = dict(zip(PF, ents["Light"][9:])), dict(zip(PF, ents["Dark"][9:]))
+    if lp != {"panel": 0x00FAF8F4, "panel_ink": 0x001C1C1E, "panel_hint": 0x0075726E, "panel_rule": 0x00DDD8CE, "panel_chip": 0x00E6E1D9, "panel_grey": 0x00A8A39C}:
+        fails.append("Light's panel is not the old Spotlight and Launchpad card")
+    for i, g in (("panel_ink", "panel"), ("panel_hint", "panel"), ("panel_ink", "panel_chip")):
+        r = wratio(dp[i], dp[g]); worst_app = min(worst_app, r)
+        if r < 4.5: fails.append("Dark's %s on %s is %.2f to 1" % (i, g, r))
+KEYS = open(os.path.join(ROOT, "arch", "arm64", "keys.c")).read()
+if _re.search(r"0x00(faf8f4|FAF8F4|E6E1D9|DDD8CE|A8A39C)", KEYS) or KEYS.count("PANEL") < 12:
+    fails.append("arch/arm64/keys.c still paints a fixed card colour (Spotlight, the Launchpad or Mission Control)")
 # 19.1.0: the phone keyboard under a dark Notes is dark too: Light is the old keyboard, Dark's letters read on its keys.
 OSK = open(os.path.join(ROOT, "user", "libjt", "osk.c")).read()
 opal = {m.group(1): (int(m.group(2), 16), int(m.group(3), 16)) for m in re.finditer(r"#define (\w+)\s+\(dark \? (0x[0-9A-Fa-f]+)u : (0x[0-9A-Fa-f]+)u\)", OSK)}
@@ -182,4 +200,4 @@ for name, a, b, want in [("the lane without its + 1", "(g + 1) * al", "g * al", 
 if fails: print("FAIL: " + "; ".join(fails)); sys.exit(1)
 print("PASS: theme.h: Light is the old bar and window frame to the bit at every Glass; Dark's ink is at least %s to 1 over any wallpaper at any Glass; "
       "every title reads on its band; the index wraps; desk.c's bar, gui_paint.c's frames and the dock read the theme (two mutants fail); "
-      "Stocks', Reminders', Mail's, Notes', Calendar's, Weather's, Music's, Books', Photos', Files', Coda's, Movies' and Keyrate's Light pages, and Snake's, Mines', Toroid's, Paddle's, Bricks', Solitaire's and Chess's (and the phone keyboard) are the old ones and their Dark inks are at least %.2f to 1" % (out.split()[-1], worst_app))
+      "Stocks', Reminders', Mail's, Notes', Calendar's, Weather's, Music's, Books', Photos', Files', Coda's, Movies' and Keyrate's Light pages, and Snake's, Mines', Toroid's, Paddle's, Bricks', Solitaire's and Chess's (and the phone keyboard, and Spotlight's, the Launchpad's and Mission Control's card) are the old ones and their Dark inks are at least %.2f to 1" % (out.split()[-1], worst_app))

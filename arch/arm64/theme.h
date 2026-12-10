@@ -8,20 +8,25 @@
    the band, hint the Terminal's grey status text in the band. The content well inside stays the app's own. settings.c's
    settings_set_theme hands them to kernel/gui_paint.c (gui_band and the rest), which every port's frame reads; only the
    Pi changes them. 18.14.0: tray and tray_rule are the dock's, gui_tray and gui_tray_rule there; the Pi's dock tiles are
-   blended against gui_tray, and its kept magnify tiles re-blend when it changes. Pure: no kernel state, so the check builds
+   blended against gui_tray, and its kept magnify tiles re-blend when it changes. 19.12.0: panel is the card Spotlight,
+   the Launchpad and Mission Control draw on, panel_ink and panel_hint its text, panel_rule its hairline, panel_chip Mission
+   Control's unselected desktop chips and empty thumbnails, panel_grey a name that cannot open (the Trash). Pure: no kernel state, so the check builds
    it on the host. */
 #ifndef THEME_H
 #define THEME_H
 #define THEMES 2
 #define THEME_DEFAULT 0
-struct jt_theme { const char *name; unsigned glass, ink, rule; int min_a; unsigned band, band_ink, band_rule, hint, tray, tray_rule; };
+struct jt_theme { const char *name; unsigned glass, ink, rule; int min_a; unsigned band, band_ink, band_rule, hint, tray, tray_rule;
+                  unsigned panel, panel_ink, panel_hint, panel_rule, panel_chip, panel_grey; };
 static const struct jt_theme jt_themes[THEMES] = {
     { "Light", 0x00FFFFFFu, 0x001C1C1Eu, 0x00BDB8B0u, 0,      /* MENUBAR_RULE, the bar's ink since 3.x */
       0x00F5F0EBu, 0x001C1C1Eu, 0x00D9D3CBu, 0x0075726Eu,     /* the window frame as it always was (kernel/gui_paint.c) */
-      0x00EFEBE4u, 0x00D6D0C6u },                              /* the dock tray, DOCK_TRAY_COLOR, and its hairlines */
+      0x00EFEBE4u, 0x00D6D0C6u,                                /* the dock tray, DOCK_TRAY_COLOR, and its hairlines */
+      0x00FAF8F4u, 0x001C1C1Eu, 0x0075726Eu, 0x00DDD8CEu, 0x00E6E1D9u, 0x00A8A39Cu },   /* Spotlight's and the Launchpad's card as they were */
     { "Dark",  0x001C1C1Eu, 0x00F5F5F7u, 0x00000000u, 176,
       0x002C2C2Eu, 0x00F5F5F7u, 0x001C1C1Eu, 0x00AEAEB2u,
-      0x003A3A3Cu, 0x0048484Au },
+      0x003A3A3Cu, 0x0048484Au,
+      0x002C2C2Eu, 0x00F5F5F7u, 0x00AEAEB2u, 0x0048484Au, 0x003A3A3Cu, 0x006C6C70u },
 };
 static inline int theme_clamp(int i) { return ((i % THEMES) + THEMES) % THEMES; }
 static inline unsigned theme_alpha(int t, int a) {   /* the glass's share of 256 this theme mixes in, given Settings' Glass */

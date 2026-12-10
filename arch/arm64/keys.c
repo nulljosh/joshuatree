@@ -1,6 +1,13 @@
 /* keys.c: cut out of main.c (the god-file split). Keyboard only: Spotlight and the Launchpad by key, the dock by key, and the desktop's chords. Built as part of main.o (the Makefile's MAINSRC) with
    main.c's own flags; what it shares with main.c is declared in kmain.h. */
 #include "kmain.h"
+#include "theme.h"   /* 19.12.0: Spotlight's, the Launchpad's and Mission Control's card follow Settings' Theme */
+#define PANEL       (jt_themes[theme_clamp(ui_theme)].panel)
+#define PANEL_INK   (jt_themes[theme_clamp(ui_theme)].panel_ink)
+#define PANEL_HINT  (jt_themes[theme_clamp(ui_theme)].panel_hint)
+#define PANEL_RULE  (jt_themes[theme_clamp(ui_theme)].panel_rule)
+#define PANEL_CHIP  (jt_themes[theme_clamp(ui_theme)].panel_chip)
+#define PANEL_GREY  (jt_themes[theme_clamp(ui_theme)].panel_grey)
 /* ---- Keyboard only: the Pi has no mouse yet, and the Terminal (the agent's prompt) could only be opened by a click.
    F1 or Cmd+Space opens Spotlight, a small bar over the desktop: type to filter the dock's names, Up and Down to
    choose, Enter opens, Esc closes. With no pane holding the keys (the Console takes none), Left and Right move the
@@ -36,14 +43,14 @@ static void spot_paint(void) {
     int hmax = spot_hmax(), w = SPOT_W * s, h = hmax * s, x = spot_lx * s, y = spot_ly * s;
     for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) fb[(unsigned)(y + j) * fb_pitch + (unsigned)(x + i)] = spot_under[j * w + i];   /* the desktop back, then the bar at its new height */
     spot_lh = 34 + SPOT_ROW * spot_n + (spot_n ? 6 : 0);
-    gui_rounded_rect_on_wallpaper(spot_lx, spot_ly, SPOT_W, spot_lh, 0x00faf8f4, 10);
+    gui_rounded_rect_on_wallpaper(spot_lx, spot_ly, SPOT_W, spot_lh, PANEL, 10);
     window_rect(spot_lx + 12, spot_ly + 9, 3, 16, ui_accent);   /* the accent: a caret mark at the left of the typed line */
-    gui_text(spot_len ? spot_text : "Open an app", spot_lx + 22, spot_ly + 9, spot_len ? 0x001C1C1E : 0x0075726E);
-    if (spot_n) gui_hairline_h(spot_lx + 10, spot_ly + 33, SPOT_W - 20, 0x00DDD8CE);
+    gui_text(spot_len ? spot_text : "Open an app", spot_lx + 22, spot_ly + 9, spot_len ? PANEL_INK : PANEL_HINT);
+    if (spot_n) gui_hairline_h(spot_lx + 10, spot_ly + 33, SPOT_W - 20, PANEL_RULE);
     for (int r = 0; r < spot_n; r++) {
         int ry = spot_ly + 37 + r * SPOT_ROW, on = r == spot_sel;
         if (on) window_rect(spot_lx + 8, ry, SPOT_W - 16, SPOT_ROW - 2, ui_accent);
-        gui_text(spot_name(spot_hits[r]), spot_lx + 22, ry + 2, on ? 0x00FFFFFF : 0x001C1C1E);
+        gui_text(spot_name(spot_hits[r]), spot_lx + 22, ry + 2, on ? 0x00FFFFFF : PANEL_INK);
     }
     fb_flush(x, y, w, h);
     cur_show();
@@ -136,15 +143,15 @@ static void lp_paint(void) {
     int s = (int)window_scale(), w = LP_W * s, h = LP_H * s, x = spot_lx * s, y = spot_ly * s;
     cur_hide();
     for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) fb[(unsigned)(y + j) * fb_pitch + (unsigned)(x + i)] = spot_under[j * w + i];
-    gui_rounded_rect_on_wallpaper(spot_lx, spot_ly, LP_W, LP_H, 0x00faf8f4, 12);
+    gui_rounded_rect_on_wallpaper(spot_lx, spot_ly, LP_W, LP_H, PANEL, 12);
     for (int k = 0; k < LP_N; k++) {
         int slot = lp_slot(k), cx = spot_lx + LP_PAD + (k % LP_COLS) * LP_CW, cy = spot_ly + LP_TOP + (k / LP_COLS) * LP_CH;
         int on = k == lp_sel, grey = !lp_on_arm(slot);
-        unsigned under = on ? ui_accent : 0x00faf8f4;
+        unsigned under = on ? ui_accent : PANEL;
         if (on) window_rect(cx + 3, cy + 1, LP_CW - 6, LP_CH - 2, under);
         lp_tile(lp_art(slot), cx + (LP_CW - LP_ICON) / 2, cy + 6, LP_ICON, under, grey);
         const char *name = spot_name(slot);
-        gui_text(name, cx + (LP_CW - gui_text_width(name)) / 2, cy + 6 + LP_ICON + 5, on ? 0x00FFFFFF : grey ? 0x00A8A39C : 0x001C1C1E);
+        gui_text(name, cx + (LP_CW - gui_text_width(name)) / 2, cy + 6 + LP_ICON + 5, on ? 0x00FFFFFF : grey ? PANEL_GREY : PANEL_INK);
     }
     fb_flush(x, y, w, h);
     cur_show();
@@ -229,19 +236,19 @@ void mc_open(void) {
     cur_hide();
     for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) spot_under[j * w + i] = fb[(unsigned)(spot_ly * s + j) * fb_pitch + (unsigned)(spot_lx * s + i)];
     spot_bw = LP_W; spot_bh = LP_H; spot_live = 1; mc_mode = 1; lp_mode = 0; spot_tree = 0;
-    gui_rounded_rect_on_wallpaper(spot_lx, spot_ly, LP_W, LP_H, 0x00faf8f4, 12);
+    gui_rounded_rect_on_wallpaper(spot_lx, spot_ly, LP_W, LP_H, PANEL, 12);
     for (int k = 0; k < 4; k++) {
         char t[] = "Desktop 1"; t[8] = (char)('1' + k);
         int on = k == space_now(), x = mc_chip_x(k), y = mc_chip_y();
-        window_rect(x, y, MC_CHIP_W, MC_CHIP_H, on ? MC_ACCENT : 0x00E6E1D9);
-        gui_text(t, x + (MC_CHIP_W - gui_text_width(t)) / 2, y + 5, on ? 0x00FFFFFF : 0x001C1C1E);
+        window_rect(x, y, MC_CHIP_W, MC_CHIP_H, on ? MC_ACCENT : PANEL_CHIP);
+        gui_text(t, x + (MC_CHIP_W - gui_text_width(t)) / 2, y + 5, on ? 0x00FFFFFF : PANEL_INK);
     }
     for (int i = 0; i < mc_n; i++) {
         int *r = mc_r[i], tw = r[2] * s;
         if (th[i]) for (int y = 0; y < r[3] * s; y++) for (int x = 0; x < tw; x++) fb[(unsigned)(r[1] * s + y) * fb_pitch + (unsigned)(r[0] * s + x)] = th[i][y * tw + x];
-        else window_rect(r[0], r[1], r[2], r[3], 0x00E6E1D9);
+        else window_rect(r[0], r[1], r[2], r[3], PANEL_CHIP);
     }
-    if (!mc_n) { const char *e = "No windows on this desktop"; gui_text(e, spot_lx + (LP_W - gui_text_width(e)) / 2, ay + ah / 2 - 8, 0x0075726E); }
+    if (!mc_n) { const char *e = "No windows on this desktop"; gui_text(e, spot_lx + (LP_W - gui_text_width(e)) / 2, ay + ah / 2 - 8, PANEL_HINT); }
     heap_release(mark);
     fb_flush(spot_lx * s, spot_ly * s, w, h);
     if (mc_n) mc_ring(0, MC_ACCENT);
@@ -261,7 +268,7 @@ static int mc_key(unsigned code) {   /* every key is the card's while it is up *
     else if (code >= 2 && code <= 5) mc_desk((int)code - 2);   /* 1 to 4 */
     else if ((code == 28 || code == 96) && mc_n) mc_pick(mc_sel);
     else if ((code == 105 || code == 106) && mc_n > 1) {
-        mc_ring(mc_sel, 0x00faf8f4);
+        mc_ring(mc_sel, PANEL);
         mc_sel = (mc_sel + (code == 106 ? 1 : mc_n - 1)) % mc_n;
         mc_ring(mc_sel, MC_ACCENT);
         con_quiet = 1; uart_puts("mission control: selected "); uart_dec((unsigned)mc_sel); uart_putc('\n');
