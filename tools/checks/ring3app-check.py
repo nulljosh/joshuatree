@@ -149,6 +149,45 @@ try:
         keys("tab")
         if not wait_serial("keyrate: mode drill", 5):
             fails.append('Tab after the quote did not switch to the drill ("keyrate: mode drill")')
+        # 18.5.0: Tab once more is a lesson, the home row first, with the next key lit and its finger named
+        keys("tab")
+        if not wait_serial("keyrate: mode lesson 1 of 3, home row", 5):
+            fails.append('Tab after the drill did not switch to the first lesson ("keyrate: mode lesson 1 of 3, home row")')
+        # 18.8.0: Tab once more is back to words, 30 seconds; left makes it 15, and the run must end at 15 by the guest's
+        #         own clock (a copy that keeps 30 says "in 30 s"); right from there walks to 50 words
+        keys("tab")
+        if not wait_serial("keyrate: mode words, 30 seconds", 5):
+            fails.append('Tab after the lesson did not come back to words, 30 seconds ("keyrate: mode words, 30 seconds")')
+        keys("left")
+        if not wait_serial("keyrate: length 15 seconds", 5):
+            fails.append('left before the first key did not pick 15 seconds ("keyrate: length 15 seconds")')
+        else:
+            # 18.10.0: down draws it from the 200 list, which keeps its own best
+            keys("down")
+            if not wait_serial("keyrate: list 200 words", 5):
+                fails.append('down before the first key did not pick the 200 list ("keyrate: list 200 words")')
+            keys("a")
+            if not wait_serial("keyrate: run 15 seconds, 200 list in ", 40):
+                fails.append('no 15-second result on the 200 list ("keyrate: run 15 seconds, 200 list in ...")')
+            elif "keyrate: run 15 seconds, 200 list in 15 s, best " not in serial():
+                fails.append("the 15-second run did not end at 15 seconds: " + serial().split("keyrate: run 15 seconds")[1].split("\n")[0])
+            keys("r"); time.sleep(0.4)
+            for _ in range(4): keys("right"); time.sleep(0.2)
+            if not wait_serial("keyrate: length 50 words", 5):
+                fails.append('right four times from 15 seconds did not reach 50 words ("keyrate: length 50 words")')
+            # 18.9.0: up turns punctuation and numbers on, and up again off
+            keys("up")
+            if not wait_serial("keyrate: punctuation on", 5):
+                fails.append('up before the first key did not turn punctuation on ("keyrate: punctuation on")')
+            keys("up")
+            if not wait_serial("keyrate: punctuation off", 5):
+                fails.append('up again did not turn punctuation off ("keyrate: punctuation off")')
+            # 18.11.0: Ctrl+V practises on the clipboard's text; nothing has been copied since boot, so it says so and stays
+            keys("ctrl", "v")
+            if not wait_serial("keyrate: clipboard empty", 5):
+                fails.append('Ctrl+V with nothing copied did not say so ("keyrate: clipboard empty")')
+            if "keyrate: mode custom" in serial():
+                fails.append("an empty clipboard started a custom run")
 
     # 3. the deliberate crash, and the supervisor's answer to it
     keys("grave_accent"); time.sleep(0.2)

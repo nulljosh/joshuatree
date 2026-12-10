@@ -206,6 +206,9 @@ static int gui_isqrt_fast(int n){
 #define DOCK_SHADOW_DROP  5
 #define DOCK_SHADOW_PEAK  84
 
+/* 18.14.0: the tray's colour and its hairlines. Every port starts on DOCK_TRAY_COLOR, the tray as it always was; the Pi's
+   Theme replaces them (arch/arm64/theme.h, settings.c), and the Pi's tiles are blended against gui_tray (crash.c). */
+unsigned int gui_tray = DOCK_TRAY_COLOR, gui_tray_rule = 0x00D6D0C6;
 void gui_draw_dock_tray(void){ gui_draw_dock_tray_at(gui_dock_x0(), gui_dock_w()); }
 /* 6.3.0: the tray at any x and width (the Pi's magnified dock widens it); the height and y are the dock's own. */
 void gui_draw_dock_tray_at(int dock_x, int dock_w){
@@ -241,9 +244,9 @@ void gui_draw_dock_tray_at(int dock_x, int dock_w){
        and bottom corners sit against very different points on the
        gradient, one fixed blend sample for both was the real dark-bubble
        bug just found and fixed above. */
-    gui_rounded_rect_on_wallpaper(dock_x, y0, dock_w, dock_h, DOCK_TRAY_COLOR, 18);
-    gui_hairline_h(dock_x + 18, y0, dock_w - 36, 0x00D6D0C6); /* 2.0: same radius as windows, hairline top and bottom edge */
-    gui_hairline_h(dock_x + 18, y0 + dock_h - 1, dock_w - 36, 0x00D6D0C6);
+    gui_rounded_rect_on_wallpaper(dock_x, y0, dock_w, dock_h, gui_tray, 18);
+    gui_hairline_h(dock_x + 18, y0, dock_w - 36, gui_tray_rule); /* 2.0: same radius as windows, hairline top and bottom edge */
+    gui_hairline_h(dock_x + 18, y0 + dock_h - 1, dock_w - 36, gui_tray_rule);
 }
 
 /* Real bug caught before shipping, not assumed fine: a first pass drew
@@ -281,7 +284,7 @@ void gui_draw_dock_dot_at(int lx){   /* 6.3.0: under a tile centred at logical x
         for (int dx = -r - 1; dx <= r + 1; dx++){   /* per physical pixel: full inside, one pixel of coverage at the edge, the same at any scale */
             int a = (r * 16 + 8 - gui_isqrt_fast((dx * dx + dy * dy) * 256)) * 16;   /* the distance is in 1/16 pixels */
             if (a <= 0) continue;
-            window_pixel_phys(cx + dx, cy + dy, gui_lerp(DOCK_TRAY_COLOR, DOCK_DOT_COLOR, a > 256 ? 256 : a, 256));
+            window_pixel_phys(cx + dx, cy + dy, gui_lerp(gui_tray, DOCK_DOT_COLOR, a > 256 ? 256 : a, 256));
         }
 }
 
@@ -295,7 +298,7 @@ void gui_draw_icon_shadow(int cx_center, int cy_bottom, int size){
        into visible bands, reading as boxy rather than round. Same math,
        just in physical units, with real division headroom once ry
        doubles (ry=8 typical). */
-    unsigned int dock_bg = DOCK_TRAY_COLOR;
+    unsigned int dock_bg = gui_tray;
     unsigned int core = gui_lerp(dock_bg, 0x00000000, 45, 100); /* never full black: this is a contact shadow on a light surface */
     int sc = (int)window_scale();
     int cx_p = cx_center * sc, cy_p = cy_bottom * sc;
@@ -446,7 +449,7 @@ void gui_blit_tile(const unsigned int *tile, int x, int y, int size, unsigned in
                easing in from the middle half, where the same swap would rule a dark line under a light icon. */
             int d = 2 * px + 1 - pw, k = ((d < 0 ? -d : d) * 2 - pw) * 512 / pw;
             inv = inv * (unsigned int)(k < 0 ? 0 : k > 256 ? 256 : k) / 256;
-            if (inv && under == DOCK_TRAY_COLOR) {
+            if (inv && under == gui_tray) {
                 unsigned int on = window_get_pixel_phys(X, Y), mix = 0;
                 for (int sh = 16; sh >= 0; sh -= 8) {
                     int v = (int)((c >> sh) & 255) + ((int)((on >> sh) & 255) - (int)((under >> sh) & 255)) * (int)inv / 255;
@@ -688,15 +691,18 @@ void gui_close_glyph(int cx, int cy, unsigned int on){
 /* The three traffic lights of a frame at x, y (6.6.0, as on a Mac): GUI_TL_GLYPHS coloured with the close X and the
    minimize bar (i386 always, the Pi under the pointer), GUI_TL_PLAIN coloured without them (the Pi's front window),
    GUI_TL_BACK all three grey (a window behind another). The band behind them is cleared first, so a redraw is exact. */
+/* 18.13.0: the frame's title band and rim, its title ink and the hairline under the band. Every port starts on these, the
+   frame as it always was; the Pi's Settings, Display, Theme replaces them (arch/arm64/theme.h, settings.c). */
+unsigned int gui_band = 0x00F5F0EB, gui_band_ink = 0x001C1C1E, gui_band_rule = 0x00D9D3CB;
 void gui_draw_traffic(int x, int y, int st){
     unsigned int red = st == GUI_TL_BACK ? 0x00D9D3CB : 0x00FF5F57, yel = st == GUI_TL_BACK ? 0x00D9D3CB : 0x00FFD64A;
-    window_rect(x + 14, y + 6, 64, 21, 0x00F5F0EB);
-    gui_fill_circle(x + 24, y + 16, 7, red, 0x00F5F0EB);
-    gui_fill_circle(x + 46, y + 16, 7, yel, 0x00F5F0EB);
+    window_rect(x + 14, y + 6, 64, 21, gui_band);
+    gui_fill_circle(x + 24, y + 16, 7, red, gui_band);
+    gui_fill_circle(x + 46, y + 16, 7, yel, gui_band);
 #ifdef __aarch64__
-    gui_fill_circle(x + 68, y + 16, 7, st == GUI_TL_BACK ? 0x00D8D4CE : 0x0028C840, 0x00F5F0EB); /* 13.6.0: the Pi's green dot fills the screen; i386's has nothing to do */
+    gui_fill_circle(x + 68, y + 16, 7, st == GUI_TL_BACK ? 0x00D8D4CE : 0x0028C840, gui_band); /* 13.6.0: the Pi's green dot fills the screen; i386's has nothing to do */
 #else
-    gui_fill_circle(x + 68, y + 16, 7, 0x00D8D4CE, 0x00F5F0EB);
+    gui_fill_circle(x + 68, y + 16, 7, 0x00D8D4CE, gui_band);
 #endif
     if (st != GUI_TL_GLYPHS) return;
     gui_close_glyph(x + 24, y + 16, 0x00FF5F57);
@@ -704,11 +710,11 @@ void gui_draw_traffic(int x, int y, int st){
 }
 /* One app window's frame: rounded body, content well, traffic lights, title. */
 void gui_draw_window_frame_st(int x, int y, int w, int h, const char *name, int st){
-    gui_rounded_rect_on_wallpaper(x, y, w, h, 0x00F5F0EB, 18);
-    window_rect(x + 8, y + 30, w - 16, h - 38, 0x00F5F0EB);
-    gui_hairline_h(x + 8, y + 29, w - 16, 0x00D9D3CB); /* 2.0: one physical pixel rule under the title band */
+    gui_rounded_rect_on_wallpaper(x, y, w, h, gui_band, 18);
+    window_rect(x + 8, y + 30, w - 16, h - 38, 0x00F5F0EB);   /* the content well: the app's own, cream in every theme */
+    gui_hairline_h(x + 8, y + 29, w - 16, gui_band_rule); /* 2.0: one physical pixel rule under the title band */
     gui_draw_traffic(x, y, st);
-    gui_text(name, x + (w - gui_text_width(name)) / 2, y + 8, 0x001C1C1E); /* 2.0: centered, full ink */
+    gui_text(name, x + (w - gui_text_width(name)) / 2, y + 8, gui_band_ink); /* 2.0: centered, full ink */
 }
 void gui_draw_window_frame(int x, int y, int w, int h, const char *name){ gui_draw_window_frame_st(x, y, w, h, name, GUI_TL_GLYPHS); }
 

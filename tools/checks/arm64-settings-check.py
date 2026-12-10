@@ -11,7 +11,7 @@ status icons and JT/SETTINGS.TXT.
      "sett", Enter) opens Settings in About. The window's close dot and the nine sidebar tiles are sampled from a screendump:
      each tile is terracotta with its own glyph (no two the same). Down and Up walk About, Display, Sound, Dock, Date and Time, Users, Wi-Fi, Bluetooth (the Users pane is arm64-users-check.py).
   3. Display: Glass (11.3.0) steps from Standard to Frosted and the menu bar is 176 of 256 white, saved as glass=3 and loaded
-     on the second boot. Right changes the wallpaper to Clay and the whole desktop repaints (wallpaper, the menu bar's blend, the dock
+     on the second boot. Theme (18.12.0, 18.13.0): Dark makes the bar near-black, Settings' own title band dark and the dock's tray dark (18.14.0); Left is Light again. Right changes the wallpaper to Clay and the whole desktop repaints (wallpaper, the menu bar's blend, the dock
      tray's surroundings), Right again to Ink, Left back to Clay. Esc closes: the window's place is the new wallpaper. The
      Calculator then opens and closes: the pixels it saved at boot are refilled, so its place is the new wallpaper too, not the old one.
   4. The menu bar's icons (the speaker, the Wi-Fi fan and the clock): their columns come off the UART, a click on each opens
@@ -50,6 +50,9 @@ static char file[96]; static int file_len = -1;
 int audio_volume(void) { return vol; }
 void audio_set_volume(int v) { vol = v < 0 ? 0 : v > 100 ? 100 : v; }
 int sd_ready(void) { return card; }
+unsigned int gui_band = 0x00F5F0EB, gui_band_ink = 0x001C1C1E, gui_band_rule = 0x00D9D3CB, gui_tray = 0x00EFEBE4, gui_tray_rule = 0x00D6D0C6;   /* kernel/gui_paint.c's */
+static int hour = -1; int limits_hour(void) { return hour; }
+int settings_theme_tick(void);
 int sd_enter_jt(int make) { (void)make; return card; }
 int sd_write(const char *name, const void *data, unsigned len) { assert(!strcmp(name, "SETTINGS.TXT")); memcpy(file, data, len); file_len = (int)len; written++; return 1; }
 static int signed_in, home_len = -1; static char home_file[16];   /* 6.0: the signed-in person's ~/WALL.TXT */
@@ -104,7 +107,7 @@ int main(void) {
     settings_set_wall(4); assert(wall_rgb == 0x01000000); settings_set_wall(5); assert(wall_rgb == 0x02000000);   /* 15.1.0: the park and Studio are still there, behind Dunes */
     settings_set_dock(2); assert(settings_dock() == 5); settings_set_dock(99); assert(settings_dock() == 25); settings_set_dock(7);
     vol = 30; settings_set_wall(2); settings_set_dock(11); settings_save();
-    assert(settings_saved() == 1 && file_len == 64 && !memcmp(file, "volume=30\nwall=2\ndock=11\nzoom=2\nglass=2\nsleep=2\naccent=0\nlook=1\n", 64));
+    assert(settings_saved() == 1 && file_len == 72 && !memcmp(file, "volume=30\nwall=2\ndock=11\nzoom=2\nglass=2\nsleep=2\naccent=0\ntheme=0\nlook=1\n", 72));
     {   /* 13.4.0, Energy Saver: sleep= round-trips, an out-of-range one is ignored */
         settings_set_sleep(4); settings_save(); assert(!memcmp(file + 40, "sleep=4\n", 8));
         settings_set_sleep(0); settings_load(); assert(settings_sleep() == 4 && settings_sleep_cs() == 90000);
@@ -115,12 +118,31 @@ int main(void) {
     {   /* 13.21.0, Accent: blue by default on both builds, cycles through six, round-trips as accent=, sets ui_accent */
         assert(settings_accent() == 0 && ui_accent == 0x000062CCu && !strcmp(settings_accent_name(0), "Blue"));
         settings_set_accent(0); assert(ui_accent == 0x000062CCu); settings_set_accent(-1); assert(settings_accent() == 5 && ui_accent == 0x008E8E93u);
-        settings_set_accent(4); settings_save(); assert(file_len == 64 && !memcmp(file + 48, "accent=4\n", 9));
+        settings_set_accent(4); settings_save(); assert(file_len == 72 && !memcmp(file + 48, "accent=4\n", 9));
         { int r0 = repaints; settings_set_accent(1); settings_load(); assert(settings_accent() == 4 && ui_accent == 0x0034C759u);
           assert(repaints == r0 + 1);   /* 13.23.1: a different accent from the card repaints the desktop... */
           r0 = repaints; settings_load(); assert(repaints == r0); }   /* ...the same one does not */
         file[55] = '9'; settings_set_accent(3); settings_load(); assert(settings_accent() == 3);   /* out of range: ignored */
         settings_set_accent(0); settings_save();
+    }
+    {   /* 18.12.0, Theme: Light by default, two themes that wrap, round-trips as theme= and repaints when the card's differs */
+        assert(settings_theme() == 0 && ui_theme == 0 && !strcmp(settings_theme_name(0), "Light") && !strcmp(settings_theme_name(1), "Dark") && !strcmp(settings_theme_name(2), "Auto"));
+        assert(gui_band == 0x00F5F0EBu && gui_band_ink == 0x001C1C1Eu);   /* 18.13.0: Light's window frame, as always */
+        settings_set_theme(-1); assert(settings_theme() == 2); settings_set_theme(3); assert(settings_theme() == 0);
+        settings_set_theme(1); assert(ui_theme == 1 && gui_band == 0x002C2C2Eu && gui_band_ink == 0x00F5F5F7u && gui_tray == 0x003A3A3Cu); settings_set_theme(0); assert(gui_band == 0x00F5F0EBu && gui_tray == 0x00EFEBE4u);
+        {   /* 18.13.0, Auto: Light by day and with no clock, Dark from 19:00, Light again at 07:00; the tick says when it turns */
+            hour = -1; settings_set_theme(2); assert(ui_theme == 0 && !settings_theme_tick());
+            hour = 12; assert(!settings_theme_tick() && ui_theme == 0);
+            hour = 19; assert(settings_theme_tick() && ui_theme == 1 && gui_band == 0x002C2C2Eu && !settings_theme_tick());
+            hour = 6; assert(!settings_theme_tick() && ui_theme == 1); hour = 7; assert(settings_theme_tick() && ui_theme == 0);
+            settings_save(); assert(!memcmp(file + 57, "theme=2\n", 8)); hour = 22; settings_set_theme(0); settings_load(); assert(settings_theme() == 2 && ui_theme == 1);
+            settings_set_theme(1); hour = 3; assert(!settings_theme_tick());   /* Dark by choice never turns */
+            hour = -1; settings_set_theme(0);
+        }
+        settings_set_theme(1); settings_save(); assert(file_len == 72 && !memcmp(file + 57, "theme=1\n", 8));
+        { int r0 = repaints; settings_set_theme(0); settings_load(); assert(settings_theme() == 1 && repaints == r0 + 1); }
+        file[63] = '7'; settings_set_theme(0); settings_load(); assert(settings_theme() == 0);   /* out of range: ignored */
+        settings_save(); assert(!memcmp(file + 57, "theme=0\n", 8));
     }
     vol = 70; settings_set_wall(0); settings_set_dock(7); repaints = 0; wall_rgb = 0; settings_load();
     assert(vol == 30 && settings_wall() == 2 && wall_rgb == 0x00923F20 && settings_dock() == 11 && repaints == 1 && settings_saved() == 1);
@@ -135,7 +157,7 @@ int main(void) {
         settings_set_wall(2); settings_load(); assert(settings_wall() == 4);
         memcpy(file, keep, sizeof keep); file_len = kl; settings_set_dock(11); settings_set_wall(2);
     }
-    may = 0; { int w = written; vol = 10; settings_save(); assert(settings_saved() == -2 && written == w && vol == 10 && file_len == 64); }   /* 4.10.0: not an admin, so nothing is written and the choice stays */
+    may = 0; { int w = written; vol = 10; settings_save(); assert(settings_saved() == -2 && written == w && vol == 10 && file_len == 72); }   /* 4.10.0: not an admin, so nothing is written and the choice stays */
     may = 1;
     card = 0; vol = 20; settings_save(); assert(settings_saved() == -1 && vol == 20 && settings_wall() == 2);   /* no card: said, and the choices stay */
     file_len = -1; card = 1; vol = 70; settings_load(); assert(vol == 70);                                         /* no file: nothing changes */
@@ -191,6 +213,9 @@ SX, SY = (W - 510) // 2, 36                            # 8.9.0: Settings' own wi
 GREY = (0x3B, 0x6E, 0xA5)
 ACCENT, CLAY, INK, TERRA, RED, GLYPH = (0x00, 0x62, 0xcc), (0x92, 0x3f, 0x20), (0x14, 0x13, 0x11), (0xb5, 0x50, 0x2c), (0xff, 0x5f, 0x57), (0xfa, 0xf8, 0xf4)
 def bar(c, a=128): return tuple((v * (256 - a) >> 8) + a for v in c)    # the menu bar over a wallpaper colour: a/256 white (Glass, 11.3.0); Standard is half itself, half white
+def dark(c, a=176): return tuple((v * (256 - a) + (g + 1) * a) >> 8 for v, g in zip(c, (0x1c, 0x1c, 0x1e)))   # 18.12.0: theme.h's Dark bar
+BAND_LIGHT, BAND_DARK = (0xf5, 0xf0, 0xeb), (0x2c, 0x2c, 0x2e)   # 18.13.0: a window frame's title band, Light and Dark
+TRAY_LIGHT, TRAY_DARK = (0xef, 0xeb, 0xe4), (0x3a, 0x3a, 0x3c)   # 18.14.0: the dock tray
 fails_boot = []
 
 
@@ -279,11 +304,11 @@ try:
           and "menubar icons power" not in S.uart() and "menubar icons battery" not in S.uart(), S.uart()[-500:])
     ic = [0, 0] + [int(g) for g in icons.groups()] if icons else [0] * 8   # slot 0 is the battery's, empty here
     mid = lambda i: (ic[2 * i] + ic[2 * i + 1]) // 2
-    dark = lambda lo, hi: sum(1 for p in box(base, lo, 3, hi - lo, 19) if max(p) < 0x60)
+    inked = lambda lo, hi: sum(1 for p in box(base, lo, 3, hi - lo, 19) if max(p) < 0x60)
     shift = (ic[3] - ic[2]) * 28 // 26   # where the power symbol stood: sg(12) + the icon left of the speaker, the speaker's span being sg(26)
     old = (ic[2] - shift, ic[3] - shift)
-    check("the speaker is drawn in the bar (ink in its column)", dark(ic[2] + 4, ic[3] - 4) > 20, dark(ic[2] + 4, ic[3] - 4))
-    check("13.28.1: nothing is drawn where the power symbol stood", dark(old[0] + 4, old[1] - 4) < 5, (old, dark(old[0] + 4, old[1] - 4)))
+    check("the speaker is drawn in the bar (ink in its column)", inked(ic[2] + 4, ic[3] - 4) > 20, inked(ic[2] + 4, ic[3] - 4))
+    check("13.28.1: nothing is drawn where the power symbol stood", inked(old[0] + 4, old[1] - 4) < 5, (old, inked(old[0] + 4, old[1] - 4)))
     # ---- open from Spotlight ----
     S.key("f1"); S.key("s", "e", "t", "t")
     check("Spotlight lists exactly Settings for 'sett'", S.wait_for("spotlight: sett 1\n", 5), S.uart()[-300:])
@@ -341,6 +366,22 @@ try:
     check("Tab, Right: Glass goes from Standard to Frosted", S.press("right", "settings glass 3 Frosted\n"))
     fr = S.settle(lambda i: px(i, 300, 8) == bar(CLAY, 176))
     check("the menu bar is frosted: 176 of 256 white over Clay, not the half and half", px(fr, 300, 8) == bar(CLAY, 176) != bar(CLAY), (px(fr, 300, 8), bar(CLAY, 176)))
+    # 18.12.0 and 18.13.0: Theme, three rows down (Screen saver, Accent, Theme). Dark: the bar mixes near-black (theme.h) and
+    # every window frame's band turns dark; Left brings Light back to the bit.
+    for _ in range(3): S.key("tab"); time.sleep(0.3)
+    check("Tab to Theme, Right: Dark", S.press("right", "settings theme 1 Dark\n"))
+    dk = S.settle(lambda i: px(i, 300, 8) == dark(CLAY, 176) and px(i, SX + 100, SY + 16) == BAND_DARK)
+    check("the menu bar is dark: 176 of 256 near-black over Clay", px(dk, 300, 8) == dark(CLAY, 176), (px(dk, 300, 8), dark(CLAY, 176)))
+    check("Settings' own title band is dark, its close dot still red", px(dk, SX + 100, SY + 16) == BAND_DARK and px(dk, SX + 19, SY + 16) == RED,
+          (px(dk, SX + 100, SY + 16), px(dk, SX + 19, SY + 16)))
+    trays = lambda img, c: sum(1 for y in range(H - 110, H) for x in range(0, W, 2) if px(img, x, y) == c)
+    check("the dock's tray is dark (18.14.0): its colour fills the tray, the light one is gone", trays(dk, TRAY_DARK) > 400 and trays(dk, TRAY_LIGHT) == 0,
+          (trays(dk, TRAY_DARK), trays(dk, TRAY_LIGHT)))
+    check("Left: Light again", S.press("left", "settings theme 0 Light\n"))
+    lt = S.settle(lambda i: px(i, 300, 8) == bar(CLAY, 176) and px(i, SX + 100, SY + 16) == BAND_LIGHT)
+    check("Light is the frosted white bar and the cream band, as before", px(lt, 300, 8) == bar(CLAY, 176) and px(lt, SX + 100, SY + 16) == BAND_LIGHT,
+          (px(lt, 300, 8), px(lt, SX + 100, SY + 16)))
+    check("and the light tray, none of the dark one left", trays(lt, TRAY_LIGHT) > 400 and trays(lt, TRAY_DARK) == 0, (trays(lt, TRAY_LIGHT), trays(lt, TRAY_DARK)))
     time.sleep(0.5)
     n = len(S.uart()); S.key("esc")
     check("Esc closes Settings", S.wait_for("settings closed\n", 6, n))
@@ -414,7 +455,7 @@ finally:
 # ---- the card: what the first boot left, and a second boot on the same card ----
 r = mt("mtype", "::JT/SETTINGS.TXT")
 text = r.stdout.decode(errors="replace")
-check("JT/SETTINGS.TXT on the card holds the last choices", text == "volume=20\nwall=2\ndock=8\nzoom=1\nglass=3\nsleep=2\naccent=0\nlook=1\n", text)
+check("JT/SETTINGS.TXT on the card holds the last choices", text == "volume=20\nwall=2\ndock=8\nzoom=1\nglass=3\nsleep=2\naccent=0\ntheme=0\nlook=1\n", text)
 S = Session("b")
 try:
     if not S.wait_for("M2 input ready", 60) or not S.wait_for("settings loaded", 30):

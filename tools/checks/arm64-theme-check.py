@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+"""18.12.0, the first step of 20 (Themes): arch/arm64/theme.h, the table Settings' Theme picks from, and the menu bar that reads it.
+
+A host harness (clang, ASan, UBSan) builds theme.h on its own:
+1. Light is the bar as it always was, to the bit: for every wallpaper lane value (0 to 255) and every Glass setting (Clear 64 to
+   Tinted 224), theme_bar_px equals 11.3.0's (wall * (256 - a) >> 8) + a, under the same ink (0x1C1C1E) and rule (0xBDB8B0).
+2. Dark is readable everywhere: at every Glass setting, over white, black, mid grey and the pure primaries and secondaries, its
+   ink is at least 4.5 to 1 against the bar (WCAG AA for the bar's 13 px text), using WCAG's relative luminance.
+3. The index wraps both ways.
+4. 18.14.0, the dock: Light's tray is DOCK_TRAY_COLOR and its hairline 0xD6D0C6; Dark's differs. The tray is drawn in gui_tray,
+   crash.c blends the Pi's tiles against it, and the kept magnify tiles re-blend when it changes.
+5. 18.13.0, the windows: Light's frame is the old one (band 0xF5F0EB, title 0x1C1C1E, hairline 0xD9D3CB, hint 0x75726E);
+   every theme's title is at least 4.5 to 1 on its band, and Dark's grey status text too. gui_paint.c's frame draws the
+   band, hairline and title from gui_band and the rest (only the content well stays cream) and settings.c sets them.
+6. 18.15.0, the apps: Stocks' Light palette is its old page to the value, its Dark inks (text, muted, up, down) are at least
+   4.5 to 1 on every surface (page, sidebar, selected row), it asks for the theme when it draws and when idle, and JT_SYS_THEME
+   is 418 in jtsys.h and main.c.
+And desk.c draws every piece of the bar in the theme's ink and rule: no fixed near-black ink and no MENUBAR_RULE left in the bar.
+Mutants that must fail: the lane without its + 1 (Light shifts by one); Dark without its floor of 176 (unreadable over white at Clear).
+Needs only clang. Usage: tools/checks/arm64-theme-check.py   (from anywhere)
+"""
+import os, subprocess, sys, tempfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+THEME = open(os.path.join(ROOT, "arch", "arm64", "theme.h")).read()
+DESK = open(os.path.join(ROOT, "arch", "arm64", "desk.c")).read()
+HOST = r'''
+#include <math.h>
+#include <stdio.h>
+#include "theme.h"
+static const int glass[5] = { 64, 96, 128, 176, 224 };   /* settings.c: Clear, Light, Standard, Frosted, Tinted */
+static double lin(unsigned c) { double v = c / 255.0; return v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4); }
+static double lum(unsigned rgb) { return 0.2126 * lin(rgb >> 16 & 255) + 0.7152 * lin(rgb >> 8 & 255) + 0.0722 * lin(rgb & 255); }
+static double ratio(unsigned a, unsigned b) { double x = lum(a), y = lum(b); return x > y ? (x + 0.05) / (y + 0.05) : (y + 0.05) / (x + 0.05); }
+int main(void) {
+    if (THEMES < 2 || jt_themes[0].ink != 0x001C1C1Eu || jt_themes[0].rule != 0x00BDB8B0u || jt_themes[0].glass != 0x00FFFFFFu) return 10;
+    for (int g = 0; g < 5; g++) for (unsigned v = 0; v < 256; v++) {
+        unsigned a = (unsigned)glass[g], want = ((v * (256 - a)) >> 8) + a;
+        unsigned w = v << 16 | (255 - v) << 8 | (v * 7 & 255), got = theme_bar_px(0, w, glass[g]);
+        unsigned want_px = want << 16 | ((((255 - v) * (256 - a)) >> 8) + a) << 8 | ((((v * 7 & 255) * (256 - a)) >> 8) + a);
+        if (got != want_px) { printf("light: glass %d, wall %06x: %06x, not %06x\n", glass[g], w, got, want_px); return 11; }
+    }
+    static const unsigned walls[] = { 0xFFFFFF, 0x000000, 0x808080, 0xFF0000, 0x00FF00, 0x0000FF, 0xFFFF00, 0x00FFFF, 0xFF00FF, 0xE5E5E7 };
+    double worst = 99;
+    for (int t = 1; t < THEMES; t++) for (int g = 0; g < 5; g++) for (unsigned i = 0; i < sizeof walls / sizeof walls[0]; i++) {
+        double r = ratio(jt_themes[t].ink, theme_bar_px(t, walls[i], glass[g]));
+        if (r < worst) worst = r;
+        if (r < 4.5) { printf("%s: glass %d over %06x: %.2f to 1\n", jt_themes[t].name, glass[g], walls[i], r); return 12; }
+    }
+    if (theme_clamp(-1) != THEMES - 1 || theme_clamp(THEMES) != 0) return 13;
+    if (jt_themes[0].band != 0x00F5F0EBu || jt_themes[0].band_ink != 0x001C1C1Eu || jt_themes[0].band_rule != 0x00D9D3CBu || jt_themes[0].hint != 0x0075726Eu) return 14;
+    if (jt_themes[0].tray != 0x00EFEBE4u || jt_themes[0].tray_rule != 0x00D6D0C6u) return 16;   /* 18.14.0: Light's dock is DOCK_TRAY_COLOR */
+    for (int t = 1; t < THEMES; t++) if (jt_themes[t].tray == jt_themes[0].tray) return 17;
+    for (int t = 0; t < THEMES; t++) {   /* 18.13.0: every window title readable on its band; Dark's grey status text too */
+        double r = ratio(jt_themes[t].band_ink, jt_themes[t].band), h = ratio(jt_themes[t].hint, jt_themes[t].band);
+        if (r < 4.5 || (t && h < 4.5)) { printf("%s: title %.2f, hint %.2f to 1 on the band\n", jt_themes[t].name, r, h); return 15; }
+    }
+    printf("PASS %.2f\n", worst);
+    return 0;
+}
+'''
+
+def run(theme):
+    with tempfile.TemporaryDirectory() as t:
+        open(os.path.join(t, "theme.h"), "w").write(theme)
+        open(os.path.join(t, "h.c"), "w").write(HOST)
+        b = subprocess.run(["clang", "-std=gnu11", "-Wall", "-Wextra", "-Werror", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=all",
+                            "-I", t, os.path.join(t, "h.c"), "-o", os.path.join(t, "h"), "-lm"], capture_output=True, text=True)
+        if b.returncode: return ("build: " + b.stderr[-600:], "")
+        r = subprocess.run([os.path.join(t, "h")], capture_output=True, text=True, timeout=60)
+        return (r.returncode, r.stdout.strip())
+
+fails = []
+code, out = run(THEME)
+if code != 0: fails.append("theme.h on the host: %r %s" % (code, out))
+bar = DESK[DESK.index("static void menubar_base(void)"):]
+bar = bar[:bar.index("\n}\n")]
+if "theme_bar_px(ui_theme" not in bar: fails.append("menubar_base does not mix the theme's glass")
+if "MENUBAR_RULE" in DESK: fails.append("desk.c still draws MENUBAR_RULE, not the theme's rule")
+if "fb_color(0x001C1C1E)" in DESK: fails.append("desk.c still draws bar text in a fixed 0x001C1C1E, not BAR_INK")
+if "menu_mark_paint(sg(24), mb / 2, sg(20), BAR_INK)" not in DESK: fails.append("the bar's mark is not in the theme's ink")
+PAINT = open(os.path.join(ROOT, "kernel", "gui_paint.c")).read()
+frame = PAINT[PAINT.index("void gui_draw_traffic(int x, int y, int st){"):PAINT.index("void gui_draw_window_frame(int x, int y")]
+if frame.count("0x00F5F0EB") != 1 or "window_rect(x + 8, y + 30, w - 16, h - 38, 0x00F5F0EB)" not in frame:   # 18.13.0: only the content well stays cream
+    fails.append("gui_paint.c's frame still draws the band in a fixed cream, not gui_band")
+for want in ("gui_rounded_rect_on_wallpaper(x, y, w, h, gui_band, 18)", "gui_band_rule)", "gui_band_ink)"):
+    if want not in frame: fails.append("gui_paint.c's frame lacks " + want)
+SET = open(os.path.join(ROOT, "arch", "arm64", "settings.c")).read()
+if "gui_band = jt_themes[ui_theme].band;" not in SET: fails.append("settings.c does not hand the theme's band to the frames")
+# 18.14.0: the dock. The tray and its hairlines are gui_tray's; the Pi's tiles blend against it and its kept tiles re-blend.
+CRASH = open(os.path.join(ROOT, "arch", "arm64", "crash.c")).read()
+tray = PAINT[PAINT.index("void gui_draw_dock_tray_at("):]; tray = tray[:tray.index("\n}\n")]
+if "gui_rounded_rect_on_wallpaper(dock_x, y0, dock_w, dock_h, gui_tray, 18)" not in tray or tray.count("gui_tray_rule)") != 2: fails.append("the tray is not drawn in gui_tray")
+if "DOCK_TRAY_COLOR" in CRASH: fails.append("crash.c still blends the Pi's dock tiles against the fixed DOCK_TRAY_COLOR")
+if "mag_ttray[i] != gui_tray" not in CRASH: fails.append("the kept magnify tiles do not re-blend when the tray changes")
+if "gui_tray = jt_themes[ui_theme].tray;" not in SET: fails.append("settings.c does not hand the theme's tray to the dock")
+if "unsigned int gui_tray = DOCK_TRAY_COLOR" not in PAINT: fails.append("gui_tray does not start as DOCK_TRAY_COLOR")
+# 18.15.0, the apps: an app asks for the theme (JT_SYS_THEME, jtsys.h's jt_dark) and paints from a Light and a Dark palette.
+# Light must be the page as it was; in Dark every ink must be at least 4.5 to 1 on every surface it is drawn on.
+import re
+def wlum(c):
+    f = lambda v: v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
+    return 0.2126 * f((c >> 16 & 255) / 255) + 0.7152 * f((c >> 8 & 255) / 255) + 0.0722 * f((c & 255) / 255)
+def wratio(a, b): x, y = sorted((wlum(a), wlum(b))); return (y + 0.05) / (x + 0.05)
+APPS = [("user/stocks_pi.c", {"BG": 0x00F5F0EB, "SIDEBG": 0x00F1ECE6, "RULE": 0x00E0D8CE, "SELBG": 0x00E2D9CC, "INK": 0x001C1C1E,
+                              "MUTED": 0x00807468, "GREEN": 0x0041854B, "RED": 0x00B51616},
+         ["INK", "MUTED", "GREEN", "RED"], ["BG", "SIDEBG", "SELBG"]),
+        ("user/remindpi.c", {"BG": 0x00FAF8F6, "INK": 0x001C1C1E, "DIM": 0x0075726E, "GREY": 0x00A39C92, "SEL": 0x00F1EBE3,   # 18.16.0
+                             "FIELD": 0x00FFFFFF, "RULE": 0x00E4DED4},
+         ["INK", "DIM"], ["BG", "SEL", "FIELD"])]
+worst_app = 99.0
+for path, light, inks, grounds in APPS:
+    src = open(os.path.join(ROOT, path)).read()
+    pal = {m.group(1): (int(m.group(2), 16), int(m.group(3), 16)) for m in re.finditer(r"#define (\w+)\s+\(dark \? (0x[0-9A-Fa-f]+)u : (0x[0-9A-Fa-f]+)u\)", src)}
+    if set(pal) != set(light): fails.append("%s: its palette is %s, not %s" % (path, sorted(pal), sorted(light))); continue
+    for k, v in light.items():
+        if pal[k][1] != v: fails.append("%s: Light's %s is %06X, not the old %06X" % (path, k, pal[k][1], v))
+    for i in inks:
+        for g in grounds:
+            r = wratio(pal[i][0], pal[g][0]); worst_app = min(worst_app, r)
+            if r < 4.5: fails.append("%s: Dark's %s on %s is %.2f to 1" % (path, i, g, r))
+    if "dark = jt_dark();" not in src or "if (jt_dark() != dark)" not in src: fails.append("%s does not ask for the theme when it draws and when it is idle" % path)
+JTSYS = open(os.path.join(ROOT, "user", "jtsys.h")).read(); MAIN = open(os.path.join(ROOT, "arch", "arm64", "main.c")).read()
+if "#define JT_SYS_THEME 418" not in JTSYS or "#define JT_SYS_THEME 418" not in MAIN or "else if (n == JT_SYS_THEME) r = (long)ui_theme;" not in MAIN:
+    fails.append("JT_SYS_THEME is not 418 in both jtsys.h and main.c, answered with ui_theme")
+for name, a, b, want in [("the lane without its + 1", "(g + 1) * al", "g * al", 11),
+                         ("Dark without its floor", "0x00000000u, 176,", "0x00000000u, 0,", 12)]:
+    if a not in THEME: fails.append("the mutant %s no longer applies" % name); continue
+    got = run(THEME.replace(a, b, 1))[0]
+    if got != want: fails.append("the copy %s gave %r, not %d" % (name, got, want))
+if fails: print("FAIL: " + "; ".join(fails)); sys.exit(1)
+print("PASS: theme.h: Light is the old bar and window frame to the bit at every Glass; Dark's ink is at least %s to 1 over any wallpaper at any Glass; "
+      "every title reads on its band; the index wraps; desk.c's bar, gui_paint.c's frames and the dock read the theme (two mutants fail); "
+      "Stocks' and Reminders' Light pages are the old ones and their Dark inks are at least %.2f to 1" % (out.split()[-1], worst_app))

@@ -271,10 +271,10 @@ int dock_tile(int slot, int shadow) {   /* one slot's art onto the dock; shadow 
     unsigned char *art = 0;
     unsigned aw = 0, ah = 0, ach = 0;
     if (tile && png_decode(ICON_ART[icon], ICON_ART_LEN[icon], &art, &aw, &ah, &ach) == 0 && art && aw == ICON_ART_SIZE && ah == ICON_ART_SIZE && ach == 4) {
-        gui_icon_art_scale(art, tile, pw, DOCK_TRAY_COLOR);
+        gui_icon_art_scale(art, tile, pw, gui_tray);
         if (icon == 2) { cal_shown = cal_today(); if (cal_shown >= 0) cal_overlay(tile, pw, cal_shown); }   /* ICON_ART[2], Calendar */
-        if (!shadow) for (int i = 0; i < pw * pw; i++) if (tile[i] >> 24) tile[i] = DOCK_TRAY_COLOR;   /* 15.13.0: the soft edge is on the screen already; mixing it in twice would harden it */
-        gui_blit_tile(tile, cx - size / 2, cy_bottom - size, size, DOCK_TRAY_COLOR);
+        if (!shadow) for (int i = 0; i < pw * pw; i++) if (tile[i] >> 24) tile[i] = gui_tray;   /* 15.13.0: the soft edge is on the screen already; mixing it in twice would harden it */
+        gui_blit_tile(tile, cx - size / 2, cy_bottom - size, size, gui_tray);
         drawn = 1;
     }
     heap_release(mark);
@@ -444,6 +444,7 @@ void dock_mag_tick(void) {   /* 6.4.0: the grow-in, from the main loop; 8.9.0: a
    that its frame gives back (7.5.5 rescaled all eleven every frame, about 0.9 ms each at 1080p in QEMU). */
 static unsigned *mag_tile[DOCK_TILES];
 static int mag_tpw[DOCK_TILES], mag_tcal[DOCK_TILES], mag_tcap;
+static unsigned mag_ttray[DOCK_TILES];   /* 18.14.0: the tray each kept tile was blended against; a new theme re-blends */
 static unsigned mag_copy_cap;   /* words */
 extern int dock_scale_pct;
 void dock_mag_reserve(void) {
@@ -461,10 +462,10 @@ void dock_mag_reserve(void) {
 static unsigned *mag_tile_at(int i, int pw) {   /* the slot's resting tile, scaled once; 0 for any other size */
     if (pw != DOCK_ICON * (int)window_scale() || pw > mag_tcap || !mag_tile[i]) return 0;
     int cal = dock_tiles[i] == 3 ? cal_shown : -1;   /* slot 3, the live Calendar (tile 5 in 15.11.0's order): its date is drawn on the tile */
-    if (mag_tpw[i] != pw || mag_tcal[i] != cal) {
-        gui_icon_art_scale(mag_art[i], mag_tile[i], pw, DOCK_TRAY_COLOR);
+    if (mag_tpw[i] != pw || mag_tcal[i] != cal || mag_ttray[i] != gui_tray) {
+        gui_icon_art_scale(mag_art[i], mag_tile[i], pw, gui_tray);
         if (cal >= 0) cal_overlay(mag_tile[i], pw, cal);
-        mag_tpw[i] = pw; mag_tcal[i] = cal;
+        mag_tpw[i] = pw; mag_tcal[i] = cal; mag_ttray[i] = gui_tray;
     }
     return mag_tile[i];
 }
@@ -499,13 +500,13 @@ void dock_magnify(int mx, int slot) {
         int lx = shift + left[i], cx = lx + sz[i] / 2, pw = sz[i] * sc;
         gui_draw_icon_shadow(cx, cy_bottom, sz[i]);
         unsigned *tile = mag_tile_at(i, pw);
-        if (tile) gui_blit_tile(tile, lx, cy_bottom - sz[i], sz[i], DOCK_TRAY_COLOR);
+        if (tile) gui_blit_tile(tile, lx, cy_bottom - sz[i], sz[i], gui_tray);
         else {   /* no room for the kept tiles: one scratch tile, scaled every time, as before 7.5.5 */
             unsigned long mark = heap_mark();
             if ((tile = kmalloc((unsigned)(pw * pw) * 4))) {
-                gui_icon_art_scale(mag_art[i], tile, pw, DOCK_TRAY_COLOR);
+                gui_icon_art_scale(mag_art[i], tile, pw, gui_tray);
                 if (dock_tiles[i] == 3 && cal_shown >= 0) cal_overlay(tile, pw, cal_shown);
-                gui_blit_tile(tile, lx, cy_bottom - sz[i], sz[i], DOCK_TRAY_COLOR);
+                gui_blit_tile(tile, lx, cy_bottom - sz[i], sz[i], gui_tray);
             }
             heap_release(mark);
         }

@@ -9,10 +9,12 @@ does: get number of displays, set display number, then the framebuffer tags, whi
 3. A refused allocation, a different size, or the other red-blue order: no mirror, and display 0 is still selected after.
 4. disp2_copy copies a rectangle from the first screen's buffer into the second at their own pitches, and clips at the
    second screen's edges (ASan watches the buffer's bounds).
-Mutants that must fail: without the select back to display 0; without the clip; without the pixel-order test.
+5. main.c's fb_copy mirrors every rectangle, whether the CPU or the V3D (`gpu present on`) presents it (18.11.2).
+Mutants that must fail: without the select back to display 0; without the clip; without the pixel-order test; without the
+V3D path's mirror.
 Needs only clang. Usage: tools/checks/arm64-display2-check.py   (from anywhere)
 """
-import os, subprocess, sys, tempfile
+import os, re, subprocess, sys, tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SRC = open(os.path.join(ROOT, "arch", "arm64", "display2.c")).read()
@@ -105,7 +107,66 @@ for name, a, b in [("without the select back to display 0", "    d2_select(0);  
                    ("without the pixel-order test", "\n             && (int)(mbox[19] == 1) == swap;", ";")]:
     if a not in SRC: fails.append("the mutant %s no longer applies" % name); continue
     if run(SRC.replace(a, b, 1)) == 0: fails.append("the copy %s passed" % name)
+
+# 5 (18.11.2). main.c's fb_copy, cut out of main.c and built here with its cache maintenance taken out: whether the CPU or
+# the V3D (`gpu present on`, a stub that paints the first screen) presents a rectangle, the second screen gets it too.
+# Before 18.11.2 the V3D's path returned early and the mirror froze.
+MAIN = open(os.path.join(ROOT, "arch", "arm64", "main.c")).read()
+FBC = re.search(r"\nstatic void fb_copy\(int x, int y, int w, int h\) \{.*?\n\}\n", MAIN, re.S)
+FBHOST = r'''
+#include <assert.h>
+#include <string.h>
+#define DISP2_HOST_TEST
+#define D2_PTR(a) ((void)(a), (unsigned *)0)
+volatile unsigned mbox[36];
+int mbox_call(void) { return 0; }
+#include "display2.c"
+#define W 64
+#define H 40
+static unsigned back[W * H], scan[W * H], two[W * H];
+unsigned *fb = back, *fb_scan = scan, fb_pitch = W;
+static int v3d;
+int gpu_present(unsigned *s, unsigned *b, unsigned pitch, int x, int y, int w, int h) {   /* the V3D: paints the first screen */
+    if (!v3d) return 0;
+    for (int j = y; j < y + h; j++) memcpy(s + j * pitch + x, b + j * pitch + x, (unsigned)w * 4);
+    return 1;
+}
+#include "fbcopy.c"
+int main(void) {
+    disp2_fb = two; disp2_pitch = W; disp2_w = W; disp2_h = H;
+    for (v3d = 0; v3d < 2; v3d++) {
+        memset(scan, 0, sizeof scan); memset(two, 0, sizeof two);
+        for (unsigned i = 0; i < W * H; i++) back[i] = 0x00102030u + i + (unsigned)v3d;
+        fb_copy(8, 4, 20, 10);
+        for (int j = 0; j < H; j++) for (int i = 0; i < W; i++) {
+            int in = i >= 8 && i < 28 && j >= 4 && j < 14;
+            unsigned want = in ? back[j * W + i] : 0;
+            if (scan[j * W + i] != want) return 10 + v3d;   /* the first screen */
+            if (two[j * W + i] != want) return 20 + v3d;    /* the mirror */
+        }
+    }
+    return 0;
+}
+'''
+def run_fb(fbc):
+    fbc = re.sub(r'__asm__ volatile \(".*?"[^;]*\);', ";", fbc, flags=re.S)
+    with tempfile.TemporaryDirectory() as t:
+        open(os.path.join(t, "display2.c"), "w").write(SRC)
+        open(os.path.join(t, "fbcopy.c"), "w").write(fbc)
+        open(os.path.join(t, "h.c"), "w").write(FBHOST)
+        b = subprocess.run(["clang", "-std=gnu11", "-Wall", "-Wextra", "-Werror", "-Wno-unused-function", "-g", "-fsanitize=address,undefined",
+                            "-fno-sanitize-recover=all", "-I", t, os.path.join(t, "h.c"), "-o", os.path.join(t, "h")], capture_output=True, text=True)
+        if b.returncode: return "build: " + b.stderr[-600:]
+        r = subprocess.run([os.path.join(t, "h")], capture_output=True, text=True, timeout=60)
+        return r.returncode
+if not FBC: fails.append("fb_copy is no longer in arch/arm64/main.c")
+else:
+    r = run_fb(FBC.group(0))
+    if r != 0: fails.append("fb_copy: %r (10/11: the first screen, 20: the mirror by the CPU, 21: the mirror while the V3D presents)" % (r,))
+    a5 = "        if (disp2_fb) disp2_copy(fb, fb_pitch, x, y, w, h);   /* 18.11.2"
+    if a5 not in FBC.group(0): fails.append("the mutant without the V3D path's mirror no longer applies")
+    elif run_fb(FBC.group(0).replace(a5, "        /* */ /* 18.11.2", 1)) != 21: fails.append("fb_copy without the V3D path's mirror passed")
 if fails: print("FAIL: " + "; ".join(fails)); sys.exit(1)
 print("PASS: display2.c on a fake firmware: one monitor or an old firmware leaves it alone; two get a mirror allocated on display 1 "
-      "with display 0 selected again; a refused, wrong-sized or other-order screen gives none; the copy keeps both pitches and clips "
-      "(three mutants fail)")
+      "with display 0 selected again; a refused, wrong-sized or other-order screen gives none; the copy keeps both pitches and clips; "
+      "main.c's fb_copy mirrors whether the CPU or the V3D presents (four mutants fail)")

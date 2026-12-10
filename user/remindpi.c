@@ -22,13 +22,17 @@
 #include "libjt/hires.h"
 #define JT_EV_RELOAD 6   /* 16.2.0, Pi only (arch/arm64/appwin.c app_reload): Samantha changed the file this app shows; read it again. Here, not in jtsys.h, which every app and picture is built from */
 
-#define BG     0x00FAF8F6
-#define INK    0x001C1C1E
-#define DIM    0x0075726E
-#define GREY   0x00A39C92
-#define SEL    0x00F1EBE3
+/* 18.16.0: each colour is a pair, Dark's first; draw() asks the theme (jt_dark, JT_SYS_THEME) and so does the idle loop.
+   Light is the old palette to the bit. WHITE stays white: it is the tick inside a done circle, on the accent. */
+static int dark JT_DATA;
+#define BG     (dark ? 0x001C1C1Eu : 0x00FAF8F6u)
+#define INK    (dark ? 0x00F5F5F7u : 0x001C1C1Eu)
+#define DIM    (dark ? 0x00AEAEB2u : 0x0075726Eu)
+#define GREY   (dark ? 0x008E8E93u : 0x00A39C92u)
+#define SEL    (dark ? 0x002C2C2Eu : 0x00F1EBE3u)
+#define FIELD  (dark ? 0x002C2C2Eu : 0x00FFFFFFu)
+#define RULE   (dark ? 0x0038383Au : 0x00E4DED4u)
 #define WHITE  0x00FFFFFF
-#define RULE   0x00E4DED4
 #define ACCENT jt_accent()   /* 13.21.0: the accent Settings picked */
 
 #define MAXR   24
@@ -177,6 +181,7 @@ static void keep_sel_visible(void) {
 static int todo(void) { int n = 0; for (int i = 0; i < count; i++) n += !list[i].done; return n; }
 
 static void draw(void) {
+    dark = jt_dark();
     rect(0, 0, (int)win.width, (int)win.height, BG);
     int w = (int)win.width, ty = 18;
     text(JT_FACE_BOLD, "Reminders", PAD, ty, ACCENT);
@@ -201,10 +206,10 @@ static void draw(void) {
         text(JT_FACE_BODY, t, PAD + 2 * CIRC_R + 14, cy - jt_text_height(JT_FACE_BODY) / 2, list[i].done ? GREY : INK);
         if (i + 1 < count && i + 1 < top + v) rect(PAD + 2 * CIRC_R + 14, y + ROW_H - 1, w - (PAD + 2 * CIRC_R + 14) - PAD, 1, RULE);
     }
-    /* the text field: a white bar with a hairline border, the caret when it holds the keys */
+    /* the text field: a white bar (Dark: a grey one) with a hairline border, the caret when it holds the keys */
     int fy = field_y(), fx = PAD, fw = w - 2 * PAD;
     rect(fx, fy, fw, FIELD_H, sel < 0 ? ACCENT : RULE);
-    rect(fx + 1, fy + 1, fw - 2, FIELD_H - 2, WHITE);
+    rect(fx + 1, fy + 1, fw - 2, FIELD_H - 2, FIELD);
     int tx = fx + 12, tyy = fy + (FIELD_H - jt_text_height(JT_FACE_BODY)) / 2;
     if (entry_len == 0) {
         text(JT_FACE_BODY, full ? "The list is full" : "New Reminder", tx, tyy, GREY);
@@ -285,7 +290,11 @@ void _start(int argc, char **argv) {
         int r = jt_window_poll(&ev, flags);
         if (r == 1 && jt_window_resized(&ev, &win)) { draw(); flags = JT_POLL_PRESENT; continue; }
         flags = 0;
-        if (r == -11 /* -EAGAIN */) { jt_sched_yield(); continue; }
+        if (r == -11 /* -EAGAIN */) {   /* 18.16.0: Settings may have changed the theme while this sat idle */
+            if (jt_dark() != dark) { draw(); jt_write(1, dark ? "reminders: theme dark\n" : "reminders: theme light\n", dark ? 22 : 23); flags = JT_POLL_PRESENT; }
+            else jt_sched_yield();
+            continue;
+        }
         if (r != 1) break;
 
         if (ev.kind == JT_EV_CLICK) {

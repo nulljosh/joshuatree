@@ -49,6 +49,8 @@ Other make targets: `make run` boots the PC build, `make samantha` boots straigh
 - **Screen sleep.** Five minutes with no key or mouse blanks the picture. A key wakes it. This is not suspend.
 - **Power.** `reboot` and `shutdown` in the Terminal. Both write open files to the card first.
 - **Focus.** `focus on` keeps app notices out of the menu bar. `focus off` turns it back on.
+- **Themes (Pi).** Settings, Display, Theme: Light, Dark or Auto. Dark turns the menu bar, every window's title band and the dock dark, with white text, at any Glass setting. Auto is Dark from 7 pm to 7 am. Inside apps, Stocks and Reminders go dark too, and one left open turns when Auto does. Settings closes open apps when it opens, so open them again after changing the theme there. The other apps follow one at a time.
+- **A second screen (Pi).** Plug a monitor into the other micro HDMI port before you start: it mirrors the first. `screens` in the Terminal says how many the Pi found.
 - **Calendar.** Views 1 Day, 2 Week, 3 Month, 4 Year. T jumps to today. Enter edits the selected day. Events are in `JT/EVENTS.TXT`.
 
 ### Terminal
@@ -79,6 +81,9 @@ The Terminal has a zsh style prompt, `joshua@tree % `. Each of the two sessions 
 | `install NAME` | Fetch a signed app from the store |
 | `update`, `update install` | Check for a new release, install it (admin) |
 | `userrun NAME` | Start an app from `JT/APPS/` |
+| `stick ls`, `stick cat NAME`, `stick copy NAME`, `sudo stick run NAME` | A USB stick formatted on a Mac (MS-DOS FAT): list it, print or copy a file, run an app on it (Pi) |
+| `board`, `cores`, `smp test`, `gpu test`, `temp` | Check the Pi: every core, the GPU and the temperature, all at once with `board` |
+| `screens`, `gpu present on`, `gpu present off` | How many monitors the Pi found; draw the desktop with the GPU or the CPU (Pi) |
 | `debug NAME [STEPS]` | Run an app one instruction at a time |
 | `userrun plankc build NAME.PK` | Build a Plank program on the Pi |
 | `userrun code NAME.PK` | Open the editor |
@@ -117,7 +122,9 @@ sudo cat jt/home/bob/NOTE.TXT    # another person's folder, as admin
 - **Blackcomb (the browser).** Tab picks the next link, Enter follows it. Ctrl+L or a letter starts a new address. Cmd+T opens a tab. The star saves a page as a bookmark. Type `mail:` in the address bar for your inbox. Pages have no JavaScript and no images in the text browser. HTTPS checks against Mozilla's root list. A site signed by anyone else fails on purpose.
 - **Photos.** Shows `.JPG` files in a `PHOTOS` folder. Enter opens one, then r, b and + edit it. Edits are kept. 0 undoes them.
 - **Games.** Chess (you play White), Solitaire, Paddle, Bricks, Depths (a first-person maze, find the pale door), Snake, Mines, Toroid, Hamurapi, Keyrate and Coda (name the film from the line). Esc closes each one. In Paddle, Bricks and Depths hold a key to keep moving; in Paddle and Bricks you can also drag with the mouse.
-- **Settings.** Wallpaper, sound, dock size and magnify, Wi-Fi, Bluetooth, Language (twelve languages), Users, and a screen saver.
+- **Settings.** Wallpaper, Glass (how see-through the menu bar is), Accent, Theme, sound, dock size and magnify, Wi-Fi, Bluetooth, Language (twelve languages), Users, and a screen saver.
+- **Keyrate.** A typing test. Tab steps through words, a quote, a drill of the keys you miss most, and lessons from the home row out. Before you type: Left and Right pick the length (15, 30 or 60 seconds, or 25 or 50 words), Up adds capitals, punctuation and numbers, Down uses the 200 most common words, and Ctrl+V types your own copied text (not counted toward your best).
+- **Epiphany (the PC build and the web demo).** A markets terminal: a watchlist of 40, a portfolio, Autopilot and a Situation tab with the earthquakes and weather warnings near you. `/` opens a command bar: `AAPL GP` charts a ticker, `AAPL DES` describes it, `AAPL ABOVE 250` or `AAPL MOVE 5` sets an alert, `AAPL OFF` clears it. A fired alert shows in red in the window. Not on the Pi yet: it needs a way for apps to fetch from the web there.
 - **Blackcomb tabs and Top Sites.** A second tab shows a tab strip. Type two letters of a page you visited to get it offered.
 
 ### Samantha
@@ -223,6 +230,10 @@ Joshua Tree booted on a real Pi 4 on 2026-10-06. The board list to try is [TESTI
 | Bluetooth LE mouse | Pairs and moves the pointer on the board. Classic headphones and keyboards are still being tested (see Mouse and Bluetooth) |
 | SD card files | Read, write and apps across a reboot (SD card in the EMMC2 slot) |
 | Sound out of the 3.5 mm jack | Works in QEMU. Not yet heard on the board in every case |
+| The GPU (V3D) drawing the desktop | Works with `gpu present on`; `gpu test` checks each step |
+| All four cores | Awake and running apps; `smp test` checks them |
+| USB sticks (FAT, formatted on a Mac) | Read, copy, and run an app with `sudo stick run NAME` |
+| A second HDMI monitor | Mirrors the first. Not yet tried on the board (TESTING step 61) |
 | Wired Ethernet | Not yet |
 
 Each app runs in user mode, in its own window. It cannot touch the kernel or another app.

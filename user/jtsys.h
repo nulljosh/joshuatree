@@ -293,6 +293,11 @@ static inline int jt_sysinfo(struct jt_sysinfo *si)               { return jt_sy
 /* 13.21.0, the Pi: the accent colour Settings picked (Display, Accent), 0x00RRGGBB, read once per run. Where the
    kernel has no such call (i386 answers -ENOSYS): the house blue, #0062cc. */
 #define JT_SYS_ACCENT 415
+/* 18.15.0, the Pi: the theme showing (Settings, Display, Theme), 1 for Dark. Asked each time, never kept: Auto turns it at
+   19:00 and 07:00 while an app is open, so an app asks again when it is idle and repaints if it changed. Where the kernel
+   has no such call (i386 answers -ENOSYS): Light. */
+#define JT_SYS_THEME 418
+static inline int jt_dark(void) { return jt_syscall(JT_SYS_THEME, 0, 0, 0) == 1; }
 #define JT_SYS_MAIL         416 /* 13.25.0, Pi only: (op) 0 asks the kernel for Mail's sign-in sheet (1 asked, 0 already signed in), 1 says whether mail is signed in */
 static unsigned jt_accent_c JT_DATA __attribute__((unused));
 static inline unsigned jt_accent(void) {

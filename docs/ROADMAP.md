@@ -6,7 +6,7 @@ Where it is going, and what has shipped. Open work only. Finished work is in the
 
 A freestanding kernel for i386 and the Raspberry Pi 4, no libc.
 
-**Latest**: 18.4: price alerts.
+**Latest**: 18.16: dark mode.
 
 <!-- NOTE: The **Latest** field is public-facing copy synced to the landing page's h1/eyebrow. Must read as a feature announcement ("Introducing X."), never a changelog line. Update alongside version bumps. tools/gen/inject-landing-headline.sh reads this line automatically. -->
 
@@ -28,7 +28,7 @@ Rules:
 4. **A 64-bit libjt** [Opus], so the ring-3 apps run on the PC (slice 4b).
 5. **Benchmarks in CI** [Sonnet]. Record `tools/bench.sh` and `perf` each release, fail a PR that slows one by more than 10%.
 6. **Tracker hygiene** [Haiku]. Labels by area and size, and a pinned good-first-issue list (Asterinas and Managarm do this; their trackers stay readable at thousands of issues).
-7. **Our apps, kept current** [Opus]. Copies of Joshua's apps went stale (Epiphany sat 447 commits behind). 16.2.1: `tools/apps-upstream.json` and `tools/app-drift.py` name the stalest copy. 16.3.0: Epiphany's Simulator became Autopilot, the real app's SSO-or-BIL rule from `/api/trend`. 16.4.0: Keyrate scores by the real app's own vectors and shows the five worst keys. 16.5.0: Toroid's six named patterns and speed, caught up. 16.6.0: Keyrate's real words and quotes. 18.3.0: Keyrate's drill, 25 words for the keys you miss. 18.4.0: Epiphany's price and move alerts, a menu bar notice on the Pi. Next: Epiphany's map, then Keyrate's lessons. Checks: `app-drift-check.py`, `epiphany-alerts-check.py`, `worker-trend-check.mjs`, `keyrate-score-check.py`, `keyrate-drill-check.py`, `keyrate-words-check.py`, `toroid-life-check.py`.
+7. **Our apps, kept current** [Opus]. Copies of Joshua's apps went stale (Epiphany sat 447 commits behind). 16.2.1: `tools/apps-upstream.json` and `tools/app-drift.py` name the stalest copy. 16.3.0: Epiphany's Simulator became Autopilot, the real app's SSO-or-BIL rule from `/api/trend`. 16.4.0: Keyrate scores by the real app's own vectors and shows the five worst keys. 16.5.0: Toroid's six named patterns and speed, caught up. 16.6.0: Keyrate's real words and quotes. 18.3.0: Keyrate's drill, 25 words for the keys you miss. 18.4.0: Epiphany's price and move alerts, a menu bar notice on the Pi. 18.5.0: Keyrate's lessons, home row first, the next key and its finger shown. 18.6.0: Epiphany's map as a list, the past day's earthquakes near the machine on the Situation tab. 18.7.0: the weather warnings in effect there, Environment Canada's or the US Weather Service's, worst first. Next: the map's wildfires. 18.8.0: Keyrate's lengths, 15, 30 or 60 seconds or 25 or 50 words, a best for each. 18.9.0: its punctuation and numbers. 18.10.0: its 200 list. 18.11.0: your own text, pasted. 18.11.1: Epiphany's fired alerts show in its own window, since Epiphany is in the PC build only and that kernel has no menu bar notices; its try-it steps (TESTING 63 to 65) move to the web demo. Checks: `app-drift-check.py`, `epiphany-alerts-check.py`, `worker-trend-check.mjs`, `keyrate-score-check.py`, `keyrate-drill-check.py`, `keyrate-lesson-check.py`, `keyrate-length-check.py`, `keyrate-punct-check.py`, `keyrate-custom-check.py`, `worker-quakes-check.mjs`, `worker-wxalerts-check.mjs`, `ring3quakes-live-check.py`, `keyrate-words-check.py`, `toroid-life-check.py`.
 
 ### Version plan
 
@@ -205,7 +205,7 @@ Each major below has a gate, the same as 16 to 20. The order inside an era can s
 
 #### 20 Themes
 
-- **Themes in Settings** [Opus]. One table of colours per theme that the desktop, dock, menu bar, window chrome and apps all read, three to five themes, and a dark mode that follows the clock. The poster redesign was dropped on 2026-12-09; 18.2.0's Poster wallpaper (`arch/arm64/poster_wall.h`) stays as a wallpaper.
+- **Themes in Settings** [Opus]. One table of colours per theme that the desktop, dock, menu bar, window chrome and apps all read, three to five themes, and a dark mode that follows the clock. 18.12.0: the table (`arch/arm64/theme.h`) and Settings, Display, Theme with Light and Dark, the menu bar first. 18.13.0: the window frames and Auto, Dark from 19:00 to 07:00. 18.14.0: the dock. 18.15.0: the apps can ask (`JT_SYS_THEME`, `jt_dark()`), and Stocks is the first in Dark. 18.16.0: Reminders. Next: the other Pi apps one at a time, then more themes. The poster redesign was dropped on 2026-12-09; 18.2.0's Poster wallpaper (`arch/arm64/poster_wall.h`) stays as a wallpaper.
 - **Window chrome.** A 1px ink border, a hatched title bar, no shadows. Title bar buttons get proper proportions, and dock icon padding gets even spacing [Sonnet].
 - **Typeface.** Proportional fonts beyond DejaVu, loaded from disk and picked in Settings. Reference from Joshua: a tight grotesque sans for body and headlines, one display face for titles, hairline rules, flat colour blocks. Sans only in the UI chrome [Sonnet].
 - **Type QA.** Spacing, baselines and weights across Notes, the document app and the Terminal, every printable character, long lines, selection [Opus].

@@ -3,6 +3,10 @@
 change pills on the left and an anti-aliased line chart of the selected symbol on the right (headless QEMU, own private
 scratch). The pill and the detail line show the same day change (latest quote against previous close), and the app
 prints "stocks: day SYM row R detail D" in basis points; this check fails if the two disagree or are not the day change.
+18.15.0: Settings (from Spotlight) turns Theme to Dark. Settings is drawn by the kernel and closes every app when it opens
+(settings_ui.h, app_kill "closed for Settings"), so Stocks closes for it; opened again, its page is near-black, its sidebar
+has none of the light page left and its pills keep their colours.
+18.16.0: Reminders, opened from Spotlight while Dark is on, starts dark: a near-black page and a grey text field, no light left.
 
 7.6.0: no sample data. Opening Stocks makes the kernel fetch today's quotes (arch/arm64/feeds.c) and serve STOCKS.TXT
 from RAM. Here the feedsfix build fetches them from this script's own server on the host (a fixture, test only) through
@@ -190,6 +194,52 @@ try:
     check("Spotlight finds Stocks and Enter opens its window", wait_for("M3c window stocks first frame", 8, n), uart()[n:][-300:])
     n = len(uart()); time.sleep(0.5); click(fx + 19, fy + 16)
     check("its red dot closes it: the app exits 0", wait_for("M3c app stocks exit 0", 6, n), uart()[n:][-300:])
+    # ---- 18.15.0: Dark. Settings closes Stocks when it opens (app_kill), turns the theme; Stocks opened again is dark ----
+    DARK_BG = (0x1c, 0x1c, 0x1e)
+    n = len(uart()); key("f1"); wait_for("spotlight open", 3, n)
+    for k in "stoc": key(k)
+    key("ret")
+    check("Spotlight opens Stocks again, Light", wait_for("M3c window stocks first frame", 8, n), uart()[n:][-300:])
+    time.sleep(0.5)
+    check("its page is the light one", px(shot(), cx0 + 400, cy0 + 4) == BG)
+    n = len(uart()); key("f1"); wait_for("spotlight open", 3, n)
+    for k in "sett": key(k)
+    key("ret")
+    check("Spotlight opens Settings, in About", wait_for("settings section 0 About\n", 6, n), uart()[n:][-300:])
+    check("Stocks closes for it (M3c app stocks closed for Settings)", "M3c app stocks closed for Settings" in uart()[n:], uart()[n:][-300:])
+    n = len(uart()); key("down"); disp = wait_for("settings section 1 Display\n", 4, n)
+    for _ in range(4): key("tab"); time.sleep(0.3)   # Wallpaper, Glass, Screen saver, Accent, Theme (arm64-settings-check.py)
+    n = len(uart()); key("right")
+    check("Display, Theme, Right: Dark", disp and wait_for("settings theme 1 Dark\n", 6, n), uart()[n:][-300:])
+    m = len(uart()); key("esc")
+    check("Esc closes Settings", wait_for("settings closed\n", 6, m), uart()[m:][-300:])
+    n = len(uart()); key("f1"); wait_for("spotlight open", 3, n)
+    for k in "stoc": key(k)
+    key("ret")
+    check("Spotlight opens Stocks again, now in Dark", wait_for("M3c window stocks first frame", 8, n), uart()[n:][-300:])
+    time.sleep(0.8)
+    dk = shot(os.environ.get("JT_STOCKS_DARK_SHOT"))
+    check("Stocks' page is near-black", px(dk, cx0 + 400, cy0 + 4) == DARK_BG, px(dk, cx0 + 400, cy0 + 4))
+    side = region(dk, cx0, cy0, 300, vh)
+    pills = sum(1 for c in side if c in (GREEN, PILLRED))
+    check("the pills keep their green and red, white text reads on them (%d pill pixels)" % pills, pills > 800, pills)
+    check("the sidebar is dark too: no light page left in it", (0xf5, 0xf0, 0xeb) not in side and (0xf1, 0xec, 0xe6) not in side)
+    n = len(uart()); key("esc")
+    check("Esc closes it", wait_for("M3c app stocks exit 0", 4, n), uart()[n:][-300:])
+    # ---- 18.16.0: Reminders opened while Dark is on starts dark: near-black page, grey text field, none of its light page ----
+    n = len(uart()); key("f1"); wait_for("spotlight open", 3, n)
+    for k in "remi": key(k)
+    key("ret")
+    rm = wait_for("M3c window reminders first frame", 8, n) and re.search(r"M3c window reminders (\d+)x(\d+) at (\d+),(\d+)\n", uart()[n:])
+    check("Spotlight opens Reminders in Dark", rm, uart()[n:][-300:])
+    if rm:
+        rw, rh, rx, ry = map(int, rm.groups()); time.sleep(0.8)
+        rd = shot(os.environ.get("JT_REMINDERS_DARK_SHOT")); page = region(rd, rx, ry, rw, rh)
+        check("its page is near-black", px(rd, rx + rw // 2, ry + 4) == DARK_BG, px(rd, rx + rw // 2, ry + 4))
+        check("its text field is the dark grey one (%d pixels) and no light page is left" % page.count((0x2c, 0x2c, 0x2e)),
+              page.count((0x2c, 0x2c, 0x2e)) > 2000 and (0xfa, 0xf8, 0xf6) not in page and (0xff, 0xff, 0xff) not in page)
+        n = len(uart()); key("esc")
+        check("Esc closes Reminders", wait_for("M3c app reminders exit 0", 4, n), uart()[n:][-300:])
     u = uart()
     for bad in ("KERNEL CRASH", "M3c load FAIL", "oom"):
         check("%r never printed" % bad, bad not in u)

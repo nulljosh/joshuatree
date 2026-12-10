@@ -397,6 +397,7 @@ extern unsigned long resume_user(const struct frame *f, unsigned long sp, const 
 #define JT_SYS_SPAWN 410        /* 8.4.0: spawn and wait, see app_spawn */
 #define JT_SYS_WAIT 411
 #define JT_SYS_HELD 417         /* 15.12.0: boot.c's keys_held */
+#define JT_SYS_THEME 418        /* 18.15.0: the theme showing (settings.c's ui_theme), 1 Dark, as the return value */
 #define JT_SYS_NOTIFY 413       /* 13.7.0: see ufile_notify */
 #define JT_SYS_PRINT 414        /* 13.13.0: see ufile_print */
 #define JT_SYS_ACCENT 415       /* 13.21.0: the accent colour Settings picked, as the return value */
@@ -1097,12 +1098,13 @@ void exc_el0_sync(struct frame *f, const unsigned long *fp) {   /* fp: the app's
             else if (n == JT_SYS_CONNECT) r = sock_connect(a0, f->x[1]);   /* 8.5.0 */
             else if (n == JT_SYS_CLIPBOARD) r = app_clip(a0, f->x[1], f->x[2]);   /* 3.10.0 */
             else if (n == JT_SYS_ACCENT) r = (long)ui_accent;   /* 13.21.0 */
+            else if (n == JT_SYS_THEME) r = (long)ui_theme;     /* 18.15.0 */
             else if (n == JT_SYS_TASKS) {
                 if (!a0 || !user_writable(a0, 20)) r = -14;
                 else { unsigned t = (unsigned)(cnt_now() / (cnt_hz() / 100)); for (int i = 0; i < 20; i++) ((unsigned char *)a0)[i] = i < 4 ? (unsigned char)(t >> (8 * i)) : 0; r = 0; }
             }
             else r = ufile_syscall(n, a0, f->x[1], f->x[2]);   /* M3d: the file calls; -ENOSYS (-38) for every number the ARM kernel does not answer yet, JT_SYS_AUDIO_RECORD (394) among them */
-            if (n != JT_SYS_READ && n != JT_SYS_AUDIO && n != JT_SYS_TEXT2 && n != JT_SYS_HELD) svc_log(n, a0, r);   /* a read is every few hundred bytes of a file, audio a hundred calls a second: the UART would drown */
+            if (n != JT_SYS_READ && n != JT_SYS_AUDIO && n != JT_SYS_TEXT2 && n != JT_SYS_HELD && n != JT_SYS_THEME) svc_log(n, a0, r);   /* a read is every few hundred bytes of a file, audio a hundred calls a second, the theme every idle pass: the UART would drown */
             f->x[0] = (unsigned long)r;
         }
         return;
@@ -1626,8 +1628,12 @@ unsigned *fb_scan;
 int fb_defer, fb_mute, fb_tag, fd_x0, fd_y0, fd_x1, fd_y1;   /* fb_tag: the batch moved a window (FB_TRACE prints it) */
 int off_on;   /* off_begin's buffer is the target: a flush waits for off_end, as fb points into that buffer */
 int gpu_present(unsigned *scan, unsigned *back, unsigned pitch, int x, int y, int w, int h);   /* gpu.c, 13.29.0 */
+extern unsigned *disp2_fb; void disp2_copy(const unsigned *src, unsigned pitch, int x, int y, int w, int h);   /* display2.c, 18.1.0 */
 static void fb_copy(int x, int y, int w, int h) {   /* clipped already */
-    if (fb_scan && gpu_present(fb_scan, fb, fb_pitch, x, y, w, h)) return;   /* 13.29.0: `gpu present on`; 0 means the CPU copies, as before */
+    if (fb_scan && gpu_present(fb_scan, fb, fb_pitch, x, y, w, h)) {   /* 13.29.0: `gpu present on`; 0 means the CPU copies, as before */
+        if (disp2_fb) disp2_copy(fb, fb_pitch, x, y, w, h);   /* 18.11.2: the V3D paints the first screen only; the CPU mirrors */
+        return;
+    }
     for (int j = y; j < y + h; j++) {
         unsigned o = (unsigned)j * fb_pitch + (unsigned)x;
         if (fb_scan) {
@@ -1639,8 +1645,7 @@ static void fb_copy(int x, int y, int w, int h) {   /* clipped already */
         for (a &= ~63UL; a < e; a += 64) __asm__ volatile ("dc civac, %0" :: "r"(a) : "memory");
     }
     __asm__ volatile ("dsb sy" ::: "memory");
-    { extern unsigned *disp2_fb; void disp2_copy(const unsigned *src, unsigned pitch, int x, int y, int w, int h);
-      if (disp2_fb) disp2_copy(fb, fb_pitch, x, y, w, h); }   /* 18.1.0: the second HDMI screen, a mirror (display2.c) */
+    if (disp2_fb) disp2_copy(fb, fb_pitch, x, y, w, h);   /* 18.1.0: the second HDMI screen, a mirror (display2.c) */
 }
 void fb_copy_now(int x, int y, int w, int h) { fb_copy(x, y, w, h); }   /* 13.28.0: gpu bench times the CPU's present */
 int saver_hold;   /* 13.9.0: screen_idle.h's dim or saver owns the scanout; drawing goes on in fb and shows when it ends */

@@ -30,6 +30,41 @@
  * weak keys q e x" (or ", no misses yet"). keyrate-drill-check.py holds the
  * pool to score.js word for word.
  *
+ * 18.5.0: lessons (the real app's 2343c2c, user/keyrate_lesson.h): Tab once
+ * more. The home row, then the top row, then the bottom row: 25 words made of
+ * the letters learned so far, each holding one from the newest row (made-up
+ * letter groups on the home row, where the list has too few real words).
+ * A keyboard under the words lights the next key and names the finger that
+ * plays it. 95% accuracy moves you up a row, for as long as the app is open.
+ * "keyrate: mode lesson 1 of 3, home row", and after the result
+ * "keyrate: lesson 1 of 3, home row: passed, next is the top row" (or
+ * "reach 95% accuracy to move on"). keyrate-lesson-check.py holds it to the
+ * real app's test and to score.js word for word.
+ *
+ * 18.8.0: lengths (the real app's plain runs, user/keyrate_len.h): left and
+ * right, before the first key, pick 15, 30 or 60 seconds, or 25 or 50 words.
+ * A words run ends when its last word is typed and counts "12 of 25 words" as
+ * it goes. Each length keeps its best while the app is open, shown on the
+ * result. "keyrate: length 60 seconds", and after a result "keyrate: run 60
+ * seconds in 60 s, best 48 wpm". keyrate-length-check.py runs the dealing on
+ * the host; ring3app-check.py times a 15-second run in the guest.
+ *
+ * 18.9.0: punctuation and numbers (the real app's decorate, user/
+ * keyrate_punct.h): up, before the first key, turns them on or off for a
+ * timed or words run. A word is then sometimes a number, a capital, a
+ * possessive, two hyphened words or ends in . , ? or !. "keyrate:
+ * punctuation on". keyrate-punct-check.py holds the odds to the real app's.
+ *
+ * 18.10.0: the 200 list (the real app's list button): down, before the first
+ * key, draws a timed or words run from the 200 most common words instead of
+ * the 1,000, with its own best per length. "keyrate: list 200 words".
+ *
+ * 18.11.0: your text (the real app's custom mode, user/keyrate_custom.h):
+ * Ctrl+V, before the first key, practises on the clipboard's text, tidied as
+ * the real app does and cut to fit at a whole word. It ends when typed and,
+ * as there, never sets a best. Tab goes back to words. "keyrate: mode
+ * custom, 120 characters", or "keyrate: clipboard empty".
+ *
  * The backquote key (`) is the deliberate crash: it writes through a null
  * pointer, which is a page fault at ring 3. The kernel reaps this task,
  * drops its window and goes back to the desktop. tools/checks/
@@ -46,6 +81,9 @@
 #include "keyrate_score.h"
 #include "keyrate_words.h"
 #include "keyrate_drill.h"
+#include "keyrate_lesson.h"
+#include "keyrate_len.h"
+#include "keyrate_custom.h"
 
 #define BG    0x00FAF8F6
 #define INK   0x001C1C1E
@@ -54,7 +92,6 @@
 #define WRONG 0x00B51616
 #define LIT   0x000062CC   /* brand blue: the keys you missed most */
 #define KEYBG 0x00E8E5E0
-#define RUN_TICKS 3000     /* 30 seconds at 100 Hz */
 #define QUOTE_TICKS 12000  /* a quote: until it is typed, two minutes at most */
 
 #define TYPED_MAX 32
@@ -64,7 +101,12 @@ static char target[256] JT_DATA;
 static unsigned char st[256] JT_DATA;      /* per target letter: 0 not yet, 1 right, 2 wrong or skipped */
 static char typed[TYPED_MAX] JT_DATA;      /* the word being typed now */
 static int tlen JT_DATA, ws JT_DATA, tn JT_DATA, phase JT_DATA;   /* phase: 0 waiting, 1 running, 2 result */
-static int mode JT_DATA;   /* 0 timed words; 1 one of the real app's quotes (16.6.0); 2 a drill (18.3.0). 1 and 2 end when typed */
+static int mode JT_DATA;   /* 0 timed words; 1 one of the real app's quotes (16.6.0); 2 a drill (18.3.0); 3 a lesson (18.5.0); 4 your text (18.11.0). 1 to 4 end when typed */
+static int len JT_DATA = KR_LEN_DEFAULT;   /* 18.8.0: words mode's length, an index into KR_LEN */
+static int wleft JT_DATA, wdone JT_DATA, best[2 * KR_LENS] JT_DATA;   /* a words run's words still to deal and typed; each length's best, per list */
+static int shortl JT_DATA;   /* 18.10.0: the 200 list, down before the first key */
+static char custom[KR_CUSTOM_MAX + 1] JT_DATA, clipraw[KR_CUSTOM_READ] JT_DATA;   /* 18.11.0: the pasted text, tidied */
+static int stage JT_DATA, lesson_from JT_DATA;   /* 18.5.0: the lesson you are on, 0 to 2, and the one the last result was */
 static unsigned rng JT_DATA, start JT_DATA;
 static struct kr_tally tally JT_DATA;
 static unsigned misses[27] JT_DATA;
@@ -86,13 +128,12 @@ static int put1(char c, int x, int y, unsigned fg) {
     return width(t);
 }
 
+static int punct JT_DATA;   /* 18.9.0: punctuation and numbers in a plain run, up before the first key */
 static int gen_words(char *buf, int cap, unsigned *r) {
     int len = 0;
-    while (len < cap - 12) {
+    while (len + 1 + KR_PICK_MAX < cap) {
         if (len > 0) buf[len++] = ' ';
-        *r = *r * 1103515245u + 12345u;
-        const char *w = KR_WORDS[((*r >> 16) & 0x7fff) % KR_WORD_N];
-        while (*w) buf[len++] = *w++;
+        len += kr_pick(KR_WORDS, kr_list_n(shortl, KR_WORD_N), r, punct, buf + len);
     }
     buf[len] = 0;
     return len;
@@ -107,11 +148,26 @@ static int utoa10(unsigned v, char *buf) {
 }
 static int cat(char *b, int p, const char *s) { while (*s && p < 94) b[p++] = *s++; b[p] = 0; return p; }
 static int catn(char *b, int p, unsigned v) { char t[12]; utoa10(v, t); return cat(b, p, t); }
+/* "lesson 1 of 3, home row", the real app's label */
+static int lesson_label(char *b, int p, int s) { p = cat(b, p, "lesson "); p = catn(b, p, (unsigned)s + 1); p = cat(b, p, " of 3, "); return cat(b, p, KR_LESSON_NAMES[s]); }
+/* the line under a lesson's result: where it leaves you */
+static int lesson_outcome(char *b, int p) {
+    p = lesson_label(b, p, lesson_from); p = cat(b, p, ": ");
+    if (res.accuracy < KR_LESSON_PASS) return cat(b, p, "reach 95% accuracy to move on");
+    if (stage == lesson_from) return cat(b, p, "passed, all three rows done");
+    p = cat(b, p, "passed, next is the "); return cat(b, p, KR_LESSON_NAMES[stage]);
+}
 
 static unsigned ticks(void) { struct jt_tasks t; jt_tasks(&t, 0); return t.ticks; }
 static int word_len(void) { int n = 0; while (ws + n < tlen && target[ws + n] != ' ') n++; return n; }
 
+static void deal(void) {   /* 18.8.0: the next screen of a words run */
+    tlen = kr_len_fill(target, (int)sizeof target, KR_WORDS, kr_list_n(shortl, KR_WORD_N), &rng, punct, &wleft);
+    memset(st, 0, sizeof st); ws = 0;
+}
 static void new_words(void) {
+    wleft = 0; wdone = 0;
+    if (mode == 0 && KR_LEN[len].words) { wleft = KR_LEN[len].words; deal(); return; }
     if (mode == 2) {   /* 25 words from the drill pool, built afresh from what the runs so far missed */
         nweak = kr_weak(miss10, seen10, weak);
         npool = kr_drill_pool(KR_WORDS, KR_WORD_N, weak, nweak, pool, share_n, share_d, KR_DRILL_MIN);
@@ -122,10 +178,24 @@ static void new_words(void) {
             for (const char *w = KR_WORDS[pool[((rng >> 16) & 0x7fff) % (unsigned)npool]]; *w; w++) target[tlen++] = *w;
         }
         target[tlen] = 0;
+    } else if (mode == 3) {   /* 25 lesson words: real ones of this stage's letters, or made-up groups where too few */
+        npool = kr_lesson_words(KR_WORDS, KR_WORD_N, stage, pool);
+        tlen = 0;
+        for (int i = 0; i < KR_LESSON_WORDS && tlen < (int)sizeof target - 24; i++) {
+            char g[6]; const char *w = g;
+            if (i) target[tlen++] = ' ';
+            if (npool >= KR_LESSON_MIN) w = KR_WORDS[pool[kr_lesson_rand(&rng) % (unsigned)npool]];
+            else kr_lesson_group(stage, &rng, g);
+            while (*w) target[tlen++] = *w++;
+        }
+        target[tlen] = 0;
     } else if (mode == 1) {   /* one quote, whole: every one is under 256 characters */
         rng = rng * 1103515245u + 12345u;
         const char *q = KR_QUOTES[((rng >> 16) & 0x7fff) % KR_QUOTE_N];
         tlen = 0; while (q[tlen] && tlen < (int)sizeof target - 1) { target[tlen] = q[tlen]; tlen++; }
+        target[tlen] = 0;
+    } else if (mode == 4) {   /* 18.11.0: the pasted text, tidied to fit */
+        tlen = 0; while (custom[tlen]) { target[tlen] = custom[tlen]; tlen++; }
         target[tlen] = 0;
     } else tlen = gen_words(target, sizeof target, &rng);
     memset(st, 0, sizeof st); ws = 0;
@@ -144,7 +214,8 @@ static void score(unsigned el, struct kr_stats *o) {
     if (tn) kr_word(&f, typed, tn, target + ws, word_len(), 0);
     kr_stats(&f, el * 10u, o);
 }
-static unsigned run_ticks(void) { return mode ? QUOTE_TICKS : RUN_TICKS; }
+static unsigned run_ticks(void) { return mode ? QUOTE_TICKS : kr_len_ticks(len); }
+static int ends_typed(void) { return mode || KR_LEN[len].words; }   /* a quote, drill, lesson or words run ends when typed */
 static void finish(unsigned el) {
     if (el > run_ticks()) el = run_ticks();
     score(el, &res);
@@ -152,10 +223,20 @@ static void finish(unsigned el) {
     if (tn) kr_seen(target + ws, word_len(), run_seen);   /* the word being typed counts as seen */
     kr_merge(miss10, misses); kr_merge(seen10, run_seen);   /* 18.3.0: what the next drill is drawn from */
     phase = 2;
-    char l[64]; int p = cat(l, 0, "keyrate: result wpm ");
+    char l[96]; int p = cat(l, 0, "keyrate: result wpm ");
     p = catn(l, p, res.wpm); p = cat(l, p, " raw "); p = catn(l, p, res.raw); p = cat(l, p, " acc "); p = catn(l, p, res.accuracy);
     l[p++] = '\n';
     jt_write(1, l, (unsigned)p);
+    if (mode == 0) {   /* 18.8.0: the length's best */
+        p = cat(l, 0, "keyrate: run "); p = cat(l, p, KR_LEN[len].name); if (shortl) p = cat(l, p, ", 200 list"); p = cat(l, p, " in "); p = catn(l, p, el / 100); p = cat(l, p, " s, best ");
+        p = catn(l, p, (unsigned)kr_len_best(best, kr_len_slot(len, shortl), (int)res.wpm)); p = cat(l, p, " wpm"); l[p++] = '\n';
+        jt_write(1, l, (unsigned)p);
+    }
+    if (mode == 3) {   /* 18.5.0: 95% accuracy moves you up a row */
+        lesson_from = stage; stage = kr_lesson_after(stage, (int)res.accuracy);
+        p = lesson_outcome(l, cat(l, 0, "keyrate: ")); l[p++] = '\n';
+        jt_write(1, l, (unsigned)p);
+    }
 }
 
 static void key(int k) {
@@ -172,7 +253,8 @@ static void key(int k) {
         kr_word(&tally, typed, tn, target + ws, twn, 1);
         tn = 0;
         ws += twn + 1;
-        if (ws >= tlen && !mode) new_words();
+        if (!mode) wdone++;
+        if (ws >= tlen && !mode) { if (!KR_LEN[len].words) new_words(); else if (wleft) deal(); }
         return;
     }
     if (k < 33 || k > 126 || tn >= TYPED_MAX) return;
@@ -181,6 +263,26 @@ static void key(int k) {
     if (tn < twn) st[ws + tn] = typed[tn] == target[ws + tn] ? 1 : 2;
     tn++;
 }
+
+/* A keyboard, three letter rows over a space bar, the keys in lit drawn blue. The result's is big; the lesson guide's small. */
+static int keyboard(int W, int y0, int pmax, const char *lit) {
+    static const char *rows[4] = {"qwertyuiop", "asdfghjkl", "zxcvbnm", " "};
+    int pitch = (W - 40) / 10; if (pitch > pmax) pitch = pmax; if (pitch < 16) pitch = 16;
+    int kw = pitch - 4, kh = pitch * 30 / 38, x0 = (W - (10 * pitch - 4)) / 2;
+    for (int r = 0; r < 4; r++) {
+        int n = (int)strlen(rows[r]), y = y0 + r * (kh + 6);
+        for (int c = 0; c < n; c++) {
+            char k = rows[r][c];
+            int x = r == 3 ? (W - (5 * pitch - 4)) / 2 : x0 + c * pitch + r * pitch / 2;
+            int w = r == 3 ? 5 * pitch - 4 : kw, on = kr_lesson_has(lit, k);
+            rect(x, y, w, kh, on ? LIT : KEYBG);
+            if (k != ' ') { char t[2] = { (char)(k - 32), 0 }; text(t, x + (w - width(t)) / 2, y + (kh - 18) / 2, on ? 0x00FFFFFF : INK); }
+        }
+    }
+    return x0;
+}
+#define GUIDE_PITCH 26
+static int guide_kh(int W) { int p = (W - 40) / 10; if (p > GUIDE_PITCH) p = GUIDE_PITCH; if (p < 16) p = 16; return p * 30 / 38; }
 
 static void draw_run(int W, int H) {
     int x = 20, y = 44, i = 0, twn = word_len();
@@ -200,18 +302,43 @@ static void draw_run(int W, int H) {
         if (i < tlen) { x += put1(' ', x, y, INK); i++; }
     }
     char b[96];
+    if (mode == 3) {   /* the lesson guide: the next key lit, and which finger plays it */
+        int kh = guide_kh(W), y0 = H - 30 - 26 - 4 * (kh + 6);
+        if (y0 >= y + 30) {
+            int t = word_len();
+            char c = tn < t ? target[ws + tn] : ' ', lit[2] = { c, 0 };
+            int x0 = keyboard(W, y0, GUIDE_PITCH, lit);
+            int p = cat(b, 0, c == ' ' ? "space" : lit); p = cat(b, p, ": "); cat(b, p, kr_finger(c));
+            text(b, x0, y0 + 4 * (kh + 6), INK);
+        }
+    }
     if (phase == 1) {
         unsigned el = ticks() - start;
-        int p = mode ? catn(b, 0, el / 100) : catn(b, 0, el >= RUN_TICKS ? 0 : (RUN_TICKS - el + 99) / 100);
-        p = cat(b, p, mode ? " s" : " s left");
+        unsigned lim = run_ticks(); int p;
+        if (mode) p = cat(b, catn(b, 0, el / 100), " s");
+        else if (KR_LEN[len].words) { p = cat(b, catn(b, 0, (unsigned)wdone), " of "); p = cat(b, catn(b, p, (unsigned)KR_LEN[len].words), " words"); }
+        else p = cat(b, catn(b, 0, el >= lim ? 0 : (lim - el + 99) / 100), " s left");
         if (el >= 100) { struct kr_stats o; score(el, &o); p = cat(b, p, "   "); p = catn(b, p, o.wpm); cat(b, p, " wpm"); }
         text(b, 20, H - 30, DONE);
     } else if (mode == 2) {
         int p = cat(b, 0, nweak ? "type to begin: drill for" : "type to begin: drill, no misses yet");
         for (int i = 0; i < nweak; i++) { char k[3] = { ' ', kr_key(weak[i]), 0 }; p = cat(b, p, k); }
-        cat(b, p, "   tab: words   esc closes");
+        cat(b, p, "   tab: a lesson   esc closes");
         text(b, 20, H - 30, HINT);
-    } else text(mode ? "type to begin: a quote   tab: drill   esc closes" : "type to begin: 30 seconds   tab: a quote   esc closes", 20, H - 30, HINT);
+    } else if (mode == 3) {
+        int p = lesson_label(b, cat(b, 0, "type to begin: "), stage); cat(b, p, "   tab: words   esc closes");
+        text(b, 20, H - 30, HINT);
+    } else if (mode == 1) text("type to begin: a quote   tab: drill   esc closes", 20, H - 30, HINT);
+    else if (mode == 4) text("type to begin: your text   tab: words   esc closes", 20, H - 30, HINT);
+    else {
+        int p = cat(b, 0, "type to begin: "); p = cat(b, p, KR_LEN[len].name); if (shortl) p = cat(b, p, " of the 200 list");
+        cat(b, p, "   tab: a quote   esc closes");
+        text(b, 20, H - 30, HINT);
+        /* 18.10.0: the options get their own line; the words on screen show punctuation is on */
+        p = cat(b, 0, punct ? "left/right: length   up: plain" : "left/right: length   up: punctuation");
+        p = cat(b, p, shortl ? "   down: 1,000 words" : "   down: 200 words"); cat(b, p, "   ctrl+v: your text");
+        text(b, 20, H - 54, HINT);
+    }
 }
 
 static void draw_result(int W, int H) {
@@ -219,20 +346,17 @@ static void draw_result(int W, int H) {
     p = catn(b, 0, res.wpm); p = cat(b, p, " wpm      "); p = catn(b, p, res.raw); p = cat(b, p, " raw      ");
     p = catn(b, p, res.accuracy); cat(b, p, "% accuracy");
     text(b, 20, 20, INK);
-    static const char *rows[4] = {"qwertyuiop", "asdfghjkl", "zxcvbnm", " "};
-    int pitch = (W - 40) / 10; if (pitch > 38) pitch = 38; if (pitch < 16) pitch = 16;
-    int kw = pitch - 4, kh = pitch * 30 / 38, x0 = (W - (10 * pitch - 4)) / 2, y0 = 60;
-    for (int r = 0; r < 4; r++) {
-        int n = (int)strlen(rows[r]), y = y0 + r * (kh + 6);
-        for (int c = 0; c < n; c++) {
-            char k = rows[r][c];
-            int x = r == 3 ? (W - (5 * pitch - 4)) / 2 : x0 + c * pitch + r * pitch / 2;
-            int w = r == 3 ? 5 * pitch - 4 : kw, lit = 0;
-            for (int i = 0; i < ntop; i++) if (kr_key(top[i]) == k) lit = 1;
-            rect(x, y, w, kh, lit ? LIT : KEYBG);
-            if (k != ' ') { char t[2] = { (char)(k - 32), 0 }; text(t, x + (w - width(t)) / 2, y + (kh - 18) / 2, lit ? 0x00FFFFFF : INK); }
-        }
+    if (mode == 0) {   /* 18.8.0: this length's best while the app is open */
+        p = cat(b, 0, KR_LEN[len].name); if (shortl) p = cat(b, p, ", 200 list");
+        p = cat(b, p, ", best "); p = catn(b, p, (unsigned)best[kr_len_slot(len, shortl)]); cat(b, p, " wpm");
+        text(b, W - 20 - width(b), 20, HINT);
     }
+    if (mode == 4) text("your text, not counted", W - 20 - width("your text, not counted"), 20, HINT);   /* as the real app: it never sets a best */
+    char lit[6]; int nl = 0;
+    for (int i = 0; i < ntop; i++) lit[nl++] = kr_key(top[i]);
+    lit[nl] = 0;
+    int pitch = (W - 40) / 10; if (pitch > 38) pitch = 38; if (pitch < 16) pitch = 16;
+    int kh = pitch * 30 / 38, y0 = 60, x0 = keyboard(W, y0, 38, lit);
     int ly = y0 + 4 * (kh + 6) + 8;
     if (!ntop) cat(b, 0, "no keys missed");
     else {
@@ -244,6 +368,7 @@ static void draw_result(int W, int H) {
         }
     }
     text(b, x0, ly, INK);
+    if (mode == 3) { lesson_outcome(b, 0); text(b, x0, ly + 26, res.accuracy >= KR_LESSON_PASS ? LIT : INK); }
     text("r or return: again   esc closes", 20, H - 30, HINT);
 }
 
@@ -304,10 +429,36 @@ void _start(int argc, char **argv) {
             if (ev.a == 'r' || ev.a == 'R' || ev.a == '\n' || ev.a == JT_KEY_ENTER) { new_run(); dirty = 1; }
             continue;
         }
+        if (phase == 0 && mode == 0 && (ev.a == JT_KEY_LEFT || ev.a == JT_KEY_RIGHT)) {   /* 18.8.0: the length */
+            len = kr_len_step(len, ev.a == JT_KEY_RIGHT ? 1 : -1); new_words(); dirty = 1;
+            char l[48]; int p = cat(l, 0, "keyrate: length "); p = cat(l, p, KR_LEN[len].name); l[p++] = '\n';
+            jt_write(1, l, (unsigned)p);
+            continue;
+        }
+        if (phase == 0 && ev.a == JT_KEY_PASTE) {   /* 18.11.0: practise on the clipboard's text */
+            int n = jt_clip_get(clipraw, sizeof clipraw), c = n > 0 ? kr_tidy(clipraw, n, custom, (int)sizeof custom) : 0;
+            char l[48]; int p;
+            if (c > 0) { mode = 4; new_words(); dirty = 1; p = cat(l, 0, "keyrate: mode custom, "); p = catn(l, p, (unsigned)c); p = cat(l, p, " characters"); }
+            else p = cat(l, 0, "keyrate: clipboard empty");
+            l[p++] = '\n'; jt_write(1, l, (unsigned)p);
+            continue;
+        }
+        if (phase == 0 && mode == 0 && ev.a == JT_KEY_DOWN) {   /* 18.10.0: the 200 list or the 1,000 */
+            shortl = !shortl; new_words(); dirty = 1;
+            jt_write(1, shortl ? "keyrate: list 200 words\n" : "keyrate: list 1000 words\n", shortl ? 24 : 25);
+            continue;
+        }
+        if (phase == 0 && mode == 0 && ev.a == JT_KEY_UP) {   /* 18.9.0: punctuation and numbers */
+            punct = !punct; new_words(); dirty = 1;
+            jt_write(1, punct ? "keyrate: punctuation on\n" : "keyrate: punctuation off\n", punct ? 24 : 25);
+            continue;
+        }
         if (ev.a > 255) continue;
-        if (phase == 0 && ev.a == '\t') {   /* words, a quote or a drill, chosen before the first key */
-            mode = (mode + 1) % 3; new_words(); dirty = 1;
-            char l[64]; int p = cat(l, 0, mode == 2 ? "keyrate: mode drill" : mode ? "keyrate: mode quote" : "keyrate: mode words");
+        if (phase == 0 && ev.a == '\t') {   /* words, a quote, a drill or a lesson, chosen before the first key */
+            mode = mode >= 3 ? 0 : mode + 1; new_words(); dirty = 1;   /* your text (4) goes back to words */
+            char l[64]; int p = cat(l, 0, mode == 3 ? "keyrate: mode " : mode == 2 ? "keyrate: mode drill" : mode ? "keyrate: mode quote" : "keyrate: mode words, ");
+            if (mode == 3) p = lesson_label(l, p, stage);
+            if (mode == 0) { p = cat(l, p, KR_LEN[len].name); if (punct) p = cat(l, p, ", punctuation"); if (shortl) p = cat(l, p, ", 200 list"); }
             if (mode == 2) {
                 p = cat(l, p, nweak ? ", weak keys" : ", no misses yet");
                 for (int i = 0; i < nweak; i++) { char k[3] = { ' ', kr_key(weak[i]), 0 }; p = cat(l, p, k); }
@@ -321,7 +472,7 @@ void _start(int argc, char **argv) {
             phase = 1; start = ticks(); shown = 0;
         }
         key(ev.a);
-        if (mode && (ws >= tlen || (ws + word_len() >= tlen && tn >= word_len()))) finish(ticks() - start);   /* the quote or drill is typed */
+        if (ends_typed() && !wleft && (ws >= tlen || (ws + word_len() >= tlen && tn >= word_len()))) finish(ticks() - start);   /* the quote, drill, lesson or words run is typed */
         dirty = 1;
     }
     jt_write(1, "keyrate: closed\n", 16);

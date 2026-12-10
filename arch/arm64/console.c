@@ -1,6 +1,7 @@
 /* console.c: cut out of main.c (the god-file split). The boot log on the screen: the Console and the Terminal panes, their scrollback, and the text grid. Built as part of main.o (the Makefile's MAINSRC) with
    main.c's own flags; what it shares with main.c is declared in kmain.h. */
 #include "kmain.h"
+#include "theme.h"   /* 18.13.0: the band and hint ink of the Terminal's title */
 /* ---- The boot log on the screen. Everything the kernel prints over the UART is also kept in a small buffer and drawn
    into the window, so a first boot with the monitor plugged in shows what happened even if the serial cable is wrong.
    Lines printed before the screen exists are replayed once it does. When the window fills, it is wiped and the newest
@@ -88,8 +89,9 @@ unsigned con_line_off(unsigned line) {   /* where line n starts in the log */
     return i;
 }
 static unsigned con_off_line(unsigned off) { unsigned n = 0; for (unsigned i = 0; i < off && i < cp->len; i++) if (cp->log[i] == '\n') n++; return n; }
-#define CON_TITLE_BG  0x00F5F0EB   /* the window frame's cream title band (gui_draw_window_frame) */
-#define CON_HINT_INK  0x0075726E   /* secondary grey ink on it */
+extern unsigned int gui_band; extern int ui_theme;
+#define CON_TITLE_BG  gui_band   /* the window frame's title band (gui_draw_window_frame); 18.13.0: the theme's */
+#define CON_HINT_INK  (jt_themes[theme_clamp(ui_theme)].hint)   /* secondary grey ink on it; Light's is 0x0075726E */
 static void con_text(const char *s, int right, int y) {   /* a short grey string, right edge at x = right, vertically in the title band */
     int px = sc(110);
     if (text_ok) { text_draw(1, s, right - text_width(1, s, px), y + sc(20), px, fb_color(CON_HINT_INK), fb, fb_pitch, (int)fb_w, (int)fb_h); return; }

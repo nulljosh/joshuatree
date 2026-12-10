@@ -1,0 +1,39 @@
+/* 18.12.0, the first step of 20 (Themes): Settings, Display, Theme picks the desktop's look. This step themes the menu bar,
+   the glass and everything drawn on it (the mark, the title, the clock, the status icons, notices); the windows, the dock
+   and the apps follow in the next steps, each reading this same table. Light is the bar as it always was, byte for byte:
+   the wallpaper with white mixed in (Glass, 11.3.0) under near-black ink. Dark mixes near-black in instead, under near-white
+   ink, and never mixes less than Frosted's 176 of 256, so the ink stays readable over any wallpaper, a white one included
+   (tools/checks/arm64-theme-check.py holds every glass over white, grey and black to WCAG's 4.5 to 1).
+   18.13.0: the windows too. band is a window frame's title band and rim, band_ink its title, band_rule the hairline under
+   the band, hint the Terminal's grey status text in the band. The content well inside stays the app's own. settings.c's
+   settings_set_theme hands them to kernel/gui_paint.c (gui_band and the rest), which every port's frame reads; only the
+   Pi changes them. 18.14.0: tray and tray_rule are the dock's, gui_tray and gui_tray_rule there; the Pi's dock tiles are
+   blended against gui_tray, and its kept magnify tiles re-blend when it changes. Pure: no kernel state, so the check builds
+   it on the host. */
+#ifndef THEME_H
+#define THEME_H
+#define THEMES 2
+#define THEME_DEFAULT 0
+struct jt_theme { const char *name; unsigned glass, ink, rule; int min_a; unsigned band, band_ink, band_rule, hint, tray, tray_rule; };
+static const struct jt_theme jt_themes[THEMES] = {
+    { "Light", 0x00FFFFFFu, 0x001C1C1Eu, 0x00BDB8B0u, 0,      /* MENUBAR_RULE, the bar's ink since 3.x */
+      0x00F5F0EBu, 0x001C1C1Eu, 0x00D9D3CBu, 0x0075726Eu,     /* the window frame as it always was (kernel/gui_paint.c) */
+      0x00EFEBE4u, 0x00D6D0C6u },                              /* the dock tray, DOCK_TRAY_COLOR, and its hairlines */
+    { "Dark",  0x001C1C1Eu, 0x00F5F5F7u, 0x00000000u, 176,
+      0x002C2C2Eu, 0x00F5F5F7u, 0x001C1C1Eu, 0x00AEAEB2u,
+      0x003A3A3Cu, 0x0048484Au },
+};
+static inline int theme_clamp(int i) { return ((i % THEMES) + THEMES) % THEMES; }
+static inline unsigned theme_alpha(int t, int a) {   /* the glass's share of 256 this theme mixes in, given Settings' Glass */
+    int m = jt_themes[theme_clamp(t)].min_a;
+    return (unsigned)(a < m ? m : a);
+}
+/* One bar pixel: the wallpaper's, with the theme's glass mixed in. Each lane is (wall * (256 - a) + (glass + 1) * a) / 256:
+   the + 1 makes a white glass exactly 11.3.0's (wall * (256 - a) >> 8) + a, so Light's bar is unchanged to the bit. */
+static inline unsigned theme_lane(unsigned w, unsigned g, unsigned al) { return (w * (256 - al) + (g + 1) * al) >> 8; }
+static inline unsigned theme_bar_px(int t, unsigned wall, int a) {
+    unsigned g = jt_themes[theme_clamp(t)].glass, al = theme_alpha(t, a);
+    return theme_lane(wall >> 16 & 255, g >> 16 & 255, al) << 16 | theme_lane(wall >> 8 & 255, g >> 8 & 255, al) << 8
+         | theme_lane(wall & 255, g & 255, al);
+}
+#endif
