@@ -58,14 +58,15 @@ for i, (a, b, k) in enumerate([('Raspberry Pi 4', 'the real board', 'new'), ('Re
 y += 2 * 56 + S[12] + S[32]
 
 y = sec(y, 'stack', 'The layers')
-y = note(y, 'The same in all four. Each talks only to the one under it.') + S[8]
+y = note(y, 'The same in all four. Each talks only to the one under it.') + S[8]   # 18.3.1: refreshed for 16 to 18
 y = down(row(y, 'Apps', f'{APPS} apps, each walled off: one crash stays one'), 'asks by system call')
-y = down(row(y, 'Desktop', 'windows, dock, menu bar, Spotlight, Samantha'), 'draws off-screen, then shows it')
-y = down(row(y, 'Kernel', 'every core, threads, pipes, sockets, files'), 'drives the parts')
-y = row(y, 'Drivers', 'screen, input, Wi-Fi, Bluetooth, SD, USB, sound') + S[8]
+y = down(row(y, 'Desktop', 'windows, dock, Spotlight, a second screen'), 'draws off-screen, then shows it')
+y = down(row(y, 'Kernel', 'every core awake; threads, sockets, files'), 'drives the parts')
+y = row(y, 'Drivers', 'GPU, input, Wi-Fi, Bluetooth, SD, USB sticks, sound') + S[8]
 y = row(y, 'The machine', 'a Pi 4, a PC, or QEMU pretending to be one', TRAY) + S[8]
-y = note(y, 'Online: Turing (her brain), ElevenLabs (her voice),')
-y = note(y, 'a Cloudflare Worker and Open-Meteo.') + S[32]
+y = note(y, 'Online, from the machine itself, no Mac: Turing (her brain),')
+y = note(y, 'ElevenLabs (her voice), and a Cloudflare Worker for')
+y = note(y, 'prices, weather, earthquakes and warnings.') + S[32]
 
 y = sec(y, 'talk', 'Talking to Samantha')
 for i, (a, b) in enumerate([('You type or say', '"call Mom at 5"'), ('Turing', 'picks the tool'), ('Joshua Tree', 'does it'), ('She answers', 'out loud, with her face')]):

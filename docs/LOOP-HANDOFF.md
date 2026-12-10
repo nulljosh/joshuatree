@@ -2,7 +2,7 @@
 
 ## What the loop is
 
-Joshua's current target is 18 (2026-12-08). Claude works toward v20 one pull request at a time until weekly usage reaches 75% or nothing an emulator can prove is left. Goals and gates: `docs/ROADMAP.md`, Version plan (17 every core; 18 files anywhere; 19 any screen; 20 the poster redesign and themes). Joshua confirms each major. Nothing may need the Mac. Headless only, replies of a line or two. PRs merge themselves on green (`gh pr merge --auto --squash`), no reruns of real failures. Agents only when Joshua asks.
+Joshua's current target is 18 (2026-12-08). Claude works toward v20 one pull request at a time until weekly usage reaches 75% or nothing an emulator can prove is left. Goals and gates: `docs/ROADMAP.md`, Version plan (17 every core; 18 files anywhere; 19 any screen; 20 themes; the poster redesign was dropped on 2026-12-09). Joshua confirms each major. Nothing may need the Mac. Headless only, replies of a line or two. PRs merge themselves on green (`gh pr merge --auto --squash`), no reruns of real failures. Agents only when Joshua asks.
 
 ## Where things stand
 
@@ -29,7 +29,7 @@ Joshua asked for a QA of her with screenshots until A+. Plain speech, notes, rem
 
 ## Next, in order
 
-1. Ship the queue above in order. Then 19, Any screen: its gate is two monitors on the Pi (board only), so the QEMU half to build first is every app sharp at 2x on a bigger virt screen; then the Pi's second HDMI port (the HVS's second output). 20 is the poster redesign and themes (`docs/brand/v20-reference.jpg`).
+1. Ship the queue above in order. Then 19, Any screen: its gate is two monitors on the Pi (board only), so the QEMU half to build first is every app sharp at 2x on a bigger virt screen; then the Pi's second HDMI port (the HVS's second output). 20 is themes only: three to five whole-system themes in Settings and a dark mode (Joshua dropped the poster redesign on 2026-12-09).
 2. 17.x, every core takes apps: the PC's cores take app threads (each AP its own GDT, TSS and LAPIC timer; a lock around syscalls); per-core run queues; the Pi's USB, Bluetooth and Wi-Fi polling on core 1 behind locks; a check that a busy app does not slow a key's echo. Without QEMU or ld.lld on this Mac, iterate on a throwaway `ci/` branch. Then `smp test` on the board.
 3. Samantha's own window: chat bubbles, a text box, a mic button, opened from her dock icon.
 4. Our apps: run `python3 tools/app-drift.py` and port the stalest (Epiphany: alerts, then the map as a list; Keyrate: the 1,000-word list and quotes). On the Pi (`/jt-sync`): Patois needs `JT_SYS_HTTP_GET` on arm64 and more than the 54 courses `worker.js` lets through; then Clock; then Melete, Scrounger, Airwell. Each new copy gets a row in `tools/apps-upstream.json`.
@@ -42,5 +42,5 @@ Joshua asked for a QA of her with screenshots until A+. Plain speech, notes, rem
 ## Restart prompt
 
 ```
-/loop joshuatree to version 18. Each tick: check ~/.claude/usage.json; if the session is past 95% wait for its reset; if weekly is past 75% stop. First: the Next, in order list in docs/LOOP-HANDOFF.md, then the Version plan toward 20 (17 every core; 18 files anywhere; 19 any screen; 20 poster redesign and themes). One PR at a time, auto-merged on green, no reruns of real failures. Joshua confirms each major. Nothing may need the Mac, headless only, one-line replies, few background tasks. Update docs/LOOP-HANDOFF.md as state changes.
+/loop joshuatree to version 18. Each tick: check ~/.claude/usage.json; if the session is past 95% wait for its reset; if weekly is past 75% stop. First: the Next, in order list in docs/LOOP-HANDOFF.md, then the Version plan toward 20 (17 every core; 18 files anywhere; 19 any screen; 20 themes). One PR at a time, auto-merged on green, no reruns of real failures. Joshua confirms each major. Nothing may need the Mac, headless only, one-line replies, few background tasks. Update docs/LOOP-HANDOFF.md as state changes.
 ```

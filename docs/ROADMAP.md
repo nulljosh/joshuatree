@@ -6,7 +6,7 @@ Where it is going, and what has shipped. Open work only. Finished work is in the
 
 A freestanding kernel for i386 and the Raspberry Pi 4, no libc.
 
-**Latest**: 18.3: Keyrate drill.
+**Latest**: 18.3: map, timeline.
 
 <!-- NOTE: The **Latest** field is public-facing copy synced to the landing page's h1/eyebrow. Must read as a feature announcement ("Introducing X."), never a changelog line. Update alongside version bumps. tools/gen/inject-landing-headline.sh reads this line automatically. -->
 
@@ -39,7 +39,7 @@ Where this goes, one major version at a time. 1 to 15 have shipped (see Shipped)
 - **17 Every core, shipped (2026-12-09).** Every core wakes on all three ports (15.9.0, x86-64 through UEFI 15.12.1), the Pi's cores 1 to 3 run app threads (8.11.0), and every core shares kernel work behind a lock (16.1.0). Gate passed in QEMU: `smp test` with `-smp 4` on all three ports (`i386-smp-check.py`, the arm64 and x86-64 smp checks). Released on Joshua's word before the board half, as 16 was. 17.1.0: `board` runs the board checks in one word (every core, `smp test`, heat, `gpu test`, `perf`). 17.x: the PC's cores take app threads, per-core run queues, the Pi's USB, Bluetooth and Wi-Fi polling on core 1 behind locks, then `smp test` on the board (issues 1206, 1229).
 - **18 Your files anywhere, shipped (2026-12-09).** A USB stick on the Pi's xHCI reads and lists (8.9.0), and since 17.2.0 an app copied onto a stick a Mac formatted runs from it (`stick run NAME`, held to a real Mac-made stick image in `arm64-stick-check.py`). Gate: a stick formatted on a Mac mounts, and an app copied onto it runs. Passed in QEMU; the board half is TESTING.md step 60. Released before it on Joshua's word (`/loop to v20`), as 16 and 17 were. 18.x: writing to the stick, apps as ELF files from disk (issues 1207, 1210), ext4 read-only.
 - **19 Any screen.** Both HDMI ports, external displays, and every app sharp at 2x. Gate: two monitors on the Pi (board).
-- **20 Poster redesign and themes.** A flat mid-century concert poster look (`docs/brand/v20-reference.jpg`): cream paper, blocks of cobalt and black, a red sun, a yellow moon, dots for clouds and stars, green land, one big serif face. Flat shapes only, no gradients, shadows or glass. The desktop by day, a dark mode by night. Three to five whole-system themes in Settings, the poster one first. Gate: Joshua signs off on the desktop, the dock, one app and the login screen on the board.
+- **20 Themes.** Three to five whole-system themes in Settings: the colours of the desktop, the dock, the menu bar, windows and every app, picked in one place, with a dark mode by night. Joshua dropped the poster redesign on 2026-12-09 ("no more poster redesign, just themes"); 18.2.0's Poster wallpaper stays as one wallpaper. Gate: Joshua signs off on the desktop, the dock, one app and the login screen in each theme on the board.
 - **Mobile companion** (Joshua, 2026-12-02: "an iOS counterpart"). Not the 2027 phone port. A SwiftUI iPhone app that talks to the machine over Bluetooth and the local network, never through a Mac. It sets up Wi-Fi on a fresh card, runs `update`, syncs Notes, Calendar and files, mirrors the screen, and talks to Samantha. Its steps are minors. It takes the next major when its gate passes. Gate: a fresh Pi set up and updated from the phone alone, with no keyboard plugged in.
 - **Goals with no number yet.** Each takes the next major when its gate passes, in whatever order they finish. Printers and scanners (IPP and eSCL; gate: the Mac's stub printer in QEMU, then a real printer). Power management that beats the laptop's stock OS on battery (gate: timed on the board). No phone before 2027 (Joshua, 2026-11-15: "it's a computer not a phone").
 
@@ -203,9 +203,9 @@ Each major below has a gate, the same as 16 to 20. The order inside an era can s
 - **Every app sharp at 2x** [Sonnet]. Audit icons and small type at retina scale, the same bar as the retina polish rule. Asked again 2026-12-07, "Sharpen icons": the month on the Calendar icon fits since 15.12.0, and 15.13.0 painted every icon and cleaned the dock's bottom corners. Still to do: look at Files, Mail and Calendar on the real screen again, and the small type.
 - Gate: two monitors on the Pi (board).
 
-#### 20 Poster redesign and themes
+#### 20 Themes
 
-- **Poster wallpaper** [Opus]. 18.2.0: flat shapes only, a red sun by day and a yellow crescent by night (`arch/arm64/poster_wall.h`, in Settings, Wallpaper). Next: the desktop's chrome in the same palette, then a dark mode that follows it.
+- **Themes in Settings** [Opus]. One table of colours per theme that the desktop, dock, menu bar, window chrome and apps all read, three to five themes, and a dark mode that follows the clock. The poster redesign was dropped on 2026-12-09; 18.2.0's Poster wallpaper (`arch/arm64/poster_wall.h`) stays as a wallpaper.
 - **Window chrome.** A 1px ink border, a hatched title bar, no shadows. Title bar buttons get proper proportions, and dock icon padding gets even spacing [Sonnet].
 - **Typeface.** Proportional fonts beyond DejaVu, loaded from disk and picked in Settings. Reference from Joshua: a tight grotesque sans for body and headlines, one display face for titles, hairline rules, flat colour blocks. Sans only in the UI chrome [Sonnet].
 - **Type QA.** Spacing, baselines and weights across Notes, the document app and the Terminal, every printable character, long lines, selection [Opus].
