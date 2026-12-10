@@ -967,6 +967,7 @@ void desktop_wall_changed(void) {   /* settings.c: the colour is already set */
     if (settings_live) set_paint();
     else if (clock_live) clock_paint();   /* 19.12.0: Auto turned under the Clock or Brick: repaint them in the theme */
     else if (brick_live) brick_paint();
+    if (calc_live && calc_front) calc_paint();   /* the Calculator floats in front of the rest */
     else if (con_live) { con_live = 0; pane_open(cp); }
 }
 static void fb_init(void) {
