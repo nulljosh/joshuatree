@@ -55,6 +55,10 @@
  * possessive, two hyphened words or ends in . , ? or !. "keyrate:
  * punctuation on". keyrate-punct-check.py holds the odds to the real app's.
  *
+ * 18.10.0: the 200 list (the real app's list button): down, before the first
+ * key, draws a timed or words run from the 200 most common words instead of
+ * the 1,000, with its own best per length. "keyrate: list 200 words".
+ *
  * The backquote key (`) is the deliberate crash: it writes through a null
  * pointer, which is a page fault at ring 3. The kernel reaps this task,
  * drops its window and goes back to the desktop. tools/checks/
@@ -92,7 +96,8 @@ static char typed[TYPED_MAX] JT_DATA;      /* the word being typed now */
 static int tlen JT_DATA, ws JT_DATA, tn JT_DATA, phase JT_DATA;   /* phase: 0 waiting, 1 running, 2 result */
 static int mode JT_DATA;   /* 0 timed words; 1 one of the real app's quotes (16.6.0); 2 a drill (18.3.0); 3 a lesson (18.5.0). 1 to 3 end when typed */
 static int len JT_DATA = KR_LEN_DEFAULT;   /* 18.8.0: words mode's length, an index into KR_LEN */
-static int wleft JT_DATA, wdone JT_DATA, best[KR_LENS] JT_DATA;   /* a words run's words still to deal and typed; each length's best */
+static int wleft JT_DATA, wdone JT_DATA, best[2 * KR_LENS] JT_DATA;   /* a words run's words still to deal and typed; each length's best, per list */
+static int shortl JT_DATA;   /* 18.10.0: the 200 list, down before the first key */
 static int stage JT_DATA, lesson_from JT_DATA;   /* 18.5.0: the lesson you are on, 0 to 2, and the one the last result was */
 static unsigned rng JT_DATA, start JT_DATA;
 static struct kr_tally tally JT_DATA;
@@ -120,7 +125,7 @@ static int gen_words(char *buf, int cap, unsigned *r) {
     int len = 0;
     while (len + 1 + KR_PICK_MAX < cap) {
         if (len > 0) buf[len++] = ' ';
-        len += kr_pick(KR_WORDS, KR_WORD_N, r, punct, buf + len);
+        len += kr_pick(KR_WORDS, kr_list_n(shortl, KR_WORD_N), r, punct, buf + len);
     }
     buf[len] = 0;
     return len;
@@ -149,7 +154,7 @@ static unsigned ticks(void) { struct jt_tasks t; jt_tasks(&t, 0); return t.ticks
 static int word_len(void) { int n = 0; while (ws + n < tlen && target[ws + n] != ' ') n++; return n; }
 
 static void deal(void) {   /* 18.8.0: the next screen of a words run */
-    tlen = kr_len_fill(target, (int)sizeof target, KR_WORDS, KR_WORD_N, &rng, punct, &wleft);
+    tlen = kr_len_fill(target, (int)sizeof target, KR_WORDS, kr_list_n(shortl, KR_WORD_N), &rng, punct, &wleft);
     memset(st, 0, sizeof st); ws = 0;
 }
 static void new_words(void) {
@@ -212,8 +217,8 @@ static void finish(unsigned el) {
     l[p++] = '\n';
     jt_write(1, l, (unsigned)p);
     if (mode == 0) {   /* 18.8.0: the length's best */
-        p = cat(l, 0, "keyrate: run "); p = cat(l, p, KR_LEN[len].name); p = cat(l, p, " in "); p = catn(l, p, el / 100); p = cat(l, p, " s, best ");
-        p = catn(l, p, (unsigned)kr_len_best(best, len, (int)res.wpm)); p = cat(l, p, " wpm"); l[p++] = '\n';
+        p = cat(l, 0, "keyrate: run "); p = cat(l, p, KR_LEN[len].name); if (shortl) p = cat(l, p, ", 200 list"); p = cat(l, p, " in "); p = catn(l, p, el / 100); p = cat(l, p, " s, best ");
+        p = catn(l, p, (unsigned)kr_len_best(best, kr_len_slot(len, shortl), (int)res.wpm)); p = cat(l, p, " wpm"); l[p++] = '\n';
         jt_write(1, l, (unsigned)p);
     }
     if (mode == 3) {   /* 18.5.0: 95% accuracy moves you up a row */
@@ -314,9 +319,13 @@ static void draw_run(int W, int H) {
         text(b, 20, H - 30, HINT);
     } else if (mode) text("type to begin: a quote   tab: drill   esc closes", 20, H - 30, HINT);
     else {
-        int p = cat(b, 0, "type to begin: "); p = cat(b, p, KR_LEN[len].name);   /* the words on screen show punctuation is on */
-        cat(b, p, punct ? "   left/right: length   up: plain   tab: a quote   esc closes" : "   left/right: length   up: punctuation   tab: a quote   esc closes");
+        int p = cat(b, 0, "type to begin: "); p = cat(b, p, KR_LEN[len].name); if (shortl) p = cat(b, p, " of the 200 list");
+        cat(b, p, "   tab: a quote   esc closes");
         text(b, 20, H - 30, HINT);
+        /* 18.10.0: the options get their own line; the words on screen show punctuation is on */
+        p = cat(b, 0, punct ? "left/right: length   up: plain" : "left/right: length   up: punctuation");
+        cat(b, p, shortl ? "   down: 1,000 words" : "   down: 200 words");
+        text(b, 20, H - 54, HINT);
     }
 }
 
@@ -326,7 +335,8 @@ static void draw_result(int W, int H) {
     p = catn(b, p, res.accuracy); cat(b, p, "% accuracy");
     text(b, 20, 20, INK);
     if (mode == 0) {   /* 18.8.0: this length's best while the app is open */
-        p = cat(b, 0, KR_LEN[len].name); p = cat(b, p, ", best "); p = catn(b, p, (unsigned)best[len]); cat(b, p, " wpm");
+        p = cat(b, 0, KR_LEN[len].name); if (shortl) p = cat(b, p, ", 200 list");
+        p = cat(b, p, ", best "); p = catn(b, p, (unsigned)best[kr_len_slot(len, shortl)]); cat(b, p, " wpm");
         text(b, W - 20 - width(b), 20, HINT);
     }
     char lit[6]; int nl = 0;
@@ -412,6 +422,11 @@ void _start(int argc, char **argv) {
             jt_write(1, l, (unsigned)p);
             continue;
         }
+        if (phase == 0 && mode == 0 && ev.a == JT_KEY_DOWN) {   /* 18.10.0: the 200 list or the 1,000 */
+            shortl = !shortl; new_words(); dirty = 1;
+            jt_write(1, shortl ? "keyrate: list 200 words\n" : "keyrate: list 1000 words\n", shortl ? 24 : 25);
+            continue;
+        }
         if (phase == 0 && mode == 0 && ev.a == JT_KEY_UP) {   /* 18.9.0: punctuation and numbers */
             punct = !punct; new_words(); dirty = 1;
             jt_write(1, punct ? "keyrate: punctuation on\n" : "keyrate: punctuation off\n", punct ? 24 : 25);
@@ -422,7 +437,7 @@ void _start(int argc, char **argv) {
             mode = (mode + 1) % 4; new_words(); dirty = 1;
             char l[64]; int p = cat(l, 0, mode == 3 ? "keyrate: mode " : mode == 2 ? "keyrate: mode drill" : mode ? "keyrate: mode quote" : "keyrate: mode words, ");
             if (mode == 3) p = lesson_label(l, p, stage);
-            if (mode == 0) { p = cat(l, p, KR_LEN[len].name); if (punct) p = cat(l, p, ", punctuation"); }
+            if (mode == 0) { p = cat(l, p, KR_LEN[len].name); if (punct) p = cat(l, p, ", punctuation"); if (shortl) p = cat(l, p, ", 200 list"); }
             if (mode == 2) {
                 p = cat(l, p, nweak ? ", weak keys" : ", no misses yet");
                 for (int i = 0; i < nweak; i++) { char k[3] = { ' ', kr_key(weak[i]), 0 }; p = cat(l, p, k); }

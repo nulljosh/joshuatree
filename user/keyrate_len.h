@@ -37,6 +37,13 @@ static inline int kr_len_fill(char *buf, int cap, const char *const *list, int n
     return len;
 }
 
+/* 18.10.0: the real app's 200 list (web/app: words = WORDS.slice(0, list)): the list is most common first, so the short
+   list is its first 200. How many of n words a run draws from. */
+#define KR_LIST_SHORT 200
+static inline int kr_list_n(int short_list, int n) { return short_list && n > KR_LIST_SHORT ? KR_LIST_SHORT : n; }
+/* Where a length's best lives in a 2 * KR_LENS array: the short list keeps its own, as the real app's best key does. */
+static inline int kr_len_slot(int len, int short_list) { return len + (short_list ? KR_LENS : 0); }
+
 /* The best wpm per length this session: returns the best after this run's wpm. */
 static inline int kr_len_best(int *best, int len, int wpm) { if (wpm > best[len]) best[len] = wpm; return best[len]; }
 

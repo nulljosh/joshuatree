@@ -162,10 +162,14 @@ try:
         if not wait_serial("keyrate: length 15 seconds", 5):
             fails.append('left before the first key did not pick 15 seconds ("keyrate: length 15 seconds")')
         else:
+            # 18.10.0: down draws it from the 200 list, which keeps its own best
+            keys("down")
+            if not wait_serial("keyrate: list 200 words", 5):
+                fails.append('down before the first key did not pick the 200 list ("keyrate: list 200 words")')
             keys("a")
-            if not wait_serial("keyrate: run 15 seconds in ", 40):
-                fails.append('no 15-second result ("keyrate: run 15 seconds in ...")')
-            elif "keyrate: run 15 seconds in 15 s, best " not in serial():
+            if not wait_serial("keyrate: run 15 seconds, 200 list in ", 40):
+                fails.append('no 15-second result on the 200 list ("keyrate: run 15 seconds, 200 list in ...")')
+            elif "keyrate: run 15 seconds, 200 list in 15 s, best " not in serial():
                 fails.append("the 15-second run did not end at 15 seconds: " + serial().split("keyrate: run 15 seconds")[1].split("\n")[0])
             keys("r"); time.sleep(0.4)
             for _ in range(4): keys("right"); time.sleep(0.2)

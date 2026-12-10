@@ -13,7 +13,7 @@
       "repo": "nulljosh/keyrate",
       "synced": "7119e93205aeca9c2caed27b35ebeeb304115add",
       "date": "2026-10-13",
-      "note": "the copy is older than the upstream repo, so the baseline is its first commit. 16.4.0 ported the scoring (held to tests/vectors.json at 3d6f5246), the 30-second run and the worst-keys result; 16.6.0 its words and quotes (web/words.js at 1b7300c5). 18.3.0 its drill (dd63a27a, held to tests/drill.test.mjs and score.js); 18.5.0 its lessons and finger guide (2343c2c, held to tests/score.test.mjs and score.js); 18.8.0 its lengths (apple/Keyrate/Session.swift modes: 15, 30, 60 seconds, 25, 50 words) and a best per length; 18.9.0 its punctuation and numbers (Session.swift decorate, at its odds). Not here yet: custom text, the 200 list and accounts, so synced stays put"
+      "note": "the copy is older than the upstream repo, so the baseline is its first commit. 16.4.0 ported the scoring (held to tests/vectors.json at 3d6f5246), the 30-second run and the worst-keys result; 16.6.0 its words and quotes (web/words.js at 1b7300c5). 18.3.0 its drill (dd63a27a, held to tests/drill.test.mjs and score.js); 18.5.0 its lessons and finger guide (2343c2c, held to tests/score.test.mjs and score.js); 18.8.0 its lengths (apple/Keyrate/Session.swift modes: 15, 30, 60 seconds, 25, 50 words) and a best per length; 18.9.0 its punctuation and numbers (Session.swift decorate, at its odds); 18.10.0 its 200 list (web/app WORDS.slice(0, 200), its own best). Not here yet: custom text and accounts, so synced stays put"
     },
     "toroid": {
       "file": "user/toroid.c",
