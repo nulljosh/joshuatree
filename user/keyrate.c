@@ -59,6 +59,12 @@
  * key, draws a timed or words run from the 200 most common words instead of
  * the 1,000, with its own best per length. "keyrate: list 200 words".
  *
+ * 18.11.0: your text (the real app's custom mode, user/keyrate_custom.h):
+ * Ctrl+V, before the first key, practises on the clipboard's text, tidied as
+ * the real app does and cut to fit at a whole word. It ends when typed and,
+ * as there, never sets a best. Tab goes back to words. "keyrate: mode
+ * custom, 120 characters", or "keyrate: clipboard empty".
+ *
  * The backquote key (`) is the deliberate crash: it writes through a null
  * pointer, which is a page fault at ring 3. The kernel reaps this task,
  * drops its window and goes back to the desktop. tools/checks/
@@ -77,6 +83,7 @@
 #include "keyrate_drill.h"
 #include "keyrate_lesson.h"
 #include "keyrate_len.h"
+#include "keyrate_custom.h"
 
 #define BG    0x00FAF8F6
 #define INK   0x001C1C1E
@@ -94,10 +101,11 @@ static char target[256] JT_DATA;
 static unsigned char st[256] JT_DATA;      /* per target letter: 0 not yet, 1 right, 2 wrong or skipped */
 static char typed[TYPED_MAX] JT_DATA;      /* the word being typed now */
 static int tlen JT_DATA, ws JT_DATA, tn JT_DATA, phase JT_DATA;   /* phase: 0 waiting, 1 running, 2 result */
-static int mode JT_DATA;   /* 0 timed words; 1 one of the real app's quotes (16.6.0); 2 a drill (18.3.0); 3 a lesson (18.5.0). 1 to 3 end when typed */
+static int mode JT_DATA;   /* 0 timed words; 1 one of the real app's quotes (16.6.0); 2 a drill (18.3.0); 3 a lesson (18.5.0); 4 your text (18.11.0). 1 to 4 end when typed */
 static int len JT_DATA = KR_LEN_DEFAULT;   /* 18.8.0: words mode's length, an index into KR_LEN */
 static int wleft JT_DATA, wdone JT_DATA, best[2 * KR_LENS] JT_DATA;   /* a words run's words still to deal and typed; each length's best, per list */
 static int shortl JT_DATA;   /* 18.10.0: the 200 list, down before the first key */
+static char custom[KR_CUSTOM_MAX + 1] JT_DATA, clipraw[KR_CUSTOM_READ] JT_DATA;   /* 18.11.0: the pasted text, tidied */
 static int stage JT_DATA, lesson_from JT_DATA;   /* 18.5.0: the lesson you are on, 0 to 2, and the one the last result was */
 static unsigned rng JT_DATA, start JT_DATA;
 static struct kr_tally tally JT_DATA;
@@ -185,6 +193,9 @@ static void new_words(void) {
         rng = rng * 1103515245u + 12345u;
         const char *q = KR_QUOTES[((rng >> 16) & 0x7fff) % KR_QUOTE_N];
         tlen = 0; while (q[tlen] && tlen < (int)sizeof target - 1) { target[tlen] = q[tlen]; tlen++; }
+        target[tlen] = 0;
+    } else if (mode == 4) {   /* 18.11.0: the pasted text, tidied to fit */
+        tlen = 0; while (custom[tlen]) { target[tlen] = custom[tlen]; tlen++; }
         target[tlen] = 0;
     } else tlen = gen_words(target, sizeof target, &rng);
     memset(st, 0, sizeof st); ws = 0;
@@ -317,14 +328,15 @@ static void draw_run(int W, int H) {
     } else if (mode == 3) {
         int p = lesson_label(b, cat(b, 0, "type to begin: "), stage); cat(b, p, "   tab: words   esc closes");
         text(b, 20, H - 30, HINT);
-    } else if (mode) text("type to begin: a quote   tab: drill   esc closes", 20, H - 30, HINT);
+    } else if (mode == 1) text("type to begin: a quote   tab: drill   esc closes", 20, H - 30, HINT);
+    else if (mode == 4) text("type to begin: your text   tab: words   esc closes", 20, H - 30, HINT);
     else {
         int p = cat(b, 0, "type to begin: "); p = cat(b, p, KR_LEN[len].name); if (shortl) p = cat(b, p, " of the 200 list");
         cat(b, p, "   tab: a quote   esc closes");
         text(b, 20, H - 30, HINT);
         /* 18.10.0: the options get their own line; the words on screen show punctuation is on */
         p = cat(b, 0, punct ? "left/right: length   up: plain" : "left/right: length   up: punctuation");
-        cat(b, p, shortl ? "   down: 1,000 words" : "   down: 200 words");
+        p = cat(b, p, shortl ? "   down: 1,000 words" : "   down: 200 words"); cat(b, p, "   ctrl+v: your text");
         text(b, 20, H - 54, HINT);
     }
 }
@@ -339,6 +351,7 @@ static void draw_result(int W, int H) {
         p = cat(b, p, ", best "); p = catn(b, p, (unsigned)best[kr_len_slot(len, shortl)]); cat(b, p, " wpm");
         text(b, W - 20 - width(b), 20, HINT);
     }
+    if (mode == 4) text("your text, not counted", W - 20 - width("your text, not counted"), 20, HINT);   /* as the real app: it never sets a best */
     char lit[6]; int nl = 0;
     for (int i = 0; i < ntop; i++) lit[nl++] = kr_key(top[i]);
     lit[nl] = 0;
@@ -422,6 +435,14 @@ void _start(int argc, char **argv) {
             jt_write(1, l, (unsigned)p);
             continue;
         }
+        if (phase == 0 && ev.a == JT_KEY_PASTE) {   /* 18.11.0: practise on the clipboard's text */
+            int n = jt_clip_get(clipraw, sizeof clipraw), c = n > 0 ? kr_tidy(clipraw, n, custom, (int)sizeof custom) : 0;
+            char l[48]; int p;
+            if (c > 0) { mode = 4; new_words(); dirty = 1; p = cat(l, 0, "keyrate: mode custom, "); p = catn(l, p, (unsigned)c); p = cat(l, p, " characters"); }
+            else p = cat(l, 0, "keyrate: clipboard empty");
+            l[p++] = '\n'; jt_write(1, l, (unsigned)p);
+            continue;
+        }
         if (phase == 0 && mode == 0 && ev.a == JT_KEY_DOWN) {   /* 18.10.0: the 200 list or the 1,000 */
             shortl = !shortl; new_words(); dirty = 1;
             jt_write(1, shortl ? "keyrate: list 200 words\n" : "keyrate: list 1000 words\n", shortl ? 24 : 25);
@@ -434,7 +455,7 @@ void _start(int argc, char **argv) {
         }
         if (ev.a > 255) continue;
         if (phase == 0 && ev.a == '\t') {   /* words, a quote, a drill or a lesson, chosen before the first key */
-            mode = (mode + 1) % 4; new_words(); dirty = 1;
+            mode = mode >= 3 ? 0 : mode + 1; new_words(); dirty = 1;   /* your text (4) goes back to words */
             char l[64]; int p = cat(l, 0, mode == 3 ? "keyrate: mode " : mode == 2 ? "keyrate: mode drill" : mode ? "keyrate: mode quote" : "keyrate: mode words, ");
             if (mode == 3) p = lesson_label(l, p, stage);
             if (mode == 0) { p = cat(l, p, KR_LEN[len].name); if (punct) p = cat(l, p, ", punctuation"); if (shortl) p = cat(l, p, ", 200 list"); }

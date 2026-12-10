@@ -182,6 +182,12 @@ try:
             keys("up")
             if not wait_serial("keyrate: punctuation off", 5):
                 fails.append('up again did not turn punctuation off ("keyrate: punctuation off")')
+            # 18.11.0: Ctrl+V practises on the clipboard's text; nothing has been copied since boot, so it says so and stays
+            keys("ctrl", "v")
+            if not wait_serial("keyrate: clipboard empty", 5):
+                fails.append('Ctrl+V with nothing copied did not say so ("keyrate: clipboard empty")')
+            if "keyrate: mode custom" in serial():
+                fails.append("an empty clipboard started a custom run")
 
     # 3. the deliberate crash, and the supervisor's answer to it
     keys("grave_accent"); time.sleep(0.2)
