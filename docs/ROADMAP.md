@@ -6,7 +6,7 @@ Where it is going, and what has shipped. Open work only. Finished work is in the
 
 A freestanding kernel for i386 and the Raspberry Pi 4, no libc.
 
-**Latest**: 18.16: dark mode.
+**Latest**: 19.9: dark apps.
 
 <!-- NOTE: The **Latest** field is public-facing copy synced to the landing page's h1/eyebrow. Must read as a feature announcement ("Introducing X."), never a changelog line. Update alongside version bumps. tools/gen/inject-landing-headline.sh reads this line automatically. -->
 
@@ -198,14 +198,14 @@ Each major below has a gate, the same as 16 to 20. The order inside an era can s
 
 #### 19 Any screen
 
-- **Both HDMI ports** [Opus]. A second framebuffer through the mailbox display id, the desktop spanning or mirroring. 18.1.0: mirroring (`arch/arm64/display2.c`, `screens`), held to a fake firmware; TESTING.md step 61 is the gate. Next: spanning, the V3D's present to both. Plus a Screen settings page (resolution, scale, which HDMI) saved on the card [Sonnet].
+- **Both HDMI ports** [Opus]. A second framebuffer through the mailbox display id, the desktop spanning or mirroring. 18.1.0: mirroring (`arch/arm64/display2.c`, `screens`), held to a fake firmware; TESTING.md step 61 is the gate. 19.0.0: Settings, Display, Second screen, Mirror or Off, saved on the card. Next: spanning, the V3D's present to both. Plus a Screen settings page (resolution, scale, which HDMI) saved on the card [Sonnet].
 - **External displays on the PC** [Opus]. A second framebuffer (QEMU `-device secondary-vga`), the desktop across both, windows dragged between them. Needs per-window backing stores.
-- **Every app sharp at 2x** [Sonnet]. Audit icons and small type at retina scale, the same bar as the retina polish rule. Asked again 2026-12-07, "Sharpen icons": the month on the Calendar icon fits since 15.12.0, and 15.13.0 painted every icon and cleaned the dock's bottom corners. Still to do: look at Files, Mail and Calendar on the real screen again, and the small type.
-- Gate: two monitors on the Pi (board).
+- **Every app sharp at 2x** [Sonnet]. Audit icons and small type at retina scale, the same bar as the retina polish rule. Asked again 2026-12-07, "Sharpen icons": the month on the Calendar icon fits since 15.12.0, and 15.13.0 painted every icon and cleaned the dock's bottom corners. Still to do: look at Files, Mail and Calendar on the real screen again, and the small type. 19.0.0: every Pi app opens hires (Coda, Photos and Movies were the last; Photos and Movies draw their pictures at device pixels), held by `arm64-hires-apps-check.py`. Still to do: look at the small type on the real screen.
+- Gate: two monitors on the Pi (board). 19.0.0 shipped before it on Joshua's word (2026-12-09); TESTING.md step 61 is still owed.
 
 #### 20 Themes
 
-- **Themes in Settings** [Opus]. One table of colours per theme that the desktop, dock, menu bar, window chrome and apps all read, three to five themes, and a dark mode that follows the clock. 18.12.0: the table (`arch/arm64/theme.h`) and Settings, Display, Theme with Light and Dark, the menu bar first. 18.13.0: the window frames and Auto, Dark from 19:00 to 07:00. 18.14.0: the dock. 18.15.0: the apps can ask (`JT_SYS_THEME`, `jt_dark()`), and Stocks is the first in Dark. 18.16.0: Reminders. Next: the other Pi apps one at a time, then more themes. The poster redesign was dropped on 2026-12-09; 18.2.0's Poster wallpaper (`arch/arm64/poster_wall.h`) stays as a wallpaper.
+- **Themes in Settings** [Opus]. One table of colours per theme that the desktop, dock, menu bar, window chrome and apps all read, three to five themes, and a dark mode that follows the clock. 18.12.0: the table (`arch/arm64/theme.h`) and Settings, Display, Theme with Light and Dark, the menu bar first. 18.13.0: the window frames and Auto, Dark from 19:00 to 07:00. 18.14.0: the dock. 18.15.0: the apps can ask (`JT_SYS_THEME`, `jt_dark()`), and Stocks is the first in Dark. 18.16.0: Reminders. 19.0.0: Mail. 19.1.0: Notes, and the phone keyboard under it. 19.2.0: Calendar and Weather (a night sky). 19.3.0: Music. 19.4.0: Books. 19.5.0: Photos. 19.6.0: Files. 19.7.0: Coda. 19.8.0: Movies. 19.9.0: Keyrate, the last app before the games. Next: the other Pi apps one at a time, then more themes. The poster redesign was dropped on 2026-12-09; 18.2.0's Poster wallpaper (`arch/arm64/poster_wall.h`) stays as a wallpaper.
 - **Window chrome.** A 1px ink border, a hatched title bar, no shadows. Title bar buttons get proper proportions, and dock icon padding gets even spacing [Sonnet].
 - **Typeface.** Proportional fonts beyond DejaVu, loaded from disk and picked in Settings. Reference from Joshua: a tight grotesque sans for body and headlines, one display face for titles, hairline rules, flat colour blocks. Sans only in the UI chrome [Sonnet].
 - **Type QA.** Spacing, baselines and weights across Notes, the document app and the Terminal, every printable character, long lines, selection [Opus].

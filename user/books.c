@@ -22,11 +22,19 @@
 #include "libjt/mascot.h"   /* the Pi build draws the mascot on the empty library */
 #endif
 
-#define BG    0x00FAF8F6
-#define INK   0x001C1C1E
-#define DIM   0x0075726E
-#define FADE  0x00A29A90
-#define SEL   0x00EDE6DC
+/* 19.4.0: each colour is a pair, Dark's first, Notes' own pairs; draw() asks the theme (jt_dark, JT_SYS_THEME) and so
+   does the idle loop. Light is the old page to the bit. On i386, which has no JT_SYS_THEME, dark is the constant 0 and
+   Books stays Light, as Notes does. */
+#if defined(__i386__)
+#define dark 0
+#else
+static int dark JT_DATA;
+#endif
+#define BG    (dark ? 0x001C1C1Eu : 0x00FAF8F6u)
+#define INK   (dark ? 0x00F5F5F7u : 0x001C1C1Eu)
+#define DIM   (dark ? 0x00AEAEB2u : 0x0075726Eu)
+#define FADE  (dark ? 0x009A9A9Fu : 0x00A29A90u)
+#define SEL   (dark ? 0x002C2C2Eu : 0x00EDE6DCu)
 
 #define MAX_BOOKS 32
 #define MAX_PAGES 16384
@@ -323,7 +331,12 @@ static void draw_reader(void) {
     jt_text_draw(&win, JT_FACE_BODY, MARGIN, H - 30, FADE, "Right or Space: next    Left: back    Esc: library");
 }
 
-static void draw(void) { if (reading) draw_reader(); else draw_library(); }
+static void draw(void) {
+#if !defined(__i386__)
+    dark = jt_dark();
+#endif
+    if (reading) draw_reader(); else draw_library();
+}
 
 static void say_fail(const char *s) { struct sb o; o.l = 0; sb_s(&o, s); sb_out(&o); }
 
@@ -371,6 +384,9 @@ void _start(int argc, char **argv) {
             continue;
         }
         if (r != -11 /* -EAGAIN */) break;
+#if !defined(__i386__)
+        if (jt_dark() != dark) { draw(); say_fail(dark ? "books: theme dark" : "books: theme light"); flags = JT_POLL_PRESENT; continue; }   /* Auto turned the theme */
+#endif
         jt_sched_yield();
     }
     say_fail("books: closed");

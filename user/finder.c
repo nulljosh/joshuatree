@@ -16,14 +16,24 @@
 #include "libjt/text.h"
 #include "libjt/hires.h"
 
-#define BG     0x00FAF8F6
-#define INK    0x001C1C1E
-#define DIM    0x0075726E
-#define FADE   0x00A29A90
-#define SEL    0x00EDE6DC
-#define SELOFF 0x00F4F0EA
-#define SIDE   0x00F2EEE8
-#define RULE   0x00E4DDD3
+/* 19.6.0: each colour is a pair, Dark's first; draw() asks the theme (jt_dark, JT_SYS_THEME) and so does the idle loop.
+   Light is the old palette to the bit. In Dark the focused selection (SEL) is lighter than the unfocused one (SELOFF),
+   as in Light, and both differ from the page and the sidebar. A document icon keeps its Light page and corner in both
+   (EAR), as on macOS. On i386, which has no JT_SYS_THEME, dark is the constant 0 and Files stays Light. */
+#if defined(__i386__)
+#define dark 0
+#else
+static int dark JT_DATA;
+#endif
+#define BG     (dark ? 0x001C1C1Eu : 0x00FAF8F6u)
+#define INK    (dark ? 0x00F5F5F7u : 0x001C1C1Eu)
+#define DIM    (dark ? 0x00AEAEB2u : 0x0075726Eu)
+#define FADE   (dark ? 0x009A9A9Fu : 0x00A29A90u)
+#define SEL    (dark ? 0x00323234u : 0x00EDE6DCu)
+#define SELOFF (dark ? 0x002A2A2Cu : 0x00F4F0EAu)
+#define SIDE   (dark ? 0x00242426u : 0x00F2EEE8u)
+#define RULE   (dark ? 0x0038383Au : 0x00E4DDD3u)
+#define EAR    0x00EDE6DCu   /* a document icon's folded corner: Light's SEL, in both themes */
 #define ACCENT jt_accent()   /* 13.21.0: the accent Settings picked */
 #define ACCENT_DK jt_accent_dark()
 #define WHITE  0x00FFFFFF
@@ -111,7 +121,7 @@ static void icon(int x, int y, int kind) {
     default:
         fill(x + 2, y + 1, 12, 14, FADE);
         fill(x + 3, y + 2, 10, 12, WHITE);
-        fill(x + 10, y + 1, 4, 4, SEL);
+        fill(x + 10, y + 1, 4, 4, EAR);
         fill(x + 10, y + 1, 1, 4, FADE); fill(x + 10, y + 4, 4, 1, FADE);
         if (kind == K_TXT) { fill(x + 5, y + 7, 6, 1, FADE); fill(x + 5, y + 9, 6, 1, FADE); fill(x + 5, y + 11, 4, 1, FADE); }
         break;
@@ -293,6 +303,9 @@ static void draw_preview(int x0) {
 }
 static void draw(void) {
     int W = (int)win.width, H = (int)win.height;
+#if !defined(__i386__)
+    dark = jt_dark();
+#endif
     fill(0, 0, W, H, BG);
     fill(0, 0, SB_W, H, SIDE);
     fill(SB_W, 0, 1, H, RULE);
@@ -417,7 +430,12 @@ void _start(int argc, char **argv) {
         int r = jt_window_poll(&ev, flags);
         if (r == 1 && jt_window_resized(&ev, &win)) { draw(); flags = JT_POLL_PRESENT; continue; }
         flags = 0;
-        if (r == -11) { jt_sched_yield(); continue; }
+        if (r == -11) {
+#if !defined(__i386__)
+            if (jt_dark() != dark) { draw(); say(dark ? "finder: theme dark\n" : "finder: theme light\n"); flags = JT_POLL_PRESENT; continue; }   /* Auto turned the theme */
+#endif
+            jt_sched_yield(); continue;
+        }
         if (r != 1) break;
         if (ev.kind == JT_EV_CLICK) {
             if (ev.a < 0 || ev.b < 0 || ev.a >= (int)win.width || ev.b >= (int)win.height) break;   /* the red dot */

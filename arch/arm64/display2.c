@@ -8,6 +8,7 @@
    firmware that does not know the tags, or a refused allocation: nothing changes. QEMU's raspi4b reports one display.
    With `gpu present on` the V3D paints the first screen and the CPU still copies into this one (18.11.2; before, the
    mirror froze while the V3D presented).
+   19.0.0: Settings, Display, Second screen turns the mirror off (a black second screen) and on again (disp2_mirror_set).
    Check: tools/checks/arm64-display2-check.py, a host harness with a fake firmware of one and of two displays. */
 #ifndef DISP2_HOST_TEST
 #include "kmain.h"
@@ -19,6 +20,7 @@
 unsigned disp2_n;                  /* monitors the firmware counts, 0 before anyone asked */
 unsigned *disp2_fb;                /* the second scanout, 0 while there is none */
 unsigned disp2_pitch, disp2_w, disp2_h;
+int disp2_mirror = 1;             /* 19.0.0: Settings, Display, Second screen; 0 is Off: no copies, the screen black */
 
 #if defined(PI_BUILD) || defined(DISP2_HOST_TEST)
 static int d2_call(const unsigned *m, unsigned words) {
@@ -61,7 +63,7 @@ int disp2_setup(unsigned w, unsigned h, int swap) { (void)w; (void)h; (void)swap
 /* main.c's fb_copy, after the first screen: the same rectangle from src (pitch in pixels) into the second scanout, cleaned
    out of the data cache for the HDMI's reads. Clipped to the second screen. */
 void disp2_copy(const unsigned *src, unsigned pitch, int x, int y, int w, int h) {
-    if (!disp2_fb || x < 0 || y < 0) return;
+    if (!disp2_fb || !disp2_mirror || x < 0 || y < 0) return;
     if (x + w > (int)disp2_w) w = (int)disp2_w - x;
     if (y + h > (int)disp2_h) h = (int)disp2_h - y;
     for (int j = y; j < y + h; j++) {
@@ -77,13 +79,37 @@ void disp2_copy(const unsigned *src, unsigned pitch, int x, int y, int w, int h)
 #endif
 }
 
+/* 19.0.0, Settings, Display, Second screen. Off stops the copies and paints the second screen black; Mirror again copies
+   the whole first screen across at once (src, pitch: main.c's fb), then every present as before. Saved as second= in
+   JT/SETTINGS.TXT by settings.c. With no second screen only the choice changes. */
+void disp2_mirror_set(int on, const unsigned *src, unsigned pitch) {
+    on = on != 0;
+    if (on == disp2_mirror) return;
+    disp2_mirror = on;
+    if (!disp2_fb) return;
+    if (on) { disp2_copy(src, pitch, 0, 0, (int)disp2_w, (int)disp2_h); return; }
+    for (unsigned j = 0; j < disp2_h; j++) {
+        unsigned *d = disp2_fb + j * disp2_pitch;
+        for (unsigned i = 0; i < disp2_w; i++) d[i] = 0;
 #ifndef DISP2_HOST_TEST
+        unsigned long a = (unsigned long)d, e = a + (unsigned long)disp2_w * 4;
+        for (a &= ~63UL; a < e; a += 64) __asm__ volatile ("dc civac, %0" :: "r"(a) : "memory");
+#endif
+    }
+#ifndef DISP2_HOST_TEST
+    __asm__ volatile ("dsb sy" ::: "memory");
+#endif
+}
+
+#ifndef DISP2_HOST_TEST
+void disp2_set_mirror(int on) { disp2_mirror_set(on, fb, fb_pitch); }   /* settings.c */
 extern void (*cmd_out)(const char *s);
 void cmd_dec(unsigned v);
 int disp2_command(const char *q, unsigned n) {   /* cmd.c: `screens` */
     if (n != 7 || q[0] != 's' || q[1] != 'c' || q[2] != 'r' || q[3] != 'e' || q[4] != 'e' || q[5] != 'n' || q[6] != 's') return 0;
     cmd_out("screens: "); cmd_dec(disp2_n ? disp2_n : 1); cmd_out(disp2_n > 1 ? " monitors, " : " monitor");
-    if (disp2_fb) { cmd_out("the second mirrors the first at "); cmd_dec(disp2_w); cmd_out("x"); cmd_dec(disp2_h); cmd_out("\n"); }
+    if (disp2_fb && !disp2_mirror) cmd_out("the second is off (Settings, Display, Second screen)\n");   /* 19.0.0 */
+    else if (disp2_fb) { cmd_out("the second mirrors the first at "); cmd_dec(disp2_w); cmd_out("x"); cmd_dec(disp2_h); cmd_out("\n"); }
     else cmd_out(disp2_n > 1 ? "the second would not take a screen\n" : "\n");
     return 1;
 }

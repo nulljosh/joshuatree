@@ -23,6 +23,7 @@
  */
 #include "jtsys.h"
 #include "libjt/text.h"
+#include "libjt/hires.h"   /* 19.0.0 */
 #include "libjt/stdlib.h"
 #include "libjt/string.h"
 #include "libjt/avi.h"
@@ -32,10 +33,20 @@
 int jpeg_decode_scaled(const unsigned char *data, unsigned int len, unsigned short *dst,
                        unsigned int dw, unsigned int dh, unsigned int *w, unsigned int *h);
 
-#define BG     0x00FAF8F6
-#define INK    0x001C1C1E
-#define DIM    0x0075726E
-#define RULE   0x00E0D8CE
+/* 19.8.0: the page's colours are pairs, Dark's first; draw_all() asks the theme (jt_dark, JT_SYS_THEME) and so does
+   the idle loop. Light is the old page to the bit. PALE was both the list's selected row and the light ink drawn on the
+   black stage and on a file's icon: the row is SELROW now, a pair, and PALE stays one colour for the stage. On i386,
+   which has no JT_SYS_THEME, dark is the constant 0 and Movies stays Light. */
+#if defined(__i386__)
+#define dark 0
+#else
+static int dark JT_DATA;
+#endif
+#define BG     (dark ? 0x001C1C1Eu : 0x00FAF8F6u)
+#define INK    (dark ? 0x00F5F5F7u : 0x001C1C1Eu)
+#define DIM    (dark ? 0x00AEAEB2u : 0x0075726Eu)
+#define RULE   (dark ? 0x0038383Au : 0x00E0D8CEu)
+#define SELROW (dark ? 0x002C2C2Eu : 0x00F5F0EBu)
 #define ACCENT jt_accent()   /* 13.21.0: the accent Settings picked */
 #define STAGE  0x00111111
 #define PALE   0x00F5F0EB
@@ -105,16 +116,7 @@ static unsigned short *colmap JT_DATA = 0;
 static int colmap_n JT_DATA = 0;
 
 /* ---- small helpers ---------------------------------------------------- */
-static void rect(int x, int y, int w, int h, unsigned c) {
-    if (x < 0) { w += x; x = 0; }
-    if (y < 0) { h += y; y = 0; }
-    if (x + w > (int)win.width)  w = (int)win.width - x;
-    if (y + h > (int)win.height) h = (int)win.height - y;
-    for (int yy = 0; yy < h; yy++) {
-        unsigned *row = win.pixels + (unsigned)(y + yy) * win.width + (unsigned)x;
-        for (int xx = 0; xx < w; xx++) row[xx] = c;
-    }
-}
+static void rect(int x, int y, int w, int h, unsigned c) { jt_fill(&win, x, y, w, h, c); }   /* 19.0.0: hires.h, logical pixels, sharp at scale 2 */
 static int text(int face, const char *s, int x, int y, unsigned fg) { return jt_text_draw(&win, face, x, y, fg, s); }
 static int utoa10(unsigned v, char *buf) {
     char tmp[12]; int tn = 0, n = 0;
@@ -405,28 +407,31 @@ static void layout(void) {
     }
     bar_x0 = 52; bar_x1 = W - 110; bar_y = H - BAR_H + 19;
     if (bar_x1 < bar_x0 + 20) bar_x1 = bar_x0 + 20;
-    if (colmap_n < W) {
+    int CW = W * jt_scale(&win);   /* 19.0.0: one entry per device column */
+    if (colmap_n < CW) {
         if (colmap) free(colmap);
-        colmap = (unsigned short *)malloc((unsigned long)W * 2u);
-        colmap_n = colmap ? W : 0;
+        colmap = (unsigned short *)malloc((unsigned long)CW * 2u);
+        colmap_n = colmap ? CW : 0;
     }
 }
 
-static void draw_picture(void) {
-    if (!vbuf || !colmap || pw < 1 || ph < 1 || colmap_n < pw) return;
-    for (int x = 0; x < pw; x++) colmap[x] = (unsigned short)((unsigned)x * dw / (unsigned)pw);
+static void draw_picture(void) {   /* 19.0.0: in device pixels; at scale 2 the second row of each pair is the memcpy below */
+    int k = jt_scale(&win), DW = (int)win.width * k, DH = (int)win.height * k;
+    int qx = px * k, qy = py * k, qw = pw * k, qh = ph * k;
+    if (!vbuf || !colmap || qw < 1 || qh < 1 || colmap_n < qw) return;
+    for (int x = 0; x < qw; x++) colmap[x] = (unsigned short)((unsigned)x * dw / (unsigned)qw);
     int prev = -1; unsigned *prow = 0;
-    for (int y = 0; y < ph; y++) {
-        int sy = (int)((unsigned)y * dh / (unsigned)ph);
-        int wy = py + y;
-        if (wy < 0 || wy >= (int)win.height) continue;
-        unsigned *row = win.pixels + (unsigned)wy * win.width;
-        if (sy == prev && prow) { memcpy(row + px, prow + px, (unsigned long)pw * 4u); prow = row; continue; }
+    for (int y = 0; y < qh; y++) {
+        int sy = (int)((unsigned)y * dh / (unsigned)qh);
+        int wy = qy + y;
+        if (wy < 0 || wy >= DH) continue;
+        unsigned *row = win.pixels + (unsigned)wy * (unsigned)DW;
+        if (sy == prev && prow) { memcpy(row + qx, prow + qx, (unsigned long)qw * 4u); prow = row; continue; }
         const unsigned short *src = vbuf + (unsigned)sy * dw;
-        for (int x = 0; x < pw; x++) {
+        for (int x = 0; x < qw; x++) {
             unsigned p = src[colmap[x]];
             unsigned r = ((p >> 8) & 0xF8u) | (p >> 13), g = ((p >> 3) & 0xFCu) | ((p >> 9) & 3u), b = ((p << 3) & 0xF8u) | ((p >> 2) & 7u);
-            row[px + x] = (r << 16) | (g << 8) | b;
+            row[qx + x] = (r << 16) | (g << 8) | b;
         }
         prev = sy; prow = row;
     }
@@ -473,10 +478,11 @@ static void ov_set(unsigned want) {   /* the bar's level; going to 0, and coming
 static void draw_overlay(unsigned pos_ms, unsigned level) {
     if (!level) return;
     int W = (int)win.width, H = (int)win.height, y0 = H - BAR_H;
+    int k = jt_scale(&win), DW = W * k;                      /* 19.0.0: the strip in device pixels */
     unsigned a = level * 24u;                                /* of 256: at most 192, three quarters */
-    for (int y = y0 < 0 ? 0 : y0; y < H; y++) {
-        unsigned *row = win.pixels + (unsigned)y * win.width;
-        for (int x = 0; x < W; x++) {
+    for (int y = y0 < 0 ? 0 : y0 * k; y < H * k; y++) {
+        unsigned *row = win.pixels + (unsigned)y * (unsigned)DW;
+        for (int x = 0; x < DW; x++) {
             unsigned p = row[x], r = (p >> 16) & 255u, g = (p >> 8) & 255u, b = p & 255u;
             r = (r * (256u - a) + 0x14u * a) >> 8; g = (g * (256u - a) + 0x13u * a) >> 8; b = (b * (256u - a) + 0x11u * a) >> 8;
             row[x] = (r << 16) | (g << 8) | b;
@@ -522,7 +528,7 @@ static void draw_list(void) {
     for (int i = 0; i < rows && top + i < count; i++) {
         const struct jt_dirent *e = &raw[order[top + i]];
         int y = 50 + i * ROW_H;
-        if (top + i == sel) rect(14, y, W - 28, ROW_H - 2, PALE);
+        if (top + i == sel) rect(14, y, W - 28, ROW_H - 2, SELROW);
         if (e->is_dir) rect(22, y + 7, 12, 10, DIM); else { rect(22, y + 5, 12, 14, ACCENT); rect(27, y + 9, 3, 6, PALE); }
         char nm[JT_DIRENT_NAME + 2]; int n = 0;
         for (int k = 0; e->name[k] && n < JT_DIRENT_NAME - 1; k++) nm[n++] = e->name[k];
@@ -547,6 +553,9 @@ static void draw_err(void) {
 }
 
 static void draw_all(unsigned pos_ms) {
+#if !defined(__i386__)
+    dark = jt_dark();
+#endif
     layout();
     if (mode == M_PICK) { draw_list(); return; }
     if (mode == M_ERR) { draw_err(); return; }
@@ -711,7 +720,7 @@ static void on_click(int x, int y) {
 __attribute__((section(".text.start"), used))
 void _start(int argc, char **argv) {
     (void)argc; (void)argv;
-    if (jt_window_open(&win) != 0 || !win.pixels) {
+    if (jt_window_open_hires(&win) != 0 || !win.pixels) {
         jt_write(2, "movies: no window\n", 18);
         jt_exit(1);
     }
@@ -736,6 +745,14 @@ void _start(int argc, char **argv) {
         flags = 0;
         if (mode == M_PLAY) tick();
         if (r == -11 /* -EAGAIN */) {
+#if !defined(__i386__)
+            if (fs) { /* full screen is the black stage in either theme; leaving it repaints in the theme of the moment */ }
+            else if (jt_dark() != dark) {   /* Auto turned the theme */
+                draw_all(mode == M_PLAY ? clock_ms() : 0);
+                jt_write(1, dark ? "movies: theme dark\n" : "movies: theme light\n", dark ? 19 : 20);
+                dirty = 0; flags = JT_POLL_PRESENT; continue;
+            }
+#endif
             if (dirty) {
                 if (mode == M_PLAY && !fs) draw_bar(clock_ms()); else if (mode != M_PLAY) draw_all(0);
                 dirty = 0; flags = JT_POLL_PRESENT;

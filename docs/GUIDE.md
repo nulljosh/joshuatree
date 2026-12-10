@@ -49,8 +49,8 @@ Other make targets: `make run` boots the PC build, `make samantha` boots straigh
 - **Screen sleep.** Five minutes with no key or mouse blanks the picture. A key wakes it. This is not suspend.
 - **Power.** `reboot` and `shutdown` in the Terminal. Both write open files to the card first.
 - **Focus.** `focus on` keeps app notices out of the menu bar. `focus off` turns it back on.
-- **Themes (Pi).** Settings, Display, Theme: Light, Dark or Auto. Dark turns the menu bar, every window's title band and the dock dark, with white text, at any Glass setting. Auto is Dark from 7 pm to 7 am. Inside apps, Stocks and Reminders go dark too, and one left open turns when Auto does. Settings closes open apps when it opens, so open them again after changing the theme there. The other apps follow one at a time.
-- **A second screen (Pi).** Plug a monitor into the other micro HDMI port before you start: it mirrors the first. `screens` in the Terminal says how many the Pi found.
+- **Themes (Pi).** Settings, Display, Theme: Light, Dark or Auto. Dark turns the menu bar, every window's title band and the dock dark, with white text, at any Glass setting. Auto is Dark from 7 pm to 7 am. Inside apps, Stocks, Reminders, Mail, Notes, Calendar, Weather, Music, Books, Photos, Files, Coda, Movies and Keyrate go dark too (Weather is a night sky) (Notes' phone keyboard with it), and one left open turns when Auto does. Settings closes open apps when it opens, so open them again after changing the theme there. The other apps follow one at a time.
+- **A second screen (Pi).** Plug a monitor into the other micro HDMI port before you start: it mirrors the first. `screens` in the Terminal says how many the Pi found. Settings, Display, Second screen: Off turns the second one black, Mirror brings it back.
 - **Calendar.** Views 1 Day, 2 Week, 3 Month, 4 Year. T jumps to today. Enter edits the selected day. Events are in `JT/EVENTS.TXT`.
 
 ### Terminal
@@ -83,7 +83,7 @@ The Terminal has a zsh style prompt, `joshua@tree % `. Each of the two sessions 
 | `userrun NAME` | Start an app from `JT/APPS/` |
 | `stick ls`, `stick cat NAME`, `stick copy NAME`, `sudo stick run NAME` | A USB stick formatted on a Mac (MS-DOS FAT): list it, print or copy a file, run an app on it (Pi) |
 | `board`, `cores`, `smp test`, `gpu test`, `temp` | Check the Pi: every core, the GPU and the temperature, all at once with `board` |
-| `screens`, `gpu present on`, `gpu present off` | How many monitors the Pi found; draw the desktop with the GPU or the CPU (Pi) |
+| `screens`, `gpu present on`, `gpu present off` | How many monitors the Pi found and whether the second is on; draw the desktop with the GPU or the CPU (Pi) |
 | `debug NAME [STEPS]` | Run an app one instruction at a time |
 | `userrun plankc build NAME.PK` | Build a Plank program on the Pi |
 | `userrun code NAME.PK` | Open the editor |

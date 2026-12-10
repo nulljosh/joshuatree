@@ -17,6 +17,8 @@
 int jt_osk_height(void);
 /* Draws the keyboard over the bottom jt_osk_height() rows of w. */
 void jt_osk_draw(struct jt_window_info *w);
+/* 19.1.0: the same keys in the theme's colours; dark != 0 draws Dark (near-black panel, grey keys, white letters). */
+void jt_osk_draw_dark(struct jt_window_info *w, int dark);
 /* Key for a click at x,y: an ASCII byte, 8 backspace, JT_KEY_ENTER, JT_KEY_ESC
    (done). 0 when the click is not on a key. */
 int jt_osk_hit(struct jt_window_info *w, int x, int y);

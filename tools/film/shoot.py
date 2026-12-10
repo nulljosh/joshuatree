@@ -72,10 +72,18 @@ def film(d):
     def mission():
         for a in ("notes", "weather", "calendar"): d.open_app(a)
         d.keys("ctrl", "up", wait=0); live(4); d.keys("esc", wait=1)
+    def dark():   # 20 (Themes): Settings, Display, Theme turned to Dark on camera, then the apps that follow it. Last: it leaves Dark on
+        d.open_app("settings"); grab(0.4)
+        d.keys("down", wait=0.6); grab(0.3)                      # Display
+        for _ in range(4): d.keys("tab", wait=0.3)               # Wallpaper, Glass, Screen saver, Accent, Theme (arm64-settings-check.py)
+        live(2.5, (0.5, lambda: d.keys("right", wait=0)))         # Light to Dark: the bar, the frames and the dock flip
+        d.keys("esc", wait=1); grab(0.5)                         # Settings closes open apps when it opens, so they open after it
+        for a in ("notes", "reminders", "stocks"): d.open_app(a); live(1.6)
+        d.keys("ctrl", "up", wait=0); live(3); d.keys("esc", wait=1)
 
     os.makedirs(OUT, exist_ok=True)
     try:
-        for scene in (desktop, spotlight, notes, weather, samantha, face, launchpad, depths, snake, bricks, chess, calendar, mission):
+        for scene in (desktop, spotlight, notes, weather, samantha, face, launchpad, depths, snake, bricks, chess, calendar, mission, dark):
             name = scene.__name__
             if ONLY and name not in ONLY: continue
             frames.clear(); d.point(W - 1, H - 1); time.sleep(0.6)

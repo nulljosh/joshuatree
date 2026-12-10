@@ -15,13 +15,16 @@
 #include "libjt/text.h"
 #include "libjt/hires.h"
 
-#define BG     0x00FAF8F6
-#define INK    0x001C1C1E
-#define DIM    0x00807468
-#define FADE   0x00A39C92
-#define SEL    0x00EDE6DC
-#define RULE   0x00E0D8CE
-#define SIDE   0x00F1EDE6
+/* 19.0.0: each colour is a pair, Dark's first; draw() asks the theme (jt_dark, JT_SYS_THEME) and so does the idle loop.
+   Light is the old palette to the bit. WHITE stays white: it is the Sign in button's text, on the accent. */
+static int dark JT_DATA;
+#define BG     (dark ? 0x001C1C1Eu : 0x00FAF8F6u)
+#define INK    (dark ? 0x00F5F5F7u : 0x001C1C1Eu)
+#define DIM    (dark ? 0x00AEAEB2u : 0x00807468u)
+#define FADE   (dark ? 0x009A9A9Fu : 0x00A39C92u)
+#define SEL    (dark ? 0x002C2C2Eu : 0x00EDE6DCu)
+#define RULE   (dark ? 0x0038383Au : 0x00E0D8CEu)
+#define SIDE   (dark ? 0x00242426u : 0x00F1EDE6u)
 #define ACCENT jt_accent()   /* 13.21.0: the accent Settings picked */
 #define WHITE  0x00FFFFFF
 
@@ -135,6 +138,7 @@ static int wrapped(const char *s, int x, int y, int w, int ymax, unsigned fg) { 
 static void draw(void) {
     char t[104], c[8];
     int W = (int)win.width, H = (int)win.height, lx = SIDE_W + 1, rx = SIDE_W + LIST_W + 2;
+    dark = jt_dark();
     rect(0, 0, W, H, BG);
     /* mailboxes */
     rect(0, 0, SIDE_W, H, SIDE);
@@ -226,7 +230,11 @@ void _start(int argc, char **argv) {
         int r = jt_window_poll(&ev, flags);
         if (r == 1 && jt_window_resized(&ev, &win)) { draw(); flags = JT_POLL_PRESENT; continue; }
         flags = 0;
-        if (r == -11) { jt_sched_yield(); continue; }
+        if (r == -11) {   /* 19.0.0: Settings may have changed the theme while this sat idle */
+            if (jt_dark() != dark) { draw(); jt_write(1, dark ? "mail: theme dark\n" : "mail: theme light\n", dark ? 17 : 18); flags = JT_POLL_PRESENT; }
+            else jt_sched_yield();
+            continue;
+        }
         if (r != 1) break;
         if (ev.kind == JT_EV_CLICK) {
             if (ev.b < 0) break;   /* the red dot */

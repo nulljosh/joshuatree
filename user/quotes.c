@@ -14,16 +14,28 @@
  * the other three: a write through a null pointer, a page fault at ring
  * 3, reaped by the kernel. tools/checks/ring3quotes-check.py presses it
  * on purpose.
+ *
+ * 19.0.0: the window opens hires (libjt/hires.h), so on a 1080p Pi screen at scale 2 its boxes and text are drawn at
+ * device pixels, sharp, not a 1x picture doubled. At scale 1 and on i386 it draws as before.
  */
 #include "jtsys.h"
 #include "libjt/text.h"
+#include "libjt/hires.h"   /* 19.0.0 */
 
-#define BG    0x00FAF8F6 /* GUI_BG */
-#define OPT   0x00F1EDE7
-#define RIGHT 0x00CFE8D2
-#define MISS  0x00F0D0CC
-#define INK   0x001C1C1E
-#define HINT  0x0075726E
+/* 19.7.0: each colour is a pair, Dark's first; qs_draw() asks the theme (jt_dark, JT_SYS_THEME) and so does the idle
+   loop. Light is the old palette to the bit. In Dark the right answer is a deep green and a miss a deep red, both
+   still telling the two apart, with white text. On i386, which has no JT_SYS_THEME, dark is the constant 0. */
+#if defined(__i386__)
+#define dark 0
+#else
+static int dark JT_DATA;
+#endif
+#define BG    (dark ? 0x001C1C1Eu : 0x00FAF8F6u) /* GUI_BG */
+#define OPT   (dark ? 0x002C2C2Eu : 0x00F1EDE7u)
+#define RIGHT (dark ? 0x001F4A2Bu : 0x00CFE8D2u)
+#define MISS  (dark ? 0x00552724u : 0x00F0D0CCu)
+#define INK   (dark ? 0x00F5F5F7u : 0x001C1C1Eu)
+#define HINT  (dark ? 0x00AEAEB2u : 0x0075726Eu)
 
 #define QS_OPT_Y0 150
 #define QS_OPT_H  34
@@ -48,16 +60,7 @@ static int qs_option(int slot){
     return (cur + 3 + n * 5) % QS_COUNT == cur ? (cur + 1) % QS_COUNT : (cur + 3 + n * 5) % QS_COUNT;
 }
 
-static void rect(int x, int y, int w, int h, unsigned c) {
-    if (x < 0) { w += x; x = 0; }
-    if (y < 0) { h += y; y = 0; }
-    if (x + w > (int)win.width)  w = (int)win.width - x;
-    if (y + h > (int)win.height) h = (int)win.height - y;
-    for (int yy = 0; yy < h; yy++) {
-        unsigned *row = win.pixels + (unsigned)(y + yy) * win.width + (unsigned)x;
-        for (int xx = 0; xx < w; xx++) row[xx] = c;
-    }
-}
+static void rect(int x, int y, int w, int h, unsigned c) { jt_fill(&win, x, y, w, h, c); }   /* 19.0.0: hires.h, logical pixels, sharp at scale 2 */
 static int text(const char *s, int x, int y, unsigned fg) { /* returns the x after the last glyph */
     return jt_text_draw(&win, JT_FACE_BODY, x, y, fg, s);
 }
@@ -105,6 +108,9 @@ static int utoa10(unsigned v, char *buf) {
 }
 
 static void qs_draw(void) {
+#if !defined(__i386__)
+    dark = jt_dark();
+#endif
     rect(0, 0, (int)win.width, (int)win.height, BG);
     text("Which film is this from?", 20, 40, HINT);
     bwrap(QS_DECK[qs_cur()].line, 20, 70, (int)win.width - 40, QS_OPT_Y0 - 8, INK);
@@ -133,7 +139,7 @@ static void qs_draw(void) {
 __attribute__((section(".text.start"), used))
 void _start(int argc, char **argv) {
     (void)argc; (void)argv;
-    if (jt_window_open(&win) != 0 || !win.pixels) {
+    if (jt_window_open_hires(&win) != 0 || !win.pixels) {
         jt_write(2, "quotes: no window\n", 19);
         jt_exit(1);
     }
@@ -156,7 +162,12 @@ void _start(int argc, char **argv) {
         int r = jt_window_poll(&ev, flags);
         if (r == 1 && jt_window_resized(&ev, &win)) { qs_draw(); flags = JT_POLL_PRESENT; continue; } /* JT_EV_RESIZE: remapped, repaint at the new size */
         flags = 0;
-        if (r == -11 /* -EAGAIN */) { jt_sched_yield(); continue; }
+        if (r == -11 /* -EAGAIN */) {
+#if !defined(__i386__)
+            if (jt_dark() != dark) { qs_draw(); jt_write(1, dark ? "quotes: theme dark\n" : "quotes: theme light\n", dark ? 19 : 20); flags = JT_POLL_PRESENT; continue; }   /* Auto turned the theme */
+#endif
+            jt_sched_yield(); continue;
+        }
         if (r != 1) break;
 
         int slot = -1;

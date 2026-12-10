@@ -13,7 +13,7 @@ Boot 1, the default kernel (the clock is not set, so JT_SYS_TIME answers 0):
   - M3d, the file calls abused from EL0 (user.S's entry E): open of a kernel pointer and a read into the kernel-only page
     are -14, open, mkdir and unlink of "NOTES/../BOOT.TXT" are -22, a readfile of 4 GB is -22, and a readdir whose 64
     records run past the stack page is -14. It exits 0 ("M3d file call abuse ok") and the boot carries on.
-  - calendar loads ("M3c load calendar: N bytes, 8 code pages, 30 relocations, code C data D bss B"), asks for its window
+  - calendar loads ("M3c load calendar: N bytes, 9 code pages, 30 relocations, code C data D bss B"; 9 since 19.9.0's Dark field), asks for its window
     first: "M3c svc 384 ... -> -19" with the pointer it passed inside its own data page (-ENODEV: the boot self-test runs it
     outside the scheduler, so there is no window to give, as i386 answers a program run from the text shell), then writes
     "calendar: no window" to fd 2 and exits 1 ("M3 EL0 exit 1", "M3c userland calendar ok"). That is calendar.c's real
@@ -111,12 +111,12 @@ def trace(out, want_time):
     load = [re.match(r"M3c load calendar: (\d+) bytes, (\d+) code pages, (\d+) relocations, code (0x[0-9a-f]{16}) data (0x[0-9a-f]{16}) bss (0x[0-9a-f]{16})$", l)
             for l in lines]
     load = [m for m in load if m]
-    check("calendar loaded with 8 code pages and 30 relocations, twice", len(load) == 2 and all(m.group(2) == "8" and m.group(3) == "30" for m in load), repr(out[-700:]))
+    check("calendar loaded with 9 code pages and 30 relocations, twice", len(load) == 2 and all(m.group(2) == "9" and m.group(3) == "30" for m in load), repr(out[-700:]))
     if len(load) < 2: return
     size, ncode, nrel, code, data, bss = load[0].groups()
     ci, di, bi = int(code, 16), int(data, 16), int(bss, 16)
     check("the image is bigger than one page", int(size) > 4096 * 8, size)
-    check("data pages start right after the 8 code pages, page aligned", di == ci + 8 * 4096 and ci % 4096 == 0, "%s %s" % (code, data))
+    check("data pages start right after the 9 code pages, page aligned", di == ci + 9 * 4096 and ci % 4096 == 0, "%s %s" % (code, data))
     check("the pool starts inside the last data page, past the image", di <= bi < di + 4096 and bi % 16 == 0 and bi - ci == (int(size) + 15) // 16 * 16, "%s %s" % (data, bss))
     fault = "M3 EL0 fault: data abort, permission fault level 3, address " + code
     kern = "0x%016x" % (ci - 0x10000 + 0x4000)   # 15.1.0: UP_KERN in the arena (UP_APP = code - 0x10000), wherever the arena starts

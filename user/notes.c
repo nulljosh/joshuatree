@@ -44,14 +44,22 @@
 #include "libjt/osk.h"
 #define JT_EV_RELOAD 6   /* 16.2.0, Pi only (arch/arm64/appwin.c app_reload): Samantha changed the file this app shows; read it again. Here, not in jtsys.h, which every app and picture is built from */
 
-#define BG    0x00FAF8F6
-#define INK   0x001C1C1E
-#define DIM   0x0075726E
-#define FADE  0x00A29A90
-#define SEL   0x00EDE6DC
-#define SELOFF 0x00F4F0EA
-#define BAND  0x00EAE4DC
-#define RULE  0x00E4DDD3
+/* 19.1.0: each colour is a pair, Dark's first; draw() asks the theme (jt_dark, JT_SYS_THEME) and so does the idle loop.
+   Light is the old palette to the bit. The PC kernel has no JT_SYS_THEME (it answers -ENOSYS and logs it, every idle
+   poll), so on i386 Notes stays Light and dark is the constant 0, which lets -Os drop Dark's half of every pair. */
+#if defined(__i386__)
+#define dark 0
+#else
+static int dark JT_DATA;
+#endif
+#define BG     (dark ? 0x001C1C1Eu : 0x00FAF8F6u)
+#define INK    (dark ? 0x00F5F5F7u : 0x001C1C1Eu)
+#define DIM    (dark ? 0x00AEAEB2u : 0x0075726Eu)
+#define FADE   (dark ? 0x009A9A9Fu : 0x00A29A90u)
+#define SEL    (dark ? 0x002C2C2Eu : 0x00EDE6DCu)
+#define SELOFF (dark ? 0x00242426u : 0x00F4F0EAu)
+#define BAND   (dark ? 0x00262628u : 0x00EAE4DCu)
+#define RULE   (dark ? 0x0038383Au : 0x00E4DDD3u)
 
 #define MAX_FOLDERS 16
 #define MAX_NOTES 64
@@ -77,8 +85,8 @@ static struct jt_window_info win JT_DATA = {0, 0, 0, 0};
 #define ED_MARGIN 56
 #define ED_TOP 28
 #define ED_LH 33
-#define ED_CARET 0x0085144B
-#define ED_HILITE 0x00B4D5FE
+#define ED_CARET  (dark ? 0x00FF7AB0u : 0x0085144Bu)
+#define ED_HILITE (dark ? 0x003F638Bu : 0x00B4D5FEu)
 struct arena { struct nfolder fo[MAX_FOLDERS]; struct nnote no[MAX_NOTES]; struct jt_dirent de[JT_READDIR_MAX]; char buf[512];
     char ed[ED_MAX + 1], undo[ED_MAX + 1]; unsigned short lx[ED_MAX + 1], ll[ED_MAX + 1]; unsigned char adv[96]; char clip[CLIP_MAX]; int osk_said; };
 static struct arena *ar JT_DATA = 0;
@@ -282,7 +290,7 @@ static const char *ch_note JT_DATA = 0;
 static void ed_chrome(void) {
     rect(0, 0, (int)win.width, (int)win.height, BG);
     text(edirty ? "Notes *" : "Notes", 20, 4, DIM);
-    if (phone) { jt_osk_draw(&win); if (!ar->osk_said) { ar->osk_said = 1; jt_write(1, "notes: osk shown\n", 17); } }
+    if (phone) { jt_osk_draw_dark(&win, dark); if (!ar->osk_said) { ar->osk_said = 1; jt_write(1, "notes: osk shown\n", 17); } }
     else text(note ? note : (edirty ? "Edited   |   Esc saves and goes back to Notes" : "Esc: back to Notes"),
               20, (int)win.height - 28, DIM);
     chrome_stale = 0; ch_dirty = edirty; ch_note = note;
@@ -551,6 +559,9 @@ static void draw_list(int x, int w, const char *title, int focused, int count, i
 
 static void draw(void) {
     char t[TITLE_MAX];
+#if !defined(__i386__)
+    dark = jt_dark();
+#endif
     rect(0, 0, (int)win.width, (int)win.height, BG);
     if (win.width < 600) text("n new   f folder   d delete   enter opens", 20, 10, DIM);
     else if (win.width < 780) text("n new   f folder   d delete   tab switch   enter opens   esc closes", 20, 10, DIM);
@@ -617,6 +628,14 @@ void _start(int argc, char **argv) {
                 flags = JT_POLL_PRESENT;
                 continue;
             }
+#if !defined(__i386__)
+            if (jt_dark() != dark) {   /* Settings turned the theme: repaint whichever view is up */
+                if (editing) { dark = jt_dark(); chrome_stale = 1; ed_draw(); } else draw();
+                jt_write(1, dark ? "notes: theme dark\n" : "notes: theme light\n", dark ? 18 : 19);
+                flags = JT_POLL_PRESENT;
+                continue;
+            }
+#endif
             jt_sched_yield();
             continue;
         }

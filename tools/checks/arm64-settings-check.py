@@ -11,7 +11,7 @@ status icons and JT/SETTINGS.TXT.
      "sett", Enter) opens Settings in About. The window's close dot and the nine sidebar tiles are sampled from a screendump:
      each tile is terracotta with its own glyph (no two the same). Down and Up walk About, Display, Sound, Dock, Date and Time, Users, Wi-Fi, Bluetooth (the Users pane is arm64-users-check.py).
   3. Display: Glass (11.3.0) steps from Standard to Frosted and the menu bar is 176 of 256 white, saved as glass=3 and loaded
-     on the second boot. Theme (18.12.0, 18.13.0): Dark makes the bar near-black, Settings' own title band dark and the dock's tray dark (18.14.0); Left is Light again. Right changes the wallpaper to Clay and the whole desktop repaints (wallpaper, the menu bar's blend, the dock
+     on the second boot. Theme (18.12.0, 18.13.0): Dark makes the bar near-black, Settings' own title band dark and the dock's tray dark (18.14.0); Left is Light again. Second screen (19.0.0): Right is Off, Left is Mirror again. Right changes the wallpaper to Clay and the whole desktop repaints (wallpaper, the menu bar's blend, the dock
      tray's surroundings), Right again to Ink, Left back to Clay. Esc closes: the window's place is the new wallpaper. The
      Calculator then opens and closes: the pixels it saved at boot are refilled, so its place is the new wallpaper too, not the old one.
   4. The menu bar's icons (the speaker, the Wi-Fi fan and the clock): their columns come off the UART, a click on each opens
@@ -52,6 +52,7 @@ void audio_set_volume(int v) { vol = v < 0 ? 0 : v > 100 ? 100 : v; }
 int sd_ready(void) { return card; }
 unsigned int gui_band = 0x00F5F0EB, gui_band_ink = 0x001C1C1E, gui_band_rule = 0x00D9D3CB, gui_tray = 0x00EFEBE4, gui_tray_rule = 0x00D6D0C6;   /* kernel/gui_paint.c's */
 static int hour = -1; int limits_hour(void) { return hour; }
+int disp2_mirror = 1; void disp2_set_mirror(int on) { disp2_mirror = on; }   /* display2.c's, 19.0.0 */
 int settings_theme_tick(void);
 int sd_enter_jt(int make) { (void)make; return card; }
 int sd_write(const char *name, const void *data, unsigned len) { assert(!strcmp(name, "SETTINGS.TXT")); memcpy(file, data, len); file_len = (int)len; written++; return 1; }
@@ -107,7 +108,7 @@ int main(void) {
     settings_set_wall(4); assert(wall_rgb == 0x01000000); settings_set_wall(5); assert(wall_rgb == 0x02000000);   /* 15.1.0: the park and Studio are still there, behind Dunes */
     settings_set_dock(2); assert(settings_dock() == 5); settings_set_dock(99); assert(settings_dock() == 25); settings_set_dock(7);
     vol = 30; settings_set_wall(2); settings_set_dock(11); settings_save();
-    assert(settings_saved() == 1 && file_len == 72 && !memcmp(file, "volume=30\nwall=2\ndock=11\nzoom=2\nglass=2\nsleep=2\naccent=0\ntheme=0\nlook=1\n", 72));
+    assert(settings_saved() == 1 && file_len == 81 && !memcmp(file, "volume=30\nwall=2\ndock=11\nzoom=2\nglass=2\nsleep=2\naccent=0\ntheme=0\nsecond=0\nlook=1\n", 81));
     {   /* 13.4.0, Energy Saver: sleep= round-trips, an out-of-range one is ignored */
         settings_set_sleep(4); settings_save(); assert(!memcmp(file + 40, "sleep=4\n", 8));
         settings_set_sleep(0); settings_load(); assert(settings_sleep() == 4 && settings_sleep_cs() == 90000);
@@ -118,7 +119,7 @@ int main(void) {
     {   /* 13.21.0, Accent: blue by default on both builds, cycles through six, round-trips as accent=, sets ui_accent */
         assert(settings_accent() == 0 && ui_accent == 0x000062CCu && !strcmp(settings_accent_name(0), "Blue"));
         settings_set_accent(0); assert(ui_accent == 0x000062CCu); settings_set_accent(-1); assert(settings_accent() == 5 && ui_accent == 0x008E8E93u);
-        settings_set_accent(4); settings_save(); assert(file_len == 72 && !memcmp(file + 48, "accent=4\n", 9));
+        settings_set_accent(4); settings_save(); assert(file_len == 81 && !memcmp(file + 48, "accent=4\n", 9));
         { int r0 = repaints; settings_set_accent(1); settings_load(); assert(settings_accent() == 4 && ui_accent == 0x0034C759u);
           assert(repaints == r0 + 1);   /* 13.23.1: a different accent from the card repaints the desktop... */
           r0 = repaints; settings_load(); assert(repaints == r0); }   /* ...the same one does not */
@@ -139,10 +140,19 @@ int main(void) {
             settings_set_theme(1); hour = 3; assert(!settings_theme_tick());   /* Dark by choice never turns */
             hour = -1; settings_set_theme(0);
         }
-        settings_set_theme(1); settings_save(); assert(file_len == 72 && !memcmp(file + 57, "theme=1\n", 8));
+        settings_set_theme(1); settings_save(); assert(file_len == 81 && !memcmp(file + 57, "theme=1\n", 8));
         { int r0 = repaints; settings_set_theme(0); settings_load(); assert(settings_theme() == 1 && repaints == r0 + 1); }
         file[63] = '7'; settings_set_theme(0); settings_load(); assert(settings_theme() == 0);   /* out of range: ignored */
         settings_save(); assert(!memcmp(file + 57, "theme=0\n", 8));
+    }
+    {   /* 19.0.0, Second screen: Mirror by default, Off and back (wraps), round-trips as second=, an old file keeps Mirror */
+        assert(settings_second() == 0 && disp2_mirror == 1 && !strcmp(settings_second_name(0), "Mirror") && !strcmp(settings_second_name(1), "Off"));
+        settings_set_second(1); assert(settings_second() == 1 && disp2_mirror == 0); settings_set_second(2); assert(disp2_mirror == 1);
+        settings_set_second(-1); assert(settings_second() == 1);
+        settings_save(); assert(file_len == 81 && !memcmp(file + 65, "second=1\n", 9) && !memcmp(file + 74, "look=1\n", 7));
+        settings_set_second(0); settings_load(); assert(settings_second() == 1 && disp2_mirror == 0);
+        file[72] = '5'; settings_set_second(0); settings_load(); assert(settings_second() == 0);   /* out of range: ignored */
+        settings_save(); assert(!memcmp(file + 65, "second=0\n", 9));
     }
     vol = 70; settings_set_wall(0); settings_set_dock(7); repaints = 0; wall_rgb = 0; settings_load();
     assert(vol == 30 && settings_wall() == 2 && wall_rgb == 0x00923F20 && settings_dock() == 11 && repaints == 1 && settings_saved() == 1);
@@ -157,7 +167,7 @@ int main(void) {
         settings_set_wall(2); settings_load(); assert(settings_wall() == 4);
         memcpy(file, keep, sizeof keep); file_len = kl; settings_set_dock(11); settings_set_wall(2);
     }
-    may = 0; { int w = written; vol = 10; settings_save(); assert(settings_saved() == -2 && written == w && vol == 10 && file_len == 72); }   /* 4.10.0: not an admin, so nothing is written and the choice stays */
+    may = 0; { int w = written; vol = 10; settings_save(); assert(settings_saved() == -2 && written == w && vol == 10 && file_len == 81); }   /* 4.10.0: not an admin, so nothing is written and the choice stays */
     may = 1;
     card = 0; vol = 20; settings_save(); assert(settings_saved() == -1 && vol == 20 && settings_wall() == 2);   /* no card: said, and the choices stay */
     file_len = -1; card = 1; vol = 70; settings_load(); assert(vol == 70);                                         /* no file: nothing changes */
@@ -382,6 +392,9 @@ try:
     check("Light is the frosted white bar and the cream band, as before", px(lt, 300, 8) == bar(CLAY, 176) and px(lt, SX + 100, SY + 16) == BAND_LIGHT,
           (px(lt, 300, 8), px(lt, SX + 100, SY + 16)))
     check("and the light tray, none of the dark one left", trays(lt, TRAY_LIGHT) > 400 and trays(lt, TRAY_DARK) == 0, (trays(lt, TRAY_LIGHT), trays(lt, TRAY_DARK)))
+    S.key("tab"); time.sleep(0.3)   # 19.0.0: Second screen, under Theme. virt has one screen, so only the choice turns (display2.c's own check covers the pixels)
+    check("Tab to Second screen, Right: Off", S.press("right", "settings second 1 Off\n"))
+    check("Left: Mirror again", S.press("left", "settings second 0 Mirror\n"))
     time.sleep(0.5)
     n = len(S.uart()); S.key("esc")
     check("Esc closes Settings", S.wait_for("settings closed\n", 6, n))
@@ -455,7 +468,7 @@ finally:
 # ---- the card: what the first boot left, and a second boot on the same card ----
 r = mt("mtype", "::JT/SETTINGS.TXT")
 text = r.stdout.decode(errors="replace")
-check("JT/SETTINGS.TXT on the card holds the last choices", text == "volume=20\nwall=2\ndock=8\nzoom=1\nglass=3\nsleep=2\naccent=0\ntheme=0\nlook=1\n", text)
+check("JT/SETTINGS.TXT on the card holds the last choices", text == "volume=20\nwall=2\ndock=8\nzoom=1\nglass=3\nsleep=2\naccent=0\ntheme=0\nsecond=0\nlook=1\n", text)
 S = Session("b")
 try:
     if not S.wait_for("M2 input ready", 60) or not S.wait_for("settings loaded", 30):

@@ -24,6 +24,18 @@ Press Cmd and Space to open **Spotlight**, the search box. Type a few letters an
 
 The dock, the windows and the menus all follow the same rules: one soft light from the top, no dark outlines, and a single accent colour, blue, which you can change in Settings. The Design rules in `docs/ARCHITECTURE.md` write these down as exact numbers, and checks hold the code to them. That is why the whole system looks like one thing and not a pile of parts.
 
+## Light and dark
+
+Settings, Display, Theme picks how the whole desktop looks. **Light** is the one you have seen so far. **Dark** turns the menu bar, every window's title band and the dock near-black, with white text. **Auto** is Light by day and Dark from 7 in the evening to 7 in the morning.
+
+Apps can ask which one is showing. Stocks, Reminders, Mail, Notes, Calendar, Music, Books, Photos, Files, Coda, Movies and Keyrate paint their own pages dark too, Weather turns its blue sky to night, and so does the on-screen keyboard Notes shows on a phone. One left open turns by itself when Auto changes over, because each asks again whenever it is idle. Settings closes open apps when it opens, so after changing the theme there you open them again. A check measures every dark colour against the text drawn on it, so nothing gets too dim to read.
+
+## Big screens and second screens
+
+On a big monitor (1080p), Joshua Tree draws everything at twice the size, so it is not tiny. Every app draws at the screen's real pixels, so text and edges stay sharp, not blurry. Plug a second monitor into the Pi's other port and it shows the same desktop. Settings, Display, Second screen turns it off and on again.
+
+> **Try it yourself** Open Reminders, then Settings, Display, Theme, and press Right. Close Settings: Reminders has gone dark while you watched.
+
 ## Summary
 
 The desktop is a handful of rules used everywhere: one window frame, one light, one dock. Next, the apps that live inside those windows.
