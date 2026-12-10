@@ -35,9 +35,14 @@ send() {
 }
 
 (
-    sleep 3
+    # 19.9.0: wait on the serial line, not the clock. A fixed `sleep 3` then `sleep 4` failed on a busy runner (PR 1320,
+    # suite shard 4): the keys reached QEMU before the desktop was up, so jpegtest never ran. Now: wait for the desktop's
+    # "guidesktop" (up to 60 s), then for jpegtest's own verdict line (up to 60 s), and only then quit.
+    i=0; while [ $i -lt 60 ] && ! grep -qa 'guidesktop' "$LOG" 2>/dev/null; do sleep 1; i=$((i + 1)); done
+    sleep 1
     echo 'sendkey ctrl-alt-backspace'; sleep 1    # leave the GUI for the text shell (plain esc on a bare desktop is now a no-op, kernel.c gui_run)
-    send "jpegtest"; sleep 4
+    send "jpegtest"
+    i=0; while [ $i -lt 60 ] && ! grep -qaE 'jpegtest (PASS|FAIL)' "$LOG" 2>/dev/null; do sleep 1; i=$((i + 1)); done
     echo quit
 ) | qemu-system-i386 -kernel kernel.elf -display none -monitor stdio -serial "file:$LOG" >/dev/null 2>&1
 
