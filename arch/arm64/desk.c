@@ -3,6 +3,9 @@
 #include "kmain.h"
 #include "login.h"   /* LOGIN_SETUP_ON (15.3.0) */
 #include "lang.h"
+#include "theme.h"   /* 18.12.0: Settings' Theme; the menu bar's glass, ink and rule */
+#define BAR_INK  (jt_themes[theme_clamp(ui_theme)].ink)
+#define BAR_RULE (jt_themes[theme_clamp(ui_theme)].rule)
 int ask_busy(void);   /* ask.c: a `sam` request is queued or waiting on the service */
 #include "power.h"
 #ifdef POWER_FILE_TEST   /* the power check's output catcher: what a Terminal command printed, searched for a word */
@@ -443,7 +446,7 @@ void clock_local(unsigned long utc, unsigned *hh, unsigned *mm, unsigned *mon, u
    symbol are all flat ink, the same 0x001C1C1E as the clock, in every state.
    Each arc is anti-aliased (4x4 samples a pixel, blended onto the bar), so it stays crisp at scale 1 and 2. Each call puts the
    saved bare bar back first, so old pixels never show through. */
-#define WIFI_INK 0x001C1C1E
+#define WIFI_INK BAR_INK   /* 18.12.0: the theme's bar ink (theme.h); Light's is 0x001C1C1E */
 static int mb_mic;
 int reader_on;   /* 10.0.0: the screen reader, below menubar_notify */
 void menubar_mic(int on) {   /* ask.c: voice mode started or ended; the bar is redrawn with or without the mark */
@@ -469,7 +472,7 @@ void menubar_wifi(int state) {
         clock_minute = (int)(h * 60 + m);
     }
     int cx = W - sg(16) - text_width(2, clk, sg(120));
-    text_draw(2, clk, cx, (mb + sg(8)) / 2, sg(120), fb_color(0x001C1C1E), fb, fb_pitch, W, H);
+    text_draw(2, clk, cx, (mb + sg(8)) / 2, sg(120), fb_color(BAR_INK), fb, fb_pitch, W, H);
     int R = sg(11), th = sg(3) / 2 < 2 ? 2 : sg(3) / 2, dr = sg(3) / 2, ox = cx - sg(16) - R, oy = mb / 2 + sg(5);   /* the classic fan: a dot, then three arcs above it */
     unsigned ink = fb_color(WIFI_INK);   /* the clock's ink in every state, joined or not (3.19.1: no grey icons) */
     for (int y = -R - 1; y <= dr + 1; y++) for (int x = -R - 1; x <= R + 1; x++) {
@@ -503,7 +506,7 @@ void menubar_wifi(int state) {
         char pc[6]; unsigned n = 0; if (bat_pct >= 100) pc[n++] = '1'; if (bat_pct >= 10) pc[n++] = (char)('0' + bat_pct / 10 % 10); pc[n++] = (char)('0' + bat_pct % 10); pc[n++] = '%'; pc[n] = 0;
         int tw = text_width(2, pc, sg(120));
         lx = wx - sg(6) - tw;
-        text_draw(2, pc, lx, (mb + sg(8)) / 2, sg(120), fb_color(0x001C1C1E), fb, fb_pitch, W, H);
+        text_draw(2, pc, lx, (mb + sg(8)) / 2, sg(120), fb_color(BAR_INK), fb, fb_pitch, W, H);
     }
     if (mb_mic) {   /* voice mode is listening (ask.c): an accent microphone left of the status icons, a capsule on a stem */
         int mx = lx - sg(12) - isz, cw = isz * 2 / 5, ch = isz * 3 / 5, cx0 = mx + (isz - cw) / 2;
@@ -514,12 +517,12 @@ void menubar_wifi(int state) {
     }
     if (reader_on && !notice.text[0]) {   /* 10.0.0: the screen reader's mark, in words, left of the status icons */
         int rx = (mb_mic ? lx - sg(12) - isz : lx) - sg(16), tw = text_width(2, tr(S_READER_ON), sg(120));
-        text_draw(2, tr(S_READER_ON), rx - tw, (mb + sg(8)) / 2, sg(120), fb_color(0x001C1C1E), fb, fb_pitch, rx, H);
+        text_draw(2, tr(S_READER_ON), rx - tw, (mb + sg(8)) / 2, sg(120), fb_color(BAR_INK), fb, fb_pitch, rx, H);
     }
     focus_hit[0] = focus_hit[1] = 0;
     if (focus_on && !notice.text[0]) {   /* 13.7.0: left of the reader's mark when both are up */
         int fx = (mb_mic ? lx - sg(12) - isz : lx) - sg(16) - (reader_on ? text_width(2, tr(S_READER_ON), sg(120)) + sg(12) : 0), tw = text_width(2, "Focus", sg(120));
-        text_draw(2, "Focus", fx - tw, (mb + sg(8)) / 2, sg(120), fb_color(0x001C1C1E), fb, fb_pitch, fx, H);
+        text_draw(2, "Focus", fx - tw, (mb + sg(8)) / 2, sg(120), fb_color(BAR_INK), fb, fb_pitch, fx, H);
         focus_hit[0] = fx - tw - sg(5); focus_hit[1] = fx + sg(5);
     }
     mb_hit[0][0] = bat_pct >= 0 ? wx - sg(5) : 0; mb_hit[0][1] = bat_pct >= 0 ? wx + isz + sg(5) : 0;   /* the battery, when there is one */
@@ -538,7 +541,7 @@ void menubar_wifi(int state) {
     }
     int nx = mb_x0 + sg(12), nw = lx - sg(16) - nx;
     if (notice.text[0] && nw > 0)
-        text_draw(2, notice.text, nx, (mb + sg(8)) / 2, sg(120), fb_color(0x001C1C1E), fb, fb_pitch, nx + nw, H);
+        text_draw(2, notice.text, nx, (mb + sg(8)) / 2, sg(120), fb_color(BAR_INK), fb, fb_pitch, nx + nw, H);
     fb_flush(mb_x0, 0, W - mb_x0, mb);
 }
 int menubar_click(int x, int y) {
@@ -782,12 +785,12 @@ static int text_early;         /* the deferred boot started the text engine for 
 int desktop_deferred;   /* 4.10.0, the Pi's quiet boot: an account is on the card, so the login card goes up first and login_done paints the desktop */
 static void menubar_base(void) {   /* the bar over bare wallpaper: glass, the wallpaper with white mixed in, per pixel, closed by a one pixel rule */
     int W = (int)fb_w, mb = sg(MENUBAR_H);
-    unsigned a = (unsigned)settings_glass_alpha(), k = 256 - a;   /* 11.3.0, Settings' Glass: a/256 white; Standard's 128 is the old half and half */
-    for (int y = 0; y < mb - 1; y++) for (int x = 0; x < W; x++) {
-        unsigned c = fb[(unsigned)y * fb_pitch + (unsigned)x];
-        fb[(unsigned)y * fb_pitch + (unsigned)x] = ((c >> 16 & 255) * k >> 8) + a << 16 | ((c >> 8 & 255) * k >> 8) + a << 8 | ((c & 255) * k >> 8) + a;   /* each colour lane: itself times (256 - a)/256, plus a */
+    int a = settings_glass_alpha();   /* 11.3.0, Settings' Glass: a/256 glass; Standard's 128 is the old half and half */
+    for (int y = 0; y < mb - 1; y++) for (int x = 0; x < W; x++) {   /* 18.12.0: the theme's glass, theme.h; Light's is white, as before */
+        unsigned *p = &fb[(unsigned)y * fb_pitch + (unsigned)x];
+        *p = theme_bar_px(ui_theme, *p, a);
     }
-    fb_rect(0, mb - 1, W, 1, MENUBAR_RULE);
+    fb_rect(0, mb - 1, W, 1, BAR_RULE);
 }
 static void menubar_keep(void) {   /* the bare right half of the bar, kept for menubar_wifi's redraws */
     int W = (int)fb_w;
@@ -796,8 +799,8 @@ static void menubar_keep(void) {   /* the bare right half of the bar, kept for m
 static void desktop_chrome(void) {   /* the mark, the title, the status icons and the quiet line above the dock */
     int W = (int)fb_w, H = (int)fb_h, mb = sg(MENUBAR_H);
     if (text_ok) {
-        menu_mark_paint(sg(24), mb / 2, sg(20), 0x001C1C1E);   /* the mark in the corner, the i386 menu bar's */
-        text_draw(1, "Joshua Tree", sg(40), (mb + sg(8)) / 2, sg(130), fb_color(0x001C1C1E), fb, fb_pitch, W, H);   /* menu bar title: bold sans, 13 on the grid, ink */
+        menu_mark_paint(sg(24), mb / 2, sg(20), BAR_INK);   /* the mark in the corner, the i386 menu bar's */
+        text_draw(1, "Joshua Tree", sg(40), (mb + sg(8)) / 2, sg(130), fb_color(BAR_INK), fb, fb_pitch, W, H);   /* menu bar title: bold sans, 13 on the grid, ink */
         if (current_user[0]) text_draw(1, current_user, sg(40) + text_width(1, "Joshua Tree", sg(130)) + sg(14), (mb + sg(8)) / 2, sg(130), fb_color(0x003A3A3C), fb, fb_pitch, W, H);   /* 4.9.0: who is signed in, after the title; 15.12.0: dark grey, the sand accent could not be read on the board */
         menubar_wifi(mb_wifi < 0 ? 1 : mb_wifi);   /* replaces the ARM64 badge: wifi.c moves it along as the chip comes up */
     } else uart_puts(heap_oom ? "oom text\n" : "M1d text FAIL\n");
@@ -888,7 +891,7 @@ void fb_desktop(void) {
 #else
     unsigned well = 0x00ffffff;
 #endif
-    int ok = fb[(unsigned)((ly + lh - 8) * s - 2) * fb_pitch + fb_w / 2] == well && fb[(unsigned)(mb - 1) * fb_pitch + fb_w / 2] == fb_color(MENUBAR_RULE);
+    int ok = fb[(unsigned)((ly + lh - 8) * s - 2) * fb_pitch + fb_w / 2] == well && fb[(unsigned)(mb - 1) * fb_pitch + fb_w / 2] == fb_color(BAR_RULE);
     unsigned w0 = fb[(unsigned)sc(300) * fb_pitch + 50], w1 = fb[(unsigned)(H - sc(8)) * fb_pitch + fb_w - 2], w2 = fb[(unsigned)(mb + sc(40)) * fb_pitch + fb_w - 50];   /* 8.13.0: w1 in the very corner, clear of a dock that spans a 720 wide panel */
     ok = ok && wall_ok && w0 == fb_color(wall_px(50, sc(300), W, H)) && w1 == fb_color(wall_px(fb_w - 2, H - sc(8), W, H)) && w2 == fb_color(wall_px(fb_w - 50, mb + sc(40), W, H));
     uart_puts(ok ? "M1c fb ok\n" : "M1c fb FAIL\n");
