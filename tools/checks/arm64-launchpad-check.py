@@ -152,11 +152,11 @@ try:
             missing = []
             for name in nm:
                 n = len(uart()); key("f1"); wait_for(has("spotlight open", n), 30)
-                q = name.lower().split()[0]   # 19.13.0: the first word (Vancouver Vice): QMP types no space
-                for ch in q: key(ch)
+                word = name.lower().split()[0]   # 19.13.0: the first word (Vancouver Vice): QMP types no space
+                for ch in word: key(ch)
                 time.sleep(0.2)
                 hit = re.findall(r"spotlight: (\w+) (\d+)\n", uart()[n:])[-1:]
-                if not hit or hit[0][0] != q or int(hit[0][1]) < 1: missing.append(name)
+                if not hit or hit[0][0] != word or int(hit[0][1]) < 1: missing.append(name)
                 key("esc"); wait_for(has("spotlight close", n), 30)
             if missing: fails.append(f"names the Launchpad shows that Spotlight does not find: {missing}")
             else: print("  ok: all " + str(N) + " names are found by Spotlight: one list drives both")
