@@ -84,6 +84,9 @@ static void app_repaint_all(void) {   /* every app window, back to front: what a
     ap = keep;
 }
 static void app_unminimize(void);
+void app_paint_behind(void) {   /* 19.14.0: every app window, back to front, whatever is in front: Settings and the wallpaper use it */
+    if (app_zn) { struct app *keep = ap; ap = &apps[app_z[0]]; app_repaint_all(); ap = keep; }
+}
 /* 11.1.0, Spaces: four desktops, Ctrl+Left and Ctrl+Right step between them, as on a Mac. An app's window stays on the
    desktop it was on: a switch parks every app window here (min 2: alive, off screen, out of the z order, so painting, clicks
    and Cmd+Tab pass it by, as they pass a minimized one) and brings back the ones parked there, in their old order.
@@ -129,6 +132,7 @@ void space_switch(int k) {
 int space_step(int d) { space_switch(space_cur + d); return 1; }
 void app_raise(void) {   /* this app's window in front of the Console, the Terminal and the other apps, with the keys */
     if (!app_wbytes) return;
+    if (settings_live) { struct app *me = ap; settings_close(); ap = me; }   /* 19.14.0: its dock tile or Cmd+Tab: Settings goes, as Spotlight does */
     if (ap->min == 2) { struct app *me = ap; space_switch(me->space); ap = me; if (app_top == (int)me->slot) return; }   /* parked on another desktop: go there, as a Mac does (drawn once: a second frame over the first darkens its edge) */
     if (ap->min) { app_unminimize(); return; }
     int was = app_front && app_top == (int)ap->slot;
@@ -246,6 +250,7 @@ void app_window_close(void) {
     app_z_drop(gone);
     app_top = app_zn ? (int)app_z[0] : -1;
     ap = &apps[app_top >= 0 ? app_top : gone];
+    if (settings_live) { app_front = 0; app_paint_behind(); set_paint(); cur_show(); return; }   /* 19.14.0: it ended behind Settings */
     app_front = app_top >= 0;
     if (app_front) app_repaint_all();   /* the other apps' windows the closed one covered or was covered by */
     else if (con_live) { wall_vacate(win_lx, win_ly, win_lw, win_lh, 0); con_live = 0; pane_open(cp); }   /* the wallpaper went over its part of the Console too: draw it whole */

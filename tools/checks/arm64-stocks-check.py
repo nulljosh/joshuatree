@@ -3,9 +3,9 @@
 change pills on the left and an anti-aliased line chart of the selected symbol on the right (headless QEMU, own private
 scratch). The pill and the detail line show the same day change (latest quote against previous close), and the app
 prints "stocks: day SYM row R detail D" in basis points; this check fails if the two disagree or are not the day change.
-18.15.0: Settings (from Spotlight) turns Theme to Dark. Settings is drawn by the kernel and closes every app when it opens
-(settings_ui.h, app_kill "closed for Settings"), so Stocks closes for it; opened again, its page is near-black, its sidebar
-has none of the light page left and its pills keep their colours.
+18.15.0: Settings (from Spotlight) turns Theme to Dark. 19.14.0: Stocks stays open behind Settings ("settings over apps 1",
+no "closed for Settings") and, once Settings closes, is in front again with its page near-black, its sidebar with none of
+the light page left and its pills keeping their colours, without being opened again.
 18.16.0: Reminders, opened from Spotlight while Dark is on, starts dark: a near-black page and a grey text field, no light left.
 
 7.6.0: no sample data. Opening Stocks makes the kernel fetch today's quotes (arch/arm64/feeds.c) and serve STOCKS.TXT
@@ -194,7 +194,7 @@ try:
     check("Spotlight finds Stocks and Enter opens its window", wait_for("M3c window stocks first frame", 8, n), uart()[n:][-300:])
     n = len(uart()); time.sleep(0.5); click(fx + 19, fy + 16)
     check("its red dot closes it: the app exits 0", wait_for("M3c app stocks exit 0", 6, n), uart()[n:][-300:])
-    # ---- 18.15.0: Dark. Settings closes Stocks when it opens (app_kill), turns the theme; Stocks opened again is dark ----
+    # ---- 18.15.0: Dark. 19.14.0: Stocks stays open behind Settings, which turns the theme; closing Settings shows it dark ----
     DARK_BG = (0x1c, 0x1c, 0x1e)
     n = len(uart()); key("f1"); wait_for("spotlight open", 3, n)
     for k in "stoc": key(k)
@@ -206,18 +206,16 @@ try:
     for k in "sett": key(k)
     key("ret")
     check("Spotlight opens Settings, in About", wait_for("settings section 0 About\n", 6, n), uart()[n:][-300:])
-    check("Stocks closes for it (M3c app stocks closed for Settings)", "M3c app stocks closed for Settings" in uart()[n:], uart()[n:][-300:])
+    check("Stocks keeps running behind it (settings over apps 1, no 'closed for Settings')",
+          "settings over apps 1\n" in uart()[n:] and "closed for Settings" not in uart()[n:] and "M3c app stocks exit" not in uart()[n:], uart()[n:][-300:])
     n = len(uart()); key("down"); disp = wait_for("settings section 1 Display\n", 4, n)
     for _ in range(4): key("tab"); time.sleep(0.3)   # Wallpaper, Glass, Screen saver, Accent, Theme (arm64-settings-check.py)
     n = len(uart()); key("right")
     check("Display, Theme, Right: Dark", disp and wait_for("settings theme 1 Dark\n", 6, n), uart()[n:][-300:])
     m = len(uart()); key("esc")
     check("Esc closes Settings", wait_for("settings closed\n", 6, m), uart()[m:][-300:])
-    n = len(uart()); key("f1"); wait_for("spotlight open", 3, n)
-    for k in "stoc": key(k)
-    key("ret")
-    check("Spotlight opens Stocks again, now in Dark", wait_for("M3c window stocks first frame", 8, n), uart()[n:][-300:])
     time.sleep(0.8)
+    check("Stocks was never closed or opened again", "M3c app stocks" not in uart()[m:] and "M3c window stocks first frame" not in uart()[m:], uart()[m:][-300:])
     dk = shot(os.environ.get("JT_STOCKS_DARK_SHOT"))
     check("Stocks' page is near-black", px(dk, cx0 + 400, cy0 + 4) == DARK_BG, px(dk, cx0 + 400, cy0 + 4))
     side = region(dk, cx0, cy0, 300, vh)
