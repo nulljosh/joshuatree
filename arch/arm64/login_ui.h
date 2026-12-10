@@ -8,9 +8,9 @@
 #include "login.h"
 #define LG_W 300
 #define LG_H 244
-#define LG_INK 0x001C1C1E
-#define LG_HINT 0x0075726E
-#define LG_EDGE 0x00DDD8CE
+#define LG_INK PANEL_INK     /* 19.12.0: the login and lock card follow the theme (theme.h); Light is the old card */
+#define LG_HINT PANEL_HINT
+#define LG_EDGE PANEL_RULE
 #define LG_ACCENT ui_accent
 #ifndef SUDO_TTL_MS
 #define SUDO_TTL_MS 300000   /* sudo.c: how long a right sudo password is remembered; the sudo check's build shortens it */
@@ -39,7 +39,7 @@ static void lg_field(int x, int y, int w, int h, int focus) {   /* a flat white 
     int s = (int)window_scale();
     unsigned edge = focus ? LG_ACCENT : LG_EDGE;
     fb_rect(x * s, y * s, w * s, h * s, edge);
-    fb_rect((x + 1) * s, (y + 1) * s, (w - 2) * s, (h - 2) * s, 0x00FFFFFF);
+    fb_rect((x + 1) * s, (y + 1) * s, (w - 2) * s, (h - 2) * s, FIELD_BOX);
 }
 static void lg_centred(const char *t, int y, int bold, unsigned ink) {
     int s = (int)window_scale(), cx = ((int)fb_w / s - LG_W) / 2;
@@ -71,7 +71,7 @@ static void intro_paint(void) {
     int cx = (W / s - LG_W) / 2, cy = (H / s - lh) / 2 - 8, i = intro - 1;
     cur_hide();
     wall_fill((cx - 6) * s, (cy - 6) * s, (LG_W + 12) * s, (lh + 12) * s);
-    gui_rounded_rect_on_wallpaper(cx, cy, LG_W, lh, 0x00faf8f4, 14);
+    gui_rounded_rect_on_wallpaper(cx, cy, LG_W, lh, PANEL, 14);
     menu_mark_paint(W / 2, (cy + 52) * s, sg(56), LG_INK);
     lg_centred(intro_title[i], cy + 96, 1, i ? LG_INK : LG_ACCENT);
     lg_centred(intro_line[i][0], cy + 140, 0, LG_INK);
@@ -87,7 +87,7 @@ static void login_paint(void) {
     int cx = (W / s - LG_W) / 2, cy = (H / s - lh) / 2 - 8;
     cur_hide();
     wall_fill((cx - 6) * s, (cy - 6) * s, (LG_W + 12) * s, (lh + 12) * s);   /* wipe the last card, the corners included (the park picture or a flat colour) */
-    gui_rounded_rect_on_wallpaper(cx, cy, LG_W, lh, 0x00faf8f4, 14);
+    gui_rounded_rect_on_wallpaper(cx, cy, LG_W, lh, PANEL, 14);
     menu_mark_paint(W / 2, (cy + 44) * s, sg(48), LG_INK);
     lg_centred("Joshua Tree", cy + 72, 1, LG_INK);
     int f = login_field(), fx = cx + 30, fw = LG_W - 60;
@@ -195,7 +195,7 @@ static void lock_paint(void) {
     cur_hide();                                           /* the arrow's saved pixels are fb's: it goes before the switch */
     unsigned *keep = fb; fb = fb_scan;
     wall_paint(fb, fb_pitch, W, H, fb_swap);
-    gui_rounded_rect_on_wallpaper(cx, cy, LG_W, LG_H, 0x00faf8f4, 14);
+    gui_rounded_rect_on_wallpaper(cx, cy, LG_W, LG_H, PANEL, 14);
     menu_mark_paint(W / 2, (cy + 44) * s, sg(48), LG_INK);
     lg_centred(current_user, cy + 72, 1, LG_INK);
     lg_field(fx, cy + 134, fw, 30, 1);

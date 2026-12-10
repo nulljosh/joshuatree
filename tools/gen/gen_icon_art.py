@@ -97,6 +97,7 @@ ART = {
     38: "trash",
     39: "settings",
     40: "photos",   # 12.0: Photos on the Pi, its Spotlight and Launchpad art; no APPS row on i386
+    41: "vice",     # 19.10.0: Vancouver Vice on the Pi (user/vice.c), the game's own dusk skyline; no APPS row on i386
 }
 
 # Icons whose glyph depends on runtime state get a second artwork keyed by
@@ -172,6 +173,9 @@ def c_array(name, data):
 
 
 _sizes = []
+# 19.13.0: art only the Pi draws (Photos, Vancouver Vice: no APPS row on i386, no dock slot on x86-64). A build that
+# defines ICON_ART_DOCK_ONLY (arch/x86_64/desk.c, whose image must end under 4 MiB) gets a 0 in their slots instead.
+PI_ONLY = {40, 41}
 
 
 def build():
@@ -192,7 +196,15 @@ def build():
     for name in [ART[i] for i in sorted(ART)] + [VARIANT[i] for i in sorted(VARIANT)]:
         blob = rasterize(name)
         _sizes.append(blob)
-        parts.append(c_array(name, blob))
+        if name in {ART[i] for i in PI_ONLY}:
+            parts.append("#ifndef ICON_ART_DOCK_ONLY")
+            parts.append(c_array(name, blob))
+            parts.append("#else")
+            parts.append("#define icon_art_%s ((const unsigned char *)0)" % name)
+            parts.append("#define ICON_ART_%s_LEN 0" % name.upper())
+            parts.append("#endif")
+        else:
+            parts.append(c_array(name, blob))
         parts.append("")
 
     n = max(max(ART), max(VARIANT)) + 1

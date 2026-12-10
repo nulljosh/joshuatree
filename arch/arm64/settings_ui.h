@@ -38,8 +38,8 @@ static int dock_pct_boot = 7;   /* the dock size this boot drew; a changed size 
 #define SET_WIN_W (8 + SET_SB_W + 16 + SET_CARD_W + 24)   /* 8.9.0: the window Settings opens at, its own, roomy enough for */
 #define SET_WIN_H 420                                       /* the Bluetooth list, its buttons and the hint under them */
 static int set_rect[4];   /* the Terminal's rectangle while Settings is open */
-#define SET_INK 0x001C1C1E
-#define SET_HINT 0x0075726E
+#define SET_INK PANEL_INK     /* 19.12.0: Settings follows the theme (theme.h); Light is the old page to the bit */
+#define SET_HINT PANEL_HINT
 #define SET_ACCENT ui_accent   /* 13.21.0: the accent Settings picks */
 
 static void s_cat(char *b, const char *s) { unsigned n = 0; while (b[n]) n++; for (; *s && n < 39; s++) b[n++] = *s; b[n] = 0; }
@@ -134,12 +134,12 @@ void set_paint(void) {
     set_card(&cx, &cy);
     cur_hide();
     gui_draw_window_frame(wx, wy, ww, wh, tr(S_SETTINGS));
-    window_rect(wx + 8, wy + 30, ww - 16, wh - 38, 0x00faf8f4);
-    window_rect(wx + 8, wy + 30, SET_SB_W, wh - 38, 0x00F0EAE1);
-    window_rect(wx + 8 + SET_SB_W, wy + 30, 1, wh - 38, 0x00DDD5C8);
+    window_rect(wx + 8, wy + 30, ww - 16, wh - 38, PANEL);
+    window_rect(wx + 8, wy + 30, SET_SB_W, wh - 38, SIDE);
+    window_rect(wx + 8 + SET_SB_W, wy + 30, 1, wh - 38, SIDE_RULE);
     for (int i = 0; i < SET_SECTIONS; i++) {
         int y = wy + 40 + i * 30;
-        if (i == set_sec) gui_rounded_rect_on_wallpaper(wx + 14, y - 4, SET_SB_W - 12, 26, 0x00E2D9C9, 7);
+        if (i == set_sec) gui_rounded_rect_on_wallpaper(wx + 14, y - 4, SET_SB_W - 12, 26, SIDE_SEL, 7);
         gui_rounded_rect_on_wallpaper(wx + 20, y, 18, 18, SET_ACCENT, 5);
         glyph_paint(set_glyph[i], 2, (wx + 22) * s, (y + 2) * s, 14 * s, 0x00FAF8F4);
         gui_text(tr(S_SEC0 + i), wx + 46, y + 1, SET_INK);
@@ -150,17 +150,17 @@ void set_paint(void) {
     if (set_sec == SET_BT) { bp_paint(cx, cy, wy, wh); fb_flush(wx * s, wy * s, ww * s, wh * s); cur_show(); return; }
     if (set_sec == SET_LANG) { lg_paint(cx, cy, wy, wh); fb_flush(wx * s, wy * s, ww * s, wh * s); cur_show(); return; }
     int n = set_rows(set_sec);
-    gui_rounded_rect_on_wallpaper(cx, cy, SET_CARD_W, n * SET_ROW_H, 0x00FFFFFF, 10);
+    gui_rounded_rect_on_wallpaper(cx, cy, SET_CARD_W, n * SET_ROW_H, FIELD_BOX, 10);
     for (int r = 0; r < n; r++) {
         int ry = cy + r * SET_ROW_H, kind = set_kind(set_sec, r);
         char v[40]; set_value(set_sec, r, v);
-        if (r) gui_hairline_h(cx + 12, ry, SET_CARD_W - 24, 0x00E8E2D8);
+        if (r) gui_hairline_h(cx + 12, ry, SET_CARD_W - 24, CARD_RULE);
         gui_text(set_label(set_sec, r), cx + 14, ry + 7, r == set_row ? SET_ACCENT : SET_INK);
         if (kind == SK_STEP) {
             int bx, by, px, vx0 = 0;
             for (int plus = 0; plus < 2; plus++) {
                 set_step_box(cx, ry, plus, &bx, &by);
-                gui_rounded_rect_on_wallpaper(bx, by, 16, 16, 0x00EFEBE4, 5);
+                gui_rounded_rect_on_wallpaper(bx, by, 16, 16, COURT, 5);
                 window_rect(bx + 4, by + 8, 8, 1, SET_INK);
                 if (plus) window_rect(bx + 8, by + 4, 1, 8, SET_INK);
                 if (!plus) vx0 = bx + 16 + 6;
@@ -173,13 +173,13 @@ void set_paint(void) {
             }
             gui_text(v, vx, ry + (set_sec == SET_SOUND ? 2 : 7), SET_INK);
             if (set_sec == SET_SOUND) {   /* a thin bar under the number: the level, to the pixel */
-                window_rect(vx0, ry + 21, 70, 2, 0x00E2D9C9);
+                window_rect(vx0, ry + 21, 70, 2, SIDE_SEL);
                 window_rect(vx0, ry + 21, 70 * audio_volume() / 100, 2, SET_ACCENT);
                 gui_rounded_rect_on_wallpaper(vx0 + 70 * audio_volume() / 100 - 4, ry + 18, 8, 8, SET_ACCENT, 4);   /* a small round thumb */
             }
         } else if (kind == SK_TOGGLE) {
             int on = audio_volume() == 0, tx = cx + SET_CARD_W - 14 - 26;
-            unsigned track = on ? SET_ACCENT : 0x00C7C0B4;
+            unsigned track = on ? SET_ACCENT : TRACK;
             gui_rounded_rect_on_wallpaper(tx, ry + 7, 26, 15, track, 7);
             gui_rounded_rect_on_wallpaper(on ? tx + 13 : tx + 2, ry + 9, 11, 11, 0x00FFFFFF, 5);
         } else {

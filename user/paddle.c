@@ -23,12 +23,19 @@
 #include "libjt/text.h"
 #include "libjt/hires.h"
 
-#define BG    0x00FAF8F6
-#define LINE  0x00D9D3CA
-#define INK   0x001C1C1E
-#define BALLC 0x00B5502C
-#define HITC  0x007A3520   /* a returned paddle flashes a dark clay: never INK or BALLC, which ring3-paddle-check.py finds the paddle and ball by */
-#define HINT  0x0075726E
+/* 19.11.0: each colour is a pair, Dark's first; the full repaint asks the theme (jt_dark, JT_SYS_THEME) and so does the
+   idle loop. Light is the old palette to the bit. On i386, which has no JT_SYS_THEME, dark is the constant 0. */
+#if defined(__i386__)
+#define dark 0
+#else
+static int dark JT_DATA;
+#endif
+#define BG    (dark ? 0x001C1C1Eu : 0x00FAF8F6u)
+#define LINE  (dark ? 0x0048484Au : 0x00D9D3CAu)
+#define INK   (dark ? 0x00F5F5F7u : 0x001C1C1Eu)
+#define BALLC (dark ? 0x00E0774Fu : 0x00B5502Cu)
+#define HITC  (dark ? 0x00D9A27Fu : 0x007A3520u)   /* a returned paddle flashes a dark clay: never INK or BALLC, which ring3-paddle-check.py finds the paddle and ball by */
+#define HINT  (dark ? 0x00AEAEB2u : 0x0075726Eu)
 
 #define TOP   64      /* the score band above the court: tall enough for the big score (13.24.0; 40 before) */
 #define PW    8
@@ -40,7 +47,8 @@
 #define GLIDE  4      /* pixels a tick while a key holds the paddle */
 #define HOLD   7      /* ticks one press glides: a tap moves 28 px; the key repeat keeps a held key going */
 #define TRAIL  4
-#define TRAILC 0x00E9B9A2   /* the ball's colour washed toward the court */
+#define TRAILC (dark ? 0x006B3A2Au : 0x00E9B9A2u)   /* the ball's colour washed toward the court */
+#define WINC (dark ? 0x005CC98Au : 0x002F7B4Fu)   /* the won line's green */
 #define FLASH  8
 #define RATE   8000
 
@@ -107,7 +115,7 @@ static void scores(void) {
     text(b, mid + 18, 4, INK, JT_FACE_DISPLAY);
     const char *msg = over ? (me > cpu ? "You win. Space plays again." : "The computer wins. Space plays again.")
                     : paused ? "Paused. p plays on." : !ready ? "Space serves   Up and Down or the mouse move" : "p pauses   esc closes";
-    text(msg, 16, TOP / 2 - 8, over && me > cpu ? 0x002F7B4F : HINT, JT_FACE_BODY);
+    text(msg, 16, TOP / 2 - 8, over && me > cpu ? WINC : HINT, JT_FACE_BODY);
     if (ready && !over) {   /* the rally, and the best one this session, at the right end */
         char line[32] = "Rally "; int l = 6;
         l += utoa10((unsigned)rally, line + l);
@@ -117,6 +125,9 @@ static void scores(void) {
     }
 }
 static void full(void) {
+#if !defined(__i386__)
+    dark = jt_dark();
+#endif
     rect(0, TOP, cw(), chh(), BG);
     scores(); court();
     oldbx = oldby = oldly = oldry = -1;
@@ -249,7 +260,12 @@ void _start(int argc, char **argv) {
             while (n--) { glide(); step(); }
             last = t;
             frame(); flags = JT_POLL_PRESENT;
-        } else jt_sched_yield();
+        } else {
+#if !defined(__i386__)
+            if (jt_dark() != dark) { jt_write(1, dark ? "paddle: theme light\n" : "paddle: theme dark\n", dark ? 20 : 19); full(); frame(); flags = JT_POLL_PRESENT; continue; }   /* Auto turned the theme */
+#endif
+            jt_sched_yield();
+        }
     }
     say("paddle: closed\n");
     jt_exit(0);

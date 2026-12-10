@@ -37,11 +37,18 @@
 #include "libjt/hires.h"
 #include "toroid_life.h"
 
-#define BG     0x00FAF8F6 /* GUI_BG */
-#define BOARD  0x00F1EDE7
-#define INK    0x001C1C1E
-#define CELL   0x000062CC /* 16.5.0: the real Toroid's blue */
-#define HINT   0x0075726E
+/* 19.11.0: each colour is a pair, Dark's first; the full repaint asks the theme (jt_dark, JT_SYS_THEME) and so does the
+   idle loop. Light is the old palette to the bit. On i386, which has no JT_SYS_THEME, dark is the constant 0. */
+#if defined(__i386__)
+#define dark 0
+#else
+static int dark JT_DATA;
+#endif
+#define BG     (dark ? 0x001C1C1Eu : 0x00FAF8F6u) /* GUI_BG */
+#define BOARD  (dark ? 0x002C2C2Eu : 0x00F1EDE7u)
+#define INK    (dark ? 0x00F5F5F7u : 0x001C1C1Eu)
+#define CELL   (dark ? 0x004DA3FFu : 0x000062CCu) /* 16.5.0: the real Toroid's blue */
+#define HINT   (dark ? 0x00AEAEB2u : 0x0075726Eu)
 
 #define TR_CELL 10
 #define TR_TOP  48
@@ -69,6 +76,11 @@ static int utoa10(unsigned v, char *buf) {
 }
 
 static void tr_draw(void) {
+#if !defined(__i386__)
+    int was = dark;
+    dark = jt_dark();
+    if (dark != was) rect(0, 0, (int)win.width, (int)win.height, BG);   /* the theme turned: the whole window */
+#endif
     rect(TR_PAD, TR_TOP, B.w * TR_CELL, B.h * TR_CELL, BOARD);
     for (int y = 0; y < B.h; y++) for (int x = 0; x < B.w; x++)
         if (tl_get(&B, x, y)) rect(TR_PAD + x * TR_CELL + 1, TR_TOP + y * TR_CELL + 1, TR_CELL - 2, TR_CELL - 2, CELL);
@@ -154,6 +166,9 @@ void _start(int argc, char **argv) {
             continue;
         }
         if (r != -11 /* -EAGAIN */) break;
+#if !defined(__i386__)
+        if (jt_dark() != dark) { jt_write(1, dark ? "toroid: theme light\n" : "toroid: theme dark\n", dark ? 20 : 19); tr_draw(); flags = JT_POLL_PRESENT; continue; }   /* Auto turned the theme */
+#endif
         jt_sched_yield();
         rounds_this_sec++;
         unsigned t = 0; jt_time(&t);

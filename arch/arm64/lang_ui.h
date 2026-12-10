@@ -5,10 +5,10 @@
 #include "lang.h"
 static void lg_paint(int cx, int cy, int wy, int wh) {
     int s = (int)window_scale(), half = SET_CARD_W / 2;
-    gui_rounded_rect_on_wallpaper(cx, cy, SET_CARD_W, 6 * SET_ROW_H, 0x00FFFFFF, 10);
+    gui_rounded_rect_on_wallpaper(cx, cy, SET_CARD_W, 6 * SET_ROW_H, FIELD_BOX, 10);
     for (int i = 0; i < LANG_COUNT; i++) {
         int x = cx + i / 6 * half, ry = cy + i % 6 * SET_ROW_H;
-        if (i % 6) gui_hairline_h(x + 12, ry, half - 24, 0x00E8E2D8);
+        if (i % 6) gui_hairline_h(x + 12, ry, half - 24, CARD_RULE);
         gui_text(lang_name(i), x + 14, ry + 7, i == lang_cur ? SET_ACCENT : SET_INK);
         if (i == lang_cur) glyph_paint(GL_CHECK, 0, (x + half - 30) * s, (ry + 7) * s, 16 * s, SET_ACCENT);
     }

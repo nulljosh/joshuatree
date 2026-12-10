@@ -135,7 +135,20 @@ APPS = [("user/stocks_pi.c", {"BG": 0x00F5F0EB, "SIDEBG": 0x00F1ECE6, "RULE": 0x
          ["INK", "DIM"], ["BG", "SELROW"]),
         ("user/keyrate.c", {"BG": 0x00FAF8F6, "INK": 0x001C1C1E, "DONE": 0x00884B16, "HINT": 0x0075726E, "WRONG": 0x00B51616,   # 19.9.0
                             "LIT": 0x000062CC, "KEYBG": 0x00E8E5E0},
-         ["INK", "DONE", "HINT", "WRONG", "LIT"], ["BG", "KEYBG"])]
+         ["INK", "DONE", "HINT", "WRONG", "LIT"], ["BG", "KEYBG"]),
+        # 19.11.0: the games. Depths is already dark (its maze and HUD); Hamurapi is painted art and stays as drawn.
+        ("user/snake.c", {"BG": 0x00FAF8F6, "GRID": 0x00F1EDE7, "LINE": 0x00D9D3CA, "BODY": 0x00375A4A, "HEAD": 0x001C1C1E, "APPLE": 0x00B5502C,
+                          "HINT": 0x0075726E}, ["HEAD", "HINT"], ["BG"]),
+        ("user/mines.c", {"BG": 0x00FAF8F6, "HIDDEN": 0x00D9D3CA, "SHOWN": 0x00F1EDE7, "INK": 0x001C1C1E, "HINT": 0x0075726E, "FLAG": 0x00B5502C,
+                          "MINE": 0x001C1C1E}, ["INK", "HINT"], ["BG", "SHOWN"]),
+        ("user/toroid.c", {"BG": 0x00FAF8F6, "BOARD": 0x00F1EDE7, "INK": 0x001C1C1E, "CELL": 0x000062CC, "HINT": 0x0075726E}, ["INK", "HINT"], ["BG"]),
+        ("user/paddle.c", {"BG": 0x00FAF8F6, "LINE": 0x00D9D3CA, "INK": 0x001C1C1E, "BALLC": 0x00B5502C, "HITC": 0x007A3520, "HINT": 0x0075726E,
+                           "TRAILC": 0x00E9B9A2, "WINC": 0x002F7B4F}, ["INK", "HINT", "WINC"], ["BG"]),
+        ("user/bricks.c", {"BG": 0x00FAF8F6, "LINE": 0x00D9D3CA, "INK": 0x001C1C1E, "BALLC": 0x00B5502C, "HINT": 0x0075726E, "WINC": 0x002F7B4F},
+         ["INK", "HINT", "WINC"], ["BG"]),
+        ("user/solitaire.c", {"TABLE": 0x00E9E3D9, "FACE": 0x00FFFFFF, "EDGE": 0x00C9C1B5, "INK": 0x001C1C1E, "RED": 0x00C0362C, "HINT": 0x0075726E,
+                              "SEL": 0x000062CC, "WINC": 0x002F7B4F}, ["INK", "RED", "HINT", "WINC"], ["TABLE", "FACE"]),
+        ("user/chess.c", {"BG": 0x00FAF8F6, "LINE": 0x00D9D3CA, "HINT": 0x0075726E, "WIN": 0x002F7B4F}, ["HINT", "WIN"], ["BG"])]
 worst_app = 99.0
 for path, light, inks, grounds in APPS:
     src = open(os.path.join(ROOT, path)).read()
@@ -148,6 +161,45 @@ for path, light, inks, grounds in APPS:
             r = wratio(pal[i][0], pal[g][0]); worst_app = min(worst_app, r)
             if r < 4.5: fails.append("%s: Dark's %s on %s is %.2f to 1" % (path, i, g, r))
     if "dark = jt_dark();" not in src or "if (jt_dark() != dark)" not in src: fails.append("%s does not ask for the theme when it draws and when it is idle" % path)
+# 19.12.0: Spotlight's, the Launchpad's and Mission Control's card read the theme's panel colours: Light is the old cream card,
+# Dark's text reads on it, and keys.c paints no fixed card colour any more.
+import re as _re
+ents = {m.group(1): [int(x, 16) for x in _re.findall(r"0x([0-9A-Fa-f]{8})u", m.group(2))]
+        for m in _re.finditer(r'\{ "(\w+)",(.*?)\}', THEME, _re.S)}
+darkflag = {m.group(1): int(m.group(2)) for m in _re.finditer(r'\{ "(\w+)",.*?, (\d) \}', THEME, _re.S)}
+PF = ["panel", "panel_ink", "panel_hint", "panel_rule", "panel_chip", "panel_grey", "well", "field", "link",
+      "side", "side_rule", "side_sel", "card_rule", "track", "button", "pick"]
+if sorted(ents) != ["Contrast", "Dark", "Graphite", "Light", "Midnight"] or any(len(v) != 25 for v in ents.values()):
+    fails.append("theme.h's entries are not Light, Dark, Midnight, Graphite and Contrast with the panel colours")
+elif darkflag != {"Light": 0, "Dark": 1, "Midnight": 1, "Graphite": 0, "Contrast": 0}:
+    fails.append("theme.h's dark flags are %r: apps would paint the wrong palette" % darkflag)
+else:
+    lp = dict(zip(PF, ents["Light"][9:]))
+    if lp != {"panel": 0x00FAF8F4, "panel_ink": 0x001C1C1E, "panel_hint": 0x0075726E, "panel_rule": 0x00DDD8CE, "panel_chip": 0x00E6E1D9, "panel_grey": 0x00A8A39C, "well": 0x00F5F0EB, "field": 0x00FFFFFF, "link": 0x000062CC,
+              "side": 0x00F0EAE1, "side_rule": 0x00DDD5C8, "side_sel": 0x00E2D9C9, "card_rule": 0x00E8E2D8, "track": 0x00C7C0B4, "button": 0x00EDE6DC, "pick": 0x00F3E2D8}:
+        fails.append("Light's panel is not the old Spotlight and Launchpad card")
+    for name in ("Dark", "Midnight", "Graphite", "Contrast"):   # 19.13.0: every theme but Light, which is the old page
+      dp = dict(zip(PF, ents[name][9:])); dp["tray"] = ents[name][7]   # tray: the Calculator's operator keys and Brick's court
+      for i, g in (("panel_ink", "panel"), ("panel_hint", "panel"), ("panel_ink", "panel_chip"), ("panel_ink", "well"), ("panel_hint", "well"),
+                   ("panel_ink", "field"), ("panel_hint", "field"), ("link", "field"), ("panel_ink", "tray"),
+                   ("panel_ink", "side"), ("panel_ink", "side_sel"), ("panel_ink", "button"), ("panel_ink", "pick"), ("panel_hint", "side")):
+        r = wratio(dp[i], dp[g]); worst_app = min(worst_app, r)
+        if r < 4.5: fails.append("%s's %s on %s is %.2f to 1" % (name, i, g, r))
+KEYS = open(os.path.join(ROOT, "arch", "arm64", "keys.c")).read()
+if _re.search(r"0x00(faf8f4|FAF8F4|E6E1D9|DDD8CE|A8A39C)", KEYS) or KEYS.count("PANEL") < 12:
+    fails.append("arch/arm64/keys.c still paints a fixed card colour (Spotlight, the Launchpad or Mission Control)")
+for ui in ("clock_ui.h", "brick_ui.h"):   # the Clock and Brick: the well, the court, the ink and the hints are the theme's
+    src = open(os.path.join(ROOT, "arch", "arm64", ui)).read()
+    if _re.search(r"0x00(faf8f4|FAF8F4|1C1C1E|1c1c1e|75726E|EFEBE4)", src): fails.append("arch/arm64/%s still paints a fixed page colour" % ui)
+CALC = _re.search(r"void calc_paint\(void\) \{.*?\n\}", open(os.path.join(ROOT, "arch", "arm64", "pointer.c")).read(), _re.S)
+if not CALC or _re.search(r"0x00(DDD8CE|FFFFFF|EFEBE4|1C1C1E|75726E|0062cc|0062CC)", CALC.group(0).replace("eq ? 0x00FFFFFF", "")):
+    fails.append("pointer.c's calc_paint still paints a fixed colour (the Calculator)")
+for ui in ("settings_ui.h", "lang_ui.h", "bt_ui.h", "users_ui.h", "wifi_ui.h", "login_ui.h", "browser_ui.h"):   # Settings and its pages: a card, a rule, a page or a text colour is the theme's
+    src = open(os.path.join(ROOT, "arch", "arm64", ui)).read()
+    if _re.search(r"0x00(faf8f4|E8E2D8|F0EAE1|DDD5C8|E2D9C9|EFEBE4|C7C0B4|EDE6DC|F3E2D8|1C1C1E|75726E)|0x00FFFFFF, (10|7)\)", src):
+        fails.append("arch/arm64/%s still paints a fixed colour (Settings)" % ui)
+if "else if (clock_live) clock_paint();" not in open(os.path.join(ROOT, "arch", "arm64", "desk.c")).read():
+    fails.append("desk.c does not repaint the Clock when Auto turns")
 # 19.1.0: the phone keyboard under a dark Notes is dark too: Light is the old keyboard, Dark's letters read on its keys.
 OSK = open(os.path.join(ROOT, "user", "libjt", "osk.c")).read()
 opal = {m.group(1): (int(m.group(2), 16), int(m.group(3), 16)) for m in re.finditer(r"#define (\w+)\s+\(dark \? (0x[0-9A-Fa-f]+)u : (0x[0-9A-Fa-f]+)u\)", OSK)}
@@ -159,8 +211,9 @@ else:
 if "jt_osk_draw_dark(&win, dark)" not in open(os.path.join(ROOT, "user", "notes.c")).read():
     fails.append("user/notes.c does not draw the keyboard in the theme (jt_osk_draw_dark)")
 JTSYS = open(os.path.join(ROOT, "user", "jtsys.h")).read(); MAIN = open(os.path.join(ROOT, "arch", "arm64", "main.c")).read()
-if "#define JT_SYS_THEME 418" not in JTSYS or "#define JT_SYS_THEME 418" not in MAIN or "else if (n == JT_SYS_THEME) r = (long)ui_theme;" not in MAIN:
-    fails.append("JT_SYS_THEME is not 418 in both jtsys.h and main.c, answered with ui_theme")
+if "#define JT_SYS_THEME 418" not in JTSYS or "#define JT_SYS_THEME 418" not in MAIN or "else if (n == JT_SYS_THEME) { int settings_dark(void); r = settings_dark(); }" not in MAIN \
+        or "int settings_dark(void) { return jt_themes[theme_clamp(ui_theme)].dark; }" not in SET:
+    fails.append("JT_SYS_THEME is not 418 in both jtsys.h and main.c, answered with the theme's dark flag (settings_dark)")
 for name, a, b, want in [("the lane without its + 1", "(g + 1) * al", "g * al", 11),
                          ("Dark without its floor", "0x00000000u, 176,", "0x00000000u, 0,", 12)]:
     if a not in THEME: fails.append("the mutant %s no longer applies" % name); continue
@@ -169,4 +222,4 @@ for name, a, b, want in [("the lane without its + 1", "(g + 1) * al", "g * al", 
 if fails: print("FAIL: " + "; ".join(fails)); sys.exit(1)
 print("PASS: theme.h: Light is the old bar and window frame to the bit at every Glass; Dark's ink is at least %s to 1 over any wallpaper at any Glass; "
       "every title reads on its band; the index wraps; desk.c's bar, gui_paint.c's frames and the dock read the theme (two mutants fail); "
-      "Stocks', Reminders', Mail's, Notes', Calendar's, Weather's, Music's, Books', Photos', Files', Coda's, Movies' and Keyrate's Light pages (and the phone keyboard) are the old ones and their Dark inks are at least %.2f to 1" % (out.split()[-1], worst_app))
+      "Stocks', Reminders', Mail's, Notes', Calendar's, Weather's, Music's, Books', Photos', Files', Coda's, Movies' and Keyrate's Light pages, and Snake's, Mines', Toroid's, Paddle's, Bricks', Solitaire's and Chess's (and the phone keyboard, and Spotlight's, the Launchpad's and Mission Control's card, the Clock, Brick, the Calculator, Settings, the login card and the Browser, in every named theme: Midnight, Graphite and Contrast too) are the old ones and their Dark inks are at least %.2f to 1" % (out.split()[-1], worst_app))

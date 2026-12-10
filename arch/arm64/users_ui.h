@@ -280,7 +280,7 @@ static void us_stars(char *b, unsigned n) { unsigned k = 0; for (; k < n && k < 
 static void us_paint(int cx, int cy, int wy, int wh) {
     int n = us_rows(), ids[4], hy = cy + n * SET_ROW_H + 8;
     us_dids(ids);
-    gui_rounded_rect_on_wallpaper(cx, cy, SET_CARD_W, n * SET_ROW_H, 0x00FFFFFF, 10);
+    gui_rounded_rect_on_wallpaper(cx, cy, SET_CARD_W, n * SET_ROW_H, FIELD_BOX, 10);
     for (int r = 0; r < n; r++) {
         int ry = cy + r * SET_ROW_H, on = us_focus && r == us_sel, toggle = -1;
         char label[ACC_NAME_MAX + 24], v[ACC_PASS_MAX + 2]; label[0] = v[0] = 0;
@@ -308,11 +308,11 @@ static void us_paint(int cx, int cy, int wy, int wh) {
                 else us_stars(v, us_fn[f]);
             } else US_CAT(label, r == us_nfields() ? (us_op == UO_ADD ? "Add user" : "Change password") : "Cancel");
         }
-        if (r) gui_hairline_h(cx + 12, ry, SET_CARD_W - 24, 0x00E8E2D8);
+        if (r) gui_hairline_h(cx + 12, ry, SET_CARD_W - 24, CARD_RULE);
         gui_text(label, cx + 14, ry + 7, on ? SET_ACCENT : SET_INK);
         if (toggle >= 0) {   /* the Mute row's switch */
             int tx = cx + SET_CARD_W - 14 - 26;
-            gui_rounded_rect_on_wallpaper(tx, ry + 7, 26, 15, toggle ? SET_ACCENT : 0x00C7C0B4, 7);
+            gui_rounded_rect_on_wallpaper(tx, ry + 7, 26, 15, toggle ? SET_ACCENT : TRACK, 7);
             gui_rounded_rect_on_wallpaper(toggle ? tx + 13 : tx + 2, ry + 9, 11, 11, 0x00FFFFFF, 5);
         } else if (us_secret_view() && us_field_at(r) >= 0) {
             int w = gui_text_width(v), x = cx + SET_CARD_W - 14 - w - 2;

@@ -1,4 +1,5 @@
-/* One read-only Clock window, using the desktop's Vancouver time conversion. */
+/* One read-only Clock window, using the desktop's Vancouver time conversion. 19.12.0: its well and text are the theme's
+   panel colours (theme.h, the PANEL macros in kmain.h), Light the cream page it always had. */
 static unsigned long clock_shown = ~0UL;
 void clock_paint(void) {
     unsigned long utc = cal_utc();
@@ -21,11 +22,11 @@ void clock_paint(void) {
     int s = (int)window_scale(), center = (win_lx + win_lw / 2) * s, ex = (win_lh - win_def[WT_MAIN][1]) / 2;   /* a taller window (resized) centres the three lines in it */
     cur_hide();
     gui_draw_window_frame(win_lx, win_ly, win_lw, win_lh, "Clock");
-    window_rect(win_lx + 8, win_ly + 30, win_lw - 16, win_lh - 38, 0x00faf8f4);
+    window_rect(win_lx + 8, win_ly + 30, win_lw - 16, win_lh - 38, PANEL);
     text_draw(1, time, center - text_width(1, time, 400 * s) / 2, (win_ly + 120 + ex) * s,
-              400 * s, fb_color(0x001C1C1E), fb, fb_pitch, fb_w, fb_h);
-    gui_text(date, win_lx + (win_lw - gui_text_width(date)) / 2, win_ly + 150 + ex, 0x001C1C1E);
-    gui_text("Vancouver", win_lx + (win_lw - gui_text_width("Vancouver")) / 2, win_ly + 180 + ex, 0x0075726E);
+              400 * s, fb_color(PANEL_INK), fb, fb_pitch, fb_w, fb_h);
+    gui_text(date, win_lx + (win_lw - gui_text_width(date)) / 2, win_ly + 150 + ex, PANEL_INK);
+    gui_text("Vancouver", win_lx + (win_lw - gui_text_width("Vancouver")) / 2, win_ly + 180 + ex, PANEL_HINT);
     fb_flush(win_lx * s, win_ly * s, win_lw * s, win_lh * s);
     cur_show(); clock_shown = utc / 60;
     if (win_sizing) return;   /* a resize redraws the same minute: no second log line */

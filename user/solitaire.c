@@ -16,15 +16,23 @@
 #include "libjt/text.h"
 #include "libjt/hires.h"
 
-#define TABLE  0x00E9E3D9
-#define FACE   0x00FFFFFF
-#define EDGE   0x00C9C1B5
+/* 19.11.0: each colour is a pair, Dark's first; the full repaint asks the theme (jt_dark, JT_SYS_THEME) and so does the
+   idle loop. Light is the old palette to the bit. On i386, which has no JT_SYS_THEME, dark is the constant 0. */
+#if defined(__i386__)
+#define dark 0
+#else
+static int dark JT_DATA;
+#endif
+#define TABLE  (dark ? 0x001C1C1Eu : 0x00E9E3D9u)
+#define FACE   (dark ? 0x00333335u : 0x00FFFFFFu)
+#define EDGE   (dark ? 0x005A5A5Eu : 0x00C9C1B5u)
 #define BACK   0x00B5502C
 #define BACK2  0x00C9673F
-#define INK    0x001C1C1E
-#define RED    0x00C0362C
-#define HINT   0x0075726E
-#define SEL    0x000062CC
+#define INK    (dark ? 0x00F5F5F7u : 0x001C1C1Eu)
+#define RED    (dark ? 0x00FF7A70u : 0x00C0362Cu)
+#define HINT   (dark ? 0x00AEAEB2u : 0x0075726Eu)
+#define SEL    (dark ? 0x004DA3FFu : 0x000062CCu)
+#define WINC (dark ? 0x005CC98Au : 0x002F7B4Fu)   /* the won line's green */
 
 #define CW 54
 #define CH 72
@@ -196,6 +204,9 @@ static void card(int c, int x, int y, int h) {   /* h is how much of the card sh
 }
 
 static void draw(void) {
+#if !defined(__i386__)
+    dark = jt_dark();
+#endif
     rect(0, 0, (int)win.width, (int)win.height, TABLE);
     /* the top row: stock, waste, then the four foundations */
     if (p[STOCK].n) card(p[STOCK].c[p[STOCK].n - 1], colx(0), TOPY, CH); else slot(colx(0), TOPY);
@@ -230,7 +241,7 @@ static void draw(void) {
     int tx = colx(7) + 14, ty = TOPY + 4;
     char num[12];
     const char *status = won ? "You won." : sel >= 0 ? "Now pick where it goes." : "Klondike, draw one";
-    unsigned scol = won ? 0x002F7B4F : HINT;
+    unsigned scol = won ? WINC : HINT;
     bold("Solitaire", tx, ty, INK);
     utoa10((unsigned)(p[FOUND].n + p[FOUND + 1].n + p[FOUND + 2].n + p[FOUND + 3].n), num);
     int x2 = text(num, tx, ty + 26, HINT); text(" of 52 up", x2, ty + 26, HINT);
@@ -295,6 +306,9 @@ void _start(int argc, char **argv) {
             continue;
         }
         if (r != -11 /* -EAGAIN */) break;
+#if !defined(__i386__)
+        if (jt_dark() != dark) { jt_write(1, dark ? "solitaire: theme light\n" : "solitaire: theme dark\n", dark ? 23 : 22); draw(); flags = JT_POLL_PRESENT; continue; }   /* Auto turned the theme */
+#endif
         jt_sched_yield();
     }
     say("solitaire: closed\n");

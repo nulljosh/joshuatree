@@ -2,10 +2,10 @@
 """ARM64 Launchpad (4.1.2): the dock's first tile, Apps, opens a centred cream card with a grid of every app, not the Calculator.
 
 QEMU's virt machine with ramfb and a USB keyboard and mouse behind a hub (the focus check's setup). Through QMP it:
-  - clicks the Apps tile: "launchpad open 30", a cream card (646x430 at scale 1) appears, every one of its 30 cells has icon art
+  - clicks the Apps tile: "launchpad open 31", a cream card (646x430 at scale 1) appears, every one of its 31 cells has icon art
     in it and a name under it, the one name with no ARM app (Trash) is greyed
     (no dark ink in the name strip), and no "calc open" is printed (the Apps tile used to open the Calculator);
-  - the arrow keys walk the selection over all 30 names (Right, Left, Down, Up, edges stop), and every name the grid shows is a
+  - the arrow keys walk the selection over all 31 names (Right, Left, Down, Up, edges stop), and every name the grid shows is a
     name Spotlight finds when typed ("spotlight: NAME n", n >= 1), so one list drives both; "apps" finds nothing in Spotlight;
   - Esc closes the card and the pixels under it are the desktop again, pixel for pixel; so does a click outside the card;
   - a click on the Calculator cell closes the card and opens the Calculator window (red dot on screen), whose red dot closes it;
@@ -32,9 +32,9 @@ icon = max(16, min(H * 7 // 100, (min(740, W - 40) - 2 * 10 - 15 * 6) // 16))
 dock_x0, dock_y0 = (W - (16 * icon + 15 * 6 + 2 * 10)) // 2, H - icon - 2 * 10 - 24
 def slot_centre(slot): return dock_x0 + 10 + slot * (icon + 6) + icon // 2, dock_y0 + 10 + icon // 2
 CREAM, RED = (0xfa, 0xf8, 0xf4), (0xff, 0x5f, 0x57)
-CARD_W, CARD_H, PAD, TOP, CW, CH, COLS = 646, 430, 22, 20, 86, 78, 7   # 4.24.0: the five games made 27, seven across; 4.25.0 Chess made 28; 6.1.0 Movies 29, a fifth row; 12.0 Photos 30; 15.12.0 Coda
-LP_SLOTS = [s_ for s_ in range(1, 32) if s_ != 18]   # slot 18 is the Finder, which is the Files tile (slot 1): the grid lists it once
-N = len(LP_SLOTS)   # 30
+CARD_W, CARD_H, PAD, TOP, CW, CH, COLS = 646, 430, 22, 20, 86, 78, 7   # 4.24.0: the five games made 27, seven across; 4.25.0 Chess made 28; 6.1.0 Movies 29, a fifth row; 12.0 Photos 30; 15.12.0 Coda; 19.10.0 Vancouver Vice 31, still five rows
+LP_SLOTS = [s_ for s_ in range(1, 33) if s_ != 18]   # slot 18 is the Finder, which is the Files tile (slot 1): the grid lists it once
+N = len(LP_SLOTS)   # 31
 CALC = 16   # the Calculator is the 17th name (slot 17; 7.8.0 Settings joined the dock)
 GREYED = ["Trash"]
 
@@ -103,7 +103,7 @@ try:
     def key(*qcodes):
         cmd("send-key", keys=[{"type": "qcode", "data": k} for k in qcodes]); time.sleep(0.25)
     def sel(want_n, want_name, label):
-        if not wait_for(lambda u: re.findall(r"launchpad: (\d+) (\w+)\n", u)[-1:] == [(str(want_n), want_name)], 30):
+        if not wait_for(lambda u: re.findall(r"launchpad: (\d+) ([\w ]+)\n", u)[-1:] == [(str(want_n), want_name)], 30):
             fails.append(f"{label}: expected selection {want_n} {want_name}, got {re.findall(r'launchpad: (.*)', uart())[-1:]}"); return False
         return True
 
@@ -130,7 +130,7 @@ try:
             for k in range(N):   # walk the selection over every cell: Right along each row, Down and back to the left edge at its end
                 if k and k % COLS == 0: step_key(*(["left"] * (COLS - 1)), "down")
                 elif k: step_key("right")
-                got = re.findall(r"launchpad: (\d+) (\w+)\n", uart())[-1:]
+                got = re.findall(r"launchpad: (\d+) ([\w ]+)\n", uart())[-1:]
                 names.append(got[0] if got else None)
             nm = [g[1] for g in names if g]
             if [g[0] for g in names if g] != [str(i) for i in LP_SLOTS] or len(set(nm)) != N: fails.append(f"the arrow walk did not visit {N} distinct cells in order: {names}")
@@ -152,10 +152,11 @@ try:
             missing = []
             for name in nm:
                 n = len(uart()); key("f1"); wait_for(has("spotlight open", n), 30)
-                for ch in name.lower(): key(ch)
+                word = name.lower().split()[0]   # 19.13.0: the first word (Vancouver Vice): QMP types no space
+                for ch in word: key(ch)
                 time.sleep(0.2)
                 hit = re.findall(r"spotlight: (\w+) (\d+)\n", uart()[n:])[-1:]
-                if not hit or hit[0][0] != name.lower() or int(hit[0][1]) < 1: missing.append(name)
+                if not hit or hit[0][0] != word or int(hit[0][1]) < 1: missing.append(name)
                 key("esc"); wait_for(has("spotlight close", n), 30)
             if missing: fails.append(f"names the Launchpad shows that Spotlight does not find: {missing}")
             else: print("  ok: all " + str(N) + " names are found by Spotlight: one list drives both")
@@ -173,8 +174,8 @@ try:
                 key("left"); key("up"); k0 = re.findall(r"launchpad: (\d+) ", uart())[-1:]
                 for _ in range(8): key("down")
                 for _ in range(COLS): key("right")
-                k1 = re.findall(r"launchpad: (\d+) (\w+)\n", uart())[-1:]
-                if k0 != ["1"] or k1 != [(str(LP_SLOTS[-1]), "Coda")]: fails.append(f"selection did not stop at the edges: {k0} {k1}")
+                k1 = re.findall(r"launchpad: (\d+) ([\w ]+)\n", uart())[-1:]
+                if k0 != ["1"] or k1 != [(str(LP_SLOTS[-1]), "Vancouver Vice")]: fails.append(f"selection did not stop at the edges: {k0} {k1}")
                 else: print("  ok: the selection stops at the first and last cell")
                 if not click(30, 100, "launchpad close"): pass
                 elif region(base, *box) != region(shot(), *box): fails.append("a click outside the card did not put the desktop back")

@@ -1098,7 +1098,7 @@ void exc_el0_sync(struct frame *f, const unsigned long *fp) {   /* fp: the app's
             else if (n == JT_SYS_CONNECT) r = sock_connect(a0, f->x[1]);   /* 8.5.0 */
             else if (n == JT_SYS_CLIPBOARD) r = app_clip(a0, f->x[1], f->x[2]);   /* 3.10.0 */
             else if (n == JT_SYS_ACCENT) r = (long)ui_accent;   /* 13.21.0 */
-            else if (n == JT_SYS_THEME) r = (long)ui_theme;     /* 18.15.0 */
+            else if (n == JT_SYS_THEME) { int settings_dark(void); r = settings_dark(); }   /* 18.15.0; 19.13.0: 1 for a dark theme (Dark, Midnight) */
             else if (n == JT_SYS_TASKS) {
                 if (!a0 || !user_writable(a0, 20)) r = -14;
                 else { unsigned t = (unsigned)(cnt_now() / (cnt_hz() / 100)); for (int i = 0; i < 20; i++) ((unsigned char *)a0)[i] = i < 4 ? (unsigned char)(t >> (8 * i)) : 0; r = 0; }

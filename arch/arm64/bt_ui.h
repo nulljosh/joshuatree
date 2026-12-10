@@ -19,10 +19,10 @@ static void bp_paint(int cx, int cy, int wy, int wh) {
         gui_text("Nothing heard yet. Put your mouse or keyboard", cx, top + 4, SET_HINT);
         gui_text("in pairing mode, then Look for devices.", cx, top + 24, SET_HINT);
     } else {
-        gui_rounded_rect_on_wallpaper(cx, top, SET_CARD_W, (int)n * SET_ROW_H, 0x00FFFFFF, 10);
+        gui_rounded_rect_on_wallpaper(cx, top, SET_CARD_W, (int)n * SET_ROW_H, FIELD_BOX, 10);
         for (unsigned r = 0; r < n; r++) {
             int ry = top + (int)r * SET_ROW_H;
-            if (r) gui_hairline_h(cx + 12, ry, SET_CARD_W - 24, 0x00E8E2D8);
+            if (r) gui_hairline_h(cx + 12, ry, SET_CARD_W - 24, CARD_RULE);
             char num[2] = { (char)('1' + r), 0 };   /* 8.9.0: the number the key takes, so the list works without a mouse */
             gui_text(num, cx + 14, ry + 7, SET_HINT);
             gui_text(name[r], cx + 34, ry + 7, SET_INK);
@@ -33,7 +33,7 @@ static void bp_paint(int cx, int cy, int wy, int wh) {
     static const char *const btn[2] = { "Look for devices", "Forget saved" };
     for (int i = 0; i < 2; i++) {
         int bx = cx + i * (BP_BTN_W + 12);
-        gui_rounded_rect_on_wallpaper(bx, by, BP_BTN_W, 28, i ? 0x00EDE6DC : SET_ACCENT, 14);
+        gui_rounded_rect_on_wallpaper(bx, by, BP_BTN_W, 28, i ? BUTTON : SET_ACCENT, 14);
         gui_text(btn[i], bx + (BP_BTN_W - gui_text_width(btn[i])) / 2, by + 6, i ? SET_INK : 0x00FFFFFF);
     }
     gui_text("Click a device, or press its number, to pair it.", cx, wy + wh - 50, SET_HINT);
