@@ -97,3 +97,4 @@ arch/arm64/*-kernel8.elf
 arch/x86_64/kernel64.bin
 arch/x86_64/efi.obj
 arch/x86_64/BOOTX64.EFI
+qa-themes/
