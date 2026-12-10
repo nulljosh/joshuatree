@@ -77,7 +77,7 @@ jobs:
   # every check that broke, not just the first.
   network:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 35   # 18.2.1: 25, plus the arm64 build for the Pi's Samantha
     steps:
       - uses: actions/checkout@v5
       - name: Restore downloaded packages
@@ -136,6 +136,13 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         timeout-minutes: 3
         run: python3 tools/checks/chattools-check.py --live
+      # 18.2.1: the Pi's own path to Samantha (ask.c direct_post): an arm64 build that names the real
+      # turing.jaybulb.com:443, the public roots only, HTTPS and DNS through QEMU's network. Turing changes
+      # every day; a change the Pi cannot read (reply shape, path, TLS) turns this red the next morning.
+      - name: The Pi's Samantha reaches the real Turing over HTTPS (arm64, /api/chat)
+        if: ${{ !cancelled() }}
+        timeout-minutes: 8
+        run: python3 tools/checks/arm64-sam-direct-check.py --live
 
   # Moved from check.yml's `check-refs` job on 2026-11-30 (the PR gate now
   # runs an offline `wrangler deploy --dry-run`). Only Cloudflare's real API
