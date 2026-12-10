@@ -6,7 +6,7 @@ Where it is going, and what has shipped. Open work only. Finished work is in the
 
 A freestanding kernel for i386 and the Raspberry Pi 4, no libc.
 
-**Latest**: 18: files anywhere.
+**Latest**: 18.1: two monitors.
 
 <!-- NOTE: The **Latest** field is public-facing copy synced to the landing page's h1/eyebrow. Must read as a feature announcement ("Introducing X."), never a changelog line. Update alongside version bumps. tools/gen/inject-landing-headline.sh reads this line automatically. -->
 
@@ -198,7 +198,7 @@ Each major below has a gate, the same as 16 to 20. The order inside an era can s
 
 #### 19 Any screen
 
-- **Both HDMI ports** [Opus]. A second framebuffer through the mailbox display id, the desktop spanning or mirroring. Plus a Screen settings page (resolution, scale, which HDMI) saved on the card [Sonnet].
+- **Both HDMI ports** [Opus]. A second framebuffer through the mailbox display id, the desktop spanning or mirroring. 18.1.0: mirroring (`arch/arm64/display2.c`, `screens`), held to a fake firmware; TESTING.md step 61 is the gate. Next: spanning, the V3D's present to both. Plus a Screen settings page (resolution, scale, which HDMI) saved on the card [Sonnet].
 - **External displays on the PC** [Opus]. A second framebuffer (QEMU `-device secondary-vga`), the desktop across both, windows dragged between them. Needs per-window backing stores.
 - **Every app sharp at 2x** [Sonnet]. Audit icons and small type at retina scale, the same bar as the retina polish rule. Asked again 2026-12-07, "Sharpen icons": the month on the Calendar icon fits since 15.12.0, and 15.13.0 painted every icon and cleaned the dock's bottom corners. Still to do: look at Files, Mail and Calendar on the real screen again, and the small type.
 - Gate: two monitors on the Pi (board).

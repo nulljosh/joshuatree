@@ -960,6 +960,11 @@ void desktop_wall_changed(void) {   /* settings.c: the colour is already set */
 }
 static void fb_init(void) {
     if (!fb_setup()) return;
+    {   /* 18.1.0: a second monitor on the Pi's other HDMI port mirrors this one (display2.c) */
+        int disp2_setup(unsigned w, unsigned h, int swap); extern unsigned disp2_n;
+        if (disp2_setup(fb_w, fb_h, fb_swap)) uart_puts("screens: the second monitor mirrors the first\n");
+        else if (disp2_n > 1) uart_puts("screens: the second monitor would not take a screen\n");
+    }
     if ((unsigned long)fb_pitch * fb_h * 4 <= FB_RAM_MAX) {   /* 4.3.0: draw into RAM from here on; fb_flush copies to the scanout */
         fb_scan = fb; fb = (unsigned *)FB_RAM_BASE;
         for (unsigned long i = 0; i < (unsigned long)fb_pitch * fb_h; i++) fb[i] = fb_scan[i];

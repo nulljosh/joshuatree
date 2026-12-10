@@ -113,6 +113,11 @@ try:
     key("ret")
     ok = wait_for("temp: no sensor on this machine", 15, n)
     print("  %s: virt: `temp` in the Terminal says it has no sensor" % ("ok" if ok else "FAIL")); assert ok, uart()[n:][-600:]
+    n = len(uart())   # 18.1.0: `screens` (display2.c): virt has one ramfb, so one monitor and no mirror
+    for ch in "screens": key(ch)
+    key("ret")
+    ok = wait_for("screens: 1 monitor\n", 15, n)
+    print("  %s: virt: `screens` says one monitor" % ("ok" if ok else "FAIL")); assert ok, uart()[n:][-600:]
     assert "KERNEL CRASH" not in uart()
 finally:
     q.kill(); q.wait()
