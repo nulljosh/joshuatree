@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        src: [tag-16.0.0, tree, tag-16.0.0-1080p]
+        src: [tag-16.0.0, tree, tag-16.0.0-1080p, tree-1080p]
     steps:
       - uses: actions/checkout@v4
         with:
