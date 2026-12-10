@@ -101,7 +101,7 @@ static int hx[2] JT_DATA = {0, 0}, hy[2] JT_DATA = {0, 0}, ha[2] JT_DATA = {0, 0
 static int tx JT_DATA = 0, ty JT_DATA = 0;                   /* the beacon, world units */
 static int hold[4] JT_DATA = {0, 0, 0, 0};                    /* up, down, left, right: ticks left */
 static int camx JT_DATA = 0, camy JT_DATA = 0;
-static char msg[48] JT_DATA = {0};
+static char msg[64] JT_DATA = {0};   /* 19.13.0: 48 cut the first hint short (CI's screendump showed "the beac") */
 static int msg_t JT_DATA = 0;
 static unsigned seed JT_DATA = 0x5EED1234u;
 
@@ -202,7 +202,7 @@ static void start(void) {
     px = SPAWN_X; py = SPAWN_Y; pa = 0; driving = -1;
     hx[0] = SPAWN_X; hy[0] = SPAWN_Y; hx[1] = ALEX_X; hy[1] = ALEX_Y; ha[0] = ha[1] = 0; hdrv[0] = hdrv[1] = -1;
     tx = 9 * BLOCK + 170; ty = 2 * BLOCK + 40;   /* Canada Place first */
-    set_msg("Find a car and press e. Deliver it to the beacon.");
+    set_msg("Take a car with e, drive it to the beacon.");
 }
 
 /* the rules */
