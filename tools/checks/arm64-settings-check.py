@@ -11,7 +11,7 @@ status icons and JT/SETTINGS.TXT.
      "sett", Enter) opens Settings in About. The window's close dot and the nine sidebar tiles are sampled from a screendump:
      each tile is terracotta with its own glyph (no two the same). Down and Up walk About, Display, Sound, Dock, Date and Time, Users, Wi-Fi, Bluetooth (the Users pane is arm64-users-check.py).
   3. Display: Glass (11.3.0) steps from Standard to Frosted and the menu bar is 176 of 256 white, saved as glass=3 and loaded
-     on the second boot. Theme (18.12.0, 18.13.0): Dark makes the bar near-black and Settings' own title band dark; Left is Light again. Right changes the wallpaper to Clay and the whole desktop repaints (wallpaper, the menu bar's blend, the dock
+     on the second boot. Theme (18.12.0, 18.13.0): Dark makes the bar near-black, Settings' own title band dark and the dock's tray dark (18.14.0); Left is Light again. Right changes the wallpaper to Clay and the whole desktop repaints (wallpaper, the menu bar's blend, the dock
      tray's surroundings), Right again to Ink, Left back to Clay. Esc closes: the window's place is the new wallpaper. The
      Calculator then opens and closes: the pixels it saved at boot are refilled, so its place is the new wallpaper too, not the old one.
   4. The menu bar's icons (the speaker, the Wi-Fi fan and the clock): their columns come off the UART, a click on each opens
@@ -50,7 +50,7 @@ static char file[96]; static int file_len = -1;
 int audio_volume(void) { return vol; }
 void audio_set_volume(int v) { vol = v < 0 ? 0 : v > 100 ? 100 : v; }
 int sd_ready(void) { return card; }
-unsigned int gui_band = 0x00F5F0EB, gui_band_ink = 0x001C1C1E, gui_band_rule = 0x00D9D3CB;   /* kernel/gui_paint.c's */
+unsigned int gui_band = 0x00F5F0EB, gui_band_ink = 0x001C1C1E, gui_band_rule = 0x00D9D3CB, gui_tray = 0x00EFEBE4, gui_tray_rule = 0x00D6D0C6;   /* kernel/gui_paint.c's */
 static int hour = -1; int limits_hour(void) { return hour; }
 int settings_theme_tick(void);
 int sd_enter_jt(int make) { (void)make; return card; }
@@ -129,7 +129,7 @@ int main(void) {
         assert(settings_theme() == 0 && ui_theme == 0 && !strcmp(settings_theme_name(0), "Light") && !strcmp(settings_theme_name(1), "Dark") && !strcmp(settings_theme_name(2), "Auto"));
         assert(gui_band == 0x00F5F0EBu && gui_band_ink == 0x001C1C1Eu);   /* 18.13.0: Light's window frame, as always */
         settings_set_theme(-1); assert(settings_theme() == 2); settings_set_theme(3); assert(settings_theme() == 0);
-        settings_set_theme(1); assert(ui_theme == 1 && gui_band == 0x002C2C2Eu && gui_band_ink == 0x00F5F5F7u); settings_set_theme(0); assert(gui_band == 0x00F5F0EBu);
+        settings_set_theme(1); assert(ui_theme == 1 && gui_band == 0x002C2C2Eu && gui_band_ink == 0x00F5F5F7u && gui_tray == 0x003A3A3Cu); settings_set_theme(0); assert(gui_band == 0x00F5F0EBu && gui_tray == 0x00EFEBE4u);
         {   /* 18.13.0, Auto: Light by day and with no clock, Dark from 19:00, Light again at 07:00; the tick says when it turns */
             hour = -1; settings_set_theme(2); assert(ui_theme == 0 && !settings_theme_tick());
             hour = 12; assert(!settings_theme_tick() && ui_theme == 0);
@@ -215,6 +215,7 @@ ACCENT, CLAY, INK, TERRA, RED, GLYPH = (0x00, 0x62, 0xcc), (0x92, 0x3f, 0x20), (
 def bar(c, a=128): return tuple((v * (256 - a) >> 8) + a for v in c)    # the menu bar over a wallpaper colour: a/256 white (Glass, 11.3.0); Standard is half itself, half white
 def dark(c, a=176): return tuple((v * (256 - a) + (g + 1) * a) >> 8 for v, g in zip(c, (0x1c, 0x1c, 0x1e)))   # 18.12.0: theme.h's Dark bar
 BAND_LIGHT, BAND_DARK = (0xf5, 0xf0, 0xeb), (0x2c, 0x2c, 0x2e)   # 18.13.0: a window frame's title band, Light and Dark
+TRAY_LIGHT, TRAY_DARK = (0xef, 0xeb, 0xe4), (0x3a, 0x3a, 0x3c)   # 18.14.0: the dock tray
 fails_boot = []
 
 
@@ -373,10 +374,14 @@ try:
     check("the menu bar is dark: 176 of 256 near-black over Clay", px(dk, 300, 8) == dark(CLAY, 176), (px(dk, 300, 8), dark(CLAY, 176)))
     check("Settings' own title band is dark, its close dot still red", px(dk, SX + 100, SY + 16) == BAND_DARK and px(dk, SX + 19, SY + 16) == RED,
           (px(dk, SX + 100, SY + 16), px(dk, SX + 19, SY + 16)))
+    trays = lambda img, c: sum(1 for y in range(H - 110, H) for x in range(0, W, 2) if px(img, x, y) == c)
+    check("the dock's tray is dark (18.14.0): its colour fills the tray, the light one is gone", trays(dk, TRAY_DARK) > 400 and trays(dk, TRAY_LIGHT) == 0,
+          (trays(dk, TRAY_DARK), trays(dk, TRAY_LIGHT)))
     check("Left: Light again", S.press("left", "settings theme 0 Light\n"))
     lt = S.settle(lambda i: px(i, 300, 8) == bar(CLAY, 176) and px(i, SX + 100, SY + 16) == BAND_LIGHT)
     check("Light is the frosted white bar and the cream band, as before", px(lt, 300, 8) == bar(CLAY, 176) and px(lt, SX + 100, SY + 16) == BAND_LIGHT,
           (px(lt, 300, 8), px(lt, SX + 100, SY + 16)))
+    check("and the light tray, none of the dark one left", trays(lt, TRAY_LIGHT) > 400 and trays(lt, TRAY_DARK) == 0, (trays(lt, TRAY_LIGHT), trays(lt, TRAY_DARK)))
     time.sleep(0.5)
     n = len(S.uart()); S.key("esc")
     check("Esc closes Settings", S.wait_for("settings closed\n", 6, n))

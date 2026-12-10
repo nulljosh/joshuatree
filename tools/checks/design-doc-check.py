@@ -285,8 +285,11 @@ def menubar_white():
 
 def tray(i):
     t = text("kernel/gui_paint.c")
-    radius = re.search(r"gui_rounded_rect_on_wallpaper\(dock_x, y0, dock_w, dock_h, DOCK_TRAY_COLOR, (\d+)\)", t)
-    edge = re.search(r"gui_hairline_h\(dock_x \+ 18, y0, dock_w - 36, (0x[0-9A-Fa-f]+)\)", t)
+    radius = re.search(r"gui_rounded_rect_on_wallpaper\(dock_x, y0, dock_w, dock_h, (?:DOCK_TRAY_COLOR|gui_tray), (\d+)\)", t)
+    edge = re.search(r"gui_hairline_h\(dock_x \+ 18, y0, dock_w - 36, (0x[0-9A-Fa-f]+|gui_tray_rule)\)", t)
+    if edge and edge.group(1) == "gui_tray_rule":   # 18.14.0: the hairline's first value, every port's and the Pi's Light theme
+        first = re.search(r"gui_tray_rule = (0x[0-9A-Fa-f]+)", t)
+        edge = first
     rows = re.search(r"#define DOCK_SHADOW_REACH\s+(\d+)", t)
     if not (radius and edge and rows):
         raise Gone("kernel/gui_paint.c: gui_draw_dock_tray no longer matches the tray patterns")

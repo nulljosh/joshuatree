@@ -206,6 +206,9 @@ static int gui_isqrt_fast(int n){
 #define DOCK_SHADOW_DROP  5
 #define DOCK_SHADOW_PEAK  84
 
+/* 18.14.0: the tray's colour and its hairlines. Every port starts on DOCK_TRAY_COLOR, the tray as it always was; the Pi's
+   Theme replaces them (arch/arm64/theme.h, settings.c), and the Pi's tiles are blended against gui_tray (crash.c). */
+unsigned int gui_tray = DOCK_TRAY_COLOR, gui_tray_rule = 0x00D6D0C6;
 void gui_draw_dock_tray(void){ gui_draw_dock_tray_at(gui_dock_x0(), gui_dock_w()); }
 /* 6.3.0: the tray at any x and width (the Pi's magnified dock widens it); the height and y are the dock's own. */
 void gui_draw_dock_tray_at(int dock_x, int dock_w){
@@ -241,9 +244,9 @@ void gui_draw_dock_tray_at(int dock_x, int dock_w){
        and bottom corners sit against very different points on the
        gradient, one fixed blend sample for both was the real dark-bubble
        bug just found and fixed above. */
-    gui_rounded_rect_on_wallpaper(dock_x, y0, dock_w, dock_h, DOCK_TRAY_COLOR, 18);
-    gui_hairline_h(dock_x + 18, y0, dock_w - 36, 0x00D6D0C6); /* 2.0: same radius as windows, hairline top and bottom edge */
-    gui_hairline_h(dock_x + 18, y0 + dock_h - 1, dock_w - 36, 0x00D6D0C6);
+    gui_rounded_rect_on_wallpaper(dock_x, y0, dock_w, dock_h, gui_tray, 18);
+    gui_hairline_h(dock_x + 18, y0, dock_w - 36, gui_tray_rule); /* 2.0: same radius as windows, hairline top and bottom edge */
+    gui_hairline_h(dock_x + 18, y0 + dock_h - 1, dock_w - 36, gui_tray_rule);
 }
 
 /* Real bug caught before shipping, not assumed fine: a first pass drew
@@ -281,7 +284,7 @@ void gui_draw_dock_dot_at(int lx){   /* 6.3.0: under a tile centred at logical x
         for (int dx = -r - 1; dx <= r + 1; dx++){   /* per physical pixel: full inside, one pixel of coverage at the edge, the same at any scale */
             int a = (r * 16 + 8 - gui_isqrt_fast((dx * dx + dy * dy) * 256)) * 16;   /* the distance is in 1/16 pixels */
             if (a <= 0) continue;
-            window_pixel_phys(cx + dx, cy + dy, gui_lerp(DOCK_TRAY_COLOR, DOCK_DOT_COLOR, a > 256 ? 256 : a, 256));
+            window_pixel_phys(cx + dx, cy + dy, gui_lerp(gui_tray, DOCK_DOT_COLOR, a > 256 ? 256 : a, 256));
         }
 }
 
@@ -295,7 +298,7 @@ void gui_draw_icon_shadow(int cx_center, int cy_bottom, int size){
        into visible bands, reading as boxy rather than round. Same math,
        just in physical units, with real division headroom once ry
        doubles (ry=8 typical). */
-    unsigned int dock_bg = DOCK_TRAY_COLOR;
+    unsigned int dock_bg = gui_tray;
     unsigned int core = gui_lerp(dock_bg, 0x00000000, 45, 100); /* never full black: this is a contact shadow on a light surface */
     int sc = (int)window_scale();
     int cx_p = cx_center * sc, cy_p = cy_bottom * sc;
@@ -446,7 +449,7 @@ void gui_blit_tile(const unsigned int *tile, int x, int y, int size, unsigned in
                easing in from the middle half, where the same swap would rule a dark line under a light icon. */
             int d = 2 * px + 1 - pw, k = ((d < 0 ? -d : d) * 2 - pw) * 512 / pw;
             inv = inv * (unsigned int)(k < 0 ? 0 : k > 256 ? 256 : k) / 256;
-            if (inv && under == DOCK_TRAY_COLOR) {
+            if (inv && under == gui_tray) {
                 unsigned int on = window_get_pixel_phys(X, Y), mix = 0;
                 for (int sh = 16; sh >= 0; sh -= 8) {
                     int v = (int)((c >> sh) & 255) + ((int)((on >> sh) & 255) - (int)((under >> sh) & 255)) * (int)inv / 255;

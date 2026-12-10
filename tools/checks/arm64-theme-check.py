@@ -7,7 +7,9 @@ A host harness (clang, ASan, UBSan) builds theme.h on its own:
 2. Dark is readable everywhere: at every Glass setting, over white, black, mid grey and the pure primaries and secondaries, its
    ink is at least 4.5 to 1 against the bar (WCAG AA for the bar's 13 px text), using WCAG's relative luminance.
 3. The index wraps both ways.
-4. 18.13.0, the windows: Light's frame is the old one (band 0xF5F0EB, title 0x1C1C1E, hairline 0xD9D3CB, hint 0x75726E);
+4. 18.14.0, the dock: Light's tray is DOCK_TRAY_COLOR and its hairline 0xD6D0C6; Dark's differs. The tray is drawn in gui_tray,
+   crash.c blends the Pi's tiles against it, and the kept magnify tiles re-blend when it changes.
+5. 18.13.0, the windows: Light's frame is the old one (band 0xF5F0EB, title 0x1C1C1E, hairline 0xD9D3CB, hint 0x75726E);
    every theme's title is at least 4.5 to 1 on its band, and Dark's grey status text too. gui_paint.c's frame draws the
    band, hairline and title from gui_band and the rest (only the content well stays cream) and settings.c sets them.
 And desk.c draws every piece of the bar in the theme's ink and rule: no fixed near-black ink and no MENUBAR_RULE left in the bar.
@@ -44,6 +46,8 @@ int main(void) {
     }
     if (theme_clamp(-1) != THEMES - 1 || theme_clamp(THEMES) != 0) return 13;
     if (jt_themes[0].band != 0x00F5F0EBu || jt_themes[0].band_ink != 0x001C1C1Eu || jt_themes[0].band_rule != 0x00D9D3CBu || jt_themes[0].hint != 0x0075726Eu) return 14;
+    if (jt_themes[0].tray != 0x00EFEBE4u || jt_themes[0].tray_rule != 0x00D6D0C6u) return 16;   /* 18.14.0: Light's dock is DOCK_TRAY_COLOR */
+    for (int t = 1; t < THEMES; t++) if (jt_themes[t].tray == jt_themes[0].tray) return 17;
     for (int t = 0; t < THEMES; t++) {   /* 18.13.0: every window title readable on its band; Dark's grey status text too */
         double r = ratio(jt_themes[t].band_ink, jt_themes[t].band), h = ratio(jt_themes[t].hint, jt_themes[t].band);
         if (r < 4.5 || (t && h < 4.5)) { printf("%s: title %.2f, hint %.2f to 1 on the band\n", jt_themes[t].name, r, h); return 15; }
@@ -80,6 +84,14 @@ for want in ("gui_rounded_rect_on_wallpaper(x, y, w, h, gui_band, 18)", "gui_ban
     if want not in frame: fails.append("gui_paint.c's frame lacks " + want)
 SET = open(os.path.join(ROOT, "arch", "arm64", "settings.c")).read()
 if "gui_band = jt_themes[ui_theme].band;" not in SET: fails.append("settings.c does not hand the theme's band to the frames")
+# 18.14.0: the dock. The tray and its hairlines are gui_tray's; the Pi's tiles blend against it and its kept tiles re-blend.
+CRASH = open(os.path.join(ROOT, "arch", "arm64", "crash.c")).read()
+tray = PAINT[PAINT.index("void gui_draw_dock_tray_at("):]; tray = tray[:tray.index("\n}\n")]
+if "gui_rounded_rect_on_wallpaper(dock_x, y0, dock_w, dock_h, gui_tray, 18)" not in tray or tray.count("gui_tray_rule)") != 2: fails.append("the tray is not drawn in gui_tray")
+if "DOCK_TRAY_COLOR" in CRASH: fails.append("crash.c still blends the Pi's dock tiles against the fixed DOCK_TRAY_COLOR")
+if "mag_ttray[i] != gui_tray" not in CRASH: fails.append("the kept magnify tiles do not re-blend when the tray changes")
+if "gui_tray = jt_themes[ui_theme].tray;" not in SET: fails.append("settings.c does not hand the theme's tray to the dock")
+if "unsigned int gui_tray = DOCK_TRAY_COLOR" not in PAINT: fails.append("gui_tray does not start as DOCK_TRAY_COLOR")
 for name, a, b, want in [("the lane without its + 1", "(g + 1) * al", "g * al", 11),
                          ("Dark without its floor", "0x00000000u, 176,", "0x00000000u, 0,", 12)]:
     if a not in THEME: fails.append("the mutant %s no longer applies" % name); continue
@@ -87,4 +99,4 @@ for name, a, b, want in [("the lane without its + 1", "(g + 1) * al", "g * al", 
     if got != want: fails.append("the copy %s gave %r, not %d" % (name, got, want))
 if fails: print("FAIL: " + "; ".join(fails)); sys.exit(1)
 print("PASS: theme.h: Light is the old bar and window frame to the bit at every Glass; Dark's ink is at least %s to 1 over any wallpaper at any Glass; "
-      "every title reads on its band; the index wraps; desk.c's bar and gui_paint.c's frames read the theme (two mutants fail)" % out.split()[-1])
+      "every title reads on its band; the index wraps; desk.c's bar, gui_paint.c's frames and the dock read the theme (two mutants fail)" % out.split()[-1])
