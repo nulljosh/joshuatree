@@ -31,20 +31,18 @@ Joshua asked for a QA of her with screenshots until A+. Plain speech, notes, rem
 
 ## 20's film
 
-Prepared 2026-12-10: `tools/film/shoot.py` has a `dark` scene (Settings turns Theme to Dark on camera, then Notes, Reminders and Stocks open dark, then Mission Control). After 20.0.0 is on main, push a commit with `[film]` (landing-shots.yml) to shoot and cut it on a runner, never QEMU on this Mac. The cut, per Joshua's direction: full screen, quick shots, all current; light to dark match cuts on the beat; it ends on "Joshua Tree 20". Swap the old `notes` and `weather` shots in `tools/film/build.py`'s SHOTS for `dark@...` cuts once the clip exists.
+Done 2026-12-10: 20's film (the `dark`, `notes`, `weather`, `samantha` and `launchpad` shots, dark cuts framed to 4:3) and the book's 20 PDFs are on the landing (#1324).
 
 ## Next, in order
 
-0. Settings beside apps, as on macOS, Windows and GNOME: today Settings, the Clock, the Browser and Brick are kernel-drawn and close every app when they open (`app_kill`). Let Settings open over app windows so a theme change repaints open apps live.
-1. Ship the queue above in order. Then 19, Any screen: its gate is two monitors on the Pi (board only), so the QEMU half to build first is every app sharp at 2x on a bigger virt screen; then the Pi's second HDMI port (the HVS's second output). 20 is themes only: three to five whole-system themes in Settings and a dark mode (Joshua dropped the poster redesign on 2026-12-09). 18.12.0 started it with the menu bar, 18.13.0 the window frames and Auto, 18.14.0 the dock, 18.15.0 the first app (Stocks, through `jt_dark()`), 18.16.0 Reminders, 19.0.0 Mail; next the other Pi apps one per release, each with its palette added to arm64-theme-check.py's APPS through a syscall like JT_SYS_ACCENT.
-2. 17.x, every core takes apps: the PC's cores take app threads (each AP its own GDT, TSS and LAPIC timer; a lock around syscalls); per-core run queues; the Pi's USB, Bluetooth and Wi-Fi polling on core 1 behind locks; a check that a busy app does not slow a key's echo. Without QEMU or ld.lld on this Mac, iterate on a throwaway `ci/` branch. Then `smp test` on the board.
-3. Samantha's own window: chat bubbles, a text box, a mic button, opened from her dock icon.
-4. Our apps: run `python3 tools/app-drift.py` and port the stalest (Epiphany: the map's wildfires next; Keyrate: caught up but for accounts). On the Pi (`/jt-sync`): Patois and Epiphany need `JT_SYS_HTTP_GET` on arm64 and more than the 54 courses `worker.js` lets through; then Clock; then Melete, Scrounger, Airwell. Each new copy gets a row in `tools/apps-upstream.json`.
-5. Sign-in shows the account names to pick from, then the password.
-6. Windows: app windows slide their pixels when dragged, and can go under the dock.
-7. Wi-Fi after a warm restart, gone once in several on 2026-12-06, cause unknown. The mouse too: `bt status` says whether the reconnect run gave up. Do not dial forever (PR 1272).
-8. The Brick app has the Apps icon in Launchpad: give it its own.
-9. Board list (TESTING.md 49 to 55), when Joshua has the Pi in front of him.
+1. 17.x, every core takes apps: the PC's cores take app threads (each AP its own GDT, TSS and LAPIC timer; a lock around syscalls); per-core run queues; the Pi's USB, Bluetooth and Wi-Fi polling on core 1 behind locks; a check that a busy app does not slow a key's echo. Without QEMU or ld.lld on this Mac, iterate on a throwaway `ci/` branch. Then `smp test` on the board.
+2. Samantha's own window: chat bubbles, a text box, a mic button, opened from her dock icon.
+3. Our apps: run `python3 tools/app-drift.py` and port the stalest (Epiphany: the map's wildfires next; Keyrate: caught up but for accounts). On the Pi (`/jt-sync`): Patois and Epiphany need `JT_SYS_HTTP_GET` on arm64 and more than the 54 courses `worker.js` lets through; then Clock; then Melete, Scrounger, Airwell. Each new copy gets a row in `tools/apps-upstream.json`.
+4. Sign-in shows the account names to pick from, then the password.
+5. Windows: app windows slide their pixels when dragged, and can go under the dock.
+6. Wi-Fi after a warm restart, gone once in several on 2026-12-06, cause unknown. The mouse too: `bt status` says whether the reconnect run gave up. Do not dial forever (PR 1272).
+7. The Brick app has the Apps icon in Launchpad: give it its own.
+8. Board list (TESTING.md 49 to 55), when Joshua has the Pi in front of him.
 
 ## Restart prompt
 
