@@ -104,7 +104,10 @@ def wlum(c):
 def wratio(a, b): x, y = sorted((wlum(a), wlum(b))); return (y + 0.05) / (x + 0.05)
 APPS = [("user/stocks_pi.c", {"BG": 0x00F5F0EB, "SIDEBG": 0x00F1ECE6, "RULE": 0x00E0D8CE, "SELBG": 0x00E2D9CC, "INK": 0x001C1C1E,
                               "MUTED": 0x00807468, "GREEN": 0x0041854B, "RED": 0x00B51616},
-         ["INK", "MUTED", "GREEN", "RED"], ["BG", "SIDEBG", "SELBG"])]
+         ["INK", "MUTED", "GREEN", "RED"], ["BG", "SIDEBG", "SELBG"]),
+        ("user/remindpi.c", {"BG": 0x00FAF8F6, "INK": 0x001C1C1E, "DIM": 0x0075726E, "GREY": 0x00A39C92, "SEL": 0x00F1EBE3,   # 18.16.0
+                             "FIELD": 0x00FFFFFF, "RULE": 0x00E4DED4},
+         ["INK", "DIM"], ["BG", "SEL", "FIELD"])]
 worst_app = 99.0
 for path, light, inks, grounds in APPS:
     src = open(os.path.join(ROOT, path)).read()
@@ -128,4 +131,4 @@ for name, a, b, want in [("the lane without its + 1", "(g + 1) * al", "g * al", 
 if fails: print("FAIL: " + "; ".join(fails)); sys.exit(1)
 print("PASS: theme.h: Light is the old bar and window frame to the bit at every Glass; Dark's ink is at least %s to 1 over any wallpaper at any Glass; "
       "every title reads on its band; the index wraps; desk.c's bar, gui_paint.c's frames and the dock read the theme (two mutants fail); "
-      "Stocks' Light page is the old one and its Dark inks are at least %.2f to 1" % (out.split()[-1], worst_app))
+      "Stocks' and Reminders' Light pages are the old ones and their Dark inks are at least %.2f to 1" % (out.split()[-1], worst_app))

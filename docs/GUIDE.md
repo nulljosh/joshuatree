@@ -49,7 +49,7 @@ Other make targets: `make run` boots the PC build, `make samantha` boots straigh
 - **Screen sleep.** Five minutes with no key or mouse blanks the picture. A key wakes it. This is not suspend.
 - **Power.** `reboot` and `shutdown` in the Terminal. Both write open files to the card first.
 - **Focus.** `focus on` keeps app notices out of the menu bar. `focus off` turns it back on.
-- **Themes (Pi).** Settings, Display, Theme: Light, Dark or Auto. Dark turns the menu bar, every window's title band and the dock dark, with white text, at any Glass setting. Auto is Dark from 7 pm to 7 am. Inside apps, Stocks goes dark too, even while it is open; the other apps follow one at a time.
+- **Themes (Pi).** Settings, Display, Theme: Light, Dark or Auto. Dark turns the menu bar, every window's title band and the dock dark, with white text, at any Glass setting. Auto is Dark from 7 pm to 7 am. Inside apps, Stocks and Reminders go dark too, even while they are open; the other apps follow one at a time.
 - **A second screen (Pi).** Plug a monitor into the other micro HDMI port before you start: it mirrors the first. `screens` in the Terminal says how many the Pi found.
 - **Calendar.** Views 1 Day, 2 Week, 3 Month, 4 Year. T jumps to today. Enter edits the selected day. Events are in `JT/EVENTS.TXT`.
 
