@@ -146,7 +146,7 @@ void update_tick(void) {   /* the poll loop: commit once the new kernel has run 
     if (settle < 0 || (int)(ticks() - (unsigned)settle) < 0) return;
     settle = -1;
     unsigned long mark = heap_mark();
-    unsigned cap = 6u << 20;   /* ponytail: one 6 MiB buffer, the kernel is 3.3; a busy heap retries below, a streamed check if it ever must not */
+    unsigned cap = 6u << 20;   /* ponytail: one 6 MiB buffer, the kernel is 5.3 (20.0.1); since 20.0.2 the 32 MiB heap holds it on a 1080p Pi; a busy heap retries below, a streamed check if it ever must not */
     char *img = kmalloc(cap), *sig = kmalloc(SIG_MAX);
     fat_cwd_set(0);
     int n = img && sig ? fat_read_file("KERNEL8.NEW", img, cap) : -1;

@@ -34,7 +34,14 @@ W = 420
 p = Pic(W)
 p.strip(0)
 p.text(M, 58, 'Joshua Tree, so far', 26, ON, weight=700, face='Tree Sans Display')
-p.text(M, 84, 'Eighteen majors in a hundred days, 2026.', 15, ONMUT)
+import datetime
+def _day(d): return datetime.date.fromisoformat('2026-%02d-%02d' % (['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'].index(d.split()[0]) + 1, int(d.split()[1])))
+_majors = int(float(SHIPPED[-1][1]))   # the newest row's major, 20.0 -> 20
+_days = (_day(SHIPPED[-1][0]) - _day(SHIPPED[0][0])).days
+_ONES = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split()
+_TENS = {2: 'twenty', 3: 'thirty', 4: 'forty'}
+def _words(n): return _ONES[n] if n < 20 else _TENS[n // 10] + ('-' + _ONES[n % 10] if n % 10 else '')
+p.text(M, 84, '%s majors in %d days, 2026.' % (_words(_majors).capitalize(), _days), 15, ONMUT)
 
 LX = M + 8                    # the line the dots sit on
 DX, VX = M + 28, M + 92       # date column, version and words column
