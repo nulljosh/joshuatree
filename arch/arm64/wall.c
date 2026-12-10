@@ -42,6 +42,21 @@ static const unsigned *dunes_ready(void) {
 }
 #endif
 static unsigned rb_swap(unsigned c);
+#ifdef __aarch64__
+/* 18.2.0: Poster, flat shapes in the manner of a concert poster (poster_wall.h), drawn once at 960 x 540 in full colour and
+   scaled like the others. Day or night by the local hour (limits_hour, desk.c: -1, no clock yet, is day); desk.c's minute
+   tick asks wall_poster_tick, which says when the scene must turn and the desktop repaint. Drawn on whichever core first
+   needs it: wall_paint reads one pixel on its own core before smp_for hands rows to the others. */
+#include "poster_wall.h"
+static unsigned poster_px[960 * 540];
+static int poster_night = -1;   /* the scene in poster_px, -1 none yet */
+int limits_hour(void);
+static int poster_want(void) { int h = limits_hour(); return h >= 0 && (h >= 19 || h < 7); }
+static const unsigned *poster_ready(void) {
+    if (poster_night < 0) { int n = poster_want(); poster_draw(poster_px, 960, 540, n); poster_night = n; }
+    return poster_px;
+}
+#endif
 static int pic_ready(struct pic *p) {   /* 0 not unpacked yet, 1 ready, -1 damaged; the colour tables in both byte orders once */
     if (!p->state) {
         p->state = inflate_checked(p->z, p->zn, p->px, PIC_W * PIC_H, p->sum) ? -1 : 1;
@@ -52,7 +67,8 @@ static int pic_ready(struct pic *p) {   /* 0 not unpacked yet, 1 ready, -1 damag
 #define WALL_PARK 0x01000000u     /* settings.c's walls[]: a picture, not a colour */
 #define WALL_STUDIO 0x02000000u
 #define WALL_DUNES 0x03000000u   /* 15.1.0: the third picture, the default, in HD */
-#define WALL_PIC 0x03000000u
+#define WALL_POSTER 0x04000000u  /* 18.2.0: Poster, drawn in code (poster_wall.h) */
+#define WALL_PIC 0x07000000u
 #if defined(PI_BUILD) || defined(PARK_WALL)   /* 13.22.0: PARK_WALL (KFLAGS=-DPARK_WALL) films the landing clips on the Pi's own picture */
 static unsigned wall_rgb = WALL_DUNES;   /* 15.1.0: Dunes, not the park */
 #else
@@ -65,10 +81,11 @@ static unsigned rb_swap(unsigned c) { return (c & 0xFF) << 16 | (c & 0xFF00) | c
 void wall_span(unsigned *dst, int x, int y, int n, int w, int h, int swap) {
     unsigned k = (wall_rgb & WALL_PIC) >> 24;
 #ifdef __aarch64__
-    const unsigned *hd = k == 3 ? dunes_ready() : 0;
-    if (hd) {   /* 15.1.0: Dunes, full colour; the same fixed-point walk as below, a word a pixel instead of a palette byte */
-        const unsigned *row = hd + (unsigned)y * DUNES_H / (unsigned)h * DUNES_W;
-        unsigned step = (DUNES_W << 16) / (unsigned)w, at = (unsigned)x * step;
+    const unsigned *hd = k == 3 ? dunes_ready() : k == 4 ? poster_ready() : 0;
+    if (hd) {   /* 15.1.0: Dunes, full colour; the same fixed-point walk as below, a word a pixel instead of a palette byte. 18.2.0: Poster too */
+        unsigned sw = k == 4 ? 960 : DUNES_W, sh = k == 4 ? 540 : DUNES_H;
+        const unsigned *row = hd + (unsigned)y * sh / (unsigned)h * sw;
+        unsigned step = (sw << 16) / (unsigned)w, at = (unsigned)x * step;
         if (swap) for (int i = 0; i < n; i++, at += step) dst[i] = rb_swap(row[at >> 16]);
         else for (int i = 0; i < n; i++, at += step) dst[i] = row[at >> 16];
         return;
@@ -91,6 +108,15 @@ unsigned wall_px(int x, int y, int w, int h) {   /* the wallpaper's colour at sc
     return c;
 }
 void wall_set(unsigned rgb) { wall_rgb = rgb & (0x00FFFFFFu | WALL_PIC); }
+int wall_poster_tick(void) {   /* desk.c, once a minute: 1 when Poster must turn from day to night or back (then repaint) */
+#ifdef __aarch64__
+    if ((wall_rgb & WALL_PIC) != WALL_POSTER || poster_night < 0 || poster_want() == poster_night) return 0;
+    poster_night = -1;
+    return 1;
+#else
+    return 0;
+#endif
+}
 unsigned wall_get(void) { return wall_rgb; }
 
 /* 16.1.0: the whole screen, WALL_BAND rows an item, on every free core (kernel/smpwork.h) */

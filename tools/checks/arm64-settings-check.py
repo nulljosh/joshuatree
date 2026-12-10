@@ -85,7 +85,7 @@ int main(void) {
     n = settings_format(out, 100, 3, 25, 0, 4); assert(!memcmp(out, "volume=100\nwall=3\ndock=25\nzoom=0\nglass=4\n", n));
     int v = 1, w = 1, d = 7, m = 2, g = 2; const char *t;
     t = "volume=40\nwall=3\ndock=12\n"; settings_parse(t, (unsigned)strlen(t), &v, &w, &d, &m, &g); assert(v == 40 && w == 3 && d == 12);
-    v = 1; w = 1; d = 7; t = "volume=101\nwall=7\ndock=4\n";   /* 15.1.0: 7 walls, so 7 is the first out of range */ settings_parse(t, (unsigned)strlen(t), &v, &w, &d, &m, &g); assert(v == 1 && w == 1 && d == 7);
+    v = 1; w = 1; d = 7; t = "volume=101\nwall=8\ndock=4\n";   /* 18.2.0: 8 walls (Poster), so 8 is the first out of range */ settings_parse(t, (unsigned)strlen(t), &v, &w, &d, &m, &g); assert(v == 1 && w == 1 && d == 7);
     t = "volume=26\nwall=1\ndock=26\n"; settings_parse(t, (unsigned)strlen(t), &v, &w, &d, &m, &g); assert(v == 26 && w == 1 && d == 7);
     t = "volume=12345\nvolume\n=5\nwall=x\nwall=\ndock=9z\nvolumes=5\n"; v = 1; w = 1; d = 7; settings_parse(t, (unsigned)strlen(t), &v, &w, &d, &m, &g); assert(v == 1 && w == 1 && d == 7);
     t = "volume=55\r\nwall=3\r\ndock=20"; settings_parse(t, (unsigned)strlen(t), &v, &w, &d, &m, &g); assert(v == 55 && w == 3 && d == 20);   /* CRLF, and no final newline */
@@ -98,8 +98,9 @@ int main(void) {
     settings_set_glass(-3); assert(settings_glass() == 0 && settings_glass_alpha() == 64); settings_set_glass(9); assert(settings_glass() == 4 && !strcmp(settings_glass_name(4), "Tinted"));
     settings_set_glass(2); assert(settings_glass_alpha() == 128);
     settings_set_mag(-1); assert(settings_mag() == 0); settings_set_mag(9); assert(settings_mag() == 2 && !strcmp(settings_mag_name(1), "Small"));
-    assert(settings_walls() == 7 && !strcmp(settings_wall_name(6), "Dunes") && settings_wall_rgb(6) == 0x003F6AA8u && !strcmp(settings_wall_name(4), "Park") && settings_wall_rgb(4) == 0x00EC9E76u && !strcmp(settings_wall_name(5), "Studio") && settings_wall_rgb(5) == 0x00D6D7DBu && !strcmp(settings_wall_name(0), "Blue") && settings_wall_rgb(0) == 0x003B6EA5u && !strcmp(settings_wall_name(1), "Terracotta") && settings_wall_rgb(1) == 0x00B5502Cu && settings_wall_rgb(3) == 0x00141311u);
-    settings_set_wall(-1); assert(settings_wall() == 6 && wall_rgb == 0x03000000); settings_set_wall(7); assert(settings_wall() == 0 && wall_rgb == 0x003B6EA5);
+    assert(settings_walls() == 8 && !strcmp(settings_wall_name(7), "Poster") && settings_wall_rgb(7) == 0x001F4CB0u && !strcmp(settings_wall_name(6), "Dunes") && settings_wall_rgb(6) == 0x003F6AA8u && !strcmp(settings_wall_name(4), "Park") && settings_wall_rgb(4) == 0x00EC9E76u && !strcmp(settings_wall_name(5), "Studio") && settings_wall_rgb(5) == 0x00D6D7DBu && !strcmp(settings_wall_name(0), "Blue") && settings_wall_rgb(0) == 0x003B6EA5u && !strcmp(settings_wall_name(1), "Terracotta") && settings_wall_rgb(1) == 0x00B5502Cu && settings_wall_rgb(3) == 0x00141311u);
+    settings_set_wall(-1); assert(settings_wall() == 7 && wall_rgb == 0x04000000); settings_set_wall(8); assert(settings_wall() == 0 && wall_rgb == 0x003B6EA5);   /* 18.2.0: wraps to Poster, the eighth */
+    settings_set_wall(6); assert(wall_rgb == 0x03000000);
     settings_set_wall(4); assert(wall_rgb == 0x01000000); settings_set_wall(5); assert(wall_rgb == 0x02000000);   /* 15.1.0: the park and Studio are still there, behind Dunes */
     settings_set_dock(2); assert(settings_dock() == 5); settings_set_dock(99); assert(settings_dock() == 25); settings_set_dock(7);
     vol = 30; settings_set_wall(2); settings_set_dock(11); settings_save();
@@ -313,6 +314,15 @@ try:
     check("Up wraps to Language, then Bluetooth, Wi-Fi and Users", S.press("up", "settings section 8 Language\n") and S.press("up", "settings section 7 Bluetooth\n") and S.press("up", "settings section 6 Wi-Fi\n") and S.press("up", "settings section 5 Users\n"))
     check("Up, Up, Up, Up: Date and Time, Dock, Sound, Display", S.press("up", "settings section 4 Date and Time\n") and S.press("up", "settings section 3 Dock\n") and S.press("up", "settings section 2 Sound\n") and S.press("up", "settings section 1 Display\n"))
     # ---- wallpaper ----
+    # 18.2.0: Left from the first wraps to the last, Poster (poster_wall.h), drawn in code: its far hill bottom left by day or
+    # night (the clock may not be set here), and flat sky, cloud or star colours elsewhere; then Right comes back to Blue.
+    POSTER_SKY = {(0x1F, 0x4C, 0xB0), (0x0E, 0x0E, 0x10), (0xF7, 0xF7, 0xF4), (0xF3, 0xD0, 0x3E)}
+    check("Left from Blue wraps to wallpaper 7, Poster", S.press("left", "settings wall 7 Poster\n"))
+    pp = S.settle(lambda i: px(i, 8, 560) == (0x28, 0x7A, 0x36) and all(px(i, x, y) in POSTER_SKY for x, y in [(30, 300), (770, 300), (100, 90)]))
+    check("Poster is on the desktop: its far hill bottom left, flat sky colours at three places",
+          px(pp, 8, 560) == (0x28, 0x7A, 0x36) and all(px(pp, x, y) in POSTER_SKY for x, y in [(30, 300), (770, 300), (100, 90)]),
+          [px(pp, x, y) for x, y in [(8, 560), (30, 300), (770, 300), (100, 90)]])
+    check("Right wraps back to wallpaper 0, Blue", S.press("right", "settings wall 0 Blue\n"))
     check("Right in Display: wallpaper 1, Terracotta (Grey is first and the default)", S.press("right", "settings wall 1 Terracotta\n"))
     t_ = S.settle(lambda i: all(px(i, x, y) == TERRA for x, y in [(30, 300), (770, 300), (8, 560), (100, 90)]))
     check("Terracotta everywhere the wallpaper shows", all(px(t_, x, y) == TERRA for x, y in [(30, 300), (770, 300), (8, 560), (100, 90)]), [px(t_, x, y) for x, y in [(30, 300), (770, 300), (8, 560), (100, 90)]])

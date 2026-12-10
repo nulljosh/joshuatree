@@ -718,7 +718,11 @@ void menubar_tick(void) {   /* the poll loop calls this; it redraws only when th
     unsigned long u = net_clock_utc();
     if (!u || mb_wifi < 0) return;
     unsigned h, m, mo, dd; clock_local(u, &h, &m, &mo, &dd);
-    if ((int)(h * 60 + m) != clock_minute) menubar_wifi(mb_wifi);
+    if ((int)(h * 60 + m) != clock_minute) {
+        menubar_wifi(mb_wifi);
+        int wall_poster_tick(void);
+        if (wall_poster_tick()) { desktop_wall_changed(); uart_puts("wall: poster turns\n"); }   /* 18.2.0: day to night and back */
+    }
 }
 /* The Pi's boot splash (QUIET_BOOT): from the first frame a solid light grey screen with the crisp tree mark centred and a thin
    grey line under it, one sixth longer as each stage of boot finishes (fb, sd, wifi, clock, bt, desktop). Nothing else is drawn,

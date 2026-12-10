@@ -6,7 +6,7 @@ Where it is going, and what has shipped. Open work only. Finished work is in the
 
 A freestanding kernel for i386 and the Raspberry Pi 4, no libc.
 
-**Latest**: 18.1: two monitors.
+**Latest**: 18.2: Poster wall.
 
 <!-- NOTE: The **Latest** field is public-facing copy synced to the landing page's h1/eyebrow. Must read as a feature announcement ("Introducing X."), never a changelog line. Update alongside version bumps. tools/gen/inject-landing-headline.sh reads this line automatically. -->
 
@@ -205,6 +205,7 @@ Each major below has a gate, the same as 16 to 20. The order inside an era can s
 
 #### 20 Poster redesign and themes
 
+- **Poster wallpaper** [Opus]. 18.2.0: flat shapes only, a red sun by day and a yellow crescent by night (`arch/arm64/poster_wall.h`, in Settings, Wallpaper). Next: the desktop's chrome in the same palette, then a dark mode that follows it.
 - **Window chrome.** A 1px ink border, a hatched title bar, no shadows. Title bar buttons get proper proportions, and dock icon padding gets even spacing [Sonnet].
 - **Typeface.** Proportional fonts beyond DejaVu, loaded from disk and picked in Settings. Reference from Joshua: a tight grotesque sans for body and headlines, one display face for titles, hairline rules, flat colour blocks. Sans only in the UI chrome [Sonnet].
 - **Type QA.** Spacing, baselines and weights across Notes, the document app and the Terminal, every printable character, long lines, selection [Opus].
