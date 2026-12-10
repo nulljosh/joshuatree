@@ -12,28 +12,33 @@
    the Launchpad and Mission Control draw on, panel_ink and panel_hint its text, panel_rule its hairline, panel_chip Mission
    Control's unselected desktop chips and empty thumbnails, panel_grey a name that cannot open (the Trash). well is
    a kernel-drawn window's content well (Clock, Brick, the Calculator), cream in Light as gui_paint.c's frame leaves it;
-   field a white box on it (the Calculator's display and keys), link the blue of an error or a link. Pure: no kernel state, so the check builds
+   field a white box on it (the Calculator's display and keys, Settings' cards), link the blue of an error or a link;
+   side, side_rule and side_sel Settings' sidebar, its edge and its chosen section, card_rule the hairline between a card's
+   rows, track a switch that is off, button a plain button, pick a chosen row on a card (Wi-Fi). Pure: no kernel state, so the check builds
    it on the host. */
 #ifndef THEME_H
 #define THEME_H
 #define THEMES 2
 #define THEME_DEFAULT 0
 struct jt_theme { const char *name; unsigned glass, ink, rule; int min_a; unsigned band, band_ink, band_rule, hint, tray, tray_rule;
-                  unsigned panel, panel_ink, panel_hint, panel_rule, panel_chip, panel_grey, well, field, link; };
+                  unsigned panel, panel_ink, panel_hint, panel_rule, panel_chip, panel_grey, well, field, link,
+                  side, side_rule, side_sel, card_rule, track, button, pick; };
 static const struct jt_theme jt_themes[THEMES] = {
     { "Light", 0x00FFFFFFu, 0x001C1C1Eu, 0x00BDB8B0u, 0,      /* MENUBAR_RULE, the bar's ink since 3.x */
       0x00F5F0EBu, 0x001C1C1Eu, 0x00D9D3CBu, 0x0075726Eu,     /* the window frame as it always was (kernel/gui_paint.c) */
       0x00EFEBE4u, 0x00D6D0C6u,                                /* the dock tray, DOCK_TRAY_COLOR, and its hairlines */
       0x00FAF8F4u, 0x001C1C1Eu, 0x0075726Eu, 0x00DDD8CEu, 0x00E6E1D9u, 0x00A8A39Cu,
-      0x00F5F0EBu, 0x00FFFFFFu, 0x000062CCu },   /* Spotlight's and the Launchpad's card as they were */
+      0x00F5F0EBu, 0x00FFFFFFu, 0x000062CCu,
+      0x00F0EAE1u, 0x00DDD5C8u, 0x00E2D9C9u, 0x00E8E2D8u, 0x00C7C0B4u, 0x00EDE6DCu, 0x00F3E2D8u },   /* Spotlight's and the Launchpad's card as they were */
     { "Dark",  0x001C1C1Eu, 0x00F5F5F7u, 0x00000000u, 176,
       0x002C2C2Eu, 0x00F5F5F7u, 0x001C1C1Eu, 0x00AEAEB2u,
       0x003A3A3Cu, 0x0048484Au,
       0x002C2C2Eu, 0x00F5F5F7u, 0x00AEAEB2u, 0x0048484Au, 0x003A3A3Cu, 0x006C6C70u,
-      0x001C1C1Eu, 0x002C2C2Eu, 0x004DA3FFu },
+      0x001C1C1Eu, 0x002C2C2Eu, 0x004DA3FFu,
+      0x00242426u, 0x0038383Au, 0x003A3A3Cu, 0x0038383Au, 0x005A5A5Eu, 0x003A3A3Cu, 0x003A3A3Cu },
 };
 static inline int theme_clamp(int i) { return ((i % THEMES) + THEMES) % THEMES; }
-/* 19.12.0: the kernel's own screens (keys.c's Spotlight, Launchpad and Mission Control; desk.c's Clock and Brick; pointer.c's Calculator) read the
+/* 19.12.0: the kernel's own screens (keys.c's Spotlight, Launchpad and Mission Control; desk.c's Clock and Brick; pointer.c's Calculator; Settings and its pages) read the
    theme showing, settings.c's ui_theme, through these. Macros only, so the host check still builds this file alone. */
 extern int ui_theme;
 #define PANEL       (jt_themes[theme_clamp(ui_theme)].panel)
@@ -45,6 +50,13 @@ extern int ui_theme;
 #define WELL        (jt_themes[theme_clamp(ui_theme)].well)
 #define FIELD_BOX   (jt_themes[theme_clamp(ui_theme)].field)
 #define LINK        (jt_themes[theme_clamp(ui_theme)].link)
+#define SIDE        (jt_themes[theme_clamp(ui_theme)].side)
+#define SIDE_RULE   (jt_themes[theme_clamp(ui_theme)].side_rule)
+#define SIDE_SEL    (jt_themes[theme_clamp(ui_theme)].side_sel)
+#define CARD_RULE   (jt_themes[theme_clamp(ui_theme)].card_rule)
+#define TRACK       (jt_themes[theme_clamp(ui_theme)].track)
+#define BUTTON      (jt_themes[theme_clamp(ui_theme)].button)
+#define PICK        (jt_themes[theme_clamp(ui_theme)].pick)
 #define COURT       (jt_themes[theme_clamp(ui_theme)].tray)   /* Brick's court: the dock tray's colour */
 static inline unsigned theme_alpha(int t, int a) {   /* the glass's share of 256 this theme mixes in, given Settings' Glass */
     int m = jt_themes[theme_clamp(t)].min_a;

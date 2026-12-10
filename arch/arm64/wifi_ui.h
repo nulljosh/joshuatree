@@ -31,11 +31,11 @@ static void wf_paint(int cx, int cy, int wy, int wh) {
         gui_text("No networks heard. R looks again.", cx, top + 4, SET_HINT);
         gui_text("QEMU and a Pi with no antenna hear none.", cx, top + 24, SET_HINT);
     } else {
-        gui_rounded_rect_on_wallpaper(cx, top, SET_CARD_W, (int)n * SET_ROW_H, 0x00FFFFFF, 10);
+        gui_rounded_rect_on_wallpaper(cx, top, SET_CARD_W, (int)n * SET_ROW_H, FIELD_BOX, 10);
         for (unsigned r = 0; r < n; r++) {
             int ry = top + (int)r * SET_ROW_H, picked = wf_focus && (int)r == wf_sel;
-            if (r) gui_hairline_h(cx + 12, ry, SET_CARD_W - 24, 0x00E8E2D8);
-            if (picked) gui_rounded_rect_on_wallpaper(cx + 4, ry + 3, SET_CARD_W - 8, SET_ROW_H - 6, 0x00F3E2D8, 7);
+            if (r) gui_hairline_h(cx + 12, ry, SET_CARD_W - 24, CARD_RULE);
+            if (picked) gui_rounded_rect_on_wallpaper(cx + 4, ry + 3, SET_CARD_W - 8, SET_ROW_H - 6, PICK, 7);
             gui_text(name[r], cx + 14, ry + 7, picked ? SET_ACCENT : SET_INK);
             const char *sig = rssi[r] >= -60 ? "Strong" : rssi[r] >= -72 ? "Okay" : "Weak";
             gui_text(sig, cx + SET_CARD_W - 14 - gui_text_width(sig), ry + 7, SET_HINT);
@@ -45,7 +45,7 @@ static void wf_paint(int cx, int cy, int wy, int wh) {
     if (wf_pw && n) {
         char l[80]; l[0] = 0; s_cat(l, "Password for "); s_cat(l, name[wf_sel]);
         gui_text(l, cx, fy, SET_INK);
-        gui_rounded_rect_on_wallpaper(cx, fy + 22, SET_CARD_W, 26, 0x00FFFFFF, 7);
+        gui_rounded_rect_on_wallpaper(cx, fy + 22, SET_CARD_W, 26, FIELD_BOX, 7);
         char st[64]; unsigned k = 0; for (; k < wf_pn && k < 40; k++) st[k] = '*'; st[k] = 0;
         gui_text(st, cx + 10, fy + 26, SET_INK);
         window_rect(cx + 11 + gui_text_width(st), fy + 27, 1, 16, SET_ACCENT);
