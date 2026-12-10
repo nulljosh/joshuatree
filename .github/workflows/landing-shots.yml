@@ -26,9 +26,9 @@ permissions:
 
 jobs:
   shots:
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[shots]') || contains(github.event.head_commit.message, '[clips]') || contains(github.event.head_commit.message, '[readme]')
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[shots]') || contains(github.event.head_commit.message, '[clips]') || contains(github.event.head_commit.message, '[readme]') || contains(github.event.head_commit.message, '[shoot]')
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
       - name: Install clang, lld, QEMU, Pillow
@@ -60,6 +60,19 @@ jobs:
       - name: Film clips
         if: contains(github.event.head_commit.message, '[clips]')
         run: python3 tools/feature-clips.py ${{ steps.clips.outputs.names }}
+      # [shoot] SCENES (20.0.1): the film's footage, tools/film/shoot.py, on a runner and never on a Mac, then
+      # commit tools/film/clips from the "landing-shots" artifact and push [film] to cut it.
+      - name: Which scenes
+        id: scenes
+        env:
+          MSG: ${{ github.event.head_commit.message }}
+        run: |   # the subject line only, any case: a [shoot] in a commit body is prose, not a request
+          subj=$(printf '%s\n' "$MSG" | head -1 | tr 'A-Z' 'a-z')
+          case "$subj" in *'[shoot]'*) echo "on=true" >> "$GITHUB_OUTPUT";; esac
+          echo "names=$(printf '%s\n' "$subj" | grep -o '\[shoot\][^[]*' | head -1 | sed 's/^\[shoot\]//' | tr -cd 'a-z ')" >> "$GITHUB_OUTPUT"
+      - name: Film footage
+        if: steps.scenes.outputs.on == 'true'
+        run: python3 tools/film/shoot.py tools/film/clips ${{ steps.scenes.outputs.names }}
       - uses: actions/upload-artifact@v4
         with:
           name: landing-shots
@@ -69,6 +82,7 @@ jobs:
             landing/clips/feature-*
             landing/clips/app-*
             docs/brand/readme-desktop.png
+            tools/film/clips/*.mp4
           retention-days: 7
 
   # [film] (17.0.0): the landing film for a new major, tools/film/build.py, and the book's two PDFs
