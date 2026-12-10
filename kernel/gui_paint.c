@@ -688,15 +688,18 @@ void gui_close_glyph(int cx, int cy, unsigned int on){
 /* The three traffic lights of a frame at x, y (6.6.0, as on a Mac): GUI_TL_GLYPHS coloured with the close X and the
    minimize bar (i386 always, the Pi under the pointer), GUI_TL_PLAIN coloured without them (the Pi's front window),
    GUI_TL_BACK all three grey (a window behind another). The band behind them is cleared first, so a redraw is exact. */
+/* 18.13.0: the frame's title band and rim, its title ink and the hairline under the band. Every port starts on these, the
+   frame as it always was; the Pi's Settings, Display, Theme replaces them (arch/arm64/theme.h, settings.c). */
+unsigned int gui_band = 0x00F5F0EB, gui_band_ink = 0x001C1C1E, gui_band_rule = 0x00D9D3CB;
 void gui_draw_traffic(int x, int y, int st){
     unsigned int red = st == GUI_TL_BACK ? 0x00D9D3CB : 0x00FF5F57, yel = st == GUI_TL_BACK ? 0x00D9D3CB : 0x00FFD64A;
-    window_rect(x + 14, y + 6, 64, 21, 0x00F5F0EB);
-    gui_fill_circle(x + 24, y + 16, 7, red, 0x00F5F0EB);
-    gui_fill_circle(x + 46, y + 16, 7, yel, 0x00F5F0EB);
+    window_rect(x + 14, y + 6, 64, 21, gui_band);
+    gui_fill_circle(x + 24, y + 16, 7, red, gui_band);
+    gui_fill_circle(x + 46, y + 16, 7, yel, gui_band);
 #ifdef __aarch64__
-    gui_fill_circle(x + 68, y + 16, 7, st == GUI_TL_BACK ? 0x00D8D4CE : 0x0028C840, 0x00F5F0EB); /* 13.6.0: the Pi's green dot fills the screen; i386's has nothing to do */
+    gui_fill_circle(x + 68, y + 16, 7, st == GUI_TL_BACK ? 0x00D8D4CE : 0x0028C840, gui_band); /* 13.6.0: the Pi's green dot fills the screen; i386's has nothing to do */
 #else
-    gui_fill_circle(x + 68, y + 16, 7, 0x00D8D4CE, 0x00F5F0EB);
+    gui_fill_circle(x + 68, y + 16, 7, 0x00D8D4CE, gui_band);
 #endif
     if (st != GUI_TL_GLYPHS) return;
     gui_close_glyph(x + 24, y + 16, 0x00FF5F57);
@@ -704,11 +707,11 @@ void gui_draw_traffic(int x, int y, int st){
 }
 /* One app window's frame: rounded body, content well, traffic lights, title. */
 void gui_draw_window_frame_st(int x, int y, int w, int h, const char *name, int st){
-    gui_rounded_rect_on_wallpaper(x, y, w, h, 0x00F5F0EB, 18);
-    window_rect(x + 8, y + 30, w - 16, h - 38, 0x00F5F0EB);
-    gui_hairline_h(x + 8, y + 29, w - 16, 0x00D9D3CB); /* 2.0: one physical pixel rule under the title band */
+    gui_rounded_rect_on_wallpaper(x, y, w, h, gui_band, 18);
+    window_rect(x + 8, y + 30, w - 16, h - 38, 0x00F5F0EB);   /* the content well: the app's own, cream in every theme */
+    gui_hairline_h(x + 8, y + 29, w - 16, gui_band_rule); /* 2.0: one physical pixel rule under the title band */
     gui_draw_traffic(x, y, st);
-    gui_text(name, x + (w - gui_text_width(name)) / 2, y + 8, 0x001C1C1E); /* 2.0: centered, full ink */
+    gui_text(name, x + (w - gui_text_width(name)) / 2, y + 8, gui_band_ink); /* 2.0: centered, full ink */
 }
 void gui_draw_window_frame(int x, int y, int w, int h, const char *name){ gui_draw_window_frame_st(x, y, w, h, name, GUI_TL_GLYPHS); }
 

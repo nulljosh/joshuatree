@@ -74,6 +74,7 @@ void gui_draw_dock_label(int cx_center, int y0, const char *name);
    wallpaper, content well from y + 30, a hairline under the title band,
    the three traffic lights and the centred name. */
 void gui_draw_window_frame(int x, int y, int w, int h, const char *name);
+extern unsigned int gui_band, gui_band_ink, gui_band_rule;   /* 18.13.0: the frame's band, title and hairline (the Pi's Theme sets them) */
 #define GUI_TL_GLYPHS 0
 #define GUI_TL_PLAIN 1
 #define GUI_TL_BACK 2

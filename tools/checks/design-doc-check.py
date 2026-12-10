@@ -266,10 +266,15 @@ def dock_order():
 
 def window_frame(i):
     body = func_body("kernel/gui_paint.c", "void gui_draw_window_frame_st(") + func_body("kernel/gui_paint.c", "void gui_draw_traffic(")   # 6.6.0: the dots have their own painter
-    body_col, radius = re.search(r"gui_rounded_rect_on_wallpaper\(x, y, w, h, (0x[0-9A-Fa-f]+), (\d+)\)", body).groups()
-    rule = re.search(r"gui_hairline_h\(x \+ 8, y \+ 29, w - 16, (0x[0-9A-Fa-f]+)\)", body).group(1)
+    # 18.13.0: the band, its hairline and the title are gui_band, gui_band_rule and gui_band_ink, whose first values (every
+    # port's, and the Pi's Light theme) are the documented ones
+    init = dict(re.findall(r"(gui_band(?:_ink|_rule)?) = (0x[0-9A-Fa-f]+)", text("kernel/gui_paint.c")))
+    col = lambda v: init.get(v, v)
+    body_col, radius = re.search(r"gui_rounded_rect_on_wallpaper\(x, y, w, h, (0x[0-9A-Fa-f]+|gui_band), (\d+)\)", body).groups()
+    rule = re.search(r"gui_hairline_h\(x \+ 8, y \+ 29, w - 16, (0x[0-9A-Fa-f]+|gui_band_rule)\)", body).group(1)
     close = re.search(r"red = st == GUI_TL_BACK \? 0x[0-9A-Fa-f]+ : (0x[0-9A-Fa-f]+)", body).group(1)
-    ink = re.search(r"gui_text\(name, .*?, (0x[0-9A-Fa-f]+)\);", body).group(1)
+    ink = re.search(r"gui_text\(name, .*?, (0x[0-9A-Fa-f]+|gui_band_ink)\);", body).group(1)
+    body_col, rule, ink = col(body_col), col(rule), col(ink)
     return [hexval(body_col), int(radius), hexval(rule), hexval(close), hexval(ink)][i]
 
 

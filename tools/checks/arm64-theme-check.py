@@ -6,7 +6,10 @@ A host harness (clang, ASan, UBSan) builds theme.h on its own:
    Tinted 224), theme_bar_px equals 11.3.0's (wall * (256 - a) >> 8) + a, under the same ink (0x1C1C1E) and rule (0xBDB8B0).
 2. Dark is readable everywhere: at every Glass setting, over white, black, mid grey and the pure primaries and secondaries, its
    ink is at least 4.5 to 1 against the bar (WCAG AA for the bar's 13 px text), using WCAG's relative luminance.
-3. The index wraps both ways (Settings' Left on Light is Dark).
+3. The index wraps both ways.
+4. 18.13.0, the windows: Light's frame is the old one (band 0xF5F0EB, title 0x1C1C1E, hairline 0xD9D3CB, hint 0x75726E);
+   every theme's title is at least 4.5 to 1 on its band, and Dark's grey status text too. gui_paint.c's frame draws the
+   band, hairline and title from gui_band and the rest (only the content well stays cream) and settings.c sets them.
 And desk.c draws every piece of the bar in the theme's ink and rule: no fixed near-black ink and no MENUBAR_RULE left in the bar.
 Mutants that must fail: the lane without its + 1 (Light shifts by one); Dark without its floor of 176 (unreadable over white at Clear).
 Needs only clang. Usage: tools/checks/arm64-theme-check.py   (from anywhere)
@@ -40,6 +43,11 @@ int main(void) {
         if (r < 4.5) { printf("%s: glass %d over %06x: %.2f to 1\n", jt_themes[t].name, glass[g], walls[i], r); return 12; }
     }
     if (theme_clamp(-1) != THEMES - 1 || theme_clamp(THEMES) != 0) return 13;
+    if (jt_themes[0].band != 0x00F5F0EBu || jt_themes[0].band_ink != 0x001C1C1Eu || jt_themes[0].band_rule != 0x00D9D3CBu || jt_themes[0].hint != 0x0075726Eu) return 14;
+    for (int t = 0; t < THEMES; t++) {   /* 18.13.0: every window title readable on its band; Dark's grey status text too */
+        double r = ratio(jt_themes[t].band_ink, jt_themes[t].band), h = ratio(jt_themes[t].hint, jt_themes[t].band);
+        if (r < 4.5 || (t && h < 4.5)) { printf("%s: title %.2f, hint %.2f to 1 on the band\n", jt_themes[t].name, r, h); return 15; }
+    }
     printf("PASS %.2f\n", worst);
     return 0;
 }
@@ -64,11 +72,19 @@ if "theme_bar_px(ui_theme" not in bar: fails.append("menubar_base does not mix t
 if "MENUBAR_RULE" in DESK: fails.append("desk.c still draws MENUBAR_RULE, not the theme's rule")
 if "fb_color(0x001C1C1E)" in DESK: fails.append("desk.c still draws bar text in a fixed 0x001C1C1E, not BAR_INK")
 if "menu_mark_paint(sg(24), mb / 2, sg(20), BAR_INK)" not in DESK: fails.append("the bar's mark is not in the theme's ink")
+PAINT = open(os.path.join(ROOT, "kernel", "gui_paint.c")).read()
+frame = PAINT[PAINT.index("void gui_draw_traffic(int x, int y, int st){"):PAINT.index("void gui_draw_window_frame(int x, int y")]
+if frame.count("0x00F5F0EB") != 1 or "window_rect(x + 8, y + 30, w - 16, h - 38, 0x00F5F0EB)" not in frame:   # 18.13.0: only the content well stays cream
+    fails.append("gui_paint.c's frame still draws the band in a fixed cream, not gui_band")
+for want in ("gui_rounded_rect_on_wallpaper(x, y, w, h, gui_band, 18)", "gui_band_rule)", "gui_band_ink)"):
+    if want not in frame: fails.append("gui_paint.c's frame lacks " + want)
+SET = open(os.path.join(ROOT, "arch", "arm64", "settings.c")).read()
+if "gui_band = jt_themes[ui_theme].band;" not in SET: fails.append("settings.c does not hand the theme's band to the frames")
 for name, a, b, want in [("the lane without its + 1", "(g + 1) * al", "g * al", 11),
-                         ("Dark without its floor", "0x00000000u, 176 }", "0x00000000u, 0 }", 12)]:
+                         ("Dark without its floor", "0x00000000u, 176,", "0x00000000u, 0,", 12)]:
     if a not in THEME: fails.append("the mutant %s no longer applies" % name); continue
     got = run(THEME.replace(a, b, 1))[0]
     if got != want: fails.append("the copy %s gave %r, not %d" % (name, got, want))
 if fails: print("FAIL: " + "; ".join(fails)); sys.exit(1)
-print("PASS: theme.h: Light is the old bar to the bit at every Glass; Dark's ink is at least %s to 1 over any wallpaper at any Glass; "
-      "the index wraps; desk.c's bar reads the theme's glass, ink and rule (two mutants fail)" % out.split()[-1])
+print("PASS: theme.h: Light is the old bar and window frame to the bit at every Glass; Dark's ink is at least %s to 1 over any wallpaper at any Glass; "
+      "every title reads on its band; the index wraps; desk.c's bar and gui_paint.c's frames read the theme (two mutants fail)" % out.split()[-1])

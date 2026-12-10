@@ -725,6 +725,8 @@ void menubar_tick(void) {   /* the poll loop calls this; it redraws only when th
         menubar_wifi(mb_wifi);
         int wall_poster_tick(void);
         if (wall_poster_tick()) { desktop_wall_changed(); uart_puts("wall: poster turns\n"); }   /* 18.2.0: day to night and back */
+        int settings_theme_tick(void);
+        if (settings_theme_tick()) { desktop_wall_changed(); uart_puts("theme: auto turns\n"); }   /* 18.13.0: Auto, Dark at night */
     }
 }
 /* The Pi's boot splash (QUIET_BOOT): from the first frame a solid light grey screen with the crisp tree mark centred and a thin

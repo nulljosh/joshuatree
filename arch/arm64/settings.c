@@ -105,11 +105,31 @@ unsigned ui_accent = 0x000062CCu;
 int settings_accent(void) { return accent_pick; }
 const char *settings_accent_name(int i) { return i >= 0 && i < SET_ACCENTS ? accents[i].name : ""; }
 void settings_set_accent(int i) { accent_pick = ((i % SET_ACCENTS) + SET_ACCENTS) % SET_ACCENTS; ui_accent = accents[accent_pick].rgb; }
-/* 18.12.0, Theme (Display): the desktop's look, arch/arm64/theme.h. Saved as theme=. The menu bar reads ui_theme. */
+/* 18.12.0, Theme (Display): the desktop's look, arch/arm64/theme.h. Saved as theme=. The menu bar reads ui_theme, the theme
+   showing now. 18.13.0: a third choice, Auto, is Dark from 19:00 to 07:00 and Light by day, as Poster turns (wall.c); before
+   the network gives the time it is Light. desk.c asks settings_theme_tick once a minute. */
+#define THEME_PICKS 3
+#define THEME_AUTO 2
+int limits_hour(void);   /* desk.c: the local hour, -1 while it is unknown */
 int ui_theme = THEME_DEFAULT;
-int settings_theme(void) { return ui_theme; }
-const char *settings_theme_name(int i) { return jt_themes[theme_clamp(i)].name; }
-void settings_set_theme(int i) { ui_theme = theme_clamp(i); }
+static int theme_pick = THEME_DEFAULT;
+extern unsigned int gui_band, gui_band_ink, gui_band_rule;   /* kernel/gui_paint.c, 18.13.0: the window frames read these */
+static void theme_apply(int t) {
+    ui_theme = theme_clamp(t);
+    gui_band = jt_themes[ui_theme].band; gui_band_ink = jt_themes[ui_theme].band_ink; gui_band_rule = jt_themes[ui_theme].band_rule;
+}
+static int theme_auto(void) { int h = limits_hour(); return h >= 0 && (h >= 19 || h < 7); }   /* 1, Dark, at night */
+int settings_theme(void) { return theme_pick; }
+const char *settings_theme_name(int i) { i = ((i % THEME_PICKS) + THEME_PICKS) % THEME_PICKS; return i == THEME_AUTO ? "Auto" : jt_themes[i].name; }
+void settings_set_theme(int i) {
+    theme_pick = ((i % THEME_PICKS) + THEME_PICKS) % THEME_PICKS;
+    theme_apply(theme_pick == THEME_AUTO ? theme_auto() : theme_pick);
+}
+int settings_theme_tick(void) {   /* desk.c, once a minute: 1 when Auto has just turned (then repaint) */
+    if (theme_pick != THEME_AUTO || theme_auto() == ui_theme) return 0;
+    theme_apply(theme_auto());
+    return 1;
+}
 int settings_glass(void) { return glass_pick; }
 const char *settings_glass_name(int i) { return i >= 0 && i < SET_GLASSES ? glasses[i].name : ""; }
 void settings_set_glass(int i) { glass_pick = i < 0 ? 0 : i >= SET_GLASSES ? SET_GLASSES - 1 : i; }
@@ -167,7 +187,7 @@ void settings_save(void) {
     for (const char *p = "accent="; *p; p++) buf[n++] = *p;
     buf[n++] = (char)('0' + accent_pick); buf[n++] = '\n';   /* 13.21.0 */
     for (const char *p = "theme="; *p; p++) buf[n++] = *p;
-    buf[n++] = (char)('0' + ui_theme); buf[n++] = '\n';   /* 18.12.0 */
+    buf[n++] = (char)('0' + theme_pick); buf[n++] = '\n';   /* 18.12.0; 18.13.0: 2 is Auto */
     for (const char *p = "look=1\n"; *p; p++) buf[n++] = *p;   /* 15.1.2: this file's wall= is a choice, see pre_look */
     if (!sudo_may_write()) { saved_state = mine ? 2 : -2; return; }     /* 4.10.0: only an admin saves the rest; anyone else's lasts until restart */
     saved_state = sd_ready() && sd_write(SET_FILE, buf, n) == 1 ? 1 : -1;
@@ -208,16 +228,16 @@ void settings_load(void) {
     int accent0 = accent_pick;
     for (int i = 0; i + 8 < got; i++)   /* 13.21.0: accent=N, the same way */
         if ((!i || buf[i - 1] == '\n') && key_is(buf + i, 7, "accent=") && buf[i + 7] >= '0' && buf[i + 7] < '0' + SET_ACCENTS) settings_set_accent(buf[i + 7] - '0');
-    int theme0 = ui_theme;
+    int theme0 = ui_theme, pick0 = theme_pick;
     for (int i = 0; i + 7 < got; i++)   /* 18.12.0: theme=N, the same way */
-        if ((!i || buf[i - 1] == '\n') && key_is(buf + i, 6, "theme=") && buf[i + 6] >= '0' && buf[i + 6] < '0' + THEMES) settings_set_theme(buf[i + 6] - '0');
+        if ((!i || buf[i - 1] == '\n') && key_is(buf + i, 6, "theme=") && buf[i + 6] >= '0' && buf[i + 6] < '0' + THEME_PICKS) settings_set_theme(buf[i + 6] - '0');
     audio_set_volume(vol);
     settings_set_dock(dock);
     settings_set_mag(mag);
     card_wall = wall;
     int was = glass_pick; settings_set_glass(glass);
     if (wall != wall_pick) { settings_set_wall(wall); desktop_wall_changed(); }
-    else if (glass_pick != was || accent_pick != accent0 || ui_theme != theme0) desktop_wall_changed();   /* 11.3.0: the bar's glass is part of the desktop's paint; 13.23.1: so is the accent, one loaded from the card repaints a desktop already drawn */
+    else if (glass_pick != was || accent_pick != accent0 || ui_theme != theme0 || theme_pick != pick0) desktop_wall_changed();   /* 11.3.0: the bar's glass is part of the desktop's paint; 13.23.1: so is the accent, one loaded from the card repaints a desktop already drawn */
     saved_state = 1;
     kputs("settings loaded volume "); kdec((unsigned)audio_volume()); kputs(" wall "); kdec((unsigned)wall_pick); kputs(" dock "); kdec((unsigned)dock_scale_pct); kputs(" mag "); kdec((unsigned)dock_mag); kputs(" glass "); kdec((unsigned)glass_pick); kputs("\n");
 }
