@@ -103,7 +103,7 @@ try:
     def key(*qcodes):
         cmd("send-key", keys=[{"type": "qcode", "data": k} for k in qcodes]); time.sleep(0.25)
     def sel(want_n, want_name, label):
-        if not wait_for(lambda u: re.findall(r"launchpad: (\d+) (\w+)\n", u)[-1:] == [(str(want_n), want_name)], 30):
+        if not wait_for(lambda u: re.findall(r"launchpad: (\d+) ([\w ]+)\n", u)[-1:] == [(str(want_n), want_name)], 30):
             fails.append(f"{label}: expected selection {want_n} {want_name}, got {re.findall(r'launchpad: (.*)', uart())[-1:]}"); return False
         return True
 
@@ -130,7 +130,7 @@ try:
             for k in range(N):   # walk the selection over every cell: Right along each row, Down and back to the left edge at its end
                 if k and k % COLS == 0: step_key(*(["left"] * (COLS - 1)), "down")
                 elif k: step_key("right")
-                got = re.findall(r"launchpad: (\d+) (\w+)\n", uart())[-1:]
+                got = re.findall(r"launchpad: (\d+) ([\w ]+)\n", uart())[-1:]
                 names.append(got[0] if got else None)
             nm = [g[1] for g in names if g]
             if [g[0] for g in names if g] != [str(i) for i in LP_SLOTS] or len(set(nm)) != N: fails.append(f"the arrow walk did not visit {N} distinct cells in order: {names}")
@@ -173,7 +173,7 @@ try:
                 key("left"); key("up"); k0 = re.findall(r"launchpad: (\d+) ", uart())[-1:]
                 for _ in range(8): key("down")
                 for _ in range(COLS): key("right")
-                k1 = re.findall(r"launchpad: (\d+) (\w+)\n", uart())[-1:]
+                k1 = re.findall(r"launchpad: (\d+) ([\w ]+)\n", uart())[-1:]
                 if k0 != ["1"] or k1 != [(str(LP_SLOTS[-1]), "Vancouver Vice")]: fails.append(f"selection did not stop at the edges: {k0} {k1}")
                 else: print("  ok: the selection stops at the first and last cell")
                 if not click(30, 100, "launchpad close"): pass

@@ -18,6 +18,7 @@
 #include "window.h"
 #include "png.h"
 #include "kheap.h"
+#define ICON_ART_DOCK_ONLY   /* 19.13.0: leave out the Pi-only art (Photos, Vancouver Vice): the image must end under 4 MiB */
 #include "icon_art.h"
 #include "boot_mark.h"
 _Static_assert(ICON_ART_SIZE == GUI_ICON_ART_SIZE, "the dock art is the size gui_icon_art_scale reads");

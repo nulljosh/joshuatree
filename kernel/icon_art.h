@@ -70376,6 +70376,7 @@ static const unsigned char icon_art_settings[35480] = {
 };
 #define ICON_ART_SETTINGS_LEN 35480
 
+#ifndef ICON_ART_DOCK_ONLY
 static const unsigned char icon_art_photos[26745] = {
     137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82,
     0,0,0,148,0,0,0,148,8,6,0,0,0,117,60,0,
@@ -72051,7 +72052,12 @@ static const unsigned char icon_art_photos[26745] = {
     0,73,69,78,68,174,66,96,130,
 };
 #define ICON_ART_PHOTOS_LEN 26745
+#else
+#define icon_art_photos ((const unsigned char *)0)
+#define ICON_ART_PHOTOS_LEN 0
+#endif
 
+#ifndef ICON_ART_DOCK_ONLY
 static const unsigned char icon_art_vice[13061] = {
     137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82,
     0,0,0,148,0,0,0,148,8,6,0,0,0,117,60,0,
@@ -72872,6 +72878,10 @@ static const unsigned char icon_art_vice[13061] = {
     68,174,66,96,130,
 };
 #define ICON_ART_VICE_LEN 13061
+#else
+#define icon_art_vice ((const unsigned char *)0)
+#define ICON_ART_VICE_LEN 0
+#endif
 
 static const unsigned char icon_art_trash_full[29037] = {
     137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82,
