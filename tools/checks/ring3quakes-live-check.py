@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """18.6.0: Epiphany's Situation tab lists the past day's earthquakes near the machine, from the Worker's real reply.
 18.7.0: and the weather warnings in effect there, from the Worker's /api/wxalerts.
+18.11.1: and a price alert that fires shows in red in Epiphany's own command bar (the i386 kernel has no menu bar notices).
 
 Headless only (-display none). CI never touches the live site: the reply comes from a loopback stub, the way
 tools/checks/ring3bookrank-live-check.py serves Bookrank. The stub's good reply is not hand-written: it is what
@@ -16,6 +17,8 @@ Each scenario boots a fresh guest with `open=epip` and a rtl8139 NIC and reads t
   hostile   twelve rows, 100-character places and control bytes: expect five, no fault. Eight warning rows, two
             with a rank out of range: expect three.
   have0     "have 0" with a decoy row after it, for both: expect no quakes or warnings line and the offline notes.
+  alert     live quotes, AAPL at $262.30: "/" "aapl above 250" Enter fires at once. Expect "epiphany: alert AAPL: above
+            $250.00, now $262.30" and red in the command bar that was not there before.
 
 Discriminating: read the rows before checking "have 1", drop the five-row or three-warning cap, keep a rank out of
 range, or skip either list on the Situation tab, and a scenario here fails.
@@ -67,16 +70,19 @@ assert WX_GOOD == "have 1\nnear Vancouver\nsrc ec\nw 2 Wind warning: Howe Sound\
 WX_HOSTILE = ("have 1\nnear Van\x01couver\nsrc ec\nw 9 out of range\nw 0 out of range\n"
               + "".join(f"w 3 W\x02arning\xff {i} " + "x" * 90 + "\n" for i in range(6))).encode("latin-1")
 WX = {"live": WX_GOOD.encode(), "hostile": WX_HOSTILE, "have0": b"have 0\nnear Vancouver\nsrc ec\nw 3 a decoy row after have 0\n"}
+# 18.11.1: the alert scenario has no lists and live quotes (user/epiphany.c fetch_quotes: "SYM CENTS PREVCENTS")
+SCENARIOS["alert"] = b"have 0\n"; WX["alert"] = b"have 0\n"
+QUOTES = {"alert": b"AAPL 26230 25000\n"}
 HOSTILE = ("have 1\nnear Van\x01couver\n" + "".join(f"q 3{i % 10} {100 + i} {i} " + "P\x02lace\xff " + "x" * 90 + "\n" for i in range(12))).encode("latin-1")
 SCENARIOS = {"live": GOOD.encode(), "hostile": HOSTILE, "have0": b"have 0\nnear Vancouver\nq 40 10 5 a decoy row after have 0\n"}
 
-current = {"body": b"", "wx": b"", "paths": []}
+current = {"body": b"", "wx": b"", "quotes": b"", "paths": []}
 class Stub(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def do_GET(self):
         current["paths"].append(self.path)
-        ok = self.path in ("/api/quakes", "/api/wxalerts")
-        body = (current["body"] if self.path == "/api/quakes" else current["wx"]) if ok else b""
+        ok = self.path in ("/api/quakes", "/api/wxalerts") or (self.path == "/api/quotes" and current["quotes"])
+        body = {"/api/quakes": current["body"], "/api/wxalerts": current["wx"], "/api/quotes": current["quotes"]}.get(self.path, b"") if ok else b""
         self.send_response(200 if ok else 404); self.send_header("Content-Type", "text/plain")
         self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
 srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Stub); srv.daemon_threads = True
@@ -92,7 +98,7 @@ def run(name):
     for f in (log, dump):
         try: os.remove(f)
         except FileNotFoundError: pass
-    current["body"] = SCENARIOS[name]; current["wx"] = WX[name]; current["paths"].clear()
+    current["body"] = SCENARIOS[name]; current["wx"] = WX[name]; current["quotes"] = QUOTES.get(name, b""); current["paths"].clear()
     port = free_port()
     q = subprocess.Popen(["qemu-system-i386", "-kernel", "kernel.elf", "-display", "none", "-vga", "std", "-no-reboot",
                           "-qmp", f"tcp:127.0.0.1:{port},server,nowait", "-serial", "file:" + log,
@@ -153,6 +159,15 @@ def run(name):
         key("4"); time.sleep(2.0)
         reds[name], oranges[name] = counts()
         print(f"{name}: red pixels on the Situation tab {reds[name]}, orange {oranges[name]}")
+        if name == "alert":   # 18.11.1: set an alert that is already true; it fires at once and shows in the command bar
+            if not re.search(r"epiphany: fetch [1-9]", serial()): bad("the stub's quotes were not read as live")
+            for k in ["slash", "a", "a", "p", "l", "spc", "a", "b", "o", "v", "e", "spc", "2", "5", "0", "ret"]: key(k); time.sleep(0.08)
+            if not wait("epiphany: alert AAPL: above $250.00, now $262.30", 10):
+                bad('a true alert did not fire ("epiphany: alert AAPL: above $250.00, now $262.30")')
+            time.sleep(1.0)
+            after, _ = counts()
+            print(f"alert: red pixels after it fired {after} (before {reds[name]})")
+            if after < reds[name] + 40: bad(f"the fired alert was not drawn in red in the command bar ({after} red pixels against {reds[name]})")
         s = serial()
         if "exception: ring-0" in s or "panic in" in s or "ring3app: BUG" in s or "exception: ring-3" in s: bad("a fault in the kernel or in the program")
         exits = s.count("EPIPHANY.BIN exited 0")
@@ -176,4 +191,4 @@ if fails:
     print("FAIL:")
     for x in fails: print("  - " + x)
     sys.exit(1)
-print("PASS: Epiphany's Situation tab lists the Worker's earthquakes (the M5.1 in red) and weather warnings (an orange mark) near the machine, keeps five and three of a hostile reply, and reads have 0 as no list")
+print("PASS: Epiphany's Situation tab lists the Worker's earthquakes (the M5.1 in red) and weather warnings (an orange mark) near the machine, keeps five and three of a hostile reply, reads have 0 as no list, and a fired alert shows in red in the window")

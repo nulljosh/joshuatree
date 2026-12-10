@@ -34,9 +34,12 @@
  * "AAPL ABOVE 250", "AAPL BELOW 220" or "NVDA MOVE 5" in the command bar sets
  * one (the same ticker and kind again replaces it), "AAPL OFF" clears a
  * ticker's. After every live fetch, once a minute, each alert whose price is
- * crossed or whose day's move is that big fires once: a menu bar notice on
- * the Pi and "epiphany: alert AAPL: above $250.00, now $262.30" on serial.
- * Sample prices never fire one. Eight at most, while the app is open.
+ * crossed or whose day's move is that big fires once: jt_notify, and
+ * "epiphany: alert AAPL: above $250.00, now $262.30" on serial. Sample prices
+ * never fire one. Eight at most, while the app is open. 18.11.1: Epiphany is
+ * in the PC build only, whose kernel has no menu bar notices, so a fired
+ * alert also shows in red in the command bar, "Alert hit, AAPL: above
+ * $600.00, now $612.30", until / opens the bar again.
  *
  * 18.6.0: the real app's Situation map, as a list. Its earthquakes layer
  * (server/api/earthquakes.js) through worker.js's /api/quakes: the past day's
@@ -123,7 +126,8 @@ static int ap_tc[AP_PTS] JT_DATA, ap_tm[AP_PTS] JT_DATA;   /* a fetch parses int
 #define V_NONE 0
 #define V_GP   1
 #define V_DES  2
-static char cmd_buf[CMD_MAX + 1] JT_DATA, cmd_err[40] JT_DATA, cmd_note[48] JT_DATA;   /* cmd_note: 18.4.0, the alert just set */
+static char cmd_buf[CMD_MAX + 1] JT_DATA, cmd_err[40] JT_DATA, cmd_note[64] JT_DATA;   /* cmd_note: 18.4.0, the alert just set (64: cat stops at 62) */
+static char fired[64] JT_DATA;   /* 18.11.1: the last alert that fired, in red in the command bar until / */
 static struct ea_alert alerts[EA_MAX] JT_DATA;
 static int nalerts JT_DATA;
 #define QK_MAX 5   /* 18.6.0: /api/quakes sends five at most */
@@ -382,7 +386,8 @@ static void alerts_fire(void) {
         char s[40], l[64]; ea_summary(&alerts[i], s);
         int p = cat(l, 0, pool[alerts[i].pool].sym); p = cat(l, p, ": "); p = cat(l, p, s); p = cat(l, p, ", now $");
         if (p < 50) p += ea_fmt(pool[alerts[i].pool].price, l + p);
-        jt_notify(l);   /* the Pi's menu bar; the i386 kernel has no notices, the serial line below is its record */
+        jt_notify(l);   /* a menu bar notice where the kernel has them; the i386 one has none */
+        cat(fired, cat(fired, 0, "Alert hit, "), l);   /* 18.11.1: so it shows in the window itself */
         emit("epiphany: alert ", l, 0);
     }
 }
@@ -630,6 +635,7 @@ static void draw(void) {
     rect(20, bar_y, WW - 40, 1, RULE);
     if (cmd_err[0]) text(cmd_err, 20, bar_y + 8, RED);
     else if (cmd_focus) { char s[CMD_MAX + 4]; int p = cat(s, 0, "/ "); p = cat(s, p, cmd_buf); cat(s, p, "_"); text(s, 20, bar_y + 8, ACCENT); }
+    else if (fired[0]) text_fit(fired, 20, bar_y + 8, WW - 40, RED);   /* 18.11.1: an alert that fired outranks the note */
     else if (cmd_note[0]) text_fit(cmd_note, 20, bar_y + 8, WW - 40, ACCENT);
     else text_fit(nalerts ? "/ command   AAPL GP   AAPL DES   AAPL ABOVE 250   AAPL OFF" : "/ command   AAPL GP   AAPL DES   AAPL ABOVE 250   NVDA MOVE 5",
                   20, bar_y + 8, WW - 40, MUTED);
@@ -656,7 +662,7 @@ static int handle(const struct jt_event *ev) {
         else if (k >= 32 && k < 127 && cmd_len < CMD_MAX) cmd_buf[cmd_len++] = (char)k;
         return 1;
     }
-    if (k == '/') { cmd_focus = 1; cmd_len = 0; cmd_buf[0] = 0; cmd_err[0] = 0; cmd_note[0] = 0; return 1; }
+    if (k == '/') { cmd_focus = 1; cmd_len = 0; cmd_buf[0] = 0; cmd_err[0] = 0; cmd_note[0] = 0; fired[0] = 0; return 1; }
     int lim = tab == 0 ? count(adding ? 0 : 1) : HOLD_N;
     if (k == JT_KEY_ESC) {
         if (cmd_view) { cmd_view = 0; cmd_err[0] = 0; return 1; }
