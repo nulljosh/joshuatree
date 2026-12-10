@@ -22,6 +22,14 @@
  * says "keyrate: mode quote". Not ported: the other modes, lessons and
  * accounts. tools/apps-upstream.json tracks it.
  *
+ * 18.3.0: drill (the real app's dd63a27a, user/keyrate_drill.h): Tab again
+ * gives 25 words drawn from the ones that hold the letters you miss most for
+ * how often you type them, and the run ends when they are typed. Misses and
+ * letters seen carry across runs while the app is open, the older fading by a
+ * tenth a run; before any miss it is 25 plain words. "keyrate: mode drill,
+ * weak keys q e x" (or ", no misses yet"). keyrate-drill-check.py holds the
+ * pool to score.js word for word.
+ *
  * The backquote key (`) is the deliberate crash: it writes through a null
  * pointer, which is a page fault at ring 3. The kernel reaps this task,
  * drops its window and goes back to the desktop. tools/checks/
@@ -37,6 +45,7 @@
 #include "libjt/hires.h"
 #include "keyrate_score.h"
 #include "keyrate_words.h"
+#include "keyrate_drill.h"
 
 #define BG    0x00FAF8F6
 #define INK   0x001C1C1E
@@ -55,12 +64,16 @@ static char target[256] JT_DATA;
 static unsigned char st[256] JT_DATA;      /* per target letter: 0 not yet, 1 right, 2 wrong or skipped */
 static char typed[TYPED_MAX] JT_DATA;      /* the word being typed now */
 static int tlen JT_DATA, ws JT_DATA, tn JT_DATA, phase JT_DATA;   /* phase: 0 waiting, 1 running, 2 result */
-static int quote JT_DATA;   /* 16.6.0: 1 types one of the real app's quotes instead of timed words */
+static int mode JT_DATA;   /* 0 timed words; 1 one of the real app's quotes (16.6.0); 2 a drill (18.3.0). 1 and 2 end when typed */
 static unsigned rng JT_DATA, start JT_DATA;
 static struct kr_tally tally JT_DATA;
 static unsigned misses[27] JT_DATA;
 static struct kr_stats res JT_DATA;
 static int top[5] JT_DATA, ntop JT_DATA;
+static unsigned miss10[27] JT_DATA, seen10[27] JT_DATA, run_seen[27] JT_DATA;   /* 18.3.0: across runs, in tenths; this run's letters */
+static int weak[KR_WEAK_MAX] JT_DATA, nweak JT_DATA, npool JT_DATA;
+static unsigned short pool[KR_WORD_N] JT_DATA;
+static unsigned char share_n[KR_WORD_N] JT_DATA, share_d[KR_WORD_N] JT_DATA;
 
 static void rect(int x, int y, int w, int h, unsigned c) { jt_fill(&win, x, y, w, h, c); }   /* hires.h: logical pixels, sharp at scale 2 */
 static void text(const char *s, int x, int y, unsigned fg) { jt_text_draw(&win, JT_FACE_BODY, x, y, fg, s); }
@@ -99,7 +112,17 @@ static unsigned ticks(void) { struct jt_tasks t; jt_tasks(&t, 0); return t.ticks
 static int word_len(void) { int n = 0; while (ws + n < tlen && target[ws + n] != ' ') n++; return n; }
 
 static void new_words(void) {
-    if (quote) {   /* one quote, whole: every one is under 256 characters */
+    if (mode == 2) {   /* 25 words from the drill pool, built afresh from what the runs so far missed */
+        nweak = kr_weak(miss10, seen10, weak);
+        npool = kr_drill_pool(KR_WORDS, KR_WORD_N, weak, nweak, pool, share_n, share_d, KR_DRILL_MIN);
+        tlen = 0;
+        for (int i = 0; i < KR_DRILL_WORDS && tlen < (int)sizeof target - 24; i++) {
+            if (i) target[tlen++] = ' ';
+            rng = rng * 1103515245u + 12345u;
+            for (const char *w = KR_WORDS[pool[((rng >> 16) & 0x7fff) % (unsigned)npool]]; *w; w++) target[tlen++] = *w;
+        }
+        target[tlen] = 0;
+    } else if (mode == 1) {   /* one quote, whole: every one is under 256 characters */
         rng = rng * 1103515245u + 12345u;
         const char *q = KR_QUOTES[((rng >> 16) & 0x7fff) % KR_QUOTE_N];
         tlen = 0; while (q[tlen] && tlen < (int)sizeof target - 1) { target[tlen] = q[tlen]; tlen++; }
@@ -111,7 +134,7 @@ static void new_run(void) {
     new_words();
     tn = 0; phase = 0; ntop = 0;
     tally.correct = tally.wrong = tally.words = 0;
-    memset(misses, 0, sizeof misses);
+    memset(misses, 0, sizeof misses); memset(run_seen, 0, sizeof run_seen);
 }
 static void miss(char want) { int s = want ? kr_slot(want) : -1; if (s >= 0) misses[s]++; }
 
@@ -121,11 +144,13 @@ static void score(unsigned el, struct kr_stats *o) {
     if (tn) kr_word(&f, typed, tn, target + ws, word_len(), 0);
     kr_stats(&f, el * 10u, o);
 }
-static unsigned run_ticks(void) { return quote ? QUOTE_TICKS : RUN_TICKS; }
+static unsigned run_ticks(void) { return mode ? QUOTE_TICKS : RUN_TICKS; }
 static void finish(unsigned el) {
     if (el > run_ticks()) el = run_ticks();
     score(el, &res);
     ntop = kr_top(misses, top);
+    if (tn) kr_seen(target + ws, word_len(), run_seen);   /* the word being typed counts as seen */
+    kr_merge(miss10, misses); kr_merge(seen10, run_seen);   /* 18.3.0: what the next drill is drawn from */
     phase = 2;
     char l[64]; int p = cat(l, 0, "keyrate: result wpm ");
     p = catn(l, p, res.wpm); p = cat(l, p, " raw "); p = catn(l, p, res.raw); p = cat(l, p, " acc "); p = catn(l, p, res.accuracy);
@@ -142,11 +167,12 @@ static void key(int k) {
     if (k == ' ') {
         if (!tn) return;                           /* a space at a word's start does nothing */
         miss(kr_missed(typed, tn, target + ws, twn, tn));
+        kr_seen(target + ws, twn, run_seen);
         for (int c = tn; c < twn; c++) st[ws + c] = 2;   /* skipped letters */
         kr_word(&tally, typed, tn, target + ws, twn, 1);
         tn = 0;
         ws += twn + 1;
-        if (ws >= tlen && !quote) new_words();
+        if (ws >= tlen && !mode) new_words();
         return;
     }
     if (k < 33 || k > 126 || tn >= TYPED_MAX) return;
@@ -176,11 +202,16 @@ static void draw_run(int W, int H) {
     char b[96];
     if (phase == 1) {
         unsigned el = ticks() - start;
-        int p = quote ? catn(b, 0, el / 100) : catn(b, 0, el >= RUN_TICKS ? 0 : (RUN_TICKS - el + 99) / 100);
-        p = cat(b, p, quote ? " s" : " s left");
+        int p = mode ? catn(b, 0, el / 100) : catn(b, 0, el >= RUN_TICKS ? 0 : (RUN_TICKS - el + 99) / 100);
+        p = cat(b, p, mode ? " s" : " s left");
         if (el >= 100) { struct kr_stats o; score(el, &o); p = cat(b, p, "   "); p = catn(b, p, o.wpm); cat(b, p, " wpm"); }
         text(b, 20, H - 30, DONE);
-    } else text(quote ? "type to begin: a quote   tab: words   esc closes" : "type to begin: 30 seconds   tab: a quote   esc closes", 20, H - 30, HINT);
+    } else if (mode == 2) {
+        int p = cat(b, 0, nweak ? "type to begin: drill for" : "type to begin: drill, no misses yet");
+        for (int i = 0; i < nweak; i++) { char k[3] = { ' ', kr_key(weak[i]), 0 }; p = cat(b, p, k); }
+        cat(b, p, "   tab: words   esc closes");
+        text(b, 20, H - 30, HINT);
+    } else text(mode ? "type to begin: a quote   tab: drill   esc closes" : "type to begin: 30 seconds   tab: a quote   esc closes", 20, H - 30, HINT);
 }
 
 static void draw_result(int W, int H) {
@@ -274,9 +305,15 @@ void _start(int argc, char **argv) {
             continue;
         }
         if (ev.a > 255) continue;
-        if (phase == 0 && ev.a == '\t') {   /* words or a quote, chosen before the first key */
-            quote = !quote; new_words(); dirty = 1;
-            jt_write(1, quote ? "keyrate: mode quote\n" : "keyrate: mode words\n", quote ? 20 : 20);
+        if (phase == 0 && ev.a == '\t') {   /* words, a quote or a drill, chosen before the first key */
+            mode = (mode + 1) % 3; new_words(); dirty = 1;
+            char l[64]; int p = cat(l, 0, mode == 2 ? "keyrate: mode drill" : mode ? "keyrate: mode quote" : "keyrate: mode words");
+            if (mode == 2) {
+                p = cat(l, p, nweak ? ", weak keys" : ", no misses yet");
+                for (int i = 0; i < nweak; i++) { char k[3] = { ' ', kr_key(weak[i]), 0 }; p = cat(l, p, k); }
+            }
+            l[p++] = '\n';
+            jt_write(1, l, (unsigned)p);
             continue;
         }
         if (phase == 0) {
@@ -284,7 +321,7 @@ void _start(int argc, char **argv) {
             phase = 1; start = ticks(); shown = 0;
         }
         key(ev.a);
-        if (quote && (ws >= tlen || (ws + word_len() >= tlen && tn >= word_len()))) finish(ticks() - start);   /* the quote is typed */
+        if (mode && (ws >= tlen || (ws + word_len() >= tlen && tn >= word_len()))) finish(ticks() - start);   /* the quote or drill is typed */
         dirty = 1;
     }
     jt_write(1, "keyrate: closed\n", 16);

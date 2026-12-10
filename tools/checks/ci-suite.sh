@@ -162,6 +162,7 @@ once|1|Ring-3 reference program against the v1 syscall ABI|./tools/checks/userte
 once|1|Ring-3 program writing a real file against the v2 syscall ABI|./tools/checks/notetest-check.sh
 once|1|Keyrate runs as a ring-3 process with its own window, a 30-second run ends in its result (16.4.0); crashing it leaves the desktop alive (v3 syscall ABI)|python3 ./tools/checks/ring3app-check.py
 once |1|Keyrate scores exactly as the real app: all of nulljosh/keyrate's tests/vectors.json, and its worst-keys order (16.4.0) (static)|python3 ./tools/checks/keyrate-score-check.py
+once |1|Keyrate's drill as the real app: its tests/drill.test.mjs cases and score.js's pool word for word (18.3.0) (static)|python3 ./tools/checks/keyrate-drill-check.py
 once |1|Poster, the flat wallpaper (18.2.0): only its seven colours, the sun, clouds, crescent and stars where the design puts them, day and night sharing the hills, the same picture at any size (static)|python3 ./tools/checks/poster-wall-check.py
 once |1|A second HDMI monitor mirrors the first (18.1.0): display2.c on a fake firmware allocates display 1 at the first screen's size and order, selects display 0 again, copies at both pitches and clips; one monitor or an old firmware is left alone (static)|python3 ./tools/checks/arm64-display2-check.py
 once |1|Keyrate's words and quotes are the real app's, whole: 1000 lower-case words each once, quotes that fit (16.6.0) (static)|python3 ./tools/checks/keyrate-words-check.py

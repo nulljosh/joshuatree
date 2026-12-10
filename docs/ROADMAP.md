@@ -6,7 +6,7 @@ Where it is going, and what has shipped. Open work only. Finished work is in the
 
 A freestanding kernel for i386 and the Raspberry Pi 4, no libc.
 
-**Latest**: 18.2: Poster wall.
+**Latest**: 18.3: Keyrate drill.
 
 <!-- NOTE: The **Latest** field is public-facing copy synced to the landing page's h1/eyebrow. Must read as a feature announcement ("Introducing X."), never a changelog line. Update alongside version bumps. tools/gen/inject-landing-headline.sh reads this line automatically. -->
 
@@ -28,7 +28,7 @@ Rules:
 4. **A 64-bit libjt** [Opus], so the ring-3 apps run on the PC (slice 4b).
 5. **Benchmarks in CI** [Sonnet]. Record `tools/bench.sh` and `perf` each release, fail a PR that slows one by more than 10%.
 6. **Tracker hygiene** [Haiku]. Labels by area and size, and a pinned good-first-issue list (Asterinas and Managarm do this; their trackers stay readable at thousands of issues).
-7. **Our apps, kept current** [Opus]. Copies of Joshua's apps went stale (Epiphany sat 447 commits behind). 16.2.1: `tools/apps-upstream.json` and `tools/app-drift.py` name the stalest copy. 16.3.0: Epiphany's Simulator became Autopilot, the real app's SSO-or-BIL rule from `/api/trend`. 16.4.0: Keyrate scores by the real app's own vectors and shows the five worst keys. 16.5.0: Toroid's six named patterns and speed, caught up. 16.6.0: Keyrate's real words and quotes. Next: Epiphany's alerts. Checks: `app-drift-check.py`, `worker-trend-check.mjs`, `keyrate-score-check.py`, `keyrate-words-check.py`, `toroid-life-check.py`.
+7. **Our apps, kept current** [Opus]. Copies of Joshua's apps went stale (Epiphany sat 447 commits behind). 16.2.1: `tools/apps-upstream.json` and `tools/app-drift.py` name the stalest copy. 16.3.0: Epiphany's Simulator became Autopilot, the real app's SSO-or-BIL rule from `/api/trend`. 16.4.0: Keyrate scores by the real app's own vectors and shows the five worst keys. 16.5.0: Toroid's six named patterns and speed, caught up. 16.6.0: Keyrate's real words and quotes. 18.3.0: Keyrate's drill, 25 words for the keys you miss. Next: Epiphany's alerts. Checks: `app-drift-check.py`, `worker-trend-check.mjs`, `keyrate-score-check.py`, `keyrate-drill-check.py`, `keyrate-words-check.py`, `toroid-life-check.py`.
 
 ### Version plan
 

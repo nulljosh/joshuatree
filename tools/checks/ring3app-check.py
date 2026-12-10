@@ -145,6 +145,10 @@ try:
         keys("r"); time.sleep(0.4); keys("tab")
         if not wait_serial("keyrate: mode quote", 5):
             fails.append('Tab before the first key did not switch to a quote ("keyrate: mode quote")')
+        # 18.3.0: Tab again is the drill, 25 words for the keys the first run missed (or plain ones if it missed none)
+        keys("tab")
+        if not wait_serial("keyrate: mode drill", 5):
+            fails.append('Tab after the quote did not switch to the drill ("keyrate: mode drill")')
 
     # 3. the deliberate crash, and the supervisor's answer to it
     keys("grave_accent"); time.sleep(0.2)
