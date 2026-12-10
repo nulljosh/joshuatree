@@ -22,12 +22,19 @@
 int jpeg_decode(const unsigned char *data, unsigned int len, unsigned char **out, unsigned int *w, unsigned int *h, unsigned int *channels);
 int png_decode(const unsigned char *data, unsigned int len, unsigned char **out, unsigned int *w, unsigned int *h, unsigned int *channels);
 
-#define BG     0x00FAF8F6
-#define INK    0x001C1C1E
-#define DIM    0x0075726E
+/* 19.5.0: the grid's colours are pairs, Dark's first; draw() asks the theme (jt_dark, JT_SYS_THEME) and so does the idle
+   loop. Light is the old grid to the bit. The viewer's stage was dark already and stays as it is in both. */
+#if defined(__i386__)
+#define dark 0
+#else
+static int dark JT_DATA;
+#endif
+#define BG     (dark ? 0x001C1C1Eu : 0x00FAF8F6u)
+#define INK    (dark ? 0x00F5F5F7u : 0x001C1C1Eu)
+#define DIM    (dark ? 0x00AEAEB2u : 0x0075726Eu)
 #define ACCENT jt_accent()   /* 13.21.0: the accent Settings picked */
 #define STAGE  0x00111111
-#define PALE   0x00ECE6DE
+#define PALE   (dark ? 0x002C2C2Eu : 0x00ECE6DEu)
 
 #define DIR        "PHOTOS"
 #define EDITS      "PHOTOEDT.TXT"
@@ -206,6 +213,9 @@ static void cell(int i, int *x, int *y, int *w, int *h) {
 }
 static void draw(void) {
     int W = (int)win.width, H = (int)win.height;
+#if !defined(__i386__)
+    dark = jt_dark();
+#endif
     if (viewing) {
         rect(0, 0, W, H, STAGE);
         const struct photo *p = &ph[sel];
@@ -276,7 +286,12 @@ void _start(int argc, char **argv) {
         struct jt_event ev;
         int r = jt_window_poll(&ev, flags);
         if (r == 1 && jt_window_resized(&ev, &win)) { draw(); flags = JT_POLL_PRESENT; continue; }
-        if (r == -11) { jt_sched_yield(); flags = 0; continue; }
+        if (r == -11) {
+#if !defined(__i386__)
+            if (jt_dark() != dark) { draw(); jt_write(1, dark ? "photos: theme dark\n" : "photos: theme light\n", dark ? 19 : 20); flags = JT_POLL_PRESENT; continue; }   /* Auto turned the theme */
+#endif
+            jt_sched_yield(); flags = 0; continue;
+        }
         if (r != 1) break;
         if (ev.kind == JT_EV_KEY) on_key(ev.a);
         else if (ev.kind == JT_EV_CLICK) on_click(ev.a, ev.b);
