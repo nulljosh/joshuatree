@@ -30,7 +30,7 @@ enum { SK_INFO, SK_STEP, SK_TOGGLE };
 _Static_assert(S_SETTINGS - S_SEC0 == SET_SECTIONS, "lang.h: one word per Settings section");
 static const char *const set_names[SET_SECTIONS] = { "About", "Display", "Sound", "Dock", "Date and Time", "Users", "Wi-Fi", "Bluetooth", "Language" };   /* the UART's names; the window draws tr(S_SEC0 + i) */
 static const int set_glyph[SET_SECTIONS] = { GL_ABOUT, GL_DISPLAY, GL_SOUND, GL_DOCK, GL_CLOCK, GL_USER, GL_WIFI, GL_BT, GL_GLOBE };
-static int set_sec, set_row, set_con, set_minute = -1;
+static int set_sec, set_row, set_con, set_app, set_minute = -1;
 static int dock_pct_boot = 7;   /* the dock size this boot drew; a changed size shows from the next one */
 #define SET_SB_W 150            /* the sidebar, inside the frame's 8 pixel margin */
 #define SET_ROW_H 30
@@ -205,7 +205,12 @@ static void set_section(int sec) {
 void settings_open(int sec) {
     if (!fb) return;
     if (settings_live) { set_section(sec); return; }
-    brick_close(); calc_close(); browser_close(); clock_close(); app_kill("closed for Settings");
+    brick_close(); calc_close(); browser_close(); clock_close();
+    /* 19.14.0: the apps keep running behind Settings, as on a Mac (they used to end: app_kill "closed for Settings"). With
+       app_front 0 their presents draw nothing and the keys come here; a theme turned here repaints them in their own
+       buffers, and closing Settings shows those frames. */
+    set_app = app_front; app_front = 0;
+    if (app_zn) { con_quiet = 1; uart_puts("settings over apps "); uart_dec(app_zn); uart_putc('\n'); }
     set_con = con_live;
     console_close();
     /* 8.9.0: Settings has its own size. It used to take the Terminal's rectangle, so a Terminal made smaller (or the
@@ -228,7 +233,10 @@ void settings_close(void) {
     fb_flush(x, y, w, h);
     win_lx = set_rect[0]; win_ly = set_rect[1]; win_lw = set_rect[2]; win_lh = set_rect[3];   /* 8.9.0: the Terminal's own again */
     set_log("closed", -1, 0);
+    int front = app_zn && (set_app || !set_con);   /* 19.14.0: the apps behind come back, in front again if they were */
+    if (app_zn && !front) app_paint_behind();
     if (set_con) { con_live = 0; pane_open(cp); }
+    if (front) { app_front = 1; ap = &apps[app_top >= 0 ? app_top : app_z[0]]; app_paint_behind(); }
     cur_show();
 }
 static void set_adjust(int r, int dir) {   /* a value in the open section, one step */

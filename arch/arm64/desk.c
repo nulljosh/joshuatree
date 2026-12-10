@@ -963,13 +963,19 @@ void wall_repaint(void) {
 }
 void desktop_wall_changed(void) {   /* settings.c: the colour is already set */
     if (!fb || !desktop_up) return;
+    int af = app_front, cf = calc_front;
     wall_repaint();
+    /* 19.14.0: the open apps' windows too (the wallpaper went over them), behind or in front of the Console as they were;
+       behind Settings, which keeps app_front 0 */
+    if (!af) app_paint_behind();
+    if (con_live) { con_live = 0; pane_open(cp); }   /* it takes the front (app_front, calc_front 0): given back below */
+    if (af) app_paint_behind();
+    app_front = af; calc_front = cf;
     if (settings_live) set_paint();
     else if (clock_live) clock_paint();   /* 19.12.0: Auto turned under the Clock or Brick: repaint them in the theme */
     else if (brick_live) brick_paint();
     else if (browser_live) browser_paint(0);
     if (calc_live && calc_front) calc_paint();   /* the Calculator floats in front of the rest */
-    else if (con_live) { con_live = 0; pane_open(cp); }
 }
 static void fb_init(void) {
     if (!fb_setup()) return;

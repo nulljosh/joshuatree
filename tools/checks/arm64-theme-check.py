@@ -219,6 +219,12 @@ for name, a, b, want in [("the lane without its + 1", "(g + 1) * al", "g * al", 
     if a not in THEME: fails.append("the mutant %s no longer applies" % name); continue
     got = run(THEME.replace(a, b, 1))[0]
     if got != want: fails.append("the copy %s gave %r, not %d" % (name, got, want))
+SUI = open(os.path.join(ROOT, "arch", "arm64", "settings_ui.h")).read()
+APW = open(os.path.join(ROOT, "arch", "arm64", "appwin.c")).read()
+if "app_kill(" in SUI or "set_app = app_front; app_front = 0;" not in SUI or "if (settings_live) { struct app *me = ap; settings_close(); ap = me; }" not in APW \
+        or "if (settings_live) { app_front = 0; app_paint_behind(); set_paint(); cur_show(); return; }" not in APW or "if (!af) app_paint_behind();" not in DESK:
+    fails.append("19.14.0: Settings must keep the apps running behind it (no app_kill in settings_ui.h, app_front 0 while it is open), "
+                 "a dock tile or Cmd+Tab must close it first, an app ending behind it must repaint it, and a theme change must repaint the apps")
 if fails: print("FAIL: " + "; ".join(fails)); sys.exit(1)
 print("PASS: theme.h: Light is the old bar and window frame to the bit at every Glass; Dark's ink is at least %s to 1 over any wallpaper at any Glass; "
       "every title reads on its band; the index wraps; desk.c's bar, gui_paint.c's frames and the dock read the theme (two mutants fail); "
