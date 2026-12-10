@@ -2,10 +2,10 @@
 """ARM64 Launchpad (4.1.2): the dock's first tile, Apps, opens a centred cream card with a grid of every app, not the Calculator.
 
 QEMU's virt machine with ramfb and a USB keyboard and mouse behind a hub (the focus check's setup). Through QMP it:
-  - clicks the Apps tile: "launchpad open 30", a cream card (646x430 at scale 1) appears, every one of its 30 cells has icon art
+  - clicks the Apps tile: "launchpad open 31", a cream card (646x430 at scale 1) appears, every one of its 31 cells has icon art
     in it and a name under it, the one name with no ARM app (Trash) is greyed
     (no dark ink in the name strip), and no "calc open" is printed (the Apps tile used to open the Calculator);
-  - the arrow keys walk the selection over all 30 names (Right, Left, Down, Up, edges stop), and every name the grid shows is a
+  - the arrow keys walk the selection over all 31 names (Right, Left, Down, Up, edges stop), and every name the grid shows is a
     name Spotlight finds when typed ("spotlight: NAME n", n >= 1), so one list drives both; "apps" finds nothing in Spotlight;
   - Esc closes the card and the pixels under it are the desktop again, pixel for pixel; so does a click outside the card;
   - a click on the Calculator cell closes the card and opens the Calculator window (red dot on screen), whose red dot closes it;
@@ -32,9 +32,9 @@ icon = max(16, min(H * 7 // 100, (min(740, W - 40) - 2 * 10 - 15 * 6) // 16))
 dock_x0, dock_y0 = (W - (16 * icon + 15 * 6 + 2 * 10)) // 2, H - icon - 2 * 10 - 24
 def slot_centre(slot): return dock_x0 + 10 + slot * (icon + 6) + icon // 2, dock_y0 + 10 + icon // 2
 CREAM, RED = (0xfa, 0xf8, 0xf4), (0xff, 0x5f, 0x57)
-CARD_W, CARD_H, PAD, TOP, CW, CH, COLS = 646, 430, 22, 20, 86, 78, 7   # 4.24.0: the five games made 27, seven across; 4.25.0 Chess made 28; 6.1.0 Movies 29, a fifth row; 12.0 Photos 30; 15.12.0 Coda
-LP_SLOTS = [s_ for s_ in range(1, 32) if s_ != 18]   # slot 18 is the Finder, which is the Files tile (slot 1): the grid lists it once
-N = len(LP_SLOTS)   # 30
+CARD_W, CARD_H, PAD, TOP, CW, CH, COLS = 646, 430, 22, 20, 86, 78, 7   # 4.24.0: the five games made 27, seven across; 4.25.0 Chess made 28; 6.1.0 Movies 29, a fifth row; 12.0 Photos 30; 15.12.0 Coda; 19.10.0 Vancouver Vice 31, still five rows
+LP_SLOTS = [s_ for s_ in range(1, 33) if s_ != 18]   # slot 18 is the Finder, which is the Files tile (slot 1): the grid lists it once
+N = len(LP_SLOTS)   # 31
 CALC = 16   # the Calculator is the 17th name (slot 17; 7.8.0 Settings joined the dock)
 GREYED = ["Trash"]
 
@@ -174,7 +174,7 @@ try:
                 for _ in range(8): key("down")
                 for _ in range(COLS): key("right")
                 k1 = re.findall(r"launchpad: (\d+) (\w+)\n", uart())[-1:]
-                if k0 != ["1"] or k1 != [(str(LP_SLOTS[-1]), "Coda")]: fails.append(f"selection did not stop at the edges: {k0} {k1}")
+                if k0 != ["1"] or k1 != [(str(LP_SLOTS[-1]), "Vancouver Vice")]: fails.append(f"selection did not stop at the edges: {k0} {k1}")
                 else: print("  ok: the selection stops at the first and last cell")
                 if not click(30, 100, "launchpad close"): pass
                 elif region(base, *box) != region(shot(), *box): fails.append("a click outside the card did not put the desktop back")

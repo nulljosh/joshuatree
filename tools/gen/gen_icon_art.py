@@ -97,6 +97,7 @@ ART = {
     38: "trash",
     39: "settings",
     40: "photos",   # 12.0: Photos on the Pi, its Spotlight and Launchpad art; no APPS row on i386
+    41: "vice",     # 19.10.0: Vancouver Vice on the Pi (user/vice.c), the game's own dusk skyline; no APPS row on i386
 }
 
 # Icons whose glyph depends on runtime state get a second artwork keyed by
