@@ -169,6 +169,7 @@ void exc_sync(struct frame *f) {
 }
 int app_preempt(const struct frame *f, const unsigned long *fp, unsigned long spsr);   /* 8.1.0, below with the scheduler */
 static long app_spawn(unsigned long name, unsigned long words); static long app_wait(const struct frame *f, const unsigned long *fp, unsigned long pid);   /* 8.4.0 */
+static long procs_fill(unsigned long buf, unsigned long max); static long proc_end(unsigned pid);   /* 20.1.0: Activity */
 static int dbg_slot; static unsigned dbg_left;   /* 7.2.0, set further down: a stepped app is never preempted */
 void exc_irq(struct frame *f, const unsigned long *fp) {   /* the timer stops after three ticks, so a core asleep in wfi can only be woken by a device */
 #ifdef SMP_APPS
@@ -389,7 +390,7 @@ extern unsigned long resume_user(const struct frame *f, unsigned long sp, const 
 #define JT_SYS_WINDOW_OPEN 384
 #define JT_SYS_WINDOW_POLL 385
 #define JT_SYS_AUDIO 393         /* M3e: play, status, stop (audio.c holds the queue) */
-#define JT_SYS_TASKS 386         /* 3.19.0: uptime in 100 Hz ticks for hamurabi.c (the rest of struct jt_tasks stays 0), no kill */
+#define JT_SYS_TASKS 386         /* 3.19.0: uptime in 100 Hz ticks for hamurabi.c; 20.1.0: the heap's free and total KiB, the caller's slot and the live slots too, no kill */
 #define JT_SYS_BRK 397           /* M3e: the heap top */
 #define JT_SYS_THREAD_SPAWN 407  /* 8.1.0: threads, see th_spawn */
 #define JT_SYS_THREAD_EXIT 408
@@ -398,6 +399,8 @@ extern unsigned long resume_user(const struct frame *f, unsigned long sp, const 
 #define JT_SYS_WAIT 411
 #define JT_SYS_HELD 417         /* 15.12.0: boot.c's keys_held */
 #define JT_SYS_THEME 418        /* 18.15.0: the theme showing (settings.c's ui_theme), 1 Dark, as the return value */
+#define JT_SYS_PROCS 419        /* 20.1.0: Activity's list, a struct jt_proc per app (procs_fill) */
+#define JT_SYS_PROC_END 420     /* 20.1.0: Activity's End button: (pid) ends that app before its next turn */
 #define JT_SYS_NOTIFY 413       /* 13.7.0: see ufile_notify */
 #define JT_SYS_PRINT 414        /* 13.13.0: see ufile_print */
 #define JT_SYS_ACCENT 415       /* 13.21.0: the accent colour Settings picked, as the return value */
@@ -1101,8 +1104,15 @@ void exc_el0_sync(struct frame *f, const unsigned long *fp) {   /* fp: the app's
             else if (n == JT_SYS_THEME) { int settings_dark(void); r = settings_dark(); }   /* 18.15.0; 19.13.0: 1 for a dark theme (Dark, Midnight) */
             else if (n == JT_SYS_TASKS) {
                 if (!a0 || !user_writable(a0, 20)) r = -14;
-                else { unsigned t = (unsigned)(cnt_now() / (cnt_hz() / 100)); for (int i = 0; i < 20; i++) ((unsigned char *)a0)[i] = i < 4 ? (unsigned char)(t >> (8 * i)) : 0; r = 0; }
+                else {   /* 20.1.0: struct jt_tasks whole: ticks, the kernel heap's free and total KiB, this app's slot, a bit per live slot */
+                    unsigned v[5] = { (unsigned)(cnt_now() / (cnt_hz() / 100)), (unsigned)((HEAP_END - heap_next) >> 10), (unsigned)(HEAP_SIZE >> 10), ap->slot, 0 };
+                    for (unsigned i = 0; i < APP_SLOTS; i++) if (apps[i].cur) v[4] |= 1u << i;
+                    for (int i = 0; i < 20; i++) ((unsigned char *)a0)[i] = (unsigned char)(v[i / 4] >> (8 * (i % 4)));
+                    r = 0;
+                }
             }
+            else if (n == JT_SYS_PROCS) r = procs_fill(a0, f->x[1]);
+            else if (n == JT_SYS_PROC_END) r = proc_end((unsigned)a0);
             else r = ufile_syscall(n, a0, f->x[1], f->x[2]);   /* M3d: the file calls; -ENOSYS (-38) for every number the ARM kernel does not answer yet, JT_SYS_AUDIO_RECORD (394) among them */
             if (n != JT_SYS_READ && n != JT_SYS_AUDIO && n != JT_SYS_TEXT2 && n != JT_SYS_HELD && n != JT_SYS_THEME) svc_log(n, a0, r);   /* a read is every few hundred bytes of a file, audio a hundred calls a second, the theme every idle pass: the UART would drown */
             f->x[0] = (unsigned long)r;
@@ -1336,6 +1346,46 @@ static void app_end(unsigned long status, const char *how) {   /* an exit, a fau
     cores_go();
 }
 void app_kill_one(const char *how) { if (app_cur && !app_running) app_end((unsigned long)-1, how); }
+/* 20.1.0: Activity (user/activity_pi.c), the Pi's task manager. JT_SYS_PROCS fills up to max records of struct jt_proc
+   (user/jtsys.h), one per running app in slot order, and answers how many: its name, process number, slot, where its window
+   is (1 in front, 2 behind, 3 in the dock, 4 on another desktop, 5 none), threads, memory in KiB (its mapped arena, the heap
+   pages it touched and its window buffer), the milliseconds its turns took on core 0, its turns and the cores it ran on.
+   JT_SYS_PROC_END marks the app with that number to end before its next turn (app_tick), the way its red dot's timeout
+   does; Activity cannot end itself that way (-EPERM: its own Esc does), and a number no app has is -ESRCH. */
+struct jt_proc { char name[16]; unsigned pid, slot, state, threads, mem_kb, busy_ms, runs, cores; };
+static long procs_fill(unsigned long buf, unsigned long max) {
+    if (max > APP_SLOTS) max = APP_SLOTS;
+    if (!buf || !max || !user_writable(buf, max * sizeof(struct jt_proc))) return -14;
+    struct jt_proc *o = (struct jt_proc *)buf;
+    unsigned long ms = cnt_hz() / 1000 ? cnt_hz() / 1000 : 1;
+    long n = 0;
+    for (unsigned i = 0; i < APP_SLOTS && (unsigned long)n < max; i++) {
+        struct app *a = &apps[i];
+        if (!a->cur) continue;
+        struct jt_proc p;
+        for (unsigned k = 0; k < sizeof p.name; k++) p.name[k] = 0;
+        for (unsigned k = 0; k < sizeof p.name - 1 && a->cur->name[k]; k++) p.name[k] = a->cur->name[k];
+        p.pid = a->pid; p.slot = i;
+        p.state = a->min == 2 ? 4 : a->min ? 3 : !a->wbytes ? 5 : app_front && (int)i == app_top ? 1 : 2;
+        p.threads = 0;
+        for (unsigned t = 0; t < APP_THREADS; t++) p.threads += a->th[t].state != TH_FREE;
+        p.mem_kb = (unsigned)((a->len + a->heap_pages * 4096UL + a->wbytes) >> 10);
+        p.busy_ms = (unsigned)(a->busy / ms); p.runs = a->runs; p.cores = a->on | 1u;
+        o[n++] = p;
+    }
+    return n;
+}
+static long proc_end(unsigned pid) {
+    for (unsigned i = 0; i < APP_SLOTS; i++) {
+        struct app *a = &apps[i];
+        if (!a->cur || a->pid != pid) continue;
+        if (a == ap) return -1;   /* -EPERM */
+        a->ended = 1; a->kick = 1;
+        con_quiet = 1; uart_puts("activity: end "); uart_puts(a->cur->name); uart_putc(' '); uart_dec(pid); uart_putc('\n');
+        return 0;
+    }
+    return -3;   /* -ESRCH */
+}
 void app_kill(const char *how) {   /* every app ends: a kernel-drawn window is opening where the apps' windows were */
     for (unsigned i = 0; i < APP_SLOTS; i++) { ap = &apps[i]; if (app_cur && !app_running) app_end((unsigned long)-1, how); }
     ap = &apps[app_top >= 0 ? app_top : 0];
@@ -1367,6 +1417,7 @@ void app_tick(void) {   /* every app with something to do gets its turn: it runs
     for (unsigned i = 0; i < APP_SLOTS; i++) {
         ap = &apps[i];
         if (!app_cur || app_running) continue;
+        if (ap->ended) { ap->ended = 0; app_kill_one("ended in Activity"); continue; }   /* 20.1.0: before its threads are looked at, so one asleep on a futex ends too */
         if (app_th.state != TH_READY) th_next();   /* 8.11.0: its thread sleeps or runs on another core: any other ready one */
         if (app_th.state != TH_READY) continue;   /* 8.1.0: every thread asleep on a futex: nothing to run */
         unsigned long now = cnt_now();
@@ -1382,6 +1433,7 @@ void app_tick(void) {   /* every app with something to do gets its turn: it runs
         unsigned long t0 = cnt_now();
         unsigned long st = resume_user(&app_frame, app_sp, app_fp);
         if (cnt_now() - t0 > sched_worst) sched_worst = cnt_now() - t0;   /* 8.6.0: the longest an app held the core in one turn */
+        ap->busy += cnt_now() - t0;   /* 20.1.0: Activity's CPU column */
         wd_live = 0; wd_off();
         if (dbg) dbg_end();
         app_running = 0;
@@ -1410,7 +1462,7 @@ int app_start(const struct user_app *a) {   /* 0 started (it runs on the next pa
     if (a->name[0] == 'b' && a->name[1] == 'o' && a->name[2] == 'o' && a->name[3] == 'k' && a->name[4] == 's' && !a->name[5])
         ufile_mkdirs("BOOKS");         /* 2.66: Books' library, JT/BOOKS/, the books the card ships with and the ones dropped there */
     for (unsigned i = 0; i < APP_THREADS; i++) { ap->th[i].state = TH_FREE; ap->th[i].k0 = 0; }   /* 8.1.0: one thread to start with */
-    ap->tcur = 0; ap->th[0].state = TH_READY; ap->preempts = ap->spin = 0; ap->heap_pages = 0; ap->on = 0; ap->presents = 0; ap->flushed = 0;
+    ap->tcur = 0; ap->th[0].state = TH_READY; ap->preempts = ap->spin = 0; ap->heap_pages = 0; ap->on = 0; ap->presents = 0; ap->flushed = 0; ap->busy = 0; ap->ended = 0;
     for (int i = 0; i < 31; i++) app_frame.x[i] = 0;   /* argc 0, argv 0, like user_run */
     app_frame.esr = 0;                                 /* no flags to put back */
     for (int i = 0; i < 66; i++) app_fp[i] = 0;        /* M3e: its FP registers start at 0, FPCR 0 */

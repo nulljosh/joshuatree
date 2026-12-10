@@ -114,12 +114,30 @@ SVG_DIR = os.path.join(ROOT, "art", "icons")
 OUT = os.path.join(ROOT, "kernel", "icon_art.h")
 
 
+def sharpen(im):
+    """20.1.0: "sharpen the icons". The kernel draws the 148 px art at 74 (the resting dock at 1080p), 96 (the Launchpad) and
+    up to 148 (magnified) with an area average, which is soft: a 2x2 box after a Lanczos step. An unsharp mask here, radius
+    1.2 at 90 percent, puts back what the box takes, so the dock reads about as crisp as a straight Lanczos to 74. It works on
+    premultiplied colour, so the transparent border adds no dark rim, and keeps each channel at or under alpha."""
+    from PIL import Image, ImageChops, ImageFilter
+    r, g, b, a = im.split()
+    mask = ImageFilter.UnsharpMask(radius=1.2, percent=90, threshold=0)
+    pm = [ImageChops.multiply(c, a).filter(mask) for c in (r, g, b)]
+    a2 = a.filter(mask)
+    A = a2.tobytes()
+    out = []
+    for c in pm:
+        C = ImageChops.darker(c, a2).tobytes()
+        out.append(Image.frombytes("L", im.size, bytes(min(255, (C[i] * 255 + A[i] // 2) // A[i]) if A[i] else 0 for i in range(len(C)))))
+    return Image.merge("RGBA", out + [a2])
+
+
 def from_png(name):
     """13.27.0: a painted icon, art/icons/NAME.png (296 px RGBA; 15.1.0: macOS 26-style glass tiles; 15.13.0: every app, cut by mask_icons.py), wins over its SVG.
     Scaled to SIZE with Lanczos and written as 8-bit RGBA, the one PNG form drivers/png.c decodes."""
     import io
     from PIL import Image
-    im = Image.open(os.path.join(SVG_DIR, name + ".png")).convert("RGBA").resize((SIZE, SIZE), Image.LANCZOS)
+    im = sharpen(Image.open(os.path.join(SVG_DIR, name + ".png")).convert("RGBA").resize((SIZE, SIZE), Image.LANCZOS))
     # 15.11.0: Pillow's zlib output differs between the Mac and CI's Ubuntu for the same pixels, so keep the
     # bytes already in kernel/icon_art.h whenever they decode to exactly these pixels; only a real change re-encodes.
     m = re.search(r"icon_art_%s\[\d+\] = \{(.*?)\};" % name, open(OUT).read() if os.path.exists(OUT) else "", re.S)
