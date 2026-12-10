@@ -71,10 +71,11 @@ WX_HOSTILE = ("have 1\nnear Van\x01couver\nsrc ec\nw 9 out of range\nw 0 out of 
               + "".join(f"w 3 W\x02arning\xff {i} " + "x" * 90 + "\n" for i in range(6))).encode("latin-1")
 WX = {"live": WX_GOOD.encode(), "hostile": WX_HOSTILE, "have0": b"have 0\nnear Vancouver\nsrc ec\nw 3 a decoy row after have 0\n"}
 # 18.11.1: the alert scenario has no lists and live quotes (user/epiphany.c fetch_quotes: "SYM CENTS PREVCENTS")
-SCENARIOS["alert"] = b"have 0\n"; WX["alert"] = b"have 0\n"
+WX["alert"] = b"have 0\n"
 QUOTES = {"alert": b"AAPL 26230 25000\n"}
 HOSTILE = ("have 1\nnear Van\x01couver\n" + "".join(f"q 3{i % 10} {100 + i} {i} " + "P\x02lace\xff " + "x" * 90 + "\n" for i in range(12))).encode("latin-1")
 SCENARIOS = {"live": GOOD.encode(), "hostile": HOSTILE, "have0": b"have 0\nnear Vancouver\nq 40 10 5 a decoy row after have 0\n"}
+SCENARIOS["alert"] = b"have 0\n"   # 18.11.1, after the dict it joins
 
 current = {"body": b"", "wx": b"", "quotes": b"", "paths": []}
 class Stub(http.server.BaseHTTPRequestHandler):
