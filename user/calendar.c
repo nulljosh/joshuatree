@@ -110,6 +110,7 @@ static int dark JT_DATA;
 #define RULE   (dark ? 0x0038383Au : 0x00DDD9D3u)
 #define PILL   (dark ? 0x00303032u : 0x00ECE6DEu)
 #define EVENT  (dark ? 0x00F0956Fu : 0x00A0553Fu)
+#define FIELD  (dark ? 0x00303032u : 0x00FFFFFFu)   /* the editor's entry field: white in Light, and in Dark a grey INK reads on (19.9.0) */
 #define WHITE  0x00FFFFFF
 
 #define VIEW_DAY   0
@@ -507,7 +508,7 @@ static void draw(void){
         char ds[CAL_DATE_LEN + 1]; cal_date_str(vy, vm, sel_d, ds);
         text(ds, 20, T + 52, HINT);
         text("type the event, enter saves, esc cancels:", 20, T + 72, HINT);
-        rect(20, T + 96, (int)win.width - 40, 24, WHITE);
+        rect(20, T + 96, (int)win.width - 40, 24, FIELD);
         {   const char *tl = entry; /* keep the tail in view */
             while (*tl && text_w(tl) > (int)win.width - 40 - 24) tl++;
             int ex = jt_text_draw(&win, JT_FACE_BODY, 26, T + 100, INK, tl);

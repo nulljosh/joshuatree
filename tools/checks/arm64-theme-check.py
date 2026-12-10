@@ -115,8 +115,8 @@ APPS = [("user/stocks_pi.c", {"BG": 0x00F5F0EB, "SIDEBG": 0x00F1ECE6, "RULE": 0x
                           "SELOFF": 0x00F4F0EA, "BAND": 0x00EAE4DC, "RULE": 0x00E4DDD3, "ED_CARET": 0x0085144B, "ED_HILITE": 0x00B4D5FE},
          ["INK", "DIM", "FADE"], ["BG", "SEL", "SELOFF", "BAND"]),
         ("user/calendar.c", {"BG": 0x00FAF8F6, "INK": 0x001C1C1E, "DIM": 0x00A39C92, "HINT": 0x00807468, "TITLE": 0x0085144B,   # 19.2.0
-                             "SEL": 0x00EDE6DC, "RULE": 0x00DDD9D3, "PILL": 0x00ECE6DE, "EVENT": 0x00A0553F},
-         ["INK", "DIM", "HINT", "TITLE", "EVENT"], ["BG", "SEL", "PILL"]),
+                             "SEL": 0x00EDE6DC, "RULE": 0x00DDD9D3, "PILL": 0x00ECE6DE, "EVENT": 0x00A0553F, "FIELD": 0x00FFFFFF},
+         ["INK", "DIM", "HINT", "TITLE", "EVENT"], ["BG", "SEL", "PILL", "FIELD"]),
         ("user/weather_pi.c", {"BG": 0x003D7FD6, "CARD": 0x00568FDD, "TEXT": 0x00FFFFFF, "MID": 0x00E6EFFB, "DIM": 0x00C3D7F3},   # 19.2.0
          ["TEXT", "MID", "DIM"], ["BG", "CARD"]),
         ("user/music.c", {"BG": 0x00FAF8F6, "INK": 0x001C1C1E, "HINT": 0x0075726E, "TINT": 0x00F2E4DC, "RULE": 0x00E4DED6},   # 19.3.0
