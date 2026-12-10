@@ -24,7 +24,7 @@
 - **Three ports:** i386, ARM64 for the Pi 4, and x86-64 on UEFI.
 - **A desktop:** windows, a dock, Spotlight, Mission Control and Launchpad, in its own typeface.
 - **On the Pi:** the GPU draws the desktop and apps run on all four cores, with Wi-Fi, Bluetooth keyboards and headphones, USB sticks, a second monitor and updates over the air. No Mac needed.
-- **Themes:** Light, Dark, Auto, Midnight, Graphite or Contrast, across the whole desktop and every Pi app.
+- **Themes:** Light, Dark, Auto, Midnight, Graphite or Contrast across the whole desktop, and every Pi app follows in light or dark.
 - **Checked:** every feature has a permanent test, and every merge runs the full suite.
 
 ## What's new since 10
@@ -38,7 +38,7 @@
 - **17:** every core runs apps, `board` checks the Pi in one word, and an app on a stick runs from it.
 - **18:** your files anywhere, a second monitor, the Poster wallpaper, Keyrate's drill, lessons, lengths, punctuation and your own text, Epiphany's price alerts, and the first themes: a dark menu bar, windows and dock, then Stocks and Reminders.
 - **19:** any screen: every Pi app sharp at 2x, a second screen you can turn off, and dark Mail, Notes, Calendar, Weather, Music, Books, Photos, Files, Coda, Movies, Keyrate, the games, Spotlight, the Launchpad, the Clock, Brick, the Calculator, Settings, the login screen and the Browser, plus Vancouver Vice on the Pi, and apps that stay open behind Settings.
-- **20:** themes: Light, Dark, Auto, Midnight, Graphite and Contrast across every Pi screen and app, picked in Settings, with open apps turning live behind it.
+- **20:** themes: Light, Dark, Auto, Midnight, Graphite and Contrast across the desktop, the dock, the menu bar, windows and the login screen, picked in Settings. Every Pi app follows in light or dark, and open apps turn live behind it.
 
 ## Docs
 

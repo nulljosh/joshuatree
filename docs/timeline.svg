@@ -3,7 +3,7 @@
 <rect width="100%" height="100%" fill="#3b6ea5"/>
 <rect x="0" y="0" width="420" height="8" fill="#0062cc"/><rect x="0" y="0" width="420" height="8" fill="url(#dither)"/>
 <text x="24" y="58" fill="#ffffff" font-size="26" font-weight="700" text-anchor="start" font-family="Tree Sans Display">Joshua Tree, so far</text>
-<text x="24" y="84" fill="#f4f1ec" font-size="15" font-weight="400" text-anchor="start">Eighteen majors in a hundred days, 2026.</text>
+<text x="24" y="84" fill="#f4f1ec" font-size="15" font-weight="400" text-anchor="start">Twenty majors in 101 days, 2026.</text>
 <path d="M32 129V949" stroke="#ffffff" stroke-opacity=".45" stroke-width="2"/>
 <circle cx="32" cy="129" r="6" fill="#ffffff"/>
 <text x="52" y="134" fill="#f4f1ec" font-size="13" font-weight="400" text-anchor="start">Aug 31</text>
