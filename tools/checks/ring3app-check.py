@@ -171,6 +171,13 @@ try:
             for _ in range(4): keys("right"); time.sleep(0.2)
             if not wait_serial("keyrate: length 50 words", 5):
                 fails.append('right four times from 15 seconds did not reach 50 words ("keyrate: length 50 words")')
+            # 18.9.0: up turns punctuation and numbers on, and up again off
+            keys("up")
+            if not wait_serial("keyrate: punctuation on", 5):
+                fails.append('up before the first key did not turn punctuation on ("keyrate: punctuation on")')
+            keys("up")
+            if not wait_serial("keyrate: punctuation off", 5):
+                fails.append('up again did not turn punctuation off ("keyrate: punctuation off")')
 
     # 3. the deliberate crash, and the supervisor's answer to it
     keys("grave_accent"); time.sleep(0.2)

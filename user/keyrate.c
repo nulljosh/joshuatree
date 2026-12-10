@@ -49,6 +49,12 @@
  * seconds in 60 s, best 48 wpm". keyrate-length-check.py runs the dealing on
  * the host; ring3app-check.py times a 15-second run in the guest.
  *
+ * 18.9.0: punctuation and numbers (the real app's decorate, user/
+ * keyrate_punct.h): up, before the first key, turns them on or off for a
+ * timed or words run. A word is then sometimes a number, a capital, a
+ * possessive, two hyphened words or ends in . , ? or !. "keyrate:
+ * punctuation on". keyrate-punct-check.py holds the odds to the real app's.
+ *
  * The backquote key (`) is the deliberate crash: it writes through a null
  * pointer, which is a page fault at ring 3. The kernel reaps this task,
  * drops its window and goes back to the desktop. tools/checks/
@@ -109,13 +115,12 @@ static int put1(char c, int x, int y, unsigned fg) {
     return width(t);
 }
 
+static int punct JT_DATA;   /* 18.9.0: punctuation and numbers in a plain run, up before the first key */
 static int gen_words(char *buf, int cap, unsigned *r) {
     int len = 0;
-    while (len < cap - 12) {
+    while (len + 1 + KR_PICK_MAX < cap) {
         if (len > 0) buf[len++] = ' ';
-        *r = *r * 1103515245u + 12345u;
-        const char *w = KR_WORDS[((*r >> 16) & 0x7fff) % KR_WORD_N];
-        while (*w) buf[len++] = *w++;
+        len += kr_pick(KR_WORDS, KR_WORD_N, r, punct, buf + len);
     }
     buf[len] = 0;
     return len;
@@ -144,7 +149,7 @@ static unsigned ticks(void) { struct jt_tasks t; jt_tasks(&t, 0); return t.ticks
 static int word_len(void) { int n = 0; while (ws + n < tlen && target[ws + n] != ' ') n++; return n; }
 
 static void deal(void) {   /* 18.8.0: the next screen of a words run */
-    tlen = kr_len_fill(target, (int)sizeof target, KR_WORDS, KR_WORD_N, &rng, &wleft);
+    tlen = kr_len_fill(target, (int)sizeof target, KR_WORDS, KR_WORD_N, &rng, punct, &wleft);
     memset(st, 0, sizeof st); ws = 0;
 }
 static void new_words(void) {
@@ -309,7 +314,8 @@ static void draw_run(int W, int H) {
         text(b, 20, H - 30, HINT);
     } else if (mode) text("type to begin: a quote   tab: drill   esc closes", 20, H - 30, HINT);
     else {
-        int p = cat(b, 0, "type to begin: "); p = cat(b, p, KR_LEN[len].name); cat(b, p, "   left/right: length   tab: a quote   esc closes");
+        int p = cat(b, 0, "type to begin: "); p = cat(b, p, KR_LEN[len].name);   /* the words on screen show punctuation is on */
+        cat(b, p, punct ? "   left/right: length   up: plain   tab: a quote   esc closes" : "   left/right: length   up: punctuation   tab: a quote   esc closes");
         text(b, 20, H - 30, HINT);
     }
 }
@@ -406,12 +412,17 @@ void _start(int argc, char **argv) {
             jt_write(1, l, (unsigned)p);
             continue;
         }
+        if (phase == 0 && mode == 0 && ev.a == JT_KEY_UP) {   /* 18.9.0: punctuation and numbers */
+            punct = !punct; new_words(); dirty = 1;
+            jt_write(1, punct ? "keyrate: punctuation on\n" : "keyrate: punctuation off\n", punct ? 24 : 25);
+            continue;
+        }
         if (ev.a > 255) continue;
         if (phase == 0 && ev.a == '\t') {   /* words, a quote, a drill or a lesson, chosen before the first key */
             mode = (mode + 1) % 4; new_words(); dirty = 1;
             char l[64]; int p = cat(l, 0, mode == 3 ? "keyrate: mode " : mode == 2 ? "keyrate: mode drill" : mode ? "keyrate: mode quote" : "keyrate: mode words, ");
             if (mode == 3) p = lesson_label(l, p, stage);
-            if (mode == 0) p = cat(l, p, KR_LEN[len].name);
+            if (mode == 0) { p = cat(l, p, KR_LEN[len].name); if (punct) p = cat(l, p, ", punctuation"); }
             if (mode == 2) {
                 p = cat(l, p, nweak ? ", weak keys" : ", no misses yet");
                 for (int i = 0; i < nweak; i++) { char k[3] = { ' ', kr_key(weak[i]), 0 }; p = cat(l, p, k); }

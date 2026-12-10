@@ -5,7 +5,8 @@ ships (user/keyrate_words.h):
 1. the five lengths in the real app's order, 30 seconds the default, left and right stepping and wrapping;
 2. a timed run's clock is its seconds at 100 Hz, a words run's five minutes;
 3. a words run deals exactly 25 or 50 words in all, 25 at most a screen, every screen inside the 256-byte target, over
-   a thousand seeds, and still exactly 50 from a list of only 30-letter words (more screens, each word cut to 23);
+   a thousand seeds, plain and with punctuation (18.9.0), and still exactly 50 from a list of only 30-letter words
+   (each cut to 13 letters, as user/keyrate_punct.h picks them);
 4. each length keeps its own best.
 Copies that deal a 50-word run in one screen (and overrun the target), lose words between screens, or keep one best for
 every length fail. Needs only clang.
@@ -23,10 +24,10 @@ static int bad;
 #define CHECK(c, ...) do { if (!(c)) { bad++; printf("FAIL: " __VA_ARGS__); printf("\n"); } } while (0)
 static char target[256];
 /* A whole words run the way keyrate.c deals it: screens until none are left. Returns the words dealt, or -1. */
-static int run(const char *const *list, int n, unsigned seed, int words, int *screens) {
+static int run(const char *const *list, int n, unsigned seed, int punct, int words, int *screens) {
     int left = words, total = 0; unsigned r = seed; *screens = 0;
     while (left > 0) {
-        int before = left, len = kr_len_fill(target, (int)sizeof target, list, n, &r, &left), got = before - left, sp = 0;
+        int before = left, len = kr_len_fill(target, (int)sizeof target, list, n, &r, punct, &left), got = before - left, sp = 0;
         if (got <= 0 || got > KR_LEN_SCREEN || len >= (int)sizeof target || (int)strlen(target) != len) return -1;
         for (int i = 0; i < len; i++) sp += target[i] == ' ';
         if (sp != got - 1 || target[0] == ' ' || target[len - 1] == ' ') return -1;
@@ -45,15 +46,16 @@ int main(void) {
           "15, 30 and 60 seconds at 100 Hz; a words run five minutes");
     int ok = 1, most = 0, sc = 0;
     for (unsigned s = 1; s <= 1000; s++)
-        for (int w = 25; w <= 50; w += 25) { int t = run(KR_WORDS, KR_WORD_N, s * 2654435761u, w, &sc); ok &= t == w; if (sc > most) most = sc; }
-    CHECK(ok, "25 and 50 word runs deal exactly 25 and 50 words over a thousand seeds");
+        for (int w = 25; w <= 50; w += 25)
+            for (int pu = 0; pu < 2; pu++) { int t = run(KR_WORDS, KR_WORD_N, s * 2654435761u, pu, w, &sc); ok &= t == w; if (sc > most) most = sc; }
+    CHECK(ok, "25 and 50 word runs deal exactly 25 and 50 words over a thousand seeds, plain and with punctuation");
     printf("the app's words: a 50-word run is at most %d screens\n", most);
     CHECK(most >= 2, "a 50-word run takes more than one screen");
     static const char *const longw[1] = { "abcdefghijklmnopqrstuvwxyzabcd" };
-    int t = run(longw, 1, 7u, 50, &sc);
-    CHECK(t == 50 && sc >= 5, "30-letter words: still exactly 50, cut to 23 letters, %d screens (%d words)", sc, t);
+    int t = run(longw, 1, 7u, 1, 50, &sc);
+    CHECK(t == 50 && sc >= 3, "30-letter words with punctuation: still exactly 50, %d screens (%d words)", sc, t);
     int left = 0; unsigned r = 1;
-    CHECK(kr_len_fill(target, (int)sizeof target, KR_WORDS, KR_WORD_N, &r, &left) == 0 && left == 0 && r == 1, "nothing left deals nothing");
+    CHECK(kr_len_fill(target, (int)sizeof target, KR_WORDS, KR_WORD_N, &r, 0, &left) == 0 && left == 0 && r == 1, "nothing left deals nothing");
     int best[KR_LENS] = { 0 };
     kr_len_best(best, 0, 40); kr_len_best(best, 2, 55);
     CHECK(kr_len_best(best, 0, 30) == 40 && kr_len_best(best, 2, 60) == 60 && best[1] == 0, "each length keeps its own best");
@@ -66,7 +68,7 @@ int main(void) {
 def run(hdr):
     with tempfile.TemporaryDirectory() as t:
         open(os.path.join(t, "keyrate_len.h"), "w").write(hdr); open(os.path.join(t, "h.c"), "w").write(HARNESS)
-        shutil.copy(os.path.join(USER, "keyrate_words.h"), t)
+        for h in ("keyrate_words.h", "keyrate_punct.h"): shutil.copy(os.path.join(USER, h), t)
         b = subprocess.run(["clang", "-std=gnu11", "-O1", "-Wall", "-Wextra", "-Werror", "-Wno-unused-function", "-g", "-fsanitize=address,undefined",
                             "-fno-sanitize-recover=all", "-I", t, os.path.join(t, "h.c"), "-o", os.path.join(t, "h")], capture_output=True, text=True)
         if b.returncode: return 2, "build: " + b.stderr[-800:]
@@ -78,11 +80,11 @@ print(out.strip())
 if rc: sys.exit(1)
 # Mutants: each must fail, or the check above is not looking.
 MUTANTS = {
-    "a whole 50-word run in one screen": ("k < KR_LEN_SCREEN && k < *left && len + 1 + KR_LEN_WORD_MAX < cap", "k < *left && len + 1 + KR_LEN_WORD_MAX < cap"),
+    "a whole 50-word run in one screen": ("k < KR_LEN_SCREEN && k < *left && len + 1 + KR_PICK_MAX < cap", "k < *left && len + 1 + KR_PICK_MAX < cap"),
     "words lost between screens": ("*left -= k;", "*left -= k + (k == KR_LEN_SCREEN);"),
     "one best for every length": ("if (wpm > best[len]) best[len] = wpm; return best[len];", "if (wpm > best[0]) best[0] = wpm; return best[0];"),
     "60 seconds as 30": ("{ 60, 0, \"60 seconds\" }", "{ 30, 0, \"60 seconds\" }"),
-    "no room check": ("&& len + 1 + KR_LEN_WORD_MAX < cap", ""),
+    "no room check": ("&& len + 1 + KR_PICK_MAX < cap", ""),
 }
 for name, (a, b) in MUTANTS.items():
     assert HDR.count(a) == 1, f"mutant anchor gone: {name}"
