@@ -188,7 +188,10 @@ static int rows_visible(void) { int n = ((int)win.height - (TOP + 28) - 8) / ROW
 static void draw(void) {
     int WW = (int)win.width, HH = (int)win.height, vis = rows_visible(), px = SIDE_W + 24, pw = WW - px - 24;
     char b[64];
-    dark = jt_dark();
+    static int drawn JT_DATA;   /* the theme line prints whichever way the repaint came (idle poll, focus, resize) */
+    int was = dark; dark = jt_dark();
+    if (drawn && was != dark) jt_write(1, dark ? "stocks: theme dark\n" : "stocks: theme light\n", dark ? 19 : 20);
+    drawn = 1;
     if (sel < first) first = sel;
     if (sel >= first + vis) first = sel - vis + 1;
     rect(0, 0, WW, HH, BG);
@@ -276,7 +279,7 @@ void _start(int argc, char **argv) {
         if (r == 1 && jt_window_resized(&ev, &win)) { draw(); flags = JT_POLL_PRESENT; continue; }
         flags = 0;
         if (r == -11 /* -EAGAIN */) {   /* idle: Auto may have turned the theme, or Settings changed it */
-            if (jt_dark() != dark) { draw(); jt_write(1, dark ? "stocks: theme dark\n" : "stocks: theme light\n", dark ? 19 : 20); flags = JT_POLL_PRESENT; }
+            if (jt_dark() != dark) { draw(); flags = JT_POLL_PRESENT; }
             else jt_sched_yield();
             continue;
         }
