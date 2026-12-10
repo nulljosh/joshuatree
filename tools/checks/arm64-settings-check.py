@@ -54,6 +54,7 @@ unsigned int gui_band = 0x00F5F0EB, gui_band_ink = 0x001C1C1E, gui_band_rule = 0
 static int hour = -1; int limits_hour(void) { return hour; }
 int disp2_mirror = 1; void disp2_set_mirror(int on) { disp2_mirror = on; }   /* display2.c's, 19.0.0 */
 int settings_theme_tick(void);
+int settings_dark(void);
 int sd_enter_jt(int make) { (void)make; return card; }
 int sd_write(const char *name, const void *data, unsigned len) { assert(!strcmp(name, "SETTINGS.TXT")); memcpy(file, data, len); file_len = (int)len; written++; return 1; }
 static int signed_in, home_len = -1; static char home_file[16];   /* 6.0: the signed-in person's ~/WALL.TXT */
@@ -129,7 +130,10 @@ int main(void) {
     {   /* 18.12.0, Theme: Light by default, two themes that wrap, round-trips as theme= and repaints when the card's differs */
         assert(settings_theme() == 0 && ui_theme == 0 && !strcmp(settings_theme_name(0), "Light") && !strcmp(settings_theme_name(1), "Dark") && !strcmp(settings_theme_name(2), "Auto"));
         assert(gui_band == 0x00F5F0EBu && gui_band_ink == 0x001C1C1Eu);   /* 18.13.0: Light's window frame, as always */
-        settings_set_theme(-1); assert(settings_theme() == 2); settings_set_theme(3); assert(settings_theme() == 0);
+        settings_set_theme(-1); assert(settings_theme() == 5); settings_set_theme(6); assert(settings_theme() == 0);   /* 19.13.0: six picks, Light Dark Auto Midnight Graphite Contrast */
+        assert(!strcmp(settings_theme_name(3), "Midnight") && !strcmp(settings_theme_name(4), "Graphite") && !strcmp(settings_theme_name(5), "Contrast"));
+        settings_set_theme(3); assert(ui_theme == 2 && settings_dark()); settings_set_theme(4); assert(ui_theme == 3 && !settings_dark()); settings_set_theme(5); assert(ui_theme == 4 && !settings_dark());
+        settings_set_theme(1); assert(settings_dark()); settings_set_theme(0); assert(!settings_dark());
         settings_set_theme(1); assert(ui_theme == 1 && gui_band == 0x002C2C2Eu && gui_band_ink == 0x00F5F5F7u && gui_tray == 0x003A3A3Cu); settings_set_theme(0); assert(gui_band == 0x00F5F0EBu && gui_tray == 0x00EFEBE4u);
         {   /* 18.13.0, Auto: Light by day and with no clock, Dark from 19:00, Light again at 07:00; the tick says when it turns */
             hour = -1; settings_set_theme(2); assert(ui_theme == 0 && !settings_theme_tick());
