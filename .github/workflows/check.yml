@@ -240,7 +240,10 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: vice-shots
-          path: ${{ runner.temp }}/vice-shots/*.png
+          path: |
+            ${{ runner.temp }}/vice-shots/*.png
+            ${{ runner.temp }}/vice-shots/vice.gif
+            ${{ runner.temp }}/vice-shots/vice.mp4
           retention-days: 14
           if-no-files-found: ignore
       # A check that fails only on the runner is unreadable from the log

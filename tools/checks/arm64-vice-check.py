@@ -2,12 +2,14 @@
 """ARM64 Vancouver Vice (19.10.0): Spotlight finds "vice" and "vancouver", opens user/vice.c at EL0, the city draws (asphalt,
 lane paint and the hero's red jacket in the window), a held w walks the hero ("vice: walked") and moves the picture, p pauses
 and plays, and Esc closes it, with no EL0 fault (headless QEMU, -display none, own private scratch). Set ARM_VICE_SHOTS=dir
-to keep a PNG of each step (CI does, and uploads them as the vice-shots artifact).
+to keep a PNG of each step and a clip of the hero walking the city (vice.gif, and vice.mp4 when ffmpeg is there); CI does,
+and uploads them as the vice-shots artifact.
 
 Discriminating: user/vice.c with its draw() returning at once leaves the window blank, so the asphalt and jacket counts fail;
 with tick() emptied the hero never walks, so "vice: walked" never comes."""
 import json
 import os
+import shutil
 from pathlib import Path
 import socket
 import subprocess
@@ -88,6 +90,18 @@ try:
     n = len(uart()); key("spc"); time.sleep(.6); keep("4-shot", shot("vice-d"))
     key("tab"); wait("vice: hero Alexandre", 5, n); time.sleep(.6); keep("5-victoria", shot("vice-e"))
     key("tab"); time.sleep(.4)
+    if KEEP:   # the clip: hold w with a turn now and then, a frame every screendump (about 8 a second on a runner)
+        frames = []
+        command("input-send-event", {"events": [{"type": "key", "data": {"down": True, "key": {"type": "qcode", "data": "w"}}}]})
+        for i in range(60):
+            if i in (20, 40): held("d", .4)
+            frames.append(shot("clip").crop(WIN))
+        command("input-send-event", {"events": [{"type": "key", "data": {"down": False, "key": {"type": "qcode", "data": "w"}}}]})
+        frames[0].save(Path(KEEP) / "vice.gif", save_all=True, append_images=frames[1:], duration=120, loop=0)
+        if shutil.which("ffmpeg"):
+            for i, fr in enumerate(frames): fr.save(TMP / ("clip%03d.png" % i))
+            subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-framerate", "8", "-i", str(TMP / "clip%03d.png"),
+                            "-pix_fmt", "yuv420p", "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2", str(Path(KEEP) / "vice.mp4")], check=False)
 
     n = len(uart()); key("p"); wait("vice: paused", 5, n); time.sleep(.4); keep("6-paused", shot("vice-f")); key("p"); wait("vice: playing", 5, n)
 
