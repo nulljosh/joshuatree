@@ -3,6 +3,8 @@
 change pills on the left and an anti-aliased line chart of the selected symbol on the right (headless QEMU, own private
 scratch). The pill and the detail line show the same day change (latest quote against previous close), and the app
 prints "stocks: day SYM row R detail D" in basis points; this check fails if the two disagree or are not the day change.
+18.15.0: with Stocks open, Settings (from Spotlight) turns Theme to Dark; Stocks says "stocks: theme dark", and once Settings
+is closed its page is near-black, its sidebar has none of the light page left and its pills keep their colours.
 
 7.6.0: no sample data. Opening Stocks makes the kernel fetch today's quotes (arch/arm64/feeds.c) and serve STOCKS.TXT
 from RAM. Here the feedsfix build fetches them from this script's own server on the host (a fixture, test only) through
@@ -190,6 +192,32 @@ try:
     check("Spotlight finds Stocks and Enter opens its window", wait_for("M3c window stocks first frame", 8, n), uart()[n:][-300:])
     n = len(uart()); time.sleep(0.5); click(fx + 19, fy + 16)
     check("its red dot closes it: the app exits 0", wait_for("M3c app stocks exit 0", 6, n), uart()[n:][-300:])
+    # ---- 18.15.0: Dark. With Stocks open, Settings turns the theme; Stocks asks again when idle and repaints ----
+    DARK_BG = (0x1c, 0x1c, 0x1e)
+    n = len(uart()); key("f1"); wait_for("spotlight open", 3, n)
+    for k in "stoc": key(k)
+    key("ret")
+    check("Spotlight opens Stocks again, Light", wait_for("M3c window stocks first frame", 8, n), uart()[n:][-300:])
+    time.sleep(0.5)
+    check("its page is the light one", px(shot(), cx0 + 400, cy0 + 4) == BG)
+    n = len(uart()); key("f1"); wait_for("spotlight open", 3, n)
+    for k in "sett": key(k)
+    key("ret")
+    check("Spotlight opens Settings over it, in About", wait_for("settings section 0 About\n", 6, n), uart()[n:][-300:])
+    n = len(uart()); key("down"); disp = wait_for("settings section 1 Display\n", 4, n)
+    for _ in range(4): key("tab"); time.sleep(0.3)   # Wallpaper, Glass, Screen saver, Accent, Theme (arm64-settings-check.py)
+    n = len(uart()); key("right")
+    check("Display, Theme, Right: Dark, and Stocks behind it repaints in Dark (stocks: theme dark)",
+          disp and wait_for("settings theme 1 Dark\n", 6, n) and wait_for("stocks: theme dark\n", 6, n), uart()[n:][-300:])
+    key("esc"); time.sleep(0.8)
+    dk = shot(os.environ.get("JT_STOCKS_DARK_SHOT"))
+    check("Settings closed, Stocks' page is near-black", px(dk, cx0 + 400, cy0 + 4) == DARK_BG, px(dk, cx0 + 400, cy0 + 4))
+    side = region(dk, cx0, cy0, 300, vh)
+    pills = sum(1 for c in side if c in (GREEN, PILLRED))
+    check("the pills keep their green and red, white text reads on them (%d pill pixels)" % pills, pills > 800, pills)
+    check("the sidebar is dark too: no light page left in it", (0xf5, 0xf0, 0xeb) not in side and (0xf1, 0xec, 0xe6) not in side)
+    n = len(uart()); key("esc")
+    check("Esc closes it", wait_for("M3c app stocks exit 0", 4, n), uart()[n:][-300:])
     u = uart()
     for bad in ("KERNEL CRASH", "M3c load FAIL", "oom"):
         check("%r never printed" % bad, bad not in u)

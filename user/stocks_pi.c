@@ -15,14 +15,20 @@
 #include "libjt/text.h"
 #include "libjt/hires.h"
 
-#define BG     0x00F5F0EB
-#define SIDEBG 0x00F1ECE6
-#define RULE   0x00E0D8CE
-#define SELBG  0x00E2D9CC
-#define INK    0x001C1C1E
-#define MUTED  0x00807468
-#define GREEN  0x0041854B
-#define RED    0x00B51616
+/* 18.15.0: the page follows the theme (Settings, Display, Theme; jt_dark). Light is the page as it always was. Dark is
+   near-black with white ink, and the up and down colours brighter so they read on it (tools/checks/arm64-theme-check.py
+   holds every ink to 4.5 to 1 on every surface it is drawn on). The pills keep their colours in both: white reads on them. */
+static int dark JT_DATA;
+#define BG     (dark ? 0x001C1C1Eu : 0x00F5F0EBu)
+#define SIDEBG (dark ? 0x00242426u : 0x00F1ECE6u)
+#define RULE   (dark ? 0x0038383Au : 0x00E0D8CEu)
+#define SELBG  (dark ? 0x002F2F31u : 0x00E2D9CCu)
+#define INK    (dark ? 0x00F5F5F7u : 0x001C1C1Eu)
+#define MUTED  (dark ? 0x00AEAEB2u : 0x00807468u)
+#define GREEN  (dark ? 0x0032D74Bu : 0x0041854Bu)
+#define RED    (dark ? 0x00FF6961u : 0x00B51616u)
+#define PILL_UP   0x0041854Bu
+#define PILL_DOWN 0x00B51616u
 #define ROWS   8
 #define PTS    32
 #define SIDE_W 300
@@ -182,6 +188,7 @@ static int rows_visible(void) { int n = ((int)win.height - (TOP + 28) - 8) / ROW
 static void draw(void) {
     int WW = (int)win.width, HH = (int)win.height, vis = rows_visible(), px = SIDE_W + 24, pw = WW - px - 24;
     char b[64];
+    dark = jt_dark();
     if (sel < first) first = sel;
     if (sel >= first + vis) first = sel - vis + 1;
     rect(0, 0, WW, HH, BG);
@@ -194,13 +201,13 @@ static void draw(void) {
         text(SYM(i), 20, y + 6, INK, 1);
         text(NAME(i), 20, y + 28, MUTED, 0);
         if (!have[i]) { text("--", SIDE_W - 40, y + 6, MUTED, 0); continue; }
-        unsigned col = price[i] >= prev[i] ? GREEN : RED;
+        unsigned col = price[i] >= prev[i] ? GREEN : RED, pill = price[i] >= prev[i] ? PILL_UP : PILL_DOWN;
         chart(118, y + 10, 60, 26, pts[i], np[i], col);
         fmt_price(price[i], b);
         text(b, SIDE_W - 16 - tw(b, 0), y + 6, INK, 0);
         row_bp[i] = day_bp(i); fmt_pct(row_bp[i], b);
         int pw2 = tw(b, 0) + 12;
-        rect(SIDE_W - 16 - pw2, y + 26, pw2, 20, col);
+        rect(SIDE_W - 16 - pw2, y + 26, pw2, 20, pill);
         text(b, SIDE_W - 16 - pw2 + 6, y + 28, 0x00FFFFFF, 0);
     }
     text(SYM(sel), px, TOP, MUTED, 0);
@@ -268,7 +275,11 @@ void _start(int argc, char **argv) {
         int r = jt_window_poll(&ev, flags);
         if (r == 1 && jt_window_resized(&ev, &win)) { draw(); flags = JT_POLL_PRESENT; continue; }
         flags = 0;
-        if (r == -11 /* -EAGAIN */) { jt_sched_yield(); continue; }
+        if (r == -11 /* -EAGAIN */) {   /* idle: Auto may have turned the theme, or Settings changed it */
+            if (jt_dark() != dark) { draw(); jt_write(1, dark ? "stocks: theme dark\n" : "stocks: theme light\n", dark ? 19 : 20); flags = JT_POLL_PRESENT; }
+            else jt_sched_yield();
+            continue;
+        }
         if (r != 1) break;
         if (ev.kind == JT_EV_CLICK) {
             int mx = ev.a, my = ev.b;

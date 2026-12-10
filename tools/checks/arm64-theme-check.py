@@ -12,6 +12,9 @@ A host harness (clang, ASan, UBSan) builds theme.h on its own:
 5. 18.13.0, the windows: Light's frame is the old one (band 0xF5F0EB, title 0x1C1C1E, hairline 0xD9D3CB, hint 0x75726E);
    every theme's title is at least 4.5 to 1 on its band, and Dark's grey status text too. gui_paint.c's frame draws the
    band, hairline and title from gui_band and the rest (only the content well stays cream) and settings.c sets them.
+6. 18.15.0, the apps: Stocks' Light palette is its old page to the value, its Dark inks (text, muted, up, down) are at least
+   4.5 to 1 on every surface (page, sidebar, selected row), it asks for the theme when it draws and when idle, and JT_SYS_THEME
+   is 418 in jtsys.h and main.c.
 And desk.c draws every piece of the bar in the theme's ink and rule: no fixed near-black ink and no MENUBAR_RULE left in the bar.
 Mutants that must fail: the lane without its + 1 (Light shifts by one); Dark without its floor of 176 (unreadable over white at Clear).
 Needs only clang. Usage: tools/checks/arm64-theme-check.py   (from anywhere)
@@ -92,6 +95,31 @@ if "DOCK_TRAY_COLOR" in CRASH: fails.append("crash.c still blends the Pi's dock 
 if "mag_ttray[i] != gui_tray" not in CRASH: fails.append("the kept magnify tiles do not re-blend when the tray changes")
 if "gui_tray = jt_themes[ui_theme].tray;" not in SET: fails.append("settings.c does not hand the theme's tray to the dock")
 if "unsigned int gui_tray = DOCK_TRAY_COLOR" not in PAINT: fails.append("gui_tray does not start as DOCK_TRAY_COLOR")
+# 18.15.0, the apps: an app asks for the theme (JT_SYS_THEME, jtsys.h's jt_dark) and paints from a Light and a Dark palette.
+# Light must be the page as it was; in Dark every ink must be at least 4.5 to 1 on every surface it is drawn on.
+import re
+def wlum(c):
+    f = lambda v: v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
+    return 0.2126 * f((c >> 16 & 255) / 255) + 0.7152 * f((c >> 8 & 255) / 255) + 0.0722 * f((c & 255) / 255)
+def wratio(a, b): x, y = sorted((wlum(a), wlum(b))); return (y + 0.05) / (x + 0.05)
+APPS = [("user/stocks_pi.c", {"BG": 0x00F5F0EB, "SIDEBG": 0x00F1ECE6, "RULE": 0x00E0D8CE, "SELBG": 0x00E2D9CC, "INK": 0x001C1C1E,
+                              "MUTED": 0x00807468, "GREEN": 0x0041854B, "RED": 0x00B51616},
+         ["INK", "MUTED", "GREEN", "RED"], ["BG", "SIDEBG", "SELBG"])]
+worst_app = 99.0
+for path, light, inks, grounds in APPS:
+    src = open(os.path.join(ROOT, path)).read()
+    pal = {m.group(1): (int(m.group(2), 16), int(m.group(3), 16)) for m in re.finditer(r"#define (\w+)\s+\(dark \? (0x[0-9A-Fa-f]+)u : (0x[0-9A-Fa-f]+)u\)", src)}
+    if set(pal) != set(light): fails.append("%s: its palette is %s, not %s" % (path, sorted(pal), sorted(light))); continue
+    for k, v in light.items():
+        if pal[k][1] != v: fails.append("%s: Light's %s is %06X, not the old %06X" % (path, k, pal[k][1], v))
+    for i in inks:
+        for g in grounds:
+            r = wratio(pal[i][0], pal[g][0]); worst_app = min(worst_app, r)
+            if r < 4.5: fails.append("%s: Dark's %s on %s is %.2f to 1" % (path, i, g, r))
+    if "dark = jt_dark();" not in src or "if (jt_dark() != dark)" not in src: fails.append("%s does not ask for the theme when it draws and when it is idle" % path)
+JTSYS = open(os.path.join(ROOT, "user", "jtsys.h")).read(); MAIN = open(os.path.join(ROOT, "arch", "arm64", "main.c")).read()
+if "#define JT_SYS_THEME 418" not in JTSYS or "#define JT_SYS_THEME 418" not in MAIN or "else if (n == JT_SYS_THEME) r = (long)ui_theme;" not in MAIN:
+    fails.append("JT_SYS_THEME is not 418 in both jtsys.h and main.c, answered with ui_theme")
 for name, a, b, want in [("the lane without its + 1", "(g + 1) * al", "g * al", 11),
                          ("Dark without its floor", "0x00000000u, 176,", "0x00000000u, 0,", 12)]:
     if a not in THEME: fails.append("the mutant %s no longer applies" % name); continue
@@ -99,4 +127,5 @@ for name, a, b, want in [("the lane without its + 1", "(g + 1) * al", "g * al", 
     if got != want: fails.append("the copy %s gave %r, not %d" % (name, got, want))
 if fails: print("FAIL: " + "; ".join(fails)); sys.exit(1)
 print("PASS: theme.h: Light is the old bar and window frame to the bit at every Glass; Dark's ink is at least %s to 1 over any wallpaper at any Glass; "
-      "every title reads on its band; the index wraps; desk.c's bar, gui_paint.c's frames and the dock read the theme (two mutants fail)" % out.split()[-1])
+      "every title reads on its band; the index wraps; desk.c's bar, gui_paint.c's frames and the dock read the theme (two mutants fail); "
+      "Stocks' Light page is the old one and its Dark inks are at least %.2f to 1" % (out.split()[-1], worst_app))
