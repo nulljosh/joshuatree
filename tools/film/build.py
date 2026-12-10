@@ -42,9 +42,10 @@ SHOTS = [
     (6, "docs/hardware/ad/nimbus-rear-clip.mp4@0", (960, 540, 1430), (960, 540, 1250), 1.1, None),     # the tree cut into its back
     # bar 13: the desktop
     (3, CLIP % "samantha" + "@0.4", (780, 750, 620), (830, 750, 590), 1, None),
-    (3, CLIP % "notes" + "@1", (740, 330, 640), (760, 330, 610), 1, None),
+    (2, CLIP % "dark" + "@2.2", (1140, 450, 1500), (1140, 450, 1460), 1, None),                       # 20: Calendar in Light...
+    (2, CLIP % "dark" + "@7.4", (1140, 450, 1460), (1140, 450, 1420), 1, None),                       # ...and the same frame in Dark, on the beat
     (2, CLIP % "launchpad" + "@1.25", (920, 420, 800), (960, 440, 740), 1, None),
-    (2, CLIP % "weather" + "@1", (760, 400, 760), (800, 410, 720), 1, None),
+    (1, CLIP % "dark" + "@10.2", (960, 490, 1400), (960, 490, 1340), 1, None),                        # Mission Control, every window dark
     *[(.5, "tools/film/art/tree-%s.jpg" % n, (760, 570, 1500), (760, 570, 1490), 1, None) for n in TREES],
     (2.5, "docs/brand/tree.png#f2b23e", (512, 505, 1400), (512, 505, 1340), 1, None),
     (3, "docs/hardware/nimbus-hero.jpg", (850, 470, 1120), (830, 520, 1340), .95, None),
