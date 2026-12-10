@@ -172,8 +172,8 @@ try:
     if not window_open():
         fails.append("Epiphany crashed or closed after an unknown command code")
 
-    # 18.4.0: an alert from the bar ("SPY ABOVE 600"), then OFF clears it; both log their own marker
-    for typed, want in (("spy above 600", "epicmd=alert:SPY above $600.00"), ("spy off", "epicmd=alerts_off:SPY 1")):
+    # 18.4.0: an alert from the bar ("AAPL ABOVE 250"), then OFF clears it; both log their own marker
+    for typed, want in (("aapl above 250", "epicmd=alert:AAPL above $250.00"), ("aapl off", "epicmd=alerts_off:AAPL 1")):
         keyname("slash"); time.sleep(0.6)   # no Esc first: with nothing open, Esc closes Epiphany; / starts a fresh bar
         type_str(typed)
         keyname("ret")
@@ -189,7 +189,7 @@ try:
     if fails:
         for msg in fails: print("FAIL:", msg)
         sys.exit(1)
-    print("PASS: command bar runs AAPL GP (chart drawn, real serial marker), rejects an unknown code cleanly, and sets and clears an alert (SPY ABOVE 600, SPY OFF)")
+    print("PASS: command bar runs AAPL GP (chart drawn, real serial marker), rejects an unknown code cleanly, and sets and clears an alert (AAPL ABOVE 250, AAPL OFF)")
 
 finally:
     try: cmd({"execute": "quit"})

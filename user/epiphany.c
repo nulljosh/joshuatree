@@ -31,11 +31,11 @@
  * still show for those eight, from a compiled-in table.
  *
  * 18.4.0: price alerts, the real app's AlertWatcher (user/epiphany_alerts.h):
- * "SPY ABOVE 600", "SPY BELOW 580" or "NVDA MOVE 5" in the command bar sets
- * one (the same ticker and kind again replaces it), "SPY OFF" clears a
+ * "AAPL ABOVE 250", "AAPL BELOW 220" or "NVDA MOVE 5" in the command bar sets
+ * one (the same ticker and kind again replaces it), "AAPL OFF" clears a
  * ticker's. After every live fetch, once a minute, each alert whose price is
  * crossed or whose day's move is that big fires once: a menu bar notice on
- * the Pi and "epiphany: alert SPY: above $600.00, now $612.30" on serial.
+ * the Pi and "epiphany: alert AAPL: above $250.00, now $262.30" on serial.
  * Sample prices never fire one. Eight at most, while the app is open.
  *
  * Type: the antialiased libjt face. Every state change writes
@@ -315,11 +315,11 @@ static void alert_set(char t[3][12]) {
     int idx = find_pool(t[0]), kind = ea_kind(t[1]), v = 0;
     if (idx < 0) { int p = cat(cmd_err, 0, "Unknown ticker: "); cat(cmd_err, p, t[0]); emit("epicmd=unknown_ticker:", t[0], 0); return; }
     if (!ea_num(t[2], &v) || (kind == EA_MOVE && v > 10000)) {
-        cat(cmd_err, 0, kind == EA_MOVE ? "A move is a percent: NVDA MOVE 5" : "A price: SPY ABOVE 600");
+        cat(cmd_err, 0, kind == EA_MOVE ? "A move is a percent: NVDA MOVE 5" : "A price: AAPL ABOVE 250");
         emit("epicmd=bad_number:", t[2], 0); return;
     }
     int i = ea_add(alerts, &nalerts, idx, kind, v);
-    if (i < 0) { cat(cmd_err, 0, "8 alerts at most: SPY OFF clears"); emit("epicmd=alerts_full:", t[0], 0); return; }
+    if (i < 0) { cat(cmd_err, 0, "8 alerts at most: AAPL OFF clears"); emit("epicmd=alerts_full:", t[0], 0); return; }
     cmd_err[0] = 0; watch[idx] = 1;
     char s[40]; ea_summary(&alerts[i], s);
     int p = cat(cmd_note, 0, "Alert: "); p = cat(cmd_note, p, t[0]); p = cat(cmd_note, p, " "); cat(cmd_note, p, s);
@@ -525,7 +525,7 @@ static void draw(void) {
     if (cmd_err[0]) text(cmd_err, 20, bar_y + 8, RED);
     else if (cmd_focus) { char s[CMD_MAX + 4]; int p = cat(s, 0, "/ "); p = cat(s, p, cmd_buf); cat(s, p, "_"); text(s, 20, bar_y + 8, ACCENT); }
     else if (cmd_note[0]) text_fit(cmd_note, 20, bar_y + 8, WW - 40, ACCENT);
-    else text_fit(nalerts ? "/ command   AAPL GP   AAPL DES   SPY ABOVE 600   SPY OFF" : "/ command   AAPL GP   AAPL DES   SPY ABOVE 600   NVDA MOVE 5",
+    else text_fit(nalerts ? "/ command   AAPL GP   AAPL DES   AAPL ABOVE 250   AAPL OFF" : "/ command   AAPL GP   AAPL DES   AAPL ABOVE 250   NVDA MOVE 5",
                   20, bar_y + 8, WW - 40, MUTED);
     text_fit(live ? "Live quotes, crypto and macro are sample   r refresh   left/right tabs   esc closes"
                   : "Offline, sample prices   r retry   left/right tabs   esc closes", 20, HH - 26, WW - 40, MUTED);
