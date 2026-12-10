@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """ARM64 Vancouver Vice (19.10.0): Spotlight finds "vice" and "vancouver", opens user/vice.c at EL0, the city draws (asphalt,
 lane paint and the hero's red jacket in the window), a held w walks the hero ("vice: walked") and moves the picture, p pauses
-and plays, and Esc closes it, with no EL0 fault (headless QEMU, -display none, own private scratch). Set ARM_VICE_SHOT=file.png
-to keep the city's screendump.
+and plays, and Esc closes it, with no EL0 fault (headless QEMU, -display none, own private scratch). Set ARM_VICE_SHOTS=dir
+to keep a PNG of each step (CI does, and uploads them as the vice-shots artifact).
 
 Discriminating: user/vice.c with its draw() returning at once leaves the window blank, so the asphalt and jacket counts fail;
 with tick() emptied the hero never walks, so "vice: walked" never comes."""
@@ -17,7 +17,7 @@ from scratch import scratch_dir
 
 ROOT = Path(__file__).resolve().parents[2]
 TMP = Path(scratch_dir("arm-vice"))
-KEEP = os.environ.get("ARM_VICE_SHOT")
+KEEP = os.environ.get("ARM_VICE_SHOTS")
 WIN = (216, 70, 792, 468)   # the app window on the 800x600 ramfb desktop, as arm64-games-check.py
 ASPH, SHIRT, LANE = (0x3B, 0x3D, 0x40), (0xC0, 0x28, 0x1E), (0xE6, 0xC3, 0x4A)
 subprocess.run(["make", "-s", "-C", str(ROOT / "arch/arm64"), "kernel8.elf"], check=True)
@@ -55,6 +55,8 @@ try:
         path = TMP / (name + ".ppm"); command("screendump", {"filename": str(path)})
         return Image.open(path).convert("RGB")
     def win(image): return image.crop(WIN)
+    def keep(name, image):
+        if KEEP: Path(KEEP).mkdir(parents=True, exist_ok=True); image.crop(WIN).save(Path(KEEP) / (name + ".png"))
     def count(image, rgb, tol=10):
         return sum(1 for p in win(image).getdata() if all(abs(p[i] - rgb[i]) <= tol for i in range(3)))
     command("qmp_capabilities")
@@ -71,7 +73,7 @@ try:
     n = len(uart()); key("ret")
     wait("M3c app vice starts", after=n); wait("vice: city drawn", 15, n); time.sleep(1)
     a = shot("vice-a")
-    if KEEP: a.crop(WIN).save(KEEP)
+    keep("1-city", a)
     asph, shirt, lane = count(a, ASPH), count(a, SHIRT), count(a, LANE)
     assert asph > 2000, "Vice: too little asphalt in the window (%d px)\n%s" % (asph, uart()[-600:])
     assert shirt > 20, "Vice: the hero's red jacket is not drawn (%d px)" % shirt
@@ -81,8 +83,13 @@ try:
     wait("vice: walked", 15, n); time.sleep(.5)
     b = shot("vice-b")
     assert win(a).tobytes() != win(b).tobytes(), "Vice: walking did not move the picture"
+    keep("2-walked", b)
+    held("d", .6); held("w", 1.0); keep("3-turned", shot("vice-c"))
+    n = len(uart()); key("spc"); time.sleep(.6); keep("4-shot", shot("vice-d"))
+    key("tab"); wait("vice: hero Alexandre", 5, n); time.sleep(.6); keep("5-victoria", shot("vice-e"))
+    key("tab"); time.sleep(.4)
 
-    n = len(uart()); key("p"); wait("vice: paused", 5, n); key("p"); wait("vice: playing", 5, n)
+    n = len(uart()); key("p"); wait("vice: paused", 5, n); time.sleep(.4); keep("6-paused", shot("vice-f")); key("p"); wait("vice: playing", 5, n)
 
     n = len(uart())
     for _ in range(6):

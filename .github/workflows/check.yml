@@ -233,7 +233,16 @@ jobs:
         # runner. MAKEFLAGS gives every one of those builds all the cores (locally 32 s to 12 s for arm64-tls-check.py).
         run: |
           if [ ${{ matrix.shard }} -ge 5 ]; then export MAKEFLAGS=-j$(nproc); fi
+          export ARM_VICE_SHOTS="$RUNNER_TEMP/vice-shots"   # 19.10.0: arm64-vice-check.py keeps a PNG of each step
           SHARD=${{ matrix.shard }} SHARDS=11 SUITE_JOBS=${{ matrix.shard < 5 && 3 || 1 }} ./tools/checks/ci-suite.sh
+      - name: Keep Vancouver Vice's screenshots (19.10.0)
+        if: always() && matrix.shard == 9
+        uses: actions/upload-artifact@v4
+        with:
+          name: vice-shots
+          path: ${{ runner.temp }}/vice-shots/*.png
+          retention-days: 14
+          if-no-files-found: ignore
       # A check that fails only on the runner is unreadable from the log
       # alone. Keep what every check leaves in /tmp (serial logs, raw
       # framebuffer dumps, PNGs) so the failure can be looked at, not guessed.
