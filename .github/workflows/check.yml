@@ -69,7 +69,8 @@ jobs:
           # sheet, or the landing's own checks and generators (13.21.5 ran the whole OS suite for a hero redesign).
           # 13.27.5: the book (docs/book, landing/book, tools/gen/gen-book.py) too: every push to it ran ~16 minutes of OS checks.
           # 13.27.9: and the screenshot scripts and their checks (13.27.8 ran the whole suite for a README picture); the demo job runs those checks.
-          if echo "$files" | grep -qvE '^landing/|^VERSION$|\.md$|^docs/brand/stickers/|^docs/.*\.(png|jpg|webp|svg)$|^architecture\.svg$|^tools/checks/(landing-|hero-|headline-sync-check\.mjs$|film-major-check\.py$)|^tools/film/|^docs/book/page\.html$|^tools/gen/(map\.py|gen_stickers\.py|landing-roadmap\.py|inject-landing-|gen-book\.py|readme-shots\.py|gen_readme_banner\.py)|^tools/(landing-shots\.py|landing_shots_manifest\.py)$|^tools/checks/readme-banner-check\.py$'; then
+          # 20.0.1: and the timeline's generator and the shots workflow (20.0.0, a docs-only major, ran all eleven shards for tools/gen/timeline.py).
+          if echo "$files" | grep -qvE '^landing/|^VERSION$|\.md$|^docs/brand/stickers/|^docs/.*\.(png|jpg|webp|svg)$|^architecture\.svg$|^tools/checks/(landing-|hero-|headline-sync-check\.mjs$|film-major-check\.py$)|^tools/film/|^docs/book/page\.html$|^tools/gen/(map\.py|gen_stickers\.py|landing-roadmap\.py|inject-landing-|gen-book\.py|readme-shots\.py|gen_readme_banner\.py|timeline\.py)|^tools/(landing-shots\.py|landing_shots_manifest\.py)$|^\.github/workflows/landing-shots\.yml$|^tools/checks/readme-banner-check\.py$'; then
             echo kernel=true >> "$GITHUB_OUTPUT"
           else
             echo kernel=false >> "$GITHUB_OUTPUT"
@@ -202,9 +203,11 @@ jobs:
             have=$(dpkg-query -W -f '${Version}' "$p:$a" 2>/dev/null || dpkg-query -W -f '${Version}' "$p" 2>/dev/null || true)
             if [ "$have" = "$v" ]; then cp "$d" ~/apt-debs/; fi
           done
-          echo "key=apt-debs-suite-${{ contains(fromJSON('[5, 6, 7, 8, 9, 10]'), matrix.shard) && '26.04' || '24.04' }}-v2-$(ls ~/apt-debs | sort | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+          # 20.0.1: never an empty set. A run cancelled before apt ran saved one (the sha256 of nothing) and, as the
+          # newest, it came back to the next run, whose shard 9 then took 9 min 41 s to download 48 MB.
+          if ls ~/apt-debs/*.deb >/dev/null 2>&1; then echo "key=apt-debs-suite-${{ contains(fromJSON('[5, 6, 7, 8, 9, 10]'), matrix.shard) && '26.04' || '24.04' }}-v2-$(ls ~/apt-debs | sort | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"; fi
       - name: Save downloaded packages
-        if: always() && steps.keep.outputs.key != steps.debs.outputs.cache-matched-key
+        if: always() && steps.keep.outputs.key != '' && steps.keep.outputs.key != steps.debs.outputs.cache-matched-key
         uses: actions/cache/save@v4
         with:
           path: ~/apt-debs
@@ -323,9 +326,11 @@ jobs:
             have=$(dpkg-query -W -f '${Version}' "$p:$a" 2>/dev/null || dpkg-query -W -f '${Version}' "$p" 2>/dev/null || true)
             if [ "$have" = "$v" ]; then cp "$d" ~/apt-debs/; fi
           done
-          echo "key=apt-debs-demo-24.04-v2-$(ls ~/apt-debs | sort | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+          # 20.0.1: never an empty set. A run cancelled before apt ran saved one (the sha256 of nothing) and, as the
+          # newest, it came back to the next run, whose shard 9 then took 9 min 41 s to download 48 MB.
+          if ls ~/apt-debs/*.deb >/dev/null 2>&1; then echo "key=apt-debs-demo-24.04-v2-$(ls ~/apt-debs | sort | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"; fi
       - name: Save downloaded packages
-        if: always() && steps.keep.outputs.key != steps.debs.outputs.cache-matched-key
+        if: always() && steps.keep.outputs.key != '' && steps.keep.outputs.key != steps.debs.outputs.cache-matched-key
         uses: actions/cache/save@v4
         with:
           path: ~/apt-debs

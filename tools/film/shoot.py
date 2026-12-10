@@ -72,36 +72,44 @@ def film(d):
     def mission():
         for a in ("notes", "weather", "calendar"): d.open_app(a)
         d.keys("ctrl", "up", wait=0); live(4); d.keys("esc", wait=1)
-    def dark():   # 20 (Themes): Settings, Display, Theme turned to Dark on camera, then the apps that follow it. Last: it leaves Dark on
+    def dark():   # 20 (Themes): Notes, Reminders and Calendar open in Light, Settings turns Theme to Dark on camera, and they come back dark. Last: it leaves Dark on
+        for a in ("notes", "reminders", "calendar"): d.open_app(a); live(1.2)   # no Stocks: the fixture server has no quotes
         d.open_app("settings"); grab(0.4)
         d.keys("down", wait=0.6); grab(0.3)                      # Display
         for _ in range(4): d.keys("tab", wait=0.3)               # Wallpaper, Glass, Screen saver, Accent, Theme (arm64-settings-check.py)
         live(2.5, (0.5, lambda: d.keys("right", wait=0)))         # Light to Dark: the bar, the frames and the dock flip
-        d.keys("esc", wait=1); grab(0.5)                         # Settings closes open apps when it opens, so they open after it
-        for a in ("notes", "reminders", "stocks"): d.open_app(a); live(1.6)
+        d.keys("esc", wait=0); live(2)                           # 19.14.0: the apps stayed open behind Settings and come back dark
         d.keys("ctrl", "up", wait=0); live(3); d.keys("esc", wait=1)
 
     os.makedirs(OUT, exist_ok=True)
+    scenes = (desktop, spotlight, notes, weather, samantha, face, launchpad, depths, snake, bricks, chess, calendar, mission, dark)
+    unknown = [n for n in ONLY if n not in [s.__name__ for s in scenes]]
+    if unknown: sys.exit("shoot: no scene named %s" % " ".join(unknown))   # a typo must not pass with the old clips in place
+    bad = []
     try:
-        for scene in (desktop, spotlight, notes, weather, samantha, face, launchpad, depths, snake, bricks, chess, calendar, mission, dark):
+        for scene in scenes:
             name = scene.__name__
             if ONLY and name not in ONLY: continue
             frames.clear(); d.point(W - 1, H - 1); time.sleep(0.6)
             try: scene()
-            except Exception: traceback.print_exc(); print("scene", name, "broke", flush=True)
+            except Exception: traceback.print_exc(); print("scene", name, "broke", flush=True); bad.append(name)
             time.sleep(0.3)
+            if not frames: bad.append(name); continue
             with open(tmp + "/list", "w") as f:
                 for p, s in frames: f.write("file '%s'\nduration %.4f\n" % (p, s))
                 f.write("file '%s'\n" % frames[-1][0])
             r = subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", tmp + "/list", "-vf", "fps=30", "-an", "-c:v", "libx264", "-preset", "medium",
                                 "-crf", "12", "-pix_fmt", "yuv444p", "%s/%s.mp4" % (OUT, name)])
             print("scene %s: %d frames, %.1f s, ffmpeg %d" % (name, len(frames), sum(s for _, s in frames), r.returncode), flush=True)
+            if r.returncode: bad.append(name)
             for p, _ in frames:
                 if os.path.exists(p): os.remove(p)
             for _ in range(4): d.keys("esc", wait=0.4)         # back to a bare desktop for the next one
             for _ in range(3): d.close()
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+    if "KERNEL CRASH" in d.uart(): bad.append("kernel crash")
+    if bad: sys.exit("shoot: FAIL %s" % ", ".join(sorted(set(bad))))   # red CI, not a green run with stale or broken clips
 
 
 if __name__ == "__main__":
