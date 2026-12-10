@@ -6,7 +6,7 @@ Where it is going, and what has shipped. Open work only. Finished work is in the
 
 A freestanding kernel for i386 and the Raspberry Pi 4, no libc.
 
-**Latest**: 19.14: live themes.
+**Latest**: 20: Themes.
 
 <!-- NOTE: The **Latest** field is public-facing copy synced to the landing page's h1/eyebrow. Must read as a feature announcement ("Introducing X."), never a changelog line. Update alongside version bumps. tools/gen/inject-landing-headline.sh reads this line automatically. -->
 
@@ -32,14 +32,14 @@ Rules:
 
 ### Version plan
 
-Where this goes, one major version at a time. 1 to 15 have shipped (see Shipped). 16 to 20 each have a gate: the proof that the major is done. Joshua confirms each number. 21 to 100 follow, each with a gate too.
+Where this goes, one major version at a time. 1 to 20 have shipped (see Shipped). 16 to 20 each had a gate: the proof that the major is done. Joshua confirms each number. 21 to 100 follow, each with a gate too.
 
 - **11 to 15, shipped.** 11 a laptop. 12 macOS 27 parity. 13 Bluetooth. 14 graphics: the Pi's V3D draws the desktop. 15 a 64-bit PC: the x86-64 desktop boots through UEFI firmware. Its 15.x steps are still open (see Now).
 - **16 On its own, shipped (2026-12-07).** Nothing needs the Mac. Samantha calls the model from the Pi over its own HTTPS, and the Mac relay is deleted. Left: TESTING.md step 49 on the board.
 - **17 Every core, shipped (2026-12-09).** Every core wakes on all three ports (15.9.0, x86-64 through UEFI 15.12.1), the Pi's cores 1 to 3 run app threads (8.11.0), and every core shares kernel work behind a lock (16.1.0). Gate passed in QEMU: `smp test` with `-smp 4` on all three ports (`i386-smp-check.py`, the arm64 and x86-64 smp checks). Released on Joshua's word before the board half, as 16 was. 17.1.0: `board` runs the board checks in one word (every core, `smp test`, heat, `gpu test`, `perf`). 17.x: the PC's cores take app threads, per-core run queues, the Pi's USB, Bluetooth and Wi-Fi polling on core 1 behind locks, then `smp test` on the board (issues 1206, 1229).
 - **18 Your files anywhere, shipped (2026-12-09).** A USB stick on the Pi's xHCI reads and lists (8.9.0), and since 17.2.0 an app copied onto a stick a Mac formatted runs from it (`stick run NAME`, held to a real Mac-made stick image in `arm64-stick-check.py`). Gate: a stick formatted on a Mac mounts, and an app copied onto it runs. Passed in QEMU; the board half is TESTING.md step 60. Released before it on Joshua's word (`/loop to v20`), as 16 and 17 were. 18.x: writing to the stick, apps as ELF files from disk (issues 1207, 1210), ext4 read-only.
-- **19 Any screen.** Both HDMI ports, external displays, and every app sharp at 2x. Gate: two monitors on the Pi (board).
-- **20 Themes.** Three to five whole-system themes in Settings: the colours of the desktop, the dock, the menu bar, windows and every app, picked in one place, with a dark mode by night. Joshua dropped the poster redesign on 2026-12-09 ("no more poster redesign, just themes"); 18.2.0's Poster wallpaper stays as one wallpaper. Gate: Joshua signs off on the desktop, the dock, one app and the login screen in each theme on the board.
+- **19 Any screen, shipped (2026-12-10).** Both HDMI ports, external displays, and every app sharp at 2x. Gate: two monitors on the Pi (board), TESTING.md step 61; released before it on Joshua's word.
+- **20 Themes, shipped (2026-12-10).** Three to five whole-system themes in Settings: the colours of the desktop, the dock, the menu bar, windows and every app, picked in one place, with a dark mode by night. Joshua dropped the poster redesign on 2026-12-09 ("no more poster redesign, just themes"); 18.2.0's Poster wallpaper stays as one wallpaper. Gate: Joshua signs off on the desktop, the dock, one app and the login screen in each theme on the board (TESTING.md 70 to 93). In QEMU every Pi screen and app paints all six choices (Light, Dark, Auto, Midnight, Graphite, Contrast), held by `arm64-theme-check.py`. Released before the board half on Joshua's word (`/loop to version 20`), as 16 to 19 were. 20.x: the board sign-off, more themes, the PC ports.
 - **Mobile companion** (Joshua, 2026-12-02: "an iOS counterpart"). Not the 2027 phone port. A SwiftUI iPhone app that talks to the machine over Bluetooth and the local network, never through a Mac. It sets up Wi-Fi on a fresh card, runs `update`, syncs Notes, Calendar and files, mirrors the screen, and talks to Samantha. Its steps are minors. It takes the next major when its gate passes. Gate: a fresh Pi set up and updated from the phone alone, with no keyboard plugged in.
 - **Goals with no number yet.** Each takes the next major when its gate passes, in whatever order they finish. Printers and scanners (IPP and eSCL; gate: the Mac's stub printer in QEMU, then a real printer). Power management that beats the laptop's stock OS on battery (gate: timed on the board). No phone before 2027 (Joshua, 2026-11-15: "it's a computer not a phone").
 
@@ -276,3 +276,5 @@ One line per major version. Each point release is in the GitHub releases and `gi
 - **16.0, On its own (2026-12-07)**: nothing needs the Mac; Samantha, speech and updates go over the Pi's own HTTPS.
 - **17.0, Every core (2026-12-09)**: every core awake on the Pi, the PC and the 64-bit PC, sharing kernel work behind a lock; the Pi's extra cores run apps.
 - **18.0, Your files anywhere (2026-12-09)**: a USB stick a Mac formatted reads, and an app copied onto it runs with `stick run`.
+- **19.0, Any screen (2026-12-10)**: a second monitor, every Pi app sharp at 2x.
+- **20.0, Themes (2026-12-10)**: Light, Dark, Auto, Midnight, Graphite and Contrast across the desktop, the dock, the menu bar, windows, the login screen and every Pi app, picked in Settings; open apps turn live behind it.

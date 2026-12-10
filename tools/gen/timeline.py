@@ -22,10 +22,12 @@ SHIPPED = [   # (date, version, what it brought): docs/ROADMAP.md's Shipped list
     ('Dec 7', '16.0', 'on its own: no Mac needed'),
     ('Dec 9', '17.0', 'every core'),
     ('Dec 9', '18.0', 'your files anywhere'),
+    ('Dec 10', '19.0', 'any screen: two monitors, sharp at 2x'),
+    ('Dec 10', '20.0', 'themes: six looks in Settings'),
 ]
 NEXT = [
-    ('19', 'any screen: two monitors, sharp at 2x'),
-    ('20', 'themes: whole-system looks in Settings'),
+    ('21', 'a smooth desktop'),
+    ('22', 'a network you can lean on'),
 ]
 
 W = 420
