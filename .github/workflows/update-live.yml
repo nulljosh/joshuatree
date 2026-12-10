@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        src: [tag-16.0.0, tree, tag-16.0.0-1080p, tree-1080p]
+        src: [tag-16.0.0, tree, tree-1080p]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -27,7 +27,8 @@ jobs:
       - name: update against GitHub
         run: |
           case "${{ matrix.src }}" in tag-16.0.0*) git worktree add /tmp/src16 16.0.0; src=/tmp/src16;; *) src=.;; esac
-          # a Pi on a 1080p (or 4K, halved) screen: its framebuffer is GPU memory, so the 16 MiB heap is all the kernel's;
-          # QEMU's ramfb comes out of the heap, so it grows by exactly that: 16 MiB + 1920 x 1080 x 4 = 25071616
-          case "${{ matrix.src }}" in *-1080p) export JT_KFLAGS="-DFB_BOOT_W=1920 -DFB_BOOT_H=1080 -DHEAP_SIZE=25071616UL";; esac
+          # a Pi on a 1080p (or 4K, halved) screen: its framebuffer is GPU memory, so the heap is all the kernel's; QEMU's
+          # ramfb comes out of the heap, so HEAP_RAMFB (kmain.h, 20.0.2) grows it by exactly that, 1920 x 1080 x 4.
+          # 16.0.0 at 1080p fails here (its 16 MiB heap, the bug 20.0.2 fixes), so it is not a row: a Pi on it flashes once.
+          case "${{ matrix.src }}" in *-1080p) export JT_KFLAGS="-DFB_BOOT_W=1920 -DFB_BOOT_H=1080 -DHEAP_RAMFB=8294400UL";; esac
           python3 tools/checks/update-live-check.py "$src" 16.0.0

@@ -272,8 +272,13 @@ extern int mc_mode;
 #define GICC(o) REG(GICC_BASE + (o))
 extern unsigned long heap_next;
 extern unsigned heap_oom;
+#ifndef HEAP_RAMFB   /* 20.0.2: what a check's bigger ramfb takes out of the heap in QEMU; a Pi's screen is GPU memory, never heap */
+#define HEAP_RAMFB 0UL
+#endif
 #ifndef HEAP_SIZE   /* the oomtest builds (Makefile) shrink it so an allocation fails on purpose */
-#define HEAP_SIZE (16UL << 20)
+#define HEAP_SIZE ((32UL << 20) + HEAP_RAMFB)   /* 20.0.2: 32 MiB, was 16. On a 1080p Pi the desktop left under 6 MiB in one piece, so
+                                                    update install could not hold the 5.3 MB kernel ("could not be fetched") and a
+                                                    staged kernel could not read itself back to commit (update-live-check.py at 1080p) */
 #endif
 extern int hover_slot;
 int in_box(int x, int y, int bx, int by, int bw, int bh);

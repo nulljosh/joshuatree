@@ -5,8 +5,9 @@ JT_VERSION (16.0.0 by default, what the test card in the Pi runs), boots it in Q
 types `update` then `update install` in the Terminal and reads what it says. Passes when the latest release is staged
 on the card byte for byte: KERNEL8.NEW is the release's kernel8.img and KERNEL8.SIG its kernel8.sig.
 It talks to github.com, so it runs from update-live.yml, never on the PR path.
-JT_KFLAGS adds kernel flags: update-live.yml builds one at 1080p with the Pi's heap left over (16 MiB, plus the ramfb
-QEMU takes out of it), as a Pi on a 1080p or 4K screen has.
+JT_KFLAGS adds kernel flags: update-live.yml builds one at 1080p with HEAP_RAMFB, so QEMU's ramfb comes on top of the heap
+a Pi has, as on a Pi with a 1080p or 4K screen. 20.0.2: there a 16 MiB heap left under 6 MiB in one piece and `update install`
+said "the image could not be fetched"; the 32 MiB heap holds it. Discriminating: HEAP_SIZE=16 MiB plus HEAP_RAMFB fails the same way.
 Usage: tools/checks/update-live-check.py [SRC] [JT_VERSION]
 """
 import json, os, shutil, socket, subprocess, sys, time, urllib.request
