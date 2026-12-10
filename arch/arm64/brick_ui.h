@@ -1,4 +1,5 @@
-/* Brick in the existing ARM app window. All game timing uses the hardware counter. */
+/* Brick in the existing ARM app window. All game timing uses the hardware counter. 19.12.0: the well, the court (the
+   dock tray's colour, as it always was in Light), the paddle, the ball and the text follow the theme. */
 #include "brick.h"
 static struct brick_game brick;
 static int brick_left, brick_right;
@@ -12,22 +13,23 @@ void brick_paint(void) {
     score[sizeof score - 2] = '0' + brick.lives;
     cur_hide();
     gui_draw_window_frame(win_lx, win_ly, win_lw, win_lh, "Brick");
-    gui_text(score, x, y - 22, 0x001C1C1E);
-    window_rect(x, y, BRICK_W, BRICK_H, 0x00EFEBE4);
+    window_rect(win_lx + 8, win_ly + 30, win_lw - 16, win_lh - 38, WELL);   /* Light: the frame's own cream, so no change */
+    gui_text(score, x, y - 22, PANEL_INK);
+    window_rect(x, y, BRICK_W, BRICK_H, COURT);
     for (unsigned i = 0; i < 32; i++) if (brick.bricks & (1u << i))
         window_rect(x + 12 + (int)(i % 8) * 54, y + 16 + (int)(i / 8) * 24, 48, 16,
                     i < 16 ? 0x00b5502c : 0x00C88A6D);
-    window_rect(x + brick.paddle - BRICK_PW / 2, y + BRICK_PY, BRICK_PW, 7, 0x001C1C1E);
-    window_rect(x + brick.x - BRICK_R, y + brick.y - BRICK_R, BRICK_R * 2, BRICK_R * 2, 0x001C1C1E);
+    window_rect(x + brick.paddle - BRICK_PW / 2, y + BRICK_PY, BRICK_PW, 7, PANEL_INK);
+    window_rect(x + brick.x - BRICK_R, y + brick.y - BRICK_R, BRICK_R * 2, BRICK_R * 2, PANEL_INK);
     const char *message = brick.state == 2 ? "You cleared the wall. Space to play again."
         : brick.state == 3 ? "Game over. Space to play again."
         : brick.paused ? "Paused. Space or click to resume."
         : !brick.state ? "Space or click to launch." : "";
     if (*message) {
-        window_rect(x + 12, y + 125, BRICK_W - 24, 28, 0x00faf8f4);
-        gui_text(message, x + (BRICK_W - gui_text_width(message)) / 2, y + 131, 0x001C1C1E);
+        window_rect(x + 12, y + 125, BRICK_W - 24, 28, PANEL);
+        gui_text(message, x + (BRICK_W - gui_text_width(message)) / 2, y + 131, PANEL_INK);
     }
-    gui_text("Arrows / A D or mouse   Space pause   R restart   Esc close", x, y + BRICK_H + 10, 0x0075726E);
+    gui_text("Arrows / A D or mouse   Space pause   R restart   Esc close", x, y + BRICK_H + 10, PANEL_HINT);
     fb_flush(win_lx * s, win_ly * s, win_lw * s, win_lh * s);
     cur_show();
 }

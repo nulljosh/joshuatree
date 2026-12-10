@@ -10,25 +10,39 @@
    Pi changes them. 18.14.0: tray and tray_rule are the dock's, gui_tray and gui_tray_rule there; the Pi's dock tiles are
    blended against gui_tray, and its kept magnify tiles re-blend when it changes. 19.12.0: panel is the card Spotlight,
    the Launchpad and Mission Control draw on, panel_ink and panel_hint its text, panel_rule its hairline, panel_chip Mission
-   Control's unselected desktop chips and empty thumbnails, panel_grey a name that cannot open (the Trash). Pure: no kernel state, so the check builds
+   Control's unselected desktop chips and empty thumbnails, panel_grey a name that cannot open (the Trash). well is
+   a kernel-drawn window's content well (Clock, Brick), cream in Light as gui_paint.c's frame leaves it. Pure: no kernel state, so the check builds
    it on the host. */
 #ifndef THEME_H
 #define THEME_H
 #define THEMES 2
 #define THEME_DEFAULT 0
 struct jt_theme { const char *name; unsigned glass, ink, rule; int min_a; unsigned band, band_ink, band_rule, hint, tray, tray_rule;
-                  unsigned panel, panel_ink, panel_hint, panel_rule, panel_chip, panel_grey; };
+                  unsigned panel, panel_ink, panel_hint, panel_rule, panel_chip, panel_grey, well; };
 static const struct jt_theme jt_themes[THEMES] = {
     { "Light", 0x00FFFFFFu, 0x001C1C1Eu, 0x00BDB8B0u, 0,      /* MENUBAR_RULE, the bar's ink since 3.x */
       0x00F5F0EBu, 0x001C1C1Eu, 0x00D9D3CBu, 0x0075726Eu,     /* the window frame as it always was (kernel/gui_paint.c) */
       0x00EFEBE4u, 0x00D6D0C6u,                                /* the dock tray, DOCK_TRAY_COLOR, and its hairlines */
-      0x00FAF8F4u, 0x001C1C1Eu, 0x0075726Eu, 0x00DDD8CEu, 0x00E6E1D9u, 0x00A8A39Cu },   /* Spotlight's and the Launchpad's card as they were */
+      0x00FAF8F4u, 0x001C1C1Eu, 0x0075726Eu, 0x00DDD8CEu, 0x00E6E1D9u, 0x00A8A39Cu,
+      0x00F5F0EBu },   /* Spotlight's and the Launchpad's card as they were */
     { "Dark",  0x001C1C1Eu, 0x00F5F5F7u, 0x00000000u, 176,
       0x002C2C2Eu, 0x00F5F5F7u, 0x001C1C1Eu, 0x00AEAEB2u,
       0x003A3A3Cu, 0x0048484Au,
-      0x002C2C2Eu, 0x00F5F5F7u, 0x00AEAEB2u, 0x0048484Au, 0x003A3A3Cu, 0x006C6C70u },
+      0x002C2C2Eu, 0x00F5F5F7u, 0x00AEAEB2u, 0x0048484Au, 0x003A3A3Cu, 0x006C6C70u,
+      0x001C1C1Eu },
 };
 static inline int theme_clamp(int i) { return ((i % THEMES) + THEMES) % THEMES; }
+/* 19.12.0: the kernel's own screens (keys.c's Spotlight, Launchpad and Mission Control; desk.c's Clock and Brick) read the
+   theme showing, settings.c's ui_theme, through these. Macros only, so the host check still builds this file alone. */
+extern int ui_theme;
+#define PANEL       (jt_themes[theme_clamp(ui_theme)].panel)
+#define PANEL_INK   (jt_themes[theme_clamp(ui_theme)].panel_ink)
+#define PANEL_HINT  (jt_themes[theme_clamp(ui_theme)].panel_hint)
+#define PANEL_RULE  (jt_themes[theme_clamp(ui_theme)].panel_rule)
+#define PANEL_CHIP  (jt_themes[theme_clamp(ui_theme)].panel_chip)
+#define PANEL_GREY  (jt_themes[theme_clamp(ui_theme)].panel_grey)
+#define WELL        (jt_themes[theme_clamp(ui_theme)].well)
+#define COURT       (jt_themes[theme_clamp(ui_theme)].tray)   /* Brick's court: the dock tray's colour */
 static inline unsigned theme_alpha(int t, int a) {   /* the glass's share of 256 this theme mixes in, given Settings' Glass */
     int m = jt_themes[theme_clamp(t)].min_a;
     return (unsigned)(a < m ? m : a);

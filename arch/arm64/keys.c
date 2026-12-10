@@ -1,13 +1,7 @@
 /* keys.c: cut out of main.c (the god-file split). Keyboard only: Spotlight and the Launchpad by key, the dock by key, and the desktop's chords. Built as part of main.o (the Makefile's MAINSRC) with
    main.c's own flags; what it shares with main.c is declared in kmain.h. */
 #include "kmain.h"
-#include "theme.h"   /* 19.12.0: Spotlight's, the Launchpad's and Mission Control's card follow Settings' Theme */
-#define PANEL       (jt_themes[theme_clamp(ui_theme)].panel)
-#define PANEL_INK   (jt_themes[theme_clamp(ui_theme)].panel_ink)
-#define PANEL_HINT  (jt_themes[theme_clamp(ui_theme)].panel_hint)
-#define PANEL_RULE  (jt_themes[theme_clamp(ui_theme)].panel_rule)
-#define PANEL_CHIP  (jt_themes[theme_clamp(ui_theme)].panel_chip)
-#define PANEL_GREY  (jt_themes[theme_clamp(ui_theme)].panel_grey)
+#include "theme.h"   /* 19.12.0: Spotlight's, the Launchpad's and Mission Control's card follow Settings' Theme (PANEL...) */
 /* ---- Keyboard only: the Pi has no mouse yet, and the Terminal (the agent's prompt) could only be opened by a click.
    F1 or Cmd+Space opens Spotlight, a small bar over the desktop: type to filter the dock's names, Up and Down to
    choose, Enter opens, Esc closes. With no pane holding the keys (the Console takes none), Left and Right move the

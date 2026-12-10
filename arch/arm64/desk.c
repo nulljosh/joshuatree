@@ -965,6 +965,8 @@ void desktop_wall_changed(void) {   /* settings.c: the colour is already set */
     if (!fb || !desktop_up) return;
     wall_repaint();
     if (settings_live) set_paint();
+    else if (clock_live) clock_paint();   /* 19.12.0: Auto turned under the Clock or Brick: repaint them in the theme */
+    else if (brick_live) brick_paint();
     else if (con_live) { con_live = 0; pane_open(cp); }
 }
 static void fb_init(void) {
