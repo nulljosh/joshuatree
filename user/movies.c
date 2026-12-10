@@ -33,10 +33,20 @@
 int jpeg_decode_scaled(const unsigned char *data, unsigned int len, unsigned short *dst,
                        unsigned int dw, unsigned int dh, unsigned int *w, unsigned int *h);
 
-#define BG     0x00FAF8F6
-#define INK    0x001C1C1E
-#define DIM    0x0075726E
-#define RULE   0x00E0D8CE
+/* 19.8.0: the page's colours are pairs, Dark's first; draw_all() asks the theme (jt_dark, JT_SYS_THEME) and so does
+   the idle loop. Light is the old page to the bit. PALE was both the list's selected row and the light ink drawn on the
+   black stage and on a file's icon: the row is SELROW now, a pair, and PALE stays one colour for the stage. On i386,
+   which has no JT_SYS_THEME, dark is the constant 0 and Movies stays Light. */
+#if defined(__i386__)
+#define dark 0
+#else
+static int dark JT_DATA;
+#endif
+#define BG     (dark ? 0x001C1C1Eu : 0x00FAF8F6u)
+#define INK    (dark ? 0x00F5F5F7u : 0x001C1C1Eu)
+#define DIM    (dark ? 0x00AEAEB2u : 0x0075726Eu)
+#define RULE   (dark ? 0x0038383Au : 0x00E0D8CEu)
+#define SELROW (dark ? 0x002C2C2Eu : 0x00F5F0EBu)
 #define ACCENT jt_accent()   /* 13.21.0: the accent Settings picked */
 #define STAGE  0x00111111
 #define PALE   0x00F5F0EB
@@ -518,7 +528,7 @@ static void draw_list(void) {
     for (int i = 0; i < rows && top + i < count; i++) {
         const struct jt_dirent *e = &raw[order[top + i]];
         int y = 50 + i * ROW_H;
-        if (top + i == sel) rect(14, y, W - 28, ROW_H - 2, PALE);
+        if (top + i == sel) rect(14, y, W - 28, ROW_H - 2, SELROW);
         if (e->is_dir) rect(22, y + 7, 12, 10, DIM); else { rect(22, y + 5, 12, 14, ACCENT); rect(27, y + 9, 3, 6, PALE); }
         char nm[JT_DIRENT_NAME + 2]; int n = 0;
         for (int k = 0; e->name[k] && n < JT_DIRENT_NAME - 1; k++) nm[n++] = e->name[k];
@@ -543,6 +553,9 @@ static void draw_err(void) {
 }
 
 static void draw_all(unsigned pos_ms) {
+#if !defined(__i386__)
+    dark = jt_dark();
+#endif
     layout();
     if (mode == M_PICK) { draw_list(); return; }
     if (mode == M_ERR) { draw_err(); return; }
@@ -732,6 +745,14 @@ void _start(int argc, char **argv) {
         flags = 0;
         if (mode == M_PLAY) tick();
         if (r == -11 /* -EAGAIN */) {
+#if !defined(__i386__)
+            if (fs) { /* full screen is the black stage in either theme; leaving it repaints in the theme of the moment */ }
+            else if (jt_dark() != dark) {   /* Auto turned the theme */
+                draw_all(mode == M_PLAY ? clock_ms() : 0);
+                jt_write(1, dark ? "movies: theme dark\n" : "movies: theme light\n", dark ? 19 : 20);
+                dirty = 0; flags = JT_POLL_PRESENT; continue;
+            }
+#endif
             if (dirty) {
                 if (mode == M_PLAY && !fs) draw_bar(clock_ms()); else if (mode != M_PLAY) draw_all(0);
                 dirty = 0; flags = JT_POLL_PRESENT;

@@ -130,7 +130,9 @@ APPS = [("user/stocks_pi.c", {"BG": 0x00F5F0EB, "SIDEBG": 0x00F1ECE6, "RULE": 0x
          ["INK", "DIM", "FADE"], ["BG", "SIDE", "SEL", "SELOFF"]),
         ("user/quotes.c", {"BG": 0x00FAF8F6, "OPT": 0x00F1EDE7, "RIGHT": 0x00CFE8D2, "MISS": 0x00F0D0CC, "INK": 0x001C1C1E,   # 19.7.0
                            "HINT": 0x0075726E},
-         ["INK", "HINT"], ["BG", "OPT", "RIGHT", "MISS"])]
+         ["INK", "HINT"], ["BG", "OPT", "RIGHT", "MISS"]),
+        ("user/movies.c", {"BG": 0x00FAF8F6, "INK": 0x001C1C1E, "DIM": 0x0075726E, "RULE": 0x00E0D8CE, "SELROW": 0x00F5F0EB},   # 19.8.0
+         ["INK", "DIM"], ["BG", "SELROW"])]
 worst_app = 99.0
 for path, light, inks, grounds in APPS:
     src = open(os.path.join(ROOT, path)).read()
@@ -164,4 +166,4 @@ for name, a, b, want in [("the lane without its + 1", "(g + 1) * al", "g * al", 
 if fails: print("FAIL: " + "; ".join(fails)); sys.exit(1)
 print("PASS: theme.h: Light is the old bar and window frame to the bit at every Glass; Dark's ink is at least %s to 1 over any wallpaper at any Glass; "
       "every title reads on its band; the index wraps; desk.c's bar, gui_paint.c's frames and the dock read the theme (two mutants fail); "
-      "Stocks', Reminders', Mail's, Notes', Calendar's, Weather's, Music's, Books', Photos', Files' and Coda's Light pages (and the phone keyboard) are the old ones and their Dark inks are at least %.2f to 1" % (out.split()[-1], worst_app))
+      "Stocks', Reminders', Mail's, Notes', Calendar's, Weather's, Music's, Books', Photos', Files', Coda's and Movies' Light pages (and the phone keyboard) are the old ones and their Dark inks are at least %.2f to 1" % (out.split()[-1], worst_app))
