@@ -30,6 +30,14 @@ Settings, Display, Theme picks how the whole desktop looks. **Light** is the one
 
 Apps can ask which one is showing. Stocks, Reminders, Mail, Notes, Calendar, Music, Books, Photos, Files, Coda, Movies, Keyrate and the games paint their own pages dark too, Weather turns its blue sky to night, and so does the on-screen keyboard Notes shows on a phone. One left open turns by itself when Auto changes over, because each asks again whenever it is idle. Open apps keep running behind Settings, and when you close it they are back, in the new theme. A check measures every dark colour against the text drawn on it, so nothing gets too dim to read.
 
+## Moving windows, and what is running
+
+Every window moves by its title band and grows by any edge or corner, the top one too. A window behind the others comes forward and follows the pointer in one press, as on a Mac.
+
+**Activity** shows what is running: each app with its share of the processor, its memory, its threads and its process number, and the kernel's own memory. Pick an app and press End, and it stops before its next turn. Activity will not end itself or the kernel; Esc closes it.
+
+> **Try it yourself** Open Snake, then press Cmd and Space, type `act` and press Return. Snake is in the list. Press End.
+
 ## Big screens and second screens
 
 On a big monitor (1080p), Joshua Tree draws everything at twice the size, so it is not tiny. Every app draws at the screen's real pixels, so text and edges stay sharp, not blurry. Plug a second monitor into the Pi's other port and it shows the same desktop. Settings, Display, Second screen turns it off and on again.

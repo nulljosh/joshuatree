@@ -21,6 +21,8 @@
 #define RS_L 1
 #define RS_R 2
 #define RS_B 4
+#define RS_T 8      /* 20.1.0: the top edge, a thin strip over the title band */
+#define RS_TOP 3     /* logical px inside the top edge that take hold of it (the rest of the band moves the window) */
 #define RS_ZONE 12   /* logical px inside an edge that take hold of it */
 #define RS_OUT 5     /* 15.12.0: and outside it, where a hand used to a Mac reaches */
 #define MIN_WIN_W 320   /* the smallest the Console, Terminal, Browser and Clock shrink to (Brick keeps its first size) */
@@ -41,7 +43,8 @@ static int *win_rc(int t, int i) {   /* window t's x, y, w, h (i = 0..3); the ap
     return t == WT_APP ? b[i] : a[t][i];
 }
 int drag_on, drag_dx, drag_dy;   /* a title-band press is moving the window; where inside it the pointer took hold, logical px */
-static int rs_on, rs_dx, rs_dy;         /* an edge press is resizing it: the edges taken (RS_*), and how far the pointer was past the right and bottom edges */
+static int rs_on, rs_dx, rs_dy, rs_dt;  /* an edge press is resizing it: the edges taken (RS_*), and how far the pointer was past the right and bottom edges (rs_dt: below the top) */
+static int grab_quiet, grab_was[4];     /* 20.1.0: the hold began with a raise; a press and release that moved nothing says nothing */
 static int drag_t;                      /* which window (WT_*) either is acting on */
 int win_dragging(void) { return drag_on || rs_on; }   /* 13.23.1: app_tick gives the apps no slices while a window is held, so a pass is the drag alone */
 int app_drag;
@@ -61,8 +64,10 @@ static void win_limits(int t, int *minw, int *minh) {   /* a window opens at its
 }
 static int win_grab(int t, int x, int y) {   /* what a press at (x, y) takes hold of: GRAB_TITLE, a mask of RS_* edges, or 0 for the window's inside */
     int wx = *win_rc(t, 0), wy = *win_rc(t, 1), ww = *win_rc(t, 2), wh = *win_rc(t, 3);
-    if (!in_box(x, y, wx - RS_OUT, wy, ww + 2 * RS_OUT, wh + RS_OUT)) return 0;
-    if (y < wy + 30 && !in_box(x, y, wx, wy, ww, wh)) return 0;
+    if (!in_box(x, y, wx - RS_OUT, wy - RS_OUT, ww + 2 * RS_OUT, wh + 2 * RS_OUT)) return 0;
+    int lr = (x < wx + RS_ZONE ? RS_L : 0) | (x >= wx + ww - RS_ZONE ? RS_R : 0);
+    if (y < wy + RS_TOP) return RS_T | lr;   /* 20.1.0: the top edge, and its corners */
+    if (y < wy + 30 && (x < wx + RS_TOP || x >= wx + ww - RS_TOP)) return x < wx + RS_TOP ? RS_L : RS_R;   /* 20.1.0: beside the title band the sides still resize */
     if (y < wy + 30) {   /* the title band, but not the three dots (radius 7, a pixel spare) */
         for (int d = 0; d < 3; d++) { int dx = x - (wx + 24 + 22 * d), dy = y - (wy + 16); if (dx * dx + dy * dy <= 8 * 8) return 0; }
         return GRAB_TITLE;
@@ -175,20 +180,26 @@ void win_move_to(int nx, int ny) {   /* the front window (or the Console family'
     win_set(t, nx, ny, w, h);
 }
 static void win_resize_to(int lx, int ly) {   /* the pointer is at (lx, ly): the grabbed edges follow it, the others stay */
-    int t = drag_t, s = (int)window_scale(), bottom = gui_dock_band_top() - 22, sw = (int)fb_w / s, mnw, mnh;
-    int x = *win_rc(t, 0), y = *win_rc(t, 1), w = *win_rc(t, 2), h = *win_rc(t, 3), r = x + w, nx = x, nw = w, nh = h;
+    int t = drag_t, s = (int)window_scale(), bottom = gui_dock_band_top() - 22, top = sg(MENUBAR_H) / s + 8, sw = (int)fb_w / s, mnw, mnh;
+    int x = *win_rc(t, 0), y = *win_rc(t, 1), w = *win_rc(t, 2), h = *win_rc(t, 3), r = x + w, bm = y + h, nx = x, ny = y, nw = w, nh = h;
     win_limits(t, &mnw, &mnh);
+    if (rs_on & RS_T) {   /* 20.1.0: the top edge follows the pointer, the bottom stays; never above the menu bar's strip */
+        ny = ly - rs_dt; if (ny < top) ny = top;
+        nh = bm - ny; if (nh < mnh) nh = mnh;
+        ny = bm - nh;
+    }
     if (rs_on & RS_R) nw = lx - rs_dx - x;
     if (rs_on & RS_L) { nx = lx - rs_dx; nw = r - nx; }
     if (rs_on & RS_B) nh = ly - rs_dy - y;
     if (rs_on & RS_R) { if (nw > sw - x) nw = sw - x; }
     if (rs_on & RS_L) { if (nw > r) nw = r; }
     if (nw < mnw) nw = mnw;
-    if (nh > bottom - y) nh = bottom - y;
+    if (nh > bottom - ny) nh = bottom - ny;
     if (nh < mnh) nh = mnh;
     if (rs_on & RS_L) nx = r - nw;
+    if (rs_on & RS_T) ny = bm - nh;
     if (t == WT_APP && (unsigned long)(nw - 16) * (unsigned)(nh - 40) * 4 > UWIN_MAX) return;   /* the app's buffer must fit its mapped window: the size stays where it last fit */
-    win_set(t, nx, y, nw, nh);
+    win_set(t, nx, ny, nw, nh);
 }
 /* 13.6.0: the green dot. The front window fills the space between the menu bar and the dock's band, and a second press puts it
    back where it was. ponytail: a saved rectangle outlives its window; it is only read while the window sits exactly full, so a
@@ -205,8 +216,9 @@ static void win_zoom(int t) {
 }
 void drag_end(void) {
     if (!drag_on && !rs_on) return;
-    int t = drag_t, was_sizing = rs_on;
-    drag_on = rs_on = 0;
+    int t = drag_t, was_sizing = rs_on, q = grab_quiet;
+    drag_on = rs_on = 0; grab_quiet = 0;
+    if (q && *win_rc(t, 0) == grab_was[0] && *win_rc(t, 1) == grab_was[1] && *win_rc(t, 2) == grab_was[2] && *win_rc(t, 3) == grab_was[3]) return;   /* 20.1.0: a raise that only raised */
     con_quiet = 1; uart_puts("window at "); uart_dec((unsigned)*win_rc(t, 0)); uart_putc(','); uart_dec((unsigned)*win_rc(t, 1)); uart_putc('\n');
     if (was_sizing) {
         con_quiet = 1; uart_puts("window size "); uart_dec((unsigned)*win_rc(t, 2)); uart_putc('x'); uart_dec((unsigned)*win_rc(t, 3)); uart_putc('\n');
@@ -248,11 +260,27 @@ static int on_zoom_dot(int x, int y, int wx, int wy) { int dx = x - (wx + 68), d
 static int on_close_dot(int x, int y, int wx, int wy) { int dx = x - (wx + 24), dy = y - (wy + 16); return dx * dx + dy * dy <= 8 * 8; }   /* gui_draw_window_frame's red dot, radius 7 */
 void dock_activate(int slot);
 void ask_prefill(const char *s);   /* ask.c: type s on the Terminal's empty line */
-const char *const game_names[14] = {"Mines", "Toroid", "Hamurabi", "Keyrate", "Solitaire", "Paddle", "Bricks", "Depths", "Snake", "Chess", "Movies", "Photos", "Coda", "Vice"};   /* 6.1.0: Movies, then 12.0 Photos, not games */
+const char *const game_names[15] = {"Mines", "Toroid", "Hamurabi", "Keyrate", "Solitaire", "Paddle", "Bricks", "Depths", "Snake", "Chess", "Movies", "Photos", "Coda", "Vice", "Activity"};   /* 6.1.0: Movies, then 12.0 Photos, not games; 20.1.0 Activity, the task manager */
 int lp_mode;                       /* 4.1.2: spot_live holds the Launchpad's card, not Spotlight's bar */
 void lp_open(void);
 void lp_click(int lx, int ly);
 void mc_click(int lx, int ly);   /* keys.c */
+static int win_take(int wt, int grab, int lx, int ly) {   /* the press took hold of window wt's title band or edges (grab): the drag or resize begins */
+    if (wt < 0 || !grab) return 0;
+    drag_t = wt;
+    if (grab == GRAB_TITLE) { drag_on = 1; drag_dx = lx - *win_rc(wt, 0); drag_dy = ly - *win_rc(wt, 1); return 1; }
+    rs_on = grab; rs_dx = lx - (*win_rc(wt, 0) + *win_rc(wt, 2)); rs_dy = ly - (*win_rc(wt, 1) + *win_rc(wt, 3)); rs_dt = ly - *win_rc(wt, 1);
+    if (grab & RS_L) rs_dx = lx - *win_rc(wt, 0);
+    return 1;
+}
+/* 20.1.0: a press on a window behind raises it, and when it lands on that window's title band or an edge it takes hold of it
+   at once, as on a Mac: one press to bring it forward and drag it (it was a press to raise, then a second press to drag). */
+static void raise_take(int lx, int ly) {
+    int wt = win_target();
+    if (wt < 0) return;
+    for (int i = 0; i < 4; i++) grab_was[i] = *win_rc(wt, i);
+    if (win_take(wt, win_grab(wt, lx, ly), lx, ly)) grab_quiet = 1;
+}
 void pointer_click(void) {   /* the left button went down */
     if (!fb) return;
     int s = (int)window_scale(), lx = (int)mouse_x / s, ly = (int)mouse_y / s, slot = gui_dock_hit_test(lx, ly);
@@ -266,14 +294,13 @@ void pointer_click(void) {   /* the left button went down */
     if (slot < 0 && app_front) {   /* a press on an app window that is not the front one raises it first */
         for (unsigned z = 0; z < app_zn; z++) {
             struct app *w = &apps[app_z[z]];
-            if (w->wbytes && in_box(lx, ly, w->lx, w->ly, w->lw, w->lh)) { if ((int)w->slot != app_top) { ap = w; app_raise(); return; } break; }
+            if (w->wbytes && in_box(lx, ly, w->lx, w->ly, w->lw, w->lh)) { if ((int)w->slot != app_top) { ap = w; app_raise(); raise_take(lx, ly); return; } break; }
         }
     }
     int on_app = app_wbytes && !ap->min && in_box(lx, ly, app_lx, app_ly, app_lw, app_lh);
     int wt = slot < 0 ? win_target() : -1, grab = wt >= 0 ? win_grab(wt, lx, ly) : 0;   /* the front window's title band or an edge takes hold of it */
     if (wt >= 0 && on_zoom_dot(lx, ly, *win_rc(wt, 0), *win_rc(wt, 1))) { win_zoom(wt); return; }
-    if (grab == GRAB_TITLE) { drag_on = 1; drag_t = wt; drag_dx = lx - *win_rc(wt, 0); drag_dy = ly - *win_rc(wt, 1); return; }
-    if (grab) { rs_on = grab; drag_t = wt; rs_dx = lx - (*win_rc(wt, 0) + *win_rc(wt, 2)); rs_dy = ly - (*win_rc(wt, 1) + *win_rc(wt, 3)); if (grab & RS_L) rs_dx = lx - *win_rc(wt, 0); return; }
+    if (win_take(wt, grab, lx, ly)) return;
     if (brick_live && slot < 0) {
         if (spot_live) return;
         if (on_close_dot(lx, ly, win_lx, win_ly)) brick_close();
@@ -306,9 +333,9 @@ void pointer_click(void) {   /* the left button went down */
             if (in_box(lx, ly, x, y, w, h)) { calc_did(calc_press(calc_key(i))); return; }
         }
     } else if (on_win && con_live && !calc_front && !app_front) { if (on_close_dot(lx, ly, win_lx, win_ly)) console_close(); }
-    else if (on_calc) calc_raise();                    /* ...one behind it comes to the front with the keys */
-    else if (on_app) app_raise();
-    else if (on_win && con_live) pane_open(cp);
+    else if (on_calc) { calc_raise(); raise_take(lx, ly); }   /* ...one behind it comes to the front with the keys (20.1.0: and its title band or an edge is held) */
+    else if (on_app) { app_raise(); raise_take(lx, ly); }
+    else if (on_win && con_live) { pane_open(cp); raise_take(lx, ly); }
 }
 const char *dock_app_name(int slot) {   /* the EL0 app a slot starts, by its user_apps name; 0 for the kernel-drawn ones */
     return slot == SPOT_MUSIC ? "Music" : slot == SPOT_BOOKS ? "Books" : slot == SPOT_FINDER || slot == 1 ? "Finder" : slot >= SPOT_GAME0 ? game_names[slot - SPOT_GAME0] : slot >= GUI_ICON_COUNT ? spot_name(slot) : dock_names[slot];

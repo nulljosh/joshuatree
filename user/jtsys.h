@@ -156,6 +156,12 @@ struct jt_text { int x, y; unsigned int fg; const char *s; };
 struct jt_window_info { unsigned int width, height, pitch; unsigned int *pixels; };
 struct jt_event { unsigned int kind; int a, b; };
 struct jt_tasks { unsigned int ticks, free_kb, total_kb, current, used; };
+/* 20.1.0, Pi only: one running app, as JT_SYS_PROCS fills it for Activity (user/activity_pi.c). state: 1 its window is in
+   front, 2 behind, 3 in the dock, 4 on another desktop, 5 it has none. mem_kb: its arena, touched heap pages and window
+   buffer. busy_ms: what its turns took on core 0. cores: a bit per core its threads ran on. */
+struct jt_proc { char name[16]; unsigned int pid, slot, state, threads, mem_kb, busy_ms, runs, cores; };
+#define JT_SYS_PROCS    419 /* 20.1.0, Pi only: (buf, max) fills up to max struct jt_proc, returns how many or -errno. -ENOSYS on i386 */
+#define JT_SYS_PROC_END 420 /* 20.1.0, Pi only: (pid) ends that app before its next turn: 0, -EPERM for the caller itself, -ESRCH for none */
 /* SYS_READDIR: one record per entry. The name is NUL-terminated and cut to
    fit, size is 0 for a directory, is_dir is 1 or 0. The path is relative
    to the shell's current directory ("" or "." is that directory itself,
@@ -190,8 +196,9 @@ struct jt_dirent { char name[JT_DIRENT_NAME]; unsigned int size, is_dir; };
    does write out. ELF is the only object format the real i386 target
    uses; a host build (tools/checks/libjt-host-check.sh, on macOS/Mach-O
    here) doesn't have a .bss restriction at all and Mach-O's section
-   attribute syntax differs, so this is a no-op there. */
-#if defined(__ELF__)
+   attribute syntax differs, so this is a no-op there. 20.1.0: Apple clang does not define __ELF__ for i386-unknown-none
+   (it still writes ELF), so the i386 apps failed to link on a Mac; anything not building for Apple is ELF here. */
+#if defined(__ELF__) || !defined(__APPLE__)
 #define JT_DATA __attribute__((section(".data")))
 #else
 #define JT_DATA
@@ -263,6 +270,8 @@ static inline int jt_window_open(struct jt_window_info *info)     { return jt_sy
    ignores the flag and answers pitch = width * 4, so the same source runs unchanged. */
 static inline int jt_window_open_hires(struct jt_window_info *info) { return jt_syscall(JT_SYS_WINDOW_OPEN, (jt_arg)info, 1, 0); }
 static inline int jt_tasks(struct jt_tasks *t, int kill)          { return jt_syscall(JT_SYS_TASKS, (jt_arg)t, (jt_arg)kill, 0); }
+static inline int jt_procs(struct jt_proc *p, int max)            { return jt_syscall(JT_SYS_PROCS, (jt_arg)p, (jt_arg)max, 0); }
+static inline int jt_proc_end(unsigned pid)                       { return jt_syscall(JT_SYS_PROC_END, (jt_arg)pid, 0, 0); }
 /* Body bytes on HTTP 200 (at most len), minus the status on any other reply
    (-100..-599), or -errno: -EINVAL bad path, -EFAULT bad pointer, -ENODEV no
    NIC, -EIO no answer. The host is fixed in the kernel; only the path is ours. */

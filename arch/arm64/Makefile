@@ -211,7 +211,7 @@ user.o: user.S
 # mp3.c (minimp3) does its sums in floating point, so it alone is built without -mgeneral-regs-only (UFPCC); EL0 may use
 # the FPU and vectors.S keeps an app's FP registers across every call and park. The kernel stays integer-only.
 # userapps.S bakes the images in with .incbin and lists them; a new app is a name in UAPPS and a row there.
-UAPPS = hello calendar notes music books finder mail weather stocks reminders mines toroid hamurabi keyrate solitaire paddle bricks depths snake chess movies photos coda vice
+UAPPS = hello calendar notes music books finder mail weather stocks reminders mines toroid hamurabi keyrate solitaire paddle bricks depths snake chess movies photos coda vice activity
 USEROBJ = user.o userapps.o
 UCC = clang -target aarch64-none-elf -ffreestanding -fno-stack-protector -mgeneral-regs-only -mstrict-align -fPIE -fdirect-access-external-data -fno-builtin -fno-asynchronous-unwind-tables -Os -Wall -Wextra -I../../user
 UFPCC = $(filter-out -mgeneral-regs-only,$(UCC))
@@ -237,6 +237,9 @@ ujt_avi.o: $(UJT)/avi.c $(UJT)/avi.h   # 6.1.0: Movies' AVI reader
 	$(UCC) -c $< -o $@
 # (the recipe line below was missing: make then built i386's weather.c through the pattern rule)
 uapp_weather.o: ../../user/weather_pi.c ../../user/jtsys.h $(UJT)/text.h $(UJT)/hires.h
+	$(UCC) -c $< -o $@
+# 20.1.0: Activity on the Pi is user/activity_pi.c (apps, CPU, memory, End); user/activity.c is i386's task-slot one.
+uapp_activity.o: ../../user/activity_pi.c ../../user/jtsys.h $(UJT)/text.h $(UJT)/hires.h
 	$(UCC) -c $< -o $@
 uapp_stocks.o: ../../user/stocks_pi.c ../../user/jtsys.h $(UJT)/text.h
 	$(UCC) -c $< -o $@

@@ -2,6 +2,7 @@
 
 Every word this book explains, and where to find it.
 
+- **Activity**: The app that shows what is running, how much of the processor and memory each app uses, and ends one you pick.
 - **action**: Something Samantha asks the Pi to do, such as open an app. The Pi only does the ones it knows.
 - **app key**: The secret key that signs the apps in the store.
 - **assembly**: The language closest to what a processor really reads, one small instruction at a time.

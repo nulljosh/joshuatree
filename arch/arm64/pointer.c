@@ -32,8 +32,9 @@ static void rs_draw(int x, int y, int e) {
     int s = (int)window_scale();
     for (int j = 0; j < 13 * s; j++) for (int i = 0; i < 13 * s; i++) {
         int a = 2 * i + 1 - 13 * s, b = 2 * j + 1 - 13 * s, u = a, v = b;
-        if (e == 4) { u = b; v = a; }                                                        /* the bottom: up and down */
-        else if (e & 4) { u = (e & 2 ? a + b : a - b) * 181 / 256; v = (e & 2 ? a - b : a + b) * 181 / 256; }   /* a corner */
+        int ud = e & 12, pr = ((e & 4) && (e & 2)) || ((e & 8) && (e & 1));   /* 20.1.0: the top (8) as the bottom (4); top-left runs as bottom-right */
+        if (ud && !(e & 3)) { u = b; v = a; }                                                 /* the bottom or the top: up and down */
+        else if (ud) { u = (pr ? a + b : a - b) * 181 / 256; v = (pr ? a - b : a + b) * 181 / 256; }   /* a corner */
         if (rs_ink(u, v, s, 0)) window_pixel_phys(x * s + i, y * s + j, 0x001C1C1E);
         else if (rs_ink(u, v, s, 2 * s)) window_pixel_phys(x * s + i, y * s + j, 0x00FFFFFF);
     }
