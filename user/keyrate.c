@@ -85,13 +85,22 @@
 #include "keyrate_len.h"
 #include "keyrate_custom.h"
 
-#define BG    0x00FAF8F6
-#define INK   0x001C1C1E
-#define DONE  0x00884B16   /* a passed letter: tools/checks/ring3app-check.py counts this brown */
-#define HINT  0x0075726E
-#define WRONG 0x00B51616
-#define LIT   0x000062CC   /* brand blue: the keys you missed most */
-#define KEYBG 0x00E8E5E0
+/* 19.9.0: each colour is a pair, Dark's first; draw() asks the theme (jt_dark, JT_SYS_THEME) and so does the idle loop.
+   Light is the old palette to the bit (ring3app-check.py still counts Light's brown). In Dark a passed letter is amber,
+   a wrong one a lighter red and LIT the brand's dark blue, #4da3ff, whose keys carry dark letters (white on it is too
+   faint). On i386, which has no JT_SYS_THEME, dark is the constant 0 and Keyrate stays Light. */
+#if defined(__i386__)
+#define dark 0
+#else
+static int dark JT_DATA;
+#endif
+#define BG    (dark ? 0x001C1C1Eu : 0x00FAF8F6u)
+#define INK   (dark ? 0x00F5F5F7u : 0x001C1C1Eu)
+#define DONE  (dark ? 0x00E0A46Au : 0x00884B16u)   /* a passed letter: tools/checks/ring3app-check.py counts Light's brown */
+#define HINT  (dark ? 0x00AEAEB2u : 0x0075726Eu)
+#define WRONG (dark ? 0x00FF6B60u : 0x00B51616u)
+#define LIT   (dark ? 0x004DA3FFu : 0x000062CCu)   /* brand blue: the keys you missed most */
+#define KEYBG (dark ? 0x00333335u : 0x00E8E5E0u)
 #define QUOTE_TICKS 12000  /* a quote: until it is typed, two minutes at most */
 
 #define TYPED_MAX 32
@@ -276,7 +285,7 @@ static int keyboard(int W, int y0, int pmax, const char *lit) {
             int x = r == 3 ? (W - (5 * pitch - 4)) / 2 : x0 + c * pitch + r * pitch / 2;
             int w = r == 3 ? 5 * pitch - 4 : kw, on = kr_lesson_has(lit, k);
             rect(x, y, w, kh, on ? LIT : KEYBG);
-            if (k != ' ') { char t[2] = { (char)(k - 32), 0 }; text(t, x + (w - width(t)) / 2, y + (kh - 18) / 2, on ? 0x00FFFFFF : INK); }
+            if (k != ' ') { char t[2] = { (char)(k - 32), 0 }; text(t, x + (w - width(t)) / 2, y + (kh - 18) / 2, on ? (dark ? 0x001C1C1Eu : 0x00FFFFFFu) : INK); }
         }
     }
     return x0;
@@ -374,6 +383,9 @@ static void draw_result(int W, int H) {
 
 static void draw(void) {
     int W = (int)win.width, H = (int)win.height;
+#if !defined(__i386__)
+    dark = jt_dark();
+#endif
     rect(0, 0, W, H, BG);
     if (phase == 2) draw_result(W, H); else draw_run(W, H);
 }
@@ -412,6 +424,9 @@ void _start(int argc, char **argv) {
                 if (el >= run_ticks()) { finish(el); dirty = 1; continue; }
                 if (el / 100 != shown) { shown = el / 100; dirty = 1; continue; }   /* the countdown, once a second */
             }
+#if !defined(__i386__)
+            if (jt_dark() != dark) { jt_write(1, dark ? "keyrate: theme light\n" : "keyrate: theme dark\n", dark ? 21 : 20); dirty = 1; continue; }   /* Auto turned the theme */
+#endif
             jt_sched_yield();
             continue;
         }
