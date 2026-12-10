@@ -5,6 +5,8 @@ JT_VERSION (16.0.0 by default, what the test card in the Pi runs), boots it in Q
 types `update` then `update install` in the Terminal and reads what it says. Passes when the latest release is staged
 on the card byte for byte: KERNEL8.NEW is the release's kernel8.img and KERNEL8.SIG its kernel8.sig.
 It talks to github.com, so it runs from update-live.yml, never on the PR path.
+JT_KFLAGS adds kernel flags: update-live.yml builds one at 1080p with the Pi's heap left over (16 MiB, plus the ramfb
+QEMU takes out of it), as a Pi on a 1080p or 4K screen has.
 Usage: tools/checks/update-live-check.py [SRC] [JT_VERSION]
 """
 import json, os, shutil, socket, subprocess, sys, time, urllib.request
@@ -34,7 +36,8 @@ sig = fetch("https://github.com/nulljosh/joshuatree/releases/download/%s/kernel8
 print("release %s: kernel8.img %d bytes, kernel8.sig %d bytes; building %s as %s" % (latest, len(img), len(sig), src, ver), flush=True)
 
 subprocess.run(["make", "-C", str(arch), "clean"], capture_output=True, timeout=60)
-r = subprocess.run(["make", "-C", str(arch), "kernel8.elf", "JT_VERSION=" + ver], capture_output=True, text=True, timeout=1500)
+kflags = os.environ.get("JT_KFLAGS", "")   # e.g. a Pi-sized screen: -DFB_BOOT_W=1920 -DFB_BOOT_H=1080 and the heap grown by the ramfb it holds
+r = subprocess.run(["make", "-C", str(arch), "kernel8.elf", "JT_VERSION=" + ver] + (["KFLAGS=" + kflags] if kflags else []), capture_output=True, text=True, timeout=1500)
 if r.returncode: print(r.stdout[-2000:], r.stderr[-2000:]); print("FAIL: the kernel did not build"); sys.exit(1)
 elf = tmp / "kernel.elf"; shutil.copy(arch / "kernel8.elf", elf)
 
@@ -78,6 +81,8 @@ try:
     time.sleep(1.0)
     s = socket.socket(socket.AF_UNIX); s.settimeout(60); s.connect(str(sock)); f = s.makefile("rw"); f.readline(); command("qmp_capabilities")
     key("f2"); wait_for(["terminal open"], 15); time.sleep(0.5)
+    out, secs = say("mem", ["heap", "Heap", "pages"], 20)
+    print("--- mem ---\n%s" % out.strip()[-800:], flush=True)
     out, secs = say("update", ["update: "], 180)
     print("--- update (%.0f s) ---\n%s" % (secs, out.strip()[-1500:]), flush=True)
     check("update says %s is out" % latest, ("update: %s is out" % latest) in out, out)

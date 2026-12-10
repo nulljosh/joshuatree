@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        src: [tag-16.0.0, tree]
+        src: [tag-16.0.0, tree, tag-16.0.0-1080p]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -26,5 +26,8 @@ jobs:
           sudo apt-get install -y --no-install-recommends clang lld qemu-system-arm mtools openssl
       - name: update against GitHub
         run: |
-          if [ "${{ matrix.src }}" = tag-16.0.0 ]; then git worktree add /tmp/src16 16.0.0; src=/tmp/src16; else src=.; fi
+          case "${{ matrix.src }}" in tag-16.0.0*) git worktree add /tmp/src16 16.0.0; src=/tmp/src16;; *) src=.;; esac
+          # a Pi on a 1080p (or 4K, halved) screen: its framebuffer is GPU memory, so the 16 MiB heap is all the kernel's;
+          # QEMU's ramfb comes out of the heap, so it grows by exactly that (1920 x 1080 x 4)
+          case "${{ matrix.src }}" in *-1080p) export JT_KFLAGS="-DFB_BOOT_W=1920 -DFB_BOOT_H=1080 -DHEAP_SIZE=(16UL*1024*1024+8294400UL)";; esac
           python3 tools/checks/update-live-check.py "$src" 16.0.0
