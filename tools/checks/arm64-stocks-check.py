@@ -208,9 +208,11 @@ try:
     n = len(uart()); key("down"); disp = wait_for("settings section 1 Display\n", 4, n)
     for _ in range(4): key("tab"); time.sleep(0.3)   # Wallpaper, Glass, Screen saver, Accent, Theme (arm64-settings-check.py)
     n = len(uart()); key("right")
-    check("Display, Theme, Right: Dark, and Stocks behind it repaints in Dark (stocks: theme dark)",
-          disp and wait_for("settings theme 1 Dark\n", 6, n) and wait_for("stocks: theme dark\n", 6, n), uart()[n:][-300:])
-    key("esc"); time.sleep(0.8)
+    check("Display, Theme, Right: Dark", disp and wait_for("settings theme 1 Dark\n", 6, n), uart()[n:][-300:])
+    m = len(uart()); key("esc")   # Settings is in front; Stocks, still open behind it, asks again when it next idles
+    check("Esc closes Settings", wait_for("settings closed\n", 6, m), uart()[m:][-300:])
+    check("Stocks repaints in Dark (stocks: theme dark)", wait_for("stocks: theme dark\n", 6, n), uart()[n:][-300:])
+    time.sleep(0.8)
     dk = shot(os.environ.get("JT_STOCKS_DARK_SHOT"))
     check("Settings closed, Stocks' page is near-black", px(dk, cx0 + 400, cy0 + 4) == DARK_BG, px(dk, cx0 + 400, cy0 + 4))
     side = region(dk, cx0, cy0, 300, vh)

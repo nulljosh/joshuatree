@@ -304,11 +304,11 @@ try:
           and "menubar icons power" not in S.uart() and "menubar icons battery" not in S.uart(), S.uart()[-500:])
     ic = [0, 0] + [int(g) for g in icons.groups()] if icons else [0] * 8   # slot 0 is the battery's, empty here
     mid = lambda i: (ic[2 * i] + ic[2 * i + 1]) // 2
-    dark = lambda lo, hi: sum(1 for p in box(base, lo, 3, hi - lo, 19) if max(p) < 0x60)
+    inked = lambda lo, hi: sum(1 for p in box(base, lo, 3, hi - lo, 19) if max(p) < 0x60)
     shift = (ic[3] - ic[2]) * 28 // 26   # where the power symbol stood: sg(12) + the icon left of the speaker, the speaker's span being sg(26)
     old = (ic[2] - shift, ic[3] - shift)
-    check("the speaker is drawn in the bar (ink in its column)", dark(ic[2] + 4, ic[3] - 4) > 20, dark(ic[2] + 4, ic[3] - 4))
-    check("13.28.1: nothing is drawn where the power symbol stood", dark(old[0] + 4, old[1] - 4) < 5, (old, dark(old[0] + 4, old[1] - 4)))
+    check("the speaker is drawn in the bar (ink in its column)", inked(ic[2] + 4, ic[3] - 4) > 20, inked(ic[2] + 4, ic[3] - 4))
+    check("13.28.1: nothing is drawn where the power symbol stood", inked(old[0] + 4, old[1] - 4) < 5, (old, inked(old[0] + 4, old[1] - 4)))
     # ---- open from Spotlight ----
     S.key("f1"); S.key("s", "e", "t", "t")
     check("Spotlight lists exactly Settings for 'sett'", S.wait_for("spotlight: sett 1\n", 5), S.uart()[-300:])
