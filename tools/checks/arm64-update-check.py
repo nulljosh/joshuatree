@@ -15,6 +15,9 @@ Boot 3a (built as 99.0.0, a short KERNEL8.NEW staged): the second signature chec
 KERNEL8.IMG stays.
 Boot 3 (built as 99.0.0, the files staged again): it says it started from KERNEL8.NEW, and after running 20 s KERNEL8.IMG
 is the new image and the staged files are gone.
+Boot 4 (24.3.0, a card with JT/OS.IMG and OS.SIG, as jtboot starts from): Update and Restart copies the running image and
+signature to OS.OLD and OS.OSG in pieces, writes the new ones as OS.IMG and OS.SIG with OS.NEW, stages nothing for tryboot,
+and restarts plainly; arm64-jtboot-check.py proves what jtboot then does with them.
 The firmware's tryboot itself (mailbox tag 0x00038064, then TRYBOOT.TXT for one boot) needs the board.
 Discriminating: call appsig_ok rather than appsig_os_ok in update.c and the good signature is refused; make appsig_os_ok return 1 and the bad signature stages (and boot 3a commits the short image); drop `newer` and 9.0.0 is offered; take update_boot out of boot.c and boot 2 keeps the
 files and boot 3 never commits.
@@ -184,7 +187,28 @@ try:
     check("KERNEL8.IMG is now the new image", mt("mtype", "::KERNEL8.IMG").stdout == NEW)
     left = mt("mdir", "-b", "::/").stdout.upper()
     check("and the staged files are gone", b"KERNEL8.NEW" not in left and b"KERNEL8.SIG" not in left and mt("mtype", "::JT/UPDATE.VER").returncode != 0, left)
+
+    # 24.3.0: a card jtboot starts from (JT/OS.IMG and OS.SIG) is updated the jtboot way
+    OLDK = bytes((i * 13 + 5) & 0xFF for i in range(200000)) + b"the running kernel"
+    OLDSIG = sign(OLDK)
+    (tmp / "OI").write_bytes(OLDK); (tmp / "OS").write_bytes(OLDSIG)
+    mt("mcopy", "-o", tmp / "OI", "::JT/OS.IMG"); mt("mcopy", "-o", tmp / "OS", "::JT/OS.SIG")
+    B = Boot(k1, "boot4")
+    try:
+        if not B.wait_for("M2 input ready", 60): raise SystemExit("FAIL: boot 4 did not boot: %r" % B.uart()[-600:])
+        B.wait_for("net dhcp 10.0.2.15", 30); time.sleep(0.5); B.connect()
+        B.key("f2"); B.wait_for("terminal open", 10); time.sleep(0.5)
+        B.say("update", "software update: ")
+        n = len(B.uart()); B.key("ret")
+        check("boot 4, a jtboot card: the update is written for jtboot and it restarts plainly", B.wait_for("update: restarting into 99.0.0 (jtboot)", 30, n) and B.wait_for("power: restart", 10, n), B.uart()[n:][-300:])
+    finally:
+        B.stop()
+    check("JT/OS.IMG is the new image and OS.SIG its signature", mt("mtype", "::JT/OS.IMG").stdout == NEW and mt("mtype", "::JT/OS.SIG").stdout == GOOD)
+    check("JT/OS.OLD and OS.OSG are the kernel that was running, byte for byte (copied in pieces)", mt("mtype", "::JT/OS.OLD").stdout == OLDK and mt("mtype", "::JT/OS.OSG").stdout == OLDSIG)
+    check("JT/OS.NEW asks jtboot for one try", mt("mtype", "::JT/OS.NEW").returncode == 0)
+    left = mt("mdir", "-b", "::/").stdout.upper()
+    check("and nothing is staged for the firmware's tryboot", b"KERNEL8.NEW" not in left and b"TRYBOOT" not in left, left)
 finally:
     subprocess.run(["make", "-C", str(arch), "clean"], capture_output=True, timeout=60)
 if fails: print("FAIL: %d of the update checks" % len(fails)); sys.exit(1)
-print("PASS: a signed update is staged beside the working kernel, a bad signature writes nothing, an update that never started is dropped, and one that ran is kept")
+print("PASS: a signed update is staged beside the working kernel, a bad signature writes nothing, an update that never started is dropped, one that ran is kept, and a jtboot card gets OS.IMG, OS.OLD and OS.NEW")

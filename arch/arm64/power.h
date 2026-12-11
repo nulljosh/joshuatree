@@ -46,6 +46,7 @@ int power_restart_tryboot(void) {   /* 0 when the firmware refused the flag (upd
     power_apply(0);   /* on the Pi it does not return; QEMU's virt build only says so */
     return 1;
 }
+void power_restart(void) { power_apply(0); }   /* 24.3.0, update.c on a jtboot card: jtboot itself gives the new kernel its one try */
 #endif
 #if defined(PI_BUILD) && !defined(POWER_HOST_TEST)
 /* The Pi 4 cannot cut its own power, so a shutdown ends on a plain screen: the mark, "Shut down" and "It is safe to unplug
