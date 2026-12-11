@@ -28,6 +28,7 @@ os.chdir(ROOT)
 subprocess.run(["make", "-s", "kernel.elf"], check=True, stdout=subprocess.DEVNULL)   # make's errors stay in the log
 
 QMP_PORT = free_port()
+NIC = os.environ.get("NIC", "rtl8139")   # e1000-check.py runs the same 72 GETs through Intel's card
 
 
 def jpg(color):
@@ -59,7 +60,7 @@ work = tempfile.mkdtemp(prefix="jt-httpstress-")
 log = os.path.join(work, "serial.txt")
 q = subprocess.Popen(["qemu-system-i386", "-kernel", "kernel.elf", "-display", "none", "-vga", "std", "-no-reboot",
                       "-qmp", f"tcp:127.0.0.1:{QMP_PORT},server,nowait", "-serial", "file:" + log,
-                      "-net", "nic,model=rtl8139", "-net", "user",
+                      "-net", "nic,model=" + NIC, "-net", "user",
                       "-append", f"samantha httpstat facehost=10.0.2.2:{port}"],
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
@@ -97,6 +98,7 @@ if stats:
     if len(tail) == 20 and tail[0] - tail[-1] > 4096 and sum(b < a for a, b in zip(tail, tail[1:])) >= 15: fails.append(f"heap free bytes fell across the last 20 fetches ({tail[0]} to {tail[-1]}): a buffer leaks per call")   # a leak is a steady fall (most steps go down); one big drop is other kernel work, e.g. a decode buffer. Only a fall counts: other kernel work (the weather fetch, a freed buffer) can lift free bytes mid-run on a slow runner
 else: fails.append("no httpstat lines in the serial log")
 if "kheap: CORRUPT" in s: fails.append("kheap reported corruption")
+if NIC == "e1000" and "net: e1000 card" not in s: fails.append("the kernel never said it found the e1000 card")
 for f in fails: print("FAIL: " + f)
 if not fails: print("PASS: 72 sequential ring-3 GETs succeed, heap free stays at baseline")
 sys.exit(1 if fails else 0)

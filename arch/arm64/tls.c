@@ -295,6 +295,10 @@ int tls_exchange_timeout(const void *request, unsigned request_len, char *out, u
 int tls_ask(unsigned ip, unsigned short port, const char *host, const void *request, unsigned request_len, char *out, unsigned max, unsigned reply_ticks, unsigned *hs) {
     int reused = kept_lport && kept_lport == tcp_stream_port() && kept_port == port && ticks() - kept_at < KEEP_TICKS;
     for (unsigned k = 0; reused && (host[k] || cur_host[k]); k++) if (host[k] != cur_host[k]) reused = 0;
+    if (reused && !tcp_alive(100)) {   /* 21.2.0 keep-alive: the server closed it or went quiet, so a new one straight away */
+        kputs("tls: kept connection gone, a new one\n");
+        kept_lport = 0; if (mode13) tls13_close(); mode13 = 0; tcp_close(); reused = 0;
+    }
     for (int tries = reused ? 2 : 1; tries; tries--, reused = 0) {
         if (reused) kputs("tls: kept connection reused\n");
         else {
