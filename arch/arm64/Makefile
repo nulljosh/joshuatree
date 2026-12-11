@@ -223,7 +223,7 @@ user.o: user.S
 # mp3.c (minimp3) does its sums in floating point, so it alone is built without -mgeneral-regs-only (UFPCC); EL0 may use
 # the FPU and vectors.S keeps an app's FP registers across every call and park. The kernel stays integer-only.
 # userapps.S bakes the images in with .incbin and lists them; a new app is a name in UAPPS and a row there.
-UAPPS = hello calendar notes music books finder mail weather stocks reminders mines toroid hamurabi keyrate solitaire paddle bricks depths snake chess movies photos coda vice activity lua
+UAPPS = hello calendar notes music books finder mail weather stocks reminders mines toroid hamurabi keyrate solitaire paddle bricks depths snake chess movies photos coda vice activity lua qjs
 USEROBJ = user.o userapps.o
 UCC = clang -target aarch64-none-elf -ffreestanding -fno-stack-protector -mgeneral-regs-only -mstrict-align -fPIE -fdirect-access-external-data -fno-builtin -fno-asynchronous-unwind-tables -Os -Wall -Wextra -I../../user
 UFPCC = $(filter-out -mgeneral-regs-only,$(UCC))
@@ -284,8 +284,9 @@ LUASRC = lapi lcode lctype ldebug ldo ldump lfunc lgc llex lmem lobject lopcodes
 LUAOBJ = $(LUASRC:%=ulua_%.o)
 ULCOBJ = ulc_libc.o ulc_malloc.o ulc_stdio.o ulc_printf.o ulc_fmt.o ulc_setjmp.o
 MUSLM = __cos __sin __tan __rem_pio2 __rem_pio2_large __math_divzero __math_invalid __math_oflow __math_uflow __math_xflow \
-        sin cos tan asin acos atan atan2 exp exp_data log log_data log2 log2_data log10 pow pow_data fmod frexp ldexp scalbn modf
-MUSLA = floor ceil fabs sqrt trunc round
+        sin cos tan asin acos atan atan2 exp exp_data log log_data log2 log2_data log10 pow pow_data fmod frexp ldexp scalbn modf \
+        sinh cosh tanh asinh acosh atanh expm1 log1p cbrt hypot fmin fmax __expo2   # 26.1.0: QuickJS
+MUSLA = floor ceil fabs sqrt trunc round lrint
 ULMOBJ = $(MUSLM:%=ulm_%.o) $(MUSLA:%=ulma_%.o)
 ULMCC = $(LCC) -Dhidden= -I../../third_party/musl/src/internal -I../../third_party/musl/arch/aarch64 -w
 ulua_lua.o: ../../third_party/lua/src/lua.c ../../third_party/lua/src/luaconf.h ../../user/libc/hidden.h
@@ -304,6 +305,18 @@ uapp_lua.o: ../../user/lua_pi.c ../../user/jtsys.h
 	$(LCC) -c $< -o $@
 uapp_lua.bin: uapp_lua.o $(LUAOBJ) $(ULCOBJ) $(ULMOBJ) user_c.ld
 	ld.lld -pie --no-dynamic-linker -z norelro -T user_c.ld --oformat binary -o $@ $< --start-lib $(LUAOBJ) $(ULCOBJ) $(ULMOBJ) --end-lib
+	@test "$$(tail -c 16 $@ | head -c 4)" = JTU1 || { echo "$@: the JTU1 trailer is not the last 16 bytes"; exit 1; }
+# 26.1.0, toward 27's browser, part two: qjs, QuickJS (third_party/quickjs, two JT_QJS changes in its README.JT) on the
+# same user/libc and musl maths as lua, with user/qjs_pi.c as its host (print, console.log, a file or -e).
+QJSCC = $(LCC) -DJT_QJS -D_GNU_SOURCE -DCONFIG_VERSION='"2026-06-04"' -w
+QJSSRC = quickjs libregexp libunicode cutils dtoa
+QJSOBJ = $(QJSSRC:%=uqjs_%.o)
+uqjs_%.o: ../../third_party/quickjs/%.c ../../third_party/quickjs/quickjs.h ../../user/libc/hidden.h
+	$(QJSCC) -c $< -o $@
+uapp_qjs.o: ../../user/qjs_pi.c ../../user/jtsys.h ../../third_party/quickjs/quickjs.h
+	$(QJSCC) -c $< -o $@
+uapp_qjs.bin: uapp_qjs.o $(QJSOBJ) $(ULCOBJ) $(ULMOBJ) user_c.ld
+	ld.lld -pie --no-dynamic-linker -z norelro -T user_c.ld --oformat binary -o $@ $< --start-lib $(QJSOBJ) $(ULCOBJ) $(ULMOBJ) --end-lib
 	@test "$$(tail -c 16 $@ | head -c 4)" = JTU1 || { echo "$@: the JTU1 trailer is not the last 16 bytes"; exit 1; }
 uapp_%.bin: uapp_%.o $(UJTOBJ) user_c.ld
 	ld.lld -pie --no-dynamic-linker -z norelro -T user_c.ld --oformat binary -o $@ $< --start-lib $(UJTOBJ) --end-lib

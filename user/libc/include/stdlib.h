@@ -11,6 +11,8 @@ void *malloc(size_t n);
 void *calloc(size_t n, size_t size);
 void *realloc(void *p, size_t n);
 void free(void *p);
+size_t malloc_usable_size(void *p);   /* 26.1.0 */
+#define alloca __builtin_alloca       /* 26.1.0: QuickJS */
 _Noreturn void abort(void);
 _Noreturn void exit(int code);
 _Noreturn void _Exit(int code);

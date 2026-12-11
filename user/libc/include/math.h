@@ -25,4 +25,8 @@ double sin(double); double cos(double); double tan(double); double asin(double);
 double atan(double); double atan2(double, double); double exp(double); double log(double); double log2(double);
 double log10(double); double pow(double, double); double frexp(double, int *); double ldexp(double, int);
 double scalbn(double, int); double copysign(double, double);
+/* 26.1.0, for QuickJS (musl 1.2.5, third_party/musl) */
+double sinh(double); double cosh(double); double tanh(double); double asinh(double); double acosh(double); double atanh(double);
+double expm1(double); double log1p(double); double cbrt(double); double hypot(double, double); double fmin(double, double);
+double fmax(double, double); long lrint(double);
 #endif

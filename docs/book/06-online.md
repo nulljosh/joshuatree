@@ -36,6 +36,8 @@ One line, and it decides how much the Pi can download in one go. `6u << 20` mean
 
 Version 26 gives Blackcomb a new engine, built to match Chrome rather than guess at it. `drivers/dom.c` turns the page into a tree, `drivers/css.c` works out each element's style, `drivers/layout.c` places every box and line, and `drivers/paint.c` draws them. Ten saved pages are laid out and drawn with the Pi's own fonts and compared with what Chrome draws for the same pages: every box and line within 2 pixels, and the pictures alike block for block. On the Pi, `arch/arm64/web.c` keeps the page and asks the engine to draw it into Blackcomb's window, the same code the comparison ran.
 
+Pages also run scripts, so 26.1.0 brings JavaScript: QuickJS, a small engine written in C, built unchanged apart from three lines over the same C library Lua uses. It is the `qjs` app for now, run from Terminal as `qjs -e "print(6*7)"`, and it passes five of QuickJS's own test files on the Pi. Version 27 wires it into Blackcomb.
+
 > **Try it yourself** Open Blackcomb from the dock and visit a plain page such as `example.com`. Then type `update` in Terminal. The same networking code asks GitHub whether a newer Joshua Tree is out.
 
 ## Summary
