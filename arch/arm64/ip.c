@@ -73,3 +73,28 @@ void tls_demo(void) {
     kputs("tls "); kdec((unsigned)http_status_of(body, (unsigned)got));
     kputs(" "); kdec((unsigned)(b < 0 ? 0 : got - b)); kputs(" bytes\n");
 }
+
+/* 21.1.0, the lossy-network proof (tools/checks/arm64-lossy-check.py): built with FETCHPORT=n, GET /blob from the host
+   (http, or https with FETCHTLS=1) through net_fetch_sha and print `fetch 200 N bytes sha256 HEX in T ms`. */
+#ifndef FETCHPORT
+#define FETCHPORT 0
+#endif
+#ifndef FETCHTLS
+#define FETCHTLS 0
+#endif
+long net_fetch_sha(const char *host, unsigned short port, const char *path, int tls, unsigned char sha[32], int *status);
+void fetch_print(long got, int status, const unsigned char sha[32], unsigned ms) {
+    if (got < 0) { kputs("fetch FAIL "); kputs(net_error_name(net_last_error())); kputs(" after "); kdec(ms); kputs(" ms\n"); return; }
+    static const char hx[] = "0123456789abcdef";
+    char h[65];
+    for (int i = 0; i < 32; i++) { h[2 * i] = hx[sha[i] >> 4]; h[2 * i + 1] = hx[sha[i] & 15]; }
+    h[64] = 0;
+    kputs("fetch "); kdec((unsigned)status); kputs(" "); kdec((unsigned)got); kputs(" bytes sha256 "); kputs(h); kputs(" in "); kdec(ms); kputs(" ms\n");
+}
+void fetch_demo(void) {
+    if (!FETCHPORT || !net_get_gateway()) return;
+    unsigned char sha[32]; int st;
+    unsigned t0 = ticks();
+    long got = net_fetch_sha("10.0.2.2", FETCHPORT, "/blob", FETCHTLS, sha, &st);
+    fetch_print(got, st, sha, (ticks() - t0) * 10);
+}

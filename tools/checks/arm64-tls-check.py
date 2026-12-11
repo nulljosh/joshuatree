@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
-"""ARM64 HTTPS: the aarch64 kernel fetches a page over TLS 1.2 (arch/arm64/tls.c, BearSSL) from a server on the host.
+"""ARM64 HTTPS: the aarch64 kernel fetches a page over TLS 1.3 (arch/arm64/tls13.c, 21.1.0) from a server on the host,
+and over TLS 1.2 (tls.c, BearSSL) when the server goes no higher.
 
 Makes a throwaway CA and signed certificate for 10.0.2.2 (QEMU's user-mode address for the host), starts a Python HTTPS
 server on it, builds arch/arm64 with TLSPORT set to that port and TLS_TA pointing at the CA, and boots on
 QEMU's user network. Checks:
   - the server saw the GET, so the handshake really finished (the server would refuse a bad one);
   - "tls 200 N bytes", N being the exact length of the body it sent;
+  - the server's side says TLSv1.3, with an RSA leaf (RSA-PSS signature) and with a P-256 leaf (ECDSA);
+  - a server capped at TLS 1.2 still serves the page, the kernel noting that the host speaks TLS 1.2;
   - wrong-name, expired and not-yet-valid certificates are refused before HTTP data;
   - a second build WITHOUT the throwaway certificate in the trust anchors prints "tls FAIL 62" (BearSSL's
     "certificate not trusted") and the server never sees a request: the trust check is real, not decoration.
@@ -20,10 +23,10 @@ if not all(shutil.which(t) for t in ("clang", "ld.lld", "qemu-system-aarch64", "
     print("SKIP: clang, ld.lld, openssl or qemu-system-aarch64 not installed"); sys.exit(0)
 
 REPLY = b"hello over tls, joshua tree arm64 reads this\n" * 2
-seen = []
+seen, versions = [], []
 class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
-        seen.append(self.path)
+        seen.append(self.path); versions.append(self.request.version())
         self.send_response(200)
         self.send_header("Content-Length", str(len(REPLY)))
         self.end_headers()
@@ -40,7 +43,7 @@ openssl("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "4", "-subj", 
 openssl("req", "-new", "-newkey", "rsa:2048", "-nodes", "-subj", "/CN=10.0.2.2", "-keyout", key, "-out", csr)
 open(tmp + "/index", "w").close(); open(tmp + "/serial", "w").write("01\n")
 now = datetime.datetime.now(datetime.timezone.utc)
-def leaf(host, before, after):
+def leaf(host, before, after, csr=csr):
     config = tmp + "/ca.cnf"
     open(config, "w").write(f"""[ca]
 default_ca=issuer
@@ -105,6 +108,14 @@ try:
     else: fails.append("the server never saw the request, it saw %r; lines %r" % (seen, lines))
     if want in out: print("  ok: " + want)
     else: fails.append("no %r, lines were %r" % (want, lines))
+    if versions == ["TLSv1.3"]: print("  ok: the handshake was TLS 1.3, an RSA-PSS signature checked")
+    else: fails.append("expected TLS 1.3 with the RSA leaf, the server saw %r" % versions)
+    ctx.maximum_version = ssl.TLSVersion.TLSv1_2
+    seen.clear(); versions.clear()
+    out = boot("tls12", 60)
+    if want in out and versions == ["TLSv1.2"] and "speaks TLS 1.2" in out: print("  ok: a TLS 1.2-only server still serves the page over BearSSL")
+    else: fails.append("tls12: expected %r over TLS 1.2, got %r, server saw %r" % (want, out[-400:], versions))
+    ctx.maximum_version = ssl.TLSVersion.MAXIMUM_SUPPORTED
     for name, host, before, after, error in (("hostname", "wrong.example", -1, 2, 56),
                                             ("expired", "10.0.2.2", -3, -2, 54),
                                             ("future", "10.0.2.2", 1, 2, 54)):
@@ -113,6 +124,15 @@ try:
         if "tls FAIL %d" % error in out and not seen:
             print("  ok: %s certificate refused before HTTP data" % name)
         else: fails.append("%s: expected error %d, got %r, server saw %r" % (name, error, out[-500:], seen))
+    eckey, eccsr = tmp + "/ec.key", tmp + "/ec.csr"
+    openssl("req", "-new", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes", "-subj", "/CN=10.0.2.2",
+            "-keyout", eckey, "-out", eccsr)
+    # last: the context keeps the EC certificate beside the RSA one from now on
+    leaf("10.0.2.2", -1, 2, eccsr); ctx.load_cert_chain(cert, eckey)
+    seen.clear(); versions.clear()
+    out = boot("ecdsa", 60)
+    if want in out and versions == ["TLSv1.3"]: print("  ok: TLS 1.3 with a P-256 leaf, an ECDSA signature checked")
+    else: fails.append("ecdsa: expected %r over TLS 1.3, got %r, server saw %r" % (want, out[-400:], versions))
     leaf("10.0.2.2", -1, 2); ctx.load_cert_chain(cert, key)
     seen.clear()
     # Replace only virt's seed provider: failed entropy must stop before any HTTP request.
@@ -136,4 +156,4 @@ finally:
     subprocess.run(["make", "-C", arch, "clean"], capture_output=True, timeout=60)
 for m in fails: print("FAIL: " + m)
 if fails: sys.exit(1)
-print("PASS: HTTPS on ARM64: a TLS 1.2 page from the host with an embedded anchor, refused without it")
+print("PASS: HTTPS on ARM64: TLS 1.3 (RSA-PSS and ECDSA) and a TLS 1.2 fallback from the host with an embedded anchor, refused without it")

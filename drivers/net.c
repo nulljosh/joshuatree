@@ -796,19 +796,21 @@ struct tcp_header {
 
 #define TCP_MAX_PAYLOAD 536
 
+static u16 tcp_adv_win = 8192;   /* 21.1.0: the window this segment offers; the stream offers what its ring has free */
 static int tcp_send_segment(u32 dest_ip, const u8 dest_mac[6], u16 local_port, u16 remote_port,
                              u32 seq, u32 ack, u8 flags, const void *payload, u32 paylen) {
     if (paylen > TCP_MAX_PAYLOAD) return 0;
-    u8 frame[sizeof(struct eth_header) + sizeof(struct ip_header) + sizeof(struct tcp_header) + TCP_MAX_PAYLOAD];
+    u32 opt = (flags & TCP_SYN) ? 4 : 0;   /* 21.1.0: a SYN says our MSS, 1460, so the peer sends full frames */
+    u8 frame[sizeof(struct eth_header) + sizeof(struct ip_header) + sizeof(struct tcp_header) + 4 + TCP_MAX_PAYLOAD];
     struct eth_header *eth = (struct eth_header *)frame;
     struct ip_header  *ip  = (struct ip_header *)(frame + sizeof(*eth));
     struct tcp_header *tcp = (struct tcp_header *)(frame + sizeof(*eth) + sizeof(*ip));
-    u8 *pl = frame + sizeof(*eth) + sizeof(*ip) + sizeof(*tcp);
+    u8 *pl = frame + sizeof(*eth) + sizeof(*ip) + sizeof(*tcp) + opt;
 
     for (int i = 0; i < 6; i++) { eth->dest[i] = dest_mac[i]; eth->src[i] = our_mac[i]; }
     eth->ethertype = htons(ETHERTYPE_IP);
 
-    u16 tcp_len = (u16)(sizeof(*tcp) + paylen);
+    u16 tcp_len = (u16)(sizeof(*tcp) + opt + paylen);
     u16 ip_len  = (u16)(sizeof(*ip) + tcp_len);
 
     ip->version_ihl = 0x45;
@@ -827,9 +829,10 @@ static int tcp_send_segment(u32 dest_ip, const u8 dest_mac[6], u16 local_port, u
     tcp->dst_port = htons(remote_port);
     tcp->seq = htonl(seq);
     tcp->ack = htonl(ack);
-    tcp->data_offset = 5 << 4; /* 5 words = 20 bytes, no options */
+    tcp->data_offset = (u8)((5 + opt / 4) << 4); /* 5 words = 20 bytes, and the MSS option on a SYN */
     tcp->flags = flags;
-    tcp->window = htons(8192);
+    tcp->window = htons(tcp_adv_win);
+    if (opt) { u8 *o = (u8 *)tcp + sizeof(*tcp); o[0] = 2; o[1] = 4; o[2] = 1460 >> 8; o[3] = 1460 & 0xFF; }
     tcp->checksum = 0;
     tcp->urgent = 0;
 
@@ -839,7 +842,7 @@ static int tcp_send_segment(u32 dest_ip, const u8 dest_mac[6], u16 local_port, u
     /* TCP checksum covers a pseudo-header (src/dst IP, zero, protocol, TCP
        length) plus the TCP header and payload, none of which are contiguous
        with the pseudo-header in the real frame, so it's built separately. */
-    u8 csum_buf[12 + sizeof(struct tcp_header) + TCP_MAX_PAYLOAD];
+    u8 csum_buf[12 + sizeof(struct tcp_header) + 4 + TCP_MAX_PAYLOAD];
     *(u32 *)(csum_buf + 0) = htonl(our_ip);
     *(u32 *)(csum_buf + 4) = htonl(dest_ip);
     csum_buf[8] = 0;
@@ -1086,32 +1089,122 @@ int tcp_get_timeout(u32 dest_ip, u16 dest_port, const void *request, u32 request
 }
 
 /* ---- A TCP stream (2.31): the one shape tcp_get cannot do, a connection that stays open while both ends take turns.
-   TLS needs it (arch/arm64/tls.c: hello, reply, keys, reply, then the request). Same rules as tcp_get: one connection
-   at a time, no retransmission, out-of-order segments dropped; the pending buffer holds a segment a short read did
-   not finish. ---- */
+   TLS needs it (arch/arm64/tls.c: hello, reply, keys, reply, then the request). One connection at a time.
+   21.1.0, a network you can lean on: it survives a lossy link. What we send stays in a ring until it is acknowledged,
+   and goes again when no ACK comes within the retransmission timeout (doubling to 6 s) or after three duplicate ACKs;
+   the SYN goes again too. What arrives past a hole waits in the receive ring (a bit per byte says which are in) until
+   the hole is filled, and every segment is answered with the cumulative ACK, so the peer's fast retransmit fills it.
+   The ring is the window we offer: 64 KiB on the Pi, 8 KiB on the i386 build, whose image has less room.
+   tools/checks/arm64-lossy-check.py sends a download through a link that drops 5% of the segments. ---- */
+#ifdef NET_NIC
+#define ST_RING 65536u
+#else
+#define ST_RING 8192u
+#endif
+#define ST_SRING 16384u                 /* sent and not yet acknowledged */
+#define ST_RTO_MIN 30u                  /* ticks: 300 ms */
+#define ST_RTO_MAX 600u                 /* 6 s */
 static struct {
-    u32 ip, seq, ack; u16 lport, rport; u8 mac[6]; int open, fin;
-    u8 rx[1514]; u8 *pend; u32 pend_n;
+    u32 ip; u16 lport, rport; u8 mac[6]; int open, fin;
+    u32 snd_una, snd_nxt;              /* our bytes: acknowledged up to snd_una, sent up to snd_nxt */
+    u32 rcv_nxt, rd;                   /* theirs: in order up to rcv_nxt, read by the caller up to rd */
+    u32 fin_seq; int fin_seen;         /* where their FIN sits, once one came (maybe past a hole) */
+    u32 rto, rto_at, dup, last_ack; u32 ooo;   /* the timer, duplicate ACKs, bytes waiting past a hole */
+    u8 rx[1514];
+    u8 ring[ST_RING], have[ST_RING / 8], sring[ST_SRING];
 } st;
+static u16 st_window(void) { u32 used = st.rcv_nxt - st.rd, w = ST_RING - 1 - used; return (u16)(w > 65535 ? 65535 : w); }
+static int st_send(u32 seq, u8 flags, const void *p, u32 n) {
+    tcp_adv_win = st_window();
+    int ok = tcp_send_segment(st.ip, st.mac, st.lport, st.rport, seq, st.rcv_nxt, flags, p, n);
+    tcp_adv_win = 8192;
+    return ok;
+}
+static void st_ack(void) { st_send(st.snd_nxt, TCP_ACK, 0, 0); }
+static void st_resend(void) {   /* go back to snd_una: one segment, the oldest; the ACK it brings says what is next */
+    u32 n = st.snd_nxt - st.snd_una;
+    if (!n) return;
+    if (n > TCP_MAX_PAYLOAD) n = TCP_MAX_PAYLOAD;
+    u8 seg[TCP_MAX_PAYLOAD];
+    for (u32 i = 0; i < n; i++) seg[i] = st.sring[(st.snd_una + i) % ST_SRING];
+    st_send(st.snd_una, TCP_PSH | TCP_ACK, seg, n);
+}
+static void st_timer(void) {   /* the retransmission timer, run from every wait */
+    if (st.snd_nxt == st.snd_una || (int)(ticks() - st.rto_at) < 0) return;
+    st_resend();
+    st.rto = st.rto * 2 > ST_RTO_MAX ? ST_RTO_MAX : st.rto * 2;
+    st.rto_at = ticks() + st.rto;
+}
+static void st_input(struct tcp_header *tcp, u8 *payload, u32 paylen) {   /* one segment of this connection */
+    if (tcp->flags & TCP_RST) { st.fin = 1; st.fin_seen = 1; st.fin_seq = st.rcv_nxt; return; }
+    if (tcp->flags & TCP_ACK) {   /* what of ours it has */
+        u32 a = htonl(tcp->ack);
+        if ((int)(a - st.snd_una) > 0 && (int)(a - st.snd_nxt) <= 0) {
+            st.snd_una = a; st.dup = 0; st.rto = ST_RTO_MIN; st.rto_at = ticks() + st.rto;
+        } else if (a == st.snd_una && st.snd_nxt != st.snd_una && !paylen && ++st.dup == 3) st_resend();   /* fast retransmit */
+    }
+    u32 seg = htonl(tcp->seq);
+    if (paylen) {
+        int off = (int)(seg - st.rcv_nxt);
+        if (off == 0 && !st.ooo) {   /* the common case: next in line, nothing waiting past a hole */
+            u32 room = ST_RING - 1 - (st.rcv_nxt - st.rd), c = paylen < room ? paylen : room;
+            for (u32 i = 0; i < c; i++) st.ring[(st.rcv_nxt + i) % ST_RING] = payload[i];
+            st.rcv_nxt += c;
+        } else {   /* past a hole, or filling one: byte by byte into the ring, then take what is now in line */
+            for (u32 i = 0; i < paylen; i++) {
+                u32 q = seg + i;
+                if ((int)(q - st.rcv_nxt) < 0 || q - st.rd >= ST_RING - 1) continue;   /* old, or past the window */
+                u32 k = q % ST_RING;
+                if (!(st.have[k / 8] >> (k % 8) & 1)) { st.ring[k] = payload[i]; st.have[k / 8] |= (u8)(1u << (k % 8)); st.ooo++; }
+            }
+            for (;;) {
+                u32 k = st.rcv_nxt % ST_RING;
+                if (!(st.have[k / 8] >> (k % 8) & 1)) break;
+                st.have[k / 8] &= (u8)~(1u << (k % 8)); st.ooo--; st.rcv_nxt++;
+            }
+        }
+    }
+    if (tcp->flags & TCP_FIN) { st.fin_seen = 1; st.fin_seq = seg + paylen; }
+    if (st.fin_seen && !st.fin && st.rcv_nxt == st.fin_seq) { st.rcv_nxt++; st.fin = 1; }
+    if (paylen || (tcp->flags & TCP_FIN)) st_ack();   /* in line or not: the cumulative ACK, so a hole is seen at once */
+}
+static int st_poll(void) {   /* one frame of this connection handled: 1, else 0 */
+    struct tcp_header *tcp; u8 *payload; u32 paylen;
+    NET_IDLE();
+    st_timer();
+    u32 n = active_receive(st.rx, sizeof st.rx);
+    if (!n || !tcp_match(st.ip, st.lport, st.rport, st.rx, n, &tcp, &payload, &paylen)) return 0;
+    st_input(tcp, payload, paylen);
+    return 1;
+}
 int tcp_open(u32 dest_ip, u16 dest_port) {
     static u16 next_port = 46000;
     net_err = NET_ERR_NONE; st.open = 0;
     if (!resolve_next_hop(dest_ip, st.mac)) return 0;
     st.ip = dest_ip; st.rport = dest_port; st.lport = next_port++; if (next_port >= 60000) next_port = 46000;
-    st.seq = 0x3000 + ((u32)st.lport << 8); st.ack = 0; st.fin = 0; st.pend_n = 0;
-    if (!tcp_send_segment(st.ip, st.mac, st.lport, st.rport, st.seq, 0, TCP_SYN, 0, 0)) { net_err = NET_ERR_SEND; return 0; }
-    st.seq++;
+    u32 iss = 0x3000 + ((u32)st.lport << 8) + ticks();
+    st.fin = st.fin_seen = 0; st.dup = 0; st.ooo = 0;
+    for (u32 i = 0; i < sizeof st.have; i++) st.have[i] = 0;
     struct tcp_header *tcp; u8 *payload; u32 paylen;
-    u32 deadline = ticks() + net_connect_wait_ticks;
-    while (ticks() < deadline) {
+    u32 deadline = ticks() + net_connect_wait_ticks, wait = 100, again = 0;
+    while ((int)(ticks() - deadline) < 0) {
+        if ((int)(ticks() - again) >= 0) {   /* 21.1.0: the SYN again after 1 s, 2 s, 4 s: a lost one no longer ends it */
+            tcp_adv_win = (u16)(ST_RING - 1 > 65535 ? 65535 : ST_RING - 1);
+            int ok = tcp_send_segment(st.ip, st.mac, st.lport, st.rport, iss, 0, TCP_SYN, 0, 0);
+            tcp_adv_win = 8192;
+            if (!ok) { net_err = NET_ERR_SEND; return 0; }
+            again = ticks() + wait; wait *= 2;
+        }
         NET_IDLE();
         u32 n = active_receive(st.rx, sizeof st.rx);
         if (!n || !tcp_match(st.ip, st.lport, st.rport, st.rx, n, &tcp, &payload, &paylen)) continue;
         if (tcp->flags & TCP_RST) break;
-        if ((tcp->flags & (TCP_SYN | TCP_ACK)) == (TCP_SYN | TCP_ACK) && htonl(tcp->ack) == st.seq) {
-            st.ack = htonl(tcp->seq) + 1;
-            tcp_send_segment(st.ip, st.mac, st.lport, st.rport, st.seq, st.ack, TCP_ACK, 0, 0);
+        if ((tcp->flags & (TCP_SYN | TCP_ACK)) == (TCP_SYN | TCP_ACK) && htonl(tcp->ack) == iss + 1) {
+            st.snd_una = st.snd_nxt = iss + 1;
+            st.rcv_nxt = st.rd = htonl(tcp->seq) + 1;
+            st.rto = ST_RTO_MIN; st.rto_at = ticks() + st.rto;
             st.open = 1;
+            st_ack();
             return 1;
         }
     }
@@ -1120,12 +1213,20 @@ int tcp_open(u32 dest_ip, u16 dest_port) {
 }
 int tcp_write(const void *data, u32 len) {
     if (!st.open) return 0;
-    const u8 *p = data; u32 sent = 0;
+    const u8 *p = data; u32 sent = 0, deadline = ticks() + net_connect_wait_ticks * 3;
     while (sent < len) {
         u32 chunk = len - sent; if (chunk > TCP_MAX_PAYLOAD) chunk = TCP_MAX_PAYLOAD;
+        if (st.snd_nxt - st.snd_una + chunk > ST_SRING) {   /* the ring is full: wait for ACKs, resending as the timer says */
+            if ((int)(ticks() - deadline) >= 0 || st.fin) { net_err = NET_ERR_REPLY_TIMEOUT; return 0; }
+            st_poll();
+            continue;
+        }
+        for (u32 i = 0; i < chunk; i++) st.sring[(st.snd_nxt + i) % ST_SRING] = p[sent + i];
         u8 flags = sent + chunk >= len ? (TCP_PSH | TCP_ACK) : TCP_ACK;
-        if (!tcp_send_segment(st.ip, st.mac, st.lport, st.rport, st.seq, st.ack, flags, p + sent, chunk)) { net_err = NET_ERR_SEND; return 0; }
-        st.seq += chunk; sent += chunk;
+        if (st.snd_nxt == st.snd_una) st.rto_at = ticks() + st.rto;   /* the timer starts with the first unacknowledged byte */
+        if (!st_send(st.snd_nxt, flags, p + sent, chunk)) { net_err = NET_ERR_SEND; return 0; }
+        st.snd_nxt += chunk; sent += chunk;
+        while (st_poll()) {}   /* ACKs that are already here */
     }
     return 1;
 }
@@ -1133,47 +1234,23 @@ int tcp_write(const void *data, u32 len) {
 int tcp_read(void *buf, u32 max, u32 timeout_ticks) {
     if (!st.open) return 0;
     u8 *out = buf;
-    if (st.pend_n) {   /* the rest of a segment a shorter read left behind */
-        u32 c = st.pend_n < max ? st.pend_n : max;
-        for (u32 i = 0; i < c; i++) out[i] = st.pend[i];
-        st.pend += c; st.pend_n -= c;
-        return (int)c;
-    }
-    if (st.fin) return 0;
-    struct tcp_header *tcp; u8 *payload; u32 paylen;
     u32 deadline = ticks() + timeout_ticks;
-    while (ticks() < deadline) {
-        NET_IDLE();
-        u32 n = active_receive(st.rx, sizeof st.rx);
-        if (!n || !tcp_match(st.ip, st.lport, st.rport, st.rx, n, &tcp, &payload, &paylen)) continue;
-        if (tcp->flags & TCP_RST) { st.fin = 1; return 0; }
-        u32 seg = htonl(tcp->seq);
-        if (seg != st.ack) {   /* a duplicate or out of order: say where we are, drop it */
-            if (paylen) tcp_send_segment(st.ip, st.mac, st.lport, st.rport, st.seq, st.ack, TCP_ACK, 0, 0);
-            continue;
-        }
-        if (paylen) {
-            st.ack += paylen;
-            tcp_send_segment(st.ip, st.mac, st.lport, st.rport, st.seq, st.ack, TCP_ACK, 0, 0);
-            u32 c = paylen < max ? paylen : max;
-            for (u32 i = 0; i < c; i++) out[i] = payload[i];
-            st.pend = payload + c; st.pend_n = paylen - c;
-            if (tcp->flags & TCP_FIN) { st.ack++; st.fin = 1; tcp_send_segment(st.ip, st.mac, st.lport, st.rport, st.seq, st.ack, TCP_ACK, 0, 0); }
-            return (int)c;
-        }
-        if (tcp->flags & TCP_FIN) {
-            st.ack++; st.fin = 1;
-            tcp_send_segment(st.ip, st.mac, st.lport, st.rport, st.seq, st.ack, TCP_ACK, 0, 0);
-            return 0;
-        }
+    while (st.rd == (st.fin ? st.fin_seq : st.rcv_nxt)) {   /* nothing in line to hand over yet (a FIN's sequence number is not data) */
+        if (st.fin) return 0;
+        if ((int)(ticks() - deadline) >= 0) { net_err = NET_ERR_REPLY_TIMEOUT; return -1; }
+        if (st_poll()) deadline = ticks() + timeout_ticks;   /* the deadline is for silence, not for the whole reply */
     }
-    net_err = NET_ERR_REPLY_TIMEOUT;
-    return -1;
+    u16 before = st_window();
+    u32 avail = (st.fin ? st.fin_seq : st.rcv_nxt) - st.rd, c = avail < max ? avail : max;
+    for (u32 i = 0; i < c; i++) out[i] = st.ring[(st.rd + i) % ST_RING];
+    st.rd += c;
+    if (before < ST_RING / 4 && st_window() >= ST_RING / 4) st_ack();   /* the window opened again: say so */
+    return (int)c;
 }
 unsigned tcp_stream_port(void) { return st.open ? st.lport : 0; }   /* 8.5.0: which stream is open, so an app can tell its socket was taken */
 void tcp_close(void) {
     if (!st.open) return;
-    tcp_send_segment(st.ip, st.mac, st.lport, st.rport, st.seq, st.ack, TCP_FIN | TCP_ACK, 0, 0);   /* best effort, like tcp_get */
+    st_send(st.snd_nxt, TCP_FIN | TCP_ACK, 0, 0);   /* best effort, like tcp_get */
     st.open = 0;
 }
 

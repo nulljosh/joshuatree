@@ -8,6 +8,12 @@ On the Pi, the kernel starts the Wi-Fi chip itself. It asks the router for an ad
 
 A secure website proves who it is with a **certificate**, and every certificate has dates it is valid between. A computer with the wrong time can't tell a good certificate from an expired one. So the Pi sets its clock before it trusts any site.
 
+Underneath TLS is **TCP**, the rules that turn a stream of separate packets into one reliable conversation. Packets get lost, above all over Wi-Fi. Since version 21.1 the Pi copes: anything it sends waits in a buffer until the other side says it arrived, and goes again if that answer is late, and anything that arrives early, past a missing piece, waits until the gap is filled. A check drops one packet in twenty on purpose and still gets every byte.
+
+BearSSL stops at TLS 1.2, so for 21.1 the Pi got its own TLS 1.3, the version most of the web now prefers, built from BearSSL's parts: the same ciphers and the same certificate checks, put together the newer way. It costs one round trip less, and the server hands over a ticket the next visit can show to skip the slow certificate work. A server that only knows 1.2 still gets the old path.
+
+> **Try it yourself** Type `shasum https://example.com/` in Terminal. It downloads the page without keeping it and prints its size, how long it took and its SHA-256 fingerprint.
+
 ## Mail and calendars
 
 Mail signs in from its own window. The box that asks for your password is drawn by the kernel, not by the app, so your password never passes through the app at all. Calendar keeps in step with your other calendars over **CalDAV**, the same system your phone uses.
