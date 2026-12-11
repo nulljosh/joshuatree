@@ -109,5 +109,6 @@ Everything here runs on the Pi by itself (Joshua, 2026-11-30: nothing may need t
 97. **shasum over a real network (21.1.0).** On Wi-Fi, open Terminal and type `shasum https://example.com/`. It answers `shasum: 200`, a size and a time, then a sha256 line. Then fetch a big file, such as a Raspberry Pi OS image's SHA-256 page or any file of a few megabytes you know the SHA-256 of: the line matches. Walk the Pi to the edge of the Wi-Fi while it runs; it still finishes, only slower.
 98. **Lua (22.1.0).** Open Terminal and type `userrun lua -e "print(2^10, math.pi)"`. It prints `1024.0` and `3.1415926535898`. Then `userrun lua -v`: the Lua 5.4.7 banner.
 99. **Lua's own tests (23.0.0).** Copy the `.lua` files of `third_party/lua/testes` into the card's JT folder on a Mac, put the card back and type `userrun lua -e "_port=true _soft=true" all.lua` in Terminal. After a minute or two it ends `final OK !!!`. Send a photo of that.
+100. **Pledge and unveil (23.1.0).** Build `tools/checks/pledge/escape.c` with `tools/mkapp.sh`, copy ESCAPE.APP to `JT/APPS/`, then in Terminal type `sudo userrun escape veil`, then `sudo userrun escape pledge`. The first ends `escape: veil every answer as expected`, the second `stopped by a fault`. Send a photo.
 
 Steps 1 to 3 are 10.0. Step 4 is 9.0's touch screen. Steps 5 to 9 are the 8.x fixes.

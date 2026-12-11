@@ -272,6 +272,25 @@ static inline int jt_window_open_hires(struct jt_window_info *info) { return jt_
 static inline int jt_tasks(struct jt_tasks *t, int kill)          { return jt_syscall(JT_SYS_TASKS, (jt_arg)t, (jt_arg)kill, 0); }
 static inline int jt_procs(struct jt_proc *p, int max)            { return jt_syscall(JT_SYS_PROCS, (jt_arg)p, (jt_arg)max, 0); }
 static inline int jt_proc_end(unsigned pid)                       { return jt_syscall(JT_SYS_PROC_END, (jt_arg)pid, 0, 0); }
+/* 23.1.0, Pi only (-ENOSYS on i386), after OpenBSD's pledge and unveil. JT_SYS_PLEDGE (promises): from here on the app
+   may only make calls in those classes; writing to fds 1 and 2, its own open descriptors, exit, yield, time, memory,
+   threads and the like are always allowed. Promises only shrink: asking for one it gave up is -EPERM. A call it gave up
+   ends the app on the spot, as a fault. JT_SYS_UNVEIL (path, perms): once called, the app sees only the paths it named
+   (a folder means everything under it), each with perms of "r" read, "w" write, "c" create and remove; the closest
+   named folder decides. Anything else is -ENOENT, a missing perm -EACCES. (0, 0) locks the list: later calls are -EPERM,
+   and a list locked empty hides every path. Both last until the app ends; a child starts with all of them. */
+#define JT_SYS_PLEDGE 421
+#define JT_SYS_UNVEIL 422
+#define JT_PLEDGE_RPATH  1u   /* open to read, readfile, readat, readdir */
+#define JT_PLEDGE_WPATH  2u   /* open to write, truncate or append, writefile */
+#define JT_PLEDGE_CPATH  4u   /* open with O_CREAT, writefile, mkdir, unlink */
+#define JT_PLEDGE_INET   8u   /* connect, feed */
+#define JT_PLEDGE_PROC  16u   /* spawn, wait, launch, the process list and End */
+#define JT_PLEDGE_UI    32u   /* a window and its events, text, audio, clipboard, notices, printing, Mail's sheet, held keys */
+#define JT_PLEDGE_UNVEIL 64u  /* unveil itself */
+#define JT_PLEDGE_ALL  127u
+static inline int jt_pledge(unsigned promises)                     { return jt_syscall(JT_SYS_PLEDGE, (jt_arg)promises, 0, 0); }
+static inline int jt_unveil(const char *path, const char *perms)   { return jt_syscall(JT_SYS_UNVEIL, (jt_arg)path, (jt_arg)perms, 0); }
 /* Body bytes on HTTP 200 (at most len), minus the status on any other reply
    (-100..-599), or -errno: -EINVAL bad path, -EFAULT bad pointer, -ENODEV no
    NIC, -EIO no answer. The host is fixed in the kernel; only the path is ours. */

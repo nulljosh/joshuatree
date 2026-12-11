@@ -402,6 +402,8 @@ extern unsigned long resume_user(const struct frame *f, unsigned long sp, const 
 #define JT_SYS_THEME 418        /* 18.15.0: the theme showing (settings.c's ui_theme), 1 Dark, as the return value */
 #define JT_SYS_PROCS 419        /* 20.1.0: Activity's list, a struct jt_proc per app (procs_fill) */
 #define JT_SYS_PROC_END 420     /* 20.1.0: Activity's End button: (pid) ends that app before its next turn */
+#define JT_SYS_PLEDGE 421       /* 23.1.0: (promises) see pledge_need */
+#define JT_SYS_UNVEIL 422       /* 23.1.0: (path, perms) ufile.c's u_unveil */
 #define JT_SYS_NOTIFY 413       /* 13.7.0: see ufile_notify */
 #define JT_SYS_PRINT 414        /* 13.13.0: see ufile_print */
 #define JT_SYS_ACCENT 415       /* 13.21.0: the accent colour Settings picked, as the return value */
@@ -602,6 +604,7 @@ static int span(unsigned long a, unsigned long n, unsigned long base, unsigned l
 }
 void plankc_runtime(int shared);        /* ufile.c */
 void ufile_args_start(unsigned slot);   /* ufile.c, 6.69.0: the words after userrun NAME go to this slot's app */
+void ufile_veil_reset(unsigned owner);   /* ufile.c, 23.1.0: forget what the last app in this slot unveiled */
 long ufile_syscall(unsigned long n, unsigned long a0, unsigned long a1, unsigned long a2);   /* ufile.c, M3d: open, read, write (fd 3 and up), close, lseek, readdir, readfile, mkdir, unlink */
 void ufile_release(void);                 /* ...every descriptor the app left open, closed and written back */
 extern unsigned ufile_owner;              /* 4.0: whose descriptors the file calls mean: 0 the boot self-test, else app slot + 1 */
@@ -911,6 +914,50 @@ static void th_exit(unsigned long status) {   /* JT_SYS_THREAD_EXIT: this thread
     app_parked = 1;
     leave_user(0);
 }
+/* 23.1.0: pledge, after OpenBSD's. An app's promises (ap->pledge, JT_PLEDGE_* in user/jtsys.h) are the classes of call
+   it may still make; every app loads with all of them and JT_SYS_PLEDGE only takes some away. pledge_need says which
+   class a call is in, 0 for the ones every program needs (write to 1 and 2, its own descriptors, exit, yield, time, brk,
+   threads, futex, args, the theme). exc_el0_sync asks before it runs anything: a call outside the promises ends the
+   app at once, a fault, as OpenBSD's abort does, so a hijacked app cannot carry on to try the next door. */
+#define PL_RPATH 1u
+#define PL_WPATH 2u
+#define PL_CPATH 4u
+#define PL_INET 8u
+#define PL_PROC 16u
+#define PL_UI 32u
+#define PL_UNVEIL 64u
+#define PL_ALL 127u
+static unsigned pledge_need(unsigned long n, unsigned long a1) {
+    switch (n) {
+    case 5: {   /* open: by its flags */
+        unsigned need = 0, acc = (unsigned)(a1 & 3);
+        if (acc != 1) need |= PL_RPATH;
+        if (acc || (a1 & 0x600)) need |= PL_WPATH;   /* write, O_TRUNC, O_APPEND */
+        if (a1 & 0x040) need |= PL_CPATH;             /* O_CREAT */
+        return need;
+    }
+    case 388: case 401: case 403: return PL_RPATH;            /* readdir, readfile, readat */
+    case 405: return PL_WPATH | PL_CPATH;                     /* writefile makes or replaces */
+    case 389: case 390: return PL_CPATH;                      /* mkdir, unlink */
+    case JT_SYS_CONNECT: case 406: return PL_INET;            /* a socket; a feed fetches */
+    case JT_SYS_SPAWN: case JT_SYS_WAIT: case 396: case JT_SYS_PROCS: case JT_SYS_PROC_END: return PL_PROC;
+    case JT_SYS_WINDOW_OPEN: case JT_SYS_WINDOW_POLL: case JT_SYS_TEXT2: case JT_SYS_AUDIO: case JT_SYS_CLIPBOARD:
+    case JT_SYS_NOTIFY: case JT_SYS_PRINT: case JT_SYS_MAIL: case JT_SYS_HELD: return PL_UI;
+    case JT_SYS_UNVEIL: return PL_UNVEIL;
+    }
+    return 0;
+}
+static long pledge_set(unsigned long promises) {
+    if (promises & ~(unsigned long)ap->pledge) return -1;   /* -EPERM: promises only shrink */
+    ap->pledge = (unsigned)promises;
+    return 0;
+}
+static void pledge_kill(unsigned long n) {
+    uart_puts("M24 pledge: "); uart_puts(app_cur ? app_cur->name : "app"); uart_puts(" made call "); uart_dec((unsigned)n);
+    uart_puts(", which it had given up, and was ended\n");
+    user_faulted = 1;
+    leave_user((unsigned long)-1);
+}
 static void wd_kill(void) {   /* 4.5: from exc_irq, the app has had its three seconds at EL0 without a syscall */
     wd_live = 0;
     uart_puts("M4 watchdog: "); uart_puts(app_cur ? app_cur->name : "app"); uart_puts(wd_long() ? " ran 30 s without a syscall, stopped\n" : " ran 3 s without a syscall, stopped\n");
@@ -1050,6 +1097,7 @@ void exc_el0_sync(struct frame *f, const unsigned long *fp) {   /* fp: the app's
     APP_FP_CLOBBER();
     if (ec == 0x15) {   /* svc from EL0 */
         unsigned long n = f->x[8], a0 = f->x[0];
+        if (pledge_need(n, f->x[1]) & ~ap->pledge) pledge_kill(n);   /* 23.1.0: before anything runs */
         if (a0 == 1 && ap->pout && (n == SYS_WRITE || n == JT_SYS_WRITE)) { f->x[0] = (unsigned long)pipe_write(f, fp, f->x[1], f->x[2]); return; }   /* 8.3.0 */
         if (a0 == SOCK_FD && (n == SYS_WRITE || n == JT_SYS_WRITE || n == JT_SYS_READ || n == JT_SYS_CLOSE)) { f->x[0] = (unsigned long)sock_call(f, fp, n == SYS_WRITE ? JT_SYS_WRITE : n); return; }   /* 8.5.0 */
         if (a0 == 0 && ap->pin && n == JT_SYS_READ) { f->x[0] = (unsigned long)pipe_read(f, fp, f->x[1], f->x[2]); return; }
@@ -1114,6 +1162,7 @@ void exc_el0_sync(struct frame *f, const unsigned long *fp) {   /* fp: the app's
             }
             else if (n == JT_SYS_PROCS) r = procs_fill(a0, f->x[1]);
             else if (n == JT_SYS_PROC_END) r = proc_end((unsigned)a0);
+            else if (n == JT_SYS_PLEDGE) r = pledge_set(a0);
             else r = ufile_syscall(n, a0, f->x[1], f->x[2]);   /* M3d: the file calls; -ENOSYS (-38) for every number the ARM kernel does not answer yet, JT_SYS_AUDIO_RECORD (394) among them */
             if (n != JT_SYS_READ && n != JT_SYS_AUDIO && n != JT_SYS_TEXT2 && n != JT_SYS_HELD && n != JT_SYS_THEME) svc_log(n, a0, r);   /* a read is every few hundred bytes of a file, audio a hundred calls a second, the theme every idle pass: the UART would drown */
             f->x[0] = (unsigned long)r;
@@ -1235,6 +1284,7 @@ unsigned long user_load(const struct user_app *a) {
     for (unsigned long i = 0; i < code_end / 4096; i++) l3[ap->l3off + (UP_APP >> 12) + i] = (UB + UP_APP + i * 4096) | PAGE | AP_RO | PXN;   /* code: read-only, EL0 may execute */
     __asm__ volatile ("dsb ishst\n tlbi vmalle1is\n dsb ish\n isb" ::: "memory");
     app_len = pages * 4096; app_code = code_end; app_img = len;
+    ap->pledge = PL_ALL;   /* 23.1.0: every app loads with all its promises */
     uart_puts("M3c load "); uart_puts(a->name); uart_puts(": "); uart_dec((unsigned)len); uart_puts(" bytes, ");
     uart_dec(code_end / 4096); uart_puts(" code pages, "); uart_dec((unsigned)((rela_e - rela_s) / 24)); uart_puts(" relocations, code ");
     uart_hex((unsigned long)base); uart_puts(" data "); uart_hex((unsigned long)base + code_end);
@@ -1247,7 +1297,7 @@ unsigned long user_load(const struct user_app *a) {
 int user_run(const struct user_app *a) {
     unsigned long entry = user_load(a);
     if (!entry) return -1;
-    user_pid++; user_faulted = 0; ufile_owner = 0;
+    user_pid++; user_faulted = 0; ufile_owner = 0; ufile_veil_reset(0);
     arena_only((int)ap->slot);
     user_status = enter_user(entry, UB + UP_ASTACK + APP_STACK_PAGES * 4096UL, 0, 0);
     ufile_release();   /* M3d: what it left open is closed for it, however it ended */
@@ -1448,6 +1498,7 @@ int app_start(const struct user_app *a) {   /* 0 started (it runs on the next pa
     if (sl == APP_SLOTS) return -3;
     ap = &apps[sl];
     ufile_args_start(sl);   /* 6.69.0: userrun's words, or none */
+    ufile_veil_reset(sl + 1);   /* 23.1.0: nothing unveiled yet: the whole root */
 #ifdef HANG_TEST
     hang_arm = sl == 0;
 #endif

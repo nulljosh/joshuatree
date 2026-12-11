@@ -355,6 +355,8 @@ A Plank app gets a window through `jtw`: `jtw_open()`, `jtw_fill(x, y, w, h, col
 
 **The editor.** Copy `store/code.pk` to the card as `JT/CODE.PK`, build it once with `userrun plankc build CODE.PK`, then `userrun code HELLO.PK` opens a file. Cmd+S saves, Esc saves and closes.
 
+**Promises.** An app can give up what it will never need, so a bug in it cannot be turned against you (23.1.0). `jt_pledge(JT_PLEDGE_RPATH | JT_PLEDGE_UI)` keeps reading files and its window; any other call after that ends the app. `jt_unveil("NOTES", "rw")` hides every path but that folder, then `jt_unveil(0, 0)` locks the list. Both come from OpenBSD and are in `jtsys.h`.
+
 **The debugger.** `debug NAME [STEPS]` runs an app one instruction at a time for its first STEPS (12 by default, 64 at most), then lets it run.
 
 ### Accounts and backups

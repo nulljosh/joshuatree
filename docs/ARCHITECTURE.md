@@ -164,7 +164,7 @@ Each layer only leans on the ones above it on this page, so it reads top to bott
 | `tools/jpeg-host/wall.c` | Decodes `dunes_wall.h` with the host build of `drivers/jpeg.c`, making the same call `wall.c` makes, so `tools/checks/parkwall.py` has the kernel's own pixels (15.1.0). |
 | `tools/jpeg-host/tile.c` | Decodes one JPEG from stdin with the host build of `drivers/jpeg.c`, the call `kernel/wallmap.c` makes for a satellite tile, so `satellite-wallpaper-check.py` hashes the kernel's own pixels (15.4.1). |
 | `arch/arm64/userapps.S`, `arch/arm64/user_c.ld` | M3b (2.49.0) and M3c part 1 (2.50.0), C programs at EL0. |
-| `arch/arm64/ufile.c` | M3d (2.58.0): the file calls of `user/jtsys.h` for the one EL0 app, with i386's semantics from the System call ABI section. 23.0.0, for Lua's test suite: an open holds 64 KB (8 before), there are 32 descriptors (12), an empty file opens instead of reading as missing, and descriptors on one file see each other's writes (a write marks the others stale; a stale one takes the writer's unsaved bytes or reads the card again). Check: `tools/checks/arm64-lua-suite-check.py`. |
+| `arch/arm64/ufile.c` | M3d (2.58.0): the file calls of `user/jtsys.h` for the one EL0 app, with i386's semantics from the System call ABI section. 23.0.0, for Lua's test suite: an open holds 64 KB (8 before), there are 32 descriptors (12), an empty file opens instead of reading as missing, and descriptors on one file see each other's writes (a write marks the others stale; a stale one takes the writer's unsaved bytes or reads the card again). Check: `tools/checks/arm64-lua-suite-check.py`. 23.1.0: `u_unveil` and `veil_check`, each app's unveiled paths (8 at most) checked on every path call. |
 | `arch/arm64/main.c` (EL0 apps in windows), `arch/arm64/vectors.S` (`resume_user`) | M3e (2.59.0): the EL0 arena is 32 MiB since 6.76.3 (16 MiB before), sixteen 2 MiB blocks of 4 KiB pages; from block two up to the. |
 | `arch/arm64/pci.c`, `arch/arm64/xhci.c` | M4, USB keyboard and mouse on ARM. |
 | `arch/arm64/virtio.c`, `arch/arm64/virtio.h` | QEMU's virtio-mmio devices for the ARM64 build, moved out of `main.c` in 4.23.2: the slot scan, the queues, input (evdev events into `main.c`'s. |
@@ -1451,6 +1451,8 @@ Threads (8.1.0) and processes (8.4.0), the Pi only; i386 answers -ENOSYS. `user/
 | 417 | `held` (15.12.0, the Pi only) | 0 | 0 | 0 | the game keys down for 120 ms or more, 1 up, 2 down, 4 left, 8 right (the arrows and w, s, a, d); 0 when the app is not in front |
 | 419 | `procs` (20.1.0, the Pi only) | `struct jt_proc *` | how many records fit | 0 | how many running apps it wrote (name, pid, slot, window state, threads, memory KiB, core-0 milliseconds, turns, cores), or -EFAULT |
 | 420 | `proc_end` (20.1.0, the Pi only) | pid | 0 | 0 | 0 (it ends before its next turn), -EPERM for the caller itself, -ESRCH for no such app |
+| 421 | `pledge` (23.1.0, the Pi only) | promises (`JT_PLEDGE_*`) | 0 | 0 | 0, -EPERM for asking back a class it gave up. A later call outside its promises ends the app (`M24 pledge:`) |
+| 422 | `unveil` (23.1.0, the Pi only) | path | perms ("r", "w", "c") | 0 | 0; -EINVAL for a bad path or perm, -EPERM once locked, -E2BIG past 8 paths. (0, 0) locks the list. After it, a path not under a named one is -ENOENT and a missing perm -EACCES |
 
 An app has up to four threads, each with its own registers, pc, stack and FP block (`struct thread` in `arch/arm64/kmain.h`).
 
@@ -1754,7 +1756,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 - `JT_KEEP_TMP=1` keeps it for debugging.
 - `tools/checks/tmp-paths-check.py` fails any new fixed `/tmp/jt-*` path.
 
-### The suite (434 checks)
+### The suite (435 checks)
 
 | What it proves | File | Mode |
 |---|---|---|
@@ -2037,6 +2039,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 | Intel e1000 wired Ethernet (21.2.0): the i386 kernel on only an e1000 card takes a lease and makes the 72 ring-3 GETs | `tools/checks/e1000-check.py` | once |
 | user/libc float text (22.1.0): 4000 doubles through 15 printf formats match the host, 8000 texts read back to the exact bits through strtod | `tools/checks/libc-float-host-check.py` | once |
 | Lua 5.4.7 on the Pi (22.1.0): lua -v, a quoted -e chunk, and a script of 20 libc tests (exact floats, musl maths, pcall, gc, files, time) in headless QEMU | `tools/checks/arm64-lua-check.py` | once |
+| Pledge and unveil on the Pi (23.1.0): tools/checks/pledge/escape.c jumps into its data and heap, writes its code, tries six paths past its unveil and two calls it pledged away, and each is refused, in headless QEMU | `tools/checks/arm64-pledge-check.py` | once |
 | Lua's own test suite on the Pi (23.0.0): all.lua in portable and soft mode ends "final OK !!!", over long names, 64 KB opens, shared descriptors and a 1 MiB app stack, in headless QEMU | `tools/checks/arm64-lua-suite-check.py` | once |
 | Burrow view switcher: List/Icons choice is saved to BURROW.TXT and a fresh run reads it back | `tools/checks/filesview-check.py` | once |
 | Demo canvas fills its frame, pixelated only at an exact 1:1 map | `tools/checks/democrisp-check.mjs` | once |
