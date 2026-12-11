@@ -174,7 +174,7 @@ try:
         time.sleep(0.5)
         out = b.say("userrun calendar", "userrun calendar: running in its window")
         check("userrun calendar loads it again under the scheduler: now its window opens and it keeps running",
-              re.search(r"M3c load calendar: .*\nM3c app calendar starts\nM3c window calendar \d+x\d+ at \d+,\d+\nM3c svc 384 .* -> 0\n"
+              re.search(r"M3c load calendar: .*\nM24 promises calendar: rpath wpath cpath ui\nM3c app calendar starts\nM3c window calendar \d+x\d+ at \d+,\d+\nM3c svc 384 .* -> 0\n"
                         r"calendar: ring-3 window \d+x\d+\n", out) and "userrun calendar: running in its window\n" in out, out[-500:])
         n = len(b.uart()); b.key("esc")
         check("Esc closes it: calendar says so and exits 0", b.wait_for("M3c app calendar exit 0", 10) and "calendar: closed\n" in b.uart()[n:], b.uart()[n:][-300:])
