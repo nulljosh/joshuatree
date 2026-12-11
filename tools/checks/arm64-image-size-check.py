@@ -4,7 +4,12 @@
 browser.c reads a reply into at most RAW_MAX (6 MiB since 15.2.2, headers and all), so the release job refuses to publish a kernel8.img
 of 6225920 bytes or more (4128768 until 15.2.2) and the Pi's `update` has nothing to install. 13.27.0's painted icons and wallpaper took it to
 4.33 MB and no PR check noticed: only the release job went red, after the merge. This builds the real image and fails
-over the same limit, read from .github/workflows/release.yml so the two cannot drift.
+over the same limit, read from .github/workflows/release.yml so the two cannot drift. 26.3.0: it builds the image as
+release.yml does, with plankc in it (PLANKC_APP=, tools/plankapp.sh --plankc). Without that, 26.1.0's QuickJS put the
+released image at 6.6 MB while this check, building without plankc's 370 KB, still passed: two releases had no kernel.
+The fix packs the apps (tools/gen/appz.py), 5.2 MB; the limit stays, as Pis in the field fetch with 6 MiB. In CI it
+fails without Plank (PLANK=); locally it says the image was built without plankc. It also counts one JTZ1 header per
+app in UAPPS (and plankc's) in the image; that they unpack and run is arm64-m3c-check.py's job.
 
 Discriminating: store park_wall.h's pixels raw again (park_px, 518 KB) and the image is 4.39 MB, over the limit.
 It also proves the stored pictures unpack: park_wall.h, studio_wall.h (15.1.0) and splash_mark.h each carry an Adler-32 of the unpacked bytes;
@@ -41,13 +46,26 @@ else:
     import parkwall   # raises if drivers/jpeg.c cannot decode it at 1920 x 1080
     print(f"  ok: dunes_wall.h: a {len(jpg)} byte JPEG, checksum matches, the kernel's decoder gives {parkwall.PW} x {parkwall.PH}")
 
+import tempfile
+extra, how = [], "without plankc (no PLANK=), so smaller than a release"
+if os.environ.get("PLANK"):
+    app = os.path.join(tempfile.mkdtemp(prefix="jt-imgsize-"), "PLANKC.APP")
+    r = subprocess.run([os.path.join(ROOT, "tools", "plankapp.sh"), "--plankc", os.path.join(ROOT, "user", "plankc", "plankc.pk"), app], capture_output=True, text=True, timeout=900)
+    if r.returncode: sys.exit("FAIL: plankc did not build for the image:\n" + (r.stdout + r.stderr)[-2000:])
+    extra, how = ["PLANKC_APP=" + app], "with plankc, as release.yml builds it"
+elif os.environ.get("CI"): sys.exit("FAIL: no Plank (PLANK=), so the image cannot be built as release.yml builds it")
 subprocess.run(["make", "-s", "-C", ARCH, "clean"], capture_output=True)
-r = subprocess.run(["make", "-s", "-C", ARCH, "kernel8.img"], capture_output=True, text=True)
+r = subprocess.run(["make", "-s", "-C", ARCH, "kernel8.img", *extra], capture_output=True, text=True)
 if r.returncode: sys.exit("FAIL: kernel8.img did not build:\n" + r.stderr[-2000:])
 size = os.path.getsize(os.path.join(ARCH, "kernel8.img"))
+apps = re.search(r"^UAPPS = (.*)$", open(os.path.join(ARCH, "Makefile")).read(), re.M).group(1).split()
+packed = open(os.path.join(ARCH, "kernel8.img"), "rb").read().count(b"JTZ1")
+want = len(apps) + (1 if extra else 0)
+if packed < want: bad.append(f"kernel8.img holds {packed} packed apps (JTZ1), want {want}: an app went in raw")
+else: print(f"  ok: all {want} built-in apps are packed in the image")
 subprocess.run(["make", "-s", "-C", ARCH, "clean"], capture_output=True)
 if size >= LIMIT: bad.append(f"kernel8.img is {size} bytes, over the {LIMIT} a Pi's update can fetch (release.yml, browser.c RAW_MAX)")
-else: print(f"  ok: kernel8.img is {size} bytes, {LIMIT - size} under the {LIMIT} a Pi's update can fetch")
+else: print(f"  ok: kernel8.img ({how}) is {size} bytes, {LIMIT - size} under the {LIMIT} a Pi's update can fetch")
 if bad:
     for b in bad: print("FAIL:", b)
     sys.exit(1)

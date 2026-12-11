@@ -4,9 +4,13 @@
 #ifndef JSDOM_H
 #define JSDOM_H
 #include "../third_party/quickjs/quickjs.h"
-/* Parses html[0..n) (drivers/dom.c), runs its inline scripts in order (each sees the page only as far as itself, as a parser would), fires
+/* Parses html[0..n) (drivers/dom.c), runs its scripts in order (external ones through load; defer and async ones after the page) (each sees the page only as far as itself, as a parser would), fires
    DOMContentLoaded and load, runs promise jobs and timers (at most 1000), and serialises the document. url is the page's
    address for location. Returns a malloc'd NUL-terminated page and its length in *outn, or 0 (out of memory, or the
    page did not parse). Script errors do not stop the page: each is reported through log ("jsdom: " lines). */
-char *jsdom_run(const char *html, unsigned n, const char *url, unsigned *outn, void (*log)(const char *line));
+/* 26.3.0: a <script src>'s text, from whoever fetched it: k counts the page's <script src> elements in the order they
+   are first parsed (0 for the first), src is the attribute as written. A malloc'd text and its length in *n, or 0 when
+   it did not load (that script is skipped, as a browser skips one whose fetch failed). */
+typedef char *(*jsdom_load)(void *u, int k, const char *src, unsigned *n);
+char *jsdom_run(const char *html, unsigned n, const char *url, unsigned *outn, void (*log)(const char *line), jsdom_load load, void *u);
 #endif

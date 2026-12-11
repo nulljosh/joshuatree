@@ -15,6 +15,14 @@
 #ifdef JT_JS
 #include "../../user/jsdom.h"
 static void js_say(const char *l) { fprintf(stderr, "%s\n", l); }
+static char *slurp(const char *path, unsigned *n);
+static char dir[1024];
+static char *js_load(void *u, int k, const char *src, unsigned *n) {   /* 26.3.0: a <script src> from beside the page */
+    (void)u; (void)k;
+    if (strstr(src, "://") || src[0] == '/') return 0;
+    char path[2048]; snprintf(path, sizeof path, "%s/%s", dir, src);
+    return slurp(path, n);
+}
 #endif
 #include "paint.h"
 #include "png.h"
@@ -76,7 +84,7 @@ int main(int argc, char **argv) {
     unsigned n; char *html = slurp(argv[1], &n); if (!html) { perror(argv[1]); return 1; }
     if (js_url) {
 #ifdef JT_JS
-        unsigned jn; char *j = jsdom_run(html, n, js_url, &jn, js_say);
+        unsigned jn; char *j = jsdom_run(html, n, js_url, &jn, js_say, js_load, 0);
         if (j) { html = j; n = jn; } else fprintf(stderr, "jtlayout: the scripts did not run, the page lays out as it came\n");
 #else
         fprintf(stderr, "jtlayout: built without -DJT_JS, so --js is not here\n"); return 2;

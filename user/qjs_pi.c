@@ -98,13 +98,20 @@ static int run(const char *src, size_t n, const char *name) {
 }
 
 static void say(const char *l) { printf("%s\n", l); }
+static char *load(void *u, int k, const char *src, unsigned *n) {   /* 26.3.0: arch/arm64/webjs.c fetched the k-th <script src> to S01.JS on */
+    (void)u; (void)src;
+    char name[16]; snprintf(name, sizeof name, "S%02d.JS", k + 1);
+    size_t m; char *b = slurp(name, &m);
+    if (b) *n = (unsigned)m;
+    return b;
+}
 static int page(char *p) {   /* "IN OUT URL" */
     char *w[3]; int k = 0;
     while (*p && k < 3) { while (*p == ' ') p++; if (!*p) break; w[k++] = p; while (*p && *p != ' ') p++; if (*p) *p++ = 0; }
     if (k < 2) { printf("usage: qjs --page IN OUT [URL]\n"); return 2; }
     size_t n; char *src = slurp(w[0], &n);
     if (!src) { printf("qjs: cannot open %s\n", w[0]); return 1; }
-    unsigned on; char *out = jsdom_run(src, (unsigned)n, k > 2 ? w[2] : "about:blank", &on, say);
+    unsigned on; char *out = jsdom_run(src, (unsigned)n, k > 2 ? w[2] : "about:blank", &on, say, load, 0);
     free(src);
     if (!out) { printf("qjs: the page did not run\n"); return 1; }
     FILE *f = fopen(w[1], "wb");

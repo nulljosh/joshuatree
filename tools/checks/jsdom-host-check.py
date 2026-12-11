@@ -6,7 +6,8 @@ drops the blank text Chrome keeps in <head> and between rows; layout never sees 
 The pages: basics (create, append, innerHTML, classList, style, document.write, events, a timer, a promise, a script
 error that does not stop the page), tabs (dataset, click(), hidden, insertAdjacentHTML), table (JSON, classes, template
 literals, sort, innerHTML), ready (a head script, DOMContentLoaded, load, async, setTimeout), theme (localStorage,
-matchMedia, closest, <template> content, form fields, :not()).
+matchMedia, closest, <template> content, form fields, :not()), external (26.3.0: <script src> files read from beside
+the page, a deferred one after the page, a missing one skipped).
 Discriminating: drop jsdom.c's hide_rest (a script sees the page past itself) and basics fails; give <template> its
 children back in the tree and theme fails; drop the fragment wrapper and tabs loses its space; edit jsdom_prelude.js
 without running tools/gen/js2c.py and it fails first. Skips without cc."""
@@ -26,7 +27,7 @@ r = subprocess.run(["cc", "-O2", "-I" + str(root / "user"), str(root / "tools/we
 if r.returncode: print(r.stderr[-1500:]); print("FAIL: jsdom-host did not link"); sys.exit(1)
 def norm(s): return re.sub(r"\s+", " ", re.sub(r">\s+<", "><", s)).strip()
 pages = sorted((root / "tools/web/js").glob("*.html"))
-if len(pages) < 5: print("FAIL: tools/web/js lost pages: %s" % [p.name for p in pages]); sys.exit(1)
+if len(pages) < 6: print("FAIL: tools/web/js lost pages: %s" % [p.name for p in pages]); sys.exit(1)
 fails = []
 for p in pages:
     r = subprocess.run([str(exe), str(p), p.resolve().as_uri()], capture_output=True, text=True, timeout=60)

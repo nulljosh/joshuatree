@@ -330,8 +330,15 @@ uapp_%.bin: uapp_%.o $(UJTOBJ) user_c.ld
 # plankc.cfg holds the last value, so changing it rebuilds.
 plankc.cfg: FORCE
 	@echo '$(abspath $(PLANKC_APP))' | cmp -s - $@ || echo '$(abspath $(PLANKC_APP))' > $@
-userapps.o: userapps.S $(UAPPS:%=uapp_%.bin) plankc.cfg $(PLANKC_APP) ../../user/plankc/rt.pk
-	$(CC) $(if $(PLANKC_APP),-DPLANKC_APP='"$(abspath $(PLANKC_APP))"') -c userapps.S -o $@
+# 26.3.0: each app goes in the image packed by tools/gen/appz.py (JTZ1, raw deflate); main.c's user_load inflates it.
+# The .bin files stay (checks copy them to cards as JT/APPS): not intermediates for make to delete.
+.SECONDARY: $(UAPPS:%=uapp_%.bin)
+uapp_%.z: uapp_%.bin ../../tools/gen/appz.py
+	python3 ../../tools/gen/appz.py $< $@
+plankc.z: plankc.cfg $(PLANKC_APP) ../../tools/gen/appz.py
+	python3 ../../tools/gen/appz.py $(PLANKC_APP) $@
+userapps.o: userapps.S $(UAPPS:%=uapp_%.z) plankc.cfg $(if $(PLANKC_APP),plankc.z) ../../user/plankc/rt.pk
+	$(CC) $(if $(PLANKC_APP),-DPLANKC_APP) -c userapps.S -o $@
 vectors.o: vectors.S
 	$(CC) -c $< -o $@
 # main.c is being split (4.23.2 on): MAINSRC is main.c and the files cut out of it. Every build that compiles main.c
@@ -516,7 +523,7 @@ run-desktop: desktop-kernel8.elf $(DESKTOP_CARD)
 	  -device ramfb -device virtio-keyboard-device -device virtio-tablet-device -display $(DESKTOP_DISPLAY) -serial mon:stdio \
 	  -kernel desktop-kernel8.elf $(DESKTOP_EXTRA)
 clean:
-	rm -rf *.o *.a *.elf *.img hello_c.bin uapp_*.bin sam_cfg.h sam_cfg.h.tmp tls_ta.h bearssl llm.cfg plankc.cfg bt_fw.S bt_fw.S.tmp
+	rm -rf *.o *.a *.elf *.img hello_c.bin uapp_*.bin uapp_*.z plankc.z sam_cfg.h sam_cfg.h.tmp tls_ta.h bearssl llm.cfg plankc.cfg bt_fw.S bt_fw.S.tmp
 FORCE:
 .PHONY: run-desktop feedsfixtest lowmemtest ptrbursttest glitchtest dirtyrecttest brtracetest wifi-fw bt-fw FORCE crashtest fpsave fpnosave oomtest hovertest cursortest dragtest apptest keydbgtest calctest caltest sdtest sdwtest notestest reminderstest
 
