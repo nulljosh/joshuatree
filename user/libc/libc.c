@@ -160,7 +160,10 @@ _Noreturn void exit(int code) {
 }
 _Noreturn void abort(void) { __jt_stdio_flush_all(); _Exit(134); }
 void __jt_assert_fail(const char *expr, const char *file, int line) { fprintf(stderr, "assertion failed: %s (%s:%d)\n", expr, file, line); abort(); }
-char *getenv(const char *name) { (void)name; return 0; }
+char *getenv(const char *name) {   /* no environment, but a program may count on PATH and HOME being there (22.2.0) */
+    if (!strcmp(name, "PATH") || !strcmp(name, "HOME")) return "/";
+    return 0;
+}
 int system(const char *cmd) { return cmd ? -1 : 0; }   /* no shell for a port: system(NULL) says so */
 sighandler_t signal(int sig, sighandler_t fn) { (void)sig; (void)fn; return SIG_DFL; }
 int raise(int sig) { if (sig == SIGABRT) abort(); return 0; }

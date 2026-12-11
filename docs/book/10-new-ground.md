@@ -73,6 +73,8 @@ The hard part was the numbers. Lua prints `0.1` as `0.1` and reads it back as th
 >
 > It prints `1024.0` and `3.1415926535898`.
 
+Lua comes with its own test suite, 26 files that poke at every corner of the language, and Joshua Tree 23 is the version where all of it passes on the Pi. Getting there meant fixing the Pi's files more than Lua. The tests have long names like `coroutine.lua`, so the card driver learned to find a file by its **long name**, the full name a Mac or PC keeps beside the short one. Some tests are 40 KB, so a file you open can now be 64 KB. And one test writes to a file through one handle while it reads through another, so the two now see each other's writes, as they do on any other system.
+
 ## What's next
 
 Version 16 cut the last cord. A few tools used to lean on a program running on a Mac. That program is gone, and nothing in Joshua Tree needs a second computer. Version 17 gave every core real work. Version 18 carried your files anywhere: a USB stick formatted on a Mac, and an app copied onto it that runs (Chapter 5). Version 19 is about screens: a second monitor shows the desktop too, Settings can switch it off, and every app is sharp on a big screen (Chapter 3). Version 20 is themes: six looks in Settings, Light, Dark, Auto, Midnight, Graphite and Contrast, across the whole desktop, with every app on the Pi following in light or dark (Chapter 3). Version 21 is a smooth desktop: a window you drag moves its own pixels instead of being painted again, and a key you type shows within one frame (Chapter 3).

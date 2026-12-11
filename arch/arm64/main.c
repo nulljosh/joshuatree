@@ -231,8 +231,8 @@ unsigned long l3[APP_SLOTS * ARENA_BLOCKS * 512] __attribute__((aligned(4096)));
 #define UP_STACK 0x2000UL   /* EL0 stack, one page; sp starts at its top */
 #define UP_KERN  0x4000UL   /* a page in the same arena that only EL1 may touch */
 #define UP_APP    0x10000UL /* M3c: the app window, where user_load puts a program from the app table: code pages, data pages, zeroed pages */
-#define UP_ASTACK 0x80000UL /* ...and the app's stack: 16 pages (M3e: minimp3 keeps about 16 KB of scratch there), nothing mapped below them */
-#define APP_STACK_PAGES 16
+#define UP_ASTACK 0x80000UL /* ...and the app's stack: APP_STACK_PAGES pages (M3e: minimp3 keeps about 16 KB of scratch there), nothing mapped below them */
+#define APP_STACK_PAGES 256 /* 22.2.0: 1 MiB, down from UP_ASTACK + 1 MiB (16 pages, 64 KB, before): Lua's tests recurse ~200 C calls deep */
 #define APP_ZERO_PAGES  8   /* zeroed pages after the image (and the rest of its last page): the pool user/calendar.c keeps its events in, and user/notes.c its 28 KB arena (M3d) */
 #define UAPP_MAX UIMG_MAX   /* the largest image user_load takes, and what user_c.ld asserts (uimg.h) */
 _Static_assert(UP_APP + UAPP_MAX + APP_ZERO_PAGES * 4096 <= UP_ASTACK, "the biggest image and its zeroed pages end below the app stack");
@@ -241,6 +241,7 @@ _Static_assert(UP_APP + UAPP_MAX + APP_ZERO_PAGES * 4096 <= UP_ASTACK, "the bigg
 #define UWIN_MAX (0x2000000UL - UP_WIN)   /* the arena's end, 32 MiB, less where the buffer starts */
 #define UP_HEAP  0x200000UL /* M3e: the app's brk heap, from the second block up to where the window buffer starts (27 MiB since 6.76.3, 11 before;
                                plankc compiling itself outgrew 11), EL0 read-write, never executable */
+_Static_assert(UP_ASTACK + APP_STACK_PAGES * 4096UL <= UP_HEAP, "the app stack ends below the heap");
 #define ARENA_SIZE ((unsigned long)ARENA_BLOCKS << 21)
 _Static_assert(UP_WIN + UWIN_MAX == ARENA_SIZE, "the window buffer ends where the arena does");
 unsigned long heap_next;

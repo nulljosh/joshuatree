@@ -272,7 +272,7 @@ uapp_sdk.o: FORCE
 # 22.1.0, toward 23's ports: lua, Lua 5.4.7 (third_party/lua) on user/libc, the C library for ports (stdio, malloc,
 # exact float text, setjmp, time), with musl's double maths (third_party/musl). Built with the FPU (UFPCC), against
 # user/libc's headers and clang's own (stddef, stdarg, stdint, limits, float) and no system ones.
-LCC = $(UFPCC) -nostdlibinc -isystem ../../user/libc/include -std=gnu99 -include ../../user/libc/hidden.h
+LCC = $(UFPCC) -nostdlibinc -isystem ../../user/libc/include -std=gnu99 -DJT_LUA -include ../../user/libc/hidden.h
 LUASRC = lapi lcode lctype ldebug ldo ldump lfunc lgc llex lmem lobject lopcodes lparser lstate lstring ltable ltm lundump lvm lzio \
          lauxlib lbaselib lcorolib ldblib liolib lmathlib loadlib loslib lstrlib ltablib lutf8lib linit lua
 LUAOBJ = $(LUASRC:%=ulua_%.o)
@@ -282,9 +282,9 @@ MUSLM = __cos __sin __tan __rem_pio2 __rem_pio2_large __math_divzero __math_inva
 MUSLA = floor ceil fabs sqrt trunc round
 ULMOBJ = $(MUSLM:%=ulm_%.o) $(MUSLA:%=ulma_%.o)
 ULMCC = $(LCC) -Dhidden= -I../../third_party/musl/src/internal -I../../third_party/musl/arch/aarch64 -w
-ulua_lua.o: ../../third_party/lua/src/lua.c
+ulua_lua.o: ../../third_party/lua/src/lua.c ../../third_party/lua/src/luaconf.h ../../user/libc/hidden.h
 	$(LCC) -Dmain=lua_main -c $< -o $@
-ulua_%.o: ../../third_party/lua/src/%.c
+ulua_%.o: ../../third_party/lua/src/%.c ../../third_party/lua/src/luaconf.h ../../user/libc/hidden.h
 	$(LCC) -c $< -o $@
 ulc_%.o: ../../user/libc/%.c ../../user/jtsys.h
 	$(LCC) -c $< -o $@

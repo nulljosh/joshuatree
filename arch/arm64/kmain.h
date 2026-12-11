@@ -482,7 +482,7 @@ void arena_only(int slot);
 extern unsigned long enter_user(unsigned long entry, unsigned long sp, unsigned long arg, unsigned long arg2);
 #define UAPP_MAX 0x40000UL  /* the largest image user_load takes, and what user_c.ld asserts */
 #define UP_APP    0x10000UL /* M3c: the app window, where user_load puts a program from the app table: code pages, data pages, zeroed pages */
-#define UP_ASTACK 0x80000UL /* ...and the app's stack: 16 pages (M3e: minimp3 keeps about 16 KB of scratch there), nothing mapped below them */
+#define UP_ASTACK 0x80000UL /* ...and the app's stack: APP_STACK_PAGES pages (main.c) (M3e: minimp3 keeps about 16 KB of scratch there), nothing mapped below them */
 #define UP_CODE  0x0000UL   /* EL0 code, read-only and executable */
 #define UP_KERN  0x4000UL   /* a page in the same arena that only EL1 may touch */
 #define UP_STACK 0x2000UL   /* EL0 stack, one page; sp starts at its top */
