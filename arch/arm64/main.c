@@ -230,7 +230,7 @@ unsigned long l3[APP_SLOTS * ARENA_BLOCKS * 512] __attribute__((aligned(4096)));
 #define UP_CODE  0x0000UL   /* EL0 code, read-only and executable */
 #define UP_STACK 0x2000UL   /* EL0 stack, one page; sp starts at its top */
 #define UP_KERN  0x4000UL   /* a page in the same arena that only EL1 may touch */
-#define UP_ASTACK 0x80000UL /* ...and the app's stack: APP_STACK_PAGES pages (M3e: minimp3 keeps about 16 KB of scratch there), nothing mapped below them */
+#define UP_ASTACK 0x100000UL /* 26.1.0: was 0x80000, moved up for a 896 KiB image; the stack still ends at UP_HEAP_LO */ /* ...and the app's stack: APP_STACK_PAGES pages (M3e: minimp3 keeps about 16 KB of scratch there), nothing mapped below them */
 #define APP_STACK_PAGES 256 /* 22.2.0: 1 MiB, down from UP_ASTACK + 1 MiB (16 pages, 64 KB, before): Lua's tests recurse ~200 C calls deep */
 #define APP_ZERO_PAGES  8   /* zeroed pages after the image (and the rest of its last page): the pool user/calendar.c keeps its events in, and user/notes.c its 28 KB arena (M3d) */
 #define UAPP_MAX UIMG_MAX   /* the largest image user_load takes, and what user_c.ld asserts (uimg.h) */
@@ -1282,7 +1282,7 @@ static void app_unmap(void) {   /* its pages, its stack, its window buffer and (
     __asm__ volatile ("dsb ishst\n tlbi vmalle1is\n dsb ish\n isb" ::: "memory");
 }
 /* 23.2.0: ASLR. An app the desktop starts (app_start sets aslr_arm) loads at a place picked fresh each time: its image
-   anywhere in the app window it fits, page aligned (the window is 448 KiB, so a 16 KB app has 100 places and the biggest
+   anywhere in the app window it fits, page aligned (the window is 960 KiB, 448 before 26.1.0, so a 16 KB app has about 230 places and the biggest
    image 9); its heap base up to 63 pages above UP_HEAP_LO; its first sp up to 64 KB below the stack's top, 16 byte aligned
    (4096 places). A few bits each, as 32-bit ASLR has: the arena is 32 MiB. An exploit that needs an address must first
    leak one. The boot self-test and `debug` load unmoved, so their addresses stay the ones their checks name, as a

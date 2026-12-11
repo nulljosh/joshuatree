@@ -1,0 +1,7 @@
+QuickJS (https://github.com/bellard/quickjs), commit 1febd3c32a91a246a452428b33020a4a5ebc2c21
+(2026-11-28, VERSION 2026-06-04), MIT licence (LICENSE). Only the engine's own files and five of
+its standalone tests are kept. Three changes for Joshua Tree:
+- quickjs.c: no CONFIG_ATOMICS (the box has no threads for Atomics.wait).
+- quickjs.c: getTimezoneOffset is 0 (the box keeps UTC).
+- quickjs.c: JS_FreeRuntime calls js_atomics_free_waiters only with CONFIG_ATOMICS, where it is defined.
+Built for the Pi by arch/arm64/Makefile (uqjs_*.o) over user/libc as user/qjs_pi.c's app.

@@ -134,7 +134,7 @@ def trace(out, want_time):
             "M3c EL0 calendar starts", re.compile(r"M3c load calendar: "),
             re.compile(r"M3c svc 384 a0=(0x[0-9a-f]{16}) -> -19$"), "calendar: no window", "M3 EL0 exit 1", "M3c userland calendar ok",
             "M3c probe 1 starts", *probe, re.compile(r"M3c load calendar: "), "M3c probe 2 starts", *probe]
-    for what, addr in (("data", di), ("pool", ci + (int(size) + 4095) // 4096 * 4096), ("stack", ci + 0x70000)):   # 0x70000 is UP_ASTACK - UP_APP in main.c
+    for what, addr in (("data", di), ("pool", ci + (int(size) + 4095) // 4096 * 4096), ("stack", ci + 0xF0000)):   # 0xF0000 is UP_ASTACK - UP_APP in main.c (26.1.0; 0x70000 before)
         want += ["M3c exec %s 0x%016x" % (what, addr), "M3 EL0 fault: instruction abort, permission fault level 3, address 0x%016x" % addr, "M3c exec refused"]
     at = -1
     for w in want:

@@ -8,6 +8,8 @@
 #include <ctype.h>
 #include <errno.h>
 #include <time.h>
+#include <sys/time.h>
+#include <fenv.h>
 #include <locale.h>
 #include <signal.h>
 #include <stdio.h>
@@ -195,6 +197,20 @@ clock_t clock(void) {   /* the generic timer's count since the first call, in mi
     return (clock_t)((now - clock0) / f * 1000000 + (now - clock0) % f * 1000000 / f);
 }
 double difftime(time_t a, time_t b) { return (double)(a - b); }
+/* 26.1.0, for QuickJS: the seconds from the kernel's clock, the microseconds from the generic timer (they share no
+   epoch, so the fraction is the timer's since the second last changed: steady and never going back within a run) */
+static time_t tod_s; static unsigned long long tod_c;
+int gettimeofday(struct timeval *tv, void *tz) {
+    (void)tz;
+    time_t s = time(0); unsigned long long now = cycles(), f = freq();
+    if (s != tod_s) { tod_s = s; tod_c = now; }
+    long us = f ? (long)((now - tod_c) * 1000000ULL / f) : 0;
+    if (us > 999999) us = 999999;
+    tv->tv_sec = s; tv->tv_usec = us;
+    return 0;
+}
+int fegetround(void) { return FE_TONEAREST; }
+int fesetround(int r) { return r == FE_TONEAREST ? 0 : -1; }   /* round to nearest only */
 static long long days_from_civil(long long y, unsigned m, unsigned d) {   /* Howard Hinnant's algorithm */
     y -= m <= 2;
     long long era = (y >= 0 ? y : y - 399) / 400;
@@ -291,3 +307,18 @@ size_t strftime(char *s, size_t n, const char *f, const struct tm *tm) {
 /* ---- maths musl leaves to the compiler: under -fno-builtin __builtin_fma becomes a call, so here it is, one instruction ---- */
 double fma(double a, double b, double c) { double r; __asm__("fmadd %d0, %d1, %d2, %d3" : "=w"(r) : "w"(a), "w"(b), "w"(c)); return r; }
 double copysign(double x, double y) { union { double d; unsigned long long u; } a = { x }, b = { y }; a.u = (a.u & ~(1ULL << 63)) | (b.u & (1ULL << 63)); return a.d; }
+
+/* ---- 26.1.0: the 128-bit divide clang calls for QuickJS's big-number limbs (compiler-rt's __udivti3 and __umodti3) ---- */
+static unsigned __int128 udivmod128(unsigned __int128 n, unsigned __int128 d, unsigned __int128 *rem) {
+    unsigned __int128 q = 0, r = 0;
+    if (!d) { if (rem) *rem = 0; return 0; }   /* C leaves it undefined; never a trap here */
+    if (!(n >> 64) && !(d >> 64)) { unsigned long long a = (unsigned long long)n, b = (unsigned long long)d; if (rem) *rem = a % b; return a / b; }
+    for (int i = 127; i >= 0; i--) {   /* long division, a bit at a time */
+        r = r << 1 | (n >> i & 1);
+        if (r >= d) { r -= d; q |= (unsigned __int128)1 << i; }
+    }
+    if (rem) *rem = r;
+    return q;
+}
+unsigned __int128 __udivti3(unsigned __int128 n, unsigned __int128 d) { return udivmod128(n, d, 0); }
+unsigned __int128 __umodti3(unsigned __int128 n, unsigned __int128 d) { unsigned __int128 r; udivmod128(n, d, &r); return r; }

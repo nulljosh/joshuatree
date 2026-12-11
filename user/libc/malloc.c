@@ -85,6 +85,7 @@ void *malloc(size_t n) {
     top += s; top_pinuse = PINUSE;
     return (char *)b + 8;
 }
+size_t malloc_usable_size(void *p) { return p ? bsize((struct blk *)((char *)p - 8)) - 8 : 0; }   /* 26.1.0, for QuickJS: the block less its head (a used block has no foot) */
 void free(void *p) {
     if (!p) return;
     struct blk *b = (struct blk *)((char *)p - 8);

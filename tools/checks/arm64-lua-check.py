@@ -30,7 +30,7 @@ def check(name, ok, detail=""):
 r = subprocess.run(["make", "-C", str(arch), "kernel8.elf"], capture_output=True, text=True, timeout=900)
 if r.returncode: print(r.stdout[-2000:], r.stderr[-2000:]); print("FAIL: arch/arm64 does not build"); sys.exit(1)
 size = (arch / "uapp_lua.bin").stat().st_size
-check("the lua image fits an app's 384 KiB", size <= 384 * 1024, size)
+check("the lua image fits an app's 896 KiB", size <= 896 * 1024, size)
 
 card = str(tmp / "card.img")
 build_card(card, False)

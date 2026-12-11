@@ -108,8 +108,8 @@ try:
         check("ASLR: the image starts somewhere else across four runs", len(codes) > 1, seen)
         check("ASLR: the stack starts somewhere else across four runs", len(stacks) > 1, seen)
         check("ASLR: the heap starts somewhere else across four runs", len(heaps) > 1, seen)
-        check("ASLR: code and heap stay page aligned, within the window and the 63 page heap slide",
-              all(c % 4096 == 0 and h % 4096 == 0 for c, _, h in seen) and max(codes) - min(codes) < 0x70000 and max(heaps) - min(heaps) <= 63 * 4096, seen)
+        check("ASLR: code and heap stay page aligned, within the window (0xF0000 since 26.1.0) and the 63 page heap slide",
+              all(c % 4096 == 0 and h % 4096 == 0 for c, _, h in seen) and max(codes) - min(codes) < 0xF0000 and max(heaps) - min(heaps) <= 63 * 4096, seen)
     u = uart()
     check("24.0.0: the card app escape loads with every promise", "M24 promises escape: all" in u, u[-600:])
     n0 = len(uart())
