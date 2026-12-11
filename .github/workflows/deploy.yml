@@ -58,6 +58,7 @@ jobs:
       # as check.yml, before the site that embeds it gets deployed.
       - name: Install clang, lld
         run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*   # 21.0.0: its 403 failed the 20.1.0 deploy; nothing here needs it
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends clang lld
       - name: Build kernel.elf (Makefile also copies it to landing/v86/kernel.elf)

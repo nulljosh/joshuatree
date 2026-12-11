@@ -34,6 +34,8 @@ Apps can ask which one is showing. Stocks, Reminders, Mail, Notes, Calendar, Mus
 
 Every window moves by its title band and grows by any edge or corner, the top one too. A window behind the others comes forward and follows the pointer in one press, as on a Mac.
 
+Since version 21 a drag is quick even over a crowded screen. The window copies its own pixels to the new place, and only the strip it left behind is drawn again, with each window there painted inside that strip alone. Before, every window under it was painted whole on every step: half a second a step at 1080p, now about a twentieth of that. Letters are quicker too. The first time a letter is drawn at a size, the system keeps the result, so the next time is a copy, and a key you type shows in the app within one frame.
+
 **Activity** shows what is running: each app with its share of the processor, its memory, its threads and its process number, and the kernel's own memory. Pick an app and press End, and it stops before its next turn. Activity will not end itself or the kernel; Esc closes it.
 
 > **Try it yourself** Open Snake, then press Cmd and Space, type `act` and press Return. Snake is in the list. Press End.

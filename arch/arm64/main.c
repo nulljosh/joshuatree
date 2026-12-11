@@ -1462,7 +1462,7 @@ int app_start(const struct user_app *a) {   /* 0 started (it runs on the next pa
     if (a->name[0] == 'b' && a->name[1] == 'o' && a->name[2] == 'o' && a->name[3] == 'k' && a->name[4] == 's' && !a->name[5])
         ufile_mkdirs("BOOKS");         /* 2.66: Books' library, JT/BOOKS/, the books the card ships with and the ones dropped there */
     for (unsigned i = 0; i < APP_THREADS; i++) { ap->th[i].state = TH_FREE; ap->th[i].k0 = 0; }   /* 8.1.0: one thread to start with */
-    ap->tcur = 0; ap->th[0].state = TH_READY; ap->preempts = ap->spin = 0; ap->heap_pages = 0; ap->on = 0; ap->presents = 0; ap->flushed = 0; ap->busy = 0; ap->ended = 0;
+    ap->tcur = 0; ap->th[0].state = TH_READY; ap->preempts = ap->spin = 0; ap->heap_pages = 0; ap->on = 0; ap->presents = 0; ap->flushed = 0; ap->busy = 0; ap->echo_t0 = 0; ap->ended = 0;
     for (int i = 0; i < 31; i++) app_frame.x[i] = 0;   /* argc 0, argv 0, like user_run */
     app_frame.esr = 0;                                 /* no flags to put back */
     for (int i = 0; i < 66; i++) app_fp[i] = 0;        /* M3e: its FP registers start at 0, FPCR 0 */
@@ -1725,7 +1725,10 @@ void fb_release(void) {
         if (fb_tag) {
             con_quiet = 1; uart_puts("fb: flush "); uart_dec((unsigned)fd_x0); uart_putc(','); uart_dec((unsigned)fd_y0); uart_putc(',');
             uart_dec((unsigned)(fd_x1 - fd_x0)); uart_putc(','); uart_dec((unsigned)(fd_y1 - fd_y0));
-            uart_puts(" copy "); uart_dec((unsigned)((cnt_now() - t) * 1000000 / cnt_hz())); uart_puts(" us\n");
+            uart_puts(" copy "); uart_dec((unsigned)((cnt_now() - t) * 1000000 / cnt_hz())); uart_puts(" us");
+            extern unsigned long win_t0;   /* 21: the whole step, win_set's compose and this copy */
+            if (win_t0) { uart_puts(" step "); uart_dec((unsigned)((cnt_now() - win_t0) * 1000000 / cnt_hz())); uart_puts(" us"); win_t0 = 0; }
+            uart_putc('\n');
         }
 #else
         fb_copy(fd_x0, fd_y0, fd_x1 - fd_x0, fd_y1 - fd_y0);

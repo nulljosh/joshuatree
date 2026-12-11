@@ -30,7 +30,46 @@ static ttf_font_t *face_for(int which, unsigned cp) {   /* the face asked for, e
     return face[which];
 }
 
+/* 21, a smooth desktop: a glyph cache. Every character used to be rasterized from its outline each time it was drawn, in the
+   desktop and in every app's JT_SYS_TEXT2: a key typed in Keyrate redrew a page of letters and spent most of its 19 ms here.
+   A glyph is kept by face, character and size (its coverage in one pool taken at boot); when the pool or the table fills,
+   the whole cache starts again, which costs one redraw's rasterizing. */
+void *kmalloc(unsigned int n);
+#define GC_SLOTS 1024u
+#define GC_POOL (512u << 10)
+struct gcache { const ttf_font_t *f; unsigned cp; int px10, w, h, xoff, yoff, adv; unsigned off; int used; };
+static struct gcache *gc;   /* from the heap with the pool, not bss: the x86-64 image shares this file and must end under 4 MiB */
+static unsigned char *gc_pool;
+static unsigned gc_next, gc_n;
+static const struct gcache *glyph_get(ttf_font_t *f, unsigned cp, int px10) {
+    if (!gc || !gc_pool) return 0;   /* the heap had no room at boot: every glyph is rasterized, as before 21 */
+    unsigned hsh = ((unsigned)(unsigned long)f * 2654435761u) ^ (cp * 40503u) ^ ((unsigned)px10 * 9973u), i = hsh & (GC_SLOTS - 1), vic = GC_SLOTS;
+    for (unsigned k = 0; k < 8; k++, i = (i + 1) & (GC_SLOTS - 1)) {
+        if (!gc[i].used) { vic = i; break; }
+        if (gc[i].f == f && gc[i].cp == cp && gc[i].px10 == px10) return &gc[i];
+    }
+    unsigned long m = heap_mark();
+    ttf_glyph_t g;
+    if (ttf_glyph(f, cp, (float)px10 / 10.0f, &g) != 0) { heap_release(m); return 0; }
+    unsigned n = (unsigned)(g.width * g.height);
+    if (n > GC_POOL / 8) { heap_release(m); return 0; }   /* a huge glyph is drawn the old way, not kept */
+    if (gc_n >= GC_SLOTS * 3 / 4 || gc_next + n > GC_POOL) {   /* full: start again */
+        for (unsigned k = 0; k < GC_SLOTS; k++) gc[k].used = 0;
+        gc_next = gc_n = 0; vic = hsh & (GC_SLOTS - 1);
+    }
+    if (vic == GC_SLOTS) vic = hsh & (GC_SLOTS - 1);   /* eight in a row taken: this one goes (its pool bytes wait for the next start) */
+    else gc_n++;
+    struct gcache *e = &gc[vic];
+    for (unsigned k = 0; k < n; k++) gc_pool[gc_next + k] = g.coverage[k];
+    e->f = f; e->cp = cp; e->px10 = px10; e->w = g.width; e->h = g.height; e->xoff = g.xoff; e->yoff = g.yoff; e->adv = g.advance;
+    e->off = gc_next; e->used = 1;
+    gc_next += (n + 7) & ~7u;
+    heap_release(m);
+    return e;
+}
+
 int text_init(void) {
+    if (!gc_pool) { gc_pool = kmalloc(GC_POOL); gc = kmalloc(GC_SLOTS * sizeof *gc); if (gc) for (unsigned k = 0; k < GC_SLOTS; k++) gc[k].used = 0; }   /* at boot, before any heap_mark could rewind over them */
     face[0] = ttf_load_face(TTF_FACE_MONO);
     face[1] = ttf_load_face(TTF_FACE_SANS_BOLD);
     face[2] = ttf_load_face(TTF_FACE_SANS);
@@ -50,9 +89,32 @@ int text_draw(int which, const char *s, int x, int baseline, int px10, unsigned 
     float px = (float)px10 / 10.0f;
     while (*s) {
         unsigned cp = utf8_next(&s);
+        ttf_font_t *ff = face_for(which, cp);
+        const struct gcache *e = glyph_get(ff, cp, px10);
+        if (e) {   /* 21: from the cache */
+            const unsigned char *cov = gc_pool + e->off;
+            for (int j = 0; j < e->h; j++) {
+                int yy = baseline + e->yoff + j;
+                if (yy < 0 || yy >= h) continue;
+                for (int i = 0; i < e->w; i++) {
+                    int xx = x + e->xoff + i;
+                    unsigned a = cov[j * e->w + i];
+                    if (!a || xx < 0 || xx >= w) continue;
+                    unsigned d = fb[yy * pitch + xx], o = 0;
+                    a = (unsigned)text_ink((int)a, fg, d);
+                    for (int sh = 0; sh < 24; sh += 8) {
+                        int dl = (int)(d >> sh & 0xFF), fl = (int)(fg >> sh & 0xFF);
+                        o |= (unsigned)(dl + (fl - dl) * (int)a / 255) << sh;
+                    }
+                    fb[yy * pitch + xx] = o;
+                }
+            }
+            x += e->adv;
+            continue;
+        }
         unsigned long m = heap_mark();
         ttf_glyph_t g;
-        if (ttf_glyph(face_for(which, cp), cp, px, &g) == 0) {
+        if (ttf_glyph(ff, cp, px, &g) == 0) {
             for (int j = 0; j < g.height; j++) {
                 int yy = baseline + g.yoff + j;
                 if (yy < 0 || yy >= h) continue;

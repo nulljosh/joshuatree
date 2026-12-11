@@ -96,11 +96,27 @@ static int box_meets(int x0, int y0, int x1, int y1, int lx, int ly, int lw, int
     int s = (int)window_scale();
     return x0 < (lx + lw) * s && lx * s < x1 && y0 < (ly + lh) * s && ly * s < y1;
 }
+void paint_clip(int x0, int y0, int x1, int y1);   /* crash.c, 21 */
+void paint_unclip(void);
+static void row_copy(unsigned *d, const unsigned *src, int n) {   /* 21: n pixels; d before src or apart, so a forward copy is safe; two at a time when both line up */
+    int i = 0;
+    if (!(((unsigned long)d ^ (unsigned long)src) & 7)) {
+        if ((unsigned long)d & 7 && n > 0) { d[0] = src[0]; i = 1; }
+        unsigned long *dl = (unsigned long *)(d + i); const unsigned long *sl = (const unsigned long *)(src + i);
+        for (; i + 2 <= n; i += 2) *dl++ = *sl++;
+    }
+    for (; i < n; i++) d[i] = src[i];
+}
 static void desk_compose(int x0, int y0, int x1, int y1) {
-    int s = (int)window_scale();
     unsigned *keep = fb;
+    if (x0 < 0) x0 = 0;
+    if (y0 < 0) y0 = 0;
+    if (x1 > (int)fb_w) x1 = (int)fb_w;
+    if (y1 > (int)fb_h) y1 = (int)fb_h;
+    if (x1 <= x0 || y1 <= y0) return;
     if (fb_scan) fb = (unsigned *)(FB_RAM_BASE + FB_RAM_MAX);
     fb_mute++;
+    paint_clip(x0, y0, x1, y1);   /* 21: the fills and the app blits stay inside; text may spill, into the scratch buffer only */
     wall_fill(x0, y0, x1 - x0, y1 - y0);
     int con_top = !calc_front && !app_front, con_in = con_live && box_meets(x0, y0, x1, y1, win_lx, win_ly, win_lw, win_lh);   /* 7.5.5: the Console in front is drawn last */
     if (con_in && !con_top) { int cf = calc_front, af = app_front; calc_front = app_front = 0; pane_draw(); calc_front = cf; app_front = af; }
@@ -109,16 +125,46 @@ static void desk_compose(int x0, int y0, int x1, int y1) {
     for (int z = (int)app_zn - 1; z >= 0; z--) { ap = &apps[app_z[z]]; if (app_wbytes && box_meets(x0, y0, x1, y1, app_lx, app_ly, app_lw, app_lh)) app_paint(); }
     ap = k;
     if (con_in && con_top) pane_draw();
+    paint_unclip();
     fb_mute--;
     if (fb != keep) {
-        for (int j = y0; j < y1; j++) for (int i = x0; i < x1; i++) keep[(unsigned)j * fb_pitch + (unsigned)i] = fb[(unsigned)j * fb_pitch + (unsigned)i];
+        for (int j = y0; j < y1; j++) row_copy(keep + (unsigned)j * fb_pitch + (unsigned)x0, fb + (unsigned)j * fb_pitch + (unsigned)x0, x1 - x0);
         fb = keep;
     }
 }
+/* 21, a smooth desktop: the window in front moves by copying its own pixels, then only what it uncovered is composed again
+   (the old rectangle less the new, an L of two bands at most), and its four rounded corners, whose edge pixels blend over
+   whatever is under them. Every window was painted again on every step before: 520 ms a step at 1080p in QEMU, three apps
+   open (arm64-dirtyrect-check.py prints the step). */
+static void win_shift(int ox, int oy, int w, int h, int px, int py) {   /* physical px: the rectangle at (ox, oy) to (px, py) in fb */
+    int dx = px - ox, dy = py - oy;
+    for (int j = 0; j < h; j++) {
+        int r = dy > 0 ? h - 1 - j : j;
+        unsigned *src = fb + (unsigned)(oy + r) * fb_pitch + (unsigned)ox, *dst = fb + (unsigned)(py + r) * fb_pitch + (unsigned)px;
+        if (dy == 0 && dx > 0) { for (int i = w - 1; i >= 0; i--) dst[i] = src[i]; }   /* the same row, moving right: the far end first */
+        else row_copy(dst, src, w);
+    }
+}
+static void win_uncover(int ox, int oy, int px, int py, int w, int h) {   /* physical px: compose the old rectangle less the new, then the new one's corners */
+    int s = (int)window_scale(), r = 18 * s;   /* gui_draw_window_frame_st's corner radius */
+    int top = oy > py ? oy : py, bot = oy + h < py + h ? oy + h : py + h;   /* the rows both share */
+    if (py > oy) desk_compose(ox, oy, ox + w, py);              /* moved down: the band above */
+    if (py < oy) desk_compose(ox, py + h, ox + w, oy + h);      /* moved up: the band below */
+    if (px > ox) desk_compose(ox, top, px, bot);                /* moved right: the band to the left */
+    if (px < ox) desk_compose(px + w, top, ox + w, bot);        /* moved left: the band to the right */
+    desk_compose(px, py, px + r, py + r); desk_compose(px + w - r, py, px + w, py + r);
+    desk_compose(px, py + h - r, px + r, py + h); desk_compose(px + w - r, py + h - r, px + w, py + h);
+}
+#ifdef FB_TRACE
+unsigned long win_t0;   /* 21: when this step began; fb_release prints the step's time */
+#endif
 static void win_set(int t, int nx, int ny, int nw, int nh) {   /* the one place a window changes rectangle */
     if (!fb) return;
     int *px_ = win_rc(t, 0), *py_ = win_rc(t, 1), *pw_ = win_rc(t, 2), *ph_ = win_rc(t, 3);
     if (nx == *px_ && ny == *py_ && nw == *pw_ && nh == *ph_) return;
+#ifdef FB_TRACE
+    win_t0 = cnt_now();
+#endif
     int s = (int)window_scale(), ox = *px_ * s, oy = *py_ * s, w = *pw_ * s, h = *ph_ * s, px = nx * s, py = ny * s, dx = px - ox, dy = py - oy;
     int resized = nw != *pw_ || nh != *ph_;
     int ux = ox < px ? ox : px, uy = oy < py ? oy : py, ex = ox + w > px + nw * s ? ox + w : px + nw * s, ey = oy + h > py + nh * s ? oy + h : py + nh * s;
@@ -126,7 +172,13 @@ static void win_set(int t, int nx, int ny, int nw, int nh) {   /* the one place 
     cur_hide(); cur_frozen++;
     int behind = calc_live;   /* 7.5.5: another window is open behind the Console: the union is composed, not filled with wallpaper */
     for (unsigned z = 0; z < app_zn; z++) if (apps[app_z[z]].wbytes) behind = 1;
-    if (t == WT_MAIN && behind && con_live && !brick_live && !clock_live && !browser_live && !settings_live) {
+    int meets = px < ox + w && ox < px + w && py < oy + h && oy < py + h;   /* 21: a step that overlaps where it was can move by copying */
+    if (t == WT_MAIN && behind && con_live && !brick_live && !clock_live && !browser_live && !settings_live && !resized && fb_scan && meets && !calc_front && !app_front) {
+        win_shift(ox, oy, w, h, px, py);   /* 21: the Console in front of other windows */
+        *px_ = nx; *py_ = ny;
+        con_x += dx; con_y += dy; con_wx += dx; con_wy += dy;
+        win_uncover(ox, oy, px, py, w, h);
+    } else if (t == WT_MAIN && behind && con_live && !brick_live && !clock_live && !browser_live && !settings_live) {
         *px_ = nx; *py_ = ny; *pw_ = nw; *ph_ = nh;
         if (resized) con_fit(); else { con_x += dx; con_y += dy; con_wx += dx; con_wy += dy; }
         win_sizing = resized;
@@ -153,6 +205,10 @@ static void win_set(int t, int nx, int ny, int nw, int nh) {   /* the one place 
         else if (settings_live) set_paint();
         else { con_fit(); pane_draw(); }
         win_sizing = 0;
+    } else if (!resized && fb_scan && meets && ((t == WT_APP && app_front && app_zn && ap == &apps[app_z[0]] && !ap->min) || (t == WT_CALC && calc_front && !app_front))) {   /* 21: the front app or the Calculator */
+        win_shift(ox, oy, w, h, px, py);
+        *px_ = nx; *py_ = ny;
+        win_uncover(ox, oy, px, py, w, h);
     } else {
         *px_ = nx; *py_ = ny; *pw_ = nw; *ph_ = nh;
         if (t == WT_APP) { app_cw = (unsigned)(nw - 16); app_ch = (unsigned)(nh - 40); if (resized) app_note_resize(); }

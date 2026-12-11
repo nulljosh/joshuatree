@@ -184,6 +184,7 @@ struct app {   /* 4.0: one of APP_SLOTS apps, each in its own arena; the old app
     unsigned pid, parent;                 /* 8.4.0: its process number, and the slot + 1 of the app that spawned it (0: none) */
     unsigned on;                          /* 8.11.0: the cores its threads ran on, a bit each, said when it ends */
     unsigned long busy;                   /* 20.1.0: counter ticks its turns on core 0 took, for Activity's CPU column (JT_SYS_PROCS) */
+    unsigned long echo_t0;   /* 21: when a key went to it that its next present has not shown yet (FB_TRACE prints the echo) */
     int ended;                            /* 20.1.0: Activity asked it to end (JT_SYS_PROC_END); app_tick ends it before its next turn */
 };
 #define APP_SLOTS 4      /* 4.0: apps that can run at once, one 32 MiB arena each, back to back above USER_BASE */
