@@ -1,0 +1,115 @@
+/* web.c (26.0.0): Blackcomb's pages drawn by the browser engine. browser.c hands over each page's HTML (web_load); the
+   window asks for it painted into its well (web_draw), laid out again only when the width or the loaded images change,
+   and asks which link is under a click (web_link_at). The tree, styles and items live in static arrays, so a page never
+   takes from the heap the fetch shares. A page the engine cannot hold (too big, or a tree cut short) is refused and the
+   window keeps its text view. The engine and its text are the host check's own: drivers/dom.c, css.c, layout.c,
+   paint.c and webtext.c, held to Chrome by tools/checks/browser-ref-check.py; tools/checks/arm64-web-check.py holds this
+   file to the same shots in QEMU. Integer only. */
+#include "../../drivers/dom.h"
+#include "../../drivers/css.h"
+#include "../../drivers/layout.h"
+#include "../../drivers/paint.h"
+#include "../../drivers/webtext.h"
+
+void uart_puts(const char *s);
+void uart_dec(unsigned v);
+int text_raster(void *u, ttf_font_t *f, unsigned cp, int size64, int shift64, struct webtext_glyph *g);   /* text.c */
+int browser_image_of(const char *src, unsigned n);   /* browser.c: the page's image k for an <img src>, or -1 */
+const unsigned *browser_image(unsigned k, unsigned *w, unsigned *h);
+unsigned browser_images_loaded(void);
+
+#define WEB_HTML (2u << 20)       /* the page kept (the engine's strings point into it) */
+#define WEB_ARENA (3u << 20)      /* the tree */
+#define WEB_STYLES 12288          /* computed styles, one per element */
+#define WEB_SCRATCH (2u << 20)    /* the parsed rules */
+#define WEB_ITEMS 32768           /* boxes, words, rules and images, in paint order */
+static char html[WEB_HTML];
+static unsigned char arena[WEB_ARENA], scratch[WEB_SCRATCH];
+static struct css_style st[WEB_STYLES];
+static struct lay_item items[WEB_ITEMS];
+static struct dom d;
+static struct lay o;
+static int ready, laid_w = -1;
+static unsigned laid_imgs, laid_vh;
+
+static int img_size(void *u, int k, int *w, int *h) {   /* the size the page's copy of the image was kept at */
+    (void)u; const char *src; unsigned sn, iw, ih;
+    *w = *h = 0;
+    if (!dom_attr(&d, k, "src", &src, &sn)) return 0;
+    int i = browser_image_of(src, sn);
+    if (i < 0 || !browser_image((unsigned)i, &iw, &ih)) return 0;
+    *w = (int)iw * CSS_FX; *h = (int)ih * CSS_FX;
+    return 1;
+}
+static const struct lay_font font = { 0, webtext_width, webtext_metrics, img_size };
+
+int web_load(const char *h, unsigned n) {
+    ready = 0; laid_w = -1;
+    if (!n || n >= WEB_HTML || !webtext_init()) return 0;
+    for (unsigned i = 0; i < n; i++) html[i] = h[i];
+    if (!dom_parse(&d, html, n, arena, WEB_ARENA) || d.truncated) { uart_puts("web: page too big for the engine\n"); return 0; }
+    ready = 1;
+    return 1;
+}
+void web_clear(void) { ready = 0; laid_w = -1; }
+int web_ready(void) { return ready; }
+
+static void relayout(int w, unsigned vh) {
+    const char *sh[DOM_SHEETS]; unsigned shl[DOM_SHEETS], ns = 0;
+    for (unsigned i = 0; i < d.nsheet; i++) if (!d.sheet_link[i]) { sh[ns] = d.sheet[i]; shl[ns++] = d.sheet_len[i]; }   /* linked sheets: not fetched yet */
+    if (!css_cascade(&d, sh, shl, ns, st, WEB_STYLES, (unsigned)w, vh, scratch, WEB_SCRATCH)) { ready = 0; uart_puts("web: styles did not fit\n"); return; }
+    o.it = items; o.cap = WEB_ITEMS; o.count = 0;
+    layout(&d, st, w, &font, &o);
+    laid_w = w; laid_imgs = browser_images_loaded(); laid_vh = vh;
+    uart_puts("web: laid out at "); uart_dec((unsigned)w); uart_puts(" px, "); uart_dec(o.count); uart_puts(" items, "); uart_dec((unsigned)(o.height / CSS_FX)); uart_puts(" px tall\n");
+}
+
+static void p_text(void *u, const struct css_style *s, const char *t, unsigned n, int x, int base, unsigned color, const struct paint_target *tg) {
+    (void)u; webtext_draw(s, t, n, x, base, color, tg, text_raster, 0);
+}
+static void p_image(void *u, int k, int x, int y, int w, int h, const struct paint_target *t) {
+    (void)u; const char *src; unsigned sn, iw, ih;
+    if (!dom_attr(&d, k, "src", &src, &sn) || w <= 0 || h <= 0) return;
+    int i = browser_image_of(src, sn);
+    const unsigned *px = i >= 0 ? browser_image((unsigned)i, &iw, &ih) : 0;
+    if (!px) return;
+    for (int j = 0; j < h; j++) {
+        int Y = y + j; if (Y < 0 || Y >= t->h) continue;
+        const unsigned *row = px + (unsigned)(j * (int)ih / h) * iw;
+        for (int c = 0; c < w; c++) { int X = x + c; if (X >= 0 && X < t->w) t->px[(long)Y * t->pitch + X] = row[(unsigned)(c * (int)iw / w)] & 0xFFFFFF; }
+    }
+}
+static int p_checked(void *u, int k) { (void)u; return dom_attr(&d, k, "checked", 0, 0); }
+
+/* The page into fb's rectangle x, y, w, h (buffer pixels), scrolled down by scroll buffer pixels, zoom buffer pixels per CSS
+   px. Returns the page's height in buffer pixels, or -1 when there is no page for the engine. */
+int web_draw(unsigned *fb, unsigned pitch, int x, int y, int w, int h, int scroll, int zoom) {
+    if (!ready || w <= 0 || h <= 0) return -1;
+    if (zoom < 1) zoom = 1;
+    int cw = w / zoom; unsigned vh = (unsigned)(h / zoom);
+    if (cw != laid_w || browser_images_loaded() != laid_imgs || vh != laid_vh) relayout(cw, vh);
+    if (!ready) return -1;
+    struct paint_target t = { fb + (long)y * pitch + x, w, h, (int)pitch, 0, scroll, zoom };
+    paint_rect(&t, 0, 0, w, h, 0xFFFFFFFFu);   /* the canvas: white unless the page paints its own */
+    struct paint_cb cb = { 0, p_text, p_image, p_checked };
+    paint(&o, &t, &cb);
+    return (int)((long)o.height * zoom / CSS_FX);
+}
+unsigned web_title(const char **t) { *t = d.title; return ready ? d.title_len : 0; }
+
+/* The href of the link under page point px, py (CSS px from the page's top left), or 0. */
+const char *web_link_at(int px, int py, unsigned *n) {
+    if (!ready || laid_w < 0) return 0;
+    int X = px * CSS_FX, Y = py * CSS_FX;
+    for (unsigned i = o.count; i-- > 0; ) {
+        const struct lay_item *it = &o.it[i];
+        if (it->kind != LAY_TEXT && it->kind != LAY_IMAGE && it->kind != LAY_BOX) continue;
+        if (X < it->x || X >= it->x + it->w || Y < it->y || Y >= it->y + it->h) continue;
+        for (int k = it->node; k >= 0; k = d.n[k].parent) {
+            const char *v; unsigned vn;
+            if (d.n[k].type == DOM_ELEM && d.n[k].tag[0] == 'a' && !d.n[k].tag[1] && dom_attr(&d, k, "href", &v, &vn)) { *n = vn; return v; }
+        }
+        if (it->kind != LAY_BOX) return 0;   /* a word or a picture that is no link: nothing under it is either */
+    }
+    return 0;
+}

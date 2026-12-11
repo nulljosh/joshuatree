@@ -38,8 +38,8 @@ NETPORT ?= 0
 # The IP stack is the i386 kernel's own drivers/net.c and drivers/http.c, built against drivers/nic.h (-DNET_NIC)
 # instead of the PC network cards. -mstrict-align: a real board's firmware may leave alignment checks on.
 NETCC = $(CC) -DNET_NIC -mstrict-align -I../../drivers -I../../kernel
-NETOBJ = rng.o net.o http.o ip.o clock.o tls.o tls13.o appsig.o store.o update.o browser.o kavi.o mail.o ics.o nimble.o print.o $(BSSLOBJ)
-NETLD = rng.o net.o http.o ip.o clock.o tls.o tls13.o appsig.o store.o update.o browser.o kavi.o mail.o ics.o nimble.o print.o --start-lib $(BSSLOBJ) --end-lib   # lld pulls only the BearSSL objects tls.c uses
+NETOBJ = rng.o net.o http.o ip.o clock.o tls.o tls13.o appsig.o store.o update.o browser.o web.o dom.o css.o layout.o paint.o webtext.o kavi.o mail.o ics.o nimble.o print.o $(BSSLOBJ)
+NETLD = rng.o net.o http.o ip.o clock.o tls.o tls13.o appsig.o store.o update.o browser.o web.o dom.o css.o layout.o paint.o webtext.o kavi.o mail.o ics.o nimble.o print.o --start-lib $(BSSLOBJ) --end-lib   # lld pulls only the BearSSL objects tls.c uses
 all: kernel8.elf
 rng.o: rng.c rng.h
 	$(CC) -c $< -o $@
@@ -145,6 +145,12 @@ llm_model.o: llm_model.S llm.cfg $(LLM_MODEL) $(LLM_TOK)
 # The wallpaper: the shared PNG and inflate decoders (integer only; they want kmalloc and a few libc calls) plus wall.c, which scales the photo.
 SHARED = -I../../kernel -I../../lib -I../../drivers
 png.o: ../../drivers/png.c
+	$(CC) $(SHARED) -c $< -o $@
+# 26.0.0: the browser engine (drivers/dom.c to webtext.c), integer only like the rest; web.c holds the page for Blackcomb
+WEBH = ../../drivers/dom.h ../../drivers/css.h ../../drivers/layout.h ../../drivers/paint.h ../../drivers/webtext.h ../../drivers/ttf.h
+web.o: web.c $(WEBH)
+	$(CC) -c $< -o $@
+dom.o css.o layout.o paint.o webtext.o: %.o: ../../drivers/%.c $(WEBH)
 	$(CC) $(SHARED) -c $< -o $@
 inflate.o: ../../drivers/inflate.c
 	$(CC) $(SHARED) -c $< -o $@
