@@ -24,7 +24,7 @@ def check(name, ok, detail=""):
     if not ok: fails.append(name)
 def boot(cpus):
     log = os.path.join(tmp, "smp%d.log" % cpus)
-    q = subprocess.Popen(["qemu-system-i386", "-machine", "pc", "-smp", str(cpus), "-m", "256", "-kernel", "kernel.elf",
+    q = subprocess.Popen(["qemu-system-i386", "-nic", "none", "-machine", "pc", "-smp", str(cpus), "-m", "256", "-kernel", "kernel.elf",
                           "-append", "nodhcp", "-display", "none", "-no-reboot", "-serial", "file:" + log],
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     out, end = "", time.time() + 60

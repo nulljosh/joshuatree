@@ -182,7 +182,7 @@ int main(int argc, char **argv) {
 }
 '''
 
-q = subprocess.Popen(["qemu-system-i386", "-kernel", "kernel.elf", "-append", "open=hamurabi",
+q = subprocess.Popen(["qemu-system-i386", "-nic", "none", "-kernel", "kernel.elf", "-append", "open=hamurabi",
                       "-display", "none", "-vga", "std",
                       "-qmp", f"tcp:127.0.0.1:{PORT},server,nowait", "-serial", "file:" + LOG],
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

@@ -1629,6 +1629,10 @@ Condensed 2026-10-12. The line numbers and per-finding write-ups are in git hist
 
 What keeps going wrong when agents work this repo, and the rule that stops it.
 
+### QEMU gives a PC a card unless told not to
+
+With no network option, QEMU's i386 `pc` machine adds an e1000 on the user network. That meant nothing until 21.2.0 taught the kernel e1000; then 158 checks that had always booted offline came up online, and every CI shard went red. Rule: every i386 boot in `tools/checks/` and the screenshot tools passes `-nic none`, which drops only the default card, so a check that wants a network still names it with `-net`.
+
 ### Copies of our apps go stale
 
 Epiphany's copy in `user/epiphany.c` sat still from 2026-10-18 while the real app made 447 commits; nobody could see it. Rule: every copied app has a row in `tools/apps-upstream.json` with the upstream commit it caught up with, `python3 tools/app-drift.py` names the stalest, and porting ends with `--bump` (16.2.1, `tools/checks/app-drift-check.py`).

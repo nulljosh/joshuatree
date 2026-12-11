@@ -111,7 +111,7 @@ def main():
         try: os.remove(f)
         except FileNotFoundError: pass
 
-    q = subprocess.Popen(["qemu-system-i386", "-kernel", "kernel.elf", "-display", "none", "-vga", "std",
+    q = subprocess.Popen(["qemu-system-i386", "-nic", "none", "-kernel", "kernel.elf", "-display", "none", "-vga", "std",
                           "-qmp", f"tcp:127.0.0.1:{PORT},server,nowait", "-serial", "file:" + LOG,
                           "-net", "nic,model=rtl8139", "-net", "user",
                           "-append", f"samantha llmhost=10.0.2.2 llmport={port} facehost=10.0.2.2:{port}"],

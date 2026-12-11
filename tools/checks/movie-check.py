@@ -56,7 +56,7 @@ subprocess.run(["./tools/mkdisk.sh", DISK], check=True, stdout=subprocess.DEVNUL
 for name in sorted(os.listdir(fx)):
     subprocess.run(["mcopy", "-i", DISK, os.path.join(fx, name), "::" + name], check=True)
 
-q = subprocess.Popen(["qemu-system-i386", "-kernel", "kernel.elf", "-append", "open=movi",
+q = subprocess.Popen(["qemu-system-i386", "-nic", "none", "-kernel", "kernel.elf", "-append", "open=movi",
                       "-display", "none", "-vga", "std",
                       "-qmp", f"tcp:127.0.0.1:{PORT},server,nowait", "-serial", "file:" + LOG,
                       "-drive", f"file={DISK},format=raw,if=ide,index=0",

@@ -91,7 +91,7 @@ def check_app(name, key, binf, flag, src):
         try: os.remove(f)
         except FileNotFoundError: pass
     port = free_port()
-    q = subprocess.Popen(["qemu-system-i386", "-kernel", "kernel.elf", "-append", f"open={flag}",
+    q = subprocess.Popen(["qemu-system-i386", "-nic", "none", "-kernel", "kernel.elf", "-append", f"open={flag}",
                           "-display", "none", "-vga", "std",
                           "-qmp", f"tcp:127.0.0.1:{port},server,nowait", "-serial", "file:" + LOG],
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

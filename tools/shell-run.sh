@@ -39,7 +39,7 @@ send() {
     echo 'xp /4000xb 0x000b8000'
     sleep 1
     echo quit
-) | qemu-system-i386 -kernel "$KERNEL" -display none -monitor stdio -serial "file:$SER" > "$LOG" 2>&1
+) | qemu-system-i386 -nic none -kernel "$KERNEL" -display none -monitor stdio -serial "file:$SER" > "$LOG" 2>&1
 
 python3 - "$LOG" <<'PYEOF'
 import re, sys

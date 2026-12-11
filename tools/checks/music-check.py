@@ -43,7 +43,7 @@ for f in (LOG, WAVOUT):
 subprocess.run([sys.executable, "tools/media/musicfix.py", DISK], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 port = free_port()
-q = subprocess.Popen(["qemu-system-i386", "-kernel", "kernel.elf", "-append", "open=musi", "-nic", "none",
+q = subprocess.Popen(["qemu-system-i386", "-nic", "none", "-kernel", "kernel.elf", "-append", "open=musi", "-nic", "none",
                       "-display", "none", "-vga", "std",
                       "-drive", f"file={DISK},format=raw,if=ide,index=0",
                       "-audiodev", f"wav,id=snd,path={WAVOUT}", "-device", "sb16,audiodev=snd",

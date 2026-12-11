@@ -22,7 +22,7 @@ tmp = tempfile.mkdtemp(prefix="jt-acpi-off-")
 try:
     for machine in ("pc", "q35"):
         log = os.path.join(tmp, machine + ".log")
-        q = subprocess.Popen(["qemu-system-i386", "-machine", machine, "-m", "256", "-kernel", "kernel.elf",
+        q = subprocess.Popen(["qemu-system-i386", "-nic", "none", "-machine", machine, "-m", "256", "-kernel", "kernel.elf",
                               "-append", "poweroff nodhcp", "-display", "none", "-no-reboot", "-serial", "file:" + log],
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
@@ -36,7 +36,7 @@ try:
         print(("  ok: " if ok else "  FAIL: ") + "%s: QEMU powered off by itself (exit %s): %s" % (machine, rc, line))
         if not ok: fails.append("%s: exit %s, %s; serial tail %r" % (machine, rc, line, serial[-400:]))
     log = os.path.join(tmp, "noacpi.log")
-    q = subprocess.Popen(["qemu-system-i386", "-machine", "pc,acpi=off", "-m", "256", "-kernel", "kernel.elf",
+    q = subprocess.Popen(["qemu-system-i386", "-nic", "none", "-machine", "pc,acpi=off", "-m", "256", "-kernel", "kernel.elf",
                           "-append", "poweroff nodhcp", "-display", "none", "-no-reboot", "-serial", "file:" + log],
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:

@@ -17,7 +17,7 @@ import json, os, socket, subprocess, sys, time
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 TMP = scratch_dir("samclock")
 PORT, LOG = free_port(), os.path.join(TMP, "serial.log")
-q = subprocess.Popen(["qemu-system-i386", "-kernel", "kernel.elf", "-display", "none", "-vga", "std", "-append", "samantha pagebar",
+q = subprocess.Popen(["qemu-system-i386", "-nic", "none", "-kernel", "kernel.elf", "-display", "none", "-vga", "std", "-append", "samantha pagebar",
                       "-rtc", "base=2026-10-11T15:07:00", "-qmp", f"tcp:127.0.0.1:{PORT},server,nowait", "-serial", "file:" + LOG],
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 serial = lambda: open(LOG, encoding="latin-1").read() if os.path.exists(LOG) else ""
@@ -72,7 +72,7 @@ finally:
 
 # Without `pagebar` she keeps her own bar.
 LOG2 = os.path.join(TMP, "serial-nobar.log")
-q = subprocess.Popen(["qemu-system-i386", "-kernel", "kernel.elf", "-display", "none", "-vga", "std", "-append", "samantha", "-serial", "file:" + LOG2],
+q = subprocess.Popen(["qemu-system-i386", "-nic", "none", "-kernel", "kernel.elf", "-display", "none", "-vga", "std", "-append", "samantha", "-serial", "file:" + LOG2],
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 try:
     seen = wait(lambda: os.path.exists(LOG2) and "samfocus" in open(LOG2, encoding="latin-1").read(), 60)

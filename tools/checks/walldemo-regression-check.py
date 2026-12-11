@@ -59,7 +59,7 @@ if 'wall_theme' not in symbols:
 WALL_THEME_ADDR = symbols['wall_theme']
 
 q = subprocess.Popen(
-    ['qemu-system-i386', '-kernel', 'kernel.elf', '-display', 'none', '-vga', 'std',
+    ['qemu-system-i386', '-nic', 'none', '-kernel', 'kernel.elf', '-display', 'none', '-vga', 'std',
      '-qmp', f'tcp:127.0.0.1:{PORT},server,nowait'],
     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 try:

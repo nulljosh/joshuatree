@@ -43,7 +43,7 @@ PORT=$(free_port)
 LOG=/tmp/jt-dupetoolbar-check.log
 RAW=/tmp/jt-dupetoolbar-check.raw
 rm -f "$LOG" "$RAW"
-qemu-system-i386 -kernel kernel.elf -display none -vga std \
+qemu-system-i386 -nic none -kernel kernel.elf -display none -vga std \
     -qmp "tcp:127.0.0.1:$PORT,server,nowait" -serial "file:$LOG" -name jt-dupetoolbar &
 
 python3 - "$PORT" "$RAW" <<'PYEOF'

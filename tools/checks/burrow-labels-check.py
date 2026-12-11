@@ -48,7 +48,7 @@ except (subprocess.CalledProcessError, FileNotFoundError) as e:
     raise SystemExit(f"FAIL: could not build the FAT16 image: {e}")
 
 port = free_port()
-q = subprocess.Popen(["qemu-system-i386", "-kernel", "kernel.elf", "-nic", "none", "-display", "none", "-vga", "std",
+q = subprocess.Popen(["qemu-system-i386", "-nic", "none", "-kernel", "kernel.elf", "-nic", "none", "-display", "none", "-vga", "std",
                       "-qmp", f"tcp:127.0.0.1:{port},server,nowait", "-serial", "file:" + LOG,
                       "-drive", f"file={DISK},format=raw,if=ide,index=0"],
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

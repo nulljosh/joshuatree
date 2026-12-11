@@ -56,7 +56,7 @@ try:
 
     with open("/tmp/jt-drunk-qmp", "w") as f:
         qemu = subprocess.Popen([
-            "qemu-system-i386",
+            "qemu-system-i386", "-nic", "none",
             "-machine", "pc", "-m", "128",
             "-kernel", kernel,
             "-append", "drunk walltheme=sat",   # 4.11.4: a plain grey wall has no rows to sway

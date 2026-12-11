@@ -24,7 +24,7 @@ out=$( (sleep 2; \
         printf 'ls\r'; sleep 1; \
         printf 'cat README.TXT\r'; sleep 1; \
         echo quit) \
-       | qemu-system-i386 -kernel kernel.elf -display none -serial file:/tmp/ramfs-demo-check.serial -monitor stdio 2>&1 | tr '\r' '\n' )
+       | qemu-system-i386 -nic none -kernel kernel.elf -display none -serial file:/tmp/ramfs-demo-check.serial -monitor stdio 2>&1 | tr '\r' '\n' )
 
 serial=$(cat /tmp/ramfs-demo-check.serial 2>/dev/null || true)
 

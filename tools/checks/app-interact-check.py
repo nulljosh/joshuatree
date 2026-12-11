@@ -49,7 +49,7 @@ for f in (LOG, DUMP):
     try: os.remove(f)
     except FileNotFoundError: pass
 
-q = subprocess.Popen(["qemu-system-i386", "-kernel", "kernel.elf", "-display", "none", "-vga", "std",
+q = subprocess.Popen(["qemu-system-i386", "-nic", "none", "-kernel", "kernel.elf", "-display", "none", "-vga", "std",
                       "-qmp", f"unix:{SOCKET},server,nowait", "-serial", "file:" + LOG,
                       "-drive", f"file={DISK},format=raw,if=ide,index=0"],
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

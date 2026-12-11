@@ -42,7 +42,7 @@ def start(tag, extra):
         try: os.remove(f)
         except FileNotFoundError: pass
     port = free_port()
-    q = subprocess.Popen(["qemu-system-i386", "-kernel", "kernel.elf", "-nic", "none", "-display", "none", "-vga", "std",
+    q = subprocess.Popen(["qemu-system-i386", "-nic", "none", "-kernel", "kernel.elf", "-nic", "none", "-display", "none", "-vga", "std",
                           "-qmp", f"tcp:127.0.0.1:{port},server,nowait", "-serial", "file:" + log] + extra,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     s = None

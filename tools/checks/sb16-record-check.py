@@ -34,7 +34,7 @@ subprocess.run(["make", "-s", "kernel.elf"], check=True, stdout=subprocess.DEVNU
 def boot(extra, work, commands):
     serial = os.path.join(work, "serial.txt")
     q = subprocess.Popen(
-        ["qemu-system-i386", "-kernel", "kernel.elf", "-display", "none",
+        ["qemu-system-i386", "-nic", "none", "-kernel", "kernel.elf", "-display", "none",
          "-monitor", "stdio", "-serial", f"file:{serial}", *extra],
         stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, text=True)
     try:

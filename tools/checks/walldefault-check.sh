@@ -42,7 +42,7 @@ LOG="$WORKDIR/log"
     echo "xp /4xb $PHYS"
     sleep 1
     echo quit
-) | qemu-system-i386 -kernel kernel.elf -display none -monitor stdio > "$LOG" 2>&1
+) | qemu-system-i386 -nic none -kernel kernel.elf -display none -monitor stdio > "$LOG" 2>&1
 
 # wall_theme is a 4-byte little-endian int; only the low byte matters here
 # since the real range is 0..8.

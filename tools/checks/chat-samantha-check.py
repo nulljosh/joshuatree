@@ -134,7 +134,7 @@ def boot_and_ask(name, append, wait_secs):
     workdir = tempfile.mkdtemp(prefix="jt-chatsam-" + name + "-")
     log = os.path.join(workdir, "serial.log")
 
-    args = ["qemu-system-i386", "-kernel", "kernel.elf", "-display", "none",
+    args = ["qemu-system-i386", "-nic", "none", "-kernel", "kernel.elf", "-display", "none",
             "-monitor", "stdio", "-serial", "file:" + log,
             "-net", "nic,model=rtl8139", "-net", "user"]
     args += ["-append", ("samantha " + (append or "")).strip()]   # --live passes None: no override

@@ -33,7 +33,7 @@ for f in (LOG, RAW):
     try: os.remove(f)
     except FileNotFoundError: pass
 
-q = subprocess.Popen(["qemu-system-i386", "-kernel", "kernel.elf", "-display", "none", "-vga", "std",
+q = subprocess.Popen(["qemu-system-i386", "-nic", "none", "-kernel", "kernel.elf", "-display", "none", "-vga", "std",
                       "-rtc", "base=localtime",
                       # 1.1.2: the default theme has been Satellite since v0.76.7, so the
                       # first automatic fetch is JPEG satellite tiles; this check compares

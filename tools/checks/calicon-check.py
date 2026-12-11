@@ -54,7 +54,7 @@ def boot_and_dump(rtc_base, port):
             syms[parts[2]] = int(parts[0], 16) - 0xC0000000
     present_addr = syms.get("window_present_count")
 
-    q = subprocess.Popen(["qemu-system-i386", "-name", "jt-calicon", "-kernel", "kernel.elf",
+    q = subprocess.Popen(["qemu-system-i386", "-nic", "none", "-name", "jt-calicon", "-kernel", "kernel.elf",
                           "-display", "none", "-vga", "std", "-rtc", "base=" + rtc_base,
                           "-qmp", "tcp:127.0.0.1:%d,server,nowait" % port, "-serial", "file:" + log],
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

@@ -86,7 +86,7 @@ for f in (DUMP, LOG):
 # and padding, not the hour, so it measures the same daytime frame every
 # run (it went red on CI at 04:36 UTC after passing at 19:29 UTC on the
 # very same code). Same -rtc base= pinning calicon-check.py already uses.
-q = subprocess.Popen(["qemu-system-i386", "-rtc", "base=2026-09-23T19:30:00", "-kernel", "kernel.elf", "-display", "none", "-vga", "std",
+q = subprocess.Popen(["qemu-system-i386", "-nic", "none", "-rtc", "base=2026-09-23T19:30:00", "-kernel", "kernel.elf", "-display", "none", "-vga", "std",
                       "-name", "jt-baseline", "-qmp", f"tcp:127.0.0.1:{PORT},server,nowait", "-serial", "file:" + LOG],
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 img = None

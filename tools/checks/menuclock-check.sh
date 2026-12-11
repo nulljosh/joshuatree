@@ -66,7 +66,7 @@ trap rmtmp EXIT
 PORT=$(free_port)
 LOG=$TMPD/serial.log
 rm -f "$LOG"
-qemu-system-i386 -kernel kernel.elf -display none -vga std \
+qemu-system-i386 -nic none -kernel kernel.elf -display none -vga std \
     -qmp "tcp:127.0.0.1:$PORT,server,nowait" -serial "file:$LOG" -name jt-menuclock-$$ &
 
 python3 - "$PORT" "$LOG" <<'PYEOF'
@@ -143,7 +143,7 @@ if [ "$STATUS" -ne 0 ]; then exit "$STATUS"; fi
 PORT2=$(free_port)
 LOG2=$TMPD/serial2.log
 rm -f "$LOG2"
-qemu-system-i386 -kernel kernel.elf -display none -vga std \
+qemu-system-i386 -nic none -kernel kernel.elf -display none -vga std \
     -rtc "base=2024-01-01T00:00:50" \
     -qmp "tcp:127.0.0.1:$PORT2,server,nowait" -serial "file:$LOG2" -name jt-menuclock-$$ &
 

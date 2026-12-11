@@ -62,7 +62,7 @@ yf = (1.0 - math.log(math.tan(math.radians(lat)) + 1 / math.cos(math.radians(lat
 want_tx, want_ty = int(xf - 1.5), int(yf - 1.0)
 print(f"host ip-api: {lat},{lon} -> z{ZOOM} tiles from ({want_tx},{want_ty})")
 
-q = subprocess.Popen(["qemu-system-i386", "-kernel", "kernel.elf", "-display", "none", "-vga", "std",
+q = subprocess.Popen(["qemu-system-i386", "-nic", "none", "-kernel", "kernel.elf", "-display", "none", "-vga", "std",
                       "-rtc", "base=localtime",
                       "-net", "nic,model=rtl8139", "-net", "user",
                       "-qmp", f"tcp:127.0.0.1:{PORT},server,nowait", "-serial", "file:" + LOG],

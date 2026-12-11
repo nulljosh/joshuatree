@@ -37,7 +37,7 @@ def boot(cmd, log, until, secs=60):
         try: q.wait(5)
         except subprocess.TimeoutExpired: q.kill()
 
-i386 = ["qemu-system-i386", "-kernel", "kernel.elf", "-display", "none", "-vga", "std"]
+i386 = ["qemu-system-i386", "-nic", "none", "-kernel", "kernel.elf", "-display", "none", "-vga", "std"]
 out = boot(i386, TMP / "plain.log", "guidesktop")
 m = re.search(r"^fonts (\d+) of (\d+) ok, (\d+) bytes of heap kept$", out, re.M)
 check("i386: every face loaded at boot", bool(m) and m[1] == m[2] == "14", out[-300:] if not m else m[0])

@@ -114,7 +114,7 @@ clang -o /tmp/test-wheel "$TEST_C" 2>&1 || { echo "FAIL: could not compile wheel
 # Use the same boot-marker approach as check.sh: the kernel sets 0x9000 = 0xB007C0DE
 # just before switching to GUI mode, which marks successful boot to gui_run.
 out=$( (sleep 2; echo 'xp /1xw 0x9000'; sleep 1; echo quit) \
-       | qemu-system-i386 -kernel kernel.elf -display none -monitor stdio 2>&1 | tr '\r' '\n' )
+       | qemu-system-i386 -nic none -kernel kernel.elf -display none -monitor stdio 2>&1 | tr '\r' '\n' )
 
 # Verify the boot marker was set (indicates kernel reached gui_run)
 echo "$out" | grep -qi '0xb007c0de' || { echo "FAIL: kernel did not reach gui_run"; exit 1; }

@@ -50,7 +50,7 @@ def dot_blob(open_img, closed_img, band_top, tiles=11):
 def i386():
     log, dump = TMP / "serial.log", TMP / "fb.raw"
     port = free_port(); W, H = 1920, 1080
-    q = subprocess.Popen(["qemu-system-i386", "-kernel", "kernel.elf", "-append", "open=note", "-display", "none", "-vga", "std",
+    q = subprocess.Popen(["qemu-system-i386", "-nic", "none", "-kernel", "kernel.elf", "-append", "open=note", "-display", "none", "-vga", "std",
                           "-qmp", f"tcp:127.0.0.1:{port},server,nowait", "-serial", f"file:{log}"],
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     serial = lambda: log.read_text(errors="replace") if log.exists() else ""

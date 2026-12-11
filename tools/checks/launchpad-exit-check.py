@@ -37,7 +37,7 @@ if not re.search(r"focused && \(samanthaOpen \|\| appsOpen\) && emulator", js):
 
 try: os.remove(LOG)
 except FileNotFoundError: pass
-q = subprocess.Popen(["qemu-system-i386", "-kernel", "kernel.elf", "-display", "none", "-vga", "std",
+q = subprocess.Popen(["qemu-system-i386", "-nic", "none", "-kernel", "kernel.elf", "-display", "none", "-vga", "std",
                       "-qmp", f"tcp:127.0.0.1:{PORT},server,nowait", "-serial", "file:" + LOG],
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 def count(word): return len(re.findall(r"^" + word + r"$", open(LOG, errors="replace").read(), re.M))

@@ -44,7 +44,7 @@ send() {
     send "grep live NOSUCH.TXT"; sleep 3
     echo 'xp /4000xb 0x000b8000'; sleep 1
     echo quit
-) | qemu-system-i386 -kernel kernel.elf -display none -name jt-catgrep-check \
+) | qemu-system-i386 -nic none -kernel kernel.elf -display none -name jt-catgrep-check \
       -serial "file:$SERIAL" -monitor stdio > "$LOG" 2>&1
 
 cat > "$WORKDIR/vga.py" <<'PYEOF'

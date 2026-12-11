@@ -36,7 +36,7 @@ run_boot() {
     ARGS="-name jt-dhcp-check-$NAME -kernel kernel.elf -display none -vga std -rtc base=localtime -net nic,model=rtl8139 -net user -serial file:$LOG -monitor none"
     if [ -n "$APPEND" ]; then ARGS="$ARGS -append $APPEND"; fi
     # shellcheck disable=SC2086
-    qemu-system-i386 $ARGS &
+    qemu-system-i386 -nic none $ARGS &
     QPID=$!
     i=0
     while [ $i -lt 20 ]; do

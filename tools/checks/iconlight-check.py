@@ -90,7 +90,7 @@ for line in subprocess.run([nm, "kernel.elf"], capture_output=True, text=True).s
         syms[parts[2]] = int(parts[0], 16) - 0xC0000000
 PRESENT = syms.get("window_present_count")
 
-q = subprocess.Popen(["qemu-system-i386", "-name", "jt-iconlight", "-kernel", "kernel.elf",
+q = subprocess.Popen(["qemu-system-i386", "-nic", "none", "-name", "jt-iconlight", "-kernel", "kernel.elf",
                       "-display", "none", "-vga", "std",
                       "-qmp", "tcp:127.0.0.1:%d,server,nowait" % PORT, "-serial", "file:" + LOG],
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

@@ -51,7 +51,7 @@ LOG=$(mktemp /tmp/jt-contactskeypress-XXXX.log)
 cleanup() { kill "$QEMU_PID" 2>/dev/null || true; rm -f "$LOG"; }
 trap cleanup EXIT
 
-qemu-system-i386 -kernel kernel.elf -display none -vga std \
+qemu-system-i386 -nic none -kernel kernel.elf -display none -vga std \
     -qmp "tcp:127.0.0.1:$PORT,server,nowait" -serial "file:$LOG" -name jt-contactskeypress &
 QEMU_PID=$!
 

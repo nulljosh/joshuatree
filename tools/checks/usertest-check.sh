@@ -59,7 +59,7 @@ send() {
     echo 'sendkey ctrl-alt-backspace'; sleep 1    # leave the GUI for the text shell (plain esc on a bare desktop is now a no-op, kernel.c gui_run)
     send "usertest"; sleep 4
     echo quit
-) | qemu-system-i386 -kernel kernel.elf -display none \
+) | qemu-system-i386 -nic none -kernel kernel.elf -display none \
       -name jt-usertest-check \
       -serial "file:$SERIAL" -monitor stdio >/dev/null 2>&1
 

@@ -18,7 +18,7 @@ LOG=/tmp/jt-geo-serial.log
 rm -f "$LOG"
 host=$(curl -s --max-time 10 http://ip-api.com/json/ | python3 -c 'import json,sys; d=json.load(sys.stdin); print(str(d["lat"])+","+str(d["lon"]))')
 [ -n "$host" ] || { echo "FAIL: host could not reach ip-api.com"; exit 1; }
-qemu-system-i386 -kernel kernel.elf -display none -vga std \
+qemu-system-i386 -nic none -kernel kernel.elf -display none -vga std \
   -net nic,model=rtl8139 -net user -serial "file:$LOG" &
 QPID=$!
 for i in $(seq 1 40); do

@@ -44,7 +44,7 @@ class Hd(http.server.BaseHTTPRequestHandler):
 srv = http.server.ThreadingHTTPServer(("0.0.0.0", 0), Hd); srv.daemon_threads = True
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 
-q = subprocess.Popen(["qemu-system-i386", "-kernel", "kernel.elf", "-display", "none", "-vga", "std",
+q = subprocess.Popen(["qemu-system-i386", "-nic", "none", "-kernel", "kernel.elf", "-display", "none", "-vga", "std",
                       "-net", "nic,model=rtl8139", "-net", "user",
                       "-append", "stkhost=10.0.2.2:%d" % srv.server_address[1],
                       "-qmp", f"tcp:127.0.0.1:{PORT},server,nowait", "-serial", "file:" + LOG],

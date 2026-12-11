@@ -136,7 +136,7 @@ def main():
         try: os.remove(f)
         except FileNotFoundError: pass
 
-    q = subprocess.Popen(["qemu-system-i386", "-kernel", "kernel.elf", "-display", "none", "-vga", "std",
+    q = subprocess.Popen(["qemu-system-i386", "-nic", "none", "-kernel", "kernel.elf", "-display", "none", "-vga", "std",
                           "-qmp", f"tcp:127.0.0.1:{PORT},server,nowait", "-serial", "file:" + LOG,
                           "-net", "nic,model=rtl8139", "-net", "user",
                           "-append", f"samantha llmhost=10.0.2.2 llmport={port} facehost=10.0.2.2:{port}"],
@@ -305,7 +305,7 @@ def run_live():
     prints whether the real picker answered chatpick=new_reminder."""
     workdir = tempfile.mkdtemp(prefix="jt-chattools-live-")
     log = os.path.join(workdir, "serial.log")
-    args = ["qemu-system-i386", "-kernel", "kernel.elf", "-display", "none",
+    args = ["qemu-system-i386", "-nic", "none", "-kernel", "kernel.elf", "-display", "none",
             "-monitor", "stdio", "-serial", "file:" + log,
             "-net", "nic,model=rtl8139", "-net", "user", "-append", "samantha"]
     proc = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

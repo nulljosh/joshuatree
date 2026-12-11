@@ -58,7 +58,7 @@ port = srv.server_address[1]
 
 work = tempfile.mkdtemp(prefix="jt-httpstress-")
 log = os.path.join(work, "serial.txt")
-q = subprocess.Popen(["qemu-system-i386", "-kernel", "kernel.elf", "-display", "none", "-vga", "std", "-no-reboot",
+q = subprocess.Popen(["qemu-system-i386", "-nic", "none", "-kernel", "kernel.elf", "-display", "none", "-vga", "std", "-no-reboot",
                       "-qmp", f"tcp:127.0.0.1:{QMP_PORT},server,nowait", "-serial", "file:" + log,
                       "-net", "nic,model=" + NIC, "-net", "user",
                       "-append", f"samantha httpstat facehost=10.0.2.2:{port}"],

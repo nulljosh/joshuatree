@@ -218,7 +218,7 @@ class Machine:
         self.tag, self.PW, self.PH, self.scale = tag, res[0], res[1], scale
         self.work = tempfile.mkdtemp(prefix="jt-samfs-")
         self.log, self.dump = os.path.join(self.work, "serial.txt"), os.path.join(self.work, "fb.raw")
-        self.q = subprocess.Popen(["qemu-system-i386", "-kernel", "kernel.elf", "-display", "none", "-vga", "std", "-no-reboot",
+        self.q = subprocess.Popen(["qemu-system-i386", "-nic", "none", "-kernel", "kernel.elf", "-display", "none", "-vga", "std", "-no-reboot",
                                    "-qmp", f"tcp:127.0.0.1:{QMP},server,nowait", "-serial", "file:" + self.log,
                                    "-net", "nic,model=rtl8139", "-net", "user",
                                    "-audiodev", f"wav,id=snd,path={os.path.join(self.work, 'out.wav')}", "-device", "sb16,audiodev=snd",

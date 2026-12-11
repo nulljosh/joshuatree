@@ -38,7 +38,7 @@ def boot(append, log_path, dump_path=None):
         if f:
             try: os.remove(f)
             except FileNotFoundError: pass
-    args = ["qemu-system-i386", "-kernel", "kernel.elf", "-display", "none", "-vga", "std",
+    args = ["qemu-system-i386", "-nic", "none", "-kernel", "kernel.elf", "-display", "none", "-vga", "std",
             "-qmp", f"tcp:127.0.0.1:{PORT},server,nowait", "-serial", "file:" + log_path]
     if append:
         args += ["-append", append]

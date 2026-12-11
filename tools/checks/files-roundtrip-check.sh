@@ -44,7 +44,7 @@ SERIAL1="$WORKDIR/serial1"
     echo 'sendkey ctrl-alt-backspace'; sleep 1    # leave the GUI for the text shell (plain esc on a bare desktop is now a no-op, kernel.c gui_run)
     send "filetest"; sleep 8
     echo quit
-) | qemu-system-i386 -kernel "$KERNEL" -display none -monitor stdio -serial "file:$SERIAL1" \
+) | qemu-system-i386 -nic none -kernel "$KERNEL" -display none -monitor stdio -serial "file:$SERIAL1" \
     -drive "file=$DISK,format=raw,if=ide,index=0" > /dev/null 2>&1
 
 if grep -q "filetest: write+read ok" "$SERIAL1"; then
@@ -63,7 +63,7 @@ SERIAL2="$WORKDIR/serial2"
     echo 'sendkey ctrl-alt-backspace'; sleep 1    # leave the GUI for the text shell (plain esc on a bare desktop is now a no-op, kernel.c gui_run)
     send "filetest read"; sleep 8
     echo quit
-) | qemu-system-i386 -kernel "$KERNEL" -display none -monitor stdio -serial "file:$SERIAL2" \
+) | qemu-system-i386 -nic none -kernel "$KERNEL" -display none -monitor stdio -serial "file:$SERIAL2" \
     -drive "file=$DISK,format=raw,if=ide,index=0" > /dev/null 2>&1
 
 if grep -q "filetest: persisted read ok" "$SERIAL2"; then

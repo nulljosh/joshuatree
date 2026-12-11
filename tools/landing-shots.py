@@ -109,7 +109,7 @@ def shoot(name):
         # on the landing page. The same reply every run, so the tile only changes when the app does.
         port = wx_server()
         boot = ["-append", " ".join(([boot[1]] if boot else []) + ["wxhost=10.0.2.2:%d" % port])]
-    q = subprocess.Popen(["qemu-system-i386", "-kernel", "kernel.elf", "-display", "none", "-vga", "std",
+    q = subprocess.Popen(["qemu-system-i386", "-nic", "none", "-kernel", "kernel.elf", "-display", "none", "-vga", "std",
                           "-qmp", f"tcp:127.0.0.1:{PORT},server,nowait", "-serial", "file:" + LOG] + net + boot + [
                           "-rtc", "base=2026-10-03T12:00:00,clock=vm"],   # pinned clock: the Calendar tile is the same on every run
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

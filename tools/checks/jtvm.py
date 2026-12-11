@@ -65,7 +65,7 @@ class VM:
         self.log = self.work / ('serial-%d.log' % time.time_ns())
         self.port = free_port()
         # JT_KERNEL names a mutant kernel a check built; the default is the tree's own
-        args = ['qemu-system-i386', '-kernel', os.environ.get('JT_KERNEL') or str(ROOT / 'kernel.elf'), '-display', 'none', '-vga', 'std',
+        args = ['qemu-system-i386', '-nic', 'none', '-kernel', os.environ.get('JT_KERNEL') or str(ROOT / 'kernel.elf'), '-display', 'none', '-vga', 'std',
                 '-qmp', f'tcp:127.0.0.1:{self.port},server,nowait', '-serial', 'file:' + str(self.log)]
         if disk:
             args += ['-drive', f'file={disk},format=raw,if=ide']

@@ -116,7 +116,7 @@ def name(p):
 def run(scenario, facehost):
     work = tempfile.mkdtemp(prefix="jt-face-" + scenario + "-")
     log, dump_path = os.path.join(work, "serial.txt"), os.path.join(work, "fb.raw")
-    q = subprocess.Popen(["qemu-system-i386", "-kernel", "kernel.elf", "-display", "none", "-vga", "std", "-no-reboot",
+    q = subprocess.Popen(["qemu-system-i386", "-nic", "none", "-kernel", "kernel.elf", "-display", "none", "-vga", "std", "-no-reboot",
                           "-qmp", f"tcp:127.0.0.1:{QMP_PORT},server,nowait", "-serial", "file:" + log,
                           "-net", "nic,model=rtl8139", "-net", "user",
                           "-audiodev", f"wav,id=snd,path={os.path.join(work, 'out.wav')}", "-device", "sb16,audiodev=snd",

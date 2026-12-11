@@ -51,7 +51,7 @@ send() {
     send "settingsclicktest"
     i=0; while [ $i -lt 60 ] && ! grep -qaE 'settingsclick (PASS|FAIL)' "$LOG" 2>/dev/null; do sleep 1; i=$((i + 1)); done
     echo quit
-) | qemu-system-i386 -kernel kernel.elf -display none -monitor stdio -serial "file:$LOG" >/dev/null 2>&1
+) | qemu-system-i386 -nic none -kernel kernel.elf -display none -monitor stdio -serial "file:$LOG" >/dev/null 2>&1
 
 grep -a "settingsclick" "$LOG" || { echo "FAIL: no settingsclick output on serial"; exit 1; }
 grep -aq "settingsclick PASS" "$LOG" \

@@ -67,7 +67,7 @@ send() {
     echo 'xp /4000xb 0x000b8000'
     sleep 1
     echo quit
-) | qemu-system-i386 -kernel kernel.elf -display none \
+) | qemu-system-i386 -nic none -kernel kernel.elf -display none \
       -name jt-shellname-check \
       -serial "file:$SERIAL" -monitor stdio > "$LOG" 2>&1
 

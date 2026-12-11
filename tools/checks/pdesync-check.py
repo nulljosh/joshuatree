@@ -38,7 +38,7 @@ except FileNotFoundError: pass
 def free_port():
     s = socket.socket(); s.bind(("127.0.0.1", 0)); p = s.getsockname()[1]; s.close(); return p
 port = free_port()
-q = subprocess.Popen(["qemu-system-i386", "-kernel", "kernel.elf", "-append", "open=remi stress=pde",
+q = subprocess.Popen(["qemu-system-i386", "-nic", "none", "-kernel", "kernel.elf", "-append", "open=remi stress=pde",
                       "-display", "none", "-vga", "std",
                       "-qmp", f"tcp:127.0.0.1:{port},server,nowait", "-serial", "file:" + LOG],
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

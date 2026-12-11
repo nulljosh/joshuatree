@@ -108,7 +108,7 @@ q = subprocess.Popen(["qemu-system-aarch64", "-machine", "virt", "-cpu", "cortex
                       "-serial", "file:" + log, "-kernel", os.path.join(arch, "kernel8.elf")],
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 def uart(): return open(log, errors="replace").read() if os.path.exists(log) else ""
-limit = 120 + MB * 20   # generous: about 2.5 s a megabyte was the first measure under 5% loss on the iMac
+limit = 120 + MB * 60   # generous: about 30 s a megabyte under 5% loss, TLS, on the iMac (slirp resends a drop after 1 s)
 t0 = time.time(); line = ""
 try:
     while time.time() - t0 < limit:
