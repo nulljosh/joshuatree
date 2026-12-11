@@ -8,7 +8,9 @@ opens Browser from Spotlight and fills the screen with it. Then, for each script
   2. The well matches tools/web/jtlayout --js's render of the same page at the same width (99% of 4 x 4 blocks within
      24 grey levels), and the host's run is held to Chrome's DOM by jsdom-host-check.py.
 Then a page whose script never ends: qjs is stopped after 8 s (`web: scripts ran past 8 s`) and the page shows as it
-came. Last, the card holds no JT/PAGE.HTM or PAGEJS.HTM: what was browsed is not left on it. Discriminating: make webjs.c's web_scripts return 0 and every page draws its unscripted self, so tabs shows three
+came. Last, the card holds no JT/PAGE.HTM, PAGEJS.HTM or S01.JS: what was browsed is not left on it.
+26.3.0: external.html's <script src> files are fetched by the kernel (browser.c's fetch) to S01.JS on, in the order
+dom.c meets them, a 404 is skipped, and a "<script src" inside a script's string is not counted. Discriminating: make webjs.c's web_scripts return 0 and every page draws its unscripted self, so tabs shows three
 panels and the wells differ. Skips (exit 0) when clang's aarch64 target, ld.lld, qemu-system-aarch64, mtools, cc or PIL
 is missing.
 """
@@ -147,6 +149,10 @@ try:
         pi.save(tmp / (d + "-pi.png")); hc.save(tmp / (d + "-host.png"))
         check("%s: the Pi's well matches the host's scripted render at %d px (%.1f%% of 4 x 4 blocks)" % (d, ww, 100 * score), score >= GATE, score)
     check("tabs: the script's title reached the window", "Tabs: sound" in uart(), uart()[-400:])
+    u = uart()
+    check("external: its three <script src> were fetched in order, the missing one said so, and the one in a string was not counted (26.3.0)",
+          "web: script 1 fetched, " in u and "web: script 2 fetched, " in u and "web: script 3 did not load" in u and "web: script 4 " not in u
+          and "/lib/greet.js" in seen and "/lib/missing.js" in seen and "/never.js" not in seen, [l for l in u.splitlines() if l.startswith("web: script")])
     # a script that never ends: stopped, and the page shows as it came
     laid = uart().count("web: laid out at ")
     key("ctrl", "l"); type_text("http://10.0.2.2:%d/forever.html" % port); key("ret")
@@ -161,6 +167,6 @@ finally:
     server.shutdown()
 from sdcard import PART
 ls = subprocess.run(["mdir", "-b", "-i", "%s@@%d" % (tmp / "card.img", PART * 512), "::JT"], capture_output=True, text=True, env=dict(os.environ, MTOOLS_SKIP_CHECK="1"))
-check("the card keeps no copy of a browsed page (PAGE.HTM and PAGEJS.HTM deleted)", ls.returncode == 0 and "PAGE" not in ls.stdout.upper(), ls.stdout[-400:] + ls.stderr[-200:])
+check("the card keeps no copy of a browsed page (PAGE.HTM, PAGEJS.HTM and the S01.JS scripts deleted)", ls.returncode == 0 and "PAGE" not in ls.stdout.upper() and "/S0" not in ls.stdout.upper(), ls.stdout[-400:] + ls.stderr[-200:])
 if fails: print("FAIL: %d of the scripted web checks failed: %s" % (len(fails), "; ".join(fails))); sys.exit(1)
 print("PASS: Blackcomb runs each scripted page's scripts in qjs at EL0 and draws what they leave as the host does (held to Chrome's DOM by jsdom-host-check.py); a script that never ends is stopped and its page still shows")

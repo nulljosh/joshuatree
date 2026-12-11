@@ -1,0 +1,13 @@
+<!doctype html><html><head><title>External</title>
+<script src="lib/greet.js"></script>
+<script src="lib/late.js" defer></script>
+<style>body{font-family:sans-serif;margin:24px}.card{border:1px solid #888;border-radius:6px;padding:8px 12px;margin:8px 0}footer{color:#555}</style></head>
+<body><h1>Visitors</h1><div id="list"></div>
+<script>
+const tricky = '<script src="never.js"></scr' + 'ipt>';   // not a script: arch/arm64/webjs.c must not count it
+for (const n of ["Ada", "Grace"]) document.getElementById("list").append(new Greeter(n).card());
+</script>
+<script src="lib/missing.js"></script>
+<script>document.getElementById("list").append(new Greeter("Linus").card());</script>
+<footer>No deferred script yet.</footer>
+</body></html>

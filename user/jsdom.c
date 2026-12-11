@@ -353,15 +353,38 @@ static struct held *hide_rest(int s, int *count) {
     *count = n; return l;
 }
 static void put_back(struct held *l, int n) { for (int i = 0; i < n; i++) insert(l[i].parent, l[i].node, -1); free(l); }
-static int runnable(int h) {   /* inline, and JavaScript by its type (modules wait for 27's loader) */
+static int runnable(int h) {   /* JavaScript by its type (modules wait for 27's loader) */
     unsigned vn; const char *t = attr_of(h, "type", &vn);
-    if (attr_of(h, "src", &vn)) return 0;
     if (!t || !*t) return 1;
     return !strcmp(t, "text/javascript") || !strcmp(t, "application/javascript") || !strcmp(t, "text/ecmascript");
 }
+static jsdom_load load_fn;
+static void *load_u;
+/* One script: an inline one's text, or the k-th external one (k counts every <script src> of the page as first
+   parsed, in order: the numbering the loader and arch/arm64/webjs.c share). A deferred one runs with the page whole. */
+static void run_script(JSContext *ctx, JSRuntime *rt, int s, int i, int ext, int deferred) {
+    N[s].ran = 1;
+    char name[24]; snprintf(name, sizeof name, "script %d", i + 1);
+    char *text = 0; unsigned tn = 0;
+    unsigned vn; const char *src = attr_of(s, "src", &vn);
+    if (src) {
+        text = load_fn ? load_fn(load_u, ext, src, &tn) : 0;
+        if (!text) { char line[300]; snprintf(line, sizeof line, "jsdom: %s: %.200s did not load", name, src); if (say) say(line); return; }
+    } else { struct sb b = {0}; text_of(s, &b); text = b.p; tn = b.n; }
+    int nheld = 0; struct held *held = deferred ? 0 : hide_rest(s, &nheld);
+    if (call(ctx, "__before", s, name) >= 0) {
+        JSValue r = JS_Eval(ctx, text ? text : "", tn, src ? src : name, JS_EVAL_TYPE_GLOBAL);
+        if (JS_IsException(r)) report(ctx, name);
+        JS_FreeValue(ctx, r);
+    }
+    free(text);
+    call(ctx, "__after", s, name);
+    if (held) put_back(held, nheld);
+    jobs(rt);
+}
 
-char *jsdom_run(const char *html, unsigned n, const char *url, unsigned *outn, void (*log)(const char *line)) {
-    say = log; nn = 0;
+char *jsdom_run(const char *html, unsigned n, const char *url, unsigned *outn, void (*log)(const char *line), jsdom_load load, void *u) {
+    say = log; nn = 0; load_fn = load; load_u = u;
     char *out = 0;
     if (jn_new(DOM_ELEM, "#root") != 0 || parse_into(html, n, 0, -1, 1)) goto done;
     JSRuntime *rt = JS_NewRuntime();
@@ -378,24 +401,16 @@ char *jsdom_run(const char *html, unsigned n, const char *url, unsigned *outn, v
     JSValue v = JS_Eval(ctx, JSDOM_PRELUDE, sizeof JSDOM_PRELUDE - 1, "jsdom_prelude.js", JS_EVAL_TYPE_GLOBAL);
     if (JS_IsException(v)) report(ctx, "prelude");
     else {
-        int list[256], k = scripts(0, list, 0, 256);
-        for (int i = 0; i < k; i++) {
+        int list[256], ext[256], later[256], k = scripts(0, list, 0, 256), nlater = 0, e = 0;
+        unsigned vn;
+        for (int i = 0; i < k; i++) ext[i] = attr_of(list[i], "src", &vn) ? e++ : -1;
+        for (int i = 0; i < k; i++) {   /* in order; defer and async (with a src) wait for the whole page, as Chrome runs them */
             int s = list[i];
             if (N[s].ran || N[s].parent < 0 || !runnable(s)) continue;
-            N[s].ran = 1;
-            struct sb b = {0}; text_of(s, &b);
-            int nheld = 0; struct held *held = hide_rest(s, &nheld);
-            char name[24]; snprintf(name, sizeof name, "script %d", i + 1);
-            if (call(ctx, "__before", s, name) >= 0) {
-                JSValue r = JS_Eval(ctx, b.p ? b.p : "", b.n, name, JS_EVAL_TYPE_GLOBAL);
-                if (JS_IsException(r)) report(ctx, name);
-                JS_FreeValue(ctx, r);
-            }
-            free(b.p);
-            call(ctx, "__after", s, name);
-            if (held) put_back(held, nheld);
-            jobs(rt);
+            if (ext[i] >= 0 && (attr_of(s, "defer", &vn) || attr_of(s, "async", &vn))) { later[nlater++] = i; continue; }
+            run_script(ctx, rt, s, i, ext[i], 0);
         }
+        for (int j = 0; j < nlater; j++) if (!N[list[later[j]]].ran) run_script(ctx, rt, list[later[j]], later[j], ext[later[j]], 1);
         call(ctx, "__loaded", 0, "load");
         jobs(rt);
         for (int t = 0; t < MAX_TIMERS && call(ctx, "__tick", 0, "timer") > 0; t++) jobs(rt);
