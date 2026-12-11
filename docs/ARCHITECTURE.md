@@ -1661,7 +1661,7 @@ What keeps going wrong when agents work this repo, and the rule that stops it.
 
 ### Sanitizers differ between the Mac and CI
 
-`fuzz_web.c` passed under ASan and UBSan here and failed in CI: Linux's UBSan refuses a NULL pointer passed to `memcmp` even for 0 bytes, and Apple's does not. A sanitizer pass on the Mac is not a pass; guard every `mem*` call whose pointer can be NULL when its length is 0.
+`fuzz_web.c` passed under ASan and UBSan here and failed in CI: Linux's UBSan refuses a NULL pointer passed to `memcmp` even for 0 bytes, and Apple's does not. Then `browser-fuzz-check.sh` failed the same way: Linux's ASan runs LeakSanitizer and Apple's does not, and a harness whose `heap_release` frees nothing "leaks" any fetch buffer. A sanitizer pass on the Mac is not a pass; guard every `mem*` call whose pointer can be NULL when its length is 0, and turn leak detection off (`ASAN_OPTIONS=detect_leaks=0`) for harnesses over code that frees by heap mark.
 
 ### Reading a program's code is a guess about the compiler
 
