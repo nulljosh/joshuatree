@@ -25,9 +25,12 @@ enum { CSS_TOP, CSS_RIGHT_SIDE, CSS_BOTTOM, CSS_LEFT_SIDE };   /* the order of m
 
 struct css_style {
     unsigned char display, align, white_space, list, family, position, floated, visible, italic, underline, strike, border_style[4];
+    unsigned char collapse, valign;        /* border-collapse: collapse; vertical-align: 0 baseline, 1 top, 2 middle, 3 bottom */
+    unsigned char border_box;              /* box-sizing: border-box */
+    int spacing;                           /* border-spacing, 1/64 px */
     unsigned short weight;                 /* 100 to 900; 700 is bold */
     unsigned color, background;            /* background 0 is transparent */
-    int font_size, line_height;            /* 1/64 px; line_height 0 is "normal" */
+    int font_size, line_height;            /* 1/64 px; line_height 0 is "normal", below 0 a factor of the font size in 1/4096 */
     int border_w[4]; unsigned border_c[4];
     struct css_len margin[4], padding[4], width, height, max_width, min_height, text_indent;
 };

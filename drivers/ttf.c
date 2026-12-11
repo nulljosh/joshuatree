@@ -253,6 +253,21 @@ int ttf_advance(ttf_font_t *font, unsigned int codepoint, float px_size) {
     return ttf_ifloor(advance_i * scale + 0.5f);
 }
 
+/* 25.2.0, the layout engine (layout.c): metrics in font units, so text is measured in 1/64 px with no rounding per glyph,
+   the way a browser positions it. */
+int ttf_units_per_em(ttf_font_t *font) { return font ? ttUSHORT(font->info.data + font->info.head + 18) : 0; }
+int ttf_advance_units(ttf_font_t *font, unsigned int codepoint) {
+    if (!font) return 0;
+    int advance_i, lsb_i;
+    stbtt_GetCodepointHMetrics(&font->info, (int)codepoint, &advance_i, &lsb_i);
+    return advance_i;
+}
+int ttf_kern_units(ttf_font_t *font, unsigned int cp1, unsigned int cp2) { return font ? stbtt_GetCodepointKernAdvance(&font->info, (int)cp1, (int)cp2) : 0; }
+void ttf_vmetrics_units(ttf_font_t *font, int *ascent, int *descent, int *gap) {
+    *ascent = *descent = *gap = 0;
+    if (font) stbtt_GetFontVMetrics(&font->info, ascent, descent, gap);
+}
+
 int ttf_kerning(ttf_font_t *font, unsigned int cp1, unsigned int cp2, float px_size) {
     if (!font) return 0;
     float scale = stbtt_ScaleForMappingEmToPixels(&font->info, px_size);

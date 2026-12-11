@@ -30,7 +30,7 @@ static const char UA[] =
     "html,body,div,p,ul,ol,dl,dt,dd,h1,h2,h3,h4,h5,h6,header,footer,section,article,aside,nav,main,figure,figcaption,blockquote,"
     "pre,form,fieldset,address,hr,center,details,summary,menu,dir,hgroup,legend,dialog,search{display:block}"
     "head,script,style,title,meta,link,base,noscript,template,datalist,param,area,map,[hidden],input[type=hidden]{display:none}"
-    "li{display:list-item}table{display:table;border-spacing:2px}tr{display:table-row}td,th{display:table-cell;padding:1px}"
+    "li{display:list-item}table{display:table;border-spacing:2px}tr{display:table-row}td,th{display:table-cell;padding:1px;vertical-align:middle}"
     "thead,tbody,tfoot{display:table-row-group}caption{display:block;text-align:center}"
     "img,input,button,select,textarea,video,iframe,canvas,svg,object,embed,progress,meter{display:inline-block}"
     "body{margin:8px}p,dl,figure,pre,ul,ol,menu,dir{margin:1em 0}blockquote,figure{margin:1em 40px}dd{margin-left:40px}"
@@ -44,7 +44,8 @@ static const char UA[] =
     "small,sub,sup{font-size:smaller}big{font-size:larger}center,th{text-align:center}nobr{white-space:nowrap}"
     "hr{border:1px inset #808080;margin:.5em 0}mark{background-color:#ffff00}"
     "fieldset{margin:0 2px;padding:.35em .75em .625em;border:2px groove #c0c0c0}"
-    "input,select,button,textarea{font-size:13.33px;border:1px solid #767676;padding:1px 2px}button{background-color:#efefef}";
+    "input,select,button,textarea{font-size:13.33px;font-family:sans-serif;font-weight:normal;border:1px solid #767676;padding:1px 2px}"
+    "button,input[type=submit],input[type=button],input[type=reset]{background-color:#efefef;padding:1px 6px}input[type=checkbox],input[type=radio]{margin:3px 3px 3px 4px;padding:0;border:0}";
 
 /* ---- numbers, lengths, colours ---- */
 static int number_hi(const char *s, unsigned n, unsigned *i, long *v) {   /* a number in 1/4096 units at s[*i]: .67em of 32px is 21.44, not 21.33 */
@@ -213,10 +214,10 @@ static int font_size(const struct ctx *c, const char *v, unsigned n, int parent_
     if (l.unit != CSS_PX || l.v < 0) return 0;
     *fs = l.v; return 1;
 }
-static int line_height(const struct ctx *c, const char *v, unsigned n, int fs, int *lh) {   /* < 0: a factor of the font size, kept so it inherits as one */
+static int line_height(const struct ctx *c, const char *v, unsigned n, int fs, int *lh) {   /* < 0: a factor of the font size in 1/4096, kept so it inherits as one */
     if (same(v, n, "normal")) { *lh = 0; return 1; }
-    unsigned i = 0; int x;
-    if (number(v, n, &i, &x) && i == n) { *lh = -x; return 1; }
+    unsigned i = 0; long x;
+    if (number_hi(v, n, &i, &x) && i == n) { *lh = (int)-x; return 1; }
     struct css_len l;
     if (!length(c, v, n, fs, &l)) return 0;
     if (l.unit == CSS_PCT) { *lh = (int)((long)l.v * fs / 100 / FX); return 1; }
@@ -334,6 +335,10 @@ static void apply(struct ctx *c, struct css_style *st, const struct css_style *p
     else if (same(prop, pn, "position")) {
         st->position = same(v, n, "relative") ? CSS_RELATIVE : same(v, n, "absolute") ? CSS_ABSOLUTE : same(v, n, "fixed") ? CSS_FIXED : same(v, n, "sticky") ? CSS_STICKY : CSS_STATIC;
     }
+    else if (same(prop, pn, "box-sizing")) st->border_box = same(v, n, "border-box");
+    else if (same(prop, pn, "border-collapse")) st->collapse = same(v, n, "collapse");
+    else if (same(prop, pn, "border-spacing")) { unsigned i = 0; const char *t; unsigned tn; if (token(v, n, &i, &t, &tn) && length(c, t, tn, fs, &l) && l.unit == CSS_PX) st->spacing = l.v; }
+    else if (same(prop, pn, "vertical-align")) st->valign = same(v, n, "top") || same(v, n, "text-top") ? 1 : same(v, n, "middle") ? 2 : same(v, n, "bottom") || same(v, n, "text-bottom") ? 3 : 0;
     else if (same(prop, pn, "float")) st->floated = same(v, n, "left") ? 1 : same(v, n, "right") ? 2 : 0;
     else if (same(prop, pn, "margin")) four(c, v, n, fs, st->margin);
     else if (same(prop, pn, "padding")) four(c, v, n, fs, st->padding);
@@ -654,7 +659,7 @@ static void sheet(struct ctx *c, const char *s, unsigned n) {
 
 static void initial(struct css_style *st) {
     unsigned char *b = (unsigned char *)st; for (unsigned i = 0; i < sizeof *st; i++) b[i] = 0;
-    st->display = CSS_D_INLINE; st->visible = 1; st->weight = 400; st->color = 0xFF000000u; st->font_size = 16 * FX;
+    st->display = CSS_D_INLINE; st->visible = 1; st->weight = 400; st->color = 0xFF000000u; st->font_size = 16 * FX; st->family = CSS_SERIF;   /* a browser's default face is a serif */
     for (int j = 0; j < 4; j++) { st->border_c[j] = CURRENT; st->border_w[j] = 3 * FX; }
     st->width.unit = st->height.unit = CSS_AUTO; st->max_width.unit = CSS_NONE; st->min_height.unit = CSS_PX;
 }
@@ -688,7 +693,7 @@ unsigned css_cascade(struct dom *d, const char *const *sh, const unsigned *len, 
         initial(st);
         st->color = p->color; st->font_size = p->font_size; st->line_height = p->line_height; st->weight = p->weight; st->italic = p->italic;
         st->align = p->align; st->white_space = p->white_space; st->list = p->list; st->family = p->family; st->visible = p->visible;
-        st->underline = p->underline; st->strike = p->strike; st->text_indent = p->text_indent;
+        st->underline = p->underline; st->strike = p->strike; st->text_indent = p->text_indent; st->collapse = p->collapse; st->spacing = p->spacing;
         if (k == 0) { st->display = CSS_D_BLOCK; continue; }
         if (p->display == CSS_D_NONE) { st->display = CSS_D_NONE; continue; }   /* nothing under display:none is drawn */
         unsigned m[MATCH_MAX]; unsigned nm = 0;

@@ -102,7 +102,7 @@ int main(int argc, char **argv) {
     CHECK("rem counts from the root's 16px", S("#rem")->margin[2].v == PX(32));
     CHECK("12pt is 16px", S("#pt")->font_size == PX(16));
     CHECK("10vw of an 800px viewport", S("#vw")->width.v == PX(80));
-    CHECK("line-height 1.5 inherits as a factor, not as 24px", S("#lh")->line_height == -PX(3) / 2 && S("#lhs")->line_height == -PX(3) / 2);
+    CHECK("line-height 1.5 inherits as a factor, not as 24px", S("#lh")->line_height == -6144 && S("#lhs")->line_height == -6144);
     CHECK("border shorthand, colour from the element's own color", S("#b")->border_w[3] == PX(2) && S("#b")->border_style[0] == 1 && S("#b")->border_c[2] == 0xFF102030u);
     CHECK("border-left alone; the other sides have no border", S("#b2")->border_w[3] == PX(1) && S("#b2")->border_style[3] == 2 && S("#b2")->border_c[3] == 0xFF0000FFu && S("#b2")->border_w[0] == 0);
     CHECK("font shorthand: style, weight, size, line-height, family", S("#f")->italic && S("#f")->weight == 700 && S("#f")->font_size == PX(10) && S("#f")->line_height == PX(20) && S("#f")->family == CSS_SERIF);
