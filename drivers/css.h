@@ -1,0 +1,44 @@
+#ifndef CSS_H
+#define CSS_H
+/* 25.1.0, toward 26: CSS for dom.c's tree. css_cascade parses a built-in browser stylesheet and the page's own sheets,
+   matches every rule's selectors against every element, and leaves each element a computed style: the cascade (origin,
+   !important, specificity, order, then the style attribute), inheritance, and em, rem, %, pt and vw resolved against the
+   right font size or viewport. Selectors: type, *, .class, #id, [attr], [attr=v], ~= ^= $= *= |=, :first-child,
+   :last-child, :nth-child(an+b, odd, even), :link, :root, :not(one simple selector), and the four combinators. A selector
+   with any other pseudo-class or a pseudo-element (:hover, ::before) never matches, as a page at rest. @media is evaluated
+   against the viewport (screen, all, min-width, max-width, and, not, commas); @supports, @font-face, @keyframes and @import
+   are skipped. Integer only: a length is in 1/64 px (CSS_FX), a colour is 0xAARRGGBB. tools/checks/dom-css-host-check.sh. */
+#include "dom.h"
+
+#define CSS_FX 64
+enum { CSS_PX, CSS_PCT, CSS_AUTO, CSS_NONE };   /* a length's unit after the cascade: px are resolved, % waits for layout */
+struct css_len { int v; unsigned char unit; };
+
+enum { CSS_D_NONE, CSS_D_BLOCK, CSS_D_INLINE, CSS_D_INLINE_BLOCK, CSS_D_LIST_ITEM, CSS_D_TABLE, CSS_D_TABLE_ROW, CSS_D_TABLE_CELL,
+       CSS_D_TABLE_GROUP, CSS_D_FLEX };
+enum { CSS_LEFT, CSS_CENTER, CSS_RIGHT, CSS_JUSTIFY };
+enum { CSS_WS_NORMAL, CSS_WS_PRE, CSS_WS_NOWRAP, CSS_WS_PRE_WRAP };
+enum { CSS_LIST_NONE, CSS_LIST_DISC, CSS_LIST_CIRCLE, CSS_LIST_SQUARE, CSS_LIST_DECIMAL };
+enum { CSS_SANS, CSS_SERIF, CSS_MONO };
+enum { CSS_STATIC, CSS_RELATIVE, CSS_ABSOLUTE, CSS_FIXED, CSS_STICKY };
+enum { CSS_TOP, CSS_RIGHT_SIDE, CSS_BOTTOM, CSS_LEFT_SIDE };   /* the order of margin[], padding[] and border_*[] */
+
+struct css_style {
+    unsigned char display, align, white_space, list, family, position, floated, visible, italic, underline, strike, border_style[4];
+    unsigned short weight;                 /* 100 to 900; 700 is bold */
+    unsigned color, background;            /* background 0 is transparent */
+    int font_size, line_height;            /* 1/64 px; line_height 0 is "normal" */
+    int border_w[4]; unsigned border_c[4];
+    struct css_len margin[4], padding[4], width, height, max_width, min_height, text_indent;
+};
+
+/* Parses the sheets (sheet[i][0..len[i]), after the built-in one) and gives every element of d a style in out[0..max)
+   (d->n[k].style is its index; a text node keeps -1 and uses its parent's). scratch holds the parsed rules. vw and vh are
+   the viewport in px. Returns the number of styles written; 0 when max or scratch ran out before the root. */
+unsigned css_cascade(struct dom *d, const char *const *sheet, const unsigned *len, unsigned nsheet, struct css_style *out, unsigned max,
+                     unsigned vw, unsigned vh, void *scratch, unsigned scratch_size);
+/* A colour value ("#0062cc", "rgb(0 98 204)", "teal"), for the check and for attributes like bgcolor: 1 and *c, or 0. */
+int css_color(const char *s, unsigned n, unsigned *c);
+/* The style a text node or element draws with. */
+const struct css_style *css_of(const struct dom *d, const struct css_style *styles, int k);
+#endif
