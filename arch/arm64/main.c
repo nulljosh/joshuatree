@@ -953,7 +953,7 @@ static unsigned pledge_need(unsigned long n, unsigned long a1) {
    a loop bound grants the file classes) and never under-counts a call whose number is a constant, which is every call
    in a C app here: a hijacked game still cannot open a socket, start a program or write a file. open counts as all
    three file classes, since its flags are not known until it runs. Card apps (JT/APPS, the SDK) load with every promise
-   and can give some up themselves. */
+   and can give some up themselves, and so does plankc, the one built-in not written in C. */
 static unsigned promises_of(const char *img, unsigned long code_end) {
     unsigned p = 0;
     for (unsigned long i = 0; i + 4 <= code_end; i += 4) {
@@ -1564,6 +1564,8 @@ int app_start(const struct user_app *a) {   /* 0 started (it runs on the next pa
     if (!entry) return -2;
     int builtin = 0;
     for (const struct user_app *t = user_apps; t->name; t++) if (t == a) builtin = 1;
+    if (builtin && a->name[0] == 'p' && a->name[1] == 'l' && a->name[2] == 'a' && a->name[3] == 'n' && a->name[4] == 'k' && a->name[5] == 'c' && !a->name[6])
+        builtin = 0;   /* plankc is Plank's own output, not C: its calls take their number from a register, so its code names none (CI caught it ended on readfile) */
     if (builtin) ap->pledge = app_promises;   /* 24.0.0: a built-in app runs under the promises its own code names */
     promises_log(a->name, ap->pledge);
     if (a->name[0] == 'n' && a->name[1] == 'o' && a->name[2] == 't' && a->name[3] == 'e' && a->name[4] == 's' && !a->name[5])
