@@ -79,5 +79,5 @@ for ref in sorted((root / "tools/web/ref").glob("*.json")):
     if verbose or not good:
         for o in off[:(40 if verbose else 8)]: print("      " + o)
     if not good: fails.append(name)
-if fails: print("FAIL: %d page(s) under %d%%: %s" % (len(fails), GATE * 100, " ".join(fails))); sys.exit(1)
+if fails: print("FAIL: %d page(s) off Chrome: %s" % (len(fails), " ".join(fails))); sys.exit(1)
 print("PASS: every saved page lays out where Chrome puts it, box for box and line for line (%d%% or better), and its render matches Chrome's shot (%d%% of 4 x 4 blocks within %d grey levels)" % (GATE * 100, SHOT_GATE * 100, SHOT_TOL))
