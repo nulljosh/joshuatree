@@ -145,9 +145,10 @@ static int control(const struct L *l, int k, const struct css_style *s, int *w, 
             if (!dom_attr(l->d, k, "value", label, ln)) { *label = reset ? "Reset" : "Submit"; *ln = is_type(t, tn, "button") ? 0 : reset ? 5 : 6; }
             *w = width(l, s, *label, *ln); return 1;
         }
+        *w = (int)((long)s->font_size * 11325 / 1000);
         dom_attr(l->d, k, "value", label, ln);
-        if (!*ln) dom_attr(l->d, k, "placeholder", label, ln);
-        *w = (int)((long)s->font_size * 11325 / 1000); return 1;   /* size=20: Chrome gives 151 px at 13.33 px in Tree Sans (20 average characters plus its widest less its average) */
+        if (!*ln && dom_attr(l->d, k, "placeholder", label, ln) && *ln) return 3;   /* 3: the label is a placeholder */
+        return 1;   /* size=20: Chrome gives 151 px at 13.33 px in Tree Sans (20 average characters plus its widest less its average) */
     }
     if (is_tag(l, k, "textarea")) {
         *w = 20 * width(l, s, "0", 1); *h = 2 * lh;
@@ -200,10 +201,11 @@ static void gather_box(struct L *l, int k, const struct css_style *s, int cw, st
     unsigned ia = l->o->count; int w, h, up;
     if (replaced(l, k)) {
         const char *lb = 0; unsigned ln = 0;
-        int kind = 1;
+        int kind = 1, placeholder = 0;
         if (is_tag(l, k, "img")) image_size(l, k, s, cw, &w, &h);
         else {
             kind = control(l, k, s, &w, &h, &lb, &ln);
+            if (kind == 3) { placeholder = 1; kind = 1; }
             if (s->width.unit == CSS_PX || s->width.unit == CSS_PCT) w = len(s->width, cw);   /* a control takes its CSS size */
             if (s->height.unit == CSS_PX) { h = s->height.v; if (s->border_box) h -= e.bt + e.bb + e.pt + e.pb; }
         }
@@ -212,7 +214,7 @@ static void gather_box(struct L *l, int k, const struct css_style *s, int cw, st
         if (is_tag(l, k, "img")) emit(l, LAY_IMAGE, bx + e.bl + e.pl, by + e.bt + e.pt, w, h, 0, k, s);
         else {
             int f = emit(l, LAY_FIELD, bx, by, bw, bh, s->background, k, s);
-            if (f >= 0) { l->o->it[f].text = lb; l->o->it[f].n = ln; int a, d; metrics(l, s, &a, &d); l->o->it[f].base = by + e.bt + e.pt + (h - (a + d)) / 2 + a; }
+            if (f >= 0) { l->o->it[f].text = lb; l->o->it[f].n = ln; l->o->it[f].lead = placeholder; l->o->it[f].trail = is_tag(l, k, "select"); int a, d; metrics(l, s, &a, &d); l->o->it[f].base = by + e.bt + e.pt + (h - (a + d)) / 2 + a; }
         }
         emit(l, LAY_BOX, bx, by, bw, bh, 0, k, s);
         w = bw + e.ml + e.mr; h = bh + e.mt + e.mb; up = kind == 2 ? h - e.mb : h;   /* an image sits on the baseline by its margin box, a checkbox by its border box */
@@ -412,6 +414,10 @@ static void fill(struct L *l, const struct css_style *s, int slot, int x, int y,
     unsigned i = (unsigned)slot;
     if (s->background) { struct lay_item *it = &l->o->it[i++]; it->x = x; it->y = y; it->w = w; it->h = h; }
     int bt = s->border_w[0], br = s->border_w[1], bb = s->border_w[2], bl = s->border_w[3];
+    if (s->border_style[0] >= 7) bt = bt > FX ? FX : bt;   /* inset and outset: the theme's 1 px frame, as Chrome draws a button */
+    if (s->border_style[1] >= 7) br = br > FX ? FX : br;
+    if (s->border_style[2] >= 7) bb = bb > FX ? FX : bb;
+    if (s->border_style[3] >= 7) bl = bl > FX ? FX : bl;
     if (bt && i < l->o->count) { struct lay_item *it = &l->o->it[i++]; it->x = x; it->y = y; it->w = w; it->h = bt; }
     if (br && i < l->o->count) { struct lay_item *it = &l->o->it[i++]; it->x = x + w - br; it->y = y; it->w = br; it->h = h; }
     if (bb && i < l->o->count) { struct lay_item *it = &l->o->it[i++]; it->x = x; it->y = y + h - bb; it->w = w; it->h = bb; }
@@ -483,9 +489,11 @@ static struct res block(struct L *l, int k, int x, int y, int cw, int pend) {
             int it = emit(l, LAY_TEXT, cx - mw, f.base - a, mw, a + d, s->color, k, s);
             if (it >= 0) { l->o->it[it].text = m; l->o->it[it].n = mn - 1; l->o->it[it].base = f.base; }
         } else {
-            int dsz = s->font_size * 5 / 16; if (dsz < 3 * FX) dsz = 3 * FX;   /* Chrome's disc: about a third of the font size */
+            /* Blink's symbol marker (ListMarker::RelativeSymbolMarkerRect): a bullet (ascent * 2/3 + 1) / 2 px wide, 1 px into a
+               marker box that ends 7 px before the content, its top 3/2 of a third of the ascent below the line's ascent */
+            int asc = a / FX, bw = (asc * 2 / 3 + 1) / 2;
             int kind = s->list == CSS_LIST_CIRCLE ? LAY_CIRCLE : s->list == CSS_LIST_SQUARE ? LAY_SQUARE : LAY_DISC;
-            emit(l, kind, cx - s->font_size * 15 / 16 + 0, f.base - a / 2 - dsz / 2 - s->font_size / 16, dsz, dsz, s->color, k, s);
+            emit(l, kind, cx - (bw + 7) * FX + FX, f.base - a + 3 * (asc - asc * 2 / 3) / 2 * FX, bw * FX, bw * FX, s->color, k, s);
         }
     }
     if (s->position == CSS_RELATIVE) (void)content;
@@ -604,6 +612,15 @@ static struct res table(struct L *l, int k, int x, int y, int cw, int pend) {
             unsigned from = ia[i] + (unsigned)(cslot[i] >= 0 ? cnslot[i] : 0);
             if (dy) shift(l, from, ib[i], 0, dy);
             fill(l, cs, cslot[i], cx0[i], yy, cwid[i], rowh);
+            if (s->collapse && cslot[i] >= 0) {   /* a collapsed border is one line centred on the grid line, not two halves */
+                unsigned q = (unsigned)cslot[i] + (cs->background ? 1 : 0);
+                for (int j = 0; j < 4 && q < l->o->count; j++) {
+                    int hw = cs->border_w[j]; if (!hw) continue;
+                    struct lay_item *it = &l->o->it[q++];
+                    if (j == 0) { it->y -= hw; it->h = 2 * hw; } else if (j == 1) it->w = 2 * hw;
+                    else if (j == 2) it->h = 2 * hw; else { it->x -= hw; it->w = 2 * hw; }
+                }
+            }
             if (ib[i] > ia[i] && l->o->it[ib[i] - 1].kind == LAY_BOX && l->o->it[ib[i] - 1].node == cells[i]) { l->o->it[ib[i] - 1].y = yy; l->o->it[ib[i] - 1].h = rowh; }
             cell_done(l, sk, &sv);
         }

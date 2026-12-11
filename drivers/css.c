@@ -45,7 +45,7 @@ static const char UA[] =
     "hr{border:1px inset #808080;margin:.5em 0}mark{background-color:#ffff00}"
     "fieldset{margin:0 2px;padding:.35em .75em .625em;border:2px groove #c0c0c0}"
     "input,select,button,textarea{font-size:13.3333px;font-family:sans-serif;font-weight:normal;border:2px inset #767676;padding:1px 2px}"
-    "button,input[type=submit],input[type=button],input[type=reset]{background-color:#efefef;padding:1px 6px;border:2px outset #767676}"
+    "input,select,textarea{background-color:#fff}button,input[type=submit],input[type=button],input[type=reset]{background-color:#efefef;padding:1px 6px;border:2px outset #767676}"
     "button{text-align:center}select{border:1px solid #767676;padding:0}input[type=checkbox]{margin:3px 3px 3px 4px;padding:0;border:0}input[type=radio]{margin:3px 3px 0 5px;padding:0;border:0}";
 
 /* ---- numbers, lengths, colours ---- */

@@ -16,7 +16,8 @@ struct lay_item {
     unsigned char kind;
     int x, y, w, h;                   /* the box; for text, y is the line's top and base the baseline */
     int base;
-    int lead, trail;                  /* text: the collapsible space before and after the word that is in its own text node */
+    int lead, trail;                  /* text: the collapsible space before and after the word that is in its own text node;
+                                         a field: lead 1 when its label is a placeholder, trail 1 for a select */
     unsigned color;
     int node;                         /* the DOM node it came from (the text node for text) */
     const char *text; unsigned n;     /* a word, or a control's label */

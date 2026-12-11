@@ -69,6 +69,7 @@ void ttf_free(ttf_font_t *font);
    Caller must ttf_free_glyph(out) when done, even on an empty (whitespace)
    glyph, unless this returns nonzero. */
 int ttf_glyph(ttf_font_t *font, unsigned int codepoint, float px_size, ttf_glyph_t *out);
+int ttf_glyph_at(ttf_font_t *font, unsigned int codepoint, float px_size, int shift_64, ttf_glyph_t *out);   /* shifted 0..63 / 64 px right */
 
 void ttf_free_glyph(ttf_glyph_t *g);
 

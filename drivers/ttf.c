@@ -211,14 +211,17 @@ void ttf_free(ttf_font_t *font) {
     if (font) kfree(font);
 }
 
-int ttf_glyph(ttf_font_t *font, unsigned int codepoint, float px_size, ttf_glyph_t *out) {
+int ttf_glyph(ttf_font_t *font, unsigned int codepoint, float px_size, ttf_glyph_t *out) { return ttf_glyph_at(font, codepoint, px_size, 0, out); }
+/* 25.3.0: the glyph drawn shift_64 / 64 px right of the whole pixel, for text placed at fractions of a pixel (paint.c) */
+int ttf_glyph_at(ttf_font_t *font, unsigned int codepoint, float px_size, int shift_64, ttf_glyph_t *out) {
     if (!font || !out) return -1;
+    float sx = (float)shift_64 / 64.0f;
     float scale = stbtt_ScaleForMappingEmToPixels(&font->info, px_size);
     int advance_i, lsb_i;
     stbtt_GetCodepointHMetrics(&font->info, (int)codepoint, &advance_i, &lsb_i);
 
     int x0, y0, x1, y1;
-    stbtt_GetCodepointBitmapBox(&font->info, (int)codepoint, scale, scale, &x0, &y0, &x1, &y1);
+    stbtt_GetCodepointBitmapBoxSubpixel(&font->info, (int)codepoint, scale, scale, sx, 0, &x0, &y0, &x1, &y1);
     int w = x1 - x0, h = y1 - y0;
     if (w < 0) w = 0;
     if (h < 0) h = 0;
@@ -227,7 +230,7 @@ int ttf_glyph(ttf_font_t *font, unsigned int codepoint, float px_size, ttf_glyph
     if (w > 0 && h > 0) {
         bmp = (unsigned char *)kmalloc((unsigned int)(w * h));
         if (!bmp) return -1;
-        stbtt_MakeCodepointBitmap(&font->info, bmp, w, h, w, scale, scale, (int)codepoint);
+        stbtt_MakeCodepointBitmapSubpixel(&font->info, bmp, w, h, w, scale, scale, sx, 0, (int)codepoint);
     }
 
     out->coverage = bmp;

@@ -7,11 +7,13 @@ Chrome is given the exact font bytes the Pi draws with (drivers/dejavu*_font.h: 
 and bold) under the names JTSans, JTSerif and JTMono; each page is copied to a scratch folder with its generic families
 rewritten to those names, and a first <style> sets the browser defaults the engine has (serif text, mono code, sans
 controls). Headless, a fresh profile, 800 x 600.
-Run on a Mac with Google Chrome: uv run --with playwright tools/web/record-refs.py [page ...]
+Also tools/web/ref/<page>.grey, the screenshot in grey with each 4 x 4 block averaged, for the check's pixel comparison.
+Run on a Mac with Google Chrome: uv run --with playwright --with pillow tools/web/record-refs.py [page ...]
 """
 import json, os, re, shutil, sys, tempfile
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+from PIL import Image
 
 root = Path(__file__).resolve().parents[2]
 pages = root / "tools/web/pages"
@@ -83,7 +85,12 @@ def main():
             pg.wait_for_timeout(100)
             data = pg.evaluate(COLLECT)
             (refs / (d.name + ".json")).write_text(json.dumps(data, separators=(",", ":")))
-            pg.screenshot(path=str(refs / (d.name + ".png")), full_page=True)
+            shot = refs / (d.name + ".png")
+            pg.screenshot(path=str(shot), full_page=True)
+            # the shot the check compares with: grey, each 4 x 4 block averaged (font smoothing differs below that)
+            im = Image.open(shot).convert("L"); w, h = im.size[0] // 4, im.size[1] // 4
+            g = im.resize((w, h), Image.BOX)
+            (refs / (d.name + ".grey")).write_bytes(b"JTG1" + w.to_bytes(2, "little") + h.to_bytes(2, "little") + g.tobytes())
             print("recorded %s: %d boxes, %d line rects" % (d.name, len(data["boxes"]), len(data["lines"])))
         b.close()
     shutil.rmtree(work)
