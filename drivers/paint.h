@@ -3,11 +3,12 @@
 /* 25.3.0, toward 26: draws layout.c's items into a pixel buffer: backgrounds and borders (with alpha), text through the
    caller's glyphs with underline and line-through, list markers, images through the caller's decoder, and form controls
    drawn the way Chrome's light theme draws them (a 1 px grey frame, a white field, a grey button, a blue checked box).
-   The buffer is 0x00RRGGBB; the target's sx, sy is the page position at its top left (scrolling). Integer only.
+   The buffer is 0x00RRGGBB; the target's sx, sy is the page position at its top left (scrolling), and its zoom draws
+   every CSS px as that many buffer pixels (the Pi at 1080p uses 2). Integer only.
    tools/checks/browser-ref-check.py compares each saved page's render with Chrome's screenshot. */
 #include "layout.h"
 
-struct paint_target { unsigned *px; int w, h, pitch; int sx, sy; };
+struct paint_target { unsigned *px; int w, h, pitch; int sx, sy; int zoom; };   /* sx, sy in buffer pixels; zoom: buffer pixels per CSS px (0 is 1) */
 struct paint_cb {
     void *u;
     /* a word at whole buffer pixels x and baseline; returns nothing, clips to t */
