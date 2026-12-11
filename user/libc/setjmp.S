@@ -1,5 +1,6 @@
 // user/libc setjmp and longjmp for aarch64 (22.1.0): the callee-saved registers (AAPCS64: x19-x30, sp, d8-d15).
 // jmp_buf is 22 words (setjmp.h). Lua's errors unwind through these.
+    .arch armv8-a+fp+simd   // the d registers, whatever flags the assembler was given
     .text
     .global setjmp
     .type setjmp, %function

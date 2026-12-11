@@ -289,7 +289,7 @@ ulua_%.o: ../../third_party/lua/src/%.c
 ulc_%.o: ../../user/libc/%.c ../../user/jtsys.h
 	$(LCC) -c $< -o $@
 ulc_setjmp.o: ../../user/libc/setjmp.S
-	$(CC) -c $< -o $@
+	$(UFPCC) -c $< -o $@   # d8-d15: not the kernel's -mgeneral-regs-only, which Linux clang applies to assembly too
 ulm_%.o: ../../third_party/musl/src/math/%.c
 	$(ULMCC) -c $< -o $@
 ulma_%.o: ../../third_party/musl/src/math/aarch64/%.c
