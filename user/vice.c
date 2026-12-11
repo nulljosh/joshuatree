@@ -11,8 +11,15 @@
  * the kernel's 100 Hz tick, as in user/paddle.c; a held key keeps moving through jt_held() on the Pi and through the
  * key repeat elsewhere. A fixed xorshift seed, so tools/checks/arm64-vice-check.py knows the city it gets.
  *
+ * Money and shops (26.10.0, from the Godot game's 4.0 shops.gd): a walker who goes down drops a little cash where they
+ * fell, and the hero picks it up by walking or driving over it. Gastown Guns stands a block east of the start: in its
+ * door ring on foot, 1 buys 30 rounds ($50) and 2 an SMG ($300, every shot hits twice). The respray is a paint bay on
+ * a street nearby: sit still in it in a car for a second and $100 buys new paint, a fixed car and no stars, unless a
+ * cruiser was within 300 units to watch you go in. One respray a visit: drive out to use it again. Vancouver only.
+ *
  * Keys: the arrows or w a s d walk, drive and steer; e gets in or out of a car; space shoots; r runs; tab swaps hero;
- * p pauses; esc closes. The serial lines ("vice: ...") are what the check reads.
+ * 1 and 2 buy at the gun store; p pauses; esc closes. The serial lines ("vice: ...") are what the checks read, and
+ * tools/fuzz-host/vice_host.c builds this file on the host to drive the shops and a long random play under ASan.
  */
 #include "jtsys.h"
 #include "libjt/text.h"
@@ -28,6 +35,15 @@
 #define MAXP  60
 #define HOLD  20            /* ticks one key press keeps a direction going (the repeat or jt_held keeps it after) */
 #define DRAW_EVERY 2        /* ticks between frames: 50 a second */
+#define MAXD  16            /* cash drops on the ground at once */
+#define GUN_X (8 * BLOCK + 150)   /* the gun store's door ring, world units: on the road a block east of the start */
+#define GUN_Y (5 * BLOCK + 44)   /* on the start's own line: a walk east goes through the ring */
+#define BAY_X (9 * BLOCK + 40)    /* the respray bay, on the street north east of it */
+#define BAY_Y (4 * BLOCK + 170)
+#define AMMO_PRICE 50
+#define SMG_PRICE  300
+#define SPRAY      100
+#define BAYC   0x002F6FD0
 
 #define WATER  0x001F5F8B
 #define WAVE   0x003A7FAE
@@ -89,6 +105,7 @@ static const int DX[4] = {1, 0, -1, 0}, DY[4] = {0, 1, 0, -1};
 
 struct car { int x, y, a, v; unsigned color; unsigned char cop, ai, kind, hp; };
 struct ped { int x, y; unsigned char dir, tone, step, pad; };
+struct drop { int x, y, cash; };   /* Q4 position, dollars */
 
 static struct jt_window_info win JT_DATA = {0, 0, 0, 0};
 static struct car cars[MAXC] JT_DATA = {{0, 0, 0, 0, 0, 0, 0, 0, 0}};
@@ -104,6 +121,8 @@ static int camx JT_DATA = 0, camy JT_DATA = 0;
 static char msg[64] JT_DATA = {0};   /* the hint line; cat() stops at 46 characters, so hints stay shorter */
 static int msg_t JT_DATA = 0;
 static unsigned seed JT_DATA = 0x5EED1234u;
+static struct drop drops[MAXD] JT_DATA = {{0, 0, 0}};
+static int ndrop JT_DATA = 0, smg JT_DATA = 0, at_counter JT_DATA = 0, bay_t JT_DATA = 0, bay_done JT_DATA = 0;
 
 static const char *const HERO_NAME[2] = {"Joshua", "Alexandre"};
 #define SPAWN_X ((8 * BLOCK + 40) * Q)
@@ -203,6 +222,7 @@ static void start(void) {
     hx[0] = SPAWN_X; hy[0] = SPAWN_Y; hx[1] = ALEX_X; hy[1] = ALEX_Y; ha[0] = ha[1] = 0; hdrv[0] = hdrv[1] = -1;
     tx = 9 * BLOCK + 170; ty = 2 * BLOCK + 40;   /* Canada Place first */
     set_msg("Take a car with e, drive it to the beacon.");
+    say("vice: gun store and respray open\n");
 }
 
 /* the rules */
@@ -245,6 +265,42 @@ static void swap_hero(void) {
     char m[40]; int l = cat(m, 0, "Now playing "); cat(m, l, HERO_NAME[hero]); set_msg(m);
     say(hero ? "vice: hero Alexandre\n" : "vice: hero Joshua\n");
 }
+static void drop_cash(int x, int y) {   /* 26.10.0: where a walker fell, $10 to $40; the oldest goes when the ground is full */
+    if (ndrop == MAXD) { for (int i = 1; i < MAXD; i++) drops[i - 1] = drops[i]; ndrop--; }
+    drops[ndrop].x = x; drops[ndrop].y = y; drops[ndrop].cash = 10 + (int)(rnd() % 31); ndrop++;
+}
+static int cop_within(long r) { for (int i = 0; i < ncar; i++) if (cars[i].cop && d2(cars[i].x, cars[i].y, px, py) < r * r) return 1; return 0; }
+static void shops_tick(void) {   /* 26.10.0: pick up cash, open the counter, run the respray */
+    for (int i = ndrop - 1; i >= 0; i--) if (d2(drops[i].x, drops[i].y, px, py) < 22L * 22L) {
+        score += drops[i].cash; say_n("vice: picked up $", drops[i].cash);
+        drops[i] = drops[--ndrop];
+    }
+    int in = hero == 0 && driving < 0 && d2(px, py, GUN_X * Q, GUN_Y * Q) < 24L * 24L;
+    if (in && !at_counter) { set_msg("Gastown Guns: 1 ammo $50, 2 SMG $300"); say("vice: at the gun store\n"); }
+    at_counter = in;
+    long bd = hero == 0 ? d2(px, py, BAY_X * Q, BAY_Y * Q) : 1L << 40;
+    if (bd > 70L * 70L) { bay_t = 0; bay_done = 0; return; }
+    if (driving < 0 || bay_done || bd > 40L * 40L || iabs(cars[driving].v) > 40) { bay_t = 0; return; }
+    if (bay_t == 0 && cop_within(300)) { bay_done = 1; set_msg("A cop saw you go in."); say("vice: respray seen\n"); return; }
+    if (++bay_t < 100) return;
+    bay_done = 1;
+    if (score < SPRAY) { set_msg("A respray is $100."); say("vice: respray too poor\n"); return; }
+    struct car *c = &cars[driving];
+    int k = 0; while (k < 6 && PAINT[k] != c->color) k++;
+    score -= SPRAY; c->color = PAINT[(k + 1) % 6]; c->hp = 3;
+    for (int i = ncar - 1; i >= 0; i--) if (cars[i].cop) remove_car(i);   /* driving's index follows in remove_car */
+    set_wanted(0); set_msg("Resprayed. -$100"); say("vice: resprayed\n");
+}
+static int shop_key(int k) {   /* 1 or 2 at the counter; 1 when it was a purchase key there */
+    if (!at_counter || driving >= 0 || (k != '1' && k != '2')) return 0;
+    int price = k == '1' ? AMMO_PRICE : SMG_PRICE;
+    if (k == '2' && smg) { set_msg("You have the SMG."); return 1; }
+    if (score < price) { set_msg(k == '1' ? "Ammo is $50." : "The SMG is $300."); say("vice: too poor\n"); return 1; }
+    score -= price;
+    if (k == '1') { ammo = ammo + 30 > 999 ? 999 : ammo + 30; set_msg("30 rounds. -$50"); say("vice: bought ammo\n"); }
+    else { smg = 1; set_msg("SMG: every shot hits twice. -$300"); say("vice: bought the smg\n"); }
+    return 1;
+}
 static int along(int x, int y, int dx, int dy) {   /* how far down the gun's line a point is, or -1 when it is off the line */
     int vx = (x - px) / Q, vy = (y - py) / Q, t = (vx * dx + vy * dy) >> 12, lat = (vx * dy - vy * dx) >> 12;
     return t > 0 && t < 600 && iabs(lat) < 14 ? t : -1;
@@ -255,8 +311,12 @@ static void shoot(void) {
     int dx = cs(pa), dy = sn(pa), pi = -1, pt = 1 << 30, ci = -1, ct = 1 << 30;
     for (int i = 0; i < nped; i++) { int t = along(peds[i].x, peds[i].y, dx, dy); if (t >= 0 && t < pt) { pt = t; pi = i; } }
     for (int i = 0; i < ncar; i++) { int t = along(cars[i].x, cars[i].y, dx, dy); if (t >= 0 && t < ct) { ct = t; ci = i; } }
-    if (pi >= 0 && pt < ct) { peds[pi] = peds[--nped]; score += 20; set_wanted(wanted + 1); say("vice: shot a walker\n"); }
-    else if (ci >= 0 && --cars[ci].hp <= 0) { if (cars[ci].cop) score += 100; remove_car(ci); set_wanted(wanted + 1); say("vice: wrecked a car\n"); }
+    if (pi >= 0 && pt < ct) { drop_cash(peds[pi].x, peds[pi].y); peds[pi] = peds[--nped]; set_wanted(wanted + 1); say("vice: shot a walker\n"); }
+    else if (ci >= 0) {
+        int hits = smg ? 2 : 1;   /* 26.10.0: the SMG hits twice */
+        cars[ci].hp = (unsigned char)(cars[ci].hp > hits ? cars[ci].hp - hits : 0);
+        if (!cars[ci].hp) { if (cars[ci].cop) score += 100; remove_car(ci); set_wanted(wanted + 1); say("vice: wrecked a car\n"); }
+    }
 }
 static void tick(void) {
     int fwd = hold[0] > 0, back = hold[1] > 0, turn = (hold[3] > 0) - (hold[2] > 0);
@@ -301,7 +361,7 @@ static void tick(void) {
     }
     if (driving >= 0 && iabs(cars[driving].v) > 120)
         for (int i = nped - 1; i >= 0; i--)
-            if (d2(peds[i].x, peds[i].y, px, py) < 20L * 20L) { peds[i] = peds[--nped]; score += 10; set_wanted(wanted + 1); say("vice: ran down a walker\n"); }
+            if (d2(peds[i].x, peds[i].y, px, py) < 20L * 20L) { drop_cash(peds[i].x, peds[i].y); peds[i] = peds[--nped]; set_wanted(wanted + 1); say("vice: ran down a walker\n"); }
     if (nped < 50) sidewalk_ped(&peds[nped++]);
     int cops = 0;
     for (int i = 0; i < ncar; i++) cops += cars[i].cop;
@@ -327,6 +387,7 @@ static void tick(void) {
         set_wanted(wanted - 1);
         for (int i = ncar - 1; i >= 0; i--) if (cars[i].cop) { remove_car(i); break; }
     }
+    shops_tick();
     if (driving >= 0 && d2(px, py, tx * Q, ty * Q) < 120L * 120L) {
         score += 250; set_msg("Delivered! +$250"); say("vice: delivered\n"); new_target();
     }
@@ -412,7 +473,7 @@ static void draw_hud(void) {
     if (msg[0]) text(msg, 160, 56, BEAM, JT_FACE_BODY);
     if (paused) text("PAUSED   p plays", W / 2 - 60, H / 2 - 8, INK, JT_FACE_BOLD);
     rect(0, H - 26, W, 26, BAND);
-    text("arrows or wasd move   e car   space shoot   r run   tab swap   p pause   esc close", 12, H - 22, DIMINK, JT_FACE_BODY);
+    text("wasd move   e car   space shoot   r run   tab swap   1 2 buy   p pause   esc close", 12, H - 22, DIMINK, JT_FACE_BODY);
     int s = 5, mx = W - COLS * s - 10, my = 96;   /* the map */
     if (mx < 300) return;
     for (int r = 0; r < ROWS; r++) for (int c = 0; c < COLS; c++) {
@@ -420,6 +481,7 @@ static void draw_hud(void) {
         rect(mx + c * s, my + r * s, s, s, k == 'W' ? WATER : k == 'P' ? PARK : k == 'Y' ? SAND : 0x00777B82);
     }
     for (int i = 0; i < ncar; i++) if (cars[i].cop) rect(mx + cars[i].x / Q * s / BLOCK - 1, my + cars[i].y / Q * s / BLOCK - 1, 3, 3, RED);
+    rect(mx + GUN_X * s / BLOCK - 1, my + GUN_Y * s / BLOCK - 1, 3, 3, WHITE); rect(mx + BAY_X * s / BLOCK - 1, my + BAY_Y * s / BLOCK - 1, 3, 3, BAYC);
     rect(mx + tx * s / BLOCK - 2, my + ty * s / BLOCK - 2, 5, 5, BEAM);
     rect(mx + px / Q * s / BLOCK - 2, my + py / Q * s / BLOCK - 2, 4, 4, WHITE);
 }
@@ -438,6 +500,22 @@ static void draw(void) {
             rect(ex, ey, 10, 10, BEAM);
         }
     }
+    {   int gx = GUN_X - camx, gy = GUN_Y - camy, bx = BAY_X - camx, by = BAY_Y - camy;   /* 26.10.0: the shops */
+        if (gx > -80 && gy > -60 && gx < W + 80 && gy < H + 120) {
+            rect(gx - 50, gy + 40, 100, 56, 0x002A2C30); rect(gx - 46, gy + 44, 92, 18, BEAM);   /* the shopfront in its block, its sign */
+            text("GUNS", gx - 18, gy + 45, BLACK, JT_FACE_BOLD);
+            rect(gx - 22, gy - 22, 44, 3, WHITE); rect(gx - 22, gy + 19, 44, 3, WHITE); rect(gx - 22, gy - 22, 3, 44, WHITE); rect(gx + 19, gy - 22, 3, 44, WHITE);
+        }
+        if (bx > -60 && by > -60 && bx < W + 60 && by < H + 60) {
+            rect(bx - 36, by - 36, 72, 72, BAYC); rect(bx - 40, by - 40, 8, 80, 0x00303236); rect(bx + 32, by - 40, 8, 80, 0x00303236);
+            text("RESPRAY", bx - 30, by - 8, WHITE, JT_FACE_BOLD);
+        }
+        for (int i = 0; i < ndrop; i++) {
+            int sx = drops[i].x / Q - camx, sy = drops[i].y / Q - camy;
+            if (sx < -10 || sy < -10 || sx > W + 10 || sy > H + 10) continue;
+            rect(sx - 5, sy - 4, 11, 9, 0x003E9A4C); text("$", sx - 3, sy - 7, WHITE, JT_FACE_BOLD);
+        }
+    }
     for (int i = 0; i < nped; i++) {
         int sx = peds[i].x / Q - camx, sy = peds[i].y / Q - camy;
         if (sx < -8 || sy < -8 || sx > W + 8 || sy > H + 8) continue;
@@ -454,6 +532,19 @@ static void draw(void) {
     }
     draw_hud();
     if (!drawn) { drawn = 1; say_n("vice: city drawn, blocks ", blocks); }
+}
+
+static void key(int k) {   /* a key press (not Esc or the crash key) */
+    if (shop_key(k)) return;
+    if (k == JT_KEY_UP || k == 'w') hold[0] = HOLD;
+    else if (k == JT_KEY_DOWN || k == 's') hold[1] = HOLD;
+    else if (k == JT_KEY_LEFT || k == 'a') hold[2] = HOLD;
+    else if (k == JT_KEY_RIGHT || k == 'd') hold[3] = HOLD;
+    else if (k == 'e') toggle_car();
+    else if (k == ' ') shoot();
+    else if (k == 'r') running = !running;
+    else if (k == '\t') swap_hero();
+    else if (k == 'p') { paused = !paused; say(paused ? "vice: paused\n" : "vice: playing\n"); }
 }
 
 __attribute__((section(".text.start"), used))
@@ -477,15 +568,7 @@ void _start(int argc, char **argv) {
                 int k = ev.a;
                 if (k == '`') { say("vice: crashing on purpose\n"); *(volatile unsigned *)0 = 1; }
                 if (k == JT_KEY_ESC) break;
-                if (k == JT_KEY_UP || k == 'w') hold[0] = HOLD;
-                else if (k == JT_KEY_DOWN || k == 's') hold[1] = HOLD;
-                else if (k == JT_KEY_LEFT || k == 'a') hold[2] = HOLD;
-                else if (k == JT_KEY_RIGHT || k == 'd') hold[3] = HOLD;
-                else if (k == 'e') toggle_car();
-                else if (k == ' ') shoot();
-                else if (k == 'r') running = !running;
-                else if (k == '\t') swap_hero();
-                else if (k == 'p') { paused = !paused; say(paused ? "vice: paused\n" : "vice: playing\n"); }
+                key(k);
                 draw(); flags = JT_POLL_PRESENT;
             }
             continue;
