@@ -105,15 +105,26 @@ static char *load(void *u, int k, const char *src, unsigned *n) {   /* 26.3.0: a
     if (b) *n = (unsigned)m;
     return b;
 }
-static int page(char *p) {   /* "IN OUT URL [CLICKS]", the clicks comma separated element numbers (26.4.0) */
+/* "IN OUT URL [CLICKS]", the clicks comma separated element numbers (26.4.0); or 26.7.0's "IN OUT @ARGS", ARGS a file
+   whose first line is the URL and each later line one event (jsdom.h), as the kernel's 255 byte argument line cut a long
+   address short. */
+static int page(char *p) {
     char *w[4]; int k = 0;
     while (*p && k < 4) { while (*p == ' ') p++; if (!*p) break; w[k++] = p; while (*p && *p != ' ') p++; if (*p) *p++ = 0; }
-    if (k < 2) { printf("usage: qjs --page IN OUT [URL]\n"); return 2; }
+    if (k < 2) { printf("usage: qjs --page IN OUT [URL | @ARGS]\n"); return 2; }
     if (k > 3) for (char *c = w[3]; *c; c++) if (*c == ',') *c = '\n';
+    char *argf = 0;
+    if (k > 2 && w[2][0] == '@') {
+        size_t an; argf = slurp(w[2] + 1, &an);
+        if (!argf) { printf("qjs: cannot open %s\n", w[2] + 1); return 1; }
+        char *nl = strchr(argf, '\n');
+        w[2] = argf; k = 3;
+        if (nl) { *nl = 0; if (nl[1]) { w[3] = nl + 1; k = 4; } }
+    }
     size_t n; char *src = slurp(w[0], &n);
     if (!src) { printf("qjs: cannot open %s\n", w[0]); return 1; }
     unsigned on; char *out = jsdom_run(src, (unsigned)n, k > 2 ? w[2] : "about:blank", k > 3 ? w[3] : 0, &on, say, load, 0);
-    free(src);
+    free(src); free(argf);
     if (!out) { printf("qjs: the page did not run\n"); return 1; }
     FILE *f = fopen(w[1], "wb");
     int bad = !f || fwrite(out, 1, on, f) != on;

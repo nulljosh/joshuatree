@@ -63,7 +63,8 @@
       return !e.defaultPrevented;
     }
   }
-  const CLICKISH = new Set(["click", "mousedown", "mouseup", "pointerdown", "pointerup"]);
+  const CLICKISH = new Set(["click", "mousedown", "mouseup", "pointerdown", "pointerup",
+    "input", "change", "submit", "keydown", "keyup", "keypress"]);   // 26.7.0: a script watching fields hears typing too
   let clickish = false;   // 26.4.0: some script listens for clicks, so Blackcomb sends them here
   function report(x) { D.log("uncaught " + (x && x.stack ? x + "\n" + x.stack : x)); }
 
@@ -475,11 +476,19 @@
   };
   // 26.4.0: a click the browser sends back, by element number (document order, as __stamp numbered them) or, from the
   // host's checks, a selector. 1 when the page's scripts prevented its default action (a link not followed).
-  G.__event = spec => {
+  G.__event = line => {
+    const tab = line.indexOf("\t"), spec = tab < 0 ? line : line.slice(0, tab);
     const els = []; walk(0, h => { els.push(h); });
     const h = /^\d+$/.test(spec) ? els[+spec] : (() => { const e = document.querySelector(spec); return e ? e._h : undefined; })();
-    if (h === undefined) { D.log("click on element " + spec + " that is not there"); return false; }
+    if (h === undefined) { D.log("event on element " + spec + " that is not there"); return false; }
     const t = node(h);
+    if (tab >= 0) {   // 26.7.0: "TARGET<TAB>TEXT", text typed into a field (% escapes undone): its value, then input and change, as a person typing then leaving it
+      let v = line.slice(tab + 1); try { v = decodeURIComponent(v.replace(/%(?![0-9A-Fa-f]{2})/g, "%25")); } catch (x) {}
+      t.value = v;
+      t.dispatchEvent(new Event("input", { bubbles: true }));
+      t.dispatchEvent(new Event("change", { bubbles: true }));
+      return false;
+    }
     for (const type of ["mousedown", "mouseup"]) t.dispatchEvent(new Event(type, { bubbles: true, cancelable: true }));
     const e = new Event("click", { bubbles: true, cancelable: true });
     const tag = D.tag(h), box = tag === "input" && /^(checkbox|radio)$/i.test(D.attr(h, "type") || "");
@@ -502,7 +511,7 @@
   G.__stamp = prevented => {   // before the page goes back: every element numbered when anything listens for clicks
     const root0 = document.documentElement;
     if (go && root0) D.setattr(root0._h, "data-jt-go", go);   // 26.6.0: where a script sent the page
-    if (!clickish && !document.querySelector("[onclick]")) return false;
+    if (!clickish && !document.querySelector("[onclick],[oninput],[onchange],[onsubmit]")) return false;
     let n = 0; walk(0, h => { D.setattr(h, "data-jt-n", String(n++)); });
     const root = document.documentElement;
     if (root) { D.setattr(root._h, "data-jt-click", "1"); if (prevented) D.setattr(root._h, "data-jt-prevented", "1"); }

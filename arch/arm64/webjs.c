@@ -87,24 +87,30 @@ static void drop_scripts(unsigned k) {
 /* What the card holds for the page on screen: PAGE.HTM and its S01.JS on, kept while it is shown so a click can run it
    again (26.4.0), and deleted when another page comes (drop_page), so the card never keeps an older page. */
 static unsigned kept_ext, kept;
-static char kept_url[600], clicks[512];
-static unsigned nclicks_len;
+/* 26.7.0: the address and the events so far go to qjs in JT/PAGE.ARG (the address, then one event a line: an element
+   number for a click, "N<TAB>TEXT" for text typed into it, TEXT with % and line breaks as %25 and %0A), not on its
+   argument line, which the kernel caps at 255 bytes and which cut a long address short. */
+static char kept_url[1024], events[4096];
+static unsigned nev;
 static void drop_page(void) {
     if (!kept) return;
     drop_scripts(kept_ext);
-    if (sd_enter_jt(0)) { fat_delete("PAGE.HTM"); fat_delete("PAGEJS.HTM"); fat_cwd_set(0); }
-    kept = 0; kept_ext = 0; nclicks_len = 0; clicks[0] = 0;
+    if (sd_enter_jt(0)) { fat_delete("PAGE.HTM"); fat_delete("PAGEJS.HTM"); fat_delete("PAGE.ARG"); fat_cwd_set(0); }
+    kept = 0; kept_ext = 0; nev = 0; events[0] = 0;
 }
-/* qjs over the kept page with the clicks so far: 1 with the page in *out (kmalloc'd, under the caller's mark). */
+/* qjs over the kept page with the events so far: 1 with the page in *out (kmalloc'd, under the caller's mark). */
 static int run(unsigned cap, char **out, unsigned *outn) {
-    char words[1200]; unsigned w = 0;
-    for (const char *p = "--page PAGE.HTM PAGEJS.HTM "; *p; p++) words[w++] = *p;
-    for (const char *p = kept_url; *p && w < 700; p++) if (*p != ' ') words[w++] = *p;
-    if (nclicks_len) { words[w++] = ' '; for (unsigned i = 0; i < nclicks_len; i++) words[w++] = clicks[i]; }
+    static char arg[sizeof kept_url + sizeof events + 2];
+    unsigned a = 0;
+    for (const char *p = kept_url; *p; p++) arg[a++] = *p;
+    arg[a++] = '\n';
+    for (unsigned i = 0; i < nev; i++) arg[a++] = events[i];
+    if (sd_write("PAGE.ARG", arg, a) != 1) { kputs("web: scripts skipped, the card did not take PAGE.ARG\n"); return 0; }
+    static const char words[] = "--page PAGE.HTM PAGEJS.HTM @PAGE.ARG";
     char *buf = kmalloc(cap);
     if (!buf) { kputs("web: scripts skipped, out of memory\n"); return 0; }
     unsigned long st = 1, t0 = cnt_now();
-    int r = userrun_wait("qjs", 3, words, w, SCRIPT_SECS, &st);
+    int r = userrun_wait("qjs", 3, words, sizeof words - 1, SCRIPT_SECS, &st);
     unsigned ms = (unsigned)((cnt_now() - t0) * 1000 / cnt_hz());
     if (r == -6) { kputs("web: scripts ran past "); kdec(SCRIPT_SECS); kputs(" s, the page shows as it came\n"); return 0; }
     if (r < 0) { kputs("web: scripts skipped, qjs would not start\n"); return 0; }
@@ -132,18 +138,30 @@ int web_scripts(const char *url, const char *page, unsigned n, char **out, unsig
     drop_page();
     return 0;
 }
-/* 26.4.0: a click on element el (the data-jt-n the last run stamped) of a page whose scripts listen for clicks: the
-   page runs again from the card with every click so far, this one last. 1 with the new page, as web_scripts gives it. */
-int web_click(unsigned el, char **out, unsigned *outn) {
+/* 26.4.0: a click on element el (the data-jt-n the last run stamped) of a page whose scripts listen for clicks, or
+   (26.7.0) text typed into it: the page runs again from the card with every event so far, this one last. 1 with the
+   new page, as web_scripts gives it. A field's text is never logged. */
+static int add_event(unsigned el, const char *text, unsigned tn, char **out, unsigned *outn) {
     if (!kept) return 0;
-    char num[12]; unsigned k = 0; do num[k++] = (char)('0' + el % 10); while (el /= 10);
-    if (nclicks_len + k + 1 >= 400) { kputs("web: too many clicks on one page, reload it\n"); return 0; }
-    unsigned was = nclicks_len;
-    if (nclicks_len) clicks[nclicks_len++] = ',';
-    while (k) clicks[nclicks_len++] = num[--k];
-    clicks[nclicks_len] = 0;
-    kputs("web: clicks "); kputs(clicks); kputs("\n");
+    char num[12]; unsigned k = 0, e = el; do num[k++] = (char)('0' + e % 10); while (e /= 10);
+    unsigned need = k + 2 + (text ? tn * 3 + 1 : 0);
+    if (nev + need >= sizeof events) { kputs("web: too many clicks and keys on one page, reload it\n"); return 0; }
+    unsigned was = nev;
+    while (k) events[nev++] = num[--k];
+    if (text) {
+        events[nev++] = '\t';
+        for (unsigned i = 0; i < tn; i++) {
+            unsigned char c = (unsigned char)text[i];
+            if (c == '%' || c == '\n' || c == '\r' || c == '\t') { events[nev++] = '%'; events[nev++] = "0123456789ABCDEF"[c >> 4]; events[nev++] = "0123456789ABCDEF"[c & 15]; }
+            else events[nev++] = (char)c;
+        }
+    }
+    events[nev++] = '\n'; events[nev] = 0;
+    unsigned lines = 0; for (unsigned i = 0; i < nev; i++) lines += events[i] == '\n';
+    kputs(text ? "web: typed into element " : "web: click on element "); kdec(el); kputs(", event "); kdec(lines); kputs("\n");
     if (run(kept_cap, out, outn)) return 1;
-    nclicks_len = was; clicks[was] = 0;   /* a click that did not run is not replayed */
+    nev = was; events[was] = 0;   /* an event that did not run is not replayed */
     return 0;
 }
+int web_click(unsigned el, char **out, unsigned *outn) { return add_event(el, 0, 0, out, outn); }
+int web_type(unsigned el, const char *text, unsigned n, char **out, unsigned *outn) { return add_event(el, text, n, out, outn); }

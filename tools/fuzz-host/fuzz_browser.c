@@ -39,6 +39,7 @@ unsigned int ticks(void) { return 0; }
 int con_quiet;
 int web_load(const char *h, unsigned n) { (void)h; (void)n; return 0; }   /* 26.0.0: web.c; the engine has its own fuzz (dom-css-host-check.sh) */
 int web_click(unsigned el, char **out, unsigned *outn) { (void)el; (void)out; (void)outn; return 0; }   /* 26.4.0: webjs.c */
+int web_type(unsigned el, const char *t, unsigned tn, char **out, unsigned *outn) { (void)el; (void)t; (void)tn; (void)out; (void)outn; return 0; }   /* 26.7.0: webjs.c */
 int web_scripts(const char *url, const char *page, unsigned n, char **out, unsigned *outn) { (void)url; (void)page; (void)n; (void)out; (void)outn; return 0; }   /* 26.2.0: webjs.c runs qjs, not here */
 void uart_puts(const char *s) { (void)s; }   /* 6.86.0: browser_image_tick logs to the UART */
 int home_expand(const char *in, char *out, unsigned cap) { (void)in; (void)out; (void)cap; return 0; }

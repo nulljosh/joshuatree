@@ -43,8 +43,11 @@ static int br_top, br_edit, br_loading;
 /* 26.0.0: a page the engine holds (web.c) is drawn by it; br_top then counts BR_ROW-pixel steps down the page */
 int web_ready(void); int web_draw(unsigned *fb, unsigned pitch, int x, int y, int w, int h, int scroll, int zoom);
 const char *web_link_at(int px, int py, unsigned *n); int browser_resolve(const char *href, unsigned n, char *out, unsigned *num);
-int web_click_at(int px, int py); int web_prevented(void); int browser_script_click(unsigned el);   /* 26.4.0: web.c, browser.c */
-int web_go(char *out, unsigned cap);   /* 26.6.0: web.c */
+int browser_script_click(unsigned el);   /* 26.4.0: browser.c */
+int browser_script_type(unsigned el, const char *t, unsigned tn); int browser_field_named(const char *name, unsigned nth); int browser_submit_of(unsigned form);   /* 26.7.0 */
+#define BR_WFIELD 0xFFFFu   /* br_field for a drawn field the text view has no number for (one outside any form) */
+static struct web_field br_wf; static int br_wf_on;   /* 26.7.0: the drawn field the address bar is editing */
+#include "web.h"   /* 26.4.0 to 26.7.0: web.c's clicks, navigation and fields */
 static int br_web_h = -1;   /* the page's height in logical px at the last draw, -1 before one */
 static int br_textview;     /* 26.0.0: Alt+R, Reader: the page as plain text lines (the view before the engine), for any page */
 int br_frame = 1;   /* the window frame needs drawing: set on open, cleared once drawn, so a scroll or a keystroke repaints the well and not the frame */
@@ -437,7 +440,7 @@ static int br_go(void) {
 }
 static void br_run(const char *cmd) {   /* one browse_command line, with "loading..." up while it blocks */
     unsigned before = browser_loads();
-    br_msg[0] = 0; br_err[0] = 0; br_edit = 0; br_field = 0; br_loading = 1;
+    br_msg[0] = 0; br_err[0] = 0; br_edit = 0; br_field = 0; br_wf_on = 0; br_loading = 1;
     browser_paint(0);
     void (*old)(const char *) = cmd_out;
     cmd_out = br_sink; br_ln_n = 0;
@@ -465,6 +468,28 @@ static void br_run(const char *cmd) {   /* one browse_command line, with "loadin
    in front), and otherwise a search, on DuckDuckGo's page that needs no JavaScript. */
 #define BR_SEARCH "https://html.duckduckgo.com/html/?q="
 static void br_load(void) {   /* Enter in the address bar */
+    if (br_field && br_wf_on) {   /* 26.7.0: a drawn field: the form gets it, and the page's scripts or its drawing show it */
+        br_wf_on = 0;
+        if (br_field != BR_WFIELD) {
+            char cmd[BR_ADDR_MAX + 16] = "fill "; unsigned n = 5; char d[5]; unsigned z = 0, v = br_field;
+            do d[z++] = (char)('0' + v % 10); while (v /= 10); while (z) cmd[n++] = d[--z];
+            cmd[n++] = ' ';
+            for (unsigned i = 0; i < br_addr_n && n < sizeof cmd - 1; i++) cmd[n++] = br_addr[i];
+            cmd[n] = 0;
+            void (*old)(const char *) = cmd_out; cmd_out = br_sink; browse_command(cmd, n); cmd_out = old;
+        }
+        con_quiet = 1; uart_puts("browser: filled drawn field\n");
+        int scripted = br_wf.el >= 0 && !br_wf.secret && browser_script_type((unsigned)br_wf.el, br_addr, br_addr_n);
+        if (!scripted) {   /* drawn in place; a password as dots */
+            static char dots[BR_ADDR_MAX];
+            if (br_wf.secret) { for (unsigned i = 0; i < br_addr_n; i++) dots[i] = '*'; web_set_text(br_wf.node, dots, br_addr_n); }
+            else web_set_text(br_wf.node, br_addr, br_addr_n);
+        }
+        br_set(br_msg, "field set", sizeof br_msg);
+        br_field = 0; br_edit = 0; br_addr_n = 0; br_addr[0] = 0; br_wk_w = -1; br_wrap(); browser_paint(0);
+        if (scripted) br_go();
+        return;
+    }
     if (br_field) {   /* 6.15.0: the bar was a form field: fill N TEXT, the page stays */
         char cmd[BR_ADDR_MAX + 16] = "fill "; unsigned n = 5; char d[5]; unsigned z = 0, v = br_field;
         do d[z++] = (char)('0' + v % 10); while (v /= 10); while (z) cmd[n++] = d[--z];
@@ -518,7 +543,7 @@ static void br_follow(unsigned n) {   /* link n, as a click on it would */
         return;
     }
     if (l && l[0] == 'f' && l[1] == 'i' && l[5] == ':') {   /* a form field: the address bar becomes its editor */
-        br_field = n; br_edit = 1; br_addr_n = 0; br_addr[0] = 0;
+        br_field = n; br_wf_on = 0; br_edit = 1; br_addr_n = 0; br_addr[0] = 0;
         br_set(br_msg, "type, then press Enter", sizeof br_msg);
         con_quiet = 1; uart_puts("browser: editing field "); uart_dec(n); uart_putc('\n');
         browser_paint(0);
@@ -702,13 +727,29 @@ void browser_click(int lx, int ly) {
     }
     int y = win_ly + br_page_y() + 4;
     if (web_ready() && !br_textview && lx >= br_x() && lx < br_x() + br_w() && ly >= y - 4) {   /* 26.0.0: the engine knows what is under the click */
-        unsigned hn, num; const char *href = web_link_at(lx - br_x(), ly - (y - 4) + br_top * BR_ROW, &hn);
+        int px = lx - br_x(), py = ly - (y - 4) + br_top * BR_ROW;
+        int fk = web_field_at(px, py, &br_wf);   /* 26.7.0: a drawn field: the address bar edits it */
+        if (fk == 1) {
+            int n = br_wf.name[0] ? browser_field_named(br_wf.name, br_wf.nth) : 0;
+            br_field = n ? (unsigned)n : BR_WFIELD; br_wf_on = 1; br_edit = 1; br_addr_n = 0; br_addr[0] = 0;
+            br_set(br_msg, "type, then press Enter", sizeof br_msg);
+            con_quiet = 1; uart_puts("browser: editing drawn field "); uart_dec(n); uart_putc('\n');
+            browser_paint(0);
+            return;
+        }
+        unsigned hn, num; const char *href = web_link_at(px, py, &hn);
         static char u[1032];   /* "browse " and a URL_MAX address */
         int ok = href && browser_resolve(href, hn, u + 7, &num);   /* the link under it, before a script can move it */
         int el = web_click_at(lx - br_x(), ly - (y - 4) + br_top * BR_ROW);
         if (el >= 0 && browser_script_click((unsigned)el)) {   /* 26.4.0: the page's scripts had it */
             browser_paint(0);   /* what they left, drawn now, so the next click finds it laid out */
             if (br_go() || web_prevented()) return;   /* 26.6.0: they sent the page on; or they kept it from following a link */
+        }
+        if (fk == 2 && br_wf.form >= 0) {   /* 26.7.0: a drawn submit button sends its form, as the text view's does */
+            int n = browser_submit_of((unsigned)br_wf.form);
+            con_quiet = 1; uart_puts("browser: drawn submit of form "); uart_dec((unsigned)br_wf.form); uart_putc('\n');
+            if (n) br_follow((unsigned)n);
+            return;
         }
         if (!ok) return;
         if (num) { br_follow(num); return; }   /* as the text view's link N: a form field, a checkbox or a page */

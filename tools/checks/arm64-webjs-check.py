@@ -12,7 +12,10 @@ came. Last, the card holds no JT/PAGE.HTM, PAGEJS.HTM or S01.JS: what was browse
 26.4.0: clicks.html is clicked six times where jtlayout --js --clicks puts each target; each click runs the page again
 with every click so far (webjs.c web_click), the menu link's onclick returns false so it is not followed, and the well
 then matches the host's page after the same clicks. 26.6.0: nav/go.html's Next button sets location.href and Blackcomb
-follows it; nav/redirect.html calls location.replace as it loads and Blackcomb goes on to /landed.html.
+follows it; nav/redirect.html calls location.replace as it loads and Blackcomb goes on to /landed.html. 26.7.0:
+type.html's fields are clicked where the host draws them and typed into (the address bar edits a drawn field); each
+entry reaches the page's input and change listeners, the typed text is never logged, and the well then matches the host
+after the same typing (type.events).
 26.3.0: external.html's <script src> files are fetched by the kernel (browser.c's fetch) to S01.JS on, in the order
 dom.c meets them, a 404 is skipped, and a "<script src" inside a script's string is not counted. Discriminating: make webjs.c's web_scripts return 0 and every page draws its unscripted self, so tabs shows three
 panels and the wells differ. Skips (exit 0) when clang's aarch64 target, ld.lld, qemu-system-aarch64, mtools, cc or PIL
@@ -119,9 +122,9 @@ try:
             if "return" in reply: return reply["return"]
     def key(*names, hold=50):
         command("send-key", {"keys": [{"type": "qcode", "data": k} for k in names], "hold-time": hold}); time.sleep(hold / 1000 + 0.1)
-    QCODE = {":": ("shift", "semicolon"), "/": ("slash",), ".": ("dot",), "-": ("minus",)}
+    QCODE = {":": ("shift", "semicolon"), "/": ("slash",), ".": ("dot",), "-": ("minus",), " ": ("spc",), "@": ("shift", "2"), "?": ("shift", "slash"), "=": ("equal",)}
     def type_text(text):
-        for ch in text: key(*QCODE.get(ch, (ch,)))
+        for ch in text: key(*QCODE.get(ch, ("shift", ch.lower()) if ch.isupper() else (ch,)))
     def shot(name):
         path = tmp / (name + ".ppm"); command("screendump", {"filename": str(path)})
         return Image.open(path).convert("RGB")
@@ -184,7 +187,7 @@ try:
             click(w[0] + cx, w[1] + cy)
         if not wait_for("web: scripts ran in ", 30, count=ran + 1): break
         done.append((sel, tag, o)); time.sleep(1.0)
-    check("clicks: all six clicks went to the page's scripts, replayed in order", len(done) == 6 and "web: clicks " in uart(), [l for l in uart().splitlines() if l.startswith("web: clicks")][-3:])
+    check("clicks: all six clicks went to the page's scripts, replayed in order", len(done) == 6 and ", event 6\n" in uart(), [l for l in uart().splitlines() if l.startswith("web: click on")][-3:])
     check("clicks: the menu link's onclick returned false, so it was not followed", "/elsewhere.html" not in seen, seen[-5:])
     if w and len(done) == 6:
         pi = shot("clicks").convert("L").crop((w[0], w[1], w[0] + w[2], w[1] + w[3]))
@@ -192,6 +195,29 @@ try:
         hc = Image.new("L", (w[2], w[3]), 255); hc.paste(host.crop((0, 0, w[2], min(w[3], host.size[1]))), (0, 0))
         score = blocks(pi, hc); pi.save(tmp / "clicks-pi.png"); hc.save(tmp / "clicks-host.png")
         check("clicks: after them the Pi's well matches the host's page after the same clicks (%.1f%%): counter 3, menu open, box ticked, Pears picked" % (100 * score), score >= GATE, score)
+    # 26.7.0: typing into drawn fields that scripts watch. type.html's four entries, as tools/web/js/type.events types
+    # them in Chrome: click the field where the host draws it, type, Enter; the page's input and change listeners run
+    TYPED = [("#name", "Ava Chen", 0), ("#email", "ava@", 1), ("#email", "ava@example.org", 1), ("#q", "ce", 2)]
+    key("ctrl", "l"); url = "http://10.0.2.2:%d/type.html" % port
+    ran = uart().count("web: scripts ran in "); type_text(url); key("ret")
+    wait_for("web: scripts ran in ", 60, count=ran + 1); time.sleep(1.0)
+    w = well(); done = []
+    for sel, text, o in TYPED:
+        if not w: break
+        cx, cy = host_box("type.html", w[2], url, ["%s\t%s" % (a, b) for a, b, _ in done], "input", o)
+        ed0 = uart().count("browser: editing drawn field"); click(w[0] + cx, w[1] + cy)
+        if not wait_for("browser: editing drawn field", 10, count=ed0 + 1): break
+        ran = uart().count("web: scripts ran in "); type_text(text); key("ret")
+        if not wait_for("web: scripts ran in ", 30, count=ran + 1): break
+        done.append((sel, text, o)); time.sleep(1.0)
+    check("typing: four entries into drawn fields reached the page's scripts", len(done) == 4 and "web: typed into element " in uart() and "Ava Chen" not in uart(),
+          [l for l in uart().splitlines() if "drawn field" in l or "typed into" in l][-4:])
+    if w and len(done) == 4:
+        pi = shot("type").convert("L").crop((w[0], w[1], w[0] + w[2], w[1] + w[3]))
+        host = host_render("type.html", w[2], url, ["%s\t%s" % (a, b) for a, b, _ in TYPED])
+        hc = Image.new("L", (w[2], w[3]), 255); hc.paste(host.crop((0, 0, w[2], min(w[3], host.size[1]))), (0, 0))
+        score = blocks(pi, hc); pi.save(tmp / "type-pi.png"); hc.save(tmp / "type-host.png")
+        check("typing: the well matches the host's page after the same typing (%.1f%%): the greeting, the address checked, two trees found" % (100 * score), score >= GATE, score)
     # 26.6.0: scripts that send the page on. A click whose onclick sets location.href is followed; a page that calls
     # location.replace as it loads goes on by itself
     key("ctrl", "l"); url = "http://10.0.2.2:%d/nav/go.html" % port

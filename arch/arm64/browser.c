@@ -25,6 +25,7 @@ void *kmalloc(unsigned int n);
 int web_load(const char *h, unsigned n);   /* web.c */
 int web_scripts(const char *url, const char *page, unsigned n, char **out, unsigned *outn);   /* webjs.c, 26.2.0 */
 int web_click(unsigned el, char **out, unsigned *outn);   /* webjs.c, 26.4.0 */
+int web_type(unsigned el, const char *t, unsigned tn, char **out, unsigned *outn);   /* webjs.c, 26.7.0 */
 #define URL_MAX 1024   /* 13.9.3: was 256; a GitHub release download redirects to a signed address about 900 long, cut short it failed (update said 618) */
 #define LINK_MAX 32
 #define RAW_MAX (6u << 20)  /* the reply as it came, headers and all. 15.2.2: 6 MiB, so a kernel8.img over 4 MB still updates (update_tick holds 6) */
@@ -1625,6 +1626,28 @@ const char *browser_tab_label(unsigned t) {   /* 6.39.0: tab t (0-based) for Bla
    fetched (a remote image in a mail tells its sender it was opened). */
 /* 26.4.0: a click on element el of a page whose scripts listen for clicks: the page runs again with it (webjs.c) and the
    window draws what it leaves, at the same place. 1 when it did. */
+/* 26.7.0: text typed into a field the page's scripts numbered, sent to them as browser_script_click sends a click */
+int browser_script_type(unsigned el, const char *t, unsigned tn) {
+    unsigned long mark = heap_mark();
+    char *out; unsigned n;
+    int ok = web_type(el, t, tn, &out, &n) && web_load(out, n);
+    heap_release(mark);
+    return ok;
+}
+/* 26.7.0: the link number of the nth field called name (as the text view numbers it: field:K), or of form F's submit
+   button (submit:F); 0 when the text view has none, as for a field outside any form. */
+int browser_field_named(const char *name, unsigned nth) {
+    for (unsigned i = 0; i < nlinks; i++) if (starts(links[i], "field:")) {
+        const char *a = fields[links[i][6] - '0'].name; unsigned j = 0;
+        while (a[j] && name[j] && a[j] == name[j]) j++;
+        if (!a[j] && !name[j] && !nth--) return (int)i + 1;
+    }
+    return 0;
+}
+int browser_submit_of(unsigned form) {
+    for (unsigned i = 0; i < nlinks; i++) if (starts(links[i], "submit:") && (unsigned)(links[i][7] - '0') == form) return (int)i + 1;
+    return 0;
+}
 int browser_script_click(unsigned el) {
     unsigned long mark = heap_mark();
     char *out; unsigned n;
