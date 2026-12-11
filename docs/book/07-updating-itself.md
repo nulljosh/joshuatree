@@ -39,6 +39,8 @@ Everything before this point only reads. Everything after it writes to the card.
 
 The new kernel is placed next to the old one, and the Pi restarts into it once, using the firmware's **try-boot**: a one-time test start. Only if the new kernel comes up healthy does it become the one the Pi always starts. If anything goes wrong, the next restart is the old kernel again. A bad update can't leave you with a dead computer.
 
+Version 24.1 starts to move that safety net into Joshua Tree's own hands, with a small **bootloader** called jtboot that runs before the kernel. It checks the kernel's signature every time the computer starts, not only when an update arrives, so a kernel with even one byte changed on the card is never run. If the kernel fails the check, jtboot starts the last good one. A new kernel gets one try; if it never finishes starting, jtboot puts the old one back on the next start. Version 24.2 builds jtboot for the Pi too, and it starts the real Pi kernel in QEMU's model of the board. Until it has been tried on a real card, the Pi still relies on the firmware's try-boot.
+
 ## When the image got too big
 
 In version 13.27, new painted icons and a new wallpaper pushed `kernel8.img` past the 4 MB a Pi could then download in one go (`RAW_MAX` in Chapter 6 was 4, not 6). Two releases went out with no Pi kernel at all. The fix stored the two biggest pictures squeezed. Now a check builds the image for every proposed change and fails if it grows past the limit again. A mistake became a rule. Version 15.2.2 raised the limit to 6 MB, and the check moved with it.
