@@ -22,6 +22,7 @@ unsigned long heap_mark(void);
 void heap_release(unsigned long m);
 void *kmalloc(unsigned int n);
 
+int web_load(const char *h, unsigned n);   /* web.c */
 #define URL_MAX 1024   /* 13.9.3: was 256; a GitHub release download redirects to a signed address about 900 long, cut short it failed (update said 618) */
 #define LINK_MAX 32
 #define RAW_MAX (6u << 20)  /* the reply as it came, headers and all. 15.2.2: 6 MiB, so a kernel8.img over 4 MB still updates (update_tick holds 6) */
@@ -1265,6 +1266,7 @@ static void show(const char *url, int push) {
     want_file = 0;
     if (body) {
         to_text(body, blen);
+        web_load(body, blen);   /* 26.0.0: the window draws it with the engine */
         for (unsigned k = 0; k < IMG_MAX; k++) img_w[k] = img_h[k] = 0;   /* 6.86.0: none drawn until browser_image_tick has it */
         img_next = starts(cur, "mail:") ? nimg : 0; img_t0 = ticks();   /* a mail message's remote images (trackers) are never fetched */
         if (push) {   /* a new page: it follows the one on screen, anything after that is forgotten */
@@ -1592,6 +1594,23 @@ int browse_command(const char *q, unsigned n) {
 const char *browser_text(unsigned *len) { *len = tlen; return text; }   /* the page as lines of text, '\n' between them, "[N]" after a link */
 const char *browser_title(void) { return title; }                     /* its <title>, up to 60 characters, "" when it has none */
 const char *browser_url(void) { return cur; }                          /* the page on screen, "" before the first */
+/* 26.0.0, for web.c: the page's image k for an <img src> (the same address to_text kept), or -1; and how many have loaded */
+int browser_image_of(const char *src, unsigned n) {
+    char u[URL_MAX]; resolve(src, n, u);
+    if (!u[0]) return -1;
+    for (unsigned k = 0; k < nimg; k++) { unsigned i = 0; while (u[i] && img_url[k][i] == u[i]) i++; if (!u[i] && !img_url[k][i]) return (int)k; }
+    return -1;
+}
+unsigned browser_images_loaded(void) { unsigned c = 0; for (unsigned k = 0; k < nimg; k++) if (img_w[k]) c++; return c; }
+/* 26.0.0: a link the engine drew, for the window: its href against the page's address into out (URL_MAX), and its
+   number among the page's links (the one `open N` takes) in *num, 0 when the text view did not number it. 0 for no URL. */
+int browser_resolve(const char *href, unsigned n, char *out, unsigned *num) {
+    resolve(href, n, out);
+    *num = 0;
+    if (!out[0]) return 0;
+    for (unsigned k = 0; k < nlinks; k++) if (slen(links[k]) == slen(out) && starts(links[k], out)) { *num = k + 1; break; }
+    return 1;
+}
 const unsigned *browser_image(unsigned k, unsigned *w, unsigned *h) { if (k >= nimg || !img_w[k]) return 0; *w = img_w[k]; *h = img_h[k]; return img_px[k]; }   /* 6.14.0 */
 unsigned browser_tabs(unsigned *front) { *front = tab_cur + 1; return ntabs; }   /* 6.16.0: how many tabs, and which is in front */
 const char *browser_tab_label(unsigned t) {   /* 6.39.0: tab t (0-based) for Blackcomb's tab strip */
@@ -1603,6 +1622,7 @@ const char *browser_tab_label(unsigned t) {   /* 6.39.0: tab t (0-based) for Bla
 void browser_render(const char *html, unsigned n, const char *name) {
     scopy(cur, name, slen(name), URL_MAX);
     to_text(html, n);
+    web_load(html, n);
     for (unsigned k = 0; k < IMG_MAX; k++) img_w[k] = img_h[k] = 0;
     img_next = nimg;   /* 6.86.0: a message's remote images are never fetched, so browser_image_tick has none to do */
     loads++;

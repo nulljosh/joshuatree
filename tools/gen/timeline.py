@@ -29,10 +29,11 @@ SHIPPED = [   # (date, version, what it brought): docs/ROADMAP.md's Shipped list
     ('Dec 10', '23.0', 'ports: Lua runs its own tests'),
     ('Dec 10', '24.0', 'locked memory: pledge, unveil, ASLR'),
     ('Dec 11', '25.0', 'verified boot: jtboot, one try, rollback'),
+    ('Dec 11', '26.0', 'a real browser, part one: drawn like Chrome'),
 ]
 NEXT = [
-    ('26', 'a real browser, part one'),
     ('27', 'a real browser, part two'),
+    ('28', 'sound in and out'),
 ]
 
 W = 420

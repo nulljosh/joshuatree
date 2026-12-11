@@ -3,6 +3,7 @@
    crossing the boundary is an integer (sizes in tenths of a pixel). Each glyph is rasterized into the heap, drawn, then
    the heap is rolled back: the bump heap never frees, and a log of a few hundred characters would eat it. */
 #include "../../drivers/ttf.h"
+#include "../../drivers/webtext.h"   /* 26.0.0: text_raster, the engine's glyphs from the cache */
 #include "../../lib/text_ink.h"   /* the coverage curve i386 and libjt use, so the Pi's text is as dense and sharp as theirs */
 unsigned long heap_mark(void);
 void heap_release(unsigned long mark);
@@ -41,7 +42,11 @@ struct gcache { const ttf_font_t *f; unsigned cp; int px10, w, h, xoff, yoff, ad
 static struct gcache *gc;   /* from the heap with the pool, not bss: the x86-64 image shares this file and must end under 4 MiB */
 static unsigned char *gc_pool;
 static unsigned gc_next, gc_n;
-static const struct gcache *glyph_get(ttf_font_t *f, unsigned cp, int px10) {
+static const struct gcache *glyph_key(ttf_font_t *f, unsigned cp, int px10, float size, int shift64);
+static const struct gcache *glyph_get(ttf_font_t *f, unsigned cp, int px10) { return glyph_key(f, cp, px10, (float)px10 / 10.0f, 0); }
+/* 26.0.0: px10 is the cache's key. Text at a size in 1/64 px and a quarter-pixel shift (web.c's pages) keys on a negative
+   number, so it never meets a px10 one. */
+static const struct gcache *glyph_key(ttf_font_t *f, unsigned cp, int px10, float size, int shift64) {
     if (!gc || !gc_pool) return 0;   /* the heap had no room at boot: every glyph is rasterized, as before 21 */
     unsigned hsh = ((unsigned)(unsigned long)f * 2654435761u) ^ (cp * 40503u) ^ ((unsigned)px10 * 9973u), i = hsh & (GC_SLOTS - 1), vic = GC_SLOTS;
     for (unsigned k = 0; k < 8; k++, i = (i + 1) & (GC_SLOTS - 1)) {
@@ -50,7 +55,7 @@ static const struct gcache *glyph_get(ttf_font_t *f, unsigned cp, int px10) {
     }
     unsigned long m = heap_mark();
     ttf_glyph_t g;
-    if (ttf_glyph(f, cp, (float)px10 / 10.0f, &g) != 0) { heap_release(m); return 0; }
+    if (ttf_glyph_at(f, cp, size, shift64, &g) != 0) { heap_release(m); return 0; }
     unsigned n = (unsigned)(g.width * g.height);
     if (n > GC_POOL / 8) { heap_release(m); return 0; }   /* a huge glyph is drawn the old way, not kept */
     if (gc_n >= GC_SLOTS * 3 / 4 || gc_next + n > GC_POOL) {   /* full: start again */
@@ -74,7 +79,9 @@ int text_init(void) {
     face[1] = ttf_load_face(TTF_FACE_SANS_BOLD);
     face[2] = ttf_load_face(TTF_FACE_SANS);
     for (int i = 0; i < WORLD_N; i++) world[i] = ttf_load(world_faces[i]);
-    { extern void lang_selftest(void) __attribute__((weak)); if (lang_selftest) lang_selftest(); }   /* lang.c, where it is linked */
+    { extern void lang_selftest(void) __attribute__((weak)); if (lang_selftest) lang_selftest(); }
+    { extern int webtext_init(void) __attribute__((weak)); if (webtext_init) webtext_init(); }
+    { extern void web_init(void) __attribute__((weak)); if (web_init) web_init(); }   /* 26.0.0: the engine's 3.3 MiB, from the heap at boot */   /* 26.0.0: the engine's six faces, at boot like these: loaded under a page's heap mark they were freed with it */   /* lang.c, where it is linked */
     int ok = (face[0] != 0) + (face[1] != 0) + (face[2] != 0);   /* 4.27.0: the i386 boot's "fonts N of N ok" line, for the Pi's three faces */
     char line[] = "fonts 0 of 3 ok\n"; line[6] = (char)('0' + ok);
     uart_puts(line);
@@ -138,6 +145,15 @@ int text_draw(int which, const char *s, int x, int baseline, int px10, unsigned 
     return x;
 }
 
+/* 26.0.0: webtext.c's rasterizer on the Pi: the glyph from the cache, its shift rounded to a quarter pixel */
+int text_raster(void *u, ttf_font_t *f, unsigned cp, int size64, int shift64, struct webtext_glyph *g) {
+    (void)u;
+    int q = (shift64 + 8) >> 4;   /* 0..4 quarters */
+    const struct gcache *e = glyph_key(f, cp, -1 - (size64 * 5 + q), (float)size64 / 64.0f, q * 16);
+    if (!e || !e->w || !e->h) return 0;
+    g->cov = gc_pool + e->off; g->w = e->w; g->h = e->h; g->xoff = e->xoff; g->yoff = e->yoff;
+    return 1;
+}
 int text_chars(const char *s) { int n = 0; while (*s) { utf8_next(&s); n++; } return n; }   /* 9.2.0: characters, not bytes */
 int text_covers(const char *s) {   /* 9.2.0: every character of s has a glyph in Tree Sans or a world face */
     while (*s) { unsigned cp = utf8_next(&s); if (cp >= 0x100 && !ttf_has(face_for(2, cp), cp)) return 0; }

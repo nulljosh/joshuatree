@@ -25,7 +25,7 @@ tmp = Path(scratch_dir("browser-ref"))
 exe = tmp / "jtlayout"
 r = subprocess.run(["cc", "-O2", "-DTTF_HOST_BUILD", "-I" + str(root / "tools/ttf-host"), "-I" + str(root / "tools/png-host"), "-I" + str(root / "drivers"), "-o", str(exe),
                     str(root / "tools/web/jtlayout.c"), str(root / "drivers/dom.c"), str(root / "drivers/css.c"), str(root / "drivers/layout.c"),
-                    str(root / "drivers/paint.c"), str(root / "drivers/ttf.c"), str(root / "drivers/png.c"), str(root / "drivers/inflate.c"), "-lm"], capture_output=True, text=True)
+                    str(root / "drivers/paint.c"), str(root / "drivers/webtext.c"), str(root / "drivers/ttf.c"), str(root / "drivers/png.c"), str(root / "drivers/inflate.c"), "-lm"], capture_output=True, text=True)
 if r.returncode: print(r.stderr[-2000:]); print("FAIL: jtlayout did not build"); sys.exit(1)
 
 SHOT_TOL, SHOT_GATE = 24, 0.97

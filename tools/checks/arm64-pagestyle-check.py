@@ -2,7 +2,7 @@
 """Page styles in Blackcomb (6.13.0): headings and bold come through as drawn type, not flat text.
 
 A stub server on the host serves one page: an h1, an h3, a paragraph with a <b> run, and (6.34.0) a <style> whose
-.lead (font-weight 700) and span.hl (bold) rules make a paragraph and a span bold. Spotlight opens Blackcomb and
+.lead (font-weight 700) and span.hl (bold) rules make a paragraph and a span bold. Spotlight opens Blackcomb, Alt+R turns on Reader (the text view; 26.0.0 draws pages with the engine) and
 the address bar loads it. Then:
   - the UART says the window drew "heading big Big title here", "heading small Small title here" and
     "bold bold words", and never "bold plain words" (the run ends where </b> does); "bold Lead line here" and
@@ -93,6 +93,9 @@ try:
     check("DHCP leased an address", wait_for("net dhcp 10.0.2.15 gw 10.0.2.2", 30), uart()[-300:])
     key("f1"); type_text("blackcomb"); key("ret")
     check("Spotlight opens Blackcomb", wait_for("browser open", 10), uart()[-400:])
+    # 26.0.0: the engine draws pages (arm64-web-check.py); this check holds the text view, Reader, which Alt+R turns on
+    key("alt", "r")
+    check("Alt+R turns Reader on", wait_for("browser: reader on", 10), uart()[-300:])
     n = len(uart())
     type_text("http://10.0.2.2:%d/styled" % port); key("ret")
     check("the page loaded", wait_for("browser: page ", 20, n), uart()[n:][-400:])

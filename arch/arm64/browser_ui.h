@@ -40,6 +40,11 @@ static int br_face(unsigned kind, int bold) { return kind == 1 || kind == 2 || b
 static int br_px(unsigned kind, int s) { return (kind == 1 ? 200 : 120) * s; }
 static unsigned br_n, br_lines;                              /* wrapped lines, and the page's own lines (the `page N lines` log) */
 static int br_top, br_edit, br_loading;
+/* 26.0.0: a page the engine holds (web.c) is drawn by it; br_top then counts BR_ROW-pixel steps down the page */
+int web_ready(void); int web_draw(unsigned *fb, unsigned pitch, int x, int y, int w, int h, int scroll, int zoom);
+const char *web_link_at(int px, int py, unsigned *n); int browser_resolve(const char *href, unsigned n, char *out, unsigned *num);
+static int br_web_h = -1;   /* the page's height in logical px at the last draw, -1 before one */
+static int br_textview;     /* 26.0.0: Alt+R, Reader: the page as plain text lines (the view before the engine), for any page */
 int br_frame = 1;   /* the window frame needs drawing: set on open, cleared once drawn, so a scroll or a keystroke repaints the well and not the frame */
 static unsigned char *br_mascot;   /* the mascot's decoded RGBA, or 0 when it would not decode */
 static int br_mascot_tried;
@@ -216,7 +221,7 @@ static unsigned br_mark(const char *l, unsigned n, unsigned from, unsigned *end)
     return 0;
 }
 static void br_scroll(int top) {   /* clamped: the last page of lines is the furthest down */
-    int max = (int)br_n - br_rows(); if (max < 0) max = 0;
+    int max = web_ready() && !br_textview && br_web_h >= 0 ? (br_web_h - br_h() + BR_ROW - 1) / BR_ROW : (int)br_n - br_rows(); if (max < 0) max = 0;
     br_top = top < 0 ? 0 : top > max ? max : top;
 }
 static void br_mascot_draw(int cx, int top) {   /* the mascot, 96 logical px square, centred on cx, top edge at top; 2x2 samples a pixel onto what is there */
@@ -287,7 +292,13 @@ void browser_paint(int report) {
     unsigned len; const char *t = browser_text(&len);
     int rows = br_rows();
     int hq_show = br_edit && !br_field && hq_n;   /* 6.38.0: the matches cover the page while you type */
-    for (int r = 0; !hq_show && r < rows && br_top + r < (int)br_n; r++) {
+    int web = !hq_show && len && web_ready() && !br_textview;
+    if (web) {   /* 26.0.0: the engine paints the whole well */
+        int ph = web_draw(fb, fb_pitch, x * s, y * s, w * s, h * s, br_top * BR_ROW * s, s);
+        if (ph < 0) web = 0; else br_web_h = ph / s;
+        if (web && report) { con_quiet = 1; uart_puts("browser: web page at "); uart_dec((unsigned)(x * s)); uart_putc(','); uart_dec((unsigned)(y * s)); uart_putc(' '); uart_dec((unsigned)(w * s)); uart_putc('x'); uart_dec((unsigned)(h * s)); uart_putc('\n'); }
+    }
+    for (int r = 0; !hq_show && !web && r < rows && br_top + r < (int)br_n; r++) {
         unsigned vi = (unsigned)(br_top + r), n = br_len[vi], e;
         char buf[128]; for (unsigned k = 0; k < n; k++) buf[k] = t[br_off[vi] + k]; buf[n] = 0;
         unsigned num = br_mark(buf, n, 0, &e);
@@ -417,7 +428,7 @@ static void br_run(const char *cmd) {   /* one browse_command line, with "loadin
     browse_command(cmd, br_slen(cmd));
     cmd_out = old; br_loading = 0;
     if (browser_loads() != before) {
-        br_top = 0; br_sel = 0; br_wrap();
+        br_top = 0; br_sel = 0; br_web_h = -1; br_wrap();
         if (browser_url()[0] && br_lines) hs_add(browser_url(), browser_title());   /* 6.7.0: Recent; 6.8.0: not a page with no words */
         if (!br_lines && browser_url()[0]) { con_quiet = 1; uart_puts("browser: needs javascript\n"); }
         con_quiet = 1; uart_puts("browser: page "); uart_dec(br_lines); uart_puts(br_lines == 1 ? " line\n" : " lines\n");
@@ -587,6 +598,11 @@ void browser_close(void) {
 }
 int browser_key(unsigned code) {   /* a key down with the Browser in front and Spotlight closed; always the Browser's */
     if (alt_held && (code == 105 || code == 106)) { br_nav(code == 106); return 1; }          /* Alt+Left, Alt+Right */
+    if (alt_held && code == 19) {   /* 26.0.0: Alt+R, Reader: the text view on and off */
+        br_textview = !br_textview; br_top = 0;
+        con_quiet = 1; uart_puts(br_textview ? "browser: reader on\n" : "browser: reader off\n");
+        browser_paint(1); return 1;
+    }
     if (code == 63 || (ctrl_held && code == 19)) { br_nav(2); return 1; }                      /* F5, Ctrl+R */
     if (ctrl_held && code == 32) { br_star(); return 1; }                                      /* Ctrl+D, the star */
     if (ctrl_held && code == 38) { br_field = 0; br_edit = 1; br_addr_n = 0; br_addr[0] = 0; browser_paint(0); return 1; }   /* Ctrl+L */
@@ -668,6 +684,16 @@ void browser_click(int lx, int ly) {
         }
     }
     int y = win_ly + br_page_y() + 4;
+    if (web_ready() && !br_textview && lx >= br_x() && lx < br_x() + br_w() && ly >= y - 4) {   /* 26.0.0: the engine knows what is under the click */
+        unsigned hn, num; const char *href = web_link_at(lx - br_x(), ly - (y - 4) + br_top * BR_ROW, &hn);
+        static char u[1032];   /* "browse " and a URL_MAX address */
+        if (!href || !browser_resolve(href, hn, u + 7, &num)) return;
+        if (num) { br_follow(num); return; }   /* as the text view's link N: a form field, a checkbox or a page */
+        for (unsigned i = 0; i < 7; i++) u[i] = "browse "[i];
+        con_quiet = 1; uart_puts("browser: follows "); uart_puts(u + 7); uart_putc('\n');
+        br_run(u);
+        return;
+    }
     if (lx < br_x() || lx >= br_x() + br_w() || ly < y) return;
     unsigned vi = (unsigned)br_top + (unsigned)((ly - y) / BR_ROW);
     if (vi >= br_n || (ly - y) / BR_ROW >= br_rows()) return;
