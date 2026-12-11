@@ -129,9 +129,14 @@ void update_install(void) {   /* `update install`, or Update and Restart */
     fail("update: the firmware did not take the tryboot flag; nothing changed\n", "The firmware refused the update restart");
 }
 
+/* 24.1.0: jtboot (boot0.c) gives a new JT/OS.IMG one try and leaves JT/OS.TRY on the card while it runs. This kernel
+   clears it once it has run UPDATE_SETTLE seconds, the same bar a KERNEL8.NEW meets; a kernel that crashes or hangs
+   before then leaves it, and jtboot rolls back to OS.OLD on the next start. */
+static int jt_try = -1;
 void update_boot(void) {   /* after sd_mount: is an update staged, and is this it? */
     char v[16];
     if (!sd_ready() || !sd_enter_jt(0)) return;
+    if (fat_read_file("OS.TRY", v, sizeof v) >= 0) { jt_try = (int)ticks() + UPDATE_SETTLE * 100; uart_puts("jtboot: this kernel is on its one try; kept after it runs a while\n"); }
     int n = fat_read_file("UPDATE.VER", v, sizeof v - 1);
     fat_cwd_set(0);
     if (n <= 0) return;
@@ -143,6 +148,14 @@ void update_boot(void) {   /* after sd_mount: is an update staged, and is this i
 }
 
 void update_tick(void) {   /* the poll loop: commit once the new kernel has run UPDATE_SETTLE seconds */
+    if (jt_try >= 0 && (int)(ticks() - (unsigned)jt_try) >= 0) {
+        jt_try = -1;
+        fat_cwd_set(0);
+        int gone = sd_enter_jt(0) && fat_delete("OS.TRY");
+        fat_cwd_set(0);
+        if (gone) uart_puts("jtboot: this kernel has run its settling time; kept, OS.TRY cleared\n");
+        else uart_puts("jtboot: the card did not take OS.TRY away\n");
+    }
     if (settle < 0 || (int)(ticks() - (unsigned)settle) < 0) return;
     settle = -1;
     unsigned long mark = heap_mark();

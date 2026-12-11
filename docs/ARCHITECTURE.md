@@ -184,7 +184,8 @@ Each layer only leans on the ones above it on this page, so it reads top to bott
 | `arch/arm64/fptest.c` | Test support for the ARM64 floating point check, linked into the `fpsave`, `fpnosave` and (since M3e) `musictest` builds only, never the real kernel. |
 | `tools/wifi-fw.sh` | Fetches the three CYW43455 firmware files (`brcmfmac43455-sdio.bin`, `.txt`, `.clm_blob`) plus the licence `copyright` into. |
 | `tools/mkapp.sh` | The app SDK (6.52.0): one C file into `NAME.APP` for `JT/APPS/` on the card. |
-| `arch/arm64/update.c`, `tools/update-sign.sh` | Self-update with a fallback kernel (9.3.0). |
+| `arch/arm64/update.c`, `tools/update-sign.sh` | Self-update with a fallback kernel (9.3.0). 24.1.0: clears jtboot's `JT/OS.TRY` once the kernel has run its settling time (`update_tick`). |
+| `arch/arm64/boot0.c`, `arch/arm64/boot0.S`, `arch/arm64/boot0.ld`, `tools/checks/arm64-jtboot-check.py` | jtboot (24.1.0, toward 25's verified boot): a first stage built from the kernel's own block device, mount, FAT and signature code (`-mstrict-align`, the MMU stays off), linked at 0x4E000000 on QEMU virt. It reads `JT/OS.IMG` and `OS.SIG` to KBASE, checks them with `appsig_os_ok` and only then jumps; a failure starts `OS.OLD` and `OS.OSG` after the same check, or stops. `OS.NEW` gives a new kernel one try under `OS.TRY`; finding `OS.TRY` at the next start means it crashed or hung, and jtboot copies `OS.OLD` back. `kernel8-virt.img` is the virt kernel as a flat image for it. 24.2.0: `pi-jtboot.elf` and `pi-jtboot.img` (`PI_BUILD`): `emmc.c` for the card, the mailbox for its clock, the mini UART, linked at 0x1F000000 and loading the Pi kernel at 0x80000; cores 1 to 3 wait on the firmware's spin table (0xd8 + 8 * core) in `boot0.S`. |
 | `arch/arm64/release_key.h`, `tools/release-key.sh`, `tools/release-sign.sh` | CI-signed updates (13.27.6): the release job signs each `kernel8.img` with CI's own key, so a Pi updates with no step on the Mac. `appsig_os_ok` takes it for the kernel image only; `appsig_ok` (apps) never does. `release-key.sh` makes the key once on the Mac and sets the `JT_RELEASE_KEY` secret; `release-sign.sh` refuses a key the header does not hold. All zero means no CI key yet. |
 | `arch/arm64/store.c`, `tools/store-add.sh`, `store/` | The app store (6.55.0). |
 | `tools/plankapp.sh`, `user/pklibc/`, `store/slide.pk`, `store/code.pk` | Plank programs as apps (6.57.0). |
@@ -1636,6 +1637,10 @@ Condensed 2026-10-12. The line numbers and per-finding write-ups are in git hist
 
 What keeps going wrong when agents work this repo, and the rule that stops it.
 
+### Reading a program's code is a guess about the compiler
+
+24.0.0 gives each built-in app the promises its code names, by reading every constant moved into x8 before a system call. That holds for C built here, where every call number is a constant. plankc is Plank's own output and puts call numbers in a register, so the scan found none of its file calls and the kernel ended it on its first `readfile`, in CI only (Plank is not on every Mac). The same change printed a new line between two lines `arm64-m3c-check.py` expected back to back. Rules: an analysis of machine code names the compiler it trusts and leaves the rest alone (plankc keeps every promise); a new log line is searched for in the checks that match lines next to each other.
+
 ### A slow check can hide a stall
 
 `e1000-check.py` passed in 86 s while the same 72 GETs on the RTL8139 took 7. Nobody asked why until CI lost one GET in 72. A packet capture showed every GET done in milliseconds and then a second of silence. `net_init` runs before every fetch, and `e1000_init` reset the card each time. QEMU's e1000 then refuses frames for 1000 ms after the RCTL write. Once that was fixed and the GETs got fast, a race showed up: a ring-3 fetch checked that the one connection was free, the desktop's weather fetch took it, and the ring-3 fetch failed with -EIO (`drivers/http.c` `http_claim`, 22.1.0). Rules: a driver's init must be safe to call twice; a check bounds its own run time (`e1000-check.py` fails over 45 s); a test-then-set on shared state is one atomic step.
@@ -1756,7 +1761,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 - `JT_KEEP_TMP=1` keeps it for debugging.
 - `tools/checks/tmp-paths-check.py` fails any new fixed `/tmp/jt-*` path.
 
-### The suite (435 checks)
+### The suite (436 checks)
 
 | What it proves | File | Mode |
 |---|---|---|
@@ -2125,6 +2130,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 | Sockets (8.5.0): a card app connects to a TCP server on the host, writes a line and reads the server's capitalised answer through fd 100, a write after close is -EBADF, a dead port is -ECONNREFUSED and a bad name -EHOSTUNREACH (skips where the tools are missing) | `tools/checks/arm64-sock-check.py` | once |
 | The desktop comes first (8.6.0): a single-threaded card app that computes for seconds without yielding is cut off at least ten times, finishes with the right sum, and `sched` says no app held the core longer than 60 ms in a turn (skips where the tools are missing) | `tools/checks/arm64-sched-check.py` | once |
 | The desktop on this computer (20.0.3): `make -C arch/arm64 run-desktop` with no window and its own card boots the 1080p desktop with the network, reads the card, draws a 1920 x 1080 screen and never runs out of heap (skips where the tools are missing) | `tools/checks/arm64-run-desktop-check.py` | once |
+| jtboot (24.1.0, 24.2.0): a first stage starts only a signed kernel, on virt and on the Pi's raspi4b. A flipped byte is refused and OS.OLD starts, or nothing does; a new kernel that hangs rolls back to OS.OLD on the next start, and one that runs clears its try, in headless QEMU with throwaway keys | `tools/checks/arm64-jtboot-check.py` | once |
 | Self-update (9.3.0): with throwaway keys and a stub release signed as release.yml signs it (tools/release-sign.sh, CI's key, 13.27.6), update opens Software Update, a bad signature stages nothing, a good one stages KERNEL8.NEW, TRYBOOT.TXT and UPDATE.VER, the old kernel drops an update that never started and a kernel built as the new version commits it after 20 s (skips where the tools are missing) | `tools/checks/arm64-update-check.py` | once |
 | Languages (9.2.0): every word of twelve rows has a glyph and is read as characters, Settings' Language page draws all twelve names, Español is kept on the card across a reboot and the screen reader speaks Spanish, then Japanese (skips where the tools are missing) | `tools/checks/arm64-lang-check.py` | once |
 | Screen reader (9.1.0): Cmd+F5 turns it on, three quick arrows along the dock give three caption lines and only the resting one is spoken, and `reader off` in the Terminal stops it (skips where the tools are missing) | `tools/checks/arm64-reader-check.py` | once |

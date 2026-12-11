@@ -62,6 +62,11 @@ arch/arm64/kernel8.img
 arch/arm64/pi-kernel8.elf
 arch/arm64/kernel8.elf
 arch/arm64/keydbg-kernel8.elf
+# 24.1.0, 24.2.0: jtboot and the flat virt kernel it loads (boot0.c)
+arch/arm64/jtboot.elf
+arch/arm64/pi-jtboot.elf
+arch/arm64/pi-jtboot.img
+arch/arm64/kernel8-virt.img
 arch/arm64/uapp_*.bin
 arch/arm64/wifi_fw.S
 arch/arm64/bt_fw.S

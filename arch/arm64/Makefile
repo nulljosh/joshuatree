@@ -370,6 +370,28 @@ PICON = -DCONSOLE_MINI_UART
 pi-main.o: MAINFLAGS_PART = -DPI_BUILD $(PICON) $(if $(filter 1,$(JT_KEY_DEBUG)),-DKEY_DEBUG)
 pi-main.o: $(MAINSRC) $(MAINDEP)
 	$(MAINLINK)
+# 24.1.0, toward 25's verified boot: jtboot, a first stage that checks JT/OS.IMG's signature before it runs it and rolls
+# a new kernel back to JT/OS.OLD when it never finishes starting (boot0.c). QEMU virt for now. Built from the kernel's own
+# block device, mount, FAT and signature code, recompiled with -mstrict-align since it runs with the MMU off; kernel8-virt.img
+# is the virt kernel as a flat image for it to load at KBASE.
+B0CC = $(CC) -mstrict-align -I../../drivers -I../../kernel -I../../lib
+b0-%.o: %.c
+	$(B0CC) -c $< -o $@
+b0-libc.o: libc.c
+	$(B0CC) -c $< -o $@
+boot0s.o: boot0.S
+	$(CC) -c $< -o $@
+jtboot.elf: boot0s.o b0-boot0.o b0-virtio.o emmc.o fat.o b0-libc.o appsig.o $(BSSLOBJ) boot0.ld
+	ld.lld --defsym=B0BASE=0x4E000000 -T boot0.ld -o $@ boot0s.o b0-boot0.o b0-virtio.o emmc.o fat.o b0-libc.o appsig.o --start-lib $(BSSLOBJ) --end-lib
+# 24.2.0: the Pi's jtboot, linked at 0x1F000000; pi-jtboot.img is the flat image the firmware loads there (kernel_address).
+pi-b0-boot0.o: boot0.c
+	$(B0CC) -DPI_BUILD -c $< -o $@
+pi-jtboot.elf: boot0s.o pi-b0-boot0.o pi-emmc.o fat.o b0-libc.o appsig.o $(BSSLOBJ) boot0.ld
+	ld.lld --defsym=B0BASE=0x1F000000 -T boot0.ld -o $@ boot0s.o pi-b0-boot0.o pi-emmc.o fat.o b0-libc.o appsig.o --start-lib $(BSSLOBJ) --end-lib
+pi-jtboot.img: pi-jtboot.elf
+	ld.lld --defsym=B0BASE=0x1F000000 -T boot0.ld --oformat binary -o $@ boot0s.o pi-b0-boot0.o pi-emmc.o fat.o b0-libc.o appsig.o --start-lib $(BSSLOBJ) --end-lib
+kernel8-virt.img: kernel8.elf
+	ld.lld --defsym=KBASE=0x40000000 -T linker.ld --oformat binary -o $@ start.o vectors.o $(USEROBJ) main.o pci.o xhci.o wifi.o bt.o btc.o sbc.o bt_fw.o ttf.o text.o libc.o calc.o cmd.o $(SDOBJ) audio.o ask.o png.o jpeg.o inflate.o wall.o $(GUIOBJ) $(NETLD) $(LLMOBJ)
 kernel8.elf: start.o vectors.o $(USEROBJ) main.o pci.o xhci.o wifi.o bt.o btc.o sbc.o bt_fw.o ttf.o text.o libc.o calc.o cmd.o $(SDOBJ) audio.o ask.o png.o jpeg.o inflate.o wall.o $(GUIOBJ) $(NETOBJ) $(LLMOBJ) linker.ld
 	ld.lld --defsym=KBASE=0x40000000 -T linker.ld -o $@ start.o vectors.o $(USEROBJ) main.o pci.o xhci.o wifi.o bt.o btc.o sbc.o bt_fw.o ttf.o text.o libc.o calc.o cmd.o $(SDOBJ) audio.o ask.o png.o jpeg.o inflate.o wall.o $(GUIOBJ) $(NETLD) $(LLMOBJ)
 pi-kernel8.elf: pi-start.o vectors.o $(USEROBJ) pi-main.o pi-pci.o pi-xhci.o pi-wifi.o wifi_fw.o pi-bt.o btc.o sbc.o bt_fw.o ttf.o text.o libc.o calc.o cmd.o $(PISDOBJ) pi-audio.o pi-ask.o png.o jpeg.o inflate.o pi-wall.o $(GUIOBJ) $(filter-out rng.o,$(NETOBJ)) pi-rng.o $(LLMOBJ) linker.ld
