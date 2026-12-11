@@ -162,6 +162,7 @@ struct app {   /* 4.0: one of APP_SLOTS apps, each in its own arena; the old app
     unsigned long last, wbytes;
     int hi;                               /* 3.9.0: the window buffer is device size (scale 2, the app asked for it) */
     unsigned long brk;                    /* M3e: the heap top JT_SYS_BRK set, 0 while it has none */
+    unsigned pledge;                      /* 23.1.0: the JT_PLEDGE_* classes it may still call, all of them at load (pledge_need) */
     unsigned long close_at;               /* the red dot was clicked: past this count, an app that did not close itself is ended */
     int running, parked, kick;            /* inside resume_user now; it yielded rather than ended; run it on the next pass */
     unsigned runs;                        /* times the desktop's loop resumed it, said when it ends */

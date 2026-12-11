@@ -51,6 +51,7 @@ Every word this book explains, and where to find it.
 - **MMU**: The part of the chip that decides which memory each program may touch.
 - **operating system**: The program that starts first, draws the screen and runs all the others.
 - **pixel**: One dot of colour on a screen.
+- **pledge**: A promise an app makes to the kernel about which kinds of call it will still make. Breaking it ends the app.
 - **protected mode**: The 32-bit mode of a PC processor, which keeps programs from damaging each other.
 - **pull request**: A proposed change to a project, checked before it joins.
 - **QMP**: The remote control for QEMU. Checks use it to press keys and look at the screen.
@@ -72,6 +73,7 @@ Every word this book explains, and where to find it.
 - **trampoline**: A few instructions that bounce a waking core up from 16 bits to 64.
 - **try-boot**: Starting a new kernel once, as a test, before keeping it.
 - **UEFI**: The firmware in a modern PC.
+- **unveil**: Naming the only folders an app may see. Everything else is hidden from it.
 - **user mode**: The fenced-off area apps run in. Also called ring 3.
 - **V3D**: The name of the Pi 4's graphics core.
 

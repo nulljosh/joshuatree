@@ -63,6 +63,70 @@ static long copy_path(unsigned long a, char *out) {   /* -EFAULT off the app's m
     }
     return -EINVAL;
 }
+/* 23.1.0: unveil, after OpenBSD's. Each app (by ufile_owner) has up to VEIL_MAX paths it named with JT_SYS_UNVEIL, each
+   with its perms; once it has named one, or locked the list, a path it did not name is not there (-ENOENT) and one named
+   without the perm a call needs is -EACCES. The closest named folder decides, so "NOTES" with r and "NOTES/DRAFTS" with
+   rwc lets it write drafts and only read the rest. Paths are the app's own, relative to its root, and can hold no "." or
+   ".." part, so a prefix match on whole parts is the whole story; FAT names match whatever the case. */
+#define VEIL_MAX 8
+#define EPERM 1
+#define E2BIG 7
+#define V_R 1u
+#define V_W 2u
+#define V_C 4u
+static struct { char path[PATH_MAX + 1]; unsigned perms; } veil[APP_SLOTS + 1][VEIL_MAX];
+static unsigned char veil_n[APP_SLOTS + 1], veil_locked[APP_SLOTS + 1];
+void ufile_veil_reset(unsigned owner) { veil_n[owner] = 0; veil_locked[owner] = 0; }   /* main.c, as an app loads */
+static char up(char c) { return c >= 'a' && c <= 'z' ? (char)(c - 32) : c; }
+static unsigned veil_match(const char *v, const char *path) {   /* parts of path v covers (1 + its length), 0 for none */
+    unsigned i = 0;
+    if (!v[0]) return 1;   /* "": the whole root */
+    while (v[i] && up(v[i]) == up(path[i])) i++;
+    return !v[i] && (!path[i] || path[i] == '/') ? i + 1 : 0;
+}
+static long veil_check(const char *path, unsigned need) {
+    unsigned o = ufile_owner, best = 0, perms = 0;
+    if (!veil_n[o] && !veil_locked[o]) return 0;
+    for (unsigned i = 0; i < veil_n[o]; i++) { unsigned m = veil_match(veil[o][i].path, path); if (m > best) { best = m; perms = veil[o][i].perms; } }
+    if (!best) return -ENOENT;
+    return (need & ~perms) ? -EACCES : 0;
+}
+static long copy_veiled(unsigned long a, char *out, unsigned need) {
+    long err = copy_path(a, out);
+    return err ? err : veil_check(out, need);
+}
+static long u_unveil(unsigned long upath, unsigned long uperms) {
+    unsigned o = ufile_owner;
+    if (!upath && !uperms) { veil_locked[o] = 1; return 0; }
+    if (veil_locked[o]) return -EPERM;
+    char path[PATH_MAX + 1], pr[8];
+    long err = copy_path(upath, path);
+    if (err) return err;
+    unsigned perms = 0;
+    for (unsigned i = 0;; i++) {
+        if (i == sizeof pr || !user_in_range(uperms + i, 1)) return i == sizeof pr ? -EINVAL : -EFAULT;
+        char c = ((const char *)uperms)[i];
+        if (!c) break;
+        if (c == 'r') perms |= V_R; else if (c == 'w') perms |= V_W; else if (c == 'c') perms |= V_C; else return -EINVAL;
+    }
+    unsigned n = 0; while (path[n]) n++;
+    while (n && path[n - 1] == '/') path[--n] = 0;   /* "NOTES/" is "NOTES" */
+    if (path[0] == '/') return -EINVAL;
+    for (unsigned i = 0, s = 0; i <= n; i++) if (i == n || path[i] == '/') {   /* no empty, "." or ".." part, as path_enter */
+        unsigned len = i - s;
+        if (n && (!len || (len == 1 && path[s] == '.') || (len == 2 && path[s] == '.' && path[s + 1] == '.'))) return -EINVAL;
+        s = i + 1;
+    }
+    for (unsigned i = 0; i < veil_n[o]; i++) {
+        const char *v = veil[o][i].path; unsigned k = 0;
+        while (v[k] && up(v[k]) == up(path[k])) k++;
+        if (!v[k] && !path[k]) { veil[o][i].perms = perms; return 0; }   /* named again: the new perms */
+    }
+    if (veil_n[o] == VEIL_MAX) return -E2BIG;
+    for (unsigned i = 0; i <= n; i++) veil[o][veil_n[o]].path[i] = path[i];
+    veil[o][veil_n[o]++].perms = perms;
+    return 0;
+}
 static unsigned saved_cwd;
 static void path_leave(void) { fat_cwd_set(saved_cwd); }
 /* Split `path` in place and stand in the folder that holds its last `keep` parts (1: a file or folder to open, make or
@@ -142,7 +206,7 @@ static long u_open(unsigned long upath, unsigned long flags) {
     if (acc == O_ACCMODE) return -EINVAL;
     if (!acc && (flags & (O_CREAT | O_TRUNC | O_APPEND))) return -EINVAL;   /* nothing is written back from a read-only fd */
     char name[PATH_MAX + 1], walk[PATH_MAX + 1], *leaf;
-    long err = copy_path(upath, name);
+    long err = copy_veiled(upath, name, ((flags & O_ACCMODE) != O_WRONLY ? V_R : 0) | ((flags & (O_ACCMODE | O_TRUNC | O_APPEND)) ? V_W : 0) | ((flags & O_CREAT) ? V_C : 0));
     if (err) return err;
     int slot = -1;
     for (int i = 0; i < NFDS; i++) if (!fds[i].used) { slot = i; break; }
@@ -240,7 +304,7 @@ static void collect(const char *name, unsigned size, int is_dir) {
 }
 static long u_readdir(unsigned long upath, unsigned long out, unsigned long max) {
     char walk[PATH_MAX + 1], *leaf;
-    long err = copy_path(upath, walk);
+    long err = copy_veiled(upath, walk, V_R);
     if (err) return err;
     if (max > READDIR_MAX) max = READDIR_MAX;
     if (max && !user_writable(out, max * (DIRENT_NAME + 8))) return -EFAULT;   /* the whole array, before anything runs */
@@ -256,7 +320,7 @@ static long u_readdir(unsigned long upath, unsigned long out, unsigned long max)
 }
 static long u_mkdir(unsigned long upath) {
     char walk[PATH_MAX + 1], *leaf;
-    long err = copy_path(upath, walk);
+    long err = copy_veiled(upath, walk, V_C);
     if (err) return err;
     char hb[HOME_DIR_MAX + 1];
     if ((err = path_enter(walk, 1, &leaf, 1, cur_home(hb)))) return err;
@@ -266,7 +330,7 @@ static long u_mkdir(unsigned long upath) {
 }
 static long u_unlink(unsigned long upath) {
     char walk[PATH_MAX + 1], *leaf;
-    long err = copy_path(upath, walk);
+    long err = copy_veiled(upath, walk, V_C);
     if (err) return err;
     char hb[HOME_DIR_MAX + 1];
     if ((err = path_enter(walk, 1, &leaf, 0, cur_home(hb)))) return err;
@@ -279,7 +343,7 @@ int feeds_read(const char *leaf, char *buf, unsigned cap);   /* feeds.c */
 static long u_readfile(unsigned long upath, unsigned long buf, unsigned long cap) {
     if (!cap || cap > READFILE_CAP_MAX) return -EINVAL;
     char walk[PATH_MAX + 1], *leaf;
-    long err = copy_path(upath, walk);
+    long err = copy_veiled(upath, walk, V_R);
     if (err) return err;
     if (!user_writable(buf, cap)) return -EFAULT;
     char hb[HOME_DIR_MAX + 1];
@@ -299,7 +363,7 @@ static long u_readat(unsigned long upath, unsigned long uargs) {
     struct readat_args a = *(const struct readat_args *)uargs;
     if (!a.len || a.len > READFILE_CAP_MAX) return -EINVAL;
     char walk[PATH_MAX + 1], *leaf;
-    long err = copy_path(upath, walk);
+    long err = copy_veiled(upath, walk, V_R);
     if (err) return err;
     if (!user_writable(a.buf, a.len)) return -EFAULT;
     char hb[HOME_DIR_MAX + 1];
@@ -316,7 +380,7 @@ static long u_writefile(unsigned long upath, unsigned long buf, unsigned long le
     if (len > READFILE_CAP_MAX) return -EFBIG;
     if (len && !user_in_range(buf, len)) return -EFAULT;
     char walk[PATH_MAX + 1], *leaf;
-    long err = copy_path(upath, walk);
+    long err = copy_veiled(upath, walk, V_W | V_C);
     if (err) return err;
     char name[PATH_MAX + 1];
     for (int i = 0; i <= PATH_MAX; i++) { name[i] = walk[i]; if (!walk[i]) break; }
@@ -461,6 +525,7 @@ long ufile_syscall(unsigned long n, unsigned long a0, unsigned long a1, unsigned
     case 403: return u_readat(a0, a1);
     case 404: return u_args(a0, a1);
     case 405: return u_writefile(a0, a1, a2);
+    case 422: return u_unveil(a0, a1);   /* 23.1.0 */
     }
     return -ENOSYS;
 }
