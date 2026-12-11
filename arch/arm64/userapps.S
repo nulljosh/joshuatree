@@ -8,7 +8,7 @@
     .balign 16
     .global \name\()_img, \name\()_img_end
 \name\()_img:
-    .incbin "uapp_\name\().bin"
+    .incbin "uapp_\name\().z"   /* 26.3.0: packed (tools/gen/appz.py); user_load inflates it into the app's pages */
 \name\()_img_end:
 .endm
 
@@ -45,7 +45,7 @@
 #ifdef PLANKC_APP
     .balign 16
 plankc_img:
-    .incbin PLANKC_APP
+    .incbin "plankc.z"   /* 26.3.0: packed like the apps */
 plankc_img_end:
 #endif
     .balign 16
