@@ -49,6 +49,10 @@ static struct dom d;
 static struct { int node; unsigned at, n; } ov[OV_MAX];
 static unsigned nov, ov_used;
 static char ov_text[2048];
+/* 26.8.0: boxes and radios ticked on the drawn page (node, on), and each select's chosen option (node, its index) */
+#define CK_MAX 32
+static struct { int node; int on; } ck[CK_MAX];
+static unsigned nck;
 static struct lay o;
 static int ready, laid_w = -1, told, go_taken;   /* told: the links of this layout are on the log; go_taken: web_go read this load (26.6.0) */
 static unsigned laid_imgs, laid_vh;
@@ -101,7 +105,7 @@ int web_load(const char *h, unsigned n) {
     if (!n || !arena || !webtext_init()) return 0;
     if (!dom_parse(&d, h, n, arena, WEB_ARENA) || d.truncated) { uart_puts("web: page too big for the engine\n"); return 0; }
     fetch_sheets();
-    ready = 1; go_taken = 0; nov = 0; ov_used = 0;
+    ready = 1; go_taken = 0; nov = 0; ov_used = 0; nck = 0;
     return 1;
 }
 void web_clear(void) { ready = 0; laid_w = -1; }
@@ -137,7 +141,7 @@ static void p_image(void *u, int k, int x, int y, int w, int h, const struct pai
         for (int c = 0; c < w; c++) { int X = x + c; if (X >= 0 && X < t->w) t->px[(long)Y * t->pitch + X] = row[(unsigned)(c * (int)iw / w)] & 0xFFFFFF; }
     }
 }
-static int p_checked(void *u, int k) { (void)u; return dom_attr(&d, k, "checked", 0, 0); }
+static int p_checked(void *u, int k) { (void)u; for (unsigned i = 0; i < nck; i++) if (ck[i].node == k) return ck[i].on; return dom_attr(&d, k, "checked", 0, 0); }   /* 26.8.0: as clicked */
 static int link_of(int k) {   /* the <a href> k is in, or -1 */
     for (; k >= 0; k = d.n[k].parent) if (d.n[k].type == DOM_ELEM && d.n[k].tag[0] == 'a' && !d.n[k].tag[1] && dom_attr(&d, k, "href", 0, 0)) return k;
     return -1;
@@ -198,6 +202,7 @@ static int el_num(int k) {   /* the data-jt-n user/jsdom.c stamped on k, or -1 *
     int n = 0; for (unsigned j = 0; j < vn && v[j] >= '0' && v[j] <= '9'; j++) n = n * 10 + (v[j] - '0');
     return n;
 }
+int web_listens(void) { int r = root_el(); return ready && r >= 0 && dom_attr(&d, r, "data-jt-click", 0, 0); }
 int web_click_at(int px, int py) {
     int r = root_el();
     if (!ready || laid_w < 0 || r < 0 || !dom_attr(&d, r, "data-jt-click", 0, 0)) return -1;
@@ -239,7 +244,11 @@ int web_field_at(int px, int py, struct web_field *f) {
     if (!ready || laid_w < 0) return 0;
     int k = node_at(px, py), kind = 0;
     for (; k >= 0; k = d.n[k].parent) if (d.n[k].type == DOM_ELEM && (text_field(k) || submit_button(k))) { kind = text_field(k) ? 1 : 2; break; }
-    if (!kind) return 0;
+    if (!kind) {   /* 26.8.0: 3, a checkbox, radio or select */
+        k = node_at(px, py);
+        for (; k >= 0; k = d.n[k].parent) if (d.n[k].type == DOM_ELEM && (tag_is(k, "select") || (tag_is(k, "input") && (type_is(k, "checkbox") || type_is(k, "radio"))))) { kind = 3; break; }
+        if (!kind) return 0;
+    }
     f->node = k; f->el = el_num(k); f->secret = tag_is(k, "input") && type_is(k, "password");
     const char *v; unsigned vn = 0; f->name[0] = 0;
     if (dom_attr(&d, k, "name", &v, &vn)) { if (vn > sizeof f->name - 1) vn = sizeof f->name - 1; for (unsigned i = 0; i < vn; i++) f->name[i] = v[i]; f->name[vn] = 0; }
@@ -261,6 +270,58 @@ void web_set_text(int node, const char *t, unsigned n) {
     for (unsigned j = 0; j < n; j++) ov_text[ov_used + j] = t[j];
     ov[i].node = node; ov[i].at = ov_used; ov[i].n = n; ov_used += n;
     laid_w = -1;   /* the next draw lays it out again with it */
+}
+/* 26.8.0: a click on a checkbox, radio or select of the drawn page, as Chrome does it: a box flips, a radio is picked
+   and the others of its name in its form let go, a select moves to its next option (as browser.c's text view does,
+   which has no list to drop down). Kept until the next page; drawn at once. */
+static int ck_get(int k) { for (unsigned i = 0; i < nck; i++) if (ck[i].node == k) return ck[i].on; return -1; }
+static void ck_set(int k, int on) {
+    unsigned i = 0; while (i < nck && ck[i].node != k) i++;
+    if (i == CK_MAX) return;
+    if (i == nck) nck++;
+    ck[i].node = k; ck[i].on = on;
+}
+static int form_of(int k) { while (k >= 0 && !(d.n[k].type == DOM_ELEM && tag_is(k, "form"))) k = d.n[k].parent; return k; }
+/* For a select, its next option's value (its text when it has none) into out, as a script hears it chosen: the length,
+   or -1 when k is not a select. */
+int web_next_value(int k, char *out, unsigned cap) {
+    if (!ready || k < 0 || (unsigned)k >= d.count || !tag_is(k, "select")) return -1;
+    int cur = ck_get(k), n = 0, pick = -1;
+    for (int c = d.n[k].child; c >= 0; c = d.n[c].next) if (d.n[c].type == DOM_ELEM && tag_is(c, "option")) { if (dom_attr(&d, c, "selected", 0, 0)) pick = n; n++; }
+    if (!n) return -1;
+    if (cur < 0) cur = pick < 0 ? 0 : pick;
+    int next = (cur + 1) % n, i = 0;
+    for (int c = d.n[k].child; c >= 0; c = d.n[c].next) if (d.n[c].type == DOM_ELEM && tag_is(c, "option") && i++ == next) {
+        const char *v; unsigned vn;
+        if (!dom_attr(&d, c, "value", &v, &vn)) { int t = d.n[c].child; v = t >= 0 && d.n[t].type == DOM_TEXT ? d.n[t].text : ""; vn = t >= 0 && d.n[t].type == DOM_TEXT ? d.n[t].tlen : 0; }
+        if (vn >= cap) vn = cap - 1;
+        for (unsigned j = 0; j < vn; j++) out[j] = v[j];
+        out[vn] = 0;
+        return (int)vn;
+    }
+    return -1;
+}
+void web_toggle(int k) {
+    if (!ready || k < 0 || (unsigned)k >= d.count) return;
+    if (tag_is(k, "select")) {
+        int cur = ck_get(k), n = 0, pick = -1;
+        for (int c = d.n[k].child; c >= 0; c = d.n[c].next) if (d.n[c].type == DOM_ELEM && tag_is(c, "option")) { if (cur < 0 && dom_attr(&d, c, "selected", 0, 0)) pick = n; n++; }
+        if (!n) return;
+        if (cur < 0) cur = pick < 0 ? 0 : pick;
+        int next = (cur + 1) % n, i = 0;
+        for (int c = d.n[k].child; c >= 0; c = d.n[c].next) if (d.n[c].type == DOM_ELEM && tag_is(c, "option") && i++ == next) {
+            int t = d.n[c].child; web_set_text(k, t >= 0 && d.n[t].type == DOM_TEXT ? d.n[t].text : "", t >= 0 && d.n[t].type == DOM_TEXT ? d.n[t].tlen : 0);
+        }
+        ck_set(k, next);
+    } else if (type_is(k, "radio")) {
+        int f = form_of(k);
+        for (unsigned j = 0; j < d.count; j++) if (d.n[j].type == DOM_ELEM && (int)j != k && tag_is((int)j, "input") && type_is((int)j, "radio") && form_of((int)j) == f && same_attr((int)j, k, "name")) ck_set((int)j, 0);
+        ck_set(k, 1);
+    } else {
+        int on = ck_get(k); if (on < 0) on = dom_attr(&d, k, "checked", 0, 0);
+        ck_set(k, !on);
+    }
+    laid_w = -1;
 }
 int web_prevented(void) { int r = root_el(); return r >= 0 && dom_attr(&d, r, "data-jt-prevented", 0, 0); }
 /* 26.6.0: where the page's scripts sent it (data-jt-go on the root, an http or https address jsdom.c resolved), into

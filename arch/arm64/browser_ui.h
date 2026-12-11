@@ -737,6 +737,23 @@ void browser_click(int lx, int ly) {
             browser_paint(0);
             return;
         }
+        if (fk == 3) {   /* 26.8.0: a drawn checkbox, radio or select changes as a click on it does */
+            int n = br_wf.name[0] ? browser_field_named(br_wf.name, br_wf.nth) : 0;
+            if (n) {   /* the form's own copy, which a submit sends, changes too: quietly, as the text view's open N */
+                char cmd[16] = "open "; unsigned o = 5; char dg[5]; unsigned z = 0, v = (unsigned)n;
+                do dg[z++] = (char)('0' + v % 10); while (v /= 10); while (z) cmd[o++] = dg[--z];
+                cmd[o] = 0;
+                void (*old)(const char *) = cmd_out; cmd_out = br_sink; br_err[0] = 0; browse_command(cmd, o); cmd_out = old;
+            }
+            con_quiet = 1; uart_puts("browser: drawn control "); uart_dec((unsigned)n); uart_putc('\n');
+            if (br_wf.el >= 0 && web_listens()) {   /* the page's scripts hear it: a box or radio is a click, a select its next value */
+                char nv[64]; int vn = web_next_value(br_wf.node, nv, sizeof nv);
+                if (vn >= 0 ? browser_script_type((unsigned)br_wf.el, nv, (unsigned)vn) : browser_script_click((unsigned)br_wf.el)) { browser_paint(0); br_go(); return; }
+            }
+            web_toggle(br_wf.node);
+            browser_paint(0);
+            return;
+        }
         unsigned hn, num; const char *href = web_link_at(px, py, &hn);
         static char u[1032];   /* "browse " and a URL_MAX address */
         int ok = href && browser_resolve(href, hn, u + 7, &num);   /* the link under it, before a script can move it */
