@@ -45,6 +45,7 @@ Every word this book explains, and where to find it.
 - **lock**: A flag only one core can hold at a time, so two cores never change the same thing at once.
 - **linker**: A program that joins compiled pieces into one file a computer can start.
 - **long mode**: The 64-bit mode of a PC processor.
+- **long name**: The full name of a file, such as coroutine.lua, kept beside a short one of at most eight letters and three more, so older systems can still read the card.
 - **memory map**: A list of which parts of memory are free to use.
 - **Mission Control**: The view that shows every open window at once.
 - **MMU**: The part of the chip that decides which memory each program may touch.

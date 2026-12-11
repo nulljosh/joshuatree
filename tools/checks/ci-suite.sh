@@ -347,6 +347,7 @@ once|2|HTTP stress: a ring-3 app makes 72 sequential SYS_HTTP_GET calls, all suc
 once|2|Intel e1000 wired Ethernet (21.2.0): the i386 kernel on only an e1000 card takes a lease and makes the 72 ring-3 GETs|python3 ./tools/checks/e1000-check.py
 once|1|user/libc float text (22.1.0): 4000 doubles through 15 printf formats match the host, 8000 texts read back to the exact bits through strtod|python3 ./tools/checks/libc-float-host-check.py
 once|4|Lua 5.4.7 on the Pi (22.1.0): lua -v, a quoted -e chunk, and a script of 20 libc tests (exact floats, musl maths, pcall, gc, files, time) in headless QEMU|python3 ./tools/checks/arm64-lua-check.py
+once|5|Lua's own test suite on the Pi (23.0.0): all.lua in portable and soft mode ends "final OK !!!", over long names, 64 KB opens, shared descriptors and a 1 MiB app stack, in headless QEMU|python3 ./tools/checks/arm64-lua-suite-check.py
 once|1|Burrow view switcher: List/Icons choice is saved to BURROW.TXT and a fresh run reads it back|python3 ./tools/checks/filesview-check.py
 once|3|Demo canvas fills its frame, pixelated only at an exact 1:1 map|node ./tools/checks/democrisp-check.mjs
 once|3|Landing hero: a real portrait before any click (pixels, undistorted), default boot opens Samantha's face, Esc reaches the desktop, ?desktop opts out, phone and tablet hold; fails if the poster is removed|node ./tools/checks/hero-poster-check.mjs

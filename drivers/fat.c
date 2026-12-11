@@ -275,6 +275,39 @@ static void set_cluster(struct dir_entry *e, u32 c) {   /* FAT16 has no high hal
     e->first_cluster_high = fat32 ? (u16)(c >> 16) : 0;
 }
 
+/* 22.2.0: long names, read. A file a Mac or mtools wrote as "constructs.lua" has a short entry (CONSTR~1.LUA) and,
+   just before it, up to 20 long-name entries (attr 0x0F) holding 13 UCS-2 characters each, last piece first, each with
+   the short name's checksum. A lookup gathers them as it walks, across sector ends, and a short entry whose checksum
+   matches is also found by its long name, letters in either case (ASCII; anything else is '?' and matches nothing typed).
+   Where the pieces sit is kept so fat_delete removes them with the file. Names this driver creates are still 8.3. */
+#define ATTR_LONG_NAME 0x0F
+static struct { int ok, n; u8 sum; char name[261]; u32 lba[20]; u8 idx[20]; } lfn;
+static u8 lfn_sum(const u8 *n) { u8 s = 0; for (int i = 0; i < 11; i++) s = (u8)(((s & 1) << 7) + (s >> 1) + n[i]); return s; }
+static void lfn_feed(const u8 *p, u32 lba, int i) {
+    static const u8 at[13] = { 1, 3, 5, 7, 9, 14, 16, 18, 20, 22, 24, 28, 30 };
+    int seq = p[0] & 0x1F;
+    if (p[0] & 0x40) { lfn.ok = seq >= 1 && seq <= 20; lfn.n = 0; lfn.sum = p[13]; memset(lfn.name, 0, sizeof lfn.name); }
+    else if (!lfn.ok || p[13] != lfn.sum || seq < 1 || seq > 20) { lfn.ok = 0; return; }
+    if (!lfn.ok || lfn.n >= 20) { lfn.ok = 0; return; }
+    lfn.lba[lfn.n] = lba; lfn.idx[lfn.n] = (u8)i; lfn.n++;
+    for (int k = 0; k < 13; k++) {
+        u16 c = (u16)(p[at[k]] | p[at[k] + 1] << 8);
+        if (c == 0 || c == 0xFFFF) break;
+        lfn.name[(seq - 1) * 13 + k] = c < 0x80 ? (char)c : '?';
+    }
+}
+static int lfn_is(const struct dir_entry *e, const char *name) {   /* the gathered long name is e's and reads as name */
+    if (!lfn.ok || lfn_sum(e->name) != lfn.sum) return 0;
+    int i = 0;
+    for (; name[i] && lfn.name[i]; i++) {
+        char a = name[i], b = lfn.name[i];
+        if (a >= 'A' && a <= 'Z') a += 32;
+        if (b >= 'A' && b <= 'Z') b += 32;
+        if (a != b) return 0;
+    }
+    return !name[i] && !lfn.name[i];
+}
+
 static u32 matched_lba;
 static int matched_index;
 static struct dir_entry *find_entry_in(u32 dir_cluster, const char *name) {
@@ -282,6 +315,7 @@ static struct dir_entry *find_entry_in(u32 dir_cluster, const char *name) {
     static struct dir_entry match;
     u8 want[11];
     to_fat_name(name, want);
+    lfn.ok = 0;
 
     for (u32 s = 0; ; s++) {
         u32 lba = dir_get_sector(dir_cluster, s);
@@ -290,9 +324,14 @@ static struct dir_entry *find_entry_in(u32 dir_cluster, const char *name) {
         struct dir_entry *entries = (struct dir_entry *)sector;
         for (int i = 0; i < 512 / 32; i++) {
             if (entries[i].name[0] == 0x00) return 0;       /* end of directory */
-            if (entries[i].name[0] == 0xE5) continue;         /* deleted */
-            if (entries[i].attr & ATTR_VOLUME_ID) continue;
-            if (names_eq(entries[i].name, want)) { matched_lba = lba; matched_index = i; match = entries[i]; return &match; }
+            if (entries[i].name[0] == 0xE5) { lfn.ok = 0; continue; }   /* deleted */
+            if (entries[i].attr == ATTR_LONG_NAME) { lfn_feed((const u8 *)&entries[i], lba, i); continue; }
+            if (entries[i].attr & ATTR_VOLUME_ID) { lfn.ok = 0; continue; }
+            if (names_eq(entries[i].name, want) || lfn_is(&entries[i], name)) {
+                if (lfn.ok && lfn_sum(entries[i].name) != lfn.sum) lfn.ok = 0;   /* pieces that are not this file's stay */
+                matched_lba = lba; matched_index = i; match = entries[i]; return &match;
+            }
+            lfn.ok = 0;
         }
     }
 }
@@ -378,28 +417,21 @@ int fat_write_at(const char *name, unsigned int off, const void *buf, unsigned i
 int fat_delete(const char *name) {
     at_first = 0;
     if (!mounted) return 0;
-    u8 want[11];
-    to_fat_name(name, want);
+    struct dir_entry *e = find_entry_in(current_dir_cluster, name);
+    if (!e || (e->attr & ATTR_DIRECTORY)) return 0;
+    u32 first = entry_cluster(e), lba = matched_lba;
+    int pieces = lfn.ok ? lfn.n : 0;
     u8 sector[512];
-
-    for (u32 s = 0; ; s++) {
-        u32 lba = dir_get_sector(current_dir_cluster, s);
-        if (!lba) return 0;
-        if (!blockdev_read_sector(lba, sector)) return 0;
-        struct dir_entry *entries = (struct dir_entry *)sector;
-        for (int i = 0; i < 512 / 32; i++) {
-            if (entries[i].name[0] == 0x00) return 0;
-            if (entries[i].name[0] == 0xE5) continue;
-            if (entries[i].attr & (ATTR_VOLUME_ID | ATTR_DIRECTORY)) continue;
-            if (names_eq(entries[i].name, want)) {
-                u32 first = entry_cluster(&entries[i]);
-                entries[i].name[0] = 0xE5;
-                if (!blockdev_write_sector(lba, sector)) return 0;
-                release_chain(first);   /* after the entry is gone: a stop in between loses clusters, never links one twice */
-                return 1;
-            }
-        }
+    if (!blockdev_read_sector(lba, sector)) return 0;
+    ((struct dir_entry *)sector)[matched_index].name[0] = 0xE5;
+    if (!blockdev_write_sector(lba, sector)) return 0;
+    for (int k = 0; k < pieces; k++) {   /* 22.2.0: its long-name pieces after it; a stop between leaves orphans, which nothing matches */
+        if (!blockdev_read_sector(lfn.lba[k], sector)) break;
+        ((struct dir_entry *)sector)[lfn.idx[k]].name[0] = 0xE5;
+        if (!blockdev_write_sector(lfn.lba[k], sector)) break;
     }
+    release_chain(first);   /* after the entry is gone: a stop in between loses clusters, never links one twice */
+    return 1;
 }
 
 void fat_list(void (*cb)(const char *name, unsigned int size, int is_dir)) {
@@ -567,7 +599,7 @@ static int write_file(const char *name, const void *data, unsigned int len, int 
     u8 sector[512];
     if (!blockdev_read_sector(slot_lba, sector)) goto failed;
     struct dir_entry *slot = &((struct dir_entry *)sector)[slot_idx];
-    to_fat_name(name, slot->name);
+    if (!existing) to_fat_name(name, slot->name);   /* a replaced file keeps its short name, so its long name still fits it (22.2.0) */
     slot->attr = 0;
     for (int i = 0; i < 8; i++) slot->reserved[i] = 0;
     slot->write_time = 0;

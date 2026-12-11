@@ -1,11 +1,11 @@
 /* M3d: the file calls of user/jtsys.h for the one EL0 app, with the i386 semantics docs/ARCHITECTURE.md gives them (the
-   same errnos, the 8 KB open() limit, 255 bytes a read or write, five descriptors, 3 to 7). They run over drivers/fat.c on
+   same errnos, the open() limit (8 KB, 64 KB since 22.2.0), 255 bytes a read or write, five descriptors, 3 to 7; NFDS since). They run over drivers/fat.c on
    the partition emmc.c mounted: the Pi's SD card, or the virtio disk on QEMU's virt machine. An app's paths are relative
    to the card's JT/ folder, its root: Notes asks for "NOTES/NOTES/N0000001.TXT" and gets JT/NOTES/NOTES/N0000001.TXT. No
    leading slash, no "." or ".." parts, at most 63 bytes and 8 parts, so nothing outside JT/ is reachable, the boot files
    least of all. Every user pointer goes through main.c's span checks before a byte moves, one byte at a time for a path.
 
-   A descriptor is a whole-file buffer, as on i386: open loads the file (8192 bytes at most, a bigger one is -EINVAL), read
+   A descriptor is a whole-file buffer, as on i386: open loads the file (65536 bytes at most since 22.2.0, a bigger one is -EINVAL), read
    and write work on the buffer at the descriptor's offset, and close writes it back with fat_replace_file and reads it
    back to compare (-EIO when they differ). The kernel's heap never frees, so the five buffers are static. An app that
    exits or faults has its descriptors closed for it, the flush included (main.c app_end).
@@ -42,20 +42,19 @@ int user_writable(unsigned long a, unsigned long n);   /* main.c: memory the ker
 #define O_TRUNC   0x200
 #define O_APPEND  0x400
 #define IO_MAX 255                 /* bytes a read or write moves per call */
-#define OPEN_MAX_FILE 8192
+#define OPEN_MAX_FILE 65536        /* 22.2.0: 64 KB, for Lua's test files (8 KB before) */
 #define PATH_MAX 63                /* bytes of path, the NUL not counted */
 #define PATH_DEPTH 8
 #define FIRST_FD 3
-#define NFDS 12                    /* 4.0: several apps at once, each with a few */
+#define NFDS 32                    /* 4.0: several apps at once, each with a few; 32 since 22.2.0 (12 before): Lua opens 15 before its collector closes them */
 #define READDIR_MAX 64
 #define DIRENT_NAME 32             /* struct jt_dirent { char name[32]; unsigned size, is_dir; }: 40 bytes, no pointers, the same on LP64 */
 #define READFILE_CAP_MAX (6u << 20)
 
 unsigned ufile_owner;   /* 4.0: the app (slot + 1) whose calls these are, set by main.c before each run; 0 is the boot self-test */
-struct ufd { unsigned owner; int used, dirty; unsigned size, pos, flags; char home[HOME_DIR_MAX + 1]; char name[PATH_MAX + 1]; char data[OPEN_MAX_FILE + 1]; };
+struct ufd { unsigned owner; int used, dirty, stale; unsigned size, pos, flags; char home[HOME_DIR_MAX + 1]; char name[PATH_MAX + 1]; char data[OPEN_MAX_FILE + 1]; };
 static struct ufd fds[NFDS];
 static char back[OPEN_MAX_FILE + 1];   /* close's read-back */
-
 static long copy_path(unsigned long a, char *out) {   /* -EFAULT off the app's memory, -EINVAL with no NUL in 64 bytes */
     for (unsigned i = 0; i <= PATH_MAX; i++) {
         if (!user_in_range(a + i, 1)) return -EFAULT;
@@ -101,6 +100,40 @@ static long path_enter(char *path, int keep, char **leaf, int make, const char *
     *leaf = n ? comp[n - 1] : path;
     return 0;
 }
+/* 22.2.0: descriptors on one file see each other's writes, as POSIX promises and Lua's files.lua checks (one descriptor
+   writing unbuffered, another reading). A write, a close's write-back or a writefile marks every other descriptor on that
+   path stale; a stale one, before its next read or seek, takes the bytes of a sibling still holding unsaved writes, or
+   reads the card again. One holding unsaved writes of its own keeps them. */
+static int same_file(const struct ufd *a, const char *name, const char *home) {
+    for (int i = 0; ; i++) { if (a->name[i] != name[i]) return 0; if (!name[i]) break; }
+    for (int i = 0; ; i++) { char h = home ? home[i] : 0; if (a->home[i] != h) return 0; if (!h) break; }
+    return 1;
+}
+static void mark_others(const struct ufd *g, const char *name, const char *home) {
+    for (int i = 0; i < NFDS; i++) if (fds[i].used && &fds[i] != g && same_file(&fds[i], name, home)) fds[i].stale = 1;
+}
+static void refresh(struct ufd *f) {
+    if (!f->stale) return;
+    f->stale = 0;
+    if (f->dirty) return;
+    for (int i = 0; i < NFDS; i++) {
+        struct ufd *g = &fds[i];
+        if (g->used && g != f && g->dirty && same_file(g, f->name, f->home[0] ? f->home : 0)) {
+            for (unsigned k = 0; k < g->size; k++) f->data[k] = g->data[k];
+            f->size = g->size;
+            if (f->pos > f->size) f->pos = f->size;
+            return;
+        }
+    }
+    char walk[PATH_MAX + 1], *leaf;
+    for (int i = 0; i <= PATH_MAX; i++) { walk[i] = f->name[i]; if (!f->name[i]) break; }
+    if (path_enter(walk, 1, &leaf, 0, f->home[0] ? f->home : 0)) return;
+    int n = fat_read_file(leaf, f->data, OPEN_MAX_FILE + 1);
+    path_leave();
+    if (n < 0 || n > OPEN_MAX_FILE) return;   /* gone or too big now: keep what was read */
+    f->size = (unsigned)n;
+    if (f->pos > f->size) f->pos = f->size;
+}
 static struct ufd *fd_of(unsigned long fd) { return fd >= FIRST_FD && fd < FIRST_FD + NFDS && fds[fd - FIRST_FD].used && fds[fd - FIRST_FD].owner == ufile_owner ? &fds[fd - FIRST_FD] : 0; }   /* an app's own descriptors only */
 
 static long u_open(unsigned long upath, unsigned long flags) {
@@ -121,13 +154,13 @@ static long u_open(unsigned long upath, unsigned long flags) {
     if ((err = path_enter(walk, 1, &leaf, (flags & O_CREAT) != 0, home))) return err;
     int n = fat_read_file(leaf, f->data, OPEN_MAX_FILE + 1);
     if (n > OPEN_MAX_FILE) { path_leave(); return -EINVAL; }   /* bigger than one open holds: refused, never cut */
-    int exists = n > 0;                                        /* empty and missing read the same, as on i386 */
+    int exists = n >= 0;   /* 22.2.0: an empty file opens (fat_read_file is -1 only when there is none); before, empty read as missing, as on i386 */
     if (!exists && !(flags & O_CREAT)) { path_leave(); return -ENOENT; }
     if (!exists && !fat_replace_file(leaf, "", 0)) { path_leave(); return -ENOSPC; }   /* O_CREAT lands now */
     path_leave();
     /* O_TRUNC of a file that exists lands at close with the new bytes, in one fat_replace_file, so a power cut
        before close leaves the old file, never an empty one (4.13.0) */
-    f->used = 1; f->dirty = exists && (flags & O_TRUNC); f->owner = ufile_owner; f->flags = (unsigned)flags;
+    f->used = 1; f->dirty = exists && (flags & O_TRUNC); f->owner = ufile_owner; f->flags = (unsigned)flags; f->stale = 0;
     f->size = exists && !(flags & O_TRUNC) ? (unsigned)n : 0;
     f->pos = flags & O_APPEND ? f->size : 0;
     for (int i = 0; i <= PATH_MAX; i++) { f->name[i] = name[i]; if (!name[i]) break; }
@@ -141,6 +174,7 @@ static long u_read(unsigned long fd, unsigned long buf, unsigned long len) {
     if (fd == 0) return -EAGAIN;                    /* no keyboard stream on ARM: nothing is ever queued */
     struct ufd *f = fd_of(fd);
     if (!f || (f->flags & O_ACCMODE) == O_WRONLY) return -EBADF;
+    refresh(f);
     unsigned n = f->size - f->pos < len ? f->size - f->pos : (unsigned)len;
     for (unsigned i = 0; i < n; i++) ((char *)buf)[i] = f->data[f->pos + i];
     f->pos += n;
@@ -158,12 +192,14 @@ static long u_write(unsigned long fd, unsigned long buf, unsigned long len) {
     f->pos += (unsigned)len;
     if (f->pos > f->size) f->size = f->pos;
     f->dirty = 1;
+    mark_others(f, f->name, f->home[0] ? f->home : 0);
     return (long)len;
 }
 static long u_lseek(unsigned long fd, int off, unsigned long whence) {
     if (fd < FIRST_FD) return -ESPIPE;   /* 0, 1 and 2 are streams */
     struct ufd *f = fd_of(fd);
     if (!f) return -EBADF;
+    refresh(f);
     long base = whence == 0 ? 0 : whence == 1 ? (long)f->pos : whence == 2 ? (long)f->size : -1;
     if (base < 0) return -EINVAL;
     long np = base + off;
@@ -181,6 +217,7 @@ static long flush(struct ufd *f) {   /* the buffer back to the card, then read b
     if (n < 0 || (unsigned)n != f->size) return -EIO;
     for (unsigned i = 0; i < f->size; i++) if (back[i] != f->data[i]) return -EIO;
     f->dirty = 0;
+    mark_others(f, f->name, f->home[0] ? f->home : 0);
     return 0;
 }
 static long u_close(unsigned long fd) {   /* the descriptor goes even when the flush fails */
@@ -281,9 +318,12 @@ static long u_writefile(unsigned long upath, unsigned long buf, unsigned long le
     char walk[PATH_MAX + 1], *leaf;
     long err = copy_path(upath, walk);
     if (err) return err;
+    char name[PATH_MAX + 1];
+    for (int i = 0; i <= PATH_MAX; i++) { name[i] = walk[i]; if (!walk[i]) break; }
     char hb[HOME_DIR_MAX + 1];
     if ((err = path_enter(walk, 1, &leaf, 1, cur_home(hb)))) return err;
     int ok = fat_replace_file(leaf, (const void *)buf, (unsigned)len);
+    if (ok) mark_others(0, name, cur_home(hb));   /* 22.2.0: descriptors open on it read it again */
     path_leave();
     return ok ? (long)len : -ENOSPC;
 }

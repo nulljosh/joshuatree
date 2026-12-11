@@ -164,7 +164,7 @@ Each layer only leans on the ones above it on this page, so it reads top to bott
 | `tools/jpeg-host/wall.c` | Decodes `dunes_wall.h` with the host build of `drivers/jpeg.c`, making the same call `wall.c` makes, so `tools/checks/parkwall.py` has the kernel's own pixels (15.1.0). |
 | `tools/jpeg-host/tile.c` | Decodes one JPEG from stdin with the host build of `drivers/jpeg.c`, the call `kernel/wallmap.c` makes for a satellite tile, so `satellite-wallpaper-check.py` hashes the kernel's own pixels (15.4.1). |
 | `arch/arm64/userapps.S`, `arch/arm64/user_c.ld` | M3b (2.49.0) and M3c part 1 (2.50.0), C programs at EL0. |
-| `arch/arm64/ufile.c` | M3d (2.58.0): the file calls of `user/jtsys.h` for the one EL0 app, with i386's semantics from the System call ABI section. |
+| `arch/arm64/ufile.c` | M3d (2.58.0): the file calls of `user/jtsys.h` for the one EL0 app, with i386's semantics from the System call ABI section. 23.0.0, for Lua's test suite: an open holds 64 KB (8 before), there are 32 descriptors (12), an empty file opens instead of reading as missing, and descriptors on one file see each other's writes (a write marks the others stale; a stale one takes the writer's unsaved bytes or reads the card again). Check: `tools/checks/arm64-lua-suite-check.py`. |
 | `arch/arm64/main.c` (EL0 apps in windows), `arch/arm64/vectors.S` (`resume_user`) | M3e (2.59.0): the EL0 arena is 32 MiB since 6.76.3 (16 MiB before), sixteen 2 MiB blocks of 4 KiB pages; from block two up to the. |
 | `arch/arm64/pci.c`, `arch/arm64/xhci.c` | M4, USB keyboard and mouse on ARM. |
 | `arch/arm64/virtio.c`, `arch/arm64/virtio.h` | QEMU's virtio-mmio devices for the ARM64 build, moved out of `main.c` in 4.23.2: the slot scan, the queues, input (evdev events into `main.c`'s. |
@@ -327,7 +327,7 @@ Each layer only leans on the ones above it on this page, so it reads top to bott
 | `user/calendar.c` | Calendar, the Day, Week, Month and Year views with one event per day kept in `EVENTS.TXT` (and, since 6.19.0, a subscribed feed's days read from `SUBS.TXT`, never saved back, the person's own day winning), as a ring-3 program: the seventeenth app out of the kernel (1.9.12). Same views, keys and layout as the old in-kernel copy, drawn in the 8x16 font (the Year view halves it). Today comes from `SYS_TIME`, so the epoch-to-date and weekday math run in the program; `tools/checks/check-calendar.sh` sweeps that math against libc on the host. The file is rewritten whole after every save through the ordinary open, read, write and close calls, so it needed no new syscall. The event list lives in the zeroed pages past the image, since a flat binary has no `.bss`. Driven by `tools/checks/ring3calendar-check.py`. 19.2.0: Light and Dark palettes, Dark's first in each pair; on the Pi `draw()` asks `jt_dark()` and the idle loop repaints when Auto turns the theme. The accent's fills keep their white text in both; an event day's number and dot are `EVENT`, lighter in Dark. On i386 `dark` is the constant 0. |
 | `user/mail.c` | Mail, the inbox list, reader and compose sheet over `MAIL.TXT`, as a ring-3 program: the twenty-second app out of the kernel. Its in-kernel UI is gone; `kernel/mail.h` is now just the message array and load/save. |
 | `user/mailpi.c` | Mail on the Pi before a sign-in, three panes at the Mac Mail scale (mailboxes, list, reading pane) over `JT/MAIL.TXT`. With no mail its reading pane has a Sign in button (13.25.0): Enter or a click asks the kernel for its sign-in sheet (`JT_SYS_MAIL`, `arch/arm64/mail_sheet.h`), so the app password never passes through this ring-3 app.5.4 removed the made-up sample messages it used to show. Once mail is signed in, the Mail tile opens the real inbox in Blackcomb instead (6.32.0). |
-| `user/lua_pi.c` | 22.1.0, toward 23 (Ports): the lua app, Lua 5.4.7's own interpreter (`third_party/lua`, MIT, unchanged; `lua.c`'s main renamed `lua_main`) on `user/libc`. `_start` splits the words `JT_SYS_ARGS` gives like a shell, quotes kept together, so `userrun lua -e "print(1)"` and `userrun lua T.LUA` work from the Terminal. About 230 KB of the 384 KiB an app may be. Check: `tools/checks/arm64-lua-check.py`. |
+| `user/lua_pi.c` | 22.1.0, 23 (Ports): the lua app, Lua 5.4.7's own interpreter (`third_party/lua`, MIT, unchanged; `lua.c`'s main renamed `lua_main`) on `user/libc`. `_start` splits the words `JT_SYS_ARGS` gives like a shell, quotes kept together, so `userrun lua -e "print(1)"` and `userrun lua T.LUA` work from the Terminal. About 230 KB of the 384 KiB an app may be. Check: `tools/checks/arm64-lua-check.py`. 23.0.0: Lua's own suite (`third_party/lua/testes`, unchanged) passes in its portable and soft modes (`arm64-lua-suite-check.py`), with the app stack at 1 MiB (main.c `APP_STACK_PAGES`, 64 KB before) and `LUAI_MAXSTACK` at 200000 under `JT_LUA`, the one change to Lua's sources, so a runaway recursion ends in Lua's stack overflow error before the 27 MiB heap runs out. |
 | `user/libc/libc.c` | 22.1.0: the C library ports build against (`-nostdlibinc -isystem user/libc/include`, clang's own stddef, stdarg, stdint, limits and float headers beside it): string, ctype, the strto* family, qsort, bsearch, exit and atexit (stdio flushed), getenv (none), time over `JT_SYS_TIME`, clock from the virtual counter EL0 may read (`desk.c` sets CNTKCTL_EL1.EL0VCTEN), UTC mktime, gmtime and strftime, the C locale, and fma and copysign. Its headers (`stdio.h`, `stdlib.h`, `string.h`, `math.h`, `errno.h`, `setjmp.h`, `time.h`, `locale.h`, `signal.h`, `assert.h`, `endian.h`, `ctype.h`, `unistd.h`) declare only what is here. `hidden.h`, forced in with `-include`, makes every symbol hidden, so a PIE app takes a function's address with adrp/add and needs no GOT, which `user_c.ld` refuses. The doubles' maths is musl 1.2.5's (`third_party/musl`, MIT), built with `-Dhidden=`. |
 | `user/libc/malloc.c` | 22.1.0: malloc, free, calloc and realloc over `JT_SYS_BRK`. Boundary tags, 96 free bins (exact below 1 KiB, by powers of two above), a wilderness block at the top grown 256 KiB at a time; a split gives its rest back to the top or merges it with a free neighbour, and realloc grows in place into the top or the next free block. |
 | `user/libc/stdio.c` | 22.1.0: buffered FILEs over open, read, write, lseek and close: stdout line buffered, stderr not at all, stdin flushing stdout before it waits. fopen's r, w, a and + modes, ungetc, fseek and ftell that account for the read-ahead, tmpfile (removed on close), remove, rename (a copy, as there is no rename call), perror. `printf.c` is the formatting: one engine behind every printf, writing to a FILE through `__jt_fput` or to a string. |
@@ -363,7 +363,7 @@ Each layer only leans on the ones above it on this page, so it reads top to bott
 | `drivers/ata.c` | Reads and writes the hard disk. |
 | `drivers/blockdev.c` | One `read_sector` / `write_sector` table so the filesystem does not care whether the bytes come from a disk or from RAM. |
 | `drivers/ramdisk.c` | The RAM-backed block device. |
-| `drivers/fat.c` | FAT16 with real subdirectories, writes and 8.3 names. |
+| `drivers/fat.c` | FAT16 and FAT32 with real subdirectories, writes and 8.3 names. 23.0.0: a lookup also finds a file by its long name (the pieces a Mac or mtools writes before the short entry, matched by checksum, letters in either case), and a delete removes those pieces too; names it creates are still 8.3, and a replaced file keeps its short name so its long one still fits. |
 | `drivers/ramfs.c` | A tiny flat in-memory filesystem, eight files of 4KB. Exists so the VFS has a second backend to prove it abstracts anything. |
 | `drivers/vfs.c` | The filesystem switch. Every app and every shell command goes through here instead of calling FAT directly. |
 | `drivers/trash.c` | Recoverable delete. |
@@ -1634,6 +1634,14 @@ Condensed 2026-10-12. The line numbers and per-finding write-ups are in git hist
 
 What keeps going wrong when agents work this repo, and the rule that stops it.
 
+### A slow check can hide a stall
+
+`e1000-check.py` passed in 86 s while the same 72 GETs on the RTL8139 took 7. Nobody asked why until CI lost one GET in 72. A packet capture showed every GET done in milliseconds and then a second of silence. `net_init` runs before every fetch, and `e1000_init` reset the card each time. QEMU's e1000 then refuses frames for 1000 ms after the RCTL write. Once that was fixed and the GETs got fast, a race showed up: a ring-3 fetch checked that the one connection was free, the desktop's weather fetch took it, and the ring-3 fetch failed with -EIO (`drivers/http.c` `http_claim`, 22.1.0). Rules: a driver's init must be safe to call twice; a check bounds its own run time (`e1000-check.py` fails over 45 s); a test-then-set on shared state is one atomic step.
+
+### Linux clang and Apple clang read the same flags differently
+
+`user/libc/setjmp.S` saves d8 to d15 and built cleanly on this Mac with the kernel's `CC`, which carries `-mgeneral-regs-only`. Apple's clang ignores that flag for assembly; the Linux clang in CI applies it, so every arm64 build failed there (22.1.0). Rule: a file that needs the FPU builds with `UFPCC`, and an assembly file names its own features (`.arch armv8-a+fp+simd`), so the result does not depend on whose clang reads it.
+
 ### QEMU gives a PC a card unless told not to
 
 With no network option, QEMU's i386 `pc` machine adds an e1000 on the user network. That meant nothing until 21.2.0 taught the kernel e1000; then 158 checks that had always booted offline came up online, and every CI shard went red. Rule: every i386 boot in `tools/checks/` and the screenshot tools passes `-nic none`, which drops only the default card, so a check that wants a network still names it with `-net`.
@@ -1746,7 +1754,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 - `JT_KEEP_TMP=1` keeps it for debugging.
 - `tools/checks/tmp-paths-check.py` fails any new fixed `/tmp/jt-*` path.
 
-### The suite (433 checks)
+### The suite (434 checks)
 
 | What it proves | File | Mode |
 |---|---|---|
@@ -2029,6 +2037,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 | Intel e1000 wired Ethernet (21.2.0): the i386 kernel on only an e1000 card takes a lease and makes the 72 ring-3 GETs | `tools/checks/e1000-check.py` | once |
 | user/libc float text (22.1.0): 4000 doubles through 15 printf formats match the host, 8000 texts read back to the exact bits through strtod | `tools/checks/libc-float-host-check.py` | once |
 | Lua 5.4.7 on the Pi (22.1.0): lua -v, a quoted -e chunk, and a script of 20 libc tests (exact floats, musl maths, pcall, gc, files, time) in headless QEMU | `tools/checks/arm64-lua-check.py` | once |
+| Lua's own test suite on the Pi (23.0.0): all.lua in portable and soft mode ends "final OK !!!", over long names, 64 KB opens, shared descriptors and a 1 MiB app stack, in headless QEMU | `tools/checks/arm64-lua-suite-check.py` | once |
 | Burrow view switcher: List/Icons choice is saved to BURROW.TXT and a fresh run reads it back | `tools/checks/filesview-check.py` | once |
 | Demo canvas fills its frame, pixelated only at an exact 1:1 map | `tools/checks/democrisp-check.mjs` | once |
 | Landing hero: a real portrait before any click (pixels, undistorted), default boot opens Samantha's face, Esc reaches the desktop, ?desktop opts out, phone and tablet hold; fails if the poster is removed | `tools/checks/hero-poster-check.mjs` | once |

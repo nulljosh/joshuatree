@@ -26,10 +26,11 @@ SHIPPED = [   # (date, version, what it brought): docs/ROADMAP.md's Shipped list
     ('Dec 10', '20.0', 'themes: six looks in Settings'),
     ('Dec 10', '21.0', 'a smooth desktop'),
     ('Dec 10', '22.0', 'a network you can lean on'),
+    ('Dec 10', '23.0', 'ports: Lua runs its own tests'),
 ]
 NEXT = [
-    ('23', 'ports: Lua and a POSIX subset'),
     ('24', 'locked memory'),
+    ('25', 'verified boot'),
 ]
 
 W = 420

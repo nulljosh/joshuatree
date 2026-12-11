@@ -745,7 +745,11 @@
 ** space (and to reserve some numbers for pseudo-indices).
 ** (It must fit into max(size_t)/32 and max(int)/2.)
 */
-#if LUAI_IS32INT
+#if defined(JT_LUA)
+/* Joshua Tree (22.2.0): an app's heap is 27 MiB, and a million slots (16 MB, grown by doubling, so 24 at once) runs it
+   out before the stack overflow error the tests expect. The one change to Lua's sources. */
+#define LUAI_MAXSTACK		200000
+#elif LUAI_IS32INT
 #define LUAI_MAXSTACK		1000000
 #else
 #define LUAI_MAXSTACK		15000

@@ -178,10 +178,25 @@ static int mode_flags(const char *m, int *fl) {
     }
     return o;
 }
+/* 22.2.0: the kernel takes paths under JT/ with no "." parts, so "./x.lua" (Lua's package.path) and "a/./b" lose them */
+static const char *plain_path(const char *p, char *buf, size_t cap) {
+    size_t n = 0;
+    while (*p) {
+        if (p[0] == '.' && (p[1] == '/' || !p[1])) { p += p[1] ? 2 : 1; continue; }
+        while (*p && *p != '/') { if (n + 1 >= cap) return "/";   /* too long for the kernel anyway: a path it refuses */
+                                   buf[n++] = *p++; }
+        while (*p == '/') p++;
+        if (*p) { if (n + 1 >= cap) return "/"; buf[n++] = '/'; }
+    }
+    while (n && buf[n - 1] == '/') n--;
+    buf[n] = 0;
+    return buf;
+}
 static FILE *open_into(FILE *f, const char *path, const char *mode) {
     int fl, o = mode_flags(mode, &fl);
     if (o < 0) return 0;
-    int fd = jt_open(path, o);
+    char pb[128];
+    int fd = jt_open(plain_path(path, pb, sizeof pb), o);
     if (fd < 0) { errno = -fd < 200 ? -fd : ENOENT; return 0; }
     f->fd = fd; f->flags = fl | (f->flags & F_STATIC); f->mode = _IOFBF; f->ungot = -1; f->rpos = f->rend = f->wlen = 0;
     return f;
@@ -224,7 +239,7 @@ FILE *tmpfile(void) {
     if (f) f->temp = strdup(n);
     return f;
 }
-int remove(const char *path) { int r = jt_unlink(path); if (r < 0) { errno = ENOENT; return -1; } return 0; }
+int remove(const char *path) { char pb[128]; int r = jt_unlink(plain_path(path, pb, sizeof pb)); if (r < 0) { errno = ENOENT; return -1; } return 0; }
 int rename(const char *from, const char *to) {   /* no rename call: copy, then remove the old one */
     FILE *a = fopen(from, "r");
     if (!a) return -1;
