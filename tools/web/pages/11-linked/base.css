@@ -1,0 +1,10 @@
+body { margin: 0; font-family: sans-serif; font-size: 16px; color: #222; }
+.bar { background: #0062cc; color: #fff; padding: 12px 24px; }
+.bar a { color: #fff; margin-left: 16px; }
+.brand { font-weight: bold; }
+main { padding: 8px 24px; max-width: 640px; }
+h1 { font-size: 28px; color: #c00; margin: 16px 0 8px; }
+.lede { font-size: 18px; line-height: 1.5; }
+.note { border: 2px solid #000; padding: 10px; background: #fff; }
+.cards { list-style: none; padding: 0; }
+.cards li { display: inline-block; padding: 6px 12px; margin-right: 8px; border: 1px solid #bbb; }

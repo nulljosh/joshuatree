@@ -26,8 +26,13 @@ unsigned browser_images_loaded(void);
 #define WEB_STYLES 4096           /* computed styles, one per element; past that an element takes its parent's */
 #define WEB_SCRATCH (512u << 10)  /* the parsed rules */
 #define WEB_ITEMS 12288           /* boxes, words, rules and images, in paint order */
+#define WEB_CSS (512u << 10)      /* 26.5.0: the page's <link rel=stylesheet> sheets, fetched as it loads */
 void *kmalloc(unsigned int n);
+unsigned long heap_mark(void); void heap_release(unsigned long m);
+int browser_resolve(const char *href, unsigned n, char *out, unsigned *num); int browser_get(const char *url, char **body, unsigned *n);   /* browser.c */
 static unsigned char *arena, *scratch;
+static char *css_pool;
+static const char *lsheet[DOM_SHEETS]; static unsigned lsheet_len[DOM_SHEETS], lsheet_sum[DOM_SHEETS], nlinked;
 static struct css_style *st;
 static struct lay_item *items;
 void web_init(void) {   /* text.c's text_init, at boot */
@@ -35,6 +40,7 @@ void web_init(void) {   /* text.c's text_init, at boot */
     arena = kmalloc(WEB_ARENA); scratch = kmalloc(WEB_SCRATCH);
     st = kmalloc(WEB_STYLES * sizeof *st); items = kmalloc(WEB_ITEMS * sizeof *items);
     if (!arena || !scratch || !st || !items) { arena = 0; uart_puts("web: no room for the engine, Blackcomb shows text\n"); }
+    css_pool = kmalloc(WEB_CSS);   /* none: pages draw without their linked sheets */
 }
 static struct dom d;
 static struct lay o;
@@ -52,10 +58,43 @@ static int img_size(void *u, int k, int *w, int *h) {   /* the size the page's c
 }
 static const struct lay_font font = { 0, webtext_width, webtext_metrics, img_size };
 
+/* 26.5.0: the page's linked sheets, each resolved against the page and fetched with browser.c's own fetch (its cookies,
+   https), into css_pool in order. One that does not come back 200, or does not fit what is left, is left out, as Chrome
+   leaves out a sheet that fails. A page loaded again with the same sheets (a click its scripts took, 26.4.0) keeps the
+   ones it has: each is known by a sum of its resolved address. */
+static unsigned url_sum(const char *u) { unsigned s = 2166136261u; while (*u) s = (s ^ (unsigned char)*u++) * 16777619u; return s; }
+static void fetch_sheets(void) {
+    static char url[1024];   /* URL_MAX */
+    unsigned sum[DOM_SHEETS], nl = 0, same = 1;
+    for (unsigned i = 0; i < d.nsheet; i++) {
+        if (!d.sheet_link[i]) continue;
+        unsigned num; url[0] = 0;
+        sum[nl] = browser_resolve(d.sheet[i], d.sheet_len[i], url, &num) && url[0] ? url_sum(url) : 0;
+        if (nl >= nlinked || sum[nl] != lsheet_sum[nl]) same = 0;
+        nl++;
+    }
+    if (same && nl == nlinked) return;
+    unsigned used = 0; nl = 0;
+    for (unsigned i = 0; i < d.nsheet; i++) {
+        if (!d.sheet_link[i]) continue;
+        unsigned k = nl++, num; char *body; unsigned bn = 0; int st = -1;
+        lsheet[k] = 0; lsheet_len[k] = 0; lsheet_sum[k] = sum[k];
+        unsigned long mark = heap_mark();
+        if (css_pool && sum[k] && browser_resolve(d.sheet[i], d.sheet_len[i], url, &num) && url[0]) st = browser_get(url, &body, &bn);
+        if (st == 200 && bn <= WEB_CSS - used) {
+            for (unsigned j = 0; j < bn; j++) css_pool[used + j] = body[j];
+            lsheet[k] = css_pool + used; lsheet_len[k] = bn; used += bn;
+            uart_puts("web: sheet "); uart_dec(k + 1); uart_puts(" fetched, "); uart_dec(bn); uart_puts(" bytes\n");
+        } else { uart_puts("web: sheet "); uart_dec(k + 1); uart_puts(" did not load\n"); lsheet_sum[k] = 0; }
+        heap_release(mark);
+    }
+    nlinked = nl;
+}
 int web_load(const char *h, unsigned n) {
     ready = 0; laid_w = -1;
     if (!n || !arena || !webtext_init()) return 0;
     if (!dom_parse(&d, h, n, arena, WEB_ARENA) || d.truncated) { uart_puts("web: page too big for the engine\n"); return 0; }
+    fetch_sheets();
     ready = 1;
     return 1;
 }
@@ -64,7 +103,10 @@ int web_ready(void) { return ready; }
 
 static void relayout(int w, unsigned vh) {
     const char *sh[DOM_SHEETS]; unsigned shl[DOM_SHEETS], ns = 0;
-    for (unsigned i = 0; i < d.nsheet; i++) if (!d.sheet_link[i]) { sh[ns] = d.sheet[i]; shl[ns++] = d.sheet_len[i]; }   /* linked sheets: not fetched yet */
+    for (unsigned i = 0, k = 0; i < d.nsheet; i++) {   /* in the page's order: a <style> block, or the linked sheet fetch_sheets kept */
+        if (!d.sheet_link[i]) { sh[ns] = d.sheet[i]; shl[ns++] = d.sheet_len[i]; }
+        else if (k < nlinked && lsheet[k++]) { sh[ns] = lsheet[k - 1]; shl[ns++] = lsheet_len[k - 1]; }
+    }
     if (!css_cascade(&d, sh, shl, ns, st, WEB_STYLES, (unsigned)w, vh, scratch, WEB_SCRATCH)) { ready = 0; uart_puts("web: styles did not fit\n"); return; }
     o.it = items; o.cap = WEB_ITEMS; o.count = 0;
     layout(&d, st, w, &font, &o);
