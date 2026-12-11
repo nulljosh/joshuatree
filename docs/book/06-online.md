@@ -14,6 +14,8 @@ BearSSL stops at TLS 1.2, so for 21.1 the Pi got its own TLS 1.3, the version mo
 
 A connection kept open for the next question can die quietly, when a server or a router in between forgets it. Since 21.2 the Pi checks first: if the other side has said nothing for five seconds, it sends an empty packet that any live computer answers, and opens a fresh connection when no answer comes. PCs got a second wired card too, Intel's e1000, the one almost every PC and virtual machine offers.
 
+Version 22 is all of that together, and its test is blunt: a hundred megabytes, over TLS 1.3, through a link that throws away one packet in twenty in both directions. Every byte arrives and the fingerprint matches. It is slow in the emulator, forty-six minutes, because the emulator waits a whole second before it sends a lost packet again, but nothing is lost and nothing has to start over.
+
 > **Try it yourself** Type `shasum https://example.com/` in Terminal. It downloads the page without keeping it and prints its size, how long it took and its SHA-256 fingerprint.
 
 ## Mail and calendars
