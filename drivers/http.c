@@ -91,15 +91,19 @@ static void keep_location(const char *raw, unsigned int hdr_end) {
 }
 
 /* 2.0.0: a ring-3 fetch used to fail with -EIO the instant the desktop (the Weather window's geocode,
-   ip-api and forecast calls, each able to sit out a 20 s DNS or connect wait) held the one connection,
-   and every fetch after it failed the same way until that call ended: Samantha's 72 face frames hit it
-   from about the 23rd. net.c is still one connection at a time, so the honest fix is to queue behind
-   the holder for a bounded time instead of treating it as a network error. Needs interrupts on (the
-   caller sets IF) so ticks advance and the desktop's own fetch keeps running to completion. Returns 1
-   once the stack is free, 0 if it was still held when max_ticks ran out (the caller says -EBUSY). */
-int http_wait_idle(unsigned int max_ticks) {
+   ip-api and forecast calls, each able to sit out a 20 s DNS or connect wait) held the one connection.
+   net.c is still one connection at a time, so a ring-3 fetch queues behind the holder for a bounded time.
+   22.1.0: it now takes the connection for its whole call. It used to wait for it to be free and then ask
+   for it, and the desktop (a task of its own) could take it in between: the ring-3 fetch then found it
+   held and failed with -EIO, about one GET in 72 once e1000 fetches got fast. The test and the set are one
+   atomic step, here and in every fetch. http_claim returns 1 holding it, 0 if another fetch still held it
+   after max_ticks (the caller says -EBUSY); the holder uses the _held calls and ends with http_unclaim.
+   Needs interrupts on (the caller sets IF) so ticks advance and the other fetch can finish. */
+static int take(void) { return !__sync_lock_test_and_set(&in_flight, 1); }
+static void give(void) { __sync_lock_release(&in_flight); }
+int http_claim(unsigned int max_ticks) {
     unsigned int deadline = ticks() + max_ticks;
-    while (in_flight) {
+    while (!take()) {
         if ((int)(ticks() - deadline) >= 0) return 0;
 #if defined(__i386__)
         __asm__ volatile ("sti; hlt"); /* kernel only: the host fuzz build never calls this */
@@ -107,6 +111,7 @@ int http_wait_idle(unsigned int max_ticks) {
     }
     return 1;
 }
+void http_unclaim(void) { give(); }
 
 static int http_body_only(u32 ip, unsigned short port, const char *req, u32 req_len,
                            void *body_out, u32 body_maxlen, char *raw, u32 raw_cap, u32 reply_timeout_ticks) {
@@ -133,15 +138,19 @@ int http_get(const char *host, const char *path, unsigned short port,
     return http_get_timeout(host, path, port, body_out, body_maxlen, 0);
 }
 
-int http_get_timeout(const char *host, const char *path, unsigned short port,
-                     void *body_out, unsigned int body_maxlen, unsigned int reply_timeout_ticks) {
+int http_get_timeout_held(const char *host, const char *path, unsigned short port,
+                          void *body_out, unsigned int body_maxlen, unsigned int reply_timeout_ticks) {
     u32 ip;
     last_status = 0;
-    if (in_flight) return -1;
-    in_flight = 1;
     int r = -1;
     if (resolve_host(host, &ip)) r = http_get_locked(ip, host, path, port, body_out, body_maxlen, reply_timeout_ticks);
-    in_flight = 0;
+    return r;
+}
+int http_get_timeout(const char *host, const char *path, unsigned short port,
+                     void *body_out, unsigned int body_maxlen, unsigned int reply_timeout_ticks) {
+    if (!take()) { last_status = 0; return -1; }
+    int r = http_get_timeout_held(host, path, port, body_out, body_maxlen, reply_timeout_ticks);
+    give();
     return r;
 }
 static int http_get_locked(u32 ip, const char *host, const char *path, unsigned short port,
@@ -203,13 +212,19 @@ int http_post_timeout(const char *host, const char *path, unsigned short port,
                        const char *body, unsigned int body_len,
                        void *response_out, unsigned int response_maxlen,
                        unsigned int reply_timeout_ticks) {
+    if (!take()) { post_bearer = 0; post_type = 0; return -1; }   /* the one-shot settings never outlive their POST */
+    int r = http_post_timeout_held(host, path, port, body, body_len, response_out, response_maxlen, reply_timeout_ticks);
+    give();
+    return r;
+}
+int http_post_timeout_held(const char *host, const char *path, unsigned short port,
+                           const char *body, unsigned int body_len,
+                           void *response_out, unsigned int response_maxlen,
+                           unsigned int reply_timeout_ticks) {
     u32 ip;
-    if (in_flight) { post_bearer = 0; post_type = 0; return -1; }   /* the one-shot settings never outlive their POST */
-    in_flight = 1;
     int r = -1;
     if (resolve_host(host, &ip)) r = http_post_locked(ip, host, path, port, body, body_len, response_out, response_maxlen, reply_timeout_ticks);
     post_bearer = 0; post_type = 0;
-    in_flight = 0;
     return r;
 }
 static int http_post_locked(u32 ip, const char *host, const char *path, unsigned short port,

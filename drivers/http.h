@@ -21,9 +21,17 @@ int http_last_status(void);
 /* 13.14.0: the last reply's Location header, its path only; "" when it had none. */
 const char *http_last_location(void);
 
-/* Waits (interrupts must be on) for the one-connection net stack to be free, up to max_ticks.
-   1 = free, 0 = still held by another fetch (the caller reports -EBUSY, not a network error). */
-int http_wait_idle(unsigned int max_ticks);
+/* Takes the one-connection net stack for a whole call (interrupts must be on), waiting up to max_ticks.
+   1 = held, 0 = another fetch still held it (the caller reports -EBUSY, not a network error). The holder
+   fetches with the _held calls and ends with http_unclaim (22.1.0, http.c). */
+int http_claim(unsigned int max_ticks);
+void http_unclaim(void);
+int http_get_timeout_held(const char *host, const char *path, unsigned short port,
+                          void *body_out, unsigned int body_maxlen, unsigned int reply_timeout_ticks);
+int http_post_timeout_held(const char *host, const char *path, unsigned short port,
+                           const char *body, unsigned int body_len,
+                           void *response_out, unsigned int response_maxlen,
+                           unsigned int reply_timeout_ticks);
 
 /* Same idea, HTTP/1.0 POST with a Content-Length body (application/json).
    host also accepts a plain dotted-quad IP literal, skipping DNS, which is

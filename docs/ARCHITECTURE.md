@@ -375,9 +375,9 @@ Each layer only leans on the ones above it on this page, so it reads top to bott
 | `drivers/pci.c` | Walks the PCI bus so the kernel can find its own network card. |
 | `drivers/rtl8139.c` | Driver for the RTL8139 card, QEMU's default. |
 | `drivers/ne2k.c` | Driver for the NE2000 card, which is what the browser emulator provides. |
-| `drivers/e1000.c`, `drivers/e1000.h` | Intel 8254x (e1000) wired Ethernet for PCs (21.2.0), tried after RTL8139 and NE2000: BAR0's registers mapped with `paging_map_region` (QEMU's I/O window is a stub), 8 receive and 8 transmit descriptors in .bss, one send buffer since each send waits. `e1000-check.py`. |
+| `drivers/e1000.c`, `drivers/e1000.h` | Intel 8254x (e1000) wired Ethernet for PCs (21.2.0), tried after RTL8139 and NE2000: BAR0's registers mapped with `paging_map_region` (QEMU's I/O window is a stub), 8 receive and 8 transmit descriptors in .bss, one send buffer since each send waits. `e1000-check.py`. 22.1.0: started once (a second `e1000_init` only reports the card), 16 receive slots. |
 | `drivers/net.c`, `drivers/dns.h` | Ethernet, ARP, IPv4, UDP, DNS and TCP, built up from raw frames on top of whichever card was found (on ARM, the card behind `drivers/nic.h`). 21.1.0: the stream (`tcp_open`, `tcp_write`, `tcp_read`) resends what is not acknowledged (a doubling timer from 300 ms to 6 s, and three duplicate ACKs), resends its SYN, and keeps what arrives past a hole in a receive ring with a bit per byte until the hole fills; the ring is the window it offers (64 KiB with `NET_NIC`, 8 KiB on i386). |
-| `drivers/http.c` | `http_get` and `http_post` over that TCP. Plain HTTP only. There is no TLS. |
+| `drivers/http.c` | `http_get` and `http_post` over that TCP. Plain HTTP only. There is no TLS. 22.1.0: the one connection is taken with an atomic test-and-set; a ring-3 fetch holds it for its whole call (`http_claim`, the `_held` calls, `http_unclaim`). |
 | `drivers/html.c` | A deliberately tiny HTML-to-text converter, enough to read a page or a ported app. |
 | `drivers/json.c` | A small JSON reader for the weather, geolocation and chat responses. |
 
