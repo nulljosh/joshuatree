@@ -1,0 +1,578 @@
+{
+ "start": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/form",
+ "steps": [
+  [
+   "click",
+   "main a[href=\"/en-US/docs/Web/API/HTMLFormElement/elements\"] >> nth=0",
+   {
+    "tag": "a",
+    "name": "",
+    "href": "/en-US/docs/Web/API/HTMLFormElement/elements",
+    "x": 224,
+    "y": 362
+   }
+  ]
+ ],
+ "visits": [
+  "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/form",
+  "https://developer.mozilla.org/en-US/docs/Web/API/HTMLFormElement/elements"
+ ],
+ "plain": [
+  "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/form",
+  "https://developer.mozilla.org/en-US/docs/Web/API/HTMLFormElement/elements"
+ ],
+ "responses": [
+  {
+   "url": "https://0da7a0a7-a832-49d4-be01-81ae1c98829d.mdnplay.dev/runner.html?uuid=0da7a0a7-a832-49d4-be01-81ae1c98829d&state=pZDNTutADIVfxXjVSkkL25B0BTt2bGczybjtXM1PmHhCK8S7IyfkXooQSNxNEh8f%2B3zxCx7ZO6yw3sfkQXdsY2gUKgRPfIymUXggVgid08PQKBRfSSfte0cKdyoA1MaO3%2FUBaqdbcrCPqVEYtJfOfWBKcI45gSgV1NvJtYzY0GcGPvfUKGQ6CYQY%2F24Aa%2F59J3rKNpGB7Yy0NXb8DRx5bd0l3SR9j%2Fc%2BtfAt5QS4FP9DeBE25NZbucaoXRbhMbdDl2xLVwo%2Fba%2B3snCnAhbYDQNWU8DmYwq8yICxQ%2B%2F0uQLWraNbFV5VUMHY8UdvmeLz4p8uVKgw835l7si5W9G9TgcbyjYyR1%2FBzXV%2FutgyT%2FfaGBsOZbKHI390YYF%2F5HdM7LKnwJunTOn8SI46jmk1H1LheqONuR8p8IMdmAJJazlgASuS1hqa3Rw3lZs%2BTe872uvseLWWRHlggWbWJNmeStZtSwYL5CN5wgqdYOLrGw%3D%3D",
+   "status": 200,
+   "type": "text/html",
+   "file": "327cad8c72440c39.gz"
+  },
+  {
+   "url": "https://bcd.developer.mozilla.org/bcd/api/v0/current/api.HTMLFormElement.elements.json",
+   "status": 200,
+   "type": "application/json",
+   "file": "6f1c4a3e92cbb990.gz"
+  },
+  {
+   "url": "https://bcd.developer.mozilla.org/bcd/api/v0/current/html.elements.form.json",
+   "status": 200,
+   "type": "application/json",
+   "file": "a0c317b88152d486.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/api/v1/whoami",
+   "status": 200,
+   "type": "application/json",
+   "file": "a0e0dec912905e5e.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/en-US/docs/Web/API/HTMLFormElement/elements",
+   "status": 200,
+   "type": "text/html",
+   "file": "d3233eac7a42a68c.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/form",
+   "status": 200,
+   "type": "text/html",
+   "file": "22a108c27502d82f.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/pimg/aHR0cHM6Ly9zdGF0aWM0LmJ1eXNlbGxhZHMubmV0L3V1LzIvMTc2NDc2LzE3ODM2MTI1NDEtb3RhcmktdG9wLWJhci1sb2dvLTEucG5n.%2BcniFZmdtAKYaUnGyWpE3VuPBMJeXeT%2FQsNbLnzixoM%3D",
+   "status": 200,
+   "type": "image/png",
+   "file": "114b0f9c13e1edaa.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/pimg/aHR0cHM6Ly9zdGF0aWM0LmJ1eXNlbGxhZHMubmV0L3V1LzIvMTc2NDc2LzE3ODM2MTIyMzUtb3Rhcmktc2lkZWJhci5wbmc%3D.9LtXOhZk35YI%2BduXCnCdWycPjP9iHXSpt6Y1BTDwOF4%3D",
+   "status": 200,
+   "type": "image/png",
+   "file": "d4eafbc464eaec95.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/pimg/aHR0cHM6Ly9zdGF0aWM0LmJ1eXNlbGxhZHMubmV0L3V1LzIvMTgyODA3LzE3OTU0NzMyNjktRGVzY29wZV9NRE5fQm90dG9tX0Jhbm5lcl9SdW5fb2ZfU2l0ZV8xNDU2XzE4MF8ucG5n.uZ32snZrDOjXK9pste4IIjplw%2FxBs06BA8bwpQnHD%2FU%3D",
+   "status": 200,
+   "type": "image/png",
+   "file": "7d6d849073c8d51c.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/pimg/aHR0cHM6Ly9zdGF0aWM0LmJ1eXNlbGxhZHMubmV0L3V1LzIvMTgyODA3LzE3OTYyMzU3ODItMTc5MzQ2MDA0NS1Nb25nb0RCX1NsYXRlQmx1ZV9yZXNpemVkLnBuZw%3D%3D.s8m6xqjhaciT2UCtKQvLc0R9eXQzj7AxcSjE4HpFyvM%3D",
+   "status": 200,
+   "type": "image/png",
+   "file": "f5983dfa6a77cd82.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/pong/get",
+   "status": 200,
+   "type": "application/json",
+   "file": "a9ca1b652904a6bf.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/1216.adee8e88502c83c4.js",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "b13f2e08cd2485ab.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/1477.c6afa52b9d384778.js",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "2a852c101199c2ad.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/1598.4c7a72046e7c45e3.js",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "43dbf87795347278.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/169.23909351a74e6b36.js",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "dc5b360dce88a03f.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/1825.0d14bd112822f382.js",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "d22d4b619c1e38b8.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/1861.d9982794d0b37353.js",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "6a47821d2816fd47.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/1996.64327beddec7418c.js",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "f86adb130834c9e9.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/2080.374c4a6b69da19f8.js",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "d2dff71d9d7bc527.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/2173.e4cf27768dc67e97.js",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "7ab05e378e80353d.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/2448.c99efd3cad4258a4.js",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "25aa6b6ceaeff04a.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/251.6614e3934cb25b0f.js",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "df00f93bbbb3aa95.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/2568.d3646b331e2d506e.js",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "2ac7b4b16c293a67.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/270.c4deb27edf934078.css",
+   "status": 200,
+   "type": "text/css",
+   "file": "5c9880e7f79b8f2d.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/2868.b632e12181b140f4.js",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "e055c6e4c98dee59.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/3047.e045d379d98b6114.js",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "81081ac04a5f8029.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/3148.055ba1679fbb6d2b.js",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "5fe3b37a79ab9a82.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/3690.a2f0b0c759e12a81.js",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "5f90b02b3a756213.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/3708.c45faaa59ea2b8df.js",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "6f2b9da9c91e849c.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/3711.7c1bd920e843d14a.js",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "46a798bd2f7519ab.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/3818.05e121085f8d2a13.js",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "1aa8c4165d4ce8c2.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/3980.0d39567d4cffc10c.js",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "15669a766f4b310f.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/4060.e0ab798a234b1e69.js",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "74f6bd48c6279503.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/4098.b75ec4f042afcbf7.js",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "99360d11b5f8c327.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/4249.42aef9287ce5936f.js",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "5761f26a05d10b03.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/4419.8594663437403511.js",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "16395429c2749c19.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/4462.a978bc78317f1505.js",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "cb108818468c6bdd.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/4585.4c6fa4559c9414f8.js",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "7d1415d085ffd89a.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/4920.b9fb880ee7bfc5e8.js",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "c01b499ffb521826.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/5196.7d19eb27a7f5293b.js",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "8ac04ef39923686f.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/5338.7b3d282ff8e69d52.js",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "838383670f814115.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/5542.c9e423d4fefcc1ea.js",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "9190356fee324fcf.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/5909.ac5ae88ac40238f0.js",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "c2fb042f22783cde.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/5950.95e3ecf445db61eb.js",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "cb47bd65ae9a045b.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/6216.1cbc5b9d0934263b.js",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "2bacbd43bc741d59.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/640.283d05a87b4d0069.js",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "142c346ff0cdb29a.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/7065.e1a47afeee9fac2b.js",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "8bb9eb616a7543bd.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/7432.bc236bcf79659569.js",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "ccb3e67d669d2920.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/7489.1eec449212b87af9.js",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "0bf63c7b65dab130.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/749.e2df7a28b57ad20e.js",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "a6450d8b470b6b56.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/7841.92afe0a2935d7541.js",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "c0233bcbbe2df0da.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/7938.0f787210a8064a40.js",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "520a5efe6567cebc.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/8121.e3543d8dfc473b9c.js",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "e2e21af91478021c.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/8280.6502bdc0c135da50.js",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "0c445f8d11bd9ab0.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/8401.001068c329b31f50.js",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "7e3ff64d4d8a2990.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/8520.7de8de70e52e1d5e.js",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "eecd4f24745b79e9.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/8926.14f50cc23e66c422.js",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "d478c07331555cc0.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/9099.add8caffbb196987.js",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "c3510672cfc47c2f.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/9204.f52dfb590b6fad0a.js",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "1d663808b3b42937.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/9228.c46ef79d5582674d.css",
+   "status": 200,
+   "type": "text/css",
+   "file": "4d522385096a5e88.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/9234.56607bca6d457eec.js",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "51dcbe3f220ec17c.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/9404.2e55238c52add5fb.js",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "2614acf81315c677.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/9515.519f02eed89d9a88.js",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "80b554912db696fc.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/9647.d13ab8d865cfc6dc.js",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "ac3c01c040b900d6.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/9743.26505585db0e573e.js",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "305d80974149796b.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/index.6c25f2ee0dfef78a.js",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "7105674ec8516f26.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/runtime.e5ea301a7b74b471.js",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "ef222496f977c560.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/styles-a11y-menu.5796ee87cb69f93f.css",
+   "status": 200,
+   "type": "text/css",
+   "file": "cd91104f4e6fa90c.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/styles-article-footer.81ae18c89fc527dc.css",
+   "status": 200,
+   "type": "text/css",
+   "file": "155bf7a272933687.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/styles-baseline-indicator.dcd17e42ea043f53.css",
+   "status": 200,
+   "type": "text/css",
+   "file": "a57bca9b0c5218ec.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/styles-breadcrumbs-bar.2d1bed1ab424b6b3.css",
+   "status": 200,
+   "type": "text/css",
+   "file": "b8b990d8dc209e59.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/styles-breadcrumbs.87eb742f4e711dc3.css",
+   "status": 200,
+   "type": "text/css",
+   "file": "94616207a85120a4.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/styles-content-section.ee79aa021892f35a.css",
+   "status": 200,
+   "type": "text/css",
+   "file": "c3ccd3e663f778fc.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/styles-footer.66072dd619a4ef50.css",
+   "status": 200,
+   "type": "text/css",
+   "file": "ae24a312a38f4bc5.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/styles-global.545b9476ebe03110.css",
+   "status": 200,
+   "type": "text/css",
+   "file": "54b866b55e3eea6a.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/styles-heading-anchor.0eec5185ab9425b7.css",
+   "status": 200,
+   "type": "text/css",
+   "file": "2a6271b06b4cc1a3.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/styles-left-sidebar.46e37af4d0b5c883.css",
+   "status": 200,
+   "type": "text/css",
+   "file": "aea2c04f9483c869.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/styles-logo.aea5ff6edf1b9cfb.css",
+   "status": 200,
+   "type": "text/css",
+   "file": "5b45c061b52c2c70.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/styles-menu.dda947eed04ea42d.css",
+   "status": 200,
+   "type": "text/css",
+   "file": "a10b7641502faf9a.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/styles-navigation.c3ebf384e65df345.css",
+   "status": 200,
+   "type": "text/css",
+   "file": "534badea39eaa5ab.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/styles-page-layout.5a4354f33e894319.css",
+   "status": 200,
+   "type": "text/css",
+   "file": "0d7739a05b8266f2.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/styles-reference-layout.632d2f3884f10ca3.css",
+   "status": 200,
+   "type": "text/css",
+   "file": "a85631de3b7bac7a.gz"
+  },
+  {
+   "url": "https://developer.mozilla.org/static/client/styles-reference-toc.9b9bd019efd16b86.css",
+   "status": 200,
+   "type": "text/css",
+   "file": "bd922afdbb0f7340.gz"
+  },
+  {
+   "url": "https://e574a17906d34c535f5c3e0f16b9d5d9bab9cb7f.mdnplay.dev/en-US/docs/Web/HTML/Reference/Elements/form/runner.html?uuid=e574a17906d34c535f5c3e0f16b9d5d9bab9cb7f&state=zZFNj9MwEIb%2FyjCnVEqae3GDkLZwWS2IwgHJFzeeNkb%2ByNrjrqrV%2FnfkNGF3LyA4cfF4Zvy%2B9jN%2BxIGdxQ2KN00DH0J08DCYfoAHYy0k8hoUfNx9hUj3mRIDB%2BCBoM8xkmf49uUWmqaTXhyL1hEPQW8lnogldtIDCKsOZKctwJ1ytLluhfFjZvDK0VZiygdnmEk3pSARVObQBzda4tKfq%2B3Vsn32FIfMHHy3V2cS7ZxIL9rynk566X9H9vnT%2Fq%2FRxpD%2BRzbDAxwNWZ2Ia7B0Iq9rUF7DZPhHlEU704irQ3cT4BIyqFMkWibEFF16J9r5yCKY3j2j82UsaFFpEyQuk1jSs7K55BdKEzh8p%2FQS%2FN%2FcfLia3YVXQ2xfkP0aHdbYp4QbxBp%2FlKhDnx15Xt9nipc9Weo5xPfWVhKLRuJqfQxxp%2FqhqkphBdsOHssNJVsrrXdn8nxrEpOnWC3%2FLrGGikrrWQEwFdZjnOINHVW2XK3eluZTCdOCNfJAjnCD1pwGxqef",
+   "status": 200,
+   "type": "text/html",
+   "file": "2db106a8e33a9dc1.gz"
+  },
+  {
+   "url": "https://incoming.telemetry.mozilla.org/submit/mdn-fred/events/1/28200bae-9afd-4646-9626-e87b5a7a01fd",
+   "status": 200,
+   "type": "text/plain",
+   "file": "d07087018d54e601.gz"
+  },
+  {
+   "url": "https://incoming.telemetry.mozilla.org/submit/mdn-fred/events/1/3a9e5abc-c156-47dc-a05d-eaedeb836c60",
+   "status": 200,
+   "type": "text/plain",
+   "file": "df1b85456adee519.gz"
+  },
+  {
+   "url": "https://incoming.telemetry.mozilla.org/submit/mdn-fred/events/1/46d24ff3-d216-4a8e-a510-b8f32818c48d",
+   "status": 200,
+   "type": "text/plain",
+   "file": "5abbba17a93fbf88.gz"
+  },
+  {
+   "url": "https://incoming.telemetry.mozilla.org/submit/mdn-fred/events/1/6225dc09-b519-4186-aa21-9e149264d9f2",
+   "status": 200,
+   "type": "text/plain",
+   "file": "2a2dd3d98184d3ef.gz"
+  },
+  {
+   "url": "https://incoming.telemetry.mozilla.org/submit/mdn-fred/events/1/7ac3c582-58c0-4b23-86df-d97fee531477",
+   "status": 200,
+   "type": "text/plain",
+   "file": "4a3a86a6775a4839.gz"
+  },
+  {
+   "url": "https://incoming.telemetry.mozilla.org/submit/mdn-fred/events/1/b0907b1f-9289-4a43-939f-d49c6f8c1a97",
+   "status": 200,
+   "type": "text/plain",
+   "file": "8cffaa79d6e6c3eb.gz"
+  },
+  {
+   "url": "https://incoming.telemetry.mozilla.org/submit/mdn-fred/events/1/cfcf1a31-657d-41c3-8a7f-e4bb33b1dfec",
+   "status": 200,
+   "type": "text/plain",
+   "file": "1affb9ff373b4fd3.gz"
+  },
+  {
+   "url": "https://incoming.telemetry.mozilla.org/submit/mdn-fred/events/1/d3b65b4d-9142-4cba-81d3-ccb9b8f9650e",
+   "status": 200,
+   "type": "text/plain",
+   "file": "e275598cbeadeea4.gz"
+  }
+ ]
+}

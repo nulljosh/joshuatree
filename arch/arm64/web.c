@@ -13,6 +13,7 @@
 #include "web.h"
 
 void uart_puts(const char *s);
+void uart_putc(char c);
 void uart_dec(unsigned v);
 int text_raster(void *u, ttf_font_t *f, unsigned cp, int size64, int shift64, struct webtext_glyph *g);   /* text.c */
 int browser_image_of(const char *src, unsigned n);   /* browser.c: the page's image k for an <img src>, or -1 */
@@ -45,16 +46,17 @@ void web_init(void) {   /* text.c's text_init, at boot */
 }
 static struct dom d;
 /* 26.7.0: what was typed into a field on a page with no scripts to run it (web_set_text), drawn in its place */
-#define OV_MAX 8
+#define OV_MAX 32   /* 26.9.0: was 8; a select's choice takes one too */
 static struct { int node; unsigned at, n; } ov[OV_MAX];
 static unsigned nov, ov_used;
-static char ov_text[2048];
+#define OV_TEXT 256   /* 26.9.0: a field's text kept at most (the address bar gives 200), so all OV_MAX always fit */
+static char ov_text[OV_MAX * OV_TEXT];
 /* 26.8.0: boxes and radios ticked on the drawn page (node, on), and each select's chosen option (node, its index) */
-#define CK_MAX 32
+#define CK_MAX 256   /* 26.9.0: was 32, which a survey's radio groups filled by the seventh click */
 static struct { int node; int on; } ck[CK_MAX];
 static unsigned nck;
 static struct lay o;
-static int ready, laid_w = -1, told, go_taken;   /* told: the links of this layout are on the log; go_taken: web_go read this load (26.6.0) */
+static int ready, laid_w = -1, told, told_scroll, go_taken;   /* told: the links of this layout are on the log; go_taken: web_go read this load (26.6.0) */
 static unsigned laid_imgs, laid_vh;
 
 static int img_size(void *u, int k, int *w, int *h) {   /* the size the page's copy of the image was kept at */
@@ -146,10 +148,25 @@ static int link_of(int k) {   /* the <a href> k is in, or -1 */
     for (; k >= 0; k = d.n[k].parent) if (d.n[k].type == DOM_ELEM && d.n[k].tag[0] == 'a' && !d.n[k].tag[1] && dom_attr(&d, k, "href", 0, 0)) return k;
     return -1;
 }
-/* Once a layout: "browser: shows link N at X,Y" (screen pixels, the middle of its first word on screen), N counting the
-   page's links from 1 in order, as the text view logged them for the checks. */
+/* Once a layout, and again at each new scroll: "browser: shows link N at X,Y HREF" (screen pixels, the middle of its first word on screen), N counting
+   the page's links from 1 in order, as the text view logged them for the checks. 26.9.0: with where it goes (its first
+   200 bytes, as written), and "browser: shows field TAG at X,Y NAME" for each form control drawn, so a check can find
+   the link or the search box a real site drew without knowing its layout. */
+static void uart_attr(int k, const char *name) {
+    const char *v; unsigned vn;
+    if (!dom_attr(&d, k, name, &v, &vn)) return;
+    for (unsigned i = 0; i < vn && i < 200; i++) uart_putc(v[i] < ' ' ? ' ' : v[i]);
+}
+static int control_of(int k) {   /* the input, select, textarea or button k is in, within three levels, or -1 */
+    static const char *const C[] = { "input", "select", "textarea", "button" };
+    for (int up = 0; k >= 0 && up < 4; k = d.n[k].parent, up++) {
+        if (d.n[k].type != DOM_ELEM) continue;
+        for (unsigned c = 0; c < 4; c++) { const char *a = C[c], *b = d.n[k].tag; unsigned i = 0; while (a[i] && a[i] == b[i]) i++; if (!a[i] && !b[i]) return k; }
+    }
+    return -1;
+}
 static void tell_links(int x, int y, int w, int h, int scroll, int zoom) {
-    told = 1;
+    told = 1; told_scroll = scroll;
     int last = -1; unsigned n = 0;
     for (unsigned i = 0; i < o.count; i++) {
         const struct lay_item *it = &o.it[i];
@@ -159,7 +176,28 @@ static void tell_links(int x, int y, int w, int h, int scroll, int zoom) {
         last = a; n++;
         int cx = (it->x + it->w / 2) * zoom / CSS_FX, cy = (it->y + it->h / 2) * zoom / CSS_FX - scroll;
         if (cx < 0 || cx >= w || cy < 0 || cy >= h) continue;
-        uart_puts("browser: shows link "); uart_dec(n); uart_puts(" at "); uart_dec((unsigned)(x + cx)); uart_puts(","); uart_dec((unsigned)(y + cy)); uart_puts("\n");
+        uart_puts("browser: shows link "); uart_dec(n); uart_puts(" at "); uart_dec((unsigned)(x + cx)); uart_puts(","); uart_dec((unsigned)(y + cy));
+        uart_putc(' '); uart_attr(a, "href"); uart_puts("\n");
+    }
+    /* each control at the middle of all it draws (26.9.0: its first piece was an empty icon in Wikipedia's search button) */
+    static struct { int node, x0, y0, x1, y1; } cb[64]; unsigned ncb = 0;
+    for (unsigned i = 0; i < o.count; i++) {
+        const struct lay_item *it = &o.it[i];
+        int c = control_of(it->node);
+        if (c < 0 || it->w <= 0 || it->h <= 0) continue;
+        unsigned j = 0; while (j < ncb && cb[j].node != c) j++;
+        if (j == ncb) { if (ncb == 64) continue; ncb++; cb[j].node = c; cb[j].x0 = it->x; cb[j].y0 = it->y; cb[j].x1 = it->x + it->w; cb[j].y1 = it->y + it->h; continue; }
+        if (it->x < cb[j].x0) cb[j].x0 = it->x;
+        if (it->y < cb[j].y0) cb[j].y0 = it->y;
+        if (it->x + it->w > cb[j].x1) cb[j].x1 = it->x + it->w;
+        if (it->y + it->h > cb[j].y1) cb[j].y1 = it->y + it->h;
+    }
+    for (unsigned j = 0; j < ncb; j++) {
+        int c = cb[j].node;
+        int cx = (cb[j].x0 + cb[j].x1) / 2 * zoom / CSS_FX, cy = (cb[j].y0 + cb[j].y1) / 2 * zoom / CSS_FX - scroll;
+        if (cx < 0 || cx >= w || cy < 0 || cy >= h) continue;
+        uart_puts("browser: shows field "); uart_puts(d.n[c].tag); uart_puts(" at "); uart_dec((unsigned)(x + cx)); uart_puts(","); uart_dec((unsigned)(y + cy));
+        uart_putc(' '); uart_attr(c, "name"); uart_puts("\n");
     }
 }
 
@@ -175,7 +213,7 @@ int web_draw(unsigned *fb, unsigned pitch, int x, int y, int w, int h, int scrol
     paint_rect(&t, 0, 0, w, h, 0xFFFFFFFFu);   /* the canvas: white unless the page paints its own */
     struct paint_cb cb = { 0, p_text, p_image, p_checked };
     paint(&o, &t, &cb);
-    if (!told) tell_links(x, y, w, h, scroll, zoom);
+    if (!told || scroll != told_scroll) tell_links(x, y, w, h, scroll, zoom);   /* 26.9.0: again after a scroll, so a check finds a link further down */
     return (int)((long)o.height * zoom / CSS_FX);
 }
 unsigned web_title(const char **t) { *t = d.title; return ready ? d.title_len : 0; }
@@ -240,6 +278,7 @@ static int same_attr(int a, int b, const char *name) {
     for (unsigned i = 0; i < un; i++) if (u[i] != v[i]) return 0;
     return 1;
 }
+static int form_of(int k);
 int web_field_at(int px, int py, struct web_field *f) {
     if (!ready || laid_w < 0) return 0;
     int k = node_at(px, py), kind = 0;
@@ -256,7 +295,7 @@ int web_field_at(int px, int py, struct web_field *f) {
     int fk = k; while (fk >= 0 && !(d.n[fk].type == DOM_ELEM && tag_is(fk, "form"))) fk = d.n[fk].parent;
     for (int j = 0; j < k; j++) {   /* nodes are numbered in document order */
         if (d.n[j].type != DOM_ELEM) continue;
-        if (vn && (tag_is(j, "input") || tag_is(j, "select") || tag_is(j, "textarea")) && same_attr(j, k, "name")) f->nth++;
+        if (vn && (tag_is(j, "input") || tag_is(j, "select") || tag_is(j, "textarea")) && same_attr(j, k, "name") && form_of(j) == fk) f->nth++;   /* 26.9.0: in its own form */
     }
     if (fk >= 0) { f->form = 0; for (int j = 0; j < fk; j++) if (d.n[j].type == DOM_ELEM && tag_is(j, "form")) f->form++; }
     return kind;
@@ -264,8 +303,17 @@ int web_field_at(int px, int py, struct web_field *f) {
 /* What was typed into a field on a page with no scripts to run it: drawn in place of the field's own value until the
    next page (a page whose scripts listen gets it as an event instead, and draws what they leave). */
 void web_set_text(int node, const char *t, unsigned n) {
+    if (n > OV_TEXT) n = OV_TEXT;
     unsigned i = 0; while (i < nov && ov[i].node != node) i++;
-    if (i == OV_MAX || ov_used + n > sizeof ov_text) return;
+    if (i < nov) {   /* 26.9.0: its old text goes, and the texts after it close up; before, every retype took more and the
+                        field stopped changing once 2 KiB had been typed in all */
+        unsigned at = ov[i].at, gone = ov[i].n;
+        for (unsigned j = at; j + gone < ov_used; j++) ov_text[j] = ov_text[j + gone];
+        ov_used -= gone;
+        for (unsigned j = 0; j < nov; j++) if (ov[j].at > at) ov[j].at -= gone;
+        ov[i].n = 0; ov[i].at = ov_used;
+    }
+    if (i == OV_MAX || ov_used + n > sizeof ov_text) { if (i < nov) laid_w = -1; return; }
     if (i == nov) nov++;
     for (unsigned j = 0; j < n; j++) ov_text[ov_used + j] = t[j];
     ov[i].node = node; ov[i].at = ov_used; ov[i].n = n; ov_used += n;
@@ -315,8 +363,8 @@ void web_toggle(int k) {
         ck_set(k, next);
     } else if (type_is(k, "radio")) {
         int f = form_of(k);
-        for (unsigned j = 0; j < d.count; j++) if (d.n[j].type == DOM_ELEM && (int)j != k && tag_is((int)j, "input") && type_is((int)j, "radio") && form_of((int)j) == f && same_attr((int)j, k, "name")) ck_set((int)j, 0);
-        ck_set(k, 1);
+        ck_set(k, 1);   /* 26.9.0: first, and only the others that were on are let go, so a page of many groups keeps room */
+        for (unsigned j = 0; j < d.count; j++) if (d.n[j].type == DOM_ELEM && (int)j != k && tag_is((int)j, "input") && type_is((int)j, "radio") && p_checked(0, (int)j) && form_of((int)j) == f && same_attr((int)j, k, "name")) ck_set((int)j, 0);
     } else {
         int on = ck_get(k); if (on < 0) on = dom_attr(&d, k, "checked", 0, 0);
         ck_set(k, !on);

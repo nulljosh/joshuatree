@@ -430,6 +430,7 @@ The browser landing page routes kernel HTTP requests to a Cloudflare Worker (`wo
 | `tools/checks/arm64-web-check.py` | 26's gate in QEMU: Blackcomb draws the saved pages (eleven since 26.5.0, 11-linked with linked sheets) as `jtlayout --ppm` does at the same width (99% of 4 x 4 blocks), follows a drawn link and scrolls. |
 | `tools/web/jtlayout.c` | Host tool (26.2.0: `--js=URL` runs the page's scripts first, in a `-DJT_JS` build): lays out a saved page with the Pi's own fonts and prints its boxes and line rects as JSON; `--ppm` also paints it. |
 | `tools/web/jsdom-host.c`, `tools/web/record-dom.py`, `tools/web/js/`, `tools/checks/qjs_host.py` | 26.2.0: `jsdom-host page.html URL` prints what user/jsdom.c leaves of a page. `record-dom.py` (Playwright, Chrome) saves Chrome's DOM after each page in `tools/web/js/` as `NAME.dom`, form state written into the attributes first, at Blackcomb's 784 px. `qjs_host.py` builds QuickJS and jsdom for the host once per scratch dir, for `jsdom-host-check.py` and `jtlayout --js`. |
+| `tools/web/record-site.py`, `tools/web/sites/`, `tools/checks/arm64-sites-check.py` | 26.9.0: 27's gate as a check. `record-site.py` loads each `sites/NAME.site` (a start address, then `click`, `go`, `type` and `submit` steps) in headless Chrome and keeps every page, sheet, script, JSON and JPEG or PNG it got, gzipped under `sites/NAME/`, with `index.json`: each response's address, status, type and redirect, the address of the page the server sent after each step (not where a script moved the address bar, as Wikipedia's redirects do) and where Chrome drew each step's target. `arm64-sites-check.py` serves them back with no network, one stub server per origin, every recorded origin in a body rewritten to its port on 10.0.2.2, and drives Blackcomb through the same steps by what the Pi logs (`browser: shows link N at X,Y HREF`, `browser: shows field TAG at X,Y NAME`, logged again after each scroll); each step must ask for exactly the address Chrome asked for. Sites: Wikipedia (an article, a link, its search form), MDN, jaybulb.com and the journal, kept unchanged under their own licences (record-site.py names them). A step passes on Chrome's address or, for a form a site's scripts rewrite, the one Chrome sends with scripts off (`plain`). |
 | `tools/web/record-refs.py`, `tools/web/pages/`, `tools/web/ref/` | The saved pages (11-linked, 26.5.0: two linked sheets around a style block and one missing) and Chrome's answer for each: boxes, line rects, a screenshot and a grey 4 x 4 copy of it, recorded with the Pi's exact font bytes. Run on a Mac with Chrome when a page changes. |
 | `tools/checks/browser-ref-check.py`, `tools/checks/dom-css-host-check.sh` | The browser's gates: every page at 95% of Chrome's boxes and lines and 97% of its screenshot blocks, and the tree and cascade under ASan, UBSan and a fuzzer. |
 | `drivers/dejavu_font.h` and siblings | The six DejaVu faces, Sans, Serif and Mono in regular and bold, as ASCII plus Latin-1 subsets: `dejavu_bold_font.h`, `dejavu_serif_font.h`. |
@@ -607,6 +608,7 @@ None of this is kernel code. It builds and runs on the Mac.
 - `fuzz_parsers.c` covers HTTP, HTML and JSON. `kmalloc_host.c` is the one heap call `drivers/fat.c` makes, as malloc, for every host build of it.
 - `fuzz_decoders.c` covers PNG and JPEG.
 - `fuzz_browser.c` (6.48.2) covers `arch/arm64/browser.c`'s `to_text` (tags, entities, `<style>` rules, forms, then `fill` and `open` on every field) and `take_cookies`.
+- `fuzz_web.c` (26.9.0) covers `arch/arm64/web.c`, the drawn page's state, over the real engine: generated pages of forms and mutated `tools/web/pages`, clicked, toggled and typed into hundreds of times each, held to what is drawn (the clicked radio alone in its group, a box clicked twice as it was, a select back where it began after one click per option, typed text in its field). It found 26.8.0 dropping radios once 32 controls were recorded and a field stuck after 2 KiB of retyping.
 - `fuzz_appsig.c` (6.54.0) covers `arch/arm64/appsig.c` with the vendored BearSSL built for the host: a throwaway key signs an image through `tools/signapp.sh`, then every cut and mutation of the signature is refused. Since 13.27.6 it also proves the kernel image passes `appsig_os_ok` under the app key and CI's release key (signed through `tools/release-sign.sh`), never under a third key, that the release key never passes `appsig_ok`, and that an all-zero release key trusts nothing.
 - `fuzz_uimg.c` (6.51.0) covers `arch/arm64/uimg.h`'s `uimg_ok`, the app image check, and applies every relocation it passes into a buffer of the image's own size; `tools/checks/uimg-fuzz-check.sh` runs it.
 - `fuzz_dns.c` (6.48.5) covers `drivers/dns.h`'s `dns_answer`, the DNS reply reader `drivers/net.c` calls in both kernels; `tools/checks/dns-fuzz-check.sh` runs it.
@@ -1778,7 +1780,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 - `JT_KEEP_TMP=1` keeps it for debugging.
 - `tools/checks/tmp-paths-check.py` fails any new fixed `/tmp/jt-*` path.
 
-### The suite (442 checks)
+### The suite (444 checks)
 
 | What it proves | File | Mode |
 |---|---|---|
@@ -1974,6 +1976,8 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 | PNG/JPEG decoder fuzz (ASan/UBSan, truncation+mutation+nasties) | `tools/checks/decoder-fuzz-check.sh` | once |
 | iCalendar and CalDAV parser fuzz (ASan/UBSan, truncation+mutation; 6.48.1) | `tools/checks/ics-fuzz-check.sh` | once |
 | Blackcomb page and Set-Cookie parser fuzz (ASan/UBSan, truncation+mutation; 6.48.2) | `tools/checks/browser-fuzz-check.sh` | once |
+| Blackcomb drawn-page state fuzz (ASan/UBSan; 26.9.0): pages of forms clicked, toggled and typed into, each radio, box, select and field drawn as clicked | `tools/checks/web-fuzz-check.sh` | once |
+| Real sites on the Pi (27's gate, 26.9.0): Wikipedia, MDN, jaybulb.com and the journal, recorded in Chrome and replayed with no network, load, click through and submit a form, asking for every address Chrome asked for | `tools/checks/arm64-sites-check.py` | once |
 | IMAP reply and MIME parser fuzz (ASan/UBSan, truncation+mutation; 6.48.3) | `tools/checks/mail-fuzz-check.sh` | once |
 | Wi-Fi scan result and frame parser fuzz (ASan/UBSan; 6.48.4) | `tools/checks/wifi-fuzz-check.sh` | once |
 | DNS reply reader fuzz, both kernels (ASan/UBSan; 6.48.5) | `tools/checks/dns-fuzz-check.sh` | once |

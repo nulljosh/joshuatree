@@ -27,7 +27,8 @@ int web_scripts(const char *url, const char *page, unsigned n, char **out, unsig
 int web_click(unsigned el, char **out, unsigned *outn);   /* webjs.c, 26.4.0 */
 int web_type(unsigned el, const char *t, unsigned tn, char **out, unsigned *outn);   /* webjs.c, 26.7.0 */
 #define URL_MAX 1024   /* 13.9.3: was 256; a GitHub release download redirects to a signed address about 900 long, cut short it failed (update said 618) */
-#define LINK_MAX 32
+#define LINK_MAX 256   /* 26.9.0: was 32; a real site has hundreds, and a form's fields and submit come after them (Wikipedia's search had none left) */
+#define LINK_PAGE (LINK_MAX - FIELD_MAX - FORM_MAX)   /* a page's own links stop here: its fields and submits always have room (Wikipedia's search page has over 256 links) */
 #define RAW_MAX (6u << 20)  /* the reply as it came, headers and all. 15.2.2: 6 MiB, so a kernel8.img over 4 MB still updates (update_tick holds 6) */
 #define PAGE_MAX (8u << 20)  /* the most a gzip body may inflate to (its trailer names the size): with RAW_MAX, 14 of the 32 MiB heap (16 before 20.0.2) */
 #define TEXT_MAX 8192       /* the readable text: half the Terminal's log, so a page never pushes itself out */
@@ -54,9 +55,9 @@ static unsigned nimg, img_w[IMG_MAX], img_h[IMG_MAX];   /* images on the page, a
 static unsigned img_px[IMG_MAX][IMG_W * IMG_H];
 /* 6.15.0: forms and cookies. A text field or a submit button is a numbered link like any other, its "URL" field:K or
    submit:F; `fill N TEXT` sets a field and opening a submit link sends its form, GET as a query or POST as a body. */
-#define FORM_MAX 4
-#define FIELD_MAX 16
-static struct { char action[URL_MAX]; int post; } forms[FORM_MAX];
+#define FORM_MAX 16   /* 26.9.0: was 4 */
+#define FIELD_MAX 64   /* 26.9.0: was 16; hidden fields count (Wikipedia's search sends four) */
+static struct { char action[URL_MAX]; int post; unsigned dom; } forms[FORM_MAX];   /* dom: its number among every <form> of the page, hidden ones too, as web.c counts them (26.9.0) */
 #define OPT_MAX 8
 /* 6.40.0: kind 6 is a <textarea>. The page's first one keeps its text in area, up to AREA_MAX, line breaks and all; the
    window shows each break as " / ". Any later one on the page is a one-line field (kind 0). */
@@ -580,7 +581,7 @@ static void to_text(const char *h, unsigned n) {
     }
     int in_title = 0, link = 0; unsigned tl = 0;
     nlinks = 0; nimg = 0; nforms = nfields = 0; title[0] = 0;
-    int in_form = -1, in_select = -1, opt_open = 0;   /* 6.28.0: inside <select>, and an <option> whose label is being read */
+    int in_form = -1, in_select = -1, opt_open = 0; unsigned forms_seen = 0;   /* 6.28.0: inside <select>, and an <option> whose label is being read */
     while (i < n) {
         char c = h[i];
         if (skip) {   /* inside script or style: only the literal closing tag ends it; a '<' in code is not a tag */
@@ -599,6 +600,7 @@ static void to_text(const char *h, unsigned n) {
             if (hdepth) {   /* inside a hidden element: only its own tag's nesting counts */
                 if (nl == hn) { unsigned m = 0; while (m < nl && (tag[m] | 32) == htag[m]) m++; if (m == nl) hdepth += close ? -1u : 1u; }
                 if (!close && (is_tag(tag, tn, "script") || is_tag(tag, tn, "style"))) skip = is_tag(tag, tn, "script") ? 1 : 2;
+                if (!close && is_tag(tag, tn, "form")) forms_seen++;   /* 26.9.0: a hidden form still has its number on the drawn page */
                 i = e + 1; continue;
             }
             static const char *const lone[] = { "img", "input", "br", "hr", "meta", "link", "source", "wbr" };   /* no closing tag to wait for */
@@ -606,6 +608,7 @@ static void to_text(const char *h, unsigned n) {
             for (unsigned v = 0; v < sizeof lone / sizeof lone[0] && !is_lone; v++) if (is_tag(tag, tn, lone[v])) is_lone = 1;
             if (!close && nl && nl < sizeof htag && tag[0] != '!' && hidden_tag(tag, tn, nl)) {
                 if (!is_lone) { for (unsigned m = 0; m < nl; m++) htag[m] = (char)(tag[m] | 32); hn = nl; hdepth = 1; }
+                if (is_tag(tag, tn, "form")) forms_seen++;
                 sib_track(tag, tn, nl, 0); i = e + 1; continue;   /* a hidden element is still a sibling */
             }
             if (nl && tag[0] != '!') { anc_track(tag, tn, nl, close, is_lone); if (!close) sib_track(tag, tn, nl, 0); if (!is_lone) gdep += close ? (gdep ? -1u : 0) : 1u; if (close) sib_track(tag, tn, nl, 1); }
@@ -620,7 +623,7 @@ static void to_text(const char *h, unsigned n) {
                         for (unsigned k = 1; k + 5 < tn; k++) if (starts(tag + k, "href=") && (tag[k - 1] == ' ' || tag[k - 1] == '\n' || tag[k - 1] == '\t')) {
                             unsigned s = k + 5; char q = tag[s]; unsigned z;
                             if (q == '"' || q == '\'') { s++; z = s; while (z < tn && tag[z] != q) z++; } else { z = s; while (z < tn && tag[z] != ' ' && tag[z] != '>') z++; }
-                            if (nlinks < LINK_MAX) { resolve(tag + s, z - s, links[nlinks]); if (links[nlinks][0]) link = (int)++nlinks; }
+                            if (nlinks < LINK_PAGE) { resolve(tag + s, z - s, links[nlinks]); if (links[nlinks][0]) link = (int)++nlinks; }
                             break;
                         }
                     } else if (link) {   /* "text [3]" */
@@ -629,9 +632,11 @@ static void to_text(const char *h, unsigned n) {
                     }
                 }
                 else if (is_tag(tag, tn, "form")) {
+                    unsigned dom = close ? 0 : forms_seen++;
                     if (close) in_form = -1;
-                    else if (nforms < FORM_MAX) {
-                        unsigned s, z;
+                    else if (nforms >= FORM_MAX) in_form = -1;   /* 26.9.0: past the last kept, its fields join no other form */
+                    else {
+                        unsigned s, z; forms[nforms].dom = dom;
                         if (attr(tag, tn, "action=", &s, &z) && z > s) resolve(tag + s, z - s, forms[nforms].action); else scopy(forms[nforms].action, cur, slen(cur), URL_MAX);
                         forms[nforms].post = attr(tag, tn, "method=", &s, &z) && is_val(tag, s, z, "post");
                         in_form = (int)nforms++;
@@ -1636,16 +1641,23 @@ int browser_script_type(unsigned el, const char *t, unsigned tn) {
 }
 /* 26.7.0: the link number of the nth field called name (as the text view numbers it: field:K), or of form F's submit
    button (submit:F); 0 when the text view has none, as for a field outside any form. */
-int browser_field_named(const char *name, unsigned nth) {
+/* 26.9.0: by the form's number among every form of the page and nth among its fields of that name, as web.c counts them;
+   before, a hidden form (which the text view skips) shifted every number after it, and a drawn submit could send the
+   wrong form, or typed text fill another form's field. */
+int browser_field_named(const char *name, unsigned nth, int form) {
+    if (form < 0) return 0;
     for (unsigned i = 0; i < nlinks; i++) if (starts(links[i], "field:")) {
-        const char *a = fields[links[i][6] - '0'].name; unsigned j = 0;
+        unsigned f = (unsigned)(links[i][6] - '0');
+        if (forms[fields[f].form].dom != (unsigned)form) continue;
+        const char *a = fields[f].name; unsigned j = 0;
         while (a[j] && name[j] && a[j] == name[j]) j++;
         if (!a[j] && !name[j] && !nth--) return (int)i + 1;
     }
     return 0;
 }
 int browser_submit_of(unsigned form) {
-    for (unsigned i = 0; i < nlinks; i++) if (starts(links[i], "submit:") && (unsigned)(links[i][7] - '0') == form) return (int)i + 1;
+    for (unsigned r = 0; r < nforms; r++) if (forms[r].dom == form)
+        for (unsigned i = 0; i < nlinks; i++) if (starts(links[i], "submit:") && (unsigned)(links[i][7] - '0') == r) return (int)i + 1;
     return 0;
 }
 int browser_script_click(unsigned el) {

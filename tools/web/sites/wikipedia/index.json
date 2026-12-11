@@ -1,0 +1,489 @@
+{
+ "start": "https://en.wikipedia.org/wiki/Joshua_tree",
+ "steps": [
+  [
+   "click",
+   "#mw-content-text a[href=\"https://en.wikipedia.org/wiki/Mojave_Desert\"] >> nth=0",
+   {
+    "tag": "a",
+    "name": "",
+    "href": "https://en.wikipedia.org/wiki/Mojave_Desert",
+    "x": 171,
+    "y": 1224
+   }
+  ],
+  [
+   "go",
+   "https://en.wikipedia.org/wiki/Special:Search",
+   {}
+  ],
+  [
+   "type",
+   "#searchText input\tjoshua tree woodland range",
+   {
+    "tag": "input",
+    "name": "search",
+    "href": "",
+    "x": 338,
+    "y": 225
+   }
+  ],
+  [
+   "submit",
+   "#search button[type=submit]",
+   {
+    "tag": "button",
+    "name": "",
+    "href": "",
+    "x": 688,
+    "y": 225
+   }
+  ]
+ ],
+ "visits": [
+  "https://en.wikipedia.org/wiki/Joshua_tree",
+  "https://en.wikipedia.org/wiki/Mojave_Desert",
+  "https://en.wikipedia.org/wiki/Special:Search",
+  "https://en.wikipedia.org/w/index.php?search=joshua+tree+woodland+range&title=Special%3ASearch&profile=advanced&fulltext=1&ns0=1&wprov=acrw1_-1"
+ ],
+ "plain": [
+  "https://en.wikipedia.org/wiki/Joshua_tree",
+  "https://en.wikipedia.org/wiki/Mojave_Desert",
+  "https://en.wikipedia.org/wiki/Special:Search",
+  "https://en.wikipedia.org/w/index.php?search=joshua+tree+woodland+range&title=Special%3ASearch&profile=default&fulltext=1"
+ ],
+ "responses": [
+  {
+   "url": "https://auth.wikimedia.org/metawiki/wiki/Special:CentralAutoLogin/checkLoggedIn?useformat=desktop&wikiid=enwiki&usesul3=1&type=1x1",
+   "status": 200,
+   "type": "image/png",
+   "file": "61e7eb4c6dca69f7.gz"
+  },
+  {
+   "url": "https://auth.wikimedia.org/metawiki/wiki/Special:CentralAutoLogin/checkLoggedIn?useformat=desktop&wikiid=enwiki&usesul3=1&type=script",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "a7dcd88b69b5e203.gz"
+  },
+  {
+   "url": "https://en.wikipedia.org/w/api.php?action=cirrus-config-dump&format=json&formatversion=2&prop=usertesting",
+   "status": 200,
+   "type": "application/json",
+   "file": "67cb446aab44c4ae.gz"
+  },
+  {
+   "url": "https://en.wikipedia.org/w/api.php?action=opensearch&format=json&formatversion=2&search=joshua%20tree%20woodland%20range&namespace=0&limit=10",
+   "status": 200,
+   "type": "application/json",
+   "file": "786ed28684bb74f8.gz"
+  },
+  {
+   "url": "https://en.wikipedia.org/w/extensions/WikimediaBadges/resources/images/badge-silver-star.png?28684",
+   "status": 200,
+   "type": "image/png",
+   "file": "7a231e60fa41c843.gz"
+  },
+  {
+   "url": "https://en.wikipedia.org/w/index.php?search=joshua+tree+woodland+range&title=Special%3ASearch&profile=advanced&fulltext=1&ns0=1&wprov=acrw1_-1",
+   "status": 200,
+   "type": "text/html",
+   "file": "90605efc6593e0ba.gz"
+  },
+  {
+   "url": "https://en.wikipedia.org/w/index.php?search=joshua+tree+woodland+range&title=Special%3ASearch&profile=default&fulltext=1",
+   "status": 200,
+   "type": "text/html",
+   "file": "a2664af743f82efe.gz"
+  },
+  {
+   "url": "https://en.wikipedia.org/w/load.php?lang=en&modules=ext.advancedSearch.SearchFieldUI%2Celements%2Cinit%2Cstyles%7Cext.tmh.player%7Cjquery%2Coojs-ui-core%2Coojs-ui-widgets%7Cjquery.highlightText%2Csuggestions%7Cmediawiki.Uri%2CsearchSuggest%2Cwidgets%7Cmediawiki.special.search%7Cmediawiki.widgets.SearchInputWidget%7Coojs-ui-widgets.icons%7Coojs-ui.styles.icons-content%2Cicons-editing-advanced%2Cicons-interactions%2Cicons-layout&skin=vector-2022&version=qwiqk",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "202913799d345be1.gz"
+  },
+  {
+   "url": "https://en.wikipedia.org/w/load.php?lang=en&modules=ext.advancedSearch.initialstyles%7Cext.readingLists.bookmark.icons%2Cstyles%7Cext.tmh.player.styles%7Cext.uls.interlanguage%7Cext.visualEditor.desktopArticleTarget.noscript%7Cext.wikimediamessages.styles%7Cmediawiki.codex.messagebox.styles%7Cmediawiki.helplink%2Cspecial%7Cmediawiki.pager.codex.styles%7Cmediawiki.special.search.interwikiwidget.styles%7Cmediawiki.special.search.styles%7Cmediawiki.widgets.SearchInputWidget.styles%7Cmediawiki.widgets.styles%7Coojs-ui-core.icons%2Cstyles%7Coojs-ui.styles.icons-wikimedia%2Cindicators%7Cskins.vector.icons%2Cstyles%7Cskins.vector.search.codex.styles&only=styles&skin=vector-2022",
+   "status": 200,
+   "type": "text/css",
+   "file": "4fb781c648a42df2.gz"
+  },
+  {
+   "url": "https://en.wikipedia.org/w/load.php?lang=en&modules=ext.advancedSearch.initialstyles%7Cext.readingLists.bookmark.icons%2Cstyles%7Cext.tmh.player.styles%7Cext.uls.interlanguage%7Cext.visualEditor.desktopArticleTarget.noscript%7Cmediawiki.codex.messagebox.styles%7Cmediawiki.helplink%2Cspecial%7Cmediawiki.special.search.styles%7Cmediawiki.widgets.SearchInputWidget.styles%7Cmediawiki.widgets.styles%7Coojs-ui-core.icons%2Cstyles%7Coojs-ui.styles.indicators%7Cskins.vector.icons%2Cstyles%7Cskins.vector.search.codex.styles&only=styles&skin=vector-2022",
+   "status": 200,
+   "type": "text/css",
+   "file": "f53fb5ead2de20b6.gz"
+  },
+  {
+   "url": "https://en.wikipedia.org/w/load.php?lang=en&modules=ext.centralNotice.bannerHistoryLogger%2CchoiceData%2Cdisplay%2CgeoIP%2CimpressionDiet%2CkvStore%2ClargeBannerLimit%2ClegacySupport%2CstartUp%7Cext.centralauth.ForeignApi%2Ccentralautologin%7Cext.checkUser.clientHints%7Cext.cite.ux-enhancements%7Cext.cx.eventlogging.campaigns%7Cext.cx.model%7Cext.cx.uls.quick.actions%7Cext.echo.centralauth%7Cext.eventLogging%2CnavigationTiming%2Cpopups%2CreaderExperiments%2FpreferredSources%2CtestKitchen%2CwikimediaEvents%7Cext.eventLogging.metricsPlatform%7Cext.quicksurveys.init%2Clib%7Cext.readingLists.bookmark.anonymous%7Cext.uls.interface%2Cpreferences%2Cwebfonts%7Cext.uls.rewrite.entrypoints%7Cext.urlShortener.toolbar%7Cext.wikimediaCustomizations.discordSurvey%2Cdonor%2CdonorAccountCreation%7Cext.wikimediaEvents.testKitchen%7Cjquery%2Coojs%2Csite%7Cjquery.client%2CmakeCollapsible%2Cspinner%2CtextSelection%7Cjquery.spinner.styles%7Cmediawiki.ForeignApi%2CString%2CTitle%2Capi%2Cbase%2Ccldr%2Ccookie%2Cexperiments%2CjqueryMsg%2Clanguage%2Crouter%2Cstorage%2Ctoc%2Cuser%2Cutil%2CvisibleTimeout%7Cmediawiki.ForeignApi.core%7Cmediawiki.action.view.redirect%7Cmediawiki.editfont.styles%7Cmediawiki.libs.pluralruleparser%7Cmediawiki.page.media%2Cready%7Cmediawiki.page.watch.ajax%7Cmmv.bootstrap%7Cmw.cx.SiteMapper%7Cskins.vector.clientPreferences%2Cjs%7Cskins.vector.icons.js%7Cwikibase.client.vector-2022%7Cwikibase.databox.fromWikidata&skin=vector-2022&version=1w2uh",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "80013a2aebdd39ad.gz"
+  },
+  {
+   "url": "https://en.wikipedia.org/w/load.php?lang=en&modules=ext.cirrus.serp%7Cjquery%2Coojs-ui-core%7Cmediawiki.pager.codex&skin=vector-2022&version=p2s61",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "41d43a1ff46edcf5.gz"
+  },
+  {
+   "url": "https://en.wikipedia.org/w/load.php?lang=en&modules=ext.cite.parsoid.styles%7Cext.cite.styles%7Cext.phonos.icons%2Cstyles%7Cext.readingLists.bookmark.icons%2Cstyles%7Cext.uls.interlanguage%7Cext.visualEditor.desktopArticleTarget.noscript%7Cext.wikimediaBadges%7Cext.wikimediaBadges.ulsV2%7Cext.wikimediamessages.styles%7Cjquery.makeCollapsible.styles%7Cmediawiki.page.gallery.styles%7Cmediawiki.skins.legacy%7Cskins.vector.icons%2Cstyles%7Cskins.vector.search.codex.styles%7Cwikibase.client.init&only=styles&skin=vector-2022",
+   "status": 200,
+   "type": "text/css",
+   "file": "11afa696aa73f34e.gz"
+  },
+  {
+   "url": "https://en.wikipedia.org/w/load.php?lang=en&modules=ext.cite.parsoid.styles%7Cext.cite.styles%7Cext.readingLists.bookmark.icons%2Cstyles%7Cext.uls.interlanguage%7Cext.visualEditor.desktopArticleTarget.noscript%7Cext.wikimediamessages.styles%7Cjquery.makeCollapsible.styles%7Cskins.vector.icons%2Cstyles%7Cskins.vector.search.codex.styles%7Cwikibase.client.init&only=styles&skin=vector-2022",
+   "status": 200,
+   "type": "text/css",
+   "file": "94c044d95d3cf77b.gz"
+  },
+  {
+   "url": "https://en.wikipedia.org/w/load.php?lang=en&modules=ext.cite.referencePreviews%7Cext.math.popup%7Cext.popups.main&skin=vector-2022&version=18qim",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "dff8fd1d417910ac.gz"
+  },
+  {
+   "url": "https://en.wikipedia.org/w/load.php?lang=en&modules=ext.gadget.ReferenceTooltips%2Cswitcher&skin=vector-2022&version=1mx74",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "6e89d893f420ee2d.gz"
+  },
+  {
+   "url": "https://en.wikipedia.org/w/load.php?lang=en&modules=ext.gadget.WikiMiniAtlas&skin=vector-2022&version=9n4fm",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "0327dd471e7fe3d7.gz"
+  },
+  {
+   "url": "https://en.wikipedia.org/w/load.php?lang=en&modules=ext.phonos.init%7Cjquery&skin=vector-2022&version=1om3y",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "c4b4aa031c3e33fb.gz"
+  },
+  {
+   "url": "https://en.wikipedia.org/w/load.php?lang=en&modules=ext.popups.main&skin=vector-2022&version=d6d06",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "5b449d8cbb8e5d98.gz"
+  },
+  {
+   "url": "https://en.wikipedia.org/w/load.php?lang=en&modules=ext.uls.common%2Ci18n%2Cime%2Clanguagenames%2Cmediawiki%2Cmessages%7Cjquery.i18n%2Cime%2Culs%7Cjquery.uls.data%2Cgrid&skin=vector-2022&version=k8l8r",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "c0450f235629a2c9.gz"
+  },
+  {
+   "url": "https://en.wikipedia.org/w/load.php?lang=en&modules=ext.visualEditor.core.utils.parsing%7Cext.visualEditor.desktopArticleTarget.init%7Cext.visualEditor.progressBarWidget%2CsupportCheck%2CtargetLoader%2CtempWikitextEditorWidget%2Ctrack%2Cve&skin=vector-2022&version=1nqhn",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "3eb1f2c1825156e5.gz"
+  },
+  {
+   "url": "https://en.wikipedia.org/w/load.php?lang=en&modules=mediawiki.pulsatingdot&skin=vector-2022&version=32vyo",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "f0a7c57af64b37b5.gz"
+  },
+  {
+   "url": "https://en.wikipedia.org/w/load.php?lang=en&modules=mw.config.values.wbCurrentSiteDetails%2CwbRepo%7Coojs-ui.styles.icons-editing-core&skin=vector-2022&version=1uc6x",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "cf50d3055e89df38.gz"
+  },
+  {
+   "url": "https://en.wikipedia.org/w/load.php?lang=en&modules=site.styles&only=styles&skin=vector-2022",
+   "status": 200,
+   "type": "text/css",
+   "file": "38f9d9d981ee7e0c.gz"
+  },
+  {
+   "url": "https://en.wikipedia.org/w/load.php?lang=en&modules=startup&only=scripts&raw=1&skin=vector-2022",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "dce1ea4663243029.gz"
+  },
+  {
+   "url": "https://en.wikipedia.org/wiki/Joshua_tree",
+   "status": 200,
+   "type": "text/html",
+   "file": "1652011f1bb84a16.gz"
+  },
+  {
+   "url": "https://en.wikipedia.org/wiki/Mojave_Desert",
+   "status": 200,
+   "type": "text/html",
+   "file": "b005f05ee9c6c093.gz"
+  },
+  {
+   "url": "https://en.wikipedia.org/wiki/Special:CentralAutoLogin/start?useformat=desktop&type=1x1&usesul3=1",
+   "status": 302,
+   "type": "text/html",
+   "location": "https://auth.wikimedia.org/metawiki/wiki/Special:CentralAutoLogin/checkLoggedIn?useformat=desktop&wikiid=enwiki&usesul3=1&type=1x1"
+  },
+  {
+   "url": "https://en.wikipedia.org/wiki/Special:CentralAutoLogin/start?useformat=desktop&type=script&usesul3=1",
+   "status": 302,
+   "type": "text/html",
+   "location": "https://auth.wikimedia.org/metawiki/wiki/Special:CentralAutoLogin/checkLoggedIn?useformat=desktop&wikiid=enwiki&usesul3=1&type=script"
+  },
+  {
+   "url": "https://en.wikipedia.org/wiki/Special:Search",
+   "status": 200,
+   "type": "text/html",
+   "file": "288f991a9ebe89e6.gz"
+  },
+  {
+   "url": "https://meta.wikimedia.org/w/index.php?title=Special:BannerLoader&campaign=WMF_FR_FY2627_en6C_dsk_1130&banner=B2627_120919_en6C_dsk_p1_lg_dsn_cnt&uselang=en&debug=false",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "de97d122e8453cf8.gz"
+  },
+  {
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/08/Acamptopappus_shockleyi_7.jpg/120px-Acamptopappus_shockleyi_7.jpg?utm_source=en.wikipedia.org&utm_campaign=parser&utm_content=thumbnail",
+   "status": 200,
+   "type": "image/jpeg",
+   "file": "bd7d1f1e452521c6.gz"
+  },
+  {
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/08/Yucca_brevifolia_range_map.jpg/250px-Yucca_brevifolia_range_map.jpg?utm_source=en.wikipedia.org&utm_campaign=parser&utm_content=thumbnail",
+   "status": 200,
+   "type": "image/jpeg",
+   "file": "edfa91c98efdfa24.gz"
+  },
+  {
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0c/Cylindropuntia_echinocarpa_1.jpg/250px-Cylindropuntia_echinocarpa_1.jpg?utm_source=en.wikipedia.org&utm_campaign=index&utm_content=thumbnail",
+   "status": 200,
+   "type": "image/jpeg",
+   "file": "26f43e7d513d5e2c.gz"
+  },
+  {
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/15/California_indigo_bush_%28Psorothamnus_arborescens_var._simplicifolius%29_%2816768840710%29.jpg/120px-California_indigo_bush_%28Psorothamnus_arborescens_var._simplicifolius%29_%2816768840710%29.jpg?utm_source=en.wikipedia.org&utm_campaign=parser&utm_content=thumbnail",
+   "status": 200,
+   "type": "image/jpeg",
+   "file": "9b9db786f8ca84e7.gz"
+  },
+  {
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1f/Death_Valley_-_Mesquite_Flat_Dunes_-_dune_showing_stoss%2C_brink_and_slip_surfaces.JPG/250px-Death_Valley_-_Mesquite_Flat_Dunes_-_dune_showing_stoss%2C_brink_and_slip_surfaces.JPG?utm_source=en.wikipedia.org&utm_campaign=index&utm_content=thumbnail",
+   "status": 200,
+   "type": "image/jpeg",
+   "file": "9f84d20d242395ae.gz"
+  },
+  {
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1f/Death_Valley_-_Mesquite_Flat_Dunes_-_dune_showing_stoss%2C_brink_and_slip_surfaces.JPG/330px-Death_Valley_-_Mesquite_Flat_Dunes_-_dune_showing_stoss%2C_brink_and_slip_surfaces.JPG?utm_source=en.wikipedia.org&utm_campaign=parser&utm_content=thumbnail",
+   "status": 200,
+   "type": "image/jpeg",
+   "file": "3d5241420928ae74.gz"
+  },
+  {
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/21/Joshua_Tree_NP_-_Joshua_Tree_2.jpg/250px-Joshua_Tree_NP_-_Joshua_Tree_2.jpg?utm_source=en.wikipedia.org&utm_campaign=parser&utm_content=thumbnail",
+   "status": 200,
+   "type": "image/jpeg",
+   "file": "5e5f1dabfa7a4dab.gz"
+  },
+  {
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/22/Clark_Mountain_from_Cima_Dome_1.jpg/250px-Clark_Mountain_from_Cima_Dome_1.jpg?utm_source=en.wikipedia.org&utm_campaign=index&utm_content=thumbnail",
+   "status": 200,
+   "type": "image/jpeg",
+   "file": "81bb30c28d2f903f.gz"
+  },
+  {
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/23/Opuntia_echinocarpa-extracted.jpg/120px-Opuntia_echinocarpa-extracted.jpg?utm_source=en.wikipedia.org&utm_campaign=parser&utm_content=thumbnail",
+   "status": 200,
+   "type": "image/jpeg",
+   "file": "b1bb7b8958a5833a.gz"
+  },
+  {
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2e/2012-10-18_P1010312_View_south_towards_Big_Bald_Mountain_from_White_Pine_County_Route_6_ascending_Overland_Pass_from_the_east.JPG/250px-2012-10-18_P1010312_View_south_towards_Big_Bald_Mountain_from_White_Pine_County_Route_6_ascending_Overland_Pass_from_the_east.JPG?utm_source=en.wikipedia.org&utm_campaign=index&utm_content=thumbnail",
+   "status": 200,
+   "type": "image/jpeg",
+   "file": "3b0328ac283e82d6.gz"
+  },
+  {
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/42/Creosote-Bush_%284485551500%29.jpg/120px-Creosote-Bush_%284485551500%29.jpg?utm_source=en.wikipedia.org&utm_campaign=parser&utm_content=thumbnail",
+   "status": 200,
+   "type": "image/jpeg",
+   "file": "b5694ad976a56864.gz"
+  },
+  {
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/49/Desert_Environment_in_the_Desert_National_Wildlife_Refuge.jpg/250px-Desert_Environment_in_the_Desert_National_Wildlife_Refuge.jpg?utm_source=en.wikipedia.org&utm_campaign=index&utm_content=thumbnail",
+   "status": 200,
+   "type": "image/jpeg",
+   "file": "9c5a75f4410075eb.gz"
+  },
+  {
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/49/Joshua_Tree_01.jpg/250px-Joshua_Tree_01.jpg?utm_source=en.wikipedia.org&utm_campaign=parser&utm_content=thumbnail",
+   "status": 200,
+   "type": "image/jpeg",
+   "file": "a1aa88bbcad25064.gz"
+  },
+  {
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/50/Juniperus_californica_Mount_Diablo_1.jpg/250px-Juniperus_californica_Mount_Diablo_1.jpg?utm_source=en.wikipedia.org&utm_campaign=index&utm_content=thumbnail",
+   "status": 200,
+   "type": "image/jpeg",
+   "file": "6bf358b65a0b9e6a.gz"
+  },
+  {
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/53/Coastal_redwood.jpg/250px-Coastal_redwood.jpg?utm_source=en.wikipedia.org&utm_campaign=index&utm_content=thumbnail",
+   "status": 200,
+   "type": "image/jpeg",
+   "file": "8366c70210c8c57b.gz"
+  },
+  {
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/54/Joshua_Tree_Panicle_1.jpg/250px-Joshua_Tree_Panicle_1.jpg?utm_source=en.wikipedia.org&utm_campaign=parser&utm_content=thumbnail",
+   "status": 200,
+   "type": "image/jpeg",
+   "file": "67cb5a37cf0d5737.gz"
+  },
+  {
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/56/Salazaria_mexicana_4.jpg/250px-Salazaria_mexicana_4.jpg?utm_source=en.wikipedia.org&utm_campaign=index&utm_content=thumbnail",
+   "status": 200,
+   "type": "image/jpeg",
+   "file": "440474e2d8f35705.gz"
+  },
+  {
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5c/Giant_Marbles_in_Joshua_Tree_National_Park.jpg/250px-Giant_Marbles_in_Joshua_Tree_National_Park.jpg?utm_source=en.wikipedia.org&utm_campaign=parser&utm_content=thumbnail",
+   "status": 200,
+   "type": "image/jpeg",
+   "file": "e662e34757d36931.gz"
+  },
+  {
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5e/Mojave_Desert_2020_Dome_Fire_aftermath.jpg/250px-Mojave_Desert_2020_Dome_Fire_aftermath.jpg?utm_source=en.wikipedia.org&utm_campaign=parser&utm_content=thumbnail",
+   "status": 200,
+   "type": "image/jpeg",
+   "file": "15f9e7910dbfb277.gz"
+  },
+  {
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/64/Arbutus_menziesii_Mount_Tam_Blithedale_Ridge_Road_6.jpg/250px-Arbutus_menziesii_Mount_Tam_Blithedale_Ridge_Road_6.jpg?utm_source=en.wikipedia.org&utm_campaign=index&utm_content=thumbnail",
+   "status": 200,
+   "type": "image/jpeg",
+   "file": "d14105c4eba5542f.gz"
+  },
+  {
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6b/California_Poppies1.jpg/250px-California_Poppies1.jpg?utm_source=en.wikipedia.org&utm_campaign=parser&utm_content=thumbnail",
+   "status": 200,
+   "type": "image/jpeg",
+   "file": "90153d2b26fae1da.gz"
+  },
+  {
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7f/Usamljeni_jasen_-_panoramio_%28cropped%29.jpg/250px-Usamljeni_jasen_-_panoramio_%28cropped%29.jpg?utm_source=en.wikipedia.org&utm_campaign=index&utm_content=thumbnail",
+   "status": 200,
+   "type": "image/jpeg",
+   "file": "d38a2a6184999ba0.gz"
+  },
+  {
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8e/Desert_tortoise_%28G._agassizii%29_-_Flickr_-_smashtonlee05.jpg/250px-Desert_tortoise_%28G._agassizii%29_-_Flickr_-_smashtonlee05.jpg?utm_source=en.wikipedia.org&utm_campaign=parser&utm_content=thumbnail",
+   "status": 200,
+   "type": "image/jpeg",
+   "file": "549e3445e85ed3b3.gz"
+  },
+  {
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/91/Single-leaf_pinyon_2.jpg/250px-Single-leaf_pinyon_2.jpg?utm_source=en.wikipedia.org&utm_campaign=index&utm_content=thumbnail",
+   "status": 200,
+   "type": "image/jpeg",
+   "file": "e3df997bca1ecd68.gz"
+  },
+  {
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/94/Desert_Electric.jpg/250px-Desert_Electric.jpg?utm_source=en.wikipedia.org&utm_campaign=parser&utm_content=thumbnail",
+   "status": 200,
+   "type": "image/jpeg",
+   "file": "f75c9c4694f27177.gz"
+  },
+  {
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/98/Quail_Mountain_from_the_north.jpg/250px-Quail_Mountain_from_the_north.jpg?utm_source=en.wikipedia.org&utm_campaign=index&utm_content=thumbnail",
+   "status": 200,
+   "type": "image/jpeg",
+   "file": "c6a27b572a0da7ed.gz"
+  },
+  {
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a1/Las_Vegas_%28Nevada%2C_USA%29%2C_The_Strip_--_2012_--_6232.jpg/250px-Las_Vegas_%28Nevada%2C_USA%29%2C_The_Strip_--_2012_--_6232.jpg?utm_source=en.wikipedia.org&utm_campaign=parser&utm_content=thumbnail",
+   "status": 200,
+   "type": "image/jpeg",
+   "file": "c5ac61c3d9d83b38.gz"
+  },
+  {
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a3/Endeavour_after_STS-126_on_SCA_over_Mojave_from_above.jpg/250px-Endeavour_after_STS-126_on_SCA_over_Mojave_from_above.jpg?utm_source=en.wikipedia.org&utm_campaign=parser&utm_content=thumbnail",
+   "status": 200,
+   "type": "image/jpeg",
+   "file": "8b620ca45544e1e9.gz"
+  },
+  {
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b9/Zbriskie_Point_South_Panorama_2012.jpg/960px-Zbriskie_Point_South_Panorama_2012.jpg?utm_source=en.wikipedia.org&utm_campaign=parser&utm_content=thumbnail",
+   "status": 200,
+   "type": "image/jpeg",
+   "file": "b24e0d2d2b095340.gz"
+  },
+  {
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/be/Prometheus_Wheeler.jpg/250px-Prometheus_Wheeler.jpg?utm_source=en.wikipedia.org&utm_campaign=index&utm_content=thumbnail",
+   "status": 200,
+   "type": "image/jpeg",
+   "file": "5f0e71d41c345f03.gz"
+  },
+  {
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c6/Cassia_armata_by_Margaret_Neilson_Armstrong.jpg/120px-Cassia_armata_by_Margaret_Neilson_Armstrong.jpg?utm_source=en.wikipedia.org&utm_campaign=parser&utm_content=thumbnail",
+   "status": 200,
+   "type": "image/jpeg",
+   "file": "ac5fc17c3b0ca5ff.gz"
+  },
+  {
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c7/2013%2C_The_Chuckwalla_Valley_and_Coxcomb_Mountains_from_Old_US_60-Frink-Grant_Trail_-_panoramio.jpg/250px-2013%2C_The_Chuckwalla_Valley_and_Coxcomb_Mountains_from_Old_US_60-Frink-Grant_Trail_-_panoramio.jpg?utm_source=en.wikipedia.org&utm_campaign=index&utm_content=thumbnail",
+   "status": 200,
+   "type": "image/jpeg",
+   "file": "2449a24ace512317.gz"
+  },
+  {
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/da/ArthurBRipleyDesertWoodlandStatePark.JPG/250px-ArthurBRipleyDesertWoodlandStatePark.JPG?utm_source=en.wikipedia.org&utm_campaign=index&utm_content=thumbnail",
+   "status": 200,
+   "type": "image/jpeg",
+   "file": "fa982ed2687bd75c.gz"
+  },
+  {
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e8/Joshua_Tree-Tall.jpg/250px-Joshua_Tree-Tall.jpg?utm_source=en.wikipedia.org&utm_campaign=parser&utm_content=thumbnail",
+   "status": 200,
+   "type": "image/jpeg",
+   "file": "c0b8728b396e5571.gz"
+  },
+  {
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e8/Pioneertown_Mountains_Preserve_Sawtooth_Landscape.jpg/250px-Pioneertown_Mountains_Preserve_Sawtooth_Landscape.jpg?utm_source=en.wikipedia.org&utm_campaign=index&utm_content=thumbnail",
+   "status": 200,
+   "type": "image/jpeg",
+   "file": "c4021c273dfff996.gz"
+  },
+  {
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f1/JoshuaTreeFruit_2008-06-19-25.jpg/250px-JoshuaTreeFruit_2008-06-19-25.jpg?utm_source=en.wikipedia.org&utm_campaign=parser&utm_content=thumbnail",
+   "status": 200,
+   "type": "image/jpeg",
+   "file": "f9b74cb22f1a28d6.gz"
+  },
+  {
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f5/Joshua_trees.jpg/250px-Joshua_trees.jpg?utm_source=en.wikipedia.org&utm_campaign=index&utm_content=thumbnail",
+   "status": 200,
+   "type": "image/jpeg",
+   "file": "32b366c8aacb52d3.gz"
+  },
+  {
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f9/Joshua_Tree_-_Cyclops_%2B_Potato_Head_-_Sunrise.jpg/250px-Joshua_Tree_-_Cyclops_%2B_Potato_Head_-_Sunrise.jpg?utm_source=en.wikipedia.org&utm_campaign=index&utm_content=thumbnail",
+   "status": 200,
+   "type": "image/jpeg",
+   "file": "307e431a93f03ec8.gz"
+  },
+  {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/4/4d/Icon_pdf_file.png",
+   "status": 200,
+   "type": "image/png",
+   "file": "ba3e7cbe0e0865cc.gz"
+  },
+  {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/b/b5/Button_resize.png",
+   "status": 200,
+   "type": "image/png",
+   "file": "c9c8ea0ab2213887.gz"
+  },
+  {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/d/d4/Button_hide.png",
+   "status": 200,
+   "type": "image/png",
+   "file": "d48c093dce30ac6e.gz"
+  }
+ ]
+}

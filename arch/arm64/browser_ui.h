@@ -44,7 +44,7 @@ static int br_top, br_edit, br_loading;
 int web_ready(void); int web_draw(unsigned *fb, unsigned pitch, int x, int y, int w, int h, int scroll, int zoom);
 const char *web_link_at(int px, int py, unsigned *n); int browser_resolve(const char *href, unsigned n, char *out, unsigned *num);
 int browser_script_click(unsigned el);   /* 26.4.0: browser.c */
-int browser_script_type(unsigned el, const char *t, unsigned tn); int browser_field_named(const char *name, unsigned nth); int browser_submit_of(unsigned form);   /* 26.7.0 */
+int browser_script_type(unsigned el, const char *t, unsigned tn); int browser_field_named(const char *name, unsigned nth, int form); int browser_submit_of(unsigned form);   /* 26.7.0 */
 #define BR_WFIELD 0xFFFFu   /* br_field for a drawn field the text view has no number for (one outside any form) */
 static struct web_field br_wf; static int br_wf_on;   /* 26.7.0: the drawn field the address bar is editing */
 #include "web.h"   /* 26.4.0 to 26.7.0: web.c's clicks, navigation and fields */
@@ -730,7 +730,7 @@ void browser_click(int lx, int ly) {
         int px = lx - br_x(), py = ly - (y - 4) + br_top * BR_ROW;
         int fk = web_field_at(px, py, &br_wf);   /* 26.7.0: a drawn field: the address bar edits it */
         if (fk == 1) {
-            int n = br_wf.name[0] ? browser_field_named(br_wf.name, br_wf.nth) : 0;
+            int n = br_wf.name[0] ? browser_field_named(br_wf.name, br_wf.nth, br_wf.form) : 0;
             br_field = n ? (unsigned)n : BR_WFIELD; br_wf_on = 1; br_edit = 1; br_addr_n = 0; br_addr[0] = 0;
             br_set(br_msg, "type, then press Enter", sizeof br_msg);
             con_quiet = 1; uart_puts("browser: editing drawn field "); uart_dec(n); uart_putc('\n');
@@ -738,7 +738,7 @@ void browser_click(int lx, int ly) {
             return;
         }
         if (fk == 3) {   /* 26.8.0: a drawn checkbox, radio or select changes as a click on it does */
-            int n = br_wf.name[0] ? browser_field_named(br_wf.name, br_wf.nth) : 0;
+            int n = br_wf.name[0] ? browser_field_named(br_wf.name, br_wf.nth, br_wf.form) : 0;
             if (n) {   /* the form's own copy, which a submit sends, changes too: quietly, as the text view's open N */
                 char cmd[16] = "open "; unsigned o = 5; char dg[5]; unsigned z = 0, v = (unsigned)n;
                 do dg[z++] = (char)('0' + v % 10); while (v /= 10); while (z) cmd[o++] = dg[--z];
