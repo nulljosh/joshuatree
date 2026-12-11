@@ -36,6 +36,9 @@ int fat_delete(const char *name); void fat_cwd_set(unsigned cluster);
 void uart_puts(const char *s); void menubar_notify(const char *message); unsigned ticks(void);
 void update_dialog(const char *ver, const char *what);   /* desk.c: the Software Update card */
 int power_restart_tryboot(void);                         /* power.h: 0 when the firmware refused the flag */
+void power_restart(void);                                /* power.h: a plain restart (24.3.0, jtboot's staging) */
+int fat_read_at(const char *name, unsigned off, void *buf, unsigned len); int fat_write_at(const char *name, unsigned off, const void *buf, unsigned len);
+int fat_write_file(const char *name, const void *data, unsigned len); void fat_list(void (*cb)(const char *name, unsigned size, int is_dir));
 
 static char latest[16], news[96];
 static int settle = -1, tries;   /* settle 0 or more: this boot is the staged version, kept at that tick */
@@ -92,6 +95,36 @@ void update_check(void) {   /* `update` */
     update_dialog(latest, news);
 }
 
+/* 24.3.0: a card jtboot starts from (JT/OS.IMG and OS.SIG beside it) is updated the jtboot way. The running kernel's image and
+   signature are copied to OS.OLD and OS.OSG first, in 64 KiB pieces (the heap has no room for two kernels), then the new
+   image and signature become OS.IMG and OS.SIG and OS.NEW asks jtboot for one try; then a plain restart. Torn at any point,
+   the next start is still safe: a half-written OS.IMG fails its signature and jtboot starts OS.OLD, and a new kernel that
+   never clears OS.TRY is rolled back. */
+static unsigned os_img_size; static int os_img_seen;
+static int upper_eq(const char *a, const char *b) { for (; *a && *b; a++, b++) if ((*a >= 'a' && *a <= 'z' ? *a - 32 : *a) != *b) return 0; return *a == *b; }
+static void os_img_cb(const char *name, unsigned size, int is_dir) { if (!is_dir && upper_eq(name, "OS.IMG")) { os_img_seen = 1; os_img_size = size; } }
+static int under_jtboot(void) {   /* JT/OS.IMG and JT/OS.SIG are on the card; leaves the cursor in JT/ when they are */
+    os_img_seen = 0;
+    if (!sd_enter_jt(0)) { fat_cwd_set(0); return 0; }
+    fat_list(os_img_cb);
+    char s[8];
+    if (os_img_seen && os_img_size && fat_read_at("OS.SIG", 0, s, 1) == 1) return 1;
+    fat_cwd_set(0); return 0;
+}
+static int keep_old(void) {   /* JT/OS.IMG and OS.SIG to OS.OLD and OS.OSG, in JT/ */
+    char *sig = kmalloc(SIG_MAX), *buf = kmalloc(65536);
+    int sl = sig ? fat_read_file("OS.SIG", sig, SIG_MAX) : -1;
+    if (!buf || sl <= 0 || sl >= SIG_MAX) return 0;
+    fat_delete("OS.OLD");
+    if (!fat_write_file("OS.OLD", 0, os_img_size)) return 0;
+    for (unsigned off = 0; off < os_img_size; ) {
+        unsigned want = os_img_size - off < 65536 ? os_img_size - off : 65536;
+        if (fat_read_at("OS.IMG", off, buf, want) != (int)want || fat_write_at("OS.OLD", off, buf, want) != (int)want) return 0;
+        off += want;
+    }
+    return fat_replace_file("OS.OSG", sig, (unsigned)sl);
+}
+
 void update_install(void) {   /* `update install`, or Update and Restart */
     if (!latest[0]) { fail("update: run update first, to see what is out\n", "Check for updates first"); return; }
     if (!sd_ready()) { fail("update: no card to put it on\n", "The update needs the card"); return; }
@@ -107,6 +140,16 @@ void update_install(void) {   /* `update install`, or Update and Restart */
     if (st != 200 || !sig || sl > SIG_MAX || !appsig_os_ok(img, il, (const unsigned char *)sig, sl)) {   /* nothing is written unless it is signed */
         fail(st == 200 ? "update: the image's signature does not match, so nothing was changed\n" : "update: the release has no signature, so nothing was changed\n", "The update was not signed; nothing changed");
         uart_puts("update: refused\n"); heap_release(mark); return;
+    }
+    if (under_jtboot()) {
+        int ok = keep_old() && fat_replace_file("OS.IMG", img, il) && fat_replace_file("OS.SIG", sig, sl) && fat_replace_file("OS.NEW", "1", 1);
+        fat_cwd_set(0);
+        heap_release(mark);
+        if (!ok) { fail("update: the card did not take it; restart and try again\n", "The card did not take the update"); return; }
+        cmd_out("update: "); cmd_out(latest); cmd_out(", "); cmd_dec(il); cmd_out(" bytes, signed, is OS.IMG with the old kernel kept as OS.OLD; restarting into it\n");
+        uart_puts("update: restarting into "); uart_puts(latest); uart_puts(" (jtboot)\n");
+        power_restart();
+        return;
     }
     char *cfg = kmalloc(8192 + 64); int cl = -1;
     fat_cwd_set(0);
