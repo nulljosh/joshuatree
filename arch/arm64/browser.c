@@ -24,6 +24,7 @@ void *kmalloc(unsigned int n);
 
 int web_load(const char *h, unsigned n);   /* web.c */
 int web_scripts(const char *url, const char *page, unsigned n, char **out, unsigned *outn);   /* webjs.c, 26.2.0 */
+int web_click(unsigned el, char **out, unsigned *outn);   /* webjs.c, 26.4.0 */
 #define URL_MAX 1024   /* 13.9.3: was 256; a GitHub release download redirects to a signed address about 900 long, cut short it failed (update said 618) */
 #define LINK_MAX 32
 #define RAW_MAX (6u << 20)  /* the reply as it came, headers and all. 15.2.2: 6 MiB, so a kernel8.img over 4 MB still updates (update_tick holds 6) */
@@ -1622,6 +1623,15 @@ const char *browser_tab_label(unsigned t) {   /* 6.39.0: tab t (0-based) for Bla
 }
 /* 6.18.0: a page made somewhere else (mail.c's message): shown as a page named name, with no history and its images never
    fetched (a remote image in a mail tells its sender it was opened). */
+/* 26.4.0: a click on element el of a page whose scripts listen for clicks: the page runs again with it (webjs.c) and the
+   window draws what it leaves, at the same place. 1 when it did. */
+int browser_script_click(unsigned el) {
+    unsigned long mark = heap_mark();
+    char *out; unsigned n;
+    int ok = web_click(el, &out, &n) && web_load(out, n);
+    heap_release(mark);
+    return ok;
+}
 void browser_render(const char *html, unsigned n, const char *name) {
     scopy(cur, name, slen(name), URL_MAX);
     to_text(html, n);

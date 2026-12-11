@@ -23,7 +23,7 @@ int main(int argc, char **argv) {
     char *b = malloc((size_t)n + 1); if (!b || fread(b, 1, (size_t)n, f) != (size_t)n) return 1;
     fclose(f); b[n] = 0;
     snprintf(dir, sizeof dir, "%s", argv[1]); char *sl = strrchr(dir, '/'); if (sl) *sl = 0; else strcpy(dir, ".");
-    unsigned on; char *o = jsdom_run(b, (unsigned)n, argc > 2 ? argv[2] : "about:blank", &on, say, load, 0);
+    unsigned on; char *o = jsdom_run(b, (unsigned)n, argc > 2 ? argv[2] : "about:blank", argc > 3 ? argv[3] : 0, &on, say, load, 0);
     if (!o) { fprintf(stderr, "jsdom-host: the page did not run\n"); return 1; }
     fwrite(o, 1, on, stdout); putchar('\n');
     free(o); free(b); return 0;

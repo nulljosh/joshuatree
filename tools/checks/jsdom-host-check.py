@@ -7,7 +7,9 @@ The pages: basics (create, append, innerHTML, classList, style, document.write, 
 error that does not stop the page), tabs (dataset, click(), hidden, insertAdjacentHTML), table (JSON, classes, template
 literals, sort, innerHTML), ready (a head script, DOMContentLoaded, load, async, setTimeout), theme (localStorage,
 matchMedia, closest, <template> content, form fields, :not()), external (26.3.0: <script src> files read from beside
-the page, a deferred one after the page, a missing one skipped).
+the page, a deferred one after the page, a missing one skipped), clicks (26.4.0: NAME.events, clicked in Chrome and replayed
+here by selector: listeners, an onclick attribute and its return false, a checkbox and its change event, delegation
+on the document). Blackcomb's data-jt-* stamps are left out of the compare.
 Discriminating: drop jsdom.c's hide_rest (a script sees the page past itself) and basics fails; give <template> its
 children back in the tree and theme fails; drop the fragment wrapper and tabs loses its space; edit jsdom_prelude.js
 without running tools/gen/js2c.py and it fails first. Skips without cc."""
@@ -25,12 +27,13 @@ except RuntimeError as e: print(e); print("FAIL: jsdom did not build on the host
 exe = tmp / "jsdom-host"
 r = subprocess.run(["cc", "-O2", "-I" + str(root / "user"), str(root / "tools/web/jsdom-host.c"), *objs, "-lm", "-o", str(exe)], capture_output=True, text=True)
 if r.returncode: print(r.stderr[-1500:]); print("FAIL: jsdom-host did not link"); sys.exit(1)
-def norm(s): return re.sub(r"\s+", " ", re.sub(r">\s+<", "><", s)).strip()
+def norm(s): return re.sub(r"\s+", " ", re.sub(r">\s+<", "><", re.sub(r' data-jt-[a-z]+="[^"]*"', "", s))).strip()   # Blackcomb's own stamps aside
 pages = sorted((root / "tools/web/js").glob("*.html"))
-if len(pages) < 6: print("FAIL: tools/web/js lost pages: %s" % [p.name for p in pages]); sys.exit(1)
+if len(pages) < 7: print("FAIL: tools/web/js lost pages: %s" % [p.name for p in pages]); sys.exit(1)
 fails = []
 for p in pages:
-    r = subprocess.run([str(exe), str(p), p.resolve().as_uri()], capture_output=True, text=True, timeout=60)
+    ev = p.with_suffix(".events")
+    r = subprocess.run([str(exe), str(p), p.resolve().as_uri(), *( [ev.read_text().strip()] if ev.exists() else [])], capture_output=True, text=True, timeout=60)
     want, got = norm(p.with_suffix(".dom").read_text()), norm(r.stdout)
     if r.returncode or want != got:
         i = next((k for k in range(min(len(want), len(got))) if want[k] != got[k]), min(len(want), len(got)))

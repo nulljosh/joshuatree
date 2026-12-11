@@ -1,0 +1,14 @@
+<!doctype html><html><head><title>Clicks</title>
+<style>body{font-family:sans-serif;margin:24px}button{padding:4px 10px}.item{padding:4px;border:1px solid #ccc;margin:2px 0}.item.on{background:#0062cc;color:#fff}#menu[hidden]{display:none}</style></head>
+<body><h1>Counter: <span id="n">0</span></h1>
+<p><button id="plus">Add one</button> <button id="reset" onclick="document.getElementById('n').textContent = 0">Reset</button></p>
+<p><a class="menu" href="/elsewhere.html" onclick="document.getElementById('menu').hidden = !document.getElementById('menu').hidden; return false">Menu</a></p>
+<ul id="menu" hidden><li>Settings</li><li>Sign out</li></ul>
+<p><label><input type="checkbox" id="agree"> I agree</label> <span id="state">not yet</span></p>
+<div id="list"><div class="item">Apples</div><div class="item">Pears</div><div class="item">Plums</div></div>
+<script>
+let n = 0;
+document.getElementById("plus").addEventListener("click", () => { document.getElementById("n").textContent = ++n; });
+document.getElementById("agree").addEventListener("change", e => { document.getElementById("state").textContent = e.target.checked ? "agreed" : "not yet"; });
+document.addEventListener("click", e => { const it = e.target.closest(".item"); if (it) { document.querySelectorAll(".item.on").forEach(x => x.classList.remove("on")); it.classList.add("on"); } });
+</script></body></html>

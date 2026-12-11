@@ -127,6 +127,31 @@ int web_draw(unsigned *fb, unsigned pitch, int x, int y, int w, int h, int scrol
 unsigned web_title(const char **t) { *t = d.title; return ready ? d.title_len : 0; }
 
 /* The href of the link under page point px, py (CSS px from the page's top left), or 0. */
+/* 26.4.0: when the page's scripts listen for clicks (user/jsdom.c marks its root data-jt-click and numbers every element
+   data-jt-n), the number of the element under a click: the innermost element there, as Chrome's click target is. -1
+   when they do not listen, or nothing numbered is there. web_prevented: the last click's default was prevented. */
+static int root_el(void) { for (int c = d.n[0].child; c >= 0; c = d.n[c].next) if (d.n[c].type == DOM_ELEM) return c; return -1; }
+int web_click_at(int px, int py) {
+    int r = root_el();
+    if (!ready || laid_w < 0 || r < 0 || !dom_attr(&d, r, "data-jt-click", 0, 0)) return -1;
+    int X = px * CSS_FX, Y = py * CSS_FX, best = -1, depth = -1;
+    for (unsigned i = 0; i < o.count; i++) {   /* a box comes after what is in it, so the deepest node there wins, not the last */
+        const struct lay_item *it = &o.it[i];
+        if (it->kind != LAY_TEXT && it->kind != LAY_IMAGE && it->kind != LAY_BOX) continue;
+        if (X < it->x || X >= it->x + it->w || Y < it->y || Y >= it->y + it->h) continue;
+        int dp = 0; for (int k = it->node; k >= 0; k = d.n[k].parent) dp++;
+        if (dp >= depth) { depth = dp; best = it->node; }
+    }
+    for (int k = best; k >= 0; k = d.n[k].parent) {
+        const char *v; unsigned vn;
+        if (d.n[k].type == DOM_ELEM && dom_attr(&d, k, "data-jt-n", &v, &vn)) {
+            int n = 0; for (unsigned j = 0; j < vn && v[j] >= '0' && v[j] <= '9'; j++) n = n * 10 + (v[j] - '0');
+            return n;
+        }
+    }
+    return -1;
+}
+int web_prevented(void) { int r = root_el(); return r >= 0 && dom_attr(&d, r, "data-jt-prevented", 0, 0); }
 const char *web_link_at(int px, int py, unsigned *n) {
     if (!ready || laid_w < 0) return 0;
     int X = px * CSS_FX, Y = py * CSS_FX;

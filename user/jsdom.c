@@ -383,7 +383,16 @@ static void run_script(JSContext *ctx, JSRuntime *rt, int s, int i, int ext, int
     jobs(rt);
 }
 
-char *jsdom_run(const char *html, unsigned n, const char *url, unsigned *outn, void (*log)(const char *line), jsdom_load load, void *u) {
+static void settle(JSContext *ctx, JSRuntime *rt) { jobs(rt); for (int t = 0; t < MAX_TIMERS && call(ctx, "__tick", 0, "timer") > 0; t++) jobs(rt); }
+static int call_s(JSContext *ctx, const char *fn, const char *arg, const char *where) {   /* as call, with a string */
+    JSValue g = JS_GetGlobalObject(ctx), f = JS_GetPropertyStr(ctx, g, fn), a = JS_NewString(ctx, arg);
+    JSValue r = JS_Call(ctx, f, g, 1, &a);
+    int out = JS_IsException(r) ? (report(ctx, where), -1) : JS_ToBool(ctx, r);
+    JS_FreeValue(ctx, r); JS_FreeValue(ctx, a); JS_FreeValue(ctx, f); JS_FreeValue(ctx, g);
+    return out;
+}
+
+char *jsdom_run(const char *html, unsigned n, const char *url, const char *events, unsigned *outn, void (*log)(const char *line), jsdom_load load, void *u) {
     say = log; nn = 0; load_fn = load; load_u = u;
     char *out = 0;
     if (jn_new(DOM_ELEM, "#root") != 0 || parse_into(html, n, 0, -1, 1)) goto done;
@@ -412,8 +421,16 @@ char *jsdom_run(const char *html, unsigned n, const char *url, unsigned *outn, v
         }
         for (int j = 0; j < nlater; j++) if (!N[list[later[j]]].ran) run_script(ctx, rt, list[later[j]], later[j], ext[later[j]], 1);
         call(ctx, "__loaded", 0, "load");
-        jobs(rt);
-        for (int t = 0; t < MAX_TIMERS && call(ctx, "__tick", 0, "timer") > 0; t++) jobs(rt);
+        settle(ctx, rt);
+        int prevented = 0;
+        for (const char *e = events; e && *e; ) {   /* 26.4.0: the clicks so far, in order, each settled before the next */
+            const char *end = e; while (*end && *end != '\n') end++;
+            char one[256]; unsigned l = (unsigned)(end - e) < sizeof one - 1 ? (unsigned)(end - e) : sizeof one - 1;
+            memcpy(one, e, l); one[l] = 0;
+            if (l) { prevented = call_s(ctx, "__event", one, "click") > 0; settle(ctx, rt); }
+            e = *end ? end + 1 : end;
+        }
+        call(ctx, "__stamp", prevented, "stamp");
         struct sb b = {0};
         puts_(&b, "<!DOCTYPE html>");
         html_of(0, &b, 0, 0);
