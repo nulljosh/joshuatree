@@ -38,6 +38,7 @@
 - **17:** every core runs apps, `board` checks the Pi in one word, and an app on a stick runs from it.
 - **18:** your files anywhere, a second monitor, the Poster wallpaper, Keyrate's drill, lessons, lengths, punctuation and your own text, Epiphany's price alerts, and the first themes: a dark menu bar, windows and dock, then Stocks and Reminders.
 - **19:** any screen: every Pi app sharp at 2x, a second screen you can turn off, and dark Mail, Notes, Calendar, Weather, Music, Books, Photos, Files, Coda, Movies, Keyrate, the games, Spotlight, the Launchpad, the Clock, Brick, the Calculator, Settings, the login screen and the Browser, plus Vancouver Vice on the Pi, and apps that stay open behind Settings.
+- **22:** a network you can lean on: TCP that survives lost packets, TLS 1.3 with resumption, keep-alive, and Intel e1000 wired Ethernet on PCs; 100 MB through a link that drops one packet in twenty arrives with the right SHA-256.
 - **21:** a smooth desktop: a window dragged over the others moves its own pixels and redraws only what it uncovers (a step is about 20 times faster), and a key shows in the app within one frame, through a glyph cache every app's text shares.
 - **20:** themes: Light, Dark, Auto, Midnight, Graphite and Contrast across the desktop, the dock, the menu bar, windows and the login screen, picked in Settings. Every Pi app follows in light or dark, and open apps turn live behind it.
 
