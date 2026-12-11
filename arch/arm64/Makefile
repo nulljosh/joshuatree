@@ -38,8 +38,8 @@ NETPORT ?= 0
 # The IP stack is the i386 kernel's own drivers/net.c and drivers/http.c, built against drivers/nic.h (-DNET_NIC)
 # instead of the PC network cards. -mstrict-align: a real board's firmware may leave alignment checks on.
 NETCC = $(CC) -DNET_NIC -mstrict-align -I../../drivers -I../../kernel
-NETOBJ = rng.o net.o http.o ip.o clock.o tls.o tls13.o appsig.o store.o update.o browser.o web.o dom.o css.o layout.o paint.o webtext.o kavi.o mail.o ics.o nimble.o print.o $(BSSLOBJ)
-NETLD = rng.o net.o http.o ip.o clock.o tls.o tls13.o appsig.o store.o update.o browser.o web.o dom.o css.o layout.o paint.o webtext.o kavi.o mail.o ics.o nimble.o print.o --start-lib $(BSSLOBJ) --end-lib   # lld pulls only the BearSSL objects tls.c uses
+NETOBJ = rng.o net.o http.o ip.o clock.o tls.o tls13.o appsig.o store.o update.o browser.o web.o webjs.o dom.o css.o layout.o paint.o webtext.o kavi.o mail.o ics.o nimble.o print.o $(BSSLOBJ)
+NETLD = rng.o net.o http.o ip.o clock.o tls.o tls13.o appsig.o store.o update.o browser.o web.o webjs.o dom.o css.o layout.o paint.o webtext.o kavi.o mail.o ics.o nimble.o print.o --start-lib $(BSSLOBJ) --end-lib   # lld pulls only the BearSSL objects tls.c uses
 all: kernel8.elf
 rng.o: rng.c rng.h
 	$(CC) -c $< -o $@
@@ -313,10 +313,15 @@ QJSSRC = quickjs libregexp libunicode cutils dtoa
 QJSOBJ = $(QJSSRC:%=uqjs_%.o)
 uqjs_%.o: ../../third_party/quickjs/%.c ../../third_party/quickjs/quickjs.h ../../user/libc/hidden.h
 	$(QJSCC) -c $< -o $@
-uapp_qjs.o: ../../user/qjs_pi.c ../../user/jtsys.h ../../third_party/quickjs/quickjs.h
+uapp_qjs.o: ../../user/qjs_pi.c ../../user/jtsys.h ../../user/jsdom.h ../../third_party/quickjs/quickjs.h
 	$(QJSCC) -c $< -o $@
-uapp_qjs.bin: uapp_qjs.o $(QJSOBJ) $(ULCOBJ) $(ULMOBJ) user_c.ld
-	ld.lld -pie --no-dynamic-linker -z norelro -T user_c.ld --oformat binary -o $@ $< --start-lib $(QJSOBJ) $(ULCOBJ) $(ULMOBJ) --end-lib
+# 26.2.0: with user/jsdom.c (its JS half generated into jsdom_prelude.h) and drivers/dom.c, for Blackcomb's `qjs --page`.
+uqjs_jsdom.o: ../../user/jsdom.c ../../user/jsdom.h ../../user/jsdom_prelude.h ../../drivers/dom.h ../../third_party/quickjs/quickjs.h
+	$(QJSCC) -c $< -o $@
+uqjs_dom.o: ../../drivers/dom.c ../../drivers/dom.h
+	$(QJSCC) -c $< -o $@
+uapp_qjs.bin: uapp_qjs.o uqjs_jsdom.o uqjs_dom.o $(QJSOBJ) $(ULCOBJ) $(ULMOBJ) user_c.ld
+	ld.lld -pie --no-dynamic-linker -z norelro -T user_c.ld --oformat binary -o $@ $< uqjs_jsdom.o uqjs_dom.o --start-lib $(QJSOBJ) $(ULCOBJ) $(ULMOBJ) --end-lib
 	@test "$$(tail -c 16 $@ | head -c 4)" = JTU1 || { echo "$@: the JTU1 trailer is not the last 16 bytes"; exit 1; }
 uapp_%.bin: uapp_%.o $(UJTOBJ) user_c.ld
 	ld.lld -pie --no-dynamic-linker -z norelro -T user_c.ld --oformat binary -o $@ $< --start-lib $(UJTOBJ) --end-lib

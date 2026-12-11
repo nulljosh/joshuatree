@@ -1,0 +1,166 @@
+#!/usr/bin/env python3
+"""26.2.0: Blackcomb runs a page's scripts before it draws it. The kernel never runs them itself: webjs.c puts the page
+on the card, the qjs app (user/qjs_pi.c, user/jsdom.c) runs them at EL0 and writes back the page they leave.
+
+Boots the virt build with a card, a keyboard, a tablet and a network card, serves tools/web/js from a stub HTTP server,
+opens Browser from Spotlight and fills the screen with it. Then, for each scripted page:
+  1. `web: scripts ran in N ms` and `web: laid out at W px` on the UART: qjs ran and the engine drew what it left.
+  2. The well matches tools/web/jtlayout --js's render of the same page at the same width (99% of 4 x 4 blocks within
+     24 grey levels), and the host's run is held to Chrome's DOM by jsdom-host-check.py.
+Then a page whose script never ends: qjs is stopped after 8 s (`web: scripts ran past 8 s`) and the page shows as it
+came. Last, the card holds no JT/PAGE.HTM or PAGEJS.HTM: what was browsed is not left on it. Discriminating: make webjs.c's web_scripts return 0 and every page draws its unscripted self, so tabs shows three
+panels and the wells differ. Skips (exit 0) when clang's aarch64 target, ld.lld, qemu-system-aarch64, mtools, cc or PIL
+is missing.
+"""
+import http.server, json, os, re, shutil, socket, subprocess, sys, threading, time
+from pathlib import Path
+
+root = Path(__file__).resolve().parents[2]
+arch = root / "arch/arm64"
+pages = root / "tools/web/js"
+sys.path.insert(0, str(root / "tools/checks"))
+try:
+    from PIL import Image
+    from scratch import scratch_dir
+    from sdcard import build_card
+    import qjs_host
+except ImportError:
+    print("SKIP: PIL is not installed"); sys.exit(0)
+if not all(shutil.which(t) for t in ("clang", "ld.lld", "qemu-system-aarch64", "cc", "mmd", "mcopy")):
+    print("SKIP: clang, ld.lld, cc, mtools or qemu-system-aarch64 not installed"); sys.exit(0)
+tmp = Path(scratch_dir("webjs"))
+TOL, GATE = 24, 0.99
+
+seen = []
+EXTRA = {"/forever.html": b"<html><body><h1>Still here</h1><script>for (;;) {}</script></body></html>"}
+class Handler(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        seen.append(self.path)
+        body = EXTRA.get(self.path)
+        p = (pages / self.path.lstrip("/")).resolve()
+        if body is None and p.is_file() and pages in p.parents: body = p.read_bytes()
+        self.send_response(200 if body is not None else 404)
+        body = body if body is not None else b"missing"
+        self.send_header("Content-Type", "text/html")
+        self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
+    def log_message(self, *a): pass
+server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+port = server.server_address[1]
+threading.Thread(target=server.serve_forever, daemon=True).start()
+
+fails = []
+def check(name, ok, detail=""):
+    print(("  ok: " if ok else "  FAIL: ") + name + ("" if ok else "  " + repr(detail)[:600]))
+    if not ok: fails.append(name)
+
+jtl = tmp / "jtlayout-js"
+try: objs = qjs_host.objects(tmp)
+except RuntimeError as e: print(e); print("FAIL: jsdom did not build on the host"); sys.exit(1)
+r = subprocess.run(["cc", "-O2", "-DJT_JS", "-DTTF_HOST_BUILD", "-I" + str(root / "tools/ttf-host"), "-I" + str(root / "tools/png-host"), "-I" + str(root / "drivers"), "-o", str(jtl),
+                    *[str(root / p) for p in ("tools/web/jtlayout.c", "drivers/css.c", "drivers/layout.c", "drivers/paint.c",
+                                              "drivers/webtext.c", "drivers/ttf.c", "drivers/png.c", "drivers/inflate.c")], *objs, "-lm"], capture_output=True, text=True)
+if r.returncode: print(r.stderr[-2000:]); print("FAIL: jtlayout --js did not build"); sys.exit(1)
+def host_render(page, width, url):
+    out = tmp / (page + "-host.ppm")
+    subprocess.run([str(jtl), "--js=" + url, str(pages / page), str(width), "--ppm", str(out)], capture_output=True, timeout=120, check=True)
+    return Image.open(out).convert("L")
+def blocks(a, b):
+    """the share of 4 x 4 blocks of two same-size grey images within TOL of each other"""
+    w, h = a.size[0] // 4, a.size[1] // 4
+    if not w or not h: return 0
+    a, b = a.resize((w, h), Image.BOX).tobytes(), b.resize((w, h), Image.BOX).tobytes()
+    return sum(1 for x, y in zip(a, b) if abs(x - y) <= TOL) / len(a)
+
+log, sock = tmp / "uart", tmp / "qmp"
+q = f = s = None
+try:
+    subprocess.run(["make", "-C", str(arch), "clean"], capture_output=True, timeout=60)
+    r = subprocess.run(["make", "-C", str(arch), "kernel8.elf"], capture_output=True, text=True, timeout=900)
+    if r.returncode: print(r.stdout[-2000:], r.stderr[-2000:]); print("FAIL: arch/arm64 does not build"); sys.exit(1)
+    card = str(tmp / "card.img"); build_card(card, False)
+    q = subprocess.Popen(["qemu-system-aarch64", "-machine", "virt", "-cpu", "cortex-a72", "-m", "256",
+                          "-global", "virtio-mmio.force-legacy=false", "-device", "ramfb",
+                          "-drive", "if=none,id=card,file=%s,format=raw" % card, "-device", "virtio-blk-device,drive=card",
+                          "-netdev", "user,id=n", "-device", "virtio-net-device,netdev=n",
+                          "-device", "virtio-keyboard-device", "-device", "virtio-tablet-device", "-display", "none",
+                          "-serial", "file:" + str(log), "-qmp", "unix:%s,server,nowait" % sock,
+                          "-kernel", str(arch / "kernel8.elf")], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    def uart(): return log.read_text(errors="replace") if log.exists() else ""
+    def wait_for(text, secs, count=1):
+        end = time.time() + secs
+        while time.time() < end:
+            if uart().count(text) >= count: return True
+            if q.poll() is not None: return False
+            time.sleep(0.1)
+        return False
+    if not wait_for("M2 input ready", 40): print("FAIL: did not boot", uart()[-600:]); sys.exit(1)
+    time.sleep(0.5)
+    s = socket.socket(socket.AF_UNIX); s.settimeout(30); s.connect(str(sock)); f = s.makefile("rw"); f.readline()
+    def command(name, args=None):
+        f.write(json.dumps({"execute": name, **({"arguments": args} if args else {})}) + "\n"); f.flush()
+        while True:
+            reply = json.loads(f.readline())
+            if "error" in reply: raise SystemExit("FAIL: QMP " + repr(reply))
+            if "return" in reply: return reply["return"]
+    def key(*names, hold=50):
+        command("send-key", {"keys": [{"type": "qcode", "data": k} for k in names], "hold-time": hold}); time.sleep(hold / 1000 + 0.1)
+    QCODE = {":": ("shift", "semicolon"), "/": ("slash",), ".": ("dot",), "-": ("minus",)}
+    def type_text(text):
+        for ch in text: key(*QCODE.get(ch, (ch,)))
+    def shot(name):
+        path = tmp / (name + ".ppm"); command("screendump", {"filename": str(path)})
+        return Image.open(path).convert("RGB")
+    def click(x, y):
+        command("input-send-event", {"events": [{"type": "abs", "data": {"axis": "x", "value": int(x * 32767 / 800)}},
+                                                {"type": "abs", "data": {"axis": "y", "value": int(y * 32767 / 600)}}]}); time.sleep(0.2)
+        for down in (True, False):
+            command("input-send-event", {"events": [{"type": "btn", "data": {"button": "left", "down": down}}]}); time.sleep(0.1)
+    def well():
+        m = re.findall(r"browser: web page at (\d+),(\d+) (\d+)x(\d+)", uart())
+        return tuple(map(int, m[-1])) if m else None
+    command("qmp_capabilities")
+    check("DHCP leased an address", wait_for("net dhcp 10.0.2.15 gw 10.0.2.2", 30), uart()[-300:])
+    key("f1")
+    for k in "browser": key(k)
+    key("ret")
+    check("Spotlight opens the Browser", wait_for("browser open", 10), uart()[-400:])
+    click(150 + 68, 100 + 16)   # the zoom dot: the window fills the screen
+    check("the zoom dot fills the screen with the Browser", wait_for("window fill", 10), uart()[-400:])
+    time.sleep(0.5)
+    first = True
+    for d in sorted(p.name for p in pages.glob("*.html")):
+        laid, ran = uart().count("web: laid out at "), uart().count("web: scripts ran in ")
+        if not first: key("ctrl", "l")
+        first = False
+        url = "http://10.0.2.2:%d/%s" % (port, d)
+        type_text(url); key("ret")
+        ok = wait_for("web: scripts ran in ", 60, count=ran + 1) and wait_for("web: laid out at ", 40, count=laid + 1)
+        time.sleep(1.0)
+        w = well()
+        check("%s: qjs ran its scripts and the engine drew what they left" % d, ok and w is not None, uart()[-700:])
+        if not (ok and w): continue
+        x, y, ww, wh = w
+        pi = shot(d).convert("L").crop((x, y, x + ww, y + wh))
+        host = host_render(d, ww, url)
+        hc = Image.new("L", (ww, wh), 255); hc.paste(host.crop((0, 0, ww, min(wh, host.size[1]))), (0, 0))
+        score = blocks(pi, hc)
+        pi.save(tmp / (d + "-pi.png")); hc.save(tmp / (d + "-host.png"))
+        check("%s: the Pi's well matches the host's scripted render at %d px (%.1f%% of 4 x 4 blocks)" % (d, ww, 100 * score), score >= GATE, score)
+    check("tabs: the script's title reached the window", "Tabs: sound" in uart(), uart()[-400:])
+    # a script that never ends: stopped, and the page shows as it came
+    laid = uart().count("web: laid out at ")
+    key("ctrl", "l"); type_text("http://10.0.2.2:%d/forever.html" % port); key("ret")
+    check("a script that never ends is stopped after 8 s", wait_for("web: scripts ran past 8 s", 40), uart()[-500:])
+    check("and the page still shows, as it came", wait_for("web: laid out at ", 20, count=laid + 1), uart()[-400:])
+finally:
+    for c in (f, s):
+        try: c and c.close()
+        except Exception: pass
+    if q:
+        q.kill(); q.wait()
+    server.shutdown()
+from sdcard import PART
+ls = subprocess.run(["mdir", "-b", "-i", "%s@@%d" % (tmp / "card.img", PART * 512), "::JT"], capture_output=True, text=True, env=dict(os.environ, MTOOLS_SKIP_CHECK="1"))
+check("the card keeps no copy of a browsed page (PAGE.HTM and PAGEJS.HTM deleted)", ls.returncode == 0 and "PAGE" not in ls.stdout.upper(), ls.stdout[-400:] + ls.stderr[-200:])
+if fails: print("FAIL: %d of the scripted web checks failed: %s" % (len(fails), "; ".join(fails))); sys.exit(1)
+print("PASS: Blackcomb runs each scripted page's scripts in qjs at EL0 and draws what they leave as the host does (held to Chrome's DOM by jsdom-host-check.py); a script that never ends is stopped and its page still shows")

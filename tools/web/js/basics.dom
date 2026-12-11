@@ -1,0 +1,19 @@
+<!DOCTYPE html><html><head><title>After</title></head><body data-promise="yes">
+<h1 id="h">Hi <em>there</em> &lt;3</h1><ul id="list"><li>one</li><li>two</li><li>three</li></ul><p class="a b c" style="color: red;">x &amp; y</p>
+<script>
+document.title = "After";
+const ul = document.getElementById("list");
+for (const w of ["one", "two", "three"]) { const li = document.createElement("li"); li.textContent = w; ul.appendChild(li); }
+document.querySelector("#h").innerHTML = "Hi <em>there</em> &lt;3";
+document.querySelector("p.a").classList.add("c"); document.querySelector("p").style.color = "red";
+document.write("<p id=w>written</p>");
+console.log("items", document.querySelectorAll("ul > li").length, document.querySelector("li:last-child").textContent);
+document.addEventListener("DOMContentLoaded", () => { document.body.append("loaded"); });
+setTimeout(() => document.getElementById("w").textContent += " later", 100);
+Promise.resolve().then(() => document.body.dataset.promise = "yes");
+const b = document.createElement("button"); b.onclick = e => { b.textContent = "clicked"; }; document.body.appendChild(b); b.click();
+if ("a&&b".length !== 4) throw new Error("raw");
+</script><p id="w">written later</p><button>clicked</button><p>after script</p>
+<script>undefinedFn()</script>
+
+loaded</body></html>

@@ -1,0 +1,19 @@
+<!doctype html><html><head><title>Notes</title>
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const toc = document.getElementById("toc");
+  document.querySelectorAll("article h2").forEach((h, i) => {
+    h.id = "s" + (i + 1);
+    const li = document.createElement("li"), a = document.createElement("a");
+    a.href = "#" + h.id; a.textContent = h.textContent; li.append(a); toc.append(li);
+  });
+  document.body.classList.add("ready");
+});
+async function later() { await null; const p = document.createElement("p"); p.className = "note"; p.textContent = "Built by a promise."; document.querySelector("article").append(p); }
+window.addEventListener("load", () => { later(); setTimeout(() => { document.getElementById("clock").textContent = "Timer ran."; }, 50); });
+console.log("head script sees", document.getElementById("toc"));
+</script>
+<style>body{font-family:serif;margin:24px;max-width:600px}.note{color:#0062cc}</style></head>
+<body><nav><ul id="toc"></ul></nav><p id="clock">No timer yet.</p>
+<article><h2>Getting there</h2><p>The north gate is open all night.</p><h2>Water</h2><p>Bring two litres a person.</p><h2>Camping</h2><p>Book ahead from October.</p></article>
+</body></html>

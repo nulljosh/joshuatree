@@ -3,12 +3,15 @@
    the globals print and console.log write a line to the Terminal, std.gc runs the collector, and os.setTimeout queues a
    function (the delay is not kept: timers run in the order set, once the promise jobs before them are done; a page's
    event loop is the browser's, later in 27). A script runs to its end, then its jobs and timers, and an uncaught
-   exception prints as "qjs: " and its message and stack, exit 1. */
+   exception prints as "qjs: " and its message and stack, exit 1.
+   26.2.0: `qjs --page IN OUT URL` is Blackcomb's (arch/arm64/webjs.c): the page in IN runs its scripts over user/jsdom.c's
+   DOM and the page they leave goes to OUT, exit 0; 1 when it could not (the browser then shows the page as it came). */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "jtsys.h"
 #include "../third_party/quickjs/quickjs.h"
+#include "jsdom.h"
 
 static char line[1024];
 static JSValue print(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv) {
@@ -94,6 +97,25 @@ static int run(const char *src, size_t n, const char *name) {
     return bad;
 }
 
+static void say(const char *l) { printf("%s\n", l); }
+static int page(char *p) {   /* "IN OUT URL" */
+    char *w[3]; int k = 0;
+    while (*p && k < 3) { while (*p == ' ') p++; if (!*p) break; w[k++] = p; while (*p && *p != ' ') p++; if (*p) *p++ = 0; }
+    if (k < 2) { printf("usage: qjs --page IN OUT [URL]\n"); return 2; }
+    size_t n; char *src = slurp(w[0], &n);
+    if (!src) { printf("qjs: cannot open %s\n", w[0]); return 1; }
+    unsigned on; char *out = jsdom_run(src, (unsigned)n, k > 2 ? w[2] : "about:blank", &on, say);
+    free(src);
+    if (!out) { printf("qjs: the page did not run\n"); return 1; }
+    FILE *f = fopen(w[1], "wb");
+    int bad = !f || fwrite(out, 1, on, f) != on;
+    if (f && fclose(f)) bad = 1;
+    free(out);
+    if (bad) { printf("qjs: cannot write %s\n", w[1]); return 1; }
+    printf("qjs: page %u bytes\n", on); fflush(stdout);
+    return 0;
+}
+
 __attribute__((section(".text.start"), used))
 void _start(void) {
     int n = jt_args(line, sizeof line - 1);
@@ -106,7 +128,8 @@ void _start(void) {
         if (l >= 2 && (p[0] == '"' || p[0] == '\'') && p[l - 1] == p[0]) { p[l - 1] = 0; p++; l -= 2; }
         exit(run(p, l, "<cmdline>"));
     }
-    if (!*p) { printf("usage: qjs FILE or qjs -e CODE\n"); exit(2); }
+    if (!strncmp(p, "--page ", 7)) exit(page(p + 7));
+    if (!*p) { printf("usage: qjs FILE, qjs -e CODE or qjs --page IN OUT URL\n"); exit(2); }
     char *e = p; while (*e && *e != ' ') e++; *e = 0;
     size_t len; char *src = slurp(p, &len);
     if (!src) { printf("qjs: cannot open %s\n", p); exit(1); }

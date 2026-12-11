@@ -1,0 +1,39 @@
+#!/usr/bin/env python3
+"""26.2.0: a page's scripts leave the DOM Chrome's leave. Builds user/jsdom.c with QuickJS on the host (qjs_host.py),
+runs each page in tools/web/js/ through it, and compares what comes out with what Chrome's DOM was after the same page
+(NAME.dom, from tools/web/record-dom.py, form state in its attributes). Whitespace between tags is not compared (dom.c
+drops the blank text Chrome keeps in <head> and between rows; layout never sees it); everything else must match.
+The pages: basics (create, append, innerHTML, classList, style, document.write, events, a timer, a promise, a script
+error that does not stop the page), tabs (dataset, click(), hidden, insertAdjacentHTML), table (JSON, classes, template
+literals, sort, innerHTML), ready (a head script, DOMContentLoaded, load, async, setTimeout), theme (localStorage,
+matchMedia, closest, <template> content, form fields, :not()).
+Discriminating: drop jsdom.c's hide_rest (a script sees the page past itself) and basics fails; give <template> its
+children back in the tree and theme fails; drop the fragment wrapper and tabs loses its space; edit jsdom_prelude.js
+without running tools/gen/js2c.py and it fails first. Skips without cc."""
+import re, shutil, subprocess, sys, pathlib
+root = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(root / "tools/checks"))
+from scratch import scratch_dir
+import qjs_host
+if not shutil.which("cc"): print("SKIP: no cc"); sys.exit(0)
+r = subprocess.run([sys.executable, str(root / "tools/gen/js2c.py"), "--check"], capture_output=True, text=True)
+if r.returncode: print(r.stdout.strip()); print("FAIL: user/jsdom_prelude.h is not what js2c.py makes of jsdom_prelude.js"); sys.exit(1)
+tmp = pathlib.Path(scratch_dir("jsdom-host"))
+try: objs = qjs_host.objects(tmp)
+except RuntimeError as e: print(e); print("FAIL: jsdom did not build on the host"); sys.exit(1)
+exe = tmp / "jsdom-host"
+r = subprocess.run(["cc", "-O2", "-I" + str(root / "user"), str(root / "tools/web/jsdom-host.c"), *objs, "-lm", "-o", str(exe)], capture_output=True, text=True)
+if r.returncode: print(r.stderr[-1500:]); print("FAIL: jsdom-host did not link"); sys.exit(1)
+def norm(s): return re.sub(r"\s+", " ", re.sub(r">\s+<", "><", s)).strip()
+pages = sorted((root / "tools/web/js").glob("*.html"))
+if len(pages) < 5: print("FAIL: tools/web/js lost pages: %s" % [p.name for p in pages]); sys.exit(1)
+fails = []
+for p in pages:
+    r = subprocess.run([str(exe), str(p), p.resolve().as_uri()], capture_output=True, text=True, timeout=60)
+    want, got = norm(p.with_suffix(".dom").read_text()), norm(r.stdout)
+    if r.returncode or want != got:
+        i = next((k for k in range(min(len(want), len(got))) if want[k] != got[k]), min(len(want), len(got)))
+        fails.append(p.stem); print("  FAIL: %s: first difference at %d\n    chrome: %r\n    jsdom:  %r\n    %s" % (p.stem, i, want[max(0, i - 80):i + 80], got[max(0, i - 80):i + 80], r.stderr[-400:]))
+    else: print("  ok: %s (%d bytes)" % (p.stem, len(got)))
+if fails: print("FAIL: %d of %d pages leave a different DOM from Chrome's: %s" % (len(fails), len(pages), ", ".join(fails))); sys.exit(1)
+print("PASS: all %d scripted pages in tools/web/js leave the DOM Chrome's scripts leave" % len(pages))
