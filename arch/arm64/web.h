@@ -2,7 +2,10 @@
 #ifndef WEB_H
 #define WEB_H
 struct web_field { int node, el, form, secret; unsigned nth; char name[32]; };   /* see web_field_at */
-int web_field_at(int px, int py, struct web_field *f);   /* 1 a text field, 2 a submit button, 0 neither */
+int web_field_at(int px, int py, struct web_field *f);   /* 1 a text field, 2 a submit button, 3 a checkbox, radio or select (26.8.0), 0 none */
+void web_toggle(int node);   /* 26.8.0: a click on a checkbox, radio or select of a page with no scripts */
+int web_next_value(int node, char *out, unsigned cap);   /* 26.8.0: a select's next option's value, -1 for another control */
+int web_listens(void);   /* 26.8.0: the page's scripts listen for clicks or fields (data-jt-click) */
 void web_set_text(int node, const char *t, unsigned n);   /* typed text drawn in a field of a page with no scripts */
 int web_click_at(int px, int py); int web_prevented(void); int web_go(char *out, unsigned cap);
 #endif

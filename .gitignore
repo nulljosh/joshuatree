@@ -68,6 +68,9 @@ arch/arm64/pi-jtboot.elf
 arch/arm64/pi-jtboot.img
 arch/arm64/kernel8-virt.img
 arch/arm64/uapp_*.bin
+# 26.3.0: the apps packed for the image (tools/gen/appz.py), built from those
+arch/arm64/uapp_*.z
+arch/arm64/plankc.z
 arch/arm64/wifi_fw.S
 arch/arm64/bt_fw.S
 arch/arm64/bt_fw.S.tmp

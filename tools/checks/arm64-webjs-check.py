@@ -15,7 +15,8 @@ then matches the host's page after the same clicks. 26.6.0: nav/go.html's Next b
 follows it; nav/redirect.html calls location.replace as it loads and Blackcomb goes on to /landed.html. 26.7.0:
 type.html's fields are clicked where the host draws them and typed into (the address bar edits a drawn field); each
 entry reaches the page's input and change listeners, the typed text is never logged, and the well then matches the host
-after the same typing (type.events).
+after the same typing (type.events). 26.8.0: controls.html's box, radio and select are clicked where drawn; each
+reaches the page's change listener (a select as its next option's value) and the well matches the host after them.
 26.3.0: external.html's <script src> files are fetched by the kernel (browser.c's fetch) to S01.JS on, in the order
 dom.c meets them, a 404 is skipped, and a "<script src" inside a script's string is not counted. Discriminating: make webjs.c's web_scripts return 0 and every page draws its unscripted self, so tabs shows three
 panels and the wells differ. Skips (exit 0) when clang's aarch64 target, ld.lld, qemu-system-aarch64, mtools, cc or PIL
@@ -218,6 +219,24 @@ try:
         hc = Image.new("L", (w[2], w[3]), 255); hc.paste(host.crop((0, 0, w[2], min(w[3], host.size[1]))), (0, 0))
         score = blocks(pi, hc); pi.save(tmp / "type-pi.png"); hc.save(tmp / "type-host.png")
         check("typing: the well matches the host's page after the same typing (%.1f%%): the greeting, the address checked, two trees found" % (100 * score), score >= GATE, score)
+    # 26.8.0: a checkbox, a radio and a select the page's change listener watches, clicked where the host draws them
+    key("ctrl", "l"); url = "http://10.0.2.2:%d/controls.html" % port
+    ran = uart().count("web: scripts ran in "); type_text(url); key("ret")
+    wait_for("web: scripts ran in ", 60, count=ran + 1); time.sleep(1.0)
+    w = well(); EV = [("#gift", "input", 0), ("#courier", "input", 2), ("#size\tl", "select", 0)]; done = []
+    for ev, tag, o in EV:
+        if not w: break
+        cx, cy = host_box("controls.html", w[2], url, done, tag, o)
+        ran = uart().count("web: scripts ran in "); click(w[0] + cx, w[1] + cy)
+        if not wait_for("web: scripts ran in ", 30, count=ran + 1): break
+        done.append(ev); time.sleep(1.0)
+    if w and len(done) == 3:
+        pi = shot("controls").convert("L").crop((w[0], w[1], w[0] + w[2], w[1] + w[3]))
+        host = host_render("controls.html", w[2], url, done)
+        hc = Image.new("L", (w[2], w[3]), 255); hc.paste(host.crop((0, 0, w[2], min(w[3], host.size[1]))), (0, 0))
+        score = blocks(pi, hc); pi.save(tmp / "controls-pi.png"); hc.save(tmp / "controls-host.png")
+        check("controls: a box, a radio and a select reach the page's change listener, and the well matches the host after them (%.1f%%): Large, by courier, gift wrapped" % (100 * score), score >= GATE, score)
+    else: check("controls: a box, a radio and a select reach the page's change listener", False, [l for l in uart().splitlines() if "drawn control" in l][-3:])
     # 26.6.0: scripts that send the page on. A click whose onclick sets location.href is followed; a page that calls
     # location.replace as it loads goes on by itself
     key("ctrl", "l"); url = "http://10.0.2.2:%d/nav/go.html" % port

@@ -209,8 +209,19 @@
     requestSubmit() { if (D.tag(this._h) !== "form") return; const e = new Event("submit", { bubbles: true, cancelable: true }); this.dispatchEvent(e); if (!e.defaultPrevented) submit_get(this); }
     focus() {} blur() {} scrollIntoView() {}
     getBoundingClientRect() { return { x: 0, y: 0, top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 }; }
-    get value() { const t = D.tag(this._h); return t === "textarea" ? D.text(this._h) : D.attr(this._h, "value") ?? ""; }
-    set value(v) { D.tag(this._h) === "textarea" ? D.settext(this._h, String(v)) : D.setattr(this._h, "value", String(v)); }
+    get value() {
+      const t = D.tag(this._h);
+      if (t === "select") { const o = this.querySelector("option[selected]") || this.querySelector("option"); return o ? o.value : ""; }   // 26.8.0
+      if (t === "option") { const v = D.attr(this._h, "value"); return v ?? D.text(this._h).trim(); }
+      return t === "textarea" ? D.text(this._h) : D.attr(this._h, "value") ?? "";
+    }
+    set value(v) {
+      const t = D.tag(this._h); v = String(v);
+      if (t === "select") { for (const o of this.querySelectorAll("option")) o.value === v ? D.setattr(o._h, "selected", "") : D.rmattr(o._h, "selected"); return; }   // 26.8.0: the option chosen
+      t === "textarea" ? D.settext(this._h, v) : D.setattr(this._h, "value", v);
+    }
+    get options() { return this.querySelectorAll("option"); }   // 26.8.0
+    get selectedIndex() { const a = [...this.querySelectorAll("option")], i = a.findIndex(o => D.attr(o._h, "selected") !== null); return i < 0 && a.length ? 0 : i; }
     get href() { const v = D.attr(this._h, "href"); return v === null ? "" : resolve(v); }
     set href(v) { D.setattr(this._h, "href", String(v)); }
     get src() { const v = D.attr(this._h, "src"); return v === null ? "" : resolve(v); }
@@ -493,9 +504,13 @@
     const e = new Event("click", { bubbles: true, cancelable: true });
     const tag = D.tag(h), box = tag === "input" && /^(checkbox|radio)$/i.test(D.attr(h, "type") || "");
     const was = box && D.attr(h, "checked") !== null;
-    if (box) t.checked = !was;   // a box changes before its listeners hear the click, and back if one prevents it
+    const radio = box && /^radio$/i.test(D.attr(h, "type") || ""), name = D.attr(h, "name");
+    const group = radio && name !== null ? [...(t.form || document).querySelectorAll("input")].filter(r => r !== t && /^radio$/i.test(D.attr(r._h, "type") || "") && D.attr(r._h, "name") === name && r.form === t.form) : [];
+    const had = group.filter(r => r.checked);
+    if (box) { t.checked = radio ? true : !was; for (const r of group) r.checked = false; }   // a box flips, a radio is picked and its group lets go, before the listeners hear it
     t.dispatchEvent(e);
-    if (box && e.defaultPrevented) t.checked = was;
+    if (box && e.defaultPrevented) { t.checked = was; for (const r of had) r.checked = true; }
+    if (radio && was) return e.defaultPrevented;   // a radio already picked: nothing changed, no change event
     if (box && !e.defaultPrevented) { t.dispatchEvent(new Event("input", { bubbles: true })); t.dispatchEvent(new Event("change", { bubbles: true })); }
     // 26.6.0: a submit button's click, not prevented, submits its form: the form hears submit, and a listener that
     // prevents it keeps the page (a form handled in the page, as most are now); else a GET form goes to its address

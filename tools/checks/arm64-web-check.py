@@ -11,7 +11,8 @@ host, opens Browser from Spotlight and fills the screen with it (the zoom dot). 
 the Pi fetches the two in order (`web: sheet 1 fetched`, `sheet 2`), reports the third (`sheet 3 did not load`), never
 asks for the icon link, and draws the page as the host does with the same sheets (so as Chrome does).
 26.7.0: on 05-form, a click on the drawn name field opens it in the address bar, the typed text shows in the field, and
-a click on the drawn Join button posts it.
+a click on the drawn Join button posts it. 26.8.0: then the box, the Paid radio and the select are clicked where drawn;
+the well matches the host drawing the page saved with those values, and the post carries plan2=Large.
 Then a click on a link the engine drew follows it (`browser: link 1`, the stub server sees the GET), and Page Down
 moves the page up under the well. Skips (exit 0) when clang's aarch64 target, ld.lld, qemu-system-aarch64, cc or PIL is missing.
 Usage: tools/checks/arm64-web-check.py   (from the repo root)
@@ -69,6 +70,11 @@ def host_box(page, width, tag, ord_):
     r = subprocess.run([str(jtl), str(pages / page / "index.html"), str(width)], capture_output=True, text=True, timeout=120, check=True)
     b = next(b for b in json.loads(r.stdout)["boxes"] if b["tag"] == tag and b["ord"] == ord_)
     return b["x"] + b["w"] / 2, b["y"] + b["h"] / 2
+def host_rect(path, width, tag, ord_):
+    """the box of the ord-th <tag> where jtlayout lays out an HTML file, in CSS px"""
+    r = subprocess.run([str(jtl), str(path), str(width)], capture_output=True, text=True, timeout=120, check=True)
+    b = next(b for b in json.loads(r.stdout)["boxes"] if b["tag"] == tag and b["ord"] == ord_)
+    return int(b["x"]), int(b["y"]), int(b["x"] + b["w"] + 0.999), int(b["y"] + b["h"] + 0.999)
 def host_render(page, width):
     out = tmp / (page + "-host.ppm")
     subprocess.run([str(jtl), str(pages / page / "index.html"), str(width), "--ppm", str(out)], capture_output=True, timeout=120, check=True)
@@ -173,22 +179,47 @@ try:
         edited = wait_for("browser: editing drawn field ", 10)
         type_text("Ava Chen"); laid = uart().count("web: laid out at "); key("ret")
         wait_for("browser: filled drawn field", 10); wait_for("web: laid out at ", 10, count=laid + 1); time.sleep(1.0)
+        # 26.8.0: the box unticked, Paid picked, the select moved on to Large, each where the engine drew it
+        for tag, o in (("input", 2), ("input", 4), ("select", 0)):
+            laid = uart().count("web: laid out at "); cx, cy = host_box("05-form", w[2], tag, o); click(w[0] + cx, w[1] + cy)
+            wait_for("web: laid out at ", 10, count=laid + 1); time.sleep(0.5)
         command("input-send-event", {"events": [{"type": "abs", "data": {"axis": "x", "value": 32000}}, {"type": "abs", "data": {"axis": "y", "value": 32000}}]}); time.sleep(0.5)   # the pointer off the field
         drawn = shot("form-typed").convert("L").crop((w[0], w[1], w[0] + w[2], w[1] + w[3]))
+        # what that should look like: the same page saved with those values, drawn by the host
+        src = (pages / "05-form" / "index.html").read_text()
+        want = (src.replace('<input id="name" name="name" class="wide">', '<input id="name" name="name" class="wide" value="Ava Chen">')
+                   .replace('<input type="checkbox" id="news" checked>', '<input type="checkbox" id="news">')
+                   .replace('<input type="radio" name="plan" checked> Free <input type="radio" name="plan">', '<input type="radio" name="plan"> Free <input type="radio" name="plan" checked>')
+                   .replace('<option selected>Medium</option><option>Large</option>', '<option>Medium</option><option selected>Large</option>'))
+        assert want.count("checked") == 1 and "Ava Chen" in want and "selected>Large" in want
+        typed = src.replace('<input id="name" name="name" class="wide">', '<input id="name" name="name" class="wide" value="Ava Chen">')
+        def saved(name, html):   # the page saved with those values, drawn by the host the size of the well
+            vdir = tmp / name; vdir.mkdir(exist_ok=True); (vdir / "index.html").write_text(html)
+            for pf in (pages / "05-form").iterdir():
+                if pf.name != "index.html": (vdir / pf.name).write_bytes(pf.read_bytes())
+            out = tmp / (name + ".ppm")
+            subprocess.run([str(jtl), str(vdir / "index.html"), str(w[2]), "--ppm", str(out)], capture_output=True, timeout=120, check=True)
+            hv = Image.open(out).convert("L"); hc = Image.new("L", (w[2], w[3]), 255); hc.paste(hv.crop((0, 0, w[2], min(w[3], hv.size[1]))), (0, 0))
+            return hc, vdir / "index.html"
+        hc, setp = saved("05-form-set", want); before, _ = saved("05-form-typed", typed)
+        score = blocks(drawn, hc); drawn.save(tmp / "form-pi.png"); hc.save(tmp / "form-host.png")
+        check("drawn form: after typing and three clicks the well matches the host drawing the page with those values (%.1f%%)" % (100 * score), score >= GATE, score)
+        # a tick is too small for the whole-well score: each control's own patch is nearer the host's changed one than its unchanged one
+        def dist(a, b): return sum(abs(x - y) for x, y in zip(a.tobytes(), b.tobytes())) / max(1, a.size[0] * a.size[1])
+        near = []
+        for tag, o in (("input", 2), ("input", 3), ("input", 4), ("select", 0)):
+            r4 = host_rect(setp, w[2], tag, o); r4 = (r4[0] - 2, r4[1] - 2, r4[2] + 2, r4[3] + 2)
+            pc, sc, uc = drawn.crop(r4), hc.crop(r4), before.crop(r4)
+            near.append((tag, o, round(dist(pc, sc), 1), round(dist(pc, uc), 1), dist(sc, uc) > 4 and dist(pc, sc) < dist(pc, uc)))
+        check("drawn form: the box, both radios and the select each look as the host draws them changed, not as they were", all(n[-1] for n in near), near)
         cx, cy = host_box("05-form", w[2], "input", 5); click(w[0] + cx, w[1] + cy)
         wait_for("Joined", 30)
         u = uart()
         check("drawn form: the name field is the text view's field (not BR_WFIELD), and the typed text is never logged",
               bool(edited) and "browser: editing drawn field 0" not in u and "Ava Chen" not in u, [l for l in u.splitlines() if "drawn" in l][-3:])
-        check("drawn form: the Join button the engine drew posts the form with what was typed",
-              any(p == "/join" and "name=Ava+Chen" in b for p, b in posts), posts[-2:])
+        check("drawn form: the Join button the engine drew posts the form with what was typed and the select's new option",
+              any(p == "/join" and "name=Ava+Chen" in b and "plan2=Large" in b for p, b in posts), posts[-2:])
         # what was typed is drawn in the field: the field's box on the well is darker than the empty one the host drew
-        r = subprocess.run([str(jtl), str(pages / "05-form" / "index.html"), str(w[2])], capture_output=True, text=True, timeout=120, check=True)
-        fb = next(b for b in json.loads(r.stdout)["boxes"] if b["tag"] == "input" and b["ord"] == 0)
-        area = (int(fb["x"]) + 2, int(fb["y"]) + 2, int(fb["x"] + fb["w"]) - 2, int(fb["y"] + fb["h"]) - 2)   # inside its frame
-        box = drawn.crop(area); empty = host_render("05-form", w[2]).crop(area); box.save(tmp / "form-field.png")
-        ink = lambda im: sum(1 for v in im.tobytes() if v < 160)
-        check("drawn form: the typed text shows in the drawn field (%d dark pixels, the empty field %d)" % (ink(box), ink(empty)), ink(box) > ink(empty) + 20, (ink(box), ink(empty)))
     key("ctrl", "l"); type_text("http://10.0.2.2:%d/link.html" % port); key("ret")
     laid = uart().count("web: laid out at ")
     check("the link page is laid out", wait_for("web: laid out at ", 40, count=max(laid, 1)), uart()[-400:])

@@ -10,7 +10,7 @@ matchMedia, closest, <template> content, form fields, :not()), external (26.3.0:
 the page, a deferred one after the page, a missing one skipped), clicks (26.4.0: NAME.events, clicked in Chrome and replayed
 here by selector: listeners, an onclick attribute and its return false, a checkbox and its change event, delegation
 on the document). Blackcomb's data-jt-* stamps are left out of the compare.
-26.6.0: submit.html's form is handled in the page (its submit listener prevents the post), clicked four times as in
+26.8.0: controls.html's box, radio and select (picked by value) feed its change listener. 26.6.0: submit.html's form is handled in the page (its submit listener prevents the post), clicked four times as in
 Chrome; nav/go.html and nav/redirect.html are held to where they send the page (location.href, a javascript: address
 not followed, form.submit() of a GET form, location.replace on load).
 Discriminating: drop jsdom.c's hide_rest (a script sees the page past itself) and basics fails; give <template> its
