@@ -4,7 +4,7 @@ user/libc/printf.c and fmt.c (renamed jt_*) and the host's libc. 4000 doubles (r
 numbers, the awkward ones) go through 14 formats, Lua's "%.14g" among them, and must print exactly what the host's printf
 prints; each one's repr and a 25 digit form must read back to the same bits through strtod, and so must the classic hard
 cases (the 2.2250738585072011e-308 boundary, halfway subnormals, 400 digit inputs, hex floats), with the end pointer right.
-"%.3a" is checked against Python's own rounding, since macOS truncates there. Skips when clang is missing."""
+"%.3a" is checked against Python's own rounding, since macOS truncates there; a subnormal's "%a" may lead with 0 (glibc) or 1. Skips when clang is missing."""
 import os, random, shutil, struct, subprocess, sys, tempfile
 root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 if not shutil.which("clang"): print("SKIP: no clang"); sys.exit(0)
@@ -69,7 +69,9 @@ shutil.rmtree(tmp, ignore_errors=True)
 bad = []
 if len(out) != len(lines): bad.append("the harness answered %d of %d lines" % (len(out), len(lines)))
 for l, w, o in zip(lines, want, out):
-    if w is None: o, w = o.split("\t")
+    if w is None:
+        o, w = o.split("\t")
+        if l.startswith("P%a ") and o != w and float.fromhex(o) == float.fromhex(w): continue   # subnormals: glibc writes 0x0.8p-1022, macOS and we 0x1p-1023, both C
     elif l[0] == "P": o = o.split("\t")[0]
     if o != w: bad.append("%s: want %r, got %r" % (l, w, o))
 if bad:

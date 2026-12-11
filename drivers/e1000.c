@@ -37,7 +37,7 @@ typedef unsigned long long u64;
 #define RAL0  0x5400
 #define RAH0  0x5404
 
-#define NRX 8
+#define NRX 16  /* 22.1.0: 16 (8 before): a slow host let QEMU's user network burst past 8 and lose one GET in 72 */
 #define NTX 8   /* the ring must be a multiple of 128 bytes: 8 descriptors */
 #define BUF 2048
 
