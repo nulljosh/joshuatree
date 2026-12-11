@@ -1,0 +1,17 @@
+<!doctype html><html><head><title>Theme</title>
+<style>body{font-family:sans-serif;margin:24px}.dark{background:#15110e;color:#f4f3ec}.card{border:1px solid #aaa;border-radius:8px;padding:10px;margin:8px 0}.card.picked{border-color:#0062cc;border-width:3px}</style></head>
+<body><h1>Cards</h1><div id="cards"><div class="card" data-id="1">Morning</div><div class="card" data-id="2">Noon</div><div class="card" data-id="3"><span>Night</span></div></div>
+<template id="tpl"><div class="card extra">From a template</div></template>
+<form id="f" action="/search" method="get"><input name="q" value="old"><input type="checkbox" name="c"><button>Go</button></form>
+<script>
+localStorage.setItem("theme", "dark");
+if (localStorage.getItem("theme") === "dark" && !matchMedia("(prefers-color-scheme: light)").matches) document.body.classList.add("dark");
+document.getElementById("cards").addEventListener("click", e => { const c = e.target.closest(".card"); if (c) c.classList.add("picked"); });
+document.querySelector('[data-id="3"] span').click();
+const t = document.getElementById("tpl").content.cloneNode(true);
+document.getElementById("cards").appendChild(t);
+const f = document.forms[0]; f.elements.q.value = "joshua tree"; f.elements.c.checked = true;
+document.querySelectorAll(".card:not(.picked)").forEach((c, i) => c.setAttribute("title", "card " + (i + 1)));
+const n = document.querySelectorAll(".card").length;
+document.querySelector("h1").after(Object.assign(document.createElement("p"), { textContent: n + " cards, " + document.querySelectorAll(".card.picked").length + " picked" }));
+</script></body></html>

@@ -1,0 +1,12 @@
+<!doctype html><html><head><title>Trails</title>
+<style>body{font-family:sans-serif;margin:24px}table{border-collapse:collapse}td,th{border:1px solid #999;padding:4px 10px;text-align:left}tr.long td{background:#e8f0fe}</style></head>
+<body><h1>Trails near Joshua Tree</h1><p id="count"></p><table><thead><tr><th>Trail</th><th>Miles</th><th>Climb (ft)</th></tr></thead><tbody id="rows"></tbody></table>
+<script type="text/javascript">
+const trails = JSON.parse('[{"name":"Hidden Valley","mi":1,"up":115},{"name":"Ryan Mountain","mi":3,"up":1050},{"name":"Barker Dam","mi":1.1,"up":50},{"name":"Lost Horse Mine","mi":6.5,"up":800},{"name":"Skull Rock","mi":1.7,"up":120}]');
+class Trail { constructor(o) { Object.assign(this, o); } get long() { return this.mi >= 3; } row() { return `<tr class="${this.long ? "long" : ""}"><td>${this.name}</td><td>${this.mi.toFixed(1)}</td><td>${this.up}</td></tr>`; } }
+const list = trails.map(t => new Trail(t)).sort((a, b) => b.mi - a.mi || a.name.localeCompare(b.name));
+document.getElementById("rows").innerHTML = list.map(t => t.row()).join("");
+const total = list.reduce((s, t) => s + t.mi, 0);
+document.getElementById("count").textContent = `${list.length} trails, ${total.toFixed(1)} miles in all, ${list.filter(t => t.long).length} long.`;
+for (const td of document.querySelectorAll("tbody tr:first-child td")) td.style.fontWeight = "bold";
+</script></body></html>

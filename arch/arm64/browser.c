@@ -23,6 +23,7 @@ void heap_release(unsigned long m);
 void *kmalloc(unsigned int n);
 
 int web_load(const char *h, unsigned n);   /* web.c */
+int web_scripts(const char *url, const char *page, unsigned n, char **out, unsigned *outn);   /* webjs.c, 26.2.0 */
 #define URL_MAX 1024   /* 13.9.3: was 256; a GitHub release download redirects to a signed address about 900 long, cut short it failed (update said 618) */
 #define LINK_MAX 32
 #define RAW_MAX (6u << 20)  /* the reply as it came, headers and all. 15.2.2: 6 MiB, so a kernel8.img over 4 MB still updates (update_tick holds 6) */
@@ -1265,6 +1266,8 @@ static void show(const char *url, int push) {
     }
     want_file = 0;
     if (body) {
+        char *js; unsigned jn;
+        if (web_scripts(cur, body, blen, &js, &jn)) { body = js; blen = jn; }   /* 26.2.0: the page its scripts leave (qjs at EL0) */
         to_text(body, blen);
         web_load(body, blen);   /* 26.0.0: the window draws it with the engine */
         for (unsigned k = 0; k < IMG_MAX; k++) img_w[k] = img_h[k] = 0;   /* 6.86.0: none drawn until browser_image_tick has it */

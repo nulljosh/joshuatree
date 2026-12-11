@@ -1,0 +1,19 @@
+<!doctype html><html><head><title>Tabs</title>
+<style>body{font-family:sans-serif;margin:24px}.tabs button{padding:6px 12px;border:1px solid #888;background:#eee}.tabs button.on{background:#0062cc;color:#fff}.panel{border:1px solid #ccc;padding:12px;margin-top:8px}</style></head>
+<body><h1>Settings</h1>
+<div class="tabs" role="tablist"><button data-tab="general">General</button><button data-tab="sound">Sound</button><button data-tab="about">About</button></div>
+<section class="panel" id="general"><p>Name, wallpaper and the clock.</p></section>
+<section class="panel" id="sound"><p>Volume and the output device.</p></section>
+<section class="panel" id="about"><p>Version and licences.</p></section>
+<script>
+const buttons = document.querySelectorAll(".tabs button"), panels = document.querySelectorAll(".panel");
+function pick(name) {
+  buttons.forEach(b => b.classList.toggle("on", b.dataset.tab === name));
+  panels.forEach(p => { p.hidden = p.id !== name; });
+  document.title = "Tabs: " + name;
+}
+buttons.forEach(b => b.addEventListener("click", e => pick(e.currentTarget.dataset.tab)));
+pick("general");
+buttons[1].click();
+document.querySelector("#sound p").insertAdjacentHTML("beforeend", " <strong>Muted.</strong>");
+</script></body></html>

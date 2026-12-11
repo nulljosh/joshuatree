@@ -5,7 +5,8 @@
    tags and attributes (quoted, unquoted, bare) are read, comments and doctypes dropped, <script>, <style>, <textarea> and
    <title> read as raw text up to their own end tag, void elements never take children, a block tag closes an open <p>,
    <li> closes an open <li> (as <dt>/<dd>, <tr>, <td>/<th> and <option> do theirs), and an end tag closes everything above
-   its match or is ignored when nothing matches. Entities in text and attribute values become UTF-8.
+   its match or is ignored when nothing matches. Entities in text and attribute values become UTF-8. A <script>'s and a <style>'s
+   text is its one text child, raw (26.2.0, for user/jsdom.c); a <style>'s is also the page's sheet.
    Everything lives in one arena the caller hands over; nothing is allocated. Integer only (the kernel builds with
    -mgeneral-regs-only). Node 0 is the root; indices, -1 for none. tools/checks/dom-css-host-check.sh. */
 

@@ -2,7 +2,9 @@
    from beside it), cascades, lays it out at a viewport width with the Pi's own fonts (drivers/ttf.c and its embedded
    faces), and prints every box and every line of text as JSON, in CSS px. tools/checks/browser-ref-check.py compares
    that with what Chrome lays out for the same page and fonts.
-   Usage: jtlayout page.html [width [--ppm out.ppm]] */
+   Usage: jtlayout [--js=URL] page.html [width [--ppm out.ppm]]
+   26.2.0: --js=URL first runs the page's scripts (user/jsdom.c, as the Pi's qjs --page does) and lays out what they
+   leave; only in a build with -DJT_JS and QuickJS linked (tools/checks/qjs_host.py). */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -10,6 +12,10 @@
 #include "css.h"
 #include "layout.h"
 #include "ttf.h"
+#ifdef JT_JS
+#include "../../user/jsdom.h"
+static void js_say(const char *l) { fprintf(stderr, "%s\n", l); }
+#endif
 #include "paint.h"
 #include "png.h"
 
@@ -61,11 +67,21 @@ static int p_checked(void *u, int k) { (void)u; return dom_attr(D, k, "checked",
 static void js(const char *s, unsigned n) { putchar('"'); for (unsigned i = 0; i < n; i++) { unsigned char c = (unsigned char)s[i]; if (c == '"' || c == '\\') printf("\\%c", c); else if (c < 32) printf("\\u%04x", c); else putchar(c); } putchar('"'); }
 #define PX(v) ((double)(v) / CSS_FX)
 int main(int argc, char **argv) {
-    if (argc < 2) { fprintf(stderr, "usage: jtlayout page.html [width]\n"); return 2; }
+    const char *js_url = 0;
+    if (argc > 1 && !strncmp(argv[1], "--js=", 5)) { js_url = argv[1] + 5; argv++; argc--; }
+    if (argc < 2) { fprintf(stderr, "usage: jtlayout [--js=URL] page.html [width]\n"); return 2; }
     int vw = argc > 2 ? atoi(argv[2]) : 800;
     if (!webtext_init()) { fprintf(stderr, "a face did not load\n"); return 1; }
     snprintf(dir, sizeof dir, "%s", argv[1]); char *sl = strrchr(dir, '/'); if (sl) *sl = 0; else strcpy(dir, ".");
     unsigned n; char *html = slurp(argv[1], &n); if (!html) { perror(argv[1]); return 1; }
+    if (js_url) {
+#ifdef JT_JS
+        unsigned jn; char *j = jsdom_run(html, n, js_url, &jn, js_say);
+        if (j) { html = j; n = jn; } else fprintf(stderr, "jtlayout: the scripts did not run, the page lays out as it came\n");
+#else
+        fprintf(stderr, "jtlayout: built without -DJT_JS, so --js is not here\n"); return 2;
+#endif
+    }
     static struct dom d; unsigned asz = 32u << 20; void *arena = malloc(asz);
     dom_parse(&d, html, n, arena, asz); D = &d;
     const char *sh[DOM_SHEETS]; unsigned shl[DOM_SHEETS];
@@ -92,6 +108,7 @@ int main(int argc, char **argv) {
     unsigned *ord = calloc(d.count, sizeof *ord), *tord = calloc(d.count, sizeof *tord), tn = 0;
     { struct { char t[DOM_TAG]; unsigned c; } seen[256]; unsigned ns = 0;
       for (unsigned k = 0; k < d.count; k++) {
+          if (d.n[k].type == DOM_TEXT && d.n[k].parent >= 0 && (!strcmp(d.n[d.n[k].parent].tag, "style") || !strcmp(d.n[d.n[k].parent].tag, "script"))) continue;   /* 26.2.0: their raw text, uncounted as record-refs.py leaves it out */
           if (d.n[k].type == DOM_TEXT) { int any = 0; for (unsigned i = 0; i < d.n[k].tlen; i++) if (!strchr(" \n\t\r\f", d.n[k].text[i])) { any = 1; break; } if (any) tord[k] = ++tn; continue; }
           unsigned j = 0; while (j < ns && strcmp(seen[j].t, d.n[k].tag)) j++;
           if (j == ns && ns < 256) { strcpy(seen[ns].t, d.n[k].tag); seen[ns++].c = 0; }

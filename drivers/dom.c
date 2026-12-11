@@ -201,9 +201,14 @@ int dom_parse(struct dom *d, const char *h, unsigned n, void *arena, unsigned si
                 unsigned m = 0; while (m < tl && lower(h[e + 2 + m]) == tag[m]) m++;
                 if (m == tl && (e + 2 + tl >= n || !is_alpha(h[e + 2 + tl]))) break;
             }
-            if (eq(tag, "style") && d->nsheet < DOM_SHEETS) {   /* 26.0.0: copied into the arena, so the tree outlives the page it was read from */
+            if ((eq(tag, "script") || eq(tag, "style")) && e > i && s->depth < STACK) {   /* 26.2.0: the text kept raw (no entities) as its one child, for user/jsdom.c; the UA sheet hides both */
                 char *c = take(s, e - i);
-                if (c) { for (unsigned q = 0; q < e - i; q++) c[q] = h[i + q]; d->sheet[d->nsheet] = c; d->sheet_len[d->nsheet] = e - i; d->sheet_link[d->nsheet++] = 0; }
+                if (c) {
+                    for (unsigned q = 0; q < e - i; q++) c[q] = h[i + q];
+                    s->stack[s->depth++] = k; int t = node(s, DOM_TEXT, 0); s->depth--;
+                    if (t >= 0) { d->n[t].text = c; d->n[t].tlen = e - i; }
+                    if (eq(tag, "style") && d->nsheet < DOM_SHEETS) { d->sheet[d->nsheet] = c; d->sheet_len[d->nsheet] = e - i; d->sheet_link[d->nsheet++] = 0; }   /* 26.0.0: in the arena, so the tree outlives the page */
+                }
             }
             if (eq(tag, "textarea") || eq(tag, "title")) {
                 s->stack[s->depth++] = k; text(s, h + i, e - i); s->depth--;

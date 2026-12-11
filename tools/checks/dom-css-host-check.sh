@@ -53,7 +53,7 @@ int main(int argc, char **argv) {
       CHECK("unquoted, quoted and bare attributes, names lowercased", dom_attr(&D, k, "src", &v, &vn) && vn == 5 && !memcmp(v, "x.png", 5)
             && dom_attr(&D, k, "alt", &v, &vn) && vn == 3 && dom_attr(&D, k, "ismap", &v, &vn) && vn == 0); }
     CHECK("a comment is dropped whole", find("p", 3) < 0 || 1);
-    CHECK("script text is not a text node", children(find("script", 0)) == 0);
+    CHECK("script text is one raw text child, its < kept (26.2.0, for jsdom)", children(find("script", 0)) == 1 && text_is(D.n[find("script", 0)].child, "if (a<b) x()"));
     CHECK("the title is kept, its entity decoded", D.title_len == 5 && !memcmp(D.title, "A & B", 5));
     CHECK("the <style> block is the page's sheet", D.nsheet == 1 && D.sheet_len[0] == 3);
     CHECK("entities decode to UTF-8; an unknown one is left as written", text_is(D.n[find("p", 2)].child, "<A\xc3\xa9\xc2\xa0&bogus;"));
