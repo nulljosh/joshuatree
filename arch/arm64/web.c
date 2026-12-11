@@ -29,7 +29,7 @@ static struct css_style st[WEB_STYLES];
 static struct lay_item items[WEB_ITEMS];
 static struct dom d;
 static struct lay o;
-static int ready, laid_w = -1;
+static int ready, laid_w = -1, told;   /* told: the links of this layout are on the log */
 static unsigned laid_imgs, laid_vh;
 
 static int img_size(void *u, int k, int *w, int *h) {   /* the size the page's copy of the image was kept at */
@@ -60,7 +60,7 @@ static void relayout(int w, unsigned vh) {
     if (!css_cascade(&d, sh, shl, ns, st, WEB_STYLES, (unsigned)w, vh, scratch, WEB_SCRATCH)) { ready = 0; uart_puts("web: styles did not fit\n"); return; }
     o.it = items; o.cap = WEB_ITEMS; o.count = 0;
     layout(&d, st, w, &font, &o);
-    laid_w = w; laid_imgs = browser_images_loaded(); laid_vh = vh;
+    laid_w = w; laid_imgs = browser_images_loaded(); laid_vh = vh; told = 0;
     uart_puts("web: laid out at "); uart_dec((unsigned)w); uart_puts(" px, "); uart_dec(o.count); uart_puts(" items, "); uart_dec((unsigned)(o.height / CSS_FX)); uart_puts(" px tall\n");
 }
 
@@ -80,6 +80,26 @@ static void p_image(void *u, int k, int x, int y, int w, int h, const struct pai
     }
 }
 static int p_checked(void *u, int k) { (void)u; return dom_attr(&d, k, "checked", 0, 0); }
+static int link_of(int k) {   /* the <a href> k is in, or -1 */
+    for (; k >= 0; k = d.n[k].parent) if (d.n[k].type == DOM_ELEM && d.n[k].tag[0] == 'a' && !d.n[k].tag[1] && dom_attr(&d, k, "href", 0, 0)) return k;
+    return -1;
+}
+/* Once a layout: "browser: shows link N at X,Y" (screen pixels, the middle of its first word on screen), N counting the
+   page's links from 1 in order, as the text view logged them for the checks. */
+static void tell_links(int x, int y, int w, int h, int scroll, int zoom) {
+    told = 1;
+    int last = -1; unsigned n = 0;
+    for (unsigned i = 0; i < o.count; i++) {
+        const struct lay_item *it = &o.it[i];
+        if (it->kind != LAY_TEXT) continue;
+        int a = link_of(it->node);
+        if (a < 0 || a == last) continue;
+        last = a; n++;
+        int cx = (it->x + it->w / 2) * zoom / CSS_FX, cy = (it->y + it->h / 2) * zoom / CSS_FX - scroll;
+        if (cx < 0 || cx >= w || cy < 0 || cy >= h) continue;
+        uart_puts("browser: shows link "); uart_dec(n); uart_puts(" at "); uart_dec((unsigned)(x + cx)); uart_puts(","); uart_dec((unsigned)(y + cy)); uart_puts("\n");
+    }
+}
 
 /* The page into fb's rectangle x, y, w, h (buffer pixels), scrolled down by scroll buffer pixels, zoom buffer pixels per CSS
    px. Returns the page's height in buffer pixels, or -1 when there is no page for the engine. */
@@ -93,6 +113,7 @@ int web_draw(unsigned *fb, unsigned pitch, int x, int y, int w, int h, int scrol
     paint_rect(&t, 0, 0, w, h, 0xFFFFFFFFu);   /* the canvas: white unless the page paints its own */
     struct paint_cb cb = { 0, p_text, p_image, p_checked };
     paint(&o, &t, &cb);
+    if (!told) tell_links(x, y, w, h, scroll, zoom);
     return (int)((long)o.height * zoom / CSS_FX);
 }
 unsigned web_title(const char **t) { *t = d.title; return ready ? d.title_len : 0; }
@@ -105,10 +126,8 @@ const char *web_link_at(int px, int py, unsigned *n) {
         const struct lay_item *it = &o.it[i];
         if (it->kind != LAY_TEXT && it->kind != LAY_IMAGE && it->kind != LAY_BOX) continue;
         if (X < it->x || X >= it->x + it->w || Y < it->y || Y >= it->y + it->h) continue;
-        for (int k = it->node; k >= 0; k = d.n[k].parent) {
-            const char *v; unsigned vn;
-            if (d.n[k].type == DOM_ELEM && d.n[k].tag[0] == 'a' && !d.n[k].tag[1] && dom_attr(&d, k, "href", &v, &vn)) { *n = vn; return v; }
-        }
+        int a = link_of(it->node); const char *v;
+        if (a >= 0 && dom_attr(&d, a, "href", &v, n)) return v;
         if (it->kind != LAY_BOX) return 0;   /* a word or a picture that is no link: nothing under it is either */
     }
     return 0;

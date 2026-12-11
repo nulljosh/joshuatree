@@ -4,7 +4,7 @@
 Boots the virt build with a keyboard, a tablet and a network card. Spotlight opens Browser (F1, the letters, Enter);
 the address bar takes the typed URL and Enter loads it. Then:
   1. `browser: load URL` and `browser: page 2 lines` on the UART, the stub server saw the GET, and a screendump of the
-     window shows the off-white page and the accent link colour (0x000062cc) inside the page area.
+     window shows the page on white and its link in #0000EE inside the page area (26.0.0: drawn by the engine, web.c).
   2. A mouse click on the link line (the kernel logs where it drew it) logs `browser: link 1`, fetches page two.
   3. Alt+Left logs `browser: back` and fetches page one again; Alt+Right goes forward; F5 reloads.
   4. A long page scrolls with Page Down and End, stops at the end (another Page Down changes nothing) and Home brings
@@ -128,8 +128,9 @@ try:
     m = re.search(r"browser: shows link 1 at (\d+),(\d+)", uart())
     check("the kernel drew link 1 and says where", bool(m), uart()[-600:])
     img = shot("one")
-    check("the page area is off-white", count(img, PAGE, (250, 248, 244), 1) > 20000, count(img, PAGE, (250, 248, 244), 1))
-    check("the link line is drawn in the accent colour", count(img, PAGE, (0, 98, 204), 40) > 40, count(img, PAGE, (0, 98, 204), 40))
+    # 26.0.0: the engine draws the page as Chrome would: a white canvas and a link in #0000EE
+    check("the page area is white", count(img, PAGE, (255, 255, 255), 1) > 20000, count(img, PAGE, (255, 255, 255), 1))
+    check("the link is drawn in link blue", count(img, PAGE, (0, 0, 238), 40) > 40, count(img, PAGE, (0, 0, 238), 40))
     if m:
         click(int(m.group(1)), int(m.group(2)))
         check("a click on the link line follows it", wait_for("browser: link 1\n", 10) and wait_for("browser: page 2 lines", 40, count=2), uart()[-600:])

@@ -1602,12 +1602,14 @@ int browser_image_of(const char *src, unsigned n) {
     return -1;
 }
 unsigned browser_images_loaded(void) { unsigned c = 0; for (unsigned k = 0; k < nimg; k++) if (img_w[k]) c++; return c; }
-/* 26.0.0: a click on a link the engine drew: its href against the page's address, then fetched as `open N` would */
-void browser_follow(const char *href, unsigned n) {
-    char u[URL_MAX]; resolve(href, n, u);
-    if (!u[0]) return;
-    kputs("browser: follows "); kputs(u); kputs("\n");
-    show(u, 1);
+/* 26.0.0: a link the engine drew, for the window: its href against the page's address into out (URL_MAX), and its
+   number among the page's links (the one `open N` takes) in *num, 0 when the text view did not number it. 0 for no URL. */
+int browser_resolve(const char *href, unsigned n, char *out, unsigned *num) {
+    resolve(href, n, out);
+    *num = 0;
+    if (!out[0]) return 0;
+    for (unsigned k = 0; k < nlinks; k++) if (slen(links[k]) == slen(out) && starts(links[k], out)) { *num = k + 1; break; }
+    return 1;
 }
 const unsigned *browser_image(unsigned k, unsigned *w, unsigned *h) { if (k >= nimg || !img_w[k]) return 0; *w = img_w[k]; *h = img_h[k]; return img_px[k]; }   /* 6.14.0 */
 unsigned browser_tabs(unsigned *front) { *front = tab_cur + 1; return ntabs; }   /* 6.16.0: how many tabs, and which is in front */

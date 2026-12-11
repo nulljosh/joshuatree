@@ -7,7 +7,7 @@ host, opens Browser from Spotlight and fills the screen with it (the zoom dot). 
   1. `web: laid out at W px` and `browser: web page at X,Y WxH` on the UART: the engine, not the text view, drew it.
   2. The well, cut from a screendump, matches tools/web/jtlayout's render of the same page at the same width: 99% of
      4 x 4 blocks within 24 grey levels (the Pi rounds each glyph's shift to a quarter pixel; the host does not).
-Then a click on a link the engine drew follows it (`browser: follows URL`, the stub server sees the GET), and Page Down
+Then a click on a link the engine drew follows it (`browser: link 1`, the stub server sees the GET), and Page Down
 moves the page up under the well. Skips (exit 0) when clang's aarch64 target, ld.lld, qemu-system-aarch64, cc or PIL is missing.
 Usage: tools/checks/arm64-web-check.py   (from the repo root)
 """
@@ -51,7 +51,7 @@ def check(name, ok, detail=""):
     if not ok: fails.append(name)
 
 jtl = tmp / "jtlayout"
-r = subprocess.run(["cc", "-O2", "-DTTF_HOST_BUILD", "-I" + str(root / "tools/ttf-host"), "-I" + str(root / "drivers"), "-o", str(jtl),
+r = subprocess.run(["cc", "-O2", "-DTTF_HOST_BUILD", "-I" + str(root / "tools/ttf-host"), "-I" + str(root / "tools/png-host"), "-I" + str(root / "drivers"), "-o", str(jtl),
                     *[str(root / p) for p in ("tools/web/jtlayout.c", "drivers/dom.c", "drivers/css.c", "drivers/layout.c", "drivers/paint.c",
                                               "drivers/webtext.c", "drivers/ttf.c", "drivers/png.c", "drivers/inflate.c")], "-lm"], capture_output=True, text=True)
 if r.returncode: print(r.stderr[-2000:]); print("FAIL: jtlayout did not build"); sys.exit(1)
@@ -149,7 +149,7 @@ try:
     w = well()
     if w:
         click((w[0] + 60) // 1, (w[1] + 100) // 1)
-        check("a click on the link follows it", wait_for("browser: follows http://10.0.2.2:%d/target.html" % port, 10) and "/target.html" in seen, uart()[-500:])
+        check("a click on the link follows it", wait_for("browser: link 1\n", 10) and wait_for("Arrived", 20) and "/target.html" in seen, uart()[-500:])
     # Page Down on the longest page moves it under the well
     key("ctrl", "l"); type_text("http://10.0.2.2:%d/09-docs/index.html" % port); key("ret")
     laid = uart().count("web: laid out at ")

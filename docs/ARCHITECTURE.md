@@ -421,6 +421,9 @@ The browser landing page routes kernel HTTP requests to a Cloudflare Worker (`wo
 | `drivers/css.c`, `drivers/css.h` | 25.1.0: the cascade. A UA sheet like Chrome's, selectors (type, class, id, attribute, child, descendant, sibling, the common pseudo-classes), specificity and order, `@media` on width, inheritance and computed values. Lengths are integers in 1/64 px, so the kernel build needs no floating point. |
 | `drivers/layout.c`, `drivers/layout.h` | 25.2.0: block and inline layout into a flat list of items in paint order: boxes, backgrounds, borders, words, images, list markers and form controls. Margin collapse, floats, inline-block, tables (auto columns, colspan, collapsed borders, vertical-align) and Blink's line-height and space rules, matched box for box against Chrome. |
 | `drivers/paint.c`, `drivers/paint.h` | 25.3.0: the item list to pixels. Edges snap the way a browser snaps them, alpha blends, text goes through the caller's glyphs, and controls are drawn like Chrome's light theme. |
+| `drivers/webtext.c`, `drivers/webtext.h` | 26.0.0: the engine's text, shared by the Pi and the host check: the six faces picked from a style, widths and line metrics in 1/64 px from font units, and each glyph drawn at its exact pen through the caller's rasterizer (`text_raster` in `arch/arm64/text.c` on the Pi, a cache keyed by size and quarter-pixel shift). |
+| `arch/arm64/web.c` | 26.0.0: Blackcomb's pages through the engine. Keeps a copy of the page, its tree, styles and items in static arrays (never the heap a fetch rolls back), lays out again when the width or the loaded images change, paints into the window's well at its scale, and finds the link under a click. A page the engine cannot hold keeps the text view. |
+| `tools/checks/arm64-web-check.py` | 26's gate in QEMU: Blackcomb draws the ten saved pages as `jtlayout --ppm` does at the same width (99% of 4 x 4 blocks), follows a drawn link and scrolls. |
 | `tools/web/jtlayout.c` | Host tool: lays out a saved page with the Pi's own fonts and prints its boxes and line rects as JSON; `--ppm` also paints it. |
 | `tools/web/record-refs.py`, `tools/web/pages/`, `tools/web/ref/` | The ten saved pages and Chrome's answer for each: boxes, line rects, a screenshot and a grey 4 x 4 copy of it, recorded with the Pi's exact font bytes. Run on a Mac with Chrome when a page changes. |
 | `tools/checks/browser-ref-check.py`, `tools/checks/dom-css-host-check.sh` | The browser's gates: every page at 95% of Chrome's boxes and lines and 97% of its screenshot blocks, and the tree and cascade under ASan, UBSan and a fuzzer. |
@@ -1768,7 +1771,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 - `JT_KEEP_TMP=1` keeps it for debugging.
 - `tools/checks/tmp-paths-check.py` fails any new fixed `/tmp/jt-*` path.
 
-### The suite (438 checks)
+### The suite (439 checks)
 
 | What it proves | File | Mode |
 |---|---|---|
@@ -1845,6 +1848,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 | TTF rasterizer, host harness | `tools/checks/ttf-host-check.sh` | once |
 | Browser engine: HTML tree, CSS cascade, fuzzed under ASan/UBSan | `tools/checks/dom-css-host-check.sh` | once |
 | Browser engine: ten saved pages lay out and paint where Chrome puts them | `tools/checks/browser-ref-check.py` | once |
+| Blackcomb draws the ten saved pages with the engine as the host does, follows a drawn link and scrolls (26 gate) | `tools/checks/arm64-web-check.py` | once |
 | libjt string/stdlib, host harness | `tools/checks/libjt-host-check.sh` | once |
 | God-file guard (no hand-written .c/.h over its line ceiling) | `tools/checks/godfile-check.sh` | once |
 | PNG decoder, in-kernel | `tools/checks/png-check.sh` | once |

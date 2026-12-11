@@ -42,7 +42,7 @@ static unsigned br_n, br_lines;                              /* wrapped lines, a
 static int br_top, br_edit, br_loading;
 /* 26.0.0: a page the engine holds (web.c) is drawn by it; br_top then counts BR_ROW-pixel steps down the page */
 int web_ready(void); int web_draw(unsigned *fb, unsigned pitch, int x, int y, int w, int h, int scroll, int zoom);
-const char *web_link_at(int px, int py, unsigned *n); void browser_follow(const char *href, unsigned n);
+const char *web_link_at(int px, int py, unsigned *n); int browser_resolve(const char *href, unsigned n, char *out, unsigned *num);
 static int br_web_h = -1;   /* the page's height in logical px at the last draw, -1 before one */
 int br_frame = 1;   /* the window frame needs drawing: set on open, cleared once drawn, so a scroll or a keystroke repaints the well and not the frame */
 static unsigned char *br_mascot;   /* the mascot's decoded RGBA, or 0 when it would not decode */
@@ -679,8 +679,13 @@ void browser_click(int lx, int ly) {
     }
     int y = win_ly + br_page_y() + 4;
     if (web_ready() && lx >= br_x() && lx < br_x() + br_w() && ly >= y - 4) {   /* 26.0.0: the engine knows what is under the click */
-        unsigned hn; const char *href = web_link_at(lx - br_x(), ly - (y - 4) + br_top * BR_ROW, &hn);
-        if (href) browser_follow(href, hn);
+        unsigned hn, num; const char *href = web_link_at(lx - br_x(), ly - (y - 4) + br_top * BR_ROW, &hn);
+        static char u[1032];   /* "browse " and a URL_MAX address */
+        if (!href || !browser_resolve(href, hn, u + 7, &num)) return;
+        if (num) { br_follow(num); return; }   /* as the text view's link N: a form field, a checkbox or a page */
+        for (unsigned i = 0; i < 7; i++) u[i] = "browse "[i];
+        con_quiet = 1; uart_puts("browser: follows "); uart_puts(u + 7); uart_putc('\n');
+        br_run(u);
         return;
     }
     if (lx < br_x() || lx >= br_x() + br_w() || ly < y) return;

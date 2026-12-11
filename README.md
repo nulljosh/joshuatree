@@ -38,6 +38,7 @@
 - **17:** every core runs apps, `board` checks the Pi in one word, and an app on a stick runs from it.
 - **18:** your files anywhere, a second monitor, the Poster wallpaper, Keyrate's drill, lessons, lengths, punctuation and your own text, Epiphany's price alerts, and the first themes: a dark menu bar, windows and dock, then Stocks and Reminders.
 - **19:** any screen: every Pi app sharp at 2x, a second screen you can turn off, and dark Mail, Notes, Calendar, Weather, Music, Books, Photos, Files, Coda, Movies, Keyrate, the games, Spotlight, the Launchpad, the Clock, Brick, the Calculator, Settings, the login screen and the Browser, plus Vancouver Vice on the Pi, and apps that stay open behind Settings.
+- **26:** a real browser, part one: Blackcomb lays pages out and draws them the way Chrome does, from styles and tables to images and form controls, checked against Chrome's own screenshots of ten saved pages.
 - **25:** verified boot: a small first stage checks the kernel's signature on every start, refuses a changed one, and puts the last good kernel back when a new one fails to start. Proved in QEMU; the board is next.
 - **24:** locked memory: every Pi app runs under promises its own code names, can unveil only the folders it needs, loads at a random address, and never has a page both writable and executable.
 - **23:** ports: a small C library and Lua 5.4.7, built unchanged, whose own test suite passes on the Pi.
