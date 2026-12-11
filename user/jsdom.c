@@ -142,8 +142,8 @@ static void text_of(int h, struct sb *b) {   /* 26.9.0: a walk, not recursion: a
     while (c >= 0 && c != h) {
         if (N[c].type == DOM_TEXT) put(b, N[c].text ? N[c].text : "", N[c].tlen);
         if (N[c].first >= 0) { c = N[c].first; continue; }
-        while (c != h && N[c].next < 0) c = N[c].parent;
-        if (c == h) break;
+        while (c >= 0 && c != h && N[c].next < 0) c = N[c].parent;
+        if (c < 0 || c == h) break;
         c = N[c].next;
     }
 }

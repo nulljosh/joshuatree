@@ -1327,6 +1327,7 @@ static void submit(unsigned f) {
     for (unsigned k = 0; k < nfields; k++) if (fields[k].form == f) {
         if ((fields[k].kind == 3 || fields[k].kind == 4) && !fields[k].on) continue;   /* 6.28.0: an unticked box or unpicked radio sends nothing */
         if (fields[k].kind == 5 && !fields[k].nopt) continue;
+        if (o + 4 >= sizeof query) break;   /* 26.9.0: full; the '&' was written past the end once urlenc had filled it */
         if (o) query[o++] = '&';
         o = urlenc(query, o, sizeof query, fields[k].name);
         if (o < sizeof query - 1) query[o++] = '=';
@@ -1339,6 +1340,7 @@ static void submit(unsigned f) {
     if (forms[f].post) { post_body = query; post_len = o; }
     else {   /* the query replaces any the action had */
         unsigned u = 0; while (url[u] && url[u] != '?') u++;
+        if (u >= URL_MAX - 1) u = URL_MAX - 2;   /* 26.9.0: an action URL_MAX - 1 long put the 0 one past the end */
         url[u++] = '?';
         for (unsigned i = 0; i < o && u < URL_MAX - 1; i++) url[u++] = query[i];
         url[u] = 0;

@@ -148,14 +148,14 @@ static int link_of(int k) {   /* the <a href> k is in, or -1 */
     for (; k >= 0; k = d.n[k].parent) if (d.n[k].type == DOM_ELEM && d.n[k].tag[0] == 'a' && !d.n[k].tag[1] && dom_attr(&d, k, "href", 0, 0)) return k;
     return -1;
 }
-/* Once a layout, and again at each new scroll: "browser: shows link N at X,Y HREF" (screen pixels, the middle of its first word on screen), N counting
+/* Once a layout, and at each new scroll for what has just come into view: "browser: shows link N at X,Y HREF" (screen pixels, the middle of its first word on screen), N counting
    the page's links from 1 in order, as the text view logged them for the checks. 26.9.0: with where it goes (its first
-   200 bytes, as written), and "browser: shows field TAG at X,Y NAME" for each form control drawn, so a check can find
+   200 bytes as written, up to any ? or #), and "browser: shows field TAG at X,Y NAME" for each form control drawn, so a check can find
    the link or the search box a real site drew without knowing its layout. */
-static void uart_attr(int k, const char *name) {
+static void uart_attr(int k, const char *name) {   /* up to a ? or #: a query can carry a token, and the log keeps no secrets */
     const char *v; unsigned vn;
     if (!dom_attr(&d, k, name, &v, &vn)) return;
-    for (unsigned i = 0; i < vn && i < 200; i++) uart_putc(v[i] < ' ' ? ' ' : v[i]);
+    for (unsigned i = 0; i < vn && i < 200 && v[i] != '?' && v[i] != '#'; i++) uart_putc(v[i] < ' ' ? ' ' : v[i]);
 }
 static int control_of(int k) {   /* the input, select, textarea or button k is in, within three levels, or -1 */
     static const char *const C[] = { "input", "select", "textarea", "button" };
@@ -165,7 +165,9 @@ static int control_of(int k) {   /* the input, select, textarea or button k is i
     }
     return -1;
 }
+static int seen_lo, seen_hi;   /* the page rows (buffer px) already told since this layout: a scroll tells only what came into view */
 static void tell_links(int x, int y, int w, int h, int scroll, int zoom) {
+    if (!told) seen_lo = seen_hi = 0;
     told = 1; told_scroll = scroll;
     int last = -1; unsigned n = 0;
     for (unsigned i = 0; i < o.count; i++) {
@@ -175,7 +177,7 @@ static void tell_links(int x, int y, int w, int h, int scroll, int zoom) {
         if (a < 0 || a == last) continue;
         last = a; n++;
         int cx = (it->x + it->w / 2) * zoom / CSS_FX, cy = (it->y + it->h / 2) * zoom / CSS_FX - scroll;
-        if (cx < 0 || cx >= w || cy < 0 || cy >= h) continue;
+        if (cx < 0 || cx >= w || cy < 0 || cy >= h || (cy + scroll >= seen_lo && cy + scroll < seen_hi)) continue;
         uart_puts("browser: shows link "); uart_dec(n); uart_puts(" at "); uart_dec((unsigned)(x + cx)); uart_puts(","); uart_dec((unsigned)(y + cy));
         uart_putc(' '); uart_attr(a, "href"); uart_puts("\n");
     }
@@ -195,10 +197,12 @@ static void tell_links(int x, int y, int w, int h, int scroll, int zoom) {
     for (unsigned j = 0; j < ncb; j++) {
         int c = cb[j].node;
         int cx = (cb[j].x0 + cb[j].x1) / 2 * zoom / CSS_FX, cy = (cb[j].y0 + cb[j].y1) / 2 * zoom / CSS_FX - scroll;
-        if (cx < 0 || cx >= w || cy < 0 || cy >= h) continue;
+        if (cx < 0 || cx >= w || cy < 0 || cy >= h || (cy + scroll >= seen_lo && cy + scroll < seen_hi)) continue;
         uart_puts("browser: shows field "); uart_puts(d.n[c].tag); uart_puts(" at "); uart_dec((unsigned)(x + cx)); uart_puts(","); uart_dec((unsigned)(y + cy));
         uart_putc(' '); uart_attr(c, "name"); uart_puts("\n");
     }
+    if (scroll + h > seen_lo && scroll < seen_hi) { if (scroll < seen_lo) seen_lo = scroll; if (scroll + h > seen_hi) seen_hi = scroll + h; }   /* 26.9.0: overlapping, grown */
+    else { seen_lo = scroll; seen_hi = scroll + h; }
 }
 
 /* The page into fb's rectangle x, y, w, h (buffer pixels), scrolled down by scroll buffer pixels, zoom buffer pixels per CSS

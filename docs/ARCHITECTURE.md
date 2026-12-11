@@ -1655,6 +1655,14 @@ Condensed 2026-10-12. The line numbers and per-finding write-ups are in git hist
 
 What keeps going wrong when agents work this repo, and the rule that stops it.
 
+### Raising a limit widens every buffer it feeds
+
+26.9.0 raised `browser.c`'s `FIELD_MAX` from 16 to 64 so Wikipedia's search form would fit. Every field ends up in `submit()`'s 1 KiB query, and the `&` between fields was written with no bound once `urlenc` had filled it. With 16 fields a hostile form wrote about 12 bytes past the end; with 64, about 60. A code review caught it before the merge. The rule: when a limit goes up, follow each thing it counts into every buffer it lands in, and add a check that fills them (`browser-fuzz-check.sh` now submits a form that overflows the query).
+
+### Sanitizers differ between the Mac and CI
+
+`fuzz_web.c` passed under ASan and UBSan here and failed in CI: Linux's UBSan refuses a NULL pointer passed to `memcmp` even for 0 bytes, and Apple's does not. A sanitizer pass on the Mac is not a pass; guard every `mem*` call whose pointer can be NULL when its length is 0.
+
 ### Reading a program's code is a guess about the compiler
 
 24.0.0 gives each built-in app the promises its code names, by reading every constant moved into x8 before a system call. That holds for C built here, where every call number is a constant. plankc is Plank's own output and puts call numbers in a register, so the scan found none of its file calls and the kernel ended it on its first `readfile`, in CI only (Plank is not on every Mac). The same change printed a new line between two lines `arm64-m3c-check.py` expected back to back. Rules: an analysis of machine code names the compiler it trusts and leaves the rest alone (plankc keeps every promise); a new log line is searched for in the checks that match lines next to each other.

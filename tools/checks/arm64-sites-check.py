@@ -6,7 +6,7 @@ here with no network: one stub server for each origin a site used, its addresses
 keyboard, tablet and network card, opens Browser full screen, then for each site:
   1. types the start address; the page Chrome ended up at (after any redirect) is asked for and laid out.
   2. each step as a person would do it: `click` clicks the drawn link going where Chrome's went (the Pi's
-     "browser: shows link N at X,Y HREF" line, paging down until it shows), `go` types an address, `type` clicks the drawn field (the Pi's
+     "browser: shows link N at X,Y HREF" line, HREF up to its ? or #, paging down until it shows), `go` types an address, `type` clicks the drawn field (the Pi's
      "browser: shows field TAG at X,Y NAME" of that name, paging down until it shows) and types into it, `submit`
      clicks the drawn button nearest that field. After each step that leaves the page, the Pi asks for exactly the address Chrome went to,
      query string and all, or the one Chrome goes to with scripts off (Wikipedia's search rewrites its form by script:
@@ -175,11 +175,11 @@ try:
                 cand = scan(lambda t: [c for c in fields(t) if c[0] == aim["tag"] and c[3] == aim["name"]])
                 if not cand:
                     check("%s: finds the drawn %s field %s" % (name, aim["tag"], aim["name"]), False, fields(since(page_mark))[:12]); break
-                c = cand[0]; typed_at = (c[1], c[2])
+                c = cand[-1]; typed_at = (c[1], c[2])   # the latest: an image that loaded since may have moved it
                 click(c[1], c[2]); time.sleep(0.8); type_text(arg.split("\t", 1)[1]); key("ret"); time.sleep(1.5)
                 check("%s: types into the drawn %s field" % (name, aim["name"] or aim["tag"]), True); continue
             if op == "submit":   # the drawn submit control nearest the field just typed into, where it is drawn now
-                cand = [c for c in fields(uart()[max(page_mark, uart().rfind("web: laid out at "))]) if c[0] in ("button", "input")]   # as drawn since the typing laid it out again
+                cand = [c for c in fields(uart()[max(page_mark, uart().rfind("web: laid out at ")):]) if c[0] in ("button", "input")]   # as drawn since the typing laid it out again
                 cand = cand or [c for c in fields(since(page_mark)) if c[0] in ("button", "input")]
                 if not cand:
                     check("%s: finds the drawn submit button" % name, False, fields(since(page_mark))[:12]); break
@@ -189,11 +189,12 @@ try:
             elif op == "click":
                 want = visits[at + 1]
                 def links(text): return [(int(m[0]), int(m[1]), m[2]) for m in re.findall(r"browser: shows link \d+ at (\d+),(\d+) (.*)", text)]
-                hit = scan(lambda t: [l for l in links(t) if norm(urljoin(visits[at], to_real(l[2].strip()))) == want])
+                bare = lambda u: u.split("?")[0].split("#")[0]   # the Pi logs a link up to its ? or #, never a query that may hold a token
+                hit = scan(lambda t: [l for l in links(t) if bare(norm(urljoin(visits[at], to_real(l[2].strip())))) == bare(want)])
                 ls = links(since(page_mark))
                 if not hit:
                     check("%s: a drawn link goes to %s" % (name, want), False, [l[2] for l in ls][:15]); break
-                mark = len(uart()); seen.clear(); click(hit[0][0], hit[0][1])
+                mark = len(uart()); seen.clear(); click(hit[-1][0], hit[-1][1])   # the latest line: images loading lay the page out again
             elif op == "go":
                 mark = len(uart()); seen.clear(); key("ctrl", "l"); type_text(to_local(arg.strip())); key("ret")
             at += 1; t0 = time.time()

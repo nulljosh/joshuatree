@@ -175,6 +175,15 @@ static void form_checks(void) {
     if (q <= 0 || fq >= nfields || !strstr(forms[fields[fq].form].action, "/search")) { puts("FAIL: the drawn search form's q is not the search form's field"); exit(1); }
     if (browser_submit_of(0) || browser_field_named("q", 0, 0) || browser_field_named("q", 1, 1)) { puts("FAIL: the hidden login form was found"); exit(1); }
     puts("ok: a hidden form shifts no drawn form's submit or fields, past 300 links");
+    /* 26.9.0: a form whose fields fill the 1 KiB query: each '&' after it was full went past the end */
+    o = (unsigned)snprintf(pg, sizeof pg, "<form action=/q>");
+    for (int i = 0; i < 60; i++) o += (unsigned)snprintf(pg + o, sizeof pg - o, "<input type=hidden name=aaaaaaaaaaaaaaaaaaaaaaaaaaaaa%02d value=\"%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%\">", i);
+    o += (unsigned)snprintf(pg + o, sizeof pg - o, "<input type=submit value=Go></form>");
+    to_text(pg, o);
+    int go = browser_submit_of(0);
+    if (go <= 0) { puts("FAIL: the long form has no submit"); exit(1); }
+    char cmd[32]; int cl = snprintf(cmd, sizeof cmd, "open %d", go); browse_command(cmd, (unsigned)cl);
+    puts("ok: a form that fills its query is cut short, not written past");
 }
 
 int main(void) {
