@@ -1032,6 +1032,9 @@ void fb_diag(void) {
 
 void m1_selftest(void) {
     __asm__ volatile ("msr vbar_el1, %0\n isb" :: "r"(vectors));
+    /* 22.1.0: EL0 may read the virtual counter and its frequency (CNTKCTL_EL1.EL0VCTEN), as on Linux, so user/libc's
+       clock() is two mrs and no call. Cores 1 to 3 set the same bit in main.c core_main. */
+    { unsigned long k; __asm__ volatile ("mrs %0, cntkctl_el1" : "=r"(k)); __asm__ volatile ("msr cntkctl_el1, %0\n isb" :: "r"(k | 2UL)); }
     uart_puts("M1 vectors set\n");
     m1b_selftest();   /* with the exception table in place a bad map prints instead of hanging */
     { void smp_start(void); smp_start(); }   /* 8.2.0: cores 1 to 3, on the tables m1b_selftest just made */

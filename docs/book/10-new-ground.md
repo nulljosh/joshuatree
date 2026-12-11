@@ -59,6 +59,20 @@ Since 15.12 this works on all three machines, including a PC that starts through
 
 > **Try it yourself** On the Pi, type `cores` in Terminal. It shows which cores are up and how many slices of app work each one has run. Then type `board`: it checks every core, the heat and the graphics chip at once, and says how many passed.
 
+## Other people's programs
+
+Every app so far was written for Joshua Tree. Version 23 starts on programs written for other systems, and Lua comes first: a small language, about 30 C files, used inside games and editors everywhere. Its C code expects a **C library**: `printf`, `malloc`, files you open with `fopen`, and the maths of `sin` and `log`. Joshua Tree had none of those, so 22.1 adds one, `user/libc`, and builds Lua's own files against it without changing a line.
+
+The hard part was the numbers. Lua prints `0.1` as `0.1` and reads it back as the same number, to the last bit, and its tests check that. A double like 0.1 is really 0.1000000000000000055511151231257827..., so printing it right means working out those digits exactly and rounding where the format cuts. `user/libc/fmt.c` does it with big integers, and reads text back the same way. `tools/checks/libc-float-host-check.py` runs 60,000 cases against the Mac's own C library and Python and finds no difference.
+
+> **Try it yourself** In Terminal on the Pi, type:
+>
+> ```shell
+> userrun lua -e "print(2^10, math.pi)"
+> ```
+>
+> It prints `1024.0` and `3.1415926535898`.
+
 ## What's next
 
 Version 16 cut the last cord. A few tools used to lean on a program running on a Mac. That program is gone, and nothing in Joshua Tree needs a second computer. Version 17 gave every core real work. Version 18 carried your files anywhere: a USB stick formatted on a Mac, and an app copied onto it that runs (Chapter 5). Version 19 is about screens: a second monitor shows the desktop too, Settings can switch it off, and every app is sharp on a big screen (Chapter 3). Version 20 is themes: six looks in Settings, Light, Dark, Auto, Midnight, Graphite and Contrast, across the whole desktop, with every app on the Pi following in light or dark (Chapter 3). Version 21 is a smooth desktop: a window you drag moves its own pixels instead of being painted again, and a key you type shows within one frame (Chapter 3).

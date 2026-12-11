@@ -316,7 +316,7 @@ void core_main(unsigned long core) {
     /* 8.9.0: no timer event stream. The firmware can leave CNTKCTL_EL1's EVNTEN on, and then wfe returns about a million
        times a second (the board said 242 million wake-ups in minutes): a spinning core, not a sleeping one. Now only core
        0's sev, once a desktop pass, wakes it. */
-    { unsigned long k; __asm__ volatile ("mrs %0, cntkctl_el1" : "=r"(k)); __asm__ volatile ("msr cntkctl_el1, %0\n isb" :: "r"(k & ~4UL)); }
+    { unsigned long k; __asm__ volatile ("mrs %0, cntkctl_el1" : "=r"(k)); __asm__ volatile ("msr cntkctl_el1, %0\n isb" :: "r"((k & ~4UL) | 2UL)); }   /* 22.1.0: EL0 reads the counter (desk.c) */
 #ifdef SMP_APPS
     *(volatile unsigned char *)(GICD_BASE + 0x400 + TIMER_INTID) = 0x80;   /* 8.11.0: this core's slice timer and SGI 0 (cores_stop), */
     *(volatile unsigned char *)(GICD_BASE + 0x400) = 0x80;                 /* banked per core in the distributor */

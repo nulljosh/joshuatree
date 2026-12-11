@@ -107,5 +107,6 @@ Everything here runs on the Pi by itself (Joshua, 2026-11-30: nothing may need t
 95. **Windows held as on a Mac (20.1.0).** Open Notes, then Calendar. Press on Notes' title where it shows and drag: Notes comes forward and follows in one press. Drag its top edge down: the bottom stays. The dock's icons look crisp.
 96. **A smooth desktop (21.0.0).** At 1080p open Calendar, Notes and Stocks, then drag Calendar around over the other two by its title, fast. It keeps up with the pointer, and nothing it passes over is left smeared or blank. Open Keyrate and type a line quickly: every letter shows as you press it, with no lag behind your fingers.
 97. **shasum over a real network (21.1.0).** On Wi-Fi, open Terminal and type `shasum https://example.com/`. It answers `shasum: 200`, a size and a time, then a sha256 line. Then fetch a big file, such as a Raspberry Pi OS image's SHA-256 page or any file of a few megabytes you know the SHA-256 of: the line matches. Walk the Pi to the edge of the Wi-Fi while it runs; it still finishes, only slower.
+98. **Lua (22.1.0).** Open Terminal and type `userrun lua -e "print(2^10, math.pi)"`. It prints `1024.0` and `3.1415926535898`. Then `userrun lua -v`: the Lua 5.4.7 banner.
 
 Steps 1 to 3 are 10.0. Step 4 is 9.0's touch screen. Steps 5 to 9 are the 8.x fixes.
