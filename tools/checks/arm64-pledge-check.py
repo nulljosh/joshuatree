@@ -13,6 +13,9 @@ tools/checks/pledge/escape.c with the app SDK (tools/mkapp.sh), puts ESCAPE.APP 
   6. `userrun escape inet`: promises nothing, then connect. Ended the same way, call 412.
   7. (23.2.0, ASLR) `userrun escape where` four times: its code, a stack address and its heap base each take more than
      one value, page aligned for code and heap, every one inside the slots main.c's aslr_pick allows.
+  8. (24.0.0) every built-in app runs under the promises its own code names: `userrun lua -v` loads as
+     `M24 promises lua: rpath wpath cpath` (no ui, no inet, no proc) and still prints its banner; the card app escape
+     loads with `all`; `userrun mines` (a game) loads with `ui` alone and opens its window.
 Discriminating: drop exc_el0_sync's pledge_need test and 5 and 6 print ESCAPED; make aslr_pick return before it picks and 7 fails; make veil_check return 0 and 4 fails;
 map the app's data pages without UXN and 1 runs the code. Skips without clang, ld.lld, QEMU or mtools."""
 import json, os, shutil, socket, subprocess, sys, time
@@ -107,10 +110,22 @@ try:
         check("ASLR: the heap starts somewhere else across four runs", len(heaps) > 1, seen)
         check("ASLR: code and heap stay page aligned, within the window and the 63 page heap slide",
               all(c % 4096 == 0 and h % 4096 == 0 for c, _, h in seen) and max(codes) - min(codes) < 0x70000 and max(heaps) - min(heaps) <= 63 * 4096, seen)
+    u = uart()
+    check("24.0.0: the card app escape loads with every promise", "M24 promises escape: all" in u, u[-600:])
+    n0 = len(uart())
+    for c in "userrun lua -v": key({" ": "spc", "-": "minus"}.get(c, c))
+    key("ret"); wait_for("M3c app lua ", 30, n0); time.sleep(0.5)
+    out = uart()[n0:]
+    check("24.0.0: lua loads with the file promises only and still runs", "M24 promises lua: rpath wpath cpath\n" in out and "Lua 5.4.7" in out and "M3c app lua exit 0" in out and "M24 pledge" not in out, out[-900:])
+    n0 = len(uart())
+    for c in "userrun mines": key({" ": "spc"}.get(c, c))
+    key("ret"); wait_for("M3c window mines", 30, n0); time.sleep(1)
+    out = uart()[n0:]
+    check("24.0.0: mines, a game, loads with ui alone and opens its window", "M24 promises mines: ui\n" in out and "M3c window mines" in out and "M24 pledge" not in out and "M3 EL0 fault" not in out, out[-900:])
     check("the kernel carried on through every run", "KERNEL CRASH" not in uart() and q.poll() is None, uart()[-600:])
 finally:
     q.kill(); q.wait()
 if mt("mdir", "::JT/PLEDGE.TXT").returncode == 0: check("the pledged open never ran", False, "JT/PLEDGE.TXT exists")
 if fails:
     print("FAIL: %d of the escape checks failed" % len(fails)); sys.exit(1)
-print("PASS: every way out is shut: write-then-jump in data and heap, a write to code, the unveil escapes, two pledged calls; and code, stack and heap move on every run")
+print("PASS: every way out is shut: write-then-jump in data and heap, a write to code, the unveil escapes, two pledged calls; code, stack and heap move on every run; and built-in apps load under the promises their code names")

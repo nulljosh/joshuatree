@@ -947,6 +947,29 @@ static unsigned pledge_need(unsigned long n, unsigned long a1) {
     }
     return 0;
 }
+/* 24.0.0: every built-in app runs under promises from the start, worked out from its own code as it loads. A call's
+   number reaches x8 as a constant (jtsys.h's wrappers inline to `mov w8, #N; svc #0`), so every movz into w8 or x8 in
+   its code pages names a call it may make; the classes of all of them are its promises. That over-counts (a 5 that was
+   a loop bound grants the file classes) and never under-counts a call whose number is a constant, which is every call
+   in a C app here: a hijacked game still cannot open a socket, start a program or write a file. open counts as all
+   three file classes, since its flags are not known until it runs. Card apps (JT/APPS, the SDK) load with every promise
+   and can give some up themselves. */
+static unsigned promises_of(const char *img, unsigned long code_end) {
+    unsigned p = 0;
+    for (unsigned long i = 0; i + 4 <= code_end; i += 4) {
+        unsigned y = (unsigned)(unsigned char)img[i] | (unsigned)(unsigned char)img[i + 1] << 8 | (unsigned)(unsigned char)img[i + 2] << 16 | (unsigned)(unsigned char)img[i + 3] << 24;
+        if ((y & 0xFFE0001Fu) == 0x52800008u || (y & 0xFFE0001Fu) == 0xD2800008u) p |= pledge_need((y >> 5) & 0xFFFF, 0x642);   /* open as O_RDWR|O_CREAT|O_TRUNC|O_APPEND */
+    }
+    return p;
+}
+static void promises_log(const char *name, unsigned p) {
+    static const char *const cls[] = { "rpath", "wpath", "cpath", "inet", "proc", "ui", "unveil" };
+    uart_puts("M24 promises "); uart_puts(name); uart_putc(':');
+    if (p == PL_ALL) uart_puts(" all");
+    else if (!p) uart_puts(" none");
+    else for (unsigned i = 0; i < 7; i++) if (p & 1u << i) { uart_putc(' '); uart_puts(cls[i]); }
+    uart_putc('\n');
+}
 static long pledge_set(unsigned long promises) {
     if (promises & ~(unsigned long)ap->pledge) return -1;   /* -EPERM: promises only shrink */
     ap->pledge = (unsigned)promises;
@@ -1268,6 +1291,7 @@ static void app_unmap(void) {   /* its pages, its stack, its window buffer and (
    tick still differ. Not rng.c's RNG200: QEMU's raspi4b has none, and a read there is an external abort (the Notes
    check caught it as a kernel crash). */
 static int aslr_arm;
+static unsigned app_promises;   /* 24.0.0: what promises_of found in the image user_load just loaded */
 static unsigned long aslr_state = 0x9E3779B97F4A7C15UL;
 static unsigned long aslr_next(void) {
     unsigned long c; __asm__ volatile ("mrs %0, cntpct_el0" : "=r"(c));
@@ -1312,7 +1336,8 @@ unsigned long user_load(const struct user_app *a) {
     for (unsigned long i = 0; i < code_end / 4096; i++) l3[ap->l3off + (UP_APP >> 12) + i] = (UB + UP_APP + i * 4096) | PAGE | AP_RO | PXN;   /* code: read-only, EL0 may execute */
     __asm__ volatile ("dsb ishst\n tlbi vmalle1is\n dsb ish\n isb" ::: "memory");
     app_len = pages * 4096; app_code = code_end; app_img = len;
-    ap->pledge = PL_ALL;   /* 23.1.0: every app loads with all its promises */
+    ap->pledge = PL_ALL;   /* 23.1.0: every app loads with all its promises; 24.0.0: app_start narrows a built-in's */
+    app_promises = promises_of(a->start, code_end);
     uart_puts("M3c load "); uart_puts(a->name); uart_puts(": "); uart_dec((unsigned)len); uart_puts(" bytes, ");
     uart_dec(code_end / 4096); uart_puts(" code pages, "); uart_dec((unsigned)((rela_e - rela_s) / 24)); uart_puts(" relocations, code ");
     uart_hex((unsigned long)base); uart_puts(" data "); uart_hex((unsigned long)base + code_end);
@@ -1537,6 +1562,10 @@ int app_start(const struct user_app *a) {   /* 0 started (it runs on the next pa
     hang_arm = 0;
 #endif
     if (!entry) return -2;
+    int builtin = 0;
+    for (const struct user_app *t = user_apps; t->name; t++) if (t == a) builtin = 1;
+    if (builtin) ap->pledge = app_promises;   /* 24.0.0: a built-in app runs under the promises its own code names */
+    promises_log(a->name, ap->pledge);
     if (a->name[0] == 'n' && a->name[1] == 'o' && a->name[2] == 't' && a->name[3] == 'e' && a->name[4] == 's' && !a->name[5])
         ufile_mkdirs("NOTES/NOTES");   /* M3d: Notes' default folder in JT/, made before it looks, as i386's notes_check_support does */
     if (a->name[0] == 'm' && a->name[1] == 'u' && a->name[2] == 's' && a->name[3] == 'i' && a->name[4] == 'c' && !a->name[5])
