@@ -26,7 +26,8 @@ struct dom_node {
 struct dom {
     struct dom_node *n; unsigned count, cap;
     char *buf; unsigned used, size;      /* the arena's byte half: decoded text and attributes */
-    const char *sheet[DOM_SHEETS]; unsigned sheet_len[DOM_SHEETS]; unsigned char sheet_link[DOM_SHEETS]; unsigned nsheet;
+    const char *sheet[DOM_SHEETS]; unsigned sheet_len[DOM_SHEETS]; unsigned char sheet_link[DOM_SHEETS]; unsigned nsheet;   /* a <style>'s text is in the
+                                         arena; a link's href points into the page it was read from */
     int body;                            /* the <body> element, or the root when there is none */
     const char *title; unsigned title_len;
     unsigned truncated;                  /* 1 when the arena or the nesting limit ran out (the tree so far is still whole) */

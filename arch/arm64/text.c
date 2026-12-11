@@ -80,7 +80,8 @@ int text_init(void) {
     face[2] = ttf_load_face(TTF_FACE_SANS);
     for (int i = 0; i < WORLD_N; i++) world[i] = ttf_load(world_faces[i]);
     { extern void lang_selftest(void) __attribute__((weak)); if (lang_selftest) lang_selftest(); }
-    { extern int webtext_init(void) __attribute__((weak)); if (webtext_init) webtext_init(); }   /* 26.0.0: the engine's six faces, at boot like these: loaded under a page's heap mark they were freed with it */   /* lang.c, where it is linked */
+    { extern int webtext_init(void) __attribute__((weak)); if (webtext_init) webtext_init(); }
+    { extern void web_init(void) __attribute__((weak)); if (web_init) web_init(); }   /* 26.0.0: the engine's 3.3 MiB, from the heap at boot */   /* 26.0.0: the engine's six faces, at boot like these: loaded under a page's heap mark they were freed with it */   /* lang.c, where it is linked */
     int ok = (face[0] != 0) + (face[1] != 0) + (face[2] != 0);   /* 4.27.0: the i386 boot's "fonts N of N ok" line, for the Pi's three faces */
     char line[] = "fonts 0 of 3 ok\n"; line[6] = (char)('0' + ok);
     uart_puts(line);

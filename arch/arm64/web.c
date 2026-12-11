@@ -2,7 +2,7 @@
    window asks for it painted into its well (web_draw), laid out again only when the width or the loaded images change,
    and asks which link is under a click (web_link_at). The tree, styles and items live in static arrays, so a page never
    takes from the heap the fetch shares. A page the engine cannot hold (too big, or a tree cut short) is refused and the
-   window keeps its text view. The engine and its text are the host check's own: drivers/dom.c, css.c, layout.c,
+   window keeps its text view. The tree keeps its own copy of every string, so the page's buffer can go with its fetch. The engine and its text are the host check's own: drivers/dom.c, css.c, layout.c,
    paint.c and webtext.c, held to Chrome by tools/checks/browser-ref-check.py; tools/checks/arm64-web-check.py holds this
    file to the same shots in QEMU. Integer only. */
 #include "../../drivers/dom.h"
@@ -18,15 +18,24 @@ int browser_image_of(const char *src, unsigned n);   /* browser.c: the page's im
 const unsigned *browser_image(unsigned k, unsigned *w, unsigned *h);
 unsigned browser_images_loaded(void);
 
-#define WEB_HTML (2u << 20)       /* the page kept (the engine's strings point into it) */
-#define WEB_ARENA (3u << 20)      /* the tree */
-#define WEB_STYLES 12288          /* computed styles, one per element */
-#define WEB_SCRATCH (2u << 20)    /* the parsed rules */
-#define WEB_ITEMS 32768           /* boxes, words, rules and images, in paint order */
-static char html[WEB_HTML];
-static unsigned char arena[WEB_ARENA], scratch[WEB_SCRATCH];
-static struct css_style st[WEB_STYLES];
-static struct lay_item items[WEB_ITEMS];
+/* About 3.3 MiB in all, from the heap once at boot (web_init, before any heap_mark can rewind it), not static: the swap
+   pool sits after the app arenas, whose start follows the kernel's end, and on QEMU's 256 MiB virt it had 6 MiB to spare.
+   13 MiB of static arrays here pushed it past the end of RAM (Code's check faulted at 0x50000000). No room at boot: the
+   window keeps its text view. */
+#define WEB_ARENA (1280u << 10)   /* the tree, its text and its <style> blocks */
+#define WEB_STYLES 4096           /* computed styles, one per element; past that an element takes its parent's */
+#define WEB_SCRATCH (512u << 10)  /* the parsed rules */
+#define WEB_ITEMS 12288           /* boxes, words, rules and images, in paint order */
+void *kmalloc(unsigned int n);
+static unsigned char *arena, *scratch;
+static struct css_style *st;
+static struct lay_item *items;
+void web_init(void) {   /* text.c's text_init, at boot */
+    if (arena) return;
+    arena = kmalloc(WEB_ARENA); scratch = kmalloc(WEB_SCRATCH);
+    st = kmalloc(WEB_STYLES * sizeof *st); items = kmalloc(WEB_ITEMS * sizeof *items);
+    if (!arena || !scratch || !st || !items) { arena = 0; uart_puts("web: no room for the engine, Blackcomb shows text\n"); }
+}
 static struct dom d;
 static struct lay o;
 static int ready, laid_w = -1, told;   /* told: the links of this layout are on the log */
@@ -45,9 +54,8 @@ static const struct lay_font font = { 0, webtext_width, webtext_metrics, img_siz
 
 int web_load(const char *h, unsigned n) {
     ready = 0; laid_w = -1;
-    if (!n || n >= WEB_HTML || !webtext_init()) return 0;
-    for (unsigned i = 0; i < n; i++) html[i] = h[i];
-    if (!dom_parse(&d, html, n, arena, WEB_ARENA) || d.truncated) { uart_puts("web: page too big for the engine\n"); return 0; }
+    if (!n || !arena || !webtext_init()) return 0;
+    if (!dom_parse(&d, h, n, arena, WEB_ARENA) || d.truncated) { uart_puts("web: page too big for the engine\n"); return 0; }
     ready = 1;
     return 1;
 }
