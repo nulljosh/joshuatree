@@ -14,6 +14,7 @@ void (*net_idle)(void);
 #include "nic.h"
 #else
 #include "rtl8139.h"
+#include "e1000.h"
 #include "ne2k.h"
 #include "irq.h"
 #include "serial.h"
@@ -393,6 +394,12 @@ int net_init(u32 ip) {
         ne2k_get_mac(our_mac);
         active_send = ne2k_send;
         active_receive = ne2k_receive;
+    } else if (e1000_init()) {   /* 21.2.0: Intel wired Ethernet, what most PCs and hypervisors offer */
+        static int said;
+        e1000_get_mac(our_mac);
+        active_send = e1000_send;
+        active_receive = e1000_receive;
+        if (!said) { said = 1; serial_puts("net: e1000 card\n"); }
     } else {
         return 0;
     }
@@ -1110,6 +1117,7 @@ static struct {
     u32 rcv_nxt, rd;                   /* theirs: in order up to rcv_nxt, read by the caller up to rd */
     u32 fin_seq; int fin_seen;         /* where their FIN sits, once one came (maybe past a hole) */
     u32 rto, rto_at, dup, last_ack; u32 ooo;   /* the timer, duplicate ACKs, bytes waiting past a hole */
+    u32 heard;                         /* ticks when the peer last sent anything (21.2.0 keep-alive) */
     u8 rx[1514];
     u8 ring[ST_RING], have[ST_RING / 8], sring[ST_SRING];
 } st;
@@ -1136,6 +1144,7 @@ static void st_timer(void) {   /* the retransmission timer, run from every wait 
     st.rto_at = ticks() + st.rto;
 }
 static void st_input(struct tcp_header *tcp, u8 *payload, u32 paylen) {   /* one segment of this connection */
+    st.heard = ticks();
     if (tcp->flags & TCP_RST) { st.fin = 1; st.fin_seen = 1; st.fin_seq = st.rcv_nxt; return; }
     if (tcp->flags & TCP_ACK) {   /* what of ours it has */
         u32 a = htonl(tcp->ack);
@@ -1202,7 +1211,7 @@ int tcp_open(u32 dest_ip, u16 dest_port) {
         if ((tcp->flags & (TCP_SYN | TCP_ACK)) == (TCP_SYN | TCP_ACK) && htonl(tcp->ack) == iss + 1) {
             st.snd_una = st.snd_nxt = iss + 1;
             st.rcv_nxt = st.rd = htonl(tcp->seq) + 1;
-            st.rto = ST_RTO_MIN; st.rto_at = ticks() + st.rto;
+            st.rto = ST_RTO_MIN; st.rto_at = ticks() + st.rto; st.heard = ticks();
             st.open = 1;
             st_ack();
             return 1;
@@ -1246,6 +1255,28 @@ int tcp_read(void *buf, u32 max, u32 timeout_ticks) {
     st.rd += c;
     if (before < ST_RING / 4 && st_window() >= ST_RING / 4) st_ack();   /* the window opened again: say so */
     return (int)c;
+}
+/* 21.2.0 keep-alive: is the open stream's peer still there? 0 once it closed (FIN or RST, even unread); 1 when it spoke
+   in the last 5 s; else a probe (an empty segment one below what we sent, which any live TCP answers with an ACK), twice,
+   wait_ticks each. A connection kept for the next question (tls.c's tls_ask) asks this first, so a peer that went away
+   costs a probe rather than a whole reply timeout. */
+int tcp_alive(u32 wait_ticks) {
+    if (!st.open) return 0;
+    while (st_poll()) {}
+    if (st.fin_seen) return 0;
+    if (ticks() - st.heard < 500) return 1;
+    u32 before = st.heard;
+    for (int probe = 0; probe < 2; probe++) {
+        st_send(st.snd_nxt - 1, TCP_ACK, 0, 0);
+        u32 t0 = ticks();
+        while (ticks() - t0 < wait_ticks) {
+            if (!st_poll()) continue;
+            if (st.fin_seen) return 0;
+            if (st.heard != before) { serial_puts("tcp: keep-alive answered\n"); return 1; }
+        }
+    }
+    serial_puts("tcp: keep-alive unanswered\n");
+    return 0;
 }
 unsigned tcp_stream_port(void) { return st.open ? st.lport : 0; }   /* 8.5.0: which stream is open, so an app can tell its socket was taken */
 void tcp_close(void) {

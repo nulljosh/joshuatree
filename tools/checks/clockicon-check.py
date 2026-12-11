@@ -43,7 +43,7 @@ def boot(port, rtc, tag, later=0):
     for f in (log, dump):
         try: os.remove(f)
         except FileNotFoundError: pass
-    q = subprocess.Popen(["qemu-system-i386", "-kernel", "kernel.elf", "-display", "none", "-vga", "std",
+    q = subprocess.Popen(["qemu-system-i386", "-nic", "none", "-kernel", "kernel.elf", "-display", "none", "-vga", "std",
                           "-rtc", "base=" + rtc, "-qmp", "tcp:127.0.0.1:%d,server,nowait" % port,
                           "-serial", "file:" + log], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:

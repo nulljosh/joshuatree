@@ -370,6 +370,7 @@ Each layer only leans on the ones above it on this page, so it reads top to bott
 | `drivers/pci.c` | Walks the PCI bus so the kernel can find its own network card. |
 | `drivers/rtl8139.c` | Driver for the RTL8139 card, QEMU's default. |
 | `drivers/ne2k.c` | Driver for the NE2000 card, which is what the browser emulator provides. |
+| `drivers/e1000.c`, `drivers/e1000.h` | Intel 8254x (e1000) wired Ethernet for PCs (21.2.0), tried after RTL8139 and NE2000: BAR0's registers mapped with `paging_map_region` (QEMU's I/O window is a stub), 8 receive and 8 transmit descriptors in .bss, one send buffer since each send waits. `e1000-check.py`. |
 | `drivers/net.c`, `drivers/dns.h` | Ethernet, ARP, IPv4, UDP, DNS and TCP, built up from raw frames on top of whichever card was found (on ARM, the card behind `drivers/nic.h`). 21.1.0: the stream (`tcp_open`, `tcp_write`, `tcp_read`) resends what is not acknowledged (a doubling timer from 300 ms to 6 s, and three duplicate ACKs), resends its SYN, and keeps what arrives past a hole in a receive ring with a bit per byte until the hole fills; the ring is the window it offers (64 KiB with `NET_NIC`, 8 KiB on i386). |
 | `drivers/http.c` | `http_get` and `http_post` over that TCP. Plain HTTP only. There is no TLS. |
 | `drivers/html.c` | A deliberately tiny HTML-to-text converter, enough to read a page or a ported app. |
@@ -1628,6 +1629,10 @@ Condensed 2026-10-12. The line numbers and per-finding write-ups are in git hist
 
 What keeps going wrong when agents work this repo, and the rule that stops it.
 
+### QEMU gives a PC a card unless told not to
+
+With no network option, QEMU's i386 `pc` machine adds an e1000 on the user network. That meant nothing until 21.2.0 taught the kernel e1000; then 158 checks that had always booted offline came up online, and every CI shard went red. Rule: every i386 boot in `tools/checks/` and the screenshot tools passes `-nic none`, which drops only the default card, so a check that wants a network still names it with `-net`.
+
 ### Copies of our apps go stale
 
 Epiphany's copy in `user/epiphany.c` sat still from 2026-10-18 while the real app made 447 commits; nobody could see it. Rule: every copied app has a row in `tools/apps-upstream.json` with the upstream commit it caught up with, `python3 tools/app-drift.py` names the stalest, and porting ends with `--bump` (16.2.1, `tools/checks/app-drift-check.py`).
@@ -1736,7 +1741,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 - `JT_KEEP_TMP=1` keeps it for debugging.
 - `tools/checks/tmp-paths-check.py` fails any new fixed `/tmp/jt-*` path.
 
-### The suite (430 checks)
+### The suite (431 checks)
 
 | What it proves | File | Mode |
 |---|---|---|
@@ -2016,6 +2021,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 | Chat speaks: say fetches /api/speak PCM from a stub and plays a real 1000Hz tone | `tools/checks/chat-speaks-check.py` | once |
 | Chat face: idle frame before, talk frames while she speaks, idle after; no frames means no face | `tools/checks/chat-face-check.py` | once |
 | HTTP stress: a ring-3 app makes 72 sequential SYS_HTTP_GET calls, all succeed (none -EIO), heap free stays at baseline | `tools/checks/httpstress-check.py` | once |
+| Intel e1000 wired Ethernet (21.2.0): the i386 kernel on only an e1000 card takes a lease and makes the 72 ring-3 GETs | `tools/checks/e1000-check.py` | once |
 | Burrow view switcher: List/Icons choice is saved to BURROW.TXT and a fresh run reads it back | `tools/checks/filesview-check.py` | once |
 | Demo canvas fills its frame, pixelated only at an exact 1:1 map | `tools/checks/democrisp-check.mjs` | once |
 | Landing hero: a real portrait before any click (pixels, undistorted), default boot opens Samantha's face, Esc reaches the desktop, ?desktop opts out, phone and tablet hold; fails if the poster is removed | `tools/checks/hero-poster-check.mjs` | once |

@@ -50,7 +50,7 @@ def dock_geometry(lw, lh):
 def shoot(size, args, path):
     w, h = size; lw, lh = w // 2, h // 2
     port = free_port(); log = path + ".log"
-    cmd = ["qemu-system-i386", "-rtc", "base=2026-09-23T19:30:00", "-kernel", "kernel.elf", "-display", "none", "-vga", "std",
+    cmd = ["qemu-system-i386", "-nic", "none", "-rtc", "base=2026-09-23T19:30:00", "-kernel", "kernel.elf", "-display", "none", "-vga", "std",
            "-qmp", f"tcp:127.0.0.1:{port},server,nowait", "-serial", "file:" + log, "-name", "jt-lpcentered"]
     if args: cmd += ["-append", " ".join(args)]
     q = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

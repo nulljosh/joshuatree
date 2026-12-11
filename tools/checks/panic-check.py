@@ -11,7 +11,7 @@ Usage: tools/checks/panic-check.py   (from the repo root, after make kernel.elf)
 import json,socket,subprocess,time,sys
 from PIL import Image
 port=int(__import__("os").environ.get("JT_QMP_PORT","4651")); dump='/tmp/jt-panic.raw'; log='/tmp/jt-panic-serial.log'
-q=subprocess.Popen(["qemu-system-i386","-name","jt-panictest","-kernel","kernel.elf","-append","open=terminal panicdesk","-display","none","-vga","std","-no-reboot","-serial","file:"+log,"-qmp","tcp:127.0.0.1:%d,server,nowait"%port],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+q=subprocess.Popen(["qemu-system-i386", "-nic", "none","-name","jt-panictest","-kernel","kernel.elf","-append","open=terminal panicdesk","-display","none","-vga","std","-no-reboot","-serial","file:"+log,"-qmp","tcp:127.0.0.1:%d,server,nowait"%port],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
 time.sleep(0.5); s=socket.create_connection(("127.0.0.1",port)); f=s.makefile("rw"); f.readline()
 def cmd(o):
     f.write(json.dumps(o)+"\n"); f.flush()

@@ -56,7 +56,7 @@ for f in (LOG, DUMP):
     try: os.remove(f)
     except FileNotFoundError: pass
 
-q = subprocess.Popen(["qemu-system-i386", "-kernel", "kernel.elf", "-display", "none", "-vga", "std",
+q = subprocess.Popen(["qemu-system-i386", "-nic", "none", "-kernel", "kernel.elf", "-display", "none", "-vga", "std",
                       "-append", "portfolio",  # Portfolio is hidden from the default Apps folder (public OS); it only lists in portfolio mode
                       "-qmp", f"tcp:127.0.0.1:{PORT},server,nowait", "-serial", "file:" + LOG],
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

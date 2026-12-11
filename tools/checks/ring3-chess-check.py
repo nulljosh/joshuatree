@@ -27,7 +27,7 @@ WIN = (100, 150, 1780, 900)
 CORE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "chess-core-check.py")
 
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
-q = subprocess.Popen(["qemu-system-i386", "-kernel", "kernel.elf", "-append", "open=ches",
+q = subprocess.Popen(["qemu-system-i386", "-nic", "none", "-kernel", "kernel.elf", "-append", "open=ches",
                       "-display", "none", "-vga", "std",
                       "-qmp", f"tcp:127.0.0.1:{PORT},server,nowait", "-serial", "file:" + LOG],
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

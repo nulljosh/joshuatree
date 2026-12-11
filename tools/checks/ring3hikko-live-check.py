@@ -121,7 +121,7 @@ def run(name):
     if scen: current["status"], current["body"] = scen
     current["paths"].clear()
     port = free_port()
-    args = ["qemu-system-i386", "-kernel", "kernel.elf", "-display", "none", "-vga", "std", "-no-reboot",
+    args = ["qemu-system-i386", "-nic", "none", "-kernel", "kernel.elf", "-display", "none", "-vga", "std", "-no-reboot",
             "-qmp", f"tcp:127.0.0.1:{port},server,nowait", "-serial", "file:" + log]
     cmdline = "open=hikk"
     if scen:

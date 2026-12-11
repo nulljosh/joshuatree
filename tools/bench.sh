@@ -10,7 +10,7 @@ IMG=$(mktemp -d)/bench.img
 bash tools/mkdisk.sh "$IMG" >/dev/null 2>&1 || IMG=""
 DISK=()
 [ -n "$IMG" ] && DISK=(-drive "file=$IMG,format=raw,if=ide,index=0")
-qemu-system-i386 -kernel kernel.elf -append bench -display none -vga std \
+qemu-system-i386 -nic none -kernel kernel.elf -append bench -display none -vga std \
     -serial "file:$LOG" ${DISK[@]+"${DISK[@]}"} >/dev/null 2>&1 &
 Q=$!
 for _ in $(seq 1 120); do grep -q "^bench done" "$LOG" 2>/dev/null && break; sleep 0.5; done

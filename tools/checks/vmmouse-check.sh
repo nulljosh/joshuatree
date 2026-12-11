@@ -31,7 +31,7 @@ out=$( ( echo '{"execute":"qmp_capabilities"}'; sleep 5;
          echo '{"execute":"input-send-event","arguments":{"events":[{"type":"btn","data":{"down":true,"button":"left"}}]}}'; sleep 1;
          echo '{"execute":"input-send-event","arguments":{"events":[{"type":"btn","data":{"down":false,"button":"left"}}]}}'; sleep 1;
          echo '{"execute":"quit"}' ) \
-       | qemu-system-i386 -kernel kernel.elf -display none -qmp stdio -serial "file:$LOG" 2>&1 )
+       | qemu-system-i386 -nic none -kernel kernel.elf -display none -qmp stdio -serial "file:$LOG" 2>&1 )
 echo "--- QMP query-mice"
 echo "$out" | grep -o '"name": *"[^"]*"[^}]*' | head -4
 echo "--- serial (vmmouse lines)"
@@ -50,7 +50,7 @@ grep -q "vmmouse: first absolute packet x=32768 y=49152" "$LOG" || { echo "FAIL:
 # by the absolute path.
 rm -f "$LOG"
 out=$( (sleep 3; echo 'xp /1xw 0x9000'; sleep 1; echo quit) \
-       | qemu-system-i386 -kernel kernel.elf -machine vmport=off -display none -monitor stdio -serial "file:$LOG" 2>&1 | tr '\r' '\n' )
+       | qemu-system-i386 -nic none -kernel kernel.elf -machine vmport=off -display none -monitor stdio -serial "file:$LOG" 2>&1 | tr '\r' '\n' )
 echo "--- serial (vmport=off)"
 grep -i "vmmouse" "$LOG" || true
 grep -q "vmmouse_init: no backdoor, PS/2 relative pointer only" "$LOG" || { echo "FAIL: fallback kernel did not report the missing backdoor"; exit 1; }

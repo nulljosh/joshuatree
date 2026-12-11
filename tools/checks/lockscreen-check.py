@@ -149,7 +149,7 @@ for line in subprocess.check_output([nm, str(ROOT / 'kernel.elf')], text=True).s
 # never needed serial output, only in-memory kernel symbols.
 class Machine:
     def __init__(self, disk, serial_log=None):
-        arguments = ['qemu-system-i386', '-kernel', str(ROOT / 'kernel.elf'), '-display', 'none', '-vga', 'std',
+        arguments = ['qemu-system-i386', '-nic', 'none', '-kernel', str(ROOT / 'kernel.elf'), '-display', 'none', '-vga', 'std',
                      '-drive', f'file={disk},format=raw,if=ide',
                      '-qmp', f'tcp:127.0.0.1:{QMP_PORT},server,nowait']
         if serial_log is not None:

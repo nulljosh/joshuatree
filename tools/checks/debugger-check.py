@@ -17,7 +17,7 @@ subprocess.run(["make", "-s", "-C", ROOT, "kernel.elf"], check=True)
 subprocess.run(["make", "-s", "-C", os.path.join(ROOT, "arch/arm64"), "kernel8.elf"], check=True)
 
 PORTS = (
-    ("i386", ["qemu-system-i386", "-kernel", "kernel.elf"], "kernel.elf", "kmain", "eip"),
+    ("i386", ["qemu-system-i386", "-nic", "none", "-kernel", "kernel.elf"], "kernel.elf", "kmain", "eip"),
     ("arm64", ["qemu-system-aarch64", "-machine", "virt", "-cpu", "cortex-a72", "-m", "256", "-kernel", "arch/arm64/kernel8.elf"],
      "arch/arm64/kernel8.elf", "main", "pc"),
 )

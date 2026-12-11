@@ -67,7 +67,7 @@ def main():
         lines.append("sendkey ret")
         return "\n".join(lines) + "\n"
 
-    args = ["qemu-system-i386", "-kernel", "kernel.elf", "-display", "none",
+    args = ["qemu-system-i386", "-nic", "none", "-kernel", "kernel.elf", "-display", "none",
             "-monitor", "stdio", "-serial", "file:" + log,
             "-net", "nic,model=rtl8139", "-net", "user",
             "-append", "wxhost=10.0.2.2:%d" % port]

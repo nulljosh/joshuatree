@@ -20,7 +20,7 @@ log = "/tmp/jt-panic-symbols-serial.log"
 
 def main():
     q = subprocess.Popen(
-        ["qemu-system-i386", "-name", "jt-panicsymtest", "-kernel", "kernel.elf",
+        ["qemu-system-i386", "-nic", "none", "-name", "jt-panicsymtest", "-kernel", "kernel.elf",
          "-append", "panictest", "-display", "none", "-no-reboot",
          "-serial", "file:" + log],
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

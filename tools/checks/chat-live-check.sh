@@ -40,7 +40,7 @@ send() {
     send "chat say the word banana and nothing else"
     sleep 90
     echo quit
-) | qemu-system-i386 -kernel kernel.elf -display none -vga std \
+) | qemu-system-i386 -nic none -kernel kernel.elf -display none -vga std \
     -net nic,model=rtl8139 -net user -monitor stdio -serial "file:$LOG" >/dev/null 2>&1
 
 reply=$(grep '^chatreply=' "$LOG" | head -1 | tr -d '\r' | cut -d= -f2-)

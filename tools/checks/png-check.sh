@@ -35,7 +35,7 @@ send() {
     send "pngtest"
     i=0; while [ $i -lt 60 ] && ! grep -qaE 'pngtest (PASS|FAIL)' "$LOG" 2>/dev/null; do sleep 1; i=$((i + 1)); done
     echo quit
-) | qemu-system-i386 -kernel kernel.elf -display none -monitor stdio -serial "file:$LOG" >/dev/null 2>&1
+) | qemu-system-i386 -nic none -kernel kernel.elf -display none -monitor stdio -serial "file:$LOG" >/dev/null 2>&1
 
 python3 - "$LOG" <<'PYEOF'
 import re, sys

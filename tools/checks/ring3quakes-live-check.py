@@ -101,7 +101,7 @@ def run(name):
         except FileNotFoundError: pass
     current["body"] = SCENARIOS[name]; current["wx"] = WX[name]; current["quotes"] = QUOTES.get(name, b""); current["paths"].clear()
     port = free_port()
-    q = subprocess.Popen(["qemu-system-i386", "-kernel", "kernel.elf", "-display", "none", "-vga", "std", "-no-reboot",
+    q = subprocess.Popen(["qemu-system-i386", "-nic", "none", "-kernel", "kernel.elf", "-display", "none", "-vga", "std", "-no-reboot",
                           "-qmp", f"tcp:127.0.0.1:{port},server,nowait", "-serial", "file:" + log,
                           "-net", "nic,model=rtl8139", "-net", "user", "-append", f"open=epip facehost=10.0.2.2:{STUB_PORT}"],
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

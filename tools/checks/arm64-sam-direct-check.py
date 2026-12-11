@@ -161,6 +161,7 @@ try:
     try:
         act_turn(b)
         script[:] = ["Again, yes."]; n = len(seen); mode["close"] = True   # the service closes after this answer
+        time.sleep(6)   # 21.2.0: idle past 5 s, so the kept connection is probed before it is used
         m = b.ask("sam and again"); b.wait_for(r"sam: Again|did not answer|said \d+", 60, m); out = b.uart()[m:]
         follow = msgs_of(seen[n]) if len(seen) > n else []
         check("a follow-up carries the history: system, the four turns before it, the new question",
@@ -169,12 +170,14 @@ try:
               and "sam: Again, yes." in out, (follow[1:], out[-200:]))
         check("15.8.0: the question, its action step and the follow-up share one TLS connection, one handshake",
               conns[0] == 1 and "tls: kept connection reused" in b.uart(), conns[0])
+        check("21.2.0: after 6 s idle the kept connection is probed, the service answers, and it is used",
+              "tcp: keep-alive answered" in out and "tls: kept connection reused" in out, out[-300:])
         mode["status"] = 500; script[:] = ["busy", "busy"]; n = len(seen)
         m = b.ask("sam hello"); b.wait_for(r"said 500|no answer", 60, m); time.sleep(0.3); out = b.uart()[m:]
         check("a 500 from the service: it says so and asks once",
               "samantha: 10.0.2.2 said 500" in out and "busy" not in out and len(seen) == n + 1, (len(seen) - n, out[-400:]))
-        check("15.8.0: a kept connection the service had closed is tried, then the question goes on a new one",
-              conns[0] == 2 and out.count("tls: kept connection reused") == 1, (conns[0], out[-300:]))
+        check("21.2.0: a kept connection the service had closed is seen as gone (keep-alive) and the question goes on a new one",
+              conns[0] == 2 and "tls: kept connection gone" in out and "tls: kept connection reused" not in out, (conns[0], out[-300:]))
         mode["status"] = 200; script[:] = ["Still here."]; n = len(seen)
         m = b.ask("sam still there"); b.wait_for(r"sam: Still here|did not answer|said \d+", 60, m); out = b.uart()[m:]
         after = msgs_of(seen[n]) if len(seen) > n else []

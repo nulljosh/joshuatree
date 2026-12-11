@@ -18,7 +18,7 @@ make -s iso
 boot_and_check() {
     label="$1"; shift
     out=$( (sleep 3; echo 'xp /1xw 0x9000'; sleep 1; echo quit) \
-           | qemu-system-i386 "$@" -display none -vga std -monitor stdio 2>&1 | tr '\r' '\n')
+           | qemu-system-i386 -nic none "$@" -display none -vga std -monitor stdio 2>&1 | tr '\r' '\n')
     if echo "$out" | grep -qi '0xb007c0de'; then
         echo "PASS: $label reached gui_run"
     else

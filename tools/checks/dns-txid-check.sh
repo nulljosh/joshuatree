@@ -142,7 +142,7 @@ grep -q 'resp_id != txid' drivers/net.c || { echo "FAIL: drivers/net.c does not 
 # Third part: the kernel still boots clean with the real fix in place.
 make -s kernel.elf
 out=$( (sleep 2; echo 'xp /1xw 0x9000'; sleep 1; echo quit) \
-       | qemu-system-i386 -kernel kernel.elf -display none -monitor stdio 2>&1 | tr '\r' '\n' )
+       | qemu-system-i386 -nic none -kernel kernel.elf -display none -monitor stdio 2>&1 | tr '\r' '\n' )
 echo "$out" | grep -qi '0xb007c0de' || { echo "FAIL: kernel did not reach gui_run"; exit 1; }
 
 echo "PASS: DNS transaction ID validation verified and kernel boots cleanly"

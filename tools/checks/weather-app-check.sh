@@ -71,7 +71,7 @@ class Boot:
         self.name, self.state = name, {"mode": mode, "paths": []}
         self.dir = tempfile.mkdtemp(prefix="jt-wx-" + name + "-")
         self.log, self.sock = os.path.join(self.dir, "serial.log"), os.path.join(self.dir, "qmp.sock")
-        args = ["qemu-system-i386", "-kernel", "kernel.elf", "-display", "none", "-vga", "std",
+        args = ["qemu-system-i386", "-nic", "none", "-kernel", "kernel.elf", "-display", "none", "-vga", "std",
                 "-qmp", "unix:%s,server,nowait" % self.sock, "-serial", "file:" + self.log]
         if mode == "offline":
             args += ["-nic", "none"]

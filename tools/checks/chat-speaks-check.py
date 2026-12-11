@@ -118,7 +118,7 @@ with tempfile.TemporaryDirectory(prefix="jt-speak-") as work:
     serial = os.path.join(work, "serial.txt")
     wav_path = os.path.join(work, "out.wav")
     q = subprocess.Popen(
-        ["qemu-system-i386", "-kernel", "kernel.elf", "-display", "none",
+        ["qemu-system-i386", "-nic", "none", "-kernel", "kernel.elf", "-display", "none",
          "-monitor", "stdio", "-serial", f"file:{serial}",
          "-net", "nic,model=rtl8139", "-net", "user",
          "-audiodev", f"wav,id=snd,path={wav_path}", "-device", "sb16,audiodev=snd",

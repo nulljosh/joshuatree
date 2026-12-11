@@ -295,6 +295,10 @@ int tls_exchange_timeout(const void *request, unsigned request_len, char *out, u
 int tls_ask(unsigned ip, unsigned short port, const char *host, const void *request, unsigned request_len, char *out, unsigned max, unsigned reply_ticks, unsigned *hs) {
     int reused = kept_lport && kept_lport == tcp_stream_port() && kept_port == port && ticks() - kept_at < KEEP_TICKS;
     for (unsigned k = 0; reused && (host[k] || cur_host[k]); k++) if (host[k] != cur_host[k]) reused = 0;
+    if (reused && !tcp_alive(100)) {   /* 21.2.0 keep-alive: the server closed it or went quiet, so a new one straight away */
+        kputs("tls: kept connection gone, a new one\n");
+        kept_lport = 0; if (mode13) tls13_close(); mode13 = 0; tcp_close(); reused = 0;
+    }
     for (int tries = reused ? 2 : 1; tries; tries--, reused = 0) {
         if (reused) kputs("tls: kept connection reused\n");
         else {
@@ -359,15 +363,18 @@ long net_fetch_sha(const char *host, unsigned short port, const char *path, int 
     static char head[1024];
     unsigned hn = 0; int in_body = 0; long body = 0, want = -1;
     br_sha256_context h; br_sha256_init(&h);
+    /* 22.0.0: a download waits up to 60 s for its next bytes. Under heavy loss a sender's resend timer doubles each time
+       the resend is lost too (1, 2, 4, 8 s), so 10 s ended the 100 MB gate run at 13 MB; real stacks wait minutes. */
+    enum { DL_TICKS = 6000 };
     for (;;) {
         int r;
         if (tls) {
-            read_ticks = 1000;
+            read_ticks = DL_TICKS;
             r = io_read(buf, sizeof buf);
             read_ticks = TLS_READ_TICKS;
             if (r <= 0) { int e = io_err(); if (e != BR_ERR_OK && e != BR_ERR_IO) { failed(); return -1; } break; }
         } else {
-            r = tcp_read(buf, sizeof buf, 1000);
+            r = tcp_read(buf, sizeof buf, DL_TICKS);
             if (r < 0) { tcp_close(); return -1; }
             if (r == 0) break;
         }

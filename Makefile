@@ -12,7 +12,7 @@ KERNEL_SRCS := kernel/gdt.c kernel/idt.c kernel/pic.c kernel/irq.c kernel/pmm.c 
                kernel/gui_prims.c kernel/gui_paint.c kernel/dock_geom.c kernel/dock_draw.c kernel/app.c kernel/backtrace.c kernel/entropy.c kernel/auth_kdf.c kernel/picker.c kernel/weather.c kernel/wallmap.c kernel/settings.c kernel/selftest.c kernel/taskdemo.c kernel/shellfs.c kernel/shellnet.c kernel/wxtest.c kernel/multiwin.c kernel/progtest.c kernel/guitest.c kernel/panic.c kernel/gui_shapes.c kernel/klog.c kernel/icons.c kernel/appsfolder.c kernel/bootscreen.c kernel/menu.c kernel/clockicon.c kernel/hint.c kernel/stocks.c kernel/auth.c kernel/settings_ui.c kernel/phone_home.c kernel/shell.c kernel/bench.c kernel/wallpaint.c kernel/uitext.c kernel/menubar.c kernel/appview.c kernel/desktop.c kernel/kmain.c kernel/kernel.c
 KERNEL_ASM  := kernel/isr.S kernel/irq_stubs.S kernel/ring3_asm.S kernel/smp_tramp.S
 DRIVER_SRCS := drivers/ata.c drivers/blockdev.c drivers/ramdisk.c drivers/trash.c drivers/fat.c drivers/vfs.c drivers/ramfs.c drivers/pci.c drivers/vbe.c drivers/mouse.c drivers/vmmouse.c \
-               drivers/window.c drivers/rtl8139.c drivers/ne2k.c drivers/net.c drivers/http.c drivers/html.c \
+               drivers/window.c drivers/rtl8139.c drivers/ne2k.c drivers/e1000.c drivers/net.c drivers/http.c drivers/html.c \
                drivers/json.c drivers/font.c \
                drivers/serial.c drivers/sb16.c drivers/speak.c drivers/inflate.c drivers/png.c drivers/jpeg.c drivers/ttf.c
 LIB_SRCS    := lib/libc.c third_party/bearssl/src/sha2small.c third_party/bearssl/src/hmac.c \

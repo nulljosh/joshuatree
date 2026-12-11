@@ -19,7 +19,7 @@ subprocess.run(["./tools/mkdisk.sh", disk], check=True, stdout=subprocess.DEVNUL
 
 def boot():
     open(log, "w").close()
-    q = subprocess.Popen(["qemu-system-i386", "-kernel", "kernel.elf", "-append", "open=keyrate", "-display", "none", "-vga", "std",
+    q = subprocess.Popen(["qemu-system-i386", "-nic", "none", "-kernel", "kernel.elf", "-append", "open=keyrate", "-display", "none", "-vga", "std",
                           "-drive", f"file={disk},format=raw,if=ide,index=0", "-serial", f"file:{log}"],
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     out = ""

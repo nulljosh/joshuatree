@@ -34,7 +34,7 @@ DISK = "/tmp/jt-ring3stress-disk.img"
 try: os.remove(LOG)
 except FileNotFoundError: pass
 subprocess.run(["bash", "tools/mkdisk.sh", DISK], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # a real FAT disk: the cwd hazard needs directories, ramfs has none
-q = subprocess.Popen(["qemu-system-i386", "-kernel", "kernel.elf", "-append", "open=remi stress=r3", "-hda", DISK,
+q = subprocess.Popen(["qemu-system-i386", "-nic", "none", "-kernel", "kernel.elf", "-append", "open=remi stress=r3", "-hda", DISK,
                       "-display", "none", "-vga", "std", "-serial", "file:" + LOG],
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 fails = []

@@ -314,7 +314,7 @@ def boot_and_run(disk_path, commands, workdir, boot_name, per_cmd_sleep=2, hang_
     read wedged the kernel rather than just running long."""
     serial_path = os.path.join(workdir, f"serial-{boot_name}.log")
     proc = subprocess.Popen(
-        ["qemu-system-i386", "-kernel", KERNEL, "-display", "none", "-monitor", "stdio",
+        ["qemu-system-i386", "-nic", "none", "-kernel", KERNEL, "-display", "none", "-monitor", "stdio",
          "-serial", f"file:{serial_path}",
          "-drive", f"file={disk_path},format=raw,if=ide,index=0"],
         cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, text=True,

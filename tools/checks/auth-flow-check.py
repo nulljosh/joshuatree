@@ -135,7 +135,7 @@ class Machine:
     def __init__(self, disk):
         Machine.boots = getattr(Machine, 'boots', 0) + 1
         self.serial_path = WORKDIR / f'serial-{Machine.boots}.log'
-        arguments = ['qemu-system-i386', '-kernel', str(ROOT / 'kernel.elf'), '-display', 'none', '-vga', 'std',
+        arguments = ['qemu-system-i386', '-nic', 'none', '-kernel', str(ROOT / 'kernel.elf'), '-display', 'none', '-vga', 'std',
                      '-serial', f'file:{self.serial_path}',
                      '-drive', f'file={disk},format=raw,if=ide',
                      '-qmp', f'tcp:127.0.0.1:{QMP_PORT},server,nowait']

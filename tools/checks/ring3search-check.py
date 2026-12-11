@@ -74,7 +74,7 @@ def run_boot(label, extra_args, body):
         try: os.remove(f)
         except FileNotFoundError: pass
     port = free_port()
-    q = subprocess.Popen(["qemu-system-i386", "-kernel", "kernel.elf", "-append", "open=sear",
+    q = subprocess.Popen(["qemu-system-i386", "-nic", "none", "-kernel", "kernel.elf", "-append", "open=sear",
                           "-display", "none", "-vga", "std", "-name", f"jt-ring3search-{label}",
                           "-qmp", f"tcp:127.0.0.1:{port},server,nowait", "-serial", "file:" + LOG] + extra_args,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

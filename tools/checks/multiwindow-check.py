@@ -117,7 +117,7 @@ def disk_read(fname):
     return r.stdout if r.returncode == 0 else None
 
 mail_before = disk_read("MAIL.TXT") if HAVE_DISK else None
-qemu_args = ["qemu-system-i386", "-kernel", "kernel.elf", "-display", "none", "-vga", "std",
+qemu_args = ["qemu-system-i386", "-nic", "none", "-kernel", "kernel.elf", "-display", "none", "-vga", "std",
              "-qmp", f"tcp:127.0.0.1:{PORT},server,nowait", "-serial", "file:" + LOG]
 if HAVE_DISK:
     qemu_args += ["-drive", f"file={DISK},format=raw,if=ide,index=0"]

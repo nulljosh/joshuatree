@@ -12,6 +12,8 @@ Underneath TLS is **TCP**, the rules that turn a stream of separate packets into
 
 BearSSL stops at TLS 1.2, so for 21.1 the Pi got its own TLS 1.3, the version most of the web now prefers, built from BearSSL's parts: the same ciphers and the same certificate checks, put together the newer way. It costs one round trip less, and the server hands over a ticket the next visit can show to skip the slow certificate work. A server that only knows 1.2 still gets the old path.
 
+A connection kept open for the next question can die quietly, when a server or a router in between forgets it. Since 21.2 the Pi checks first: if the other side has said nothing for five seconds, it sends an empty packet that any live computer answers, and opens a fresh connection when no answer comes. PCs got a second wired card too, Intel's e1000, the one almost every PC and virtual machine offers.
+
 > **Try it yourself** Type `shasum https://example.com/` in Terminal. It downloads the page without keeping it and prints its size, how long it took and its SHA-256 fingerprint.
 
 ## Mail and calendars

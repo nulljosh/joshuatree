@@ -72,7 +72,7 @@ LOG1="$WORKDIR/log1"
     echo 'xp /4000xb 0x000b8000'
     sleep 1
     echo quit
-) | qemu-system-i386 -kernel "$KERNEL" -display none -monitor stdio -serial "file:$WORKDIR/serial1" \
+) | qemu-system-i386 -nic none -kernel "$KERNEL" -display none -monitor stdio -serial "file:$WORKDIR/serial1" \
     -drive "file=$DISK,format=raw,if=ide,index=0" > "$LOG1" 2>&1
 
 if ! vga_text "$LOG1" | grep -q "created"; then
@@ -175,7 +175,7 @@ LOG2="$WORKDIR/log2"
     echo 'xp /4000xb 0x000b8000'
     sleep 1
     echo quit
-) | qemu-system-i386 -kernel "$KERNEL" -display none -monitor stdio -serial "file:$WORKDIR/serial2" \
+) | qemu-system-i386 -nic none -kernel "$KERNEL" -display none -monitor stdio -serial "file:$WORKDIR/serial2" \
     -drive "file=$DISK,format=raw,if=ide,index=0" > "$LOG2" 2>&1
 
 TEXT="$(vga_text "$LOG2")"

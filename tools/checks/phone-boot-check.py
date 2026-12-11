@@ -34,7 +34,7 @@ def boot(append, log_path, dump_path):
     for f in (log_path, dump_path):
         try: os.remove(f)
         except FileNotFoundError: pass
-    args = ["qemu-system-i386", "-kernel", "kernel.elf", "-display", "none", "-vga", "std",
+    args = ["qemu-system-i386", "-nic", "none", "-kernel", "kernel.elf", "-display", "none", "-vga", "std",
             "-qmp", f"tcp:127.0.0.1:{PORT},server,nowait", "-serial", "file:" + log_path,
             "-append", append]
     q = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -184,7 +184,7 @@ try:
     for f in (LABEL_LOG, LABEL_DUMP):
         try: os.remove(f)
         except FileNotFoundError: pass
-    args = ["qemu-system-i386", "-kernel", "kernel.elf", "-display", "none", "-vga", "std", "-no-reboot",
+    args = ["qemu-system-i386", "-nic", "none", "-kernel", "kernel.elf", "-display", "none", "-vga", "std", "-no-reboot",
             "-qmp", f"tcp:127.0.0.1:{LABEL_PORT},server,nowait", "-serial", "file:" + LABEL_LOG,
             "-net", "nic,model=rtl8139", "-net", "user",
             "-append", f"phone samantha facehost=10.0.2.2:{_port} llmhost=10.0.2.2 llmport={_port}"]
@@ -275,7 +275,7 @@ try:
         try: os.remove(f)
         except FileNotFoundError: pass
 
-    args3 = ["qemu-system-i386", "-kernel", "kernel.elf", "-display", "none", "-vga", "std", "-no-reboot",
+    args3 = ["qemu-system-i386", "-nic", "none", "-kernel", "kernel.elf", "-display", "none", "-vga", "std", "-no-reboot",
              "-qmp", f"tcp:127.0.0.1:{FIT_PORT},server,nowait", "-serial", "file:" + FIT_LOG,
              "-append", "phone"]
     q3 = subprocess.Popen(args3, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -493,7 +493,7 @@ try:
     PW4, PH4, SC4 = 860, 1520, 2
     LOGICAL_W4, LOGICAL_H4 = 430, 760
 
-    args4 = ["qemu-system-i386", "-kernel", "kernel.elf", "-display", "none", "-vga", "std", "-no-reboot",
+    args4 = ["qemu-system-i386", "-nic", "none", "-kernel", "kernel.elf", "-display", "none", "-vga", "std", "-no-reboot",
              "-qmp", f"tcp:127.0.0.1:{TAP_PORT},server,nowait", "-serial", "file:" + TAP_LOG,
              "-net", "nic,model=rtl8139", "-net", "user",
              "-append", f"phone samantha facehost=10.0.2.2:{_port4} llmhost=10.0.2.2 llmport={_port4}"]

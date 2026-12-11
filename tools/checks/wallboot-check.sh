@@ -32,7 +32,7 @@ WORKDIR=$(mktemp -d /tmp/jt-wallboot-XXXX)
 trap 'rm -rf "$WORKDIR"' EXIT
 LOG="$WORKDIR/serial.log"
 
-qemu-system-i386 -name jt-wallboot-check -kernel kernel.elf -display none -vga std \
+qemu-system-i386 -nic none -name jt-wallboot-check -kernel kernel.elf -display none -vga std \
     -rtc base=localtime -net nic,model=rtl8139 -net user \
     -serial file:"$LOG" -monitor none &
 QPID=$!

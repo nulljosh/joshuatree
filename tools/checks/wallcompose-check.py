@@ -179,7 +179,7 @@ def main():
     tmp = tempfile.mkdtemp(prefix="jt-wallcompose-")
     log = os.path.join(tmp, "serial.log")
     sock = os.path.join(tmp, "qmp.sock")
-    args = ["qemu-system-i386", "-kernel", "kernel.elf", "-display", "none", "-vga", "std",
+    args = ["qemu-system-i386", "-nic", "none", "-kernel", "kernel.elf", "-display", "none", "-vga", "std",
             "-rtc", "base=localtime",
             "-net", "nic,model=rtl8139", "-net", "user",
             "-qmp", "unix:%s,server,nowait" % sock, "-serial", "file:" + log,

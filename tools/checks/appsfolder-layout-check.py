@@ -94,7 +94,7 @@ for f in (LOG, DUMP1, DUMP2):
 
 subprocess.run(["make", "-s", "kernel.elf"], check=True)
 
-q = subprocess.Popen(["qemu-system-i386", "-rtc", "base=2026-09-23T19:30:00", "-kernel", "kernel.elf", "-display", "none", "-vga", "std",
+q = subprocess.Popen(["qemu-system-i386", "-nic", "none", "-rtc", "base=2026-09-23T19:30:00", "-kernel", "kernel.elf", "-display", "none", "-vga", "std",
                       "-qmp", f"tcp:127.0.0.1:{PORT},server,nowait", "-serial", "file:" + LOG, "-name", "jt-appslayout"],
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 try:

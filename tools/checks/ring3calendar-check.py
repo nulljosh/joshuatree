@@ -96,7 +96,7 @@ srv.daemon_threads = True
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 llm_port = srv.server_address[1]
 
-q = subprocess.Popen(["qemu-system-i386", "-kernel", "kernel.elf",
+q = subprocess.Popen(["qemu-system-i386", "-nic", "none", "-kernel", "kernel.elf",
                       "-append", f"open=cale llmhost=10.0.2.2 llmport={llm_port}",
                       "-display", "none", "-vga", "std",
                       "-rtc", "base=2026-08-15T12:00:00",

@@ -24,7 +24,7 @@ for f in (LOG, DUMP):
     except FileNotFoundError: pass
 
 q = subprocess.Popen(
-    ["qemu-system-i386", "-cdrom", "joshuatree.iso", "-display", "none", "-vga", "std",
+    ["qemu-system-i386", "-nic", "none", "-cdrom", "joshuatree.iso", "-display", "none", "-vga", "std",
      "-qmp", f"tcp:127.0.0.1:{PORT},server,nowait", "-serial", "file:" + LOG],
     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 try:

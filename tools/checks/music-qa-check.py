@@ -68,7 +68,7 @@ class Boot:
         # now goes to a file and is shown if it exits before the socket is up.
         sock, errlog = os.path.join(TMP, label + ".qmp"), os.path.join(TMP, label + ".stderr")
         with open(errlog, "w") as err:
-            self.q = subprocess.Popen(["qemu-system-i386", "-kernel", "kernel.elf", "-append", "open=musi", "-nic", "none",
+            self.q = subprocess.Popen(["qemu-system-i386", "-nic", "none", "-kernel", "kernel.elf", "-append", "open=musi", "-nic", "none",
                                        "-display", "none", "-vga", "std", "-name", "jt-musicqa-" + label,
                                        "-drive", f"file={disk},format=raw,if=ide,index=0",
                                        "-audiodev", "wav,id=snd,path=" + os.path.join(TMP, label + ".wav"), "-device", "sb16,audiodev=snd",

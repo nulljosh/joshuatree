@@ -46,7 +46,7 @@ send() {
     send "wraptest"
     i=0; while [ $i -lt 60 ] && ! grep -qaE 'wraptest .Curbfind. spacing' "$LOG" 2>/dev/null; do sleep 1; i=$((i + 1)); done
     echo quit
-) | qemu-system-i386 -kernel kernel.elf -display none -monitor stdio -serial "file:$LOG" >/dev/null 2>&1
+) | qemu-system-i386 -nic none -kernel kernel.elf -display none -monitor stdio -serial "file:$LOG" >/dev/null 2>&1
 
 grep -a "texttest" "$LOG" || { echo "FAIL: no texttest output on serial"; exit 1; }
 grep -a "wraptest" "$LOG" || { echo "FAIL: no wraptest output on serial"; exit 1; }

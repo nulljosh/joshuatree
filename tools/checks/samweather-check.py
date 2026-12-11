@@ -51,7 +51,7 @@ srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Hd)
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 try: os.remove(LOG)
 except FileNotFoundError: pass
-q = subprocess.Popen(["qemu-system-i386", "-kernel", "kernel.elf", "-display", "none", "-vga", "std",
+q = subprocess.Popen(["qemu-system-i386", "-nic", "none", "-kernel", "kernel.elf", "-display", "none", "-vga", "std",
                       "-nic", "user,model=rtl8139",
                       "-qmp", f"tcp:127.0.0.1:{PORT},server,nowait", "-serial", "file:" + LOG,
                       "-append", f"samantha llmhost=10.0.2.2 llmport={srv.server_address[1]} wxhost=10.0.2.2:{srv.server_address[1]}"],

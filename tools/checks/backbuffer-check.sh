@@ -48,7 +48,7 @@ trap cleanup EXIT
 PORT=$(free_port)
 LOG=/tmp/jt-backbuffer-check.log
 rm -f "$LOG"
-qemu-system-i386 -kernel kernel.elf -display none -vga std \
+qemu-system-i386 -nic none -kernel kernel.elf -display none -vga std \
     -qmp "tcp:127.0.0.1:$PORT,server,nowait" -serial "file:$LOG" -name jt-backbuffer &
 
 set +e

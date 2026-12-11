@@ -7,7 +7,7 @@ make -s kernel.elf
 WORKDIR=$(mktemp -d /tmp/jt-fpu-XXXX); trap 'rm -rf "$WORKDIR"' EXIT
 send() { local s="$1" i; for (( i=0; i<${#s}; i++ )); do echo "sendkey ${s:$i:1}"; done; echo "sendkey ret"; }
 ( sleep 3; echo 'sendkey ctrl-alt-backspace'; sleep 1; send "fputest"; sleep 4; echo 'xp /4000xb 0x000b8000'; sleep 1; echo quit ) \
-  | qemu-system-i386 -kernel kernel.elf -display none -monitor stdio > "$WORKDIR/log" 2>&1
+  | qemu-system-i386 -nic none -kernel kernel.elf -display none -monitor stdio > "$WORKDIR/log" 2>&1
 python3 - "$WORKDIR/log" <<'PYEOF'
 import re, sys
 b = []
