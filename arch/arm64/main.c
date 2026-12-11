@@ -1310,20 +1310,14 @@ static void aslr_pick(unsigned long pages) {
     ap->stack_slide = ((v >> 32) & 4095) * 16;
 }
 int inflate_checked(const unsigned char *src, unsigned int src_len, unsigned char *dst, unsigned int dst_len, unsigned int sum);   /* drivers/inflate.c */
-static unsigned rd32le(const char *p) { const unsigned char *u = (const unsigned char *)p; return u[0] | u[1] << 8 | u[2] << 16 | (unsigned)u[3] << 24; }
 unsigned long user_load(const struct user_app *a) {
     const unsigned long PAGE = 0x3UL | (1UL << 2) | (3UL << 8) | (1UL << 10);
     const unsigned long AP_EL0_RW = 1UL << 6, AP_RO = 3UL << 6, PXN = 1UL << 53, UXN = 1UL << 54;
     unsigned long len = (unsigned long)(a->end - a->start);
     const char *img = a->start;
-    /* 26.3.0: a built-in app is packed (tools/gen/appz.py: "JTZ1", raw length, Adler-32, raw deflate). It is inflated
-       straight into its own pages below, then checked there like any image, before a relocation is applied. */
-    int packed = len >= 12 && img[0] == 'J' && img[1] == 'T' && img[2] == 'Z' && img[3] == '1';
+    int packed = uimg_packed(img, &len);   /* 26.3.0: a built-in is packed; inflated into its pages and checked there, below */
     unsigned code_end = 0, rela_s = 0, rela_e = 0;
-    if (packed) {
-        len = rd32le(img + 4);
-        if (len < 16 || len > UAPP_MAX) { uart_puts("M3c load FAIL "); uart_puts(a->name); uart_puts(": not a user image\n"); return 0; }
-    } else if (!uimg_ok(img, len, UAPP_MAX, APP_ZERO_PAGES, &code_end, &rela_s, &rela_e)) {   /* the trailer and every relocation, before a page is touched */
+    if (packed ? len > UAPP_MAX : !uimg_ok(img, len, UAPP_MAX, APP_ZERO_PAGES, &code_end, &rela_s, &rela_e)) {   /* the trailer and every relocation, before a page is touched */
         uart_puts("M3c load FAIL "); uart_puts(a->name); uart_puts(": not a user image\n"); return 0;
     }
     unsigned long pages = (len + 4095) / 4096 + APP_ZERO_PAGES;
@@ -1335,15 +1329,9 @@ unsigned long user_load(const struct user_app *a) {
     __asm__ volatile ("dsb ishst\n tlbi vmalle1is\n dsb ish\n isb" ::: "memory");
     for (unsigned long i = 0; i < pages * 512; i++) ((unsigned long *)base)[i] = 0;   /* a stale program's bytes never reach this one */
     for (unsigned long i = 0; i < APP_STACK_PAGES * 512; i++) ((unsigned long *)(UB + UP_ASTACK))[i] = 0;
-    if (packed) {
-        unsigned long zl = (unsigned long)(a->end - a->start) - 12;
-        if (inflate_checked((const unsigned char *)img + 12, (unsigned)zl, (unsigned char *)base, (unsigned)len, rd32le(img + 8)) != 0
-            || !uimg_ok(base, len, UAPP_MAX, APP_ZERO_PAGES, &code_end, &rela_s, &rela_e)) {
-            app_unmap();
-            uart_puts("M3c load FAIL "); uart_puts(a->name); uart_puts(": its packed image is damaged\n"); return 0;
-        }
-        img = base;
-    } else for (unsigned long i = 0; i < len; i++) base[i] = img[i];
+    if (packed && (inflate_checked((const unsigned char *)img + 12, (unsigned)(a->end - a->start - 12), (unsigned char *)base, (unsigned)len, uimg_rd32(img + 8))
+                   || !uimg_ok(base, len, UAPP_MAX, APP_ZERO_PAGES, &code_end, &rela_s, &rela_e))) { app_unmap(); uart_puts("M3c load FAIL "); uart_puts(a->name); uart_puts(": its packed image is damaged\n"); return 0; }
+    if (packed) img = base; else for (unsigned long i = 0; i < len; i++) base[i] = img[i];
     for (unsigned long r = rela_s; r < rela_e; r += 24) *(unsigned long *)(base + rd64(base + r)) = (unsigned long)base + rd64(base + r + 16);   /* uimg_ok checked each one */
 #ifdef HANG_TEST   /* arm64-watchdog-check.py's build: the app in slot 0 spins on its first instruction, `b .`, no syscall ever */
     if (hang_arm) *(unsigned *)base = 0x14000000;

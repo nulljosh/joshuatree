@@ -23,4 +23,12 @@ static inline int uimg_ok(const char *img, unsigned long len, unsigned long max,
     *code_end = ce; *rela_s = rs; *rela_e = re;
     return 1;
 }
+/* 26.3.0: tools/gen/appz.py's packed image, { "JTZ1", raw length, Adler-32 of the raw bytes, raw deflate }: 1 with *len set
+   to the raw length (at least 32, the least uimg_ok takes) when img's *len bytes start with that header; 0 and *len unchanged
+   otherwise. The packed bytes are not trusted either: inflate_checked holds them to the length and sum, then uimg_ok. */
+static inline int uimg_packed(const char *img, unsigned long *len) {
+    if (*len < 12 || img[0] != 'J' || img[1] != 'T' || img[2] != 'Z' || img[3] != '1' || uimg_rd32(img + 4) < 32) return 0;
+    *len = uimg_rd32(img + 4);
+    return 1;
+}
 #endif
