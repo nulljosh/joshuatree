@@ -16,7 +16,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 MAKE = open(os.path.join(ROOT, "arch", "arm64", "Makefile")).read()
 NOT_YET = {   # app: why it is still 1x. Only ever remove from this. Empty since 19.0.0: every windowed app is hires.
 }
-NO_WINDOW = {"hello"}   # prints to the Terminal, opens no window
+NO_WINDOW = {"hello", "lua"}   # print to the Terminal, open no window (lua: 22.1.0)
 
 
 def apps():

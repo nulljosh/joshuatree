@@ -11,6 +11,7 @@ Every word this book explains, and where to find it.
 - **bootloader**: A small program whose only job is to load the kernel and start it.
 - **cache**: A small, very fast memory that keeps recently used data close to the processor.
 - **CalDAV**: The rules calendars use to stay in step with each other over the internet.
+- **C library**: The ready-made functions a C program expects to find, such as printing text, opening files and getting memory.
 - **certificate**: A website's proof of who it is, with dates it is valid between.
 - **check**: A small program that tests one thing, every time the project changes.
 - **checksum**: A quick sum over some data that shows whether any of it was damaged.

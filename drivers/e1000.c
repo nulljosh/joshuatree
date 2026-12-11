@@ -37,7 +37,7 @@ typedef unsigned long long u64;
 #define RAL0  0x5400
 #define RAH0  0x5404
 
-#define NRX 8
+#define NRX 16  /* 22.1.0: 16 (8 before), room for a burst from QEMU's user network */
 #define NTX 8   /* the ring must be a multiple of 128 bytes: 8 descriptors */
 #define BUF 2048
 
@@ -57,6 +57,10 @@ static u32 rd(u32 reg) { return io[reg / 4]; }
 static const u16 ids[] = { 0x100E, 0x100F, 0x1004, 0x100C, 0x1015, 0x1026, 0x1076, 0x107C };   /* 82540EM (QEMU), 82545EM, 82543GC, 82544GC, 82540EM LOM, 82545GM, 82541GI, 82541PI */
 
 int e1000_init(void) {
+    /* 22.1.0: once. net_init runs before every fetch, and a second reset here wrote RCTL again, after which QEMU's e1000
+       takes no frame for 1000 ms (its flush_queue_timer): every GET waited a second, and a reset mid-burst lost frames
+       (one GET in 72 came back -EIO in CI). The card keeps its rings; later calls only report it is there. */
+    if (io) return 1;
     struct pci_device dev; int found = 0;
     for (unsigned i = 0; i < sizeof ids / sizeof ids[0] && !found; i++) found = pci_find_device_vid(0x8086, ids[i], &dev);
     if (!found) return 0;

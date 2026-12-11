@@ -937,21 +937,23 @@ static int sys_http_get(u32 path, u32 buf, u32 len) {
     http_busy = 1;
     __asm__ volatile ("sti");
     int n = -1, st = 0;
-    if (!http_wait_idle(HTTP_WAIT_TICKS)) { n = -EBUSY; } /* the desktop holds the connection: busy, not a network failure */
+    int held = http_claim(HTTP_WAIT_TICKS);   /* 22.1.0: the connection is ours until http_unclaim below */
+    if (!held) { n = -EBUSY; } /* the desktop holds the connection: busy, not a network failure */
     else if (!net_init(0x0A00020F)) { n = -ENODEV; }
     else if (big) {
-        n = http_get_timeout(HTTP_HOST, kpath, HTTP_PORT, (char *)buf, len, HTTP_BIG_TICKS);
+        n = http_get_timeout_held(HTTP_HOST, kpath, HTTP_PORT, (char *)buf, len, HTTP_BIG_TICKS);
         http_post_set_bearer(0); /* belt and braces: a failed resolve must not leave it armed */
         st = http_last_status();
         if (n < 0) n = -EIO;
         else if (st != 200) n = st >= 100 && st <= 599 ? -st : -EIO;
     }
     else {
-        n = http_get_timeout(HTTP_HOST, kpath, HTTP_PORT, http_bounce, sizeof(http_bounce), HTTP_REPLY_TICKS);
+        n = http_get_timeout_held(HTTP_HOST, kpath, HTTP_PORT, http_bounce, sizeof(http_bounce), HTTP_REPLY_TICKS);
         st = http_last_status();
         if (n < 0) n = -EIO;
         else if (st != 200) n = st >= 100 && st <= 599 ? -st : -EIO;
     }
+    if (held) http_unclaim();
     __asm__ volatile ("cli");
     http_busy = 0;
     if (http_stat_on) http_stat_line(n);
@@ -1009,7 +1011,8 @@ static int sys_http_post(u32 argp, u32 flags, u32 unused2) {
     http_busy = 1;
     __asm__ volatile ("sti");
     int n, st = 0;
-    if (!http_wait_idle(HTTP_WAIT_TICKS)) { n = -EBUSY; }
+    int held = http_claim(HTTP_WAIT_TICKS);   /* 22.1.0: held for the whole POST */
+    if (!held) { n = -EBUSY; }
     else if (!net_init(0x0A00020F)) { n = -ENODEV; }
     else {
         const char *host = (flags & JT_POST_WORKER) ? HTTP_HOST : llm_host_get();
@@ -1017,13 +1020,14 @@ static int sys_http_post(u32 argp, u32 flags, u32 unused2) {
         /* 1.9.27: the Mail token never crosses into ring 3. The kernel adds the bearer itself, only
            for the Worker's mail route, from the Settings-owned token. */
         if ((flags & JT_POST_WORKER) && path_is_mail_send(kpath)) http_post_set_bearer(mail_token_get());
-        if (big) n = http_post_timeout(host, kpath, port, a.body, a.body_len, a.out, a.out_len, ticks);
-        else n = http_post_timeout(host, kpath, port, http_post_body, a.body_len, http_post_reply, sizeof(http_post_reply), ticks);
+        if (big) n = http_post_timeout_held(host, kpath, port, a.body, a.body_len, a.out, a.out_len, ticks);
+        else n = http_post_timeout_held(host, kpath, port, http_post_body, a.body_len, http_post_reply, sizeof(http_post_reply), ticks);
         http_post_set_bearer(0); /* 2.14.0: a failed resolve or a busy stack returns before the request is built; never leave a token armed for the next POST */
         st = http_last_status();
         if (n < 0) n = -EIO;
         else if (st != 200) n = st >= 100 && st <= 599 ? -st : -EIO;
     }
+    if (held) http_unclaim();
     __asm__ volatile ("cli");
     http_busy = 0;
     if (n < 0) return n;
