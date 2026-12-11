@@ -5,6 +5,7 @@ Every word this book explains, and where to find it.
 - **Activity**: The app that shows what is running, how much of the processor and memory each app uses, and ends one you pick.
 - **action**: Something Samantha asks the Pi to do, such as open an app. The Pi only does the ones it knows.
 - **app key**: The secret key that signs the apps in the store.
+- **ASLR**: Putting a program's code, stack and heap at a new, random place each time it starts, so an attacker cannot guess where they are.
 - **assembly**: The language closest to what a processor really reads, one small instruction at a time.
 - **Auto**: The theme that is Light by day and Dark from 7 in the evening to 7 in the morning.
 - **booting**: Starting a computer and its operating system.

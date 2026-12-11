@@ -230,18 +230,18 @@ unsigned long l3[APP_SLOTS * ARENA_BLOCKS * 512] __attribute__((aligned(4096)));
 #define UP_CODE  0x0000UL   /* EL0 code, read-only and executable */
 #define UP_STACK 0x2000UL   /* EL0 stack, one page; sp starts at its top */
 #define UP_KERN  0x4000UL   /* a page in the same arena that only EL1 may touch */
-#define UP_APP    0x10000UL /* M3c: the app window, where user_load puts a program from the app table: code pages, data pages, zeroed pages */
 #define UP_ASTACK 0x80000UL /* ...and the app's stack: APP_STACK_PAGES pages (M3e: minimp3 keeps about 16 KB of scratch there), nothing mapped below them */
 #define APP_STACK_PAGES 256 /* 22.2.0: 1 MiB, down from UP_ASTACK + 1 MiB (16 pages, 64 KB, before): Lua's tests recurse ~200 C calls deep */
 #define APP_ZERO_PAGES  8   /* zeroed pages after the image (and the rest of its last page): the pool user/calendar.c keeps its events in, and user/notes.c its 28 KB arena (M3d) */
 #define UAPP_MAX UIMG_MAX   /* the largest image user_load takes, and what user_c.ld asserts (uimg.h) */
-_Static_assert(UP_APP + UAPP_MAX + APP_ZERO_PAGES * 4096 <= UP_ASTACK, "the biggest image and its zeroed pages end below the app stack");
+_Static_assert(UP_APP_LO + UAPP_MAX + APP_ZERO_PAGES * 4096 <= UP_ASTACK, "the biggest image and its zeroed pages end below the app stack");
 #define UP_WIN   0x1D00000UL /* M3c part 2: the app's window buffer, read-write and never executable. 3.9.0: the last 3 MiB of the arena, so a device-size
                                buffer fits (504x328 at 2x is 2.6 MB); it was a page above the stack, with room for 560x360 four times over */
 #define UWIN_MAX (0x2000000UL - UP_WIN)   /* the arena's end, 32 MiB, less where the buffer starts */
-#define UP_HEAP  0x200000UL /* M3e: the app's brk heap, from the second block up to where the window buffer starts (27 MiB since 6.76.3, 11 before;
+#define UP_HEAP (UP_HEAP_LO + ap->heap_slide)   /* 23.2.0: ASLR, see aslr_pick */
+#define UP_HEAP_LO 0x200000UL /* M3e: the app's brk heap, from the second block up to where the window buffer starts (27 MiB since 6.76.3, 11 before;
                                plankc compiling itself outgrew 11), EL0 read-write, never executable */
-_Static_assert(UP_ASTACK + APP_STACK_PAGES * 4096UL <= UP_HEAP, "the app stack ends below the heap");
+_Static_assert(UP_ASTACK + APP_STACK_PAGES * 4096UL <= UP_HEAP_LO, "the app stack ends below the heap");
 #define ARENA_SIZE ((unsigned long)ARENA_BLOCKS << 21)
 _Static_assert(UP_WIN + UWIN_MAX == ARENA_SIZE, "the window buffer ends where the arena does");
 unsigned long heap_next;
@@ -1252,11 +1252,38 @@ const struct user_app *user_find(const char *name, unsigned n) {
 }
 static void app_unmap(void) {   /* its pages, its stack, its window buffer and (M3e) its heap */
     app_len = app_code = app_img = app_wbytes = app_brk = 0; app_hi = 0;
-    for (unsigned long i = UP_APP >> 12; i < ARENA_BLOCKS * 512; i++) {
+    for (unsigned long i = UP_APP_LO >> 12; i < ARENA_BLOCKS * 512; i++) {   /* 23.2.0: from the lowest place an image can start, whatever slide it had */
         unsigned long *e = &l3[ap->l3off + i];
-        if (i >= (UP_HEAP >> 12) && i < (UP_WIN >> 12)) heap_drop(e); else *e = 0;   /* 8.12.0: the heap's frames and swap slots back */
+        if (i >= (UP_HEAP_LO >> 12) && i < (UP_WIN >> 12)) heap_drop(e); else *e = 0;   /* 8.12.0: the heap's frames and swap slots back */
     }
     __asm__ volatile ("dsb ishst\n tlbi vmalle1is\n dsb ish\n isb" ::: "memory");
+}
+/* 23.2.0: ASLR. An app the desktop starts (app_start sets aslr_arm) loads at a place picked fresh each time: its image
+   anywhere in the app window it fits, page aligned (the window is 448 KiB, so a 16 KB app has 100 places and the biggest
+   image 9); its heap base up to 63 pages above UP_HEAP_LO; its first sp up to 64 KB below the stack's top, 16 byte aligned
+   (4096 places). A few bits each, as 32-bit ASLR has: the arena is 32 MiB. An exploit that needs an address must first
+   leak one. The boot self-test and `debug` load unmoved, so their addresses stay the ones their checks name, as a
+   debugger turns ASLR off on other systems. The picks come from the 54 MHz counter at the moment of launch, which a
+   person's timing scatters over millions of ticks, stirred into a running state (splitmix64) so two launches in one
+   tick still differ. Not rng.c's RNG200: QEMU's raspi4b has none, and a read there is an external abort (the Notes
+   check caught it as a kernel crash). */
+static int aslr_arm;
+static unsigned long aslr_state = 0x9E3779B97F4A7C15UL;
+static unsigned long aslr_next(void) {
+    unsigned long c; __asm__ volatile ("mrs %0, cntpct_el0" : "=r"(c));
+    unsigned long z = (aslr_state += 0x9E3779B97F4A7C15UL ^ c);
+    z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9UL;
+    z = (z ^ (z >> 27)) * 0x94D049BB133111EBUL;
+    return z ^ (z >> 31);
+}
+static void aslr_pick(unsigned long pages) {
+    ap->app_slide = ap->heap_slide = ap->stack_slide = 0;
+    if (!aslr_arm) return;
+    unsigned long v = aslr_next();
+    unsigned long room = (UP_ASTACK - UP_APP_LO) / 4096 - pages;   /* pages the image could move up and still end below the stack */
+    ap->app_slide = (v % (room + 1)) * 4096;
+    ap->heap_slide = ((v >> 20) & 63) * 4096;
+    ap->stack_slide = ((v >> 32) & 4095) * 16;
 }
 unsigned long user_load(const struct user_app *a) {
     const unsigned long PAGE = 0x3UL | (1UL << 2) | (3UL << 8) | (1UL << 10);
@@ -1267,8 +1294,9 @@ unsigned long user_load(const struct user_app *a) {
         uart_puts("M3c load FAIL "); uart_puts(a->name); uart_puts(": not a user image\n"); return 0;
     }
     unsigned long pages = (len + 4095) / 4096 + APP_ZERO_PAGES;
-    char *base = (char *)(UB + UP_APP);
     app_unmap();
+    aslr_pick(pages);
+    char *base = (char *)(UB + UP_APP);
     for (unsigned long i = 0; i < pages; i++) l3[ap->l3off + (UP_APP >> 12) + i] = (UB + UP_APP + i * 4096) | PAGE | AP_EL0_RW | PXN | UXN;   /* writable while the kernel fills it in */
     for (unsigned long i = 0; i < APP_STACK_PAGES; i++) l3[ap->l3off + (UP_ASTACK >> 12) + i] = (UB + UP_ASTACK + i * 4096) | PAGE | AP_EL0_RW | PXN | UXN;
     __asm__ volatile ("dsb ishst\n tlbi vmalle1is\n dsb ish\n isb" ::: "memory");
@@ -1502,7 +1530,9 @@ int app_start(const struct user_app *a) {   /* 0 started (it runs on the next pa
 #ifdef HANG_TEST
     hang_arm = sl == 0;
 #endif
+    aslr_arm = !dbg_want;   /* 23.2.0: moved, unless `debug` asked for it */
     unsigned long entry = user_load(a);
+    aslr_arm = 0;
 #ifdef HANG_TEST
     hang_arm = 0;
 #endif
@@ -1518,7 +1548,7 @@ int app_start(const struct user_app *a) {   /* 0 started (it runs on the next pa
     for (int i = 0; i < 31; i++) app_frame.x[i] = 0;   /* argc 0, argv 0, like user_run */
     app_frame.esr = 0;                                 /* no flags to put back */
     for (int i = 0; i < 66; i++) app_fp[i] = 0;        /* M3e: its FP registers start at 0, FPCR 0 */
-    app_frame.elr = entry; app_sp = UB + UP_ASTACK + APP_STACK_PAGES * 4096UL;
+    app_frame.elr = entry; app_sp = UB + UP_ASTACK + APP_STACK_PAGES * 4096UL - ap->stack_slide;
     app_cur = a; ap->min = 0; ap->term = 0; ap->pin = ap->pout = 0; ap->parent = 0; app_kick = 1; app_qh = app_qt = 0; app_runs = 0; app_close_at = 0; user_pid++;
     if (dbg_want) {   /* 7.2.0: `debug NAME`, stepped from its first instruction */
         dbg_slot = (int)sl; dbg_left = dbg_want; dbg_n = 0;
