@@ -211,14 +211,17 @@ void ttf_free(ttf_font_t *font) {
     if (font) kfree(font);
 }
 
-int ttf_glyph(ttf_font_t *font, unsigned int codepoint, float px_size, ttf_glyph_t *out) {
+int ttf_glyph(ttf_font_t *font, unsigned int codepoint, float px_size, ttf_glyph_t *out) { return ttf_glyph_at(font, codepoint, px_size, 0, out); }
+/* 25.3.0: the glyph drawn shift_64 / 64 px right of the whole pixel, for text placed at fractions of a pixel (paint.c) */
+int ttf_glyph_at(ttf_font_t *font, unsigned int codepoint, float px_size, int shift_64, ttf_glyph_t *out) {
     if (!font || !out) return -1;
+    float sx = (float)shift_64 / 64.0f;
     float scale = stbtt_ScaleForMappingEmToPixels(&font->info, px_size);
     int advance_i, lsb_i;
     stbtt_GetCodepointHMetrics(&font->info, (int)codepoint, &advance_i, &lsb_i);
 
     int x0, y0, x1, y1;
-    stbtt_GetCodepointBitmapBox(&font->info, (int)codepoint, scale, scale, &x0, &y0, &x1, &y1);
+    stbtt_GetCodepointBitmapBoxSubpixel(&font->info, (int)codepoint, scale, scale, sx, 0, &x0, &y0, &x1, &y1);
     int w = x1 - x0, h = y1 - y0;
     if (w < 0) w = 0;
     if (h < 0) h = 0;
@@ -227,7 +230,7 @@ int ttf_glyph(ttf_font_t *font, unsigned int codepoint, float px_size, ttf_glyph
     if (w > 0 && h > 0) {
         bmp = (unsigned char *)kmalloc((unsigned int)(w * h));
         if (!bmp) return -1;
-        stbtt_MakeCodepointBitmap(&font->info, bmp, w, h, w, scale, scale, (int)codepoint);
+        stbtt_MakeCodepointBitmapSubpixel(&font->info, bmp, w, h, w, scale, scale, sx, 0, (int)codepoint);
     }
 
     out->coverage = bmp;
@@ -251,6 +254,21 @@ int ttf_advance(ttf_font_t *font, unsigned int codepoint, float px_size) {
     int advance_i, lsb_i;
     stbtt_GetCodepointHMetrics(&font->info, (int)codepoint, &advance_i, &lsb_i);
     return ttf_ifloor(advance_i * scale + 0.5f);
+}
+
+/* 25.2.0, the layout engine (layout.c): metrics in font units, so text is measured in 1/64 px with no rounding per glyph,
+   the way a browser positions it. */
+int ttf_units_per_em(ttf_font_t *font) { return font ? ttUSHORT(font->info.data + font->info.head + 18) : 0; }
+int ttf_advance_units(ttf_font_t *font, unsigned int codepoint) {
+    if (!font) return 0;
+    int advance_i, lsb_i;
+    stbtt_GetCodepointHMetrics(&font->info, (int)codepoint, &advance_i, &lsb_i);
+    return advance_i;
+}
+int ttf_kern_units(ttf_font_t *font, unsigned int cp1, unsigned int cp2) { return font ? stbtt_GetCodepointKernAdvance(&font->info, (int)cp1, (int)cp2) : 0; }
+void ttf_vmetrics_units(ttf_font_t *font, int *ascent, int *descent, int *gap) {
+    *ascent = *descent = *gap = 0;
+    if (font) stbtt_GetFontVMetrics(&font->info, ascent, descent, gap);
 }
 
 int ttf_kerning(ttf_font_t *font, unsigned int cp1, unsigned int cp2, float px_size) {

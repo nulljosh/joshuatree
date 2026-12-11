@@ -139,6 +139,8 @@ once|3|Burrow icon view wraps a long file name onto a second line instead of cut
 once|2|Mail, Notes and Weather read past byte 255 of their data file (SYS_READ moves 255 bytes a call)|python3 ./tools/checks/read-long-files-check.py
 once|2|Clock opens and its countdown timer updates live|python3 ./tools/checks/clock-check.py
 once |4|TTF rasterizer, host harness|./tools/checks/ttf-host-check.sh
+once|7|Browser engine: HTML tree, CSS cascade, fuzzed under ASan/UBSan|./tools/checks/dom-css-host-check.sh
+once|8|Browser engine: ten saved pages lay out and paint where Chrome puts them|python3 ./tools/checks/browser-ref-check.py
 once |3|libjt string/stdlib, host harness|./tools/checks/libjt-host-check.sh
 once |3|God-file guard (no hand-written .c/.h over its line ceiling)|./tools/checks/godfile-check.sh
 once|0|PNG decoder, in-kernel|./tools/checks/png-check.sh

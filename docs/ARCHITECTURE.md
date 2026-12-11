@@ -416,7 +416,14 @@ The browser landing page routes kernel HTTP requests to a Cloudflare Worker (`wo
 | `drivers/png.c` + `drivers/jpeg.c` | Small image decoders, 8-bit RGB and RGBA PNG and baseline JPEG (and progressive since 6.46.0: `prog_block` decodes each scan's DC, AC and refinement. |
 | `drivers/inflate.c` + `drivers/inflate.h` | The kernel's one DEFLATE inflate (plus Adler-32). |
 | `tools/inflate-host/main.c` | Host harness for `drivers/inflate.c`. |
-| `drivers/ttf.c` | A runtime TrueType rasterizer, so text scales to any size. |
+| `drivers/ttf.c` | A runtime TrueType rasterizer, so text scales to any size. Since 25.3.0 `ttf_glyph_at` draws a glyph a fraction of a pixel to the right, and `ttf_advance_units` and friends give metrics in font units, so the browser measures text without rounding per glyph. |
+| `drivers/dom.c`, `drivers/dom.h` | 25.1.0, the browser's first part: HTML to a tree, the way browsers build it. Implicit ends (`p`, `li`, `td` and the rest), void elements, raw text for `script` and `style`, entities to UTF-8, and each `<style>` and `<link rel=stylesheet>` recorded for the cascade. Nodes and strings share one two-ended arena, so a page never allocates. Fuzzed in `tools/checks/dom-css-host-check.sh`. |
+| `drivers/css.c`, `drivers/css.h` | 25.1.0: the cascade. A UA sheet like Chrome's, selectors (type, class, id, attribute, child, descendant, sibling, the common pseudo-classes), specificity and order, `@media` on width, inheritance and computed values. Lengths are integers in 1/64 px, so the kernel build needs no floating point. |
+| `drivers/layout.c`, `drivers/layout.h` | 25.2.0: block and inline layout into a flat list of items in paint order: boxes, backgrounds, borders, words, images, list markers and form controls. Margin collapse, floats, inline-block, tables (auto columns, colspan, collapsed borders, vertical-align) and Blink's line-height and space rules, matched box for box against Chrome. |
+| `drivers/paint.c`, `drivers/paint.h` | 25.3.0: the item list to pixels. Edges snap the way a browser snaps them, alpha blends, text goes through the caller's glyphs, and controls are drawn like Chrome's light theme. |
+| `tools/web/jtlayout.c` | Host tool: lays out a saved page with the Pi's own fonts and prints its boxes and line rects as JSON; `--ppm` also paints it. |
+| `tools/web/record-refs.py`, `tools/web/pages/`, `tools/web/ref/` | The ten saved pages and Chrome's answer for each: boxes, line rects, a screenshot and a grey 4 x 4 copy of it, recorded with the Pi's exact font bytes. Run on a Mac with Chrome when a page changes. |
+| `tools/checks/browser-ref-check.py`, `tools/checks/dom-css-host-check.sh` | The browser's gates: every page at 95% of Chrome's boxes and lines and 97% of its screenshot blocks, and the tree and cascade under ASan, UBSan and a fuzzer. |
 | `drivers/dejavu_font.h` and siblings | The six DejaVu faces, Sans, Serif and Mono in regular and bold, as ASCII plus Latin-1 subsets: `dejavu_bold_font.h`, `dejavu_serif_font.h`. |
 | `drivers/lib_inter_font.h` and siblings | The font library: eight open faces (Inter, EB Garamond, Comic Neue, Caveat Brush, Dancing Script, JetBrains Mono, Source Serif, Source Sans) as ASCII. |
 | `drivers/mouse.c` | The PS/2 mouse, including the wheel. |
@@ -1761,7 +1768,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 - `JT_KEEP_TMP=1` keeps it for debugging.
 - `tools/checks/tmp-paths-check.py` fails any new fixed `/tmp/jt-*` path.
 
-### The suite (436 checks)
+### The suite (438 checks)
 
 | What it proves | File | Mode |
 |---|---|---|
@@ -1836,6 +1843,8 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 | Mail, Notes and Weather read past byte 255 of their data file (SYS_READ moves 255 bytes a call) | `tools/checks/read-long-files-check.py` | once |
 | Clock opens and its countdown timer updates live | `tools/checks/clock-check.py` | once |
 | TTF rasterizer, host harness | `tools/checks/ttf-host-check.sh` | once |
+| Browser engine: HTML tree, CSS cascade, fuzzed under ASan/UBSan | `tools/checks/dom-css-host-check.sh` | once |
+| Browser engine: ten saved pages lay out and paint where Chrome puts them | `tools/checks/browser-ref-check.py` | once |
 | libjt string/stdlib, host harness | `tools/checks/libjt-host-check.sh` | once |
 | God-file guard (no hand-written .c/.h over its line ceiling) | `tools/checks/godfile-check.sh` | once |
 | PNG decoder, in-kernel | `tools/checks/png-check.sh` | once |

@@ -1,0 +1,736 @@
+/* css.c (25.1.0): the cascade over dom.c's tree. See css.h for the selectors, at-rules and values it takes. Rules are
+   parsed once into the caller's scratch: each comma-separated selector becomes one rule, its compounds stored right to
+   left with the combinator before each, its specificity worked out, and its declaration block kept as a pointer into
+   the sheet. Each element then collects the rules whose selectors match, sorts them by origin, specificity and order,
+   and applies their declarations twice: font-size first (every other em is the element's own font size), then the rest.
+   !important author declarations and the style attribute come last, as in a browser. */
+#include "css.h"
+
+#define FX CSS_FX
+#define MATCH_MAX 384
+#define CURRENT 1u          /* a border colour still to become the element's own colour (currentColor) */
+
+struct comp { const char *s; unsigned short n; char comb; };
+struct rule { unsigned first; unsigned char ncomp, ua; const char *decl; unsigned dl; unsigned spec, order; };
+struct ctx {
+    struct dom *d; struct rule *r; unsigned nr, rcap; struct comp *c; unsigned nc, ccap;
+    int vw, vh, root_fs; unsigned order; int ua;
+};
+
+static int lower(int c) { return c >= 'A' && c <= 'Z' ? c + 32 : c; }
+static int is_ws(int c) { return c == ' ' || c == '\n' || c == '\t' || c == '\r' || c == '\f'; }
+static int is_ident(int c) { c = lower(c); return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_' || (unsigned char)c >= 0x80 || c == '\\'; }
+static int is_digit(int c) { return c >= '0' && c <= '9'; }
+static int same(const char *s, unsigned n, const char *w) { unsigned i = 0; for (; i < n && w[i]; i++) if (lower(s[i]) != w[i]) return 0; return i == n && !w[i]; }
+static int begins(const char *s, unsigned n, const char *w) { unsigned i = 0; for (; w[i]; i++) if (i >= n || lower(s[i]) != w[i]) return 0; return 1; }
+static void trim(const char **s, unsigned *n) { while (*n && is_ws(**s)) (*s)++, (*n)--; while (*n && is_ws((*s)[*n - 1])) (*n)--; }
+
+/* ---- the built-in sheet: what a browser draws an unstyled page with ---- */
+static const char UA[] =
+    "html,body,div,p,ul,ol,dl,dt,dd,h1,h2,h3,h4,h5,h6,header,footer,section,article,aside,nav,main,figure,figcaption,blockquote,"
+    "pre,form,fieldset,address,hr,center,details,summary,menu,dir,hgroup,legend,dialog,search{display:block}"
+    "head,script,style,title,meta,link,base,noscript,template,datalist,param,area,map,[hidden],input[type=hidden]{display:none}"
+    "li{display:list-item}table{display:table;border-spacing:2px}tr{display:table-row}td,th{display:table-cell;padding:1px;vertical-align:middle}"
+    "thead,tbody,tfoot{display:table-row-group}caption{display:block;text-align:center}"
+    "img,input,button,select,textarea,video,iframe,canvas,svg,object,embed,progress,meter{display:inline-block}"
+    "body{margin:8px}p,dl,figure,pre,ul,ol,menu,dir{margin:1em 0}blockquote,figure{margin:1em 40px}dd{margin-left:40px}"
+    "ul,ol,menu,dir{padding-left:40px}ul,menu,dir{list-style-type:disc}ol{list-style-type:decimal}ul ul,ol ul{list-style-type:circle}"
+    "ul ul ul,ol ul ul,ul ol ul{list-style-type:square}li ul,li ol{margin:0}"
+    "h1{font-size:2em;margin:.67em 0}h2{font-size:1.5em;margin:.83em 0}h3{font-size:1.17em;margin:1em 0}"
+    "h4{margin:1.33em 0}h5{font-size:.83em;margin:1.67em 0}h6{font-size:.67em;margin:2.33em 0}"
+    "h1,h2,h3,h4,h5,h6,b,strong,th,legend{font-weight:bold}i,em,cite,var,dfn,address{font-style:italic}"
+    "u,ins,a:link{text-decoration:underline}s,del,strike{text-decoration:line-through}a:link{color:#0000ee}"
+    "pre,code,kbd,samp,tt,xmp,listing,plaintext{font-family:monospace}pre,xmp,listing,plaintext{white-space:pre}"
+    "small,sub,sup{font-size:smaller}big{font-size:larger}center,th{text-align:center}nobr{white-space:nowrap}"
+    "hr{border:1px inset #808080;margin:.5em 0}mark{background-color:#ffff00}"
+    "fieldset{margin:0 2px;padding:.35em .75em .625em;border:2px groove #c0c0c0}"
+    "input,select,button,textarea{font-size:13.3333px;font-family:sans-serif;font-weight:normal;border:2px inset #767676;padding:1px 2px}"
+    "input,select,textarea{background-color:#fff}button,input[type=submit],input[type=button],input[type=reset]{background-color:#efefef;padding:1px 6px;border:2px outset #767676}"
+    "button{text-align:center}select{border:1px solid #767676;padding:0}input[type=checkbox]{margin:3px 3px 3px 4px;padding:0;border:0}input[type=radio]{margin:3px 3px 0 5px;padding:0;border:0}";
+
+/* ---- numbers, lengths, colours ---- */
+static int number_hi(const char *s, unsigned n, unsigned *i, long *v) {   /* a number in 1/4096 units at s[*i]: .67em of 32px is 21.44, not 21.33 */
+    unsigned j = *i; int neg = 0, any = 0; long w = 0, f = 0, fd = 1;
+    if (j < n && (s[j] == '-' || s[j] == '+')) neg = s[j++] == '-';
+    while (j < n && is_digit(s[j])) { if (w < 100000) w = w * 10 + (s[j] - '0'); j++; any = 1; }
+    if (j < n && s[j] == '.') { j++; while (j < n && is_digit(s[j])) { if (fd < 100000) { f = f * 10 + (s[j] - '0'); fd *= 10; } j++; any = 1; } }
+    if (!any) return 0;
+    long x = w * 4096 + (f * 4096 + fd / 2) / fd;
+    *v = neg ? -x : x; *i = j; return 1;
+}
+static int number(const char *s, unsigned n, unsigned *i, int *v) {   /* the same in 1/64 units, rounded */
+    long x; if (!number_hi(s, n, i, &x)) return 0;
+    *v = (int)(x >= 0 ? (x + 32) / 64 : -((-x + 32) / 64)); return 1;
+}
+/* a length; fs is the font size em counts from (1/64 px). Returns 1 and *o, or 0 for a value it cannot use (calc()). */
+static int length(const struct ctx *c, const char *s, unsigned n, int fs, struct css_len *o) {
+    trim(&s, &n);
+    if (same(s, n, "auto")) { o->unit = CSS_AUTO; o->v = 0; return 1; }
+    if (same(s, n, "none")) { o->unit = CSS_NONE; o->v = 0; return 1; }
+    unsigned i = 0; long h;   /* h in 1/4096; every result in 1/64 px */
+    if (!number_hi(s, n, &i, &h)) return 0;
+    const char *u = s + i; unsigned un = n - i;
+    long px; const long Q = 4096;
+    if (!un) { if (h) return 0; px = 0; }   /* a bare number is only a length when it is 0 */
+    else if (same(u, un, "px")) px = h / 64;
+    else if (same(u, un, "%")) { o->unit = CSS_PCT; o->v = (int)(h / 64); return 1; }
+    else if (same(u, un, "em")) px = h * fs / Q;
+    else if (same(u, un, "rem")) px = h * c->root_fs / Q;
+    else if (same(u, un, "ex") || same(u, un, "ch")) px = h * fs / Q / 2;
+    else if (same(u, un, "pt")) px = h * 4 / 3 / 64;
+    else if (same(u, un, "pc")) px = h * 16 / 64;
+    else if (same(u, un, "in")) px = h * 96 / 64;
+    else if (same(u, un, "cm")) px = h * 9600 / 254 / 64;
+    else if (same(u, un, "mm")) px = h * 960 / 254 / 64;
+    else if (same(u, un, "vw")) px = h * c->vw / 100 / Q;
+    else if (same(u, un, "vh")) px = h * c->vh / 100 / Q;
+    else if (same(u, un, "vmin")) px = h * (c->vw < c->vh ? c->vw : c->vh) / 100 / Q;
+    else if (same(u, un, "vmax")) px = h * (c->vw > c->vh ? c->vw : c->vh) / 100 / Q;
+    else return 0;
+    o->unit = CSS_PX; o->v = (int)px; return 1;
+}
+
+struct named { const char *n; unsigned rgb; };
+static const struct named COLORS[] = { {"black",0x000000}, {"white",0xffffff}, {"red",0xff0000}, {"green",0x008000}, {"blue",0x0000ff},
+    {"yellow",0xffff00}, {"gray",0x808080}, {"grey",0x808080}, {"silver",0xc0c0c0}, {"maroon",0x800000}, {"purple",0x800080},
+    {"fuchsia",0xff00ff}, {"magenta",0xff00ff}, {"lime",0x00ff00}, {"olive",0x808000}, {"navy",0x000080}, {"teal",0x008080},
+    {"aqua",0x00ffff}, {"cyan",0x00ffff}, {"orange",0xffa500}, {"pink",0xffc0cb}, {"brown",0xa52a2a}, {"gold",0xffd700},
+    {"lightgray",0xd3d3d3}, {"lightgrey",0xd3d3d3}, {"darkgray",0xa9a9a9}, {"darkgrey",0xa9a9a9}, {"dimgray",0x696969},
+    {"whitesmoke",0xf5f5f5}, {"gainsboro",0xdcdcdc}, {"beige",0xf5f5dc}, {"ivory",0xfffff0}, {"linen",0xfaf0e6},
+    {"darkblue",0x00008b}, {"darkred",0x8b0000}, {"darkgreen",0x006400}, {"lightblue",0xadd8e6}, {"skyblue",0x87ceeb},
+    {"steelblue",0x4682b4}, {"royalblue",0x4169e1}, {"dodgerblue",0x1e90ff}, {"cornflowerblue",0x6495ed}, {"midnightblue",0x191970},
+    {"slategray",0x708090}, {"lightslategray",0x778899}, {"tomato",0xff6347}, {"crimson",0xdc143c}, {"firebrick",0xb22222},
+    {"orangered",0xff4500}, {"coral",0xff7f50}, {"salmon",0xfa8072}, {"khaki",0xf0e68c}, {"indigo",0x4b0082}, {"violet",0xee82ee},
+    {"plum",0xdda0dd}, {"orchid",0xda70d6}, {"tan",0xd2b48c}, {"chocolate",0xd2691e}, {"sienna",0xa0522d}, {"wheat",0xf5deb3},
+    {"seagreen",0x2e8b57}, {"forestgreen",0x228b22}, {"limegreen",0x32cd32}, {"lightgreen",0x90ee90}, {"darkorange",0xff8c00},
+    {"darkslategray",0x2f4f4f}, {"aliceblue",0xf0f8ff}, {"ghostwhite",0xf8f8ff}, {"honeydew",0xf0fff0}, {"lavender",0xe6e6fa},
+    {"mintcream",0xf5fffa}, {"snow",0xfffafa}, {"rebeccapurple",0x663399}, {"turquoise",0x40e0d0}, {"lightyellow",0xffffe0}, {0,0} };
+static int hexv(int c) { c = lower(c); return is_digit(c) ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1; }
+static int clamp255(long v) { return v < 0 ? 0 : v > 255 ? 255 : (int)v; }
+static int args(const char *s, unsigned n, int *v, int *pct, int max) {   /* "a, b, c / d" or "a b c / d": up to max numbers */
+    int k = 0; unsigned i = 0;
+    while (i < n && k < max) {
+        while (i < n && (is_ws(s[i]) || s[i] == ',' || s[i] == '/')) i++;
+        if (i >= n) break;
+        if (!number(s, n, &i, &v[k])) return -1;
+        pct[k] = i < n && s[i] == '%';
+        while (i < n && !is_ws(s[i]) && s[i] != ',' && s[i] != '/') i++;   /* deg, turn: units after a hue are taken as degrees */
+        k++;
+    }
+    return k;
+}
+int css_color(const char *s, unsigned n, unsigned *out) {
+    trim(&s, &n);
+    if (!n) return 0;
+    if (s[0] == '#') {
+        int h[8]; unsigned m = n - 1;
+        if (m != 3 && m != 4 && m != 6 && m != 8) return 0;
+        for (unsigned i = 0; i < m; i++) if ((h[i] = hexv(s[1 + i])) < 0) return 0;
+        unsigned r, g, b, a = 255;
+        if (m <= 4) { r = (unsigned)h[0] * 17; g = (unsigned)h[1] * 17; b = (unsigned)h[2] * 17; if (m == 4) a = (unsigned)h[3] * 17; }
+        else { r = (unsigned)(h[0] * 16 + h[1]); g = (unsigned)(h[2] * 16 + h[3]); b = (unsigned)(h[4] * 16 + h[5]); if (m == 8) a = (unsigned)(h[6] * 16 + h[7]); }
+        *out = a << 24 | r << 16 | g << 8 | b; return 1;
+    }
+    if (same(s, n, "transparent")) { *out = 0; return 1; }
+    unsigned p = 0; while (p < n && s[p] != '(') p++;
+    if (p < n && s[n - 1] == ')') {
+        int v[4], pc[4], k = args(s + p + 1, n - p - 2, v, pc, 4);
+        if (k < 3) return 0;
+        int a = 255;
+        if (k == 4) a = clamp255(pc[3] ? ((long)v[3] * 255 / 100 + FX / 2) / FX : ((long)v[3] * 255 + FX / 2) / FX);   /* rounded, as browsers do */
+        if (begins(s, p, "rgb")) {
+            int ch[3]; for (int i = 0; i < 3; i++) ch[i] = clamp255(pc[i] ? ((long)v[i] * 255 / 100 + FX / 2) / FX : (v[i] + FX / 2) / FX);
+            *out = (unsigned)a << 24 | (unsigned)ch[0] << 16 | (unsigned)ch[1] << 8 | (unsigned)ch[2]; return 1;
+        }
+        if (begins(s, p, "hsl")) {   /* in thousandths */
+            long hh = ((long)v[0] / FX % 360 + 360) % 360, ss = (long)v[1] * 10 / FX, ll = (long)v[2] * 10 / FX;
+            if (ss > 1000) ss = 1000; if (ll > 1000) ll = 1000; if (ss < 0) ss = 0; if (ll < 0) ll = 0;
+            long cc = (1000 - (2 * ll - 1000 < 0 ? 1000 - 2 * ll : 2 * ll - 1000)) * ss / 1000;
+            long hp = hh * 1000 / 60, mod = hp % 2000 - 1000; if (mod < 0) mod = -mod;
+            long x = cc * (1000 - mod) / 1000, m = ll - cc / 2, r = 0, g = 0, b = 0;
+            switch (hh / 60) { case 0: r = cc; g = x; break; case 1: r = x; g = cc; break; case 2: g = cc; b = x; break;
+                               case 3: g = x; b = cc; break; case 4: r = x; b = cc; break; default: r = cc; b = x; }
+            *out = (unsigned)a << 24 | (unsigned)clamp255(((r + m) * 255 + 500) / 1000) << 16 | (unsigned)clamp255(((g + m) * 255 + 500) / 1000) << 8 | (unsigned)clamp255(((b + m) * 255 + 500) / 1000);
+            return 1;
+        }
+        return 0;
+    }
+    for (const struct named *c = COLORS; c->n; c++) if (same(s, n, c->n)) { *out = 0xFF000000u | c->rgb; return 1; }
+    return 0;
+}
+static int color(const struct css_style *st, const char *s, unsigned n, unsigned *o) {
+    const char *t = s; unsigned tn = n; trim(&t, &tn);
+    if (same(t, tn, "currentcolor")) { *o = st->color; return 1; }
+    return css_color(s, n, o);
+}
+
+/* the next space-separated token of v (brackets kept whole) */
+static int token(const char *v, unsigned n, unsigned *i, const char **t, unsigned *tn) {
+    while (*i < n && is_ws(v[*i])) (*i)++;
+    if (*i >= n) return 0;
+    unsigned s = *i; int depth = 0;
+    while (*i < n && (depth || !is_ws(v[*i]))) { if (v[*i] == '(') depth++; else if (v[*i] == ')') depth--; (*i)++; }
+    *t = v + s; *tn = *i - s; return 1;
+}
+
+/* ---- declarations ---- */
+static void four(const struct ctx *c, const char *v, unsigned n, int fs, struct css_len *side) {   /* margin: 1 to 4 values */
+    struct css_len x[4]; int k = 0; unsigned i = 0; const char *t; unsigned tn;
+    while (k < 4 && token(v, n, &i, &t, &tn)) { if (!length(c, t, tn, fs, &x[k])) return; k++; }
+    if (!k) return;
+    if (k == 1) x[1] = x[0];
+    if (k <= 2) x[2] = x[0];
+    if (k <= 3) x[3] = x[1];
+    for (int j = 0; j < 4; j++) side[j] = x[j];
+}
+static int border_style(const char *t, unsigned n) {
+    static const char *const S[] = { "none", "solid", "dashed", "dotted", "double", "groove", "ridge", "inset", "outset", "hidden", 0 };
+    for (int i = 0; S[i]; i++) if (same(t, n, S[i])) return i == 9 ? 0 : i;
+    return -1;
+}
+static int border_width(const struct ctx *c, const char *t, unsigned n, int fs, int *w) {
+    if (same(t, n, "thin")) { *w = 1 * FX; return 1; }
+    if (same(t, n, "medium")) { *w = 3 * FX; return 1; }
+    if (same(t, n, "thick")) { *w = 5 * FX; return 1; }
+    struct css_len l; if (!length(c, t, n, fs, &l) || l.unit != CSS_PX) return 0;
+    *w = l.v; return 1;
+}
+static void border(const struct ctx *c, struct css_style *st, const char *v, unsigned n, int from, int to) {   /* border: w style colour */
+    int w = 3 * FX, s = 0; unsigned col = CURRENT; unsigned i = 0; const char *t; unsigned tn;
+    while (token(v, n, &i, &t, &tn)) {
+        int bs = border_style(t, tn); unsigned cc;
+        if (bs >= 0) s = bs; else if (border_width(c, t, tn, st->font_size, &w)) ; else if (color(st, t, tn, &cc)) col = cc; else return;
+    }
+    for (int j = from; j <= to; j++) { st->border_w[j] = w; st->border_style[j] = (unsigned char)s; st->border_c[j] = col; }
+}
+static int font_size(const struct ctx *c, const char *v, unsigned n, int parent_fs, int *fs) {
+    static const struct { const char *k; int px; } K[] = { {"xx-small",9}, {"x-small",10}, {"small",13}, {"medium",16}, {"large",18},
+        {"x-large",24}, {"xx-large",32}, {"xxx-large",48}, {0,0} };
+    for (int i = 0; K[i].k; i++) if (same(v, n, K[i].k)) { *fs = K[i].px * FX; return 1; }
+    if (same(v, n, "smaller")) { *fs = parent_fs * 5 / 6; return 1; }
+    if (same(v, n, "larger")) { *fs = parent_fs * 6 / 5; return 1; }
+    struct css_len l;
+    if (!length(c, v, n, parent_fs, &l)) return 0;
+    if (l.unit == CSS_PCT) { *fs = (int)((long)l.v * parent_fs / 100 / FX); return 1; }
+    if (l.unit != CSS_PX || l.v < 0) return 0;
+    *fs = l.v; return 1;
+}
+static int line_height(const struct ctx *c, const char *v, unsigned n, int fs, int *lh) {   /* < 0: a factor of the font size in 1/4096, kept so it inherits as one */
+    if (same(v, n, "normal")) { *lh = 0; return 1; }
+    unsigned i = 0; long x;
+    if (number_hi(v, n, &i, &x) && i == n) { *lh = (int)-x; return 1; }
+    struct css_len l;
+    if (!length(c, v, n, fs, &l)) return 0;
+    if (l.unit == CSS_PCT) { *lh = (int)((long)l.v * fs / 100 / FX); return 1; }
+    if (l.unit != CSS_PX) return 0;
+    *lh = l.v; return 1;
+}
+static int weight(const char *v, unsigned n, int parent, int *w) {
+    if (same(v, n, "normal")) { *w = 400; return 1; }
+    if (same(v, n, "bold")) { *w = 700; return 1; }
+    if (same(v, n, "bolder")) { *w = parent < 400 ? 400 : parent < 600 ? 700 : 900; return 1; }
+    if (same(v, n, "lighter")) { *w = parent < 600 ? 100 : parent < 800 ? 400 : 700; return 1; }
+    unsigned i = 0; int x;
+    if (number(v, n, &i, &x) && i == n && x >= FX && x <= 1000 * FX) { *w = x / FX; return 1; }
+    return 0;
+}
+static int family(const char *v, unsigned n) {   /* the first generic or well-known family in the list */
+    for (unsigned i = 0; i < n; i++) {
+        while (i < n && (is_ws(v[i]) || v[i] == '\'' || v[i] == '"')) i++;
+        const char *s = v + i; unsigned m = n - i;
+        if (begins(s, m, "monospace") || begins(s, m, "courier") || begins(s, m, "menlo") || begins(s, m, "consolas") || begins(s, m, "monaco") || begins(s, m, "ui-monospace") || begins(s, m, "sfmono") || begins(s, m, "sf mono")) return CSS_MONO;
+        if (begins(s, m, "serif") || begins(s, m, "georgia") || begins(s, m, "times") || begins(s, m, "ui-serif") || begins(s, m, "palatino") || begins(s, m, "garamond")) return CSS_SERIF;
+        if (begins(s, m, "sans-serif") || begins(s, m, "arial") || begins(s, m, "helvetica") || begins(s, m, "system-ui") || begins(s, m, "-apple-system") || begins(s, m, "verdana") || begins(s, m, "ui-sans")) return CSS_SANS;
+        while (i < n && v[i] != ',') i++;
+    }
+    return -1;
+}
+
+static void inherit(struct css_style *st, const struct css_style *p, const char *prop, unsigned pn) {
+    if (same(prop, pn, "color")) st->color = p->color;
+    else if (same(prop, pn, "font-size")) st->font_size = p->font_size;
+    else if (same(prop, pn, "font-weight")) st->weight = p->weight;
+    else if (same(prop, pn, "background-color") || same(prop, pn, "background")) st->background = p->background;
+    else if (same(prop, pn, "text-align")) st->align = p->align;
+    else if (same(prop, pn, "line-height")) st->line_height = p->line_height;
+    else if (same(prop, pn, "display")) st->display = p->display;
+}
+
+static void apply(struct ctx *c, struct css_style *st, const struct css_style *p, const char *prop, unsigned pn, const char *v, unsigned n, int pass) {
+    trim(&v, &n);
+    if (!n) return;
+    if (pass == 0) {   /* font-size, and the font shorthand's size, before everything that counts in em */
+        if (same(v, n, "inherit")) { if (same(prop, pn, "font-size")) st->font_size = p->font_size; return; }
+        if (same(prop, pn, "font-size")) { int fs; if (font_size(c, v, n, p->font_size, &fs)) st->font_size = fs; }
+        if (same(prop, pn, "font")) {
+            unsigned i = 0; const char *t; unsigned tn;
+            while (token(v, n, &i, &t, &tn)) {
+                unsigned sl = 0; while (sl < tn && t[sl] != '/') sl++;
+                int fs; if ((is_digit(t[0]) || t[0] == '.') && font_size(c, t, sl, p->font_size, &fs)) { st->font_size = fs; break; }
+            }
+        }
+        return;
+    }
+    if (same(v, n, "inherit") || (same(v, n, "unset") && (same(prop, pn, "color") || same(prop, pn, "text-align")))) { inherit(st, p, prop, pn); return; }
+    int fs = st->font_size; unsigned col; struct css_len l;
+    if (same(prop, pn, "display")) {
+        static const struct { const char *k; int d; } D[] = { {"none",CSS_D_NONE}, {"block",CSS_D_BLOCK}, {"inline",CSS_D_INLINE},
+            {"inline-block",CSS_D_INLINE_BLOCK}, {"list-item",CSS_D_LIST_ITEM}, {"table",CSS_D_TABLE}, {"inline-table",CSS_D_INLINE_BLOCK},
+            {"table-row",CSS_D_TABLE_ROW}, {"table-cell",CSS_D_TABLE_CELL}, {"table-row-group",CSS_D_TABLE_GROUP},
+            {"table-header-group",CSS_D_TABLE_GROUP}, {"table-footer-group",CSS_D_TABLE_GROUP}, {"flex",CSS_D_FLEX},
+            {"inline-flex",CSS_D_INLINE_BLOCK}, {"grid",CSS_D_BLOCK}, {"inline-grid",CSS_D_INLINE_BLOCK}, {"flow-root",CSS_D_BLOCK},
+            {"contents",CSS_D_INLINE}, {"table-caption",CSS_D_BLOCK}, {0,0} };
+        for (int i = 0; D[i].k; i++) if (same(v, n, D[i].k)) { st->display = (unsigned char)D[i].d; return; }
+        unsigned i = 0; const char *t; unsigned tn;   /* two-value syntax: "block flow", "inline flex" */
+        if (token(v, n, &i, &t, &tn)) { if (same(t, tn, "block")) st->display = CSS_D_BLOCK; else if (same(t, tn, "inline")) st->display = CSS_D_INLINE; }
+    }
+    else if (same(prop, pn, "color")) { if (color(st, v, n, &col)) st->color = col; }
+    else if (same(prop, pn, "background-color")) { if (color(st, v, n, &col)) st->background = col; }
+    else if (same(prop, pn, "background")) {
+        unsigned i = 0; const char *t; unsigned tn;
+        if (same(v, n, "none")) { st->background = 0; return; }
+        while (token(v, n, &i, &t, &tn)) if (color(st, t, tn, &col)) { st->background = col; return; }
+    }
+    else if (same(prop, pn, "font-weight")) { int w; if (weight(v, n, p->weight, &w)) st->weight = (unsigned short)w; }
+    else if (same(prop, pn, "font-style")) st->italic = same(v, n, "italic") || same(v, n, "oblique");
+    else if (same(prop, pn, "font-family")) { int f = family(v, n); if (f >= 0) st->family = (unsigned char)f; }
+    else if (same(prop, pn, "font")) {   /* [style] [weight] size[/line-height] family */
+        unsigned i = 0; const char *t; unsigned tn; int seen_size = 0;
+        st->italic = 0; st->weight = 400; st->line_height = 0;
+        while (token(v, n, &i, &t, &tn)) {
+            if (!seen_size) {
+                int w;
+                if (same(t, tn, "italic") || same(t, tn, "oblique")) st->italic = 1;
+                else if (weight(t, tn, p->weight, &w) && !same(t, tn, "normal")) st->weight = (unsigned short)w;
+                else if (is_digit(t[0]) || t[0] == '.') {
+                    seen_size = 1; unsigned sl = 0; while (sl < tn && t[sl] != '/') sl++;
+                    int lh; if (sl < tn && line_height(c, t + sl + 1, tn - sl - 1, fs, &lh)) st->line_height = lh;
+                    int f = family(v + i, n - i); if (f >= 0) st->family = (unsigned char)f;
+                }
+            }
+        }
+    }
+    else if (same(prop, pn, "line-height")) { int lh; if (line_height(c, v, n, fs, &lh)) st->line_height = lh; }
+    else if (same(prop, pn, "text-align")) {
+        if (same(v, n, "center") || same(v, n, "-webkit-center")) st->align = CSS_CENTER;
+        else if (same(v, n, "right") || same(v, n, "end")) st->align = CSS_RIGHT;
+        else if (same(v, n, "justify")) st->align = CSS_JUSTIFY;
+        else if (same(v, n, "left") || same(v, n, "start")) st->align = CSS_LEFT;
+    }
+    else if (same(prop, pn, "text-decoration") || same(prop, pn, "text-decoration-line")) {
+        st->underline = st->strike = 0;
+        for (unsigned i = 0; i < n; i++) { if (begins(v + i, n - i, "underline")) st->underline = 1; if (begins(v + i, n - i, "line-through")) st->strike = 1; }
+    }
+    else if (same(prop, pn, "white-space")) {
+        st->white_space = same(v, n, "pre") ? CSS_WS_PRE : same(v, n, "nowrap") ? CSS_WS_NOWRAP : same(v, n, "pre-wrap") || same(v, n, "pre-line") || same(v, n, "break-spaces") ? CSS_WS_PRE_WRAP : CSS_WS_NORMAL;
+    }
+    else if (same(prop, pn, "list-style-type") || same(prop, pn, "list-style")) {
+        unsigned i = 0; const char *t; unsigned tn;
+        while (token(v, n, &i, &t, &tn)) {
+            if (same(t, tn, "none")) st->list = CSS_LIST_NONE; else if (same(t, tn, "disc")) st->list = CSS_LIST_DISC;
+            else if (same(t, tn, "circle")) st->list = CSS_LIST_CIRCLE; else if (same(t, tn, "square")) st->list = CSS_LIST_SQUARE;
+            else if (same(t, tn, "decimal") || same(t, tn, "decimal-leading-zero") || begins(t, tn, "lower-") || begins(t, tn, "upper-")) st->list = CSS_LIST_DECIMAL;
+        }
+    }
+    else if (same(prop, pn, "visibility")) st->visible = !same(v, n, "hidden") && !same(v, n, "collapse");
+    else if (same(prop, pn, "position")) {
+        st->position = same(v, n, "relative") ? CSS_RELATIVE : same(v, n, "absolute") ? CSS_ABSOLUTE : same(v, n, "fixed") ? CSS_FIXED : same(v, n, "sticky") ? CSS_STICKY : CSS_STATIC;
+    }
+    else if (same(prop, pn, "box-sizing")) st->border_box = same(v, n, "border-box");
+    else if (same(prop, pn, "border-collapse")) st->collapse = same(v, n, "collapse");
+    else if (same(prop, pn, "border-spacing")) { unsigned i = 0; const char *t; unsigned tn; if (token(v, n, &i, &t, &tn) && length(c, t, tn, fs, &l) && l.unit == CSS_PX) st->spacing = l.v; }
+    else if (same(prop, pn, "vertical-align")) st->valign = same(v, n, "top") || same(v, n, "text-top") ? 1 : same(v, n, "middle") ? 2 : same(v, n, "bottom") || same(v, n, "text-bottom") ? 3 : 0;
+    else if (same(prop, pn, "float")) st->floated = same(v, n, "left") ? 1 : same(v, n, "right") ? 2 : 0;
+    else if (same(prop, pn, "margin")) four(c, v, n, fs, st->margin);
+    else if (same(prop, pn, "padding")) four(c, v, n, fs, st->padding);
+    else if (begins(prop, pn, "margin-") || begins(prop, pn, "padding-")) {
+        int pad = lower(prop[0]) == 'p'; const char *side = prop + (pad ? 8 : 7); unsigned sn = pn - (pad ? 8 : 7);
+        int j = same(side, sn, "top") || same(side, sn, "block-start") ? 0 : same(side, sn, "right") || same(side, sn, "inline-end") ? 1
+              : same(side, sn, "bottom") || same(side, sn, "block-end") ? 2 : same(side, sn, "left") || same(side, sn, "inline-start") ? 3 : -1;
+        if (same(side, sn, "block") || same(side, sn, "inline")) {
+            struct css_len x[2]; int k = 0; unsigned i = 0; const char *t; unsigned tn;
+            while (k < 2 && token(v, n, &i, &t, &tn)) { if (!length(c, t, tn, fs, &x[k])) return; k++; }
+            if (!k) return; if (k == 1) x[1] = x[0];
+            struct css_len *s = pad ? st->padding : st->margin; int a = lower(side[0]) == 'b' ? 0 : 3, b = a == 0 ? 2 : 1;
+            s[a] = x[0]; s[b] = x[1]; return;
+        }
+        if (j >= 0 && length(c, v, n, fs, &l)) (pad ? st->padding : st->margin)[j] = l;
+    }
+    else if (same(prop, pn, "width")) { if (length(c, v, n, fs, &l)) st->width = l; }
+    else if (same(prop, pn, "height")) { if (length(c, v, n, fs, &l)) st->height = l; }
+    else if (same(prop, pn, "max-width")) { if (length(c, v, n, fs, &l)) st->max_width = l; }
+    else if (same(prop, pn, "min-height")) { if (length(c, v, n, fs, &l)) st->min_height = l; }
+    else if (same(prop, pn, "text-indent")) { if (length(c, v, n, fs, &l)) st->text_indent = l; }
+    else if (same(prop, pn, "border")) border(c, st, v, n, 0, 3);
+    else if (same(prop, pn, "border-top")) border(c, st, v, n, 0, 0);
+    else if (same(prop, pn, "border-right")) border(c, st, v, n, 1, 1);
+    else if (same(prop, pn, "border-bottom")) border(c, st, v, n, 2, 2);
+    else if (same(prop, pn, "border-left")) border(c, st, v, n, 3, 3);
+    else if (same(prop, pn, "border-width") || same(prop, pn, "border-style") || same(prop, pn, "border-color")) {
+        int which = lower(prop[7]) == 'w' ? 0 : lower(prop[7]) == 's' ? 1 : 2;
+        unsigned x[4]; int k = 0; unsigned i = 0; const char *t; unsigned tn;
+        while (k < 4 && token(v, n, &i, &t, &tn)) {
+            int w; unsigned cc; int bs;
+            if (which == 0) { if (!border_width(c, t, tn, fs, &w)) return; x[k] = (unsigned)w; }
+            else if (which == 1) { if ((bs = border_style(t, tn)) < 0) return; x[k] = (unsigned)bs; }
+            else { if (!color(st, t, tn, &cc)) return; x[k] = cc; }
+            k++;
+        }
+        if (!k) return;
+        if (k == 1) x[1] = x[0]; if (k <= 2) x[2] = x[0]; if (k <= 3) x[3] = x[1];
+        for (int j = 0; j < 4; j++) { if (which == 0) st->border_w[j] = (int)x[j]; else if (which == 1) st->border_style[j] = (unsigned char)x[j]; else st->border_c[j] = x[j]; }
+    }
+    else if (begins(prop, pn, "border-") && pn > 7) {   /* border-top-width, border-left-color, ... */
+        const char *r = prop + 7; unsigned rn = pn - 7;
+        int j = begins(r, rn, "top-") ? 0 : begins(r, rn, "right-") ? 1 : begins(r, rn, "bottom-") ? 2 : begins(r, rn, "left-") ? 3 : -1;
+        if (j < 0) return;
+        while (rn && r[0] != '-') r++, rn--;
+        r++; rn--;
+        int w, bs;
+        if (same(r, rn, "width")) { if (border_width(c, v, n, fs, &w)) st->border_w[j] = w; }
+        else if (same(r, rn, "style")) { if ((bs = border_style(v, n)) >= 0) st->border_style[j] = (unsigned char)bs; }
+        else if (same(r, rn, "color")) { if (color(st, v, n, &col)) st->border_c[j] = col; }
+    }
+}
+
+/* one declaration block: each "prop: value" with or without !important, as asked */
+static void decls(struct ctx *c, struct css_style *st, const struct css_style *p, const char *b, unsigned n, int important, int pass) {
+    unsigned i = 0;
+    while (i < n) {
+        while (i < n && (is_ws(b[i]) || b[i] == ';')) i++;
+        if (i + 1 < n && b[i] == '/' && b[i + 1] == '*') { i += 2; while (i + 1 < n && !(b[i] == '*' && b[i + 1] == '/')) i++; i += 2; continue; }
+        unsigned ps = i; while (i < n && b[i] != ':' && b[i] != ';') i++;
+        if (i >= n || b[i] == ';') continue;
+        const char *prop = b + ps; unsigned pn = i - ps; trim(&prop, &pn);
+        i++;
+        unsigned vs = i; int depth = 0; char q = 0;
+        while (i < n && (q || depth || b[i] != ';')) {
+            if (q) { if (b[i] == q) q = 0; } else if (b[i] == '"' || b[i] == '\'') q = b[i]; else if (b[i] == '(') depth++; else if (b[i] == ')') depth--;
+            i++;
+        }
+        const char *v = b + vs; unsigned vn = i - vs; trim(&v, &vn);
+        int imp = 0;
+        if (vn >= 10) { unsigned e = vn; while (e && v[e - 1] != '!') e--; if (e && same(v + e, vn - e, "important")) { imp = 1; vn = e - 1; trim(&v, &vn); } }
+        if (imp == important) apply(c, st, p, prop, pn, v, vn, pass);
+    }
+}
+
+/* ---- selectors ---- */
+static int attr_match(const struct dom *d, int k, const char *s, unsigned n) {   /* inside [ ] */
+    unsigned i = 0; while (i < n && is_ws(s[i])) i++;
+    unsigned ns = i; while (i < n && (is_ident(s[i]))) i++;
+    char name[32]; unsigned nl = 0; for (unsigned j = ns; j < i && nl < 31; j++) name[nl++] = (char)lower(s[j]);
+    name[nl] = 0;
+    const char *v; unsigned vn;
+    if (!dom_attr(d, k, name, &v, &vn)) return 0;
+    while (i < n && is_ws(s[i])) i++;
+    if (i >= n) return 1;
+    char op = s[i] == '=' ? '=' : s[i]; if (op != '=') i++;
+    if (i >= n || s[i] != '=') return 0;
+    i++; while (i < n && is_ws(s[i])) i++;
+    const char *w = s + i; unsigned wn = n - i;
+    while (wn && (is_ws(w[wn - 1]))) wn--;
+    int ci = wn >= 2 && (w[wn - 1] == 'i' || w[wn - 1] == 'I') && is_ws(w[wn - 2]); if (ci) { wn -= 2; while (wn && is_ws(w[wn - 1])) wn--; }
+    if (wn && (w[0] == '"' || w[0] == '\'')) { w++; wn -= wn >= 2 ? 2 : 1; }
+    #define CH(a, b) (ci ? lower(a) == lower(b) : (a) == (b))
+    switch (op) {
+    case '=': if (vn != wn) return 0; for (unsigned j = 0; j < wn; j++) if (!CH(v[j], w[j])) return 0; return 1;
+    case '^': if (vn < wn) return 0; for (unsigned j = 0; j < wn; j++) if (!CH(v[j], w[j])) return 0; return wn > 0;
+    case '$': if (vn < wn) return 0; for (unsigned j = 0; j < wn; j++) if (!CH(v[vn - wn + j], w[j])) return 0; return wn > 0;
+    case '*': for (unsigned a = 0; a + wn <= vn; a++) { unsigned j = 0; while (j < wn && CH(v[a + j], w[j])) j++; if (j == wn && wn) return 1; } return 0;
+    case '~': for (unsigned a = 0; a < vn; ) { while (a < vn && is_ws(v[a])) a++; unsigned b = a; while (b < vn && !is_ws(v[b])) b++;
+                  if (b - a == wn) { unsigned j = 0; while (j < wn && CH(v[a + j], w[j])) j++; if (j == wn) return 1; } a = b; } return 0;
+    case '|': if (vn < wn) return 0; for (unsigned j = 0; j < wn; j++) if (!CH(v[j], w[j])) return 0; return vn == wn || v[wn] == '-';
+    }
+    #undef CH
+    return 0;
+}
+static int nth(const char *s, unsigned n, unsigned pos) {   /* an+b, odd, even against a position from 1 */
+    trim(&s, &n);
+    if (same(s, n, "odd")) return pos % 2 == 1;
+    if (same(s, n, "even")) return pos % 2 == 0;
+    long a = 0, b = 0; unsigned i = 0; int sign = 1, has_n = 0;
+    unsigned j = 0; while (j < n && lower(s[j]) != 'n') j++;
+    if (j < n) {
+        has_n = 1;
+        if (j == 0) a = 1; else if (j == 1 && s[0] == '-') a = -1; else if (j == 1 && s[0] == '+') a = 1;
+        else { int x; unsigned q = 0; if (!number(s, j, &q, &x)) return 0; a = x / FX; }
+        i = j + 1;
+    }
+    while (i < n && is_ws(s[i])) i++;
+    if (i < n && (s[i] == '+' || s[i] == '-')) { sign = s[i] == '-' ? -1 : 1; i++; while (i < n && is_ws(s[i])) i++; }
+    if (i < n) { int x; unsigned q = i; if (!number(s, n, &q, &x)) return 0; b = sign * (long)(x / FX); }
+    if (!has_n) return (long)pos == b;
+    if (a == 0) return (long)pos == b;
+    long t = (long)pos - b;
+    return t % a == 0 && t / a >= 0;
+}
+static int match_list(const struct dom *d, int k, const char *s, unsigned n);
+static int compound(const struct dom *d, int k, const char *s, unsigned n) {
+    const struct dom_node *x = &d->n[k];
+    if (x->type != DOM_ELEM || k == 0) return 0;
+    unsigned i = 0;
+    while (i < n) {
+        char c = s[i];
+        if (c == '*') { i++; continue; }
+        if (c == '.' || c == '#') {
+            unsigned a = ++i; while (i < n && is_ident(s[i])) i++;
+            if (c == '.') { if (!dom_has_class(d, k, s + a, i - a)) return 0; }
+            else { const char *v; unsigned vn; if (!dom_attr(d, k, "id", &v, &vn) || vn != i - a) return 0; for (unsigned j = 0; j < vn; j++) if (v[j] != s[a + j]) return 0; }
+            continue;
+        }
+        if (c == '[') { unsigned a = ++i; char q = 0; while (i < n && (q || s[i] != ']')) { if (q) { if (s[i] == q) q = 0; } else if (s[i] == '"' || s[i] == '\'') q = s[i]; i++; }
+                        if (!attr_match(d, k, s + a, i - a)) return 0; i++; continue; }
+        if (c == ':') {
+            if (i + 1 < n && s[i + 1] == ':') return 0;   /* a pseudo-element is never an element */
+            unsigned a = ++i; while (i < n && is_ident(s[i])) i++;
+            const char *p = s + a; unsigned pn = i - a, as = 0, an = 0;
+            if (i < n && s[i] == '(') { int depth = 1; as = ++i; while (i < n && depth) { if (s[i] == '(') depth++; else if (s[i] == ')') depth--; i++; } an = depth ? i - as : i - 1 - as; }
+            unsigned of, at;
+            if (same(p, pn, "first-child")) { if (dom_elem_index(d, k, &of) != 1) return 0; }
+            else if (same(p, pn, "last-child")) { at = dom_elem_index(d, k, &of); if (at != of) return 0; }
+            else if (same(p, pn, "only-child")) { dom_elem_index(d, k, &of); if (of != 1) return 0; }
+            else if (same(p, pn, "nth-child")) { if (!nth(s + as, an, dom_elem_index(d, k, &of))) return 0; }
+            else if (same(p, pn, "nth-last-child")) { at = dom_elem_index(d, k, &of); if (!nth(s + as, an, of - at + 1)) return 0; }
+            else if (same(p, pn, "link") || same(p, pn, "any-link")) { if (!same(x->tag, 1, "a") || x->tag[1] || !dom_attr(d, k, "href", 0, 0)) return 0; }
+            else if (same(p, pn, "root")) { if (x->parent != 0 || !same(x->tag, 4, "html") || x->tag[4]) return 0; }
+            else if (same(p, pn, "not")) { if (match_list(d, k, s + as, an)) return 0; }
+            else if (same(p, pn, "is") || same(p, pn, "where") || same(p, pn, "matches")) { if (!match_list(d, k, s + as, an)) return 0; }
+            else if (same(p, pn, "checked")) { if (!dom_attr(d, k, "checked", 0, 0) && !dom_attr(d, k, "selected", 0, 0)) return 0; }
+            else if (same(p, pn, "disabled")) { if (!dom_attr(d, k, "disabled", 0, 0)) return 0; }
+            else return 0;   /* :hover, :focus, :visited and the rest: a page at rest */
+            continue;
+        }
+        if (is_ident(c)) {
+            unsigned a = i; while (i < n && is_ident(s[i])) i++;
+            unsigned m = i - a, j = 0;
+            for (; j < m && x->tag[j]; j++) if (lower(s[a + j]) != x->tag[j]) return 0;
+            if (j != m || x->tag[j]) return 0;
+            continue;
+        }
+        return 0;   /* something this engine does not read: no match */
+    }
+    return 1;
+}
+static int match_list(const struct dom *d, int k, const char *s, unsigned n) {   /* :not() and :is() take simple compound lists */
+    unsigned i = 0;
+    while (i <= n) {
+        unsigned a = i; int depth = 0; while (i < n && (depth || s[i] != ',')) { if (s[i] == '(') depth++; else if (s[i] == ')') depth--; i++; }
+        const char *t = s + a; unsigned tn = i - a; trim(&t, &tn);
+        if (tn && compound(d, k, t, tn)) return 1;
+        i++;
+    }
+    return 0;
+}
+static int match_from(const struct ctx *c, const struct rule *r, int ci, int k) {
+    const struct comp *p = &c->c[r->first + (unsigned)ci];
+    if (!compound(c->d, k, p->s, p->n)) return 0;
+    if (ci == 0) return 1;
+    const struct dom *d = c->d;
+    switch (p->comb) {
+    case '>': { int q = d->n[k].parent; return q > 0 && match_from(c, r, ci - 1, q); }
+    case '+': { int q = dom_prev_elem(d, k); return q >= 0 && match_from(c, r, ci - 1, q); }
+    case '~': for (int q = dom_prev_elem(d, k); q >= 0; q = dom_prev_elem(d, q)) if (match_from(c, r, ci - 1, q)) return 1; return 0;
+    default: for (int q = d->n[k].parent; q > 0; q = d->n[q].parent) if (match_from(c, r, ci - 1, q)) return 1; return 0;
+    }
+}
+
+static unsigned specificity(const char *s, unsigned n) {
+    unsigned a = 0, b = 0, cc = 0;
+    for (unsigned i = 0; i < n; ) {
+        char ch = s[i];
+        if (ch == '#') { a++; i++; while (i < n && is_ident(s[i])) i++; }
+        else if (ch == '.' || ch == '[') { b++; if (ch == '[') { while (i < n && s[i] != ']') i++; } i++; while (i < n && is_ident(s[i])) i++; }
+        else if (ch == ':') {
+            int el = i + 1 < n && s[i + 1] == ':'; i += el ? 2 : 1;
+            unsigned p = i; while (i < n && is_ident(s[i])) i++;
+            int where = same(s + p, i - p, "where"), inner = same(s + p, i - p, "not") || same(s + p, i - p, "is") || where;
+            if (i < n && s[i] == '(') {
+                unsigned as = ++i; int depth = 1; while (i < n && depth) { if (s[i] == '(') depth++; else if (s[i] == ')') depth--; i++; }
+                if (inner && !where) { unsigned e = as, end = depth ? i : i - 1; while (e < end && s[e] != ',') e++; unsigned x = specificity(s + as, e - as); a += x >> 16; b += x >> 8 & 255; cc += x & 255; }
+            }
+            if (!inner) { if (el) cc++; else b++; }
+        }
+        else if (is_ident(ch)) { cc++; while (i < n && is_ident(s[i])) i++; }
+        else i++;
+    }
+    if (a > 255) a = 255; if (b > 255) b = 255; if (cc > 255) cc = 255;
+    return a << 16 | b << 8 | cc;
+}
+static void add_rule(struct ctx *c, const char *s, unsigned n, const char *decl, unsigned dl) {
+    trim(&s, &n);
+    if (!n || c->nr >= c->rcap) return;
+    unsigned first = c->nc; char comb = ' ';
+    unsigned i = 0;
+    while (i < n) {
+        while (i < n && is_ws(s[i])) i++;
+        if (i < n && (s[i] == '>' || s[i] == '+' || s[i] == '~')) { comb = s[i++]; continue; }
+        if (i >= n) break;
+        unsigned a = i; int depth = 0; char q = 0;
+        while (i < n && (q || depth || (!is_ws(s[i]) && s[i] != '>' && s[i] != '+' && s[i] != '~'))) {
+            if (q) { if (s[i] == q) q = 0; } else if (s[i] == '"' || s[i] == '\'') q = s[i]; else if (s[i] == '(' || s[i] == '[') depth++; else if (s[i] == ')' || s[i] == ']') depth--;
+            i++;
+        }
+        if (c->nc >= c->ccap || c->nc - first >= 32) { c->nc = first; return; }
+        c->c[c->nc].s = s + a; c->c[c->nc].n = (unsigned short)(i - a); c->c[c->nc].comb = c->nc == first ? 0 : comb; c->nc++;
+        comb = ' ';
+    }
+    if (c->nc == first) return;
+    struct rule *r = &c->r[c->nr++];
+    r->first = first; r->ncomp = (unsigned char)(c->nc - first); r->ua = (unsigned char)c->ua; r->decl = decl; r->dl = dl;
+    r->spec = specificity(s, n); r->order = c->order++;
+}
+
+static int media_ok(const struct ctx *c, const char *s, unsigned n) {
+    unsigned i = 0;
+    while (i <= n) {
+        unsigned a = i; while (i < n && s[i] != ',') i++;
+        const char *q = s + a; unsigned qn = i - a; trim(&q, &qn);
+        int ok = 1, neg = 0; unsigned j = 0; const char *t; unsigned tn;
+        while (token(q, qn, &j, &t, &tn)) {
+            if (same(t, tn, "not")) neg = 1;
+            else if (same(t, tn, "only") || same(t, tn, "and") || same(t, tn, "screen") || same(t, tn, "all")) ;
+            else if (t[0] == '(') {   /* (feature: value) */
+                const char *f = t + 1; unsigned fn = tn >= 2 ? tn - 2 : 0, k = 0;
+                while (k < fn && f[k] != ':') k++;
+                const char *nm = f; unsigned nn = k; trim(&nm, &nn);
+                const char *v = f + k + 1; unsigned vn = k < fn ? fn - k - 1 : 0; trim(&v, &vn);
+                struct css_len l; int vok = vn && length(c, v, vn, 16 * FX, &l) && l.unit == CSS_PX;
+                long px = vok ? l.v / FX : 0;
+                if (same(nm, nn, "min-width")) ok &= vok && c->vw / FX >= px;
+                else if (same(nm, nn, "max-width")) ok &= vok && c->vw / FX <= px;
+                else if (same(nm, nn, "min-height")) ok &= vok && c->vh / FX >= px;
+                else if (same(nm, nn, "max-height")) ok &= vok && c->vh / FX <= px;
+                else if (same(nm, nn, "prefers-color-scheme")) ok &= same(v, vn, "light");
+                else if (same(nm, nn, "orientation")) ok &= same(v, vn, "landscape") == (c->vw > c->vh);
+                else if (same(nm, nn, "hover") || same(nm, nn, "any-hover")) ok &= same(v, vn, "hover");
+                else if (same(nm, nn, "pointer") || same(nm, nn, "any-pointer")) ok &= same(v, vn, "fine");
+                else if (same(nm, nn, "prefers-reduced-motion")) ok &= same(v, vn, "no-preference");
+                else ok = 0;
+            }
+            else ok = 0;   /* print, speech, or a type this is not */
+        }
+        if (ok != neg) return 1;
+        i++;
+    }
+    return 0;
+}
+static unsigned block_end(const char *s, unsigned n, unsigned i) {   /* s[i] is '{': the index of its '}' (or n) */
+    int depth = 0; char q = 0;
+    for (; i < n; i++) {
+        if (q) { if (s[i] == '\\') i++; else if (s[i] == q) q = 0; continue; }
+        if (s[i] == '"' || s[i] == '\'') q = s[i];
+        else if (s[i] == '/' && i + 1 < n && s[i + 1] == '*') { i += 2; while (i + 1 < n && !(s[i] == '*' && s[i + 1] == '/')) i++; i++; }
+        else if (s[i] == '{') depth++;
+        else if (s[i] == '}' && --depth == 0) return i;
+    }
+    return n;
+}
+static void sheet(struct ctx *c, const char *s, unsigned n) {
+    unsigned i = 0;
+    while (i < n) {
+        while (i < n && (is_ws(s[i]) || s[i] == ';' || s[i] == '}')) i++;
+        if (i + 1 < n && s[i] == '/' && s[i + 1] == '*') { i += 2; while (i + 1 < n && !(s[i] == '*' && s[i + 1] == '/')) i++; i += 2; continue; }
+        if (i + 3 < n && s[i] == '<' && s[i + 1] == '!' && s[i + 2] == '-' && s[i + 3] == '-') { i += 4; continue; }
+        if (i + 2 < n && s[i] == '-' && s[i + 1] == '-' && s[i + 2] == '>') { i += 3; continue; }
+        if (i >= n) break;
+        unsigned a = i; char q = 0;
+        while (i < n && (q || (s[i] != '{' && s[i] != ';'))) { if (q) { if (s[i] == q) q = 0; } else if (s[i] == '"' || s[i] == '\'') q = s[i]; i++; }
+        if (i >= n) break;
+        if (s[i] == ';') { i++; continue; }   /* @import, @charset, a stray statement */
+        unsigned e = block_end(s, n, i);
+        const char *pre = s + a; unsigned pn = i - a; trim(&pre, &pn);
+        if (pn && pre[0] == '@') {
+            if (begins(pre, pn, "@media") && media_ok(c, pre + 6, pn - 6)) sheet(c, s + i + 1, e - i - 1);
+            else if (begins(pre, pn, "@layer") || begins(pre, pn, "@supports") || begins(pre, pn, "@container")) {
+                if (begins(pre, pn, "@layer") || !begins(pre + 9, pn - 9, " not")) sheet(c, s + i + 1, e - i - 1);
+            }
+        } else {
+            unsigned j = 0;
+            while (j <= pn) {   /* one rule per selector in the list */
+                unsigned b = j; int depth = 0;
+                while (j < pn && (depth || pre[j] != ',')) { if (pre[j] == '(' || pre[j] == '[') depth++; else if (pre[j] == ')' || pre[j] == ']') depth--; j++; }
+                add_rule(c, pre + b, j - b, s + i + 1, e > i ? e - i - 1 : 0);
+                j++;
+            }
+        }
+        i = e + 1;
+    }
+}
+
+static void initial(struct css_style *st) {
+    unsigned char *b = (unsigned char *)st; for (unsigned i = 0; i < sizeof *st; i++) b[i] = 0;
+    st->display = CSS_D_INLINE; st->visible = 1; st->weight = 400; st->color = 0xFF000000u; st->font_size = 16 * FX; st->family = CSS_SERIF;   /* a browser's default face is a serif */
+    for (int j = 0; j < 4; j++) { st->border_c[j] = CURRENT; st->border_w[j] = 3 * FX; }
+    st->width.unit = st->height.unit = CSS_AUTO; st->max_width.unit = CSS_NONE; st->min_height.unit = CSS_PX;
+}
+static void hints(struct ctx *c, struct css_style *st, int k) {   /* presentational attributes: under every author rule */
+    const struct dom *d = c->d; const char *v; unsigned vn; unsigned col; struct css_len l;
+    if (dom_attr(d, k, "align", &v, &vn) && st->display != CSS_D_INLINE && st->display != CSS_D_INLINE_BLOCK)
+        st->align = same(v, vn, "center") || same(v, vn, "middle") ? CSS_CENTER : same(v, vn, "right") ? CSS_RIGHT : same(v, vn, "justify") ? CSS_JUSTIFY : st->align;
+    if (dom_attr(d, k, "bgcolor", &v, &vn) && css_color(v, vn, &col)) st->background = col;
+    if (d->n[k].tag[0] == 'f' && same(d->n[k].tag, 4, "font") && dom_attr(d, k, "color", &v, &vn) && css_color(v, vn, &col)) st->color = col;
+    if (dom_attr(d, k, "width", &v, &vn)) { unsigned e = 0; while (e < vn && (is_digit(v[e]) || v[e] == '.')) e++;
+        if (e && length(c, v, e == vn ? vn : e + (v[e] == '%'), st->font_size, &l)) st->width = l; else if (e == vn && e) { int x; unsigned q = 0; if (number(v, vn, &q, &x)) { st->width.unit = CSS_PX; st->width.v = x; } } }
+    if (dom_attr(d, k, "height", &v, &vn)) { int x; unsigned q = 0; if (number(v, vn, &q, &x)) { st->height.unit = q < vn && v[q] == '%' ? CSS_PCT : CSS_PX; st->height.v = x; } }
+}
+
+unsigned css_cascade(struct dom *d, const char *const *sh, const unsigned *len, unsigned nsheet, struct css_style *out, unsigned max,
+                     unsigned vw, unsigned vh, void *scratch, unsigned scratch_size) {
+    struct ctx C, *c = &C;
+    c->d = d; c->vw = (int)vw * FX; c->vh = (int)vh * FX; c->root_fs = 16 * FX; c->order = 0;
+    c->rcap = scratch_size / 2 / sizeof(struct rule); c->r = (struct rule *)scratch; c->nr = 0;
+    c->c = (struct comp *)((char *)scratch + c->rcap * sizeof(struct rule)); c->ccap = (scratch_size - c->rcap * (unsigned)sizeof(struct rule)) / sizeof(struct comp); c->nc = 0;
+    c->ua = 1; sheet(c, UA, sizeof UA - 1);
+    c->ua = 0; for (unsigned i = 0; i < nsheet; i++) if (sh[i]) sheet(c, sh[i], len[i]);
+    unsigned ns = 0;
+    struct css_style root; initial(&root); root.display = CSS_D_BLOCK;
+    for (unsigned k = 0; k < d->count; k++) {
+        struct dom_node *x = &d->n[k];
+        if (x->type != DOM_ELEM) continue;
+        if (ns >= max) return k == 0 ? 0 : ns;
+        const struct css_style *p = x->parent >= 0 && d->n[x->parent].style >= 0 ? &out[d->n[x->parent].style] : &root;
+        struct css_style *st = &out[ns]; x->style = (int)ns++;
+        initial(st);
+        st->color = p->color; st->font_size = p->font_size; st->line_height = p->line_height; st->weight = p->weight; st->italic = p->italic;
+        st->align = p->align; st->white_space = p->white_space; st->list = p->list; st->family = p->family; st->visible = p->visible;
+        st->underline = p->underline; st->strike = p->strike; st->text_indent = p->text_indent; st->collapse = p->collapse; st->spacing = p->spacing;
+        if (k == 0) { st->display = CSS_D_BLOCK; continue; }
+        if (p->display == CSS_D_NONE) { st->display = CSS_D_NONE; continue; }   /* nothing under display:none is drawn */
+        unsigned m[MATCH_MAX]; unsigned nm = 0;
+        for (unsigned r = 0; r < c->nr && nm < MATCH_MAX; r++) if (match_from(c, &c->r[r], c->r[r].ncomp - 1, (int)k)) {
+            unsigned long long key = (unsigned long long)!c->r[r].ua << 56 | (unsigned long long)c->r[r].spec << 24 | c->r[r].order;
+            unsigned j = nm++;
+            while (j > 0) {
+                const struct rule *o = &c->r[m[j - 1]];
+                unsigned long long ok = (unsigned long long)!o->ua << 56 | (unsigned long long)o->spec << 24 | o->order;
+                if (ok <= key) break;
+                m[j] = m[j - 1]; j--;
+            }
+            m[j] = r;
+        }
+        const char *inl; unsigned il; int has_inline = dom_attr(d, (int)k, "style", &inl, &il);
+        for (int pass = 0; pass < 2; pass++) {
+            int hinted = 0;
+            for (unsigned j = 0; j < nm; j++) {
+                if (pass == 1 && !hinted && !c->r[m[j]].ua) { hints(c, st, (int)k); hinted = 1; }
+                decls(c, st, p, c->r[m[j]].decl, c->r[m[j]].dl, 0, pass);
+            }
+            if (pass == 1 && !hinted) hints(c, st, (int)k);
+            if (has_inline) decls(c, st, p, inl, il, 0, pass);
+            for (unsigned j = 0; j < nm; j++) if (!c->r[m[j]].ua) decls(c, st, p, c->r[m[j]].decl, c->r[m[j]].dl, 1, pass);
+            if (has_inline) decls(c, st, p, inl, il, 1, pass);
+        }
+        if (x->parent == 0 && x->tag[0] == 'h' && x->tag[1] == 't') c->root_fs = st->font_size;   /* rem counts from <html> */
+        for (int j = 0; j < 4; j++) {
+            if (st->border_c[j] == CURRENT) st->border_c[j] = st->color;
+            if (!st->border_style[j]) st->border_w[j] = 0;
+        }
+    }
+    return ns;
+}
+
+const struct css_style *css_of(const struct dom *d, const struct css_style *styles, int k) {
+    while (k >= 0 && d->n[k].style < 0) k = d->n[k].parent;
+    return k >= 0 ? &styles[d->n[k].style] : 0;
+}

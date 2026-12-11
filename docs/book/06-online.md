@@ -34,6 +34,8 @@ Blackcomb is the web browser, in `arch/arm64/browser.c`. It downloads a page int
 
 One line, and it decides how much the Pi can download in one go. `6u << 20` means 6 shifted left by 20 bits, which is 6 × 1,048,576 bytes: 6 MiB, including the **headers**, the short labels a web server sends before the page itself. The job that builds each release reads this same number, as you will see.
 
+Version 25.3 starts a new engine for Blackcomb, built to match Chrome rather than guess at it. `drivers/dom.c` turns the page into a tree, `drivers/css.c` works out each element's style, `drivers/layout.c` places every box and line, and `drivers/paint.c` draws them. Ten saved pages are laid out and drawn with the Pi's own fonts and compared with what Chrome draws for the same pages: every box and line within 2 pixels, and the pictures alike block for block.
+
 > **Try it yourself** Open Blackcomb from the dock and visit a plain page such as `example.com`. Then type `update` in Terminal. The same networking code asks GitHub whether a newer Joshua Tree is out.
 
 ## Summary

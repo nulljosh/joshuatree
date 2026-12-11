@@ -69,11 +69,17 @@ void ttf_free(ttf_font_t *font);
    Caller must ttf_free_glyph(out) when done, even on an empty (whitespace)
    glyph, unless this returns nonzero. */
 int ttf_glyph(ttf_font_t *font, unsigned int codepoint, float px_size, ttf_glyph_t *out);
+int ttf_glyph_at(ttf_font_t *font, unsigned int codepoint, float px_size, int shift_64, ttf_glyph_t *out);   /* shifted 0..63 / 64 px right */
 
 void ttf_free_glyph(ttf_glyph_t *g);
 
 /* Horizontal advance for codepoint at px_size, in pixels (rounded). */
 int ttf_advance(ttf_font_t *font, unsigned int codepoint, float px_size);
+/* 25.2.0: in font units (layout.c measures in 1/64 px from these, with no float and no rounding per glyph) */
+int ttf_units_per_em(ttf_font_t *font);
+int ttf_advance_units(ttf_font_t *font, unsigned int codepoint);
+int ttf_kern_units(ttf_font_t *font, unsigned int cp1, unsigned int cp2);
+void ttf_vmetrics_units(ttf_font_t *font, int *ascent, int *descent, int *gap);
 int ttf_has(ttf_font_t *font, unsigned int codepoint);   /* 9.2.0: 1 when the face has a glyph for it (the Pi's fallback faces) */
 
 /* Kerning adjustment between two consecutive codepoints at px_size, in

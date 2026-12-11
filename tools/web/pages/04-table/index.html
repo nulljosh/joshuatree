@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Rainfall</title>
+<style>
+body { font-family: sans-serif; margin: 16px; font-size: 14px; }
+table.data { border-collapse: collapse; width: 100%; }
+table.data th, table.data td { border: 1px solid #ccc; padding: 6px 10px; text-align: left; }
+table.data th { background: #f0f4f8; }
+td.num { text-align: right; }
+table.simple td { padding: 4px; }
+caption { font-weight: bold; padding: 4px; }
+</style>
+</head>
+<body>
+<h1>Rainfall by month</h1>
+<table class="data">
+<tbody>
+<tr><th>Month</th><th>Rain (mm)</th><th>Days with rain</th><th>Notes</th></tr>
+<tr><td>January</td><td class="num">31</td><td class="num">4</td><td>Cold and dry most of the month</td></tr>
+<tr><td>February</td><td class="num">28</td><td class="num">5</td><td>One big storm</td></tr>
+<tr><td>March</td><td class="num">22</td><td class="num">3</td><td></td></tr>
+<tr><td colspan="2">Total for the quarter</td><td class="num">12</td><td>81 mm in all</td></tr>
+</tbody>
+</table>
+<p>A table with no styles of its own:</p>
+<table class="simple">
+<tbody>
+<tr><td>a</td><td>a much longer cell than the others</td></tr>
+<tr><td>bb</td><td>c</td></tr>
+</tbody>
+</table>
+<table border="0">
+<tbody>
+<tr><td>Name</td><td>Joshua Tree</td></tr>
+<tr><td>Kind</td><td>Operating system</td></tr>
+</tbody>
+</table>
+</body>
+</html>
