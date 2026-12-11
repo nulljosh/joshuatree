@@ -1,0 +1,15 @@
+<!DOCTYPE html><html><head><title>Submit</title>
+<style>body{font-family:sans-serif;margin:24px}li{margin:2px 0}</style></head>
+<body><h1>Notes</h1>
+<form id="f" action="/save" method="post"><input name="note" id="note" value="Buy cedar"> <button>Add</button> <button type="button" id="clear">Clear</button></form>
+<ul id="out"><li>Buy cedar</li></ul><p id="count">1 note</p>
+<script>
+const out = document.getElementById("out"), f = document.getElementById("f");
+f.addEventListener("submit", e => {
+  e.preventDefault();
+  const li = document.createElement("li"); li.textContent = f.elements.note.value; out.appendChild(li);
+  document.getElementById("count").textContent = out.children.length + (out.children.length === 1 ? " note" : " notes");
+});
+document.getElementById("clear").addEventListener("click", () => { out.textContent = ""; document.getElementById("count").textContent = "0 notes"; });
+</script>
+</body></html>

@@ -11,7 +11,8 @@ Then a page whose script never ends: qjs is stopped after 8 s (`web: scripts ran
 came. Last, the card holds no JT/PAGE.HTM, PAGEJS.HTM or S01.JS: what was browsed is not left on it.
 26.4.0: clicks.html is clicked six times where jtlayout --js --clicks puts each target; each click runs the page again
 with every click so far (webjs.c web_click), the menu link's onclick returns false so it is not followed, and the well
-then matches the host's page after the same clicks.
+then matches the host's page after the same clicks. 26.6.0: nav/go.html's Next button sets location.href and Blackcomb
+follows it; nav/redirect.html calls location.replace as it loads and Blackcomb goes on to /landed.html.
 26.3.0: external.html's <script src> files are fetched by the kernel (browser.c's fetch) to S01.JS on, in the order
 dom.c meets them, a 404 is skipped, and a "<script src" inside a script's string is not counted. Discriminating: make webjs.c's web_scripts return 0 and every page draws its unscripted self, so tabs shows three
 panels and the wells differ. Skips (exit 0) when clang's aarch64 target, ld.lld, qemu-system-aarch64, mtools, cc or PIL
@@ -191,6 +192,19 @@ try:
         hc = Image.new("L", (w[2], w[3]), 255); hc.paste(host.crop((0, 0, w[2], min(w[3], host.size[1]))), (0, 0))
         score = blocks(pi, hc); pi.save(tmp / "clicks-pi.png"); hc.save(tmp / "clicks-host.png")
         check("clicks: after them the Pi's well matches the host's page after the same clicks (%.1f%%): counter 3, menu open, box ticked, Pears picked" % (100 * score), score >= GATE, score)
+    # 26.6.0: scripts that send the page on. A click whose onclick sets location.href is followed; a page that calls
+    # location.replace as it loads goes on by itself
+    key("ctrl", "l"); url = "http://10.0.2.2:%d/nav/go.html" % port
+    ran = uart().count("web: scripts ran in "); type_text(url); key("ret")
+    wait_for("web: scripts ran in ", 60, count=ran + 1); time.sleep(1.0)
+    w = well()
+    if w:
+        cx, cy = host_box("nav/go.html", w[2], url, [], "button", 0)
+        click(w[0] + cx, w[1] + cy)
+    went = wait_for("browser: a script goes to http://10.0.2.2:%d/nav/next.html?from=go" % port, 40)
+    check("nav: a click whose script sets location.href goes there", went and "/nav/next.html?from=go" in seen, [l for l in uart().splitlines() if "script goes" in l][-2:] + seen[-3:])
+    key("ctrl", "l"); type_text("http://10.0.2.2:%d/nav/redirect.html" % port); key("ret")
+    check("nav: a page that calls location.replace as it loads goes on by itself", bool(wait_for("browser: a script goes to http://10.0.2.2:%d/landed.html" % port, 60)) and (time.sleep(2) or "/landed.html" in seen), seen[-3:])
     # a script that never ends: stopped, and the page shows as it came
     laid = uart().count("web: laid out at ")
     key("ctrl", "l"); type_text("http://10.0.2.2:%d/forever.html" % port); key("ret")
