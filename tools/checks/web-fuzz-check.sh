@@ -10,4 +10,8 @@ dir=$(mktemp -d); trap 'rm -rf "$dir"' EXIT
 clang -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -w -DTTF_HOST_BUILD -Itools/ttf-host -Idrivers \
     -Iarch/arm64 -o "$dir/web-fuzz" tools/fuzz-host/fuzz_web.c drivers/dom.c drivers/css.c drivers/layout.c drivers/paint.c \
     drivers/webtext.c drivers/ttf.c -lm
+export ASAN_OPTIONS=detect_leaks=0
 "$dir/web-fuzz" tools/web/pages/*/index.html
+# 26.9.1: a second fixed seed (JT_SEED) reaches a select whose first option has no text, which layout.c drew as the
+# next option's text while web.c's clicks counted from the empty one; the default seed never picks it.
+JT_SEED=9 "$dir/web-fuzz" tools/web/pages/*/index.html

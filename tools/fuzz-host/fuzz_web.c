@@ -136,6 +136,8 @@ static void on_alarm(int s) { (void)s; fprintf(stderr, "FAIL: web.c hung\n"); _e
 
 int main(int argc, char **argv) {
     signal(SIGALRM, on_alarm);
+    const char *seed = getenv("JT_SEED");   /* another fixed seed for a longer hunt; CI keeps the default */
+    if (seed && *seed) { rs ^= strtoull(seed, 0, 10) * 0x2545F4914F6CDD1Dull; if (!rs) rs = 1; }
     web_init();
     if (!arena) { printf("FAIL: no engine\n"); return 1; }
     unsigned pages_n = 0;

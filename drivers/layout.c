@@ -156,12 +156,15 @@ static int control(const struct L *l, int k, const struct css_style *s, int *w, 
         return 1;
     }
     if (is_tag(l, k, "select")) {
-        int best = 0;
+        int best = 0, any = 0;
         for (int c = l->d->n[k].child; c >= 0; c = l->d->n[c].next) {
             if (l->d->n[c].type != DOM_ELEM || !is_tag(l, c, "option")) continue;
-            int x = l->d->n[c].child; if (x < 0 || l->d->n[x].type != DOM_TEXT) continue;
-            int ww = width(l, s, l->d->n[x].text, l->d->n[x].tlen); if (ww > best) best = ww;
-            if (!*label || dom_attr(l->d, c, "selected", 0, 0)) { *label = l->d->n[x].text; *ln = l->d->n[x].tlen; }
+            int x = l->d->n[c].child, txt = x >= 0 && l->d->n[x].type == DOM_TEXT;
+            if (txt) { int ww = width(l, s, l->d->n[x].text, l->d->n[x].tlen); if (ww > best) best = ww; }
+            /* 26.9.1: the first option, or the last one marked selected, even with no text: Chrome shows an empty first
+               option empty, and web.c's clicks count from it. It skipped textless ones and drew the next. */
+            if (!any || dom_attr(l->d, c, "selected", 0, 0)) { *label = txt ? l->d->n[x].text : ""; *ln = txt ? l->d->n[x].tlen : 0; }
+            any = 1;
         }
         *w = best + (int)((long)s->font_size * 1200 / 1000); *h = lh + 2 * FX; return 1;   /* the arrow's room, as Chrome leaves it */
     }
