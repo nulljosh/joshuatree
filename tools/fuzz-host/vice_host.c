@@ -1,0 +1,191 @@
+/* Vancouver Vice on the host (26.10.0): user/vice.c built whole for this Mac or a Linux runner, with the few system
+   calls it makes stubbed (a 800 x 540 window in memory, a log for its serial lines, a tick counter), under
+   -fsanitize=address,undefined. Run by tools/checks/vice-host-check.sh.
+
+   First the money and shops, each case set up by hand and held to what the game must do: a shot walker drops cash and
+   pays nothing until it is picked up; the gun store's counter opens only in its door ring on foot, refuses a hero who
+   cannot pay, sells 30 rounds for $50 and the SMG for $300, and the SMG wrecks a car in two shots, not three; the
+   respray needs a car sat still in the bay for a second and $100, then clears the stars and the cruisers and repaints
+   the car, once a visit, and not at all when a cruiser was close when the car went in. Then a long random play (keys,
+   held directions and draws from a fixed seed) that must never fault and must keep every count in range. */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define JTSYS_H
+#define LIBJT_TEXT_H
+#define LIBJT_HIRES_H
+#define JT_DATA
+#define section(x) unused   /* the app's __attribute__((section(".text.start"))) has no meaning (or Mach-O form) here */
+#define JT_HELD_UP 1
+#define JT_HELD_DOWN 2
+#define JT_HELD_LEFT 4
+#define JT_HELD_RIGHT 8
+#define JT_POLL_PRESENT 1
+#define JT_EV_KEY 1
+#define JT_KEY_UP 256
+#define JT_KEY_DOWN 257
+#define JT_KEY_ESC 259
+#define JT_KEY_LEFT 261
+#define JT_KEY_RIGHT 262
+enum { JT_FACE_BODY = 0, JT_FACE_BOLD = 1, JT_FACE_DISPLAY = 2 };
+struct jt_window_info { unsigned int width, height, pitch; unsigned int *pixels; };
+struct jt_event { unsigned int kind; int a, b; };
+struct jt_tasks { unsigned int ticks, free_kb, total_kb, current, used; };
+
+static char out[1 << 16]; static unsigned outn;
+static int jt_write(int fd, const void *b, unsigned n) {
+    (void)fd;
+    if (outn + n >= sizeof out) outn = 0;   /* a long play: keep the newest lines */
+    memcpy(out + outn, b, n); outn += n; out[outn] = 0; return (int)n;
+}
+static void jt_exit(int code) { exit(code); }
+static int jt_held(void) { return 0; }
+static int jt_sched_yield(void) { return 0; }
+static unsigned fake_ticks;
+static int jt_tasks(struct jt_tasks *t, int kill) { (void)kill; t->ticks = fake_ticks; return 0; }
+static int jt_window_poll(struct jt_event *e, unsigned f) { (void)e; (void)f; return -1; }
+static int jt_window_resized(struct jt_event *e, struct jt_window_info *w) { (void)e; (void)w; return 0; }
+static unsigned pix[800 * 540];
+static int jt_window_open_hires(struct jt_window_info *w) { w->width = 800; w->height = 540; w->pitch = 800; w->pixels = pix; return 0; }
+static void jt_fill(struct jt_window_info *w, int x, int y, int cw, int ch, unsigned c) {
+    for (int yy = y < 0 ? 0 : y; yy < y + ch && yy < (int)w->height; yy++)
+        for (int xx = x < 0 ? 0 : x; xx < x + cw && xx < (int)w->width; xx++) w->pixels[yy * (int)w->pitch + xx] = c;
+}
+static int jt_text_width(int face, const char *s) { (void)face; return 7 * (int)strlen(s); }
+static int jt_text_draw(struct jt_window_info *w, int face, int x, int y, unsigned rgb, const char *s) {
+    jt_fill(w, x, y, jt_text_width(face, s), 10, rgb); return x + jt_text_width(face, s);
+}
+
+#define _start vice_start
+#include "../../user/vice.c"
+
+static int fails;
+#define FAIL(...) do { printf("FAIL: " __VA_ARGS__); printf("\n"); fails++; } while (0)
+static unsigned mark(void) { return outn; }
+static int said(unsigned from, const char *s) { return from <= outn && strstr(out + from, s) != 0; }
+static void ticks(int n) { while (n--) tick(); }
+static void fresh(void) {   /* the city as it starts, the hero on foot at the start, no money, no cops */
+    seed = 0x5EED1234u; start(); score = 0; ammo = 60; smg = 0; set_wanted(0); ndrop = 0; hero = 0;
+    for (int i = ncar - 1; i >= 0; i--) if (cars[i].cop) remove_car(i);
+    for (int i = 0; i < 4; i++) hold[i] = 0;
+    at_counter = bay_t = bay_done = 0;
+}
+static void clear_line(void) {   /* no walker or car on the gun's line from the hero, facing east */
+    for (int i = nped - 1; i >= 0; i--) if (iabs(peds[i].y - py) < 40 * Q) peds[i] = peds[--nped];
+    for (int i = ncar - 1; i >= 0; i--) if (iabs(cars[i].y - py) < 40 * Q) remove_car(i);
+}
+
+static void cash_drops(void) {
+    fresh(); pa = 0; clear_line();
+    peds[nped].x = px + 100 * Q; peds[nped].y = py; peds[nped].dir = 0; nped++;
+    unsigned m = mark(); int was = score;
+    shoot();
+    if (!said(m, "vice: shot a walker")) { FAIL("a walker on the line was not shot"); return; }
+    if (ndrop != 1) FAIL("a shot walker left %d drops, not 1", ndrop);
+    if (score != was) FAIL("a shot walker paid $%d at once; it should drop the cash", score - was);
+    if (ndrop != 1) return;
+    int cash = drops[0].cash;
+    if (cash < 10 || cash > 40) FAIL("a drop of $%d, not $10 to $40", cash);
+    px = drops[0].x; m = mark(); shops_tick();
+    if (ndrop != 0 || score != was + cash || !said(m, "vice: picked up $")) FAIL("walking over $%d left %d drops, $%d", cash, ndrop, score);
+    for (int i = 0; i < 40; i++) drop_cash(px + 2000 * Q, py);
+    if (ndrop != MAXD) FAIL("40 drops kept %d on the ground, not %d", ndrop, MAXD);
+}
+
+static void gun_store(void) {
+    fresh();
+    unsigned m = mark(); int was_ammo = ammo;
+    score = 500; key('1');
+    if (ammo != was_ammo || score != 500) FAIL("1 away from the gun store bought ammo");
+    px = GUN_X * Q; py = GUN_Y * Q; shops_tick();
+    if (!at_counter || !said(m, "vice: at the gun store")) { FAIL("the counter did not open in the door ring"); return; }
+    score = 30; m = mark(); key('1');
+    if (ammo != was_ammo || score != 30 || !said(m, "vice: too poor")) FAIL("$30 bought ammo at $50");
+    score = 120; key('1');
+    if (ammo != was_ammo + 30 || score != 70) FAIL("$120 and 1 left ammo %d and $%d, not %d and $70", ammo, score, was_ammo + 30);
+    key('2');
+    if (smg || score != 70) FAIL("$70 bought the $300 SMG");
+    score = 400; m = mark(); key('2');
+    if (!smg || score != 100 || !said(m, "vice: bought the smg")) FAIL("$400 and 2 left smg %d and $%d", smg, score);
+    key('2');
+    if (score != 100) FAIL("a second SMG was charged");
+    int c = 0; for (; c < ncar && cars[c].cop; c++) {}
+    if (c < ncar) { cars[c].kind = 0; toggle_car(); }
+    driving = -1;
+    px = GUN_X * Q + 200 * Q; shops_tick();
+    if (at_counter) FAIL("the counter stayed open 200 units away");
+    score = 400; key('1');
+    if (score != 400) FAIL("1 bought ammo after walking out");
+    /* the SMG: two shots wreck a car that takes three without it */
+    py = GUN_Y * Q; pa = 0; clear_line();
+    struct car *t = &cars[ncar++]; memset(t, 0, sizeof *t); t->x = px + 120 * Q; t->y = py; t->hp = 3; t->color = PAINT[0];
+    int before = ncar; ammo = 10; shoot(); shoot();
+    if (ncar != before - 1) FAIL("two SMG shots left the car standing (%d cars, were %d)", ncar, before);
+}
+
+static int car_into_bay(void) {   /* the hero in a plain car parked in the bay; the car's index */
+    int i = ncar++; struct car *c = &cars[i]; memset(c, 0, sizeof *c);
+    c->x = BAY_X * Q; c->y = BAY_Y * Q; c->hp = 1; c->color = PAINT[2]; c->kind = 0;
+    driving = i; px = c->x; py = c->y; return i;
+}
+static void respray(void) {
+    fresh(); set_wanted(2); score = 150;
+    int i = car_into_bay(); unsigned m = mark();
+    for (int n = 0; n < 99; n++) shops_tick();
+    if (wanted != 2 || score != 150) FAIL("the respray finished before a second in the bay");
+    shops_tick();
+    if (wanted != 0 || score != 50 || !said(m, "vice: resprayed")) { FAIL("a second in the bay with $150 left %d stars and $%d", wanted, score); return; }
+    int at = driving; (void)i;
+    if (cars[at].color == PAINT[2] || cars[at].hp != 3) FAIL("the resprayed car kept its paint or its damage");
+    for (int n = 0; n < ncar; n++) if (cars[n].cop) FAIL("a cruiser is still chasing after the respray");
+    set_wanted(3); m = mark();
+    for (int n = 0; n < 200; n++) shops_tick();
+    if (wanted != 3 || said(m, "vice: resprayed")) FAIL("a second respray without leaving the bay");
+    cars[driving].x = px = BAY_X * Q + 200 * Q; shops_tick();
+    cars[driving].x = px = BAY_X * Q; score = 150; m = mark();
+    for (int n = 0; n < 100; n++) shops_tick();
+    if (wanted != 0 || !said(m, "vice: resprayed")) FAIL("driving out and back in did not allow another respray");
+
+    fresh(); set_wanted(2); score = 150; car_into_bay();
+    struct car *cop = &cars[ncar++]; memset(cop, 0, sizeof *cop); cop->cop = 1; cop->x = px + 150 * Q; cop->y = py; cop->color = COPC;
+    m = mark();
+    for (int n = 0; n < 150; n++) shops_tick();
+    if (wanted != 2 || score != 150 || !said(m, "vice: respray seen")) FAIL("a cruiser 150 units off watched, and the respray still ran");
+
+    fresh(); set_wanted(2); score = 60; car_into_bay(); m = mark();
+    for (int n = 0; n < 150; n++) shops_tick();
+    if (wanted != 2 || score != 60 || !said(m, "vice: respray too poor")) FAIL("$60 bought a $100 respray");
+
+    fresh(); set_wanted(1); score = 150; car_into_bay(); cars[driving].v = 200;
+    for (int n = 0; n < 150; n++) shops_tick();
+    if (wanted != 1) FAIL("a car driving through the bay at speed was resprayed");
+}
+
+static void random_play(void) {   /* keys, held directions and draws from a fixed seed: no fault, every count in range */
+    fresh(); score = 1000; win.width = 800; win.height = 540; win.pitch = 800; win.pixels = pix;
+    static const int K[] = { 'w', 'w', 'w', 'a', 'd', 's', 'e', ' ', ' ', 'r', '\t', '1', '2', 'p', 'p',
+                             JT_KEY_UP, JT_KEY_LEFT, JT_KEY_RIGHT, JT_KEY_DOWN };
+    unsigned r = 12345;
+    for (int step = 0; step < 60000 && !fails; step++) {
+        r = r * 1103515245u + 12345u;
+        if ((r >> 16) % 7 == 0) key(K[(r >> 8) % (sizeof K / sizeof K[0])]);
+        if ((r >> 20) % 97 == 0) { px = GUN_X * Q; py = GUN_Y * Q; if (driving >= 0) { cars[driving].x = px; cars[driving].y = py; } }
+        if ((r >> 20) % 89 == 0 && driving >= 0) { cars[driving].x = px = BAY_X * Q; cars[driving].y = py = BAY_Y * Q; cars[driving].v = 0; }
+        if (!paused) tick();
+        for (int d = 0; d < 4; d++) if (hold[d] > 0) hold[d]--;
+        if (step % 50 == 0) draw();
+        if (score < 0 || ammo < 0 || ammo > 999 || wanted < 0 || wanted > 5 || ncar < 0 || ncar > MAXC || nped < 0 || nped > MAXP ||
+            ndrop < 0 || ndrop > MAXD || driving >= ncar || hdrv[0] >= ncar || hdrv[1] >= ncar)
+            FAIL("step %d: a count out of range (score %d ammo %d wanted %d cars %d walkers %d drops %d driving %d)",
+                 step, score, ammo, wanted, ncar, nped, ndrop, driving);
+    }
+}
+
+int main(void) {
+    struct jt_window_info *w = &win; jt_window_open_hires(w);
+    cash_drops(); gun_store(); respray(); random_play();
+    if (fails) { printf("FAIL: %d Vancouver Vice shop rule(s) broke\n", fails); return 1; }
+    puts("PASS: Vancouver Vice on the host under ASan and UBSan: cash drops pay when picked up, the gun store sells ammo and the SMG only in its door ring and only to a hero who can pay, the SMG wrecks a car in two shots, the respray needs a still car, a second and $100, clears the stars and cruisers once a visit and not under a cruiser's eye; 60000 ticks of random play kept every count in range");
+    return 0;
+}

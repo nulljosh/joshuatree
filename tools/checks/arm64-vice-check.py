@@ -6,7 +6,9 @@ to keep a PNG of each step and a clip of the hero walking the city (vice.gif, an
 and uploads them as the vice-shots artifact.
 
 Discriminating: user/vice.c with its draw() returning at once leaves the window blank, so the asphalt and jacket counts fail;
-with tick() emptied the hero never walks, so "vice: walked" never comes."""
+with tick() emptied the hero never walks, so "vice: walked" never comes. 26.10.0: the walk east from the start goes
+through Gastown Guns' door ring, so "vice: at the gun store" must come (tools/checks/vice-host-check.sh holds the shops
+to their rules on the host)."""
 import json
 import os
 import shutil
@@ -79,10 +81,11 @@ try:
     asph, shirt, lane = count(a, ASPH), count(a, SHIRT), count(a, LANE)
     assert asph > 2000, "Vice: too little asphalt in the window (%d px)\n%s" % (asph, uart()[-600:])
     assert shirt > 20, "Vice: the hero's red jacket is not drawn (%d px)" % shirt
+    assert "vice: gun store and respray open" in uart()[n:], "Vice: the shops did not open\n" + uart()[-400:]
     assert lane > 50, "Vice: no lane paint (%d px)" % lane
 
     n = len(uart()); held("w", 1.5)
-    wait("vice: walked", 15, n); time.sleep(.5)
+    wait("vice: walked", 15, n); wait("vice: at the gun store", 5, n); time.sleep(.5)
     b = shot("vice-b")
     assert win(a).tobytes() != win(b).tobytes(), "Vice: walking did not move the picture"
     keep("2-walked", b)
@@ -112,7 +115,7 @@ try:
     wait("M3c app vice exit 0", 15, n)
     assert "EL0 fault" not in uart()[base:], "Vice faulted\n" + uart()[-600:]
     print("PASS: Spotlight finds Vancouver Vice by vice and vancouver; at EL0 the city draws (%d px asphalt, %d lane, %d jacket), "
-          "a held w walks the hero and moves the picture, p pauses and plays, Esc closes, no fault" % (asph, lane, shirt), flush=True)
+          "a held w walks the hero through the gun store's door and moves the picture, p pauses and plays, Esc closes, no fault" % (asph, lane, shirt), flush=True)
 finally:
     if f: f.close()
     if s: s.close()
