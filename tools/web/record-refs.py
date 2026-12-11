@@ -75,7 +75,12 @@ def main():
             m = re.search(r"<head[^>]*>", html, re.I)
             html = html[:m.end()] + head + html[m.end():] if m else head + html
             (dst / "index.html").write_text(html)
-            pg.goto((dst / "index.html").as_uri()); pg.evaluate("document.fonts.ready"); pg.wait_for_timeout(200)
+            pg.goto((dst / "index.html").as_uri())
+            # every face loaded, then a fresh layout: a control sized before its font arrived keeps the fallback's width
+            pg.evaluate("""async () => { await Promise.all([...document.fonts].map(f => f.load())); await document.fonts.ready;
+                           const h = document.documentElement; h.style.display = 'none'; void h.offsetHeight; h.style.display = '';
+                           await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); }""")
+            pg.wait_for_timeout(100)
             data = pg.evaluate(COLLECT)
             (refs / (d.name + ".json")).write_text(json.dumps(data, separators=(",", ":")))
             pg.screenshot(path=str(refs / (d.name + ".png")), full_page=True)

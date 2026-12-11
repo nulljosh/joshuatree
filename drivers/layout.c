@@ -13,7 +13,8 @@
 enum { A_WORD, A_EDGE, A_BOX, A_BR };
 struct atom {
     unsigned char kind, space;      /* space: a collapsible space comes before it, and a line may break there */
-    unsigned char own;              /* 1: that space is in this atom's own text node (else the one before it) */
+    unsigned char own;              /* 1: that space is in this atom's own text node */
+    int spnode;                     /* the text node that space is in */
     int w, sw;                      /* the atom's width; sw the space's */
     int up, down;                   /* a box: its height above and below the baseline */
     int node, bgk;                  /* bgk: the inline element whose background is behind it, or -1 */
@@ -24,11 +25,12 @@ struct atom {
 static struct atom atoms[ATOMS];
 static unsigned atop;               /* atoms in use: a box's own lines gather above its parent's */
 
-struct L { const struct dom *d; const struct css_style *st; const struct lay_font *f; struct lay *o; int depth; };
+struct L { const struct dom *d; const struct css_style *st; const struct lay_font *f; struct lay *o; int depth;
+           int ovr_k; struct css_style ovr; };   /* a table cell's style with its collapsed borders halved */
 struct res { int top, bottom, mb, base, base_set, slot, nslot; };
 struct fl { int end, pend, first, first_set, base, base_set; };
 
-static const struct css_style *S(const struct L *l, int k) { return css_of(l->d, l->st, k); }
+static const struct css_style *S(const struct L *l, int k) { return k == l->ovr_k && k >= 0 ? &l->ovr : css_of(l->d, l->st, k); }
 static int coll(int a, int b) { if (a >= 0 && b >= 0) return a > b ? a : b; if (a < 0 && b < 0) return a < b ? a : b; return a + b; }
 static int len(struct css_len v, int base) { return v.unit == CSS_PX ? v.v : v.unit == CSS_PCT ? (int)((long)v.v * base / (100 * FX)) : 0; }
 static int is_tag(const struct L *l, int k, const char *t) { const char *a = l->d->n[k].tag; while (*t && *a == *t) a++, t++; return !*t && !*a; }
@@ -37,7 +39,7 @@ static int blocky(const struct css_style *s) {
     return s->display == CSS_D_BLOCK || s->display == CSS_D_LIST_ITEM || s->display == CSS_D_TABLE || s->display == CSS_D_FLEX
         || s->display == CSS_D_TABLE_ROW || s->display == CSS_D_TABLE_CELL || s->display == CSS_D_TABLE_GROUP || (s->floated && s->display != CSS_D_INLINE);
 }
-static int replaced(const struct L *l, int k) { return is_tag(l, k, "img") || is_tag(l, k, "input") || is_tag(l, k, "button") || is_tag(l, k, "select") || is_tag(l, k, "textarea") || is_tag(l, k, "video") || is_tag(l, k, "iframe") || is_tag(l, k, "canvas") || is_tag(l, k, "svg"); }
+static int replaced(const struct L *l, int k) { return is_tag(l, k, "img") || is_tag(l, k, "input") || is_tag(l, k, "select") || is_tag(l, k, "textarea") || is_tag(l, k, "video") || is_tag(l, k, "iframe") || is_tag(l, k, "canvas") || is_tag(l, k, "svg"); }
 
 static int emit(struct L *l, int kind, int x, int y, int w, int h, unsigned color, int node, const struct css_style *st) {
     struct lay *o = l->o;
@@ -130,22 +132,22 @@ static void intrinsic(const struct L *l, int k, int *minw, int *maxw, int depth)
 }
 
 /* ---- form controls, at a browser's default size ---- */
+static int is_type(const char *t, unsigned n, const char *w) { unsigned i = 0; for (; i < n && w[i]; i++) if ((t[i] | 32) != w[i]) return 0; return i == n && !w[i]; }
 static int control(const struct L *l, int k, const struct css_style *s, int *w, int *h, const char **label, unsigned *ln) {
     const char *t; unsigned tn; int a, d; metrics(l, s, &a, &d);
     int lh = line_h(l, s);
     *label = 0; *ln = 0; *h = lh;
     if (is_tag(l, k, "input")) {
         if (!dom_attr(l->d, k, "type", &t, &tn)) { t = "text"; tn = 4; }
-        int box = tn == 8 && (t[0] | 32) == 'c', radio = tn == 5 && (t[0] | 32) == 'r';
-        if (box || radio) { *w = *h = 13 * FX; return 1; }
-        int button = (tn == 6 && (t[0] | 32) == 's') || (tn == 6 && (t[0] | 32) == 'b') || (tn == 5 && (t[0] | 32) == 'r' && (t[2] | 32) == 's');
-        if (button) {
-            if (!dom_attr(l->d, k, "value", label, ln)) { *label = (t[0] | 32) == 'r' ? "Reset" : "Submit"; *ln = (t[0] | 32) == 'r' ? 5 : 6; if ((t[0] | 32) == 'b') *ln = 0; }
+        if (is_type(t, tn, "checkbox") || is_type(t, tn, "radio")) { *w = *h = 13 * FX; return 2; }   /* 2: its baseline is its border box's bottom */
+        int reset = is_type(t, tn, "reset");
+        if (is_type(t, tn, "submit") || is_type(t, tn, "button") || reset) {
+            if (!dom_attr(l->d, k, "value", label, ln)) { *label = reset ? "Reset" : "Submit"; *ln = is_type(t, tn, "button") ? 0 : reset ? 5 : 6; }
             *w = width(l, s, *label, *ln); return 1;
         }
         dom_attr(l->d, k, "value", label, ln);
         if (!*ln) dom_attr(l->d, k, "placeholder", label, ln);
-        *w = 20 * width(l, s, "0", 1) * 9 / 10; return 1;   /* size=20 at an average character */
+        *w = (int)((long)s->font_size * 11325 / 1000); return 1;   /* size=20: Chrome gives 151 px at 13.33 px in Tree Sans (20 average characters plus its widest less its average) */
     }
     if (is_tag(l, k, "textarea")) {
         *w = 20 * width(l, s, "0", 1); *h = 2 * lh;
@@ -160,7 +162,7 @@ static int control(const struct L *l, int k, const struct css_style *s, int *w, 
             int ww = width(l, s, l->d->n[x].text, l->d->n[x].tlen); if (ww > best) best = ww;
             if (!*label || dom_attr(l->d, c, "selected", 0, 0)) { *label = l->d->n[x].text; *ln = l->d->n[x].tlen; }
         }
-        *w = best + 20 * FX; return 1;
+        *w = best + (int)((long)s->font_size * 1200 / 1000); *h = lh + 2 * FX; return 1;   /* the arrow's room, as Chrome leaves it */
     }
     *w = 300 * FX; *h = 150 * FX;   /* video, iframe, canvas, svg: the default replaced size */
     if (is_tag(l, k, "svg")) { *w = 300 * FX; *h = 150 * FX; }
@@ -172,7 +174,7 @@ static struct res block(struct L *l, int k, int x, int y, int cw, int pend);
 static struct atom *atom(void) {
     if (atop >= ATOMS) return 0;
     struct atom *a = &atoms[atop++];
-    a->kind = A_WORD; a->space = 0; a->w = a->sw = a->up = a->down = 0; a->node = -1; a->bgk = -1; a->t = 0; a->n = 0; a->st = 0; a->ia = a->ib = 0;
+    a->kind = A_WORD; a->space = 0; a->own = 0; a->spnode = -1; a->w = a->sw = a->up = a->down = 0; a->node = -1; a->bgk = -1; a->t = 0; a->n = 0; a->st = 0; a->ia = a->ib = 0;
     return a;
 }
 struct gather { int space, any, node, sw; };   /* a collapsible space is waiting (in node, sw wide); anything visible was gathered */
@@ -188,7 +190,7 @@ static void gather_text(struct L *l, int node, int bgk, struct gather *g) {
         else while (i < n && !ws(t[i])) i++;
         struct atom *a = atom(); if (!a) return;
         a->t = t + a0; a->n = i - a0; a->st = s; a->node = node; a->bgk = bgk; a->w = width(l, s, a->t, a->n); a->sw = sw;
-        a->space = (unsigned char)(g->space && g->any); a->own = g->node == node; if (a->space) a->sw = g->sw;   /* a space is as wide as the text it is in */
+        a->space = (unsigned char)(g->space && g->any); a->own = g->node == node; a->spnode = g->node; if (a->space) a->sw = g->sw;   /* a space is as wide as the text it is in */
         g->space = 0; g->any = 1;
         if (s->white_space == CSS_WS_PRE_WRAP && a0 > 0 && ws(t[a0 - 1])) a->space = 2;   /* a break opportunity with no width */
     }
@@ -198,8 +200,14 @@ static void gather_box(struct L *l, int k, const struct css_style *s, int cw, st
     unsigned ia = l->o->count; int w, h, up;
     if (replaced(l, k)) {
         const char *lb = 0; unsigned ln = 0;
-        if (is_tag(l, k, "img")) image_size(l, k, s, cw, &w, &h); else control(l, k, s, &w, &h, &lb, &ln);
-        if (s->border_box && s->width.unit == CSS_PX) w -= e.bl + e.br + e.pl + e.pr;
+        int kind = 1;
+        if (is_tag(l, k, "img")) image_size(l, k, s, cw, &w, &h);
+        else {
+            kind = control(l, k, s, &w, &h, &lb, &ln);
+            if (s->width.unit == CSS_PX || s->width.unit == CSS_PCT) w = len(s->width, cw);   /* a control takes its CSS size */
+            if (s->height.unit == CSS_PX) { h = s->height.v; if (s->border_box) h -= e.bt + e.bb + e.pt + e.pb; }
+        }
+        if (s->border_box && (s->width.unit == CSS_PX || s->width.unit == CSS_PCT)) w -= e.bl + e.br + e.pl + e.pr;
         int bx = e.ml, by = e.mt, bw = e.bl + e.pl + w + e.pr + e.br, bh = e.bt + e.pt + h + e.pb + e.bb;
         if (is_tag(l, k, "img")) emit(l, LAY_IMAGE, bx + e.bl + e.pl, by + e.bt + e.pt, w, h, 0, k, s);
         else {
@@ -207,8 +215,8 @@ static void gather_box(struct L *l, int k, const struct css_style *s, int cw, st
             if (f >= 0) { l->o->it[f].text = lb; l->o->it[f].n = ln; int a, d; metrics(l, s, &a, &d); l->o->it[f].base = by + e.bt + e.pt + (h - (a + d)) / 2 + a; }
         }
         emit(l, LAY_BOX, bx, by, bw, bh, 0, k, s);
-        w = bw + e.ml + e.mr; h = bh + e.mt + e.mb; up = h;   /* an image or a box sits on the baseline */
-        if (!is_tag(l, k, "img") && ln && ia < l->o->count) up = l->o->it[ia].base;   /* a control with text: on its text's baseline */
+        w = bw + e.ml + e.mr; h = bh + e.mt + e.mb; up = kind == 2 ? h - e.mb : h;   /* an image sits on the baseline by its margin box, a checkbox by its border box */
+        if (!is_tag(l, k, "img") && kind == 1 && ia < l->o->count) up = l->o->it[ia].base;   /* a field or button: on its text's baseline, empty or not */
     } else {   /* an inline-block: shrink to fit, then laid out as a block at the origin */
         int mn, mx; intrinsic(l, k, &mn, &mx, l->depth);
         int avail = cw, fit = mx < avail ? mx : avail; if (fit < mn) fit = mn;
@@ -220,7 +228,7 @@ static void gather_box(struct L *l, int k, const struct css_style *s, int cw, st
     }
     struct atom *a = atom(); if (!a) return;
     a->kind = A_BOX; a->w = w; a->up = up; a->down = h - up; a->node = k; a->st = s; a->ia = ia; a->ib = l->o->count;
-    a->space = (unsigned char)(g->space && g->any); a->sw = g->space ? g->sw : width(l, s, " ", 1); g->space = 0; g->any = 1;
+    a->space = (unsigned char)(g->space && g->any); a->spnode = g->node; a->sw = g->space ? g->sw : width(l, s, " ", 1); g->space = 0; g->any = 1;
 }
 static void gather(struct L *l, int k, int from, int to, int bgk, int cw, struct gather *g) {   /* k's children from..to (exclusive, -1 for the end) */
     for (int c = from; c >= 0 && c != to; c = l->d->n[c].next) {
@@ -260,13 +268,15 @@ static int place_line(struct L *l, const struct css_style *cs, unsigned a, unsig
             int th = line_h(l, t->st), u = half_up(th, aa, dd);
             if (u > up) up = u;
             if (th - u > down) down = th - u;
-        } else if (t->kind == A_BOX) {
+        } else if (t->kind == A_BOX && t->st->valign != 1 && t->st->valign != 3) {
             int u = t->up, dn = t->down;
             if (t->st->valign == 2) { int mid = (sa - sd) / 2; u = mid + (t->up + t->down) / 2; dn = t->up + t->down - u; }
             if (u > up) up = u;
             if (dn > down) down = dn;
         }
     }
+    for (unsigned i = a; i < b; i++)   /* top and bottom boxes hang from the line's edges once the rest is known */
+        if (atoms[i].kind == A_BOX && (atoms[i].st->valign == 1 || atoms[i].st->valign == 3)) { int hh = atoms[i].up + atoms[i].down; if (hh > up + down) down = hh - up; }
     int extra = w - used, dx = indent, gap = 0;
     if (cs->align == CSS_CENTER && extra > 0) dx += extra / 2;
     else if (cs->align == CSS_RIGHT && extra > 0) dx += extra;
@@ -304,11 +314,13 @@ static int place_line(struct L *l, const struct css_style *cs, unsigned a, unsig
                 /* the collapsible spaces beside it that are in its own text node, as a browser measures a text node's line */
                 if (t->space == 1 && t->own && i > a) it->lead = t->sw + gap;
                 unsigned j = i + 1; while (j < atop && atoms[j].kind == A_EDGE) j++;
-                if (j < atop && atoms[j].space == 1 && !atoms[j].own) it->trail = atoms[j].sw + (j < b ? gap : 0);
+                if (j < b && atoms[j].space == 1 && atoms[j].spnode == t->node) it->trail = atoms[j].sw + gap;   /* not a space that hangs at the line's end */
             }
         } else if (t->kind == A_BOX) {
             int u = t->up; if (t->st->valign == 2) { int mid = (sa - sd) / 2; u = mid + (t->up + t->down) / 2; }
-            shift(l, t->ia, t->ib, cx, bl - u);
+            int top = bl - u;
+            if (t->st->valign == 1) top = y; else if (t->st->valign == 3) top = y + up + down - (t->up + t->down);
+            shift(l, t->ia, t->ib, cx, top);
         }
         cx += t->w;
     }
@@ -507,11 +519,32 @@ static int next_row(const struct L *l, int k, int *group, int r) {
         c = l->d->n[*group].next; *group = -1;
     }
 }
+static void cell_style(struct L *l, int c, int collapse, int *saved_k, struct css_style *saved) {   /* halve a cell's borders in the collapsing model */
+    *saved_k = l->ovr_k; *saved = l->ovr;
+    if (!collapse) return;
+    struct css_style h = *S(l, c);
+    for (int j = 0; j < 4; j++) h.border_w[j] /= 2;
+    l->ovr = h; l->ovr_k = c;
+}
+static void cell_done(struct L *l, int saved_k, const struct css_style *saved) { l->ovr_k = saved_k; l->ovr = *saved; }
+static int first_cell(const struct L *l, int k) {
+    int g = -1, row = next_row(l, k, &g, -1);
+    if (row < 0) return -1;
+    for (int c = l->d->n[row].child; c >= 0; c = l->d->n[c].next) if (l->d->n[c].type == DOM_ELEM && S(l, c)->display == CSS_D_TABLE_CELL) return c;
+    return -1;
+}
 static struct res table(struct L *l, int k, int x, int y, int cw, int pend) {
     const struct css_style *s = S(l, k);
     struct res r = { y, y, pend, 0, 0, -1, 0 };
     l->depth++;
     struct edges e; edges_of(s, cw, &e);
+    int sk; struct css_style sv;
+    if (s->collapse) {   /* the table's edge is half of the wider of its own border and its cells' */
+        int fc = first_cell(l, k);
+        int own[4] = { e.bt, e.br, e.bb, e.bl };
+        for (int j = 0; j < 4; j++) { int cb = fc >= 0 ? S(l, fc)->border_w[j] : 0; own[j] = (own[j] > cb ? own[j] : cb) / 2; }
+        e.bt = own[0]; e.br = own[1]; e.bb = own[2]; e.bl = own[3];
+    }
     int sp = s->collapse ? 0 : s->spacing, frame = e.bl + e.br + e.pl + e.pr;
     int cmin[COLS] = { 0 }, cmax[COLS] = { 0 }, ncol = 0;
     int g = -1;
@@ -519,7 +552,8 @@ static struct res table(struct L *l, int k, int x, int y, int cw, int pend) {
         int col = 0;
         for (int c = l->d->n[row].child; c >= 0 && col < COLS; c = l->d->n[c].next) {
             if (l->d->n[c].type != DOM_ELEM || S(l, c)->display != CSS_D_TABLE_CELL) continue;
-            int span = span_of(l, c), mn, mx; intrinsic(l, c, &mn, &mx, l->depth);
+            int span = span_of(l, c), mn, mx;
+            cell_style(l, c, s->collapse, &sk, &sv); intrinsic(l, c, &mn, &mx, l->depth); cell_done(l, sk, &sv);
             if (span == 1) { if (mn > cmin[col]) cmin[col] = mn; if (mx > cmax[col]) cmax[col] = mx; }
             else { for (int j = 0; j < span && col + j < COLS; j++) { if (mn / span > cmin[col + j]) cmin[col + j] = mn / span; if (mx / span > cmax[col + j]) cmax[col + j] = mx / span; } }
             col += span;
@@ -554,7 +588,9 @@ static struct res table(struct L *l, int k, int x, int y, int cw, int pend) {
             int span = span_of(l, c), w = 0;
             for (int j = 0; j < span && col + j < ncol; j++) w += colw[col + j] + (j ? sp : 0);
             ia[nc] = l->o->count;
+            cell_style(l, c, s->collapse, &sk, &sv);
             struct res cr = block(l, c, xx, yy, w, 0);
+            cell_done(l, sk, &sv);
             ib[nc] = l->o->count; cells[nc] = c; cslot[nc] = cr.slot; cnslot[nc] = cr.nslot; ch[nc] = cr.bottom - cr.top; cx0[nc] = xx; cwid[nc] = w;
             if (S(l, c)->height.unit == CSS_PX && S(l, c)->height.v > ch[nc]) ch[nc] = S(l, c)->height.v;
             if (ch[nc] > rowh) rowh = ch[nc];
@@ -562,12 +598,14 @@ static struct res table(struct L *l, int k, int x, int y, int cw, int pend) {
         }
         if (rs->height.unit == CSS_PX && rs->height.v > rowh) rowh = rs->height.v;
         for (int i = 0; i < nc; i++) {
+            cell_style(l, cells[i], s->collapse, &sk, &sv);
             const struct css_style *cs = S(l, cells[i]);
             int dy = cs->valign == 2 ? (rowh - ch[i]) / 2 : cs->valign == 3 ? rowh - ch[i] : 0;
             unsigned from = ia[i] + (unsigned)(cslot[i] >= 0 ? cnslot[i] : 0);
             if (dy) shift(l, from, ib[i], 0, dy);
             fill(l, cs, cslot[i], cx0[i], yy, cwid[i], rowh);
             if (ib[i] > ia[i] && l->o->it[ib[i] - 1].kind == LAY_BOX && l->o->it[ib[i] - 1].node == cells[i]) { l->o->it[ib[i] - 1].y = yy; l->o->it[ib[i] - 1].h = rowh; }
+            cell_done(l, sk, &sv);
         }
         fill(l, rs, rslot, cx + sp, yy, tw - 2 * sp, rowh);
         yy += rowh + sp;
@@ -583,7 +621,7 @@ static struct res table(struct L *l, int k, int x, int y, int cw, int pend) {
 
 int layout(const struct dom *d, const struct css_style *st, int width_px, const struct lay_font *f, struct lay *out) {
     if (!d->count || d->n[0].style < 0) return 0;
-    struct L L = { d, st, f, out, 0 };
+    static struct L L; L.d = d; L.st = st; L.f = f; L.o = out; L.depth = 0; L.ovr_k = -1;
     out->count = 0; out->dropped = 0; atop = 0;
     unsigned canvas = 0; int cv = emit(&L, LAY_RECT, 0, 0, width_px * FX, 0, 0xFFFFFFFFu, 0, &st[d->n[0].style]);
     struct fl fl = flow(&L, 0, 0, 0, width_px * FX, 0);

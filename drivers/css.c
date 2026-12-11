@@ -38,14 +38,15 @@ static const char UA[] =
     "ul ul ul,ol ul ul,ul ol ul{list-style-type:square}li ul,li ol{margin:0}"
     "h1{font-size:2em;margin:.67em 0}h2{font-size:1.5em;margin:.83em 0}h3{font-size:1.17em;margin:1em 0}"
     "h4{margin:1.33em 0}h5{font-size:.83em;margin:1.67em 0}h6{font-size:.67em;margin:2.33em 0}"
-    "h1,h2,h3,h4,h5,h6,b,strong,th,dt,legend{font-weight:bold}i,em,cite,var,dfn,address{font-style:italic}"
+    "h1,h2,h3,h4,h5,h6,b,strong,th,legend{font-weight:bold}i,em,cite,var,dfn,address{font-style:italic}"
     "u,ins,a:link{text-decoration:underline}s,del,strike{text-decoration:line-through}a:link{color:#0000ee}"
     "pre,code,kbd,samp,tt,xmp,listing,plaintext{font-family:monospace}pre,xmp,listing,plaintext{white-space:pre}"
     "small,sub,sup{font-size:smaller}big{font-size:larger}center,th{text-align:center}nobr{white-space:nowrap}"
     "hr{border:1px inset #808080;margin:.5em 0}mark{background-color:#ffff00}"
     "fieldset{margin:0 2px;padding:.35em .75em .625em;border:2px groove #c0c0c0}"
-    "input,select,button,textarea{font-size:13.33px;font-family:sans-serif;font-weight:normal;border:1px solid #767676;padding:1px 2px}"
-    "button,input[type=submit],input[type=button],input[type=reset]{background-color:#efefef;padding:1px 6px}input[type=checkbox],input[type=radio]{margin:3px 3px 3px 4px;padding:0;border:0}";
+    "input,select,button,textarea{font-size:13.3333px;font-family:sans-serif;font-weight:normal;border:2px inset #767676;padding:1px 2px}"
+    "button,input[type=submit],input[type=button],input[type=reset]{background-color:#efefef;padding:1px 6px;border:2px outset #767676}"
+    "button{text-align:center}select{border:1px solid #767676;padding:0}input[type=checkbox]{margin:3px 3px 3px 4px;padding:0;border:0}input[type=radio]{margin:3px 3px 0 5px;padding:0;border:0}";
 
 /* ---- numbers, lengths, colours ---- */
 static int number_hi(const char *s, unsigned n, unsigned *i, long *v) {   /* a number in 1/4096 units at s[*i]: .67em of 32px is 21.44, not 21.33 */

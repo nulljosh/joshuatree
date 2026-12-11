@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Lists</title>
+<style>
+body { font-family: sans-serif; font-size: 15px; margin: 20px; }
+ul.plain { list-style: none; padding: 0; }
+ul.plain li { padding: 6px 0; border-bottom: 1px solid #ddd; }
+ol { line-height: 1.6; }
+ol.start { color: #333; }
+.nested ul { margin: 4px 0; }
+li.done { color: #888; text-decoration: line-through; }
+</style>
+</head>
+<body>
+<h2>Shopping</h2>
+<ul class="plain">
+<li>Bread</li>
+<li>Milk</li>
+<li class="done">Coffee beans</li>
+<li>Apples, the green ones if they have them, otherwise any kind that is not too soft</li>
+</ul>
+<h2>Steps</h2>
+<ol>
+<li>Open the box.</li>
+<li>Take out the card and put it in the slot on the side.</li>
+<li>Plug in the power.</li>
+</ol>
+<ol class="start" start="7">
+<li>Seventh</li>
+<li>Eighth</li>
+<li>Ninth</li>
+<li>Tenth</li>
+</ol>
+<div class="nested">
+<ul>
+<li>Fruit
+<ul>
+<li>Apples</li>
+<li>Pears
+<ul><li>Green</li><li>Brown</li></ul>
+</li>
+</ul>
+</li>
+<li>Vegetables</li>
+</ul>
+</div>
+</body>
+</html>

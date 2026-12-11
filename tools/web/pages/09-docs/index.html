@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Manual: the update command</title>
+<style>
+body { font-family: sans-serif; font-size: 16px; line-height: 1.5; margin: 0; }
+header { background: #261a13; color: #f4f3ec; padding: 12px 20px; }
+header a { color: #f4f3ec; margin-right: 16px; text-decoration: none; }
+main { padding: 8px 32px 32px; }
+h1 { border-bottom: 2px solid #0062cc; padding-bottom: 4px; }
+pre { background: #1e1e1e; color: #ddd; padding: 14px 16px; font-size: 13px; line-height: 1.45; overflow: auto; }
+code { font-size: 14px; }
+.warn { border: 1px solid #e0b000; background: #fff8dc; padding: 10px 14px; }
+table { border-collapse: collapse; }
+td, th { border-bottom: 1px solid #ddd; padding: 4px 12px 4px 0; text-align: left; }
+</style>
+</head>
+<body>
+<header><a href="/">Home</a><a href="/guide">Guide</a><a href="/apps">Apps</a></header>
+<main>
+<h1>update</h1>
+<p>The <code>update</code> command checks for a newer release and installs it. It asks before it restarts.</p>
+<pre>$ update
+update: 25.0.0 is out (this is 24.2.0); update install gets it
+$ update install
+update: 25.0.0, 5301906 bytes, signed, is staged; restarting into it</pre>
+<div class="warn"><strong>Keep the power on.</strong> If the power goes during an update, the old version starts again next time.</div>
+<h2>Options</h2>
+<table>
+<tbody>
+<tr><th>Command</th><th>What it does</th></tr>
+<tr><td><code>update</code></td><td>Says whether a newer release is out</td></tr>
+<tr><td><code>update install</code></td><td>Downloads, checks and installs it</td></tr>
+</tbody>
+</table>
+</main>
+</body>
+</html>
