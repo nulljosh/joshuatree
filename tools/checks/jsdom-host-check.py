@@ -10,6 +10,9 @@ matchMedia, closest, <template> content, form fields, :not()), external (26.3.0:
 the page, a deferred one after the page, a missing one skipped), clicks (26.4.0: NAME.events, clicked in Chrome and replayed
 here by selector: listeners, an onclick attribute and its return false, a checkbox and its change event, delegation
 on the document). Blackcomb's data-jt-* stamps are left out of the compare.
+26.6.0: submit.html's form is handled in the page (its submit listener prevents the post), clicked four times as in
+Chrome; nav/go.html and nav/redirect.html are held to where they send the page (location.href, a javascript: address
+not followed, form.submit() of a GET form, location.replace on load).
 Discriminating: drop jsdom.c's hide_rest (a script sees the page past itself) and basics fails; give <template> its
 children back in the tree and theme fails; drop the fragment wrapper and tabs loses its space; edit jsdom_prelude.js
 without running tools/gen/js2c.py and it fails first. Skips without cc."""
@@ -39,5 +42,18 @@ for p in pages:
         i = next((k for k in range(min(len(want), len(got))) if want[k] != got[k]), min(len(want), len(got)))
         fails.append(p.stem); print("  FAIL: %s: first difference at %d\n    chrome: %r\n    jsdom:  %r\n    %s" % (p.stem, i, want[max(0, i - 80):i + 80], got[max(0, i - 80):i + 80], r.stderr[-400:]))
     else: print("  ok: %s (%d bytes)" % (p.stem, len(got)))
-if fails: print("FAIL: %d of %d pages leave a different DOM from Chrome's: %s" % (len(fails), len(pages), ", ".join(fails))); sys.exit(1)
-print("PASS: all %d scripted pages in tools/web/js leave the DOM Chrome's scripts leave" % len(pages))
+# 26.6.0: where scripts send the page. Chrome would leave, so these are held to the address it would go to (data-jt-go)
+nav = root / "tools/web/js/nav"
+def go_of(page, events=None):
+    r = subprocess.run([str(exe), str(nav / page), "http://test.example/nav/" + page, *([events] if events else [])], capture_output=True, text=True, timeout=60)
+    m = re.search(r' data-jt-go="([^"]*)"', r.stdout)
+    return m.group(1).replace("&amp;", "&") if m else None
+for page, ev, want in (("go.html", "#next", "http://test.example/nav/next.html?from=go"),
+                       ("go.html", "#bad", None),
+                       ("go.html", "#find", "http://test.example/find?q=joshua+tree&exact=on"),
+                       ("redirect.html", None, "http://test.example/landed.html")):
+    got = go_of(page, ev)
+    if got != want: fails.append("nav " + page); print("  FAIL: nav/%s after %s goes to %r, want %r" % (page, ev, got, want))
+    else: print("  ok: nav/%s after %s goes to %r" % (page, ev, got))
+if fails: print("FAIL: %d of %d pages leave a different DOM from Chrome's, or go elsewhere: %s" % (len(fails), len(pages), ", ".join(fails))); sys.exit(1)
+print("PASS: all %d scripted pages in tools/web/js leave the DOM Chrome's scripts leave, and scripts that navigate go where a browser would" % len(pages))

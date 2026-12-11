@@ -44,7 +44,7 @@ void web_init(void) {   /* text.c's text_init, at boot */
 }
 static struct dom d;
 static struct lay o;
-static int ready, laid_w = -1, told;   /* told: the links of this layout are on the log */
+static int ready, laid_w = -1, told, go_taken;   /* told: the links of this layout are on the log; go_taken: web_go read this load (26.6.0) */
 static unsigned laid_imgs, laid_vh;
 
 static int img_size(void *u, int k, int *w, int *h) {   /* the size the page's copy of the image was kept at */
@@ -95,7 +95,7 @@ int web_load(const char *h, unsigned n) {
     if (!n || !arena || !webtext_init()) return 0;
     if (!dom_parse(&d, h, n, arena, WEB_ARENA) || d.truncated) { uart_puts("web: page too big for the engine\n"); return 0; }
     fetch_sheets();
-    ready = 1;
+    ready = 1; go_taken = 0;
     return 1;
 }
 void web_clear(void) { ready = 0; laid_w = -1; }
@@ -194,6 +194,21 @@ int web_click_at(int px, int py) {
     return -1;
 }
 int web_prevented(void) { int r = root_el(); return r >= 0 && dom_attr(&d, r, "data-jt-prevented", 0, 0); }
+/* 26.6.0: where the page's scripts sent it (data-jt-go on the root, an http or https address jsdom.c resolved), into
+   out; 0 when they did not. Read once a load, so a redraw of the same page does not go again. */
+int web_go(char *out, unsigned cap) {
+    int r = root_el(); const char *v; unsigned vn;
+    if (!ready || go_taken || r < 0 || !dom_attr(&d, r, "data-jt-go", &v, &vn) || !vn || vn >= cap) return 0;
+    if (!(vn > 7 && v[0] == 'h' && v[1] == 't' && v[2] == 't' && v[3] == 'p')) return 0;
+    unsigned o = 0;
+    for (unsigned i = 0; i < vn; i++) {   /* the attribute's text, with dom.c's &amp; left as it came */
+        if (v[i] == '&' && i + 4 < vn && v[i + 1] == 'a' && v[i + 2] == 'm' && v[i + 3] == 'p' && v[i + 4] == ';') { out[o++] = '&'; i += 4; }
+        else out[o++] = v[i];
+    }
+    out[o] = 0;
+    go_taken = 1;
+    return 1;
+}
 const char *web_link_at(int px, int py, unsigned *n) {
     if (!ready || laid_w < 0) return 0;
     int X = px * CSS_FX, Y = py * CSS_FX;

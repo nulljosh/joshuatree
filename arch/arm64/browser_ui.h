@@ -44,6 +44,7 @@ static int br_top, br_edit, br_loading;
 int web_ready(void); int web_draw(unsigned *fb, unsigned pitch, int x, int y, int w, int h, int scroll, int zoom);
 const char *web_link_at(int px, int py, unsigned *n); int browser_resolve(const char *href, unsigned n, char *out, unsigned *num);
 int web_click_at(int px, int py); int web_prevented(void); int browser_script_click(unsigned el);   /* 26.4.0: web.c, browser.c */
+int web_go(char *out, unsigned cap);   /* 26.6.0: web.c */
 static int br_web_h = -1;   /* the page's height in logical px at the last draw, -1 before one */
 static int br_textview;     /* 26.0.0: Alt+R, Reader: the page as plain text lines (the view before the engine), for any page */
 int br_frame = 1;   /* the window frame needs drawing: set on open, cleared once drawn, so a scroll or a keystroke repaints the well and not the frame */
@@ -420,6 +421,20 @@ static void br_sink(const char *s) {   /* browse_command's output: lines for the
         con_quiet = 1; uart_puts(br_ln); uart_putc('\n');
     }
 }
+static void br_run(const char *cmd);
+/* 26.6.0: a page whose scripts sent it elsewhere (location.href, form.submit(), location.replace on load; jsdom.c's
+   data-jt-go) is followed, as a typed address would be, at most four in a row so two pages that send each other back
+   and forth stop. 1 when it went. */
+static int br_hops;
+static int br_go(void) {
+    static char g[1032];   /* "browse " and a URL_MAX address */
+    if (!web_go(g + 7, sizeof g - 7)) return 0;
+    if (++br_hops > 4) { con_quiet = 1; uart_puts("browser: scripts sent the page on too many times; stopped\n"); br_hops = 0; return 0; }
+    for (unsigned i = 0; i < 7; i++) g[i] = "browse "[i];
+    con_quiet = 1; uart_puts("browser: a script goes to "); uart_puts(g + 7); uart_putc('\n');
+    br_run(g);
+    return 1;
+}
 static void br_run(const char *cmd) {   /* one browse_command line, with "loading..." up while it blocks */
     unsigned before = browser_loads();
     br_msg[0] = 0; br_err[0] = 0; br_edit = 0; br_field = 0; br_loading = 1;
@@ -434,6 +449,7 @@ static void br_run(const char *cmd) {   /* one browse_command line, with "loadin
         if (!br_lines && browser_url()[0]) { con_quiet = 1; uart_puts("browser: needs javascript\n"); }
         con_quiet = 1; uart_puts("browser: page "); uart_dec(br_lines); uart_puts(br_lines == 1 ? " line\n" : " lines\n");
         browser_paint(1);
+        if (!br_go()) br_hops = 0;
         return;
     }
     br_set(br_msg, br_has(br_err, "saved ") || br_has(br_err, "not saved") || br_has(br_err, "could not save") ? br_err : br_has(br_err, "no network") ? "no network" : br_has(br_err, "bad url") ? "that is not a web address" :
@@ -692,7 +708,7 @@ void browser_click(int lx, int ly) {
         int el = web_click_at(lx - br_x(), ly - (y - 4) + br_top * BR_ROW);
         if (el >= 0 && browser_script_click((unsigned)el)) {   /* 26.4.0: the page's scripts had it */
             browser_paint(0);   /* what they left, drawn now, so the next click finds it laid out */
-            if (web_prevented()) return;   /* and they kept it from following a link */
+            if (br_go() || web_prevented()) return;   /* 26.6.0: they sent the page on; or they kept it from following a link */
         }
         if (!ok) return;
         if (num) { br_follow(num); return; }   /* as the text view's link N: a form field, a checkbox or a page */

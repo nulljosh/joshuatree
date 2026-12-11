@@ -23,6 +23,9 @@ static int has_script(const char *h, unsigned n) {
     for (unsigned i = 0; i + 7 < n; i++)
         if (h[i] == '<' && lower(h[i + 1]) == 's' && lower(h[i + 2]) == 'c' && lower(h[i + 3]) == 'r' && lower(h[i + 4]) == 'i'
             && lower(h[i + 5]) == 'p' && lower(h[i + 6]) == 't' && (h[i + 7] == '>' || h[i + 7] == ' ' || h[i + 7] == '\n' || h[i + 7] == '\t')) return 1;
+    for (unsigned i = 0; i + 8 < n; i++)   /* 26.6.0: or only an onclick attribute, which is a script too */
+        if ((h[i] == ' ' || h[i] == '\t' || h[i] == '\n') && lower(h[i + 1]) == 'o' && lower(h[i + 2]) == 'n' && lower(h[i + 3]) == 'c' && lower(h[i + 4]) == 'l'
+            && lower(h[i + 5]) == 'i' && lower(h[i + 6]) == 'c' && lower(h[i + 7]) == 'k' && h[i + 8] == '=') return 1;
     return 0;
 }
 /* 26.3.0: the page's <script src> values in the order dom.c meets the elements: comments skipped, and the text of a

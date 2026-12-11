@@ -204,6 +204,8 @@
     matches(sel) { return compile(sel)(this._h); }
     closest(sel) { const m = compile(sel); for (let h = this._h; h > 0; h = D.parent(h)) if (D.type(h) === 1 && m(h)) return node(h); return null; }
     click() { this.dispatchEvent(new Event("click", { bubbles: true, cancelable: true })); }
+    submit() { if (D.tag(this._h) === "form") submit_get(this); }   // 26.6.0: no submit event, as in a browser
+    requestSubmit() { if (D.tag(this._h) !== "form") return; const e = new Event("submit", { bubbles: true, cancelable: true }); this.dispatchEvent(e); if (!e.defaultPrevented) submit_get(this); }
     focus() {} blur() {} scrollIntoView() {}
     getBoundingClientRect() { return { x: 0, y: 0, top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 }; }
     get value() { const t = D.tag(this._h); return t === "textarea" ? D.text(this._h) : D.attr(this._h, "value") ?? ""; }
@@ -341,7 +343,7 @@
     get currentScript() { return current; }
     get cookie() { return cookies; }
     set cookie(v) { const kv = String(v).split(";")[0]; const k = kv.split("=")[0].trim(); cookies = cookies.split("; ").filter(c => c && c.split("=")[0] !== k).concat(kv.trim()).join("; "); }
-    get location() { return location; }
+    get location() { return location; } set location(v) { navigate(v); }
     get defaultView() { return G; }
     get URL() { return location.href; }
     get referrer() { return ""; }
@@ -388,8 +390,26 @@
     get search() { return (/\?[^#]*/.exec(__url) || [""])[0]; },
     get hash() { return (/#.*$/.exec(__url) || [""])[0]; },
     get origin() { return this.protocol + "//" + this.host; },
-    toString() { return this.href; }, assign() {}, replace() {}, reload() {},
+    set href(v) { navigate(v); },
+    toString() { return this.href; }, assign(u) { navigate(u); }, replace(u) { navigate(u); }, reload() {},
   };
+  // 26.6.0: where a script sent the page (location.href = ..., assign, replace, form.submit() of a GET form). The last one
+  // wins; Blackcomb follows it once the page comes back (data-jt-go). Only http and https: a javascript: or data: address
+  // goes nowhere.
+  let go = null;
+  function navigate(u) { const r = resolve(u); if (/^https?:/i.test(r)) go = r; else D.log("navigation to " + r.slice(0, 40) + " not followed"); }
+  function submit_get(f) {   // a GET form's address with its fields, as a browser builds it; a POST one is not followed yet
+    if (String(D.attr(f._h, "method") || "get").toLowerCase() !== "get") { D.log("a script submitted a POST form; not followed"); return; }
+    const q = [];
+    for (const c of f.querySelectorAll("input,select,textarea")) {
+      const n = D.attr(c._h, "name"), t = String(D.attr(c._h, "type") || "").toLowerCase();
+      if (!n || D.attr(c._h, "disabled") !== null || /^(submit|button|reset|image|file)$/.test(t)) continue;
+      if (/^(checkbox|radio)$/.test(t) && D.attr(c._h, "checked") === null) continue;
+      const v = D.tag(c._h) === "select" ? ((c.querySelector("option[selected]") || c.querySelector("option") || { value: "" }).value) : (/^(checkbox|radio)$/.test(t) && D.attr(c._h, "value") === null ? "on" : c.value);
+      q.push(encodeURIComponent(n).replace(/%20/g, "+") + "=" + encodeURIComponent(v).replace(/%20/g, "+"));
+    }
+    navigate((D.attr(f._h, "action") || String(__url)).replace(/[?#].*$/, "") + "?" + q.join("&"));
+  }
   function media(q) {   // a light screen, no motion preference, innerWidth by innerHeight; "and" joins, "," or "not" are read plainly
     return q.split(",").some(part => { let not = /^\s*not\s/.test(part); const ok = (part.match(/\(([^)]*)\)/g) || []).every(f => {
       const m = /\(\s*([a-z-]+)\s*(?::\s*([^)]*))?\)/.exec(f); if (!m) return false;
@@ -438,6 +458,7 @@
     CSS: { escape: cssEscape, supports: () => false },
   };
   for (const k of Object.keys(win)) Object.defineProperty(G, k, Object.getOwnPropertyDescriptor(win, k));
+  Object.defineProperty(G, "location", { get() { return location; }, set(v) { navigate(v); }, configurable: true });   // 26.6.0: window.location = ...
   for (const m of ["addEventListener", "removeEventListener", "dispatchEvent"]) G[m] = EventTarget.prototype[m];
 
   // ---- the run, called from jsdom.c ----
@@ -467,9 +488,20 @@
     t.dispatchEvent(e);
     if (box && e.defaultPrevented) t.checked = was;
     if (box && !e.defaultPrevented) { t.dispatchEvent(new Event("input", { bubbles: true })); t.dispatchEvent(new Event("change", { bubbles: true })); }
+    // 26.6.0: a submit button's click, not prevented, submits its form: the form hears submit, and a listener that
+    // prevents it keeps the page (a form handled in the page, as most are now); else a GET form goes to its address
+    const sb = node(h).closest("button,input"), ty = sb ? String(D.attr(sb._h, "type") || (D.tag(sb._h) === "button" ? "submit" : "")).toLowerCase() : "";
+    if (!e.defaultPrevented && sb && (ty === "submit" || ty === "image") && sb.form) {
+      const se = new Event("submit", { bubbles: true, cancelable: true });
+      sb.form.dispatchEvent(se);
+      if (se.defaultPrevented) return true;
+      submit_get(sb.form);
+    }
     return e.defaultPrevented;
   };
   G.__stamp = prevented => {   // before the page goes back: every element numbered when anything listens for clicks
+    const root0 = document.documentElement;
+    if (go && root0) D.setattr(root0._h, "data-jt-go", go);   // 26.6.0: where a script sent the page
     if (!clickish && !document.querySelector("[onclick]")) return false;
     let n = 0; walk(0, h => { D.setattr(h, "data-jt-n", String(n++)); });
     const root = document.documentElement;
