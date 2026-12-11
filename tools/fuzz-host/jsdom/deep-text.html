@@ -1,0 +1,4 @@
+<html><body><div id=r></div><script>
+let e = document.getElementById('r'); for (let i = 0; i < 20000; i++) e = e.appendChild(document.createElement('b'));
+e.appendChild(document.createTextNode('x')); const t = document.getElementById('r').textContent; document.body.setAttribute('data-len', String(t.length));
+</script></body></html>

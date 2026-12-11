@@ -1,7 +1,7 @@
 /* web.h (26.7.0): what browser.c and browser_ui.h ask web.c, the engine's side of Blackcomb, about the page it drew. */
 #ifndef WEB_H
 #define WEB_H
-struct web_field { int node, el, form, secret; unsigned nth; char name[32]; };   /* see web_field_at */
+struct web_field { int node, el, form, secret; unsigned nth; char name[32]; };   /* see web_field_at; form: its number among every <form>, hidden ones too, -1 for none; nth: among its form's fields of that name (26.9.0) */
 int web_field_at(int px, int py, struct web_field *f);   /* 1 a text field, 2 a submit button, 3 a checkbox, radio or select (26.8.0), 0 none */
 void web_toggle(int node);   /* 26.8.0: a click on a checkbox, radio or select of a page with no scripts */
 int web_next_value(int node, char *out, unsigned cap);   /* 26.8.0: a select's next option's value, -1 for another control */

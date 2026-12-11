@@ -98,7 +98,7 @@ static int con_noise(const char *s) {
         "dhcp: lease", "net dhcp", "@", "Wi-Fi: connected", "Internet: online", "bt: no radio found",
         /* 15.12.0: Samantha's progress. A question in the Terminal shows her answer; every error line still shows. */
         "agent: step ", "samantha: thinking", "samantha: asking ", "tls: kept connection", "calc open", "calc closed", "clock open", "clock closed", "browser open", "browser closed",
-        "browser: dns ok", "browser: tcp ok", "browser: tls ok", "browser: http 200", "browser: body ",   /* 16.2.0: a step that went well; one that failed still shows */
+        "browser: shows ", "browser: dns ok", "browser: tcp ok", "browser: tls ok", "browser: http 200", "browser: body ",   /* 16.2.0: a step that went well; one that failed still shows */
         "weather: live reading", "weather: reading still" };
     for (unsigned i = 0; i < sizeof skip / sizeof skip[0]; i++) {
         const char *a = s, *b = skip[i];

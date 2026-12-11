@@ -26,6 +26,9 @@ static void (*say)(const char *);
 
 static char *dup_n(const char *s, unsigned n) { char *p = malloc(n + 1); if (p) { memcpy(p, s, n); p[n] = 0; } return p; }
 static int jn_new(int type, const char *tag) {
+    char t[DOM_TAG]; unsigned tn = 0;   /* 26.9.0: copied first; a tag from N itself (clone) went with the old array when it grew */
+    if (tag) for (; tag[tn] && tn < DOM_TAG - 1; tn++) t[tn] = (char)(tag[tn] >= 'A' && tag[tn] <= 'Z' ? tag[tn] + 32 : tag[tn]);
+    t[tn] = 0;
     if (nn == ncap) {
         int c = ncap ? ncap * 2 : 1024;
         struct jn *m = realloc(N, (size_t)c * sizeof *N);
@@ -35,7 +38,7 @@ static int jn_new(int type, const char *tag) {
     struct jn *x = &N[nn];
     memset(x, 0, sizeof *x);
     x->type = (unsigned char)type; x->parent = x->first = x->last = x->next = x->prev = x->content = -1;
-    if (tag) { unsigned i = 0; for (; tag[i] && i < DOM_TAG - 1; i++) x->tag[i] = (char)(tag[i] >= 'A' && tag[i] <= 'Z' ? tag[i] + 32 : tag[i]); x->tag[i] = 0; }
+    if (tag) memcpy(x->tag, t, tn + 1);
     return nn++;
 }
 static int ok(int h) { return h >= 0 && h < nn; }
@@ -133,9 +136,16 @@ static void put(struct sb *b, const char *s, unsigned n) {
     memcpy(b->p + b->n, s, n); b->n += n; b->p[b->n] = 0;
 }
 static void puts_(struct sb *b, const char *s) { put(b, s, (unsigned)strlen(s)); }
-static void text_of(int h, struct sb *b) {
+static void text_of(int h, struct sb *b) {   /* 26.9.0: a walk, not recursion: a script's 200000-deep tree overflowed the stack */
     if (N[h].type == DOM_TEXT) { put(b, N[h].text ? N[h].text : "", N[h].tlen); return; }
-    for (int c = N[h].first; c >= 0; c = N[c].next) text_of(c, b);
+    int c = N[h].first;
+    while (c >= 0 && c != h) {
+        if (N[c].type == DOM_TEXT) put(b, N[c].text ? N[c].text : "", N[c].tlen);
+        if (N[c].first >= 0) { c = N[c].first; continue; }
+        while (c >= 0 && c != h && N[c].next < 0) c = N[c].parent;
+        if (c < 0 || c == h) break;
+        c = N[c].next;
+    }
 }
 static void escaped(struct sb *b, const char *s, unsigned n, int attr) {
     unsigned from = 0;
@@ -174,12 +184,13 @@ static void html_of(int h, struct sb *b, int outer, int depth) {
     if (depth < 512) for (int c = from; c >= 0; c = N[c].next) html_of(c, b, 1, depth + 1);
     if (el) { put(b, "</", 2); puts_(b, x->tag); put(b, ">", 1); }
 }
-static int clone(int h, int deep) {
+static int clone(int h, int deep) {   /* 26.9.0: 512 levels deep at most, as html_of; a deeper tree overflowed the stack */
+    static int depth;
     int k = jn_new(N[h].type, N[h].tag);
     if (k < 0) return -1;
     if (N[h].text) { N[k].text = dup_n(N[h].text, N[h].tlen); N[k].tlen = N[k].text ? N[h].tlen : 0; }
     if (N[h].alen) { N[k].attrs = malloc(N[h].alen); if (N[k].attrs) { memcpy(N[k].attrs, N[h].attrs, N[h].alen); N[k].alen = N[h].alen; } }
-    if (deep) for (int c = N[h].first; c >= 0; c = N[c].next) { int d = clone(c, 1); if (d >= 0) insert(k, d, -1); }
+    if (deep && depth < 512) { depth++; for (int c = N[h].first; c >= 0; c = N[c].next) { int d = clone(c, 1); if (d >= 0) insert(k, d, -1); } depth--; }
     return k;
 }
 

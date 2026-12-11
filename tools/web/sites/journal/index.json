@@ -1,0 +1,50 @@
+{
+ "start": "https://journal.jaybulb.com/",
+ "steps": [
+  [
+   "click",
+   "a[href=\"/2026/11/30/autumn/\"]",
+   {
+    "tag": "a",
+    "name": "",
+    "href": "/2026/11/30/autumn/",
+    "x": 203,
+    "y": 510
+   }
+  ]
+ ],
+ "visits": [
+  "https://journal.jaybulb.com/",
+  "https://journal.jaybulb.com/2026/11/30/autumn/"
+ ],
+ "plain": [
+  "https://journal.jaybulb.com/",
+  "https://journal.jaybulb.com/2026/11/30/autumn/"
+ ],
+ "responses": [
+  {
+   "url": "https://journal.jaybulb.com/",
+   "status": 200,
+   "type": "text/html",
+   "file": "8e5973b22f1d163a.gz"
+  },
+  {
+   "url": "https://journal.jaybulb.com/2026/11/30/autumn/",
+   "status": 200,
+   "type": "text/html",
+   "file": "79f3c53a0ac65510.gz"
+  },
+  {
+   "url": "https://journal.jaybulb.com/assets/css/main.css?v=20261130",
+   "status": 200,
+   "type": "text/css",
+   "file": "47ba4d9ee3b3fb08.gz"
+  },
+  {
+   "url": "https://journal.jaybulb.com/brand/tokens.css?v=20261130",
+   "status": 200,
+   "type": "text/css",
+   "file": "29330cef9f721b18.gz"
+  }
+ ]
+}

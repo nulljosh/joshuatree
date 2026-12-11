@@ -1,0 +1,6 @@
+<html><body><div id=b></div><script>
+const b = document.getElementById('b'); let s = ''; for (let i = 0; i < 40000; i++) s += '<p class=c' + i + '>row ' + i + ' &amp; &lt;x&gt; &#x1F600;</p>';
+b.innerHTML = s; b.innerHTML = b.innerHTML + b.innerHTML; document.body.setAttribute('data-n', String(b.children.length));
+let id = setInterval(() => { b.appendChild(document.createElement('i')); }, 0); for (let i = 0; i < 5000; i++) setTimeout(() => {}, i);
+document.write('<p>written'); document.write('<script>document.body.setAttribute("w","1")<\/script>');
+</script></body></html>

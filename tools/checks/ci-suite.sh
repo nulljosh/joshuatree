@@ -260,6 +260,9 @@ once|4|JPEG decoder, in-kernel|./tools/checks/jpeg-check.sh
 once |3|PNG/JPEG decoder fuzz (ASan/UBSan, truncation+mutation+nasties)|./tools/checks/decoder-fuzz-check.sh
 once |2|iCalendar and CalDAV parser fuzz (ASan/UBSan, truncation+mutation; 6.48.1)|./tools/checks/ics-fuzz-check.sh
 once |0|Blackcomb page and Set-Cookie parser fuzz (ASan/UBSan, truncation+mutation; 6.48.2)|./tools/checks/browser-fuzz-check.sh
+once |0|Blackcomb drawn-page state fuzz (ASan/UBSan; 26.9.0): pages of forms clicked, toggled and typed into, each radio, box, select and field drawn as clicked|./tools/checks/web-fuzz-check.sh
+once |0|jsdom hostile-page fuzz (ASan/UBSan; 26.9.0): deep trees cloned and read, attribute floods, cycles, huge innerHTML, timer storms and broken click events|python3 ./tools/checks/jsdom-fuzz-check.py
+once|8|Real sites on the Pi (27's gate, 26.9.0): Wikipedia, MDN, jaybulb.com and the journal, recorded in Chrome and replayed with no network, load, click through and submit a form, asking for every address Chrome asked for|python3 ./tools/checks/arm64-sites-check.py
 once |3|IMAP reply and MIME parser fuzz (ASan/UBSan, truncation+mutation; 6.48.3)|./tools/checks/mail-fuzz-check.sh
 once |3|Wi-Fi scan result and frame parser fuzz (ASan/UBSan; 6.48.4)|./tools/checks/wifi-fuzz-check.sh
 once |4|DNS reply reader fuzz, both kernels (ASan/UBSan; 6.48.5)|./tools/checks/dns-fuzz-check.sh

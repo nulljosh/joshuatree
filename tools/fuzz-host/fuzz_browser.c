@@ -2,7 +2,8 @@
    tools/checks/browser-fuzz-check.sh. Every page a site sends goes through to_text: tags, entities, script and style
    skipping, the <style> rules (css_rules, hidden_tag, the descendant tracking, bold and alignment), links, images and
    forms with their fields (field_show's splice, fill and open on each). Every reply's Set-Cookie lines go through
-   take_cookies. All of it runs on a kernel with no memory protection. browser.c is included whole, so its static
+   take_cookies. All of it runs on a kernel with no memory protection. 26.9.0: form_checks holds the drawn page's form and
+   field numbers (web.c) to the text view's past a hidden form. browser.c is included whole, so its static
    functions are reachable, with the kernel it calls stubbed out below (no network, no card, no keychain). Each sample
    is truncated at every length, then mutated a few thousand times from a fixed seed; every input is copied into a
    buffer of exactly its size. A hang is caught by alarm(1). Seconds, no QEMU. */
@@ -157,9 +158,38 @@ static void cut_checks(void) {
     puts("ok: cut replies say cut short");
 }
 
+/* 26.9.0: the drawn page numbers forms among all of them, hidden ones too (web.c); the text view skips a hidden one. A
+   hidden login form before a visible search form, after 300 links (past the whole link table): the drawn search form is
+   form 1, and its submit and its q field must be the search form's, never the login form's. */
+static void form_checks(void) {
+    static char pg[16384]; unsigned o = 0;
+    o += (unsigned)snprintf(pg + o, sizeof pg - o, "<html><head><style>.modal{display:none}</style></head><body>");
+    for (int i = 0; i < 300; i++) o += (unsigned)snprintf(pg + o, sizeof pg - o, "<a href=/p%d>p%d</a> ", i, i);
+    o += (unsigned)snprintf(pg + o, sizeof pg - o, "<div class=modal><form action=/login method=post><input name=q><input type=password name=pw>"
+        "<input type=submit value=In></form></div><form action=/search><input name=q><input type=hidden name=t value=1><input type=submit value=Go></form></body></html>");
+    scopy(cur, "https://fuzz.example/dir/page", 29, URL_MAX);
+    to_text(pg, o);
+    int sub = browser_submit_of(1), q = browser_field_named("q", 0, 1);
+    unsigned r = sub > 0 ? (unsigned)(links[sub - 1][7] - '0') : 99, fq = q > 0 ? (unsigned)(links[q - 1][6] - '0') : 99;
+    if (sub <= 0 || r >= nforms || !strstr(forms[r].action, "/search")) { puts("FAIL: the drawn search form's submit is not the search form's"); exit(1); }
+    if (q <= 0 || fq >= nfields || !strstr(forms[fields[fq].form].action, "/search")) { puts("FAIL: the drawn search form's q is not the search form's field"); exit(1); }
+    if (browser_submit_of(0) || browser_field_named("q", 0, 0) || browser_field_named("q", 1, 1)) { puts("FAIL: the hidden login form was found"); exit(1); }
+    puts("ok: a hidden form shifts no drawn form's submit or fields, past 300 links");
+    /* 26.9.0: a form whose fields fill the 1 KiB query: each '&' after it was full went past the end */
+    o = (unsigned)snprintf(pg, sizeof pg, "<form action=/q>");
+    for (int i = 0; i < 60; i++) o += (unsigned)snprintf(pg + o, sizeof pg - o, "<input type=hidden name=aaaaaaaaaaaaaaaaaaaaaaaaaaaaa%02d value=\"%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%\">", i);
+    o += (unsigned)snprintf(pg + o, sizeof pg - o, "<input type=submit value=Go></form>");
+    to_text(pg, o);
+    int go = browser_submit_of(0);
+    if (go <= 0) { puts("FAIL: the long form has no submit"); exit(1); }
+    char cmd[32]; int cl = snprintf(cmd, sizeof cmd, "open %d", go); browse_command(cmd, (unsigned)cl);
+    puts("ok: a form that fills its query is cut short, not written past");
+}
+
 int main(void) {
     signal(SIGALRM, on_alarm);
     cut_checks();
+    form_checks();
     fuzz("page", run_page, PAGE, sizeof PAGE - 1, 4000);
     fuzz("cookies", run_head, HEAD, sizeof HEAD - 1, 4000);
     puts(g_hangs ? "BROWSER FUZZ: FAIL (hang)" : "BROWSER FUZZ: PASS");

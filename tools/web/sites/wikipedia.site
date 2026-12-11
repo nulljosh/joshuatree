@@ -1,0 +1,5 @@
+start https://en.wikipedia.org/wiki/Joshua_tree
+click #mw-content-text a[href="https://en.wikipedia.org/wiki/Mojave_Desert"] >> nth=0
+go https://en.wikipedia.org/wiki/Special:Search
+type #searchText input	joshua tree woodland range
+submit #search button[type=submit]

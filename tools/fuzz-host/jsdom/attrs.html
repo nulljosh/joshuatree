@@ -1,0 +1,6 @@
+<html><body><div id=a></div><script>
+const a = document.getElementById('a'); for (let i = 0; i < 3000; i++) a.setAttribute('x' + i, 'v'.repeat(i % 50));
+a.setAttribute('y', 'q'.repeat(200000)); for (let i = 0; i < 3000; i += 2) a.removeAttribute('x' + i);
+a.setAttribute('', 'empty'); try { a.setAttribute('bad name"<', '1'); } catch (e) {}
+document.body.setAttribute('data-n', String(a.attributes ? a.attributes.length : -1));
+</script></body></html>

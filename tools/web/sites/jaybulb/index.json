@@ -1,0 +1,140 @@
+{
+ "start": "https://jaybulb.com/",
+ "steps": [
+  [
+   "click",
+   "a[href=\"https://joshuatree.jaybulb.com\"]",
+   {
+    "tag": "a",
+    "name": "",
+    "href": "https://joshuatree.jaybulb.com",
+    "x": 336,
+    "y": 118
+   }
+  ]
+ ],
+ "visits": [
+  "https://jaybulb.com/",
+  "https://joshuatree.jaybulb.com/"
+ ],
+ "plain": [
+  "https://jaybulb.com/",
+  "https://joshuatree.jaybulb.com/"
+ ],
+ "responses": [
+  {
+   "url": "https://jaybulb.com/",
+   "status": 200,
+   "type": "text/html",
+   "file": "2ec4d2d46ec00741.gz"
+  },
+  {
+   "url": "https://jaybulb.com/brand/tokens.css?v=20261130",
+   "status": 200,
+   "type": "text/css",
+   "file": "cba93129f06bcec8.gz"
+  },
+  {
+   "url": "https://jaybulb.com/cadence/data.json",
+   "status": 200,
+   "type": "application/json",
+   "file": "167ebfbdfb176a5d.gz"
+  },
+  {
+   "url": "https://jaybulb.com/cdn-cgi/rum?",
+   "status": 204,
+   "type": "text/plain",
+   "file": "b0712f5555a251ef.gz"
+  },
+  {
+   "url": "https://jaybulb.com/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js",
+   "status": 200,
+   "type": "application/javascript",
+   "file": "9b00f0ac3b78c419.gz"
+  },
+  {
+   "url": "https://joshuatree.jaybulb.com/",
+   "status": 200,
+   "type": "text/html",
+   "file": "b250c6f69ec0b685.gz"
+  },
+  {
+   "url": "https://joshuatree.jaybulb.com/cdn-cgi/rum?",
+   "status": 204,
+   "type": "text/plain",
+   "file": "e05b1c08ea5c07cd.gz"
+  },
+  {
+   "url": "https://joshuatree.jaybulb.com/clips/feature-bluetooth.jpg",
+   "status": 200,
+   "type": "image/jpeg",
+   "file": "b22633706f8b02a3.gz"
+  },
+  {
+   "url": "https://joshuatree.jaybulb.com/clips/feature-launchpad.jpg",
+   "status": 200,
+   "type": "image/jpeg",
+   "file": "4f63d7395e074a7f.gz"
+  },
+  {
+   "url": "https://joshuatree.jaybulb.com/clips/feature-mission.jpg?v=13.21.1",
+   "status": 200,
+   "type": "image/jpeg",
+   "file": "fad7fc334af20d8a.gz"
+  },
+  {
+   "url": "https://joshuatree.jaybulb.com/clips/feature-samantha.jpg",
+   "status": 200,
+   "type": "image/jpeg",
+   "file": "09909cb5aa28d108.gz"
+  },
+  {
+   "url": "https://joshuatree.jaybulb.com/clips/feature-spaces.jpg?v=13.21.1",
+   "status": 200,
+   "type": "image/jpeg",
+   "file": "329aacd09d94de87.gz"
+  },
+  {
+   "url": "https://joshuatree.jaybulb.com/clips/feature-spotlight.jpg",
+   "status": 200,
+   "type": "image/jpeg",
+   "file": "a977ff7a1f5e8a4b.gz"
+  },
+  {
+   "url": "https://joshuatree.jaybulb.com/clips/feature-update.jpg",
+   "status": 200,
+   "type": "image/jpeg",
+   "file": "5a10f3615ecdfb56.gz"
+  },
+  {
+   "url": "https://joshuatree.jaybulb.com/favicon-32.png",
+   "status": 200,
+   "type": "image/png",
+   "file": "f2f4ce8f580aae2e.gz"
+  },
+  {
+   "url": "https://joshuatree.jaybulb.com/joshua-tree-ad-poster.jpg",
+   "status": 200,
+   "type": "image/jpeg",
+   "file": "5ab40d0a8b438b7f.gz"
+  },
+  {
+   "url": "https://joshuatree.jaybulb.com/tree.png",
+   "status": 200,
+   "type": "image/png",
+   "file": "b63b8106dc1ef7e3.gz"
+  },
+  {
+   "url": "https://joshuatree.jaybulb.com/version.txt",
+   "status": 200,
+   "type": "text/plain",
+   "file": "6989f14846b3a3c0.gz"
+  },
+  {
+   "url": "https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092",
+   "status": 200,
+   "type": "text/javascript",
+   "file": "1cad1da46507d819.gz"
+  }
+ ]
+}
