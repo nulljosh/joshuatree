@@ -110,10 +110,10 @@ static void props(void) {   /* clicks, toggles and typing at random on the loade
                     FAIL("radio %u is still drawn checked beside the clicked %d in its group", j, k);
         } else if (kind == 3 && tag_is(k, "select")) {
             const char *t0, *t1; unsigned n0 = 0, n1 = 0; int had = field_text(k, &t0, &n0);
-            char before[256]; unsigned bn = n0 < sizeof before ? n0 : sizeof before; if (had) memcpy(before, t0, bn);
+            char before[256]; unsigned bn = n0 < sizeof before ? n0 : sizeof before; if (had && bn) memcpy(before, t0, bn);   /* an empty field's text may be NULL; Linux UBSan refuses it even for 0 bytes */
             unsigned opts = 0; for (int c = d.n[k].child; c >= 0; c = d.n[c].next) if (d.n[c].type == DOM_ELEM && tag_is(c, "option")) opts++;
             for (unsigned r = 0; r < (opts ? opts : 1); r++) { web_toggle(k); draw(); }
-            if (opts > 1 && had && field_text(k, &t1, &n1) && ck_get(k) >= 0 && (n1 != bn || memcmp(before, t1, bn)))
+            if (opts > 1 && had && field_text(k, &t1, &n1) && ck_get(k) >= 0 && (n1 != bn || (bn && memcmp(before, t1, bn))))
                 FAIL("a select with %u options clicked %u times draws \"%.*s\", not \"%.*s\"", opts, opts, (int)n1, t1, (int)bn, before);
         } else if (kind == 3) {
             int was = drawn_checked(k); web_toggle(k); draw();
@@ -126,7 +126,7 @@ static void props(void) {   /* clicks, toggles and typing at random on the loade
             web_set_text(k, t, n); draw();
             const char *dt; unsigned dn;
             unsigned want = n < OV_TEXT ? n : OV_TEXT;   /* a field keeps 256 bytes; the address bar gives it 200 */
-            if (field_text(k, &dt, &dn) && (dn != want || memcmp(dt, t, want)))
+            if (field_text(k, &dt, &dn) && (dn != want || (want && memcmp(dt, t, want))))
                 FAIL("typed %u bytes into node %d, the field draws %u", n, k, dn);
         }
     }

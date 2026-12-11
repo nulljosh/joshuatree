@@ -1,0 +1,11 @@
+<html><body><div id=p><span id=c></span></div><template id=t><template><b>in</b></template></template><script>
+const p = document.getElementById('p'), c = document.getElementById('c');
+try { c.appendChild(p); } catch (e) {} try { p.insertBefore(c, document.body); } catch (e) {}
+try { document.body.appendChild(document); } catch (e) {} try { c.appendChild(c); } catch (e) {}
+const t = document.getElementById('t'); const k = t.content ? t.content.cloneNode(true) : null; if (k) document.body.appendChild(k);
+p.innerHTML = '<div>' + '<i>'.repeat(5000) + 'x' + '</i>'.repeat(10) + '<table><td><tr><select><option><b></select>' + '<'.repeat(1000);
+p.insertAdjacentHTML('beforebegin', '<p>before'); c.insertAdjacentHTML('afterend', '<p>after');
+const tx = document.createTextNode('t'); document.body.appendChild(tx); try { tx.appendChild(document.createElement('a')); } catch (e) {}
+try { tx.innerHTML = '<b>'; } catch (e) {} p.outerHTML = '<section>swap</section>';
+document.documentElement.removeChild(document.body);
+</script></body></html>
