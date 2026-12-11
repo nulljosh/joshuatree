@@ -11,7 +11,9 @@ tools/checks/pledge/escape.c with the app SDK (tools/mkapp.sh), puts ESCAPE.APP 
   5. `userrun escape pledge`: promises only reading, asks for the rest back (-EPERM), then opens a file to write. The
      kernel ends it (`M24 pledge: escape made call 5`) before the open runs: PLEDGE.TXT is never made.
   6. `userrun escape inet`: promises nothing, then connect. Ended the same way, call 412.
-Discriminating: drop exc_el0_sync's pledge_need test and 5 and 6 print ESCAPED; make veil_check return 0 and 4 fails;
+  7. (23.2.0, ASLR) `userrun escape where` four times: its code, a stack address and its heap base each take more than
+     one value, page aligned for code and heap, every one inside the slots main.c's aslr_pick allows.
+Discriminating: drop exc_el0_sync's pledge_need test and 5 and 6 print ESCAPED; make aslr_pick return before it picks and 7 fails; make veil_check return 0 and 4 fails;
 map the app's data pages without UXN and 1 runs the code. Skips without clang, ld.lld, QEMU or mtools."""
 import json, os, shutil, socket, subprocess, sys, time
 from pathlib import Path
@@ -91,10 +93,24 @@ try:
           "pledge everything back -> -1 ok" in out and "opening a file to write" in out and "M24 pledge: escape made call 5, which it had given up" in out and "ESCAPED" not in out, out)
     out = run("inet")
     check("pledge: a connect after promising nothing ends it", "connecting" in out and "M24 pledge: escape made call 412" in out and "ESCAPED" not in out, out)
-    check("the kernel carried on through all six", "KERNEL CRASH" not in uart() and q.poll() is None, uart()[-600:])
+    import re
+    seen = []
+    for _ in range(4):
+        out = run("where")
+        m = re.search(r"escape: where code 0x([0-9a-f]+) stack 0x([0-9a-f]+) heap 0x([0-9a-f]+)", out)
+        if not m or "M3c app escape exit 0" not in out: check("escape where reports its addresses", False, out); break
+        seen.append(tuple(int(x, 16) for x in m.groups()))
+    if len(seen) == 4:
+        codes, stacks, heaps = (set(x[i] for x in seen) for i in range(3))
+        check("ASLR: the image starts somewhere else across four runs", len(codes) > 1, seen)
+        check("ASLR: the stack starts somewhere else across four runs", len(stacks) > 1, seen)
+        check("ASLR: the heap starts somewhere else across four runs", len(heaps) > 1, seen)
+        check("ASLR: code and heap stay page aligned, within the window and the 63 page heap slide",
+              all(c % 4096 == 0 and h % 4096 == 0 for c, _, h in seen) and max(codes) - min(codes) < 0x70000 and max(heaps) - min(heaps) <= 63 * 4096, seen)
+    check("the kernel carried on through every run", "KERNEL CRASH" not in uart() and q.poll() is None, uart()[-600:])
 finally:
     q.kill(); q.wait()
 if mt("mdir", "::JT/PLEDGE.TXT").returncode == 0: check("the pledged open never ran", False, "JT/PLEDGE.TXT exists")
 if fails:
     print("FAIL: %d of the escape checks failed" % len(fails)); sys.exit(1)
-print("PASS: every way out is shut: write-then-jump in data and heap, a write to code, six unveil escapes and two pledged calls")
+print("PASS: every way out is shut: write-then-jump in data and heap, a write to code, the unveil escapes, two pledged calls; and code, stack and heap move on every run")

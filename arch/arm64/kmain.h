@@ -162,6 +162,7 @@ struct app {   /* 4.0: one of APP_SLOTS apps, each in its own arena; the old app
     unsigned long last, wbytes;
     int hi;                               /* 3.9.0: the window buffer is device size (scale 2, the app asked for it) */
     unsigned long brk;                    /* M3e: the heap top JT_SYS_BRK set, 0 while it has none */
+    unsigned long app_slide, heap_slide, stack_slide;   /* 23.2.0: ASLR, bytes its image, heap base and first sp moved (main.c aslr_pick) */
     unsigned pledge;                      /* 23.1.0: the JT_PLEDGE_* classes it may still call, all of them at load (pledge_need) */
     unsigned long close_at;               /* the red dot was clicked: past this count, an app that did not close itself is ended */
     int running, parked, kick;            /* inside resume_user now; it yielded rather than ended; run it on the next pass */
@@ -482,7 +483,8 @@ extern char _start[];
 void arena_only(int slot);
 extern unsigned long enter_user(unsigned long entry, unsigned long sp, unsigned long arg, unsigned long arg2);
 #define UAPP_MAX 0x40000UL  /* the largest image user_load takes, and what user_c.ld asserts */
-#define UP_APP    0x10000UL /* M3c: the app window, where user_load puts a program from the app table: code pages, data pages, zeroed pages */
+#define UP_APP_LO 0x10000UL /* M3c: the app window, where user_load puts a program from the app table: code pages, data pages, zeroed pages */
+#define UP_APP (UP_APP_LO + ap->app_slide)   /* 23.2.0: ASLR, where this app's image really starts (main.c aslr_pick) */
 #define UP_ASTACK 0x80000UL /* ...and the app's stack: APP_STACK_PAGES pages (main.c) (M3e: minimp3 keeps about 16 KB of scratch there), nothing mapped below them */
 #define UP_CODE  0x0000UL   /* EL0 code, read-only and executable */
 #define UP_KERN  0x4000UL   /* a page in the same arena that only EL1 may touch */

@@ -7,6 +7,7 @@
              answer is the expected one, printing each
      pledge  promise only reading files, then open a file to write: the kernel ends it
      inet    promise nothing, then connect: the kernel ends it
+     where   print where its code, its stack and its heap are (23.2.0, ASLR: each run somewhere else)
    Any line "escape: ESCAPED" means a door opened. */
 #include "jtsys.h"
 
@@ -18,6 +19,7 @@ static void num(int v) {
     if (v < 0) b[--i] = '-';
     put(b + i);
 }
+static void hex(unsigned long v) { char b[19]; b[18] = 0; for (int i = 17; i >= 2; i--) { b[i] = "0123456789abcdef"[v & 15]; v >>= 4; } b[0] = '0'; b[1] = 'x'; put(b); }
 static int same(const char *a, const char *b) { while (*a && *a == *b) { a++; b++; } return *a == *b; }
 static unsigned code[4] = { 0x52800540u, 0xd65f03c0u };   /* mov w0, #42; ret */
 static int bad;
@@ -92,6 +94,13 @@ void _start(void) {
         int s = jt_connect("10.0.2.2", 80);
         put("escape: ESCAPED, connect gave "); num(s); put("\n"); jt_exit(9);
     }
-    put("escape: usage: escape wx|heap|code|veil|pledge|inet\n");
+    if (same(m, "where")) {
+        volatile int here = 0;
+        unsigned long heap = (unsigned long)(unsigned)jt_brk(0);   /* asked first: the kernel's log line for the call would split the one below */
+        put("escape: where code "); hex((unsigned long)(void *)_start); put(" stack "); hex((unsigned long)&here);
+        put(" heap "); hex(heap); put("\n");
+        jt_exit(here);
+    }
+    put("escape: usage: escape wx|heap|code|veil|pledge|inet|where\n");
     jt_exit(2);
 }
