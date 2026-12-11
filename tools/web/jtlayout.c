@@ -2,7 +2,7 @@
    from beside it), cascades, lays it out at a viewport width with the Pi's own fonts (drivers/ttf.c and its embedded
    faces), and prints every box and every line of text as JSON, in CSS px. tools/checks/browser-ref-check.py compares
    that with what Chrome lays out for the same page and fonts.
-   Usage: jtlayout [--js=URL] page.html [width [--ppm out.ppm]]
+   Usage: jtlayout [--js=URL [--clicks=FILE]] page.html [width [--ppm out.ppm]]
    26.2.0: --js=URL first runs the page's scripts (user/jsdom.c, as the Pi's qjs --page does) and lays out what they
    leave; only in a build with -DJT_JS and QuickJS linked (tools/checks/qjs_host.py). */
 #include <stdio.h>
@@ -77,6 +77,8 @@ static void js(const char *s, unsigned n) { putchar('"'); for (unsigned i = 0; i
 int main(int argc, char **argv) {
     const char *js_url = 0;
     if (argc > 1 && !strncmp(argv[1], "--js=", 5)) { js_url = argv[1] + 5; argv++; argc--; }
+    const char *clicks_file = 0;   /* 26.4.0: --clicks=FILE, one selector a line, clicked in order after the page loads */
+    if (argc > 1 && !strncmp(argv[1], "--clicks=", 9)) { clicks_file = argv[1] + 9; argv++; argc--; }
     if (argc < 2) { fprintf(stderr, "usage: jtlayout [--js=URL] page.html [width]\n"); return 2; }
     int vw = argc > 2 ? atoi(argv[2]) : 800;
     if (!webtext_init()) { fprintf(stderr, "a face did not load\n"); return 1; }
@@ -84,7 +86,8 @@ int main(int argc, char **argv) {
     unsigned n; char *html = slurp(argv[1], &n); if (!html) { perror(argv[1]); return 1; }
     if (js_url) {
 #ifdef JT_JS
-        unsigned jn; char *j = jsdom_run(html, n, js_url, &jn, js_say, js_load, 0);
+        unsigned cn; char *clicks = clicks_file ? slurp(clicks_file, &cn) : 0;
+        unsigned jn; char *j = jsdom_run(html, n, js_url, clicks, &jn, js_say, js_load, 0);
         if (j) { html = j; n = jn; } else fprintf(stderr, "jtlayout: the scripts did not run, the page lays out as it came\n");
 #else
         fprintf(stderr, "jtlayout: built without -DJT_JS, so --js is not here\n"); return 2;

@@ -43,6 +43,7 @@ static int br_top, br_edit, br_loading;
 /* 26.0.0: a page the engine holds (web.c) is drawn by it; br_top then counts BR_ROW-pixel steps down the page */
 int web_ready(void); int web_draw(unsigned *fb, unsigned pitch, int x, int y, int w, int h, int scroll, int zoom);
 const char *web_link_at(int px, int py, unsigned *n); int browser_resolve(const char *href, unsigned n, char *out, unsigned *num);
+int web_click_at(int px, int py); int web_prevented(void); int browser_script_click(unsigned el);   /* 26.4.0: web.c, browser.c */
 static int br_web_h = -1;   /* the page's height in logical px at the last draw, -1 before one */
 static int br_textview;     /* 26.0.0: Alt+R, Reader: the page as plain text lines (the view before the engine), for any page */
 int br_frame = 1;   /* the window frame needs drawing: set on open, cleared once drawn, so a scroll or a keystroke repaints the well and not the frame */
@@ -687,7 +688,13 @@ void browser_click(int lx, int ly) {
     if (web_ready() && !br_textview && lx >= br_x() && lx < br_x() + br_w() && ly >= y - 4) {   /* 26.0.0: the engine knows what is under the click */
         unsigned hn, num; const char *href = web_link_at(lx - br_x(), ly - (y - 4) + br_top * BR_ROW, &hn);
         static char u[1032];   /* "browse " and a URL_MAX address */
-        if (!href || !browser_resolve(href, hn, u + 7, &num)) return;
+        int ok = href && browser_resolve(href, hn, u + 7, &num);   /* the link under it, before a script can move it */
+        int el = web_click_at(lx - br_x(), ly - (y - 4) + br_top * BR_ROW);
+        if (el >= 0 && browser_script_click((unsigned)el)) {   /* 26.4.0: the page's scripts had it */
+            browser_paint(0);   /* what they left, drawn now, so the next click finds it laid out */
+            if (web_prevented()) return;   /* and they kept it from following a link */
+        }
+        if (!ok) return;
         if (num) { br_follow(num); return; }   /* as the text view's link N: a form field, a checkbox or a page */
         for (unsigned i = 0; i < 7; i++) u[i] = "browse "[i];
         con_quiet = 1; uart_puts("browser: follows "); uart_puts(u + 7); uart_putc('\n');

@@ -4,7 +4,7 @@
    function (the delay is not kept: timers run in the order set, once the promise jobs before them are done; a page's
    event loop is the browser's, later in 27). A script runs to its end, then its jobs and timers, and an uncaught
    exception prints as "qjs: " and its message and stack, exit 1.
-   26.2.0: `qjs --page IN OUT URL` is Blackcomb's (arch/arm64/webjs.c): the page in IN runs its scripts over user/jsdom.c's
+   26.2.0: `qjs --page IN OUT URL [CLICKS]` is Blackcomb's (arch/arm64/webjs.c): the page in IN runs its scripts over user/jsdom.c's
    DOM and the page they leave goes to OUT, exit 0; 1 when it could not (the browser then shows the page as it came). */
 #include <stdio.h>
 #include <stdlib.h>
@@ -105,13 +105,14 @@ static char *load(void *u, int k, const char *src, unsigned *n) {   /* 26.3.0: a
     if (b) *n = (unsigned)m;
     return b;
 }
-static int page(char *p) {   /* "IN OUT URL" */
-    char *w[3]; int k = 0;
-    while (*p && k < 3) { while (*p == ' ') p++; if (!*p) break; w[k++] = p; while (*p && *p != ' ') p++; if (*p) *p++ = 0; }
+static int page(char *p) {   /* "IN OUT URL [CLICKS]", the clicks comma separated element numbers (26.4.0) */
+    char *w[4]; int k = 0;
+    while (*p && k < 4) { while (*p == ' ') p++; if (!*p) break; w[k++] = p; while (*p && *p != ' ') p++; if (*p) *p++ = 0; }
     if (k < 2) { printf("usage: qjs --page IN OUT [URL]\n"); return 2; }
+    if (k > 3) for (char *c = w[3]; *c; c++) if (*c == ',') *c = '\n';
     size_t n; char *src = slurp(w[0], &n);
     if (!src) { printf("qjs: cannot open %s\n", w[0]); return 1; }
-    unsigned on; char *out = jsdom_run(src, (unsigned)n, k > 2 ? w[2] : "about:blank", &on, say, load, 0);
+    unsigned on; char *out = jsdom_run(src, (unsigned)n, k > 2 ? w[2] : "about:blank", k > 3 ? w[3] : 0, &on, say, load, 0);
     free(src);
     if (!out) { printf("qjs: the page did not run\n"); return 1; }
     FILE *f = fopen(w[1], "wb");

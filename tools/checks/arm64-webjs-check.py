@@ -9,6 +9,9 @@ opens Browser from Spotlight and fills the screen with it. Then, for each script
      24 grey levels), and the host's run is held to Chrome's DOM by jsdom-host-check.py.
 Then a page whose script never ends: qjs is stopped after 8 s (`web: scripts ran past 8 s`) and the page shows as it
 came. Last, the card holds no JT/PAGE.HTM, PAGEJS.HTM or S01.JS: what was browsed is not left on it.
+26.4.0: clicks.html is clicked six times where jtlayout --js --clicks puts each target; each click runs the page again
+with every click so far (webjs.c web_click), the menu link's onclick returns false so it is not followed, and the well
+then matches the host's page after the same clicks.
 26.3.0: external.html's <script src> files are fetched by the kernel (browser.c's fetch) to S01.JS on, in the order
 dom.c meets them, a 404 is skipped, and a "<script src" inside a script's string is not counted. Discriminating: make webjs.c's web_scripts return 0 and every page draws its unscripted self, so tabs shows three
 panels and the wells differ. Skips (exit 0) when clang's aarch64 target, ld.lld, qemu-system-aarch64, mtools, cc or PIL
@@ -62,10 +65,19 @@ r = subprocess.run(["cc", "-O2", "-DJT_JS", "-DTTF_HOST_BUILD", "-I" + str(root 
                     *[str(root / p) for p in ("tools/web/jtlayout.c", "drivers/css.c", "drivers/layout.c", "drivers/paint.c",
                                               "drivers/webtext.c", "drivers/ttf.c", "drivers/png.c", "drivers/inflate.c")], *objs, "-lm"], capture_output=True, text=True)
 if r.returncode: print(r.stderr[-2000:]); print("FAIL: jtlayout --js did not build"); sys.exit(1)
-def host_render(page, width, url):
+def host_render(page, width, url, clicks=None):
     out = tmp / (page + "-host.ppm")
-    subprocess.run([str(jtl), "--js=" + url, str(pages / page), str(width), "--ppm", str(out)], capture_output=True, timeout=120, check=True)
+    extra = []
+    if clicks:
+        cf = tmp / "clicks.txt"; cf.write_text("\n".join(clicks)); extra = ["--clicks=" + str(cf)]
+    subprocess.run([str(jtl), "--js=" + url, *extra, str(pages / page), str(width), "--ppm", str(out)], capture_output=True, timeout=120, check=True)
     return Image.open(out).convert("L")
+def host_box(page, width, url, clicks, tag, ord_):
+    """where tools/web/jtlayout --js puts the ord-th <tag> after these clicks: its middle, in CSS px"""
+    cf = tmp / "clicks.txt"; cf.write_text("\n".join(clicks))
+    r = subprocess.run([str(jtl), "--js=" + url, "--clicks=" + str(cf), str(pages / page), str(width)], capture_output=True, text=True, timeout=120, check=True)
+    b = next(b for b in json.loads(r.stdout)["boxes"] if b["tag"] == tag and b["ord"] == ord_)
+    return b["x"] + b["w"] / 2, b["y"] + b["h"] / 2
 def blocks(a, b):
     """the share of 4 x 4 blocks of two same-size grey images within TOL of each other"""
     w, h = a.size[0] // 4, a.size[1] // 4
@@ -153,6 +165,32 @@ try:
     check("external: its three <script src> were fetched in order, the missing one said so, and the one in a string was not counted (26.3.0)",
           "web: script 1 fetched, " in u and "web: script 2 fetched, " in u and "web: script 3 did not load" in u and "web: script 4 " not in u
           and "/lib/greet.js" in seen and "/lib/missing.js" in seen and "/never.js" not in seen, [l for l in u.splitlines() if l.startswith("web: script")])
+    # 26.4.0: clicks reach the page's scripts. clicks.html's six, as tools/web/js/clicks.events clicks them in Chrome
+    CLICKS = [("#plus", "button", 0), ("#plus", "button", 0), ("#plus", "button", 0), ("a.menu", "a", 0), ("#agree", "input", 0), ("#list .item:nth-child(2)", "div", 2)]
+    key("ctrl", "l"); url = "http://10.0.2.2:%d/clicks.html" % port
+    ran = uart().count("web: scripts ran in "); type_text(url); key("ret")
+    wait_for("web: scripts ran in ", 60, count=ran + 1); time.sleep(1.0)
+    w = well(); done = []
+    for sel, tag, o in CLICKS:
+        if not w: break
+        ran = uart().count("web: scripts ran in ")
+        if tag == "a":   # an inline link has no box of its own: where the Pi says it drew it
+            m = re.findall(r"browser: shows link 1 at (\d+),(\d+)", uart())
+            if not m: break
+            click(int(m[-1][0]), int(m[-1][1]))
+        else:
+            cx, cy = host_box("clicks.html", w[2], url, [c[0] for c in done], tag, o)
+            click(w[0] + cx, w[1] + cy)
+        if not wait_for("web: scripts ran in ", 30, count=ran + 1): break
+        done.append((sel, tag, o)); time.sleep(1.0)
+    check("clicks: all six clicks went to the page's scripts, replayed in order", len(done) == 6 and "web: clicks " in uart(), [l for l in uart().splitlines() if l.startswith("web: clicks")][-3:])
+    check("clicks: the menu link's onclick returned false, so it was not followed", "/elsewhere.html" not in seen, seen[-5:])
+    if w and len(done) == 6:
+        pi = shot("clicks").convert("L").crop((w[0], w[1], w[0] + w[2], w[1] + w[3]))
+        host = host_render("clicks.html", w[2], url, [c[0] for c in CLICKS])
+        hc = Image.new("L", (w[2], w[3]), 255); hc.paste(host.crop((0, 0, w[2], min(w[3], host.size[1]))), (0, 0))
+        score = blocks(pi, hc); pi.save(tmp / "clicks-pi.png"); hc.save(tmp / "clicks-host.png")
+        check("clicks: after them the Pi's well matches the host's page after the same clicks (%.1f%%): counter 3, menu open, box ticked, Pears picked" % (100 * score), score >= GATE, score)
     # a script that never ends: stopped, and the page shows as it came
     laid = uart().count("web: laid out at ")
     key("ctrl", "l"); type_text("http://10.0.2.2:%d/forever.html" % port); key("ret")

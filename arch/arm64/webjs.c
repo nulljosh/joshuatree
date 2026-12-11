@@ -2,8 +2,8 @@
    runs a page's JavaScript itself: the page goes to the card as JT/PAGE.HTM, the qjs app (user/qjs_pi.c over
    user/jsdom.c) runs its scripts at EL0, under the promises its own code names, and writes the page they leave as
    JT/PAGEJS.HTM, which comes back here to be drawn. A page with no <script>, no qjs, no card, a script that runs past
-   SCRIPT_SECS or any other failure shows the page as it came, the way a browser with scripts off would. Both files are
-   deleted once read, so the card keeps no copy of what was browsed. 26.3.0: each <script src> is fetched first (up to
+   SCRIPT_SECS or any other failure shows the page as it came, the way a browser with scripts off would. The page's
+   files stay on the card only while it is shown (26.4.0, for clicks) and go when the next page comes. 26.3.0: each <script src> is fetched first (up to
    EXT_MAX, through browser.c's own fetch, so cookies and https are the page's) to S01.JS and on, deleted the same way. */
 void kputs(const char *s); void kdec(unsigned v);
 void *kmalloc(unsigned int n);
@@ -81,32 +81,66 @@ static void drop_scripts(unsigned k) {
     fat_cwd_set(0);
 }
 
-/* 1 with the scripted page in *out (kmalloc'd, under the caller's heap mark) and *outn; 0 to show the page as it came. */
-int web_scripts(const char *url, const char *page, unsigned n, char **out, unsigned *outn) {
-    if (!has_script(page, n)) return 0;
-    char words[600]; unsigned w = 0;
+/* What the card holds for the page on screen: PAGE.HTM and its S01.JS on, kept while it is shown so a click can run it
+   again (26.4.0), and deleted when another page comes (drop_page), so the card never keeps an older page. */
+static unsigned kept_ext, kept;
+static char kept_url[600], clicks[512];
+static unsigned nclicks_len;
+static void drop_page(void) {
+    if (!kept) return;
+    drop_scripts(kept_ext);
+    if (sd_enter_jt(0)) { fat_delete("PAGE.HTM"); fat_delete("PAGEJS.HTM"); fat_cwd_set(0); }
+    kept = 0; kept_ext = 0; nclicks_len = 0; clicks[0] = 0;
+}
+/* qjs over the kept page with the clicks so far: 1 with the page in *out (kmalloc'd, under the caller's mark). */
+static int run(unsigned cap, char **out, unsigned *outn) {
+    char words[1200]; unsigned w = 0;
     for (const char *p = "--page PAGE.HTM PAGEJS.HTM "; *p; p++) words[w++] = *p;
-    for (const char *p = url; *p && w < sizeof words - 1; p++) if (*p != ' ') words[w++] = *p;
-    if (sd_enter_jt(1)) fat_delete("PAGEJS.HTM");   /* none from a page before */
-    fat_cwd_set(0);
-    if (sd_write("PAGE.HTM", page, n) != 1) { kputs("web: scripts skipped, the card did not take the page\n"); return 0; }
-    unsigned ext = fetch_scripts(page, n);
-    unsigned cap = n + n / 2 + (256u << 10);   /* what scripts add, within reason */
+    for (const char *p = kept_url; *p && w < 700; p++) if (*p != ' ') words[w++] = *p;
+    if (nclicks_len) { words[w++] = ' '; for (unsigned i = 0; i < nclicks_len; i++) words[w++] = clicks[i]; }
     char *buf = kmalloc(cap);
     if (!buf) { kputs("web: scripts skipped, out of memory\n"); return 0; }
     unsigned long st = 1, t0 = cnt_now();
     int r = userrun_wait("qjs", 3, words, w, SCRIPT_SECS, &st);
     unsigned ms = (unsigned)((cnt_now() - t0) * 1000 / cnt_hz());
-    drop_scripts(ext);
-    if (r < 0 || st) { if (sd_enter_jt(0)) { fat_delete("PAGE.HTM"); fat_delete("PAGEJS.HTM"); } fat_cwd_set(0); }   /* the same when it did not run */
     if (r == -6) { kputs("web: scripts ran past "); kdec(SCRIPT_SECS); kputs(" s, the page shows as it came\n"); return 0; }
     if (r < 0) { kputs("web: scripts skipped, qjs would not start\n"); return 0; }
     if (st) { kputs("web: scripts failed, the page shows as it came\n"); return 0; }
     int got = -1;
-    if (sd_enter_jt(0)) { got = fat_read_file("PAGEJS.HTM", buf, cap); fat_delete("PAGEJS.HTM"); fat_delete("PAGE.HTM"); }   /* no page left on the card */
+    if (sd_enter_jt(0)) { got = fat_read_file("PAGEJS.HTM", buf, cap); fat_delete("PAGEJS.HTM"); }
     fat_cwd_set(0);
     if (got <= 0 || (unsigned)got >= cap) { kputs("web: scripts left no page\n"); return 0; }
     kputs("web: scripts ran in "); kdec(ms); kputs(" ms, page "); kdec((unsigned)got); kputs(" bytes\n");
     *out = buf; *outn = (unsigned)got;
     return 1;
+}
+static unsigned kept_cap;
+/* 1 with the scripted page in *out (kmalloc'd, under the caller's heap mark) and *outn; 0 to show the page as it came. */
+int web_scripts(const char *url, const char *page, unsigned n, char **out, unsigned *outn) {
+    drop_page();   /* the last page's files go, whatever this one is */
+    if (!has_script(page, n)) return 0;
+    unsigned u = 0; for (; url[u] && u < sizeof kept_url - 1; u++) kept_url[u] = url[u];
+    kept_url[u] = 0;
+    if (sd_write("PAGE.HTM", page, n) != 1) { kputs("web: scripts skipped, the card did not take the page\n"); return 0; }
+    kept = 1;
+    kept_ext = fetch_scripts(page, n);
+    kept_cap = n + n / 2 + (256u << 10);   /* what scripts add, within reason */
+    if (run(kept_cap, out, outn)) return 1;
+    drop_page();
+    return 0;
+}
+/* 26.4.0: a click on element el (the data-jt-n the last run stamped) of a page whose scripts listen for clicks: the
+   page runs again from the card with every click so far, this one last. 1 with the new page, as web_scripts gives it. */
+int web_click(unsigned el, char **out, unsigned *outn) {
+    if (!kept) return 0;
+    char num[12]; unsigned k = 0; do num[k++] = (char)('0' + el % 10); while (el /= 10);
+    if (nclicks_len + k + 1 >= 400) { kputs("web: too many clicks on one page, reload it\n"); return 0; }
+    unsigned was = nclicks_len;
+    if (nclicks_len) clicks[nclicks_len++] = ',';
+    while (k) clicks[nclicks_len++] = num[--k];
+    clicks[nclicks_len] = 0;
+    kputs("web: clicks "); kputs(clicks); kputs("\n");
+    if (run(kept_cap, out, outn)) return 1;
+    nclicks_len = was; clicks[was] = 0;   /* a click that did not run is not replayed */
+    return 0;
 }

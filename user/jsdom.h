@@ -12,5 +12,9 @@
    are first parsed (0 for the first), src is the attribute as written. A malloc'd text and its length in *n, or 0 when
    it did not load (that script is skipped, as a browser skips one whose fetch failed). */
 typedef char *(*jsdom_load)(void *u, int k, const char *src, unsigned *n);
-char *jsdom_run(const char *html, unsigned n, const char *url, unsigned *outn, void (*log)(const char *line), jsdom_load load, void *u);
+/* 26.4.0: events is the clicks so far, one a line, each an element number (the data-jt-n the last run stamped) or a
+   selector (the host's checks); each runs, with what it sets off, before the next. When anything listens for clicks the
+   page comes back with every element numbered (data-jt-n), its root marked data-jt-click, and data-jt-prevented when the
+   last click's default was prevented. 0 or "" for none. */
+char *jsdom_run(const char *html, unsigned n, const char *url, const char *events, unsigned *outn, void (*log)(const char *line), jsdom_load load, void *u);
 #endif

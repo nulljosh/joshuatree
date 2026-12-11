@@ -2,7 +2,7 @@
 """26.2.0: what Chrome's DOM is after each page in tools/web/js/ has run its scripts, saved beside it as NAME.dom, for
 tools/checks/jsdom-host-check.py (CI has no Chrome, so the answers are kept). Form state is written back into the
 attributes first (value, checked, selected), because that is what Blackcomb draws from and Chrome's outerHTML leaves
-out. Run on a Mac with Chrome: uv run --with playwright tools/web/record-dom.py"""
+out. 26.4.0: a page with NAME.events has those selectors clicked first, in order. Run on a Mac with Chrome: uv run --with playwright tools/web/record-dom.py"""
 import pathlib
 from playwright.sync_api import sync_playwright
 here = pathlib.Path(__file__).resolve().parent / "js"
@@ -18,6 +18,10 @@ with sync_playwright() as p:
         pg = b.new_page(viewport={"width": 784, "height": 600})   # the well Blackcomb gives a page (arm64-web-check)
         pg.goto(page.as_uri())
         pg.wait_for_timeout(500)
+        ev = page.with_suffix(".events")   # 26.4.0: real clicks, one selector a line, each settled before the next
+        if ev.exists():
+            for sel in ev.read_text().split("\n"):
+                if sel.strip(): pg.click(sel.strip()); pg.wait_for_timeout(200)
         (here / (page.stem + ".dom")).write_text(pg.evaluate(SYNC) + "\n")
         print("recorded", page.stem + ".dom")
         pg.close()

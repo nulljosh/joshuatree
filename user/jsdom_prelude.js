@@ -39,6 +39,7 @@
   class EventTarget {
     addEventListener(type, fn, opt) {
       if (!fn) return;
+      if (CLICKISH.has(type)) clickish = true;
       let m = listeners.get(this); if (!m) listeners.set(this, m = {});
       const l = m[type] || (m[type] = []);
       if (!l.some(x => x.fn === fn)) l.push({ fn, once: !!(opt && opt.once) });
@@ -62,6 +63,8 @@
       return !e.defaultPrevented;
     }
   }
+  const CLICKISH = new Set(["click", "mousedown", "mouseup", "pointerdown", "pointerup"]);
+  let clickish = false;   // 26.4.0: some script listens for clicks, so Blackcomb sends them here
   function report(x) { D.log("uncaught " + (x && x.stack ? x + "\n" + x.stack : x)); }
 
   // ---- nodes ----
@@ -220,7 +223,13 @@
     Object.defineProperty(Element.prototype, a, { get() { return D.attr(this._h, a) !== null; }, set(v) { v ? D.setattr(this._h, a, "") : D.rmattr(this._h, a); } });
   for (const ev of ["click", "load", "submit", "change", "input", "keydown", "keyup", "focus", "blur", "error"])
     for (const P of [Element.prototype])
-      Object.defineProperty(P, "on" + ev, { get() { return this["_on" + ev] || null; }, set(f) { this["_on" + ev] = f; } , configurable: true });
+      Object.defineProperty(P, "on" + ev, {
+        get() {   // 26.4.0: an on-attribute in the page (onclick="...") is compiled the first time it is asked for
+          if (this["_on" + ev] === undefined) { const a = D.attr(this._h, "on" + ev); this["_on" + ev] = null;
+            if (a !== null) try { this["_on" + ev] = new Function("event", a); } catch (x) { report(x); } }
+          return this["_on" + ev];
+        },
+        set(f) { this["_on" + ev] = f; if (CLICKISH.has(ev)) clickish = true; }, configurable: true });
 
   // ---- selectors: type, #id, .class, [attr], [attr=v] (^= $= *= ~= |=), *, :first-child, :last-child, :not(), and the
   // descendant, > , + and ~ combinators, in comma lists ----
@@ -441,6 +450,30 @@
     state = "complete";
     document.dispatchEvent(new Event("readystatechange"));
     G.dispatchEvent(new Event("load"));
+    return true;
+  };
+  // 26.4.0: a click the browser sends back, by element number (document order, as __stamp numbered them) or, from the
+  // host's checks, a selector. 1 when the page's scripts prevented its default action (a link not followed).
+  G.__event = spec => {
+    const els = []; walk(0, h => { els.push(h); });
+    const h = /^\d+$/.test(spec) ? els[+spec] : (() => { const e = document.querySelector(spec); return e ? e._h : undefined; })();
+    if (h === undefined) { D.log("click on element " + spec + " that is not there"); return false; }
+    const t = node(h);
+    for (const type of ["mousedown", "mouseup"]) t.dispatchEvent(new Event(type, { bubbles: true, cancelable: true }));
+    const e = new Event("click", { bubbles: true, cancelable: true });
+    const tag = D.tag(h), box = tag === "input" && /^(checkbox|radio)$/i.test(D.attr(h, "type") || "");
+    const was = box && D.attr(h, "checked") !== null;
+    if (box) t.checked = !was;   // a box changes before its listeners hear the click, and back if one prevents it
+    t.dispatchEvent(e);
+    if (box && e.defaultPrevented) t.checked = was;
+    if (box && !e.defaultPrevented) { t.dispatchEvent(new Event("input", { bubbles: true })); t.dispatchEvent(new Event("change", { bubbles: true })); }
+    return e.defaultPrevented;
+  };
+  G.__stamp = prevented => {   // before the page goes back: every element numbered when anything listens for clicks
+    if (!clickish && !document.querySelector("[onclick]")) return false;
+    let n = 0; walk(0, h => { D.setattr(h, "data-jt-n", String(n++)); });
+    const root = document.documentElement;
+    if (root) { D.setattr(root._h, "data-jt-click", "1"); if (prevented) D.setattr(root._h, "data-jt-prevented", "1"); }
     return true;
   };
   G.__tick = () => {   // the earliest timer, then the clock is its time
