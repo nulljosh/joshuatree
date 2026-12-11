@@ -44,6 +44,7 @@ static int br_top, br_edit, br_loading;
 int web_ready(void); int web_draw(unsigned *fb, unsigned pitch, int x, int y, int w, int h, int scroll, int zoom);
 const char *web_link_at(int px, int py, unsigned *n); int browser_resolve(const char *href, unsigned n, char *out, unsigned *num);
 static int br_web_h = -1;   /* the page's height in logical px at the last draw, -1 before one */
+static int br_textview;     /* 26.0.0: Alt+R, Reader: the page as plain text lines (the view before the engine), for any page */
 int br_frame = 1;   /* the window frame needs drawing: set on open, cleared once drawn, so a scroll or a keystroke repaints the well and not the frame */
 static unsigned char *br_mascot;   /* the mascot's decoded RGBA, or 0 when it would not decode */
 static int br_mascot_tried;
@@ -220,7 +221,7 @@ static unsigned br_mark(const char *l, unsigned n, unsigned from, unsigned *end)
     return 0;
 }
 static void br_scroll(int top) {   /* clamped: the last page of lines is the furthest down */
-    int max = web_ready() && br_web_h >= 0 ? (br_web_h - br_h() + BR_ROW - 1) / BR_ROW : (int)br_n - br_rows(); if (max < 0) max = 0;
+    int max = web_ready() && !br_textview && br_web_h >= 0 ? (br_web_h - br_h() + BR_ROW - 1) / BR_ROW : (int)br_n - br_rows(); if (max < 0) max = 0;
     br_top = top < 0 ? 0 : top > max ? max : top;
 }
 static void br_mascot_draw(int cx, int top) {   /* the mascot, 96 logical px square, centred on cx, top edge at top; 2x2 samples a pixel onto what is there */
@@ -291,7 +292,7 @@ void browser_paint(int report) {
     unsigned len; const char *t = browser_text(&len);
     int rows = br_rows();
     int hq_show = br_edit && !br_field && hq_n;   /* 6.38.0: the matches cover the page while you type */
-    int web = !hq_show && len && web_ready();
+    int web = !hq_show && len && web_ready() && !br_textview;
     if (web) {   /* 26.0.0: the engine paints the whole well */
         int ph = web_draw(fb, fb_pitch, x * s, y * s, w * s, h * s, br_top * BR_ROW * s, s);
         if (ph < 0) web = 0; else br_web_h = ph / s;
@@ -597,6 +598,11 @@ void browser_close(void) {
 }
 int browser_key(unsigned code) {   /* a key down with the Browser in front and Spotlight closed; always the Browser's */
     if (alt_held && (code == 105 || code == 106)) { br_nav(code == 106); return 1; }          /* Alt+Left, Alt+Right */
+    if (alt_held && code == 19) {   /* 26.0.0: Alt+R, Reader: the text view on and off */
+        br_textview = !br_textview; br_top = 0;
+        con_quiet = 1; uart_puts(br_textview ? "browser: reader on\n" : "browser: reader off\n");
+        browser_paint(1); return 1;
+    }
     if (code == 63 || (ctrl_held && code == 19)) { br_nav(2); return 1; }                      /* F5, Ctrl+R */
     if (ctrl_held && code == 32) { br_star(); return 1; }                                      /* Ctrl+D, the star */
     if (ctrl_held && code == 38) { br_field = 0; br_edit = 1; br_addr_n = 0; br_addr[0] = 0; browser_paint(0); return 1; }   /* Ctrl+L */
@@ -678,7 +684,7 @@ void browser_click(int lx, int ly) {
         }
     }
     int y = win_ly + br_page_y() + 4;
-    if (web_ready() && lx >= br_x() && lx < br_x() + br_w() && ly >= y - 4) {   /* 26.0.0: the engine knows what is under the click */
+    if (web_ready() && !br_textview && lx >= br_x() && lx < br_x() + br_w() && ly >= y - 4) {   /* 26.0.0: the engine knows what is under the click */
         unsigned hn, num; const char *href = web_link_at(lx - br_x(), ly - (y - 4) + br_top * BR_ROW, &hn);
         static char u[1032];   /* "browse " and a URL_MAX address */
         if (!href || !browser_resolve(href, hn, u + 7, &num)) return;
