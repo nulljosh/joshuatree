@@ -105,6 +105,12 @@ def click():
     cmd({"execute": "input-send-event", "arguments": {"events": [{"type": "btn", "data": {"down": False, "button": "left"}}]}})
 
 # --- clock: baseline redraw count, then 4 real seconds untouched ---
+# 26.6.0: first let the boot's own redraws finish (no new one for 1.5 s, at most 20 s): on a slow CI runner they still
+# came 2 s after QMP and landed in the idle window as a second "torn read". The window and its limit are unchanged.
+settle_end, last, quiet = time.time() + 20, count("menubarredraw\n"), time.time()
+while time.time() < settle_end and time.time() - quiet < 1.5:
+    time.sleep(0.25); c = count("menubarredraw\n")
+    if c != last: last, quiet = c, time.time()
 redraws_t0 = count("menubarredraw\n")
 time.sleep(4.0)
 redraws_t1 = count("menubarredraw\n")

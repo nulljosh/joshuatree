@@ -1,0 +1,14 @@
+<!DOCTYPE html><html><head><title>Type</title>
+<style>body{font-family:sans-serif;margin:24px}input{width:220px}.err{color:#b00}.ok{color:#070}</style></head>
+<body><h1>Sign up</h1>
+<p><label>Name <input id="name" placeholder="Your name" value="Ava Chen"></label></p>
+<p id="hello">Hello, Ava Chen.</p>
+<p><label>Email <input id="email" type="email" value="ava@example.org"></label> <span id="check" class="ok">looks right</span></p>
+<p><label>Search <input id="q" value="ce"></label></p><ul id="hits"><li>Cedar</li><li>Spruce</li></ul>
+<script>
+const trees = ["Alder", "Aspen", "Cedar", "Douglas fir", "Hemlock", "Spruce"];
+document.getElementById("name").addEventListener("input", e => { document.getElementById("hello").textContent = "Hello, " + (e.target.value || "stranger") + "."; });
+document.getElementById("email").addEventListener("change", e => { const c = document.getElementById("check"), ok = /^[^@\s]+@[^@\s]+\.[a-z]+$/i.test(e.target.value); c.textContent = ok ? "looks right" : "that is not an address"; c.className = ok ? "ok" : "err"; });
+document.getElementById("q").addEventListener("input", e => { const q = e.target.value.toLowerCase(), ul = document.getElementById("hits"); ul.textContent = ""; for (const t of trees) if (q && t.toLowerCase().includes(q)) { const li = document.createElement("li"); li.textContent = t; ul.appendChild(li); } });
+</script>
+</body></html>

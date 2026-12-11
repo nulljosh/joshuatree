@@ -10,6 +10,7 @@
 #include "../../drivers/layout.h"
 #include "../../drivers/paint.h"
 #include "../../drivers/webtext.h"
+#include "web.h"
 
 void uart_puts(const char *s);
 void uart_dec(unsigned v);
@@ -43,6 +44,11 @@ void web_init(void) {   /* text.c's text_init, at boot */
     css_pool = kmalloc(WEB_CSS);   /* none: pages draw without their linked sheets */
 }
 static struct dom d;
+/* 26.7.0: what was typed into a field on a page with no scripts to run it (web_set_text), drawn in its place */
+#define OV_MAX 8
+static struct { int node; unsigned at, n; } ov[OV_MAX];
+static unsigned nov, ov_used;
+static char ov_text[2048];
 static struct lay o;
 static int ready, laid_w = -1, told, go_taken;   /* told: the links of this layout are on the log; go_taken: web_go read this load (26.6.0) */
 static unsigned laid_imgs, laid_vh;
@@ -95,7 +101,7 @@ int web_load(const char *h, unsigned n) {
     if (!n || !arena || !webtext_init()) return 0;
     if (!dom_parse(&d, h, n, arena, WEB_ARENA) || d.truncated) { uart_puts("web: page too big for the engine\n"); return 0; }
     fetch_sheets();
-    ready = 1; go_taken = 0;
+    ready = 1; go_taken = 0; nov = 0; ov_used = 0;
     return 1;
 }
 void web_clear(void) { ready = 0; laid_w = -1; }
@@ -110,6 +116,8 @@ static void relayout(int w, unsigned vh) {
     if (!css_cascade(&d, sh, shl, ns, st, WEB_STYLES, (unsigned)w, vh, scratch, WEB_SCRATCH)) { ready = 0; uart_puts("web: styles did not fit\n"); return; }
     o.it = items; o.cap = WEB_ITEMS; o.count = 0;
     layout(&d, st, w, &font, &o);
+    for (unsigned i = 0; i < o.count; i++) if (o.it[i].kind == LAY_FIELD)   /* 26.7.0: typed text in place of the value */
+        for (unsigned j = 0; j < nov; j++) if (ov[j].node == o.it[i].node) { o.it[i].text = ov_text + ov[j].at; o.it[i].n = ov[j].n; o.it[i].lead = 0; }
     laid_w = w; laid_imgs = browser_images_loaded(); laid_vh = vh; told = 0;
     uart_puts("web: laid out at "); uart_dec((unsigned)w); uart_puts(" px, "); uart_dec(o.count); uart_puts(" items, "); uart_dec((unsigned)(o.height / CSS_FX)); uart_puts(" px tall\n");
 }
@@ -173,9 +181,7 @@ unsigned web_title(const char **t) { *t = d.title; return ready ? d.title_len : 
    data-jt-n), the number of the element under a click: the innermost element there, as Chrome's click target is. -1
    when they do not listen, or nothing numbered is there. web_prevented: the last click's default was prevented. */
 static int root_el(void) { for (int c = d.n[0].child; c >= 0; c = d.n[c].next) if (d.n[c].type == DOM_ELEM) return c; return -1; }
-int web_click_at(int px, int py) {
-    int r = root_el();
-    if (!ready || laid_w < 0 || r < 0 || !dom_attr(&d, r, "data-jt-click", 0, 0)) return -1;
+static int node_at(int px, int py) {   /* the deepest node drawn under a point, or -1 */
     int X = px * CSS_FX, Y = py * CSS_FX, best = -1, depth = -1;
     for (unsigned i = 0; i < o.count; i++) {   /* a box comes after what is in it, so the deepest node there wins, not the last */
         const struct lay_item *it = &o.it[i];
@@ -184,6 +190,18 @@ int web_click_at(int px, int py) {
         int dp = 0; for (int k = it->node; k >= 0; k = d.n[k].parent) dp++;
         if (dp >= depth) { depth = dp; best = it->node; }
     }
+    return best;
+}
+static int el_num(int k) {   /* the data-jt-n user/jsdom.c stamped on k, or -1 */
+    const char *v; unsigned vn;
+    if (k < 0 || d.n[k].type != DOM_ELEM || !dom_attr(&d, k, "data-jt-n", &v, &vn)) return -1;
+    int n = 0; for (unsigned j = 0; j < vn && v[j] >= '0' && v[j] <= '9'; j++) n = n * 10 + (v[j] - '0');
+    return n;
+}
+int web_click_at(int px, int py) {
+    int r = root_el();
+    if (!ready || laid_w < 0 || r < 0 || !dom_attr(&d, r, "data-jt-click", 0, 0)) return -1;
+    int best = node_at(px, py);
     for (int k = best; k >= 0; k = d.n[k].parent) {
         const char *v; unsigned vn;
         if (d.n[k].type == DOM_ELEM && dom_attr(&d, k, "data-jt-n", &v, &vn)) {
@@ -192,6 +210,57 @@ int web_click_at(int px, int py) {
         }
     }
     return -1;
+}
+/* 26.7.0: forms drawn by the engine. web_field_at says what form control is under a click: 1 a text field (an input
+   that takes text, or a textarea), 2 a submit button; 0 none. It fills f: the node, its data-jt-n (-1 when the page's
+   scripts did not number it), its name and which of the page's controls with that name it is (browser.c's fields are
+   found by both), its form's place among the page's forms, and whether it is a password field. */
+static int tag_is(int k, const char *t) { const char *g = d.n[k].tag; unsigned i = 0; for (; t[i]; i++) if (g[i] != t[i]) return 0; return !g[i]; }
+static int type_is(int k, const char *t) {   /* the type attribute, case aside; "" matches a missing one */
+    const char *v; unsigned vn; if (!dom_attr(&d, k, "type", &v, &vn)) return !t[0];
+    unsigned i = 0; for (; t[i] && i < vn; i++) if ((v[i] | 32) != t[i]) return 0;
+    return !t[i] && i == vn;
+}
+static int text_field(int k) {
+    if (tag_is(k, "textarea")) return 1;
+    if (!tag_is(k, "input")) return 0;
+    static const char *const T[] = { "", "text", "search", "email", "url", "tel", "number", "password", 0 };
+    for (unsigned i = 0; T[i]; i++) if (type_is(k, T[i])) return 1;
+    return 0;
+}
+static int submit_button(int k) { return (tag_is(k, "button") && (type_is(k, "") || type_is(k, "submit"))) || (tag_is(k, "input") && (type_is(k, "submit") || type_is(k, "image"))); }
+static int same_attr(int a, int b, const char *name) {
+    const char *u, *v; unsigned un, vn;
+    if (!dom_attr(&d, a, name, &u, &un) || !dom_attr(&d, b, name, &v, &vn) || un != vn) return 0;
+    for (unsigned i = 0; i < un; i++) if (u[i] != v[i]) return 0;
+    return 1;
+}
+int web_field_at(int px, int py, struct web_field *f) {
+    if (!ready || laid_w < 0) return 0;
+    int k = node_at(px, py), kind = 0;
+    for (; k >= 0; k = d.n[k].parent) if (d.n[k].type == DOM_ELEM && (text_field(k) || submit_button(k))) { kind = text_field(k) ? 1 : 2; break; }
+    if (!kind) return 0;
+    f->node = k; f->el = el_num(k); f->secret = tag_is(k, "input") && type_is(k, "password");
+    const char *v; unsigned vn = 0; f->name[0] = 0;
+    if (dom_attr(&d, k, "name", &v, &vn)) { if (vn > sizeof f->name - 1) vn = sizeof f->name - 1; for (unsigned i = 0; i < vn; i++) f->name[i] = v[i]; f->name[vn] = 0; }
+    f->nth = 0; f->form = -1;
+    int fk = k; while (fk >= 0 && !(d.n[fk].type == DOM_ELEM && tag_is(fk, "form"))) fk = d.n[fk].parent;
+    for (int j = 0; j < k; j++) {   /* nodes are numbered in document order */
+        if (d.n[j].type != DOM_ELEM) continue;
+        if (vn && (tag_is(j, "input") || tag_is(j, "select") || tag_is(j, "textarea")) && same_attr(j, k, "name")) f->nth++;
+    }
+    if (fk >= 0) { f->form = 0; for (int j = 0; j < fk; j++) if (d.n[j].type == DOM_ELEM && tag_is(j, "form")) f->form++; }
+    return kind;
+}
+/* What was typed into a field on a page with no scripts to run it: drawn in place of the field's own value until the
+   next page (a page whose scripts listen gets it as an event instead, and draws what they leave). */
+void web_set_text(int node, const char *t, unsigned n) {
+    unsigned i = 0; while (i < nov && ov[i].node != node) i++;
+    if (i == OV_MAX || ov_used + n > sizeof ov_text) return;
+    if (i == nov) nov++;
+    for (unsigned j = 0; j < n; j++) ov_text[ov_used + j] = t[j];
+    ov[i].node = node; ov[i].at = ov_used; ov[i].n = n; ov_used += n;
+    laid_w = -1;   /* the next draw lays it out again with it */
 }
 int web_prevented(void) { int r = root_el(); return r >= 0 && dom_attr(&d, r, "data-jt-prevented", 0, 0); }
 /* 26.6.0: where the page's scripts sent it (data-jt-go on the root, an http or https address jsdom.c resolved), into

@@ -10,6 +10,8 @@ host, opens Browser from Spotlight and fills the screen with it (the zoom dot). 
 26.5.0: 11-linked keeps its styles in two linked sheets, around an inline block, and links a third that is not there:
 the Pi fetches the two in order (`web: sheet 1 fetched`, `sheet 2`), reports the third (`sheet 3 did not load`), never
 asks for the icon link, and draws the page as the host does with the same sheets (so as Chrome does).
+26.7.0: on 05-form, a click on the drawn name field opens it in the address bar, the typed text shows in the field, and
+a click on the drawn Join button posts it.
 Then a click on a link the engine drew follows it (`browser: link 1`, the stub server sees the GET), and Page Down
 moves the page up under the well. Skips (exit 0) when clang's aarch64 target, ld.lld, qemu-system-aarch64, cc or PIL is missing.
 Usage: tools/checks/arm64-web-check.py   (from the repo root)
@@ -30,7 +32,7 @@ if not all(shutil.which(t) for t in ("clang", "ld.lld", "qemu-system-aarch64", "
 tmp = Path(scratch_dir("web"))
 TOL, GATE = 24, 0.99
 
-seen = []
+seen, posts = [], []
 EXTRA = {"/link.html": b"<html><body style='margin:0'><a href='/target.html' style='display:block;height:200px;background:#cde'>follow me</a></body></html>",
          "/target.html": b"<html><body><h1>Arrived</h1></body></html>"}
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -43,6 +45,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         body = body if body is not None else b"missing"
         self.send_header("Content-Type", "image/png" if self.path.endswith(".png") else "text/html")
         self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
+    def do_POST(self):   # 26.7.0: a drawn form's post
+        n = int(self.headers.get("Content-Length") or 0); posts.append((self.path, self.rfile.read(n).decode(errors="replace")))
+        body = b"<html><body><h1>Joined</h1></body></html>"
+        self.send_response(200); self.send_header("Content-Type", "text/html"); self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
     def log_message(self, *a): pass
 server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
 port = server.server_address[1]
@@ -58,6 +64,11 @@ r = subprocess.run(["cc", "-O2", "-DTTF_HOST_BUILD", "-I" + str(root / "tools/tt
                     *[str(root / p) for p in ("tools/web/jtlayout.c", "drivers/dom.c", "drivers/css.c", "drivers/layout.c", "drivers/paint.c",
                                               "drivers/webtext.c", "drivers/ttf.c", "drivers/png.c", "drivers/inflate.c")], "-lm"], capture_output=True, text=True)
 if r.returncode: print(r.stderr[-2000:]); print("FAIL: jtlayout did not build"); sys.exit(1)
+def host_box(page, width, tag, ord_):
+    """the middle of the ord-th <tag> where jtlayout lays out the saved page, in CSS px"""
+    r = subprocess.run([str(jtl), str(pages / page / "index.html"), str(width)], capture_output=True, text=True, timeout=120, check=True)
+    b = next(b for b in json.loads(r.stdout)["boxes"] if b["tag"] == tag and b["ord"] == ord_)
+    return b["x"] + b["w"] / 2, b["y"] + b["h"] / 2
 def host_render(page, width):
     out = tmp / (page + "-host.ppm")
     subprocess.run([str(jtl), str(pages / page / "index.html"), str(width), "--ppm", str(out)], capture_output=True, timeout=120, check=True)
@@ -100,9 +111,9 @@ try:
             if "return" in reply: return reply["return"]
     def key(*names, hold=50):
         command("send-key", {"keys": [{"type": "qcode", "data": k} for k in names], "hold-time": hold}); time.sleep(hold / 1000 + 0.1)
-    QCODE = {":": ("shift", "semicolon"), "/": ("slash",), ".": ("dot",), "-": ("minus",)}
+    QCODE = {":": ("shift", "semicolon"), "/": ("slash",), ".": ("dot",), "-": ("minus",), " ": ("spc",), "@": ("shift", "2")}
     def type_text(text):
-        for ch in text: key(*QCODE.get(ch, (ch,)))
+        for ch in text: key(*QCODE.get(ch, ("shift", ch.lower()) if ch.isupper() else (ch,)))
     def shot(name):
         path = tmp / (name + ".ppm"); command("screendump", {"filename": str(path)})
         return Image.open(path).convert("RGB")
@@ -151,6 +162,33 @@ try:
         pi.save(tmp / (d + "-pi.png")); hc.save(tmp / (d + "-host.png"))
         check("%s: the Pi's well matches the host render at %d px (%.1f%% of 4 x 4 blocks)" % (d, ww, 100 * score), score >= GATE, score)
     # a link the engine drew: a click follows it
+    # 26.7.0: a form with no scripts, filled and sent where the engine drew it: click the name field, type, Enter (the
+    # address bar edits it, as the text view's field), then click the drawn Join button: the post carries what was typed
+    key("ctrl", "l"); laid = uart().count("web: laid out at ")
+    type_text("http://10.0.2.2:%d/05-form/index.html" % port); key("ret")
+    w = well() if wait_for("web: laid out at ", 40, count=laid + 1) else None
+    if w:
+        time.sleep(1.0)
+        cx, cy = host_box("05-form", w[2], "input", 0); click(w[0] + cx, w[1] + cy)
+        edited = wait_for("browser: editing drawn field ", 10)
+        type_text("Ava Chen"); laid = uart().count("web: laid out at "); key("ret")
+        wait_for("browser: filled drawn field", 10); wait_for("web: laid out at ", 10, count=laid + 1); time.sleep(1.0)
+        command("input-send-event", {"events": [{"type": "abs", "data": {"axis": "x", "value": 32000}}, {"type": "abs", "data": {"axis": "y", "value": 32000}}]}); time.sleep(0.5)   # the pointer off the field
+        drawn = shot("form-typed").convert("L").crop((w[0], w[1], w[0] + w[2], w[1] + w[3]))
+        cx, cy = host_box("05-form", w[2], "input", 5); click(w[0] + cx, w[1] + cy)
+        wait_for("Joined", 30)
+        u = uart()
+        check("drawn form: the name field is the text view's field (not BR_WFIELD), and the typed text is never logged",
+              bool(edited) and "browser: editing drawn field 0" not in u and "Ava Chen" not in u, [l for l in u.splitlines() if "drawn" in l][-3:])
+        check("drawn form: the Join button the engine drew posts the form with what was typed",
+              any(p == "/join" and "name=Ava+Chen" in b for p, b in posts), posts[-2:])
+        # what was typed is drawn in the field: the field's box on the well is darker than the empty one the host drew
+        r = subprocess.run([str(jtl), str(pages / "05-form" / "index.html"), str(w[2])], capture_output=True, text=True, timeout=120, check=True)
+        fb = next(b for b in json.loads(r.stdout)["boxes"] if b["tag"] == "input" and b["ord"] == 0)
+        area = (int(fb["x"]) + 2, int(fb["y"]) + 2, int(fb["x"] + fb["w"]) - 2, int(fb["y"] + fb["h"]) - 2)   # inside its frame
+        box = drawn.crop(area); empty = host_render("05-form", w[2]).crop(area); box.save(tmp / "form-field.png")
+        ink = lambda im: sum(1 for v in im.tobytes() if v < 160)
+        check("drawn form: the typed text shows in the drawn field (%d dark pixels, the empty field %d)" % (ink(box), ink(empty)), ink(box) > ink(empty) + 20, (ink(box), ink(empty)))
     key("ctrl", "l"); type_text("http://10.0.2.2:%d/link.html" % port); key("ret")
     laid = uart().count("web: laid out at ")
     check("the link page is laid out", wait_for("web: laid out at ", 40, count=max(laid, 1)), uart()[-400:])
