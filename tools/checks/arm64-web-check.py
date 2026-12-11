@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""26.0.0's gate: Blackcomb on the ARM64 desktop draws the ten saved pages with the browser engine (arch/arm64/web.c),
+"""26.0.0's gate: Blackcomb on the ARM64 desktop draws the saved pages (ten, then 11-linked in 26.5.0) with the browser engine (arch/arm64/web.c),
 pixel for pixel as the host draws them, and the host's drawing is held to Chrome's screenshots by browser-ref-check.py.
 
 Boots the virt build with a keyboard, a tablet and a network card, serves tools/web/pages from a stub HTTP server on the
@@ -7,6 +7,9 @@ host, opens Browser from Spotlight and fills the screen with it (the zoom dot). 
   1. `web: laid out at W px` and `browser: web page at X,Y WxH` on the UART: the engine, not the text view, drew it.
   2. The well, cut from a screendump, matches tools/web/jtlayout's render of the same page at the same width: 99% of
      4 x 4 blocks within 24 grey levels (the Pi rounds each glyph's shift to a quarter pixel; the host does not).
+26.5.0: 11-linked keeps its styles in two linked sheets, around an inline block, and links a third that is not there:
+the Pi fetches the two in order (`web: sheet 1 fetched`, `sheet 2`), reports the third (`sheet 3 did not load`), never
+asks for the icon link, and draws the page as the host does with the same sheets (so as Chrome does).
 Then a click on a link the engine drew follows it (`browser: link 1`, the stub server sees the GET), and Page Down
 moves the page up under the well. Skips (exit 0) when clang's aarch64 target, ld.lld, qemu-system-aarch64, cc or PIL is missing.
 Usage: tools/checks/arm64-web-check.py   (from the repo root)
@@ -133,6 +136,12 @@ try:
         time.sleep(1.0)
         w = well()
         check("%s: the engine laid it out and drew the well" % d, ok and w is not None, uart()[-500:])
+        if d == "11-linked":
+            u = uart()
+            check("11-linked: the Pi fetched base.css then theme.css, reported missing.css, and never asked for the icon",
+                  "web: sheet 1 fetched" in u and "web: sheet 2 fetched" in u and "web: sheet 3 did not load" in u and "web: sheet 4" not in u
+                  and [s for s in seen if s.endswith(".css")][:3] == ["/11-linked/base.css", "/11-linked/theme.css", "/11-linked/missing.css"]
+                  and not any("favicon" in s for s in seen), [l for l in u.splitlines() if "sheet" in l][-4:] + seen[-6:])
         if not (ok and w): continue
         x, y, ww, wh = w
         pi = shot(d).convert("L").crop((x, y, x + ww, y + wh))
@@ -168,4 +177,4 @@ finally:
         q.kill(); q.wait()
     server.shutdown()
 if fails: print("FAIL: %d of the web checks failed: %s" % (len(fails), "; ".join(fails))); sys.exit(1)
-print("PASS: Blackcomb draws the ten saved pages with the engine as the host does (held to Chrome by browser-ref-check.py), follows a drawn link and scrolls")
+print("PASS: Blackcomb draws the saved pages with the engine (their linked sheets fetched, 26.5.0) as the host does (held to Chrome by browser-ref-check.py), follows a drawn link and scrolls")

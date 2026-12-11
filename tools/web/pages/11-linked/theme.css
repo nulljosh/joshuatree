@@ -1,0 +1,4 @@
+/* later than the inline block, so it wins where both set a property */
+.note { background: #e8f0fb; }
+.cards li { background: #f2f2f2; }
+code { font-family: monospace; background: #eee; padding: 0 3px; }
