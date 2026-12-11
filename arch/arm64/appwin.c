@@ -25,28 +25,43 @@ static void blit_grow(int xa, int xb, int y) {   /* screen columns xa..xb-1 of r
     if (y < blit_y0) blit_y0 = y;
     if (y + 1 > blit_y1) blit_y1 = y + 1;
 }
+void paint_clip_get(int *r);   /* crash.c, 21 */
+static int clip_lo(int c, int o, int s) { int v = (c - o) / s; return v < 0 ? 0 : v; }   /* the first buffer cell at or past clip edge c */
+static int clip_hi(int c, int o, int s, int n) { if (c >= (1 << 29)) return n; int v = (c - o + s - 1) / s; return v < 0 ? 0 : v > n ? n : v; }   /* one past the last */
 static void app_blit(void) {
-    int s = (int)window_scale(), x0 = (app_lx + 8) * s, y0 = (app_ly + 32) * s;
+    int s = (int)window_scale(), x0 = (app_lx + 8) * s, y0 = (app_ly + 32) * s, cl[4];
     blit_x0 = blit_y0 = 1 << 30; blit_x1 = blit_y1 = 0;
     const unsigned *src = (const unsigned *)(UB + UP_WIN);
     unsigned bw = app_bw, cw_ = app_bw < app_cw ? app_bw : app_cw, ch_ = app_bh < app_ch ? app_bh : app_ch;   /* while a resize is in flight the buffer is the old size: its pixels go where they fit */
+    paint_clip_get(cl);   /* 21: a drag's compose wants only the rows and columns it uncovered */
     if (app_hi) {   /* 3.9.0: the app drew at device size (hires.h and JT_SYS_TEXT2): one buffer pixel per screen pixel, nothing to smooth */
         unsigned hw = bw * 2;
-        for (unsigned y = 0; y < ch_ * 2; y++) {
+        unsigned ya = (unsigned)clip_lo(cl[1], y0, 1), yb = (unsigned)clip_hi(cl[3], y0, 1, (int)ch_ * 2), xa = (unsigned)clip_lo(cl[0], x0, 1), xb = (unsigned)clip_hi(cl[2], x0, 1, (int)cw_ * 2);
+        int sw = fb_swap;
+        for (unsigned y = ya; y < yb; y++) {
             const unsigned *r = src + y * hw; unsigned *d = fb + (unsigned)(y0 + (int)y) * fb_pitch + (unsigned)x0;
             int lo = -1, hi = -1;
-            for (unsigned x = 0; x < cw_ * 2; x++) { unsigned v = fb_color(r[x] & 0x00FFFFFFu); if (d[x] != v) { d[x] = v; if (lo < 0) lo = (int)x; hi = (int)x; } }
+            unsigned x = xa;
+            if (!(((unsigned long)(r + x) ^ (unsigned long)(d + x)) & 7)) {   /* 21: two pixels a compare, the colour swap inline (a key's echo spent 25 ms here per frame) */
+                if ((unsigned long)(d + x) & 7 && x < xb) { unsigned v = fb_color(r[x] & 0x00FFFFFFu); if (d[x] != v) { d[x] = v; lo = hi = (int)x; } x++; }
+                for (; x + 2 <= xb; x += 2) {
+                    unsigned long v = *(const unsigned long *)(r + x) & 0x00FFFFFF00FFFFFFUL;
+                    if (sw) v = (v & 0x0000FF000000FF00UL) | (v >> 16 & 0x000000FF000000FFUL) | (v & 0x000000FF000000FFUL) << 16;
+                    if (*(unsigned long *)(d + x) != v) { *(unsigned long *)(d + x) = v; if (lo < 0) lo = (int)x; hi = (int)x + 1; }
+                }
+            }
+            for (; x < xb; x++) { unsigned v = fb_color(r[x] & 0x00FFFFFFu); if (d[x] != v) { d[x] = v; if (lo < 0) lo = (int)x; hi = (int)x; } }
             if (lo >= 0) blit_grow(x0 + lo, x0 + hi + 1, y0 + (int)y);
         }
         return;
     }
     if (s == 2) {   /* an app that did not ask: the apps draw on a 1x grid: spread each pixel over its 2x2 by bilinear weights (3/4 itself, 1/4 the near neighbour), so a stem is a soft ramp, not a 2x2 block */
-        int cw = (int)cw_, ch = (int)ch_;
-        for (int y = 0; y < ch; y++) for (int j = 0; j < 2; j++) {
+        int cw = (int)cw_, ch = (int)ch_, ya = clip_lo(cl[1], y0, 2), yb = clip_hi(cl[3], y0, 2, ch), xa = clip_lo(cl[0], x0, 2), xb = clip_hi(cl[2], x0, 2, cw);
+        for (int y = ya; y < yb; y++) for (int j = 0; j < 2; j++) {
             const unsigned *r0 = src + (unsigned)y * bw, *r1 = src + (unsigned)(j ? (y + 1 < ch ? y + 1 : y) : (y ? y - 1 : y)) * bw;
             unsigned *d = fb + (unsigned)(y0 + y * 2 + j) * fb_pitch + (unsigned)x0;
             int lo = -1, hi = -1;
-            for (int x = 0; x < cw; x++) for (int i = 0; i < 2; i++) {
+            for (int x = xa; x < xb; x++) for (int i = 0; i < 2; i++) {
                 int xn = i ? (x + 1 < cw ? x + 1 : x) : (x ? x - 1 : x);
                 unsigned a = mix31(r0[x] & 0x00FFFFFFu, r0[xn] & 0x00FFFFFFu), b = mix31(r1[x] & 0x00FFFFFFu, r1[xn] & 0x00FFFFFFu);
                 unsigned v = fb_color(mix31(a, b));
@@ -56,7 +71,8 @@ static void app_blit(void) {
         }
         return;
     }
-    for (unsigned y = 0; y < ch_; y++) for (unsigned x = 0; x < cw_; x++) {
+    unsigned ya = (unsigned)clip_lo(cl[1], y0, s), yb = (unsigned)clip_hi(cl[3], y0, s, (int)ch_), xa = (unsigned)clip_lo(cl[0], x0, s), xb = (unsigned)clip_hi(cl[2], x0, s, (int)cw_);
+    for (unsigned y = ya; y < yb; y++) for (unsigned x = xa; x < xb; x++) {
         unsigned c = fb_color(src[y * bw + x] & 0x00FFFFFFu), *d = fb + (unsigned)(y0 + (int)y * s) * fb_pitch + (unsigned)(x0 + (int)x * s);
         if (*d == c && d[(unsigned)(s - 1) * fb_pitch + (unsigned)(s - 1)] == c) continue;   /* the block's corners hold it already */
         for (int j = 0; j < s; j++) for (int i = 0; i < s; i++) d[(unsigned)j * fb_pitch + (unsigned)i] = c;
@@ -145,6 +161,9 @@ void app_push(unsigned kind, int a, int b) {   /* one event for the app; a full 
     if (!app_cur || app_qt - app_qh >= APP_EVQ) return;
     app_q[app_qt % APP_EVQ].kind = kind; app_q[app_qt % APP_EVQ].a = a; app_q[app_qt % APP_EVQ].b = b;
     app_qt++; app_kick = 1;   /* it runs on this pass, not 10 ms from now */
+#ifdef FB_TRACE
+    if (kind == 1 && !ap->echo_t0) ap->echo_t0 = cnt_now();
+#endif
 }
 void app_reload(const char *name) {   /* 16.2.0: a file this open app shows changed under it (Samantha kept a note): JT_EV_RELOAD, and it reads again */
     for (unsigned k = 0; k < APP_SLOTS; k++) {
@@ -229,6 +248,12 @@ long app_window_poll(unsigned long ev, unsigned long flags) {
             int s = (int)window_scale();
             (void)s;
             fb_hold(); cur_hide(); app_blit(); if (blit_x1 > blit_x0) { fb_flush(blit_x0, blit_y0, blit_x1 - blit_x0, blit_y1 - blit_y0); ap->flushed += (unsigned long)(blit_x1 - blit_x0) * (unsigned long)(blit_y1 - blit_y0); } cur_show(); fb_release();
+#ifdef FB_TRACE   /* 21: the first present that changed the screen after a key, the key to the scanout */
+            if (ap->echo_t0 && blit_x1 > blit_x0 && app_qh == app_qt) {
+                con_quiet = 1; uart_puts("M3c echo "); uart_puts(app_cur->name); uart_putc(' '); uart_dec((unsigned)((cnt_now() - ap->echo_t0) * 1000000 / cnt_hz())); uart_puts(" us\n");
+                ap->echo_t0 = 0;
+            }
+#endif
         }
     }
     if (app_qh == app_qt) return -11;

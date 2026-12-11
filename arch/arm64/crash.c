@@ -137,9 +137,20 @@ void window_pixel_phys(int px, int py, unsigned int color) {
 unsigned int window_get_pixel_phys(int px, int py) {
     return px >= clip_x0 && py >= clip_y0 && px < clip_x1 && py < clip_y1 && px >= 0 && py >= 0 && px < (int)fb_w && py < (int)fb_h ? fb_color(fb[(unsigned)py * fb_pitch + (unsigned)px]) : 0;
 }
-void window_fill_rect_phys(int px, int py, int w, int h, unsigned int color) {
-    for (int y = py; y < py + h; y++) for (int x = px; x < px + w; x++) window_pixel_phys(x, y, color);
+void window_fill_rect_phys(int px, int py, int w, int h, unsigned int color) {   /* 21: cut to the clip and the screen once, then whole rows */
+    int x0 = px > clip_x0 ? px : clip_x0, y0 = py > clip_y0 ? py : clip_y0, x1 = px + w < clip_x1 ? px + w : clip_x1, y1 = py + h < clip_y1 ? py + h : clip_y1;
+    if (x0 < 0) x0 = 0;
+    if (y0 < 0) y0 = 0;
+    if (x1 > (int)fb_w) x1 = (int)fb_w;
+    if (y1 > (int)fb_h) y1 = (int)fb_h;
+    unsigned c = fb_color(color);
+    for (int y = y0; y < y1; y++) { unsigned *d = fb + (unsigned)y * fb_pitch; for (int x = x0; x < x1; x++) d[x] = c; }
 }
+/* 21: the painters stay inside a rectangle (physical px) while a drag recomposes only what it uncovered. desk_compose sets it;
+   off_begin's own clip wins while an offscreen buffer is the target. app_blit reads it to blit only the rows and columns inside. */
+void paint_clip(int x0, int y0, int x1, int y1) { if (!off_on) { clip_x0 = x0; clip_y0 = y0; clip_x1 = x1; clip_y1 = y1; } }
+void paint_unclip(void) { if (!off_on) { clip_x0 = clip_y0 = 0; clip_x1 = clip_y1 = 1 << 30; } }
+void paint_clip_get(int *r) { r[0] = clip_x0; r[1] = clip_y0; r[2] = clip_x1; r[3] = clip_y1; }
 /* Slice 3: the logical calls the circle, capsule and window frame painters make. There is never an offscreen target
    here, and a logical pixel is a window_scale() square, as in drivers/window.c. */
 int window_has_target(void) { return 0; }
@@ -149,6 +160,7 @@ void window_rect(int x, int y, int w, int h, unsigned int color) { int s = (int)
    scale 2), with the baseline 12.5 below the line box's top. Nothing draws before text_init has loaded the faces. */
 void gui_text(const char *s, int x, int y, unsigned int fg) {
     int k = (int)window_scale();
+    if (y * k >= clip_y1 || (y + 20) * k <= clip_y0 || x * k >= clip_x1) return;   /* 21: its line is outside the clip */
     if (text_ok) text_draw(2, s, x * k, y * k + 25 * k / 2, 120 * k, fb_color(fg), fb, fb_pitch, (int)fb_w, (int)fb_h);
 }
 int gui_text_width(const char *s) { int k = (int)window_scale(); return text_ok ? text_width(2, s, 120 * k) / k : 0; }

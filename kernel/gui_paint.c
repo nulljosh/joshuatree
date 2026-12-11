@@ -104,7 +104,15 @@ void gui_rounded_rect_on_wallpaper(int x, int y, int w, int h, unsigned int colo
        call's own share of a ~400ms open frame was ~120ms. */
     if (ph > 2 * pr) window_fill_rect_phys(px0, py0 + pr, pw, ph - 2 * pr, color);
     int outer_margin = 2; /* subsamples can land a touch past the whole-pixel test below */
-    for (int py = 0; py < ph; py++){
+    int pya = 0, pyb = ph, pxa = 0, pxb = pw;
+#ifdef __aarch64__
+    { void paint_clip_get(int *r); int cl[4]; paint_clip_get(cl);   /* 21: a drag's compose wants only the pixels it uncovered */
+      if (cl[1] - py0 > pya) pya = cl[1] - py0;
+      if (cl[3] - py0 < pyb) pyb = cl[3] - py0;
+      if (cl[0] - px0 > pxa) pxa = cl[0] - px0;
+      if (cl[2] - px0 < pxb) pxb = cl[2] - px0; }
+#endif
+    for (int py = pya; py < pyb; py++){
         if (py >= pr && py < ph - pr) continue; /* the solid middle band, already filled above */
         int cy = py < pr ? pr : ph - 1 - pr;
         int oy = py - cy;
@@ -131,7 +139,7 @@ void gui_rounded_rect_on_wallpaper(int x, int y, int w, int h, unsigned int colo
            sides now literally compute the identical coverage there: one
            continuous shape, not two shapes glued together. */
         int straight_inside = -1; /* -1 = not yet computed for this row */
-        for (int px = 0; px < pw; px++){
+        for (int px = pxa; px < pxb; px++){
             int cx = px < pr ? pr : (px >= pw - pr ? pw - 1 - pr : px);
             int ox = px - cx;
             unsigned int col = color;

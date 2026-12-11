@@ -105,5 +105,6 @@ Everything here runs on the Pi by itself (Joshua, 2026-11-30: nothing may need t
 93. **Apps behind Settings (19.14.0).** Open Stocks and Notes, then Settings from the menu bar. Both stay on screen behind it. Turn Theme to Dark and close Settings: both are dark, still open, and Notes still has what you typed. Click Stocks' dock tile with Settings open: Settings closes and Stocks comes to the front. Send a photo.
 94. **Activity (20.1.0).** Open Snake, then Spotlight, type act, Enter. Activity lists Joshua Tree, Snake and itself with CPU and memory. Snake is picked: press End and Snake's window goes. Pick Activity and press End: it says to press Esc.
 95. **Windows held as on a Mac (20.1.0).** Open Notes, then Calendar. Press on Notes' title where it shows and drag: Notes comes forward and follows in one press. Drag its top edge down: the bottom stays. The dock's icons look crisp.
+96. **A smooth desktop (21.0.0).** At 1080p open Calendar, Notes and Stocks, then drag Calendar around over the other two by its title, fast. It keeps up with the pointer, and nothing it passes over is left smeared or blank. Open Keyrate and type a line quickly: every letter shows as you press it, with no lag behind your fingers.
 
 Steps 1 to 3 are 10.0. Step 4 is 9.0's touch screen. Steps 5 to 9 are the 8.x fixes.

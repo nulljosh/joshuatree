@@ -33,6 +33,7 @@ jobs:
       - uses: actions/checkout@v5
       - name: Install clang, lld, QEMU, Pillow
         run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*   # 21.0.0: its 403 failed the 20.1.0 deploy; nothing here needs it
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends clang lld qemu-system-x86 qemu-system-arm python3-pil ffmpeg
       # [readme] (14.2.1): the README's Pi desktop shot, tools/gen/readme-shots.py, its clock set to 9:41 AM

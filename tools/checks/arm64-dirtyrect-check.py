@@ -2,7 +2,7 @@
 """ARM64 back buffer and dirty rectangles (4.3.0): a dragged window repaints only its own rectangle, in one copy.
 
 The dirtyrect build (`make -C arch/arm64 dirtyrecttest`: the glitch build's 1920x1080 ramfb, so window_scale is 2 as on a Pi
-at 1080p, plus FB_TRACE, which prints `fb: flush x,y,w,h copy N us` once per window move) on QEMU's virt machine with a USB
+at 1080p, plus FB_TRACE, which prints `fb: flush x,y,w,h copy N us step N us` once per window move) on QEMU's virt machine with a USB
 keyboard and mouse behind a hub. Through QMP the boot Console is closed and the 4.0 gate's three apps, Calendar, Toroid and
 Notes, are opened through Spotlight, each in its own slot, cascaded. Then:
   - Calendar is raised (a click on the part of its title band the others leave showing) and the pointer is parked on bare
@@ -14,6 +14,11 @@ Notes, are opened through Spotlight, each in its own slot, cascaded. Then:
     whatever is under them);
   - the strip it uncovered, where no window was behind, is flat wallpaper, and where Toroid was behind it is Toroid again;
   - the kernel printed exactly one `fb: flush` line for the drag, and its rectangle is that union;
+  - 21.0.0: that step, win_set to the copy, took under STEP_MS (the window's own pixels move, and only the strip it left and
+    its four corners are composed again, clipped);
+  - 21.0.0's other half: after the 4.0 gate below, Keyrate opens in Toroid's freed slot and six letters are typed; each prints
+    `M3c echo keyrate N us` (FB_TRACE: the key reaching the app's queue to the first present that changes the screen),
+    and the middle one is under ECHO_MS, one frame, none over ECHO_MAX_MS (the glyph cache in text.c, the two-pixel blit);
   - then the 4.0 gate on the same desktop: Toroid is raised and sent the backquote it crashes on, the kernel survives, Toroid
     ends, and Calendar and Notes still answer a click each (their `M3c event click` lines).
 Skips (exit 0) when clang's aarch64 target, ld.lld or qemu-system-aarch64 is missing.
@@ -36,6 +41,9 @@ def check(name, ok, detail=""):
     if not ok: fails.append(name)
 
 W, H, S = 1920, 1080, 2
+ECHO_MS = 17      # 21.0.0's gate: a key reaches the screen within one frame at 60 Hz. About 12 ms on the iMac's QEMU (the first
+ECHO_MAX_MS = 34  # key starts the run and draws more, about 18); 48 ms before the glyph cache and the two-pixel blit, 25 with the blit alone
+STEP_MS = 150   # 21.0.0: about 27 ms on the iMac's QEMU for this 100 px jump; 450 to 600 ms when every window was painted again
 tmp = scratch_dir("arm64-dirtyrect")
 log, sock = tmp + "/uart", tmp + "/qmp"
 if os.path.exists(log): os.remove(log)
@@ -132,7 +140,7 @@ try:
     move_to(gx, gy); n = len(uart())
     button(True); rel(-100, -20); button(False)
     check("the drag ends where it should", wait_for("window at %d,%d\n" % (cal[0] - 50, cal[1] - 10), 4, n), uart()[n:][-400:])
-    flushes = re.findall(r"fb: flush (\d+),(\d+),(\d+),(\d+) copy (\d+) us", uart()[n:])
+    flushes = re.findall(r"fb: flush (\d+),(\d+),(\d+),(\d+) copy (\d+) us step (\d+) us", uart()[n:])
     new = (cal[0] - 50, cal[1] - 10, cal[2], cal[3])
     ux, uy = min(cal[0], new[0]) * S, min(cal[1], new[1]) * S
     ex, ey = max(cal[0] + cal[2], new[0] + new[2]) * S, max(cal[1] + cal[3], new[1] + new[3]) * S
@@ -141,7 +149,9 @@ try:
     if flushes:
         got = tuple(int(v) for v in flushes[0][:4])
         check("its rectangle is the union of the old and new window rectangles %s" % (union,), got == union, got)
-        print("  measured: one copy of %dx%d px (%.1f MB) in %s us under QEMU" % (got[2], got[3], got[2] * got[3] * 4 / 1e6, flushes[0][4]))
+        print("  measured: one copy of %dx%d px (%.1f MB) in %s us under QEMU, the whole step in %s us" % (got[2], got[3], got[2] * got[3] * 4 / 1e6, flushes[0][4], flushes[0][5]))
+        check("the step took under %d ms (21: the window's own pixels move, only the strip it left is drawn again; every window was repainted before, about 500 ms)" % STEP_MS,
+              int(flushes[0][5]) < STEP_MS * 1000, "%s us" % flushes[0][5])
     move_to(*PARK); time.sleep(0.8)
     b = shot("after")
     nd, boxd = diff_box(a, b)
@@ -171,6 +181,21 @@ try:
     for name, x in (("notes", nts[0] + 12), ("calendar", new[0] + new[2] - 14)):   # a strip of each that the other leaves showing
         n = len(uart()); click(x * S, (new[1] + 200) * S); click(x * S, (new[1] + 200) * S)
         check(name + " still answers a click after the crash", wait_for("to %s\n" % name, 6, n), uart()[n:][-300:])
+    # ---- 21: a key echoes within a frame. Keyrate, opened through Spotlight in Toroid's freed slot, colours each letter
+    # typed; the first present that changes the screen after a key prints `M3c echo keyrate N us`, from the key reaching
+    # the app's queue to that present's copy ----
+    n = len(uart()); key("f1"); wait_for("spotlight open", 4, n)
+    for ch in "keyrate": key(ch)
+    key("ret")
+    check("keyrate opens", wait_for("M3c window keyrate first frame", 15, n), uart()[n:][-300:]); time.sleep(1.0)
+    echoes = []
+    for k in ("j", "t", "o", "s", "a", "e"):
+        n = len(uart()); key(k); wait_for("M3c echo keyrate", 3, n); time.sleep(0.2)
+        echoes += [int(v) for v in re.findall(r"M3c echo keyrate (\d+) us", uart()[n:])]
+    print("  measured: key echoes in Keyrate %s us" % echoes)
+    mid = sorted(echoes)[len(echoes) // 2] if echoes else 1 << 30
+    check("a key echoes within a frame: the middle of six letters typed in Keyrate under %d ms, none over %d ms" % (ECHO_MS, ECHO_MAX_MS),
+          len(echoes) >= 6 and mid < ECHO_MS * 1000 and max(echoes) < ECHO_MAX_MS * 1000, echoes)
     check("the kernel did not crash", "KERNEL CRASH" not in uart())
 except SystemExit:
     pass
@@ -178,4 +203,4 @@ finally:
     q.kill(); q.wait()
 for m in fails: print("FAIL: " + m)
 if fails: print(uart()[-1500:]); sys.exit(1)
-print("PASS: a drag repaints only the union of the old and new rectangles, in one copy, and the 4.0 gate holds")
+print("PASS: a drag repaints only the union of the old and new rectangles, in one copy and fast, a key echoes within a frame, and the 4.0 gate holds")

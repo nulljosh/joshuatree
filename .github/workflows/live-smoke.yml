@@ -94,6 +94,7 @@ jobs:
       - name: Install clang, lld, qemu
         run: |
           echo 'Acquire::Retries "5"; Acquire::http::Timeout "20"; Acquire::https::Timeout "20";' | sudo tee /etc/apt/apt.conf.d/80-retries >/dev/null
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*   # 21.0.0: its 403 failed the 20.1.0 deploy; nothing here needs it
           for i in 1 2 3; do timeout 4m sudo apt-get update && break; done
           sudo apt-get install -y --no-install-recommends clang lld qemu-system-x86 qemu-system-arm openssl python3-pil librsvg2-bin curl
       - name: Copy the downloaded packages for the cache

@@ -22,6 +22,7 @@ jobs:
           fetch-depth: 0
       - name: Install clang, lld, qemu, mtools
         run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*   # 21.0.0: its 403 failed the 20.1.0 deploy; nothing here needs it
           for i in 1 2 3; do timeout 4m sudo apt-get update && break; done
           sudo apt-get install -y --no-install-recommends clang lld qemu-system-arm mtools openssl
       - name: update against GitHub

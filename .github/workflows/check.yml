@@ -141,6 +141,7 @@ jobs:
           # a stalled mirror connection gives up after 20 s and retries, and the update is tried up to three times, so a
           # slow runner fails fast and tries again instead of spending the shard's 30 minutes (17 minutes once, 2026-10-26)
           echo 'Acquire::Retries "5"; Acquire::http::Timeout "20"; Acquire::https::Timeout "20";' | sudo tee /etc/apt/apt.conf.d/80-retries >/dev/null
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*   # 21.0.0: its 403 failed the 20.1.0 deploy; nothing here needs it
           for i in 1 2 3; do timeout 4m sudo apt-get update && break; done
           # 20.0.2: some ubuntu-26.04 images ship with no Ubuntu archive in their sources, only Microsoft's (image
           # 20261207.23.1, shards 6, 8 and 10 on 2026-12-10), so clang is not found. Add the archive back and update again.
@@ -310,6 +311,7 @@ jobs:
           # a stalled mirror connection gives up after 20 s and retries, and the update is tried up to three times, so a
           # slow runner fails fast and tries again instead of spending the shard's 30 minutes (17 minutes once, 2026-10-26)
           echo 'Acquire::Retries "5"; Acquire::http::Timeout "20"; Acquire::https::Timeout "20";' | sudo tee /etc/apt/apt.conf.d/80-retries >/dev/null
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*   # 21.0.0: its 403 failed the 20.1.0 deploy; nothing here needs it
           for i in 1 2 3; do timeout 4m sudo apt-get update && break; done
           sudo apt-get install -y --no-install-recommends clang lld qemu-system-x86 python3-pil
       - name: Build kernel.elf (also copies to landing/v86/kernel.elf)
