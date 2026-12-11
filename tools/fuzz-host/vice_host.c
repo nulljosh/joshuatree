@@ -6,7 +6,9 @@
    pays nothing until it is picked up; the gun store's counter opens only in its door ring on foot, refuses a hero who
    cannot pay, sells 30 rounds for $50 and the SMG for $300, and the SMG wrecks a car in two shots, not three; the
    respray needs a car sat still in the bay for a second and $100, then clears the stars and the cruisers and repaints
-   the car, once a visit, and not at all when a cruiser was close when the car went in. Then a long random play (keys,
+   the car, once a visit, and not at all when a cruiser was close when the car went in. Day and night (26.11.0): the
+   world drawn at midnight is far darker than at noon while the HUD band is not, night falls at 21:00 and morning comes
+   at 6:00 in the serial log, rain streaks the picture and halves a car's drag. Then a long random play (keys,
    held directions and draws from a fixed seed) that must never fault and must keep every count in range. */
 #include <stdio.h>
 #include <stdlib.h>
@@ -162,6 +164,53 @@ static void respray(void) {
     if (wanted != 1) FAIL("a car driving through the bay at speed was resprayed");
 }
 
+static long mean_light(int y0, int y1) {   /* the window's mean channel sum over rows y0 to y1 */
+    long sum = 0, n = 0;
+    for (int y = y0; y < y1; y++) for (int x = 0; x < 800; x++) { unsigned c = pix[y * 800 + x]; sum += (c >> 16 & 255) + (c >> 8 & 255) + (c & 255); n++; }
+    return n ? sum / n : 0;
+}
+static void save_ppm(const char *name) {   /* VICE_SHOTS=dir keeps a frame, to look at; the check does not need it */
+    const char *dir = getenv("VICE_SHOTS"); if (!dir) return;
+    char path[512]; snprintf(path, sizeof path, "%s/%s", dir, name);
+    FILE *f = fopen(path, "wb"); if (!f) return;
+    fprintf(f, "P6 800 540 255\n");
+    for (int i = 0; i < 800 * 540; i++) { unsigned char c[3] = { (unsigned char)(pix[i] >> 16), (unsigned char)(pix[i] >> 8), (unsigned char)pix[i] }; fwrite(c, 1, 3, f); }
+    fclose(f);
+}
+static long count_px(unsigned rgb) { long n = 0; for (int i = 0; i < 800 * 540; i++) n += pix[i] == rgb; return n; }
+static void day_and_night(void) {
+    fresh(); win.width = 800; win.height = 540; win.pitch = 800; win.pixels = pix;
+    raining = 0; frame_n = 0;
+    daytick = DAY / 2; draw(); long noon = mean_light(100, 500), noon_hud = mean_light(0, 80);
+    daytick = 0; raining = 1; frame_n = 3; draw(); save_ppm("night-rain.ppm"); raining = 0; frame_n = 0;
+    daytick = 0; draw(); long night = mean_light(100, 500), night_hud = mean_light(0, 80);
+    if (night * 10 > noon * 6) FAIL("midnight's world (%ld) is not well under noon's (%ld)", night, noon);
+    if (iabs((int)(night_hud - noon_hud)) > noon_hud / 10) FAIL("the HUD dims at night (%ld at noon, %ld at midnight)", noon_hud, night_hud);
+    if (light() != 102) FAIL("midnight's light is %d, not 102", light());
+    daytick = DAY * 20 / 24; unsigned m = mark();
+    for (int i = 0; i < DAY / 24 + 5; i++) sky_tick();
+    if (!said(m, "vice: night falls")) FAIL("21:00 passed with no \"night falls\"");
+    daytick = DAY * 5 / 24; m = mark();
+    for (int i = 0; i < DAY / 24 + 5; i++) sky_tick();
+    if (!said(m, "vice: morning")) FAIL("6:00 passed with no \"morning\"");
+    daytick = DAY / 2; raining = 0; draw(); long dry = count_px(RAINC);
+    raining = 1; draw(); long wet = count_px(RAINC);
+    if (dry != 0 || wet < 300) FAIL("rain drew %ld streak pixels (dry: %ld)", wet, dry);
+    int seen_start = 0, seen_stop = 0; raining = 0; m = mark();
+    for (int i = 0; i < 6 * DAY; i++) sky_tick();
+    seen_start = said(m, "vice: rain starts"); seen_stop = said(m, "vice: rain stops");
+    if (!seen_start || !seen_stop) FAIL("six days with rain starting %d, stopping %d", seen_start, seen_stop);
+    /* wet roads: a car let go at 300 is faster after a second in the rain than in the dry */
+    int c = car_into_bay(); (void)c; int v[2];
+    for (int wetr = 0; wetr < 2; wetr++) {
+        raining = wetr; cars[driving].v = 300; cars[driving].x = px = BAY_X * Q; cars[driving].y = py = BAY_Y * Q; cars[driving].a = 1 << 12;
+        for (int d = 0; d < 4; d++) hold[d] = 0;
+        for (int i = 0; i < 100; i++) tick();
+        v[wetr] = driving >= 0 ? cars[driving].v : 0;
+    }
+    if (v[1] <= v[0]) FAIL("a car in the rain slowed to %d, no less grip than the dry's %d", v[1], v[0]);
+    raining = 0;
+}
 static void random_play(void) {   /* keys, held directions and draws from a fixed seed: no fault, every count in range */
     fresh(); score = 1000; win.width = 800; win.height = 540; win.pitch = 800; win.pixels = pix;
     static const int K[] = { 'w', 'w', 'w', 'a', 'd', 's', 'e', ' ', ' ', 'r', '\t', '1', '2', 'p', 'p',
@@ -184,8 +233,8 @@ static void random_play(void) {   /* keys, held directions and draws from a fixe
 
 int main(void) {
     struct jt_window_info *w = &win; jt_window_open_hires(w);
-    cash_drops(); gun_store(); respray(); random_play();
-    if (fails) { printf("FAIL: %d Vancouver Vice shop rule(s) broke\n", fails); return 1; }
-    puts("PASS: Vancouver Vice on the host under ASan and UBSan: cash drops pay when picked up, the gun store sells ammo and the SMG only in its door ring and only to a hero who can pay, the SMG wrecks a car in two shots, the respray needs a still car, a second and $100, clears the stars and cruisers once a visit and not under a cruiser's eye; 60000 ticks of random play kept every count in range");
+    cash_drops(); gun_store(); respray(); day_and_night(); random_play();
+    if (fails) { printf("FAIL: %d Vancouver Vice rule(s) broke\n", fails); return 1; }
+    puts("PASS: Vancouver Vice on the host under ASan and UBSan: cash drops pay when picked up, the gun store sells ammo and the SMG only in its door ring and only to a hero who can pay, the SMG wrecks a car in two shots, the respray needs a still car, a second and $100, clears the stars and cruisers once a visit and not under a cruiser's eye; night darkens the world and not the HUD, rain streaks and loosens grip; 60000 ticks of random play kept every count in range");
     return 0;
 }

@@ -17,6 +17,11 @@
  * a street nearby: sit still in it in a car for a second and $100 buys new paint, a fixed car and no stars, unless a
  * cruiser was within 300 units to watch you go in. One respray a visit: drive out to use it again. Vancouver only.
  *
+ * Day, night and rain (26.11.0, as the Godot game's sky): a day is 24000 ticks (four minutes), starting at 9:00. The
+ * city darkens from 19:00 to 21:00 and lightens from 5:00 to 7:00, never below 40 percent; car headlights show at
+ * night. Rain comes and goes on the hour (a fixed xorshift draw), streaks the picture and dims it a little more, and
+ * cars grip less: they take longer to slow. The HUD shows the hour and the rain; the HUD and map are never dimmed.
+ *
  * Keys: the arrows or w a s d walk, drive and steer; e gets in or out of a car; space shoots; r runs; tab swaps hero;
  * 1 and 2 buy at the gun store; p pauses; esc closes. The serial lines ("vice: ...") are what the checks read, and
  * tools/fuzz-host/vice_host.c builds this file on the host to drive the shops and a long random play under ASan.
@@ -35,6 +40,8 @@
 #define MAXP  60
 #define HOLD  20            /* ticks one key press keeps a direction going (the repeat or jt_held keeps it after) */
 #define DRAW_EVERY 2        /* ticks between frames: 50 a second */
+#define DAY   24000         /* ticks in a game day: four minutes */
+#define RAINC  0x009FB4C8
 #define MAXD  16            /* cash drops on the ground at once */
 #define GUN_X (8 * BLOCK + 150)   /* the gun store's door ring, world units: on the road a block east of the start */
 #define GUN_Y (5 * BLOCK + 44)   /* on the start's own line: a walk east goes through the ring */
@@ -122,6 +129,7 @@ static char msg[64] JT_DATA = {0};   /* the hint line; cat() stops at 46 charact
 static int msg_t JT_DATA = 0;
 static unsigned seed JT_DATA = 0x5EED1234u;
 static struct drop drops[MAXD] JT_DATA = {{0, 0, 0}};
+static int daytick JT_DATA = DAY * 9 / 24, raining JT_DATA = 0, dim JT_DATA = 256;   /* dim: 256 is full light, for the world only */
 static int ndrop JT_DATA = 0, smg JT_DATA = 0, at_counter JT_DATA = 0, bay_t JT_DATA = 0, bay_done JT_DATA = 0;
 
 static const char *const HERO_NAME[2] = {"Joshua", "Alexandre"};
@@ -265,6 +273,25 @@ static void swap_hero(void) {
     char m[40]; int l = cat(m, 0, "Now playing "); cat(m, l, HERO_NAME[hero]); set_msg(m);
     say(hero ? "vice: hero Alexandre\n" : "vice: hero Joshua\n");
 }
+static int light(void) {   /* 256 at day, 102 (40 percent) at night, ramps at dusk and dawn; rain takes 15 percent more */
+    int m = daytick * 1440 / DAY, l;   /* minutes since midnight */
+    if (m >= 7 * 60 && m < 19 * 60) l = 256;
+    else if (m >= 21 * 60 || m < 5 * 60) l = 102;
+    else if (m >= 19 * 60) l = 256 - (m - 19 * 60) * 154 / 120;
+    else l = 102 + (m - 5 * 60) * 154 / 120;
+    return raining ? l * 85 / 100 : l;
+}
+static void sky_tick(void) {   /* the clock, night and morning, and the rain on the hour */
+    int was = daytick * 24 / DAY;
+    daytick = (daytick + 1) % DAY;
+    int h = daytick * 24 / DAY;
+    if (h == was) return;
+    if (h == 21) say("vice: night falls\n");
+    if (h == 6) say("vice: morning\n");
+    int r = (int)(rnd() % 6);   /* on the hour: one in six starts rain, one in three stops it */
+    if (!raining && r == 0) { raining = 1; say("vice: rain starts\n"); }
+    else if (raining && r < 2) { raining = 0; say("vice: rain stops\n"); }
+}
 static void drop_cash(int x, int y) {   /* 26.10.0: where a walker fell, $10 to $40; the oldest goes when the ground is full */
     if (ndrop == MAXD) { for (int i = 1; i < MAXD; i++) drops[i - 1] = drops[i]; ndrop--; }
     drops[ndrop].x = x; drops[ndrop].y = y; drops[ndrop].cash = 10 + (int)(rnd() % 31); ndrop++;
@@ -323,7 +350,7 @@ static void tick(void) {
     if (driving >= 0) {
         struct car *c = &cars[driving];
         c->v += (fwd ? 5 : 0) - (back ? 4 : 0);
-        c->v -= c->v / 80;
+        c->v -= c->v / (raining ? 160 : 80);   /* 26.11.0: wet roads, half the drag */
         if (c->v > KTOP[c->kind]) c->v = KTOP[c->kind];
         if (c->v < -150) c->v = -150;
         c->a = wrap(c->a + turn * 73 * c->v / 300);
@@ -387,7 +414,7 @@ static void tick(void) {
         set_wanted(wanted - 1);
         for (int i = ncar - 1; i >= 0; i--) if (cars[i].cop) { remove_car(i); break; }
     }
-    shops_tick();
+    shops_tick(); sky_tick();
     if (driving >= 0 && d2(px, py, tx * Q, ty * Q) < 120L * 120L) {
         score += 250; set_msg("Delivered! +$250"); say("vice: delivered\n"); new_target();
     }
@@ -396,12 +423,17 @@ static void tick(void) {
 }
 
 /* the picture */
-static void rect(int x, int y, int w, int h, unsigned c) { jt_fill(&win, x, y, w, h, c); }
-static void dot(int x, int y, unsigned c) { if (x >= 0 && y >= 0 && x < (int)win.width && y < (int)win.height) jt_fill(&win, x, y, 1, 1, c); }
+static unsigned shade(unsigned c) {   /* the world's colour at this light; a little blue left in the dark */
+    if (dim >= 256) return c;
+    unsigned r = (c >> 16 & 255) * (unsigned)dim >> 8, g = (c >> 8 & 255) * (unsigned)dim >> 8, b = (c & 255) * (unsigned)(dim + 20 > 256 ? 256 : dim + 20) >> 8;
+    return r << 16 | g << 8 | b;
+}
+static void rect(int x, int y, int w, int h, unsigned c) { jt_fill(&win, x, y, w, h, shade(c)); }
+static void dot(int x, int y, unsigned c) { if (x >= 0 && y >= 0 && x < (int)win.width && y < (int)win.height) jt_fill(&win, x, y, 1, 1, shade(c)); }
 static void disc(int cx, int cy, int r, unsigned c) {
     for (int y = -r; y <= r; y++) { int w = 0; while ((w + 1) * (w + 1) + y * y <= r * r) w++; rect(cx - w, cy + y, 2 * w + 1, 1, c); }
 }
-static int text(const char *s, int x, int y, unsigned c, int face) { return jt_text_draw(&win, face, x, y, c, s); }
+static int text(const char *s, int x, int y, unsigned c, int face) { return jt_text_draw(&win, face, x, y, shade(c), s); }
 static void draw_block(int bx, int by, int sx, int sy) {
     char k = bx < 0 || by < 0 || bx >= COLS || by >= ROWS ? 'W' : MAP[by][bx];
     if (k == 'W') {
@@ -469,6 +501,10 @@ static void draw_hud(void) {
     street_name(px, py, line); text(line, 12, 32, DIMINK, JT_FACE_BODY);
     if (driving >= 0) { l = utoa10((unsigned)(iabs(cars[driving].v) / 4), line); cat(line, l, " km/h"); }
     else { l = cat(line, 0, "Ammo "); l += utoa10((unsigned)ammo, line + l); if (running) cat(line, l, "   running"); }
+    {   char ck[24]; int m = daytick * 1440 / DAY, c = utoa10((unsigned)(m / 60), ck); ck[c++] = ':'; ck[c++] = (char)('0' + m % 60 / 10); ck[c++] = (char)('0' + m % 10); ck[c] = 0;
+        if (raining) cat(ck, c, "  rain");
+        text(ck, 340, 12, INK, JT_FACE_BODY);
+    }
     text(line, 12, 56, INK, JT_FACE_BODY);
     if (msg[0]) text(msg, 160, 56, BEAM, JT_FACE_BODY);
     if (paused) text("PAUSED   p plays", W / 2 - 60, H / 2 - 8, INK, JT_FACE_BOLD);
@@ -488,6 +524,7 @@ static void draw_hud(void) {
 static void draw(void) {
     int W = (int)win.width, H = (int)win.height;
     camx = px / Q - W / 2; camy = py / Q - (H + 60) / 2;
+    dim = light();
     int bx0 = fdiv(camx, BLOCK), by0 = fdiv(camy, BLOCK), bx1 = fdiv(camx + W, BLOCK), by1 = fdiv(camy + H, BLOCK), blocks = 0;
     for (int by = by0; by <= by1; by++) for (int bx = bx0; bx <= bx1; bx++) { draw_block(bx, by, bx * BLOCK - camx, by * BLOCK - camy); blocks++; }
     {   int bx = tx - camx, by = ty - camy;   /* the beacon: a ring, or a marker on the edge pointing at it */
@@ -524,12 +561,29 @@ static void draw(void) {
         rect(sx - 3 + swing * 5, sy + 4, 2, 2, BLACK);
     }
     for (int i = 0; i < ncar; i++) draw_car(&cars[i]);
+    if (dim < 200) for (int i = 0; i < ncar; i++) {   /* 26.11.0: headlights, drawn at full light */
+        int sx = cars[i].x / Q - camx, sy = cars[i].y / Q - camy, f = KL[cars[i].kind] / 2 + 6, co = cs(cars[i].a), si = sn(cars[i].a);
+        if (sx < -40 || sy < -40 || sx > W + 40 || sy > H + 40) continue;
+        int save = dim; dim = 256;
+        for (int t = f; t < f + 18; t += 3) dot(sx + (co * t >> 12), sy + (si * t >> 12), BEAM);
+        dim = save;
+    }
     if (driving < 0) {   /* the hero: a red jacket, a head, the gun pointing the way they face */
         int sx = px / Q - camx, sy = py / Q - camy, co = cs(pa), si = sn(pa);
         disc(sx, sy, 7, SHIRT); disc(sx, sy, 3, SKIN);
         for (int t = 5; t < 13; t++) { dot(sx + (co * t >> 12), sy + (si * t >> 12), BLACK); dot(sx + (co * t >> 12) + 1, sy + (si * t >> 12), BLACK); }
         if (flash > 0) disc(sx + (co * 16 >> 12), sy + (si * 16 >> 12), 4, BEAM);
     }
+    if (raining) {   /* streaks where this frame puts them: a fixed pattern that falls with frame_n */
+        int save = dim; dim = 256;
+        for (int i = 0; i < 160; i++) {
+            unsigned h = (unsigned)i * 2654435761u;
+            int x = (int)(h % (unsigned)(W > 0 ? W : 1)), y = (int)((h >> 12) % (unsigned)(H > 0 ? H : 1) + (unsigned)frame_n * 9) % (H > 0 ? H : 1);
+            rect(x, y, 1, 7, RAINC);
+        }
+        dim = save;
+    }
+    dim = 256;   /* the HUD and the map at full light */
     draw_hud();
     if (!drawn) { drawn = 1; say_n("vice: city drawn, blocks ", blocks); }
 }
