@@ -38,8 +38,8 @@ NETPORT ?= 0
 # The IP stack is the i386 kernel's own drivers/net.c and drivers/http.c, built against drivers/nic.h (-DNET_NIC)
 # instead of the PC network cards. -mstrict-align: a real board's firmware may leave alignment checks on.
 NETCC = $(CC) -DNET_NIC -mstrict-align -I../../drivers -I../../kernel
-NETOBJ = rng.o net.o http.o ip.o clock.o tls.o appsig.o store.o update.o browser.o kavi.o mail.o ics.o nimble.o print.o $(BSSLOBJ)
-NETLD = rng.o net.o http.o ip.o clock.o tls.o appsig.o store.o update.o browser.o kavi.o mail.o ics.o nimble.o print.o --start-lib $(BSSLOBJ) --end-lib   # lld pulls only the BearSSL objects tls.c uses
+NETOBJ = rng.o net.o http.o ip.o clock.o tls.o tls13.o appsig.o store.o update.o browser.o kavi.o mail.o ics.o nimble.o print.o $(BSSLOBJ)
+NETLD = rng.o net.o http.o ip.o clock.o tls.o tls13.o appsig.o store.o update.o browser.o kavi.o mail.o ics.o nimble.o print.o --start-lib $(BSSLOBJ) --end-lib   # lld pulls only the BearSSL objects tls.c uses
 all: kernel8.elf
 rng.o: rng.c rng.h
 	$(CC) -c $< -o $@
@@ -51,11 +51,14 @@ http.o: ../../drivers/http.c ../../drivers/http.h
 	$(NETCC) -c $< -o $@
 # TLSPORT=n: at boot, GET https://10.0.2.2:n/hello and print the result (tools/checks/arm64-tls-check.py). 0 skips it.
 TLSPORT ?= 0
+# FETCHPORT=n (21.1.0): at boot, GET /blob from 10.0.2.2:n, https with FETCHTLS=1, and print its SHA-256 (arm64-lossy-check.py).
+FETCHPORT ?= 0
+FETCHTLS ?= 0
 BUILD_UTC ?= $(shell date +%s)
 clock.o: clock.c tls.h ../../drivers/net.h ../../drivers/http.h
 	$(NETCC) -DBUILD_UTC=$(BUILD_UTC)UL -c $< -o $@
 ip.o: ip.c ../../drivers/nic.h tls.h
-	$(NETCC) -DNETPORT=$(NETPORT) -DTLSPORT=$(TLSPORT) -c $< -o $@
+	$(NETCC) -DNETPORT=$(NETPORT) -DTLSPORT=$(TLSPORT) -DFETCHPORT=$(FETCHPORT) -DFETCHTLS=$(FETCHTLS) -c $< -o $@
 # HTTPS (tls.c) over BearSSL. The trust anchors are generated from certs/*.pem (plus TLS_TA=extra.pem, the check's
 # throwaway server cert) into tls_ta.h, gitignored; nothing is fetched at run time. The whole vendored subset goes
 # behind --start-lib so the link pulls only what tls.c uses.
@@ -85,6 +88,9 @@ ics.o: ics.c   # 6.19.0: calendar subscriptions
 	$(NETCC) -c $< -o $@
 tls.o: tls.c rng.h tls.h tls_ta.h ../../drivers/net.h ../../drivers/http.h
 	$(NETCC) -I$(BSSL)/inc -I$(BSSL)/shim -I../../lib -c tls.c -o $@
+# 21.1.0: TLS 1.3 from BearSSL's primitives; tls.c tries it first
+tls13.o: tls13.c rng.h ../../drivers/net.h
+	$(NETCC) -I$(BSSL)/inc -I$(BSSL)/shim -I../../lib -c tls13.c -o $@
 # 6.54.0: app signatures (appsig.c). APP_KEY is the public key header the kernel trusts, app_key.h (Joshua's) unless a check
 # passes its throwaway one; FORCE rebuilds this one object every make, so a test key never survives into a build made without it.
 APP_KEY ?= app_key.h

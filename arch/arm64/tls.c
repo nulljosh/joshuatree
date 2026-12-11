@@ -26,6 +26,16 @@ static unsigned char iobuf[BR_SSL_BUFSIZE_BIDI];
 static br_sslio_context ioc;
 static int tls_err, last_status;
 static unsigned read_ticks = TLS_READ_TICKS;
+/* 21.1.0: TLS 1.3 (tls13.c) is tried first on every new connection; mode13 says which engine has this one. */
+int tls13_handshake(const br_x509_class **xv, const char *host, unsigned ticks_per_read);
+int tls13_write(const void *p, unsigned n);
+int tls13_read(void *out, unsigned max, unsigned ticks);
+int tls13_error(void);
+void tls13_close(void);
+static int mode13, want13;
+static int io_err(void) { return mode13 ? tls13_error() : br_ssl_engine_last_error(&sc.eng); }
+static int io_write(const void *p, unsigned n) { return mode13 ? tls13_write(p, n) : (br_sslio_write_all(&ioc, p, n) == 0 && br_sslio_flush(&ioc) == 0 ? 0 : -1); }
+static int io_read(void *p, unsigned n) { return mode13 ? tls13_read(p, n, read_ticks) : br_sslio_read(&ioc, p, n); }
 
 int tls_last_error(void) { return tls_err; }
 int https_last_status(void) { return last_status; }
@@ -166,13 +176,19 @@ static unsigned kept_lport, kept_at; static unsigned short kept_port; static int
 unsigned tcp_stream_port(void);   /* net.c */
 static int failed(void) {   /* -1, with the engine's error or the network's in tls_err; closes the connection */
     kept_lport = 0;
-    int e = br_ssl_engine_last_error(&sc.eng);
+    int e = io_err();
     tls_err = e != BR_ERR_OK && e != BR_ERR_IO ? e : net_last_error() == NET_ERR_REPLY_TIMEOUT ? TLS_ERR_TIMEOUT : TLS_ERR_CONNECT;
     tcp_close();
     return -1;
 }
+static unsigned cur_ip; static unsigned short cur_port;
+/* Hosts that answered TLS 1.2 to a 1.3 hello: they go straight to BearSSL next time, saving the second connection. */
+#define OLD_MAX 8
+static char old_host[OLD_MAX][64]; static unsigned old_next;
+static int host_is(const char *a, const char *b) { unsigned k = 0; while (k < 63 && a[k] && a[k] == b[k]) k++; return k == 63 || a[k] == b[k]; }
+static int speaks12(const char *h) { for (int i = 0; i < OLD_MAX; i++) if (old_host[i][0] && host_is(old_host[i], h)) return 1; return 0; }
 int tls_connect(unsigned ip, unsigned short port, const char *host) {
-    kept_lport = 0; kept_port = port;
+    kept_lport = 0; kept_port = port; cur_ip = ip; cur_port = port; mode13 = 0; want13 = host && *host && !speaks12(host);
     tls_err = 0; read_ticks = TLS_READ_TICKS;
     if (!host || !*host) { tls_err = TLS_ERR_CONNECT; return -1; }   /* no name would mean no name check */
     if (!tcp_open(ip, port)) { tls_err = TLS_ERR_CONNECT; return -1; }
@@ -180,6 +196,24 @@ int tls_connect(unsigned ip, unsigned short port, const char *host) {
     return 0;
 }
 int tls_handshake(void) {
+    if (want13) {   /* 21.1.0: TLS 1.3 first */
+        want13 = 0;
+        int r = tls13_handshake(&xc.vtable, cur_host, read_ticks);
+        if (r == 0) { mode13 = 1; return 0; }
+        if (r < 0) {
+            int e = tls13_error();
+            tls_err = e == BR_ERR_IO ? (net_last_error() == NET_ERR_REPLY_TIMEOUT ? TLS_ERR_TIMEOUT : TLS_ERR_CONNECT) : e;
+            tcp_close();
+            return -1;
+        }
+        unsigned k = 0; char *slot = old_host[old_next++ % OLD_MAX];   /* a TLS 1.2 server: remember it, start again with BearSSL */
+        for (; k < 63 && cur_host[k]; k++) slot[k] = cur_host[k];
+        slot[k] = 0;
+        kputs("tls: "); kputs(cur_host); kputs(" speaks TLS 1.2\n");
+        tcp_close();
+        if (!tcp_open(cur_ip, cur_port)) { tls_err = TLS_ERR_CONNECT; return -1; }
+        if (!setup(cur_host)) { tls_err = TLS_ERR_ENTROPY; tcp_close(); return -1; }
+    }
     if (br_sslio_flush(&ioc) != 0) {   /* nothing to send yet, so flush runs the handshake and no more */
         int i = sess_slot(cur_host); if (cur_offered && i >= 0) sess_wipe(i);   /* a refused resumption is not offered again */
         return failed();
@@ -206,15 +240,15 @@ static int reply_complete(const char *p, unsigned n) {
     return 0;
 }
 int tls_exchange(const void *request, unsigned request_len, char *out, unsigned max) {
-    if (br_sslio_write_all(&ioc, request, request_len) != 0 || br_sslio_flush(&ioc) != 0) return failed();
+    if (io_write(request, request_len) != 0) return failed();
     int total = 0;
     while ((unsigned)total < max) {
-        int r = br_sslio_read(&ioc, out + total, max - (unsigned)total);
+        int r = io_read(out + total, max - (unsigned)total);
         if (r <= 0) break;
         total += r;
         if (reply_complete(out, (unsigned)total)) break;
     }
-    int e = br_ssl_engine_last_error(&sc.eng);
+    int e = io_err();
     if (e != BR_ERR_OK && e != BR_ERR_IO) return failed();   /* BR_ERR_IO is the plain FIN an HTTP/1.0 server ends with */
     if (total <= 0 && net_last_error() == NET_ERR_REPLY_TIMEOUT) return failed();
     if (keep_next && (e == BR_ERR_OK) && reply_complete(out, (unsigned)total)) { kept_lport = tcp_stream_port(); kept_at = ticks(); }
@@ -223,20 +257,20 @@ int tls_exchange(const void *request, unsigned request_len, char *out, unsigned 
     return total;
 }
 /* 6.18.0: a conversation (IMAP) over the open connection: send everything, read what arrives within ticks, close. */
-int tls_send(const void *buf, unsigned n) { return br_sslio_write_all(&ioc, buf, n) == 0 && br_sslio_flush(&ioc) == 0 ? 0 : failed(); }
+int tls_send(const void *buf, unsigned n) { return io_write(buf, n) == 0 ? 0 : failed(); }
 int tls_recv(char *buf, unsigned max, unsigned ticks) {   /* bytes read, 0 when the peer closed, -1 on an error or nothing within ticks */
     read_ticks = ticks ? ticks : TLS_READ_TICKS;
-    int r = br_sslio_read(&ioc, buf, max);
+    int r = io_read(buf, max);
     read_ticks = TLS_READ_TICKS;
     if (r > 0) return r;
-    int e = br_ssl_engine_last_error(&sc.eng);
+    int e = io_err();
     return e == BR_ERR_OK || e == BR_ERR_IO ? 0 : failed();
 }
-void tls_close(void) { tcp_close(); }
+void tls_close(void) { if (mode13) tls13_close(); mode13 = 0; tcp_close(); }
 /* 6.20.0: STARTTLS. The TCP connection a plain-text protocol opened (SMTP on 587) becomes TLS, checked against host like
    any other; tls_handshake runs next. */
 int tls_upgrade(const char *host) {
-    tls_err = 0; read_ticks = TLS_READ_TICKS;
+    tls_err = 0; read_ticks = TLS_READ_TICKS; mode13 = want13 = 0;   /* STARTTLS stays on TLS 1.2: there is no second connection to fall back on */
     if (!host || !*host) { tls_err = TLS_ERR_CONNECT; tcp_close(); return -1; }
     if (!setup(host)) { tls_err = TLS_ERR_ENTROPY; tcp_close(); return -1; }
     return 0;
@@ -301,4 +335,64 @@ int https_get(const char *host, unsigned short port, const char *path, char *bod
     }
     heap_release(mark);
     return r;
+}
+
+/* 21.1.0: GET http(s)://host:port/path streamed through SHA-256, the body never held whole: `fetch` in the Terminal and
+   the lossy-network proof (tools/checks/arm64-lossy-check.py), which sends 100 MB through a link that drops 5% of
+   segments. Returns the body's length and fills sha and *status; -1 when the connection or the handshake failed or
+   the reply stopped before its Content-Length. */
+long net_fetch_sha(const char *host, unsigned short port, const char *path, int tls, unsigned char sha[32], int *status) {
+    unsigned ip;
+    tls_err = 0; *status = 0;
+    if (!http_resolve_host(host, &ip)) { tls_err = TLS_ERR_DNS; return -1; }
+    char req[512]; unsigned n = 0;
+    static const char *const parts[] = { "GET ", 0, " HTTP/1.1\r\nHost: ", 0, "\r\nUser-Agent: JoshuaTree/1.0\r\nConnection: close\r\n\r\n" };
+    for (int p = 0; p < 5; p++)
+        for (const char *s = p == 1 ? path : p == 3 ? host : parts[p]; *s && n < sizeof req - 1; s++) req[n++] = *s;
+    if (tls) {
+        if (tls_connect(ip, port, host) < 0 || tls_handshake() < 0) return -1;
+        if (io_write(req, n) != 0) return failed();
+    } else {
+        if (!tcp_open(ip, port) || !tcp_write(req, n)) return -1;
+    }
+    static unsigned char buf[4096];
+    static char head[1024];
+    unsigned hn = 0; int in_body = 0; long body = 0, want = -1;
+    br_sha256_context h; br_sha256_init(&h);
+    for (;;) {
+        int r;
+        if (tls) {
+            read_ticks = 1000;
+            r = io_read(buf, sizeof buf);
+            read_ticks = TLS_READ_TICKS;
+            if (r <= 0) { int e = io_err(); if (e != BR_ERR_OK && e != BR_ERR_IO) { failed(); return -1; } break; }
+        } else {
+            r = tcp_read(buf, sizeof buf, 1000);
+            if (r < 0) { tcp_close(); return -1; }
+            if (r == 0) break;
+        }
+        unsigned i = 0;
+        while (!in_body && i < (unsigned)r) {   /* the header, up to its blank line */
+            if (hn < sizeof head - 1) head[hn++] = (char)buf[i];
+            i++;
+            if (hn >= 4 && head[hn - 4] == '\r' && head[hn - 3] == '\n' && head[hn - 2] == '\r' && head[hn - 1] == '\n') {
+                head[hn] = 0; in_body = 1;
+                *status = http_status_of(head, hn);
+                for (unsigned k = 0; k + 16 < hn; k++) {   /* Content-Length, any case */
+                    const char *w = "content-length:"; unsigned j = 0;
+                    while (w[j] && (head[k + j] | 32) == w[j]) j++;
+                    if (w[j]) continue;
+                    k += j; while (head[k] == ' ') k++;
+                    want = 0; while (head[k] >= '0' && head[k] <= '9') want = want * 10 + (head[k++] - '0');
+                    break;
+                }
+            }
+        }
+        if (in_body && i < (unsigned)r) { br_sha256_update(&h, buf + i, (unsigned)r - i); body += (long)((unsigned)r - i); }
+        if (want >= 0 && body >= want) break;
+    }
+    if (tls) { kept_lport = 0; tcp_close(); } else tcp_close();
+    br_sha256_out(&h, sha);
+    if (!in_body || (want >= 0 && body < want)) return -1;
+    return body;
 }

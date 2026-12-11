@@ -43,6 +43,7 @@ static const char *const man_pages[][2] = {
     {"nimble", "nimble QUESTION\nA web answer with its sources."},
     {"open", "open N\nThe browser follows link N."},
     {"passwd", "passwd [NAME]\nChanges a password."},
+    {"shasum", "shasum URL\nDownloads an http or https address without keeping it, and says its status, size, time and SHA-256, to check a file before you trust it."},
     {"ping", "ping HOST\nSends three echoes to a name or a dotted address, and says how long each reply took."},
     {"print", "print FILE [PRINTER]\nPrints a text file on a network printer, by its name or address (add :PORT if it is not 631), or on the first one that answers when none is named. Any AirPrint or IPP Everywhere printer takes it, no driver."},
     {"scan", "scan [SCANNER]\nScans one page on a network scanner into PHOTOS as the next SCAN0001.JPG, where Photos shows it. With no scanner named, the first one that answers on the network (any AirPrint or Mopria scanner, over eSCL). Add :PORT if it is not 80."},

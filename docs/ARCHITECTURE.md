@@ -109,7 +109,7 @@ Each layer only leans on the ones above it on this page, so it reads top to bott
 | `arch/arm64/settings_ui.h` | The Settings window on ARM, drawn in the Console's rectangle like the Clock. |
 | `arch/arm64/glyphs.h` | Flat anti-aliased glyphs drawn from circles, rounded boxes and capsules, 4x4 samples a pixel: the Settings sidebar tiles and the menu bar's speaker. The power symbol is still drawable, but the menu bar dropped it in 13.28.1 (#1215). |
 | `arch/arm64/clock.c` | Gives the Pi a clock from a verified HTTPS Date header, never plain HTTP. |
-| `arch/arm64/tls.c`, `arch/arm64/tls.h`, `arch/arm64/certs/` (Mozilla's list since 6.11.0, `mozilla-roots.pem` from curl's extract, beside the 37 roots picked in 3.0.0 that BearSSL still needs when a chain ends in one Mozilla has retired; 126 anchors, a root in both kept once), `tools/gen/tls-ta.py`, `tools/gen/tls-roots.py` | HTTPS on the Pi. 15.8.0: `tls_ask` keeps one connection open after a reply for 60 s, so the next `sam` question or service call to the same host skips the handshake (Turing's Cloudflare front resumes only from tickets, which BearSSL lacks); a kept connection the server closed is tried once, then a new one. |
+| `arch/arm64/tls.c`, `arch/arm64/tls13.c`, `arch/arm64/tls.h`, `arch/arm64/certs/` (Mozilla's list since 6.11.0, `mozilla-roots.pem` from curl's extract, beside the 37 roots picked in 3.0.0 that BearSSL still needs when a chain ends in one Mozilla has retired; 126 anchors, a root in both kept once), `tools/gen/tls-ta.py`, `tools/gen/tls-roots.py` | HTTPS on the Pi. 15.8.0: `tls_ask` keeps one connection open after a reply for 60 s, so the next `sam` question or service call to the same host skips the handshake (Turing's Cloudflare front resumes only from tickets, which BearSSL lacks); a kept connection the server closed is tried once, then a new one. 21.1.0: TLS 1.3 first (`tls13.c`, RFC 8446 from BearSSL primitives: X25519 and P-256 shares, AES-128-GCM or ChaCha20-Poly1305, RSA-PSS or ECDSA CertificateVerify, the chain through the same `br_x509_minimal`), its tickets resuming the next connection to the same name; a server that answers 1.2 gets BearSSL on a fresh connection and is remembered (eight names); STARTTLS stays on 1.2. |
 | `tools/gen/card-keys.py` | 13.19.0: the dev card keeps its Wi-Fi key, Samantha service and Spotify login in `JT/` on the card, not in the kernel, so a signed release can replace the kernel with `update install`. |
 | `arch/arm64/cmd.c` | The one command line on ARM. |
 | `arch/arm64/audio.c`, `arch/arm64/audio.h` | Sound out of the Pi 4's 3.5 mm jack, polled for `beep`, through DMA for an app (M3e). |
@@ -140,6 +140,7 @@ Each layer only leans on the ones above it on this page, so it reads top to bott
 | `tools/checks/arm64-clipboard-check.py` | 3.10.0: boots the ARM kernel headless on QEMU virt with a FAT32 card on virtio and the keyboard's Super key as Cmd. |
 | `arch/arm64/main.c` (window drag) | 3.6.0: a press on the title band of the Console, Terminal, Clock, Brick or Browser (their one shared rectangle, `win_lx`. |
 | `tools/checks/arm64-drag-check.py` | Boots the ARM build on QEMU virt with a USB keyboard and mouse behind a hub, presses and moves through QMP and checks. |
+| `tools/checks/arm64-lossy-check.py` | TCP over a lossy link (21.1.0): QEMU's card is cabled through a Python relay (two `dgram` netdevs, the far one on a hub with the user network) that drops 5% of the TCP frames each way; a FETCHPORT build GETs a 1 MB blob at boot through `net_fetch_sha` (`arch/arm64/tls.c`) and its SHA-256 must match. LOSSY_TLS=1 serves it over HTTPS, LOSSY_MB sets the size (22's gate is 100 MB over TLS 1.3). |
 | `tools/checks/arm64-windowgrab-check.py` | Windows held as on a Mac (20.1.0, `arch/arm64/windows.c`): with Notes behind Calendar, one press on Notes' uncovered title band raises it and drags it (`raise_take`, "focus app" then "window at"); its top edge (`RS_T`, the top 3 px) resizes with the bottom kept, and so does its top-right corner; a still press on Calendar's title raises it and, since nothing moved, says no "window at" (`grab_quiet`). |
 | `tools/checks/arm64-appsize-check.py`, `tools/checks/arm64-sharp2x-check.py` | `appsize` builds the `apptest` kernel for Calendar, Notes, Music and Books in turn (the app opened at boot), boots each on the Pi 4B model at 1080p. |
 | `tools/checks/arm64-browser-flicker-check.py`, `arch/arm64/main.c` (off_begin, off_end) | 3.6.1: the Browser no longer flickers on the Pi, where the framebuffer is the live scanout. |
@@ -369,7 +370,7 @@ Each layer only leans on the ones above it on this page, so it reads top to bott
 | `drivers/pci.c` | Walks the PCI bus so the kernel can find its own network card. |
 | `drivers/rtl8139.c` | Driver for the RTL8139 card, QEMU's default. |
 | `drivers/ne2k.c` | Driver for the NE2000 card, which is what the browser emulator provides. |
-| `drivers/net.c`, `drivers/dns.h` | Ethernet, ARP, IPv4, UDP, DNS and TCP, built up from raw frames on top of whichever card was found (on ARM, the card behind `drivers/nic.h`). |
+| `drivers/net.c`, `drivers/dns.h` | Ethernet, ARP, IPv4, UDP, DNS and TCP, built up from raw frames on top of whichever card was found (on ARM, the card behind `drivers/nic.h`). 21.1.0: the stream (`tcp_open`, `tcp_write`, `tcp_read`) resends what is not acknowledged (a doubling timer from 300 ms to 6 s, and three duplicate ACKs), resends its SYN, and keeps what arrives past a hole in a receive ring with a bit per byte until the hole fills; the ring is the window it offers (64 KiB with `NET_NIC`, 8 KiB on i386). |
 | `drivers/http.c` | `http_get` and `http_post` over that TCP. Plain HTTP only. There is no TLS. |
 | `drivers/html.c` | A deliberately tiny HTML-to-text converter, enough to read a page or a ported app. |
 | `drivers/json.c` | A small JSON reader for the weather, geolocation and chat responses. |
@@ -1735,7 +1736,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 - `JT_KEEP_TMP=1` keeps it for debugging.
 - `tools/checks/tmp-paths-check.py` fails any new fixed `/tmp/jt-*` path.
 
-### The suite (429 checks)
+### The suite (430 checks)
 
 | What it proves | File | Mode |
 |---|---|---|
@@ -2048,6 +2049,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 | ARM64 console scrollback: Page Up, End and Home scroll the on-screen Console over the whole boot log, the title bar says which lines (skips where the tools are missing) | `tools/checks/arm64-console-scroll-check.py` | once |
 | ARM64 net: the shared IP stack (drivers/net.c, drivers/http.c) on virtio-net leases 10.0.2.15 by DHCP and POSTs to a host server, 200 and the exact reply length (skips where the tools are missing) | `tools/checks/arm64-net-check.py` | once |
 | ARM64 HTTPS: a TLS 1.2 page from a host server with a throwaway certificate built in as a trust anchor, refused (tls FAIL 62) when it is left out (skips where the tools are missing) | `tools/checks/arm64-tls-check.py` | once |
+| ARM64 TCP over a lossy link (21.1.0): a 1 MB download through a relay that drops 5% of the TCP segments each way arrives whole, its SHA-256 right (resends, a 64 KiB reassembly ring; skips where the tools are missing) | `tools/checks/arm64-lossy-check.py` | once |
 | ARM64 browser: browse URL typed at the Terminal's ask> row reads an HTTPS page through a redirect, prints readable text with numbered links, open N follows one (its connection resuming the TLS session, 6.45.0), a redirect loop stops (skips where the tools are missing) | `tools/checks/arm64-browser-check.py` | once |
 | Real pages on the Pi: the browser reads a 2 MiB chunked gzip page and a 300 KiB plain one whole off a host server, asks for HTTP/1.1 and gzip, and refuses a chunk cut short, in headless QEMU | `tools/checks/arm64-realpages-check.py` | once |
 | ARM64 browser, dead server: a host that accepts and never answers, and a closed port, each end in one timeout line (tls, reply, connect) within 12 s with dns ok and tcp ok printed first, and the prompt still answers (skips where the tools are missing) | `tools/checks/arm64-browser-deadserver-check.py` | once |

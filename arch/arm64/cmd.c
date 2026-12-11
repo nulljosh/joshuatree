@@ -45,7 +45,7 @@ void power_run(int off);                                   /* main.c: the confir
 static const char help[] = "echo TEXT, browse URL (a bare host is https), open N, back, forward, reload, links, more, up, down, "
                            "top, bottom, find WORD, fill N TEXT (a form field), fetch URL (save it), tabs, mail (login HOST USER, N, send TO SUBJECT | BODY, reply N BODY, logout), calendar subscribe URL, calendar caldav URL USER, calendar sync, cookies [clear], history [WORDS|top|clear], wifi (join NAME), nimble QUESTION (a web answer with sources), beep [FREQ MS], mic [SECONDS], double-tap and hold Space (speak to Samantha), vol [0-100|up|down], llm PROMPT, bt, bt scan, bt pair, userrun NAME [WORDS] (the words go to the app), userrun A | userrun B (A's output is B's input), cores, screens (how many monitors, a second one mirrors the first), board (the board checks in one: cores, smp test, temp, gpu test, perf), sched, disk, stick [ls|cat NAME|copy NAME|run NAME] (a USB stick), debug NAME [STEPS] (run an app one instruction at a time: where it is, the instruction, the registers that changed, then its registers and stack), install NAME (an app from the store), "
                            "ls [DIR], cat NAME, write NAME.EXT TEXT, rm NAME, mkdir NAME (the last three in JT/, admins only; ~ is your own home folder, JT/HOME/YOU, open to you alone: write ~/NOTE.TXT TEXT, cat ~/NOTE.TXT, ls ~), users, admins, adduser NAME PASSWORD, deluser NAME PASSWORD (the password is never shown), "
-                           "sudo COMMAND (an admin's password for five minutes, sudo -k forgets it), passwd [NAME], makeadmin NAME, unadmin NAME, logout, snapshot (copy your home folder, the last three are kept), snapshots, restore N yes (put it back as that snapshot was), boottime (when the first key came and what held the keys up), sam QUESTION (ask Samantha), shortcut [NAME] (NAME = A; B saves one, rm NAME drops it), reboot, shutdown, ping HOST, print FILE [PRINTER], printers, age keygen, age pub, age enc IN OUT [age1...], age dec IN OUT (age files in JT/, the format `age` reads), scan [SCANNER] (one page into PHOTOS), bench (the Mac may run commands here, on or off), focus [on|off] (quiet notices from apps), man NAME (how a command works), help.";
+                           "sudo COMMAND (an admin's password for five minutes, sudo -k forgets it), passwd [NAME], makeadmin NAME, unadmin NAME, logout, snapshot (copy your home folder, the last three are kept), snapshots, restore N yes (put it back as that snapshot was), boottime (when the first key came and what held the keys up), sam QUESTION (ask Samantha), shortcut [NAME] (NAME = A; B saves one, rm NAME drops it), reboot, shutdown, ping HOST, shasum URL (download without keeping, show its size and SHA-256), print FILE [PRINTER], printers, age keygen, age pub, age enc IN OUT [age1...], age dec IN OUT (age files in JT/, the format `age` reads), scan [SCANNER] (one page into PHOTOS), bench (the Mac may run commands here, on or off), focus [on|off] (quiet notices from apps), man NAME (how a command works), help.";
 #include "man.h"
 int net_ping(unsigned ip, unsigned seq, unsigned wait_ticks, unsigned *rtt_ticks);
 int http_resolve_host(const char *host, unsigned *ip);
@@ -62,6 +62,34 @@ static void ping_command(const char *q, unsigned n) {   /* 13.8.0: three echoes,
         else { cmd_out("no reply from "); cmd_out(host); cmd_out("\n"); }
     }
     cmd_out("ping: 3 sent, "); cmd_dec(got); cmd_out(" received\n");
+}
+long net_fetch_sha(const char *host, unsigned short port, const char *path, int tls, unsigned char sha[32], int *status);   /* tls.c */
+unsigned int ticks(void);   /* ip.c */
+int net_last_error(void); const char *net_error_name(int e);   /* drivers/net.c */
+static void shasum_command(const char *q, unsigned n) {   /* 21.1.0: download a URL without keeping it, print its status, size, time and SHA-256 (fetch saves one) */
+    char url[200]; unsigned i = 0;
+    for (; i < n && i < sizeof url - 1 && q[i] != ' '; i++) url[i] = q[i];
+    url[i] = 0;
+    const char *u = url; int tls = 1; unsigned port = 443;
+    if (u[0] == 'h' && u[1] == 't' && u[2] == 't' && u[3] == 'p' && u[4] == ':' && u[5] == '/' && u[6] == '/') { tls = 0; port = 80; u += 7; }
+    else if (u[0] == 'h' && u[1] == 't' && u[2] == 't' && u[3] == 'p' && u[4] == 's' && u[5] == ':' && u[6] == '/' && u[7] == '/') u += 8;
+    char host[96]; unsigned h = 0;
+    while (*u && *u != '/' && *u != ':' && h < sizeof host - 1) host[h++] = *u++;
+    host[h] = 0;
+    if (*u == ':') { port = 0; u++; while (*u >= '0' && *u <= '9') port = port * 10 + (unsigned)(*u++ - '0'); }
+    const char *path = *u == '/' ? u : "/";
+    if (!h || !port || port > 65535) { cmd_out("shasum: try shasum https://example.com/\n"); return; }
+    if (!net_get_gateway()) { cmd_out("shasum: no network\n"); return; }
+    unsigned char sha[32]; int status;
+    unsigned t0 = ticks();
+    long got = net_fetch_sha(host, (unsigned short)port, path, tls, sha, &status);
+    unsigned ms = (ticks() - t0) * 10;
+    if (got < 0) { cmd_out("shasum: "); cmd_out(host); cmd_out(" did not answer in full ("); cmd_out(net_error_name(net_last_error())); cmd_out(")\n"); return; }
+    static const char hx[] = "0123456789abcdef";
+    char hex[65];
+    for (int k = 0; k < 32; k++) { hex[2 * k] = hx[sha[k] >> 4]; hex[2 * k + 1] = hx[sha[k] & 15]; }
+    hex[64] = 0;
+    cmd_out("shasum: "); cmd_dec((unsigned)status); cmd_out(", "); cmd_dec((unsigned)got); cmd_out(" bytes in "); cmd_dec(ms); cmd_out(" ms\nsha256 "); cmd_out(hex); cmd_out("\n");
 }
 static void man_show(const char *q, unsigned n) {   /* 13.6.0: q is the one word after man */
     for (unsigned i = 0; i < sizeof man_pages / sizeof man_pages[0]; i++) {
@@ -786,6 +814,8 @@ void cmd_run(const char *q, unsigned n, void (*out)(const char *)) {
     if (is(q, n, "echo")) { say_wrapped("", q + 5, n - 5); return; }
     if (word_is(q, n, "ping")) { cmd_out("ping: which host? try ping 1.1.1.1\n"); return; }
     if (is(q, n, "ping")) { if (ask_busy()) { cmd_out("ping: sam is using the network, try again when she answers\n"); return; } ping_command(q + 5, n - 5); return; }
+    if (word_is(q, n, "shasum")) { cmd_out("shasum: which address? try shasum https://example.com/\n"); return; }
+    if (is(q, n, "shasum")) { if (ask_busy()) { cmd_out("shasum: sam is using the network, try again when she answers\n"); return; } shasum_command(q + 7, n - 7); return; }
     if (word_is(q, n, "man")) { cmd_out("man: which command? try man ls\n"); return; }
     if (is(q, n, "man")) { man_show(q + 4, n - 4); return; }
     if (word_is(q, n, "limits")) { limits_command(q, 0); return; }

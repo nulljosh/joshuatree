@@ -334,6 +334,7 @@ static void notes_tick(void) {
 
 
 void net_stack_demo(void);
+void fetch_demo(void);
 void net_clock_sync(void);
 int bt_starting(void);   /* bt.c: the radio is still loading its patch */
 void tls_demo(void);
@@ -364,6 +365,7 @@ void main(void) {
     if (virtio_blk_init()) virtio_blk_probe();
     net_stack_demo();   /* ip.c: DHCP and an HTTP POST through the shared stack, silent with no card */
     tls_demo();         /* ip.c: the HTTPS proof, only in a TLSPORT= build */
+    fetch_demo();       /* ip.c, 21.1.0: the lossy-network proof, only in a FETCHPORT= build */
 #ifndef QUIET_BOOT
     fb_diag();   /* last, so it is the newest line on the screen */
 #endif   /* quiet boot: splash_finish prints it, once text_init has measured the font */

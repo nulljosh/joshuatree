@@ -65,6 +65,7 @@ Every word this book explains, and where to find it.
 - **stack**: The scratch pad a processor uses to remember where it is.
 - **startup signal**: The message that wakes a sleeping PC core and tells it where to begin.
 - **system call**: How an app asks the kernel to do something for it.
+- **TCP**: The rules that turn separate packets into one reliable conversation, sending lost ones again.
 - **TLS**: The lock behind the padlock in your browser.
 - **trampoline**: A few instructions that bounce a waking core up from 16 bits to 64.
 - **try-boot**: Starting a new kernel once, as a test, before keeping it.
