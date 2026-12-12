@@ -350,7 +350,10 @@ static void tick(void) {
     if (driving >= 0) {
         struct car *c = &cars[driving];
         c->v += (fwd ? 5 : 0) - (back ? 4 : 0);
-        c->v -= c->v / (raining ? 160 : 80);   /* 26.11.0: wet roads, half the drag */
+        {   int dr = c->v / (raining ? 160 : 80);   /* 26.11.0: wet roads, half the drag */
+            if (!dr && c->v && !fwd && !back) dr = c->v > 0 ? 1 : -1;   /* at least a step, or a car let go below 80 (160 wet) rolled forever */
+            c->v -= dr;
+        }
         if (c->v > KTOP[c->kind]) c->v = KTOP[c->kind];
         if (c->v < -150) c->v = -150;
         c->a = wrap(c->a + turn * 73 * c->v / 300);

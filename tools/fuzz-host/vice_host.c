@@ -209,6 +209,11 @@ static void day_and_night(void) {
         v[wetr] = driving >= 0 ? cars[driving].v : 0;
     }
     if (v[1] <= v[0]) FAIL("a car in the rain slowed to %d, no less grip than the dry's %d", v[1], v[0]);
+    for (int wetr = 0; wetr < 2; wetr++) {   /* and let go, it stops: integer drag once left a car rolling below 80 (160 wet) for ever */
+        raining = wetr; cars[driving].v = 150; cars[driving].x = px = BAY_X * Q; cars[driving].y = py = BAY_Y * Q; cars[driving].a = 1 << 12;
+        for (int i = 0; i < 3000 && driving >= 0 && cars[driving].v; i++) tick();
+        if (driving >= 0 && cars[driving].v) FAIL("a car let go at 150 (%s) still rolls at %d after 30 s", wetr ? "rain" : "dry", cars[driving].v);
+    }
     raining = 0;
 }
 static void random_play(void) {   /* keys, held directions and draws from a fixed seed: no fault, every count in range */
