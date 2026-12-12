@@ -3,7 +3,8 @@
 they drive: tools/web/jsdom-host is built with the sanitizers over QuickJS and run on each page in tools/fuzz-host/jsdom/
 (trees 20000 deep cloned and read on a 1 MiB stack, 3000 attributes and a 200 KB one, cycles, a removed <body>, nested templates,
 80000 rows of innerHTML, timer storms, document.write, and (26.14.0) custom elements that throw, grow without end, echo
-their own attributes, eat their neighbours mid-upgrade and come back when removed), a page nested 100000 deep in its source, and clicks.html with
+their own attributes, eat their neighbours mid-upgrade and come back when removed, and (26.15.0) shadow roots 2000 deep, nested declared roots,
+slots in slots, a custom element that roots itself without end, 2000 composed clicks and CSS that never closes), a page nested 100000 deep in its source, and clicks.html with
 click events that point nowhere or are cut short. Each must finish in 60 s with no sanitizer report, and the deep pages
 must reach their last line. Found 26.8.0's clone() reading a tag from the node array after it grew (use after free)
 and textContent recursing off the stack (200000 deep on 8 MiB). Skips (exit 0) without cc."""
@@ -25,7 +26,7 @@ pages = sorted((root / "tools/fuzz-host/jsdom").glob("*.html"))
 nest = tmp / "nest.html"
 nest.write_text("<html><body>" + "<div>" * 100000 + "deep" + "</div>" * 3 + "<script>document.body.cloneNode(true); document.body.innerHTML.length; document.body.textContent.length</script></body></html>")
 runs = [(p, []) for p in pages] + [(nest, []), (root / "tools/web/js/clicks.html", ["0\n99999999\n-1\n\t\n%zz\t%\n5\tabc%0\n#nope\nbutton\n"])]
-WANT = {"deep-clone.html": 'data-done="clone"', "deep-text.html": 'data-len="1"', "custom.html": 'data-done="custom"'}
+WANT = {"deep-clone.html": 'data-done="clone"', "deep-text.html": 'data-len="1"', "custom.html": 'data-done="custom"', "shadow.html": 'data-done="shadow"'}
 fails = []
 for p, ev in runs:
     small = lambda: resource.setrlimit(resource.RLIMIT_STACK, (1 << 20, resource.getrlimit(resource.RLIMIT_STACK)[1]))   # 1 MiB, nearer the Pi's than 8 MiB (QuickJS itself needs more than 512 KiB here)

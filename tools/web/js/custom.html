@@ -3,6 +3,7 @@
 <body><h1>Counters</h1>
 <ol id="log"></ol>
 <div id="a"><x-count id="early" start="3" note="kept"></x-count></div>
+<x-outer id="outer"></x-outer>
 <script>
 const log = s => { const li = document.createElement("li"); li.textContent = s; document.getElementById("log").appendChild(li); };
 class XCount extends HTMLElement {
@@ -18,6 +19,10 @@ customElements.whenDefined("x-late").then(C => log("x-late defined: " + (C === c
 customElements.define("x-count", XCount);
 log("after define: " + (document.getElementById("early") instanceof XCount) + ", " + (customElements.get("x-count") === XCount) + ", " + customElements.getName(XCount));
 document.getElementById("early").bump();
+customElements.define("x-outer", class extends HTMLElement {
+  constructor() { const inner = document.createElement("x-count"); super(); this.inner = inner; log("outer made: " + (inner instanceof XCount) + ", " + (inner !== this) + ", " + this.localName); }
+});
+document.write('<x-count id="written" start="4"></x-count>');
 try { customElements.define("nodash", class extends HTMLElement {}); } catch (e) { log("nodash threw " + e.name); }
 try { customElements.define("x-count", class extends HTMLElement {}); } catch (e) { log("twice threw"); }
 </script>

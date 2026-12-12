@@ -1,8 +1,9 @@
 <!DOCTYPE html><html><head><title>Custom elements</title>
 <style>body{font-family:sans-serif;margin:24px}x-count{display:block;margin:4px 0}</style></head>
 <body><h1>Counters</h1>
-<ol id="log"><li>before define: false</li><li>construct early</li><li>attr early start null to 3</li><li>connected early in a</li><li>after define: true, true, x-count</li><li>nodash threw SyntaxError</li><li>twice threw</li><li>construct new</li><li>attr parsed start null to 7</li><li>connected parsed in b</li><li>parsed is custom: true, n 7</li><li>construct new</li><li>made, not in the page: true, false</li><li>attr made start null to 10</li><li>connected made in c</li><li>attr made start 10 to 11</li><li>attr made start 11 to null</li><li>disconnected made</li><li>connected made in d</li><li>construct inner</li><li>attr inner start null to 5</li><li>connected inner in c</li><li>construct offpage</li><li>attr offpage start null to 2</li><li>offpage before: true</li><li>connected offpage in </li><li>offpage after: true</li><li>construct early</li><li>attr early start null to 3</li><li>clone: true, false</li><li>disconnected parsed</li><li>disconnected early</li><li>x-late connected</li><li>x-late defined: true</li></ol>
+<ol id="log"><li>before define: false</li><li>construct early</li><li>attr early start null to 3</li><li>connected early in a</li><li>after define: true, true, x-count</li><li>construct new</li><li>outer made: true, true, x-outer</li><li>construct new</li><li>attr written start null to 4</li><li>connected written in </li><li>nodash threw SyntaxError</li><li>twice threw</li><li>construct new</li><li>attr parsed start null to 7</li><li>connected parsed in b</li><li>parsed is custom: true, n 7</li><li>construct new</li><li>made, not in the page: true, false</li><li>attr made start null to 10</li><li>connected made in c</li><li>attr made start 10 to 11</li><li>attr made start 11 to null</li><li>disconnected made</li><li>connected made in d</li><li>construct inner</li><li>attr inner start null to 5</li><li>connected inner in c</li><li>construct offpage</li><li>attr offpage start null to 2</li><li>offpage before: true</li><li>connected offpage in </li><li>offpage after: true</li><li>construct early</li><li>attr early start null to 3</li><li>clone: true, false</li><li>disconnected parsed</li><li>disconnected early</li><li>x-late connected</li><li>x-late defined: true</li></ol>
 <div id="a"></div>
+<x-outer id="outer"></x-outer>
 <script>
 const log = s => { const li = document.createElement("li"); li.textContent = s; document.getElementById("log").appendChild(li); };
 class XCount extends HTMLElement {
@@ -18,9 +19,13 @@ customElements.whenDefined("x-late").then(C => log("x-late defined: " + (C === c
 customElements.define("x-count", XCount);
 log("after define: " + (document.getElementById("early") instanceof XCount) + ", " + (customElements.get("x-count") === XCount) + ", " + customElements.getName(XCount));
 document.getElementById("early").bump();
+customElements.define("x-outer", class extends HTMLElement {
+  constructor() { const inner = document.createElement("x-count"); super(); this.inner = inner; log("outer made: " + (inner instanceof XCount) + ", " + (inner !== this) + ", " + this.localName); }
+});
+document.write('<x-count id="written" start="4"></x-count>');
 try { customElements.define("nodash", class extends HTMLElement {}); } catch (e) { log("nodash threw " + e.name); }
 try { customElements.define("x-count", class extends HTMLElement {}); } catch (e) { log("twice threw"); }
-</script>
+</script><x-count id="written" start="4">count 4</x-count>
 <div id="b"></div>
 <div id="c"><x-count id="inner" start="5">count 5</x-count></div><div id="d"><x-count id="made" other="1">count 0</x-count><div><x-count id="offpage" start="2">count 2</x-count></div></div>
 <script>

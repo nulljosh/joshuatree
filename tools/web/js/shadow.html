@@ -1,0 +1,47 @@
+<!doctype html><html><head><title>Shadow DOM</title>
+<style>body{font-family:sans-serif;margin:24px}</style></head>
+<body><h1>Cards</h1>
+<ol id="log"></ol>
+<x-card id="card"><template shadowrootmode="open"><style>h2{margin:0}:host{display:block}::slotted(p){color:#333}@media (min-width:1px){footer i{color:gray}}@keyframes k{from{opacity:0}to{opacity:1}}a[title="{,}"]{color:blue}</style><h2><slot name="title">Untitled</slot></h2><div class="body"><slot></slot></div><footer><slot name="foot"><i>no footer</i></slot></footer></template><span slot="title" id="ttl">Hello</span> body text <p id="para">A paragraph.</p><span slot="nowhere">dropped</span></x-card>
+<div id="box"><b id="light">light child</b></div>
+<div id="secret">secret light</div>
+<x-greet id="greet">friend</x-greet>
+<x-redo id="redo"><template shadowrootmode="open"><p>server copy</p></template>light</x-redo>
+<div id="raw"></div>
+<script>
+const log = s => { const li = document.createElement("li"); li.textContent = s; document.getElementById("log").appendChild(li); };
+const card = document.getElementById("card");
+log("declared root: " + (card.shadowRoot !== null) + ", " + card.shadowRoot.mode + ", template gone: " + (card.querySelector("template") === null));
+log("title slot: " + card.shadowRoot.querySelector("slot[name=title]").assignedNodes().map(n => n.id).join(","));
+log("ttl in slot: " + document.getElementById("ttl").assignedSlot.name + ", para in default: " + (document.getElementById("para").assignedSlot.name === ""));
+log("foot fallback: " + card.shadowRoot.querySelector("slot[name=foot]").assignedNodes().length + " assigned, " + card.shadowRoot.querySelector("slot[name=foot]").assignedNodes({ flatten: true }).length + " flattened");
+const box = document.getElementById("box"), root = box.attachShadow({ mode: "open" });
+root.innerHTML = '<section id="inside"><em>shadow says</em> <slot></slot> <x-inner id="inner"></x-inner></section>';
+log("root: " + (box.shadowRoot === root) + ", host " + (root.host === box) + ", " + (root instanceof ShadowRoot) + ", " + (root instanceof DocumentFragment));
+log("query: page " + document.querySelector("#inside") + ", root " + root.querySelector("#inside").id + ", connected " + root.querySelector("#inside").isConnected);
+log("root node: " + (root.querySelector("em").getRootNode() === root) + ", composed " + (root.querySelector("em").getRootNode({ composed: true }) === document));
+try { box.attachShadow({ mode: "open" }); } catch (e) { log("twice threw"); }
+try { document.createElement("input").attachShadow({ mode: "open" }); } catch (e) { log("input threw"); }
+const sec = document.getElementById("secret"), hidden = sec.attachShadow({ mode: "closed" });
+hidden.innerHTML = "<p>closed content</p>";
+log("closed: shadowRoot " + sec.shadowRoot + ", root kept " + (hidden.host === sec));
+box.addEventListener("click", e => log("host heard click, target " + e.target.id + ", path " + e.composedPath().length));
+box.addEventListener("ping", e => log("host heard ping"));
+root.querySelector("#inside").addEventListener("click", e => log("inside heard click, target " + e.target.id));
+root.querySelector("em").id = "em";
+root.querySelector("em").dispatchEvent(new Event("click", { bubbles: true, composed: true }));
+root.querySelector("em").dispatchEvent(new Event("ping", { bubbles: true }));
+root.querySelector("em").dispatchEvent(new Event("ping", { bubbles: true, composed: true }));
+customElements.define("x-inner", class extends HTMLElement { connectedCallback() { this.textContent = "inner ready"; log("x-inner connected in " + this.parentNode.id); } });
+customElements.define("x-greet", class extends HTMLElement {
+  constructor() { super(); this.attachShadow({ mode: "open" }).innerHTML = "<p>Hi, <slot></slot>!</p>"; }
+  connectedCallback() { log("x-greet connected, slot has " + this.shadowRoot.querySelector("slot").assignedNodes().length); }
+});
+customElements.define("x-redo", class extends HTMLElement {
+  constructor() { super(); const had = this.shadowRoot; const r = this.attachShadow({ mode: "open" }); log("redo: same root " + (r === had) + ", emptied " + (r.childNodes.length === 0)); r.innerHTML = "<p>client copy <slot></slot></p>"; }
+});
+document.getElementById("raw").innerHTML = '<span id="rawhost"><template shadowrootmode="open"><b>never a root</b></template>kept</span>';
+log("innerHTML template: root " + (document.getElementById("rawhost").shadowRoot === null) + ", template kept " + (document.querySelector("#rawhost template") !== null));
+const later = document.createElement("x-greet"); later.textContent = "later"; document.body.appendChild(later);
+</script>
+</body></html>
