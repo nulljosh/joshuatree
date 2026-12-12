@@ -22,6 +22,11 @@
  * night. Rain comes and goes on the hour (a fixed xorshift draw), streaks the picture and dims it a little more, and
  * cars grip less: they take longer to slow. The HUD shows the hour and the rain; the HUD and map are never dimmed.
  *
+ * Traffic lights (26.12.0): every junction of the city's grid (a city block's north west corner, where its two roads
+ * meet) has lights on one 14-second cycle: east-west green 6 s, amber 1 s, north-south green 6 s, amber 1 s. Traffic
+ * waits at red and amber before it enters; cruisers do not. Driving into a junction on red at speed with a cruiser
+ * within 400 units is a star ("vice: ran a red").
+ *
  * Keys: the arrows or w a s d walk, drive and steer; e gets in or out of a car; space shoots; r runs; tab swaps hero;
  * 1 and 2 buy at the gun store; p pauses; esc closes. The serial lines ("vice: ...") are what the checks read, and
  * tools/fuzz-host/vice_host.c builds this file on the host to drive the shops and a long random play under ASan.
@@ -42,6 +47,9 @@
 #define DRAW_EVERY 2        /* ticks between frames: 50 a second */
 #define DAY   24000         /* ticks in a game day: four minutes */
 #define RAINC  0x009FB4C8
+#define CYCLE  1400          /* ticks in a traffic-light cycle */
+#define GO     0x0034C759
+#define AMBER  0x00FF9F0A
 #define MAXD  16            /* cash drops on the ground at once */
 #define GUN_X (8 * BLOCK + 150)   /* the gun store's door ring, world units: on the road a block east of the start */
 #define GUN_Y (5 * BLOCK + 44)   /* on the start's own line: a walk east goes through the ring */
@@ -273,6 +281,17 @@ static void swap_hero(void) {
     char m[40]; int l = cat(m, 0, "Now playing "); cat(m, l, HERO_NAME[hero]); set_msg(m);
     say(hero ? "vice: hero Alexandre\n" : "vice: hero Joshua\n");
 }
+static int junction(int xw, int yw) {   /* a lit junction: a city block's north west corner square */
+    if (xw < 0 || yw < 0 || xw % BLOCK >= ROAD || yw % BLOCK >= ROAD) return 0;
+    char k = at(xw, yw);
+    return k != 'W' && k != 'P' && k != 'R' && k != 'Y';
+}
+static int lamp(int ns) {   /* this axis's light now: 2 green, 1 amber, 0 red */
+    int ph = daytick % CYCLE / 100;   /* 0..13 */
+    if (ns) ph = (ph + 7) % 14;
+    return ph < 6 ? 2 : ph == 6 ? 1 : 0;
+}
+static int axis_ns(int a) { int i = (a >> 8) & 63; return (i + 8) % 32 >= 16; }   /* the heading is nearer north-south than east-west */
 static int light(void) {   /* 256 at day, 102 (40 percent) at night, ramps at dusk and dawn; rain takes 15 percent more */
     int m = daytick * 1440 / DAY, l;   /* minutes since midnight */
     if (m >= 7 * 60 && m < 19 * 60) l = 256;
@@ -357,7 +376,11 @@ static void tick(void) {
         if (c->v > KTOP[c->kind]) c->v = KTOP[c->kind];
         if (c->v < -150) c->v = -150;
         c->a = wrap(c->a + turn * 73 * c->v / 300);
+        int was_in = junction(c->x / Q, c->y / Q);
         car_move(c); px = c->x; py = c->y;
+        if (!was_in && junction(c->x / Q, c->y / Q) && iabs(c->v) > 100 && !lamp(axis_ns(c->a)) && wanted < 5 && cop_within(400)) {
+            set_wanted(wanted + 1); say("vice: ran a red\n");
+        }
     } else {
         pa = wrap(pa + turn * 78);
         int s = (fwd ? (running ? 270 : 140) : 0) - (back ? 80 : 0);
@@ -380,6 +403,7 @@ static void tick(void) {
         if (!c->ai || c->cop || i == driving) continue;
         c->v = 150;
         int ax = c->x + cs(c->a) * 45 * Q / 4096, ay = c->y + sn(c->a) * 45 * Q / 4096, blocked = sq(ax, ay);
+        if (!blocked && !junction(c->x / Q, c->y / Q) && junction(ax / Q, ay / Q) && lamp(axis_ns(c->a)) < 2) { c->v = 0; continue; }   /* 26.12.0: wait at red */
         for (int j = 0; j < ncar && !blocked; j++) if (j != i && d2(cars[j].x, cars[j].y, ax, ay) < 25L * 25L) blocked = 1;
         if (blocked) {
             int ok[4], n = 0;
@@ -457,6 +481,11 @@ static void draw_block(int bx, int by, int sx, int sy) {
     for (int i = 0; i < BLOCK; i += 32) { rect(sx + i, sy + ROAD / 2 - 1, 16, 2, LANE); rect(sx + ROAD / 2 - 1, sy + i, 2, 16, LANE); }
     if (k == 'R') return;
     rect(sx + ROAD, sy + ROAD, BLOCK - ROAD, BLOCK - ROAD, WALK);
+    if (junction(bx * BLOCK, by * BLOCK)) {   /* 26.12.0: the junction's lights on this block's corner: east-west, then north-south */
+        static const unsigned LC[3] = { RED, AMBER, GO };
+        rect(sx + ROAD + 2, sy + ROAD - 12, 10, 10, BLACK); rect(sx + ROAD + 4, sy + ROAD - 10, 6, 6, LC[lamp(0)]);
+        rect(sx + ROAD - 12, sy + ROAD + 2, 10, 10, BLACK); rect(sx + ROAD - 10, sy + ROAD + 4, 6, 6, LC[lamp(1)]);
+    }
     int lx = sx + ROAD + 10, ly = sy + ROAD + 10, lw = BLOCK - ROAD - 20;
     unsigned tone;
     const char *label = 0;
