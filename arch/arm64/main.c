@@ -768,11 +768,12 @@ static void app_park(const struct frame *f, const unsigned long *fp, long answer
     leave_user(0);
 }
 extern unsigned ufile_shared;   /* ufile.c: the app whose root is JT/ */
-static int wd_long(void) { return ap->term || ufile_shared == ap->slot + 1; }   /* 30 s, not 3: the Terminal's own programs, and (16.2.0) plankc on Samantha's app, which compiles for seconds without a call */
+static int wd_long(void) { return ap->term || ufile_shared == ap->slot + 1; }   /* 120 s (26.13.1; 30 s before), not 3: the Terminal's own programs, and (16.2.0) plankc on Samantha's app, which compiles for seconds without a call */
 int app_preempt(const struct frame *f, const unsigned long *fp, unsigned long spsr) {   /* from exc_irq at a slice's end: 0 the watchdog's case, 1 run on */
     /* 3 s of slices with no call from any thread stops an app: it is frozen. A job started from the Terminal (`userrun`: plankc
-       compiling) gets 30 s, since the slices keep the desktop going and a slow runner took plankc past 3 s. */
-    if (!app_running || ++ap->spin >= (wd_long() ? 3000u : 300u)) return 0;
+       compiling) gets 120 s, since the slices keep the desktop going and a slow runner took plankc past 3 s, then (26.13.1, CI
+       run 48917616245) its self-build's longest stretch without a call past 30 s. The Pi itself is several times faster. */
+    if (!app_running || ++ap->spin >= (wd_long() ? 12000u : 300u)) return 0;
     if (!fp || ((int)ap->slot == dbg_slot && dbg_left)) { wd_arm(); return 1; }   /* the FP_NOSAVE control build, or being stepped: no switch, the next slice */
     ap->preempts++; ap->cut = 1;
     th_save(f, fp, spsr);
@@ -983,7 +984,7 @@ static void pledge_kill(unsigned long n) {
 }
 static void wd_kill(void) {   /* 4.5: from exc_irq, the app has had its three seconds at EL0 without a syscall */
     wd_live = 0;
-    uart_puts("M4 watchdog: "); uart_puts(app_cur ? app_cur->name : "app"); uart_puts(wd_long() ? " ran 30 s without a syscall, stopped\n" : " ran 3 s without a syscall, stopped\n");
+    uart_puts("M4 watchdog: "); uart_puts(app_cur ? app_cur->name : "app"); uart_puts(wd_long() ? " ran 120 s without a syscall, stopped\n" : " ran 3 s without a syscall, stopped\n");
     user_faulted = 1;
     leave_user((unsigned long)-1);
 }
