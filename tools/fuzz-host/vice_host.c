@@ -59,8 +59,22 @@ static void jt_fill(struct jt_window_info *w, int x, int y, int cw, int ch, unsi
         for (int xx = x < 0 ? 0 : x; xx < x + cw && xx < (int)w->width; xx++) w->pixels[yy * (int)w->pitch + xx] = c;
 }
 static int jt_text_width(int face, const char *s) { (void)face; return 7 * (int)strlen(s); }
+static int band_r; static char band_s[96];   /* the key help: the right edge and text of what was drawn in the bottom band */
 static int jt_text_draw(struct jt_window_info *w, int face, int x, int y, unsigned rgb, const char *s) {
+    if (y >= (int)w->height - 26) { band_r = x + jt_text_width(face, s); snprintf(band_s, sizeof band_s, "%s", s); }
     jt_fill(w, x, y, jt_text_width(face, s), 10, rgb); return x + jt_text_width(face, s);
+}
+static const char *jt_text_hints(int face, const char *s, int room, char buf[96]) {   /* libjt/text.h's, as is */
+    int n = 0;
+    while (s[n] && n < 95) { buf[n] = s[n]; n++; }
+    buf[n] = 0;
+    while (jt_text_width(face, buf) > room) {
+        int i = n - 3;
+        while (i > 0 && !(buf[i] == ' ' && buf[i + 1] == ' ' && buf[i + 2] == ' ')) i--;
+        if (i <= 0) break;
+        buf[n = i] = 0;
+    }
+    return buf;
 }
 
 #define _start vice_start
@@ -290,6 +304,15 @@ static void hold_ups(void) {
     if (driving != c || said(m2, "vice: cleaned out")) FAIL("e in a cleaned-out door with a car at the curb: driving %d, not %d", driving, c);
     driving = -1; for (int i = 0; i < NSTORE; i++) cool[i] = 0;
 }
+static void key_help(void) {   /* 26.14.0: the key help fits the window, whole hints dropped from the end */
+    fresh(); win.width = 800; win.height = 540; win.pitch = 800; win.pixels = pix;
+    draw();
+    if (band_r > 800 - 12 || !strstr(band_s, "esc close")) FAIL("800 wide: the key help is '%s', right edge %d", band_s, band_r);
+    win.width = 560; draw();   /* an 800x600 screen at scale 1 */
+    if (band_r > 560 - 12 || !strstr(band_s, "e car/rob") || strstr(band_s, "  esc") || band_s[strlen(band_s) - 1] == ' ')
+        FAIL("560 wide: the key help is '%s', right edge %d", band_s, band_r);
+    win.width = 800;
+}
 static void pause_keys(void) {   /* paused, no key but p acts */
     fresh(); clear_line(); pa = 0;
     int e = nped; peds[nped].x = px + 60 * Q; peds[nped].y = py; nped++;
@@ -333,8 +356,8 @@ static void random_play(void) {   /* keys, held directions and draws from a fixe
 
 int main(void) {
     struct jt_window_info *w = &win; jt_window_open_hires(w);
-    cash_drops(); gun_store(); respray(); day_and_night(); traffic_lights(); hold_ups(); pause_keys(); random_play();
+    cash_drops(); gun_store(); respray(); day_and_night(); traffic_lights(); hold_ups(); pause_keys(); key_help(); random_play();
     if (fails) { printf("FAIL: %d Vancouver Vice rule(s) broke\n", fails); return 1; }
-    puts("PASS: Vancouver Vice on the host under ASan and UBSan: cash drops pay when picked up, the gun store sells ammo and the SMG only in its door ring and only to a hero who can pay, the SMG wrecks a car in two shots, the respray needs a still car, a second and $100, clears the stars and cruisers once a visit and not under a cruiser's eye; night darkens the world and not the HUD, rain streaks and loosens grip; traffic waits at red, cruisers do not, a red run by a cruiser is a star; a hold-up pays $200 over 8 s in the door, keeps a partial take, cools off and is lost when busted, a car at a cleaned-out door still takes e; paused, no key but p acts; 60000 ticks of random play kept every count in range");
+    puts("PASS: Vancouver Vice on the host under ASan and UBSan: cash drops pay when picked up, the gun store sells ammo and the SMG only in its door ring and only to a hero who can pay, the SMG wrecks a car in two shots, the respray needs a still car, a second and $100, clears the stars and cruisers once a visit and not under a cruiser's eye; night darkens the world and not the HUD, rain streaks and loosens grip; traffic waits at red, cruisers do not, a red run by a cruiser is a star; a hold-up pays $200 over 8 s in the door, keeps a partial take, cools off and is lost when busted, a car at a cleaned-out door still takes e; paused, no key but p acts; the key help fits a 560-wide window; 60000 ticks of random play kept every count in range");
     return 0;
 }

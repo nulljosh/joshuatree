@@ -9,13 +9,16 @@ literals, sort, innerHTML), ready (a head script, DOMContentLoaded, load, async,
 matchMedia, closest, <template> content, form fields, :not()), external (26.3.0: <script src> files read from beside
 the page, a deferred one after the page, a missing one skipped), clicks (26.4.0: NAME.events, clicked in Chrome and replayed
 here by selector: listeners, an onclick attribute and its return false, a checkbox and its change event, delegation
-on the document). Blackcomb's data-jt-* stamps are left out of the compare.
+on the document), custom (26.14.0: custom elements upgraded at define, made by the parser after it, by createElement,
+innerHTML in and out of the page and cloneNode, with their connected, disconnected and attribute callbacks in Chrome's order).
+Blackcomb's data-jt-* stamps are left out of the compare.
 26.8.0: controls.html's box, radio and select (picked by value) feed its change listener. 26.6.0: submit.html's form is handled in the page (its submit listener prevents the post), clicked four times as in
 Chrome; nav/go.html and nav/redirect.html are held to where they send the page (location.href, a javascript: address
 not followed, form.submit() of a GET form, location.replace on load).
 Discriminating: drop jsdom.c's hide_rest (a script sees the page past itself) and basics fails; give <template> its
 children back in the tree and theme fails; drop the fragment wrapper and tabs loses its space; edit jsdom_prelude.js
-without running tools/gen/js2c.py and it fails first. Skips without cc."""
+without running tools/gen/js2c.py and it fails first. 26.14.0: run the constructor of a parser-made custom element with its
+attributes, or drop the disconnected callback from remove(), and custom fails. Skips without cc."""
 import re, shutil, subprocess, sys, pathlib
 root = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(root / "tools/checks"))

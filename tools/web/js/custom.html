@@ -1,0 +1,54 @@
+<!doctype html><html><head><title>Custom elements</title>
+<style>body{font-family:sans-serif;margin:24px}x-count{display:block;margin:4px 0}</style></head>
+<body><h1>Counters</h1>
+<ol id="log"></ol>
+<div id="a"><x-count id="early" start="3" note="kept"></x-count></div>
+<script>
+const log = s => { const li = document.createElement("li"); li.textContent = s; document.getElementById("log").appendChild(li); };
+class XCount extends HTMLElement {
+  static get observedAttributes() { return ["start"]; }
+  constructor() { super(); this.n = 0; log("construct " + (this.id || "new")); }
+  connectedCallback() { this.n = +(this.getAttribute("start") || 0); this.textContent = "count " + this.n; log("connected " + (this.id || "new") + " in " + this.parentNode.id); }
+  disconnectedCallback() { log("disconnected " + (this.id || "new")); }
+  attributeChangedCallback(name, old, now) { log("attr " + (this.id || "new") + " " + name + " " + old + " to " + now); }
+  bump() { this.n++; this.textContent = "count " + this.n; }
+}
+log("before define: " + (document.getElementById("early") instanceof XCount));
+customElements.whenDefined("x-late").then(C => log("x-late defined: " + (C === customElements.get("x-late"))));
+customElements.define("x-count", XCount);
+log("after define: " + (document.getElementById("early") instanceof XCount) + ", " + (customElements.get("x-count") === XCount) + ", " + customElements.getName(XCount));
+document.getElementById("early").bump();
+try { customElements.define("nodash", class extends HTMLElement {}); } catch (e) { log("nodash threw " + e.name); }
+try { customElements.define("x-count", class extends HTMLElement {}); } catch (e) { log("twice threw"); }
+</script>
+<div id="b"><x-count id="parsed" start="7"></x-count></div>
+<div id="c"></div><div id="d"></div>
+<script>
+const p = document.getElementById("parsed");
+log("parsed is custom: " + (p instanceof XCount) + ", n " + p.n);
+const made = document.createElement("x-count");
+log("made, not in the page: " + (made instanceof XCount) + ", " + made.isConnected);
+made.id = "made";
+made.setAttribute("start", "10");
+made.setAttribute("other", "1");
+document.getElementById("c").appendChild(made);
+made.setAttribute("start", "11");
+made.removeAttribute("start");
+made.removeAttribute("start");
+document.getElementById("d").appendChild(made);
+document.getElementById("c").innerHTML = '<x-count id="inner" start="5"></x-count>';
+const off = document.createElement("div");
+off.innerHTML = '<x-count id="offpage" start="2"></x-count>';
+log("offpage before: " + (off.firstChild instanceof XCount));
+document.getElementById("d").appendChild(off);
+log("offpage after: " + (off.firstChild instanceof XCount));
+const twin = document.getElementById("early").cloneNode(true);
+log("clone: " + (twin instanceof XCount) + ", " + twin.isConnected);
+document.getElementById("parsed").remove();
+document.getElementById("a").textContent = "";
+setTimeout(() => {
+  customElements.define("x-late", class extends HTMLElement { connectedCallback() { this.textContent = "late"; log("x-late connected"); } });
+}, 10);
+</script>
+<x-late id="late"></x-late>
+</body></html>

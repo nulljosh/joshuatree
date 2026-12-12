@@ -8,7 +8,8 @@ and uploads them as the vice-shots artifact.
 Discriminating: user/vice.c with its draw() returning at once leaves the window blank, so the asphalt and jacket counts fail;
 with tick() emptied the hero never walks, so "vice: walked" never comes. 26.10.0: the walk east from the start goes
 through Gastown Guns' door ring, so "vice: at the gun store" must come (tools/checks/vice-host-check.sh holds the shops
-to their rules on the host)."""
+to their rules on the host). 26.14.0: the key help at the window's foot ends clear of its right edge; with the whole line
+drawn, as before, it runs to the edge at 800x600."""
 import json
 import os
 import shutil
@@ -83,6 +84,11 @@ try:
     assert shirt > 20, "Vice: the hero's red jacket is not drawn (%d px)" % shirt
     assert "vice: gun store and respray open" in uart()[n:], "Vice: the shops did not open\n" + uart()[-400:]
     assert lane > 50, "Vice: no lane paint (%d px)" % lane
+    # 26.14.0: the key help in the band at the window's foot ends clear of its right edge. At 800x600 the window's content is
+    # 560 wide (columns 8 to 567 of WIN) and the whole line ran past it, its last glyph cut at the edge.
+    BAND = (0x12, 0x14, 0x18)
+    ink = [x for x in range(8, 568) for y in range(369, 386) if max(abs(c - b) for c, b in zip(win(a).getpixel((x, y)), BAND)) > 24]
+    assert ink and max(ink) <= 559, "Vice: the key help runs to the window's edge (ink in columns %s to %s)" % (min(ink, default=None), max(ink, default=None))
 
     n = len(uart()); held("w", 1.5)
     wait("vice: walked", 15, n); wait("vice: at the gun store", 5, n); time.sleep(.5)

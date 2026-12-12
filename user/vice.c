@@ -584,7 +584,11 @@ static void draw_hud(void) {
     if (msg[0]) text(msg, 160, 56, BEAM, JT_FACE_BODY);
     if (paused) text("PAUSED   p plays", W / 2 - 60, H / 2 - 8, INK, JT_FACE_BOLD);
     rect(0, H - 26, W, 26, BAND);
-    text("wasd move   e car/rob   space shoot   r run   tab swap   1 2 buy   p pause   esc close", 12, H - 22, DIMINK, JT_FACE_BODY);
+    {   /* 26.14.0: cut to the window, whole hints from the end; at scale 1 (800x600) the window is 560 wide and the line ran past it */
+        char hb[96];
+        text(jt_text_hints(JT_FACE_BODY, "wasd move   e car/rob   space shoot   r run   tab swap   1 2 buy   p pause   esc close", W - 24, hb),
+             12, H - 22, DIMINK, JT_FACE_BODY);
+    }
     int s = 5, mx = W - COLS * s - 10, my = 96;   /* the map */
     if (mx < 300) return;
     for (int r = 0; r < ROWS; r++) for (int c = 0; c < COLS; c++) {
