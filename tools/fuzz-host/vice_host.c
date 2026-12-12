@@ -310,7 +310,13 @@ static void random_play(void) {   /* keys, held directions and draws from a fixe
     unsigned r = getenv("VICE_SEED") ? (unsigned)strtoul(getenv("VICE_SEED"), 0, 10) : 12345;   /* the check runs two seeds */
     for (int step = 0; step < 60000 && !fails; step++) {
         r = r * 1103515245u + 12345u;
-        if ((r >> 16) % 7 == 0) key(K[(r >> 8) % (sizeof K / sizeof K[0])]);
+        if ((r >> 16) % 7 == 0) {
+            int was_p = paused, s0 = score, a0 = ammo, c0 = ncar, w0 = nped, d0 = driving, h0 = hero, st0 = wanted;
+            key(K[(r >> 8) % (sizeof K / sizeof K[0])]);
+            if (was_p && paused && (score != s0 || ammo != a0 || ncar != c0 || nped != w0 || driving != d0 || hero != h0 || wanted != st0))
+                FAIL("step %d: a key changed the city while paused", step);
+        }
+        if (paused && (r >> 12) % 10 == 0) key('p');   /* short pauses: a paused step takes no keys, so long ones would idle half the run */
         if ((r >> 20) % 97 == 0) { px = GUN_X * Q; py = GUN_Y * Q; if (driving >= 0) { cars[driving].x = px; cars[driving].y = py; } }
         if ((r >> 20) % 89 == 0 && driving >= 0) { cars[driving].x = px = BAY_X * Q; cars[driving].y = py = BAY_Y * Q; cars[driving].v = 0; }
         if ((r >> 20) % 83 == 0 && driving < 0) { int t = (int)(r >> 4) % NSTORE; px = STX[t] * Q; py = STY[t] * Q; hero = 0; }   /* into a 24/7's door: hold-ups happen */
