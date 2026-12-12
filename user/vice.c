@@ -266,6 +266,11 @@ static void busted(void) {
     for (int i = ncar - 1; i >= 0; i--) if (cars[i].cop) remove_car(i);
     ammo = 60; set_wanted(0); score = score > 50 ? score - 50 : 0; driving = -1; px = SPAWN_X; py = SPAWN_Y;
 }
+static int near_car(void) {   /* the nearest plain car within reach of the hero on foot, or -1 */
+    int best = -1; long bd = 45L * 45L;
+    for (int i = 0; i < ncar; i++) if (!cars[i].cop) { long d = d2(cars[i].x, cars[i].y, px, py); if (d < bd) { bd = d; best = i; } }
+    return best;
+}
 static void toggle_car(void) {
     if (driving >= 0) {
         struct car *c = &cars[driving];
@@ -275,8 +280,7 @@ static void toggle_car(void) {
         say("vice: out of the car\n");
         return;
     }
-    int best = -1; long bd = 45L * 45L;
-    for (int i = 0; i < ncar; i++) if (!cars[i].cop) { long d = d2(cars[i].x, cars[i].y, px, py); if (d < bd) { bd = d; best = i; } }
+    int best = near_car();
     if (best < 0) return;
     driving = best; cars[best].ai = 0;
     if (wanted < 1) set_wanted(1);
@@ -360,7 +364,10 @@ static void rob_end(void) {   /* 26.13.0: the till's take, two stars */
 static int hold_up(void) {   /* e in a store's door: 1 when it was taken as a hold-up (or a cleaned-out till) */
     int i = store_at();
     if (i < 0 || rob >= 0) return 0;
-    if (vt < cool[i]) { set_msg("Cleaned out. Come back later."); say("vice: cleaned out\n"); return 1; }
+    if (vt < cool[i]) {   /* 26.13.2: a car at the curb still takes the e */
+        if (near_car() >= 0) return 0;
+        set_msg("Cleaned out. Come back later."); say("vice: cleaned out\n"); return 1;
+    }
     rob = i; rob_t = 0; rob_cash = 0; cool[i] = vt + ROB_T + 1800;
     if (wanted < 1) set_wanted(1);
     set_msg("Hold-up! Stay in the door."); say("vice: hold-up\n");
@@ -666,6 +673,7 @@ static void draw(void) {
 }
 
 static void key(int k) {   /* a key press (not Esc or the crash key) */
+    if (paused && k != 'p') return;   /* 26.13.2: paused, the city takes no shots, cars or buys */
     if (shop_key(k)) return;
     if (k == JT_KEY_UP || k == 'w') hold[0] = HOLD;
     else if (k == JT_KEY_DOWN || k == 's') hold[1] = HOLD;

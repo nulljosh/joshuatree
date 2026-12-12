@@ -285,6 +285,23 @@ static void hold_ups(void) {
     hold_up();
     if (rob >= 0) FAIL("a hold-up from a car");
     driving = -1;
+    fresh(); for (int i = 0; i < NSTORE; i++) cool[i] = vt + 1000;   /* cleaned out, a car at the curb: e takes the car */
+    c = ai_car(STX[2] + 20, STY[2], 0); px = STX[2] * Q; py = STY[2] * Q; unsigned m2 = mark(); key('e');
+    if (driving != c || said(m2, "vice: cleaned out")) FAIL("e in a cleaned-out door with a car at the curb: driving %d, not %d", driving, c);
+    driving = -1; for (int i = 0; i < NSTORE; i++) cool[i] = 0;
+}
+static void pause_keys(void) {   /* paused, no key but p acts */
+    fresh(); clear_line(); pa = 0;
+    int e = nped; peds[nped].x = px + 60 * Q; peds[nped].y = py; nped++;
+    int c = ai_car(px / Q + 20, py / Q, 0);
+    paused = 1; unsigned m = mark(); int was_ammo = ammo;
+    key(' '); key('e'); key('\t');
+    if (ammo != was_ammo || nped != e + 1 || driving >= 0 || hero != 0 || said(m, "vice: shot") || said(m, "vice: in a car"))
+        FAIL("keys acted while paused: ammo %d (was %d), walkers %d, driving %d, hero %d", ammo, was_ammo, nped, driving, hero);
+    key('p');
+    if (paused || !said(m, "vice: playing")) FAIL("p did not play again");
+    key('e'); if (driving != c) FAIL("e after playing again did not take the car");
+    driving = -1;
 }
 static void random_play(void) {   /* keys, held directions and draws from a fixed seed: no fault, every count in range */
     fresh(); score = 1000; win.width = 800; win.height = 540; win.pitch = 800; win.pixels = pix;
@@ -310,8 +327,8 @@ static void random_play(void) {   /* keys, held directions and draws from a fixe
 
 int main(void) {
     struct jt_window_info *w = &win; jt_window_open_hires(w);
-    cash_drops(); gun_store(); respray(); day_and_night(); traffic_lights(); hold_ups(); random_play();
+    cash_drops(); gun_store(); respray(); day_and_night(); traffic_lights(); hold_ups(); pause_keys(); random_play();
     if (fails) { printf("FAIL: %d Vancouver Vice rule(s) broke\n", fails); return 1; }
-    puts("PASS: Vancouver Vice on the host under ASan and UBSan: cash drops pay when picked up, the gun store sells ammo and the SMG only in its door ring and only to a hero who can pay, the SMG wrecks a car in two shots, the respray needs a still car, a second and $100, clears the stars and cruisers once a visit and not under a cruiser's eye; night darkens the world and not the HUD, rain streaks and loosens grip; traffic waits at red, cruisers do not, a red run by a cruiser is a star; a hold-up pays $200 over 8 s in the door, keeps a partial take, cools off and is lost when busted; 60000 ticks of random play kept every count in range");
+    puts("PASS: Vancouver Vice on the host under ASan and UBSan: cash drops pay when picked up, the gun store sells ammo and the SMG only in its door ring and only to a hero who can pay, the SMG wrecks a car in two shots, the respray needs a still car, a second and $100, clears the stars and cruisers once a visit and not under a cruiser's eye; night darkens the world and not the HUD, rain streaks and loosens grip; traffic waits at red, cruisers do not, a red run by a cruiser is a star; a hold-up pays $200 over 8 s in the door, keeps a partial take, cools off and is lost when busted, a car at a cleaned-out door still takes e; paused, no key but p acts; 60000 ticks of random play kept every count in range");
     return 0;
 }
