@@ -37,6 +37,7 @@ try:
     for _ in range(100):
         if "samfocus" in log(): break
         time.sleep(0.2)
+    else: raise SystemExit("FAIL: her view never opened (no samfocus in 20 s)\n" + log()[-400:])
     def tap(x, y):
         cmd({"execute": "input-send-event", "arguments": {"events": [
             {"type": "abs", "data": {"axis": "x", "value": int(x * 32768 / LW)}},
@@ -46,9 +47,12 @@ try:
         time.sleep(0.15)
         cmd({"execute": "input-send-event", "arguments": {"events": [{"type": "btn", "data": {"down": False, "button": "left"}}]}})
         time.sleep(0.5)
-    tap(215, 300)
+    tap(215, 300); time.sleep(1.5)   # 26.13.1: a slow runner gets time to (wrongly) exit before we look
     if "phonehomerepaint" in log(): fail = 1; print("FAIL: a tap on her face exited (phonehomerepaint)")
     tap(20, 20)
+    for _ in range(50):   # 26.13.1: up to 10 s for the home screen; 0.5 s flat failed on a busy runner (CI run 48901405472, shard 4)
+        if "phonehomerepaint" in log(): break
+        time.sleep(0.2)
     if "phonehomerepaint" not in log(): fail = 1; print("FAIL: tapping the back chevron did nothing (no phonehomerepaint)")
     try: cmd({"execute": "quit"})
     except (ConnectionResetError, BrokenPipeError, OSError): pass
