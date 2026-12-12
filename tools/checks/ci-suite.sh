@@ -262,7 +262,7 @@ once |2|iCalendar and CalDAV parser fuzz (ASan/UBSan, truncation+mutation; 6.48.
 once |0|Blackcomb page and Set-Cookie parser fuzz (ASan/UBSan, truncation+mutation; 6.48.2)|./tools/checks/browser-fuzz-check.sh
 once |0|Blackcomb drawn-page state fuzz (ASan/UBSan; 26.9.0): pages of forms clicked, toggled and typed into, each radio, box, select and field drawn as clicked|./tools/checks/web-fuzz-check.sh
 once |0|jsdom hostile-page fuzz (ASan/UBSan; 26.9.0): deep trees cloned and read, attribute floods, cycles, huge innerHTML, timer storms and broken click events|python3 ./tools/checks/jsdom-fuzz-check.py
-once |0|Vancouver Vice on the host (ASan/UBSan; 26.10.0): cash drops, the gun store, the SMG, the respray and its watching cruiser, night and rain (26.11.0), traffic lights (26.12.0), then 60000 random ticks|./tools/checks/vice-host-check.sh
+once |0|Vancouver Vice on the host (ASan/UBSan; 26.10.0): cash drops, the gun store, the SMG, the respray and its watching cruiser, night and rain (26.11.0), traffic lights (26.12.0), hold-ups (26.13.0), then 60000 random ticks|./tools/checks/vice-host-check.sh
 once|8|Real sites on the Pi (27's gate, 26.9.0): Wikipedia, MDN, jaybulb.com and the journal, recorded in Chrome and replayed with no network, load, click through and submit a form, asking for every address Chrome asked for|python3 ./tools/checks/arm64-sites-check.py
 once |3|IMAP reply and MIME parser fuzz (ASan/UBSan, truncation+mutation; 6.48.3)|./tools/checks/mail-fuzz-check.sh
 once |3|Wi-Fi scan result and frame parser fuzz (ASan/UBSan; 6.48.4)|./tools/checks/wifi-fuzz-check.sh

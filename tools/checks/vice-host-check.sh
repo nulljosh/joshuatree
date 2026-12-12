@@ -8,3 +8,5 @@ cd "$(dirname "$0")/../.."
 dir=$(mktemp -d); trap 'rm -rf "$dir"' EXIT
 clang -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -w -Iuser -o "$dir/vice-host" tools/fuzz-host/vice_host.c
 ASAN_OPTIONS=detect_leaks=0 "$dir/vice-host"
+# 26.13.0: a second random play from another seed (VICE_SEED); seeds 1 to 20 passed when it was added.
+VICE_SEED=7 ASAN_OPTIONS=detect_leaks=0 "$dir/vice-host"

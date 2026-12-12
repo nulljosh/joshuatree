@@ -27,6 +27,11 @@
  * waits at red and amber before it enters; cruisers do not. Driving into a junction on red at speed with a cruiser
  * within 400 units is a star ("vice: ran a red").
  *
+ * Corner stores (26.13.0): three 24/7s, each a green door ring on the sidewalk. e in the ring on foot is a hold-up:
+ * the alarm is a star, the till pays $5 every 0.2 s for 8 s ($200) while you stay in the door, and walking off early
+ * keeps what you had; two stars after. A store robbed is cleaned out for the next 18 s. Busted mid hold-up, you keep
+ * nothing.
+ *
  * Keys: the arrows or w a s d walk, drive and steer; e gets in or out of a car; space shoots; r runs; tab swaps hero;
  * 1 and 2 buy at the gun store; p pauses; esc closes. The serial lines ("vice: ...") are what the checks read, and
  * tools/fuzz-host/vice_host.c builds this file on the host to drive the shops and a long random play under ASan.
@@ -47,6 +52,8 @@
 #define DRAW_EVERY 2        /* ticks between frames: 50 a second */
 #define DAY   24000         /* ticks in a game day: four minutes */
 #define RAINC  0x009FB4C8
+#define NSTORE 3
+#define ROB_T  800           /* ticks a till takes to empty */
 #define CYCLE  1400          /* ticks in a traffic-light cycle */
 #define GO     0x0034C759
 #define AMBER  0x00FF9F0A
@@ -138,6 +145,8 @@ static int msg_t JT_DATA = 0;
 static unsigned seed JT_DATA = 0x5EED1234u;
 static struct drop drops[MAXD] JT_DATA = {{0, 0, 0}};
 static int daytick JT_DATA = DAY * 9 / 24, raining JT_DATA = 0, dim JT_DATA = 256;   /* dim: 256 is full light, for the world only */
+static const int STX[NSTORE] = { 6 * BLOCK + 150, 10 * BLOCK + 44, 4 * BLOCK + 150 }, STY[NSTORE] = { 5 * BLOCK + 44, 6 * BLOCK + 150, 10 * BLOCK + 44 };
+static int rob JT_DATA = -1, rob_t JT_DATA = 0, rob_cash JT_DATA = 0, vt JT_DATA = 0, cool[NSTORE] JT_DATA = {0, 0, 0};
 static int ndrop JT_DATA = 0, smg JT_DATA = 0, at_counter JT_DATA = 0, bay_t JT_DATA = 0, bay_done JT_DATA = 0;
 
 static const char *const HERO_NAME[2] = {"Joshua", "Alexandre"};
@@ -253,6 +262,7 @@ static int angle_to(int dx, int dy) {   /* the heading (Q8) nearest the directio
 }
 static void busted(void) {
     set_msg("BUSTED"); say("vice: busted\n");
+    if (rob >= 0) { rob = -1; rob_cash = 0; }   /* 26.13.0: busted mid hold-up keeps nothing */
     for (int i = ncar - 1; i >= 0; i--) if (cars[i].cop) remove_car(i);
     ammo = 60; set_wanted(0); score = score > 50 ? score - 50 : 0; driving = -1; px = SPAWN_X; py = SPAWN_Y;
 }
@@ -336,6 +346,32 @@ static void shops_tick(void) {   /* 26.10.0: pick up cash, open the counter, run
     score -= SPRAY; c->color = PAINT[(k + 1) % 6]; c->hp = 3;
     for (int i = ncar - 1; i >= 0; i--) if (cars[i].cop) remove_car(i);   /* driving's index follows in remove_car */
     set_wanted(0); set_msg("Resprayed. -$100"); say("vice: resprayed\n");
+}
+static int store_at(void) {   /* the corner store whose door ring the hero stands in on foot, or -1 */
+    if (hero || driving >= 0) return -1;
+    for (int i = 0; i < NSTORE; i++) if (d2(px, py, STX[i] * Q, STY[i] * Q) < 24L * 24L) return i;
+    return -1;
+}
+static void rob_end(void) {   /* 26.13.0: the till's take, two stars */
+    score += rob_cash; say_n("vice: hold-up over $", rob_cash);
+    char line[48]; int l = cat(line, 0, "Got $"); l += utoa10((unsigned)rob_cash, line + l); set_msg(line);
+    rob = -1; if (wanted < 2) set_wanted(2);
+}
+static int hold_up(void) {   /* e in a store's door: 1 when it was taken as a hold-up (or a cleaned-out till) */
+    int i = store_at();
+    if (i < 0 || rob >= 0) return 0;
+    if (vt < cool[i]) { set_msg("Cleaned out. Come back later."); say("vice: cleaned out\n"); return 1; }
+    rob = i; rob_t = 0; rob_cash = 0; cool[i] = vt + ROB_T + 1800;
+    if (wanted < 1) set_wanted(1);
+    set_msg("Hold-up! Stay in the door."); say("vice: hold-up\n");
+    return 1;
+}
+static void rob_tick(void) {
+    vt++;
+    if (rob < 0) return;
+    if (store_at() != rob) { rob_end(); return; }   /* walked off early: keep what you have */
+    if (++rob_t % 20 == 0) rob_cash += 5;
+    if (rob_t >= ROB_T) rob_end();
 }
 static int shop_key(int k) {   /* 1 or 2 at the counter; 1 when it was a purchase key there */
     if (!at_counter || driving >= 0 || (k != '1' && k != '2')) return 0;
@@ -441,7 +477,7 @@ static void tick(void) {
         set_wanted(wanted - 1);
         for (int i = ncar - 1; i >= 0; i--) if (cars[i].cop) { remove_car(i); break; }
     }
-    shops_tick(); sky_tick();
+    shops_tick(); sky_tick(); rob_tick();
     if (driving >= 0 && d2(px, py, tx * Q, ty * Q) < 120L * 120L) {
         score += 250; set_msg("Delivered! +$250"); say("vice: delivered\n"); new_target();
     }
@@ -541,7 +577,7 @@ static void draw_hud(void) {
     if (msg[0]) text(msg, 160, 56, BEAM, JT_FACE_BODY);
     if (paused) text("PAUSED   p plays", W / 2 - 60, H / 2 - 8, INK, JT_FACE_BOLD);
     rect(0, H - 26, W, 26, BAND);
-    text("wasd move   e car   space shoot   r run   tab swap   1 2 buy   p pause   esc close", 12, H - 22, DIMINK, JT_FACE_BODY);
+    text("wasd move   e car/rob   space shoot   r run   tab swap   1 2 buy   p pause   esc close", 12, H - 22, DIMINK, JT_FACE_BODY);
     int s = 5, mx = W - COLS * s - 10, my = 96;   /* the map */
     if (mx < 300) return;
     for (int r = 0; r < ROWS; r++) for (int c = 0; c < COLS; c++) {
@@ -549,6 +585,7 @@ static void draw_hud(void) {
         rect(mx + c * s, my + r * s, s, s, k == 'W' ? WATER : k == 'P' ? PARK : k == 'Y' ? SAND : 0x00777B82);
     }
     for (int i = 0; i < ncar; i++) if (cars[i].cop) rect(mx + cars[i].x / Q * s / BLOCK - 1, my + cars[i].y / Q * s / BLOCK - 1, 3, 3, RED);
+    for (int i = 0; i < NSTORE; i++) rect(mx + STX[i] * s / BLOCK - 1, my + STY[i] * s / BLOCK - 1, 3, 3, GO);
     rect(mx + GUN_X * s / BLOCK - 1, my + GUN_Y * s / BLOCK - 1, 3, 3, WHITE); rect(mx + BAY_X * s / BLOCK - 1, my + BAY_Y * s / BLOCK - 1, 3, 3, BAYC);
     rect(mx + tx * s / BLOCK - 2, my + ty * s / BLOCK - 2, 5, 5, BEAM);
     rect(mx + px / Q * s / BLOCK - 2, my + py / Q * s / BLOCK - 2, 4, 4, WHITE);
@@ -578,6 +615,14 @@ static void draw(void) {
         if (bx > -60 && by > -60 && bx < W + 60 && by < H + 60) {
             rect(bx - 36, by - 36, 72, 72, BAYC); rect(bx - 40, by - 40, 8, 80, 0x00303236); rect(bx + 32, by - 40, 8, 80, 0x00303236);
             text("RESPRAY", bx - 30, by - 8, WHITE, JT_FACE_BOLD);
+        }
+        for (int i = 0; i < NSTORE; i++) {   /* 26.13.0: the 24/7s, a green front and door ring */
+            int x = STX[i] - camx, y = STY[i] - camy, vert = STY[i] % BLOCK > ROAD;   /* on a west road, the front faces it from the east */
+            if (x < -80 || y < -80 || x > W + 80 || y > H + 80) continue;
+            if (vert) { rect(x + 40, y - 40, 56, 80, 0x002A2C30); rect(x + 44, y - 36, 48, 16, GO); text("24/7", x + 48, y - 36, BLACK, JT_FACE_BOLD); }
+            else { rect(x - 40, y + 40, 80, 56, 0x002A2C30); rect(x - 36, y + 44, 72, 16, GO); text("24/7", x - 16, y + 44, BLACK, JT_FACE_BOLD); }
+            unsigned ring = i == rob ? AMBER : GO;
+            rect(x - 22, y - 22, 44, 3, ring); rect(x - 22, y + 19, 44, 3, ring); rect(x - 22, y - 22, 3, 44, ring); rect(x + 19, y - 22, 3, 44, ring);
         }
         for (int i = 0; i < ndrop; i++) {
             int sx = drops[i].x / Q - camx, sy = drops[i].y / Q - camy;
@@ -626,7 +671,7 @@ static void key(int k) {   /* a key press (not Esc or the crash key) */
     else if (k == JT_KEY_DOWN || k == 's') hold[1] = HOLD;
     else if (k == JT_KEY_LEFT || k == 'a') hold[2] = HOLD;
     else if (k == JT_KEY_RIGHT || k == 'd') hold[3] = HOLD;
-    else if (k == 'e') toggle_car();
+    else if (k == 'e') { if (!hold_up()) toggle_car(); }
     else if (k == ' ') shoot();
     else if (k == 'r') running = !running;
     else if (k == '\t') swap_hero();
