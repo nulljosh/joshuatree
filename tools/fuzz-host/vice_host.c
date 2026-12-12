@@ -290,19 +290,21 @@ static void random_play(void) {   /* keys, held directions and draws from a fixe
     fresh(); score = 1000; win.width = 800; win.height = 540; win.pitch = 800; win.pixels = pix;
     static const int K[] = { 'w', 'w', 'w', 'a', 'd', 's', 'e', ' ', ' ', 'r', '\t', '1', '2', 'p', 'p',
                              JT_KEY_UP, JT_KEY_LEFT, JT_KEY_RIGHT, JT_KEY_DOWN };
-    unsigned r = 12345;
+    unsigned r = getenv("VICE_SEED") ? (unsigned)strtoul(getenv("VICE_SEED"), 0, 10) : 12345;   /* the check runs two seeds */
     for (int step = 0; step < 60000 && !fails; step++) {
         r = r * 1103515245u + 12345u;
         if ((r >> 16) % 7 == 0) key(K[(r >> 8) % (sizeof K / sizeof K[0])]);
         if ((r >> 20) % 97 == 0) { px = GUN_X * Q; py = GUN_Y * Q; if (driving >= 0) { cars[driving].x = px; cars[driving].y = py; } }
         if ((r >> 20) % 89 == 0 && driving >= 0) { cars[driving].x = px = BAY_X * Q; cars[driving].y = py = BAY_Y * Q; cars[driving].v = 0; }
+        if ((r >> 20) % 83 == 0 && driving < 0) { int t = (int)(r >> 4) % NSTORE; px = STX[t] * Q; py = STY[t] * Q; hero = 0; }   /* into a 24/7's door: hold-ups happen */
         if (!paused) tick();
         for (int d = 0; d < 4; d++) if (hold[d] > 0) hold[d]--;
         if (step % 50 == 0) draw();
         if (score < 0 || ammo < 0 || ammo > 999 || wanted < 0 || wanted > 5 || ncar < 0 || ncar > MAXC || nped < 0 || nped > MAXP ||
-            ndrop < 0 || ndrop > MAXD || driving >= ncar || hdrv[0] >= ncar || hdrv[1] >= ncar)
-            FAIL("step %d: a count out of range (score %d ammo %d wanted %d cars %d walkers %d drops %d driving %d)",
-                 step, score, ammo, wanted, ncar, nped, ndrop, driving);
+            ndrop < 0 || ndrop > MAXD || driving >= ncar || hdrv[0] >= ncar || hdrv[1] >= ncar ||
+            rob_cash < 0 || rob_cash > 200 || bay_t < 0 || bay_t > 100 || (driving < 0 && sq(px, py)) || rob >= NSTORE)
+            FAIL("step %d: a count out of range (score %d ammo %d wanted %d cars %d walkers %d drops %d driving %d, till $%d, bay %d, hero in a wall %d)",
+                 step, score, ammo, wanted, ncar, nped, ndrop, driving, rob_cash, bay_t, driving < 0 && sq(px, py));
     }
 }
 
