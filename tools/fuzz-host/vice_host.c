@@ -8,7 +8,9 @@
    respray needs a car sat still in the bay for a second and $100, then clears the stars and the cruisers and repaints
    the car, once a visit, and not at all when a cruiser was close when the car went in. Day and night (26.11.0): the
    world drawn at midnight is far darker than at noon while the HUD band is not, night falls at 21:00 and morning comes
-   at 6:00 in the serial log, rain streaks the picture and halves a car's drag. Then a long random play (keys,
+   at 6:00 in the serial log, rain streaks the picture and halves a car's drag. Traffic lights (26.12.0): a car of the
+   traffic waits short of a junction on red and goes on green, a cruiser does not wait, both axes are never green at
+   once, and driving through a red at speed by a cruiser is a star. Then a long random play (keys,
    held directions and draws from a fixed seed) that must never fault and must keep every count in range. */
 #include <stdio.h>
 #include <stdlib.h>
@@ -216,6 +218,40 @@ static void day_and_night(void) {
     }
     raining = 0;
 }
+static int ai_car(int x, int y, int a) {   /* a traffic car alone on the road at x, y (world units), heading a */
+    for (int i = ncar - 1; i >= 0; i--) if (d2(cars[i].x, cars[i].y, x * Q, y * Q) < 400L * 400L) remove_car(i);
+    int i = ncar++; struct car *c = &cars[i]; memset(c, 0, sizeof *c);
+    c->x = x * Q; c->y = y * Q; c->a = a; c->ai = 1; c->hp = 3; c->color = PAINT[0]; return i;
+}
+static void traffic_lights(void) {
+    fresh(); driving = -1; px = 0; py = 0;   /* the hero far off, so no car is theirs */
+    for (int t = 0; t < CYCLE; t += 50) { daytick = t; if (lamp(0) == 2 && lamp(1) == 2) { FAIL("both ways green at tick %d", t); break; } }
+    /* east along W Georgia's road towards the junction at block (10, 5): x 2600 is its west edge */
+    int jx = 10 * BLOCK, y = 5 * BLOCK + 20;
+    if (!junction(jx + 10, y)) { FAIL("no lit junction at (%d, %d)", jx + 10, y); return; }
+    daytick = 7 * 100; if (lamp(0) != 0) { FAIL("east-west is not red at 7 s"); return; }   /* north-south green */
+    int i = ai_car(jx - 70, y, 0), stop_x = 0;
+    for (int n = 0; n < 300; n++) { daytick = 7 * 100; tick(); }
+    if (i >= ncar || cars[i].cop || !cars[i].ai) { FAIL("the test car is gone"); return; }   /* nothing is removed with no stars */
+    stop_x = cars[i].x / Q;
+    if (stop_x >= jx) { FAIL("a car ran the red into the junction (x %d, the junction starts at %d)", stop_x, jx); return; }
+    for (int n = 0; n < 300; n++) { daytick = 0; tick(); }   /* east-west green */
+    if (cars[i].x / Q <= stop_x) FAIL("on green the car stayed at x %d", stop_x);
+    /* a cruiser does not wait */
+    i = ai_car(jx - 70, y, 0); cars[i].ai = 0; cars[i].cop = 1; cars[i].v = 200;
+    int cx0 = cars[i].x;
+    px = jx * Q + 300 * Q; py = y * Q;   /* the hero east of the junction: the cruiser drives at them */
+    for (int n = 0; n < 60; n++) { daytick = 7 * 100; tick(); if (i >= ncar || !cars[i].cop) break; }
+    if (i < ncar && cars[i].cop && cars[i].x <= cx0 + 40 * Q) FAIL("a cruiser waited at the red");
+    /* the hero through a red at speed with a cruiser watching: a star */
+    fresh(); set_wanted(0);
+    int c = ai_car(jx - 60, y, 0); cars[c].ai = 0; cars[c].v = 300; driving = c; px = cars[c].x; py = cars[c].y;
+    int k = ai_car(jx + 300, y + 400, 0); (void)k;
+    k = ncar++; memset(&cars[k], 0, sizeof cars[k]); cars[k].cop = 1; cars[k].x = (jx - 200) * Q; cars[k].y = (y + 10) * Q; cars[k].hp = 3;
+    unsigned m = mark();
+    for (int n = 0; n < 40; n++) { daytick = 7 * 100; hold[0] = 2; tick(); }
+    if (!said(m, "vice: ran a red") || wanted < 1) FAIL("through a red at speed by a cruiser: wanted %d", wanted);
+}
 static void random_play(void) {   /* keys, held directions and draws from a fixed seed: no fault, every count in range */
     fresh(); score = 1000; win.width = 800; win.height = 540; win.pitch = 800; win.pixels = pix;
     static const int K[] = { 'w', 'w', 'w', 'a', 'd', 's', 'e', ' ', ' ', 'r', '\t', '1', '2', 'p', 'p',
@@ -238,8 +274,8 @@ static void random_play(void) {   /* keys, held directions and draws from a fixe
 
 int main(void) {
     struct jt_window_info *w = &win; jt_window_open_hires(w);
-    cash_drops(); gun_store(); respray(); day_and_night(); random_play();
+    cash_drops(); gun_store(); respray(); day_and_night(); traffic_lights(); random_play();
     if (fails) { printf("FAIL: %d Vancouver Vice rule(s) broke\n", fails); return 1; }
-    puts("PASS: Vancouver Vice on the host under ASan and UBSan: cash drops pay when picked up, the gun store sells ammo and the SMG only in its door ring and only to a hero who can pay, the SMG wrecks a car in two shots, the respray needs a still car, a second and $100, clears the stars and cruisers once a visit and not under a cruiser's eye; night darkens the world and not the HUD, rain streaks and loosens grip; 60000 ticks of random play kept every count in range");
+    puts("PASS: Vancouver Vice on the host under ASan and UBSan: cash drops pay when picked up, the gun store sells ammo and the SMG only in its door ring and only to a hero who can pay, the SMG wrecks a car in two shots, the respray needs a still car, a second and $100, clears the stars and cruisers once a visit and not under a cruiser's eye; night darkens the world and not the HUD, rain streaks and loosens grip; traffic waits at red, cruisers do not, a red run by a cruiser is a star; 60000 ticks of random play kept every count in range");
     return 0;
 }
