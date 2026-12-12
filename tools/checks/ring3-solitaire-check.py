@@ -217,10 +217,12 @@ try:
         fails.append("the program did not report its window through write()")
     if not wait_serial(g.tops(), 5):
         fails.append(f"the deal differs: expected '{g.tops()}'")
-    time.sleep(0.5)
-    img = frame()
+    for _ in range(20):   # 26.13.1: up to 5 s for the first frame; a flat 0.5 s saw 0 table samples on a busy runner (run 48915378517)
+        time.sleep(0.25)
+        img = frame()
+        table = sum(1 for x in range(0, W, 8) for y in range(0, H, 8) if img.getpixel((x, y)) == TABLE)
+        if table >= 2000: break
     if os.environ.get("JT_SHOT"): img.save(os.environ["JT_SHOT"])
-    table = sum(1 for x in range(0, W, 8) for y in range(0, H, 8) if img.getpixel((x, y)) == TABLE)
     if table < 2000:
         fails.append(f"the window does not show the card table ({table} table samples)")
 
