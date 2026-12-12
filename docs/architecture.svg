@@ -63,5 +63,5 @@
 <rect x="24" y="1096" width="372" height="54" rx="8" fill="#f5f0eb" stroke="#d9d3cb"/>
 <text x="40" y="1119" fill="#261a13" font-size="15" font-weight="600" text-anchor="start">She answers</text>
 <text x="40" y="1138" fill="#66574a" font-size="13" font-weight="400" text-anchor="start">out loud, with her face</text>
-<text x="24" y="1170" fill="#f4f1ec" font-size="13" font-weight="400" text-anchor="start">Joshua Tree 26.13.0. Drawn by tools/gen/map.py.</text>
+<text x="24" y="1170" fill="#f4f1ec" font-size="13" font-weight="400" text-anchor="start">Joshua Tree 26.13.1. Drawn by tools/gen/map.py.</text>
 </svg>

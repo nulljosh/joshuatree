@@ -41,7 +41,15 @@ send() {
     i=0; while [ $i -lt 60 ] && ! grep -qa 'guidesktop' "$LOG" 2>/dev/null; do sleep 1; i=$((i + 1)); done
     sleep 1
     echo 'sendkey ctrl-alt-backspace'; sleep 1    # leave the GUI for the text shell (plain esc on a bare desktop is now a no-op, kernel.c gui_run)
-    send "jpegtest"
+    # 26.13.1: the text shell takes its own time after ctrl-alt-backspace and logs nothing when it is up; on a busy
+    # runner the fixed second above lost the typed command (CI run 48911275940, shard 4, "no result line on serial").
+    # Type it again, up to three times, while nothing of jpegtest's (its jpeghash lines or verdict) has reached serial.
+    # The parser takes each image's first line, so a second run counts once.
+    for try in 1 2 3; do
+        send "jpegtest"
+        i=0; while [ $i -lt 20 ] && ! grep -qaE 'jpeghash |jpegtest (PASS|FAIL)' "$LOG" 2>/dev/null; do sleep 1; i=$((i + 1)); done
+        grep -qaE 'jpeghash |jpegtest (PASS|FAIL)' "$LOG" 2>/dev/null && break
+    done
     i=0; while [ $i -lt 60 ] && ! grep -qaE 'jpegtest (PASS|FAIL)' "$LOG" 2>/dev/null; do sleep 1; i=$((i + 1)); done
     echo quit
 ) | qemu-system-i386 -nic none -kernel kernel.elf -display none -monitor stdio -serial "file:$LOG" >/dev/null 2>&1
