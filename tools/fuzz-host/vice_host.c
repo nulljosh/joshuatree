@@ -10,7 +10,9 @@
    world drawn at midnight is far darker than at noon while the HUD band is not, night falls at 21:00 and morning comes
    at 6:00 in the serial log, rain streaks the picture and halves a car's drag. Traffic lights (26.12.0): a car of the
    traffic waits short of a junction on red and goes on green, a cruiser does not wait, both axes are never green at
-   once, and driving through a red at speed by a cruiser is a star. Then a long random play (keys,
+   once, and driving through a red at speed by a cruiser is a star. Hold-ups (26.13.0): e in a 24/7's door on foot
+   starts one with a star, the till pays $200 over 8 s and two stars, walking off keeps what came so far, a robbed store
+   is cleaned out for a while, and busted mid hold-up keeps nothing. Then a long random play (keys,
    held directions and draws from a fixed seed) that must never fault and must keep every count in range. */
 #include <stdio.h>
 #include <stdlib.h>
@@ -252,6 +254,38 @@ static void traffic_lights(void) {
     for (int n = 0; n < 40; n++) { daytick = 7 * 100; hold[0] = 2; tick(); }
     if (!said(m, "vice: ran a red") || wanted < 1) FAIL("through a red at speed by a cruiser: wanted %d", wanted);
 }
+static void hold_ups(void) {
+    fresh(); score = 0;
+    for (int i = ncar - 1; i >= 0; i--) if (d2(cars[i].x, cars[i].y, STX[0] * Q, STY[0] * Q) < 200L * 200L) remove_car(i);
+    px = STX[0] * Q + 100 * Q; py = STY[0] * Q; unsigned m = mark();
+    key('e');
+    if (rob >= 0 || said(m, "vice: hold-up")) FAIL("e 100 units from the store held it up");
+    px = STX[0] * Q; m = mark(); key('e');
+    if (rob != 0 || wanted < 1 || !said(m, "vice: hold-up")) { FAIL("e in the door: rob %d, wanted %d", rob, wanted); return; }
+    for (int n = 0; n < ROB_T - 1; n++) rob_tick();
+    if (rob != 0 || score != 0) FAIL("the till paid or closed before 8 s (rob %d, $%d)", rob, score);
+    m = mark(); rob_tick();
+    if (rob != -1 || score != 200 || wanted < 2 || !said(m, "vice: hold-up over $200")) FAIL("8 s in the door: rob %d, $%d, wanted %d", rob, score, wanted);
+    m = mark(); key('e');
+    if (rob >= 0 || score != 200 || !said(m, "vice: cleaned out")) FAIL("a robbed store was held up again at once");
+    for (int n = 0; n < 1800; n++) rob_tick();
+    key('e'); if (rob != 0) FAIL("the store was still cleaned out after 18 s");
+    for (int n = 0; n < 100; n++) rob_tick();   /* 2 s: $25 */
+    px += 200 * Q; m = mark(); int was = score; rob_tick();
+    if (rob != -1 || score != was + 25 || !said(m, "vice: hold-up over $25")) FAIL("walking off after 2 s paid $%d, not $25", score - was);
+    for (int n = 0; n < 100; n++) rob_tick();
+    if (score != was + 25) FAIL("the till kept paying after the hero left ($%d)", score - was);
+    fresh(); score = 0; px = STX[1] * Q; py = STY[1] * Q; for (int i = 0; i < NSTORE; i++) cool[i] = 0;
+    key('e'); for (int n = 0; n < 300; n++) rob_tick();
+    busted();
+    for (int n = 0; n < 10; n++) rob_tick();
+    if (score != 0 || rob != -1) FAIL("busted mid hold-up kept $%d", score);
+    fresh(); for (int i = 0; i < NSTORE; i++) cool[i] = 0;
+    int c = ai_car(STX[2] + 20, STY[2], 0); cars[c].ai = 0; driving = c; px = cars[c].x; py = cars[c].y;
+    hold_up();
+    if (rob >= 0) FAIL("a hold-up from a car");
+    driving = -1;
+}
 static void random_play(void) {   /* keys, held directions and draws from a fixed seed: no fault, every count in range */
     fresh(); score = 1000; win.width = 800; win.height = 540; win.pitch = 800; win.pixels = pix;
     static const int K[] = { 'w', 'w', 'w', 'a', 'd', 's', 'e', ' ', ' ', 'r', '\t', '1', '2', 'p', 'p',
@@ -274,8 +308,8 @@ static void random_play(void) {   /* keys, held directions and draws from a fixe
 
 int main(void) {
     struct jt_window_info *w = &win; jt_window_open_hires(w);
-    cash_drops(); gun_store(); respray(); day_and_night(); traffic_lights(); random_play();
+    cash_drops(); gun_store(); respray(); day_and_night(); traffic_lights(); hold_ups(); random_play();
     if (fails) { printf("FAIL: %d Vancouver Vice rule(s) broke\n", fails); return 1; }
-    puts("PASS: Vancouver Vice on the host under ASan and UBSan: cash drops pay when picked up, the gun store sells ammo and the SMG only in its door ring and only to a hero who can pay, the SMG wrecks a car in two shots, the respray needs a still car, a second and $100, clears the stars and cruisers once a visit and not under a cruiser's eye; night darkens the world and not the HUD, rain streaks and loosens grip; traffic waits at red, cruisers do not, a red run by a cruiser is a star; 60000 ticks of random play kept every count in range");
+    puts("PASS: Vancouver Vice on the host under ASan and UBSan: cash drops pay when picked up, the gun store sells ammo and the SMG only in its door ring and only to a hero who can pay, the SMG wrecks a car in two shots, the respray needs a still car, a second and $100, clears the stars and cruisers once a visit and not under a cruiser's eye; night darkens the world and not the HUD, rain streaks and loosens grip; traffic waits at red, cruisers do not, a red run by a cruiser is a star; a hold-up pays $200 over 8 s in the door, keeps a partial take, cools off and is lost when busted; 60000 ticks of random play kept every count in range");
     return 0;
 }
