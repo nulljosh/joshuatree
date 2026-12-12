@@ -100,5 +100,8 @@ else: fails.append("no httpstat lines in the serial log")
 if "kheap: CORRUPT" in s: fails.append("kheap reported corruption")
 if NIC == "e1000" and "net: e1000 card" not in s: fails.append("the kernel never said it found the e1000 card")
 for f in fails: print("FAIL: " + f)
+if fails:   # 26.13.3: CI keeps no serial log of this run; show the kernel's network story (e1000 failed 1 in 12 with every fetch -EIO from the first)
+    net = [l for l in s.splitlines() if re.search(r"net|dhcp|lease|arp|tcp|http|e1000|face", l, re.I) and not l.startswith("httpstat: n=")]
+    print("  serial, network lines (last 40 of %d):" % len(net)); print("\n".join("    " + l[:200] for l in net[-40:]))
 if not fails: print("PASS: 72 sequential ring-3 GETs succeed, heap free stays at baseline")
 sys.exit(1 if fails else 0)
