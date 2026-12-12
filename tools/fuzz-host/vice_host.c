@@ -304,7 +304,7 @@ static void hold_ups(void) {
     if (driving != c || said(m2, "vice: cleaned out")) FAIL("e in a cleaned-out door with a car at the curb: driving %d, not %d", driving, c);
     driving = -1; for (int i = 0; i < NSTORE; i++) cool[i] = 0;
 }
-static void key_help(void) {   /* 26.13.4: the key help fits the window, whole hints dropped from the end */
+static void key_help(void) {   /* 26.14.0: the key help fits the window, whole hints dropped from the end */
     fresh(); win.width = 800; win.height = 540; win.pitch = 800; win.pixels = pix;
     draw();
     if (band_r > 800 - 12 || !strstr(band_s, "esc close")) FAIL("800 wide: the key help is '%s', right edge %d", band_s, band_r);

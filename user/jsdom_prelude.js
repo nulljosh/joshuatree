@@ -4,14 +4,14 @@
 // (listeners and dispatch, with bubbling), timers (a clock that jumps to the next one), and a little of window.
 (function (G) {
   "use strict";
-  const D = __dom, wrap = new Map();
+  const D0 = __dom, D = Object.create(D0), wrap = new Map();   // 26.14.0: D is __dom with its changes watched for custom elements (below)
   const VOID = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"]);
   function node(h) {
     if (h < 0) return null;
     let o = wrap.get(h);
     if (o) return o;
     const t = D.type(h);
-    o = Object.create(h === 0 ? Document.prototype : t === 2 ? Text.prototype : t === 11 ? DocumentFragment.prototype : Element.prototype);
+    o = Object.create(h === 0 ? Document.prototype : t === 2 ? Text.prototype : t === 11 ? DocumentFragment.prototype : HTMLElement.prototype);
     Object.defineProperty(o, "_h", { value: h });
     wrap.set(h, o);
     return o;
@@ -245,6 +245,95 @@
         },
         set(f) { this["_on" + ev] = f; if (CLICKISH.has(ev)) clickish = true; }, configurable: true });
 
+  // ---- custom elements (26.14.0): customElements.define, the constructor run on elements already in the page (an
+  // upgrade) or made by createElement, and the callbacks for connected, disconnected and observed attributes. Every
+  // change to the tree goes through D, so D's insert, remove, parse, settext, clone, setattr and rmattr are wrapped here;
+  // with nothing defined they are __dom's own. The page's parser (in C) adds elements between scripts, so the page is
+  // swept before each script and once it is loaded. ----
+  const defs = new Map(), byCtor = new Map(), waiting = new Map(), custom = new Set(), done = new Set();   // custom: its callbacks run; done: never upgraded again (custom, or failed)
+  let upgrading = null;
+  function HTMLElement() {
+    const def = byCtor.get(new.target);
+    if (!def) throw new TypeError("Illegal constructor");
+    let o = upgrading; upgrading = null;
+    if (o) Object.setPrototypeOf(o, new.target.prototype);
+    else { const h = D0.element(def.name); o = Object.create(new.target.prototype); Object.defineProperty(o, "_h", { value: h }); wrap.set(h, o); custom.add(h); done.add(h); }
+    return o;
+  }
+  HTMLElement.prototype = Object.create(Element.prototype, { constructor: { value: HTMLElement, writable: true, configurable: true } });
+  const connected = h => { for (let p = h; p >= 0; p = D0.parent(p)) if (p === 0) return true; return false; };
+  const each = (h, f) => {   // h and the elements below it as they are now: a callback that changes the tree does not change the list
+    const l = D0.type(h) === 1 ? [h] : []; walk(h, c => { l.push(c); }); for (const c of l) f(c);
+  };
+  const cb = (fn, o, ...a) => { if (typeof fn === "function") try { fn.call(o, ...a); } catch (x) { report(x); } };
+  function upgrade(h, parsed) {   // the constructor on an element of a defined name, then its attributes, then connected
+    const def = defs.get(D0.tag(h));
+    if (!def || done.has(h)) return false;
+    const o = node(h);
+    // parsed: the page's parser made it after the define, and Chrome's parser runs the constructor before the element
+    // has its attributes; an upgrade (at define, innerHTML, a clone) runs it with them
+    const keep = parsed ? D0.names(h).map(n => [n, D0.attr(h, n)]) : [];
+    for (const [n] of keep) D0.rmattr(h, n);
+    upgrading = o;
+    try { const r = new def.C(); if (r !== o) throw new TypeError("a custom element constructor returned another object"); }
+    catch (x) { upgrading = null; done.add(h); for (const [n, v] of keep) D0.setattr(h, n, v); report(x); return true; }   // failed: never tried again, as in Chrome
+    for (const [n, v] of keep) D0.setattr(h, n, v);
+    custom.add(h); done.add(h);
+    for (const n of D0.names(h)) if (def.observed.has(n)) cb(def.attr, o, n, null, D0.attr(h, n));
+    if (connected(h)) cb(def.conn, o);
+    return true;
+  }
+  function sweep(h, conn, parsed) {   // below h: upgrade what can be, and when conn, the connected callback of those already custom
+    if (!defs.size) return;
+    each(h, c => { if (!upgrade(c, parsed) && conn && custom.has(c)) { const d = defs.get(D0.tag(c)); if (d) cb(d.conn, node(c)); } });
+  }
+  function gone(list) { for (const c of list) { const d = defs.get(D0.tag(c)); if (d) cb(d.disc, node(c)); } }
+  const customIn = h => { const l = []; if (defs.size && connected(h)) each(h, c => { if (custom.has(c)) l.push(c); }); return l; };
+  D.insert = (p, c, ref) => {
+    if (!defs.size) return D0.insert(p, c, ref);
+    const kids = []; if (D0.type(c) === 11) for (let k = D0.first(c); k >= 0; k = D0.next(k)) kids.push(k); else kids.push(c);
+    const was = D0.type(c) === 11 ? [] : customIn(c);
+    const r = D0.insert(p, c, ref);
+    gone(was);   // a move: disconnected, then connected where it lands
+    if (connected(p)) for (const k of kids) sweep(k, true);
+    return r;
+  };
+  D.remove = h => { const was = customIn(h), r = D0.remove(h); gone(was); return r; };
+  D.settext = (h, v) => { const was = []; if (D0.type(h) === 1) for (let k = D0.first(h); k >= 0; k = D0.next(k)) was.push(...customIn(k)); const r = D0.settext(h, v); gone(was); return r; };
+  D.parse = (s, p, ref) => { const r = D0.parse(s, p, ref); sweep(p, false); return r; };   // innerHTML and the like: upgraded at once, in the page or not, as in Chrome
+  D.clone = (h, deep) => { const r = D0.clone(h, deep); sweep(r, false); return r; };
+  D.setattr = (h, n, v) => {
+    const d = defs.size && custom.has(h) ? defs.get(D0.tag(h)) : null;
+    if (!d || !d.observed.has(n)) return D0.setattr(h, n, v);
+    const old = D0.attr(h, n), r = D0.setattr(h, n, v); cb(d.attr, node(h), n, old, String(v)); return r;
+  };
+  D.rmattr = (h, n) => {
+    const d = defs.size && custom.has(h) ? defs.get(D0.tag(h)) : null, old = d ? D0.attr(h, n) : null, r = D0.rmattr(h, n);
+    if (d && old !== null && d.observed.has(n)) cb(d.attr, node(h), n, old, null);
+    return r;
+  };
+  const customElements = {
+    define(name, C) {
+      name = String(name);
+      if (!/^[a-z][-.0-9_a-z·À-￿]*-[-.0-9_a-z·À-￿]*$/.test(name)) throw new SyntaxError("'" + name + "' is not a valid custom element name");
+      if (typeof C !== "function") throw new TypeError("the constructor is not a function");
+      if (defs.has(name) || byCtor.has(C)) throw new Error("NotSupportedError: '" + name + "' is already defined");
+      const P = C.prototype;
+      const def = { name, C, observed: new Set([...(C.observedAttributes || [])].map(String)),
+                    conn: P.connectedCallback, disc: P.disconnectedCallback, attr: P.attributeChangedCallback };
+      defs.set(name, def); byCtor.set(C, def);
+      each(0, h => { if (D0.tag(h) === name) upgrade(h); });   // the page's own, in document order
+      const w = waiting.get(name); if (w) { waiting.delete(name); for (const r of w) r(C); }
+    },
+    get(name) { const d = defs.get(String(name)); return d ? d.C : undefined; },
+    getName(C) { const d = byCtor.get(C); return d ? d.name : null; },
+    whenDefined(name) {
+      name = String(name); const d = defs.get(name);
+      return d ? Promise.resolve(d.C) : new Promise(r => { if (!waiting.has(name)) waiting.set(name, []); waiting.get(name).push(r); });
+    },
+    upgrade(root) { each(H(root), h => { upgrade(h); }); },
+  };
+
   // ---- selectors: type, #id, .class, [attr], [attr=v] (^= $= *= ~= |=), *, :first-child, :last-child, :not(), and the
   // descendant, > , + and ~ combinators, in comma lists ----
   function cssEscape(s) { return String(s).replace(/([^\w-])/g, "\\$1"); }
@@ -367,7 +456,12 @@
     get visibilityState() { return "visible"; }
     getElementById(id) { id = String(id); let hit = null; walk(0, h => { if (D.attr(h, "id") === id) hit = node(h); return !!hit; }); return hit; }
     getElementsByName(n) { return this.querySelectorAll("[name=\"" + String(n).replace(/"/g, "\\\"") + "\"]"); }
-    createElement(t) { return node(D.element(String(t).toLowerCase())); }
+    createElement(t) {   // 26.14.0: a defined name runs its constructor; one that throws or makes something else is reported, and a plain element comes back
+      t = String(t).toLowerCase(); const d = defs.get(t);
+      if (!d) return node(D.element(t));
+      try { const r = new d.C(); if (!r || r._h === undefined || !custom.has(r._h) || D0.tag(r._h) !== t || D0.parent(r._h) >= 0) throw new TypeError("NotSupportedError: the constructor of " + t + " made something else"); return r; }
+      catch (x) { report(x); const h = D.element(t); done.add(h); return node(h); }
+    }
     createElementNS(_, t) { return this.createElement(t); }
     createTextNode(s) { return node(D.textnode(String(s))); }
     createComment() { return node(D.fragment()); }
@@ -451,7 +545,7 @@
     navigator: { userAgent: "Mozilla/5.0 (Joshua Tree; arm64) Blackcomb/26 QuickJS", language: "en-CA", languages: ["en-CA", "en"], platform: "Joshua Tree", onLine: true, cookieEnabled: true },
     screen: { width: 1920, height: 1080, availWidth: 1920, availHeight: 1080, colorDepth: 24 },
     innerWidth: 784, innerHeight: 600, outerWidth: 784, outerHeight: 600, devicePixelRatio: 1, scrollX: 0, scrollY: 0, pageXOffset: 0, pageYOffset: 0,
-    Node, Element, HTMLElement: Element, Text, Document, DocumentFragment, Event, CustomEvent, EventTarget,
+    Node, Element, HTMLElement, customElements, Text, Document, DocumentFragment, Event, CustomEvent, EventTarget,
     setTimeout: (f, ms, ...a) => addTimer(f, ms, a, false), setInterval: (f, ms, ...a) => addTimer(f, ms, a, true),
     clearTimeout: id => { timers = timers.filter(t => t.id !== id); }, clearInterval: id => { timers = timers.filter(t => t.id !== id); },
     requestAnimationFrame: f => addTimer(() => f(clock), 16, [], false), cancelAnimationFrame: id => { timers = timers.filter(t => t.id !== id); },
@@ -474,9 +568,10 @@
   for (const m of ["addEventListener", "removeEventListener", "dispatchEvent"]) G[m] = EventTarget.prototype[m];
 
   // ---- the run, called from jsdom.c ----
-  G.__before = h => { current = node(h); return true; };
+  G.__before = h => { current = node(h); sweep(0, false, true); return true; };   // 26.14.0: what the parser added since, upgraded
   G.__after = () => { current = null; return true; };
   G.__loaded = () => {
+    sweep(0, false, true);
     state = "interactive";
     document.dispatchEvent(new Event("readystatechange"));
     document.dispatchEvent(new Event("DOMContentLoaded", { bubbles: true }));

@@ -89,8 +89,13 @@ def boot_and_dump(rtc_base, port):
                     break
                 time.sleep(0.05)
             else:
-                print("FAIL: no frame was presented, the screen never updated")
-                sys.exit(1)
+                # 26.14.0: an idle desktop presents nothing, so a desktop that has drawn and settled shows no new frame in 5 s
+                # (CI run 49033283690, a busy runner). As iconart-check.py does, sample the settled frame then; only a desktop
+                # that never presented at all fails.
+                if not before:
+                    print("FAIL: no frame was presented, the screen never updated")
+                    sys.exit(1)
+                print("note: no new frame in 5s, sampling the settled frame")
         cmd({"execute": "pmemsave", "arguments": {"val": FB, "size": W * H * 4, "filename": dump}})
         try: cmd({"execute": "quit"})
         except (ConnectionResetError, BrokenPipeError, OSError): pass

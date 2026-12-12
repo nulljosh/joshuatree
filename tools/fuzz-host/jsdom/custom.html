@@ -1,0 +1,24 @@
+<!doctype html><html><body><div id="host"><x-throw></x-throw><x-throw a="1"></x-throw></div>
+<x-grow></x-grow><x-echo v="1"></x-echo><x-eat></x-eat><x-eat></x-eat><x-eat></x-eat><x-back></x-back>
+<script>
+// 26.14.0: custom elements that fight back. Each must end in a report or a bounded tree, never a sanitizer stop.
+try { new HTMLElement(); } catch (e) {}
+customElements.define("x-throw", class extends HTMLElement { constructor() { super(); throw new Error("no"); } });
+customElements.define("x-other", class extends HTMLElement { constructor() { super(); return document.createElement("p"); } });
+document.body.appendChild(document.createElement("x-other"));
+customElements.define("x-nosuper", class extends HTMLElement { constructor() { if (0) super(); } });
+document.body.appendChild(document.createElement("x-nosuper"));
+customElements.define("x-grow", class extends HTMLElement { connectedCallback() { this.appendChild(document.createElement("x-grow")); } });
+customElements.define("x-echo", class extends HTMLElement {
+  static get observedAttributes() { return ["v"]; }
+  attributeChangedCallback(n, o, v) { this.setAttribute("v", String(+v + 1)); } });
+customElements.define("x-eat", class extends HTMLElement { constructor() { super(); const n = this.nextElementSibling; if (n) n.remove(); this.remove(); } });
+let backs = 0;
+customElements.define("x-back", class extends HTMLElement { disconnectedCallback() { if (++backs < 5000) document.body.appendChild(this); } });
+for (let i = 0; i < 3; i++) document.querySelector("x-back") && document.querySelector("x-back").remove();
+for (let i = 0; i < 3000; i++) { customElements.whenDefined("x-w" + i); customElements.define("x-d" + i, class extends HTMLElement {}); }
+document.getElementById("host").innerHTML = "<x-d1></x-d1>".repeat(20000);
+document.getElementById("host").textContent = "";
+const t = document.createElement("x-grow"); t.cloneNode(true);
+document.body.setAttribute("data-done", "custom");
+</script></body></html>
