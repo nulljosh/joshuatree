@@ -56,7 +56,9 @@ static void jt_fill(struct jt_window_info *w, int x, int y, int cw, int ch, unsi
         for (int xx = x < 0 ? 0 : x; xx < x + cw && xx < (int)w->width; xx++) w->pixels[yy * (int)w->width + xx] = c;
 }
 static int jt_text_width(int face, const char *s) { (void)face; return 7 * (int)strlen(s); }
+static int spans[64][3], nspans;   /* the text drawn since the last reset: x0, x1, y; for the HUD overlap case */
 static int jt_text_draw(struct jt_window_info *w, int face, int x, int y, unsigned rgb, const char *s) {
+    if (nspans < 64) { spans[nspans][0] = x; spans[nspans][1] = x + jt_text_width(face, s); spans[nspans][2] = y; nspans++; }
     jt_fill(w, x, y, jt_text_width(face, s), 10, rgb); return x + jt_text_width(face, s);
 }
 static const char *jt_text_hints(int face, const char *s, int room, char buf[96]) {   /* libjt/text.h's, as is */
@@ -337,11 +339,32 @@ static void tiny_windows(void) {
     WW = 800; WH = 540; jt_window_open_hires(&win); over = 0;
 }
 
+/* 26.16.4: at any width the HUD's counts and its hint or note never overlap (filmed at about 512 wide, the hint ran
+   over "Down 0 of 6"); a note with no room beside the counts still shows, above them */
+static int overlaps(void) {
+    for (int i = 0; i < nspans; i++) for (int j = i + 1; j < nspans; j++)
+        if (spans[i][2] == spans[j][2] && spans[i][0] < spans[j][1] && spans[j][0] < spans[i][1]) return 1;
+    return 0;
+}
+static void hud_fits(void) {
+    for (int w = 200; w <= 900; w += 20) {
+        WW = w; WH = 400; jt_window_open_hires(&win);
+        start(); place(3, 1, 0); haskey = 1; kills = 6; render(); nspans = 0; hud();
+        if (overlaps()) { FAIL("at %d wide the HUD's texts overlap", w); break; }
+        note = LOCKED; note_t = 100; nspans = 0; hud();
+        if (overlaps()) { FAIL("at %d wide the note overlaps the HUD's counts", w); break; }
+        int shown = 0; for (int i = 0; i < nspans; i++) if (spans[i][1] - spans[i][0] == jt_text_width(0, LOCKED)) shown = 1;
+        if (w >= 300 && !shown) { FAIL("at %d wide the Locked note is not shown", w); break; }
+        note_t = 0;
+    }
+    WW = 800; WH = 540; jt_window_open_hires(&win);
+}
+
 int main(void) {
     jt_window_open_hires(&win);
     if (!buffers()) { puts("FAIL: no buffers"); return 1; }
-    first_shot(); art_and_light(); autoplay(); textures_and_light(); doors_and_levels(); pickups(); shots(); spitting(); death_and_hud(); wide_window(); tiny_windows(); random_play();
+    first_shot(); art_and_light(); autoplay(); textures_and_light(); doors_and_levels(); pickups(); shots(); spitting(); death_and_hud(); wide_window(); tiny_windows(); hud_fits(); random_play();
     if (fails) { printf("FAIL: %d Depths rule(s) broke\n", fails); return 1; }
-    puts("PASS: Depths on the host under ASan and UBSan: the first shot downs the grub ahead; walls are textured, brick then stone, the floor and ceiling lit near and dark far; torches flame on the walls and light the floor warm, the grub's eyes glow, a shot flashes, walking sways the gun; a plain player gets through both levels; a locked door holds without the key and opens with it; level 1's pale door leads to level 2, whose pale door is the way out; health packs heal 25 to 100 and wait at full health, shells add 10 to at most 50 and wait while you carry 50, the key is carried; a brute takes three shots, a spitter two, no shells no shot; a spitter's bolt hurts 8 and dies on walls; death tints the view red; the minimap shows you and only what you have seen, m hides it; a window wider than 1024 is drawn to its edge, one as small as 1 x 1 draws nothing outside itself; 60000 steps of random play at two window sizes kept every count in range");
+    puts("PASS: Depths on the host under ASan and UBSan: the first shot downs the grub ahead; walls are textured, brick then stone, the floor and ceiling lit near and dark far; torches flame on the walls and light the floor warm, the grub's eyes glow, a shot flashes, walking sways the gun; a plain player gets through both levels; a locked door holds without the key and opens with it; level 1's pale door leads to level 2, whose pale door is the way out; health packs heal 25 to 100 and wait at full health, shells add 10 to at most 50 and wait while you carry 50, the key is carried; a brute takes three shots, a spitter two, no shells no shot; a spitter's bolt hurts 8 and dies on walls; death tints the view red; the minimap shows you and only what you have seen, m hides it; a window wider than 1024 is drawn to its edge, one as small as 1 x 1 draws nothing outside itself; the HUD's texts never overlap at any width; 60000 steps of random play at two window sizes kept every count in range");
     return 0;
 }
