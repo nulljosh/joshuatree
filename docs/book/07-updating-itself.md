@@ -45,7 +45,7 @@ Version 24.1 starts to move that safety net into Joshua Tree's own hands, with a
 
 In version 13.27, new painted icons and a new wallpaper pushed `kernel8.img` past the 4 MB a Pi could then download in one go (`RAW_MAX` in Chapter 6 was 4, not 6). Two releases went out with no Pi kernel at all. The fix stored the two biggest pictures squeezed. Now a check builds the image for every proposed change and fails if it grows past the limit again. A mistake became a rule. Version 15.2.2 raised the limit to 6 MB, and the check moved with it.
 
-> **Try it yourself** Type `update` in Terminal. It tells you whether a newer release is out, and opens Software Update if there is one.
+> **Try it yourself** Open Settings, About and press Check for Updates. It says whether a newer release is out, and Update and Restart puts it on, with a bar to show how far the download is.
 
 ## Summary
 

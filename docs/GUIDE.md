@@ -208,7 +208,7 @@ If something fails:
 
 **Clock.** The Pi sets its clock from the Date header of a verified HTTPS reply from `www.google.com`. It refuses dates before the build and dates before a time it already accepted. There is no HTTP fallback. Before the first sync, the build date is still trusted, so this is a bootstrap, not a battery clock.
 
-**Software Update.** Type `update` in the Terminal. Update and Restart download the new kernel and its signature, and the Pi writes nothing unless the signature is one it trusts. The new kernel runs beside the old one as `KERNEL8.NEW`. If it runs for 20 seconds it becomes `KERNEL8.IMG`. If it does not, turn the Pi off and on to fall back. A card flashed by `tools/flash-pi.sh` keeps its keys in `JT/`, so an update leaves them alone. Each release's kernel is signed by GitHub's release job with CI's release key (`tools/release-sign.sh`), so a Pi updates with no step on the Mac. That key is trusted for the kernel only, never for an app.
+**Software Update.** Open Settings, About and press Check for Updates (or U). When a release is out the button says Update and Restart. `update` in the Terminal does the same. Update and Restart downloads the new kernel and its signature, and the Pi writes nothing unless the signature is one it trusts. The new kernel runs beside the old one as `KERNEL8.NEW`. If it runs for 20 seconds it becomes `KERNEL8.IMG`. If it does not, turn the Pi off and on to fall back. A card flashed by `tools/flash-pi.sh` keeps its keys in `JT/`, so an update leaves them alone. Each release's kernel is signed by GitHub's release job with CI's release key (`tools/release-sign.sh`), so a Pi updates with no step on the Mac. That key is trusted for the kernel only, never for an app.
 
 <!-- book: skip -->
 Setting it up is one time: run `tools/release-key.sh` on the Mac (it stores the key as the repo's `JT_RELEASE_KEY` secret and writes `arch/arm64/release_key.h`), commit the header, and sign that first release with `tools/update-sign.sh`, since Pis trust the new key only once they run a kernel built with it.
@@ -394,7 +394,7 @@ bt pair 1        # or `bt pair` for the strongest mouse, or `bt pair NAME`
 
 The pairing is saved in `JT/BTPAIR.BIN`. The Pi reconnects on each boot, and when the mouse wakes. `bt status` shows the radio state. `bt forget` deletes the pairing.
 
-Classic Bluetooth (headphones, speakers and keyboards) works from the same Terminal:
+Headphones, speakers and classic keyboards are on the same page: put one in pairing mode, open Settings, Bluetooth, press Look for devices, wait about 15 seconds and click its name. The Terminal has the same two steps:
 
 ```sh
 bt find          # lists headphones, speakers and keyboards by name

@@ -6,7 +6,9 @@ Done on the board, 2026-11-01 and 11-02 (8.0 to 8.9): the flat boot, mouse pairi
 
 Everything here runs on the Pi by itself (Joshua, 2026-11-30: nothing may need the Mac). For the GPU, `gpu test` (step 47) is the whole check.
 
-**Today, 2026-12-06: steps 49 to 53, in that order.** Step 49 is the 16.0.0 gate.
+**Passed on the board, 2026-12-13 (26.17.1):** `board` 4 of 4 (step 59), the Bluetooth mouse paired from Settings, windows dragged and resized with no lag, sharp icons and Launchpad, dark mode. **Failed:** a page load in Blackcomb stops the whole desktop, and Wikipedia draws badly (step 102); windows stop above the dock.
+
+**Next on the board: steps 103 to 106.** 103 needs a release newer than 26.18.0.
 
 1. **10.0 on the monitor.** Boot to the tree, then the desktop. `mem` shows heap pages; `cores` lists cores 1 to 3. Settings, About says 10.0.0.
 2. **Screen reader.** Cmd+F5 or `reader on`. Left and Right along the dock are captioned and spoken.
@@ -36,7 +38,7 @@ Everything here runs on the Pi by itself (Joshua, 2026-11-30: nothing may need t
 26. **Photos.** Two `.JPG` files in a `PHOTOS` folder show in the grid. r, b and + edit. Edits survive a restart. 0 undoes them.
 27. **YouTube.** Dropped in 16.0.0 with the Mac relay (decided 2026-12-06): it needed `yt-dlp` on the Mac. Skip it.
 28. **Parental controls.** `adduser kid kidpass`, `sudo limits kid apps notes,calculator`, `sudo limits kid web off`. Signed in as kid, Mines is refused.
-29. **Bluetooth headphones and keyboard.** `bt find`, `bt connect 1`, then play a song. Then a keyboard: `bt connect N`.
+29. **Bluetooth headphones and keyboard.** Settings, Bluetooth, Look for devices, click the headphones, then play a song. Then a keyboard the same way.
 30. **GPU.** `gpu` ends with `gpu: ready` (confirmed on the board, Joshua, 2026-11-15; the rest of this step has not run on the board yet). `gpu clear` paints a 64x64 tile. `gpu fill` (13.20.0) paints a terracotta panel in the middle of the screen. `gpu copy` copies the top-left third of the screen one third to the right. `gpu bench` (13.28.0) prints a frame's time by the CPU and by the GPU, then which is faster: send both lines word for word, they decide v14. Any other line, send it word for word.
 31. **Install from the web.** Blackcomb, `joshuatree.jaybulb.com/apps/fortune.app`, then `userrun fortune`.
 32. **Heat and fan.** Fan spins at power on. `temp` reads about 40 to 60 C.
@@ -46,7 +48,7 @@ Everything here runs on the Pi by itself (Joshua, 2026-11-30: nothing may need t
 36. **Clock after a stale card (13.9.3).** The menu bar clock sets itself within a minute. `google.com` opens in Blackcomb. `update` reaches the release.
 37. **Paddle and dragging (13.9.3).** Paddle stays smooth while a window is dragged.
 38. **Menu bar icons (13.28.1).** No power symbol at the top right; the tree menu at the top left has Sleep, Restart and Shut Down. The clock opens Date and Time.
-39. **Update over the air (13.19.0).** On a card flashed with 13.19.0 or later: `update`, then `update install`. It restarts into the newest release; Wi-Fi, `sam` and `bench` still work.
+39. **Update over the air (13.19.0).** Settings, About, Check for Updates, then Update and Restart. It restarts into the newest release; Wi-Fi, `sam` and `bench` still work.
 40. **Blue by default (13.21.0).** Selections, buttons and the caret are blue; Weather is a blue sky. Settings, Display, Accent: step to Green, and Settings, Spotlight and the next app you open turn green. Restart: still green.
 41. **Auto lock (13.24.0).** Signed in, Screen saver after 1 minute. When the clock shows, press a key: the lock card with your name, not the desktop, and the key is not typed. A wrong password says so. Your password brings your windows back as they were.
 42. **Mail sign-in (13.25.0).** Open Mail with no mail on the card: Sign in, then your server, address and an app password in the sheet. Your inbox opens in Blackcomb, and the Mail tile opens it from then on.
@@ -112,5 +114,9 @@ Everything here runs on the Pi by itself (Joshua, 2026-11-30: nothing may need t
 100. **Pledge and unveil (23.1.0).** Build `tools/checks/pledge/escape.c` with `tools/mkapp.sh`, copy ESCAPE.APP to `JT/APPS/`, then in Terminal type `sudo userrun escape veil`, then `sudo userrun escape pledge`. The first ends `escape: veil every answer as expected`, the second `stopped by a fault`. Send a photo.
 101. **jtboot on the board (24.2.0).** On a spare card only. Build with `make -C arch/arm64 pi-jtboot.img kernel8.img`, sign the kernel with `tools/update-sign.sh`, then copy `pi-jtboot.img` to the boot partition as `jtboot.img`, `kernel8.img` to `JT/OS.IMG` and its signature to `JT/OS.SIG`. In `config.txt` set `kernel=jtboot.img` and `kernel_address=0x1f000000`. The Pi starts to the desktop and the serial console says `jtboot: starting OS.IMG ... signature good`. Then change one byte of `JT/OS.IMG` on a Mac: the Pi says `refused` and stops. Send a photo of each.
 102. **Blackcomb draws like Chrome (26.0.0).** On the Pi at 1080p, open Blackcomb, fill the screen with the green dot and visit a long article with a table and a form (a Wikipedia page in its mobile view works). Headings, paragraphs, lists, the table's grid and the form's fields sit as Chrome on a Mac puts them at the same window width, sharp at 2x. Scroll with the wheel and Page Down; click a link: it opens. Alt+R shows the page as plain text (Reader) and back. A page too big for the engine shows that text view instead.
+103. **Update from Settings (26.18.0).** On 26.18.0 or later, with a newer release out: Settings, About, Check for Updates, then Update and Restart. A bar fills, the pointer still moves, and the Pi restarts into the new version with no Terminal.
+104. **Headphones from Settings (26.18.0).** Headphones in pairing mode. Settings, Bluetooth, Look for devices. After about 15 seconds they are in the list; click them, then play a song in Music.
+105. **The mouse comes back.** Leave the mouse alone for five minutes, then move it. The arrow follows within a few seconds.
+106. **Vice and Depths on the board.** Spotlight, `vice`: walk, take a car with E. Spotlight, `depths`: Q and E step sideways, Shift runs. Neither stutters.
 
 Steps 1 to 3 are 10.0. Step 4 is 9.0's touch screen. Steps 5 to 9 are the 8.x fixes.
