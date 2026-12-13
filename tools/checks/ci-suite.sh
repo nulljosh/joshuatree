@@ -123,6 +123,7 @@ once |3|Samantha's face loops wrap without a seam|python3 ./tools/checks/face-fr
 once |3|docs/ARCHITECTURE.md lists every check in this suite|./tools/checks/testing-doc-check.sh
 once |3|The landing logo rebuilds byte for byte from tools/gen/logo.py|./tools/checks/logo-check.sh
 once |3|Landing app tiles are not older than the app code that draws them (source hashes, no QEMU)|python3 ./tools/checks/landing-shots-fresh-check.py
+once |3|Landing feature clips open on the Pi wallpaper, not the flat blue test desktop (26.16.4; a stale Samantha clip sat on the landing from 13.21.0)|python3 ./tools/checks/landing-clips-desktop-check.py
 once |3|The landing demo downloads the kernel once, gzipped|./tools/checks/kernel-gz-check.sh
 once |3|Samantha box CAD: every fit assert holds (bosses clear the Pi, ports and screen, one-piece shell, the box drops into its stand) and all five files are written; the old stand slot stops it (skips without uv and build123d)|python3 ./tools/checks/samantha-box-check.py
 once|3|Boot check|./check.sh
