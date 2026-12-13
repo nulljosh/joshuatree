@@ -129,6 +129,51 @@ static void set_card(int *cx, int *cy) { *cx = win_lx + 8 + SET_SB_W + 16; *cy =
 static void set_step_box(int cx, int ry, int plus, int *x, int *y) {   /* the - and + buttons: 16 pixel squares either side of a 70 pixel value */
     *x = cx + SET_CARD_W - 14 - 16 - (plus ? 0 : 16 + 6 + 70 + 6); *y = ry + 7;
 }
+/* Software Update (26.18.0), under About's card: the Terminal is no longer the only way to update. One line for where it
+   is, what is new, a bar while it downloads, and one button (or U): Check for Updates, then Update and Restart. update.c
+   does the work from the main loop and calls update_changed as it goes. The UART says `settings update check`, `settings
+   update install` and `settings update N LINE`, N the phase (arm64-update-check.py drives it). */
+#define UP_BTN_W 180
+static int up_btn_y(int cy) { return cy + set_rows(SET_ABOUT) * SET_ROW_H + 66; }
+static int up_can(void) { int p = update_phase(); return p == UP_IDLE || p == UP_NEWEST || p == UP_OUT || p == UP_FAILED; }
+static void up_fit(const char *t, int x, int y, int w, unsigned c) {   /* a line cut to w, at a whole character */
+    char b[96]; unsigned n = 0; while (t[n] && n < sizeof b - 1) { b[n] = t[n]; n++; } b[n] = 0;
+    while (n && gui_text_width(b) > w) { do n--; while (n && ((unsigned char)b[n] & 0xC0) == 0x80); b[n] = 0; }
+    gui_text(b, x, y, c);
+}
+static void up_paint(int cx, int cy) {
+    int p = update_phase(), y = cy + set_rows(SET_ABOUT) * SET_ROW_H + 14;
+    char b[64]; b[0] = 0;
+    if (p == UP_IDLE) s_cat(b, "Software Update");
+    else if (p == UP_OUT && !update_said()[0]) { s_cat(b, "Version "); s_cat(b, update_latest()); s_cat(b, " is out"); }
+    up_fit(b[0] ? b : update_said(), cx, y, SET_CARD_W, SET_INK);
+    if (p == UP_OUT) up_fit(update_news(), cx, y + 20, SET_CARD_W, SET_HINT);
+    else if (p == UP_LOADING) {
+        unsigned all, kb = update_kb(&all);
+        b[0] = 0; s_num(b, kb >> 10); s_cat(b, "."); s_num(b, (kb & 1023) * 10 >> 10);
+        if (all) { s_cat(b, " of "); s_num(b, all >> 10); s_cat(b, "."); s_num(b, (all & 1023) * 10 >> 10); }
+        s_cat(b, " MB"); gui_text(b, cx + SET_CARD_W - gui_text_width(b), y, SET_HINT);
+        gui_rounded_rect_on_wallpaper(cx, y + 26, SET_CARD_W, 6, SIDE_SEL, 3);
+        if (all) { unsigned w = kb >= all ? SET_CARD_W : kb * SET_CARD_W / all; if (w >= 6) gui_rounded_rect_on_wallpaper(cx, y + 26, (int)w, 6, SET_ACCENT, 3); }
+    }
+    if (up_can()) {
+        const char *t = p == UP_OUT ? "Update and Restart" : p == UP_FAILED ? "Try Again" : "Check for Updates";
+        int by = up_btn_y(cy);
+        gui_rounded_rect_on_wallpaper(cx, by, UP_BTN_W, 28, SET_ACCENT, 14);
+        gui_text(t, cx + (UP_BTN_W - gui_text_width(t)) / 2, by + 6, 0x00FFFFFF);
+    }
+}
+static void up_go(void) {   /* the button, or U */
+    if (!up_can()) return;
+    int put_it_on = update_phase() == UP_OUT;
+    set_log(put_it_on ? "update install" : "update check", -1, 0);
+    update_ask(put_it_on);
+}
+void update_changed(void) {   /* update.c: a new phase, or more of the download in */
+    static int was = -1; int p = update_phase();
+    if (p != was) { was = p; set_log("update", p, update_said()); }
+    if (settings_live && !spot_live && set_sec == SET_ABOUT) set_paint();
+}
 void set_paint(void) {
     int s = (int)window_scale(), wx = win_lx, wy = win_ly, ww = win_lw, wh = win_lh, cx, cy;
     set_card(&cx, &cy);
@@ -187,13 +232,14 @@ void set_paint(void) {
         }
     }
     int hy = cy + n * SET_ROW_H + 8;
-    if (set_sec == SET_DISPLAY) gui_text("Flat colours. The change shows at once.", cx, hy, SET_HINT);
+    if (set_sec == SET_ABOUT) up_paint(cx, cy);
+    else if (set_sec == SET_DISPLAY) gui_text("Flat colours. The change shows at once.", cx, hy, SET_HINT);
     else if (set_sec == SET_SOUND) gui_text("The same level the volume keys change.", cx, hy, SET_HINT);
     else if (set_sec == SET_DOCK) gui_text(settings_dock() == dock_pct_boot ? "A new size shows from the next restart." : "Restart to see the new size.", cx, hy, SET_HINT);
     else if (set_sec == SET_TIME) gui_text("The Pi has no battery clock; it asks the network.", cx, hy, SET_HINT);
     const char *st = settings_saved() == 1 ? "Saved on the card." : settings_saved() == 2 ? "Your wallpaper is saved. The rest only an admin saves." : settings_saved() == -2 ? "Only an admin saves: kept until restart." : settings_saved() < 0 ? "No card: kept until restart." : "";
     gui_text(st, cx, wy + wh - 52, SET_HINT);
-    gui_text("Arrow keys pick and change, Esc closes", cx, wy + wh - 32, SET_HINT);
+    gui_text(set_sec == SET_ABOUT ? "U updates, Esc closes" : "Arrow keys pick and change, Esc closes", cx, wy + wh - 32, SET_HINT);
     fb_flush(wx * s, wy * s, ww * s, wh * s);
     cur_show();
 }
@@ -296,6 +342,7 @@ int settings_key(unsigned code) {   /* a key down with Settings in front: every 
     else if (set_sec == SET_USERS && (code == 28 || code == 96 || code == 57 || code == 106)) us_enter();
     else if (set_sec == SET_WIFI && (code == 28 || code == 96 || code == 57 || code == 106 || code == 15)) wf_enter();
     else if (set_sec == SET_WIFI && code == 19) wf_rescan();   /* 6.88.0: R */
+    else if (set_sec == SET_ABOUT && (code == 22 || code == 28 || code == 96)) up_go();   /* 26.18.0: U, or Enter */
     else if (set_sec == SET_BT && bp_key(code)) {}
     else if (set_sec == SET_LANG && lg_key(code)) {}   /* 9.2.0: Left and Right pick a language */   /* 7.8.0: S looks, 1 to 9 or Enter pairs, F forgets */
     else if (code == 103 || code == 108) set_section(set_sec + (code == 108 ? 1 : -1));
@@ -315,6 +362,7 @@ void settings_click(int lx, int ly) {   /* a click inside the window (the close 
     if (set_sec == SET_WIFI) { wf_click(lx, ly, cx, cy); return; }
     if (set_sec == SET_BT) { bp_click(lx, ly, cx, cy); return; }
     if (set_sec == SET_LANG) { lg_click(lx, ly, cx, cy); return; }
+    if (set_sec == SET_ABOUT && in_box(lx, ly, cx, up_btn_y(cy), UP_BTN_W, 28)) { up_go(); return; }
     for (int r = 0; r < set_rows(set_sec); r++) {
         int ry = cy + r * SET_ROW_H, kind = set_kind(set_sec, r);
         if (ly < ry || ly >= ry + SET_ROW_H || lx < cx || lx >= cx + SET_CARD_W) continue;

@@ -289,6 +289,7 @@ void pointer_moved(void) {   /* one report done: the arrow to its new place, the
 #ifdef PTR_BURST_TEST
     ptr_draws++;
 #endif
+    if (update_busy) { cur_wanted = 1; cur_hide(); cur_show(); return; }   /* 26.18.0: the arrow alone; a hover's drawing may keep memory the download rolls back */
     int s = (int)window_scale(), slot = gui_dock_hit_test((int)mouse_x / s, (int)mouse_y / s);
     fb_hold();   /* 4.3.0: a moved window and the arrow on top of it go to the screen as one copy, at the end */
     if (drag_on || rs_on) {

@@ -16,6 +16,7 @@
    is the firmware's and needs the board. UPDATE_BASE= and UPDATE_DL= point it at a stub for that check only (FORCE rebuilds
    the object, as store.c's). */
 #include "appsig.h"
+#include "update.h"
 int ask_keys_only_in_kernel(void);   /* ask.c, 13.19.0: 1 when a release image would lose a key the card has no copy of */
 #ifndef UPDATE_BASE
 #define UPDATE_BASE "https://github.com/nulljosh/joshuatree/releases/latest/download/"
@@ -41,6 +42,49 @@ int fat_read_at(const char *name, unsigned off, void *buf, unsigned len); int fa
 int fat_write_file(const char *name, const void *data, unsigned len); void fat_list(void (*cb)(const char *name, unsigned size, int is_dir));
 
 static char latest[16], news[96];
+/* 26.18.0: Settings' About page and the Software Update card ask here (update_ask), and the main loop runs it (update_tick):
+   never from inside the input poll, whose own pass the wait below polls. While it waits on the network the arrow still
+   moves and the page shows how much is in; it used to hold the whole screen still, which looked like a crash (Joshua, on
+   the board, 2026-12-13). update_busy drops key presses and clicks meanwhile: a page opened then would take the one
+   connection the download is on. */
+int update_busy;
+static int want, phase;
+static char said[72];
+static unsigned got_kb, all_kb, drawn_at;
+extern void (*net_idle)(void); extern void (*net_progress)(const char *reply, unsigned have);   /* drivers/net.c */
+void update_changed(void);   /* settings_ui.h: draws the page again when it shows */
+void usb_poll(void); void virtio_input_poll(void); void pointer_flush(void); void audio_pump(void);
+int sudo_may_write(void);   /* sudo.c */
+int update_phase(void) { return phase; }
+const char *update_said(void) { return said; }
+const char *update_latest(void) { return latest; }
+const char *update_news(void) { return news; }
+unsigned update_kb(unsigned *all) { *all = all_kb; return got_kb; }
+static void now_at(int p, const char *line) {
+    unsigned i = 0; for (; line[i] && i < sizeof said - 1; i++) said[i] = line[i]; said[i] = 0;
+    phase = p; update_changed();
+}
+static void idle(void) {   /* every pass of a network wait: a hundred times a second, the pointer and the sound */
+    static unsigned last; unsigned t = ticks();
+    if (t == last) return;
+    last = t; usb_poll(); virtio_input_poll(); pointer_flush(); audio_pump();
+}
+static void progress(const char *r, unsigned have) {   /* the kernel's reply so far: Content-Length once, then the bar five times a second */
+    if (phase != UP_LOADING || have < 12 || r[9] != '2') return;   /* a redirect's reply is not the download */
+    if (have < got_kb * 1024) all_kb = 0;
+    if (!all_kb)
+        for (unsigned i = 0; i + 17 < have && i < 4096 && !(r[i] == '\n' && r[i + 1] == '\r'); i++) {
+            const char *w = "\ncontent-length:"; unsigned j = 0;
+            while (w[j] && (r[i + j] >= 'A' && r[i + j] <= 'Z' ? r[i + j] + 32 : r[i + j]) == w[j]) j++;
+            if (w[j]) continue;
+            unsigned v = 0; for (i += j; i < have && r[i] == ' '; i++) {}
+            for (; i < have && r[i] >= '0' && r[i] <= '9' && v < 100000000; i++) v = v * 10 + (unsigned)(r[i] - '0');
+            all_kb = v >> 10; break;
+        }
+    got_kb = have >> 10;
+    if (ticks() - drawn_at >= 20) { drawn_at = ticks(); update_changed(); }
+}
+static void busy(int on) { update_busy = on; net_idle = on ? idle : 0; net_progress = on ? progress : 0; }
 static int settle = -1, tries;   /* settle 0 or more: this boot is the staged version, kept at that tick */
 
 static int get(const char *base, const char *ver, const char *file, char **body, unsigned *n) {
@@ -70,14 +114,14 @@ static void drop_staged(void) {
     fat_cwd_set(0);
 }
 static void fail(const char *line, const char *notice) {   /* the Terminal's line, and the menu bar for the button, which has no Terminal */
-    cmd_out(line); uart_puts(line); menubar_notify(notice);
+    cmd_out(line); uart_puts(line); menubar_notify(notice); now_at(UP_FAILED, notice);
 }
 
-void update_check(void) {   /* `update` */
+static void check(void) {
     unsigned long mark = heap_mark();
     char *b; unsigned n;
     int st = get(UPDATE_BASE, 0, "version.txt", &b, &n);
-    if (st != 200 || !b || !n) { cmd_out("update: the release could not be reached"); if (st > 0) { cmd_out(", it said "); cmd_dec((unsigned)st); } cmd_out("\n"); heap_release(mark); return; }
+    if (st != 200 || !b || !n) { cmd_out("update: the release could not be reached"); if (st > 0) { cmd_out(", it said "); cmd_dec((unsigned)st); } cmd_out("\n"); heap_release(mark); now_at(UP_FAILED, st == -1 ? "No answer. Is Wi-Fi connected?" : "The release could not be reached"); return; }
     unsigned i = 0, k = 0;
     while (i < n && b[i] != '\n' && k + 1 < sizeof latest) latest[k++] = b[i++];
     latest[k] = 0; k = trimlen(latest, k); latest[k] = 0;
@@ -85,14 +129,14 @@ void update_check(void) {   /* `update` */
     while (i < n && b[i] != '\n' && k + 1 < sizeof news) news[k++] = b[i++];
     news[k] = 0;
     heap_release(mark);
-    if (same(JT_VERSION, sizeof JT_VERSION - 1, latest)) { cmd_out("update: "); cmd_out(latest); cmd_out(" is the newest; this is it\n"); latest[0] = 0; return; }
-    if (!newer(latest, JT_VERSION)) { cmd_out("update: the release is "); cmd_out(latest); cmd_out(", older than this; nothing to do\n"); latest[0] = 0; return; }
+    if (same(JT_VERSION, sizeof JT_VERSION - 1, latest)) { cmd_out("update: "); cmd_out(latest); cmd_out(" is the newest; this is it\n"); latest[0] = 0; now_at(UP_NEWEST, "Up to date"); return; }
+    if (!newer(latest, JT_VERSION)) { cmd_out("update: the release is "); cmd_out(latest); cmd_out(", older than this; nothing to do\n"); latest[0] = 0; now_at(UP_NEWEST, "Up to date"); return; }
     mark = heap_mark();   /* release.yml publishes version.txt before Joshua signs: no signature yet, nothing offered */
     st = get(UPDATE_DL, latest, "kernel8.sig", &b, &n);
     heap_release(mark);
-    if (st != 200 || !n) { cmd_out("update: "); cmd_out(latest); cmd_out(" is not signed yet; try again later\n"); latest[0] = 0; return; }
+    if (st != 200 || !n) { cmd_out("update: "); cmd_out(latest); cmd_out(" is not signed yet; try again later\n"); latest[0] = 0; now_at(UP_NEWEST, "A new version is nearly ready. Try again soon"); return; }
     cmd_out("update: "); cmd_out(latest); cmd_out(" is out (this is " JT_VERSION "); update install gets it\n");
-    update_dialog(latest, news);
+    now_at(UP_OUT, "");
 }
 
 /* 24.3.0: a card jtboot starts from (JT/OS.IMG and OS.SIG beside it) is updated the jtboot way. The running kernel's image and
@@ -125,13 +169,14 @@ static int keep_old(void) {   /* JT/OS.IMG and OS.SIG to OS.OLD and OS.OSG, in J
     return fat_replace_file("OS.OSG", sig, (unsigned)sl);
 }
 
-void update_install(void) {   /* `update install`, or Update and Restart */
+static void install(void) {
     if (!latest[0]) { fail("update: run update first, to see what is out\n", "Check for updates first"); return; }
     if (!sd_ready()) { fail("update: no card to put it on\n", "The update needs the card"); return; }
     if (ask_keys_only_in_kernel()) {   /* 13.19.0: a key only this kernel holds would be lost; once the card holds them all, it may update */
         fail("update: this kernel holds your Wi-Fi key and the card does not; flash it once more with tools/flash-pi.sh, which puts them on the card, and update works from then on\n", "Flash once more with flash-pi.sh");
         uart_puts("update: keys only in the kernel, not replaced\n"); return;
     }
+    got_kb = all_kb = 0; now_at(UP_LOADING, "Downloading");   /* drawn before the mark, so nothing the page keeps is rolled back */
     unsigned long mark = heap_mark();
     char *img, *sig; unsigned il, sl;
     int st = get(UPDATE_DL, latest, "kernel8.img", &img, &il);
@@ -141,6 +186,7 @@ void update_install(void) {   /* `update install`, or Update and Restart */
         fail(st == 200 ? "update: the image's signature does not match, so nothing was changed\n" : "update: the release has no signature, so nothing was changed\n", "The update was not signed; nothing changed");
         uart_puts("update: refused\n"); heap_release(mark); return;
     }
+    now_at(UP_SAVING, "Putting it on the card, then restarting");
     if (under_jtboot()) {
         int ok = keep_old() && fat_replace_file("OS.IMG", img, il) && fat_replace_file("OS.SIG", sig, sl) && fat_replace_file("OS.NEW", "1", 1);
         fat_cwd_set(0);
@@ -172,6 +218,23 @@ void update_install(void) {   /* `update install`, or Update and Restart */
     fail("update: the firmware did not take the tryboot flag; nothing changed\n", "The firmware refused the update restart");
 }
 
+void update_check(void) {   /* `update`, or Check for Updates */
+    if (update_busy || net_idle) { cmd_out("update: the network is busy, try again in a moment\n"); return; }
+    got_kb = all_kb = 0; now_at(UP_CHECKING, "Checking");
+    busy(1); check(); busy(0);
+}
+void update_install(void) {   /* `update install`, or Update and Restart */
+    if (update_busy || net_idle) { cmd_out("update: the network is busy, try again in a moment\n"); return; }
+    if (latest[0]) { cmd_out("update: downloading "); cmd_out(latest); cmd_out(", then it restarts\n"); }
+    busy(1); install(); busy(0);
+}
+void update_show(void) { if (phase == UP_OUT) update_dialog(latest, news); }   /* `update` in the Terminal: the card, as before */
+void update_ask(int put_it_on) {   /* a button: the main loop's next pass does it */
+    if (update_busy || want) return;
+    if (put_it_on && !sudo_may_write()) { uart_puts("update: not an admin\n"); menubar_notify("Only an admin can update"); now_at(UP_OUT, "Only an admin can update"); return; }
+    want = put_it_on ? 2 : 1;
+}
+
 /* 24.1.0: jtboot (boot0.c) gives a new JT/OS.IMG one try and leaves JT/OS.TRY on the card while it runs. This kernel
    clears it once it has run UPDATE_SETTLE seconds, the same bar a KERNEL8.NEW meets; a kernel that crashes or hangs
    before then leaves it, and jtboot rolls back to OS.OLD on the next start. */
@@ -190,7 +253,8 @@ void update_boot(void) {   /* after sd_mount: is an update staged, and is this i
     menubar_notify("The update did not start; kept this version");
 }
 
-void update_tick(void) {   /* the poll loop: commit once the new kernel has run UPDATE_SETTLE seconds */
+void update_tick(void) {   /* the poll loop: a button's check or install, then: commit once the new kernel has run UPDATE_SETTLE seconds */
+    if (want) { int w = want; want = 0; if (w == 2) update_install(); else update_check(); }
     if (jt_try >= 0 && (int)(ticks() - (unsigned)jt_try) >= 0) {
         jt_try = -1;
         fat_cwd_set(0);

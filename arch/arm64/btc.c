@@ -572,6 +572,21 @@ int btc_poll(void) {   /* bt.c's slot is free: a deadline, or the next command. 
     return 1;
 }
 int btc_can_wake(void) { return saved_hid() && (listening || st == UP); }
+unsigned btc_list(const char **name, const char **what, unsigned max) {
+    unsigned n = ndev < max ? ndev : max;
+    for (unsigned k = 0; k < n; k++) { what[k] = kind(dev[k].cod); name[k] = dev[k].name[0] ? dev[k].name : "Unnamed"; }
+    return st == FINDING ? 0 : n;   /* numbered once the find has ended, as the Terminal's list */
+}
+const char *btc_word(void) { return st == IDLE ? "" : st == FINDING ? "Looking for headphones and keyboards..." : st == UP ? "Connected" : "Connecting"; }
+const char *btc_name(void) { return st == IDLE || st == FINDING ? "" : peer_name[0] ? peer_name : kind(peer_cod); }
+int btc_forget(void) {
+    if (st == UP) q_handle(0x0406, 0x13, 1);
+    auto_on = 0; next_try = 0;
+    int had = has_saved && sd_ready() && sd_remove(LINK_FILE) == 1;
+    has_saved = 0; listen_update();
+    return had;
+}
+unsigned btc_sig(void) { return (unsigned)st * 16u + (st == FINDING ? 0 : ndev); }
 int btc_link_up(void) { return st == UP; }   /* 15.1.2: the saved keyboard, linked or listened for */
 int btc_busy(void) { return st != IDLE || cqh != cqt || sent || listening || auto_on || !boot_done; }   /* 13.28: listening for the saved keyboard keeps the UART read */
 void btc_status(void) {   /* for `bt`: the saved classic device and the link */
