@@ -5,13 +5,25 @@
 (function (G) {
   "use strict";
   const D0 = __dom, D = Object.create(D0), wrap = new Map();   // 26.14.0: D is __dom with its changes watched for custom elements (below)
+  const shadowOf = new Map(), hostOf = new Map();   // 26.15.0: host -> { r: its shadow root's node, mode }, and root -> host
+  const inDoc = h => { for (;;) { if (h === 0) return true; const p = D0.parent(h); if (p >= 0) { h = p; continue; } if (!hostOf.has(h)) return false; h = hostOf.get(h); } };   // connected, through shadow roots
+  function incl(h, l) {   // the elements of h's subtree in shadow-including tree order (an element, its shadow tree, its children); a loop, not recursion, for trees thousands deep
+    const st = [h];
+    while (st.length) {
+      const x = st.pop(), n = st.length;
+      for (let c = D0.first(x); c >= 0; c = D0.next(c)) st.push(c);
+      st.splice(n, st.length - n, ...st.slice(n).reverse());
+      if (D0.type(x) === 1) { l.push(x); const sh = shadowOf.get(x); if (sh) st.push(sh.r); }
+    }
+    return l;
+  }
   const VOID = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"]);
   function node(h) {
     if (h < 0) return null;
     let o = wrap.get(h);
     if (o) return o;
     const t = D.type(h);
-    o = Object.create(h === 0 ? Document.prototype : t === 2 ? Text.prototype : t === 11 ? DocumentFragment.prototype : HTMLElement.prototype);
+    o = Object.create(h === 0 ? Document.prototype : t === 2 ? Text.prototype : t === 11 ? (hostOf.has(h) ? ShadowRoot.prototype : DocumentFragment.prototype) : HTMLElement.prototype);
     Object.defineProperty(o, "_h", { value: h });
     wrap.set(h, o);
     return o;
@@ -29,7 +41,8 @@
   // ---- events ----
   class Event {
     constructor(type, init) { init = init || {}; this.type = String(type); this.bubbles = !!init.bubbles; this.cancelable = !!init.cancelable;
-      this.defaultPrevented = false; this.target = null; this.currentTarget = null; this._stop = false; this.timeStamp = clock; this.detail = init.detail; }
+      this.defaultPrevented = false; this.target = null; this.currentTarget = null; this._stop = false; this.timeStamp = clock; this.detail = init.detail; this.composed = !!init.composed; this._path = []; }
+    composedPath() { return this._path.slice(); }
     preventDefault() { if (this.cancelable) this.defaultPrevented = true; }
     stopPropagation() { this._stop = true; }
     stopImmediatePropagation() { this._stop = this._now = true; }
@@ -47,9 +60,20 @@
     removeEventListener(type, fn) { const m = listeners.get(this); if (m && m[type]) m[type] = m[type].filter(x => x.fn !== fn); }
     dispatchEvent(e) {
       e.target = this;
-      const path = [this];
-      if (this._h !== undefined) { for (let p = D.parent(this._h); p >= 0; p = D.parent(p)) path.push(node(p)); if (path[path.length - 1] === document) path.push(G); }
-      for (const t of e.bubbles ? path : [this]) {
+      const path = [this], tgt = [this];   // 26.15.0: a shadow root's host is next when the event is composed, and listeners past it see the host as the target
+      if (this._h !== undefined) {
+        let at = this;
+        for (let h = this._h; ;) {
+          const p = D.parent(h);
+          if (p >= 0) { h = p; path.push(node(p)); tgt.push(at); continue; }
+          if (!hostOf.has(h) || !e.composed) break;
+          h = hostOf.get(h); at = node(h); path.push(at); tgt.push(at);
+        }
+        if (path[path.length - 1] === document) { path.push(G); tgt.push(at); }
+      }
+      e._path = path;
+      for (let i = 0, n = e.bubbles ? path.length : 1; i < n; i++) {
+        const t = path[i]; e.target = tgt[i];
         e.currentTarget = t;
         const m = listeners.get(t), on = t["on" + e.type];
         if (typeof on === "function") try { if (on.call(t, e) === false) e.preventDefault(); } catch (x) { report(x); }
@@ -79,7 +103,10 @@
     get nextSibling() { return node(D.next(this._h)); }
     get previousSibling() { return node(D.prev(this._h)); }
     get childNodes() { const a = []; for (let c = D.first(this._h); c >= 0; c = D.next(c)) a.push(node(c)); return a; }
-    get isConnected() { let h = this._h; while (h > 0) h = D.parent(h); return h === 0; }
+    get isConnected() { return inDoc(this._h); }
+    getRootNode(o) { let h = this._h; for (;;) { const p = D0.parent(h); if (p >= 0) { h = p; continue; } if (o && o.composed && hostOf.has(h)) { h = hostOf.get(h); continue; } return node(h); } }
+    get assignedSlot() { const p = D0.parent(this._h), sh = p >= 0 && shadowOf.get(p); if (!sh) return null; const t = D0.type(this._h), n = t === 1 ? D0.attr(this._h, "slot") || "" : "";
+      const sl = slotFor(sh.r, n); return sl >= 0 && sh.mode === "open" ? node(sl) : null; }
     get ownerDocument() { return this._h === 0 ? null : document; }
     get textContent() { return this._h === 0 ? null : D.text(this._h); }
     set textContent(s) { D.settext(this._h, s == null ? "" : String(s)); }
@@ -255,16 +282,16 @@
   function HTMLElement() {
     const def = byCtor.get(new.target);
     if (!def) throw new TypeError("Illegal constructor");
-    let o = upgrading; upgrading = null;
+    // the element being upgraded, only for its own class: a constructor that makes another custom element before its
+    // super() must not hand that one the element (the upgrade would then fail and the other be the wrong node)
+    let o = null; if (upgrading && upgrading.C === new.target) { o = upgrading.o; upgrading = null; }
     if (o) Object.setPrototypeOf(o, new.target.prototype);
     else { const h = D0.element(def.name); o = Object.create(new.target.prototype); Object.defineProperty(o, "_h", { value: h }); wrap.set(h, o); custom.add(h); done.add(h); }
     return o;
   }
   HTMLElement.prototype = Object.create(Element.prototype, { constructor: { value: HTMLElement, writable: true, configurable: true } });
-  const connected = h => { for (let p = h; p >= 0; p = D0.parent(p)) if (p === 0) return true; return false; };
-  const each = (h, f) => {   // h and the elements below it as they are now: a callback that changes the tree does not change the list
-    const l = D0.type(h) === 1 ? [h] : []; walk(h, c => { l.push(c); }); for (const c of l) f(c);
-  };
+  const connected = inDoc;
+  const each = (h, f) => { for (const c of incl(h, [])) f(c); };   // h and below, shadow trees too, as they are now: a callback that changes the tree does not change the list
   const cb = (fn, o, ...a) => { if (typeof fn === "function") try { fn.call(o, ...a); } catch (x) { report(x); } };
   function upgrade(h, parsed) {   // the constructor on an element of a defined name, then its attributes, then connected
     const def = defs.get(D0.tag(h));
@@ -274,7 +301,7 @@
     // has its attributes; an upgrade (at define, innerHTML, a clone) runs it with them
     const keep = parsed ? D0.names(h).map(n => [n, D0.attr(h, n)]) : [];
     for (const [n] of keep) D0.rmattr(h, n);
-    upgrading = o;
+    upgrading = { o, C: def.C };
     try { const r = new def.C(); if (r !== o) throw new TypeError("a custom element constructor returned another object"); }
     catch (x) { upgrading = null; done.add(h); for (const [n, v] of keep) D0.setattr(h, n, v); report(x); return true; }   // failed: never tried again, as in Chrome
     for (const [n, v] of keep) D0.setattr(h, n, v);
@@ -300,8 +327,10 @@
   };
   D.remove = h => { const was = customIn(h), r = D0.remove(h); gone(was); return r; };
   D.settext = (h, v) => { const was = []; if (D0.type(h) === 1) for (let k = D0.first(h); k >= 0; k = D0.next(k)) was.push(...customIn(k)); const r = D0.settext(h, v); gone(was); return r; };
-  D.parse = (s, p, ref) => { const r = D0.parse(s, p, ref); sweep(p, false); return r; };   // innerHTML and the like: upgraded at once, in the page or not, as in Chrome
-  D.clone = (h, deep) => { const r = D0.clone(h, deep); sweep(r, false); return r; };
+  let anyDsd = false;   // 26.15.0: a <template shadowrootmode> has been seen; until then nothing below walks for them
+  const inertIn = h => { for (const t of incl(h, [])) if (D0.tag(t) === "template" && D0.attr(t, "shadowrootmode") !== null) inert.add(t); };
+  D.parse = (s, p, ref) => { const r = D0.parse(s, p, ref); if (/shadowrootmode/i.test(s)) { anyDsd = true; inertIn(p); } sweep(p, false); return r; };   // innerHTML and the like: upgraded at once, in the page or not, as in Chrome
+  D.clone = (h, deep) => { const r = D0.clone(h, deep); if (anyDsd) inertIn(r); sweep(r, false); return r; };
   D.setattr = (h, n, v) => {
     const d = defs.size && custom.has(h) ? defs.get(D0.tag(h)) : null;
     if (!d || !d.observed.has(n)) return D0.setattr(h, n, v);
@@ -312,11 +341,128 @@
     if (d && old !== null && d.observed.has(n)) cb(d.attr, node(h), n, old, null);
     return r;
   };
+  // ---- shadow DOM (26.15.0): attachShadow, the shadow roots a page's HTML declares (<template shadowrootmode>, as
+  // server-rendered components such as MDN's write them), slots, and the page drawn as Chrome composes it: at the end
+  // each host's light children go into its shadow tree's slots (or the slot's own content when none fit) and the
+  // shadow tree takes the host's place in the tree that goes back. A root is a fragment outside the tree; inDoc and
+  // incl above go through it to its host. ----
+  const HOSTS = new Set(["article", "aside", "blockquote", "body", "div", "footer", "h1", "h2", "h3", "h4", "h5", "h6", "header", "main", "nav", "p", "section", "span"]);
+  function attach(h, mode) {
+    const tag = D0.tag(h);
+    if (mode !== "open" && mode !== "closed") throw new TypeError("attachShadow: mode must be open or closed");
+    if (!HOSTS.has(tag) && !/^[a-z][^A-Z]*-/.test(tag)) throw new Error("NotSupportedError: <" + tag + "> cannot hold a shadow root");
+    const had = shadowOf.get(h);
+    if (had && had.declared && had.mode === mode) { while (D0.first(had.r) >= 0) D.remove(D0.first(had.r)); had.declared = false; return had.r; }   // a declared root: emptied and handed over, as Chrome does
+    if (had) throw new Error("NotSupportedError: <" + tag + "> already has a shadow root");
+    const r = D0.fragment(); shadowOf.set(h, { r, mode, declared: false }); hostOf.set(r, h); return r;
+  }
+  const inert = new Set();   // templates innerHTML or a clone made: Chrome never turns those into shadow roots
+  class ShadowRoot extends DocumentFragment {
+    get host() { return node(hostOf.get(this._h)); }
+    get mode() { return shadowOf.get(hostOf.get(this._h)).mode; }
+    get innerHTML() { return D.html(this._h, false); }
+    set innerHTML(v) { while (D.first(this._h) >= 0) D.remove(D.first(this._h)); D.parse(String(v), this._h, -1); }
+    get activeElement() { return null; }
+    get delegatesFocus() { return false; }
+  }
+  Element.prototype.attachShadow = function (init) { return node(attach(this._h, init && init.mode)); };
+  Object.defineProperty(Element.prototype, "shadowRoot", { get() { const sh = shadowOf.get(this._h); return sh && sh.mode === "open" ? node(sh.r) : null; }, configurable: true });
+  Object.defineProperty(Element.prototype, "slot", { get() { return D.attr(this._h, "slot") || ""; }, set(v) { D.setattr(this._h, "slot", String(v)); }, configurable: true });
+  function slotFor(r, name) {   // the first <slot> of that name in root r's tree, or -1
+    let hit = -1; walk(r, x => { if (D0.tag(x) === "slot" && (D0.attr(x, "name") || "") === name) { hit = x; return true; } return false; }); return hit;
+  }
+  function assigned(sl) {   // the host's children that go in this slot: those whose slot attribute names it, text into the unnamed one
+    let r = sl; while (D0.parent(r) >= 0) r = D0.parent(r);
+    const host = hostOf.get(r), name = D0.attr(sl, "name") || "";
+    if (host === undefined || slotFor(r, name) !== sl) return [];
+    const out = [];
+    for (let c = D0.first(host); c >= 0; c = D0.next(c)) { const t = D0.type(c); if ((t === 1 ? D0.attr(c, "slot") || "" : t === 2 ? "" : null) === name) out.push(c); }
+    return out;
+  }
+  Element.prototype.assignedNodes = function (o) {
+    if (D0.tag(this._h) !== "slot") return [];
+    const a = assigned(this._h);
+    if (!a.length && o && o.flatten) return [...this.childNodes];
+    return a.map(node);
+  };
+  Element.prototype.assignedElements = function (o) { return this.assignedNodes(o).filter(n => n.nodeType === 1); };
+  function dsd(h) {   // <template shadowrootmode> below h becomes its parent's shadow root, as Chrome's parser does
+    for (const t of incl(h, [])) {
+      if (D0.tag(t) !== "template") continue;
+      if (D0.attr(t, "shadowrootmode") === null) continue;
+      anyDsd = true;
+      const mode = String(D0.attr(t, "shadowrootmode")).toLowerCase(), p = D0.parent(t);
+      if ((mode !== "open" && mode !== "closed") || p < 0 || D0.type(p) !== 1 || shadowOf.has(p)) continue;
+      if (inert.has(t)) continue;
+      let r; try { r = attach(p, mode); } catch (x) { continue; }   // not a host that can hold one: Chrome leaves the template be
+      shadowOf.get(p).declared = true;
+      const c = D0.content(t);
+      while (D0.first(c) >= 0) D0.insert(r, D0.first(c), -1);
+      D0.remove(t);
+      dsd(r);
+    }
+  }
+  const topOf = h => { while (D0.parent(h) >= 0) h = D0.parent(h); return h; };
+  const kidsOf = x => { const l = []; for (let c = D0.first(x); c >= 0; c = D0.next(c)) l.push(c); return l; };
+  const expand = c => {   // a <slot> in a shadow tree becomes what compose() puts in its place; anything else is itself
+    if (D0.type(c) !== 1 || D0.tag(c) !== "slot" || !hostOf.has(topOf(c))) return [c];
+    const a = assigned(c); return a.length ? a.flatMap(expand) : fillOf(c);
+  };
+  const fillOf = x => kidsOf(x).flatMap(expand);
+  function drawn(h, out) {   // the elements as the page is drawn, in order: each host's shadow tree with its slots filled, at any depth
+    const under = x => { const sh = shadowOf.get(x); return fillOf(sh ? sh.r : x).filter(c => D0.type(c) === 1).reverse(); };
+    const st = under(h);
+    while (st.length) { const c = st.pop(); out.push(c); st.push(...under(c)); }
+    return out;
+  }
+  function scopeCss(css, pre) {   // a shadow tree's CSS kept to its host once composed: each selector under pre, :host as pre itself
+    const close = (i, o, c) => { let d = 0, q = 0; for (; i < css.length; i++) { const ch = css[i];
+      if (q) { if (ch === "\\") i++; else if (ch === q) q = 0; } else if (ch === '"' || ch === "'") q = ch; else if (ch === o) d++; else if (ch === c && --d === 0) return i; } return css.length; };
+    const one = sel => {
+      sel = sel.trim(); if (!sel) return sel;
+      const t = sel.replace(/::slotted\(([^)]*)\)/g, "$1").replace(/:host-context\(([^)]*)\)/g, "$1 " + pre)
+                   .replace(/:host\(([^)]*)\)/g, pre + "$1").replace(/:host(?![-\w])/g, pre);
+      return t.includes(pre) ? t : pre + " " + t;
+    };
+    const list = l => { const out = []; let d = 0, st = 0; for (let i = 0; i <= l.length; i++) { const ch = l[i];
+      if (ch === "(" || ch === "[") d++; else if (ch === ")" || ch === "]") d--; else if ((ch === "," && !d) || i === l.length) { out.push(one(l.slice(st, i))); st = i + 1; } } return out.join(","); };
+    let out = "", i = 0;
+    while (i < css.length) {
+      let b = i, q = 0; for (; b < css.length; b++) { const ch = css[b]; if (q) { if (ch === "\\") b++; else if (ch === q) q = 0; } else if (ch === '"' || ch === "'") q = ch; else if (ch === "{") break; }
+      if (b >= css.length) { out += css.slice(i); break; }
+      const head = css.slice(i, b), e = close(b, "{", "}"), body = css.slice(b + 1, e), at = head.trim();
+      if (at.startsWith("@")) out += head + "{" + (/^@(media|supports|container|layer|document)\b/i.test(at) ? scopeCss(body, pre) : body) + "}";
+      else out += list(head.replace(/\/\*[\s\S]*?\*\//g, "")) + "{" + body + "}";
+      i = e + 1;
+    }
+    return out;
+  }
+  function compose() {   // the tree that goes back to be drawn: every shadow tree in its host's place, slots filled
+    const hosts = incl(0, []).filter(h => shadowOf.has(h)).reverse();   // innermost first
+    let n = 0;
+    for (const h of hosts) {
+      const r = shadowOf.get(h).r, slots = [];
+      const pre = '[data-jt-s="' + ++n + '"]';   // its <style>s kept to it: Chrome scopes them, and drawn flat they would restyle the page
+      D0.setattr(h, "data-jt-s", String(n));
+      walk(r, x => { if (D0.tag(x) === "style") { D0.settext(x, scopeCss(D0.text(x), pre)); D0.setattr(x, "data-jt-scoped", ""); } return false; });
+      walk(r, x => { if (D0.tag(x) === "slot") slots.push(x); return false; });
+      const plan = slots.map(sl => [sl, assigned(sl)]);
+      for (const [sl, a] of plan) {
+        const p = D0.parent(sl);
+        if (a.length) for (const n of a) D0.insert(p, n, sl);
+        else while (D0.first(sl) >= 0) D0.insert(p, D0.first(sl), sl);
+        D0.remove(sl);
+      }
+      while (D0.first(h) >= 0) D0.remove(D0.first(h));   // light children no slot took are not drawn
+      while (D0.first(r) >= 0) D0.insert(h, D0.first(r), -1);
+    }
+  }
+
   const customElements = {
     define(name, C) {
       name = String(name);
       if (!/^[a-z][-.0-9_a-z·À-￿]*-[-.0-9_a-z·À-￿]*$/.test(name)) throw new SyntaxError("'" + name + "' is not a valid custom element name");
-      if (typeof C !== "function") throw new TypeError("the constructor is not a function");
+      if (typeof C !== "function" || C === HTMLElement) throw new TypeError("the constructor is not a custom element class");
       if (defs.has(name) || byCtor.has(C)) throw new Error("NotSupportedError: '" + name + "' is already defined");
       const P = C.prototype;
       const def = { name, C, observed: new Set([...(C.observedAttributes || [])].map(String)),
@@ -432,7 +578,8 @@
   let current = null;
   function written(s) {   // parsed at once, where the parser is: the end of the running script's parent (the rest is not back yet)
     const p = current ? D.parent(current._h) : -1;
-    if (p >= 0) D.parse(s, p, -1); else D.log("document.write after the page loaded is ignored");
+    if (p >= 0) { D0.parse(s, p, -1); sweep(p, false, true); }   // 26.14.0: the page's parser, so a custom element in it is made before its attributes
+    else D.log("document.write after the page loaded is ignored");
   }
   class Document extends ParentNode {
     get documentElement() { return this.firstElementChild || null; }
@@ -545,7 +692,7 @@
     navigator: { userAgent: "Mozilla/5.0 (Joshua Tree; arm64) Blackcomb/26 QuickJS", language: "en-CA", languages: ["en-CA", "en"], platform: "Joshua Tree", onLine: true, cookieEnabled: true },
     screen: { width: 1920, height: 1080, availWidth: 1920, availHeight: 1080, colorDepth: 24 },
     innerWidth: 784, innerHeight: 600, outerWidth: 784, outerHeight: 600, devicePixelRatio: 1, scrollX: 0, scrollY: 0, pageXOffset: 0, pageYOffset: 0,
-    Node, Element, HTMLElement, customElements, Text, Document, DocumentFragment, Event, CustomEvent, EventTarget,
+    Node, Element, HTMLElement, customElements, ShadowRoot, Text, Document, DocumentFragment, Event, CustomEvent, EventTarget,
     setTimeout: (f, ms, ...a) => addTimer(f, ms, a, false), setInterval: (f, ms, ...a) => addTimer(f, ms, a, true),
     clearTimeout: id => { timers = timers.filter(t => t.id !== id); }, clearInterval: id => { timers = timers.filter(t => t.id !== id); },
     requestAnimationFrame: f => addTimer(() => f(clock), 16, [], false), cancelAnimationFrame: id => { timers = timers.filter(t => t.id !== id); },
@@ -568,10 +715,10 @@
   for (const m of ["addEventListener", "removeEventListener", "dispatchEvent"]) G[m] = EventTarget.prototype[m];
 
   // ---- the run, called from jsdom.c ----
-  G.__before = h => { current = node(h); sweep(0, false, true); return true; };   // 26.14.0: what the parser added since, upgraded
+  G.__before = h => { current = node(h); dsd(0); sweep(0, false, true); return true; };   // what the parser added since: declared shadow roots (26.15.0) first, so a host has its root when it upgrades (26.14.0)
   G.__after = () => { current = null; return true; };
   G.__loaded = () => {
-    sweep(0, false, true);
+    dsd(0); sweep(0, false, true);
     state = "interactive";
     document.dispatchEvent(new Event("readystatechange"));
     document.dispatchEvent(new Event("DOMContentLoaded", { bubbles: true }));
@@ -584,19 +731,19 @@
   // host's checks, a selector. 1 when the page's scripts prevented its default action (a link not followed).
   G.__event = line => {
     const tab = line.indexOf("\t"), spec = tab < 0 ? line : line.slice(0, tab);
-    const els = []; walk(0, h => { els.push(h); });
+    const els = drawn(0, []);   // 26.15.0: numbered as drawn, shadow trees and slots composed, as __stamp numbers them
     const h = /^\d+$/.test(spec) ? els[+spec] : (() => { const e = document.querySelector(spec); return e ? e._h : undefined; })();
     if (h === undefined) { D.log("event on element " + spec + " that is not there"); return false; }
     const t = node(h);
     if (tab >= 0) {   // 26.7.0: "TARGET<TAB>TEXT", text typed into a field (% escapes undone): its value, then input and change, as a person typing then leaving it
       let v = line.slice(tab + 1); try { v = decodeURIComponent(v.replace(/%(?![0-9A-Fa-f]{2})/g, "%25")); } catch (x) {}
       t.value = v;
-      t.dispatchEvent(new Event("input", { bubbles: true }));
+      t.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
       t.dispatchEvent(new Event("change", { bubbles: true }));
       return false;
     }
-    for (const type of ["mousedown", "mouseup"]) t.dispatchEvent(new Event(type, { bubbles: true, cancelable: true }));
-    const e = new Event("click", { bubbles: true, cancelable: true });
+    for (const type of ["mousedown", "mouseup"]) t.dispatchEvent(new Event(type, { bubbles: true, cancelable: true, composed: true }));
+    const e = new Event("click", { bubbles: true, cancelable: true, composed: true });
     const tag = D.tag(h), box = tag === "input" && /^(checkbox|radio)$/i.test(D.attr(h, "type") || "");
     const was = box && D.attr(h, "checked") !== null;
     const radio = box && /^radio$/i.test(D.attr(h, "type") || ""), name = D.attr(h, "name");
@@ -606,7 +753,7 @@
     t.dispatchEvent(e);
     if (box && e.defaultPrevented) { t.checked = was; for (const r of had) r.checked = true; }
     if (radio && was) return e.defaultPrevented;   // a radio already picked: nothing changed, no change event
-    if (box && !e.defaultPrevented) { t.dispatchEvent(new Event("input", { bubbles: true })); t.dispatchEvent(new Event("change", { bubbles: true })); }
+    if (box && !e.defaultPrevented) { t.dispatchEvent(new Event("input", { bubbles: true, composed: true })); t.dispatchEvent(new Event("change", { bubbles: true })); }
     // 26.6.0: a submit button's click, not prevented, submits its form: the form hears submit, and a listener that
     // prevents it keeps the page (a form handled in the page, as most are now); else a GET form goes to its address
     const sb = node(h).closest("button,input"), ty = sb ? String(D.attr(sb._h, "type") || (D.tag(sb._h) === "button" ? "submit" : "")).toLowerCase() : "";
@@ -621,11 +768,15 @@
   G.__stamp = prevented => {   // before the page goes back: every element numbered when anything listens for clicks
     const root0 = document.documentElement;
     if (go && root0) D.setattr(root0._h, "data-jt-go", go);   // 26.6.0: where a script sent the page
-    if (!clickish && !document.querySelector("[onclick],[oninput],[onchange],[onsubmit]")) return false;
-    let n = 0; walk(0, h => { D.setattr(h, "data-jt-n", String(n++)); });
-    const root = document.documentElement;
-    if (root) { D.setattr(root._h, "data-jt-click", "1"); if (prevented) D.setattr(root._h, "data-jt-prevented", "1"); }
-    return true;
+    let stamped = false;
+    if (clickish || document.querySelector("[onclick],[oninput],[onchange],[onsubmit]")) {
+      let n = 0; for (const h of drawn(0, [])) D0.setattr(h, "data-jt-n", String(n++));
+      const root = document.documentElement;
+      if (root) { D.setattr(root._h, "data-jt-click", "1"); if (prevented) D.setattr(root._h, "data-jt-prevented", "1"); }
+      stamped = true;
+    }
+    if (shadowOf.size) try { compose(); } catch (x) { report(x); }   // 26.15.0: after the numbers, which follow the drawn order compose() makes; a page too deep for it still goes back
+    return stamped;
   };
   G.__tick = () => {   // the earliest timer, then the clock is its time
     if (!timers.length) return false;

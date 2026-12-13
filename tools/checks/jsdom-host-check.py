@@ -11,7 +11,10 @@ the page, a deferred one after the page, a missing one skipped), clicks (26.4.0:
 here by selector: listeners, an onclick attribute and its return false, a checkbox and its change event, delegation
 on the document), custom (26.14.0: custom elements upgraded at define, made by the parser after it, by createElement,
 innerHTML in and out of the page and cloneNode, with their connected, disconnected and attribute callbacks in Chrome's order).
-Blackcomb's data-jt-* stamps are left out of the compare.
+Blackcomb's data-jt-* stamps are left out of the compare. 26.15.0: shadow (a declared root, attachShadow open and closed, named,
+default and fallback slots, a click and a ping across the shadow edge, custom elements in and with shadow roots), held
+to Chrome's tree composed as it is drawn (record-dom.py composes a copy); on a page that hears clicks every drawn
+element must carry its click number, slotted ones too.
 26.8.0: controls.html's box, radio and select (picked by value) feed its change listener. 26.6.0: submit.html's form is handled in the page (its submit listener prevents the post), clicked four times as in
 Chrome; nav/go.html and nav/redirect.html are held to where they send the page (location.href, a javascript: address
 not followed, form.submit() of a GET form, location.replace on load).
@@ -33,7 +36,8 @@ except RuntimeError as e: print(e); print("FAIL: jsdom did not build on the host
 exe = tmp / "jsdom-host"
 r = subprocess.run(["cc", "-O2", "-I" + str(root / "user"), str(root / "tools/web/jsdom-host.c"), *objs, "-lm", "-o", str(exe)], capture_output=True, text=True)
 if r.returncode: print(r.stderr[-1500:]); print("FAIL: jsdom-host did not link"); sys.exit(1)
-def norm(s): return re.sub(r"\s+", " ", re.sub(r">\s+<", "><", re.sub(r' data-jt-[a-z]+="[^"]*"', "", s))).strip()   # Blackcomb's own stamps aside
+def unscope(s): return re.sub(r'(<style[^>]*data-jt-scoped[^>]*>).*?(</style>)', r"\1\2", s, flags=re.S)   # 26.15.0: a shadow tree's CSS, scoped by jsdom, is checked on its own below
+def norm(s): return re.sub(r"\s+", " ", re.sub(r">\s+<", "><", re.sub(r' data-jt-[a-z]+="[^"]*"', "", unscope(s)))).strip()   # Blackcomb's own stamps aside
 pages = sorted((root / "tools/web/js").glob("*.html"))
 if len(pages) < 7: print("FAIL: tools/web/js lost pages: %s" % [p.name for p in pages]); sys.exit(1)
 fails = []
@@ -45,6 +49,15 @@ for p in pages:
         i = next((k for k in range(min(len(want), len(got))) if want[k] != got[k]), min(len(want), len(got)))
         fails.append(p.stem); print("  FAIL: %s: first difference at %d\n    chrome: %r\n    jsdom:  %r\n    %s" % (p.stem, i, want[max(0, i - 80):i + 80], got[max(0, i - 80):i + 80], r.stderr[-400:]))
     else: print("  ok: %s (%d bytes)" % (p.stem, len(got)))
+    if p.stem == "shadow":   # 26.15.0: the declared root's CSS kept to its host: each rule under it, :host as it, ::slotted unwrapped, @media into, @keyframes left
+        m = re.search(r'<x-card id="card"[^>]* data-jt-s="(\d+)"', r.stdout); pre = '[data-jt-s="%s"]' % (m.group(1) if m else "?")
+        want_css = (pre + " h2{margin:0}" + pre + "{display:block}" + pre + " p{color:#333}@media (min-width:1px){" + pre + " footer i{color:gray}}"
+                    "@keyframes k{from{opacity:0}to{opacity:1}}" + pre + ' a[title="{,}"]{color:blue}')
+        if want_css not in r.stdout: fails.append("shadow css"); print("  FAIL: shadow: the card's CSS is not scoped to it; want %r" % want_css)
+    if 'data-jt-click="1"' in r.stdout:   # 26.15.0: a page that hears clicks has every drawn element numbered, slotted ones too
+        bare = re.sub(r"(<(script|style|template)\b[^>]*>).*?(</\2>)", r"\1\3", r.stdout, flags=re.S | re.I)
+        unnumbered = [t for t, a in re.findall(r"<([a-zA-Z][^\s/>]*)([^>]*)>", bare) if "data-jt-n=" not in a]
+        if unnumbered: fails.append(p.stem + " numbers"); print("  FAIL: %s: %d drawn elements carry no click number (%s)" % (p.stem, len(unnumbered), ", ".join(unnumbered[:6])))
 # 26.6.0: where scripts send the page. Chrome would leave, so these are held to the address it would go to (data-jt-go)
 nav = root / "tools/web/js/nav"
 def go_of(page, events=None):

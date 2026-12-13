@@ -1,0 +1,21 @@
+<!doctype html><html><body><div id="top"></div>
+<div id="dsd"><template shadowrootmode="open"><span><template shadowrootmode="open"><slot></slot><template shadowrootmode="closed"><b>deep</b></template></template></span><slot></slot></template>light</div>
+<script>
+// 26.15.0: shadow trees that fight back. Each must end in a report or a bounded tree, never a sanitizer stop.
+let host = document.getElementById("top");
+for (let i = 0; i < 2000; i++) { const r = host.attachShadow({ mode: i % 2 ? "open" : "closed" }); const d = document.createElement("div"); d.innerHTML = "<slot></slot><slot name=a></slot>x"; r.appendChild(d); host = d; }
+const s = document.createElement("span"); s.slot = "a"; host.appendChild(s);
+for (let i = 0; i < 3000; i++) { try { document.body.attachShadow({ mode: "open" }); } catch (e) {} }
+const loop = document.createElement("div"), lr = loop.attachShadow({ mode: "open" });
+lr.innerHTML = "<slot><slot><slot>fallback</slot></slot></slot>".repeat(500);
+document.body.appendChild(loop);
+customElements.define("x-s", class extends HTMLElement { connectedCallback() { if (!this.shadowRoot) this.attachShadow({ mode: "open" }).innerHTML = "<x-s></x-s><slot></slot>"; } });
+document.body.appendChild(document.createElement("x-s"));
+const ev = document.createElement("div"), er = ev.attachShadow({ mode: "open" }); er.innerHTML = "<p></p>"; document.body.appendChild(ev);
+for (let i = 0; i < 2000; i++) er.firstChild.dispatchEvent(new Event("click", { bubbles: true, composed: true }));
+document.getElementById("dsd").innerHTML += '<template shadowrootmode="open"><i>inert</i></template>';
+const st = document.createElement("div"), sr = st.attachShadow({ mode: "open" });
+sr.innerHTML = "<style>" + "a{b:c}@media x{".repeat(400) + "}".repeat(400) + "{{{}" + ":host(:host(:host())){x:y}::slotted(){}" + "</style>";
+document.body.appendChild(st);
+document.body.setAttribute("data-done", "shadow");
+</script></body></html>
