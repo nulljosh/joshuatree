@@ -308,11 +308,38 @@ static void random_play(void) {
     }
 }
 
+/* 26.16.2: a window wider than 1024 (full screen at 1080p) is drawn to its right edge; the cap was 1024 columns */
+static void wide_window(void) {
+    WW = 1100; WH = 600; jt_window_open_hires(&win);
+    load(1); place(3, 1, 0);
+    for (int i = 0; i < 1100 * 700; i++) pix[i] = 0x00FF00FF;
+    render();
+    int stale = 0, from = -1;
+    for (int y = 0; y < vh(); y++) for (int x = 0; x < WW; x++) if (pix[y * WW + x] == 0x00FF00FF) { stale++; if (from < 0 || x < from) from = x; }
+    if (stale) FAIL("a 1100-wide window left %d view pixels undrawn, from column %d", stale, from);
+    WW = 800; WH = 540; jt_window_open_hires(&win);
+}
+
+/* 26.16.2: a window shrunk below the HUD (1 x 1 up) plays and draws with nothing outside its own buffer; its view
+   height went negative before, and the projection shifted a negative number */
+static void tiny_windows(void) {
+    static const int SZ[][2] = {{1, 1}, {8, 8}, {40, 30}, {120, 80}, {200, 60}, {300, 45}};
+    for (unsigned s = 0; s < sizeof SZ / sizeof SZ[0]; s++) {
+        WW = SZ[s][0]; WH = SZ[s][1]; jt_window_open_hires(&win);
+        win.pixels = malloc((size_t)WW * WH * 4);   /* exactly the window, so ASan sees any stray write */
+        load(1); place(3, 1, 0); mapon = 1; over = 0;
+        for (int i = 0; i < 300; i++) { key("  \x80\x81\x82\x83m"[i % 7]); tick(); render(); }
+        for (over = 1; over <= 3; over++) render();
+        free(win.pixels);
+    }
+    WW = 800; WH = 540; jt_window_open_hires(&win); over = 0;
+}
+
 int main(void) {
     jt_window_open_hires(&win);
     if (!buffers()) { puts("FAIL: no buffers"); return 1; }
-    first_shot(); art_and_light(); autoplay(); textures_and_light(); doors_and_levels(); pickups(); shots(); spitting(); death_and_hud(); random_play();
+    first_shot(); art_and_light(); autoplay(); textures_and_light(); doors_and_levels(); pickups(); shots(); spitting(); death_and_hud(); wide_window(); tiny_windows(); random_play();
     if (fails) { printf("FAIL: %d Depths rule(s) broke\n", fails); return 1; }
-    puts("PASS: Depths on the host under ASan and UBSan: the first shot downs the grub ahead; walls are textured, brick then stone, the floor and ceiling lit near and dark far; torches flame on the walls and light the floor warm, the grub's eyes glow, a shot flashes, walking sways the gun; a plain player gets through both levels; a locked door holds without the key and opens with it; level 1's pale door leads to level 2, whose pale door is the way out; health packs heal 25 to 100 and wait at full health, shells add 10 to at most 50, the key is carried; a brute takes three shots, a spitter two, no shells no shot; a spitter's bolt hurts 8 and dies on walls; death tints the view red; the minimap shows you and only what you have seen, m hides it; 60000 steps of random play at two window sizes kept every count in range");
+    puts("PASS: Depths on the host under ASan and UBSan: the first shot downs the grub ahead; walls are textured, brick then stone, the floor and ceiling lit near and dark far; torches flame on the walls and light the floor warm, the grub's eyes glow, a shot flashes, walking sways the gun; a plain player gets through both levels; a locked door holds without the key and opens with it; level 1's pale door leads to level 2, whose pale door is the way out; health packs heal 25 to 100 and wait at full health, shells add 10 to at most 50, the key is carried; a brute takes three shots, a spitter two, no shells no shot; a spitter's bolt hurts 8 and dies on walls; death tints the view red; the minimap shows you and only what you have seen, m hides it; a window wider than 1024 is drawn to its edge, one as small as 1 x 1 draws nothing outside itself; 60000 steps of random play at two window sizes kept every count in range");
     return 0;
 }

@@ -49,7 +49,7 @@
 #define MAXE 10
 #define MAXI 8
 #define MAXB 6
-#define MAXCOL 1024
+#define MAXCOL 4096   /* the widest view in logical pixels (26.16.2: was 1024, which left a full-screen 1080p window's right strip undrawn); its buffers are on the heap */
 #define NLEVEL 2
 
 /* # wall, t a wall with a torch on it, P start, E the pale way out, L a locked door (the k key opens it), M grub, S spitter, B brute, h health,
@@ -318,6 +318,8 @@ static struct bolt bolts[MAXB] JT_DATA = {{0, 0, 0, 0, 0}};
 static char map[MH][MW] JT_DATA = {{0}};
 static unsigned char seen[MH][MW] JT_DATA = {{0}};
 static unsigned *tex JT_DATA = 0;                    /* NTEX textures of TS x TS, made for each level, on the heap */
+struct lightwork { int acc[MH + 1][MW + 1], mark[MH + 1][MW + 1], step[MH][MW], q[MW * MH]; };
+static struct lightwork *lw JT_DATA = 0;              /* light_up()'s 4.4 KB of scratch: on the heap, since the i386 user stack is one 4 KB page */
 static int *zbuf JT_DATA = 0;                        /* per ray: the depth of its wall */
 static short *wtop JT_DATA = 0, *wbot JT_DATA = 0;   /* per ray: the device rows its wall covers */
 static unsigned char lv[MH + 1][MW + 1] JT_DATA = {{0}};   /* torch light at each tile corner */
@@ -355,7 +357,7 @@ static int solid(int x, int y) { char c = at(x, y); return c == '#' || c == 't' 
 static int isqrt(int v) { int r = 0; for (int b = 1 << 14; b; b >>= 1) if ((r + b) * (r + b) <= v) r += b; return r; }
 
 static int vw(void) { return (int)win.width > MAXCOL ? MAXCOL : (int)win.width; }
-static int vh(void) { return (int)win.height - HUDH; }
+static int vh(void) { int h = (int)win.height - HUDH; return h < 1 ? 1 : h; }   /* never under a row, so the projection stays defined in a window shrunk below the HUD */
 static void rect(int x, int y, int w, int h, unsigned c) { if (w > 0 && h > 0) jt_fill(&win, x, y, w, h, c); }
 static int text(const char *s, int x, int y, unsigned fg, int face) { return jt_text_draw(&win, face, x, y, fg, s); }
 static unsigned tweak(unsigned c, int d) {   /* each channel moved by d, clamped */
@@ -381,7 +383,8 @@ static int buffers(void) {
     zbuf = (int *)grab(MAXCOL * 4 + 16);
     wtop = (short *)grab(MAXCOL * 2 + 8);
     wbot = (short *)grab(MAXCOL * 2 + 8);
-    return tex && zbuf && wtop && wbot;
+    lw = (struct lightwork *)grab(sizeof *lw);
+    return tex && zbuf && wtop && wbot && lw;
 }
 static int H2(int x, int y, unsigned seed) { return (int)(hash((unsigned)x * 73856093u ^ (unsigned)y * 19349663u ^ seed) & 255); }
 static int vnoise(int x, int y, int s, unsigned seed) {   /* smooth value noise, 0..255, in cells of s texels, tiling across TS */
@@ -485,7 +488,7 @@ static void make_textures(void) {
    face looks into, so it never glows through a wall into the next hall; within those, it falls off with the square
    of the distance and is gone by four and a half tiles. */
 static void light_up(void) {
-    int acc[MH + 1][MW + 1], mark[MH + 1][MW + 1], step[MH][MW], q[MW * MH];
+    int (*acc)[MW + 1] = lw->acc, (*mark)[MW + 1] = lw->mark, (*step)[MW] = lw->step, *q = lw->q;
     for (int y = 0; y <= MH; y++) for (int x = 0; x <= MW; x++) { acc[y][x] = 0; mark[y][x] = -1; }
     for (int ty = 0; ty < MH; ty++) for (int tx = 0; tx < MW; tx++) if (map[ty][tx] == 't') {
         int id = ty * MW + tx, qh = 0, qt = 0;
