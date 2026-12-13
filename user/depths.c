@@ -775,8 +775,14 @@ static void hud(void) {
     x = text(" of ", x, H + 7, HINT, JT_FACE_BODY); utoa10((unsigned)nfoes, b); x = text(b, x, H + 7, DOOR, JT_FACE_BOLD);
     char fit[96];
     const char *msg = note_t && note ? note : "find the key, then the pale door   space fires   arrows walk and turn   m map";
-    msg = jt_text_hints(JT_FACE_BODY, msg, W - 14 - x - 20, fit);   /* clear of the counts */
-    text(msg, W - 14 - jt_text_width(JT_FACE_BODY, msg), H + 7, note_t ? EYES : HINT, JT_FACE_BODY);
+    int room = W - 14 - x - 20, mw;
+    msg = jt_text_hints(JT_FACE_BODY, msg, room, fit);   /* clear of the counts */
+    mw = jt_text_width(JT_FACE_BODY, msg);
+    if (mw <= room) text(msg, W - 14 - mw, H + 7, note_t ? EYES : HINT, JT_FACE_BODY);
+    else if (note_t && note) {   /* 26.16.4: a note with no room beside the counts goes in a band above them, never over them */
+        rect(W / 2 - mw / 2 - 8, H - 24, mw + 16, 22, HUD);
+        text(note, W / 2 - mw / 2, H - 20, EYES, JT_FACE_BODY);
+    }   /* and hints that do not fit are left out */
 }
 
 /* The end of a level, of you, or of the game: the view dimmed and tinted, a title, the count and the time. */

@@ -4,7 +4,7 @@
 # bytes of text and 8 pointers) at its top, and nothing faults when the stack runs off the bottom: the overflow lands
 # in the unused tail of the image window. Depths 26.16.0 did exactly that, a 4548-byte frame in load().
 # This builds every i386 app the Makefile links, and libjt, with their real flags plus -fstack-usage, reads each
-# function's direct calls from the disassembly (llvm-objdump or GNU objdump) and walks the deepest chain from _start,
+# function's direct calls and tail-call jumps from the disassembly (llvm-objdump or GNU objdump) and walks the deepest chain from _start,
 # 4 bytes of return address a call. It fails when a chain passes 3584 bytes (the page less 512 for argv), or any
 # one frame passes 3 KB. System calls switch to the kernel stack and cost nothing here. Calls through a pointer and
 # recursion cannot be followed statically: they are counted and named, not hidden.
@@ -55,6 +55,9 @@ def unit(base):
             last = ("@", sec, int(c.group(1), 16) + 5 + rel)   # with no relocation: this section, the next address plus rel
             calls[cur].add(last); pend = rel
         elif re.search(r"\s(calll?|jmpl?)\s+\*", l): indirect[cur] += 1
+        else:   # a short or conditional jump into another function is a tail call too (snake's full, hamurabi's next_year)
+            j = re.search(r"\s(j[a-z]+)\s+(?:0x)?[0-9a-f]+\s+<([^>+]+)>\s*$", l)
+            if j and j.group(2) != cur: calls[cur].add(j.group(2))
     for f in calls:
         out = set()
         for t in calls[f]:
@@ -65,10 +68,11 @@ def unit(base):
 lsu, lcalls, lind = {}, {}, {}
 for b in glob.glob(d + "/lib/*.dis"):
     s, c, i = unit(b[:-4]); lsu.update(s); lcalls.update(c); lind.update(i)
-fails, worst, n, notes = [], (0, ""), 0, []
+fails, worst, n, notes, edges = [], (0, ""), 0, [], 0
 for b in sorted(glob.glob(d + "/app/*.dis")):
     app = os.path.basename(b)[:-4]; su, calls, ind = unit(b[:-4]); n += 1
     SU = dict(lsu); SU.update(su); CALLS = dict(lcalls); CALLS.update(calls); IND = dict(lind); IND.update(ind)
+    edges += sum(len(v) for v in calls.values())
     for f, s in su.items():
         if s > FRAME: fails.append(f"{app}: {f} uses {s} bytes of stack in one frame, over {FRAME}")
     memo, onpath, rec, ptr = {}, set(), set(), set()
@@ -90,6 +94,9 @@ for b in sorted(glob.glob(d + "/app/*.dis")):
 for f in fails: print("FAIL:", f)
 for x in notes: print("note:", x)
 if n < 30: print(f"FAIL: only {n} i386 apps found"); sys.exit(1)
+# The objdump on this machine may print differently (LLVM here, GNU on CI): a misread would find no calls and pass
+# everything, so a floor on what was read fails it loudly instead.
+if edges < 800 or worst[0] < 2500: print(f"FAIL: the disassembly was misread: {edges} calls found (want 800 or more), deepest chain {worst[0]} (want 2500 or more)"); sys.exit(1)
 if fails: sys.exit(1)
-print(f"PASS: {n} i386 apps, every frame at most {FRAME} bytes and every call chain from _start at most {CHAIN} (deepest {worst[0]}: {worst[1]})")
+print(f"PASS: {n} i386 apps, {edges} calls read, every frame at most {FRAME} bytes and every call chain from _start at most {CHAIN} (deepest {worst[0]}: {worst[1]})")
 PY
