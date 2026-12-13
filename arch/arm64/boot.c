@@ -103,12 +103,13 @@ static unsigned long key_ms(void) {
 /* 15.12.0: the game keys, for JT_SYS_HELD. A game moves once on the press (a JT_EV_KEY) and, from HELD_MS on, a little every
    tick while the key is down, so a held key glides. While a game asks, these keys are not repeated as presses too. */
 #define HELD_MS 120
-static const unsigned char held_codes[8] = { 103, 17, 108, 31, 105, 30, 106, 32 };   /* up w, down s, left a, right d */
-static unsigned long held_at[8], held_asked;   /* when each went down, 0 for up; when a game last asked */
-static int held_key(unsigned code) { for (int i = 0; i < 8; i++) if (held_codes[i] == code) return i; return -1; }
+static const unsigned char held_codes[14] = { 103, 17, 108, 31, 105, 30, 106, 32,    /* up w, down s, left a, right d */
+                                              16, 16, 18, 18, 42, 54 };              /* 26.17.0: q, e, either Shift (JT_HELD_SL, _SR, _RUN) */
+static unsigned long held_at[14], held_asked;   /* when each went down, 0 for up; when a game last asked */
+static int held_key(unsigned code) { for (int i = 0; i < 14; i++) if (held_codes[i] == code) return i; return -1; }
 long keys_held(void) {
     long r = 0; unsigned long t = held_asked = key_ms();
-    for (int i = 0; i < 8; i++) if (held_at[i] && t - held_at[i] >= HELD_MS) r |= 1 << (i / 2);
+    for (int i = 0; i < 14; i++) if (held_at[i] && t - held_at[i] >= HELD_MS) r |= 1 << (i / 2);
     return r;
 }
 static void app_key(unsigned code) {   /* a key down for the app in front, as the codes user/jtsys.h gives every program */

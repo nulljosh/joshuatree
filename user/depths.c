@@ -33,6 +33,13 @@
 #define EYES  0x00F4D35E
 #define GOLD  0x00D9A62B
 #define INK   0x001C1C1E
+/* 26.17.0: JT_SYS_HELD's bits past the four in jtsys.h, from arch/arm64/boot.c's held_codes. Kept here, Depths' alone:
+   jtsys.h is in every landing tile's source hash. */
+#ifndef JT_HELD_SL
+#define JT_HELD_SL  16   /* q, strafe left */
+#define JT_HELD_SR  32   /* e, strafe right */
+#define JT_HELD_RUN 64   /* either Shift */
+#endif
 #define HINT  0x00B3ADA0
 #define HUD   0x00141311
 #define GREEN 0x0097C9A0
@@ -640,6 +647,7 @@ static void cast(void) {
             }
         }
     }
+    if ((Wd & 1) && Wd > 1) for (int y = 0; y < Hd; y++) P[y * DW + Wd - 1] = P[y * DW + Wd - 2];   /* 26.17.0: an odd width at scale 1 has one column past the last ray; it copies its neighbour, or a hit's red edge stayed there */
 }
 
 /* Where a thing falls on screen, in device pixels: its x, its depth (Q16) and the height of a tile there; 0 when it is behind you. */
@@ -736,6 +744,11 @@ static void gun(void) {   /* the shotgun in your hands: it sways as you walk, ki
     art(GUN, GUN_W, GUN_H, gx, gy, gw, gh, 0, f, 0);
 }
 
+/* 26.17.0: the map is drawn with the world's y up, as the view sees it (the camera's right is -y), so a turn left
+   turns the arrow left and a passage on your left is on the arrow's left; it was a mirror image. */
+static void mappos(int wx, int wy, int x0, int y0, int c, int *sx, int *sy) {
+    *sx = x0 + (int)((long long)wx * c >> 16); *sy = y0 + (int)((long long)((MH << 16) - wy) * c >> 16);
+}
 static void minimap(void) {   /* what you have seen, top right: walls, doors, you and the way you face */
     if (!mapon) return;
     int c = 4, x0 = vw() - MW * c - 10, y0 = 10;
@@ -744,13 +757,13 @@ static void minimap(void) {   /* what you have seen, top right: walls, doors, yo
         if (!seen[y][x]) continue;
         char m = map[y][x];
         unsigned col = m == '#' ? (level == 2 ? 0x007A8574 : 0x009A6A50) : m == 't' ? 0x00FF9F3A : m == 'E' ? DOOR : m == 'L' ? GOLD : 0x00332F2A;
-        rect(x0 + x * c, y0 + y * c, c, c, col);
+        rect(x0 + x * c, y0 + (MH - 1 - y) * c, c, c, col);
     }
     for (int i = 0; i < nitems; i++)
-        if (!items[i].taken && items[i].kind == 'k' && seen[items[i].y >> 16][items[i].x >> 16]) rect(x0 + (items[i].x >> 16) * c + 1, y0 + (items[i].y >> 16) * c + 1, 2, 2, GOLD);
-    int mx = x0 + (px * c >> 16), my = y0 + (py * c >> 16);
+        if (!items[i].taken && items[i].kind == 'k' && seen[items[i].y >> 16][items[i].x >> 16]) rect(x0 + (items[i].x >> 16) * c + 1, y0 + (MH - 1 - (items[i].y >> 16)) * c + 1, 2, 2, GOLD);
+    int mx, my; mappos(px, py, x0, y0, c, &mx, &my);
     rect(mx - 1, my - 1, 3, 3, GREEN);
-    rect(mx + (dirx() * 4 >> 14), my + (diry() * 4 >> 14), 1, 1, GREEN);
+    rect(mx + (dirx() * 4 >> 14), my - (diry() * 4 >> 14), 1, 1, GREEN);
 }
 
 static void hud(void) {
@@ -774,7 +787,7 @@ static void hud(void) {
     utoa10((unsigned)kills, b); x = text(b, x, H + 7, DOOR, JT_FACE_BOLD);
     x = text(" of ", x, H + 7, HINT, JT_FACE_BODY); utoa10((unsigned)nfoes, b); x = text(b, x, H + 7, DOOR, JT_FACE_BOLD);
     char fit[96];
-    const char *msg = note_t && note ? note : "find the key, then the pale door   space fires   arrows walk and turn   m map";
+    const char *msg = note_t && note ? note : "find the key, then the pale door   space fires   arrows walk and turn   q e strafe   shift runs   m map";
     int room = W - 14 - x - 20, mw;
     msg = jt_text_hints(JT_FACE_BODY, msg, room, fit);   /* clear of the counts */
     mw = jt_text_width(JT_FACE_BODY, msg);
@@ -792,7 +805,7 @@ static void ending(void) {
     for (unsigned i = 0, nn = W * (unsigned)(vh() * k); i < nn; i++) win.pixels[i] = ((win.pixels[i] >> 2) & 0x003F3F3F) + tint;
     const char *title = over == 2 ? "You died" : over == 1 ? "You got out" : "Level cleared";
     int cx = (int)win.width / 2, y = vh() / 2 - 40;
-    text(title, cx - jt_text_width(JT_FACE_DISPLAY, title) / 2, y, over == 2 ? 0x00F2B8A8 : DOOR, JT_FACE_DISPLAY);
+    text(title, cx - jt_text_width(JT_FACE_BOLD, title) / 2, y, over == 2 ? 0x00F2B8A8 : DOOR, JT_FACE_BOLD);   /* 26.17.0: the display face is digits only, so the title drew blank */
     char b[96]; int n = cat(b, 0, "Level "); n = catn(b, n, level); n = cat(b, n, "   Down "); n = catn(b, n, total);
     n = cat(b, n, "   Time "); n = catn(b, n, played / 6000); n = cat(b, n, played / 100 % 60 < 10 ? ":0" : ":"); catn(b, n, played / 100 % 60);
     text(b, cx - jt_text_width(JT_FACE_BODY, b) / 2, y + 44, HINT, JT_FACE_BODY);
@@ -817,8 +830,9 @@ static void pick(void) {   /* whatever lies where you stand */
     }
 }
 static const char LOCKED[] = "Locked. Find the gold key";
-static void walk(int step) {
-    int nx = px + (int)((long long)dirx() * step >> 14), ny = py + (int)((long long)diry() * step >> 14);
+/* One step along (fx, fy), a Q14 unit vector: walking is along the view, strafing (26.17.0) along the camera plane. */
+static void go(int fx, int fy, int step) {
+    int nx = px + (int)((long long)fx * step >> 14), ny = py + (int)((long long)fy * step >> 14);
     int m = ONE / 5, ex = nx + (nx > px ? m : -m), ey = ny + (ny > py ? m : -m);
     char cx = at(ex >> 16, py >> 16), cy = at(px >> 16, ey >> 16);
     if (cx == 'E' || cy == 'E') {
@@ -838,6 +852,8 @@ static void walk(int step) {
     bob = (bob + (step < 0 ? -step : step)) & 0xFFFFF;   /* only its low bits sway the gun; kept small so it never overflows */
     pick();
 }
+static void walk(int step) { go(dirx(), diry(), step); }
+static void strafe(int step) { go(diry(), -dirx(), step); }   /* + is to the right: the plane the rays fan across */
 /* Whether a point can see you: the straight line between, sampled every quarter tile, crosses no wall. */
 static int sees_from(int fx, int fy) {
     int dx = px - fx, dy = py - fy, n = (iabs(dx) > iabs(dy) ? iabs(dx) : iabs(dy)) / (ONE / 4) + 1;
@@ -914,13 +930,20 @@ static void tick(void) {
 }
 
 static void key(int k) {   /* one key press, after Esc and the crash key */
+    /* 26.17.0: with Shift down (the run) a key comes as its shifted form; each steps half again as far, the run on a PC */
+    int big = (k >= 'A' && k <= 'Z') || k == '<' || k == '>' || (k >= JT_KEY_SLEFT && k <= JT_KEY_SDOWN), st = big ? ONE * 3 / 10 : ONE / 5;
+    if (k >= 'A' && k <= 'Z') k += 32;
+    else if (k == '<' || k == '>') k = k == '<' ? ',' : '.';
+    else if (big) k = k == JT_KEY_SUP ? JT_KEY_UP : k == JT_KEY_SDOWN ? JT_KEY_DOWN : k == JT_KEY_SLEFT ? JT_KEY_LEFT : JT_KEY_RIGHT;
     if (!over) awake = 1;
     if (over) { if (k == ' ') { if (over == 3) { over = 0; load(level + 1); say_n("depths: level ", level); } else start(); } }
     else if (k == 'm') mapon = !mapon;
-    else if (k == JT_KEY_UP || k == 'w') walk(ONE / 5);
-    else if (k == JT_KEY_DOWN || k == 's') walk(-ONE / 5);
+    else if (k == JT_KEY_UP || k == 'w') walk(st);
+    else if (k == JT_KEY_DOWN || k == 's') walk(-st);
     else if (k == JT_KEY_LEFT || k == 'a') ang = (ang + 8) & 255;
     else if (k == JT_KEY_RIGHT || k == 'd') ang = (ang - 8) & 255;
+    else if (k == 'q' || k == ',') strafe(-st);
+    else if (k == 'e' || k == '.') strafe(st);
     else if (k == ' ') fire();
 }
 
@@ -940,6 +963,7 @@ void _start(int argc, char **argv) {
     render();
     say("depths: ready\n");
     unsigned flags = JT_POLL_PRESENT, last = now(), drawn = last;
+    int was = 0;   /* 1 strafing, 2 running last tick, so each start is logged once */
     for (;;) {
         struct jt_event ev;
         int r = jt_window_poll(&ev, flags);
@@ -960,8 +984,15 @@ void _start(int argc, char **argv) {
         if (t != last) {
             unsigned n = t - last; if (n > 5) n = 5;
             int h = over ? 0 : jt_held();   /* 15.12.0: held keys walk and turn smoothly, both at once; about 3 tiles and 250 degrees a second */
-            for (unsigned i = 0; h && i < n && !over; i++) {
-                if (h & (JT_HELD_UP | JT_HELD_DOWN)) walk(h & JT_HELD_UP ? ONE / 33 : -ONE / 33);
+            int st = (h & (JT_HELD_SL | JT_HELD_SR)) != 0, ru = (h & JT_HELD_RUN) && (h & (JT_HELD_UP | JT_HELD_DOWN));
+            if (st && !(was & 1)) say("depths: strafing\n");
+            if (ru && !(was & 2)) say("depths: running\n");   /* when a run starts, whichever key went first */
+            was = st | ru << 1;
+            int mv = h & (JT_HELD_UP | JT_HELD_DOWN | JT_HELD_LEFT | JT_HELD_RIGHT | JT_HELD_SL | JT_HELD_SR);   /* Shift alone moves nothing */
+            for (unsigned i = 0; mv && i < n && !over; i++) {
+                int sp = h & JT_HELD_RUN ? ONE / 20 : ONE / 33;   /* 26.17.0: Shift runs, about 5 tiles a second */
+                if (h & (JT_HELD_UP | JT_HELD_DOWN)) walk(h & JT_HELD_UP ? sp : -sp);
+                if (h & (JT_HELD_SL | JT_HELD_SR)) strafe(h & JT_HELD_SR ? sp * 4 / 5 : -sp * 4 / 5);
                 if (((t - i) & 3) != 3) ang = (ang + (h & JT_HELD_LEFT ? 2 : 0) - (h & JT_HELD_RIGHT ? 2 : 0)) & 255;
                 dirty = 1;
             }

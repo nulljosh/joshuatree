@@ -24,8 +24,15 @@ static int WW = 800, WH = 540;
 #define JT_HELD_DOWN 2
 #define JT_HELD_LEFT 4
 #define JT_HELD_RIGHT 8
+#define JT_HELD_SL 16
+#define JT_HELD_SR 32
+#define JT_HELD_RUN 64
 #define JT_POLL_PRESENT 1
 #define JT_EV_KEY 1
+#define JT_KEY_SLEFT 311
+#define JT_KEY_SRIGHT 312
+#define JT_KEY_SUP 313
+#define JT_KEY_SDOWN 314
 #define JT_KEY_UP 256
 #define JT_KEY_DOWN 257
 #define JT_KEY_ESC 259
@@ -57,7 +64,9 @@ static void jt_fill(struct jt_window_info *w, int x, int y, int cw, int ch, unsi
 }
 static int jt_text_width(int face, const char *s) { (void)face; return 7 * (int)strlen(s); }
 static int spans[64][3], nspans;   /* the text drawn since the last reset: x0, x1, y; for the HUD overlap case */
+static int display_letters;   /* 26.17.0: the display face has digits, minus and degree only; anything else draws blank */
 static int jt_text_draw(struct jt_window_info *w, int face, int x, int y, unsigned rgb, const char *s) {
+    if (face == 2) for (const char *c = s; *c; c++) if (!((*c >= '0' && *c <= '9') || *c == '-' || *c == ' ' || (unsigned char)*c == 0xB0)) { display_letters++; break; }
     if (nspans < 64) { spans[nspans][0] = x; spans[nspans][1] = x + jt_text_width(face, s); spans[nspans][2] = y; nspans++; }
     jt_fill(w, x, y, jt_text_width(face, s), 10, rgb); return x + jt_text_width(face, s);
 }
@@ -227,9 +236,9 @@ static void death_and_hud(void) {
     for (int y = 0; y < H; y += 4) for (int x = 0; x < (int)win.width; x += 4) { r += P(x, y) >> 16 & 255; l += lum(P(x, y)); }
     if (r * l0 * 10 < r0 * l * 12) FAIL("the death screen is not the view dimmed and tinted red (light %ld of %ld, red share %ld/%ld before %ld/%ld)", l, l0, r, l, r0, l0);
     start(); mapon = 1; render();
-    int c = 4, x0 = vw() - MW * c - 10, y0 = 10, mx = x0 + (px * c >> 16), my = y0 + (py * c >> 16);
+    int c = 4, x0 = vw() - MW * c - 10, y0 = 10, mx, my; mappos(px, py, x0, y0, c, &mx, &my);   /* 26.17.0: rows drawn with y up */
     int seen_n = 0; for (int y = 0; y < MH; y++) for (int x = 0; x < MW; x++) seen_n += seen[y][x];
-    if (P(mx, my) != GREEN || seen_n < 8 || seen[14][1] || P(x0 + 1 * c + 1, y0 + 14 * c + 1) != 0x000E0D0C) FAIL("the minimap does not show you and only what you have seen (%d tiles seen)", seen_n);
+    if (P(mx, my) != GREEN || seen_n < 8 || seen[14][1] || P(x0 + 1 * c + 1, y0 + (MH - 1 - 14) * c + 1) != 0x000E0D0C) FAIL("the minimap does not show you and only what you have seen (%d tiles seen)", seen_n);
     key('m'); render();
     if (P(mx, my) == GREEN) FAIL("m did not hide the minimap");
 }
@@ -296,8 +305,78 @@ static void autoplay(void) {
 }
 static unsigned rng = 0x1234567u;
 static unsigned rnd(void) { rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5; return rng; }
+/* 26.17.0: q and e (or , and .) step sideways along the camera plane, the view held still; Shift's capitals step half again as far;
+   a strafe into a wall stops short of it, as a walk does. */
+static void strafing(void) {
+    start(); awake = 1;
+    for (int t = 0; t < 4; t++) {   /* the four ways to face; right is the camera plane, (sin, -cos) */
+        int a = t * 64, ok = 0;
+        for (int y = 1; y < MH - 1 && !ok; y++) for (int x = 1; x < MW - 1 && !ok; x++) {
+            if (solid(x, y) || at(x, y) != '.') continue;
+            int rx = x + (t == 0 ? 0 : t == 1 ? 1 : t == 2 ? 0 : -1), ry = y + (t == 0 ? -1 : t == 1 ? 0 : t == 2 ? 1 : 0);
+            if (at(rx, ry) != '.' || at(2 * x - rx, 2 * y - ry) != '.') continue;
+            ok = 1; place(x, y, a);
+            int x0 = px, y0 = py; key('e');
+            int mx = px - x0, my = py - y0, want = ONE / 5;
+            if (iabs(mx - (rx - x) * want) > 64 || iabs(my - (ry - y) * want) > 64 || ang != a)
+                FAIL("e facing %d moved (%d,%d), not one fifth of a tile to the right (%d,%d)", a, mx, my, (rx - x) * want, (ry - y) * want);
+            key('q'); if (iabs(px - x0) > 64 || iabs(py - y0) > 64) FAIL("q facing %d did not step back left", a);
+            key(','); key('.'); if (iabs(px - x0) > 64 || iabs(py - y0) > 64) FAIL(", and . facing %d are not a left and right step", a);
+            key('E'); int bx = px - x0, by = py - y0; key('Q');
+            if (iabs(bx - mx * 3 / 2) > 64 || iabs(by - my * 3 / 2) > 64 || iabs(px - x0) > 64 || iabs(py - y0) > 64)
+                FAIL("E and Q (Shift) facing %d moved (%d,%d) and back, not half again a step", a, bx, by);
+        }
+        if (!ok) FAIL("no open tile with open tiles both sides facing %d", a);
+    }
+    place(1, 1, 0);
+    for (int i = 0; i < 40; i++) { key(i < 20 ? 'q' : 'e'); if (solid(px >> 16, py >> 16)) FAIL("a strafe went into a wall at %d,%d", px >> 16, py >> 16); }
+}
+static void running(void) {   /* 26.17.0: W walks half again as far as w (Shift down: the run on a PC) */
+    start(); awake = 1;
+    for (int y = 1; y < MH - 1; y++) for (int x = 1; x < MW - 3; x++) {
+        if (at(x, y) != '.' || at(x + 1, y) != '.' || at(x + 2, y) != '.') continue;
+        place(x, y, 0); int x0 = px; key('w'); int w1 = px - x0; key('W'); int w2 = px - x0 - w1;
+        if (w1 != ONE / 5 || w2 != ONE * 3 / 10 || py != y * ONE + ONE / 2) FAIL("w stepped %d and W %d, not %d and %d", w1, w2, ONE / 5, ONE * 3 / 10);
+        return;
+    }
+    FAIL("no three open tiles in a row");
+}
+/* 26.17.0, from a review: the minimap turned the other way from the view; the end titles drew blank; Shift with an arrow,
+   comma or period did nothing; at an odd width the last column kept whatever was there (a hit's red edge). */
+static void review_fixes(void) {
+    for (int a = 0; a < 256; a += 32) {   /* the map: the view's left (minus the camera plane) is the arrow's left on screen */
+        ang = a; int pxs, pys, fxs, fys, lxs, lys;
+        mappos(8 << 16, 5 << 16, 0, 0, 64, &pxs, &pys);
+        mappos((8 << 16) + dirx() * 4, (5 << 16) + diry() * 4, 0, 0, 64, &fxs, &fys);
+        mappos((8 << 16) - planex() * 4 * 16384 / K, (5 << 16) - planey() * 4 * 16384 / K, 0, 0, 64, &lxs, &lys);
+        int fx = fxs - pxs, fy = fys - pys, lx = lxs - pxs, ly = lys - pys;
+        if (iabs(lx - fy) > 2 || iabs(ly + fx) > 2) FAIL("facing %d the map's left (%d,%d) is not a quarter turn left of ahead (%d,%d)", a, lx, ly, fx, fy);
+    }
+    start(); awake = 1; display_letters = 0;
+    for (over = 1; over <= 3; over++) render();
+    over = 0; if (display_letters) FAIL("an end title asked the digits-only display face for letters");
+    int ok = 0;
+    for (int y = 1; y < MH - 1 && !ok; y++) for (int x = 1; x < MW - 3 && !ok; x++) {
+        if (at(x, y) != '.' || at(x + 1, y) != '.' || at(x + 2, y) != '.') continue;
+        ok = 1; place(x, y, 0); int x0 = px; key(JT_KEY_SUP);
+        if (px - x0 != ONE * 3 / 10) FAIL("Shift+Up stepped %d, not %d", px - x0, ONE * 3 / 10);
+        int a0 = ang; key(JT_KEY_SLEFT); if (ang != ((a0 + 8) & 255)) FAIL("Shift+Left did not turn");
+        key(JT_KEY_SRIGHT); key(JT_KEY_SDOWN); if (px != x0 || ang != a0) FAIL("Shift+Right and Shift+Down did not undo it");
+    }
+    place(3, 1, 0);
+    for (int t = 0; t < 4; t++) {
+        ang = t * 64; int x0 = px, y0 = py; key('>'); int dx = px - x0, dy = py - y0; key('<');
+        if (iabs(dx) + iabs(dy) == 0 && !solid((x0 + (diry() >> 14) * ONE) >> 16, (y0 - (dirx() >> 14) * ONE) >> 16)) FAIL("Shift+. (>) facing %d did not strafe", ang);
+    }
+    WW = 801; WH = 540; jt_window_open_hires(&win);
+    for (int i = 0; i < WW * WH; i++) pix[i] = 0x00FF00FF;
+    start(); render(); int stale = 0;
+    for (int y = 0; y < vh(); y++) if (pix[y * WW + WW - 1] == 0x00FF00FF) stale++;
+    if (stale) FAIL("at 801 wide the last column of the view was never drawn (%d rows)", stale);
+    WW = 800; WH = 540; jt_window_open_hires(&win);
+}
 static void random_play(void) {
-    static const int keys[] = {JT_KEY_UP, JT_KEY_UP, JT_KEY_UP, JT_KEY_DOWN, JT_KEY_LEFT, JT_KEY_RIGHT, ' ', ' ', 'm', 'w', 'a'};
+    static const int keys[] = {JT_KEY_UP, JT_KEY_UP, JT_KEY_UP, JT_KEY_DOWN, JT_KEY_LEFT, JT_KEY_RIGHT, ' ', ' ', 'm', 'w', 'a', 'q', 'e', 'E', ',', '>', JT_KEY_SUP, JT_KEY_SLEFT};
     start();
     for (int step = 0; step < 60000; step++) {
         if (step == 30000) { WW = 261; WH = 200; jt_window_open_hires(&win); }
@@ -363,7 +442,7 @@ static void hud_fits(void) {
 int main(void) {
     jt_window_open_hires(&win);
     if (!buffers()) { puts("FAIL: no buffers"); return 1; }
-    first_shot(); art_and_light(); autoplay(); textures_and_light(); doors_and_levels(); pickups(); shots(); spitting(); death_and_hud(); wide_window(); tiny_windows(); hud_fits(); random_play();
+    first_shot(); art_and_light(); autoplay(); textures_and_light(); doors_and_levels(); pickups(); shots(); spitting(); death_and_hud(); strafing(); running(); review_fixes(); wide_window(); tiny_windows(); hud_fits(); random_play();
     if (fails) { printf("FAIL: %d Depths rule(s) broke\n", fails); return 1; }
     puts("PASS: Depths on the host under ASan and UBSan: the first shot downs the grub ahead; walls are textured, brick then stone, the floor and ceiling lit near and dark far; torches flame on the walls and light the floor warm, the grub's eyes glow, a shot flashes, walking sways the gun; a plain player gets through both levels; a locked door holds without the key and opens with it; level 1's pale door leads to level 2, whose pale door is the way out; health packs heal 25 to 100 and wait at full health, shells add 10 to at most 50 and wait while you carry 50, the key is carried; a brute takes three shots, a spitter two, no shells no shot; a spitter's bolt hurts 8 and dies on walls; death tints the view red; the minimap shows you and only what you have seen, m hides it; a window wider than 1024 is drawn to its edge, one as small as 1 x 1 draws nothing outside itself; the HUD's texts never overlap at any width; 60000 steps of random play at two window sizes kept every count in range");
     return 0;
