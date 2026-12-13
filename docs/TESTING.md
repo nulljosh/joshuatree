@@ -8,7 +8,7 @@ Everything here runs on the Pi by itself (Joshua, 2026-11-30: nothing may need t
 
 **Passed on the board, 2026-12-13 (26.17.1):** `board` 4 of 4 (step 59), the Bluetooth mouse paired from Settings, windows dragged and resized with no lag, sharp icons and Launchpad, dark mode. **Failed:** a page load in Blackcomb stops the whole desktop, and Wikipedia draws badly (step 102); windows stop above the dock.
 
-**Next on the board: steps 103 to 106.** 103 needs a release newer than 26.18.0.
+**Next on the board: steps 103 to 108.** 103 needs a release newer than 26.18.0.
 
 1. **10.0 on the monitor.** Boot to the tree, then the desktop. `mem` shows heap pages; `cores` lists cores 1 to 3. Settings, About says 10.0.0.
 2. **Screen reader.** Cmd+F5 or `reader on`. Left and Right along the dock are captioned and spoken.
@@ -118,5 +118,7 @@ Everything here runs on the Pi by itself (Joshua, 2026-11-30: nothing may need t
 104. **Headphones from Settings (26.18.0).** Headphones in pairing mode. Settings, Bluetooth, Look for devices. After about 15 seconds they are in the list; click them, then play a song in Music.
 105. **The mouse comes back.** Leave the mouse alone for five minutes, then move it. The arrow follows within a few seconds.
 106. **Vice and Depths on the board.** Spotlight, `vice`: walk, take a car with E. Spotlight, `depths`: Q and E step sideways, Shift runs. Neither stutters.
+107. **A page loads and nothing stops (26.19.0).** Blackcomb, `en.wikipedia.org/wiki/Joshua_tree`, Enter. While it says loading, drag the window, open Spotlight, type. All of it answers. Esc during a load closes the window at once.
+108. **Brick after a drag (26.19.0).** Open Terminal and type `help`. Open Settings, drag it to the right, close it: the Terminal's text is inside its window. Play Brick and press Esc: no red crash screen.
 
 Steps 1 to 3 are 10.0. Step 4 is 9.0's touch screen. Steps 5 to 9 are the 8.x fixes.

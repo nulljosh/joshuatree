@@ -132,6 +132,7 @@ void console_close(void) {
 void ask_redraw(void);   /* ask.c: the line being typed, back on the ask> row */
 void pane_draw(void) {   /* the frame, the well and the newest lines of cp, in the rectangle as it is now; the caller hides the arrow */
     int s = (int)window_scale();
+    con_fit();   /* 26.19.0: from the rectangle as it is now. Settings, Blackcomb or Brick dragged or resized in this window left the grid where they took it, off the top of the screen at worst, and filling a row up there was a kernel crash (the board, 2026-12-13) */
     console_frame();
     con_live = 1; cp->scrolled = 0;
     unsigned nl = con_nlines(), keep = con_rows > 1 ? (unsigned)con_rows - 1 : 1;

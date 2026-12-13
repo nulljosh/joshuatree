@@ -9,6 +9,7 @@
 #include "../../drivers/net.h"
 #include "../../drivers/http.h"
 #include "tls.h"
+#include "nettask.h"
 #include "../../drivers/inflate.h"
 #include "../../drivers/png.h"
 #include "../../drivers/jpeg.h"
@@ -81,6 +82,7 @@ static unsigned njar;         /* 0RGB, img_w[k] to a row. ponytail: static, 1.9 
 #define CONNECT_TICKS 400
 #define HTTP_TICKS 800
 
+static const char *page_url;               /* 26.19.0: the page's own address while cur holds an image's or a script's: the window can be drawn mid-fetch (nettask.c) */
 static char cur[URL_MAX];                 /* the page on screen, the base for relative links */
 static char links[LINK_MAX][URL_MAX];
 static unsigned nlinks;
@@ -1026,13 +1028,13 @@ int browser_image_tick(void) {   /* 0 nothing to do, 1 an image was tried, 2 it 
     if (!raw) { kputs("browser: image "); kdec(k + 1); kputs(late ? " skipped, too slow\n" : " failed, out of memory\n"); }
     else {
         char page[URL_MAX]; scopy(page, cur, slen(cur), URL_MAX);   /* fetch moves cur to the image's address */
-        cmd_out = sink;
+        cmd_out = sink; page_url = page;
         unsigned n = 0; char *body = 0;
         int got = fetch(img_url[k], raw, cap);
         if (got > 0 && http_status_of(raw, (unsigned)got) == 200) body = page_body(raw, (unsigned)got, &n);
         cmd_out = img_log;
         int ok = body && decode_image(k, (const unsigned char *)body, n);
-        scopy(cur, page, slen(page), URL_MAX);
+        scopy(cur, page, slen(page), URL_MAX); page_url = 0;
         kputs("browser: image "); kdec(k + 1);
         if (ok) { kputs(" "); kdec(img_w[k]); kputs("x"); kdec(img_h[k]); kputs("\n"); } else kputs(" failed\n");
     }
@@ -1481,6 +1483,7 @@ static int tab_command(const char *q, unsigned n) {   /* tab new, tab N, tab clo
 
 /* One command line, after cmd.c trimmed it. 1 when it was a browser command. */
 int browse_command(const char *q, unsigned n) {
+    net_own();   /* 26.19.0: a page still loading finishes first, unless this is that load */
     if (tab_command(q, n)) return 1;
     if (n > 7 && starts(q, "browse ")) {
         unsigned s = 7; while (s < n && q[s] == ' ') s++;
@@ -1605,7 +1608,7 @@ int browse_command(const char *q, unsigned n) {
 /* The Browser window (browser_ui.h) reads the page through these instead of the printed lines. */
 const char *browser_text(unsigned *len) { *len = tlen; return text; }   /* the page as lines of text, '\n' between them, "[N]" after a link */
 const char *browser_title(void) { return title; }                     /* its <title>, up to 60 characters, "" when it has none */
-const char *browser_url(void) { return cur; }                          /* the page on screen, "" before the first */
+const char *browser_url(void) { return page_url ? page_url : cur; }                          /* the page on screen, "" before the first */
 /* 26.0.0, for web.c: the page's image k for an <img src> (the same address to_text kept), or -1; and how many have loaded */
 int browser_image_of(const char *src, unsigned n) {
     char u[URL_MAX]; resolve(src, n, u);
@@ -1635,6 +1638,7 @@ const char *browser_tab_label(unsigned t) {   /* 6.39.0: tab t (0-based) for Bla
    window draws what it leaves, at the same place. 1 when it did. */
 /* 26.7.0: text typed into a field the page's scripts numbered, sent to them as browser_script_click sends a click */
 int browser_script_type(unsigned el, const char *t, unsigned tn) {
+    net_own();
     unsigned long mark = heap_mark();
     char *out; unsigned n;
     int ok = web_type(el, t, tn, &out, &n) && web_load(out, n);
@@ -1663,6 +1667,7 @@ int browser_submit_of(unsigned form) {
     return 0;
 }
 int browser_script_click(unsigned el) {
+    net_own();
     unsigned long mark = heap_mark();
     char *out; unsigned n;
     int ok = web_click(el, &out, &n) && web_load(out, n);
@@ -1670,6 +1675,7 @@ int browser_script_click(unsigned el) {
     return ok;
 }
 void browser_render(const char *html, unsigned n, const char *name) {
+    net_own();
     scopy(cur, name, slen(name), URL_MAX);
     to_text(html, n);
     web_load(html, n);
@@ -1682,15 +1688,17 @@ void browser_render(const char *html, unsigned n, const char *name) {
 /* 6.19.0: GET url quietly for another part of the kernel (ics.c): its body, chunks joined and gzip undone, in a buffer the
    caller's heap mark covers. The HTTP status, or -1 when nothing came back; the page on screen is left alone. */
 int browser_get(const char *url, char **body, unsigned *n) {
+    net_own();
     char was[URL_MAX]; scopy(was, cur, slen(cur), URL_MAX);
     *body = 0; *n = 0;
     unsigned cap; char *raw = raw_alloc(&cap);
     if (!raw) return -1;
     void (*out)(const char *) = cmd_out; cmd_out = sink;
+    const char *shown = page_url; if (!shown) page_url = was;
     int got = fetch(url, raw, cap), st = got > 0 ? http_status_of(raw, (unsigned)got) : -1;
     if ((unsigned)got >= cap - 1) got = -1;   /* 7.6.0: a reply that filled the buffer was cut there; a caller (a calendar, a download) never keeps half of one */
     if (got > 0) *body = page_body(raw, (unsigned)got, n);
-    cmd_out = out;
+    cmd_out = out; page_url = shown;
     scopy(cur, was, slen(was), URL_MAX);
     return *body ? st : -1;
 }

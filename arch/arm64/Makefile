@@ -38,8 +38,8 @@ NETPORT ?= 0
 # The IP stack is the i386 kernel's own drivers/net.c and drivers/http.c, built against drivers/nic.h (-DNET_NIC)
 # instead of the PC network cards. -mstrict-align: a real board's firmware may leave alignment checks on.
 NETCC = $(CC) -DNET_NIC -mstrict-align -I../../drivers -I../../kernel
-NETOBJ = rng.o net.o http.o ip.o clock.o tls.o tls13.o appsig.o store.o update.o browser.o web.o webjs.o dom.o css.o layout.o paint.o webtext.o kavi.o mail.o ics.o nimble.o print.o $(BSSLOBJ)
-NETLD = rng.o net.o http.o ip.o clock.o tls.o tls13.o appsig.o store.o update.o browser.o web.o webjs.o dom.o css.o layout.o paint.o webtext.o kavi.o mail.o ics.o nimble.o print.o --start-lib $(BSSLOBJ) --end-lib   # lld pulls only the BearSSL objects tls.c uses
+NETOBJ = rng.o net.o http.o ip.o clock.o tls.o tls13.o appsig.o store.o update.o nettask.o browser.o web.o webjs.o dom.o css.o layout.o paint.o webtext.o kavi.o mail.o ics.o nimble.o print.o $(BSSLOBJ)
+NETLD = rng.o net.o http.o ip.o clock.o tls.o tls13.o appsig.o store.o update.o nettask.o browser.o web.o webjs.o dom.o css.o layout.o paint.o webtext.o kavi.o mail.o ics.o nimble.o print.o --start-lib $(BSSLOBJ) --end-lib   # lld pulls only the BearSSL objects tls.c uses
 all: kernel8.elf
 rng.o: rng.c rng.h
 	$(CC) -c $< -o $@

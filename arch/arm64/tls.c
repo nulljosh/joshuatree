@@ -8,6 +8,7 @@
 #include "../../drivers/net.h"
 #include "../../drivers/http.h"
 #include "tls.h"
+#include "nettask.h"
 #include "rng.h"
 #include "tls_ta.h"
 
@@ -188,6 +189,7 @@ static char old_host[OLD_MAX][64]; static unsigned old_next;
 static int host_is(const char *a, const char *b) { unsigned k = 0; while (k < 63 && a[k] && a[k] == b[k]) k++; return k == 63 || a[k] == b[k]; }
 static int speaks12(const char *h) { for (int i = 0; i < OLD_MAX; i++) if (old_host[i][0] && host_is(old_host[i], h)) return 1; return 0; }
 int tls_connect(unsigned ip, unsigned short port, const char *host) {
+    net_own();
     kept_lport = 0; kept_port = port; cur_ip = ip; cur_port = port; mode13 = 0; want13 = host && *host && !speaks12(host);
     tls_err = 0; read_ticks = TLS_READ_TICKS;
     if (!host || !*host) { tls_err = TLS_ERR_CONNECT; return -1; }   /* no name would mean no name check */
@@ -196,6 +198,7 @@ int tls_connect(unsigned ip, unsigned short port, const char *host) {
     return 0;
 }
 int tls_handshake(void) {
+    net_own();
     if (want13) {   /* 21.1.0: TLS 1.3 first */
         want13 = 0;
         int r = tls13_handshake(&xc.vtable, cur_host, read_ticks);
@@ -241,6 +244,7 @@ static int reply_complete(const char *p, unsigned n) {
 }
 extern void (*net_progress)(const char *reply, unsigned have);   /* drivers/net.c */
 int tls_exchange(const void *request, unsigned request_len, char *out, unsigned max) {
+    net_own();
     if (io_write(request, request_len) != 0) return failed();
     int total = 0;
     while ((unsigned)total < max) {
@@ -272,6 +276,7 @@ void tls_close(void) { if (mode13) tls13_close(); mode13 = 0; tcp_close(); }
 /* 6.20.0: STARTTLS. The TCP connection a plain-text protocol opened (SMTP on 587) becomes TLS, checked against host like
    any other; tls_handshake runs next. */
 int tls_upgrade(const char *host) {
+    net_own();
     tls_err = 0; read_ticks = TLS_READ_TICKS; mode13 = want13 = 0;   /* STARTTLS stays on TLS 1.2: there is no second connection to fall back on */
     if (!host || !*host) { tls_err = TLS_ERR_CONNECT; tcp_close(); return -1; }
     if (!setup(host)) { tls_err = TLS_ERR_ENTROPY; tcp_close(); return -1; }
@@ -295,6 +300,7 @@ int tls_exchange_timeout(const void *request, unsigned request_len, char *out, u
    *hs). A kept connection the server has since closed answers nothing: the request goes once more on a new one. The
    request must not say Connection: close. */
 int tls_ask(unsigned ip, unsigned short port, const char *host, const void *request, unsigned request_len, char *out, unsigned max, unsigned reply_ticks, unsigned *hs) {
+    net_own();   /* 26.19.0: before `reused` is read: a page load under way may open a connection of its own */
     int reused = kept_lport && kept_lport == tcp_stream_port() && kept_port == port && ticks() - kept_at < KEEP_TICKS;
     for (unsigned k = 0; reused && (host[k] || cur_host[k]); k++) if (host[k] != cur_host[k]) reused = 0;
     if (reused && !tcp_alive(100)) {   /* 21.2.0 keep-alive: the server closed it or went quiet, so a new one straight away */

@@ -222,10 +222,13 @@ _Static_assert(UP_ASTACK + APP_STACK_PAGES * 4096UL <= UP_HEAP_LO, "the app stac
 #define ARENA_SIZE ((unsigned long)ARENA_BLOCKS << 21)
 _Static_assert(UP_WIN + UWIN_MAX == ARENA_SIZE, "the window buffer ends where the arena does");
 unsigned long heap_next;
+static unsigned long heap_lim = HEAP_END;   /* 26.19.0: lower while a nettask has the top of the heap, and the task's own end during its turn */
+unsigned long heap_limit(void) { return heap_lim; }
+void heap_set_limit(unsigned long end) { heap_lim = end; }
 unsigned heap_oom;   /* allocations refused so far: fb_init tells an out-of-memory font failure from a bad font */
 void *kmalloc(unsigned int n) {   /* the name and shape drivers/ttf.c expects; 0 when the heap is full, and every caller checks */
     unsigned long p = (heap_next + 15) & ~15UL;
-    if (p + n > (unsigned long)_heap_start + HEAP_SIZE) { heap_oom++; return 0; }
+    if (p + n > heap_lim) { heap_oom++; return 0; }
     heap_next = p + n;
     return (void *)p;
 }
@@ -1155,7 +1158,7 @@ void exc_el0_sync(struct frame *f, const unsigned long *fp) {   /* fp: the app's
             else if (n == JT_SYS_TASKS) {
                 if (!a0 || !user_writable(a0, 20)) r = -14;
                 else {   /* 20.1.0: struct jt_tasks whole: ticks, the kernel heap's free and total KiB, this app's slot, a bit per live slot */
-                    unsigned v[5] = { (unsigned)(cnt_now() / (cnt_hz() / 100)), (unsigned)((HEAP_END - heap_next) >> 10), (unsigned)(HEAP_SIZE >> 10), ap->slot, 0 };
+                    unsigned v[5] = { (unsigned)(cnt_now() / (cnt_hz() / 100)), (unsigned)((heap_lim - heap_next) >> 10), (unsigned)(HEAP_SIZE >> 10), ap->slot, 0 };
                     for (unsigned i = 0; i < APP_SLOTS; i++) if (apps[i].cur) v[4] |= 1u << i;
                     for (int i = 0; i < 20; i++) ((unsigned char *)a0)[i] = (unsigned char)(v[i / 4] >> (8 * (i % 4)));
                     r = 0;
@@ -1972,5 +1975,10 @@ unsigned mbox_clock_rate(unsigned id) {   /* emmc.c: a firmware clock's rate in 
 #endif
 void fb_rect(int x, int y, int w, int h, unsigned c) {
     if (fb_swap) c = (c & 0xFF00FF00u) | (c >> 16 & 0xFF) | (c & 0xFF) << 16;
-    for (int j = y; j < y + h; j++) for (int i = x; i < x + w; i++) fb[j * fb_pitch + i] = c;
+    int x1 = x + w, y1 = y + h;   /* 26.19.0: only what is on the screen: a row above it wrapped to 16 GB past fb, a kernel crash on the board */
+    if (x < 0) x = 0;
+    if (y < 0) y = 0;
+    if (x1 > (int)fb_w) x1 = (int)fb_w;
+    if (y1 > (int)fb_h) y1 = (int)fb_h;
+    for (int j = y; j < y1; j++) for (int i = x; i < x1; i++) fb[(unsigned)j * fb_pitch + (unsigned)i] = c;
 }

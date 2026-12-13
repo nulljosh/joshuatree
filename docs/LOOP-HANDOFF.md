@@ -12,11 +12,13 @@ Every setup step needs a button in Settings or the app, never the Terminal alone
 
 Still owed on the board: the steps of `docs/TESTING.md` from 49 that Joshua has not called.
 
-26.18.0 put Software Update and classic Bluetooth in Settings (TESTING.md 103 and 104).
+26.18.0 put Software Update and classic Bluetooth in Settings (TESTING.md 103 and 104). 26.19.0 loads Blackcomb's pages beside the desktop and fixes the kernel crash the board had on closing Brick (107 and 108).
+
+`arm64-browser-check.py` fails one line on the Mac Mini (the second connection resuming its TLS session), on 26.18.0 too, though CI passed that version. The Mac has Python 3.15.2 with OpenSSL 4.1.1; whether that is the cause is not known.
 
 ## Next, in order
 
-1. Blackcomb: a page load stops the whole desktop (`browser_get` waits on the network inside the main loop), and Wikipedia draws badly. The window lays out at 434 px at 2x, the top of the page is mostly blank, then the menu as big blue links, and the article is far down. Seen on the Pi and in QEMU.
+1. Blackcomb draws Wikipedia badly: the engine has no flexbox, no CSS variables (`var()`) and no `calc()`, so every menu is a tall list of blue links. `tools/web/jtlayout.c` draws the page on the Mac in a second. Then a page zoom that matches the interface text (16 CSS px is 32 device px at 1080p, the interface is 24) and a larger first window.
 2. Paddle, our pong: a UI and UX pass.
 3. Windows slide behind the dock, as on a Mac. They stop above it now (`win_move_to`, `win_resize_to`, `win_zoom` in `arch/arm64/windows.c`), and a window must not paint over the dock.
 4. A short welcome film on first boot when the card has no account: our own drawing, before the welcome cards in `arch/arm64/login_ui.h`.
@@ -27,6 +29,9 @@ Still owed on the board: the steps of `docs/TESTING.md` from 49 that Joshua has 
 9. Sign-in shows the account names to pick from, then the password.
 10. Wi-Fi after a warm restart, gone once in several on 2026-12-06, cause unknown. The mouse too: `bt status` says whether the reconnect run gave up. Do not dial forever (PR 1272).
 11. The Brick app has the Apps icon in Launchpad: give it its own.
+12. The dock's "Apps" label was cut off at the bottom on the board (26.17.1, 2026-12-13): find why.
+13. Weather: bring over what Stormy has and this lacks, and its looks.
+14. Developer tools: a stack trace with function names on a crash, then a way to read the last one after a restart.
 
 ## Restart prompt
 

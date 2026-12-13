@@ -11,6 +11,11 @@
 void (*net_idle)(void);
 void (*net_progress)(const char *reply, unsigned have);   /* 26.18.0: a long download's bytes so far, for whoever shows them (update.c) */
 #define NET_IDLE() do { if (net_idle) net_idle(); } while (0)
+/* 26.19.0 (arch/arm64/nettask.c): net_enter runs at every way into the one connection, so work that is using it can finish
+   first; net_abort makes every client wait give up at once, as at its deadline. Both stay null on i386 and the host. */
+void (*net_enter)(void);
+int net_abort;
+#define NET_ENTER() do { if (net_enter) net_enter(); } while (0)
 #ifdef NET_NIC   /* a build that brings its own card (ARM64): nic.h is the whole hardware interface */
 #include "nic.h"
 #else
@@ -547,6 +552,7 @@ u32 net_get_netmask(void) { return dhcp_netmask; }
 u32 net_get_ip(void) { return our_ip; }
 
 static int resolve_next_hop(u32 dest_ip, u8 mac_out[6]) {
+    NET_ENTER();
     u32 gw = dhcp_gateway_ip ? dhcp_gateway_ip : DEFAULT_GATEWAY_IP;
     u32 next_hop = ((dest_ip ^ our_ip) & LOCAL_SUBNET_MASK) ? gw : dest_ip;
     return arp_resolve(next_hop, mac_out);
@@ -557,11 +563,12 @@ static int resolve_next_hop(u32 dest_ip, u8 mac_out[6]) {
    or nothing answered in wait_ticks. Answers ARP while it waits: the replier learned our address from the datagram, not
    from an ARP request, so it has to ask. The reply is whatever the network sent: the caller must not trust it. */
 int udp_group_ask(u32 group, u16 port, u16 src_port, const void *probe, u32 len, void *reply, u32 max, u32 *from_ip, u32 wait_ticks) {
+    NET_ENTER();
     net_err = NET_ERR_NONE;
     if (!active_send || !udp_broadcast_frame(our_ip, group, src_port, port, probe, len)) { net_err = NET_ERR_SEND; return -1; }
     u8 rx[1514];
     u32 deadline = ticks() + wait_ticks;
-    while (ticks() < deadline) {
+    while (ticks() < deadline && !net_abort) {
         NET_IDLE();
         u32 n = active_receive(rx, sizeof(rx));
         if (!n) continue;
@@ -707,7 +714,7 @@ int dns_resolve(const char *hostname, u32 dns_server_ip, u32 *ip_out) {
 
     u8 rx[1514];
     u32 deadline = ticks() + net_dns_wait_ticks;
-    while (ticks() < deadline) {
+    while (ticks() < deadline && !net_abort) {
         NET_IDLE();
         u32 n = active_receive(rx, sizeof(rx));
         if (n < sizeof(struct eth_header) + sizeof(struct ip_header) + sizeof(struct udp_header)) continue;
@@ -1014,7 +1021,7 @@ int tcp_get_timeout(u32 dest_ip, u16 dest_port, const void *request, u32 request
     u32 paylen;
     int got_synack = 0;
     u32 synack_deadline = ticks() + net_connect_wait_ticks;
-    while (ticks() < synack_deadline && !got_synack) {
+    while (ticks() < synack_deadline && !net_abort && !got_synack) {
         NET_IDLE();
         u32 n = active_receive(rx, sizeof(rx));
         if (n == 0) continue;
@@ -1053,7 +1060,7 @@ int tcp_get_timeout(u32 dest_ip, u16 dest_port, const void *request, u32 request
     u32 total = 0;
     int got_fin = 0;
     u32 data_deadline = ticks() + (reply_timeout_ticks ? reply_timeout_ticks : SLOW_REPLY_TIMEOUT_TICKS);
-    while (ticks() < data_deadline && !got_fin && total < response_maxlen) {
+    while (ticks() < data_deadline && !net_abort && !got_fin && total < response_maxlen) {
         NET_IDLE();
         u32 n = active_receive(rx, sizeof(rx));
         if (n == 0) continue;
@@ -1198,7 +1205,7 @@ int tcp_open(u32 dest_ip, u16 dest_port) {
     for (u32 i = 0; i < sizeof st.have; i++) st.have[i] = 0;
     struct tcp_header *tcp; u8 *payload; u32 paylen;
     u32 deadline = ticks() + net_connect_wait_ticks, wait = 100, again = 0;
-    while ((int)(ticks() - deadline) < 0) {
+    while ((int)(ticks() - deadline) < 0 && !net_abort) {
         if ((int)(ticks() - again) >= 0) {   /* 21.1.0: the SYN again after 1 s, 2 s, 4 s: a lost one no longer ends it */
             tcp_adv_win = (u16)(ST_RING - 1 > 65535 ? 65535 : ST_RING - 1);
             int ok = tcp_send_segment(st.ip, st.mac, st.lport, st.rport, iss, 0, TCP_SYN, 0, 0);
@@ -1223,12 +1230,13 @@ int tcp_open(u32 dest_ip, u16 dest_port) {
     return 0;
 }
 int tcp_write(const void *data, u32 len) {
+    NET_ENTER();
     if (!st.open) return 0;
     const u8 *p = data; u32 sent = 0, deadline = ticks() + net_connect_wait_ticks * 3;
     while (sent < len) {
         u32 chunk = len - sent; if (chunk > TCP_MAX_PAYLOAD) chunk = TCP_MAX_PAYLOAD;
         if (st.snd_nxt - st.snd_una + chunk > ST_SRING) {   /* the ring is full: wait for ACKs, resending as the timer says */
-            if ((int)(ticks() - deadline) >= 0 || st.fin) { net_err = NET_ERR_REPLY_TIMEOUT; return 0; }
+            if ((int)(ticks() - deadline) >= 0 || st.fin || net_abort) { net_err = NET_ERR_REPLY_TIMEOUT; return 0; }
             st_poll();
             continue;
         }
@@ -1243,12 +1251,13 @@ int tcp_write(const void *data, u32 len) {
 }
 /* Bytes read, 0 once the other end closed, -1 when nothing arrived before the deadline. */
 int tcp_read(void *buf, u32 max, u32 timeout_ticks) {
+    NET_ENTER();
     if (!st.open) return 0;
     u8 *out = buf;
     u32 deadline = ticks() + timeout_ticks;
     while (st.rd == (st.fin ? st.fin_seq : st.rcv_nxt)) {   /* nothing in line to hand over yet (a FIN's sequence number is not data) */
         if (st.fin) return 0;
-        if ((int)(ticks() - deadline) >= 0) { net_err = NET_ERR_REPLY_TIMEOUT; return -1; }
+        if ((int)(ticks() - deadline) >= 0 || net_abort) { net_err = NET_ERR_REPLY_TIMEOUT; return -1; }
         if (st_poll()) deadline = ticks() + timeout_ticks;   /* the deadline is for silence, not for the whole reply */
     }
     u16 before = st_window();
@@ -1263,6 +1272,7 @@ int tcp_read(void *buf, u32 max, u32 timeout_ticks) {
    wait_ticks each. A connection kept for the next question (tls.c's tls_ask) asks this first, so a peer that went away
    costs a probe rather than a whole reply timeout. */
 int tcp_alive(u32 wait_ticks) {
+    NET_ENTER();
     if (!st.open) return 0;
     while (st_poll()) {}
     if (st.fin_seen) return 0;
@@ -1271,7 +1281,7 @@ int tcp_alive(u32 wait_ticks) {
     for (int probe = 0; probe < 2; probe++) {
         st_send(st.snd_nxt - 1, TCP_ACK, 0, 0);
         u32 t0 = ticks();
-        while (ticks() - t0 < wait_ticks) {
+        while (ticks() - t0 < wait_ticks && !net_abort) {
             if (!st_poll()) continue;
             if (st.fin_seen) return 0;
             if (st.heard != before) { serial_puts("tcp: keep-alive answered\n"); return 1; }
@@ -1282,6 +1292,7 @@ int tcp_alive(u32 wait_ticks) {
 }
 unsigned tcp_stream_port(void) { return st.open ? st.lport : 0; }   /* 8.5.0: which stream is open, so an app can tell its socket was taken */
 void tcp_close(void) {
+    NET_ENTER();
     if (!st.open) return;
     st_send(st.snd_nxt, TCP_FIN | TCP_ACK, 0, 0);   /* best effort, like tcp_get */
     st.open = 0;
