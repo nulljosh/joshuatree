@@ -3,13 +3,19 @@
 
 Boots headless with `open=dept`. You start facing east down the top corridor
 with a creature four tiles ahead, so space must log "depths: hit 1". The
-picture must show the ceiling and the floor colours and a shaded wall. Then it
-plays the level through: the shortest path to the pale door, by Left, Right
-and Up, firing after every tile, must end in "depths: escaped". Esc must close
-it with exit 0.
+picture must show textured walls (26.16.0: many colours down one column, not
+a flat shade). Then two tiles' walk and
+a quarter turn must each change the picture, m must hide the minimap in the
+top right, and Esc must close it with exit 0.
 
-Discriminating: break the raycaster, the projection that puts the creature
-in the crosshair, the walk or the door, or the key handler in user/depths.c and one of these fails.
+The rules of the game (keys and locked doors, both levels, pickups, the three
+creatures, bolts, light) and a plain player getting through both levels are
+held on the host, where time is exact: tools/checks/depths-host-check.sh.
+A scripted player racing real creatures in QEMU's time was not a fair test.
+
+Discriminating: break the raycaster, the textures, the projection that puts
+the creature in the crosshair, the walk, the map key or the key handler in
+user/depths.c and one of these fails.
 
 Usage: tools/checks/ring3-depths-check.py   (from the repo root, after make kernel.elf)
 """
@@ -23,8 +29,6 @@ LOG = os.path.join(TMP, "serial.log")
 DUMP = os.path.join(TMP, "fb.raw")
 FB = 0xfd000000; W, H = 1920, 1080
 PORT = free_port()
-CEIL = (0x2A, 0x27, 0x24)
-FLOOR = (0x5A, 0x53, 0x4B)
 WIN = (100, 150, 1780, 800)   # device pixels inside the app window, below its title bar, above its HUD
 
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -73,51 +77,33 @@ try:
     if not wait_serial("depths: ready", 10):
         fails.append("the program never drew its first frame")
     time.sleep(0.5)
-    a = frame()
+    for _ in range(50):   # the window can take a moment to reach the screen: wait until the crop is not one flat colour
+        a = frame()
+        if len(set(a.crop((0, 0, a.width, a.height // 2)).getdata())) > 20: break
+        time.sleep(0.2)
     if os.environ.get("JT_SHOT"): a.save(os.environ["JT_SHOT"])
-    px = [a.getpixel((x, y)) for y in range(0, a.height, 6) for x in range(0, a.width, 6)]
-    ceil, floor = sum(p == CEIL for p in px), sum(p == FLOOR for p in px)
-    wall = sum(p[0] > p[2] + 40 and p not in (CEIL, FLOOR) for p in px)
-    print(f"samples: ceiling {ceil}, floor {floor}, wall {wall} of {len(px)}")
-    if ceil < len(px) // 10 or floor < len(px) // 10 or wall < len(px) // 20:
-        fails.append("the first frame is not a ceiling, a floor and shaded walls")
+    hh = a.height
+    cols = max(len({a.getpixel((x, y)) for y in range(hh // 2 - 60, hh // 2 + 60)}) for x in range(40, a.width - 40, 37))
+    print(f"up to {cols} colours down a column of the first frame")
+    if cols < 6:
+        fails.append("the walls are flat colour, not textured (%d colours a column at most)" % cols)
 
     key("spc")
     if not wait_serial("depths: hit 1", 3):
         fails.append("space did not hit the creature straight ahead")
-    # 2. play it through: the shortest way to the pale door, turning by Left/Right and walking by Up, a shot after
-    # every tile. Each Up is a fifth of a tile and eight Lefts are a quarter turn, so the walk lands on tile centres.
-    MAZE = [l.split('"')[1] for l in open("user/depths.c").read().split("static const char MAP[MH][MW + 1] = {")[1].split("};")[0].strip().splitlines()]
-    start = next((x, y) for y, r in enumerate(MAZE) for x, ch in enumerate(r) if ch == "P")
-    door = next((x, y) for y, r in enumerate(MAZE) for x, ch in enumerate(r) if ch == "E")
-    prev, todo = {start: None}, [start]
-    while todo:
-        x, y = todo.pop(0)
-        for dx, dy in ((1, 0), (0, 1), (-1, 0), (0, -1)):
-            n = (x + dx, y + dy)
-            if n not in prev and MAZE[n[1]][n[0]] != "#": prev[n] = (x, y); todo.append(n)
-    path, at = [], door
-    while at: path.append(at); at = prev[at]
-    path.reverse()
-    facing, seen_bites = 0, 0   # east; Left adds a quarter turn toward +y
-    for (x0, y0), (x1, y1) in zip(path, path[1:]):
-        need = {(1, 0): 0, (0, 1): 1, (-1, 0): 2, (0, -1): 3}[(x1 - x0, y1 - y0)]
-        turn = (need - facing) % 4
-        for _ in range(8 * (turn if turn < 3 else 1)): key("left" if turn < 3 else "right")
-        facing = need
-        for _ in range(5): key("up")
-        if "depths: escaped" in serial() or "depths: down" in serial(): break
-        key("spc")
-        bitten = serial().count("depths: health ")
-        if bitten > seen_bites:   # something is biting: look all the way round, firing at each quarter, like a player would
-            seen_bites = bitten
-            for _ in range(8):   # an eighth of a turn at a time
-                for _ in range(4): key("left")
-                key("spc")
-    healths = [int(l.rsplit(" ", 1)[1]) for l in serial().splitlines() if "depths: health " in l]
-    print(f"walked {len(path) - 1} tiles to the door, {serial().count('depths: hit ')} creatures down, health {healths[-1] if healths else 100}")
-    if not wait_serial("depths: escaped", 3):
-        fails.append("the walk to the pale door did not get out" + (" (the creatures got you first)" if "depths: down" in serial() else ""))
+    # 2. a walk, a turn, the map key: each must change what is drawn
+    time.sleep(0.3); before = frame()
+    for _ in range(10): key("up")
+    time.sleep(0.4); walked = frame()
+    for _ in range(8): key("left")
+    time.sleep(0.4); turned = frame()
+    def differ(p, q): return sum(1 for x, y in zip(p.getdata(), q.getdata()) if x != y)
+    print(f"pixels changed: walk {differ(before, walked)}, turn {differ(walked, turned)}")
+    if differ(before, walked) < 5000: fails.append("two tiles' walk did not change the picture")
+    if differ(walked, turned) < 5000: fails.append("a quarter turn did not change the picture")
+    mm = (turned.width - 260, 0, turned.width, 220)
+    key("m"); time.sleep(0.4); hidden = frame()
+    if differ(turned.crop(mm), hidden.crop(mm)) < 200: fails.append("m did not hide the minimap")
 
     exits = serial().count("DEPTHS.BIN exited 0")
     key("esc")
@@ -143,4 +129,4 @@ if fails:
     print("--- serial tail ---")
     print(serial()[-1500:])
     sys.exit(1)
-print("PASS: Depths ran at ring 3, drew walls, floor and ceiling, hit the creature ahead, walked the maze to the door and got out, and closed on Esc")
+print("PASS: Depths ran at ring 3, drew textured walls, hit the creature ahead, walked, turned and hid its minimap, and closed on Esc")
