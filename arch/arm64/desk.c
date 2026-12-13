@@ -404,7 +404,7 @@ struct menu_notice notice;
 int notice_up(void) { return notice.text[0] != 0; }   /* boot.c: a notice is showing, so the loop keeps polling */
 static unsigned *mb_save; static int mb_h, mb_x0;
 int focus_on; static unsigned focus_held; static int focus_hit[2]; void focus_set(int on);   /* 13.7.0, below */
-static int mb_hit[4][2];   /* the status icons' columns in physical pixels: power, sound, Wi-Fi, clock (menubar_wifi sets them) */
+static int mb_hit[5][2];   /* the status icons' columns in physical pixels: power, sound, Wi-Fi, clock (menubar_wifi sets them) */
 static int mb_wifi = -1;   /* the Wi-Fi state last shown (0 off, 1 working, 2 connected), so the clock can redraw alone each minute */
 static int clock_minute = -1;
 /* Vancouver stays UTC-7 from March 8, 2026. Earlier dates retain the seasonal rule. */
@@ -471,8 +471,30 @@ void menubar_wifi(int state) {
         clkbuf[n++] = ' '; clkbuf[n++] = h >= 12 ? 'P' : 'A'; clkbuf[n++] = 'M'; clkbuf[n] = 0;
         clock_minute = (int)(h * 60 + m);
     }
-    int cx = W - sg(16) - text_width(2, clk, sg(120));
+    /* 26.17.3, Joshua: who is signed in is a person at the bar's right end, not a grey name after the title (macOS's
+       place for it). Head and shoulders in the bar's ink, 4x4 samples a pixel like the fan, so it stays sharp. */
+    int us = current_user[0] ? sg(16) : 0, ux = W - sg(14) - us;
+    int cx = (us ? ux - sg(14) : W - sg(16)) - text_width(2, clk, sg(120));
     text_draw(2, clk, cx, (mb + sg(8)) / 2, sg(120), fb_color(BAR_INK), fb, fb_pitch, W, H);
+    if (us) {
+        unsigned uink = fb_color(BAR_INK); int uy = (mb - 1 - us) / 2, S8 = us * 8;
+        for (int y = 0; y < us; y++) for (int x = 0; x < us; x++) {
+            int hit = 0;
+            for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) {   /* eighths of a pixel, X from the middle */
+                int X = 8 * x + 2 * i + 1 - S8 / 2, Y = 8 * y + 2 * j + 1, hy = S8 * 30 / 100, hr = S8 * 21 / 100;
+                int in = X * X + (Y - hy) * (Y - hy) <= hr * hr;   /* the head */
+                if (!in && Y <= S8) {   /* the shoulders: the top half of an ellipse on the box's bottom edge */
+                    long long rx = S8 * 44 / 100, ry = S8 * 40 / 100, dy = Y - S8;
+                    in = (long long)X * X * ry * ry + dy * dy * rx * rx <= rx * rx * ry * ry;
+                }
+                hit += in;
+            }
+            if (!hit) continue;
+            unsigned *d = fb + (unsigned)(uy + y) * fb_pitch + (unsigned)(ux + x), o = 0;
+            for (int b = 0; b <= 16; b += 8) o |= (((uink >> b & 0xFF) * (unsigned)hit + (*d >> b & 0xFF) * (16u - (unsigned)hit)) / 16) << b;
+            *d = o;
+        }
+    }
     int R = sg(11), th = sg(3) / 2 < 2 ? 2 : sg(3) / 2, dr = sg(3) / 2, ox = cx - sg(16) - R, oy = mb / 2 + sg(5);   /* the classic fan: a dot, then three arcs above it */
     unsigned ink = fb_color(WIFI_INK);   /* the clock's ink in every state, joined or not (3.19.1: no grey icons) */
     for (int y = -R - 1; y <= dr + 1; y++) for (int x = -R - 1; x <= R + 1; x++) {
@@ -528,14 +550,15 @@ void menubar_wifi(int state) {
     mb_hit[0][0] = bat_pct >= 0 ? wx - sg(5) : 0; mb_hit[0][1] = bat_pct >= 0 ? wx + isz + sg(5) : 0;   /* the battery, when there is one */
     mb_hit[1][0] = sx - sg(5); mb_hit[1][1] = sx + isz + sg(5);         /* sound */
     mb_hit[2][0] = ox - R - sg(5); mb_hit[2][1] = ox + R + sg(5);       /* Wi-Fi */
-    mb_hit[3][0] = cx - sg(5); mb_hit[3][1] = W;                        /* the clock */
-    {   static int said[4][2];   /* where the icons are, said when they move (the check clicks them; the clock's width changes with the minute) */
+    mb_hit[3][0] = cx - sg(5); mb_hit[3][1] = us ? ux - sg(7) : W;     /* the clock */
+    mb_hit[4][0] = us ? ux - sg(7) : 0; mb_hit[4][1] = us ? W : 0;      /* 26.17.3: the user, to Settings' Users */
+    {   static int said[5][2];   /* where the icons are, said when they move (the check clicks them; the clock's width changes with the minute) */
         int moved = 0;
-        for (int i = 0; i < 4; i++) for (int j = 0; j < 2; j++) if (said[i][j] != mb_hit[i][j]) { said[i][j] = mb_hit[i][j]; moved = 1; }
+        for (int i = 0; i < 5; i++) for (int j = 0; j < 2; j++) if (said[i][j] != mb_hit[i][j]) { said[i][j] = mb_hit[i][j]; moved = 1; }
         if (moved) {
-            static const char *const nm[4] = { "battery", "sound", "wifi", "clock" };
+            static const char *const nm[5] = { "battery", "sound", "wifi", "clock", "user" };
             con_quiet = 1; uart_puts("menubar icons");
-            for (int i = 0; i < 4; i++) { if (mb_hit[i][1] <= mb_hit[i][0]) continue; uart_putc(' '); uart_puts(nm[i]); uart_putc(' '); uart_dec((unsigned)mb_hit[i][0]); uart_putc('-'); uart_dec((unsigned)mb_hit[i][1]); }
+            for (int i = 0; i < 5; i++) { if (mb_hit[i][1] <= mb_hit[i][0]) continue; uart_putc(' '); uart_puts(nm[i]); uart_putc(' '); uart_dec((unsigned)mb_hit[i][0]); uart_putc('-'); uart_dec((unsigned)mb_hit[i][1]); }
             uart_putc('\n');
         }
     }
@@ -545,11 +568,11 @@ void menubar_wifi(int state) {
     fb_flush(mb_x0, 0, W - mb_x0, mb);
 }
 int menubar_click(int x, int y) {
-    static const int section[4] = { SET_DISPLAY, SET_SOUND, SET_ABOUT, SET_TIME };   /* the battery: Display, where dimming and the saver are */
-    static const char *const name[4] = { "battery", "sound", "wifi", "clock" };
+    static const int section[5] = { SET_DISPLAY, SET_SOUND, SET_ABOUT, SET_TIME, SET_USERS };   /* the battery: Display, where dimming and the saver are */
+    static const char *const name[5] = { "battery", "sound", "wifi", "clock", "user" };
     if (!fb || y >= mb_h) return 0;
     if (focus_hit[1] > focus_hit[0] && x >= focus_hit[0] && x < focus_hit[1]) { focus_set(0); return 1; }
-    for (int i = 0; i < 4; i++) if (mb_hit[i][1] > mb_hit[i][0] && x >= mb_hit[i][0] && x < mb_hit[i][1]) {
+    for (int i = 0; i < 5; i++) if (mb_hit[i][1] > mb_hit[i][0] && x >= mb_hit[i][0] && x < mb_hit[i][1]) {
         con_quiet = 1; uart_puts("menubar click "); uart_puts(name[i]); uart_putc('\n');
         /* 13.9.3, Joshua's board test: the pointer sits on the menu bar, which the menu or Settings repaints under it, so the
            arrow went missing until it moved. Lift it first, put it back after. */
@@ -803,7 +826,7 @@ static void desktop_chrome(void) {   /* the mark, the title, the status icons an
     if (text_ok) {
         menu_mark_paint(sg(24), mb / 2, sg(20), BAR_INK);   /* the mark in the corner, the i386 menu bar's */
         text_draw(1, "Joshua Tree", sg(40), (mb + sg(8)) / 2, sg(130), fb_color(BAR_INK), fb, fb_pitch, W, H);   /* menu bar title: bold sans, 13 on the grid, ink */
-        if (current_user[0]) text_draw(1, current_user, sg(40) + text_width(1, "Joshua Tree", sg(130)) + sg(14), (mb + sg(8)) / 2, sg(130), fb_color(0x003A3A3C), fb, fb_pitch, W, H);   /* 4.9.0: who is signed in, after the title; 15.12.0: dark grey, the sand accent could not be read on the board */
+        /* 26.17.3: the signed-in user is a person at the bar's right end now (menubar_wifi), not a name after the title */
         menubar_wifi(mb_wifi < 0 ? 1 : mb_wifi);   /* replaces the ARM64 badge: wifi.c moves it along as the chip comes up */
     } else uart_puts(heap_oom ? "oom text\n" : "M1d text FAIL\n");
 }
