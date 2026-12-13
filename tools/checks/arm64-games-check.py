@@ -135,10 +135,18 @@ try:
     assert abs(p4 - p3 - 200) < 12 and paddle() == p4, "Bricks: the paddle did not follow a held mouse (%d to %d), or followed a free one" % (p3, p4)
     close("bricks")
     open_app("depths", "depths")
+    n = len(uart()); key("spc", 60); wait("depths: hit 1", 8, n)   # 26.17.0: Space fires; a grub waits four tiles ahead
     key("left", 50); time.sleep(.3); a = shot("d1"); command("input-send-event", {"events": [{"type": "key", "data": {"down": True, "key": {"type": "qcode", "data": "left"}}}]})
     time.sleep(.5); b = shot("d2"); time.sleep(.4); c = shot("d3")
     command("input-send-event", {"events": [{"type": "key", "data": {"down": False, "key": {"type": "qcode", "data": "left"}}}]}); time.sleep(.4); d = shot("d4"); time.sleep(.4); e = shot("d5")
     assert win(a) != win(b) and win(b) != win(c), "Depths: a held key did not keep turning"
+    def hold(names, secs):   # 26.17.0: keys down together, then up
+        for down in (True, False):
+            command("input-send-event", {"events": [{"type": "key", "data": {"down": down, "key": {"type": "qcode", "data": k}}} for k in names]})
+            if down: time.sleep(secs)
+        time.sleep(.3)
+    n = len(uart()); hold(["q"], .8); wait("depths: strafing", 4, n)
+    n = len(uart()); hold(["shift", "up"], .8); wait("depths: running", 4, n)
     close("depths")
 
     for app, move in (("solitaire", "d"), ("paddle", "w"), ("bricks", "a"), ("depths", "a"), ("snake", "w")):
