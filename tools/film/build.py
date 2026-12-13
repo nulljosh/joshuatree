@@ -44,11 +44,12 @@ SHOTS = [
     (3, CLIP % "samantha" + "@0.4", (780, 750, 620), (830, 750, 590), 1, None),
     (2, CLIP % "dark" + "@2.2", (1140, 540, 1420), (1140, 540, 1390), 1, None),                       # 20: Calendar in Light...
     (2, CLIP % "dark" + "@7.4", (1140, 540, 1390), (1140, 540, 1360), 1, None),                       # ...and the same frame in Dark, on the beat
-    (2, CLIP % "launchpad" + "@1.25", (920, 420, 800), (960, 440, 740), 1, None),
+    (1, CLIP % "launchpad" + "@1.25", (920, 420, 800), (960, 440, 740), 1, None),
+    (2, CLIP % "depths" + "@5.0", (1384, 470, 1060), (1384, 470, 990), 1, None),                      # 26: Depths, the first 3D game, walks and fires
     (1, CLIP % "dark" + "@10.2", (960, 500, 1300), (960, 500, 1240), 1, None),                        # Mission Control, every window dark
     *[(.5, "tools/film/art/tree-%s.jpg" % n, (760, 570, 1500), (760, 570, 1490), 1, None) for n in TREES],
     (2.5, "docs/brand/tree.png#f2b23e", (512, 505, 1400), (512, 505, 1340), 1, None),
-    (3, "docs/hardware/nimbus-hero.jpg", (850, 470, 1120), (830, 520, 1340), .95, None),
+    (2, "docs/hardware/nimbus-hero.jpg", (850, 470, 1120), (830, 520, 1340), .95, None),
     (14, DUNES, (1500, 1080, 2780), (2400, 1080, 2880), 1, ("title",)),
 ]
 BEATS = [sum(s[0] for s in SHOTS[:k]) for k in range(len(SHOTS) + 1)]
