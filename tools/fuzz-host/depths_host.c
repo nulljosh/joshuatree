@@ -179,6 +179,8 @@ static void pickups(void) {
     if (ammo != 13) FAIL("a box of shells gave %d, not 10", ammo - 3);
     place(7, 7, 0); unsigned m = mark(); pick();
     if (!haskey || !said(m, "depths: got key")) FAIL("standing on the key did not pick it up");
+    ammo = 50; items[a].taken = 0; place(10, 3, 0); pick();
+    if (items[a].taken) FAIL("a box of shells was used up at a full 50");   /* 26.16.3: it waits, like a health pack */
     ammo = 48; items[a].taken = 0; place(10, 3, 0); pick();
     if (ammo != 50) FAIL("shells went to %d, past the 50 a player can carry", ammo);
 }
@@ -340,6 +342,6 @@ int main(void) {
     if (!buffers()) { puts("FAIL: no buffers"); return 1; }
     first_shot(); art_and_light(); autoplay(); textures_and_light(); doors_and_levels(); pickups(); shots(); spitting(); death_and_hud(); wide_window(); tiny_windows(); random_play();
     if (fails) { printf("FAIL: %d Depths rule(s) broke\n", fails); return 1; }
-    puts("PASS: Depths on the host under ASan and UBSan: the first shot downs the grub ahead; walls are textured, brick then stone, the floor and ceiling lit near and dark far; torches flame on the walls and light the floor warm, the grub's eyes glow, a shot flashes, walking sways the gun; a plain player gets through both levels; a locked door holds without the key and opens with it; level 1's pale door leads to level 2, whose pale door is the way out; health packs heal 25 to 100 and wait at full health, shells add 10 to at most 50, the key is carried; a brute takes three shots, a spitter two, no shells no shot; a spitter's bolt hurts 8 and dies on walls; death tints the view red; the minimap shows you and only what you have seen, m hides it; a window wider than 1024 is drawn to its edge, one as small as 1 x 1 draws nothing outside itself; 60000 steps of random play at two window sizes kept every count in range");
+    puts("PASS: Depths on the host under ASan and UBSan: the first shot downs the grub ahead; walls are textured, brick then stone, the floor and ceiling lit near and dark far; torches flame on the walls and light the floor warm, the grub's eyes glow, a shot flashes, walking sways the gun; a plain player gets through both levels; a locked door holds without the key and opens with it; level 1's pale door leads to level 2, whose pale door is the way out; health packs heal 25 to 100 and wait at full health, shells add 10 to at most 50 and wait while you carry 50, the key is carried; a brute takes three shots, a spitter two, no shells no shot; a spitter's bolt hurts 8 and dies on walls; death tints the view red; the minimap shows you and only what you have seen, m hides it; a window wider than 1024 is drawn to its edge, one as small as 1 x 1 draws nothing outside itself; 60000 steps of random play at two window sizes kept every count in range");
     return 0;
 }

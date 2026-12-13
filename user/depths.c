@@ -805,7 +805,7 @@ static void pick(void) {   /* whatever lies where you stand */
         struct item *it = &items[i];
         if (it->taken || iabs(it->x - px) > ONE * 45 / 100 || iabs(it->y - py) > ONE * 45 / 100) continue;
         if (it->kind == 'h') { if (health >= 100) continue; health = health + 25 > 100 ? 100 : health + 25; tell("A health pack. +25"); say("depths: got health\n"); }
-        else if (it->kind == 'a') { ammo = ammo + 10 > 50 ? 50 : ammo + 10; tell("A box of shells. +10"); say("depths: got ammo\n"); }
+        else if (it->kind == 'a') { if (ammo >= 50) continue; ammo = ammo + 10 > 50 ? 50 : ammo + 10; tell("A box of shells. +10"); say("depths: got ammo\n"); }
         else { haskey = 1; tell("The gold key. It opens the banded door"); say("depths: got key\n"); }
         it->taken = 1;
     }
