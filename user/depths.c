@@ -481,15 +481,30 @@ static void make_textures(void) {
         }
     }
 }
-static void light_up(void) {   /* each tile corner's torch light: every torch within four and a half tiles, falling off with the square of the distance */
-    for (int vy = 0; vy <= MH; vy++) for (int vx = 0; vx <= MW; vx++) {
-        int L = 0;
-        for (int y = 0; y < MH; y++) for (int x = 0; x < MW; x++) if (map[y][x] == 't') {
-            int dx = 2 * vx - 2 * x - 1, dy = 2 * vy - 2 * y - 1, d2 = dx * dx + dy * dy;   /* doubled, so the torch sits at the tile's centre */
-            if (d2 < 81) { int q = 256 - d2 * 256 / 81; L += q * q >> 8; }
+/* Each tile corner's torch light. A torch lights only the open tiles it can reach in five steps from the hall its
+   face looks into, so it never glows through a wall into the next hall; within those, it falls off with the square
+   of the distance and is gone by four and a half tiles. */
+static void light_up(void) {
+    int acc[MH + 1][MW + 1], mark[MH + 1][MW + 1], step[MH][MW], q[MW * MH];
+    for (int y = 0; y <= MH; y++) for (int x = 0; x <= MW; x++) { acc[y][x] = 0; mark[y][x] = -1; }
+    for (int ty = 0; ty < MH; ty++) for (int tx = 0; tx < MW; tx++) if (map[ty][tx] == 't') {
+        int id = ty * MW + tx, qh = 0, qt = 0;
+        for (int y = 0; y < MH; y++) for (int x = 0; x < MW; x++) step[y][x] = -1;
+        static const int D[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        for (int d = 0; d < 4; d++) { int x = tx + D[d][0], y = ty + D[d][1]; if (!solid(x, y) && step[y][x] < 0) { step[y][x] = 0; q[qt++] = y * MW + x; } }
+        while (qh < qt) {
+            int c = q[qh++], x = c % MW, y = c / MW;
+            for (int vy = y; vy <= y + 1; vy++) for (int vx = x; vx <= x + 1; vx++) {   /* this tile's corners, once a torch */
+                if (mark[vy][vx] == id) continue;
+                mark[vy][vx] = id;
+                int dx = 2 * vx - 2 * tx - 1, dy = 2 * vy - 2 * ty - 1, d2 = dx * dx + dy * dy;   /* doubled, so the torch sits at its tile's centre */
+                if (d2 < 81) { int k = 256 - d2 * 256 / 81; acc[vy][vx] += k * k >> 8; }
+            }
+            if (step[y][x] >= 5) continue;
+            for (int d = 0; d < 4; d++) { int nx = x + D[d][0], ny = y + D[d][1]; if (!solid(nx, ny) && step[ny][nx] < 0) { step[ny][nx] = step[y][x] + 1; q[qt++] = ny * MW + nx; } }
         }
-        lv[vy][vx] = (unsigned char)((L > 255 ? 255 : L) * 5 / 8);   /* at most 160: warm, not blown out */
     }
+    for (int y = 0; y <= MH; y++) for (int x = 0; x <= MW; x++) lv[y][x] = (unsigned char)((acc[y][x] > 255 ? 255 : acc[y][x]) * 5 / 8);   /* at most 160: warm, not blown out */
 }
 static int lightat(int x, int y) {   /* the torch light at a point, between its tile's four corners */
     if (x < 0) x = 0;
@@ -811,7 +826,7 @@ static void walk(int step) {
     }
     if (!solid(ex >> 16, py >> 16)) px = nx;
     if (!solid(px >> 16, ey >> 16)) py = ny;
-    bob += step < 0 ? -step : step;
+    bob = (bob + (step < 0 ? -step : step)) & 0xFFFFF;   /* only its low bits sway the gun; kept small so it never overflows */
     pick();
 }
 /* Whether a point can see you: the straight line between, sampled every quarter tile, crosses no wall. */

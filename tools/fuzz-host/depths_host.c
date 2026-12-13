@@ -124,7 +124,10 @@ static void art_and_light(void) {
     start(); render();
     if (!has(EYES)) FAIL("the grub ahead at the start does not show its glowing eyes");
     int dark = 0; for (int y = 0; y <= MH; y++) for (int x = 0; x <= MW; x++) dark += lv[y][x] == 0;
-    if (lv[0][3] < 100 || lv[0][4] < 100 || dark < 20) FAIL("torch light: %d and %d by the torch over the first hall, %d corners unlit; want bright, bright, 20 or more", lv[0][3], lv[0][4], dark);
+    if (lv[1][3] < 100 || lv[1][4] < 100 || dark < 20) FAIL("torch light: %d and %d under the torch over the first hall, %d corners unlit; want bright, bright, 20 or more", lv[1][3], lv[1][4], dark);
+    /* 26.16.1: the torch over the first hall lights it; the hall below, through a wall, stays dark (it glowed before) */
+    if (lightat(3 * ONE + ONE / 2, 1 * ONE + ONE / 2) < 60 || lightat(3 * ONE + ONE / 2, 3 * ONE + ONE / 2) != 0)
+        FAIL("torchlight shows through a wall: %d under the torch, %d in the hall below it", lightat(3 * ONE + ONE / 2, 1 * ONE + ONE / 2), lightat(3 * ONE + ONE / 2, 3 * ONE + ONE / 2));
     place(3, 1, 192); render();   /* under the first torch, looking at it */
     if (!has(0x00FFC84A)) FAIL("a torch on the wall ahead shows no flame");
     int bx = 0, by = 0, dx = 0, dy = 0, bl = -1, dl = 1 << 20;   /* the most and the least torchlit open tiles that face east down a hall */
@@ -139,7 +142,9 @@ static void art_and_light(void) {
     start(); render(); key(' '); render();
     if (!has(0x00FFF6D0)) FAIL("a shot shows no muzzle flash");
     int b0 = bob; awake = 1; place(1, 1, 0); for (int i = 0; i < 4; i++) walk(ONE / 5);
-    if (bob <= b0) FAIL("walking does not sway the gun");
+    if (bob == b0) FAIL("walking does not sway the gun");
+    bob = 0xFFFF0; walk(ONE / 5);
+    if (bob < 0 || bob > 0xFFFFF) FAIL("the sway counter ran out of its range (%d)", bob);
 }
 static void doors_and_levels(void) {
     start(); awake = 1; place(12, 13, 0); haskey = 0;
