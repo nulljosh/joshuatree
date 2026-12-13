@@ -59,16 +59,26 @@ WIN_OF = {}   # per-tile crop overrides (none now)
 OUT = (984, 462)                    # 820x385 * 0.6, same ratio
 CLIPS = "--clips" in sys.argv
 # What each clip does once its window is up: (keys, seconds after each). Apps with none just open and sit.
-PLAY = {"paddle": [("spc", 0.5)] + [("up", 0.35)] * 6 + [("down", 0.35)] * 6,
-        "bricks": [("spc", 0.6)] + [("left", 0.3)] * 5 + [("right", 0.3)] * 8,
-        "snake": [("right", 0.9), ("up", 0.2), ("left", 0.9), ("down", 0.2)] * 3 + [("right", 0.1)],   # ends heading across the open board   # a small loop: it moves 12 cells a second
-        "calendar": [("right", 0.8)] * 4 + [("left", 0.8)] * 2,
-        "depths": [("up", 0.5)] * 4 + [("left", 0.6), ("up", 0.5), ("up", 0.5), ("spc", 0.8)],
-        "chess": [("spc", 0.3), ("up", 0.3), ("up", 0.3), ("spc", 3.0)],
-        "solitaire": [("d", 0.8)] * 4,
-        "bookrank": [("down", 0.7)] * 4, "curbfind": [("down", 0.7)] * 4, "epiphany": [("down", 0.7)] * 3,
-        "stocks": [("down", 0.8)] * 3, "tonchi": [("1", 1.5), ("2", 1.5)], "hamurabi": [("ret", 1.2)] * 2,
-        "files": [("1", 1.0), ("2", 1.0)]}
+# 26.17.1: each clip runs 15 to 20 seconds and shows several things, not one move on a short loop.
+# A key is a QEMU sendkey name; "t:TEXT" types TEXT (then the wait).
+PLAY = {"paddle": [("spc", 0.5)] + ([("up", 0.35)] * 6 + [("down", 0.35)] * 6) * 3,
+        "bricks": [("spc", 0.6)] + ([("left", 0.3)] * 5 + [("right", 0.3)] * 8 + [("left", 0.3)] * 3) * 3,
+        "snake": [("right", 0.9), ("up", 0.2), ("left", 0.9), ("down", 0.2)] * 7 + [("right", 0.1)],   # a small loop, round and round; ends heading across the open board
+        "calendar": ([("right", 0.8)] * 4 + [("left", 0.8)] * 4) * 2,
+        "depths": [("up", 0.4)] * 3 + [("spc", 0.9), ("e", 0.35), ("e", 0.35), ("spc", 0.9)] + [("left", 0.35)] * 4 + [("up", 0.4)] * 3
+                  + [("m", 1.6)] + [("q", 0.35), ("q", 0.35)] + [("shift-w", 0.3)] * 3 + [("m", 0.6)] + [("right", 0.35)] * 6 + [("up", 0.4)] * 3 + [("spc", 1.0)],
+        "chess": [("t:e2e4", 3.5), ("t:d2d4", 3.5), ("t:b1c3", 3.5), ("t:g1f3", 3.5)],
+        "solitaire": [("d", 0.8)] * 16,
+        "bookrank": [("down", 0.9)] * 10 + [("up", 0.9)] * 5, "curbfind": [("down", 0.9)] * 10 + [("up", 0.9)] * 5,
+        "epiphany": [("down", 0.9)] * 6 + [("right", 1.6), ("right", 1.6), ("left", 1.6), ("left", 1.6)] + [("up", 0.9)] * 3,
+        "stocks": [("down", 1.0)] * 8 + [("up", 1.0)] * 6, "tonchi": [("1", 1.5), ("3", 1.5), ("2", 1.5), ("4", 1.5)] * 3,
+        "hamurabi": [("ret", 1.4)] * 10,
+        "files": [("1", 1.5), ("2", 1.5)] * 5,
+        "terminal": [("t:help", 0.2), ("ret", 1.6), ("t:ps", 0.2), ("ret", 1.6), ("t:ls", 0.2), ("ret", 1.6), ("t:echo hello from Joshua Tree", 0.2), ("ret", 1.6), ("t:uptime", 0.2), ("ret", 1.6)],
+        "notes": [("t:Bring the ladder back to Dad", 0.3), ("ret", 0.8), ("t:Pick up the new remote", 0.3), ("ret", 0.8), ("up", 0.6), ("up", 0.6), ("down", 0.6), ("down", 1.5)],
+        "weather": [("right", 1.2)] * 4 + [("down", 1.2)] * 3 + [("up", 1.2)] * 3 + [("left", 1.2)] * 4,
+        "windgate": [("right", 4.5), ("right", 4.5), ("left", 4.5), ("left", 3.0)],
+        "panes": [("t:ls", 0.2), ("ret", 1.5), ("t:uptime", 0.2), ("ret", 1.5), ("t:mem", 0.2), ("ret", 1.5), ("t:echo two panes, one screen", 0.2), ("ret", 1.5), ("t:help", 0.2), ("ret", 2.0)]}
 DESKTOP_PX, DESKTOP_RGB = (480, 511), (0xEF, 0xEB, 0xE4)
 
 # kernel.c GUI_DOCK_DEFAULT: Apps,Files,Mail,Calendar,Notes,Reminders,Terminal,Chat,Weather,Stocks,Trash
@@ -234,7 +244,7 @@ def shoot(name):
         else: move(LOGICAL_W - 2, 2)           # park the pointer outside the window crop
         time.sleep(1.0)
         if rec:
-            for k, wait in PLAY.get(name, []): key(k); time.sleep(wait)
+            for k, wait in PLAY.get(name, []): (type_text(k[2:]) if k.startswith("t:") else key(k)); time.sleep(wait)
             time.sleep(1.5)
             stop_clip()
 
