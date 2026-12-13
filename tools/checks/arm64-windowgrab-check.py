@@ -11,7 +11,10 @@ tablet it:
 Headless QEMU (-display none) on the 800x600 ramfb desktop, its own scratch. Skips without clang, ld.lld or QEMU.
 
 Discriminating: with raise_take (arch/arm64/windows.c) gone the first drag never says "window at"; with RS_T gone the top
-press moves the window instead of sizing it; with grab_quiet gone the still click on Calendar says "window at"."""
+press moves the window instead of sizing it; with grab_quiet gone the still click on Calendar says "window at".
+26.19.0: last, Blackcomb over the Terminal is resized, dragged to the menu bar and closed. With con_fit gone from pane_draw
+(arch/arm64/pointer.c) the Terminal's text lands over the menu bar, and without fb_rect's clip the kernel crashes, as it
+did on the board."""
 import json
 import os
 from pathlib import Path
@@ -109,8 +112,41 @@ try:
     wait("focus app\n", 3, n)
     assert "window at" not in uart()[n:], "a click on Calendar's title band that moved nothing said window at\n" + uart()[-400:]
     assert "EL0 fault" not in uart()[base:], "an app faulted\n" + uart()[-600:]
+
+    # 26.19.0: the Terminal keeps its text inside its frame after another window used its place (the board crashed here)
+    def red_dot():   # the front window's close dot: its first row's middle, top of the screen down
+        command("screendump", {"filename": str(shot)}); time.sleep(.4)
+        px = open(shot, "rb").read().split(b"\n", 3)[3]
+        for yy in range(30 * S, (H * 3 // 4)):
+            row = [xx for xx in range(W) if px[(yy * W + xx) * 3:(yy * W + xx) * 3 + 3] == b"\xff\x5f\x57"]
+            if row: return (row[0] + row[-1]) // 2 // S, yy // S + 6
+        raise AssertionError("no window with a red dot on screen")
+    for _ in range(2): key("esc"); time.sleep(.4)
+    n = len(uart()); key("f2"); wait("terminal open\n", 10, n); time.sleep(.5)
+    for k in "help": key(k)
+    key("ret"); time.sleep(1)   # words from its first row to its last
+    def text_rows():   # the screen's pixels
+        command("screendump", {"filename": str(shot)}); time.sleep(.4)
+        return open(shot, "rb").read().split(b"\n", 3)[3]
+    before = text_rows()
+    key("f1"); n = len(uart())
+    for k in "blackcomb": key(k)
+    key("ret"); wait("browser open\n", 10, n); time.sleep(.5); key("esc")   # the address bar lets go of the keys
+    wx, wy = red_dot(); wx -= 24; wy -= 16
+    drag(wx + 200, wy + 1, wx + 200, wy + 141, 8)    # the top edge down 140: a new size
+    m = wait(r"window at (\d+),(\d+)\nwindow size", 3, n); wy2 = int(m.group(2))
+    drag(wx + 200, wy2 + 15, wx + 200, 46, 8)        # then up to the menu bar: further than the Terminal's text had above it
+    n = len(uart()); key("esc"); wait("terminal open\n", 5, n); time.sleep(.8)
+    assert "KERNEL CRASH" not in uart(), "closing Blackcomb drew the Terminal off the screen\n" + uart()[-600:]
+    cx, cy = red_dot(); cx -= 24; cy -= 16
+    after = text_rows()
+    bar = lambda p: p[:W * 24 * S * 3]
+    diff = sum(a != b for a, b in zip(bar(before), bar(after)))
+    assert diff < 200, "the Terminal's text is over the menu bar (%d bytes changed)" % diff
+    ink = sum(1 for yy in range((cy + 34) * S, (cy + 60) * S) for xx in range((cx + 8) * S, (cx + 200) * S) if sum(after[(yy * W + xx) * 3:(yy * W + xx) * 3 + 3]) < 250)
+    assert ink > 20, "no text at the top of the Terminal's own frame at %d,%d (%d dark pixels)" % (cx, cy, ink)
     print("PASS: one press raises Notes from behind and drags it, its top edge and top-right corner resize it (bottom and left kept), "
-          "a still click on Calendar's title raises it and says nothing moved", flush=True)
+          "a still click on Calendar's title raises it and says nothing moved, and the Terminal's text stays in its frame after a resized Blackcomb", flush=True)
 except AssertionError as e:
     print("FAIL:", e, flush=True); sys.exit(1)
 finally:

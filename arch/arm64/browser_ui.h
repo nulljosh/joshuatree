@@ -39,6 +39,8 @@ static unsigned char br_sty[BR_VL_MAX];
 static int br_face(unsigned kind, int bold) { return kind == 1 || kind == 2 || bold ? 1 : 2; }   /* text.c: 1 sans bold, 2 sans */
 static int br_px(unsigned kind, int s) { return (kind == 1 ? 200 : 120) * s; }
 static unsigned br_n, br_lines;                              /* wrapped lines, and the page's own lines (the `page N lines` log) */
+#include "nettask.h"
+unsigned ticks(void);
 static int br_top, br_edit, br_loading;
 /* 26.0.0: a page the engine holds (web.c) is drawn by it; br_top then counts BR_ROW-pixel steps down the page */
 int web_ready(void); int web_draw(unsigned *fb, unsigned pitch, int x, int y, int w, int h, int scroll, int zoom);
@@ -438,20 +440,37 @@ static int br_go(void) {
     br_run(g);
     return 1;
 }
-static void br_run(const char *cmd) {   /* one browse_command line, with "loading..." up while it blocks */
-    unsigned before = browser_loads();
-    br_msg[0] = 0; br_err[0] = 0; br_edit = 0; br_field = 0; br_wf_on = 0; br_loading = 1;
-    browser_paint(0);
+/* 26.19.0: a load runs beside the desktop (nettask.c). br_run only asks for it and says "loading..."; browser_tick, in the
+   main loop, starts it and, when it ends, br_done shows the page. So the pointer, the windows and the other apps carry on
+   meanwhile. Another address, or Esc, stops a load that is under way; the page on screen stays until the new one is in. */
+static char br_cmd[1040]; static int br_asked, br_under; static unsigned br_before;
+static void br_body(void) {   /* on the task's stack */
     void (*old)(const char *) = cmd_out;
     cmd_out = br_sink; br_ln_n = 0;
-    browse_command(cmd, br_slen(cmd));
-    cmd_out = old; br_loading = 0;
+    browse_command(br_cmd, br_slen(br_cmd));
+    cmd_out = old;
+}
+static int br_covered(void) { return spot_live || login_live || calc_front; }   /* something is over the window: the next paint has it */
+static void br_stop(void) { br_asked = 0; nettask_stop(); br_under = br_loading = 0; }
+static void br_done(void);
+static void br_run(const char *cmd) {
+    br_stop();
+    br_msg[0] = 0; br_err[0] = 0; br_edit = 0; br_field = 0; br_wf_on = 0;
+    br_set(br_cmd, cmd, sizeof br_cmd); br_before = browser_loads();
+    if (br_has(cmd, "tab new") && cmd[0] == 't') { br_body(); br_done(); return; }   /* nothing to fetch, and its caller goes on at once */
+    br_loading = br_asked = 1;
+    browser_paint(0);
+}
+static void br_show(int report) { if (!br_covered()) browser_paint(report); }
+static void br_done(void) {   /* the load is over: its page, or why there is none */
+    unsigned before = br_before;
+    br_under = br_loading = 0;
     if (browser_loads() != before) {
         br_top = 0; br_sel = 0; br_web_h = -1; br_wrap();
         if (browser_url()[0] && br_lines) hs_add(browser_url(), browser_title());   /* 6.7.0: Recent; 6.8.0: not a page with no words */
         if (!br_lines && browser_url()[0]) { con_quiet = 1; uart_puts("browser: needs javascript\n"); }
         con_quiet = 1; uart_puts("browser: page "); uart_dec(br_lines); uart_puts(br_lines == 1 ? " line\n" : " lines\n");
-        browser_paint(1);
+        br_show(1);
         if (!br_go()) br_hops = 0;
         return;
     }
@@ -462,7 +481,7 @@ static void br_run(const char *cmd) {   /* one browse_command line, with "loadin
         unsigned m = br_slen(br_msg); br_msg[m++] = ':'; br_msg[m++] = ' '; br_set(br_msg + m, br_err, sizeof br_msg - m);
     }
     con_quiet = 1; uart_puts("browser: status "); uart_puts(br_msg); uart_putc('\n');
-    browser_paint(0);
+    br_show(0);
 }
 /* 6.7.0, as Blackcomb does: what is typed is an address when it has a scheme, a host when it has a dot and no space (https:// goes
    in front), and otherwise a search, on DuckDuckGo's page that needs no JavaScript. */
@@ -625,15 +644,32 @@ void browser_go(const char *url) {   /* 6.32.0: open Blackcomb on a page, as typ
     br_run(cmd);
 }
 int browser_image_tick(void); int browser_images_pending(void);   /* browser.c, 6.86.0 */
-int browser_busy(void) { return browser_live && browser_images_pending(); }   /* the desktop loop keeps passing while images wait */
-void browser_tick(void) {   /* 6.86.0: one more of the page's images, then the well again; the last one logs where each was drawn */
-    if (!browser_live) return;
-    int r = browser_image_tick();
-    if (!r || spot_live || login_live || calc_front) return;   /* under Spotlight, the lock or the Calculator: the next paint has it */
-    br_wk_w = -1; br_wrap(); browser_paint(r == 2);
+int browser_busy(void) { return browser_live && (br_asked || br_under || nettask_live() || browser_images_pending()); }   /* the desktop loop keeps passing while a page or its images wait */
+static int br_img; static unsigned br_drawn;
+static void br_image(void) { br_img = browser_image_tick(); }
+void browser_tick(void) {
+    nettask_turn();
+    if (!browser_live || nettask_live()) return;
+    if (br_under) { br_done(); return; }
+    if (br_asked) {
+        br_asked = 0; br_under = 1;
+        if (!nettask_start(br_body)) br_body();   /* no memory for it: in one go, as it was before 26.19.0 */
+        return;
+    }
+    /* 6.86.0: one more of the page's images, then the well again; the last one logs where each was drawn. 26.19.0: each
+       arrival laid the whole page out again, so the well follows at most twice a second, and always after the last. */
+    int r = br_img; br_img = 0;
+    static int owed;
+    if (r) owed = 1;
+    if (owed && (r == 2 || ticks() - br_drawn >= 50)) {
+        if (br_covered()) { if (r == 2) owed = 0; }
+        else { owed = 0; br_wk_w = -1; br_wrap(); browser_paint(r == 2); br_drawn = ticks(); }
+    }
+    if (browser_images_pending() && !nettask_start(br_image)) br_image();
 }
 void browser_close(void) {
     if (!browser_live) return;
+    br_stop();   /* a load goes no further, so nothing of it outlives the window or a sign-out */
     browser_live = br_edit = 0;
     con_live = 1; console_close(); pane_open(cp);
     uart_puts("browser closed\n");
