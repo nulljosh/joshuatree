@@ -171,6 +171,7 @@ void input_event(struct input_event e) {
 #ifdef PI_BUILD
     if (lock_on) { lock_event(e); return; }                                                                /* 13.24.0: so has the lock card */
 #endif
+    if (update_busy && ((e.type == 1 && e.value) || (e.type == 2 && e.code == 8))) return;                  /* 26.18.0: a download holds the one connection: presses and the wheel wait it out, the arrow moves and releases land */
     if (ms_live) { ms_event(e); return; }                                                                  /* 13.25.0: Mail's sign-in sheet has every key */
     if (e.type == 1 && e.code >= 272 && e.code <= 274) {                                                 /* BTN_LEFT, RIGHT, MIDDLE */
         con_quiet = 1;   /* the UART only */

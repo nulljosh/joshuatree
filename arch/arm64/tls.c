@@ -239,6 +239,7 @@ static int reply_complete(const char *p, unsigned n) {
     }
     return 0;
 }
+extern void (*net_progress)(const char *reply, unsigned have);   /* drivers/net.c */
 int tls_exchange(const void *request, unsigned request_len, char *out, unsigned max) {
     if (io_write(request, request_len) != 0) return failed();
     int total = 0;
@@ -246,6 +247,7 @@ int tls_exchange(const void *request, unsigned request_len, char *out, unsigned 
         int r = io_read(out + total, max - (unsigned)total);
         if (r <= 0) break;
         total += r;
+        if (net_progress) net_progress(out, (unsigned)total);
         if (reply_complete(out, (unsigned)total)) break;
     }
     int e = io_err();

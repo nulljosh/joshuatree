@@ -15,6 +15,9 @@ Boot 3a (built as 99.0.0, a short KERNEL8.NEW staged): the second signature chec
 KERNEL8.IMG stays.
 Boot 3 (built as 99.0.0, the files staged again): it says it started from KERNEL8.NEW, and after running 20 s KERNEL8.IMG
 is the new image and the staged files are gone.
+Boot 4 also runs the whole update from Settings (26.18.0): U checks, a click on Update and Restart downloads an image sent over six
+seconds, and meanwhile the pointer moves, Esc closes nothing and the bar is part way. Leave net_idle 0 in update.c's busy()
+and the pointer fails; drop boot.c's update_busy line and Esc closes Settings.
 Boot 4 (24.3.0, a card with JT/OS.IMG and OS.SIG, as jtboot starts from): Update and Restart copies the running image and
 signature to OS.OLD and OS.OSG in pieces, writes the new ones as OS.IMG and OS.SIG with OS.NEW, stages nothing for tryboot,
 and restarts plainly; arm64-jtboot-check.py proves what jtboot then does with them.
@@ -45,12 +48,18 @@ def run(*a):
     if r.returncode: print(r.stdout[-1500:], r.stderr[-1500:]); print("FAIL: " + " ".join(map(str, a[:3]))); sys.exit(1)
 
 files = {}
+slow = 0   # seconds the image takes to send
 class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         body = files.get(self.path)
         self.send_response(200 if body is not None else 404)
         body = body if body is not None else b"not here"
-        self.send_header("Content-Type", "application/octet-stream"); self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
+        self.send_header("Content-Type", "application/octet-stream"); self.send_header("Content-Length", str(len(body))); self.end_headers()
+        try:
+            for i in range(0, len(body), 8192):
+                self.wfile.write(body[i:i + 8192]); self.wfile.flush()
+                if slow and len(body) > 100000: time.sleep(slow / (len(body) / 8192))   # 26.18.0: a download long enough to watch
+        except OSError: pass
     def log_message(self, *a): pass
 server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
 port = server.server_address[1]
@@ -84,7 +93,7 @@ class Boot:
     def __init__(self, elf, tag):
         self.log, self.sock = tmp / (tag + ".uart"), tmp / (tag + ".qmp")
         self.q = subprocess.Popen(["qemu-system-aarch64", "-machine", "virt", "-cpu", "cortex-a72", "-m", "256", "-global", "virtio-mmio.force-legacy=false",
-                                   "-netdev", "user,id=n", "-device", "virtio-net-device,netdev=n", "-device", "ramfb", "-device", "virtio-keyboard-device",
+                                   "-netdev", "user,id=n", "-device", "virtio-net-device,netdev=n", "-device", "ramfb", "-device", "virtio-keyboard-device", "-device", "virtio-tablet-device",
                                    "-drive", "if=none,id=card,file=%s,format=raw" % card, "-device", "virtio-blk-device,drive=card",
                                    "-display", "none", "-serial", "file:%s" % self.log, "-qmp", "unix:%s,server,nowait" % self.sock, "-kernel", str(elf)],
                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -143,6 +152,8 @@ try:
         check("with a signature over other bytes, Return refuses", B.wait_for("update: refused", 20, n), B.uart()[n:][-300:])
         check("and nothing is staged", b"KERNEL8" not in mt("mdir", "-b", "::/").stdout.upper().replace(b"KERNEL8.IMG", b""), mt("mdir", "-b", "::/").stdout)
         files["/rel/99.0.0/kernel8.sig"] = GOOD
+        check("Settings shows the refusal, with Try Again (26.18.0)", "settings update 6" in B.uart()[n:], B.uart()[n:][-300:])
+        B.key("esc"); time.sleep(0.5)   # close it: the Terminal is under it
         B.say("update", "software update: ")
         n = len(B.uart()); B.key("ret")
         check("with the right signature it stages and restarts", B.wait_for("update: restarting into 99.0.0 (tryboot)", 30, n) and B.wait_for("power: restart", 10, n), B.uart()[n:][-300:])
@@ -197,9 +208,31 @@ try:
     try:
         if not B.wait_for("M2 input ready", 60): raise SystemExit("FAIL: boot 4 did not boot: %r" % B.uart()[-600:])
         B.wait_for("net dhcp 10.0.2.15", 30); time.sleep(0.5); B.connect()
-        B.key("f2"); B.wait_for("terminal open", 10); time.sleep(0.5)
-        B.say("update", "software update: ")
-        n = len(B.uart()); B.key("ret")
+        # 26.18.0: all of it from Settings, with no Terminal: About's button (U) checks, then downloads and restarts
+        n = len(B.uart()); B.key("f1"); B.wait_for("spotlight open", 5, n)
+        for ch in "sett": B.key(ch)
+        B.key("ret")
+        check("Settings opens on About", B.wait_for("settings section 0 About", 10, n), B.uart()[n:][-300:])
+        n = len(B.uart()); B.key("u")
+        check("U checks for an update and the page says one is out", B.wait_for("settings update check", 5, n) and B.wait_for("settings update 3", 20, n), B.uart()[n:][-300:])
+        time.sleep(0.5); accent = lambda px, x0, y0, w, h: sum(1 for y in range(y0, y0 + h) for x in range(x0, x0 + w) if px(x, y) == (0x00, 0x62, 0xcc))
+        px = B.shot(); CX, CY = (800 - 510) // 2 + 174, 36 + 74   # settings_ui.h: the window's place, then its card
+        btn = accent(px, CX, CY + 5 * 30 + 66, 180, 28)
+        check("with its Update and Restart button drawn (%d accent pixels)" % btn, btn > 2500, btn)
+        shot = os.environ.get("JT_UPDATE_SHOT")
+        if shot: shutil.copy(tmp / "shot.ppm", shot + "-out.ppm")
+        slow = 6; n = len(B.uart())
+        B.command("input-send-event", events=[{"type": "abs", "data": {"axis": "x", "value": int((CX + 90) * 32767 / 800)}}, {"type": "abs", "data": {"axis": "y", "value": int((CY + 230) * 32767 / 600)}}]); time.sleep(0.2)
+        for down in (True, False): B.command("input-send-event", events=[{"type": "btn", "data": {"button": "left", "down": down}}]); time.sleep(0.1)
+        check("a click on it starts the download, and the page says so", B.wait_for("settings update install", 5, n) and B.wait_for("settings update 4 Downloading", 10, n), B.uart()[n:][-300:])
+        time.sleep(2.5); m = len(B.uart())
+        B.command("input-send-event", events=[{"type": "abs", "data": {"axis": "x", "value": 3000}}, {"type": "abs", "data": {"axis": "y", "value": 9000}}])
+        check("the pointer still moves while it downloads (the screen used to hold still)", B.wait_for("mouse ", 2, m) and "settings update 5" not in B.uart()[n:], B.uart()[n:][-300:])
+        B.key("esc"); time.sleep(0.3)
+        check("and a key pressed meanwhile closes nothing", "settings closed" not in B.uart()[n:], B.uart()[n:][-300:])
+        px = B.shot(); bar = accent(px, CX, CY + 5 * 30 + 14 + 26, 312, 6)
+        if shot: shutil.copy(tmp / "shot.ppm", shot + "-loading.ppm")
+        check("a bar shows how much is in, part way (%d of 1872 accent pixels)" % bar, 150 < bar < 1800, bar)
         check("boot 4, a jtboot card: the update is written for jtboot and it restarts plainly", B.wait_for("update: restarting into 99.0.0 (jtboot)", 30, n) and B.wait_for("power: restart", 10, n), B.uart()[n:][-300:])
     finally:
         B.stop()

@@ -9,6 +9,7 @@
 /* A kernel may point this at a function that keeps its keyboard alive: every client wait loop calls it once a pass
    (arch/arm64/ask.c sets it while `sam` waits for an answer, so the prompt stays usable). Null on i386 and in host builds. */
 void (*net_idle)(void);
+void (*net_progress)(const char *reply, unsigned have);   /* 26.18.0: a long download's bytes so far, for whoever shows them (update.c) */
 #define NET_IDLE() do { if (net_idle) net_idle(); } while (0)
 #ifdef NET_NIC   /* a build that brings its own card (ARM64): nic.h is the whole hardware interface */
 #include "nic.h"
@@ -1076,6 +1077,7 @@ int tcp_get_timeout(u32 dest_ip, u16 dest_port, const void *request, u32 request
             total += copy;
             their_seq += paylen;
             tcp_send_segment(dest_ip, dest_mac, local_port, dest_port, our_seq, their_seq, TCP_ACK, 0, 0);
+            if (net_progress) net_progress(response, total);
         }
         if (tcp->flags & TCP_FIN) {
             their_seq += 1;

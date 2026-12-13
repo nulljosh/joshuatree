@@ -185,12 +185,11 @@ void update_dialog(const char *ver, const char *news) {   /* update.c's update_c
     spot_live = spot_tree = 1; tree_about = 0; tree_dlg = 3;
     tree_paint();
 }
-void update_install(void);   /* update.c */
 int sudo_may_write(void);   /* sudo.c */
 static void update_go(void) {   /* the button is a signed-in admin's, as `sudo update install` is in the Terminal */
     spot_close(); tree_dlg = 0;
-    if (!sudo_may_write()) { uart_puts("update: not an admin\n"); menubar_notify("Only an admin can update"); return; }
-    update_install();
+    update_ask(1);
+    if (update_phase() != UP_OUT || sudo_may_write()) settings_open(0);   /* SET_ABOUT. 26.18.0: its page shows the download */
 }
 void power_dialog_close(void) { if (power_dialog_up()) spot_close(); tree_dlg = 0; }
 /* Log Out closes every window; with no accounts it says so on the menu bar, with accounts the login screen (login_ui.h) comes back. */

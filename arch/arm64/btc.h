@@ -11,5 +11,9 @@ void btc_flush(void);                                           /* bt.c's loop: 
 void btc_status(void);                                          /* bt.c's `bt`: the saved classic device */
 int btc_audio_live(void);                                      /* 13.0: headphones ready to play */
 int btc_audio_room(void);                                      /* a frame fits */
+unsigned btc_list(const char **name, const char **what, unsigned max);   /* 26.18.0, Settings: the last find's rows, numbered as `bt connect N` takes them, and what each is */
+const char *btc_word(void); const char *btc_name(void);       /* what the classic side is doing, "" when nothing, and with whom */
+int btc_forget(void);                                          /* hangs up and drops the saved pairing: 1 when there was one */
+unsigned btc_sig(void);                                        /* changes when the page should be drawn again */
 void btc_audio(const short *pcm);                               /* audio.c: 128 stereo frames at 44.1 kHz */
 #endif
