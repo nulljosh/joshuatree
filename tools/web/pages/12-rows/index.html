@@ -1,0 +1,35 @@
+<!DOCTYPE html><html><head><title>Rows</title><style>
+:root{--gap:12px;--ink:#202122;--link:var(--blue,#3366cc);--pad:calc(var(--gap) / 2);--empty:}
+*{box-sizing:border-box}
+body{margin:0;font-family:sans-serif;color:var(--ink);font-size:16px;line-height:24px}
+header{display:flex;align-items:center;gap:var(--gap);padding:var(--pad) 16px;border-bottom:1px solid #a2a9b1;min-height:56px}
+header .logo{width:40px;height:40px;background:#e0e0e0;flex:none}
+header .find{flex:1 1 auto;max-width:calc(100% - 420px);min-width:120px;height:32px;border:1px solid #72777d;background:#fff}
+header nav{display:flex;margin-left:auto}header nav a{padding:0 8px;color:var(--link)}
+.menu{display:none}.shut{height:0;overflow:hidden;opacity:0}
+.tabs{display:flex;justify-content:space-between;padding:0 16px;--ink:#54595d;color:var(--ink)}
+.tabs ul{display:flex;list-style:none;margin:0;padding:0}.tabs li{margin-right:16px}
+main{padding:0 16px}
+.box{float:right;width:220px;margin:0 0 16px 16px;border:1px solid #a2a9b1;background:#f8f9fa;padding:8px}
+.pic{float:left;width:120px;height:90px;background:#c8ccd1;margin:4px 16px 8px 0}
+h2{clear:both;font-size:24px;line-height:32px;margin:16px 0 8px;font-weight:400;border-bottom:1px solid #a2a9b1}
+.cards{display:flex;flex-wrap:wrap;gap:16px}.cards div{flex:1 1 200px;background:#eaecf0;padding:8px}
+.col{display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin-top:16px}.col b{background:#eaf3ff;padding:4px 8px}
+.even{display:flex;margin-top:16px}.even span{flex:1;text-align:center;background:#fef6e7;border:1px solid #edab00}.even span:last-child{flex:2}
+.mid{display:flex;height:80px;align-items:center;justify-content:center;background:#f8f9fa;margin-top:16px}
+.low{width:min(300px, 50%);padding-left:max(8px, 1em);background:#eaecf0;margin-top:16px}
+</style></head><body>
+<header><div class="logo"></div><div class="find"></div><nav><a>Donate</a><a>Create account</a><a>Log in</a></nav></header>
+<div class="menu">Hidden</div><div class="shut">Shut away</div>
+<div class="tabs"><ul><li>Article</li><li>Talk</li></ul><ul><li>Read</li><li>Edit</li><li>View history</li></ul></div>
+<main><div class="box">The fact box stands at the right, and the words of the article go around it until it ends.</div>
+<p>A Joshua tree is a plant of the Mojave Desert. It grows slowly, a few centimetres a year, and it may live for hundreds of years. Its branches turn up at the ends, and birds nest in them.</p>
+<p>The words here are long enough to pass the bottom of the box, so the last lines of this paragraph take the whole width of the page again, as they would in any browser that floats a box at the side of an article.</p>
+<div class="pic"></div><p>A picture at the left has its words at the right, and a heading that clears it starts below.</p>
+<h2>Cards that wrap</h2>
+<div class="cards"><div>One</div><div>Two has more words in it than the others do, so its row is taller</div><div>Three</div><div>Four</div></div>
+<div class="col"><b>First</b><b>Second, a little longer</b></div>
+<div class="even"><span>One part</span><span>One part</span><span>Two parts</span></div>
+<div class="mid"><div>In the middle</div></div>
+<div class="low">Half, or 300</div>
+</main></body></html>

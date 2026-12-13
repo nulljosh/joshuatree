@@ -11,10 +11,11 @@
 #define CURRENT 1u          /* a border colour still to become the element's own colour (currentColor) */
 
 struct comp { const char *s; unsigned short n; char comb; };
-struct rule { unsigned first; unsigned char ncomp, ua; const char *decl; unsigned dl; unsigned spec, order; };
+struct var { const char *n, *v; unsigned nl, vl; int prev; };   /* 26.20.0: --name: value, and the one set before it (a style keeps the newest) */
+struct rule { unsigned first; unsigned char ncomp, ua, vars; const char *decl; unsigned dl; unsigned spec, order; };
 struct ctx {
     struct dom *d; struct rule *r; unsigned nr, rcap; struct comp *c; unsigned nc, ccap;
-    int vw, vh, root_fs; unsigned order; int ua;
+    int vw, vh, root_fs; unsigned order; int ua; struct var *v; int nv, vcap;
 };
 
 static int lower(int c) { return c >= 'A' && c <= 'Z' ? c + 32 : c; }
@@ -62,9 +63,85 @@ static int number(const char *s, unsigned n, unsigned *i, int *v) {   /* the sam
     long x; if (!number_hi(s, n, i, &x)) return 0;
     *v = (int)(x >= 0 ? (x + 32) / 64 : -((-x + 32) / 64)); return 1;
 }
-/* a length; fs is the font size em counts from (1/64 px). Returns 1 and *o, or 0 for a value it cannot use (calc()). */
+/* calc(), min(), max(), clamp(): px and % in 1/64, or a bare number in 1/4096 */
+struct mval { long px, pct, num; int isnum; };
+static int length(const struct ctx *c, const char *s, unsigned n, int fs, struct css_len *o);
+static int math(const struct ctx *c, const char *s, unsigned n, unsigned *i, int fs, int depth, struct mval *o);
+static int math_one(const struct ctx *c, const char *s, unsigned n, unsigned *i, int fs, int depth, struct mval *o) {
+    while (*i < n && is_ws(s[*i])) (*i)++;
+    unsigned a = *i, b = a; int kind = -1;
+    while (b < n && is_ident(s[b]) && !is_digit(s[b])) b++;
+    if (b < n && s[b] == '(') {
+        const char *w = s + a; unsigned wn = b - a;
+        kind = !wn || same(w, wn, "calc") || same(w, wn, "-webkit-calc") ? 0 : same(w, wn, "min") ? 1 : same(w, wn, "max") ? 2 : same(w, wn, "clamp") ? 3 : -1;
+        if (kind < 0 || depth > 12) return 0;
+        struct mval x[3]; int k = 0; *i = b + 1;
+        for (;;) {
+            struct mval m; if (!math(c, s, n, i, fs, depth + 1, &m)) return 0;
+            if (kind == 3) { if (k < 3) x[k++] = m; }
+            else if (!k) { x[0] = m; k = 1; }
+            else {   /* ponytail: a px against a % is compared against the viewport's width; layout would know the box */
+                long p = m.px + m.pct * c->vw / (100 * FX) + m.num, q = x[0].px + x[0].pct * c->vw / (100 * FX) + x[0].num;
+                if (kind == 1 ? p < q : p > q) x[0] = m;
+            }
+            while (*i < n && is_ws(s[*i])) (*i)++;
+            if (*i < n && s[*i] == ',' && kind) { (*i)++; continue; }
+            if (*i >= n || s[*i] != ')') return 0;
+            (*i)++; break;
+        }
+        if (kind == 3) {
+            if (k < 3) return 0;
+            long v[3]; for (int j = 0; j < 3; j++) v[j] = x[j].px + x[j].pct * c->vw / (100 * FX) + x[j].num;
+            x[0] = v[1] < v[0] ? x[0] : v[1] > v[2] ? x[2] : x[1];
+        }
+        *o = x[0]; return 1;
+    }
+    long h; unsigned j = a; if (!number_hi(s, n, &j, &h)) return 0;
+    unsigned e = j; while (e < n && ((lower(s[e]) >= 'a' && lower(s[e]) <= 'z') || s[e] == '%')) e++;
+    *i = e; o->px = o->pct = o->num = 0; o->isnum = e == j;
+    if (e == j) { o->num = h; return 1; }
+    struct css_len l; if (!length(c, s + a, e - a, fs, &l)) return 0;
+    if (l.unit == CSS_PCT) o->pct = l.v; else o->px = l.v;
+    return 1;
+}
+static int math_mul(const struct ctx *c, const char *s, unsigned n, unsigned *i, int fs, int depth, struct mval *o) {
+    if (!math_one(c, s, n, i, fs, depth, o)) return 0;
+    for (;;) {
+        unsigned j = *i; while (j < n && is_ws(s[j])) j++;
+        if (j >= n || (s[j] != '*' && s[j] != '/')) return 1;
+        int div = s[j] == '/'; struct mval b; *i = j + 1;
+        if (!math_one(c, s, n, i, fs, depth, &b)) return 0;
+        if (div) { if (!b.isnum || !b.num) return 0; o->px = o->px * 4096 / b.num; o->pct = o->pct * 4096 / b.num; o->num = o->num * 4096 / b.num; }
+        else {
+            if (!b.isnum) { struct mval t = *o; *o = b; b = t; }
+            if (!b.isnum) return 0;
+            o->px = o->px * b.num / 4096; o->pct = o->pct * b.num / 4096; o->num = o->num * b.num / 4096;
+        }
+        const long M = 1L << 28;   /* a page's numbers never overflow the next step */
+        if (o->px > M || o->px < -M || o->pct > M || o->pct < -M || o->num > M || o->num < -M) return 0;
+    }
+}
+static int math(const struct ctx *c, const char *s, unsigned n, unsigned *i, int fs, int depth, struct mval *o) {
+    if (!math_mul(c, s, n, i, fs, depth, o)) return 0;
+    for (;;) {
+        unsigned j = *i; while (j < n && is_ws(s[j])) j++;
+        if (j >= n || (s[j] != '+' && s[j] != '-')) return 1;
+        long g = s[j] == '-' ? -1 : 1; struct mval b; *i = j + 1;
+        if (!math_mul(c, s, n, i, fs, depth, &b) || b.isnum != o->isnum) return 0;
+        o->px += g * b.px; o->pct += g * b.pct; o->num += g * b.num;
+        const long M = 1L << 28; if (o->px > M || o->px < -M || o->pct > M || o->pct < -M || o->num > M || o->num < -M) return 0;
+    }
+}
+/* a length; fs is the font size em counts from (1/64 px). Returns 1 and *o, or 0 for a value it cannot use. */
 static int length(const struct ctx *c, const char *s, unsigned n, int fs, struct css_len *o) {
-    trim(&s, &n);
+    trim(&s, &n); o->px = 0;
+    if (n > 4 && s[n - 1] == ')') {
+        struct mval m; unsigned q = 0;
+        if (!math_one(c, s, n, &q, fs, 0, &m) || q != n || (m.isnum && m.num)) return 0;
+        if (m.pct) { if (m.px > 8000000 || m.px < -8000000) return 0; o->unit = CSS_PCT; o->v = (int)m.pct; o->px = (int)m.px; }
+        else { o->unit = CSS_PX; o->v = (int)m.px; }
+        return 1;
+    }
     if (same(s, n, "auto")) { o->unit = CSS_AUTO; o->v = 0; return 1; }
     if (same(s, n, "none")) { o->unit = CSS_NONE; o->v = 0; return 1; }
     unsigned i = 0; long h;   /* h in 1/4096; every result in 1/64 px */
@@ -256,9 +333,92 @@ static void inherit(struct css_style *st, const struct css_style *p, const char 
     else if (same(prop, pn, "display")) st->display = p->display;
 }
 
+/* 26.20.0: custom properties. An element's chain starts at its parent's, so a lookup finds the nearest. var() is put in
+   when a declaration is applied: name, else the fallback; left bounds the work a hostile page can ask for. */
+static const struct var *var_get(const struct ctx *c, int at, const char *s, unsigned n) {
+    for (; at >= 0; at = c->v[at].prev) if (c->v[at].nl == n) { unsigned i = 0; while (i < n && c->v[at].n[i] == s[i]) i++; if (i == n) return &c->v[at]; }
+    return 0;
+}
+static void var_set(struct ctx *c, struct css_style *st, const char *s, unsigned n, const char *v, unsigned vn) {
+    const struct var *o = var_get(c, st->vars, s, n);
+    if ((o && o->v == v) || c->nv >= c->vcap) return;   /* the same rule gave it to an ancestor; or full, and the older value stays */
+    struct var *x = &c->v[c->nv]; x->n = s; x->nl = n; x->v = v; x->vl = vn; x->prev = st->vars; st->vars = c->nv++;
+}
+static int var_put(const struct ctx *c, int at, const char *v, unsigned n, char *o, unsigned *on, unsigned cap, int *left) {
+    for (unsigned i = 0; i < n; ) {
+        if (!(begins(v + i, n - i, "var(") && (!i || !is_ident(v[i - 1])))) { if (*on >= cap) return 0; o[(*on)++] = v[i++]; continue; }
+        if (--*left < 0) return 0;
+        unsigned a = i + 4, e = a, comma = 0; int depth = 1;
+        for (; e < n; e++) { if (v[e] == '(') depth++; else if (v[e] == ')' && !--depth) break; else if (v[e] == ',' && depth == 1 && !comma) comma = e; }
+        if (e >= n) return 0;
+        const char *nm = v + a; unsigned nn = (comma ? comma : e) - a; trim(&nm, &nn);
+        const struct var *x = var_get(c, at, nm, nn); unsigned was = *on;
+        if (!x || same(x->v, x->vl, "initial") || !var_put(c, at, x->v, x->vl, o, on, cap, left)) {
+            *on = was; if (!comma || !var_put(c, at, v + comma + 1, e - comma - 1, o, on, cap, left)) return 0;
+        }
+        i = e + 1;
+    }
+    return 1;
+}
+static int flex_word(const char *v, unsigned n) {
+    return same(v, n, "center") ? CSS_F_CENTER : same(v, n, "flex-end") || same(v, n, "end") || same(v, n, "right") ? CSS_F_END : same(v, n, "space-between") ? CSS_F_BETWEEN
+         : same(v, n, "space-around") ? CSS_F_AROUND : same(v, n, "space-evenly") ? CSS_F_EVENLY : same(v, n, "stretch") || same(v, n, "normal") ? CSS_F_STRETCH
+         : begins(v, n, "baseline") || begins(v, n, "first") ? CSS_F_BASELINE : same(v, n, "auto") ? CSS_F_AUTO : CSS_F_START;
+}
+static int flex_apply(const struct ctx *c, struct css_style *st, const char *prop, unsigned pn, const char *v, unsigned n, int fs) {   /* 1: it was one of these */
+    unsigned i = 0; int x; struct css_len l; const char *t; unsigned tn;
+    if (same(prop, pn, "flex")) {
+        st->grow = 0; st->shrink = FX; st->basis.unit = CSS_AUTO; st->basis.v = 0; st->basis.px = 0;
+        if (same(v, n, "none")) { st->shrink = 0; return 1; }
+        if (same(v, n, "auto")) { st->grow = FX; return 1; }
+        if (same(v, n, "initial")) return 1;
+        int k = 0, based = 0;
+        while (token(v, n, &i, &t, &tn)) {
+            unsigned q = 0;
+            if (k < 2 && number(t, tn, &q, &x) && q == tn) { if (x < 0) return 1; if (k++) st->shrink = x; else st->grow = x; }
+            else if (length(c, t, tn, fs, &l)) { st->basis = l; based = 1; }
+        }
+        if (k && !based) st->basis.unit = CSS_PX;
+        else if (!k) st->grow = FX;
+    }
+    else if (same(prop, pn, "flex-grow")) { if (number(v, n, &i, &x) && x >= 0) st->grow = x; }
+    else if (same(prop, pn, "flex-shrink")) { if (number(v, n, &i, &x) && x >= 0) st->shrink = x; }
+    else if (same(prop, pn, "flex-basis")) { if (length(c, v, n, fs, &l)) st->basis = l; }
+    else if (same(prop, pn, "flex-direction") || same(prop, pn, "flex-wrap") || same(prop, pn, "flex-flow")) {
+        int both = same(prop, pn, "flex-flow"); if (both) st->fdir = st->wrap = 0;
+        while (token(v, n, &i, &t, &tn)) {
+            if (same(t, tn, "row")) st->fdir = 0; else if (same(t, tn, "row-reverse")) st->fdir = 1;
+            else if (same(t, tn, "column")) st->fdir = 2; else if (same(t, tn, "column-reverse")) st->fdir = 3;
+            else st->wrap = same(t, tn, "wrap") || same(t, tn, "wrap-reverse");
+        }
+    }
+    else if (same(prop, pn, "justify-content")) { x = flex_word(v, n); st->justify = (unsigned char)(x > CSS_F_EVENLY ? CSS_F_START : x); }
+    else if (same(prop, pn, "align-items")) st->items = (unsigned char)flex_word(v, n);
+    else if (same(prop, pn, "align-self")) st->self = (unsigned char)flex_word(v, n);
+    else if (same(prop, pn, "order")) { if (number(v, n, &i, &x)) st->order = x; }
+    else if (same(prop, pn, "gap") || same(prop, pn, "row-gap") || same(prop, pn, "column-gap")) {
+        int k = same(prop, pn, "column-gap"), both = same(prop, pn, "gap"), got = 0;
+        while (token(v, n, &i, &t, &tn) && k < 2) { if (length(c, t, tn, fs, &l) && l.unit == CSS_PX) { st->gap[k] = l.v; got = 1; } else if (same(t, tn, "normal")) st->gap[k] = 0; if (!both) break; k++; }
+        if (both && got && k == 1) st->gap[1] = st->gap[0];
+    }
+    else if (same(prop, pn, "min-width")) { if (length(c, v, n, fs, &l)) st->min_width = l; }
+    else if (same(prop, pn, "overflow") || same(prop, pn, "overflow-x") || same(prop, pn, "overflow-y")) st->clip = !begins(v, n, "visible");
+    else if (same(prop, pn, "clear")) st->clear = same(v, n, "left") ? 1 : same(v, n, "right") ? 2 : same(v, n, "both") ? 3 : 0;
+    else if (same(prop, pn, "opacity")) { if (number(v, n, &i, &x)) st->faint = x == 0; }
+    else if (same(prop, pn, "mask-image") || same(prop, pn, "-webkit-mask-image") || same(prop, pn, "mask") || same(prop, pn, "-webkit-mask")) st->masked = !same(v, n, "none");
+    else return 0;
+    return 1;
+}
 static void apply(struct ctx *c, struct css_style *st, const struct css_style *p, const char *prop, unsigned pn, const char *v, unsigned n, int pass) {
     trim(&v, &n);
-    if (!n) return;
+    if (pn > 2 && prop[0] == '-' && prop[1] == '-') { if (pass < 0) var_set(c, st, prop, pn, v, n); return; }
+    if (!n || pass < 0) return;
+    if (pass == 0 && !same(prop, pn, "font-size") && !same(prop, pn, "font")) return;
+    char put[768];
+    for (unsigned i = 0; i + 4 < n; i++) if (v[i] == 'v' && begins(v + i, n - i, "var(")) {
+        unsigned on = 0; int left = 64; if (!var_put(c, st->vars, v, n, put, &on, sizeof put, &left)) return;
+        v = put; n = on; trim(&v, &n); if (!n) return; break;
+    }
     if (pass == 0) {   /* font-size, and the font shorthand's size, before everything that counts in em */
         if (same(v, n, "inherit")) { if (same(prop, pn, "font-size")) st->font_size = p->font_size; return; }
         if (same(prop, pn, "font-size")) { int fs; if (font_size(c, v, n, p->font_size, &fs)) st->font_size = fs; }
@@ -280,6 +440,7 @@ static void apply(struct ctx *c, struct css_style *st, const struct css_style *p
             {"table-header-group",CSS_D_TABLE_GROUP}, {"table-footer-group",CSS_D_TABLE_GROUP}, {"flex",CSS_D_FLEX},
             {"inline-flex",CSS_D_INLINE_BLOCK}, {"grid",CSS_D_BLOCK}, {"inline-grid",CSS_D_INLINE_BLOCK}, {"flow-root",CSS_D_BLOCK},
             {"contents",CSS_D_INLINE}, {"table-caption",CSS_D_BLOCK}, {0,0} };
+        st->flexbox = same(v, n, "flex") || same(v, n, "inline-flex");
         for (int i = 0; D[i].k; i++) if (same(v, n, D[i].k)) { st->display = (unsigned char)D[i].d; return; }
         unsigned i = 0; const char *t; unsigned tn;   /* two-value syntax: "block flow", "inline flex" */
         if (token(v, n, &i, &t, &tn)) { if (same(t, tn, "block")) st->display = CSS_D_BLOCK; else if (same(t, tn, "inline")) st->display = CSS_D_INLINE; }
@@ -356,6 +517,7 @@ static void apply(struct ctx *c, struct css_style *st, const struct css_style *p
         }
         if (j >= 0 && length(c, v, n, fs, &l)) (pad ? st->padding : st->margin)[j] = l;
     }
+    else if (flex_apply(c, st, prop, pn, v, n, fs)) ;
     else if (same(prop, pn, "width")) { if (length(c, v, n, fs, &l)) st->width = l; }
     else if (same(prop, pn, "height")) { if (length(c, v, n, fs, &l)) st->height = l; }
     else if (same(prop, pn, "max-width")) { if (length(c, v, n, fs, &l)) st->max_width = l; }
@@ -578,6 +740,7 @@ static void add_rule(struct ctx *c, const char *s, unsigned n, const char *decl,
     if (c->nc == first) return;
     struct rule *r = &c->r[c->nr++];
     r->first = first; r->ncomp = (unsigned char)(c->nc - first); r->ua = (unsigned char)c->ua; r->decl = decl; r->dl = dl;
+    r->vars = 0; for (unsigned q = 0; q + 2 < dl && !r->vars; q++) if (decl[q] == '-' && decl[q + 1] == '-') { unsigned b = q; while (b && is_ws(decl[b - 1])) b--; r->vars = !b || decl[b - 1] == ';' || decl[b - 1] == '/'; }
     r->spec = specificity(s, n); r->order = c->order++;
 }
 
@@ -663,6 +826,7 @@ static void initial(struct css_style *st) {
     st->display = CSS_D_INLINE; st->visible = 1; st->weight = 400; st->color = 0xFF000000u; st->font_size = 16 * FX; st->family = CSS_SERIF;   /* a browser's default face is a serif */
     for (int j = 0; j < 4; j++) { st->border_c[j] = CURRENT; st->border_w[j] = 3 * FX; }
     st->width.unit = st->height.unit = CSS_AUTO; st->max_width.unit = CSS_NONE; st->min_height.unit = CSS_PX;
+    st->vars = -1; st->shrink = FX; st->basis.unit = st->min_width.unit = CSS_AUTO; st->items = CSS_F_STRETCH; st->self = CSS_F_AUTO;
 }
 static void hints(struct ctx *c, struct css_style *st, int k) {   /* presentational attributes: under every author rule */
     const struct dom *d = c->d; const char *v; unsigned vn; unsigned col; struct css_len l;
@@ -679,6 +843,8 @@ unsigned css_cascade(struct dom *d, const char *const *sh, const unsigned *len, 
                      unsigned vw, unsigned vh, void *scratch, unsigned scratch_size) {
     struct ctx C, *c = &C;
     c->d = d; c->vw = (int)vw * FX; c->vh = (int)vh * FX; c->root_fs = 16 * FX; c->order = 0;
+    c->nv = 0; c->vcap = (int)(scratch_size / 4 / sizeof(struct var)); c->v = (struct var *)scratch;   /* a quarter for the custom properties */
+    scratch = (char *)scratch + (unsigned)c->vcap * sizeof(struct var); scratch_size -= (unsigned)c->vcap * (unsigned)sizeof(struct var);
     c->rcap = scratch_size / 2 / sizeof(struct rule); c->r = (struct rule *)scratch; c->nr = 0;
     c->c = (struct comp *)((char *)scratch + c->rcap * sizeof(struct rule)); c->ccap = (scratch_size - c->rcap * (unsigned)sizeof(struct rule)) / sizeof(struct comp); c->nc = 0;
     c->ua = 1; sheet(c, UA, sizeof UA - 1);
@@ -694,7 +860,7 @@ unsigned css_cascade(struct dom *d, const char *const *sh, const unsigned *len, 
         initial(st);
         st->color = p->color; st->font_size = p->font_size; st->line_height = p->line_height; st->weight = p->weight; st->italic = p->italic;
         st->align = p->align; st->white_space = p->white_space; st->list = p->list; st->family = p->family; st->visible = p->visible;
-        st->underline = p->underline; st->strike = p->strike; st->text_indent = p->text_indent; st->collapse = p->collapse; st->spacing = p->spacing;
+        st->underline = p->underline; st->strike = p->strike; st->text_indent = p->text_indent; st->collapse = p->collapse; st->spacing = p->spacing; st->vars = p->vars;
         if (k == 0) { st->display = CSS_D_BLOCK; continue; }
         if (p->display == CSS_D_NONE) { st->display = CSS_D_NONE; continue; }   /* nothing under display:none is drawn */
         unsigned m[MATCH_MAX]; unsigned nm = 0;
@@ -710,18 +876,21 @@ unsigned css_cascade(struct dom *d, const char *const *sh, const unsigned *len, 
             m[j] = r;
         }
         const char *inl; unsigned il; int has_inline = dom_attr(d, (int)k, "style", &inl, &il);
-        for (int pass = 0; pass < 2; pass++) {
+        for (int pass = -1; pass < 2; pass++) {   /* custom properties, font sizes, the rest */
             int hinted = 0;
             for (unsigned j = 0; j < nm; j++) {
                 if (pass == 1 && !hinted && !c->r[m[j]].ua) { hints(c, st, (int)k); hinted = 1; }
-                decls(c, st, p, c->r[m[j]].decl, c->r[m[j]].dl, 0, pass);
+                if (pass >= 0 || c->r[m[j]].vars) decls(c, st, p, c->r[m[j]].decl, c->r[m[j]].dl, 0, pass);
             }
             if (pass == 1 && !hinted) hints(c, st, (int)k);
             if (has_inline) decls(c, st, p, inl, il, 0, pass);
-            for (unsigned j = 0; j < nm; j++) if (!c->r[m[j]].ua) decls(c, st, p, c->r[m[j]].decl, c->r[m[j]].dl, 1, pass);
+            for (unsigned j = 0; j < nm; j++) if (!c->r[m[j]].ua && (pass >= 0 || c->r[m[j]].vars)) decls(c, st, p, c->r[m[j]].decl, c->r[m[j]].dl, 1, pass);
             if (has_inline) decls(c, st, p, inl, il, 1, pass);
         }
         if (x->parent == 0 && x->tag[0] == 'h' && x->tag[1] == 't') c->root_fs = st->font_size;   /* rem counts from <html> */
+        if (st->floated && st->display != CSS_D_NONE && st->display != CSS_D_TABLE && st->display != CSS_D_LIST_ITEM) st->display = CSS_D_BLOCK;   /* a float is a block */
+        if (st->faint) st->visible = 0;
+        if (st->masked) st->background = 0;   /* ponytail: an icon cut from its colour by an SVG mask is left out, not drawn as a square; draw it when SVG is drawn */
         for (int j = 0; j < 4; j++) {
             if (st->border_c[j] == CURRENT) st->border_c[j] = st->color;
             if (!st->border_style[j]) st->border_w[j] = 0;
