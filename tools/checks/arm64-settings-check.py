@@ -312,7 +312,7 @@ try:
     base = S.shot()
     check("boot: no settings file on a fresh card, the wallpaper is grey (the default) and the clock page has no card message yet",
           "settings loaded" not in S.uart() and px(base, 30, 300) == GREY)
-    icons = re.search(r"menubar icons sound (\d+)-(\d+) wifi (\d+)-(\d+) clock (\d+)-(\d+)\n", S.uart())
+    icons = re.search(r"menubar icons sound (\d+)-(\d+) wifi (\d+)-(\d+) clock (\d+)-(\d+)(?: user \d+-\d+)?\n", S.uart())
     check("the menu bar says where its three status icons are, left to right: sound, Wi-Fi, clock; no power symbol (no gauge, no battery)",
           bool(icons) and all(int(icons.group(i)) < int(icons.group(i + 1)) for i in (1, 3, 5)) and int(icons.group(2)) < int(icons.group(3)) and int(icons.group(4)) < int(icons.group(5))
           and "menubar icons power" not in S.uart() and "menubar icons battery" not in S.uart(), S.uart()[-500:])

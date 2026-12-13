@@ -9,7 +9,7 @@
   2. QEMU virt, headless, a check card whose JT/USERS.TXT holds ann (a record Python's hashlib made): the boot stops at the
      login screen (a screendump shows a card on bare wallpaper, no menu bar; `login: desktop up` is absent); a wrong password
      prints `login: wrong password`, takes at least a second and leaves the screen up; the right one signs in and the
-     screendump has the menu bar back with the name in the menu bar; the Terminal's `logout` brings the screen back and a
+     screendump has the menu bar back with a person icon at its right end (26.17.3; the name used to follow the title); the Terminal's `logout` brings the screen back and a
      right password gets the desktop again; no typed password and no key line ever reached the UART before the sign-in.
      6.0: ann's ~/WALL.TXT says Ink, so her desktop is Ink while the login screen before and after is the card's grey.
   3. A card with no accounts boots with no login screen and `logout` says there is nobody to sign out.
@@ -242,8 +242,14 @@ try:
     time.sleep(0.5); sh3 = S.shot()
     check("the screendump is the desktop again (the menu bar is back)", desktop_up(sh3))
     check("ann's own wallpaper (Ink, from ~/WALL.TXT) is the desktop's", S.px(sh3, 30, 300) == INK, S.px(sh3, 30, 300))
+    # 26.17.3 (Joshua): who is signed in is a person icon at the menu bar's right end, not a grey name after the title
+    import re as _re
+    um = _re.findall(r"menubar icons .*? user (\d+)-(\d+)\n", S.uart())
+    ink = [S.px(sh3, x, y) for x in range(int(um[-1][0]), min(int(um[-1][1]), sh3[0])) for y in range(2, 24)] if um else []
+    check("26.17.3: signed in, the bar's right end has a person icon (its column logged, dark ink in it)",
+          bool(um) and int(um[-1][1]) >= sh3[0] - 2 and sum(1 for p in ink if sum(p) < 200) >= 20, (um, len(ink)))
     na = name_in_bar(sh3)
-    check("the signed-in name is in the menu bar after the title, dark enough to read (%d dark pixels)" % na, 10 < na < 600)
+    check("26.17.3: no name after the title any more (%d dark pixels); who is signed in is the icon at the right end" % na, na == 0)
     # the Terminal's logout
     n = S.uart().count("terminal open"); S.key("f2"); end = time.time() + 10
     while time.time() < end and S.uart().count("terminal open") < n + 1: time.sleep(0.1)
