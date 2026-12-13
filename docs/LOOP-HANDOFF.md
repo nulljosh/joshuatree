@@ -18,7 +18,7 @@ Still owed on the board: the steps of `docs/TESTING.md` from 49 that Joshua has 
 
 ## Next, in order
 
-1. Blackcomb draws Wikipedia badly: the engine has no flexbox, no CSS variables (`var()`) and no `calc()`, so every menu is a tall list of blue links. `tools/web/jtlayout.c` draws the page on the Mac in a second. Then a page zoom that matches the interface text (16 CSS px is 32 device px at 1080p, the interface is 24) and a larger first window.
+1. Blackcomb, what 26.20.0 left out: `display: grid` (Wikipedia from 1120 CSS px), positioned boxes, SVG icons, `::before` and `::after`, dark pages. `tools/web/jtlayout.c` draws a saved page on the Mac in a second; `tools/web/record-refs.py` records what Chrome does with it.
 2. Paddle, our pong: a UI and UX pass.
 3. Windows slide behind the dock, as on a Mac. They stop above it now (`win_move_to`, `win_resize_to`, `win_zoom` in `arch/arm64/windows.c`), and a window must not paint over the dock.
 4. A short welcome film on first boot when the card has no account: our own drawing, before the welcome cards in `arch/arm64/login_ui.h`.
@@ -29,9 +29,8 @@ Still owed on the board: the steps of `docs/TESTING.md` from 49 that Joshua has 
 9. Sign-in shows the account names to pick from, then the password.
 10. Wi-Fi after a warm restart, gone once in several on 2026-12-06, cause unknown. The mouse too: `bt status` says whether the reconnect run gave up. Do not dial forever (PR 1272).
 11. The Brick app has the Apps icon in Launchpad: give it its own.
-12. The dock's "Apps" label was cut off at the bottom on the board (26.17.1, 2026-12-13): find why.
-13. Weather: bring over what Stormy has and this lacks, and its looks.
-14. Developer tools: a stack trace with function names on a crash, then a way to read the last one after a restart.
+12. Weather: bring over what Stormy has and this lacks, and its looks.
+13. Developer tools: a stack trace with function names on a crash, then a way to read the last one after a restart.
 
 ## Restart prompt
 
