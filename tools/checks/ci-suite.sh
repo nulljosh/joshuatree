@@ -230,7 +230,7 @@ once|1|QEMU vmmouse absolute-pointer round trip|./tools/checks/vmmouse-check.sh
 once |3|Calendar date math, host harness|./tools/checks/check-calendar.sh
 once|4|Settings click acts on the row actually clicked|./tools/checks/settingsclick-check.sh
 once|3|Settings Location geocodes, persists, and fails clean|python3 ./tools/checks/location-check.py
-once|1|Wallpaper defaults to Satellite on a fresh boot|./tools/checks/walldefault-check.sh
+once|1|Wallpaper defaults to Dunes on a fresh boot|./tools/checks/walldefault-check.sh
 once|0|Idle tour's Settings visit doesn't change the wallpaper theme|python3 ./tools/checks/walldemo-regression-check.py
 once|1|Wallpaper compose: Map and Satellite fetch distinct, byte-correct buffers (hermetic, fake tile server)|python3 ./tools/checks/wallcompose-check.py
 once|3|Notes editor chrome doesn't redraw on plain keystrokes|./tools/checks/editorflash-check.sh

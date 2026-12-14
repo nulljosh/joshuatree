@@ -677,7 +677,7 @@ const unsigned char wall_cycle_order[WALL_COUNT] = { WALL_GREY, WALL_TERRA, WALL
    showing the stale wallpaper, the satellite; it should just be a plain
    wallpaper". The satellite and map themes stay selectable in Settings, but
    a fresh boot (the ISO, QEMU, and the browser demo's every idle-tour lap)
-   is a flat grey and fetches no tile. */
+   fetches no tile. 26.20.0: that boot shows Dunes, not the flat wall. */
 int wall_theme = WALL_PHOTO;   /* 26.20.0: Dunes, the Pi's own picture; the flat blue read as an old office PC */
 int wind_enabled = 1; /* settings.c reads and writes it */
 int menubar_weather = 0; /* 26.20.0: the weather in the menu bar is off until Settings, Weather turns it on */
