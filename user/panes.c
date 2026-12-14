@@ -327,8 +327,8 @@ static void draw_rail(void) {
         if (st == 2) rrect(8, y, RAIL_W - 16, TAB_H - 4, i == cur ? mix(SELBG, ORANGE, 5) : mix(RAILBG, ORANGE, 3));
         else if (i == cur) rrect(8, y, RAIL_W - 16, TAB_H - 4, SELBG);
         if (st == 2) rect(8, y + 6, 3, TAB_H - 16, ORANGE);
-        int ty = y + 6;
-        if (i != cur && tab_unseen(i)) disc(22, y + 6 + th / 2, 14, ACCENT);
+        int ty = y + (TAB_H - 4 - 2 * th - 2) / 2; if (ty < y + 1) ty = y + 1;   /* two lines, centred in the card */
+        if (i != cur && tab_unseen(i)) disc(22, ty + th / 2, 14, ACCENT);
         char num[2] = {(char)('1' + i), 0};
         label(32, ty, RAIL_W - 32 - 28, st == 2 ? ORANGE : (i == cur ? TYPED : TABINK), ar->tab[i].name);
         jt_text_draw(&win, JT_FACE_BODY, RAIL_W - 22, ty, HINT, num);
