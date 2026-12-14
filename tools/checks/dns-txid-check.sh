@@ -137,7 +137,7 @@ clang -o /tmp/test-dns-txid "$TEST_C" 2>&1 || { echo "FAIL: could not compile DN
 # per-call ID instead of the old fixed 0x1234, and (b) check a candidate
 # answer's ID before accepting it.
 grep -q 'dns_build_query(query, hostname, 0x1234)' drivers/net.c && { echo "FAIL: drivers/net.c still sends the fixed 0x1234 transaction ID"; exit 1; }
-grep -q 'resp_id != txid' drivers/net.c || { echo "FAIL: drivers/net.c does not validate the response transaction ID"; exit 1; }
+grep -q '!= txid) return -1' drivers/dns.h && grep -q 'dns_answer(rx + off, n - off, txid' drivers/net.c || { echo "FAIL: drivers/net.c does not validate the response transaction ID"; exit 1; }
 
 # Third part: the kernel still boots clean with the real fix in place.
 make -s kernel.elf
