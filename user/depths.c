@@ -719,7 +719,7 @@ static void flinch(const struct foe *e, int w, int *fx, int *fy) {   /* a wounde
 static void dying(const struct foe *e, int sx, int floor, int sh, int ty, struct lf f) {
     int t = DIE - e->die, ch = sh * 9 / 100, cw = ch * CORPSE_W / CORPSE_H, h, w, ph, delay = e->kind == BRUTE ? 10 : e->kind == SPITTER ? 6 : 3, n = e->kind == BRUTE ? 7 : e->kind == SPITTER ? 5 : 3;
     const char *a; int aw, ah, fr = ((e->x + e->y) >> 14) & 1;
-    char bc = e->kind == GRUB ? 'j' : e->kind == SPITTER ? 'L' : 'c';
+    char bc = e->kind == GRUB ? 'j' : e->kind == SPITTER ? 'L' : 'N', bd = e->kind == GRUB ? 'C' : e->kind == SPITTER ? 'w' : 'O';   /* a bit's two colours */
     if (e->kind == GRUB) { a = fr ? GRUB1 : GRUB0; aw = GRUB0_W; ah = GRUB0_H; ph = 38; }
     else if (e->kind == SPITTER) { a = fr ? SPIT1 : SPIT0; aw = SPIT0_W; ah = SPIT0_H; ph = 72; }
     else { a = fr ? BRUTE1 : BRUTE0; aw = BRUTE0_W; ah = BRUTE0_H; ph = 95; }
@@ -738,9 +738,9 @@ static void dying(const struct foe *e, int sx, int floor, int sh, int ty, struct
     }
     for (int i = 0; i < n && t < 36; i++) {   /* bits fly out and fall; they are gone before the stain is done */
         int vx = (int)(hash((unsigned)i * 31u + (unsigned)e->kind) % 15u) - 7, vy = 4 + (int)(hash((unsigned)i * 17u + 5u) % 6u);
-        int bx = sx + vx * t * sh / 1400, by = floor - h / 2 - vy * t * sh / 1400 + t * t * sh / 4000, bs = sh * (e->kind == BRUTE ? 5 : 4) / 100 + 1;
+        int bx = sx + vx * t * sh / 800, by = floor - h / 2 - vy * t * sh / 800 + t * t * sh / 2500, bs = sh * (e->kind == BRUTE ? 7 : 6) / 100 + 2;
         if (by > floor - bs) by = floor - bs;
-        char one[2] = { (i & 1) ? bc : 'a', 0 };
+        char one[2] = { (i & 1) ? bc : bd, 0 };
         art(one, 1, 1, bx - bs / 2, by - bs / 2, bs, bs, ty, f, 0);
     }
 }
