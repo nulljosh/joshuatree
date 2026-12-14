@@ -15,8 +15,8 @@ int users_delete(const char *name, void (*out)(const char *));                  
 int users_passwd(const char *name, const char *pass, void (*out)(const char *)); /* cmd.c: passwd's work once both new passwords agree */
 
 enum { UV_LIST, UV_DETAIL, UV_FORM, UV_AUTH, UV_CONFIRM };
-enum { UO_ADD, UO_PASS, UO_ADMIN, UO_DELETE };
-enum { UD_PASS, UD_ADMIN, UD_DELETE, UD_BACK };
+enum { UO_ADD, UO_PASS, UO_ADMIN, UO_DELETE, UO_AUTO };
+enum { UD_PASS, UD_ADMIN, UD_AUTO, UD_DELETE, UD_BACK };
 enum { UG_OK, UG_ASK, UG_NO };
 static int us_focus, us_view, us_sel, us_op, us_hush;
 static char us_who[ACC_NAME_MAX + 2];                 /* the account the detail page, form or confirm is about */
@@ -51,12 +51,12 @@ static int us_nfields(void) { return us_view == UV_AUTH ? 1 : 3 - us_first(); }
 static int us_dids(int *ids) {   /* the account page's rows */
     int n = 0;
     ids[n++] = UD_PASS;
-    if (us_admin_viewer()) { ids[n++] = UD_ADMIN; ids[n++] = UD_DELETE; }
+    if (us_admin_viewer()) { ids[n++] = UD_ADMIN; ids[n++] = UD_AUTO; ids[n++] = UD_DELETE; }
     ids[n++] = UD_BACK;
     return n;
 }
 static int us_rows(void) {
-    int ids[4];
+    int ids[5];
     switch (us_view) {
     case UV_LIST: return us_list_n();
     case UV_DETAIL: return us_dids(ids);
@@ -133,7 +133,29 @@ static void us_run(void) {   /* the gate is open: do the pending change */
         us_done(!r, good, 0);
     }
 }
+/* 26.21.0, Log in automatically: an admin turns it on for one account with that account's own password, so nobody signs the
+   Pi in as someone else for good. Off needs none. One name at a time: the last one turned on. */
+static void us_auto_said(int r, const char *name) {
+    us_leave_secret(); us_wipe(); us_view = UV_DETAIL; us_sel = 2;
+    if (r) { us_log("users refused auto", 0); us_say(accounts_reason(r)); }
+    else if (name[0]) { us_log("users auto on", name); us_say("On from the next start. Log Out still asks."); }
+    else { us_log("users auto off", 0); us_say("The password is asked at every start."); }
+    if (settings_live) set_paint();
+}
+static void us_auto(void) {
+    if (us_eq(accounts_auto(), us_who)) { us_auto_said(accounts_auto_set(""), ""); return; }
+    us_op = UO_AUTO; us_view_set(UV_AUTH, 0, "users view auto");
+}
+static void us_auto_submit(void) {
+    us_say("Checking the password..."); if (settings_live) set_paint();
+    int r = accounts_check(us_who, us_auth);
+    if (r == ACC_OK) keychain_wake(us_who, us_auth);
+    accounts_wipe(us_auth, sizeof us_auth); us_an = 0;
+    if (r) { login_wait_ms(LOGIN_DELAY_MS); us_log("users refused wrong-password", 0); us_say("Wrong password."); us_sel = 0; if (settings_live) set_paint(); return; }
+    us_auto_said(accounts_auto_set(us_who), us_who);
+}
 static void us_auth_submit(void) {   /* the admin's password, judged by sudo_check as the Terminal's sudo does; a right one is remembered for sudo's five minutes */
+    if (us_op == UO_AUTO) { us_auto_submit(); return; }
     us_say("Checking the password..."); if (settings_live) set_paint();
     int r = sudo_check(current_user, us_auth);
     accounts_wipe(us_auth, sizeof us_auth); us_an = 0;
@@ -172,6 +194,7 @@ static void us_submit(void) {   /* a filled form: the checks that need no privil
     if (us_op == UO_PASS && us_me(us_who)) {   /* your own: the old password, no admin needed (the Terminal's passwd) */
         us_say("Checking the password..."); set_paint();
         int r = accounts_check(us_who, us_f[0]);
+        if (r == ACC_OK) keychain_wake(us_who, us_f[0]);   /* open, it follows the new password */
         if (r) {
             login_wait_ms(LOGIN_DELAY_MS);
             accounts_wipe(us_f[0], sizeof us_f[0]); us_fn[0] = 0;
@@ -191,7 +214,7 @@ static void us_open_form(int op, const char *who) {
     set_paint();
 }
 static void us_activate(void) {   /* Return, Space, Right or a click on the picked row */
-    int ids[4];
+    int ids[5];
     if (us_view == UV_LIST) {
         int c = (int)accounts_count();
         if (us_sel < c) {
@@ -207,24 +230,27 @@ static void us_activate(void) {   /* Return, Space, Right or a click on the pick
         int id = ids[us_sel];
         if (id == UD_PASS) us_open_form(UO_PASS, us_who);
         else if (id == UD_ADMIN) { us_op = UO_ADMIN; us_ask(); }
+        else if (id == UD_AUTO) us_auto();
         else if (id == UD_DELETE) { us_op = UO_DELETE; us_view_set(UV_CONFIRM, 1, "users view confirm"); }
         else us_to_list(us_pos(us_who));
     } else if (us_view == UV_CONFIRM) {
-        if (us_sel == 0) us_ask(); else us_view_set(UV_DETAIL, 2, "users view detail");
+        if (us_sel == 0) us_ask(); else us_view_set(UV_DETAIL, 3, "users view detail");
     } else if (us_view == UV_FORM) {
         if (us_sel == us_nfields()) us_submit();
         else if (us_sel == us_nfields() + 1) { if (us_op == UO_ADD) us_to_list(0); else us_view_set(UV_DETAIL, 0, "users view detail"); }
         else if (us_sel == us_nfields() - 1) us_submit();   /* Return on the last field is the button */
         else { us_sel++; set_paint(); }   /* Return on a field goes on to the next row */
     } else {   /* the admin password */
-        if (us_sel == 2) us_to_list(0);
+        if (us_sel == 2 && us_op == UO_AUTO) us_view_set(UV_DETAIL, 2, "users view detail");
+        else if (us_sel == 2) us_to_list(0);
         else us_auth_submit();
     }
 }
 static void us_back(void) {   /* Esc, Left */
     if (us_view == UV_LIST) { us_focus = 0; us_log("users view sidebar", 0); set_paint(); }
     else if (us_view == UV_DETAIL) us_to_list(us_pos(us_who));
-    else if (us_view == UV_CONFIRM) us_view_set(UV_DETAIL, 2, "users view detail");
+    else if (us_view == UV_AUTH && us_op == UO_AUTO) us_view_set(UV_DETAIL, 2, "users view detail");
+    else if (us_view == UV_CONFIRM) us_view_set(UV_DETAIL, 3, "users view detail");
     else if (us_view == UV_FORM && us_op == UO_PASS) us_view_set(UV_DETAIL, 0, "users view detail");
     else us_to_list(0);
 }
@@ -272,13 +298,13 @@ static void us_click(int lx, int ly, int cx, int cy) {   /* a click on the card:
 static const char *us_title(void) {
     if (us_view == UV_DETAIL) return us_who;
     if (us_view == UV_FORM) return us_op == UO_ADD ? "Add user" : "Change password";
-    if (us_view == UV_AUTH) return "Admin password";
+    if (us_view == UV_AUTH) return us_op == UO_AUTO ? "Log in automatically" : "Admin password";
     if (us_view == UV_CONFIRM) return "Remove this user?";
     return set_names[SET_USERS];
 }
 static void us_stars(char *b, unsigned n) { unsigned k = 0; for (; k < n && k < 24; k++) b[k] = '*'; b[k] = 0; }
 static void us_paint(int cx, int cy, int wy, int wh) {
-    int n = us_rows(), ids[4], hy = cy + n * SET_ROW_H + 8;
+    int n = us_rows(), ids[5], hy = cy + n * SET_ROW_H + 8;
     us_dids(ids);
     gui_rounded_rect_on_wallpaper(cx, cy, SET_CARD_W, n * SET_ROW_H, FIELD_BOX, 10);
     for (int r = 0; r < n; r++) {
@@ -292,12 +318,13 @@ static void us_paint(int cx, int cy, int wy, int wh) {
             } else US_CAT(label, "Add user");
         } else if (us_view == UV_DETAIL) {
             int id = ids[r];
-            US_CAT(label, id == UD_PASS ? "Change password" : id == UD_ADMIN ? "Admin" : id == UD_DELETE ? "Remove user" : "Back");
+            US_CAT(label, id == UD_PASS ? "Change password" : id == UD_ADMIN ? "Admin" : id == UD_AUTO ? "Log in automatically" : id == UD_DELETE ? "Remove user" : "Back");
             if (id == UD_ADMIN) toggle = sudo_is_admin(us_who);
+            if (id == UD_AUTO) toggle = us_eq(accounts_auto(), us_who);
         } else if (us_view == UV_CONFIRM) {
             US_CAT(label, r == 0 ? "Remove " : "Cancel"); if (r == 0) US_CAT(label, us_who);
         } else if (us_view == UV_AUTH) {
-            if (r == 0) { US_CAT(label, "Password for "); US_CAT(label, current_user); us_stars(v, us_an); }
+            if (r == 0) { US_CAT(label, "Password for "); US_CAT(label, us_op == UO_AUTO ? us_who : current_user); us_stars(v, us_an); }
             else US_CAT(label, r == 1 ? "Continue" : "Cancel");
         } else {
             int f = us_field_at(r);
@@ -324,7 +351,7 @@ static void us_paint(int cx, int cy, int wy, int wh) {
     if (us_view == UV_LIST) hint = accounts_count() ? (us_focus ? "Return opens, Esc goes back." : "Return opens the list.") : "No accounts yet. The first one is an admin.";
     else if (us_view == UV_DETAIL) hint = us_admin_viewer() ? "An admin's password is asked for each change." : "You can change your own password.";
     else if (us_view == UV_FORM) hint = us_op == UO_ADD ? "Four to 64 characters. Return goes on." : "Your own needs the old one.";
-    else if (us_view == UV_AUTH) hint = "Asked like sudo, then kept for five minutes.";
+    else if (us_view == UV_AUTH) hint = us_op == UO_AUTO ? "Anyone who turns this Pi on gets in." : "Asked like sudo, then kept for five minutes.";
     else hint = "The files in their home folder stay on the card.";
     if (n <= 6) gui_text(hint, cx, hy, SET_HINT);
     char m[sizeof us_msg]; us_copy(m, us_msg, sizeof m);

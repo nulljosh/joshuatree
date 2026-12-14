@@ -124,10 +124,33 @@ static int store(const struct acc *u, unsigned n) {   /* 0 ok, else the error co
     return sd_write(ACC_FILE, buf, len) == 1 ? ACC_OK : ACC_E_WRITE;
 }
 
+/* 26.21.0, automatic login (Settings, Users): AUTOLOG.TXT holds the one name the Pi signs in by itself at power-on. Only the
+   name: no password and no key is kept, so that person's keychain stays shut until they type their password somewhere. A
+   name that is no account is nobody, and the login screen comes up. */
+#define AUTO_FILE "AUTOLOG.TXT"
+static char auto_name[ACC_NAME_MAX + 1];
+const char *accounts_auto(void) { return find(auto_name) >= 0 ? auto_name : ""; }
+int accounts_auto_set(const char *name) {   /* "" turns it off; the card first, as everywhere here */
+    char b[ACC_NAME_MAX + 2]; unsigned n = 0;
+    if (name[0] && find(name) < 0) return ACC_E_NOUSER;
+    if (!sd_ready()) return ACC_E_NOCARD;
+    for (; name[n] && n < ACC_NAME_MAX; n++) b[n] = name[n];
+    b[n] = '\n';
+    if (sd_write(AUTO_FILE, b, n + 1) != 1) return ACC_E_WRITE;
+    for (unsigned i = 0; i < n; i++) auto_name[i] = b[i];
+    auto_name[n] = 0;
+    return ACC_OK;
+}
+static void auto_load(void) {   /* the card is in JT */
+    char b[ACC_NAME_MAX + 8]; int got = fat_read_file(AUTO_FILE, b, sizeof b); unsigned n = 0;
+    while (got > 0 && n < (unsigned)got && n < ACC_NAME_MAX && b[n] != '\n' && b[n] != '\r') { auto_name[n] = b[n]; n++; }
+    auto_name[n] = 0;
+}
 void accounts_load(void) {
     static char buf[4096];           /* room for a hand-edited file with junk lines; at most eight good ones are kept */
-    nusers = 0;
+    nusers = 0; auto_name[0] = 0;
     if (!sd_ready() || !sd_enter_jt(0)) return;
+    auto_load();
     int got = fat_read_file(ACC_FILE, buf, sizeof buf);
     fat_chdir("..");
     if (got > 0) parse_text(buf, (unsigned)got);
@@ -182,7 +205,7 @@ static void fat83(const char *in, char out[11]) {
     if (in[i] == '.') { i++; for (j = 8; in[i] && j < 11; ) { char c = in[i++]; out[j++] = c >= 'a' && c <= 'z' ? (char)(c - 32) : c; } }
 }
 int accounts_protected(const char *name) {   /* the account and key files, by the name fat.c would open: a file command must not touch them */
-    static const char *const files[] = { "USERS.TXT", "SUDOERS.TXT", "WIFI.TXT", "LIMITS.TXT", "BTPAIR.BIN", "BTLINK.BIN", "RELAYKEY.TXT", "AGEKEY.TXT" };   /* 6.22.0: WIFI.TXT holds the network key; 12.0 LIMITS.TXT, set only by `limits`; 12.1 the Bluetooth keys; 13.24.0 the relay token; 13.26.0 the age key */
+    static const char *const files[] = { "USERS.TXT", "SUDOERS.TXT", "AUTOLOG.TXT", "WIFI.TXT", "LIMITS.TXT", "BTPAIR.BIN", "BTLINK.BIN", "RELAYKEY.TXT", "AGEKEY.TXT" };   /* 6.22.0: WIFI.TXT holds the network key; 12.0 LIMITS.TXT, set only by `limits`; 12.1 the Bluetooth keys; 13.24.0 the relay token; 13.26.0 the age key */
     char a[11], b[11];
     if (!name[0]) return 0;
     fat83(name, a);
@@ -214,6 +237,7 @@ int accounts_passwd(const char *name, const char *pass) {   /* a new password: f
 int accounts_delete(const char *name) {   /* an admin's removal: no password of the account's own needed */
     int at = find(name);
     if (at < 0) return ACC_E_NOUSER;
+    if (same(auto_name, name)) { int a = accounts_auto_set(""); if (a) return a; }   /* or the next person given this name would be signed in unasked */
     struct acc rest[ACC_USERS_MAX];
     unsigned m = 0;
     for (unsigned i = 0; i < nusers; i++) if ((int)i != at) rest[m++] = users[i];

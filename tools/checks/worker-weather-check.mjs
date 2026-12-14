@@ -32,5 +32,19 @@ check("no place in request.cf: have 0", (await (await handleWeather(req({}))).te
 globalThis.fetch = async () => new Response("down", { status: 503 });
 check("a failed forecast: have 0", (await (await handleWeather(req({ city: "Vancouver", latitude: "49.2", longitude: "-123.1" }))).text()) === "have 0\n");
 
+// 26.21.0: ?city= is the weather there: the town near the caller, else the largest, else have 0
+const towns = [{ name: "Langley", latitude: 38.95, longitude: -77.2 }, { name: "Langley", latitude: 49.1, longitude: -122.66 }];
+let found = towns;
+globalThis.fetch = async (url) => { url = String(url); if (url.includes("geocoding")) return new Response(JSON.stringify({ results: found })); asked = url; return new Response(JSON.stringify(forecast)); };
+const inCity = (c, cf) => { const r = new Request("https://joshuatree.jaybulb.com/api/weather?city=" + encodeURIComponent(c)); Object.defineProperty(r, "cf", { value: cf }); return r; };
+const home = { city: "Vancouver", latitude: "49.2", longitude: "-123.1" };
+const near = await (await handleWeather(inCity("langley", home))).text();
+check("a town's weather: the Langley by Vancouver for someone there", asked.includes("latitude=49.1&longitude=-122.66") && near.startsWith("city Langley\nhave 1\n"), asked);
+await handleWeather(inCity("langley", { city: "Paris", latitude: "48.85", longitude: "2.35" }));
+check("... and the first one for someone far from both", asked.includes("latitude=38.95"), asked);
+found = undefined;
+check("no such town: have 0, never the caller's own", (await (await handleWeather(inCity("nowhereville", home))).text()) === "have 0\n");
+check("a name that is not one: have 0", (await (await handleWeather(inCity("x&y=1", home))).text()) === "have 0\n");
+
 if (failures) { console.log(`FAIL: ${failures} /api/weather checks failed`); process.exit(1); }
 console.log("PASS: /api/weather answers in WEATHER.TXT's lines for the caller's place, in ASCII, and have 0 when it cannot");

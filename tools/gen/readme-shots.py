@@ -35,7 +35,7 @@ def main():
     subprocess.run(["make", "-s", "-C", ARCH, "clean"], capture_output=True)
     q = None
     try:
-        subprocess.run(["make", "-s", "-C", ARCH, "feedsfixtest", "KFLAGS=-DPARK_WALL -DSHOT_UTC=%dUL" % SHOT_UTC], check=True, capture_output=True)
+        subprocess.run(["make", "-s", "-C", ARCH, "feedsfixtest", "FEEDS_UTC=%d" % SHOT_UTC, "KFLAGS=-DPARK_WALL -DSHOT_UTC=%dUL" % SHOT_UTC], check=True, capture_output=True)
         q = subprocess.Popen(["qemu-system-aarch64", "-machine", "virt", "-cpu", "cortex-a72", "-m", "256",
                               "-netdev", "user,id=n", "-device", "virtio-net-device,netdev=n",
                               "-global", "virtio-mmio.force-legacy=false", "-device", "ramfb",

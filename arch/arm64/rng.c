@@ -12,12 +12,18 @@ static unsigned rng_read(unsigned offset) { return *(volatile unsigned *)(0xFE10
 static void rng_write(unsigned offset, unsigned value) { *(volatile unsigned *)(0xFE104000UL + offset) = value; }
 static unsigned long rng_counter(void) { unsigned long v; __asm__ volatile("mrs %0, cntpct_el0" : "=r"(v)); return v; }
 static unsigned long rng_frequency(void) { unsigned long v; __asm__ volatile("mrs %0, cntfrq_el0" : "=r"(v)); return v; }
+extern volatile int kprobe_armed, kprobe_faulted;   /* main.c: a data abort while armed is skipped, not fatal */
+static int rng_there(void) { kprobe_faulted = 0; kprobe_armed = 1; (void)rng_read(0); kprobe_armed = 0; return !kprobe_faulted; }   /* QEMU's raspi4b has none: no seed, not a crash */
+#define RNG_PROBE
 #endif
 int tls_entropy(unsigned char *out, unsigned n) {
     unsigned done = 0;
     unsigned long start = rng_counter(), limit = rng_frequency();
     if (!n) return 1;
     if (!limit) goto fail;
+#ifdef RNG_PROBE
+    if (!rng_there()) goto fail;
+#endif
     rng_write(0, (rng_read(0) & ~0x1FFFU) | 1U);
     while (done < n) {
         if (rng_counter() - start >= limit || (rng_read(0x18) & 0x80000020U)) goto fail;

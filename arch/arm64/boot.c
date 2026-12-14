@@ -149,7 +149,8 @@ static void pass_note(const char *what, unsigned long t0, int login) {
 static int ptr_due;
 void pointer_flush(void) { if (ptr_due) { ptr_due = 0; pointer_moved(); } }
 void kinput(unsigned type, unsigned code, int value);
-static void tp_emit(unsigned type, unsigned code, int value) { kinput(type, code, value); }   /* the trackpad's mouse events come back in here */
+int settings_natural(void); int settings_point(int axis, int v);   /* settings.c */
+static void tp_emit(unsigned type, unsigned code, int value) { kinput(type, code, type == 2 && code == 8 && settings_natural() ? -value : value); }   /* 26.21.0: the wheel setting is not the trackpad's, input_event turns it back */   /* the trackpad's mouse events come back in here */
 #include "trackpad.h"
 void input_event(struct input_event e) {
     static int first_key;
@@ -227,7 +228,8 @@ void input_event(struct input_event e) {
         mouse_moved = 1;
     } else if (e.type == 2) {                                                                              /* EV_REL: a mouse, clamped to the screen */
         int v = (int)e.value;
-        if (e.code == 8) { wheel_acc += v; return; }   /* REL_WHEEL: only the Browser reads it, once per report (the SYN below), so a burst of notches is one scroll and one paint */
+        if (e.code == 8) { wheel_acc += settings_natural() ? -v : v; return; }   /* REL_WHEEL: only the Browser reads it, once per report (the SYN below), so a burst of notches is one scroll and one paint */
+        if (e.code < 2) v = settings_point((int)e.code, v);   /* 26.21.0: Settings, Mouse */
         if (e.code == 0) { int x = (int)mouse_x + v; mouse_x = x < 0 ? 0 : x >= (int)fb_w ? (int)fb_w - 1 : (unsigned)x; }
         else if (e.code == 1) { int y = (int)mouse_y + v; mouse_y = y < 0 ? 0 : y >= (int)fb_h ? (int)fb_h - 1 : (unsigned)y; }
         mouse_moved = 1;
@@ -351,7 +353,9 @@ unsigned hear_fake(short *pcm, unsigned max) {   /* ask.c's `hear` on the hearte
     (void)pcm; (void)max; return 0;
 #endif
 }
-void input_drain(void) { usb_poll(); virtio_input_poll(); pointer_flush(); key_repeat_tick(); audio_pump(); }   /* ask.c, between agent steps and in every wait while `sam` thinks: the keys that queued, a held key repeating, and the sound */
+int bt_link_live(void);
+void input_drain(void) { usb_poll(); virtio_input_poll(); if (bt_link_live()) bt_poll();   /* 26.21.0: a Bluetooth mouse stood still in these waits */
+    pointer_flush(); key_repeat_tick(); audio_pump(); }   /* ask.c, between agent steps and in every wait while `sam` thinks: the keys that queued, a held key repeating, and the sound */
 
 void main(void) {
     unsigned long el;
@@ -453,7 +457,7 @@ void main(void) {
     splash_finish();
 #endif
     { void perf_boot_done(void); perf_boot_done(); }   /* 15.4.0: perf's boot_to_desktop, on every build ("boot done" is QUIET_BOOT only) */
-    login_show();   /* login_ui.h: with an account on the card the desktop waits behind the login screen; with none this does nothing */
+    if (!login_auto()) login_show();   /* login_ui.h: with an account on the card the desktop waits behind the login screen; with none this does nothing */
 #ifdef PI_BUILD
     {   /* 8.9.0: with a mouse paired, the arrow is on screen from the start. A Bluetooth mouse sleeps until it is moved, so it
            reconnects a few seconds in; before, the arrow only appeared then (Joshua: "you need to wiggle the mouse"). */

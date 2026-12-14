@@ -454,7 +454,8 @@ static void br_body(void) {   /* on the task's stack */
     cmd_out = old;
 }
 static int br_covered(void) { return spot_live || login_live || calc_front; }   /* something is over the window: the next paint has it */
-static void br_stop(void) { br_asked = 0; nettask_stop(); br_under = br_loading = 0; }
+static void br_body(void); static void br_image(void);
+static void br_stop(void) { br_asked = 0; if (nettask_doing(br_body) || nettask_doing(br_image)) nettask_stop(); br_under = br_loading = 0; }   /* 26.21.0: not Samantha's question */
 static void br_done(void);
 static void br_run(const char *cmd) {
     br_stop();

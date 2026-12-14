@@ -4,7 +4,7 @@
 Boots the ARM64 kernel on QEMU's virt machine with a virtio card (tools/checks/sdcard.py), keyboard and 800x600 ramfb. Then:
 1. at boot every word of all twelve rows has a glyph and the plain rows read as as many characters as Python counts: Latin, Greek and Vietnamese from
    Tree Sans and Inter, Japanese, Chinese and Korean from Noto, and Hindi shaped ahead of time;
-2. Spotlight opens Settings; Up wraps to the ninth section, Language, whose right column (Tiếng Việt, 日本語, 中文, 한국어,
+2. Spotlight opens Settings; Up wraps to the last section, Language, whose right column (Tiếng Việt, 日本語, 中文, 한국어,
    हिन्दी, Ελληνικά) is drawn with ink in every row;
 3. Right picks Español: the UART says so, JT/LANG.TXT on the card reads lang=es, and the sidebar is drawn in other words;
 4. after a reboot on the same card the desktop is still in Spanish ("lang loaded es"), and the screen reader reads the dock
@@ -101,7 +101,7 @@ try:
     check("at boot every word of all twelve rows has a glyph, read as %d characters" % chars, want in S.uart(), [l for l in S.uart().splitlines() if "lang rows" in l])
     time.sleep(1.0); S.connect()
     check("Spotlight opens Settings", S.settings(), S.uart()[-300:])
-    check("Up wraps to the ninth section, Language", S.press("up", "settings section 8 Language\n"))
+    check("Up wraps to the last section, Language", S.press("up", "settings section 9 Language\n"))
     time.sleep(0.5); px = S.shot(); en = sidebar(px)
     rows = [ink(px, CX + 156 + 14, CY + r * 30 + 5, 120, 20) for r in range(6)]
     check("the right column draws all six names, Tiếng Việt to Ελληνικά (ink %s)" % rows, all(n > 25 for n in rows), rows)
@@ -122,7 +122,7 @@ try:
     check("the screen reader reads the dock in Spanish", S.wait_for("reader: Archivos, app, 1 de 16. Pulsa Retorno para abrir.\n", 5, n), S.uart()[n:][-300:])
     for _ in range(4): S.key("right"); time.sleep(0.2)
     check("and Photos, a tile past the old twelve, in Spanish too", S.wait_for("reader: Fotos, app, 5 de 16. Pulsa Retorno para abrir.\n", 5, n), S.uart()[n:][-300:])
-    S.key("esc"); S.settings(); S.press("up", "settings section 8 Language\n")
+    S.key("esc"); S.settings(); S.press("up", "settings section 9 Language\n")
     for _ in range(6): S.key("right"); time.sleep(0.2)
     check("six more Rights give 日本語", S.wait_for("settings lang 7 ja\n", 5), S.uart()[-300:])
     S.key("esc"); time.sleep(0.5); n = len(S.uart()); S.key("right")

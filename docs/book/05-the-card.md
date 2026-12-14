@@ -18,6 +18,10 @@ Some files should stay private even if someone takes the card. **Encryption** sc
 
 One card can hold more than one person. Passwords are never stored as they are typed. They are stored **hashed**, as fingerprints, like the ones in Chapter 4: the system can check that a password matches without ever keeping the password itself. A standard user can't read the files that hold those fingerprints.
 
+Your password does one more job. Your home folder holds a **keychain**, one sealed file for things like your mail sign-in, and the key that opens it is worked out from your password each time you type it. The card never holds that key.
+
+That is why logging in automatically, in Settings, Users since version 26.21.0, is done the way it is. The card remembers a name and nothing else. At power-on that person's desktop comes up with nothing typed, but the keychain stays shut until they type their password somewhere, to unlock the screen or to allow a change. The easy way would have been to keep the password on the card, and then anyone holding the card would have had it.
+
 Some file names are protected outright. FAT32 gives every file two names: its long name and an old-style short one, eight letters plus a three-letter ending, like `PASSWORD.TXT`. Both lead to the same file. So the kernel compares protected names in their short form, and nobody can slip past a guard by using the other name.
 
 ## A USB stick

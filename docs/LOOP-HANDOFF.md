@@ -1,10 +1,16 @@
-# Joshua Tree loop handoff (2026-12-13, night)
+# Joshua Tree loop handoff (2026-12-14, evening)
 
 ## What the loop is
 
-Joshua's loop: work Joshua Tree towards version 30, and suggest what Joshua can test on the Pi meanwhile. One PR at a time, auto-merged on green. No wakeup is set: it was left off on 2026-12-13 to save usage.
+Joshua's loop: work Joshua Tree towards version 30, and suggest what Joshua can test on the Pi meanwhile. One PR at a time, auto-merged on green. It sets its own wakeups.
 
 ## Where things stand
+
+**Now (2026-12-14, evening). This comes before anything older below.** The Pi runs 26.20.0, by card. 26.21.0 is the PR from `auto-login` (worktree `jt-browse`): automatic login, the Mouse page, Samantha beside the desktop, sums in words, weather by town, the clock without lines, and four fixes from a code review. Once it is released, Joshua installs it over Wi-Fi from Settings, About. That is the board test of updating, which has not passed yet.
+
+26.22.0 is branch `samantha-drives` (worktree `jt-drive`): Samantha works an app's window, asked from Spotlight or the prompt. `arm64-drive-check.py` passes. What is left is the model: Turing's `worker.js` holds the matching change, tested but not deployed, and the trial with the real model still misses some tasks. Deploy Turing before the Pi's version ships. An older Pi sees no change from it.
+
+After that: a tidy of `tools/` and a split of `main.c`, `samantha.c`, `browser.c` and `ask.c`, in a PR of their own. Still open on the board: a mouse that slept needs `bt reconnect`; ask for `bt status` from before it.
 
 The Pi runs 26.17.1, flashed on 2026-12-13. Passed there that night: `board` 4 of 4, the Bluetooth mouse paired from Settings, windows dragged and resized with no lag, the icons and Launchpad, dark mode. On 2026-12-14 Vice, Depths, the themes, Keyrate, Activity and `bt reconnect` passed too. Failed: the update download (it never landed), name lookups after the first, and the mouse coming back after it slept. 26.20.0 is written to fix all three.
 

@@ -142,6 +142,17 @@ static void login_done(void) {
     if (con_live) { con_live = 0; pane_open(cp); }        /* the boot log's window, drawn whole again as a wallpaper change does */
     con_quiet = 1; uart_puts("login: desktop up\n");
 }
+/* 26.21.0, at power-on only: the person Settings, Users named for automatic login is signed in with nothing typed. Log Out
+   and the lock screen ask for the password as always. 0: nobody is named, so the login screen. */
+static int login_auto(void) {
+    const char *n = accounts_auto();
+    if (!n[0] || !fb || !text_ok) return 0;
+    login_reset();
+    for (unsigned i = 0; i <= ACC_NAME_MAX; i++) if (!(current_user[i] = n[i])) break;
+    con_quiet = 1; uart_puts("login: automatic\n");
+    login_done();
+    return 1;
+}
 static int lg_char(struct input_event e) {               /* a key press as a form's character ('\b', '\n', '\t' or typed); 0 for the rest */
     if (e.type != 1 || e.code >= 272) return 0;           /* the mouse, the pointer and the sync marks do nothing here */
     if (e.code == 42 || e.code == 54 || e.code == 58) { ask_key(e.code, e.value); return 0; }   /* Shift and Caps keep ask.c's state, which ask_char reads */
@@ -224,6 +235,7 @@ static void lock_event(struct input_event e) {           /* input_event, while l
     else if (ch == '\n') {
         if (!lock_len) return;
         int r = accounts_check(current_user, lock_pass);
+        if (r == ACC_OK) keychain_wake(current_user, lock_pass);
         accounts_wipe(lock_pass, sizeof lock_pass); lock_len = 0;   /* right or wrong, the typed password is gone */
         if (r == ACC_OK) { lock_done(); return; }
         login_wait_ms(LOGIN_DELAY_MS); lock_wrong = 1;

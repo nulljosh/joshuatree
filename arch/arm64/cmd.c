@@ -696,6 +696,7 @@ void cmd_password(const char *q, unsigned n, void (*out)(const char *)) {
         accounts_wipe(line, sizeof line);
     } else if (st == PW_OLD) {
         int r = big ? ACC_E_WRONG : accounts_check(pw_target, pass);
+        if (!r) keychain_wake(pw_target, pass);   /* 26.21.0: shut after an automatic login; open, it follows the new password */
         accounts_wipe(pass, sizeof pass);
         if (r) { login_wait_ms(LOGIN_DELAY_MS); cmd_out("passwd: wrong password\n"); pw_clear(); return; }
         pw_ask(PW_NEW1, "New password", "");

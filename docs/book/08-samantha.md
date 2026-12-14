@@ -6,13 +6,21 @@ Samantha is the voice of Joshua Tree. Ask her something and she answers.
 
 The Pi doesn't run a big AI model itself; it is far too small. Instead it sends your question over the internet, locked with TLS so nobody on the way can read it, to a **service**: a bigger computer that runs the model and sends the answer back. No Mac is needed. The usual service is Turing, at turing.jaybulb.com. To use another one, put its address in a file on the card, `SAMANTHA.TXT` in the JT folder. Your Pi's own details, its address, clock and Wi-Fi, go only to a service you chose, never to the usual one.
 
-Some questions never leave the Pi at all. Ask for the weather, the time, the date or a sum, say "open Notes" or "turn it up", tell her to take a note, to set a timer or to remind you of something, and `arch/arm64/samlocal.h` does it on the spot. It drops the polite words first, so "could you open Notes please" is "open Notes". For the weather and the clock it answers only when it knows every word of the question. "What's the weather" stays on the Pi; "what's the weather in Paris" goes to the service.
+Some questions never leave the Pi at all. Ask for the weather, the time, the date or a sum, in digits or in words ("nine plus ten"), say "open Notes" or "turn it up", tell her to take a note, to set a timer or to remind you of something, and `arch/arm64/samlocal.h` does it on the spot. It drops the polite words first, so "could you open Notes please" is "open Notes". For the weather and the clock it answers only when it knows every word of the question. "What's the weather in Paris" it can do, because what comes after "in" is a town and the forecast can be looked up by name. "What's the weather in Paris on Friday" has more in it than that, so it goes to the service.
 
 Until version 16 a program on a Mac could stand in between. It is gone: nothing in Joshua Tree needs a second computer.
 
 ![Samantha in Terminal. The Pi answered all three of these itself.](shots/samantha.png)
 
 > **Try it yourself** With the Pi on Wi-Fi, type `sam what's the weather like` in Terminal, then `sam why is the sky blue`. The Pi answers the first one itself. Or hold Space on the desktop and ask her out loud.
+
+## Thinking in the background
+
+A service can take half a minute to answer. Until version 26.21.0 the whole Pi waited with you: the pointer stood still, and if a sleeping Bluetooth mouse was being called at that moment, the call held the Wi-Fi back and she waited for that too. "Nine plus ten" once took a minute.
+
+Now her wait is a side task, the same one a web page uses in Chapter 6. Only the waiting is in it. Printing her answer and doing what she asks still happen on the main loop, one thing at a time, so nothing had to learn to share. You can move the pointer, drag a window or type another command until she replies. If you sign out first, the question is dropped, and the next person never sees an answer that was yours.
+
+> **Try it yourself** Type `sam why is the sky blue`, and straight after it `echo still here`. The second line answers first.
 
 ## Actions
 

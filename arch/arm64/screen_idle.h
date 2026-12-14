@@ -30,11 +30,6 @@ static int saver_step(int *p, int *d, int max) {   /* one axis: a step, and at e
     if (*p <= 0) { *p = 0; if (*d < 0) *d = -*d; }
     return was != *d;
 }
-static void saver_rect(int x, int y, int w, int h) {   /* black, cut to the screen */
-    if (x < 0) { w += x; x = 0; } if (y < 0) { h += y; y = 0; }
-    if (x + w > (int)fb_w) w = (int)fb_w - x; if (y + h > (int)fb_h) h = (int)fb_h - y;
-    for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) fb_scan[(unsigned long)(y + j) * fb_pitch + (unsigned)(x + i)] = 0;
-}
 static void saver_move(void) {
     static const unsigned ink[6] = { 0x00E5654B, 0x00E8B84A, 0x006CC070, 0x004FB3D9, 0x008C7BE0, 0x00E07BB0 };
     char t[12] = "Joshua Tree"; unsigned long utc = cal_utc(); unsigned h = 0, m = 0, mo, dy; int n = 0;   /* no clock yet: the name */
@@ -46,14 +41,30 @@ static void saver_move(void) {
     hit += saver_step(&sv_y, &sv_dy, (int)fb_h - th);
     if (hit) sv_ink = (sv_ink + 1) % 6;
     if (hit == 2 && sv_oh) uart_puts("screen: saver corner\n");   /* both edges in one step, the one everybody waits for */
-    saver_rect(sv_ox, sv_oy, sv_ow, sv_oh);
-    text_draw(2, t, sv_x, sv_y + th, px, fb_color(ink[sv_ink]), fb_scan, fb_pitch, (int)fb_w, (int)fb_h);
-    int y0 = sv_y - pad, y1 = y0 + th + 2 * pad + (utc ? 0 : th / 2);   /* the name's J may hang below the line */
-    int c0 = y0 < sv_oy ? y0 : sv_oy, c1 = y1 > sv_oy + sv_oh ? y1 : sv_oy + sv_oh;
-    sv_ox = sv_x - pad; sv_oy = y0; sv_ow = tw + 2 * pad; sv_oh = y1 - y0;
-    if (c0 < 0) c0 = 0;
-    if (c1 > (int)fb_h) c1 = (int)fb_h;
-    if (c1 > c0) dcache_clean(fb_scan + (unsigned long)c0 * fb_pitch, (unsigned long)(c1 - c0) * fb_pitch * 4);   /* the GPU reads RAM: these rows only */
+    /* 26.21.0: the old digits' place and the new one's, as one picture made in memory and copied over. Blacked out and drawn
+       again on the scanout itself, the screen was often read in between: dark lines through the digits (the board, 2026-12-14). */
+    int nx = sv_x - pad, ny = sv_y - pad, nw = tw + 2 * pad, nh = th + 2 * pad + (utc ? 0 : th / 2);   /* the name's J may hang below the line */
+    int x0 = sv_oh && sv_ox < nx ? sv_ox : nx, y0 = sv_oh && sv_oy < ny ? sv_oy : ny;
+    int x1 = sv_oh && sv_ox + sv_ow > nx + nw ? sv_ox + sv_ow : nx + nw, y1 = sv_oh && sv_oy + sv_oh > ny + nh ? sv_oy + sv_oh : ny + nh;
+    sv_ox = nx; sv_oy = ny; sv_ow = nw; sv_oh = nh;
+    if (x0 < 0) x0 = 0;
+    if (y0 < 0) y0 = 0;
+    if (x1 > (int)fb_w) x1 = (int)fb_w;
+    if (y1 > (int)fb_h) y1 = (int)fb_h;
+    int w = x1 - x0, hh = y1 - y0;
+    if (w <= 0 || hh <= 0) return;
+    unsigned long mark = heap_mark();
+    unsigned *pic = kmalloc((unsigned)w * (unsigned)hh * 4);
+    if (pic) {
+        for (int k = 0; k < w * hh; k++) pic[k] = 0;
+        text_draw(2, t, sv_x - x0, sv_y - y0 + th, px, fb_color(ink[sv_ink]), pic, (unsigned)w, w, hh);
+        for (int r = 0; r < hh; r++) {
+            unsigned *to = fb_scan + (unsigned long)(y0 + r) * fb_pitch + x0;
+            for (int c = 0; c < w; c++) to[c] = pic[r * w + c];
+            dcache_clean(to, (unsigned long)w * 4);   /* the GPU reads RAM */
+        }
+    }
+    heap_release(mark);
 }
 static void saver_start(void) {
     unsigned r = notice_now() * 1103515245u + 12345u;   /* another place and direction each time */

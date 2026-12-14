@@ -48,6 +48,7 @@ The kernel is built with BT_HCD= a small made-up patch file, so the upload is ch
              on`: a passive scan and no more calls, whoever else advertises. The saved mouse advertises (it was moved): the scan is
              ended, one call, `bt: reconnected`, the pointer moves. It sleeps again: one call, then listening. Settings,
              Bluetooth, R (the Reconnect button): `settings bt reconnect`, the scan ended, and it is back.
+ 10. yield (26.21.0): Samantha asked while a sleeping mouse is called: the call ends at once and none starts until she is done.
   8. keyboard (6.89.0): the same flow with a keyboard whose database has Boot Keyboard Input (0x2A22) and no mouse report,
              and whose Pairing Response says KeyboardOnly with MITM: the kernel (DisplayOnly) prints `bt: type NNNNNN on the
              keyboard, then Enter`, the fake reads those digits and uses them as TK for c1 and s1, `bt: keyboard ready`, and
@@ -189,7 +190,7 @@ class Fake(threading.Thread):
         self.preq = self.pairing_failed = self.mconf = self.srand = self.stk = None
         self.connected = self.encrypted = False
         self.reports = []
-        self.creates = 0
+        self.creates, self.no_scan = 0, False
         self.awake = mode != "asleep"   # asleep: no answer to a call until the check wakes it
         self.pm, self.ignore_pm, self.rmap = b"\x01", False, DB_MAP   # Protocol Mode as the mouse holds it; a mouse that ignores the write; its report map
         if mode == "keyboard": self.reports = KB_HELP
@@ -296,6 +297,7 @@ class Fake(threading.Thread):
             self.at(0.02, self.event(0x05, b"\x00" + u16(HANDLE) + b"\x16")); return
         if op == 0x200E:
             self.complete(op); self.at(0.02, b"\x04\x3e\x13\x01\x02" + bytes(17)); return
+        if op == 0x200B and p[:1] == b"\x01" and self.no_scan: self.complete(op, b"\x0c"); return   # a search it will not do now
         self.complete(op)
         if op == 0x200C and p[:1] == b"\x01" and self.mode == "asleep": self.send(ADVERTS[0]); return   # only somebody else's device
         if op == 0x200C and p[:1] == b"\x01":
@@ -384,7 +386,7 @@ class Fake(threading.Thread):
 
 QCODE = {" ": ("spc",)}
 class Boot:
-    def __init__(self, name, mode=None, screen=False, disk=None, saved=None):
+    def __init__(self, name, mode=None, screen=False, disk=None, saved=None, net=False):
         self.name, d = name, os.path.join(tmp, name); os.makedirs(d)
         self.dir, self.log, qmp = d, os.path.join(d, "uart"), os.path.join(d, "qmp")
         radio = []
@@ -393,8 +395,9 @@ class Boot:
             path = os.path.join(d, "bt.sock")
             self.fake = Fake(path, mode, saved, uart=os.path.join(d, "uart")); self.fake.start()
             radio = ["-serial", "unix:" + path]
-        self.q = subprocess.Popen(["qemu-system-aarch64", "-machine", "virt", "-cpu", "cortex-a72", "-m", "256", "-nic", "none",
+        self.q = subprocess.Popen(["qemu-system-aarch64", "-machine", "virt", "-cpu", "cortex-a72", "-m", "256",
                                    "-global", "virtio-mmio.force-legacy=false", "-device", "virtio-keyboard-device",
+                                   *(["-netdev", "user,id=n", "-device", "virtio-net-device,netdev=n"] if net else ["-nic", "none"]),
                                    *(["-device", "ramfb"] if screen else []),
                                    *(["-drive", "if=none,id=card,file=%s,format=raw" % disk, "-device", "virtio-blk-device,drive=card"] if disk else []),
                                    "-display", "none", "-serial", "file:" + self.log, *radio,
@@ -455,7 +458,9 @@ def leaked(out, secrets):   # any 8 bytes of a secret, either byte order, as hex
 boots = []
 try:
     subprocess.run(["make", "-C", arch, "clean"], capture_output=True, timeout=120)
-    r = subprocess.run(["make", "-C", arch, "kernel8.elf", "BT_HCD=" + hcd_path], capture_output=True, text=True, timeout=900)
+    mute = socket.socket(); mute.bind(("127.0.0.1", 0)); mute.listen(8)   # 26.21.0: Samantha's service, which takes the call and says nothing
+    r = subprocess.run(["make", "-C", arch, "kernel8.elf", "BT_HCD=" + hcd_path], capture_output=True, text=True, timeout=900,
+                       env=dict(os.environ, SAM_HOSTED_HOST="10.0.2.2", SAM_HOSTED_PORT=str(mute.getsockname()[1])))
     if r.returncode: print(r.stdout[-2000:], r.stderr[-2000:]); print("FAIL: arch/arm64 does not build"); sys.exit(1)
     print("  ok: the check's AES-128 matches FIPS-197, and its c1 and s1 the Core spec's samples")
 
@@ -764,6 +769,8 @@ try:
         aops = [op for op, _ in b.fake.log]
         check("asleep: no call while only somebody else's device is heard", b.fake.creates == 3 and aops[-1] == 0x200C, (b.fake.creates, [hex(o) for o in aops[-6:]]))
         check("asleep: the scan is passive, 30 ms of every 200", [p for op, p in b.fake.log if op == 0x200B][-1:] == [bytes([0, 0x40, 1, 0x30, 0, 0, 0])], [p.hex() for op, p in b.fake.log if op == 0x200B])
+        b.fake.no_scan = True; b.terminal(); b.type("bt scan")
+        check("asleep: a search the radio refuses goes back to listening", b.wait_for("bt: the radio refused", 10) and b.wait_for(LISTEN, 10, count=2), b.uart()[-400:]); b.fake.no_scan = False; time.sleep(1)
         b.fake.awake = True; b.fake.inject.append(le_meta(report(0x01, MOUSE, b"", -60)))
         check("asleep: the mouse is heard and called", b.wait_for("bt: the saved device is awake, calling it", 10), b.uart()[-400:])
         check("asleep: and reconnects", b.wait_for("bt: reconnected", 20) and b.wait_for("bt: mouse ready", 20), b.uart()[-600:])
@@ -773,7 +780,7 @@ try:
         while time.time() < end and not pairs(b.uart()): time.sleep(0.2)
         check("asleep: the pointer moves", pairs(b.uart()) == 1, moves(b.uart())[-6:])
         b.fake.awake = False; b.fake.inject.append(b"\x04\x05\x04\x00" + u16(HANDLE) + b"\x08")
-        check("asleep: it sleeps again: one call, then listening", b.wait_for(LISTEN, 40, count=2) and b.fake.creates == 5, (b.fake.creates, b.uart()[-400:]))
+        check("asleep: it sleeps again: one call, then listening", b.wait_for(LISTEN, 40, count=3) and b.fake.creates == 5, (b.fake.creates, b.uart()[-400:]))
         b.key("f1"); b.wait_for("spotlight open", 5)
         for ch in "sett": b.key(ch)
         b.key("ret"); b.wait_for("settings open", 8)
@@ -784,6 +791,19 @@ try:
         check("asleep: and the mouse is back", b.wait_for("bt: reconnected", 20, count=2), b.uart()[-600:])
         check("asleep: the fake mouse found nothing wrong", not b.fake.problems, b.fake.problems)
         check("asleep: no crash", "KERNEL CRASH" not in b.uart(), b.uart()[-300:])
+        b.close()
+
+        # 26.21.0: Samantha is asked while a sleeping mouse is being called: the call ends, so Wi-Fi is hers, and no new one starts
+        b = Boot("yield", "asleep", disk=clone("yield"), saved=keys, net=True); boots.append(b)
+        check("yield: the network is up", b.wait_for("net dhcp 10.0.2.15", 20), b.uart()[-400:])
+        check("yield: the Terminal opens", b.terminal(), b.uart()[-300:])
+        b.type("sam why is the sky blue")
+        check("yield: she is asked", b.wait_for("samantha: asking", 10), b.uart()[-400:])
+        check("yield: the call to the mouse ends for her", b.wait_for("bt: the network is wanted, the call to the mouse ends", 8), b.uart()[-500:])
+        done = b.wait_for("nettask: done", 40); seen = b.uart().split("the call to the mouse ends", 1)[-1].split("nettask: done")[0]
+        check("yield: no new call while she is waited for", done and seen.count("no answer from the saved mouse") == 1, seen[-400:])
+        check("yield: the mouse is called again once she is done", b.wait_for("no answer from the saved mouse, try 2", 40) and b.fake.creates >= 2, b.uart()[-500:])
+        check("yield: no crash", "KERNEL CRASH" not in b.uart(), b.uart()[-300:])
         b.close()
 
         # a mouse that no longer knows the key: Encryption Change 0x06 erases the record
