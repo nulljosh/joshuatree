@@ -335,3 +335,7 @@ One line per major version. Each point release is in the GitHub releases and `gi
 - **25.0, Verified boot (2026-12-11)**: jtboot checks the kernel's signature on every start, gives a new kernel one try and rolls a failed one back; `update` writes for it. In QEMU; the board is next.
 - **26.0, A real browser, part one (2026-12-11)**: Blackcomb draws pages with a layout engine built to match Chrome, held to its screenshots on ten saved pages.
 - **24.0, Locked memory (2026-12-10)**: no page both writable and executable, ASLR, pledge and unveil for any app, and every built-in app under the promises its own code names.
+
+## Ingested 2026-12-14
+- [ ] (Note "JoshuaTree") "How can we bridge the gap to this? This is insane": OpenAI, "Introducing Skydive in ChatGPT: Use your computer at the speed of thought", https://www.youtube.com/live/suIHOhNhgao
+- [ ] (Note "JoshuaTree") Reconnect to Twitter. "We haven't posted updates in a while. Since 5.3." Avatar and banner are stale.
