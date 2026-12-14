@@ -12,7 +12,7 @@
  * out each get a screen with the time and the count. Up and Down (or w and s) walk, Left and Right (or a and d) turn,
  * space fires. Space after an end plays again, esc closes.
  *
- * 26.19.1: a shot now plays out. The gun kicks up and settles over 280 ms with a pump and a spent shell thrown out,
+ * 26.20.0: a shot now plays out. The gun kicks up and settles over 280 ms with a pump and a spent shell thrown out,
  * the muzzle flash holds about 120 ms, and a puff of dust and sparks shows where it landed (a spray on a creature).
  * A creature that survives flinches. One that dies reels to a side, sags, throws a few bits and settles into its
  * stain over half a second; while it does it cannot bite, spit or be shot, and a wall still hides it. The clocks
@@ -340,7 +340,7 @@ static int bob JT_DATA = 0, flick JT_DATA = 232, torch_seen JT_DATA = 0, ready J
 static int nfoes JT_DATA = 0, nitems JT_DATA = 0, px JT_DATA = 0, py JT_DATA = 0, ang JT_DATA = 0, health JT_DATA = 0;
 static int kills JT_DATA = 0, total JT_DATA = 0, level JT_DATA = 1, ammo JT_DATA = 0, haskey JT_DATA = 0, mapon JT_DATA = 1;
 #define DIE 50   /* a death lasts half a second */
-#define PUFFT 14   /* a puff lasts 140 ms */
+#define PUFFT 20   /* a puff lasts 200 ms */
 #define KICKT 28   /* a shot's recoil lasts 280 ms */
 static int kick JT_DATA = 0, puff JT_DATA = 0, pfx JT_DATA = 0, pfy JT_DATA = 0, pfh JT_DATA = 50;   /* the gun's recoil clock, the puff where a shot landed (world spot, height in % of a wall, ticks left) */
 static char pfc JT_DATA = 'x';   /* the puff's colour */
@@ -784,12 +784,14 @@ static void sprites(void) {
     if (puff > 0) {   /* where the shot landed: sparks and a cloud on a wall, a spray on a creature */
         int sx, ty, sh;
         if (project(pfx, pfy, &sx, &ty, &sh)) {
-            struct lf f = mklf(amb(ty), lightat(pfx, pfy) * flick >> 8);
-            int a = PUFFT - puff, cy = Hd / 2 + sh / 2 - sh * pfh / 100, r = sh * (a + 2) / 90 + 1, bs = sh * (PUFFT - a) / 500 + 2;
-            for (int i = 0; i < 7; i++) {
+            /* a far, dark wall still shows it: never dimmer than 190 of 256, never sized for a wall under 40% of the view */
+            int al = amb(ty), big = sh < Hd * 2 / 5 ? Hd * 2 / 5 : sh;
+            struct lf f = mklf(al < 190 ? 190 : al, lightat(pfx, pfy) * flick >> 8);
+            int a = PUFFT - puff, cy = Hd / 2 + sh / 2 - sh * pfh / 100, r = big * (a + 3) / 110 + 1, bs = big * (PUFFT - a) / 520 + 2;
+            for (int i = 0; i < 10; i++) {
                 int ang = (int)(hash((unsigned)i * 977u) & 255), rr = r * (i < 4 ? 1 : 2) / 2 + 1;
-                char one[2] = { i < 3 && a < 6 ? 'F' : pfc, 0 };
-                art(one, 1, 1, sx + (cosq(ang) * rr >> 14) - bs / 2, cy + (sinq(ang) * rr >> 14) + a * sh / 400 - bs / 2, bs, bs, ty, f, 0);
+                char one[2] = { i < 4 && a < 10 ? 'F' : pfc, 0 };
+                art(one, 1, 1, sx + (cosq(ang) * rr >> 14) - bs / 2, cy + (sinq(ang) * rr >> 14) + a * big / 500 - bs / 2, bs, bs, ty, f, 0);
             }
         }
     }

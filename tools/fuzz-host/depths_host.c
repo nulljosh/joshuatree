@@ -484,7 +484,11 @@ static void shot_and_death(void) {
     if (kick || puff || dirty) FAIL("a shot's animation never finished (kick %d, puff %d, dirty %d)", kick, puff, dirty);
     /* a shot at a bare wall leaves a puff on it */
     start(); awake = 0; for (int i = 0; i < nfoes; i++) foes[i].hp = 0;
-    render(); fire(); calm(); puff = 7; render(); unsigned with = view_hash(0, WW); dump("wall_puff"); puff = 0; render();
+    render(); fire(); calm(); render(); static unsigned bare[sizeof pix / sizeof *pix]; memcpy(bare, pix, sizeof pix);
+    puff = PUFFT - 7; render(); unsigned with = view_hash(0, WW); dump("wall_puff");
+    int bright = 0; for (int i = 0; i < WW * vh(); i++) bright += lum(pix[i]) > lum(bare[i]) + 150;
+    if (bright < 60) FAIL("the puff on a far dark wall is %d bright pixels; want 60, or nobody sees it", bright);
+    puff = 0; render();
     if (with == view_hash(0, WW)) FAIL("a shot at a wall leaves no puff");
 
     for (int kind = GRUB; kind <= BRUTE; kind++) {
