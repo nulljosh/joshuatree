@@ -237,6 +237,7 @@ static void take_cookies(const char *raw, unsigned got, const struct url *u) {  
     if (kept_changed) jar_save();
 }
 int mail_page(const char *url, char *out, unsigned max); int mail_form(const char *action, const char *to, const char *subj, const char *body);   /* mail.c, 6.29.0 */
+static int range_on; static unsigned range_from;   /* 26.20.0: browser_get_from asks for a file from this byte on, as it is (no gzip) */
 static int fetch_once(const char *url, char *raw, unsigned max);
 static int fetch(const char *url, char *raw, unsigned max) { jar_switch(); int r = fetch_once(url, raw, max); post_body = 0; post_len = 0; return r; }
 static int fetch_once(const char *url, char *raw, unsigned max) {
@@ -276,7 +277,12 @@ static int fetch_once(const char *url, char *raw, unsigned max) {
         RQ(body ? "POST " : "GET ");
         for (unsigned i = 0; i < u.path_len; i++) req[n++] = u.path[i];
         RQ(" HTTP/1.1\r\nHost: "); RQ(u.host);
-        RQ("\r\nUser-Agent: JoshuaTree/1.0\r\nAccept-Encoding: gzip\r\nConnection: close\r\n");
+        RQ("\r\nUser-Agent: JoshuaTree/1.0\r\nConnection: close\r\n");
+        if (!range_on) RQ("Accept-Encoding: gzip\r\n");
+        else if (range_from) {
+            char d[10]; unsigned k = 0, v = range_from; do d[k++] = (char)('0' + v % 10); while (v /= 10);
+            RQ("Range: bytes="); while (k) req[n++] = d[--k]; RQ("-\r\n");
+        }
         for (unsigned c = 0, first = 1; c < njar; c++) {
             unsigned m = 0; while (jar[c].host[m] && jar[c].host[m] == u.host[m]) m++;
             if (jar[c].host[m] || u.host[m] || (jar[c].secure && !u.tls)) continue;
@@ -1701,6 +1707,38 @@ int browser_get(const char *url, char **body, unsigned *n) {
     cmd_out = out; page_url = shown;
     scopy(cur, was, slen(was), URL_MAX);
     return *body ? st : -1;
+}
+/* 26.20.0: one try at the rest of a file. buf holds its first `from` bytes; what this try brings goes after them, and stays
+   when the connection breaks, so the next try goes on from there (update.c). *have is what buf then holds and *whole the
+   file's size (0 when the server does not say). A server that knows no ranges answers 200 and the file starts again at 0.
+   The HTTP status, or -1 when nothing usable came (*have is then left alone). */
+int browser_get_from(const char *url, char *buf, unsigned cap, unsigned from, unsigned *have, unsigned *whole) {
+    net_own();
+    char was[URL_MAX]; scopy(was, cur, slen(cur), URL_MAX);
+    void (*out)(const char *) = cmd_out; cmd_out = sink;
+    const char *shown = page_url; if (!shown) page_url = was;
+    char *raw = buf + from; unsigned room = cap - from;
+    range_on = 1; range_from = from;
+    int got = fetch(url, raw, room);
+    range_on = 0; range_from = 0;
+    cmd_out = out; page_url = shown;
+    scopy(cur, was, slen(was), URL_MAX);
+    if (got <= 0 || (unsigned)got >= room - 1) return -1;
+    int b = http_body_start(raw, (unsigned)got), st = http_status_of(raw, (unsigned)got);
+    if (b <= 0) return -1;
+    if (st != 200 && st != 206) return st;
+    if (header_has(raw, (unsigned)b, "transfer-encoding:", "chunked")) return -1;
+    if (st == 206) {   /* the piece asked for, or none of it is kept */
+        char at[24] = "bytes "; unsigned o = 6, k = 0, v = from; char d[10];
+        do d[k++] = (char)('0' + v % 10); while (v /= 10);
+        while (k) at[o++] = d[--k];
+        at[o++] = '-'; at[o] = 0;
+        if (!header_has(raw, (unsigned)b, "content-range:", at)) return -1;
+    } else from = 0;
+    unsigned len = (unsigned)got - (unsigned)b, want = content_length(raw, (unsigned)b);
+    for (unsigned i = 0; i < len; i++) buf[from + i] = raw[(unsigned)b + i];   /* down over its own header */
+    *have = from + len; *whole = want ? from + want : 0;
+    return st;
 }
 int browser_field_kind(unsigned n) { return n && n <= nlinks && starts(links[n - 1], "field:") ? fields[links[n - 1][6] - '0'].kind : -1; }   /* 6.28.0 */
 int browser_field_secret(unsigned n) { return n && n <= nlinks && starts(links[n - 1], "field:") && fields[links[n - 1][6] - '0'].kind == 1; }   /* 6.15.0: a password field */

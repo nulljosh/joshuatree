@@ -21,6 +21,9 @@ and the pointer fails; drop boot.c's update_busy line and Esc closes Settings.
 Boot 4 (24.3.0, a card with JT/OS.IMG and OS.SIG, as jtboot starts from): Update and Restart copies the running image and
 signature to OS.OLD and OS.OSG in pieces, writes the new ones as OS.IMG and OS.SIG with OS.NEW, stages nothing for tryboot,
 and restarts plainly; arm64-jtboot-check.py proves what jtboot then does with them.
+26.20.0: in boot 1 a server that sends nothing ends the download with its reason, and one that cuts the image off three
+times and goes quiet once still gets it there whole, each request asking for the rest (Range). Start again at 0 in
+fetch_image (update.c) and the requests fail.
 The firmware's tryboot itself (mailbox tag 0x00038064, then TRYBOOT.TXT for one boot) needs the board.
 Discriminating: call appsig_ok rather than appsig_os_ok in update.c and the good signature is refused; make appsig_os_ok return 1 and the bad signature stages (and boot 3a commits the short image); drop `newer` and 9.0.0 is offered; take update_boot out of boot.c and boot 2 keeps the
 files and boot 3 never commits.
@@ -49,13 +52,26 @@ def run(*a):
 
 files = {}
 slow = 0   # seconds the image takes to send
+breaks = []   # 26.20.0: what happens to each coming request for the image: (bytes sent, then "cut" or "quiet"); none left: all of it
+asked = []    # the Range of each request for the image, None for one from the start
 class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
-        body = files.get(self.path)
-        self.send_response(200 if body is not None else 404)
+        body = files.get(self.path); whole = body; first = 0
+        image = self.path.endswith("kernel8.img") and body is not None
+        rng = self.headers.get("Range")
+        if image: asked.append(rng)
+        if image and rng: first = int(rng.split("=")[1].split("-")[0]); body = body[first:]
+        self.send_response(404 if body is None else 206 if first else 200)
         body = body if body is not None else b"not here"
+        if first: self.send_header("Content-Range", "bytes %d-%d/%d" % (first, len(whole) - 1, len(whole)))
         self.send_header("Content-Type", "application/octet-stream"); self.send_header("Content-Length", str(len(body))); self.end_headers()
         try:
+            if image and breaks:
+                n, how = breaks.pop(0)
+                self.wfile.write(body[:n]); self.wfile.flush()
+                if how == "quiet": time.sleep(11)   # longer than the Pi waits for the next byte (8 s)
+                self.close_connection = True
+                return
             for i in range(0, len(body), 8192):
                 self.wfile.write(body[i:i + 8192]); self.wfile.flush()
                 if slow and len(body) > 100000: time.sleep(slow / (len(body) / 8192))   # 26.18.0: a download long enough to watch
@@ -155,8 +171,15 @@ try:
         check("Settings shows the refusal, with Try Again (26.18.0)", "settings update 6" in B.uart()[n:], B.uart()[n:][-300:])
         B.key("esc"); time.sleep(0.5)   # close it: the Terminal is under it
         B.say("update", "software update: ")
+        breaks[:] = [(0, "cut")] * 20; n = len(B.uart()); B.key("ret")
+        check("a download that brings nothing ends and says so (26.20.0)", B.wait_for("settings update 6 The download stopped", 60, n) and len(breaks) == 14, (len(breaks), B.uart()[n:][-300:]))
+        check("and nothing is staged then either", b"KERNEL8.NEW" not in mt("mdir", "-b", "::/").stdout.upper(), mt("mdir", "-b", "::/").stdout)
+        B.key("esc"); time.sleep(0.5)
+        B.say("update", "software update: ")
+        breaks[:] = [(100000, "cut"), (0, "cut"), (60000, "quiet"), (50000, "cut")]; asked.clear()
         n = len(B.uart()); B.key("ret")
-        check("with the right signature it stages and restarts", B.wait_for("update: restarting into 99.0.0 (tryboot)", 30, n) and B.wait_for("power: restart", 10, n), B.uart()[n:][-300:])
+        check("with the right signature it stages and restarts, over a connection that broke four times", B.wait_for("update: restarting into 99.0.0 (tryboot)", 90, n) and B.wait_for("power: restart", 10, n), B.uart()[n:][-300:])
+        check("each try went on from the last byte in hand (%s)" % asked, asked == [None, "bytes=100000-", "bytes=100000-", "bytes=160000-", "bytes=210000-"], asked)
     finally:
         B.stop()
     check("KERNEL8.NEW is the image, byte for byte", mt("mtype", "::KERNEL8.NEW").stdout == NEW)
