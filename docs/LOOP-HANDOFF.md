@@ -6,7 +6,7 @@ Joshua's loop: work Joshua Tree towards version 30, and suggest what Joshua can 
 
 ## Where things stand
 
-The Pi runs 26.17.1, flashed on 2026-12-13. Passed there that night: `board` 4 of 4, the Bluetooth mouse paired from Settings, windows dragged and resized with no lag, the icons and Launchpad, dark mode. Vice and Depths work in QEMU; Joshua was about to try them on the board.
+The Pi runs 26.17.1, flashed on 2026-12-13. Passed there that night: `board` 4 of 4, the Bluetooth mouse paired from Settings, windows dragged and resized with no lag, the icons and Launchpad, dark mode. On 2026-12-14 Vice, Depths, the themes, Keyrate, Activity and `bt reconnect` passed too. Failed: the update download (it never landed), name lookups after the first, and the mouse coming back after it slept. 26.20.0 is written to fix all three.
 
 Every setup step needs a button in Settings or the app, never the Terminal alone (Joshua, 2026-12-13). Each item below gets a check in `tools/checks/ci-suite.sh` and a step in `docs/TESTING.md`, so nothing has to be remembered.
 
