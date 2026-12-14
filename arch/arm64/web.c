@@ -26,7 +26,7 @@ unsigned browser_images_loaded(void);
    window keeps its text view. */
 #define WEB_ARENA (1280u << 10)   /* the tree, its text and its <style> blocks */
 #define WEB_STYLES 4096           /* computed styles, one per element; past that an element takes its parent's */
-#define WEB_SCRATCH (512u << 10)  /* the parsed rules */
+#define WEB_SCRATCH (768u << 10)  /* the parsed rules, and a quarter of it for custom properties */
 #define WEB_ITEMS 12288           /* boxes, words, rules and images, in paint order */
 #define WEB_CSS (512u << 10)      /* 26.5.0: the page's <link rel=stylesheet> sheets, fetched as it loads */
 void *kmalloc(unsigned int n);
@@ -166,7 +166,7 @@ static int control_of(int k) {   /* the input, select, textarea or button k is i
     return -1;
 }
 static int seen_lo, seen_hi;   /* the page rows (buffer px) already told since this layout: a scroll tells only what came into view */
-static void tell_links(int x, int y, int w, int h, int scroll, int zoom) {
+static void tell_links(int x, int y, int w, int h, int scroll, int zoom2) {
     if (!told) seen_lo = seen_hi = 0;
     told = 1; told_scroll = scroll;
     int last = -1; unsigned n = 0;
@@ -176,7 +176,7 @@ static void tell_links(int x, int y, int w, int h, int scroll, int zoom) {
         int a = link_of(it->node);
         if (a < 0 || a == last) continue;
         last = a; n++;
-        int cx = (it->x + it->w / 2) * zoom / CSS_FX, cy = (it->y + it->h / 2) * zoom / CSS_FX - scroll;
+        int cx = (it->x + it->w / 2) * zoom2 / 2 / CSS_FX, cy = (it->y + it->h / 2) * zoom2 / 2 / CSS_FX - scroll;
         if (cx < 0 || cx >= w || cy < 0 || cy >= h || (cy + scroll >= seen_lo && cy + scroll < seen_hi)) continue;
         uart_puts("browser: shows link "); uart_dec(n); uart_puts(" at "); uart_dec((unsigned)(x + cx)); uart_puts(","); uart_dec((unsigned)(y + cy));
         uart_putc(' '); uart_attr(a, "href"); uart_puts("\n");
@@ -196,7 +196,7 @@ static void tell_links(int x, int y, int w, int h, int scroll, int zoom) {
     }
     for (unsigned j = 0; j < ncb; j++) {
         int c = cb[j].node;
-        int cx = (cb[j].x0 + cb[j].x1) / 2 * zoom / CSS_FX, cy = (cb[j].y0 + cb[j].y1) / 2 * zoom / CSS_FX - scroll;
+        int cx = (cb[j].x0 + cb[j].x1) / 2 * zoom2 / 2 / CSS_FX, cy = (cb[j].y0 + cb[j].y1) / 2 * zoom2 / 2 / CSS_FX - scroll;
         if (cx < 0 || cx >= w || cy < 0 || cy >= h || (cy + scroll >= seen_lo && cy + scroll < seen_hi)) continue;
         uart_puts("browser: shows field "); uart_puts(d.n[c].tag); uart_puts(" at "); uart_dec((unsigned)(x + cx)); uart_puts(","); uart_dec((unsigned)(y + cy));
         uart_putc(' '); uart_attr(c, "name"); uart_puts("\n");
@@ -205,20 +205,20 @@ static void tell_links(int x, int y, int w, int h, int scroll, int zoom) {
     else { seen_lo = scroll; seen_hi = scroll + h; }
 }
 
-/* The page into fb's rectangle x, y, w, h (buffer pixels), scrolled down by scroll buffer pixels, zoom buffer pixels per CSS
+/* The page into fb's rectangle x, y, w, h (buffer pixels), scrolled down by scroll buffer pixels, zoom2 half buffer pixels per CSS
    px. Returns the page's height in buffer pixels, or -1 when there is no page for the engine. */
-int web_draw(unsigned *fb, unsigned pitch, int x, int y, int w, int h, int scroll, int zoom) {
+int web_draw(unsigned *fb, unsigned pitch, int x, int y, int w, int h, int scroll, int zoom2) {
     if (!ready || w <= 0 || h <= 0) return -1;
-    if (zoom < 1) zoom = 1;
-    int cw = w / zoom; unsigned vh = (unsigned)(h / zoom);
+    if (zoom2 < 1) zoom2 = 2;
+    int cw = w * 2 / zoom2; unsigned vh = (unsigned)(h * 2 / zoom2);
     if (cw != laid_w || browser_images_loaded() != laid_imgs || vh != laid_vh) relayout(cw, vh);
     if (!ready) return -1;
-    struct paint_target t = { fb + (long)y * pitch + x, w, h, (int)pitch, 0, scroll, zoom };
+    struct paint_target t = { fb + (long)y * pitch + x, w, h, (int)pitch, 0, scroll, zoom2 };
     paint_rect(&t, 0, 0, w, h, 0xFFFFFFFFu);   /* the canvas: white unless the page paints its own */
     struct paint_cb cb = { 0, p_text, p_image, p_checked };
     paint(&o, &t, &cb);
-    if (!told || scroll != told_scroll) tell_links(x, y, w, h, scroll, zoom);   /* 26.9.0: again after a scroll, so a check finds a link further down */
-    return (int)((long)o.height * zoom / CSS_FX);
+    if (!told || scroll != told_scroll) tell_links(x, y, w, h, scroll, zoom2);   /* 26.9.0: again after a scroll, so a check finds a link further down */
+    return (int)((long)o.height * zoom2 / 2 / CSS_FX);
 }
 unsigned web_title(const char **t) { *t = d.title; return ready ? d.title_len : 0; }
 

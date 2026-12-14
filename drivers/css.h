@@ -7,18 +7,20 @@
    :last-child, :nth-child(an+b, odd, even), :link, :root, :not(one simple selector), and the four combinators. A selector
    with any other pseudo-class or a pseudo-element (:hover, ::before) never matches, as a page at rest. @media is evaluated
    against the viewport (screen, all, min-width, max-width, and, not, commas); @supports, @font-face, @keyframes and @import
-   are skipped. Integer only: a length is in 1/64 px (CSS_FX), a colour is 0xAARRGGBB. tools/checks/dom-css-host-check.sh. */
+   are skipped. 26.20.0: custom properties and var(), calc(), min(), max() and clamp(), flexbox, clear and opacity: 0.
+   Integer only: a length is in 1/64 px (CSS_FX), a colour is 0xAARRGGBB. tools/checks/dom-css-host-check.sh. */
 #include "dom.h"
 
 #define CSS_FX 64
 enum { CSS_PX, CSS_PCT, CSS_AUTO, CSS_NONE };   /* a length's unit after the cascade: px are resolved, % waits for layout */
-struct css_len { int v; unsigned char unit; };
+struct css_len { int v; unsigned char unit; signed int px : 24; };   /* px: added to a percentage, calc(100% - 20px), 1/64 px */
 
 enum { CSS_D_NONE, CSS_D_BLOCK, CSS_D_INLINE, CSS_D_INLINE_BLOCK, CSS_D_LIST_ITEM, CSS_D_TABLE, CSS_D_TABLE_ROW, CSS_D_TABLE_CELL,
        CSS_D_TABLE_GROUP, CSS_D_FLEX };
 enum { CSS_LEFT, CSS_CENTER, CSS_RIGHT, CSS_JUSTIFY };
 enum { CSS_WS_NORMAL, CSS_WS_PRE, CSS_WS_NOWRAP, CSS_WS_PRE_WRAP };
 enum { CSS_LIST_NONE, CSS_LIST_DISC, CSS_LIST_CIRCLE, CSS_LIST_SQUARE, CSS_LIST_DECIMAL };
+enum { CSS_F_START, CSS_F_END, CSS_F_CENTER, CSS_F_BETWEEN, CSS_F_AROUND, CSS_F_EVENLY, CSS_F_STRETCH, CSS_F_BASELINE, CSS_F_AUTO };   /* justify-content, align-items, align-self */
 enum { CSS_SANS, CSS_SERIF, CSS_MONO };
 enum { CSS_STATIC, CSS_RELATIVE, CSS_ABSOLUTE, CSS_FIXED, CSS_STICKY };
 enum { CSS_TOP, CSS_RIGHT_SIDE, CSS_BOTTOM, CSS_LEFT_SIDE };   /* the order of margin[], padding[] and border_*[] */
@@ -28,6 +30,11 @@ struct css_style {
     unsigned char collapse, valign;        /* border-collapse: collapse; vertical-align: 0 baseline, 1 top, 2 middle, 3 bottom */
     unsigned char border_box;              /* box-sizing: border-box */
     int spacing;                           /* border-spacing, 1/64 px */
+    unsigned char clearfix;   /* 26.20.0: an ::after with clear: the box holds its floats */
+    unsigned char flexbox, fdir, wrap, justify, items, self;   /* 26.20.0: display: flex or inline-flex; fdir 0 row, 1 row-reverse, 2 column, 3 column-reverse */
+    unsigned char clip, clear, faint, masked;   /* overflow is not visible; clear: 1 left, 2 right, 3 both; opacity: 0; a mask cuts its background to a shape */
+    int grow, shrink, order, gap[2], vars; /* grow and shrink in 1/64; gap: rows, columns; vars: the custom properties in force (css.c) */
+    struct css_len basis, min_width;
     unsigned short weight;                 /* 100 to 900; 700 is bold */
     unsigned color, background;            /* background 0 is transparent */
     int font_size, line_height;            /* 1/64 px; line_height 0 is "normal", below 0 a factor of the font size in 1/4096 */

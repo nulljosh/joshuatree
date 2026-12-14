@@ -44,6 +44,10 @@ The kernel is built with BT_HCD= a small made-up patch file, so the upload is ch
              written again, two reports move the pointer by 7,0 and 0,9. The fake then drops the link (reason 0x08, a sleep) and
              the kernel reconnects on its own with the saved key, writes the notifications again and the pointer moves again;
              `bt status` says connected, the last byte of the address and the attempts. Never the full address or a key.
+  9. asleep (26.20.0): a mouse that answers no call: three tries at boot, then `bt: listening for the saved device, Wi-Fi stays
+             on`: a passive scan and no more calls, whoever else advertises. The saved mouse advertises (it was moved): the scan is
+             ended, one call, `bt: reconnected`, the pointer moves. It sleeps again: one call, then listening. Settings,
+             Bluetooth, R (the Reconnect button): `settings bt reconnect`, the scan ended, and it is back.
   8. keyboard (6.89.0): the same flow with a keyboard whose database has Boot Keyboard Input (0x2A22) and no mouse report,
              and whose Pairing Response says KeyboardOnly with MITM: the kernel (DisplayOnly) prints `bt: type NNNNNN on the
              keyboard, then Enter`, the fake reads those digits and uses them as TK for c1 and s1, `bt: keyboard ready`, and
@@ -186,6 +190,7 @@ class Fake(threading.Thread):
         self.connected = self.encrypted = False
         self.reports = []
         self.creates = 0
+        self.awake = mode != "asleep"   # asleep: no answer to a call until the check wakes it
         self.pm, self.ignore_pm, self.rmap = b"\x01", False, DB_MAP   # Protocol Mode as the mouse holds it; a mouse that ignores the write; its report map
         if mode == "keyboard": self.reports = KB_HELP
         if mode == "packed":
@@ -256,7 +261,7 @@ class Fake(threading.Thread):
             self.status(op)
             if p[5] != 1 or p[6:12] != MOUSE or p[12] != 0: self.problems.append("LE Create Connection to the wrong peer: %s" % p.hex())
             self.connected = True; self.encrypted = False; self.creates += 1
-            if self.mode == "nomouse" or (self.mode == "flaky" and self.creates == 1): return    # the saved mouse is asleep: Create Connection stays pending
+            if self.mode == "nomouse" or not self.awake or (self.mode == "flaky" and self.creates == 1): return    # the saved mouse is asleep: Create Connection stays pending
             self.at(0.05, b"\x04\x3e\x13\x01\x00" + u16(HANDLE) + b"\x00\x01" + MOUSE + u16(39 if self.mode == "keyboard" else 6) + u16(0) + u16(200) + b"\x00")   # 15.12.0: a slow link, and this one never asks for better
             if self.mode != "keyboard": self.l2(5, b"\x12\x01\x08\x00" + CONN_UPDATE, delay=0.15)        # the mouse's own asks, right after it connects
             self.l2(4, b"\x02\x40\x00", delay=0.15)                           # Exchange MTU, 64
@@ -292,6 +297,7 @@ class Fake(threading.Thread):
         if op == 0x200E:
             self.complete(op); self.at(0.02, b"\x04\x3e\x13\x01\x02" + bytes(17)); return
         self.complete(op)
+        if op == 0x200C and p[:1] == b"\x01" and self.mode == "asleep": self.send(ADVERTS[0]); return   # only somebody else's device
         if op == 0x200C and p[:1] == b"\x01":
             for a in ADVERTS: time.sleep(0.1); self.send(a)
     def on_acl(self, hdr, data):
@@ -678,7 +684,7 @@ try:
         b = Boot("nomouse", "nomouse", disk=clone("nomouse"), saved=keys); boots.append(b)
         check("nomouse: dials the saved mouse", b.wait_for("bt: ready, reconnecting", 30), b.uart()[-600:])
         t0 = time.time()
-        check("nomouse: the first try ends in one plain line", b.wait_for("bt: no answer from the saved mouse, try 1 of 30", 40), b.uart()[-600:])
+        check("nomouse: the first try ends in one plain line", b.wait_for("bt: no answer from the saved mouse, try 1", 40), b.uart()[-600:])
         took = time.time() - t0
         check("nomouse: after about 12 seconds", 9 < took < 20, took)
         check("nomouse: the try is cancelled", 0x200E in [op for op, _ in b.fake.log], [hex(op) for op, _ in b.fake.log][-6:])
@@ -720,7 +726,7 @@ try:
         b = Boot("autorc", "flaky", screen=True, disk=clone("autorc"), saved=keys); boots.append(b)
         b.fake.reports = [bytes([0, 7, 0]), bytes([0, 0, 9])]
         check("autorc: the radio dials the saved mouse at boot", b.wait_for("bt: ready, reconnecting Microsoft Bluetooth Mouse, wake it", 30), b.uart()[-600:])
-        check("autorc: the first try gets no answer", b.wait_for("bt: no answer from the saved mouse, try 1 of 30", 40), b.uart()[-600:])
+        check("autorc: the first try gets no answer", b.wait_for("bt: no answer from the saved mouse, try 1", 40), b.uart()[-600:])
         check("autorc: the second try reconnects on its own", b.wait_for("bt: reconnected", 40), b.uart()[-600:])
         check("autorc: bt: mouse ready", b.wait_for("bt: mouse ready", 20), b.uart()[-400:])
         def moves(out):   # the pointer's steps, from the `mouse X,Y` lines
@@ -747,6 +753,37 @@ try:
         check("autorc: bt status says connected", b.wait_for("bt: state connected, mouse **:**:**:**:**:21, attempts 1", 10), b.uart()[-400:])
         check("autorc: no key and no full address on the UART", not leaked(b.uart(), [keys[0], keys[1]]) and "c4:8e:8f:65:43" not in b.uart().lower() and "c48e8f6543" not in b.uart().lower(), leaked(b.uart(), [keys[0], keys[1]]))
         check("autorc: no crash", "KERNEL CRASH" not in b.uart(), b.uart()[-300:])
+        b.close()
+
+        # 26.20.0: asleep through every try, so the kernel listens (Wi-Fi on) instead of calling, and hears it wake
+        b = Boot("asleep", "asleep", screen=True, disk=clone("asleep"), saved=keys); boots.append(b)
+        b.fake.reports = [bytes([0, 7, 0]), bytes([0, 0, 9])]
+        LISTEN = "bt: listening for the saved device, Wi-Fi stays on"
+        check("asleep: three tries, then it listens", b.wait_for(LISTEN, 90) and "try 3" in b.uart() and "try 4" not in b.uart(), b.uart()[-600:])
+        time.sleep(6)
+        aops = [op for op, _ in b.fake.log]
+        check("asleep: no call while only somebody else's device is heard", b.fake.creates == 3 and aops[-1] == 0x200C, (b.fake.creates, [hex(o) for o in aops[-6:]]))
+        check("asleep: the scan is passive, 30 ms of every 200", [p for op, p in b.fake.log if op == 0x200B][-1:] == [bytes([0, 0x40, 1, 0x30, 0, 0, 0])], [p.hex() for op, p in b.fake.log if op == 0x200B])
+        b.fake.awake = True; b.fake.inject.append(le_meta(report(0x01, MOUSE, b"", -60)))
+        check("asleep: the mouse is heard and called", b.wait_for("bt: the saved device is awake, calling it", 10), b.uart()[-400:])
+        check("asleep: and reconnects", b.wait_for("bt: reconnected", 20) and b.wait_for("bt: mouse ready", 20), b.uart()[-600:])
+        aops = [(op, p) for op, p in b.fake.log if op in (0x200C, 0x200D)][-2:]
+        check("asleep: the scan is ended before the call", [a[0] for a in aops] == [0x200C, 0x200D] and aops[0][1] == b"\x00\x00", aops)
+        end = time.time() + 15
+        while time.time() < end and not pairs(b.uart()): time.sleep(0.2)
+        check("asleep: the pointer moves", pairs(b.uart()) == 1, moves(b.uart())[-6:])
+        b.fake.awake = False; b.fake.inject.append(b"\x04\x05\x04\x00" + u16(HANDLE) + b"\x08")
+        check("asleep: it sleeps again: one call, then listening", b.wait_for(LISTEN, 40, count=2) and b.fake.creates == 5, (b.fake.creates, b.uart()[-400:]))
+        b.key("f1"); b.wait_for("spotlight open", 5)
+        for ch in "sett": b.key(ch)
+        b.key("ret"); b.wait_for("settings open", 8)
+        for _ in range(7): b.key("down")
+        check("asleep: Settings, Bluetooth opens", b.wait_for("settings section 7 Bluetooth", 5), b.uart()[-300:])
+        b.cmd("screendump", filename=os.path.join(tmp, "btpage.ppm")); b.fake.awake = True; b.key("r")
+        check("asleep: R is Reconnect", b.wait_for("settings bt reconnect", 5), b.uart()[-300:])
+        check("asleep: and the mouse is back", b.wait_for("bt: reconnected", 20, count=2), b.uart()[-600:])
+        check("asleep: the fake mouse found nothing wrong", not b.fake.problems, b.fake.problems)
+        check("asleep: no crash", "KERNEL CRASH" not in b.uart(), b.uart()[-300:])
         b.close()
 
         # a mouse that no longer knows the key: Encryption Change 0x06 erases the record

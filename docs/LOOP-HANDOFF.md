@@ -6,7 +6,7 @@ Joshua's loop: work Joshua Tree towards version 30, and suggest what Joshua can 
 
 ## Where things stand
 
-The Pi runs 26.17.1, flashed on 2026-12-13. Passed there that night: `board` 4 of 4, the Bluetooth mouse paired from Settings, windows dragged and resized with no lag, the icons and Launchpad, dark mode. Vice and Depths work in QEMU; Joshua was about to try them on the board.
+The Pi runs 26.17.1, flashed on 2026-12-13. Passed there that night: `board` 4 of 4, the Bluetooth mouse paired from Settings, windows dragged and resized with no lag, the icons and Launchpad, dark mode. On 2026-12-14 Vice, Depths, the themes, Keyrate, Activity and `bt reconnect` passed too. Failed: the update download (it never landed), name lookups after the first, and the mouse coming back after it slept. 26.20.0 is written to fix all three.
 
 Every setup step needs a button in Settings or the app, never the Terminal alone (Joshua, 2026-12-13). Each item below gets a check in `tools/checks/ci-suite.sh` and a step in `docs/TESTING.md`, so nothing has to be remembered.
 
@@ -18,7 +18,7 @@ Still owed on the board: the steps of `docs/TESTING.md` from 49 that Joshua has 
 
 ## Next, in order
 
-1. Blackcomb draws Wikipedia badly: the engine has no flexbox, no CSS variables (`var()`) and no `calc()`, so every menu is a tall list of blue links. `tools/web/jtlayout.c` draws the page on the Mac in a second. Then a page zoom that matches the interface text (16 CSS px is 32 device px at 1080p, the interface is 24) and a larger first window.
+1. Blackcomb, what 26.20.0 left out: `display: grid` (Wikipedia from 1120 CSS px), positioned boxes, SVG icons, `::before` and `::after`, dark pages. `tools/web/jtlayout.c` draws a saved page on the Mac in a second; `tools/web/record-refs.py` records what Chrome does with it.
 2. Paddle, our pong: a UI and UX pass.
 3. Windows slide behind the dock, as on a Mac. They stop above it now (`win_move_to`, `win_resize_to`, `win_zoom` in `arch/arm64/windows.c`), and a window must not paint over the dock.
 4. A short welcome film on first boot when the card has no account: our own drawing, before the welcome cards in `arch/arm64/login_ui.h`.
@@ -27,11 +27,10 @@ Still owed on the board: the steps of `docs/TESTING.md` from 49 that Joshua has 
 7. Samantha's own window: chat bubbles, a text box, a mic button, opened from her dock icon.
 8. Our apps: run `python3 tools/app-drift.py` and port the stalest (Epiphany: the map's wildfires next; Keyrate: caught up but for accounts). On the Pi (`/jt-sync`): Patois and Epiphany need `JT_SYS_HTTP_GET` on arm64 and more than the 54 courses `worker.js` lets through; then Clock; then Melete, Scrounger, Airwell. Each new copy gets a row in `tools/apps-upstream.json`.
 9. Sign-in shows the account names to pick from, then the password.
-10. Wi-Fi after a warm restart, gone once in several on 2026-12-06, cause unknown. The mouse too: `bt status` says whether the reconnect run gave up. Do not dial forever (PR 1272).
+10. Wi-Fi after a warm restart, gone once in several on 2026-12-06, cause unknown. Do not dial the mouse forever (PR 1272): since 26.20.0 it is listened for instead.
 11. The Brick app has the Apps icon in Launchpad: give it its own.
-12. The dock's "Apps" label was cut off at the bottom on the board (26.17.1, 2026-12-13): find why.
-13. Weather: bring over what Stormy has and this lacks, and its looks.
-14. Developer tools: a stack trace with function names on a crash, then a way to read the last one after a restart.
+12. Weather: bring over what Stormy has and this lacks, and its looks.
+13. Developer tools: a stack trace with function names on a crash, then a way to read the last one after a restart.
 
 ## Restart prompt
 

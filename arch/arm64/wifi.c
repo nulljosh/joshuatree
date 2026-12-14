@@ -104,7 +104,14 @@ static int cmd52(unsigned fn, unsigned addr, int write, unsigned v, unsigned *ou
     if (out) *out = r & 0xff;
     return 1;
 }
-static int c53_fail(unsigned stage) { c53_stage = stage; c53_int = R32(SDH + INT) | last_err; c53_state = R32(SDH + STATE); return 0; }
+/* 26.20.0: a transfer that failed leaves the host's command and data lines busy (SD Host spec 3.10, error recovery), and
+   every one after it waited a million reads and failed too. Both lines are reset, as Linux's sdhci does. */
+static int c53_fail(unsigned stage) {
+    c53_stage = stage; c53_int = R32(SDH + INT) | last_err; c53_state = R32(SDH + STATE);
+    R32(SDH + CTL1) |= 0x06000000;
+    for (unsigned n = 0; (R32(SDH + CTL1) & 0x06000000) && n < 1000000; n++) {}
+    return 0;
+}
 #define F2_BLOCK 512   /* F2 block size, set in CCCR FBR2 once F2 is enabled (brcmfmac uses 512 too) */
 /* CMD53. Up to 512 bytes go in byte mode. Anything longer goes in block mode, F2_BLOCK bytes a block, and the
    buffer is padded up to whole blocks (SDPCM frames carry their own length, so the tail is ignored). The thirteenth
@@ -283,17 +290,25 @@ static unsigned seq, reqid;
 static unsigned f2_dropped;   /* 7.5.4: frames terminated, printed once so a board photo shows it happened */
 static void f2_term(void) {   /* brcmf_sdio_rxfail: SFC_RF_TERM into FRAMECTRL (0x1000D), then wait for RFRAMEBCHI/LO (0x1001C/B) to read 0 */
     cmd52(1, 0x1000D, 1, 1, 0);
-    for (unsigned t = 0; t < 1000; t++) { unsigned hi = 1, lo = 1; cmd52(1, 0x1001C, 0, 0, &hi); cmd52(1, 0x1001B, 0, 0, &lo); if (!hi && !lo) break; }
+    for (unsigned t = 0; t < 1000; t++) { unsigned hi = 1, lo = 1; if (!cmd52(1, 0x1001C, 0, 0, &hi) || !cmd52(1, 0x1001B, 0, 0, &lo) || (!hi && !lo)) break; }
+}
+/* 26.20.0: a read that failed part way left the rest of its frame in the chip, so every later read began in the middle of
+   one. Function 2 is aborted (CCCR 6) and the frame ended, as brcmf_sdio_rxfail does; TCP sends it again. */
+static unsigned f2_bad;
+static int f2_fail(void) {
+    if (!f2_bad++) { kputs("wifi: a read failed, stage "); kdec(c53_stage); kputs(" int "); kx(c53_int); kputs(", its frame ended\n"); }
+    cmd52(0, 0x06, 1, 2, 0); f2_term(); frame[0] = frame[1] = frame[2] = frame[3] = 0;
+    return 0;
 }
 static int f2_read(void) {
-    if (!cmd53(2, 0x8000, 0, frame, 64)) return 0;
+    if (!cmd53(2, 0x8000, 0, frame, 64)) return f2_fail();
     int rest = f2_rest(frame);
     if (rest < 0) {   /* the chip drops the rest, so the next read starts on a frame; the caller sees no frame */
         if (!f2_dropped++) { kputs("wifi: dropped a frame of "); kdec(frame[0] | frame[1] << 8); kputs(" bytes\n"); }
         f2_term(); frame[0] = frame[1] = frame[2] = frame[3] = 0;
         return 1;
     }
-    if (rest && !cmd53(2, 0x8000, 0, frame + 64, (unsigned)rest)) return 0;
+    if (rest && !cmd53(2, 0x8000, 0, frame + 64, (unsigned)rest)) return f2_fail();
     return 1;
 }
 /* What the last frame read back looked like, printed when a command gets no matching reply. */
@@ -664,7 +679,11 @@ int wifi_nic_send(const void *fr, unsigned len) {
     txf[8] = txf[9] = txf[10] = txf[11] = 0;
     unsigned char *b = txf + SDPCM_HDRLEN; b[0] = 0x20; b[1] = b[2] = b[3] = 0;
     for (unsigned i = 0; i < len; i++) b[4 + i] = ((const unsigned char *)fr)[i];
-    return cmd53(2, 0x8000, 1, txf, fw_padded(n));
+    if (cmd53(2, 0x8000, 1, txf, fw_padded(n))) return 1;
+    /* 26.20.0: a write that failed part way: function 2 aborted and the half frame ended (SFC_WF_TERM), as brcmf_sdio_txfail does */
+    cmd52(0, 0x06, 1, 2, 0); cmd52(1, 0x1000D, 1, 2, 0);
+    for (unsigned t = 0; t < 3; t++) { unsigned hi = 1, lo = 1; if (!cmd52(1, 0x1001A, 0, 0, &hi) || !cmd52(1, 0x10019, 0, 0, &lo) || (!hi && !lo)) break; }
+    return 0;
 }
 unsigned wifi_nic_recv(void *buf, unsigned max) {
     if (!link_up) return 0;

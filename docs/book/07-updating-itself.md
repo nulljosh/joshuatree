@@ -19,7 +19,7 @@ Two keys may sign a kernel. The **app key** lives on Joshua's Mac and also signs
 **Listing 7-1:** The gate in `arch/arm64/update.c` (abridged)
 
 ```c
-int st = get(UPDATE_DL, latest, "kernel8.img", &img, &il);
+if (!fetch_image(&img, &il, why)) { ... return; }
 ...
 st = get(UPDATE_DL, latest, "kernel8.sig", &sig, &sl);
 if (st != 200 || !sig || sl > SIG_MAX
@@ -31,7 +31,7 @@ if (st != 200 || !sig || sl > SIG_MAX
 }
 ```
 
-Everything before this point only reads. Everything after it writes to the card. That one `if` is the whole border. `st != 200` means the download failed (200 is the web's "OK"). A missing signature, one too big, or one that doesn't match: they all end the same way, with `update: refused` on the serial port and the card untouched.
+Everything before this point only reads. Everything after it writes to the card. That one `if` is the whole border. `st != 200` means the signature did not come (200 is the web's "OK"). A missing signature, one too big, or one that doesn't match: they all end the same way, with `update: refused` on the serial port and the card untouched.
 
 `UPDATE_DL` and `latest` build a web address for that exact version's release, never for "whatever is newest right now". If a new release appeared halfway through the download, the Pi still can't end up with one version's kernel and another version's signature.
 
@@ -44,6 +44,8 @@ Version 24.1 starts to move that safety net into Joshua Tree's own hands, with a
 ## When the image got too big
 
 In version 13.27, new painted icons and a new wallpaper pushed `kernel8.img` past the 4 MB a Pi could then download in one go (`RAW_MAX` in Chapter 6 was 4, not 6). Two releases went out with no Pi kernel at all. The fix stored the two biggest pictures squeezed. Now a check builds the image for every proposed change and fails if it grows past the limit again. A mistake became a rule. Version 15.2.2 raised the limit to 6 MB, and the check moved with it.
+
+Wi-Fi is not a cable, and a 5 MB download can break half way. Until version 26.20.0 the Pi threw away what it had and gave up. Now it keeps every byte that arrived and asks the server for the rest only, with a line that says where to start: `Range: bytes=3145728-`. The signature still has the last word. It covers the whole file, so a piece that went missing or came twice would be refused.
 
 > **Try it yourself** Open Settings, About and press Check for Updates. It says whether a newer release is out, and Update and Restart puts it on, with a bar to show how far the download is.
 

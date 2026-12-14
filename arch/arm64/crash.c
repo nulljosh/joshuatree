@@ -86,7 +86,10 @@ void crash(const struct frame *f) {
 const unsigned char *const *const icon_art = ICON_ART;   /* keys.c draws the Launchpad from the same art: one copy of the PNGs */
 const unsigned int *const icon_art_len = ICON_ART_LEN;
 #include "../../kernel/boot_mark.h"
-int dock_scale_pct = 7;   /* the i386 default (Settings can change it there; nothing does here yet) */
+#ifndef DOCK_PCT_BOOT
+#define DOCK_PCT_BOOT 7   /* arm64-1080-check.py builds with 5 */
+#endif
+int dock_scale_pct = DOCK_PCT_BOOT;   /* the i386 default (Settings can change it there; nothing does here yet) */
 unsigned int window_scale(void) { return fb_h >= 1080 && fb_w >= 1600 ? 2 : 1; }   /* 8.13.0: and wide, so a 720x1280 panel standing up keeps its 720 */
 unsigned int window_width(void) { return fb_w / window_scale(); }
 unsigned int window_height(void) { return fb_h / window_scale(); }

@@ -50,6 +50,9 @@ int browser_script_type(unsigned el, const char *t, unsigned tn); int browser_fi
 #define BR_WFIELD 0xFFFFu   /* br_field for a drawn field the text view has no number for (one outside any form) */
 static struct web_field br_wf; static int br_wf_on;   /* 26.7.0: the drawn field the address bar is editing */
 #include "web.h"   /* 26.4.0 to 26.7.0: web.c's clicks, navigation and fields */
+/* 26.20.0: half buffer pixels per CSS px: at 1080p a page's 16 px text is 24 pixels, the size of the interface's, not 32 */
+static int br_zoom2(int s) { return s < 2 ? 2 : s * 3 / 2; }
+static int br_css(int v) { int s = (int)window_scale(); return v * s * 2 / br_zoom2(s); }   /* logical px in the well to CSS px */
 static int br_web_h = -1;   /* the page's height in logical px at the last draw, -1 before one */
 static int br_textview;     /* 26.0.0: Alt+R, Reader: the page as plain text lines (the view before the engine), for any page */
 int br_frame = 1;   /* the window frame needs drawing: set on open, cleared once drawn, so a scroll or a keystroke repaints the well and not the frame */
@@ -301,7 +304,7 @@ void browser_paint(int report) {
     int hq_show = br_edit && !br_field && hq_n;   /* 6.38.0: the matches cover the page while you type */
     int web = !hq_show && len && web_ready() && !br_textview;
     if (web) {   /* 26.0.0: the engine paints the whole well */
-        int ph = web_draw(fb, fb_pitch, x * s, y * s, w * s, h * s, br_top * BR_ROW * s, s);
+        int ph = web_draw(fb, fb_pitch, x * s, y * s, w * s, h * s, br_top * BR_ROW * s, br_zoom2(s));
         if (ph < 0) web = 0; else br_web_h = ph / s;
         if (web && report) { con_quiet = 1; uart_puts("browser: web page at "); uart_dec((unsigned)(x * s)); uart_putc(','); uart_dec((unsigned)(y * s)); uart_putc(' '); uart_dec((unsigned)(w * s)); uart_putc('x'); uart_dec((unsigned)(h * s)); uart_putc('\n'); }
     }
@@ -627,9 +630,14 @@ static void br_tab(void) {
     }
     browser_paint(0);
 }
+#define BR_PAGE_W 820   /* desk.c reserves the offscreen buffer for it */
+static int br_rect[4];   /* the Terminal's rectangle while Blackcomb is open */
 void browser_open(void) {
     if (browser_live || !fb) return;
     settings_close(); clock_close(); brick_close(); calc_close(); app_kill("closed for the Browser"); console_close();
+    br_rect[0] = win_lx; br_rect[1] = win_ly; br_rect[2] = win_lw; br_rect[3] = win_lh;
+    { int s = (int)window_scale(), lw = (int)fb_w / s, lh = (int)fb_h / s;   /* 26.20.0: room for a page, on a screen that has it; the Terminal's rectangle comes back on close */
+      if (lw >= 900 && lh >= 500) { win_lw = BR_PAGE_W; win_ly = 34; win_lh = gui_dock_band_top() - 22 - win_ly; win_lx = (lw - win_lw) / 2; } }
     browser_live = 1; br_frame = 1; br_sel = 0; br_edit = 1; br_addr_n = 0; br_addr[0] = 0; br_msg[0] = 0; br_top = 0;
     br_wrap(); bm_sel = 0; bm_load();   /* 6.7.0: every open, so the lists are the signed-in person's */
     browser_paint(1); uart_puts("browser open\n");
@@ -671,6 +679,8 @@ void browser_close(void) {
     if (!browser_live) return;
     br_stop();   /* a load goes no further, so nothing of it outlives the window or a sign-out */
     browser_live = br_edit = 0;
+    { int s = (int)window_scale(), x = win_lx * s, y = win_ly * s, w = win_lw * s, h = win_lh * s;
+      if ((int)fb_w / s >= 900 && (int)fb_h / s >= 500) { cur_hide(); wall_fill(x, y, w, h); fb_flush(x, y, w, h); win_lx = br_rect[0]; win_ly = br_rect[1]; win_lw = br_rect[2]; win_lh = br_rect[3]; } }
     con_live = 1; console_close(); pane_open(cp);
     uart_puts("browser closed\n");
 }
@@ -763,7 +773,7 @@ void browser_click(int lx, int ly) {
     }
     int y = win_ly + br_page_y() + 4;
     if (web_ready() && !br_textview && lx >= br_x() && lx < br_x() + br_w() && ly >= y - 4) {   /* 26.0.0: the engine knows what is under the click */
-        int px = lx - br_x(), py = ly - (y - 4) + br_top * BR_ROW;
+        int px = br_css(lx - br_x()), py = br_css(ly - (y - 4) + br_top * BR_ROW);
         int fk = web_field_at(px, py, &br_wf);   /* 26.7.0: a drawn field: the address bar edits it */
         if (fk == 1) {
             int n = br_wf.name[0] ? browser_field_named(br_wf.name, br_wf.nth, br_wf.form) : 0;
@@ -793,7 +803,7 @@ void browser_click(int lx, int ly) {
         unsigned hn, num; const char *href = web_link_at(px, py, &hn);
         static char u[1032];   /* "browse " and a URL_MAX address */
         int ok = href && browser_resolve(href, hn, u + 7, &num);   /* the link under it, before a script can move it */
-        int el = web_click_at(lx - br_x(), ly - (y - 4) + br_top * BR_ROW);
+        int el = web_click_at(br_css(lx - br_x()), br_css(ly - (y - 4) + br_top * BR_ROW));
         if (el >= 0 && browser_script_click((unsigned)el)) {   /* 26.4.0: the page's scripts had it */
             browser_paint(0);   /* what they left, drawn now, so the next click finds it laid out */
             if (br_go() || web_prevented()) return;   /* 26.6.0: they sent the page on; or they kept it from following a link */

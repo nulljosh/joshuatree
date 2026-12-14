@@ -78,6 +78,11 @@ int main(void) {
     now += 1; screen_tick(); assert(calls == c0 + 1 && screen_asleep);
     unsigned f0 = flushes; screen_activity(); assert(!saver_on && !saver_hold && !screen_asleep && flushes == f0 + 1);
     sleep_cs = 0; now += 10000000; screen_tick(); assert(!saver_on && !screen_asleep);   /* Never */
+    /* 26.20.0: the bounce. It never leaves the screen, turns at both edges, and a box too big for the screen stays put */
+    { int p = 50, d = 3, hits = 0, lo = 99, hi = 0;
+      for (int i = 0; i < 1000; i++) { int was = d; int h = saver_step(&p, &d, 100); assert(p >= 0 && p <= 100 && h == (was != d)); hits += h; if (p < lo) lo = p; if (p > hi) hi = p; }
+      assert(lo == 0 && hi == 100 && hits > 25 && hits < 35);
+      p = 5; d = 3; for (int i = 0; i < 10; i++) { saver_step(&p, &d, -4); assert(p == 0); } }
     /* 13.24.0 auto lock: the saver locks when someone is signed in; a wake shows the card, never fb */
     sleep_cs = 6000; signed_in = 1; for (int i = 0; i < 64; i++) A[i] = B[i] = 7;
     now += 100000; screen_activity();

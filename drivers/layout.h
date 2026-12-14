@@ -13,7 +13,7 @@
 
 enum { LAY_RECT, LAY_TEXT, LAY_IMAGE, LAY_DISC, LAY_CIRCLE, LAY_SQUARE, LAY_FIELD, LAY_BOX };   /* LAY_BOX: a block or atomic box's border box, not drawn */
 struct lay_item {
-    unsigned char kind;
+    unsigned char kind; unsigned char lift;   /* 26.20.0: in a float: drawn over the backgrounds and lines of the blocks it stands beside, under their words */
     int x, y, w, h;                   /* the box; for text, y is the line's top and base the baseline */
     int base;
     int lead, trail;                  /* text: the collapsible space before and after the word that is in its own text node;

@@ -32,7 +32,7 @@ void webtext_metrics(void *u, const struct css_style *s, int *a, int *d, int *g)
 }
 void webtext_draw(const struct css_style *s, const char *t, unsigned n, int x, int base, unsigned color, const struct paint_target *tg,
                   webtext_raster r, void *ru) {
-    int w = which(s), z = tg->zoom > 0 ? tg->zoom : 1; long fs = (long)s->font_size * z, pen = 0; unsigned prev = 0; const char *e = t + n;
+    int w = which(s), z = tg->zoom2 > 0 ? tg->zoom2 : 2; long fs = (long)s->font_size * z / 2, pen = 0; unsigned prev = 0; const char *e = t + n;
     while (t < e) {
         unsigned cp = next_cp(&t, e);
         if (prev) pen += ttf_kern_units(face[w], prev, cp);

@@ -53,11 +53,12 @@ static void spot_paint(void) {
 /* 4.1.2: the Launchpad, the Apps tile's card. It reuses Spotlight's whole mechanism: spot_live, the saved pixels (spot_under, sized for
    the bigger of the two), spot_close's restore, and the SPOT_* slot table, so one list (spot_name, slots 1..SPOT_LAST) drives both. */
 #define LP_COLS 7                     /* 4.24.0: seven across keeps the entries (28 with Chess) to four rows */
-/* The Finder is the Files tile (slot 1), so the grid has no cell for SPOT_FINDER: LP_N cells, slots 1..SPOT_LAST without it.
-   Spotlight still finds "finder" as Files (spot_paint). */
-#define LP_N (SPOT_LAST - 1)
+/* The Finder is the Files tile (slot 1), so the grid has no cell for SPOT_FINDER, and (26.20.0) none for the Trash, which is
+   no app: LP_N cells, slots 1..SPOT_LAST without those two. Spotlight still finds "finder" as Files (spot_paint). */
+#define LP_TRASH (GUI_ICON_COUNT - 1)
+#define LP_N (SPOT_LAST - 2)
 #define LP_ROWS ((LP_N + LP_COLS - 1) / LP_COLS)
-static int lp_slot(int k) { return k + 1 >= SPOT_FINDER ? k + 2 : k + 1; }   /* cell k to its slot number */
+static int lp_slot(int k) { int s = k + 1; if (s >= LP_TRASH) s++; return s >= SPOT_FINDER ? s + 1 : s; }   /* cell k to its slot number */
 #define LP_CW 86                      /* a cell: the icon over its name */
 #define LP_CH 78
 #define LP_PAD 22

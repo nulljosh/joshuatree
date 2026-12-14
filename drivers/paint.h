@@ -8,7 +8,7 @@
    tools/checks/browser-ref-check.py compares each saved page's render with Chrome's screenshot. */
 #include "layout.h"
 
-struct paint_target { unsigned *px; int w, h, pitch; int sx, sy; int zoom; };   /* sx, sy in buffer pixels; zoom: buffer pixels per CSS px (0 is 1) */
+struct paint_target { unsigned *px; int w, h, pitch; int sx, sy; int zoom2; };   /* sx, sy in buffer pixels; zoom2: half buffer pixels per CSS px (0 is 2, one for one) */
 struct paint_cb {
     void *u;
     /* a word at whole buffer pixels x and baseline; returns nothing, clips to t */

@@ -284,6 +284,7 @@ void drag_end(void) {
 #ifdef PTR_BURST_TEST
 unsigned ptr_draws;
 #endif
+extern int lp_mode, mc_mode;   /* below and keys.c */
 void pointer_moved(void) {   /* one report done: the arrow to its new place, the dock's label to the slot under it */
     if (!fb) return;
 #ifdef PTR_BURST_TEST
@@ -306,7 +307,7 @@ void pointer_moved(void) {   /* one report done: the arrow to its new place, the
     if (dock_mag_zone((int)mouse_x / s, (int)mouse_y / s)) { hover_slot = slot; dock_magnify((int)mouse_x / s, slot); }   /* 6.3.0 */
     else {
         if (dock_mag_on()) { dock_unmagnify(); hover_slot = -1; }
-        if (slot != hover_slot) { hover_slot = slot; dock_hover(slot); }
+        if (slot != hover_slot && !(spot_live && (lp_mode || mc_mode))) { hover_slot = slot; dock_hover(slot); }   /* those two cards overlap the label's rows: no label while one is up */
     }
     cur_show();
     fb_release();
@@ -406,6 +407,7 @@ void dock_activate(int slot) {   /* 12.0: parental controls first (slot 0, the L
 }
 static void dock_activate_go(int slot) {   /* a dock tile, from a click, a dock key, Spotlight or the Launchpad; slot 0, Apps, is the Launchpad (it was the Calculator until 4.1.2: the first desktop slice had no Launchpad, so the Apps tile opened the one app there was) */
     dock_unmagnify();   /* 6.3.0: whatever opens saves the plain dock under it, never the grown one */
+    if (dock_band && hover_slot >= 0) { dock_hover(-1); hover_slot = -1; }   /* nor the label: the Launchpad's card reaches into the label's rows, saved it and put half of it back on close */
     if (slot == 0) { lp_open(); return; }
     if (slot == SPOT_CALC) { calc_open(); return; }
     if (slot == GUI_ICON_COUNT) { clock_open(); return; }

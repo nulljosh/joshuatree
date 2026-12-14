@@ -29,6 +29,8 @@ int ask_keys_only_in_kernel(void);   /* ask.c, 13.19.0: 1 when a release image w
 extern void (*cmd_out)(const char *s);   /* cmd.c */
 void cmd_dec(unsigned v);
 int browser_get(const char *url, char **body, unsigned *n);   /* browser.c */
+int browser_get_from(const char *url, char *buf, unsigned cap, unsigned from, unsigned *have, unsigned *whole);
+int wifi_rejoin(void);   /* wifi.c: 0 where there is no Wi-Fi chip */
 unsigned long heap_mark(void); void heap_release(unsigned long m);
 void *kmalloc(unsigned n);
 int sd_ready(void); int sd_enter_jt(int make);
@@ -50,9 +52,10 @@ static char latest[16], news[96];
 int update_busy;
 static int want, phase;
 static char said[72];
-static unsigned got_kb, all_kb, drawn_at;
+static unsigned got_kb, all_kb, drawn_at, in_before;   /* in_before: bytes of the image already in when this try began */
 extern void (*net_idle)(void); extern void (*net_progress)(const char *reply, unsigned have);   /* drivers/net.c */
 void update_changed(void);   /* settings_ui.h: draws the page again when it shows */
+int bt_link_live(void); void bt_poll(void);   /* bt.c */
 void usb_poll(void); void virtio_input_poll(void); void pointer_flush(void); void audio_pump(void);
 int sudo_may_write(void);   /* sudo.c */
 int update_phase(void) { return phase; }
@@ -67,11 +70,13 @@ static void now_at(int p, const char *line) {
 static void idle(void) {   /* every pass of a network wait: a hundred times a second, the pointer and the sound */
     static unsigned last; unsigned t = ticks();
     if (t == last) return;
-    last = t; usb_poll(); virtio_input_poll(); pointer_flush(); audio_pump();
+    last = t; usb_poll(); virtio_input_poll(); if (bt_link_live()) bt_poll();   /* 26.20.0: a Bluetooth mouse moves the arrow too; one that is gone is not dialled now, that would take Wi-Fi */
+    pointer_flush(); audio_pump();
 }
 static void progress(const char *r, unsigned have) {   /* the kernel's reply so far: Content-Length once, then the bar five times a second */
     if (phase != UP_LOADING || have < 12 || r[9] != '2') return;   /* a redirect's reply is not the download */
-    if (have < got_kb * 1024) all_kb = 0;
+    if (in_before + have < got_kb * 1024) return;   /* a file that began again, or the signature: the bar never goes back */
+    if (said[0] == 'R') now_at(UP_LOADING, "Downloading");   /* it was Reconnecting */
     if (!all_kb)
         for (unsigned i = 0; i + 17 < have && i < 4096 && !(r[i] == '\n' && r[i + 1] == '\r'); i++) {
             const char *w = "\ncontent-length:"; unsigned j = 0;
@@ -79,21 +84,56 @@ static void progress(const char *r, unsigned have) {   /* the kernel's reply so 
             if (w[j]) continue;
             unsigned v = 0; for (i += j; i < have && r[i] == ' '; i++) {}
             for (; i < have && r[i] >= '0' && r[i] <= '9' && v < 100000000; i++) v = v * 10 + (unsigned)(r[i] - '0');
-            all_kb = v >> 10; break;
+            all_kb = (in_before + v) >> 10; break;
         }
-    got_kb = have >> 10;
+    got_kb = (in_before + have) >> 10;
     if (ticks() - drawn_at >= 20) { drawn_at = ticks(); update_changed(); }
 }
 static void busy(int on) { update_busy = on; net_idle = on ? idle : 0; net_progress = on ? progress : 0; }
 static int settle = -1, tries;   /* settle 0 or more: this boot is the staged version, kept at that tick */
 
-static int get(const char *base, const char *ver, const char *file, char **body, unsigned *n) {
-    char url[192]; unsigned o = 0;
+static void address(char url[192], const char *base, const char *ver, const char *file) {
+    unsigned o = 0;
     for (const char *p = base; *p && o < 120; p++) url[o++] = *p;
     if (ver) { for (const char *p = ver; *p && o < 140; p++) url[o++] = *p; url[o++] = '/'; }
     for (const char *p = file; *p && o < 190; p++) url[o++] = *p;
     url[o] = 0;
+}
+static int get(const char *base, const char *ver, const char *file, char **body, unsigned *n) {
+    char url[192]; address(url, base, ver, file);
     return browser_get(url, body, n);
+}
+/* 26.20.0: the image, however often the connection breaks. One try that went quiet for 8 s used to throw away all that had
+   come, and on the board (2026-12-13, Wi-Fi) 5 MB never made it in one. Each try now goes on from the last byte in hand;
+   after two in a row that bring nothing the Wi-Fi is joined again, and after six it ends and says how far it got. The
+   signature over the whole is checked after, as before, so a piece from anywhere else is refused. 1 with the image, or 0
+   with the reason in why. */
+#define IMG_CAP (6u << 20)   /* as browser.c's RAW_MAX: release.yml refuses a bigger one */
+#define STUCK_MAX 6
+static void cat(char *d, unsigned cap, const char *s) { unsigned n = 0; while (d[n]) n++; while (*s && n + 1 < cap) d[n++] = *s++; d[n] = 0; }
+static void cat_n(char *d, unsigned cap, unsigned v) { char t[12]; unsigned k = sizeof t; t[--k] = 0; do t[--k] = (char)('0' + v % 10); while (v /= 10); cat(d, cap, t + k); }
+static void cat_mb(char *d, unsigned cap, unsigned kb) { cat_n(d, cap, kb >> 10); cat(d, cap, "."); cat_n(d, cap, (kb & 1023) * 10 >> 10); }
+static int fetch_image(char **img, unsigned *il, char why[72]) {
+    char url[192]; address(url, UPDATE_DL, latest, "kernel8.img");
+    char *b = kmalloc(IMG_CAP); unsigned have = 0, whole = 0, stuck = 0;
+    why[0] = 0;
+    if (!b) { cat(why, 72, "Not enough free memory. Restart, then try again"); return 0; }
+    while (stuck < STUCK_MAX) {
+        unsigned was = have; in_before = have;
+        int st = browser_get_from(url, b, IMG_CAP, have, &have, &whole);
+        in_before = 0;
+        if (st > 0 && st != 200 && st != 206) { cat(why, 72, "The release answered "); cat_n(why, 72, (unsigned)st); return 0; }
+        if (st > 0 && have >= whole) { *img = b; *il = have; return 1; }
+        stuck = have > was ? 0 : stuck + 1;
+        uart_puts("update: the connection broke at "); { char t[16] = ""; cat_n(t, sizeof t, have); uart_puts(t); } uart_puts(" bytes, going on from there\n");
+        now_at(UP_LOADING, "Reconnecting");
+        if (stuck == 2 || stuck == 4) wifi_rejoin();   /* the menu bar can say connected when nothing gets through */
+        else for (unsigned t = ticks(); ticks() - t < 100; ) idle();
+    }
+    cat(why, 72, "The download stopped");
+    if (whole) { cat(why, 72, " at "); cat_mb(why, 72, have >> 10); cat(why, 72, " of "); cat_mb(why, 72, whole >> 10); cat(why, 72, " MB"); }
+    cat(why, 72, ". Try again");
+    return 0;
 }
 static unsigned trimlen(const char *s, unsigned n) { while (n && (s[n - 1] == ' ' || s[n - 1] == '\n' || s[n - 1] == '\r')) n--; return n; }
 static int same(const char *a, unsigned an, const char *b) { unsigned bn = 0; while (b[bn]) bn++; bn = trimlen(b, bn); an = trimlen(a, an); if (an != bn) return 0; for (unsigned i = 0; i < an; i++) if (a[i] != b[i]) return 0; return 1; }
@@ -178,10 +218,11 @@ static void install(void) {
     }
     got_kb = all_kb = 0; now_at(UP_LOADING, "Downloading");   /* drawn before the mark, so nothing the page keeps is rolled back */
     unsigned long mark = heap_mark();
-    char *img, *sig; unsigned il, sl;
-    int st = get(UPDATE_DL, latest, "kernel8.img", &img, &il);
-    if (st != 200 || !img || il < 4096) { fail("update: the image could not be fetched; restart and try again\n", "The update could not be downloaded"); heap_release(mark); return; }
-    st = get(UPDATE_DL, latest, "kernel8.sig", &sig, &sl);
+    char *img, *sig, why[72]; unsigned il, sl;
+    if (!fetch_image(&img, &il, why)) { cmd_out("update: "); cmd_out(why); uart_puts("update: "); uart_puts(why); fail("\n", why); heap_release(mark); return; }
+    int st = -1;
+    for (int tries = 0; tries < 3 && st < 0; tries++) st = get(UPDATE_DL, latest, "kernel8.sig", &sig, &sl);
+    if (st < 0) { fail("update: the connection stopped before the signature came, so nothing was changed\n", "The download stopped. Try again"); heap_release(mark); return; }
     if (st != 200 || !sig || sl > SIG_MAX || !appsig_os_ok(img, il, (const unsigned char *)sig, sl)) {   /* nothing is written unless it is signed */
         fail(st == 200 ? "update: the image's signature does not match, so nothing was changed\n" : "update: the release has no signature, so nothing was changed\n", "The update was not signed; nothing changed");
         uart_puts("update: refused\n"); heap_release(mark); return;

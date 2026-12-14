@@ -3,12 +3,17 @@
 #define SCREEN_IDLE_CS 30000u   /* the default wait; 13.4.0: Settings, Display, Screen saver after picks it (settings_sleep_cs) */
 unsigned settings_sleep_cs(void);
 extern int saver_hold;   /* main.c: fb_flush leaves the scanout alone while the saver owns it */
-/* 13.4.0, Energy Saver against burn-in: at the wait the saver starts, the time small and grey on black, jumping to a new
-   place every 10 s so no pixel stays lit. It draws on the scanout only (fb_scan), never on fb, so waking is one fb_flush.
-   SAVER_CS after that the HDMI goes dark and the loop naps, as before. A screen drawn straight to the scanout gets no saver. */
+/* 13.4.0, Energy Saver against burn-in: at the wait the saver starts. 26.20.0 (Joshua): the time drifts across black and
+   bounces off the edges, a new colour each time, as the old DVD players' logo did (it was small and grey, and jumped every
+   10 s). It draws on the scanout only (fb_scan), never on fb, so waking is one fb_flush. SAVER_CS after that the HDMI goes
+   dark and the loop naps, as before. A screen drawn straight to the scanout gets no saver. */
 #define SAVER_CS 30000u
 static int saver_on, dim_on;
-static unsigned saver_t0, saver_moved, saver_seed = 12345;
+static unsigned saver_t0, saver_moved;
+#define SAVER_STEP_CS 2u   /* 50 steps a second, one logical pixel each */
+#define SAVER_PX 720       /* the digits' size, in tenths of a logical pixel */
+static int sv_x, sv_y, sv_dx, sv_dy, sv_ink;                 /* the digits' top left corner, its step, the colour */
+static int sv_ox, sv_oy, sv_ow, sv_oh;                       /* what the last step drew, to be blacked out */
 /* 13.9.0, auto dim: DIM_CS before the saver the screen drops to half brightness, as a Mac's does, so you see it coming and
    a touch keeps your work up. HDMI has no backlight to turn down, so it is the picture itself: each channel of fb halved
    onto the scanout, fb untouched, and waking is the same one fb_flush as the saver's. */
@@ -19,21 +24,44 @@ static void dim_paint(void) {
     dim_on = 1; saver_hold = 1;
     uart_puts("screen: dimmed\n");
 }
-static void saver_paint(void) {
-    char t[12]; unsigned long utc = cal_utc(); unsigned h = 0, m = 0, mo, dy; int n = 0;
-    if (utc) { clock_local(utc, &h, &m, &mo, &dy); unsigned h12 = h % 12 ? h % 12 : 12; if (h12 >= 10) t[n++] = (char)('0' + h12 / 10); t[n++] = (char)('0' + h12 % 10); t[n++] = ':'; t[n++] = (char)('0' + m / 10); t[n++] = (char)('0' + m % 10); }
-    t[n] = 0;
-    for (unsigned long i = 0; i < (unsigned long)fb_pitch * fb_h; i++) fb_scan[i] = 0;
-    if (n && text_ok) {
-        int px = sg(360), tw = text_width(2, t, px), W = (int)fb_w, H = (int)fb_h;
-        saver_seed = saver_seed * 1103515245u + 12345u;
-        int x = W > tw + 40 ? 20 + (int)((saver_seed >> 8) % (unsigned)(W - tw - 40)) : 0;
-        saver_seed = saver_seed * 1103515245u + 12345u;
-        int y = H > px / 5 + 60 ? px / 10 + 20 + (int)((saver_seed >> 8) % (unsigned)(H - px / 5 - 60)) : H / 2;
-        text_draw(2, t, x, y, px, fb_color(0x00505050), fb_scan, fb_pitch, W, H);
-    }
-    dcache_clean(fb_scan, (unsigned long)fb_pitch * fb_h * 4);
+static int saver_step(int *p, int *d, int max) {   /* one axis: a step, and at either edge (0 or max) it turns round; 1 when it did */
+    int was = *d; *p += *d;
+    if (*p >= max) { *p = max; if (*d > 0) *d = -*d; }
+    if (*p <= 0) { *p = 0; if (*d < 0) *d = -*d; }
+    return was != *d;
+}
+static void saver_rect(int x, int y, int w, int h) {   /* black, cut to the screen */
+    if (x < 0) { w += x; x = 0; } if (y < 0) { h += y; y = 0; }
+    if (x + w > (int)fb_w) w = (int)fb_w - x; if (y + h > (int)fb_h) h = (int)fb_h - y;
+    for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) fb_scan[(unsigned long)(y + j) * fb_pitch + (unsigned)(x + i)] = 0;
+}
+static void saver_move(void) {
+    static const unsigned ink[6] = { 0x00E5654B, 0x00E8B84A, 0x006CC070, 0x004FB3D9, 0x008C7BE0, 0x00E07BB0 };
+    char t[12] = "Joshua Tree"; unsigned long utc = cal_utc(); unsigned h = 0, m = 0, mo, dy; int n = 0;   /* no clock yet: the name */
+    if (utc) { clock_local(utc, &h, &m, &mo, &dy); unsigned h12 = h % 12 ? h % 12 : 12; if (h12 >= 10) t[n++] = (char)('0' + h12 / 10); t[n++] = (char)('0' + h12 % 10); t[n++] = ':'; t[n++] = (char)('0' + m / 10); t[n++] = (char)('0' + m % 10); t[n] = 0; }
     saver_moved = notice_now();
+    if (!text_ok) return;
+    int px = sg(SAVER_PX), tw = text_width(2, t, px), th = px * 73 / 1000, pad = sg(8);   /* a digit is 0.73 of the size tall */
+    int hit = saver_step(&sv_x, &sv_dx, (int)fb_w - tw);
+    hit += saver_step(&sv_y, &sv_dy, (int)fb_h - th);
+    if (hit) sv_ink = (sv_ink + 1) % 6;
+    if (hit == 2 && sv_oh) uart_puts("screen: saver corner\n");   /* both edges in one step, the one everybody waits for */
+    saver_rect(sv_ox, sv_oy, sv_ow, sv_oh);
+    text_draw(2, t, sv_x, sv_y + th, px, fb_color(ink[sv_ink]), fb_scan, fb_pitch, (int)fb_w, (int)fb_h);
+    int y0 = sv_y - pad, y1 = y0 + th + 2 * pad + (utc ? 0 : th / 2);   /* the name's J may hang below the line */
+    int c0 = y0 < sv_oy ? y0 : sv_oy, c1 = y1 > sv_oy + sv_oh ? y1 : sv_oy + sv_oh;
+    sv_ox = sv_x - pad; sv_oy = y0; sv_ow = tw + 2 * pad; sv_oh = y1 - y0;
+    if (c0 < 0) c0 = 0;
+    if (c1 > (int)fb_h) c1 = (int)fb_h;
+    if (c1 > c0) dcache_clean(fb_scan + (unsigned long)c0 * fb_pitch, (unsigned long)(c1 - c0) * fb_pitch * 4);   /* the GPU reads RAM: these rows only */
+}
+static void saver_start(void) {
+    unsigned r = notice_now() * 1103515245u + 12345u;   /* another place and direction each time */
+    for (unsigned long i = 0; i < (unsigned long)fb_pitch * fb_h; i++) fb_scan[i] = 0;
+    dcache_clean(fb_scan, (unsigned long)fb_pitch * fb_h * 4);
+    sv_x = (int)((r >> 8) % fb_w); sv_y = (int)((r >> 16) % fb_h); sv_dx = r >> 30 & 1 ? sg(1) : -sg(1); sv_dy = r >> 29 & 1 ? sg(1) : -sg(1);
+    sv_ink = (int)(r >> 20 & 3); sv_ow = sv_oh = 0; sv_oy = sv_y;
+    saver_move();
 }
 /* 13.24.0, auto lock: with someone signed in, the screen locks when the saver starts or the screen goes dark (the tree
    menu's Sleep too), never at the dim, where a touch is the warning working. The lock keeps saver_hold, so the windows
@@ -87,8 +115,8 @@ static void screen_tick(void) {
         if (screen_asleep || !wait) return;
         if (fb && fb_scan && fb_scan != fb) {   /* dim, then the saver, then dark */
             if (idle < wait) { if (!dim_on && !saver_on && !lock_on && idle + DIM_CS >= wait) dim_paint(); return; }
-            if (!saver_on) { lock_arm(); dim_on = 0; saver_on = 1; saver_hold = 1; saver_t0 = now; saver_paint(); uart_puts("screen: saver on\n"); return; }
-            if (now - saver_t0 < SAVER_CS) { if (now - saver_moved >= 1000) saver_paint(); return; }
+            if (!saver_on) { lock_arm(); dim_on = 0; saver_on = 1; saver_hold = 1; saver_t0 = now; saver_start(); uart_puts("screen: saver on\n"); return; }
+            if (now - saver_t0 < SAVER_CS) { if (now - saver_moved >= SAVER_STEP_CS) saver_move(); return; }
         } else if (idle < wait) return;
     }
     screen_last = now;   /* a refused request gets another five minutes, never a tight retry loop */

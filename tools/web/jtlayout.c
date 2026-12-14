@@ -108,7 +108,7 @@ int main(int argc, char **argv) {
     if (argc > 4 && !strcmp(argv[3], "--ppm")) {   /* the whole page, painted */
         int h = (int)((o.height + CSS_FX - 1) / CSS_FX); if (h < 600) h = 600; if (h > 8000) h = 8000;
         unsigned *pix = malloc((size_t)vw * (size_t)h * 4); for (long i = 0; i < (long)vw * h; i++) pix[i] = 0xFFFFFF;
-        struct paint_target t = { pix, vw, h, vw, 0, 0, 1 };
+        struct paint_target t = { pix, vw, h, vw, 0, 0, 2 };
         struct paint_cb cb = { 0, p_text, p_image, p_checked };
         paint(&o, &t, &cb);
         FILE *f = fopen(argv[4], "wb"); fprintf(f, "P6\n%d %d\n255\n", vw, h);

@@ -74,7 +74,7 @@ static void gen(void) {   /* a page of forms: groups of radios, boxes, selects, 
 }
 
 static unsigned fb[800 * 600];
-static void draw(void) { web_draw(fb, 800, 0, 0, 784, 600, 0, 1); }
+static void draw(void) { web_draw(fb, 800, 0, 0, 784, 600, 0, 2 + rnd(2)); }   /* the zooms the browser uses: 2 is 1x, 3 is 1.5x */
 
 /* what web.c draws a control as: checked for a radio or box, the field item's text for a select or field */
 static int drawn_checked(int k) { return p_checked(0, k) ? 1 : 0; }
