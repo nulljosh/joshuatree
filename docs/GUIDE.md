@@ -31,6 +31,7 @@ Everything works from the keyboard. These are the keys worth learning first.
 | Cmd+F5 | Screen reader on or off (`reader on`, `reader off` in the Terminal) |
 | Ctrl+Alt+arrows, Ctrl+Alt+U, I, J, K | PC build: snap the front window to a half or a corner |
 | Ctrl+Alt+Delete, Ctrl+Alt+End | Restart, shut down (Terminal asks first) |
+| Ctrl+N, Ctrl+A (jmux) | jmux: jump to the next workspace that needs you (orange); type into every pane of the workspace. `name TEXT` and `notify TEXT` are local commands |
 | Esc | Closes Spotlight, a window or a chat. Stops Samantha between steps |
 | Caps Lock | Capitals until you press it again |
 | Page Up, Page Down, Home, End | Scroll the window in front |
