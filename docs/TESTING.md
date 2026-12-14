@@ -8,7 +8,9 @@ Everything here runs on the Pi by itself (Joshua, 2026-11-30: nothing may need t
 
 **Passed on the board, 2026-12-13 (26.17.1):** `board` 4 of 4 (step 59), the Bluetooth mouse paired from Settings, windows dragged and resized with no lag, sharp icons and Launchpad, dark mode. **Failed:** a page load in Blackcomb stops the whole desktop, and Wikipedia draws badly (step 102); windows stop above the dock.
 
-**Next on the board: steps 103 to 110.** 103 needs a release newer than 26.18.0.
+**On the board, 2026-12-14 (26.17.1).** Passed: Vice and Depths (106), Midnight, Graphite and Contrast (92), Keyrate (66), Activity opens (94), `bt reconnect`, `sam blink the light`. **Failed:** Update and Restart never finished; the mouse did not come back after five minutes (105); Samantha's notes and apps said `the name did not resolve` (58). 26.20.0 is meant to fix all three. Not judged: auto lock (41), Sleep (20). Mail (42) waits for an app password.
+
+**Next on the board: steps 107 to 114, on 26.20.0 by card.** Then 103, with 26.21.0: the first update over Wi-Fi.
 
 1. **10.0 on the monitor.** Boot to the tree, then the desktop. `mem` shows heap pages; `cores` lists cores 1 to 3. Settings, About says 10.0.0.
 2. **Screen reader.** Cmd+F5 or `reader on`. Left and Right along the dock are captioned and spoken.
@@ -122,5 +124,9 @@ Everything here runs on the Pi by itself (Joshua, 2026-11-30: nothing may need t
 108. **Brick after a drag (26.19.0).** Open Terminal and type `help`. Open Settings, drag it to the right, close it: the Terminal's text is inside its window. Play Brick and press Esc: no red crash screen.
 109. **Wikipedia (26.20.0).** Blackcomb, `en.wikipedia.org/wiki/Joshua_tree`. Donate, Create account and Log in are on one line, the article's words go around the fact box, and the text is the size of the text in Settings.
 110. **The dock's label (26.20.0).** Point just above the Apps icon until its name shows, press, then Esc: no piece of the name stays over the dock.
+111. **The mouse wakes by itself (26.20.0).** Leave the Bluetooth mouse until it sleeps, five minutes or more, then move it: the arrow follows within a few seconds, and Wi-Fi stays joined all the while.
+112. **Reconnect (26.20.0).** With the mouse away: Settings, Bluetooth, press R (or click Reconnect) and move the mouse. It comes back with no Terminal.
+113. **The bouncing clock (26.20.0).** Settings, Display, Screen saver after 1 minute. The time drifts across black and turns at every edge in a new colour. A key brings the screen back.
+114. **Samantha, one question after another (26.20.0).** `sam tell me a joke`, `sam take a note buy milk`, `sam build an app called dice that rolls a die`. None says the name did not resolve.
 
 Steps 1 to 3 are 10.0. Step 4 is 9.0's touch screen. Steps 5 to 9 are the 8.x fixes.

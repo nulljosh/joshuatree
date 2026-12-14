@@ -1711,7 +1711,7 @@ int browser_get(const char *url, char **body, unsigned *n) {
 /* 26.20.0: one try at the rest of a file. buf holds its first `from` bytes; what this try brings goes after them, and stays
    when the connection breaks, so the next try goes on from there (update.c). *have is what buf then holds and *whole the
    file's size (0 when the server does not say). A server that knows no ranges answers 200 and the file starts again at 0.
-   The HTTP status, or -1 when nothing usable came (*have is then left alone). */
+   The HTTP status, or -1 when nothing usable came (*have is then left alone, or 0 when the file has to start again). */
 int browser_get_from(const char *url, char *buf, unsigned cap, unsigned from, unsigned *have, unsigned *whole) {
     net_own();
     char was[URL_MAX]; scopy(was, cur, slen(cur), URL_MAX);
@@ -1723,6 +1723,7 @@ int browser_get_from(const char *url, char *buf, unsigned cap, unsigned from, un
     range_on = 0; range_from = 0;
     cmd_out = out; page_url = shown;
     scopy(cur, was, slen(was), URL_MAX);
+    if (got > 0 && (unsigned)got >= room - 1 && from && http_status_of(raw, (unsigned)got) == 200) *have = 0;   /* all of it again, behind what was there: the next try has the whole buffer */
     if (got <= 0 || (unsigned)got >= room - 1) return -1;
     int b = http_body_start(raw, (unsigned)got), st = http_status_of(raw, (unsigned)got);
     if (b <= 0) return -1;

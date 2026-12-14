@@ -95,6 +95,6 @@ void fetch_demo(void) {
     if (!FETCHPORT || !net_get_gateway()) return;
     unsigned char sha[32]; int st;
     unsigned t0 = ticks();
-    long got = net_fetch_sha("10.0.2.2", FETCHPORT, "/blob", FETCHTLS, sha, &st);
+    long got = net_fetch_sha(FETCHHOST, FETCHPORT, "/blob", FETCHTLS, sha, &st);
     fetch_print(got, st, sha, (ticks() - t0) * 10);
 }

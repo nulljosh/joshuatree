@@ -837,7 +837,8 @@ void fb_desktop(void) {
        lights, centred name, a hairline under the title band. Its content well is white for the log. */
     int s = (int)window_scale(), lx = win_x / s, ly = win_y / s, lw = win_w / s, lh = win_h / s;
     win_lx = lx; win_ly = ly; win_lw = lw; win_lh = lh;
-    off_reserve(lw * s, lh * s);
+    { int bw = BR_PAGE_W, bh = gui_dock_band_top() - 22 - 34;   /* 26.20.0: the Terminal's window or Blackcomb's (browser_open), whichever is more; too small, and every paint of a page is in view */
+      if (W / s >= 900 && H / s >= 500 && bw * bh > lw * lh) off_reserve(bw * s, bh * s); else off_reserve(lw * s, lh * s); }
 #ifdef BR_TRACE
     uart_puts(off_buf ? "browser: offscreen buffer reserved at boot\n" : "browser: offscreen buffer NOT reserved\n");
 #endif

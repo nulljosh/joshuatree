@@ -288,7 +288,7 @@ static int font_size(const struct ctx *c, const char *v, unsigned n, int parent_
     if (same(v, n, "larger")) { *fs = parent_fs * 6 / 5; return 1; }
     struct css_len l;
     if (!length(c, v, n, parent_fs, &l)) return 0;
-    if (l.unit == CSS_PCT) { *fs = (int)((long)l.v * parent_fs / 100 / FX); return 1; }
+    if (l.unit == CSS_PCT) { long f = (long)l.v * parent_fs / 100 / FX + l.px; *fs = f > 0 ? (int)f : 0; return 1; }
     if (l.unit != CSS_PX || l.v < 0) return 0;
     *fs = l.v; return 1;
 }
@@ -296,9 +296,11 @@ static int line_height(const struct ctx *c, const char *v, unsigned n, int fs, i
     if (same(v, n, "normal")) { *lh = 0; return 1; }
     unsigned i = 0; long x;
     if (number_hi(v, n, &i, &x) && i == n) { *lh = (int)-x; return 1; }
+    struct mval m; i = 0;
+    if (n > 4 && v[n - 1] == ')' && math_one(c, v, n, &i, fs, 0, &m) && i == n && m.isnum) { if (m.num < 0 || m.num > 1 << 24) return 0; *lh = (int)-m.num; return 1; }   /* calc(1.25 / 0.875) */
     struct css_len l;
     if (!length(c, v, n, fs, &l)) return 0;
-    if (l.unit == CSS_PCT) { *lh = (int)((long)l.v * fs / 100 / FX); return 1; }
+    if (l.unit == CSS_PCT) { *lh = (int)((long)l.v * fs / 100 / FX) + l.px; return 1; }
     if (l.unit != CSS_PX) return 0;
     *lh = l.v; return 1;
 }
@@ -440,10 +442,12 @@ static void apply(struct ctx *c, struct css_style *st, const struct css_style *p
             {"table-header-group",CSS_D_TABLE_GROUP}, {"table-footer-group",CSS_D_TABLE_GROUP}, {"flex",CSS_D_FLEX},
             {"inline-flex",CSS_D_INLINE_BLOCK}, {"grid",CSS_D_BLOCK}, {"inline-grid",CSS_D_INLINE_BLOCK}, {"flow-root",CSS_D_BLOCK},
             {"contents",CSS_D_INLINE}, {"table-caption",CSS_D_BLOCK}, {0,0} };
-        st->flexbox = same(v, n, "flex") || same(v, n, "inline-flex");
-        for (int i = 0; D[i].k; i++) if (same(v, n, D[i].k)) { st->display = (unsigned char)D[i].d; return; }
+        for (int i = 0; D[i].k; i++) if (same(v, n, D[i].k)) { st->display = (unsigned char)D[i].d; st->flexbox = same(v, n, "flex") || same(v, n, "inline-flex"); return; }   /* a value not known changes nothing, as in a browser */
         unsigned i = 0; const char *t; unsigned tn;   /* two-value syntax: "block flow", "inline flex" */
-        if (token(v, n, &i, &t, &tn)) { if (same(t, tn, "block")) st->display = CSS_D_BLOCK; else if (same(t, tn, "inline")) st->display = CSS_D_INLINE; }
+        if (token(v, n, &i, &t, &tn) && (same(t, tn, "block") || same(t, tn, "inline"))) {
+            int in = same(t, tn, "inline"), fl = token(v, n, &i, &t, &tn) && same(t, tn, "flex");
+            st->flexbox = (unsigned char)fl; st->display = in ? fl ? CSS_D_INLINE_BLOCK : CSS_D_INLINE : fl ? CSS_D_FLEX : CSS_D_BLOCK;
+        }
     }
     else if (same(prop, pn, "color")) { if (color(st, v, n, &col)) st->color = col; }
     else if (same(prop, pn, "background-color")) { if (color(st, v, n, &col)) st->background = col; }
@@ -628,6 +632,7 @@ static int nth(const char *s, unsigned n, unsigned pos) {   /* an+b, odd, even a
     return t % a == 0 && t / a >= 0;
 }
 static int match_list(const struct dom *d, int k, const char *s, unsigned n);
+static int after_seen;   /* the selector just matched ends in ::after: its declarations are not the element's */
 static int compound(const struct dom *d, int k, const char *s, unsigned n) {
     const struct dom_node *x = &d->n[k];
     if (x->type != DOM_ELEM || k == 0) return 0;
@@ -644,11 +649,13 @@ static int compound(const struct dom *d, int k, const char *s, unsigned n) {
         if (c == '[') { unsigned a = ++i; char q = 0; while (i < n && (q || s[i] != ']')) { if (q) { if (s[i] == q) q = 0; } else if (s[i] == '"' || s[i] == '\'') q = s[i]; i++; }
                         if (!attr_match(d, k, s + a, i - a)) return 0; i++; continue; }
         if (c == ':') {
-            if (i + 1 < n && s[i + 1] == ':') return 0;   /* a pseudo-element is never an element */
+            int el = i + 1 < n && s[i + 1] == ':'; i += (unsigned)el;
             unsigned a = ++i; while (i < n && is_ident(s[i])) i++;
             const char *p = s + a; unsigned pn = i - a, as = 0, an = 0;
             if (i < n && s[i] == '(') { int depth = 1; as = ++i; while (i < n && depth) { if (s[i] == '(') depth++; else if (s[i] == ')') depth--; i++; } an = depth ? i - as : i - 1 - as; }
             unsigned of, at;
+            if (same(p, pn, "after")) { after_seen = 1; continue; }
+            if (el) return 0;   /* any other pseudo-element is never an element */
             if (same(p, pn, "first-child")) { if (dom_elem_index(d, k, &of) != 1) return 0; }
             else if (same(p, pn, "last-child")) { at = dom_elem_index(d, k, &of); if (at != of) return 0; }
             else if (same(p, pn, "only-child")) { dom_elem_index(d, k, &of); if (of != 1) return 0; }
@@ -821,6 +828,16 @@ static void sheet(struct ctx *c, const char *s, unsigned n) {
     }
 }
 
+static int clears(const char *s, unsigned n) {   /* 26.20.0: do these declarations say clear: both, left or right? All that is read of an ::after */
+    for (unsigned i = 0; i + 6 < n; i++) {
+        if ((i && !is_ws(s[i - 1]) && s[i - 1] != ';' && s[i - 1] != '/') || !same(s + i, 5, "clear")) continue;
+        unsigned j = i + 5; while (j < n && is_ws(s[j])) j++;
+        if (j >= n || s[j] != ':') continue;
+        j++; while (j < n && is_ws(s[j])) j++;
+        return begins(s + j, n - j, "both") || begins(s + j, n - j, "left") || begins(s + j, n - j, "right");
+    }
+    return 0;
+}
 static void initial(struct css_style *st) {
     unsigned char *b = (unsigned char *)st; for (unsigned i = 0; i < sizeof *st; i++) b[i] = 0;
     st->display = CSS_D_INLINE; st->visible = 1; st->weight = 400; st->color = 0xFF000000u; st->font_size = 16 * FX; st->family = CSS_SERIF;   /* a browser's default face is a serif */
@@ -864,7 +881,8 @@ unsigned css_cascade(struct dom *d, const char *const *sh, const unsigned *len, 
         if (k == 0) { st->display = CSS_D_BLOCK; continue; }
         if (p->display == CSS_D_NONE) { st->display = CSS_D_NONE; continue; }   /* nothing under display:none is drawn */
         unsigned m[MATCH_MAX]; unsigned nm = 0;
-        for (unsigned r = 0; r < c->nr && nm < MATCH_MAX; r++) if (match_from(c, &c->r[r], c->r[r].ncomp - 1, (int)k)) {
+        for (unsigned r = 0; r < c->nr && nm < MATCH_MAX; r++) if (after_seen = 0, match_from(c, &c->r[r], c->r[r].ncomp - 1, (int)k)) {
+            if (after_seen) { if (clears(c->r[r].decl, c->r[r].dl)) st->clearfix = 1; continue; }
             unsigned long long key = (unsigned long long)!c->r[r].ua << 56 | (unsigned long long)c->r[r].spec << 24 | c->r[r].order;
             unsigned j = nm++;
             while (j > 0) {

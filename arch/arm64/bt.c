@@ -35,10 +35,11 @@
    a valid record skips the scan and the pairing: the same LE Create Connection to the saved address (we are the central,
    the mouse advertises when it wakes), then LE Start Encryption with the saved LTK, EDIV and Rand in place of the STK,
    Encryption Change, `bt: reconnected`, and the same GATT steps as a first pairing. An LE mouse needs no Link Key Request
-   reply; that is the BR/EDR flow. Each try waits at most 12 seconds (RECONN_MS), then the next
-   follows after 2, 4, 8, 15 and then 30 seconds (state RETRY, no busy wait), up to 30 tries (RC_MAX); the record is kept.
-   The same run starts when a connected mouse drops (it slept) and on `bt reconnect`, so no reboot is needed. Wi-Fi stays
-   held through the short pauses and goes back during the long ones. `bt status` shows searching, connected or idle, the
+   reply; that is the BR/EDR flow. Each try waits at most 12 seconds (RECONN_MS) with Wi-Fi held, so there are few:
+   three at boot, on `bt reconnect` and on Settings' Reconnect, 2 and 4 seconds apart (state RETRY, no busy wait), and one
+   when a connected mouse drops (it slept). Then (26.20.0, state LISTEN) Wi-Fi goes back and a passive scan with a light
+   duty waits for the saved address, for as long as it takes; the mouse is dialled when it is heard awake. Before that a
+   sleeping mouse was dialled 30 times, Wi-Fi off for 12 seconds of each, and then given up on. `bt status` shows searching, connected or idle, the
    saved address with all but its last byte masked, the tries and the last error. The record is erased only when the mouse does not know the
    key: Encryption Change with status 0x05 or 0x06, or a hang-up with 0x05, 0x06 or 0x3D while encryption starts.
    `bt forget` erases it; `bt` shows `saved pairing: yes` or `no`. Wi-Fi is held for a reconnect as for a pairing.
@@ -50,6 +51,7 @@
    tools/checks/arm64-bt-check.py puts a fake controller and a fake mouse on it. */
 #include "bt.h"
 #include "btc.h"
+#include "nettask.h"
 #include "rng.h"
 #include "bearssl_block.h"
 #include "btpair.h"
@@ -116,13 +118,13 @@ int pi_exp_gpio(unsigned pin, unsigned on);    /* wifi.c */
 #define LINK_MS 10000                    /* the most we wait on the mouse for any one step */
 #define PASSKEY_MS 30000                 /* 6.89.0: SMP's own limit, for a person typing the passkey */
 #define RECONN_MS 12000                  /* the most one reconnect try waits for the saved mouse to answer */
-#define RC_MAX 30                        /* tries in one reconnect run (boot, a dropped link or `bt reconnect`), then it rests */
+#define RC_DIALS 3                       /* blind tries at boot and on `bt reconnect`, before it only listens */
 #define PAIR_FILE "BTPAIR.BIN"
 #define FOREVER (~0UL)
 
-enum { OFF, NO_RADIO, STARTING, READY, SCANNING, FAILED, PAIRING, MOUSE, RETRY };   /* RETRY: a pause between two reconnect tries */
+enum { OFF, NO_RADIO, STARTING, READY, SCANNING, FAILED, PAIRING, MOUSE, RETRY, LISTEN };   /* RETRY: a pause between two reconnect tries; LISTEN: waiting to hear the saved device */
 static int st;
-static int pc;                           /* the next step: bring-up (0-13), a scan (20-24), pairing (30-60) */
+static int pc;                           /* the next step: bring-up (0-13), a scan (20-24), pairing (30-60), listening (70-75) */
 static unsigned want;                    /* the opcode whose answer we wait for, 0 when none */
 static int by_step;                      /* that command was sent by a step, so its answer runs the next one */
 static unsigned last_op;                 /* the last command sent, for the "refused" line */
@@ -136,7 +138,7 @@ static char version[64];                 /* "hci 9 lmp 9 sub 0x6119 rev 0x183", 
 static const char *why = "";             /* what stopped Bluetooth, for `bt` */
 static unsigned acl_in, rx_err, rx_junk; /* ACL packets heard, receive errors, bytes outside a packet */
 static int rc_on;                        /* a reconnect run is under way: a try that ends without a link schedules the next */
-static unsigned rc_n;                    /* tries made in the current (or last) run */
+static unsigned rc_n, rc_blind;          /* tries made in the current (or last) run; how many before it only listens */
 static char rc_err[48];                  /* what the last try ended with, for `bt status`: no address, no key */
 
 static unsigned long now(void) { unsigned long t; __asm__ volatile ("isb\n mrs %0, cntpct_el0" : "=r"(t)); return t; }
@@ -170,18 +172,23 @@ static void note_err(void) {          /* the line built so far (no key or addres
     for (; s + i < ln && i < sizeof rc_err - 1; i++) rc_err[i] = line[s + i];
     rc_err[i] = 0;
 }
-static void rc_begin(unsigned delay) {   /* a reconnect run: the first try after delay ms */
-    rc_on = 1; rc_n = 0; rc_err[0] = 0; st = RETRY; until = now() + ms(delay);
+static void rc_begin(unsigned delay, unsigned blind) {   /* a reconnect run: the first try after delay ms */
+    rc_on = 1; rc_n = 0; rc_blind = blind; rc_err[0] = 0; st = RETRY; until = now() + ms(delay);
 }
-static void settle(void) {   /* a link try is over and the radio idle: ready again, or the next reconnect try after a pause (2, 4, 8, 15, then 30 s) */
+static void settle(void) {   /* a link try is over and the radio idle: ready again, the next reconnect try after a pause, or listening */
     static const unsigned wait[5] = { 2000, 4000, 8000, 15000, 30000 };
-    if (rc_on && rc_n >= RC_MAX) {
-        rc_on = 0; put("bt: gave up reconnecting after "); put_dec((int)rc_n); put(" tries. Wake the mouse, then bt reconnect"); note_err(); say();
-    }
     if (!rc_on) { st = READY; until = FOREVER; wifi_release(); return; }
-    unsigned w = wait[rc_n ? (rc_n - 1 < 4 ? rc_n - 1 : 4) : 0];
-    if (w > 8000) wifi_release();         /* a long pause gives the antenna back to Wi-Fi; the next try holds it again */
-    st = RETRY; until = now() + ms(w);
+    if (rc_n < rc_blind) { st = RETRY; until = now() + ms(wait[rc_n ? rc_n - 1 : 0]); return; }
+    /* 26.20.0: Wi-Fi back on, and listen. One that is heard and still does not answer is left alone for longer each time,
+       so a device that only says it is there cannot keep Wi-Fi off. */
+    unsigned miss = rc_n - rc_blind;
+    wifi_release();
+    if (!miss) { put("bt: listening for the saved device, Wi-Fi stays on"); say(); }
+    st = LISTEN; pc = 70; until = now() + (miss ? ms(wait[miss < 5 ? miss - 1 : 4]) : 0);
+}
+static unsigned pend_op, pend_n; static unsigned char pend_p[14];   /* one command the link needs, or the end of a listening scan, sent when none is in flight */
+static void listen_stop(void) {          /* somebody wants the radio: the listening scan is ended first (bt_poll sends this before any step) */
+    if (pc > 70) { pend_op = OP_SCAN_ENABLE; pend_p[0] = pend_p[1] = 0; pend_n = 2; by_step = 0; }
 }
 
 /* ---- The UART. Whole packets queue in txb behind what is still going out; pump() feeds the FIFO without waiting. ---- */
@@ -213,7 +220,6 @@ static void send_cmd(unsigned op, const unsigned char *p, unsigned n, int steppe
 static void cmd(unsigned op, const unsigned char *p, unsigned n) { send_cmd(op, p, n, 1); }
 static void pause_ms(unsigned n) { until = now() + ms(n); }
 static unsigned link_iv;   /* the link's interval now, in 1.25 ms steps */
-static unsigned pend_op, pend_n; static unsigned char pend_p[14];   /* one command the link needs, sent when none is in flight */
 
 /* ---- What the radio heard: a short table, one row per address ---- */
 #define DEVS 64   /* a busy room: the first 24 filled in 5 seconds and the mouse was one of the six not kept */
@@ -291,6 +297,18 @@ static void adv_reports(const unsigned char *p, unsigned n) {
     }
 }
 
+static unsigned char peer[6];            /* the device being paired or reconnected, little endian, as the radio gives it */
+static void listen_heard(const unsigned char *p, unsigned n) {   /* LISTEN: is the saved device among these reports, and can it be called? */
+    unsigned k = n ? p[0] : 0, i = 1;
+    while (k-- && i + 9 <= n) {
+        unsigned len = p[i + 8], j = 0;
+        if (i + 10 + len > n) break;
+        while (j < 6 && p[i + 2 + j] == peer[j]) j++;
+        if (j == 6 && p[i] <= 1 && pc == 73) { put("bt: the saved device is awake, calling it"); say(); pc = 74; until = 0; return; }   /* ADV_IND or ADV_DIRECT_IND */
+        i += 10 + len;
+    }
+}
+
 /* ---- The link to the mouse ---- */
 static int conn, closing;                /* a link is up; we are hanging it up after a failure */
 static int tries;                        /* connection attempts this `bt pair` */
@@ -298,7 +316,7 @@ static unsigned long conn_t0;            /* when the link came up, to say how lo
 static int scan_later;                   /* `bt scan` was typed while the radio was still starting: scan the moment it is ready */
 static unsigned handle;                  /* its connection handle */
 void wifi_hold(void); void wifi_release(void);   /* wifi.c: the shared antenna is Bluetooth's while a mouse pairs */
-static unsigned char me[6], peer[6], peer_type;   /* our address and the mouse's, little endian, as the radio gives them */
+static unsigned char me[6], peer_type;   /* our address, and the kind the mouse's is */
 static char peer_name[30];
 static int reconn;                       /* 1 while the saved mouse is being reconnected, not paired */
 static unsigned long reconn_end;         /* when that wait ends */
@@ -672,7 +690,7 @@ static void disconnected(const unsigned char *p, unsigned n) {   /* Disconnectio
     }
     if (st == PAIRING) { put(reconn ? "bt: could not reconnect, the mouse hung up after " : smp < 4 ? "bt: pairing failed, the mouse hung up after " : "bt: the mouse hung up after "); put_dec((int)lived); put(" ms, reason "); put_hex(p[3]); fail(0); return; }
     if (st == MOUSE) {   /* it slept or walked off: call it again on the saved key, no reboot */
-        put("bt: the mouse disconnected, reason "); put_hex(p[3]); note_err(); say(); rc_begin(1500);
+        put("bt: the mouse disconnected, reason "); put_hex(p[3]); note_err(); say(); rc_begin(1500, 1);
     }
 }
 
@@ -691,6 +709,7 @@ static void on_event(unsigned code, const unsigned char *p, unsigned n) {
         if (!by_step) { btc_done(p[2] | p[3] << 8u, p, 1); return; }
         ret[0] = p[0]; retn = 1; until = 0;
     } else if (code == 0x3E && n >= 2 && p[0] == 0x02 && st == SCANNING) adv_reports(p + 1, n - 1);
+    else if (code == 0x3E && n >= 2 && p[0] == 0x02 && st == LISTEN) listen_heard(p + 1, n - 1);
     else if (code == 0x3E && n >= 2 && p[0] == 0x01) connected(p + 1, n - 1);
     else if (code == 0x3E && n >= 6 && p[0] == 0x03 && !p[1] && conn && ((p[2] | p[3] << 8u) & 0xFFF) == handle) link_iv = p[4] | p[5] << 8u;   /* LE Connection Update Complete */
     else if (code == 0x13 && n >= 1) {            /* Number of Completed Packets: handles, then counts */
@@ -758,12 +777,14 @@ static void step(void) {
     static const unsigned char baud[6] = { 0, 0, FAST_BAUD & 255, FAST_BAUD >> 8 & 255, FAST_BAUD >> 16 & 255, FAST_BAUD >> 24 };
     static const unsigned char mask[8] = { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x1F, 0x00, 0x20 };   /* the default, plus LE Meta */
     static const unsigned char scan[7] = { 1, 0x30, 0, 0x30, 0, 0, 0 };   /* active, 30 ms interval and window, public, all */
+    static const unsigned char ear[7] = { 0, 0x40, 1, 0x30, 0, 0, 0 };   /* listening: passive, 200 ms interval, 30 ms window */
     static const unsigned char on[2] = { 1, 0 }, off[2] = { 0, 0 }, launch[4] = { 0xFF, 0xFF, 0xFF, 0xFF };
     if (retn && ret[0]) {   /* the last command came back with an error status */
         ln = 0; put("bt: the radio refused "); put_hex(last_op); put(", status "); put_hex(ret[0]);
         retn = 0;
         if (st == PAIRING) { fail(0); return; }
         say();
+        if (st == LISTEN) { st = RETRY; until = now() + ms(30000); to_term = 0; return; }   /* it will not listen: a dial every half minute, as before */
         if (st == SCANNING) st = READY; else { st = FAILED; why = "bt: the radio refused a command"; }
         to_term = 0; return;
     }
@@ -811,7 +832,7 @@ static void step(void) {
         { struct btp r;
           if (pair_load(&r)) {   /* a saved mouse: no scan, no pairing */
               put("bt: ready, reconnecting "); put(r.name[0] ? r.name : "the saved mouse"); put(", wake it"); say();
-              wipe(&r, sizeof r); rc_begin(0); return;
+              wipe(&r, sizeof r); rc_begin(0, RC_DIALS); return;
           }
           wipe(&r, sizeof r); }
         put("bt: ready, type bt scan to look for devices"); say(); return;
@@ -844,7 +865,8 @@ static void step(void) {
         say();
         if (!nshown || !(dev[shown[0]].hid)) { put("bt: no mouse yet. Hold your mouse's pairing button until its light blinks, put it next to the Pi, and bt scan again"); say(); }
         else { put("bt: bt pair connects to number 1, or bt pair 2 for another"); say(); }
-        st = READY; to_term = 0; return;
+        if (rc_on) settle(); else st = READY;   /* it interrupted the listening: back to it */
+        to_term = 0; return;
     }
     /* `bt pair`: buffers, our address, the connection */
     case 30: cmd(OP_LE_BUFSIZE, 0, 0); return;
@@ -870,7 +892,7 @@ static void step(void) {
     }
     case 35: until = reconn ? reconn_end : now() + ms(LINK_MS); return;   /* Command Status came back: now wait for the link */
     case 36:   /* no LE Connection Complete in time: the mouse is not advertising */
-        if (reconn) { put("bt: no answer from the saved mouse, try "); put_dec((int)rc_n); put(" of "); put_dec(RC_MAX); note_err(); }
+        if (reconn) { put("bt: no answer from the saved mouse, try "); put_dec((int)rc_n); note_err(); }
         else put("bt: the mouse did not answer, hold its button 5 seconds and type bt pair again");
         say(); to_term = 0;
         cmd(OP_CONNECT_CANCEL, 0, 0); return;
@@ -900,6 +922,13 @@ static void step(void) {
     }
     case 51: fail("bt: the mouse stopped answering"); return;
     case 60: conn = 0; closing = 0; settle(); return;   /* the hang-up never came back: let it go */
+    /* 26.20.0, listening for the saved device: passive, 30 ms of every 200 (the antenna is Wi-Fi's the rest of the time).
+       listen_heard moves on from 73. */
+    case 70: cmd(OP_SCAN_PARAMS, ear, 7); return;
+    case 71: cmd(OP_SCAN_ENABLE, on, 2); return;
+    case 72: until = FOREVER; return;
+    case 74: cmd(OP_SCAN_ENABLE, off, 2); return;
+    case 75: rc_try(); return;
     }
 }
 
@@ -932,10 +961,10 @@ int bt_tx(const unsigned char *b, unsigned n) {   /* btc.c: one whole H4 packet 
     for (unsigned i = 0; i < n; i++) q[i] = b[i];
     pump(); return 1;
 }
-int bt_radio_ready(void) { return st == READY || st == SCANNING || st == PAIRING || st == MOUSE || st == RETRY; }
+int bt_radio_ready(void) { return st == READY || st == SCANNING || st == PAIRING || st == MOUSE || st == RETRY || st == LISTEN; }
 void bt_poll(void) {
-    int le = st == STARTING || st == SCANNING || st == PAIRING || st == MOUSE || st == RETRY;
-    if (!le && !(st == READY && btc_busy())) return;
+    int le = st == STARTING || st == SCANNING || st == PAIRING || st == MOUSE || st == RETRY || st == LISTEN;
+    if (!le && !(st == READY && (btc_busy() || pend_op || want))) return;
     acl_flush(); btc_flush();
     for (unsigned k = 0; k < 512 && !(U(FR) & RXFE); k++) {
         unsigned d = U(DR);
@@ -955,6 +984,7 @@ void bt_poll(void) {
     }
     if (st != STARTING && btc_poll()) return;   /* a classic command waited for the slot */
     if (!le || now() < until) return;
+    if (nettask_live() && (st == RETRY || (st == LISTEN && pc >= 74))) return;   /* 26.20.0: a page is loading, and a dial takes Wi-Fi away: after it */
     if (st == RETRY) { rc_try(); return; }
     step();
 }
@@ -964,9 +994,9 @@ int bt_has_pairing(void) { struct btp r; return pair_load(&r); }   /* 8.9.0: a s
 /* 7.5.3, 15.1.2: what can still wake the screen: the mouse, connected or being dialled back (a mouse naps and drops its link after a
    few idle minutes, and counting only MOUSE kept the saver off for good), or the saved keyboard btc.c listens for. */
 int btc_can_wake(void), btc_link_up(void);
-int bt_can_wake(void) { return st == MOUSE || st == RETRY || (st != FAILED && st != NO_RADIO && st != OFF && btc_can_wake()); }   /* 15.3.1: a dead radio wakes nothing */
+int bt_can_wake(void) { return st == MOUSE || st == RETRY || st == LISTEN || (st != FAILED && st != NO_RADIO && st != OFF && btc_can_wake()); }   /* 15.3.1: a dead radio wakes nothing */
 int bt_link_live(void) { return st == MOUSE || btc_link_up(); }   /* 15.3.1: a live link streams reports, so no nap (a listening keyboard's one connect event fits the UART's FIFO) */
-int bt_busy(void) { return st == STARTING || st == SCANNING || st == PAIRING || st == MOUSE || st == RETRY || (st == READY && btc_busy()); }
+int bt_busy(void) { return st == STARTING || st == SCANNING || st == PAIRING || st == MOUSE || st == RETRY || st == LISTEN || (st == READY && btc_busy()); }
 int bt_settling(void) { return st == STARTING || st == SCANNING || st == PAIRING || st == RETRY; }   /* 6.87.0: the radio's own deadlines are running (a connected mouse is not) */
 
 static int has(const char *name, const char *w, unsigned wn) {   /* name contains the wn letters of w, any case */
@@ -987,6 +1017,7 @@ const char *bt_state_word(void) {
     case PAIRING: return reconn ? "Reconnecting" : "Pairing";
     case MOUSE: return is_kb ? "Keyboard connected" : "Mouse connected";
     case RETRY: return "Looking for the saved device";
+    case LISTEN: return "Waiting for the saved device to wake";
     case FAILED: return "Not working";
     default: return "Ready";
     }
@@ -1010,6 +1041,7 @@ int bt_command(const char *q, unsigned n) {
     int forget = n - i == 6 && has(q + i, "forget", 6), again = n - i == 9 && has(q + i, "reconnect", 9), status = n - i == 6 && has(q + i, "status", 6);
     if (i < n && !scan && !pair && !forget && !again && !status && btc_command(q + i, n - i)) return 1;   /* 12.1: bt find, bt connect, bt disconnect */
     if (i < n && !scan && !pair && !forget && !again && !status) { put("bt: try bt, bt status, bt scan, bt pair, bt reconnect, bt forget, bt find or bt connect"); say_now(); return 1; }
+    if (st == LISTEN && (scan || pair || forget || again)) { listen_stop(); rc_on = scan; st = READY; until = FOREVER; }   /* a scan only interrupts it */
     if (st == RETRY && (scan || pair || forget)) { rc_on = 0; st = READY; until = FOREVER; wifi_release(); }   /* the pause between tries ends */
     if (forget) {   /* the card's record only; a link that is up stays up */
         rc_on = 0;   /* a try in flight is the last */
@@ -1020,7 +1052,7 @@ int bt_command(const char *q, unsigned n) {
         struct btp r;
         if (!pair_load(&r)) { put("bt: no saved pairing, bt scan and bt pair"); say_now(); return 1; }
         put("bt: reconnecting "); put(r.name[0] ? r.name : "the saved mouse"); put(", wake it"); say_now();
-        wipe(&r, sizeof r); to_term = 1; rc_begin(0); return 1;
+        wipe(&r, sizeof r); to_term = 1; rc_begin(0, RC_DIALS); return 1;
     }
     if (scan && st == STARTING) {   /* the radio is still loading its patch (about half a minute after power-on): wait for it, then scan */
         scan_later = 1; to_term = 1;
@@ -1061,6 +1093,7 @@ int bt_command(const char *q, unsigned n) {
     case SCANNING: put("bt: scanning"); break;
     case PAIRING: put(reconn ? "bt: reconnecting " : "bt: pairing with "); put(peer_name[0] ? peer_name : "the mouse"); break;
     case RETRY: put("bt: waiting to look for the saved mouse again"); break;
+    case LISTEN: put("bt: listening for the saved mouse, move it to wake it"); break;
     case MOUSE: put("bt: mouse ready, "); put(peer_name[0] ? peer_name : "no name"); put(", a report every "); put_dec((int)(link_iv * 125 / 100)); put(" ms"); break;
     case STARTING:
         if (pc == 6 && nrec && bt_fw_hcd_len) { put("bt: loading the radio's patch, "); put_dec((int)(fwpos * 100u / bt_fw_hcd_len)); put("% done"); }
@@ -1071,7 +1104,7 @@ int bt_command(const char *q, unsigned n) {
     say_now();
     { struct btp r; int have = pair_load(&r);
       put("bt: saved pairing: "); put(have ? "yes" : "no"); say_now();
-      put("bt: state "); put(st == MOUSE ? "connected" : st == RETRY || st == PAIRING || st == SCANNING ? "searching" : "idle");
+      put("bt: state "); put(st == MOUSE ? "connected" : st == RETRY || st == LISTEN || st == PAIRING || st == SCANNING ? "searching" : "idle");
       if (have) { { char h[3] = { "0123456789abcdef"[r.addr[0] >> 4], "0123456789abcdef"[r.addr[0] & 15], 0 }; put(", mouse **:**:**:**:**:"); put(h); } }   /* only the last byte of the address */
       put(", attempts "); put_dec((int)rc_n); say_now();
       if (rep_len) {   /* the last report's first bytes, motion data and no key, so a different mouse layout can be described from the board */

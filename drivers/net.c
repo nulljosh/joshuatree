@@ -480,8 +480,10 @@ int arp_resolve(u32 ip, u8 mac_out[6]) {
     if (!active_send(frame, sizeof(frame))) { net_err = NET_ERR_SEND; return 0; }
 
     u8 rx[1514];
-    u32 deadline = ticks() + LAN_TIMEOUT_TICKS;
-    while (ticks() < deadline) {
+    u32 deadline = ticks() + LAN_TIMEOUT_TICKS, again = ticks() + 50, gap = 100;
+    while (ticks() < deadline && !net_abort) {
+        if ((int)(ticks() - again) >= 0) { active_send(frame, sizeof(frame)); again = ticks() + gap; gap *= 2; }   /* 26.20.0: asked again after 0.5, 1, 2 s: one lost frame no longer ends it */
+        NET_IDLE();
         u32 n = active_receive(rx, sizeof(rx));
         if (n < sizeof(struct eth_header) + sizeof(struct arp_packet)) continue;
 
@@ -713,8 +715,11 @@ int dns_resolve(const char *hostname, u32 dns_server_ip, u32 *ip_out) {
     if (!udp_send(dns_server_ip, DNS_PORT, DNS_SRC_PORT, query, qlen)) { if (!net_err) net_err = NET_ERR_SEND; return 0; }
 
     u8 rx[1514];
-    u32 deadline = ticks() + net_dns_wait_ticks;
+    u32 deadline = ticks() + net_dns_wait_ticks, again = ticks() + 50, gap = 100;
     while (ticks() < deadline && !net_abort) {
+        /* 26.20.0: the question goes again after 0.5, 1, 2 s. It went once, so one packet lost on Wi-Fi was "the name did
+           not resolve" (Joshua, asking Samantha on the board, 2026-12-14). The same id: either answer will do. */
+        if ((int)(ticks() - again) >= 0) { udp_send(dns_server_ip, DNS_PORT, DNS_SRC_PORT, query, qlen); again = ticks() + gap; gap *= 2; }
         NET_IDLE();
         u32 n = active_receive(rx, sizeof(rx));
         if (n < sizeof(struct eth_header) + sizeof(struct ip_header) + sizeof(struct udp_header)) continue;

@@ -2,10 +2,9 @@
 """ARM64 Launchpad (4.1.2): the dock's first tile, Apps, opens a centred cream card with a grid of every app, not the Calculator.
 
 QEMU's virt machine with ramfb and a USB keyboard and mouse behind a hub (the focus check's setup). Through QMP it:
-  - clicks the Apps tile: "launchpad open 32", a cream card (646x430 at scale 1) appears, every one of its 32 cells has icon art
-    in it and a name under it, the one name with no ARM app (Trash) is greyed
-    (no dark ink in the name strip), and no "calc open" is printed (the Apps tile used to open the Calculator);
-  - the arrow keys walk the selection over all 32 names (Right, Left, Down, Up, edges stop), and every name the grid shows is a
+  - clicks the Apps tile: "launchpad open 31", a cream card (646x430 at scale 1) appears, every one of its 31 cells has icon art
+    in it and a name under it in dark ink, the Trash is not among them (26.20.0: it is no app; the dock has it), and no "calc open" is printed (the Apps tile used to open the Calculator);
+  - the arrow keys walk the selection over all 31 names (Right, Left, Down, Up, edges stop), and every name the grid shows is a
     name Spotlight finds when typed ("spotlight: NAME n", n >= 1), so one list drives both; "apps" finds nothing in Spotlight;
   - Esc closes the card and the pixels under it are the desktop again, pixel for pixel; so does a click outside the card;
   - a click on the Calculator cell closes the card and opens the Calculator window (red dot on screen), whose red dot closes it;
@@ -33,10 +32,10 @@ dock_x0, dock_y0 = (W - (16 * icon + 15 * 6 + 2 * 10)) // 2, H - icon - 2 * 10 -
 def slot_centre(slot): return dock_x0 + 10 + slot * (icon + 6) + icon // 2, dock_y0 + 10 + icon // 2
 CREAM, RED = (0xfa, 0xf8, 0xf4), (0xff, 0x5f, 0x57)
 CARD_W, CARD_H, PAD, TOP, CW, CH, COLS = 646, 430, 22, 20, 86, 78, 7   # 4.24.0: the five games made 27, seven across; 4.25.0 Chess made 28; 6.1.0 Movies 29, a fifth row; 12.0 Photos 30; 15.12.0 Coda; 19.10.0 Vancouver Vice 31, still five rows; 20.1.0 Activity 32
-LP_SLOTS = [s_ for s_ in range(1, 34) if s_ != 18]   # slot 18 is the Finder, which is the Files tile (slot 1): the grid lists it once
-N = len(LP_SLOTS)   # 32
-CALC = 16   # the Calculator is the 17th name (slot 17; 7.8.0 Settings joined the dock)
-GREYED = ["Trash"]
+LP_SLOTS = [s_ for s_ in range(1, 34) if s_ not in (11, 18)]   # slot 18 is the Finder, which is the Files tile (slot 1): the grid lists it once; 11 is the Trash, no app
+N = len(LP_SLOTS)   # 31
+CALC = 15   # the Calculator is the 16th name (slot 17; 7.8.0 Settings joined the dock)
+GREYED = []   # every cell starts something
 
 tmp = scratch_dir("arm64-launchpad")
 log, sock = tmp + "/uart", tmp + "/qmp"
@@ -135,10 +134,11 @@ try:
             nm = [g[1] for g in names if g]
             if [g[0] for g in names if g] != [str(i) for i in LP_SLOTS] or len(set(nm)) != N: fails.append(f"the arrow walk did not visit {N} distinct cells in order: {names}")
             else: print("  ok: Right and Down walk the selection over " + str(N) + " distinct names: " + ", ".join(nm))
+            if "Trash" in nm: fails.append(f"the Trash is in the grid, and it is no app: {nm}")
             if "Finder" in nm or nm.count("Files") != 1: fails.append(f"the grid lists Files and Finder twice or Finder at all: {nm}")
             else: print("  ok: Files is listed once and there is no second Finder")
             greyed = [nm[k] for k in range(N) if nm[k] in GREYED]
-            if sorted(greyed) != sorted(GREYED): fails.append(f"the greyed names are not just Trash: {greyed}")
+            if sorted(greyed) != sorted(GREYED): fails.append(f"names are greyed: {greyed}")
             else:
                 wrong = []
                 a2 = a   # the first frame had cell 0 selected (white name on the accent); judge the rest from it
@@ -146,7 +146,7 @@ try:
                     cx, cy = cell(box, k); d = ink(a2, (cx + 4, cy + 6 + 48 + 4, CW - 8, 18))
                     if (nm[k] in GREYED) != (d == 0): wrong.append((nm[k], d))
                 if wrong: fails.append(f"greyed names must have no dark ink, live ones some: {wrong}")
-                else: print("  ok: the name with no ARM app (Trash) is greyed, the live ones are dark")
+                else: print("  ok: every name is dark: each cell starts something")
             # every name the grid shows is one Spotlight finds
             key("esc"); wait_for(has("launchpad close", n0), 30)
             missing = []

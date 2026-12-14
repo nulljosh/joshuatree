@@ -29,7 +29,7 @@ struct L { const struct dom *d; const struct css_style *st; const struct lay_fon
            int flexd, nf, fb, open; };   /* nested second passes of a flex line; floats recorded, and the first of this formatting context */
 static struct ovr { int k; struct css_style s; } ov[DEPTH * 2 + 1]; static int nov;   /* styles changed for one layout: a cell with its collapsed borders halved, a flex item with its final size */
 static int ov_push(int k, const struct css_style *st) { if (nov >= DEPTH * 2) return 0; ov[nov].k = k; ov[nov].s = *st; nov++; return 1; }
-#define FLOATS 256
+#define FLOATS 1024
 static struct flt { int side, x0, x1, top, bot; } flts[FLOATS];   /* margin boxes */
 struct res { int top, bottom, mb, base, base_set, slot, nslot; };
 struct fl { int end, pend, first, first_set, base, base_set; };
@@ -89,7 +89,8 @@ static int image_size(const struct L *l, int k, const struct css_style *s, int c
     return 1;
 }
 
-struct intr { int line, minw, maxw; };
+struct intr { int line, minw, maxw, fl; };   /* fl: the floats side by side so far */
+static void intr_end(struct intr *r) { int t = r->line + r->fl; if (t > r->maxw) r->maxw = t; r->line = r->fl = 0; }
 static void intr_text(const struct L *l, const struct css_style *s, const char *t, unsigned n, struct intr *r) {
     int pre = s->white_space == CSS_WS_PRE || s->white_space == CSS_WS_PRE_WRAP, nowrap = s->white_space == CSS_WS_NOWRAP || s->white_space == CSS_WS_PRE;
     int sp = width(l, s, " ", 1); unsigned i = 0;
@@ -109,9 +110,10 @@ static void intr_walk(const struct L *l, int k, struct intr *r, int depth) {
         const struct css_style *s = S(l, c);
         if (skipped(s)) continue;
         if (is_tag(l, c, "br")) { if (r->line > r->maxw) r->maxw = r->line; r->line = 0; continue; }
-        if (blocky(s) || s->display == CSS_D_INLINE_BLOCK || replaced(l, c)) {
+        if (blocky(s) || s->floated || s->display == CSS_D_INLINE_BLOCK || replaced(l, c)) {
             int mn, mx; intrinsic(l, c, &mn, &mx, depth + 1);
-            if (blocky(s)) { if (r->line > r->maxw) r->maxw = r->line; r->line = 0; if (mx > r->maxw) r->maxw = mx; }
+            if (s->floated) { if (s->clear) intr_end(r); r->fl += mx; }   /* a floated menu is as wide as its items together */
+            else if (blocky(s)) { intr_end(r); if (mx > r->maxw) r->maxw = mx; }
             else r->line += mx;
             if (mn > r->minw) r->minw = mn;
             continue;
@@ -133,7 +135,7 @@ static void flex_intr(const struct L *l, int k, const struct css_style *s, struc
         int mn = 0, mx = 0;
         if (l->d->n[c].type == DOM_TEXT) {
             int to; if (!text_run(l, c, &to)) { c = to; continue; }
-            struct intr r = { 0, 0, 0 }; for (; c != to; c = l->d->n[c].next) intr_text(l, S(l, c), l->d->n[c].text, l->d->n[c].tlen, &r);
+            struct intr r = { 0 }; for (; c != to; c = l->d->n[c].next) intr_text(l, S(l, c), l->d->n[c].text, l->d->n[c].tlen, &r);
             mn = r.minw; mx = r.line > r.maxw ? r.line : r.maxw;
         } else {
             int here = c; c = l->d->n[c].next;
@@ -155,9 +157,9 @@ static void intrinsic(const struct L *l, int k, int *minw, int *maxw, int depth)
         if (is_tag(l, k, "img")) image_size(l, k, s, 0, &w, &h); else control(l, k, s, &w, &h, &lb, &ln);
         *minw = *maxw = w + out; return;
     }
-    struct intr r = { 0, 0, 0 };
+    struct intr r = { 0 };
     if (depth < DEPTH) { if (s->flexbox) flex_intr(l, k, s, &r, depth); else intr_walk(l, k, &r, depth); }
-    if (r.line > r.maxw) r.maxw = r.line;
+    intr_end(&r);
     int bb = s->border_box ? e.bl + e.br + e.pl + e.pr : 0;
     if (s->max_width.unit == CSS_PX && r.maxw > s->max_width.v - bb) { r.maxw = s->max_width.v - bb; if (r.maxw < 0) r.maxw = 0; if (r.minw > r.maxw) r.minw = r.maxw; }
     if (s->min_width.unit == CSS_PX) { if (r.minw < s->min_width.v - bb) r.minw = s->min_width.v - bb; if (r.maxw < r.minw) r.maxw = r.minw; }
@@ -214,7 +216,7 @@ static struct atom *atom(void) {
     a->kind = A_WORD; a->space = 0; a->own = 0; a->spnode = -1; a->w = a->sw = a->up = a->down = 0; a->node = -1; a->bgk = -1; a->t = 0; a->n = 0; a->st = 0; a->ia = a->ib = 0;
     return a;
 }
-struct gather { int space, any, node, sw; };   /* a collapsible space is waiting (in node, sw wide); anything visible was gathered */
+struct gather { int space, any, node, sw; unsigned a0; };   /* a0: the run's first atom */   /* a collapsible space is waiting (in node, sw wide); anything visible was gathered */
 static void gather_text(struct L *l, int node, int bgk, struct gather *g) {
     const struct css_style *s = S(l, node); const char *t = l->d->n[node].text; unsigned n = l->d->n[node].tlen;
     int pre = s->white_space == CSS_WS_PRE || s->white_space == CSS_WS_PRE_WRAP;
@@ -262,7 +264,9 @@ static void gather_box(struct L *l, int k, const struct css_style *s, int cw, st
     } else {   /* an inline-block: shrink to fit, then laid out as a block at the origin */
         int mn, mx; intrinsic(l, k, &mn, &mx, l->depth);
         int avail = cw, fit = mx < avail ? mx : avail; if (fit < mn) fit = mn;
+        int fb = l->fb; l->fb = l->nf;   /* laid out at the origin and moved later: the page's floats are not beside it there */
         struct res r = block(l, k, 0, 0, s->width.unit == CSS_AUTO ? fit : cw, 0);
+        l->nf = l->fb; l->fb = fb;
         int right = 0; for (unsigned i = ia; i < l->o->count; i++) if (l->o->it[i].x + l->o->it[i].w > right) right = l->o->it[i].x + l->o->it[i].w;
         w = s->width.unit == CSS_AUTO ? fit : right + e.mr;
         h = r.bottom + r.mb; if (h < 0) h = 0;
@@ -279,7 +283,10 @@ static void gather(struct L *l, int k, int from, int to, int bgk, int cw, struct
         if (skipped(s) || s->floated) continue;   /* a float is already in its place (floats_in) */
         if (is_tag(l, c, "br")) { struct atom *a = atom(); if (a) { a->kind = A_BR; a->st = s; a->node = c; } g->space = 0; continue; }
         if (s->display == CSS_D_INLINE_BLOCK || replaced(l, c) || blocky(s)) {
-            if (blocky(s)) { struct atom *a = atom(); if (a) { a->kind = A_BR; a->st = s; } }
+            if (blocky(s)) {   /* on a line of its own: the line before it ends, if anything is on it */
+                unsigned j = atop; while (j > g->a0 && atoms[j - 1].kind == A_EDGE && !atoms[j - 1].w) j--;
+                if (j > g->a0 && atoms[j - 1].kind != A_BR) { struct atom *a = atom(); if (a) { a->kind = A_BR; a->st = s; } }
+            }
             gather_box(l, c, s, cw, g);
             if (blocky(s)) { struct atom *a = atom(); if (a) { a->kind = A_BR; a->st = s; } g->space = 0; }
             continue;
@@ -381,7 +388,7 @@ static int beside(const struct L *l, int y, int *x, int *w) {   /* narrows [x, x
 /* the inline content of k's children from..to as line boxes at (x, y), w wide; returns the height */
 static int inline_run(struct L *l, int k, int from, int to, int x, int y, int w, int *first_base, int *last_base, int first_line) {
     unsigned save = atop, a0 = atop;
-    struct gather g = { 0, 0, -1 };
+    struct gather g = { .node = -1, .a0 = a0 };
     gather(l, k, from, to, -1, w, &g);
     const struct css_style *cs = S(l, k);
     int nowrap = cs->white_space == CSS_WS_NOWRAP || cs->white_space == CSS_WS_PRE;
@@ -444,6 +451,7 @@ static void place_float(struct L *l, int c, int x, int y, int w) {   /* 26.20.0:
     if (s->floated == 2) fx += fr - fw;
     shift(l, ia, l->o->count, fx - left, y - top);
     for (unsigned i = ia; i < l->o->count; i++) l->o->it[i].lift = 1;
+    if (l->nf >= FLOATS) { int n = l->fb; for (int i = l->fb; i < l->nf; i++) if (flts[i].bot > y) flts[n++] = flts[i]; l->nf = n; }   /* those that ended above can touch nothing more */
     if (l->nf < FLOATS && fh > 0) { struct flt *f = &flts[l->nf++]; f->side = s->floated; f->x0 = fx; f->x1 = fx + fw; f->top = y; f->bot = y + fh; }
 }
 static void floats_in(struct L *l, int from, int to, int x, int y, int w, int depth) {   /* the floats among inline content, at its first line */
@@ -473,14 +481,34 @@ static struct fl flow(struct L *l, int k, int x, int y, int w, int pend) {
         if (s && skipped(s)) { c = l->d->n[c].next; continue; }
         if (s && blocky(s) && !s->floated) {
             struct edges e; edges_of(s, w, &e);
-            int bx = x, bw = w, at = f.end + coll(f.pend, e.mt);
+            int bx = x, bw = w, at = f.end + coll(f.pend, e.mt), pushed = 0;
             if (s->clear && l->nf > l->fb) {
                 int low = at; for (int i = l->fb; i < l->nf; i++) if (s->clear & flts[i].side && flts[i].bot > low) low = flts[i].bot;
                 if (low > at) { f.end = low - e.mt; f.pend = 0; at = low; }
             }
             if (l->nf > l->fb && (s->clip || s->flexbox || s->display == CSS_D_TABLE || replaced(l, c))) {   /* a box with its own lines stands beside a float, or below it */
                 int mn, mx; intrinsic(l, c, &mn, &mx, l->depth);
-                for (int nx; (nx = beside(l, at, &bx, &bw)) > at && bw < mn; bx = x, bw = w) { at = nx; f.end = nx - e.mt; f.pend = 0; }
+                if (replaced(l, c)) { for (int nx; (nx = beside(l, at, &bx, &bw)) > at && bw < mn; bx = x, bw = w) { at = nx; f.end = nx - e.mt; f.pend = 0; } }
+                else {   /* its sizes and margins are the container's; only its border box must clear the floats, its margins may lie under them */
+                    int set = sized(s->width), need = set ? len(s->width, w) + (s->border_box ? 0 : e.bl + e.br + e.pl + e.pr) : mn - e.ml - e.mr, al = s->margin[3].unit == CSS_AUTO, ar = s->margin[1].unit == CSS_AUTO, lo, hi;
+                    for (;;) {
+                        bx = x; bw = w; int nx = beside(l, at, &bx, &bw);
+                        lo = x + e.ml > bx ? x + e.ml : bx; hi = x + w - e.mr < bx + bw ? x + w - e.mr : bx + bw; if (set && hi < bx + bw) hi = bx + bw;
+                        if (nx <= at || hi - lo >= need) break;
+                        at = nx; f.end = nx - e.mt; f.pend = 0;
+                    }
+                    if ((bx != x || bw != w) && ov_push(c, s)) {
+                        struct css_style *o = &ov[nov - 1].s;
+                        if (set) { o->width.v = len(s->width, w); o->width.unit = CSS_PX; }
+                        if (sized(s->max_width)) { o->max_width.v = len(s->max_width, w); o->max_width.unit = CSS_PX; }
+                        if (sized(s->min_width)) { o->min_width.v = len(s->min_width, w); o->min_width.unit = CSS_PX; }
+                        for (int j = 0; j < 4; j++) {
+                            if (s->margin[j].unit == CSS_PCT) { o->margin[j].v = len(s->margin[j], w); o->margin[j].unit = CSS_PX; }
+                            if (s->padding[j].unit == CSS_PCT) { o->padding[j].v = len(s->padding[j], w); o->padding[j].unit = CSS_PX; }
+                        }
+                        bx = lo - (al ? 0 : e.ml); bw = hi - bx + (ar ? 0 : e.mr); pushed = 1;
+                    } else { bx = x; bw = w; }
+                }
             }
             if (replaced(l, c)) {   /* display: block on a picture or a control */
                 unsigned ia = l->o->count; int rw, rh; replaced_box(l, c, s, bw, &rw, &rh);
@@ -490,7 +518,7 @@ static struct fl flow(struct L *l, int k, int x, int y, int w, int pend) {
                 f.end = at - e.mt + rh - e.mb; f.pend = e.mb;
                 c = l->d->n[c].next; continue;
             }
-            struct res r = block(l, c, bx, f.end, bw, f.pend);
+            struct res r = block(l, c, bx, f.end, bw, f.pend); nov -= pushed;
             if (r.top != r.bottom || r.base_set) { if (!f.first_set) { f.first = r.top; f.first_set = 1; } }
             if (r.base_set && !f.base_set) { f.base = r.base; f.base_set = 1; }
             f.end = r.bottom; f.pend = r.mb;
@@ -534,7 +562,8 @@ static void flex_lay(struct L *l, int k, struct fi *t, int cw, int x, int y, int
     else { struct res r = block(l, c, x, y, cw, 0); t->h = r.bottom + r.mb - y; t->up = r.base_set ? r.base - y : t->h; t->slot = r.slot; }
     nov--; t->ib = l->o->count;
 }
-static struct fl flexbox(struct L *l, int k, int x, int y, int w, int hh, int minh) {   /* hh: the content height the style sets, or -1 */
+static void fi_turn(unsigned i, unsigned j) { for (; i + 1 < j; i++) { j--; struct fi t = fis[i]; fis[i] = fis[j]; fis[j] = t; } }
+static __attribute__((noinline)) struct fl flexbox(struct L *l, int k, int x, int y, int w, int hh, int minh) {   /* hh: the content height the style sets, or -1 */
     const struct css_style *s = S(l, k);
     int col = s->fdir >= 2, rev = s->fdir & 1, wrap = s->wrap && !col, just = s->justify, items = s->items, gm = s->gap[col ? 0 : 1], gc = s->gap[0];
     struct fl f = { y, 0, y, 1, 0, 0 };
@@ -544,7 +573,7 @@ static struct fl flexbox(struct L *l, int k, int x, int y, int w, int hh, int mi
         struct fi t = { 0 }; t.node = c; t.to = -2; t.max = 1 << 28; t.shrink = FX;
         if (l->d->n[c].type == DOM_TEXT) {
             int to; if (!text_run(l, c, &to)) { c = to; continue; }
-            struct intr r = { 0, 0, 0 }; for (; c != to; c = l->d->n[c].next) intr_text(l, S(l, c), l->d->n[c].text, l->d->n[c].tlen, &r);
+            struct intr r = { 0 }; for (; c != to; c = l->d->n[c].next) intr_text(l, S(l, c), l->d->n[c].text, l->d->n[c].tlen, &r);
             t.to = to; t.min = r.minw; t.base = r.line > r.maxw ? r.line : r.maxw;
         } else {
             c = l->d->n[c].next;
@@ -567,7 +596,8 @@ static struct fl flexbox(struct L *l, int k, int x, int y, int w, int hh, int mi
         fis[j] = t;
     }
     unsigned n = ftop;
-    if (rev) { for (unsigned i = a0, j = n; i + 1 < j; i++) { j--; struct fi t = fis[i]; fis[i] = fis[j]; fis[j] = t; } if (just <= CSS_F_END) just = CSS_F_END - just; }
+    if (rev && col) fi_turn(a0, n);
+    if (rev && just <= CSS_F_END) just = CSS_F_END - just;
     if (n == a0) return f;
     int yy = y;
     if (col) {
@@ -596,6 +626,7 @@ static struct fl flexbox(struct L *l, int k, int x, int y, int w, int hh, int mi
             struct fi *t = &fis[b]; t->w = t->base > t->max ? t->max : t->base; if (t->w < t->min) t->w = t->min;
             long add = t->w + t->ml + t->mr + (b > a ? gm : 0); if (wrap && b > a && use + add > w) break; use += add;
         }
+        if (rev) fi_turn(a, b);   /* each line is turned round, not the list: the first items stay on the first line */
         int cnt = (int)(b - a); long avail = w - (long)(cnt - 1) * gm; for (unsigned i = a; i < b; i++) avail -= fis[i].ml + fis[i].mr;
         int grow = use < w, open = 0;
         for (unsigned i = a; i < b; i++) { struct fi *t = &fis[i]; t->frozen = !(grow ? t->grow : t->shrink) || (grow ? t->base > t->w : t->base < t->w); open += !t->frozen; }
@@ -631,7 +662,7 @@ static struct fl flexbox(struct L *l, int k, int x, int y, int w, int hh, int mi
             if (!wrap) { if (hh >= 0) lineh = hh; else if (lineh < minh) lineh = minh; }
             if (!pass) {   /* a stretched item that is a flexbox itself centres its own items in the line's height */
                 int need = 0; if (again) for (unsigned i = a; i < b; i++) need |= fis[i].h < lineh;
-                if (need && l->flexd < 3) { l->flexd++; l->o->count = mark; continue; }
+                if (need && l->flexd < 2) { l->flexd++; l->o->count = mark; continue; }
             } else l->flexd--;
             for (unsigned i = a; i < b; i++) {
                 struct fi *t = &fis[i]; const struct css_style *cs = t->to == -2 ? S(l, t->node) : 0;
@@ -652,6 +683,11 @@ static struct fl flexbox(struct L *l, int k, int x, int y, int w, int hh, int mi
     ftop = a0; f.end = yy; return f;
 }
 static struct res table(struct L *l, int k, int x, int y, int cw, int pend);
+static void hold(const struct L *l, const struct css_style *s, struct fl *f, int top) {   /* 26.20.0: an ::after that clears: the box ends below its floats */
+    if (!s->clearfix) return;
+    int low = f->end; for (int i = l->fb; i < l->nf; i++) if (flts[i].bot > low) low = flts[i].bot;
+    if (low > f->end) { f->end = low; f->pend = 0; if (!f->first_set) { f->first = top; f->first_set = 1; } }
+}
 static int reserve(struct L *l, const struct css_style *s, int k, int *n) {   /* background and four borders, filled in later */
     int first = -1; *n = 0;
     if (s->background) { first = emit(l, LAY_RECT, 0, 0, 0, 0, s->background, k, s); if (first >= 0) (*n)++; }
@@ -703,6 +739,7 @@ static struct res block(struct L *l, int k, int x, int y, int cw, int pend) {
     if (e.bt || e.pt || bfc) { top = y + p2; cy = top + e.bt + e.pt; 
         int hh = fixed_h ? s->height.v - (s->border_box ? vf : 0) : -1, mh = min_h - (s->border_box ? vf : 0); if (fixed_h && hh < 0) hh = 0;
         f = s->flexbox ? flexbox(l, k, cx, cy, w, hh, mh > 0 ? mh : 0) : flow(l, k, cx, cy, w, 0);
+        hold(l, s, &f, cy);
         if (bfc) {   /* it holds its floats */
             int low = f.end + f.pend; for (int i = l->fb; i < l->nf; i++) if (flts[i].bot > low) low = flts[i].bot;
             if (low > f.end + f.pend) { f.end = low; f.pend = 0; }
@@ -711,7 +748,7 @@ static struct res block(struct L *l, int k, int x, int y, int cw, int pend) {
         if (s->clip && hh == 0) l->o->count = content;   /* a closed menu: no height, and nothing spills */
     }
     else {
-        l->open = 1; f = flow(l, k, cx, y, w, p2);
+        l->open = 1; f = flow(l, k, cx, y, w, p2); hold(l, s, &f, y + p2);
         top = f.first_set ? f.first : y;
         cy = top;
         if (!f.first_set && !fixed_h && !min_h && !e.bb && !e.pb) {   /* empty: its margins collapse through it */
@@ -798,7 +835,7 @@ static int first_cell(const struct L *l, int k) {
     for (int c = l->d->n[row].child; c >= 0; c = l->d->n[c].next) if (l->d->n[c].type == DOM_ELEM && S(l, c)->display == CSS_D_TABLE_CELL) return c;
     return -1;
 }
-static struct res table(struct L *l, int k, int x, int y, int cw, int pend) {
+static __attribute__((noinline)) struct res table(struct L *l, int k, int x, int y, int cw, int pend) {
     const struct css_style *s = S(l, k);
     struct res r = { y, y, pend, 0, 0, -1, 0 };
     l->depth++;

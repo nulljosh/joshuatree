@@ -30,6 +30,7 @@ struct css_style {
     unsigned char collapse, valign;        /* border-collapse: collapse; vertical-align: 0 baseline, 1 top, 2 middle, 3 bottom */
     unsigned char border_box;              /* box-sizing: border-box */
     int spacing;                           /* border-spacing, 1/64 px */
+    unsigned char clearfix;   /* 26.20.0: an ::after with clear: the box holds its floats */
     unsigned char flexbox, fdir, wrap, justify, items, self;   /* 26.20.0: display: flex or inline-flex; fdir 0 row, 1 row-reverse, 2 column, 3 column-reverse */
     unsigned char clip, clear, faint, masked;   /* overflow is not visible; clear: 1 left, 2 right, 3 both; opacity: 0; a mask cuts its background to a shape */
     int grow, shrink, order, gap[2], vars; /* grow and shrink in 1/64; gap: rows, columns; vars: the custom properties in force (css.c) */

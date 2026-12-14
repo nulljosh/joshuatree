@@ -53,12 +53,13 @@ http.o: ../../drivers/http.c ../../drivers/http.h
 TLSPORT ?= 0
 # FETCHPORT=n (21.1.0): at boot, GET /blob from 10.0.2.2:n, https with FETCHTLS=1, and print its SHA-256 (arm64-lossy-check.py).
 FETCHPORT ?= 0
+FETCHHOST ?= 10.0.2.2
 FETCHTLS ?= 0
 BUILD_UTC ?= $(shell date +%s)
 clock.o: clock.c tls.h ../../drivers/net.h ../../drivers/http.h
 	$(NETCC) -DBUILD_UTC=$(BUILD_UTC)UL -c $< -o $@
 ip.o: ip.c ../../drivers/nic.h tls.h
-	$(NETCC) -DNETPORT=$(NETPORT) -DTLSPORT=$(TLSPORT) -DFETCHPORT=$(FETCHPORT) -DFETCHTLS=$(FETCHTLS) -c $< -o $@
+	$(NETCC) -DNETPORT=$(NETPORT) -DTLSPORT=$(TLSPORT) -DFETCHPORT=$(FETCHPORT) -DFETCHTLS=$(FETCHTLS) -DFETCHHOST='"$(FETCHHOST)"' -c $< -o $@
 # HTTPS (tls.c) over BearSSL. The trust anchors are generated from certs/*.pem (plus TLS_TA=extra.pem, the check's
 # throwaway server cert) into tls_ta.h, gitignored; nothing is fetched at run time. The whole vendored subset goes
 # behind --start-lib so the link pulls only what tls.c uses.

@@ -630,13 +630,14 @@ static void br_tab(void) {
     }
     browser_paint(0);
 }
+#define BR_PAGE_W 820   /* desk.c reserves the offscreen buffer for it */
 static int br_rect[4];   /* the Terminal's rectangle while Blackcomb is open */
 void browser_open(void) {
     if (browser_live || !fb) return;
     settings_close(); clock_close(); brick_close(); calc_close(); app_kill("closed for the Browser"); console_close();
     br_rect[0] = win_lx; br_rect[1] = win_ly; br_rect[2] = win_lw; br_rect[3] = win_lh;
     { int s = (int)window_scale(), lw = (int)fb_w / s, lh = (int)fb_h / s;   /* 26.20.0: room for a page, on a screen that has it; the Terminal's rectangle comes back on close */
-      if (lw >= 900 && lh >= 500) { win_lw = 820; win_lh = lh - 120; win_lx = (lw - win_lw) / 2; win_ly = 34; } }
+      if (lw >= 900 && lh >= 500) { win_lw = BR_PAGE_W; win_ly = 34; win_lh = gui_dock_band_top() - 22 - win_ly; win_lx = (lw - win_lw) / 2; } }
     browser_live = 1; br_frame = 1; br_sel = 0; br_edit = 1; br_addr_n = 0; br_addr[0] = 0; br_msg[0] = 0; br_top = 0;
     br_wrap(); bm_sel = 0; bm_load();   /* 6.7.0: every open, so the lists are the signed-in person's */
     browser_paint(1); uart_puts("browser open\n");

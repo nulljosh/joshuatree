@@ -27,7 +27,7 @@ Still owed on the board: the steps of `docs/TESTING.md` from 49 that Joshua has 
 7. Samantha's own window: chat bubbles, a text box, a mic button, opened from her dock icon.
 8. Our apps: run `python3 tools/app-drift.py` and port the stalest (Epiphany: the map's wildfires next; Keyrate: caught up but for accounts). On the Pi (`/jt-sync`): Patois and Epiphany need `JT_SYS_HTTP_GET` on arm64 and more than the 54 courses `worker.js` lets through; then Clock; then Melete, Scrounger, Airwell. Each new copy gets a row in `tools/apps-upstream.json`.
 9. Sign-in shows the account names to pick from, then the password.
-10. Wi-Fi after a warm restart, gone once in several on 2026-12-06, cause unknown. The mouse too: `bt status` says whether the reconnect run gave up. Do not dial forever (PR 1272).
+10. Wi-Fi after a warm restart, gone once in several on 2026-12-06, cause unknown. Do not dial the mouse forever (PR 1272): since 26.20.0 it is listened for instead.
 11. The Brick app has the Apps icon in Launchpad: give it its own.
 12. Weather: bring over what Stormy has and this lacks, and its looks.
 13. Developer tools: a stack trace with function names on a crash, then a way to read the last one after a restart.

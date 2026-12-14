@@ -679,7 +679,11 @@ int wifi_nic_send(const void *fr, unsigned len) {
     txf[8] = txf[9] = txf[10] = txf[11] = 0;
     unsigned char *b = txf + SDPCM_HDRLEN; b[0] = 0x20; b[1] = b[2] = b[3] = 0;
     for (unsigned i = 0; i < len; i++) b[4 + i] = ((const unsigned char *)fr)[i];
-    return cmd53(2, 0x8000, 1, txf, fw_padded(n));
+    if (cmd53(2, 0x8000, 1, txf, fw_padded(n))) return 1;
+    /* 26.20.0: a write that failed part way: function 2 aborted and the half frame ended (SFC_WF_TERM), as brcmf_sdio_txfail does */
+    cmd52(0, 0x06, 1, 2, 0); cmd52(1, 0x1000D, 1, 2, 0);
+    for (unsigned t = 0; t < 3; t++) { unsigned hi = 1, lo = 1; if (!cmd52(1, 0x1001A, 0, 0, &hi) || !cmd52(1, 0x10019, 0, 0, &lo) || (!hi && !lo)) break; }
+    return 0;
 }
 unsigned wifi_nic_recv(void *buf, unsigned max) {
     if (!link_up) return 0;
