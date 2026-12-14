@@ -193,7 +193,7 @@ void settings_close(void);
 int settings_key(unsigned code);
 void settings_click(int lx, int ly);
 int menubar_click(int x, int y);   /* 1 when the click landed on one of the status icons, which opened Settings */
-/* The tree menu (the mark and "Joshua Tree" at the left of the menu bar) is a second card on Spotlight's machinery: the same
+/* The tree menu (the mark at the left of the menu bar) is a second card on Spotlight's machinery: the same
    spot_live, declared above (so every window, drag, app frame and click that stands back for the bar stands back for it), the same saved
    pixels, the same rows of SPOT_ROW and terracotta selection. spot_tree says which card is up. */
 #define TREE_W 220

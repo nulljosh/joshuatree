@@ -201,13 +201,11 @@ class Session:
 WALL, INK = (0x3B, 0x6E, 0xA5), (0x14, 0x13, 0x11)
 def desktop_up(sh):   # the menu bar is on screen: some pixel of the top rows is not the bare wallpaper (the login screen is wallpaper and one card)
     w, h, _ = sh; return any(Session.px(sh, x, y) != WALL for y in range(0, 20, 3) for x in range(0, w, 5))
-def name_in_bar(sh):   # 15.12.0: the name is dark grey (0x3A3A3C), so it is told from the title by place: dark pixels past the first 8 px gap after it
-    w, h, d = sh; start = 40 * h // 540; gap = n = 0; past = False
+def name_in_bar(sh):   # 15.12.0: the name is dark grey (0x3A3A3C), 26.20.0: the name Joshua Tree is gone, so it is the dark pixels after the mark
+    w, h, d = sh; start = 40 * h // 540; n = 0
     for x in range(start, w // 2):
         dark = sum(max(p) < 0x60 and max(p) - min(p) < 16 for p in (Session.px(sh, x, y) for y in range(2, 24)))
-        gap = 0 if dark else gap + 1
-        if gap >= 8 and x > start + 40: past = True
-        if past: n += dark
+        n += dark
     return n
 
 

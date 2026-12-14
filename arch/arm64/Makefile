@@ -513,7 +513,7 @@ run-pi: kernel8.img
 # 20.0.3: the whole desktop in a window on this computer: 1080p, keyboard and pointer, the network, and a card kept
 # between runs (desktop.card, made once; make clean leaves it). The console is this terminal. DESKTOP_DISPLAY=none runs it
 # with no window, DESKTOP_CARD names another card and DESKTOP_EXTRA adds QEMU flags (arm64-run-desktop-check.py). A Mac with no Homebrew gets QEMU from tools/mac-qemu.sh.
-$(eval $(call variant,desktop,-DFB_BOOT_W=1920 -DFB_BOOT_H=1080 -DHEAP_RAMFB=8294400UL,,))
+$(eval $(call variant,desktop,-DPARK_WALL -DFB_BOOT_W=1920 -DFB_BOOT_H=1080 -DHEAP_RAMFB=8294400UL,,))
 DESKTOP_DISPLAY ?= default
 DESKTOP_CARD ?= desktop.card
 $(DESKTOP_CARD):

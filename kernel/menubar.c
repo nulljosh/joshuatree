@@ -12,6 +12,7 @@
 #include "uitext.h"
 #include "weather.h"
 #include "menubar.h"
+#include "settings.h"
 
 /* Real, user-reported flicker: this whole bar (a solid white rect, the
    logo, "Joshua Tree", the clock) got redrawn identically on every single
@@ -77,7 +78,7 @@ void gui_draw_menubar(void){
         window_rect(0, row, (int)window_width(), 1, gui_lerp(gui_wallpaper_color(row), 0x00FFFFFF, 5, 10));
     gui_hairline_h(0, GUI_MENUBAR_H - 1, (int)window_width(), 0x00BDB8B0); /* 2.0: one physical pixel, not a doubled logical row */
     gui_draw_mark_sized(24, GUI_MENUBAR_H / 2, 20, 0x001C1C1E); /* 2.0: the real brand mark (boot_mark) sits in the apple-menu spot */
-    font_draw_string(portfolio_dock ? "Joshua Trommel" : "Joshua Tree", 40, 7, 0x001C1C1E, -1); /* portfolio mode is his site, so the corner carries his name */
+    if (portfolio_dock) font_draw_string("Joshua Trommel", 40, 7, 0x001C1C1E, -1); /* portfolio mode is his site, so the corner carries his name; 26.20.0: the OS itself shows the mark alone */
 
     static const char *WD[7] = {"Sun","Mon","Tue","Wed","Thu","Fri","Sat"};
     static const char *MO[12] = {"Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"};
@@ -104,7 +105,7 @@ void gui_draw_menubar(void){
 
     int cw = font_string_width(clock); /* v77: real proportional width, not p*8 */
     font_draw_string(clock, (int)window_width() - cw - 16, 7, 0x001C1C1E, -1);
-    if (weather_text[0]) {
+    if (menubar_weather && weather_text[0]) {   /* 26.20.0: off by default, Settings, Weather */
         int wl = font_string_width(weather_text);
         int wx = (int)window_width() - cw - 16 - wl - 28;
         font_draw_string(weather_text, wx, 7, 0x001C1C1E, -1); /* match the clock's own ink and weight, not a warm brown -- must read on every wallpaper theme, not just the default */

@@ -428,7 +428,7 @@ int wxtest_run(const char *line, char *arg) {
             puts(" ok3="); putn((unsigned int)ok3); puts(" ok4="); putn((unsigned int)ok4);
             puts(" roundtrip="); putn((unsigned int)roundtrip_ok); puts("\n");
         }
-        wall_theme = WALL_GREY; settings_save(); /* restore the real default, this test must not leave the kernel in a weird state for whatever runs next */
+        wall_theme = WALL_PHOTO; settings_save(); /* restore the real default, this test must not leave the kernel in a weird state for whatever runs next */
     }
     else return 0;
     return 1;

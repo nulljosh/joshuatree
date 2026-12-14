@@ -452,11 +452,9 @@ void gui_blit_tile(const unsigned int *tile, int x, int y, int size, unsigned in
             int X = x * (int)sc + px, Y = y * (int)sc + py;
             if (c == under) continue;
             c &= 0x00FFFFFF;
-            /* 15.13.0: an edge pixel was mixed with the plain tray, but at the bottom corners the icon's shadow is
-               under it, and the pale mix showed there as crumbs. Swap the tray's share for what is on the screen,
-               easing in from the middle half, where the same swap would rule a dark line under a light icon. */
-            int d = 2 * px + 1 - pw, k = ((d < 0 ? -d : d) * 2 - pw) * 512 / pw;
-            inv = inv * (unsigned int)(k < 0 ? 0 : k > 256 ? 256 : k) / 256;
+            /* 15.13.0: an edge pixel was mixed with the plain tray, but along the bottom the icon's shadow is under it, and
+               the pale mix showed there as crumbs. Swap the tray's share for what is on the screen. 26.19.1: the whole
+               width, not only the corners: the middle kept the tray's share, a pale line between the icon and its shadow. */
             if (inv && under == gui_tray) {
                 unsigned int on = window_get_pixel_phys(X, Y), mix = 0;
                 for (int sh = 16; sh >= 0; sh -= 8) {
