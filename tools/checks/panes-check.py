@@ -3,7 +3,7 @@
 an activity dot on a tab that printed while you were elsewhere, closing a tab, and split panes with their own
 shells. Everything is read from real framebuffer pixels (pmemsave) and the app's own serial markers.
 
-Panes (user/panes.c) opens with `open=pane`. Geometry, logical px (each shows as a 2x2 block):
+jmux, once Panes (user/panes.c) opens with `open=pane`. Geometry, logical px (each shows as a 2x2 block):
 the window content starts at (78,72); the tab rail is the first 148 columns, a tab row is 30 tall from y+14,
 its activity dot sits 20 px in and the row's vertical middle; the pane area starts at rail+1 and each cell
 is 8 wide. The accent #0062cc is the dot colour.
@@ -28,7 +28,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from jtvm import VM, SCALE
 
 WX, WY = 78, 72              # window content origin, logical
-RAIL = 148
+RAIL = 164
+ROW = 44                    # rail row pitch
+ORANGE = (0xE8, 0x80, 0x1A)
 PANE_X = WX + RAIL + 1 + 16  # first text column of a single pane
 ACCENT = (0x00, 0x62, 0xCC)
 CELL = 8
@@ -46,7 +48,7 @@ def px(img, x, y):
 
 def dot_pixels(img, row):
     """Accent pixels in the 12x12 logical box where tab `row` (0-based) draws its activity dot."""
-    cx, cy = WX + 20, WY + 14 + row * 30 + 13
+    cx, cy = WX + 20, WY + 14 + row * ROW + 13
     n = 0
     for y in range((cy - 6) * SCALE, (cy + 6) * SCALE):
         for x in range((cx - 6) * SCALE, (cx + 6) * SCALE):
@@ -57,24 +59,64 @@ def dot_pixels(img, row):
 
 def row_selected(img, row):
     """The active tab's row is a filled lighter block; an idle row is the rail colour."""
-    p = px(img, WX + 100, WY + 14 + row * 30 + 2)
+    p = px(img, WX + 100, WY + 14 + row * ROW + 2)
     return p[0] > 0x22
 
 
 def rail_rows(img):
     """How many tab rows are drawn: count selected-or-labelled rows by label ink in the rail."""
     n = 0
-    for row in range(9):
-        y0 = WY + 14 + row * 30
+    for row in range(6):   # six rows fit the window; below that is the desktop
+        y0 = WY + 14 + row * ROW + 29   # the state line of a workspace row (the "New workspace" row sits above it)
         ink = 0
-        for y in range(y0 * SCALE, (y0 + 26) * SCALE, 2):
+        for y in range(y0 * SCALE, (y0 + 11) * SCALE, 2):
             for x in range((WX + 30) * SCALE, (WX + 120) * SCALE, 2):
                 p = img.getpixel((x, y))
-                if p[0] > 0x98:
+                if p[0] > 0x60:
                     ink += 1
         if ink > 8:
             n += 1
     return n
+
+
+def band_count(img, row, color, y_a, y_b, x_a, x_b, tol=40):
+    """Pixels near `color` in a band of rail row `row` (logical offsets from the row top)."""
+    y0 = WY + 14 + row * ROW
+    n = 0
+    for y in range((y0 + y_a) * SCALE, (y0 + y_b) * SCALE, 2):
+        for x in range((WX + x_a) * SCALE, (WX + x_b) * SCALE, 2):
+            if near(img.getpixel((x, y)), color, tol):
+                n += 1
+    return n
+
+
+def orange_px(img, row):
+    return band_count(img, row, ORANGE, 2, 38, 8, RAIL - 8)
+
+
+def working_px(img, row):
+    return band_count(img, row, ACCENT, 20, 38, 32, RAIL - 8, 30)
+
+
+def prompt_cells(img, x0, n, y=WY + 277):
+    """How many of the first n cells after the 3-cell prompt hold ink on the prompt row."""
+    got = 0
+    for c in range(3, 3 + n):
+        hit = False
+        for yy in range(y * SCALE, (y + 16) * SCALE):
+            for xx in range((x0 + c * CELL) * SCALE, (x0 + c * CELL + CELL) * SCALE):
+                if img.getpixel((xx, yy))[0] > 0x50:
+                    hit = True
+                    break
+            if hit:
+                break
+        got += hit
+    return got
+
+
+def frame_px(img, x, y0, y1):
+    """Accent pixels on the vertical line x between y0 and y1 (the broadcast frame)."""
+    return sum(1 for y in range(y0 * SCALE, y1 * SCALE, 2) if near(img.getpixel((int(x * SCALE), y)), ACCENT, 30))
 
 
 def region_sig(img, x0, y0, x1, y1):
@@ -119,11 +161,14 @@ def main():
         run(vm)
     except Fail as e:
         print('FAIL: ' + str(e))
+        import os
+        if os.environ.get('PANES_SHOT'):
+            vm.frame().save(os.environ['PANES_SHOT'])
         return 1
     finally:
         vm.quit()
     print('PASS: Panes: independent scrollback, rail, switching, activity dot on a background tab, '
-          'closing, and split panes with their own shells')
+          'closing, split panes with their own shells, workspace names, working / needs you / seen, the jump key and broadcast')
     return 0
 
 
@@ -136,7 +181,7 @@ def run(vm):
         vm.key(key, gap=0.2)
         until(lambda: vm.count(marker) > before, f'no "{marker}" after {key}')
 
-    def typeline(text, x0=PANE_X, y=WY + 293, ink_rows=None):
+    def typeline(text, x0=PANE_X, y=WY + 277, ink_rows=None):
         """Type into the focused pane, wait until every non-space glyph has inked on the prompt row, press Enter,
         wait for the kernel to report the command ran."""
         for ch in text:
@@ -246,6 +291,74 @@ def run(vm):
 
     chord('ctrl-e', 'panes: panes a=2 b=21')   # a second split, stacked: layout 2, focus on the new pane
     chord('ctrl-w', 'panes: panes a=1 b=0')
+
+    # ---- 5. workspace name ----
+    def name_sig(img):
+        return region_sig(img, WX + 30, WY + 14 + 4, WX + RAIL - 30, WY + 14 + 22)
+    before = name_sig(vm.frame())
+    typeline('name build')
+    if vm.count('panes: named tab a=1 b=1') < 1:
+        raise Fail('name: `name build` did not name workspace 1')
+    named = name_sig(vm.frame())
+    if named == before:
+        raise Fail('name: the rail row did not change to the new name')
+    typeline('echo more')
+    if name_sig(vm.frame()) != named:
+        raise Fail('name: a later command renamed the workspace; the set name must stick')
+
+    # ---- 6. working, needs you, seen; and the jump key ----
+    chord('ctrl-t', 'panes: tabs a=2 b=2')
+    typeline(f'sleep {SLEEP_S} ready')
+    chord('ctrl-1', 'panes: tabs a=2 b=1')
+    img = vm.frame()
+    if vm.count('panes: job done') != 0:
+        raise Fail('states: the runner was too slow, the job ended before the working probe')
+    if working_px(img, 1) < 20:
+        raise Fail('states: a workspace with a running job does not show as working (accent state line)')
+    if orange_px(img, 1) != 0:
+        raise Fail('states: a working workspace is already orange')
+    until(lambda: vm.count('panes: job done tab a=2') >= 1, 'states: the job never finished')
+    img = until(lambda: (lambda f: f if orange_px(f, 1) >= 80 else None)(vm.frame()),
+                'states: a finished job did not turn its workspace orange')
+    if orange_px(img, 0) != 0:
+        raise Fail('states: the workspace you are on is orange')
+    before = vm.count('panes: jump')
+    vm.key('ctrl-n', gap=0.2)
+    until(lambda: vm.count('panes: jump a=2') > 0 and vm.count('panes: tabs a=2 b=2') >= 2, 'jump: Ctrl+N did not go to workspace 2')
+    img = vm.frame()
+    if orange_px(img, 1) != 0:
+        raise Fail('seen: opening the workspace did not clear its orange')
+    before = vm.count('panes: jump a=0')
+    vm.key('ctrl-n', gap=0.2)
+    until(lambda: vm.count('panes: jump a=0') > before, 'jump: Ctrl+N with nothing waiting should report no target')
+    typeline('notify call me')
+    chord('ctrl-1', 'panes: tabs a=2 b=1')
+    if orange_px(vm.frame(), 1) < 80:
+        raise Fail('notify: `notify TEXT` did not turn its workspace orange')
+    vm.key('ctrl-n', gap=0.2)
+    until(lambda: vm.count('panes: jump a=2') >= 2, 'jump: Ctrl+N did not find the notified workspace')
+    chord('ctrl-w', 'panes: tabs a=1 b=1')
+
+    # ---- 7. broadcast ----
+    chord('ctrl-d', 'panes: panes a=2 b=11')
+    rx = WX + RAIL + 1 + half + 16
+    chord('ctrl-a', 'panes: broadcast a=1 b=2')
+    for ch in 'echo':
+        vm.key(ch, gap=0.05)
+    img = until(lambda: (lambda f: f if prompt_cells(f, PANE_X, 4) == 4 and prompt_cells(f, rx, 4) == 4 else None)(vm.frame()),
+                'broadcast: typing with broadcast on did not reach both panes')
+    if frame_px(img, WX + RAIL + 2, WY + 20, WY + 200) < 20:
+        raise Fail('broadcast: no accent frame shows that broadcast is on')
+    ran = vm.count('terminal: ran=')
+    vm.key('ret', gap=0.2)
+    until(lambda: vm.count('terminal: ran=') >= ran + 2, 'broadcast: Enter did not run the line in both panes')
+    chord('ctrl-a', 'panes: broadcast a=0 b=2')
+    vm.key('x', gap=0.2)
+    img = until(lambda: (lambda f: f if prompt_cells(f, rx, 1) == 1 else None)(vm.frame()), 'broadcast: off, the focused pane lost its key')
+    if prompt_cells(img, PANE_X, 1) != 0:
+        raise Fail('broadcast: with it off, typing still reached the other pane')
+    if frame_px(img, WX + RAIL + 2, WY + 20, WY + 200) > 4:
+        raise Fail('broadcast: the frame is still drawn after switching it off')
 
 
 sys.exit(main())
