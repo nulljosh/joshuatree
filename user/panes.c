@@ -1,4 +1,4 @@
-/* panes: a cmux-style terminal multiplexer, a second app beside the Terminal (2.11.0, working name Panes).
+/* jmux (was Panes, 2.11.0): a terminal multiplexer, a second app beside the Terminal.
  * A tab rail on the left, each tab its own workspace
  * with its own shell, and up to two panes per tab (side by side or stacked).
  *
@@ -194,7 +194,7 @@ static int pane_new(void) {
         p->used = 1; p->unseen = 0; p->job = 0;
         p->slen = 0; p->sb[0] = 0; p->inlen = 0; p->in[0] = 0; p->cwd[0] = 0;
         p->hn = 0; p->hsel = -1;
-        pputs(p, "Panes. Type help.\n");
+        pputs(p, "jmux. Type help.\n");
         return i;
     }
     return -1;
