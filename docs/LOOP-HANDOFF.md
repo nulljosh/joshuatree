@@ -16,18 +16,17 @@ Still owed on the board: the steps of `docs/TESTING.md` from 49 that Joshua has 
 
 `arm64-browser-check.py` fails one line on the Mac Mini (the second connection resuming its TLS session), on 26.18.0 too, though CI passed that version. The Mac has Python 3.15.2 with OpenSSL 4.1.1; whether that is the cause is not known.
 
-## In progress: branch `qa-loop` (2026-12-14)
+## In progress: branch `qa-loop`, 26.20.0, no PR yet (2026-12-14)
 
-Joshua, at the PC desktop on the iMac (`qemu-system-x86_64 -accel hvf -kernel kernel.elf`, near native; `run-desktop` emulates ARM there and lags). Written on the branch, not merged, VERSION not bumped (it wants 26.20.0):
-- Dock icons: no pale line between an icon and its shadow (`gui_blit_tile`). Seen on screen before and after.
-- The menu bar shows the mark without the name, on all three builds. The PC starts on Dunes, not flat blue, and night is 25 percent, not 65.
-- The PC's menu bar weather is off until Settings, Weather, Show in menu bar. The Calendar tile's month has room.
+Everything in the 26.20.0 roadmap entry is on the branch, with its book lines, docs and version. Stopped at the weekly usage limit.
 
-Still to do on it: run the checks the branch edits (`iconlight`, `arm64-m1c`, `menubar-persist`, `arm64-login`, `x86_64-desk`, `walldefault`, `calicon`, `settingsclick`); `wallboot-check.sh` and `wallboot-v86-check.mjs` still expect the plain wall; `DEFAULT_WALLPAPER` in ARCHITECTURE is now WALL_PHOTO; `run-desktop` and x86-64 still start on flat blue; roadmap entry, version, then the book (`gen-book.py`).
+Passed on the branch: `depths-host-check`, `menubar-persist`, `walldefault`, `wallboot`, `calicon`, `design-doc`, `landing-facts`. Before the PR, in order:
+1. `panes-check.py`: it has no result yet. The sidebar rows were re-centred last (`user/panes.c`, `ty`), so look at one screenshot with an orange row and a split with broadcast on.
+2. Run `iconlight-check.py`, `settingsclick-check.sh`, `arm64-m1c-check.py` and `arm64-login-check.py`, build arm64 and x86-64, and click Settings, Weather once.
+3. Retake the landing tiles with `--clips`: depths, panes, desktop-apps. The tile in `landing/index.html` still says Panes; it is jmux now.
+4. One PR with auto-merge, watched to green. #1373 (person icon) touches the same line of `desk.c` and has conflicts.
 
-Then, Joshua's order:
-- **Depths, shots and deaths you can see.** A creature goes from standing to a stain in one frame. Add a `die` counter to `struct foe`: it is knocked back, falls and fades into the stain over about half a second, with a spray of bits; the gun gets a longer recoil and a pump, and a shot that hits a wall leaves a puff. `depths-host-check.sh` holds the rules.
-- **jmux on Joshua Tree.** The Mac app is Swift and AppKit, so this is a new app, not a port: first slice is workspaces in a sidebar, each with its own shell, split panes, and a mark on the one that needs you.
+Later: `sam` from a jmux pane, jmux's own icon, Dunes on `run-desktop` and x86-64.
 
 ## Next, in order
 
