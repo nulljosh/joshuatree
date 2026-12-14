@@ -75,14 +75,19 @@ static void gui_calendar_date(int cx_center, int cy_bottom, int size){
     if (d >= 10) day[n++] = (char)('0' + d / 10);
     day[n++] = (char)('0' + d % 10); day[n] = 0;
     int sc = (int)window_scale(), pw = size * sc, x = (cx_center - size / 2) * sc, y = (cy_bottom - size) * sc;
+    /* 26.20.0, Joshua: "the december is a bit squished". The art's band ends at 35 of 128; it is carried down to 43, each
+       column in its own colour, so the month has air above and below it. */
+    for (int c = x; c < x + pw; c++) {
+        unsigned int band = window_get_pixel_phys(c, y + pw * 32 / 128);
+        for (int row = y + pw * 33 / 128; row < y + pw * 43 / 128; row++) window_pixel_phys(c, row, band);
+    }
     int x0 = x + pw * 16 / 128, x1 = x + pw * 112 / 128;
     for (int row = y + pw * 44 / 128; row < y + pw * 113 / 128; row++) {   /* 15.13.0: each row filled from the page on either side, so no box shows */
         unsigned int l = window_get_pixel_phys(x0, row), r = window_get_pixel_phys(x1, row);
         for (int c = x0 + 1; c < x1; c++) window_pixel_phys(c, row, gui_lerp(l, r, c - x0, x1 - x0));
     }
-    int lx = cx_center - size / 2, ly = cy_bottom - size;
-    gui_icon_text(months[mo - 1], lx + (size - gui_icon_text_w(months[mo - 1], 0, 1)) / 2, ly + size * 8 / 128, 0, 1, 0x00FFFFFF);   /* 15.13.0: centred on the band; at 14 it stood on the band's bottom edge */
-    gui_icon_text(day, lx + (size - gui_icon_text_w(day, 3, 1)) / 2, ly + size * 60 / 128, 3, 1, 0x001C1C1E);
+    gui_type_centred(months[mo - 1], x + pw / 2, y + (pw * 31 + 64) / 128, (float)pw * 0.165f, pw / 74, 1, 0x00FFFFFF);
+    gui_type_centred(day, x + pw / 2, y + (pw * 105 + 64) / 128, (float)pw * 0.48f, 0, 1, 0x001C1C1E);
 }
 void gui_icon_overlay(int icon, int cx_center, int cy_bottom, int size){
     if (icon == 23) gui_clock_draw_hands(cx_center, cy_bottom, size);

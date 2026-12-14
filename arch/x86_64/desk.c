@@ -106,7 +106,6 @@ static void menubar(void) {
     }
     window_fill_rect_phys(0, mb - 1, W, 1, MENUBAR_RULE);
     menu_mark(sg(24), mb / 2, sg(20), INK);
-    if (text_ok) text_draw(1, "Joshua Tree", sg(40), (mb + sg(8)) / 2, sg(130), INK, FB, fb_w, W, (int)fb_h);
 }
 
 /* crash.c's dock_tile and dock_paint: each slot's art decoded, scaled onto the tray colour and blitted, the decode rolled

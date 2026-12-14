@@ -16,6 +16,19 @@ Still owed on the board: the steps of `docs/TESTING.md` from 49 that Joshua has 
 
 `arm64-browser-check.py` fails one line on the Mac Mini (the second connection resuming its TLS session), on 26.18.0 too, though CI passed that version. The Mac has Python 3.15.2 with OpenSSL 4.1.1; whether that is the cause is not known.
 
+## In progress: branch `qa-loop` (2026-12-14)
+
+Joshua, at the PC desktop on the iMac (`qemu-system-x86_64 -accel hvf -kernel kernel.elf`, near native; `run-desktop` emulates ARM there and lags). Written on the branch, not merged, VERSION not bumped (it wants 26.20.0):
+- Dock icons: no pale line between an icon and its shadow (`gui_blit_tile`). Seen on screen before and after.
+- The menu bar shows the mark without the name, on all three builds. The PC starts on Dunes, not flat blue, and night is 25 percent, not 65.
+- The PC's menu bar weather is off until Settings, Weather, Show in menu bar. The Calendar tile's month has room.
+
+Still to do on it: run the checks the branch edits (`iconlight`, `arm64-m1c`, `menubar-persist`, `arm64-login`, `x86_64-desk`, `walldefault`, `calicon`, `settingsclick`); `wallboot-check.sh` and `wallboot-v86-check.mjs` still expect the plain wall; `DEFAULT_WALLPAPER` in ARCHITECTURE is now WALL_PHOTO; `run-desktop` and x86-64 still start on flat blue; roadmap entry, version, then the book (`gen-book.py`).
+
+Then, Joshua's order:
+- **Depths, shots and deaths you can see.** A creature goes from standing to a stain in one frame. Add a `die` counter to `struct foe`: it is knocked back, falls and fades into the stain over about half a second, with a spray of bits; the gun gets a longer recoil and a pump, and a shot that hits a wall leaves a puff. `depths-host-check.sh` holds the rules.
+- **jmux on Joshua Tree.** The Mac app is Swift and AppKit, so this is a new app, not a port: first slice is workspaces in a sidebar, each with its own shell, split panes, and a mark on the one that needs you.
+
 ## Next, in order
 
 1. Blackcomb draws Wikipedia badly: the engine has no flexbox, no CSS variables (`var()`) and no `calc()`, so every menu is a tall list of blue links. `tools/web/jtlayout.c` draws the page on the Mac in a second. Then a page zoom that matches the interface text (16 CSS px is 32 device px at 1080p, the interface is 24) and a larger first window.

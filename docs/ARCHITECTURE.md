@@ -866,7 +866,7 @@ The wallpaper: since 15.1.0 the Pi's default is Dunes (`art/wallpaper/dunes.jpg`
 The wallpaper is plain grey, `DEFAULT_WALLPAPER = WALL_GREY`, the Pi's default colour. Terracotta, Clay and Ink are the other plain walls; none of them fetch anything or get tinted. The satellite photo (live tiles with a network, the baked capture without), the map themes and the tree photo are choices in Settings, never the boot default.
 
 Day and night are a blend on the wallpaper. They are read from the same clock as the menu bar, and they never go toward black or blue.
-- From `NIGHT_HOURS = 21-5` the wallpaper sits `NIGHT_PCT = 65` percent of the way to the espresso brown `NIGHT_FLOOR = 0x00201009`. It eases in over the evening and out over the morning.
+- From `NIGHT_HOURS = 21-5` the wallpaper sits `NIGHT_PCT = 25` percent of the way to the espresso brown `NIGHT_FLOOR = 0x00201009`. It eases in over the evening and out over the morning.
 - In `DAY_HOURS = 8-18` it lifts `DAY_PCT = 10` percent toward silver, `DAY_TINT = 0x00DDDDDD`.
 
 The chrome colours:

@@ -59,9 +59,9 @@ static unsigned int daynight_last_tick = 0;
 void daynight_calc(int hour, int *night_out, int *day_out){
     int night = 0, day = 0;
     if (hour >= 8 && hour < 18) day = 10;                       /* real midday: small, real brighten */
-    else if (hour >= 18 && hour < 21) night = (hour - 18) * 22; /* dusk: 18->0, 19->22, 20->44 */
-    else if (hour >= 5 && hour < 8) night = (8 - hour) * 20;    /* dawn: 5->60, 6->40, 7->20 */
-    else night = 65;                                             /* 21:00-05:00: deep night floor, dim not pitch black */
+    else if (hour >= 18 && hour < 21) night = (hour - 18) * 8;  /* dusk: 18->0, 19->8, 20->16 */
+    else if (hour >= 5 && hour < 8) night = (8 - hour) * 8;     /* dawn: 5->24, 6->16, 7->8 */
+    else night = 25;                                             /* 21:00-05:00: night. 26.20.0: 25, not 65, which left the cream dock glaring on near-black hills */
     *night_out = night; *day_out = day;
 }
 

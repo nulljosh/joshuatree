@@ -15,5 +15,5 @@ void settings_load(void);
 void settings_save(void);
 
 /* from kernel.c */
-extern int wind_enabled, dock_scale_pct;
+extern int wind_enabled, dock_scale_pct, menubar_weather;
 #endif
