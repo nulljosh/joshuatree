@@ -210,7 +210,7 @@ def shoot(name, qemu_args, image, size=(800, 600), hover=False):
                 if bad_px: off.append(f"{TILE_NAMES[slot]} ({bad_px} px)")
             if off: fails.append(f"{name}: dock tiles differ from the shared icon art (kernel/icon_art.h): {', '.join(off)}")
             else: print(f"  ok: {name} the other 10 dock tiles are the shared icon art, pixel for pixel")
-        if s2 == 2 and icon * s2 < ART_SIZE and not hover:           # 26.19.1: each tile's soft bottom row melts into its shadow: no paler, no darker than the rows either side of it
+        if s2 == 2 and icon * s2 < ART_SIZE and not hover:           # 26.20.0: each tile's soft bottom row melts into its shadow: no paler, no darker than the rows either side of it
             pale = []
             for slot in range(TILES):
                 x0 = (dock_x0 + 10 + slot * (icon + 6)) * s2; yb = y0 + icon * s2 - 1; n = 0
