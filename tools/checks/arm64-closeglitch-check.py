@@ -40,7 +40,8 @@ def sc(v): return v * H // 600
 LGH = H // S
 ICON = max(16, min(LGH * 7 // 100, (min(740, W // S - 40) - 2 * 10 - 15 * 6) // 16))
 BAND_TOP = LGH - ICON - 2 * 10 - 24 - 24
-WIN = ((W - sc(500)) // 2 // S, sc(100) // S, sc(500) // S, sc(350) // S)   # the Console, Terminal, Clock, Brick and Browser rectangle, logical
+WIN = ((W - sc(500)) // 2 // S, sc(100) // S, sc(500) // S, sc(350) // S)   # the Console, Terminal, Clock and Brick rectangle, logical
+BR = ((W // S - 820) // 2, 34, 820, BAND_TOP - 22 - 34)   # 26.20.0: Blackcomb opens wide here, and gives the shared rectangle back when it closes
 YTOP, YBOT, XRIGHT = (26 * H // 540) // S + 8, BAND_TOP - 22 - WIN[3], W // S - WIN[2]
 CALC_W = 280
 CALC_X = min(WIN[0] + WIN[2] - 150, W // S - 8 - CALC_W)
@@ -166,9 +167,9 @@ try:
     dot(APP); time.sleep(1.5); same("Notes closed by the dot")
 
     ok = spotlight("browser", "browser open"); check("Browser opens", ok)
-    dot(rect); check("Browser closes by its red dot", wait_for("browser closed", 6)); dot(rect); wait_for("console closed", 6); same("Browser closed by the dot")
+    dot(BR); check("Browser closes by its red dot", wait_for("browser closed", 6)); dot(rect); wait_for("console closed", 6); same("Browser closed by the dot")
     ok = spotlight("browser", "browser open"); key("esc"); key("esc"); wait_for("browser closed", 6); dot(rect); wait_for("console closed", 6); same("Browser closed by Esc")
-    ok = spotlight("browser", "browser open"); drag(-80, 90); dot(rect); wait_for("browser closed", 6); dot(rect); wait_for("console closed", 6); same("Browser dragged, then closed")
+    ok = spotlight("browser", "browser open"); term = rect; rect = BR; check("Browser drags", drag(-60, 0)); dot(rect); rect = term; check("the dragged Browser closes by its red dot", wait_for("browser closed", 6)); dot(rect); wait_for("console closed", 6); same("Browser dragged, then closed")
 
     ok = spotlight("brick", "brick open"); check("Brick opens", ok)
     dot(rect); check("Brick closes by its red dot", wait_for("brick closed", 6) or True); dot(rect); wait_for("console closed", 6); same("Brick closed by the dot")
