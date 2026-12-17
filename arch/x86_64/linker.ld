@@ -10,6 +10,6 @@ SECTIONS {
     _load_end = .;
     .bss : ALIGN(4096) { *(.bss*) *(COMMON) }
     _bss_end = .;
-    ASSERT(_bss_end <= 0x400000, "the image and its bss must end under 4 MiB: kmain's paging test writes there (main.c)")
+    /* No cap on the image: kmain's paging test writes at the first page above _bss_end (26.20.1), not at a fixed 4 MiB. */
     /DISCARD/ : { *(.comment) *(.note*) *(.eh_frame*) }
 }
