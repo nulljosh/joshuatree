@@ -8,5 +8,7 @@ reviews:
   review_status: false
   collapse_walkthrough: true
   auto_review:
-    enabled: true
+    # Off since 2026-12-17: a review on every PR was an email on every PR.
+    # Comment `@coderabbitai review` on a PR to get one.
+    enabled: false
     drafts: false

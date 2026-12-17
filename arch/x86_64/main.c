@@ -846,7 +846,9 @@ void kmain(u32 magic, u32 info) {
     u64 prod = a * b + 7;
     kputs(prod == 0x300000007ull && sizeof(void *) == 8 ? "JT64 64-bit math ok " : "JT64 64-bit math FAIL "); khex(prod); kputs("\n");
     volatile u64 *hi = (volatile u64 *)0x80000000ull;   /* 2 GiB: mapped by the third page directory, RAM or not */
-    volatile u64 *lo = (volatile u64 *)0x00400000ull;   /* 4 MiB: RAM under any -m, clear of the image */
+    /* 26.20.1: the first page above the image, where frame 0 will start. It was a fixed 4 MiB, which capped the image
+       there; main ended 1,324 bytes short and a 1 KB change failed to link on CI's clang. */
+    volatile u64 *lo = (volatile u64 *)(((u64)_bss_end + 4095) & ~4095ull);
     *lo = 0x4A5436344A543634ull;
     kputs(*lo == 0x4A5436344A543634ull ? "JT64 paging ok, 4 GiB mapped in " : "JT64 paging FAIL in "); kdec(2048); kputs(" pages of 2 MiB\n");
     (void)hi;
