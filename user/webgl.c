@@ -176,7 +176,7 @@ static void mipmap(struct tex *t) {
 static float half(u16 h) { u32 s = (u32)(h & 0x8000) << 16, e = (h >> 10) & 31, m = h & 1023; union { u32 u; float f; } x; if (e == 31) x.u = s | 0x7F800000u | m << 13; else if (e) x.u = s | (e + 112) << 23 | m << 13; else { x.f = (float)m * 5.9604645e-8f; x.u |= s; } return x.f; }
 /* One picture from a page: w x h (x d) of fmt/type at p, n bytes long, written at x, y of m. Every format becomes RGBA. */
 static int upload(struct img *m, int x, int y, int z, int w, int h, int d, int fmt, int type, const u8 *p, u32 n, int align, int flip, int premul) {
-    if (x < 0 || y < 0 || z < 0 || w < 0 || h < 0 || d < 0 || x + w > m->w || y + h > m->h || z + d > m->d) return 0;
+    if (x < 0 || y < 0 || z < 0 || w < 0 || h < 0 || d < 0 || w > m->w - x || h > m->h - y || d > m->d - z) return 0;   /* not x + w: a page picks both, and the sum wraps */
     int ch = fmt == 0x1906 || fmt == 0x1909 || fmt == 0x1902 || fmt == 0x1903 || fmt == 0x8D94 ? 1 : fmt == 0x190A || fmt == 0x8227 || fmt == 0x84F9 ? 2 : fmt == 0x1907 || fmt == 0x8C40 ? 3 : 4;
     int packed = type == 0x8033 || type == 0x8034 || type == 0x8363 ? 2 : type == 0x84FA ? 4 : 0, sz = type == 0x1406 || type == 0x1405 || type == 0x1404 ? 4 : type == 0x8D61 || type == 0x140B || type == 0x1403 || type == 0x1402 ? 2 : 1;
     size_t px = (size_t)(packed ? packed : ch * sz), row = (px * (size_t)w + (size_t)align - 1) / (size_t)align * (size_t)align;
