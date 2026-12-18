@@ -40,6 +40,8 @@ Joshua Tree includes these open source parts:
 - [minimp3](https://github.com/lieff/minimp3): plays MP3 files (CC0)
 - [Lua](https://www.lua.org) and [QuickJS](https://github.com/bellard/quickjs): the languages the Pi can run (MIT)
 - [musl](https://musl.libc.org): its maths functions, for programs ported to the Pi (MIT)
+- [v86](https://github.com/copy/v86): the PC emulator behind the browser demo (BSD)
+- [three.js](https://threejs.org): 3D on the website (MIT)
 - [Inter](https://rsms.me/inter/), which Tree Sans is built from, and [Noto Sans](https://fonts.google.com/noto) (SIL Open Font License)
 
 ## License
