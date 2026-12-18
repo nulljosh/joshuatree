@@ -64,7 +64,7 @@ def film(name):
             for down in (True, False): cmd("input-send-event", events=[{"type": "btn", "data": {"down": down, "button": "left"}}])
         def keys(*k, wait=0.6): cmd("send-key", keys=[{"type": "qcode", "data": x} for x in k]); time.sleep(wait)
         def type_text(t):
-            for ch in t: keys({" ": "spc"}.get(ch, ch), wait=0.12)
+            for ch in t: keys(*({" ": ("spc",), ",": ("comma",), ":": ("shift", "semicolon")}.get(ch, (ch,))), wait=0.1)
         def open_app(i, needle):
             n = len(uart()); move_to(*slot(i)); time.sleep(0.3); click()
             if not wait_for(needle, 100, n): sys.exit(f"FAIL {name}: no '{needle}'")
@@ -73,8 +73,12 @@ def film(name):
         n = len(uart()); move_to((W - 500) // 2 + 24, 100 + 16); time.sleep(0.2); click()   # the boot Console's red dot
         if not wait_for("console closed", 40, n): sys.exit(f"FAIL {name}: the boot Console did not close")
         move_to(*PARK); time.sleep(0.5)
-        if name in ("spaces", "mission"): open_app(REMIND, "M3c window reminders first frame")   # not Calendar (virt has no clock the Pi reads: 1970), not Terminal (the Console follows every desktop)
-        if name == "mission": open_app(NOTES, "M3c window notes first frame")
+        def remind():   # 26.24.1: something to look at, not an empty list
+            for t in ("water the joshua tree", "flash the sd card", "send mom the new icons"): type_text(t); keys("ret", wait=0.4)
+        def note():
+            keys("n", wait=0.6); type_text("a computer from scratch"); keys("ret", wait=0.2); type_text("kernel, desktop, browser, games"); keys("ret", wait=0.2); type_text("next: sound in web pages"); time.sleep(0.4)
+        if name in ("spaces", "mission"): open_app(REMIND, "M3c window reminders first frame"); remind()   # not Calendar (virt has no clock the Pi reads: 1970), not Terminal (the Console follows every desktop)
+        if name == "mission": open_app(NOTES, "M3c window notes first frame"); note()
 
         # record from here: a thread pulls screendumps and pipes them to ffmpeg on the wall clock
         out = os.path.join(ROOT, "landing", "clips", f"feature-{name}.mp4"); os.makedirs(os.path.dirname(out), exist_ok=True)
@@ -92,7 +96,7 @@ def film(name):
         t = threading.Thread(target=grab); t.start(); time.sleep(1.0)
 
         if name == "spaces":
-            keys("ctrl", "right", wait=1.2); open_app(NOTES, "M3c window notes first frame"); time.sleep(0.6)
+            keys("ctrl", "right", wait=1.2); open_app(NOTES, "M3c window notes first frame"); note(); time.sleep(0.6)
             keys("ctrl", "left", wait=1.4); keys("ctrl", "right", wait=1.4); keys("ctrl", "left", wait=1.2)
         elif name == "mission":
             keys("ctrl", "up", wait=2.0); keys("esc", wait=1.0); keys("ctrl", "up", wait=2.0); keys("esc", wait=0.8)
@@ -129,7 +133,7 @@ if __name__ == "__main__":
     if not all(shutil.which(t) for t in ("clang", "ld.lld", "qemu-system-aarch64", "ffmpeg")): sys.exit("needs clang, ld.lld, qemu-system-aarch64, ffmpeg")
     # 13.22.0: filmed on the Pi's own picture (PARK_WALL), not the flat blue the checks read, so the clips match the hero
     subprocess.run(["make", "-s", "-C", ARCH, "clean"], check=True)
-    subprocess.run(["make", "-s", "-C", ARCH, "kernel8.elf", "KFLAGS=-DPARK_WALL"], check=True)
+    subprocess.run(["make", "-s", "-C", ARCH, "kernel8.elf", "KFLAGS=-DPARK_WALL -DSHOT_UTC=1797612060UL"], check=True)   # 26.24.1: the menu bar has a time on it, 9:41, not --:--
     try:
         for n in sys.argv[1:] or ["spaces", "mission", "spotlight", "launchpad"]: film(n)
     finally:   # the PARK_WALL objects must not outlive the filming: a later plain build would link them and the checks read park

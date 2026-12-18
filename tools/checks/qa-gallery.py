@@ -38,7 +38,7 @@ PARK = (480, 200)
 
 # App names from kernel/kernel.c APPS[].name (indices 0-25)
 APPS = ["Files", "Mail", "Calendar", "Notes", "Reminders", "Terminal", "Samantha", "Weather",
-        "Scrounge", "Keyrate", "Bookrank", "Quotes", "Tonchi", "Toroid", "Hikko",
+        "Scrounger", "Keyrate", "Kernel", "Quotes", "Tonchi", "Toroid", "Hikko",
         "Fieldbook", "Contacts", "Calculator", "Stocks", "Search", "Epiphany",
         "Portfolio", "Activity", "Apps", "Trash"]
 

@@ -21,7 +21,7 @@ Per-app actions:
 - Thinkpond: press u (upvote)
 - Toroid: press space (pause/unpause)
 - Keyrate: type "the"
-- Bookrank, Fieldbook, Scrounge, Portfolio, Activity: press down twice
+- Kernel, Fieldbook, Scrounger, Portfolio, Activity: press down twice
 - Files, Mail, Weather, Trash: open only (already covered by gallery)
 
 Before/after pixel comparison with PIL ImageChops to detect screen changes.
@@ -51,7 +51,7 @@ PARK = (480, 200)
 
 # App names from kernel/kernel.c APPS[].name (indices 0-25)
 APPS = ["Files", "Mail", "Calendar", "Notes", "Reminders", "Terminal", "Samantha", "Weather",
-        "Scrounge", "Keyrate", "Bookrank", "Quotes", "Plan", "Patois", "Toroid", "Thinkpond",
+        "Scrounger", "Keyrate", "Kernel", "Quotes", "Plan", "Patois", "Toroid", "Thinkpond",
         "Fieldbook", "Contacts", "Calculator", "Stocks", "Search", "Epiphany",
         "Portfolio", "Activity", "Apps", "Trash"]
 
@@ -73,9 +73,9 @@ ACTIONS = [
     (14, "Thinkpond", ["u"]),
     (13, "Toroid", ["space"]),
     (9, "Keyrate", [("type", "the")]),
-    (10, "Bookrank", ["down", "down"]),
+    (10, "Kernel", ["down", "down"]),
     (15, "Fieldbook", ["down", "down"]),
-    (8, "Scrounge", ["down", "down"]),
+    (8, "Scrounger", ["down", "down"]),
     (21, "Portfolio", ["down", "down"]),
     (22, "Activity", ["down", "down"]),
     (0, "Files", []),  # open only

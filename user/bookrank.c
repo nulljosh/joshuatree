@@ -10,7 +10,7 @@
  * framebuffer, SYS_WINDOW_POLL for input and the present, SYS_EXIT to
  * leave.
  *
- * Live shelf (2.6.26): the top twelve books come from the real Bookrank
+ * Live shelf (2.6.26): the top twelve books come from the real Kernel
  * API through SYS_HTTP_GET (the way user/curbfind.c gets its deals). The
  * kernel fixes the host; the Worker's /api/books turns the real app's JSON
  * into plain text: one total line, then "rank|rating x100|reviews|badge|

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Bookrank runs as a real ring-3 process, the fifth app out of the kernel
-(roadmap 2.0). Boots headless with `open=bookr`, which launches Bookrank
-from the dock path the moment the desktop is up. Bookrank is
+"""Kernel runs as a real ring-3 process, the fifth app out of the kernel
+(roadmap 2.0). Boots headless with `open=bookr`, which launches Kernel
+from the dock path the moment the desktop is up. Kernel is
 user/bookrank.c, a flat binary loaded off the VFS by exec_user and run at
 CPL 3 through the same table-driven launcher Keyrate, Toroid, Calculator
 and Quotes use (kernel/ring3app.c, RING3_APPS[4]). The ten-book list and
@@ -23,12 +23,12 @@ check then:
      page fault at ring 3. Asserts the kernel reaped the task, released
      the window, the launcher logged the crash by name, and the desktop
      is back: the dock is on screen and Mail opens from a dock click;
-  6. opens Bookrank from the Apps folder grid (row 2, col 0 -- APPS[]
+  6. opens Kernel from the Apps folder grid (row 2, col 0 -- APPS[]
      index 10, 5 columns wide) and closes it with Esc, then again with
      the red close dot; after each it must have exited 0, released its
      window, and Mail must open from the dock;
   7. opens the Apps folder by keyboard (Enter on a bare desktop), launches
-     Bookrank from the grid, confirms it got a real window and no BUG
+     Kernel from the grid, confirms it got a real window and no BUG
      line, backs out with two Esc, and confirms the desktop still takes
      a click.
 
@@ -115,7 +115,7 @@ try:
 
     # 1. the program is up and has its window
     if not wait_serial("ring3app: launching BOOKRANK.BIN at ring 3", 40):
-        fails.append("Bookrank was never launched as a ring-3 program (open=bookr flag or ring3app.c broken)")
+        fails.append("Kernel was never launched as a ring-3 program (open=bookr flag or ring3app.c broken)")
     if not wait_serial("syscall: window opened for ring-3 task", 10):
         fails.append("SYS_WINDOW_OPEN never succeeded from ring 3")
     win_line = None
@@ -205,7 +205,7 @@ try:
     if near(pixel(CLOSE_X, CLOSE_Y), CLOSE_RED):
         fails.append("Mail did not close on Esc after the crash")
 
-    # 6. a normal close, both ways, from the Apps folder grid: Bookrank is
+    # 6. a normal close, both ways, from the Apps folder grid: Kernel is
     #    APPS[] index 10 = row 2, col 0 (5 columns wide), whose viewport is
     #    the folder's 832x450, not the dock's 804x345.
     APPS_CLOSE_X, APPS_CLOSE_Y = FOLDER_CLOSE_X, FOLDER_CLOSE_Y
@@ -230,7 +230,7 @@ try:
             time.sleep(0.1)
             if serial().count("bookrank: ring-3 window") > seen: break
         else:
-            fails.append(f"{tag}: Bookrank did not open a ring-3 window from the Apps folder grid"); return False
+            fails.append(f"{tag}: Kernel did not open a ring-3 window from the Apps folder grid"); return False
         if "bookrank: ring-3 window 804x345" not in serial():
             fails.append(f"{tag}: the folder-launched window is not 804x345")
         if "ring3app: BUG" in serial():
@@ -239,7 +239,7 @@ try:
         return True
     def assert_closed(tag, exits_before):
         if not wait_serial("syscall: window released, task gone", 5) or serial().count("BOOKRANK.BIN exited 0") <= exits_before:
-            fails.append(f"{tag}: Bookrank did not exit 0 and release its window on a normal close")
+            fails.append(f"{tag}: Kernel did not exit 0 and release its window on a normal close")
         keys("esc"); time.sleep(0.8)  # the Apps folder itself
         move(*PARK); time.sleep(0.3)
         if not wait_closed():
@@ -266,15 +266,15 @@ try:
     move(*PARK); time.sleep(0.3)
     keys("ret"); time.sleep(1.0)  # bare desktop -> Apps folder, by keyboard
     for _ in range(2): keys("s"); time.sleep(0.35)
-    keys("ret")  # launch Bookrank from the grid selection
+    keys("ret")  # launch Kernel from the grid selection
     for _ in range(60):
         time.sleep(0.1)
         if serial().count("bookrank: ring-3 window") > seen: break
     else:
-        fails.append("keyboard-open: Bookrank did not open a ring-3 window after Enter opened the Apps folder by keyboard")
+        fails.append("keyboard-open: Kernel did not open a ring-3 window after Enter opened the Apps folder by keyboard")
     if "ring3app: BUG" in serial():
-        fails.append("keyboard-open: ring3app logged a BUG line launching Bookrank from a keyboard-opened Apps folder")
-    keys("esc"); time.sleep(0.5)  # closes Bookrank
+        fails.append("keyboard-open: ring3app logged a BUG line launching Kernel from a keyboard-opened Apps folder")
+    keys("esc"); time.sleep(0.5)  # closes Kernel
     keys("esc"); time.sleep(0.5)  # closes the Apps folder
     move(*PARK); time.sleep(0.3)
     if not wait_closed():
@@ -298,4 +298,4 @@ if fails:
     print("--- serial tail ---")
     print(serial()[-1500:])
     sys.exit(1)
-print("PASS: Bookrank ran at ring 3 with its own window, drew the ranked list with a default selection, moved it by keyboard and mouse through the real logic, crashed on demand, closed normally both ways from the Apps folder, and the desktop stayed alive")
+print("PASS: Kernel ran at ring 3 with its own window, drew the ranked list with a default selection, moved it by keyboard and mouse through the real logic, crashed on demand, closed normally both ways from the Apps folder, and the desktop stayed alive")

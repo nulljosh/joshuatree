@@ -44,7 +44,7 @@ After #1378: #1373 (the person icon, conflicts in `desk.c`) and #1380 (roadmap n
 
 ## Next, in order
 
-0. The mobbin pass on the apps (Joshua, 2026-12-18), as the games had in 26.21.1 to 26.21.8: one app at a time against the best in its class, its landing tile retaken with it. Order: Notes, Files, Calendar, Reminders, Mail, Music, Photos, Stocks, Epiphany, Calculator, Clock, Contacts, Scrounge, Patois, Bookrank, Keyrate, Books, Quotes, Thinkpond, Fieldbook, Portfolio, Search, Activity, Movies, then Weather, Airwell, Samantha, Terminal and jmux, which are further along.
+0. The mobbin pass on the apps (Joshua, 2026-12-18), as the games had in 26.21.1 to 26.21.8: one app at a time against the best in its class, its landing tile retaken with it. Order: Notes, Files, Calendar, Reminders, Mail, Music, Photos, Stocks, Epiphany, Calculator, Clock, Contacts, Scrounger, Patois, Kernel, Keyrate, Books, Quotes, Thinkpond, Fieldbook, Portfolio, Search, Activity, Movies, then Weather, Airwell, Samantha, Terminal and jmux, which are further along.
    Notes and Files are done (26.25.0). When every app has had its pass, refilm every landing clip in one go: the app tiles (`tools/landing-shots.py --clips`) and the desktop ones (`tools/feature-clips.py`), whose menu bar still says "Joshua Tree". After each push that changes the landing page goes live, QA the live page, then open it for Joshua in a new Safari tab (his ask, 2026-12-18).
 1. Blackcomb, what 26.20.0 left out: `display: grid` (Wikipedia from 1120 CSS px), positioned boxes, SVG icons, `::before` and `::after`, dark pages. `tools/web/jtlayout.c` draws a saved page on the Mac in a second; `tools/web/record-refs.py` records what Chrome does with it.
 2. Paddle, our pong: a UI and UX pass.

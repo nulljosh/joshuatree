@@ -698,8 +698,8 @@ static void civil(unsigned days, int *y, int *m, int *d) {
 }
 
 static const char *const APPNAME[] = {
-    "Files", "Mail", "Calendar", "Notes", "Reminders", "Terminal", "Samantha", "Weather", "Scrounge", "Keyrate",
-    "Bookrank", "Quotes", "Patois", "Toroid", "Thinkpond", "Fieldbook", "Contacts", "Calculator",
+    "Files", "Mail", "Calendar", "Notes", "Reminders", "Terminal", "Samantha", "Weather", "Scrounger", "Keyrate",
+    "Kernel", "Quotes", "Patois", "Toroid", "Thinkpond", "Fieldbook", "Contacts", "Calculator",
     "Stocks", "Search", "Epiphany", "Portfolio", "Activity", "Clock", "Music", "Movies", "Hamurapi", "Airwell", "jmux", "Chess",
 };
 #define NAPPS ((int)(sizeof APPNAME / sizeof APPNAME[0]))
