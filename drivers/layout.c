@@ -130,6 +130,29 @@ static int text_run(const struct L *l, int c, int *to) {   /* text nodes from c 
     for (; c >= 0 && l->d->n[c].type == DOM_TEXT; c = l->d->n[c].next) for (unsigned i = 0; i < l->d->n[c].tlen; i++) if (!ws(l->d->n[c].text[i])) any = 1;
     *to = c; return any;
 }
+struct gt { int base, lim, fr, size, at; unsigned char lo, hi; };   /* lo and hi: the content sets the least, and the most */
+#define GTS 2048
+#define GRID_ROWS 1024
+static struct gt gts[GTS]; static unsigned gtop;
+static unsigned long long gocc[GRID_ROWS];   /* a bit a cell, while items are placed (nothing nested runs then) */
+static int grid_tracks(const struct css_grid *g, int w, int gap, int items, struct gt *t, int cap) {   /* the template spelled out: how many tracks */
+    int n = 0; if (!g) return 0;
+    for (unsigned e = 0; e < g->n; e++) {
+        const struct css_track *k = &g->t[e]; int rep = k->rep;
+        int lo = k->lo == CSS_G_PX ? k->min : k->lo == CSS_G_PCT && w >= 0 ? (int)((long)k->min * w / (100 * FX)) : -1;
+        int hi = k->hi == CSS_G_PX ? k->max : k->hi == CSS_G_PCT && w >= 0 ? (int)((long)k->max * w / (100 * FX)) : -1;
+        if (rep == 0 || rep == 255) {
+            int one = lo > 0 ? lo : hi > 0 ? hi : 0; rep = one > 0 && w >= 0 ? (w + gap) / (one + gap > 0 ? one + gap : 1) : 1;
+            if (rep < 1) rep = 1;
+            if (k->rep == 255 && items > 0 && rep > items) rep = items;
+        }
+        for (; rep-- > 0 && n < cap; n++) {
+            struct gt *o = &t[n]; o->fr = k->hi == CSS_G_FR ? k->max : 0; o->lo = lo < 0; o->hi = hi < 0 && k->hi != CSS_G_FR;
+            o->base = lo < 0 ? 0 : lo; o->lim = hi < 0 ? o->base : hi < o->base ? o->base : hi; o->size = o->at = 0;
+        }
+    }
+    return n;
+}
 static void flex_intr(const struct L *l, int k, const struct css_style *s, struct intr *o, int depth) {   /* a row's items add up, a column's do not */
     int n = 0, sum = 0, mins = 0, widest = 0, most = 0;
     for (int c = l->d->n[k].child; c >= 0; ) {
@@ -144,6 +167,12 @@ static void flex_intr(const struct L *l, int k, const struct css_style *s, struc
             intrinsic(l, here, &mn, &mx, depth + 1);
         }
         n++; sum += mx; mins += mn; if (mn > widest) widest = mn; if (mx > most) most = mx;
+    }
+    if (s->flexbox == 2) {   /* 26.27.0: the tracks it is given, each as wide as the widest thing in it */
+        static struct gt t[64]; int nt = grid_tracks(css_grid(s->gcols), -1, s->gap[1], n, t, 64); if (!nt) { nt = 1; t[0].lo = t[0].hi = 1; t[0].base = t[0].lim = t[0].fr = 0; }
+        o->minw = o->maxw = (nt - 1) * s->gap[1];
+        for (int i = 0; i < nt; i++) { o->minw += t[i].lo ? widest : t[i].base; o->maxw += t[i].hi || t[i].fr ? most : t[i].lim; }
+        return;
     }
     int gaps = n > 1 ? (n - 1) * s->gap[1] : 0;
     if (s->fdir >= 2) { o->minw = widest; o->maxw = most; } else { o->minw = s->wrap ? widest : mins + gaps; o->maxw = sum + gaps; }
@@ -544,7 +573,7 @@ static void fill(struct L *l, const struct css_style *s, int slot, int x, int y,
 /* ---- flexbox (26.20.0) ----
    One line, or several with flex-wrap; grow, shrink, basis, order, gap, auto margins, justify-content, align-items and
    align-self. ponytail: a column's items take their own heights (grow only spreads them), and align-content is start. */
-struct fi { int node, to, ml, mr, mt, mb, base, min, max, w, grow, shrink, al, ar, order, h, up, slot; unsigned ia, ib; unsigned char frozen, mark; };   /* widths are border boxes; h is the margin box's */
+struct fi { int node, to, ml, mr, mt, mb, base, min, max, w, grow, shrink, al, ar, order, h, up, slot; unsigned ia, ib; unsigned char frozen, mark; short gc, gr, cs, rs; };   /* widths are border boxes; h is the margin box's */
 #define FLEX_ITEMS 1024
 static struct fi fis[FLEX_ITEMS]; static unsigned ftop;
 static void flex_lay(struct L *l, int k, struct fi *t, int cw, int x, int y, int minh) {   /* item t with its border box at x and its margin box's top at y */
@@ -564,6 +593,31 @@ static void flex_lay(struct L *l, int k, struct fi *t, int cw, int x, int y, int
     nov--; t->ib = l->o->count;
 }
 static void fi_turn(unsigned i, unsigned j) { for (; i + 1 < j; i++) { j--; struct fi t = fis[i]; fis[i] = fis[j]; fis[j] = t; } }
+static int fi_take(struct L *l, int *cp, int w, int col, struct fi *out) {   /* the child at *cp as an item, *cp moved past it; 0: it makes none */
+    int c = *cp; struct fi t = { 0 }; t.node = c; t.to = -2; t.max = 1 << 28; t.shrink = FX;
+    if (l->d->n[c].type == DOM_TEXT) {
+        int to; if (!text_run(l, c, &to)) { *cp = to; return 0; }
+        struct intr r = { 0 }; for (; c != to; c = l->d->n[c].next) intr_text(l, S(l, c), l->d->n[c].text, l->d->n[c].tlen, &r);
+        t.to = to; t.min = r.minw; t.base = r.line > r.maxw ? r.line : r.maxw;
+    } else {
+        c = l->d->n[c].next;
+        *cp = c; if (l->d->n[t.node].type != DOM_ELEM) return 0;
+        const struct css_style *cs = S(l, t.node); if (skipped(cs)) return 0;
+        struct edges e, z; edges_of(cs, w, &e); edges_of(cs, 0, &z);
+        int fr = e.bl + e.br + e.pl + e.pr, add = cs->border_box ? 0 : fr, mn, mx;
+        t.ml = e.ml; t.mr = e.mr; t.mt = e.mt; t.mb = e.mb; t.grow = cs->grow; t.shrink = cs->shrink; t.order = cs->order;
+        t.al = cs->margin[3].unit == CSS_AUTO; t.ar = cs->margin[1].unit == CSS_AUTO;
+        int given = sized(cs->width) ? len(cs->width, w) + add : -1;
+        int pushed = given >= 0 && !replaced(l, t.node) && ov_push(t.node, cs); if (pushed) ov[nov - 1].s.width.unit = CSS_AUTO;
+        intrinsic(l, t.node, &mn, &mx, l->depth); if (pushed) nov--;
+        mn -= z.ml + z.mr; mx -= z.ml + z.mr;
+        t.base = !col && sized(cs->basis) ? len(cs->basis, w) + add : given >= 0 ? given : mx;
+        if (t.base < fr) t.base = fr;
+        if (sized(cs->max_width)) { t.max = len(cs->max_width, w) + add; if (mn > t.max) mn = t.max; }
+        t.min = sized(cs->min_width) ? len(cs->min_width, w) + add : cs->clip ? fr : given >= 0 && given < mn ? given : mn;
+    }
+    *cp = c; *out = t; return 1;
+}
 static __attribute__((noinline)) struct fl flexbox(struct L *l, int k, int x, int y, int w, int hh, int minh) {   /* hh: the content height the style sets, or -1 */
     const struct css_style *s = S(l, k);
     int col = s->fdir >= 2, rev = s->fdir & 1, wrap = s->wrap && !col, just = s->justify, items = s->items, gm = s->gap[col ? 0 : 1], gc = s->gap[0];
@@ -571,28 +625,7 @@ static __attribute__((noinline)) struct fl flexbox(struct L *l, int k, int x, in
     unsigned a0 = ftop;
     for (int c = l->d->n[k].child; c >= 0; ) {
         if (ftop >= FLEX_ITEMS) { ftop = a0; return flow(l, k, x, y, w, 0); }   /* more items than fit: one under another */
-        struct fi t = { 0 }; t.node = c; t.to = -2; t.max = 1 << 28; t.shrink = FX;
-        if (l->d->n[c].type == DOM_TEXT) {
-            int to; if (!text_run(l, c, &to)) { c = to; continue; }
-            struct intr r = { 0 }; for (; c != to; c = l->d->n[c].next) intr_text(l, S(l, c), l->d->n[c].text, l->d->n[c].tlen, &r);
-            t.to = to; t.min = r.minw; t.base = r.line > r.maxw ? r.line : r.maxw;
-        } else {
-            c = l->d->n[c].next;
-            if (l->d->n[t.node].type != DOM_ELEM) continue;
-            const struct css_style *cs = S(l, t.node); if (skipped(cs)) continue;
-            struct edges e, z; edges_of(cs, w, &e); edges_of(cs, 0, &z);
-            int fr = e.bl + e.br + e.pl + e.pr, add = cs->border_box ? 0 : fr, mn, mx;
-            t.ml = e.ml; t.mr = e.mr; t.mt = e.mt; t.mb = e.mb; t.grow = cs->grow; t.shrink = cs->shrink; t.order = cs->order;
-            t.al = cs->margin[3].unit == CSS_AUTO; t.ar = cs->margin[1].unit == CSS_AUTO;
-            int given = sized(cs->width) ? len(cs->width, w) + add : -1;
-            int pushed = given >= 0 && !replaced(l, t.node) && ov_push(t.node, cs); if (pushed) ov[nov - 1].s.width.unit = CSS_AUTO;
-            intrinsic(l, t.node, &mn, &mx, l->depth); if (pushed) nov--;
-            mn -= z.ml + z.mr; mx -= z.ml + z.mr;
-            t.base = !col && sized(cs->basis) ? len(cs->basis, w) + add : given >= 0 ? given : mx;
-            if (t.base < fr) t.base = fr;
-            if (sized(cs->max_width)) { t.max = len(cs->max_width, w) + add; if (mn > t.max) mn = t.max; }
-            t.min = sized(cs->min_width) ? len(cs->min_width, w) + add : cs->clip ? fr : given >= 0 && given < mn ? given : mn;
-        }
+        struct fi t; if (!fi_take(l, &c, w, col, &t)) continue;
         unsigned j = ftop++; while (j > a0 && fis[j - 1].order > t.order) { fis[j] = fis[j - 1]; j--; }
         fis[j] = t;
     }
@@ -683,15 +716,171 @@ static __attribute__((noinline)) struct fl flexbox(struct L *l, int k, int x, in
     }
     ftop = a0; f.end = yy; return f;
 }
+/* ---- grid (26.27.0) ----
+   Columns from grid-template-columns (px, %, fr, auto, minmax(), repeat() with auto-fill and auto-fit), rows as tall as what is
+   in them or as grid-template-rows says, gaps, grid-column and grid-row by line number and span, both automatic flows,
+   justify-items, align-items and their -self. ponytail: named lines and areas place nothing (the item flows), tracks an item
+   pushes past the template's last column are cut to it, and dense packing is not done. */
+static void grid_span(struct gt *t, int a, int n, int gap, int need, int most) {   /* an item over several tracks: what it lacks goes to those its content may widen */
+    int have = (n - 1) * gap, lim = have, can = 0; for (int i = a; i < a + n; i++) { have += t[i].base; lim += t[i].lim; can += t[i].lo; }
+    if (!can) return;
+    int more = need > have ? (need - have) / can : 0, up = most > lim ? (most - lim) / can : 0;
+    for (int i = a; i < a + n; i++) if (t[i].lo) { t[i].base += more; t[i].lim += up; if (t[i].lim < t[i].base) t[i].lim = t[i].base; }
+}
+static void grid_size(struct gt *t, int n, int room, int stretch) {   /* room: what the tracks share, gaps taken out; below 0 nothing to share */
+    long used = 0, frs = 0; int open = 0;
+    for (int i = 0; i < n; i++) { t[i].size = t[i].base; if (t[i].fr) frs += t[i].fr; else { used += t[i].base; open += t[i].lim > t[i].base; } }
+    long rest = room - used; for (int i = 0; i < n; i++) if (t[i].fr) rest -= t[i].base;
+    while (open && rest > 0) {   /* the content-sized ones up to their most, evenly */
+        long each = rest / open; if (!each) break;
+        open = 0;
+        for (int i = 0; i < n; i++) if (!t[i].fr && t[i].size < t[i].lim) { long add = t[i].lim - t[i].size; if (add > each) add = each; t[i].size += (int)add; rest -= add; open += t[i].size < t[i].lim; }
+    }
+    if (frs && room >= 0) {   /* then the fr: one whose least is more than its share keeps its least */
+        long left = room; for (int i = 0; i < n; i++) { if (!t[i].fr) left -= t[i].size; t[i].at = 0; }
+        for (int again = 1; again; ) {
+            again = 0; long per = frs < FX ? FX : frs;
+            for (int i = 0; i < n && frs; i++) if (t[i].fr && !t[i].at && (left > 0 ? left * t[i].fr / per : 0) < t[i].base) { t[i].at = 1; t[i].size = t[i].base; left -= t[i].base; frs -= t[i].fr; again = 1; break; }
+            if (!again) for (int i = 0; i < n; i++) if (t[i].fr && !t[i].at) t[i].size = (int)(left * t[i].fr / per);
+        }
+    } else if (stretch && rest > 0) {
+        int autos = 0; for (int i = 0; i < n; i++) autos += t[i].hi && !t[i].fr;
+        if (autos) for (int i = 0; i < n; i++) if (t[i].hi && !t[i].fr) t[i].size += (int)(rest / autos);
+    }
+}
+static int grid_line(const struct css_place *p, int n, int *span) {   /* its first track, or -1 to flow; n: the template's tracks */
+    int a = p->from, b = p->to, s = p->span < 1 ? 1 : p->span;
+    if (a < 0) { a = n + 2 + a; if (a < 1) a = 1; }
+    if (b < 0) { b = n + 2 + b; if (b < 1) b = 1; }
+    if (a && b) { if (b < a) { int t = a; a = b; b = t; } s = b > a ? b - a : 1; } else if (b) a = b > s ? b - s : 1;
+    *span = s; return a ? a - 1 : -1;
+}
+static int grid_free(int a, int b, unsigned long long bits, int bs) { for (int i = 0; i < bs && b + i < GRID_ROWS; i++) if (gocc[b + i] & bits << a) return 0; return 1; }
+static int grid_place(struct L *l, unsigned a0, unsigned n, int na, int nb, int down) {   /* a: along the flow, na tracks; b: across it, as many as it takes. Returns how many it took */
+    for (int i = 0; i < GRID_ROWS; i++) gocc[i] = 0;
+    int ca = 0, cb = 0, most = nb;
+    for (int pass = 0; pass < 2; pass++) for (unsigned i = a0; i < n; i++) {   /* those with both lines first */
+        struct fi *t = &fis[i]; static const struct css_place none = { 0, 0, 1 };
+        const struct css_style *cs = t->to == -2 ? S(l, t->node) : 0; int as, bs;
+        int a = grid_line(cs ? down ? &cs->grow_ : &cs->gcol : &none, na, &as), b = grid_line(cs ? down ? &cs->gcol : &cs->grow_ : &none, nb, &bs);
+        if ((a >= 0 && b >= 0) != !pass) continue;
+        if (as > na) as = na;
+        if (a + as > na) a = na - as;
+        if (bs > 64) bs = 64;
+        unsigned long long bits = as >= 64 ? ~0ull : (1ull << as) - 1;
+        if (a >= 0 && b < 0) { b = a < ca ? cb + 1 : cb; while (b < GRID_ROWS - bs && !grid_free(a, b, bits, bs)) b++; ca = a; cb = b; }
+        else if (b >= 0 && a < 0) { for (a = 0; a + as < na && !grid_free(a, b, bits, bs); ) a++; }
+        else if (a < 0) {
+            for (a = ca, b = cb; b < GRID_ROWS - bs; a++) { if (a + as > na) { a = -1; b++; continue; } if (grid_free(a, b, bits, bs)) break; }
+            if (a < 0) a = 0;
+            ca = a + as; cb = b;
+        }
+        if (b > GRID_ROWS - bs) b = GRID_ROWS - bs;
+        for (int q = 0; q < bs; q++) gocc[b + q] |= bits << a;
+        if (b + bs > most) most = b + bs;
+        if (down) { t->gc = (short)b; t->gr = (short)a; t->cs = (short)bs; t->rs = (short)as; } else { t->gc = (short)a; t->gr = (short)b; t->cs = (short)as; t->rs = (short)bs; }
+    }
+    return most;
+}
+static __attribute__((noinline)) struct fl grid(struct L *l, int k, int x, int y, int w, int hh, int minh) {
+    const struct css_style *s = S(l, k); struct fl f = { y, 0, y, 1, 0, 0 };
+    unsigned a0 = ftop, g0 = gtop; int gx = s->gap[1], gy = s->gap[0], down = s->gflow;
+    for (int c = l->d->n[k].child; c >= 0; ) {
+        if (ftop >= FLEX_ITEMS) { ftop = a0; return flow(l, k, x, y, w, 0); }
+        struct fi t; if (!fi_take(l, &c, w, 0, &t)) continue;
+        unsigned j = ftop++; while (j > a0 && fis[j - 1].order > t.order) { fis[j] = fis[j - 1]; j--; }
+        fis[j] = t;
+    }
+    unsigned n = ftop; if (n == a0) return f;
+    int room = (int)(GTS - gtop); if (room < 64 + 8) { ftop = a0; return flow(l, k, x, y, w, 0); }
+    struct gt *ct = &gts[gtop]; int tc = grid_tracks(css_grid(s->gcols), w, gx, (int)(n - a0), ct, 64), nc = tc ? tc : 1;
+    static struct gt spell[64]; int tr = grid_tracks(css_grid(s->grows), hh, gy, (int)(n - a0), spell, 64), nr;
+    struct gt each = { 0, 0, 0, 0, 0, 1, 1 }, one; if (grid_tracks(css_grid(s->gauto), w, 0, 0, &one, 1)) each = one;
+    if (down) { nr = tr ? tr : 1; nc = grid_place(l, a0, n, nr, nc, 1); } else nr = grid_place(l, a0, n, nc, tr, 0);
+    if (nc + nr > room) { ftop = a0; return flow(l, k, x, y, w, 0); }
+    static const struct gt byrow = { 0, 0, 0, 0, 0, 1, 1 };
+    for (int i = tc; i < nc; i++) ct[i] = down ? each : byrow;
+    struct gt *rt = ct + nc; for (int i = 0; i < nr; i++) rt[i] = i < tr ? spell[i] : down ? byrow : each;
+    gtop += (unsigned)(nc + nr);
+    /* the columns */
+    for (int pass = 0; pass < 2; pass++) for (unsigned i = a0; i < n; i++) {
+        struct fi *t = &fis[i]; int out = t->ml + t->mr, mn = t->min + out, mx = (t->base > t->max ? t->max : t->base > t->min ? t->base : t->min) + out;
+        if (!pass && t->cs == 1) { struct gt *q = &ct[t->gc]; if (q->lo && mn > q->base) q->base = mn; if (q->hi && mx > q->lim) q->lim = mx; if (q->lim < q->base) q->lim = q->base; }
+        if (pass && t->cs > 1) grid_span(&ct[t->gc], 0, t->cs, gx, mn, mx);
+    }
+    grid_size(ct, nc, w - (nc - 1) * gx, s->justify == CSS_F_START);
+    long used = (long)(nc - 1) * gx; for (int i = 0; i < nc; i++) used += ct[i].size;
+    int rest = w > used ? (int)(w - used) : 0, just = s->justify;
+    int at = just == CSS_F_CENTER ? rest / 2 : just == CSS_F_END ? rest : just == CSS_F_AROUND ? rest / nc / 2 : just == CSS_F_EVENLY ? rest / (nc + 1) : 0;
+    int step = just == CSS_F_BETWEEN && nc > 1 ? rest / (nc - 1) : just == CSS_F_AROUND ? rest / nc : just == CSS_F_EVENLY ? rest / (nc + 1) : 0;
+    for (int i = 0; i < nc; i++) { ct[i].at = at; at += ct[i].size + gx + step; }
+    /* the items, each in its columns; then the rows, as tall as they need; a stretched box that lays out its own line or grid once more at its full height */
+    unsigned mark = l->o->count;
+    for (int pass = 0; pass < 2; pass++) {
+        for (unsigned i = a0; i < n; i++) {
+            struct fi *t = &fis[i]; const struct css_style *cs = t->to == -2 ? S(l, t->node) : 0; int last = t->gc + t->cs - 1, area = ct[last].at + ct[last].size - ct[t->gc].at;
+            int ji = cs && cs->gself != CSS_F_AUTO ? cs->gself : s->gitems, al = cs && cs->self != CSS_F_AUTO ? cs->self : s->items, mn = t->min, mx = t->max;
+            if (cs) { struct edges e; edges_of(cs, area, &e); t->ml = e.ml; t->mr = e.mr; t->mt = e.mt; t->mb = e.mb;
+                int add = cs->border_box ? 0 : e.bl + e.br + e.pl + e.pr;
+                if (sized(cs->width)) t->base = len(cs->width, area) + add;
+                if (sized(cs->max_width)) mx = len(cs->max_width, area) + add;
+                if (sized(cs->min_width)) mn = len(cs->min_width, area) + add; else if (mn > mx) mn = mx; }
+            int av = area - t->ml - t->mr, own = cs && (sized(cs->width) || replaced(l, t->node));
+            t->w = own ? t->base : ji == CSS_F_STRETCH && !t->al && !t->ar ? av : t->base < av ? t->base : av;
+            if (t->w > mx) t->w = mx;
+            if (t->w < mn && (own || sized(cs ? cs->min_width : (struct css_len){ 0, CSS_AUTO, 0 }))) t->w = mn;
+            if (t->w < 0) t->w = 0;
+            int over = av - t->w, dx = t->al || t->ar ? over > 0 ? t->al ? t->ar ? over / 2 : over : 0 : 0 : ji == CSS_F_CENTER ? over / 2 : ji == CSS_F_END ? over : 0;
+            int tall = 0; if (pass) { int q = t->gr + t->rs - 1; tall = rt[q].at + rt[q].size - rt[t->gr].at - t->mt - t->mb; }
+            t->frozen = cs && al == CSS_F_STRETCH && cs->flexbox && cs->height.unit == CSS_AUTO;
+            flex_lay(l, k, t, area, x + ct[t->gc].at + t->ml + dx, y, pass && t->frozen ? tall : -1);
+        }
+        for (int i = 0; i < nr; i++) { rt[i].base = i < tr && !rt[i].lo ? rt[i].base : 0; }
+        for (int q = 0; q < 2; q++) for (unsigned i = a0; i < n; i++) {
+            struct fi *t = &fis[i]; struct gt *r = &rt[t->gr];
+            if (!q && t->rs == 1) { if (r->lo && t->h > r->base) r->base = t->h; if ((r->hi || r->lo) && r->base > r->lim) r->lim = r->base; }
+            if (q && t->rs > 1) grid_span(r, 0, t->rs, gy, t->h, t->h);
+        }
+        int all = hh >= 0 ? hh : minh > 0 ? minh : -1; long need = (long)(nr - 1) * gy;
+        if (hh < 0) { long per = 0; for (int i = 0; i < nr; i++) if (rt[i].fr) { long p = (long)rt[i].base * FX / rt[i].fr; if (p > per) per = p; } for (int i = 0; i < nr; i++) if (rt[i].fr) rt[i].base = (int)(per * rt[i].fr / FX); }   /* with no height to share, the fr rows keep their proportions */
+        for (int i = 0; i < nr; i++) { if (rt[i].lim < rt[i].base || rt[i].lo) rt[i].lim = rt[i].base; need += rt[i].lim; }
+        grid_size(rt, nr, all > need ? all - (nr - 1) * gy : (int)(need - (long)(nr - 1) * gy), 1);
+        int ry = 0, again = 0; for (int i = 0; i < nr; i++) { rt[i].at = ry; ry += rt[i].size + gy; }
+        f.end = y + ry - gy;
+        for (unsigned i = a0; i < n; i++) { int q = fis[i].gr + fis[i].rs - 1; again |= fis[i].frozen && fis[i].h < rt[q].at + rt[q].size - rt[fis[i].gr].at; }
+        if (!pass && again && l->flexd < 2) { l->flexd++; l->o->count = mark; continue; }
+        if (pass) l->flexd--;
+        break;
+    }
+    for (unsigned i = a0; i < n; i++) {
+        struct fi *t = &fis[i]; const struct css_style *cs = t->to == -2 ? S(l, t->node) : 0; int q = t->gr + t->rs - 1, area = rt[q].at + rt[q].size - rt[t->gr].at, over = area - t->h;
+        int al = cs && cs->self != CSS_F_AUTO ? cs->self : s->items, mt = cs && cs->margin[0].unit == CSS_AUTO, mb = cs && cs->margin[2].unit == CSS_AUTO;
+        int dy = rt[t->gr].at + (mt || mb ? over > 0 ? mt ? mb ? over / 2 : over : 0 : 0 : al == CSS_F_CENTER ? over / 2 : al == CSS_F_END ? over : 0);
+        shift(l, t->ia, t->ib, 0, dy); t->up += dy;
+        if (al == CSS_F_STRETCH && cs && over > 0 && !mt && !mb && cs->height.unit == CSS_AUTO && !cs->aspect && !replaced(l, t->node)) {
+            int b = box_at(l, t->ia, t->ib, t->node);
+            if (b >= 0) { struct lay_item *it = &l->o->it[b]; it->h = area - t->mt - t->mb; fill(l, cs, t->slot, it->x, it->y, it->w, it->h); }
+        }
+    }
+    f.base = y + fis[a0].up - 0; f.base_set = 1; if (f.base < y) f.base = y;
+    ftop = a0; gtop = g0; return f;
+}
 static struct res table(struct L *l, int k, int x, int y, int cw, int pend);
 static void hold(const struct L *l, const struct css_style *s, struct fl *f, int top) {   /* 26.20.0: an ::after that clears: the box ends below its floats */
     if (!s->clearfix) return;
     int low = f->end; for (int i = l->fb; i < l->nf; i++) if (flts[i].bot > low) low = flts[i].bot;
     if (low > f->end) { f->end = low; f->pend = 0; if (!f->first_set) { f->first = top; f->first_set = 1; } }
 }
+static int rounded(const struct css_style *s) {   /* 26.27.0: 1: round corners; 2: and one even border round them */
+    if (!(s->round[0] | s->round[1] | s->round[2] | s->round[3])) return 0;
+    int w = s->border_w[0], even = w > 0 && s->border_style[0] < 7; for (int j = 1; j < 4; j++) even &= s->border_w[j] == w && s->border_c[j] == s->border_c[0] && s->border_style[j] == s->border_style[0];
+    return 1 + even;
+}
 static int reserve(struct L *l, const struct css_style *s, int k, int *n) {   /* background and four borders, filled in later */
     int first = -1; *n = 0;
-    if (s->background) { first = emit(l, LAY_RECT, 0, 0, 0, 0, s->background, k, s); if (first >= 0) (*n)++; }
+    int rd = rounded(s);
+    if (s->background) { first = emit(l, LAY_RECT, 0, 0, 0, 0, s->background, k, s); if (first >= 0) { (*n)++; l->o->it[first].trail = rd > 0; } }
+    if (rd == 2) { int i = emit(l, LAY_RECT, 0, 0, 0, 0, s->border_c[0], k, s); if (i >= 0) { if (first < 0) first = i; (*n)++; l->o->it[i].trail = 1; l->o->it[i].lead = s->border_w[0]; } return first; }   /* one ring, not four lines */
     for (int j = 0; j < 4; j++) if (s->border_w[j]) { int i = emit(l, LAY_RECT, 0, 0, 0, 0, s->border_c[j], k, s); if (i >= 0) { if (first < 0) first = i; (*n)++; } }
     return first;
 }
@@ -699,6 +888,7 @@ static void fill(struct L *l, const struct css_style *s, int slot, int x, int y,
     if (slot < 0) return;
     unsigned i = (unsigned)slot;
     if (s->background) { struct lay_item *it = &l->o->it[i++]; it->x = x; it->y = y; it->w = w; it->h = h; }
+    if (rounded(s) == 2) { if (i < l->o->count) { struct lay_item *it = &l->o->it[i]; it->x = x; it->y = y; it->w = w; it->h = h; } return; }
     int bt = s->border_w[0], br = s->border_w[1], bb = s->border_w[2], bl = s->border_w[3];
     if (s->border_style[0] >= 7) bt = bt > FX ? FX : bt;   /* inset and outset: the theme's 1 px frame, as Chrome draws a button */
     if (s->border_style[1] >= 7) br = br > FX ? FX : br;
@@ -734,12 +924,13 @@ static struct res block(struct L *l, int k, int x, int y, int cw, int pend) {
     int p2 = coll(pend, e.mt), top, cy;
     struct fl f;
     int fixed_h = s->height.unit == CSS_PX, min_h = s->min_height.unit == CSS_PX ? s->min_height.v : 0;
+    if (s->aspect && s->height.unit == CSS_AUTO) { long h = (long)(w + (s->border_box ? frame : 0)) * 4096 / s->aspect; if (h > min_h && h < 1 << 28) min_h = (int)h; }   /* 26.27.0: aspect-ratio, from its width; taller when what is in it is */
     /* a new formatting context keeps its children's margins in: the root, floats, inline-blocks, cells, flex containers */
     int bfc = l->d->n[k].parent == 0 || s->floated || s->display == CSS_D_INLINE_BLOCK || s->display == CSS_D_TABLE_CELL || s->flexbox || s->clip || (nov && ov[nov - 1].k == k);
     int vf = e.bt + e.bb + e.pt + e.pb, was = l->fb; if (bfc) l->fb = l->nf;
     if (e.bt || e.pt || bfc) { top = y + p2; cy = top + e.bt + e.pt; 
         int hh = fixed_h ? s->height.v - (s->border_box ? vf : 0) : -1, mh = min_h - (s->border_box ? vf : 0); if (fixed_h && hh < 0) hh = 0;
-        f = s->flexbox ? flexbox(l, k, cx, cy, w, hh, mh > 0 ? mh : 0) : flow(l, k, cx, cy, w, 0);
+        f = s->flexbox == 2 ? grid(l, k, cx, cy, w, hh, mh > 0 ? mh : 0) : s->flexbox ? flexbox(l, k, cx, cy, w, hh, mh > 0 ? mh : 0) : flow(l, k, cx, cy, w, 0);
         hold(l, s, &f, cy);
         if (bfc) {   /* it holds its floats */
             int low = f.end + f.pend; for (int i = l->fb; i < l->nf; i++) if (flts[i].bot > low) low = flts[i].bot;
@@ -932,7 +1123,7 @@ static __attribute__((noinline)) struct res table(struct L *l, int k, int x, int
 
 int layout(const struct dom *d, const struct css_style *st, int width_px, const struct lay_font *f, struct lay *out) {
     if (!d->count || d->n[0].style < 0) return 0;
-    static struct L L; L.d = d; L.st = st; L.f = f; L.o = out; L.depth = 0; L.flexd = L.nf = L.fb = L.open = 0; nov = 0; ftop = 0;
+    static struct L L; L.d = d; L.st = st; L.f = f; L.o = out; L.depth = 0; L.flexd = L.nf = L.fb = L.open = 0; nov = 0; ftop = gtop = 0;
     out->count = 0; out->dropped = 0; atop = 0;
     unsigned canvas = 0; int cv = emit(&L, LAY_RECT, 0, 0, width_px * FX, 0, 0xFFFFFFFFu, 0, &st[d->n[0].style]);
     struct fl fl = flow(&L, 0, 0, 0, width_px * FX, 0);

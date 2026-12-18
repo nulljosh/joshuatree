@@ -36,6 +36,53 @@ static void disc(const struct paint_target *t, int cx2, int cy2, int r2, int rin
             if (in && !inner) t->px[(long)j * t->pitch + i] = c & 0xFFFFFF;
         }
 }
+/* 26.27.0: border-radius. The corners' radii in buffer pixels, made to fit the box as CSS does. */
+static int radii(const struct css_style *s, int w, int h, int r[4]) {
+    int any = 0; if (!s) return 0;
+    for (int i = 0; i < 4; i++) { r[i] = s->round_pct >> i & 1 ? (int)((long)(w < h ? w : h) * s->round[i] / (100 * FX)) : px(s->round[i]); any |= r[i]; }
+    for (int i = 0; i < 4; i++) { int j = (i + 1) & 3, side = i & 1 ? h : w, sum = r[i] + r[j]; if (sum > side && sum > 0) for (int q = 0; q < 4; q++) r[q] = (int)((long)r[q] * side / sum); }
+    return any;
+}
+static int cover(int i, int j, int w, int h, const int r[4]) {   /* how much of pixel i, j of a w by h box is inside its round corners: 0 to 256 */
+    int top = 2 * j < h, left = 2 * i < w, q = r[top ? left ? 0 : 1 : left ? 3 : 2], a = left ? i : w - 1 - i, b = top ? j : h - 1 - j;
+    if (a < 0 || b < 0) return 0;
+    if (a >= q || b >= q) return 256;
+    long dx = 2 * (q - a) - 1, dy = 2 * (q - b) - 1, v = 128 + (4L * q * q - dx * dx - dy * dy) * 32 / q;
+    return v < 0 ? 0 : v > 256 ? 256 : (int)v;
+}
+static unsigned mix(unsigned d, unsigned c, unsigned a) {   /* c over d, a of 255 */
+    return (((c >> 16 & 255) * a + (d >> 16 & 255) * (255 - a)) / 255) << 16 | (((c >> 8 & 255) * a + (d >> 8 & 255) * (255 - a)) / 255) << 8 | ((c & 255) * a + (d & 255) * (255 - a)) / 255;
+}
+static void round_rect(const struct paint_target *t, int x, int y, int w, int h, const int r[4], int ring, unsigned c) {   /* filled, or a border ring pixels wide */
+    int R = 0, in[4]; for (int i = 0; i < 4; i++) { if (r[i] > R) R = r[i]; in[i] = r[i] > ring ? r[i] - ring : 0; }
+    if (ring > R) R = ring;
+    if (2 * R > h) R = (h + 1) / 2;
+    if (2 * R > w) R = (w + 1) / 2;
+    if (ring) {
+        paint_rect(t, x + R, y, w - 2 * R, ring, c); paint_rect(t, x + R, y + h - ring, w - 2 * R, ring, c);
+        paint_rect(t, x, y + R, ring, h - 2 * R, c); paint_rect(t, x + w - ring, y + R, ring, h - 2 * R, c);
+    } else { paint_rect(t, x + R, y, w - 2 * R, R, c); paint_rect(t, x, y + R, w, h - 2 * R, c); paint_rect(t, x + R, y + h - R, w - 2 * R, R, c); }
+    for (int j = 0; j < h; j++) {
+        if (j == R && h - R > j) j = h - R;
+        if (y + j < 0 || y + j >= t->h) continue;
+        unsigned *row = t->px + (long)(y + j) * t->pitch;
+        for (int i = 0; i < w; i++) {
+            if (i == R && w - R > i) i = w - R;
+            if (i >= w || x + i < 0 || x + i >= t->w) continue;
+            int v = cover(i, j, w, h, r); if (ring) v -= cover(i - ring, j - ring, w - 2 * ring, h - 2 * ring, in);
+            if (v > 0) row[x + i] = mix(row[x + i], c, (c >> 24) * (unsigned)v / 256);
+        }
+    }
+}
+#define CORNER 64   /* the most of a picture's corner that is rounded, in buffer pixels */
+static unsigned kept[4][CORNER * CORNER];
+static void corners(const struct paint_target *t, int x, int y, int w, int h, const int r[4], int back) {   /* a picture's corners: what is under them is kept, and put back round them */
+    for (int q = 0; q < 4; q++) { int n = r[q] < CORNER ? r[q] : CORNER;
+        for (int j = 0; j < n; j++) for (int i = 0; i < n; i++) {
+            int a = q == 1 || q == 2 ? w - 1 - i : i, b = q >= 2 ? h - 1 - j : j, X = x + a, Y = y + b; if (X < 0 || Y < 0 || X >= t->w || Y >= t->h) continue;
+            unsigned *p = &t->px[(long)Y * t->pitch + X], *was = &kept[q][j * CORNER + i];
+            if (!back) *was = *p; else *p = mix(*was, *p, (unsigned)cover(a, b, w, h, r) * 255 / 256); } }
+}
 static void field(const struct paint_target *t, const struct lay_item *it, const struct paint_cb *cb) {
     int x, y, w, h; box(t, it, &x, &y, &w, &h);
     const struct css_style *s = it->st;
@@ -53,8 +100,15 @@ static void field(const struct paint_target *t, const struct lay_item *it, const
         }
         return;
     }
+    int r[4] = { 0 }, own = s->border_style[0] < 7;   /* 26.27.0: the page gave it a border, or none: drawn as any box is */
+    if (own) {
+        int bw = s->border_w[0] ? px(s->border_w[0]) : 0; if (s->border_w[0] && !bw) bw = 1;
+        radii(s, w, h, r); if (it->color >> 24) round_rect(t, x, y, w, h, r, 0, it->color);
+        if (bw && s->border_c[0] >> 24) round_rect(t, x, y, w, h, r, bw, s->border_c[0]);
+    } else {
     paint_rect(t, x, y, w, h, 0xFF767676u);   /* the theme's 1 px frame (Z at a zoom), whatever width the border has */
     paint_rect(t, x + U(1), y + U(1), w - U(2), h - U(2), it->color ? it->color : 0xFFFFFFFFu);
+    }
     if (it->trail) for (int i = 0; i < 4; i++) {   /* a select's chevron */
         int ay = y + h / 2 + U(i - 2);
         paint_rect(t, x + w + U(i - 12), ay, U(1), U(2), 0xFF000000u); paint_rect(t, x + w - U(5 + i), ay, U(1), U(2), 0xFF000000u);
@@ -75,7 +129,11 @@ void paint(const struct lay *o, const struct paint_target *t, const struct paint
         if (pass < 3 && pass != (it->lift ? 1 : it->kind == LAY_RECT ? 0 : 2)) continue;
         int x, y, w, h;
         switch (it->kind) {
-        case LAY_RECT: box(t, it, &x, &y, &w, &h); paint_rect(t, x, y, w, h, it->color); break;
+        case LAY_RECT: {
+            box(t, it, &x, &y, &w, &h); int r[4], ring = it->lead ? px(it->lead) : 0; if (it->lead && !ring) ring = 1;
+            if (it->trail && it->color >> 24 && w > 0 && h > 0 && radii(it->st, w, h, r)) round_rect(t, x, y, w, h, r, ring, it->color); else paint_rect(t, x, y, w, h, it->color);
+            break;
+        }
         case LAY_TEXT: {
             if (!it->st || !it->st->visible) break;
             int bx = px(it->x) - t->sx, base = px(it->base) - t->sy, fs = it->st->font_size;
@@ -86,7 +144,13 @@ void paint(const struct lay *o, const struct paint_target *t, const struct paint
             if (it->st->strike) paint_rect(t, bx, base - px(fs * 5 / 16), ww, thick, it->color);
             break;
         }
-        case LAY_IMAGE: box(t, it, &x, &y, &w, &h); if (cb->image) cb->image(cb->u, it->node, x, y, w, h, t); break;
+        case LAY_IMAGE: {
+            box(t, it, &x, &y, &w, &h); int r[4], rd = cb->image && w > 0 && h > 0 && radii(it->st, w, h, r);
+            if (rd) corners(t, x, y, w, h, r, 0);
+            if (cb->image) cb->image(cb->u, it->node, x, y, w, h, t);
+            if (rd) corners(t, x, y, w, h, r, 1);
+            break;
+        }
         case LAY_DISC: case LAY_CIRCLE: {
             box(t, it, &x, &y, &w, &h);
             int d2 = (it->w * Z + FX / 2) / FX;   /* the diameter in half pixels */

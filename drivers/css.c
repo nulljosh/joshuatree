@@ -74,6 +74,11 @@ static int math_one(const struct ctx *c, const char *s, unsigned n, unsigned *i,
     if (b < n && s[b] == '(') {
         const char *w = s + a; unsigned wn = b - a;
         kind = !wn || same(w, wn, "calc") || same(w, wn, "-webkit-calc") ? 0 : same(w, wn, "min") ? 1 : same(w, wn, "max") ? 2 : same(w, wn, "clamp") ? 3 : -1;
+        if (same(w, wn, "env")) {   /* 26.27.0: a phone's notch: none here */
+            int in = 0; for (; b < n; b++) if (s[b] == '(') in++; else if (s[b] == ')' && !--in) break;
+            if (b >= n) return 0;
+            *i = b + 1; o->px = o->pct = o->num = 0; o->isnum = 0; return 1;
+        }
         if (kind < 0 || depth > 12) return 0;
         struct mval x[3]; int k = 0; *i = b + 1;
         for (;;) {
@@ -367,6 +372,118 @@ static int flex_word(const char *v, unsigned n) {
          : same(v, n, "space-around") ? CSS_F_AROUND : same(v, n, "space-evenly") ? CSS_F_EVENLY : same(v, n, "stretch") || same(v, n, "normal") ? CSS_F_STRETCH
          : begins(v, n, "baseline") || begins(v, n, "first") ? CSS_F_BASELINE : same(v, n, "auto") ? CSS_F_AUTO : CSS_F_START;
 }
+/* 26.27.0: grid templates, kept once each in a table the styles point into by number. */
+#define GRIDS 64
+static struct css_grid grids[GRIDS]; static unsigned ngrid;
+const struct css_grid *css_grid(unsigned n) { return n && n <= ngrid ? &grids[n - 1] : 0; }
+static int track_side(const struct ctx *c, const char *t, unsigned n, int fs, unsigned char *u, int *v) {
+    unsigned i = 0; int x; struct css_len l; trim(&t, &n);
+    *v = 0;
+    if (n > 2 && (t[n - 2] | 32) == 'f' && (t[n - 1] | 32) == 'r' && number(t, n - 2, &i, &x) && i == n - 2 && x >= 0) { *u = CSS_G_FR; *v = x; return 1; }
+    if (same(t, n, "auto") || same(t, n, "min-content") || same(t, n, "max-content") || begins(t, n, "fit-content")) { *u = CSS_G_AUTO; return 1; }
+    if (!length(c, t, n, fs, &l) || (l.unit != CSS_PX && l.unit != CSS_PCT) || l.v < 0) return 0;
+    *u = l.unit == CSS_PX ? CSS_G_PX : CSS_G_PCT; *v = l.v; return 1;
+}
+static int track(const struct ctx *c, const char *t, unsigned n, int fs, struct css_track *o) {
+    o->rep = 1;
+    if (begins(t, n, "minmax(") && t[n - 1] == ')') {
+        unsigned a = 7, m = 7; int depth = 0; for (; m < n - 1 && (depth || t[m] != ','); m++) depth += t[m] == '(' ? 1 : t[m] == ')' ? -1 : 0;
+        return m < n - 1 && track_side(c, t + a, m - a, fs, &o->lo, &o->min) && o->lo != CSS_G_FR && track_side(c, t + m + 1, n - 2 - m, fs, &o->hi, &o->max);
+    }
+    if (!track_side(c, t, n, fs, &o->hi, &o->max)) return 0;
+    o->lo = o->hi == CSS_G_FR ? CSS_G_AUTO : o->hi; o->min = o->hi == CSS_G_FR ? 0 : o->max; return 1;
+}
+static int tracks(const struct ctx *c, const char *v, unsigned n, int fs, struct css_grid *g, int in) {   /* a list into g; 0 when it is not one */
+    unsigned i = 0; const char *t; unsigned tn;
+    for (;;) {
+        while (i < n && is_ws(v[i])) i++;
+        if (i < n && v[i] == '[') { while (i < n && v[i] != ']') i++; i++; continue; }   /* a line's name */
+        if (!token(v, n, &i, &t, &tn)) return g->n > 0;
+        if (!in && begins(t, tn, "repeat(") && t[tn - 1] == ')') {
+            unsigned m = 7; while (m < tn && t[m] != ',') m++;
+            const char *k = t + 7; unsigned kn = m - 7, q = 0, from = g->n; int x = 0; trim(&k, &kn);
+            int fill = same(k, kn, "auto-fill") ? 1 : same(k, kn, "auto-fit") ? 2 : 0;
+            if (m >= tn || (!fill && (!number(k, kn, &q, &x) || q != kn || x < FX)) || !tracks(c, t + m + 1, tn - 2 - m, fs, g, 1)) return 0;
+            unsigned one = g->n - from, times = (unsigned)x / FX; if (times > 200) times = 200;
+            if (fill) { g->n = from + 1; g->t[from].rep = fill == 1 ? 0 : 255; }
+            else if (one == 1) g->t[from].rep = (unsigned char)times;
+            else for (unsigned a = 1; a < times; a++) for (unsigned b = 0; b < one; b++) if (g->n < CSS_TRACKS) { g->t[g->n] = g->t[from + b]; g->n++; }
+            continue;
+        }
+        if (g->n >= CSS_TRACKS) return 1;
+        if (!track(c, t, tn, fs, &g->t[g->n])) return 0;
+        g->n++;
+    }
+}
+static int grid_of(const struct ctx *c, const char *v, unsigned n, int fs, unsigned char *o) {
+    static struct css_grid g; for (unsigned i = 0; i < sizeof g; i++) ((char *)&g)[i] = 0;
+    if (same(v, n, "none") || same(v, n, "auto") || same(v, n, "initial")) { *o = 0; return 1; }
+    if (!tracks(c, v, n, fs, &g, 0)) return 0;
+    for (unsigned k = 0; k <= ngrid && k < GRIDS; k++) {
+        unsigned i = 0; if (k < ngrid) while (i < sizeof g && ((char *)&g)[i] == ((char *)&grids[k])[i]) i++;
+        if (k == ngrid) { grids[ngrid++] = g; i = sizeof g; }
+        if (i == sizeof g) { *o = (unsigned char)(k + 1); return 1; }
+    }
+    return 0;
+}
+static void place_one(const char *t, unsigned n, signed char *line, signed char *span) {
+    unsigned i = 0; int x; trim(&t, &n);
+    int sp = begins(t, n, "span") && n > 4 && is_ws(t[4]); if (sp) { t += 5; n -= 5; trim(&t, &n); }
+    if (!number(t, n, &i, &x) || i != n) return;
+    x /= FX; if (x > 100) x = 100; if (x < -100) x = -100;
+    if (sp) { if (x > 0) *span = (signed char)x; } else *line = (signed char)x;
+}
+static void place(const char *v, unsigned n, struct css_place *p) {   /* a / b */
+    unsigned m = 0; while (m < n && v[m] != '/') m++;
+    p->from = p->to = 0; p->span = 1; place_one(v, m, &p->from, &p->span); if (m < n) place_one(v + m + 1, n - m - 1, &p->to, &p->span);
+}
+static int grid_apply(const struct ctx *c, struct css_style *st, const char *prop, unsigned pn, const char *v, unsigned n, int fs) {   /* 1: it was one of these */
+    unsigned m = 0;
+    if (same(prop, pn, "grid-template-columns")) grid_of(c, v, n, fs, &st->gcols);
+    else if (same(prop, pn, "grid-template-rows")) grid_of(c, v, n, fs, &st->grows);
+    else if (same(prop, pn, "grid-template")) { while (m < n && v[m] != '/') m++; if (m < n && v[0] != '"' && v[0] != '\'') { const char *a = v; unsigned an = m; trim(&a, &an); const char *b = v + m + 1; unsigned bn = n - m - 1; trim(&b, &bn); grid_of(c, a, an, fs, &st->grows); grid_of(c, b, bn, fs, &st->gcols); } }
+    else if (same(prop, pn, "grid-auto-columns") || same(prop, pn, "grid-auto-rows")) grid_of(c, v, n, fs, &st->gauto);
+    else if (same(prop, pn, "grid-auto-flow")) st->gflow = begins(v, n, "column");
+    else if (same(prop, pn, "grid-column")) place(v, n, &st->gcol);
+    else if (same(prop, pn, "grid-row")) place(v, n, &st->grow_);
+    else if (same(prop, pn, "grid-column-start")) { st->gcol.from = 0; place_one(v, n, &st->gcol.from, &st->gcol.span); }
+    else if (same(prop, pn, "grid-column-end")) { st->gcol.to = 0; place_one(v, n, &st->gcol.to, &st->gcol.span); }
+    else if (same(prop, pn, "grid-row-start")) { st->grow_.from = 0; place_one(v, n, &st->grow_.from, &st->grow_.span); }
+    else if (same(prop, pn, "grid-row-end")) { st->grow_.to = 0; place_one(v, n, &st->grow_.to, &st->grow_.span); }
+    else if (same(prop, pn, "justify-items")) st->gitems = (unsigned char)flex_word(v, n);
+    else if (same(prop, pn, "justify-self")) st->gself = (unsigned char)flex_word(v, n);
+    else if (same(prop, pn, "place-items") || same(prop, pn, "place-self") || same(prop, pn, "place-content")) {
+        unsigned i = 0; const char *a, *b; unsigned an, bn; if (!token(v, n, &i, &a, &an)) return 1;
+        if (!token(v, n, &i, &b, &bn)) { b = a; bn = an; }
+        unsigned char x = (unsigned char)flex_word(a, an), y = (unsigned char)flex_word(b, bn);
+        if (same(prop, pn, "place-items")) { st->items = x; st->gitems = y; } else if (same(prop, pn, "place-self")) { st->self = x; st->gself = y; } else st->justify = y > CSS_F_EVENLY ? CSS_F_START : y;
+    }
+    else if (same(prop, pn, "aspect-ratio")) {
+        unsigned i = 0; int a = 0, b = FX; if (begins(v, n, "auto")) { v += 4; n -= 4; trim(&v, &n); } st->aspect = 0;
+        if (!number(v, n, &i, &a)) return 1;
+        while (i < n && (is_ws(v[i]) || v[i] == '/')) i++;
+        if (i < n && !number(v, n, &i, &b)) return 1;
+        if (a > 0 && b > 0) { long r = (long)a * 4096 / b; st->aspect = r < 1 ? 1 : r > 1 << 24 ? 1 << 24 : (int)r; }
+    }
+    else if (same(prop, pn, "border-radius")) {
+        struct css_len x[4]; unsigned k = 0, i = 0; const char *t; unsigned tn; while (m < n && v[m] != '/') m++;
+        while (k < 4 && token(v, m, &i, &t, &tn)) { if (!length(c, t, tn, fs, &x[k]) || (x[k].unit != CSS_PX && x[k].unit != CSS_PCT)) return 1; k++; }
+        if (!k) return 1;
+        if (k == 1) x[1] = x[0];
+        if (k <= 2) x[2] = x[0];
+        if (k <= 3) x[3] = x[1];
+        st->round_pct = 0; for (k = 0; k < 4; k++) { st->round[k] = (unsigned short)(x[k].v < 0 ? 0 : x[k].v > 65535 ? 65535 : x[k].v); if (x[k].unit == CSS_PCT) st->round_pct |= (unsigned char)(1 << k); }
+    }
+    else {
+        static const char *const R[] = { "border-top-left-radius", "border-top-right-radius", "border-bottom-right-radius", "border-bottom-left-radius" };
+        struct css_len l; for (int k = 0; k < 4; k++) if (same(prop, pn, R[k])) {
+            unsigned i = 0; const char *t; unsigned tn; if (!token(v, n, &i, &t, &tn) || !length(c, t, tn, fs, &l) || (l.unit != CSS_PX && l.unit != CSS_PCT)) return 1;
+            st->round[k] = (unsigned short)(l.v < 0 ? 0 : l.v > 65535 ? 65535 : l.v); st->round_pct = (unsigned char)((st->round_pct & ~(1 << k)) | (l.unit == CSS_PCT) << k); return 1;
+        }
+        return 0;
+    }
+    return 1;
+}
 static int flex_apply(const struct ctx *c, struct css_style *st, const char *prop, unsigned pn, const char *v, unsigned n, int fs) {   /* 1: it was one of these */
     unsigned i = 0; int x; struct css_len l; const char *t; unsigned tn;
     if (same(prop, pn, "flex")) {
@@ -398,8 +515,8 @@ static int flex_apply(const struct ctx *c, struct css_style *st, const char *pro
     else if (same(prop, pn, "align-items")) st->items = (unsigned char)flex_word(v, n);
     else if (same(prop, pn, "align-self")) st->self = (unsigned char)flex_word(v, n);
     else if (same(prop, pn, "order")) { if (number(v, n, &i, &x)) st->order = x; }
-    else if (same(prop, pn, "gap") || same(prop, pn, "row-gap") || same(prop, pn, "column-gap")) {
-        int k = same(prop, pn, "column-gap"), both = same(prop, pn, "gap"), got = 0;
+    else if (same(prop, pn, "gap") || same(prop, pn, "row-gap") || same(prop, pn, "column-gap") || same(prop, pn, "grid-gap") || same(prop, pn, "grid-row-gap") || same(prop, pn, "grid-column-gap")) {
+        int k = same(prop, pn, "column-gap") || same(prop, pn, "grid-column-gap"), both = same(prop, pn, "gap") || same(prop, pn, "grid-gap"), got = 0;
         while (token(v, n, &i, &t, &tn) && k < 2) { if (length(c, t, tn, fs, &l) && l.unit == CSS_PX) { st->gap[k] = l.v; got = 1; } else if (same(t, tn, "normal")) st->gap[k] = 0; if (!both) break; k++; }
         if (both && got && k == 1) st->gap[1] = st->gap[0];
     }
@@ -442,7 +559,7 @@ static void apply(struct ctx *c, struct css_style *st, const struct css_style *p
             {"table-header-group",CSS_D_TABLE_GROUP}, {"table-footer-group",CSS_D_TABLE_GROUP}, {"flex",CSS_D_FLEX},
             {"inline-flex",CSS_D_INLINE_BLOCK}, {"grid",CSS_D_BLOCK}, {"inline-grid",CSS_D_INLINE_BLOCK}, {"flow-root",CSS_D_BLOCK},
             {"contents",CSS_D_INLINE}, {"table-caption",CSS_D_BLOCK}, {0,0} };
-        for (int i = 0; D[i].k; i++) if (same(v, n, D[i].k)) { st->display = (unsigned char)D[i].d; st->flexbox = same(v, n, "flex") || same(v, n, "inline-flex"); return; }   /* a value not known changes nothing, as in a browser */
+        for (int i = 0; D[i].k; i++) if (same(v, n, D[i].k)) { st->display = (unsigned char)D[i].d; st->flexbox = same(v, n, "flex") || same(v, n, "inline-flex") ? 1 : same(v, n, "grid") || same(v, n, "inline-grid") ? 2 : 0; return; }   /* a value not known changes nothing, as in a browser */
         unsigned i = 0; const char *t; unsigned tn;   /* two-value syntax: "block flow", "inline flex" */
         if (token(v, n, &i, &t, &tn) && (same(t, tn, "block") || same(t, tn, "inline"))) {
             int in = same(t, tn, "inline"), fl = token(v, n, &i, &t, &tn) && same(t, tn, "flex");
@@ -521,7 +638,7 @@ static void apply(struct ctx *c, struct css_style *st, const struct css_style *p
         }
         if (j >= 0 && length(c, v, n, fs, &l)) (pad ? st->padding : st->margin)[j] = l;
     }
-    else if (flex_apply(c, st, prop, pn, v, n, fs)) ;
+    else if (flex_apply(c, st, prop, pn, v, n, fs) || grid_apply(c, st, prop, pn, v, n, fs)) ;
     else if (same(prop, pn, "width")) { if (length(c, v, n, fs, &l)) st->width = l; }
     else if (same(prop, pn, "height")) { if (length(c, v, n, fs, &l)) st->height = l; }
     else if (same(prop, pn, "max-width")) { if (length(c, v, n, fs, &l)) st->max_width = l; }
@@ -843,7 +960,7 @@ static void initial(struct css_style *st) {
     st->display = CSS_D_INLINE; st->visible = 1; st->weight = 400; st->color = 0xFF000000u; st->font_size = 16 * FX; st->family = CSS_SERIF;   /* a browser's default face is a serif */
     for (int j = 0; j < 4; j++) { st->border_c[j] = CURRENT; st->border_w[j] = 3 * FX; }
     st->width.unit = st->height.unit = CSS_AUTO; st->max_width.unit = CSS_NONE; st->min_height.unit = CSS_PX;
-    st->vars = -1; st->shrink = FX; st->basis.unit = st->min_width.unit = CSS_AUTO; st->items = CSS_F_STRETCH; st->self = CSS_F_AUTO;
+    st->vars = -1; st->shrink = FX; st->basis.unit = st->min_width.unit = CSS_AUTO; st->items = st->gitems = CSS_F_STRETCH; st->self = st->gself = CSS_F_AUTO; st->gcol.span = st->grow_.span = 1;
 }
 static void hints(struct ctx *c, struct css_style *st, int k) {   /* presentational attributes: under every author rule */
     const struct dom *d = c->d; const char *v; unsigned vn; unsigned col; struct css_len l;
@@ -860,7 +977,7 @@ unsigned css_cascade(struct dom *d, const char *const *sh, const unsigned *len, 
                      unsigned vw, unsigned vh, void *scratch, unsigned scratch_size) {
     struct ctx C, *c = &C;
     c->d = d; c->vw = (int)vw * FX; c->vh = (int)vh * FX; c->root_fs = 16 * FX; c->order = 0;
-    c->nv = 0; c->vcap = (int)(scratch_size / 4 / sizeof(struct var)); c->v = (struct var *)scratch;   /* a quarter for the custom properties */
+    ngrid = 0; c->nv = 0; c->vcap = (int)(scratch_size / 4 / sizeof(struct var)); c->v = (struct var *)scratch;   /* a quarter for the custom properties */
     scratch = (char *)scratch + (unsigned)c->vcap * sizeof(struct var); scratch_size -= (unsigned)c->vcap * (unsigned)sizeof(struct var);
     c->rcap = scratch_size / 2 / sizeof(struct rule); c->r = (struct rule *)scratch; c->nr = 0;
     c->c = (struct comp *)((char *)scratch + c->rcap * sizeof(struct rule)); c->ccap = (scratch_size - c->rcap * (unsigned)sizeof(struct rule)) / sizeof(struct comp); c->nc = 0;
