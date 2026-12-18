@@ -58,8 +58,8 @@ os.chdir(Path(__file__).resolve().parent.parent.parent)
 SCALE = 2
 SENTENCE = "select four chars"          # 17 characters, no shift/digits needed
 HILITE = (0xB4, 0xD5, 0xFE)
-CARET = (0x85, 0x14, 0x4B)
-BG = (0xFA, 0xF8, 0xF6)
+CARET = (0x00, 0x62, 0xCC)
+BG = (0xFF, 0xFF, 0xFF)
 MARK = "syscall: write(1) from ring 3: "   # the kernel's own prefix for a ring-3 write(1)
 
 def fnv1a(text):

@@ -1,7 +1,7 @@
 /* finder: the Finder window as a ring-3 program, built today only for the ARM64 (Pi) desktop (3.14.0).
  *
  * A sidebar (Home, and Documents, Music and Trash when the card's JT/ folder has them), a file list with a small flat icon,
- * the name and the size per row, and a status line. Rows are 24 px, text is the house body face, nothing is chunky.
+ * the name, its kind and the size per row, and a status line. 26.25.0: the bar is the path in parts to click, with a Back button. Rows are 24 px, text is the house body face, nothing is chunky.
  * Everything reads through SYS_READDIR and SYS_READFILE, paths relative to the card's JT/ folder like Notes' paths.
  *
  * Keys: Up and Down choose, Enter opens a folder, previews a .TXT file read-only (Notes takes no path yet) or plays a .WAV or
@@ -17,7 +17,7 @@
 #include "libjt/hires.h"
 
 /* 19.6.0: each colour is a pair, Dark's first; draw() asks the theme (jt_dark, JT_SYS_THEME) and so does the idle loop.
-   Light is the old palette to the bit. In Dark the focused selection (SEL) is lighter than the unfocused one (SELOFF),
+   26.25.0: Light is white and cool grey with a blue row, as Files on the PC. In Dark the focused selection (SEL) is lighter than the unfocused one (SELOFF),
    as in Light, and both differ from the page and the sidebar. A document icon keeps its Light page and corner in both
    (EAR), as on macOS. On i386, which has no JT_SYS_THEME, dark is the constant 0 and Files stays Light. */
 #if defined(__i386__)
@@ -25,15 +25,17 @@
 #else
 static int dark JT_DATA;
 #endif
-#define BG     (dark ? 0x001C1C1Eu : 0x00FAF8F6u)
+#define BG     (dark ? 0x001C1C1Eu : 0x00FFFFFFu)
 #define INK    (dark ? 0x00F5F5F7u : 0x001C1C1Eu)
-#define DIM    (dark ? 0x00AEAEB2u : 0x0075726Eu)
-#define FADE   (dark ? 0x009A9A9Fu : 0x00A29A90u)
-#define SEL    (dark ? 0x00323234u : 0x00EDE6DCu)
-#define SELOFF (dark ? 0x002A2A2Cu : 0x00F4F0EAu)
-#define SIDE   (dark ? 0x00242426u : 0x00F2EEE8u)
-#define RULE   (dark ? 0x0038383Au : 0x00E4DDD3u)
-#define EAR    0x00EDE6DCu   /* a document icon's folded corner: Light's SEL, in both themes */
+#define DIM    (dark ? 0x00AEAEB2u : 0x00636368u)
+#define FADE   (dark ? 0x009A9A9Fu : 0x0074747Au)
+#define SEL    (dark ? 0x0024405Fu : 0x00DCEBFDu)
+#define SELOFF (dark ? 0x002A2A2Cu : 0x00E9E9EEu)
+#define SIDE   (dark ? 0x00242426u : 0x00F5F5F8u)
+#define RULE   (dark ? 0x0038383Au : 0x00DCDCE1u)
+#define EAR    0x00DCDCE1u   /* a document icon's folded corner, in both themes */
+#define FOLD_B 0x003D94EEu   /* 26.25.0: a folder's back and tab, and its front: blue whatever the accent, as on the PC */
+#define FOLD_F 0x006BB2F8u
 #define ACCENT jt_accent()   /* 13.21.0: the accent Settings picked */
 #define ACCENT_DK jt_accent_dark()
 #define WHITE  0x00FFFFFF
@@ -99,33 +101,23 @@ static int kind_of(const struct jt_dirent *d) {
     if (has_ext(d->name, "PNG") || has_ext(d->name, "JPG") || has_ext(d->name, "JPEG")) return K_IMG;
     return K_FILE;
 }
+static const char *const KIND[] = { "Folder", "Text", "Sound", "Picture", "File" };
+static const unsigned TINT[] = { FOLD_F, 0x0063748Au, 0x00D6417Fu, 0x00E09A00u, 0x008E8E93u };   /* the band across a page's foot, as on the PC */
 /* 16 x 16 glyphs, bold and flat, no text in them. */
 static void icon(int x, int y, int kind) {
-    switch (kind) {
-    case K_DIR:
-        fill(x, y + 2, 7, 4, ACCENT_DK);
-        fill(x, y + 4, 16, 10, ACCENT);
-        fill(x, y + 4, 16, 2, ACCENT_DK);
-        break;
-    case K_MUSIC:
-        fill(x + 7, y + 1, 2, 11, ACCENT);
-        fill(x + 7, y + 1, 7, 3, ACCENT);
-        disc(x + 5, y + 12, 3, ACCENT);
-        break;
-    case K_IMG:
-        fill(x, y + 2, 16, 12, ACCENT_DK);
-        fill(x + 1, y + 3, 14, 10, 0x00F2E3D8);
-        disc(x + 11, y + 6, 2, ACCENT);
-        for (int i = 0; i < 6; i++) fill(x + 1 + i, y + 12 - i, 14 - 2 * i < 1 ? 1 : 8 - i, 1, ACCENT_DK);
-        break;
-    default:
-        fill(x + 2, y + 1, 12, 14, FADE);
-        fill(x + 3, y + 2, 10, 12, WHITE);
-        fill(x + 10, y + 1, 4, 4, EAR);
-        fill(x + 10, y + 1, 1, 4, FADE); fill(x + 10, y + 4, 4, 1, FADE);
-        if (kind == K_TXT) { fill(x + 5, y + 7, 6, 1, FADE); fill(x + 5, y + 9, 6, 1, FADE); fill(x + 5, y + 11, 4, 1, FADE); }
-        break;
+    if (kind == K_DIR) {
+        fill(x, y + 2, 7, 4, FOLD_B); fill(x, y + 4, 16, 3, FOLD_B);
+        fill(x, y + 6, 16, 8, FOLD_F);
+        return;
     }
+    fill(x + 2, y, 12, 16, FADE); fill(x + 3, y + 1, 10, 14, WHITE);
+    fill(x + 10, y, 4, 4, EAR); fill(x + 10, y, 1, 4, FADE); fill(x + 10, y + 3, 4, 1, FADE);
+    for (int i = 0; i < 3; i++) fill(x + 5, y + 3 + i * 2, i ? 6 : 4, 1, EAR);
+    fill(x + 3, y + 10, 10, 5, TINT[kind]);
+}
+static void slab(int x, int y, int w, int h, int r, unsigned c) {   /* round corners */
+    fill(x + r, y, w - 2 * r, h, c); fill(x, y + r, w, h - 2 * r, c);
+    for (int i = 0; i < 4; i++) disc(i & 1 ? x + w - 1 - r : x + r, i & 2 ? y + h - 1 - r : y + r, r, c);
 }
 static void place_glyph(int x, int y, int p) {   /* a sidebar glyph, 14 px: Home, Documents, Music, Trash */
     const char *d = place_dir[p];
@@ -133,7 +125,9 @@ static void place_glyph(int x, int y, int p) {   /* a sidebar glyph, 14 px: Home
         fill(x + 2, y + 6, 10, 7, ACCENT);
         for (int i = 0; i < 6; i++) fill(x + 6 - i, y + i, 2 * i + 2, 1, ACCENT_DK);
         fill(x + 6, y + 9, 3, 4, SIDE);
-    } else if (ieq(d, "MUSIC")) icon(x - 1, y - 1, K_MUSIC);
+    } else if (ieq(d, "MUSIC")) {   /* a note */
+        fill(x + 5, y, 2, 11, 0x00D6417Fu); fill(x + 5, y, 7, 3, 0x00D6417Fu); disc(x + 4, y + 11, 2, 0x00D6417Fu);
+    }
     else if (ieq(d, "TRASH")) {
         fill(x + 2, y + 2, 10, 2, ACCENT_DK); fill(x + 5, y, 4, 2, ACCENT_DK);
         fill(x + 3, y + 4, 8, 10, ACCENT);
@@ -272,6 +266,21 @@ static void open_sel(void) {
 }
 
 /* ---- drawing ---- */
+/* 26.25.0: the bar: Back, then the path in parts, "Home > Documents > Sub", each but the last to click. px < 0 draws; else
+   the length cwd is cut to for the part under px, or -1. */
+static int crumbs(int px) {
+    int x = SB_W + (cwd[0] && !builtin ? 42 : 15), end = (int)win.width - 12, i = 0; const char *b = builtin ? "Applications" : "Home"; char comp[48], pb[48];
+    for (int cut = 0;;) {
+        int last = builtin || !cwd[i], face = last ? JT_FACE_BOLD : JT_FACE_BODY, w = jt_text_width(face, b);
+        if (px < 0 && x + w <= end) text_at(face, x, TOP_H / 2, last ? INK : ACCENT, b);
+        if (px >= x && px < x + w) return last ? -1 : cut;
+        if (last) return -1;
+        x += w; if (px < 0 && x + 16 <= end) text_at(JT_FACE_BODY, x + 6, TOP_H / 2, FADE, ">");
+        x += 18; if (cwd[i] == '/') i++;
+        int n = 0; while (cwd[i] && cwd[i] != '/') { if (n < 47) comp[n++] = cwd[i]; i++; }
+        comp[n] = 0; cut = i; b = pretty(comp, 1, pb);
+    }
+}
 static int visible(void) { return ((int)win.height - TOP_H - FOOT_H) / ROW_H; }
 static void draw_preview(int x0) {
     int w = (int)win.width - x0 - 24, y = TOP_H + 14, lh = jt_text_height(JT_FACE_BODY) + 3;
@@ -313,34 +322,17 @@ static void draw(void) {
     text_at(JT_FACE_BODY, 12, 14, FADE, builtin ? "Built in" : "Places");
     for (int p = 0; p < place_n && !builtin; p++) {
         int y = TOP_H + p * 26;
-        if (p == place) fill(6, y, SB_W - 12, 24, focus_side ? SEL : SELOFF);
+        if (p == place) slab(6, y, SB_W - 12, 24, 5, focus_side ? SEL : SELOFF);
         place_glyph(14, y + 5, p);
         text_at(JT_FACE_BODY, 36, y + 12, p == place ? INK : DIM, place_name[p]);
     }
-    /* top bar: where we are */
     int x0 = SB_W + 1;
     fill(x0, TOP_H - 1, W - x0, 1, RULE);
-    char title[64]; int k = 0;
-    const char *base = cwd;
-    for (int i = 0; cwd[i]; i++) if (cwd[i] == '/') base = cwd + i + 1;
-    if (builtin) { const char *t = "Applications"; for (; t[k]; k++) title[k] = t[k]; }
-    else if (!cwd[0]) { const char *t = place_name[0]; for (; t[k]; k++) title[k] = t[k]; }
-    else { char pbuf[48]; const char *pb = pretty(base, 1, pbuf); for (; pb[k] && k < 40; k++) title[k] = pb[k]; }
-    title[k] = 0;
-    text_at(JT_FACE_BOLD, x0 + 14, TOP_H / 2, INK, title);
-    if (cwd[0] && !builtin) {   /* the path, each folder in its friendly case */
-        char path[PATH_MAX_LEN + 8]; int pn = 0;
-        for (int i = 0; cwd[i] && pn < PATH_MAX_LEN;) {
-            char comp[16], pb[48]; int cn = 0;
-            while (cwd[i] && cwd[i] != '/' && cn < 15) comp[cn++] = cwd[i++];
-            comp[cn] = 0;
-            if (cwd[i] == '/') i++;
-            if (pn) path[pn++] = '/';
-            for (const char *q = pretty(comp, 1, pb); *q && pn < PATH_MAX_LEN; q++) path[pn++] = *q;
-        }
-        path[pn] = 0;
-        text_at(JT_FACE_BODY, W - 12 - jt_text_width(JT_FACE_BODY, path), TOP_H / 2, FADE, path);
+    if (cwd[0] && !builtin) {   /* Back */
+        disc(x0 + 22, TOP_H / 2, 10, SELOFF);
+        for (int i = 0; i < 5; i++) { fill(x0 + 19 + i, TOP_H / 2 - 1 - i, 2, 1, ACCENT); fill(x0 + 19 + i, TOP_H / 2 - 1 + i, 2, 1, ACCENT); }
     }
+    crumbs(-1);
     if (previewing) draw_preview(x0);
     else {
         int vis = visible();
@@ -349,10 +341,12 @@ static void draw(void) {
         for (int r = 0; r < vis && top + r < nent; r++) {
             int i = top + r, y = TOP_H + r * ROW_H;
             struct jt_dirent *d = &ar->de[i];
-            if (i == sel) fill(x0 + 6, y + 1, W - x0 - 12, ROW_H - 2, focus_side ? SELOFF : SEL);
+            int kx = W - x0 >= 400 ? W - 180 : 0;   /* the Kind column, in a window wide enough */
+            if (i == sel) slab(x0 + 6, y + 1, W - x0 - 12, ROW_H - 2, 5, focus_side ? SELOFF : SEL);
             icon(x0 + 14, y + 4, kind_of(d));
-            char nm[48], pb[48]; fit(nm, sizeof nm, builtin ? d->name : pretty(d->name, d->is_dir, pb), W - x0 - 14 - 22 - 90);
+            char nm[48], pb[48]; fit(nm, sizeof nm, builtin ? d->name : pretty(d->name, d->is_dir, pb), (kx ? kx : W - 76) - x0 - 46);
             text_at(JT_FACE_BODY, x0 + 38, y + ROW_H / 2, INK, nm);
+            if (kx) text_at(JT_FACE_BODY, kx, y + ROW_H / 2, DIM, builtin ? "App" : KIND[kind_of(d)]);
             char sz[16];
             if (builtin) { sz[0] = 0; const char *t = "built in"; int q = 0; for (; t[q]; q++) sz[q] = t[q]; sz[q] = 0; }
             else if (d->is_dir) { sz[0] = '-'; sz[1] = '-'; sz[2] = 0; }
@@ -402,6 +396,11 @@ static int on_key(int k) {
     return 0;
 }
 static void on_click(int x, int y) {
+    if (x > SB_W && y < TOP_H && !builtin) {   /* 26.25.0: Back, or a part of the path */
+        if (cwd[0] && x < SB_W + 38) { if (previewing) previewing = 0; else go_up(); return; }
+        int cut = crumbs(x); if (cut < 0) return;
+        previewing = 0; focus_side = 0; cwd[cut] = 0; say("finder: crumb\n"); load(); return;
+    }
     if (previewing) return;
     if (x < SB_W) {
         int p = (y - TOP_H) / 26;

@@ -113,9 +113,9 @@ APPS = [("user/stocks_pi.c", {"BG": 0x00F5F0EB, "SIDEBG": 0x00F1ECE6, "RULE": 0x
         ("user/mailpi.c", {"BG": 0x00FAF8F6, "INK": 0x001C1C1E, "DIM": 0x00807468, "FADE": 0x00A39C92, "SEL": 0x00EDE6DC,   # 19.0.0
                            "RULE": 0x00E0D8CE, "SIDE": 0x00F1EDE6},
          ["INK", "DIM", "FADE"], ["BG", "SIDE", "SEL"]),
-        ("user/notes.c", {"BG": 0x00FAF8F6, "INK": 0x001C1C1E, "DIM": 0x0075726E, "FADE": 0x00A29A90, "SEL": 0x00EDE6DC,   # 19.1.0
-                          "SELOFF": 0x00F4F0EA, "BAND": 0x00EAE4DC, "RULE": 0x00E4DDD3, "ED_CARET": 0x0085144B, "ED_HILITE": 0x00B4D5FE},
-         ["INK", "DIM", "FADE"], ["BG", "SEL", "SELOFF", "BAND"]),
+        ("user/notes.c", {"BG": 0x00FFFFFF, "INK": 0x001C1C1E, "DIM": 0x00636368, "FADE": 0x006E6E73, "SEL": 0x00DCEBFD,   # 19.1.0; white and cool grey since 26.25.0
+                          "SELOFF": 0x00EBEBF0, "BAND": 0x00F2F2F7, "RULE": 0x00DCDCE1, "ACCENT": 0x000062CC, "TICK": 0x00E09A00, "ED_CARET": 0x000062CC, "ED_HILITE": 0x00B4D5FE},
+         ["INK", "DIM", "FADE", "ACCENT"], ["BG", "SEL", "SELOFF", "BAND"]),
         ("user/calendar.c", {"BG": 0x00FAF8F6, "INK": 0x001C1C1E, "DIM": 0x00A39C92, "HINT": 0x00807468, "TITLE": 0x0085144B,   # 19.2.0
                              "SEL": 0x00EDE6DC, "RULE": 0x00DDD9D3, "PILL": 0x00ECE6DE, "EVENT": 0x00A0553F, "FIELD": 0x00FFFFFF},
          ["INK", "DIM", "HINT", "TITLE", "EVENT"], ["BG", "SEL", "PILL", "FIELD"]),
@@ -127,8 +127,8 @@ APPS = [("user/stocks_pi.c", {"BG": 0x00F5F0EB, "SIDEBG": 0x00F1ECE6, "RULE": 0x
          ["INK", "DIM", "FADE"], ["BG", "SEL"]),
         ("user/photos.c", {"BG": 0x00FAF8F6, "INK": 0x001C1C1E, "DIM": 0x0075726E, "PALE": 0x00ECE6DE},   # 19.5.0
          ["INK", "DIM"], ["BG", "PALE"]),
-        ("user/finder.c", {"BG": 0x00FAF8F6, "INK": 0x001C1C1E, "DIM": 0x0075726E, "FADE": 0x00A29A90, "SEL": 0x00EDE6DC,   # 19.6.0
-                           "SELOFF": 0x00F4F0EA, "SIDE": 0x00F2EEE8, "RULE": 0x00E4DDD3},
+        ("user/finder.c", {"BG": 0x00FFFFFF, "INK": 0x001C1C1E, "DIM": 0x00636368, "FADE": 0x0074747A, "SEL": 0x00DCEBFD,   # 19.6.0, 26.25.0
+                           "SELOFF": 0x00E9E9EE, "SIDE": 0x00F5F5F8, "RULE": 0x00DCDCE1},
          ["INK", "DIM", "FADE"], ["BG", "SIDE", "SEL", "SELOFF"]),
         ("user/quotes.c", {"BG": 0x00FAF8F6, "OPT": 0x00F1EDE7, "RIGHT": 0x00CFE8D2, "MISS": 0x00F0D0CC, "INK": 0x001C1C1E,   # 19.7.0
                            "HINT": 0x0075726E},

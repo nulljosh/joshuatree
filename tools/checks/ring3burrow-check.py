@@ -35,9 +35,9 @@ CLOSE_X, CLOSE_Y = 94, 56
 CLOSE_RED = (0xFF, 0x5F, 0x57)
 VIEW_X, VIEW_Y = 78, 72   # gui_launch_from_dock: viewport at (x+8, y+32)
 PARK = (480, 200)
-BTN_ON, BTN_OFF = (0xE5, 0xDC, 0xCC), (0xEF, 0xEB, 0xE4)   # user/burrow.c BTN_ON, BTN
-TB_Y, TB_H, TB_PITCH = 36, 22, 72
-TILE, ICON_TOP = 84, 76
+BTN_ON, BTN_OFF = (0x00, 0x62, 0xCC), (0xF2, 0xF2, 0xF7)   # user/burrow.c BTN_ON, BTN
+TB_X, TB_Y, TB_H, TB_PITCH = 648, 9, 23, 72   # 26.25.0: at the right of an 804 wide view
+TILE, ICON_TOP = 96, 58
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 
 def start(tag, extra):
@@ -95,7 +95,7 @@ class Box:
         self.move(SLOT0_X + BURROW_SLOT * PITCH + DOCK_ICON // 2, ICON_ROW_Y); time.sleep(0.3)
         self.click(); time.sleep(1.5)
     def button(self, img, i):
-        p = self.pixel(VIEW_X + 20 + i * TB_PITCH + 4, VIEW_Y + TB_Y + TB_H - 4, img)
+        p = self.pixel(VIEW_X + TB_X + i * TB_PITCH + 8, VIEW_Y + TB_Y + 11, img)
         if near(p, BTN_ON, 16): return "active"
         if near(p, BTN_OFF, 16): return "inactive"
         return "other:%r" % (p,)
@@ -119,11 +119,11 @@ b = Box(cmd, log, dump)
 def tile_has_glyph(img, index=0):
     tx, ty = VIEW_X + 20 + index * TILE, VIEW_Y + ICON_TOP
     fill = ink = False
-    for dx in range(0, 40, 3):
-        for dy in range(0, 40, 3):
+    for dx in range(0, 84, 3):
+        for dy in range(0, 44, 3):
             p = b.pixel(tx + dx, ty + dy, img)
-            if near(p, (0xF3, 0xEE, 0xE5), 12): fill = True
-            if near(p, (0xA8, 0x87, 0x5A), 20): ink = True
+            if near(p, (0x6B, 0xB2, 0xF8), 12) or near(p, (0xC8, 0xC8, 0xD0), 6): fill = True   # a folder's front, or a page's lines
+            if near(p, (0x3D, 0x94, 0xEE), 12) or near(p, (0x63, 0x74, 0x8A), 12): ink = True   # its back, or the band of a text file
     return fill and ink
 try:
     time.sleep(5.0)
