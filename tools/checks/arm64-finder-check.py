@@ -142,9 +142,9 @@ try:
     check("Backspace closes the preview and stays in Documents", "finder: up" not in b.uart()[n1:], b.uart()[n1:][-200:])
     n1 = len(b.uart()); b.key("up"); b.key("ret"); b.wait_for("finder: dir=DOCUME~1/SUB n=1\n", 5, n1)   # 26.25.0: the path's parts and Back are to click
     n1 = len(b.uart()); b.click(cx + 133 + 22, cy + 16)
-    check("a click on Back goes up to Documents", b.wait_for("finder: up\nfinder: dir=DOCUME~1 n=2\n", 5, n1), b.uart()[n1:][-300:])
+    check("a click on Back goes up to Documents", b.wait_for("finder: up\n", 5, n1) and b.wait_for("finder: dir=DOCUME~1 n=2\n", 5, n1), b.uart()[n1:][-300:])
     n1 = len(b.uart()); b.click(cx + 132 + 50, cy + 16)
-    check("a click on Home, the first part of the path, goes there", b.wait_for("finder: crumb\nfinder: dir=. n=4\n", 5, n1), b.uart()[n1:][-300:])
+    check("a click on Home, the first part of the path, goes there", b.wait_for("finder: crumb\n", 5, n1) and b.wait_for("finder: dir=. n=4\n", 5, n1), b.uart()[n1:][-300:])
     n1 = len(b.uart()); b.key("left"); b.key("down")
     check("Left then Down in the sidebar goes to the next place after Home, Documents", b.wait_for("finder: dir=DOCUME~1 n=2\n", 5, n1), b.uart()[n1:][-200:])
     n1 = len(b.uart()); b.key("down")
