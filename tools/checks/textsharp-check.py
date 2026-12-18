@@ -28,6 +28,8 @@ The shared kernel/app ink curve raises core coverage from 0.23-0.33 to
 the old pre-boost-only renderer fails every row. Keep at least six distinct
 intermediate levels and mid >= 0.30 for body text. The bold browse heading
 has thicker stems and mid 0.19 after darkening, so its mid floor is 0.18.
+26.24.1: a note's title is bold too, in the list and as the editor's first
+line, so the list row takes the bold floor and the editor's body is line two.
 A binary renderer still fails both the mid and intermediate-level checks.
 
 Usage: python3 tools/checks/textsharp-check.py   (repo root, after make kernel.elf)
@@ -47,8 +49,8 @@ VIEWS = [
      {"Mail hint line": (190, 214, 1130, 252), "Mail message row": (230, 276, 810, 310)}),
     ("Notes browse", "open=notes", "notes: folders=", None,
      {"Notes browse heading": (216, 266, 360, 298), "Notes browse note row": (548, 310, 730, 344)}),
-    ("Notes editor", "open=notes", "notes: folders=", SENTENCE,
-     {"Notes editor body line": (256, 196, 700, 244)}),
+    ("Notes editor", "open=notes", "notes: folders=", "Title\n" + SENTENCE,
+     {"Notes editor body line": (256, 262, 700, 310)}),
 ]
 CORE_MIN, MID_MIN, LEVELS_MIN = 0.40, 0.30, 6
 
@@ -95,7 +97,7 @@ for app, flag, ready, typed, rows in VIEWS:
         print(f"FAIL: {app}: never captured"); fail = 1; continue
     for name, box in rows.items():
         px = logical_px(img, box)
-        mid_min = 0.18 if name == "Notes browse heading" else MID_MIN
+        mid_min = 0.18 if name in ("Notes browse heading", "Notes browse note row") else MID_MIN
         bg = max(set(px), key=px.count)          # the surface is the most common value
         fg = min(px)                             # darkest ink pixel (cores reach full ink)
         if bg - fg < 60:
