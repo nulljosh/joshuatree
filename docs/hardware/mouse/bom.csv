@@ -1,0 +1,8 @@
+item,qty,size or note,source of the number
+PMW3360 sensor board with its lens,1,"28 x 21 mm, holes 24 mm apart",stand-in: measure before printing
+Omron D2F micro switch,2,12.8 x 5.8 x 6.5 mm,data sheet size
+"Mouse wheel encoder, hex axle",1,axle 7.2 mm above its feet,stand-in: measure before printing
+Pro Micro size USB-C board,1,"33.6 x 18.2 mm: an RP2040 one for a cable, a nice!nano for Bluetooth",CAD
+Self-tapping screw M2.5 x 6,6,"four from below, two for the buttons","CAD pilot, length estimated"
+"PTFE mouse feet, 22 x 5 mm",2,in the two shallow recesses,CAD
+USB-C data cable,1,"thin and soft, to Nimbus's bay",estimate

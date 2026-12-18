@@ -22,15 +22,15 @@ jmux, Depths hits, the calmer desktop. CI found and fixed on the way: wind sway 
 
 Later: `sam` from a jmux pane, jmux's own icon, Dunes on `run-desktop` and x86-64.
 
-## In progress: Nimbus body two, keyboard and mouse (branch `nimbus-2`, 2026-12-17)
+## 26.22.0 done: Nimbus body two, a keyboard and a mouse
 
-Worktree `~/.local/src/jt-browser` on the iMac. `docs/hardware/nimbus_cad.py` (redrawn: 52 mm deep, lean 10, port bay at the back), `keyboard_cad.py`, `mouse_cad.py`, `solid_kit.py`, `mark.py` and `render_family.py` all build with their checks passing. Joshua likes the shapes ("looking sexy") and wants colour from the brand kit (`docs/brand/tokens.css`), not white, and never beige.
+`docs/hardware/`: three CAD scripts, `nimbus_pack.py` (blueprints, print files, parts lists) and `render_family.py` (pictures). Joshua's colour call: silver computer and mouse like an iMac, colour only on the keycaps like a NuPhy; a blue shell was "too much". Nothing has been printed, and the keyboard and mouse have no firmware yet.
 
-Colour, his call: the computer and the mouse are brand silver, like an iMac; colour only on the keycaps, like a NuPhy (wallpaper blue modifiers, ochre Return, soil Esc). That is `COLOURS=dusk` in `render_family.py`, drawn at `docs/hardware/nimbus-family.jpg`. A blue shell was "too much".
+## In progress: three.js in Blackcomb (branch `webgl`)
 
-Left: the blueprint, print pack, BOM, GUIDE chapter, ARCHITECTURE rows and landing pictures for the new parts. Nothing has been printed. Nothing of this is pushed. Version: after 26.21.8 (PR #1391). Then 27, the browser, from `main`.
+Joshua's goal (2026-12-18): "render crazy threejs" pages. A shader compiler, a software renderer and the WebGL object a page sees are written there, and three.js r128 draws a full scene with them on the Mac. Left: carry the picture to the Pi's browser, live frames and the mouse, WebGL 2 and module builds, speed on four cores.
 
-29 to 34, Joshua's aim (2026-12-17): a model running on the Pi itself, and computer use, so you talk to the computer and it does what you ask.
+29 to 34, his aim: a model running on the Pi itself, and computer use, so you talk to the computer and it does what you ask.
 
 ## Next, in order
 

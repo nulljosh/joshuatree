@@ -55,7 +55,7 @@ else:
         p = os.path.join(work, script); src = open(os.path.join(HW, script)).read(); assert old in src, "%s no longer has %r" % (script, old)
         open(p, "w").write(src.replace(old, new, 1) if old else src); r = subprocess.run(UV + ["python", p, os.path.join(tmp, "out")], capture_output=True, text=True); return r.returncode, r.stdout + r.stderr
     for s in ("keyboard_cad.py", "mouse_cad.py"): rc, o = build(s); check(s + " builds, every fit holding", rc == 0 and o.strip().endswith("ok"), o[-400:])
-    rc, o = build("mouse_cad.py", "WHEEL_W, PROUD = 23.4, 12.5, 7.0,", "WHEEL_W, PROUD = 23.4, 12.5, 10.0,"); check("a mouse wheel 3 mm too wide is refused", rc != 0 and "AssertionError" in o, o[-300:])
+    rc, o = build("mouse_cad.py", "squircle(WHEEL_R - e, WHEEL_R - e,", "squircle(WHEEL_R + 1.6 - e, WHEEL_R + 1.6 - e,"); check("a mouse wheel too big for its slot is refused", rc != 0 and "AssertionError" in o, o[-300:])
     rc, o = build("keyboard_cad.py", "CAP_LOW, CAP_TOP, TRAVEL = 3.5, 8.6, 3.0", "CAP_LOW, CAP_TOP, TRAVEL = 3.5, 8.6, 7.0"); check("a key that travels 4 mm too far is refused", rc != 0 and "AssertionError" in o, o[-300:])
 
 if fails: print("FAIL: %d of the Nimbus family checks" % len(fails)); sys.exit(1)

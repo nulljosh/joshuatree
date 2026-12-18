@@ -4,7 +4,7 @@
 # blueprint (A3, plus A4 and Letter tiles), the bills of materials, the print sheet, the assembly drawings and the print-shop page.
 #   1. NIMBUS_PACK=docs/hardware/nimbus/pack uv run ... docs/hardware/nimbus_cad.py docs/hardware, then keyboard_cad.py and mouse_cad.py (see their headers)
 #   2. the same three with NIMBUS_MESH=dir, for the assembled meshes the drawings are made from
-#   3. uv run --python 3.12 --with numpy --with shapely --with trimesh --with networkx --with scipy --with pymupdf --with pillow python docs/hardware/nimbus_pack.py docs/hardware MESHDIR
+#   3. uv run --python 3.12 --with numpy --with shapely --with trimesh --with networkx --with scipy --with pymupdf==1.24.14 --with pillow python docs/hardware/nimbus_pack.py docs/hardware MESHDIR
 # Sizes come from the CAD. Time, filament and cost are estimates and say so. Also writes the two blueprint pictures on the landing page.
 import csv, glob, json, math, os, shutil, sys
 import numpy as np
@@ -25,9 +25,22 @@ FILES = [(dev, f) for dev, pat in (("Nimbus", os.path.join(PACK, "*.stl")), ("Ke
 check = {}
 for dev, f in FILES:
     m = trimesh.load(f); m.merge_vertices(); name = dev.lower() + "/" + os.path.basename(f)
-    if not m.is_watertight:       # OCC skips a sliver or two of a triangle on the long flat rims: put those back, and only those
-        gaps = len(trimesh.grouping.group_rows(m.edges_sorted, require_count=1)); assert gaps <= 12, "%s has %d open edges" % (name, gaps)
-        m.fill_holes(); m.fix_normals(); m.export(f)
+    if not m.is_watertight:       # OCC leaves a piece out of a long flat rim now and then: put it back, and only a hole that is flat
+        lone = m.edges[trimesh.grouping.group_rows(m.edges_sorted, require_count=1)]; back = {int(b): int(a) for a, b in lone}; extra = []; assert len(lone) <= 12, "%s has %d open edges" % (name, len(lone))
+        while back:               # walk each hole's rim the other way round, then cut ears off it until it is filled
+            a0, b0 = back.popitem(); rim = [a0, b0]
+            while rim[-1] in back: rim.append(back.pop(rim[-1]))
+            rim = rim[:-1] if rim[-1] == rim[0] else rim
+            P = m.vertices[rim]; flat = int(np.argmin(np.ptp(P, axis=0))); assert np.ptp(P, axis=0)[flat] < 1e-3, name + " has a hole that is not flat"
+            xy = dict(zip(rim, np.delete(P, flat, axis=1))); cross = lambda a, b: float(a[0] * b[1] - a[1] * b[0]); turn = lambda i, j, k: cross(xy[j] - xy[i], xy[k] - xy[i])
+            way = np.sign(sum(cross(xy[rim[i - 1]], xy[rim[i]]) for i in range(len(rim))))
+            while len(rim) > 2:
+                for i in range(len(rim)):
+                    t = (rim[i - 1], rim[i], rim[(i + 1) % len(rim)])
+                    if turn(*t) * way > 0 and not any(all(turn(*e, v) * way > 0 for e in ((t[0], t[1]), (t[1], t[2]), (t[2], t[0]))) for v in rim if v not in t): break
+                extra.append(t); rim.pop(i)
+        print("   filled %.1f mm2 of flat rim in %s" % (trimesh.triangles.area(m.vertices[np.array(extra)]).sum(), name))
+        m = trimesh.Trimesh(m.vertices, np.vstack([m.faces, extra]), process=False); m.export(f)
     closed = bool(m.is_watertight and m.is_winding_consistent)
     check[name] = {"closed": closed, "volume_cm3": round(abs(m.volume) / 1000, 2), "size_mm": [round(float(v), 1) for v in m.extents], "mb": round(os.path.getsize(f) / 1e6, 2)}
     print("%-30s closed=%s %s %.1f cm3 %.1f MB" % (name, closed, check[name]["size_mm"], check[name]["volume_cm3"], check[name]["mb"]))
@@ -78,8 +91,12 @@ def sheet(dev, title, body, scale="Scale 1:1. Print at 100 percent, do not fit t
         + text(W - 14, 280, "Millimetres. Tolerance +/- 0.3 mm. " + scale, 2.6, "end", SOFT) + text(W - 14, 284.5, "Sheet %d of 7. Joshua Tree hardware, CC BY-NC-SA 4.0. Drawn from the CAD." % n, 2.6, "end", SOFT) + body))
 def view(layers, v, cx, cy, k=1.0):
     """layers: (part, fill[, line]) far to near. Centred on cx, cy. Gives the drawing, a mapper from CAD to sheet, and the box."""
-    gs = [(out(n, v), f, *r) for n, f, *r in layers]; b = shapely.total_bounds([g[0] for g in gs]); at = (cx - (b[0] + b[2]) / 2 * k, cy + (b[1] + b[3]) / 2 * k)
+    gs = [(out(n, v) if isinstance(n, str) else n, f, *r) for n, f, *r in layers]; b = shapely.total_bounds([g[0] for g in gs]); at = (cx - (b[0] + b[2]) / 2 * k, cy + (b[1] + b[3]) / 2 * k)
     return "".join(path(g, at, f, *r, k=k) for g, f, *r in gs), lambda x, y: (at[0] + x * k, at[1] - y * k), (at[0] + b[0] * k, at[1] - b[3] * k, at[0] + b[2] * k, at[1] - b[1] * k)
+def trimmed(n, v, along, probe):
+    """A part's outline cut off at its seam, so the posts it hides inside the other half are not drawn. The seam runs square to `along`; its place is read where `probe` (a box) meets the outline."""
+    g = out(n, v); a = np.array(along, float); a /= np.linalg.norm(a); t = np.array([-a[1], a[0]]); far = (shapely.get_coordinates(g.intersection(shapely.box(*probe))) @ a).max() + 0.01; big = 2000
+    return g.intersection(shapely.Polygon([a * far + t * big, a * far - t * big, a * (far - big) - t * big, a * (far - big) + t * big]))
 def sized(b, w, h, off=8): return hdim(b[0], b[2], b[3] + 1, "%.1f" % w, off) + vdim(b[2] + 1, b[1], b[3], "%.1f" % h, off)
 def section(parts, x0, cx, cy):
     segs = [(n, c, s) for n, c in parts for s in cut(n, x0)]; p = np.array([s for _, _, s in segs]).reshape(-1, 2); lo, hi = p.min(0), p.max(0); m = (lo + hi) / 2
@@ -92,7 +109,8 @@ d += '<rect x="%.2f" y="%.2f" width="%g" height="%.2f" fill="none" stroke="%s" s
 sx, sz, sw, sh = NB["sd_slot"]; x, y = at(sx, sz); d += '<rect x="%.2f" y="%.2f" width="%g" height="%g" rx="1.3" fill="%s"/>' % (x - sw / 2, y - sh / 2, sw, sh, INK) + text(x, y + 6, "SD card %g x %g" % (sw, sh), 2.8, "middle")
 sheet("Nimbus", "Front", d + sized(b, OW, OH) + note(0, "The face is a superellipse, n = %g, %g x %g, the Joshua Tree icon tile. Glass %g x %g in a %g x %g opening. Every wall %g." % (NB["squircle_n"], *NB["front"], *NB["glass"], *NB["opening"], NB["wall"])))
 # 2 side and section
-d, at, b = view([("front_shell", SHELL), ("back_cover", SHELL)], "side", 130, 138); d += sized(b, OD, OH)
+NSIDE = trimmed("front_shell", "side", (math.cos(math.radians(NB["lean"])), -math.sin(math.radians(NB["lean"]))), (-500, OH * 0.4, 500, OH * 0.7))
+d, at, b = view([("back_cover", SHELL), (NSIDE, SHELL)], "side", 130, 138); d += sized(b, OD, OH)
 d += section([("front_shell", INK), ("back_cover", BLUE), ("bay_plate", SOFT), ("glass", SOFT), ("module", SOFT), ("driver", SOFT), ("board", SOFT), ("ports", SOFT)], 0.3, 290, 138)
 sheet("Nimbus", "Side, and a section on the centre line", d + note(0, "The face leans back %g degrees and stands on the foot it was cut to: %.0f mm of foot ahead of its centre of weight, %.0f behind. %d g in all." % (NB["lean"], *NB["tip_margin"], NB["weight_g"])) + note(1, "Section: front shell black, back cover blue; screen, Pi and the bay's plate grey. One gap of %g mm where the shells meet." % NB["reveal"]))
 # 3 rear
@@ -119,9 +137,9 @@ s, _, b = view([(n, f) for n, f in TOP[::-1]], "side", 110, 208); d += s + sized
 d += section([("kb_base_r", BLUE), ("kb_top_r", INK), ("kb_switches", SOFT), ("kb_key", INK), ("kb_mod", INK)], 30.0, 290, 208) + text(236, 190, "Section through the keys: top black, base blue, switches grey", 3)
 sheet("Keyboard", "64 keys", d + note(0, "Keys %g apart, switch holes %g square in a %g plate, leaning %g degrees. The top and the base each print in two halves whose joins never line up." % (KB["pitch"], KB["cutout"], KB["clip"], KB["tilt"])) + note(1, "%d screws M2.5 from below. Print fit_coupon.stl first: three switches and a stabiliser should click into it." % KB["screws_m25"]))
 # 7 mouse
-MT = [("ms_base", SHELL), ("ms_palm", SHELL), ("ms_left", SHELL), ("ms_right", SHELL), ("ms_wheel", INK), ("ms_tree", INK), ("ms_line", SOFT, SOFT)]
+MT = [("ms_base", SHELL), ("ms_wheel", INK), ("ms_left", SHELL), ("ms_right", SHELL), ("ms_palm", SHELL), ("ms_tree", INK), ("ms_line", SOFT, SOFT)]
 d, at, b = view(MT, "top", 75, 140); d += sized(b, *MS["overall"][:2])
-s, _, b = view([("ms_base", SHELL), ("ms_wheel", INK), ("ms_palm", SHELL), ("ms_right", SHELL)], "side", 205, 110); d += s + sized(b, MS["overall"][1], MS["overall"][2]) + text(b[0], b[1] - 6, "Side", 3)
+s, _, b = view([("ms_wheel", INK), ("ms_right", SHELL), ("ms_palm", SHELL), (trimmed("ms_base", "side", (0, 1), (-500, -1, out("ms_base", "side").bounds[0] + 3, 500)), SHELL)], "side", 205, 110); d += s + sized(b, MS["overall"][1], MS["overall"][2]) + text(b[0], b[1] - 6, "Side", 3)
 d += section([("ms_base", BLUE), ("ms_palm", INK), ("ms_left", INK), ("ms_wheel", SOFT)], -1.0, 205, 190) + text(150, 166, "Section: top black, base blue, wheel grey", 3)
 s, _, b = view([("ms_palm", SHELL), ("ms_left", SHELL), ("ms_right", SHELL), ("ms_base", SHELL)], "under", 345, 140); d += s + hdim(b[0], b[2], b[3] + 1, "%.1f" % MS["overall"][0]) + text(b[0], b[1] - 6, "Underside: four M2.5 screws, the sensor's window, two glide feet", 3)
 sheet("Mouse", "Two buttons and a wheel", d + note(0, "The same for either hand. Each button hangs on a %g mm leaf screwed under the palm and presses its switch from %g mm above. The wheel stands %g proud." % (MS["leaf"][1], MS["click"], MS["wheel_proud"])))
@@ -196,13 +214,13 @@ g = sum(r[11] for r in rows); hrs = sum(float(r[12]) for r in rows)
 def arrow(x1, y1, x2, y2):
     l = math.hypot(x2 - x1, y2 - y1); ux, uy = (x2 - x1) / l, (y2 - y1) / l; bx, by = x2 - 16 * ux, y2 - 16 * uy
     return line(x1, y1, bx, by, BLUE, 3.5) + '<polygon points="%.1f,%.1f %.1f,%.1f %.1f,%.1f" fill="%s"/>' % (x2, y2, bx - 8 * uy, by + 8 * ux, bx + 8 * uy, by - 8 * ux, BLUE)
-def draw(layers, v, k=1.55, cx=450, cy=330): return view([(l + (INK, 1.2))[:4] for l in layers], v, cx, cy, k)[0]
+def draw(layers, v, k=1.55, cx=450, cy=330): return view([l + (None, None, INK, 1.2)[len(l):] for l in layers], v, cx, cy, k)[0]
 F, GR = SHELL, "#D6D7DB"
 STEPS = [("Glue the glass to the ledge", "Front shell face down on a soft cloth. Run the foam tape round the 2 mm ledge and lay the glass in: 0.5 mm of gap all round.", draw([("front_shell", F), ("glass", INK)], "front") + arrow(450, 125, 450, 240)),
     ("Seat the screen", "Tape the screen to the back of the glass with its driver board in the middle. Keep its cables free.", draw([("front_shell", F), ("module", INK), ("driver", GR)], "rear") + arrow(450, 125, 450, 240)),
     ("Screw the Pi to the back cover", "It stands upright on four posts, USB end down into the bay. Four M2.5 x 6. Then the bay's plate, two more.", draw([("back_cover", F), ("ports", GR), ("board", GR), ("bay_plate", GR)], "front") + arrow(450, 125, 450, 190)),
     ("Run the cables", "USB-C power from the slot beside the USB ports to the Pi. HDMI and power to the screen. The card extension to the slot in the chin.", draw([("front_shell", F), ("bay_plate", GR), ("ports", GR), ("back_cover", F)], "rear") + arrow(450, 520, 450, 455)),
-    ("Close it", "Slide the back cover's lip into the front shell until one even gap shows. Two M3 x 12 up through the foot.", draw([("front_shell", F), ("back_cover", F)], "side") + arrow(690, 330, 545, 330)),
+    ("Close it", "Slide the back cover's lip into the front shell until one even gap shows. Two M3 x 12 up through the foot.", draw([("back_cover", F), (NSIDE, F)], "side") + arrow(690, 330, 545, 330)),
     ("Set the tree", "A drop of glue in each pocket on the back, then the black tree and its grey line.", draw(REAR, "rear") + arrow(700, 150, 500, 300))]
 for i, (t, s, dr) in enumerate(STEPS, 1):
     open(os.path.join(ASM, "step%d-%s.svg" % (i, t.lower().replace(" ", "-"))), "w").write(svg(900, 520, text(40, 56, "%d. %s" % (i, t), 30, weight=600) + text(40, 88, s, 14, fill=SOFT) + dr, ""))

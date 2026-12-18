@@ -1137,7 +1137,7 @@ p,li,.sub{text-wrap:pretty}
     [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T].forEach(function (k) { gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE); });
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.uniform1i(u('img'), 0); gl.uniform1f(u('imgAsp'), pic.width / pic.height);
-    gl.uniform4f(u('dev'), 1.452, 0.476, 0.3275, 0.3581);   // measured off the painting's solid alpha: centre and half size, in photo heights
+    gl.uniform4f(u('dev'), 1.460, 0.520, 0.425, 0.3625);   // measured off the render's solid alpha: centre (y up from the bottom) and half size, in photo heights
     ready = true; box.classList.add('live'); draw();
   };
   pic.src = 'nimbus-footer.webp';

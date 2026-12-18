@@ -1,0 +1,10 @@
+item,qty,size or note,source of the number
+Gateron low-profile switch (KS-33),64,14 mm square holes in a 1.2 mm plate,stand-in: check on the fit coupon
+"Low-profile plate stabiliser, 2u",3,"delete, shift and return",stand-in: check on the fit coupon
+"Low-profile plate stabiliser, 6.25u",1,space bar,stand-in: check on the fit coupon
+Pro Micro size USB-C board,1,"33.6 x 18.2 mm, 16 free pins: an RP2040 one for a cable, a nice!nano for Bluetooth",CAD
+1N4148 diode,64,one a switch; the 8 x 8 matrix is in keyboard/info.json,matrix
+Self-tapping screw M2.5 x 10,14,up through the base into the top,"CAD pilot, length estimated"
+"Thin hook-up wire, 30 AWG",about 5 m,rows and columns,estimate
+"Stick-on rubber feet, 8 mm",4,under the corners,estimate
+USB-C data cable,1,to one of the ports in Nimbus's bay,estimate
