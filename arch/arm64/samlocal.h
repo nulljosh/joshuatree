@@ -2,8 +2,8 @@
  *
  * Sums, the weather, the time, the date, opening an app, the volume, a timer, a note and a reminder (16.2.0: in plain speech, l_do). A
  * question about the weather or the clock counts only when every word of it is in the list below, so
- * "what's the weather in Paris" or "what time is it in Tokyo" still goes to the service. The weather is the reading the
- * Weather app uses (feeds.c), fetched if it is over ten minutes old.
+ * "what time is it in Tokyo" still goes to the service. The weather is the reading the Weather app uses (feeds.c), fetched
+ * if it is over ten minutes old; the weather in a town is asked for by its name (26.24.0).
  */
 /* Plain arithmetic is answered on the Pi at once and never sent: digits, spaces, . + - * / ^ and parentheses, with an
    optional "what is" in front, quotes around it and a ? or = behind. The evaluator is the Calculator's (calc.c), so there
