@@ -59,6 +59,7 @@ try:
     time.sleep(.6)
     assert strip() != a, "Down did not move the paddle\n" + uart()[-600:]
     key("spc", 60); time.sleep(3)
+    if os.environ.get("JT_SHOT"): command("screendump", {"filename": os.environ["JT_SHOT"]})   # a 1080p frame mid-game, for a look
     n = len(uart())
     for _ in range(6):
         key("esc"); time.sleep(.3)

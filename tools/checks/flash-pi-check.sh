@@ -5,6 +5,8 @@
 # kernel8.img and config.txt are kept as .bak first. Since 2.51.0 the card has
 # no disable-bt overlay: Bluetooth needs the PL011 and the console uses the mini
 # UART, whose clock enable_uart=1 holds steady.
+# 26.21.2: it rebuilds arch/arm64 (make -B pi), so it runs on an ARM shard, one check at a time: on shard 3, with
+# SUITE_JOBS, another check rebuilt kernel8.img between the flash and the compare and failed it twice.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 command -v ld.lld >/dev/null && command -v clang >/dev/null || { echo "SKIP: clang or ld.lld not installed"; exit 0; }
