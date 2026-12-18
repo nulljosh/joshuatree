@@ -139,8 +139,9 @@ APPS = [("user/stocks_pi.c", {"BG": 0x00F5F0EB, "SIDEBG": 0x00F1ECE6, "RULE": 0x
                             "LIT": 0x000062CC, "KEYBG": 0x00E8E5E0},
          ["INK", "DONE", "HINT", "WRONG", "LIT"], ["BG", "KEYBG"]),
         # 19.11.0: the games. Depths is already dark (its maze and HUD); Hamurapi is painted art and stays as drawn.
-        ("user/snake.c", {"BG": 0x00FAF8F6, "GRID": 0x00F1EDE7, "LINE": 0x00D9D3CA, "BODY": 0x00375A4A, "HEAD": 0x001C1C1E, "APPLE": 0x00B5502C,
-                          "HINT": 0x0075726E}, ["HEAD", "HINT"], ["BG"]),
+        # 26.21.3: Snake joined Paddle and Bricks: a night-teal board in the navy arena
+        ("user/snake.c", {"BAND": 0x000E1C44, "FIELD": 0x00103040, "SQA": 0x00143A4C, "SQB": 0x00113444, "CARD": 0x000A1536, "TEXTW": 0x00F2F6FF,
+                          "BANDDIM": 0x00A9B9E2, "SUBINK": 0x00B6C4E6}, ["TEXTW", "BANDDIM", "SUBINK"], ["BAND", "CARD"]),
         ("user/mines.c", {"BG": 0x00FAF8F6, "HIDDEN": 0x00D9D3CA, "SHOWN": 0x00F1EDE7, "INK": 0x001C1C1E, "HINT": 0x0075726E, "FLAG": 0x00B5502C,
                           "MINE": 0x001C1C1E}, ["INK", "HINT"], ["BG", "SHOWN"]),
         ("user/toroid.c", {"BG": 0x00FAF8F6, "BOARD": 0x00F1EDE7, "INK": 0x001C1C1E, "CELL": 0x000062CC, "HINT": 0x0075726E}, ["INK", "HINT"], ["BG"]),

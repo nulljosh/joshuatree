@@ -69,10 +69,10 @@ try:
 
     if not wait_serial("ring3app: launching SNAKE.BIN at ring 3", 40):
         fails.append("Snake was never launched as a ring-3 program (open=snak flag or ring3app.c broken)")
-    if not wait_serial("snake: grid 49018", 10):
-        fails.append("the grid is not 49 by 18: the window changed size, so the seeded first apple is no longer ahead")
-    if not wait_serial("snake: first apple 605", 5):
-        fails.append("the first apple is not at row 9, column 29 (605): the seed or the apple order changed")
+    if not wait_serial("snake: grid 47015", 10):   # 26.21.3: the board sits inset in the arena under a taller scoreboard
+        fails.append("the grid is not 47 by 15: the window changed size, so the seeded first apple is no longer ahead")
+    if not wait_serial("snake: first apple 474", 5):
+        fails.append("the first apple is not at row 7, column 26 (474): the seed or the apple order changed")
     time.sleep(0.3)
     if os.environ.get("JT_SHOT"): frame().save(os.environ["JT_SHOT"])
     key("left")   # straight back onto the neck: must be ignored
@@ -87,10 +87,10 @@ try:
     # 2. play a long game exactly: space starts again, p pauses, and each n moves one cell. The check keeps the
     # same snake, finds a way to each apple the app announces ("snake: apple at C") around its own body, and
     # steers there one cell at a time. Twelve apples is past both speed-ups and a body of 16.
-    GW, GH, MAXW = 49, 18, 64
+    GW, GH, MAXW = 47, 15, 64
     key("spc"); time.sleep(0.3); key("p"); time.sleep(0.2)
     mark = len(serial())   # the first game already logged "snake: apple 1"
-    body = [(9 * MAXW + 6 - i) for i in range(4)]
+    body = [((GH // 2) * MAXW + 6 - i) for i in range(4)]   # the start row is gh / 2, as in start()
     heading, target, eaten = 0, None, 0
     names = {0: "right", 1: "down", 2: "left", 3: "up"}
     def apple_at():
