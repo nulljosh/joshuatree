@@ -53,12 +53,12 @@ static const pf_row_t PF_ROWS[] = {
     {"Stormy",    "forecast and live conditions", "stormy.jaybulb.com", PF_KIND_APP},
 
     {0, "Read", "", PF_KIND_HEADER},
-    {"Kernel",  "book summaries",            "kernel.jaybulb.com", PF_KIND_APP},
+    {"Kernel",    "book summaries",            "kernel.jaybulb.com", PF_KIND_APP},
     {"Bugle",     "news, blogs and podcasts",  "bugle.jaybulb.com", PF_KIND_APP},
     {"Elah",      "public domain Bibles",      "elah.jaybulb.com", PF_KIND_APP},
     {"Eponym",    "etymology",                 "eponym.jaybulb.com", PF_KIND_APP},
     {"Fieldbook", "science explained plainly", "fieldbook.jaybulb.com", PF_KIND_APP},
-    {"Patois",    "language learning",         "patois.jaybulb.com", PF_KIND_APP}, /* was Tonchi, was Lexly; patois.jaybulb.com does not exist yet, so the address stays */
+    {"Patois",    "language learning",         "patois.jaybulb.com", PF_KIND_APP}, /* was Tonchi, was Lexly */
 
     {0, "Make", "", PF_KIND_HEADER},
     {"Davey",     "describe a screen, get it", "davey.jaybulb.com", PF_KIND_APP},
@@ -79,11 +79,11 @@ static const pf_row_t PF_ROWS[] = {
 
     {0, "Dev", "", PF_KIND_HEADER},
     {"Nimble",    "instant answers",           "nimble.jaybulb.com", PF_KIND_APP},
-    {"Cadence",   "commit tracker",            "cadence.jaybulb.com", PF_KIND_APP},
+    {"Cadence",   "commit tracker",            "", PF_KIND_APP},
     {"Tripwire",  "API drift watcher",         "tripwire.jaybulb.com", PF_KIND_APP},
-    {"Seamark",   "read values off charts",    "seamark.jaybulb.com", PF_KIND_APP},
+    {"Seamark",   "read values off charts",    "", PF_KIND_APP},
     {"Mailbag",   "inbox triage",              "mailbag.jaybulb.com", PF_KIND_APP},
-    {"Scrounger",  "Craigslist browser",        "scrounge.jaybulb.com", PF_KIND_APP},
+    {"Scrounger", "Craigslist browser",        "scrounge.jaybulb.com", PF_KIND_APP},
     {"Turing",    "local LLM",                 "", PF_KIND_APP},
     {"Conveyer",  "AI plays Factorio",         "", PF_KIND_APP},
     {"Madobe",    "small web browser",         "madobe.jaybulb.com", PF_KIND_APP},

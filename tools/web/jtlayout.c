@@ -8,6 +8,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+/* a file to read, or 0: on Linux a folder opens too, and tells its size as LONG_MAX */
+static FILE *file_at(const char *path) { struct stat st; return stat(path, &st) == 0 && S_ISREG(st.st_mode) ? fopen(path, "rb") : 0; }
 #include "dom.h"
 #include "css.h"
 #include "layout.h"
@@ -45,14 +48,14 @@ static int f_image(void *u, int k, int *w, int *h) {   /* a PNG's size from its 
     if (!dom_attr(D, k, "src", &src, &sn) || sn > 900) return 0;
     for (unsigned i = 0; i < sn; i++) if (src[i] == '?') sn = i;
     char path[2048]; snprintf(path, sizeof path, "%s/%.*s", dir, (int)sn, src);
-    FILE *f = fopen(path, "rb"); if (!f) return 0;
+    FILE *f = file_at(path); if (!f) return 0;
     unsigned char b[24]; size_t got = fread(b, 1, 24, f); fclose(f);
     if (got < 24 || memcmp(b + 1, "PNG", 3)) return 0;
     *w = (int)((unsigned)b[16] << 24 | b[17] << 16 | b[18] << 8 | b[19]) * CSS_FX; *h = (int)((unsigned)b[20] << 24 | b[21] << 16 | b[22] << 8 | b[23]) * CSS_FX;
     return 1;
 }
 static char *slurp(const char *path, unsigned *n) {
-    FILE *f = fopen(path, "rb"); if (!f) return 0;
+    FILE *f = file_at(path); if (!f) return 0;
     fseek(f, 0, SEEK_END); long z = ftell(f); fseek(f, 0, SEEK_SET);
     char *b = malloc((size_t)z + 1); *n = (unsigned)fread(b, 1, (size_t)z, f); fclose(f); b[*n] = 0; return b;
 }

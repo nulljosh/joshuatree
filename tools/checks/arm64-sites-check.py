@@ -166,9 +166,9 @@ try:
         pressed = 0
         for op, arg, aim in j["steps"]:
             w = well()
-            def scan(pick):   # what pick finds among the lines drawn since the page (or the last scroll); else page down, up to 15 times
+            def scan(pick):   # what pick finds among the lines drawn since the page (or the last scroll); else page down, up to 30 times (26.27.0: was 15; a grid's columns are narrower, so MDN's article is longer)
                 look = page_mark
-                for _ in range(16):
+                for _ in range(31):
                     got = pick(since(look))
                     if got: return got
                     look = len(uart()); key("pgdn"); time.sleep(1.2)

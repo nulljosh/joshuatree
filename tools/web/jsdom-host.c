@@ -4,15 +4,18 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include "jsdom.h"
 #include "webgl.h"
+/* a file to read, or 0: on Linux a folder opens too, and tells its size as LONG_MAX */
+static FILE *file_at(const char *path) { struct stat st; return stat(path, &st) == 0 && S_ISREG(st.st_mode) ? fopen(path, "rb") : 0; }
 static void say(const char *l) { fprintf(stderr, "%s\n", l); }
 static char dir[1024];
 static char *load(void *u, int k, const char *src, unsigned *n) {   /* a script beside the page (src relative to it, no scheme) */
     (void)u; (void)k;
     if (strstr(src, "://") || src[0] == '/') return 0;
     char path[2048]; snprintf(path, sizeof path, "%s/%s", dir, src);
-    FILE *f = fopen(path, "rb"); if (!f) return 0;
+    FILE *f = file_at(path); if (!f) return 0;
     fseek(f, 0, SEEK_END); long m = ftell(f); rewind(f);
     char *b = malloc((size_t)m + 1);
     if (!b || fread(b, 1, (size_t)m, f) != (size_t)m) { fclose(f); free(b); return 0; }
@@ -22,7 +25,7 @@ static char *load(void *u, int k, const char *src, unsigned *n) {   /* a script 
    an address under the page's own is read from beside the page. JT_NET=1 prints each one asked for. */
 static char page_at[1024];
 static char *file(const char *path, unsigned *n) {
-    FILE *f = fopen(path, "rb"); if (!f) return 0;
+    FILE *f = file_at(path); if (!f) return 0;
     fseek(f, 0, SEEK_END); long m = ftell(f); rewind(f);
     char *b = malloc((size_t)m + 1);
     if (!b || fread(b, 1, (size_t)m, f) != (size_t)m) { fclose(f); free(b); return 0; }
