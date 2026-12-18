@@ -14,29 +14,40 @@
  * (burrow: view=N, burrow: saved view=N, burrow: cwd=PATH n=COUNT) let the
  * ring-3 check follow it. Not reproduced: opening a file in another app,
  * drag to Trash.
+ *
+ * 26.24.2, the mobbin pass (Finder, Transmit, Commander One, Documents): white and cool grey, blue folders, pages with a
+ * colour for their kind, names centred under them, the list with Kind and Size, a path whose parts and Back are to click,
+ * and a panel on the right that says what the chosen thing is and reads the start of a text file. Drawn at 2x.
  */
 #include "jtsys.h"
 #include "libjt/text.h"
+#include "libjt/hires.h"
 
-#define BG     0x00FAF8F6
+#define BG     0x00FFFFFF
 #define INK    0x001C1C1E
-#define DIM    0x00807468
-#define SEL    0x00EDE6DC
-#define BTN    0x00EFEBE4
-#define BTN_ON 0x00E5DCCC
-#define BARK   0x00A8875A
-#define CREAM  0x00F3EEE5
-#define FOLD   0x00E5DCCC
-#define LINES  0x00CFC4B2
+#define DIM    0x00636368
+#define SEL    0x00DCEBFD
+#define BTN    0x00F2F2F7
+#define BTN_ON 0x000062CC
+#define RULE   0x00DCDCE1
+#define BLUE   0x000062CC
+#define FOLD_B 0x003D94EE   /* a folder's back and tab */
+#define FOLD_F 0x006BB2F8   /* its front */
+#define PAGE   0x00FFFFFF
+#define EDGE   0x00B4B4BC
+#define LINES  0x00C8C8D0
 
-#define TB_Y 36
+#define TB_Y 9
 #define TB_W 64
-#define TB_H 22
-#define LIST_Y0 76
-#define LIST_H 18
-#define TILE 84
-#define ICON 40
-#define ICON_TOP 76
+#define TB_H 23
+#define TOP_H 41
+#define LIST_Y0 72
+#define LIST_H 24
+#define TILE 96
+#define ICON 44
+#define ICON_TOP 58
+#define SIDE_W (win.width >= 700 ? 220 : 0)   /* the panel about the chosen one */
+#define LOOK 360
 
 extern char _user_end[];
 
@@ -47,17 +58,13 @@ static int count JT_DATA = 0;
 static char cwd[JT_PATH_MAX + 1] JT_DATA = {0};
 static int sel JT_DATA = 0;
 static int view JT_DATA = 1; /* 0 list, 1 icons */
+static int top JT_DATA = 0;   /* the first row shown */
+static int looked JT_DATA = -1;   /* whose start `look` holds */
+static char *look JT_DATA = 0;
 
-static void rect(int x, int y, int w, int h, unsigned c) {
-    if (x < 0) { w += x; x = 0; }
-    if (y < 0) { h += y; y = 0; }
-    if (x + w > (int)win.width)  w = (int)win.width - x;
-    if (y + h > (int)win.height) h = (int)win.height - y;
-    for (int yy = 0; yy < h; yy++) {
-        unsigned *row = win.pixels + (unsigned)(y + yy) * win.width + (unsigned)x;
-        for (int xx = 0; xx < w; xx++) row[xx] = c;
-    }
-}
+static void rect(int x, int y, int w, int h, unsigned c) { jt_fill(&win, x, y, w, h, c); }
+static void pill(int x, int y, int w, unsigned c) { rect(x + 11, y, w - 22, TB_H, c); jt_disc(&win, x + 11, y + 11, 11, c); jt_disc(&win, x + w - 12, y + 11, 11, c); }
+static void mid(int face, const char *s, int x, int w, int y, unsigned fg) { jt_text_draw(&win, face, x + (w - jt_text_width(face, s)) / 2, y, fg, s); }
 static void text(const char *s, int x, int y, unsigned fg) { jt_text_draw(&win, JT_FACE_BODY, x, y, fg, s); }
 
 /* A file name as the line(s) it needs. A short name stays on one line. A longer one breaks onto a second
@@ -71,7 +78,6 @@ static int fits_n(const char *s, int n, int maxw) {
 static void label(char *l1, char *l2, const struct jt_dirent *e, int maxw, int lines) {
     char full[LABEL_BUF]; int n = 0;
     while (e->name[n] && n < JT_DIRENT_NAME - 1) { full[n] = e->name[n]; n++; }
-    if (e->is_dir) full[n++] = '/';
     full[n] = 0; l1[0] = 0; l2[0] = 0;
     if (fits_n(full, n, maxw)) { for (int i = 0; i <= n; i++) l1[i] = full[i]; return; }
     if (lines == 1) {
@@ -97,13 +103,13 @@ static void label(char *l1, char *l2, const struct jt_dirent *e, int maxw, int l
     }
 }
 
-static int tb_x(int i) { return 20 + i * (TB_W + 8); }
+static int tb_x(int i) { return (int)win.width - 20 - (2 - i) * (TB_W + 8) + 8; }
 static int tb_at(int cx, int cy) {
     if (cy < TB_Y || cy >= TB_Y + TB_H) return -1;
     for (int i = 0; i < 2; i++) if (cx >= tb_x(i) && cx < tb_x(i) + TB_W) return i;
     return -1;
 }
-static int cols(void) { int w = ((int)win.width - 40) / TILE; return w < 1 ? 1 : w; }
+static int cols(void) { int w = ((int)win.width - SIDE_W - 32) / TILE; return w < 1 ? 1 : w; }
 
 static void view_load(void) {
     char b[16];
@@ -143,66 +149,152 @@ static void say_cwd(void) {
 static void reload(void) {
     int r = jt_readdir(cwd, raw, JT_READDIR_MAX);
     int n = r < 0 ? 0 : (r > JT_READDIR_MAX ? JT_READDIR_MAX : r);
-    count = 0;
+    count = 0; looked = -1; top = 0;
     for (int i = 0; i < n; i++) if (raw[i].is_dir) order[count++] = i;
     for (int i = 0; i < n; i++) if (!raw[i].is_dir) order[count++] = i;
     if (sel >= count) sel = count > 0 ? count - 1 : 0;
 }
 
-static void glyph(int x, int y, int size, int is_dir) {
-    if (is_dir) {
-        rect(x, y + size / 6, size * 2 / 5, size / 6, BARK);
-        rect(x, y + size / 3, size, size - size / 3, CREAM);
-        rect(x, y + size / 3, size, 2, BARK);
-        rect(x, y + size - 2, size, 2, BARK);
-        rect(x, y + size / 3, 2, size - size / 3, BARK);
-        rect(x + size - 2, y + size / 3, 2, size - size / 3, BARK);
-    } else {
-        int fold = size / 4;
-        rect(x, y, size, size, CREAM);
-        rect(x, y, 2, size, BARK);
-        rect(x + size - 2, y, 2, size, BARK);
-        rect(x, y, size, 2, BARK);
-        rect(x, y + size - 2, size, 2, BARK);
-        rect(x + size - fold, y, fold, 2, FOLD);
-        rect(x + size - fold, y, 2, fold, FOLD);
-        for (int i = 0; i < 3; i++) rect(x + size / 5, y + size / 2 + i * 6, size * 3 / 5, 2, LINES);
+/* What a file is, from the end of its name: the word for it, and its colour. */
+static const struct { const char *ext, *kind; unsigned c; } KIND[] = {
+    {"TXT", "Text", 0x0063748A}, {"MD", "Text", 0x0063748A}, {"BIN", "Program", 0x002E9E6B}, {"APP", "App", 0x002E9E6B},
+    {"WAV", "Sound", 0x00D6417F}, {"MP3", "Sound", 0x00D6417F}, {"BMP", "Picture", 0x00E09A00}, {"JPG", "Picture", 0x00E09A00},
+    {"PNG", "Picture", 0x00E09A00}, {"HTM", "Web page", 0x007A5AE0}, {0, "File", 0x008E8E93} };
+static int kind_of(const struct jt_dirent *e) {
+    int n = 0, dot = -1, k = 0;
+    for (; n < JT_DIRENT_NAME && e->name[n]; n++) if (e->name[n] == '.') dot = n;
+    for (; KIND[k].ext; k++) {
+        int i = 0;
+        while (dot >= 0 && KIND[k].ext[i] && (e->name[dot + 1 + i] & ~32) == KIND[k].ext[i]) i++;
+        if (dot >= 0 && i && !KIND[k].ext[i] && !e->name[dot + 1 + i]) break;
+    }
+    return k;
+}
+/* "262 bytes", "33 KB", "1.4 MB" */
+static void size_of(char *b, unsigned v) {
+    const char *u = " bytes"; int tenth = -1, l = 0, nd = 0; char d[12];
+    if (v >= 1048576u) { tenth = (int)(v % 1048576u * 10u / 1048576u); v /= 1048576u; u = " MB"; }
+    else if (v >= 10000u) { v = (v + 512u) / 1024u; u = " KB"; }
+    do d[nd++] = (char)('0' + v % 10u); while (v /= 10u);
+    while (nd) b[l++] = d[--nd];
+    if (tenth >= 0) { b[l++] = '.'; b[l++] = (char)('0' + tenth); }
+    while (*u) b[l++] = *u++;
+    b[l] = 0;
+}
+
+/* A rectangle with round corners of radius r. */
+static void slab(int x, int y, int w, int h, int r, unsigned c) {
+    rect(x + r, y, w - 2 * r, h, c); rect(x, y + r, w, h - 2 * r, c);
+    for (int i = 0; i < 4; i++) jt_disc(&win, i & 1 ? x + w - 1 - r : x + r, i & 2 ? y + h - 1 - r : y + r, r, c);
+}
+static void glyph(int x, int y, int size, const struct jt_dirent *e) {
+    if (e->is_dir) {
+        int r = size / 16 + 1;
+        slab(x, y + size / 8, size * 2 / 5, size / 2, r, FOLD_B);
+        slab(x, y + size / 4, size, size / 2, r, FOLD_B);
+        slab(x, y + size * 3 / 8, size, size / 2, r, FOLD_F);
+        return;
+    }
+    int w = size * 3 / 4, fold = size / 4, k = kind_of(e); x += (size - w) / 2;
+    rect(x, y, w - fold, size, EDGE); rect(x, y + fold, w, size - fold, EDGE);
+    rect(x + 1, y + 1, w - fold - 1, size - 2, PAGE); rect(x + 1, y + fold, w - 2, size - fold - 1, PAGE);
+    for (int i = 0; i < fold; i++) rect(x + w - fold, y + i, i + 1, 1, LINES);
+    if (size < 30) { rect(x + 1, y + size - 5, w - 2, 4, KIND[k].c); return; }
+    for (int i = 0; i < 3; i++) rect(x + 6, y + size / 4 + i * 5, w - 12 - (i == 2 ? 6 : 0) - (i ? 0 : fold - 4), 2, LINES);
+    rect(x + 1, y + size * 5 / 8, w - 2, size * 3 / 8 - 1, KIND[k].c);
+}
+
+/* The path as parts to click, "Files > DOCS": part 0 is the root. Returns where part i starts, draws when asked. */
+static int crumb(int draw_it, int px) {
+    int x = 20 + (cwd[0] ? 72 : 0), part = 0, i = 0; char b[JT_DIRENT_NAME + 1] = "Files";
+    for (;;) {
+        int last = !cwd[i], w = jt_text_width(last ? JT_FACE_BOLD : JT_FACE_BODY, b);
+        if (draw_it && x + w < tb_x(0) - 12) jt_text_draw(&win, last ? JT_FACE_BOLD : JT_FACE_BODY, x, TB_Y + 3, last ? INK : BLUE, b);
+        if (!draw_it && px >= x && px < x + w) return last ? -1 : part;
+        x += w; if (last) return -1;
+        if (draw_it && x + 20 < tb_x(0) - 12) text(">", x + 7, TB_Y + 3, DIM);
+        x += 22; part++;
+        if (cwd[i] == '/') i++;
+        int n = 0; while (cwd[i] && cwd[i] != '/') { if (n < JT_DIRENT_NAME) b[n++] = cwd[i]; i++; }
+        b[n] = 0;
+    }
+}
+
+static void panel(void) {
+    int x = (int)win.width - SIDE_W, w = SIDE_W, y = TOP_H + 18; char b[40];
+    rect(x, TOP_H, w, (int)win.height - TOP_H, BTN); rect(x, TOP_H, 1, (int)win.height - TOP_H, RULE);
+    if (!count) return;
+    const struct jt_dirent *e = &raw[order[sel]]; char lb[LABEL_BUF], lb2[LABEL_BUF];
+    glyph(x + (w - 64) / 2, y, 64, e); y += 76;
+    label(lb, lb2, e, w - 24, 1); mid(JT_FACE_BOLD, lb, x, w, y, INK); y += 20;
+    size_of(b, e->size);
+    mid(JT_FACE_BODY, e->is_dir ? "Folder" : KIND[kind_of(e)].kind, x, w, y, DIM); y += 18;
+    if (!e->is_dir) { mid(JT_FACE_BODY, b, x, w, y, DIM); y += 18; }
+    if (looked != order[sel]) {   /* the start of a text file, read once for each one chosen */
+        char p[JT_PATH_MAX + 1]; int l = 0, n = 0; looked = order[sel];
+        while (cwd[l]) { p[l] = cwd[l]; l++; }
+        if (l) p[l++] = '/';
+        for (int i = 0; e->name[i] && l < JT_PATH_MAX; i++) p[l++] = e->name[i];
+        p[l] = 0;
+        if (!e->is_dir && KIND[kind_of(e)].c == KIND[0].c) n = jt_readat(p, 0, look, LOOK - 1);
+        look[n > 0 ? n : 0] = 0;
+    }
+    if (!look[0]) return;
+    y += 10; rect(x + 16, y, w - 32, (int)win.height - y - 16, BG);
+    int tx = x + 26, right = x + w - 26, cx = tx; y += 8;
+    for (const char *s = look; *s && y + 18 < (int)win.height - 16;) {
+        if (*s == '\n') { cx = tx; y += 18; s++; continue; }
+        char word[24]; int n = 0; const char *from = s;
+        while (*s && *s != '\n' && n < 23) { word[n++] = *s >= 32 && *s < 127 ? *s : ' '; if (*s++ == ' ') break; }
+        word[n] = 0;
+        if (cx > tx && cx + jt_text_width(JT_FACE_BODY, word) > right) { cx = tx; y += 18; s = from; continue; }
+        cx = jt_text_draw(&win, JT_FACE_BODY, cx, y, INK, word);
     }
 }
 
 static void draw(void) {
     char lb[LABEL_BUF], lb2[LABEL_BUF];
-    rect(0, 0, (int)win.width, (int)win.height, BG);
+    int W = (int)win.width - SIDE_W, H = (int)win.height, c = cols();
+    rect(0, 0, (int)win.width, H, BG);
     const char *names[2] = {"List", "Icons"};
     for (int i = 0; i < 2; i++) {
-        rect(tb_x(i), TB_Y, TB_W, TB_H, i == view ? BTN_ON : BTN);
-        jt_text_draw(&win, i == view ? JT_FACE_BOLD : JT_FACE_BODY, tb_x(i) + 8, TB_Y + 3, INK, names[i]);
+        pill(tb_x(i), TB_Y, TB_W, i == view ? BTN_ON : BTN);
+        mid(JT_FACE_BODY, names[i], tb_x(i), TB_W, TB_Y + 3, i == view ? BG : BLUE);
     }
-    if (cwd[0]) text(cwd, tb_x(2) + 8, TB_Y + 3, DIM);
-    if (!count) { text("(empty, or no filesystem mounted)", 20, LIST_Y0, DIM); }
+    if (cwd[0]) { pill(20, TB_Y, 60, BTN); mid(JT_FACE_BODY, "Back", 20, 60, TB_Y + 3, BLUE); }
+    crumb(1, 0);
+    rect(0, TOP_H - 1, (int)win.width, 1, RULE);
+    /* 26.24.2: a long folder scrolls, the chosen one always on screen */
+    int line = view == 1 ? sel / c : sel, fit = (H - (view == 1 ? ICON_TOP : LIST_Y0) - 4) / (view == 1 ? TILE : LIST_H);
+    if (fit < 1) fit = 1;
+    if (line < top) top = line;
+    if (line >= top + fit) top = line - fit + 1;
+    if (!count) { text("Nothing in this folder", 20, LIST_Y0, DIM); }
     else if (view == 1) {
-        int c = cols();
-        for (int i = 0; i < count; i++) {
-            int x = 20 + (i % c) * TILE, y = ICON_TOP + (i / c) * TILE;
-            if (y + TILE > (int)win.height) break;
+        for (int i = top * c; i < count && i < (top + fit) * c; i++) {
+            int x = 20 + (i % c) * TILE, y = ICON_TOP + (i / c - top) * TILE;
             const struct jt_dirent *e = &raw[order[i]];
-            if (i == sel) rect(x - 4, y - 4, TILE - 8, TILE - 8, SEL);
-            glyph(x + (TILE - 8 - ICON) / 2, y, ICON, (int)e->is_dir);
-            label(lb, lb2, e, TILE - 8, 2);
-            text(lb, x, y + ICON + 6, INK);
-            if (lb2[0]) text(lb2, x, y + ICON + 6 + LIST_H - 2, INK);
+            if (i == sel) rect(x - 4, y - 6, TILE - 4, TILE - 4, SEL);
+            glyph(x + (TILE - 12 - ICON) / 2, y, ICON, e);
+            label(lb, lb2, e, TILE - 12, 2);
+            mid(JT_FACE_BODY, lb, x, TILE - 12, y + ICON + 6, INK);
+            if (lb2[0]) mid(JT_FACE_BODY, lb2, x, TILE - 12, y + ICON + 22, INK);
         }
     } else {
-        for (int i = 0; i < count; i++) {
-            int y = LIST_Y0 + i * LIST_H;
-            if (y + LIST_H > (int)win.height - 24) break;
+        int kx = W - 190, sx = W - 20;
+        text("Name", 46, TOP_H + 7, DIM); text("Kind", kx, TOP_H + 7, DIM); text("Size", sx - jt_text_width(JT_FACE_BODY, "Size"), TOP_H + 7, DIM);
+        rect(20, LIST_Y0 - 5, W - 40, 1, RULE);
+        for (int i = top; i < count && i < top + fit; i++) {
+            int y = LIST_Y0 + (i - top) * LIST_H;
             const struct jt_dirent *e = &raw[order[i]];
-            if (i == sel) rect(16, y - 3, (int)win.width - 32, LIST_H, SEL);
-            label(lb, lb2, e, (int)win.width - 48, 1);
-            text(lb, 20, y - 1, INK);
+            if (i == sel) rect(12, y - 3, W - 24, LIST_H, SEL);
+            glyph(20, y, 18, e);
+            label(lb, lb2, e, kx - 60, 1); text(lb, 46, y + 1, INK);
+            text(e->is_dir ? "Folder" : KIND[kind_of(e)].kind, kx, y + 1, DIM);
+            if (!e->is_dir) { size_of(lb, e->size); text(lb, sx - jt_text_width(JT_FACE_BODY, lb), y + 1, DIM); }
         }
     }
-    text("1/2 view   arrows move   enter opens   backspace up   esc closes", 20, (int)win.height - 28, DIM);
+    if (SIDE_W) panel();
 }
 
 static void open_dir(const char *name) {
@@ -236,8 +328,8 @@ static void open_sel(void) {
 __attribute__((section(".text.start"), used))
 void _start(int argc, char **argv) {
     (void)argc; (void)argv;
-    if (jt_window_open(&win) != 0 || !win.pixels) { jt_write(2, "burrow: no window\n", 18); jt_exit(1); }
-    raw = (struct jt_dirent *)(((unsigned)_user_end + 15u) & ~15u);
+    if (jt_window_open_hires(&win) != 0 || !win.pixels) { jt_write(2, "burrow: no window\n", 18); jt_exit(1); }
+    raw = (struct jt_dirent *)(((unsigned)_user_end + 15u) & ~15u); look = (char *)(raw + JT_READDIR_MAX); look[0] = 0;
     cwd[0] = 0;
     view_load();
     reload();
@@ -255,14 +347,22 @@ void _start(int argc, char **argv) {
         if (r != 1) break;
         if (ev.kind == JT_EV_CLICK) {
             int tb = tb_at(ev.a, ev.b);
-            if (tb >= 0) set_view(tb);
+            if (tb >= 0) { set_view(tb); top = 0; }
+            else if (ev.b < TOP_H) {
+                int part = cwd[0] && ev.a >= 20 && ev.a < 80 ? -2 : crumb(0, ev.a);
+                if (part == -2) go_up();
+                else if (part >= 0) {   /* a part of the path: up until that one is the folder */
+                    int deep = 1; for (int i = 0; cwd[i]; i++) deep += cwd[i] == '/';
+                    if (cwd[0]) while (deep-- > part) go_up();
+                }
+            } else if (ev.a >= (int)win.width - SIDE_W) {}
             else {
                 int hit = -1;
                 if (view == 1) {
                     int c = cols();
-                    int col = (ev.a - 16) / TILE, row = (ev.b - (ICON_TOP - 4)) / TILE;
-                    if (ev.a >= 16 && ev.b >= ICON_TOP - 4 && col < c) hit = row * c + col;
-                } else if (ev.b >= LIST_Y0 - 3) hit = (ev.b - (LIST_Y0 - 3)) / LIST_H;
+                    int col = (ev.a - 16) / TILE, row = (ev.b - (ICON_TOP - 6)) / TILE + top;
+                    if (ev.a >= 16 && ev.b >= ICON_TOP - 6 && col < c) hit = row * c + col;
+                } else if (ev.b >= LIST_Y0 - 3) hit = (ev.b - (LIST_Y0 - 3)) / LIST_H + top;
                 if (hit >= 0 && hit < count) {
                     if (hit == sel) open_sel(); else sel = hit;
                 }
@@ -272,15 +372,16 @@ void _start(int argc, char **argv) {
             if (k == JT_KEY_ESC) break;
             if (k == '`') { jt_write(1, "burrow: crashing on purpose\n", 28); *(volatile int *)0 = 1; }
             int c = view == 1 ? cols() : 1;
-            if (k == '1') set_view(0);
-            else if (k == '2') set_view(1);
+            if (k == '1') { set_view(0); top = 0; }
+            else if (k == '2') { set_view(1); top = 0; }
             else if (k == 8) go_up();
             else if (k == JT_KEY_ENTER) open_sel();
             else if (k == JT_KEY_UP) { if (sel - c >= 0) sel -= c; }
             else if (k == JT_KEY_DOWN) { if (sel + c < count) sel += c; }
             else if (k == JT_KEY_LEFT && view == 1) { if (sel > 0) sel--; }
             else if (k == JT_KEY_RIGHT && view == 1) { if (sel < count - 1) sel++; }
-        } else { flags = JT_POLL_PRESENT; continue; }
+        } else if (ev.kind == JT_EV_WHEEL) { int c = view == 1 ? cols() : 1; sel += ev.a > 0 ? -c : c; if (sel >= count) sel = count - 1; if (sel < 0) sel = 0; }
+        else { flags = JT_POLL_PRESENT; continue; }
         draw();
         flags = JT_POLL_PRESENT;
     }

@@ -84,12 +84,10 @@ PARK = (480, 200)
 # reused here for step 7's Compose-sends-into-the-list-window proof.
 VX, VY, VW, VH = 78, 72, 804, 345
 INK = (0x1C, 0x1C, 0x1E)
-# A pixel inside both windows' rects where Notes' browse view draws the lit
-# NOTES column header band (user/notes.c draw_list: BAND 0xEAE4DC at window
-# x 186..406, y 58..76, i.e. screen 324..544 x 190..208 for a window at
-# (130,100)) and Files shows its flat (250,248,246) background, so it tells
-# which of the two is on top.
-NOTES_PROBE = (500, 199)
+# A pixel inside both windows' rects: the left end of Notes' blue New Note button
+# (user/notes.c pill, window x 20..., y 9..31, so screen (166, 152) for a window at
+# (130,100)), over whatever Files draws there, so it tells which of the two is on top.
+NOTES_PROBE = (166, 152)
 SLOTS = ["Apps", "Files", "Mail", "Calendar", "Notes", "Reminders", "Terminal", "Samantha", "Weather", "Stocks", "Settings", "Trash"]
 
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -234,16 +232,12 @@ try:
     if not w0_still_here: fails.append("multi-window: opening Notes closed/hid Files instead of both staying open")
     if not w1_here: fails.append("multi-window: Notes' own window never appeared while Files was open")
 
-    # Real content, not just chrome: Notes' browse-view header band lives inside
-    # window 1's content rect, over Files' flat background, so a changed
-    # pixel can only be window 1's real content drawn on top.
-    # Measured against a real framebuffer dump: the header band is
-    # (234,228,220) where Files shows its flat (250,248,246) background.
+    # Real content, not just chrome: Notes' New Note button is inside window 1's content rect, over Files.
     files_bg = pixel(img1, *NOTES_PROBE)
     notes_band = pixel(img2, *NOTES_PROBE)
-    notes_band_present = close(notes_band, files_bg) > 12
-    print(f"Notes' selected-row band colour at its real position: {notes_band} (Files' own pixel there: {files_bg}) present={notes_band_present}")
-    if not notes_band_present: fails.append("multi-window: Notes window open but its real browse-view row band is missing (frozen/blank window)")
+    notes_band_present = close(notes_band, files_bg) > 12 and close(notes_band, (0x00, 0x62, 0xCC)) <= 12
+    print(f"Notes' New Note button colour at its real position: {notes_band} (Files' own pixel there: {files_bg}) present={notes_band_present}")
+    if not notes_band_present: fails.append("multi-window: Notes window open but its New Note button is missing (frozen/blank window)")
 
     # Files' own content must still be real too, not frozen mid-transition:
     # re-sample its title strip, it must differ from flat background same
