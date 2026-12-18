@@ -18,7 +18,10 @@ if not (shutil.which("cc") and shutil.which("clang")): print("SKIP: no cc or cla
 tmp = Path(scratch_dir("jsdomfuzz"))
 objs = [o for o in qjs_host.objects(tmp) if "qjs_" in Path(o).name]
 jh = tmp / "jsdom-host-asan"
-r = subprocess.run(["clang", "-O1", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-fno-sanitize=float-cast-overflow", "-w", "-I" + str(root / "user"),
+# glibc declares these as never taking a null pointer, not even for no bytes, and the sanitizer holds callers to it; macOS does not say so. Said here, a Mac finds what CI finds.
+(tmp / "strict.h").write_text("#include <string.h>\n" + "".join("%s __attribute__((nonnull));\n" % d for d in (
+    "void *memcpy(void *, const void *, size_t)", "void *memmove(void *, const void *, size_t)", "void *memset(void *, int, size_t)", "int memcmp(const void *, const void *, size_t)", "size_t strlen(const char *)")))
+r = subprocess.run(["clang", "-O1", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-fno-sanitize=float-cast-overflow", "-w", "-D_FORTIFY_SOURCE=0", "-include", str(tmp / "strict.h"), "-I" + str(root / "user"),
                     "-I" + str(root / "third_party/quickjs"), "-o", str(jh), str(root / "tools/web/jsdom-host.c"), str(root / "user/jsdom.c"),
                     str(root / "drivers/dom.c"), str(root / "user/webgl.c"), str(root / "user/glsl.c"), *objs, "-lm"], capture_output=True, text=True)
 if r.returncode: print(r.stderr[-2000:]); print("FAIL: jsdom-host did not build with the sanitizers"); sys.exit(1)

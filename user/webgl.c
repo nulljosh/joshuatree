@@ -516,8 +516,8 @@ static JSValue gl(JSContext *c, JSValueConst this_val, int argc, JSValueConst *v
     }
     case G_BUF: return JS_NewInt32(c, NEW(B, nB));
     case G_BUFDATA: { if (!HAS(B, nB, a[0])) break; struct buf *b = &B[a[0]]; drop(b->p, b->n); b->p = 0; b->n = 0; p = JS_IsNumber(v[1]) ? (n = a[1] > 0 ? (u32)a[1] : 0, (u8 *)0) : bytes(c, v[1], &n); b->p = get(n); if (!b->p) return JS_ThrowOutOfMemory(c); b->n = n; if (p) memcpy(b->p, p, n); break; }
-    case G_BUFSUB: { if (!HAS(B, nB, a[0])) break; struct buf *b = &B[a[0]]; p = bytes(c, v[2], &n); if (p && a[1] >= 0 && (u32)a[1] <= b->n && n <= b->n - (u32)a[1]) memcpy(b->p + a[1], p, n); break; }
-    case G_GETBUF: { if (!HAS(B, nB, a[0])) break; struct buf *b = &B[a[0]]; p = bytes(c, v[2], &n); if (p && a[1] >= 0 && (u32)a[1] <= b->n && n <= b->n - (u32)a[1]) memcpy(p, b->p + a[1], n); break; }
+    case G_BUFSUB: { if (!HAS(B, nB, a[0])) break; struct buf *b = &B[a[0]]; p = bytes(c, v[2], &n); if (p && n && a[1] >= 0 && (u32)a[1] <= b->n && n <= b->n - (u32)a[1]) memcpy(b->p + a[1], p, n); break; }
+    case G_GETBUF: { if (!HAS(B, nB, a[0])) break; struct buf *b = &B[a[0]]; p = bytes(c, v[2], &n); if (p && n && a[1] >= 0 && (u32)a[1] <= b->n && n <= b->n - (u32)a[1]) memcpy(p, b->p + a[1], n); break; }
     case G_BUFFREE: if (HAS(B, nB, a[0])) { drop(B[a[0]].p, B[a[0]].n); memset(&B[a[0]], 0, sizeof *B); } break;
     case G_TEX: { int k = NEW(T, nT); if (k) { T[k].min = 0x2702; T[k].mag = 0x2601; T[k].ws = T[k].wt = T[k].wr = 0x2901; } return JS_NewInt32(c, k); }
     case G_TEXIMG: case G_TEXSUB: {                              /* image: tex, face, level, inner, w, h, d, fmt, type, data, align, flip, premul; sub: x, y, z in place of inner, at the end */
