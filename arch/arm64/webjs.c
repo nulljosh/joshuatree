@@ -15,6 +15,8 @@ int page_live(void); void page_end(void); void page_tell(const char *s, unsigned
 void app_tick(void); void input_drain(void); void browser_view(int *w, int *h);
 unsigned long heap_mark(void); void heap_release(unsigned long m);
 int browser_resolve(const char *href, unsigned n, char *out, unsigned *num); int browser_get(const char *url, char **body, unsigned *n);   /* browser.c */
+int browser_get_own(const char *url, const char *page, char **body, unsigned *n);   /* browser.c, 27 */
+unsigned page_asked(const char **url); void page_answer(unsigned id, int status, const char *body, unsigned n);   /* appwin.c, 27 */
 
 #define SCRIPT_SECS 20   /* a page's scripts, start to end */
 #define EXT_MAX 16      /* 26.3.0: <script src> files fetched for one page; later ones do not load */
@@ -101,6 +103,25 @@ static void drop_page(void) {
     if (sd_enter_jt(0)) { fat_delete("PAGE.HTM"); fat_delete("PAGEJS.HTM"); fat_delete("PAGE.ARG"); fat_cwd_set(0); }
     kept = 0; kept_ext = 0; nev = 0; events[0] = 0;
 }
+/* 27: a module, an import() or a fetch() the page's scripts asked for (JT_PAGE_ASK), fetched here and handed over. Its own
+   site only (browser_get_own), and so much for one page: a script that asks for ever is told no. The log has the address up to
+   its ? alone. */
+#define ASK_MAX 400
+#define ASK_BYTES (48u << 20)
+static unsigned asks, asked_bytes;
+void page_serve(void) {
+    static char url[1024]; const char *u; unsigned id = page_asked(&u), i = 0; if (!id) return;
+    for (; u[i] && i < sizeof url - 1; i++) url[i] = u[i];
+    url[i] = 0;
+    unsigned long mark = heap_mark(); char *body = 0; unsigned n = 0;
+    int st = ++asks > ASK_MAX || asked_bytes > ASK_BYTES ? -1 : browser_get_own(url, kept_url, &body, &n);
+    if (st < 0) n = 0;
+    asked_bytes += n;
+    page_answer(id, st, body, n);
+    heap_release(mark);
+    for (i = 0; url[i]; i++) if (url[i] == '?' || url[i] == '#') url[i] = 0;
+    kputs("web: page asked for "); kputs(url); if (st < 0) kputs(", nothing came\n"); else { kputs(", "); kdec((unsigned)st); kputs(", "); kdec(n); kputs(" bytes\n"); }
+}
 /* qjs over the kept page with the events so far: 1 with the page in *out (kmalloc'd, under the caller's mark). */
 static int run(unsigned cap, char **out, unsigned *outn) {
     static char arg[sizeof kept_url + sizeof events + 32];
@@ -114,6 +135,7 @@ static int run(unsigned cap, char **out, unsigned *outn) {
     static const char words[] = "--page PAGE.HTM PAGEJS.HTM @PAGE.ARG";
     char *buf = kmalloc(cap);
     if (!buf) { kputs("web: scripts skipped, out of memory\n"); return 0; }
+    asks = asked_bytes = 0;
     unsigned long st = 1, t0 = cnt_now();
     int r = userrun_page("qjs", 3, words, sizeof words - 1, SCRIPT_SECS, &st);
     unsigned ms = (unsigned)((cnt_now() - t0) * 1000 / cnt_hz());
@@ -171,7 +193,10 @@ static int add_event(unsigned el, const char *text, unsigned tn, char **out, uns
         nev = was; events[was] = 0;
         unsigned long end = cnt_now() + cnt_hz() * 2;
         const char *t = 0; unsigned tl = 0;
-        while (page_live() && !(t = page_text(&tl)) && cnt_now() < end) { app_tick(); input_drain(); }
+        while (page_live() && !(t = page_text(&tl)) && cnt_now() < end) {
+            app_tick(); input_drain();
+            if (page_asked(0)) { unsigned long f = cnt_now(); page_serve(); end += cnt_now() - f; }   /* 27: what the click set off asks for something */
+        }
         char *b = t ? kmalloc(tl) : 0;
         if (!b) return 0;
         for (unsigned i = 0; i < tl; i++) b[i] = t[i];

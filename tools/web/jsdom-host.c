@@ -1,5 +1,6 @@
 /* jsdom-host (26.2.0): user/jsdom.c on the host. `jsdom-host page.html [url]` prints the page its scripts leave, and
-   the "jsdom: " lines (console, errors) on stderr. A <script src> is read from beside the page (26.3.0). Built by tools/checks/qjs_host.py for jsdom-host-check.py. */
+   the "jsdom: " lines (console, errors) on stderr. A <script src> is read from beside the page (26.3.0). With JT_LIVE=1 the page is kept
+   running, as the Pi keeps it, and each event is told to it. Built by tools/checks/qjs_host.py for jsdom-host-check.py. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -53,7 +54,21 @@ int main(int argc, char **argv) {
     fclose(f); b[n] = 0;
     snprintf(dir, sizeof dir, "%s", argv[1]); char *sl = strrchr(dir, '/'); if (sl) *sl = 0; else strcpy(dir, ".");
     snprintf(page_at, sizeof page_at, "%s", argc > 2 ? argv[2] : "about:blank"); jsdom_net(get, 0);
-    unsigned on; char *o = jsdom_run(b, (unsigned)n, argc > 2 ? argv[2] : "about:blank", argc > 3 ? argv[3] : 0, &on, say, load, 0);
+    unsigned on; char *o; const char *ev = argc > 3 ? argv[3] : "";
+    if (getenv("JT_LIVE")) {
+        struct jsdom_view v = { 784, 600, 1 };
+        o = jsdom_open(b, (unsigned)n, &v, argc > 2 ? argv[2] : "about:blank", 0, &on, say, load, 0);
+        int up = o && jsdom_stay(); fprintf(stderr, "live: %s\n", up ? "the page stays up" : "the page ended");
+        for (int k = 0; up && k < 3; k++) jsdom_step(1);
+        while (up && *ev) {
+            char l[1100]; unsigned m = (unsigned)strcspn(ev, "\n"); snprintf(l, sizeof l, "%.*s", (int)m, ev); ev += m + (ev[m] != 0);
+            if (!l[0]) continue;
+            int p = jsdom_event(l); for (int k = 0; k < 3; k++) jsdom_step(1);
+            unsigned q; char *t = jsdom_page(p, 1, &q); if (t) { free(o); o = t; on = q; }
+        }
+        if (up) { unsigned q; char *t = jsdom_page(0, 0, &q); fprintf(stderr, "live: %s\n", t ? "changed with nobody there" : "still"); free(t); }
+        jsdom_close();
+    } else o = jsdom_run(b, (unsigned)n, argc > 2 ? argv[2] : "about:blank", ev, &on, say, load, 0);
     if (!o) { fprintf(stderr, "jsdom-host: the page did not run\n"); return 1; }
     fwrite(o, 1, on, stdout); putchar('\n');
     if (getenv("JT_CANVAS")) for (int k = 1; k < 16; k++) {   /* 27: each canvas's picture, as DIR/canvasN.pam */

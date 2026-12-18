@@ -24,6 +24,7 @@ struct jn {
 };
 static struct jn *N;
 static int nn, ncap;
+static int dirty;   /* 27: a script has changed the tree since the page was last given */
 static void (*say)(const char *);
 
 static char *dup_n(const char *s, unsigned n) { char *p = malloc(n + 1); if (p) { memcpy(p, s, n); p[n] = 0; } return p; }
@@ -222,6 +223,7 @@ static JSValue f_settext(JSContext *ctx, JSValueConst this_val, int argc, JSValu
     (void)this_val; (void)argc; H0
     size_t n; const char *s = JS_ToCStringLen(ctx, &n, argv[1]);
     if (!s) return JS_EXCEPTION;
+    dirty = 1;
     if (N[h].type == DOM_TEXT || N[h].type == DOM_COMMENT) { free(N[h].text); N[h].text = dup_n(s, (unsigned)n); N[h].tlen = N[h].text ? (unsigned)n : 0; }
     else {
         while (N[h].first >= 0) detach(N[h].first);
@@ -237,6 +239,7 @@ static JSValue f_attr(JSContext *ctx, JSValueConst this_val, int argc, JSValueCo
     JS_FreeCString(ctx, name);
     if (N[h].type != DOM_ELEM) return magic ? JS_UNDEFINED : JS_NULL;
     if (magic == 0) { unsigned vn; const char *v = attr_of(h, low, &vn); return v ? JS_NewStringLen(ctx, v, vn) : JS_NULL; }
+    dirty = 1;
     if (magic == 2) { attr_set(h, low, 0, 1); return JS_UNDEFINED; }
     const char *val = JS_ToCString(ctx, argv[2]);
     if (!val) return JS_EXCEPTION;
@@ -268,16 +271,18 @@ static JSValue f_insert(JSContext *ctx, JSValueConst this_val, int argc, JSValue
     int c, before;
     if (arg_h(ctx, argv[1], &c)) return JS_EXCEPTION;
     if (JS_ToInt32(ctx, &before, argv[2])) return JS_EXCEPTION;
+    dirty = 1;
     if (insert(h, c, before)) return JS_ThrowTypeError(ctx, "HierarchyRequestError: that node cannot go there");
     return JS_UNDEFINED;
 }
-static JSValue f_remove(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv) { (void)this_val; (void)argc; H0 detach(h); return JS_UNDEFINED; }
+static JSValue f_remove(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv) { (void)this_val; (void)argc; H0 dirty = 1; detach(h); return JS_UNDEFINED; }
 static JSValue f_parse(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv) {   /* (html, parent, before) */
     (void)this_val; (void)argc;
     int p, before;
     if (arg_h(ctx, argv[1], &p) || JS_ToInt32(ctx, &before, argv[2])) return JS_EXCEPTION;
     size_t n; const char *s = JS_ToCStringLen(ctx, &n, argv[0]);
     if (!s) return JS_EXCEPTION;
+    dirty = 1;
     int r = parse_into(s, (unsigned)n, p, before, 0);
     JS_FreeCString(ctx, s);
     return r ? JS_ThrowOutOfMemory(ctx) : JS_UNDEFINED;
@@ -341,11 +346,26 @@ static int call(JSContext *ctx, const char *fn, int arg, const char *where) {   
     JS_FreeValue(ctx, r); JS_FreeValue(ctx, f); JS_FreeValue(ctx, g);
     return out;
 }
+/* 27: promises that failed with nobody listening, told once the jobs that might yet listen have run, as Chrome's "Uncaught (in
+   promise)": a component's update that threw was silent before, and only what it broke later was told. */
+static JSRuntime *RT; static JSContext *CX; static unsigned sum;
+#define LOST 16
+static JSValue lost[LOST][2]; static int nlost;
+static void rejected(JSContext *ctx, JSValueConst promise, JSValueConst why, JS_BOOL handled, void *u) {
+    (void)u;
+    if (!handled) { if (nlost < LOST) { lost[nlost][0] = JS_DupValue(ctx, promise); lost[nlost++][1] = JS_DupValue(ctx, why); } return; }
+    for (int i = 0; i < nlost; i++) if (JS_VALUE_GET_PTR(lost[i][0]) == JS_VALUE_GET_PTR(promise)) {
+        JS_FreeValue(ctx, lost[i][0]); JS_FreeValue(ctx, lost[i][1]); nlost--; lost[i][0] = lost[nlost][0]; lost[i][1] = lost[nlost][1]; return;
+    }
+}
 static void jobs(JSRuntime *rt) {
     for (int k = 0; k < 100000; k++) {
         JSContext *c; int r = JS_ExecutePendingJob(rt, &c);
         if (r == 0) break;
         if (r < 0) report(c, "promise");
+    }
+    for (int k = nlost; k > 0 && nlost; k--) {   /* what was lost by now: telling one can run a page's toString, which can lose another */
+        JSValue p = lost[--nlost][0], why = lost[nlost][1]; JS_FreeValue(CX, p); JS_Throw(CX, why); report(CX, "uncaught in a promise");
     }
 }
 static int scripts(int h, int *list, int n, int max) {   /* the page's scripts, in document order */
@@ -467,6 +487,7 @@ static void run_module(JSContext *ctx, JSRuntime *rt, int s, int i) {
         free(b.p);
     }
     if (JS_IsException(r)) report(ctx, where);
+    JS_SetPropertyStr(ctx, g, "__mods", JS_NewInt32(ctx, 1));
     jobs(rt);
     if (JS_IsObject(r) && JS_PromiseState(ctx, r) == JS_PROMISE_REJECTED) { JS_Throw(ctx, JS_PromiseResult(ctx, r)); report(ctx, where); }
     JS_FreeValue(ctx, r);
@@ -515,7 +536,6 @@ static int call_s(JSContext *ctx, const char *fn, const char *arg, const char *w
 }
 
 /* The page that is open: one at a time, as everything here is. */
-static JSRuntime *RT; static JSContext *CX; static unsigned sum;
 static double ms_now(void) {
 #ifdef JT_QJS
     return (double)clock() / 1000;   /* user/libc's: the generic timer, in microseconds */
@@ -535,11 +555,13 @@ static char *page(int prevented, unsigned *outn) {   /* the document as it stand
     call(CX, "__stamp", prevented, "stamp");
     puts_(&b, "<!DOCTYPE html>");
     html_of(0, &b, 0, 0);
+    call(CX, "__unstamp", 0, "stamp"); dirty = 0;
     if (b.bad) { free(b.p); return 0; }
     *outn = b.n; return b.p;
 }
 static unsigned sum_of(const char *p, unsigned n) { unsigned s = 2166136261u; for (unsigned i = 0; i < n; i++) s = (s ^ (unsigned char)p[i]) * 16777619u; return s; }
 void jsdom_close(void) {
+    while (CX && nlost) { nlost--; JS_FreeValue(CX, lost[nlost][0]); JS_FreeValue(CX, lost[nlost][1]); }
     if (CX) JS_FreeContext(CX);
     if (RT) JS_FreeRuntime(RT);
     CX = 0; RT = 0; mod_forget();
@@ -552,7 +574,7 @@ char *jsdom_open(const char *html, unsigned n, const struct jsdom_view *view, co
     char *out = 0;
     webgl_done();   /* the last page's pictures; this one's stay for webgl_picture */
     if (jn_new(DOM_ELEM, "#root") != 0 || parse_into(html, n, 0, -1, 1)) return 0;
-    JSRuntime *rt = RT = JS_NewRuntime();
+    JSRuntime *rt = RT = JS_NewRuntime(); nlost = 0;
     if (!rt) return 0;
     JS_SetMemoryLimit(rt, 64 << 20);
     JS_SetMaxStackSize(rt, 512 << 10);
@@ -565,6 +587,7 @@ char *jsdom_open(const char *html, unsigned n, const struct jsdom_view *view, co
     JS_SetPropertyStr(ctx, d, "random", JS_NewCFunction(ctx, f_random, "random", 1));
     JS_SetPropertyStr(ctx, d, "utf8", JS_NewCFunction(ctx, f_utf8, "utf8", 3));
     JS_SetModuleLoaderFunc(rt, mod_name, mod_load, 0);
+    JS_SetHostPromiseRejectionTracker(rt, rejected, 0);
     JS_SetPropertyStr(ctx, g, "__dom", d);
     JS_SetPropertyStr(ctx, g, "__url", JS_NewString(ctx, url ? url : "about:blank"));
     if (view) JS_SetPropertyStr(ctx, g, "__stay", JS_NewBool(ctx, view->stay));
@@ -586,6 +609,7 @@ char *jsdom_open(const char *html, unsigned n, const struct jsdom_view *view, co
             if (is_module(s) || (ext[i] >= 0 && (attr_of(s, "defer", &vn) || attr_of(s, "async", &vn)))) { later[nlater++] = i; continue; }
             run_script(ctx, rt, s, i, ext[i], 0);
         }
+        call(ctx, "__parsed", 0, "load");
         for (int j = 0; j < nlater; j++) {
             int s = list[later[j]]; if (N[s].ran) continue;
             if (is_module(s)) run_module(ctx, rt, s, later[j]); else run_script(ctx, rt, s, later[j], ext[later[j]], 1);
@@ -609,10 +633,11 @@ char *jsdom_open(const char *html, unsigned n, const struct jsdom_view *view, co
 int jsdom_stay(void) { return CX && call_i("__golive", 0, 0) > 0; }
 int jsdom_step(int frame) { int ms = call_i("__step", frame, 0); jobs(RT); return ms < 0 ? 1000 : ms; }
 int jsdom_event(const char *line) {
-    if (line[0] >= '0' && line[0] <= '9') { int p = call_s(CX, "__event", line, "click") > 0; jobs(RT); return p; }
+    if ((line[0] >= '0' && line[0] <= '9') || line[0] == '#') { int p = call_s(CX, "__event", line, "click") > 0; jobs(RT); return p; }
     call_i("__input", 0, line); jobs(RT); return 0;
 }
 char *jsdom_page(int prevented, int always, unsigned *outn) {
+    if (!dirty && !always) return 0;
     char *p = page(prevented, outn); if (!p) return 0;
     unsigned s = sum_of(p, *outn);
     if (s == sum && !always) { free(p); return 0; }

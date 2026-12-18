@@ -1,2 +1,5 @@
 start https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/form
 click main a[href="/en-US/docs/Web/API/HTMLFormElement/elements"] >> nth=0
+press mdn-search-button button >> nth=0
+type mdn-search-modal input	flexbox
+click mdn-search-modal [role=option] a >> nth=0

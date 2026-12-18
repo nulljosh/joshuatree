@@ -295,7 +295,10 @@ static inline int jt_proc_end(unsigned pid)                       { return jt_sy
    of at most 13 MiB, which is mapped (its address is the answer) and kept between calls; JT_PAGE_UP: the page is written, show it, and this program carries on;
    JT_PAGE_SHOW: the pictures have changed; JT_PAGE_BUSY: 1 while the last JT_PAGE_SHOW has not been drawn, 2 while the last
    JT_PAGE_HTML has not been read, 3 both; JT_PAGE_EVENT (buf, cap): the next line of what the person did (user/jsdom.h), its length, or
-   -EAGAIN with none; JT_PAGE_HTML (text, n): the page has changed, the text left alone until it has been read. */
+   -EAGAIN with none; JT_PAGE_HTML (text, n): the page has changed, the text left alone until it has been read.
+   27: JT_PAGE_ASK (struct jt_page_ask): fetch an address of the page's own site (the kernel holds to that, through redirects too)
+   into buf, one at a time; JT_PAGE_GOT (&status): the body's length and the HTTP status once it is there, -EAGAIN until then, -EIO
+   when nothing came, -E2BIG past cap; JT_PAGE_RANDOM (buf, n): n bytes, at most 256, from the kernel's entropy. */
 #define JT_SYS_PAGE 423
 #define JT_PAGE_MAP 0
 #define JT_PAGE_UP 1
@@ -303,7 +306,11 @@ static inline int jt_proc_end(unsigned pid)                       { return jt_sy
 #define JT_PAGE_BUSY 3
 #define JT_PAGE_EVENT 4
 #define JT_PAGE_HTML 5
+#define JT_PAGE_ASK 6
+#define JT_PAGE_GOT 7
+#define JT_PAGE_RANDOM 8
 #define JT_PAGE_PICS 8
+struct jt_page_ask { const char *url; char *buf; unsigned n, cap; };   /* 24 bytes on the Pi */
 struct jt_page_pic { int k, w, h; unsigned off; };
 static inline long jt_page(int op, const void *a, unsigned b)
 {

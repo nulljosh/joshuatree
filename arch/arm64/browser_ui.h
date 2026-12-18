@@ -254,7 +254,13 @@ static void br_mascot_draw(int cx, int top) {   /* the mascot, 96 logical px squ
         *px = out;
     }
 }
+static int br_modal, br_modal_top;   /* 27: a dialog is open over the page, and where the page stood before it */
+static void br_to_modal(void) {   /* it is drawn at the page's top: the view goes there when one opens, and back when it shuts */
+    int m = web_ready() && !br_textview && web_modal(); if (m == br_modal) return;
+    br_modal = m; if (m) { br_modal_top = br_top; br_top = 0; } else br_top = br_modal_top;
+}
 void browser_paint(int report) {
+    br_to_modal();
     int s = (int)window_scale(), x = br_x(), w = br_w(), y = win_ly + br_page_y(), h = br_h(), ty = win_ly + 34;
     cur_hide();
 #ifdef BR_TRACE
@@ -469,7 +475,7 @@ static void br_done(void) {   /* the load is over: its page, or why there is non
     unsigned before = br_before;
     br_under = br_loading = 0;
     if (browser_loads() != before) {
-        br_top = 0; br_sel = 0; br_web_h = -1; br_wrap();
+        br_top = 0; br_sel = 0; br_web_h = -1; br_modal = 0; br_wrap();
         if (browser_url()[0] && (br_lines || page_live())) hs_add(browser_url(), browser_title());   /* 6.7.0: Recent; 6.8.0: not a page with no words */
         if (!br_lines && !page_live() && browser_url()[0]) { con_quiet = 1; uart_puts("browser: needs javascript\n"); }
         con_quiet = 1; uart_puts("browser: page "); uart_dec(br_lines); uart_puts(br_lines == 1 ? " line\n" : " lines\n");
@@ -657,6 +663,7 @@ static int br_img; static unsigned br_drawn;
 /* 26.23.0: a page that draws in 3D goes on running (appwin.c, page_live). Each pass its new picture goes to the window, and
    the page itself when its scripts have changed it. Over its canvas the mouse is the page's: the press, the moves and the
    release, even past the edge while the button is down, and the wheel when the page listens for it. */
+unsigned page_asked(const char **url); void page_serve(void);   /* appwin.c, webjs.c: 27 */
 static int br_pg_held;
 static int br_top_px(void) { return win_ly + br_page_y(); }
 void browser_view(int *w, int *h) { int s = (int)window_scale(); *w = br_w() * s * 2 / br_zoom2(s); *h = br_h() * s * 2 / br_zoom2(s); }
@@ -703,6 +710,7 @@ void browser_tick(void) {
     if (!browser_live || nettask_live()) return;
     if (br_under) { br_done(); return; }
     if (page_live()) br_live_frame();   /* 26.23.0 */
+    if (page_live() && page_asked(0) && !br_asked) { if (!nettask_start(page_serve)) page_serve(); return; }   /* 27: its timers fetch too */
     if (br_asked) {
         br_asked = 0; br_under = 1;
         if (!nettask_start(br_body)) br_body();   /* no memory for it: in one go, as it was before 26.19.0 */

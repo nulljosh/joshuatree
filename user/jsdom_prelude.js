@@ -274,7 +274,7 @@
     click() { this.dispatchEvent(new Event("click", { bubbles: true, cancelable: true })); }
     submit() { if (D.tag(this._h) === "form") submit_get(this); }   // 26.6.0: no submit event, as in a browser
     requestSubmit() { if (D.tag(this._h) !== "form") return; const e = new Event("submit", { bubbles: true, cancelable: true }); this.dispatchEvent(e); if (!e.defaultPrevented) submit_get(this); }
-    focus() {} blur() {} scrollIntoView() {} scroll() {} scrollTo() {} scrollBy() {} animate() { return { finished: Promise.resolve(), cancel() {}, play() {}, pause() {}, addEventListener() {} }; } getAnimations() { return []; }
+    focus() {} blur() {} select() {} setSelectionRange() {} checkValidity() { return true; } reportValidity() { return true; } setCustomValidity() {} scrollIntoView() {} scroll() {} scrollTo() {} scrollBy() {} animate() { return { finished: Promise.resolve(), cancel() {}, play() {}, pause() {}, addEventListener() {} }; } getAnimations() { return []; }
     get scrollTop() { return 0; } set scrollTop(v) {} get scrollLeft() { return 0; } set scrollLeft(v) {} get offsetTop() { return 0; } get offsetLeft() { return 0; } get offsetWidth() { return 0; } get offsetHeight() { return 0; } get offsetParent() { return document.body; }
     get scrollWidth() { return 0; } get scrollHeight() { return 0; } getClientRects() { return []; } setAttributeNS(_, n, v) { this.setAttribute(n, v); } getAttributeNS(_, n) { return this.getAttribute(n); } removeAttributeNS(_, n) { this.removeAttribute(n); }
     hasAttributes() { return D.names(this._h).length > 0; } getAttributeNode(n) { const value = this.getAttribute(n); return value === null ? null : { name: String(n), value }; }
@@ -344,7 +344,8 @@
     kinds["HTML" + name + "Element"] = C; for (const t of tags.split(" ")) if (t) KINDS[t] = C.prototype;
   }
   const own = (P, o) => Object.defineProperties(P, Object.getOwnPropertyDescriptors(o));
-  own(KINDS.dialog, { returnValue: "", show() { this.open = true; }, showModal() { if (this.open) throw new DOMException("the dialog is already open", "InvalidStateError"); this.open = true; },
+  const modals = new Set();   // dialogs opened over the page, the last on top; one whose open attribute went is closed
+  own(KINDS.dialog, { returnValue: "", show() { this.open = true; }, showModal() { if (this.open) throw new DOMException("the dialog is already open", "InvalidStateError"); if (!this.isConnected) throw new DOMException("the dialog is not in the page", "InvalidStateError"); this.open = true; modals.delete(this._h); modals.add(this._h); },
     close(v) { if (!this.open) return; this.open = false; if (v !== undefined) this.returnValue = String(v); addTimer(() => this.dispatchEvent(new Event("close")), 0, [], false); }, requestClose(v) { const e = new Event("cancel", { cancelable: true }); this.dispatchEvent(e); if (!e.defaultPrevented) this.close(v); } });
   own(KINDS.slot, { assignedNodes(o) { if (!hostOf.has(topOf(this._h))) return []; const a = assigned(this._h); return (a.length || !(o && o.flatten) ? a : kidsOf(this._h)).map(node); }, assignedElements(o) { return this.assignedNodes(o).filter(n => n.nodeType === 1); } });
   for (const [t, a] of [["iframe", "sandbox"], ["a", "rel"], ["link", "rel"], ["output", "for"]]) Object.defineProperty(KINDS[t], a === "rel" ? "relList" : a === "for" ? "htmlFor" : a, { get() { return new DOMTokenList(this, a); }, set(v) { D.setattr(this._h, a, String(v)); }, configurable: true });
@@ -506,19 +507,44 @@
     }
     return out;
   }
+  // A page that stays up is drawn again and again: what compose() moves is noted first and put back after (uncompose), and
+  // a host keeps its number, so the CSS scoped to it is worked out once.
+  let undo = null; const numOf = new Map(), scoped = new Map();
+  const note = h => { if (undo && !undo.kids.has(h)) undo.kids.set(h, kidsOf(h)); };
+  const sheetEl = (p, css) => { const e = sheetOf.get(css) || D0.element("style"); if (!sheetOf.has(css)) { D0.settext(e, css); if (undo && sheetOf.size < 512) sheetOf.set(css, e); } D0.insert(p, e, -1); };
+  const sheetOf = new Map();   // an adopted sheet's <style>, kept for the next time the page is drawn (one adopter's scoped text, so one place)
+  function scopedCss(css, pre) { const k = pre + css; let v = scoped.get(k); if (v === undefined) { v = scopeCss(css, pre); if (undo && scoped.size < 2048) scoped.set(k, v); } return v; }
+  function uncompose() {   // every noted parent emptied, then given the children it had: nothing is left where compose() put it
+    const u = undo; undo = null; if (!u) return;
+    for (const h of u.kids.keys()) while (D0.first(h) >= 0) D0.remove(D0.first(h));
+    for (const [h, l] of u.kids) for (const c of l) D0.insert(h, c, -1);
+    for (const [x, css] of u.css) { D0.settext(x, css); D0.rmattr(x, "data-jt-scoped"); }
+  }
+  function raise() {   // an open modal dialog is drawn before the page, where the browser then brings the view: its layout has no layer over the page
+    const body = document.body, root = document.documentElement; let up = false;
+    if (body) for (const m of modals) {
+      if (D0.attr(m, "open") === null || !inDoc(m)) { modals.delete(m); continue; }
+      const host = hostOf.get(topOf(m)); up = [...(up || []), [m, host]];
+    }
+    return () => { if (!root) return; if (!up) { D0.rmattr(root._h, "data-jt-modal"); return; }
+      D0.setattr(root._h, "data-jt-modal", "1");
+      for (const [m, host] of up) { const w = D0.element("div"), s = host === undefined ? null : D0.attr(host, "data-jt-s"); if (s !== null) D0.setattr(w, "data-jt-s", s);   // the CSS of the shadow tree it came from still finds it
+        note(D0.parent(m)); note(body._h); D0.insert(w, m, -1); D0.insert(body._h, w, D0.first(body._h)); } };
+  }
   function compose() {   // the tree that goes back to be drawn: every shadow tree in its host's place, slots filled
     const hosts = incl(0, []).filter(h => shadowOf.has(h)).reverse();   // innermost first
     let n = 0;
     for (const h of hosts) {
       const r = shadowOf.get(h).r, slots = [];
-      for (const s of adopted.get(r) || []) if (s && s._t) { const e = D0.element("style"); D0.settext(e, s._t); D0.insert(r, e, -1); }
-      const pre = '[data-jt-s="' + ++n + '"]';   // its <style>s kept to it: Chrome scopes them, and drawn flat they would restyle the page
+      if (undo) { note(h); note(r); if (!numOf.has(h)) numOf.set(h, numOf.size + 1); n = numOf.get(h); } else n++;
+      const pre = '[data-jt-s="' + n + '"]';   // its <style>s kept to it: Chrome scopes them, and drawn flat they would restyle the page
       D0.setattr(h, "data-jt-s", String(n));
-      walk(r, x => { if (D0.tag(x) === "style") { D0.settext(x, scopeCss(D0.text(x), pre)); D0.setattr(x, "data-jt-scoped", ""); } return false; });
+      walk(r, x => { if (D0.tag(x) === "style") { const css = D0.text(x); if (undo) undo.css.push([x, css]); D0.settext(x, scopedCss(css, pre)); D0.setattr(x, "data-jt-scoped", ""); } return false; });
+      for (const s of adopted.get(r) || []) if (s && s._t) { const css = scopedCss(s._t, pre); sheetEl(r, css); D0.setattr(D0.last(r), "data-jt-scoped", ""); }
       walk(r, x => { if (D0.tag(x) === "slot") slots.push(x); return false; });
       const plan = slots.map(sl => [sl, assigned(sl)]);
       for (const [sl, a] of plan) {
-        const p = D0.parent(sl);
+        const p = D0.parent(sl); note(p); note(sl);
         if (a.length) for (const n of a) D0.insert(p, n, sl);
         else while (D0.first(sl) >= 0) D0.insert(p, D0.first(sl), sl);
         D0.remove(sl);
@@ -683,6 +709,7 @@
     createTextNode(s) { return node(D.textnode(String(s))); }
     createComment(s) { return node(D.comment(String(s))); }
     createDocumentFragment() { return node(D.fragment()); }
+    createRange() { return new Range(); } getSelection() { return selection; }
     createTreeWalker(r, show, f) { return new TreeWalker(r, show, f); } createNodeIterator(r, show, f) { return new TreeWalker(r, show, f); }
     importNode(n, deep) { return n.cloneNode(deep); } adoptNode(n) { if (D.parent(H(n)) >= 0) D.remove(n._h); return n; }
     get defaultView() { return G; } get implementation() { return { createHTMLDocument: () => { const d = node(D.element("html")); d.body = d.appendChild(node(D.element("body"))); return d; } }; }
@@ -931,6 +958,46 @@
   const adopted = new Map();   // root's node -> its sheets
   const adopts = P => Object.defineProperty(P, "adoptedStyleSheets", { get() { if (!adopted.has(this._h)) adopted.set(this._h, []); return adopted.get(this._h); }, set(l) { adopted.set(this._h, [...l]); }, configurable: true });
   adopts(ShadowRoot.prototype); adopts(Document.prototype);
+  // Intl, in Canadian English whatever the page asks for: numbers, plurals, dates and sorting as the sites here use them
+  const opts = o => ({ resolvedOptions: () => Object.assign({ locale: "en-CA", timeZone: "UTC" }, o) });
+  const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"], DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  class NumberFormat { constructor(l, o) { this._o = Object.assign({}, o); Object.assign(this, opts(this._o)); this.format = this.format.bind(this); }
+    format(v) { const o = this._o, pc = o.style === "percent", cur = o.style === "currency"; v = typeof v === "bigint" ? v : Number(v); if (v !== v) return "NaN"; if (v === Infinity || v === -Infinity) return (v < 0 ? "-" : "") + "\u221e"; if (pc) v = Number(v) * 100;
+      const lo = o.minimumFractionDigits ?? (cur ? 2 : 0), hi = o.maximumFractionDigits ?? Math.max(lo, cur ? 2 : pc ? 0 : 3);
+      let [w, f] = typeof v === "bigint" ? [String(v < 0 ? -v : v), ""] : Math.abs(v).toFixed(Math.min(hi, 20)).split("."); f = f || ""; while (f.length > lo && f.endsWith("0")) f = f.slice(0, -1);
+      w = w.padStart(o.minimumIntegerDigits || 1, "0"); if (o.useGrouping !== false) w = w.replace(/\B(?=(\d{3})+$)/g, ",");
+      const neg = v < 0 && /[1-9]/.test(w + f); return (neg ? "-" : "") + (cur ? ({ CAD: "$", USD: "US$", EUR: "\u20ac", GBP: "\u00a3" }[o.currency] || o.currency + "\u00a0") : "") + w + (f ? "." + f : "") + (pc ? "%" : ""); } }
+  class PluralRules { constructor(l, o) { this._o = Object.assign({ type: "cardinal" }, o); Object.assign(this, opts(this._o)); }
+    select(n) { n = Math.abs(n); if (this._o.type !== "ordinal") return n === 1 ? "one" : "other"; const t = n % 10, h = n % 100; return t === 1 && h !== 11 ? "one" : t === 2 && h !== 12 ? "two" : t === 3 && h !== 13 ? "few" : "other"; } }
+  class DateTimeFormat { constructor(l, o) { this._o = Object.assign({}, o); Object.assign(this, opts(this._o)); this.format = this.format.bind(this); }
+    format(d) { const o = this._o, t = d === undefined ? new Date() : new Date(d); if (isNaN(t)) throw new RangeError("Invalid time value"); const p2 = n => String(n).padStart(2, "0"), ds = o.dateStyle, has = o.year || o.month || o.day || o.weekday || ds, tm = o.hour || o.minute || o.timeStyle;
+      const Y = t.getUTCFullYear(), M = t.getUTCMonth(), D = t.getUTCDate(), long = ds === "full" || ds === "long" || o.month === "long", mid = ds === "medium" || o.month === "short", wd = ds === "full" || o.weekday; let s = "";
+      if (has || !tm) s = long || mid ? [(wd ? (o.weekday === "short" ? DAYS[t.getUTCDay()].slice(0, 3) : DAYS[t.getUTCDay()]) : ""), MONTHS[M].slice(0, long || MONTHS[M].length < 5 ? 9 : 3) + (mid && !long && MONTHS[M].length > 4 ? "." : "") + (o.day || ds ? " " + D : ""), o.year || ds ? String(Y) : ""].filter(Boolean).join(", ").replace(/^(\w+\.?), (\d{4})$/, "$1 $2") : Y + "-" + p2(M + 1) + "-" + p2(D);
+      if (tm) { const h = t.getUTCHours(); s += (s ? ", " : "") + (o.hour12 === false || o.hourCycle === "h23" ? p2(h) : h % 12 || 12) + ":" + p2(t.getUTCMinutes()) + (o.second || o.timeStyle === "medium" ? ":" + p2(t.getUTCSeconds()) : "") + (o.hour12 === false || o.hourCycle === "h23" ? "" : h < 12 ? " a.m." : " p.m."); }
+      return s; } }
+  class Collator { constructor(l, o) { this._o = Object.assign({}, o); Object.assign(this, opts(this._o)); this.compare = this.compare.bind(this); }
+    compare(a, b) { a = String(a); b = String(b); if (this._o.numeric) { const A = a.split(/(\d+)/), B = b.split(/(\d+)/); for (let i = 0; i < Math.min(A.length, B.length); i++) { const c = i & 1 ? A[i] - B[i] : this._c(A[i], B[i]); if (c) return c < 0 ? -1 : 1; } return Math.sign(A.length - B.length); } return this._c(a, b); }
+    _c(a, b) { const f = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(), x = f(a), y = f(b); if (x !== y) return x < y ? -1 : 1; if (/^(base|accent)$/.test(this._o.sensitivity || "")) return 0; return a === b ? 0 : a > b ? -1 : 1; } }
+  // Nothing can be selected on a drawn page yet: the selection is always empty, and a range has ends but no place on the screen.
+  // Editors (CodeMirror) ask for both as they start, and fail whole without them.
+  class Range { constructor() { this.setStart(document, 0); this.setEnd(document, 0); }
+    setStart(n, o) { this.startContainer = n; this.startOffset = o; } setEnd(n, o) { this.endContainer = n; this.endOffset = o; }
+    selectNodeContents(n) { this.setStart(n, 0); this.setEnd(n, n.nodeType === 3 || n.nodeType === 8 ? n.data.length : n.childNodes.length); }
+    collapse(start) { if (start) this.setEnd(this.startContainer, this.startOffset); else this.setStart(this.endContainer, this.endOffset); }
+    cloneRange() { const r = new Range(); r.setStart(this.startContainer, this.startOffset); r.setEnd(this.endContainer, this.endOffset); return r; }
+    get collapsed() { return this.startContainer === this.endContainer && this.startOffset === this.endOffset; }
+    getClientRects() { return []; } getBoundingClientRect() { return { x: 0, y: 0, left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }; } detach() {}
+    createContextualFragment(h) { const t = document.createElement("template"); t.innerHTML = h; return t.content; }
+    toString() { return this.startContainer === this.endContainer && this.startContainer.data !== undefined ? this.startContainer.data.slice(this.startOffset, this.endOffset) : ""; } }
+  const selection = { anchorNode: null, anchorOffset: 0, focusNode: null, focusOffset: 0, rangeCount: 0, isCollapsed: true, type: "None", toString: () => "", getRangeAt() { throw new DOMException("nothing is selected", "IndexSizeError"); } };
+  for (const m of ["addRange", "removeRange", "removeAllRanges", "empty", "collapse", "extend", "setBaseAndExtent", "selectAllChildren", "modify"]) selection[m] = () => {};
+  const getSelection = () => selection;
+  class Window { constructor() { throw new TypeError("Illegal constructor"); } static [Symbol.hasInstance](x) { return x === G; } }
+  const Intl = { NumberFormat, PluralRules, DateTimeFormat, Collator, getCanonicalLocales: l => [].concat(l || []) };
+  for (const C of [NumberFormat, PluralRules, DateTimeFormat, Collator]) C.supportedLocalesOf = l => [].concat(l || []);
+  Object.defineProperty(Number.prototype, "toLocaleString", { value: function (l, o) { return new NumberFormat(l, o).format(+this); }, writable: true, configurable: true });
+  Object.defineProperty(String.prototype, "localeCompare", { value: function (b, l, o) { return new Collator(l, o).compare(this, b); }, writable: true, configurable: true });
+  Object.defineProperty(Date.prototype, "toLocaleDateString", { value: function (l, o) { return new DateTimeFormat(l, o).format(this); }, writable: true, configurable: true });
   const location = {
     get href() { return String(__url); },
     get protocol() { return (/^[a-z]+:/i.exec(__url) || ["about:"])[0]; }, get ancestorOrigins() { return []; },
@@ -1002,7 +1069,7 @@
     localStorage: store(), sessionStorage: store(), URL, URLSearchParams, fetch, Headers, Request, Response, Blob, AbortController, AbortSignal, DOMException, TextEncoder, TextDecoder,
     crypto: { getRandomValues(a) { if (!ArrayBuffer.isView(a) || a instanceof Float32Array || a instanceof Float64Array || a instanceof DataView) throw new DOMException("not an integer array", "TypeMismatchError"); if (a.byteLength > 65536) throw new DOMException("more than 65536 bytes", "QuotaExceededError"); new Uint8Array(a.buffer, a.byteOffset, a.byteLength).set(new Uint8Array(D0.random(a.byteLength))); return a; },
       randomUUID() { const b = this.getRandomValues(new Uint8Array(16)); b[6] = b[6] & 15 | 64; b[8] = b[8] & 63 | 128; const h = [...b].map(x => x.toString(16).padStart(2, "0")).join(""); return h.slice(0, 8) + "-" + h.slice(8, 12) + "-" + h.slice(12, 16) + "-" + h.slice(16, 20) + "-" + h.slice(20); } },
-    ...kinds, Image, MutationObserver, IntersectionObserver, ResizeObserver, NodeFilter, TreeWalker, CSSStyleSheet, isSecureContext: String(__url).startsWith("https:"), origin: location.origin,
+    Intl, Range, Window, getSelection, ...kinds, Image, MutationObserver, IntersectionObserver, ResizeObserver, NodeFilter, TreeWalker, CSSStyleSheet, isSecureContext: String(__url).startsWith("https:"), origin: location.origin,
     history: { length: 1, state: null, scrollRestoration: "auto", pushState(s) { this.state = s; }, replaceState(s) { this.state = s; }, back() {}, forward() {}, go() {} },
     structuredClone: v => { const seen = new Map(), c = x => { if (typeof x === "function" || typeof x === "symbol") throw new DOMException("could not be cloned", "DataCloneError"); if (x === null || typeof x !== "object") return x; if (seen.has(x)) return seen.get(x);
       let o; if (x instanceof Date) return new Date(+x); if (x instanceof RegExp) return new RegExp(x); if (x instanceof ArrayBuffer) return x.slice(0); if (ArrayBuffer.isView(x)) return new x.constructor(x);
@@ -1027,10 +1094,14 @@
   // ---- the run, called from jsdom.c ----
   G.__before = h => { current = node(h); dsd(0); sweep(0, false, true); return true; };   // what the parser added since: declared shadow roots (26.15.0) first, so a host has its root when it upgrades (26.14.0)
   G.__after = () => { current = null; return true; };
-  G.__loaded = () => {
+  G.__parsed = () => {   // the page is whole: deferred scripts and modules run after this and before DOMContentLoaded
     dsd(0); sweep(0, false, true);
     state = "interactive";
     document.dispatchEvent(new Event("readystatechange"));
+    return true;
+  };
+  G.__loaded = () => {
+    dsd(0); sweep(0, false, true);
     document.dispatchEvent(new Event("DOMContentLoaded", { bubbles: true }));
     state = "complete";
     document.dispatchEvent(new Event("readystatechange"));
@@ -1041,7 +1112,7 @@
   // host's checks, a selector. 1 when the page's scripts prevented its default action (a link not followed).
   G.__event = line => {
     const tab = line.indexOf("\t"), spec = tab < 0 ? line : line.slice(0, tab);
-    const els = drawn(0, []);   // 26.15.0: numbered as drawn, shadow trees and slots composed, as __stamp numbers them
+    const els = live && sent || drawn(0, []);   // 26.15.0: numbered as drawn, shadow trees and slots composed, as __stamp numbers them
     const h = /^\d+$/.test(spec) ? els[+spec] : (() => { const e = document.querySelector(spec); return e ? e._h : undefined; })();
     if (h === undefined) { D.log("event on element " + spec + " that is not there"); return false; }
     const t = node(h);
@@ -1075,33 +1146,39 @@
     }
     return e.defaultPrevented;
   };
+  let sent = null;   // the elements as they were last numbered: a page that stays up may have changed since the person saw it
+  const stays = () => !!G.__stay && (gls.length > 0 || G.__mods > 0);   // 27: a page in 3D, or one built of modules, whose start is too long to go through again at each click
+  G.__unstamp = () => { const head = undo && undo.head; uncompose(); if (head) for (const e of head) D0.remove(e); return true; };
   G.__stamp = prevented => {   // before the page goes back: every element numbered when anything listens for clicks
+    undo = stays() ? { kids: new Map(), css: [], head: [] } : null;
     const root0 = document.documentElement;
     if (go && root0) D.setattr(root0._h, "data-jt-go", go);   // 26.6.0: where a script sent the page
     if (wheelish && gls.length && root0) D0.setattr(root0._h, "data-jt-wheel", "1");   // 26.23.0: over its canvas the wheel is the page's
     let stamped = false;
     if (clickish || document.querySelector("[onclick],[oninput],[onchange],[onsubmit]")) {
-      let n = 0; for (const h of drawn(0, [])) D0.setattr(h, "data-jt-n", String(n++));
+      let n = 0; sent = drawn(0, []); for (const h of sent) D0.setattr(h, "data-jt-n", String(n++));
       const root = document.documentElement;
-      if (root) { D.setattr(root._h, "data-jt-click", "1"); if (prevented) D.setattr(root._h, "data-jt-prevented", "1"); }
+      if (root) { D.setattr(root._h, "data-jt-click", "1"); if (prevented) D0.setattr(root._h, "data-jt-prevented", "1"); else D0.rmattr(root._h, "data-jt-prevented"); }
       stamped = true;
     }
-    for (const s of adopted.get(0) || []) if (s && s._t) { const e = D0.element("style"); D0.settext(e, s._t); D0.insert((document.head || document.documentElement)._h, e, -1); }
+    for (const s of adopted.get(0) || []) if (s && s._t && document.documentElement) { const e = D0.element("style"); D0.settext(e, s._t); D0.insert((document.head || document.documentElement)._h, e, -1); if (undo) undo.head.push(e); }
+    const lift = raise();
     if (shadowOf.size) try { compose(); } catch (x) { report(x); }   // 26.15.0: after the numbers, which follow the drawn order compose() makes; a page too deep for it still goes back
+    lift();
     return stamped;
   };
   G.__tick = () => {   // the earliest timer, then the clock is its time
     if (!timers.length) return false;
     let k = 0; for (let i = 1; i < timers.length; i++) if (timers[i].at < timers[k].at || timers[i].at === timers[k].at && timers[i].n < timers[k].n) k = i;
-    const t = timers[k], stay = G.__stay && gls.length;
-    if (stay && t.at > glAt + 100) return false;   // the rest in real time, once the page is up
+    const t = timers[k], stay = stays();
+    if (stay && t.at > (gls.length ? glAt + 100 : 3000)) return false;   // the rest in real time, once the page is up
     clock = Math.max(clock, t.at);
     if (t.repeat && (stay || ++t.runs < 50)) { t.at += t.repeat; t.n = seq++; } else timers.splice(k, 1);   // an interval runs 50 times at most
     try { t.fn(...t.args); } catch (x) { report(x); }
     return true;
   };
   // ---- a page that stays up (26.23.0) ----
-  G.__golive = () => { if (!gls.length || shadowOf.size) return false; liveBase = clock; liveMs = D0.ms(); live = true; return true; };
+  G.__golive = () => { if (!stays() || gls.length && shadowOf.size) return false; liveBase = clock; liveMs = D0.ms(); live = true; return true; };
   G.__step = frame => {   // every timer that is due, then, when the last picture has been shown, the next frame: ms until there is more to do
     clock = now();
     for (const t of timers.filter(t => t.at <= clock).sort((a, b) => a.at - b.at || a.n - b.n)) {

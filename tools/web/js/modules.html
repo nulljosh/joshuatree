@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Modules</title>
+<script type="importmap">{"imports": {"counter": "./lib/mod/count.js", "mod/": "./lib/mod/"}}</script>
+<script type="module">
+import runs, { count, more } from "counter";
+import { double, seen } from "mod/double.js";
+import * as again from "./lib/mod/count.js";
+const out = globalThis.line = (k, v) => { const p = document.createElement("p"); p.id = k; p.textContent = k + ": " + v; document.getElementById("out").append(p); };
+out("order", document.getElementById("out").dataset.first + " " + document.readyState);
+more(); more();
+out("live", count + " " + again.count + " " + double(21) + " runs " + runs());
+out("names", seen());
+out("this", String(this) + " " + typeof document.currentScript);
+const { where, answer } = await import("mod/later.js");
+out("later", where.split("/").slice(-2).join("/") + " " + answer);
+try { await import("./lib/mod/none.js"); } catch (e) { out("none", e.constructor.name); }
+const r = await fetch("lib/mod/trees.json"), j = await r.json();
+out("fetch", r.ok + " " + r.status + " " + j.trees.join("+") + " " + j.count);
+const no = await fetch("lib/mod/none.json");
+out("missing", no.ok + " " + no.status);
+const u = new URL("../a/./b/../c?x=1&y=two%20words#end", "https://example.com:443/q/r/s");
+u.searchParams.append("z", "é&="); u.searchParams.delete("x");
+out("url", u.href + " " + u.origin + " " + [...u.searchParams.keys()]);
+out("bytes", [...new TextEncoder().encode("é€")] + " " + new TextDecoder().decode(new Uint8Array([226, 130, 172])));
+out("intl", new Intl.NumberFormat("en-CA").format(1234567.891) + " " + new Intl.PluralRules("en").select(1) + " " + [10, 9, 1].map(String).sort(new Intl.Collator("en", { numeric: true }).compare) + " " + (0.256).toLocaleString("en-CA", { style: "percent" }));
+const seenBy = []; const mo = new MutationObserver(l => { for (const m of l) seenBy.push(m.type + (m.attributeName || "") + m.addedNodes.length); });
+const box = document.getElementById("box"); mo.observe(box, { childList: true, attributes: true });
+box.append("a"); box.title = "t"; await 0; mo.disconnect(); box.append("b");
+out("watched", seenBy.join(" "));
+const tw = document.createTreeWalker(document.getElementById("marks"), NodeFilter.SHOW_COMMENT); const marks = [];
+while (tw.nextNode()) marks.push(tw.currentNode.data);
+out("notes", marks.join("|"));
+class Tag extends HTMLElement { constructor() { super(); const s = new CSSStyleSheet(); s.replaceSync("b{color:#0062cc}"); this.attachShadow({ mode: "open" }).innerHTML = "<b><slot></slot></b>"; this.kept = [s]; } connectedCallback() { this.dataset.up = "1"; } }
+customElements.define("x-long-name-for-a-tag", Tag);
+const sel = document.getSelection(), rg = document.createRange(); rg.selectNodeContents(document.getElementById("marks").querySelector("i").firstChild);
+out("range", sel.rangeCount + " " + sel.anchorNode + " " + rg.toString() + " " + rg.collapsed + " " + (window instanceof Window) + " " + (document instanceof Window));
+let n = 0;
+document.getElementById("add").addEventListener("click", async () => { const { double } = await import("mod/double.js"); document.getElementById("n").textContent = double(++n); });
+document.getElementById("ask").addEventListener("click", () => document.getElementById("d").showModal());
+document.getElementById("shut").addEventListener("click", () => document.getElementById("d").close());
+document.getElementById("q").addEventListener("input", async e => { const l = await (await fetch("lib/mod/trees.json")).json(); document.getElementById("found").innerHTML = l.trees.filter(t => t.includes(e.target.value)).map(t => `<li>${t}</li>`).join(""); });
+</script>
+<script nomodule>document.title = "old";</script>
+</head><body>
+<div id="out"></div>
+<div id="box"></div><div id="marks"><!--one--><i>x</i><!-- two --></div>
+<x-long-name-for-a-tag>slotted</x-long-name-for-a-tag>
+<button id="add">Add</button> <span id="n">0</span> <button id="ask">Ask</button>
+<input id="q"><ul id="found"></ul>
+<dialog id="d"><p>Sure?</p><button id="shut">Shut</button></dialog>
+<script>document.getElementById("out").dataset.first = "inline";</script>
+</body></html>

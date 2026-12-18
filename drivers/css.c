@@ -30,7 +30,7 @@ static void trim(const char **s, unsigned *n) { while (*n && is_ws(**s)) (*s)++,
 static const char UA[] =
     "html,body,div,p,ul,ol,dl,dt,dd,h1,h2,h3,h4,h5,h6,header,footer,section,article,aside,nav,main,figure,figcaption,blockquote,"
     "pre,form,fieldset,address,hr,center,details,summary,menu,dir,hgroup,legend,dialog,search{display:block}"
-    "head,script,style,title,meta,link,base,noscript,template,datalist,param,area,map,[hidden],input[type=hidden]{display:none}"
+    "head,script,style,title,meta,link,base,noscript,template,datalist,param,area,map,[hidden],input[type=hidden],dialog:not([open]){display:none}dialog{margin:auto;border:3px solid #000;padding:1em;background-color:#fff;color:#000}"
     "li{display:list-item}table{display:table;border-spacing:2px}tr{display:table-row}td,th{display:table-cell;padding:1px;vertical-align:middle}"
     "thead,tbody,tfoot{display:table-row-group}caption{display:block;text-align:center}"
     "img,input,button,select,textarea,video,iframe,canvas,svg,object,embed,progress,meter{display:inline-block}"

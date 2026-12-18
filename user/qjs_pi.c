@@ -113,11 +113,24 @@ static char *load(void *u, int k, const char *src, unsigned *n) {   /* 26.3.0: a
     if (b) *n = (unsigned)m;
     return b;
 }
+/* 27: an address the page's scripts ask for while they run: the kernel fetches it (arch/arm64/webjs.c), from the page's own site only */
+#define NET_MAX (6u << 20)
+static char *net(void *u, const char *url, unsigned *n, int *status) {
+    (void)u;
+    static char *buf; if (!buf && !(buf = malloc(NET_MAX))) return 0;   /* only what is written to is ever real memory */
+    struct jt_page_ask q = { url, buf, (unsigned)strlen(url), NET_MAX };
+    if (jt_page(JT_PAGE_ASK, &q, 0) != 0) return 0;
+    long r; while ((r = jt_page(JT_PAGE_GOT, status, 0)) == -11) jt_sched_yield();
+    char *b = r >= 0 ? malloc((size_t)r + 1) : 0; if (!b) return 0;
+    memcpy(b, buf, (size_t)r); b[r] = 0; *n = (unsigned)r;
+    return b;
+}
 /* 26.23.0: a page that draws in 3D stays here for as long as Blackcomb shows it. Its canvases are stretched into the one buffer
    the browser draws from, at the size they have on the screen ("C k x y w h pw ph", a line the browser sends once it has laid the page
    out, with pw x ph in screen pixels); what the person does comes a line at a time; and the page goes back whenever its text or
-   elements changed, at most four times a second. It needs no files and no network from here on, and gives up the right to
-   them. The browser ends it when the page is left. */
+   elements changed, at most four times a second. It needs no files from here on, and gives up the right to them and to
+   the network: what it fetches, it asks the kernel for (27). A page built of modules stays too, as its start is too long to go
+   through again at each click. The browser ends it when the page is left. */
 static struct jt_page_pic pics[JT_PAGE_PICS]; static int npics; static char *pixels;
 static int ints(const char *s, int *v, int max) { int n = 0; while (n < max) { char *e; long x = strtol(s, &e, 10); if (e == s) break; v[n++] = (int)x; s = e; } return n; }
 static void place(const char *l) {
@@ -135,7 +148,7 @@ static void place(const char *l) {
     else for (i = 0; i < npics; i++) webgl_show(pics[i].k, (unsigned *)(pixels + pics[i].off), pics[i].w, pics[i].h, pics[i].w);
 }
 static void stay(void) {
-    static char ev[1100]; char *sent = 0; clock_t told = 0, t0 = clock(); unsigned frames = 0;
+    static char ev[1100]; char *sent = 0; clock_t told = 0, t0 = clock(), drawn = 0; unsigned frames = 0;
     jt_pledge(0);
     for (;;) {
         int n, always = 0, prevented = 0, busy = (int)jt_page(JT_PAGE_BUSY, 0, 0), drew = 0;
@@ -144,7 +157,8 @@ static void stay(void) {
             if (ev[0] == 'C') place(ev);
             if (ev[0] >= '0' && ev[0] <= '9') { prevented = jsdom_event(ev); always = 1; } else jsdom_event(ev);
         }
-        int wait = jsdom_step(!(busy & 1) && npics > 0);
+        int due = !(busy & 1) && (npics > 0 || clock() - drawn >= 16000); if (due) drawn = clock();   /* with no picture to wait for, requestAnimationFrame is 60 times a second */
+        int wait = jsdom_step(due);
         if (pixels && !(busy & 1)) {
             for (int i = 0; i < npics; i++) if (webgl_drew(pics[i].k)) { webgl_show(pics[i].k, (unsigned *)(pixels + pics[i].off), pics[i].w, pics[i].h, pics[i].w); drew = 1; }
             if (drew) { jt_page(JT_PAGE_SHOW, 0, 0); if (++frames == 50) { printf("qjs: 50 frames in %d ms\n", (int)((clock() - t0) / 1000)); fflush(stdout); } }
@@ -177,6 +191,7 @@ static int page(char *p) {
     if (!src) { printf("qjs: cannot open %s\n", w[0]); return 1; }
     struct jsdom_view view = { 0, 0, 1 };   /* 26.23.0: "URL WIDTH HEIGHT", the window's size in CSS px */
     if (k > 2) { char *sp = strchr(w[2], ' '); if (sp) { *sp = 0; int v[2]; if (ints(sp + 1, v, 2) == 2) { view.w = v[0]; view.h = v[1]; } } }
+    jsdom_net(net, 0);
     unsigned on; char *out = jsdom_open(src, (unsigned)n, &view, k > 2 ? w[2] : "about:blank", k > 3 ? w[3] : 0, &on, say, load, 0);
     free(src); free(argf);
     if (!out) { printf("qjs: the page did not run\n"); return 1; }
