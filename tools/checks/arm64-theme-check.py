@@ -146,7 +146,7 @@ APPS = [("user/stocks_pi.c", {"BG": 0x00F5F0EB, "SIDEBG": 0x00F1ECE6, "RULE": 0x
         ("user/toroid.c", {"BG": 0x00FAF8F6, "BOARD": 0x00F1EDE7, "INK": 0x001C1C1E, "CELL": 0x000062CC, "HINT": 0x0075726E}, ["INK", "HINT"], ["BG"]),
         # 26.21.1: Paddle is a blue table under a navy scoreboard now (Joshua: "give it some color"), so its Light is new, not
         # the old cream page; the players and the ball are fixed colours outside this table. Text reads on the band and the card.
-        ("user/paddle.c", {"BAND": 0x000E1C44, "BANDLN": 0x002C5BC4, "COURT": 0x001D62D6, "COURTHI": 0x002A74EA, "COURTLO": 0x00174FBE, "RAIL": 0x0062A0F5, "LINE": 0x005C93EC, "EDGE": 0x008DB6F7,
+        ("user/paddle.c", {"BAND": 0x000E1C44, "COURT": 0x001D62D6, "COURTHI": 0x002A74EA, "COURTLO": 0x00174FBE, "RAIL": 0x0062A0F5, "LINE": 0x005C93EC, "EDGE": 0x008DB6F7,
                            "GLOW": 0x0071A0EE, "TRAILC": 0x009BBDF6, "CARD": 0x000C2257, "TEXTW": 0x00F2F6FF, "BANDDIM": 0x00A9B9E2,
                            "SUBINK": 0x00B6C4E6}, ["TEXTW", "BANDDIM", "SUBINK"], ["BAND", "CARD"]),
         ("user/bricks.c", {"BG": 0x00FAF8F6, "LINE": 0x00D9D3CA, "INK": 0x001C1C1E, "BALLC": 0x00B5502C, "HINT": 0x0075726E, "WINC": 0x002F7B4F},

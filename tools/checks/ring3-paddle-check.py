@@ -82,7 +82,7 @@ try:
         button(name, True); time.sleep(0.05); button(name, False); time.sleep(0.15)
     def paddle_top(img):
         x0, y0, x1, y1 = WIN
-        ys = [y for y in range(y0, y1, 2) for x in range(x0, x0 + 120, 2) if img.getpixel((x, y)) in (INK, HIT)]
+        ys = [y for y in range(y0, y1, 2) for x in range(x0, x0 + 200, 2) if img.getpixel((x, y)) in (INK, HIT)]   # 26.21.1: 200, the table sits 14 px in from the window
         return min(ys) if ys else None
 
     if not wait_serial("ring3app: launching PADDLE.BIN at ring 3", 40):
@@ -92,11 +92,18 @@ try:
     time.sleep(0.8)   # the window takes keys a moment after it reports itself
     key("spc")   # serve
     time.sleep(1.5)   # past the serve pause
-    a = frame()
+    # 26.21.1: a ball past a goal line is gone until the next serve, so look a few times for each sighting
+    pa = pb = None
+    for _ in range(12):
+        a = frame(); pa = ball(a)
+        if pa: break
+        time.sleep(0.25)
     if os.environ.get("JT_SHOT"): a.save(os.environ["JT_SHOT"])
     time.sleep(0.4)
-    b = frame()
-    pa, pb = ball(a), ball(b)
+    for _ in range(12):
+        pb = ball(frame())
+        if pb: break
+        time.sleep(0.25)
     print(f"ball {pa} then {pb}")
     if not pa or not pb: fails.append("no ball in the window")
     elif pa == pb: fails.append("the ball did not move: the game is not stepping on the clock")

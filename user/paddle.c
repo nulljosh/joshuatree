@@ -34,7 +34,6 @@ static int dark JT_DATA;
    you are amber, the computer is mint, the ball a lit pale yellow with a glow and a trail, sparks off every return and
    the goal edge glowing in the scorer's colour. Light and Dark share the players; Dark deepens the table and the band. */
 #define BAND    (dark ? 0x000A1226u : 0x000E1C44u)   /* the scoreboard */
-#define BANDLN  (dark ? 0x001F3A78u : 0x002C5BC4u)   /* its bottom edge */
 #define COURT   (dark ? 0x0012347Au : 0x001D62D6u)   /* the table, at its middle */
 #define COURTHI (dark ? 0x00184292u : 0x002A74EAu)   /* its top, lit; it shades to COURTLO at the bottom */
 #define COURTLO (dark ? 0x000D2862u : 0x00174FBEu)
@@ -58,7 +57,11 @@ static int dark JT_DATA;
 #define SPARKA  0x00FFE3A3u
 #define SPARKM  0x00C4F7E1u
 
-#define TOP   64      /* the score band above the court: tall enough for the big score (13.24.0; 40 before) */
+#define BANDH 64      /* the scoreboard at the window's top (13.24.0; 40 before) */
+#define TOP   (BANDH + 8)   /* the table's top edge: 26.21.1, the table floats in the arena with room round it */
+#define OX    14      /* the arena's margin left and right of the table */
+#define MB    14      /* and below it */
+#define CR    12      /* the table's corner radius */
 #define PW    8
 #define PH    56
 #define BS    8
@@ -108,9 +111,12 @@ static int utoa10(unsigned v, char *buf) {
 }
 static unsigned now(void) { struct jt_tasks t = {0, 0, 0, 0, 0}; jt_tasks(&t, 0); return t.ticks; }
 
-static int cw(void) { return (int)win.width; }
-static int chh(void) { return (int)win.height - TOP; }
-static void rect(int x, int y, int w, int h, unsigned c) { jt_fill(&win, x, y, w, h, c); }
+static int cw(void) { return (int)win.width - 2 * OX; }   /* the table's width: the game plays in table coordinates, x from 0 */
+static int cbot(void) { return (int)win.height - MB; }    /* the row under the table */
+static int chh(void) { return cbot() - TOP; }
+static void rect(int x, int y, int w, int h, unsigned c) { jt_fill(&win, x + OX, y, w, h, c); }   /* table coordinates */
+static void wrect(int x, int y, int w, int h, unsigned c) { jt_fill(&win, x, y, w, h, c); }      /* window coordinates */
+static void cdisc(int cx, int cy, int r, unsigned c) { jt_disc(&win, cx + OX, cy, r, c); }
 static int text(const char *s, int x, int y, unsigned fg, int face) { return jt_text_draw(&win, face, x, y, fg, s); }
 
 static void serve(int toward) {   /* toward: +1 the computer, -1 you */
@@ -142,6 +148,9 @@ static unsigned courtc(int y) {   /* the table's colour on row y: lit at the top
 }
 static void wipe(int x, int y, int w, int h) {   /* the table back under something that moved; never the band */
     if (y < TOP) { h -= TOP - y; y = TOP; }
+    if (y + h > cbot()) h = cbot() - y;
+    if (x < 0) { w += x; x = 0; }
+    if (x + w > cw()) w = cw() - x;
     if (w <= 0 || h <= 0) return;
     int y1 = y + h;
     while (y < y1) {   /* one fill per band of rows that share a colour */
@@ -150,67 +159,103 @@ static void wipe(int x, int y, int w, int h) {   /* the table back under somethi
         rect(x, y, w, z - y, c); y = z;
     }
 }
-static void rrect(int x, int y, int w, int h, int r, unsigned c) {   /* a rounded panel, drawn once per full repaint */
-    rect(x + r, y, w - 2 * r, h, c);
-    rect(x, y + r, r, h - 2 * r, c);
-    rect(x + w - r, y + r, r, h - 2 * r, c);
+static void rrect(int x, int y, int w, int h, int r, unsigned c) {   /* a rounded panel in window coordinates */
+    wrect(x + r, y, w - 2 * r, h, c);
+    wrect(x, y + r, r, h - 2 * r, c);
+    wrect(x + w - r, y + r, r, h - 2 * r, c);
     jt_disc(&win, x + r, y + r, r, c);         jt_disc(&win, x + w - 1 - r, y + r, r, c);
     jt_disc(&win, x + r, y + h - 1 - r, r, c); jt_disc(&win, x + w - 1 - r, y + h - 1 - r, r, c);
 }
 static void bat(int x, int y, unsigned body, unsigned lit) {   /* a rounded paddle, 8 wide, with a lit stripe down it */
     rect(x, y + 3, PW, PH - 6, body);
-    jt_disc(&win, x + 3, y + 3, 3, body);      jt_disc(&win, x + 4, y + 3, 3, body);
-    jt_disc(&win, x + 3, y + PH - 4, 3, body); jt_disc(&win, x + 4, y + PH - 4, 3, body);
+    cdisc(x + 3, y + 3, 3, body);      cdisc(x + 4, y + 3, 3, body);
+    cdisc(x + 3, y + PH - 4, 3, body); cdisc(x + 4, y + PH - 4, 3, body);
     rect(x + 2, y + 5, 2, PH - 10, lit);
 }
-static void ball(int x, int y) {   /* the lit ball and its halo, centred in its BS box */
-    if (y - 3 > TOP) jt_disc(&win, x + 4, y + 4, 6, GLOW);
-    jt_disc(&win, x + 4, y + 4, 4, BALLC);
+static void ball(int x, int y) {   /* the lit ball and its halo, centred in its BS box; past a goal line it is gone */
+    if (x < 0 || x + BS + 1 > cw()) return;
+    if (y - 2 > TOP && y + BS + 3 < cbot() && x - 2 >= 0 && x + BS + 3 < cw()) cdisc(x + 4, y + 4, 6, GLOW);
+    cdisc(x + 4, y + 4, 4, BALLC);
+}
+static void corners(void) {   /* the table's rounded corners, cut into the arena at device resolution */
+    int k = jt_scale(&win), R = CR * k, W = (int)win.width * k;
+    int x0 = OX * k, x1 = (OX + cw()) * k, y0 = TOP * k, y1 = cbot() * k;
+    (void)W;
+    for (int j = 0; j < R; j++) {
+        int dy = 2 * R - 2 * j - 1, q = 4 * R * R - dy * dy, s2 = 0;   /* half the chord at this row, doubled */
+        while ((s2 + 1) * (s2 + 1) <= q) s2++;
+        int cut = R - s2 / 2; if (cut <= 0) continue;
+        jt_fill_dev(&win, x0, y0 + j, cut, 1, BAND);      jt_fill_dev(&win, x1 - cut, y0 + j, cut, 1, BAND);
+        jt_fill_dev(&win, x0, y1 - 1 - j, cut, 1, BAND);  jt_fill_dev(&win, x1 - cut, y1 - 1 - j, cut, 1, BAND);
+    }
 }
 /* The table's markings, every frame: exact fills, so drawing them again changes no pixel unless something moved over them.
    The band's edge, the goal mouths (lit in the scorer's colour for a moment after a point), the dashed centre line and
    the centre spot the ball is served from. */
 static void court(void) {
     int cx = cw() / 2, cy = TOP + chh() / 2;
-    rect(0, TOP - 2, cw(), 2, BANDLN);
     if (goalt && goalside < 0) rect(0, TOP, 8, chh(), MINT); else wipe(0, TOP, 8, chh());
     if (goalt && goalside > 0) rect(cw() - 8, TOP, 8, chh(), AMBER); else wipe(cw() - 8, TOP, 8, chh());
-    rect(0, TOP, cw(), 3, RAIL); rect(0, (int)win.height - 3, cw(), 3, RAIL);
+    rect(0, TOP, cw(), 3, RAIL); rect(0, cbot() - 3, cw(), 3, RAIL);
     rect(0, TOP, 3, chh(), goalt && goalside < 0 ? MINTHI : EDGE);
     rect(cw() - 3, TOP, 3, chh(), goalt && goalside > 0 ? AMBERHI : EDGE);
     int spot = !card1 || card1 < cy - 10;
     if (spot) wipe(cx - 9, cy - 8, 18, 18);
-    for (int y = TOP + 9; y < (int)win.height - 9; y += 18) if (!card1 || y + 10 <= card0 || y >= card1) rect(cx - 1, y, 2, 10, LINE);
-    if (spot) { jt_disc(&win, cx, cy, 7, LINE); jt_disc(&win, cx, cy, 4, courtc(cy)); }
+    for (int y = TOP + 9; y < cbot() - 9; y += 18) if (!card1 || y + 10 <= card0 || y >= card1) rect(cx - 1, y, 2, 10, LINE);
+    if (spot) { cdisc(cx, cy, 7, LINE); cdisc(cx, cy, 4, courtc(cy)); }
+    wrect(OX - 2, TOP - 2, cw() + 4, 2, BAND); wrect(OX - 2, cbot(), cw() + 4, 2, BAND);   /* the arena's ring round the table: a disc's soft rim may */
+    wrect(OX - 2, TOP, 2, chh(), BAND);        wrect(OX + cw(), TOP, 2, chh(), BAND);     /* reach half a pixel out, and nothing else repaints there */
+    corners();
 }
-static void side(const char *s, int x, int right, int lo, int hi, unsigned c) {   /* a band caption, drawn only where it fits between lo and hi */
-    int w = jt_text_width(JT_FACE_BODY, s);
+static void side(const char *s, int x, int right, int lo, int hi, unsigned c, int face) {   /* a band caption, drawn only where it fits between lo and hi */
+    int w = jt_text_width(face, s);
     if (right) x -= w;
-    if (x >= lo && x + w <= hi) text(s, x, TOP / 2 - 8, c, JT_FACE_BODY);
+    if (x >= lo && x + w <= hi) text(s, x, BANDH / 2 - 9, c, face);
 }
+/* The score in scoreboard digits: seven rounded bars each, drawn with the same discs and fills on every machine, so the
+   numbers are as heavy on the PC's 1x window as on the Pi's 2x one (the DISPLAY face is thin, and only digits). */
+#define DW 30
+#define DH 44
+#define DT 8
+static void digit(int x, int y, int d, unsigned c) {
+    static const unsigned char SEG[10] = {0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F};   /* a b c d e f g, bit 0 first */
+    unsigned m = SEG[d % 10]; int r = DT / 2, half = (DH + DT) / 2, mid = (DH - DT) / 2;
+    if (d == 1) x += (DW - DT) / 2;   /* a one stands in the middle of its cell */
+    if (m & 1)  rrect(x, y, DW, DT, r, c);
+    if (m & 2)  rrect(x + DW - DT, y, DT, half, r, c);
+    if (m & 4)  rrect(x + DW - DT, y + mid, DT, half, r, c);
+    if (m & 8)  rrect(x, y + DH - DT, DW, DT, r, c);
+    if (m & 16) rrect(x, y + mid, DT, half, r, c);
+    if (m & 32) rrect(x, y, DT, half, r, c);
+    if (m & 64) rrect(x, y + mid, DW, DT, r, c);
+}
+static int number(int x, int y, int v, unsigned c) {   /* returns the width drawn */
+    char t[12]; int n = utoa10((unsigned)v, t);
+    for (int i = 0; i < n; i++) digit(x + i * (DW + 8), y, t[i] - '0', c);
+    return n * DW + (n - 1) * 8;
+}
+static int numw(int v) { char t[12]; int n = utoa10((unsigned)v, t); return n * DW + (n - 1) * 8; }
 static void scores(void) {
-    /* The band is the scoreboard: your number in amber, the computer's in mint, each name beside it, the rally on the
-       left and the keys on the right. ring3-paddle-check.py finds your paddle by AMBER from the window's top in its left
-       strip: the band's left end never uses it. */
-    char a[12], b[12];
-    rect(0, 0, cw(), TOP - 2, BAND);
-    rect(0, TOP - 2, cw(), 2, BANDLN);
-    utoa10((unsigned)me, a); utoa10((unsigned)cpu, b);
-    int mid = cw() / 2, aw = jt_text_width(JT_FACE_DISPLAY, a), bw = jt_text_width(JT_FACE_DISPLAY, b);
-    text(a, mid - 18 - aw, 3, AMBER, JT_FACE_DISPLAY);
-    text(b, mid + 18, 3, MINT, JT_FACE_DISPLAY);
-    rect(mid - 1, 18, 2, TOP - 36, BANDDIM);   /* a short rule between the numbers */
-    int youx = mid - 18 - aw - 14, cpux = mid + 18 + bw + 14;
-    side("You", youx, 1, 0, youx, AMBERHI);
-    side("Computer", cpux, 0, cpux, cw(), MINTHI);
-    int lo = youx - jt_text_width(JT_FACE_BODY, "You") - 24, hi = cpux + jt_text_width(JT_FACE_BODY, "Computer") + 24;
+    /* The band is the scoreboard: your number in amber, the computer's in mint, each name in bold beside it, the rally
+       on the left and the keys on the right. ring3-paddle-check.py finds your paddle by AMBER from the window's top in
+       its left strip: the band's left end never uses it. */
+    int W = (int)win.width;
+    wrect(0, 0, W, TOP - 2, BAND);
+    int mid = W / 2, aw = numw(me), bw = numw(cpu), y = (BANDH - DH) / 2 + 2;
+    number(mid - 18 - aw, y, me, AMBER);
+    number(mid + 18, y, cpu, MINT);
+    wrect(mid - 1, y + 8, 2, DH - 16, BANDDIM);   /* a short rule between the numbers */
+    int youx = mid - 18 - aw - 16, cpux = mid + 18 + bw + 16;
+    side("You", youx, 1, 0, youx, AMBERHI, JT_FACE_BOLD);
+    side("Computer", cpux, 0, cpux, W, MINTHI, JT_FACE_BOLD);
+    int lo = youx - jt_text_width(JT_FACE_BOLD, "You") - 24, hi = cpux + jt_text_width(JT_FACE_BOLD, "Computer") + 24;
     if (ready && !over) {   /* the rally, and the best one this session */
         char line[32] = "Rally "; int l = 6;
         l += utoa10((unsigned)rally, line + l);
         const char *bb = "   best "; while (*bb) line[l++] = *bb++;
         l += utoa10((unsigned)best, line + l); line[l] = 0;
-        side(line, 16, 0, 0, lo, BANDDIM);
-        if (!paused) side("p pauses   esc closes", cw() - 16, 1, hi, cw(), BANDDIM);
+        side(line, OX + 4, 0, 0, lo, BANDDIM, JT_FACE_BODY);
+        if (!paused) side("p pauses   esc closes", W - OX - 4, 1, hi, W, BANDDIM, JT_FACE_BODY);
     }
 }
 static void card(void) {   /* what the game waits for, on a navy card in the court's upper half: serve, paused, or who won */
@@ -225,16 +270,17 @@ static void card(void) {   /* what the game waits for, on a navy card in the cou
     if (pw > cw() - 2 * (PX + PW + 12)) pw = cw() - 2 * (PX + PW + 12);
     int px = (cw() - pw) / 2, py = TOP + (chh() / 2 - 16 - ph) / 2; if (py < TOP + 8) py = TOP + 8;
     card0 = py; card1 = py + ph;
-    rrect(px, py, pw, ph, 14, CARD);
+    rrect(px + OX, py, pw, ph, 14, CARD);
     unsigned hc = over ? (me > cpu ? AMBER : MINT) : TEXTW;   /* AMBER sits mid-court, far from the strip the check reads */
-    int hx = (cw() - hw) / 2, hy = py + 18;
+    int hx = OX + (cw() - hw) / 2, hy = py + 18;
     if (!big || jt_text_draw_pct(&win, JT_FACE_BOLD, hx, hy, hc, head, 200) < 0) text(head, hx, hy, hc, JT_FACE_BOLD);
-    text(sub, (cw() - sw) / 2, hy + hh + 8, SUBINK, JT_FACE_BODY);
+    text(sub, OX + (cw() - sw) / 2, hy + hh + 8, SUBINK, JT_FACE_BODY);
 }
 static void full(void) {
 #if !defined(__i386__)
     dark = jt_dark();
 #endif
+    wrect(0, 0, (int)win.width, (int)win.height, BAND);   /* the arena */
     wipe(0, TOP, cw(), chh());
     scores(); card(); court();
     oldbx = oldby = oldly = oldry = -1;
@@ -266,11 +312,11 @@ static void frame(void) {   /* wipe what moved, put the markings back, draw it a
     if (oldry >= 0) wipe(cw() - PX - PW - 1, oldry - 1, PW + 2, PH + 2);
     court();
     if (!live) for (int i = 0; i < TRAIL; i++) tx[i] = ty[i] = -1;
-    for (int i = TRAIL - 1; i >= 0; i--) if (tx[i] >= 0 && ty[i] - 1 > TOP)   /* each older one smaller, centred on where the ball was */
-        jt_disc(&win, tx[i] + 4, ty[i] + 4, i < 2 ? 3 : 2, TRAILC);
+    for (int i = TRAIL - 1; i >= 0; i--) if (tx[i] >= 0 && tx[i] + BS < cw() && ty[i] - 1 > TOP)   /* each older one smaller, centred on where the ball was */
+        cdisc(tx[i] + 4, ty[i] + 4, i < 2 ? 3 : 2, TRAILC);
     for (int i = 0; i < NSPARK; i++) if (slife[i]) {
         int x = spx[i] / FP, y = spy[i] / FP;
-        if (y > TOP && y < (int)win.height - 3 && x >= 0 && x < cw() - 3) {
+        if (y > TOP && y < cbot() - 3 && x >= 0 && x < cw() - 3) {
             int z = slife[i] > 5 ? 3 : 2;
             rect(x, y, z, z, scol[i] ? SPARKM : SPARKA); sdx[i] = x; sdy[i] = y;
         }
@@ -294,7 +340,7 @@ static void point(int mine) {
     wipe(oldbx - 3, oldby - 3, BS + 7, BS + 7); oldbx = -1;
     if (over) full(); else scores();
 }
-static int clampy(int y) { if (y < TOP) y = TOP; if (y > (int)win.height - PH) y = (int)win.height - PH; return y; }
+static int clampy(int y) { if (y < TOP) y = TOP; if (y > cbot() - PH) y = cbot() - PH; return y; }
 
 static void glide(void) {   /* the player's paddle, every tick, served or not */
     if (over || paused) return;
@@ -319,7 +365,7 @@ static void step(void) {
     ry = clampy(ry);
     if (wait) { wait--; return; }
     bx += vx; by += vy;
-    int top = TOP * FP, bot = ((int)win.height - BS) * FP;
+    int top = TOP * FP, bot = (cbot() - BS - 1) * FP;
     if (by < top) { by = top; vy = -vy; beep(330, 20, 22); }
     if (by > bot) { by = bot; vy = -vy; beep(330, 20, 22); }
     int x = bx / FP, y = by / FP;
