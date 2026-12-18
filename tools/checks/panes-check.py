@@ -155,6 +155,14 @@ def until(fn, what, secs=DEADLINE):
     raise Fail(what)
 
 
+def shot(name, img):
+    """PANES_SHOTS=dir keeps a frame of each look worth a human eye (the orange row, a split with broadcast on)."""
+    import os
+    d = os.environ.get('PANES_SHOTS')
+    if d:
+        img.save(os.path.join(d, f'panes-{name}.png'))
+
+
 def main():
     vm = VM(None, 'open=pane', 'panes: ring-3 window', work=tempfile.mkdtemp(prefix='jt-termtabs-'))
     try:
@@ -204,10 +212,13 @@ def run(vm):
             return n == want
         until(inked, f'typed "{text}" never reached the prompt line')
         k = text.split()[0]
-        before = vm.count('terminal: ran=')
+        # name and notify are jmux's own words, answered in panes.c, not by the shared engine: they print
+        # `panes: named tab` / `panes: notify tab`, never `terminal: ran=`.
+        marker = {'name': 'panes: named tab', 'notify': 'panes: notify tab'}.get(k, 'terminal: ran=')
+        before = vm.count(marker)
         vm.key('ret', gap=0.2)
         if k != 'sleep':
-            until(lambda: vm.count('terminal: ran=') > before, f'"{text}" never ran')
+            until(lambda: vm.count(marker) > before, f'"{text}" never ran')
         else:
             time.sleep(0.5)
 
@@ -308,20 +319,22 @@ def run(vm):
 
     # ---- 6. working, needs you, seen; and the jump key ----
     chord('ctrl-t', 'panes: tabs a=2 b=2')
+    done_before = vm.count('panes: job done')   # stage 2's job already printed one
     typeline(f'sleep {SLEEP_S} ready')
     chord('ctrl-1', 'panes: tabs a=2 b=1')
     img = vm.frame()
-    if vm.count('panes: job done') != 0:
+    if vm.count('panes: job done') != done_before:
         raise Fail('states: the runner was too slow, the job ended before the working probe')
     if working_px(img, 1) < 20:
         raise Fail('states: a workspace with a running job does not show as working (accent state line)')
     if orange_px(img, 1) != 0:
         raise Fail('states: a working workspace is already orange')
-    until(lambda: vm.count('panes: job done tab a=2') >= 1, 'states: the job never finished')
+    until(lambda: vm.count('panes: job done') > done_before, 'states: the job never finished')
     img = until(lambda: (lambda f: f if orange_px(f, 1) >= 80 else None)(vm.frame()),
                 'states: a finished job did not turn its workspace orange')
     if orange_px(img, 0) != 0:
         raise Fail('states: the workspace you are on is orange')
+    shot('orange', img)
     before = vm.count('panes: jump')
     vm.key('ctrl-n', gap=0.2)
     until(lambda: vm.count('panes: jump a=2') > 0 and vm.count('panes: tabs a=2 b=2') >= 2, 'jump: Ctrl+N did not go to workspace 2')
@@ -349,6 +362,7 @@ def run(vm):
                 'broadcast: typing with broadcast on did not reach both panes')
     if frame_px(img, WX + RAIL + 2, WY + 20, WY + 200) < 20:
         raise Fail('broadcast: no accent frame shows that broadcast is on')
+    shot('broadcast', img)
     ran = vm.count('terminal: ran=')
     vm.key('ret', gap=0.2)
     until(lambda: vm.count('terminal: ran=') >= ran + 2, 'broadcast: Enter did not run the line in both panes')
