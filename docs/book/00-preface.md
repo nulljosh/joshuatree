@@ -4,7 +4,7 @@ This book is about one computer system, built from nothing, and how every part o
 
 The system is called Joshua Tree. It is an **operating system**: the program that starts when you switch a computer on, draws the screen, listens to the keyboard and runs every other app. Windows, macOS and Android are operating systems too. Joshua Tree is much smaller, and that is the point. It is small enough to read all the way through.
 
-Joshua Tree runs on three kinds of computer: an older 32-bit PC, the Raspberry Pi 4 (a whole computer about the size of a deck of cards), and, since version 15, a modern 64-bit PC. It has its own desktop, its own apps, and Samantha, a voice that answers when you talk to it. Nothing underneath it was borrowed from another operating system. It doesn't even use libc, the standard toolbox almost every C program leans on. When something happens on the screen, a file in the Joshua Tree project made it happen, and this book shows you which one.
+Joshua Tree runs on three kinds of computer: an older 32-bit PC, the Raspberry Pi 4 (a whole computer about the size of a deck of cards), and, since version 15, a modern 64-bit PC. It has its own desktop, its own apps, and Samantha, a voice that answers when you talk to it. Nothing underneath it was borrowed from another operating system. The kernel doesn't even use libc, the standard toolbox almost every C program leans on. A few small open source parts do single jobs, such as locking a web connection or reading a font file, and the project's README credits each one. When something happens on the screen, a file in the Joshua Tree project made it happen, and this book shows you which one.
 
 ## Who this book is for
 
