@@ -7,7 +7,7 @@
   Chrome's picture was taken headless with its software renderer. Discriminating: drop the shadow pass or the sRGB step in
   user/webgl.c, or make glsl.c's pow wrong, and the share falls under the gate. Skips (exit 0) when cc or PIL is missing.
 """
-import gzip, os, shutil, subprocess, sys
+import os, shutil, subprocess, sys
 from pathlib import Path
 root = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(root / "tools/checks"))
@@ -28,7 +28,7 @@ build(tmp / "glsl", str(root / "tools/web/glsl-host.c"), str(tmp / "glsl.o"))
 r = subprocess.run([str(tmp / "glsl")], capture_output=True, text=True, timeout=120)
 if r.returncode or "FAIL" in r.stdout: print(r.stdout[-2000:]); print("FAIL: a shader gives the wrong number"); sys.exit(1)
 build(tmp / "host", str(root / "tools/web/jsdom-host.c"), *objs)
-(tmp / "three.min.js").write_bytes(gzip.decompress((pages / "three.min.js.gz").read_bytes())); shutil.copy(pages / "scene.html", tmp / "scene.html")
+shutil.copy(root / "landing/three.min.js", tmp / "three.min.js"); shutil.copy(pages / "scene.html", tmp / "scene.html")
 r = subprocess.run([str(tmp / "host"), str(tmp / "scene.html")], capture_output=True, text=True, timeout=300, env=dict(os.environ, JT_CANVAS=str(tmp)))
 pic = tmp / "canvas1.pam"
 if not pic.exists(): print((r.stdout[-300:] + r.stderr)[-1500:]); print("FAIL: scene.html drew nothing"); sys.exit(1)

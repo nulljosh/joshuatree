@@ -76,7 +76,7 @@ try:
     wait_for("web: the page stays up", 180); time.sleep(6)
     x, y, w, h = map(int, re.findall(r"browser: web page at (\d+),(\d+) (\d+)x(\d+)", uart())[-1])
     move(x + w - 6, y + h - 6)   # the wheel is the page's; the pointer sits low in the corner, below the crop
-    top = 24; crop = (0, top, 800, top + round(800 * OUT[1] / OUT[0])); well = (x, y, x + w, min(y + h, crop[3]))
+    top = 36; crop = (0, top, 800, top + round(800 * OUT[1] / OUT[0])); well = (x, y, x + w, min(y + h, crop[3]))
     same = lambda a, b: ImageChops.difference(a.crop(well), b.crop(well)).getbbox() is None
     def settled():
         a = shot()

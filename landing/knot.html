@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html><head><title>Knot</title><style>body{margin:0;overflow:hidden}canvas{display:block}</style></head><body><script src="three.min.js"></script><script>
+<html lang="en"><head><title>Knot</title><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0;overflow:hidden}canvas{display:block;touch-action:none}</style></head><body><script src="three.min.js"></script><script>
 // three.js as a page uses it: a lit knot over a floor, turned by the clock and by a drag.
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, .1, 100), r = new THREE.WebGLRenderer({ antialias: true });
 r.setSize(innerWidth, innerHeight); document.body.appendChild(r.domElement); scene.background = new THREE.Color(0x10182c); cam.position.set(0, .8, 4.6); cam.lookAt(0, 0, 0);

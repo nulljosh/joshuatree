@@ -9,6 +9,7 @@ need = {
     "the still behind each clip": "ps.backgroundImage = 'url(' + v.poster + ')'",
     "loading before it scrolls in": "rootMargin: '600px 0px'",
     "invisible until it plays": "video.clip.wait { opacity: 0; }",
+    "Blackcomb's 3D page turning, not a still": 'src="clips/app-blackcomb.mp4" poster="shots/app-blackcomb.webp"',
     "shown on its first frame": "v.addEventListener('playing', function () { v.classList.remove('wait'); }",
 }
 miss = [k for k, v in need.items() if v not in html]

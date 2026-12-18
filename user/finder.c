@@ -28,7 +28,7 @@ static int dark JT_DATA;
 #define BG     (dark ? 0x001C1C1Eu : 0x00FFFFFFu)
 #define INK    (dark ? 0x00F5F5F7u : 0x001C1C1Eu)
 #define DIM    (dark ? 0x00AEAEB2u : 0x00636368u)
-#define FADE   (dark ? 0x009A9A9Fu : 0x0074747Au)
+#define FADE   (dark ? 0x00ACACB1u : 0x0074747Au)
 #define SEL    (dark ? 0x0024405Fu : 0x00DCEBFDu)
 #define SELOFF (dark ? 0x002A2A2Cu : 0x00E9E9EEu)
 #define SIDE   (dark ? 0x00242426u : 0x00F5F5F8u)
