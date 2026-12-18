@@ -17,7 +17,7 @@ void uart_putc(char c);
 void uart_dec(unsigned v);
 int text_raster(void *u, ttf_font_t *f, unsigned cp, int size64, int shift64, struct webtext_glyph *g);   /* text.c */
 int browser_image_of(const char *src, unsigned n);   /* browser.c: the page's image k for an <img src>, or -1 */
-const unsigned *browser_image(unsigned k, unsigned *w, unsigned *h);
+const unsigned *browser_image(unsigned k, unsigned *w, unsigned *h); int browser_image_size(unsigned k, unsigned *w, unsigned *h);
 unsigned browser_images_loaded(void);
 
 /* About 3.3 MiB in all, from the heap once at boot (web_init, before any heap_mark can rewind it), not static: the swap
@@ -74,7 +74,7 @@ static int img_size(void *u, int k, int *w, int *h) {   /* the size the page's c
     *w = *h = 0;
     if (!dom_attr(&d, k, "src", &src, &sn)) return 0;
     int i = browser_image_of(src, sn);
-    if (i < 0 || !browser_image((unsigned)i, &iw, &ih)) return 0;
+    if (i < 0 || !browser_image_size((unsigned)i, &iw, &ih)) return 0;
     *w = (int)iw * CSS_FX; *h = (int)ih * CSS_FX;
     return 1;
 }
@@ -165,10 +165,7 @@ static void p_image(void *u, int k, int x, int y, int w, int h, const struct pai
     int i = browser_image_of(src, sn);
     const unsigned *px = i >= 0 ? browser_image((unsigned)i, &iw, &ih) : 0;
     if (!px) return;
-    for (int j = y < 0 ? -y : 0; j < h && y + j < t->h; j++) {   /* 26.23.0: only what shows, and in long: a tall enough <img> read past its pixels */
-        const unsigned *row = px + (long)j * (int)ih / h * iw;
-        for (int c = x < 0 ? -x : 0; c < w && x + c < t->w; c++) t->px[(long)(y + j) * t->pitch + x + c] = row[(long)c * (int)iw / w] & 0xFFFFFF;
-    }
+    paint_image(t, px, 0, (int)iw, (int)ih, x, y, w, h);   /* 26.23.0: only what shows, and in long: a tall enough <img> read past its pixels */
 }
 static int p_checked(void *u, int k) { (void)u; for (unsigned i = 0; i < nck; i++) if (ck[i].node == k) return ck[i].on; return dom_attr(&d, k, "checked", 0, 0); }   /* 26.8.0: as clicked */
 static int link_of(int k) {   /* the <a href> k is in, or -1 */

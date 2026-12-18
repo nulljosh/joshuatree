@@ -40,6 +40,8 @@ Pages also run scripts, so 26.1.0 brings JavaScript: QuickJS, a small engine wri
 
 Version 26.20.0 taught it the parts of CSS that modern sites lean on: flexbox, which lays a menu out in a row, floats, which let the words go around a picture or a fact box, and named values that a site sets once and uses everywhere. Wikipedia went from a tall list of links to an article.
 
+Version 26.26.0 added the grid, the other half of how pages are laid out now. A site says "as many columns as fit, none under 200 pixels", and the browser works out the rest. Round corners came with it, and WebP, the format most pictures on the web are saved in now, read by a decoder written from its specification in about 400 lines. The author's own portfolio, until then one long column of square boxes, became the page its visitors see.
+
 Version 26.23.0 added the third dimension. Web pages draw 3D through WebGL, which hands small programs called shaders to the graphics chip. Joshua Tree has no driver for the Pi's, so it does the whole job itself: `user/glsl.c` compiles the shaders and `user/webgl.c` draws every triangle on the Pi's four cores. three.js, the library most 3D pages are built on, runs unchanged, and a scene with soft shadows and fog comes out as Chrome draws it. A page like that cannot be run once and put away, so it stays running in its own walled-off memory, with no right to files or the network, and hands Blackcomb each new picture. Drag on it and the page hears you. Leave, and it ends.
 
 ![A three.js scene, live in Blackcomb.](shots/three.png)

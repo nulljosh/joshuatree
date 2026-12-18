@@ -68,7 +68,7 @@ try: objs = qjs_host.objects(tmp)
 except RuntimeError as e: print(e); print("FAIL: jsdom did not build on the host"); sys.exit(1)
 r = subprocess.run(["cc", "-O2", "-DJT_JS", "-DTTF_HOST_BUILD", "-I" + str(root / "tools/ttf-host"), "-I" + str(root / "tools/png-host"), "-I" + str(root / "drivers"), "-o", str(jtl),
                     *[str(root / p) for p in ("tools/web/jtlayout.c", "drivers/css.c", "drivers/layout.c", "drivers/paint.c",
-                                              "drivers/webtext.c", "drivers/ttf.c", "drivers/png.c", "drivers/inflate.c")], *objs, "-lm"], capture_output=True, text=True)
+                                              "drivers/webtext.c", "drivers/ttf.c", "drivers/png.c", "drivers/webp.c", "drivers/inflate.c")], *objs, "-lm"], capture_output=True, text=True)
 if r.returncode: print(r.stderr[-2000:]); print("FAIL: jtlayout --js did not build"); sys.exit(1)
 def host_render(page, width, url, clicks=None):
     out = tmp / (page + "-host.ppm")

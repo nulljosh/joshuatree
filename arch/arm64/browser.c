@@ -13,6 +13,8 @@
 #include "../../drivers/inflate.h"
 #include "../../drivers/png.h"
 #include "../../drivers/jpeg.h"
+#include "../../drivers/webp.h"
+#include "../../drivers/paint.h"   /* paint_shrink */
 
 extern void (*cmd_out)(const char *s);         /* cmd.c */
 void cmd_dec(unsigned v);
@@ -42,18 +44,20 @@ int web_type(unsigned el, const char *t, unsigned tn, char **out, unsigned *outn
 #define BR_PLAIN '\x04'
 /* 6.14.0: an inline image is a line of its own, BR_IMG then 0x10 + its number. The window draws the picture there. */
 #define BR_IMG '\x05'
+#define BR_IMG_NO(k) ((char)((k) < 16 ? 0x10 + (k) : 0x80 + (k) - 16))   /* 26.26.0: past sixteen in bytes no page text has: it is ASCII by then */
 /* 6.35.0: BR_CENTER and BR_LEFT turn centring on and off; the state runs on across lines until BR_LEFT, and the window
    centres a line when it is on where the line's text starts. */
 #define BR_CENTER '\x06'
 #define BR_LEFT '\x07'
 #define BR_RIGHT '\x08'   /* 6.44.0: as BR_CENTER, flush right; BR_LEFT ends it too */
-#define IMG_MAX 16          /* 6.86.0: was 8 (4 before 6.36.0). Each is kept at IMG_W x IMG_H, 480 KiB, so sixteen hold 7.5 MiB of BSS.
-                               ponytail: 16 is the ceiling while the text marks an image as 0x10 + its number (0x20 is a space) */
+#define IMG_MAX 64          /* 26.26.0: was 16. They share one pool of 7.5 MiB of BSS, what sixteen at IMG_W x IMG_H took: a page with more keeps
+                               each a little smaller, so a page of 54 icons has all of them. */
 #define IMG_W 400           /* logical px: an image is kept at most this wide and tall, scaled down to fit, never up */
 #define IMG_H 300
 static char img_url[IMG_MAX][URL_MAX];
 static unsigned nimg, img_w[IMG_MAX], img_h[IMG_MAX];   /* images on the page, and each one's kept size (0 when it did not load) */
-static unsigned img_px[IMG_MAX][IMG_W * IMG_H];
+#define IMG_POOL (16 * IMG_W * IMG_H)
+static unsigned img_pool[IMG_POOL], img_used, img_at[IMG_MAX], img_fw[IMG_MAX], img_fh[IMG_MAX];   /* every picture kept, one after another; where each starts; each one's size on the page */
 /* 6.15.0: forms and cookies. A text field or a submit button is a numbered link like any other, its "URL" field:K or
    submit:F; `fill N TEXT` sets a field and opening a submit link sends its form, GET as a query or POST as a body. */
 #define FORM_MAX 16   /* 26.9.0: was 4 */
@@ -771,8 +775,9 @@ static void to_text(const char *h, unsigned n) {
                         if (q == '"' || q == '\'') { s++; z = s; while (z < tn && tag[z] != q) z++; } else { z = s; while (z < tn && tag[z] != ' ' && tag[z] != '\n' && tag[z] != '\t') z++; if (z == tn && z > s && tag[z - 1] == '/') z--; }   /* <img src=x/> */
                         resolve(tag + s, z - s, img_url[nimg]);
                         if (starts(img_url[nimg], "http://") || starts(img_url[nimg], "https://")) {   /* 13.3.1: an <img src="spotify:next"> would press a button just by loading */
+                            unsigned same = 0; while (same < nimg && !(slen(img_url[same]) == slen(img_url[nimg]) && starts(img_url[same], img_url[nimg]))) same++;   /* 26.26.0: the same picture twice is fetched once */
                             if (o && text[o - 1] != '\n') o = put(text, o, '\n');
-                            o = put(text, o, BR_IMG); o = put(text, o, (char)(0x10 + nimg++)); o = put(text, o, '\n'); space = 1;
+                            o = put(text, o, BR_IMG); o = put(text, o, BR_IMG_NO(same)); o = put(text, o, '\n'); space = 1; if (same == nimg) nimg++;
                         }
                         break;
                     }
@@ -993,32 +998,31 @@ static void fit(unsigned sw, unsigned sh, unsigned *dw, unsigned *dh) {   /* sca
     if (!*dw) *dw = 1;
     if (!*dh) *dh = 1;
 }
-static int decode_image(unsigned k, const unsigned char *d, unsigned n) {   /* 1 with img_px[k] filled */
-    unsigned sw, sh, dw, dh, ch;
+static unsigned *keep_image(unsigned k, unsigned sw, unsigned sh) {   /* its size on the page, and room for it in the pool: an even share of it, smaller where that asks for it */
+    unsigned share = IMG_POOL / (nimg > 16 ? nimg : 16), dw, dh; fit(sw, sh, &dw, &dh); img_fw[k] = dw; img_fh[k] = dh;
+    while (dw * dh > share) { dw -= dw / 16 + 1; dh = dw * img_fh[k] / img_fw[k]; if (!dh) dh = 1; }
+    if (!dw || dw * dh > IMG_POOL - img_used) return 0;
+    img_at[k] = img_used; img_used += dw * dh; img_w[k] = dw; img_h[k] = dh; return img_pool + img_at[k];
+}
+static int decode_image(unsigned k, const unsigned char *d, unsigned n) {   /* 1 with it in the pool */
+    unsigned sw, sh, ch = 4, *o; unsigned char *px;
     if (n > 3 && d[0] == 0xFF && d[1] == 0xD8) {
-        if (!jpeg_size(d, n, &sw, &sh)) return 0;
-        fit(sw, sh, &dw, &dh);
-        if (jpeg_decode_scaled32(d, n, img_px[k], dw, dh, &sw, &sh) != 0) return 0;
-    } else {
-        unsigned char *px;
-        if (png_decode(d, n, &px, &sw, &sh, &ch) != 0) return 0;
-        fit(sw, sh, &dw, &dh);
-        for (unsigned y = 0; y < dh; y++) for (unsigned x = 0; x < dw; x++) {   /* nearest pixel; alpha over the page's off-white */
-            const unsigned char *q = px + ((unsigned long)(y * sh / dh) * sw + x * sw / dw) * ch;
-            unsigned r = q[0], g = ch >= 3 ? q[1] : q[0], b = ch >= 3 ? q[2] : q[0], a = ch == 4 ? q[3] : ch == 2 ? q[1] : 255;
-            r = (r * a + 0xfa * (255 - a)) / 255; g = (g * a + 0xf8 * (255 - a)) / 255; b = (b * a + 0xf4 * (255 - a)) / 255;
-            img_px[k][y * dw + x] = r << 16 | g << 8 | b;
-        }
+        if (!jpeg_size(d, n, &sw, &sh) || !(o = keep_image(k, sw, sh))) return 0;
+        if (jpeg_decode_scaled32(d, n, o, img_w[k], img_h[k], &sw, &sh) != 0) { img_w[k] = img_h[k] = 0; return 0; }
+        for (unsigned i = 0; i < img_w[k] * img_h[k]; i++) o[i] &= 0xFFFFFF;
+        return 1;
     }
-    img_w[k] = dw; img_h[k] = dh;
+    if (webp_size(d, n, &sw, &sh) ? webp_decode(d, n, &px, &sw, &sh) != 0 : png_decode(d, n, &px, &sw, &sh, &ch) != 0) return 0;
+    if (!(o = keep_image(k, sw, sh))) return 0;
+    paint_shrink(px, (int)ch, (int)sw, (int)sh, o, (int)img_w[k], (int)img_h[k]);
     return 1;
 }
 unsigned int ticks(void);   /* ip.c, 100 a second */
 
 unsigned int ticks(void);   /* ip.c, 100 a second */
 /* 6.86.0: the images come after the page shows, one each pass of the desktop loop (browser_image_tick), so the window
-   answers between them instead of blocking until all are in. A page's images get 20 s in all (5 s while they blocked). */
-#define IMG_TICKS 2000
+   answers between them instead of blocking until all are in. A page's images get 60 s in all (5 s while they blocked, 20 s while there were sixteen at most). */
+#define IMG_TICKS 6000
 static unsigned img_next, img_t0;   /* the next image to fetch, and when its page came */
 void uart_puts(const char *s); extern int con_quiet;
 static void img_log(const char *s) { con_quiet = 1; uart_puts(s); }   /* a pass has no Terminal line to print on: the UART only */
@@ -1292,7 +1296,7 @@ static void show(const char *url, int push) {
         if (web_scripts(cur, body, blen, &js, &jn)) { body = js; blen = jn; }   /* 26.2.0: the page its scripts leave (qjs at EL0) */
         to_text(body, blen);
         web_load(body, blen);   /* 26.0.0: the window draws it with the engine */
-        for (unsigned k = 0; k < IMG_MAX; k++) img_w[k] = img_h[k] = 0;   /* 6.86.0: none drawn until browser_image_tick has it */
+        img_used = 0; for (unsigned k = 0; k < IMG_MAX; k++) img_w[k] = img_h[k] = 0;   /* 6.86.0: none drawn until browser_image_tick has it */
         img_next = starts(cur, "mail:") ? nimg : 0; img_t0 = ticks();   /* a mail message's remote images (trackers) are never fetched */
         if (push) {   /* a new page: it follows the one on screen, anything after that is forgotten */
             if (hn && hi + 1 < hn) hn = hi + 1;
@@ -1639,7 +1643,8 @@ int browser_resolve(const char *href, unsigned n, char *out, unsigned *num) {
     for (unsigned k = 0; k < nlinks; k++) if (slen(links[k]) == slen(out) && starts(links[k], out)) { *num = k + 1; break; }
     return 1;
 }
-const unsigned *browser_image(unsigned k, unsigned *w, unsigned *h) { if (k >= nimg || !img_w[k]) return 0; *w = img_w[k]; *h = img_h[k]; return img_px[k]; }   /* 6.14.0 */
+const unsigned *browser_image(unsigned k, unsigned *w, unsigned *h) { if (k >= nimg || !img_w[k]) return 0; *w = img_w[k]; *h = img_h[k]; return img_pool + img_at[k]; }   /* 6.14.0; 26.26.0: words of 0xTTRRGGBB, T how see-through */
+int browser_image_size(unsigned k, unsigned *w, unsigned *h) { if (k >= nimg || !img_w[k]) return 0; *w = img_fw[k]; *h = img_fh[k]; return 1; }   /* what it measures on the page, however small it is kept */
 unsigned browser_tabs(unsigned *front) { *front = tab_cur + 1; return ntabs; }   /* 6.16.0: how many tabs, and which is in front */
 const char *browser_tab_label(unsigned t) {   /* 6.39.0: tab t (0-based) for Blackcomb's tab strip */
     const char *l = t == tab_cur ? (title[0] ? title : cur) : t < ntabs ? tabs[t].label : "";
@@ -1693,7 +1698,7 @@ void browser_render(const char *html, unsigned n, const char *name) {
     to_text(html, n);
     { void page_end(void); page_end(); }   /* 26.23.0 */
     web_load(html, n);
-    for (unsigned k = 0; k < IMG_MAX; k++) img_w[k] = img_h[k] = 0;
+    img_used = 0; for (unsigned k = 0; k < IMG_MAX; k++) img_w[k] = img_h[k] = 0;
     img_next = nimg;   /* 6.86.0: a message's remote images are never fetched, so browser_image_tick has none to do */
     loads++;
     say_wrapped("browser: ", title[0] ? title : cur, slen(title[0] ? title : cur));

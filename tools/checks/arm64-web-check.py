@@ -63,7 +63,7 @@ def check(name, ok, detail=""):
 jtl = tmp / "jtlayout"
 r = subprocess.run(["cc", "-O2", "-DTTF_HOST_BUILD", "-I" + str(root / "tools/ttf-host"), "-I" + str(root / "tools/png-host"), "-I" + str(root / "drivers"), "-o", str(jtl),
                     *[str(root / p) for p in ("tools/web/jtlayout.c", "drivers/dom.c", "drivers/css.c", "drivers/layout.c", "drivers/paint.c",
-                                              "drivers/webtext.c", "drivers/ttf.c", "drivers/png.c", "drivers/inflate.c")], "-lm"], capture_output=True, text=True)
+                                              "drivers/webtext.c", "drivers/ttf.c", "drivers/png.c", "drivers/webp.c", "drivers/inflate.c")], "-lm"], capture_output=True, text=True)
 if r.returncode: print(r.stderr[-2000:]); print("FAIL: jtlayout did not build"); sys.exit(1)
 def host_box(page, width, tag, ord_):
     """the middle of the ord-th <tag> where jtlayout lays out the saved page, in CSS px"""

@@ -83,6 +83,34 @@ static void corners(const struct paint_target *t, int x, int y, int w, int h, co
             unsigned *p = &t->px[(long)Y * t->pitch + X], *was = &kept[q][j * CORNER + i];
             if (!back) *was = *p; else *p = mix(*was, *p, (unsigned)cover(a, b, w, h, r) * 255 / 256); } }
 }
+/* 26.26.0: pictures. ch 1 to 4: bytes of grey, grey and alpha, RGB, RGBA; 0: words of 0xTTRRGGBB, T how see-through (0 solid). */
+static void texel(const void *p, int ch, long i, unsigned c[4]) {   /* red, green, blue, how solid */
+    if (!ch) { unsigned v = ((const unsigned *)p)[i]; c[0] = v >> 16 & 255; c[1] = v >> 8 & 255; c[2] = v & 255; c[3] = 255 - (v >> 24); return; }
+    const unsigned char *q = (const unsigned char *)p + i * ch; c[0] = q[0]; c[1] = q[ch >= 3 ? 1 : 0]; c[2] = q[ch >= 3 ? 2 : 0]; c[3] = ch == 4 ? q[3] : ch == 2 ? q[1] : 255;
+}
+static unsigned sample(const void *p, int ch, int sw, int sh, int i, int j, int w, int h) {   /* pixel i, j of it drawn w by h: made smaller, the mean of what it covers; made larger, between the four nearest. 0xTTRRGGBB */
+    unsigned long s[4] = { 0 }, n = 0; unsigned c[4];
+    if (sw == w && sh == h) { texel(p, ch, (long)j * sw + i, c); return (255 - c[3]) << 24 | c[0] << 16 | c[1] << 8 | c[2]; }
+    if (sw >= w && sh >= h) {
+        int x0 = (int)((long)i * sw / w), x1 = (int)((long)(i + 1) * sw / w), y0 = (int)((long)j * sh / h), y1 = (int)((long)(j + 1) * sh / h); if (x1 == x0) x1++; if (y1 == y0) y1++;
+        for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++, n++) { texel(p, ch, (long)y * sw + x, c); for (int k = 0; k < 3; k++) s[k] += c[k] * c[3]; s[3] += c[3]; }
+    } else {
+        long fx = (2l * i + 1) * sw * 128 / w - 128, fy = (2l * j + 1) * sh * 128 / h - 128; if (fx < 0) fx = 0; if (fy < 0) fy = 0;
+        int x0 = (int)(fx >> 8), y0 = (int)(fy >> 8); fx &= 255; fy &= 255; if (x0 >= sw) x0 = sw - 1; if (y0 >= sh) y0 = sh - 1;
+        for (int q = 0; q < 4; q++) { int x = x0 + (q & 1), y = y0 + (q >> 1); unsigned long g = (unsigned long)((q & 1 ? fx : 256 - fx) * (q >> 1 ? fy : 256 - fy)); if (x >= sw) x = sw - 1; if (y >= sh) y = sh - 1; texel(p, ch, (long)y * sw + x, c); for (int k = 0; k < 3; k++) s[k] += c[k] * c[3] * g; s[3] += c[3] * g; }
+        n = 65536;
+    }
+    if (!s[3]) return 0xFF000000u;
+    for (int k = 0; k < 3; k++) c[k] = (unsigned)((s[k] + s[3] / 2) / s[3]);
+    return (unsigned)(255 - (s[3] + n / 2) / n) << 24 | c[0] << 16 | c[1] << 8 | c[2];
+}
+void paint_shrink(const void *p, int ch, int sw, int sh, unsigned *o, int w, int h) { for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) *o++ = sample(p, ch, sw, sh, i, j, w, h); }
+void paint_image(const struct paint_target *t, const void *p, int ch, int sw, int sh, int x, int y, int w, int h) {
+    for (int j = y < 0 ? -y : 0; j < h && y + j < t->h; j++) {
+        unsigned *row = t->px + (long)(y + j) * t->pitch;
+        for (int i = x < 0 ? -x : 0; i < w && x + i < t->w; i++) { unsigned v = sample(p, ch, sw, sh, i, j, w, h), a = 255 - (v >> 24); row[x + i] = a == 255 ? v : mix(row[x + i], v, a); }
+    }
+}
 static void field(const struct paint_target *t, const struct lay_item *it, const struct paint_cb *cb) {
     int x, y, w, h; box(t, it, &x, &y, &w, &h);
     const struct css_style *s = it->st;

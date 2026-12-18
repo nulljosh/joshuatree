@@ -26,6 +26,7 @@ static char *js_load(void *u, int k, const char *src, unsigned *n) {   /* 26.3.0
 #endif
 #include "paint.h"
 #include "png.h"
+#include "webp.h"
 
 #include "webtext.h"
 static char dir[1024];
@@ -33,6 +34,7 @@ static const struct dom *D;
 static int f_image(void *u, int k, int *w, int *h) {   /* a PNG's size from its IHDR */
     (void)u; const char *src; unsigned sn; *w = *h = 0;
     if (!dom_attr(D, k, "src", &src, &sn) || sn > 900) return 0;
+    for (unsigned i = 0; i < sn; i++) if (src[i] == '?') sn = i;
     char path[2048]; snprintf(path, sizeof path, "%s/%.*s", dir, (int)sn, src);
     FILE *f = fopen(path, "rb"); if (!f) return 0;
     unsigned char b[24]; size_t got = fread(b, 1, 24, f); fclose(f);
@@ -59,16 +61,14 @@ static void p_text(void *u, const struct css_style *s, const char *t, unsigned n
 static void p_image(void *u, int k, int x, int y, int w, int h, const struct paint_target *t) {
     (void)u; const char *src; unsigned sn;
     if (!dom_attr(D, k, "src", &src, &sn) || sn > 900 || w <= 0 || h <= 0) return;
+    for (unsigned i = 0; i < sn; i++) if (src[i] == '?') sn = i;
     char path[2048]; snprintf(path, sizeof path, "%s/%.*s", dir, (int)sn, src);
     FILE *f = fopen(path, "rb"); if (!f) return;
     static unsigned char buf[8 << 20]; unsigned n = (unsigned)fread(buf, 1, sizeof buf, f); fclose(f);
     unsigned char *pxs; unsigned iw, ih, ch;
-    if (png_decode(buf, n, &pxs, &iw, &ih, &ch) != 0) return;
-    for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) {
-        int X = x + i, Y = y + j; if (X < 0 || Y < 0 || X >= t->w || Y >= t->h) continue;
-        const unsigned char *p = pxs + ((unsigned)(j * (int)ih / h) * iw + (unsigned)(i * (int)iw / w)) * ch;
-        t->px[(long)Y * t->pitch + X] = ch >= 3 ? (unsigned)p[0] << 16 | p[1] << 8 | p[2] : (unsigned)p[0] * 0x010101u;
-    }
+    if (webp_size(buf, n, &iw, &ih)) { ch = 4; if (webp_decode(buf, n, &pxs, &iw, &ih) != 0) return; }
+    else if (png_decode(buf, n, &pxs, &iw, &ih, &ch) != 0) return;
+    paint_image(t, pxs, (int)ch, (int)iw, (int)ih, x, y, w, h);
     free(pxs);
 }
 static int p_checked(void *u, int k) { (void)u; return dom_attr(D, k, "checked", 0, 0); }

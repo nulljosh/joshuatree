@@ -21,7 +21,7 @@ int ask_shift(void);   /* ask.c */
 unsigned browser_tabs(unsigned *front);
 const char *browser_tab_label(unsigned t);
 static unsigned br_field;   /* 6.15.0: the form field (its link number) the address bar is editing, 0 when it edits the address */
-const unsigned *browser_image(unsigned k, unsigned *w, unsigned *h);   /* 6.14.0: image k's 0RGB pixels and kept size, 0 when it did not load */
+const unsigned *browser_image(unsigned k, unsigned *w, unsigned *h);   /* 6.14.0: image k's pixels, 0xTTRRGGBB with T how see-through, and kept size, 0 when it did not load */
 #define BR_ROW 16          /* a page line, logical pixels */
 #define BR_PAGE_Y 64       /* the page well's top, under the toolbar */
 #define BR_STRIP 24        /* 6.39.0: the tab strip's height, between the toolbar and the well */
@@ -196,7 +196,7 @@ static void br_wrap(void) {   /* the page into lines that fit the well: break at
         if (a < e && (t[a] == '\x01' || t[a] == '\x02')) kind = (unsigned)t[a] == 1 ? 1 : 2;
         if (a == e) { br_off[br_n] = (unsigned short)a; br_sty[br_n] = 0; br_len[br_n++] = 0; }
         if (e - a == 2 && t[a] == '\x05') {   /* an image line: as many rows as the picture is tall */
-            unsigned k = (unsigned)t[a + 1] - 0x10, iw, ih;
+            unsigned c = (unsigned char)t[a + 1], k = c < 0x20 ? c - 0x10 : c - 0x80 + 16, iw, ih;   /* BR_IMG_NO */
             if (browser_image(k, &iw, &ih)) for (unsigned sl = 0; sl * BR_ROW < ih && sl < 32 && br_n < BR_VL_MAX; sl++) { br_off[br_n] = (unsigned short)(k * 32 + sl); br_sty[br_n] = 4; br_len[br_n++] = 0; }
             a = e;
         }
@@ -327,7 +327,8 @@ void browser_paint(int report) {
             const unsigned *px = browser_image(k, &iw, &ih);
             for (unsigned yy = sl * BR_ROW; px && yy < ih && yy < (sl + 1) * BR_ROW; yy++)
                 for (unsigned xx = 0; xx < iw && (int)xx < w - 12; xx++) {
-                    unsigned c = fb_color(px[yy * iw + xx]);
+                    unsigned c = px[yy * iw + xx]; if (c >> 31) continue;   /* 26.26.0: see-through: the page shows */
+                    c = fb_color(c & 0xFFFFFF);
                     for (int dy = 0; dy < s; dy++) for (int dx = 0; dx < s; dx++)
                         fb[(unsigned)((ly + (int)(yy - sl * BR_ROW)) * s + dy) * fb_pitch + (unsigned)((x + 6 + (int)xx) * s + dx)] = c;
                 }

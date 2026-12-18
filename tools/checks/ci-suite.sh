@@ -141,7 +141,8 @@ once|2|Mail, Notes and Weather read past byte 255 of their data file (SYS_READ m
 once|2|Clock opens and its countdown timer updates live|python3 ./tools/checks/clock-check.py
 once |4|TTF rasterizer, host harness|./tools/checks/ttf-host-check.sh
 once|7|Browser engine: HTML tree, CSS cascade, fuzzed under ASan/UBSan|./tools/checks/dom-css-host-check.sh
-once|8|Browser engine: ten saved pages lay out and paint where Chrome puts them|python3 ./tools/checks/browser-ref-check.py
+once|8|Browser engine: every saved page lays out and paints where Chrome puts it|python3 ./tools/checks/browser-ref-check.py
+once|8|WebP pictures decode byte for byte as libwebp does, and damaged ones read nothing out of bounds|python3 ./tools/checks/webp-host-check.py
 once|9|Blackcomb draws the saved pages with the engine as the host does (11-linked with its linked sheets fetched, 26.5.0), fills, ticks, picks and posts 05-form where it is drawn (26.7.0, 26.8.0), follows a drawn link and scrolls (26 gate)|python3 ./tools/checks/arm64-web-check.py
 once |3|libjt string/stdlib, host harness|./tools/checks/libjt-host-check.sh
 once |3|God-file guard (no hand-written .c/.h over its line ceiling)|./tools/checks/godfile-check.sh
