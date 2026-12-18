@@ -37,7 +37,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/slow.png": slow_asked.set(); time.sleep(12); slow_sent.set()
         p = pages / Path(self.path).name; z = pages / (Path(self.path).name + ".gz")
-        body = b"<html><body><h1>An ordinary page</h1></body></html>" if self.path == "/plain.html" else (pages / "spin.html").read_bytes().replace(b"</p>", b'</p><img src="/slow.png" width="20" height="20">', 1) if self.path == "/wait.html" else p.read_bytes() if p.is_file() else gzip.decompress(z.read_bytes()) if z.is_file() else None
+        body = b"" if self.path == "/empty.html" else b"<html><body><h1>An ordinary page</h1></body></html>" if self.path == "/plain.html" else (pages / "spin.html").read_bytes().replace(b"</p>", b'</p><img src="/slow.png" width="20" height="20">', 1) if self.path == "/wait.html" else p.read_bytes() if p.is_file() else gzip.decompress(z.read_bytes()) if z.is_file() else None
         self.send_response(200 if body is not None else 404)
         body = body if body is not None else b"missing"
         self.send_header("Content-Type", "text/html")
@@ -117,6 +117,8 @@ try:
     def differ(a, b, box): return sum(1 for p in ImageChops.difference(a.crop(box), b.crop(box)).convert("L").get_flattened_data() if p > 12)
     def color(im, box, want): return sum(1 for p in im.crop(box).get_flattened_data() if all(abs(a - b) < 14 for a, b in zip(p, want)))
 
+    go("empty.html")   # 26.24.0: a first page with nothing in it crashed the kernel (web_go read a tree that was never made)
+    check("an empty first page is only an empty page", wait_for("browser: page 0 lines", 30) and not wait_for("KERNEL CRASH", 2), uart()[-500:])
     go("spin.html")
     up = wait_for("web: the page stays up", 60); time.sleep(1.5); w = well()
     check("spin: the page stays up after its first picture", up and w is not None, uart()[-900:])
