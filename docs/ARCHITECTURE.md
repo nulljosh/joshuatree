@@ -212,13 +212,14 @@ Each layer only leans on the ones above it on this page, so it reads top to bott
 | `tools/gen/mask_icons.py` | Cuts a painted 1024 px icon to the shared tile and writes `art/icons/NAME.png` at 296 px (15.13.0): trims the painted rim, gives it the outline of `art/icons/music.png` and fills any sliver its own corner left empty with the nearest painted colour. Run `tools/gen/gen_icon_art.py` after it. |
 | `tools/gen/gen_studio_art.py` | Makes `art/wallpaper/studio.jpg` (15.1.0) from `docs/hardware/nimbus-hero.jpg`: the body and sweep to silver, the screen kept, the tree mark (`docs/brand/studies/tree-sticker.png`) printed small on the front in sage-grey. NumPy, Pillow, SciPy; `NOGRAIN=1` for the Pi copy. |
 | `tools/gen/breadboard.py` | Blender script that renders the breadboard prototype picture in `docs/hardware/`; the wiring it shows is written in `docs/GUIDE.md` (Breadboard prototype). |
-| `docs/hardware/nimbus_cad.py` | Nimbus, a small square computer for a Pi 4 and the 7 inch touch display. build123d lofts the front outline from the icon squircle. |
-| `docs/hardware/render_nimbus.py` | Nimbus product renders from the real CAD: builds the parts, then headless Cycles with one overhead soft key on a cream sweep, the. |
-| `docs/hardware/nimbus_screen.py` | Puts a current desktop shot on the Nimbus photo's screen without Blender: fits the old picture to find the angle and the light, then draws the new one the same way. Updates the photo, its copies on the landing and in the book, and the book's blue-dot plate. |
+| `docs/hardware/nimbus_cad.py` | Nimbus, a small square computer for a Pi 4 and an 8 inch panel, second body (26.22.0): 52 mm deep with the Pi upright behind the screen, every port in one bay at the back, silver. build123d lofts the front outline from the icon squircle, and the script stops if a part misses its fit, the bed or its balance. |
+| `docs/hardware/keyboard_cad.py` | The Nimbus keyboard (26.22.0): 64 keys on low-profile switches, its top and base each printed in two halves with joins that never line up, letters cut in Tree Sans. Writes `keyboard/`. |
+| `docs/hardware/mouse_cad.py` | The Nimbus mouse (26.22.0): a squircle domed for either hand, two buttons on leaves, a wheel and a PMW3360 sensor. Checks that each button reaches its switch and nothing else. Writes `mouse/`. |
+| `docs/hardware/solid_kit.py` | What the keyboard and mouse are cut from: squircles, lofts, letters and the check that no two parts overlap, over manifold3d. |
+| `docs/hardware/mark.py` | The Joshua tree as outlines a printer can make, clean at any size, for the back of Nimbus, the mouse's palm and the tree key. |
+| `docs/hardware/render_family.py` | The pictures of Nimbus, its keyboard and its mouse, from the CAD meshes in headless Cycles. Every colour is read from `docs/brand/tokens.css`. `foot` is the landing footer's cut-out. |
 | `docs/hardware/nimbus_desktop.py` | The picture on Nimbus's screen: a saved 1920 x 1080 desktop screendump of the Pi build with Weather, Calendar and Notes composed. |
-| `docs/hardware/nimbus_blueprint.py` | The Nimbus print blueprint: projects the tessellated parts into front, side, rear, top, underside and exploded views with the overall sizes, M3. |
-| `docs/hardware/nimbus_box.py` | The Nimbus retail box render: a plain white two-piece box with the tree mark and the name on the lid, same light and sweep as the product views, to `nimbus-box.jpg`. |
-| `docs/hardware/nimbus_pack.py` | The Nimbus print pack in `nimbus/pack/`: STLs checked against a 256 mm bed (`stl-check.json`), a 1:1 blueprint on A3 and tiled on A4 and Letter, a. |
+| `docs/hardware/nimbus_pack.py` | The print pack in `nimbus/pack/`: every STL of all three checked closed and within a 256 mm bed, a 1:1 blueprint on A3 and tiled on A4 and Letter, parts lists, a print sheet, six assembly drawings, a print-shop page and the landing's two blueprint pictures. |
 | `docs/hardware/pi4b.py` | The Raspberry Pi 4B's numbers from its mechanical drawing: board, mounting holes, standoff, tallest port and the port windows. |
 | `docs/hardware/samantha_cad.py` | The Samantha box, a desk unit for a 7 inch screen, a Pi 4B and a speaker. build123d writes the back shell, the bezel, a. |
 | `docs/hardware/render_samantha.py`, `docs/hardware/render_kit.py` | The Samantha box previews: build the CAD into a temp folder, render the shell and bezel in Blender's Workbench with no window. |
@@ -1799,7 +1800,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 - `JT_KEEP_TMP=1` keeps it for debugging.
 - `tools/checks/tmp-paths-check.py` fails any new fixed `/tmp/jt-*` path.
 
-### The suite (452 checks)
+### The suite (453 checks)
 
 | What it proves | File | Mode |
 |---|---|---|
@@ -1984,7 +1985,8 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 | Multi-window chrome doesn't redraw on plain keystrokes | `tools/checks/mwkeyflash-check.sh` | once |
 | Drawing lands offscreen, window_present puts it on screen | `tools/checks/backbuffer-check.sh` | once |
 | Multi-window apps draw exactly one toolbar, not two | `tools/checks/mwdupetoolbar-check.sh` | once |
-| Nimbus guide (9.0.0): the Build a Nimbus chapter has its seven steps, names only real files and scripts, covers every part in bom.csv, and promises only screens arm64-screens-check boots | `tools/checks/guide-nimbus-check.py` | once |
+| Nimbus guide (9.0.0): the Build a Nimbus chapter has its seven steps, names only real files and scripts, covers every part in the three parts lists, and promises only screens arm64-screens-check boots | `tools/checks/guide-nimbus-check.py` | once |
+| Nimbus family (26.22.0): every print file of the computer, keyboard and mouse is a closed solid on a 256 mm bed at the size the print sheet says; the keyboard and mouse build again and refuse a bad fit (that half skips without uv and manifold3d) | `tools/checks/nimbus-family-check.py` | once |
 | World fonts (9.2.0): every character past Latin-1 in lang.c's plain rows is in world_font.h, and lang_hi.h was shaped from the Hindi row lang.c has | `tools/checks/lang-fonts-check.py` | once |
 | CI manifest: every ci-suite row splits into mode, shard, name and a runnable command, so a pipe inside a name (8.3.0) cannot hand bash half a sentence | `tools/checks/ci-manifest-check.py` | once |
 | JPEG decoder, host harness (baseline and, since 6.46.0, progressive) | `tools/checks/jpeg-host-check.sh` | once |

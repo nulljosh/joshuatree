@@ -3,11 +3,11 @@
 # Nimbus, second body: a Pi 4 and an 8 inch 16:9 panel in one printed shell whose front is the Joshua Tree icon tile
 # (superellipse, SQUIRCLE_N), leaning back on a flat foot. The Pi stands upright behind the panel, so the body is 52 mm deep
 # where the first one, with the Pi lying flat, was 94. Its USB and Ethernet open into one bay at the back, power beside them,
-# every plug pushed up from below and out of sight from the front. White shells, ink glass, one blue line under the tree.
+# every plug pushed up from below and out of sight from the front. Silver shells, ink glass, a black tree on the back.
 #   uv run --with build123d --with shapely --with pillow --with scikit-image python docs/hardware/nimbus_cad.py docs/hardware
-# Writes nimbus/<part>.stl (print orientation, coarse), nimbus/<part>.step (assembled position) and nimbus/info.json. With
-# NIMBUS_MESH=dir also fine meshes of every part in assembled position (Z up, desk at z 0) for render_nimbus.py; with
-# NIMBUS_PACK=dir the print pack's finer STLs.
+# Writes nimbus/<part>.step (assembled position) and nimbus/info.json. With
+# NIMBUS_MESH=dir fine meshes of every part in assembled position (Z up, desk at z 0) for render_family.py; with
+# NIMBUS_PACK=dir (docs/hardware/nimbus/pack) the STLs to print, each lying on the bed.
 # mm throughout. Face frame: X right, Y up, Z out of the face (face at z = 0, back at z = -D). Assembled frame: Z up, front looks to -Y.
 # Stand-in numbers, to measure with calipers before printing: the panel (GLASS_*, ACT_*, MODULE_T, DRIVER_*).
 import sys, os, math, json, shutil
@@ -131,7 +131,7 @@ for x, y in HOLES:
 PILL_W, PILL_H, PILL_P, PILL_N, PILL_Y = 2.6, 13.0, 7.2, 13, 65.0
 for k in range(PILL_N):
     cover = cover - Pos((k - (PILL_N - 1) / 2) * PILL_P, PILL_Y, -D - 1) * extrude(SlotOverall(PILL_H, PILL_W, rotation=90), T + 2)
-# ---- the tree on the back, and its one blue line: shallow pockets, each filled by its own printed inlay ----
+# ---- the tree on the back, and its line: shallow pockets, each filled by its own printed inlay ----
 MARK_H, MARK_Y, INLAY = 38.0, 10.0, 0.8
 tree_g, line_g = mark.geoms(MARK_H, 0.0, MARK_Y, mirror=True)
 def poly_solids(geom, z0, depth):
@@ -209,7 +209,6 @@ for name, shp in parts.items():
     assert lo[2] > -0.06, "%s dips under the bed by %.3f" % (name, lo[2])
     assert shp.is_valid, name + " is not a valid solid"
     assert len(shp.solids()) == 1 or "inlay" in name, "%s is in %d pieces" % (name, len(shp.solids()))
-    export_stl(p, os.path.join(STL_DIR, name + ".stl"), tolerance=float(os.environ.get("NIMBUS_TOL", 0.2)), angular_tolerance=float(os.environ.get("NIMBUS_ANG", 0.5)))
     print("%-12s %s  %.1f cm3" % (name, report[name], shp.volume / 1000))
 asm_parts = {k: asm(v) for k, v in parts.items()}
 bb = Compound([asm_parts["front_shell"], asm_parts["back_cover"]]).bounding_box()
@@ -222,7 +221,8 @@ info = {"volumes_cm3": {k: round(v.volume / 1000, 1) for k, v in parts.items()},
         "mark_rear": [0.0, round(pta(0, MARK_Y, -D)[2], 1), MARK_H], "sd_slot": [SLOT_X, round(pta(SLOT_X, SLOT_Y, 0)[2], 1), SLOT_W, SLOT_H], "squircle_n": SQUIRCLE_N, "radius": R, "front": [2 * A, 2 * B]}
 json.dump(info, open(os.path.join(STL_DIR, "info.json"), "w"), indent=1)
 if not MESH:
-    for k_, v_ in asm_parts.items(): export_step(v_, os.path.join(STL_DIR, k_ + ".step"))
+    for k_, v_ in asm_parts.items():
+        if "inlay" not in k_: export_step(v_, os.path.join(STL_DIR, k_ + ".step"))
 else:
     os.makedirs(MESH, exist_ok=True)
     refs = {"sdliner": sd_liner, "glass": glass, "module": module, "driver": driver, "ports": ports, "board": board}

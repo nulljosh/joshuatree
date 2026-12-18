@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: CC-BY-NC-SA-4.0
 # Copyright (c) 2026 Joshua Trommel. Hardware design, see docs/hardware/LICENSE-NOTICE.md
 # The Nimbus keyboard: 64 keys (a 60 percent layout with arrows), low-profile switches wired by hand, and one Pro Micro size
-# board with USB-C: an RP2040 one for a cable, or a nice!nano for Bluetooth. A white slab with the body's roll-over, the keys in a
-# shallow well, one blue Return. The slab is wider than a 256 mm bed, so it prints in two halves; the top's seam zigzags between
+# board with USB-C: an RP2040 one for a cable, or a nice!nano for Bluetooth. A silver slab with the body's roll-over, the keys in a
+# shallow well, blue modifiers, an ochre Return and an orange Esc. The slab is wider than a 256 mm bed, so it prints in two halves; the top's seam zigzags between
 # the keys and the base's sits 105 mm away from it, so each half of one part ties the other's seam.
 #   uv run --with manifold3d --with numpy --with shapely --with fonttools --with brotli python docs/hardware/keyboard_cad.py docs/hardware
 # Writes keyboard/*.stl (print orientation) and keyboard/info.json. With NIMBUS_MESH=dir also the assembled meshes for render_family.py.

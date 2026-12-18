@@ -15,18 +15,14 @@ page; it keeps its own colours on light and dark pages alike.
   docs/brand/mark-ink.png    480x480, the painting on nothing, what README shows on a light page
   docs/brand/mark-paper.png  480x480, the same, what README shows on a dark page
                              (README loads both from a GitHub release, which release.yml uploads them to)
-  landing/nimbus-print-front.webp, landing/nimbus-print-parts.webp   1600 wide, the Nimbus front elevation and
-                             exploded sheets as a brown print, for the landing's build section
   landing/brand/x-avatar.png 400x400, the painting on paper with room for X's round crop
   landing/brand/x-banner.png 1500x500, the dusk park (docs/brand/park-wall.png) with the painted dock on the sand
                              (release.yml sends both to @joshuatreeOS when they change)
 
 From the repo root:  python3 tools/gen/gen_brand_art.py
-Uses Pillow, and rsvg-convert for the Nimbus prints.
+Uses Pillow.
 """
-import io
 import os
-import subprocess
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
@@ -59,20 +55,6 @@ def glyph():
     out.paste(GROUND + (255,), mask=on(soil.filter(ImageFilter.GaussianBlur(8)), 110))
     out.paste(BARK + (255,), mask=on(tree.filter(ImageFilter.GaussianBlur(2)), 110))
     return out
-
-
-def brownprint(sheet, px):
-    """A Nimbus blueprint sheet (docs/hardware/nimbus/pack/sheets, drawn from the CAD) as a Van Dyke brown print:
-    cream lines on bark brown. Same lines, same numbers; only the colours change, so it stays true to the CAD."""
-    import re
-    svg = open(os.path.join(ROOT, "docs", "hardware", "nimbus", "pack", "sheets", sheet)).read()
-    svg = re.sub(r'(<text[^>]*?)fill="#(1C1C1E|FAF8F4)"', r'\1fill="#F2E6D0"', svg)
-    svg = svg.replace('stroke="#FAF8F4"', 'stroke="#C9B393"')
-    for old, new in (('fill="#1C1C1E"', 'fill="#1E140D"'), ('stroke="#1C1C1E"', 'stroke="#F2E6D0"'), ("#8A857C", "#C9B393"),
-                     ("#EFEBE4", "#46301F"), ("#FAF8F4", "#3A2618"), ("#B5502C", "#E08A5F")):
-        svg = svg.replace(old, new)
-    png = subprocess.run(["rsvg-convert", "-w", str(px), "-"], input=svg.encode(), check=True, capture_output=True).stdout
-    return Image.open(io.BytesIO(png)).convert("RGB")
 
 
 def flat(px, bg):
@@ -126,15 +108,13 @@ def main():
     avatar = Image.new("RGB", (400, 400), MARK_BG)
     avatar.paste(flat(300, MARK_BG), (50, 50))   # the full crayon mark; X crops a circle, so keep it inside
     avatar.save(os.path.join(ROOT, "landing", "brand", "x-avatar.png"), optimize=True)
-    brownprint("sheet1.svg", 1600).save(os.path.join(ROOT, "landing", "nimbus-print-front.webp"), "WEBP", quality=90)
-    brownprint("sheet6.svg", 1600).save(os.path.join(ROOT, "landing", "nimbus-print-parts.webp"), "WEBP", quality=90)
     banner().save(os.path.join(ROOT, "landing", "brand", "x-banner.png"), optimize=True)
     og_path = os.path.join(ROOT, "landing", "og-image.png")
     og = Image.open(og_path).convert("RGB")
     og.paste(Image.new("RGB", (og.width, 400), OG_BG), (0, 0))   # wipe the old mark, keep the title below
     og.paste(flat(OG_MARK, OG_BG), (OG_X, OG_Y))
     og.save(og_path, optimize=True)
-    print("wrote docs/brand/glyph.png, landing/tree.png, landing/favicon-32.png, landing/mark.png, landing/badge.png, landing/og-image.png, docs/brand/mark-ink.png, docs/brand/mark-paper.png, landing/nimbus-print-*.webp, landing/brand/x-avatar.png, landing/brand/x-banner.png")
+    print("wrote docs/brand/glyph.png, landing/tree.png, landing/favicon-32.png, landing/mark.png, landing/badge.png, landing/og-image.png, docs/brand/mark-ink.png, docs/brand/mark-paper.png, landing/brand/x-avatar.png, landing/brand/x-banner.png")
 
 
 if __name__ == "__main__":

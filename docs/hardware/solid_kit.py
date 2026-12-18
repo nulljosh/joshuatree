@@ -119,6 +119,6 @@ def export(parts, outdir, whole=True):
         size = [round(b[i + 3] - b[i], 1) for i in range(3)]
         assert max(size) <= BED, "%s does not fit the bed: %s" % (name, size)
         if whole: n = len(s.decompose()); assert n == 1 or "set" in name or "inlay" in name, "%s is in %d pieces" % (name, n)
-        write_stl(p, os.path.join(outdir, name + ".stl")); rep[name] = {"size": size, "cm3": round(s.volume() / 1000, 1)}
+        write_stl(p.simplify(0.01), os.path.join(outdir, name + ".stl")); rep[name] = {"size": size, "cm3": round(s.volume() / 1000, 1)}
         print("%-16s %s  %.1f cm3" % (name, size, s.volume() / 1000))
     return rep

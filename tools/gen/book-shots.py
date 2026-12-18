@@ -147,7 +147,7 @@ def plates(shots):
     save(dunes.crop((1920, 900, 3840, 900 + 1920 * 7 // 19)).resize(PLATE, Image.LANCZOS), art + "/dunes.png", gamma=1)
     save(dunes.crop((2205, 0, 3840, 2160)).resize((1400, 1850), Image.LANCZOS), art + "/cover-print.png", gamma=1.9, line=(44, 92, 150))   # 7 x 9.25 in at 200 dpi
     save(Image.open(shots + "/desktop.png"), art + "/cover.png")
-    save(Image.open(os.path.join(ROOT, "docs/hardware/nimbus-hero.jpg")).crop((0, 90, 1600, 90 + 1600 * 7 // 19)).resize(PLATE, Image.LANCZOS), art + "/nimbus.png", gamma=1)
+    save(Image.open(os.path.join(ROOT, "docs/hardware/nimbus-family.jpg")).crop((250, 80, 1500, 80 + 1250 * 7 // 19)).resize(PLATE, Image.LANCZOS), art + "/nimbus.png", gamma=1)
     for name, box in FIGURES.items():
         im = Image.open("%s/%s.png" % (shots, name)).convert("RGB").crop(box); im.save("%s/%s.png" % (fig, name), optimize=True); save(im, "%s/%s.png" % (img, name))
 

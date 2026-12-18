@@ -2,7 +2,7 @@
 # Copyright (c) 2026 Joshua Trommel. Hardware design, see docs/hardware/LICENSE-NOTICE.md
 # The Nimbus mouse: the body's squircle, domed for a palm and the same for either hand. Two buttons and a wheel, on one Pro Micro
 # size board with USB-C (an RP2040 one for a cable, a nice!nano for Bluetooth), a PMW3360 sensor board, two Omron D2F switches
-# and a wheel encoder. Three white shells and a wheel; the one reveal runs round its widest line, as it does on the body.
+# and a wheel encoder. Three silver shells and a wheel; the one reveal runs round its widest line, as it does on the body.
 #   uv run --with manifold3d --with numpy --with shapely --with pillow --with scikit-image python docs/hardware/mouse_cad.py docs/hardware
 # Writes mouse/*.stl (print orientation) and mouse/info.json. With NIMBUS_MESH=dir also the assembled meshes for render_family.py.
 # mm throughout. X right, Y to the front (the wheel's end), Z up, the shell's underside at z = 0 (the glide feet lift it 0.8).

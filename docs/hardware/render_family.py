@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: CC-BY-NC-SA-4.0
 # Copyright (c) 2026 Joshua Trommel. Hardware design, see docs/hardware/LICENSE-NOTICE.md
-# Nimbus, its keyboard and its mouse, rendered from the real CAD meshes in Cycles with no window. Cool white on cool white.
+# Nimbus, its keyboard and its mouse, rendered from the real CAD meshes in Cycles with no window. The computer and the mouse
+# are the brand's silver; the colour is on the keys (COLOURS picks a set, all of it brand tokens).
 #   python render_family.py MESHDIR OUT.png VIEW [WIDTH] [SAMPLES]      (a Python with Blender's bpy module)
 # MESHDIR holds what the three CAD scripts write with NIMBUS_MESH=dir.
 import json, math, os, re, sys
@@ -12,7 +13,7 @@ mesh_dir, out, view = sys.argv[1:4]; W = int(sys.argv[4]) if len(sys.argv) > 4 e
 S = 0.01                          # 1 unit = 100 mm
 VIEWS = {  # camera, target (mm), lens, height over width
     "family": ((-400, -1000, 560), (42, -84, 62), 68, 0.625), "front": ((0, -1050, 300), (30, -60, 80), 75, 0.6), "rear": ((-470, 760, 430), (0, 20, 85), 75, 0.7),
-    "keyboard": ((-210, -620, 370), (2, -168, 4), 60, 0.6), "mouse": ((60, -400, 190), (222, -165, 14), 80, 0.7), "top": ((20, -110, 1300), (20, -80, 0), 75, 0.7)}
+    "keyboard": ((-210, -620, 370), (2, -168, 4), 60, 0.6), "mouse": ((60, -400, 190), (222, -165, 14), 80, 0.7), "foot": ((-470, -1050, 520), (0, 4, 82), 54, 1 / 3), "top": ((20, -110, 1300), (20, -80, 0), 75, 0.7)}
 PLACE = {"kb_": ((0, -165, 0), 0), "ms_": ((216, -165, 0), 0)}
 bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene
 def mat(name, rgb, rough, spec=0.5, sss=0.0, coat=0.0, bump=0.0):
@@ -56,6 +57,9 @@ flip = -1 if view == "rear" else 1
 v = [(x, flip * y, z) for y, z in prof for x in (-60, 60)]; me = bpy.data.meshes.new("sweep"); me.from_pydata(v, [], [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(len(prof) - 1)]); sw = bpy.data.objects.new("sweep", me); sc.collection.objects.link(sw)
 for p in me.polygons: p.use_smooth = True
 me.materials.append(mat("floor", TOK[C["sweep"]], 0.75, 0.15))
+if view == "foot":                # the landing's footer: the computer alone and its shadow, on transparency
+    sw.is_shadow_catcher = True; sc.render.film_transparent = True; sc.render.image_settings.color_mode = "RGBA"
+    for o in [o for o in sc.objects if o.name.startswith(("kb_", "ms_"))]: bpy.data.objects.remove(o)
 def area(size, power, loc, target, col=(1, 1, 1)):
     d = bpy.data.lights.new("a", "AREA"); d.shape = "RECTANGLE"; d.size, d.size_y = size; d.energy = power; d.color = col; o = bpy.data.objects.new("a", d); sc.collection.objects.link(o)
     o.location = loc; o.rotation_euler = (Vector(target) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
@@ -64,7 +68,7 @@ wd = bpy.data.worlds.new("w"); wd.use_nodes = True; sc.world = wd; bg = next(n f
 loc, target, lens, hw = VIEWS[view]
 cd = bpy.data.cameras.new("c"); cd.lens = lens; cd.clip_end = 200; cam = bpy.data.objects.new("c", cd); sc.collection.objects.link(cam); sc.camera = cam
 cam.location = Vector(loc) * S; cam.rotation_euler = (Vector(target) * S - cam.location).to_track_quat("-Z", "Y").to_euler()
-sc.render.engine = "CYCLES"; sc.cycles.device = "CPU"; sc.cycles.samples = SAMPLES; sc.cycles.use_denoising = True; sc.cycles.max_bounces = 6
+sc.render.engine = "CYCLES"; sc.cycles.device = "CPU"; sc.cycles.samples = SAMPLES; bpy.context.view_layer.update(); sc.cycles.use_denoising = True; sc.cycles.max_bounces = 6
 sc.render.threads_mode = "FIXED"; sc.render.threads = int(os.environ.get("THREADS", 3)); sc.render.resolution_x, sc.render.resolution_y = W, round(W * hw)
 sc.view_settings.view_transform = "Khronos PBR Neutral"; sc.view_settings.exposure = float(os.environ.get("EXPOSURE", 0.0))      # keeps a brand colour the colour it is
 sc.render.filepath = os.path.abspath(out); bpy.ops.render.render(write_still=True)

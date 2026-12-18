@@ -424,26 +424,23 @@ The release notes and `git log` hold the history. Each major version has one lin
 
 ## Nimbus
 
-Nimbus is the small square computer: a Pi 4 and an 8 inch screen in a printed shell. It is a concept with a full print pack.
+Nimbus is the small square computer: a Pi 4 and an 8 inch screen in a printed shell, with its own keyboard and mouse. The computer and the mouse are silver; the colour is on the keys. It is a concept with a full print pack. Nobody has printed this version yet.
 
-![Nimbus, front](hardware/nimbus-hero.jpg)
+![Nimbus with its keyboard and mouse](hardware/nimbus-family.jpg)
 
 ![Nimbus, rear](hardware/nimbus-rear.jpg)
 
-The print pack in `docs/hardware/nimbus/pack/` has the parts checked against a 256 mm bed, a 1:1 blueprint, a bill of materials and six assembly drawings.
+The print pack in `docs/hardware/nimbus/pack/` has the parts checked against a 256 mm bed, a 1:1 blueprint of all three, a bill of materials and six assembly drawings. The keyboard's files are in `docs/hardware/keyboard/`, the mouse's in `docs/hardware/mouse/`.
 
 <!-- book: skip -->
-Everything is generated:
+Everything is generated. Each script's first lines say how to run it:
 
-```
-uv run --with build123d --with shapely python docs/hardware/nimbus_cad.py docs/hardware        # STL and STEP per part
-python3 docs/hardware/nimbus_desktop.py --compose                                               # the desktop picture
-blender -b -t 4 -P docs/hardware/render_nimbus.py -- docs/hardware                             # hero, rear and side renders
-blender -b -P docs/hardware/nimbus_box.py -- docs/hardware                                     # the retail box render
-uv run --with build123d --with shapely python docs/hardware/nimbus_blueprint.py docs/hardware  # the print blueprint
-uv run --with build123d --with shapely --with trimesh python docs/hardware/nimbus_pack.py docs/hardware   # the print pack
-NIMBUS_WALL=wall-desktop NIMBUS_W=5120 NIMBUS_H=2880 CAM="-1210,-1880,1020" AIM="-10,0,110" SS=1 python3 docs/hardware/render_nimbus.py OUT   # a 5K desktop wallpaper
-```
+| Script | What it makes |
+|---|---|
+| `docs/hardware/nimbus_cad.py`, `docs/hardware/keyboard_cad.py`, `docs/hardware/mouse_cad.py` | The parts, as STL (and STEP for Nimbus). Each stops if two parts touch, a screw has nothing to bite or a part is off the bed |
+| `docs/hardware/nimbus_pack.py` | The blueprint, parts lists, print sheet, assembly drawings and the landing page's two prints |
+| `docs/hardware/render_family.py` | The pictures, with no window, from the same meshes |
+| `docs/hardware/nimbus_desktop.py` | The desktop on its screen |
 <!-- book: go on -->
 
 ### Build a Nimbus, step by step
@@ -452,11 +449,28 @@ Plan an afternoon for the build and a day for the print. Stop at the first step 
 
 1. **Buy the parts.** Everything is in `docs/hardware/nimbus/pack/bom.csv`, with stores in the Shopping list. The main ones: a Raspberry Pi 4 Model B, a 16:9 HDMI panel, a right-angle micro-HDMI cable, a 5 V 3 A USB-C supply and a 16 GB microSD card.
 2. **Measure the panel.** With digital calipers, measure its outline, its lit area and its thickness. If they differ from the stand-ins at the top of `docs/hardware/nimbus_cad.py`, change them there and make the pack again. The script refuses a part that no longer fits.
-3. **Print.** The parts are `docs/hardware/nimbus/pack/front_shell.stl`, `back_cover.stl` and `ground_inlay.stl`. Settings are in `docs/hardware/nimbus/pack/print-sheet.csv`. Print the front shell first and drop the panel in. It should sit flush. A print shop can take `docs/hardware/nimbus/pack/print-shop.pdf`.
-4. **Put it together.** Follow the six drawings in `docs/hardware/nimbus/pack/assembly/`. Glue the glass to the ledge, seat the display, screw the Pi down (four M2.5 x 6), fit the back ports, close the case (two M3 x 12 from underneath), and press the terracotta mark into its groove. No heat-set inserts are needed. No fan either: a vent slot in the foot and the open shell behind the Pi cool it.
+3. **Print.** The parts are `docs/hardware/nimbus/pack/front_shell.stl`, `back_cover.stl`, `bay_plate.stl`, `tree_inlay.stl` and `line_inlay.stl`. Settings and colours are in `docs/hardware/nimbus/pack/print-sheet.csv`. Print the front shell first and drop the panel in. It should sit flush. A print shop can take `docs/hardware/nimbus/pack/print-shop.pdf`.
+4. **Put it together.** Follow the six drawings in `docs/hardware/nimbus/pack/assembly/`. Glue the glass to the ledge and seat the screen. Screw the Pi upright onto the back cover's four posts, USB end down (four M2.5 x 6), then the bay's plate (two more). Run the cables, close the case (two M3 x 12 from underneath) and glue the tree into the back. No heat-set inserts and no fan: air comes in through the bay and leaves by the slots up high.
 5. **Make the card.** On a Mac with clang, ld.lld and qemu (`brew install llvm lld qemu`), run `tools/flash-pi.sh /Volumes/NAME`. Put the card in the slot in Nimbus's chin.
-6. **First boot.** Plug in the supply. In under ten seconds the tree appears, then the desktop at the panel's own size (800x480, 1024x600, 1280x800 or 1080p all fill the screen). A USB keyboard and mouse work at once. Wi-Fi and Bluetooth are in Settings.
+6. **First boot.** Push the power, keyboard and mouse plugs up into the bay at the back. In under ten seconds the tree appears, then the desktop at the panel's own size (800x480, 1024x600, 1280x800 or 1080p all fill the screen). A USB keyboard and mouse work at once. Wi-Fi and Bluetooth are in Settings.
 7. **If the screen stays black.** Check the micro-HDMI is in the port next to the power (HDMI 0). If it is still black, the serial cable (see Wire the serial cable) shows where the boot stopped. Send that text.
+
+### The keyboard and the mouse
+
+![The keyboard](hardware/nimbus-keyboard.jpg)
+
+The keyboard has 64 keys on Gateron low-profile switches, wired by hand to a Pro Micro size USB-C board. Parts are in `docs/hardware/keyboard/bom.csv`: the switches, four plate stabilisers, a 1N4148 diode for each switch, thin hook-up wire, M2.5 x 10 screws, rubber feet and a USB-C cable.
+
+1. Print `docs/hardware/keyboard/fit_coupon.stl` and click three switches and a stabiliser into it. If they are loose or tight, change the stand-ins at the top of `docs/hardware/keyboard_cad.py`.
+2. Print the two top halves, the two base halves and the keycaps. The joins in the top and the base never line up, so the 14 screws tie it into one slab.
+3. Press in the stabilisers and switches. Solder a diode to each switch, then the rows and columns to the board. The 8 x 8 matrix is in `docs/hardware/keyboard/info.json`.
+4. Screw the base on, then press on the keycaps.
+
+![The mouse](hardware/nimbus-mouse.jpg)
+
+The mouse is the same for either hand. Parts are in `docs/hardware/mouse/bom.csv`: a PMW3360 sensor board, two Omron switches, a wheel encoder, a Pro Micro size board, six M2.5 x 6 screws, PTFE feet and a soft USB-C cable. Measure the sensor board and the encoder before you print, and change the stand-ins in `docs/hardware/mouse_cad.py` if they differ.
+
+Left to do: the firmware for both boards. QMK runs on the RP2040 kind and ZMK on the Bluetooth kind, but no keymap is in the repo yet. Until then any USB keyboard and mouse work.
 
 <!-- book: skip -->
 `tools/checks/guide-nimbus-check.py` keeps this chapter true to the repo.
@@ -472,11 +486,11 @@ For Nimbus, in buying order. The prices are rough Canadian estimates:
 | 2 | Digital calipers, to measure the screen before printing | $15 to $25 | Canadian Tire, Princess Auto |
 | 3 | A right-angle micro-HDMI to HDMI cable, 20 to 30 cm | $10 to $15 | Canada Computers, Amazon.ca |
 | 4 | Double-sided foam tape, 2 mm | about $5 | Canadian Tire, Home Depot |
-| 5 | Screws: four M2.5 x 6, two M3 x 12 | $5 to $10 | Lee's Electronics, Amazon.ca |
-| 6 | Two USB-C panel-mount extension cables | $10 to $15 | Amazon.ca |
+| 5 | Screws: six M2.5 x 6, two M3 x 12 | $5 to $10 | Lee's Electronics, Amazon.ca |
+| 6 | A USB-C panel-mount extension cable | $5 to $8 | Amazon.ca |
 | 7 | A short microSD to SD extension cable, for the front slot | $8 to $12 | Amazon.ca |
-| 8 | A 3.5 mm panel-mount jack (optional, for sound) | about $5 | Lee's Electronics |
-| 9 | The print: three parts in cream PLA or PETG. Print the front shell alone first as a fit test | $40 to $80 | Canada Computers |
+| 8 | Cover glass or acrylic, 194 x 110 x 1.6 mm, and super glue | $10 to $20 | A glass shop, Home Depot |
+| 9 | The print: five parts in silver, black and grey PLA or PETG. Print the front shell alone first as a fit test | $40 to $80 | Canada Computers |
 
 All in, about $160 to $270, plus the Pi, its power supply and a microSD card.
 
