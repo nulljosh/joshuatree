@@ -189,7 +189,7 @@ struct app {   /* 4.0: one of APP_SLOTS apps, each in its own arena; the old app
     unsigned long echo_t0;   /* 21: when a key went to it that its next present has not shown yet (FB_TRACE prints the echo) */
     int ended;                            /* 20.1.0: Activity asked it to end (JT_SYS_PROC_END); app_tick ends it before its next turn */
 };
-#define APP_SLOTS 4      /* 4.0: apps that can run at once, one 32 MiB arena each, back to back above USER_BASE */
+#define APP_SLOTS 4      /* 4.0: apps that can run at once, one 16 MiB arena each, back to back above USER_BASE */
 extern struct app *ap;
 extern struct app apps[APP_SLOTS];
 unsigned long cnt_hz(void);
@@ -429,10 +429,10 @@ extern int fb_mute;
 void fb_release(void);
 extern int fb_tag;
 void pane_draw(void);
-#define UWIN_MAX (0x2000000UL - UP_WIN)   /* the arena's end, 32 MiB, less where the buffer starts */
+#define UWIN_MAX (0x1000000UL - UP_WIN)   /* the arena's end, 16 MiB, less where the buffer starts */
 void wall_minus(int ox, int oy, int ow, int oh, int nx, int ny, int nw, int nh);
 void wall_vacate(int lx, int ly, int lw, int lh, int ring_only);
-#define UP_WIN   0x1D00000UL
+#define UP_WIN   0x300000UL
 #define app_hi (ap->hi)
 void app_kill_one(const char *how);
 #define app_rs_log (ap->rs_log)
@@ -487,7 +487,7 @@ extern unsigned long enter_user(unsigned long entry, unsigned long sp, unsigned 
 #define UAPP_MAX 0x40000UL  /* the largest image user_load takes, and what user_c.ld asserts */
 #define UP_APP_LO 0x10000UL /* M3c: the app window, where user_load puts a program from the app table: code pages, data pages, zeroed pages */
 #define UP_APP (UP_APP_LO + ap->app_slide)   /* 23.2.0: ASLR, where this app's image really starts (main.c aslr_pick) */
-#define UP_ASTACK 0x100000UL /* 26.1.0: was 0x80000, moved up for a 896 KiB image; the stack still ends at UP_HEAP_LO */ /* ...and the app's stack: APP_STACK_PAGES pages (main.c) (M3e: minimp3 keeps about 16 KB of scratch there), nothing mapped below them */
+#define UP_ASTACK 0x200000UL /* the app's stack: APP_STACK_PAGES pages (main.c), nothing mapped below them */
 #define UP_CODE  0x0000UL   /* EL0 code, read-only and executable */
 #define UP_KERN  0x4000UL   /* a page in the same arena that only EL1 may touch */
 #define UP_STACK 0x2000UL   /* EL0 stack, one page; sp starts at its top */

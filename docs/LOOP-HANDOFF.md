@@ -26,14 +26,17 @@ Later: `sam` from a jmux pane, jmux's own icon, Dunes on `run-desktop` and x86-6
 
 `docs/hardware/`: three CAD scripts, `nimbus_pack.py` (blueprints, print files, parts lists) and `render_family.py` (pictures). Joshua's colour call: silver computer and mouse like an iMac, colour only on the keycaps like a NuPhy; a blue shell was "too much". Nothing has been printed, and the keyboard and mouse have no firmware yet.
 
-## In progress: three.js in Blackcomb (branch `webgl`)
+## 26.23.0: three.js in Blackcomb (PR #1393)
 
-Joshua's goal (2026-12-18): "render crazy threejs" pages. A shader compiler, a software renderer and the WebGL object a page sees are written there, and three.js r128 draws a full scene with them on the Mac. Left: carry the picture to the Pi's browser, live frames and the mouse, WebGL 2 and module builds, speed on four cores.
+WebGL in software, live frames and the mouse, held to Chrome's picture. Its first CI run failed in places that were not the feature: gcc has no `ext_vector_type` (host builds of `webgl.c` use clang now), and the fuzzers lacked stubs for the live page's calls. The review before release found ways a page could crash the kernel; they are closed, and `tools/fuzz-host/jsdom/gl.html` and `tall()` in `fuzz_web.c` hold them. Left: image textures, 2D canvas, WebGL 2 and module builds.
+
+Next PR: #1378, Samantha's wait as a side task, on branch `auto-login` (worktree `~/.local/src/jt-login`). It needs a new number, and its conflicts are generated files and the roadmap. Then #1373 (the person icon, conflicts in `desk.c`) and #1380 (roadmap notes).
 
 29 to 34, his aim: a model running on the Pi itself, and computer use, so you talk to the computer and it does what you ask.
 
 ## Next, in order
 
+0. The mobbin pass on the apps (Joshua, 2026-12-18), as the games had in 26.21.1 to 26.21.8: one app at a time against the best in its class, its landing tile retaken with it. Order: Notes, Files, Calendar, Reminders, Mail, Music, Photos, Stocks, Epiphany, Calculator, Clock, Contacts, Scrounge, Patois, Bookrank, Keyrate, Books, Quotes, Thinkpond, Fieldbook, Portfolio, Search, Activity, Movies, then Weather, Airwell, Samantha, Terminal and jmux, which are further along.
 1. Blackcomb, what 26.20.0 left out: `display: grid` (Wikipedia from 1120 CSS px), positioned boxes, SVG icons, `::before` and `::after`, dark pages. `tools/web/jtlayout.c` draws a saved page on the Mac in a second; `tools/web/record-refs.py` records what Chrome does with it.
 2. Paddle, our pong: a UI and UX pass.
 3. Windows slide behind the dock, as on a Mac. They stop above it now (`win_move_to`, `win_resize_to`, `win_zoom` in `arch/arm64/windows.c`), and a window must not paint over the dock.

@@ -17,4 +17,18 @@ typedef char *(*jsdom_load)(void *u, int k, const char *src, unsigned *n);
    page comes back with every element numbered (data-jt-n), its root marked data-jt-click, and data-jt-prevented when the
    last click's default was prevented. 0 or "" for none. */
 char *jsdom_run(const char *html, unsigned n, const char *url, const char *events, unsigned *outn, void (*log)(const char *line), jsdom_load load, void *u);
+/* 26.23.0: a page that stays up, for one that draws in 3D. jsdom_open is jsdom_run without the end: the page is left open
+   until jsdom_close. view gives the window's size and whether the host can keep the page (stay: then frames past the first,
+   and timers past the first tenth of a second, wait). jsdom_stay starts its real clock, 0 when the page has no reason to stay.
+   Then, for as long as it is shown: jsdom_event for what the person did (a click's element number and text as above, or a line
+   of jsdom_prelude.js's __input; 1 when the default was prevented), jsdom_step for what is due (frame: the last picture has
+   been shown, so the next may be drawn), which answers the ms until there is more to do, and jsdom_page for the document when
+   it has changed since it was last given (or always), malloc'd, else 0. */
+struct jsdom_view { int w, h, stay; };
+char *jsdom_open(const char *html, unsigned n, const struct jsdom_view *view, const char *url, const char *events, unsigned *outn, void (*log)(const char *line), jsdom_load load, void *u);
+int jsdom_stay(void);
+int jsdom_step(int frame);
+int jsdom_event(const char *line);
+char *jsdom_page(int prevented, int always, unsigned *outn);
+void jsdom_close(void);
 #endif

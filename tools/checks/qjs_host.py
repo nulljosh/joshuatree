@@ -14,8 +14,9 @@ def objects(tmp):
     for j in jobs:
         _, err = j.communicate()
         if j.returncode: raise RuntimeError("QuickJS did not build on the host: " + err[-1500:])
-    for src, o in ((root / "user/jsdom.c", tmp / "jsdom.o"), (root / "drivers/dom.c", tmp / "jsdom_dom.o")):
-        r = subprocess.run(["cc", "-O2", "-Wall", "-Wextra", "-Wno-unused-parameter", "-c", str(src), "-o", str(o)], capture_output=True, text=True)
+    for src, o in ((root / "user/jsdom.c", tmp / "jsdom.o"), (root / "drivers/dom.c", tmp / "jsdom_dom.o"), (root / "user/webgl.c", tmp / "webgl.o"), (root / "user/glsl.c", tmp / "glsl.o")):
+        cc = "clang" if src.name in ("webgl.c", "glsl.c") else "cc"   # their four-lane vectors are clang's; gcc has no ext_vector_type
+        r = subprocess.run([cc, "-O2", "-Wall", "-Wextra", "-Wno-unused-parameter", "-c", str(src), "-o", str(o)], capture_output=True, text=True)
         if r.returncode: raise RuntimeError(str(src) + " did not build on the host: " + r.stderr[-1500:])
         out.append(o)
     return [str(o) for o in out]

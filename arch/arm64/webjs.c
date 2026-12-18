@@ -10,11 +10,13 @@ void *kmalloc(unsigned int n);
 unsigned long cnt_hz(void); unsigned long cnt_now(void);
 int sd_write(const char *name, const void *data, unsigned len); int sd_enter_jt(int make);   /* emmc.c */
 int fat_read_file(const char *name, void *buf, unsigned bufsize); int fat_delete(const char *name); void fat_cwd_set(unsigned int cluster);
-int userrun_wait(const char *name, unsigned n, const char *words, unsigned wn, unsigned secs, unsigned long *status);   /* main.c */
+int userrun_page(const char *name, unsigned n, const char *words, unsigned wn, unsigned secs, unsigned long *status);   /* main.c */
+int page_live(void); void page_end(void); void page_tell(const char *s, unsigned n); const char *page_text(unsigned *n); void page_text_read(void);   /* appwin.c, 26.23.0 */
+void app_tick(void); void input_drain(void); void browser_view(int *w, int *h);
 unsigned long heap_mark(void); void heap_release(unsigned long m);
 int browser_resolve(const char *href, unsigned n, char *out, unsigned *num); int browser_get(const char *url, char **body, unsigned *n);   /* browser.c */
 
-#define SCRIPT_SECS 8   /* a page's scripts, start to end */
+#define SCRIPT_SECS 20   /* a page's scripts, start to end */
 #define EXT_MAX 16      /* 26.3.0: <script src> files fetched for one page; later ones do not load */
 #define EXT_BYTES (2u << 20)   /* and the most one may be */
 static int lower(int c) { return c >= 'A' && c <= 'Z' ? c + 32 : c; }
@@ -93,6 +95,7 @@ static unsigned kept_ext, kept;
 static char kept_url[1024], events[4096];
 static unsigned nev;
 static void drop_page(void) {
+    page_end();   /* 26.23.0: one that stayed up */
     if (!kept) return;
     drop_scripts(kept_ext);
     if (sd_enter_jt(0)) { fat_delete("PAGE.HTM"); fat_delete("PAGEJS.HTM"); fat_delete("PAGE.ARG"); fat_cwd_set(0); }
@@ -100,9 +103,11 @@ static void drop_page(void) {
 }
 /* qjs over the kept page with the events so far: 1 with the page in *out (kmalloc'd, under the caller's mark). */
 static int run(unsigned cap, char **out, unsigned *outn) {
-    static char arg[sizeof kept_url + sizeof events + 2];
+    static char arg[sizeof kept_url + sizeof events + 32];
     unsigned a = 0;
     for (const char *p = kept_url; *p; p++) arg[a++] = *p;
+    int v[2]; browser_view(&v[0], &v[1]);   /* 26.23.0: the window's size, in CSS px */
+    for (int j = 0; j < 2; j++) { char dg[10]; unsigned z = 0, q = (unsigned)v[j]; arg[a++] = ' '; do dg[z++] = (char)('0' + q % 10); while (q /= 10); while (z) arg[a++] = dg[--z]; }
     arg[a++] = '\n';
     for (unsigned i = 0; i < nev; i++) arg[a++] = events[i];
     if (sd_write("PAGE.ARG", arg, a) != 1) { kputs("web: scripts skipped, the card did not take PAGE.ARG\n"); return 0; }
@@ -110,16 +115,17 @@ static int run(unsigned cap, char **out, unsigned *outn) {
     char *buf = kmalloc(cap);
     if (!buf) { kputs("web: scripts skipped, out of memory\n"); return 0; }
     unsigned long st = 1, t0 = cnt_now();
-    int r = userrun_wait("qjs", 3, words, sizeof words - 1, SCRIPT_SECS, &st);
+    int r = userrun_page("qjs", 3, words, sizeof words - 1, SCRIPT_SECS, &st);
     unsigned ms = (unsigned)((cnt_now() - t0) * 1000 / cnt_hz());
     if (r == -6) { kputs("web: scripts ran past "); kdec(SCRIPT_SECS); kputs(" s, the page shows as it came\n"); return 0; }
     if (r < 0) { kputs("web: scripts skipped, qjs would not start\n"); return 0; }
-    if (st) { kputs("web: scripts failed, the page shows as it came\n"); return 0; }
+    if (r != 1 && st) { kputs("web: scripts failed, the page shows as it came\n"); return 0; }
     int got = -1;
     if (sd_enter_jt(0)) { got = fat_read_file("PAGEJS.HTM", buf, cap); fat_delete("PAGEJS.HTM"); }
     fat_cwd_set(0);
     if (got <= 0 || (unsigned)got >= cap) { kputs("web: scripts left no page\n"); return 0; }
     kputs("web: scripts ran in "); kdec(ms); kputs(" ms, page "); kdec((unsigned)got); kputs(" bytes\n");
+    if (r == 1) kputs("web: the page stays up\n");
     *out = buf; *outn = (unsigned)got;
     return 1;
 }
@@ -159,6 +165,19 @@ static int add_event(unsigned el, const char *text, unsigned tn, char **out, uns
     events[nev++] = '\n'; events[nev] = 0;
     unsigned lines = 0; for (unsigned i = 0; i < nev; i++) lines += events[i] == '\n';
     kputs(text ? "web: typed into element " : "web: click on element "); kdec(el); kputs(", event "); kdec(lines); kputs("\n");
+    if (page_live()) {   /* 26.23.0: the page is running: it hears this one event, and what it leaves comes straight from it */
+        page_text_read();
+        page_tell(events + was, nev - was - 1);
+        nev = was; events[was] = 0;
+        unsigned long end = cnt_now() + cnt_hz() * 2;
+        const char *t = 0; unsigned tl = 0;
+        while (page_live() && !(t = page_text(&tl)) && cnt_now() < end) { app_tick(); input_drain(); }
+        char *b = t ? kmalloc(tl) : 0;
+        if (!b) return 0;
+        for (unsigned i = 0; i < tl; i++) b[i] = t[i];
+        page_text_read(); *out = b; *outn = tl;
+        return 1;
+    }
     if (run(kept_cap, out, outn)) return 1;
     nev = was; events[was] = 0;   /* an event that did not run is not replayed */
     return 0;

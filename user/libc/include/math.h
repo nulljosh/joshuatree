@@ -29,4 +29,11 @@ double scalbn(double, int); double copysign(double, double);
 double sinh(double); double cosh(double); double tanh(double); double asinh(double); double acosh(double); double atanh(double);
 double expm1(double); double log1p(double); double cbrt(double); double hypot(double, double); double fmin(double, double);
 double fmax(double, double); long lrint(double);
+/* 26.23.0, for user/webgl.c and glsl.c: the first four are one instruction each on arm64 (build with -fno-math-errno) */
+#define floorf(x) __builtin_floorf(x)
+#define rintf(x) __builtin_rintf(x)
+#define fabsf(x) __builtin_fabsf(x)
+#define sqrtf(x) __builtin_sqrtf(x)
+#define powf(x, y) ((float)pow((double)(x), (double)(y)))
+#define log2f(x) ((float)log2((double)(x)))
 #endif

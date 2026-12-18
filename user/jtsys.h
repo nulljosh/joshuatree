@@ -289,6 +289,32 @@ static inline int jt_proc_end(unsigned pid)                       { return jt_sy
 #define JT_PLEDGE_UI    32u   /* a window and its events, text, audio, clipboard, notices, printing, Mail's sheet, held keys */
 #define JT_PLEDGE_UNVEIL 64u  /* unveil itself */
 #define JT_PLEDGE_ALL  127u
+/* 26.23.0, Pi only (-ENOSYS on i386): the page Blackcomb shows, kept running (user/qjs_pi.c). Only the program webjs.c
+   started for the page may call it, -EPERM for any other. JT_SYS_PAGE (op, a, b):
+   JT_PAGE_MAP (table, n): the page's pictures, at most JT_PAGE_PICS, each w x h pixels of 0xAARRGGBB `off` bytes into one buffer
+   of at most 13 MiB, which is mapped (its address is the answer) and kept between calls; JT_PAGE_UP: the page is written, show it, and this program carries on;
+   JT_PAGE_SHOW: the pictures have changed; JT_PAGE_BUSY: 1 while the last JT_PAGE_SHOW has not been drawn, 2 while the last
+   JT_PAGE_HTML has not been read, 3 both; JT_PAGE_EVENT (buf, cap): the next line of what the person did (user/jsdom.h), its length, or
+   -EAGAIN with none; JT_PAGE_HTML (text, n): the page has changed, the text left alone until it has been read. */
+#define JT_SYS_PAGE 423
+#define JT_PAGE_MAP 0
+#define JT_PAGE_UP 1
+#define JT_PAGE_SHOW 2
+#define JT_PAGE_BUSY 3
+#define JT_PAGE_EVENT 4
+#define JT_PAGE_HTML 5
+#define JT_PAGE_PICS 8
+struct jt_page_pic { int k, w, h; unsigned off; };
+static inline long jt_page(int op, const void *a, unsigned b)
+{
+#if defined(__aarch64__)   /* MAP answers an address: the whole register */
+    register long x0 __asm__("x0") = op; register long x1 __asm__("x1") = (long)a; register long x2 __asm__("x2") = (long)b; register long x8 __asm__("x8") = JT_SYS_PAGE;
+    __asm__ volatile ("svc #0" : "+r"(x0) : "r"(x1), "r"(x2), "r"(x8) : "memory", "cc");
+    return x0;
+#else
+    return jt_syscall(JT_SYS_PAGE, (jt_arg)op, (jt_arg)a, (jt_arg)b);
+#endif
+}
 static inline int jt_pledge(unsigned promises)                     { return jt_syscall(JT_SYS_PLEDGE, (jt_arg)promises, 0, 0); }
 static inline int jt_unveil(const char *path, const char *perms)   { return jt_syscall(JT_SYS_UNVEIL, (jt_arg)path, (jt_arg)perms, 0); }
 /* Body bytes on HTTP 200 (at most len), minus the status on any other reply

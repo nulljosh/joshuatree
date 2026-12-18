@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html><body><canvas id="c" width="33" height="17"></canvas>
+<script>
+// 26.23.0: WebGL called with anything at all, from a fixed seed: sizes past every limit, NaN, buffers too short for the draw, deleted things
+// still bound, shaders cut and changed a byte at a time, and the state block itself overwritten or swapped for a short one, which a page can
+// reach as gl._I and gl._F. user/webgl.c and user/glsl.c run under ASan and UBSan; whatever is refused is refused quietly.
+let s = 2463534242; const rnd = n => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) % n; };
+const ODD = [0, 1, 2, 3, 4, 5, 7, 8, 13, 14, 15, 16, 17, 31, 32, 33, 63, 64, 65, 127, 255, 256, 4095, 4096, 4097, 65535, 65536, 1e6, 2147483647, -1, -2, -16, -33, -65536, -2147483648, 0.5, -0.5, 1e-30, 1e30, NaN, Infinity, -Infinity];
+const odd = () => ODD[rnd(ODD.length)], num = () => rnd(3) ? rnd(40) - 4 : odd(), pick = a => a[rnd(a.length)];
+const c = document.getElementById("c"), gl = c.getContext("webgl"), P = Object.getPrototypeOf(gl);
+const ENUMS = Object.keys(Object.getOwnPropertyDescriptors(P)).map(k => { try { return P[k]; } catch (e) { return 0; } }).filter(v => typeof v === "number").concat(35866, 32879, 36193, 34042, 35904, 34836, 34842, 33190, 35056);
+const VS = ["attribute vec4 at; attribute vec3 uv; uniform mat4 m; uniform vec4 k[3]; varying vec3 v; varying float f; void main() { v = uv; f = at.w; gl_PointSize = at.x * 9.; gl_Position = m * at + k[1]; }",
+  "attribute vec4 at; varying vec3 v; varying float f; void main() { v = at.xyz; f = at.y; gl_PointSize = 3.; gl_Position = at; }",
+  "attribute vec4 at; uniform sampler2D t; varying vec3 v; varying float f; void main() { v = texture2D(t, at.xy).xyz; f = 1.; gl_Position = at + vec4(v, 0.); }"];
+const FS = ["precision highp float; varying vec3 v; varying float f; uniform sampler2D t; uniform samplerCube q; void main() { gl_FragColor = texture2D(t, v.xy * 9.) + textureCube(q, v) * f; }",
+  "precision highp float; varying vec3 v; varying float f; uniform vec4 k[3]; uniform int n; void main() { vec4 o = vec4(0.); for (int i = 0; i < 3; i++) { if (i > n) break; o += k[i] * f; } if (o.x > .5) discard; gl_FragColor = o + vec4(v, gl_FragCoord.z); }",
+  "precision highp float; varying vec3 v; varying float f; void main() { mat3 m = mat3(v, v.yzx, v.zxy); vec3 a = m * v; int i = int(f * 1e9); gl_FragColor = vec4(normalize(a) / f, mod(v.x, f)) + float(i / int(v.y)); }"];
+const mutate = t => { for (let n = rnd(3); n-- > 0;) { const i = rnd(t.length); t = rnd(3) ? t.slice(0, i) + pick(["(", ")", "{", "}", "[", "]", ";", "9", "-", "*", ".", "vec4", "mat4", "k", "[99]", "[-1]", "int", ",", "/", "=", "void"]) + t.slice(i + rnd(4)) : t.slice(0, i); } return t; };
+const progs = [], bufs = [], texs = [], fbs = [], rbs = [], vaos = [gl.createVertexArray(), null];
+const prog = bad => { const p = gl.createProgram(); for (const [t, l] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]]) { const h = gl.createShader(t); gl.shaderSource(h, bad ? mutate(pick(l)) : pick(l)); gl.compileShader(h); gl.attachShader(p, h); } gl.linkProgram(p); progs.push(p); return p; };
+const data = () => { const n = rnd(5) ? rnd(400) : rnd(5000), a = pick([Float32Array, Uint8Array, Uint16Array, Int32Array]); const d = new a(n); for (let i = 0; i < n; i++) d[i] = a === Float32Array ? (rnd(30) ? (rnd(2001) - 1000) / 600 : odd()) : rnd(8) ? rnd(40) : odd(); return d; };
+const tt = () => pick([3553, 3553, 34067, 34069, 34070, 34071, 34072, 34073, 34074, 35866, 32879]);
+for (const v of [0, 0, 1, 2]) { const p = gl.createProgram(); for (const [t, x] of [[35633, VS[v]], [35632, FS[progs.length % 3]]]) { const h = gl.createShader(t); gl.shaderSource(h, x); gl.compileShader(h); gl.attachShader(p, h); } gl.linkProgram(p); progs.push(p); }
+for (let i = 0; i < 5; i++) { bufs.push(gl.createBuffer()); texs.push(gl.createTexture()); fbs.push(gl.createFramebuffer()); rbs.push(gl.createRenderbuffer()); }
+const OPS = [
+  () => prog(1), () => { const p = pick(progs); gl.useProgram(p); for (let i = 0; i < 6; i++) { const l = gl.getUniformLocation(p, pick(["m", "k", "k[1]", "k[2]", "n", "t", "q"])); if (!l) continue; if (!rnd(6)) l.e = odd(); if (!rnd(9)) l.i = odd(); const v = new Float32Array(pick([1, 3, 4, 12, 16, 64])); for (let j = 0; j < v.length; j++) v[j] = rnd(9) ? (j % 5 ? 0 : 1) : odd(); rnd(3) ? gl.uniform4fv(l, v) : gl.uniform1i(l, rnd(40)); } },
+  () => { gl.bindBuffer(pick([34962, 34963]), pick(bufs)); gl.bufferData(pick([34962, 34963]), rnd(9) ? data() : odd(), 35044); }, () => gl.bufferSubData(pick([34962, 34963]), num(), data()), () => gl.bindBuffer(pick([34962, 34963]), pick(bufs)),
+  () => { const i = rnd(3); gl.vertexAttribPointer(i, rnd(9) ? 1 + rnd(4) : odd(), pick([5120, 5121, 5122, 5123, 5126, 5126, 5126, odd()]), rnd(2), rnd(9) ? rnd(40) : odd(), rnd(9) ? rnd(64) : odd()); rnd(5) ? gl.enableVertexAttribArray(i) : gl.disableVertexAttribArray(i); gl.vertexAttribDivisor(i, rnd(5) ? 0 : num()); },
+  () => { gl.activeTexture(33984 + rnd(40)); gl.bindTexture(tt(), pick(texs)); }, () => gl.texParameteri(tt(), pick([10240, 10241, 10242, 10243, 32882, 34892, 34893]), pick(ENUMS)), () => gl.generateMipmap(tt()),
+  () => gl.texImage2D(tt(), rnd(4) ? 0 : num(), pick(ENUMS), rnd(9) ? rnd(34) : odd(), rnd(9) ? rnd(34) : odd(), 0, pick([6408, 6407, 6409, 6410, 6406, 6402, 34041, 33319, odd()]), pick([5121, 5123, 5125, 5126, 36193, 33635, 32819, 32820, 34042, odd()]), rnd(2) ? null : data()),
+  () => gl.texSubImage2D(tt(), rnd(3) ? 0 : num(), num(), num(), num(), num(), pick([6408, 6407, 6409, 6402]), pick([5121, 5126, 33635]), data()), () => gl.copyTexImage2D(tt(), num(), 6408, num(), num(), num(), num(), 0), () => gl.copyTexSubImage2D(tt(), rnd(3) ? 0 : num(), num(), num(), num(), num(), num(), num()),
+  () => gl.pixelStorei(pick([3317, 3333, 37440, 37441]), rnd(4) ? pick([1, 2, 4, 8]) : odd()), () => gl.bindFramebuffer(36160, rnd(2) ? null : pick(fbs)), () => gl.framebufferTexture2D(36160, pick([36064, 36065, 36067, 36096, 36128, 33306]), tt(), pick(texs), rnd(4) ? 0 : num()),
+  () => { gl.bindRenderbuffer(36161, pick(rbs)); gl.renderbufferStorage(36161, pick([33189, 34041, 32854, 36168, odd()]), rnd(9) ? rnd(40) : odd(), rnd(9) ? rnd(40) : odd()); }, () => gl.framebufferRenderbuffer(36160, pick([36064, 36096, 33306]), 36161, pick(rbs)),
+  () => gl.viewport(num(), num(), num(), num()), () => gl.scissor(num(), num(), num(), num()), () => { pick([gl.enable, gl.enable, gl.disable]).call(gl, pick([2884, 3042, 2929, 2960, 3089, 32823, 32926])); },
+  () => gl.blendFuncSeparate(pick(ENUMS), pick(ENUMS), pick(ENUMS), pick(ENUMS)), () => gl.blendEquation(pick([32774, 32778, 32779, 32775, 32776, odd()])), () => gl.depthFunc(512 + rnd(9)), () => gl.stencilFunc(512 + rnd(8), num(), num()), () => gl.stencilOp(pick(ENUMS), pick(ENUMS), pick(ENUMS)),
+  () => gl.colorMask(rnd(2), rnd(2), rnd(2), rnd(2)), () => gl.clearColor(odd(), odd(), odd(), odd()), () => gl.clear(rnd(8) ? 17664 : odd()), () => gl.lineWidth(odd()), () => gl.polygonOffset(odd(), odd()), () => gl.depthRange(odd(), odd()), () => gl.bindVertexArray(pick(vaos)),
+  () => gl.readPixels(num(), num(), num(), num(), 6408, pick([5121, 5126]), pick([new Uint8Array(rnd(5000)), new Float32Array(rnd(5000))])), () => { c.width = rnd(9) ? 1 + rnd(70) : odd(); if (rnd(2)) c.height = rnd(9) ? 1 + rnd(70) : odd(); },
+  () => { const i = rnd(5); if (!rnd(4)) { gl.deleteTexture(texs[i]); texs[i] = gl.createTexture(); } if (!rnd(4)) { gl.deleteBuffer(bufs[i]); bufs[i] = gl.createBuffer(); } if (!rnd(4)) { gl.deleteRenderbuffer(rbs[i]); rbs[i] = gl.createRenderbuffer(); } if (!rnd(8) && progs.length > 4) gl.deleteProgram(progs.splice(4 + rnd(progs.length - 4), 1)[0]); },
+  () => { const I = gl._I, F = gl._F, k = rnd(I.length), was = I[k], j = rnd(F.length), f = F[j]; I[k] = odd(); F[j] = odd(); draw(); I[k] = was; F[j] = f; },
+  () => { const I = gl._I, F = gl._F; gl._I = pick([new Int32Array(3), new Uint8Array(288), {}, null]); if (rnd(2)) gl._F = new Float32Array(2); try { draw(); } catch (e) {} try { gl.clear(17664); } catch (e) {} gl._I = I; gl._F = F; }];
+function draw() {
+  const m = rnd(20) ? rnd(7) : odd(), n = rnd(9) ? rnd(60) : pick([0, 1, 2, 1000, 5000, -1, 2147483647]);
+  if (rnd(2)) gl.drawArrays(m, rnd(5) ? rnd(9) : odd(), n); else gl.drawElementsInstanced(m, n, pick([5121, 5123, 5125, odd()]), rnd(5) ? rnd(9) : odd(), rnd(9) ? 1 + rnd(3) : pick([0, -1, 70]));
+}
+// Every so often a state that does draw (whole textures, real factors, depth and stencil on), or the odd values above stop every draw before a pixel.
+function sane() {
+  const w = 1 + rnd(40), h = 1 + rnd(40), px = new Uint8Array(40 * 40 * 4).map(() => rnd(256)), on = (f, v) => rnd(3) ? gl.enable(f) : gl.disable(f), F = [0, 1, 768, 769, 770, 771, 772, 773, 774, 775, 776, 32769, 32770, 32771, 32772];
+  gl.bindFramebuffer(36160, null); c.width = w; c.height = h; gl.viewport(0, 0, w, h); gl.disable(3089); gl.bindVertexArray(null); gl.colorMask(1, 1, 1, 1); gl.depthRange(0, 1); gl.depthMask(true); gl.clearDepth(1); gl.clear(17664); gl.pixelStorei(3317, 1);
+  [2884, 3042, 2929, 2960, 32823, 32926].forEach(on); gl.depthFunc(512 + rnd(8)); gl.stencilFunc(512 + rnd(8), rnd(256), 255); gl.stencilOp(pick([0, 7680, 7681, 7682, 7683, 5386, 34055, 34056]), 7681, 7682);
+  gl.blendFuncSeparate(pick(F), pick(F), pick(F), pick(F)); gl.blendEquationSeparate(pick([32774, 32778, 32779, 32775, 32776]), pick([32774, 32776])); gl.cullFace(pick([1028, 1029]));
+  for (let u = 0; u < 2; u++) {
+    gl.activeTexture(33984 + u); const t = u ? 34067 : 3553, half = rnd(3) === 0; gl.bindTexture(t, texs[u]);
+    for (let f = 0; f < (u ? 6 : 1); f++) gl.texImage2D(u ? 34069 + f : 3553, 0, pick([6408, 35906]), w, u ? w : h, 0, 6408, half ? 36193 : 5121, half ? new Uint16Array(w * 40 * 4).map(() => rnd(65536)) : px);
+    for (const a of [10242, 10243]) gl.texParameteri(t, a, pick([10497, 33071, 33648])); gl.texParameteri(t, 10240, pick([9728, 9729])); gl.texParameteri(t, 10241, pick([9728, 9729, 9984, 9985, 9986, 9987])); if (rnd(4)) gl.generateMipmap(t);
+  }
+  gl.bindBuffer(34962, bufs[0]); gl.bufferData(34962, new Float32Array(600).map((v, i) => i % 4 === 3 ? 1 : (rnd(2001) - 1000) / 700), 35044); gl.bindBuffer(34963, bufs[1]); gl.bufferData(34963, new Uint16Array(200).map(() => rnd(90)), 35044);
+  for (let i = 0; i < 3; i++) { gl.vertexAttribPointer(i, i ? 3 : 4, 5126, false, 16, 0); gl.enableVertexAttribArray(i); gl.vertexAttribDivisor(i, 0); }
+  const p = progs[rnd(4)]; gl.useProgram(p); gl.uniformMatrix4fv(gl.getUniformLocation(p, "m"), false, new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])); gl.uniform1i(gl.getUniformLocation(p, "t"), 0); gl.uniform1i(gl.getUniformLocation(p, "q"), 1); gl.uniform1i(gl.getUniformLocation(p, "n"), 2);
+  for (let m = 0; m < 7; m++) rnd(2) ? gl.drawArrays(m, rnd(5), 1 + rnd(90)) : gl.drawElements(m, 1 + rnd(150), 5123, 0);
+}
+let ran = 0, threw = 0;
+for (let i = 0; i < 6000; i++) { try { if (i % 50 === 0) sane(); if (rnd(4)) pick(OPS)(); else draw(); ran++; } catch (e) { threw++; } }
+gl.bindFramebuffer(36160, null); document.body.setAttribute("data-done", "gl"); console.log("gl fuzz: " + ran + " calls ran, " + threw + " threw");
+</script></body></html>

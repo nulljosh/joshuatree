@@ -281,6 +281,91 @@ void app_window_close(void) {
     else if (con_live) { wall_vacate(win_lx, win_ly, win_lw, win_lh, 0); con_live = 0; pane_open(cp); }   /* the wallpaper went over its part of the Console too: draw it whole */
     cur_show();
 }
+/* ---- 26.23.0: the page Blackcomb shows, kept running. webjs.c starts qjs for a page (userrun_page, main.c); when the page
+   draws in 3D, qjs says it is up and stays: its pictures are in its own window buffer, where web.c reads them as it paints, and
+   JT_SYS_PAGE (user/jtsys.h) is how the two talk. Only the program in pg_slot may make that call. What the person does waits
+   in pg_ev, a line each; a move of the mouse takes the place of one not read yet. A picture is drawn once for each time the
+   page says it changed, and until it has been the page draws no more: one under another window, or minimized, costs nothing. */
+static int pg_slot = -1; static int pg_up, pg_due;
+static struct { int k, w, h; unsigned off; } pg_pic[8]; static unsigned pg_n;
+static unsigned long pg_text; static unsigned pg_text_n;
+static char pg_ev[6144]; static unsigned pg_eh, pg_et; static int pg_last = -1;   /* [pg_eh, pg_et) unread; pg_last: where the last line starts, when it is a move */
+int page_live(void) { return pg_slot >= 0 && pg_up && apps[pg_slot].cur; }
+int page_due(void) { return pg_due; }
+void page_drawn(void) { pg_due = 0; }
+void page_tell(const char *s, unsigned n) {   /* a line for the page; one that does not fit is dropped */
+    if (!page_live() || !n) return;
+    int move = n > 3 && s[0] == 'P' && s[2] == 'm';
+    if (move && pg_last >= (int)pg_eh) pg_et = (unsigned)pg_last;
+    if (pg_eh == pg_et) pg_eh = pg_et = 0;
+    if (pg_et + n + 1 > sizeof pg_ev) { if (!pg_eh) return; for (unsigned i = pg_eh; i < pg_et; i++) pg_ev[i - pg_eh] = pg_ev[i]; pg_et -= pg_eh; pg_eh = 0; if (pg_et + n + 1 > sizeof pg_ev) return; }
+    pg_last = move ? (int)pg_et : -1;
+    for (unsigned i = 0; i < n; i++) pg_ev[pg_et++] = s[i];
+    pg_ev[pg_et++] = '\n';
+    apps[pg_slot].kick = 1;
+}
+const unsigned *page_picture(int k, int *w, int *h) {   /* canvas k's pixels, 0xAARRGGBB */
+    if (page_live()) for (unsigned i = 0; i < pg_n; i++) if (pg_pic[i].k == k) { *w = pg_pic[i].w; *h = pg_pic[i].h; return (const unsigned *)(apps[pg_slot].base + UP_WIN + pg_pic[i].off); }
+    return 0;
+}
+const char *page_text(unsigned *n) {   /* the page as its scripts have changed it, its memory brought in; 0 when there is nothing new */
+    if (!page_live() || !pg_text) return 0;
+    struct app *was = ap; ap = &apps[pg_slot];
+    int ok = user_in_range(pg_text, pg_text_n);
+    ap = was; *n = pg_text_n;
+    if (!ok) pg_text = 0;
+    return ok ? (const char *)pg_text : 0;
+}
+void page_text_read(void) { pg_text = 0; }
+void page_begin(unsigned slot) { pg_slot = (int)slot; pg_up = pg_due = 0; pg_n = pg_eh = pg_et = 0; pg_last = -1; pg_text = 0; }
+void page_gone(unsigned slot) { if ((int)slot == pg_slot) { pg_slot = -1; pg_up = pg_due = 0; pg_n = 0; pg_text = 0; } }   /* from app_end */
+void page_end(void) {   /* the page is being left */
+    if (pg_slot < 0) return;
+    struct app *was = ap, *a = &apps[pg_slot]; int busy = 0;
+    for (unsigned i = 0; i < APP_SLOTS; i++) busy |= apps[i].running;
+    if (busy) a->ended = 2;   /* an app's own call closed the browser: it goes before its next turn */
+    else if (a->cur) { ap = a; app_kill_one("left its page"); ap = was; }
+    page_gone(a->slot);
+}
+long app_page(unsigned long op, unsigned long a, unsigned long b) {
+    if (!app_running || (int)ap->slot != pg_slot) return -1;
+    if (op == 0) {
+        if (b > 8 || !user_in_range(a, b * 16)) return -14;
+        unsigned t[32]; unsigned long end = 0;
+        for (unsigned i = 0; i < b * 4; i++) t[i] = ((const volatile unsigned *)a)[i];   /* a copy: the page's threads run on, and could change it once it is checked */
+        for (unsigned i = 0; i < b; i++) {
+            unsigned w = t[i * 4 + 1], h = t[i * 4 + 2], off = t[i * 4 + 3];
+            if (!w || !h || w > 4096 || h > 4096 || (off & 3) || off > UWIN_MAX || (unsigned long)w * h * 4 > UWIN_MAX - off) return -12;
+            if (off + (unsigned long)w * h * 4 > end) end = off + (unsigned long)w * h * 4;
+        }
+        const unsigned long PAGE = 0x3UL | (1UL << 2) | (3UL << 8) | (1UL << 10), AP_EL0_RW = 1UL << 6, PXN = 1UL << 53, UXN = 1UL << 54;
+        for (unsigned long i = 0; i < (end + 4095) >> 12; i++) {   /* new pages only, zeroed: no earlier app's pixels */
+            unsigned long *e = &l3[ap->l3off + (UP_WIN >> 12) + i], at = UB + UP_WIN + i * 4096;
+            if (*e) continue;
+            *e = at | PAGE | (1UL << 53) | UXN; __asm__ volatile ("dsb ishst\n isb" ::: "memory");   /* the kernel's alone while it is wiped */
+            for (unsigned long j = 0; j < 512; j++) ((unsigned long *)at)[j] = 0;
+            *e = 0; __asm__ volatile ("dsb ishst\n tlbi vaae1is, %0\n dsb ish\n isb" :: "r"(at >> 12) : "memory");
+            *e = at | PAGE | AP_EL0_RW | PXN | UXN;
+        }
+        __asm__ volatile ("dsb ishst\n isb" ::: "memory");
+        for (unsigned i = 0; i < b; i++) { pg_pic[i].k = (int)t[i * 4]; pg_pic[i].w = (int)t[i * 4 + 1]; pg_pic[i].h = (int)t[i * 4 + 2]; pg_pic[i].off = t[i * 4 + 3]; }
+        pg_n = (unsigned)b;
+        return (long)(UB + UP_WIN);
+    }
+    if (op == 1) { pg_up = 1; return 0; }
+    if (op == 2) { pg_due = 1; ap->presents++; return 0; }
+    if (op == 3) return pg_due | (pg_text ? 2 : 0);
+    if (op == 4) {
+        unsigned n = 0; while (pg_eh + n < pg_et && pg_ev[pg_eh + n] != '\n') n++;
+        if (pg_eh == pg_et) return -11;
+        if (n > b || !user_writable(a, n)) { pg_eh += n + 1; return -14; }
+        for (unsigned i = 0; i < n; i++) ((char *)a)[i] = pg_ev[pg_eh + i];
+        pg_eh += n + 1; pg_last = pg_eh > (unsigned)pg_last ? -1 : pg_last;
+        return n;
+    }
+    if (op == 5) { if (!b || b > (4u << 20) || !user_in_range(a, b)) return -14; pg_text = a; pg_text_n = (unsigned)b; return 0; }
+    return -22;
+}
 /* A dock tile whose name is an app in the table (Calendar, and any later one): start it, or bring its window up. */
 int app_cycle(void) {   /* Cmd+Tab or Ctrl+Tab: the app window furthest back comes to the front, so each tap walks every open one */
     if (!app_zn) return 1;

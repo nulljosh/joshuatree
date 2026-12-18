@@ -302,6 +302,7 @@ void pointer_moved(void) {   /* one report done: the arrow to its new place, the
     if (brick_live) brick_mouse((int)mouse_x / s, (int)mouse_y / s);
     if (app_drag && app_front && app_wbytes && app_qt - app_qh < APP_EVQ / 2 && in_box((int)mouse_x / s, (int)mouse_y / s, app_lx + 8, app_ly + 32, (int)app_cw, (int)app_ch))
         app_push(5, (int)mouse_x / s - (app_lx + 8), (int)mouse_y / s - (app_ly + 32));   /* 15.12.0: JT_EV_DRAG */
+    { void browser_mouse(int lx, int ly); browser_mouse((int)mouse_x / s, (int)mouse_y / s); }   /* 26.23.0 */
     cur_wanted = 1;
     cur_hide();
     if (dock_mag_zone((int)mouse_x / s, (int)mouse_y / s)) { hover_slot = slot; dock_magnify((int)mouse_x / s, slot); }   /* 6.3.0 */

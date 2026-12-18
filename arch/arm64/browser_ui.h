@@ -302,7 +302,7 @@ void browser_paint(int report) {
     unsigned len; const char *t = browser_text(&len);
     int rows = br_rows();
     int hq_show = br_edit && !br_field && hq_n;   /* 6.38.0: the matches cover the page while you type */
-    int web = !hq_show && len && web_ready() && !br_textview;
+    int web = !hq_show && (len || page_live()) && web_ready() && !br_textview;
     if (web) {   /* 26.0.0: the engine paints the whole well */
         int ph = web_draw(fb, fb_pitch, x * s, y * s, w * s, h * s, br_top * BR_ROW * s, br_zoom2(s));
         if (ph < 0) web = 0; else br_web_h = ph / s;
@@ -470,8 +470,8 @@ static void br_done(void) {   /* the load is over: its page, or why there is non
     br_under = br_loading = 0;
     if (browser_loads() != before) {
         br_top = 0; br_sel = 0; br_web_h = -1; br_wrap();
-        if (browser_url()[0] && br_lines) hs_add(browser_url(), browser_title());   /* 6.7.0: Recent; 6.8.0: not a page with no words */
-        if (!br_lines && browser_url()[0]) { con_quiet = 1; uart_puts("browser: needs javascript\n"); }
+        if (browser_url()[0] && (br_lines || page_live())) hs_add(browser_url(), browser_title());   /* 6.7.0: Recent; 6.8.0: not a page with no words */
+        if (!br_lines && !page_live() && browser_url()[0]) { con_quiet = 1; uart_puts("browser: needs javascript\n"); }
         con_quiet = 1; uart_puts("browser: page "); uart_dec(br_lines); uart_puts(br_lines == 1 ? " line\n" : " lines\n");
         br_show(1);
         if (!br_go()) br_hops = 0;
@@ -654,11 +654,55 @@ void browser_go(const char *url) {   /* 6.32.0: open Blackcomb on a page, as typ
 int browser_image_tick(void); int browser_images_pending(void);   /* browser.c, 6.86.0 */
 int browser_busy(void) { return browser_live && (br_asked || br_under || nettask_live() || browser_images_pending()); }   /* the desktop loop keeps passing while a page or its images wait */
 static int br_img; static unsigned br_drawn;
+/* 26.23.0: a page that draws in 3D goes on running (appwin.c, page_live). Each pass its new picture goes to the window, and
+   the page itself when its scripts have changed it. Over its canvas the mouse is the page's: the press, the moves and the
+   release, even past the edge while the button is down, and the wheel when the page listens for it. */
+static int br_pg_held;
+static int br_top_px(void) { return win_ly + br_page_y(); }
+void browser_view(int *w, int *h) { int s = (int)window_scale(); *w = br_w() * s * 2 / br_zoom2(s); *h = br_h() * s * 2 / br_zoom2(s); }
+static void br_mouse(char what, int lx, int ly, int more) {   /* P d|m|u X Y BUTTONS, or W X Y DELTA */
+    int v[3] = { br_css(lx - br_x()), br_css(ly - br_top_px() + br_top * BR_ROW), more }; char l[48]; unsigned z = 0;
+    l[z++] = what == 'W' ? 'W' : 'P'; if (what != 'W') { l[z++] = ' '; l[z++] = what; }
+    for (int i = 0; i < 3; i++) {
+        char dg[10]; unsigned e = 0, q = (unsigned)(v[i] < 0 ? -v[i] : v[i]);
+        l[z++] = ' '; if (v[i] < 0) l[z++] = '-';
+        do dg[e++] = (char)('0' + q % 10); while (q /= 10); while (e) l[z++] = dg[--e];
+    }
+    page_tell(l, z);
+}
+static int br_on_canvas(int lx, int ly) {
+    return page_live() && web_ready() && !br_textview && lx >= br_x() && lx < br_x() + br_w() && ly >= br_top_px() && ly < br_top_px() + br_h()
+        && web_canvas_at(br_css(lx - br_x()), br_css(ly - br_top_px() + br_top * BR_ROW));
+}
+void browser_mouse(int lx, int ly) {
+    if (!browser_live || !page_live() || br_covered()) return;
+    if (br_pg_held || (lx >= br_x() && lx < br_x() + br_w() && ly >= br_top_px() && ly < br_top_px() + br_h())) br_mouse('m', lx, ly, br_pg_held);
+}
+void browser_release(int lx, int ly) { if (br_pg_held) { br_pg_held = 0; br_mouse('u', lx, ly, 0); } }
+int win_dragging(void);
+static void br_live_frame(void) {
+    unsigned n; const char *h = page_text(&n);
+    if (br_covered() || br_textview || win_dragging() || (br_edit && !br_field && hq_n)) return;   /* it waits, and so does the page */
+    if (h) {
+        unsigned long mark = heap_mark(); char *b = kmalloc(n);   /* a copy: the page's threads run on while it is read */
+        if (b) for (unsigned i = 0; i < n; i++) b[i] = h[i];
+        int ok = b && web_load(b, n); page_text_read(); heap_release(mark);
+        if (ok) { browser_paint(0); page_drawn(); br_go(); }
+        return;
+    }
+    if (!page_due()) return;
+    int s = (int)window_scale(), r[4];
+    fb_hold(); cur_hide();
+    if (web_frame(fb, fb_pitch, br_x() * s, br_top_px() * s, br_w() * s, br_h() * s, br_top * BR_ROW * s, br_zoom2(s), r)) fb_flush(r[0], r[1], r[2] - r[0], r[3] - r[1]);
+    cur_show(); fb_release();
+    page_drawn();
+}
 static void br_image(void) { br_img = browser_image_tick(); }
 void browser_tick(void) {
     nettask_turn();
     if (!browser_live || nettask_live()) return;
     if (br_under) { br_done(); return; }
+    if (page_live()) br_live_frame();   /* 26.23.0 */
     if (br_asked) {
         br_asked = 0; br_under = 1;
         if (!nettask_start(br_body)) br_body();   /* no memory for it: in one go, as it was before 26.19.0 */
@@ -678,6 +722,7 @@ void browser_tick(void) {
 void browser_close(void) {
     if (!browser_live) return;
     br_stop();   /* a load goes no further, so nothing of it outlives the window or a sign-out */
+    page_end(); br_pg_held = 0;   /* 26.23.0: nor does the page that was running */
     browser_live = br_edit = 0;
     { int s = (int)window_scale(), x = win_lx * s, y = win_ly * s, w = win_lw * s, h = win_lh * s;
       if ((int)fb_w / s >= 900 && (int)fb_h / s >= 500) { cur_hide(); wall_fill(x, y, w, h); fb_flush(x, y, w, h); win_lx = br_rect[0]; win_ly = br_rect[1]; win_lw = br_rect[2]; win_lh = br_rect[3]; } }
@@ -743,6 +788,8 @@ int browser_key(unsigned code) {   /* a key down with the Browser in front and S
 }
 void browser_wheel(int v) {   /* REL_WHEEL: up is positive */
     if (!browser_live || spot_live || !v) return;
+    { int s = (int)window_scale(), lx = (int)mouse_x / s, ly = (int)mouse_y / s;
+      if (br_on_canvas(lx, ly)) { br_mouse('W', lx, ly, -v * 100); if (web_wheels()) return; } }   /* 26.23.0 */
     int was = br_top;
     br_scroll(br_top - v * 3);
     if (br_top == was) return;   /* already at that end of the page: nothing moved, so nothing to draw */
@@ -773,6 +820,7 @@ void browser_click(int lx, int ly) {
     }
     int y = win_ly + br_page_y() + 4;
     if (web_ready() && !br_textview && lx >= br_x() && lx < br_x() + br_w() && ly >= y - 4) {   /* 26.0.0: the engine knows what is under the click */
+        if (br_on_canvas(lx, ly)) { br_pg_held = 1; br_mouse('d', lx, ly, 1); return; }   /* 26.23.0 */
         int px = br_css(lx - br_x()), py = br_css(ly - (y - 4) + br_top * BR_ROW);
         int fk = web_field_at(px, py, &br_wf);   /* 26.7.0: a drawn field: the address bar edits it */
         if (fk == 1) {

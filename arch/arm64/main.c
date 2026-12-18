@@ -184,17 +184,25 @@ void exc_bad(struct frame *f) {
 extern char _heap_start[];
 static unsigned long l1[512] __attribute__((aligned(4096)));   /* one table of 1 GiB blocks, enough for a flat map */
 static unsigned long l2[512] __attribute__((aligned(4096)));   /* M3a: the RAM GiB split into 2 MiB blocks... */
-#define ARENA_BLOCKS 16   /* M3e: the EL0 arena is 32 MiB (16 MiB until 6.76.3), sixteen of those blocks... */
-unsigned long l3[APP_SLOTS * ARENA_BLOCKS * 512] __attribute__((aligned(4096)));   /* ...each one a table of 4 KiB pages, back to back, so l3[page] works across all sixteen */
+#define ARENA_BLOCKS 8    /* the EL0 arena is 16 MiB, eight of those blocks (32 MiB until 26.23.0, when the heap moved to its own addresses, HEAP_VA)... */
+unsigned long l3[APP_SLOTS * ARENA_BLOCKS * 512] __attribute__((aligned(4096)));   /* ...each one a table of 4 KiB pages, back to back, so l3[page] works across all of them */
+/* 26.23.0: each app's heap has 128 MiB of addresses of its own, HEAP_SPAN each, the last 512 MiB below 2 GiB: past any RAM the
+   kernel uses on either machine, and below 2 GiB because jt_brk answers in an int. Only addresses: a page has memory once touched. */
+#define HEAP_VA 0x60000000UL
+#define HEAP_SPAN 0x8000000UL
+_Static_assert(HEAP_VA + APP_SLOTS * HEAP_SPAN <= 0x80000000UL, "a heap address fits an int");
+static unsigned long hl3[APP_SLOTS * (HEAP_SPAN >> 12)] __attribute__((aligned(4096)));   /* their 4 KiB pages, slot after slot */
+static unsigned long *hl2;   /* the 2 MiB entries of the GiB they are in, from HEAP_VA on */
+static unsigned long *heap_pte(unsigned slot, unsigned long pg) { return &hl3[slot * (HEAP_SPAN >> 12) + pg]; }
 #ifdef PI_BUILD
 #define RAM_GIB 0
 #else
 #define RAM_GIB 1
 #endif
-/* The arena: 32 MiB (6.76.3; 16 MiB from M3e, one 2 MiB block before), clear of the kernel image and the heap. 64 MiB into RAM unless the heap
-   reaches that far (an image with a language model baked in, llm_model.S), then the first 2 MiB boundary after the heap. The
-   first block holds the M3a pages and the app's image and stack; the heap runs from the second up to the window buffer, the
-   last 3 MiB. Four arenas end 192 MiB into RAM, inside the checks' 256 MiB QEMU and far inside a Pi's first GiB. */
+/* The arena: 16 MiB, clear of the kernel image and the heap. 64 MiB into RAM unless the heap reaches that far (an image with a
+   language model baked in, llm_model.S), then the first 2 MiB boundary after the heap. It holds the M3a pages, the app's image,
+   its stack and then the window buffer. After the four arenas comes the pool every heap page is taken from; both end inside the
+   checks' 256 MiB QEMU and far inside a Pi's first GiB. */
 #define ARENA_LOW (((unsigned long)RAM_GIB << 30) + (64UL << 20))
 #define HEAP_END ((unsigned long)_heap_start + HEAP_SIZE)
 /* 4.3.0: the screen's RAM back buffer (fb points at it; fb_flush copies to the real scanout) and a scratch screen of the same
@@ -207,18 +215,18 @@ unsigned long l3[APP_SLOTS * ARENA_BLOCKS * 512] __attribute__((aligned(4096)));
 #define UP_CODE  0x0000UL   /* EL0 code, read-only and executable */
 #define UP_STACK 0x2000UL   /* EL0 stack, one page; sp starts at its top */
 #define UP_KERN  0x4000UL   /* a page in the same arena that only EL1 may touch */
-#define UP_ASTACK 0x100000UL /* 26.1.0: was 0x80000, moved up for a 896 KiB image; the stack still ends at UP_HEAP_LO */ /* ...and the app's stack: APP_STACK_PAGES pages (M3e: minimp3 keeps about 16 KB of scratch there), nothing mapped below them */
+#define UP_ASTACK 0x200000UL /* 26.23.0: was 0x100000, moved up for a 1.9 MiB image. The app's stack: APP_STACK_PAGES pages (M3e: minimp3 keeps about 16 KB of scratch there), nothing mapped below them */
 #define APP_STACK_PAGES 256 /* 22.2.0: 1 MiB, down from UP_ASTACK + 1 MiB (16 pages, 64 KB, before): Lua's tests recurse ~200 C calls deep */
 #define APP_ZERO_PAGES  8   /* zeroed pages after the image (and the rest of its last page): the pool user/calendar.c keeps its events in, and user/notes.c its 28 KB arena (M3d) */
 #define UAPP_MAX UIMG_MAX   /* the largest image user_load takes, and what user_c.ld asserts (uimg.h) */
 _Static_assert(UP_APP_LO + UAPP_MAX + APP_ZERO_PAGES * 4096 <= UP_ASTACK, "the biggest image and its zeroed pages end below the app stack");
-#define UP_WIN   0x1D00000UL /* M3c part 2: the app's window buffer, read-write and never executable. 3.9.0: the last 3 MiB of the arena, so a device-size
-                               buffer fits (504x328 at 2x is 2.6 MB); it was a page above the stack, with room for 560x360 four times over */
-#define UWIN_MAX (0x2000000UL - UP_WIN)   /* the arena's end, 32 MiB, less where the buffer starts */
-#define UP_HEAP (UP_HEAP_LO + ap->heap_slide)   /* 23.2.0: ASLR, see aslr_pick */
-#define UP_HEAP_LO 0x200000UL /* M3e: the app's brk heap, from the second block up to where the window buffer starts (27 MiB since 6.76.3, 11 before;
-                               plankc compiling itself outgrew 11), EL0 read-write, never executable */
-_Static_assert(UP_ASTACK + APP_STACK_PAGES * 4096UL <= UP_HEAP_LO, "the app stack ends below the heap");
+#define UP_WIN   0x300000UL /* M3c part 2: the app's window buffer, read-write and never executable, from the stack's end to the arena's: 13 MiB
+                              (3 before 26.23.0), so a device-size buffer fits, and a whole 1080p canvas */
+#define UWIN_MAX (0x1000000UL - UP_WIN)
+#define UP_HEAP (ap->heap_slide)   /* 23.2.0: ASLR, see aslr_pick */
+#define HB (HEAP_VA + ap->slot * HEAP_SPAN + UP_HEAP)   /* M3e: where the app's brk heap starts, EL0 read-write, never executable; it ends a page short of HEAP_SPAN */
+#define HEAP_TOP (HEAP_VA + (ap->slot + 1) * HEAP_SPAN - 4096)
+_Static_assert(UP_ASTACK + APP_STACK_PAGES * 4096UL <= UP_WIN, "the app stack ends below the window buffer");
 #define ARENA_SIZE ((unsigned long)ARENA_BLOCKS << 21)
 _Static_assert(UP_WIN + UWIN_MAX == ARENA_SIZE, "the window buffer ends where the arena does");
 unsigned long heap_next;
@@ -263,6 +271,16 @@ static void mmu_init(void) {
     for (int i = 0; i < APP_SLOTS * ARENA_BLOCKS * 512; i++) l3[i] = 0;
     for (int k = 0; k < APP_SLOTS * ARENA_BLOCKS; k++) l2[((USER_BASE - ((unsigned long)RAM_GIB << 30)) >> 21) + k] = (unsigned long)(l3 + k * 512) | 3;
     l1[RAM_GIB] = (unsigned long)l2 | 3;
+#if RAM_GIB == 1
+    hl2 = l2 + ((HEAP_VA & 0x3FFFFFFFUL) >> 21);
+#else
+    static unsigned long l2h[512] __attribute__((aligned(4096)));   /* a Pi: the second GiB, still flat below HEAP_VA */
+    for (int i = 0; i < 512; i++) l2h[i] = ((HEAP_VA >> 30) << 30) + ((unsigned long)i << 21) | NORMAL;
+    l1[HEAP_VA >> 30] = (unsigned long)l2h | 3;
+    hl2 = l2h + ((HEAP_VA & 0x3FFFFFFFUL) >> 21);
+#endif
+    for (unsigned i = 0; i < APP_SLOTS * (HEAP_SPAN >> 12); i++) hl3[i] = 0;
+    for (unsigned k = 0; k < APP_SLOTS * (HEAP_SPAN >> 21); k++) hl2[k] = (unsigned long)(hl3 + k * 512) | 3;
     mmu_on_core();
 }
 void mmu_on_core(void) {   /* core 0 from mmu_init; since 8.2.0 cores 1 to 3 too, on the same tables */
@@ -368,6 +386,9 @@ extern unsigned long resume_user(const struct frame *f, unsigned long sp, const 
 #define JT_SYS_TIME 13    /* M3c */
 #define JT_SYS_GETPID 20
 #define JT_SYS_SCHED_YIELD 158   /* M3c part 2 */
+#define JT_SYS_PAGE 423   /* 26.23.0: user/jtsys.h */
+void page_begin(unsigned slot); int page_live(void); void page_gone(unsigned slot); long app_page(unsigned long op, unsigned long a, unsigned long b);   /* appwin.c */
+int userrun_wait(const char *name, unsigned n, const char *words, unsigned wn, unsigned secs, unsigned long *status);
 #define JT_SYS_WINDOW_OPEN 384
 #define JT_SYS_WINDOW_POLL 385
 #define JT_SYS_AUDIO 393         /* M3e: play, status, stop (audio.c holds the queue) */
@@ -503,9 +524,9 @@ void core_loop(unsigned long c) { for (;;) { while (smp_work((int)c)) { } core_p
 /* JT_SYS_FUTEX from thread t on core c, answered there: 1 with the answer in x0 (it runs on), 0 asleep (the core is free),
    -1 core 0's to answer (a word on a page not mapped yet, which only core 0 maps, or not the app's to write) */
 static int core_futex(unsigned c, struct app *a, struct thread *t) {
-    unsigned long op = t->frame.x[0], addr = t->frame.x[1], val = t->frame.x[2], off = addr - a->base;
-    if ((addr & 3) || addr < a->base || off >= ARENA_SIZE) { t->frame.x[0] = (unsigned long)-14; return 1; }
-    unsigned long e = l3[a->l3off + (off >> 12)];
+    unsigned long op = t->frame.x[0], addr = t->frame.x[1], val = t->frame.x[2], off = addr - a->base, hoff = addr - (HEAP_VA + a->slot * HEAP_SPAN);
+    if ((addr & 3) || (off >= ARENA_SIZE && hoff >= HEAP_SPAN)) { t->frame.x[0] = (unsigned long)-14; return 1; }
+    unsigned long e = hoff < HEAP_SPAN ? *heap_pte(a->slot, hoff >> 12) : l3[a->l3off + (off >> 12)];
     if (!(e & 1) || (e & (3UL << 6)) != (1UL << 6)) return -1;
     if (op > 1) { t->frame.x[0] = (unsigned long)-22; return 1; }
     th_lock();
@@ -556,6 +577,7 @@ void arena_only(int slot) {
     cores_stop();   /* 8.11.0: no other core runs the old app's threads past here */
     unsigned long *e = &l2[(USER_BASE - ((unsigned long)RAM_GIB << 30)) >> 21];
     for (int k = 0; k < APP_SLOTS * ARENA_BLOCKS; k++) e[k] = k / ARENA_BLOCKS == slot ? e[k] & ~(1UL << 61) : e[k] | (1UL << 61);
+    for (int k = 0; k < (int)(APP_SLOTS * (HEAP_SPAN >> 21)); k++) hl2[k] = k / (int)(HEAP_SPAN >> 21) == slot ? hl2[k] & ~(1UL << 61) : hl2[k] | (1UL << 61);
     __asm__ volatile ("dsb ishst\n tlbi vmalle1is\n dsb ish\n isb" ::: "memory");
     el0_slot = slot;
     cores_go();
@@ -589,19 +611,19 @@ long ufile_syscall(unsigned long n, unsigned long a0, unsigned long a1, unsigned
 void ufile_release(void);                 /* ...every descriptor the app left open, closed and written back */
 extern unsigned ufile_owner;              /* 4.0: whose descriptors the file calls mean: 0 the boot self-test, else app slot + 1 */
 void ufile_mkdirs(const char *path);      /* ...folders inside JT/ an app expects */
-static unsigned long heap_len(void) { return app_brk ? app_brk - (UB + UP_HEAP) : 0; }   /* M3e: the heap below its top */
+static unsigned long heap_len(void) { return app_brk ? app_brk - (HB) : 0; }   /* M3e: the heap below its top */
 /* 8.7.0: demand paging for the heap. JT_SYS_BRK only moves the top; a heap page is mapped (EL0 read-write, never executable)
    and zeroed the first time the app touches it, from the data abort (exc_el0_sync), or the first time the kernel is about to
    read or write it for the app (user_in_range and user_writable fault the span in first, since a kernel access to an
    unmapped page would be the kernel's own fault). An app that asks for 8 MiB and uses 12 KiB costs three pages.
    8.12.0: swap. A heap page no longer sits on its own address: it gets a frame from one pool every app shares (SWAP_POOL_PAGES,
-   32 MiB right after the four arenas). When the pool is full the page mapped longest ago goes to JT/SWAP.BIN on the card and its
+   right after the four arenas). When the pool is full the page mapped longest ago goes to JT/SWAP.BIN on the card and its
    entry keeps the file slot (bit 1 set, bit 0 clear: not valid), so its next touch reads it back into a frame. The entry is
    cleared and the TLB flushed on every core before the frame is copied out, so a thread on core 1 to 3 faults and asks core 0
    rather than writing into a page on its way out. The pages a call is about to hand the kernel are pinned until the next call
    (heap_fault_span), so faulting in a buffer never pushes out the start of the same buffer. */
 #ifndef SWAP_POOL_PAGES
-#define SWAP_POOL_PAGES 8192u   /* 32 MiB; the swap check builds 64 */
+#define SWAP_POOL_PAGES 22528u   /* 88 MiB (32 until 26.23.0, with bigger arenas); the swap check builds 64 */
 #endif
 #ifndef SWAP_FILE_PAGES
 #define SWAP_FILE_PAGES 8192u   /* JT/SWAP.BIN: 32 MiB, made the first time a page goes out */
@@ -627,7 +649,7 @@ static int swap_io(unsigned slot, void *frame, int out) {   /* one page to or fr
     return ok;
 }
 static int pinned(unsigned slot1, unsigned pg) {
-    unsigned long va = apps[slot1 - 1].base + ((unsigned long)pg << 12);
+    unsigned long va = HEAP_VA + (slot1 - 1) * HEAP_SPAN + ((unsigned long)pg << 12);
     for (unsigned i = 0; i < pins; i++) if (pin[i].slot + 1 == slot1 && va + 4096 > pin[i].lo && va < pin[i].hi) return 1;
     return 0;
 }
@@ -638,7 +660,7 @@ static long pool_take(void) {   /* a free frame, pushing the oldest unpinned pag
         if (pool_in < SWAP_POOL_PAGES || pinned(frame_of[f].slot1, frame_of[f].pg)) continue;
         unsigned slot = 0; while (slot < SWAP_FILE_PAGES && swap_used[slot / 8] & 1u << (slot % 8)) slot++;
         if (slot == SWAP_FILE_PAGES) return -1;   /* the swap file is full too: out of memory */
-        unsigned long *e = &l3[apps[frame_of[f].slot1 - 1].l3off + frame_of[f].pg];
+        unsigned long *e = heap_pte(frame_of[f].slot1 - 1u, frame_of[f].pg);
         unsigned long was = *e;
         *e = 0;
         __asm__ volatile ("dsb ishst\n tlbi vmalle1is\n dsb ish\n isb" ::: "memory");   /* no core writes it from here on */
@@ -659,8 +681,8 @@ static void heap_drop(unsigned long *e) {   /* an entry going away (brk shrinks,
     *e = 0;
 }
 static int heap_fault(unsigned long va) {   /* 1 when va is in the heap and its page is mapped now */
-    if (va < UB + UP_HEAP || va >= (app_brk ? app_brk : UB + UP_HEAP)) return 0;
-    unsigned long pg = va & ~4095UL, *e = &l3[ap->l3off + ((pg - UB) >> 12)];
+    if (va < HB || va >= (app_brk ? app_brk : HB)) return 0;
+    unsigned long pg = va & ~4095UL, *e = heap_pte(ap->slot, (pg & (HEAP_SPAN - 1)) >> 12);
     if (*e & 1) return 1;
     long f = pool_take();
     if (f < 0) { uart_puts("M3c swap: out of memory\n"); return 0; }
@@ -673,45 +695,45 @@ static int heap_fault(unsigned long va) {   /* 1 when va is in the heap and its 
         for (unsigned long v = frame; v < frame + 4096; v += 8) *(unsigned long *)v = 0;   /* no earlier app's bytes */
         ap->heap_pages++;
     }
-    frame_of[f].slot1 = (unsigned char)(ap->slot + 1); frame_of[f].pg = (unsigned)((pg - UB) >> 12); pool_in++;
+    frame_of[f].slot1 = (unsigned char)(ap->slot + 1); frame_of[f].pg = (unsigned)((pg & (HEAP_SPAN - 1)) >> 12); pool_in++;
     const unsigned long PAGE = 0x3UL | (1UL << 2) | (3UL << 8) | (1UL << 10), AP_EL0_RW = 1UL << 6, PXN = 1UL << 53, UXN = 1UL << 54;
     *e = frame | PAGE | AP_EL0_RW | PXN | UXN;
     __asm__ volatile ("dsb ishst\n isb" ::: "memory");   /* invalid to valid: nothing cached to flush */
     return 1;
 }
-static void heap_fault_span(unsigned long a, unsigned long n) {
-    unsigned long lo = UB + UP_HEAP, hi = app_brk ? app_brk : lo;
-    if (!n || a >= hi || a + n <= lo || a + n < a) return;
+static int heap_fault_span(unsigned long a, unsigned long n) {   /* 0 when a page could not come in (26.23.0): the memory and the swap file are full, and the kernel must not touch it */
+    unsigned long lo = HB, hi = app_brk ? app_brk : lo;
+    if (!n || a >= hi || a + n <= lo || a + n < a) return 1;
     if (a < lo) { n -= lo - a; a = lo; }
     if (a + n > hi) n = hi - a;
     if (pins < 4) { pin[pins].slot = ap->slot; pin[pins].lo = a; pin[pins].hi = a + n; pins++; }   /* 8.12.0: kept in until the next call */
-    for (unsigned long v = a & ~4095UL; v < a + n; v += 4096) heap_fault(v);
+    for (unsigned long v = a & ~4095UL; v < a + n; v += 4096) if (!heap_fault(v)) return 0;
+    return 1;
 }
 int user_in_range(unsigned long a, unsigned long n) {
-    heap_fault_span(a, n);   /* memory the program may have the kernel read: the M3a code and stack pages, and the loaded app's whole window, stack and heap */
+    if (!heap_fault_span(a, n)) return 0;   /* memory the program may have the kernel read: the M3a code and stack pages, and the loaded app's whole window, stack and heap */
     return span(a, n, UB + UP_CODE, 4096) || span(a, n, UB + UP_STACK, 4096)
         || span(a, n, UB + UP_APP, app_len) || span(a, n, UB + UP_ASTACK, app_len ? APP_STACK_PAGES * 4096UL : 0)
-        || span(a, n, UB + UP_WIN, app_wbytes) || span(a, n, UB + UP_HEAP, heap_len());
+        || span(a, n, UB + UP_WIN, app_wbytes) || span(a, n, HB, heap_len());
 }
 int user_writable(unsigned long a, unsigned long n) {   /* memory the kernel may store into for the program: data, zeroed pool, stacks and heap, never code (read-only at EL1 too: a store there would be a kernel fault) */
-    heap_fault_span(a, n);
+    if (!heap_fault_span(a, n)) return 0;
     return span(a, n, UB + UP_STACK, 4096) || span(a, n, UB + UP_APP + app_code, app_len - app_code)
         || span(a, n, UB + UP_ASTACK, app_len ? APP_STACK_PAGES * 4096UL : 0) || span(a, n, UB + UP_WIN, app_wbytes)
-        || span(a, n, UB + UP_HEAP, heap_len());
+        || span(a, n, HB, heap_len());
 }
 /* M3e: JT_SYS_BRK with i386's semantics (docs/ARCHITECTURE.md, kernel/brk.c): 0 reads the top, a fresh app's is the heap's
    base; any other value sets it, to the byte. Growing maps nothing (8.7.0): heap_fault maps and zeroes each page on its first
    touch, so no earlier app's bytes are ever seen; shrinking unmaps the pages past the new top. A top below
-   the base or past the arena's end is -EINVAL and nothing moves. The memory is the arena's own (identity mapped, 14 MiB),
-   so there is nothing to run out of below that cap. app_unmap drops the whole heap when the app ends. */
+   the base or past HEAP_TOP is -EINVAL and nothing moves. app_unmap drops the whole heap when the app ends. */
 static long app_brk_set(unsigned long want) {
-    unsigned long base = UB + UP_HEAP, top = app_brk ? app_brk : base;
+    unsigned long base = HB, top = app_brk ? app_brk : base;
     if (!want) return (long)top;
-    if (want < base || want > UB + UP_WIN) return -22;   /* the heap stops where the window buffer starts */
+    if (want < base || want > HEAP_TOP) return -22;
     unsigned long have = (top + 4095) & ~4095UL, need = (want + 4095) & ~4095UL;
-    for (unsigned long v = need; v < have; v += 4096) heap_drop(&l3[ap->l3off + ((v - UB) >> 12)]);   /* 8.12.0: frames and swap slots back */
+    for (unsigned long v = need; v < have; v += 4096) heap_drop(heap_pte(ap->slot, (v & (HEAP_SPAN - 1)) >> 12));   /* 8.12.0: frames and swap slots back */
     __asm__ volatile ("dsb ishst\n tlbi vmalle1is\n dsb ish\n isb" ::: "memory");
-    if (want > top && (top & 4095) && l3[ap->l3off + ((top - UB) >> 12)])   /* the old top's own page is mapped: bytes past the old top read zero again */
+    if (want > top && (top & 4095) && *heap_pte(ap->slot, (top & (HEAP_SPAN - 1)) >> 12))   /* the old top's own page is mapped: bytes past the old top read zero again */
         for (unsigned long v = top, end = want < have ? want : have; v < end; v++) *(unsigned char *)v = 0;
     app_brk = want;
     return (long)want;
@@ -1016,80 +1038,7 @@ static long app_clip(unsigned long op, unsigned long buf, unsigned long len) {
     }
     return -22;
 }
-/* 7.2.0, the debugger: `debug NAME [STEPS]` (cmd.c) runs an app one instruction at a time for its first STEPS instructions.
-   Software step: MDSCR_EL1.SS, and SPSR.SS on the way back to EL0, run one instruction and then take a step exception (class
-   0x32) here before the next. Each step shows where the app stopped, the instruction there and the registers that changed; the
-   last also shows every register that is not 0 and the 32 bytes at sp, and then the app runs on. Only the app's own memory is
-   read (dbg_ok), so an address it points anywhere else, the kernel's page beside it included, shows as ??. Stepping
-   lasts one turn of app_tick: an app that yields first stops being stepped and says so. MDSCR is set only around the stepped
-   app's turn, so no other app ever takes a step; KDE stays 0, so the kernel never steps itself.
-   ponytail: a trace, not a window; breakpoints and a step key are the graphical debugger (docs/ROADMAP.md). */
-unsigned dbg_want;                  /* cmd.c: the steps for the next app_start, 0 for none */
-unsigned long dbg_spsr;             /* vectors.S resume_user ORs it into the app's SPSR: bit 21, SS */
-static int dbg_slot = -1;
-static unsigned dbg_left, dbg_n;
-static unsigned long dbg_prev[32];  /* x0-x30 and sp at the last step */
-static void dbg_mdscr(int on) {
-    unsigned long v;
-    __asm__ volatile ("mrs %0, mdscr_el1" : "=r"(v));
-    v = on ? (v | 1) & ~(1UL << 13) : v & ~1UL;   /* SS on and KDE off, or SS off */
-    __asm__ volatile ("msr oslar_el1, xzr\n msr mdscr_el1, %0\n isb" :: "r"(v));   /* the OS lock can come out of reset set, and then SS does nothing */
-}
-static int dbg_ok(unsigned long a, unsigned long n) {   /* the app's own image, stack and heap: never the self-test's pages, which only slot 0 maps */
-    return span(a, n, UB + UP_APP, app_len) || span(a, n, UB + UP_ASTACK, APP_STACK_PAGES * 4096UL) || span(a, n, UB + UP_HEAP, heap_len());
-}
-static void dbg_hex(unsigned long v, int w) {   /* w digits, or as few as v needs with w 0 */
-    if (!w) { w = 1; while (w < 16 && v >> (4 * w)) w++; }
-    while (w--) uart_putc("0123456789abcdef"[(v >> (4 * w)) & 15]);
-}
-static void dbg_where(unsigned long pc) {   /* +offset into the app's image, or the whole address when it is outside it */
-    unsigned long base = UB + UP_APP;
-    if (pc >= base && pc - base < app_len) { uart_putc('+'); dbg_hex(pc - base, 4); } else { uart_puts("0x"); dbg_hex(pc, 0); }
-}
-static void dbg_reg(int i, unsigned long v) {
-    uart_putc(' ');
-    if (i == 31) uart_puts("sp"); else { uart_putc('x'); uart_dec((unsigned)i); }
-    uart_putc('='); dbg_hex(v, 0);
-}
-static void dbg_step(struct frame *f) {
-    unsigned long now[32], t;
-    for (int i = 0; i < 31; i++) now[i] = f->x[i];
-    __asm__ volatile ("mrs %0, sp_el0" : "=r"(now[31]));
-    if ((int)ap->slot != dbg_slot || !dbg_left) { dbg_mdscr(0); return; }   /* never: SS is on only for the stepped app */
-    uart_puts("step "); uart_dec(++dbg_n); uart_puts("  "); dbg_where(f->elr); uart_puts("  ");
-    if (dbg_ok(f->elr, 4)) dbg_hex(*(const unsigned *)f->elr, 8); else uart_puts("????????");   /* the next instruction, if it is the app's */
-    for (int i = 0, k = 0; i < 32; i++) if (now[i] != dbg_prev[i]) { if (++k > 4) { uart_puts(" ..."); break; } dbg_reg(i, now[i]); }
-    uart_putc('\n');
-    for (int i = 0; i < 32; i++) dbg_prev[i] = now[i];
-    if (--dbg_left) {
-        __asm__ volatile ("mrs %0, spsr_el1\n orr %0, %0, #(1 << 21)\n msr spsr_el1, %0" : "=&r"(t));   /* SS: one more step. The last thing done */
-        return;
-    }
-    uart_puts("registers:");
-    for (int i = 0, k = 0; i < 31; i++) if (now[i]) { if (k++ && !(k % 5)) uart_puts("\n          "); dbg_reg(i, now[i]); }
-    uart_puts("\n          "); dbg_reg(31, now[31]); uart_puts(" pc="); dbg_where(f->elr); uart_putc('\n');
-    for (int r = 0; r < 2; r++) {
-        uart_puts("at sp+"); dbg_hex((unsigned long)r * 16, 2); uart_putc(':');
-        for (int b = 0; b < 16; b++) {
-            unsigned long a = now[31] + (unsigned long)(r * 16 + b);
-            uart_putc(' ');
-            if (a >= now[31] && dbg_ok(a, 1)) dbg_hex(*(const unsigned char *)a, 2); else uart_puts("??");
-        }
-        uart_putc('\n');
-    }
-    uart_puts("debug: done stepping, it runs on\n");
-    dbg_slot = -1;
-    dbg_mdscr(0);
-}
-static void dbg_end(void) {   /* app_tick, after the stepped app's turn, however it ended */
-    if (dbg_left) {
-        uart_puts("debug: ");
-        uart_puts(app_parked ? "it yielded to the desktop after " : "it ended after ");
-        uart_dec(dbg_n); uart_puts(" steps, stepping stops\n");
-    }
-    dbg_slot = -1; dbg_left = 0; dbg_spsr = 0;
-    dbg_mdscr(0);
-}
+#include "debug.h"   /* the single-step debugger */
 void exc_el0_sync(struct frame *f, const unsigned long *fp) {   /* fp: the app's FP registers, saved below the frame by el0_sync_entry */
 #ifdef SMP_APPS
     if (core_id()) core_trap(f, fp, 0);   /* 8.11.0: a thread on core 1 to 3, before anything here reads core 0's state */
@@ -1167,8 +1116,9 @@ void exc_el0_sync(struct frame *f, const unsigned long *fp) {   /* fp: the app's
             else if (n == JT_SYS_PROCS) r = procs_fill(a0, f->x[1]);
             else if (n == JT_SYS_PROC_END) r = proc_end((unsigned)a0);
             else if (n == JT_SYS_PLEDGE) r = pledge_set(a0);
+            else if (n == JT_SYS_PAGE) r = app_page(a0, f->x[1], f->x[2]);   /* 26.23.0 */
             else r = ufile_syscall(n, a0, f->x[1], f->x[2]);   /* M3d: the file calls; -ENOSYS (-38) for every number the ARM kernel does not answer yet, JT_SYS_AUDIO_RECORD (394) among them */
-            if (n != JT_SYS_READ && n != JT_SYS_AUDIO && n != JT_SYS_TEXT2 && n != JT_SYS_HELD && n != JT_SYS_THEME) svc_log(n, a0, r);   /* a read is every few hundred bytes of a file, audio a hundred calls a second, the theme every idle pass: the UART would drown */
+            if (n != JT_SYS_READ && n != JT_SYS_AUDIO && n != JT_SYS_TEXT2 && n != JT_SYS_HELD && n != JT_SYS_THEME && n != JT_SYS_PAGE) svc_log(n, a0, r);   /* a read is every few hundred bytes of a file, audio a hundred calls a second, the theme every idle pass: the UART would drown */
             f->x[0] = (unsigned long)r;
         }
         return;
@@ -1257,15 +1207,15 @@ const struct user_app *user_find(const char *name, unsigned n) {
 static void app_unmap(void) {   /* its pages, its stack, its window buffer and (M3e) its heap */
     app_len = app_code = app_img = app_wbytes = app_brk = 0; app_hi = 0;
     for (unsigned long i = UP_APP_LO >> 12; i < ARENA_BLOCKS * 512; i++) {   /* 23.2.0: from the lowest place an image can start, whatever slide it had */
-        unsigned long *e = &l3[ap->l3off + i];
-        if (i >= (UP_HEAP_LO >> 12) && i < (UP_WIN >> 12)) heap_drop(e); else *e = 0;   /* 8.12.0: the heap's frames and swap slots back */
+        l3[ap->l3off + i] = 0;
     }
+    for (unsigned long i = 0; i < HEAP_SPAN >> 12; i++) { unsigned long *e = heap_pte(ap->slot, i); if (*e) heap_drop(e); }   /* 8.12.0: the heap's frames and swap slots back */
     __asm__ volatile ("dsb ishst\n tlbi vmalle1is\n dsb ish\n isb" ::: "memory");
 }
 /* 23.2.0: ASLR. An app the desktop starts (app_start sets aslr_arm) loads at a place picked fresh each time: its image
-   anywhere in the app window it fits, page aligned (the window is 960 KiB, 448 before 26.1.0, so a 16 KB app has about 230 places and the biggest
-   image 9); its heap base up to 63 pages above UP_HEAP_LO; its first sp up to 64 KB below the stack's top, 16 byte aligned
-   (4096 places). A few bits each, as 32-bit ASLR has: the arena is 32 MiB. An exploit that needs an address must first
+   anywhere in the app window it fits, page aligned (the window is just under 2 MiB, 960 KiB before 26.23.0, so a 16 KB app has about 480 places and the biggest
+   image 9); its heap base up to 63 pages into its addresses; its first sp up to 64 KB below the stack's top, 16 byte aligned
+   (4096 places). A few bits each, as 32-bit ASLR has: the arena is 16 MiB. An exploit that needs an address must first
    leak one. The boot self-test and `debug` load unmoved, so their addresses stay the ones their checks name, as a
    debugger turns ASLR off on other systems. The picks come from the 54 MHz counter at the moment of launch, which a
    person's timing scatters over millions of ticks, stirred into a running state (splitmix64) so two launches in one
@@ -1425,6 +1375,7 @@ static void app_end(unsigned long status, const char *how) {   /* an exit, a fau
     uart_puts("M3c app "); uart_puts(a->name);
     if (how) { uart_putc(' '); uart_puts(how); } else { uart_puts(" exit "); uart_dec((unsigned)status); }
     uart_puts(", ran "); uart_dec(app_runs); uart_puts(" times\n");
+    page_gone(me->slot);   /* 26.23.0 */
     if (me->term && !user_loud) {   /* 7.5.4: it ended after it yielded, so cmd.c's own line is long gone: say it in the Terminal */
         int was = con_to_term; term_output(1);
         kputs("userrun "); kputs(a->name);
@@ -1507,7 +1458,7 @@ void app_tick(void) {   /* every app with something to do gets its turn: it runs
     for (unsigned i = 0; i < APP_SLOTS; i++) {
         ap = &apps[i];
         if (!app_cur || app_running) continue;
-        if (ap->ended) { ap->ended = 0; app_kill_one("ended in Activity"); continue; }   /* 20.1.0: before its threads are looked at, so one asleep on a futex ends too */
+        if (ap->ended) { int left = ap->ended == 2; ap->ended = 0; app_kill_one(left ? "left its page" : "ended in Activity"); continue; }   /* 20.1.0: before its threads are looked at, so one asleep on a futex ends too */
         if (app_th.state != TH_READY) th_next();   /* 8.11.0: its thread sleeps or runs on another core: any other ready one */
         if (app_th.state != TH_READY) continue;   /* 8.1.0: every thread asleep on a futex: nothing to run */
         unsigned long now = cnt_now();
@@ -1729,7 +1680,13 @@ int userrun_pipe(const char *a, unsigned an, const char *aw, unsigned awn, const
    ponytail: user_status is whichever app ended last; another app ending in the same pass could be read instead. */
 void ufile_args_next(const char *s, unsigned n);   /* ufile.c */
 void input_drain(void);                            /* boot.c */
+static int run_page;   /* 26.23.0: the run is a page's, which may stay: then 1 comes back with it still running (appwin.c) */
+int userrun_page(const char *name, unsigned n, const char *words, unsigned wn, unsigned secs, unsigned long *status) {
+    run_page = 1; int r = userrun_wait(name, n, words, wn, secs, status); run_page = 0;
+    return r;
+}
 int userrun_wait(const char *name, unsigned n, const char *words, unsigned wn, unsigned secs, unsigned long *status) {
+    int page = run_page; run_page = 0;
     const struct user_app *a = user_find(name, n);
     if (!a) a = card_find(name, n, 1);
     if (!a) return card_err ? -3 - card_err : -1;
@@ -1737,11 +1694,13 @@ int userrun_wait(const char *name, unsigned n, const char *words, unsigned wn, u
     int r = app_start(a);
     if (r) return r;
     struct app *me = ap;
+    if (page) page_begin(me->slot);
     ufile_shared = me->slot + 1;   /* 16.2.0: ask.c put her code in JT/, not in the signed-in person's folder, where plankc looked and found nothing */
     unsigned long end = cnt_now() + cnt_hz() * secs;
     while (me->cur == a) {
         if (cnt_now() > end) { struct app *was = ap; ap = me; app_kill_one("stopped, it ran too long"); ap = was; ufile_shared = 0; return -6; }
         app_tick();
+        if (page && page_live()) { ufile_shared = 0; return 1; }
         input_drain();
     }
     ufile_shared = 0;

@@ -319,10 +319,15 @@ uapp_qjs.o: ../../user/qjs_pi.c ../../user/jtsys.h ../../user/jsdom.h ../../thir
 # 26.2.0: with user/jsdom.c (its JS half generated into jsdom_prelude.h) and drivers/dom.c, for Blackcomb's `qjs --page`.
 uqjs_jsdom.o: ../../user/jsdom.c ../../user/jsdom.h ../../user/jsdom_prelude.h ../../drivers/dom.h ../../third_party/quickjs/quickjs.h
 	$(QJSCC) -c $< -o $@
+# 26.23.0: and user/webgl.c with user/glsl.c, the 3D a page's <canvas> asks for. -O3: their loops over 32 lanes are the picture's whole cost.
+uqjs_webgl.o: ../../user/webgl.c ../../user/webgl.h ../../user/webgl_prelude.h ../../user/glsl.h ../../user/jtsys.h ../../user/libjt/thread.h ../../third_party/quickjs/quickjs.h
+	$(QJSCC) -O3 -fno-math-errno -c $< -o $@
+uqjs_glsl.o: ../../user/glsl.c ../../user/glsl.h
+	$(QJSCC) -O3 -fno-math-errno -c $< -o $@
 uqjs_dom.o: ../../drivers/dom.c ../../drivers/dom.h
 	$(QJSCC) -c $< -o $@
-uapp_qjs.bin: uapp_qjs.o uqjs_jsdom.o uqjs_dom.o $(QJSOBJ) $(ULCOBJ) $(ULMOBJ) user_c.ld
-	ld.lld -pie --no-dynamic-linker -z norelro -T user_c.ld --oformat binary -o $@ $< uqjs_jsdom.o uqjs_dom.o --start-lib $(QJSOBJ) $(ULCOBJ) $(ULMOBJ) --end-lib
+uapp_qjs.bin: uapp_qjs.o uqjs_jsdom.o uqjs_dom.o uqjs_webgl.o uqjs_glsl.o $(QJSOBJ) $(ULCOBJ) $(ULMOBJ) user_c.ld
+	ld.lld -pie --no-dynamic-linker -z norelro -T user_c.ld --oformat binary -o $@ $< uqjs_jsdom.o uqjs_dom.o uqjs_webgl.o uqjs_glsl.o --start-lib $(QJSOBJ) $(ULCOBJ) $(ULMOBJ) --end-lib
 	@test "$$(tail -c 16 $@ | head -c 4)" = JTU1 || { echo "$@: the JTU1 trailer is not the last 16 bytes"; exit 1; }
 uapp_%.bin: uapp_%.o $(UJTOBJ) user_c.ld
 	ld.lld -pie --no-dynamic-linker -z norelro -T user_c.ld --oformat binary -o $@ $< --start-lib $(UJTOBJ) --end-lib
@@ -349,7 +354,7 @@ MAINSRC = main.c virtio.c boot.c desk.c keys.c windows.c appwin.c pointer.c cras
 # Each rule sets MAINFLAGS_PART (a target-specific variable, so flags holding commas, like APP_NAME=a,b,c, survive)
 # and runs MAINLINK.
 MAINLINK = set -e; for f in $(MAINSRC); do $(CC) $(MAINFLAGS_PART) -c $$f -o $@.$${f%.c}.o; done; ld.lld -r -o $@ $(patsubst %.c,$@.%.o,$(MAINSRC))
-MAINDEP = ../../VERSION ../../kernel/smpwork.h virtio.h kmain.h theme.h settings_ui.h users_ui.h login_ui.h login.h sudo.h glyphs.h screen_idle.h trackpad.h battery.h bt.h notice.h brick.h brick_ui.h browser_ui.h mascot_art.h face_art.h power.h clock_ui.h audio.h ../../kernel/gui_paint.h ../../kernel/dock_geom.h ../../kernel/icon_art.h
+MAINDEP = ../../VERSION ../../kernel/smpwork.h virtio.h kmain.h debug.h theme.h settings_ui.h users_ui.h login_ui.h login.h sudo.h glyphs.h screen_idle.h trackpad.h battery.h bt.h notice.h brick.h brick_ui.h browser_ui.h mascot_art.h face_art.h power.h clock_ui.h audio.h ../../kernel/gui_paint.h ../../kernel/dock_geom.h ../../kernel/icon_art.h
 main.o: MAINFLAGS_PART = $(MAINFLAGS)
 main.o: $(MAINSRC) $(MAINDEP)
 	$(MAINLINK)
