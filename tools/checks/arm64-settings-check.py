@@ -435,10 +435,11 @@ try:
     plus, minus = (cx + 312 - 14 - 8, cy + 15), (cx + 312 - 14 - 16 - 16 - 6 - 70 - 6 + 8, cy + 15)
     sp_before = S.shot()
     check("Sound: + raises the volume to 80", S.click(*plus, "settings volume 80\n"))
-    time.sleep(0.4)
-    sp_after = S.shot()
     bar_x0, bar_y = cx + 312 - 14 - 16 - 6 - 70, cy + 21
     filled = lambda img: sum(1 for i in range(70) if px(img, bar_x0 + i, bar_y) == ACCENT)
+    for _ in range(20):   # the log line comes before the page is drawn again, and a loaded runner takes its time
+        time.sleep(0.4); sp_after = S.shot()
+        if abs(filled(sp_after) - 56) <= 2: break
     check("the level bar under the number is 70%% full, then 80%% (%d, %d of 70 pixels)" % (filled(sp_before), filled(sp_after)), abs(filled(sp_before) - 49) <= 2 and abs(filled(sp_after) - 56) <= 2)
     check("- steps back to 70", S.click(*minus, "settings volume 70\n"))
     for _ in range(7): S.click(*minus, "settings volume") ; time.sleep(0.1)

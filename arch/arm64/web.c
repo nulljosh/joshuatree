@@ -306,7 +306,7 @@ unsigned web_title(const char **t) { *t = d.title; return ready ? d.title_len : 
 /* 26.4.0: when the page's scripts listen for clicks (user/jsdom.c marks its root data-jt-click and numbers every element
    data-jt-n), the number of the element under a click: the innermost element there, as Chrome's click target is. -1
    when they do not listen, or nothing numbered is there. web_prevented: the last click's default was prevented. */
-static int root_el(void) { for (int c = d.n[0].child; c >= 0; c = d.n[c].next) if (d.n[c].type == DOM_ELEM) return c; return -1; }
+static int root_el(void) { if (!d.n) return -1; for (int c = d.n[0].child; c >= 0; c = d.n[c].next) if (d.n[c].type == DOM_ELEM) return c; return -1; }
 static int node_at(int px, int py) {   /* the deepest node drawn under a point, or -1 */
     int X = px * CSS_FX, Y = py * CSS_FX, best = -1, depth = -1;
     for (unsigned i = 0; i < o.count; i++) {   /* a box comes after what is in it, so the deepest node there wins, not the last */
@@ -458,12 +458,12 @@ void web_toggle(int k) {
     }
     laid_w = -1;
 }
-int web_prevented(void) { int r = root_el(); return r >= 0 && dom_attr(&d, r, "data-jt-prevented", 0, 0); }
+int web_prevented(void) { int r = ready ? root_el() : -1; return r >= 0 && dom_attr(&d, r, "data-jt-prevented", 0, 0); }
 /* 26.6.0: where the page's scripts sent it (data-jt-go on the root, an http or https address jsdom.c resolved), into
    out; 0 when they did not. Read once a load, so a redraw of the same page does not go again. */
 int web_go(char *out, unsigned cap) {
-    int r = root_el(); const char *v; unsigned vn;
-    if (!ready || go_taken || r < 0 || !dom_attr(&d, r, "data-jt-go", &v, &vn) || !vn || vn >= cap) return 0;
+    int r = ready ? root_el() : -1; const char *v; unsigned vn;   /* 26.24.0: an empty page leaves no tree to ask; the first page of a session being one crashed the kernel */
+    if (go_taken || r < 0 || !dom_attr(&d, r, "data-jt-go", &v, &vn) || !vn || vn >= cap) return 0;
     if (!(vn > 7 && v[0] == 'h' && v[1] == 't' && v[2] == 't' && v[3] == 'p')) return 0;
     unsigned o = 0;
     for (unsigned i = 0; i < vn; i++) {   /* the attribute's text, with dom.c's &amp; left as it came */

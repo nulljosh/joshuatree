@@ -18,7 +18,7 @@ from sdcard import build_card
 HOST, FPS, OUT = "joshuatree.jaybulb.com", 20, (984, 462)
 FRAMES = int(sys.argv[1]) if len(sys.argv) > 1 else 150
 tmp = Path(scratch_dir("film-knot"))
-ip = socket.gethostbyname(HOST); net = ip.rsplit(".", 1)[0]
+ip = sorted(socket.gethostbyname_ex(HOST)[2])[int(os.environ.get("KNOT_IP", "0"))]; net = ip.rsplit(".", 1)[0]
 html = (root / "landing/knot.html").read_text()
 turn = "const t = clock.getElapsedTime(); knot.rotation.set(t * .4, spin + t * .7, 0);"
 assert turn in html, "landing/knot.html turns the knot another way now"
@@ -65,12 +65,14 @@ try:
     wait_for("net dhcp ", 30); key("f1")
     for k in "browser": key(k)
     key("ret"); wait_for("browser open", 15); move(150 + 68, 100 + 16); button("left"); wait_for("window fill", 10); time.sleep(0.5)
-    for go in range(8):   # the site has two addresses and only one is this machine: ask until that one comes up
+    for go in range(2):
         key("ctrl", "l")
         for ch in f"http://{HOST}/knot.html": key(*{":": ("shift", "semicolon"), "/": ("slash",), ".": ("dot",)}.get(ch, (ch,)))
         key("ret")
         if asked.wait(15): break
-    else: sys.exit("FAIL: the Pi never asked here: " + " | ".join(l for l in uart().splitlines() if not l.startswith("key "))[-900:])
+    else:   # the site has two addresses and the Pi took the other one: again, as that one
+        if "KNOT_IP" not in os.environ: q.kill(); q.wait(); server.server_close(); os.execve(sys.executable, [sys.executable, *sys.argv], {**os.environ, "KNOT_IP": "1"})
+        sys.exit("FAIL: the Pi never asked here: " + " | ".join(l for l in uart().splitlines() if not l.startswith("key "))[-900:])
     wait_for("web: the page stays up", 180); time.sleep(6)
     x, y, w, h = map(int, re.findall(r"browser: web page at (\d+),(\d+) (\d+)x(\d+)", uart())[-1])
     move(x + w - 6, y + h - 6)   # the wheel is the page's; the pointer sits low in the corner, below the crop
