@@ -22,8 +22,9 @@ LOG = os.path.join(TMP, "serial.log")
 DUMP = os.path.join(TMP, "fb.raw")
 FB = 0xfd000000; W, H = 1920, 1080
 PORT = free_port()
-BALL = (0xB5, 0x50, 0x2C)
-INK = (0x1C, 0x1C, 0x1E)
+BALL = (0xFF, 0xF1, 0xB8)   # 26.21.2: the lit ball
+INK = (0xFF, 0xB0, 0x20)    # the amber paddle
+HIT = (0xFF, 0xF3, 0xDD)    # its flash as it returns the ball
 WIN = (100, 150, 1780, 850)   # device pixels inside the app window, below its title bar and above the dock
 
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -68,11 +69,11 @@ try:
         return Image.frombytes("RGBA", (W, H), open(DUMP, "rb").read(), "raw", "BGRA").convert("RGB")
     def ball(img):
         x0, y0, x1, y1 = WIN
-        hits = [(x, y) for y in range(y0 + 260, y1, 4) for x in range(x0, x1, 4) if img.getpixel((x, y)) == BALL]   # below the wall
+        hits = [(x, y) for y in range(y0 + 300, y1, 4) for x in range(x0, x1, 4) if img.getpixel((x, y)) == BALL]   # below the wall
         return (sum(h[0] for h in hits) // len(hits), sum(h[1] for h in hits) // len(hits)) if hits else None
     def paddle_x(img):
         x0, y0, x1, y1 = WIN
-        xs = [x for y in range(y1 - 120, y1, 2) for x in range(x0, x1, 2) if img.getpixel((x, y)) == INK]
+        xs = [x for y in range(y1 - 120, y1, 2) for x in range(x0, x1, 2) if img.getpixel((x, y)) in (INK, HIT)]
         return sum(xs) // len(xs) if xs else None
 
     if not wait_serial("ring3app: launching BRICKS.BIN at ring 3", 40):
@@ -96,7 +97,9 @@ try:
     time.sleep(1)
 
     key("p"); time.sleep(0.3)
-    c = ball(frame()); time.sleep(0.5); d = ball(frame())
+    mid = frame()
+    if os.environ.get("JT_SHOT2"): mid.save(os.environ["JT_SHOT2"])
+    c = ball(mid); time.sleep(0.5); d = ball(frame())
     print(f"paused: ball {c} then {d}")
     if c != d: fails.append("p did not pause the ball")
     key("p")
