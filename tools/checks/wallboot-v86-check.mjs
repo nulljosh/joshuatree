@@ -21,7 +21,7 @@
 // tools/checks/ne2k-check.mjs, tools/checks/mobiletest.mjs) for the
 // `wallsrc=` marker wall_apply() logs at its one real choke point.
 //
-// 26.20.0: the demo starts on Dunes (wallsrc=photo), the picture the Pi and the
+// 26.21.0: the demo starts on Dunes (wallsrc=photo), the picture the Pi and the
 // PC start on. Discriminating: set wall_theme back to WALL_GREY in
 // kernel/kernel.c and this fails with `wallsrc=solid`.
 //

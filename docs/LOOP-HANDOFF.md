@@ -16,9 +16,9 @@ Still owed on the board: the steps of `docs/TESTING.md` from 49 that Joshua has 
 
 `arm64-browser-check.py` fails one line on the Mac Mini (the second connection resuming its TLS session), on 26.18.0 too, though CI passed that version. The Mac has Python 3.15.2 with OpenSSL 4.1.1; whether that is the cause is not known.
 
-## In progress: branch `qa-loop`, 26.20.0, no PR yet (2026-12-14)
+## In progress: branch `qa-loop`, 26.21.0, no PR yet (2026-12-14)
 
-Everything in the 26.20.0 roadmap entry is on the branch, with its book lines, docs and version. Stopped at the weekly usage limit.
+Everything in the 26.21.0 roadmap entry is on the branch, with its book lines, docs and version. Stopped at the weekly usage limit.
 
 Passed on the branch: `depths-host-check`, `menubar-persist`, `walldefault`, `wallboot`, `calicon`, `design-doc`, `landing-facts`. Before the PR, in order:
 1. `panes-check.py`: it has no result yet. The sidebar rows were re-centred last (`user/panes.c`, `ty`), so look at one screenshot with an orange row and a split with broadcast on.

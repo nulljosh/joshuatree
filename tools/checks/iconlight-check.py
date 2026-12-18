@@ -33,7 +33,7 @@ of the top 16 and bottom 20 SVG units):
   3. no dark outline:   bottom - edge <= EDGE_MAX
      (glossy tiles 17-28, these about 2)
      and soft lies between rows 72 and 74, SOFT_MAX either way: a paler soft row is a light line between the icon
-     and its shadow, which is what 26.20.0 fixed (it was mixed with the tray, not with the shadow under it)
+     and its shadow, which is what 26.21.0 fixed (it was mixed with the tray, not with the shadow under it)
   4. the bands are tile background, not glyph: every band row's
      max - min luminance across those columns <= BAND_RANGE_MAX, so the
      numbers above are measuring the tile and not a sun ray or a folder.
@@ -62,7 +62,7 @@ COLS = range(20, 54)
 TOP_ROWS, BOT_ROWS, HL_ROW, EDGE_ROW, SOFT_ROW = range(3, 8), range(64, 70), 0, 72, 73
 DEPTH_MIN, DEPTH_MAX = 6, 45   # glossy 90-99, Big Sur 16-28
 HL_MIN, HL_FRAC = 3, 0.30  # row 0 at least 3 brighter AND 30% of the way from the band to white
-EDGE_MAX = 12                  # glossy 17-28; the tiles now -73 to 10 (Reminders' bevel), read one row higher since 26.20.0
+EDGE_MAX = 12                  # glossy 17-28; the tiles now -73 to 10 (Reminders' bevel), read one row higher since 26.21.0
 SOFT_MAX = 14
 BAND_RANGE_MAX = 12
 # Files is a full-bleed Finder-style split: its light left half runs edge to

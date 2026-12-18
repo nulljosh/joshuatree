@@ -361,7 +361,7 @@ int guitest_run(const char *line, char *arg) {
         wind_enabled = !wind_enabled; /* corrupt the in-memory value so a real disk round-trip is what proves it, not just the assignment above */
         settings_load();
         if (wind_enabled != wind_saved) { puts("settingsclick: Wind toggle did not survive settings_save/settings_load\n"); ok = 0; }
-        if (menubar_weather) { puts("settingsclick: the menu bar weather should start off\n"); ok = 0; }   /* 26.20.0 */
+        if (menubar_weather) { puts("settingsclick: the menu bar weather should start off\n"); ok = 0; }   /* 26.21.0 */
         menubar_weather = 1; settings_save(); menubar_weather = 0; settings_load();
         if (!menubar_weather) { puts("settingsclick: Show in menu bar did not survive settings_save/settings_load\n"); ok = 0; }
         menubar_weather = 0;

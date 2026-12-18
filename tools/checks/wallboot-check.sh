@@ -9,7 +9,7 @@
 # buffer (added alongside this check; the same "log the one real choke
 # point" pattern wall_switch_theme's own `walltheme=` line already uses).
 #
-# 26.20.0: the PC starts on Dunes (WALL_PHOTO, the Pi's own picture), so the
+# 26.21.0: the PC starts on Dunes (WALL_PHOTO, the Pi's own picture), so the
 # FIRST `wallsrc=` line on serial must read `wallsrc=photo`: no flash of a
 # plain wall or the satellite before it. From 4.11.4 to 26.19 it was `solid`.
 #
@@ -59,7 +59,7 @@ if [ "$FIRST" = "wallsrc=photo" ]; then
     echo "PASS: first desktop paint was Dunes ($FIRST), with no other wall before it"
     exit 0
 else
-    echo "FAIL: first desktop paint was $FIRST, expected wallsrc=photo (26.20.0: Dunes) -- another wall flashed on boot"
+    echo "FAIL: first desktop paint was $FIRST, expected wallsrc=photo (26.21.0: Dunes) -- another wall flashed on boot"
     cat "$LOG"
     exit 1
 fi

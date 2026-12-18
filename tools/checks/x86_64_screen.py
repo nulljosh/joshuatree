@@ -2,7 +2,7 @@
 x86_64-uefi-check.py (OVMF). The geometry is worked out here from the Pi's own numbers, not read from the kernel.
 
 desktop_faults(size, px) lists every way a screen (px: rows of RGB bytes) is not the desktop; [] when it is: the
-wallpaper flat blue #3B6EA5, the menu bar's glass, rule and mark (26.20.0: no name beside it), the dock's tray, hairline and 12 distinct tiles,
+wallpaper flat blue #3B6EA5, the menu bar's glass, rule and mark (26.21.0: no name beside it), the dock's tray, hairline and 12 distinct tiles,
 the Console's frame, title and boot log, and no tribute line above the dock (15.9.2).
 """
 W, H = 1024, 768

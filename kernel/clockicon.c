@@ -75,7 +75,7 @@ static void gui_calendar_date(int cx_center, int cy_bottom, int size){
     if (d >= 10) day[n++] = (char)('0' + d / 10);
     day[n++] = (char)('0' + d % 10); day[n] = 0;
     int sc = (int)window_scale(), pw = size * sc, x = (cx_center - size / 2) * sc, y = (cy_bottom - size) * sc;
-    /* 26.20.0, Joshua: "the december is a bit squished". The art's band ends at 35 of 128; it is carried down to 43, each
+    /* 26.21.0, Joshua: "the december is a bit squished". The art's band ends at 35 of 128; it is carried down to 43, each
        column in its own colour, so the month has air above and below it. */
     for (int c = x; c < x + pw; c++) {
         unsigned int band = window_get_pixel_phys(c, y + pw * 32 / 128);

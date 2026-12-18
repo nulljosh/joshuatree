@@ -12,7 +12,7 @@
  * out each get a screen with the time and the count. Up and Down (or w and s) walk, Left and Right (or a and d) turn,
  * space fires. Space after an end plays again, esc closes.
  *
- * 26.20.0: a shot now plays out. The gun kicks up and settles over 280 ms with a pump and a spent shell thrown out,
+ * 26.21.0: a shot now plays out. The gun kicks up and settles over 280 ms with a pump and a spent shell thrown out,
  * the muzzle flash holds about 120 ms, and a puff of dust and sparks shows where it landed (a spray on a creature).
  * A creature that survives flinches. One that dies reels to a side, sags, throws a few bits and settles into its
  * stain over half a second; while it does it cannot bite, spit or be shot, and a wall still hides it. The clocks

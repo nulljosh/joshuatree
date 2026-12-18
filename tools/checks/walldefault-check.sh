@@ -1,5 +1,5 @@
 #!/bin/bash
-# v0.76.7: proves the compiled-in wallpaper default is really the one meant (26.20.0: WALL_PHOTO, 0, Dunes),
+# v0.76.7: proves the compiled-in wallpaper default is really the one meant (26.21.0: WALL_PHOTO, 0, Dunes),
 # not just that the #define exists somewhere in the source. Reads the real
 # `wall_theme` global straight out of a freshly-booted kernel's memory via
 # the QEMU monitor, before any shell command or Settings click could have

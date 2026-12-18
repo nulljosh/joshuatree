@@ -80,7 +80,7 @@ static int settings_prompt_line(const char *prompt, char *out, int max, int mask
     return 1;
 }
 
-#define SETTINGS_ROW_COUNT 10 /* 26.20.0: + Show in menu bar */ /* 1.9.27: + Mail token */ /* v75: + wallpaper source; v85: + LLM model, + LLM host:port; v0.77: + Account (change password), + Add user; v0.85.5: + Location */
+#define SETTINGS_ROW_COUNT 10 /* 26.21.0: + Show in menu bar */ /* 1.9.27: + Mail token */ /* v75: + wallpaper source; v85: + LLM model, + LLM host:port; v0.77: + Account (change password), + Add user; v0.85.5: + Location */
 
 /* 1.8: redesign modeled on macOS System Settings -- a left sidebar of
    sections (icon + label, selected row highlighted) and a right detail
@@ -100,7 +100,7 @@ static const int SETTINGS_SECTION_ROWS[SETTINGS_SECTION_COUNT][SETTINGS_SECTION_
     {0, 1, 2, 7},       /* General: Wind, Dock size, Wallpaper, Location */
     {3, 4, 8, -1},      /* Assistant: LLM model, LLM host:port, Mail token */
     {5, 6, -1, -1},     /* Account: Account, Add user */
-    {9, -1, -1, -1},    /* Weather: Show in menu bar (26.20.0) */
+    {9, -1, -1, -1},    /* Weather: Show in menu bar (26.21.0) */
 };
 static int settings_section_row_count(int sec){
     int n = 0;
@@ -215,7 +215,7 @@ static void settings_icon_person(int cx, int cy, int s, unsigned int bg){
     gui_draw_capsule(cx - r - r / 2, cy + r * 2, cx + r + r / 2, cy + r * 2, s / 9, 0x00FFFFFF, 0x00A3703B);
 }
 
-/* Weather (26.20.0): a cloud, two puffs on a flat base. */
+/* Weather (26.21.0): a cloud, two puffs on a flat base. */
 static void settings_icon_cloud(int cx, int cy, int s, unsigned int bg){
     unsigned int sky = 0x004A86C5;
     settings_tile_bg(cx, cy, s, sky, bg);

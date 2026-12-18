@@ -78,7 +78,7 @@ static const char *const tree_rows[5] = { "About Joshua Tree", "Sleep", "Restart
 static int tree_ry(int r) { return spot_ly + (r ? 37 + (r - 1) * SPOT_ROW : 6); }
 int tree_bar_hit(void) {   /* the pointer is on the mark, physical px like the bar's own drawing */
     if (!text_ok || (int)mouse_y >= sg(MENUBAR_H) - 1) return 0;
-    return (int)mouse_x < sg(44);   /* 26.20.0: the mark alone, its name is gone from the bar */
+    return (int)mouse_x < sg(44);   /* 26.21.0: the mark alone, its name is gone from the bar */
 }
 static void tree_paint(void) {
     int s = (int)window_scale(), w = tree_cw * s, h = tree_ch * s, x = spot_lx * s, y = spot_ly * s;
@@ -801,7 +801,7 @@ static void desktop_chrome(void) {   /* the mark, the status icons and the quiet
     int W = (int)fb_w, H = (int)fb_h, mb = sg(MENUBAR_H);
     if (text_ok) {
         menu_mark_paint(sg(24), mb / 2, sg(20), BAR_INK);   /* the mark in the corner, the i386 menu bar's */
-        if (current_user[0]) text_draw(1, current_user, sg(44), (mb + sg(8)) / 2, sg(130), fb_color(0x003A3A3C), fb, fb_pitch, W, H);   /* 4.9.0: who is signed in, after the mark (26.20.0: the name "Joshua Tree" went, the mark says it); 15.12.0: dark grey, the sand accent could not be read on the board */
+        if (current_user[0]) text_draw(1, current_user, sg(44), (mb + sg(8)) / 2, sg(130), fb_color(0x003A3A3C), fb, fb_pitch, W, H);   /* 4.9.0: who is signed in, after the mark (26.21.0: the name "Joshua Tree" went, the mark says it); 15.12.0: dark grey, the sand accent could not be read on the board */
         menubar_wifi(mb_wifi < 0 ? 1 : mb_wifi);   /* replaces the ARM64 badge: wifi.c moves it along as the chip comes up */
     } else uart_puts(heap_oom ? "oom text\n" : "M1d text FAIL\n");
 }

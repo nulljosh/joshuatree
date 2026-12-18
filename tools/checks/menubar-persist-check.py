@@ -11,7 +11,7 @@ Boots the kernel under QEMU (-display none, QMP pointer + pmemsave, the same
 shape as appclose-check.py), then after every step dumps the real
 framebuffer and asserts:
   1. the menu bar strip (top 26 logical px, 2x) still has its mark's
-     ink (the tree; 26.20.0: no name beside it), its clock ink and its pale glass fill;
+     ink (the tree; 26.21.0: no name beside it), its clock ink and its pale glass fill;
   2. the frame is not entirely black.
 Steps: the full-screen Launchpad (Enter, Esc), every dock app opened and closed by its red button, opened and
 closed by Esc, the Apple menu, the notification and weather panels,

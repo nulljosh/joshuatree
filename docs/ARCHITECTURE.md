@@ -863,7 +863,7 @@ The retina rule holds for type as it does for icons: stems are inked dense but s
 
 The wallpaper: since 15.1.0 the Pi's default is Dunes (`art/wallpaper/dunes.jpg`: glass ridges at dusk in the macOS manner), the first in HD: 1920 x 1080 in full colour from a JPEG, one pixel per screen pixel on a 1080p screen; Studio (`art/wallpaper/studio.jpg`: our Nimbus in silver, a quiet tree on its front) and the park stay in Settings. The park at dusk, painted soft (13.27): `art/wallpaper/park-dusk.jpg`, made 960 by 540 in 256 colours by `tools/gen/gen_park_wall.py` and scaled up smoothly with no scanlines. The landing, the README banner and the brand kit read the same picture (`docs/brand/park-wall.png`). iPhone copies are in `docs/brand/wallpaper/`.
 
-The PC starts on Dunes too (26.20.0), `DEFAULT_WALLPAPER = WALL_PHOTO`, baked into the kernel. Blue, Terracotta, Clay and Ink are the plain walls; none of them fetch anything or get tinted. The satellite photo (live tiles with a network, the baked capture without) and the map themes are choices in Settings, never the boot default.
+The PC starts on Dunes too (26.21.0), `DEFAULT_WALLPAPER = WALL_PHOTO`, baked into the kernel. Blue, Terracotta, Clay and Ink are the plain walls; none of them fetch anything or get tinted. The satellite photo (live tiles with a network, the baked capture without) and the map themes are choices in Settings, never the boot default.
 
 Day and night are a blend on the wallpaper. They are read from the same clock as the menu bar, and they never go toward black or blue.
 - From `NIGHT_HOURS = 21-5` the wallpaper sits `NIGHT_PCT = 25` percent of the way to the espresso brown `NIGHT_FLOOR = 0x00201009`. It eases in over the evening and out over the morning.

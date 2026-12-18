@@ -181,7 +181,7 @@ static int wx_text_lw(const char *s, int size, int bold, int mul){ int sc = (int
    draws its window labels with it; nothing on i386 calls it since the Calendar tile became a plain picture. */
 void gui_icon_text(const char *s, int lx, int ly, int face, int mul, unsigned int fg){ wx_text(s, lx, ly, face, 1, mul, fg); }
 int gui_icon_text_w(const char *s, int face, int mul){ return wx_text_lw(s, face, 1, mul); }
-/* 26.20.0: Inter at any size, centred on physical column cx with its baseline on row `base`. wx_text has four fixed sizes, and
+/* 26.21.0: Inter at any size, centred on physical column cx with its baseline on row `base`. wx_text has four fixed sizes, and
    its smallest filled the Calendar tile's band edge to edge. `track` is extra space between letters, `heavy` strikes twice. */
 void gui_type_centred(const char *s, int cx, int base, float px, int track, int heavy, unsigned int fg) {
     int w = -track;
