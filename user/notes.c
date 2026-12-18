@@ -35,7 +35,7 @@
  * edcopy=<n>, edcut=<n>.
  * Browse: f makes a folder (F0000001 style names, 8.3), d asks and a second
  * d deletes the selected note (any other key cancels). SYS_MKDIR and SYS_UNLINK do the work.
- * 26.24.1, the mobbin pass (Apple Notes, Bear, UpNote, Simplenote): white and cool grey, the key hints are buttons, a note
+ * 26.25.0, the mobbin pass (Apple Notes, Bear, UpNote, Simplenote): white and cool grey, the key hints are buttons, a note
  * shows its title in bold over a line of its text and reads beside the list, / or the box searches the folder, a line that
  * starts "[ ] " is a box to tick (the Checklist button, Enter carries it on), and a click places the caret.
  * Serial markers: notes: folders=N notes=N, notes: new=FILE, notes: edit=FILE,
@@ -105,7 +105,7 @@ static int focus JT_DATA = 1;   /* 0 folders, 1 notes */
 static int flat JT_DATA = 0;    /* ramfs: no directories */
 static const char *note JT_DATA = 0;
 static int editing JT_DATA = 0, elen JT_DATA = 0, epos JT_DATA = 0, escroll JT_DATA = 0;
-static int nscroll JT_DATA = 0, finding JT_DATA = 0, qlen JT_DATA = 0;   /* 26.24.1: the first note shown; typing in the search box; its length */
+static int nscroll JT_DATA = 0, finding JT_DATA = 0, qlen JT_DATA = 0;   /* 26.25.0: the first note shown; typing in the search box; its length */
 static int phone JT_DATA = 0;   /* argv[1] == "phone": show the on-screen keyboard in the editor */
 static int edirty JT_DATA = 0, goalx JT_DATA = -1;
 static unsigned edit_t JT_DATA = 0;   /* uptime ticks of the last key that left the note dirty */
@@ -183,7 +183,7 @@ static void load_folders(void) {
         nfo++;
     }
     if (!nfo) { scopy(ar->fo[0].name, "NOTES", 9); nfo = 1; }
-    for (int f = 0; f < nfo; f++) {   /* 26.24.1: how many notes each holds, shown beside its name */
+    for (int f = 0; f < nfo; f++) {   /* 26.25.0: how many notes each holds, shown beside its name */
         char d[24]; scopy(d, "NOTES/", 8); scopy(d + 6, ar->fo[f].name, 9);
         int k = jt_readdir(d, ar->de, JT_READDIR_MAX), c = 0;
         if (k > JT_READDIR_MAX) k = JT_READDIR_MAX;
@@ -194,7 +194,7 @@ static void load_folders(void) {
     if (fsel < 0) fsel = 0;
 }
 
-/* A line that starts "[ ] " or "[x] " is a box to tick (26.24.1): plain text, so any editor can read and write it. */
+/* A line that starts "[ ] " or "[x] " is a box to tick (26.25.0): plain text, so any editor can read and write it. */
 static int box_at(const char *s, int n) { return n >= 4 && s[0] == '[' && (s[1] == ' ' || s[1] == 'x') && s[2] == ']' && s[3] == ' '; }
 static char low(char c) { return c >= 'A' && c <= 'Z' ? (char)(c + 32) : c; }
 static int holds(const char *s, const char *q) {   /* q anywhere in s, capitals or not */
@@ -229,7 +229,7 @@ static void load_notes(void) {
         if (fd >= 0) { len = jt_read(fd, ar->buf, 511); jt_close(fd); }
         if (len < 0) len = 0;
         ar->buf[len] = 0;
-        if (qlen && !holds(ar->buf, ar->query)) continue;   /* 26.24.1: the search keeps the notes that hold its words */
+        if (qlen && !holds(ar->buf, ar->query)) continue;   /* 26.25.0: the search keeps the notes that hold its words */
         int t = 0, m = 0;
         while (t < len && ar->buf[t] != '\n' && t < TITLE_MAX - 1) { o->title[t] = ar->buf[t]; t++; }
         o->title[t] = 0;
@@ -269,7 +269,7 @@ static void next_filename(char *out) {
 
 
 /* ---- editor (slice 2) ---- */
-static int ed_head JT_DATA = 0;   /* 26.24.1: where the first line ends; it is the title, and bold */
+static int ed_head JT_DATA = 0;   /* 26.25.0: where the first line ends; it is the title, and bold */
 static int ed_box(int i) { return (!i || ar->ed[i - 1] == '\n') && box_at(ar->ed + i, elen - i); }
 static int ed_adv(int i) {
     for (int k = 0; k < 4 && k <= i; k++) if (ed_box(i - k)) return k < 2 ? 6 : 5;   /* a box is 22 wide, ticked or not */
@@ -515,7 +515,7 @@ static void ed_key(int k) {
     else if (k == JT_KEY_UP) ed_vertical(-1);
     else if (k == JT_KEY_DOWN) ed_vertical(1);
     else if (k == 8) { if (ed_has_sel()) ed_drop_sel(); else { esel = -1; if (epos > 0) { epos--; ed_remove(epos, 1); } } }
-    else if (k == JT_KEY_ENTER) {   /* 26.24.1: a checklist goes on to its next line, and an empty box ends it */
+    else if (k == JT_KEY_ENTER) {   /* 26.25.0: a checklist goes on to its next line, and an empty box ends it */
         int s, e, had = ed_has_sel(); ed_drop_sel(); ed_line_bounds(&s, &e);
         if (!had && ed_box(s) && epos >= s + 4) { if (e == s + 4) { ed_remove(s, 4); epos = s; } else ed_insert("\n[ ] ", 5); }
         else ed_insert("\n", 1);
@@ -549,7 +549,7 @@ static void ed_key(int k) {
     }
 }
 
-/* 26.24.1: the Checklist button turns the caret's line into a box to tick, and back. */
+/* 26.25.0: the Checklist button turns the caret's line into a box to tick, and back. */
 static void ed_list(void) {
     int s, e, at = epos; ed_snap(0); esel = -1; ed_line_bounds(&s, &e);
     if (ed_box(s)) { ed_remove(s, 4); say("notes: box off", -1); }
@@ -638,7 +638,7 @@ static void fit(char *out, const char *s, int maxw, int face) {
     while (n > 1) { out[--n] = 0; out[n] = '.'; out[n + 1] = '.'; out[n + 2] = 0; if (jt_text_width(face, out) <= maxw) return; out[n] = 0; }
 }
 
-/* 26.24.1: what the line of key hints used to say, as buttons. Each is a label in blue; New is filled, being the one most wanted. */
+/* 26.25.0: what the line of key hints used to say, as buttons. Each is a label in blue; New is filled, being the one most wanted. */
 static const char *const BTN[] = {"New Note", "New Folder", "Delete"};
 static int btn_x(int i) { int x = 20; while (i--) x += jt_text_width(JT_FACE_BODY, BTN[i]) + 28; return x; }
 static int find_x(void) { return btn_x(3) + 8; }

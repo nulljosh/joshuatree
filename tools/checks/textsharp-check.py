@@ -28,7 +28,7 @@ The shared kernel/app ink curve raises core coverage from 0.23-0.33 to
 the old pre-boost-only renderer fails every row. Keep at least six distinct
 intermediate levels and mid >= 0.30 for body text. The bold browse heading
 has thicker stems and mid 0.19 after darkening, so its mid floor is 0.18.
-26.24.1: a note's title is bold too, in the list and as the editor's first
+26.25.0: a note's title is bold too, in the list and as the editor's first
 line, so the list row takes the bold floor and the editor's body is line two.
 A binary renderer still fails both the mid and intermediate-level checks.
 

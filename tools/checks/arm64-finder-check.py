@@ -54,7 +54,7 @@ class Boot:
         Boot.n = getattr(Boot, "n", 0) + 1
         self.log, sock = os.path.join(tmp, "uart%d" % Boot.n), os.path.join(tmp, "q%d" % Boot.n)
         args = ["qemu-system-aarch64", "-machine", "virt", "-cpu", "cortex-a72", "-m", "256", "-global", "virtio-mmio.force-legacy=false",
-                "-nic", "none", "-device", "ramfb", "-device", "virtio-keyboard-device"]
+                "-nic", "none", "-device", "ramfb", "-device", "virtio-keyboard-device", "-device", "virtio-tablet-device"]
         if disk: args += ["-drive", "if=none,id=card,file=%s,format=raw" % card, "-device", "virtio-blk-device,drive=card"]
         args += ["-display", "none", "-serial", "file:" + self.log, "-qmp", "unix:%s,server,nowait" % sock, "-kernel", os.path.join(arch, "kernel8.elf")]
         self.q = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -76,6 +76,9 @@ class Boot:
             r = json.loads(self.f.readline())
             if "return" in r or "error" in r: return r
     def key(self, *qcodes): self.cmd("send-key", keys=[{"type": "qcode", "data": k} for k in qcodes]); time.sleep(0.15)
+    def click(self, x, y):
+        self.cmd("input-send-event", events=[{"type": "abs", "data": {"axis": "x", "value": int(x * 32767 / 800)}}, {"type": "abs", "data": {"axis": "y", "value": int(y * 32767 / 600)}}]); time.sleep(0.2)
+        for down in (True, False): self.cmd("input-send-event", events=[{"type": "btn", "data": {"button": "left", "down": down}}]); time.sleep(0.1)
     def type(self, text):
         for k in text: self.key(k)
     def shot(self, keep=None):
@@ -119,9 +122,10 @@ try:
     img = b.shot(os.environ.get("FINDER_SHOT"))
     rows = [ink(img, cx + 170, cy + 32 + i * 24, 120, 24) for i in range(5)]
     check("on screen, the four rows have ink in the name column and the fifth does not (%s)" % rows, all(v > 20 for v in rows[:4]) and rows[4] == 0, rows)
-    check("the folder icons are the house accent (#0062cc)", accent(img, cx + 146, cy + 32, 20, 72) > 60, accent(img, cx + 146, cy + 32, 20, 72))
+    blue = sum(1 for j in range(cy + 32, cy + 104) for i in range(cx + 146, cx + 166) if px(img, i, j) == (0x6b, 0xb2, 0xf8))
+    check("the folder icons are blue (#6bb2f8), three of them", blue > 300, blue)
     check("the sidebar carries ink", ink(img, cx, cy, 130, 160) > 40, ink(img, cx, cy, 130, 160))
-    check("the selected row is shaded (#ede6dc) and the one under it is not", px(img, cx + 300, cy + 32 + 3) == (0xed, 0xe6, 0xdc) and px(img, cx + 300, cy + 32 + 24 + 3) == (0xfa, 0xf8, 0xf6),
+    check("the selected row is shaded (#dcebfd) and the one under it is not", px(img, cx + 300, cy + 32 + 3) == (0xdc, 0xeb, 0xfd) and px(img, cx + 300, cy + 32 + 24 + 3) == (0xff, 0xff, 0xff),
           (px(img, cx + 300, cy + 35), px(img, cx + 300, cy + 59)))
     n1 = len(b.uart()); b.key("ret")
     check("Enter on Documents (DOCUME~1 on an 8.3 card, as mtools makes it) lists it: a folder and a file", b.wait_for("finder: dir=DOCUME~1 n=2\n", 5, n1), b.uart()[n1:][-300:])
@@ -136,6 +140,11 @@ try:
     check("the note's text is on screen", ink(img, cx + 140, cy + 80, 340, 60) > 150, ink(img, cx + 140, cy + 80, 340, 60))
     n1 = len(b.uart()); b.key("backspace"); time.sleep(0.4)
     check("Backspace closes the preview and stays in Documents", "finder: up" not in b.uart()[n1:], b.uart()[n1:][-200:])
+    n1 = len(b.uart()); b.key("up"); b.key("ret"); b.wait_for("finder: dir=DOCUME~1/SUB n=1\n", 5, n1)   # 26.25.0: the path's parts and Back are to click
+    n1 = len(b.uart()); b.click(cx + 133 + 22, cy + 16)
+    check("a click on Back goes up to Documents", b.wait_for("finder: up\nfinder: dir=DOCUME~1 n=2\n", 5, n1), b.uart()[n1:][-300:])
+    n1 = len(b.uart()); b.click(cx + 132 + 50, cy + 16)
+    check("a click on Home, the first part of the path, goes there", b.wait_for("finder: crumb\nfinder: dir=. n=4\n", 5, n1), b.uart()[n1:][-300:])
     n1 = len(b.uart()); b.key("left"); b.key("down")
     check("Left then Down in the sidebar goes to the next place after Home, Documents", b.wait_for("finder: dir=DOCUME~1 n=2\n", 5, n1), b.uart()[n1:][-200:])
     n1 = len(b.uart()); b.key("down")

@@ -18,7 +18,7 @@ that land on the FAT image (read back with mtools, never from the guest).
      screen because the view follows it.
   5. pointer controls: a click on a row in the notes list selects it, and
      Enter opens exactly that note.
-  6. 26.24.1: a click places the caret, the Checklist button makes a line a box, Enter carries the list on, a click ticks
+  6. 26.25.0: a click places the caret, the Checklist button makes a line a box, Enter carries the list on, a click ticks
      it, the file stays plain text ("[x] milk"), / searches the folder, and the New Note button makes a note.
   7. no disk: on a ramfs boot a save is read back by a second edit session.
 
@@ -164,7 +164,7 @@ try:
         fail('clicking the first row and pressing Enter did not open the first note: the pointer did not select it')
     else:
         print('PASS: a click on a notes-list row selects it and Enter opens exactly that note')
-    # 26.24.1: a click places the caret, the Checklist button makes a box, Enter carries the list on, a click ticks it
+    # 26.25.0: a click places the caret, the Checklist button makes a box, Enter carries the list on, a click ticks it
     vm.key('ctrl-a'); vm.key('backspace'); vm.type('Zebra list\nmilk')
     def click(x, y): vm.move(VIEW_X + x, VIEW_Y + y); vm.click()
     click(58, 28 + 8)

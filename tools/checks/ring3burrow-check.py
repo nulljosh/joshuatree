@@ -36,7 +36,7 @@ CLOSE_RED = (0xFF, 0x5F, 0x57)
 VIEW_X, VIEW_Y = 78, 72   # gui_launch_from_dock: viewport at (x+8, y+32)
 PARK = (480, 200)
 BTN_ON, BTN_OFF = (0x00, 0x62, 0xCC), (0xF2, 0xF2, 0xF7)   # user/burrow.c BTN_ON, BTN
-TB_X, TB_Y, TB_H, TB_PITCH = 648, 9, 23, 72   # 26.24.2: at the right of an 804 wide view
+TB_X, TB_Y, TB_H, TB_PITCH = 648, 9, 23, 72   # 26.25.0: at the right of an 804 wide view
 TILE, ICON_TOP = 96, 58
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 

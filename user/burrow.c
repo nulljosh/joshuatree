@@ -15,7 +15,7 @@
  * ring-3 check follow it. Not reproduced: opening a file in another app,
  * drag to Trash.
  *
- * 26.24.2, the mobbin pass (Finder, Transmit, Commander One, Documents): white and cool grey, blue folders, pages with a
+ * 26.25.0, the mobbin pass (Finder, Transmit, Commander One, Documents): white and cool grey, blue folders, pages with a
  * colour for their kind, names centred under them, the list with Kind and Size, a path whose parts and Back are to click,
  * and a panel on the right that says what the chosen thing is and reads the start of a text file. Drawn at 2x.
  */
@@ -264,7 +264,7 @@ static void draw(void) {
     if (cwd[0]) { pill(20, TB_Y, 60, BTN); mid(JT_FACE_BODY, "Back", 20, 60, TB_Y + 3, BLUE); }
     crumb(1, 0);
     rect(0, TOP_H - 1, (int)win.width, 1, RULE);
-    /* 26.24.2: a long folder scrolls, the chosen one always on screen */
+    /* 26.25.0: a long folder scrolls, the chosen one always on screen */
     int line = view == 1 ? sel / c : sel, fit = (H - (view == 1 ? ICON_TOP : LIST_Y0) - 4) / (view == 1 ? TILE : LIST_H);
     if (fit < 1) fit = 1;
     if (line < top) top = line;
