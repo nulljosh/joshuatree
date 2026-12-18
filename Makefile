@@ -728,9 +728,8 @@ LIMINE_BRANCH := v9.x-binary
 LIMINE_DIR := build/limine
 
 $(LIMINE_DIR)/limine.h:
-	rm -rf $(LIMINE_DIR)
 	mkdir -p build
-	git clone --depth 1 --branch $(LIMINE_BRANCH) https://github.com/limine-bootloader/limine.git $(LIMINE_DIR)
+	for i in 1 2 3 4; do rm -rf $(LIMINE_DIR); git clone --depth 1 --branch $(LIMINE_BRANCH) https://github.com/limine-bootloader/limine.git $(LIMINE_DIR) && break; sleep 15; done; test -f $@   # a timeout here lost 26.24.1 its release
 
 $(LIMINE_DIR)/limine: $(LIMINE_DIR)/limine.h
 	$(MAKE) -C $(LIMINE_DIR)
