@@ -1684,6 +1684,7 @@ void browser_render(const char *html, unsigned n, const char *name) {
     net_own();
     scopy(cur, name, slen(name), URL_MAX);
     to_text(html, n);
+    { void page_end(void); page_end(); }   /* 26.23.0 */
     web_load(html, n);
     for (unsigned k = 0; k < IMG_MAX; k++) img_w[k] = img_h[k] = 0;
     img_next = nimg;   /* 6.86.0: a message's remote images are never fetched, so browser_image_tick has none to do */

@@ -179,7 +179,7 @@ void input_event(struct input_event e) {
         uart_puts("key "); uart_dec(e.code); uart_puts(e.value ? " down\n" : " up\n");
         pointer_flush();   /* the moves queued before this press land first: a drag ends where the pointer let go */
         if (e.code == 272 && e.value) pointer_click();
-        else if (e.code == 272) { drag_end(); app_drag = 0; }
+        else if (e.code == 272) { drag_end(); app_drag = 0; int s = (int)window_scale(); void browser_release(int lx, int ly); browser_release((int)mouse_x / s, (int)mouse_y / s); }
         return;
     }
     if (e.type == 1 && (e.code == 29 || e.code == 97)) ctrl_held = e.value != 0;                          /* Ctrl, either side; the key still echoes below */

@@ -6,9 +6,11 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
+#include <time.h>
 #include "jsdom.h"
 #include "../drivers/dom.h"
 #include "jsdom_prelude.h"
+#include "webgl.h"
 
 #define JN_FRAG 11            /* a DocumentFragment: its children move, not it */
 #define MAX_TIMERS 1000       /* timer callbacks one page may run */
@@ -403,24 +405,61 @@ static int call_s(JSContext *ctx, const char *fn, const char *arg, const char *w
     return out;
 }
 
-char *jsdom_run(const char *html, unsigned n, const char *url, const char *events, unsigned *outn, void (*log)(const char *line), jsdom_load load, void *u) {
-    say = log; nn = 0; load_fn = load; load_u = u;
+/* The page that is open: one at a time, as everything here is. */
+static JSRuntime *RT; static JSContext *CX; static unsigned sum;
+static double ms_now(void) {
+#ifdef JT_QJS
+    return (double)clock() / 1000;   /* user/libc's: the generic timer, in microseconds */
+#else
+    struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec * 1000 + (double)t.tv_nsec / 1e6;
+#endif
+}
+static JSValue f_ms(JSContext *c, JSValueConst t, int n, JSValueConst *v) { (void)t; (void)n; (void)v; return JS_NewFloat64(c, ms_now()); }
+static int call_i(const char *fn, int arg, const char *line) {   /* a prelude function's number, -1 on a throw */
+    JSValue g = JS_GetGlobalObject(CX), f = JS_GetPropertyStr(CX, g, fn), a = line ? JS_NewString(CX, line) : JS_NewInt32(CX, arg), r = JS_Call(CX, f, g, 1, &a);
+    int out = -1; if (JS_IsException(r)) report(CX, fn); else JS_ToInt32(CX, &out, r);
+    JS_FreeValue(CX, r); JS_FreeValue(CX, a); JS_FreeValue(CX, f); JS_FreeValue(CX, g);
+    return out;
+}
+static char *page(int prevented, unsigned *outn) {   /* the document as it stands */
+    struct sb b = {0};
+    call(CX, "__stamp", prevented, "stamp");
+    puts_(&b, "<!DOCTYPE html>");
+    html_of(0, &b, 0, 0);
+    if (b.bad) { free(b.p); return 0; }
+    *outn = b.n; return b.p;
+}
+static unsigned sum_of(const char *p, unsigned n) { unsigned s = 2166136261u; for (unsigned i = 0; i < n; i++) s = (s ^ (unsigned char)p[i]) * 16777619u; return s; }
+void jsdom_close(void) {
+    if (CX) JS_FreeContext(CX);
+    if (RT) JS_FreeRuntime(RT);
+    CX = 0; RT = 0;
+    for (int i = 0; i < nn; i++) { free(N[i].text); free(N[i].attrs); }
+    free(N); N = 0; nn = ncap = 0;
+}
+char *jsdom_open(const char *html, unsigned n, const struct jsdom_view *view, const char *url, const char *events, unsigned *outn, void (*log)(const char *line), jsdom_load load, void *u) {
+    jsdom_close();
+    say = log; load_fn = load; load_u = u;
     char *out = 0;
-    if (jn_new(DOM_ELEM, "#root") != 0 || parse_into(html, n, 0, -1, 1)) goto done;
-    JSRuntime *rt = JS_NewRuntime();
-    if (!rt) goto done;
+    webgl_done();   /* the last page's pictures; this one's stay for webgl_picture */
+    if (jn_new(DOM_ELEM, "#root") != 0 || parse_into(html, n, 0, -1, 1)) return 0;
+    JSRuntime *rt = RT = JS_NewRuntime();
+    if (!rt) return 0;
     JS_SetMemoryLimit(rt, 64 << 20);
     JS_SetMaxStackSize(rt, 512 << 10);
-    JSContext *ctx = JS_NewContext(rt);
-    if (!ctx) { JS_FreeRuntime(rt); goto done; }
+    JSContext *ctx = CX = JS_NewContext(rt);
+    if (!ctx) return 0;
     JSValue g = JS_GetGlobalObject(ctx), d = JS_NewObject(ctx);
     JS_SetPropertyFunctionList(ctx, d, DOM_FUNCS, sizeof DOM_FUNCS / sizeof DOM_FUNCS[0]);
+    JS_SetPropertyStr(ctx, d, "ms", JS_NewCFunction(ctx, f_ms, "ms", 0));
     JS_SetPropertyStr(ctx, g, "__dom", d);
     JS_SetPropertyStr(ctx, g, "__url", JS_NewString(ctx, url ? url : "about:blank"));
-    JS_FreeValue(ctx, g);
+    if (view) JS_SetPropertyStr(ctx, g, "__stay", JS_NewBool(ctx, view->stay));
+    webgl_init(ctx, g);
     JSValue v = JS_Eval(ctx, JSDOM_PRELUDE, sizeof JSDOM_PRELUDE - 1, "jsdom_prelude.js", JS_EVAL_TYPE_GLOBAL);
     if (JS_IsException(v)) report(ctx, "prelude");
     else {
+        if (view && view->w > 0 && view->h > 0) { JS_SetPropertyStr(ctx, g, "innerWidth", JS_NewInt32(ctx, view->w)); JS_SetPropertyStr(ctx, g, "innerHeight", JS_NewInt32(ctx, view->h)); JS_SetPropertyStr(ctx, g, "outerWidth", JS_NewInt32(ctx, view->w)); JS_SetPropertyStr(ctx, g, "outerHeight", JS_NewInt32(ctx, view->h)); }
         int list[256], ext[256], later[256], k = scripts(0, list, 0, 256), nlater = 0, e = 0;
         unsigned vn;
         for (int i = 0; i < k; i++) ext[i] = attr_of(list[i], "src", &vn) ? e++ : -1;
@@ -441,16 +480,26 @@ char *jsdom_run(const char *html, unsigned n, const char *url, const char *event
             if (l) { prevented = call_s(ctx, "__event", one, "click") > 0; settle(ctx, rt); }
             e = *end ? end + 1 : end;
         }
-        call(ctx, "__stamp", prevented, "stamp");
-        struct sb b = {0};
-        puts_(&b, "<!DOCTYPE html>");
-        html_of(0, &b, 0, 0);
-        if (!b.bad) { out = b.p; *outn = b.n; } else free(b.p);
+        out = page(prevented, outn);
+        if (out) sum = sum_of(out, *outn);
     }
-    JS_FreeValue(ctx, v);
-    JS_FreeContext(ctx); JS_FreeRuntime(rt);
-done:
-    for (int i = 0; i < nn; i++) { free(N[i].text); free(N[i].attrs); }
-    free(N); N = 0; nn = ncap = 0;
+    JS_FreeValue(ctx, v); JS_FreeValue(ctx, g);
+    return out;
+}
+int jsdom_stay(void) { return CX && call_i("__golive", 0, 0) > 0; }
+int jsdom_step(int frame) { int ms = call_i("__step", frame, 0); jobs(RT); return ms < 0 ? 1000 : ms; }
+int jsdom_event(const char *line) {
+    if (line[0] >= '0' && line[0] <= '9') { int p = call_s(CX, "__event", line, "click") > 0; jobs(RT); return p; }
+    call_i("__input", 0, line); jobs(RT); return 0;
+}
+char *jsdom_page(int prevented, int always, unsigned *outn) {
+    char *p = page(prevented, outn); if (!p) return 0;
+    unsigned s = sum_of(p, *outn);
+    if (s == sum && !always) { free(p); return 0; }
+    sum = s; return p;
+}
+char *jsdom_run(const char *html, unsigned n, const char *url, const char *events, unsigned *outn, void (*log)(const char *line), jsdom_load load, void *u) {
+    char *out = jsdom_open(html, n, 0, url, events, outn, log, load, u);
+    jsdom_close();
     return out;
 }

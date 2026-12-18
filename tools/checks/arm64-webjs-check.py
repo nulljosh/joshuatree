@@ -7,7 +7,7 @@ opens Browser from Spotlight and fills the screen with it. Then, for each script
   1. `web: scripts ran in N ms` and `web: laid out at W px` on the UART: qjs ran and the engine drew what it left.
   2. The well matches tools/web/jtlayout --js's render of the same page at the same width (99% of 4 x 4 blocks within
      24 grey levels), and the host's run is held to Chrome's DOM by jsdom-host-check.py.
-Then a page whose script never ends: qjs is stopped after 8 s (`web: scripts ran past 8 s`) and the page shows as it
+Then a page whose script never ends: qjs is stopped after 20 s (`web: scripts ran past 20 s`) and the page shows as it
 came. Last, the card holds no JT/PAGE.HTM, PAGEJS.HTM or S01.JS: what was browsed is not left on it.
 26.4.0: clicks.html is clicked six times where jtlayout --js --clicks puts each target; each click runs the page again
 with every click so far (webjs.c web_click), the menu link's onclick returns false so it is not followed, and the well
@@ -253,7 +253,7 @@ try:
     # a script that never ends: stopped, and the page shows as it came
     laid = uart().count("web: laid out at ")
     key("ctrl", "l"); type_text("http://10.0.2.2:%d/forever.html" % port); key("ret")
-    check("a script that never ends is stopped after 8 s", wait_for("web: scripts ran past 8 s", 40), uart()[-500:])
+    check("a script that never ends is stopped after 20 s", wait_for("web: scripts ran past 20 s", 60), uart()[-500:])
     check("and the page still shows, as it came", wait_for("web: laid out at ", 20, count=laid + 1), uart()[-400:])
 finally:
     for c in (f, s):

@@ -20,7 +20,7 @@ OUT = "landing/book/index.html"
 PDF = "landing/book/joshua-tree-book.pdf"
 PRINT_PDF = "landing/book/joshua-tree-book-print.pdf"   # US Letter, little ink (landing/book/printer.css)
 APPENDICES = [("docs/GUIDE.md", "A", "The user guide", None, "## Nimbus"), ("docs/GUIDE.md", "B", "Build a Nimbus", "## Nimbus", None)]   # file, letter, title, from and up to these headings
-# one plate a section, in order, all in the house blue as dots and scanlines (bookink.py). pi and chip are from Wikimedia
+# one plate a section, in order, in their own colours (bookink.py). pi and chip are from Wikimedia
 # Commons photos, credited at the back; the rest are the system itself
 ART = ["dunes", "pi", "chip", "desktop", "launchpad", "files", "weather", "about", "samantha", "terminal", "pc64", "notes", "nimbus"]
 
@@ -332,7 +332,7 @@ if __name__ == "__main__":
             stale = True
         for p in glob.glob("landing/book/art/*") + glob.glob("landing/book/img/*"):   # byte 25 of a PNG is its colour type, 3 is a palette
             if open(p, "rb").read(26)[1:4] + open(p, "rb").read(26)[25:] != b"PNG\x03":
-                fails.append(p); print(f"FAIL {p} has no dots and scanlines, save it with tools/gen/bookink.py")
+                fails.append(p); print(f"FAIL {p} is not a 256-colour PNG, save it with tools/gen/bookink.py")
         if stale:
             print(f"FAIL {OUT} is stale, run python3 tools/gen/gen-book.py")
         print(f"{len(progs)} programs in the book, {len(fails)} programs or pictures wrong")

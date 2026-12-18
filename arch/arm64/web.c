@@ -58,8 +58,18 @@ static unsigned nck;
 static struct lay o;
 static int ready, laid_w = -1, told, told_scroll, go_taken;   /* told: the links of this layout are on the log; go_taken: web_go read this load (26.6.0) */
 static unsigned laid_imgs, laid_vh;
+static int told_page;   /* 26.23.0: tell_page has spoken since the page came */
 
+/* 26.23.0: a <canvas> a running page draws on (appwin.c, page_picture): jsdom_prelude.js marks it data-jt-canvas="K" */
+const unsigned *page_picture(int k, int *w, int *h); int page_live(void); void page_tell(const char *s, unsigned n);
+static int num_attr(int k, const char *name, int none) {
+    const char *v; unsigned vn; int n = 0;
+    if (d.n[k].type != DOM_ELEM || !dom_attr(&d, k, name, &v, &vn) || !vn || v[0] < '0' || v[0] > '9') return none;
+    for (unsigned i = 0; i < vn && i < 6 && v[i] >= '0' && v[i] <= '9'; i++) n = n * 10 + (v[i] - '0');
+    return n;
+}
 static int img_size(void *u, int k, int *w, int *h) {   /* the size the page's copy of the image was kept at */
+    if (num_attr(k, "data-jt-canvas", 0)) { *w = num_attr(k, "width", 300) * CSS_FX; *h = num_attr(k, "height", 150) * CSS_FX; return 1; }
     (void)u; const char *src; unsigned sn, iw, ih;
     *w = *h = 0;
     if (!dom_attr(&d, k, "src", &src, &sn)) return 0;
@@ -107,7 +117,7 @@ int web_load(const char *h, unsigned n) {
     if (!n || !arena || !webtext_init()) return 0;
     if (!dom_parse(&d, h, n, arena, WEB_ARENA) || d.truncated) { uart_puts("web: page too big for the engine\n"); return 0; }
     fetch_sheets();
-    ready = 1; go_taken = 0; nov = 0; ov_used = 0; nck = 0;
+    ready = 1; go_taken = 0; nov = 0; ov_used = 0; nck = 0; told_page = 0;
     return 1;
 }
 void web_clear(void) { ready = 0; laid_w = -1; }
@@ -131,7 +141,25 @@ static void relayout(int w, unsigned vh) {
 static void p_text(void *u, const struct css_style *s, const char *t, unsigned n, int x, int base, unsigned color, const struct paint_target *tg) {
     (void)u; webtext_draw(s, t, n, x, base, color, tg, text_raster, 0);
 }
+static void p_canvas(int c, int x, int y, int w, int h, const struct paint_target *t) {   /* 0xAARRGGBB, the colour already times alpha, over what is there */
+    int pw, ph; const unsigned *px = page_picture(c, &pw, &ph);
+    if (!px) return;
+    int a = x < 0 ? -x : 0, b = x + w > t->w ? t->w - x : w, same = pw == w && ph == h;
+    for (int j = y < 0 ? -y : 0; j < h && y + j < t->h; j++) {
+        const unsigned *s = px + (long)(same ? j : j * ph / h) * pw; unsigned *o_ = t->px + (long)(y + j) * t->pitch + x;
+        for (int i = a; i < b; i++) {
+            unsigned v = s[same ? i : i * pw / w], al = v >> 24;
+            if (al == 255) { o_[i] = v & 0xFFFFFF; continue; }
+            if (!v) continue;
+            unsigned g = o_[i], k = 255 - al, rb = (g & 0xFF00FF) * k + 0x800080, gg = (g >> 8 & 0xFF) * k + 0x80;
+            rb = (rb + (rb >> 8 & 0xFF00FF)) >> 8 & 0xFF00FF; gg = (gg + (gg >> 8)) >> 8 & 0xFF;
+            o_[i] = ((v & 0xFFFFFF) + (rb | gg << 8)) & 0xFFFFFF;
+        }
+    }
+}
 static void p_image(void *u, int k, int x, int y, int w, int h, const struct paint_target *t) {
+    int c = num_attr(k, "data-jt-canvas", 0);
+    if (c) { p_canvas(c, x, y, w, h, t); return; }
     (void)u; const char *src; unsigned sn, iw, ih;
     if (!dom_attr(&d, k, "src", &src, &sn) || w <= 0 || h <= 0) return;
     int i = browser_image_of(src, sn);
@@ -205,6 +233,59 @@ static void tell_links(int x, int y, int w, int h, int scroll, int zoom2) {
     else { seen_lo = scroll; seen_hi = scroll + h; }
 }
 
+/* 26.23.0: what a running page has to know of where it is, when it changed: the view's size and how far it is scrolled ("V"),
+   and for each canvas its place on the page in CSS px and its size on the screen ("C", which it draws at). */
+static int where_at(int v, int zoom2) { v *= zoom2; return v >= 0 ? (v + CSS_FX) / (2 * CSS_FX) : -((-v + CSS_FX) / (2 * CSS_FX)); }   /* as paint.c's px */
+static void tell_ints(char op, const int *v, unsigned n) {
+    char l[96]; unsigned z = 0; l[z++] = op;
+    for (unsigned i = 0; i < n; i++) {
+        char dg[10]; unsigned e = 0, q = (unsigned)(v[i] < 0 ? -v[i] : v[i]);
+        l[z++] = ' '; if (v[i] < 0) l[z++] = '-';
+        do dg[e++] = (char)('0' + q % 10); while (q /= 10); while (e) l[z++] = dg[--e];
+    }
+    page_tell(l, z);
+}
+static void tell_page(int w, int h, int scroll, int zoom2) {
+    static int view[3], cv[8][7]; static unsigned ncv;
+    if (!page_live()) return;
+    if (!told_page) { told_page = 1; view[0] = -1; ncv = 0; }
+    int v[3] = { w * 2 / zoom2, h * 2 / zoom2, scroll * 2 / zoom2 };
+    if (v[0] != view[0] || v[1] != view[1] || v[2] != view[2]) { for (int i = 0; i < 3; i++) view[i] = v[i]; tell_ints('V', v, 3); }
+    for (unsigned i = 0, c = 0; i < o.count && c < 8; i++) {
+        const struct lay_item *it = &o.it[i]; int k;
+        if (it->kind != LAY_IMAGE || !(k = num_attr(it->node, "data-jt-canvas", 0))) continue;
+        int p[7] = { k, it->x / CSS_FX, it->y / CSS_FX, it->w / CSS_FX, it->h / CSS_FX, where_at(it->x + it->w, zoom2) - where_at(it->x, zoom2), where_at(it->y + it->h, zoom2) - where_at(it->y, zoom2) }, same = c < ncv;
+        for (int j = 0; j < 7 && same; j++) same = p[j] == cv[c][j];
+        if (!same) { for (int j = 0; j < 7; j++) cv[c][j] = p[j]; tell_ints('C', p, 7); }
+        if (++c > ncv) ncv = c;
+    }
+}
+static const struct paint_cb cb_all = { 0, p_text, p_image, p_checked };
+/* A running page's pictures have changed: only their part of the page is drawn again, with whatever lies over or under them.
+   r gets the rectangle drawn (buffer pixels), 0 when none of it is in view. */
+int web_frame(unsigned *fb, unsigned pitch, int x, int y, int w, int h, int scroll, int zoom2, int *r) {
+    int any = 0;
+    if (!ready || laid_w != w * 2 / zoom2) return 0;
+    for (unsigned i = 0; i < o.count; i++) {
+        const struct lay_item *it = &o.it[i];
+        if (it->kind != LAY_IMAGE || !num_attr(it->node, "data-jt-canvas", 0)) continue;
+        int x0 = where_at(it->x, zoom2), y0 = where_at(it->y, zoom2) - scroll, x1 = where_at(it->x + it->w, zoom2), y1 = where_at(it->y + it->h, zoom2) - scroll;
+        if (x0 < 0) x0 = 0;
+        if (y0 < 0) y0 = 0;
+        if (x1 > w) x1 = w;
+        if (y1 > h) y1 = h;
+        if (x0 >= x1 || y0 >= y1) continue;
+        struct paint_target t = { fb + (long)(y + y0) * pitch + x + x0, x1 - x0, y1 - y0, (int)pitch, x0, scroll + y0, zoom2 };
+        paint_rect(&t, 0, 0, t.w, t.h, 0xFFFFFFFFu);
+        paint(&o, &t, &cb_all);
+        if (!any || x + x0 < r[0]) r[0] = x + x0;
+        if (!any || y + y0 < r[1]) r[1] = y + y0;
+        if (!any || x + x1 > r[2]) r[2] = x + x1;
+        if (!any || y + y1 > r[3]) r[3] = y + y1;
+        any = 1;
+    }
+    return any;
+}
 /* The page into fb's rectangle x, y, w, h (buffer pixels), scrolled down by scroll buffer pixels, zoom2 half buffer pixels per CSS
    px. Returns the page's height in buffer pixels, or -1 when there is no page for the engine. */
 int web_draw(unsigned *fb, unsigned pitch, int x, int y, int w, int h, int scroll, int zoom2) {
@@ -215,8 +296,8 @@ int web_draw(unsigned *fb, unsigned pitch, int x, int y, int w, int h, int scrol
     if (!ready) return -1;
     struct paint_target t = { fb + (long)y * pitch + x, w, h, (int)pitch, 0, scroll, zoom2 };
     paint_rect(&t, 0, 0, w, h, 0xFFFFFFFFu);   /* the canvas: white unless the page paints its own */
-    struct paint_cb cb = { 0, p_text, p_image, p_checked };
-    paint(&o, &t, &cb);
+    tell_page(w, h, scroll, zoom2);   /* 26.23.0 */
+    paint(&o, &t, &cb_all);
     if (!told || scroll != told_scroll) tell_links(x, y, w, h, scroll, zoom2);   /* 26.9.0: again after a scroll, so a check finds a link further down */
     return (int)((long)o.height * zoom2 / 2 / CSS_FX);
 }
@@ -244,6 +325,8 @@ static int el_num(int k) {   /* the data-jt-n user/jsdom.c stamped on k, or -1 *
     int n = 0; for (unsigned j = 0; j < vn && v[j] >= '0' && v[j] <= '9'; j++) n = n * 10 + (v[j] - '0');
     return n;
 }
+int web_canvas_at(int px, int py) { int k = ready && laid_w >= 0 ? node_at(px, py) : -1; return k >= 0 && num_attr(k, "data-jt-canvas", 0); }   /* 26.23.0: a running page's picture is what is under that point */
+int web_wheels(void) { int r = root_el(); return ready && r >= 0 && dom_attr(&d, r, "data-jt-wheel", 0, 0); }   /* and it listens for the wheel */
 int web_listens(void) { int r = root_el(); return ready && r >= 0 && dom_attr(&d, r, "data-jt-click", 0, 0); }
 int web_click_at(int px, int py) {
     int r = root_el();

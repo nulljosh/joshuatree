@@ -319,10 +319,15 @@ uapp_qjs.o: ../../user/qjs_pi.c ../../user/jtsys.h ../../user/jsdom.h ../../thir
 # 26.2.0: with user/jsdom.c (its JS half generated into jsdom_prelude.h) and drivers/dom.c, for Blackcomb's `qjs --page`.
 uqjs_jsdom.o: ../../user/jsdom.c ../../user/jsdom.h ../../user/jsdom_prelude.h ../../drivers/dom.h ../../third_party/quickjs/quickjs.h
 	$(QJSCC) -c $< -o $@
+# 26.23.0: and user/webgl.c with user/glsl.c, the 3D a page's <canvas> asks for. -O3: their loops over 32 lanes are the picture's whole cost.
+uqjs_webgl.o: ../../user/webgl.c ../../user/webgl.h ../../user/webgl_prelude.h ../../user/glsl.h ../../user/jtsys.h ../../user/libjt/thread.h ../../third_party/quickjs/quickjs.h
+	$(QJSCC) -O3 -fno-math-errno -c $< -o $@
+uqjs_glsl.o: ../../user/glsl.c ../../user/glsl.h
+	$(QJSCC) -O3 -fno-math-errno -c $< -o $@
 uqjs_dom.o: ../../drivers/dom.c ../../drivers/dom.h
 	$(QJSCC) -c $< -o $@
-uapp_qjs.bin: uapp_qjs.o uqjs_jsdom.o uqjs_dom.o $(QJSOBJ) $(ULCOBJ) $(ULMOBJ) user_c.ld
-	ld.lld -pie --no-dynamic-linker -z norelro -T user_c.ld --oformat binary -o $@ $< uqjs_jsdom.o uqjs_dom.o --start-lib $(QJSOBJ) $(ULCOBJ) $(ULMOBJ) --end-lib
+uapp_qjs.bin: uapp_qjs.o uqjs_jsdom.o uqjs_dom.o uqjs_webgl.o uqjs_glsl.o $(QJSOBJ) $(ULCOBJ) $(ULMOBJ) user_c.ld
+	ld.lld -pie --no-dynamic-linker -z norelro -T user_c.ld --oformat binary -o $@ $< uqjs_jsdom.o uqjs_dom.o uqjs_webgl.o uqjs_glsl.o --start-lib $(QJSOBJ) $(ULCOBJ) $(ULMOBJ) --end-lib
 	@test "$$(tail -c 16 $@ | head -c 4)" = JTU1 || { echo "$@: the JTU1 trailer is not the last 16 bytes"; exit 1; }
 uapp_%.bin: uapp_%.o $(UJTOBJ) user_c.ld
 	ld.lld -pie --no-dynamic-linker -z norelro -T user_c.ld --oformat binary -o $@ $< --start-lib $(UJTOBJ) --end-lib

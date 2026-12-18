@@ -78,6 +78,7 @@ static void edges_of(const struct css_style *s, int cw, struct edges *e) {
     e->pl = len(s->padding[3], cw); e->pr = len(s->padding[1], cw); e->pt = len(s->padding[0], cw); e->pb = len(s->padding[2], cw);
 }
 static int control(const struct L *l, int k, const struct css_style *s, int *w, int *h, const char **label, unsigned *ln);
+static int picture(const struct L *l, int k) { return is_tag(l, k, "img") || (is_tag(l, k, "canvas") && dom_attr(l->d, k, "data-jt-canvas", 0, 0)); }   /* 26.23.0: a <canvas> a script drew on is sized and drawn as an image is */
 static int image_size(const struct L *l, int k, const struct css_style *s, int cw, int *w, int *h) {
     int nw = 0, nh = 0; l->f->image(l->f->u, k, &nw, &nh);
     int sw = s->width.unit == CSS_AUTO ? -1 : len(s->width, cw), sh = s->height.unit == CSS_PX ? s->height.v : -1;
@@ -154,7 +155,7 @@ static void intrinsic(const struct L *l, int k, int *minw, int *maxw, int depth)
     if (s->width.unit == CSS_PX) { *minw = *maxw = s->width.v + out; return; }
     if (replaced(l, k)) {
         int w, h; const char *lb; unsigned ln;
-        if (is_tag(l, k, "img")) image_size(l, k, s, 0, &w, &h); else control(l, k, s, &w, &h, &lb, &ln);
+        if (picture(l, k)) image_size(l, k, s, 0, &w, &h); else control(l, k, s, &w, &h, &lb, &ln);
         *minw = *maxw = w + out; return;
     }
     struct intr r = { 0 };
@@ -238,7 +239,7 @@ static int replaced_box(struct L *l, int k, const struct css_style *s, int cw, i
     struct edges e; edges_of(s, cw, &e); unsigned ia = l->o->count; int w, h, up;
     const char *lb = 0; unsigned ln = 0;
     int kind = 1, placeholder = 0;
-    if (is_tag(l, k, "img")) image_size(l, k, s, cw, &w, &h);
+    if (picture(l, k)) image_size(l, k, s, cw, &w, &h);
     else {
         kind = control(l, k, s, &w, &h, &lb, &ln);
         if (kind == 3) { placeholder = 1; kind = 1; }
@@ -247,14 +248,14 @@ static int replaced_box(struct L *l, int k, const struct css_style *s, int cw, i
     }
     if (s->border_box && (s->width.unit == CSS_PX || s->width.unit == CSS_PCT)) w -= e.bl + e.br + e.pl + e.pr;
     int bx = e.ml, by = e.mt, bw = e.bl + e.pl + w + e.pr + e.br, bh = e.bt + e.pt + h + e.pb + e.bb;
-    if (is_tag(l, k, "img")) emit(l, LAY_IMAGE, bx + e.bl + e.pl, by + e.bt + e.pt, w, h, 0, k, s);
+    if (picture(l, k)) emit(l, LAY_IMAGE, bx + e.bl + e.pl, by + e.bt + e.pt, w, h, 0, k, s);
     else {
         int f = emit(l, LAY_FIELD, bx, by, bw, bh, s->background, k, s);
         if (f >= 0) { l->o->it[f].text = lb; l->o->it[f].n = ln; l->o->it[f].lead = placeholder; l->o->it[f].trail = is_tag(l, k, "select"); int a, d; metrics(l, s, &a, &d); l->o->it[f].base = by + e.bt + e.pt + (h - (a + d)) / 2 + a; }
     }
     emit(l, LAY_BOX, bx, by, bw, bh, 0, k, s);
     w = bw + e.ml + e.mr; h = bh + e.mt + e.mb; up = kind == 2 ? h - e.mb : h;   /* an image sits on the baseline by its margin box, a checkbox by its border box */
-    if (!is_tag(l, k, "img") && kind == 1 && ia < l->o->count) up = l->o->it[ia].base;   /* a field or button: on its text's baseline, empty or not */
+    if (!picture(l, k) && kind == 1 && ia < l->o->count) up = l->o->it[ia].base;   /* a field or button: on its text's baseline, empty or not */
     *pw = w; *ph = h; return up;
 }
 static void gather_box(struct L *l, int k, const struct css_style *s, int cw, struct gather *g) {
