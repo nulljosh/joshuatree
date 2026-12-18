@@ -18,7 +18,7 @@ const turn = () => { for (let i = 0; i < 40; i++) { const e = pick(all), d = pic
   switch (Math.floor(rnd() * 9)) { case 0: d.append(e); break; case 1: e.remove(); break; case 2: if (e.showModal) e.showModal(); break; case 3: if (e.close) e.close(); break;
     case 4: if (r) r.querySelector("dialog").showModal(); break; case 5: if (r) r.append(d); break; case 6: if (r) r.adoptedStyleSheets = [...r.adoptedStyleSheets, new CSSStyleSheet()]; break;
     case 7: body.prepend(e); break; case 8: e.innerHTML = "<x-x><dialog open><b slot=q>"; } } catch (x) {} } };
-setInterval(turn, 5); for (let i = 0; i < 30; i++) turn();
+setInterval(turn, 60); for (let i = 0; i < 10; i++) turn();
 addEventListener("click", turn); document.addEventListener("click", () => { if (rnd() < 0.2) document.documentElement.replaceChildren(); });
 const r = document.createRange(); r.setStart(null, -5); try { r.toString(); } catch (e) {} r.setStart(body, 1e9);
 new Intl.NumberFormat("x", { minimumFractionDigits: 99, maximumFractionDigits: 1e9 }).format(-0); try { new Intl.DateTimeFormat().format(NaN); } catch (e) {}

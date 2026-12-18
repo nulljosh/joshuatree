@@ -33,6 +33,8 @@ class Tag extends HTMLElement { constructor() { super(); const s = new CSSStyleS
 customElements.define("x-long-name-for-a-tag", Tag);
 const sel = document.getSelection(), rg = document.createRange(); rg.selectNodeContents(document.getElementById("marks").querySelector("i").firstChild);
 out("range", sel.rangeCount + " " + sel.anchorNode + " " + rg.toString() + " " + rg.collapsed + " " + (window instanceof Window) + " " + (document instanceof Window));
+const tag = document.querySelector("x-long-name-for-a-tag"); try { tag.shadowRoot.append(document.body); } catch (e) { out("ring", e.name); }
+const two = document.getElementById("marks"); two.insertBefore(two.firstChild, two.firstChild); two.prepend(two.firstChild); two.firstChild.before(two.firstChild); out("self", two.childNodes.length);
 let n = 0;
 document.getElementById("add").addEventListener("click", async () => { const { double } = await import("mod/double.js"); document.getElementById("n").textContent = double(++n); });
 document.getElementById("ask").addEventListener("click", () => document.getElementById("d").showModal());
@@ -41,7 +43,7 @@ document.getElementById("q").addEventListener("input", async e => { const l = aw
 </script>
 <script nomodule="">document.title = "old";</script>
 </head><body>
-<div id="out" data-first="inline"><p id="order">order: inline interactive</p><p id="live">live: 3 3 42 runs 1</p><p id="names">names: count default more</p><p id="this">this: undefined object</p><p id="later">later: mod/later.js 42</p><p id="none">none: TypeError</p><p id="fetch">fetch: true 200 juniper+yucca 2</p><p id="missing">missing: false 404</p><p id="url">url: https://example.com/q/a/c?y=two+words&amp;z=%C3%A9%26%3D#end https://example.com y,z</p><p id="bytes">bytes: 195,169,226,130,172 €</p><p id="intl">intl: 1,234,567.891 one 1,9,10 26%</p><p id="watched">watched: childList1 attributestitle0</p><p id="notes">notes: one| two </p><p id="range">range: 0 null x false true false</p></div>
+<div id="out" data-first="inline"><p id="order">order: inline interactive</p><p id="live">live: 3 3 42 runs 1</p><p id="names">names: count default more</p><p id="this">this: undefined object</p><p id="later">later: mod/later.js 42</p><p id="none">none: TypeError</p><p id="fetch">fetch: true 200 juniper+yucca 2</p><p id="missing">missing: false 404</p><p id="url">url: https://example.com/q/a/c?y=two+words&amp;z=%C3%A9%26%3D#end https://example.com y,z</p><p id="bytes">bytes: 195,169,226,130,172 €</p><p id="intl">intl: 1,234,567.891 one 1,9,10 26%</p><p id="watched">watched: childList1 attributestitle0</p><p id="notes">notes: one| two </p><p id="range">range: 0 null x false true false</p><p id="ring">ring: HierarchyRequestError</p><p id="self">self: 3</p></div>
 <div id="box" title="t">ab</div><div id="marks"><!--one--><i>x</i><!-- two --></div>
 <x-long-name-for-a-tag data-up="1"><b>slotted</b></x-long-name-for-a-tag>
 <button id="add">Add</button> <span id="n">4</span> <button id="ask">Ask</button>

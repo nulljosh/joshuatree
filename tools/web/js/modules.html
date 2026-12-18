@@ -34,6 +34,8 @@ class Tag extends HTMLElement { constructor() { super(); const s = new CSSStyleS
 customElements.define("x-long-name-for-a-tag", Tag);
 const sel = document.getSelection(), rg = document.createRange(); rg.selectNodeContents(document.getElementById("marks").querySelector("i").firstChild);
 out("range", sel.rangeCount + " " + sel.anchorNode + " " + rg.toString() + " " + rg.collapsed + " " + (window instanceof Window) + " " + (document instanceof Window));
+const tag = document.querySelector("x-long-name-for-a-tag"); try { tag.shadowRoot.append(document.body); } catch (e) { out("ring", e.name); }
+const two = document.getElementById("marks"); two.insertBefore(two.firstChild, two.firstChild); two.prepend(two.firstChild); two.firstChild.before(two.firstChild); out("self", two.childNodes.length);
 let n = 0;
 document.getElementById("add").addEventListener("click", async () => { const { double } = await import("mod/double.js"); document.getElementById("n").textContent = double(++n); });
 document.getElementById("ask").addEventListener("click", () => document.getElementById("d").showModal());

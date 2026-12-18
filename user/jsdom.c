@@ -55,6 +55,7 @@ static void detach(int c) {
 static int contains(int a, int b) { for (; b >= 0; b = N[b].parent) if (a == b) return 1; return 0; }
 static int insert(int p, int c, int before) {   /* 0, or -1 when it would make a cycle or before is not p's child */
     if (!ok(p) || !ok(c) || c == 0 || contains(c, p) || (before >= 0 && (!ok(before) || N[before].parent != p))) return -1;
+    if (before == c) before = N[c].next;   /* before itself: where it is */
     if (N[c].type == JN_FRAG) {   /* its children, in order */
         while (N[c].first >= 0) { int k = N[c].first; detach(k); if (insert(p, k, before)) return -1; }
         return 0;
@@ -325,8 +326,11 @@ static const JSCFunctionListEntry DOM_FUNCS[] = {
     JS_CFUNC_DEF("content", 1, f_content),
 };
 
+#define TOLD_MAX 200   /* a page's errors told on the log; a page can throw for ever */
+static int told;
 static void report(JSContext *ctx, const char *where) {
     JSValue e = JS_GetException(ctx);
+    if (++told > TOLD_MAX) { if (told == TOLD_MAX + 1 && say) say("jsdom: more errors, not told"); JS_FreeValue(ctx, e); return; }
     const char *s = JS_ToCString(ctx, e);
     JSValue st = JS_IsObject(e) ? JS_GetPropertyStr(ctx, e, "stack") : JS_UNDEFINED;   /* and where: the first line of its stack */
     const char *stk = JS_IsString(st) ? JS_ToCString(ctx, st) : 0, *at = stk ? stk : ""; while (*at == ' ') at++;
@@ -574,7 +578,7 @@ char *jsdom_open(const char *html, unsigned n, const struct jsdom_view *view, co
     char *out = 0;
     webgl_done();   /* the last page's pictures; this one's stay for webgl_picture */
     if (jn_new(DOM_ELEM, "#root") != 0 || parse_into(html, n, 0, -1, 1)) return 0;
-    JSRuntime *rt = RT = JS_NewRuntime(); nlost = 0;
+    JSRuntime *rt = RT = JS_NewRuntime(); nlost = told = 0;
     if (!rt) return 0;
     JS_SetMemoryLimit(rt, 64 << 20);
     JS_SetMaxStackSize(rt, 512 << 10);

@@ -33,6 +33,7 @@
   const kebab = s => s.replace(/[A-Z]/g, c => "-" + c.toLowerCase());
   const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   function asNodes(args) {   // append, prepend, before, after: strings become text nodes
+    if (args.length === 1) return typeof args[0] === "object" && args[0] ? H(args[0]) : D.textnode(String(args[0]));   // one is moved only if the move is allowed
     const f = D.fragment();
     for (const a of args) D.insert(f, typeof a === "object" && a ? H(a) : D.textnode(String(a)), -1);
     return f;
@@ -387,6 +388,10 @@
   function gone(list) { for (const c of list) { const d = defs.get(D0.tag(c)); if (d) cb(d.disc, node(c)); } }
   const customIn = h => { const l = []; if (defs.size && connected(h)) each(h, c => { if (custom.has(c)) l.push(c); }); return l; };
   D.insert = (p, c, ref) => {
+    if (hostOf.size && (shadowOf.has(c) || D0.first(c) >= 0)) {   // 26.25.0: not into itself by way of its own shadow tree: a ring, and every walk of the page would go round it for ever
+      const up = new Set(); for (let h = p; ;) { up.add(h); const q = D0.parent(h); if (q >= 0) { h = q; continue; } if (!hostOf.has(h)) break; h = hostOf.get(h); }
+      if (D0.type(c) === 11 ? kidsOf(c).some(k => up.has(k)) : up.has(c)) throw new DOMException("the new child holds the parent", "HierarchyRequestError");
+    }
     if (!defs.size) return D0.insert(p, c, ref);
     const kids = []; if (D0.type(c) === 11) for (let k = D0.first(c); k >= 0; k = D0.next(k)) kids.push(k); else kids.push(c);
     const was = D0.type(c) === 11 ? [] : customIn(c);
