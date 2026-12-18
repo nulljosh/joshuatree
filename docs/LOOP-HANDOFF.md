@@ -16,15 +16,9 @@ Still owed on the board: the steps of `docs/TESTING.md` from 49 that Joshua has 
 
 `arm64-browser-check.py` fails one line on the Mac Mini (the second connection resuming its TLS session), on 26.18.0 too, though CI passed that version. The Mac has Python 3.15.2 with OpenSSL 4.1.1; whether that is the cause is not known.
 
-## In progress: branch `qa-loop`, 26.21.0, no PR yet (2026-12-14)
+## In progress: branch `jmux-26.21`, 26.21.0, PR open (2026-12-17)
 
-Everything in the 26.21.0 roadmap entry is on the branch, with its book lines, docs and version. Stopped at the weekly usage limit.
-
-Passed on the branch: `depths-host-check`, `menubar-persist`, `walldefault`, `wallboot`, `calicon`, `design-doc`, `landing-facts`. Before the PR, in order:
-1. `panes-check.py`: it has no result yet. The sidebar rows were re-centred last (`user/panes.c`, `ty`), so look at one screenshot with an orange row and a split with broadcast on.
-2. Run `iconlight-check.py`, `settingsclick-check.sh`, `arm64-m1c-check.py` and `arm64-login-check.py`, build arm64 and x86-64, and click Settings, Weather once.
-3. Retake the landing tiles with `--clips`: depths, panes, desktop-apps. The tile in `landing/index.html` still says Panes; it is jmux now.
-4. One PR with auto-merge, watched to green. #1373 (person icon) touches the same line of `desk.c` and has conflicts.
+`qa-loop` rebased onto 26.20.1 (main took 26.20.0 for Wikipedia layout) and pushed as `jmux-26.21`, so this is 26.21.0. Passed locally on 2026-12-17: `panes-check` (two check bugs fixed: `name` and `notify` print their own markers, not `terminal: ran=`; the states stage now counts past stage 2's job), `iconlight-check`, `settingsclick-check`, `arm64-m1c-check` (a dock edge line is now 3+ pixels; Mail's envelope has one darker pixel there), `arm64-login-check`, `x86_64-m0-check`, `x86_64-desk-check`, arm64 and x86-64 builds. Landing tiles depths, panes (now labelled jmux) and desktop-apps retaken with clips. PR #1373 (person icon) touches the same line of `desk.c` and has conflicts; #1378 claimed 26.21.0 too and needs a new number. The old `qa-loop` branch on GitHub can go once this merges.
 
 Later: `sam` from a jmux pane, jmux's own icon, Dunes on `run-desktop` and x86-64.
 
