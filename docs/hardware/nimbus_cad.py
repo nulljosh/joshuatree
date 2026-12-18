@@ -102,8 +102,10 @@ cover = cover - box(-450, 450, -450, 450, -D - 100, -D + 0.05)
 front = front - box(-450, 450, -450, 450, 0, 100)
 
 # ---- the bay ----
-bay = box(-BAY_W / 2, BAY_W / 2, -200, BAY_Y, -D - 50, BAY_Z)
-walls = box(-BAY_W / 2 - T, BAY_W / 2 + T, -200, BAY_Y + T, -D + 0.5, BAY_Z) - foot
+BAY_R = 8.0
+def arch(half, top, r, z0, z1): return Pos(0, top - 150, z0) * extrude(RectangleRounded(2 * half, 300, r), z1 - z0)      # round shoulders, like the glass
+bay = arch(BAY_W / 2, BAY_Y, BAY_R, -D - 50, BAY_Z)
+walls = arch(BAY_W / 2 + T, BAY_Y + T, BAY_R + T, -D + 0.5, BAY_Z) - foot
 cover = (cover + (walls & outer)) - bay
 front = front - box(-BAY_W / 2 - T - FIT, BAY_W / 2 + T + FIT, -200, BAY_Y + T + FIT, -D - 50, BAY_Z + FIT)
 USB_W = 54.0
@@ -181,6 +183,7 @@ assert Z_TOP - pi4b.TOP_PORT > -D + T + 6, "no room for air behind the Pi"
 assert PILL_Y - PILL_H / 2 > HOLES[0][1] + 3.5, "a Pi post closes an air slot"
 assert tree_g.bounds[3] + 4 < PILL_Y - PILL_H / 2 and line_g.bounds[1] - 4 > BAY_Y, "the tree crowds the slots or the bay"
 assert SLOT_X - SLOT_W / 2 - 3 > BAY_W / 2 + T, "the card slot's socket runs into the bay"
+assert PWR_X + 4.9 < BAY_W / 2 - BAY_R * 0.2, "the power port runs into the bay's rounded corner"
 assert in_sq(SLOT_X + SLOT_W / 2, SLOT_Y, R + 2), "the card slot runs into the roll-over"
 bay_h = BAY_Y - ptf(0, y_back(0), 0)[1]
 assert bay_h >= 48, "a USB or Ethernet plug needs 48 mm below the ports, the bay has %.0f" % bay_h

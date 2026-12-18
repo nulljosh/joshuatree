@@ -21,7 +21,7 @@ MESH = os.environ.get("NIMBUS_MESH")
 U = 19.05
 # ---- the layout: (legend, width in units[, kind]) ----
 ROWS = [
-    [("esc", 1, "mod")] + [(c, 1) for c in ("1!", "2@", "3#", "4$", "5%", "6^", "7&", "8*", "9(", "0)", "-_", "=+")] + [("delete", 2, "mod")],
+    [("esc", 1, "esc")] + [(c, 1) for c in ("1!", "2@", "3#", "4$", "5%", "6^", "7&", "8*", "9(", "0)", "-_", "=+")] + [("delete", 2, "mod")],
     [("tab", 1.5, "mod")] + [(c, 1) for c in "QWERTYUIOP"] + [("[{", 1), ("]}", 1), ("\\|", 1.5)],
     [("caps", 1.75, "mod")] + [(c, 1) for c in "ASDFGHJKL"] + [(";:", 1), ("'\"", 1), ("return", 2.25, "go")],
     [("shift", 2, "mod")] + [(c, 1) for c in "ZXCVBNM"] + [(",<", 1), (".>", 1), ("/?", 1), ("shift", 1, "mod"), ("up", 1, "mod"), ("`~", 1, "mod")],
@@ -186,7 +186,8 @@ def tray_of(pick):                # caps laid out in rows on one bed
 coupon_k = next(k for k in KEYS if k["legend"] == "shift")
 coupon = unlean(top) ^ box(coupon_k["x"] - 1.0 * U, coupon_k["x"] + 2.0 * U, coupon_k["y"] - U / 2, coupon_k["y"] + U / 2, -PLATE, 0)
 parts = {"top_left": (top_l, unlean), "top_right": (top_r, unlean), "base_left": (base_l, same), "base_right": (base_r, same),
-         "caps_white_set": (tray_of([k for k in KEYS if k["kind"] == "key"]), same), "caps_grey_set": (tray_of([k for k in KEYS if k["kind"] == "mod"]), same),
+         "caps_light_set": (tray_of([k for k in KEYS if k["kind"] == "key"]), same), "caps_dark_set": (tray_of([k for k in KEYS if k["kind"] == "mod"]), same),
+         "cap_esc": (next(k["cap"] for k in KEYS if k["kind"] == "esc"), same),
          "cap_return": (next(k["cap"] for k in KEYS if k["kind"] == "go"), same), "fit_coupon": (coupon, same)}
 rep = export(parts, os.path.join(OUT, "keyboard"))
 b = (top + base).bounding_box(); cb = caps.bounding_box()
@@ -199,6 +200,6 @@ if MESH:
     os.makedirs(MESH, exist_ok=True)
     pick = lambda kind: lean(union([k["cap"].translate((k["x"], k["y"], 0)) for k in KEYS if k["kind"] == kind]))
     inks = lambda kinds: lean(union([k["ink"].translate((k["x"], k["y"], 0)) for k in KEYS if k["ink"] and k["kind"] in kinds]))
-    for n, s in {"kb_top_l": top_l, "kb_top_r": top_r, "kb_base_l": base_l, "kb_base_r": base_r, "kb_white": pick("key"), "kb_grey": pick("mod"), "kb_blue": pick("go"), "kb_ink": inks(("key", "mod")), "kb_paper": inks(("go",)), "kb_switches": lean(switches)}.items():
+    for n, s in {"kb_top_l": top_l, "kb_top_r": top_r, "kb_base_l": base_l, "kb_base_r": base_r, "kb_key": pick("key"), "kb_mod": pick("mod"), "kb_go": pick("go"), "kb_esc": pick("esc"), "kb_key_ink": inks(("key",)), "kb_mod_ink": inks(("mod",)), "kb_go_ink": inks(("go",)), "kb_esc_ink": inks(("esc",)), "kb_switches": lean(switches)}.items():
         write_stl(s, os.path.join(MESH, n + ".stl"))
 print("ok")

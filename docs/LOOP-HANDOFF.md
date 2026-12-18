@@ -26,7 +26,9 @@ Later: `sam` from a jmux pane, jmux's own icon, Dunes on `run-desktop` and x86-6
 
 Worktree `~/.local/src/jt-browser` on the iMac. `docs/hardware/nimbus_cad.py` (redrawn: 52 mm deep, lean 10, port bay at the back), `keyboard_cad.py`, `mouse_cad.py`, `solid_kit.py`, `mark.py` and `render_family.py` all build with their checks passing. Joshua likes the shapes ("looking sexy") and wants colour from the brand kit (`docs/brand/tokens.css`), not white, and never beige.
 
-Left: three colourways to pick from (silver shell with sage and blue; wallpaper blue with ink and ochre; sage with bark and ochre; Esc in soil), reframe the family view (the keyboard is cropped), a current 1080p desktop on the screen, the rear render, then the blueprint, print pack, BOM, GUIDE chapter, ARCHITECTURE rows and landing pictures for the new parts. Nothing has been printed. Nothing of this is pushed. Version: after 26.21.8 (PR #1391). Then 27, the browser, from `main`.
+Colour, his call: the computer and the mouse are brand silver, like an iMac; colour only on the keycaps, like a NuPhy (wallpaper blue modifiers, ochre Return, soil Esc). That is `COLOURS=dusk` in `render_family.py`, drawn at `docs/hardware/nimbus/nimbus-family.webp`. A blue shell was "too much".
+
+Left: the blueprint, print pack, BOM, GUIDE chapter, ARCHITECTURE rows and landing pictures for the new parts. Nothing has been printed. Nothing of this is pushed. Version: after 26.21.8 (PR #1391). Then 27, the browser, from `main`.
 
 29 to 34, Joshua's aim (2026-12-17): a model running on the Pi itself, and computer use, so you talk to the computer and it does what you ask.
 
