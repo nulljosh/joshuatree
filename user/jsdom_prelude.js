@@ -23,7 +23,7 @@
     let o = wrap.get(h);
     if (o) return o;
     const t = D.type(h);
-    o = Object.create(h === 0 ? Document.prototype : t === 2 ? Text.prototype : t === 11 ? (hostOf.has(h) ? ShadowRoot.prototype : DocumentFragment.prototype) : HTMLElement.prototype);
+    o = Object.create(h === 0 ? Document.prototype : t === 2 ? Text.prototype : t === 11 ? (hostOf.has(h) ? ShadowRoot.prototype : DocumentFragment.prototype) : D.tag(h) === "canvas" ? HTMLCanvasElement.prototype : HTMLElement.prototype);
     Object.defineProperty(o, "_h", { value: h });
     wrap.set(h, o);
     return o;
@@ -48,11 +48,24 @@
     stopImmediatePropagation() { this._stop = this._now = true; }
   }
   class CustomEvent extends Event {}
+  class UIEvent extends Event { constructor(t, i) { super(t, i); this.view = G; this.ctrlKey = !!(i && i.ctrlKey); this.shiftKey = !!(i && i.shiftKey); this.altKey = !!(i && i.altKey); this.metaKey = !!(i && i.metaKey); } getModifierState() { return false; } }
+  const take = (e, i, o) => { for (const k in o) e[k] = i && i[k] !== undefined ? i[k] : o[k]; };
+  class MouseEvent extends UIEvent {
+    constructor(t, i) { super(t, i); take(this, i, { clientX: 0, clientY: 0, movementX: 0, movementY: 0, button: 0, buttons: 0, relatedTarget: null }); this.detail = i && i.detail || 0; }
+    get x() { return this.clientX; } get y() { return this.clientY; } get screenX() { return this.clientX; } get screenY() { return this.clientY; }
+    get pageX() { return this.clientX + G.scrollX; } get pageY() { return this.clientY + G.scrollY; } get which() { return this.button + 1; }
+    get offsetX() { const r = this.target && this.target.getBoundingClientRect ? this.target.getBoundingClientRect() : { left: 0 }; return this.clientX - r.left; }
+    get offsetY() { const r = this.target && this.target.getBoundingClientRect ? this.target.getBoundingClientRect() : { top: 0 }; return this.clientY - r.top; }
+  }
+  class PointerEvent extends MouseEvent { constructor(t, i) { super(t, i); take(this, i, { pointerId: 0, pointerType: "", isPrimary: false, pressure: 0, width: 1, height: 1, tiltX: 0, tiltY: 0 }); } getCoalescedEvents() { return [this]; } }
+  class WheelEvent extends MouseEvent { constructor(t, i) { super(t, i); take(this, i, { deltaX: 0, deltaY: 0, deltaZ: 0, deltaMode: 0 }); } }
+  class KeyboardEvent extends UIEvent { constructor(t, i) { super(t, i); take(this, i, { key: "", code: "", location: 0, repeat: false }); } get keyCode() { return KEYCODE[this.key] || (this.key.length === 1 ? this.key.toUpperCase().charCodeAt(0) : 0); } get which() { return this.keyCode; } }
+  const KEYCODE = { Enter: 13, Escape: 27, Shift: 16, Control: 17, Alt: 18, Tab: 9, Backspace: 8, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 };
   const listeners = new WeakMap();
   class EventTarget {
     addEventListener(type, fn, opt) {
       if (!fn) return;
-      if (CLICKISH.has(type)) clickish = true;
+      if (CLICKISH.has(type)) clickish = true; if (type === "wheel" || type === "mousewheel") wheelish = true;
       let m = listeners.get(this); if (!m) listeners.set(this, m = {});
       const l = m[type] || (m[type] = []);
       if (!l.some(x => x.fn === fn)) l.push({ fn, once: !!(opt && opt.once) });
@@ -121,6 +134,22 @@
     cloneNode(deep) { return node(D.clone(this._h, !!deep)); }
     isSameNode(n) { return n === this; }
     compareDocumentPosition(n) { return this === n ? 0 : this.contains(n) ? 20 : n.contains(this) ? 10 : 4; }
+  }
+  // ---- <canvas> (27) ----
+  const GL0 = G.__gl, gls = []; let gljs = null, frames = 0, glAt = 0, wheelish = false;
+  // 26.23.0: a page with a picture stays up (G.__stay, set by a host that can keep it): its clock is real from __golive on
+  let live = false, rafs = [], liveBase = 0, liveMs = 0; const rects = new Map();
+  const now = () => live ? liveBase + D0.ms() - liveMs : clock;
+  const gl = () => gljs || (gljs = GL0.js(m => D.log(m)));
+  const ctxOf = new WeakMap();
+  function canvasSize(el, k, v) {   // width and height, as numbers and as attributes; setting one clears the picture
+    if (v === undefined) { const a = parseInt(D.attr(el._h, k), 10); return a >= 0 ? a : k === "width" ? 300 : 150; }
+    D.setattr(el._h, k, String(Math.max(0, v | 0))); const c = ctxOf.get(el); if (c) c._size(canvasSize(el, "width"), canvasSize(el, "height"));
+  }
+  function getContext(el, type, o) {
+    type = String(type); if (type !== "webgl" && type !== "experimental-webgl") return null;
+    let c = ctxOf.get(el); if (!c) { c = new (gl().WebGLRenderingContext)(el, canvasSize(el, "width"), canvasSize(el, "height"), o); ctxOf.set(el, c); if (!gls.length) glAt = clock; gls.push(c); D0.setattr(el._h, "data-jt-canvas", String(c._c)); }
+    return c;
   }
   class CharacterData extends Node {
     get data() { return D.text(this._h); }
@@ -235,6 +264,7 @@
     submit() { if (D.tag(this._h) === "form") submit_get(this); }   // 26.6.0: no submit event, as in a browser
     requestSubmit() { if (D.tag(this._h) !== "form") return; const e = new Event("submit", { bubbles: true, cancelable: true }); this.dispatchEvent(e); if (!e.defaultPrevented) submit_get(this); }
     focus() {} blur() {} scrollIntoView() {}
+    setPointerCapture() {} releasePointerCapture() {} hasPointerCapture() { return false; }
     getBoundingClientRect() { return { x: 0, y: 0, top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 }; }
     get value() {
       const t = D.tag(this._h);
@@ -290,6 +320,14 @@
     return o;
   }
   HTMLElement.prototype = Object.create(Element.prototype, { constructor: { value: HTMLElement, writable: true, configurable: true } });
+  class HTMLCanvasElement extends HTMLElement {
+    get width() { return canvasSize(this, "width"); } set width(v) { canvasSize(this, "width", v); }
+    get height() { return canvasSize(this, "height"); } set height(v) { canvasSize(this, "height", v); }
+    getContext(t, o) { return getContext(this, t, o); }
+    getBoundingClientRect() { const c = ctxOf.get(this), r = c && rects.get(c._c) || { x: 0, y: 0, w: this.clientWidth, h: this.clientHeight }, x = r.x - G.scrollX, y = r.y - G.scrollY; return { x, y, left: x, top: y, width: r.w, height: r.h, right: x + r.w, bottom: y + r.h }; }
+    get clientWidth() { return parseFloat(this.style.width) || this.width; } get clientHeight() { return parseFloat(this.style.height) || this.height; }
+    _pixels() { const c = ctxOf.get(this), w = this.width, h = this.height; if (!c) return { width: w, height: h, data: new Uint8Array(w * h * 4) }; const d = new Uint8Array(w * h * 4), o = new Uint8Array(w * h * 4), f = c._fb; c._fb = null; c.readPixels(0, 0, w, h, 6408, 5121, d); c._fb = f; for (let y = 0; y < h; y++) o.set(d.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4); return { width: w, height: h, data: o }; }
+  }
   const connected = inDoc;
   const each = (h, f) => { for (const c of incl(h, [])) f(c); };   // h and below, shadow trees too, as they are now: a callback that changes the tree does not change the list
   const cb = (fn, o, ...a) => { if (typeof fn === "function") try { fn.call(o, ...a); } catch (x) { report(x); } };
@@ -692,15 +730,18 @@
     navigator: { userAgent: "Mozilla/5.0 (Joshua Tree; arm64) Blackcomb/26 QuickJS", language: "en-CA", languages: ["en-CA", "en"], platform: "Joshua Tree", onLine: true, cookieEnabled: true },
     screen: { width: 1920, height: 1080, availWidth: 1920, availHeight: 1080, colorDepth: 24 },
     innerWidth: 784, innerHeight: 600, outerWidth: 784, outerHeight: 600, devicePixelRatio: 1, scrollX: 0, scrollY: 0, pageXOffset: 0, pageYOffset: 0,
-    Node, Element, HTMLElement, customElements, ShadowRoot, Text, Document, DocumentFragment, Event, CustomEvent, EventTarget,
+    Node, Element, HTMLElement, HTMLCanvasElement, customElements, ShadowRoot, Text, Document, DocumentFragment, Event, CustomEvent, EventTarget, UIEvent, MouseEvent, PointerEvent, WheelEvent, KeyboardEvent,
     setTimeout: (f, ms, ...a) => addTimer(f, ms, a, false), setInterval: (f, ms, ...a) => addTimer(f, ms, a, true),
     clearTimeout: id => { timers = timers.filter(t => t.id !== id); }, clearInterval: id => { timers = timers.filter(t => t.id !== id); },
-    requestAnimationFrame: f => addTimer(() => f(clock), 16, [], false), cancelAnimationFrame: id => { timers = timers.filter(t => t.id !== id); },
+    // a page that draws in 3D gets two frames in a run that ends (one when it stays up), and the rest wait for __step
+    requestAnimationFrame: f => { if (typeof f !== "function") return 0; if (live) { rafs.push({ id: seq, f }); return seq++; }
+      const id = addTimer(() => { if (gls.length && ++frames > (G.__stay ? 1 : 2)) rafs.push({ id, f }); else f(clock); }, 16, [], false); return id; },
+    cancelAnimationFrame: id => { timers = timers.filter(t => t.id !== id); for (const r of rafs) if (r.id === id) r.f = null; },
     queueMicrotask: f => Promise.resolve().then(f),
     getComputedStyle: el => el.style, matchMedia: q => ({ matches: media(String(q)), media: String(q), addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} }),
     localStorage: store(), sessionStorage: store(),
     console: { log: D.log, info: D.log, warn: D.log, error: D.log, debug: D.log, trace: D.log, dir: D.log, table: D.log, group() {}, groupEnd() {}, time() {}, timeEnd() {}, assert(c, ...m) { if (!c) D.log("assertion failed", ...m); } },
-    performance: { now: () => clock, mark() {}, measure() {} },
+    performance: { now, mark() {}, measure() {} },
     alert: m => D.log("alert: " + m), confirm: () => false, prompt: () => null,
     scrollTo() {}, scrollBy() {}, scroll() {}, focus() {}, blur() {}, open: () => null, close() {}, print() {},
     atob: s => { const A = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"; let o = "", b = 0, n = 0;
@@ -712,7 +753,7 @@
   };
   for (const k of Object.keys(win)) Object.defineProperty(G, k, Object.getOwnPropertyDescriptor(win, k));
   Object.defineProperty(G, "location", { get() { return location; }, set(v) { navigate(v); }, configurable: true });   // 26.6.0: window.location = ...
-  for (const m of ["addEventListener", "removeEventListener", "dispatchEvent"]) G[m] = EventTarget.prototype[m];
+  for (const m of ["addEventListener", "removeEventListener", "dispatchEvent"]) G[m] = (...a) => EventTarget.prototype[m].apply(G, a);   // 26.23.0: called bare, too: addEventListener("load", f)
 
   // ---- the run, called from jsdom.c ----
   G.__before = h => { current = node(h); dsd(0); sweep(0, false, true); return true; };   // what the parser added since: declared shadow roots (26.15.0) first, so a host has its root when it upgrades (26.14.0)
@@ -768,6 +809,7 @@
   G.__stamp = prevented => {   // before the page goes back: every element numbered when anything listens for clicks
     const root0 = document.documentElement;
     if (go && root0) D.setattr(root0._h, "data-jt-go", go);   // 26.6.0: where a script sent the page
+    if (wheelish && gls.length && root0) D0.setattr(root0._h, "data-jt-wheel", "1");   // 26.23.0: over its canvas the wheel is the page's
     let stamped = false;
     if (clickish || document.querySelector("[onclick],[oninput],[onchange],[onsubmit]")) {
       let n = 0; for (const h of drawn(0, [])) D0.setattr(h, "data-jt-n", String(n++));
@@ -781,11 +823,51 @@
   G.__tick = () => {   // the earliest timer, then the clock is its time
     if (!timers.length) return false;
     let k = 0; for (let i = 1; i < timers.length; i++) if (timers[i].at < timers[k].at || timers[i].at === timers[k].at && timers[i].n < timers[k].n) k = i;
-    const t = timers[k];
+    const t = timers[k], stay = G.__stay && gls.length;
+    if (stay && t.at > glAt + 100) return false;   // the rest in real time, once the page is up
     clock = Math.max(clock, t.at);
-    if (t.repeat && ++t.runs < 50) { t.at += t.repeat; t.n = seq++; } else timers.splice(k, 1);   // an interval runs 50 times at most
+    if (t.repeat && (stay || ++t.runs < 50)) { t.at += t.repeat; t.n = seq++; } else timers.splice(k, 1);   // an interval runs 50 times at most
     try { t.fn(...t.args); } catch (x) { report(x); }
     return true;
   };
+  // ---- a page that stays up (26.23.0) ----
+  G.__golive = () => { if (!gls.length || shadowOf.size) return false; liveBase = clock; liveMs = D0.ms(); live = true; return true; };
+  G.__step = frame => {   // every timer that is due, then, when the last picture has been shown, the next frame: ms until there is more to do
+    clock = now();
+    for (const t of timers.filter(t => t.at <= clock).sort((a, b) => a.at - b.at || a.n - b.n)) {
+      if (!timers.includes(t)) continue;
+      if (t.repeat) { t.at = Math.max(t.at + t.repeat, clock); t.n = seq++; } else timers.splice(timers.indexOf(t), 1);
+      try { t.fn(...t.args); } catch (x) { report(x); }
+    }
+    if (frame && rafs.length) { const r = rafs; rafs = []; for (const c of r) if (c.f) try { c.f(clock); } catch (x) { report(x); } }
+    let ms = rafs.length ? 0 : 1000; for (const t of timers) ms = Math.min(ms, Math.max(0, t.at - clock));
+    return Math.ceil(ms);
+  };
+  // what the person does, a line each: "V w h scroll" the view, "C k x y w h" where canvas k is on the page, "P d|m|u x y buttons"
+  // the mouse (page px), "W x y dy" the wheel, "K d|u key|code" a key
+  let held = null, lastX = 0, lastY = 0;
+  const under = (x, y) => { let best = null; for (const c of gls) { const r = rects.get(c._c); if (r && x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h && D.parent(c.canvas._h) >= 0) best = c.canvas; } return best || document.body || document.documentElement; };
+  G.__input = line => {
+    clock = now();
+    const [op, ...a] = line.split(" "), n = a.map(Number);
+    if (op === "V") {
+      const sized = n[0] !== G.innerWidth || n[1] !== G.innerHeight, moved = n[2] !== G.scrollY;
+      G.innerWidth = G.outerWidth = n[0]; G.innerHeight = G.outerHeight = n[1]; G.scrollY = G.pageYOffset = n[2];
+      if (sized) G.dispatchEvent(new Event("resize")); if (moved) document.dispatchEvent(new Event("scroll", { bubbles: true }));
+    } else if (op === "C") rects.set(n[0], { x: n[1], y: n[2], w: n[3], h: n[4] });
+    else if (op === "P") {
+      const x = n[1], y = n[2], t = under(x, y), b = n[3], what = a[0];
+      const i = { bubbles: true, cancelable: true, composed: true, clientX: x - G.scrollX, clientY: y - G.scrollY, movementX: x - lastX, movementY: y - lastY, button: what === "m" ? -1 : 0, buttons: b, pointerId: 1, pointerType: "mouse", isPrimary: true, pressure: b ? .5 : 0, width: 1, height: 1, detail: what === "m" ? 0 : 1 };
+      const go = (k, to) => { const p = new PointerEvent("pointer" + k, i); to.dispatchEvent(p); to.dispatchEvent(new MouseEvent("mouse" + k, Object.assign({}, i, { button: 0 }))); };
+      lastX = x; lastY = y;
+      if (what === "d") { held = t; go("down", t); }
+      else if (what === "m") go("move", held || t);
+      else { const h = held || t; held = null; go("up", h); if (h === t) t.dispatchEvent(new PointerEvent("click", Object.assign({}, i, { button: 0 }))); }
+    } else if (op === "W") under(n[0], n[1]).dispatchEvent(new WheelEvent("wheel", { bubbles: true, cancelable: true, composed: true, clientX: n[0] - G.scrollX, clientY: n[1] - G.scrollY, deltaY: n[2] }));
+    else if (op === "K") { const [key, code] = line.slice(4).split("|"); (document.body || document).dispatchEvent(new KeyboardEvent(a[0] === "d" ? "keydown" : "keyup", { bubbles: true, cancelable: true, composed: true, key: key === "Space" ? " " : key, code })); }
+    return true;
+  };
+  for (const k of ["WebGLRenderingContext", "WebGLBuffer", "WebGLTexture", "WebGLProgram", "WebGLShader", "WebGLFramebuffer", "WebGLRenderbuffer", "WebGLUniformLocation"]) Object.defineProperty(G, k, { get: () => gl()[k], configurable: true });
+  delete G.__gl;
   delete G.__dom;
 })(globalThis);

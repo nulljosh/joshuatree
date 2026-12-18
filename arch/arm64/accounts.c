@@ -124,7 +124,7 @@ static int store(const struct acc *u, unsigned n) {   /* 0 ok, else the error co
     return sd_write(ACC_FILE, buf, len) == 1 ? ACC_OK : ACC_E_WRITE;
 }
 
-/* 26.21.0, automatic login (Settings, Users): AUTOLOG.TXT holds the one name the Pi signs in by itself at power-on. Only the
+/* 26.24.0, automatic login (Settings, Users): AUTOLOG.TXT holds the one name the Pi signs in by itself at power-on. Only the
    name: no password and no key is kept, so that person's keychain stays shut until they type their password somewhere. A
    name that is no account is nobody, and the login screen comes up. */
 #define AUTO_FILE "AUTOLOG.TXT"

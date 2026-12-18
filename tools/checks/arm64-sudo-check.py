@@ -77,7 +77,7 @@ int fat_read_file(const char *name, void *buf, unsigned cap) {
 int fat_chdir(const char *n) { (void)n; return 1; }
 int tls_entropy(unsigned char *out, unsigned n) { for (unsigned i = 0; i < n; i++) out[i] = (unsigned char)(++ctr * 37u + i); return 1; }
 void login_wait_ms(unsigned ms) { waits++; last_wait = ms; }
-void keychain_wake(const char *n, const char *p) { assert(!accounts_check(n, p)); }   /* 26.21.0: only ever a right password */
+void keychain_wake(const char *n, const char *p) { assert(!accounts_check(n, p)); }   /* 26.24.0: only ever a right password */
 unsigned long sudo_now_ms(void) { return now; }
 unsigned sudo_ttl_ms(void) { return ttl; }
 static double secs(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec + (double)t.tv_nsec / 1e9; }

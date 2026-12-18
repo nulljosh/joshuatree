@@ -103,7 +103,7 @@ int main(int argc, char **argv) {
     assert(accounts_remove("u8", "pass8888") == ACC_OK && accounts_count() == 7 && accounts_check("u8", "pass8888") == ACC_E_NOUSER && !has("u8:"));
     assert(accounts_add("u9", "pass9999") == ACC_OK && accounts_count() == 8);        /* room again */
     puts("ok remove");
-    /* 26.21.0, automatic login: one name, only of an account, kept on the card, gone with the account */
+    /* 26.24.0, automatic login: one name, only of an account, kept on the card, gone with the account */
     assert(!accounts_auto()[0] && accounts_auto_set("zed") == ACC_E_NOUSER && auto_len < 0);
     assert(accounts_auto_set("u7") == ACC_OK && auto_len == 3 && !memcmp(autof, "u7\n", 3) && !strcmp(accounts_auto(), "u7"));
     accounts_load(); assert(!strcmp(accounts_auto(), "u7"));

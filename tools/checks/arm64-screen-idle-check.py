@@ -28,7 +28,7 @@ static unsigned long cal_utc(void) { return 0; }
 static void clock_local(unsigned long u, unsigned *a, unsigned *b, unsigned *c, unsigned *d) { (void)u; *a = *b = *c = *d = 0; }
 static int sg(int v) { return v; } static unsigned fb_color(unsigned c) { return c; }
 static int text_width(int w, const char *s, int p) { (void)w; (void)s; return p; }
-static unsigned digits, on_screen, held; static unsigned pool[64];   /* 26.21.0: what the digits leave in each pixel; drawn on the scanout itself or not */
+static unsigned digits, on_screen, held; static unsigned pool[64];   /* 26.24.0: what the digits leave in each pixel; drawn on the scanout itself or not */
 static unsigned long heap_mark(void) { return held; } static void heap_release(unsigned long m) { held = (unsigned)m; }
 static void *kmalloc(unsigned n) { assert(!held && n <= sizeof pool); held = 1; for (int i = 0; i < 64; i++) pool[i] = 5; return pool; }
 static int text_draw(int w, const char *s, int x, int y, int p, unsigned c, unsigned *f, unsigned pi, int W, int H) { (void)w; (void)s; (void)x; (void)y; (void)p; (void)c;
@@ -89,7 +89,7 @@ int main(void) {
       for (int i = 0; i < 1000; i++) { int was = d; int h = saver_step(&p, &d, 100); assert(p >= 0 && p <= 100 && h == (was != d)); hits += h; if (p < lo) lo = p; if (p > hi) hi = p; }
       assert(lo == 0 && hi == 100 && hits > 25 && hits < 35);
       p = 5; d = 3; for (int i = 0; i < 10; i++) { saver_step(&p, &d, -4); assert(p == 0); } }
-    /* 26.21.0: the digits are made in memory and copied over, so the screen never shows them half drawn; the old ones go, the memory comes back */
+    /* 26.24.0: the digits are made in memory and copied over, so the screen never shows them half drawn; the old ones go, the memory comes back */
     text_ok = 1; sv_x = sv_y = 0; sv_dx = sv_dy = 1; sv_oh = 0; for (int i = 0; i < 64; i++) B[i] = 0;
     digits = 9; saver_move(); assert(B[0] == 9 && B[63] == 9 && !on_screen && !held);
     digits = 0; saver_move(); assert(B[0] == 0 && B[63] == 0 && !on_screen && !held); text_ok = 0;

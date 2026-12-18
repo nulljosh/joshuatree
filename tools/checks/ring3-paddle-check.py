@@ -22,9 +22,9 @@ LOG = os.path.join(TMP, "serial.log")
 DUMP = os.path.join(TMP, "fb.raw")
 FB = 0xfd000000; W, H = 1920, 1080
 PORT = free_port()
-BALL = (0xB5, 0x50, 0x2C)
-INK = (0x1C, 0x1C, 0x1E)
-HIT = (0x7A, 0x35, 0x20)   # a returned paddle flashes this, never BALL, so the ball is never confused with it
+BALL = (0xFF, 0xF1, 0xB8)   # 26.21.1: the lit ball (BALLC); its rim and halo blend, its core is exact
+INK = (0xFF, 0xB0, 0x20)    # your paddle, amber (AMBER)
+HIT = (0xFF, 0xF3, 0xDD)    # a returned paddle flashes white-hot (HITC), never BALL, so the ball is never confused with it
 LOGICAL_W, LOGICAL_H = 960, 540
 WIN = (100, 150, 1780, 850)   # device pixels inside the app window, below its title bar and above the dock
 
@@ -82,7 +82,7 @@ try:
         button(name, True); time.sleep(0.05); button(name, False); time.sleep(0.15)
     def paddle_top(img):
         x0, y0, x1, y1 = WIN
-        ys = [y for y in range(y0, y1, 2) for x in range(x0, x0 + 120, 2) if img.getpixel((x, y)) in (INK, HIT)]
+        ys = [y for y in range(y0, y1, 2) for x in range(x0, x0 + 200, 2) if img.getpixel((x, y)) in (INK, HIT)]   # 26.21.1: 200, the table sits 14 px in from the window
         return min(ys) if ys else None
 
     if not wait_serial("ring3app: launching PADDLE.BIN at ring 3", 40):
@@ -92,11 +92,18 @@ try:
     time.sleep(0.8)   # the window takes keys a moment after it reports itself
     key("spc")   # serve
     time.sleep(1.5)   # past the serve pause
-    a = frame()
+    # 26.21.1: a ball past a goal line is gone until the next serve, so look a few times for each sighting
+    pa = pb = None
+    for _ in range(12):
+        a = frame(); pa = ball(a)
+        if pa: break
+        time.sleep(0.25)
     if os.environ.get("JT_SHOT"): a.save(os.environ["JT_SHOT"])
     time.sleep(0.4)
-    b = frame()
-    pa, pb = ball(a), ball(b)
+    for _ in range(12):
+        pb = ball(frame())
+        if pb: break
+        time.sleep(0.25)
     print(f"ball {pa} then {pb}")
     if not pa or not pb: fails.append("no ball in the window")
     elif pa == pb: fails.append("the ball did not move: the game is not stepping on the clock")

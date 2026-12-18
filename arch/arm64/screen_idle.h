@@ -41,7 +41,7 @@ static void saver_move(void) {
     hit += saver_step(&sv_y, &sv_dy, (int)fb_h - th);
     if (hit) sv_ink = (sv_ink + 1) % 6;
     if (hit == 2 && sv_oh) uart_puts("screen: saver corner\n");   /* both edges in one step, the one everybody waits for */
-    /* 26.21.0: the old digits' place and the new one's, as one picture made in memory and copied over. Blacked out and drawn
+    /* 26.24.0: the old digits' place and the new one's, as one picture made in memory and copied over. Blacked out and drawn
        again on the scanout itself, the screen was often read in between: dark lines through the digits (the board, 2026-12-14). */
     int nx = sv_x - pad, ny = sv_y - pad, nw = tw + 2 * pad, nh = th + 2 * pad + (utc ? 0 : th / 2);   /* the name's J may hang below the line */
     int x0 = sv_oh && sv_ox < nx ? sv_ox : nx, y0 = sv_oh && sv_oy < ny ? sv_oy : ny;

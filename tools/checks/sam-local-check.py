@@ -28,7 +28,7 @@ CASES = [
     ("can you set a 90-second timer", "timer 90 "), ("timer 5min", "timer 300 "), ("set an hour timer", "timer 3600 "), ("set a timer for half an hour", "timer 1800 "),
     ("set a timer for ten minutes", "timer 600 "), ("remind me in 10 minutes to check the Oven", "timer 600 check the Oven"),
     ("remind me to call Sam in an hour", "timer 3600 call Sam"), ("remind me to put it in the oven", "remind put it in the oven"), ("cancel the timer", "timer off"),
-    # 26.21.0: weather by town, asked of the Worker by that name
+    # 26.24.0: weather by town, asked of the Worker by that name
     ("how is weather in langley", "weather langley"), ("What's the weather in Salt Spring Island tomorrow?", "weather salt spring island"),
     ("whats the forecast for paris", "weather paris"), ("what is the weather in the morning", ""), ("what is the best weather for skiing in banff", ""),
     ("weather in vancouver this weekend", ""), ("whats the weather in paris on friday", ""), ("temperature in langley in celsius", ""), ("weather in north bay", "weather north bay"),
@@ -38,7 +38,7 @@ CASES = [
     ("make a note taking app called jot", ""), ("remind me what a prime is", ""), ("volume of a sphere", ""), ("volume 300", ""), ("add 5 and 6", ""),
     ("show me how to cook rice", ""), ("why is the sky blue", ""), ("turn off", ""), ("start", ""), ("what is mute", ""),
 ]
-# 26.21.0: what local_math hands the calculator; "" is a question for the service
+# 26.24.0: what local_math hands the calculator; "" is a question for the service
 SUMS = [
     ("nine plus ten", "9+10"), ("What's nine plus ten?", "9+10"), ("what is twenty-five times 4", "25*4"), ("10+10", "10+10"), ("what's 12 times 4", "12*4"),
     ("one hundred and five minus 3", "105-3"), ("two thousand divided by eight", "2000/8"), ("five squared", "5^2"), ("17% of 240", "17/100*240"),

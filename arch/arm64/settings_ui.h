@@ -15,7 +15,7 @@ int settings_mag(void); const char *settings_mag_name(int i); void settings_set_
 int settings_glass(void); const char *settings_glass_name(int i); void settings_set_glass(int i);
 int settings_accent(void); const char *settings_accent_name(int i); void settings_set_accent(int i);
 int settings_theme(void); const char *settings_theme_name(int i); void settings_set_theme(int i);   /* 18.12.0 */
-int settings_speed(void); const char *settings_speed_name(int i); void settings_set_speed(int i);   /* 26.21.0 */
+int settings_speed(void); const char *settings_speed_name(int i); void settings_set_speed(int i);   /* 26.24.0 */
 int settings_natural(void); void settings_set_natural(int on);
 int settings_point(int axis, int v);
 int settings_second(void); const char *settings_second_name(int i); void settings_set_second(int i);   /* 19.0.0 */
@@ -332,7 +332,7 @@ static void set_adjust(int r, int dir) {   /* a value in the open section, one s
     } else if (set_sec == SET_SOUND) {
         audio_mute();
         set_log("volume", audio_volume(), 0);
-    } else if (set_sec == SET_MOUSE && r == 0) {   /* 26.21.0 */
+    } else if (set_sec == SET_MOUSE && r == 0) {   /* 26.24.0 */
         settings_set_speed(settings_speed() + dir);
         set_log("speed", settings_speed(), settings_speed_name(settings_speed()));
     } else if (set_sec == SET_MOUSE) {

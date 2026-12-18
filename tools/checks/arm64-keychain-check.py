@@ -7,7 +7,7 @@ kernel's anchors). Five boots of the same card:
      and holds neither the app password nor the mail user in plain text.
   2. ann again: `mail` lists the inbox with no prompt (the server sees the right LOGIN); `passwd` changes her password.
   3. ann with the new password: `mail` still works (passwd re-sealed the keychain).
-  3b. 26.21.0, JT/AUTOLOG.TXT names ann: she is signed in with nothing typed, so the keychain is shut; `passwd` still takes it
+  3b. 26.24.0, JT/AUTOLOG.TXT names ann: she is signed in with nothing typed, so the keychain is shut; `passwd` still takes it
      along, and signed in with the newest password `mail` works.
   4. bob: `mail` is not signed in; ann's keychain is not his.
   5. one byte of ann's file flipped: ann signs in and `mail` says the keychain did not open, and is not signed in.

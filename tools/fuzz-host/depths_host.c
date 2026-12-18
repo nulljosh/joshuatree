@@ -84,6 +84,14 @@ static const char *jt_text_hints(int face, const char *s, int room, char buf[96]
 }
 
 static int jt_scale(const struct jt_window_info *w) { (void)w; return 1; }
+/* 26.21.7: what libjt/arcade.h and the HUD draw with: a disc, a device-pixel fill (one to one here), no big text */
+static void jt_disc(struct jt_window_info *w, int cx, int cy, int r, unsigned c) {
+    for (int dy = -r; dy <= r; dy++) for (int dx = -r; dx <= r; dx++) if (dx * dx + dy * dy <= r * r) jt_fill(w, cx + dx, cy + dy, 1, 1, c);
+}
+static void jt_fill_dev(struct jt_window_info *w, int x, int y, int cw, int ch, unsigned c) { jt_fill(w, x, y, cw, ch, c); }
+static int jt_text_draw_pct(struct jt_window_info *w, int face, int x, int y, unsigned rgb, const char *s, int pct) {
+    (void)w; (void)face; (void)x; (void)y; (void)rgb; (void)s; (void)pct; return -1;
+}
 #define DEPTHS_GRAB(n) calloc(1, (n))
 #define _start depths_start
 #include "../../user/depths.c"
@@ -238,7 +246,7 @@ static void death_and_hud(void) {
     start(); mapon = 1; render();
     int c = 4, x0 = vw() - MW * c - 10, y0 = 10, mx, my; mappos(px, py, x0, y0, c, &mx, &my);   /* 26.17.0: rows drawn with y up */
     int seen_n = 0; for (int y = 0; y < MH; y++) for (int x = 0; x < MW; x++) seen_n += seen[y][x];
-    if (P(mx, my) != GREEN || seen_n < 8 || seen[14][1] || P(x0 + 1 * c + 1, y0 + (MH - 1 - 14) * c + 1) != 0x000E0D0C) FAIL("the minimap does not show you and only what you have seen (%d tiles seen)", seen_n);
+    if (P(mx, my) != GREEN || seen_n < 8 || seen[14][1] || P(x0 + 1 * c + 1, y0 + (MH - 1 - 14) * c + 1) != 0x000A1536)   /* 26.21.7: the map card's navy */ FAIL("the minimap does not show you and only what you have seen (%d tiles seen)", seen_n);
     key('m'); render();
     if (P(mx, my) == GREEN) FAIL("m did not hide the minimap");
 }
@@ -439,11 +447,98 @@ static void hud_fits(void) {
     WW = 800; WH = 540; jt_window_open_hires(&win);
 }
 
+/* 26.19.1: a shot and a death play out over time. The gun is drawn in several places over one shot; a killed creature
+   looks unlike both the living one and the stain partway, ends as the stain, and cannot bite or be shot while it dies. */
+static unsigned view_hash(int x0, int x1) {
+    unsigned h = 2166136261u;
+    for (int y = 0; y < vh(); y++) for (int x = x0; x < x1; x++) h = (h ^ pix[y * WW + x]) * 16777619u;
+    return h;
+}
+static void dump(const char *name) {   /* DEPTHS_FRAMES=dir writes the frames out as PPM to look at */
+    const char *dir = getenv("DEPTHS_FRAMES");
+    if (!dir) return;
+    char path[300]; snprintf(path, sizeof path, "%s/%s.ppm", dir, name);
+    FILE *f = fopen(path, "wb"); if (!f) return;
+    fprintf(f, "P6\n%d %d\n255\n", WW, vh());
+    for (int y = 0; y < vh(); y++) for (int x = 0; x < WW; x++) { unsigned c = pix[y * WW + x]; fputc(c >> 16 & 255, f); fputc(c >> 8 & 255, f); fputc(c & 255, f); }
+    fclose(f);
+}
+static int distinct(unsigned *v, int n) { int d = 0; for (int i = 0; i < n; i++) { int s = 0; for (int j = 0; j < i; j++) if (v[j] == v[i]) s = 1; d += !s; } return d; }
+static int setup_kind(int kind) {   /* the one creature of that kind in view, alone; returns its index */
+    start(); if (kind != GRUB) load(2);
+    awake = 0; flick = 232;
+    if (kind == SPITTER) place(9, 5, 128); else if (kind == BRUTE) place(8, 5, 0);
+    render();
+    int e = aim();
+    for (int i = 0; i < nfoes; i++) if (i != e) { foes[i].hp = 0; foes[i].die = 0; }
+    if (e >= 0 && foes[e].kind != kind) return -1;
+    return e;
+}
+static void calm(void) { kick = 0; puff = 0; flash = 0; }   /* the shot's own effects off, so a frame shows the creature alone */
+static void shot_and_death(void) {
+    static const char *KN[] = {"grub", "spitter", "brute"};
+    start(); awake = 0; render(); key(' ');
+    unsigned gh[32]; int flashes = 0;
+    for (int t = 0; t < 32; t++) {
+        render(); gh[t] = view_hash(WW / 2 - 90, WW / 2 + 90);
+        if (has(0x00FFF6D0)) flashes++;
+        if (t == 0 || t == 6 || t == 12 || t == 20 || t == 27) { char n[32]; snprintf(n, sizeof n, "shot%02d", t); dump(n); }
+        tick();
+    }
+    int nd = distinct(gh, 32);
+    if (nd < 8) FAIL("the gun and the view near it took %d different looks over one shot (want 8 or more)", nd);
+    if (flashes < 10) FAIL("the muzzle flash showed in %d ticks, not 10 or more", flashes);
+    render();
+    if (kick || puff || dirty) FAIL("a shot's animation never finished (kick %d, puff %d, dirty %d)", kick, puff, dirty);
+    /* a shot at a bare wall leaves a puff on it */
+    start(); awake = 0; for (int i = 0; i < nfoes; i++) foes[i].hp = 0;
+    render(); fire(); calm(); render(); static unsigned bare[sizeof pix / sizeof *pix]; memcpy(bare, pix, sizeof pix);
+    puff = PUFFT - 7; render(); unsigned with = view_hash(0, WW); dump("wall_puff");
+    int bright = 0; for (int i = 0; i < WW * vh(); i++) bright += lum(pix[i]) > lum(bare[i]) + 150;
+    if (bright < 60) FAIL("the puff on a far dark wall is %d bright pixels; want 60, or nobody sees it", bright);
+    puff = 0; render();
+    if (with == view_hash(0, WW)) FAIL("a shot at a wall leaves no puff");
+
+    for (int kind = GRUB; kind <= BRUTE; kind++) {
+        int e = setup_kind(kind);
+        if (e < 0) { FAIL("no %s ahead to shoot", KN[kind]); continue; }
+        unsigned alive = view_hash(0, WW), fr[13]; int n = 0;
+        foes[e].hp = 1; unsigned m = mark(); fire();
+        if (!said(m, "depths: hit 1") || foes[e].hp != 0) FAIL("the %s did not die on its last shell", KN[kind]);
+        for (int t = 0; t <= DIE; t++) {
+            if (t % 4 == 0 && n < 13) { calm(); render(); fr[n++] = view_hash(0, WW); char nm[40]; snprintf(nm, sizeof nm, "%s_die%02d", KN[kind], t); if (t % 8 == 0 || t == 4) dump(nm); }
+            tick();
+        }
+        calm(); render(); unsigned end = view_hash(0, WW);
+        foes[e].die = 0; render(); unsigned stain = view_hash(0, WW);
+        if (end != stain || foes[e].die) FAIL("the %s's death did not end as the stain (die %d)", KN[kind], foes[e].die);
+        if (fr[0] == stain) FAIL("the %s was already the stain on the frame it died", KN[kind]);
+        if (distinct(fr, n) < 7) FAIL("the %s's death showed %d different frames of %d (want 7 or more)", KN[kind], distinct(fr, n), n);
+        if (fr[5] == alive || fr[5] == stain) FAIL("the %s mid-death looks like the living one or the stain", KN[kind]);
+        /* dying: it does not bite, spit or take a shot */
+        setup_kind(kind); foes[e].hp = 1; fire(); awake = 1;
+        px = foes[e].x - (dirx() >> 1); py = foes[e].y - (diry() >> 1); foes[e].cool = 0; foes[e].bite = 90;
+        m = mark(); int sh = health;
+        for (int t = 0; t < 30; t++) tick();
+        if (health != sh || said(m, "depths: spit") || bolts[0].live) FAIL("the dying %s still bit or spat (health %d, was %d)", KN[kind], health, sh);
+        int tot = total, am = ammo, die = foes[e].die; m = mark();
+        key(' ');
+        if (total != tot || said(m, "depths: hit") || said(m, "depths: wounded") || foes[e].hp > 0 || aim() >= 0 || ammo != am - 1 || foes[e].die != die) FAIL("a shot at the dying %s counted or did something", KN[kind]);
+        awake = 0;
+    }
+    /* a wounded creature that survives flinches: it is drawn differently while its hit clock runs, then as before */
+    int e = setup_kind(BRUTE); unsigned base = view_hash(0, WW);
+    fire(); calm(); render(); unsigned fl = view_hash(0, WW); dump("brute_flinch");
+    foes[e].flash = 0; foes[e].hit = 0; for (int t = 0; t < 40; t++) tick();
+    calm(); render();
+    if (foes[e].hp != 2 || fl == base || view_hash(0, WW) != base) FAIL("a wounded brute does not flinch and then recover (hp %d)", foes[e].hp);
+}
+
 int main(void) {
     jt_window_open_hires(&win);
     if (!buffers()) { puts("FAIL: no buffers"); return 1; }
-    first_shot(); art_and_light(); autoplay(); textures_and_light(); doors_and_levels(); pickups(); shots(); spitting(); death_and_hud(); strafing(); running(); review_fixes(); wide_window(); tiny_windows(); hud_fits(); random_play();
+    first_shot(); art_and_light(); autoplay(); textures_and_light(); doors_and_levels(); pickups(); shots(); spitting(); death_and_hud(); strafing(); running(); review_fixes(); shot_and_death(); wide_window(); tiny_windows(); hud_fits(); random_play();
     if (fails) { printf("FAIL: %d Depths rule(s) broke\n", fails); return 1; }
-    puts("PASS: Depths on the host under ASan and UBSan: the first shot downs the grub ahead; walls are textured, brick then stone, the floor and ceiling lit near and dark far; torches flame on the walls and light the floor warm, the grub's eyes glow, a shot flashes, walking sways the gun; a plain player gets through both levels; a locked door holds without the key and opens with it; level 1's pale door leads to level 2, whose pale door is the way out; health packs heal 25 to 100 and wait at full health, shells add 10 to at most 50 and wait while you carry 50, the key is carried; a brute takes three shots, a spitter two, no shells no shot; a spitter's bolt hurts 8 and dies on walls; death tints the view red; the minimap shows you and only what you have seen, m hides it; a window wider than 1024 is drawn to its edge, one as small as 1 x 1 draws nothing outside itself; the HUD's texts never overlap at any width; 60000 steps of random play at two window sizes kept every count in range");
+    puts("PASS: Depths on the host under ASan and UBSan: the first shot downs the grub ahead; walls are textured, brick then stone, the floor and ceiling lit near and dark far; torches flame on the walls and light the floor warm, the grub's eyes glow, a shot flashes, walking sways the gun; a shot kicks the gun through several heights and flashes long enough to see, puffs on the wall, and a creature flinches or dies over half a second (reeling, sagging, throwing bits, then the stain) without biting, spitting or taking a shot; a plain player gets through both levels; a locked door holds without the key and opens with it; level 1's pale door leads to level 2, whose pale door is the way out; health packs heal 25 to 100 and wait at full health, shells add 10 to at most 50 and wait while you carry 50, the key is carried; a brute takes three shots, a spitter two, no shells no shot; a spitter's bolt hurts 8 and dies on walls; death tints the view red; the minimap shows you and only what you have seen, m hides it; a window wider than 1024 is drawn to its edge, one as small as 1 x 1 draws nothing outside itself; the HUD's texts never overlap at any width; 60000 steps of random play at two window sizes kept every count in range");
     return 0;
 }

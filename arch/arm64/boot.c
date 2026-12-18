@@ -150,7 +150,7 @@ static int ptr_due;
 void pointer_flush(void) { if (ptr_due) { ptr_due = 0; pointer_moved(); } }
 void kinput(unsigned type, unsigned code, int value);
 int settings_natural(void); int settings_point(int axis, int v);   /* settings.c */
-static void tp_emit(unsigned type, unsigned code, int value) { kinput(type, code, type == 2 && code == 8 && settings_natural() ? -value : value); }   /* 26.21.0: the wheel setting is not the trackpad's, input_event turns it back */   /* the trackpad's mouse events come back in here */
+static void tp_emit(unsigned type, unsigned code, int value) { kinput(type, code, type == 2 && code == 8 && settings_natural() ? -value : value); }   /* 26.24.0: the wheel setting is not the trackpad's, input_event turns it back */   /* the trackpad's mouse events come back in here */
 #include "trackpad.h"
 void input_event(struct input_event e) {
     static int first_key;
@@ -180,7 +180,7 @@ void input_event(struct input_event e) {
         uart_puts("key "); uart_dec(e.code); uart_puts(e.value ? " down\n" : " up\n");
         pointer_flush();   /* the moves queued before this press land first: a drag ends where the pointer let go */
         if (e.code == 272 && e.value) pointer_click();
-        else if (e.code == 272) { drag_end(); app_drag = 0; }
+        else if (e.code == 272) { drag_end(); app_drag = 0; int s = (int)window_scale(); void browser_release(int lx, int ly); browser_release((int)mouse_x / s, (int)mouse_y / s); }
         return;
     }
     if (e.type == 1 && (e.code == 29 || e.code == 97)) ctrl_held = e.value != 0;                          /* Ctrl, either side; the key still echoes below */
@@ -229,7 +229,7 @@ void input_event(struct input_event e) {
     } else if (e.type == 2) {                                                                              /* EV_REL: a mouse, clamped to the screen */
         int v = (int)e.value;
         if (e.code == 8) { wheel_acc += settings_natural() ? -v : v; return; }   /* REL_WHEEL: only the Browser reads it, once per report (the SYN below), so a burst of notches is one scroll and one paint */
-        if (e.code < 2) v = settings_point((int)e.code, v);   /* 26.21.0: Settings, Mouse */
+        if (e.code < 2) v = settings_point((int)e.code, v);   /* 26.24.0: Settings, Mouse */
         if (e.code == 0) { int x = (int)mouse_x + v; mouse_x = x < 0 ? 0 : x >= (int)fb_w ? (int)fb_w - 1 : (unsigned)x; }
         else if (e.code == 1) { int y = (int)mouse_y + v; mouse_y = y < 0 ? 0 : y >= (int)fb_h ? (int)fb_h - 1 : (unsigned)y; }
         mouse_moved = 1;
@@ -354,7 +354,7 @@ unsigned hear_fake(short *pcm, unsigned max) {   /* ask.c's `hear` on the hearte
 #endif
 }
 int bt_link_live(void);
-void input_drain(void) { usb_poll(); virtio_input_poll(); if (bt_link_live()) bt_poll();   /* 26.21.0: a Bluetooth mouse stood still in these waits */
+void input_drain(void) { usb_poll(); virtio_input_poll(); if (bt_link_live()) bt_poll();   /* 26.24.0: a Bluetooth mouse stood still in these waits */
     pointer_flush(); key_repeat_tick(); audio_pump(); }   /* ask.c, between agent steps and in every wait while `sam` thinks: the keys that queued, a held key repeating, and the sound */
 
 void main(void) {

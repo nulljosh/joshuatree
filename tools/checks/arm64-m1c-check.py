@@ -210,6 +210,17 @@ def shoot(name, qemu_args, image, size=(800, 600), hover=False):
                 if bad_px: off.append(f"{TILE_NAMES[slot]} ({bad_px} px)")
             if off: fails.append(f"{name}: dock tiles differ from the shared icon art (kernel/icon_art.h): {', '.join(off)}")
             else: print(f"  ok: {name} the other 10 dock tiles are the shared icon art, pixel for pixel")
+        if s2 == 2 and icon * s2 < ART_SIZE and not hover:           # 26.21.0: each tile's soft bottom row melts into its shadow: no paler, no darker than the rows either side of it
+            pale = []
+            for slot in range(TILES):
+                x0 = (dock_x0 + 10 + slot * (icon + 6)) * s2; yb = y0 + icon * s2 - 1; n = 0
+                for i in range(icon * s2 * 3 // 10, icon * s2 * 7 // 10):
+                    up, edge, dn = ((c[0] * 299 + c[1] * 587 + c[2] * 114) // 1000 for c in (at(x0 + i, yb - 1), at(x0 + i, yb), at(x0 + i, yb + 1)))
+                    if edge > max(up, dn) + 14 or edge < min(up, dn) - 14:   # brightness: a glass rim may be tinted, and the art's last row a little darker (Mail, 11)
+                        n += 1; worst = (up, edge, dn)
+                if n >= 3: pale.append(f"{TILE_NAMES[slot]} ({n} px, above/edge/below {worst})")   # a line, not a speck: Mail's envelope has one pixel 15 darker there
+            if pale: fails.append(f"{name}: a line between the dock icons and their shadow: {', '.join(pale)}")
+            else: print(f"  ok: {name} every dock icon's bottom edge melts into its shadow")
         for what, (x, y), c in want:
             i = (y * w + x) * 3; got = tuple(px[i:i + 3])
             if got != c: fails.append(f"{name}: {what} at {(x, y)}: got {got}, want {c}")

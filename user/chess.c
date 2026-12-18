@@ -13,6 +13,7 @@
 #include "jtsys.h"
 #include "libjt/text.h"
 #include "libjt/hires.h"
+#include "libjt/arcade.h"
 #define CH_DATA JT_DATA
 #include "chess_core.h"
 
@@ -23,19 +24,25 @@
 #else
 static int dark JT_DATA;
 #endif
-#define BG     (dark ? 0x001C1C1Eu : 0x00FAF8F6u)
-#define LINE   (dark ? 0x0048484Au : 0x00D9D3CAu)
-#define LIGHT  0x00F1E6D6
-#define DARK   0x00C29A74
-#define LASTL  0x00E8C9A0
-#define LASTD  0x00B98455
-#define SEL    0x000062CC
-#define INK    0x001C1C1E
-#define CREAM  0x00FAF8F4
-#define EBONY  0x00302C29
-#define HINT   (dark ? 0x00AEAEB2u : 0x0075726Eu)
-#define WIN    (dark ? 0x005CC98Au : 0x002F7B4Fu)
-#define TOP    40
+/* 26.21.6: Chess joined the games' arcade look: a blue board in a dark well in the navy arena, amber on the last move
+   and the picked piece, and a side card with what is happening, the move number in scoreboard digits and the keys. */
+#define BAND    (dark ? 0x000A1226u : 0x000E1C44u)   /* the arena */
+#define PANEL   (dark ? 0x00050A1Cu : 0x000A1536u)   /* the board's well and the side card */
+#define TEXTW   (dark ? 0x00F2F6FFu : 0x00F2F6FFu)
+#define BANDDIM (dark ? 0x009BAAD0u : 0x00A9B9E2u)
+#define SUBINK  (dark ? 0x00B6C4E6u : 0x00B6C4E6u)
+#define LIGHT  0x00DCE6F7   /* the squares, the same in both themes */
+#define DARK   0x006E8CC6
+#define AMBER  0x00FFB020
+#define AMBERHI 0x00FFD474
+#define SEL    AMBER
+#define INK    0x000E1C44   /* the pieces' outline and the cursor */
+#define CREAM  0x00FFFFFF
+#define EBONY  0x001C2233
+#define WIN    0x0034D399
+#define OX     14         /* the arena's margin */
+#define PADW   10         /* the well's padding */
+#define LBL    14         /* room for the rank numbers and the file letters */
 
 static struct jt_window_info win JT_DATA = {0, 0, 0, 0};
 static struct ch_pos game JT_DATA;
@@ -73,35 +80,50 @@ static void piece(int pc, int x, int y) {
 static void square(int i) {   /* a1 is bottom left: White plays up the screen */
     int f = i & 7, r = i >> 3, x = bx + f * sq, y = by + (7 - r) * sq, light = (f + r) & 1;
     int last = i == last_from || i == last_to;
-    rect(x, y, sq, sq, light ? (last ? LASTL : LIGHT) : (last ? LASTD : DARK));
+    unsigned base = light ? LIGHT : DARK;
+    rect(x, y, sq, sq, last ? jt_mix(base, AMBER, 2, 5) : base);
     if (game.b[i]) piece(game.b[i], x, y);
     if (i == sel) { rect(x, y, sq, 3, SEL); rect(x, y + sq - 3, sq, 3, SEL); rect(x, y, 3, sq, SEL); rect(x + sq - 3, y, 3, sq, SEL); }
     else if (i == cur && !over) { rect(x + 2, y + 2, sq - 4, 2, INK); rect(x + 2, y + sq - 4, sq - 4, 2, INK); rect(x + 2, y + 2, 2, sq - 4, INK); rect(x + sq - 4, y + 2, 2, sq - 4, INK); }
 }
-static void band(void) {
-    rect(0, 0, (int)win.width, TOP, BG);
-    rect(0, TOP - 1, (int)win.width, 1, LINE);
+static void band(void) {   /* the side card: the title, the move number, what is happening, the keys */
+    int W = (int)win.width, H = (int)win.height;
+    int kx = bx + 8 * sq + PADW + 14, kw = W - OX - kx, kh = H - 2 * OX;
+    if (kw < 140) return;
+    jt_rrect(&win, kx, OX, kw, kh, 12, PANEL);
     int st = ch_status(&game);
-    const char *msg = st == 1 ? (game.side ? "Checkmate. You win. n plays again." : "Checkmate. The computer wins. n plays again.")
-                    : st == 2 ? "Stalemate, a draw. n plays again." : st == 3 ? "Only kings left, a draw. n plays again."
-                    : typed[0] ? typed : ch_in_check(&game) ? "Check. Your move." : said[0] ? said : "Your move: arrows and Enter, a click, or type e2e4   n new game   esc closes";
+    const char *msg = st == 1 ? (game.side ? "Checkmate. You win." : "Checkmate. The computer wins.")
+                    : st == 2 ? "Stalemate, a draw." : st == 3 ? "Only kings left, a draw."
+                    : typed[0] ? typed : ch_in_check(&game) ? "Check. Your move." : said[0] ? said : "Your move. You play White.";
+    int tx = kx + 18, ty = OX + 14, th = jt_text_height(JT_FACE_BOLD), big = jt_scale(&win) >= 2, inner = kw - 36;
+    if (!big || jt_text_draw_pct(&win, JT_FACE_BOLD, tx, ty, TEXTW, "Chess", 200) < 0) text("Chess", tx, ty, TEXTW, JT_FACE_BOLD);
+    ty += th * (big ? 2 : 1) + 12;
+    int w1 = jt_number(&win, tx, ty, (unsigned)(moves + 1), AMBER);   /* moves counts yours: the one you are on */
+    text("move", tx + w1 + 10, ty + JT_DH - th, AMBERHI, JT_FACE_BOLD);
+    ty += JT_DH + 16;
     char fit[96];
-    text(jt_text_hints(JT_FACE_BODY, msg, (int)win.width - 32, fit), 16, 12, st == 1 && game.side ? WIN : HINT, JT_FACE_BODY);
+    text(jt_text_hints(JT_FACE_BOLD, msg, inner, fit), tx, ty, st == 1 && game.side ? WIN : st ? AMBERHI : TEXTW, JT_FACE_BOLD);
+    ty += th + 14;
+    const char *keys[4] = {"Arrows and Enter, or a click", "or type a move: e2e4", over ? "n plays again" : "n starts a new game", "esc closes"};
+    for (int i = 0; i < 4 && ty + th < OX + kh - 8; i++) { text(jt_text_hints(JT_FACE_BODY, keys[i], inner, fit), tx, ty, i < 2 ? SUBINK : BANDDIM, JT_FACE_BODY); ty += th + 5; }
 }
 static void full(void) {
 #if !defined(__i386__)
     dark = jt_dark();
 #endif
-    sq = ((int)win.height - TOP - 32) / 8;
-    if (((int)win.width - 48) / 8 < sq) sq = ((int)win.width - 48) / 8;
+    int W = (int)win.width, H = (int)win.height;
+    sq = (H - 2 * OX - 2 * PADW - LBL) / 8;
+    if ((W - 2 * OX - 2 * PADW - LBL - 200) / 8 < sq) sq = (W - 2 * OX - 2 * PADW - LBL - 200) / 8;
     if (sq < 16) sq = 16;
-    bx = ((int)win.width - 8 * sq) / 2; by = TOP + 10;
-    rect(0, TOP, (int)win.width, (int)win.height - TOP, BG);
+    bx = OX + PADW + LBL; by = OX + PADW;
+    rect(0, 0, W, H, BAND);
+    jt_rrect(&win, OX, OX, 8 * sq + 2 * PADW + LBL, 8 * sq + 2 * PADW + LBL, 12, PANEL);
     for (int i = 0; i < 64; i++) square(i);
+    int lh = jt_text_height(JT_FACE_BODY);
     for (int k = 0; k < 8; k++) {
         char c[2] = {(char)('a' + k), 0}, r[2] = {(char)('8' - k), 0};
-        text(c, bx + k * sq + sq / 2 - 4, by + 8 * sq + 4, HINT, JT_FACE_BODY);
-        text(r, bx - 16, by + k * sq + sq / 2 - 8, HINT, JT_FACE_BODY);
+        text(c, bx + k * sq + (sq - jt_text_width(JT_FACE_BODY, c)) / 2, by + 8 * sq + 2, BANDDIM, JT_FACE_BODY);
+        text(r, bx - LBL + (LBL - jt_text_width(JT_FACE_BODY, r)) / 2 - 2, by + k * sq + (sq - lh) / 2, BANDDIM, JT_FACE_BODY);
     }
     band();
 }

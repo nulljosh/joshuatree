@@ -125,7 +125,7 @@ static int weather_get(const char *url, char *out, unsigned cap) {   /* WEATHER.
     heap_release(mark);
     return ok ? (int)n : 0;
 }
-int feeds_weather_of(const char *town, char *out, unsigned cap) {   /* 26.21.0, Samantha: letters, spaces, - and ' only (samlocal.h) */
+int feeds_weather_of(const char *town, char *out, unsigned cap) {   /* 26.24.0, Samantha: letters, spaces, - and ' only (samlocal.h) */
     char url[sizeof WEATHER_URL + 6 + 3 * 40]; unsigned k = 0;
     if (!net_get_gateway()) return 0;
     for (const char *p = WEATHER_URL "?city="; *p; p++) url[k++] = *p;

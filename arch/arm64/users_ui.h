@@ -133,7 +133,7 @@ static void us_run(void) {   /* the gate is open: do the pending change */
         us_done(!r, good, 0);
     }
 }
-/* 26.21.0, Log in automatically: an admin turns it on for one account with that account's own password, so nobody signs the
+/* 26.24.0, Log in automatically: an admin turns it on for one account with that account's own password, so nobody signs the
    Pi in as someone else for good. Off needs none. One name at a time: the last one turned on. */
 static void us_auto_said(int r, const char *name) {
     us_leave_secret(); us_wipe(); us_view = UV_DETAIL; us_sel = 2;

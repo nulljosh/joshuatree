@@ -109,12 +109,12 @@ try:
     assert win(a) != win(b), "Keyrate: typing changed nothing"
     keep("keyrate", b); close("keyrate")
     # 15.12.0: a held arrow or a mouse drag slides the paddle in Bricks, a held key keeps turning in Depths (JT_SYS_HELD, JT_EV_DRAG)
-    def paddle():   # the left edge of the 72 px ink bar near the window's bottom
+    def paddle():   # the left edge of the 72 px amber bar near the window's bottom (26.21.2: amber, and 14 px up off the arena's margin)
         im = shot("hold")
-        for y in range(WIN[3] - 70, WIN[3] - 8):
+        for y in range(WIN[3] - 120, WIN[3] - 8):
             run = 0
             for x in range(WIN[0], WIN[2]):
-                run = run + 1 if im.getpixel((x, y)) == (0x1C, 0x1C, 0x1E) else 0
+                run = run + 1 if im.getpixel((x, y)) in ((0xFF, 0xB0, 0x20), (0xFF, 0xF3, 0xDD)) else 0
                 if run == 60: return x - 59
         raise AssertionError("Bricks: no paddle found")
     def button(down): command("input-send-event", {"events": [{"type": "btn", "data": {"button": "left", "down": down}}]}); time.sleep(.15)

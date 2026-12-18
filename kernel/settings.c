@@ -159,6 +159,7 @@ void settings_load(void){
         while (k < line_end && buf[k] >= '0' && buf[k] <= '9') { val = val * 10 + (buf[k] - '0'); k++; }
         if (neg) val = -val;
         if (is_wind) wind_enabled = (val != 0);
+        else if (key_is(buf + start, keylen, "barweather")) menubar_weather = (val != 0);
         else if (is_dock && val >= 5 && val <= 25) dock_scale_pct = val;
         else if (is_wall && val >= WALL_PHOTO && val <= WALL_INK) wall_theme = val;
         else if (is_llmport && val > 0 && val <= 65535) llm_port = val;
@@ -170,6 +171,8 @@ void settings_save(void){
     int n = 0;
     const char *k1 = "wind="; while (*k1) buf[n++] = *k1++;
     buf[n++] = wind_enabled ? '1' : '0'; buf[n++] = '\n';
+    const char *k9 = "barweather="; while (*k9) buf[n++] = *k9++;
+    buf[n++] = menubar_weather ? '1' : '0'; buf[n++] = '\n';
     const char *k2 = "dock="; while (*k2) buf[n++] = *k2++;
     if (dock_scale_pct >= 10) buf[n++] = '0' + dock_scale_pct / 10;
     buf[n++] = '0' + dock_scale_pct % 10;

@@ -230,7 +230,7 @@ once|1|QEMU vmmouse absolute-pointer round trip|./tools/checks/vmmouse-check.sh
 once |3|Calendar date math, host harness|./tools/checks/check-calendar.sh
 once|4|Settings click acts on the row actually clicked|./tools/checks/settingsclick-check.sh
 once|3|Settings Location geocodes, persists, and fails clean|python3 ./tools/checks/location-check.py
-once|1|Wallpaper defaults to Satellite on a fresh boot|./tools/checks/walldefault-check.sh
+once|1|Wallpaper defaults to Dunes on a fresh boot|./tools/checks/walldefault-check.sh
 once|0|Idle tour's Settings visit doesn't change the wallpaper theme|python3 ./tools/checks/walldemo-regression-check.py
 once|1|Wallpaper compose: Map and Satellite fetch distinct, byte-correct buffers (hermetic, fake tile server)|python3 ./tools/checks/wallcompose-check.py
 once|3|Notes editor chrome doesn't redraw on plain keystrokes|./tools/checks/editorflash-check.sh
@@ -243,13 +243,14 @@ once|1|Notes autosave: a changed note saves itself about two seconds after the l
 once|3|Books (2.66): the ring-3 reader lists BOOKS/, refuses a book over 3 MB, turns two pages, saves the page to BOOKS/TEST.POS and reopens on it after a reboot|python3 ./tools/checks/books-check.py
 once|0|Terminal grid draws the mono face at its true advance|python3 ./tools/checks/termmono-check.py
 once|1|Terminal's runtime-TTF text is real antialiased rasterization with a driftless monospace grid|python3 ./tools/checks/termsharp-check.py
-once|4|Panes: independent scrollback per tab, tab rail, activity dot on a background tab, close, split panes with their own shells|python3 ./tools/checks/panes-check.py
+once|4|jmux (was Panes): independent scrollback per workspace, workspace rail with names and states, Ctrl+N jump, broadcast, activity dot on a background tab, close, split panes with their own shells|python3 ./tools/checks/panes-check.py
 once|4|Apple-menu hover stays cheap, clock redraws on a minute change|./tools/checks/menuclock-check.sh
 once|2|Lock Screen: menu item locks, Esc cannot bypass, password unlocks|python3 ./tools/checks/lockscreen-check.py
 once|2|Multi-window chrome doesn't redraw on plain keystrokes|./tools/checks/mwkeyflash-check.sh
 once|2|Drawing lands offscreen, window_present puts it on screen|./tools/checks/backbuffer-check.sh
 once|4|Multi-window apps draw exactly one toolbar, not two|./tools/checks/mwdupetoolbar-check.sh
-once |3|Nimbus guide (9.0.0): the Build a Nimbus chapter has its seven steps, names only real files and scripts, covers every part in bom.csv, and promises only screens arm64-screens-check boots|python3 ./tools/checks/guide-nimbus-check.py
+once |3|Nimbus guide (9.0.0): the Build a Nimbus chapter has its seven steps, names only real files and scripts, covers every part in the three parts lists, and promises only screens arm64-screens-check boots|python3 ./tools/checks/guide-nimbus-check.py
+once |3|Nimbus family (26.22.0): every print file of the computer, keyboard and mouse is a closed solid on a 256 mm bed at the size the print sheet says; the keyboard and mouse build again and refuse a bad fit (that half skips without uv and manifold3d)|python3 ./tools/checks/nimbus-family-check.py
 once |3|World fonts (9.2.0): every character past Latin-1 in lang.c's plain rows is in world_font.h, and lang_hi.h was shaped from the Hindi row lang.c has|python3 ./tools/checks/lang-fonts-check.py
 once |3|CI manifest: every ci-suite row splits into mode, shard, name and a runnable command, so a pipe inside a name (8.3.0) cannot hand bash half a sentence|python3 ./tools/checks/ci-manifest-check.py
 once |1|JPEG decoder, host harness (baseline and, since 6.46.0, progressive)|./tools/checks/jpeg-host-check.sh
@@ -360,8 +361,10 @@ once|1|user/libc float text (22.1.0): 4000 doubles through 15 printf formats mat
 once|4|Lua 5.4.7 on the Pi (22.1.0): lua -v, a quoted -e chunk, and a script of 20 libc tests (exact floats, musl maths, pcall, gc, files, time) in headless QEMU|python3 ./tools/checks/arm64-lua-check.py
 once|5|Pledge, unveil and ASLR on the Pi (23.1.0, 23.2.0): tools/checks/pledge/escape.c jumps into its data and heap, writes its code, tries six paths past its unveil and two calls it pledged away, and each is refused; four runs see its code, stack and heap move, in headless QEMU|python3 ./tools/checks/arm64-pledge-check.py
 once|5|Lua's own test suite on the Pi (23.0.0): all.lua in portable and soft mode ends "final OK !!!", over long names, 64 KB opens, shared descriptors and a 1 MiB app stack, in headless QEMU|python3 ./tools/checks/arm64-lua-suite-check.py
-once|6|QuickJS on the Pi (26.1.0): qjs -e prints 42, and five of QuickJS's own tests (language, builtin, closure, loop, bigint) exit 0, over the 896 KiB app window and user/libc's new pieces, in headless QEMU|python3 ./tools/checks/arm64-qjs-check.py
+once|6|QuickJS on the Pi (26.1.0): qjs -e prints 42, and five of QuickJS's own tests (language, builtin, closure, loop, bigint) exit 0, over the 1920 KiB app window and user/libc's new pieces, in headless QEMU|python3 ./tools/checks/arm64-qjs-check.py
 once|6|Scripts leave the DOM Chrome leaves (26.2.0): user/jsdom.c with QuickJS on the host runs the six pages in tools/web/js (one with <script src> files, 26.3.0; one clicked six times, 26.4.0; a form handled in the page, 26.6.0; one typed into, 26.7.0; a box, radio and select, 26.8.0; custom elements, 26.14.0; shadow DOM composed as drawn, 26.15.0) and matches Chrome, and nav/ pages go where a browser would's recorded DOM, and jsdom_prelude.h is current|python3 ./tools/checks/jsdom-host-check.py
+once|5|Blackcomb's 3D is Chrome's (26.23.0): shader numbers, and a three.js scene with soft shadows, fog and a texture within 4 of 255 on 99% of pixels|python3 ./tools/checks/webgl-host-check.py
+once|6|A page that draws in 3D goes on running in Blackcomb (26.23.0): the canvas moves, drags and the wheel reach its scripts, three.js runs, and leaving the page ends it, in headless QEMU|python3 ./tools/checks/arm64-webgl-check.py
 once|7|Blackcomb runs a page's scripts in qjs at EL0 (26.2.0): six scripted pages draw what their scripts leave, their <script src> files fetched in order (26.3.0), and six clicks reach clicks.html's scripts and draw as the host does after them (26.4.0), and a script's location.href and a load-time redirect are followed (26.6.0), and typing into drawn fields reaches type.html's scripts (26.7.0), and a box, radio and select reach controls.html's (26.8.0), as jtlayout --js does on the host, and a script that never ends is stopped after 8 s with the page still shown, in headless QEMU|python3 ./tools/checks/arm64-webjs-check.py
 once|1|Burrow view switcher: List/Icons choice is saved to BURROW.TXT and a fresh run reads it back|python3 ./tools/checks/filesview-check.py
 once|3|Demo canvas fills its frame, pixelated only at an exact 1:1 map|node ./tools/checks/democrisp-check.mjs
@@ -512,7 +515,7 @@ once|8|ARM64 boot health: the Pi image boots on QEMU's raspi4b with no FAIL line
 once|8|ARM64 quiet boot: the Pi image's boot log window is never drawn, no dock label plays by itself (raspi4b at 1080p)|python3 ./tools/checks/arm64-boot-quiet-check.py
 once|8|ARM64 quiet boot and Wi-Fi fan: no Console window at boot (flat wallpaper where it was), a dock click opens it with the buffered log, the fan is dimmed grey when not joined and flat ink when joined, never blue|python3 ./tools/checks/arm64-quietboot-check.py
 once|5|ARM64 boot splash: neutral grey ground, no terracotta pixel, the tree mark crisp in ink with strong edge contrast, a grey bar|python3 ./tools/checks/arm64-splash-check.py
-once |3|Pi card flasher: kernel, firmware and tools/pi-config.txt land on a stand-in card, and what was there is kept as .bak (skips where the tools are missing)|bash ./tools/checks/flash-pi-check.sh
+once |10|Pi card flasher: kernel, firmware and tools/pi-config.txt land on a stand-in card, and what was there is kept as .bak (skips where the tools are missing)|bash ./tools/checks/flash-pi-check.sh
 once |3|ARM64 RNG200 full seeds, health faults, bounded waits and wiped failures (host harness)|python3 ./tools/checks/arm64-rng-check.py
 once |3|ARM64 clock accepts bounded HTTPS dates only, never before the build or an accepted clock (host harness)|python3 ./tools/checks/arm64-clock-check.py
 once|10|ARM64 sam speed: sums answered on the Pi with nothing sent, a stalled service stops at 30 seconds and is asked once, the timing line prints (skips where the tools are missing)|python3 ./tools/checks/arm64-samfast-check.py

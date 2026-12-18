@@ -12,6 +12,12 @@
  * out each get a screen with the time and the count. Up and Down (or w and s) walk, Left and Right (or a and d) turn,
  * space fires. Space after an end plays again, esc closes.
  *
+ * 26.21.0: a shot now plays out. The gun kicks up and settles over 280 ms with a pump and a spent shell thrown out,
+ * the muzzle flash holds about 120 ms, and a puff of dust and sparks shows where it landed (a spray on a creature).
+ * A creature that survives flinches. One that dies reels to a side, sags, throws a few bits and settles into its
+ * stain over half a second; while it does it cannot bite, spit or be shot, and a wall still hides it. The clocks
+ * (kick, puff, a creature's hit and die) run before the idle check in tick(), so it all plays before you move.
+ *
  * Same clock as user/paddle.c: one step per kernel tick from SYS_TASKS. A frame is rendered only when something
  * changed, at most every third tick.
  *
@@ -22,6 +28,7 @@
 #include "jtsys.h"
 #include "libjt/text.h"
 #include "libjt/hires.h"
+#include "libjt/arcade.h"
 
 #define CEIL  0x002A2724
 #define FLOOR 0x005A534B
@@ -53,6 +60,9 @@
 #define TS 64            /* texels a side */
 #define LIT 0x01000000u  /* a texel or art colour that is its own light: a flame, an eye, a bolt */
 #define HUDH 30
+#define NAVY    0x000E1C44   /* 26.21.7: the HUD and its cards, in the games' navy */
+#define TEXTW   0x00F2F6FF
+#define BANDDIM 0x00A9B9E2
 #define MAXE 10
 #define MAXI 8
 #define MAXB 6
@@ -315,11 +325,11 @@ static const char FLASH[] =   /* 12 x 7 */
 
 enum { GRUB, SPITTER, BRUTE };
 enum { T_WALL, T_TORCH0, T_TORCH1, T_EXIT, T_LOCK, T_FLOOR, T_CEIL, NTEX };
-struct foe { int x, y, kind, hp, flash, bite, cool; };
+struct foe { int x, y, kind, hp, flash, bite, cool, die, hit, dir; };   /* die: ticks left of its death, hit: of its flinch, dir: the side it reels to (+1 or -1) */
 struct item { int x, y, kind, taken; };
 struct bolt { int x, y, dx, dy, live; };
 static struct jt_window_info win JT_DATA = {0, 0, 0, 0};
-static struct foe foes[MAXE] JT_DATA = {{0, 0, 0, 0, 0, 0, 0}};
+static struct foe foes[MAXE] JT_DATA = {{0, 0, 0, 0, 0, 0, 0, 0, 0, 1}};
 static struct item items[MAXI] JT_DATA = {{0, 0, 0, 0}};
 static struct bolt bolts[MAXB] JT_DATA = {{0, 0, 0, 0, 0}};
 static char map[MH][MW] JT_DATA = {{0}};
@@ -333,6 +343,12 @@ static unsigned char lv[MH + 1][MW + 1] JT_DATA = {{0}};   /* torch light at eac
 static int bob JT_DATA = 0, flick JT_DATA = 232, torch_seen JT_DATA = 0, ready JT_DATA = 0;   /* how far you have walked (the gun sways), the flames' flicker */
 static int nfoes JT_DATA = 0, nitems JT_DATA = 0, px JT_DATA = 0, py JT_DATA = 0, ang JT_DATA = 0, health JT_DATA = 0;
 static int kills JT_DATA = 0, total JT_DATA = 0, level JT_DATA = 1, ammo JT_DATA = 0, haskey JT_DATA = 0, mapon JT_DATA = 1;
+#define DIE 50   /* a death lasts half a second */
+#define PUFFT 20   /* a puff lasts 200 ms */
+#define KICKT 28   /* a shot's recoil lasts 280 ms */
+static int kick JT_DATA = 0, puff JT_DATA = 0, pfx JT_DATA = 0, pfy JT_DATA = 0, pfh JT_DATA = 50;   /* the gun's recoil clock, the puff where a shot landed (world spot, height in % of a wall, ticks left) */
+static char pfc JT_DATA = 'x';   /* the puff's colour */
+static const signed char KICK[KICKT] = {-12,-14,-13,-11,-9,-7,-5,-4,-3,-2,-1,0,0,2,4,6,7,7,6,4,3,2,1,0,0,0,0,0};   /* gun height: up, then settling, then the pump (in 1/100 of the gun) */
 static int over JT_DATA = 0, flash JT_DATA = 0, hurt JT_DATA = 0, dirty JT_DATA = 1, awake JT_DATA = 0;   /* awake: you walked, turned or fired */
 static int played JT_DATA = 0, note_t JT_DATA = 0;   /* ticks played; how long the note shows */
 static const char *note JT_DATA = 0;
@@ -554,7 +570,7 @@ static void load(int lv) {
         if ((c == 'M' || c == 'S' || c == 'B') && nfoes < MAXE) {
             struct foe *f = &foes[nfoes];
             f->x = cx; f->y = cy; f->kind = c == 'M' ? GRUB : c == 'S' ? SPITTER : BRUTE;
-            f->hp = f->kind + 1; f->flash = 0; f->bite = 0; f->cool = 90 + 37 * nfoes++;
+            f->hp = f->kind + 1; f->die = 0; f->hit = 0; f->dir = 1; f->flash = 0; f->bite = 0; f->cool = 90 + 37 * nfoes++;
         }
         if ((c == 'h' || c == 'a' || c == 'k') && nitems < MAXI) { struct item *it = &items[nitems++]; it->x = cx; it->y = cy; it->kind = c; it->taken = 0; }
     }
@@ -562,7 +578,7 @@ static void load(int lv) {
     dirty = 1;
 }
 static void start(void) {
-    total = 0; health = 100; ammo = 20; over = 0; flash = 0; hurt = 0; awake = 0; played = 0; note_t = 0;
+    total = 0; health = 100; ammo = 20; over = 0; flash = 0; kick = 0; puff = 0; hurt = 0; awake = 0; played = 0; note_t = 0;
     load(1);
 }
 
@@ -698,6 +714,40 @@ static void art(const char *a, int w, int h, int left, int top, int width, int h
         }
     }
 }
+static void flinch(const struct foe *e, int w, int *fx, int *fy) {   /* a wounded creature jerks away from the shot and squats, then recovers */
+    if (e->hit <= 0) return;
+    *fx = e->dir * w * e->hit / 70; *fy = w * e->hit / 90;
+}
+/* A creature dying: t counts 0..DIE. It is knocked off to one side (white at first), sags and shrinks into the
+   stain's box, throws a few bits, then the stain settles in. Bigger kinds sag later and throw more. */
+static void dying(const struct foe *e, int sx, int floor, int sh, int ty, struct lf f) {
+    int t = DIE - e->die, ch = sh * 9 / 100, cw = ch * CORPSE_W / CORPSE_H, h, w, ph, delay = e->kind == BRUTE ? 10 : e->kind == SPITTER ? 6 : 3, n = e->kind == BRUTE ? 7 : e->kind == SPITTER ? 5 : 3;
+    const char *a; int aw, ah, fr = ((e->x + e->y) >> 14) & 1;
+    char bc = e->kind == GRUB ? 'j' : e->kind == SPITTER ? 'L' : 'N', bd = e->kind == GRUB ? 'C' : e->kind == SPITTER ? 'w' : 'O';   /* a bit's two colours */
+    if (e->kind == GRUB) { a = fr ? GRUB1 : GRUB0; aw = GRUB0_W; ah = GRUB0_H; ph = 38; }
+    else if (e->kind == SPITTER) { a = fr ? SPIT1 : SPIT0; aw = SPIT0_W; ah = SPIT0_H; ph = 72; }
+    else { a = fr ? BRUTE1 : BRUTE0; aw = BRUTE0_W; ah = BRUTE0_H; ph = 95; }
+    h = sh * ph / 100; w = h * aw / ah;
+    int body = t < 40;
+    if (body) {
+        int u = t <= delay ? 0 : (t - delay) * 256 / (40 - delay);   /* 0..256 */
+        u = u * u >> 8;   /* slow to start: it staggers, then drops */
+        int bh = h + (ch - h) * u / 256, bw = w + (cw - w) * u / 256;
+        int off = (t <= 16 ? t : (40 - t) * 16 / 24) * w * e->dir / 64;
+        art(a, aw, ah, sx - bw / 2 + off, floor - bh, bw, bh, ty, f, t < 8);
+    } else {
+        int pop = t < 44 ? 100 + (44 - t) * 4 : 100;   /* the stain settles: a little wide, then flat */
+        int sw = cw * pop / 100;
+        art(CORPSE, CORPSE_W, CORPSE_H, sx - sw / 2, floor - ch, sw, ch, ty, f, 0);
+    }
+    for (int i = 0; i < n && t < 36; i++) {   /* bits fly out and fall; they are gone before the stain is done */
+        int vx = (int)(hash((unsigned)i * 31u + (unsigned)e->kind) % 15u) - 7, vy = 4 + (int)(hash((unsigned)i * 17u + 5u) % 6u);
+        int bx = sx + vx * t * sh / 800, by = floor - h / 2 - vy * t * sh / 800 + t * t * sh / 2500, bs = sh * (e->kind == BRUTE ? 7 : 6) / 100 + 2;
+        if (by > floor - bs) by = floor - bs;
+        char one[2] = { (i & 1) ? bc : bd, 0 };
+        art(one, 1, 1, bx - bs / 2, by - bs / 2, bs, bs, ty, f, 0);
+    }
+}
 static void sprites(void) {
     enum { N = MAXE + MAXI + MAXB };
     int order[N], depth[N], n = 0, Hd = vh() * jt_scale(&win);
@@ -722,11 +772,12 @@ static void sprites(void) {
         if (i < nfoes) {
             const struct foe *e = &foes[i];
             int fr = ((e->x + e->y) >> 14) & 1;   /* a step every quarter tile walked */
-            if (e->hp <= 0) { h = sh * 9 / 100; w = h * CORPSE_W / CORPSE_H; art(CORPSE, CORPSE_W, CORPSE_H, sx - w / 2, floor - h, w, h, ty, f, 0); continue; }
+            if (e->hp <= 0) { dying(e, sx, floor, sh, ty, f); continue; }
             ready = e->kind == SPITTER && e->cool < 30;
-            if (e->kind == GRUB) { h = sh * 38 / 100; w = h * GRUB0_W / GRUB0_H; art(fr ? GRUB1 : GRUB0, GRUB0_W, GRUB0_H, sx - w / 2, floor - h, w, h, ty, f, e->flash > 0); }
-            else if (e->kind == SPITTER) { h = sh * 72 / 100; w = h * SPIT0_W / SPIT0_H; art(fr ? SPIT1 : SPIT0, SPIT0_W, SPIT0_H, sx - w / 2, floor - h, w, h, ty, f, e->flash > 0); }
-            else { h = sh * 95 / 100; w = h * BRUTE0_W / BRUTE0_H; art(fr ? BRUTE1 : BRUTE0, BRUTE0_W, BRUTE0_H, sx - w / 2, floor - h, w, h, ty, f, e->flash > 0); }
+            int fx = 0, fy = 0;   /* a flinch: it jerks to one side and squats */
+            if (e->kind == GRUB) { h = sh * 38 / 100; w = h * GRUB0_W / GRUB0_H; flinch(e, w, &fx, &fy); art(fr ? GRUB1 : GRUB0, GRUB0_W, GRUB0_H, sx - w / 2 + fx, floor - h + fy, w, h, ty, f, e->flash > 0); }
+            else if (e->kind == SPITTER) { h = sh * 72 / 100; w = h * SPIT0_W / SPIT0_H; flinch(e, w, &fx, &fy); art(fr ? SPIT1 : SPIT0, SPIT0_W, SPIT0_H, sx - w / 2 + fx, floor - h + fy, w, h, ty, f, e->flash > 0); }
+            else { h = sh * 95 / 100; w = h * BRUTE0_W / BRUTE0_H; flinch(e, w, &fx, &fy); art(fr ? BRUTE1 : BRUTE0, BRUTE0_W, BRUTE0_H, sx - w / 2 + fx, floor - h + fy, w, h, ty, f, e->flash > 0); }
         } else if (i < nfoes + nitems) {
             int kind = items[i - nfoes].kind;
             if (kind == 'h') { h = sh * 15 / 100; w = h * HEALTH_W / HEALTH_H; art(HEALTH, HEALTH_W, HEALTH_H, sx - w / 2, floor - h, w, h, ty, f, 0); }
@@ -734,14 +785,32 @@ static void sprites(void) {
             else { h = sh * 8 / 100; w = h * KEY_W / KEY_H; art(KEY, KEY_W, KEY_H, sx - w / 2, floor - h - sh / 40, w, h, ty, mklf(256, 80), 0); }   /* the key catches the light */
         } else { h = sh * 16 / 100; art(BOLT, BOLT_W, BOLT_H, sx - h / 2, Hd / 2 - h / 2, h, h, ty, f, 0); }
     }
+    if (puff > 0) {   /* where the shot landed: sparks and a cloud on a wall, a spray on a creature */
+        int sx, ty, sh;
+        if (project(pfx, pfy, &sx, &ty, &sh)) {
+            /* a far, dark wall still shows it: never dimmer than 190 of 256, never sized for a wall under 40% of the view */
+            int al = amb(ty), big = sh < Hd * 2 / 5 ? Hd * 2 / 5 : sh;
+            struct lf f = mklf(al < 190 ? 190 : al, lightat(pfx, pfy) * flick >> 8);
+            int a = PUFFT - puff, cy = Hd / 2 + sh / 2 - sh * pfh / 100, r = big * (a + 3) / 110 + 1, bs = big * (PUFFT - a) / 520 + 2;
+            for (int i = 0; i < 10; i++) {
+                int ang = (int)(hash((unsigned)i * 977u) & 255), rr = r * (i < 4 ? 1 : 2) / 2 + 1;
+                char one[2] = { i < 4 && a < 10 ? 'F' : pfc, 0 };
+                art(one, 1, 1, sx + (cosq(ang) * rr >> 14) - bs / 2, cy + (sinq(ang) * rr >> 14) + a * big / 500 - bs / 2, bs, bs, ty, f, 0);
+            }
+        }
+    }
 }
 static void gun(void) {   /* the shotgun in your hands: it sways as you walk, kicks and flashes when it fires */
     int k = jt_scale(&win), Wd = nrays() * RW, Hd = vh() * k, s = sinq(bob >> 9);
     int gh = Hd * 40 / 100, gw = gh * GUN_W / GUN_H, sway = s * 7 * k >> 14;
-    int gx = Wd / 2 - gw / 2 + sway, gy = Hd - gh + gh / 12 + (iabs(s) * 5 * k >> 14) + (flash > 3 ? gh / 10 : 0);
+    int gx = Wd / 2 - gw / 2 + sway, gy = Hd - gh + gh / 12 + (iabs(s) * 5 * k >> 14) + (kick > 0 ? KICK[KICKT - kick] * gh / 100 : 0);
     struct lf f = mklf(amb(0), lightat(px, py) * flick >> 8);
-    if (flash > 2) { int fh = gh * 28 / 100, fw = fh * FLASH_W / FLASH_H; art(FLASH, FLASH_W, FLASH_H, Wd / 2 - fw / 2 + sway, gy - fh * 2 / 3, fw, fh, 0, f, 0); }
+    if (kick > 16) { int fh = gh * 28 / 100 * (kick - 14) / 14, fw = fh * FLASH_W / FLASH_H; art(FLASH, FLASH_W, FLASH_H, Wd / 2 - fw / 2 + sway, gy - fh * 2 / 3, fw, fh, 0, f, 0); }
     art(GUN, GUN_W, GUN_H, gx, gy, gw, gh, 0, f, 0);
+    if (kick > 5 && kick <= 17) {   /* the pump throws the spent shell up and out */
+        int dt = 17 - kick, ss = gh / 14 + 1;
+        art("z", 1, 1, Wd / 2 + gw / 8 + sway + dt * gw / 40, gy + gh / 5 - dt * (12 - dt) * gh / 300, ss, ss, 0, f, 0);
+    }
 }
 
 /* 26.17.0: the map is drawn with the world's y up, as the view sees it (the camera's right is -y), so a turn left
@@ -752,7 +821,8 @@ static void mappos(int wx, int wy, int x0, int y0, int c, int *sx, int *sy) {
 static void minimap(void) {   /* what you have seen, top right: walls, doors, you and the way you face */
     if (!mapon) return;
     int c = 4, x0 = vw() - MW * c - 10, y0 = 10;
-    rect(x0 - 3, y0 - 3, MW * c + 6, MH * c + 6, 0x000E0D0C);
+    jt_rrect(&win, x0 - 6, y0 - 6, MW * c + 12, MH * c + 12, 7, 0x002C5BC4);   /* 26.21.7: a navy card with a lit rim */
+    jt_rrect(&win, x0 - 5, y0 - 5, MW * c + 10, MH * c + 10, 6, 0x000A1536);
     for (int y = 0; y < MH; y++) for (int x = 0; x < MW; x++) {
         if (!seen[y][x]) continue;
         char m = map[y][x];
@@ -776,24 +846,38 @@ static void hud(void) {
         rect(0, 0, W, t, BLOOD); rect(0, H - t, W, t, BLOOD); rect(0, 0, t, H, BLOOD); rect(W - t, 0, t, H, BLOOD);
     }
     minimap();
-    rect(0, H, W, HUDH, HUD);
-    int x = text("Health ", 14, H + 7, HINT, JT_FACE_BODY);
-    utoa10((unsigned)(health < 0 ? 0 : health), b); x = text(b, x, H + 7, health <= 30 ? 0x00F08A5D : DOOR, JT_FACE_BOLD);
-    x = text("   Ammo ", x, H + 7, HINT, JT_FACE_BODY);
-    utoa10((unsigned)ammo, b); x = text(b, x, H + 7, ammo ? DOOR : 0x00F08A5D, JT_FACE_BOLD);
-    if (haskey) x = text("   Key", x, H + 7, GOLD, JT_FACE_BOLD);
-    n = cat(b, 0, "   Level "); n = catn(b, n, level); n = cat(b, n, "   Down ");
-    x = text(b, x, H + 7, HINT, JT_FACE_BODY);
-    utoa10((unsigned)kills, b); x = text(b, x, H + 7, DOOR, JT_FACE_BOLD);
-    x = text(" of ", x, H + 7, HINT, JT_FACE_BODY); utoa10((unsigned)nfoes, b); x = text(b, x, H + 7, DOOR, JT_FACE_BOLD);
+    /* 26.21.7: the HUD in the games' arcade look: a navy strip, a health bar that goes from mint to amber to orange, the
+       shells as shells, the key as a key, and the counts in bold */
+    rect(0, H, W, HUDH, NAVY); rect(0, H, W, 1, 0x002C5BC4);
+    int cy = H + HUDH / 2, hp = health < 0 ? 0 : health > 100 ? 100 : health, x = 12;
+    unsigned hc = hp > 60 ? 0x0034D399u : hp > 30 ? 0x00FFB020u : 0x00FB923Cu;
+    rect(x + 3, cy - 6, 3, 12, hc); rect(x, cy - 2 + 1 - 1, 9, 3, hc); x += 14;   /* a cross */
+    jt_rrect(&win, x, cy - 5, 84, 10, 5, 0x000A1536);
+    if (hp) jt_rrect(&win, x, cy - 5, 10 + hp * 74 / 100, 10, 5, hc);
+    x += 92;
+    utoa10((unsigned)hp, b); x = text(b, x, H + 7, TEXTW, JT_FACE_BOLD) + 18;
+    for (int i = 0; i < 3; i++) { jt_rrect(&win, x + i * 6, cy - 6, 4, 12, 2, ammo > i ? 0x00FFB020u : 0x003A4E84u); rect(x + i * 6, cy + 3, 4, 2, 0x00C9873Au); }
+    x += 22;
+    utoa10((unsigned)ammo, b); x = text(b, x, H + 7, ammo ? 0x00FFD474u : 0x00FB923Cu, JT_FACE_BOLD) + 18;
+    if (haskey) {   /* a gold key: a ring and a toothed shaft */
+        jt_disc(&win, x + 4, cy, 4, GOLD); jt_disc(&win, x + 4, cy, 2, NAVY);
+        rect(x + 8, cy - 1, 10, 3, GOLD); rect(x + 14, cy + 2, 2, 3, GOLD); rect(x + 17, cy + 2, 2, 2, GOLD);
+        x += 30;
+    }
+    x = text("Level ", x, H + 7, BANDDIM, JT_FACE_BODY);
+    utoa10((unsigned)level, b); x = text(b, x, H + 7, TEXTW, JT_FACE_BOLD);
+    x = text("   Down ", x, H + 7, BANDDIM, JT_FACE_BODY);
+    utoa10((unsigned)kills, b); x = text(b, x, H + 7, TEXTW, JT_FACE_BOLD);
+    x = text(" of ", x, H + 7, BANDDIM, JT_FACE_BODY); utoa10((unsigned)nfoes, b); x = text(b, x, H + 7, TEXTW, JT_FACE_BOLD);
+    (void)n;
     char fit[96];
     const char *msg = note_t && note ? note : "find the key, then the pale door   space fires   arrows walk and turn   q e strafe   shift runs   m map";
     int room = W - 14 - x - 20, mw;
     msg = jt_text_hints(JT_FACE_BODY, msg, room, fit);   /* clear of the counts */
     mw = jt_text_width(JT_FACE_BODY, msg);
-    if (mw <= room) text(msg, W - 14 - mw, H + 7, note_t ? EYES : HINT, JT_FACE_BODY);
+    if (mw <= room) text(msg, W - 14 - mw, H + 7, note_t ? EYES : BANDDIM, JT_FACE_BODY);
     else if (note_t && note) {   /* 26.16.4: a note with no room beside the counts goes in a band above them, never over them */
-        rect(W / 2 - mw / 2 - 8, H - 24, mw + 16, 22, HUD);
+        jt_rrect(&win, W / 2 - mw / 2 - 10, H - 26, mw + 20, 24, 8, NAVY);
         text(note, W / 2 - mw / 2, H - 20, EYES, JT_FACE_BODY);
     }   /* and hints that do not fit are left out */
 }
@@ -805,12 +889,14 @@ static void ending(void) {
     for (unsigned i = 0, nn = W * (unsigned)(vh() * k); i < nn; i++) win.pixels[i] = ((win.pixels[i] >> 2) & 0x003F3F3F) + tint;
     const char *title = over == 2 ? "You died" : over == 1 ? "You got out" : "Level cleared";
     int cx = (int)win.width / 2, y = vh() / 2 - 40;
-    text(title, cx - jt_text_width(JT_FACE_BOLD, title) / 2, y, over == 2 ? 0x00F2B8A8 : DOOR, JT_FACE_BOLD);   /* 26.17.0: the display face is digits only, so the title drew blank */
+    jt_rrect(&win, cx - 170, y - 22, 340, 126, 14, 0x000A1536);   /* 26.21.7: on a navy card, as the other games say it */
+    if (k < 2 || jt_text_draw_pct(&win, JT_FACE_BOLD, cx - jt_text_width(JT_FACE_BOLD, title), y - 8, over == 2 ? 0x00FB923C : over == 1 ? 0x0034D399 : 0x00FFD474, title, 200) < 0)
+        text(title, cx - jt_text_width(JT_FACE_BOLD, title) / 2, y, over == 2 ? 0x00FB923C : over == 1 ? 0x0034D399 : 0x00FFD474, JT_FACE_BOLD);   /* 26.17.0: the display face is digits only */
     char b[96]; int n = cat(b, 0, "Level "); n = catn(b, n, level); n = cat(b, n, "   Down "); n = catn(b, n, total);
     n = cat(b, n, "   Time "); n = catn(b, n, played / 6000); n = cat(b, n, played / 100 % 60 < 10 ? ":0" : ":"); catn(b, n, played / 100 % 60);
-    text(b, cx - jt_text_width(JT_FACE_BODY, b) / 2, y + 44, HINT, JT_FACE_BODY);
+    text(b, cx - jt_text_width(JT_FACE_BODY, b) / 2, y + 44, BANDDIM, JT_FACE_BODY);
     const char *go = over == 3 ? "Space goes deeper" : "Space plays again";
-    text(go, cx - jt_text_width(JT_FACE_BOLD, go) / 2, y + 68, over == 2 ? 0x00F2B8A8 : GREEN, JT_FACE_BOLD);
+    text(go, cx - jt_text_width(JT_FACE_BOLD, go) / 2, y + 68, TEXTW, JT_FACE_BOLD);
 }
 static void render(void) { cast(); sprites(); hud(); if (over) ending(); dirty = 0; }
 
@@ -863,12 +949,18 @@ static int sees_from(int fx, int fy) {
 static int aim(void);
 static void fire(void) {   /* the nearest creature in front of you, inside the crosshair's cone (wider up close), that no wall hides */
     if (!ammo) { tell("Out of shells"); say("depths: click\n"); return; }
-    ammo--; flash = 6;
+    ammo--; flash = 6; kick = KICKT; dirty = 1;
     int best = aim();
-    if (best < 0) return;
+    if (best < 0) {   /* the shot hits the wall ahead: dust and sparks just in front of it */
+        int wall = zbuf[nrays() / 2] - ONE / 8; if (wall < ONE / 4) wall = ONE / 4;
+        pfx = px + ((dirx() >> 2) * (wall >> 4) >> 8); pfy = py + ((diry() >> 2) * (wall >> 4) >> 8); pfh = 50; pfc = 'x'; puff = PUFFT;
+        return;
+    }
     struct foe *f = &foes[best];
-    f->flash = 8;
+    f->flash = 8; f->hit = 12; f->dir = hash((unsigned)(f->x ^ f->y) + (unsigned)ammo) & 1 ? 1 : -1;
+    pfx = f->x; pfy = f->y; pfh = f->kind == GRUB ? 20 : f->kind == SPITTER ? 40 : 50; pfc = f->kind == GRUB ? 'j' : f->kind == SPITTER ? 'L' : 'c'; puff = PUFFT;
     if (--f->hp > 0) { say("depths: wounded\n"); return; }
+    f->die = DIE; f->hit = 0;
     kills++; total++;
     say_n("depths: hit ", total);
 }
@@ -886,6 +978,12 @@ static int aim(void) {   /* what a shot now would hit, or -1 */
 }
 static void tick(void) {
     if (flash) { flash--; dirty = 1; }
+    if (kick) { kick--; dirty = 1; }
+    if (puff) { puff--; dirty = 1; }
+    for (int i = 0; i < nfoes; i++) {   /* flinches and deaths play on whether or not you have moved */
+        if (foes[i].hit) { foes[i].hit--; dirty = 1; }
+        if (foes[i].die) { foes[i].die--; dirty = 1; }
+    }
     if (hurt) { hurt--; dirty = 1; }
     if (note_t && !--note_t) dirty = 1;
     if (over || !awake) return;

@@ -1,32 +1,212 @@
 {
- "back_cover.stl": {
-  "watertight": true,
-  "volume_cm3": 169.0,
+ "nimbus/back_cover.stl": {
+  "closed": true,
+  "volume_cm3": 133.73,
   "size_mm": [
-   236.0,
-   226.7,
-   87.1
+   238.2,
+   177.7,
+   45.2
   ],
-  "mb": 2.43
+  "mb": 1.8
  },
- "front_shell.stl": {
-  "watertight": true,
-  "volume_cm3": 209.3,
+ "nimbus/bay_plate.stl": {
+  "closed": true,
+  "volume_cm3": 11.75,
   "size_mm": [
-   236.3,
-   228.3,
-   86.1
+   102.4,
+   56.5,
+   2.4
   ],
-  "mb": 1.84
+  "mb": 0.07
  },
- "ground_inlay.stl": {
-  "watertight": true,
-  "volume_cm3": 0.1,
+ "nimbus/front_shell.stl": {
+  "closed": true,
+  "volume_cm3": 86.88,
   "size_mm": [
-   37.9,
-   1.5,
+   238.3,
+   180.8,
+   44.3
+  ],
+  "mb": 1.8
+ },
+ "nimbus/line_inlay.stl": {
+  "closed": true,
+  "volume_cm3": 0.02,
+  "size_mm": [
+   26.9,
+   1.1,
+   0.8
+  ],
+  "mb": 0.01
+ },
+ "nimbus/tree_inlay.stl": {
+  "closed": true,
+  "volume_cm3": 0.32,
+  "size_mm": [
+   32.7,
+   37.8,
+   0.8
+  ],
+  "mb": 0.31
+ },
+ "keyboard/base_left.stl": {
+  "closed": true,
+  "volume_cm3": 24.37,
+  "size_mm": [
+   90.4,
+   108.4,
+   13.3
+  ],
+  "mb": 0.19
+ },
+ "keyboard/base_right.stl": {
+  "closed": true,
+  "volume_cm3": 54.61,
+  "size_mm": [
+   208.4,
+   108.4,
+   13.3
+  ],
+  "mb": 0.3
+ },
+ "keyboard/cap_esc.stl": {
+  "closed": true,
+  "volume_cm3": 0.73,
+  "size_mm": [
+   18.0,
+   18.0,
+   5.1
+  ],
+  "mb": 0.12
+ },
+ "keyboard/cap_return.stl": {
+  "closed": true,
+  "volume_cm3": 1.65,
+  "size_mm": [
+   41.8,
+   18.0,
+   5.1
+  ],
+  "mb": 0.14
+ },
+ "keyboard/caps_dark_set.stl": {
+  "closed": true,
+  "volume_cm3": 13.81,
+  "size_mm": [
+   234.6,
+   38.0,
+   5.1
+  ],
+  "mb": 1.6
+ },
+ "keyboard/caps_light_set.stl": {
+  "closed": true,
+  "volume_cm3": 39.08,
+  "size_mm": [
+   247.8,
+   98.2,
+   5.4
+  ],
+  "mb": 4.15
+ },
+ "keyboard/fit_coupon.stl": {
+  "closed": true,
+  "volume_cm3": 1.29,
+  "size_mm": [
+   57.2,
+   19.0,
+   3.0
+  ],
+  "mb": 0.01
+ },
+ "keyboard/top_left.stl": {
+  "closed": true,
+  "volume_cm3": 44.97,
+  "size_mm": [
+   197.0,
+   108.9,
+   7.2
+  ],
+  "mb": 0.18
+ },
+ "keyboard/top_right.stl": {
+  "closed": true,
+  "volume_cm3": 23.31,
+  "size_mm": [
+   111.3,
+   108.9,
+   7.2
+  ],
+  "mb": 0.13
+ },
+ "mouse/base.stl": {
+  "closed": true,
+  "volume_cm3": 19.64,
+  "size_mm": [
+   63.0,
+   109.9,
+   22.3
+  ],
+  "mb": 0.56
+ },
+ "mouse/button_left.stl": {
+  "closed": true,
+  "volume_cm3": 4.75,
+  "size_mm": [
+   31.2,
+   70.5,
+   24.1
+  ],
+  "mb": 0.24
+ },
+ "mouse/button_right.stl": {
+  "closed": true,
+  "volume_cm3": 4.75,
+  "size_mm": [
+   31.2,
+   70.5,
+   24.1
+  ],
+  "mb": 0.23
+ },
+ "mouse/line_inlay.stl": {
+  "closed": true,
+  "volume_cm3": 0.0,
+  "size_mm": [
+   10.7,
+   0.5,
    0.9
   ],
-  "mb": 0.0
+  "mb": 0.01
+ },
+ "mouse/palm.stl": {
+  "closed": true,
+  "volume_cm3": 13.32,
+  "size_mm": [
+   63.0,
+   59.7,
+   25.6
+  ],
+  "mb": 0.72
+ },
+ "mouse/tree_inlay.stl": {
+  "closed": true,
+  "volume_cm3": 0.03,
+  "size_mm": [
+   13.0,
+   15.0,
+   4.1
+  ],
+  "mb": 0.06
+ },
+ "mouse/wheel.stl": {
+  "closed": true,
+  "volume_cm3": 3.41,
+  "size_mm": [
+   25.0,
+   25.0,
+   26.0
+  ],
+  "mb": 0.1
  }
 }

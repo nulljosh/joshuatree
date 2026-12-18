@@ -42,7 +42,7 @@ Since version 21 a drag is quick even over a crowded screen. The window copies i
 
 ## The screen saver
 
-Leave the Pi alone for a few minutes and the time drifts across a black screen, changing colour at each edge it touches. On the first try there were dark lines through the digits. The code blacked out the old digits, then drew the new ones, straight onto the part of memory the screen is read from, and the screen is read sixty times a second whether you are finished or not. It often caught the picture half drawn. Since version 26.21.0 each step is drawn somewhere else first and copied over in one go. Most things on the desktop are drawn that way, for the same reason.
+Leave the Pi alone for a few minutes and the time drifts across a black screen, changing colour at each edge it touches. On the first try there were dark lines through the digits. The code blacked out the old digits, then drew the new ones, straight onto the part of memory the screen is read from, and the screen is read sixty times a second whether you are finished or not. It often caught the picture half drawn. Since version 26.24.0 each step is drawn somewhere else first and copied over in one go. Most things on the desktop are drawn that way, for the same reason.
 
 ## The mouse
 

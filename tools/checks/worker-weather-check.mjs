@@ -32,7 +32,7 @@ check("no place in request.cf: have 0", (await (await handleWeather(req({}))).te
 globalThis.fetch = async () => new Response("down", { status: 503 });
 check("a failed forecast: have 0", (await (await handleWeather(req({ city: "Vancouver", latitude: "49.2", longitude: "-123.1" }))).text()) === "have 0\n");
 
-// 26.21.0: ?city= is the weather there: the town near the caller, else the largest, else have 0
+// 26.24.0: ?city= is the weather there: the town near the caller, else the largest, else have 0
 const towns = [{ name: "Langley", latitude: 38.95, longitude: -77.2 }, { name: "Langley", latitude: 49.1, longitude: -122.66 }];
 let found = towns;
 globalThis.fetch = async (url) => { url = String(url); if (url.includes("geocoding")) return new Response(JSON.stringify({ results: found })); asked = url; return new Response(JSON.stringify(forecast)); };

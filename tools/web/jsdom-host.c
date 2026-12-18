@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "jsdom.h"
+#include "webgl.h"
 static void say(const char *l) { fprintf(stderr, "%s\n", l); }
 static char dir[1024];
 static char *load(void *u, int k, const char *src, unsigned *n) {   /* a script beside the page (src relative to it, no scheme) */
@@ -26,5 +27,12 @@ int main(int argc, char **argv) {
     unsigned on; char *o = jsdom_run(b, (unsigned)n, argc > 2 ? argv[2] : "about:blank", argc > 3 ? argv[3] : 0, &on, say, load, 0);
     if (!o) { fprintf(stderr, "jsdom-host: the page did not run\n"); return 1; }
     fwrite(o, 1, on, stdout); putchar('\n');
+    if (getenv("JT_CANVAS")) for (int k = 1; k < 16; k++) {   /* 27: each canvas's picture, as DIR/canvasN.pam */
+        int w, h; unsigned char *px; if (!webgl_picture(k, &w, &h, &px)) continue;
+        char path[1200]; snprintf(path, sizeof path, "%s/canvas%d.pam", getenv("JT_CANVAS"), k); FILE *c = fopen(path, "wb");
+        if (c) { fprintf(c, "P7\nWIDTH %d\nHEIGHT %d\nDEPTH 4\nMAXVAL 255\nTUPLTYPE RGB_ALPHA\nENDHDR\n", w, h); fwrite(px, 4, (size_t)w * (size_t)h, c); fclose(c); }
+        free(px);
+    }
+    webgl_done();
     free(o); free(b); return 0;
 }

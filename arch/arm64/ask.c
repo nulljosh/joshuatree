@@ -99,7 +99,7 @@ static struct ask_context contexts[2];
 static struct ask_context *ac = &contexts[0];
 static int shift;
 /* A request keeps its session and output target until it finishes or is stopped. */
-static int sam_state;        /* 0 idle, 1 queued by `sam`, 2 waiting on the service (26.21.0: beside the desktop, sam_net) */
+static int sam_state;        /* 0 idle, 1 queued by `sam`, 2 waiting on the service (26.24.0: beside the desktop, sam_net) */
 static int tui_on, tui_quit;         /* the chat view has the window; leave it when the question in flight ends */
 static unsigned tui_n, tui_up;       /* history lines held; how many lines the view is scrolled back from the newest */
 void sam_command(const char *q, unsigned n);
@@ -1190,7 +1190,7 @@ static void say_answer(void) {   /* 16.2.0: an app's program is for plankc, so i
     for (at += len; at < said_n && (said[at] == '`' || said[at] == '\n' || said[at] == ' '); at++) ;
     if (at < said_n) say_wrapped("sam: ", said + at, said_n - at);
 }
-/* 26.21.0: the wait is beside the desktop (nettask.h). It used to hold the main loop, so a Bluetooth mouse stood still until she
+/* 26.24.0: the wait is beside the desktop (nettask.h). It used to hold the main loop, so a Bluetooth mouse stood still until she
    had answered, and a mouse being called kept Wi-Fi off for as long as she waited for it (Joshua, on the board, 2026-12-14).
    Only the network part runs as the task: sam_begin and sam_next, on the main loop as before, print, run her actions and
    open apps, so nothing of theirs is made in the task's piece of the heap. */

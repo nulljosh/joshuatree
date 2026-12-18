@@ -15,24 +15,31 @@
 #include "jtsys.h"
 #include "libjt/text.h"
 #include "libjt/hires.h"
+#include "libjt/arcade.h"
 
 /* 19.11.0: each colour is a pair, Dark's first; the full repaint asks the theme (jt_dark, JT_SYS_THEME) and so does the
-   idle loop. Light is the old palette to the bit. On i386, which has no JT_SYS_THEME, dark is the constant 0. */
+   idle loop. On i386, which has no JT_SYS_THEME, dark is the constant 0.
+   26.21.5: Solitaire joined the games' arcade look: green felt, white cards with round corners, a navy back with an
+   amber diamond, amber for the picked pile, and a side card with the cards up in scoreboard digits. */
 #if defined(__i386__)
 #define dark 0
 #else
 static int dark JT_DATA;
 #endif
-#define TABLE  (dark ? 0x001C1C1Eu : 0x00E9E3D9u)
-#define FACE   (dark ? 0x00333335u : 0x00FFFFFFu)
-#define EDGE   (dark ? 0x005A5A5Eu : 0x00C9C1B5u)
-#define BACK   0x00B5502C
-#define BACK2  0x00C9673F
-#define INK    (dark ? 0x00F5F5F7u : 0x001C1C1Eu)
-#define RED    (dark ? 0x00FF7A70u : 0x00C0362Cu)
-#define HINT   (dark ? 0x00AEAEB2u : 0x0075726Eu)
-#define SEL    (dark ? 0x004DA3FFu : 0x000062CCu)
-#define WINC (dark ? 0x005CC98Au : 0x002F7B4Fu)   /* the won line's green */
+#define TABLE   (dark ? 0x000A3A2Cu : 0x000E5240u)   /* the felt: ring3-solitaire-check.py counts it */
+#define PANEL   (dark ? 0x00072A20u : 0x000A3D30u)   /* the side card */
+#define SLOTC   (dark ? 0x001A5444u : 0x002A6E5Au)   /* an empty place's outline and mark */
+#define FACE    (dark ? 0x00E8ECF4u : 0x00FFFFFFu)   /* cards stay light in both themes, as real ones do */
+#define EDGE    (dark ? 0x00A8B0C0u : 0x00C8CEDAu)
+#define INK     (dark ? 0x001C1C1Eu : 0x001C1C1Eu)
+#define RED     (dark ? 0x00C0362Cu : 0x00C0362Cu)
+#define TEXTW   (dark ? 0x00F2F6FFu : 0x00F2F6FFu)
+#define HINT    (dark ? 0x00A9C9BCu : 0x00B4D6C8u)
+#define BACKC   0x0024408Fu   /* the card back: navy, a lighter inset, an amber diamond */
+#define BACKIN  0x002E52B0u
+#define SEL     0x00FFB020u
+#define AMBERHI 0x00FFD474u
+#define WINC    0x0034D399u
 
 #define CW 54
 #define CH 72
@@ -192,16 +199,28 @@ static void suit_at(int st, int cx, int cy, int r, unsigned c) {
     rect(cx - (r > 5 ? 1 : 0), cy, r > 5 ? 3 : 1, r, c);
     rect(cx - h, cy + r - (r > 5 ? 2 : 1), 2 * h + 1, r > 5 ? 2 : 1, c);
 }
-static void slot(int x, int y) { frame(x, y, CW, CH, 1, EDGE); }
-static void card(int c, int x, int y, int h) {   /* h is how much of the card shows, CH for a whole one */
-    if (!(c & UP)) { rect(x, y, CW, h, BACK); if (h > 8) rect(x + 4, y + 4, CW - 8, h - 8, BACK2); frame(x, y, CW, h, 1, EDGE); return; }
+static void slot(int x, int y) {   /* an empty place: a rounded outline on the felt */
+    jt_rrect(&win, x, y, CW, CH, 6, SLOTC);
+    jt_rrect(&win, x + 2, y + 2, CW - 4, CH - 4, 5, TABLE);
+}
+static void card(int c, int x, int y, int h) {   /* drawn whole; the next card of a fan covers all but its top h rows */
+    (void)h;
+    if (!(c & UP)) {
+        jt_rrect(&win, x, y, CW, CH, 6, BACKC);
+        jt_rrect(&win, x + 4, y + 4, CW - 8, CH - 8, 4, BACKIN);
+        int cx = x + CW / 2, cy = y + CH / 2;
+        for (int dy = -8; dy <= 8; dy++) { int w = 6 - (dy < 0 ? -dy : dy) * 6 / 8; rect(cx - w, cy + dy, 2 * w + 1, 1, SEL); }
+        return;
+    }
     unsigned ink = red(c) ? RED : INK;
-    rect(x, y, CW, h, FACE); frame(x, y, CW, h, 1, EDGE);
+    jt_rrect(&win, x, y, CW, CH, 6, EDGE);
+    jt_rrect(&win, x + 1, y + 1, CW - 2, CH - 2, 5, FACE);
     static const char *R[13] = {"A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"};
     int x2 = bold(R[rank(c) - 1], x + 5, y + 2, ink);
     suit_at(suit(c), x2 + 7, y + 10, 4, ink);
-    if (h >= CH) suit_at(suit(c), x + CW / 2, y + CH / 2 + 6, 10, ink);
+    suit_at(suit(c), x + CW / 2, y + CH / 2 + 6, 10, ink);
 }
+static void ring(int x, int y, int w, int h) { frame(x, y, w, h, 2, SEL); }   /* the picked pile */
 
 static void draw(void) {
 #if !defined(__i386__)
@@ -211,11 +230,11 @@ static void draw(void) {
     /* the top row: stock, waste, then the four foundations */
     if (p[STOCK].n) card(p[STOCK].c[p[STOCK].n - 1], colx(0), TOPY, CH); else slot(colx(0), TOPY);
     if (p[WASTE].n) card(top(WASTE), colx(1), TOPY, CH); else slot(colx(1), TOPY);
-    if (sel == WASTE) frame(colx(1) - 2, TOPY - 2, CW + 4, CH + 4, 2, SEL);
+    if (sel == WASTE) ring(colx(1) - 3, TOPY - 3, CW + 6, CH + 6);
     for (int s = 0; s < 4; s++) {
         int x = colx(3 + s);
         if (p[FOUND + s].n) card(top(FOUND + s), x, TOPY, CH);
-        else { slot(x, TOPY); suit_at(s, x + CW / 2, TOPY + CH / 2, 10, EDGE); }
+        else { slot(x, TOPY); suit_at(s, x + CW / 2, TOPY + CH / 2, 10, SLOTC); }
     }
     /* the columns, fanned to fit the window */
     int narrow = (int)win.width - (colx(7) + 14) < 200;   /* the Pi's 560-wide window: the help moves to two lines at the bottom */
@@ -235,28 +254,29 @@ static void draw(void) {
             card(q->c[i], x, y, last ? CH : step);
             if (!last) y += step;
         }
-        if (sely >= 0) frame(x - 2, sely - 2, CW + 4, y + CH - sely + 4, 2, SEL);
+        if (sely >= 0) ring(x - 3, sely - 3, CW + 6, y + CH - sely + 6);
     }
-    /* the side panel */
-    int tx = colx(7) + 14, ty = TOPY + 4;
-    char num[12];
+    /* the side panel: a darker card with the title, the cards up in scoreboard digits, what to do next, the keys */
+    int up = p[FOUND].n + p[FOUND + 1].n + p[FOUND + 2].n + p[FOUND + 3].n;
     const char *status = won ? "You won." : sel >= 0 ? "Now pick where it goes." : "Klondike, draw one";
-    unsigned scol = won ? WINC : HINT;
-    bold("Solitaire", tx, ty, INK);
-    utoa10((unsigned)(p[FOUND].n + p[FOUND + 1].n + p[FOUND + 2].n + p[FOUND + 3].n), num);
-    int x2 = text(num, tx, ty + 26, HINT); text(" of 52 up", x2, ty + 26, HINT);
+    unsigned scol = won ? WINC : sel >= 0 ? AMBERHI : TEXTW;
     if (narrow) {
         int by = (int)win.height - 44;
         text(status, PAD, by, scol);
         text("d draws   w, 1 to 7 picks   1 to 7 or f moves   a sends up   r deals   esc closes", PAD, by + 22, HINT);
         return;
     }
-    text(status, tx, ty + 48, scol);
-    text("d or space draws", tx, ty + 86, HINT);
-    text("w, 1 to 7 picks a pile", tx, ty + 108, HINT);
-    text("then 1 to 7 or f moves it", tx, ty + 130, HINT);
-    text("a sends cards up", tx, ty + 152, HINT);
-    text("r deals again   esc closes", tx, ty + 174, HINT);
+    int kx = colx(7) + 6, kw = (int)win.width - 12 - kx, kh = (int)win.height - 2 * TOPY;
+    jt_rrect(&win, kx, TOPY, kw, kh, 12, PANEL);
+    int tx = kx + 18, ty = TOPY + 14, th = jt_text_height(JT_FACE_BOLD), big = jt_scale(&win) >= 2;
+    if (!big || jt_text_draw_pct(&win, JT_FACE_BOLD, tx, ty, TEXTW, "Solitaire", 200) < 0) bold("Solitaire", tx, ty, TEXTW);
+    ty += th * (big ? 2 : 1) + 12;
+    int w1 = jt_number(&win, tx, ty, (unsigned)up, SEL);
+    bold("of 52 up", tx + w1 + 10, ty + JT_DH - th, AMBERHI);
+    ty += JT_DH + 16;
+    bold(status, tx, ty, scol); ty += th + 14;
+    const char *keys[5] = {"d or space draws", "w, 1 to 7 picks a pile", "then 1 to 7 or f moves it", "a sends cards up", "r deals again   esc closes"};
+    for (int i = 0; i < 5 && ty + th < TOPY + kh - 8; i++) { text(keys[i], tx, ty, HINT); ty += th + 5; }
 }
 
 /* A click is the same as the key for the pile under it. */

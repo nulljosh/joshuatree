@@ -142,7 +142,7 @@ static void login_done(void) {
     if (con_live) { con_live = 0; pane_open(cp); }        /* the boot log's window, drawn whole again as a wallpaper change does */
     con_quiet = 1; uart_puts("login: desktop up\n");
 }
-/* 26.21.0, at power-on only: the person Settings, Users named for automatic login is signed in with nothing typed. Log Out
+/* 26.24.0, at power-on only: the person Settings, Users named for automatic login is signed in with nothing typed. Log Out
    and the lock screen ask for the password as always. 0: nobody is named, so the login screen. */
 static int login_auto(void) {
     const char *n = accounts_auto();

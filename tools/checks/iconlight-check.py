@@ -21,7 +21,8 @@ of the top 16 and bottom 20 SVG units):
   top    = mean luminance of rows 3..7        (the lit band)
   bottom = mean luminance of rows 64..69      (the shaded band)
   hl     = mean luminance of row 0            (the inner top highlight)
-  edge   = mean luminance of row 73           (the very bottom edge)
+  edge   = mean luminance of row 72           (the last row the tile fully covers)
+  soft   = mean luminance of row 73           (half covered: the tile melting into its contact shadow, row 74)
 
   1. lit from the top:  DEPTH_MIN <= top - bottom <= DEPTH_MAX
      (lighter at the top, but only by a few percent; the glossy tiles
@@ -31,6 +32,8 @@ of the top 16 and bottom 20 SVG units):
      left above its own lit band, where a coloured one has a hundred)
   3. no dark outline:   bottom - edge <= EDGE_MAX
      (glossy tiles 17-28, these about 2)
+     and soft lies between rows 72 and 74, SOFT_MAX either way: a paler soft row is a light line between the icon
+     and its shadow, which is what 26.21.0 fixed (it was mixed with the tray, not with the shadow under it)
   4. the bands are tile background, not glyph: every band row's
      max - min luminance across those columns <= BAND_RANGE_MAX, so the
      numbers above are measuring the tile and not a sun ray or a folder.
@@ -56,10 +59,11 @@ DOCK_ICON, DOCK_GAP, SLOT0_X, ICON_TOP_Y, SCALE = 37, 6, 226, 469, 2
 PITCH = DOCK_ICON + DOCK_GAP
 SLOTS = ["Apps", "Files", "Mail", "Calendar", "Notes", "Reminders", "Terminal", "Samantha", "Weather", "Stocks", "Settings", "Trash"]
 COLS = range(20, 54)
-TOP_ROWS, BOT_ROWS, HL_ROW, EDGE_ROW = range(3, 8), range(64, 70), 0, 73
+TOP_ROWS, BOT_ROWS, HL_ROW, EDGE_ROW, SOFT_ROW = range(3, 8), range(64, 70), 0, 72, 73
 DEPTH_MIN, DEPTH_MAX = 6, 45   # glossy 90-99, Big Sur 16-28
 HL_MIN, HL_FRAC = 3, 0.30  # row 0 at least 3 brighter AND 30% of the way from the band to white
-EDGE_MAX = 6                   # glossy 17-28, Big Sur about 2
+EDGE_MAX = 12                  # glossy 17-28; the tiles now -73 to 10 (Reminders' bevel), read one row higher since 26.21.0
+SOFT_MAX = 14
 BAND_RANGE_MAX = 12
 # Files is a full-bleed Finder-style split: its light left half runs edge to
 # edge by design, so the light is measured on its right, tile-coloured half.
@@ -152,7 +156,7 @@ for slot, name in enumerate(SLOTS):
     x0 = (SLOT0_X + slot * PITCH) * SCALE
     y0 = ICON_TOP_Y * SCALE
     rows = {}
-    for y in list(TOP_ROWS) + list(BOT_ROWS) + [HL_ROW, EDGE_ROW]:
+    for y in list(TOP_ROWS) + list(BOT_ROWS) + [HL_ROW, EDGE_ROW, SOFT_ROW, SOFT_ROW + 1]:
         v = [lum(img.getpixel((x0 + x, y0 + y))) for x in FULL_BLEED.get(name, COLS)]
         rows[y] = (sum(v) / len(v), max(v) - min(v))
     top = sum(rows[y][0] for y in TOP_ROWS) / len(TOP_ROWS)
@@ -164,6 +168,8 @@ for slot, name in enumerate(SLOTS):
     if not GLASS and depth > DEPTH_MAX: why.append("falloff too heavy (glossy/vignetted)")
     if not GLASS and (hl < HL_MIN or hl < HL_FRAC * (255 - top)): why.append("no top highlight")
     if edge > EDGE_MAX: why.append("dark bottom outline")
+    lo, hi = sorted((rows[EDGE_ROW][0], rows[SOFT_ROW + 1][0]))
+    if not lo - SOFT_MAX <= rows[SOFT_ROW][0] <= hi + SOFT_MAX: why.append("a line between the icon and its shadow (%.0f, between %.0f and %.0f)" % (rows[SOFT_ROW][0], lo, hi))
     if not GLASS and band_range > BAND_RANGE_MAX: why.append("glyph crosses the measured bands")
     print("%-10s top %5.1f bottom %5.1f depth %5.1f  highlight +%5.1f  bottom-edge drop %5.1f  band range %5.1f  %s"
           % (name, top, bot, depth, hl, edge, band_range, "ok" if not why else "FAIL: " + ", ".join(why)))

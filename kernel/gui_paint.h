@@ -87,6 +87,7 @@ void gui_draw_window_frame_st(int x, int y, int w, int h, const char *name, int 
    i386 answers with wx_text, ARM with arch/arm64/text.c. */
 void gui_icon_text(const char *s, int lx, int ly, int face, int mul, unsigned int fg);
 int gui_icon_text_w(const char *s, int face, int mul);
+void gui_type_centred(const char *s, int cx, int base, float px, int track, int heavy, unsigned int fg);   /* uitext.c, i386: physical pixels */
 /* The software cursor: an antialiased arrow CURSOR_W x CURSOR_H logical
    pixels, top-left at the pointer. gui_cursor_save copies the patch it is
    about to cover (at physical resolution, up to CURSOR_MAX_SCALE),

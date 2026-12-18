@@ -89,7 +89,7 @@ void keychain_unlock(const char *name, const char *pass) {
     derive(pass);
     kc_ready = 1;
 }
-/* 26.21.0: an automatic login typed no password, so the keychain is shut. The first right password typed after it (sudo,
+/* 26.24.0: an automatic login typed no password, so the keychain is shut. The first right password typed after it (sudo,
    the lock screen, Settings) opens it. */
 void keychain_wake(const char *name, const char *pass) { if (!mine() && current_user[0] && same(name, current_user)) keychain_unlock(name, pass); }
 /* cmd.c's passwd, once the signed-in person's password changed: the keychain re-sealed under the new one. */

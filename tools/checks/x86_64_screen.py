@@ -2,7 +2,7 @@
 x86_64-uefi-check.py (OVMF). The geometry is worked out here from the Pi's own numbers, not read from the kernel.
 
 desktop_faults(size, px) lists every way a screen (px: rows of RGB bytes) is not the desktop; [] when it is: the
-wallpaper flat blue #3B6EA5, the menu bar's glass, rule, mark and title, the dock's tray, hairline and 12 distinct tiles,
+wallpaper flat blue #3B6EA5, the menu bar's glass, rule and mark (26.21.0: no name beside it), the dock's tray, hairline and 12 distinct tiles,
 the Console's frame, title and boot log, and no tribute line above the dock (15.9.2).
 """
 W, H = 1024, 768
@@ -41,7 +41,7 @@ def desktop_faults(size, px):
     if rule: bad.append("menu bar: row %d is not the rule %s at x %s" % (MB - 1, RULE, rule[:4]))
     if at(px, W // 2, MB) == RULE: bad.append("menu bar: taller than %d rows" % MB)
     if dark(px, 8, 2, 40, MB - 2) < 20: bad.append("menu bar: no tree mark in ink at the left (%d dark pixels)" % dark(px, 8, 2, 40, MB - 2))
-    if dark(px, 50, 4, 200, MB - 4) < 100: bad.append("menu bar: no bold 'Joshua Tree' in ink (%d dark pixels)" % dark(px, 50, 4, 200, MB - 4))
+    if dark(px, 52, 4, 200, MB - 4): bad.append("menu bar: something is written beside the mark (%d dark pixels)" % dark(px, 52, 4, 200, MB - 4))
     if at(px, W // 2, DOCK_Y0 + 5) != TRAY: bad.append("dock: no tray colour in the pad above the tiles: %s" % (at(px, W // 2, DOCK_Y0 + 5),))
     if at(px, W // 2, DOCK_Y0) != HAIR: bad.append("dock: no hairline on the tray's top edge: %s" % (at(px, W // 2, DOCK_Y0),))
     cover = []

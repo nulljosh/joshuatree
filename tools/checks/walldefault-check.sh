@@ -1,5 +1,5 @@
 #!/bin/bash
-# v0.76.7: proves the compiled-in wallpaper default is really WALL_SAT (4),
+# v0.76.7: proves the compiled-in wallpaper default is really the one meant (26.21.0: WALL_PHOTO, 0, Dunes),
 # not just that the #define exists somewhere in the source. Reads the real
 # `wall_theme` global straight out of a freshly-booted kernel's memory via
 # the QEMU monitor, before any shell command or Settings click could have
@@ -48,11 +48,11 @@ LOG="$WORKDIR/log"
 # since the real range is 0..8.
 BYTE0=$(grep -A1 "xp /4xb" "$LOG" | tail -1 | awk '{print $2}')
 
-if [ "$BYTE0" = "0x05" ]; then
-    echo "PASS: wall_theme defaults to WALL_GREY (5, plain) on a fresh boot"
+if [ "$BYTE0" = "0x00" ]; then
+    echo "PASS: wall_theme defaults to WALL_PHOTO (0, Dunes) on a fresh boot"
     exit 0
 else
-    echo "FAIL: wall_theme defaulted to $BYTE0, expected 0x05 (WALL_GREY)"
+    echo "FAIL: wall_theme defaulted to $BYTE0, expected 0x00 (WALL_PHOTO)"
     cat "$LOG"
     exit 1
 fi

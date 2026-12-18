@@ -139,18 +139,28 @@ APPS = [("user/stocks_pi.c", {"BG": 0x00F5F0EB, "SIDEBG": 0x00F1ECE6, "RULE": 0x
                             "LIT": 0x000062CC, "KEYBG": 0x00E8E5E0},
          ["INK", "DONE", "HINT", "WRONG", "LIT"], ["BG", "KEYBG"]),
         # 19.11.0: the games. Depths is already dark (its maze and HUD); Hamurapi is painted art and stays as drawn.
-        ("user/snake.c", {"BG": 0x00FAF8F6, "GRID": 0x00F1EDE7, "LINE": 0x00D9D3CA, "BODY": 0x00375A4A, "HEAD": 0x001C1C1E, "APPLE": 0x00B5502C,
-                          "HINT": 0x0075726E}, ["HEAD", "HINT"], ["BG"]),
-        ("user/mines.c", {"BG": 0x00FAF8F6, "HIDDEN": 0x00D9D3CA, "SHOWN": 0x00F1EDE7, "INK": 0x001C1C1E, "HINT": 0x0075726E, "FLAG": 0x00B5502C,
-                          "MINE": 0x001C1C1E}, ["INK", "HINT"], ["BG", "SHOWN"]),
-        ("user/toroid.c", {"BG": 0x00FAF8F6, "BOARD": 0x00F1EDE7, "INK": 0x001C1C1E, "CELL": 0x000062CC, "HINT": 0x0075726E}, ["INK", "HINT"], ["BG"]),
-        ("user/paddle.c", {"BG": 0x00FAF8F6, "LINE": 0x00D9D3CA, "INK": 0x001C1C1E, "BALLC": 0x00B5502C, "HITC": 0x007A3520, "HINT": 0x0075726E,
-                           "TRAILC": 0x00E9B9A2, "WINC": 0x002F7B4F}, ["INK", "HINT", "WINC"], ["BG"]),
-        ("user/bricks.c", {"BG": 0x00FAF8F6, "LINE": 0x00D9D3CA, "INK": 0x001C1C1E, "BALLC": 0x00B5502C, "HINT": 0x0075726E, "WINC": 0x002F7B4F},
-         ["INK", "HINT", "WINC"], ["BG"]),
-        ("user/solitaire.c", {"TABLE": 0x00E9E3D9, "FACE": 0x00FFFFFF, "EDGE": 0x00C9C1B5, "INK": 0x001C1C1E, "RED": 0x00C0362C, "HINT": 0x0075726E,
-                              "SEL": 0x000062CC, "WINC": 0x002F7B4F}, ["INK", "RED", "HINT", "WINC"], ["TABLE", "FACE"]),
-        ("user/chess.c", {"BG": 0x00FAF8F6, "LINE": 0x00D9D3CA, "HINT": 0x0075726E, "WIN": 0x002F7B4F}, ["HINT", "WIN"], ["BG"])]
+        # 26.21.3: Snake joined Paddle and Bricks: a night-teal board in the navy arena
+        ("user/snake.c", {"BAND": 0x000E1C44, "FIELD": 0x00103040, "SQA": 0x00143A4C, "SQB": 0x00113444, "CARD": 0x000A1536, "TEXTW": 0x00F2F6FF,
+                          "BANDDIM": 0x00A9B9E2, "SUBINK": 0x00B6C4E6}, ["TEXTW", "BANDDIM", "SUBINK"], ["BAND", "CARD"]),
+        # 26.21.4: Mines joined the arcade look: raised blue tiles in a dark well in the navy arena
+        ("user/mines.c", {"BAND": 0x000E1C44, "PANEL": 0x000A1536, "HIDDEN": 0x002A64D0, "HIDHI": 0x004A86EC, "HIDLO": 0x001E4CA8, "SHOWN": 0x0013224A,
+                          "TEXTW": 0x00F2F6FF, "BANDDIM": 0x00A9B9E2, "SUBINK": 0x00B6C4E6}, ["TEXTW", "BANDDIM", "SUBINK"], ["BAND", "PANEL"]),
+        ("user/toroid.c", {"BG": 0x000E1C44, "BOARD": 0x000A1536, "INK": 0x00F2F6FF, "CELL": 0x0034D399, "HINT": 0x00A9B9E2}, ["INK", "HINT"], ["BG", "BOARD"]),   # 26.21.8: the arcade look
+        # 26.21.1: Paddle is a blue table under a navy scoreboard now (Joshua: "give it some color"), so its Light is new, not
+        # the old cream page; the players and the ball are fixed colours outside this table. Text reads on the band and the card.
+        ("user/paddle.c", {"BAND": 0x000E1C44, "COURT": 0x001D62D6, "COURTHI": 0x002A74EA, "COURTLO": 0x00174FBE, "RAIL": 0x0062A0F5, "LINE": 0x005C93EC, "EDGE": 0x008DB6F7,
+                           "GLOW": 0x0071A0EE, "TRAILC": 0x009BBDF6, "CARD": 0x000C2257, "TEXTW": 0x00F2F6FF, "BANDDIM": 0x00A9B9E2,
+                           "SUBINK": 0x00B6C4E6}, ["TEXTW", "BANDDIM", "SUBINK"], ["BAND", "CARD"]),
+        # 26.21.2: Bricks joined Paddle: a night field in a navy arena, its own Light too
+        ("user/bricks.c", {"BAND": 0x000E1C44, "FIELDHI": 0x001C3478, "FIELDLO": 0x000F1E4C, "RAIL": 0x004F82E0, "GLOW": 0x004A64A8, "TRAILC": 0x006F86C4,
+                           "CARD": 0x000A1536, "TEXTW": 0x00F2F6FF, "BANDDIM": 0x00A9B9E2, "SUBINK": 0x00B6C4E6},
+         ["TEXTW", "BANDDIM", "SUBINK"], ["BAND", "CARD"]),
+        # 26.21.5: Solitaire joined the arcade look: green felt, light cards in both themes
+        ("user/solitaire.c", {"TABLE": 0x000E5240, "PANEL": 0x000A3D30, "SLOTC": 0x002A6E5A, "FACE": 0x00FFFFFF, "EDGE": 0x00C8CEDA, "INK": 0x001C1C1E,
+                              "RED": 0x00C0362C, "TEXTW": 0x00F2F6FF, "HINT": 0x00B4D6C8}, ["INK", "RED"], ["FACE"]),
+        # 26.21.6: Chess joined the arcade look: a blue board in a dark well in the navy arena
+        ("user/chess.c", {"BAND": 0x000E1C44, "PANEL": 0x000A1536, "TEXTW": 0x00F2F6FF, "BANDDIM": 0x00A9B9E2, "SUBINK": 0x00B6C4E6},
+         ["TEXTW", "BANDDIM", "SUBINK"], ["BAND", "PANEL"])]
 worst_app = 99.0
 for path, light, inks, grounds in APPS:
     src = open(os.path.join(ROOT, path)).read()

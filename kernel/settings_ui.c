@@ -80,7 +80,7 @@ static int settings_prompt_line(const char *prompt, char *out, int max, int mask
     return 1;
 }
 
-#define SETTINGS_ROW_COUNT 9 /* 1.9.27: + Mail token */ /* v75: + wallpaper source; v85: + LLM model, + LLM host:port; v0.77: + Account (change password), + Add user; v0.85.5: + Location */
+#define SETTINGS_ROW_COUNT 10 /* 26.21.0: + Show in menu bar */ /* 1.9.27: + Mail token */ /* v75: + wallpaper source; v85: + LLM model, + LLM host:port; v0.77: + Account (change password), + Add user; v0.85.5: + Location */
 
 /* 1.8: redesign modeled on macOS System Settings -- a left sidebar of
    sections (icon + label, selected row highlighted) and a right detail
@@ -90,8 +90,8 @@ static int settings_prompt_line(const char *prompt, char *out, int max, int mask
    how they're grouped and drawn is new, so this is a real UI pass, not a
    behavior rewrite -- every setting that worked before still works and
    still persists the same way. */
-#define SETTINGS_SECTION_COUNT 3
-static const char *SETTINGS_SECTION_NAMES[SETTINGS_SECTION_COUNT] = {"General", "Assistant", "Account"};
+#define SETTINGS_SECTION_COUNT 4
+static const char *SETTINGS_SECTION_NAMES[SETTINGS_SECTION_COUNT] = {"General", "Assistant", "Account", "Weather"};
 /* Row indices belonging to each section, in the order they're drawn top
    to bottom in the detail pane. -1 pads unused slots in the fixed-size
    array (plain C array, no VLAs in this freestanding build). */
@@ -100,6 +100,7 @@ static const int SETTINGS_SECTION_ROWS[SETTINGS_SECTION_COUNT][SETTINGS_SECTION_
     {0, 1, 2, 7},       /* General: Wind, Dock size, Wallpaper, Location */
     {3, 4, 8, -1},      /* Assistant: LLM model, LLM host:port, Mail token */
     {5, 6, -1, -1},     /* Account: Account, Add user */
+    {9, -1, -1, -1},    /* Weather: Show in menu bar (26.21.0) */
 };
 static int settings_section_row_count(int sec){
     int n = 0;
@@ -214,6 +215,15 @@ static void settings_icon_person(int cx, int cy, int s, unsigned int bg){
     gui_draw_capsule(cx - r - r / 2, cy + r * 2, cx + r + r / 2, cy + r * 2, s / 9, 0x00FFFFFF, 0x00A3703B);
 }
 
+/* Weather (26.21.0): a cloud, two puffs on a flat base. */
+static void settings_icon_cloud(int cx, int cy, int s, unsigned int bg){
+    unsigned int sky = 0x004A86C5;
+    settings_tile_bg(cx, cy, s, sky, bg);
+    gui_fill_circle(cx - s / 10, cy - s / 12, s / 5, 0x00FFFFFF, sky);
+    gui_fill_circle(cx + s / 6, cy, s / 7, 0x00FFFFFF, 0x00FFFFFF);
+    gui_draw_capsule(cx - s / 5, cy + s / 8, cx + s / 5, cy + s / 8, s / 8, 0x00FFFFFF, 0x00FFFFFF);
+}
+
 /* A real switch control -- rounded pill track plus a round knob -- for
    the one boolean row (Wind) instead of an "On"/"Off" text label. `x,y`
    is the track's own top-left; drawn right-aligned by the caller the
@@ -258,7 +268,8 @@ void gui_launch_settings(void){
             unsigned int row_bg = s == cur_section ? 0x00E2D9C9 : 0x00F0EAE1;
             if (s == 0) settings_icon_gear(28, mid, SETTINGS_TILE_S, row_bg);
             else if (s == 1) settings_icon_bubble(28, mid, SETTINGS_TILE_S, row_bg);
-            else settings_icon_person(28, mid, SETTINGS_TILE_S, row_bg);
+            else if (s == 2) settings_icon_person(28, mid, SETTINGS_TILE_S, row_bg);
+            else settings_icon_cloud(28, mid, SETTINGS_TILE_S, row_bg);
             font_draw_string(SETTINGS_SECTION_NAMES[s], 46, mid - 5, 0x001C1C1E, -1);
         }
 
@@ -350,6 +361,9 @@ void gui_launch_settings(void){
             } else if (i == 6) {
                 font_draw_string("Add user (new account)", SETTINGS_DETAIL_X, y, 0x001C1C1E, -1);
                 font_draw_string("tap or enter", detail_right - font_string_width("tap or enter"), y, 0x00807468, -1);
+            } else if (i == 9) {
+                font_draw_string("Show in menu bar", SETTINGS_DETAIL_X, y, 0x001C1C1E, -1);
+                settings_draw_switch(detail_right - SETTINGS_SWITCH_W, y - 2, menubar_weather);
             } else if (i == 8) {
                 /* 1.9.27: never draw the token itself, only whether one is set. */
                 font_draw_string("Mail token", SETTINGS_DETAIL_X, y, 0x001C1C1E, -1);
@@ -453,6 +467,7 @@ void gui_launch_settings(void){
                 if (hit >= 0) sel = hit;
             }
             if (sel == 0) { wind_enabled = !wind_enabled; settings_save(); }
+            else if (sel == 9) { menubar_weather = !menubar_weather; settings_save(); gui_menubar_force_redraw(); }   /* now, not at the next minute */
             else if (sel == 2) {
                 /* v81: cycles all four real themes (Photo -> Warm -> Cool
                    -> Raw -> Photo), not a binary toggle, matching the

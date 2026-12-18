@@ -3,7 +3,7 @@
 Builds the virt kernel, puts third_party/quickjs/tests (test_language, test_builtin, test_closure, test_loop, test_bigint;
 QuickJS's own, unchanged) on the check card, and at the Terminal runs `userrun qjs -e "print(6*7)"` (it must print 42),
 then `userrun qjs NAME.js` for each test: each must exit 0 with no "qjs: " exception line.
-What it leans on: the 896 KiB app window (uimg.h UIMG_MAX, main.c UP_ASTACK 0x100000), user/libc's malloc_usable_size,
+What it leans on: the 1920 KiB app window (uimg.h UIMG_MAX, main.c UP_ASTACK 0x200000; 896 KiB until 26.23.0), user/libc's malloc_usable_size,
 gettimeofday, fenv and 128-bit divide (__udivti3, the bigint limbs), musl's hyperbolic and log1p/expm1/cbrt/hypot maths,
 and user/qjs_pi.c's std.gc and os.setTimeout.
 Discriminating: make libc.c's udivmod128 skip its long division (return 0 for wide numbers) and test_bigint fails; put
@@ -25,7 +25,7 @@ tmp = Path(scratch_dir("arm64-qjs"))
 r = subprocess.run(["make", "-C", str(arch), "kernel8.elf"], capture_output=True, text=True, timeout=900)
 if r.returncode: print(r.stdout[-2000:], r.stderr[-2000:]); print("FAIL: arch/arm64 does not build"); sys.exit(1)
 img = arch / "uapp_qjs.bin"
-if not img.exists() or img.stat().st_size > 896 * 1024: print("FAIL: uapp_qjs.bin missing or past 896 KiB"); sys.exit(1)
+if not img.exists() or img.stat().st_size > 1920 * 1024: print("FAIL: uapp_qjs.bin missing or past 1920 KiB"); sys.exit(1)
 
 card = str(tmp / "card.img")
 build_card(card, False)

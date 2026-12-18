@@ -291,7 +291,7 @@ function stockWire(data, symbol) {
 // The Pi's Weather (arch/arm64/feeds.c): the caller's own place from Cloudflare's request.cf (no IP lookup on the Pi)
 // and Open-Meteo's forecast, as the WEATHER.TXT lines user/weather_pi.c reads: city, have, temp (whole degrees C),
 // code (WMO), then "d weekday code hi lo" for five days (weekday 0 is Sunday). No place or no forecast: "have 0".
-// 26.21.0: ?city=langley is the weather there, for Samantha ("how is the weather in Langley"). Many towns share a name, so
+// 26.24.0: ?city=langley is the weather there, for Samantha ("how is the weather in Langley"). Many towns share a name, so
 // one within 300 km of the caller wins, else Open-Meteo's first, which is the largest. No such town: "have 0".
 async function findCity(name, lat, lon) {
   const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=10&language=en`, {signal: AbortSignal.timeout(8000)});

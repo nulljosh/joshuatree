@@ -52,10 +52,10 @@ DOCK_TRAY = (0xEF, 0xEB, 0xE4)
 PARK = (480, 200)
 
 
-# Renamed apps show their product name but their files and log lines kept the old spelling (Hamurabi, Tonchi, Hikko, Windgate, Curbfind, Burrow).
-SOURCE_NAME = {"files": "burrow", "hamurapi": "hamurabi", "patois": "tonchi", "thinkpond": "hikko", "airwell": "windgate", "scrounge": "curbfind"}
+# Renamed apps show their product name but their files and log lines kept the old spelling (Hamurabi, Tonchi, Hikko, Windgate, Curbfind, Burrow, Panes).
+SOURCE_NAME = {"files": "burrow", "hamurapi": "hamurabi", "patois": "tonchi", "thinkpond": "hikko", "airwell": "windgate", "scrounge": "curbfind", "jmux": "panes"}
 # Their boot flags and files kept the old names too, except Hamurapi, whose flag is already hamurapi. Files (8.10.0) is still open=burr.
-FLAG_NAME = {"files": "burrow", "patois": "tonchi", "thinkpond": "hikko", "airwell": "windgate", "scrounge": "curbfind"}
+FLAG_NAME = {"files": "burrow", "patois": "tonchi", "thinkpond": "hikko", "airwell": "windgate", "scrounge": "curbfind", "jmux": "panes"}   # jmux (26.21.0) is still panes.c, PANES.BIN and open=pane
 
 
 def parse_apps():

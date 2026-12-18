@@ -8,4 +8,10 @@ int web_next_value(int node, char *out, unsigned cap);   /* 26.8.0: a select's n
 int web_listens(void);   /* 26.8.0: the page's scripts listen for clicks or fields (data-jt-click) */
 void web_set_text(int node, const char *t, unsigned n);   /* typed text drawn in a field of a page with no scripts */
 int web_click_at(int px, int py); int web_prevented(void); int web_go(char *out, unsigned cap);
+int web_load(const char *h, unsigned n);
+/* 26.23.0: a running page's pictures (web.c) */
+int web_frame(unsigned *fb, unsigned pitch, int x, int y, int w, int h, int scroll, int zoom2, int *r);
+int web_canvas_at(int px, int py); int web_wheels(void);
+int page_live(void); int page_due(void); void page_drawn(void); void page_tell(const char *s, unsigned n); void page_end(void);   /* appwin.c */
+const char *page_text(unsigned *n); void page_text_read(void);
 #endif

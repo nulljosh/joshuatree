@@ -8,7 +8,7 @@ One QEMU boot against a stand-in for Turing (turing_stub.py, over TLS):
      asks for one or two sentences.
   3. The service takes a question and never answers: `sam: no answer in 30s (10.0.2.2)` lands within the budget, it was
      asked once, the timing line follows and the prompt is free again (`sam 7*6` prints 42, no "still thinking").
-  4. 26.21.0, a card with ann and bob: ann asks, signs out before the answer, bob signs in. The answer never shows and
+  4. 26.24.0, a card with ann and bob: ann asks, signs out before the answer, bob signs in. The answer never shows and
      bob's own question works.
 Discriminating: send sums to the service and step 1 fails; leave ASK_TICKS at 180 s and the timeout line never comes; leave sam_drop out of
 ask_forget and bob reads ann's answer.
@@ -121,7 +121,7 @@ try:
         b.type("sam stuck question")
         time.sleep(4); b.type("echo awake"); time.sleep(3)
         seen = b.uart()[mark:]; after = seen.split("stuck question")[-1]
-        check("26.21.0: the desktop runs while she thinks: a command typed meanwhile answers before she does",
+        check("26.24.0: the desktop runs while she thinks: a command typed meanwhile answers before she does",
               "\nawake" in after and "no answer in 30s" not in seen, seen[-300:])
         ok = b.wait_for("sam: no answer in 30s (10.0.2.2)", 60)
         took = time.time() - t0

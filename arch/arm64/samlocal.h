@@ -10,7 +10,7 @@
    is one parser. A sum it cannot do (1/0, an unbalanced bracket) goes to the service like any question. */
 static int has_word(const char *q, unsigned n, const char *w) { unsigned i = 0; for (; w[i]; i++) if (i >= n || q[i] != w[i]) return 0; return 1; }
 static int is_word(const char *q, unsigned n, const char *w) { unsigned i = 0; while (i < n && w[i] && q[i] == w[i]) i++; return i == n && !w[i]; }   /* the whole word, not its start */
-/* 26.21.0: the words of a sum as its signs and digits, "nine plus ten" as "9+10", "twenty five times 4" as "25*4". The length in
+/* 26.24.0: the words of a sum as its signs and digits, "nine plus ten" as "9+10", "twenty five times 4" as "25*4". The length in
    o, or 0 when any word is not one of these (then it is not a sum, or not one the Pi can do). */
 static unsigned sum_words(const char *q, unsigned n, char *o, unsigned cap) {
     static const struct { const char *w; unsigned v; } num[] = {{"zero", 0}, {"one", 1}, {"two", 2}, {"three", 3}, {"four", 4}, {"five", 5}, {"six", 6}, {"seven", 7}, {"eight", 8},
@@ -57,7 +57,7 @@ static int local_math(const char *q, unsigned n) {
         unsigned i = 0; while (i < w && i < n && (q[i] >= 'A' && q[i] <= 'Z' ? q[i] + 32 : q[i]) == lead[k][i]) i++;
         if (i == w) { q += w; n -= w; break; }
     }
-    char words[ASK_MAX + 1]; unsigned wn = sum_words(q, n, words, sizeof words);   /* 26.21.0: "nine plus ten" */
+    char words[ASK_MAX + 1]; unsigned wn = sum_words(q, n, words, sizeof words);   /* 26.24.0: "nine plus ten" */
     if (wn) { q = words; n = wn; }
     for (unsigned i = 0; i < n; i++) {
         char c = q[i];
@@ -92,7 +92,7 @@ static int l_int(const char **p) { int neg = 0, v = 0; while (**p == ' ') (*p)++
 static const char *l_sky(int c) {   /* Open-Meteo's WMO codes */
     return c == 0 ? "clear" : c <= 2 ? "partly cloudy" : c == 3 ? "cloudy" : c <= 48 ? "foggy" : c <= 57 ? "drizzle" : c <= 67 ? "rain" : c <= 77 ? "snow" : c <= 82 ? "showers" : c <= 86 ? "snow showers" : "thunderstorms";
 }
-/* 26.21.0: the reading is fetched beside the desktop (ask.c, sam_net): l_weather says what is wanted, wx_fetch gets it there,
+/* 26.24.0: the reading is fetched beside the desktop (ask.c, sam_net): l_weather says what is wanted, wx_fetch gets it there,
    l_weather_say answers. A town comes from the same place, asked by name. */
 int feeds_weather_of(const char *town, char *out, unsigned cap); int feeds_weather_stale(void);   /* feeds.c */
 static int wx_want, wx_tomorrow; static char wx_town[41], wx_text[1024];

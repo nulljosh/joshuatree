@@ -35,6 +35,7 @@
 #include "jtsys.h"
 #include "libjt/text.h"
 #include "libjt/hires.h"
+#include "libjt/arcade.h"
 #include "toroid_life.h"
 
 /* 19.11.0: each colour is a pair, Dark's first; the full repaint asks the theme (jt_dark, JT_SYS_THEME) and so does the
@@ -44,11 +45,15 @@
 #else
 static int dark JT_DATA;
 #endif
-#define BG     (dark ? 0x001C1C1Eu : 0x00FAF8F6u) /* GUI_BG */
-#define BOARD  (dark ? 0x002C2C2Eu : 0x00F1EDE7u)
-#define INK    (dark ? 0x00F5F5F7u : 0x001C1C1Eu)
-#define CELL   (dark ? 0x004DA3FFu : 0x000062CCu) /* 16.5.0: the real Toroid's blue */
-#define HINT   (dark ? 0x00AEAEB2u : 0x0075726Eu)
+/* 26.21.8: Toroid joined the games' arcade look: the navy arena, the board in a dark well, live cells in lit mint,
+   the generation in bold and the pattern's name in amber. The grid is where it was, cell for cell (the checks read it). */
+#define BG     (dark ? 0x000A1226u : 0x000E1C44u)   /* the arena */
+#define BOARD  (dark ? 0x00050A1Cu : 0x000A1536u)   /* the well */
+#define INK    (dark ? 0x00F2F6FFu : 0x00F2F6FFu)
+#define CELL   (dark ? 0x0034D399u : 0x0034D399u)   /* a live cell, lit along its top */
+#define CELLHI 0x009AF0CCu
+#define HINT   (dark ? 0x009BAAD0u : 0x00A9B9E2u)
+#define AMBERHI 0x00FFD474u
 
 #define TR_CELL 10
 #define TR_TOP  48
@@ -75,23 +80,33 @@ static int utoa10(unsigned v, char *buf) {
     return n;
 }
 
+static void arena(void) {   /* the whole window: the navy, the well round the board, the title */
+    rect(0, 0, (int)win.width, (int)win.height, BG);
+    jt_rrect(&win, TR_PAD - 8, TR_TOP - 8, B.w * TR_CELL + 16, B.h * TR_CELL + 16, 10, BOARD);
+    jt_text_draw(&win, JT_FACE_BOLD, TR_PAD, (TR_TOP - 8 - jt_text_height(JT_FACE_BOLD)) / 2, INK, "Toroid");
+    const char *sub = "the Game of Life on a board whose edges meet";
+    jt_text_draw(&win, JT_FACE_BODY, TR_PAD + jt_text_width(JT_FACE_BOLD, "Toroid") + 12, (TR_TOP - 8 - jt_text_height(JT_FACE_BOLD)) / 2, HINT, sub);
+}
 static void tr_draw(void) {
 #if !defined(__i386__)
     int was = dark;
     dark = jt_dark();
-    if (dark != was) rect(0, 0, (int)win.width, (int)win.height, BG);   /* the theme turned: the whole window */
+    if (dark != was) arena();   /* the theme turned: the whole window */
 #endif
     rect(TR_PAD, TR_TOP, B.w * TR_CELL, B.h * TR_CELL, BOARD);
     for (int y = 0; y < B.h; y++) for (int x = 0; x < B.w; x++)
-        if (tl_get(&B, x, y)) rect(TR_PAD + x * TR_CELL + 1, TR_TOP + y * TR_CELL + 1, TR_CELL - 2, TR_CELL - 2, CELL);
+        if (tl_get(&B, x, y)) {
+            rect(TR_PAD + x * TR_CELL + 1, TR_TOP + y * TR_CELL + 1, TR_CELL - 2, TR_CELL - 2, CELL);
+            rect(TR_PAD + x * TR_CELL + 2, TR_TOP + y * TR_CELL + 1, TR_CELL - 4, 1, CELLHI);
+        }
     int ly = (int)win.height - 30;
     rect(TR_PAD, ly - 2, (int)win.width - 2 * TR_PAD, 20, BG);
     char num[12]; utoa10((unsigned)B.gen, num);
     int x = text("generation ", TR_PAD, ly, HINT);
-    x = text(num, x, ly, HINT);
+    x = jt_text_draw(&win, JT_FACE_BOLD, x, ly, INK, num);
     utoa10((unsigned)tr_speed, num);
     x = text("   ", x, ly, HINT); x = text(num, x, ly, HINT); x = text("/s", x, ly, HINT);
-    if (tr_pat >= 0) { x = text("   ", x, ly, HINT); x = text(TL_PATTERNS[tr_pat].name, x, ly, INK); }
+    if (tr_pat >= 0) { x = text("   ", x, ly, HINT); x = jt_text_draw(&win, JT_FACE_BOLD, x, ly, AMBERHI, TL_PATTERNS[tr_pat].name); }
     if (tr_paused) x = text("   paused", x, ly, HINT);
     {   const char *h = "1-6 patterns   +/- speed   space pause   r reseed   c clear   esc closes";
         int hx = (int)win.width - TR_PAD - jt_text_width(JT_FACE_BODY, h);
@@ -125,7 +140,7 @@ void _start(int argc, char **argv) {
     if (B.h < 8) B.h = 8;
     tr_paused = 0;
     tr_reseed();
-    rect(0, 0, (int)win.width, (int)win.height, BG);
+    arena();
     tr_draw();
 
     /* Rounds of poll+yield per generation, recalibrated every second from
@@ -135,7 +150,7 @@ void _start(int argc, char **argv) {
     for (;;) {
         struct jt_event ev;
         int r = jt_window_poll(&ev, flags);
-        if (r == 1 && jt_window_resized(&ev, &win)) { tr_draw(); flags = JT_POLL_PRESENT; continue; } /* JT_EV_RESIZE: remapped, repaint at the new size */
+        if (r == 1 && jt_window_resized(&ev, &win)) { arena(); tr_draw(); flags = JT_POLL_PRESENT; continue; } /* JT_EV_RESIZE: remapped, repaint at the new size */
         flags = 0;
         if (r == 1) {
             if (ev.kind == JT_EV_CLICK) {

@@ -348,6 +348,8 @@ int guitest_run(const char *line, char *arg) {
         if (settings_sidebar_at(90, 60)  != 0) { puts("settingsclick: sidebar row 0 (General) missed\n"); ok = 0; }
         if (settings_sidebar_at(90, 94)  != 1) { puts("settingsclick: sidebar row 1 (Assistant) missed\n"); ok = 0; }
         if (settings_sidebar_at(90, 128) != 2) { puts("settingsclick: sidebar row 2 (Account) missed\n"); ok = 0; }
+        if (settings_sidebar_at(90, 162) != 3) { puts("settingsclick: sidebar row 3 (Weather) missed\n"); ok = 0; }
+        if (settings_row_at(300, 92, 960, 3) != 9) { puts("settingsclick: Weather row (Show in menu bar) missed\n"); ok = 0; }
         if (settings_sidebar_at(90, 40)  != -1) { puts("settingsclick: above the sidebar's first row should miss\n"); ok = 0; }
         if (settings_sidebar_at(2,  60)  != -1) { puts("settingsclick: left of the sidebar (x<8) should miss\n"); ok = 0; }
         if (settings_sidebar_at(170,60)  != -1) { puts("settingsclick: right of the sidebar should miss\n"); ok = 0; }
@@ -359,6 +361,10 @@ int guitest_run(const char *line, char *arg) {
         wind_enabled = !wind_enabled; /* corrupt the in-memory value so a real disk round-trip is what proves it, not just the assignment above */
         settings_load();
         if (wind_enabled != wind_saved) { puts("settingsclick: Wind toggle did not survive settings_save/settings_load\n"); ok = 0; }
+        if (menubar_weather) { puts("settingsclick: the menu bar weather should start off\n"); ok = 0; }   /* 26.21.0 */
+        menubar_weather = 1; settings_save(); menubar_weather = 0; settings_load();
+        if (!menubar_weather) { puts("settingsclick: Show in menu bar did not survive settings_save/settings_load\n"); ok = 0; }
+        menubar_weather = 0;
         wind_enabled = wind_before; settings_save(); /* restore, no lasting side effect on the rest of this boot */
 
         puts(ok ? "settingsclick: click hit-tests the row it actually landed on, sidebar sections hit-test correctly, and a toggle survives save/load: ok\n" : "settingsclick: FAILED\n");

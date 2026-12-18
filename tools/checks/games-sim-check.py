@@ -66,8 +66,8 @@ def paddle(cw=804, h=345, ticks=60000, aim=0):
         if st['me'] >= 7 or st['cpu'] >= 7: return st['me'], st['cpu'], t, rallies
     return st['me'], st['cpu'], ticks, rallies
 
-def bricks(cw=804, h=345, ticks=60000):
-    TOP, PW, PH, BS, ROWS, COLS, BH, BGAP = 40, 72, 8, 8, 6, 12, 14, 4
+def bricks(cw=804, h=345, ticks=60000):   # cw: the field's width; h: its bottom row (26.21.2: cbot(), the window less the arena's margin)
+    TOP, PW, PH, BS, ROWS, COLS, BH, BGAP = 72, 72, 8, 8, 6, 12, 18, 6
     BTOP = TOP + 30; py = h - 28; bw = tdiv(cw - 32 - (COLS - 1) * BGAP, COLS)
     alive = [[1] * COLS for _ in range(ROWS)]; left = ROWS * COLS; lives = 3
     def bxof(c): return 16 + c * (bw + BGAP)

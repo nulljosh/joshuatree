@@ -14,28 +14,41 @@
 #include "jtsys.h"
 #include "libjt/text.h"
 #include "libjt/hires.h"
+#include "libjt/arcade.h"
 
 /* 19.11.0: each colour is a pair, Dark's first; the full repaint asks the theme (jt_dark, JT_SYS_THEME) and so does the
-   idle loop. Light is the old palette to the bit. On i386, which has no JT_SYS_THEME, dark is the constant 0. */
+   idle loop. On i386, which has no JT_SYS_THEME, dark is the constant 0.
+   26.21.4: Mines joined Paddle, Bricks and Snake: the board sits in a dark well in the navy arena, hidden cells are
+   raised blue tiles, opened ones are sunk, the numbers are bold and bright, flags are amber, and a side card counts
+   the mines left and the cells opened in scoreboard digits. */
 #if defined(__i386__)
 #define dark 0
 #else
 static int dark JT_DATA;
 #endif
-#define BG     (dark ? 0x001C1C1Eu : 0x00FAF8F6u) /* GUI_BG */
-#define HIDDEN (dark ? 0x0048484Au : 0x00D9D3CAu)
-#define SHOWN  (dark ? 0x002C2C2Eu : 0x00F1EDE7u)
-#define INK    (dark ? 0x00F5F5F7u : 0x001C1C1Eu)
-#define HINT   (dark ? 0x00AEAEB2u : 0x0075726Eu)
-#define FLAG   (dark ? 0x00E0774Fu : 0x00B5502Cu)
-#define MINE   (dark ? 0x00F5F5F7u : 0x001C1C1Eu)
+#define BAND    (dark ? 0x000A1226u : 0x000E1C44u)   /* the arena */
+#define PANEL   (dark ? 0x00050A1Cu : 0x000A1536u)   /* the board's well and the side card */
+#define HIDDEN  (dark ? 0x002550B0u : 0x002A64D0u)   /* a raised tile */
+#define HIDHI   (dark ? 0x003A6CD0u : 0x004A86ECu)   /* its lit top edge */
+#define HIDLO   (dark ? 0x001A3C88u : 0x001E4CA8u)   /* its shadow */
+#define SHOWN   (dark ? 0x000E1A3Cu : 0x0013224Au)   /* an opened cell, sunk */
+#define TEXTW   (dark ? 0x00F2F6FFu : 0x00F2F6FFu)
+#define BANDDIM (dark ? 0x009BAAD0u : 0x00A9B9E2u)
+#define SUBINK  (dark ? 0x00B6C4E6u : 0x00B6C4E6u)
+#define AMBER   0x00FFB020u   /* flags, the cursor, the mines left */
+#define AMBERHI 0x00FFD474u
+#define MINT    0x0034D399u
+#define BOOM    0x00FB923Cu   /* the cell that went off */
+#define MINEC   0x00C9D4F0u   /* a pale mine, so it reads on the sunk cells and the orange one */
 
 #define MW 9
 #define MH 9
 #define NMINES 10
-#define CELL 26
-#define TOP  40
-#define PAD  20
+#define CELL 32       /* 26.21.4: the board fills the window's height (9 x 32 + the well = 345 less the margins) */
+#define OX   14       /* the arena's margin */
+#define WELL 12       /* the well's padding round the board */
+#define TOP  (OX + WELL)   /* the board's top-left corner */
+#define PAD  (OX + WELL)
 
 #define C_MINE  1
 #define C_OPEN  2
@@ -44,6 +57,7 @@ static int dark JT_DATA;
 static struct jt_window_info win JT_DATA = {0, 0, 0, 0};
 static unsigned char cells[MH][MW] JT_DATA = {{0}};
 static int cx JT_DATA = 0, cy JT_DATA = 0, opened JT_DATA = 0, over JT_DATA = 0, won JT_DATA = 0;
+static int boomy JT_DATA = -1, boomx JT_DATA = -1;   /* the mine that went off */
 static unsigned seed JT_DATA = 0x9E3779B9u; /* shortcut: fixed first deal for replay; seed at launch when tests can pass a seed */
 
 static unsigned rnd(void) { seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5; return seed; }
@@ -65,6 +79,7 @@ static void deal(void) {
         i++;
     }
     cx = cy = opened = over = won = 0;
+    boomy = boomx = -1;
 }
 static int count(int y, int x) {
     int n = 0;
@@ -78,7 +93,7 @@ static void reveal(int y, int x) {
     if (y < 0 || y >= MH || x < 0 || x >= MW) return;
     if (cells[y][x] & (C_OPEN | C_FLAG)) return;
     cells[y][x] |= C_OPEN;
-    if (cells[y][x] & C_MINE) { over = 1; say("mines: boom\n"); return; }
+    if (cells[y][x] & C_MINE) { over = 1; boomy = y; boomx = x; say("mines: boom\n"); return; }
     opened++;
     if (count(y, x) == 0)
         for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) if (dy || dx) reveal(y + dy, x + dx);
@@ -87,35 +102,78 @@ static void reveal(int y, int x) {
 
 static void rect(int x, int y, int w, int h, unsigned c) { jt_fill(&win, x, y, w, h, c); }   /* hires.h: logical pixels, sharp at scale 2 */
 static int text(const char *s, int x, int y, unsigned fg) { return jt_text_draw(&win, JT_FACE_BODY, x, y, fg, s); }
+static int bold(const char *s, int x, int y, unsigned fg) { return jt_text_draw(&win, JT_FACE_BOLD, x, y, fg, s); }
 
+static void tile(int px, int py) {   /* a raised tile: lit along its top and left, shadowed along its foot */
+    jt_rrect(&win, px + 1, py + 1, CELL - 2, CELL - 2, 4, HIDLO);
+    jt_rrect(&win, px + 1, py + 1, CELL - 2, CELL - 4, 4, HIDDEN);
+    rect(px + 5, py + 2, CELL - 10, 2, HIDHI);
+}
+static void flag(int px, int py) {   /* an amber pennant on a short pole */
+    rect(px + 11, py + 7, 2, 17, TEXTW);
+    for (int i = 0; i < 6; i++) rect(px + 13, py + 7 + i, 11 - i * 2, 1, AMBER), rect(px + 13, py + 18 - i, 11 - i * 2, 1, AMBER);
+    rect(px + 8, py + 23, 9, 2, TEXTW);
+}
+static void mine(int px, int py) {   /* a dark mine with four spikes and a glint */
+    int cx = px + CELL / 2, cy = py + CELL / 2;
+    rect(cx - 1, cy - 11, 2, 22, MINEC); rect(cx - 11, cy - 1, 22, 2, MINEC);
+    jt_disc(&win, cx, cy, 8, MINEC);
+    jt_disc(&win, cx - 2, cy - 2, 2, 0x000A1226u);   /* its dark glint */
+}
 static void draw(void) {
 #if !defined(__i386__)
     dark = jt_dark();
 #endif
-    const unsigned NUM[9] = {0, dark ? 0x0064A8FFu : 0x001F5FA8u, dark ? 0x005CC98Au : 0x002F7B4Fu, dark ? 0x00FF7A70u : 0x00A13F3Fu,
-                             dark ? 0x008FB4FFu : 0x00234A78u, dark ? 0x00D08AE0u : 0x008B4A9Cu, dark ? 0x005FC4B0u : 0x00376E5Eu, INK, HINT};   /* Dark: lighter, 5:1 on SHOWN */
-    rect(0, 0, (int)win.width, (int)win.height, BG);
+    static const unsigned NUM[9] = {0, 0x0060A5FA, 0x0034D399, 0x00FFB020, 0x00A78BFA, 0x00FB923C, 0x0022D3EE, 0x00F2F6FF, 0x00A9B9E2};   /* bright on the sunk cells in both themes */
+    int W = (int)win.width, H = (int)win.height;
+    rect(0, 0, W, H, BAND);
+    jt_rrect(&win, OX, OX, MW * CELL + 2 * WELL, MH * CELL + 2 * WELL, 12, PANEL);
+    int flags = 0;
     for (int y = 0; y < MH; y++) for (int x = 0; x < MW; x++) {
         int px = PAD + x * CELL, py = TOP + y * CELL;
         unsigned char c = cells[y][x];
         int show = (c & C_OPEN) || (over && (c & C_MINE));
-        rect(px + 1, py + 1, CELL - 2, CELL - 2, show ? SHOWN : HIDDEN);
-        if (show && (c & C_MINE)) rect(px + 8, py + 8, CELL - 16, CELL - 16, MINE);
-        else if (show) {
-            int n = count(y, x);
-            if (n) { char d[2] = {(char)('0' + n), 0}; text(d, px + 9, py + 5, NUM[n]); }
-        } else if (c & C_FLAG) rect(px + 9, py + 7, 8, 12, FLAG);
-        if (x == cx && y == cy && !over) { rect(px, py, CELL, 2, FLAG); rect(px, py + CELL - 2, CELL, 2, FLAG); rect(px, py, 2, CELL, FLAG); rect(px + CELL - 2, py, 2, CELL, FLAG); }
+        if (c & C_FLAG) flags++;
+        if (show) {
+            jt_rrect(&win, px + 1, py + 1, CELL - 2, CELL - 2, 4, y == boomy && x == boomx ? BOOM : SHOWN);
+            if (c & C_MINE) mine(px, py);
+            else {
+                int n = count(y, x);
+                if (n) {   /* the count, bold, half again as big where the window is hi-res */
+                    char d[2] = {(char)('0' + n), 0}; int k = jt_scale(&win) >= 2 ? 150 : 100;
+                    int w = jt_text_width(JT_FACE_BOLD, d) * k / 100, h = jt_text_height(JT_FACE_BOLD) * k / 100;
+                    if (k == 100 || jt_text_draw_pct(&win, JT_FACE_BOLD, px + (CELL - w) / 2, py + (CELL - h) / 2, NUM[n], d, k) < 0)
+                        bold(d, px + (CELL - jt_text_width(JT_FACE_BOLD, d)) / 2, py + (CELL - jt_text_height(JT_FACE_BOLD)) / 2, NUM[n]);
+                }
+            }
+        } else {
+            tile(px, py);
+            if (c & C_FLAG) flag(px, py);
+        }
+        if (x == cx && y == cy && !over) { rect(px, py, CELL, 2, AMBER); rect(px, py + CELL - 2, CELL, 2, AMBER); rect(px, py, 2, CELL, AMBER); rect(px + CELL - 2, py, 2, CELL, AMBER); }
     }
-    int tx = PAD + MW * CELL + 30, ty = TOP + 4;
-    char num[12];
-    text("Minesweeper", tx, ty, INK);
-    text(won ? "You won." : over ? "Boom. r deals again." : "10 mines", tx, ty + 28, won ? NUM[2] : over ? NUM[3] : HINT);
-    utoa10((unsigned)opened, num);
-    int x2 = text("opened ", tx, ty + 52, HINT); text(num, x2, ty + 52, HINT);
-    text("click or space reveals", tx, ty + 90, HINT);
-    text("f flags   arrows move", tx, ty + 112, HINT);
-    text("r new board   esc closes", tx, ty + 134, HINT);
+    /* the side card: the title, the mines left and the cells opened in scoreboard digits, what happened, the keys */
+    int kx = OX + MW * CELL + 2 * WELL + 14, kw = W - OX - kx, kh = MH * CELL + 2 * WELL;
+    if (kw < 160) return;
+    jt_rrect(&win, kx, OX, kw, kh, 12, PANEL);
+    int tx = kx + 20, ty = OX + 16, th = jt_text_height(JT_FACE_BOLD);
+    int big = jt_scale(&win) >= 2;
+    if (!big || jt_text_draw_pct(&win, JT_FACE_BOLD, tx, ty, TEXTW, "Mines", 200) < 0) bold("Mines", tx, ty, TEXTW);
+    ty += th * (big ? 2 : 1) + 14;
+    int left = NMINES - flags; if (left < 0) left = 0;
+    int w1 = jt_number(&win, tx, ty, (unsigned)left, AMBER);
+    bold("left", tx + w1 + 10, ty + JT_DH - th, AMBERHI);
+    int ox2 = tx + w1 + 10 + jt_text_width(JT_FACE_BOLD, "left") + 28;
+    if (ox2 + jt_numw((unsigned)opened) + 80 < kx + kw) {
+        int w2 = jt_number(&win, ox2, ty, (unsigned)opened, MINT);
+        bold("opened", ox2 + w2 + 10, ty + JT_DH - th, MINT);
+    }
+    ty += JT_DH + 18;
+    bold(won ? "You cleared the board." : over ? "Boom. r deals again." : "Ten mines are hidden.", tx, ty, won ? MINT : over ? BOOM : TEXTW);
+    ty += th + 14;
+    text("Click or space opens a cell", tx, ty, SUBINK); ty += th + 6;
+    text("f flags it   arrows move", tx, ty, BANDDIM); ty += th + 6;
+    text("r deals again   esc closes", tx, ty, BANDDIM);
 }
 
 __attribute__((section(".text.start"), used))

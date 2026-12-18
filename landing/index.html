@@ -236,7 +236,7 @@ p,li,.sub{text-wrap:pretty}
   /* 13.21.3: a grid, not CSS columns, so the wall ends on a full row. Every tile is the same
      984x462 shape; the first one runs full width as the feature, which leaves 18, even at 3 and 2 across. */
   .wall-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-  .wall-item:first-child { grid-column: 1 / -1; }
+  .wall-item:nth-child(-n+2) { grid-column: 1 / -1; }
   .wall-item { position: relative; margin: 0; border-radius: 14px; overflow: hidden; }
   .wall-item img, .wall-item video { display: block; width: 100%; height: auto; }
   /* 13.22.0: a clip waits invisible over its still (the figure's background) until it plays, so scrolling never flashes it blank. */
@@ -579,11 +579,13 @@ p,li,.sub{text-wrap:pretty}
   .waitlist-section { padding: 24px 20px 72px; text-align: center; }
   .waitlist-section h2 { font-size:var(--t36); letter-spacing: -0.03em; margin: 0 0 12px;line-height:var(--lh36)}
   .waitlist-card { max-width: 480px; margin: 0 auto; }
-  /* 8.0: build a Nimbus. The plans as a brown print (tools/gen/gen_brand_art.py recolours the CAD's own sheets), then the steps. */
+  /* 8.0: build a Nimbus. 26.22.0: the three together, then the plans as a blueprint (docs/hardware/nimbus_pack.py), then the steps. */
   .build-section { max-width: 1040px; margin: 0 auto; padding: 24px 20px 88px; }
   .build-section h2 { font-size:var(--t36); line-height:var(--lh36); letter-spacing: -0.03em; margin: 0 0 12px; text-align: center; }
   .build-section > .sub { max-width: 60ch; margin: 0 auto; text-align: center; color: var(--sub); }
   .build-prints { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 40px 0 0; }
+  .build-family { display: block; width: 100%; height: auto; margin: 40px 0 0; border-radius: 18px; }
+  .build-family + .build-prints { margin-top: 16px; }
   .build-prints img { display: block; width: 100%; height: auto; border-radius: 12px; }
   .build-steps { list-style: none; counter-reset: step; margin: 40px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px 24px; }
   .build-steps li { counter-increment: step; color: var(--sub); font-size:var(--t15); line-height:var(--lh15); }
@@ -762,6 +764,10 @@ p,li,.sub{text-wrap:pretty}
   <p class="sub">Built from nothing but a screen and a keyboard.</p>
   <div class="wall-grid">
     <figure class="wall-item">
+      <img class="clip" src="shots/app-blackcomb.webp" alt="Blackcomb, the web browser, showing a live 3D scene: a glossy blue knot over a pale floor" width="984" height="462" loading="lazy" decoding="async">
+      <span class="wall-name" aria-hidden="true">Blackcomb</span>
+    </figure>
+    <figure class="wall-item">
       <video class="clip" src="clips/app-files.mp4" poster="shots/app-files.webp" muted loop playsinline preload="none" aria-label="Files app showing a folder of files" width="984" height="462"></video>
       <span class="wall-name" aria-hidden="true">Files</span>
     </figure>
@@ -790,8 +796,8 @@ p,li,.sub{text-wrap:pretty}
       <span class="wall-name" aria-hidden="true">Stocks</span>
     </figure>
     <figure class="wall-item">
-      <video class="clip" src="clips/app-panes.mp4" poster="shots/app-panes.webp" muted loop playsinline preload="none" aria-label="Panes app with terminal tabs on the left and a shell in each split pane" width="984" height="462"></video>
-      <span class="wall-name" aria-hidden="true">Panes</span>
+      <video class="clip" src="clips/app-panes.mp4" poster="shots/app-panes.webp" muted loop playsinline preload="none" aria-label="jmux, the terminal multiplexer, with named workspaces on the left, one waiting in orange, and a shell on the right" width="984" height="462"></video>
+      <span class="wall-name" aria-hidden="true">jmux</span>
     </figure>
     <figure class="wall-item">
       <video class="clip" src="clips/app-epiphany.mp4" poster="shots/app-epiphany.webp" muted loop playsinline preload="none" aria-label="Epiphany app showing a stock watchlist and portfolio" width="984" height="462"></video>
@@ -941,7 +947,7 @@ p,li,.sub{text-wrap:pretty}
                  fetched-and-reparsed image. Hover a point (or tap it on touch)
                  to see its real date and real line count. -->
             <!-- progress-chart:start -->
-<svg xmlns="http://www.w3.org/2000/svg" width="457" height="190" viewBox="0 0 457 190" id="progress-chart-live" role="img" aria-label="Apps shipped over time, 37 apps as of Dec 7"><style>
+<svg xmlns="http://www.w3.org/2000/svg" width="457" height="190" viewBox="0 0 457 190" id="progress-chart-live" role="img" aria-label="Apps shipped over time, 37 apps as of Dec 18"><style>
   #progress-chart-live {
     --grid: var(--border); --axis: var(--sub); --muted: var(--sub);
     --label: var(--sub); --strong: var(--fg); --line: var(--fg); --line2: var(--accent); --line2-pct: var(--accent);
@@ -955,7 +961,7 @@ p,li,.sub{text-wrap:pretty}
   #progress-chart-live .progress-pt:focus .progress-dot,
   #progress-chart-live .progress-pt.is-active .progress-dot { r: 5.5; stroke-width: 2.5; }
   #progress-chart-live .progress-pt:focus { outline: none; }
-</style><rect width="100%" height="100%" fill="var(--bg)"/><line x1="17" y1="10" x2="437" y2="10" stroke="var(--grid)"/><line x1="17" y1="80" x2="437" y2="80" stroke="var(--grid)"/><text x="13" y="13" font-size="9" fill="var(--muted)" text-anchor="end">38</text><text x="13" y="83" font-size="9" fill="var(--muted)" text-anchor="end">19</text><text x="13" y="153" font-size="9" fill="var(--muted)" text-anchor="end">0</text><line x1="17" y1="10" x2="17" y2="150" stroke="var(--axis)"/><line x1="17" y1="150" x2="437" y2="150" stroke="var(--axis)"/><polyline points="17,150 27,150 37,150 47,121 57,95 68,84 78,73 88,73 98,66 109,58 119,58 129,55 139,55 150,55 160,55 170,62 180,62 191,55 201,51 211,40 221,40 232,40 242,36 252,36 262,33 273,33 283,33 293,33 303,14 314,10 324,10 334,10 344,10 355,10 365,10 375,10 385,10 396,10 406,10 416,10 426,10 437,14" fill="none" stroke="var(--line)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><g class="progress-pt" tabindex="0" role="img" aria-label="Aug 31, 0 apps shipped" data-tooltip="Aug 31 &#183; 0 apps"><circle class="progress-hit" cx="17" cy="150" r="11" fill="transparent"/><circle class="progress-dot" cx="17" cy="150" r="3" fill="var(--bg)" stroke="var(--line2)" stroke-width="2"/></g><g class="progress-pt" tabindex="0" role="img" aria-label="Sep 14, 15 apps shipped" data-tooltip="Sep 14 &#183; 15 apps"><circle class="progress-hit" cx="57" cy="95" r="11" fill="transparent"/><circle class="progress-dot" cx="57" cy="95" r="3" fill="var(--bg)" stroke="var(--line2)" stroke-width="2"/></g><g class="progress-pt" tabindex="0" role="img" aria-label="Sep 20, 23 apps shipped" data-tooltip="Sep 20 &#183; 23 apps"><circle class="progress-hit" cx="98" cy="66" r="11" fill="transparent"/><circle class="progress-dot" cx="98" cy="66" r="3" fill="var(--bg)" stroke="var(--line2)" stroke-width="2"/></g><g class="progress-pt" tabindex="0" role="img" aria-label="Sep 28, 26 apps shipped" data-tooltip="Sep 28 &#183; 26 apps"><circle class="progress-hit" cx="139" cy="55" r="11" fill="transparent"/><circle class="progress-dot" cx="139" cy="55" r="3" fill="var(--bg)" stroke="var(--line2)" stroke-width="2"/></g><g class="progress-pt" tabindex="0" role="img" aria-label="Oct 3, 24 apps shipped" data-tooltip="Oct 3 &#183; 24 apps"><circle class="progress-hit" cx="180" cy="62" r="11" fill="transparent"/><circle class="progress-dot" cx="180" cy="62" r="3" fill="var(--bg)" stroke="var(--line2)" stroke-width="2"/></g><g class="progress-pt" tabindex="0" role="img" aria-label="Oct 7, 30 apps shipped" data-tooltip="Oct 7 &#183; 30 apps"><circle class="progress-hit" cx="221" cy="40" r="11" fill="transparent"/><circle class="progress-dot" cx="221" cy="40" r="3" fill="var(--bg)" stroke="var(--line2)" stroke-width="2"/></g><g class="progress-pt" tabindex="0" role="img" aria-label="Oct 12, 32 apps shipped" data-tooltip="Oct 12 &#183; 32 apps"><circle class="progress-hit" cx="262" cy="33" r="11" fill="transparent"/><circle class="progress-dot" cx="262" cy="33" r="3" fill="var(--bg)" stroke="var(--line2)" stroke-width="2"/></g><g class="progress-pt" tabindex="0" role="img" aria-label="Oct 25, 37 apps shipped" data-tooltip="Oct 25 &#183; 37 apps"><circle class="progress-hit" cx="303" cy="14" r="11" fill="transparent"/><circle class="progress-dot" cx="303" cy="14" r="3" fill="var(--bg)" stroke="var(--line2)" stroke-width="2"/></g><g class="progress-pt" tabindex="0" role="img" aria-label="Oct 27, 38 apps shipped" data-tooltip="Oct 27 &#183; 38 apps"><circle class="progress-hit" cx="344" cy="10" r="11" fill="transparent"/><circle class="progress-dot" cx="344" cy="10" r="3" fill="var(--bg)" stroke="var(--line2)" stroke-width="2"/></g><g class="progress-pt" tabindex="0" role="img" aria-label="Nov 16, 38 apps shipped" data-tooltip="Nov 16 &#183; 38 apps"><circle class="progress-hit" cx="385" cy="10" r="11" fill="transparent"/><circle class="progress-dot" cx="385" cy="10" r="3" fill="var(--bg)" stroke="var(--line2)" stroke-width="2"/></g><g class="progress-pt" tabindex="0" role="img" aria-label="Dec 7, 38 apps shipped" data-tooltip="Dec 7 &#183; 38 apps"><circle class="progress-hit" cx="426" cy="10" r="11" fill="transparent"/><circle class="progress-dot" cx="426" cy="10" r="3" fill="var(--bg)" stroke="var(--line2)" stroke-width="2"/></g><g class="progress-pt" tabindex="0" role="img" aria-label="Dec 7, 37 apps shipped" data-tooltip="Dec 7 &#183; 37 apps"><circle class="progress-hit" cx="437" cy="14" r="11" fill="transparent"/><circle class="progress-dot" cx="437" cy="14" r="3" fill="var(--bg)" stroke="var(--line2)" stroke-width="2"/></g><text x="17" y="166" font-size="10" fill="var(--label)" text-anchor="middle">Aug 31</text><text x="78" y="166" font-size="10" fill="var(--label)" text-anchor="middle">Sep 15</text><text x="129" y="166" font-size="10" fill="var(--label)" text-anchor="middle">Sep 28</text><text x="201" y="166" font-size="10" fill="var(--label)" text-anchor="middle">Oct 4</text><text x="252" y="166" font-size="10" fill="var(--label)" text-anchor="middle">Oct 11</text><text x="324" y="166" font-size="10" fill="var(--label)" text-anchor="middle">Oct 26</text><text x="426" y="166" font-size="10" fill="var(--label)" text-anchor="middle">Dec 7</text><text x="17" y="184" font-size="14" fill="var(--muted)">37 apps &#183; 100% documented</text></svg>
+</style><rect width="100%" height="100%" fill="var(--bg)"/><line x1="17" y1="10" x2="437" y2="10" stroke="var(--grid)"/><line x1="17" y1="80" x2="437" y2="80" stroke="var(--grid)"/><text x="13" y="13" font-size="9" fill="var(--muted)" text-anchor="end">38</text><text x="13" y="83" font-size="9" fill="var(--muted)" text-anchor="end">19</text><text x="13" y="153" font-size="9" fill="var(--muted)" text-anchor="end">0</text><line x1="17" y1="10" x2="17" y2="150" stroke="var(--axis)"/><line x1="17" y1="150" x2="437" y2="150" stroke="var(--axis)"/><polyline points="17,150 27,150 37,150 47,121 57,84 68,73 78,73 88,66 98,58 109,58 119,55 129,55 139,55 150,62 160,62 170,55 180,44 191,40 201,40 211,36 221,36 232,33 242,33 252,33 262,33 273,10 283,10 293,10 303,10 314,10 324,10 334,10 344,10 355,10 365,10 375,14 385,14 396,14 406,14 416,14 426,14 437,14" fill="none" stroke="var(--line)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><g class="progress-pt" tabindex="0" role="img" aria-label="Aug 31, 0 apps shipped" data-tooltip="Aug 31 &#183; 0 apps"><circle class="progress-hit" cx="17" cy="150" r="11" fill="transparent"/><circle class="progress-dot" cx="17" cy="150" r="3" fill="var(--bg)" stroke="var(--line2)" stroke-width="2"/></g><g class="progress-pt" tabindex="0" role="img" aria-label="Sep 14, 18 apps shipped" data-tooltip="Sep 14 &#183; 18 apps"><circle class="progress-hit" cx="57" cy="84" r="11" fill="transparent"/><circle class="progress-dot" cx="57" cy="84" r="3" fill="var(--bg)" stroke="var(--line2)" stroke-width="2"/></g><g class="progress-pt" tabindex="0" role="img" aria-label="Sep 23, 25 apps shipped" data-tooltip="Sep 23 &#183; 25 apps"><circle class="progress-hit" cx="98" cy="58" r="11" fill="transparent"/><circle class="progress-dot" cx="98" cy="58" r="3" fill="var(--bg)" stroke="var(--line2)" stroke-width="2"/></g><g class="progress-pt" tabindex="0" role="img" aria-label="Oct 1, 26 apps shipped" data-tooltip="Oct 1 &#183; 26 apps"><circle class="progress-hit" cx="139" cy="55" r="11" fill="transparent"/><circle class="progress-dot" cx="139" cy="55" r="3" fill="var(--bg)" stroke="var(--line2)" stroke-width="2"/></g><g class="progress-pt" tabindex="0" role="img" aria-label="Oct 5, 29 apps shipped" data-tooltip="Oct 5 &#183; 29 apps"><circle class="progress-hit" cx="180" cy="44" r="11" fill="transparent"/><circle class="progress-dot" cx="180" cy="44" r="3" fill="var(--bg)" stroke="var(--line2)" stroke-width="2"/></g><g class="progress-pt" tabindex="0" role="img" aria-label="Oct 11, 31 apps shipped" data-tooltip="Oct 11 &#183; 31 apps"><circle class="progress-hit" cx="221" cy="36" r="11" fill="transparent"/><circle class="progress-dot" cx="221" cy="36" r="3" fill="var(--bg)" stroke="var(--line2)" stroke-width="2"/></g><g class="progress-pt" tabindex="0" role="img" aria-label="Oct 25, 32 apps shipped" data-tooltip="Oct 25 &#183; 32 apps"><circle class="progress-hit" cx="262" cy="33" r="11" fill="transparent"/><circle class="progress-dot" cx="262" cy="33" r="3" fill="var(--bg)" stroke="var(--line2)" stroke-width="2"/></g><g class="progress-pt" tabindex="0" role="img" aria-label="Oct 28, 38 apps shipped" data-tooltip="Oct 28 &#183; 38 apps"><circle class="progress-hit" cx="303" cy="10" r="11" fill="transparent"/><circle class="progress-dot" cx="303" cy="10" r="3" fill="var(--bg)" stroke="var(--line2)" stroke-width="2"/></g><g class="progress-pt" tabindex="0" role="img" aria-label="Nov 27, 38 apps shipped" data-tooltip="Nov 27 &#183; 38 apps"><circle class="progress-hit" cx="344" cy="10" r="11" fill="transparent"/><circle class="progress-dot" cx="344" cy="10" r="3" fill="var(--bg)" stroke="var(--line2)" stroke-width="2"/></g><g class="progress-pt" tabindex="0" role="img" aria-label="Dec 10, 37 apps shipped" data-tooltip="Dec 10 &#183; 37 apps"><circle class="progress-hit" cx="385" cy="14" r="11" fill="transparent"/><circle class="progress-dot" cx="385" cy="14" r="3" fill="var(--bg)" stroke="var(--line2)" stroke-width="2"/></g><g class="progress-pt" tabindex="0" role="img" aria-label="Dec 18, 37 apps shipped" data-tooltip="Dec 18 &#183; 37 apps"><circle class="progress-hit" cx="426" cy="14" r="11" fill="transparent"/><circle class="progress-dot" cx="426" cy="14" r="3" fill="var(--bg)" stroke="var(--line2)" stroke-width="2"/></g><g class="progress-pt" tabindex="0" role="img" aria-label="Dec 18, 37 apps shipped" data-tooltip="Dec 18 &#183; 37 apps"><circle class="progress-hit" cx="437" cy="14" r="11" fill="transparent"/><circle class="progress-dot" cx="437" cy="14" r="3" fill="var(--bg)" stroke="var(--line2)" stroke-width="2"/></g><text x="17" y="166" font-size="10" fill="var(--label)" text-anchor="middle">Aug 31</text><text x="68" y="166" font-size="10" fill="var(--label)" text-anchor="middle">Sep 15</text><text x="119" y="166" font-size="10" fill="var(--label)" text-anchor="middle">Sep 28</text><text x="170" y="166" font-size="10" fill="var(--label)" text-anchor="middle">Oct 4</text><text x="221" y="166" font-size="10" fill="var(--label)" text-anchor="middle">Oct 11</text><text x="283" y="166" font-size="10" fill="var(--label)" text-anchor="middle">Oct 26</text><text x="334" y="166" font-size="10" fill="var(--label)" text-anchor="middle">Nov 16</text><text x="426" y="166" font-size="10" fill="var(--label)" text-anchor="middle">Dec 18</text><text x="17" y="184" font-size="14" fill="var(--muted)">37 apps &#183; 100% documented</text></svg>
 <!-- progress-chart:end -->
             <!-- roadmap-summary:start --><p class="roadmap-next">Next up: every app on a 64-bit PC, Joshua Tree on a real PC from a USB stick, and Samantha back in the demo.</p><!-- roadmap-summary:end -->
           </div>
@@ -982,24 +988,27 @@ p,li,.sub{text-wrap:pretty}
 
 <section class="build-section reveal" id="build" aria-label="Build a Nimbus">
   <h2>Build one yourself.</h2>
-  <p class="sub">Two printed shells, a Pi 4, a small screen and six screws. Free plans, at full size.</p>
+  <p class="sub">A Pi 4 and a small screen in a printed shell, with a keyboard and mouse to match. Free plans, at full size.</p>
+  <img class="build-family" src="nimbus-family.webp" alt="Nimbus, a small silver computer with the Joshua Tree desktop on its screen, beside a silver keyboard with blue, ochre and orange keys and a silver mouse with a tree on it" width="1600" height="1000" loading="lazy" decoding="async">
   <div class="build-prints">
-    <img src="nimbus-print-front.webp" alt="Blueprint of the Nimbus front: 236 by 230 millimetres, the screen opening and the SD card slot" width="1600" height="1132" loading="lazy" decoding="async">
-    <img src="nimbus-print-parts.webp" alt="Blueprint of Nimbus taken apart: the front shell and the back cover" width="1600" height="1132" loading="lazy" decoding="async">
+    <img src="nimbus-print-front.webp" alt="Blueprint of the Nimbus front: 238 by 177 millimetres, the screen and the SD card slot" width="1600" height="1132" loading="lazy" decoding="async">
+    <img src="nimbus-print-parts.webp" alt="Blueprint of Nimbus taken apart: glass, front shell, screen, Pi 4 and back cover" width="1600" height="1132" loading="lazy" decoding="async">
   </div>
   <ol class="build-steps">
-    <li><b>Glue the glass to the ledge.</b>Front shell face down on a soft cloth. Run foam tape round the 2 mm ledge and lay the 194 x 110 mm glass in the opening.</li>
-    <li><b>Seat the display.</b>Tape the screen to the back of the glass, driver board in the middle. Keep its ribbon and power leads free.</li>
-    <li><b>Screw the Pi down.</b>Four M2.5 x 6 screws into the standoffs on the floor, USB end toward the back.</li>
-    <li><b>Fit the back ports.</b>Push the two USB-C extenders and the jack into the strip on the back cover. Plug them into the Pi and the screen, and run the SD extender out of the front slot.</li>
-    <li><b>Close the case.</b>Fold the cables in and bring the back cover onto the lip. Turn it over and drive the two M3 x 12 screws up through the foot.</li>
-    <li><b>Fill the mark.</b>Press the terracotta line into its groove under the tree on the back. A drop of glue holds it flush.</li>
+    <li><b>Glue the glass to the ledge.</b>Front shell face down on a soft cloth. Run foam tape round the 2 mm ledge and lay the 194 x 110 mm glass in.</li>
+    <li><b>Seat the screen.</b>Tape it to the back of the glass, driver board in the middle. Keep its cables free.</li>
+    <li><b>Screw the Pi to the back cover.</b>It stands upright on four posts, USB end down into the bay. Then the bay's plate.</li>
+    <li><b>Run the cables.</b>Power from the slot beside the USB ports, HDMI to the screen, and the card extension to the slot in the chin.</li>
+    <li><b>Close it.</b>Slide the back cover's lip into the front shell until one even gap shows. Two M3 x 12 screws go up through the foot.</li>
+    <li><b>Set the tree.</b>A drop of glue in each pocket on the back, then the black tree and its grey line.</li>
   </ol>
   <ul class="build-links">
     <li><a href="https://github.com/nulljosh/joshuatree/raw/main/docs/hardware/nimbus/pack/nimbus-blueprint-1to1-A3.pdf">Blueprint, A3 at full size</a></li>
     <li><a href="https://github.com/nulljosh/joshuatree/raw/main/docs/hardware/nimbus/pack/nimbus-blueprint-1to1-Letter-tiles.pdf">Blueprint on Letter pages</a></li>
     <li><a href="https://github.com/nulljosh/joshuatree/blob/main/docs/hardware/nimbus/pack/bom.csv">Parts list</a></li>
     <li><a href="https://github.com/nulljosh/joshuatree/tree/main/docs/hardware/nimbus/pack">Print files (STL)</a></li>
+    <li><a href="https://github.com/nulljosh/joshuatree/tree/main/docs/hardware/keyboard">Keyboard</a></li>
+    <li><a href="https://github.com/nulljosh/joshuatree/tree/main/docs/hardware/mouse">Mouse</a></li>
   </ul>
 </section>
 
@@ -1050,7 +1059,7 @@ p,li,.sub{text-wrap:pretty}
     </div>
   </nav>
   <div class="foot-bar">
-    <p class="foot-meta">Joshua Tree v<span data-fact="version">26.21.0</span> &middot; Apache License 2.0 &middot; &copy; 2026 Joshua Trommel &middot; Made with <span class="heart">&hearts;</span> in Vancouver, BC</p>
+    <p class="foot-meta">Joshua Tree v<span data-fact="version">26.24.0</span> &middot; Apache License 2.0 &middot; &copy; 2026 Joshua Trommel &middot; Made with <span class="heart">&hearts;</span> in Vancouver, BC</p>
   </div>
   <div class="foot-landscape" aria-hidden="true"><canvas></canvas></div>
 </footer>
@@ -1132,7 +1141,7 @@ p,li,.sub{text-wrap:pretty}
     [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T].forEach(function (k) { gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE); });
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.uniform1i(u('img'), 0); gl.uniform1f(u('imgAsp'), pic.width / pic.height);
-    gl.uniform4f(u('dev'), 1.452, 0.476, 0.3275, 0.3581);   // measured off the painting's solid alpha: centre and half size, in photo heights
+    gl.uniform4f(u('dev'), 1.460, 0.520, 0.425, 0.3625);   // measured off the render's solid alpha: centre (y up from the bottom) and half size, in photo heights
     ready = true; box.classList.add('live'); draw();
   };
   pic.src = 'nimbus-footer.webp';
@@ -1214,7 +1223,7 @@ p,li,.sub{text-wrap:pretty}
     veil.animate([{ top: from.top + 'px', left: from.left + 'px', width: from.width + 'px', height: from.height + 'px', borderRadius: from.radius },
                   { top: '0px', left: '0px', width: vw + 'px', height: vh + 'px', borderRadius: '0px' }], { duration: 1400, easing: ease, fill: 'forwards' });
     pic.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.6)' }], { duration: 2200, easing: 'cubic-bezier(.45,0,.2,1)', fill: 'forwards' });
-    boot.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, delay: 1800, easing: 'ease-out', fill: 'forwards' });
+    boot.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, delay: 1700, easing: 'ease-out', fill: 'forwards' });   /* 26.21.0: in by 2.1 s, not 2.2: a busy CI runner started it late and the 2.3 s check saw 0.88 */
     window.jtZoomStarted = performance.now();
     setTimeout(function () { go(href); }, ZOOM_MS);
   }

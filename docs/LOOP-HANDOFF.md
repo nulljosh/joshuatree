@@ -1,4 +1,4 @@
-# Joshua Tree loop handoff (2026-12-14, evening)
+# Joshua Tree loop handoff (2026-12-18)
 
 ## What the loop is
 
@@ -6,9 +6,9 @@ Joshua's loop: work Joshua Tree towards version 30, and suggest what Joshua can 
 
 ## Where things stand
 
-**Now (2026-12-14, evening). This comes before anything older below.** The Pi runs 26.20.0, by card. 26.21.0 is the PR from `auto-login` (worktree `jt-browse`): automatic login, the Mouse page, Samantha beside the desktop, sums in words, weather by town, the clock without lines, and four fixes from a code review. Once it is released, Joshua installs it over Wi-Fi from Settings, About. That is the board test of updating, which has not passed yet.
+**Now (2026-12-18). This comes before anything older below.** The Pi runs 26.20.0, by card. 26.24.0 is the PR from `auto-login` (#1378, worktree `~/.local/src/jt-login`): automatic login, the Mouse page, Samantha beside the desktop, sums in words, weather by town, the clock without lines. Once it is released, Joshua installs it over Wi-Fi from Settings, About. That is the board test of updating, which has not passed yet.
 
-26.22.0 is branch `samantha-drives` (worktree `jt-drive`): Samantha works an app's window, asked from Spotlight or the prompt. `arm64-drive-check.py` passes. What is left is the model: Turing's `worker.js` holds the matching change, tested but not deployed, and the trial with the real model still misses some tasks. Deploy Turing before the Pi's version ships. An older Pi sees no change from it.
+Branch `samantha-drives`: Samantha works an app's window, asked from Spotlight or the prompt. `arm64-drive-check.py` passes there. What is left is the model: Turing's `worker.js` holds the matching change, tested but not deployed, and the trial with the real model still misses some tasks. Deploy Turing before the Pi's version ships. An older Pi sees no change from it.
 
 After that: a tidy of `tools/` and a split of `main.c`, `samantha.c`, `browser.c` and `ask.c`, in a PR of their own. Still open on the board: a mouse that slept needs `bt reconnect`; ask for `bt status` from before it.
 
@@ -21,6 +21,24 @@ Still owed on the board: the steps of `docs/TESTING.md` from 49 that Joshua has 
 26.18.0 put Software Update and classic Bluetooth in Settings (TESTING.md 103 and 104). 26.19.0 loads Blackcomb's pages beside the desktop and fixes the kernel crash the board had on closing Brick (107 and 108).
 
 `arm64-browser-check.py` fails one line on the Mac Mini (the second connection resuming its TLS session), on 26.18.0 too, though CI passed that version. The Mac has Python 3.15.2 with OpenSSL 4.1.1; whether that is the cause is not known.
+
+## Shipped: 26.21.0 (2026-12-18, PR #1382)
+
+jmux, Depths hits, the calmer desktop. CI found and fixed on the way: wind sway on the photo wall (Dunes, now the PC default) cost 24 ticks a frame (idle 30 ms to 240 ms), so it is off there; Samantha's app list says jmux; checks that still expected Panes, Grey or the menu bar's name. The landing's boot fade is in by 2.1 s. Flaky on one run each, passed on the next: `ring3bookrank-check` (one serial line missing) and the Pi card flasher (kernel8.img missing mid-build). The old `qa-loop` branch on GitHub can be deleted. #1378 claimed 26.21.0 too and needs a new number; #1373 still conflicts in `desk.c`.
+
+Later: `sam` from a jmux pane, jmux's own icon, Dunes on `run-desktop` and x86-64.
+
+## 26.22.0 done: Nimbus body two, a keyboard and a mouse
+
+`docs/hardware/`: three CAD scripts, `nimbus_pack.py` (blueprints, print files, parts lists) and `render_family.py` (pictures). Joshua's colour call: silver computer and mouse like an iMac, colour only on the keycaps like a NuPhy; a blue shell was "too much". Nothing has been printed, and the keyboard and mouse have no firmware yet.
+
+## 26.23.0: three.js in Blackcomb (PR #1393)
+
+WebGL in software, live frames and the mouse, held to Chrome's picture. Its first CI run failed in places that were not the feature: gcc has no `ext_vector_type` (host builds of `webgl.c` use clang now), and the fuzzers lacked stubs for the live page's calls. The review before release found ways a page could crash the kernel; they are closed, and `tools/fuzz-host/jsdom/gl.html` and `tall()` in `fuzz_web.c` hold them. Left: image textures, 2D canvas, WebGL 2 and module builds.
+
+After #1378: #1373 (the person icon, conflicts in `desk.c`) and #1380 (roadmap notes).
+
+29 to 34, his aim: a model running on the Pi itself, and computer use, so you talk to the computer and it does what you ask.
 
 ## Next, in order
 

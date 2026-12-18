@@ -16,7 +16,7 @@ Until version 16 a program on a Mac could stand in between. It is gone: nothing 
 
 ## Thinking in the background
 
-A service can take half a minute to answer. Until version 26.21.0 the whole Pi waited with you: the pointer stood still, and if a sleeping Bluetooth mouse was being called at that moment, the call held the Wi-Fi back and she waited for that too. "Nine plus ten" once took a minute.
+A service can take half a minute to answer. Until version 26.24.0 the whole Pi waited with you: the pointer stood still, and if a sleeping Bluetooth mouse was being called at that moment, the call held the Wi-Fi back and she waited for that too. "Nine plus ten" once took a minute.
 
 Now her wait is a side task, the same one a web page uses in Chapter 6. Only the waiting is in it. Printing her answer and doing what she asks still happen on the main loop, one thing at a time, so nothing had to learn to share. You can move the pointer, drag a window or type another command until she replies. If you sign out first, the question is dropped, and the next person never sees an answer that was yours.
 

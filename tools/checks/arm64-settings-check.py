@@ -159,7 +159,7 @@ int main(void) {
         file[72] = '5'; settings_set_second(0); settings_load(); assert(settings_second() == 0);   /* out of range: ignored */
         settings_save(); assert(!memcmp(file + 65, "second=0\n", 9));
     }
-    {   /* 26.21.0, Mouse: seven speeds that stop at the ends, a slow hand's counts add up, both round-trip and a bad line is ignored */
+    {   /* 26.24.0, Mouse: seven speeds that stop at the ends, a slow hand's counts add up, both round-trip and a bad line is ignored */
         assert(settings_speed() == 3 && !settings_natural() && !strcmp(settings_speed_name(3), "Normal") && settings_point(0, 5) == 5 && settings_point(1, -5) == -5);
         settings_set_speed(-4); assert(settings_speed() == 0 && !strcmp(settings_speed_name(0), "Slowest"));
         int sum = 0; for (int k = 0; k < 10; k++) sum += settings_point(0, 1); assert(sum == 4);
@@ -462,7 +462,7 @@ try:
     check("the Dock + button steps the tile size to 8", S.click(cx + 312 - 14 - 8, cy + 15, "settings dock 8\n"))
     check("7.4.0: the Magnify - button steps Large to Small", S.click(cx + 312 - 14 - 16 - 98 + 8, cy + 30 + 15, "settings magnify 1 Small\n"))
     check("every change was saved", S.uart().count("settings saved\n") >= 12, S.uart().count("settings saved\n"))
-    # 26.21.0: the Mouse page
+    # 26.24.0: the Mouse page
     check("a click on Mouse opens it", S.click(SX + 60, SY + 40 + 8 * 30 + 6, "settings section 8 Mouse\n"))
     check("the + button makes the pointer Fast", S.click(cx + 312 - 14 - 8, cy + 15, "settings speed 4 Fast\n"))
     S.key("tab"); check("Tab, Space turns natural scrolling on", S.press("spc", "settings natural 1\n"))

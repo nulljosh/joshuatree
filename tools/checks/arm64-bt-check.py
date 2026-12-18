@@ -48,7 +48,7 @@ The kernel is built with BT_HCD= a small made-up patch file, so the upload is ch
              on`: a passive scan and no more calls, whoever else advertises. The saved mouse advertises (it was moved): the scan is
              ended, one call, `bt: reconnected`, the pointer moves. It sleeps again: one call, then listening. Settings,
              Bluetooth, R (the Reconnect button): `settings bt reconnect`, the scan ended, and it is back.
- 10. yield (26.21.0): Samantha asked while a sleeping mouse is called: the call ends at once and none starts until she is done.
+ 10. yield (26.24.0): Samantha asked while a sleeping mouse is called: the call ends at once and none starts until she is done.
   8. keyboard (6.89.0): the same flow with a keyboard whose database has Boot Keyboard Input (0x2A22) and no mouse report,
              and whose Pairing Response says KeyboardOnly with MITM: the kernel (DisplayOnly) prints `bt: type NNNNNN on the
              keyboard, then Enter`, the fake reads those digits and uses them as TK for c1 and s1, `bt: keyboard ready`, and
@@ -458,7 +458,7 @@ def leaked(out, secrets):   # any 8 bytes of a secret, either byte order, as hex
 boots = []
 try:
     subprocess.run(["make", "-C", arch, "clean"], capture_output=True, timeout=120)
-    mute = socket.socket(); mute.bind(("127.0.0.1", 0)); mute.listen(8)   # 26.21.0: Samantha's service, which takes the call and says nothing
+    mute = socket.socket(); mute.bind(("127.0.0.1", 0)); mute.listen(8)   # 26.24.0: Samantha's service, which takes the call and says nothing
     r = subprocess.run(["make", "-C", arch, "kernel8.elf", "BT_HCD=" + hcd_path], capture_output=True, text=True, timeout=900,
                        env=dict(os.environ, SAM_HOSTED_HOST="10.0.2.2", SAM_HOSTED_PORT=str(mute.getsockname()[1])))
     if r.returncode: print(r.stdout[-2000:], r.stderr[-2000:]); print("FAIL: arch/arm64 does not build"); sys.exit(1)
@@ -793,7 +793,7 @@ try:
         check("asleep: no crash", "KERNEL CRASH" not in b.uart(), b.uart()[-300:])
         b.close()
 
-        # 26.21.0: Samantha is asked while a sleeping mouse is being called: the call ends, so Wi-Fi is hers, and no new one starts
+        # 26.24.0: Samantha is asked while a sleeping mouse is being called: the call ends, so Wi-Fi is hers, and no new one starts
         b = Boot("yield", "asleep", disk=clone("yield"), saved=keys, net=True); boots.append(b)
         check("yield: the network is up", b.wait_for("net dhcp 10.0.2.15", 20), b.uart()[-400:])
         check("yield: the Terminal opens", b.terminal(), b.uart()[-300:])

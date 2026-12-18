@@ -12,6 +12,8 @@
 #include "jtsys.h"
 #include "../third_party/quickjs/quickjs.h"
 #include "jsdom.h"
+#include "webgl.h"
+#include <time.h>
 
 static char line[1024];
 static JSValue print(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv) {
@@ -54,11 +56,17 @@ static void report(JSContext *ctx) {
     JS_FreeValue(ctx, e);
     fflush(stdout);
 }
-static char *slurp(const char *name, size_t *n) {
-    FILE *f = fopen(name, "rb"); if (!f) return 0;
-    size_t cap = 65536, got = 0; char *b = malloc(cap + 1);
-    for (size_t r; b && (r = fread(b + got, 1, cap - got, f)) > 0; ) { got += r; if (got == cap) { char *nb = realloc(b, cap * 2 + 1); if (!nb) { free(b); b = 0; break; } b = nb; cap *= 2; } }
-    fclose(f);
+static char *slurp(const char *name, size_t *n) {   /* 26.23.0: by JT_SYS_READAT, 256 KiB at a time: an open file is 64 KiB at most, and three.js is ten times that */
+    size_t cap = 256u << 10, got = 0; char *b = malloc(cap + 1);
+    while (b) {
+        int r = jt_readat(name, (unsigned)got, b + got, (unsigned)(cap - got));
+        if (r < 0 && !got) { free(b); return 0; }
+        if (r <= 0) break;
+        got += (size_t)r;
+        if (got < cap) continue;
+        char *nb = cap < (8u << 20) ? realloc(b, cap * 2 + 1) : 0; if (!nb) free(b);
+        b = nb; cap *= 2;
+    }
     if (b) { b[got] = 0; *n = got; }
     return b;
 }
@@ -105,6 +113,50 @@ static char *load(void *u, int k, const char *src, unsigned *n) {   /* 26.3.0: a
     if (b) *n = (unsigned)m;
     return b;
 }
+/* 26.23.0: a page that draws in 3D stays here for as long as Blackcomb shows it. Its canvases are stretched into the one buffer
+   the browser draws from, at the size they have on the screen ("C k x y w h pw ph", a line the browser sends once it has laid the page
+   out, with pw x ph in screen pixels); what the person does comes a line at a time; and the page goes back whenever its text or
+   elements changed, at most four times a second. It needs no files and no network from here on, and gives up the right to
+   them. The browser ends it when the page is left. */
+static struct jt_page_pic pics[JT_PAGE_PICS]; static int npics; static char *pixels;
+static int ints(const char *s, int *v, int max) { int n = 0; while (n < max) { char *e; long x = strtol(s, &e, 10); if (e == s) break; v[n++] = (int)x; s = e; } return n; }
+static void place(const char *l) {
+    int v[7], i = 0; if (ints(l + 1, v, 7) != 7) return;
+    int k = v[0], pw = v[5], ph = v[6];
+    if (pw < 1 || ph < 1 || pw > 4096 || ph > 4096) return;
+    while (i < npics && pics[i].k != k) i++;
+    if (i == JT_PAGE_PICS || (i < npics && pics[i].w == pw && pics[i].h == ph)) return;
+    pics[i].k = k; pics[i].w = pw; pics[i].h = ph; if (i == npics) npics++;
+    unsigned off = 0; for (i = 0; i < npics; i++) { pics[i].off = off; off += (unsigned)pics[i].w * (unsigned)pics[i].h * 4; }
+    while (jt_page(JT_PAGE_BUSY, 0, 0) & 1) jt_sched_yield();
+    long at = jt_page(JT_PAGE_MAP, pics, (unsigned)npics);
+    pixels = at > 0 ? (char *)at : 0;
+    if (!pixels) { printf("qjs: the page's pictures are too big to show\n"); fflush(stdout); }
+    else for (i = 0; i < npics; i++) webgl_show(pics[i].k, (unsigned *)(pixels + pics[i].off), pics[i].w, pics[i].h, pics[i].w);
+}
+static void stay(void) {
+    static char ev[1100]; char *sent = 0; clock_t told = 0, t0 = clock(); unsigned frames = 0;
+    jt_pledge(0);
+    for (;;) {
+        int n, always = 0, prevented = 0, busy = (int)jt_page(JT_PAGE_BUSY, 0, 0), drew = 0;
+        while ((n = (int)jt_page(JT_PAGE_EVENT, ev, sizeof ev - 1)) > 0) {
+            ev[n] = 0;
+            if (ev[0] == 'C') place(ev);
+            if (ev[0] >= '0' && ev[0] <= '9') { prevented = jsdom_event(ev); always = 1; } else jsdom_event(ev);
+        }
+        int wait = jsdom_step(!(busy & 1) && npics > 0);
+        if (pixels && !(busy & 1)) {
+            for (int i = 0; i < npics; i++) if (webgl_drew(pics[i].k)) { webgl_show(pics[i].k, (unsigned *)(pixels + pics[i].off), pics[i].w, pics[i].h, pics[i].w); drew = 1; }
+            if (drew) { jt_page(JT_PAGE_SHOW, 0, 0); if (++frames == 50) { printf("qjs: 50 frames in %d ms\n", (int)((clock() - t0) / 1000)); fflush(stdout); } }
+        }
+        if (always || (!(busy & 2) && clock() - told >= 250000)) {
+            while (jt_page(JT_PAGE_BUSY, 0, 0) & 2) jt_sched_yield();
+            unsigned on; char *p = jsdom_page(prevented, always, &on); told = clock();
+            if (p) { free(sent); sent = p; jt_page(JT_PAGE_HTML, p, on); }
+        }
+        if (!drew || wait > 0) jt_sched_yield();
+    }
+}
 /* "IN OUT URL [CLICKS]", the clicks comma separated element numbers (26.4.0); or 26.7.0's "IN OUT @ARGS", ARGS a file
    whose first line is the URL and each later line one event (jsdom.h), as the kernel's 255 byte argument line cut a long
    address short. */
@@ -123,15 +175,16 @@ static int page(char *p) {
     }
     size_t n; char *src = slurp(w[0], &n);
     if (!src) { printf("qjs: cannot open %s\n", w[0]); return 1; }
-    unsigned on; char *out = jsdom_run(src, (unsigned)n, k > 2 ? w[2] : "about:blank", k > 3 ? w[3] : 0, &on, say, load, 0);
+    struct jsdom_view view = { 0, 0, 1 };   /* 26.23.0: "URL WIDTH HEIGHT", the window's size in CSS px */
+    if (k > 2) { char *sp = strchr(w[2], ' '); if (sp) { *sp = 0; int v[2]; if (ints(sp + 1, v, 2) == 2) { view.w = v[0]; view.h = v[1]; } } }
+    unsigned on; char *out = jsdom_open(src, (unsigned)n, &view, k > 2 ? w[2] : "about:blank", k > 3 ? w[3] : 0, &on, say, load, 0);
     free(src); free(argf);
     if (!out) { printf("qjs: the page did not run\n"); return 1; }
-    FILE *f = fopen(w[1], "wb");
-    int bad = !f || fwrite(out, 1, on, f) != on;
-    if (f && fclose(f)) bad = 1;
+    int bad = jt_writefile(w[1], out, on) < 0;   /* 26.23.0: whole, so a page over 64 KiB gets back too */
     free(out);
     if (bad) { printf("qjs: cannot write %s\n", w[1]); return 1; }
     printf("qjs: page %u bytes\n", on); fflush(stdout);
+    if (jt_page(JT_PAGE_BUSY, 0, 0) >= 0 && jsdom_stay() && jt_page(JT_PAGE_UP, 0, 0) == 0) stay();
     return 0;
 }
 

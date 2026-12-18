@@ -22,7 +22,7 @@ The **kernel** is the heart of an operating system. It is the first program to r
 make run
 ```
 
-QEMU starts a pretend PC, loads `kernel.elf` and jumps to its first instruction. A few seconds later you see the desktop: a menu bar along the top, the dock along the bottom, and the plain blue wallpaper the PC version starts with.
+QEMU starts a pretend PC, loads `kernel.elf` and jumps to its first instruction. A few seconds later you see the desktop: a menu bar along the top, the dock along the bottom, and Dunes, the same picture of ridges at dusk the Pi starts with.
 
 > **Note** `./check.sh` boots the same kernel without opening a window and checks that it reached the desktop. Every change to Joshua Tree has to pass that check, and about four hundred others, before it is allowed in.
 

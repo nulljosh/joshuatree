@@ -285,7 +285,7 @@ try:
     if S.boot(("bob", "newpass1")) and S.users_pane():
         n = len(S.uart())
         check("after a reboot bob signs in with the changed password and, now an admin, sees Users", S.step("ret", "settings users view list\n"))
-        # 26.21.0, Log in automatically: his own password, once
+        # 26.24.0, Log in automatically: his own password, once
         S.key("down"); S.step("ret", "settings users view detail bob\n"); S.key("down"); S.key("down")
         check("Log in automatically asks for his password", S.step("ret", "settings users view auto\n"))
         S.typ("wrongpass"); check("a wrong one is refused and nothing is kept", S.step("ret", "settings users refused wrong-password\n", 30) and not card_file(cardA, "AUTOLOG.TXT"))
@@ -298,7 +298,7 @@ try:
 finally:
     S.close()
 
-# ---- 2b. 26.21.0: the next power-on signs bob in by itself; Log Out still asks; off is off ----
+# ---- 2b. 26.24.0: the next power-on signs bob in by itself; Log Out still asks; off is off ----
 S = Session("a3", cardA)
 try:
     check("the next start goes straight to bob's desktop, no login screen", S.wait_for("login: desktop up", 150) and "login: automatic\nlogin: signed in bob\n" in S.uart() and "login: screen up" not in S.uart(), S.uart()[-500:])

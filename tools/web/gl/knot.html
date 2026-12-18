@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html><head><title>Knot</title><style>body{margin:0;overflow:hidden}canvas{display:block}</style></head><body><script src="three.min.js"></script><script>
+// three.js as a page uses it: a lit knot over a floor, turned by the clock and by a drag.
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, .1, 100), r = new THREE.WebGLRenderer({ antialias: true });
+r.setSize(innerWidth, innerHeight); document.body.appendChild(r.domElement); scene.background = new THREE.Color(0x10182c); cam.position.set(0, .8, 4.6); cam.lookAt(0, 0, 0);
+const knot = new THREE.Mesh(new THREE.TorusKnotGeometry(1, .34, 128, 20), new THREE.MeshStandardMaterial({ color: 0x4da3ff, roughness: .35, metalness: .25 })); scene.add(knot);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), new THREE.MeshStandardMaterial({ color: 0x8a94a6, roughness: .9 })); floor.rotation.x = -Math.PI / 2; floor.position.y = -1.7; scene.add(floor);
+const sun = new THREE.DirectionalLight(0xffffff, 1.5); sun.position.set(2, 4, 4); scene.add(sun, new THREE.AmbientLight(0x8899bb, .6));
+let held = false, moved = 0; const clock = new THREE.Clock(); let spin = 0;
+r.domElement.addEventListener("pointerdown", () => { held = true; moved = 0; });
+addEventListener("pointermove", e => { if (held) { spin += e.movementX / 80; moved += Math.abs(e.movementX); } });
+addEventListener("pointerup", () => { if (held && moved > 20) console.log("knot dragged"); held = false; });
+addEventListener("resize", () => { cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); r.setSize(innerWidth, innerHeight); });
+(function frame() { requestAnimationFrame(frame); const t = clock.getElapsedTime(); knot.rotation.set(t * .4, spin + t * .7, 0); r.render(scene, cam); })();
+</script></body></html>

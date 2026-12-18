@@ -677,9 +677,10 @@ const unsigned char wall_cycle_order[WALL_COUNT] = { WALL_GREY, WALL_TERRA, WALL
    showing the stale wallpaper, the satellite; it should just be a plain
    wallpaper". The satellite and map themes stay selectable in Settings, but
    a fresh boot (the ISO, QEMU, and the browser demo's every idle-tour lap)
-   is a flat grey and fetches no tile. */
-int wall_theme = WALL_GREY;
+   fetches no tile. 26.21.0: that boot shows Dunes, not the flat wall. */
+int wall_theme = WALL_PHOTO;   /* 26.21.0: Dunes, the Pi's own picture; the flat blue read as an old office PC */
 int wind_enabled = 1; /* settings.c reads and writes it */
+int menubar_weather = 0; /* 26.21.0: the weather in the menu bar is off until Settings, Weather turns it on */
 
 /* SETTINGS.TXT and the LLM and Mail settings it carries: kernel/settings.c (settings.h). */
 
@@ -934,7 +935,7 @@ const struct app APPS[GUI_APP_COUNT] = {
     /* 25 */ {"Movies",     0x00B5502C, gui_icon_chat,       movies_ring3_open,     0, 0}, /* 2.2: ring 3 (user/movies.c), Apps folder only; authored art (art/icons/movies.svg) covers the icon */
     /* 26 */ {"Hamurapi",   0x00B5502C, gui_icon_chat,       hamurabi_ring3_open,   0, 0}, /* 2.7: ring 3 (user/hamurabi.c; the game is shown as Hamurapi, the store name Hamurabi was taken), Apps folder only; authored art (art/icons/hamurabi.svg) covers the icon */
     /* 27 */ {"Airwell",    0x000B1420, gui_icon_chat,       windgate_ring3_open,   0, 0}, /* 2.8: guided breathing, ring 3 (user/windgate.c), Apps folder only; authored art (art/icons/windgate.svg) covers the icon */
-    /* 28 */ {"Panes",      0x00F5F5F8, gui_icon_chat,       panes_ring3_open,      0, 0}, /* 2.11: cmux-style tabs and split panes sharing the Terminal's shell engine, ring 3 (user/panes.c), Apps folder only; authored art (art/icons/panes.svg) covers the icon */
+    /* 28 */ {"jmux",       0x00F5F5F8, gui_icon_chat,       panes_ring3_open,      0, 0}, /* 2.11: cmux-style tabs and split panes sharing the Terminal's shell engine, ring 3 (user/panes.c), Apps folder only; authored art (art/icons/panes.svg) covers the icon */
     /* 29 */ {"Chess",      0x00302C29, gui_icon_apps,       chess_ring3_open,      0, 0}, /* 4.25: Chess against the computer, ring 3 (user/chess.c), Apps folder only; authored art is art/icons/chess.svg */ /* 16.0.0: in the Claude app's old slot, so 30 to 36 kept theirs */
     /* 30 */ {"Mines",      0x00556B85, gui_icon_apps,       mines_ring3_open,      0, 0}, /* Minesweeper, ring 3 (user/mines.c), Apps folder only; authored art is art/icons/mines.svg, a cream mine on the accent */
     /* 31 */ {"Books",      0x008E3A1E, gui_icon_book,       books_ring3_open,      0, 0}, /* 2.66: plain-text reader, ring 3 (user/books.c), Apps folder only like Mines; authored art is art/icons/books.svg */

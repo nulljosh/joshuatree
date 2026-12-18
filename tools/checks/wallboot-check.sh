@@ -9,21 +9,13 @@
 # buffer (added alongside this check; the same "log the one real choke
 # point" pattern wall_switch_theme's own `walltheme=` line already uses).
 #
-# On native QEMU (real font, font_is_fallback()==0) with the compiled-in
-# default theme (WALL_SAT) and no accounts configured (auth_gate is a
-# no-op), the very first real desktop paint must use the baked satellite
-# capture, never the tree photo -- the map hasn't fetched yet at that point.
-# The FIRST `wallsrc=` line on serial must therefore read
-# `wallsrc=satfallback`, not `wallsrc=photo`. (It read `wallsrc=dark` until
-# the solid black placeholder was removed: the browser demo could land on it
-# permanently, see wall_apply's own comment.)
+# 26.21.0: the PC starts on Dunes (WALL_PHOTO, the Pi's own picture), so the
+# FIRST `wallsrc=` line on serial must read `wallsrc=photo`: no flash of a
+# plain wall or the satellite before it. From 4.11.4 to 26.19 it was `solid`.
 #
-# Proven discriminating (not just "prints ok"): temporarily commenting out
-# the `wall_apply(wall_theme != WALL_PHOTO);` call right before gui_run()'s
-# first `gui_draw_desktop()` (the exact v0.76.51 regression: wall_src still
-# held its static initializer, wallpaper_rgb, the tree photo, at first
-# paint) makes this fail with `wallsrc=photo` as the first line -- verified
-# by hand during this check's own authorship, restored immediately after.
+# Discriminating: set wall_theme back to WALL_GREY in kernel/kernel.c, or drop
+# the wall_apply() call before gui_run()'s first gui_draw_desktop(), and the
+# first line is not `wallsrc=photo`.
 set -e
 cd "$(dirname "$0")/../.."
 make -s kernel.elf
@@ -47,7 +39,7 @@ while [ $i -lt 15 ]; do
     if [ -f "$LOG" ]; then
         # QEMU's chardev file backend writes the serial port's real \r\n
         # line endings verbatim; strip the \r; a bare == compare against
-        # "wallsrc=satfallback" below would otherwise silently always fail.
+        # "wallsrc=photo" below would otherwise silently always fail.
         FIRST=$(grep -m1 '^wallsrc=' "$LOG" 2>/dev/null | tr -d '\r' || true)
         [ -n "$FIRST" ] && break
     fi
@@ -63,11 +55,11 @@ if [ -z "$FIRST" ]; then
     exit 1
 fi
 
-if [ "$FIRST" = "wallsrc=solid" ]; then
-    echo "PASS: first desktop paint was the plain grey wall ($FIRST), never a photo"
+if [ "$FIRST" = "wallsrc=photo" ]; then
+    echo "PASS: first desktop paint was Dunes ($FIRST), with no other wall before it"
     exit 0
 else
-    echo "FAIL: first desktop paint was $FIRST, expected wallsrc=solid (4.11.4: plain grey default) -- the photo or satellite flashed on boot"
+    echo "FAIL: first desktop paint was $FIRST, expected wallsrc=photo (26.21.0: Dunes) -- another wall flashed on boot"
     cat "$LOG"
     exit 1
 fi
