@@ -142,8 +142,9 @@ APPS = [("user/stocks_pi.c", {"BG": 0x00F5F0EB, "SIDEBG": 0x00F1ECE6, "RULE": 0x
         # 26.21.3: Snake joined Paddle and Bricks: a night-teal board in the navy arena
         ("user/snake.c", {"BAND": 0x000E1C44, "FIELD": 0x00103040, "SQA": 0x00143A4C, "SQB": 0x00113444, "CARD": 0x000A1536, "TEXTW": 0x00F2F6FF,
                           "BANDDIM": 0x00A9B9E2, "SUBINK": 0x00B6C4E6}, ["TEXTW", "BANDDIM", "SUBINK"], ["BAND", "CARD"]),
-        ("user/mines.c", {"BG": 0x00FAF8F6, "HIDDEN": 0x00D9D3CA, "SHOWN": 0x00F1EDE7, "INK": 0x001C1C1E, "HINT": 0x0075726E, "FLAG": 0x00B5502C,
-                          "MINE": 0x001C1C1E}, ["INK", "HINT"], ["BG", "SHOWN"]),
+        # 26.21.4: Mines joined the arcade look: raised blue tiles in a dark well in the navy arena
+        ("user/mines.c", {"BAND": 0x000E1C44, "PANEL": 0x000A1536, "HIDDEN": 0x002A64D0, "HIDHI": 0x004A86EC, "HIDLO": 0x001E4CA8, "SHOWN": 0x0013224A,
+                          "TEXTW": 0x00F2F6FF, "BANDDIM": 0x00A9B9E2, "SUBINK": 0x00B6C4E6}, ["TEXTW", "BANDDIM", "SUBINK"], ["BAND", "PANEL"]),
         ("user/toroid.c", {"BG": 0x00FAF8F6, "BOARD": 0x00F1EDE7, "INK": 0x001C1C1E, "CELL": 0x000062CC, "HINT": 0x0075726E}, ["INK", "HINT"], ["BG"]),
         # 26.21.1: Paddle is a blue table under a navy scoreboard now (Joshua: "give it some color"), so its Light is new, not
         # the old cream page; the players and the ball are fixed colours outside this table. Text reads on the band and the card.
