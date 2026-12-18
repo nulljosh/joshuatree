@@ -21,13 +21,9 @@
 // tools/checks/ne2k-check.mjs, tools/checks/mobiletest.mjs) for the
 // `wallsrc=` marker wall_apply() logs at its one real choke point.
 //
-// Proven discriminating, not just "prints ok": temporarily commenting out
-// the `else if (want_map && !wall_map && font_is_fallback())` branch this
-// change added to wall_apply() (kernel/kernel.c) reverts to the old
-// v0.79.2 behavior (tree photo, permanently, in v86) and makes this fail
-// with `wallsrc=photo` as the only line -- verified by hand during this
-// check's own authorship, restored immediately after; see the commit that
-// added this file for the real before/after serial logs.
+// 26.21.0: the demo starts on Dunes (wallsrc=photo), the picture the Pi and the
+// PC start on. Discriminating: set wall_theme back to WALL_GREY in
+// kernel/kernel.c and this fails with `wallsrc=solid`.
 //
 // Usage: node tools/checks/wallboot-v86-check.mjs
 import { chromium } from 'playwright';
@@ -86,17 +82,14 @@ try {
   for (const l of wallsrcLines) console.log(l);
   console.log('--- end ---');
 
-  const sawPhoto = wallsrcLines.includes('wallsrc=photo');
-  const sawSolid = wallsrcLines.includes('wallsrc=solid');   // 4.11.4: the default is the plain grey wall
+  const others = wallsrcLines.filter((l) => l !== 'wallsrc=photo');
 
   if (wallsrcLines.length === 0) {
     console.log('FAIL: no wallsrc= line ever appeared on serial within budget');
-  } else if (sawPhoto) {
-    console.log('FAIL: wallsrc=photo appeared -- the tree photo showed in the v86 demo, the exact thing this change removes');
-  } else if (!sawSolid || wallsrcLines.includes('wallsrc=satfallback')) {
-    console.log('FAIL: expected only wallsrc=solid -- the v86 demo should boot to the plain grey wall, not the satellite capture');
+  } else if (others.length) {
+    console.log(`FAIL: expected only wallsrc=photo (Dunes), the v86 demo also showed ${others.join(', ')}`);
   } else {
-    console.log('PASS: the v86 demo boots to the plain grey wall, never the tree photo or the satellite');
+    console.log('PASS: the v86 demo boots to Dunes, and no other wall shows first');
     exitCode = 0;
   }
 } finally {

@@ -16,8 +16,8 @@
 #define WALL_SAT   4
 /* 4.11.4: plain walls, the same four names and colours as the Pi's Settings
    (arch/arm64/settings.c). Numbered after the old five so a saved wall=0..4
-   keeps meaning what it meant. WALL_GREY is the default and, since 13.22.0, the
-   Pi's calm blue #3B6EA5 (named Blue), so the PC and the Pi start on one wall; none of these fetch a
+   keeps meaning what it meant. WALL_GREY was the default until 26.21.0 (now WALL_PHOTO, Dunes) and is, since 13.22.0, the
+   Pi's calm blue #3B6EA5 (named Blue), as in the Pi's Settings; none of these fetch a
    tile or tint the colour (a plain wall is exactly the colour you picked). */
 #define WALL_GREY  5
 #define WALL_TERRA 6

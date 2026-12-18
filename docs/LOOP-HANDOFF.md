@@ -16,6 +16,12 @@ Still owed on the board: the steps of `docs/TESTING.md` from 49 that Joshua has 
 
 `arm64-browser-check.py` fails one line on the Mac Mini (the second connection resuming its TLS session), on 26.18.0 too, though CI passed that version. The Mac has Python 3.15.2 with OpenSSL 4.1.1; whether that is the cause is not known.
 
+## In progress: branch `jmux-26.21`, 26.21.0, PR open (2026-12-17)
+
+`qa-loop` rebased onto 26.20.1 (main took 26.20.0 for Wikipedia layout) and pushed as `jmux-26.21`, so this is 26.21.0. Passed locally on 2026-12-17: `panes-check` (two check bugs fixed: `name` and `notify` print their own markers, not `terminal: ran=`; the states stage now counts past stage 2's job), `iconlight-check`, `settingsclick-check`, `arm64-m1c-check` (a dock edge line is now 3+ pixels; Mail's envelope has one darker pixel there), `arm64-login-check`, `x86_64-m0-check`, `x86_64-desk-check`, arm64 and x86-64 builds. Landing tiles depths, panes (now labelled jmux) and desktop-apps retaken with clips. PR #1373 (person icon) touches the same line of `desk.c` and has conflicts; #1378 claimed 26.21.0 too and needs a new number. The old `qa-loop` branch on GitHub can go once this merges.
+
+Later: `sam` from a jmux pane, jmux's own icon, Dunes on `run-desktop` and x86-64.
+
 ## Next, in order
 
 1. Blackcomb, what 26.20.0 left out: `display: grid` (Wikipedia from 1120 CSS px), positioned boxes, SVG icons, `::before` and `::after`, dark pages. `tools/web/jtlayout.c` draws a saved page on the Mac in a second; `tools/web/record-refs.py` records what Chrome does with it.

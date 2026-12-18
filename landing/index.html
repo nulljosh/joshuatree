@@ -790,8 +790,8 @@ p,li,.sub{text-wrap:pretty}
       <span class="wall-name" aria-hidden="true">Stocks</span>
     </figure>
     <figure class="wall-item">
-      <video class="clip" src="clips/app-panes.mp4" poster="shots/app-panes.webp" muted loop playsinline preload="none" aria-label="Panes app with terminal tabs on the left and a shell in each split pane" width="984" height="462"></video>
-      <span class="wall-name" aria-hidden="true">Panes</span>
+      <video class="clip" src="clips/app-panes.mp4" poster="shots/app-panes.webp" muted loop playsinline preload="none" aria-label="jmux, the terminal multiplexer, with named workspaces on the left, one waiting in orange, and a shell on the right" width="984" height="462"></video>
+      <span class="wall-name" aria-hidden="true">jmux</span>
     </figure>
     <figure class="wall-item">
       <video class="clip" src="clips/app-epiphany.mp4" poster="shots/app-epiphany.webp" muted loop playsinline preload="none" aria-label="Epiphany app showing a stock watchlist and portfolio" width="984" height="462"></video>
@@ -1050,7 +1050,7 @@ p,li,.sub{text-wrap:pretty}
     </div>
   </nav>
   <div class="foot-bar">
-    <p class="foot-meta">Joshua Tree v<span data-fact="version">26.20.1</span> &middot; Apache License 2.0 &middot; &copy; 2026 Joshua Trommel &middot; Made with <span class="heart">&hearts;</span> in Vancouver, BC</p>
+    <p class="foot-meta">Joshua Tree v<span data-fact="version">26.21.0</span> &middot; Apache License 2.0 &middot; &copy; 2026 Joshua Trommel &middot; Made with <span class="heart">&hearts;</span> in Vancouver, BC</p>
   </div>
   <div class="foot-landscape" aria-hidden="true"><canvas></canvas></div>
 </footer>
@@ -1214,7 +1214,7 @@ p,li,.sub{text-wrap:pretty}
     veil.animate([{ top: from.top + 'px', left: from.left + 'px', width: from.width + 'px', height: from.height + 'px', borderRadius: from.radius },
                   { top: '0px', left: '0px', width: vw + 'px', height: vh + 'px', borderRadius: '0px' }], { duration: 1400, easing: ease, fill: 'forwards' });
     pic.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.6)' }], { duration: 2200, easing: 'cubic-bezier(.45,0,.2,1)', fill: 'forwards' });
-    boot.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, delay: 1800, easing: 'ease-out', fill: 'forwards' });
+    boot.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, delay: 1700, easing: 'ease-out', fill: 'forwards' });   /* 26.21.0: in by 2.1 s, not 2.2: a busy CI runner started it late and the 2.3 s check saw 0.88 */
     window.jtZoomStarted = performance.now();
     setTimeout(function () { go(href); }, ZOOM_MS);
   }

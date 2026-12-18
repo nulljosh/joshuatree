@@ -38,7 +38,7 @@ int front_close(void) {   /* the window in front, topmost first, ended the way i
     else if (con_live) console_close();
     return 1;
 }
-/* ---- The tree menu: click the mark or "Joshua Tree" at the left of the menu bar (or F10, Ctrl+Option+T) for About, Restart,
+/* ---- The tree menu: click the mark at the left of the menu bar (or F10, Ctrl+Option+T) for About, Restart,
    Shut Down and Log Out, in Spotlight's cream card. Restart and Shut Down are the confirmed chords' own power_ask (the
    Terminal, the Wait-for-Samantha refusal, Enter confirms); About shows the version and closes on any key. ---- */
 #ifndef JT_VERSION
@@ -76,9 +76,9 @@ static int dlg_btn_w(void) { return (DLG_W - 48) / 2; }
 int power_dialog_up(void) { return spot_live && spot_tree && (tree_dlg == 1 || tree_dlg == 2); }
 static const char *const tree_rows[5] = { "About Joshua Tree", "Sleep", "Restart", "Shut Down", "Log Out" };   /* 11.0.0: Sleep, as a Mac's */
 static int tree_ry(int r) { return spot_ly + (r ? 37 + (r - 1) * SPOT_ROW : 6); }
-int tree_bar_hit(void) {   /* the pointer is on the mark or the title, physical px like the bar's own drawing */
+int tree_bar_hit(void) {   /* the pointer is on the mark, physical px like the bar's own drawing */
     if (!text_ok || (int)mouse_y >= sg(MENUBAR_H) - 1) return 0;
-    return (int)mouse_x < sg(40) + text_width(1, "Joshua Tree", sg(130)) + sg(6);
+    return (int)mouse_x < sg(44);   /* 26.21.0: the mark alone, its name is gone from the bar */
 }
 static void tree_paint(void) {
     int s = (int)window_scale(), w = tree_cw * s, h = tree_ch * s, x = spot_lx * s, y = spot_ly * s;
@@ -797,12 +797,11 @@ static void menubar_keep(void) {   /* the bare right half of the bar, kept for m
     int W = (int)fb_w;
     if (mb_save) for (int y = 0; y < mb_h; y++) for (int x = mb_x0; x < W; x++) mb_save[y * (W - mb_x0) + (x - mb_x0)] = fb[(unsigned)y * fb_pitch + (unsigned)x];
 }
-static void desktop_chrome(void) {   /* the mark, the title, the status icons and the quiet line above the dock */
+static void desktop_chrome(void) {   /* the mark, the status icons and the quiet line above the dock */
     int W = (int)fb_w, H = (int)fb_h, mb = sg(MENUBAR_H);
     if (text_ok) {
         menu_mark_paint(sg(24), mb / 2, sg(20), BAR_INK);   /* the mark in the corner, the i386 menu bar's */
-        text_draw(1, "Joshua Tree", sg(40), (mb + sg(8)) / 2, sg(130), fb_color(BAR_INK), fb, fb_pitch, W, H);   /* menu bar title: bold sans, 13 on the grid, ink */
-        if (current_user[0]) text_draw(1, current_user, sg(40) + text_width(1, "Joshua Tree", sg(130)) + sg(14), (mb + sg(8)) / 2, sg(130), fb_color(0x003A3A3C), fb, fb_pitch, W, H);   /* 4.9.0: who is signed in, after the title; 15.12.0: dark grey, the sand accent could not be read on the board */
+        if (current_user[0]) text_draw(1, current_user, sg(44), (mb + sg(8)) / 2, sg(130), fb_color(0x003A3A3C), fb, fb_pitch, W, H);   /* 4.9.0: who is signed in, after the mark (26.21.0: the name "Joshua Tree" went, the mark says it); 15.12.0: dark grey, the sand accent could not be read on the board */
         menubar_wifi(mb_wifi < 0 ? 1 : mb_wifi);   /* replaces the ARM64 badge: wifi.c moves it along as the chip comes up */
     } else uart_puts(heap_oom ? "oom text\n" : "M1d text FAIL\n");
 }

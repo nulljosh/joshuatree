@@ -149,7 +149,7 @@ static const struct ring3_app RING3_APPS[] = {
     {"Movies", user_movies, USER_MOVIES_LEN, USER_MOVIES_CLEN, USER_MOVIES_SUM, "MOVIES.BIN"},
     {"Hamurapi", user_hamurabi, USER_HAMURABI_LEN, USER_HAMURABI_CLEN, USER_HAMURABI_SUM, "HAMURABI.BIN"}, /* shown as Hamurapi; the file, the open= flag and the sources keep the old spelling */
     {"Airwell", user_windgate, USER_WINDGATE_LEN, USER_WINDGATE_CLEN, USER_WINDGATE_SUM, "WINDGATE.BIN"},
-    {"Panes", user_panes, USER_PANES_LEN, USER_PANES_CLEN, USER_PANES_SUM, "PANES.BIN"},
+    {"jmux", user_panes, USER_PANES_LEN, USER_PANES_CLEN, USER_PANES_SUM, "PANES.BIN"},
     {"Chess", user_chess, USER_CHESS_LEN, USER_CHESS_CLEN, USER_CHESS_SUM, "CHESS.BIN"},
     {"Mines", user_mines, USER_MINES_LEN, USER_MINES_CLEN, USER_MINES_SUM, "MINES.BIN"},
     {"Books", user_books, USER_BOOKS_LEN, USER_BOOKS_CLEN, USER_BOOKS_SUM, "BOOKS.BIN"},

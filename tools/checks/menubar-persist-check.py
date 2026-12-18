@@ -10,8 +10,8 @@ forcing that gate leaves the strip wrong until the next minute.
 Boots the kernel under QEMU (-display none, QMP pointer + pmemsave, the same
 shape as appclose-check.py), then after every step dumps the real
 framebuffer and asserts:
-  1. the menu bar strip (top 26 logical px, 2x) still has its brand text
-     ink ("Joshua Tree"), its clock ink and its pale glass fill;
+  1. the menu bar strip (top 26 logical px, 2x) still has its mark's
+     ink (the tree; 26.21.0: no name beside it), its clock ink and its pale glass fill;
   2. the frame is not entirely black.
 Steps: the full-screen Launchpad (Enter, Esc), every dock app opened and closed by its red button, opened and
 closed by Esc, the Apple menu, the notification and weather panels,
@@ -87,18 +87,18 @@ try:
                 if r < 0x50 and g < 0x50 and b < 0x50: n += 1
         return n
     def bar_state(img):
-        """(brand ink, clock ink, bar is pale, frame not black). Pale: the glass fill is a 50 percent mix with white."""
+        """(the mark's ink, clock ink, bar is pale, frame not black). Pale: the glass fill is a 50 percent mix with white."""
         px = img.load()
         pale = sum(1 for x in range(300 * SC, 560 * SC, 8) if min(px[x, 5 * SC]) >= 0x80)
         pale_ok = pale >= 20
         nonblack = sum(1 for y in range(0, H, 40) for x in range(0, W, 40) if max(px[x, y]) > 0x10)
-        return ink(img, 40, 140), ink(img, LW - 200, LW - 16), pale_ok, nonblack > 20
+        return ink(img, 12, 36), ink(img, LW - 200, LW - 16), pale_ok, nonblack > 20
     def assert_bar(step, settle=0.8):
         global checked
         time.sleep(settle)
         img = frame(); checked += 1
         brand, clock, pale, alive = bar_state(img)
-        ok = brand >= 30 and clock >= 30 and pale and alive
+        ok = brand >= 30 and not ink(img, 40, 140) and clock >= 30 and pale and alive
         print(f"{'ok  ' if ok else 'FAIL'} {step:46s} brand={brand:4d} clock={clock:4d} pale={pale} notblack={alive}")
         if not ok:
             fails.append(f"{step}: menu bar missing (brand ink {brand}, clock ink {clock}, pale fill {pale}, frame not black {alive})")

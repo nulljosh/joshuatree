@@ -230,7 +230,7 @@ once|1|QEMU vmmouse absolute-pointer round trip|./tools/checks/vmmouse-check.sh
 once |3|Calendar date math, host harness|./tools/checks/check-calendar.sh
 once|4|Settings click acts on the row actually clicked|./tools/checks/settingsclick-check.sh
 once|3|Settings Location geocodes, persists, and fails clean|python3 ./tools/checks/location-check.py
-once|1|Wallpaper defaults to Satellite on a fresh boot|./tools/checks/walldefault-check.sh
+once|1|Wallpaper defaults to Dunes on a fresh boot|./tools/checks/walldefault-check.sh
 once|0|Idle tour's Settings visit doesn't change the wallpaper theme|python3 ./tools/checks/walldemo-regression-check.py
 once|1|Wallpaper compose: Map and Satellite fetch distinct, byte-correct buffers (hermetic, fake tile server)|python3 ./tools/checks/wallcompose-check.py
 once|3|Notes editor chrome doesn't redraw on plain keystrokes|./tools/checks/editorflash-check.sh
@@ -243,7 +243,7 @@ once|1|Notes autosave: a changed note saves itself about two seconds after the l
 once|3|Books (2.66): the ring-3 reader lists BOOKS/, refuses a book over 3 MB, turns two pages, saves the page to BOOKS/TEST.POS and reopens on it after a reboot|python3 ./tools/checks/books-check.py
 once|0|Terminal grid draws the mono face at its true advance|python3 ./tools/checks/termmono-check.py
 once|1|Terminal's runtime-TTF text is real antialiased rasterization with a driftless monospace grid|python3 ./tools/checks/termsharp-check.py
-once|4|Panes: independent scrollback per tab, tab rail, activity dot on a background tab, close, split panes with their own shells|python3 ./tools/checks/panes-check.py
+once|4|jmux (was Panes): independent scrollback per workspace, workspace rail with names and states, Ctrl+N jump, broadcast, activity dot on a background tab, close, split panes with their own shells|python3 ./tools/checks/panes-check.py
 once|4|Apple-menu hover stays cheap, clock redraws on a minute change|./tools/checks/menuclock-check.sh
 once|2|Lock Screen: menu item locks, Esc cannot bypass, password unlocks|python3 ./tools/checks/lockscreen-check.py
 once|2|Multi-window chrome doesn't redraw on plain keystrokes|./tools/checks/mwkeyflash-check.sh

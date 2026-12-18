@@ -132,9 +132,10 @@ finally:
     except subprocess.TimeoutExpired:
         q.kill()
 
-if after == 5:  # 4.11.4: the default is WALL_GREY (5)
-    print('PASS: Settings visit left wall_theme on Grey (5), matching kernel.c\'s real default -- the demo no longer clicks itself away from it')
+DEFAULT = 0   # 26.21.0: the default is WALL_PHOTO (0), Dunes; it was WALL_GREY (5) from 4.11.4
+if before == DEFAULT and after == DEFAULT:
+    print(f'PASS: Settings visit left wall_theme on Dunes ({DEFAULT}), matching kernel.c\'s real default -- the demo no longer clicks itself away from it')
     sys.exit(0)
 else:
-    print(f'FAIL: wall_theme ended at {after}, expected 5 (Grey) -- the demo\'s Settings visit changed the theme when it should not touch it at all')
+    print(f'FAIL: wall_theme went {before} -> {after}, expected {DEFAULT} (Dunes) both times -- the boot default moved, or the demo\'s Settings visit changed the theme when it should not touch it at all')
     sys.exit(1)
