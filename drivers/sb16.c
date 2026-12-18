@@ -10,6 +10,7 @@
 #include "pic.h"
 #include "irq.h"
 #include "irqlock.h"
+#include "kheap.h"
 
 typedef unsigned int  u32;
 typedef unsigned short u16;
@@ -61,6 +62,8 @@ static int dsp_read(u8 *out) {
     return 0;
 }
 
+static int rings_alloc(void);   /* below, with the rings */
+
 int sb16_init(void) {
     present = 0;
     outb(DSP_RESET, 1);
@@ -71,6 +74,7 @@ int sb16_init(void) {
     for (int tries = 0; tries < 8 && v != 0xAA; tries++)
         if (!dsp_read(&v)) break;
     if (v != 0xAA) { serial_puts("sb16: not found\n"); return 0; }
+    if (!rings_alloc()) { serial_puts("sb16: no memory for the rings\n"); return 0; }
     present = 1;
     pic_set_mask(SB_IRQ, 0);
     dsp_write(0xD1);                   /* speaker on */
@@ -88,7 +92,11 @@ int sb16_present(void) { return present; }
    extrapolated from the tick counter, so the transfer size bounds how far a picture that follows it
    (Movies) can be out. 1KB is 93 ms at 11 kHz and 23 ms at 44.1 kHz; the old 4KB was 370 ms and 93 ms. */
 #define AUD_OUT_CHUNK 1024u
-static u8 aud_ring[AUD_RING];
+/* 26.21.8: both 32KB rings come from the heap once a card answers (sb16_init), not .bss. The six
+   game passes took .bss to 8KB under the ring-3 window (tools/checks/bss-margin-check.py wants 16KB),
+   and kernel/memmap.h has no room left to move the window. Every reader and writer is gated on
+   `present`, which sb16_init only sets once both rings exist; with no card they are never touched. */
+static u8 *aud_ring;
 static volatile u32 aud_head, aud_tail;     /* free-running counts; used = head - tail */
 static volatile u32 aud_rate = 16000;
 static volatile int aud_flying;             /* an async transfer is in flight */
@@ -100,7 +108,12 @@ static void aud_kick(void);
 /* 1.9.26: async capture for SYS_AUDIO_RECORD. Mirror of the play queue: a 32KB ring the IRQ fills
    from 4KB single-cycle ADC transfers, a reader that drains it. Shares sb16_dma_buf with playback,
    so it is exclusive with the queue and with sb16_play/record. Touched with irq_save or from the IRQ. */
-static u8 rec_ring[AUD_RING];
+static u8 *rec_ring;                        /* heap, like aud_ring */
+static int rings_alloc(void) {
+    if (!aud_ring) aud_ring = kmalloc(AUD_RING);
+    if (!rec_ring) rec_ring = kmalloc(AUD_RING);
+    return aud_ring && rec_ring;
+}
 static volatile u32 rec_head, rec_tail;     /* free-running; used = head - tail; overrun drops the oldest */
 static volatile u32 rec_rate = 16000;
 static volatile int rec_on;                 /* START seen, STOP not yet: the IRQ chains the next chunk */

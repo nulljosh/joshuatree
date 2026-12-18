@@ -84,6 +84,14 @@ static const char *jt_text_hints(int face, const char *s, int room, char buf[96]
 }
 
 static int jt_scale(const struct jt_window_info *w) { (void)w; return 1; }
+/* 26.21.7: what libjt/arcade.h and the HUD draw with: a disc, a device-pixel fill (one to one here), no big text */
+static void jt_disc(struct jt_window_info *w, int cx, int cy, int r, unsigned c) {
+    for (int dy = -r; dy <= r; dy++) for (int dx = -r; dx <= r; dx++) if (dx * dx + dy * dy <= r * r) jt_fill(w, cx + dx, cy + dy, 1, 1, c);
+}
+static void jt_fill_dev(struct jt_window_info *w, int x, int y, int cw, int ch, unsigned c) { jt_fill(w, x, y, cw, ch, c); }
+static int jt_text_draw_pct(struct jt_window_info *w, int face, int x, int y, unsigned rgb, const char *s, int pct) {
+    (void)w; (void)face; (void)x; (void)y; (void)rgb; (void)s; (void)pct; return -1;
+}
 #define DEPTHS_GRAB(n) calloc(1, (n))
 #define _start depths_start
 #include "../../user/depths.c"
@@ -238,7 +246,7 @@ static void death_and_hud(void) {
     start(); mapon = 1; render();
     int c = 4, x0 = vw() - MW * c - 10, y0 = 10, mx, my; mappos(px, py, x0, y0, c, &mx, &my);   /* 26.17.0: rows drawn with y up */
     int seen_n = 0; for (int y = 0; y < MH; y++) for (int x = 0; x < MW; x++) seen_n += seen[y][x];
-    if (P(mx, my) != GREEN || seen_n < 8 || seen[14][1] || P(x0 + 1 * c + 1, y0 + (MH - 1 - 14) * c + 1) != 0x000E0D0C) FAIL("the minimap does not show you and only what you have seen (%d tiles seen)", seen_n);
+    if (P(mx, my) != GREEN || seen_n < 8 || seen[14][1] || P(x0 + 1 * c + 1, y0 + (MH - 1 - 14) * c + 1) != 0x000A1536)   /* 26.21.7: the map card's navy */ FAIL("the minimap does not show you and only what you have seen (%d tiles seen)", seen_n);
     key('m'); render();
     if (P(mx, my) == GREEN) FAIL("m did not hide the minimap");
 }
