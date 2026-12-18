@@ -146,9 +146,9 @@ static void p_canvas(int c, int x, int y, int w, int h, const struct paint_targe
     if (!px) return;
     int a = x < 0 ? -x : 0, b = x + w > t->w ? t->w - x : w, same = pw == w && ph == h;
     for (int j = y < 0 ? -y : 0; j < h && y + j < t->h; j++) {
-        const unsigned *s = px + (long)(same ? j : j * ph / h) * pw; unsigned *o_ = t->px + (long)(y + j) * t->pitch + x;
+        const unsigned *s = px + (same ? j : (long)j * ph / h) * pw;   /* long: a page may ask for a canvas a million pixels tall */ unsigned *o_ = t->px + (long)(y + j) * t->pitch + x;
         for (int i = a; i < b; i++) {
-            unsigned v = s[same ? i : i * pw / w], al = v >> 24;
+            unsigned v = s[same ? i : (long)i * pw / w], al = v >> 24;
             if (al == 255) { o_[i] = v & 0xFFFFFF; continue; }
             if (!v) continue;
             unsigned g = o_[i], k = 255 - al, rb = (g & 0xFF00FF) * k + 0x800080, gg = (g >> 8 & 0xFF) * k + 0x80;
@@ -165,10 +165,9 @@ static void p_image(void *u, int k, int x, int y, int w, int h, const struct pai
     int i = browser_image_of(src, sn);
     const unsigned *px = i >= 0 ? browser_image((unsigned)i, &iw, &ih) : 0;
     if (!px) return;
-    for (int j = 0; j < h; j++) {
-        int Y = y + j; if (Y < 0 || Y >= t->h) continue;
-        const unsigned *row = px + (unsigned)(j * (int)ih / h) * iw;
-        for (int c = 0; c < w; c++) { int X = x + c; if (X >= 0 && X < t->w) t->px[(long)Y * t->pitch + X] = row[(unsigned)(c * (int)iw / w)] & 0xFFFFFF; }
+    for (int j = y < 0 ? -y : 0; j < h && y + j < t->h; j++) {   /* 26.23.0: only what shows, and in long: a tall enough <img> read past its pixels */
+        const unsigned *row = px + (long)j * (int)ih / h * iw;
+        for (int c = x < 0 ? -x : 0; c < w && x + c < t->w; c++) t->px[(long)(y + j) * t->pitch + x + c] = row[(long)c * (int)iw / w] & 0xFFFFFF;
     }
 }
 static int p_checked(void *u, int k) { (void)u; for (unsigned i = 0; i < nck; i++) if (ck[i].node == k) return ck[i].on; return dom_attr(&d, k, "checked", 0, 0); }   /* 26.8.0: as clicked */

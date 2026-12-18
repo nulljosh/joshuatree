@@ -11,7 +11,7 @@ static void num(const char *expr, float want) {
     struct glsl_prog *p = glsl_compile(s, strlen(s), 1, e, sizeof e); if (!p) { printf("FAIL %s\n   %s\n", expr, e); bad++; return; }
     glane *r = aligned_alloc(128, (sizeof(glane) * (p->nreg + 1) + 127) & ~(size_t)127); memset(r, 0, sizeof(glane) * p->nreg);
     for (int i = 0; i < p->nk; i++) for (int l = 0; l < GLSL_N; l++) r[i].u[l] = p->kbits[i];
-    for (int i = 0; i < p->nuni; i++) for (int k = 0; k < p->uni[i].n; k++) if (p->uni[i].r[k] >= 0) for (int l = 0; l < GLSL_N; l++) r[p->uni[i].r[k]].f[l] = !strcmp(p->uni[i].name, "one") ? 1 : !strcmp(p->uni[i].name, "v") ? k + 1 : (float[]){2,0,1, 0,3,0, 1,0,4}[k];
+    for (int i = 0; i < p->nuni; i++) for (int k = 0; k < p->uni[i].n; k++) if (p->uni[i].r[k] != 65535) for (int l = 0; l < GLSL_N; l++) r[p->uni[i].r[k]].f[l] = !strcmp(p->uni[i].name, "one") ? 1 : !strcmp(p->uni[i].name, "v") ? k + 1 : (float[]){2,0,1, 0,3,0, 1,0,4}[k];
     for (int k = 0; k < 4; k++) if (p->fragcoord[k] >= 0) for (int l = 0; l < GLSL_N; l++) r[p->fragcoord[k]].f[l] = k ? 0 : l;
     glsl_run(p, p->pro, p->npro, r, 0, 0); glsl_run(p, p->op, p->nop, r, 0, 0);
     float g = r[p->color[0][0]].f[5]; if (!(fabsf(g - want) <= 1e-4f * (1 + fabsf(want)))) { printf("FAIL %s\n   got %g, want %g\n", expr, g, want); bad++; }

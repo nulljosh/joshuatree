@@ -684,7 +684,9 @@ static void br_live_frame(void) {
     unsigned n; const char *h = page_text(&n);
     if (br_covered() || br_textview || win_dragging() || (br_edit && !br_field && hq_n)) return;   /* it waits, and so does the page */
     if (h) {
-        int ok = web_load(h, n); page_text_read();
+        unsigned long mark = heap_mark(); char *b = kmalloc(n);   /* a copy: the page's threads run on while it is read */
+        if (b) for (unsigned i = 0; i < n; i++) b[i] = h[i];
+        int ok = b && web_load(b, n); page_text_read(); heap_release(mark);
         if (ok) { browser_paint(0); page_drawn(); br_go(); }
         return;
     }

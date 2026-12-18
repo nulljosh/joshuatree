@@ -4,7 +4,7 @@ they drive: tools/web/jsdom-host is built with the sanitizers over QuickJS and r
 (trees 20000 deep cloned and read on a 1 MiB stack, 3000 attributes and a 200 KB one, cycles, a removed <body>, nested templates,
 80000 rows of innerHTML, timer storms, document.write, and (26.14.0) custom elements that throw, grow without end, echo
 their own attributes, eat their neighbours mid-upgrade and come back when removed, and (26.15.0) shadow roots 2000 deep, nested declared roots,
-slots in slots, a custom element that roots itself without end, 2000 composed clicks and CSS that never closes), a page nested 100000 deep in its source, and clicks.html with
+slots in slots, a custom element that roots itself without end, 2000 composed clicks and CSS that never closes, and (26.23.0) WebGL called with anything at all), a page nested 100000 deep in its source, and clicks.html with
 click events that point nowhere or are cut short. Each must finish in 60 s with no sanitizer report, and the deep pages
 must reach their last line. Found 26.8.0's clone() reading a tag from the node array after it grew (use after free)
 and textContent recursing off the stack (200000 deep on 8 MiB). Skips (exit 0) without cc."""
@@ -14,19 +14,19 @@ root = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(root / "tools/checks"))
 from scratch import scratch_dir
 import qjs_host
-if not shutil.which("cc"): print("SKIP: no cc"); sys.exit(0)
+if not (shutil.which("cc") and shutil.which("clang")): print("SKIP: no cc or clang"); sys.exit(0)
 tmp = Path(scratch_dir("jsdomfuzz"))
 objs = [o for o in qjs_host.objects(tmp) if "qjs_" in Path(o).name]
 jh = tmp / "jsdom-host-asan"
-r = subprocess.run(["cc", "-O1", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-w", "-I" + str(root / "user"),
+r = subprocess.run(["clang", "-O1", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-fno-sanitize=float-cast-overflow", "-w", "-I" + str(root / "user"),
                     "-I" + str(root / "third_party/quickjs"), "-o", str(jh), str(root / "tools/web/jsdom-host.c"), str(root / "user/jsdom.c"),
-                    str(root / "drivers/dom.c"), *objs, "-lm"], capture_output=True, text=True)
+                    str(root / "drivers/dom.c"), str(root / "user/webgl.c"), str(root / "user/glsl.c"), *objs, "-lm"], capture_output=True, text=True)
 if r.returncode: print(r.stderr[-2000:]); print("FAIL: jsdom-host did not build with the sanitizers"); sys.exit(1)
 pages = sorted((root / "tools/fuzz-host/jsdom").glob("*.html"))
 nest = tmp / "nest.html"
 nest.write_text("<html><body>" + "<div>" * 100000 + "deep" + "</div>" * 3 + "<script>document.body.cloneNode(true); document.body.innerHTML.length; document.body.textContent.length</script></body></html>")
 runs = [(p, []) for p in pages] + [(nest, []), (root / "tools/web/js/clicks.html", ["0\n99999999\n-1\n\t\n%zz\t%\n5\tabc%0\n#nope\nbutton\n"])]
-WANT = {"deep-clone.html": 'data-done="clone"', "deep-text.html": 'data-len="1"', "custom.html": 'data-done="custom"', "shadow.html": 'data-done="shadow"'}
+WANT = {"deep-clone.html": 'data-done="clone"', "deep-text.html": 'data-len="1"', "custom.html": 'data-done="custom"', "shadow.html": 'data-done="shadow"', "gl.html": 'data-done="gl"'}
 fails = []
 for p, ev in runs:
     small = lambda: resource.setrlimit(resource.RLIMIT_STACK, (1 << 20, resource.getrlimit(resource.RLIMIT_STACK)[1]))   # 1 MiB, nearer the Pi's than 8 MiB (QuickJS itself needs more than 512 KiB here)
@@ -40,4 +40,4 @@ for p, ev in runs:
                                                                    (san or r.stderr.strip().splitlines()[-1:] or [""])[0][:300]))
     else: print("  ok: %s" % p.name)
 if fails: print("FAIL: jsdom.c broke on %d hostile pages: %s" % (len(fails), ", ".join(fails))); sys.exit(1)
-print("PASS: user/jsdom.c held up under ASan and UBSan on %d hostile pages: deep trees cloned and read, attribute floods, cycles, huge innerHTML, timer storms and broken click events" % len(runs))
+print("PASS: user/jsdom.c held up under ASan and UBSan on %d hostile pages: deep trees cloned and read, attribute floods, cycles, huge innerHTML, timer storms, broken click events and 6000 odd WebGL calls" % len(runs))

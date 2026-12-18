@@ -24,10 +24,14 @@ void *kmalloc(unsigned int n) { return malloc(n ? n : 1); }
 struct webtext_glyph;
 typedef struct ttf_font ttf_font_t;
 int text_raster(void *u, ttf_font_t *f, unsigned cp, int size64, int shift64, struct webtext_glyph *g) { (void)u; (void)f; (void)cp; (void)size64; (void)shift64; (void)g; return 0; }
-int browser_image_of(const char *src, unsigned n) { (void)src; (void)n; return -1; }
-const unsigned *browser_image(unsigned k, unsigned *w, unsigned *h) { (void)k; *w = *h = 0; return 0; }
+static unsigned *tall_px;   /* tall(): 4 x 4096 pixels, exactly, so a read outside them is caught */
+int browser_image_of(const char *src, unsigned n) { return tall_px && n == 4 && !memcmp(src, "tall", 4) ? 0 : -1; }
+const unsigned *browser_image(unsigned k, unsigned *w, unsigned *h) { (void)k; *w = tall_px ? 4 : 0; *h = tall_px ? 4096 : 0; return tall_px; }
 unsigned browser_images_loaded(void) { return 0; }
 int browser_resolve(const char *href, unsigned n, char *out, unsigned *num) { (void)href; (void)n; out[0] = 0; *num = 0; return 0; }
+int page_live(void) { return tall_px != 0; }   /* 26.23.0: appwin.c; no page stays up here but tall()'s */
+void page_tell(const char *s, unsigned n) { (void)s; (void)n; }
+const unsigned *page_picture(int k, int *w, int *h) { (void)k; *w = 4; *h = 4096; return tall_px; }
 int browser_get(const char *url, char **body, unsigned *n) { (void)url; *body = 0; *n = 0; return 0; }
 
 #include "../../arch/arm64/web.c"
@@ -132,6 +136,21 @@ static void props(void) {   /* clicks, toggles and typing at random on the loade
     }
 }
 
+/* 26.23.0: a canvas and an image a page stretches to 999999 px, drawn and drawn again by web_frame at every depth of the page. Picture rows
+   were picked in int, so far enough down the row came out negative and the kernel read whatever lay before the pixels. */
+static void tall(void) {
+    tall_px = malloc(4 * 4096 * sizeof *tall_px); for (unsigned i = 0; i < 4 * 4096; i++) tall_px[i] = 0xFF123456;
+    const char *pages[2] = { "<body style='margin:0'><canvas data-jt-canvas=1 width=999999 height=999999></canvas>", "<body style='margin:0'><img src=tall style='width:999999px;height:999999px'>" };
+    for (int i = 0; i < 2; i++) {
+        if (!web_load(pages[i], (unsigned)strlen(pages[i]))) { FAIL("the tall page did not load"); continue; }
+        for (int z = 2; z <= 4; z++) for (long y = 0; y < 999000; y += 99900) {
+            int r[4], s = (int)(y * z / 2);
+            web_draw(fb, 800, 0, 0, 784, 600, s, z); if (!i) web_frame(fb, 800, 0, 0, 784, 600, s, z, r);
+            if (fb[300 * 800 + 400] != 0x123456) { FAIL("picture %d at zoom %d, %d down: not its colour", i, z, s); break; }
+        }
+    }
+    free(tall_px); tall_px = 0;
+}
 static void on_alarm(int s) { (void)s; fprintf(stderr, "FAIL: web.c hung\n"); _exit(1); }
 
 int main(int argc, char **argv) {
@@ -141,6 +160,7 @@ int main(int argc, char **argv) {
     web_init();
     if (!arena) { printf("FAIL: no engine\n"); return 1; }
     unsigned pages_n = 0;
+    alarm(20); tall(); alarm(0);
     for (unsigned it = 0; it < 120; it++) {   /* generated pages */
         gen(); alarm(10);
         if (web_load(page, pn)) { props(); pages_n++; }

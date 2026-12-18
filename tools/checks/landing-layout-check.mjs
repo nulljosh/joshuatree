@@ -138,7 +138,7 @@ try {
       const pg = document.querySelector('#pi .tile-grid'), pl = pg && pg.lastElementChild;
       const piHole = pg ? Math.round(pg.getBoundingClientRect().right - pl.getBoundingClientRect().right) : 0;
       scrollTo(0, 0);
-      return { piHole, top: r ? Math.round(r.top) : null, dead, lastRow: tops.filter(t => t === last).length, perRow: tops.filter(t => t === tops[1]).length };
+      return { piHole, top: r ? Math.round(r.top) : null, dead, lastRow: tops.filter(t => t === last).length, perRow: Math.max(...tops.map(a => tops.filter(t => t === a).length)) };
     });
     if (nv.top !== 0) fail(`${tag}: local nav is not pinned to the top after scrolling (top ${nv.top})`);
     if (nv.dead.length) fail(`${tag}: local nav links to missing sections ${nv.dead.join(', ')}`);

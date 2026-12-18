@@ -331,7 +331,8 @@ long app_page(unsigned long op, unsigned long a, unsigned long b) {
     if (!app_running || (int)ap->slot != pg_slot) return -1;
     if (op == 0) {
         if (b > 8 || !user_in_range(a, b * 16)) return -14;
-        const unsigned *t = (const unsigned *)a; unsigned long end = 0;
+        unsigned t[32]; unsigned long end = 0;
+        for (unsigned i = 0; i < b * 4; i++) t[i] = ((const volatile unsigned *)a)[i];   /* a copy: the page's threads run on, and could change it once it is checked */
         for (unsigned i = 0; i < b; i++) {
             unsigned w = t[i * 4 + 1], h = t[i * 4 + 2], off = t[i * 4 + 3];
             if (!w || !h || w > 4096 || h > 4096 || (off & 3) || off > UWIN_MAX || (unsigned long)w * h * 4 > UWIN_MAX - off) return -12;

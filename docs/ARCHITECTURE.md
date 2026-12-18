@@ -171,6 +171,7 @@ Each layer only leans on the ones above it on this page, so it reads top to bott
 | `arch/arm64/virtio.c`, `arch/arm64/virtio.h` | QEMU's virtio-mmio devices for the ARM64 build, moved out of `main.c` in 4.23.2: the slot scan, the queues, input (evdev events into `main.c`'s. |
 | `arch/arm64/boot.c`, `arch/arm64/kmain.h` | Cut out of `main.c` in 4.23.3: `boot.c` holds input from every driver (Linux evdev events), key repeat and `main()`, the boot sequence and the poll loop. |
 | `arch/arm64/desk.c` | Cut out of `main.c`: the tree menu (About, Restart, Shut Down and the chords that ask first), the menu bar with its clock, Wi-Fi. |
+| `arch/arm64/debug.h` | 26.23.0: the single-step debugger behind `debug NAME`, out of `main.c`, which includes it once. |
 | `arch/arm64/keys.c`, `windows.c`, `appwin.c`, `pointer.c`, `crash.c`, `console.c` | Cut out of `main.c` in 4.23.5, each part of `main.o` through `MAINSRC`: `keys.c` the keyboard-only paths (Spotlight, the. 21.0.0, a smooth desktop: `windows.c` moves the front window by copying its pixels (`win_shift`) and composes again only the strip it left and its corners (`win_uncover`); `crash.c`'s `paint_clip` keeps the fills, the frame's rounded corners, titles and `appwin.c`'s blit inside that strip; the hi-res blit compares two pixels at a time. `arch/arm64/text.c` keeps every glyph it rasterizes in a 512 KiB cache taken at boot, so a key's echo is a copy, not a rasterization (`arm64-dirtyrect-check.py`). |
 | `arch/arm64/utf8.h`, `tools/checks/utf8fold-host-check.sh` | 6.78.1: the Terminal draws one byte a cell as DejaVu Sans Mono's Latin-1 character, so `console_putc` folds text from UTF-8 on its way to the screen. |
 | `arch/arm64/uimg.h` | The app image check (6.51.0), `uimg_ok`: the trailer and every relocation of a user image, before `user_load` in `main.c` touches a page. |
@@ -1804,7 +1805,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 - `JT_KEEP_TMP=1` keeps it for debugging.
 - `tools/checks/tmp-paths-check.py` fails any new fixed `/tmp/jt-*` path.
 
-### The suite (453 checks)
+### The suite (455 checks)
 
 | What it proves | File | Mode |
 |---|---|---|
@@ -2102,9 +2103,9 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 | Pledge, unveil and ASLR on the Pi (23.1.0, 23.2.0): tools/checks/pledge/escape.c jumps into its data and heap, writes its code, tries six paths past its unveil and two calls it pledged away, and each is refused; four runs see its code, stack and heap move, in headless QEMU | `tools/checks/arm64-pledge-check.py` | once |
 | Lua's own test suite on the Pi (23.0.0): all.lua in portable and soft mode ends "final OK !!!", over long names, 64 KB opens, shared descriptors and a 1 MiB app stack, in headless QEMU | `tools/checks/arm64-lua-suite-check.py` | once |
 | QuickJS on the Pi (26.1.0): qjs -e prints 42, and five of QuickJS's own tests (language, builtin, closure, loop, bigint) exit 0, over the 1920 KiB app window and user/libc's new pieces, in headless QEMU | `tools/checks/arm64-qjs-check.py` | once |
-| Blackcomb's 3D is Chrome's (26.23.0): shader numbers, and a three.js scene with soft shadows, fog and a texture within 4 of 255 on 99% of pixels | `python3 ./tools/checks/webgl-host-check.py` |
-| A page that draws in 3D goes on running (26.23.0): `qjs` stays up at EL0, frames and the mouse cross by `JT_SYS_PAGE` (423, only for the page's own program), it has given up files and network with `pledge(0)`, and leaving the page ends it | `python3 ./tools/checks/arm64-webgl-check.py` |
 | Scripts leave the DOM Chrome leaves (26.2.0): user/jsdom.c with QuickJS on the host runs the six pages in tools/web/js (one with <script src> files, 26.3.0; one clicked six times, 26.4.0; a form handled in the page, 26.6.0; one typed into, 26.7.0; a box, radio and select, 26.8.0; custom elements, 26.14.0; shadow DOM composed as drawn, 26.15.0) and matches Chrome, and nav/ pages go where a browser would's recorded DOM, and jsdom_prelude.h is current | `tools/checks/jsdom-host-check.py` | once |
+| Blackcomb's 3D is Chrome's (26.23.0): shader numbers, and a three.js scene with soft shadows, fog and a texture within 4 of 255 on 99% of pixels | `tools/checks/webgl-host-check.py` | once |
+| A page that draws in 3D goes on running in Blackcomb (26.23.0): the canvas moves, drags and the wheel reach its scripts, three.js runs, and leaving the page ends it, in headless QEMU | `tools/checks/arm64-webgl-check.py` | once |
 | Blackcomb runs a page's scripts in qjs at EL0 (26.2.0): six scripted pages draw what their scripts leave, their <script src> files fetched in order (26.3.0), and six clicks reach clicks.html's scripts and draw as the host does after them (26.4.0), and a script's location.href and a load-time redirect are followed (26.6.0), and typing into drawn fields reaches type.html's scripts (26.7.0), and a box, radio and select reach controls.html's (26.8.0), as jtlayout --js does on the host, and a script that never ends is stopped after 8 s with the page still shown, in headless QEMU | `tools/checks/arm64-webjs-check.py` | once |
 | Burrow view switcher: List/Icons choice is saved to BURROW.TXT and a fresh run reads it back | `tools/checks/filesview-check.py` | once |
 | Demo canvas fills its frame, pixelated only at an exact 1:1 map | `tools/checks/democrisp-check.mjs` | once |

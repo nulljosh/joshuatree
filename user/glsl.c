@@ -999,7 +999,7 @@ static inline float exp2_(float x) {
     float p = 1.0f + f * (0.6931471806f + f * (0.2402265070f + f * (0.0555041087f + f * (0.0096181291f + f * (0.0013333558f + f * 0.000154353f))))); return p * bits_f((int)((unsigned)((int)k + 127) << 23));
 }
 static inline float log2_(float x) {
-    int i = f_bits(x), e = ((i - 0x3F3504F3) >> 23); float m = bits_f(i - (int)((unsigned)e << 23)), t = (m - 1.0f) / (m + 1.0f), s = t * t;
+    int i = f_bits(x), e = (int)((unsigned)i - 0x3F3504F3u) >> 23; float m = bits_f((int)((unsigned)i - ((unsigned)e << 23))), t = (m - 1.0f) / (m + 1.0f), s = t * t;
     float r = (float)e + t * (2.8853900817779268f + s * (0.9617966939f + s * (0.5770780163f + s * (0.4121985831f + s * 0.3205988979f)))); return x > 0.0f ? r : bits_f((int)0xFF800000);
 }
 static inline float atan_(float x) {
