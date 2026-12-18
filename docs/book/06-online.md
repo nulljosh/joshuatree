@@ -44,6 +44,8 @@ Version 26.23.0 added the third dimension. Web pages draw 3D through WebGL, whic
 
 ![A three.js scene, live in Blackcomb.](shots/three.png)
 
+Version 26.25.0 opened the door to sites built the modern way. Their scripts come in pieces, called modules, that fetch each other as they go, and MDN, the manual most web programmers keep open, needs more than fifty before its search box works. Blackcomb now runs them. The scripts still never touch the network themselves: they ask the kernel, and the kernel fetches only from the site the page came from. Press Search on MDN, type "flexbox", and the results are the ones Chrome shows.
+
 A page can take a while to arrive, and until 26.19.0 the whole computer waited with it. Now the load is a side task, in `arch/arm64/nettask.c`, with its own stack. Each time it has to wait for the network, it hands the processor back, so the pointer and the other windows carry on. Type another address, or press Esc, and the load stops.
 
 > **Try it yourself** Open Blackcomb from the dock and visit a plain page such as `example.com`. Then type `update` in Terminal. The same networking code asks GitHub whether a newer Joshua Tree is out.

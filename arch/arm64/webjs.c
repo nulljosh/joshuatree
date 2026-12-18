@@ -104,19 +104,20 @@ static void drop_page(void) {
     kept = 0; kept_ext = 0; nev = 0; events[0] = 0;
 }
 /* 27: a module, an import() or a fetch() the page's scripts asked for (JT_PAGE_ASK), fetched here and handed over. Its own
-   site only (browser_get_own), and so much for one page: a script that asks for ever is told no. The log has the address up to
+   site only (browser_get_own), and so much at a time, from the load or the last click: a script that asks for ever is told no. The log has the address up to
    its ? alone. */
 #define ASK_MAX 400
 #define ASK_BYTES (48u << 20)
-static unsigned asks, asked_bytes;
+#define ASK_SECS 60   /* on the network, all told: a server that drips each reply out cannot hold the load for longer */
+static unsigned asks, asked_bytes; static unsigned long asked_time;
 void page_serve(void) {
     static char url[1024]; const char *u; unsigned id = page_asked(&u), i = 0; if (!id) return;
     for (; u[i] && i < sizeof url - 1; i++) url[i] = u[i];
     url[i] = 0;
-    unsigned long mark = heap_mark(); char *body = 0; unsigned n = 0;
-    int st = ++asks > ASK_MAX || asked_bytes > ASK_BYTES ? -1 : browser_get_own(url, kept_url, &body, &n);
+    unsigned long mark = heap_mark(), t0 = cnt_now(); char *body = 0; unsigned n = 0;
+    int st = ++asks > ASK_MAX || asked_bytes > ASK_BYTES || asked_time > cnt_hz() * ASK_SECS ? -1 : browser_get_own(url, kept_url, &body, &n);
     if (st < 0) n = 0;
-    asked_bytes += n;
+    asked_bytes += n; asked_time += cnt_now() - t0;
     page_answer(id, st, body, n);
     heap_release(mark);
     for (i = 0; url[i]; i++) if (url[i] == '?' || url[i] == '#') url[i] = 0;
@@ -135,7 +136,7 @@ static int run(unsigned cap, char **out, unsigned *outn) {
     static const char words[] = "--page PAGE.HTM PAGEJS.HTM @PAGE.ARG";
     char *buf = kmalloc(cap);
     if (!buf) { kputs("web: scripts skipped, out of memory\n"); return 0; }
-    asks = asked_bytes = 0;
+    asks = asked_bytes = 0; asked_time = 0;
     unsigned long st = 1, t0 = cnt_now();
     int r = userrun_page("qjs", 3, words, sizeof words - 1, SCRIPT_SECS, &st);
     unsigned ms = (unsigned)((cnt_now() - t0) * 1000 / cnt_hz());
@@ -190,7 +191,7 @@ static int add_event(unsigned el, const char *text, unsigned tn, char **out, uns
     if (page_live()) {   /* 26.23.0: the page is running: it hears this one event, and what it leaves comes straight from it */
         page_text_read();
         page_tell(events + was, nev - was - 1);
-        nev = was; events[was] = 0;
+        nev = was; events[was] = 0; asks = asked_bytes = 0; asked_time = 0;
         unsigned long end = cnt_now() + cnt_hz() * 2;
         const char *t = 0; unsigned tl = 0;
         while (page_live() && !(t = page_text(&tl)) && cnt_now() < end) {

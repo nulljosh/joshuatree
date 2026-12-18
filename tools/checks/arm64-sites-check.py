@@ -156,6 +156,7 @@ try:
         if not first: key("ctrl", "l")
         first = False
         visits = [norm(v) for v in j["visits"]]; plain = [norm(v) for v in j.get("plain", j["visits"])]; at = 0
+        plain += visits[len(plain):]   # 27: past a press the walk with scripts off has no pages
         mark = len(uart()); seen.clear(); missed.clear(); t0 = time.time()
         type_text(to_local(j["start"])); key("ret")
         ok = load((visits[0], plain[0]), mark)
