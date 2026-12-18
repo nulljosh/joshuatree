@@ -158,7 +158,9 @@ APPS = [("user/stocks_pi.c", {"BG": 0x00F5F0EB, "SIDEBG": 0x00F1ECE6, "RULE": 0x
         # 26.21.5: Solitaire joined the arcade look: green felt, light cards in both themes
         ("user/solitaire.c", {"TABLE": 0x000E5240, "PANEL": 0x000A3D30, "SLOTC": 0x002A6E5A, "FACE": 0x00FFFFFF, "EDGE": 0x00C8CEDA, "INK": 0x001C1C1E,
                               "RED": 0x00C0362C, "TEXTW": 0x00F2F6FF, "HINT": 0x00B4D6C8}, ["INK", "RED"], ["FACE"]),
-        ("user/chess.c", {"BG": 0x00FAF8F6, "LINE": 0x00D9D3CA, "HINT": 0x0075726E, "WIN": 0x002F7B4F}, ["HINT", "WIN"], ["BG"])]
+        # 26.21.6: Chess joined the arcade look: a blue board in a dark well in the navy arena
+        ("user/chess.c", {"BAND": 0x000E1C44, "PANEL": 0x000A1536, "TEXTW": 0x00F2F6FF, "BANDDIM": 0x00A9B9E2, "SUBINK": 0x00B6C4E6},
+         ["TEXTW", "BANDDIM", "SUBINK"], ["BAND", "PANEL"])]
 worst_app = 99.0
 for path, light, inks, grounds in APPS:
     src = open(os.path.join(ROOT, path)).read()
