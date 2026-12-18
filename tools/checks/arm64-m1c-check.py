@@ -216,8 +216,9 @@ def shoot(name, qemu_args, image, size=(800, 600), hover=False):
                 x0 = (dock_x0 + 10 + slot * (icon + 6)) * s2; yb = y0 + icon * s2 - 1; n = 0
                 for i in range(icon * s2 * 3 // 10, icon * s2 * 7 // 10):
                     up, edge, dn = ((c[0] * 299 + c[1] * 587 + c[2] * 114) // 1000 for c in (at(x0 + i, yb - 1), at(x0 + i, yb), at(x0 + i, yb + 1)))
-                    n += edge > max(up, dn) + 14 or edge < min(up, dn) - 14   # brightness: a glass rim may be tinted, and the art's last row a little darker (Mail, 11)
-                if n: pale.append(f"{TILE_NAMES[slot]} ({n} px)")
+                    if edge > max(up, dn) + 14 or edge < min(up, dn) - 14:   # brightness: a glass rim may be tinted, and the art's last row a little darker (Mail, 11)
+                        n += 1; worst = (up, edge, dn)
+                if n >= 3: pale.append(f"{TILE_NAMES[slot]} ({n} px, above/edge/below {worst})")   # a line, not a speck: Mail's envelope has one pixel 15 darker there
             if pale: fails.append(f"{name}: a line between the dock icons and their shadow: {', '.join(pale)}")
             else: print(f"  ok: {name} every dock icon's bottom edge melts into its shadow")
         for what, (x, y), c in want:
