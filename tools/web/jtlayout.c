@@ -23,6 +23,15 @@ static char *js_load(void *u, int k, const char *src, unsigned *n) {   /* 26.3.0
     char path[2048]; snprintf(path, sizeof path, "%s/%s", dir, src);
     return slurp(path, n);
 }
+static const char *js_at;
+static char *js_get(void *u, const char *url, unsigned *n, int *status) {   /* 26.25.0: modules and fetch, from beside the page too, as jsdom-host.c's */
+    (void)u; const char *sl = strrchr(js_at, '/'); size_t k = sl ? (size_t)(sl - js_at) + 1 : 0;
+    if (!k || strncmp(url, js_at, k)) return 0;
+    char path[2048]; snprintf(path, sizeof path, "%s/%.*s", dir, (int)strcspn(url + k, "?#"), url + k);
+    char *b = slurp(path, n); *status = b ? 200 : 404;
+    if (!b) { b = calloc(1, 1); *n = 0; }
+    return b;
+}
 #endif
 #include "paint.h"
 #include "png.h"
@@ -87,6 +96,7 @@ int main(int argc, char **argv) {
     if (js_url) {
 #ifdef JT_JS
         unsigned cn; char *clicks = clicks_file ? slurp(clicks_file, &cn) : 0;
+        js_at = js_url; jsdom_net(js_get, 0);
         unsigned jn; char *j = jsdom_run(html, n, js_url, clicks, &jn, js_say, js_load, 0);
         if (j) { html = j; n = jn; } else fprintf(stderr, "jtlayout: the scripts did not run, the page lays out as it came\n");
 #else
