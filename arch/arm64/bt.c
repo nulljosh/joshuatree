@@ -470,7 +470,8 @@ static unsigned kb_vh, kb_next; static int is_kb;   /* 6.89.0: a Boot Keyboard I
 static unsigned char kb_prev[8];                    /* the last keyboard report, so hid_kbd sends only what changed */
 void hid_kbd(const unsigned char *r, unsigned len, unsigned char *p);   /* xhci.c: the USB keyboard's own report reader */
 static int si, gs;                       /* which HID service; 1 services, 2 characteristics, 3 descriptors, 4 CCCD write */
-static unsigned rm_vh, rmn; static unsigned char rmap[192];   /* the HID report map's handle, and the map read so far */
+static struct { unsigned vh, cccd, ref; } rp[6]; static unsigned rp_n; static int rp_own, rp_i;   /* 26.27.0: the full reports that notify: value, CCCD and Report Reference handles */
+static unsigned rm_vh, rmn; static unsigned char rmap[512];   /* the HID report map's handle, and the map read so far */
 static unsigned char lay_ok, lay_rid, lay_btn_n, lay_xb, lay_yb, lay_wb, lay_xs, lay_ys, lay_ws;   /* its mouse report: field sizes in bits, signedness */
 static unsigned short lay_btn_o, lay_xo, lay_yo, lay_wo;                                         /* and bit offsets from the first byte, a Report ID byte included */
 static unsigned char rep_last[8]; static unsigned rep_len;                                       /* the last mouse report's first 8 bytes and its length: motion data, shown by bt status */
@@ -488,7 +489,7 @@ static void find_cccd(void) {            /* Find Information between the report'
 }
 static void next_service(void) {
     if (++si >= (int)nsvc) { fail("bt: no boot mouse report on this device"); return; }
-    cur = svc[si][0]; pm_vh = boot_vh = next_decl = rm_vh = kb_vh = kb_next = 0;
+    cur = svc[si][0]; pm_vh = boot_vh = next_decl = rm_vh = kb_vh = kb_next = rp_n = 0;
     find_chars();
 }
 static int fld(const unsigned char *r, unsigned n, unsigned off, unsigned bits, int sgn) {   /* a little endian bit field of up to 16 bits, sign-extended */
@@ -543,7 +544,7 @@ static void mouse_report(const unsigned char *r, unsigned n) {   /* boot mouse: 
     if (n < 3) return;
     if (r[1]) kinput(2, 0, (signed char)r[1]);
     if (r[2]) kinput(2, 1, (signed char)r[2]);
-    if (n > 3 && r[3]) kinput(2, 8, (signed char)r[3]);   /* REL_WHEEL: main.c has no reader for it yet */
+    if (n > 3 && r[3]) kinput(2, 8, (signed char)r[3]);   /* REL_WHEEL */
     for (unsigned b = 0; b < 3; b++) if ((r[0] ^ held) >> b & 1) kinput(1, 272 + b, r[0] >> b & 1);   /* BTN_LEFT, RIGHT, MIDDLE */
     held = r[0] & 7u;
     kinput(0, 0, 0);
@@ -551,6 +552,31 @@ static void mouse_report(const unsigned char *r, unsigned n) {   /* boot mouse: 
 static void enable_reports(void) {      /* notifications on, once the layout is known */
     unsigned char q[5] = { 0x12, (unsigned char)cccd, (unsigned char)(cccd >> 8), 1, 0 };
     gs = 4; att_req(q, 5);
+}
+/* 26.27.0, the wheel. A boot report is buttons, x and y; most mice leave the wheel out of it, so a page never scrolled. The
+   mouse's own report has it. Once the characteristics are known the report map is read first: if it has a wheel, the
+   service's descriptors say which report is the mouse's (Report Reference, 0x2908: an id and 1 for input), and that one is
+   turned on with Protocol Mode at 1. Anything missing on the way, and it is the boot report as before. */
+static void att_read(unsigned h) { unsigned char q[3] = { 0x0A, (unsigned char)h, (unsigned char)(h >> 8) }; att_req(q, 3); }
+static void basic_report(void) { lay_ok = 0; cur = boot_vh + 1; find_cccd(); }
+static void full_find(void) {            /* Find Information over the whole service */
+    unsigned e = svc[si][1]; unsigned char q[5] = { 0x04, (unsigned char)cur, (unsigned char)(cur >> 8), (unsigned char)e, (unsigned char)(e >> 8) };
+    gs = 9; att_req(q, 5);
+}
+static void full_use(int i) {
+    boot_vh = rp[i].vh; cccd = rp[i].cccd;
+    if (lay_rid) { lay_btn_o -= 8; lay_xo -= 8; lay_yo -= 8; lay_wo -= 8; lay_rid = 0; }   /* over the air the id is the handle, not a first byte */
+    if (pm_vh) { unsigned char w[4] = { 0x52, (unsigned char)pm_vh, (unsigned char)(pm_vh >> 8), 1 }; l2_send(4, w, 4); }
+    put("bt: full reports, with the wheel"); say();
+    enable_reports();
+}
+static void full_next(void) {            /* the next report that can be turned on: ask for its id, or take it if the map has no ids */
+    for (; rp_i < (int)rp_n; rp_i++) {
+        if (!rp[rp_i].cccd) continue;
+        if (!lay_rid) { full_use(rp_i); return; }
+        if (rp[rp_i].ref) { gs = 10; att_read(rp[rp_i].ref); return; }
+    }
+    basic_report();
 }
 static void on_att(const unsigned char *p, unsigned n) {
     /* the requests the mouse may send us: Find Information, Find By Type, Read By Type, Read, Read Blob, Read Multiple,
@@ -585,6 +611,7 @@ static void on_att(const unsigned char *p, unsigned n) {
                 if (uuid == 0x2A4E) pm_vh = vh;
                 if (uuid == 0x2A4B && !rm_vh) rm_vh = vh;
                 if (uuid == 0x2A33 && !boot_vh) boot_vh = vh;
+                if (uuid == 0x2A4D && (p[i + 2] & 0x10) && rp_n < 6) { rp[rp_n].vh = vh; rp[rp_n].cccd = rp[rp_n].ref = 0; rp_n++; }
                 last = h;
             }
             if (last && last < svc[si][1]) { cur = last + 1; find_chars(); return; }
@@ -592,6 +619,7 @@ static void on_att(const unsigned char *p, unsigned n) {
         is_kb = !boot_vh && kb_vh;   /* 6.89.0: a keyboard's boot report, read the way the mouse's is */
         if (is_kb) { boot_vh = kb_vh; next_decl = kb_next; for (int i = 0; i < 8; i++) kb_prev[i] = 0; }
         if (!boot_vh) { next_service(); return; }   /* the last page: Attribute Not Found, or the service's end */
+        if (!is_kb && rm_vh && rp_n) { rmn = 0; gs = 8; att_read(rm_vh); return; }
         cur = boot_vh + 1; find_cccd();
     } else if (gs == 3) {                /* descriptors: handle and UUID, 16 bit (format 1) or 128 bit (format 2) */
         unsigned e = next_decl ? next_decl - 1 : svc[si][1];
@@ -608,12 +636,30 @@ static void on_att(const unsigned char *p, unsigned n) {
         if (op == 0x0B && n >= 2 && p[1] == 0) enable_reports();
         else if (rm_vh && !is_kb) { unsigned char q[3] = { 0x0A, (unsigned char)rm_vh, (unsigned char)(rm_vh >> 8) }; rmn = 0; gs = 7; att_req(q, 3); }
         else enable_reports();
-    } else if (gs == 7) {                /* the report map, 22 bytes a read: Read Response, then Read Blob while a read comes back full */
+    } else if (gs == 9) {                /* every attribute of the service: a descriptor belongs to the value before it */
+        unsigned last9 = 0;
+        if (op == 0x05 && n >= 2) {
+            unsigned w = p[1] == 1 ? 4 : 18;
+            for (unsigned i = 2; i + w <= n; i += w) {
+                unsigned h = p[i] | p[i + 1] << 8u, u = w == 4 ? (p[i + 2] | p[i + 3] << 8u) : 0; last9 = h;
+                if (u == 0x2803) rp_own = -1;
+                for (unsigned k = 0; k < rp_n; k++) if (rp[k].vh == h) rp_own = (int)k;
+                if (rp_own >= 0 && u == 0x2902) rp[rp_own].cccd = h;
+                if (rp_own >= 0 && u == 0x2908) rp[rp_own].ref = h;
+            }
+            if (last9 >= cur && last9 < svc[si][1]) { cur = last9 + 1; full_find(); return; }
+        } else if (op != 0x01) return;
+        rp_i = 0; full_next();
+    } else if (gs == 10) {               /* a Report Reference: the report's id, then 1 for input */
+        if (op == 0x0B && n >= 3 && p[1] == lay_rid && p[2] == 1) { full_use(rp_i); return; }
+        if (op == 0x0B || op == 0x01) { rp_i++; full_next(); }
+    } else if (gs == 7 || gs == 8) {                /* the report map, 22 bytes a read: Read Response, then Read Blob while a read comes back full */
         if (op == 0x0B || op == 0x0D) {
             for (unsigned i = 1; i < n && rmn < sizeof rmap; i++) rmap[rmn++] = p[i];
             if (n - 1 == 22 && rmn < sizeof rmap) { unsigned char q[5] = { 0x0C, (unsigned char)rm_vh, (unsigned char)(rm_vh >> 8), (unsigned char)rmn, (unsigned char)(rmn >> 8) }; att_req(q, 5); return; }
             parse_map(rmap, rmn);
-        }
+        } else if (op != 0x01) return;
+        if (gs == 8) { if (lay_ok && lay_wb) { cur = svc[si][0]; rp_own = -1; full_find(); } else basic_report(); return; }
         enable_reports();                /* an error or a map we could not use: the boot layout */
     } else if (gs == 4) {
         if (op == 0x13) {

@@ -48,6 +48,8 @@ Leave the Pi alone for a few minutes and the time drifts across a black screen, 
 
 Settings, Mouse has two rows. Pointer speed sets how far the arrow goes for each count the mouse sends. At the slow end one count is less than a pixel, so the kernel keeps what is left over and adds it to the next one, and a slow hand still moves the arrow. Natural scrolling turns the wheel round, so the page moves the way your finger does.
 
+The wheel scrolls whatever window is in front: a page in Blackcomb, the lines of the Terminal, the list in an app. A Bluetooth mouse can speak two ways. The simple way is the same for every mouse and usually leaves the wheel out. From version 26.27.0 the Pi reads the mouse's own description of its reports and uses the full one when it has a wheel.
+
 ## Big screens and second screens
 
 On a big monitor (1080p), Joshua Tree draws everything at twice the size, so it is not tiny. Every app draws at the screen's real pixels, so text and edges stay sharp, not blurry. Plug a second monitor into the Pi's other port and it shows the same desktop. Settings, Display, Second screen turns it off and on again.

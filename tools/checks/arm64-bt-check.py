@@ -166,6 +166,13 @@ DB_MAP = b"\x05\x01"
 # A mouse that keeps Report protocol even when told boot: buttons 3 bits + 5 pad, X and Y 12 bits each, packed, then an 8 bit wheel.
 PACKED_MAP = bytes.fromhex("05010902a1010901a100" "05091901290315002501750195038102" "7505950181" "03"
                            "05010930093116 01f826ff07750c95028106" "093815812 57f750895018106".replace(" ", "") + "c0c0")
+# 26.27.0: a mouse as most are: its boot report has no wheel, its full one (id 1, beside a media keys report, id 3) does
+WHEEL_MAP = bytes.fromhex("050c0901a1018503 150026ff0319002aff03751095018100c0"
+                          "05010902a1018501 0901a100 05091901290315002501950375018102 950175058101"
+                          "05010930093116018026ff7f751095028106 0938 1581257f750895018106 c0c0".replace(" ", ""))
+WHEEL_DB = [(h, t, b"\x03\x01" if h == 0x28 else v) for h, t, v in DB if h < 0x40] + [
+    (0x31, 0x2803, decl(0x12, 0x32, 0x2A4D)), (0x32, 0x2A4D, bytes(6)), (0x33, 0x2902, b"\0\0"), (0x34, 0x2908, b"\x01\x01")] + [x for x in DB if x[0] >= 0x40]
+def full(btn, x, y, w): return struct.pack("<Bhhb", btn, x, y, w)
 def packed(btn, x, y, w):
     x &= 0xFFF; y &= 0xFFF
     return bytes([btn, x & 255, (x >> 8) | (y & 15) << 4, y >> 4 & 255, w & 255])
@@ -197,6 +204,10 @@ class Fake(threading.Thread):
         if mode == "packed":
             self.ignore_pm, self.rmap = True, PACKED_MAP
             self.reports = [packed(0, 5, -3, 0), packed(0, 7, 11, 0), packed(0, -5, 3, 0), packed(1, 0, 0, 0)]
+            self.db = [x for x in DB if x[0] not in (0x25, 0x26, 0x27, 0x28)]   # no full report to turn on: the boot handle carries it
+        if mode == "wheel":
+            self.db, self.rmap = WHEEL_DB, WHEEL_MAP
+            self.reports = [full(0, 300, -3, 0), full(0, 0, 0, -2), full(0, 0, 0, 5), full(1, 0, 0, 0), full(0, 0, 0, 0)]
         self.srv = socket.socket(socket.AF_UNIX); self.srv.bind(path); self.srv.listen(1); self.srv.settimeout(30)
     def run(self):
         try: self.c, _ = self.srv.accept()
@@ -369,6 +380,7 @@ class Fake(threading.Thread):
             h = struct.unpack("<H", p[1:3])[0]; off = struct.unpack("<H", p[3:5])[0] if op == 0x0C else 0
             if h == PM_VH: self.l2(4, bytes([op + 1]) + self.pm[off:off + 22])
             elif h == 0x30: self.l2(4, bytes([op + 1]) + self.rmap[off:off + 22])
+            elif h in (0x28, 0x34): self.l2(4, bytes([op + 1]) + dict((a, c) for a, _, c in self.db)[h])
             else: self.att_err(op, h, 0x02)
         elif op in (0x12, 0x52):   # Write Request, Write Command
             h = struct.unpack("<H", p[1:3])[0]; v = p[3:]
@@ -382,6 +394,8 @@ class Fake(threading.Thread):
                 self.l2(4, b"\x13")
                 if h == BOOT_CCCD and v == b"\x01\x00":
                     for i, r in enumerate(self.reports): self.l2(4, b"\x1b" + u16(BOOT_VH) + r, delay=0.3 + 0.25 * i)
+                if h == 0x33 and v == b"\x01\x00" and self.pm == b"\x01":
+                    for i, r in enumerate(self.reports): self.l2(4, b"\x1b" + u16(0x32) + r, delay=0.3 + 0.25 * i)
         else: self.problems.append("ATT opcode 0x%02x from the kernel" % op)
 
 QCODE = {" ": ("spc",)}
@@ -725,6 +739,18 @@ try:
         check("packed: bt status shows the last report and where the layout came from",
               b.wait_for("bt: last report 5 bytes: 01 00 00 00 00, layout from the mouse's report map", 10), b.uart()[-400:])
         check("packed: no crash", "KERNEL CRASH" not in b.uart(), b.uart()[-300:])
+        b.close()
+
+        # 26.27.0: the wheel. The boot report has none, so the mouse's own report is found by its id and turned on instead
+        b = Boot("wheel", "wheel", screen=True, disk=clone("wheel"), saved=keys); boots.append(b)
+        check("wheel: reconnects on its full reports", b.wait_for("bt: full reports, with the wheel", 40) and b.wait_for("bt: mouse ready", 10), b.uart()[-600:])
+        check("wheel: it turned on report 1 and left Protocol Mode at 1", b.fake.writes == [(0x52, PM_VH, b"\x01"), (0x12, 0x33, b"\x01\x00")], b.fake.writes)
+        check("wheel: down two notches, then up five", b.wait_for("wheel -2\n", 10) and b.wait_for("wheel 5\n", 10), b.uart()[-400:])
+        check("wheel: the Console scrolled back to its first line", b.wait_for("lines from 1\n", 10), b.uart()[-400:])
+        check("wheel: 16 bit X and Y move the pointer (300,-3 clamps nowhere near)", "mouse " in b.uart(), b.uart()[-300:])
+        check("wheel: the button still clicks", b.wait_for("key 272 down", 10), b.uart()[-400:])
+        check("wheel: the fake mouse found nothing wrong", not b.fake.problems, b.fake.problems)
+        check("wheel: no crash", "KERNEL CRASH" not in b.uart(), b.uart()[-300:])
         b.close()
 
         # BT4: the saved mouse is asleep at boot, wakes on the second try; then it drops and comes back. No typing, no pairing.

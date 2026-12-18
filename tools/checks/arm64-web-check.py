@@ -147,8 +147,8 @@ try:
         first = False
         type_text("http://10.0.2.2:%d/%s/index.html" % (port, d)); key("ret")
         ok = wait_for("web: laid out at ", 40, count=laid + 1)
-        if ok and d == "07-images":   # each picture as it arrives lays the page out again; wait for all of them
-            ok = wait_for("browser: image 3 ", 40) and wait_for("web: laid out at ", 20, count=laid + 2)
+        if ok and d == "07-images":   # each picture as it arrives lays the page out again; wait for both (26.26.0: one used twice is fetched once)
+            ok = wait_for("browser: image 2 ", 40) and wait_for("web: laid out at ", 20, count=laid + 2)
             time.sleep(1.5)
         time.sleep(1.0)
         w = well()
