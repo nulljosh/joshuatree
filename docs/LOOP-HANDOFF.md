@@ -6,7 +6,9 @@ Joshua's loop: work Joshua Tree towards version 30, and suggest what Joshua can 
 
 ## Where things stand
 
-**Now (2026-12-18). This comes before anything older below.** The Pi runs 26.20.0, by card. 26.24.0 is the PR from `auto-login` (#1378, worktree `~/.local/src/jt-login`): automatic login, the Mouse page, Samantha beside the desktop, sums in words, weather by town, the clock without lines. Once it is released, Joshua installs it over Wi-Fi from Settings, About. That is the board test of updating, which has not passed yet.
+**Now (2026-12-18, evening). This comes before anything older below.** 26.24.1 is live. 26.25.0 to 26.27.0 (page modules, CSS grid and WebP, the mouse wheel) are on branch `web-grid`, one PR. Next: Calendar (`app-calendar`), then the app redesigns with Hamurapi as the bar. Blackcomb still lacks positioned boxes, SVG and named grid areas.
+
+Earlier that day: The Pi runs 26.20.0, by card. 26.24.0 is the PR from `auto-login` (#1378, worktree `~/.local/src/jt-login`): automatic login, the Mouse page, Samantha beside the desktop, sums in words, weather by town, the clock without lines. Once it is released, Joshua installs it over Wi-Fi from Settings, About. That is the board test of updating, which has not passed yet.
 
 Branch `samantha-drives`: Samantha works an app's window, asked from Spotlight or the prompt. `arm64-drive-check.py` passes there. What is left is the model: Turing's `worker.js` holds the matching change, tested but not deployed, and the trial with the real model still misses some tasks. Deploy Turing before the Pi's version ships. An older Pi sees no change from it.
 
