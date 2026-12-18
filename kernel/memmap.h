@@ -40,7 +40,11 @@
  * and the kernel reset in a loop right after "entropy:": .userfb ending at 0xC0800000, the very end of the
  * table, does not boot. So that move is out, and there is no slack left here. 4.23.0 then packed the 1.5MB
  * raw wallpaper photo in drivers/wallpaper.h (tools/gen/wallraw.py), which left about 1MB between .bss and
- * the window: the next room comes from the image, not from moving these. */
+ * the window: the next room comes from the image, not from moving these.
+ *
+ * 2026-12-18 (26.21.8): the six game colour passes took .bss to 8KB under the window (12KB on CI's Linux
+ * link). drivers/sb16.c's two 32KB audio rings now come from the heap when a card answers, which gives
+ * back 64KB of .bss: 72KB free. Big static buffers are the next place to look, as the check says. */
 
 #define JT_USER_BASE        0xC059F000 /* program window: JT_USER_IMAGE_PAGES of image, then 1 page of stack (.userimg) */
 #define JT_USER_IMAGE_PAGES 0x20       /* 32 pages = 128KB of image (code+data) per ring-3 program; was 7 (28KB) until 2026-10-01, briefly 0x80 for face frames before SYS_BRK */
