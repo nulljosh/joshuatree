@@ -159,10 +159,12 @@ try:
         check("%s: qjs ran its scripts and the engine drew what they left" % d, ok and w is not None, uart()[-700:])
         if not (ok and w): continue
         x, y, ww, wh = w
-        pi = shot(d).convert("L").crop((x, y, x + ww, y + wh))
         host = host_render(d, ww, url)
         hc = Image.new("L", (ww, wh), 255); hc.paste(host.crop((0, 0, ww, min(wh, host.size[1]))), (0, 0))
-        score = blocks(pi, hc)
+        for _ in range(20):   # 26.25.0: a page of modules goes on fetching after it is first drawn: what it comes to is what counts
+            pi = shot(d).convert("L").crop((x, y, x + ww, y + wh)); score = blocks(pi, hc)
+            if score >= GATE: break
+            time.sleep(1.0)
         pi.save(tmp / (d + "-pi.png")); hc.save(tmp / (d + "-host.png"))
         check("%s: the Pi's well matches the host's scripted render at %d px (%.1f%% of 4 x 4 blocks)" % (d, ww, 100 * score), score >= GATE, score)
     check("tabs: the script's title reached the window", "Tabs: sound" in uart(), uart()[-400:])
