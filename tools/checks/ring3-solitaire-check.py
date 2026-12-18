@@ -28,7 +28,7 @@ FB = 0xfd000000; W, H = 1920, 1080
 PORT = free_port()
 SEED = 0x2545F491
 UP = 0x80
-TABLE = (0xE9, 0xE3, 0xD9)
+TABLE = (0x0E, 0x52, 0x40)   # 26.21.5: the green felt
 
 def rank(c): return (c & 0x7F) % 13 + 1
 def suit(c): return (c & 0x7F) // 13
