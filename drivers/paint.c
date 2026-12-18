@@ -36,7 +36,7 @@ static void disc(const struct paint_target *t, int cx2, int cy2, int r2, int rin
             if (in && !inner) t->px[(long)j * t->pitch + i] = c & 0xFFFFFF;
         }
 }
-/* 26.27.0: border-radius. The corners' radii in buffer pixels, made to fit the box as CSS does. */
+/* 26.26.0: border-radius. The corners' radii in buffer pixels, made to fit the box as CSS does. */
 static int radii(const struct css_style *s, int w, int h, int r[4]) {
     int any = 0; if (!s) return 0;
     for (int i = 0; i < 4; i++) { r[i] = s->round_pct >> i & 1 ? (int)((long)(w < h ? w : h) * s->round[i] / (100 * FX)) : px(s->round[i]); any |= r[i]; }
@@ -100,7 +100,7 @@ static void field(const struct paint_target *t, const struct lay_item *it, const
         }
         return;
     }
-    int r[4] = { 0 }, own = s->border_style[0] < 7;   /* 26.27.0: the page gave it a border, or none: drawn as any box is */
+    int r[4] = { 0 }, own = s->border_style[0] < 7;   /* 26.26.0: the page gave it a border, or none: drawn as any box is */
     if (own) {
         int bw = s->border_w[0] ? px(s->border_w[0]) : 0; if (s->border_w[0] && !bw) bw = 1;
         radii(s, w, h, r); if (it->color >> 24) round_rect(t, x, y, w, h, r, 0, it->color);

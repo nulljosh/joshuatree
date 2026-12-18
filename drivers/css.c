@@ -74,7 +74,7 @@ static int math_one(const struct ctx *c, const char *s, unsigned n, unsigned *i,
     if (b < n && s[b] == '(') {
         const char *w = s + a; unsigned wn = b - a;
         kind = !wn || same(w, wn, "calc") || same(w, wn, "-webkit-calc") ? 0 : same(w, wn, "min") ? 1 : same(w, wn, "max") ? 2 : same(w, wn, "clamp") ? 3 : -1;
-        if (same(w, wn, "env")) {   /* 26.27.0: a phone's notch: none here */
+        if (same(w, wn, "env")) {   /* 26.26.0: a phone's notch: none here */
             int in = 0; for (; b < n; b++) if (s[b] == '(') in++; else if (s[b] == ')' && !--in) break;
             if (b >= n) return 0;
             *i = b + 1; o->px = o->pct = o->num = 0; o->isnum = 0; return 1;
@@ -372,7 +372,7 @@ static int flex_word(const char *v, unsigned n) {
          : same(v, n, "space-around") ? CSS_F_AROUND : same(v, n, "space-evenly") ? CSS_F_EVENLY : same(v, n, "stretch") || same(v, n, "normal") ? CSS_F_STRETCH
          : begins(v, n, "baseline") || begins(v, n, "first") ? CSS_F_BASELINE : same(v, n, "auto") ? CSS_F_AUTO : CSS_F_START;
 }
-/* 26.27.0: grid templates, kept once each in a table the styles point into by number. */
+/* 26.26.0: grid templates, kept once each in a table the styles point into by number. */
 #define GRIDS 64
 static struct css_grid grids[GRIDS]; static unsigned ngrid;
 const struct css_grid *css_grid(unsigned n) { return n && n <= ngrid ? &grids[n - 1] : 0; }

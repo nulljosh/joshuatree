@@ -168,7 +168,7 @@ static void flex_intr(const struct L *l, int k, const struct css_style *s, struc
         }
         n++; sum += mx; mins += mn; if (mn > widest) widest = mn; if (mx > most) most = mx;
     }
-    if (s->flexbox == 2) {   /* 26.27.0: the tracks it is given, each as wide as the widest thing in it */
+    if (s->flexbox == 2) {   /* 26.26.0: the tracks it is given, each as wide as the widest thing in it */
         static struct gt t[64]; int nt = grid_tracks(css_grid(s->gcols), -1, s->gap[1], n, t, 64); if (!nt) { nt = 1; t[0].lo = t[0].hi = 1; t[0].base = t[0].lim = t[0].fr = 0; }
         o->minw = o->maxw = (nt - 1) * s->gap[1];
         for (int i = 0; i < nt; i++) { o->minw += t[i].lo ? widest : t[i].base; o->maxw += t[i].hi || t[i].fr ? most : t[i].lim; }
@@ -650,7 +650,13 @@ static __attribute__((noinline)) struct fl flexbox(struct L *l, int k, int x, in
             int cnt = (int)(n - a0); long d = just == CSS_F_CENTER ? rest / 2 : just == CSS_F_END ? rest : just == CSS_F_AROUND ? rest / cnt / 2 : just == CSS_F_EVENLY ? rest / (cnt + 1) : 0;
             int step = just == CSS_F_BETWEEN && cnt > 1 ? rest / (cnt - 1) : just == CSS_F_AROUND ? rest / cnt : just == CSS_F_EVENLY ? rest / (cnt + 1) : 0;
             if (sum) d = 0;
-            for (unsigned i = a0; i < n; i++) { shift(l, fis[i].ia, fis[i].ib, 0, (int)d); fis[i].up += (int)d; d += sum ? (long)rest * fis[i].grow / sum : step; }
+            int autos = 0; for (unsigned i = a0; i < n && !sum; i++) if (fis[i].to == -2) autos += (S(l, fis[i].node)->margin[0].unit == CSS_AUTO) + (S(l, fis[i].node)->margin[2].unit == CSS_AUTO);
+            if (autos) { d = 0; step = 0; }   /* 26.26.0: margin-top: auto takes what is left, before justify-content does */
+            for (unsigned i = a0; i < n; i++) {
+                const struct css_style *cs = autos && fis[i].to == -2 ? S(l, fis[i].node) : 0; if (cs && cs->margin[0].unit == CSS_AUTO) d += rest / autos;
+                shift(l, fis[i].ia, fis[i].ib, 0, (int)d); fis[i].up += (int)d; d += sum ? (long)rest * fis[i].grow / sum : step;
+                if (cs && cs->margin[2].unit == CSS_AUTO) d += rest / autos;
+            }
             yy += rest;
         }
         f.base = y + fis[a0].up; f.base_set = 1;
@@ -716,13 +722,15 @@ static __attribute__((noinline)) struct fl flexbox(struct L *l, int k, int x, in
     }
     ftop = a0; f.end = yy; return f;
 }
-/* ---- grid (26.27.0) ----
+/* ---- grid (26.26.0) ----
    Columns from grid-template-columns (px, %, fr, auto, minmax(), repeat() with auto-fill and auto-fit), rows as tall as what is
    in them or as grid-template-rows says, gaps, grid-column and grid-row by line number and span, both automatic flows,
    justify-items, align-items and their -self. ponytail: named lines and areas place nothing (the item flows), tracks an item
    pushes past the template's last column are cut to it, and dense packing is not done. */
 static void grid_span(struct gt *t, int a, int n, int gap, int need, int most) {   /* an item over several tracks: what it lacks goes to those its content may widen */
-    int have = (n - 1) * gap, lim = have, can = 0; for (int i = a; i < a + n; i++) { have += t[i].base; lim += t[i].lim; can += t[i].lo; }
+    int have = (n - 1) * gap, lim = have, can = 0, fr = 0; for (int i = a; i < a + n; i++) { have += t[i].base; lim += t[i].lim; fr |= t[i].fr; }
+    if (fr) { for (int i = a; i < a + n; i++) can += t[i].fr && t[i].lo; if (can && need > have) for (int i = a; i < a + n; i++) if (t[i].fr && t[i].lo) t[i].base += (need - have) / can; return; }   /* over an fr track, only that one gives */
+    for (int i = a; i < a + n; i++) can += t[i].lo;
     if (!can) return;
     int more = need > have ? (need - have) / can : 0, up = most > lim ? (most - lim) / can : 0;
     for (int i = a; i < a + n; i++) if (t[i].lo) { t[i].base += more; t[i].lim += up; if (t[i].lim < t[i].base) t[i].lim = t[i].base; }
@@ -741,7 +749,7 @@ static void grid_size(struct gt *t, int n, int room, int stretch) {   /* room: w
         for (int again = 1; again; ) {
             again = 0; long per = frs < FX ? FX : frs;
             for (int i = 0; i < n && frs; i++) if (t[i].fr && !t[i].at && (left > 0 ? left * t[i].fr / per : 0) < t[i].base) { t[i].at = 1; t[i].size = t[i].base; left -= t[i].base; frs -= t[i].fr; again = 1; break; }
-            if (!again) for (int i = 0; i < n; i++) if (t[i].fr && !t[i].at) t[i].size = (int)(left * t[i].fr / per);
+            long sum = 0, was = 0; if (!again) for (int i = 0; i < n; i++) if (t[i].fr && !t[i].at) { sum += t[i].fr; long to = left > 0 ? left * sum / per : 0; t[i].size = (int)(to - was); was = to; }   /* the last 1/64ths go to the later ones, as in Chrome */
         }
     } else if (stretch && rest > 0) {
         int autos = 0; for (int i = 0; i < n; i++) autos += t[i].hi && !t[i].fr;
@@ -871,7 +879,7 @@ static void hold(const struct L *l, const struct css_style *s, struct fl *f, int
     int low = f->end; for (int i = l->fb; i < l->nf; i++) if (flts[i].bot > low) low = flts[i].bot;
     if (low > f->end) { f->end = low; f->pend = 0; if (!f->first_set) { f->first = top; f->first_set = 1; } }
 }
-static int rounded(const struct css_style *s) {   /* 26.27.0: 1: round corners; 2: and one even border round them */
+static int rounded(const struct css_style *s) {   /* 26.26.0: 1: round corners; 2: and one even border round them */
     if (!(s->round[0] | s->round[1] | s->round[2] | s->round[3])) return 0;
     int w = s->border_w[0], even = w > 0 && s->border_style[0] < 7; for (int j = 1; j < 4; j++) even &= s->border_w[j] == w && s->border_c[j] == s->border_c[0] && s->border_style[j] == s->border_style[0];
     return 1 + even;
@@ -924,7 +932,7 @@ static struct res block(struct L *l, int k, int x, int y, int cw, int pend) {
     int p2 = coll(pend, e.mt), top, cy;
     struct fl f;
     int fixed_h = s->height.unit == CSS_PX, min_h = s->min_height.unit == CSS_PX ? s->min_height.v : 0;
-    if (s->aspect && s->height.unit == CSS_AUTO) { long h = (long)(w + (s->border_box ? frame : 0)) * 4096 / s->aspect; if (h > min_h && h < 1 << 28) min_h = (int)h; }   /* 26.27.0: aspect-ratio, from its width; taller when what is in it is */
+    if (s->aspect && s->height.unit == CSS_AUTO) { long h = (long)(w + (s->border_box ? frame : 0)) * 4096 / s->aspect; if (h > min_h && h < 1 << 28) min_h = (int)h; }   /* 26.26.0: aspect-ratio, from its width; taller when what is in it is */
     /* a new formatting context keeps its children's margins in: the root, floats, inline-blocks, cells, flex containers */
     int bfc = l->d->n[k].parent == 0 || s->floated || s->display == CSS_D_INLINE_BLOCK || s->display == CSS_D_TABLE_CELL || s->flexbox || s->clip || (nov && ov[nov - 1].k == k);
     int vf = e.bt + e.bb + e.pt + e.pb, was = l->fb; if (bfc) l->fb = l->nf;
@@ -941,7 +949,7 @@ static struct res block(struct L *l, int k, int x, int y, int cw, int pend) {
     }
     else {
         l->open = 1; f = flow(l, k, cx, y, w, p2); hold(l, s, &f, y + p2);
-        top = f.first_set ? f.first : y;
+        top = f.first_set ? f.first : fixed_h || min_h ? y + p2 : y;   /* an empty box with a height still keeps its margin */
         cy = top;
         if (!f.first_set && !fixed_h && !min_h && !e.bb && !e.pb) {   /* empty: its margins collapse through it */
             r.top = r.bottom = y; r.mb = coll(f.pend, e.mb);
