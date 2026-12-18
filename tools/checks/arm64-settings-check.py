@@ -8,7 +8,7 @@ status icons and JT/SETTINGS.TXT.
      6.0: a signed-in person who is not an admin saves the wallpaper to ~/WALL.TXT; sign-in applies it, the login screen and
      anyone without one get the card's, and an out-of-range one is ignored.
   2. QEMU virt, headless, with ramfb, a virtio keyboard and tablet and the check card (sdcard.py) as a virtio disk. Spotlight (F1,
-     "sett", Enter) opens Settings in About. The window's close dot and the nine sidebar tiles are sampled from a screendump:
+     "sett", Enter) opens Settings in About. The window's close dot and the ten sidebar tiles are sampled from a screendump:
      each tile is terracotta with its own glyph (no two the same). Down and Up walk About, Display, Sound, Dock, Date and Time, Users, Wi-Fi, Bluetooth (the Users pane is arm64-users-check.py).
   3. Display: Glass (11.3.0) steps from Standard to Frosted and the menu bar is 176 of 256 white, saved as glass=3 and loaded
      on the second boot. Theme (18.12.0, 18.13.0): Dark makes the bar near-black, Settings' own title band dark and the dock's tray dark (18.14.0); Left is Light again. Second screen (19.0.0): Right is Off, Left is Mirror again. Right changes the wallpaper to Clay and the whole desktop repaints (wallpaper, the menu bar's blend, the dock
@@ -46,7 +46,7 @@ HOST = r'''
 #include <stdio.h>
 #include <string.h>
 static int vol = 70, card = 1, dock_scale_pct = 7, wall_rgb = 0, repaints = 0, written = 0;
-static char file[96]; static int file_len = -1;
+static char file[160]; static int file_len = -1;
 int audio_volume(void) { return vol; }
 void audio_set_volume(int v) { vol = v < 0 ? 0 : v > 100 ? 100 : v; }
 int sd_ready(void) { return card; }
@@ -54,6 +54,7 @@ unsigned int gui_band = 0x00F5F0EB, gui_band_ink = 0x001C1C1E, gui_band_rule = 0
 static int hour = -1; int limits_hour(void) { return hour; }
 int disp2_mirror = 1; void disp2_set_mirror(int on) { disp2_mirror = on; }   /* display2.c's, 19.0.0 */
 int settings_theme_tick(void);
+int settings_speed(void); const char *settings_speed_name(int i); void settings_set_speed(int i); int settings_natural(void); void settings_set_natural(int on); int settings_point(int axis, int v);
 int settings_dark(void);
 int sd_enter_jt(int make) { (void)make; return card; }
 int sd_write(const char *name, const void *data, unsigned len) { assert(!strcmp(name, "SETTINGS.TXT")); memcpy(file, data, len); file_len = (int)len; written++; return 1; }
@@ -109,7 +110,7 @@ int main(void) {
     settings_set_wall(4); assert(wall_rgb == 0x01000000); settings_set_wall(5); assert(wall_rgb == 0x02000000);   /* 15.1.0: the park and Studio are still there, behind Dunes */
     settings_set_dock(2); assert(settings_dock() == 5); settings_set_dock(99); assert(settings_dock() == 25); settings_set_dock(7);
     vol = 30; settings_set_wall(2); settings_set_dock(11); settings_save();
-    assert(settings_saved() == 1 && file_len == 81 && !memcmp(file, "volume=30\nwall=2\ndock=11\nzoom=2\nglass=2\nsleep=2\naccent=0\ntheme=0\nsecond=0\nlook=1\n", 81));
+    assert(settings_saved() == 1 && file_len == 99 && !memcmp(file, "volume=30\nwall=2\ndock=11\nzoom=2\nglass=2\nsleep=2\naccent=0\ntheme=0\nsecond=0\nlook=1\nmouse=3\nnatural=0\n", 99));
     {   /* 13.4.0, Energy Saver: sleep= round-trips, an out-of-range one is ignored */
         settings_set_sleep(4); settings_save(); assert(!memcmp(file + 40, "sleep=4\n", 8));
         settings_set_sleep(0); settings_load(); assert(settings_sleep() == 4 && settings_sleep_cs() == 90000);
@@ -120,7 +121,7 @@ int main(void) {
     {   /* 13.21.0, Accent: blue by default on both builds, cycles through six, round-trips as accent=, sets ui_accent */
         assert(settings_accent() == 0 && ui_accent == 0x000062CCu && !strcmp(settings_accent_name(0), "Blue"));
         settings_set_accent(0); assert(ui_accent == 0x000062CCu); settings_set_accent(-1); assert(settings_accent() == 5 && ui_accent == 0x008E8E93u);
-        settings_set_accent(4); settings_save(); assert(file_len == 81 && !memcmp(file + 48, "accent=4\n", 9));
+        settings_set_accent(4); settings_save(); assert(file_len == 99 && !memcmp(file + 48, "accent=4\n", 9));
         { int r0 = repaints; settings_set_accent(1); settings_load(); assert(settings_accent() == 4 && ui_accent == 0x0034C759u);
           assert(repaints == r0 + 1);   /* 13.23.1: a different accent from the card repaints the desktop... */
           r0 = repaints; settings_load(); assert(repaints == r0); }   /* ...the same one does not */
@@ -144,7 +145,7 @@ int main(void) {
             settings_set_theme(1); hour = 3; assert(!settings_theme_tick());   /* Dark by choice never turns */
             hour = -1; settings_set_theme(0);
         }
-        settings_set_theme(1); settings_save(); assert(file_len == 81 && !memcmp(file + 57, "theme=1\n", 8));
+        settings_set_theme(1); settings_save(); assert(file_len == 99 && !memcmp(file + 57, "theme=1\n", 8));
         { int r0 = repaints; settings_set_theme(0); settings_load(); assert(settings_theme() == 1 && repaints == r0 + 1); }
         file[63] = '7'; settings_set_theme(0); settings_load(); assert(settings_theme() == 0);   /* out of range: ignored */
         settings_save(); assert(!memcmp(file + 57, "theme=0\n", 8));
@@ -153,10 +154,21 @@ int main(void) {
         assert(settings_second() == 0 && disp2_mirror == 1 && !strcmp(settings_second_name(0), "Mirror") && !strcmp(settings_second_name(1), "Off"));
         settings_set_second(1); assert(settings_second() == 1 && disp2_mirror == 0); settings_set_second(2); assert(disp2_mirror == 1);
         settings_set_second(-1); assert(settings_second() == 1);
-        settings_save(); assert(file_len == 81 && !memcmp(file + 65, "second=1\n", 9) && !memcmp(file + 74, "look=1\n", 7));
+        settings_save(); assert(file_len == 99 && !memcmp(file + 65, "second=1\n", 9) && !memcmp(file + 74, "look=1\n", 7));
         settings_set_second(0); settings_load(); assert(settings_second() == 1 && disp2_mirror == 0);
         file[72] = '5'; settings_set_second(0); settings_load(); assert(settings_second() == 0);   /* out of range: ignored */
         settings_save(); assert(!memcmp(file + 65, "second=0\n", 9));
+    }
+    {   /* 26.24.0, Mouse: seven speeds that stop at the ends, a slow hand's counts add up, both round-trip and a bad line is ignored */
+        assert(settings_speed() == 3 && !settings_natural() && !strcmp(settings_speed_name(3), "Normal") && settings_point(0, 5) == 5 && settings_point(1, -5) == -5);
+        settings_set_speed(-4); assert(settings_speed() == 0 && !strcmp(settings_speed_name(0), "Slowest"));
+        int sum = 0; for (int k = 0; k < 10; k++) sum += settings_point(0, 1); assert(sum == 4);
+        sum = 0; for (int k = 0; k < 10; k++) sum += settings_point(1, -1); assert(sum == -4);
+        settings_set_speed(99); assert(settings_speed() == 6 && settings_point(0, 7) == 21 && settings_point(1, -7) == -21);
+        settings_set_natural(1); settings_save(); assert(file_len == 99 && !memcmp(file + 81, "mouse=6\nnatural=1\n", 18));
+        settings_set_speed(3); settings_set_natural(0); settings_load(); assert(settings_speed() == 6 && settings_natural() == 1);
+        file[87] = '7'; file[97] = '2'; settings_set_speed(3); settings_set_natural(0); settings_load(); assert(settings_speed() == 3 && !settings_natural());
+        settings_save();
     }
     vol = 70; settings_set_wall(0); settings_set_dock(7); repaints = 0; wall_rgb = 0; settings_load();
     assert(vol == 30 && settings_wall() == 2 && wall_rgb == 0x00923F20 && settings_dock() == 11 && repaints == 1 && settings_saved() == 1);
@@ -171,7 +183,7 @@ int main(void) {
         settings_set_wall(2); settings_load(); assert(settings_wall() == 4);
         memcpy(file, keep, sizeof keep); file_len = kl; settings_set_dock(11); settings_set_wall(2);
     }
-    may = 0; { int w = written; vol = 10; settings_save(); assert(settings_saved() == -2 && written == w && vol == 10 && file_len == 81); }   /* 4.10.0: not an admin, so nothing is written and the choice stays */
+    may = 0; { int w = written; vol = 10; settings_save(); assert(settings_saved() == -2 && written == w && vol == 10 && file_len == 99); }   /* 4.10.0: not an admin, so nothing is written and the choice stays */
     may = 1;
     card = 0; vol = 20; settings_save(); assert(settings_saved() == -1 && vol == 20 && settings_wall() == 2);   /* no card: said, and the choices stay */
     file_len = -1; card = 1; vol = 70; settings_load(); assert(vol == 70);                                         /* no file: nothing changes */
@@ -332,17 +344,17 @@ try:
     a = S.shot()
     check("the window has its red close dot", px(a, SX + 19, SY + 16) == RED, px(a, SX + 19, SY + 16))
     tiles = []
-    for i in range(9):
+    for i in range(10):
         tb = box(a, SX + 20, SY + 40 + i * 30, 18, 18)
         tiles.append(tb)
     terra = [sum(1 for p in tb if p == ACCENT) for tb in tiles]
     glyph = [sum(1 for p in tb if sum(abs(p[k] - GLYPH[k]) for k in range(3)) < 40) for tb in tiles]
-    check("each of the nine sidebar tiles is terracotta with a glyph on it (%s accent, %s glyph pixels)" % (terra, glyph),
+    check("each of the ten sidebar tiles is terracotta with a glyph on it (%s accent, %s glyph pixels)" % (terra, glyph),
           all(t > 100 for t in terra) and all(g > 5 for g in glyph), (terra, glyph))
-    check("no two glyphs are the same picture", len({tuple(tb) for tb in tiles}) == 9)
+    check("no two glyphs are the same picture", len({tuple(tb) for tb in tiles}) == 10)
     check("the Settings title is in the sidebar's neighbour: About, Version, Board, Memory, Wi-Fi, Power rows draw (the card is white)", px(a, SX + 8 + 150 + 16 + 5, SY + 74 + 5) == (255, 255, 255))
     # ---- sections ----
-    names = ["Display", "Sound", "Dock", "Date and Time", "Users", "Wi-Fi", "Bluetooth", "Language"]
+    names = ["Display", "Sound", "Dock", "Date and Time", "Users", "Wi-Fi", "Bluetooth", "Mouse", "Language"]
     keep_dir = os.environ.get("JT_SETTINGS_SHOTS")   # a folder: one png of every section, for looking at
     if keep_dir:
         os.makedirs(keep_dir, exist_ok=True); png(a, os.path.join(keep_dir, "about.png"))
@@ -350,7 +362,7 @@ try:
         check("Down: section %d is %s" % (i, name), S.press("down", "settings section %d %s\n" % (i, name)))
         if keep_dir: time.sleep(0.4); png(S.shot(), os.path.join(keep_dir, name.split()[0].lower() + ".png"))
     check("Down wraps to About", S.press("down", "settings section 0 About\n"))
-    check("Up wraps to Language, then Bluetooth, Wi-Fi and Users", S.press("up", "settings section 8 Language\n") and S.press("up", "settings section 7 Bluetooth\n") and S.press("up", "settings section 6 Wi-Fi\n") and S.press("up", "settings section 5 Users\n"))
+    check("Up wraps to Language, then Mouse, Bluetooth, Wi-Fi and Users", S.press("up", "settings section 9 Language\n") and S.press("up", "settings section 8 Mouse\n") and S.press("up", "settings section 7 Bluetooth\n") and S.press("up", "settings section 6 Wi-Fi\n") and S.press("up", "settings section 5 Users\n"))
     check("Up, Up, Up, Up: Date and Time, Dock, Sound, Display", S.press("up", "settings section 4 Date and Time\n") and S.press("up", "settings section 3 Dock\n") and S.press("up", "settings section 2 Sound\n") and S.press("up", "settings section 1 Display\n"))
     # ---- wallpaper ----
     # 18.2.0: Left from the first wraps to the last, Poster (poster_wall.h), drawn in code: its far hill bottom left by day or
@@ -423,10 +435,11 @@ try:
     plus, minus = (cx + 312 - 14 - 8, cy + 15), (cx + 312 - 14 - 16 - 16 - 6 - 70 - 6 + 8, cy + 15)
     sp_before = S.shot()
     check("Sound: + raises the volume to 80", S.click(*plus, "settings volume 80\n"))
-    time.sleep(0.4)
-    sp_after = S.shot()
     bar_x0, bar_y = cx + 312 - 14 - 16 - 6 - 70, cy + 21
     filled = lambda img: sum(1 for i in range(70) if px(img, bar_x0 + i, bar_y) == ACCENT)
+    for _ in range(20):   # the log line comes before the page is drawn again, and a loaded runner takes its time
+        time.sleep(0.4); sp_after = S.shot()
+        if abs(filled(sp_after) - 56) <= 2: break
     check("the level bar under the number is 70%% full, then 80%% (%d, %d of 70 pixels)" % (filled(sp_before), filled(sp_after)), abs(filled(sp_before) - 49) <= 2 and abs(filled(sp_after) - 56) <= 2)
     check("- steps back to 70", S.click(*minus, "settings volume 70\n"))
     for _ in range(7): S.click(*minus, "settings volume") ; time.sleep(0.1)
@@ -450,6 +463,10 @@ try:
     check("the Dock + button steps the tile size to 8", S.click(cx + 312 - 14 - 8, cy + 15, "settings dock 8\n"))
     check("7.4.0: the Magnify - button steps Large to Small", S.click(cx + 312 - 14 - 16 - 98 + 8, cy + 30 + 15, "settings magnify 1 Small\n"))
     check("every change was saved", S.uart().count("settings saved\n") >= 12, S.uart().count("settings saved\n"))
+    # 26.24.0: the Mouse page
+    check("a click on Mouse opens it", S.click(SX + 60, SY + 40 + 8 * 30 + 6, "settings section 8 Mouse\n"))
+    check("the + button makes the pointer Fast", S.click(cx + 312 - 14 - 8, cy + 15, "settings speed 4 Fast\n"))
+    S.key("tab"); check("Tab, Space turns natural scrolling on", S.press("spc", "settings natural 1\n"))
     # the sound page, for the screenshot
     S.click(SX + 60, SY + 40 + 2 * 30 + 6, "settings section 2 Sound\n"); time.sleep(0.5)
     S.click(*plus, "settings volume 20\n"); time.sleep(0.5)
@@ -472,7 +489,7 @@ finally:
 # ---- the card: what the first boot left, and a second boot on the same card ----
 r = mt("mtype", "::JT/SETTINGS.TXT")
 text = r.stdout.decode(errors="replace")
-check("JT/SETTINGS.TXT on the card holds the last choices", text == "volume=20\nwall=2\ndock=8\nzoom=1\nglass=3\nsleep=2\naccent=0\ntheme=0\nsecond=0\nlook=1\n", text)
+check("JT/SETTINGS.TXT on the card holds the last choices", text == "volume=20\nwall=2\ndock=8\nzoom=1\nglass=3\nsleep=2\naccent=0\ntheme=0\nsecond=0\nlook=1\nmouse=4\nnatural=1\n", text)
 S = Session("b")
 try:
     if not S.wait_for("M2 input ready", 60) or not S.wait_for("settings loaded", 30):
@@ -497,4 +514,4 @@ finally:
 
 if fails:
     print("FAIL: %d of the Settings checks failed" % len(fails)); sys.exit(1)
-print("PASS: Settings opens from Spotlight and the menu bar, nine sections with glyphs, a wallpaper change repaints the desktop and a closed window leaves it, volume and dock size step, JT/SETTINGS.TXT survives a reboot")
+print("PASS: Settings opens from Spotlight and the menu bar, ten sections with glyphs, a wallpaper change repaints the desktop and a closed window leaves it, volume and dock size step, JT/SETTINGS.TXT survives a reboot")

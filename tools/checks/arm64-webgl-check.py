@@ -8,7 +8,9 @@ Boots the virt build with four cores, a card, a keyboard, a tablet and a network
   2. A drag over it reaches the page's pointer listeners: the triangle goes green and the line under it says how far.
      The wheel over it goes to the page, which asked for it.
   3. knot.html, three.js itself (r128, tools/web/gl/three.min.js.gz): it is up, turns, and a drag turns it too.
-  4. Another address ends the running page (`left its page`) and draws as ever; so does closing the window.
+  4. 26.24.0: wait.html is spin.html with a picture the server holds back for 12 s: the triangle goes on turning while the
+     network is busy, as it must while Samantha thinks (browser_tick, nettask_doing). It stood still before.
+  5. Another address ends the running page (`left its page`) and draws as ever; so does closing the window.
   --shots DIR keeps the pictures. Discriminating: make user/qjs_pi.c's stay() return at once and nothing moves after the
   first picture. What the pictures hold is checked on the host against Chrome's by webgl-host-check.py. Skips (exit 0) when
   clang's aarch64 target, ld.lld, qemu-system-aarch64, mtools or PIL is missing.
@@ -30,10 +32,12 @@ if not all(shutil.which(t) for t in ("clang", "ld.lld", "qemu-system-aarch64", "
 tmp = Path(scratch_dir("webgl"))
 shots = Path(sys.argv[sys.argv.index("--shots") + 1]) if "--shots" in sys.argv else tmp
 
+slow_asked, slow_sent = threading.Event(), threading.Event()
 class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
+        if self.path == "/slow.png": slow_asked.set(); time.sleep(12); slow_sent.set()
         p = pages / Path(self.path).name; z = pages / (Path(self.path).name + ".gz")
-        body = b"<html><body><h1>An ordinary page</h1></body></html>" if self.path == "/plain.html" else p.read_bytes() if p.is_file() else gzip.decompress(z.read_bytes()) if z.is_file() else None
+        body = b"" if self.path == "/empty.html" else b"<html><body><h1>An ordinary page</h1></body></html>" if self.path == "/plain.html" else (pages / "spin.html").read_bytes().replace(b"</p>", b'</p><img src="/slow.png" width="20" height="20">', 1) if self.path == "/wait.html" else p.read_bytes() if p.is_file() else gzip.decompress(z.read_bytes()) if z.is_file() else None
         self.send_response(200 if body is not None else 404)
         body = body if body is not None else b"missing"
         self.send_header("Content-Type", "text/html")
@@ -113,6 +117,8 @@ try:
     def differ(a, b, box): return sum(1 for p in ImageChops.difference(a.crop(box), b.crop(box)).convert("L").get_flattened_data() if p > 12)
     def color(im, box, want): return sum(1 for p in im.crop(box).get_flattened_data() if all(abs(a - b) < 14 for a, b in zip(p, want)))
 
+    go("empty.html")   # 26.24.0: a first page with nothing in it crashed the kernel (web_go read a tree that was never made)
+    check("an empty first page is only an empty page", wait_for("browser: page 0 lines", 30) and not wait_for("KERNEL CRASH", 2), uart()[-500:])
     go("spin.html")
     up = wait_for("web: the page stays up", 60); time.sleep(1.5); w = well()
     check("spin: the page stays up after its first picture", up and w is not None, uart()[-900:])
@@ -139,6 +145,12 @@ try:
         drag(box[0] + w[2] // 2, box[1] + w[3] // 2, 120, 40)
         check("knot: a drag reached three.js's page", wait_for("knot dragged", 30), uart()[-500:])
         time.sleep(2); shot("knot-3")
+    ups = uart().count("web: the page stays up"); go("wait.html")
+    if wait_for("web: the page stays up", 60, count=ups + 1) and slow_asked.wait(20):
+        time.sleep(1.5); w = well(); box = (w[0] + 20, w[1] + 20, w[0] + 340, w[1] + 220)
+        a = shot("wait-1"); time.sleep(1.0); b = shot("wait-2")
+        check("wait: the triangle turns while a picture is still on its way", differ(a, b, box) > 500 and not slow_sent.is_set(), (differ(a, b, box), slow_sent.is_set()))
+    else: check("wait: the page came up and asked for its picture", False, uart()[-500:])
     ended = uart().count("left its page"); laid = go("plain.html")
     check("leaving: an ordinary page after it draws as ever", wait_for("left its page", 30, count=ended + 1) and wait_for("web: laid out at ", 30, count=laid + 1), uart()[-500:])
     print("  " + "; ".join(l for l in uart().splitlines() if "50 frames" in l))

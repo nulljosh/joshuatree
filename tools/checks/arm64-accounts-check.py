@@ -43,15 +43,18 @@ HOST = r'''
 #include "accounts.h"
 #include "auth_kdf.h"
 static int card = 1, write_ok = 1, entropy_ok = 1, writes = 0, file_len = -1;
+static char autof[256]; static int auto_len = -1;
 static char file[16384]; static unsigned ctr;
 int sd_ready(void) { return card; }
 int sd_enter_jt(int make) { (void)make; return card; }
 int sd_write(const char *name, const void *data, unsigned len) {
-    assert(!strcmp(name, "USERS.TXT")); assert(len < sizeof file);
     if (!write_ok) return 0;
+    if (!strcmp(name, "AUTOLOG.TXT")) { assert(len < sizeof autof); memcpy(autof, data, len); auto_len = (int)len; return 1; }
+    assert(!strcmp(name, "USERS.TXT")); assert(len < sizeof file);
     memcpy(file, data, len); file_len = (int)len; writes++; return 1;
 }
 int fat_read_file(const char *name, void *buf, unsigned cap) {
+    if (!strcmp(name, "AUTOLOG.TXT")) { if (auto_len < 0) return -1; unsigned a = (unsigned)auto_len < cap ? (unsigned)auto_len : cap; memcpy(buf, autof, a); return (int)a; }
     assert(!strcmp(name, "USERS.TXT")); if (file_len < 0) return -1;
     unsigned n = (unsigned)file_len < cap ? (unsigned)file_len : cap; memcpy(buf, file, n); return (int)n;
 }
@@ -100,6 +103,18 @@ int main(int argc, char **argv) {
     assert(accounts_remove("u8", "pass8888") == ACC_OK && accounts_count() == 7 && accounts_check("u8", "pass8888") == ACC_E_NOUSER && !has("u8:"));
     assert(accounts_add("u9", "pass9999") == ACC_OK && accounts_count() == 8);        /* room again */
     puts("ok remove");
+    /* 26.24.0, automatic login: one name, only of an account, kept on the card, gone with the account */
+    assert(!accounts_auto()[0] && accounts_auto_set("zed") == ACC_E_NOUSER && auto_len < 0);
+    assert(accounts_auto_set("u7") == ACC_OK && auto_len == 3 && !memcmp(autof, "u7\n", 3) && !strcmp(accounts_auto(), "u7"));
+    accounts_load(); assert(!strcmp(accounts_auto(), "u7"));
+    write_ok = 0; assert(accounts_auto_set("") == ACC_E_WRITE && !strcmp(accounts_auto(), "u7")); write_ok = 1;
+    assert(accounts_auto_set("") == ACC_OK && !accounts_auto()[0]); accounts_load(); assert(!accounts_auto()[0]);
+    strcpy(autof, "nobody\n"); auto_len = 7; accounts_load(); assert(!accounts_auto()[0]);
+    memset(autof, 'a', sizeof autof); auto_len = sizeof autof; accounts_load(); assert(!accounts_auto()[0]);
+    assert(accounts_protected("AUTOLOG.TXT") && accounts_protected("autolog.txt.bak"));
+    assert(accounts_auto_set("u9") == ACC_OK && accounts_remove("u9", "pass9999") == ACC_OK);
+    assert(accounts_add("u9", "pass9999") == ACC_OK && !accounts_auto()[0]);
+    puts("ok automatic login: one account's name, kept, turned off, forgotten with the account");
     write_ok = 0; w = writes; sl = file_len; memcpy(snap, file, (size_t)sl);
     assert(accounts_remove("u9", "pass9999") == ACC_E_WRITE && accounts_count() == 8 && accounts_check("u9", "pass9999") == ACC_OK);
     accounts_remove("u7", "pass7777"); accounts_load();

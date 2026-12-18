@@ -291,8 +291,26 @@ function stockWire(data, symbol) {
 // The Pi's Weather (arch/arm64/feeds.c): the caller's own place from Cloudflare's request.cf (no IP lookup on the Pi)
 // and Open-Meteo's forecast, as the WEATHER.TXT lines user/weather_pi.c reads: city, have, temp (whole degrees C),
 // code (WMO), then "d weekday code hi lo" for five days (weekday 0 is Sunday). No place or no forecast: "have 0".
+// 26.24.0: ?city=langley is the weather there, for Samantha ("how is the weather in Langley"). Many towns share a name, so
+// one within 300 km of the caller wins, else Open-Meteo's first, which is the largest. No such town: "have 0".
+async function findCity(name, lat, lon) {
+  const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=10&language=en`, {signal: AbortSignal.timeout(8000)});
+  if (!r.ok) throw Error("geocoding");
+  const all = (await r.json()).results ?? [];
+  const rad = Math.PI / 180;
+  const km = p => 12742 * Math.asin(Math.sqrt(Math.sin((p.latitude - lat) * rad / 2) ** 2
+    + Math.cos(lat * rad) * Math.cos(p.latitude * rad) * Math.sin((p.longitude - lon) * rad / 2) ** 2));
+  const near = Number.isFinite(lat) && Number.isFinite(lon) ? all.filter(p => km(p) < 300).sort((a, b) => km(a) - km(b)) : [];
+  return near[0] ?? all[0];
+}
 async function handleWeather(request) {
-  const cf = request.cf ?? {};
+  const cf = {...(request.cf ?? {})};
+  const asked = new URL(request.url).searchParams.get("city");
+  if (asked !== null) {
+    let p;
+    if (/^[A-Za-z][A-Za-z .'-]{1,39}$/.test(asked)) try { p = await findCity(asked, Number(cf.latitude), Number(cf.longitude)); } catch { /* have 0, below */ }
+    cf.city = p?.name; cf.latitude = p?.latitude; cf.longitude = p?.longitude;
+  }
   const lat = Number(cf.latitude), lon = Number(cf.longitude);
   // ASCII only: the Pi draws bytes with an ASCII face, so "Zürich" is sent as "Zurich" (accents dropped, anything else out)
   const city = String(cf.city ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9 .'-]/g, "").slice(0, 30);

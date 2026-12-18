@@ -7,6 +7,7 @@ page; it keeps its own colours on light and dark pages alike.
 
   docs/brand/glyph.png    1024x1024, the painting traced flat (bark ink, terracotta soil) for 32 px and under
   landing/favicon-32.png  32x32, that glyph, the tab icon
+  landing/glyph.png       128 px tall, that glyph with no margin, the mask in the top bars of the landing page and the book
   landing/tree.png        400x400, the painting on nothing, the landing hero and footer seal
   landing/mark.png        280x280, the painting on paper, the large favicon and touch icon
   landing/badge.png       1024x1024, the painting on paper, for large artwork
@@ -100,6 +101,8 @@ def main():
     g = glyph()
     g.save(os.path.join(ROOT, "docs", "brand", "glyph.png"), optimize=True)
     g.resize((32, 32), Image.LANCZOS).save(os.path.join(ROOT, "landing", "favicon-32.png"), optimize=True)
+    top = g.crop(g.getchannel("A").point(lambda v: 255 if v > 40 else 0).getbbox())
+    top.resize((round(top.width * 128 / top.height), 128), Image.LANCZOS).save(os.path.join(ROOT, "landing", "glyph.png"), optimize=True)
     render(400).save(os.path.join(ROOT, "landing", "tree.png"), optimize=True)
     flat(280, MARK_BG).save(os.path.join(ROOT, "landing", "mark.png"), optimize=True)
     flat(1024, MARK_BG).save(os.path.join(ROOT, "landing", "badge.png"), optimize=True)
@@ -114,7 +117,7 @@ def main():
     og.paste(Image.new("RGB", (og.width, 400), OG_BG), (0, 0))   # wipe the old mark, keep the title below
     og.paste(flat(OG_MARK, OG_BG), (OG_X, OG_Y))
     og.save(og_path, optimize=True)
-    print("wrote docs/brand/glyph.png, landing/tree.png, landing/favicon-32.png, landing/mark.png, landing/badge.png, landing/og-image.png, docs/brand/mark-ink.png, docs/brand/mark-paper.png, landing/brand/x-avatar.png, landing/brand/x-banner.png")
+    print("wrote docs/brand/glyph.png, landing/glyph.png, landing/tree.png, landing/favicon-32.png, landing/mark.png, landing/badge.png, landing/og-image.png, docs/brand/mark-ink.png, docs/brand/mark-paper.png, landing/brand/x-avatar.png, landing/brand/x-banner.png")
 
 
 if __name__ == "__main__":

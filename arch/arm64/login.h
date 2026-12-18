@@ -27,5 +27,6 @@ int login_setup_wanted(void); /* login_ui.h: the build asks, the card has no acc
 void login_setup(int on);     /* 1: the form makes the first account, which becomes the admin, and signs it in */
 int login_is_setup(void);
 unsigned login_conf_len(void);
+void keychain_wake(const char *name, const char *pass);   /* keychain.c: a right password also opens the keychain an automatic login left shut */
 void login_wait_ms(unsigned ms);   /* main.c: a busy wait on the generic counter (a host test stubs it) */
 #endif

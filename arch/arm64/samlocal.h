@@ -2,22 +2,63 @@
  *
  * Sums, the weather, the time, the date, opening an app, the volume, a timer, a note and a reminder (16.2.0: in plain speech, l_do). A
  * question about the weather or the clock counts only when every word of it is in the list below, so
- * "what's the weather in Paris" or "what time is it in Tokyo" still goes to the service. The weather is the reading the
- * Weather app uses (feeds.c), fetched if it is over ten minutes old.
+ * "what time is it in Tokyo" still goes to the service. The weather is the reading the Weather app uses (feeds.c), fetched
+ * if it is over ten minutes old; the weather in a town is asked for by its name (26.24.0).
  */
 /* Plain arithmetic is answered on the Pi at once and never sent: digits, spaces, . + - * / ^ and parentheses, with an
    optional "what is" in front, quotes around it and a ? or = behind. The evaluator is the Calculator's (calc.c), so there
    is one parser. A sum it cannot do (1/0, an unbalanced bracket) goes to the service like any question. */
 static int has_word(const char *q, unsigned n, const char *w) { unsigned i = 0; for (; w[i]; i++) if (i >= n || q[i] != w[i]) return 0; return 1; }
+static int is_word(const char *q, unsigned n, const char *w) { unsigned i = 0; while (i < n && w[i] && q[i] == w[i]) i++; return i == n && !w[i]; }   /* the whole word, not its start */
+/* 26.24.0: the words of a sum as its signs and digits, "nine plus ten" as "9+10", "twenty five times 4" as "25*4". The length in
+   o, or 0 when any word is not one of these (then it is not a sum, or not one the Pi can do). */
+static unsigned sum_words(const char *q, unsigned n, char *o, unsigned cap) {
+    static const struct { const char *w; unsigned v; } num[] = {{"zero", 0}, {"one", 1}, {"two", 2}, {"three", 3}, {"four", 4}, {"five", 5}, {"six", 6}, {"seven", 7}, {"eight", 8},
+        {"nine", 9}, {"ten", 10}, {"eleven", 11}, {"twelve", 12}, {"thirteen", 13}, {"fourteen", 14}, {"fifteen", 15}, {"sixteen", 16}, {"seventeen", 17}, {"eighteen", 18}, {"nineteen", 19},
+        {"twenty", 20}, {"thirty", 30}, {"forty", 40}, {"fifty", 50}, {"sixty", 60}, {"seventy", 70}, {"eighty", 80}, {"ninety", 90}, {"hundred", 100}, {"thousand", 1000}, {"million", 1000000}};
+    static const struct { const char *w, *s; } sign[] = {{"plus", "+"}, {"add", "+"}, {"minus", "-"}, {"times", "*"}, {"multiplied", "*"}, {"x", "*"}, {"divided", "/"}, {"over", "/"},
+        {"squared", "^2"}, {"cubed", "^3"}, {"by", ""}, {"and", ""}, {"equals", ""}};
+    unsigned k = 0, total = 0, part = 0, open = 0, last = 0;
+    for (unsigned i = 0; i <= n;) {
+        unsigned e = i, j, hit = 0; char w[16];
+        while (e < n && q[e] != ' ' && !(q[e] == '-' && e > i && q[e - 1] >= 'A')) e++;   /* twenty-five is two words */
+        unsigned m = e - i;
+        if (m && m < sizeof w) {
+            for (j = 0; j < m; j++) w[j] = q[i + j] >= 'A' && q[i + j] <= 'Z' ? (char)(q[i + j] + 32) : q[i + j];
+            w[m] = 0;
+            for (j = 0; j < sizeof num / sizeof *num && !hit; j++) if (is_word(w, m, num[j].w)) {
+                unsigned v = num[j].v; hit = 1;
+                if (v >= 1000) { if (!part || total) return 0; total = part * v; part = 0; }
+                else if (v == 100) { if (!part || part > 9) return 0; part *= 100; }
+                else { if (open && last < 20 ) return 0; if (open && last < 100 && v > 9) return 0; part += v; }   /* "two three" is no number */
+                last = v; open = 1;
+            }
+        } else if (m) return 0;
+        if (m && !hit) {
+            const char *s = 0;
+            for (j = 0; j < sizeof sign / sizeof *sign && !s; j++) if (is_word(w, m, sign[j].w)) s = sign[j].s;
+            if (!s) { for (j = 0; j < m; j++) if (w[j] >= 'a' && w[j] <= 'z') return 0; s = w; }   /* digits and signs as typed */
+            if (open && *s) { if (k + 12 >= cap || (k && o[k - 1] >= '0' && o[k - 1] <= '9')) return 0; unsigned v = total + part; char d[11]; unsigned dn = 0; do { d[dn++] = (char)('0' + v % 10); v /= 10; } while (v); while (dn) o[k++] = d[--dn]; open = total = part = 0; }
+            if (s == w && w[0] >= '0' && w[0] <= '9' && k && o[k - 1] >= '0' && o[k - 1] <= '9') return 0;   /* "10 and 5" is not 105 */
+            while (*s && k + 1 < cap) o[k++] = *s++;
+        }
+        i = e + 1;
+    }
+    if (open) { if (k + 12 >= cap || (k && o[k - 1] >= '0' && o[k - 1] <= '9')) return 0; unsigned v = total + part; char d[11]; unsigned dn = 0; do { d[dn++] = (char)('0' + v % 10); v /= 10; } while (v); while (dn) o[k++] = d[--dn]; }
+    return k;
+}
 static int local_math(const char *q, unsigned n) {
-    static const char *const lead[] = {"what is ", "what's ", "whats ", "calculate ", "calc "};
+    static const char *const lead[] = {"what is ", "what's ", "whats ", "how much is ", "calculate ", "calc "};
     char e[ASK_MAX + 1]; unsigned m = 0, digit = 0, op = 0;
     while (n && (q[0] == ' ' || q[0] == '"' || q[0] == '\'')) { q++; n--; }
     while (n && (q[n - 1] == ' ' || q[n - 1] == '"' || q[n - 1] == '\'' || q[n - 1] == '?' || q[n - 1] == '=')) n--;
     for (unsigned k = 0; k < sizeof lead / sizeof *lead; k++) {
         unsigned w = 0; while (lead[k][w]) w++;
-        if (has_word(q, n, lead[k])) { q += w; n -= w; break; }
+        unsigned i = 0; while (i < w && i < n && (q[i] >= 'A' && q[i] <= 'Z' ? q[i] + 32 : q[i]) == lead[k][i]) i++;
+        if (i == w) { q += w; n -= w; break; }
     }
+    char words[ASK_MAX + 1]; unsigned wn = sum_words(q, n, words, sizeof words);   /* 26.24.0: "nine plus ten" */
+    if (wn) { q = words; n = wn; }
     for (unsigned i = 0; i < n; i++) {
         char c = q[i];
         if (has_word(q + i, n - i, "% of ")) { for (const char *p = "/100*"; *p; p++) e[m++] = *p; op = 1; i += 4; continue; }   /* 15.12.0: 17% of 240 */
@@ -51,10 +92,23 @@ static int l_int(const char **p) { int neg = 0, v = 0; while (**p == ' ') (*p)++
 static const char *l_sky(int c) {   /* Open-Meteo's WMO codes */
     return c == 0 ? "clear" : c <= 2 ? "partly cloudy" : c == 3 ? "cloudy" : c <= 48 ? "foggy" : c <= 57 ? "drizzle" : c <= 67 ? "rain" : c <= 77 ? "snow" : c <= 82 ? "showers" : c <= 86 ? "snow showers" : "thunderstorms";
 }
-static int l_weather(int tomorrow) {
+/* 26.24.0: the reading is fetched beside the desktop (ask.c, sam_net): l_weather says what is wanted, wx_fetch gets it there,
+   l_weather_say answers. A town comes from the same place, asked by name. */
+int feeds_weather_of(const char *town, char *out, unsigned cap); int feeds_weather_stale(void);   /* feeds.c */
+static int wx_want, wx_tomorrow; static char wx_town[41], wx_text[1024];
+static void wx_fetch(void) { wx_text[0] = 0; if (wx_town[0]) wx_text[feeds_weather_of(wx_town, wx_text, sizeof wx_text - 1)] = 0; else feeds_weather(); }
+static int l_weather_say(void);
+static int l_weather(int tomorrow, const char *town, unsigned tn) {
+    unsigned k = 0; for (; k < tn && k < sizeof wx_town - 1; k++) wx_town[k] = town[k];
+    wx_town[k] = 0; wx_tomorrow = tomorrow;
+    if (k || feeds_weather_stale()) { wx_want = 1; return 1; }
+    return l_weather_say();
+}
+static int l_weather_say(void) {
     static char f[1024];
-    feeds_weather();
-    int n = feeds_read("WEATHER.TXT", f, sizeof f - 1), have = 0, temp = 0, code = 0, days = 0, dc[2] = {0, 0}, hi[2] = {0, 0}, lo[2] = {0, 0};
+    int tomorrow = wx_tomorrow, n;
+    if (wx_town[0]) { for (n = 0; wx_text[n]; n++) f[n] = wx_text[n]; } else n = feeds_read("WEATHER.TXT", f, sizeof f - 1);
+    int have = 0, temp = 0, code = 0, days = 0, dc[2] = {0, 0}, hi[2] = {0, 0}, lo[2] = {0, 0};
     const char *city = "";
     f[n > 0 ? n : 0] = 0;
     for (const char *l = f; *l; ) {
@@ -67,7 +121,7 @@ static int l_weather(int tomorrow) {
         else if (has_word(l, k, "d ") && days < 2) { v = l + 2; l_int(&v); dc[days] = l_int(&v); hi[days] = l_int(&v); lo[days] = l_int(&v); days++; }
         l += k; if (*l) l++;
     }
-    if (!have || (tomorrow && days < 2)) { l_put("I can't get the weather right now."); return l_say(); }
+    if (!have || (tomorrow && days < 2)) { l_put("I can't get the weather "); if (wx_town[0]) { l_put("for "); l_put(wx_town); l_put(" "); } l_put("right now."); return l_say(); }
     if (tomorrow) l_put("Tomorrow: "); else { l_num(temp); l_put(" degrees and "); }
     l_put(l_sky(tomorrow ? dc[1] : code)); l_put(" in "); l_put(city);
     if (days > tomorrow) { l_put(". High "); l_num(hi[tomorrow]); l_put(", low "); l_num(lo[tomorrow]); }
@@ -254,6 +308,36 @@ static int l_do(const char *q, unsigned n) {
     while (l_tail(q, &n, L_OF(bye))) ;
     return n && (l_timer(q, n) || l_volume(q, n) || l_open(q, n));
 }
+/* "weather in langley", "the forecast for salt spring island tomorrow": where the town's name is in s, its length, or 0. Every
+   word before it must be one of l_words, so "what is the best weather for skiing in banff" is still hers. */
+static unsigned l_town(const char *s, unsigned k, unsigned *at, unsigned *got) {
+    static const char *const end[] = {" tomorrow", " today", " right now", " now", " please", " like"};
+    unsigned i = 0, n = k;
+    while (l_tail(s, &n, L_OF(end))) ;
+    *got = 0;
+    while (i < n) {
+        unsigned e = i, w = 0; while (e < n && s[e] != ' ') e++;
+        if (e < n && (*got & L_WEATHER) && (is_word(s + i, e - i, "in") || is_word(s + i, e - i, "for") || is_word(s + i, e - i, "at"))) {
+            unsigned t = e + 1;
+            if (n - t < 2 || n - t > 40) return 0;
+            for (unsigned c = t; c < n; c++) if (!((s[c] >= 'a' && s[c] <= 'z') || s[c] == ' ' || s[c] == '-')) return 0;
+            for (unsigned c = n; c + 9 <= k; c++) if (has_word(s + c, k - c, " tomorrow")) *got |= L_TOMORROW;
+            /* a word no town's name has: "vancouver this weekend", "paris on friday", "langley in celsius" are hers */
+            static const char *const no[] = {"the", "my", "me", "this", "next", "today", "tomorrow", "here", "a", "tonight", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "skiing",
+                "on", "in", "at", "for", "and", "or", "if", "during", "after", "before", "until", "around", "later", "week", "weekend", "month", "hour", "hours", "days", "morning", "afternoon", "evening", "night", "celsius", "fahrenheit", "degrees"};
+            for (unsigned c = t; c < n; ) {
+                unsigned x = c; while (x < n && s[x] != ' ') x++;
+                for (unsigned k2 = 0; k2 < sizeof no / sizeof *no; k2++) if (is_word(s + c, x - c, no[k2])) return 0;
+                c = x + 1;
+            }
+            *at = t; return n - t;
+        }
+        for (; w < sizeof l_words / sizeof *l_words; w++) if (is_word(s + i, e - i, l_words[w].w)) break;
+        if (w == sizeof l_words / sizeof *l_words) return 0;
+        *got |= l_words[w].f; i = e + 1;
+    }
+    return 0;
+}
 static int local_answer(const char *q, unsigned n) {
     char s[ASK_MAX + 1]; unsigned k = 0, got = 0;
     for (unsigned i = 0; i < n && k < ASK_MAX; i++) {   /* lower case, no ' ? . ! or comma, one space between words */
@@ -265,15 +349,16 @@ static int local_answer(const char *q, unsigned n) {
     while (k && s[k - 1] == ' ') k--;
     s[k] = 0; l_n = 0;
     if (l_do(q, n)) return 1;
+    { unsigned at, f, tn = l_town(s, k, &at, &f); if (tn) return l_weather((f & L_TOMORROW) != 0, s + at, tn); }
     for (unsigned i = 0; i < k; ) {
         unsigned e = i, w = 0; while (e < k && s[e] != ' ') e++;
-        for (; w < sizeof l_words / sizeof *l_words; w++) if (has_word(s + i, e - i, l_words[w].w) && !l_words[w].w[e - i]) break;
+        for (; w < sizeof l_words / sizeof *l_words; w++) if (is_word(s + i, e - i, l_words[w].w)) break;
         if (w == sizeof l_words / sizeof *l_words) return 0;
         got |= l_words[w].f; i = e + 1;
     }
     if ((got & L_ASKS) && !(got & L_HERE)) return 0;   /* "what is time" is a question for her */
     unsigned what = got & (L_WEATHER | L_TIME | L_DATE);
-    if (what == L_WEATHER) return l_weather((got & L_TOMORROW) != 0);
+    if (what == L_WEATHER) return l_weather((got & L_TOMORROW) != 0, "", 0);
     if (got & L_TOMORROW) return 0;
     return what == L_TIME ? l_clock(0) : what == L_DATE ? l_clock(1) : 0;
 }

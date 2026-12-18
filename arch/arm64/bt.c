@@ -785,7 +785,8 @@ static void step(void) {
         if (st == PAIRING) { fail(0); return; }
         say();
         if (st == LISTEN) { st = RETRY; until = now() + ms(30000); to_term = 0; return; }   /* it will not listen: a dial every half minute, as before */
-        if (st == SCANNING) st = READY; else { st = FAILED; why = "bt: the radio refused a command"; }
+        if (st == SCANNING) { if (rc_on) settle(); else st = READY; }   /* a scan it would not do: back to listening for the saved device */
+        else { st = FAILED; why = "bt: the radio refused a command"; }
         to_term = 0; return;
     }
     switch (pc++) {
@@ -983,6 +984,7 @@ void bt_poll(void) {
         return;
     }
     if (st != STARTING && btc_poll()) return;   /* a classic command waited for the slot */
+    if (nettask_live() && st == PAIRING && reconn && pc == 36 && !conn && until > now()) { put("bt: the network is wanted, the call to the mouse ends"); say(); until = now(); }   /* 26.24.0: up to 12 s without Wi-Fi was Samantha's wait too */
     if (!le || now() < until) return;
     if (nettask_live() && (st == RETRY || (st == LISTEN && pc >= 74))) return;   /* 26.20.0: a page is loading, and a dial takes Wi-Fi away: after it */
     if (st == RETRY) { rc_try(); return; }

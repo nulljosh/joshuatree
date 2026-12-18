@@ -29,12 +29,13 @@ if subprocess.run(["make", "-s", "-C", arch, "kernel8.elf", "feedsfixtest"], cap
     print("FAIL: arch/arm64 `make kernel8.elf feedsfixtest` does not build"); sys.exit(1)
 import http.server, threading
 FIXTURE = b"city Testville\nhave 1\ntemp 18\ncode 0\nd 0 0 21 12\nd 1 2 19 11\nd 2 3 17 10\nd 3 61 15 9\nd 4 71 3 -2\n"   # test data only
+PARIS = FIXTURE.replace(b"city Testville", b"city Paris").replace(b"temp 18\ncode 0", b"temp 9\ncode 61")   # 26.24.0: what ?city=paris answers
 gets = []
 class Fixture(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
-        gets.append(self.path)
-        self.send_response(200); self.send_header("Content-Type", "text/plain"); self.send_header("Content-Length", str(len(FIXTURE)))
-        self.end_headers(); self.wfile.write(FIXTURE)
+        gets.append(self.path); body = PARIS if self.path.endswith("?city=paris") else FIXTURE
+        self.send_response(200); self.send_header("Content-Type", "text/plain"); self.send_header("Content-Length", str(len(body)))
+        self.end_headers(); self.wfile.write(body)
     def log_message(self, *a): pass
 try: server = http.server.HTTPServer(("127.0.0.1", 18471), Fixture)
 except OSError: print("FAIL: port 18471 is taken"); sys.exit(1)
@@ -161,8 +162,10 @@ try:
         check("%r is answered on the Pi" % text, ok and "agent: step" not in out and "samantha:" not in out, out[-400:])
         if text.endswith("weather") and os.environ.get("JT_SAM_SHOT"): shot(os.environ["JT_SAM_SHOT"])
     key("esc"); time.sleep(0.5)
-    ok, out = ask("sam whats the weather in paris", "agent: step 1")
-    check("the weather somewhere else is still a question for the service", ok or "samantha:" in out, out[-400:])
+    ok, out = ask("sam whats the weather in paris", "sam: 9 degrees and")   # 26.24.0: a town is asked for by name, from the same place
+    check("the weather somewhere else is fetched by the town's name and answered on the Pi", ok and "in Paris." in " ".join(out.split()) and gets[-1].endswith("?city=paris") and "agent: step" not in out, (gets, out[-400:]))
+    ok, out = ask("sam what time is it in tokyo", "agent: step 1")
+    check("the time somewhere else is still a question for the service", ok or "samantha:" in out, out[-400:])
     u = uart()
     for bad in ("KERNEL CRASH", "M3c load FAIL", "oom"):
         check("%r never printed" % bad, bad not in u)

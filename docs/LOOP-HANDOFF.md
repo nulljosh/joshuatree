@@ -1,10 +1,16 @@
-# Joshua Tree loop handoff (2026-12-13, night)
+# Joshua Tree loop handoff (2026-12-18)
 
 ## What the loop is
 
-Joshua's loop: work Joshua Tree towards version 30, and suggest what Joshua can test on the Pi meanwhile. One PR at a time, auto-merged on green. No wakeup is set: it was left off on 2026-12-13 to save usage.
+Joshua's loop: work Joshua Tree towards version 30, and suggest what Joshua can test on the Pi meanwhile. One PR at a time, auto-merged on green. It sets its own wakeups.
 
 ## Where things stand
+
+**Now (2026-12-18). This comes before anything older below.** The Pi runs 26.20.0, by card. 26.24.0 is the PR from `auto-login` (#1378, worktree `~/.local/src/jt-login`): automatic login, the Mouse page, Samantha beside the desktop, sums in words, weather by town, the clock without lines. Once it is released, Joshua installs it over Wi-Fi from Settings, About. That is the board test of updating, which has not passed yet.
+
+Branch `samantha-drives`: Samantha works an app's window, asked from Spotlight or the prompt. `arm64-drive-check.py` passes there. What is left is the model: Turing's `worker.js` holds the matching change, tested but not deployed, and the trial with the real model still misses some tasks. Deploy Turing before the Pi's version ships. An older Pi sees no change from it.
+
+After that: a tidy of `tools/` and a split of `main.c`, `samantha.c`, `browser.c` and `ask.c`, in a PR of their own. Still open on the board: a mouse that slept needs `bt reconnect`; ask for `bt status` from before it.
 
 The Pi runs 26.17.1, flashed on 2026-12-13. Passed there that night: `board` 4 of 4, the Bluetooth mouse paired from Settings, windows dragged and resized with no lag, the icons and Launchpad, dark mode. On 2026-12-14 Vice, Depths, the themes, Keyrate, Activity and `bt reconnect` passed too. Failed: the update download (it never landed), name lookups after the first, and the mouse coming back after it slept. 26.20.0 is written to fix all three.
 
@@ -30,7 +36,7 @@ Later: `sam` from a jmux pane, jmux's own icon, Dunes on `run-desktop` and x86-6
 
 WebGL in software, live frames and the mouse, held to Chrome's picture. Its first CI run failed in places that were not the feature: gcc has no `ext_vector_type` (host builds of `webgl.c` use clang now), and the fuzzers lacked stubs for the live page's calls. The review before release found ways a page could crash the kernel; they are closed, and `tools/fuzz-host/jsdom/gl.html` and `tall()` in `fuzz_web.c` hold them. Left: image textures, 2D canvas, WebGL 2 and module builds.
 
-Next PR: #1378, Samantha's wait as a side task, on branch `auto-login` (worktree `~/.local/src/jt-login`). It needs a new number, and its conflicts are generated files and the roadmap. Then #1373 (the person icon, conflicts in `desk.c`) and #1380 (roadmap notes).
+After #1378: #1373 (the person icon, conflicts in `desk.c`) and #1380 (roadmap notes).
 
 29 to 34, his aim: a model running on the Pi itself, and computer use, so you talk to the computer and it does what you ask.
 

@@ -40,6 +40,7 @@ Every word this book explains, and where to find it.
 - **interrupt**: A signal hardware sends to say that something happened.
 - **JPEG**: A picture stored squeezed, the way cameras do it.
 - **kernel**: The heart of an operating system. It runs first and looks after everything else.
+- **keychain**: One sealed file in your home folder, for secrets such as a mail sign-in. Only your login password opens it.
 - **Launchpad**: The grid that shows every app you have.
 - **library**: A shared set of ready-made functions that many programs use.
 - **Light**: The theme the desktop starts with: white glass and near-black text.

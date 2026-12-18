@@ -10,7 +10,9 @@ Everything here runs on the Pi by itself (Joshua, 2026-11-30: nothing may need t
 
 **On the board, 2026-12-14 (26.17.1).** Passed: Vice and Depths (106), Midnight, Graphite and Contrast (92), Keyrate (66), Activity opens (94), `bt reconnect`, `sam blink the light`. **Failed:** Update and Restart never finished; the mouse did not come back after five minutes (105); Samantha's notes and apps said `the name did not resolve` (58). 26.20.0 is meant to fix all three. Not judged: auto lock (41), Sleep (20). Mail (42) waits for an app password.
 
-**Next on the board: steps 107 to 114, on 26.20.0 by card.** Then 103, with 26.21.0: the first update over Wi-Fi.
+**On the board, 2026-12-14 (26.20.0).** Passed: the clock bounces and changes colour (113). **Failed:** lines through the clock; the mouse still needs `bt reconnect` after a while (111); Samantha froze the machine while she thought, a minute for `nine plus ten`. 26.24.0 is meant to fix the lines and Samantha.
+
+**Next on the board: the rest of 107 to 114 on 26.20.0.** Then 103, the first update over Wi-Fi, to 26.24.0, and 115 to 118.
 
 1. **10.0 on the monitor.** Boot to the tree, then the desktop. `mem` shows heap pages; `cores` lists cores 1 to 3. Settings, About says 10.0.0.
 2. **Screen reader.** Cmd+F5 or `reader on`. Left and Right along the dock are captioned and spoken.
@@ -128,5 +130,9 @@ Everything here runs on the Pi by itself (Joshua, 2026-11-30: nothing may need t
 112. **Reconnect (26.20.0).** With the mouse away: Settings, Bluetooth, press R (or click Reconnect) and move the mouse. It comes back with no Terminal.
 113. **The bouncing clock (26.20.0).** Settings, Display, Screen saver after 1 minute. The time drifts across black and turns at every edge in a new colour. A key brings the screen back.
 114. **Samantha, one question after another (26.20.0).** `sam tell me a joke`, `sam take a note buy milk`, `sam build an app called dice that rolls a die`. None says the name did not resolve.
+115. **Samantha in the background (26.24.0).** `sam why is the sky blue`, and move the mouse at once: the arrow keeps moving and a window can be dragged until she answers. `sam what's nine plus ten` says 19 at once, and `sam how is the weather in langley` gives a temperature.
+116. **Log in automatically (26.24.0).** Settings, Users, your name, Log in automatically, your password. Restart: the desktop comes up with no login. Log Out still asks.
+117. **The Mouse page (26.24.0).** Settings, Mouse: a faster Pointer speed moves the arrow faster at once, Natural scrolling turns the wheel round, and both are kept after a restart.
+118. **The clock has no lines (26.24.0).** As 113: the digits are whole while they move.
 
 Steps 1 to 3 are 10.0. Step 4 is 9.0's touch screen. Steps 5 to 9 are the 8.x fixes.

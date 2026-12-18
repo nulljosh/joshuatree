@@ -69,6 +69,7 @@ int sd_write(const char *name, const void *data, unsigned len) {
     assert(!"a file the account code must not write"); return 0;
 }
 int fat_read_file(const char *name, void *buf, unsigned cap) {
+    if (!strcmp(name, "AUTOLOG.TXT")) return -1;
     char *f = !strcmp(name, "USERS.TXT") ? users_f : !strcmp(name, "SUDOERS.TXT") ? sudo_f : 0; assert(f);
     int len = f == users_f ? users_len : sudo_len; if (len < 0) return -1;
     unsigned n = (unsigned)len < cap ? (unsigned)len : cap; memcpy(buf, f, n); return (int)n;
@@ -76,6 +77,7 @@ int fat_read_file(const char *name, void *buf, unsigned cap) {
 int fat_chdir(const char *n) { (void)n; return 1; }
 int tls_entropy(unsigned char *out, unsigned n) { for (unsigned i = 0; i < n; i++) out[i] = (unsigned char)(++ctr * 37u + i); return 1; }
 void login_wait_ms(unsigned ms) { waits++; last_wait = ms; }
+void keychain_wake(const char *n, const char *p) { assert(!accounts_check(n, p)); }   /* 26.24.0: only ever a right password */
 unsigned long sudo_now_ms(void) { return now; }
 unsigned sudo_ttl_ms(void) { return ttl; }
 static double secs(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec + (double)t.tv_nsec / 1e9; }

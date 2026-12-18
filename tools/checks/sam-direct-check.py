@@ -162,6 +162,8 @@ try:
     ask = open(os.path.join(root, "arch/arm64/ask.c")).read()
     steps = re.search(r"static void ask_steps\(.*?\n}\n", ask, re.S)
     steps = steps.group(0) if steps else ""
+    begin = re.search(r"static int sam_begin\(.*?\n}\n", ask, re.S)
+    begin = begin.group(0) if begin else ""
     post_fn = re.search(r"static int direct_post\(.*?\n}\n", ask, re.S)
     post_fn = post_fn.group(0) if post_fn else ""
     check("the Pi's status goes only to a chosen service", re.search(r"if \(sam_named\(\)\) \{[^}]*pi_status", post_fn, re.S) is not None
@@ -169,7 +171,7 @@ try:
     check("a failed question comes back out of the history, the turns before it stay",
           "samd_hist_pop(&ac->hist)" in post_fn and "samd_hist_clear" not in post_fn)
     check("a SAMANTHA.TXT that does not parse is said, and never falls back to the public default",
-          "if (card_svc_bad) return 0;" in ask and "JT/SAMANTHA.TXT is not well formed" in steps)
+          "if (card_svc_bad) return 0;" in ask and "JT/SAMANTHA.TXT is not well formed" in begin)
     check("a Pi build's default service is Turing's host", '#define HOSTED_HOST (SAM_HOSTED_HOST[0] ? SAM_HOSTED_HOST : "turing.jaybulb.com")' in ask)
     check("the card's SAMANTHA.TXT is read with samd_parse", re.search(r'fat_read_file\("SAMANTHA\.TXT".*\n.*samd_parse', ask) is not None)
 finally:
