@@ -142,6 +142,23 @@ int settings_theme_tick(void) {   /* desk.c, once a minute: 1 when Auto has just
     theme_apply(theme_auto());
     return 1;
 }
+/* 26.24.0, Mouse: how far the pointer goes for one count of the mouse or trackpad, in percent, and which way a mouse's wheel
+   turns the page. Saved as mouse= and natural=. The trackpad scrolls naturally whatever the wheel does (trackpad.h). */
+#define SET_SPEEDS 7
+static const struct { const char *name; int pct; } speeds[SET_SPEEDS] = { { "Slowest", 40 }, { "Slower", 60 }, { "Slow", 80 }, { "Normal", 100 }, { "Fast", 140 }, { "Faster", 200 }, { "Fastest", 300 } };
+static int speed_pick = 3;
+static int natural;
+int settings_speed(void) { return speed_pick; }
+const char *settings_speed_name(int i) { return i >= 0 && i < SET_SPEEDS ? speeds[i].name : ""; }
+void settings_set_speed(int i) { speed_pick = i < 0 ? 0 : i >= SET_SPEEDS ? SET_SPEEDS - 1 : i; }
+int settings_natural(void) { return natural; }
+void settings_set_natural(int on) { natural = !!on; }
+int settings_point(int axis, int v) {   /* counts to pixels; what does not make a whole pixel waits for the next report, so a slow hand still moves it */
+    static int rest[2];
+    int t = v * speeds[speed_pick].pct + rest[axis], px = t / 100;
+    rest[axis] = t - px * 100;
+    return px;
+}
 int settings_glass(void) { return glass_pick; }
 const char *settings_glass_name(int i) { return i >= 0 && i < SET_GLASSES ? glasses[i].name : ""; }
 void settings_set_glass(int i) { glass_pick = i < 0 ? 0 : i >= SET_GLASSES ? SET_GLASSES - 1 : i; }
@@ -188,7 +205,7 @@ unsigned settings_format(char *out, int vol, int wall, int dock, int mag, int gl
     return n;
 }
 void settings_save(void) {
-    char buf[96];   /* 19.0.0: 81 bytes with second= */
+    char buf[128];   /* 26.24.0: 99 bytes with mouse= and natural= */
     int mine = 0;
     if (home_active()) {                                      /* 6.0: the wallpaper is yours, saved in your home with no admin needed */
         char w[] = "wall=0\nlook=1\n"; w[5] = (char)('0' + wall_pick);
@@ -203,6 +220,10 @@ void settings_save(void) {
     for (const char *p = "second="; *p; p++) buf[n++] = *p;
     buf[n++] = (char)('0' + settings_second()); buf[n++] = '\n';   /* 19.0.0 */
     for (const char *p = "look=1\n"; *p; p++) buf[n++] = *p;   /* 15.1.2: this file's wall= is a choice, see pre_look */
+    for (const char *p = "mouse="; *p; p++) buf[n++] = *p;
+    buf[n++] = (char)('0' + speed_pick); buf[n++] = '\n';   /* 26.24.0 */
+    for (const char *p = "natural="; *p; p++) buf[n++] = *p;
+    buf[n++] = (char)('0' + natural); buf[n++] = '\n';
     if (!sudo_may_write()) { saved_state = mine ? 2 : -2; return; }     /* 4.10.0: only an admin saves the rest; anyone else's lasts until restart */
     saved_state = sd_ready() && sd_write(SET_FILE, buf, n) == 1 ? 1 : -1;
     if (saved_state == 1) card_wall = wall_pick;
@@ -225,7 +246,7 @@ void settings_user_wall(void) {
 /* After sd_mount, before the desktop is first painted on the Pi. The choices that need the screen (the wallpaper) repaint it
    when it is already up, as on QEMU's virt machine, where the desktop is drawn before the card is looked at. */
 void settings_load(void) {
-    char buf[128];
+    char buf[160];
     int vol = audio_volume(), wall = wall_pick, dock = dock_scale_pct, mag = dock_mag, glass = glass_pick;
     if (!sd_ready() || !sd_enter_jt(0)) return;
     int got = fat_read_file(SET_FILE, buf, sizeof buf);
@@ -244,6 +265,11 @@ void settings_load(void) {
         if ((!i || buf[i - 1] == '\n') && key_is(buf + i, 7, "accent=") && buf[i + 7] >= '0' && buf[i + 7] < '0' + SET_ACCENTS) settings_set_accent(buf[i + 7] - '0');
     for (int i = 0; i + 8 < got; i++)   /* 19.0.0: second=N, the same way */
         if ((!i || buf[i - 1] == '\n') && key_is(buf + i, 7, "second=") && (buf[i + 7] == '0' || buf[i + 7] == '1')) settings_set_second(buf[i + 7] - '0');
+    for (int i = 0; i + 7 < got; i++) {   /* 26.24.0: mouse=N and natural=N, the same way */
+        if (i && buf[i - 1] != '\n') continue;
+        if (key_is(buf + i, 6, "mouse=") && buf[i + 6] >= '0' && buf[i + 6] < '0' + SET_SPEEDS) settings_set_speed(buf[i + 6] - '0');
+        if (i + 9 < got + 1 && key_is(buf + i, 8, "natural=") && (buf[i + 8] == '0' || buf[i + 8] == '1')) settings_set_natural(buf[i + 8] - '0');
+    }
     int theme0 = ui_theme, pick0 = theme_pick;
     for (int i = 0; i + 7 < got; i++)   /* 18.12.0: theme=N, the same way */
         if ((!i || buf[i - 1] == '\n') && key_is(buf + i, 6, "theme=") && buf[i + 6] >= '0' && buf[i + 6] < '0' + THEME_PICKS) settings_set_theme(buf[i + 6] - '0');

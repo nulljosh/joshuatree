@@ -78,7 +78,9 @@ int wifi_signal_level(void);         /* wifi.c: 1 to 3 */
 void heap_release(unsigned long m);
 void led_blink(unsigned times);      /* main.c, Pi only: the green light, through the firmware mailbox */
 
+#include "nettask.h"
 static void ask_service(void);
+static unsigned poll_depth;   /* how many commands or answers are printing to the Terminal, one inside another */
 extern void (*net_idle)(void);   /* drivers/net.c */
 #define ASK_MAX 200          /* one question, so the JSON body stays small */
 #define ASK_WIDTH 53         /* the Pi console rule: every printed line fits a 53-column row */
@@ -97,7 +99,7 @@ static struct ask_context contexts[2];
 static struct ask_context *ac = &contexts[0];
 static int shift;
 /* A request keeps its session and output target until it finishes or is stopped. */
-static int sam_state;        /* 0 idle, 1 queued by `sam`, 2 waiting on the service */
+static int sam_state;        /* 0 idle, 1 queued by `sam`, 2 waiting on the service (26.24.0: beside the desktop, sam_net) */
 static int tui_on, tui_quit;         /* the chat view has the window; leave it when the question in flight ends */
 static unsigned tui_n, tui_up;       /* history lines held; how many lines the view is scrolled back from the newest */
 void sam_command(const char *q, unsigned n);
@@ -140,7 +142,9 @@ void ask_password(const char *label) {
     pw_label[k] = 0; pw_on = 1;
 }
 static void tui_forget(void);
+static void sam_drop(void);
 void ask_forget(void) {   /* main.c's login_show: a sign-out takes any half-typed password, the lines being typed and the chat history with it */
+    sam_drop();
     pw_on = 0; cmd_password_cancel();
     for (unsigned c = 0; c < 2; c++) {
         accounts_wipe(contexts[c].line, sizeof contexts[c].line); contexts[c].len = 0;
@@ -1186,11 +1190,33 @@ static void say_answer(void) {   /* 16.2.0: an app's program is for plankc, so i
     for (at += len; at < said_n && (said[at] == '`' || said[at] == '\n' || said[at] == ' '); at++) ;
     if (at < said_n) say_wrapped("sam: ", said + at, said_n - at);
 }
-static void ask_steps(const char *q, unsigned n) {   /* the whole exchange for one question, run from ask_question */
-    static char reply[REPLY_MAX + 1];
-    const struct samd_service *sv = sam_service();   /* 15.2.0: the card's JT/SAMANTHA.TXT or Turing's hosted Samantha */
+/* 26.24.0: the wait is beside the desktop (nettask.h). It used to hold the main loop, so a Bluetooth mouse stood still until she
+   had answered, and a mouse being called kept Wi-Fi off for as long as she waited for it (Joshua, on the board, 2026-12-14).
+   Only the network part runs as the task: sam_begin and sam_next, on the main loop as before, print, run her actions and
+   open apps, so nothing of theirs is made in the task's piece of the heap. */
+static const struct samd_service *turn_sv;
+static char turn_reply[REPLY_MAX + 1], *turn_ans;
+static const char *turn_prompt; static unsigned turn_plen, turn_step;
+static int turn_got, turn_due, turn_done;   /* the answer's length; the task is still to start; it has ended */
+static void (*task_wait)(void);
+static void sam_wait(void) { term_output(poll_depth ? 1 : 0); task_wait(); if (!tui_on) term_output(1); }   /* what the desktop prints meanwhile is not hers */
+static void sam_net(void) {
+    if (net_idle != ask_service) { task_wait = net_idle; net_idle = sam_wait; if (!tui_on) term_output(1); }
+    if (wx_want) wx_fetch(); else turn_got = direct_post(turn_sv, turn_prompt, turn_plen, turn_reply, &turn_ans);
+    term_output(poll_depth ? 1 : 0);
+    turn_done = 1;
+}
+static void sam_turn(void) {   /* ask the service turn_prompt */
+    kputs("agent: step "); kdec(turn_step); kputs("\n");
+    if (turn_step == 1 && wants_app()) kputs("sam: Writing it. Give me a moment.\n");
+    turn_due = 1;
+}
+static int sam_begin(const char *q, unsigned n) {   /* 1 when the network is needed; 0 when it is over */
+    t_find = t_tls = t_wait = timed = 0; t_mark = ticks(); wx_want = 0;
+    if (local_answer(q, n)) return turn_due = wx_want != 0;
+    turn_sv = sam_service();   /* 15.2.0: the card's JT/SAMANTHA.TXT or Turing's hosted Samantha */
     if (card_svc_bad) kputs("samantha: JT/SAMANTHA.TXT is not well formed, not used\n");
-    if (!sv) { kputs("samantha: no service\n"); fallback(q, n); return; }
+    if (!turn_sv) { kputs("samantha: no service\n"); fallback(q, n); return 0; }
     if (!net_get_gateway()) {                  /* no DHCP lease, or no card at all */
 #ifdef PI_BUILD
         kputs("samantha: no network, Wi-Fi has not joined yet\n");
@@ -1199,40 +1225,32 @@ static void ask_steps(const char *q, unsigned n) {   /* the whole exchange for o
 #endif
         ac->last_name[0] = 0;                      /* out of reach: the prompt goes back to the default model */
         fallback(q, n);                        /* the service is out of reach: the local model answers */
-        return;
+        return 0;
     }
-    /* The agent loop (docs/GUIDE.md): an answer that ends with actions gets them run, and what they printed goes back
-       to the service as the next turn, up to AGENT_STEPS times. Esc or "stop" between steps ends it. */
-    stop_flag = 0;
-    const char *prompt = q; unsigned plen = n;
-    for (unsigned step = 1; step <= AGENT_STEPS; step++) {
-        char *ans;
-        kputs("agent: step "); kdec(step); kputs("\n");
-        if (step == 1 && wants_app()) kputs("sam: Writing it. Give me a moment.\n");
-        int got = direct_post(sv, prompt, plen, reply, &ans);
-        if (got == -1 && step == 1) fallback(q, n);   /* nobody answered the question: the local model does */
-        if (got < 0) return;
-        said_n = take_actions(ans, (unsigned)got); said = ans;
-        if (step == 1 || act_n || said_n != 5 || !starts(ans, 5, "Done.")) say_answer();   /* the answer first, then what she asked the Pi to do; 16.2.0: no bare "Done." after the thing itself */
-        if (!act_n) return;
-        run_actions();
-        if (step == AGENT_STEPS) { kputs("agent: step limit\n"); return; }
-        input_drain();
-        if (stop_flag) { kputs("agent: stopped\n"); return; }
-        prompt = result; plen = rlen;
-    }
+    turn_prompt = q; turn_plen = n; turn_step = 1;
+    sam_turn();
+    return 1;
 }
-
-static void ask_question(const char *q, unsigned n) {   /* one question, then the line that says where the time went */
-    if (local_answer(q, n)) return;
-    t_find = t_tls = t_wait = timed = 0; t_mark = ticks();
-    ask_steps(q, n);
-    timing_line();
+/* The agent loop (docs/GUIDE.md), one answer: one that ends with actions gets them run, and what they printed goes back to
+   the service as the next turn, up to AGENT_STEPS times. Esc or "stop" between steps ends it. 1 when she is asked again. */
+static int sam_next(void) {
+    if (wx_want) { wx_want = 0; l_n = 0; l_weather_say(); return 0; }
+    if (turn_got == -1 && turn_step == 1) fallback(sam_q, sam_qn);   /* nobody answered the question: the local model does */
+    if (turn_got < 0) return 0;
+    said_n = take_actions(turn_ans, (unsigned)turn_got); said = turn_ans;
+    if (turn_step == 1 || act_n || said_n != 5 || !starts(turn_ans, 5, "Done.")) say_answer();   /* the answer first, then what she asked the Pi to do; 16.2.0: no bare "Done." after the thing itself */
+    if (!act_n) return 0;
+    run_actions();
+    if (turn_step == AGENT_STEPS) { kputs("agent: step limit\n"); return 0; }
+    input_drain();
+    if (stop_flag) { kputs("agent: stopped\n"); return 0; }
+    turn_prompt = result; turn_plen = rlen; turn_step++;
+    sam_turn();
+    return 1;
 }
 
 /* Called from the main loop: runs a line Enter queued, so the keyboard handler never blocks. Also called from ask_service
    while a `sam` request waits on the network, which is why term_output nests and nothing here may touch the network. */
-static unsigned poll_depth;
 static void run_typed(void) {
     poll_depth++; term_output(1);
     char shown[ASK_MAX + 1];
@@ -1248,27 +1266,46 @@ static void run_typed(void) {
     ac->pending = 0;
     prompt_row(ac->line, ac->len);
 }
-static void sam_run(void) {   /* the queued question, on a main loop pass of its own */
+static void sam_part(int (*part)(void)) {   /* her side of it, on a main loop pass of its own: the queued question, then each answer */
     poll_depth++; if (!tui_on) term_output(1);   /* in the chat view her lines go to its history, not the Terminal's log */
     cmd_out = tui_on ? tui_puts : real_puts;
-    sam_state = 2; stop_flag = 0;
-    net_idle = ask_service;
-    ask_question(sam_q, sam_qn);
-    net_idle = 0;
-    sam_state = 0;
+    void (*idle)(void) = net_idle; net_idle = ask_service;   /* her actions may use the network, and still wait here */
+    int more = part();
+    if (!more) timing_line();
+    net_idle = idle;
     poll_depth--; term_output(poll_depth ? 1 : 0);
     cmd_out = real_puts;                          /* the shell's next echo must not land in a chat view that is gone */
+    if (more) return;
+    sam_state = 0;
     if (tui_on && tui_quit) tui_leave();          /* Esc or /quit came while she was thinking */
     else if (tui_on) tui_paint(0);                /* the thinking marker goes */
     prompt_row(ac->line, ac->len);
+}
+static int sam_first(void) { return sam_begin(sam_q, sam_qn); }
+static void sam_drop(void) {   /* a sign-out: the question in flight ends here, so her answer and what it does never reach the next person */
+    if (!sam_state) return;
+    if (nettask_doing(sam_net)) nettask_stop();
+    sam_state = turn_due = turn_done = wx_want = 0;
+    accounts_wipe(sam_q, sizeof sam_q); sam_qn = 0; accounts_wipe(turn_reply, sizeof turn_reply);
+    tui_log("sam: dropped, signed out\n");
+}
+static void sam_poll(void) {
+    if (sam_state == 1) { sam_state = 2; stop_flag = turn_due = turn_done = 0; sam_part(sam_first); }
+    else if (turn_due) {
+        if (nettask_live()) return;               /* a page is loading: she is asked after it */
+        turn_due = 0;
+        cmd_out = tui_on ? tui_puts : real_puts;  /* the task keeps this one */
+        if (!nettask_start(sam_net)) { net_idle = ask_service; sam_net(); net_idle = 0; }   /* no memory for it: in one go, as it was */
+        cmd_out = real_puts;
+    } else if (turn_done) { turn_done = 0; sam_part(sam_next); }
 }
 void ask_poll(void) {
     voice_pump();                              /* the rest of a clip, as the sound ring makes room */
     vm_poll();                                 /* voice mode: the hold, the level bar, the release */
     face_tick();                               /* the chat view's mouth, while she speaks */
-    if (ac->pending) run_typed();
-    else if (sam_state == 1) sam_run();
-    else if (reader_text[0]) reader_speak();
+    if (ac->pending) run_typed();   /* also while she thinks: the wait is the task's */
+    if (sam_state) sam_poll();
+    else if (!ac->pending && reader_text[0]) reader_speak();
 }
 /* net_idle, while `sam` waits: the keys that arrived, and a line Enter completed runs now. Not while an action is
    capturing its output for the next turn (that output must be Samantha's alone): the line waits for the next pass. */

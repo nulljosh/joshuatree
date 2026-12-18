@@ -239,7 +239,7 @@ static void take_cookies(const char *raw, unsigned got, const struct url *u) {  
 int mail_page(const char *url, char *out, unsigned max); int mail_form(const char *action, const char *to, const char *subj, const char *body);   /* mail.c, 6.29.0 */
 static int range_on; static unsigned range_from;   /* 26.20.0: browser_get_from asks for a file from this byte on, as it is (no gzip) */
 static int fetch_once(const char *url, char *raw, unsigned max);
-static const char *own_site;   /* 27: while a page's scripts are fetching, its address: no request leaves for another site */
+static const char *own_site;   /* 26.25.0: while a page's scripts are fetching, its address: no request leaves for another site */
 static int same_site(const struct url *a, const char *page) {   /* the same scheme, host and port */
     struct url b; if (!parse_url(page, &b) || a->tls != b.tls || a->port != b.port) return 0;
     unsigned i = 0; while (a->host[i] && (a->host[i] >= 'A' && a->host[i] <= 'Z' ? a->host[i] + 32 : a->host[i]) == (b.host[i] >= 'A' && b.host[i] <= 'Z' ? b.host[i] + 32 : b.host[i])) i++;
@@ -1716,7 +1716,7 @@ int browser_get(const char *url, char **body, unsigned *n) {
     scopy(cur, was, slen(was), URL_MAX);
     return *body ? st : -1;
 }
-/* 27: browser_get for a page's own scripts, only from the site the page came from. mail: and spotify: are not sites. */
+/* 26.25.0: browser_get for a page's own scripts, only from the site the page came from. mail: and spotify: are not sites. */
 int browser_get_own(const char *url, const char *page, char **body, unsigned *n) {
     struct url u; *body = 0; *n = 0;
     if (!parse_url(url, &u) || !same_site(&u, page)) return -1;

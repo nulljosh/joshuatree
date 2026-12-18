@@ -15,6 +15,9 @@ int settings_mag(void); const char *settings_mag_name(int i); void settings_set_
 int settings_glass(void); const char *settings_glass_name(int i); void settings_set_glass(int i);
 int settings_accent(void); const char *settings_accent_name(int i); void settings_set_accent(int i);
 int settings_theme(void); const char *settings_theme_name(int i); void settings_set_theme(int i);   /* 18.12.0 */
+int settings_speed(void); const char *settings_speed_name(int i); void settings_set_speed(int i);   /* 26.24.0 */
+int settings_natural(void); void settings_set_natural(int on);
+int settings_point(int axis, int v);
 int settings_second(void); const char *settings_second_name(int i); void settings_set_second(int i);   /* 19.0.0 */
 int settings_sleep(void); const char *settings_sleep_name(int i); void settings_set_sleep(int i);   /* 13.4.0 */
 void settings_set_dock(int pct);
@@ -25,11 +28,11 @@ unsigned wall_get(void);
 void menubar_wifi(int state);
 void desktop_wall_changed(void);
 
-enum { SET_ABOUT, SET_DISPLAY, SET_SOUND, SET_DOCK, SET_TIME, SET_USERS, SET_WIFI, SET_BT, SET_LANG, SET_SECTIONS };
+enum { SET_ABOUT, SET_DISPLAY, SET_SOUND, SET_DOCK, SET_TIME, SET_USERS, SET_WIFI, SET_BT, SET_MOUSE, SET_LANG, SET_SECTIONS };
 enum { SK_INFO, SK_STEP, SK_TOGGLE };
 _Static_assert(S_SETTINGS - S_SEC0 == SET_SECTIONS, "lang.h: one word per Settings section");
-static const char *const set_names[SET_SECTIONS] = { "About", "Display", "Sound", "Dock", "Date and Time", "Users", "Wi-Fi", "Bluetooth", "Language" };   /* the UART's names; the window draws tr(S_SEC0 + i) */
-static const int set_glyph[SET_SECTIONS] = { GL_ABOUT, GL_DISPLAY, GL_SOUND, GL_DOCK, GL_CLOCK, GL_USER, GL_WIFI, GL_BT, GL_GLOBE };
+static const char *const set_names[SET_SECTIONS] = { "About", "Display", "Sound", "Dock", "Date and Time", "Users", "Wi-Fi", "Bluetooth", "Mouse", "Language" };   /* the UART's names; the window draws tr(S_SEC0 + i) */
+static const int set_glyph[SET_SECTIONS] = { GL_ABOUT, GL_DISPLAY, GL_SOUND, GL_DOCK, GL_CLOCK, GL_USER, GL_WIFI, GL_BT, GL_MOUSE, GL_GLOBE };
 static int set_sec, set_row, set_con, set_app, set_minute = -1;
 static int dock_pct_boot = 7;   /* the dock size this boot drew; a changed size shows from the next one */
 #define SET_SB_W 150            /* the sidebar, inside the frame's 8 pixel margin */
@@ -45,15 +48,15 @@ static int set_rect[4];   /* the Terminal's rectangle while Settings is open */
 static void s_cat(char *b, const char *s) { unsigned n = 0; while (b[n]) n++; for (; *s && n < 39; s++) b[n++] = *s; b[n] = 0; }
 static void s_num(char *b, unsigned v) { char d[11], t[12]; int n = 0, k = 0; do { d[n++] = (char)('0' + v % 10); v /= 10; } while (v); while (n) t[k++] = d[--n]; t[k] = 0; s_cat(b, t); }
 static int us_rows(void);
-static int set_rows(int sec) { static const char n[SET_SECTIONS] = { 5, 7, 3, 3, 4, 0, 0, 0, 0 }; return sec == SET_USERS ? us_rows() : n[sec]; }
+static int set_rows(int sec) { static const char n[SET_SECTIONS] = { 5, 7, 3, 3, 4, 0, 0, 0, 2, 0 }; return sec == SET_USERS ? us_rows() : n[sec]; }
 static const char *set_label(int sec, int r) {
     static const char *const l[SET_SECTIONS][7] = { { "Version", "Board", "Memory", "Wi-Fi", "Power" }, { "Wallpaper", "Glass", "Screen", "Screen saver after", "Accent", "Theme", "Second screen" },
-        { "Volume", "Mute", "Output" }, { "Tile size", "Magnify", "Tiles" }, { "Time", "Date", "Time zone", "Source" }, { "" }, { "" }, { "" }, { "" } };
+        { "Volume", "Mute", "Output" }, { "Tile size", "Magnify", "Tiles" }, { "Time", "Date", "Time zone", "Source" }, { "" }, { "" }, { "" }, { "Pointer speed", "Natural scrolling" }, { "" } };
     return l[sec][r];
 }
 static int set_kind(int sec, int r) {
-    if ((r == 0 && (sec == SET_DISPLAY || sec == SET_SOUND || sec == SET_DOCK)) || (r == 1 && (sec == SET_DOCK || sec == SET_DISPLAY)) || ((r == 3 || r == 4 || r == 5 || r == 6) && sec == SET_DISPLAY)) return SK_STEP;
-    return sec == SET_SOUND && r == 1 ? SK_TOGGLE : SK_INFO;
+    if ((r == 0 && (sec == SET_MOUSE || sec == SET_DISPLAY || sec == SET_SOUND || sec == SET_DOCK)) || (r == 1 && (sec == SET_DOCK || sec == SET_DISPLAY)) || ((r == 3 || r == 4 || r == 5 || r == 6) && sec == SET_DISPLAY)) return SK_STEP;
+    return (sec == SET_SOUND || sec == SET_MOUSE) && r == 1 ? SK_TOGGLE : SK_INFO;
 }
 static int set_first_row(int sec) { if (sec == SET_USERS || sec == SET_WIFI || sec == SET_BT || sec == SET_LANG) return -1; for (int r = 0; r < set_rows(sec); r++) if (set_kind(sec, r) != SK_INFO) return r; return -1; }
 static int set_next_row(int sec, int from) {   /* Tab: the next row that can be changed, wrapping; -1 when the section has none */
@@ -104,6 +107,8 @@ static void set_value(int sec, int r, char *b) {
         }
     } else if (sec == SET_DOCK) {
         if (r == 0) { s_num(b, (unsigned)settings_dock()); s_cat(b, "%"); } else if (r == 1) s_cat(b, settings_mag_name(settings_mag())); else s_num(b, DOCK_TILES);
+    } else if (sec == SET_MOUSE) {
+        if (r == 0) s_cat(b, settings_speed_name(settings_speed()));
     } else {
         char time[40]; set_time_text(time, date, zone);
         s_cat(b, r == 0 ? time : r == 1 ? date : r == 2 ? zone : "Network, over HTTPS");
@@ -223,7 +228,7 @@ void set_paint(void) {
                 gui_rounded_rect_on_wallpaper(vx0 + 70 * audio_volume() / 100 - 4, ry + 18, 8, 8, SET_ACCENT, 4);   /* a small round thumb */
             }
         } else if (kind == SK_TOGGLE) {
-            int on = audio_volume() == 0, tx = cx + SET_CARD_W - 14 - 26;
+            int on = set_sec == SET_MOUSE ? settings_natural() : audio_volume() == 0, tx = cx + SET_CARD_W - 14 - 26;
             unsigned track = on ? SET_ACCENT : TRACK;
             gui_rounded_rect_on_wallpaper(tx, ry + 7, 26, 15, track, 7);
             gui_rounded_rect_on_wallpaper(on ? tx + 13 : tx + 2, ry + 9, 11, 11, 0x00FFFFFF, 5);
@@ -236,7 +241,10 @@ void set_paint(void) {
     else if (set_sec == SET_DISPLAY) gui_text("Flat colours. The change shows at once.", cx, hy, SET_HINT);
     else if (set_sec == SET_SOUND) gui_text("The same level the volume keys change.", cx, hy, SET_HINT);
     else if (set_sec == SET_DOCK) gui_text(settings_dock() == dock_pct_boot ? "A new size shows from the next restart." : "Restart to see the new size.", cx, hy, SET_HINT);
-    else if (set_sec == SET_TIME) gui_text("The Pi has no battery clock; it asks the network.", cx, hy, SET_HINT);
+    else if (set_sec == SET_MOUSE) {
+        gui_text("The speed changes at once. Natural scrolling", cx, hy, SET_HINT);
+        gui_text("moves the page the way the wheel turns.", cx, hy + 20, SET_HINT);
+    } else if (set_sec == SET_TIME) gui_text("The Pi has no battery clock; it asks the network.", cx, hy, SET_HINT);
     const char *st = settings_saved() == 1 ? "Saved on the card." : settings_saved() == 2 ? "Your wallpaper is saved. The rest only an admin saves." : settings_saved() == -2 ? "Only an admin saves: kept until restart." : settings_saved() < 0 ? "No card: kept until restart." : "";
     gui_text(st, cx, wy + wh - 52, SET_HINT);
     gui_text(set_sec == SET_ABOUT ? "U updates, Esc closes" : "Arrow keys pick and change, Esc closes", cx, wy + wh - 32, SET_HINT);
@@ -324,6 +332,12 @@ static void set_adjust(int r, int dir) {   /* a value in the open section, one s
     } else if (set_sec == SET_SOUND) {
         audio_mute();
         set_log("volume", audio_volume(), 0);
+    } else if (set_sec == SET_MOUSE && r == 0) {   /* 26.24.0 */
+        settings_set_speed(settings_speed() + dir);
+        set_log("speed", settings_speed(), settings_speed_name(settings_speed()));
+    } else if (set_sec == SET_MOUSE) {
+        settings_set_natural(!settings_natural());
+        set_log("natural", settings_natural(), 0);
     } else if (set_sec == SET_DOCK && r == 1) {   /* 7.4.0: shows at once, the next hover on the dock */
         settings_set_mag(settings_mag() + dir);
         set_log("magnify", settings_mag(), settings_mag_name(settings_mag()));

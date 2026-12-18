@@ -3,8 +3,8 @@
    UART stays English, so the checks read the same lines in every language. */
 enum {
     S_DOCK0 = 0,                     /* the twelve dock names, in dock_names[] order (crash.c) */
-    S_SEC0 = 12,                     /* the nine Settings sections, in set_names[] order (settings_ui.h) */
-    S_SETTINGS = 21, S_READER_ON, S_APP, S_OF, S_RETURN, S_LANG_HINT, S_SELF, S_READER_OFF, S_PHOTOS, S_MUSIC, S_MOVIES, S_COUNT
+    S_SEC0 = 12,                     /* the ten Settings sections, in set_names[] order (settings_ui.h) */
+    S_SETTINGS = 22, S_READER_ON, S_APP, S_OF, S_RETURN, S_LANG_HINT, S_SELF, S_READER_OFF, S_PHOTOS, S_MUSIC, S_MOVIES, S_COUNT
 };
 #define LANG_COUNT 12
 #define LANG_HI 10                    /* Hindi: drawn from lang_hi.h's shaped row, spoken from its source row */

@@ -290,7 +290,7 @@ static int pg_slot = -1; static int pg_up, pg_due;
 static struct { int k, w, h; unsigned off; } pg_pic[8]; static unsigned pg_n;
 static unsigned long pg_text; static unsigned pg_text_n;
 static char pg_ev[6144]; static unsigned pg_eh, pg_et; static int pg_last = -1;   /* [pg_eh, pg_et) unread; pg_last: where the last line starts, when it is a move */
-/* 27: what the page asked for and has not been given. pg_id says which ask an answer is for: the page may have been left since. */
+/* 26.25.0: what the page asked for and has not been given. pg_id says which ask an answer is for: the page may have been left since. */
 static char pg_url[1024]; static int pg_ask, pg_status; static unsigned pg_id, pg_cap; static unsigned long pg_buf; static long pg_got;   /* pg_ask: 0 nothing, 1 asked, 2 answered */
 int tls_entropy(unsigned char *out, unsigned n);   /* rng.h */
 unsigned page_asked(const char **url) { if (pg_slot < 0 || pg_ask != 1 || !apps[pg_slot].cur) return 0; if (url) *url = pg_url; return pg_id; }

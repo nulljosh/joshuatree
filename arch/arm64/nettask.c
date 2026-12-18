@@ -53,6 +53,7 @@ void nettask_turn(void) {
 }
 static void finish(void) { while (live && !inside) nettask_turn(); }
 int nettask_live(void) { return live; }
+int nettask_doing(void (*fn)(void)) { return live && work == fn; }
 int nettask_start(void (*fn)(void)) {
     if (live || net_idle) return 0;   /* one at a time, and never inside somebody else's wait */
     unsigned long end = heap_limit(), room = end - heap_mark(), take = room > TASK_HEAP + TASK_LEAST ? TASK_HEAP : room / 4 * 3;

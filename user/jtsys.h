@@ -296,7 +296,7 @@ static inline int jt_proc_end(unsigned pid)                       { return jt_sy
    JT_PAGE_SHOW: the pictures have changed; JT_PAGE_BUSY: 1 while the last JT_PAGE_SHOW has not been drawn, 2 while the last
    JT_PAGE_HTML has not been read, 3 both; JT_PAGE_EVENT (buf, cap): the next line of what the person did (user/jsdom.h), its length, or
    -EAGAIN with none; JT_PAGE_HTML (text, n): the page has changed, the text left alone until it has been read.
-   27: JT_PAGE_ASK (struct jt_page_ask): fetch an address of the page's own site (the kernel holds to that, through redirects too)
+   26.25.0: JT_PAGE_ASK (struct jt_page_ask): fetch an address of the page's own site (the kernel holds to that, through redirects too)
    into buf, one at a time; JT_PAGE_GOT (&status): the body's length and the HTTP status once it is there, -EAGAIN until then, -EIO
    when nothing came, -E2BIG past cap; JT_PAGE_RANDOM (buf, n): n bytes, at most 256, from the kernel's entropy. */
 #define JT_SYS_PAGE 423

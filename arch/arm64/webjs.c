@@ -15,8 +15,8 @@ int page_live(void); void page_end(void); void page_tell(const char *s, unsigned
 void app_tick(void); void input_drain(void); void browser_view(int *w, int *h);
 unsigned long heap_mark(void); void heap_release(unsigned long m);
 int browser_resolve(const char *href, unsigned n, char *out, unsigned *num); int browser_get(const char *url, char **body, unsigned *n);   /* browser.c */
-int browser_get_own(const char *url, const char *page, char **body, unsigned *n);   /* browser.c, 27 */
-unsigned page_asked(const char **url); void page_answer(unsigned id, int status, const char *body, unsigned n);   /* appwin.c, 27 */
+int browser_get_own(const char *url, const char *page, char **body, unsigned *n);   /* browser.c, 26.25.0 */
+unsigned page_asked(const char **url); void page_answer(unsigned id, int status, const char *body, unsigned n);   /* appwin.c, 26.25.0 */
 
 #define SCRIPT_SECS 20   /* a page's scripts, start to end */
 #define EXT_MAX 16      /* 26.3.0: <script src> files fetched for one page; later ones do not load */
@@ -103,7 +103,7 @@ static void drop_page(void) {
     if (sd_enter_jt(0)) { fat_delete("PAGE.HTM"); fat_delete("PAGEJS.HTM"); fat_delete("PAGE.ARG"); fat_cwd_set(0); }
     kept = 0; kept_ext = 0; nev = 0; events[0] = 0;
 }
-/* 27: a module, an import() or a fetch() the page's scripts asked for (JT_PAGE_ASK), fetched here and handed over. Its own
+/* 26.25.0: a module, an import() or a fetch() the page's scripts asked for (JT_PAGE_ASK), fetched here and handed over. Its own
    site only (browser_get_own), and so much at a time, from the load or the last click: a script that asks for ever is told no. The log has the address up to
    its ? alone. */
 #define ASK_MAX 400
@@ -196,7 +196,7 @@ static int add_event(unsigned el, const char *text, unsigned tn, char **out, uns
         const char *t = 0; unsigned tl = 0;
         while (page_live() && !(t = page_text(&tl)) && cnt_now() < end) {
             app_tick(); input_drain();
-            if (page_asked(0)) { unsigned long f = cnt_now(); page_serve(); end += cnt_now() - f; }   /* 27: what the click set off asks for something */
+            if (page_asked(0)) { unsigned long f = cnt_now(); page_serve(); end += cnt_now() - f; }   /* 26.25.0: what the click set off asks for something */
         }
         char *b = t ? kmalloc(tl) : 0;
         if (!b) return 0;

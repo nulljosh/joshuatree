@@ -7,6 +7,8 @@ kernel's anchors). Five boots of the same card:
      and holds neither the app password nor the mail user in plain text.
   2. ann again: `mail` lists the inbox with no prompt (the server sees the right LOGIN); `passwd` changes her password.
   3. ann with the new password: `mail` still works (passwd re-sealed the keychain).
+  3b. 26.24.0, JT/AUTOLOG.TXT names ann: she is signed in with nothing typed, so the keychain is shut; `passwd` still takes it
+     along, and signed in with the newest password `mail` works.
   4. bob: `mail` is not signed in; ann's keychain is not his.
   5. one byte of ann's file flipped: ann signs in and `mail` says the keychain did not open, and is not signed in.
 The app password never reaches the UART.
@@ -92,10 +94,10 @@ class Session:
     def typ(self, line):
         for ch in line: self.key(*QK.get(ch, (ch,)))
     def boot(self, user, pw):
-        if not self.wait_for("M2 input ready", 90) or not self.wait_for("login: screen up", 60): return False
+        if not self.wait_for("M2 input ready", 90) or not self.wait_for("login: screen up" if user else "login: automatic", 60): return False
         s_ = socket.socket(socket.AF_UNIX); s_.settimeout(60); s_.connect(self.sock); self.f = s_.makefile("rw"); self.f.readline(); self.cmd("qmp_capabilities")
-        time.sleep(0.5); n = len(self.uart())
-        self.typ(user); self.key("ret"); self.typ(pw); self.key("ret")
+        time.sleep(0.5); n = len(self.uart()) if user else 0
+        if user: self.typ(user); self.key("ret"); self.typ(pw); self.key("ret")
         if not self.wait_for("login: desktop up", 200, n): return False
         time.sleep(0.5); self.key("f2")
         return self.wait_for("terminal open", 10, n)
@@ -134,6 +136,20 @@ try:
     check("the keychain followed the new password", ok and "Hello Ann" in out, out[-300:])
     S.stop(); S = None
 
+    f = os.path.join(tmp, "autolog"); open(f, "w").write("ann\n"); mt(card, "mcopy", "-o", f, "::JT/AUTOLOG.TXT")
+    S = Session("auto")
+    check("boot 3b: ann is signed in with nothing typed", S.boot("", ""), S.uart()[-300:])
+    S.run("passwd", "passwd", 10); time.sleep(0.5)
+    S.typ("hunter33"); S.key("ret"); time.sleep(2.5); S.typ("hunter44"); S.key("ret"); time.sleep(0.8); n = len(S.uart()); S.typ("hunter44"); S.key("ret")
+    check("passwd after an automatic login changes it", S.wait_for("passwd ann: password changed", 120, n), S.uart()[n:][-300:])
+    S.stop(); S = None
+    mt(card, "mdel", "::JT/AUTOLOG.TXT")
+    S = Session("auto2")
+    check("ann signs in with the newest password", S.boot("ann", "hunter44"), S.uart()[-300:])
+    ok, out = S.run("mail", "mail N opens one", 60)
+    check("the keychain followed that one too", ok and "Hello Ann" in out, out[-300:])
+    S.stop(); S = None
+
     S = Session("four")
     check("boot 4: bob signs in", S.boot("bob", "bobpass44"), S.uart()[-300:])
     ok, out = S.run("mail", "mail: not signed in", 30)
@@ -143,7 +159,7 @@ try:
     kc = bytearray(keychain_bytes()); kc[-3] ^= 0x40
     f = os.path.join(tmp, "kc-bad.bin"); open(f, "wb").write(kc); mt(card, "mcopy", "-o", f, "::JT/HOME/ann/KEYCHAIN.BIN")
     S = Session("five")
-    check("boot 5: ann signs in", S.boot("ann", "hunter33"), S.uart()[-300:])
+    check("boot 5: ann signs in", S.boot("ann", "hunter44"), S.uart()[-300:])
     ok, out = S.run("mail", "mail: not signed in", 30)
     check("a changed byte: the keychain does not open, nothing in it is believed", ok and "your keychain did not open" in out, out[-300:])
     check("the app password never reached the UART", all(MPASS not in open(os.path.join(tmp, t + ".uart"), errors="replace").read() for t in ("one", "two", "three", "four", "five")))

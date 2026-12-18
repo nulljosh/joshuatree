@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="The 30 second Joshua Tree ad, running live in your browser. Click or press space to pause, drag the bar to scrub.">
 <meta name="theme-color" content="#f1ead8">
-<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="icon" href="../favicon-32.png" type="image/png">
 <style>
 html,body{margin:0;background:#f1ead8;overflow:hidden;height:100%}
 #frame{position:fixed;left:50%;top:50%;width:min(100vw,calc(100vh*16/9));aspect-ratio:16/9;transform:translate(-50%,-50%);overflow:hidden;cursor:pointer}
@@ -135,7 +135,7 @@ const imgs={};
 const loadImg=(k,src)=>new Promise(r=>{const i=new Image();i.onload=()=>{imgs[k]=i;r()};i.onerror=r;i.src=src});
 // The OS's own 25 apps, in kernel order: [icon art, label]
 const APPS=[['burrow','Files'],['mail','Mail'],['calendar','Calendar'],['notes','Notes'],['reminders','Reminders'],['terminal','Terminal'],['chat','Samantha'],['weather','Weather'],['curbfind','Scrounge'],['keyrate','Keyrate'],['bookrank','Bookrank'],['quotes','Quotes'],['plan','Plan'],['tonchi','Tonchi'],['toroid','Toroid'],['hikko','Hikko'],['fieldbook','Fieldbook'],['contacts','Contacts'],['calculator','Calculator'],['stocks','Stocks'],['search','Search'],['epiphany','Epiphany'],['portfolio','Portfolio'],['activity','Activity'],['clock','Clock']];
-const imgReady=Promise.all([loadImg('deskA','desktop-a.jpg'),loadImg('deskT','desktop-typed.jpg'),loadImg('deskB','desktop-b.jpg'),loadImg('mark','../logo.svg'),
+const imgReady=Promise.all([loadImg('deskA','desktop-a.jpg'),loadImg('deskT','desktop-typed.jpg'),loadImg('deskB','desktop-b.jpg'),loadImg('mark','../tree.png'),
  ...APPS.map(([k])=>loadImg('ic_'+k,`icons/${k}.png`)),
  ...Array.from({length:24},(_,i)=>loadImg('idle'+i,`../face/idle-${i}.jpg`)),...Array.from({length:24},(_,i)=>loadImg('talk'+i,`../face/talk-${i}.jpg`))]);
 const FONT='-apple-system,"SF Pro Display","Helvetica Neue",Helvetica,Arial,sans-serif';

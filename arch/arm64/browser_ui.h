@@ -254,7 +254,7 @@ static void br_mascot_draw(int cx, int top) {   /* the mascot, 96 logical px squ
         *px = out;
     }
 }
-static int br_modal, br_modal_top;   /* 27: a dialog is open over the page, and where the page stood before it */
+static int br_modal, br_modal_top;   /* 26.25.0: a dialog is open over the page, and where the page stood before it */
 static void br_to_modal(void) {   /* it is drawn at the page's top: the view goes there when one opens, and back when it shuts */
     int m = web_ready() && !br_textview && web_modal(); if (m == br_modal) return;
     br_modal = m; if (m) { br_modal_top = br_top; br_top = 0; } else br_top = br_modal_top;
@@ -460,7 +460,8 @@ static void br_body(void) {   /* on the task's stack */
     cmd_out = old;
 }
 static int br_covered(void) { return spot_live || login_live || calc_front; }   /* something is over the window: the next paint has it */
-static void br_stop(void) { br_asked = 0; nettask_stop(); br_under = br_loading = 0; }
+static void br_body(void); static void br_image(void);
+static void br_stop(void) { br_asked = 0; if (nettask_doing(br_body) || nettask_doing(br_image)) nettask_stop(); br_under = br_loading = 0; }   /* 26.24.0: not Samantha's question */
 static void br_done(void);
 static void br_run(const char *cmd) {
     br_stop();
@@ -663,7 +664,7 @@ static int br_img; static unsigned br_drawn;
 /* 26.23.0: a page that draws in 3D goes on running (appwin.c, page_live). Each pass its new picture goes to the window, and
    the page itself when its scripts have changed it. Over its canvas the mouse is the page's: the press, the moves and the
    release, even past the edge while the button is down, and the wheel when the page listens for it. */
-unsigned page_asked(const char **url); void page_serve(void);   /* appwin.c, webjs.c: 27 */
+unsigned page_asked(const char **url); void page_serve(void);   /* appwin.c, webjs.c: 26.25.0 */
 static int br_pg_held;
 static int br_top_px(void) { return win_ly + br_page_y(); }
 void browser_view(int *w, int *h) { int s = (int)window_scale(); *w = br_w() * s * 2 / br_zoom2(s); *h = br_h() * s * 2 / br_zoom2(s); }
@@ -687,8 +688,8 @@ void browser_mouse(int lx, int ly) {
 }
 void browser_release(int lx, int ly) { if (br_pg_held) { br_pg_held = 0; br_mouse('u', lx, ly, 0); } }
 int win_dragging(void);
-static void br_live_frame(void) {
-    unsigned n; const char *h = page_text(&n);
+static void br_live_frame(int text) {   /* text 0: its pictures only, as new words may fetch a style sheet and the network is taken */
+    unsigned n; const char *h = text ? page_text(&n) : 0;
     if (br_covered() || br_textview || win_dragging() || (br_edit && !br_field && hq_n)) return;   /* it waits, and so does the page */
     if (h) {
         unsigned long mark = heap_mark(); char *b = kmalloc(n);   /* a copy: the page's threads run on while it is read */
@@ -707,10 +708,11 @@ static void br_live_frame(void) {
 static void br_image(void) { br_img = browser_image_tick(); }
 void browser_tick(void) {
     nettask_turn();
-    if (!browser_live || nettask_live()) return;
+    if (!browser_live) return;
+    if (nettask_live()) { if (page_live() && !nettask_doing(br_body)) br_live_frame(0); return; }   /* 26.24.0: a 3D page moves on while Samantha thinks or a picture comes */
     if (br_under) { br_done(); return; }
-    if (page_live()) br_live_frame();   /* 26.23.0 */
-    if (page_live() && page_asked(0) && !br_asked) { if (!nettask_start(page_serve)) page_serve(); return; }   /* 27: its timers fetch too */
+    if (page_live()) br_live_frame(1);   /* 26.23.0 */
+    if (page_live() && page_asked(0) && !br_asked) { if (!nettask_start(page_serve)) page_serve(); return; }   /* 26.25.0: its timers fetch too */
     if (br_asked) {
         br_asked = 0; br_under = 1;
         if (!nettask_start(br_body)) br_body();   /* no memory for it: in one go, as it was before 26.19.0 */

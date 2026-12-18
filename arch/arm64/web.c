@@ -226,7 +226,7 @@ static void tell_links(int x, int y, int w, int h, int scroll, int zoom2) {
         int cx = (cb[j].x0 + cb[j].x1) / 2 * zoom2 / 2 / CSS_FX, cy = (cb[j].y0 + cb[j].y1) / 2 * zoom2 / 2 / CSS_FX - scroll;
         if (cx < 0 || cx >= w || cy < 0 || cy >= h || (cy + scroll >= seen_lo && cy + scroll < seen_hi)) continue;
         uart_puts("browser: shows field "); uart_puts(d.n[c].tag); uart_puts(" at "); uart_dec((unsigned)(x + cx)); uart_puts(","); uart_dec((unsigned)(y + cy));
-        uart_putc(' '); uart_attr(c, !dom_attr(&d, c, "name", 0, 0) && dom_attr(&d, c, "title", 0, 0) ? "title" : "name"); uart_puts("\n");   /* 27: a button with no name goes by its tooltip */
+        uart_putc(' '); uart_attr(c, !dom_attr(&d, c, "name", 0, 0) && dom_attr(&d, c, "title", 0, 0) ? "title" : "name"); uart_puts("\n");   /* 26.25.0: a button with no name goes by its tooltip */
     }
     if (scroll + h > seen_lo && scroll < seen_hi) { if (scroll < seen_lo) seen_lo = scroll; if (scroll + h > seen_hi) seen_hi = scroll + h; }   /* 26.9.0: overlapping, grown */
     else { seen_lo = scroll; seen_hi = scroll + h; }
@@ -326,7 +326,7 @@ static int el_num(int k) {   /* the data-jt-n user/jsdom.c stamped on k, or -1 *
 }
 int web_canvas_at(int px, int py) { int k = ready && laid_w >= 0 ? node_at(px, py) : -1; return k >= 0 && num_attr(k, "data-jt-canvas", 0); }   /* 26.23.0: a running page's picture is what is under that point */
 int web_wheels(void) { int r = root_el(); return ready && r >= 0 && dom_attr(&d, r, "data-jt-wheel", 0, 0); }   /* and it listens for the wheel */
-int web_modal(void) { int r = root_el(); return ready && r >= 0 && dom_attr(&d, r, "data-jt-modal", 0, 0); }   /* 27: an open dialog stands before the page */
+int web_modal(void) { int r = root_el(); return ready && r >= 0 && dom_attr(&d, r, "data-jt-modal", 0, 0); }   /* 26.25.0: an open dialog stands before the page */
 int web_listens(void) { int r = root_el(); return ready && r >= 0 && dom_attr(&d, r, "data-jt-click", 0, 0); }
 int web_click_at(int px, int py) {
     int r = root_el();

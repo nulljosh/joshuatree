@@ -24,7 +24,7 @@ struct jn {
 };
 static struct jn *N;
 static int nn, ncap;
-static int dirty;   /* 27: a script has changed the tree since the page was last given */
+static int dirty;   /* 26.25.0: a script has changed the tree since the page was last given */
 static void (*say)(const char *);
 
 static char *dup_n(const char *s, unsigned n) { char *p = malloc(n + 1); if (p) { memcpy(p, s, n); p[n] = 0; } return p; }
@@ -346,7 +346,7 @@ static int call(JSContext *ctx, const char *fn, int arg, const char *where) {   
     JS_FreeValue(ctx, r); JS_FreeValue(ctx, f); JS_FreeValue(ctx, g);
     return out;
 }
-/* 27: promises that failed with nobody listening, told once the jobs that might yet listen have run, as Chrome's "Uncaught (in
+/* 26.25.0: promises that failed with nobody listening, told once the jobs that might yet listen have run, as Chrome's "Uncaught (in
    promise)": a component's update that threw was silent before, and only what it broke later was told. */
 static JSRuntime *RT; static JSContext *CX; static unsigned sum;
 #define LOST 16

@@ -1680,7 +1680,7 @@ int userrun_pipe(const char *a, unsigned an, const char *aw, unsigned awn, const
    ponytail: user_status is whichever app ended last; another app ending in the same pass could be read instead. */
 void ufile_args_next(const char *s, unsigned n);   /* ufile.c */
 void input_drain(void);                            /* boot.c */
-unsigned page_asked(const char **url); void page_serve(void);   /* appwin.c and webjs.c, 27 */
+unsigned page_asked(const char **url); void page_serve(void);   /* appwin.c and webjs.c, 26.25.0 */
 static int run_page;   /* 26.23.0: the run is a page's, which may stay: then 1 comes back with it still running (appwin.c) */
 int userrun_page(const char *name, unsigned n, const char *words, unsigned wn, unsigned secs, unsigned long *status) {
     run_page = 1; int r = userrun_wait(name, n, words, wn, secs, status); run_page = 0;
@@ -1702,7 +1702,7 @@ int userrun_wait(const char *name, unsigned n, const char *words, unsigned wn, u
         if (cnt_now() > end) { struct app *was = ap; ap = me; app_kill_one("stopped, it ran too long"); ap = was; ufile_shared = 0; return -6; }
         app_tick();
         if (page && page_live()) { ufile_shared = 0; return 1; }
-        if (page && page_asked(0)) { unsigned long t = cnt_now(); page_serve(); end += cnt_now() - t; }   /* 27: a module or a fetch(); the network's time is not the scripts' */
+        if (page && page_asked(0)) { unsigned long t = cnt_now(); page_serve(); end += cnt_now() - t; }   /* 26.25.0: a module or a fetch(); the network's time is not the scripts' */
         input_drain();
     }
     ufile_shared = 0;

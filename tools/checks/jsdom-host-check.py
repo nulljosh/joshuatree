@@ -18,7 +18,7 @@ element must carry its click number, slotted ones too.
 26.8.0: controls.html's box, radio and select (picked by value) feed its change listener. 26.6.0: submit.html's form is handled in the page (its submit listener prevents the post), clicked four times as in
 Chrome; nav/go.html and nav/redirect.html are held to where they send the page (location.href, a javascript: address
 not followed, form.submit() of a GET form, location.replace on load).
-27: modules (imports both ways round, an import map, import(), top level await, import.meta, fetch, URL, observers, comments, a
+26.25.0: modules (imports both ways round, an import map, import(), top level await, import.meta, fetch, URL, observers, comments, a
 long tag name, a dialog), replayed and also kept running.
 Discriminating: drop jsdom.c's hide_rest (a script sees the page past itself) and basics fails; give <template> its
 children back in the tree and theme fails; drop the fragment wrapper and tabs loses its space; edit jsdom_prelude.js
@@ -45,7 +45,7 @@ if len(pages) < 7: print("FAIL: tools/web/js lost pages: %s" % [p.name for p in 
 fails = []
 for p in pages:
     ev = p.with_suffix(".events")
-    mod = 'type="module"' in p.read_text()   # 27: at test.example, as record-dom.py had it; its imports and fetches read from beside the page
+    mod = 'type="module"' in p.read_text()   # 26.25.0: at test.example, as record-dom.py had it; its imports and fetches read from beside the page
     cmd = [str(exe), str(p), "http://test.example/" + p.name if mod else p.resolve().as_uri(), *([ev.read_text().strip()] if ev.exists() else [])]
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
     if mod:   # kept running, as the Pi keeps a page of modules, it must come to the same; and an open dialog is lifted to the top, and put back

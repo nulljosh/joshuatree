@@ -71,7 +71,7 @@ int main(int argc, char **argv) {
     } else o = jsdom_run(b, (unsigned)n, argc > 2 ? argv[2] : "about:blank", ev, &on, say, load, 0);
     if (!o) { fprintf(stderr, "jsdom-host: the page did not run\n"); return 1; }
     fwrite(o, 1, on, stdout); putchar('\n');
-    if (getenv("JT_CANVAS")) for (int k = 1; k < 16; k++) {   /* 27: each canvas's picture, as DIR/canvasN.pam */
+    if (getenv("JT_CANVAS")) for (int k = 1; k < 16; k++) {   /* 26.25.0: each canvas's picture, as DIR/canvasN.pam */
         int w, h; unsigned char *px; if (!webgl_picture(k, &w, &h, &px)) continue;
         char path[1200]; snprintf(path, sizeof path, "%s/canvas%d.pam", getenv("JT_CANVAS"), k); FILE *c = fopen(path, "wb");
         if (c) { fprintf(c, "P7\nWIDTH %d\nHEIGHT %d\nDEPTH 4\nMAXVAL 255\nTUPLTYPE RGB_ALPHA\nENDHDR\n", w, h); fwrite(px, 4, (size_t)w * (size_t)h, c); fclose(c); }

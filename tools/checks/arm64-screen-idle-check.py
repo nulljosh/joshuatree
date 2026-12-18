@@ -28,7 +28,13 @@ static unsigned long cal_utc(void) { return 0; }
 static void clock_local(unsigned long u, unsigned *a, unsigned *b, unsigned *c, unsigned *d) { (void)u; *a = *b = *c = *d = 0; }
 static int sg(int v) { return v; } static unsigned fb_color(unsigned c) { return c; }
 static int text_width(int w, const char *s, int p) { (void)w; (void)s; return p; }
-static int text_draw(int w, const char *s, int x, int y, int p, unsigned c, unsigned *f, unsigned pi, int W, int H) { (void)w; (void)s; (void)x; (void)y; (void)p; (void)c; (void)f; (void)pi; (void)W; (void)H; return 0; }
+static unsigned digits, on_screen, held; static unsigned pool[64];   /* 26.24.0: what the digits leave in each pixel; drawn on the scanout itself or not */
+static unsigned long heap_mark(void) { return held; } static void heap_release(unsigned long m) { held = (unsigned)m; }
+static void *kmalloc(unsigned n) { assert(!held && n <= sizeof pool); held = 1; for (int i = 0; i < 64; i++) pool[i] = 5; return pool; }
+static int text_draw(int w, const char *s, int x, int y, int p, unsigned c, unsigned *f, unsigned pi, int W, int H) { (void)w; (void)s; (void)x; (void)y; (void)p; (void)c;
+    if (f == fb_scan) on_screen = 1;
+    if (digits) for (int j = 0; j < H; j++) for (int i = 0; i < W; i++) f[(unsigned)j * pi + (unsigned)i] = digits;
+    return 0; }
 /* 13.24.0 auto lock: someone signed in or not, and the card (9s on the scanout) */
 static int signed_in; static unsigned cards, forgets;
 void dcache_clean(void *p, unsigned long n) { (void)p; (void)n; }
@@ -83,6 +89,10 @@ int main(void) {
       for (int i = 0; i < 1000; i++) { int was = d; int h = saver_step(&p, &d, 100); assert(p >= 0 && p <= 100 && h == (was != d)); hits += h; if (p < lo) lo = p; if (p > hi) hi = p; }
       assert(lo == 0 && hi == 100 && hits > 25 && hits < 35);
       p = 5; d = 3; for (int i = 0; i < 10; i++) { saver_step(&p, &d, -4); assert(p == 0); } }
+    /* 26.24.0: the digits are made in memory and copied over, so the screen never shows them half drawn; the old ones go, the memory comes back */
+    text_ok = 1; sv_x = sv_y = 0; sv_dx = sv_dy = 1; sv_oh = 0; for (int i = 0; i < 64; i++) B[i] = 0;
+    digits = 9; saver_move(); assert(B[0] == 9 && B[63] == 9 && !on_screen && !held);
+    digits = 0; saver_move(); assert(B[0] == 0 && B[63] == 0 && !on_screen && !held); text_ok = 0;
     /* 13.24.0 auto lock: the saver locks when someone is signed in; a wake shows the card, never fb */
     sleep_cs = 6000; signed_in = 1; for (int i = 0; i < 64; i++) A[i] = B[i] = 7;
     now += 100000; screen_activity();
@@ -117,6 +127,8 @@ assert host_check(header.replace(' || !input_present()', '')).returncode != 0, '
 assert host_check(header.replace('if (screen_asleep && !input_present() && screen_blank(0))', 'if (0)')).returncode != 0, 'dark-for-good control passed'
 assert host_check(header.replace('(fb[i] >> 1) & 0x7f7f7f7fu', 'fb[i]')).returncode != 0, 'no-dim control passed'
 assert host_check(header.replace('if (!screen_asleep || busy) return;', '(void)busy; if (!screen_asleep) return;')).returncode != 0, 'naps-while-busy control passed'
+bad = header.replace('fb_color(ink[sv_ink]), pic, (unsigned)w, w, hh)', 'fb_color(ink[sv_ink]), fb_scan, fb_pitch, (int)fb_w, (int)fb_h)')
+assert bad != header and host_check(bad).returncode != 0, 'saver-draws-on-the-screen control passed'
 # 13.24.0 auto lock: each way a locked screen could show the desktop, or not lock at all, must fail
 assert host_check(header.replace('if (lock_on) { lock_forget(); return; }', 'if (lock_on) { if (0) lock_forget(); return; }')).returncode != 0, 'keeps-a-half-typed-password control passed'
 assert host_check(header.replace('    if (lock_on) { lock_paint(); return; }', '')).returncode != 0, 'wake-shows-the-desktop control passed'

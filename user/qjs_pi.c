@@ -113,7 +113,7 @@ static char *load(void *u, int k, const char *src, unsigned *n) {   /* 26.3.0: a
     if (b) *n = (unsigned)m;
     return b;
 }
-/* 27: an address the page's scripts ask for while they run: the kernel fetches it (arch/arm64/webjs.c), from the page's own site only */
+/* 26.25.0: an address the page's scripts ask for while they run: the kernel fetches it (arch/arm64/webjs.c), from the page's own site only */
 #define NET_MAX (6u << 20)
 static char *net(void *u, const char *url, unsigned *n, int *status) {
     (void)u;
@@ -129,7 +129,7 @@ static char *net(void *u, const char *url, unsigned *n, int *status) {
    the browser draws from, at the size they have on the screen ("C k x y w h pw ph", a line the browser sends once it has laid the page
    out, with pw x ph in screen pixels); what the person does comes a line at a time; and the page goes back whenever its text or
    elements changed, at most four times a second. It needs no files from here on, and gives up the right to them and to
-   the network: what it fetches, it asks the kernel for (27). A page built of modules stays too, as its start is too long to go
+   the network: what it fetches, it asks the kernel for (26.25.0). A page built of modules stays too, as its start is too long to go
    through again at each click. The browser ends it when the page is left. */
 static struct jt_page_pic pics[JT_PAGE_PICS]; static int npics; static char *pixels;
 static int ints(const char *s, int *v, int max) { int n = 0; while (n < max) { char *e; long x = strtol(s, &e, 10); if (e == s) break; v[n++] = (int)x; s = e; } return n; }

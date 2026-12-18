@@ -40,6 +40,14 @@ Since version 21 a drag is quick even over a crowded screen. The window copies i
 
 > **Try it yourself** Open Snake, then press Cmd and Space, type `act` and press Return. Snake is in the list. Press End.
 
+## The screen saver
+
+Leave the Pi alone for a few minutes and the time drifts across a black screen, changing colour at each edge it touches. On the first try there were dark lines through the digits. The code blacked out the old digits, then drew the new ones, straight onto the part of memory the screen is read from, and the screen is read sixty times a second whether you are finished or not. It often caught the picture half drawn. Since version 26.24.0 each step is drawn somewhere else first and copied over in one go. Most things on the desktop are drawn that way, for the same reason.
+
+## The mouse
+
+Settings, Mouse has two rows. Pointer speed sets how far the arrow goes for each count the mouse sends. At the slow end one count is less than a pixel, so the kernel keeps what is left over and adds it to the next one, and a slow hand still moves the arrow. Natural scrolling turns the wheel round, so the page moves the way your finger does.
+
 ## Big screens and second screens
 
 On a big monitor (1080p), Joshua Tree draws everything at twice the size, so it is not tiny. Every app draws at the screen's real pixels, so text and edges stay sharp, not blurry. Plug a second monitor into the Pi's other port and it shows the same desktop. Settings, Display, Second screen turns it off and on again.

@@ -115,17 +115,31 @@ void feeds_stocks(void) { feeds_stocks_for(0); }
 static char weather_txt[1024];
 static unsigned weather_len;
 static unsigned long weather_at;
+static int weather_get(const char *url, char *out, unsigned cap) {   /* WEATHER.TXT's lines into out: their length, 0 when they did not come */
+    unsigned long mark = heap_mark();
+    char *body = 0; unsigned n = 0;
+    int st = get(url, &body, &n);
+    int ok = st == 200 && body && n > 5 && n < cap && body[0] == 'c' && body[1] == 'i' && body[2] == 't' && body[3] == 'y' && body[4] == ' ';
+    for (unsigned i = 0; ok && i < n; i++) if ((unsigned char)body[i] < ' ' && body[i] != '\n') ok = 0;   /* text lines only */
+    for (unsigned i = 0; ok && i < n; i++) out[i] = body[i];
+    heap_release(mark);
+    return ok ? (int)n : 0;
+}
+int feeds_weather_of(const char *town, char *out, unsigned cap) {   /* 26.24.0, Samantha: letters, spaces, - and ' only (samlocal.h) */
+    char url[sizeof WEATHER_URL + 6 + 3 * 40]; unsigned k = 0;
+    if (!net_get_gateway()) return 0;
+    for (const char *p = WEATHER_URL "?city="; *p; p++) url[k++] = *p;
+    for (; *town && k + 4 < sizeof url; town++) { if (*town == ' ') { url[k++] = '%'; url[k++] = '2'; url[k++] = '0'; } else url[k++] = *town; }
+    url[k] = 0;
+    return weather_get(url, out, cap);
+}
+int feeds_weather_stale(void) { return net_get_gateway() && !(weather_len && fresh(weather_at, WEATHER_FRESH_S)); }
 void feeds_weather(void) {   /* the same: a failed fetch keeps the last good reading */
     if (!net_get_gateway()) { kputs("weather: no network, no reading\n"); return; }
     if (weather_len && fresh(weather_at, WEATHER_FRESH_S)) { kputs("weather: reading still fresh, kept\n"); return; }
-    unsigned long mark = heap_mark();
-    char *body = 0; unsigned n = 0;
-    int st = get(WEATHER_URL, &body, &n);
-    int ok = st == 200 && body && n > 5 && n < sizeof weather_txt && body[0] == 'c' && body[1] == 'i' && body[2] == 't' && body[3] == 'y' && body[4] == ' ';
-    for (unsigned i = 0; ok && i < n; i++) if ((unsigned char)body[i] < ' ' && body[i] != '\n') ok = 0;   /* text lines only */
-    if (ok) { for (unsigned i = 0; i < n; i++) weather_txt[i] = body[i]; weather_len = n; weather_at = cnt_now(); }
-    kputs(ok ? "weather: live reading fetched\n" : "weather: could not fetch a reading\n");
-    heap_release(mark);
+    int n = weather_get(WEATHER_URL, weather_txt, sizeof weather_txt);
+    if (n) { weather_len = (unsigned)n; weather_at = cnt_now(); }
+    kputs(n ? "weather: live reading fetched\n" : "weather: could not fetch a reading\n");
 }
 /* ufile.c's readfile: STOCKS.TXT or WEATHER.TXT from RAM when a fetch kept one; -1 sends it on to the card. */
 static int named(const char *leaf, const char *w) {

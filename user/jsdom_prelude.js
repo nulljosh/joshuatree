@@ -138,7 +138,7 @@
     isSameNode(n) { return n === this; }
     compareDocumentPosition(n) { return this === n ? 0 : this.contains(n) ? 20 : n.contains(this) ? 10 : 4; }
   }
-  // ---- <canvas> (27) ----
+  // ---- <canvas> (26.25.0) ----
   const GL0 = G.__gl, gls = []; let gljs = null, frames = 0, glAt = 0, wheelish = false;
   // 26.23.0: a page with a picture stays up (G.__stay, set by a host that can keep it): its clock is real from __golive on
   let live = false, rafs = [], liveBase = 0, liveMs = 0; const rects = new Map();
@@ -1147,7 +1147,7 @@
     return e.defaultPrevented;
   };
   let sent = null;   // the elements as they were last numbered: a page that stays up may have changed since the person saw it
-  const stays = () => !!G.__stay && (gls.length > 0 || G.__mods > 0);   // 27: a page in 3D, or one built of modules, whose start is too long to go through again at each click
+  const stays = () => !!G.__stay && (gls.length > 0 || G.__mods > 0);   // 26.25.0: a page in 3D, or one built of modules, whose start is too long to go through again at each click
   G.__unstamp = () => { const head = undo && undo.head; uncompose(); if (head) for (const e of head) D0.remove(e); return true; };
   G.__stamp = prevented => {   // before the page goes back: every element numbered when anything listens for clicks
     undo = stays() ? { kids: new Map(), css: [], head: [] } : null;

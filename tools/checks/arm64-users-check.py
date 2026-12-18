@@ -255,7 +255,7 @@ try:
     # delete cy: a confirm, cancelled once
     S.key("down")
     check("Return on cy opens her page", S.step("ret", "settings users view detail cy\n"))
-    S.key("down"); S.key("down")
+    S.key("down"); S.key("down"); S.key("down")
     check("Remove user opens a confirm", S.step("ret", "settings users view confirm cy\n"))
     check("the confirm starts on Cancel: Return goes back and cy stays", S.step("ret", "settings users view detail cy\n") and "cy:p2:" in card_file(cardA, "USERS.TXT"))
     S.key("ret")
@@ -285,10 +285,39 @@ try:
     if S.boot(("bob", "newpass1")) and S.users_pane():
         n = len(S.uart())
         check("after a reboot bob signs in with the changed password and, now an admin, sees Users", S.step("ret", "settings users view list\n"))
-        S.key("esc"); S.key("esc")
+        # 26.24.0, Log in automatically: his own password, once
+        S.key("down"); S.step("ret", "settings users view detail bob\n"); S.key("down"); S.key("down")
+        check("Log in automatically asks for his password", S.step("ret", "settings users view auto\n"))
+        S.typ("wrongpass"); check("a wrong one is refused and nothing is kept", S.step("ret", "settings users refused wrong-password\n", 30) and not card_file(cardA, "AUTOLOG.TXT"))
+        S.typ("newpass1"); check("the right one turns it on", S.step("ret", "settings users auto on bob\n", 30))
+        check("... and the card keeps his name, never the password", card_file(cardA, "AUTOLOG.TXT") == "bob\n", card_file(cardA, "AUTOLOG.TXT"))
+        S.key("esc"); S.key("esc"); S.key("esc")
         logs.append(S.uart())
     else:
         check("after a reboot bob signs in with the changed password", False, S.uart()[-500:])
+finally:
+    S.close()
+
+# ---- 2b. 26.24.0: the next power-on signs bob in by itself; Log Out still asks; off is off ----
+S = Session("a3", cardA)
+try:
+    check("the next start goes straight to bob's desktop, no login screen", S.wait_for("login: desktop up", 150) and "login: automatic\nlogin: signed in bob\n" in S.uart() and "login: screen up" not in S.uart(), S.uart()[-500:])
+    S.connect(); time.sleep(0.5)
+    S.key("f2"); S.wait_for("terminal open", 10)
+    S.typ("logout"); check("Log Out brings the login screen: the password is asked", S.step("ret", "login: screen up\n", 20))
+    n = len(S.uart()); S.typ("bob"); S.key("ret"); S.typ("newpass1"); S.key("ret")
+    check("... and bob signs in again", S.wait_for("login: desktop up", 60, n)); time.sleep(0.5)
+    if S.users_pane():
+        S.step("ret", "settings users view list\n"); S.key("down"); S.step("ret", "settings users view detail bob\n"); S.key("down"); S.key("down")
+        n = len(S.uart()); check("the switch turns it off with nothing typed", S.step("ret", "settings users auto off\n", 20) and "view auto" not in S.uart()[n:])
+        check("... on the card too", "bob" not in card_file(cardA, "AUTOLOG.TXT"), card_file(cardA, "AUTOLOG.TXT"))
+    else: check("Settings opens at Users", False, S.uart()[-300:])
+    logs.append(S.uart())
+finally:
+    S.close()
+S = Session("a4", cardA)
+try:
+    check("the start after that shows the login screen", S.wait_for("login: screen up", 150) and "login: automatic" not in S.uart(), S.uart()[-400:])
 finally:
     S.close()
 

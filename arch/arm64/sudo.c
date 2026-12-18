@@ -101,6 +101,7 @@ void sudo_arm(const char *user) { copy(el_user, user); el_at = sudo_now_ms(); el
 int sudo_check(const char *user, const char *pass) {
     int r = accounts_check(user, pass);
     if (r) { login_wait_ms(LOGIN_DELAY_MS); return r; }
+    keychain_wake(user, pass);
     if (!sudo_is_admin(user)) return SUDO_E_NOTADMIN;
     sudo_arm(user);
     return SUDO_OK;

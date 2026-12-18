@@ -39,7 +39,7 @@ with sync_playwright() as p:
     for page in sorted(p for p in here.glob("*.html") if not sys.argv[1:] or p.stem in sys.argv[1:]):
         pg = b.new_page(viewport={"width": 784, "height": 600})   # the well Blackcomb gives a page (arm64-web-check)
         pg.add_init_script(ROOTS)
-        if 'type="module"' in page.read_text():   # 27: a module, and fetch(), need a site: test.example, answered from this folder
+        if 'type="module"' in page.read_text():   # 26.25.0: a module, and fetch(), need a site: test.example, answered from this folder
             def answer(route):
                 f = here / route.request.url.split("test.example/", 1)[1]
                 kind = {".html": "text/html", ".js": "text/javascript", ".json": "application/json"}.get(f.suffix, "text/plain")

@@ -26,7 +26,7 @@ button { font: inherit; }
 .bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 16px; height: 56px; padding: 0 clamp(16px, 3vw, 32px); font-family: var(--font);
        background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-bottom: 1px solid var(--rule); }
 .brand { display: flex; align-items: center; gap: 8px; color: var(--text); text-decoration: none; font-weight: 700; letter-spacing: -.01em; }
-.brand img { border-radius: 22.5%; }
+.brand .mark { width: 22px; height: 24px; background: var(--text); -webkit-mask: url(../glyph.png) center / contain no-repeat; mask: url(../glyph.png) center / contain no-repeat; }
 .crumb { color: var(--text2); font-size: 15px; }
 .crumb small { font: 12px var(--mono); margin-left: 4px; }
 .pdf { margin-left: auto; display: flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 999px; background: #0062cc; color: #fff; font-size: 14px; font-weight: 600; text-decoration: none; }
