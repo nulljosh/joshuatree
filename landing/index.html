@@ -1214,7 +1214,7 @@ p,li,.sub{text-wrap:pretty}
     veil.animate([{ top: from.top + 'px', left: from.left + 'px', width: from.width + 'px', height: from.height + 'px', borderRadius: from.radius },
                   { top: '0px', left: '0px', width: vw + 'px', height: vh + 'px', borderRadius: '0px' }], { duration: 1400, easing: ease, fill: 'forwards' });
     pic.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.6)' }], { duration: 2200, easing: 'cubic-bezier(.45,0,.2,1)', fill: 'forwards' });
-    boot.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, delay: 1800, easing: 'ease-out', fill: 'forwards' });
+    boot.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, delay: 1700, easing: 'ease-out', fill: 'forwards' });   /* 26.21.0: in by 2.1 s, not 2.2: a busy CI runner started it late and the 2.3 s check saw 0.88 */
     window.jtZoomStarted = performance.now();
     setTimeout(function () { go(href); }, ZOOM_MS);
   }
