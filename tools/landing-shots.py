@@ -61,7 +61,7 @@ CLIPS = "--clips" in sys.argv
 # What each clip does once its window is up: (keys, seconds after each). Apps with none just open and sit.
 # 26.17.1: each clip runs 15 to 20 seconds and shows several things, not one move on a short loop.
 # A key is a QEMU sendkey name; "t:TEXT" types TEXT (then the wait).
-PLAY = {"paddle": [("spc", 0.5)] + ([("up", 0.35)] * 6 + [("down", 0.35)] * 6) * 3,
+PLAY = {"paddle": [("spc", 0.5)] + ([("up", 0.35)] * 6 + [("down", 0.35)] * 6) + [("up", 0.35)] * 3,   # 26.21.1: ends mid-rally, not on a 0 to 7 loss
         "bricks": [("spc", 0.6)] + ([("left", 0.3)] * 5 + [("right", 0.3)] * 8 + [("left", 0.3)] * 3) * 3,
         "snake": [("right", 0.9), ("up", 0.2), ("left", 0.9), ("down", 0.2)] * 7 + [("right", 0.1)],   # a small loop, round and round; ends heading across the open board
         "calendar": ([("right", 0.8)] * 4 + [("left", 0.8)] * 4) * 2,

@@ -30,12 +30,33 @@
 #else
 static int dark JT_DATA;
 #endif
-#define BG    (dark ? 0x001C1C1Eu : 0x00FAF8F6u)
-#define LINE  (dark ? 0x0048484Au : 0x00D9D3CAu)
-#define INK   (dark ? 0x00F5F5F7u : 0x001C1C1Eu)
-#define BALLC (dark ? 0x00E0774Fu : 0x00B5502Cu)
-#define HITC  (dark ? 0x00D9A27Fu : 0x007A3520u)   /* a returned paddle flashes a dark clay: never INK or BALLC, which ring3-paddle-check.py finds the paddle and ball by */
-#define HINT  (dark ? 0x00AEAEB2u : 0x0075726Eu)
+/* 26.21.1, Joshua: "works perfectly but looks like shit, give it some color". A blue table under a navy scoreboard;
+   you are amber, the computer is mint, the ball a lit pale yellow with a glow and a trail, sparks off every return and
+   the goal edge glowing in the scorer's colour. Light and Dark share the players; Dark deepens the table and the band. */
+#define BAND    (dark ? 0x000A1226u : 0x000E1C44u)   /* the scoreboard */
+#define BANDLN  (dark ? 0x001F3A78u : 0x002C5BC4u)   /* its bottom edge */
+#define COURT   (dark ? 0x0012347Au : 0x001D62D6u)   /* the table, at its middle */
+#define COURTHI (dark ? 0x00184292u : 0x002A74EAu)   /* its top, lit; it shades to COURTLO at the bottom */
+#define COURTLO (dark ? 0x000D2862u : 0x00174FBEu)
+#define RAIL    (dark ? 0x002E5AB0u : 0x0062A0F5u)   /* the top and bottom rails the ball bounces off */
+#define LINE    (dark ? 0x003557A3u : 0x005C93ECu)   /* the centre dashes and spot */
+#define EDGE    (dark ? 0x004F74C4u : 0x008DB6F7u)   /* the goal mouths at each end */
+#define GLOW    (dark ? 0x00556FA0u : 0x0071A0EEu)   /* the ball's halo */
+#define TRAILC  (dark ? 0x007386B8u : 0x009BBDF6u)   /* the ball's trail, washed toward the table */
+#define CARD    (dark ? 0x000A1A40u : 0x000C2257u)   /* the court card */
+#define TEXTW   (dark ? 0x00F2F6FFu : 0x00F2F6FFu)
+#define BANDDIM (dark ? 0x009BAAD0u : 0x00A9B9E2u)
+#define SUBINK  (dark ? 0x00B6C4E6u : 0x00B6C4E6u)
+/* The players and the ball, the same in both themes. ring3-paddle-check.py finds your paddle by AMBER or HITC in the
+   window's left strip and the ball by BALLC anywhere: no text, spark or glow may use those three exactly. */
+#define AMBER   0x00FFB020u
+#define AMBERHI 0x00FFD474u
+#define MINT    0x0034D399u
+#define MINTHI  0x009AF0CCu
+#define HITC    0x00FFF3DDu   /* a returned paddle flashes white-hot */
+#define BALLC   0x00FFF1B8u
+#define SPARKA  0x00FFE3A3u
+#define SPARKM  0x00C4F7E1u
 
 #define TOP   64      /* the score band above the court: tall enough for the big score (13.24.0; 40 before) */
 #define PW    8
@@ -47,8 +68,8 @@ static int dark JT_DATA;
 #define GLIDE  4      /* pixels a tick while a key holds the paddle */
 #define HOLD   7      /* ticks one press glides: a tap moves 28 px; the key repeat keeps a held key going */
 #define TRAIL  4
-#define TRAILC (dark ? 0x006B3A2Au : 0x00E9B9A2u)   /* the ball's colour washed toward the court */
-#define WINC (dark ? 0x005CC98Au : 0x002F7B4Fu)   /* the won line's green */
+#define NSPARK 8
+#define GOALT  40      /* ticks the goal edge glows after a point */
 #define FLASH  8
 #define RATE   8000
 
@@ -62,6 +83,9 @@ static int pv JT_DATA = 0, hold JT_DATA = 0, aim JT_DATA = -1, dragged JT_DATA =
 static int tx[TRAIL] JT_DATA = {-1, -1, -1, -1}, ty[TRAIL] JT_DATA = {-1, -1, -1, -1};   /* the trail, newest first */
 static int lflash JT_DATA = 0, rflash JT_DATA = 0, rally JT_DATA = 0, best JT_DATA = 0;
 static unsigned char blip[RATE / 12] JT_DATA = {0};
+static int spx[NSPARK] JT_DATA = {0}, spy[NSPARK] JT_DATA = {0}, svx[NSPARK] JT_DATA = {0}, svy[NSPARK] JT_DATA = {0}, slife[NSPARK] JT_DATA = {0};   /* FP units */
+static int sdx[NSPARK] JT_DATA = {0}, sdy[NSPARK] JT_DATA = {0}, scol[NSPARK] JT_DATA = {0};   /* where each was drawn last, -1 none; its side */
+static int goalt JT_DATA = 0, goalside JT_DATA = 0;   /* the glowing end: -1 left (the computer scored), +1 right */
 
 static void beep(unsigned hz, unsigned ms, unsigned vol) {   /* a soft square wave with a quick fade: hit, wall, point */
     unsigned n = RATE * ms / 1000; if (n > sizeof blip) n = sizeof blip;
@@ -97,89 +121,163 @@ static void serve(int toward) {   /* toward: +1 the computer, -1 you */
     wait = 70;
 }
 static void reset(void) {
-    me = cpu = over = paused = ready = 0;
+    me = cpu = over = paused = ready = 0; goalt = 0;
     ly = ry = TOP + chh() / 2 - PH / 2;
     serve(1);
 }
 
-static int card0 JT_DATA = 0, card1 JT_DATA = 0;   /* the court card's rows (26.21.1), 0 when none: the dashes skip it */
-static void court(void) {   /* the centre line, dashed */
-    for (int y = TOP + 6; y < (int)win.height - 6; y += 18) if (!card1 || y + 10 <= card0 || y >= card1) rect(cw() / 2 - 1, y, 2, 10, LINE);
+static int card0 JT_DATA = 0, card1 JT_DATA = 0;   /* the court card's rows, 0 when none: the dashes skip it */
+static unsigned sseed JT_DATA = 0x2545F491u;   /* the sparks' own dice, so the serves stay what they were */
+static int srnd(int n) { sseed ^= sseed << 13; sseed ^= sseed >> 17; sseed ^= sseed << 5; return (int)(sseed % (unsigned)n); }
+
+static unsigned mix(unsigned a, unsigned b, int t, int n) {   /* a to b, t of n of the way */
+    unsigned out = 0;
+    for (int sh = 0; sh < 24; sh += 8) { int u = (int)(a >> sh & 255), v = (int)(b >> sh & 255); out |= (unsigned)(u + (v - u) * t / n) << sh; }
+    return out;
 }
-static void side(const char *s, int x, int right, int lo, int hi) {   /* a band caption, drawn only where it fits between lo and hi */
+static unsigned courtc(int y) {   /* the table's colour on row y: lit at the top, deeper at the bottom, in 32 steps */
+    int n = chh(), t = y - TOP; if (t < 0) t = 0; if (t > n) t = n;
+    int k = t * 32 / (n ? n : 1);
+    return k < 16 ? mix(COURTHI, COURT, k, 16) : mix(COURT, COURTLO, k - 16, 16);
+}
+static void wipe(int x, int y, int w, int h) {   /* the table back under something that moved; never the band */
+    if (y < TOP) { h -= TOP - y; y = TOP; }
+    if (w <= 0 || h <= 0) return;
+    int y1 = y + h;
+    while (y < y1) {   /* one fill per band of rows that share a colour */
+        unsigned c = courtc(y); int z = y + 1;
+        while (z < y1 && courtc(z) == c) z++;
+        rect(x, y, w, z - y, c); y = z;
+    }
+}
+static void rrect(int x, int y, int w, int h, int r, unsigned c) {   /* a rounded panel, drawn once per full repaint */
+    rect(x + r, y, w - 2 * r, h, c);
+    rect(x, y + r, r, h - 2 * r, c);
+    rect(x + w - r, y + r, r, h - 2 * r, c);
+    jt_disc(&win, x + r, y + r, r, c);         jt_disc(&win, x + w - 1 - r, y + r, r, c);
+    jt_disc(&win, x + r, y + h - 1 - r, r, c); jt_disc(&win, x + w - 1 - r, y + h - 1 - r, r, c);
+}
+static void bat(int x, int y, unsigned body, unsigned lit) {   /* a rounded paddle, 8 wide, with a lit stripe down it */
+    rect(x, y + 3, PW, PH - 6, body);
+    jt_disc(&win, x + 3, y + 3, 3, body);      jt_disc(&win, x + 4, y + 3, 3, body);
+    jt_disc(&win, x + 3, y + PH - 4, 3, body); jt_disc(&win, x + 4, y + PH - 4, 3, body);
+    rect(x + 2, y + 5, 2, PH - 10, lit);
+}
+static void ball(int x, int y) {   /* the lit ball and its halo, centred in its BS box */
+    if (y - 3 > TOP) jt_disc(&win, x + 4, y + 4, 6, GLOW);
+    jt_disc(&win, x + 4, y + 4, 4, BALLC);
+}
+/* The table's markings, every frame: exact fills, so drawing them again changes no pixel unless something moved over them.
+   The band's edge, the goal mouths (lit in the scorer's colour for a moment after a point), the dashed centre line and
+   the centre spot the ball is served from. */
+static void court(void) {
+    int cx = cw() / 2, cy = TOP + chh() / 2;
+    rect(0, TOP - 2, cw(), 2, BANDLN);
+    if (goalt && goalside < 0) rect(0, TOP, 8, chh(), MINT); else wipe(0, TOP, 8, chh());
+    if (goalt && goalside > 0) rect(cw() - 8, TOP, 8, chh(), AMBER); else wipe(cw() - 8, TOP, 8, chh());
+    rect(0, TOP, cw(), 3, RAIL); rect(0, (int)win.height - 3, cw(), 3, RAIL);
+    rect(0, TOP, 3, chh(), goalt && goalside < 0 ? MINTHI : EDGE);
+    rect(cw() - 3, TOP, 3, chh(), goalt && goalside > 0 ? AMBERHI : EDGE);
+    int spot = !card1 || card1 < cy - 10;
+    if (spot) wipe(cx - 9, cy - 8, 18, 18);
+    for (int y = TOP + 9; y < (int)win.height - 9; y += 18) if (!card1 || y + 10 <= card0 || y >= card1) rect(cx - 1, y, 2, 10, LINE);
+    if (spot) { jt_disc(&win, cx, cy, 7, LINE); jt_disc(&win, cx, cy, 4, courtc(cy)); }
+}
+static void side(const char *s, int x, int right, int lo, int hi, unsigned c) {   /* a band caption, drawn only where it fits between lo and hi */
     int w = jt_text_width(JT_FACE_BODY, s);
     if (right) x -= w;
-    if (x >= lo && x + w <= hi) text(s, x, TOP / 2 - 8, HINT, JT_FACE_BODY);
+    if (x >= lo && x + w <= hi) text(s, x, TOP / 2 - 8, c, JT_FACE_BODY);
 }
 static void scores(void) {
-    /* 26.21.1, a UI pass: the band is the scoreboard alone, You and Computer by their numbers, the rally on the left
-       and the keys on the right. What the game is waiting for moved into the court (card below). Never INK in the
-       band's text: ring3-paddle-check.py finds your paddle by INK pixels from the window's top. */
+    /* The band is the scoreboard: your number in amber, the computer's in mint, each name beside it, the rally on the
+       left and the keys on the right. ring3-paddle-check.py finds your paddle by AMBER from the window's top in its left
+       strip: the band's left end never uses it. */
     char a[12], b[12];
-    rect(0, 0, cw(), TOP, BG);
-    rect(0, TOP - 1, cw(), 1, LINE);
+    rect(0, 0, cw(), TOP - 2, BAND);
+    rect(0, TOP - 2, cw(), 2, BANDLN);
     utoa10((unsigned)me, a); utoa10((unsigned)cpu, b);
     int mid = cw() / 2, aw = jt_text_width(JT_FACE_DISPLAY, a), bw = jt_text_width(JT_FACE_DISPLAY, b);
-    text(a, mid - 18 - aw, 4, INK, JT_FACE_DISPLAY);   /* you on the left of the line, the computer on the right */
-    text(b, mid + 18, 4, INK, JT_FACE_DISPLAY);
+    text(a, mid - 18 - aw, 3, AMBER, JT_FACE_DISPLAY);
+    text(b, mid + 18, 3, MINT, JT_FACE_DISPLAY);
+    rect(mid - 1, 18, 2, TOP - 36, BANDDIM);   /* a short rule between the numbers */
     int youx = mid - 18 - aw - 14, cpux = mid + 18 + bw + 14;
-    side("You", youx, 1, 0, youx);
-    side("Computer", cpux, 0, cpux, cw());
+    side("You", youx, 1, 0, youx, AMBERHI);
+    side("Computer", cpux, 0, cpux, cw(), MINTHI);
     int lo = youx - jt_text_width(JT_FACE_BODY, "You") - 24, hi = cpux + jt_text_width(JT_FACE_BODY, "Computer") + 24;
     if (ready && !over) {   /* the rally, and the best one this session */
         char line[32] = "Rally "; int l = 6;
         l += utoa10((unsigned)rally, line + l);
         const char *bb = "   best "; while (*bb) line[l++] = *bb++;
         l += utoa10((unsigned)best, line + l); line[l] = 0;
-        side(line, 16, 0, 0, lo);
-        if (!paused) side("p pauses   esc closes", cw() - 16, 1, hi, cw());
+        side(line, 16, 0, 0, lo, BANDDIM);
+        if (!paused) side("p pauses   esc closes", cw() - 16, 1, hi, cw(), BANDDIM);
     }
 }
-static void card(void) {   /* what the game waits for, big in the court's upper half: serve, paused, or who won */
+static void card(void) {   /* what the game waits for, on a navy card in the court's upper half: serve, paused, or who won */
     card0 = card1 = 0;
     const char *head = over ? (me > cpu ? "You win" : "The computer wins") : paused ? "Paused" : !ready ? "First to 7" : 0;
     if (!head) return;
     const char *sub = over ? "Space or a click plays again" : paused ? "p plays on" : "Space serves. Up and Down or the mouse move.";
     /* the headline is bold at twice its size where the window is hi-res (the Pi at 2x); DISPLAY has digits only */
-    int big = jt_scale(&win) >= 2, gap = big ? 56 : 30;
-    int y = TOP + (chh() / 2 - BS) / 2 - gap / 2 - 12; if (y < TOP + 8) y = TOP + 8;
+    int big = jt_scale(&win) >= 2, hh = jt_text_height(JT_FACE_BOLD) * (big ? 2 : 1), th = jt_text_height(JT_FACE_BODY);
     int hw = jt_text_width(JT_FACE_BOLD, head) * (big ? 2 : 1), sw = jt_text_width(JT_FACE_BODY, sub);
-    unsigned hc = over && me > cpu ? WINC : HINT;   /* never INK or BALLC: the check's colours */
-    card0 = y - 6; card1 = y + gap + 26;
-    if (!big || jt_text_draw_pct(&win, JT_FACE_BOLD, (cw() - hw) / 2, y, hc, head, 200) < 0) text(head, (cw() - hw) / 2, y, hc, JT_FACE_BOLD);
-    text(sub, (cw() - sw) / 2, y + gap, HINT, JT_FACE_BODY);
+    int pw = (hw > sw ? hw : sw) + 64, ph = 18 + hh + 8 + th + 18;
+    if (pw > cw() - 2 * (PX + PW + 12)) pw = cw() - 2 * (PX + PW + 12);
+    int px = (cw() - pw) / 2, py = TOP + (chh() / 2 - 16 - ph) / 2; if (py < TOP + 8) py = TOP + 8;
+    card0 = py; card1 = py + ph;
+    rrect(px, py, pw, ph, 14, CARD);
+    unsigned hc = over ? (me > cpu ? AMBER : MINT) : TEXTW;   /* AMBER sits mid-court, far from the strip the check reads */
+    int hx = (cw() - hw) / 2, hy = py + 18;
+    if (!big || jt_text_draw_pct(&win, JT_FACE_BOLD, hx, hy, hc, head, 200) < 0) text(head, hx, hy, hc, JT_FACE_BOLD);
+    text(sub, (cw() - sw) / 2, hy + hh + 8, SUBINK, JT_FACE_BODY);
 }
 static void full(void) {
 #if !defined(__i386__)
     dark = jt_dark();
 #endif
-    rect(0, TOP, cw(), chh(), BG);
+    wipe(0, TOP, cw(), chh());
     scores(); card(); court();
     oldbx = oldby = oldly = oldry = -1;
     for (int i = 0; i < TRAIL; i++) tx[i] = ty[i] = -1;
+    for (int i = 0; i < NSPARK; i++) { slife[i] = 0; sdx[i] = -1; }
 }
-static void frame(void) {   /* wipe what moved, draw it again */
+static void burst(int x, int y, int dir, int who) {   /* six sparks fan out from a return, away from the paddle */
+    for (int i = 0, n = 0; i < NSPARK && n < 6; i++) if (!slife[i]) {
+        spx[i] = x * FP; spy[i] = y * FP;
+        svx[i] = dir * (10 + srnd(22)); svy[i] = srnd(41) - 20;
+        slife[i] = 9 + srnd(8); scol[i] = who; n++;
+    }
+}
+static void frame(void) {   /* wipe what moved, put the markings back, draw it again */
+    if (paused && oldbx >= 0) return;   /* nothing moves while paused, and the ball may sit under the card */
     int nbx = bx / FP, nby = by / FP;
-    for (int i = 0; i < TRAIL; i++) if (tx[i] >= 0) rect(tx[i], ty[i], BS, BS, BG);   /* the old trail goes first */
-    if (oldbx >= 0 && (oldbx != nbx || oldby != nby)) {
-        rect(oldbx, oldby, BS, BS, BG);
-        for (int i = TRAIL - 1; i > 0; i--) { tx[i] = tx[i - 1]; ty[i] = ty[i - 1]; }
-        tx[0] = oldbx; ty[0] = oldby;
-    }
-    if (oldly >= 0 && oldly != ly) rect(PX, oldly, PW, PH, BG);
-    if (oldry >= 0 && oldry != ry) rect(cw() - PX - PW, oldry, PW, PH, BG);
-    court();
     int live = !over && !wait && ready;
-    for (int i = TRAIL - 1; i >= 0; i--) if (live && tx[i] >= 0) {   /* each older one smaller, centred on where the ball was */
-        int sz = BS - 1 - i * 3 / 2; if (sz < 3) sz = 3;
-        rect(tx[i] + (BS - sz) / 2, ty[i] + (BS - sz) / 2, sz, sz, TRAILC);
-    }
-    if (!live) for (int i = 0; i < TRAIL; i++) tx[i] = ty[i] = -1;
-    rect(PX, ly, PW, PH, lflash ? HITC : INK);
-    rect(cw() - PX - PW, ry, PW, PH, rflash ? HITC : INK);
     int show = !over && (!wait || !ready || (wait / 12) % 2 == 0);   /* it blinks while it waits to serve */
-    if (show) rect(nbx, nby, BS, BS, BALLC);
-    else if (!over) rect(nbx, nby, BS, BS, BG);
+    for (int i = 0; i < TRAIL; i++) if (tx[i] >= 0) wipe(tx[i] - 1, ty[i] - 1, BS + 2, BS + 2);   /* the old trail goes first */
+    if (oldbx >= 0) {   /* every frame, moved or not: the disc's rim blends, so drawing it over itself would thicken it */
+        wipe(oldbx - 3, oldby - 3, BS + 7, BS + 7);
+        if (oldbx != nbx || oldby != nby) {
+            for (int i = TRAIL - 1; i > 0; i--) { tx[i] = tx[i - 1]; ty[i] = ty[i - 1]; }
+            tx[0] = oldbx; ty[0] = oldby;
+        }
+    }
+    for (int i = 0; i < NSPARK; i++) if (sdx[i] >= 0) { wipe(sdx[i] - 1, sdy[i] - 1, 5, 5); sdx[i] = -1; }
+    if (oldly >= 0) wipe(PX - 1, oldly - 1, PW + 2, PH + 2);
+    if (oldry >= 0) wipe(cw() - PX - PW - 1, oldry - 1, PW + 2, PH + 2);
+    court();
+    if (!live) for (int i = 0; i < TRAIL; i++) tx[i] = ty[i] = -1;
+    for (int i = TRAIL - 1; i >= 0; i--) if (tx[i] >= 0 && ty[i] - 1 > TOP)   /* each older one smaller, centred on where the ball was */
+        jt_disc(&win, tx[i] + 4, ty[i] + 4, i < 2 ? 3 : 2, TRAILC);
+    for (int i = 0; i < NSPARK; i++) if (slife[i]) {
+        int x = spx[i] / FP, y = spy[i] / FP;
+        if (y > TOP && y < (int)win.height - 3 && x >= 0 && x < cw() - 3) {
+            int z = slife[i] > 5 ? 3 : 2;
+            rect(x, y, z, z, scol[i] ? SPARKM : SPARKA); sdx[i] = x; sdy[i] = y;
+        }
+    }
+    bat(PX, ly, lflash ? HITC : AMBER, lflash ? HITC : AMBERHI);
+    bat(cw() - PX - PW, ry, rflash ? HITC : MINT, rflash ? HITC : MINTHI);
+    if (show) ball(nbx, nby);
     oldbx = nbx; oldby = nby; oldly = ly; oldry = ry;
 }
 
@@ -192,7 +290,8 @@ static void point(int mine) {
     say(line);
     if (me >= WIN_AT || cpu >= WIN_AT) { over = 1; say(me > cpu ? "paddle: you win\n" : "paddle: cpu wins\n"); }
     else serve(mine ? -1 : 1);
-    rect(oldbx, oldby, BS, BS, BG); oldbx = -1;
+    goalt = GOALT; goalside = mine ? 1 : -1;   /* the end the ball went out of glows in the scorer's colour */
+    wipe(oldbx - 3, oldby - 3, BS + 7, BS + 7); oldbx = -1;
     if (over) full(); else scores();
 }
 static int clampy(int y) { if (y < TOP) y = TOP; if (y > (int)win.height - PH) y = (int)win.height - PH; return y; }
@@ -208,6 +307,8 @@ static void glide(void) {   /* the player's paddle, every tick, served or not */
     }
     if (lflash) lflash--;
     if (rflash) rflash--;
+    if (goalt) goalt--;
+    for (int i = 0; i < NSPARK; i++) if (slife[i]) { spx[i] += svx[i]; spy[i] += svy[i]; svy[i] += 2; slife[i]--; }
 }
 static void step(void) {
     if (over || paused || !ready) return;
@@ -227,12 +328,14 @@ static void step(void) {
         bx = (PX + PW) * FP; vx = -vx + 2; vy = (y + BS / 2 - (ly + PH / 2)) * 2;
         if (vx > 7 * FP) vx = 7 * FP;
         lflash = FLASH; rally++; if (rally > best) best = rally; beep(523, 35, 50); scores();
+        burst(PX + PW, y + BS / 2, 1, 0);
     }
     int rx = cw() - PX - PW;
     if (vx > 0 && x + BS >= rx && x <= rx + PW && y + BS >= ry && y <= ry + PH) {
         bx = (rx - BS) * FP; vx = -vx - 2; vy = (y + BS / 2 - (ry + PH / 2)) * 2;
         if (vx < -7 * FP) vx = -7 * FP;
         rflash = FLASH; beep(392, 35, 40);
+        burst(rx, y + BS / 2, -1, 1);
     }
     if (x + BS < 0) point(0);
     else if (x > cw()) point(1);

@@ -22,9 +22,9 @@ LOG = os.path.join(TMP, "serial.log")
 DUMP = os.path.join(TMP, "fb.raw")
 FB = 0xfd000000; W, H = 1920, 1080
 PORT = free_port()
-BALL = (0xB5, 0x50, 0x2C)
-INK = (0x1C, 0x1C, 0x1E)
-HIT = (0x7A, 0x35, 0x20)   # a returned paddle flashes this, never BALL, so the ball is never confused with it
+BALL = (0xFF, 0xF1, 0xB8)   # 26.21.1: the lit ball (BALLC); its rim and halo blend, its core is exact
+INK = (0xFF, 0xB0, 0x20)    # your paddle, amber (AMBER)
+HIT = (0xFF, 0xF3, 0xDD)    # a returned paddle flashes white-hot (HITC), never BALL, so the ball is never confused with it
 LOGICAL_W, LOGICAL_H = 960, 540
 WIN = (100, 150, 1780, 850)   # device pixels inside the app window, below its title bar and above the dock
 
