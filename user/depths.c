@@ -28,6 +28,7 @@
 #include "jtsys.h"
 #include "libjt/text.h"
 #include "libjt/hires.h"
+#include "libjt/arcade.h"
 
 #define CEIL  0x002A2724
 #define FLOOR 0x005A534B
@@ -59,6 +60,9 @@
 #define TS 64            /* texels a side */
 #define LIT 0x01000000u  /* a texel or art colour that is its own light: a flame, an eye, a bolt */
 #define HUDH 30
+#define NAVY    0x000E1C44   /* 26.21.7: the HUD and its cards, in the games' navy */
+#define TEXTW   0x00F2F6FF
+#define BANDDIM 0x00A9B9E2
 #define MAXE 10
 #define MAXI 8
 #define MAXB 6
@@ -817,7 +821,8 @@ static void mappos(int wx, int wy, int x0, int y0, int c, int *sx, int *sy) {
 static void minimap(void) {   /* what you have seen, top right: walls, doors, you and the way you face */
     if (!mapon) return;
     int c = 4, x0 = vw() - MW * c - 10, y0 = 10;
-    rect(x0 - 3, y0 - 3, MW * c + 6, MH * c + 6, 0x000E0D0C);
+    jt_rrect(&win, x0 - 6, y0 - 6, MW * c + 12, MH * c + 12, 7, 0x002C5BC4);   /* 26.21.7: a navy card with a lit rim */
+    jt_rrect(&win, x0 - 5, y0 - 5, MW * c + 10, MH * c + 10, 6, 0x000A1536);
     for (int y = 0; y < MH; y++) for (int x = 0; x < MW; x++) {
         if (!seen[y][x]) continue;
         char m = map[y][x];
@@ -841,24 +846,38 @@ static void hud(void) {
         rect(0, 0, W, t, BLOOD); rect(0, H - t, W, t, BLOOD); rect(0, 0, t, H, BLOOD); rect(W - t, 0, t, H, BLOOD);
     }
     minimap();
-    rect(0, H, W, HUDH, HUD);
-    int x = text("Health ", 14, H + 7, HINT, JT_FACE_BODY);
-    utoa10((unsigned)(health < 0 ? 0 : health), b); x = text(b, x, H + 7, health <= 30 ? 0x00F08A5D : DOOR, JT_FACE_BOLD);
-    x = text("   Ammo ", x, H + 7, HINT, JT_FACE_BODY);
-    utoa10((unsigned)ammo, b); x = text(b, x, H + 7, ammo ? DOOR : 0x00F08A5D, JT_FACE_BOLD);
-    if (haskey) x = text("   Key", x, H + 7, GOLD, JT_FACE_BOLD);
-    n = cat(b, 0, "   Level "); n = catn(b, n, level); n = cat(b, n, "   Down ");
-    x = text(b, x, H + 7, HINT, JT_FACE_BODY);
-    utoa10((unsigned)kills, b); x = text(b, x, H + 7, DOOR, JT_FACE_BOLD);
-    x = text(" of ", x, H + 7, HINT, JT_FACE_BODY); utoa10((unsigned)nfoes, b); x = text(b, x, H + 7, DOOR, JT_FACE_BOLD);
+    /* 26.21.7: the HUD in the games' arcade look: a navy strip, a health bar that goes from mint to amber to orange, the
+       shells as shells, the key as a key, and the counts in bold */
+    rect(0, H, W, HUDH, NAVY); rect(0, H, W, 1, 0x002C5BC4);
+    int cy = H + HUDH / 2, hp = health < 0 ? 0 : health > 100 ? 100 : health, x = 12;
+    unsigned hc = hp > 60 ? 0x0034D399u : hp > 30 ? 0x00FFB020u : 0x00FB923Cu;
+    rect(x + 3, cy - 6, 3, 12, hc); rect(x, cy - 2 + 1 - 1, 9, 3, hc); x += 14;   /* a cross */
+    jt_rrect(&win, x, cy - 5, 84, 10, 5, 0x000A1536);
+    if (hp) jt_rrect(&win, x, cy - 5, 10 + hp * 74 / 100, 10, 5, hc);
+    x += 92;
+    utoa10((unsigned)hp, b); x = text(b, x, H + 7, TEXTW, JT_FACE_BOLD) + 18;
+    for (int i = 0; i < 3; i++) { jt_rrect(&win, x + i * 6, cy - 6, 4, 12, 2, ammo > i ? 0x00FFB020u : 0x003A4E84u); rect(x + i * 6, cy + 3, 4, 2, 0x00C9873Au); }
+    x += 22;
+    utoa10((unsigned)ammo, b); x = text(b, x, H + 7, ammo ? 0x00FFD474u : 0x00FB923Cu, JT_FACE_BOLD) + 18;
+    if (haskey) {   /* a gold key: a ring and a toothed shaft */
+        jt_disc(&win, x + 4, cy, 4, GOLD); jt_disc(&win, x + 4, cy, 2, NAVY);
+        rect(x + 8, cy - 1, 10, 3, GOLD); rect(x + 14, cy + 2, 2, 3, GOLD); rect(x + 17, cy + 2, 2, 2, GOLD);
+        x += 30;
+    }
+    x = text("Level ", x, H + 7, BANDDIM, JT_FACE_BODY);
+    utoa10((unsigned)level, b); x = text(b, x, H + 7, TEXTW, JT_FACE_BOLD);
+    x = text("   Down ", x, H + 7, BANDDIM, JT_FACE_BODY);
+    utoa10((unsigned)kills, b); x = text(b, x, H + 7, TEXTW, JT_FACE_BOLD);
+    x = text(" of ", x, H + 7, BANDDIM, JT_FACE_BODY); utoa10((unsigned)nfoes, b); x = text(b, x, H + 7, TEXTW, JT_FACE_BOLD);
+    (void)n;
     char fit[96];
     const char *msg = note_t && note ? note : "find the key, then the pale door   space fires   arrows walk and turn   q e strafe   shift runs   m map";
     int room = W - 14 - x - 20, mw;
     msg = jt_text_hints(JT_FACE_BODY, msg, room, fit);   /* clear of the counts */
     mw = jt_text_width(JT_FACE_BODY, msg);
-    if (mw <= room) text(msg, W - 14 - mw, H + 7, note_t ? EYES : HINT, JT_FACE_BODY);
+    if (mw <= room) text(msg, W - 14 - mw, H + 7, note_t ? EYES : BANDDIM, JT_FACE_BODY);
     else if (note_t && note) {   /* 26.16.4: a note with no room beside the counts goes in a band above them, never over them */
-        rect(W / 2 - mw / 2 - 8, H - 24, mw + 16, 22, HUD);
+        jt_rrect(&win, W / 2 - mw / 2 - 10, H - 26, mw + 20, 24, 8, NAVY);
         text(note, W / 2 - mw / 2, H - 20, EYES, JT_FACE_BODY);
     }   /* and hints that do not fit are left out */
 }
@@ -870,12 +889,14 @@ static void ending(void) {
     for (unsigned i = 0, nn = W * (unsigned)(vh() * k); i < nn; i++) win.pixels[i] = ((win.pixels[i] >> 2) & 0x003F3F3F) + tint;
     const char *title = over == 2 ? "You died" : over == 1 ? "You got out" : "Level cleared";
     int cx = (int)win.width / 2, y = vh() / 2 - 40;
-    text(title, cx - jt_text_width(JT_FACE_BOLD, title) / 2, y, over == 2 ? 0x00F2B8A8 : DOOR, JT_FACE_BOLD);   /* 26.17.0: the display face is digits only, so the title drew blank */
+    jt_rrect(&win, cx - 170, y - 22, 340, 126, 14, 0x000A1536);   /* 26.21.7: on a navy card, as the other games say it */
+    if (k < 2 || jt_text_draw_pct(&win, JT_FACE_BOLD, cx - jt_text_width(JT_FACE_BOLD, title), y - 8, over == 2 ? 0x00FB923C : over == 1 ? 0x0034D399 : 0x00FFD474, title, 200) < 0)
+        text(title, cx - jt_text_width(JT_FACE_BOLD, title) / 2, y, over == 2 ? 0x00FB923C : over == 1 ? 0x0034D399 : 0x00FFD474, JT_FACE_BOLD);   /* 26.17.0: the display face is digits only */
     char b[96]; int n = cat(b, 0, "Level "); n = catn(b, n, level); n = cat(b, n, "   Down "); n = catn(b, n, total);
     n = cat(b, n, "   Time "); n = catn(b, n, played / 6000); n = cat(b, n, played / 100 % 60 < 10 ? ":0" : ":"); catn(b, n, played / 100 % 60);
-    text(b, cx - jt_text_width(JT_FACE_BODY, b) / 2, y + 44, HINT, JT_FACE_BODY);
+    text(b, cx - jt_text_width(JT_FACE_BODY, b) / 2, y + 44, BANDDIM, JT_FACE_BODY);
     const char *go = over == 3 ? "Space goes deeper" : "Space plays again";
-    text(go, cx - jt_text_width(JT_FACE_BOLD, go) / 2, y + 68, over == 2 ? 0x00F2B8A8 : GREEN, JT_FACE_BOLD);
+    text(go, cx - jt_text_width(JT_FACE_BOLD, go) / 2, y + 68, TEXTW, JT_FACE_BOLD);
 }
 static void render(void) { cast(); sprites(); hud(); if (over) ending(); dirty = 0; }
 
