@@ -243,7 +243,7 @@ once|1|Notes autosave: a changed note saves itself about two seconds after the l
 once|3|Books (2.66): the ring-3 reader lists BOOKS/, refuses a book over 3 MB, turns two pages, saves the page to BOOKS/TEST.POS and reopens on it after a reboot|python3 ./tools/checks/books-check.py
 once|0|Terminal grid draws the mono face at its true advance|python3 ./tools/checks/termmono-check.py
 once|1|Terminal's runtime-TTF text is real antialiased rasterization with a driftless monospace grid|python3 ./tools/checks/termsharp-check.py
-once|4|Panes: independent scrollback per tab, tab rail, activity dot on a background tab, close, split panes with their own shells|python3 ./tools/checks/panes-check.py
+once|4|jmux (was Panes): independent scrollback per workspace, workspace rail with names and states, Ctrl+N jump, broadcast, activity dot on a background tab, close, split panes with their own shells|python3 ./tools/checks/panes-check.py
 once|4|Apple-menu hover stays cheap, clock redraws on a minute change|./tools/checks/menuclock-check.sh
 once|2|Lock Screen: menu item locks, Esc cannot bypass, password unlocks|python3 ./tools/checks/lockscreen-check.py
 once|2|Multi-window chrome doesn't redraw on plain keystrokes|./tools/checks/mwkeyflash-check.sh

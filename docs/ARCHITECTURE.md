@@ -1964,7 +1964,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 | Calendar date math, host harness | `tools/checks/check-calendar.sh` | once |
 | Settings click acts on the row actually clicked | `tools/checks/settingsclick-check.sh` | once |
 | Settings Location geocodes, persists, and fails clean | `tools/checks/location-check.py` | once |
-| Wallpaper defaults to Satellite on a fresh boot | `tools/checks/walldefault-check.sh` | once |
+| Wallpaper defaults to Dunes on a fresh boot | `tools/checks/walldefault-check.sh` | once |
 | Idle tour's Settings visit doesn't change the wallpaper theme | `tools/checks/walldemo-regression-check.py` | once |
 | Wallpaper compose: Map and Satellite fetch distinct, byte-correct buffers (hermetic, fake tile server) | `tools/checks/wallcompose-check.py` | once |
 | Notes editor chrome doesn't redraw on plain keystrokes | `tools/checks/editorflash-check.sh` | once |
@@ -1977,7 +1977,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 | Books (2.66): the ring-3 reader lists BOOKS/, refuses a book over 3 MB, turns two pages, saves the page to BOOKS/TEST.POS and reopens on it after a reboot | `tools/checks/books-check.py` | once |
 | Terminal grid draws the mono face at its true advance | `tools/checks/termmono-check.py` | once |
 | Terminal's runtime-TTF text is real antialiased rasterization with a driftless monospace grid | `tools/checks/termsharp-check.py` | once |
-| Panes: independent scrollback per tab, tab rail, activity dot on a background tab, close, split panes with their own shells | `tools/checks/panes-check.py` | once |
+| jmux (was Panes): independent scrollback per workspace, workspace rail with names and states, Ctrl+N jump, broadcast, activity dot on a background tab, close, split panes with their own shells | `tools/checks/panes-check.py` | once |
 | Apple-menu hover stays cheap, clock redraws on a minute change | `tools/checks/menuclock-check.sh` | once |
 | Lock Screen: menu item locks, Esc cannot bypass, password unlocks | `tools/checks/lockscreen-check.py` | once |
 | Multi-window chrome doesn't redraw on plain keystrokes | `tools/checks/mwkeyflash-check.sh` | once |
@@ -2289,7 +2289,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 | Movies | `tools/checks/arm64-hires-apps-check.py`, `tools/checks/arm64-movies-check.py`, `tools/checks/arm64-theme-check.py`, `tools/checks/movie-check.py` |
 | Hamurapi | `tools/checks/arm64-games-check.py`, `tools/checks/ring3hamurabi-check.py` |
 | Airwell | `tools/checks/ring3windgate-check.py` |
-| Panes | `tools/checks/arm64-lang-check.py`, `tools/checks/panes-check.py` |
+| jmux | `tools/checks/panes-check.py` |
 | Chess | `tools/checks/arm64-theme-check.py`, `tools/checks/chess-core-check.py`, `tools/checks/ring3-chess-check.py` |
 | Mines | `tools/checks/arm64-games-check.py`, `tools/checks/arm64-theme-check.py`, `tools/checks/ring3mines-check.py` |
 | Books | `tools/checks/arm64-appsize-check.py`, `tools/checks/arm64-mascot-empty-check.py`, `tools/checks/arm64-resize-check.py`, `tools/checks/arm64-sharp2x-check.py`, `tools/checks/arm64-theme-check.py`, `tools/checks/books-check.py` |

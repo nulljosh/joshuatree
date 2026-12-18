@@ -732,7 +732,7 @@ def scenario_desktop():
             nonlocal after
             after = m.frame(); return after.getpixel((1200, 935)) == DOCK_COLOUR
         if not m.wait(desktop_back, 20): return fail(tag, "after Esc the dock never came back")
-        ink = sum(1 for y in range(8, 44) for x in range(80, 280) if max(after.getpixel((x, y))) < 0x50)
+        ink = sum(1 for y in range(8, 44) for x in range(8, 88) if max(after.getpixel((x, y))) < 0x50)   # 26.21.0: the mark alone, the name left the bar
         if ink < 30: fail(tag, f"after Esc the menu bar is not back ({ink} dark pixels)")
         else: print(tag + "Esc closed her; the dock and the menu bar are back")
         m.shot(after, "09-after-esc")
