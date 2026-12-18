@@ -102,34 +102,59 @@ static void reset(void) {
     serve(1);
 }
 
+static int card0 JT_DATA = 0, card1 JT_DATA = 0;   /* the court card's rows (26.21.1), 0 when none: the dashes skip it */
 static void court(void) {   /* the centre line, dashed */
-    for (int y = TOP + 6; y < (int)win.height - 6; y += 18) rect(cw() / 2 - 1, y, 2, 10, LINE);
+    for (int y = TOP + 6; y < (int)win.height - 6; y += 18) if (!card1 || y + 10 <= card0 || y >= card1) rect(cw() / 2 - 1, y, 2, 10, LINE);
+}
+static void side(const char *s, int x, int right, int lo, int hi) {   /* a band caption, drawn only where it fits between lo and hi */
+    int w = jt_text_width(JT_FACE_BODY, s);
+    if (right) x -= w;
+    if (x >= lo && x + w <= hi) text(s, x, TOP / 2 - 8, HINT, JT_FACE_BODY);
 }
 static void scores(void) {
+    /* 26.21.1, a UI pass: the band is the scoreboard alone, You and Computer by their numbers, the rally on the left
+       and the keys on the right. What the game is waiting for moved into the court (card below). Never INK in the
+       band's text: ring3-paddle-check.py finds your paddle by INK pixels from the window's top. */
     char a[12], b[12];
     rect(0, 0, cw(), TOP, BG);
     rect(0, TOP - 1, cw(), 1, LINE);
     utoa10((unsigned)me, a); utoa10((unsigned)cpu, b);
-    int mid = cw() / 2;   /* you on the left of the line, the computer on the right, over their own halves */
-    text(a, mid - 18 - jt_text_width(JT_FACE_DISPLAY, a), 4, INK, JT_FACE_DISPLAY);
+    int mid = cw() / 2, aw = jt_text_width(JT_FACE_DISPLAY, a), bw = jt_text_width(JT_FACE_DISPLAY, b);
+    text(a, mid - 18 - aw, 4, INK, JT_FACE_DISPLAY);   /* you on the left of the line, the computer on the right */
     text(b, mid + 18, 4, INK, JT_FACE_DISPLAY);
-    const char *msg = over ? (me > cpu ? "You win. Space plays again." : "The computer wins. Space plays again.")
-                    : paused ? "Paused. p plays on." : !ready ? "Space serves   Up and Down or the mouse move" : "p pauses   esc closes";
-    text(msg, 16, TOP / 2 - 8, over && me > cpu ? WINC : HINT, JT_FACE_BODY);
-    if (ready && !over) {   /* the rally, and the best one this session, at the right end */
+    int youx = mid - 18 - aw - 14, cpux = mid + 18 + bw + 14;
+    side("You", youx, 1, 0, youx);
+    side("Computer", cpux, 0, cpux, cw());
+    int lo = youx - jt_text_width(JT_FACE_BODY, "You") - 24, hi = cpux + jt_text_width(JT_FACE_BODY, "Computer") + 24;
+    if (ready && !over) {   /* the rally, and the best one this session */
         char line[32] = "Rally "; int l = 6;
         l += utoa10((unsigned)rally, line + l);
         const char *bb = "   best "; while (*bb) line[l++] = *bb++;
         l += utoa10((unsigned)best, line + l); line[l] = 0;
-        text(line, cw() - 16 - jt_text_width(JT_FACE_BODY, line), TOP / 2 - 8, HINT, JT_FACE_BODY);
+        side(line, 16, 0, 0, lo);
+        if (!paused) side("p pauses   esc closes", cw() - 16, 1, hi, cw());
     }
+}
+static void card(void) {   /* what the game waits for, big in the court's upper half: serve, paused, or who won */
+    card0 = card1 = 0;
+    const char *head = over ? (me > cpu ? "You win" : "The computer wins") : paused ? "Paused" : !ready ? "First to 7" : 0;
+    if (!head) return;
+    const char *sub = over ? "Space or a click plays again" : paused ? "p plays on" : "Space serves. Up and Down or the mouse move.";
+    /* the headline is bold at twice its size where the window is hi-res (the Pi at 2x); DISPLAY has digits only */
+    int big = jt_scale(&win) >= 2, gap = big ? 56 : 30;
+    int y = TOP + (chh() / 2 - BS) / 2 - gap / 2 - 12; if (y < TOP + 8) y = TOP + 8;
+    int hw = jt_text_width(JT_FACE_BOLD, head) * (big ? 2 : 1), sw = jt_text_width(JT_FACE_BODY, sub);
+    unsigned hc = over && me > cpu ? WINC : HINT;   /* never INK or BALLC: the check's colours */
+    card0 = y - 6; card1 = y + gap + 26;
+    if (!big || jt_text_draw_pct(&win, JT_FACE_BOLD, (cw() - hw) / 2, y, hc, head, 200) < 0) text(head, (cw() - hw) / 2, y, hc, JT_FACE_BOLD);
+    text(sub, (cw() - sw) / 2, y + gap, HINT, JT_FACE_BODY);
 }
 static void full(void) {
 #if !defined(__i386__)
     dark = jt_dark();
 #endif
     rect(0, TOP, cw(), chh(), BG);
-    scores(); court();
+    scores(); card(); court();
     oldbx = oldby = oldly = oldry = -1;
     for (int i = 0; i < TRAIL; i++) tx[i] = ty[i] = -1;
 }
@@ -168,7 +193,7 @@ static void point(int mine) {
     if (me >= WIN_AT || cpu >= WIN_AT) { over = 1; say(me > cpu ? "paddle: you win\n" : "paddle: cpu wins\n"); }
     else serve(mine ? -1 : 1);
     rect(oldbx, oldby, BS, BS, BG); oldbx = -1;
-    scores();
+    if (over) full(); else scores();
 }
 static int clampy(int y) { if (y < TOP) y = TOP; if (y > (int)win.height - PH) y = (int)win.height - PH; return y; }
 
@@ -239,14 +264,14 @@ void _start(int argc, char **argv) {
                 if (k == JT_KEY_ESC) break;
                 if (k == JT_KEY_UP || k == 'w') { pv = -GLIDE; hold = HOLD; aim = -1; }
                 else if (k == JT_KEY_DOWN || k == 's') { pv = GLIDE; hold = HOLD; aim = -1; }
-                else if (k == 'p' && !over) { paused = !paused; scores(); }
+                else if (k == 'p' && !over && ready) { paused = !paused; full(); }
                 else if (k == ' ' && over) { reset(); full(); }
-                else if (k == ' ' && !ready) { ready = 1; scores(); }
+                else if (k == ' ' && !ready) { ready = 1; full(); }
             } else if (ev.kind == JT_EV_CLICK || ev.kind == JT_EV_DRAG) {   /* the paddle goes under the pointer; a plain click serves or plays again */
                 if (ev.b >= TOP) { aim = clampy(ev.b - PH / 2); hold = 0; }
                 if (ev.kind == JT_EV_DRAG) dragged = jt_syscall(JT_SYS_HELD, 0, 0, 0) < 0;   /* the Pi sends no click for the release */
                 else if (dragged) dragged = 0;   /* the release that ends a drag (jtsys.h): it never restarts or serves */
-                else if (ev.b >= TOP) { if (over) { reset(); full(); } else if (!ready) { ready = 1; scores(); } }
+                else if (ev.b >= TOP) { if (over) { reset(); full(); } else if (!ready) { ready = 1; full(); } }
             } else if (ev.kind == JT_EV_WHEEL) { pv = ev.a > 0 ? -GLIDE : GLIDE; hold = HOLD; aim = -1; }   /* a > 0 is wheel up, as in claude.c and portfolio.c */
             frame(); flags = JT_POLL_PRESENT;
             continue;
