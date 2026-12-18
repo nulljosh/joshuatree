@@ -120,9 +120,9 @@ pf = read("user/portfolio.c")
 rows = re.findall(r'^\s*\{"([^"]+)",\s*"[^"]*",\s*"([^"]*)",\s*PF_KIND_APP\}', pf, re.M)
 pnames = [n for n, _ in rows]
 purl = dict(rows)
-for old in ("Roost", "Voxprint", "Siftbox", "Lexly", "Sparkjar", "Hotaru", "Wiretext", "Charwork", "Brick", "Hagaki", "Healstack", "Windgate", "Tonchi", "Hikko"):
+for old in ("Roost", "Voxprint", "Siftbox", "Lexly", "Sparkjar", "Hotaru", "Wiretext", "Charwork", "Brick", "Hagaki", "Healstack", "Windgate", "Tonchi", "Hikko", "Notate", "Thinkpond", "Intake", "Bookrank", "Scrounge"):
     check(old not in pnames, "Portfolio catalog has no %r row" % old)
-for new, host in (("Atlin", "atlin"), ("Notate", "notate"), ("Mailbag", "mailbag"), ("Thinkpond", "hikko"), ("Patois", "lexly"), ("Airwell", "airwell"), ("Intake", "intake")):
+for new, host in (("Atlin", "atlin"), ("Machaon", "machaon"), ("Mailbag", "mailbag"), ("Melete", "melete"), ("Patois", "patois"), ("Airwell", "airwell"), ("Kernel", "kernel"), ("Scrounger", "scrounge")):
     check(purl.get(new, "").startswith(host + ".jaybulb.com"), "Portfolio row %s answers at %s.jaybulb.com (got %r)" % (new, host, purl.get(new)))
 for old_host in ("roost.", "siftbox.", "voxprint."):
     check(old_host not in pf, "Portfolio never shows the %s address" % old_host)

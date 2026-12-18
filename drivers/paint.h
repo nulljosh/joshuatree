@@ -19,4 +19,8 @@ struct paint_cb {
 };
 void paint(const struct lay *o, const struct paint_target *t, const struct paint_cb *cb);
 void paint_rect(const struct paint_target *t, int x, int y, int w, int h, unsigned argb);   /* buffer pixels, blended by alpha */
+/* 26.26.0: a picture of sw by sh drawn w by h, smoothed, what is see-through let through. ch 1 to 4: that many bytes a pixel;
+   0: words of 0xTTRRGGBB, T how see-through, which is also what paint_shrink makes of one to keep it smaller. */
+void paint_image(const struct paint_target *t, const void *px, int ch, int sw, int sh, int x, int y, int w, int h);
+void paint_shrink(const void *px, int ch, int sw, int sh, unsigned *out, int w, int h);
 #endif

@@ -8,10 +8,10 @@ A stub server on the host serves a page with a line of text, a 120x80 PNG (red, 
   - the window logs where it drew each image, and a screendump there shows red with the blue band 40 px down, and green;
   - a progressive JPEG (6.46.0, 200x150) loads as "browser: image 4 200x150";
   - the server saw all four image requests after the page;
-  - a second page with eighteen small PNGs loads the first sixteen (6.86.0, eight from 6.36.0) and never asks for the
-    seventeenth.
-Discriminating: drop load_images() from show() in browser.c and nothing is logged or drawn; set IMG_MAX back to 8 and
-the sixteenth image never loads.
+  - a second page with a WebP and seventy small PNGs, each written twice, loads the first 64 pictures (26.26.0; sixteen from
+    6.86.0), never asks for the 65th, and asks for none twice.
+Discriminating: drop load_images() from show() in browser.c and nothing is logged or drawn; set IMG_MAX back to 16
+and the 64th image never loads.
 Skips (exit 0) when clang's aarch64 target, ld.lld, qemu-system-aarch64 or PIL is missing.
 Usage: tools/checks/arm64-images-check.py   (from the repo root)
 """
@@ -22,7 +22,7 @@ root = Path(__file__).resolve().parents[2]
 arch = root / "arch/arm64"
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 try:
-    from PIL import Image
+    from PIL import Image, ImageDraw
     from scratch import scratch_dir
 except ImportError:
     print("SKIP: PIL is not installed"); sys.exit(0)
@@ -38,9 +38,10 @@ b = io.BytesIO(); Image.new("RGB", (200, 150), (200, 120, 40)).save(b, "JPEG", q
 PAGE = (b"<html><head><title>Pictures</title></head><body><p>Pictures follow.</p>"
         b"<img src=/red.png alt=red><img src='pic.jpg'><img src=\"/missing.png\"><img src=/prog.jpg><p>After the pictures.</p></body></html>")
 b = io.BytesIO(); Image.new("RGB", (24, 16), (200, 200, 40)).save(b, "PNG"); DOT = b.getvalue()
-MANY = b"<html><body><p>Eighteen small pictures.</p>" + b"".join(b"<img src=/d%d.png>" % k for k in range(1, 19)) + b"<p>After them.</p></body></html>"
+MANY = b"<html><body><p>Seventy small pictures, each twice, after a big WebP.</p><img src=/leaf.webp>" + b"".join(b"<img src=/d%d.png><img src=/d%d.png>" % (k, k) for k in range(1, 71)) + b"<p>After them.</p></body></html>"
+LEAF = Image.new("RGBA", (320, 320), (0, 0, 0, 0)); ImageDraw.Draw(LEAF).ellipse((20, 20, 300, 300), fill=(40, 170, 60, 255)); _b = io.BytesIO(); LEAF.save(_b, "WEBP", quality=80); LEAF = _b.getvalue()
 FILES = {"/pics": (PAGE, "text/html"), "/red.png": (PNG, "image/png"), "/pic.jpg": (JPG, "image/jpeg"), "/prog.jpg": (PJPG, "image/jpeg"), "/many": (MANY, "text/html")}
-FILES.update({"/d%d.png" % k: (DOT, "image/png") for k in range(1, 19)})
+FILES.update({"/d%d.png" % k: (DOT, "image/png") for k in range(1, 71)}); FILES["/leaf.webp"] = (LEAF, "image/webp")
 seen = []
 class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
@@ -124,8 +125,10 @@ try:
     else: check("image 2's place was logged", False, out[-400:])
     key("ctrl", "l"); n = len(uart())
     type_text("http://10.0.2.2:%d/many" % port); key("ret")
-    ok = wait_for("browser: image 16 24x16", 40, n); time.sleep(1.0)
-    check("a page's first sixteen images load (6.86.0), and no more", ok and "browser: image 17" not in uart()[n:] and "/d17.png" not in seen, uart()[n:][-500:])
+    ok = wait_for("browser: image 64 24x16", 90, n); time.sleep(1.0)
+    check("a page's first 64 pictures load (26.26.0), and no more", ok and "browser: image 65" not in uart()[n:] and "/d64.png" not in seen, uart()[n:][-500:])
+    check("the same picture twice is fetched once", seen.count("/d5.png") == 1, seen[-70:])
+    m = re.search(r"browser: image 1 (\d+)x(\d+)", uart()[n:]); check("a WebP is decoded, and kept small enough to leave the others room", m and m[1] == m[2] and 140 < int(m[1]) <= 173, m and m[0])
 finally:
     if q: q.kill(); q.wait()
     server.shutdown()

@@ -290,6 +290,18 @@ static int pg_slot = -1; static int pg_up, pg_due;
 static struct { int k, w, h; unsigned off; } pg_pic[8]; static unsigned pg_n;
 static unsigned long pg_text; static unsigned pg_text_n;
 static char pg_ev[6144]; static unsigned pg_eh, pg_et; static int pg_last = -1;   /* [pg_eh, pg_et) unread; pg_last: where the last line starts, when it is a move */
+/* 26.25.0: what the page asked for and has not been given. pg_id says which ask an answer is for: the page may have been left since. */
+static char pg_url[1024]; static int pg_ask, pg_status; static unsigned pg_id, pg_cap; static unsigned long pg_buf; static long pg_got;   /* pg_ask: 0 nothing, 1 asked, 2 answered */
+int tls_entropy(unsigned char *out, unsigned n);   /* rng.h */
+unsigned page_asked(const char **url) { if (pg_slot < 0 || pg_ask != 1 || !apps[pg_slot].cur) return 0; if (url) *url = pg_url; return pg_id; }
+void page_answer(unsigned id, int status, const char *body, unsigned n) {   /* status below 0: nothing came */
+    if (pg_slot < 0 || pg_ask != 1 || id != pg_id || !apps[pg_slot].cur) return;
+    struct app *was = ap; ap = &apps[pg_slot];
+    pg_got = -5; pg_status = status;
+    if (status >= 0 && n > pg_cap) pg_got = -7;
+    else if (status >= 0 && (!n || user_writable(pg_buf, n))) { for (unsigned i = 0; i < n; i++) ((char *)pg_buf)[i] = body[i]; pg_got = (long)n; }
+    ap->kick = 1; ap = was; pg_ask = 2;
+}
 int page_live(void) { return pg_slot >= 0 && pg_up && apps[pg_slot].cur; }
 int page_due(void) { return pg_due; }
 void page_drawn(void) { pg_due = 0; }
@@ -317,8 +329,8 @@ const char *page_text(unsigned *n) {   /* the page as its scripts have changed i
     return ok ? (const char *)pg_text : 0;
 }
 void page_text_read(void) { pg_text = 0; }
-void page_begin(unsigned slot) { pg_slot = (int)slot; pg_up = pg_due = 0; pg_n = pg_eh = pg_et = 0; pg_last = -1; pg_text = 0; }
-void page_gone(unsigned slot) { if ((int)slot == pg_slot) { pg_slot = -1; pg_up = pg_due = 0; pg_n = 0; pg_text = 0; } }   /* from app_end */
+void page_begin(unsigned slot) { pg_slot = (int)slot; pg_up = pg_due = 0; pg_n = pg_eh = pg_et = 0; pg_last = -1; pg_text = 0; pg_ask = 0; }
+void page_gone(unsigned slot) { if ((int)slot == pg_slot) { pg_slot = -1; pg_up = pg_due = 0; pg_n = 0; pg_text = 0; pg_ask = 0; } }   /* from app_end */
 void page_end(void) {   /* the page is being left */
     if (pg_slot < 0) return;
     struct app *was = ap, *a = &apps[pg_slot]; int busy = 0;
@@ -362,6 +374,30 @@ long app_page(unsigned long op, unsigned long a, unsigned long b) {
         for (unsigned i = 0; i < n; i++) ((char *)a)[i] = pg_ev[pg_eh + i];
         pg_eh += n + 1; pg_last = pg_eh > (unsigned)pg_last ? -1 : pg_last;
         return n;
+    }
+    if (op == 6) {
+        if (pg_ask) return -16;
+        if (!user_in_range(a, 24)) return -14;
+        unsigned long url = ((const volatile unsigned long *)a)[0], buf = ((const volatile unsigned long *)a)[1];
+        unsigned n = ((const volatile unsigned *)a)[4], cap = ((const volatile unsigned *)a)[5];
+        if (!n || n >= sizeof pg_url || cap > (8u << 20)) return -22;
+        if (!user_in_range(url, n)) return -14;
+        for (unsigned i = 0; i < n; i++) { char c = ((const volatile char *)url)[i]; if (c <= ' ' || c > '~') return -22; pg_url[i] = c; }   /* no space or line end: it goes into a request */
+        pg_url[n] = 0; pg_buf = buf; pg_cap = cap; pg_id++; if (!pg_id) pg_id = 1; pg_ask = 1;
+        return 0;
+    }
+    if (op == 7) {
+        if (pg_ask != 2) return pg_ask ? -11 : -22;
+        if (!user_writable(a, 4)) return -14;
+        *(int *)a = pg_status; pg_ask = 0;
+        return pg_got;
+    }
+    if (op == 8) {
+        unsigned char t[256];
+        if (!b || b > sizeof t || !user_writable(a, b)) return -14;
+        if (!tls_entropy(t, (unsigned)b)) return -5;
+        for (unsigned i = 0; i < b; i++) { ((unsigned char *)a)[i] = t[i]; ((volatile unsigned char *)t)[i] = 0; }
+        return 0;
     }
     if (op == 5) { if (!b || b > (4u << 20) || !user_in_range(a, b)) return -14; pg_text = a; pg_text_n = (unsigned)b; return 0; }
     return -22;

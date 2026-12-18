@@ -7,7 +7,7 @@ Boots the virt build with four cores, a card, a keyboard, a tablet and a network
      later and the page around it is not.
   2. A drag over it reaches the page's pointer listeners: the triangle goes green and the line under it says how far.
      The wheel over it goes to the page, which asked for it.
-  3. knot.html, three.js itself (r128, tools/web/gl/three.min.js.gz): it is up, turns, and a drag turns it too.
+  3. knot.html, three.js itself (r128, landing/three.min.js): it is up, turns, and a drag turns it too.
   4. 26.24.0: wait.html is spin.html with a picture the server holds back for 12 s: the triangle goes on turning while the
      network is busy, as it must while Samantha thinks (browser_tick, nettask_doing). It stood still before.
   5. Another address ends the running page (`left its page`) and draws as ever; so does closing the window.
@@ -15,7 +15,7 @@ Boots the virt build with four cores, a card, a keyboard, a tablet and a network
   first picture. What the pictures hold is checked on the host against Chrome's by webgl-host-check.py. Skips (exit 0) when
   clang's aarch64 target, ld.lld, qemu-system-aarch64, mtools or PIL is missing.
 """
-import gzip, http.server, json, re, shutil, socket, subprocess, sys, threading, time
+import http.server, json, re, shutil, socket, subprocess, sys, threading, time
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[2]
@@ -36,8 +36,9 @@ slow_asked, slow_sent = threading.Event(), threading.Event()
 class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/slow.png": slow_asked.set(); time.sleep(12); slow_sent.set()
-        p = pages / Path(self.path).name; z = pages / (Path(self.path).name + ".gz")
-        body = b"" if self.path == "/empty.html" else b"<html><body><h1>An ordinary page</h1></body></html>" if self.path == "/plain.html" else (pages / "spin.html").read_bytes().replace(b"</p>", b'</p><img src="/slow.png" width="20" height="20">', 1) if self.path == "/wait.html" else p.read_bytes() if p.is_file() else gzip.decompress(z.read_bytes()) if z.is_file() else None
+        p = pages / Path(self.path).name
+        if not p.is_file(): p = root / "landing" / p.name   # knot.html and three.min.js are live on the site too (26.25.0): one copy, landing/
+        body = b"" if self.path == "/empty.html" else b"<html><body><h1>An ordinary page</h1></body></html>" if self.path == "/plain.html" else (pages / "spin.html").read_bytes().replace(b"</p>", b'</p><img src="/slow.png" width="20" height="20">', 1) if self.path == "/wait.html" else p.read_bytes() if p.is_file() else None
         self.send_response(200 if body is not None else 404)
         body = body if body is not None else b"missing"
         self.send_header("Content-Type", "text/html")

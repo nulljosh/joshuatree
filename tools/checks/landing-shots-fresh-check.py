@@ -42,7 +42,7 @@ for t in have:
     if t not in M.PROGRAM and t not in M.KERNEL: fails.append(f"sources.json lists {t}, which is not a tile")
 read = lambda *p: open(os.path.join(M.ROOT, *p), encoding="utf-8").read()
 names = {prog: name for name, prog in re.findall(r'^    \{"([^"]+)", user_(\w+),', read("kernel", "ring3app.c"), re.M)}
-wall = dict(re.findall(r'shots/(app-\w+)\.webp"(?:(?!</figure>).)*?class="wall-name"[^>]*>([^<]+)<', read("landing", "index.html"), re.S))
+wall = dict(re.findall(r'shots/(app-\w+)\.webp(?:\?v=[\d.]+)?"(?:(?!</figure>).)*?class="wall-name"[^>]*>([^<]+)<', read("landing", "index.html"), re.S))
 if not names or not wall: fails.append("no app names found in kernel/ring3app.c or no tiles in landing/index.html: this check needs its patterns fixed")
 for t, shown in wall.items():
     real = names.get(M.PROGRAM.get(t))

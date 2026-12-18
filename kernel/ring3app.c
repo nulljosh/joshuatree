@@ -2,7 +2,7 @@
    1.7.11: Toroid joins it, and the launcher became one table (RING3_APPS).
    1.7.12: Calculator joins it, the third app out.
    1.7.14: Quotes joins it, the fourth app out.
-   2.0: Bookrank joins it, the fifth app out.
+   2.0: Kernel joins it, the fifth app out.
    1.8.22: Homeqi joins it, the sixth app out.
    1.9.1: Tonchi joins it, the seventh app out.
    1.9.2: Plan joins it, the eighth app out.
@@ -13,14 +13,14 @@
    1.9.7: Contacts joins it, the thirteenth app out.
    1.9.8: Hikko joins it, the fourteenth app out.
    1.9.9: Reminders joins it, the fifteenth app out.
-   1.9.11: Scrounge joins it, the sixteenth app out, with one new syscall (SYS_HTTP_GET).
+   1.9.11: Scrounger joins it, the sixteenth app out, with one new syscall (SYS_HTTP_GET).
    1.9.12: Calendar joins it, the seventeenth app out.
    1.9.13: Search joins it, the eighteenth app out, with one new syscall (SYS_READDIR).
-   1.9.19: Epiphany joins it, the nineteenth app out, on SYS_HTTP_GET like Scrounge.
+   1.9.19: Epiphany joins it, the nineteenth app out, on SYS_HTTP_GET like Scrounger.
 
    Roadmap 2.0 says apps leave the kernel, so a crash in one cannot take
    the machine down. Keyrate, the smallest real app, went first; Toroid,
-   Calculator, Quotes, Bookrank, Homeqi, Tonchi, Plan, Fieldbook, Clock, Portfolio, Activity, Contacts, Hikko, Reminders, Scrounge, Calendar and Search followed the same path. Each app's dock entry lands here,
+   Calculator, Quotes, Kernel, Homeqi, Tonchi, Plan, Fieldbook, Clock, Portfolio, Activity, Contacts, Hikko, Reminders, Scrounger, Calendar and Search followed the same path. Each app's dock entry lands here,
    and everything else stays as it was: gui_launch_from_dock has already
    drawn the window chrome and set the viewport by the time this runs,
    just as for an in-kernel app.
@@ -125,7 +125,7 @@ static const struct ring3_app RING3_APPS[] = {
     {"Toroid", user_toroid, USER_TOROID_LEN, USER_TOROID_CLEN, USER_TOROID_SUM, "TOROID.BIN"},
     {"Calculator", user_calculator, USER_CALCULATOR_LEN, USER_CALCULATOR_CLEN, USER_CALCULATOR_SUM, "CALC.BIN"},
     {"Quotes", user_quotes, USER_QUOTES_LEN, USER_QUOTES_CLEN, USER_QUOTES_SUM, "QUOTES.BIN"},
-    {"Bookrank", user_bookrank, USER_BOOKRANK_LEN, USER_BOOKRANK_CLEN, USER_BOOKRANK_SUM, "BOOKRANK.BIN"},
+    {"Kernel", user_bookrank, USER_BOOKRANK_LEN, USER_BOOKRANK_CLEN, USER_BOOKRANK_SUM, "BOOKRANK.BIN"},
     {"Patois", user_tonchi, USER_TONCHI_LEN, USER_TONCHI_CLEN, USER_TONCHI_SUM, "TONCHI.BIN"},
     {"Fieldbook", user_fieldbook, USER_FIELDBOOK_LEN, USER_FIELDBOOK_CLEN, USER_FIELDBOOK_SUM, "FIELDBOOK.BIN"},
     {"Clock", user_clock, USER_CLOCK_LEN, USER_CLOCK_CLEN, USER_CLOCK_SUM, "CLOCK.BIN"},
@@ -134,7 +134,7 @@ static const struct ring3_app RING3_APPS[] = {
     {"Contacts", user_contacts, USER_CONTACTS_LEN, USER_CONTACTS_CLEN, USER_CONTACTS_SUM, "CONTACTS.BIN"},
     {"Thinkpond", user_hikko, USER_HIKKO_LEN, USER_HIKKO_CLEN, USER_HIKKO_SUM, "HIKKO.BIN"},
     {"Reminders", user_reminders, USER_REMINDERS_LEN, USER_REMINDERS_CLEN, USER_REMINDERS_SUM, "REMINDERS.BIN"},
-    {"Scrounge", user_curbfind, USER_CURBFIND_LEN, USER_CURBFIND_CLEN, USER_CURBFIND_SUM, "CURBFIND.BIN"},
+    {"Scrounger", user_curbfind, USER_CURBFIND_LEN, USER_CURBFIND_CLEN, USER_CURBFIND_SUM, "CURBFIND.BIN"},
     {"Calendar", user_calendar, USER_CALENDAR_LEN, USER_CALENDAR_CLEN, USER_CALENDAR_SUM, "CALENDAR.BIN"},
     {"Search", user_search, USER_SEARCH_LEN, USER_SEARCH_CLEN, USER_SEARCH_SUM, "SEARCH.BIN"},
     {"Epiphany", user_epiphany, USER_EPIPHANY_LEN, USER_EPIPHANY_CLEN, USER_EPIPHANY_SUM, "EPIPHANY.BIN"},
@@ -489,7 +489,7 @@ void ring3app_autoopen_run(int mx, int my){
     if (ring3app_autoopen_slot < 0) return;
     int slot = ring3app_autoopen_slot; ring3app_autoopen_slot = -1;
     editor_mouse_x = mx; editor_mouse_y = my;
-    gui_launch_from_dock(slot); /* Keyrate's, Toroid's, Calculator's, Quotes', Bookrank's, Homeqi's, Tonchi's, Plan's, Fieldbook's, Clock's, Portfolio's, Activity's, Contacts', Hikko's, Reminders', Scrounge's, Calendar's or Search's APPS slot */
+    gui_launch_from_dock(slot); /* Keyrate's, Toroid's, Calculator's, Quotes', Kernel's, Homeqi's, Tonchi's, Plan's, Fieldbook's, Clock's, Portfolio's, Activity's, Contacts', Hikko's, Reminders', Scrounger's, Calendar's or Search's APPS slot */
     if (fbpoke_armed) { fbpoke_armed = 0; fbpoke_run(); }
     if (brkpoke_armed) { brkpoke_armed = 0; brkpoke_run(); }
     gui_draw_desktop(-1, -1, 0, 0);

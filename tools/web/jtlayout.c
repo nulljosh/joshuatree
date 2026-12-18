@@ -8,6 +8,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+/* a file to read, or 0: on Linux a folder opens too, and tells its size as LONG_MAX */
+static FILE *file_at(const char *path) { struct stat st; return stat(path, &st) == 0 && S_ISREG(st.st_mode) ? fopen(path, "rb") : 0; }
 #include "dom.h"
 #include "css.h"
 #include "layout.h"
@@ -23,9 +26,19 @@ static char *js_load(void *u, int k, const char *src, unsigned *n) {   /* 26.3.0
     char path[2048]; snprintf(path, sizeof path, "%s/%s", dir, src);
     return slurp(path, n);
 }
+static const char *js_at;
+static char *js_get(void *u, const char *url, unsigned *n, int *status) {   /* 26.25.0: modules and fetch, from beside the page too, as jsdom-host.c's */
+    (void)u; const char *sl = strrchr(js_at, '/'); size_t k = sl ? (size_t)(sl - js_at) + 1 : 0;
+    if (!k || strncmp(url, js_at, k)) return 0;
+    char path[2048]; snprintf(path, sizeof path, "%s/%.*s", dir, (int)strcspn(url + k, "?#"), url + k);
+    char *b = slurp(path, n); *status = b ? 200 : 404;
+    if (!b) { b = calloc(1, 1); *n = 0; }
+    return b;
+}
 #endif
 #include "paint.h"
 #include "png.h"
+#include "webp.h"
 
 #include "webtext.h"
 static char dir[1024];
@@ -33,15 +46,16 @@ static const struct dom *D;
 static int f_image(void *u, int k, int *w, int *h) {   /* a PNG's size from its IHDR */
     (void)u; const char *src; unsigned sn; *w = *h = 0;
     if (!dom_attr(D, k, "src", &src, &sn) || sn > 900) return 0;
+    for (unsigned i = 0; i < sn; i++) if (src[i] == '?') sn = i;
     char path[2048]; snprintf(path, sizeof path, "%s/%.*s", dir, (int)sn, src);
-    FILE *f = fopen(path, "rb"); if (!f) return 0;
+    FILE *f = file_at(path); if (!f) return 0;
     unsigned char b[24]; size_t got = fread(b, 1, 24, f); fclose(f);
     if (got < 24 || memcmp(b + 1, "PNG", 3)) return 0;
     *w = (int)((unsigned)b[16] << 24 | b[17] << 16 | b[18] << 8 | b[19]) * CSS_FX; *h = (int)((unsigned)b[20] << 24 | b[21] << 16 | b[22] << 8 | b[23]) * CSS_FX;
     return 1;
 }
 static char *slurp(const char *path, unsigned *n) {
-    FILE *f = fopen(path, "rb"); if (!f) return 0;
+    FILE *f = file_at(path); if (!f) return 0;
     fseek(f, 0, SEEK_END); long z = ftell(f); fseek(f, 0, SEEK_SET);
     char *b = malloc((size_t)z + 1); *n = (unsigned)fread(b, 1, (size_t)z, f); fclose(f); b[*n] = 0; return b;
 }
@@ -59,16 +73,14 @@ static void p_text(void *u, const struct css_style *s, const char *t, unsigned n
 static void p_image(void *u, int k, int x, int y, int w, int h, const struct paint_target *t) {
     (void)u; const char *src; unsigned sn;
     if (!dom_attr(D, k, "src", &src, &sn) || sn > 900 || w <= 0 || h <= 0) return;
+    for (unsigned i = 0; i < sn; i++) if (src[i] == '?') sn = i;
     char path[2048]; snprintf(path, sizeof path, "%s/%.*s", dir, (int)sn, src);
     FILE *f = fopen(path, "rb"); if (!f) return;
     static unsigned char buf[8 << 20]; unsigned n = (unsigned)fread(buf, 1, sizeof buf, f); fclose(f);
     unsigned char *pxs; unsigned iw, ih, ch;
-    if (png_decode(buf, n, &pxs, &iw, &ih, &ch) != 0) return;
-    for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) {
-        int X = x + i, Y = y + j; if (X < 0 || Y < 0 || X >= t->w || Y >= t->h) continue;
-        const unsigned char *p = pxs + ((unsigned)(j * (int)ih / h) * iw + (unsigned)(i * (int)iw / w)) * ch;
-        t->px[(long)Y * t->pitch + X] = ch >= 3 ? (unsigned)p[0] << 16 | p[1] << 8 | p[2] : (unsigned)p[0] * 0x010101u;
-    }
+    if (webp_size(buf, n, &iw, &ih)) { ch = 4; if (webp_decode(buf, n, &pxs, &iw, &ih) != 0) return; }
+    else if (png_decode(buf, n, &pxs, &iw, &ih, &ch) != 0) return;
+    paint_image(t, pxs, (int)ch, (int)iw, (int)ih, x, y, w, h);
     free(pxs);
 }
 static int p_checked(void *u, int k) { (void)u; return dom_attr(D, k, "checked", 0, 0); }
@@ -87,6 +99,7 @@ int main(int argc, char **argv) {
     if (js_url) {
 #ifdef JT_JS
         unsigned cn; char *clicks = clicks_file ? slurp(clicks_file, &cn) : 0;
+        js_at = js_url; jsdom_net(js_get, 0);
         unsigned jn; char *j = jsdom_run(html, n, js_url, clicks, &jn, js_say, js_load, 0);
         if (j) { html = j; n = jn; } else fprintf(stderr, "jtlayout: the scripts did not run, the page lays out as it came\n");
 #else

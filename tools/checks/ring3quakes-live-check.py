@@ -4,7 +4,7 @@
 18.11.1: and a price alert that fires shows in red in Epiphany's own command bar (the i386 kernel has no menu bar notices).
 
 Headless only (-display none). CI never touches the live site: the reply comes from a loopback stub, the way
-tools/checks/ring3bookrank-live-check.py serves Bookrank. The stub's good reply is not hand-written: it is what
+tools/checks/ring3bookrank-live-check.py serves Kernel. The stub's good reply is not hand-written: it is what
 worker.js's own handleQuakes() produces when its USGS fetch returns a small fixed feed and request.cf says Vancouver,
 and handleWxAlerts() the same with a fixed Environment Canada feed, so a change to the Worker's wire changes what the
 guest sees and this check notices.

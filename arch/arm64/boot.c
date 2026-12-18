@@ -122,6 +122,15 @@ static void app_key(unsigned code) {   /* a key down for the app in front, as th
     else if (!k) k = ask_char(code);
     if (k) app_push(1, k, 0);
 }
+static void wheel_turn(int v) {   /* 26.27.0: the window in front scrolls: an app's list by the arrow keys it already reads, a page, or the Terminal's lines */
+#if !defined(PI_BUILD) || defined(SCREEN_SELFTEST)
+    con_quiet = 1; uart_puts("wheel "); if (v < 0) uart_putc('-'); uart_dec((unsigned)(v < 0 ? -v : v)); uart_putc('\n');
+#endif
+    if (login_live || spot_live) return;
+    if (app_front) { for (int n = v < 0 ? -v : v, i = 0; i < n && i < 4; i++) app_push(1, v > 0 ? 256 : 257, 0); }
+    else if (browser_live) browser_wheel(v);
+    else if (!brick_live && !clock_live && !settings_live && !calc_front) con_wheel(v);
+}
 /* The Pi took no keys for its first few seconds on the desktop (roadmap). These stamps find out why on the board: when the
    first key arrived after the desktop, and any step of the main loop that held the keys up for 100 ms or more in the first
    half minute. They go to the UART and to `boottime` in the Terminal, never the Console, whose picture checks hold still.
@@ -228,13 +237,13 @@ void input_event(struct input_event e) {
         mouse_moved = 1;
     } else if (e.type == 2) {                                                                              /* EV_REL: a mouse, clamped to the screen */
         int v = (int)e.value;
-        if (e.code == 8) { wheel_acc += settings_natural() ? -v : v; return; }   /* REL_WHEEL: only the Browser reads it, once per report (the SYN below), so a burst of notches is one scroll and one paint */
+        if (e.code == 8) { wheel_acc += settings_natural() ? -v : v; return; }   /* REL_WHEEL: read once per report (the SYN below), so a burst of notches is one scroll and one paint */
         if (e.code < 2) v = settings_point((int)e.code, v);   /* 26.24.0: Settings, Mouse */
         if (e.code == 0) { int x = (int)mouse_x + v; mouse_x = x < 0 ? 0 : x >= (int)fb_w ? (int)fb_w - 1 : (unsigned)x; }
         else if (e.code == 1) { int y = (int)mouse_y + v; mouse_y = y < 0 ? 0 : y >= (int)fb_h ? (int)fb_h - 1 : (unsigned)y; }
         mouse_moved = 1;
     } else if (e.type == 0 && (mouse_moved || wheel_acc)) {                                                /* EV_SYN: one report done */
-        if (wheel_acc) { int v = wheel_acc; wheel_acc = 0; browser_wheel(v); }
+        if (wheel_acc) { int v = wheel_acc; wheel_acc = 0; wheel_turn(v); }
         if (!mouse_moved) return;
 #if !defined(PI_BUILD) || defined(SCREEN_SELFTEST)   /* 15.12.0: over a millisecond a report on the board's serial line; the screen check reads it */
         con_quiet = 1;   /* the UART only: every report would scroll the Console */

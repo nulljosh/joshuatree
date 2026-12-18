@@ -17,7 +17,7 @@ void uart_putc(char c);
 void uart_dec(unsigned v);
 int text_raster(void *u, ttf_font_t *f, unsigned cp, int size64, int shift64, struct webtext_glyph *g);   /* text.c */
 int browser_image_of(const char *src, unsigned n);   /* browser.c: the page's image k for an <img src>, or -1 */
-const unsigned *browser_image(unsigned k, unsigned *w, unsigned *h);
+const unsigned *browser_image(unsigned k, unsigned *w, unsigned *h); int browser_image_size(unsigned k, unsigned *w, unsigned *h);
 unsigned browser_images_loaded(void);
 
 /* About 3.3 MiB in all, from the heap once at boot (web_init, before any heap_mark can rewind it), not static: the swap
@@ -74,7 +74,7 @@ static int img_size(void *u, int k, int *w, int *h) {   /* the size the page's c
     *w = *h = 0;
     if (!dom_attr(&d, k, "src", &src, &sn)) return 0;
     int i = browser_image_of(src, sn);
-    if (i < 0 || !browser_image((unsigned)i, &iw, &ih)) return 0;
+    if (i < 0 || !browser_image_size((unsigned)i, &iw, &ih)) return 0;
     *w = (int)iw * CSS_FX; *h = (int)ih * CSS_FX;
     return 1;
 }
@@ -165,10 +165,7 @@ static void p_image(void *u, int k, int x, int y, int w, int h, const struct pai
     int i = browser_image_of(src, sn);
     const unsigned *px = i >= 0 ? browser_image((unsigned)i, &iw, &ih) : 0;
     if (!px) return;
-    for (int j = y < 0 ? -y : 0; j < h && y + j < t->h; j++) {   /* 26.23.0: only what shows, and in long: a tall enough <img> read past its pixels */
-        const unsigned *row = px + (long)j * (int)ih / h * iw;
-        for (int c = x < 0 ? -x : 0; c < w && x + c < t->w; c++) t->px[(long)(y + j) * t->pitch + x + c] = row[(long)c * (int)iw / w] & 0xFFFFFF;
-    }
+    paint_image(t, px, 0, (int)iw, (int)ih, x, y, w, h);   /* 26.23.0: only what shows, and in long: a tall enough <img> read past its pixels */
 }
 static int p_checked(void *u, int k) { (void)u; for (unsigned i = 0; i < nck; i++) if (ck[i].node == k) return ck[i].on; return dom_attr(&d, k, "checked", 0, 0); }   /* 26.8.0: as clicked */
 static int link_of(int k) {   /* the <a href> k is in, or -1 */
@@ -226,7 +223,7 @@ static void tell_links(int x, int y, int w, int h, int scroll, int zoom2) {
         int cx = (cb[j].x0 + cb[j].x1) / 2 * zoom2 / 2 / CSS_FX, cy = (cb[j].y0 + cb[j].y1) / 2 * zoom2 / 2 / CSS_FX - scroll;
         if (cx < 0 || cx >= w || cy < 0 || cy >= h || (cy + scroll >= seen_lo && cy + scroll < seen_hi)) continue;
         uart_puts("browser: shows field "); uart_puts(d.n[c].tag); uart_puts(" at "); uart_dec((unsigned)(x + cx)); uart_puts(","); uart_dec((unsigned)(y + cy));
-        uart_putc(' '); uart_attr(c, "name"); uart_puts("\n");
+        uart_putc(' '); uart_attr(c, !dom_attr(&d, c, "name", 0, 0) && dom_attr(&d, c, "title", 0, 0) ? "title" : "name"); uart_puts("\n");   /* 26.25.0: a button with no name goes by its tooltip */
     }
     if (scroll + h > seen_lo && scroll < seen_hi) { if (scroll < seen_lo) seen_lo = scroll; if (scroll + h > seen_hi) seen_hi = scroll + h; }   /* 26.9.0: overlapping, grown */
     else { seen_lo = scroll; seen_hi = scroll + h; }
@@ -326,6 +323,7 @@ static int el_num(int k) {   /* the data-jt-n user/jsdom.c stamped on k, or -1 *
 }
 int web_canvas_at(int px, int py) { int k = ready && laid_w >= 0 ? node_at(px, py) : -1; return k >= 0 && num_attr(k, "data-jt-canvas", 0); }   /* 26.23.0: a running page's picture is what is under that point */
 int web_wheels(void) { int r = root_el(); return ready && r >= 0 && dom_attr(&d, r, "data-jt-wheel", 0, 0); }   /* and it listens for the wheel */
+int web_modal(void) { int r = root_el(); return ready && r >= 0 && dom_attr(&d, r, "data-jt-modal", 0, 0); }   /* 26.25.0: an open dialog stands before the page */
 int web_listens(void) { int r = root_el(); return ready && r >= 0 && dom_attr(&d, r, "data-jt-click", 0, 0); }
 int web_click_at(int px, int py) {
     int r = root_el();

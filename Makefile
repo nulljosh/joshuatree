@@ -238,7 +238,7 @@ user/quotes.o: user/quotes.c user/quotes_deck.h user/jtsys.h user/libjt/text.h
 user/quotes.bin: user/quotes.o user/libjt.a user/note.ld boot/memmap.ld
 	$(LD) -m elf_i386 -T user/note.ld --oformat binary -o $@ user/quotes.o user/libjt.a
 
-# 2.0: Bookrank, the fifth app out of the kernel, built the same way.
+# 2.0: Kernel, the fifth app out of the kernel, built the same way.
 user/bookrank.o: user/bookrank.c user/jtsys.h drivers/vgafont.h
 	$(CC) $(USER_CFLAGS) -c $< -o $@
 
@@ -309,7 +309,7 @@ user/reminders.o: user/reminders.c user/jtsys.h drivers/vgafont.h
 user/reminders.bin: user/reminders.o user/libjt.a user/note.ld boot/memmap.ld
 	$(LD) -m elf_i386 -T user/note.ld --oformat binary -o $@ user/reminders.o user/libjt.a
 
-# 1.9.11: Scrounge, the sixteenth app out of the kernel, built the same way.
+# 1.9.11: Scrounger, the sixteenth app out of the kernel, built the same way.
 user/curbfind.o: user/curbfind.c user/jtsys.h user/libjt/text.h
 	$(CC) $(USER_CFLAGS) -c $< -o $@
 
@@ -323,7 +323,7 @@ user/calendar.o: user/calendar.c user/jtsys.h drivers/vgafont.h
 user/calendar.bin: user/calendar.o user/libjt.a user/note.ld boot/memmap.ld
 	$(LD) -m elf_i386 -T user/note.ld --oformat binary -o $@ user/calendar.o user/libjt.a
 
-# 1.9.19: Epiphany, the nineteenth app out of the kernel, on SYS_HTTP_GET like Scrounge.
+# 1.9.19: Epiphany, the nineteenth app out of the kernel, on SYS_HTTP_GET like Scrounger.
 user/epiphany.o: user/epiphany.c user/jtsys.h drivers/vgafont.h
 	$(CC) $(USER_CFLAGS) -c $< -o $@
 
@@ -728,9 +728,8 @@ LIMINE_BRANCH := v9.x-binary
 LIMINE_DIR := build/limine
 
 $(LIMINE_DIR)/limine.h:
-	rm -rf $(LIMINE_DIR)
 	mkdir -p build
-	git clone --depth 1 --branch $(LIMINE_BRANCH) https://github.com/limine-bootloader/limine.git $(LIMINE_DIR)
+	for i in 1 2 3 4; do rm -rf $(LIMINE_DIR); git clone --depth 1 --branch $(LIMINE_BRANCH) https://github.com/limine-bootloader/limine.git $(LIMINE_DIR) && break; sleep 15; done; test -f $@   # a timeout here lost 26.24.1 its release
 
 $(LIMINE_DIR)/limine: $(LIMINE_DIR)/limine.h
 	$(MAKE) -C $(LIMINE_DIR)

@@ -516,8 +516,8 @@ async function handleWxAlerts(request) {
   } catch { return new Response("have 0\n", {headers: WIRE}); }
 }
 
-// Scrounge, local to the visitor: Cloudflare's own geo-IP city, slugged the
-// way Craigslist names its areas, against Scrounge's real deal-ranked search
+// Scrounger, local to the visitor: Cloudflare's own geo-IP city, slugged the
+// way Craigslist names its areas, against Scrounger's real deal-ranked search
 // (scrounge/worker). Unknown area falls back to Vancouver. Wire format:
 // first line is the city, then `score|price|neighbourhood|title` rows.
 const CURBFIND_API = "https://curbside-api.trommatic.workers.dev/api/search?sort=deal&city=";
@@ -534,7 +534,7 @@ async function handleDeals(request) {
   return new Response([city, ...rows].join("\n") + "\n", {headers: WIRE});
 }
 
-// Bookrank, the public ranked shelf from the real app's REST API
+// Kernel, the public ranked shelf from the real app's REST API
 // (bookrank.jaybulb.com/api/books, a read-only GET). The kernel gets
 // plain text so its parser stays small: first line is the shelf total, then
 // one `rank|rating x100|reviews|badge|title|author|notes` row per book. A

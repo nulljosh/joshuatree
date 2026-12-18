@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Grid</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:sans-serif;font-size:16px;line-height:1.5;color:#1d1d1f;-webkit-font-smoothing:antialiased}
+main{padding:24px max(20px,env(safe-area-inset-left))}
+h2{font-size:22px;margin:24px 0 12px}
+.facts{display:grid;grid-template-columns:repeat(4,1fr);background:#101113;color:#fff;border-radius:28px}
+.facts div{padding:20px;border-right:1px solid #26282c}.facts div:last-child{border-right:0}
+.facts b{display:block;font-size:32px;line-height:1;color:#ffcb2e}
+.cards{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:24px 16px}
+.cards li{display:flex;flex-direction:column;align-items:flex-start;background:#f5f5f7;border-radius:16px;padding:16px}
+.cards a{margin-top:auto;height:32px;line-height:32px;padding:0 14px;border-radius:999px;background:#0062cc;color:#fff;text-decoration:none;font-size:13px}
+.page{display:grid;grid-template-columns:180px 1fr auto;gap:16px}
+.page>*{background:#e8f0fe;padding:8px}
+.page .wide{grid-column:1/-1}
+.page .two{grid-column:span 2}
+.side{grid-column:1;grid-row:2/4}
+.mid{display:grid;grid-template-columns:100px 100px;justify-content:center;align-items:center;justify-items:end;gap:8px;background:#f5f5f7;height:120px}
+.mid i{background:#0062cc;width:40px;height:20px}.mid i:nth-child(2){height:60px}.mid i:nth-child(3){justify-self:start;align-self:end}
+.year{display:grid;grid-template-rows:repeat(7,1fr);grid-auto-flow:column;grid-auto-columns:1fr;gap:3px;width:397px}
+.year i{aspect-ratio:1;border-radius:25%;background:#34c759}
+.mix{display:grid;grid-template-columns:minmax(0,2fr) minmax(120px,1fr) 10%;column-gap:10px}
+.mix p{margin:0;border:2px solid #0062cc;border-radius:12px;padding:6px}
+.fit{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.fit div{background:#ffcb2e;height:40px;border-radius:12px 12px 0 0}
+.pic{aspect-ratio:16/9;width:320px;background:#1d1d1f;border-radius:20px;margin-top:16px}
+</style></head><body><main>
+<div class="facts"><div><b>54</b>projects</div><div><b>32</b>on the App Store</div><div><b>19,416</b>commits in the past year</div><div><b>1</b>person</div></div>
+<h2>Cards</h2>
+<ul class="cards"><li><b>Joshua Tree</b><span>An operating system built from scratch. Boots in your browser</span><a href="#a">GitHub</a></li><li><b>Turing</b><span>A small, private AI</span><a href="#b">GitHub</a></li><li><b>Jmux</b><span>A terminal with vertical tabs, for coding agents</span><a href="#c">App Store</a></li><li><b>Coda</b><span>Movie quotes</span><a href="#d">App Store</a></li></ul>
+<h2>A page of parts</h2>
+<div class="page"><div class="wide">The header goes from the first line to the last.</div><div class="side">The side stands beside two rows of the page, whatever is in them.</div><div>The middle takes what the others leave.</div><div>As wide as this</div><div class="two">Two columns at once, under the middle.</div><div class="wide">The footer.</div></div>
+<h2>Centred</h2>
+<div class="mid"><i></i><i></i><i></i><i></i></div>
+<h2>A year</h2>
+<div class="year"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<h2>Shares</h2>
+<div class="mix"><p>Two shares of what is left over, and words that wrap when there is no more room for them on the line.</p><p>One share, never under 120.</p><p>10%</p></div>
+<h2>As many as fit</h2>
+<div class="fit"><div></div><div></div><div></div></div>
+<div class="pic"></div>
+</main></body></html>

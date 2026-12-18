@@ -1,0 +1,26 @@
+<!DOCTYPE html><html><head><script type="importmap">{"imports": {"a": "a", "b": "./none/", "": "x", "__proto__": "y", "c": 5}}</script>
+<script type="importmap">{"imports": </script>
+<script type="module">import "./nowhere.js";</script>
+<script type="module">syntax ( error</script>
+<script type="module">
+// a page built of modules that does its worst while it is kept running: run again and again by JT_LIVE
+const body = document.body, pick = a => a[Math.floor(rnd() * a.length)];
+let s = 88172645463325; const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+for (let i = 0; i < 300; i++) import(pick(["a", "b", "b/x", "", "c", "./" + "../".repeat(i) + "q.js", "data:,1", "x".repeat(5000), "http://[", "\0", "//other.test/m.js"])).catch(() => {});
+for (let i = 0; i < 300; i++) fetch(pick(["none", "//x/", "", "\r\nHost: evil", "http://jsdom.test:99999/", "x".repeat(20000)]), pick([undefined, null, { method: "POST" }, { signal: 5 }])).catch(() => {});
+const bad = { toString() { Promise.reject(bad); throw bad; } }; for (let i = 0; i < 40; i++) Promise.reject(bad);
+for (const t of ["http://a:b@c:1/..//../?#", "//", "http://%zz/%", "x:" + "/".repeat(3000), "http://" + "a.".repeat(3000)]) { try { const u = new URL(t, "http://q/"); u.search = "?" + "&=".repeat(500); u.hash = "\0"; String(u); } catch (e) {} }
+const mo = new MutationObserver(() => { if (document.querySelectorAll("*").length < 3000) body.append(document.createElement("i")); }); mo.observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
+class X extends HTMLElement { constructor() { super(); const r = this.attachShadow({ mode: "open" }); r.innerHTML = "<style>b{}</style><slot></slot><dialog><slot name=q></slot></dialog>"; const c = new CSSStyleSheet(); c.replaceSync("b{".repeat(200)); r.adoptedStyleSheets = [c, c, c]; } }
+customElements.define("x-x", X);
+const all = []; for (let i = 0; i < 60; i++) { const e = document.createElement(pick(["x-x", "dialog", "template", "slot", "style", "x-x"])); if (i % 3 === 0) e.slot = "q"; pick([body, ...all]).append(e); all.push(e); }
+const turn = () => { for (let i = 0; i < 40; i++) { const e = pick(all), d = pick(all), r = e.shadowRoot; try {
+  switch (Math.floor(rnd() * 9)) { case 0: d.append(e); break; case 1: e.remove(); break; case 2: if (e.showModal) e.showModal(); break; case 3: if (e.close) e.close(); break;
+    case 4: if (r) r.querySelector("dialog").showModal(); break; case 5: if (r) r.append(d); break; case 6: if (r) r.adoptedStyleSheets = [...r.adoptedStyleSheets, new CSSStyleSheet()]; break;
+    case 7: body.prepend(e); break; case 8: e.innerHTML = "<x-x><dialog open><b slot=q>"; } } catch (x) {} } };
+setInterval(turn, 60); for (let i = 0; i < 10; i++) turn();
+addEventListener("click", turn); document.addEventListener("click", () => { if (rnd() < 0.2) document.documentElement.replaceChildren(); });
+const r = document.createRange(); r.setStart(null, -5); try { r.toString(); } catch (e) {} r.setStart(body, 1e9);
+new Intl.NumberFormat("x", { minimumFractionDigits: 99, maximumFractionDigits: 1e9 }).format(-0); try { new Intl.DateTimeFormat().format(NaN); } catch (e) {}
+document.documentElement.dataset.done = "modules";
+</script></head><body><p>x</p></body></html>

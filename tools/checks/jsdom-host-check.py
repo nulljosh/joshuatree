@@ -18,11 +18,13 @@ element must carry its click number, slotted ones too.
 26.8.0: controls.html's box, radio and select (picked by value) feed its change listener. 26.6.0: submit.html's form is handled in the page (its submit listener prevents the post), clicked four times as in
 Chrome; nav/go.html and nav/redirect.html are held to where they send the page (location.href, a javascript: address
 not followed, form.submit() of a GET form, location.replace on load).
+26.25.0: modules (imports both ways round, an import map, import(), top level await, import.meta, fetch, URL, observers, comments, a
+long tag name, a dialog), replayed and also kept running.
 Discriminating: drop jsdom.c's hide_rest (a script sees the page past itself) and basics fails; give <template> its
 children back in the tree and theme fails; drop the fragment wrapper and tabs loses its space; edit jsdom_prelude.js
 without running tools/gen/js2c.py and it fails first. 26.14.0: run the constructor of a parser-made custom element with its
 attributes, or drop the disconnected callback from remove(), and custom fails. Skips without cc."""
-import re, shutil, subprocess, sys, pathlib
+import os, re, shutil, subprocess, sys, pathlib
 root = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(root / "tools/checks"))
 from scratch import scratch_dir
@@ -43,7 +45,14 @@ if len(pages) < 7: print("FAIL: tools/web/js lost pages: %s" % [p.name for p in 
 fails = []
 for p in pages:
     ev = p.with_suffix(".events")
-    r = subprocess.run([str(exe), str(p), p.resolve().as_uri(), *( [ev.read_text().strip()] if ev.exists() else [])], capture_output=True, text=True, timeout=60)
+    mod = 'type="module"' in p.read_text()   # 26.25.0: at test.example, as record-dom.py had it; its imports and fetches read from beside the page
+    cmd = [str(exe), str(p), "http://test.example/" + p.name if mod else p.resolve().as_uri(), *([ev.read_text().strip()] if ev.exists() else [])]
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+    if mod:   # kept running, as the Pi keeps a page of modules, it must come to the same; and an open dialog is lifted to the top, and put back
+        live = subprocess.run(cmd, capture_output=True, text=True, timeout=60, env={**os.environ, "JT_LIVE": "1"})
+        if "the page stays up" not in live.stderr or norm(live.stdout) != norm(r.stdout): fails.append(p.stem + " live"); a, b = norm(r.stdout), norm(live.stdout); i = next((k for k in range(min(len(a), len(b))) if a[k] != b[k]), min(len(a), len(b))); print("  FAIL: %s kept running differs from run through again at %d\n    again: %r\n    kept:  %r\n    %s" % (p.stem, i, a[max(0, i - 80):i + 120], b[max(0, i - 80):i + 120], live.stderr[-400:]))
+        shown = subprocess.run([*cmd[:3], "#ask"], capture_output=True, text=True, timeout=60).stdout
+        if not re.search(r'<html[^>]* data-jt-modal="1".*<body[^>]*><div[^>]*><dialog[^>]* open', shown, re.S): fails.append(p.stem + " dialog"); print("  FAIL: %s: an open dialog is not lifted to the page's top" % p.stem)
     want, got = norm(p.with_suffix(".dom").read_text()), norm(r.stdout)
     if r.returncode or want != got:
         i = next((k for k in range(min(len(want), len(got))) if want[k] != got[k]), min(len(want), len(got)))

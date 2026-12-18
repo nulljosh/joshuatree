@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """26.9.0: the real sites of 27's gate, recorded in Chrome so CI can replay them with no network. Each
 tools/web/sites/NAME.site has a `start ADDRESS` line, then steps: `go ADDRESS` (typed into the address bar), `click SELECTOR` (a link, followed), `type
-SELECTOR<TAB>TEXT` and `submit SELECTOR` (the button clicked, the form sent). Chrome runs it headless at the well's
+SELECTOR<TAB>TEXT`, `submit SELECTOR` (the button clicked, the form sent) and `press SELECTOR` (a button the page's scripts answer, with no page after it; the steps from there on need scripts, so the walk with scripts off ends there). Chrome runs it headless at the well's
 size and every response it gets along the way (pages, sheets, scripts, images and JSON; not fonts or media) is kept
 under tools/web/sites/NAME/, gzipped and named by a hash of its address, with index.json listing each one's address,
 status, type and redirect, and the address of the page the server sent after each step (not where a script then moved the address bar), the
@@ -48,7 +48,7 @@ with sync_playwright() as p:
             except Exception: pass
         lines = [l for l in spec.read_text().splitlines() if l.strip() and not l.startswith("#")]
         start = lines[0].split(None, 1)[1].strip()
-        AIM = "e => { const r = e.getBoundingClientRect(); return { tag: e.tagName.toLowerCase(), name: e.getAttribute('name') || '', href: e.getAttribute('href') || '', x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2 + scrollY) }; }"
+        AIM = "e => { const r = e.getBoundingClientRect(); return { tag: e.tagName.toLowerCase(), name: e.getAttribute('name') || '', label: e.getAttribute('title') || '', href: e.getAttribute('href') || '', x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2 + scrollY) }; }"
         def walk(js):   # the steps in a fresh context; the pages the server sent, and (with scripts) each target as drawn
             global pg
             ctx = b.new_context(viewport={"width": 784, "height": 600}, java_script_enabled=js)
@@ -56,10 +56,12 @@ with sync_playwright() as p:
             pg.goto(start, wait_until="load"); pg.wait_for_timeout(2000); visits = [doc[0]]; steps = []
             for l in lines[1:]:
                 op, arg = l.split(None, 1)
+                if op == "press" and not js: break
                 aim = pg.locator(arg.split("\t")[0].strip()).evaluate(AIM) if op != "go" and js else {}   # what the Pi should look for, and where Chrome drew it
                 steps.append([op, arg, aim])
+                if op == "press": pg.click(arg.strip()); pg.wait_for_timeout(2000); continue
                 if op == "type":
-                    sel, text = arg.split("\t", 1); pg.fill(sel.strip(), text); continue
+                    sel, text = arg.split("\t", 1); pg.fill(sel.strip(), text); pg.wait_for_timeout(1500); continue
                 was = doc[0]
                 if op == "go": pg.goto(arg.strip(), wait_until="load")
                 else: pg.click(arg.strip())

@@ -12,7 +12,8 @@
 
 #define DOM_ELEM 1
 #define DOM_TEXT 2
-#define DOM_TAG 12        /* a tag name is kept lowercase, cut to 11 characters (none of the known ones is longer) */
+#define DOM_COMMENT 8     /* only from dom_parse_keep: scripts find their places by comments */
+#define DOM_TAG 48        /* a tag name is kept lowercase, cut to 47 characters: at 11, two custom elements such as MDN's mdn-search-button and mdn-search-modal were one */
 #define DOM_SHEETS 16     /* <style> blocks and <link rel=stylesheet> hrefs the page names, in order */
 
 struct dom_node {
@@ -36,6 +37,7 @@ struct dom {
 
 /* Parses html[0..n) into d using arena[0..size). Returns 1, or 0 when the arena is too small for even the root. */
 int dom_parse(struct dom *d, const char *html, unsigned n, void *arena, unsigned size);
+int dom_parse_keep(struct dom *d, const char *html, unsigned n, void *arena, unsigned size);   /* the same, with each <!-- --> a DOM_COMMENT node, for user/jsdom.c */
 /* An element's attribute (name lowercase): 1 and its value, or 0. A bare attribute has the value "". */
 int dom_attr(const struct dom *d, int k, const char *name, const char **v, unsigned *vn);
 /* 1 when the element's class attribute holds the word w[0..wn). */

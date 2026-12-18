@@ -198,6 +198,24 @@ int con_key(unsigned code, unsigned value) {   /* Page Up 104, Page Down 109, Ho
     con_hint();
     return 1;
 }
+void con_wheel(int v) {   /* 26.27.0: three lines a notch, up is positive; at either end nothing is drawn */
+    if (ask_tui()) { ask_tui_scroll(v > 0 ? 104 : 109); return; }
+    if (!con_live) return;
+    unsigned by = (unsigned)(v > 0 ? v : -v) * 3, nl = con_nlines();
+    if (v > 0) {
+        unsigned cur = cp->scrolled ? cp->vtop : con_off_line(cp->anchor);
+        if (!cur) return;
+        cp->vtop = cur > by ? cur - by : 0; cp->scrolled = 1; con_render(cp->vtop);
+    } else {
+        if (!cp->scrolled) return;
+        cp->vtop += by; if (cp->vtop >= nl) cp->vtop = nl ? nl - 1 : 0;
+        if (con_render(cp->vtop)) con_follow();
+    }
+    con_hint();
+#if !defined(PI_BUILD) || defined(SCREEN_SELFTEST)
+    con_quiet = 1; uart_puts("lines from "); uart_dec((cp->scrolled ? cp->vtop : con_off_line(cp->anchor)) + 1); uart_putc('\n');
+#endif
+}
 int cur_hold(void);           /* slice 4, below: take the pointer's arrow off the Console while it draws */
 void cur_release(int held);   /* ...and put it back */
 static void pane_putc(struct pane *p, char c) {

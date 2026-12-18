@@ -28,8 +28,8 @@ PITCH = DOCK_ICON + DOCK_GAP
 ICON_ROW_Y = 487
 BURROW_SLOT = 1
 VIEW_X, VIEW_Y = 78, 72
-TILE, ICON, ICON_TOP, LIST_H = 84, 40, 76, 18       # user/burrow.c
-LINE1, LINE2 = ICON + 6, ICON + 6 + LIST_H - 2      # label line tops inside a tile
+TILE, ICON, ICON_TOP = 96, 44, 58       # user/burrow.c
+LINE1, LINE2 = ICON + 6, ICON + 22      # label line tops inside a tile
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 
 DISK = "/tmp/jt-burrowlabels-fat.img"

@@ -33,6 +33,10 @@ struct css_style {
     unsigned char clearfix;   /* 26.20.0: an ::after with clear: the box holds its floats */
     unsigned char flexbox, fdir, wrap, justify, items, self;   /* 26.20.0: display: flex or inline-flex; fdir 0 row, 1 row-reverse, 2 column, 3 column-reverse */
     unsigned char clip, clear, faint, masked;   /* overflow is not visible; clear: 1 left, 2 right, 3 both; opacity: 0; a mask cuts its background to a shape */
+    unsigned char gcols, grows, gauto, gflow, gitems, gself;   /* 26.26.0: display: grid is flexbox 2. Its column, row and automatic tracks (css_grid's numbers, 0 none), flow 1 column, justify-items and justify-self */
+    struct css_place { signed char from, to, span; } gcol, grow_;   /* grid-column and grid-row: lines (0 automatic, below 0 from the end) and how many tracks */
+    unsigned char round_pct; unsigned short round[4];   /* border-radius, clockwise from the top left: 1/64 px, or 1/64 % where round_pct has the corner's bit */
+    int aspect;                            /* aspect-ratio: width over height in 1/4096, 0 none */
     int grow, shrink, order, gap[2], vars; /* grow and shrink in 1/64; gap: rows, columns; vars: the custom properties in force (css.c) */
     struct css_len basis, min_width;
     unsigned short weight;                 /* 100 to 900; 700 is bold */
@@ -41,6 +45,12 @@ struct css_style {
     int border_w[4]; unsigned border_c[4];
     struct css_len margin[4], padding[4], width, height, max_width, min_height, text_indent;
 };
+
+/* 26.26.0: a grid-template-columns or -rows list. Each entry is one track, rep times over (0: auto-fill, 255: auto-fit). */
+enum { CSS_G_PX, CSS_G_PCT, CSS_G_FR, CSS_G_AUTO };
+#define CSS_TRACKS 12
+struct css_grid { unsigned n; struct css_track { unsigned char rep, lo, hi; int min, max; } t[CSS_TRACKS]; };
+const struct css_grid *css_grid(unsigned n);   /* number n of the page last cascaded, or 0 */
 
 /* Parses the sheets (sheet[i][0..len[i]), after the built-in one) and gives every element of d a style in out[0..max)
    (d->n[k].style is its index; a text node keeps -1 and uses its parent's). scratch holds the parsed rules. vw and vh are

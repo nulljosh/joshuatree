@@ -22,8 +22,8 @@ PROGRAM = {
 KERNEL = {"desktop-apps": ["kernel/menu.c", "kernel/dock_draw.c", "kernel/dock_geom.c", "kernel/icons.c", "kernel/icon_art.h",
                       "kernel/gui_paint.c", "kernel/gui_prims.c", "kernel/gui_shapes.c", "kernel/wallmap.c", "kernel/clockicon.c",
                            "kernel/menubar.c", "kernel/boot_mark.h"]}
-# Tiles of the Pi's desktop, from `arm64-webgl-check.py --shots DIR` and cropped by hand: tools/landing-shots.py boots the PC build and cannot retake them.
-PI = {"app-blackcomb": ["tools/web/gl/knot.html", "user/webgl.c", "user/glsl.c"]}
+# Tiles of the Pi's desktop, still and clip, from `tools/film/knot.py`: tools/landing-shots.py boots the PC build and cannot retake them.
+PI = {"app-blackcomb": ["landing/knot.html", "tools/film/knot.py", "user/webgl.c", "user/glsl.c"]}
 KERNEL.update(PI)
 # Headers a program includes that also change its picture (the sprite sheet and the rules and story the game shows).
 EXTRA = {"app-chess": ["user/chess_core.h"], "app-hamurapi": ["user/hamurabi_sprites.h", "user/hamurabi_rules.h", "user/hamurabi_story.h"]}

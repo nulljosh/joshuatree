@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bookrank pulls the real shelf through SYS_HTTP_GET and falls back to its samples.
+"""Kernel pulls the real shelf through SYS_HTTP_GET and falls back to its samples.
 
 Headless only (-display none). CI never touches the live site: the reply comes from a
 loopback stub, the way tools/checks/httpstress-check.py serves Samantha's face frames. The
@@ -149,7 +149,7 @@ def run(name):
             return Image.frombytes("RGBA", (W, H), open(dump, "rb").read(), "raw", "BGRA").convert("RGB")
         def near(p, c, tol=12): return max(abs(p[i] - c[i]) for i in range(3)) <= tol
 
-        if not wait("bookrank: ring-3 window 804x345", 60): bad("Bookrank never opened its window"); return
+        if not wait("bookrank: ring-3 window 804x345", 60): bad("Kernel never opened its window"); return
         if not poll(lambda: re.search(r"bookrank: (live|samples) \d+\r?\n.*bookrank: shown ", serial())):
             bad("the program never said live or samples and its first shown row"); return
         s = serial()
@@ -212,4 +212,4 @@ if fails:
     print("FAIL:")
     for x in fails: print("  - " + x)
     sys.exit(1)
-print("PASS: Bookrank shows the real shelf from the Worker's text (scrolls to row 12), keeps only the usable rows of a hostile reply, and shows the ten samples for HTML, short rows, a 500, an oversize body and no NIC")
+print("PASS: Kernel shows the real shelf from the Worker's text (scrolls to row 12), keeps only the usable rows of a hostile reply, and shows the ten samples for HTML, short rows, a 500, an oversize body and no NIC")

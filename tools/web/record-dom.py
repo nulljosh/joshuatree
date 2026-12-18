@@ -3,7 +3,7 @@
 tools/checks/jsdom-host-check.py (CI has no Chrome, so the answers are kept). Form state is written back into the
 attributes first (value, checked, selected), because that is what Blackcomb draws from and Chrome's outerHTML leaves
 out. 26.4.0: a page with NAME.events has those selectors clicked first, in order (26.7.0: SEL<TAB>TEXT types into a field; 26.8.0: into a select it picks the option with that value). 26.15.0: shadow trees are composed into their hosts first (slots filled), as Blackcomb draws them. Run on a Mac with Chrome: uv run --with playwright tools/web/record-dom.py"""
-import pathlib
+import pathlib, sys
 from playwright.sync_api import sync_playwright
 here = pathlib.Path(__file__).resolve().parent / "js"
 SYNC = """() => { for (const e of document.querySelectorAll('input,textarea,select,option')) {
@@ -36,10 +36,17 @@ ROOTS = """window.__jtRoots = new WeakMap(); const _attach = Element.prototype.a
 Element.prototype.attachShadow = function (i) { const r = _attach.call(this, i); window.__jtRoots.set(this, r); return r; };"""   # 26.15.0: closed roots too
 with sync_playwright() as p:
     b = p.chromium.launch(channel="chrome", headless=True)
-    for page in sorted(here.glob("*.html")):
+    for page in sorted(p for p in here.glob("*.html") if not sys.argv[1:] or p.stem in sys.argv[1:]):
         pg = b.new_page(viewport={"width": 784, "height": 600})   # the well Blackcomb gives a page (arm64-web-check)
         pg.add_init_script(ROOTS)
-        pg.goto(page.as_uri())
+        if 'type="module"' in page.read_text():   # 26.25.0: a module, and fetch(), need a site: test.example, answered from this folder
+            def answer(route):
+                f = here / route.request.url.split("test.example/", 1)[1]
+                kind = {".html": "text/html", ".js": "text/javascript", ".json": "application/json"}.get(f.suffix, "text/plain")
+                route.fulfill(status=200, body=f.read_bytes(), content_type=kind) if f.is_file() else route.fulfill(status=404, body="missing")
+            pg.route("http://test.example/**", answer)
+            pg.goto("http://test.example/" + page.name)
+        else: pg.goto(page.as_uri())
         pg.wait_for_timeout(500)
         ev = page.with_suffix(".events")   # 26.4.0: real clicks, one selector a line, each settled before the next
         if ev.exists():

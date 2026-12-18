@@ -4,11 +4,11 @@ they drive: tools/web/jsdom-host is built with the sanitizers over QuickJS and r
 (trees 20000 deep cloned and read on a 1 MiB stack, 3000 attributes and a 200 KB one, cycles, a removed <body>, nested templates,
 80000 rows of innerHTML, timer storms, document.write, and (26.14.0) custom elements that throw, grow without end, echo
 their own attributes, eat their neighbours mid-upgrade and come back when removed, and (26.15.0) shadow roots 2000 deep, nested declared roots,
-slots in slots, a custom element that roots itself without end, 2000 composed clicks and CSS that never closes, and (26.23.0) WebGL called with anything at all), a page nested 100000 deep in its source, and clicks.html with
+slots in slots, a custom element that roots itself without end, 2000 composed clicks and CSS that never closes, and (26.23.0) WebGL called with anything at all, and (26.25.0) modules, fetches, dialogs and shadow trees thrown about in a page kept running), a page nested 100000 deep in its source, and clicks.html with
 click events that point nowhere or are cut short. Each must finish in 60 s with no sanitizer report, and the deep pages
 must reach their last line. Found 26.8.0's clone() reading a tag from the node array after it grew (use after free)
 and textContent recursing off the stack (200000 deep on 8 MiB). Skips (exit 0) without cc."""
-import resource, shutil, subprocess, sys
+import os, resource, shutil, subprocess, sys
 from pathlib import Path
 root = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(root / "tools/checks"))
@@ -32,12 +32,14 @@ gl = (root / "tools/fuzz-host/jsdom/gl.html").read_text()
 assert gl.count("let s = 2463534242;") == 1
 for seed in (7932, 39608, 63365, 79203):   # each found upload()'s x + w wrapping past its bounds check, which the page's own seed did not
     (tmp / ("gl-%d.html" % seed)).write_text(gl.replace("let s = 2463534242;", "let s = %d;" % seed)); pages.append(tmp / ("gl-%d.html" % seed))
-runs = [(p, []) for p in pages] + [(nest, []), (root / "tools/web/js/clicks.html", ["0\n99999999\n-1\n\t\n%zz\t%\n5\tabc%0\n#nope\nbutton\n"])]
-WANT = {"deep-clone.html": 'data-done="clone"', "deep-text.html": 'data-len="1"', "custom.html": 'data-done="custom"', "shadow.html": 'data-done="shadow"', "gl.html": 'data-done="gl"'}
+mods = root / "tools/fuzz-host/jsdom/modules.html"   # run through, and kept running with clicks (JT_LIVE)
+runs = [(p, []) for p in pages] + [(mods, ["1\n" + "\n".join(str(i * 7 % 90) for i in range(60)) + "\n3\tabc\n", "live"])] + [(nest, []), (root / "tools/web/js/clicks.html", ["0\n99999999\n-1\n\t\n%zz\t%\n5\tabc%0\n#nope\nbutton\n"])]
+WANT = {"deep-clone.html": 'data-done="clone"', "deep-text.html": 'data-len="1"', "custom.html": 'data-done="custom"', "shadow.html": 'data-done="shadow"', "gl.html": 'data-done="gl"', "modules.html": 'data-done="modules"'}
 fails = []
 for p, ev in runs:
+    live = ev[1:] == ["live"]; ev = ev[:1]
     small = lambda: resource.setrlimit(resource.RLIMIT_STACK, (1 << 20, resource.getrlimit(resource.RLIMIT_STACK)[1]))   # 1 MiB, nearer the Pi's than 8 MiB (QuickJS itself needs more than 512 KiB here)
-    try: r = subprocess.run([str(jh), str(p), "http://jsdom.test/", *ev], capture_output=True, text=True, timeout=60, preexec_fn=small)
+    try: r = subprocess.run([str(jh), str(p), "http://jsdom.test/", *ev], capture_output=True, text=True, timeout=60, preexec_fn=small, env={**os.environ, **({"JT_LIVE": "1"} if live else {})})
     except subprocess.TimeoutExpired: fails.append(p.name + ": over 60 s"); print("  FAIL: %s ran past 60 s" % p.name); continue
     bad = r.returncode != 0 or "Sanitizer" in r.stderr or "runtime error" in r.stderr
     want = WANT.get("gl.html" if p.name.startswith("gl-") else p.name)

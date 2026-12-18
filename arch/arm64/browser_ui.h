@@ -21,7 +21,7 @@ int ask_shift(void);   /* ask.c */
 unsigned browser_tabs(unsigned *front);
 const char *browser_tab_label(unsigned t);
 static unsigned br_field;   /* 6.15.0: the form field (its link number) the address bar is editing, 0 when it edits the address */
-const unsigned *browser_image(unsigned k, unsigned *w, unsigned *h);   /* 6.14.0: image k's 0RGB pixels and kept size, 0 when it did not load */
+const unsigned *browser_image(unsigned k, unsigned *w, unsigned *h);   /* 6.14.0: image k's pixels, 0xTTRRGGBB with T how see-through, and kept size, 0 when it did not load */
 #define BR_ROW 16          /* a page line, logical pixels */
 #define BR_PAGE_Y 64       /* the page well's top, under the toolbar */
 #define BR_STRIP 24        /* 6.39.0: the tab strip's height, between the toolbar and the well */
@@ -196,7 +196,7 @@ static void br_wrap(void) {   /* the page into lines that fit the well: break at
         if (a < e && (t[a] == '\x01' || t[a] == '\x02')) kind = (unsigned)t[a] == 1 ? 1 : 2;
         if (a == e) { br_off[br_n] = (unsigned short)a; br_sty[br_n] = 0; br_len[br_n++] = 0; }
         if (e - a == 2 && t[a] == '\x05') {   /* an image line: as many rows as the picture is tall */
-            unsigned k = (unsigned)t[a + 1] - 0x10, iw, ih;
+            unsigned c = (unsigned char)t[a + 1], k = c < 0x20 ? c - 0x10 : c - 0x80 + 16, iw, ih;   /* BR_IMG_NO */
             if (browser_image(k, &iw, &ih)) for (unsigned sl = 0; sl * BR_ROW < ih && sl < 32 && br_n < BR_VL_MAX; sl++) { br_off[br_n] = (unsigned short)(k * 32 + sl); br_sty[br_n] = 4; br_len[br_n++] = 0; }
             a = e;
         }
@@ -254,7 +254,13 @@ static void br_mascot_draw(int cx, int top) {   /* the mascot, 96 logical px squ
         *px = out;
     }
 }
+static int br_modal, br_modal_top;   /* 26.25.0: a dialog is open over the page, and where the page stood before it */
+static void br_to_modal(void) {   /* it is drawn at the page's top: the view goes there when one opens, and back when it shuts */
+    int m = web_ready() && !br_textview && web_modal(); if (m == br_modal) return;
+    br_modal = m; if (m) { br_modal_top = br_top; br_top = 0; } else br_top = br_modal_top;
+}
 void browser_paint(int report) {
+    br_to_modal();
     int s = (int)window_scale(), x = br_x(), w = br_w(), y = win_ly + br_page_y(), h = br_h(), ty = win_ly + 34;
     cur_hide();
 #ifdef BR_TRACE
@@ -321,7 +327,8 @@ void browser_paint(int report) {
             const unsigned *px = browser_image(k, &iw, &ih);
             for (unsigned yy = sl * BR_ROW; px && yy < ih && yy < (sl + 1) * BR_ROW; yy++)
                 for (unsigned xx = 0; xx < iw && (int)xx < w - 12; xx++) {
-                    unsigned c = fb_color(px[yy * iw + xx]);
+                    unsigned c = px[yy * iw + xx]; if (c >> 31) continue;   /* 26.26.0: see-through: the page shows */
+                    c = fb_color(c & 0xFFFFFF);
                     for (int dy = 0; dy < s; dy++) for (int dx = 0; dx < s; dx++)
                         fb[(unsigned)((ly + (int)(yy - sl * BR_ROW)) * s + dy) * fb_pitch + (unsigned)((x + 6 + (int)xx) * s + dx)] = c;
                 }
@@ -470,7 +477,7 @@ static void br_done(void) {   /* the load is over: its page, or why there is non
     unsigned before = br_before;
     br_under = br_loading = 0;
     if (browser_loads() != before) {
-        br_top = 0; br_sel = 0; br_web_h = -1; br_wrap();
+        br_top = 0; br_sel = 0; br_web_h = -1; br_modal = 0; br_wrap();
         if (browser_url()[0] && (br_lines || page_live())) hs_add(browser_url(), browser_title());   /* 6.7.0: Recent; 6.8.0: not a page with no words */
         if (!br_lines && !page_live() && browser_url()[0]) { con_quiet = 1; uart_puts("browser: needs javascript\n"); }
         con_quiet = 1; uart_puts("browser: page "); uart_dec(br_lines); uart_puts(br_lines == 1 ? " line\n" : " lines\n");
@@ -658,6 +665,7 @@ static int br_img; static unsigned br_drawn;
 /* 26.23.0: a page that draws in 3D goes on running (appwin.c, page_live). Each pass its new picture goes to the window, and
    the page itself when its scripts have changed it. Over its canvas the mouse is the page's: the press, the moves and the
    release, even past the edge while the button is down, and the wheel when the page listens for it. */
+unsigned page_asked(const char **url); void page_serve(void);   /* appwin.c, webjs.c: 26.25.0 */
 static int br_pg_held;
 static int br_top_px(void) { return win_ly + br_page_y(); }
 void browser_view(int *w, int *h) { int s = (int)window_scale(); *w = br_w() * s * 2 / br_zoom2(s); *h = br_h() * s * 2 / br_zoom2(s); }
@@ -705,6 +713,7 @@ void browser_tick(void) {
     if (nettask_live()) { if (page_live() && !nettask_doing(br_body)) br_live_frame(0); return; }   /* 26.24.0: a 3D page moves on while Samantha thinks or a picture comes */
     if (br_under) { br_done(); return; }
     if (page_live()) br_live_frame(1);   /* 26.23.0 */
+    if (page_live() && page_asked(0) && !br_asked) { if (!nettask_start(page_serve)) page_serve(); return; }   /* 26.25.0: its timers fetch too */
     if (br_asked) {
         br_asked = 0; br_under = 1;
         if (!nettask_start(br_body)) br_body();   /* no memory for it: in one go, as it was before 26.19.0 */

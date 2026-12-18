@@ -24,7 +24,7 @@ Two real, discriminating assertions:
      (Epiphany, the first non-header entry, selected by default) both
      show real text, and the selected row's highlight fill is present.
   2. Ten KEY_DOWN presses walk the selection from Epiphany down to
-     Sidewise (skipping the Read header in between, real header-skip
+     Elah (skipping the Read header in between, real header-skip
      logic in user/portfolio.c), past the 12-row visible window, so
      the list scrolls: the top visible row changes from the Life header
      to the Epiphany row. Reverting pf_clamp_scroll to a no-op (never

@@ -52,7 +52,7 @@ try {
       // 15.0.1: the wall shows a few apps, not every shot: each tile's still must exist, and there are at least six.
       const tiles = s.srcs.filter(x => x && x.startsWith('shots/app-'));
       if (tiles.length < 6) fail(`only ${tiles.length} app tiles; the wall shows at least six`);
-      for (const t of tiles) if (!shots.includes(t.slice(6))) fail('tile for a missing still ' + t);
+      for (const t of tiles) if (!shots.includes(t.slice(6).split('?')[0])) fail('tile for a missing still ' + t);
       for (const c of s.clips) await access(join(ROOT, c.split('?')[0])).catch(() => fail('a tile plays ' + c + ', which is not in landing/'));
     } else {
       if (!s.embed) fail('?demo does not show #v86-embed');

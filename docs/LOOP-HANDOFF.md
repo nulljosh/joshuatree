@@ -6,7 +6,9 @@ Joshua's loop: work Joshua Tree towards version 30, and suggest what Joshua can 
 
 ## Where things stand
 
-**Now (2026-12-18). This comes before anything older below.** The Pi runs 26.20.0, by card. 26.24.0 is the PR from `auto-login` (#1378, worktree `~/.local/src/jt-login`): automatic login, the Mouse page, Samantha beside the desktop, sums in words, weather by town, the clock without lines. Once it is released, Joshua installs it over Wi-Fi from Settings, About. That is the board test of updating, which has not passed yet.
+**Now (2026-12-18, evening). This comes before anything older below.** 26.24.1 is live. 26.25.0 to 26.27.0 (page modules, CSS grid and WebP, the mouse wheel) are on branch `web-grid`, one PR. Next: Calendar (`app-calendar`), then the app redesigns with Hamurapi as the bar. Blackcomb still lacks positioned boxes, SVG and named grid areas.
+
+Earlier that day: The Pi runs 26.20.0, by card. 26.24.0 is the PR from `auto-login` (#1378, worktree `~/.local/src/jt-login`): automatic login, the Mouse page, Samantha beside the desktop, sums in words, weather by town, the clock without lines. Once it is released, Joshua installs it over Wi-Fi from Settings, About. That is the board test of updating, which has not passed yet.
 
 Branch `samantha-drives`: Samantha works an app's window, asked from Spotlight or the prompt. `arm64-drive-check.py` passes there. What is left is the model: Turing's `worker.js` holds the matching change, tested but not deployed, and the trial with the real model still misses some tasks. Deploy Turing before the Pi's version ships. An older Pi sees no change from it.
 
@@ -42,7 +44,8 @@ After #1378: #1373 (the person icon, conflicts in `desk.c`) and #1380 (roadmap n
 
 ## Next, in order
 
-0. The mobbin pass on the apps (Joshua, 2026-12-18), as the games had in 26.21.1 to 26.21.8: one app at a time against the best in its class, its landing tile retaken with it. Order: Notes, Files, Calendar, Reminders, Mail, Music, Photos, Stocks, Epiphany, Calculator, Clock, Contacts, Scrounge, Patois, Bookrank, Keyrate, Books, Quotes, Thinkpond, Fieldbook, Portfolio, Search, Activity, Movies, then Weather, Airwell, Samantha, Terminal and jmux, which are further along.
+0. The mobbin pass on the apps (Joshua, 2026-12-18), as the games had in 26.21.1 to 26.21.8: one app at a time against the best in its class, its landing tile retaken with it. Order: Notes, Files, Calendar, Reminders, Mail, Music, Photos, Stocks, Epiphany, Calculator, Clock, Contacts, Scrounger, Patois, Kernel, Keyrate, Books, Quotes, Thinkpond, Fieldbook, Portfolio, Search, Activity, Movies, then Weather, Airwell, Samantha, Terminal and jmux, which are further along.
+   Notes and Files are done (26.25.0). When every app has had its pass, refilm every landing clip in one go: the app tiles (`tools/landing-shots.py --clips`) and the desktop ones (`tools/feature-clips.py`), whose menu bar still says "Joshua Tree". After each push that changes the landing page goes live, QA the live page, then open it for Joshua in a new Safari tab (his ask, 2026-12-18).
 1. Blackcomb, what 26.20.0 left out: `display: grid` (Wikipedia from 1120 CSS px), positioned boxes, SVG icons, `::before` and `::after`, dark pages. `tools/web/jtlayout.c` draws a saved page on the Mac in a second; `tools/web/record-refs.py` records what Chrome does with it.
 2. Paddle, our pong: a UI and UX pass.
 3. Windows slide behind the dock, as on a Mac. They stop above it now (`win_move_to`, `win_resize_to`, `win_zoom` in `arch/arm64/windows.c`), and a window must not paint over the dock.

@@ -8,7 +8,7 @@ keyboard, tablet and network card, opens Browser full screen, then for each site
   2. each step as a person would do it: `click` clicks the drawn link going where Chrome's went (the Pi's
      "browser: shows link N at X,Y HREF" line, HREF up to its ? or #, paging down until it shows), `go` types an address, `type` clicks the drawn field (the Pi's
      "browser: shows field TAG at X,Y NAME" of that name, paging down until it shows) and types into it, `submit`
-     clicks the drawn button nearest that field. After each step that leaves the page, the Pi asks for exactly the address Chrome went to,
+     clicks the drawn button nearest that field; `press` clicks the drawn button of that name or tooltip, and the page's scripts draw it again (26.25.0: MDN's search, a page built of modules).  After each step that leaves the page, the Pi asks for exactly the address Chrome went to,
      query string and all, or the one Chrome goes to with scripts off (Wikipedia's search rewrites its form by script:
      profile=advanced, ns0 and wprov), and lays it out.
 Every request that is not in the recording is listed when a step fails. The gate is every step of every site.
@@ -137,7 +137,8 @@ try:
     def load(go, mark):   # wait for the page the step leads to (its real addresses; the servers log those): asked for, then laid out
         end = time.time() + 120; want = {norm(g) for g in go}
         while time.time() < end:
-            if want & set(seen) and "web: laid out at " in since(mark): time.sleep(1.5); return True
+            new = re.search(r"browser: page \d+ line", since(mark))   # 26.25.0: the new page is in; a running old one is laid out again until then
+            if want & set(seen) and new and "web: laid out at " in since(mark)[new.start():]: time.sleep(1.5); return True
             if q.poll() is not None: return False
             time.sleep(0.2)
         return False
@@ -155,22 +156,34 @@ try:
         if not first: key("ctrl", "l")
         first = False
         visits = [norm(v) for v in j["visits"]]; plain = [norm(v) for v in j.get("plain", j["visits"])]; at = 0
+        plain += visits[len(plain):]   # 26.25.0: past a press the walk with scripts off has no pages
         mark = len(uart()); seen.clear(); missed.clear(); t0 = time.time()
         type_text(to_local(j["start"])); key("ret")
         ok = load((visits[0], plain[0]), mark)
         check("%s: %s loads and is drawn (%.0f s)" % (name, visits[0], time.time() - t0), ok, (since(mark)[-500:], missed[-5:]))
         if not ok: continue
         page_mark = mark
+        pressed = 0
         for op, arg, aim in j["steps"]:
             w = well()
-            def scan(pick):   # what pick finds among the lines drawn since the page (or the last scroll); else page down, up to 15 times
+            def scan(pick):   # what pick finds among the lines drawn since the page (or the last scroll); else page down, up to 30 times (26.27.0: was 15; a grid's columns are narrower, so MDN's article is longer)
                 look = page_mark
-                for _ in range(16):
+                for _ in range(31):
                     got = pick(since(look))
                     if got: return got
                     look = len(uart()); key("pgdn"); time.sleep(1.2)
                 return None
             def fields(text): return [(m[0], int(m[1]), int(m[2]), m[3].strip()) for m in re.findall(r"browser: shows field (\w+) at (\d+),(\d+) ?(.*)", text)]
+            if op == "press":   # 26.25.0: a button the page's scripts answer, by its name or tooltip; the page stays, drawn again
+                want_name = aim["name"] or aim.get("label", "")
+                cand = scan(lambda t: [c for c in fields(t) if c[0] == aim["tag"] and c[3] == want_name])
+                if not cand:
+                    check("%s: finds the drawn button %s" % (name, want_name), False, fields(since(page_mark))[:12]); break
+                pressed = len(uart()); click(cand[-1][1], cand[-1][2])
+                end = time.time() + 60
+                while time.time() < end and "web: laid out at " not in since(pressed): time.sleep(0.2)
+                time.sleep(1.5); page_mark = pressed
+                check("%s: presses %s, and the page is drawn again" % (name, want_name), "web: laid out at " in since(pressed), since(pressed)[-500:]); continue
             if op == "type":   # the drawn field of that name, paging down until one shows
                 cand = scan(lambda t: [c for c in fields(t) if c[0] == aim["tag"] and c[3] == aim["name"]])
                 if not cand:
@@ -190,8 +203,11 @@ try:
                 want = visits[at + 1]
                 def links(text): return [(int(m[0]), int(m[1]), m[2]) for m in re.findall(r"browser: shows link \d+ at (\d+),(\d+) (.*)", text)]
                 bare = lambda u: u.split("?")[0].split("#")[0]   # the Pi logs a link up to its ? or #, never a query that may hold a token
-                hit = scan(lambda t: [l for l in links(t) if bare(norm(urljoin(visits[at], to_real(l[2].strip())))) == bare(want)])
-                ls = links(since(page_mark))
+                pick = lambda t: [l for l in links(t) if bare(norm(urljoin(visits[at], to_real(l[2].strip())))) == bare(want)]
+                end = time.time() + 60   # what a script draws comes in its own time (a search index to fetch first), and at the top
+                while pressed and time.time() < end and not pick(since(page_mark)): time.sleep(0.5)
+                hit = scan(pick)
+                ls = links(since(page_mark)); pressed = 0
                 if not hit:
                     check("%s: a drawn link goes to %s" % (name, want), False, [l[2] for l in ls][:15]); break
                 mark = len(uart()); seen.clear(); click(hit[-1][0], hit[-1][1])   # the latest line: images loading lay the page out again

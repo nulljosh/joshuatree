@@ -319,7 +319,7 @@ check("turing.jaybulb.com is deliberately NOT in the general allowlist (the exce
   check("the frame past the end of the clip is an empty 200, not a console-error 404", past.status === 200 && (await past.text()) === "");
 }
 
-// 2.6.26: Bookrank's live shelf. The guest asks the fixed joshuatree host for
+// 2.6.26: Kernel's live shelf. The guest asks the fixed joshuatree host for
 // /api/books (no allowlist entry is needed: the Worker itself calls the real
 // bookrank host, and only that fixed URL). Upstream is mocked with a real-shaped
 // answer; the wire is the total, then rank|rating x100|reviews|badge|title|author|notes.
@@ -336,7 +336,7 @@ check("turing.jaybulb.com is deliberately NOT in the general allowlist (the exce
     const target = "https://joshuatree.jaybulb.com/api/books";
     const res = await handleProxy(new Request("https://joshuatree.jaybulb.com/api/proxy?url=" + encodeURIComponent(target)));
     const lines = (await res.text()).split("\n");
-    check("/api/books reaches the real Bookrank API, ranked, capped at 12", /^https:\/\/bookrank\.jaybulb\.com\/api\/books\?section=ranked&limit=12$/.test(fetchedUrl));
+    check("/api/books reaches the real Kernel API, ranked, capped at 12", /^https:\/\/bookrank\.jaybulb\.com\/api\/books\?section=ranked&limit=12$/.test(fetchedUrl));
     check("/api/books answers 200 text with CORS and no-store", res.status === 200 && res.headers.get("access-control-allow-origin") === "*" && res.headers.get("cache-control") === "no-store");
     check("/api/books first line is the shelf total", lines[0] === "110");
     check("/api/books row is rank|rating|reviews|badge|title|author|notes, ASCII only, no stray pipe or newline", lines[1] === "1|438|131k+ ratings|Very popular|Cafe \"One\" x|Ana Mendez|Line one line two");
