@@ -22,7 +22,7 @@ struct st { struct dom *d; char *top; int stack[STACK]; int depth; };
 
 static char *take(struct st *s, unsigned n) {   /* n bytes off the top of the byte end, 0 when they would meet the nodes */
     char *lo = (char *)(s->d->n + s->d->count + 1);   /* room for at least the node this text or tag becomes */
-    if ((unsigned long)(s->top - lo) < n) { s->d->truncated = 1; return 0; }
+    if (lo > s->top || (unsigned long)(s->top - lo) < n) { s->d->truncated = 1; return 0; }   /* 26.25.0: past the top already, when the last node took the last room: the difference wrapped and text landed on the nodes */
     s->top -= n; return s->top;
 }
 static void give_back(struct st *s, char *blk, unsigned reserved, unsigned used) {   /* keep the first used bytes, at the top */

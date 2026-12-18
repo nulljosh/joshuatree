@@ -141,6 +141,15 @@ int main(int argc, char **argv) {
         css_cascade(&D, D.sheet, D.sheet_len, D.nsheet, st, 1 + (unsigned)rand() % 4096, 800, 600, scratch, (unsigned)(rand() % 2 ? sizeof scratch : 512 + rand() % 2048));
         free(h);
     }
+    /* 26.25.0: every arena size from none to enough: the tree and its text meet in the middle and never cross */
+    for (unsigned sz = 64; sz < 6000; sz += 8) {
+        char *ar = malloc(sz); const char *pg = "<p class=abc id=d>some words<b title='x y'>more</b><i lang=en>and more</i><u>u</u><s>s</s>"; int ok = dom_parse(&D, pg, (unsigned)strlen(pg), ar, sz);
+        for (unsigned k = 0; ok && k < D.count; k++) {
+            const struct dom_node *x = &D.n[k]; const char *lo = (const char *)(D.n + D.count), *hi = ar + sz;
+            if ((x->alen && (x->attrs < lo || x->attrs + x->alen > hi)) || (x->tlen && (x->text < lo || x->text + x->tlen > hi))) { printf("FAIL: in %u bytes node %u's text lies on the tree\n", sz, k); fails++; break; }
+        }
+        free(ar);
+    }
     if (fails) { printf("FAIL: %d of the dom and css checks\n", fails); return 1; }
     printf("PASS: HTML becomes the tree browsers build (implicit ends, void and raw-text elements, entities), the cascade picks the rule a browser would (origin, specificity, order, !important, style attribute, @media) and computes em, rem, %%, pt, vw, inheritance and shorthands, and 3000 mutated pages stay in bounds\n");
     return 0;
