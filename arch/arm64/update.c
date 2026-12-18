@@ -266,6 +266,11 @@ void update_check(void) {   /* `update`, or Check for Updates */
 }
 void update_install(void) {   /* `update install`, or Update and Restart */
     if (update_busy || net_idle) { cmd_out("update: the network is busy, try again in a moment\n"); return; }
+    if (!latest[0]) {   /* 26.25.0: not checked since it started: look first, and go on only if there is something newer */
+        got_kb = all_kb = 0; now_at(UP_CHECKING, "Checking");
+        busy(1); check(); busy(0);
+        if (phase != UP_OUT) return;   /* check() has said why */
+    }
     if (latest[0]) { cmd_out("update: downloading "); cmd_out(latest); cmd_out(", then it restarts\n"); }
     busy(1); install(); busy(0);
 }

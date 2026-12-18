@@ -153,10 +153,14 @@ try:
         files["/rel/version.txt"] = b"9.0.0\nAn old release.\n"
         out = B.say("update", "update: ")
         check("an older release (9.0.0) is never offered", "older than this; nothing to do" in out and "software update" not in out, out)
+        out = B.say("update install", "update: the release")
+        check("nor installed by update install, which says why", "older than this; nothing to do" in out and "downloading" not in out, out)
         files["/rel/version.txt"] = b"99.0.0\nA screen reader, twelve languages and safer updates.\n"
         out = B.say("update", "update: ")
         check("a release whose kernel8.sig is not published yet is not offered", "is not signed yet" in out and "software update" not in out, out)
         files["/rel/99.0.0/kernel8.sig"] = BAD
+        out = B.say("update install", "update: refused", 40)   # 26.25.0: it used to answer "run update first" until update had been run
+        check("update install with no update before it looks for itself, then downloads", "update: 99.0.0 is out" in out and "update: downloading 99.0.0" in out and "update: refused" in out and "run update first" not in out, out[-500:])
         out = B.say("update", "software update: ")
         check("update says 99.0.0 is out and opens Software Update", "update: 99.0.0 is out" in out and "software update: 99.0.0" in out, out)
         time.sleep(0.5); px = B.shot()
