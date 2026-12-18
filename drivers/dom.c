@@ -112,7 +112,7 @@ static void text(struct st *s, const char *t, unsigned n) {
     if (k >= 0) { s->d->n[k].text = s->top; s->d->n[k].tlen = m; }
 }
 
-int dom_parse(struct dom *d, const char *h, unsigned n, void *arena, unsigned size) {
+static int parse(struct dom *d, const char *h, unsigned n, void *arena, unsigned size, int keep) {
     if (size < 4 * sizeof(struct dom_node)) return 0;
     struct st S, *s = &S;
     d->n = (struct dom_node *)arena; d->cap = size / sizeof(struct dom_node); d->count = 0;
@@ -126,11 +126,19 @@ int dom_parse(struct dom *d, const char *h, unsigned n, void *arena, unsigned si
     while (i < n && !d->truncated) {
         if (h[i] != '<' || i + 1 >= n) { i++; continue; }
         char c = h[i + 1];
-        if (c == '!' || c == '?') {   /* comment, doctype, CDATA, processing instruction: dropped */
+        if (c == '!' || c == '?') {   /* comment, doctype, CDATA, processing instruction: dropped, or kept as comments (a doctype aside) */
             text(s, h + t0, i - t0);
-            unsigned j = i + 2;
-            if (c == '!' && j + 1 < n && h[j] == '-' && h[j + 1] == '-') { j += 2; while (j + 2 < n && !(h[j] == '-' && h[j + 1] == '-' && h[j + 2] == '>')) j++; j += 3; }
-            else { while (j < n && h[j] != '>') j++; j++; }
+            unsigned j = i + 2, from = c == '?' ? i + 1 : j, to;
+            if (c == '!' && j + 1 < n && h[j] == '-' && h[j + 1] == '-') {
+                j += 2; from = j;
+                if (j < n && h[j] == '>') { to = j; j++; }   /* <!--> and <!---> are empty ones */
+                else if (j + 1 < n && h[j] == '-' && h[j + 1] == '>') { to = j; j += 2; }
+                else { while (j + 2 < n && !(h[j] == '-' && h[j + 1] == '-' && h[j + 2] == '>')) j++; to = j + 2 < n ? j : n; j += 3; }
+            } else { while (j < n && h[j] != '>') j++; to = j; j++; }
+            if (keep && !(c == '!' && from < n && lower(h[from]) == 'd')) {
+                char *b = take(s, to - from); int k = b ? node(s, DOM_COMMENT, 0) : -1;
+                if (k >= 0) { for (unsigned q = 0; q < to - from; q++) b[q] = h[from + q]; d->n[k].text = b; d->n[k].tlen = to - from; }
+            }
             i = t0 = j > n ? n : j; continue;
         }
         int end = c == '/';
@@ -257,3 +265,5 @@ int dom_prev_elem(const struct dom *d, int k) {
     for (int c = d->n[p].child; c >= 0 && c != k; c = d->n[c].next) if (d->n[c].type == DOM_ELEM) prev = c;
     return prev;
 }
+int dom_parse(struct dom *d, const char *h, unsigned n, void *arena, unsigned size) { return parse(d, h, n, arena, size, 0); }
+int dom_parse_keep(struct dom *d, const char *h, unsigned n, void *arena, unsigned size) { return parse(d, h, n, arena, size, 1); }

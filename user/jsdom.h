@@ -12,6 +12,12 @@
    are first parsed (0 for the first), src is the attribute as written. A malloc'd text and its length in *n, or 0 when
    it did not load (that script is skipped, as a browser skips one whose fetch failed). */
 typedef char *(*jsdom_load)(void *u, int k, const char *src, unsigned *n);
+/* Module scripts, import() and fetch: the text at an address, asked for while the page's scripts run. url is absolute and
+   http or https; whoever answers keeps to the page's own site (arch/arm64/webjs.c, in the kernel, where a page cannot change
+   it). A malloc'd body, its length in *n and the HTTP status in *status, or 0 when nothing came. Set before jsdom_open and
+   kept; with none, a module that is not already here does not load and fetch rejects. */
+typedef char *(*jsdom_get)(void *u, const char *url, unsigned *n, int *status);
+void jsdom_net(jsdom_get get, void *u);
 /* 26.4.0: events is the clicks so far, one a line, each an element number (the data-jt-n the last run stamped) or a
    selector (the host's checks); each runs, with what it sets off, before the next. When anything listens for clicks the
    page comes back with every element numbered (data-jt-n), its root marked data-jt-click, and data-jt-prevented when the

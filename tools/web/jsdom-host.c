@@ -17,6 +17,34 @@ static char *load(void *u, int k, const char *src, unsigned *n) {   /* a script 
     if (!b || fread(b, 1, (size_t)m, f) != (size_t)m) { fclose(f); free(b); return 0; }
     fclose(f); b[m] = 0; *n = (unsigned)m; return b;
 }
+/* JT_SITE names a file of "ADDRESS<TAB>STATUS<TAB>FILE" lines, what module imports and fetch are answered from; without it,
+   an address under the page's own is read from beside the page. JT_NET=1 prints each one asked for. */
+static char page_at[1024];
+static char *file(const char *path, unsigned *n) {
+    FILE *f = fopen(path, "rb"); if (!f) return 0;
+    fseek(f, 0, SEEK_END); long m = ftell(f); rewind(f);
+    char *b = malloc((size_t)m + 1);
+    if (!b || fread(b, 1, (size_t)m, f) != (size_t)m) { fclose(f); free(b); return 0; }
+    fclose(f); b[m] = 0; *n = (unsigned)m; return b;
+}
+static char *get(void *u, const char *url, unsigned *n, int *status) {
+    (void)u;
+    const char *site = getenv("JT_SITE"); char *b = 0;
+    if (site) {
+        FILE *f = fopen(site, "r"); char l[4096];
+        while (f && !b && fgets(l, sizeof l, f)) {
+            char *t = strchr(l, '\t'), *p = t ? strchr(t + 1, '\t') : 0; if (!p) continue;
+            *t = 0; p[strcspn(p, "\n")] = 0; if (strcmp(l, url)) continue;
+            *status = atoi(t + 1); b = file(p + 1, n);
+        }
+        if (f) fclose(f);
+    } else {
+        const char *s = strrchr(page_at, '/'); size_t k = s ? (size_t)(s - page_at) + 1 : 0;
+        if (k && !strncmp(url, page_at, k)) { char path[2048]; snprintf(path, sizeof path, "%s/%.*s", dir, (int)strcspn(url + k, "?#"), url + k); b = file(path, n); *status = 200; if (!b) { b = calloc(1, 1); *n = 0; *status = 404; } }
+    }
+    if (getenv("JT_NET")) fprintf(stderr, "net: %s %s\n", b ? "got" : "MISSING", url);
+    return b;
+}
 int main(int argc, char **argv) {
     if (argc < 2) { fprintf(stderr, "usage: jsdom-host page.html [url]\n"); return 2; }
     FILE *f = fopen(argv[1], "rb"); if (!f) { perror(argv[1]); return 1; }
@@ -24,6 +52,7 @@ int main(int argc, char **argv) {
     char *b = malloc((size_t)n + 1); if (!b || fread(b, 1, (size_t)n, f) != (size_t)n) return 1;
     fclose(f); b[n] = 0;
     snprintf(dir, sizeof dir, "%s", argv[1]); char *sl = strrchr(dir, '/'); if (sl) *sl = 0; else strcpy(dir, ".");
+    snprintf(page_at, sizeof page_at, "%s", argc > 2 ? argv[2] : "about:blank"); jsdom_net(get, 0);
     unsigned on; char *o = jsdom_run(b, (unsigned)n, argc > 2 ? argv[2] : "about:blank", argc > 3 ? argv[3] : 0, &on, say, load, 0);
     if (!o) { fprintf(stderr, "jsdom-host: the page did not run\n"); return 1; }
     fwrite(o, 1, on, stdout); putchar('\n');
