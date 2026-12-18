@@ -42,6 +42,7 @@ After #1378: #1373 (the person icon, conflicts in `desk.c`) and #1380 (roadmap n
 
 ## Next, in order
 
+0. The mobbin pass on the apps (Joshua, 2026-12-18), as the games had in 26.21.1 to 26.21.8: one app at a time against the best in its class, its landing tile retaken with it. Order: Notes, Files, Calendar, Reminders, Mail, Music, Photos, Stocks, Epiphany, Calculator, Clock, Contacts, Scrounge, Patois, Bookrank, Keyrate, Books, Quotes, Thinkpond, Fieldbook, Portfolio, Search, Activity, Movies, then Weather, Airwell, Samantha, Terminal and jmux, which are further along.
 1. Blackcomb, what 26.20.0 left out: `display: grid` (Wikipedia from 1120 CSS px), positioned boxes, SVG icons, `::before` and `::after`, dark pages. `tools/web/jtlayout.c` draws a saved page on the Mac in a second; `tools/web/record-refs.py` records what Chrome does with it.
 2. Paddle, our pong: a UI and UX pass.
 3. Windows slide behind the dock, as on a Mac. They stop above it now (`win_move_to`, `win_resize_to`, `win_zoom` in `arch/arm64/windows.c`), and a window must not paint over the dock.

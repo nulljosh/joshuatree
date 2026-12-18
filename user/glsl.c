@@ -913,7 +913,7 @@ static struct glsl_prog *finish(void) {
 #define R(r) ((r) < 0 ? -1 : isk(r) ? ((r) & ~CB) : map[r] < 0 ? 0 : map[r])
     p->nreg = next; p->nk = c->nk; p->kbits = malloc((size_t)(c->nk + 1) * 4); p->op = malloc((size_t)(c->nop + 1) * sizeof *p->op); p->pro = malloc((size_t)(c->npro + 1) * sizeof *p->pro); p->tex = malloc((size_t)(c->ntex + 1) * sizeof *p->tex);
     if (!p->kbits || !p->op || !p->pro || !p->tex) { glsl_free(p); fail("out of memory", 0); }
-    memcpy(p->kbits, c->kb, (size_t)c->nk * 4); memcpy(p->tex, c->tex, (size_t)c->ntex * sizeof *p->tex); p->ntex = c->ntex;
+    if (c->nk) memcpy(p->kbits, c->kb, (size_t)c->nk * 4); if (c->ntex) memcpy(p->tex, c->tex, (size_t)c->ntex * sizeof *p->tex); p->ntex = c->ntex;
     for (int l = 0; l < 2; l++) for (int i = 0; i < (l ? c->npro : c->nop); i++) {
         struct iop *o = l ? &c->pro[i] : &c->op[i]; struct glsl_op q; q.op = (unsigned short)o->op; q.d = (unsigned short)(o->d < 0 ? 0 : R(o->d));
         if (o->op >= O_JNONE) { q.a = (unsigned short)(o->a < 0 ? 0 : R(o->a)); q.b = (unsigned short)(o->b & 65535); q.c = (unsigned short)(o->b >> 16); }
