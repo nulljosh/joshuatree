@@ -353,3 +353,8 @@ One line per major version. Each point release is in the GitHub releases and `gi
 ## Ingested 2026-12-14
 - [ ] (Note "JoshuaTree") "How can we bridge the gap to this? This is insane": OpenAI, "Introducing Skydive in ChatGPT: Use your computer at the speed of thought", https://www.youtube.com/live/suIHOhNhgao
 - [ ] (Note "JoshuaTree") Reconnect to Twitter. "We haven't posted updates in a while. Since 5.3." Avatar and banner are stale.
+
+## Ingested 2026-12-17
+- [ ] (Note "JoshuaTree") Create a skill and run it: check all our GitHub and codebase apps and make sure they are all synced and up to date in our OS. (`/jt-sync` in the `joshuatree` skill may already cover this; run it first and fill the gaps.)
+- [ ] (Note "JoshuaTree") Build a custom keyboard, similar to NuPhy. https://x.com/monablizuiux/status/2128586572710998512 (Question: a physical keyboard, or an on-screen one?)
+- [ ] (Note "Joshuatree") "How do we incorporate this philosophy": Steve Jobs on remembering you will be dead soon, so that expectations, pride and fear of failure fall away and only what is truly important is left; death as "life's change agent", clearing out the old to make way for the new. (notes/attachments/2026-12-17/24255-1.png)
