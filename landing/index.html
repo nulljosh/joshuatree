@@ -579,11 +579,13 @@ p,li,.sub{text-wrap:pretty}
   .waitlist-section { padding: 24px 20px 72px; text-align: center; }
   .waitlist-section h2 { font-size:var(--t36); letter-spacing: -0.03em; margin: 0 0 12px;line-height:var(--lh36)}
   .waitlist-card { max-width: 480px; margin: 0 auto; }
-  /* 8.0: build a Nimbus. The plans as a brown print (tools/gen/gen_brand_art.py recolours the CAD's own sheets), then the steps. */
+  /* 8.0: build a Nimbus. 26.22.0: the three together, then the plans as a blueprint (docs/hardware/nimbus_pack.py), then the steps. */
   .build-section { max-width: 1040px; margin: 0 auto; padding: 24px 20px 88px; }
   .build-section h2 { font-size:var(--t36); line-height:var(--lh36); letter-spacing: -0.03em; margin: 0 0 12px; text-align: center; }
   .build-section > .sub { max-width: 60ch; margin: 0 auto; text-align: center; color: var(--sub); }
   .build-prints { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 40px 0 0; }
+  .build-family { display: block; width: 100%; height: auto; margin: 40px 0 0; border-radius: 18px; }
+  .build-family + .build-prints { margin-top: 16px; }
   .build-prints img { display: block; width: 100%; height: auto; border-radius: 12px; }
   .build-steps { list-style: none; counter-reset: step; margin: 40px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px 24px; }
   .build-steps li { counter-increment: step; color: var(--sub); font-size:var(--t15); line-height:var(--lh15); }
@@ -982,24 +984,27 @@ p,li,.sub{text-wrap:pretty}
 
 <section class="build-section reveal" id="build" aria-label="Build a Nimbus">
   <h2>Build one yourself.</h2>
-  <p class="sub">Two printed shells, a Pi 4, a small screen and six screws. Free plans, at full size.</p>
+  <p class="sub">A Pi 4 and a small screen in a printed shell, with a keyboard and mouse to match. Free plans, at full size.</p>
+  <img class="build-family" src="nimbus-family.webp" alt="Nimbus, a small silver computer with the Joshua Tree desktop on its screen, beside a silver keyboard with blue, ochre and orange keys and a silver mouse with a tree on it" width="1600" height="1000" loading="lazy" decoding="async">
   <div class="build-prints">
-    <img src="nimbus-print-front.webp" alt="Blueprint of the Nimbus front: 236 by 230 millimetres, the screen opening and the SD card slot" width="1600" height="1132" loading="lazy" decoding="async">
-    <img src="nimbus-print-parts.webp" alt="Blueprint of Nimbus taken apart: the front shell and the back cover" width="1600" height="1132" loading="lazy" decoding="async">
+    <img src="nimbus-print-front.webp" alt="Blueprint of the Nimbus front: 238 by 177 millimetres, the screen and the SD card slot" width="1600" height="1132" loading="lazy" decoding="async">
+    <img src="nimbus-print-parts.webp" alt="Blueprint of Nimbus taken apart: glass, front shell, screen, Pi 4 and back cover" width="1600" height="1132" loading="lazy" decoding="async">
   </div>
   <ol class="build-steps">
-    <li><b>Glue the glass to the ledge.</b>Front shell face down on a soft cloth. Run foam tape round the 2 mm ledge and lay the 194 x 110 mm glass in the opening.</li>
-    <li><b>Seat the display.</b>Tape the screen to the back of the glass, driver board in the middle. Keep its ribbon and power leads free.</li>
-    <li><b>Screw the Pi down.</b>Four M2.5 x 6 screws into the standoffs on the floor, USB end toward the back.</li>
-    <li><b>Fit the back ports.</b>Push the two USB-C extenders and the jack into the strip on the back cover. Plug them into the Pi and the screen, and run the SD extender out of the front slot.</li>
-    <li><b>Close the case.</b>Fold the cables in and bring the back cover onto the lip. Turn it over and drive the two M3 x 12 screws up through the foot.</li>
-    <li><b>Fill the mark.</b>Press the terracotta line into its groove under the tree on the back. A drop of glue holds it flush.</li>
+    <li><b>Glue the glass to the ledge.</b>Front shell face down on a soft cloth. Run foam tape round the 2 mm ledge and lay the 194 x 110 mm glass in.</li>
+    <li><b>Seat the screen.</b>Tape it to the back of the glass, driver board in the middle. Keep its cables free.</li>
+    <li><b>Screw the Pi to the back cover.</b>It stands upright on four posts, USB end down into the bay. Then the bay's plate.</li>
+    <li><b>Run the cables.</b>Power from the slot beside the USB ports, HDMI to the screen, and the card extension to the slot in the chin.</li>
+    <li><b>Close it.</b>Slide the back cover's lip into the front shell until one even gap shows. Two M3 x 12 screws go up through the foot.</li>
+    <li><b>Set the tree.</b>A drop of glue in each pocket on the back, then the black tree and its grey line.</li>
   </ol>
   <ul class="build-links">
     <li><a href="https://github.com/nulljosh/joshuatree/raw/main/docs/hardware/nimbus/pack/nimbus-blueprint-1to1-A3.pdf">Blueprint, A3 at full size</a></li>
     <li><a href="https://github.com/nulljosh/joshuatree/raw/main/docs/hardware/nimbus/pack/nimbus-blueprint-1to1-Letter-tiles.pdf">Blueprint on Letter pages</a></li>
     <li><a href="https://github.com/nulljosh/joshuatree/blob/main/docs/hardware/nimbus/pack/bom.csv">Parts list</a></li>
     <li><a href="https://github.com/nulljosh/joshuatree/tree/main/docs/hardware/nimbus/pack">Print files (STL)</a></li>
+    <li><a href="https://github.com/nulljosh/joshuatree/tree/main/docs/hardware/keyboard">Keyboard</a></li>
+    <li><a href="https://github.com/nulljosh/joshuatree/tree/main/docs/hardware/mouse">Mouse</a></li>
   </ul>
 </section>
 
@@ -1050,7 +1055,7 @@ p,li,.sub{text-wrap:pretty}
     </div>
   </nav>
   <div class="foot-bar">
-    <p class="foot-meta">Joshua Tree v<span data-fact="version">26.21.8</span> &middot; Apache License 2.0 &middot; &copy; 2026 Joshua Trommel &middot; Made with <span class="heart">&hearts;</span> in Vancouver, BC</p>
+    <p class="foot-meta">Joshua Tree v<span data-fact="version">26.22.0</span> &middot; Apache License 2.0 &middot; &copy; 2026 Joshua Trommel &middot; Made with <span class="heart">&hearts;</span> in Vancouver, BC</p>
   </div>
   <div class="foot-landscape" aria-hidden="true"><canvas></canvas></div>
 </footer>
@@ -1132,7 +1137,7 @@ p,li,.sub{text-wrap:pretty}
     [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T].forEach(function (k) { gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE); });
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.uniform1i(u('img'), 0); gl.uniform1f(u('imgAsp'), pic.width / pic.height);
-    gl.uniform4f(u('dev'), 1.452, 0.476, 0.3275, 0.3581);   // measured off the painting's solid alpha: centre and half size, in photo heights
+    gl.uniform4f(u('dev'), 1.460, 0.520, 0.425, 0.3625);   // measured off the render's solid alpha: centre (y up from the bottom) and half size, in photo heights
     ready = true; box.classList.add('live'); draw();
   };
   pic.src = 'nimbus-footer.webp';

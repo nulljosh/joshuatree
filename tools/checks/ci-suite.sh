@@ -249,7 +249,8 @@ once|2|Lock Screen: menu item locks, Esc cannot bypass, password unlocks|python3
 once|2|Multi-window chrome doesn't redraw on plain keystrokes|./tools/checks/mwkeyflash-check.sh
 once|2|Drawing lands offscreen, window_present puts it on screen|./tools/checks/backbuffer-check.sh
 once|4|Multi-window apps draw exactly one toolbar, not two|./tools/checks/mwdupetoolbar-check.sh
-once |3|Nimbus guide (9.0.0): the Build a Nimbus chapter has its seven steps, names only real files and scripts, covers every part in bom.csv, and promises only screens arm64-screens-check boots|python3 ./tools/checks/guide-nimbus-check.py
+once |3|Nimbus guide (9.0.0): the Build a Nimbus chapter has its seven steps, names only real files and scripts, covers every part in the three parts lists, and promises only screens arm64-screens-check boots|python3 ./tools/checks/guide-nimbus-check.py
+once |3|Nimbus family (26.22.0): every print file of the computer, keyboard and mouse is a closed solid on a 256 mm bed at the size the print sheet says; the keyboard and mouse build again and refuse a bad fit (that half skips without uv and manifold3d)|python3 ./tools/checks/nimbus-family-check.py
 once |3|World fonts (9.2.0): every character past Latin-1 in lang.c's plain rows is in world_font.h, and lang_hi.h was shaped from the Hindi row lang.c has|python3 ./tools/checks/lang-fonts-check.py
 once |3|CI manifest: every ci-suite row splits into mode, shard, name and a runnable command, so a pipe inside a name (8.3.0) cannot hand bash half a sentence|python3 ./tools/checks/ci-manifest-check.py
 once |1|JPEG decoder, host harness (baseline and, since 6.46.0, progressive)|./tools/checks/jpeg-host-check.sh

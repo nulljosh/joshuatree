@@ -22,6 +22,16 @@ jmux, Depths hits, the calmer desktop. CI found and fixed on the way: wind sway 
 
 Later: `sam` from a jmux pane, jmux's own icon, Dunes on `run-desktop` and x86-64.
 
+## 26.22.0 done: Nimbus body two, a keyboard and a mouse
+
+`docs/hardware/`: three CAD scripts, `nimbus_pack.py` (blueprints, print files, parts lists) and `render_family.py` (pictures). Joshua's colour call: silver computer and mouse like an iMac, colour only on the keycaps like a NuPhy; a blue shell was "too much". Nothing has been printed, and the keyboard and mouse have no firmware yet.
+
+## In progress: three.js in Blackcomb (branch `webgl`)
+
+Joshua's goal (2026-12-18): "render crazy threejs" pages. A shader compiler, a software renderer and the WebGL object a page sees are written there, and three.js r128 draws a full scene with them on the Mac. Left: carry the picture to the Pi's browser, live frames and the mouse, WebGL 2 and module builds, speed on four cores.
+
+29 to 34, his aim: a model running on the Pi itself, and computer use, so you talk to the computer and it does what you ask.
+
 ## Next, in order
 
 1. Blackcomb, what 26.20.0 left out: `display: grid` (Wikipedia from 1120 CSS px), positioned boxes, SVG icons, `::before` and `::after`, dark pages. `tools/web/jtlayout.c` draws a saved page on the Mac in a second; `tools/web/record-refs.py` records what Chrome does with it.
