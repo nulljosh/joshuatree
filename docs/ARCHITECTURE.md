@@ -11,7 +11,7 @@ Joshua Tree is a whole computer written from nothing.
 
 You turn it on and it draws a desktop. You use its apps: notes, mail, a calendar, weather, a chat that can set reminders for you.
 
-Everything it does, it does itself. There is no Linux underneath and no borrowed library.
+There is no Linux underneath, and the kernel, drivers and desktop are its own. A few small open source parts do single jobs, such as secure connections and reading font files. The README credits each one.
 
 It runs in three places:
 - in your browser, on the landing page
