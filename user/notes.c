@@ -35,6 +35,9 @@
  * edcopy=<n>, edcut=<n>.
  * Browse: f makes a folder (F0000001 style names, 8.3), d asks and a second
  * d deletes the selected note (any other key cancels). SYS_MKDIR and SYS_UNLINK do the work.
+ * 26.24.1, the mobbin pass (Apple Notes, Bear, UpNote, Simplenote): white and cool grey, the key hints are buttons, a note
+ * shows its title in bold over a line of its text and reads beside the list, / or the box searches the folder, a line that
+ * starts "[ ] " is a box to tick (the Checklist button, Enter carries it on), and a click places the caret.
  * Serial markers: notes: folders=N notes=N, notes: new=FILE, notes: edit=FILE,
  * notes: saved=N.
  */
@@ -52,14 +55,16 @@
 #else
 static int dark JT_DATA;
 #endif
-#define BG     (dark ? 0x001C1C1Eu : 0x00FAF8F6u)
+#define BG     (dark ? 0x001C1C1Eu : 0x00FFFFFFu)
 #define INK    (dark ? 0x00F5F5F7u : 0x001C1C1Eu)
-#define DIM    (dark ? 0x00AEAEB2u : 0x0075726Eu)
-#define FADE   (dark ? 0x009A9A9Fu : 0x00A29A90u)
-#define SEL    (dark ? 0x002C2C2Eu : 0x00EDE6DCu)
-#define SELOFF (dark ? 0x00242426u : 0x00F4F0EAu)
-#define BAND   (dark ? 0x00262628u : 0x00EAE4DCu)
-#define RULE   (dark ? 0x0038383Au : 0x00E4DDD3u)
+#define DIM    (dark ? 0x00AEAEB2u : 0x00636368u)
+#define FADE   (dark ? 0x009A9A9Fu : 0x006E6E73u)
+#define SEL    (dark ? 0x0020344Cu : 0x00DCEBFDu)
+#define SELOFF (dark ? 0x002C2C2Eu : 0x00EBEBF0u)
+#define BAND   (dark ? 0x00262628u : 0x00F2F2F7u)
+#define RULE   (dark ? 0x0038383Au : 0x00DCDCE1u)
+#define ACCENT (dark ? 0x006CB4FFu : 0x000062CCu)
+#define TICK   (dark ? 0x00FFC247u : 0x00E09A00u)
 
 #define MAX_FOLDERS 16
 #define MAX_NOTES 64
@@ -67,15 +72,19 @@ static int dark JT_DATA;
 #define FOLDER_W (win.width < 600 ? 100 : 150)
 #define LIST_W (win.width < 600 ? 170 : 220)
 #define COL_Y 40
-#define ROW_H 22
+#define ROW_H 22          /* a folder */
+#define NOTE_H 44         /* a note: its title, and a line of what follows */
+#define LIST_TOP (COL_Y + 38)
+#define PREVIEW 48
+#define QUERY_MAX 24
 #define AUTOSAVE_SECS 2   /* seconds a dirty note sits untouched before it saves itself */
 #define TICKS_PER_SEC 100 /* SYS_TASKS ticks, the same on i386 and the Pi */
 #define KEY_COPY 302
 #define KEY_CUT 303
 #define KEY_PASTE 304
 
-struct nfolder { char name[9]; };
-struct nnote { char file[13]; char title[TITLE_MAX]; };
+struct nfolder { char name[9]; unsigned char count; };
+struct nnote { char file[13]; char title[TITLE_MAX]; char more[PREVIEW]; };
 
 extern char _user_end[];
 static struct jt_window_info win JT_DATA = {0, 0, 0, 0};
@@ -85,10 +94,10 @@ static struct jt_window_info win JT_DATA = {0, 0, 0, 0};
 #define ED_MARGIN 56
 #define ED_TOP 28
 #define ED_LH 33
-#define ED_CARET  (dark ? 0x00FF7AB0u : 0x0085144Bu)
+#define ED_CARET  (dark ? 0x004DA3FFu : 0x000062CCu)
 #define ED_HILITE (dark ? 0x003F638Bu : 0x00B4D5FEu)
 struct arena { struct nfolder fo[MAX_FOLDERS]; struct nnote no[MAX_NOTES]; struct jt_dirent de[JT_READDIR_MAX]; char buf[512];
-    char ed[ED_MAX + 1], undo[ED_MAX + 1]; unsigned short lx[ED_MAX + 1], ll[ED_MAX + 1]; unsigned char adv[96]; char clip[CLIP_MAX]; int osk_said; };
+    char ed[ED_MAX + 1], undo[ED_MAX + 1]; unsigned short lx[ED_MAX + 1], ll[ED_MAX + 1]; unsigned char adv[96], advb[96]; char query[QUERY_MAX + 1], look[640]; int looked; char clip[CLIP_MAX]; int osk_said; };
 static struct arena *ar JT_DATA = 0;
 static int nfo JT_DATA = 0, nno JT_DATA = 0;
 static int fsel JT_DATA = 0, nsel JT_DATA = 0;
@@ -96,6 +105,7 @@ static int focus JT_DATA = 1;   /* 0 folders, 1 notes */
 static int flat JT_DATA = 0;    /* ramfs: no directories */
 static const char *note JT_DATA = 0;
 static int editing JT_DATA = 0, elen JT_DATA = 0, epos JT_DATA = 0, escroll JT_DATA = 0;
+static int nscroll JT_DATA = 0, finding JT_DATA = 0, qlen JT_DATA = 0;   /* 26.24.1: the first note shown; typing in the search box; its length */
 static int phone JT_DATA = 0;   /* argv[1] == "phone": show the on-screen keyboard in the editor */
 static int edirty JT_DATA = 0, goalx JT_DATA = -1;
 static unsigned edit_t JT_DATA = 0;   /* uptime ticks of the last key that left the note dirty */
@@ -107,6 +117,7 @@ static int del_armed JT_DATA = 0;   /* d once asks, d again deletes, anything el
 
 static void rect(int x, int y, int w, int h, unsigned c) { jt_fill(&win, x, y, w, h, c); }   /* hires.h: logical pixels, sharp at scale 2 */
 static void text(const char *s, int x, int y, unsigned fg) { jt_text_draw(&win, JT_FACE_BODY, x, y, fg, s); }
+static void bold(const char *s, int x, int y, unsigned fg) { jt_text_draw(&win, JT_FACE_BOLD, x, y, fg, s); }
 static int slen(const char *s) { int n = 0; while (s[n]) n++; return n; }
 static void scopy(char *d, const char *s, int max) {
     int i = 0;
@@ -172,8 +183,23 @@ static void load_folders(void) {
         nfo++;
     }
     if (!nfo) { scopy(ar->fo[0].name, "NOTES", 9); nfo = 1; }
+    for (int f = 0; f < nfo; f++) {   /* 26.24.1: how many notes each holds, shown beside its name */
+        char d[24]; scopy(d, "NOTES/", 8); scopy(d + 6, ar->fo[f].name, 9);
+        int k = jt_readdir(d, ar->de, JT_READDIR_MAX), c = 0;
+        if (k > JT_READDIR_MAX) k = JT_READDIR_MAX;
+        for (int i = 0; i < k; i++) if (!ar->de[i].is_dir && ar->de[i].name[0] != '.') c++;
+        ar->fo[f].count = (unsigned char)(c > 99 ? 99 : c);
+    }
     if (fsel >= nfo) fsel = nfo - 1;
     if (fsel < 0) fsel = 0;
+}
+
+/* A line that starts "[ ] " or "[x] " is a box to tick (26.24.1): plain text, so any editor can read and write it. */
+static int box_at(const char *s, int n) { return n >= 4 && s[0] == '[' && (s[1] == ' ' || s[1] == 'x') && s[2] == ']' && s[3] == ' '; }
+static char low(char c) { return c >= 'A' && c <= 'Z' ? (char)(c + 32) : c; }
+static int holds(const char *s, const char *q) {   /* q anywhere in s, capitals or not */
+    for (; *s; s++) { int i = 0; while (q[i] && s[i] && low(s[i]) == low(q[i])) i++; if (!q[i]) return 1; }
+    return 0;
 }
 
 static void load_notes(void) {
@@ -192,23 +218,41 @@ static void load_notes(void) {
         scopy(ar->no[nno].file, nm, 13);
         nno++;
     }
-    for (int i = 0; i < nno; i++) {
+    int kept = 0, all = nno;
+    for (int i = 0; i < all; i++) {
         char p[40];
-        note_path(p, ar->no[i].file);
+        struct nnote *o = &ar->no[kept];
+        if (kept != i) *o = ar->no[i];
+        note_path(p, o->file);
         int fd = jt_open(p, JT_O_RDONLY);
         int len = 0;
         if (fd >= 0) { len = jt_read(fd, ar->buf, 511); jt_close(fd); }
         if (len < 0) len = 0;
-        int t = 0;
-        while (t < len && ar->buf[t] != '\n' && t < TITLE_MAX - 1) { ar->no[i].title[t] = ar->buf[t]; t++; }
-        ar->no[i].title[t] = 0;
-        if (!t) scopy(ar->no[i].title, "(empty note)", TITLE_MAX);
+        ar->buf[len] = 0;
+        if (qlen && !holds(ar->buf, ar->query)) continue;   /* 26.24.1: the search keeps the notes that hold its words */
+        int t = 0, m = 0;
+        while (t < len && ar->buf[t] != '\n' && t < TITLE_MAX - 1) { o->title[t] = ar->buf[t]; t++; }
+        o->title[t] = 0;
+        while (t < len && ar->buf[t] != '\n') t++;
+        for (; t < len && m < PREVIEW - 1; t++) {            /* the rest on one line, its ticks and breaks left out */
+            if (box_at(ar->buf + t, len - t) && (!t || ar->buf[t - 1] == '\n')) t += 4;
+            char c = t < len ? ar->buf[t] : 0;
+            if (c == '\n') c = ' ';
+            if (c < 32 || c > 126 || (c == ' ' && (!m || o->more[m - 1] == ' '))) continue;
+            o->more[m++] = c;
+        }
+        o->more[m] = 0;
+        if (!o->title[0]) scopy(o->title, "(empty note)", TITLE_MAX);
+        kept++;
     }
+    if (!flat && nfo && !qlen) ar->fo[fsel].count = (unsigned char)(all > 99 ? 99 : all);
+    nno = kept; ar->looked = -1;
     if (nsel >= nno) nsel = nno - 1;
     if (nsel < 0) nsel = 0;
 }
 
 /* "N" + 7 digits + ".TXT", first index not already taken in the open folder. */
+static void find_end(void) { finding = 0; qlen = 0; ar->query[0] = 0; }
 static void next_filename(char *out) {
     int idx = nno + 1;
     for (;;) {
@@ -225,9 +269,14 @@ static void next_filename(char *out) {
 
 
 /* ---- editor (slice 2) ---- */
-static int ed_adv(unsigned char c) {
+static int ed_head JT_DATA = 0;   /* 26.24.1: where the first line ends; it is the title, and bold */
+static int ed_box(int i) { return (!i || ar->ed[i - 1] == '\n') && box_at(ar->ed + i, elen - i); }
+static int ed_adv(int i) {
+    for (int k = 0; k < 4 && k <= i; k++) if (ed_box(i - k)) return k < 2 ? 6 : 5;   /* a box is 22 wide, ticked or not */
+    unsigned char c = (unsigned char)ar->ed[i];
+    if (c == '\n') c = ' ';
     if (c < 32 || c > 126) c = '?';
-    return ar->adv[c - 32];
+    return (i < ed_head ? ar->advb : ar->adv)[c - 32];
 }
 
 /* Fills lx/ll for every index 0..elen: where the caret sits before that
@@ -235,15 +284,16 @@ static int ed_adv(unsigned char c) {
 static void ed_layout(void) {
     int x = ED_MARGIN, line = 0, word_start = 1;
     int limit = (int)win.width - ED_MARGIN;
+    ed_head = 0; while (ed_head < elen && ar->ed[ed_head] != '\n') ed_head++;
     for (int i = 0; i <= elen; i++) {
         unsigned char c = (unsigned char)ar->ed[i];
-        int a = ed_adv(c);
+        int a = ed_adv(i);
         if (word_start && x > ED_MARGIN && c != ' ' && c != '\n' && i < elen) {
             int w = 0;
             for (int j = i; j < elen; j++) {
                 unsigned char cj = (unsigned char)ar->ed[j];
                 if (cj == ' ' || cj == '\n') break;
-                w += ed_adv(cj);
+                w += ed_adv(j);
                 if (x + w > limit) break;
             }
             if (x + w > limit && w <= limit - ED_MARGIN) { x = ED_MARGIN; line++; }
@@ -287,14 +337,24 @@ static void say_range(const char *tag, int a, int b) {
 static int chrome_stale JT_DATA = 1, ch_dirty JT_DATA = 0;
 static const char *ch_note JT_DATA = 0;
 
+#define BOX_LABEL "Checklist"
 static void ed_chrome(void) {
     rect(0, 0, (int)win.width, (int)win.height, BG);
-    text(edirty ? "Notes *" : "Notes", 20, 4, DIM);
+    text(edirty ? "< Notes *" : "< Notes", 20, 4, ACCENT);
+    text(BOX_LABEL, (int)win.width - 20 - jt_text_width(JT_FACE_BODY, BOX_LABEL), 4, ACCENT);
     if (phone) { jt_osk_draw_dark(&win, dark); if (!ar->osk_said) { ar->osk_said = 1; jt_write(1, "notes: osk shown\n", 17); } }
-    else text(note ? note : (edirty ? "Edited   |   Esc saves and goes back to Notes" : "Esc: back to Notes"),
+    else text(note ? note : (edirty ? "Edited, saves by itself" : "Saved"),
               20, (int)win.height - 28, DIM);
     chrome_stale = 0; ch_dirty = edirty; ch_note = note;
     jt_write(1, "editorchrome\n", 13);
+}
+
+/* A box to tick, 14 wide: a ring, or a full amber disc with its tick cut out of it. */
+static void box(int x, int y, int on) {
+    jt_disc(&win, x + 7, y + 7, 7, on ? TICK : FADE);
+    if (!on) { jt_disc(&win, x + 7, y + 7, 5, BG); return; }
+    for (int i = 0; i < 3; i++) rect(x + 4 + i, y + 7 + i, 2, 2, BG);
+    for (int i = 0; i < 5; i++) rect(x + 6 + i, y + 9 - i, 2, 2, BG);
 }
 
 static void ed_draw(void) {
@@ -313,17 +373,23 @@ static void ed_draw(void) {
             int l = ar->ll[i];
             if (l < escroll) continue;
             if (l >= escroll + vis) break;
-            rect(ar->lx[i], ED_TOP + (l - escroll) * ED_LH + 2, ed_adv(ar->ed[i] == '\n' ? ' ' : (unsigned char)ar->ed[i]), 24, ED_HILITE);
+            rect(ar->lx[i], ED_TOP + (l - escroll) * ED_LH + 2, ed_adv(i), 24, ED_HILITE);
         }
     }
+    int done = 0;
     for (int i = 0; i < elen; i++) {
         int l = ar->ll[i];
         char c = ar->ed[i];
+        if (l < escroll && ed_box(i)) done = ar->ed[i + 1] == 'x';
+        else if (l < escroll && c == '\n') done = 0;
         if (l < escroll) continue;
         if (l >= escroll + vis) break;
+        int y = ED_TOP + (l - escroll) * ED_LH + 6;
+        if (ed_box(i)) { done = ar->ed[i + 1] == 'x'; box(ar->lx[i] + 2, y + 1, done); i += 3; continue; }
+        if (c == '\n') done = 0;
         if (c < 33 || c > 126) continue;
         char g[2] = {c, 0};
-        jt_text_draw(&win, JT_FACE_BODY, ar->lx[i], ED_TOP + (l - escroll) * ED_LH + 6, INK, g);
+        jt_text_draw(&win, i < ed_head ? JT_FACE_BOLD : JT_FACE_BODY, ar->lx[i], y, done ? FADE : INK, g);
     }
     rect(ar->lx[epos], ED_TOP + (cl - escroll) * ED_LH + 2, 2, 24, ED_CARET);
 }
@@ -449,7 +515,11 @@ static void ed_key(int k) {
     else if (k == JT_KEY_UP) ed_vertical(-1);
     else if (k == JT_KEY_DOWN) ed_vertical(1);
     else if (k == 8) { if (ed_has_sel()) ed_drop_sel(); else { esel = -1; if (epos > 0) { epos--; ed_remove(epos, 1); } } }
-    else if (k == JT_KEY_ENTER) { ed_drop_sel(); ed_insert("\n", 1); }
+    else if (k == JT_KEY_ENTER) {   /* 26.24.1: a checklist goes on to its next line, and an empty box ends it */
+        int s, e, had = ed_has_sel(); ed_drop_sel(); ed_line_bounds(&s, &e);
+        if (!had && ed_box(s) && epos >= s + 4) { if (e == s + 4) { ed_remove(s, 4); epos = s; } else ed_insert("\n[ ] ", 5); }
+        else ed_insert("\n", 1);
+    }
     else if (k >= 32 && k <= 126) { char c = (char)k; ed_drop_sel(); ed_insert(&c, 1); }
     else if (k == JT_KEY_COPY || k == JT_KEY_CUT) {
         int s, e, sel = ed_has_sel();
@@ -479,10 +549,32 @@ static void ed_key(int k) {
     }
 }
 
+/* 26.24.1: the Checklist button turns the caret's line into a box to tick, and back. */
+static void ed_list(void) {
+    int s, e, at = epos; ed_snap(0); esel = -1; ed_line_bounds(&s, &e);
+    if (ed_box(s)) { ed_remove(s, 4); say("notes: box off", -1); }
+    else if (elen + 4 < ED_MAX) { epos = s; ed_insert("[ ] ", 4); epos = at + 4; say("notes: box on", -1); }
+}
+/* A click in the text: a box is ticked or cleared, anywhere else the caret goes to the nearest letter. */
+static void ed_click(int x, int y) {
+    if (y < ED_TOP) { if (x >= (int)win.width - 40 - jt_text_width(JT_FACE_BODY, BOX_LABEL)) ed_list(); return; }
+    ed_layout();
+    int l = (y - ED_TOP) / ED_LH + escroll, best = elen, bd = 1 << 30;
+    if (l > (int)ar->ll[elen]) l = ar->ll[elen];
+    for (int i = 0; i <= elen; i++) {
+        if ((int)ar->ll[i] != l) continue;
+        if (ed_box(i) && x < ar->lx[i + 4]) { ed_snap(0); ar->ed[i + 1] = ar->ed[i + 1] == 'x' ? ' ' : 'x'; edirty = 1; say(ar->ed[i + 1] == 'x' ? "notes: ticked" : "notes: cleared", -1); return; }
+        int d = (int)ar->lx[i] - x; if (d < 0) d = -d;
+        if (d < bd) { bd = d; best = i; }
+    }
+    epos = best; esel = -1; goalx = -1; ulast = 0; say("notes: caret=", epos);
+}
+
 /* n: an empty note lands in the open folder, selected. */
 static void new_note(void) {
     if (nno >= MAX_NOTES) { note = "This folder is full."; return; }
     char f[13], p[40];
+    find_end();   /* a name the search hides is still taken */
     load_notes();   /* 16.2.0: Samantha may have kept a note since; its name must not be taken again */
     if (nno >= MAX_NOTES) { note = "This folder is full."; return; }
     next_filename(f);
@@ -539,58 +631,126 @@ static void open_note(void) {
     edit_open(ar->no[nsel].file);
 }
 
-static void fit(char *out, const char *s, int maxw) {
-    scopy(out, s, TITLE_MAX);
+static void fit(char *out, const char *s, int maxw, int face) {
+    scopy(out, s, PREVIEW);
     int n = slen(out);
-    while (n > 1 && jt_text_width(JT_FACE_BODY, out) > maxw) out[--n] = 0;
+    if (jt_text_width(face, out) <= maxw) return;
+    while (n > 1) { out[--n] = 0; out[n] = '.'; out[n + 1] = '.'; out[n + 2] = 0; if (jt_text_width(face, out) <= maxw) return; out[n] = 0; }
 }
 
-static void draw_list(int x, int w, const char *title, int focused, int count, int sel) {
-    int top = COL_Y + 24;
-    if (focused) rect(x, top - 6, w, 18, BAND);
-    text(title, x + 12, top - 3, DIM);
-    if (!count) { text("(empty)", x + 12, top + 22, FADE); return; }
-    for (int i = 0; i < count; i++) {
-        int y = top + 22 + i * ROW_H;
-        if (y + ROW_H > (int)win.height) break;
-        if (i == sel) rect(x, y - 4, w, 20, focused ? SEL : SELOFF);
+/* 26.24.1: what the line of key hints used to say, as buttons. Each is a label in blue; New is filled, being the one most wanted. */
+static const char *const BTN[] = {"New Note", "New Folder", "Delete"};
+static int btn_x(int i) { int x = 20; while (i--) x += jt_text_width(JT_FACE_BODY, BTN[i]) + 28; return x; }
+static int find_x(void) { return btn_x(3) + 8; }
+static void pill(int x, int y, int w, unsigned c) { rect(x + 11, y, w - 22, 23, c); jt_disc(&win, x + 11, y + 11, 11, c); jt_disc(&win, x + w - 12, y + 11, 11, c); }
+
+static int notes_fit(void) { int n = ((int)win.height - LIST_TOP - (note ? 30 : 4)) / NOTE_H; return n < 1 ? 1 : n; }
+
+/* The chosen note as it reads, beside the list: its title bold, its lines wrapped, its boxes drawn. */
+static void preview(int x0, int y, int x1, int y1) {
+    if (ar->looked != nsel) {
+        char p[40]; note_path(p, ar->no[nsel].file);
+        int fd = jt_open(p, JT_O_RDONLY), n = fd >= 0 ? jt_read(fd, ar->look, sizeof ar->look - 1) : 0;
+        if (fd >= 0) jt_close(fd);
+        ar->look[n > 0 ? n : 0] = 0; ar->looked = nsel;
+    }
+    const char *s = ar->look; int x = x0, face = JT_FACE_BOLD, start = 1; unsigned ink = INK;
+    while (*s && y + 18 <= y1) {
+        if (start && box_at(s, slen(s))) { int on = s[1] == 'x'; box(x, y + 1, on); x += 22; s += 4; ink = on ? FADE : INK; }
+        start = 0;
+        if (*s == '\n') { s++; y += face == JT_FACE_BOLD ? 26 : 22; x = x0; face = JT_FACE_BODY; ink = INK; start = 1; continue; }
+        char w[32]; int n = 0;
+        while (s[n] && s[n] != '\n' && n < 31) { w[n] = s[n]; n++; if (w[n - 1] == ' ') break; }
+        w[n] = 0;
+        int ww = jt_text_width(face, w);
+        if (x > x0 && x + ww > x1) { x = x0; y += 22; if (y + 18 > y1) break; }
+        x = jt_text_draw(&win, face, x, y, ink, w); s += n;
     }
 }
 
 static void draw(void) {
-    char t[TITLE_MAX];
+    char t[PREVIEW + 3];
 #if !defined(__i386__)
     dark = jt_dark();
 #endif
-    rect(0, 0, (int)win.width, (int)win.height, BG);
-    if (win.width < 600) text("n new   f folder   d delete   enter opens", 20, 10, DIM);
-    else if (win.width < 780) text("n new   f folder   d delete   tab switch   enter opens   esc closes", 20, 10, DIM);
-    else text("n new   f folder   d delete   tab switch   up/down pick   enter opens   backspace up   esc closes", 20, 10, DIM);
-    draw_list(20, FOLDER_W, "FOLDERS", focus == 0, nfo, fsel);
-    for (int i = 0; i < nfo; i++) text(ar->fo[i].name, 32, COL_Y + 46 + i * ROW_H - 4, INK);
-    int nx = 20 + FOLDER_W + 16;
-    draw_list(nx, LIST_W, "NOTES", focus == 1, nno, nsel);
-    for (int i = 0; i < nno; i++) {
-        fit(t, ar->no[i].title, LIST_W - 24);
-        text(t, nx + 12, COL_Y + 46 + i * ROW_H - 4, INK);
+    int W = (int)win.width, H = (int)win.height, nx = 20 + FOLDER_W + 16, px = nx + LIST_W, vis = notes_fit();
+    if (nsel < nscroll) nscroll = nsel;
+    if (nsel >= nscroll + vis) nscroll = nsel - vis + 1;
+    if (nscroll < 0 || nno <= vis) nscroll = 0;
+    rect(0, 0, W, H, BG);
+    rect(0, COL_Y, nx - 8, H - COL_Y, BAND);
+    for (int i = 0; i < 3; i++) {
+        int x = btn_x(i), w = jt_text_width(JT_FACE_BODY, BTN[i]) + 22, off = i == 2 && !nno;
+        pill(x, 9, w, i ? BAND : ACCENT);
+        text(BTN[i], x + 11, 12, i ? (off ? FADE : ACCENT) : (dark ? 0x001C1C1Eu : 0x00FFFFFFu));
     }
-    rect(nx + LIST_W, COL_Y + 24, 1, (int)win.height - COL_Y - 40, RULE);
-    text(win.width < 600 ? "pick a note" : "select a note and press enter to write", nx + LIST_W + 24, COL_Y + 30, FADE);
-    if (note) text(note, 20, (int)win.height - 28, DIM);
+    int fx = find_x(), fw = W - 20 - fx;
+    if (fw > 60) {
+        pill(fx, 9, fw, finding ? SEL : BAND);
+        fit(t, qlen || finding ? ar->query : "/ Search", fw - 24, JT_FACE_BODY);
+        text(t, fx + 11, 12, qlen ? INK : DIM);
+        if (finding) rect(fx + 12 + jt_text_width(JT_FACE_BODY, t), 12, 2, 17, ED_CARET);
+    }
+    rect(0, COL_Y, W, 1, RULE);
+    bold("Folders", 32, COL_Y + 16, DIM);
+    for (int i = 0; i < nfo; i++) {
+        int y = LIST_TOP + i * ROW_H;
+        if (y + ROW_H > H) break;
+        if (i == fsel) rect(12, y, nx - 28, ROW_H, focus == 0 ? SEL : SELOFF);
+        text(ar->fo[i].name, 32, y + 3, INK);
+        char c[3] = {(char)('0' + ar->fo[i].count / 10), (char)('0' + ar->fo[i].count % 10), 0};
+        const char *cs = flat ? "" : ar->fo[i].count < 10 ? c + 1 : c;
+        text(cs, nx - 24 - jt_text_width(JT_FACE_BODY, cs), y + 3, DIM);
+    }
+    bold(qlen ? "Found" : "Notes", nx + 12, COL_Y + 16, DIM);
+    if (!nno) text(qlen ? "Nothing found" : "No notes yet", nx + 12, LIST_TOP + 4, FADE);
+    for (int i = nscroll; i < nno && i < nscroll + vis; i++) {
+        int y = LIST_TOP + (i - nscroll) * NOTE_H;
+        if (i == nsel) { rect(nx, y, LIST_W, NOTE_H, focus == 1 ? SEL : SELOFF); if (focus == 1) rect(nx, y, 3, NOTE_H, ACCENT); }
+        else if (i + 1 != nsel) rect(nx + 12, y + NOTE_H - 1, LIST_W - 12, 1, RULE);
+        fit(t, ar->no[i].title, LIST_W - 24, JT_FACE_BOLD); bold(t, nx + 12, y + 4, INK);
+        fit(t, ar->no[i].more[0] ? ar->no[i].more : "No more text", LIST_W - 24, JT_FACE_BODY); text(t, nx + 12, y + 23, DIM);
+    }
+    rect(px, COL_Y + 1, 1, H - COL_Y - 1, RULE);
+    if (nno) preview(px + 24, COL_Y + 16, W - 20, H - (note ? 30 : 8));
+    else if (!qlen) text("Press New Note to write one", px + 24, COL_Y + 16, FADE);
+    if (note) { rect(0, H - 28, W, 28, BAND); rect(0, H - 28, W, 1, RULE); text(note, 20, H - 22, INK); }
 }
 
-static void click(int x, int y) {
+static void folder_pick(int i) { fsel = i; nsel = nscroll = 0; load_notes(); }
+
+/* Returns the key the click stands for, or 0: the buttons do what n, f and d do. */
+static int click(int x, int y) {
     int nx = 20 + FOLDER_W + 16;
-    int row0 = COL_Y + 24 + 22 - 4;
-    if (y < row0) return;
-    int hit = (y - row0) / ROW_H;
-    if (x >= 20 && x < 20 + FOLDER_W) {
+    if (y < COL_Y) {
+        for (int i = 0; i < 3; i++) if (x >= btn_x(i) && x < btn_x(i + 1) - 6) { finding = 0; return "nfd"[i]; }
+        if (x >= find_x()) { finding = 1; focus = 1; say("notes: search", -1); }
+        return 0;
+    }
+    finding = 0;
+    if (x >= nx + LIST_W) { focus = 1; return nno ? JT_KEY_ENTER : 0; }   /* the note beside the list: write in it */
+    if (y < LIST_TOP) return 0;
+    if (x < nx - 8) {
+        int hit = (y - LIST_TOP) / ROW_H;
         focus = 0;
-        if (hit < nfo && hit != fsel) { fsel = hit; nsel = 0; load_notes(); }
-    } else if (x >= nx && x < nx + LIST_W) {
+        if (hit < nfo && hit != fsel) folder_pick(hit);
+    } else if (x >= nx) {
+        int hit = nscroll + (y - LIST_TOP) / NOTE_H;
         focus = 1;
         if (hit < nno) nsel = hit;
     }
+    return 0;
+}
+
+/* Typing in the search box: the list follows each letter, over the whole folder. 1 when the key was the box's. */
+static int find_key(int k) {
+    if (k == JT_KEY_ESC) { find_end(); load_notes(); }
+    else if (k == 8) { if (qlen) ar->query[--qlen] = 0; load_notes(); }
+    else if (k >= 32 && k <= 126) { if (qlen < QUERY_MAX) { ar->query[qlen++] = (char)k; ar->query[qlen] = 0; } load_notes(); }
+    else { finding = 0; return k == '\t'; }
+    nsel = nscroll = 0;
+    say("notes: found=", nno);
+    return 1;
 }
 
 __attribute__((section(".text.start"), used))
@@ -598,8 +758,9 @@ void _start(int argc, char **argv) {
     phone = argc > 1 && seq(argv[1], "phone");
     if (jt_window_open_hires(&win) != 0 || !win.pixels) { jt_write(2, "notes: no window\n", 17); jt_exit(1); }
     ar = (struct arena *)(((unsigned)_user_end + 15u) & ~15u); /* past the image, inside the 128KB window */
-    for (int c = 32; c < 127; c++) { char g[2] = {(char)c, 0}; ar->adv[c - 32] = (unsigned char)jt_text_width(JT_FACE_BODY, g); }
-    ar->adv[0] = (unsigned char)(ar->adv[0] ? ar->adv[0] : 4);
+    for (int c = 32; c < 127; c++) { char g[2] = {(char)c, 0}; ar->adv[c - 32] = (unsigned char)jt_text_width(JT_FACE_BODY, g); ar->advb[c - 32] = (unsigned char)jt_text_width(JT_FACE_BOLD, g); }
+    ar->adv[0] = (unsigned char)(ar->adv[0] ? ar->adv[0] : 4); ar->advb[0] = (unsigned char)(ar->advb[0] ? ar->advb[0] : 4);
+    ar->looked = -1; ar->query[0] = 0;
     load_folders();
     load_notes();
     draw();
@@ -647,10 +808,15 @@ void _start(int argc, char **argv) {
         if (editing) {
             int key = ev.a;
             if (phone && ev.kind == JT_EV_CLICK) { key = jt_osk_hit(&win, ev.a, ev.b); if (!key) { flags = JT_POLL_PRESENT; continue; } if (key > 32 && key < 127) { char m[20] = "notes: osk key X\n"; m[15] = (char)key; jt_write(1, m, 17); } }
+            else if (ev.kind == JT_EV_CLICK) {
+                note = 0;
+                if (ev.b < ED_TOP && ev.a < 120) key = JT_KEY_ESC;   /* "< Notes" */
+                else { ed_click(ev.a, ev.b); if (edirty) edit_t = now_ticks(); ed_draw(); flags = JT_POLL_PRESENT; continue; }
+            }
             else if (ev.kind != JT_EV_KEY) { flags = JT_POLL_PRESENT; continue; }
             note = 0;
             ev.a = key;
-            if (ev.a == JT_KEY_ESC && ed_has_sel()) { esel = -1; ed_draw(); }
+            if (ev.kind == JT_EV_KEY && ev.a == JT_KEY_ESC && ed_has_sel()) { esel = -1; ed_draw(); }
             else if (ev.a == JT_KEY_ESC) { edit_close(); draw(); }
             else if (ev.a == JT_KEY_NEW) { edit_close(); new_note(); if (editing) ed_draw(); else draw(); }   /* Cmd+N: this note saved, a fresh one open */
             else { ed_key(ev.a); if (edirty) edit_t = now_ticks(); ed_draw(); }
@@ -658,9 +824,14 @@ void _start(int argc, char **argv) {
             continue;
         }
         if (ev.kind == JT_EV_CLICK) {
-            note = 0;
-            click(ev.a, ev.b);
-        } else if (ev.kind == JT_EV_KEY) {
+            int k = click(ev.a, ev.b);
+            if (k) { ev.kind = JT_EV_KEY; ev.a = k; }
+            else { del_armed = 0; note = 0; }
+        }
+        if (ev.kind == JT_EV_WHEEL) { nsel += ev.a > 0 ? -1 : 1; if (nsel >= nno) nsel = nno - 1; if (nsel < 0) nsel = 0; }
+        else if (ev.kind == JT_EV_CLICK) {}
+        else if (ev.kind == JT_EV_KEY && finding && find_key(ev.a)) note = 0;
+        else if (ev.kind == JT_EV_KEY) {
             int k = ev.a;
             note = 0;
             if (k == '`') { jt_write(1, "notes: crashing on purpose\n", 27); *(volatile int *)0 = 1; }
@@ -669,15 +840,16 @@ void _start(int argc, char **argv) {
             if (k == JT_KEY_ESC && !armed) break;
             else if (k == JT_KEY_ESC) { say("notes: delete cancelled", -1); }
             else if (k == '\t') focus = !focus;
+            else if (k == '/') { finding = 1; focus = 1; say("notes: search", -1); }
             else if (k == 'n' || k == JT_KEY_NEW) { new_note(); if (editing) { ed_draw(); flags = JT_POLL_PRESENT; continue; } }
             else if (k == 'f') new_folder();
             else if (k == 'd') {
                 if (armed) delete_note();
-                else if (nno) { del_armed = 1; note = "Delete this note? Press d again to confirm, any other key cancels."; say("notes: delete asks", -1); }
+                else if (nno) { del_armed = 1; note = "Delete this note? Press Delete or d again. Anything else keeps it."; say("notes: delete asks", -1); }
             }
             else if (focus == 0) {
-                if (k == JT_KEY_UP && fsel > 0) { fsel--; nsel = 0; load_notes(); }
-                else if (k == JT_KEY_DOWN && fsel < nfo - 1) { fsel++; nsel = 0; load_notes(); }
+                if (k == JT_KEY_UP && fsel > 0) folder_pick(fsel - 1);
+                else if (k == JT_KEY_DOWN && fsel < nfo - 1) folder_pick(fsel + 1);
                 else if (k == JT_KEY_ENTER || k == JT_KEY_RIGHT) focus = 1;
             } else {
                 if (k == JT_KEY_UP && nsel > 0) nsel--;

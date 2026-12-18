@@ -53,7 +53,7 @@ EDGE_POINTS = [(QX + QW + 20, QY + 40), (QX + 200, QY + QH + 15)]
 SLOT = {"Files": 1, "Mail": 2, "Notes": 4}  # 1.9.12: Calendar is a ring-3 program with a fixed viewport now; 1.9.20 gave Notes compositor hooks so it stands in for Weather (a lone Notes click opens the blocking editor, so it is opened as a second window)
 W1_CLOSE = (154, 116)             # window 1 (second concurrent window): x=130,y=100
 NOTES_TITLEBAR = (130 + 300, 100 + 10)
-BAND = (0xED, 0xE6, 0xDC)         # Notes browse view's selected-row band
+BAND = (0xDC, 0xEB, 0xFD)         # Notes browse view's selected-row band
 
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 for f in (LOG, DUMP):

@@ -10,7 +10,7 @@ that land on the FAT image (read back with mtools, never from the guest).
   1. typing: n makes a note, Shift, punctuation, Enter, Backspace, Left, Delete,
      Home, End and Caps Lock build one exact string; Ctrl+S saves it and the
      note file on disk holds exactly those bytes.
-  2. typography: the page is the cream sheet, the ink is antialiased (real
+  2. typography: the page is the white sheet, the ink is antialiased (real
      intermediate coverage, not a 1-bit face), and the 2 px caret is drawn.
   3. persistence: a fresh boot on the same disk reopens the note with its text
      (the saved byte count proves what was read back), appends, saves again.
@@ -18,7 +18,9 @@ that land on the FAT image (read back with mtools, never from the guest).
      screen because the view follows it.
   5. pointer controls: a click on a row in the notes list selects it, and
      Enter opens exactly that note.
-  6. no disk: on a ramfs boot a save is read back by a second edit session.
+  6. 26.24.1: a click places the caret, the Checklist button makes a line a box, Enter carries the list on, a click ticks
+     it, the file stays plain text ("[x] milk"), / searches the folder, and the New Note button makes a note.
+  7. no disk: on a ramfs boot a save is read back by a second edit session.
 
 Usage: python3 tools/checks/editor_qa.py   (repo root, after make kernel.elf)
 """
@@ -28,8 +30,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from jtvm import VM, make_disk, disk_files, SCALE
 
 VIEW_X, VIEW_Y, VIEW_W, VIEW_H = 78, 72, 804, 345   # gui_launch_from_dock: viewport at (x+8, y+32)
-PAGE = (0xFA, 0xF8, 0xF6)
-CARET = (0x85, 0x14, 0x4B)
+PAGE = (0xFF, 0xFF, 0xFF)
+CARET = (0x00, 0x62, 0xCC)
 ROW0_Y = 40 + 24 + 22 - 4                            # user/notes.c click(): first list row
 fails = []
 
@@ -84,7 +86,7 @@ vm = VM(disk, 'open=notes', 'notes: folders=', work=work)
 try:
     page = vm.frame().getpixel(((VIEW_X + 400) * SCALE, (VIEW_Y + 300) * SCALE))
     if not near(page, PAGE):
-        fail(f'the Notes page is not the cream sheet {PAGE} (got {page})')
+        fail(f'the Notes page is not the white sheet {PAGE} (got {page})')
     time.sleep(1.5)   # a key sent the instant the window is up can land before the app polls
     vm.key('n')
     if not (vm.wait('notes: new=N0000001.TXT', 8) and vm.wait('notes: edit=N0000001.TXT', 8)):
@@ -162,10 +164,32 @@ try:
         fail('clicking the first row and pressing Enter did not open the first note: the pointer did not select it')
     else:
         print('PASS: a click on a notes-list row selects it and Enter opens exactly that note')
+    # 26.24.1: a click places the caret, the Checklist button makes a box, Enter carries the list on, a click ticks it
+    vm.key('ctrl-a'); vm.key('backspace'); vm.type('Zebra list\nmilk')
+    def click(x, y): vm.move(VIEW_X + x, VIEW_Y + y); vm.click()
+    click(58, 28 + 8)
+    if not vm.wait('notes: caret=0', 8): fail('a click at the start of the title did not put the caret there')
+    click(700, 28 + 33 + 8); click(VIEW_W - 50, 12)
+    if not vm.wait('notes: box on', 8): fail('the Checklist button did not turn the line into a box')
+    vm.key('ret'); vm.type('eggs'); click(62, 28 + 33 + 14)
+    if not vm.wait('notes: ticked', 8): fail('a click on the box did not tick it')
+    vm.key('esc'); time.sleep(1.0)
+    # search: one note of the two holds the word, whatever its capitals; Esc shows both again
+    vm.key('slash'); vm.type('ZEBRA')
+    if not vm.wait('notes: found=1', 8): fail('searching for a word in one note did not leave just that note')
+    vm.key('esc')
+    if not vm.wait('notes: found=2', 8): fail('Esc did not end the search')
+    click(40, 18)
+    if not vm.wait('notes: new=N0000003.TXT', 8): fail('the New Note button made no note')
     vm.key('esc'); vm.key('esc')
     time.sleep(1.0)
 finally:
     vm.quit()
+
+want = b'Zebra list\n[x] milk\n[ ] eggs'
+got = [d for p, d in disk_files(disk).items() if p.endswith('N0000001.TXT')]
+if got != [want]: fail(f'the checklist on the card is not plain text as drawn: {got}')
+elif not fails: print('PASS: clicks, the Checklist button, ticking, search and New Note all work, and the list is plain text on the card')
 
 # ---- boot 3: no disk, ramfs keeps a save across edit sessions ----
 vm = VM(None, 'open=notes', 'notes: folders=', work=work)
