@@ -132,7 +132,7 @@ def shoot(out, only):
             dock("calendar"); opens(1.0); away(); d.open_app("settings"); grab(0.4)
             d.keys("down", wait=0.6); grab(0.2)
             for _ in range(4): d.keys("tab", wait=0.25)
-            live(2.4, (0.5, lambda: d.keys("right", wait=0))); d.keys("esc", wait=0); live(2.0)
+            live(0.5); d.keys("right", wait=2); live(1.6); d.keys("esc", wait=1); live(2.0)   # dark in one picture, as on a Pi: QEMU is slow enough to film the windows half painted
 
         c = types.SimpleNamespace(**locals())
         def played(how):
@@ -253,13 +253,17 @@ CUE_RE = re.compile(r"data-cues='([^']*)'")
 def sources(scene):
     """The files that draw a scene's own app, for tools/checks/landing-hero-film-check.py."""
     prog = {"files": "finder", "weather": "weather_pi", "stocks": "stocks_pi", "jmux": "panes", "kernel": "bookrank", "patois": "tonchi", "airwell": "windgate", "scrounger": "curbfind", "hamurapi": "hamurabi"}.get(scene, scene)
-    return ["user/%s.c" % prog] if os.path.exists(os.path.join(ROOT, "user/%s.c" % prog)) else []
+    shown = {"dark": ["user/calendar.c", "arch/arm64/settings_ui.h"], "spaces": ["user/weather_pi.c", "user/notes.c"]}   # scenes with other apps in them: Calendar stayed the old one behind Settings in 27.0.0
+    return shown.get(scene) or (["user/%s.c" % prog] if os.path.exists(os.path.join(ROOT, "user/%s.c" % prog)) else [])
 
 
 def digest(scene):
     h = hashlib.sha256()
     for f in sources(scene): h.update(open(os.path.join(ROOT, f), "rb").read())
     return h.hexdigest()[:16]
+
+
+def mark(name): return hashlib.sha256(open(os.path.join(HERO, name), "rb").read()).hexdigest()[:10]
 
 
 def length(path): return float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path], capture_output=True, text=True, check=True).stdout)
@@ -294,7 +298,10 @@ def cut(src):
         Image.open(tmp + "/still.png").convert("RGB").save(os.path.join(HERO, "desktop.webp"), "WEBP", quality=82, method=6)
         Image.open(tmp + "/still.png").convert("RGB").crop((840, 52, 1920, 852)).resize((810, 600), Image.LANCZOS).save(os.path.join(HERO, "desktop-phone.webp"), "WEBP", quality=82, method=6)
         with open(book_of, "w") as f: json.dump(dict(sorted(hashes.items())), f, indent=2); f.write("\n")
-        if m: open(PAGE, "w").write(page[:m.start()] + "data-cues='%s'" % json.dumps(cues) + page[m.end():])
+        if m:   # each film's address has its own fingerprint, so no browser shows an old one it kept
+            page = page[:m.start()] + "data-cues='%s'" % json.dumps(cues) + page[m.end():]
+            for out in CUTS: page = re.sub(r"(hero/%s)\?v=[\w.]+" % re.escape(out), lambda k: k.group(1) + "?v=" + mark(out), page)
+            open(PAGE, "w").write(page)
         print("%.1f s:" % at, cues)
     finally: shutil.rmtree(tmp, ignore_errors=True)
 

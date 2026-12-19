@@ -320,6 +320,7 @@ once|1|Boot splash draws the brand glyph, not the old crayon or stick tree|pytho
 once|4|Boot splash draws the tree on stroke by stroke, never pops in whole, terracotta ground last|python3 ./tools/checks/bootanim-check.py
 once |3|Landing eyebrow tracks roadmap Latest, H1 stays the brand line|./tools/checks/landing-headline-check.sh
 once |0|Landing: Try it zooms into the OS in 2 to 3 s, then opens the demo full screen; reduced motion and Cmd-click skip it|node ./tools/checks/landing-zoom-check.mjs
+once |5|Landing: a click on the hero film starts the real machine in its place, and a quiet minute brings the film back|node ./tools/checks/hero-live-check.mjs
 once |3|Landing film ends on the current major (stamp matches VERSION and the film's bytes)|python3 ./tools/checks/film-major-check.py
 once |3|Idle tour still cycles all 8 real dock apps|node ./tools/checks/tourappcount-check.mjs
 once |3|Idle tour autoplay fix is in place (tourArmed reset)|node ./tools/checks/idletour-arm-reset-check.mjs

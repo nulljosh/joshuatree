@@ -71,6 +71,9 @@ if (typeof document !== "undefined") (function () {
   // look should be her, not a desktop tour). ?desktop is the opt-out ("See the desktop"
   // under the demo); ?portfolio and ?full keep their own boots. ?samantha stays an alias.
   var DESKTOP_MODE = /[?&]desktop\b/.test(location.search);
+  // 28.0.0: ?full&desktop&live is the hero's film taken over in place (index.html, #hero-live): the visitor has asked for the
+  // machine, so it never tours, and the page around it decides when a minute has passed.
+  var LIVE = /[?&]live\b/.test(location.search);
   // 13.27.2 (Joshua: "remove Samantha from the landing demo, it doesn't work properly right now"): the demo boots the
   // desktop and its tour for everyone; ?samantha is the opt-in that brings back her full-screen hero exactly as before.
   var HERO_SAMANTHA = !DESKTOP_MODE && /[?&]samantha\b/.test(location.search);
@@ -673,7 +676,7 @@ if (typeof document !== "undefined") (function () {
   var lastInteractionTime = Date.now();
   function resetIdleRestart() {
     if (idleRestartTimeout) clearTimeout(idleRestartTimeout);
-    if (!focused) return; // only auto-reset if visitor has taken control
+    if (!focused || LIVE) return; // only auto-reset if visitor has taken control
     idleRestartTimeout = setTimeout(async function () {
       // Retail-kiosk style: after 60 seconds of inactivity, close windows and restart the tour.
       // Only trigger if KIOSK_IDLE_MS has passed since the last user interaction (click, movement, key).
@@ -981,7 +984,7 @@ if (typeof document !== "undefined") (function () {
   // poster lifts anyway, so nobody is stuck behind it. A click before the CPU is ready is
   // remembered and applied then.
   var heroPoster = document.getElementById("hero-poster");
-  var posterPendingFocus = false;
+  var posterPendingFocus = LIVE;   // taken over from the hero's film: the visitor has clicked already, so the first click in here is for the machine
   var posterWaitTimer = 0;
   var POSTER_DEADLINE_MS = 60000;
   var faceProbe = null;
@@ -1118,6 +1121,7 @@ if (typeof document !== "undefined") (function () {
     get keysOn() { return !!(emulator && emulator.keyboard_adapter && emulator.keyboard_adapter.emu_enabled); }, /* landing-specs-footer-check.mjs: the tour has v86's keyboard on */
     get absolute() { return absoluteMouse; }, /* v62: did the kernel enable v86's vmmouse backdoor */
     get serial() { return serialLog; },
+    dockAt: function (slot) { var p = dockSlotPos(slot); return [p[0] / LOGICAL_W, p[1] / LOGICAL_H]; }, /* hero-live-check.mjs: a dock tile, as a share of the screen */
     get faceHd() { return faceHd; }, get samanthaOpen() { return samanthaOpen; }, /* landing-poster-click-check.mjs: the line-parser flags facePainted() reads, which survive the serialLog trim */
     get toolCounts() { return toolCounts; }, /* demochat-check.mjs: running count per chattool=<tool>: marker, immune to the serial window rolling */
     get started() { return !!emulator || emulatorStarting; }, /* v0.82.x: true once startEmulator() has actually run (construction kicked off, not necessarily finished) -- lets a check script tell "gated, not yet started" apart from "started", the real signal lazy-boot-check.mjs asserts on */
@@ -2586,7 +2590,7 @@ if (typeof document !== "undefined") (function () {
   var tourArmed = false;
   var prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   setInterval(function () {
-    if (tourArmed || focused || prefersReducedMotion) return;
+    if (tourArmed || focused || prefersReducedMotion || LIVE) return;
     if (heroPoster && !heroPoster.hidden) return;   // 2.11.1: nothing plays behind the poster
     // 2.11.1: she owns the screen. On a desktop the tour clicked dock tiles and Escaped her closed seconds after she opened
     // (?desktop is the tour there). A phone stays on her face too; its scripted demo (four questions, then the apps they

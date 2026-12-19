@@ -2066,6 +2066,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 | Boot splash draws the tree on stroke by stroke, never pops in whole, terracotta ground last | `tools/checks/bootanim-check.py` | once |
 | Landing eyebrow tracks roadmap Latest, H1 stays the brand line | `tools/checks/landing-headline-check.sh` | once |
 | Landing: Try it zooms into the OS in 2 to 3 s, then opens the demo full screen; reduced motion and Cmd-click skip it | `tools/checks/landing-zoom-check.mjs` | once |
+| Landing: a click on the hero film starts the real machine in its place, and a quiet minute brings the film back | `tools/checks/hero-live-check.mjs` | once |
 | Landing film ends on the current major (stamp matches VERSION and the film's bytes) | `tools/checks/film-major-check.py` | once |
 | Idle tour still cycles all 8 real dock apps | `tools/checks/tourappcount-check.mjs` | once |
 | Idle tour autoplay fix is in place (tourArmed reset) | `tools/checks/idletour-arm-reset-check.mjs` | once |
