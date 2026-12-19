@@ -44,8 +44,8 @@ jobs:
         run: |
           python3 tools/llm/hearing-check.py ./run HEARING.STT model \
             "a.wav=Ever tried, ever failed. No matter. Try again. Fail again. Fail better." \
-            "b.wav=It was the best of times, it was the worst of times, it was the age of wisdom, it was the age of foolishness" \
-            "c.wav=Ever tried, ever failed"
+            "b.wav=It was the best of times, it was the worst of times, it was the age of wisdom, it was the age of foolishness, it was the epoch of belief" \
+            "c.wav=Ever tried, ever failed, no matter"
       - name: "30's gate: the Pi's kernel, a recorded sentence, no network"
         run: python3 tools/checks/arm64-stt-check.py --real HEARING.STT "a.wav=Ever tried, ever failed. No matter. Try again. Fail again. Fail better."
       - name: Publish
