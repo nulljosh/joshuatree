@@ -36,6 +36,7 @@ LOG = "/tmp/jt-music-serial.log"
 DISK = "/tmp/jt-music-fat.img"
 WAVOUT = "/tmp/jt-music-out.wav"
 ALPHA_MS = 30000
+CARD = ["-device", "intel-hda", "-device", "hda-output,audiodev=snd"] if "--hda" in sys.argv else ["-device", "sb16,audiodev=snd"]   # 28.0.0: the same songs on a newer PC's card
 
 for f in (LOG, WAVOUT):
     try: os.remove(f)
@@ -46,7 +47,7 @@ port = free_port()
 q = subprocess.Popen(["qemu-system-i386", "-nic", "none", "-kernel", "kernel.elf", "-append", "open=musi", "-nic", "none",
                       "-display", "none", "-vga", "std",
                       "-drive", f"file={DISK},format=raw,if=ide,index=0",
-                      "-audiodev", f"wav,id=snd,path={WAVOUT}", "-device", "sb16,audiodev=snd",
+                      "-audiodev", f"wav,id=snd,path={WAVOUT}", *CARD,
                       "-qmp", f"tcp:127.0.0.1:{port},server,nowait", "-serial", "file:" + LOG],
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 fails = []
