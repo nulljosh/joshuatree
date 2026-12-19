@@ -713,7 +713,7 @@ static void draw(void) {
     }
     rect(px, COL_Y + 1, 1, H - COL_Y - 1, RULE);
     if (nno) preview(px + 24, COL_Y + 16, W - 20, H - (note ? 30 : 8));
-    else if (!qlen) text("Press New Note to write one", px + 24, COL_Y + 16, FADE);
+    else if (!qlen) text(jt_text_width(JT_FACE_BODY, "Press New Note to write one") > (int)win.width - px - 36 ? "Press New Note" : "Press New Note to write one", px + 24, COL_Y + 16, FADE);
     if (note) { rect(0, H - 28, W, 28, BAND); rect(0, H - 28, W, 1, RULE); text(note, 20, H - 22, INK); }
 }
 

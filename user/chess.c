@@ -86,6 +86,7 @@ static void square(int i) {   /* a1 is bottom left: White plays up the screen */
     if (i == sel) { rect(x, y, sq, 3, SEL); rect(x, y + sq - 3, sq, 3, SEL); rect(x, y, 3, sq, SEL); rect(x + sq - 3, y, 3, sq, SEL); }
     else if (i == cur && !over) { rect(x + 2, y + 2, sq - 4, 2, INK); rect(x + 2, y + sq - 4, sq - 4, 2, INK); rect(x + 2, y + 2, 2, sq - 4, INK); rect(x + sq - 4, y + 2, 2, sq - 4, INK); }
 }
+static const char *fits(const char *s, const char *brief, int w, int face) { return jt_text_width(face, s) > w ? brief : s; }   /* 26.28.0: a narrow window has half the card, and the words ran past it */
 static void band(void) {   /* the side card: the title, the move number, what is happening, the keys */
     int W = (int)win.width, H = (int)win.height;
     int kx = bx + 8 * sq + PADW + 14, kw = W - OX - kx, kh = H - 2 * OX;
@@ -95,6 +96,10 @@ static void band(void) {   /* the side card: the title, the move number, what is
     const char *msg = st == 1 ? (game.side ? "Checkmate. You win." : "Checkmate. The computer wins.")
                     : st == 2 ? "Stalemate, a draw." : st == 3 ? "Only kings left, a draw."
                     : typed[0] ? typed : ch_in_check(&game) ? "Check. Your move." : said[0] ? said : "Your move. You play White.";
+    if (msg == said) { if (said[0] == 'T' && said[4] == 'c') msg = fits(said, said + 13, kw - 36, JT_FACE_BOLD); }   /* "played e7e5" */
+    else if (msg[0] == 'Y') msg = fits(msg, "You play White.", kw - 36, JT_FACE_BOLD);
+    if (st == 1 && !game.side) msg = fits(msg, "Checkmate. You lose.", kw - 36, JT_FACE_BOLD);
+    if (st == 3) msg = fits(msg, "Kings only: a draw.", kw - 36, JT_FACE_BOLD);
     int tx = kx + 18, ty = OX + 14, th = jt_text_height(JT_FACE_BOLD), big = jt_scale(&win) >= 2, inner = kw - 36;
     if (!big || jt_text_draw_pct(&win, JT_FACE_BOLD, tx, ty, TEXTW, "Chess", 200) < 0) text("Chess", tx, ty, TEXTW, JT_FACE_BOLD);
     ty += th * (big ? 2 : 1) + 12;
@@ -104,7 +109,7 @@ static void band(void) {   /* the side card: the title, the move number, what is
     char fit[96];
     text(jt_text_hints(JT_FACE_BOLD, msg, inner, fit), tx, ty, st == 1 && game.side ? WIN : st ? AMBERHI : TEXTW, JT_FACE_BOLD);
     ty += th + 14;
-    const char *keys[4] = {"Arrows and Enter, or a click", "or type a move: e2e4", over ? "n plays again" : "n starts a new game", "esc closes"};
+    const char *keys[4] = {fits("Arrows and Enter, or a click", "Arrows and Enter", inner, JT_FACE_BODY), fits("or type a move: e2e4", "or type e2e4", inner, JT_FACE_BODY), over ? "n plays again" : "n starts a new game", "esc closes"};
     for (int i = 0; i < 4 && ty + th < OX + kh - 8; i++) { text(jt_text_hints(JT_FACE_BODY, keys[i], inner, fit), tx, ty, i < 2 ? SUBINK : BANDDIM, JT_FACE_BODY); ty += th + 5; }
 }
 static void full(void) {
