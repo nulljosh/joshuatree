@@ -9,10 +9,10 @@ From real framebuffer dumps it checks:
 
   1. The segmented control lights exactly the segment for the view the key
      picked (accent fill inside that pill only).
-  2. Day view shows the accent "Today" tag on today, and right (one day
-     forward) removes it; t brings it back.
+  2. Day view puts the date in the accent disc on today, and right (one day
+     forward) removes the disc; t brings it back.
   3. Week view draws its six column separators, and an event saved from
-     week view shows up as the accent bar in the selected (Saturday) column.
+     week view shows up as a card in the selected (Saturday) column.
   4. Year view draws twelve mini months: three rows of mini grids, each
      holding small antialiased date numbers, and today's accent disc sits in August (column 4,
      row 2 of the 4x3 layout).
@@ -27,8 +27,7 @@ grid narrows) is gone. Calendar is a ring-3 program now and a ring-3
 window's framebuffer is fixed at the size SYS_WINDOW_OPEN handed out, so
 it opens as a single window that the desktop does not drag or snap; the
 narrow-window layout code still runs whenever the viewport is narrow (a
-phone). The same coordinates apply as before: the program draws with the
-same T=-32 offsets calendar.h used inside a dock window.
+phone). 26.29.0: the redesign's coordinates and colours; the side panel takes 220 px, the grid the 584 left.
 
 Usage: tools/checks/calviews-check.py   (from the repo root, after make kernel.elf)
 """
@@ -47,9 +46,11 @@ ICON_ROW_Y = 487
 PARK = (930, 300)
 CLOSE = (94, 56)
 VX0, VY0, VX1, VY1 = 78, 72, 890, 417   # window 0's content viewport, logical
-T = -32                                  # gui_app_dy() inside a dock window
-ACCENT = (0xA0, 0x55, 0x3F)
-SEP = (0xEC, 0xE6, 0xDE)
+WIDE = 804 - 220                         # the grid, beside the panel
+GRID_Y = 61
+ACCENT = (0x00, 0x62, 0xCC)
+SEP = (0xE3, 0xE3, 0xE8)                 # the grid's lines and the weekday rule
+EV_BG = (0xD6, 0xE8, 0xFC)               # an event's card
 
 def vx(x): return VX0 + x
 def vy(y): return VY0 + y
@@ -100,12 +101,12 @@ try:
         return img
     def px(img, x, y): return img.getpixel((x * SCALE, y * SCALE))
     def near(a, b, tol=14): return max(abs(a[i] - b[i]) for i in range(3)) <= tol
-    def accent_count(img, x0, y0, x1, y1):
-        return sum(1 for y in range(y0, y1) for x in range(x0, x1) if near(px(img, x, y), ACCENT))
+    def accent_count(img, x0, y0, x1, y1, want=ACCENT):
+        return sum(1 for y in range(y0, y1) for x in range(x0, x1) if near(px(img, x, y), want))
 
     def active_segment(img):
-        # Each pill spans x 20+64i+2 .. +62 at y T+50..T+68; sample its left interior.
-        hits = [i for i in range(4) if near(px(img, vx(20 + 64 * i + 6), vy(T + 59)), ACCENT)]
+        # Each pill is 54 wide from x 538, its middle at y 20; sample its left end, clear of the name.
+        hits = [i for i in range(4) if near(px(img, vx(538 + 54 * i + 3), vy(20)), ACCENT)]
         return hits
 
     move(*PARK)
@@ -119,36 +120,36 @@ try:
     key("1"); img = dump("day")
     seg = active_segment(img)
     if seg != [0]: fails.append(f"Day: active segment {seg}, want [0]")
-    tag = accent_count(img, vx(360), vy(T + 116), vx(444), vy(T + 138))
-    print(f"Day: segment {seg}, Today tag accent px {tag}")
-    if tag < 200: fails.append(f"Day: no Today tag on today ({tag} accent px)")
+    disc = lambda img: accent_count(img, vx(18), vy(52), vx(43), vy(77))   # round the date, at 30,64
+    tag = disc(img)
+    print(f"Day: segment {seg}, today's disc accent px {tag}")
+    if tag < 200: fails.append(f"Day: no disc on today ({tag} accent px)")
     key("right"); img = dump("day-next")
-    tag2 = accent_count(img, vx(360), vy(T + 116), vx(444), vy(T + 138))
-    if tag2 > 20: fails.append(f"Day: Today tag still shown after stepping a day ({tag2} px)")
+    tag2 = disc(img)
+    if tag2 > 20: fails.append(f"Day: today's disc still shown after stepping a day ({tag2} px)")
     key("t"); img = dump("day-today")
-    if accent_count(img, vx(360), vy(T + 116), vx(444), vy(T + 138)) < 200: fails.append("Day: t did not return to today")
+    if disc(img) < 200: fails.append("Day: t did not return to today")
 
     # ---- Week ----
     key("2"); img = dump("week")
     seg = active_segment(img)
     if seg != [1]: fails.append(f"Week: active segment {seg}, want [1]")
-    col_w = (804 - 40) // 7; x0 = (804 - col_w * 7) // 2
-    seps = sum(1 for c in range(1, 7) if near(px(img, vx(x0 + c * col_w), vy(T + 250)), SEP, 4))
+    seps = sum(1 for c in range(1, 7) if near(px(img, vx(WIDE * c // 7), vy(218)), SEP, 4))
     print(f"Week: segment {seg}, column separators {seps}/6")
     if seps != 6: fails.append(f"Week: {seps} column separators, want 6")
     # Save an event on the selected day (Saturday the 15th, last column).
     key("ret")
     for c in "wk": key(c)
     key("ret"); img = dump("week-event")
-    bar = accent_count(img, vx(x0 + 6 * col_w + 6), vy(T + 190), vx(x0 + 6 * col_w + 9), vy(T + 208))
-    print(f"Week: event bar accent px in Saturday's column {bar}")
-    if bar < 30: fails.append(f"Week: saved event's bar not drawn in the selected column ({bar} px)")
+    bar = accent_count(img, vx(WIDE * 6 // 7 + 5), vy(GRID_Y + 38), vx(WIDE - 4), vy(GRID_Y + 66), EV_BG)
+    print(f"Week: the event's card in Saturday's column {bar} px")
+    if bar < 1000: fails.append(f"Week: saved event's card not drawn in the selected column ({bar} px)")
 
     # ---- Year ----
     key("4"); img = dump("year")
     seg = active_segment(img)
     if seg != [3]: fails.append(f"Year: active segment {seg}, want [3]")
-    mw = (804 - 40) // 4; top = T + 116; mh = (345 - 6 - top) // 3
+    mw = (804 - 40) // 4; top = 45; mh = (345 - 6 - top) // 3
     # August = month 8: column 3, row 1 of the 4x3 layout.
     aug = accent_count(img, vx(20 + 3 * mw), vy(top + mh + 18), vx(20 + 4 * mw), vy(top + 2 * mh))
     other = accent_count(img, vx(20), vy(top + 18), vx(20 + mw), vy(top + mh))  # January
@@ -186,13 +187,12 @@ try:
     seg = active_segment(img)
     if seg != [2]: fails.append(f"Month: active segment {seg}, want [2]")
 
-    # Month view's weekday rule must still span the 504px grid centred in
-    # the 804px viewport (x0 = 150), the same layout the six-week
-    # apptop-check.py contract rests on.
-    rule_y = vy(T + 142)
-    rule = [x for x in range(VX0, VX1) if near(px(img, x, rule_y), (0xDD, 0xD9, 0xD3), 4)]
+    # Month view's weekday rule must still span the 584px grid, the same
+    # layout the six-week apptop-check.py contract rests on.
+    rule_y = vy(GRID_Y - 1)
+    rule = [x for x in range(VX0, VX1) if near(px(img, x, rule_y), SEP, 4)]
     print(f"Month: weekday rule spans x {rule[:1]}..{rule[-1:]} (viewport {VX0}..{VX1 - 1})")
-    if len(rule) < 300: fails.append("Month: the weekday rule is missing or short after visiting the other views")
+    if len(rule) < 560: fails.append("Month: the weekday rule is missing or short after visiting the other views")
 
     move(*CLOSE); time.sleep(0.3); click(); time.sleep(0.8)  # a click closes the ring-3 window
     try: cmd({"execute": "quit"})

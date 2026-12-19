@@ -171,12 +171,12 @@ try:
             # The weekday rule: a long run of the rule colour across the grid.
             px = img.load(); rule = None
             for ly in range(VY0, VY1):
-                run = sum(1 for lx in range(VX0, VX1) if px[lx * SCALE, ly * SCALE] == (0xDD, 0xD9, 0xD3))
-                if run > 300: rule = ly; break
+                run = sum(1 for lx in range(VX0, VX1) if px[lx * SCALE, ly * SCALE] == (0xE3, 0xE3, 0xE8))
+                if run > 560: rule = ly; break   # 26.29.0: the grid is 584 wide, the panel beside it 220
             if rule is None:
                 fails.append("Calendar: weekday rule not found")
             else:
-                weeks = [b for b in bands([r for r in rows if r > rule])]
+                weeks = [b for b in bands([r for r in ink_rows(img, (VX0, VY0, VX0 + 584, VY1)) if r > rule])]
                 print(f"Calendar: {len(weeks)} week rows under the rule (want 6), bands {weeks}")
                 if len(weeks) != 6: fails.append(f"Calendar: August 2026 shows {len(weeks)} week rows, want 6")
             if rows[-1] >= VY1 - 3: fails.append(f"Calendar: ink touches the bottom of the window (y={rows[-1]}), last week is clipped")

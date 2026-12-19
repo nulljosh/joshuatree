@@ -182,7 +182,7 @@ static void load(void) {
     }
     load_edits();
 }
-static int next_thumb;   /* 26.28.1: the grid opens at once and fills in, a picture each time nothing is waiting: the window was blank until the last one was decoded */
+static int next_thumb;   /* 26.29.0: the grid opens at once and fills in, a picture each time nothing is waiting: the window was blank until the last one was decoded */
 static int load_thumb(void) {   /* 1 when it made one, so the grid is drawn again */
     if (next_thumb > n || viewing) return 0;
     if (next_thumb < n) {
@@ -229,7 +229,7 @@ static void draw(void) {
         const struct photo *p = &ph[sel];
         text(JT_FACE_BOLD, p->name, 12, 8, 0x00F2ECE1);
         const char *h = "r turn   b black and white   + - light   0 revert   esc grid";
-        if (150 + jt_text_width(JT_FACE_BODY, h) > W - 8) h = "r turn   b grey   + - light   0 undo   esc";   /* 26.28.1: it ran off a half-screen window */
+        if (150 + jt_text_width(JT_FACE_BODY, h) > W - 8) h = "r turn   b grey   + - light   0 undo   esc";   /* 26.29.0: it ran off a half-screen window */
         text(JT_FACE_BODY, h, 150, 8, 0x00A39C92);
         if (p->bad) text(JT_FACE_BODY, p->bad == 2 ? "This photo is too big to show." : "This photo will not open.", 12, HEAD_H + 20, 0x00F2ECE1);
         else draw_pic(p, &full, 12, HEAD_H, W - 24, H - HEAD_H - 12);

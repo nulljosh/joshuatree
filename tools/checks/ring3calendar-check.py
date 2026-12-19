@@ -60,7 +60,7 @@ PARK = (480, 200)
 DOCK_CHAT = 7
 ACCENT, SEL, RULE, EV_BG = (0x00, 0x62, 0xCC), (0xEA, 0xF3, 0xFE), (0xE3, 0xE3, 0xE8), (0xD6, 0xE8, 0xFC)
 WHITE = (0xFF, 0xFF, 0xFF)
-# August 2026 in an 804x345 viewport (26.26.0): the panel takes 220 of it, so the seven columns share 584; six rows of 47 from
+# August 2026 in an 804x345 viewport (26.29.0): the panel takes 220 of it, so the seven columns share 584; six rows of 47 from
 # y 61. The 1st is a Saturday (column 6), so the 15th is row 2, column 6. A day's number is 16 in from its cell's right edge.
 GRID_Y, CELL_H = 61, (345 - 61) // 6
 def col_x(c): return 584 * c // 7
@@ -216,7 +216,7 @@ try:
     if not wait_serial("calendar: view 2", 5):
         fails.append('key 3 did not switch back to Month view ("calendar: view 2")')
 
-    # 26.26.0: all of it is to click: a day, New, Save; a second click on a day edits it, and Delete takes it away; a view, Today
+    # 26.29.0: all of it is to click: a day, New, Save; a second click on a day edits it, and Delete takes it away; a view, Today
     def click_at(x, y): move(VIEW_X + x, VIEW_Y + y); time.sleep(0.3); click(); time.sleep(0.4)
     def want(line, why, count=1):
         if not wait_serial(line, 5, count): fails.append(f"{why} (no {line!r})")

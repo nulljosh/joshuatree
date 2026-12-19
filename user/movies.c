@@ -520,7 +520,7 @@ static void draw_list(void) {
         for (int i = 0; cwd[i] && n < JT_PATH_MAX; i++) p[n++] = cwd[i];
         p[n] = 0; left = 100 + text(JT_FACE_BODY, p, 100, 14, DIM) + 16; }
     const char *h = "up down  enter plays  backspace folder up  esc closes";
-    if (W - jt_text_width(JT_FACE_BODY, h) - 16 < left) h = "enter plays  backspace up";   /* 26.28.1: in a half-screen window the keys ran over the folder's name */
+    if (W - jt_text_width(JT_FACE_BODY, h) - 16 < left) h = "enter plays  backspace up";   /* 26.29.0: in a half-screen window the keys ran over the folder's name */
     if (W - jt_text_width(JT_FACE_BODY, h) - 16 < left) h = "";
     text(JT_FACE_BODY, h, W - jt_text_width(JT_FACE_BODY, h) - 16, 14, DIM);
     rect(20, 42, W - 40, 1, RULE);

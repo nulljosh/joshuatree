@@ -132,7 +132,7 @@ static void qs_draw(void) {
     for (t = "   best "; *t; t++) line[l++] = *t;
     l += utoa10((unsigned)qs_best, line + l);
     line[l] = 0;
-    int low = (int)win.height - 52 < QS_OPT_Y0 + 4 * QS_OPT_H;   /* 26.28.1: a half-screen window is short, and the line ran under the last answer: the top right then */
+    int low = (int)win.height - 52 < QS_OPT_Y0 + 4 * QS_OPT_H;   /* 26.29.0: a half-screen window is short, and the line ran under the last answer: the top right then */
     text(line, low ? (int)win.width - 20 - jt_text_width(JT_FACE_BODY, line) : 20, low ? 40 : (int)win.height - 52, INK);
     etext(qs_pick < 0 ? "1-4 or click to answer   esc closes" : (qs_pick == right ? "right. any key for the next one" : "missed. any key for the next one"), 20, (int)win.height - 30, (int)win.width - 40, HINT);
 }
