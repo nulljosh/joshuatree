@@ -129,16 +129,14 @@ def split(p, f, chart, uvof):   # one corner for each place and side it is seen 
         out.append(r)
     return np.array(vs), np.array(out)
 
+QUALITY = 78
 parts = []
 def part(name, data, a=0, b=0, c=0): parts.append((name, data + b"\0" * (-len(data) % 4), a, b, c)); print("%-8s %7d bytes  %d %d %d" % (name, len(data), a, b, c))
-def texture(name, img, w, h, paint=None):   # 256 colours: the palette, then the pixels. paint: which pixels are bodywork, kept to the palette's first 64 rows
+def texture(name, img, w, h, paint=None):   # a JPEG, its length first: a Pi fetches a whole system of at most 6 MiB, and 256 colours each took twice the room. paint: which pixels are bodywork, a bit each after it, kept as greys
     img = np.clip(img, 0, 255).astype("u1")
-    if paint is None: q = Image.fromarray(img).quantize(256, Image.MEDIANCUT, dither=0); pal = (q.getpalette() + [0] * 768)[:768]; px = np.asarray(q)
-    else:
-        lum = img @ np.array([.3, .59, .11]); other = img.copy(); other[paint] = 0
-        q = Image.fromarray(other).quantize(192, Image.MEDIANCUT, dither=0); pal = [v for i in range(64) for v in (i * 4 + 2,) * 3] + (q.getpalette() + [0] * 576)[:576]
-        px = np.where(paint, np.clip(lum / 4, 0, 63).astype("u1"), np.asarray(q) + 64)
-    part(name, bytes(pal) + px.astype("u1").tobytes(), w, h, 1 if paint is not None else 0)
+    if paint is not None: img = np.where(paint[..., None], np.repeat((img @ np.array([.3, .59, .11])).astype("u1")[..., None], 3, 2), img).astype("u1")
+    b = io.BytesIO(); Image.fromarray(img).save(b, "JPEG", quality=QUALITY, subsampling=0 if w < 256 else 2, optimize=True); d = b.getvalue(); d += b"\0" * (-len(d) % 4)
+    part(name, struct.pack("<I", len(d)) + d + (np.packbits(paint, bitorder="little").tobytes() if paint is not None else b""), w, h, 1 if paint is not None else 0)
 
 def person(name, m, rig, tris, w, h):
     P = m["pos"]; pad = .02; box = (P[:, 0].min() - pad, P[:, 0].max() + pad, P[:, 1].min() - pad, P[:, 1].max() + pad); half = w // 2
@@ -156,7 +154,7 @@ def poses(name, rig, clip, t0, t1, n, hips, sole):   # n poses of a cycle; the h
     for k in range(n):
         t = t0 + (t1 - t0) * k / n; G = rig.pose(clip, t, hips); drift = first + (last - first) * k / n; drift[1] = 0; M = G @ rig.ibm; M[:, :3, 3] -= drift
         low = min((M[j] @ np.append(v, 1))[1] for j, v in sole); M[:, 1, 3] -= low
-        o += M[:, :3, :].astype("<f4").tobytes()
+        o += (np.round(M[:, :3, :] * 1024) / 1024).astype("<f4").tobytes()   # to a millimetre: the zeros at the end pack
     part(name, o, n, len(rig.joints), 0); return o
 def soles(m):   # the lowest corners of the standing model, with the joint that carries each
     low = np.argsort(m["pos"][:, 1])[:240:6]; return [(int(m["jn"][i][np.argmax(m["wt"][i])]), m["pos"][i]) for i in low]

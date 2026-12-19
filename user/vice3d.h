@@ -565,14 +565,18 @@ static void show_job(int id) {
 
 /* ---- models ---- */
 struct model { const u8 *v; const u16 *ix; int nv, nt, stride; struct tex *t; };
-static struct tex *art_tex(const char *name, u32 paint, int police) {   /* the palette turned to colours; paint: the bodywork's */
+int jpeg_decode(const unsigned char *data, unsigned int len, unsigned char **out, unsigned int *w, unsigned int *h, unsigned int *channels);   /* libjt's */
+void free(void *p);
+static struct tex *art_tex(const char *name, u32 paint, int police) {   /* a JPEG opened; paint: the bodywork's, where the mask after it says */
     struct art a = art(name); int lw = 0, lh = 0; while (1 << lw < a.a) lw++; while (1 << lh < a.b) lh++;
-    struct tex *t = tex_new(lw, lh); if (!t || !a.p) return 0;
+    struct tex *t = tex_new(lw, lh); u8 *px = 0; u32 pw = 0, ph = 0, ch = 0; if (!t || !a.p) return 0;
+    const u8 *mask = a.p + 4 + rd32(a.p); if (jpeg_decode(a.p + 4, rd32(a.p), &px, &pw, &ph, &ch) || ch != 3 || (int)pw != a.a || (int)ph != a.b) return 0;
     for (int i = 0; i < a.a * a.b; i++) {
-        int k = a.p[768 + i]; const u8 *c = a.p + 3 * k; u32 q = (u32)c[0] << 16 | (u32)c[1] << 8 | c[2];
-        if (a.c && k < 64) { int y = i / a.a; u32 b = police && y < 2 * a.b / 4 && y % (a.b / 4) > a.b * 13 / 100 ? 0x16306E : paint; q = mul_c(b, fmn(1.6f, (float)k / 64 * 2.35f)); }
+        const u8 *c = px + 3 * i; u32 q = (u32)c[0] << 16 | (u32)c[1] << 8 | c[2];
+        if (a.c && mask[i >> 3] >> (i & 7) & 1) { int y = i / a.a; u32 b = police && y < 2 * a.b / 4 && y % (a.b / 4) > a.b * 13 / 100 ? 0x16306E : paint; q = mul_c(b, fmn(1.6f, (float)c[1] / 256 * 2.35f)); }
         t->m[0][i] = q;
     }
+    free(px);
     if (police) for (int s = 0; s < 2; s++) tex_text(t, "POLICE", a.a * 42 / 100, s * a.b / 4 + a.b * 11 / 100, a.b / 16, 0xF4F6FA);
     tex_mips(t); return t;
 }
