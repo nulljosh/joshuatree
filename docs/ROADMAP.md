@@ -266,7 +266,7 @@ Each major below has a gate, the same as 16 to 20. The order inside an era can s
 #### 18 Your files anywhere
 
 - **USB storage** [Opus]. 8.9.0 reads a FAT32 stick on QEMU's xHCI (`stick ls`, `stick cat`, `stick copy`). 17.2.0: `stick run NAME` runs NAME.APP from the stick, held to a stick image a Mac formatted (the 18 gate's QEMU half). Left: writing to the stick, an external SSD, and a stick on the board.
-- **ELF loader** [Opus]. Load ELF programs from disk at run time, so apps built by normal toolchains run, and apps can ship outside the kernel. First step to installable apps. POSIX calls (open, read, write, fork, exec) come with it as ports need them.
+- **ELF loader** [Opus]. 26.29.0: the PC build runs ELF32 programs off the filesystem, linked inside the program window, so an app can ship outside the kernel (`elftest`, `tools/checks/usertest-check.sh`). Left: ARM64, and POSIX calls (fork, exec) as ports need them.
 - **ext4, read-only** [Opus]. So a Linux-formatted stick or card can be opened. FAT stays the default.
 - **AHCI for real SATA disks** [Opus], on the e1000 work below.
 - **Install to disk** [Opus] from the USB stick, after 15.2.

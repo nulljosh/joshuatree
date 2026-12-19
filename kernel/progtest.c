@@ -7,6 +7,7 @@
 #include "exec.h"
 #include "ring3app.h"
 #include "user_hello.h"
+#include "user_hello_elf.h"
 #include "user_note.h"
 #include "selftest.h"
 #include "shell.h"
@@ -55,6 +56,23 @@ static void usertest(void){
     puts(ok ? "ring-3 reference program ran the v1 syscall set and exited 9: ok\n"
             : "usertest: FAILED (wrong exit code)\n");
     serial_puts(ok ? "usertest: ok\n" : "usertest: FAILED\n");
+}
+
+/* ---- elftest: the same program as an ELF file (26.29.0) ------------------
+   HELLO.ELF starts with ELF headers, not code, so it only exits 9 if the
+   loader read them. Run after usertest or alone; it seeds its own files. */
+static void elftest(void){
+    vfs_delete("HELLO.BIN"); /* ramfs has few slots */
+    vfs_write_file("HELLO.TXT", USERTEST_DATA, strlen(USERTEST_DATA)); /* fails harmlessly if usertest left it */
+    if (ring3app_write_packed("HELLO.ELF", user_hello_elf, USER_HELLO_ELF_CLEN, USER_HELLO_ELF_LEN, USER_HELLO_ELF_SUM, 1) < 0) {
+        serial_puts("elftest: FAILED (seed HELLO.ELF)\n");
+        return;
+    }
+    int status = -1;
+    const char *argv[] = { "HELLO.ELF" };
+    int ok = exec_user("HELLO.ELF", argv, 1, &status) && status == 9;
+    puts(ok ? "an ELF program loaded from the filesystem and exited 9: ok\n" : "elftest: FAILED\n");
+    serial_puts(ok ? "elftest: ok\n" : "elftest: FAILED\n");
 }
 
 /* ---- notetest: the v2 reference program, end to end -----------------------
@@ -142,6 +160,7 @@ static void notetest(void){
 
 int progtest_run(const char *line) {
     if (!strcmp(line, "usertest")) { usertest(); return 1; }
+    if (!strcmp(line, "elftest"))  { elftest();  return 1; }
     if (!strcmp(line, "notetest")) { notetest(); return 1; }
     return 0;
 }

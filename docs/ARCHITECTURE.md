@@ -228,7 +228,7 @@ Each layer only leans on the ones above it on this page, so it reads top to bott
 | `tools/checks/arm64-wifi-check.py` | Boots the Pi image on QEMU's raspi4b model, with and without the firmware files, and asserts `M1c fb ok`, `wifi power on`, `wifi FAIL cmd5` and then. |
 | `tools/checks/arm64-bt-check.py` | Boots the virt build with a second serial port on a Unix socket to a fake H4 controller and a made-up `.hcd` (`BT_HCD=`). |
 | `tools/checks/bt-pair-check.py` | Builds `btpair.h` on the host with clang and sanitizers and round-trips a record with an obviously fake key; refuses bad magic. |
-| `kernel/exec.c` | Loads a flat binary off the filesystem into a fixed window the linker script reserves, marks its pages user-accessible, and starts it as a ring-3 task with argv. Its stack is the one 4 KB page after the window and an overflow faults nothing, so `tools/checks/i386-stack-check.sh` caps every app's stack frames at 3 KB and its deepest call chain from `_start` (libjt included, read from the disassembly) at 3.5 KB. |
+| `kernel/exec.c` | Loads a flat binary or an ELF32 executable off the filesystem into a fixed window the linker script reserves, marks its pages user-accessible, and starts it as a ring-3 task with argv. Its stack is the one 4 KB page after the window and an overflow faults nothing, so `tools/checks/i386-stack-check.sh` caps every app's stack frames at 3 KB and its deepest call chain from `_start` (libjt included, read from the disassembly) at 3.5 KB. |
 | `user/hello.c` + `user/jtsys.h` | The reference user program and the one header a user program gets: inline `int 0x80` wrappers, nothing else. |
 | `user/note.c` | The second user program, and the first one worth running: prints a file, appends a line, seeks. Exercises the v2 syscalls. |
 | `user/libjt/` | A small C library for user programs: `string.c`, `stdlib.c` (`malloc` over `SYS_BRK`, a fixed arena when brk is refused; its. |
@@ -1089,9 +1089,9 @@ Every number here is part of the contract. They are the values the implementatio
 
 Also part of the contract, because a flat binary has no headers and no relocations, so its load address is not negotiable:
 
-- A user program is a flat binary. Entry is offset 0, not an ELF entry point; `exec_user()` jumps straight at the load address.
+- A user program is a flat binary or an ELF32 i386 executable. A flat binary is entered at offset 0. An ELF file (26.29.0) is entered at its entry point, with each `PT_LOAD` segment placed where it was linked. All of it must fall inside the window below, and the file itself is at most 128KB. Link with `ld.lld -m elf_i386 -n` so the headers are not in a loaded segment, and strip it (`-s`). An ELF program may have `.bss`. `elftest` in `tools/checks/usertest-check.sh` checks this.
 - It is linked at **0xC059F000** and gets **33 pages**: thirty-two for the image (128KB, `JT_USER_IMAGE_PAGES` in kernel/memmap.h; a larger one fails to link), one for its.
-- It gets no `.bss`: with a flat image there is nothing to zero it and no crt0 to do the zeroing, so `user/hello.ld` refuses to link one.
+- A flat binary gets no `.bss`: with a flat image there is nothing to zero it and no crt0 to do the zeroing, so `user/hello.ld` refuses to link one.
 - One program runs at a time. There is one image window, and the shell waits for the program it started.
 - It runs with IOPL 0 in its own page directory, so any `in`/`out` it tries is a `#GP` and it cannot see another task's private pages.
 
