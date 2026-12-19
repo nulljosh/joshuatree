@@ -37,7 +37,7 @@ static const char *const man_pages[][2] = {
     {"makeadmin", "makeadmin NAME\nMakes an account an admin."},
     {"man", "man NAME\nThis page, for any command."},
     {"mem", "mem\nThe heap's frame pool and the swap file."},
-    {"mic", "mic [SECONDS]\nRecords from the microphone."},
+    {"mic", "mic [SECONDS]\nListens to the USB microphone, says the pitch and plays it back."},
     {"mkdir", "mkdir NAME\nMakes a folder in JT/. Admins only."},
     {"more", "more\nThe next part of the browser's page."},
     {"nimble", "nimble QUESTION\nA web answer with its sources."},
