@@ -1,5 +1,5 @@
-/* MP3 reader for the Music app: parses MP3 frames in memory and hands back 8-bit unsigned
-   mono PCM, the only format SYS_AUDIO takes. Never reads outside the buffer it is given. */
+/* MP3 reader for the Music app: parses MP3 frames in memory and hands back signed 16-bit PCM
+   with the song's own channels, as SYS_AUDIO takes it (JT_AUDIO_S16, JT_AUDIO_STEREO). Never reads outside the buffer it is given. */
 #ifndef JT_MP3_H
 #define JT_MP3_H
 #include <stdint.h>
@@ -15,16 +15,16 @@ struct mp3 {
     uint32_t pos;         /* current position in buffer */
     uint32_t rate;
     uint16_t channels;
-    uint32_t frames;      /* total mono samples at rate, found by a header-only scan at open */
-    uint32_t next;        /* the sample index mp3_read8 will return next */
+    uint32_t frames;      /* total frames (one sample per channel) at rate, found by a header-only scan at open */
+    uint32_t next;        /* the frame mp3_read16 will return next */
     void *decoder;        /* opaque minimp3 decoder state */
 };
 
 int mp3_open(struct mp3 *m, const uint8_t *buf, uint32_t len);
-/* Decodes forward, downmixes to 8-bit unsigned mono; returns samples written, 0 at end. */
-uint32_t mp3_read8(struct mp3 *m, uint8_t *out, uint32_t n);
+/* Decodes forward: up to n frames of m->channels samples each; returns frames written, 0 at end. */
+uint32_t mp3_read16(struct mp3 *m, int16_t *out, uint32_t n);
 void mp3_rewind(struct mp3 *m);
-/* Jumps so the next mp3_read8 returns sample `at` (clamped to the end). Returns 0 or a negative MP3_E_*. */
+/* Jumps so the next mp3_read16 returns frame `at` (clamped to the end). Returns 0 or a negative MP3_E_*. */
 int mp3_seek(struct mp3 *m, uint32_t at);
 /* Title and artist from the ID3v2 tag at the start of buf (v2.2, 2.3, 2.4; Latin-1, UTF-8 or UTF-16 text, anything
    past ASCII shown as '?'). len may cover only the start of the file. Returns 1 if there is a title; both outputs are

@@ -12,8 +12,11 @@ int audio_volume(void);
 void audio_set_volume(int percent);   /* clamped to 0..100; a nonzero level is remembered for audio_mute */
 int audio_mute(void);                 /* toggles between 0 and the last nonzero level; returns the new volume */
 /* M3e: an app's sound (JT_SYS_AUDIO, answered in main.c, which checks the app's pointers first). Nothing here waits. */
-int audio_app_queue(const unsigned char *pcm, unsigned len, unsigned rate, int end);   /* 8-bit unsigned mono: bytes taken, 0 ring full */
-void audio_app_status(unsigned st[7]);   /* struct jt_audio_status: version, size, playing, queued, space, rate, played */
+#define AUDIO_END    1u   /* JT_AUDIO_END: the clip's last bytes */
+#define AUDIO_S16    2u   /* JT_AUDIO_S16: signed 16-bit samples, not unsigned 8-bit */
+#define AUDIO_STEREO 4u   /* JT_AUDIO_STEREO: left, right, left, right (16-bit only) */
+int audio_app_queue(const unsigned char *pcm, unsigned len, unsigned rate, unsigned flags);   /* bytes taken, whole frames; 0: the ring is full, or a stream of another format is still playing */
+void audio_app_status(unsigned st[7]);   /* struct jt_audio_status: version, size, playing, queued, space (bytes), rate, played (frames) */
 void audio_app_stop(void);               /* drop what is queued; the PWM ring plays out */
 void audio_pump(void);                   /* the desktop's loop, every pass: the ring into the PWM, the stream's end */
 int audio_busy(void);                    /* a stream is queued or running (beep is refused then) */

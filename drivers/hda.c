@@ -24,7 +24,7 @@ extern u8 sb16_dma_buf[];
 #define IN    ((volatile short *)(sb16_dma_buf + 0x8000))
 #define DMA_BYTES 16384u                /* 85 ms of 48 kHz stereo */
 #define LEAD      12288u                /* kept ahead of the card: 64 ms, six ticks */
-#define RING      65536u                /* an app's bytes waiting, a power of two */
+#define RING      131072u               /* an app's bytes waiting, a power of two */
 #define REC_RING  32768u
 
 static volatile u8 *mm;
@@ -231,7 +231,7 @@ unsigned int hda_queue(const unsigned char *pcm, unsigned int len, unsigned int 
     unsigned int f = irq_save();
     if (head == tail && !loaded && !unheard()) {   /* idle: this call picks the rate and the format, and played starts again */
         rate = r < 4000 ? 4000 : r > 48000 ? 48000 : r; fmt = flags & (SND_S16 | SND_STEREO); fed = 0; ended = 0;
-    }
+    } else if ((flags & (SND_S16 | SND_STEREO)) != fmt) { irq_restore(f); return 0; }   /* another format would come out as noise: it waits until this one is done */
     u32 room = RING - (head - tail);
     if (len > room) { len = room; flags &= ~SND_END; }
     len -= len % SND_FRAME(fmt);

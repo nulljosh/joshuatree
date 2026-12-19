@@ -57,7 +57,7 @@ static int dark JT_DATA;
 #define HEAD_H     28
 #define BAR_H      44
 #define ROW_H      26
-#define AUDIO_STAGE 16384u
+#define AUDIO_STAGE 4096u                                   /* frames of 16-bit sound, at most two channels */
 
 enum { M_PICK, M_PLAY, M_ERR };
 
@@ -84,7 +84,7 @@ static unsigned *aoff JT_DATA = 0, *alen JT_DATA = 0, *acum JT_DATA = 0; /* audi
 static unsigned nv JT_DATA = 0, na JT_DATA = 0, total_samples JT_DATA = 0;
 static unsigned short *vbuf JT_DATA = 0;                    /* decoded frame, RGB565 */
 static unsigned dw JT_DATA = 0, dh JT_DATA = 0;             /* its size */
-static unsigned char *stage JT_DATA = 0;                    /* converted audio waiting for the ring */
+static short *stage JT_DATA = 0;                    /* converted audio waiting for the ring */
 static unsigned us JT_DATA = 100000, dur_ms JT_DATA = 0;
 static char fname[JT_DIRENT_NAME] JT_DATA = {0};
 
@@ -333,7 +333,7 @@ indexed:
     if (!dw) dw = 1;
     if (!dh) dh = 1;
     vbuf = (unsigned short *)malloc(dw * dh * 2u);
-    stage = (unsigned char *)malloc(AUDIO_STAGE);
+    stage = (short *)malloc(AUDIO_STAGE * 4u);
     if (!vbuf || !stage) { fail("Not enough memory to play", "nomem"); return; }
     for (unsigned k = 0; k < dw * dh; k++) vbuf[k] = 0;
     if (decode_frame(0) != 0) { fail("The first frame will not decode: the file is damaged", "corrupt"); return; }
@@ -365,7 +365,7 @@ static void feed_audio(void) {
         }
         return;
     }
-    for (int guard = 0; guard < 8; guard++) {
+    for (int guard = 0; guard < 24; guard++) {          /* 2048 frames a call: enough passes to fill the ring in one go */
         if (stage_off >= stage_len) {
             if (feed_chunk >= na) { feed_done = 1; break; }
             unsigned step = av.achannels * (av.abits / 8u), have = alen[feed_chunk] / step;
@@ -373,21 +373,21 @@ static void feed_audio(void) {
             unsigned take = have - feed_off;
             if (take > AUDIO_STAGE) take = AUDIO_STAGE;
             const unsigned char *src = fetch(aoff[feed_chunk] + feed_off * step, take * step);
-            stage_len = src ? avi_audio8(&av, src, take * step, stage, AUDIO_STAGE) : 0;
+            stage_len = src ? avi_audio16(&av, src, take * step, stage, AUDIO_STAGE) : 0;
             stage_off = 0; feed_off += take;
             if (feed_off >= have) { feed_chunk++; feed_off = 0; }
             if (!stage_len) continue;
         }
         if (jt_audio_status(&st) < 0) break;
-        unsigned room = st.space, n = stage_len - stage_off;
+        unsigned fb = av.achannels * 2u, room = st.space / fb, n = stage_len - stage_off;   /* 28.0.0: 16-bit, the clip's own channels: fb bytes a frame */
         if (n > room) n = room;
-        if (n > JT_AUDIO_CHUNK_MAX) n = JT_AUDIO_CHUNK_MAX;
+        if (n > JT_AUDIO_CHUNK_MAX / fb) n = JT_AUDIO_CHUNK_MAX / fb;
         if (!n) break;
         int last = (feed_chunk >= na) && (stage_off + n == stage_len);
-        int r = jt_audio_play(stage + stage_off, n, a_rate, last ? JT_AUDIO_END : 0);
+        int r = jt_audio_play(stage + stage_off * av.achannels, n * fb, a_rate, JT_AUDIO_S16 | (av.achannels == 2 ? JT_AUDIO_STEREO : 0) | (last ? JT_AUDIO_END : 0));
         if (r < 0) { have_audio = 0; tick_clock_from(hold_ms); return; }   /* no card: the picture still plays */
         if (r == 0) break;
-        stage_off += (unsigned)r;
+        stage_off += (unsigned)r / fb;
         run_started = 1;
         if (last && stage_off >= stage_len) { feed_done = 1; break; }
     }

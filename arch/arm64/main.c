@@ -1191,10 +1191,10 @@ static long app_audio(unsigned long op, unsigned long arg, unsigned long size) {
     if (!user_in_range(arg, 20)) return -14;
     unsigned long pcm = rd64((const char *)arg);
     unsigned len = rd32((const char *)arg + 8), rate = rd32((const char *)arg + 12), flags = rd32((const char *)arg + 16);
-    if (!len) return -22;
-    if (len > 8192) { len = 8192; flags &= ~1u; }
+    if (!len || (flags & AUDIO_STEREO && !(flags & AUDIO_S16))) return -22;   /* 28.0.0: stereo is 16-bit, as on i386 */
+    if (len > 8192) { len = 8192; flags &= ~AUDIO_END; }
     if (!user_in_range(pcm, len)) return -14;
-    return audio_app_queue((const unsigned char *)pcm, len, rate, flags & 1);
+    return audio_app_queue((const unsigned char *)pcm, len, rate, flags & (AUDIO_END | AUDIO_S16 | AUDIO_STEREO));
 }
 const struct user_app *user_find(const char *name, unsigned n) {
     for (const struct user_app *a = user_apps; a->name; a++) {

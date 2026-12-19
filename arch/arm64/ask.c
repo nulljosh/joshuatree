@@ -991,7 +991,7 @@ static void tui_submit(void) {   /* Enter in the chat view: your line, then the 
 #define VOICE_TEXT_MAX 400                                       /* the longest text spoken */
 #define SPEAK_RATE 16000                                         /* 15.6.0: the service's pcm8 (hear.h) */
 static unsigned voice_rate = VOICE_RATE;                        /* this clip's rate */
-int audio_app_queue(const unsigned char *pcm, unsigned len, unsigned rate, int end);   /* audio.c: bytes taken */
+int audio_app_queue(const unsigned char *pcm, unsigned len, unsigned rate, unsigned flags);   /* audio.c: bytes taken */
 static unsigned char voice_pcm[VOICE_MAX];
 static unsigned voice_len, voice_pos;
 static void voice_pump(void) {
