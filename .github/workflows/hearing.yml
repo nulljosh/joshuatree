@@ -1,0 +1,43 @@
+# The Pi's own speech to text (30.0.0). Takes Moonshine tiny (Useful Sensors, MIT) from Hugging Face, turns it into
+# JT/HEARING.STT (tools/llm/stt.py) and holds the Pi's code to the original, token for token, on real recordings.
+name: Samantha's hearing
+on:
+  workflow_dispatch: {}
+  push:
+    branches: ["hear/**"]   # to try it before there is a pull request
+  pull_request:
+    paths: ["arch/arm64/stt*", "arch/arm64/fmath.h", "tools/llm/stt.py", "tools/llm/hearing-check.py", "tools/llm-host/**", ".github/workflows/hearing.yml"]
+concurrency: { group: "hearing-${{ github.ref }}", cancel-in-progress: true }
+permissions: { contents: read }
+env:
+  REPO: UsefulSensors/moonshine-tiny
+  REV: 390624ed33d594443aa4aa221f5b9f283b545b5a
+jobs:
+  hearing:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends clang ffmpeg python3-pip
+          pip install --break-system-packages -q numpy "transformers==4.51.3" safetensors torch==2.6.0 --extra-index-url https://download.pytorch.org/whl/cpu
+      - name: The model, from Hugging Face
+        run: |
+          mkdir -p model && cd model
+          for f in config.json generation_config.json tokenizer.json model.safetensors; do curl -fsSL --retry 5 -o $f https://huggingface.co/$REPO/resolve/$REV/$f; done
+          ls -l; sha256sum model.safetensors; cat config.json
+      - name: Turn it into the Pi's file
+        run: python3 tools/llm/stt.py model HEARING.STT && sha256sum HEARING.STT && tools/llm-host/run.sh run
+      - name: Recordings, ten seconds at most
+        run: |
+          W=https://raw.githubusercontent.com/moonshine-ai/moonshine/main/test-assets
+          curl -fsSL -O $W/beckett.wav; curl -fsSL -O $W/two_cities.wav
+          cut() { ffmpeg -v error -y -ss $2 -t $3 -i $1 -ar 16000 -ac 1 -c:a pcm_s16le -fflags +bitexact -flags:a +bitexact $4; }
+          cut beckett.wav 0 10 a.wav; cut two_cities.wav 0 10 b.wav; cut beckett.wav 0 4 c.wav
+      - name: It hears what the original hears
+        run: |
+          python3 tools/llm/hearing-check.py ./run HEARING.STT model \
+            "a.wav=Ever tried, ever failed. No matter. Try again. Fail again. Fail better." \
+            "b.wav=It was the best of times, it was the worst of times, it was the age of wisdom, it was the age of foolishness" \
+            "c.wav=Ever tried, ever failed"

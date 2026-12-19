@@ -1,12 +1,14 @@
 /* arch/arm64/llm.c on an ordinary computer (tools/llm-host/run.sh): the same arithmetic as the Pi's, so a model can be tried
    and timed with no kernel round it. Reads questions, one a line; prints each answer, then its counts.
-   run MODEL.LLM [SYSTEM TEXT] < questions       run MODEL.LLM --tokens < text      (the numbers of each line's tokens) */
+   run MODEL.LLM [SYSTEM TEXT] < questions       run MODEL.LLM --tokens < text      (the numbers of each line's tokens)
+   run MODEL.STT SOUND...      each a 16 kHz, 16-bit, one channel .wav: the words the speech model (stt.c) hears, and its tokens */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
 #include <pthread.h>
 #include "../../arch/arm64/llm.h"
+#include "../../arch/arm64/stt.h"
 #define CORES 4
 unsigned long host_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (unsigned long)t.tv_sec * 1000 + (unsigned long)t.tv_nsec / 1000000; }
 void llm_rest(void) {}
@@ -27,14 +29,31 @@ void smp_for(void (*fn)(void *, int), void *arg, int n) {
     work(); while (job.done < job.n) pthread_cond_wait(&all, &lk);
     pthread_mutex_unlock(&lk);
 }
+extern int stt_made[];
+static int hear(unsigned long size, FILE *f, int argc, char **argv) {
+    unsigned long room = size * 2 + (64ul << 20); unsigned char *m = aligned_alloc(4096, (room + 4095) & ~4095ul);
+    room = room / 64 * 64; if (!m || fread(m + room - size, 1, size, f) != size) return 2;
+    unsigned long t0 = host_ms(); int r = stt_open(m, room, size); if (r) { fprintf(stderr, "stt_open %d\n", r); return 1; }
+    fprintf(stderr, "%s, opened in %lu ms\n", stt_name(), host_ms() - t0);
+    for (int i = 2; i < argc; i++) {
+        static short pcm[STT_MAX + 4096]; static unsigned char w[44]; char out[2048]; struct stt_stat st; FILE *s = fopen(argv[i], "rb");
+        if (!s || fread(w, 1, 44, s) != 44 || memcmp(w, "RIFF", 4) || memcmp(w + 36, "data", 4) || w[22] != 1 || *(int *)(void *)(w + 24) != 16000 || w[34] != 16) { fprintf(stderr, "%s: not a plain 16 kHz wav\n", argv[i]); return 1; }
+        unsigned n = (unsigned)fread(pcm, 2, STT_MAX, s); fclose(s); stt_made[0] = -1;
+        int k = stt_hear(pcm, n, out, sizeof out, &st); printf("%s\n", k < 0 ? "" : out);
+        for (int j = 0; stt_made[j] >= 0; j++) printf("%s%d", j ? " " : "", stt_made[j]);
+        printf("\n"); fflush(stdout); fprintf(stderr, "[%d: %.1f s of sound, %u places in %u ms, %u tokens in %u ms]\n", k, n / 16000.0, st.frames, st.ms_in, st.made, st.ms_out);
+    }
+    return 0;
+}
 int main(int argc, char **argv) {
     FILE *f = argc > 1 ? fopen(argv[1], "rb") : 0; if (!f) { fprintf(stderr, "run MODEL.LLM\n"); return 2; }
     fseek(f, 0, SEEK_END); unsigned long size = (unsigned long)ftell(f), room = size + (256ul << 20); rewind(f);
-    unsigned char *m = aligned_alloc(4096, (room + 4095) & ~4095ul);
+    pthread_t th; for (int i = 1; i < CORES; i++) pthread_create(&th, 0, core, 0);
+    char magic[4] = ""; if (fread(magic, 1, 4, f) == 4 && !memcmp(magic, "JTST", 4)) { rewind(f); return hear(size, f, argc, argv); }
+    rewind(f); unsigned char *m = aligned_alloc(4096, (room + 4095) & ~4095ul);
     if (!m || fread(m, 1, size, f) != size) return 2;
     unsigned long t0 = host_ms(); int r = llm_open(m, size, room); if (r) { fprintf(stderr, "llm_open %d\n", r); return 1; }
     fprintf(stderr, "%s, opened in %lu ms\n", llm_name(), host_ms() - t0);
-    pthread_t th; for (int i = 1; i < CORES; i++) pthread_create(&th, 0, core, 0);
     static char line[65536], out[4096]; static int tok[65536];
     while (fgets(line, sizeof line, stdin)) {
         unsigned n = (unsigned)strlen(line); if (n && line[n - 1] == '\n') n--;
