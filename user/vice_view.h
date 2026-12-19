@@ -32,7 +32,7 @@ static int open_(float x, float y, float z) {   /* no building here */
 }
 static void camera(void) {
     float hx_ = (float)px / Q, hz = (float)py / Q, want = (float)pa + look, dy, d, v = 0, kick = 0; int car = driving >= 0; if (car) { v = (float)cars[driving].v; if (v < -30) want += 0; }
-    dy = want - cyaw; while (dy > 8192) dy -= 16384; while (dy < -8192) dy += 16384; cyaw += dy * (car ? .22f : .30f); while (cyaw < 0) cyaw += 16384; while (cyaw >= 16384) cyaw -= 16384;
+    dy = want - cyaw; while (dy > 8192) dy -= 16384; while (dy < -8192) dy += 16384; { static int was JT_DATA = 0; int n = (vt - was) / DRAW_EVERY; was = vt; float left = 1; if (n < 1) n = 1; if (n > 12) n = 12; while (n--) left *= car ? .78f : .70f; cyaw += dy * (1 - left); }   /* by the clock, not by the frame: a slow machine or a fast-forward turns as quickly */ while (cyaw < 0) cyaw += 16384; while (cyaw >= 16384) cyaw -= 16384;
     float full = car ? 66 + fmx(v, 0) * .05f : aim_t > 0 ? 30 : 40, up_ = car ? 27 : 20, base = rise(px / Q, py / Q); d = full; kick = fmx(v, 0) * .00035f;
     float c = fcs(cyaw), s = fsn(cyaw); for (float t = 6; t < full; t += 3) if (!open_(hx_ - c * t, base + 14 + (up_ - 10) * t / full, hz - s * t)) { d = t - 4; break; }
     if (d < 9) d = 9; cdist += (d - cdist) * (d < cdist ? .6f : .12f); float jx = shake ? frnd() * (float)shake * .03f : 0, jy = shake ? frnd() * (float)shake * .03f : 0, side = car ? 0 : 5;
@@ -190,10 +190,10 @@ static void hud(void) {
         if (step_left > 0) { int s = step_left / 100; l = utoa10((unsigned)(s / 60), b); b[l++] = ':'; b[l++] = (char)('0' + s % 60 / 10); b[l++] = (char)('0' + s % 10); b[l] = 0; big_mid(b, W / 2, 38, 24, s < 20 ? 0xFF6A5E : 0xF5F5F7, 256); }
         if (say_t > 0) { big_mid(say_who, W / 2, H - 122, 18, 0xFFD23F, 256); text_mid(say_what, H - 98, 0xF5F5F7, JT_FACE_BODY); } else if (msg[0]) text_mid(msg, H - 98, 0xF5F5F7, JT_FACE_BODY);
         if (card_t > 0) { int a = card_t < 50 ? card_t * 5 : 256, y = H / 3 - 30; if (card_kind != 2) panel(0, y - 14, W, 112, 0x0B0E14, 120 * a / 256); big_mid(card_kind == 1 ? "MISSION PASSED" : card_a, W / 2, y, 46, card_kind == 2 ? 0xE0362C : 0xFFD23F, a); if (card_kind == 1) big_mid(card_a, W / 2, y + 50, 20, 0x8FE38A, a); if (card_b[0]) text_mid(card_b, y + (card_kind == 1 ? 74 : 60), 0xF5F5F7, JT_FACE_BODY); }
-        if (paused) { panel(0, 0, W, H, 0x0B0E14, 130); big_mid("PAUSED", W / 2, H / 2 - 30, 48, 0xFFD23F, 256); }
+        if (paused && !stepping) { panel(0, 0, W, H, 0x0B0E14, 130); big_mid("PAUSED", W / 2, H / 2 - 30, 48, 0xFFD23F, 256); }
     }
     if (mis > 0) help = 0;
-    if (help || paused || title) { char hb[96]; text(jt_text_hints(JT_FACE_BODY, "wasd move   e car/rob   space shoot   r run   tab swap   1 2 buy   p pause   esc close", W - 24, hb), 12, H - 22, 0xC8CDD4, JT_FACE_BODY); }
+    if (help || (paused && !stepping) || title) { char hb[96]; text(jt_text_hints(JT_FACE_BODY, "wasd move   e car/rob   space shoot   r run   tab swap   1 2 buy   p pause   esc close", W - 24, hb), 12, H - 22, 0xC8CDD4, JT_FACE_BODY); }
 }
 static void render(void) {   /* the scene into the window */
     int s = jt_scale(&win), W = (int)win.width * s, H = (int)win.height * s; rw = half ? W / 2 : W; rh = half ? H / 2 : H;

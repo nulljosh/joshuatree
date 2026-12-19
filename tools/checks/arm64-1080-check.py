@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Two things only a 1080p screen shows (26.20.0; the other desktop checks run at 800x600).
+"""Three things only a 1080p screen shows (26.20.0; the other desktop checks run at 800x600).
   1. The dock's label never outlives the Launchpad. Its card reaches down into the label's rows, so a press just above a
      small dock saved half of "Apps" under the card and put it back on close (the board, 2026-12-13). The screen after is
      the screen before, and a pass over the dock leaves the open card's lower edge alone.
@@ -7,8 +7,10 @@
      the interface's own size, not 32: a box 400 CSS px wide is 600 pixels on screen. A menu in a flexbox is one row, a
      float stands at the right, and a click at the place a link is drawn follows it. Closing it gives the Terminal back
      its own window.
+  3. The green dot on Vancouver Vice, whose frames are slow here, so the window grows while the game is still drawing: its
+     text goes into the buffer it has, not one of the new size. It took the kernel with it on 2026-12-18 (26.29.0).
 Discriminating: without dock_hover(-1) in dock_activate_go (windows.c) 1 fails; with br_zoom2 (browser_ui.h) returning
-2 * s the box is 800 pixels. Skips without clang, ld.lld or QEMU. Usage: tools/checks/arm64-1080-check.py"""
+2 * s the box is 800 pixels; with app_cw for app_bw in app_text (appwin.c) 3 is a KERNEL CRASH. Skips without clang, ld.lld or QEMU. Usage: tools/checks/arm64-1080-check.py"""
 import http.server, json, os, re, shutil, socket, subprocess, sys, threading, time
 from pathlib import Path
 from scratch import scratch_dir
@@ -29,7 +31,7 @@ if subprocess.run(["make", "-s", "-C", A, "MAINFLAGS=-DFB_BOOT_W=1920 -DFB_BOOT_
 log, sock = TMP / "uart", TMP / "qmp"
 for p in (log, sock):
     if p.exists(): p.unlink()
-q = subprocess.Popen(["qemu-system-aarch64", "-machine", "virt", "-cpu", "cortex-a72", "-m", "256", "-netdev", "user,id=n", "-device", "virtio-net-device,netdev=n",
+q = subprocess.Popen(["qemu-system-aarch64", "-machine", "virt", "-cpu", "cortex-a72", "-m", "512", "-netdev", "user,id=n", "-device", "virtio-net-device,netdev=n",
     "-global", "virtio-mmio.force-legacy=false", "-device", "ramfb", "-device", "virtio-keyboard-device", "-device", "virtio-tablet-device", "-display", "none",
     "-serial", "file:" + str(log), "-qmp", "unix:" + str(sock) + ",server,nowait", "-kernel", A + "/kernel8.elf"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 uart = lambda: log.read_text(errors="replace") if log.exists() else ""
@@ -91,8 +93,19 @@ try:
     time.sleep(1); move(120, 600); back = shot("back")
     if os.environ.get("JT_1080_SHOTS"): [shutil.copy(TMP / (k + ".ppm"), os.environ["JT_1080_SHOTS"]) for k in ("term", "page", "back")]
     d = sum(1 for i in range(60 * W * 3, (y0 - 50) * 2 * W * 3, 3) if term[i:i + 3] != back[i:i + 3]); check("closing it gives the Terminal its window back (%d pixels differ)" % d, d < 4000)
+
+    key("f1"); wait("spotlight open", 5); typ("vice"); n = len(uart()); key("ret")
+    check("Vancouver Vice opens", wait("M3c window vice first frame", 120, n), uart()[n:][-400:]); m = re.search(r"M3c window vice \d+x\d+ at (\d+),(\d+)", uart()[n:])
+    if m:
+        dots = [((int(m.group(1)) + 60) * 2, (int(m.group(2)) - 16) * 2), None]
+        for i in range(4):
+            n = len(uart()); click(*dots[i & 1]); z = re.search(r"window fill (\d+),(\d+) ", uart()[n:])
+            if z and not i: dots[1] = ((int(z.group(1)) + 68) * 2, (int(z.group(2)) + 16) * 2)
+            if not z or not wait("M3c window vice redrawn", 60, n): break
+        check("the green dot, twice there and back while it draws", bool(z) and i == 3 and "M3c window vice redrawn" in uart()[n:], uart()[n:][-500:])
+        key("esc")
     check("no crash", "KERNEL CRASH" not in uart(), uart()[-400:])
 finally:
     q.kill(); q.wait(); subprocess.run(["make", "-s", "-C", A, "clean"], capture_output=True)
 if fails: print("FAIL: " + "; ".join(fails)); sys.exit(1)
-print("PASS: at 1080p no dock label outlives the Launchpad, and Blackcomb opens wide with page text at the interface's size, rows, floats and clicks in place")
+print("PASS: at 1080p no dock label outlives the Launchpad, and Blackcomb opens wide with page text at the interface's size, rows, floats and clicks in place; a game whose window grows while it draws keeps its text in its own buffer")

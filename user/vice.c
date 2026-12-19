@@ -601,17 +601,18 @@ static void tick(void) {
 }
 
 /* the picture */
+static int stepping JT_DATA = 0;   /* paused, and moved on by hand: one frame a press, no PAUSED over it */
+static volatile int shown_at JT_DATA = -1;   /* the tick of the last frame the screen has, all of it: the film waits for it */
 #include "vice_view.h"
 static void draw(void) { if (!ready) { if (!view_init()) { say("vice: no memory\n"); jt_exit(1); } ready = 1; cyaw = (float)pa; } render(); if (!drawn) { drawn = 1; say_n("vice: city drawn, shapes ", npoly); } }
 
-static int stepping JT_DATA = 0;   /* paused, and moved on by hand: one frame a press, no PAUSED over it */
 static void play(int n) {   /* n ticks of the city; a key still down counts for every one of them */
     int h = jt_held(); static const int BIT[4] = {JT_HELD_UP, JT_HELD_DOWN, JT_HELD_LEFT, JT_HELD_RIGHT};
     for (int d = 0; d < 4; d++) if (h & BIT[d]) hold[d] = n + 1;
     while (n--) { tick(); for (int d = 0; d < 4; d++) if (hold[d] > 0) hold[d]--; }
 }
 static void key(int k) {   /* a key press (not Esc or the crash key) */
-    if (paused && (k == '.' || k == ',')) { stepping = 1; play(k == '.' ? 5 : 25); return; }   /* for filming: 5 or 25 ticks on, and the loop draws one frame */
+    if ((paused || title) && (k == '.' || k == ',')) { paused = stepping = 1; half = 0; play(k == '.' ? 5 : 25); return; }   /* for filming: 5 or 25 ticks on, and the loop draws one frame at full size. On the title it pauses too, and the story starts paused */
     stepping = 0;
     if (title) { story_begin(); if (k == 'b') bot = 1; return; }   /* any key starts the story */
     if (k == 'b') { bot = !bot; say(bot ? "vice: the game plays itself\n" : "vice: you play\n"); return; }
@@ -666,6 +667,7 @@ void _start(int argc, char **argv) {
     for (;;) {
         struct jt_event ev;
         int r = jt_window_poll(&ev, flags);
+        if (flags) shown_at = drawn_at;
         if (r == 1 && jt_window_resized(&ev, &win)) { size_up(); draw(); flags = JT_POLL_PRESENT; continue; }
         flags = 0;
         if (r == 1) {

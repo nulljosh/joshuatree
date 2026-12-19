@@ -65,14 +65,14 @@ class Pi:
         n = len(d.uart()); d.open_app("vice")
         if not d.wait_for("vice: city drawn", 240, n): raise RuntimeError("the game never drew: " + d.uart()[-600:])
         self.v = players.Peek(d, "vice", lambda p: p.ncar > 20)
-        d.click(1000, 122); time.sleep(4); d.point(d.W - 1, d.H - 1); d.keys("p", wait=1)   # the green dot; then paused, and on from here a step at a time
-    def key(self, k): self.d.keys("p", wait=.3); self.d.keys(k, wait=.3); self.d.keys("p", wait=.3)
+        d.click(1000, 122); time.sleep(4); d.point(d.W - 1, d.H - 1); time.sleep(1)   # the green dot. The first step pauses the title, and every one after moves it on by hand
+    def key(self, k): self.d.keys(k, wait=.5)
     def step(self, n):
         was = self.v.vt; self.d.keys("dot" if n == SLOW else "comma", wait=0); end = time.time() + 120
-        while self.v.vt < was + n or self.v.drawn_at < self.v.vt:
+        while self.v.vt < was + n or self.v.shown_at < self.v.vt:
             if time.time() > end: raise RuntimeError("a step took two minutes: " + self.d.uart()[-400:])
             time.sleep(.01)
-        time.sleep(.03); self.d.cmd("screendump", filename=self.ppm); b = open(self.ppm, "rb").read(); w, h = map(int, b[:20].split()[1:3])
+        self.d.cmd("screendump", filename=self.ppm); b = open(self.ppm, "rb").read(); w, h = map(int, b[:20].split()[1:3])
         if not self.e: self.e = encoder(self.out, w, h)
         self.e.stdin.write(b[-w * h * 3:]); self.n += 1
         if self.n % 100 == 0: print("frame %d, %.0f s in, mission %d step %d" % (self.n, time.time() - self.t0, self.v.mis + 1, self.v.stp + 1), flush=True)

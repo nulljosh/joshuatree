@@ -221,7 +221,7 @@ long app_text(unsigned long req) {
     if (!user_in_range(sp, (unsigned long)n) || !user_in_range(adv, (unsigned long)n)) return -14;
     static const unsigned char which[4] = {2, 1, 2, 0};   /* text.c's faces: 0 mono, 1 sans bold, 2 sans */
     static const int px10[4] = {140, 140, 560, 135};
-    int k = (int)window_scale(), bw = (int)app_cw * k, bh = (int)app_ch * k, px = px10[face] * k * pct / 100;
+    int k = (int)window_scale(), bw = (int)app_bw * k, bh = (int)app_bh * k, px = px10[face] * k * pct / 100;   /* 26.29.0: the buffer's size, not the window's: one that grew while the app was still drawing took its text past the buffer, and the kernel with it */
     unsigned *buf = (unsigned *)(UB + UP_WIN);
     for (int i = 0; i < n; i++) {
         char one[2] = { ((const char *)sp)[i], 0 };
