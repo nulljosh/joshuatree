@@ -16,17 +16,13 @@ on:
         description: 'Tiles for tools/landing-shots.py (blank: desktop-apps)'
         required: false
         default: ''
-      clips:
-        description: 'Film each named app tile too (landing/clips/app-*.mp4)'
-        type: boolean
-        default: false
 
 permissions:
   contents: read
 
 jobs:
   shots:
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[shots]') || contains(github.event.head_commit.message, '[clips]') || contains(github.event.head_commit.message, '[readme]') || contains(github.event.head_commit.message, '[shoot]') || contains(github.event.head_commit.message, '[qa]')
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[shots]') || contains(github.event.head_commit.message, '[readme]') || contains(github.event.head_commit.message, '[shoot]') || contains(github.event.head_commit.message, '[qa]')
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -51,16 +47,7 @@ jobs:
           echo "names=${names:-desktop-apps}" >> "$GITHUB_OUTPUT"
       - name: Refilm
         if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[shots]')
-        run: python3 tools/landing-shots.py ${{ inputs.clips && '--clips' || '' }} ${{ steps.names.outputs.names }}
-      # [clips] NAMES (13.22.0): the Pi feature clips from tools/feature-clips.py, on the park picture
-      - name: Which clips
-        id: clips
-        env:
-          MSG: ${{ github.event.head_commit.message }}
-        run: echo "names=$(printf '%s\n' "$MSG" | grep -o '\[clips\][^[]*' | head -1 | sed 's/^\[clips\]//' | tr -cd 'a-z ')" >> "$GITHUB_OUTPUT"
-      - name: Film clips
-        if: contains(github.event.head_commit.message, '[clips]')
-        run: python3 tools/feature-clips.py ${{ steps.clips.outputs.names }}
+        run: python3 tools/landing-shots.py ${{ steps.names.outputs.names }}
       # [shoot] SCENES (20.0.1): the film's footage, tools/film/shoot.py, on a runner and never on a Mac, then
       # commit tools/film/clips from the "landing-shots" artifact and push [film] to cut it.
       - name: Which scenes
@@ -90,8 +77,6 @@ jobs:
           path: |
             landing/shots/*.webp
             landing/shots/sources.json
-            landing/clips/feature-*
-            landing/clips/app-*
             docs/brand/readme-desktop.png
             tools/film/clips/*.mp4
           retention-days: 7

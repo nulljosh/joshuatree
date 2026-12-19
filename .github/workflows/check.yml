@@ -367,7 +367,7 @@ jobs:
           done
           ./tools/checks/landing-headline-check.sh || fail=1
           node tools/checks/headline-sync-check.mjs || fail=1
-          for c in landing-facts-check.py landing-roadmap-check.py type-grid-check.py landing-clip-still-check.py film-major-check.py doc-coverage-check.py brand-tokens-check.py; do python3 tools/checks/$c || fail=1; done
+          for c in landing-facts-check.py landing-roadmap-check.py type-grid-check.py landing-hero-film-check.py film-major-check.py doc-coverage-check.py brand-tokens-check.py; do python3 tools/checks/$c || fail=1; done
           ./tools/checks/versionsync-check.sh || fail=1
           bash tools/checks/testing-doc-check.sh || fail=1
           python3 tools/gen/gen-book.py --check || fail=1   # 13.27.5: the book is landing-only, its page must be fresh

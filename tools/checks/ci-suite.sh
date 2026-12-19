@@ -123,7 +123,7 @@ once |3|Samantha's face loops wrap without a seam|python3 ./tools/checks/face-fr
 once |3|docs/ARCHITECTURE.md lists every check in this suite|./tools/checks/testing-doc-check.sh
 once |3|The landing logo rebuilds byte for byte from tools/gen/logo.py|./tools/checks/logo-check.sh
 once |3|Landing app tiles are not older than the app code that draws them (source hashes, no QEMU)|python3 ./tools/checks/landing-shots-fresh-check.py
-once |3|Landing feature clips open on the Pi wallpaper, not the flat blue test desktop (26.16.4; a stale Samantha clip sat on the landing from 13.21.0)|python3 ./tools/checks/landing-clips-desktop-check.py
+once |3|Landing: one hero film and no wall of clips; every cue names a real app, the film covers them all, and no app changed since it was filmed (26.27.1)|python3 ./tools/checks/landing-hero-film-check.py
 once |3|The landing demo downloads the kernel once, gzipped|./tools/checks/kernel-gz-check.sh
 once |3|Samantha box CAD: every fit assert holds (bosses clear the Pi, ports and screen, one-piece shell, the box drops into its stand) and all five files are written; the old stand slot stops it (skips without uv and build123d)|python3 ./tools/checks/samantha-box-check.py
 once|3|Boot check|./check.sh
@@ -320,7 +320,6 @@ once|1|Boot splash draws the brand glyph, not the old crayon or stick tree|pytho
 once|4|Boot splash draws the tree on stroke by stroke, never pops in whole, terracotta ground last|python3 ./tools/checks/bootanim-check.py
 once |3|Landing eyebrow tracks roadmap Latest, H1 stays the brand line|./tools/checks/landing-headline-check.sh
 once |0|Landing: Try it zooms into the OS in 2 to 3 s, then opens the demo full screen; reduced motion and Cmd-click skip it|node ./tools/checks/landing-zoom-check.mjs
-once |3|Landing app wall: clips load early, sit over their stills and fade in only when playing (no flash on scroll)|python3 ./tools/checks/landing-clip-still-check.py
 once |3|Landing film ends on the current major (stamp matches VERSION and the film's bytes)|python3 ./tools/checks/film-major-check.py
 once |3|Idle tour still cycles all 8 real dock apps|node ./tools/checks/tourappcount-check.mjs
 once |3|Idle tour autoplay fix is in place (tourArmed reset)|node ./tools/checks/idletour-arm-reset-check.mjs
@@ -373,7 +372,7 @@ once|3|Landing hero: a real portrait before any click (pixels, undistorted), def
 once |2|Landing hero: Click or Tap to boot lifts the poster onto her face well before the 60 s fallback, even after the serial log is trimmed|node ./tools/checks/landing-poster-click-check.mjs
 once |1|Landing page never overflows horizontally at phone widths|node ./tools/checks/mobile-overflow-check.mjs
 once |0|Landing hero (13.27.7, back in CI): the H1 keeps 4.5:1 in light mode, the chart ticks too, the eyebrow never changes height, and the tour never rewrites the H1|node ./tools/checks/hero-contrast-check.mjs
-once |1|Landing opens on screenshots, the live demo is at ?demo|node ./tools/checks/landing-shots-hero-check.mjs
+once |1|Landing opens on one film that starts by itself, names each app, pauses, and holds still for reduced motion; the live demo is at ?demo|node ./tools/checks/landing-shots-hero-check.mjs
 once |4|Landing: benchmark labels clear, one app count, See the desktop link styled, sections visible on load|node ./tools/checks/landing-layout-check.mjs
 once |2|Portfolio voice: on by default, mute button top right, remembered across a reload, absent outside portfolio|node ./tools/checks/portfolio-mute-check.mjs
 once|1|Portfolio tour starts even when his face frames are slow and the first Escape presses are lost: his chat exits and Epiphany opens|node ./tools/checks/portfolio-slowframes-check.mjs

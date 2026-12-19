@@ -11,20 +11,14 @@ MANIFEST = os.path.join(ROOT, "landing", "shots", "sources.json")
 
 # tile file stem -> the user program that draws it
 PROGRAM = {
-    "app-notes": "notes", "app-calendar": "calendar", "app-weather": "weather", "app-files": "burrow",
-    "app-terminal": "terminal", "app-stocks": "stocks",
-    "app-bookrank": "bookrank", "app-tonchi": "tonchi", "app-curbfind": "curbfind", "app-epiphany": "epiphany",
-    "app-hamurapi": "hamurabi", "app-windgate": "windgate", "app-panes": "panes",
-    "app-solitaire": "solitaire", "app-paddle": "paddle", "app-bricks": "bricks", "app-depths": "depths", "app-snake": "snake", "app-chess": "chess",
+    "app-notes": "notes", "app-calendar": "calendar", "app-weather": "weather", "app-terminal": "terminal", "app-stocks": "stocks",
+    "app-hamurapi": "hamurabi", "app-solitaire": "solitaire", "app-chess": "chess",
 }
 # Tiles drawn by the kernel itself, not one program: the hero is the menu bar, wallpaper and dock, with the Terminal and Weather open
 # (their programs are added below SHARED).
 KERNEL = {"desktop-apps": ["kernel/menu.c", "kernel/dock_draw.c", "kernel/dock_geom.c", "kernel/icons.c", "kernel/icon_art.h",
                       "kernel/gui_paint.c", "kernel/gui_prims.c", "kernel/gui_shapes.c", "kernel/wallmap.c", "kernel/clockicon.c",
                            "kernel/menubar.c", "kernel/boot_mark.h"]}
-# Tiles of the Pi's desktop, still and clip, from `tools/film/knot.py`: tools/landing-shots.py boots the PC build and cannot retake them.
-PI = {"app-blackcomb": ["landing/knot.html", "tools/film/knot.py", "user/webgl.c", "user/glsl.c"]}
-KERNEL.update(PI)
 # Headers a program includes that also change its picture (the sprite sheet and the rules and story the game shows).
 EXTRA = {"app-chess": ["user/chess_core.h"], "app-hamurapi": ["user/hamurabi_sprites.h", "user/hamurabi_rules.h", "user/hamurabi_story.h"]}
 # Shared drawing code every program links in. Changing it can change every tile.
