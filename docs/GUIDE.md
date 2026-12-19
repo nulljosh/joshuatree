@@ -89,7 +89,7 @@ The Terminal has a zsh style prompt, `joshua@tree % `. Each of the two sessions 
 | `debug NAME [STEPS]` | Run an app one instruction at a time |
 | `userrun plankc build NAME.PK` | Build a Plank program on the Pi |
 | `userrun code NAME.PK` | Open the editor |
-| `llm PROMPT` | The tiny model in the kernel (only in builds that have one) |
+| `llm QUESTION` | Ask the model on the card, with no network. `llm` alone says which one it is |
 | `focus on`, `focus off`, `reader on`, `reader off` | Menu bar focus and the screen reader |
 | `reboot`, `shutdown` | Restart or switch off |
 

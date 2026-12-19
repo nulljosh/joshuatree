@@ -15,5 +15,6 @@ int sd_ready(void);                                     /* 1 once sd_mount has m
 int sd_write(const char *name, const void *data, unsigned len);  /* create or replace JT/NAME (JT is made on the first write) */
 int sd_remove(const char *name);                        /* delete JT/NAME and free its clusters */
 int sd_mkdir(const char *name);                         /* make the folder JT/NAME */
+int sd_read_run(unsigned lba, unsigned count, void *buf);   /* 29.0.0: sectors of the partition straight from the card, past the cache: fat_extent says which */
 int sd_enter_jt(int make);   /* M3d, for ufile.c: from the root into JT/ (made first when make); 0 with no card or no JT/ */
 #endif

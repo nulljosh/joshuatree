@@ -1829,6 +1829,17 @@ static int fw_find(const char *want) {   /* the file directory: count, then 64-b
     }
     return -1;
 }
+unsigned long virt_ram_end(void) {   /* 29.0.0: one past the last byte of memory, from QEMU's SMBIOS tables (type 19: first and last KB); 0 unknown */
+    int sel = fw_find("etc/smbios/smbios-tables"); if (sel < 0) return 0;
+    fw_sel((unsigned short)sel);
+    for (int i = 0; i < 64; i++) {
+        unsigned char s[256]; s[0] = fw_byte(); s[1] = fw_byte(); if (s[0] == 127 || s[1] < 4) break;
+        for (int j = 2; j < s[1]; j++) s[j] = fw_byte();
+        if (s[0] == 19 && s[1] >= 12) return ((unsigned long)(s[8] | s[9] << 8 | s[10] << 16 | (unsigned)s[11] << 24) + 1) << 10;
+        for (int a = fw_byte(), b = fw_byte(); a | b; b = fw_byte()) a = b;   /* its strings, to the empty one */
+    }
+    return 0;
+}
 struct fw_dma { unsigned control, length; unsigned long address; } __attribute__((packed, aligned(16)));
 struct ramfb_cfg { unsigned long addr; unsigned fourcc, flags, width, height, stride; } __attribute__((packed));
 int fb_setup(void) {

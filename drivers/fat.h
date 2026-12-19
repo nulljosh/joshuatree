@@ -17,6 +17,9 @@ int fat_read_file(const char *name_8_3, void *buf, unsigned int bufsize);
 /* Up to len bytes of the named file from byte off (6.1.0, for files too big to read whole). Returns the bytes read,
    0 at or past the end, -1 if the file doesn't exist or is a directory. */
 int fat_read_at(const char *name_8_3, unsigned int off, void *buf, unsigned int len);
+/* 29.0.0: the bytes from off (a whole number of sectors) that lie one after another on the disk, at most `most`: how many, and
+   in *lba the first one's sector. 0 past the end, -1 for no such file or a broken chain. */
+int fat_extent(const char *name_8_3, unsigned int off, unsigned int most, unsigned int *lba);
 
 /* Lists the current directory's entries by calling cb(name, size, is_dir)
    for each one ("." and ".." excluded). */

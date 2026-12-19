@@ -1,0 +1,49 @@
+# Samantha's own model (29.0.0). Takes Qwen2.5-0.5B-Instruct (Apache 2.0) from Hugging Face, turns it into JT/SAMANTHA.LLM
+# (tools/llm/convert.py), holds its tokenizer to the original's, asks it questions with the Pi's own code on a real ARM
+# computer, then boots the Pi's kernel with it in QEMU with no network: that is 29's gate.
+# By hand with publish: the file goes on the release named model-1, where the Pi's `llm get` finds it.
+name: Samantha's model
+on:
+  workflow_dispatch:
+    inputs:
+      publish: { type: boolean, default: false, description: "Put the file on the model-1 release" }
+  push:
+    branches: ["model/**"]   # to try it before there is a pull request
+  pull_request:
+    paths: ["arch/arm64/llm*", "tools/llm/**", "tools/llm-host/**", "tools/checks/arm64-llm-check.py", ".github/workflows/model.yml"]
+concurrency: { group: "model-${{ github.ref }}", cancel-in-progress: true }
+permissions: { contents: read }
+env:
+  REPO: Qwen/Qwen2.5-0.5B-Instruct
+  REV: 7ae557604adf67be50417f59c2c2f167def9a775
+jobs:
+  model:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends clang lld qemu-system-arm mtools dosfstools python3-numpy python3-pil python3-pip openssl librsvg2-bin
+          pip install --break-system-packages -q tokenizers
+      - name: The model, from Hugging Face
+        run: |
+          mkdir -p model && cd model
+          for f in config.json tokenizer.json model.safetensors LICENSE; do curl -fsSL --retry 5 -o $f https://huggingface.co/$REPO/resolve/$REV/$f; done
+          ls -l; sha256sum model.safetensors
+      - name: Turn it into the Pi's file
+        run: python3 tools/llm/convert.py model SAMANTHA.LLM Qwen2.5-0.5B-Instruct | tail -3 && rm model/model.safetensors && sha256sum SAMANTHA.LLM && tools/llm-host/run.sh run
+      - name: Its tokenizer says what the original says
+        run: python3 tools/llm/tokens-check.py ./run SAMANTHA.LLM model/tokenizer.json
+      - name: Questions, with the Pi's code on this computer
+        run: python3 tools/llm/questions-check.py ./run SAMANTHA.LLM
+      - name: "29's gate: the Pi's kernel, no network"
+        run: python3 tools/checks/arm64-llm-check.py --real SAMANTHA.LLM
+      - name: Publish
+        if: inputs.publish
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          sha256sum SAMANTHA.LLM > SAMANTHA.LLM.sha256; cp model/LICENSE LICENSE-Qwen2.5.txt
+          gh release view model-1 >/dev/null 2>&1 || gh release create model-1 --latest=false --title "Samantha's model, 1" --notes "The chat model Samantha answers with when there is no network: Qwen2.5-0.5B-Instruct by the Qwen team (Apache 2.0), its weights rounded to 8 bits by tools/llm/convert.py. On the Pi: \`llm get\`."
+          gh release upload model-1 SAMANTHA.LLM SAMANTHA.LLM.sha256 LICENSE-Qwen2.5.txt --clobber

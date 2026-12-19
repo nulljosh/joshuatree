@@ -389,6 +389,28 @@ int fat_read_at(const char *name, unsigned int off, void *buf, unsigned int len)
     return (int)(total - remaining);
 }
 
+/* 29.0.0: where a file's bytes lie, for a reader that takes long runs straight from the disk (arch/arm64/llm_card.c). */
+int fat_extent(const char *name, unsigned int off, unsigned int most, unsigned int *lba) {
+    if (!mounted) return -1;
+    struct dir_entry *e = find_entry_in(current_dir_cluster, name);
+    if (!e || (e->attr & ATTR_DIRECTORY)) return -1;
+    if (off >= e->file_size) return 0;
+    if (off % 512) return -1;
+    u32 left = e->file_size - off < most ? e->file_size - off : most, first = entry_cluster(e), per = (u32)sectors_per_cluster * 512u;
+    u32 want = off / per, index = 0, cluster = first, got;
+    if (at_first == first && at_index <= want && at_cluster >= 2) { index = at_index; cluster = at_cluster; }
+    while (index < want && cluster >= 2 && cluster < eoc) { cluster = fat_entry_read(cluster); index++; }
+    if (cluster < 2 || cluster >= total_clusters + 2) return -1;
+    *lba = cluster_to_lba(cluster) + off % per / 512;
+    for (got = per - off % per; got < left; got += per) {
+        u32 next = fat_entry_read(cluster);
+        if (next != cluster + 1 || next >= total_clusters + 2) break;
+        cluster = next; index++;
+    }
+    at_first = first; at_index = index; at_cluster = cluster;
+    return (int)(got < left ? got : left);
+}
+
 int fat_write_at(const char *name, unsigned int off, const void *buf, unsigned int len) {   /* 8.12.0: in place, never past the end */
     at_first = 0;
     if (!mounted) return -1;

@@ -449,24 +449,31 @@ static unsigned put_dec(char *o, unsigned long v) {   /* decimal digits of v at 
     while (n) o[k++] = t[--n];
     return k;
 }
-/* The local model (llm.c): `llm PROMPT` at the Terminal's prompt, and Samantha's answer when the service cannot be reached. */
-int llm_generate(const char *prompt, unsigned n, char *out, unsigned cap, unsigned *npos, unsigned *tps10);
-static void local(const char *q, unsigned n) {
-    static char out[2048];
-    unsigned npos, tps10;
-    kputs("llm: thinking\n");
-    int got = llm_generate(q, n, out, sizeof out, &npos, &tps10);
-    if (got == -1) { kputs("llm: no model in this build\n"); return; }
-    if (got == -2) { kputs("llm: out of memory\n"); return; }
-    if (got == -3) { kputs("llm: the model files are bad\n"); return; }
-    if (got == -4) { kputs("llm: prompt too long\n"); return; }
-    say_wrapped("", out, (unsigned)got);
-    kputs("llm: "); kdec(npos); kputs(" tokens, "); kdec(tps10 / 10); kputs("."); kdec(tps10 % 10); kputs(" tok/s\n");
+/* Samantha on the Pi itself (29.0.0): llm.c runs a chat model off the card, llm_card.c loads it. She answers with it when the
+   service cannot be reached, and `llm QUESTION` asks it whatever the network does. It runs where the network's wait does, in
+   sam_net beside the desktop, so a window still moves while she thinks. */
+#include "llm.h"
+static int turn_local, only_local;                         /* this turn is the Pi's own; `llm` asked for that */
+static struct llm_stat turn_stat;
+int llm_quit(void) { return stop_flag; }
+extern void (*net_enter)(void);                            /* drivers/net.c */
+static void local_said(const char *s, int n) {
+    if (n >= 0) {
+        say_wrapped("sam: ", s, (unsigned)n);
+        kputs("llm: "); kdec(turn_stat.made); kputs(" tokens, "); kdec(turn_stat.tps10 / 10); kputs("."); kdec(turn_stat.tps10 % 10); kputs(" a second, on this computer\n");
+        return;
+    }
+    kputs(n == -1 ? "llm: no model on the card (JT/SAMANTHA.LLM)\n" : n == -2 ? "llm: the model needs a Pi with 4 GB of memory\n" : n == -3 ? "llm: JT/SAMANTHA.LLM is damaged or unfinished, copy it again\n" :
+          n == -4 ? "llm: that question is too long\n" : n == -5 ? "llm: the card stopped answering\n" : "sam: stopped\n");
 }
-int llm_present(void);
 
 static const char *said; static unsigned said_n;   /* the answer she says out loud (voice mode) */
-static void fallback(const char *q, unsigned n) { if (llm_present()) local(q, n); }   /* the service did not answer */
+static int turn_due;                                       /* the task is still to start */
+static int fallback(void) {   /* the service did not answer: 1 when the Pi's own model will */
+    if (!llm_have()) return 0;
+    if (!llm_loaded()) kputs("sam: waking the model on the card, the first time takes a moment\n");
+    return turn_local = turn_due = 1;
+}
 
 static unsigned pi_status(char *st) {   /* "ip 10.0.0.189, utc 1791..., wifi 3/3" into st (80 bytes), returns its length */
     unsigned k = 0, ip = net_get_ip(); unsigned long u = net_clock_utc();
@@ -841,7 +848,11 @@ int ask_command(const char *q, unsigned n) {   /* cmd.c, before the browser: "st
     return slash(q, n);
 }
 void ask_claude(const char *q, unsigned n) {   /* cmd.c: `llm PROMPT` */
-    if (n > 4 && q[0] == 'l' && q[1] == 'l' && q[2] == 'm' && q[3] == ' ') local(q + 4, n - 4);
+    if (n <= 4 || q[3] != ' ') { kputs(llm_loaded() ? llm_name() : llm_have() ? "a model is on the card; llm QUESTION asks it" : "no model on the card (JT/SAMANTHA.LLM)"); kputs("\n"); return; }
+    if (sam_state) { kputs("sam: still thinking\n"); return; }
+    q += 4; n -= 4; if (n > ASK_MAX) n = ASK_MAX;
+    for (unsigned i = 0; i < n; i++) sam_q[i] = q[i];
+    sam_qn = n; sam_state = 1; only_local = 1;
 }
 int ask_busy(void) { return sam_state != 0; }   /* cmd.c: `sam` is waiting on the service, so the network and the heap are taken */
 #include "samlocal.h"   /* 15.12.0: sums, the weather, the time, the date and "open X", answered here */
@@ -1197,12 +1208,13 @@ static void say_answer(void) {   /* 16.2.0: an app's program is for plankc, so i
 static const struct samd_service *turn_sv;
 static char turn_reply[REPLY_MAX + 1], *turn_ans;
 static const char *turn_prompt; static unsigned turn_plen, turn_step;
-static int turn_got, turn_due, turn_done;   /* the answer's length; the task is still to start; it has ended */
+static int turn_got, turn_done;   /* the answer's length; the task has ended */
 static void (*task_wait)(void);
 static void sam_wait(void) { term_output(poll_depth ? 1 : 0); task_wait(); if (!tui_on) term_output(1); }   /* what the desktop prints meanwhile is not hers */
 static void sam_net(void) {
     if (net_idle != ask_service) { task_wait = net_idle; net_idle = sam_wait; if (!tui_on) term_output(1); }
-    if (wx_want) wx_fetch(); else turn_got = direct_post(turn_sv, turn_prompt, turn_plen, turn_reply, &turn_ans);
+    if (turn_local) turn_got = llm_answer(sam_q, sam_qn, turn_reply, REPLY_MAX, &turn_stat);
+    else if (wx_want) wx_fetch(); else turn_got = direct_post(turn_sv, turn_prompt, turn_plen, turn_reply, &turn_ans);
     term_output(poll_depth ? 1 : 0);
     turn_done = 1;
 }
@@ -1212,11 +1224,12 @@ static void sam_turn(void) {   /* ask the service turn_prompt */
     turn_due = 1;
 }
 static int sam_begin(const char *q, unsigned n) {   /* 1 when the network is needed; 0 when it is over */
-    t_find = t_tls = t_wait = timed = 0; t_mark = ticks(); wx_want = 0;
+    t_find = t_tls = t_wait = timed = 0; t_mark = ticks(); wx_want = turn_local = 0;
+    if (only_local) { only_local = 0; if (fallback()) return 1; local_said("", -1); return 0; }
     if (local_answer(q, n)) return turn_due = wx_want != 0;
     turn_sv = sam_service();   /* 15.2.0: the card's JT/SAMANTHA.TXT or Turing's hosted Samantha */
     if (card_svc_bad) kputs("samantha: JT/SAMANTHA.TXT is not well formed, not used\n");
-    if (!turn_sv) { kputs("samantha: no service\n"); fallback(q, n); return 0; }
+    if (!turn_sv) { kputs("samantha: no service\n"); return fallback(); }
     if (!net_get_gateway()) {                  /* no DHCP lease, or no card at all */
 #ifdef PI_BUILD
         kputs("samantha: no network, Wi-Fi has not joined yet\n");
@@ -1224,8 +1237,7 @@ static int sam_begin(const char *q, unsigned n) {   /* 1 when the network is nee
         kputs("samantha: no network\n");
 #endif
         ac->last_name[0] = 0;                      /* out of reach: the prompt goes back to the default model */
-        fallback(q, n);                        /* the service is out of reach: the local model answers */
-        return 0;
+        return fallback();                     /* the service is out of reach: the local model answers */
     }
     turn_prompt = q; turn_plen = n; turn_step = 1;
     sam_turn();
@@ -1234,8 +1246,9 @@ static int sam_begin(const char *q, unsigned n) {   /* 1 when the network is nee
 /* The agent loop (docs/GUIDE.md), one answer: one that ends with actions gets them run, and what they printed goes back to
    the service as the next turn, up to AGENT_STEPS times. Esc or "stop" between steps ends it. 1 when she is asked again. */
 static int sam_next(void) {
+    if (turn_local) { turn_local = 0; local_said(turn_reply, turn_got); return 0; }
     if (wx_want) { wx_want = 0; l_n = 0; l_weather_say(); return 0; }
-    if (turn_got == -1 && turn_step == 1) fallback(sam_q, sam_qn);   /* nobody answered the question: the local model does */
+    if (turn_got == -1 && turn_step == 1 && !stop_flag) return fallback();   /* nobody answered the question: the local model does */
     if (turn_got < 0) return 0;
     said_n = take_actions(turn_ans, (unsigned)turn_got); said = turn_ans;
     if (turn_step == 1 || act_n || said_n != 5 || !starts(turn_ans, 5, "Done.")) say_answer();   /* the answer first, then what she asked the Pi to do; 16.2.0: no bare "Done." after the thing itself */
@@ -1285,7 +1298,8 @@ static int sam_first(void) { return sam_begin(sam_q, sam_qn); }
 static void sam_drop(void) {   /* a sign-out: the question in flight ends here, so her answer and what it does never reach the next person */
     if (!sam_state) return;
     if (nettask_doing(sam_net)) nettask_stop();
-    sam_state = turn_due = turn_done = wx_want = 0;
+    sam_state = turn_due = turn_done = wx_want = turn_local = only_local = 0;
+    llm_forget();                                 /* the model still knows what it was asked */
     accounts_wipe(sam_q, sizeof sam_q); sam_qn = 0; accounts_wipe(turn_reply, sizeof turn_reply);
     tui_log("sam: dropped, signed out\n");
 }
@@ -1295,7 +1309,8 @@ static void sam_poll(void) {
         if (nettask_live()) return;               /* a page is loading: she is asked after it */
         turn_due = 0;
         cmd_out = tui_on ? tui_puts : real_puts;  /* the task keeps this one */
-        if (!nettask_start(sam_net)) { net_idle = ask_service; sam_net(); net_idle = 0; }   /* no memory for it: in one go, as it was */
+        int began = nettask_start(sam_net); if (began && turn_local) net_enter = 0;   /* it has no use for the network: whoever does need not wait for it */
+        if (!began) { net_idle = ask_service; sam_net(); net_idle = 0; }   /* no memory for it: in one go, as it was */
         cmd_out = real_puts;
     } else if (turn_done) { turn_done = 0; sam_part(sam_next); }
 }
