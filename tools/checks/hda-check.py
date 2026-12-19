@@ -29,7 +29,7 @@ fails = []
 def check(name, ok, detail=""):
     print(("  ok: " if ok else "  FAIL: ") + name + ("" if ok else "  (%s)" % (detail,))); ok or fails.append(name)
 
-def boot(name, hz, command, done, secs):
+def boot(name, hz, command, done, secs, first=()):
     """The serial log and the speaker's left and right, with hz (0: silence) at the microphone."""
     serial, out, env, qemu = tmp / (name + ".serial"), tmp / (name + ".out"), dict(os.environ), "qemu-system-i386"
     if ALSA:
@@ -44,7 +44,7 @@ def boot(name, hz, command, done, secs):
         audio = "wav,id=snd,path=%s,out.frequency=48000" % out
         if MIC: qemu, env["JT_MIC_HZ"] = MIC, str(hz)
     q = subprocess.Popen([qemu, "-nic", "none", "-kernel", "kernel.elf", "-display", "none", "-monitor", "stdio", "-serial", "file:%s" % serial,
-                          "-audiodev", audio, "-device", "intel-hda", "-device", "hda-duplex,audiodev=snd"],
+                          "-audiodev", audio, *first, "-device", "intel-hda,id=jt", "-device", "hda-duplex,bus=jt.0,audiodev=snd"],
                          stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=open(tmp / (name + ".err"), "w"), text=True, env=env)
     log = lambda: serial.read_text(errors="replace") if serial.exists() else ""
     def keys(*ks):
@@ -81,6 +81,8 @@ check("the kernel finds the card, a way out and a microphone", "hda: found, soun
 hz, secs = pitch(left)
 check("beep plays 440 Hz for half a second (%.1f Hz, %.2f s)" % (hz, secs), abs(hz - 440) < 4 and abs(secs - .5) < .03, log[-300:])
 check("the same in both channels", left == right and len(left) > 0)
+log, left, right = boot("second", 0, "beep", "hda: rest", 8, ("-device", "intel-hda,id=empty"))   # as a PC whose HDMI sound comes first on the bus
+check("a first controller with nothing to play on is passed over for the second", "hda: no codec" in log and "hda: found, sound out" in log and abs(pitch(left)[0] - 440) < 4, log[-400:])
 if ALSA or MIC:
     for name, want in (("mic1000", 1000), ("mic625", 625)):
         log, left, right = boot(name, want, "mictest", "hda: rest", 12)

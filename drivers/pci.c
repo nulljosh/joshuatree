@@ -47,7 +47,7 @@ static void pci_fill_bar0(struct pci_device *dev, u8 bus, u8 slot, u8 func, u32 
 /* ponytail: scans every bus/slot/func exhaustively (256*32*8 reads worst
    case) instead of walking capability lists or skipping absent buses.
    QEMU's device tree is tiny, this finishes in microseconds either way. */
-int pci_find_device(u8 class_code, u8 subclass, struct pci_device *dev) {
+int pci_find_nth(u8 class_code, u8 subclass, u32 nth, struct pci_device *dev) {
     for (u32 bus = 0; bus < 256; bus++) {
         for (u32 slot = 0; slot < 32; slot++) {
             for (u32 func = 0; func < 8; func++) {
@@ -58,7 +58,7 @@ int pci_find_device(u8 class_code, u8 subclass, struct pci_device *dev) {
                 u8 found_class = (class_reg >> 24) & 0xFF;
                 u8 found_subclass = (class_reg >> 16) & 0xFF;
 
-                if (found_class == class_code && found_subclass == subclass) {
+                if (found_class == class_code && found_subclass == subclass && !nth--) {
                     u32 bar = pci_config_read32(bus, slot, func, 0x10);
                     pci_fill_bar0(dev, (u8)bus, (u8)slot, (u8)func, bar);
                     return 1;
@@ -68,6 +68,8 @@ int pci_find_device(u8 class_code, u8 subclass, struct pci_device *dev) {
     }
     return 0;
 }
+
+int pci_find_device(u8 class_code, u8 subclass, struct pci_device *dev) { return pci_find_nth(class_code, subclass, 0, dev); }
 
 /* Same exhaustive scan as pci_find_device, matching the exact
    (vendor_id, device_id) pair instead of (class, subclass): needed for

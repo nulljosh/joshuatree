@@ -16,6 +16,7 @@ struct pci_device {
    dev on success, 0 if nothing matches. bar0 is already masked (the low
    address-decode bits stripped) for whichever BAR type it turned out to be. */
 int pci_find_device(unsigned char class_code, unsigned char subclass, struct pci_device *dev);
+int pci_find_nth(unsigned char class_code, unsigned char subclass, unsigned int nth, struct pci_device *dev);   /* the same, counting from 0: a PC can have two sound controllers (hda.c) */
 
 /* Finds the first device matching an exact (vendor_id, device_id) pair,
    same bar0 fill/masking as pci_find_device. Needed because RTL8139 and

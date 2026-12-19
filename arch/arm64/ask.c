@@ -991,19 +991,19 @@ static void tui_submit(void) {   /* Enter in the chat view: your line, then the 
 #define VOICE_TEXT_MAX 400                                       /* the longest text spoken */
 #define SPEAK_RATE 16000                                         /* 15.6.0: the service's pcm8 (hear.h) */
 static unsigned voice_rate = VOICE_RATE;                        /* this clip's rate */
-int audio_app_queue(const unsigned char *pcm, unsigned len, unsigned rate, unsigned flags);   /* audio.c: bytes taken */
+int audio_voice_queue(const unsigned char *pcm, unsigned len, unsigned rate); int audio_voice_turn(void);   /* audio.c: bytes taken; 2 while she has the sound */
 static unsigned char voice_pcm[VOICE_MAX];
 static unsigned voice_len, voice_pos;
 static void voice_pump(void) {
     if (voice_pos >= voice_len) return;
-    int took = audio_app_queue(voice_pcm + voice_pos, voice_len - voice_pos, voice_rate, 1);
+    int took = audio_voice_queue(voice_pcm + voice_pos, voice_len - voice_pos, voice_rate);
     if (took > 0) voice_pos += (unsigned)took;
     if (voice_pos >= voice_len) { kputs("voice: queued "); kdec(voice_len); kputs(" samples\n"); }
 }
 void audio_app_status(unsigned st[7]);     /* audio.c */
 void con_tui_mouth(int mouth);             /* main.c: the chat view's face */
 int voice_level(void) {   /* 0 to 100, how open her mouth is right now: the loudness of the clip at the point the sound path has reached */
-    if (!voice_len) return 0;
+    if (!voice_len || audio_voice_turn() != 2) return 0;
     unsigned st[7]; audio_app_status(st);
     if (!st[2]) return 0;
     unsigned at = st[6], win = voice_rate / 25;

@@ -252,7 +252,11 @@ static int mic_command(const char *q, unsigned n) {   /* `mic` listens for 3 sec
     if (peak < 100) return 1;
     unsigned loud, hz = pitch_of(mic_buf, got, 16000, &loud);
     if (hz) { cmd_out("mic: pitch "); cmd_dec(hz); cmd_out(" Hz\n"); }
-    if (audio_app_queue((const unsigned char *)mic_buf, got * 2, 16000, AUDIO_S16 | AUDIO_END) > 0) cmd_out("mic: playing it back\n");
+    for (unsigned at = 0, idle = 0; at < got * 2 && idle < 100; ) {   /* five seconds are more than the ring holds: the rest goes in as it plays, about a second more here */
+        int took = audio_app_queue((const unsigned char *)mic_buf + at, got * 2 - at, 16000, AUDIO_S16 | AUDIO_END);
+        if (took > 0) { if (!at) cmd_out("mic: playing it back\n"); at += (unsigned)took; idle = 0; }
+        else { if (!at) { cmd_out("mic: another sound is playing, so it is not played back\n"); break; } login_wait_ms(10); audio_pump(); idle++; }
+    }
     return 1;
 }
 static void vol_text(char *m) {   /* "Volume 70" */

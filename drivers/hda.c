@@ -149,19 +149,16 @@ static volatile u32 fed;                /* frames taken out of the ring since it
 static int cur[2], nxt[2], loaded; static u32 frac;
 static volatile u32 rhead, rtail, rrate, rs16, rec_on; static u32 rlpib, rfrac, rcount; static int rsum;
 
-int hda_init(void) {
-    struct pci_device d;
-    if (present) return 1;
-    if (!pci_find_device(4, 3, &d) || d.bar0_is_io || !d.bar0) return 0;
-    if (!paging_map_region(d.bar0, 0x4000)) { serial_puts("hda: no room to map it\n"); return 0; }
-    pci_enable_device(&d); mm = (volatile u8 *)d.bar0;
+static int wake(struct pci_device *d) {   /* one controller: 1 and a codec of its that has a way out, set up */
+    if (d->bar0_is_io || !d->bar0) return 0;
+    if (!paging_map_region(d->bar0, 0x4000)) { serial_puts("hda: no room to map it\n"); return 0; }
+    pci_enable_device(d); mm = (volatile u8 *)d->bar0;
     R32(8) = 0; for (u32 i = 0; i < 1000 && R32(8) & 1; i++) us(10);
     us(200); R32(8) = 1; for (u32 i = 0; i < 1000 && !(R32(8) & 1); i++) us(10);
     if (!(R32(8) & 1)) { serial_puts("hda: the controller did not wake\n"); return 0; }
     us(2000);                           /* codecs announce themselves within 521 us */
-    u32 who = R16(0x0E), gcap = R16(0); cad = 255;
-    for (u32 i = 0; i < 15; i++) if (who & 1u << i) { cad = (u8)i; break; }
-    if (cad == 255) { serial_puts("hda: no codec\n"); return 0; }
+    u32 who = R16(0x0E) & 0x7FFF, gcap = R16(0);
+    if (!who) { serial_puts("hda: no codec\n"); return 0; }
     si = 0x80; so = 0x80 + (gcap >> 8 & 15) * 0x20;
     R32(0x20) = 0;                      /* no interrupts */
     R8(0x4C) = 0; R8(0x5C) = 0; wait8(0x4C, 2, 0); wait8(0x5C, 2, 0);
@@ -169,8 +166,21 @@ int hda_init(void) {
     R32(0x40) = PHYS(CORB); R32(0x44) = 0; R32(0x50) = PHYS(RIRB); R32(0x54) = 0;
     R16(0x4A) = 0x8000; us(100); R16(0x4A) = 0; R16(0x48) = 0; R16(0x58) = 0x8000; R16(0x5A) = 1; rirb_rp = 0;
     R8(0x4C) = 2; R8(0x5C) = 3;
-    if (!codec_setup()) { serial_puts("hda: no way out of the codec\n"); return 0; }
-    if (!stream_setup(so, 1, BDL_O, OUT) || (mic && !stream_setup(si, 2, BDL_I, IN))) { serial_puts("hda: a stream did not reset\n"); return 0; }
+    for (cad = 0; cad < 15; cad++) {    /* the first codec may be the HDMI one, with no jack we drive */
+        mic = 0;
+        if (!(who & 1u << cad)) continue;
+        if (!codec_setup()) { serial_puts("hda: no way out of the codec\n"); continue; }
+        if (stream_setup(so, 1, BDL_O, OUT) && (!mic || stream_setup(si, 2, BDL_I, IN))) return 1;
+        serial_puts("hda: a stream did not reset\n");
+    }
+    R8(0x4C) = 0; R8(0x5C) = 0; R32(8) = 0; mic = 0;   /* asleep again: the next card has this memory now */
+    return 0;
+}
+int hda_init(void) {
+    struct pci_device d; u32 n = 0;
+    if (present) return 1;
+    do if (!pci_find_nth(4, 3, n, &d)) return 0; while (!wake(&d) && ++n < 8);   /* Intel's graphics often carry a second one, for HDMI, and it comes first */
+    if (n == 8) return 0;
     ring = kmalloc(RING); rec = kmalloc(REC_RING);
     if (!ring || !rec) { serial_puts("hda: no memory for the rings\n"); return 0; }
     present = 1;

@@ -18,6 +18,10 @@ int audio_mute(void);                 /* toggles between 0 and the last nonzero 
 int audio_app_queue(const unsigned char *pcm, unsigned len, unsigned rate, unsigned flags);   /* bytes taken, whole frames; 0: the ring is full, or a stream of another format is still playing */
 void audio_app_status(unsigned st[7]);   /* struct jt_audio_status: version, size, playing, queued, space (bytes), rate, played (frames) */
 void audio_app_stop(void);               /* drop what is queued; the PWM ring plays out */
+/* 28.0.0: her voice and an app's song take turns. A clip waits for what the app has queued (under a second), has the sound to itself,
+   and the app's next bytes are taken once she is done. */
+int audio_voice_queue(const unsigned char *pcm, unsigned len, unsigned rate);   /* bytes of an 8-bit mono clip taken */
+int audio_voice_turn(void);              /* 0: the apps' turn, 1: she waits, 2: she is speaking */
 void audio_pump(void);                   /* the desktop's loop, every pass: the ring into the PWM, the stream's end */
 int audio_busy(void);                    /* a stream is queued or running (beep is refused then) */
 #endif

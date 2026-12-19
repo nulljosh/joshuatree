@@ -340,6 +340,16 @@ void audio_app_status(unsigned st[7]) {   /* struct jt_audio_status: version, si
 }
 void audio_app_stop(void) { aq_tail = aq_head; aq_end = 0; }   /* what is queued goes; what is in the PWM ring plays out */
 int audio_busy(void) { return app_live || bt_run || aq_head != aq_tail; }
+static int voice_turn;
+int audio_voice_turn(void) { if (voice_turn == 2 && !audio_busy()) voice_turn = 0; return voice_turn; }
+int audio_voice_queue(const unsigned char *p, unsigned len, unsigned rate) {
+    if (audio_voice_turn() != 2) {
+        audio_pump();
+        if (audio_busy()) { voice_turn = 1; return 0; }
+        voice_turn = 2;
+    }
+    return audio_app_queue(p, len, rate, AUDIO_END);
+}
 
 static int drain(void) {   /* the ring into the sink, a frame at a time */
     while (ring_count) {
