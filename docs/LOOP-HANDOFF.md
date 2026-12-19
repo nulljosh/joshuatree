@@ -1,4 +1,4 @@
-# Joshua Tree loop handoff (2026-12-18)
+# Joshua Tree loop handoff (2026-12-19)
 
 ## What the loop is
 
@@ -6,7 +6,7 @@ Joshua's loop: work Joshua Tree towards version 30, and suggest what Joshua can 
 
 ## Where things stand
 
-**Now (2026-12-18, evening). This comes before anything older below.** 26.24.1 is live. 26.25.0 to 26.27.0 (page modules, CSS grid and WebP, the mouse wheel) are on branch `web-grid`, one PR. Next: Calendar (`app-calendar`), then the app redesigns with Hamurapi as the bar. Blackcomb still lacks positioned boxes, SVG and named grid areas.
+**Now (2026-12-19). This comes before anything older below.** 26.28.0 is live. 27.0.0 (Joshua said yes) is one PR from `front-first` (worktree `~/.local/src/jt-sched`): 27 called on its gate, Calendar, the front app first, half-screen fixes, the daily Samantha check. Next: film the fourteen new hero scenes (branch `film-all`, worktree `jt-grid`, `tools/film/hero.py`) and ship the film alone. **Joshua, 2026-12-19: hurry to 30. The app redesigns (item 0 below) are parked after Calendar; the order is the gates of 28, 29 and 30 in the roadmap's table.** Blackcomb still lacks positioned boxes, SVG and named grid areas.
 
 Earlier that day: The Pi runs 26.20.0, by card. 26.24.0 is the PR from `auto-login` (#1378, worktree `~/.local/src/jt-login`): automatic login, the Mouse page, Samantha beside the desktop, sums in words, weather by town, the clock without lines. Once it is released, Joshua installs it over Wi-Fi from Settings, About. That is the board test of updating, which has not passed yet.
 
@@ -45,7 +45,7 @@ After #1378: #1373 (the person icon, conflicts in `desk.c`) and #1380 (roadmap n
 ## Next, in order
 
 0. The mobbin pass on the apps (Joshua, 2026-12-18), as the games had in 26.21.1 to 26.21.8: one app at a time against the best in its class, its scene in the landing's hero film shot again with it (`tools/film/hero.py`). Order: Notes, Files, Calendar, Reminders, Mail, Music, Photos, Stocks, Epiphany, Calculator, Clock, Contacts, Scrounger, Patois, Kernel, Keyrate, Books, Quotes, Thinkpond, Fieldbook, Portfolio, Search, Activity, Movies, then Weather, Airwell, Samantha, Terminal and jmux, which are further along.
-   Notes and Files are done (26.25.0). After each push that changes the landing page goes live, QA the live page, then open it for Joshua in a new Safari tab (his ask, 2026-12-18).
+   Notes and Files are done (26.25.0), and Calendar (27.0.0). A redesign changes pixels other checks read: before the push, run every check that names the app (`grep -l` in `tools/checks`), not just its own. After each push that changes the landing page goes live, QA the live page, then open it for Joshua in a new Safari tab (his ask, 2026-12-18).
 1. Blackcomb, what 26.20.0 left out: `display: grid` (Wikipedia from 1120 CSS px), positioned boxes, SVG icons, `::before` and `::after`, dark pages. `tools/web/jtlayout.c` draws a saved page on the Mac in a second; `tools/web/record-refs.py` records what Chrome does with it.
 2. Paddle, our pong: a UI and UX pass.
    The hero film still wants Blackcomb's knot (its window opened wide and covered the headline). The scenes are: written in `tools/film/hero.py` and `players.py`, to film and add to `CUES`. Seen while filming the hero (26.27.1), for each app's own pass: Epiphany's Markets hint lines overlap on half a screen and its price chart is one straight line; the PC's Stocks runs off the right of a half-screen window; Solitaire's hint line and Chess's side text are cut at the right.
@@ -64,5 +64,5 @@ After #1378: #1373 (the person icon, conflicts in `desk.c`) and #1380 (roadmap n
 ## Restart prompt
 
 ```
-/loop joshuatree towards version 30, then 50, then 100. Each tick: check ~/.claude/usage.json; if the session is past 95% wait for its reset; if weekly is past 75% stop. First: the Next, in order list in docs/LOOP-HANDOFF.md, then the Version plan from 22 (22 a network you can lean on; 23 ports; 24 locked memory; 25 verified boot). One PR at a time, auto-merged on green, no reruns of real failures. Joshua confirms each major. Nothing may need the Mac, headless only, one-line replies, few background tasks. Update docs/LOOP-HANDOFF.md as state changes.
+/loop joshuatree towards version 30, then 50, then 100. Each tick: check ~/.claude/usage.json; if the session is past 95% wait for its reset; if weekly is past 90% stop (Joshua, 2026-12-19). First: the Next, in order list in docs/LOOP-HANDOFF.md, then the Version plan from 22 (22 a network you can lean on; 23 ports; 24 locked memory; 25 verified boot). One PR at a time, auto-merged on green, no reruns of real failures. Joshua confirms each major. Nothing may need the Mac, headless only, one-line replies, few background tasks. Update docs/LOOP-HANDOFF.md as state changes.
 ```

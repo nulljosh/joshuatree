@@ -258,6 +258,10 @@ try:
     rows = [ink(img, cx + 30, cy + 46 + i * 26 + 2, 140, 20) for i in range(4)]
     check("on screen, the list has ink in its three rows (Alpha, Charlie, Hello) and none in a fourth (%s)" % rows, rows[0] > 20 and rows[1] > 20 and rows[2] > 20 and rows[3] == 0, rows)
 
+    if cw == 504:   # a half-screen window: the cover is 96 px down from 44, the pills start at 148
+        gap = {tuple(img[1][((cy + y) * img[0] + cx + x) * 3:((cy + y) * img[0] + cx + x) * 3 + 3]) for y in range(141, 147) for x in range(197, 291)}
+        check("the cover stops short of the Shuffle and Repeat buttons (27.0.0)", len(gap) == 1, sorted(gap)[:6])
+
     # ---- Space plays the WAV; its clock is the sound ----
     n1 = len(uart())
     key("spc")

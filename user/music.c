@@ -524,7 +524,7 @@ static void layout(void) {
         shuf_x = rx; rep_x = rx1 - PILL_W_REP; pill_y = ctl_y;
     } else {   /* a half-screen window: the transport at the left and the pills on their own row above the seek bar */
         prev_cx = rx + 18; play_cx = rx + 18 + 62; next_cx = rx + 18 + 124;
-        shuf_x = rx; pill_y = bar_y - 44; rep_x = shuf_x + PILL_W_SHUF + 8;
+        shuf_x = rx; pill_y = bar_y - 40; rep_x = shuf_x + PILL_W_SHUF + 8;
     }
     vol_x0 = rx + 76; vol_x1 = vol_x0 + 150;
     if (vol_x1 > rx1 - 50) vol_x1 = rx1 - 50;
@@ -574,7 +574,8 @@ static void draw(void) {
     }
 
     /* now playing: the cover on the left, the title, the artist and the state beside it, the way Apple Music's player reads */
-    {   int ty = 52, tx = rx + ART + 22, tw = rx1 - tx;
+    {   int ty = pill_y < ctl_y && pill_y < 52 + ART + 8 ? pill_y - 8 - ART : 52, tx = rx + ART + 22,   /* 27.0.0: clear of the pills in a half-screen window, which the cover ran under */
+         tw = rx1 - tx;
         char t[56] = "Nothing playing";
         if (cur >= 0) title_of(&tracks[cur], t);
         else if (ntracks && sel < ntracks) title_of(&tracks[sel], t);

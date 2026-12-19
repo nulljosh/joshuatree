@@ -89,28 +89,40 @@ static void cal_ymd_from_epoch(unsigned t, int *y, int *m, int *d){
 #include "libjt/text.h"
 #include "libjt/hires.h"
 
-#define T (-32) /* calendar.h's gui_app_dy() inside a dock window: same offsets, same pixels */
-
+/* 27.0.0, the mobbin pass (Fantastical, Google, Notion, Readdle, Apple's own): white and cool grey with one blue; the month
+   fills the window, names what is on each day and shows the days around it; a panel beside it has the chosen day and what
+   comes next; a day, a view, the arrows, Today and New are all to click; an event is written, changed and deleted in a card. */
+#define BAR_Y  9
+#define BAR_H  22
+#define HEAD_Y 42          /* the weekday names, and the rule under them */
+#define GRID_Y 61
+#define SIDE_W 220
 /* 19.2.0: each colour is a pair, Dark's first; draw() asks the theme (jt_dark, JT_SYS_THEME) and so does the idle loop.
-   Light is the old palette to the bit. The accent's fills and the white on them stay as they are in both; an event
-   day's number and dot are EVENT, the accent in Light and a lighter one that reads on Dark's page. On i386, which has no
+   The accent's fills and the white on them stay as they are in both; a person's own event is blue and a subscribed one
+   green, on a tint of the same. On i386, which has no
    JT_SYS_THEME (it answers -ENOSYS and logs it), dark is the constant 0 and Calendar stays Light, as Notes does. */
 #if defined(__i386__)
 #define dark 0
 #else
 static int dark JT_DATA;
 #endif
-#define BG     (dark ? 0x001C1C1Eu : 0x00FAF8F6u) /* GUI_BG */
-#define ACCENT 0x00A0553F
+#define BG     (dark ? 0x001C1C1Eu : 0x00FFFFFFu)
+#define ACCENT 0x000062CC
 #define INK    (dark ? 0x00F5F5F7u : 0x001C1C1Eu)
-#define DIM    (dark ? 0x009A9A9Fu : 0x00A39C92u)
-#define HINT   (dark ? 0x00AEAEB2u : 0x00807468u)
-#define TITLE  (dark ? 0x00FF7AB0u : 0x0085144Bu)
-#define SEL    (dark ? 0x002C2C2Eu : 0x00EDE6DCu)
-#define RULE   (dark ? 0x0038383Au : 0x00DDD9D3u)
-#define PILL   (dark ? 0x00303032u : 0x00ECE6DEu)
-#define EVENT  (dark ? 0x00F0956Fu : 0x00A0553Fu)
+#define DIM    (dark ? 0x009A9A9Fu : 0x0074747Au)   /* weekends and quiet words */
+#define HINT   (dark ? 0x00AEAEB2u : 0x00636368u)
+#define FAINT  (dark ? 0x00636368u : 0x00B4B4BCu)   /* the days of the months either side */
+#define TITLE  (dark ? 0x006BB2F8u : 0x000062CCu)
+#define SEL    (dark ? 0x00203448u : 0x00EAF3FEu)
+#define RULE   (dark ? 0x0038383Au : 0x00E3E3E8u)
+#define PILL   (dark ? 0x00303032u : 0x00EFEFF3u)
+#define PANEL  (dark ? 0x00242426u : 0x00F7F7FAu)
+#define EVENT  (dark ? 0x008CC4FFu : 0x00004C9Eu)
+#define EV_BG  (dark ? 0x001F3A58u : 0x00D6E8FCu)
+#define SUBS   (dark ? 0x007FD6AEu : 0x001B6644u)
+#define SUB_BG (dark ? 0x001E3C2Fu : 0x00D8F1E4u)
 #define FIELD  (dark ? 0x00303032u : 0x00FFFFFFu)   /* the editor's entry field: white in Light, and in Dark a grey INK reads on (19.9.0) */
+#define CARD   (dark ? 0x002C2C2Eu : 0x00F7F7FAu)
 #define WHITE  0x00FFFFFF
 
 #define VIEW_DAY   0
@@ -264,7 +276,9 @@ static void load(void) {
     if (count > mine) say_num("calendar: subscribed events ", count - mine);
 }
 
+static int unsaved JT_DATA = 0;   /* 27.0.0: the window closes its sheet and redraws first, then the loop writes the file: a card can take a second or two */
 static int save(void) {
+    unsaved = 0;
     int fd = jt_open("EVENTS.TXT", JT_O_WRONLY | JT_O_CREAT | JT_O_TRUNC);
     if (fd < 0) { jt_write(1, "calendar: save failed\n", 22); return 0; }
     char line[CAL_DATE_LEN + EVENT_TEXT_MAX + 4];
@@ -295,13 +309,25 @@ static void set_event(const char *ds, const char *txt){
     int c = 0;
     for (; txt[c] && c < EVENT_TEXT_MAX - 1; c++) events[idx].text[c] = txt[c];
     events[idx].text[c] = 0;
-    save();
+    unsaved = 1;
     say("calendar: event ", ds);
 }
 
-static int has_event(int y, int m, int d){
+static void drop_event(const char *ds){
+    int i = find(ds); if (i < 0 || events[i].sub) return;   /* a subscribed one is its feed's */
+    for (count--; i < count; i++) events[i] = events[i + 1];
+    unsaved = 1; say("calendar: removed ", ds);
+}
+
+static int str_after(const char *a, const char *b){ while (*a && *a == *b) { a++; b++; } return (unsigned char)*a > (unsigned char)*b; }   /* dates sort as text */
+static int date_of(const char *s, int *y, int *m, int *d){   /* a line of a file is anyone's: 0 unless it is a real date */
+    for (int i = 0; i < CAL_DATE_LEN; i++) if (i == 4 || i == 7 ? s[i] != '-' : s[i] < '0' || s[i] > '9') return 0;
+    *y = (s[0] - '0') * 1000 + (s[1] - '0') * 100 + (s[2] - '0') * 10 + s[3] - '0'; *m = (s[5] - '0') * 10 + s[6] - '0'; *d = (s[8] - '0') * 10 + s[9] - '0';
+    return *m >= 1 && *m <= 12 && *d >= 1 && *d <= cal_days_in_month(*y, *m);
+}
+static int event_on(int y, int m, int d){   /* its number, or -1 */
     char ds[CAL_DATE_LEN + 1]; cal_date_str(y, m, d, ds);
-    return find(ds) >= 0;
+    return find(ds);
 }
 
 /* ---- date stepping, rolling month and year ends ---- */
@@ -322,52 +348,87 @@ static void read_today(void){
 }
 
 /* ---- the views, calendar.h's own layout ---- */
+static int side(void){ return view != VIEW_YEAR && win.width >= 700 ? SIDE_W : 0; }
+static int wide(void){ return (int)win.width - side(); }
+static void slab(int x, int y, int w, int h, int r, unsigned c){   /* round corners */
+    rect(x + r, y, w - 2 * r, h, c); rect(x, y + r, w, h - 2 * r, c);
+    for (int i = 0; i < 4; i++) fill_circle(i & 1 ? x + w - 1 - r : x + r, i & 2 ? y + h - 1 - r : y + r, r, c);
+}
+static void clipped(int face, const char *t, int x, int y, int w, unsigned fg){   /* cut with .. to fit w */
+    char b[EVENT_TEXT_MAX + 3]; int n = 0; while (t[n] && n < EVENT_TEXT_MAX) { b[n] = t[n]; n++; }
+    b[n] = 0;
+    if (jt_text_width(face, b) > w) do { b[--n] = '.'; b[n + 1] = '.'; b[n + 2] = 0; } while (n > 0 && jt_text_width(face, b) > w);
+    jt_text_draw(&win, face, x, y, fg, b);
+}
+static void chip(int e, int x, int y, int w){   /* an event's name on its colour */
+    slab(x, y, w, 18, 4, events[e].sub ? SUB_BG : EV_BG);
+    clipped(JT_FACE_BODY, events[e].text, x + 6, y + 1, w - 10, events[e].sub ? SUBS : EVENT);
+}
+static void number(int d, int cx, int cy, int today, unsigned fg){
+    char num[4]; cal_put_num(num, 0, d);
+    if (today) fill_circle(cx, cy, 11, ACCENT);
+    text(num, cx - text_w(num) / 2, cy - 8, today ? WHITE : fg);
+}
+
+/* The bar, right to left: New, the four views, the arrows with Today between. Item 0 to 3 is a view, 4 and 6 the arrows, 5
+   Today, 7 New. */
+static int bar_x(int i, int *w){
+    int r = (int)win.width - 12, seg = 54, x;
+    if (i == 7) { *w = 28; return r - 28; }
+    r -= 38; x = r - 4 * seg;
+    if (i < 4) { *w = seg; return x + i * seg; }
+    x -= 10; if (i == 6) { *w = 24; return x - 24; }
+    if (i == 5) { *w = 56; return x - 24 - 56; }
+    *w = 24; return x - 24 - 56 - 24;
+}
 static void draw_header(void){
-    int seg_w = 64, seg_h = 22, x = 20, y = T + 48;
-    capsule(x + seg_h / 2, x + seg_w * 4 - seg_h / 2, y + seg_h / 2, seg_h / 2, PILL);
+    int w, x = bar_x(0, &w), cy = BAR_Y + BAR_H / 2;
+    capsule(x + 11, x + 4 * w - 11, cy, 11, PILL);
     for (int i = 0; i < 4; i++) {
-        int sx = x + i * seg_w, on = i == view;
-        if (on) capsule(sx + seg_h / 2, sx + seg_w - seg_h / 2, y + seg_h / 2, seg_h / 2 - 2, ACCENT);
-        text(VIEW_NAMES[i], sx + (seg_w - text_w(VIEW_NAMES[i])) / 2, y + 3, on ? WHITE : HINT);
+        x = bar_x(i, &w);
+        if (i == view) capsule(x + 11, x + w - 11, cy, 10, ACCENT);
+        text(VIEW_NAMES[i], x + (w - text_w(VIEW_NAMES[i])) / 2, cy - 8, i == view ? WHITE : HINT);
     }
-    const char *hint = "1-4 view   left/right step   [ ] day   enter edits   t today";
-    int hint_x = (int)win.width - 20 - text_w(hint);
-    if (hint_x >= x + seg_w * 4 + 12) text(hint, hint_x, y + 3, HINT);
+    int x0 = bar_x(4, &w); capsule(x0 + 11, x0 + 104 - 11, cy, 11, PILL);
+    for (int k = 0; k < 5; k++) {   /* the arrows, two strokes each */
+        rect(x0 + 10 + k, cy - k, 2, 1, HINT); rect(x0 + 10 + k, cy + k, 2, 1, HINT);
+        rect(x0 + 104 - 12 - k, cy - k, 2, 1, HINT); rect(x0 + 104 - 12 - k, cy + k, 2, 1, HINT);
+    }
+    x = bar_x(5, &w); text("Today", x + (w - text_w("Today")) / 2, cy - 8, INK);
+    x = bar_x(7, &w); capsule(x + 11, x + w - 11, cy, 11, ACCENT);
+    rect(x + w / 2 - 5, cy - 1, 10, 2, WHITE); rect(x + w / 2 - 1, cy - 5, 2, 10, WHITE);
 }
 
 static void draw_title(const char *title){
-    text_bold(title, ((int)win.width - jt_text_width(JT_FACE_BOLD, title)) / 2, T + 92, TITLE);
+    char t[48]; int w, n = cal_put(t, 0, title), room = bar_x(4, &w) - 14;
+    for (int i = n - 6; i > 0 && jt_text_width(JT_FACE_BOLD, t) > room; i--)   /* it would run under the arrows: a year goes, the last one first */
+        if (t[i] == ',' && t[i + 2] >= '1' && t[i + 2] <= '9') cal_put(t, i, t + i + 6);
+    text_bold(t, 14, BAR_Y + 3, INK);
 }
+static void weekday(int c, int x, int w){ text(WD[c], x + (w - text_w(WD[c])) / 2, HEAD_Y, (c == 0 || c == 6) ? DIM : HINT); }
+
+/* The month's cells: column c starts at cell_x(c), and row r is cell_h() tall from GRID_Y. */
+static int cell_x(int c){ return wide() * c / 7; }
+static int month_rows(void){ return (cal_dow(vy, vm, 1) + cal_days_in_month(vy, vm) + 6) / 7; }
+static int cell_h(void){ return ((int)win.height - GRID_Y) / month_rows(); }
 
 static void draw_month(void){
-    int first = cal_dow(vy, vm, 1), n = cal_days_in_month(vy, vm);
-    int rows = (first + n + 6) / 7;
-    int cell_w = ((int)win.width - 16) / 7;
-    if (cell_w > 72) cell_w = 72;
-    int grid_w = 7 * cell_w;
-    int x0 = ((int)win.width - grid_w) / 2;
-    int y0 = T + 150;
-    int cell_h = ((int)win.height - y0 - 6) / rows;
-    if (cell_h > 44) cell_h = 44;
-    if (cell_h < 32) cell_h = 32;
-
+    int first = cal_dow(vy, vm, 1), rows = month_rows(), h = cell_h();
     char title[24]; int p = cal_put(title, 0, MONTHS[vm - 1]);
     p = cal_put(title, p, " "); cal_put_num(title, p, vy);
+    int tw; if (jt_text_width(JT_FACE_BOLD, title) > bar_x(4, &tw) - 14) { p = cal_put_mon3(title, 0, vm); p = cal_put(title, p, " "); cal_put_num(title, p, vy); }   /* half a screen: Sep 2026 */
     draw_title(title);
-
-    for (int c = 0; c < 7; c++)
-        text(WD[c], x0 + c * cell_w + (cell_w - text_w(WD[c])) / 2, T + 122, (c == 0 || c == 6) ? DIM : HINT);
-    rect(x0, T + 142, grid_w, 1, RULE);
-
-    for (int d = 1; d <= n; d++) {
-        int idx = first + d - 1, row = idx / 7, col = idx % 7;
-        int cx = x0 + col * cell_w + cell_w / 2, cy = y0 + row * cell_h + cell_h / 2;
-        int today = (vy == ty && vm == tm && d == td);
-        char num[4]; cal_put_num(num, 0, d);
-        if (d == sel_d) rect(x0 + col * cell_w + 2, y0 + row * cell_h + 2, cell_w - 4, cell_h - 4, SEL);
-        if (today) fill_circle(cx, cy, 15, ACCENT);
-        text(num, cx - text_w(num) / 2, cy - 8, today ? WHITE : ((col == 0 || col == 6) ? DIM : INK));
-        if (has_event(vy, vm, d)) fill_circle(cx, cy + 14, 2, today ? WHITE : EVENT);
+    for (int c = 0; c < 7; c++) weekday(c, cell_x(c), cell_x(c + 1) - cell_x(c));
+    int y = vy, m = vm, d = 1; add_days(&y, &m, &d, -first);
+    for (int i = 0; i < rows * 7; i++) {
+        int c = i % 7, x = cell_x(c), w = cell_x(c + 1) - x, top = GRID_Y + i / 7 * h, in = m == vm;
+        if (in && d == sel_d) rect(x + 1, top, w - 1, h - 1, SEL);
+        rect(x, top - 1, w, 1, RULE); if (c) rect(x, top, 1, h - 1, RULE);
+        number(d, x + w - 16, top + 13, y == ty && m == tm && d == td, !in ? FAINT : (c == 0 || c == 6) ? DIM : INK);
+        int e = event_on(y, m, d);
+        if (e >= 0 && h >= 44) chip(e, x + 4, top + 25, w - 7);
+        else if (e >= 0) fill_circle(x + 10, top + 13, 3, events[e].sub ? SUBS : ACCENT);
+        add_days(&y, &m, &d, 1);
     }
 }
 
@@ -385,57 +446,72 @@ static void draw_week(void){
     p = cal_put_num(title, p, ed); p = cal_put(title, p, ", "); cal_put_num(title, p, ey);
     draw_title(title);
 
-    int col_w = ((int)win.width - 40) / 7, x0 = ((int)win.width - col_w * 7) / 2;
-    int top = T + 118, bottom = (int)win.height - 8;
-    rect(x0, T + 142, col_w * 7, 1, RULE);
-    int y = sy, m = sm, d = sd;
+    int bottom = (int)win.height, y = sy, m = sm, d = sd;
     for (int c = 0; c < 7; c++) {
-        int cx = x0 + c * col_w;
-        int sel = (y == vy && m == vm && d == sel_d);
-        int today = (y == ty && m == tm && d == td);
-        if (sel) rect(cx + 2, T + 146, col_w - 4, bottom - (T + 146), SEL);
-        if (c) rect(cx, T + 146, 1, bottom - (T + 146), PILL);
-        text(WD[c], cx + (col_w - text_w(WD[c])) / 2, top + 4, (c == 0 || c == 6) ? DIM : HINT);
-        char num[4]; cal_put_num(num, 0, d);
-        int ncx = cx + col_w / 2, ncy = T + 166;
-        if (today) fill_circle(ncx, ncy, 14, ACCENT);
-        text(num, ncx - text_w(num) / 2, ncy - 8, today ? WHITE : ((c == 0 || c == 6) ? DIM : INK));
-        char ds[CAL_DATE_LEN + 1]; cal_date_str(y, m, d, ds);
-        int e = find(ds);
-        if (e >= 0) {
-            rect(cx + 6, T + 190, 3, 18, ACCENT);
-            wrapped(events[e].text, cx + 12, T + 190, col_w - 18, bottom - (T + 190), INK);
+        int x = cell_x(c), w = cell_x(c + 1) - x;
+        if (y == vy && m == vm && d == sel_d) rect(x + 1, GRID_Y, w - 1, bottom - GRID_Y, SEL);
+        if (c) rect(x, GRID_Y, 1, bottom - GRID_Y, RULE);
+        weekday(c, x, w);
+        number(d, x + w / 2, GRID_Y + 18, y == ty && m == tm && d == td, (c == 0 || c == 6) ? DIM : INK);
+        int e = event_on(y, m, d);
+        if (e >= 0) {   /* a card, as long as its words need */
+            int lines = text_w(events[e].text) / (w - 24) + 1; if (lines > 5) lines = 5;
+            slab(x + 4, GRID_Y + 38, w - 7, lines * 18 + 10, 5, events[e].sub ? SUB_BG : EV_BG);
+            wrapped(events[e].text, x + 10, GRID_Y + 43, w - 18, lines * 18 + 2, events[e].sub ? SUBS : EVENT);
         }
         add_days(&y, &m, &d, 1);
     }
+    rect(0, GRID_Y - 1, wide(), 1, RULE);
 }
 
+static int long_date(char *o, int y, int m, int d){   /* "Saturday, October 3" */
+    int p = cal_put(o, 0, WD_FULL[cal_dow(y, m, d)]); p = cal_put(o, p, ", ");
+    p = cal_put(o, p, MONTHS[m - 1]); p = cal_put(o, p, " "); return cal_put_num(o, p, d);
+}
 static void draw_day(void){
-    int y = vy, m = vm, d = sel_d;
-    char title[48]; int p = cal_put(title, 0, WD_FULL[cal_dow(y, m, d)]);
-    p = cal_put(title, p, ", "); p = cal_put(title, p, MONTHS[m - 1]);
-    p = cal_put(title, p, " "); p = cal_put_num(title, p, d);
-    p = cal_put(title, p, ", "); cal_put_num(title, p, y);
+    char title[48]; int p = cal_put(title, 0, WD[cal_dow(vy, vm, sel_d)]), w = wide();
+    p = cal_put(title, p, ", "); p = cal_put_mon3(title, p, vm); p = cal_put(title, p, " "); p = cal_put_num(title, p, sel_d);
+    p = cal_put(title, p, ", "); cal_put_num(title, p, vy);
     draw_title(title);
-    int w = (int)win.width;
-    if (y == ty && m == tm && d == td) {
-        const char *t = "Today";
-        int tw = text_w(t) + 20;
-        capsule((w - tw) / 2 + 11, (w + tw) / 2 - 11, T + 127, 11, ACCENT);
-        text(t, (w - tw) / 2 + 10, T + 119, WHITE);
-    }
-    rect(40, T + 150, w - 80, 1, RULE);
-    char ds[CAL_DATE_LEN + 1]; cal_date_str(y, m, d, ds);
-    int e = find(ds);
+    rect(0, BAR_Y + BAR_H + 9, w, 1, RULE);
+    number(sel_d, 30, 64, vy == ty && vm == tm && sel_d == td, INK); text(WD_FULL[cal_dow(vy, vm, sel_d)], 50, 56, HINT);
+    int e = event_on(vy, vm, sel_d);
     if (e >= 0) {
-        rect(60, T + 170, 4, 40, ACCENT);
-        text("Event", 76, T + 170, HINT);
-        wrapped(events[e].text, 76, T + 192, w - 152, (int)win.height - (T + 192) - 8, INK);
+        int lines = text_w(events[e].text) / (w - 76) + 1;
+        slab(16, 86, w - 32, lines * 18 + 38, 8, events[e].sub ? SUB_BG : EV_BG);
+        rect(26, 96, 3, lines * 18 + 18, events[e].sub ? SUBS : ACCENT);
+        text(events[e].sub ? "Subscribed" : "All day", 38, 94, HINT);
+        wrapped(events[e].text, 38, 114, w - 64, lines * 18 + 2, events[e].sub ? SUBS : EVENT);
     } else {
-        const char *a = "No event.", *b = "Press enter to add one.";
-        text(a, (w - text_w(a)) / 2, T + 180, INK);
-        text(b, (w - text_w(b)) / 2, T + 204, HINT);
+        const char *a = "Nothing on this day", *b = "Click New, or press Enter, to add something";
+        text_bold(a, (w - jt_text_width(JT_FACE_BOLD, a)) / 2, (int)win.height / 2 - 6, INK);
+        text(b, (w - text_w(b)) / 2, (int)win.height / 2 + 16, HINT);
     }
+}
+
+/* Beside the grid: the chosen day, then what comes after it, soonest first. */
+static void draw_side(void){
+    int x = wide(), w = side(), y = BAR_Y + BAR_H + 10; if (!w) return;
+    rect(x, y, w, (int)win.height - y, PANEL); rect(x, y, 1, (int)win.height - y, RULE); rect(x, y, w, 1, RULE);
+    char b[48], last[CAL_DATE_LEN + 1]; long_date(b, vy, vm, sel_d); y += 12;
+    text_bold(b, x + 14, y, vy == ty && vm == tm && sel_d == td ? TITLE : INK); y += 24;
+    int e = event_on(vy, vm, sel_d);
+    if (e >= 0) chip(e, x + 14, y, w - 28); else text("No events", x + 14, y + 1, HINT);
+    y += 34; text_bold("Coming up", x + 14, y, INK); y += 24;
+    cal_date_str(vy, vm, sel_d, last);
+    int shown = 0;
+    for (; y + 38 < (int)win.height; y += 42, shown++) {
+        int best = -1;
+        for (int i = 0; i < count; i++) if (str_after(events[i].date, last) && (best < 0 || str_after(events[best].date, events[i].date))) best = i;
+        if (best < 0) break;
+        for (int i = 0; i <= CAL_DATE_LEN; i++) last[i] = events[best].date[i];
+        int ey, em, ed; if (!date_of(last, &ey, &em, &ed)) break;
+        int p = cal_put(b, 0, WD[cal_dow(ey, em, ed)]); p = cal_put(b, p, ", "); p = cal_put_mon3(b, p, em); p = cal_put(b, p, " "); p = cal_put_num(b, p, ed);
+        if (ey != vy) { p = cal_put(b, p, ", "); cal_put_num(b, p, ey); }
+        rect(x + 14, y + 1, 3, 34, events[best].sub ? SUBS : ACCENT);
+        text(b, x + 24, y, HINT); clipped(JT_FACE_BODY, events[best].text, x + 24, y + 18, w - 38, INK);
+    }
+    if (!shown) text("Nothing yet", x + 14, y, HINT);
 }
 
 /* Half-size dates reuse the normal antialiased face, averaging each 2x2 coverage block. */
@@ -463,10 +539,11 @@ static void small_date(const char *s, int cx, int cy, unsigned fg) {
     }
 }
 
+static int year_top(void){ return BAR_Y + BAR_H + 14; }
 static void draw_year(void){
     char title[8]; cal_put_num(title, 0, vy);
     draw_title(title);
-    int ww = (int)win.width, top = T + 116, bottom = (int)win.height - 6;
+    int ww = (int)win.width, top = year_top(), bottom = (int)win.height - 6;
     int mw = (ww - 40) / 4, mh = (bottom - top) / 3;
     for (int mo = 1; mo <= 12; mo++) {
         int gx = 20 + ((mo - 1) % 4) * mw, gy = top + ((mo - 1) / 4) * mh;
@@ -482,7 +559,7 @@ static void draw_year(void){
             int cx = gx0 + c * col_w + col_w / 2, cy = row_top + r * row_h + row_h / 2;
             int today = (vy == ty && mo == tm && d == td);
             int sel = cur && d == sel_d;
-            int ev = has_event(vy, mo, d);
+            int ev = event_on(vy, mo, d) >= 0;
             unsigned fg = today ? WHITE : ev ? EVENT : ((c == 0 || c == 6) ? DIM : INK);
             int half = row_h / 2;
             if (sel) rect(cx - col_w / 2 + 1, cy - half, col_w - 2, row_h, SEL);
@@ -499,29 +576,43 @@ static void draw_year(void){
     }
 }
 
+/* The editor, a card over the page. Button 0 is Save, 1 Cancel, 2 Delete (an event of the person's own). */
+#define ED_W 380
+#define ED_H 138
+static int ed_x(void){ return ((int)win.width - ED_W) / 2; }
+static int ed_y(void){ return ((int)win.height - ED_H) / 2 - 10; }
+static int ed_own(void){ int e = event_on(vy, vm, sel_d); return e >= 0 && !events[e].sub; }
+static int ed_button(int i){ return ed_x() + (i == 0 ? ED_W - 16 - 72 : i == 1 ? ED_W - 16 - 72 - 8 - 72 : 16); }
+static void draw_editor(void){
+    int x = ed_x(), y = ed_y(); char b[48];
+    static const char *const N[] = { "Save", "Cancel", "Delete" };
+    slab(x - 1, y - 1, ED_W + 2, ED_H + 2, 11, RULE); slab(x - 1, y + 1, ED_W + 2, ED_H + 3, 11, RULE); slab(x, y, ED_W, ED_H, 10, CARD);
+    text_bold(event_on(vy, vm, sel_d) >= 0 ? "Edit Event" : "New Event", x + 16, y + 12, INK);
+    long_date(b, vy, vm, sel_d); text(b, x + ED_W - 16 - text_w(b), y + 12, HINT);
+    slab(x + 16, y + 44, ED_W - 32, 30, 6, ACCENT); slab(x + 17, y + 45, ED_W - 34, 28, 5, FIELD);
+    const char *tl = entry; while (*tl && text_w(tl) > ED_W - 32 - 24) tl++;   /* keep the tail in view */
+    if (!entry_len) text("What is happening?", x + 28, y + 51, DIM);
+    int ex = entry_len ? jt_text_draw(&win, JT_FACE_BODY, x + 26, y + 51, INK, tl) : x + 25;
+    rect(ex + 1, y + 51, 1, 16, ACCENT);   /* caret */
+    for (int i = 0; i < (ed_own() ? 3 : 2); i++) {
+        int bx = ed_button(i); capsule(bx + 12, bx + 72 - 12, y + 104, 12, i ? PILL : ACCENT);
+        text(N[i], bx + (72 - text_w(N[i])) / 2, y + 96, i == 0 ? WHITE : INK);
+    }
+    jt_write(1, "calendarprompt\n", 15); /* one per redraw: what the keystroke checks count */
+}
+
 static void draw(void){
 #if !defined(__i386__)
     dark = jt_dark();
 #endif
     rect(0, 0, (int)win.width, (int)win.height, BG);
-    if (editing) {
-        char ds[CAL_DATE_LEN + 1]; cal_date_str(vy, vm, sel_d, ds);
-        text(ds, 20, T + 52, HINT);
-        text("type the event, enter saves, esc cancels:", 20, T + 72, HINT);
-        rect(20, T + 96, (int)win.width - 40, 24, FIELD);
-        {   const char *tl = entry; /* keep the tail in view */
-            while (*tl && text_w(tl) > (int)win.width - 40 - 24) tl++;
-            int ex = jt_text_draw(&win, JT_FACE_BODY, 26, T + 100, INK, tl);
-            rect(ex + 1, T + 101, 1, 14, INK); /* caret */
-        }
-        jt_write(1, "calendarprompt\n", 15); /* one per redraw: what the keystroke checks count */
-        return;
-    }
     draw_header();
     if (view == VIEW_DAY) draw_day();
     else if (view == VIEW_WEEK) draw_week();
     else if (view == VIEW_YEAR) draw_year();
     else draw_month();
+    draw_side();
+    if (editing) draw_editor();
 }
 
 static void begin_edit(void){
@@ -534,9 +625,54 @@ static void begin_edit(void){
 static void finish_edit(void){
     editing = 0;
     entry[entry_len] = 0;
-    if (entry_len == 0) return;
     char ds[CAL_DATE_LEN + 1]; cal_date_str(vy, vm, sel_d, ds);
+    if (entry_len == 0) { drop_event(ds); return; }   /* emptied: it is gone */
     set_event(ds, entry);
+}
+
+static void go(int step){   /* one day, week, month or year on or back */
+    if (view == VIEW_DAY) add_days(&vy, &vm, &sel_d, step);
+    else if (view == VIEW_WEEK) add_days(&vy, &vm, &sel_d, 7 * step);
+    else if (view == VIEW_YEAR) add_months(&vy, &vm, &sel_d, 12 * step);
+    else add_months(&vy, &vm, &sel_d, step);
+}
+static void go_today(void){ read_today(); vy = ty; vm = tm; sel_d = td; }
+static void set_view(int v){ view = v; say_num("calendar: view ", view); }
+static void pick(int y, int m, int d){   /* a day clicked: chosen; clicked again, written on */
+    if (y == vy && m == vm && d == sel_d) { begin_edit(); return; }
+    vy = y; vm = m; sel_d = d;
+    char ds[CAL_DATE_LEN + 1]; cal_date_str(y, m, d, ds); say("calendar: picked ", ds);
+}
+static void on_click(int x, int y){
+    int w;
+    if (editing) {
+        int cx = ed_x(), cy = ed_y();
+        if (x < cx || x >= cx + ED_W || y < cy || y >= cy + ED_H) { editing = 0; return; }
+        for (int i = 0; i < (ed_own() ? 3 : 2) && y >= cy + 90 && y < cy + 118; i++) if (x >= ed_button(i) && x < ed_button(i) + 72) {
+            if (i == 2) entry_len = 0;
+            if (i == 1) editing = 0; else finish_edit();
+            return;
+        }
+        return;
+    }
+    if (y < BAR_Y + BAR_H + 4) {
+        for (int i = 0; i < 8; i++) { int bx = bar_x(i, &w); if (x < bx || x >= bx + w) continue;
+            if (i < 4) set_view(i); else if (i == 5) go_today(); else if (i == 7) begin_edit(); else go(i - 5);
+        }
+        return;
+    }
+    if (view == VIEW_YEAR) {   /* a month */
+        int c = (x - 20) * 4 / ((int)win.width - 40), r = (y - year_top()) * 3 / ((int)win.height - 6 - year_top());
+        if (x < 20 || c > 3 || r < 0 || r > 2) return;
+        vm = r * 4 + c + 1; if (sel_d > cal_days_in_month(vy, vm)) sel_d = cal_days_in_month(vy, vm);
+        set_view(VIEW_MONTH); return;
+    }
+    if (x >= wide() || y < GRID_Y || view == VIEW_DAY) return;
+    int c = 0; while (c < 6 && x >= cell_x(c + 1)) c++;
+    int py = vy, pm = vm, pd;
+    if (view == VIEW_WEEK) { pd = sel_d; add_days(&py, &pm, &pd, c - cal_dow(vy, vm, sel_d)); }
+    else { int r = (y - GRID_Y) / cell_h(); if (r >= month_rows()) return; pd = 1; add_days(&py, &pm, &pd, r * 7 + c - cal_dow(vy, vm, 1)); }
+    pick(py, pm, pd);
 }
 
 /* Returns 1 when the window should close. */
@@ -550,21 +686,15 @@ static int on_key(int k){
     }
     if (k == JT_KEY_ESC) return 1;
     if (k == '`') { jt_write(1, "calendar: crashing on purpose\n", 30); *(volatile int *)0 = 1; } /* deliberate crash, as in every ring-3 app */
-    if (k >= '1' && k <= '4') { view = k - '1'; say_num("calendar: view ", view); return 0; }
+    if (k >= '1' && k <= '4') { set_view(k - '1'); return 0; }
     int step = 0;
     if (k == JT_KEY_LEFT || k == JT_KEY_UP || k == 'a') step = -1;
     else if (k == JT_KEY_RIGHT || k == JT_KEY_DOWN || k == 'd') step = 1;
-    if (step) {
-        if (view == VIEW_DAY) add_days(&vy, &vm, &sel_d, step);
-        else if (view == VIEW_WEEK) add_days(&vy, &vm, &sel_d, 7 * step);
-        else if (view == VIEW_YEAR) add_months(&vy, &vm, &sel_d, 12 * step);
-        else add_months(&vy, &vm, &sel_d, step);
-    } else if (k == 't') {
-        read_today();
-        vy = ty; vm = tm; sel_d = td;
-    } else if (k == '[') add_days(&vy, &vm, &sel_d, -1);
+    if (step) go(step);
+    else if (k == 't') go_today();
+    else if (k == '[') add_days(&vy, &vm, &sel_d, -1);
     else if (k == ']') add_days(&vy, &vm, &sel_d, 1);
-    else if (k == JT_KEY_ENTER) begin_edit();
+    else if (k == JT_KEY_ENTER || k == 'n') begin_edit();
     return 0;
 }
 
@@ -606,19 +736,20 @@ void _start(int argc, char **argv) {
 #if !defined(__i386__)
             if (jt_dark() != dark) { draw(); jt_write(1, dark ? "calendar: theme dark\n" : "calendar: theme light\n", dark ? 21 : 22); flags = JT_POLL_PRESENT; continue; }   /* Auto turned the theme */
 #endif
+            if (unsaved && ++unsaved > 3) save();   /* two passes of the desktop later, the redraw is on the screen */
             jt_sched_yield(); continue;
         }
         if (r != 1) break;
 
         if (ev.kind == JT_EV_CLICK) {
             if (ev.a < 0 || ev.b < 0 || ev.a >= (int)win.width || ev.b >= (int)win.height) break; /* chrome X or dock */
-            if (!editing) { flags = JT_POLL_PRESENT; continue; } /* click inside, no action */
-            editing = 0; draw(); flags = JT_POLL_PRESENT; continue;
+            on_click(ev.a, ev.b); draw(); flags = JT_POLL_PRESENT; continue;
         }
         if (ev.kind != JT_EV_KEY) { flags = JT_POLL_PRESENT; continue; }
         if (on_key(ev.a)) break;
         draw(); flags = JT_POLL_PRESENT;
     }
+    if (unsaved) save();
     jt_write(1, "calendar: closed\n", 17);
     jt_exit(0);
 }

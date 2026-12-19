@@ -19,9 +19,10 @@ through the ordinary file calls: no new syscall. The check then:
   3. presses Enter, types "dentist" through the real editor (the
      "calendarprompt" marker must grow once per keystroke), presses Enter
      and waits for "calendar: saved 1" and "calendar: event 2026-08-15":
-     the save hit EVENTS.TXT, and the event dot is drawn under today;
-  4. switches to Week view (key 2) and finds the event's accent bar in
-     Saturday's column, then back to Month (key 3);
+     the save hit EVENTS.TXT, and the event's name is drawn under today;
+  4. switches to Week view (key 2) and finds the event's card in
+     Saturday's column, then back to Month (key 3); then does all of it with the mouse: picks the 20th, New, types,
+     Save, clicks the day again, Delete, Week, Month, Today;
   5. closes on Esc and asserts a clean exit 0 and a window released;
   6. reopens Calendar through the Apps folder (digit 3, grid index 2):
      "calendar: loaded 1" proves a fresh process read the event back off
@@ -56,15 +57,16 @@ CLOSE_X, CLOSE_Y = 94, 56
 CLOSE_RED = (0xFF, 0x5F, 0x57)
 VIEW_X, VIEW_Y = 78, 72   # gui_launch_from_dock: viewport at (x+8, y+32) for x=70, y=40
 PARK = (480, 200)
-T = -32                   # user/calendar.c draws with calendar.h's dock-window offsets
 DOCK_CHAT = 7
-ACCENT, SEL, RULE = (0xA0, 0x55, 0x3F), (0xED, 0xE6, 0xDC), (0xDD, 0xD9, 0xD3)
+ACCENT, SEL, RULE, EV_BG = (0x00, 0x62, 0xCC), (0xEA, 0xF3, 0xFE), (0xE3, 0xE3, 0xE8), (0xD6, 0xE8, 0xFC)
 WHITE = (0xFF, 0xFF, 0xFF)
-# August 2026 in an 804x345 viewport: 72px cells, grid x0 = 150, rows from
-# T+150 with 36px cells (six rows). The 1st is a Saturday (column 6), so
-# the 15th is row 2, column 6: centre (618, T+150+2*36+18).
-CELL_W, X0, Y0, CELL_H = 72, 150, T + 150, 36
-TODAY_CX, TODAY_CY = X0 + 6 * CELL_W + CELL_W // 2, Y0 + 2 * CELL_H + CELL_H // 2
+# August 2026 in an 804x345 viewport (27.0.0): the panel takes 220 of it, so the seven columns share 584; six rows of 47 from
+# y 61. The 1st is a Saturday (column 6), so the 15th is row 2, column 6. A day's number is 16 in from its cell's right edge.
+GRID_Y, CELL_H = 61, (345 - 61) // 6
+def col_x(c): return 584 * c // 7
+def day_at(row, col): return col_x(col), GRID_Y + row * CELL_H, col_x(col + 1) - col_x(col)
+TX, TY, TWD = day_at(2, 6)
+TODAY_CX, TODAY_CY = TX + TWD - 16, TY + 13
 
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 for f in (LOG, DUMP):
@@ -174,11 +176,11 @@ try:
 
     # 2. the month grid is on screen
     img = frame()
-    rule = count_color(img, 0, T + 142, 804, T + 143, RULE, 4)
-    print(f"month grid: weekday rule {rule} px wide (want the 504px grid)")
-    if rule < 300: fails.append(f"the month grid's weekday rule is missing or short ({rule} px)")
-    disc = vpx(TODAY_CX, TODAY_CY, img)
-    tint = vpx(X0 + 6 * CELL_W + 4, Y0 + 2 * CELL_H + 4, img)
+    rule = count_color(img, 0, GRID_Y - 1, 584, GRID_Y, RULE, 4)
+    print(f"month grid: weekday rule {rule} px wide (want the 584px grid)")
+    if rule < 560: fails.append(f"the month grid's weekday rule is missing or short ({rule} px)")
+    disc = vpx(TODAY_CX, TODAY_CY - 10, img)
+    tint = vpx(TX + 6, TY + 6, img)
     print(f"today's cell: disc centre {disc}, selection tint at the corner {tint}")
     if not near(disc, ACCENT): fails.append(f"today's accent disc is not in the 15th's cell (got {disc})")
     if not near(tint, SEL): fails.append(f"today's cell is not the selected day (corner {tint}, want {SEL})")
@@ -196,24 +198,39 @@ try:
         fails.append('the save did not log "calendar: saved 1" (EVENTS.TXT not written)')
     if not wait_serial("calendar: event 2026-08-15", 5):
         fails.append('the save did not log "calendar: event 2026-08-15"')
+    if serial().find("calendar: saved 1") < serial().find("calendar: event 2026-08-15"):
+        fails.append("the file was written before the sheet closed: on a slow card the window stands still")   # 27.0.0
     time.sleep(0.5)
-    dot = vpx(TODAY_CX, TODAY_CY + 14)
-    print(f"event dot under today: {dot} (white on the accent disc)")
-    if not near(dot, WHITE): fails.append(f"no event dot drawn under today after the save (got {dot})")
+    name = vpx(TX + TWD - 10, TY + 34)
+    print(f"the event's name under today: its colour {name}")
+    if not near(name, EV_BG, 4): fails.append(f"the event is not named under today after the save (got {name})")
 
     # 4. week view shows the event's bar in Saturday's column; back to month
     keys("2")
     if not wait_serial("calendar: view 1", 5):
         fails.append('key 2 did not switch to Week view ("calendar: view 1")')
     time.sleep(0.5)
-    col_w = (804 - 40) // 7; wx0 = (804 - col_w * 7) // 2
     img = frame()
-    bar = count_color(img, wx0 + 6 * col_w + 6, T + 190, wx0 + 6 * col_w + 9, T + 208, ACCENT)
-    print(f"week view: event bar accent px in Saturday's column {bar}")
-    if bar < 30: fails.append(f"week view did not draw the saved event's bar in the selected column ({bar} px)")
+    bar = count_color(img, TX + 5, GRID_Y + 38, TX + TWD - 4, GRID_Y + 66, EV_BG, 4)
+    print(f"week view: the event's card in Saturday's column {bar} px")
+    if bar < 1000: fails.append(f"week view did not draw the saved event's card in the selected column ({bar} px)")
     keys("3")
     if not wait_serial("calendar: view 2", 5):
         fails.append('key 3 did not switch back to Month view ("calendar: view 2")')
+
+    # 27.0.0: all of it is to click: a day, New, Save; a second click on a day edits it, and Delete takes it away; a view, Today
+    def click_at(x, y): move(VIEW_X + x, VIEW_Y + y); time.sleep(0.3); click(); time.sleep(0.4)
+    def want(line, why, count=1):
+        if not wait_serial(line, 5, count): fails.append(f"{why} (no {line!r})")
+    x20, y20, w20 = day_at(2, 4)   # Thursday the 13th; a row down is the 20th
+    click_at(x20 + w20 // 2, y20 + CELL_H + 30); want("calendar: picked 2026-08-20", "a click on the 20th did not choose it")
+    click_at(778, 20); typed("ferry"); click_at((804 - 380) // 2 + 380 - 16 - 36, (345 - 138) // 2 - 10 + 104)
+    want("calendar: event 2026-08-20", "New, typing and a click on Save did not write the 20th"); want("calendar: saved 2", "the second event was not saved")
+    click_at(x20 + w20 // 2, y20 + CELL_H + 30); click_at((804 - 380) // 2 + 16 + 36, (345 - 138) // 2 - 10 + 104)
+    want("calendar: removed 2026-08-20", "a second click on the day, then Delete, did not take the event away"); want("calendar: saved 1", "the file still has it", 2)
+    click_at(619, 20); want("calendar: view 1", "a click on Week did not switch to it", 2)
+    click_at(673, 20); want("calendar: view 2", "a click on Month did not switch to it", 2)
+    click_at(476, 20)   # Today
 
     # 5. Esc closes it cleanly
     exits = serial().count("CALENDAR.BIN exited 0")

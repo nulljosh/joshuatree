@@ -82,7 +82,7 @@ def shoot(out, only):
         def calendar():   # three days on, writes something in, and looks at the month with it there
             dock("calendar"); opens(0.9); away(); d.keys("3", wait=0); live(0.5)
             for _ in range(2): d.keys("bracket_right", wait=0); live(0.3)
-            d.keys("ret", wait=0); live(0.5); typed("Dentist at ten"); grab(0.2); d.keys("ret", wait=0); live(0.9); d.keys("2", wait=0); live(1.2); d.keys("3", wait=0); live(0.9); shut()
+            d.keys("ret", wait=0); live(0.5); typed("Dentist at ten"); grab(0.2); n = len(d.uart()); d.keys("ret", wait=0); live(0.9); d.wait_for("calendar: saved", 20, n); time.sleep(0.5); d.keys("2", wait=0); live(1.2); d.keys("3", wait=0); live(0.9); shut()
         def weather(): dock("weather"); opens(1.0); away(); live(2.4); shut()
         def stocks():   # down the list, the chart drawn again for each
             dock("stocks"); opens(1.6); away(); live(0.8)

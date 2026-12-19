@@ -6,7 +6,7 @@ Where it is going, and what has shipped. Open work only. Finished work is in the
 
 A freestanding kernel for i386 and the Raspberry Pi 4, no libc.
 
-**Latest**: 26: A real browser.
+**Latest**: 27: Real sites.
 
 <!-- NOTE: The **Latest** field is public-facing copy synced to the landing page's h1/eyebrow. Must read as a feature announcement ("Introducing X."), never a changelog line. Update alongside version bumps. tools/gen/inject-landing-headline.sh reads this line automatically. -->
 
@@ -55,6 +55,8 @@ Where this goes, one major version at a time. 1 to 20 have shipped (see Shipped)
 - **24 Locked memory, shipped (2026-12-10).** No page on the Pi is both writable and executable (code read-only, data never run), every app loads at a random place (23.2.0), any app can pledge and unveil (23.1.0), and now every built-in app runs under promises from its first instruction: the kernel reads them from the app's own code as it loads (`promises_of`: each call number moved into x8 grants its class), so a game gets `ui` alone and Lua the file classes. Gate: `arm64-pledge-check.py`, one app trying every escape (write then jump, a path past its unveil, a call it gave up), each refused.
 - **24.1.0, the first step toward 25 (2026-12-10).** jtboot (`arch/arm64/boot0.c`), a first stage that runs before the kernel, checks `JT/OS.IMG` against `OS.SIG` (the same `appsig_os_ok` `update` uses) on every start, and never runs a kernel that fails: a flipped byte is refused and the last good `OS.OLD` starts instead, or nothing does. A new kernel (`OS.NEW`) gets one try under `OS.TRY`, which the kernel clears after its settling time (`update.c`); a kernel that crashes or hangs leaves it, and the next start puts `OS.OLD` back. QEMU virt for now (`arm64-jtboot-check.py`, five boots); next, `update` staging for it and the Pi's build.
 - **24.2.0, jtboot for the Pi (2026-12-11).** `pi-jtboot.img`: the same first stage for the board, linked at 0x1F000000 (config.txt's `kernel_address`), reading the card through `emmc.c`, the card clock from the firmware's mailbox, printing on the mini UART, and keeping cores 1 to 3 on the firmware's spin table so the kernel starts them as before. It loads `kernel8.img` from `JT/OS.IMG` to 0x80000 only after its signature checks. `arm64-jtboot-check.py` boots it on QEMU's raspi4b: a signed kernel starts with all four cores, a flipped byte is refused and `OS.OLD` starts. TESTING step 101 is the board's turn. Next: `update` stages for jtboot.
+- **27 A real browser, part two, shipped in QEMU (2026-12-19).** Gate, passed: four real sites, recorded in Chrome and replayed with no network, load, click through and submit a form, and the Pi asks for every address Chrome asked for (`arm64-sites-check.py`, all steps on this build). What carried it came in 26.1.0 to 26.27.0: QuickJS, page scripts, custom elements, modules and `fetch`, flexbox and grid, WebP and WebGL. Called 27 on Joshua's word. Not yet: POST, boxes pinned in place, SVG, fetching from another site.
+- **Also in 27.0.0: Calendar redesigned, and the app you are using goes first.** The third app of the mobbin pass, against Fantastical, Google, Notion and Apple's own. The month shows the events' names on their days, the chosen day and what comes after it sit beside the grid, and all of it is to click: days, arrows, Today, the four views and New. Events open in a card with Save, Cancel and Delete. On the Pi the front window's app now has the first turn of every pass, and busy apps behind it share one turn in rotation, so none of them starves (the first item from Berkeley's CS 162). Mines, Movies, Music, Photos and Coda fit a half-screen window, Photos opens at once and fills in, and a window made smaller keeps its round corners. The daily check of the live Samantha asks for a capital city: the Pi had learned to add by itself. Checks: `ring3calendar-check.py`, `calviews-check.py`, `arm64-calendar-check.py`, `arm64-sched-check.py`, `arm64-resize-check.py`, `arm64-games-check.py`, `arm64-music-check.py`, `arm64-photos-check.py`.
 - **26.28.0, Files has its places (2026-12-18).** Joshua: "desktop and documents as default places. And music and movies. Like macOS. Or files. Not finder". The window is called Files, and Desktop, Documents, Music and Movies are always in its sidebar, made on the card the first time. Spotlight opened over a grown dock icon no longer leaves half its label behind, Depths stops turning when the key is let go, and Solitaire's and Airwell's hint lines fit. So do Chess, Hamurapi and Notes in a narrow window. The hero film gains Depths, Bricks, Paddle, Chess, Hamurapi, Launchpad and the spaces. `arm64-finder-check.py`, `arm64-dockmag-check.py`.
 - **26.27.2, the film starts over in Safari (2026-12-18).** Joshua: "Landing page demo should loop once it's over". The host answered requests for part of a film with all of it, and Safari needs the part to go back to the start. The Worker now cuts the ranges itself. On phones every link has 44 px to tap, and the speed figures' labels are 13 px. `tools/checks/worker-range-check.mjs`.
 - **26.27.1, one film instead of a wall of clips (2026-12-18).** Joshua: "landing page is getting bloated ... make the hero background demo all of the gifs themselves". The 27 clips and their two sections are gone. The desktop behind the headline is now one film: the apps open in turn on the real Pi desktop (the PC's for the apps only it has), and the prompt says which. The games are played to win, by players that read the game as it runs. There is a pause button, and reduced motion keeps the still. Check: `landing-hero-film-check.py`.
@@ -247,6 +249,15 @@ Each major below has a gate, the same as 16 to 20. The order inside an era can s
 
 ### Open work, by version
 
+#### What Berkeley's CS 162 covers and we do not (2026-12-18)
+
+Joshua sent the course's lectures and asked what we are missing. In this order; he agreed to the first one first.
+
+- **The app you are using goes first** [Opus]. Done in 27.0.0. Every app took an equal 10 ms turn (`arch/arm64/main.c`). The front window and anything just typed at or clicked should run before work in the background, and nothing should starve. Plan: in `app_tick` the front window's app runs first, the background apps that used up their last turn share one turn a pass in rotation, and while the front app is busy too they get one in three. Proof: a key's time to the screen (`echo_t0`) with two card apps computing behind, and both of them still finishing.
+- **Apps that answer calls** [Opus]. An app can open one connection out (`connect`, 8.5.0). It needs listen and accept, more than one connection at a time, and a sender that slows down when the network is full.
+- **A journal for the card** [Opus]. One file's save survives a power cut already (`drivers/fat.c`). Several changes that belong together do not.
+- **`fork` and files mapped into memory** [Opus], with pages shared until one side writes. For other people's programs; 23 planned `fork` and it is not in the code.
+
 #### Now: 15.x
 
 - **A 64-bit libjt and the apps** [Opus]. `user/libjt` is 32-bit only, so every ring-3 app still needs a 64-bit build (slice 4b). Check: `x86_64-ring3-check.py` plus the apps.
@@ -359,6 +370,7 @@ One line per major version. Each point release is in the GitHub releases and `gi
 - **23.0, Ports (2026-12-10)**: a small C library with exact float text and musl's maths, and Lua 5.4.7 built unchanged, whose own test suite passes on the Pi.
 - **25.0, Verified boot (2026-12-11)**: jtboot checks the kernel's signature on every start, gives a new kernel one try and rolls a failed one back; `update` writes for it. In QEMU; the board is next.
 - **26.0, A real browser, part one (2026-12-11)**: Blackcomb draws pages with a layout engine built to match Chrome, held to its screenshots on ten saved pages.
+- **27.0, A real browser, part two (2026-12-19)**: Blackcomb follows links, runs the scripts and submits a form on four real sites, asking for every address Chrome asks for; Calendar redesigned; the app in front runs first.
 - **24.0, Locked memory (2026-12-10)**: no page both writable and executable, ASLR, pledge and unveil for any app, and every built-in app under the promises its own code names.
 
 ## Ingested 2026-12-14

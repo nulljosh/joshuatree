@@ -180,13 +180,21 @@ static void load(void) {
         while (k > 0 && strcmp(ph[k - 1].name, raw[i].name) > 0) { ph[k] = ph[k - 1]; k--; }
         memset(&ph[k], 0, sizeof ph[k]); memcpy(ph[k].name, raw[i].name, JT_DIRENT_NAME);
     }
-    for (int i = 0; i < n; i++) {
-        struct pic big = {0, 0, 0};
-        int r2 = decode(ph[i].name, &big);
-        if (r2 == 0) { shrink(&big, &ph[i].thumb); free(big.px); } else ph[i].bad = r2 == -2 ? 2 : 1;
-    }
     load_edits();
+}
+static int next_thumb;   /* 27.0.0: the grid opens at once and fills in, a picture each time nothing is waiting: the window was blank until the last one was decoded */
+static int load_thumb(void) {   /* 1 when it made one, so the grid is drawn again */
+    if (next_thumb > n || viewing) return 0;
+    if (next_thumb < n) {
+        struct photo *p = &ph[next_thumb++]; struct pic big = {0, 0, 0};
+        if (full.px) { free(full.px); full.px = 0; full.w = full.h = 0; full_for = -1; }   /* two whole photos do not fit the heap */
+        int r = decode(p->name, &big);
+        if (r == 0) { shrink(&big, &p->thumb); free(big.px); } else p->bad = r == -2 ? 2 : 1;
+        if (next_thumb < n) return 1;
+    }
+    next_thumb = n + 1;
     char l[40]; int m = put_s(l, 0, "photos=list n="); m = put_u(l, m, (unsigned)n); out(l, m);
+    return 1;
 }
 static void announce_edit(void) {
     const struct photo *p = &ph[sel]; char l[120]; int k = put_s(l, 0, "photos=edit "); k = put_s(l, k, p->name);
@@ -220,7 +228,9 @@ static void draw(void) {
         rect(0, 0, W, H, STAGE);
         const struct photo *p = &ph[sel];
         text(JT_FACE_BOLD, p->name, 12, 8, 0x00F2ECE1);
-        text(JT_FACE_BODY, "r turn   b black and white   + - light   0 revert   esc grid", 150, 8, 0x00A39C92);
+        const char *h = "r turn   b black and white   + - light   0 revert   esc grid";
+        if (150 + jt_text_width(JT_FACE_BODY, h) > W - 8) h = "r turn   b grey   + - light   0 undo   esc";   /* 27.0.0: it ran off a half-screen window */
+        text(JT_FACE_BODY, h, 150, 8, 0x00A39C92);
         if (p->bad) text(JT_FACE_BODY, p->bad == 2 ? "This photo is too big to show." : "This photo will not open.", 12, HEAD_H + 20, 0x00F2ECE1);
         else draw_pic(p, &full, 12, HEAD_H, W - 24, H - HEAD_H - 12);
         return;
@@ -290,6 +300,7 @@ void _start(int argc, char **argv) {
 #if !defined(__i386__)
             if (jt_dark() != dark) { draw(); jt_write(1, dark ? "photos: theme dark\n" : "photos: theme light\n", dark ? 19 : 20); flags = JT_POLL_PRESENT; continue; }   /* Auto turned the theme */
 #endif
+            if (load_thumb()) { draw(); flags = JT_POLL_PRESENT; continue; }
             jt_sched_yield(); flags = 0; continue;
         }
         if (r != 1) break;

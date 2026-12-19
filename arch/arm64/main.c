@@ -1455,7 +1455,16 @@ void app_tick(void) {   /* every app with something to do gets its turn: it runs
         }
     }
     if (win_dragging()) { app_held++; return; }   /* 13.23.1: a held window is the whole pass; every busy app's 10 ms slice made a drag trail the hand. They run again on release */
-    for (unsigned i = 0; i < APP_SLOTS; i++) {
+    /* 27.0.0: the app you are using goes first. The front window's app has the first turn of every pass. The apps behind it that
+       used up their last turn (cut: they compute and never yield) share one turn a pass, in rotation, and one pass in three while
+       the front one is as busy; an app that yields by itself costs nothing and still runs every pass. Nobody starves: bg_at moves
+       on past whoever had the turn. Before, every busy app behind added its 10 ms to each pass the front one waited for. */
+    static unsigned bg_at, fg_turns, bg_next;
+    bg_at = bg_next;   /* fixed for the pass: the loop below counts from it */
+    int top = app_front ? app_top : -1, bg_ran = 0;
+    for (unsigned n = 0; n <= APP_SLOTS; n++) {
+        unsigned i = n ? (bg_at + n - 1) % APP_SLOTS : (unsigned)top;
+        if (n ? (int)i == top : top < 0) continue;
         ap = &apps[i];
         if (!app_cur || app_running) continue;
         if (ap->ended) { int left = ap->ended == 2; ap->ended = 0; app_kill_one(left ? "left its page" : "ended in Activity"); continue; }   /* 20.1.0: before its threads are looked at, so one asleep on a futex ends too */
@@ -1464,6 +1473,11 @@ void app_tick(void) {   /* every app with something to do gets its turn: it runs
         unsigned long now = cnt_now();
         if (app_close_at && now > app_close_at) { app_kill_one("closed by its red dot"); continue; }   /* it never read the close click */
         if (!app_kick && now - app_last < cnt_hz() / 100) continue;
+        if (!n) fg_turns++;
+        else if (ap->cut) {
+            if (bg_ran || (top >= 0 && apps[top].cur && apps[top].cut && fg_turns < 3)) continue;
+            bg_ran = 1; fg_turns = 0; bg_next = (i + 1) % APP_SLOTS;
+        }
         app_kick = 0; app_last = now; app_runs++; app_th.k0 = 0; ap->on |= 1;
         app_parked = 0; user_faulted = 0; app_running = 1; ufile_owner = ap->slot + 1; ap->cut = 0;
         APP_FP_CLOBBER();

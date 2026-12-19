@@ -47,7 +47,7 @@ icon = max(16, min(H * 7 // 100, (min(740, W - 40) - 2 * 10 - 15 * 6) // 16))
 dock_x0, dock_y0 = (W - (16 * icon + 15 * 6 + 2 * 10)) // 2, H - icon - 2 * 10 - 24
 def slot_centre(slot): return dock_x0 + 10 + slot * (icon + 6) + icon // 2, dock_y0 + 10 + icon // 2
 con = ((W - 500) // 2, 100, 500, 350)   # the Console's frame
-BG, ACCENT, RULE, SEL = (0xfa, 0xf8, 0xf6), (0xa0, 0x55, 0x3f), (0xdd, 0xd9, 0xd3), (0xed, 0xe6, 0xdc)   # calendar.c's colours
+BG, ACCENT, RULE, SEL = (0xff, 0xff, 0xff), (0x00, 0x62, 0xcc), (0xe3, 0xe3, 0xe8), (0xea, 0xf3, 0xfe)   # calendar.c's colours
 RED, WHITE = (0xff, 0x5f, 0x57), (255, 255, 255)
 
 def dow(y, m, d):   # calendar.c's cal_dow: Zeller, 0 = Sunday
@@ -57,8 +57,8 @@ def dow(y, m, d):   # calendar.c's cal_dow: Zeller, 0 = Sunday
 def month_layout(y, m, cw, ch):   # calendar.c's draw_month: the grid origin, cell size and each day's cell
     n = [31, 29 if y % 4 == 0 and (y % 100 or y % 400 == 0) else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1]
     first = dow(y, m, 1); rows = (first + n + 6) // 7
-    cell_w = min(72, (cw - 16) // 7); x0 = (cw - 7 * cell_w) // 2; y0 = -32 + 150
-    cell_h = max(32, min(44, (ch - y0 - 6) // rows))
+    cell_w, x0, y0 = cw // 7, 0, 61   # 27.0.0: the grid fills the window (560 is seven 80s)
+    cell_h = (ch - y0) // rows
     cells = {d: (x0 + (first + d - 1) % 7 * cell_w, y0 + (first + d - 1) // 7 * cell_h) for d in range(1, n + 1)}
     return x0, y0, cell_w, cell_h, rows, cells
 
@@ -160,28 +160,28 @@ try:
     check("the title is Calendar: its ink is the dock label's word pixel for pixel (%d of %d differ), centred in the frame" % (len(title ^ label), len(label)),
           label and same and abs(tx + tw / 2 - (fx + fw / 2)) <= 2, (tw, lw, tx, fx))
     x0, y0, cwid, chgt, rows, cells = month_layout(2026, 3, cw, ch)
-    rule = [px(a, cx0 + x0 + k, cy0 + y0 - 8) for k in range(0, 7 * cwid, 24)]
+    rule = [px(a, cx0 + x0 + k, cy0 + y0 - 1) for k in range(0, 7 * cwid, 24)]
     check("the rule under the weekday names spans the grid", all(c == RULE for c in rule), rule)
-    def cell_ink(img, d, cellmap):
+    def cell_ink(img, d, cellmap):   # its number, 16 in from the cell's right edge
         x, y = cellmap[d]
-        return sum(1 for c in region(img, cx0 + x + 6, cy0 + y + 6, cwid - 12, chgt - 12) if c not in (BG, SEL))
+        return sum(1 for c in region(img, cx0 + x + cwid - 28, cy0 + y + 4, 24, 18) if c not in (BG, SEL))
     inked = [d for d in cells if cell_ink(a, d, cells) > 8]
-    after = [(cx0 + x0 + c * cwid, cy0 + y0 + 4 * chgt) for c in range(3, 7)]   # row 4 past the 31st: blank
-    blank = all(all(p == BG for p in region(a, x + 6, y + 6, cwid - 12, chgt - 12)) for x, y in after)
-    check("the month grid: all 31 day cells of March 2026 have their digits, and the cells past the 31st are blank", len(inked) == 31 and blank, (len(inked), blank))
-    tcx, tcy = cx0 + cells[31][0] + cwid // 2, cy0 + cells[31][1] + chgt // 2
-    ring = [px(a, tcx - 12, tcy), px(a, tcx + 12, tcy), px(a, tcx, tcy - 12), px(a, tcx, tcy + 11)]
-    stray = [(i, j) for j in range(cy0 + y0, cy0 + ch) for i in range(cx0, cx0 + cw) if px(a, i, j) == ACCENT and (i - tcx) ** 2 + (j - tcy) ** 2 > 16 * 16]
+    after = [(cx0 + x0 + c * cwid + cwid - 28, cy0 + y0 + 4 * chgt + 4) for c in range(3, 7)]   # row 4 past the 31st: April's first days, faint
+    faint = all(8 < sum(1 for p in region(a, x, y, 24, 18) if p != BG) and not any(max(p) < 0x90 for p in region(a, x, y, 24, 18)) for x, y in after)
+    check("the month grid: all 31 day cells of March 2026 have their digits, and the cells past the 31st have April's, faint", len(inked) == 31 and faint, (len(inked), faint))
+    tcx, tcy = cx0 + cells[31][0] + cwid - 16, cy0 + cells[31][1] + 13
+    ring = [px(a, tcx - 10, tcy), px(a, tcx + 10, tcy), px(a, tcx, tcy - 10), px(a, tcx, tcy + 9)]
+    stray = [(i, j) for j in range(cy0 + y0, cy0 + ch) for i in range(cx0, cx0 + cw) if px(a, i, j) == ACCENT and (i - tcx) ** 2 + (j - tcy) ** 2 > 12 * 12]
     check("today, the 31st (row 4, column 2), sits in the accent circle, the only accent in the grid", all(c == ACCENT for c in ring) and not stray, (ring, stray[:5]))
     # ---- Right steps the month: April 2026, the selection on the 30th ----
     n = len(uart()); key("right")
     check("Right reaches calendar as JT_KEY_RIGHT", wait_for("M3c event key 262 to calendar", 4, n), uart()[n:][-200:])
     apr = month_layout(2026, 4, cw, ch)[5]
-    sx, sy = cx0 + apr[30][0] + 4, cy0 + apr[30][1] + 4
+    sx, sy = cx0 + apr[30][0] + 6, cy0 + apr[30][1] + 40
     b = until(lambda img: px(img, sx, sy) == SEL)
-    check("the second sample differs where expected: no accent left in the grid, the selection moved to April 30 (row 4, column 4)",
-          px(b, sx, sy) == SEL and px(a, sx, sy) == BG and px(b, tcx - 12, tcy) != ACCENT
-          and not any(c == ACCENT for c in region(b, cx0, cy0 + y0, cw, ch - y0)), (px(a, sx, sy), px(b, sx, sy), px(b, tcx - 12, tcy)))
+    check("the second sample differs where expected: today, March 31, is now in the row above April 1, the only accent in the grid, and the selection moved to April 30 (row 4, column 4)",
+          px(b, sx, sy) == SEL and px(a, sx, sy) == BG and px(b, tcx - 10, tcy) != ACCENT
+          and px(b, cx0 + 3 * cwid - 26, cy0 + y0 + 13) == ACCENT and not any(px(b, i, j) == ACCENT for j in range(cy0 + y0, cy0 + ch) for i in range(cx0, cx0 + cw) if (i - cx0 - 3 * cwid + 16) ** 2 + (j - cy0 - y0 - 13) ** 2 > 144), (px(a, sx, sy), px(b, sx, sy), px(b, tcx - 10, tcy)))
     check("the 28th is where the 31st was, in plain ink", cell_ink(b, 28, apr) > 8 and cells[31] == apr[28])
     # ---- Esc: calendar closes itself, the desktop is back ----
     n = len(uart()); key("esc")
@@ -223,6 +223,20 @@ try:
     for k in "cale": key(k)
     key("ret")
     check("Spotlight finds Calendar and Enter opens it again in its window", wait_for("M3c window calendar first frame", 6, n), uart()[n:][-300:])
+    # ---- 27.0.0: half a screen wide, no title may run under the arrows (the week's did: "Nov 29 - Dec 5, 2026") ----
+    n = len(uart()); move_to(fx + fw - 2, fy + fh // 2)
+    cmd("input-send-event", events=[{"type": "btn", "data": {"down": True, "button": "left"}}]); time.sleep(0.2)
+    move_to(fx + fw - 2 - 56, fy + fh // 2)
+    cmd("input-send-event", events=[{"type": "btn", "data": {"down": False, "button": "left"}}]); time.sleep(0.8)
+    m = re.findall(r"M3c window calendar (?:resized |now )?(\d+)x(\d+)", uart()[n:])
+    nw = int(m[-1][0]) if m else cw - 56
+    def under(img):   # the title's dark ink from the arrows' pill on: its first 9 px are bare but for the pill
+        x = cx0 + nw - 12 - 38 - 216 - 10 - 24 - 56 - 24
+        return sum(1 for c in region(img, x, cy0 + 10, 9, 20) if max(c) < 0x60), sum(1 for c in region(img, cx0 + 14, cy0 + 10, x - cx0 - 14, 20) if max(c) < 0x60)
+    key("2"); time.sleep(0.5); wk = under(shot()); key("3"); time.sleep(0.3)
+    for _ in range(6): key("right")
+    time.sleep(0.5); sep = under(shot())
+    check("at %d wide, the week's title and September's stop short of the arrows (ink under them %d and %d)" % (nw, wk[0], sep[0]), wk[0] == 0 and sep[0] == 0 and wk[1] > 60 and sep[1] > 60, (wk, sep, uart()[n:][-300:]))
     n = len(uart())
     if click(fx + 24, fy + 16, "M3c app calendar exit 0"):
         check("its red dot is i386's close: a click above the content (y < 0) that calendar answers by exiting 0",
