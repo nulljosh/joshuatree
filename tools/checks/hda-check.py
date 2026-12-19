@@ -39,7 +39,7 @@ def boot(name, hz, command, done, secs):
                                          'pcm.jtin { type file slave { pcm { type null } } file "/dev/null" infile "%s" format "raw" }\n' % (tmp / "mic.raw"))
         env["ALSA_CONFIG_PATH"] = str(tmp / "asound.conf")
         fixed = ",out.fixed-settings=on,out.frequency=48000,out.channels=2,out.format=s16,in.fixed-settings=on,in.frequency=48000,in.channels=2,in.format=s16"
-        audio = "alsa,id=snd,out.dev=jtout,in.dev=jtin" + fixed
+        audio = "alsa,id=snd,out.dev=jtout,in.dev=jtin,out.try-poll=off,in.try-poll=off" + fixed   # the null device never wakes a poll: polled, the speaker stays silent and the microphone runs short
     else:
         audio = "wav,id=snd,path=%s,out.frequency=48000" % out
         if MIC: qemu, env["JT_MIC_HZ"] = MIC, str(hz)
