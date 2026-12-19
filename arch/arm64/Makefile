@@ -275,7 +275,7 @@ uapp_mail.o: ../../user/mailpi.c ../../user/jtsys.h $(UJT)/text.h
 # the others are built small. user/vice_art.bin is .incbin'd by vice3d.h through -I../../user.
 VICEH = $(addprefix ../../user/,vice3d.h vice_city.h vice_story.h vice_view.h vice_art.bin) $(UJT)/thread.h
 uapp_vice.o: ../../user/vice.c $(VICEH) ../../user/jtsys.h $(UJT)/text.h $(UJT)/hires.h
-	$(filter-out -Os,$(UFPCC)) -O3 -mcpu=cortex-a72 -fno-math-errno -Wno-unused-function -c $< -o $@
+	$(filter-out -Os,$(UFPCC)) -O3 -mcpu=cortex-a72 -fno-math-errno -Wno-unused-function $(VICEFLAGS) -c $< -o $@
 # notes.c finds its arena with (unsigned)_user_end, a 32-bit cast that is still exact here: the app window sits below 4 GiB.
 uapp_notes.o: UCC += -Wno-pointer-to-int-cast -Wno-int-to-pointer-cast
 # 6.52.0, the app SDK: anyone's one C file (user/jtsys.h for the calls, libjt to link from, _start in .text.start) built

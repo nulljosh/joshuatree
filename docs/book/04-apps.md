@@ -78,6 +78,10 @@ The last line asks BearSSL whether the signature matches that fingerprint and th
 
 Two apps show how far one file can go. jmux is a terminal with a list of workspaces down its left side. Each is a separate shell with its own name and folder, and its row turns orange when a job there has finished or something asks for you. Depths draws its whole maze with rays, one for every two columns of the window. Until 26.20 a creature you shot became a stain in a single frame. Now each one keeps a small clock that counts down from 50, and the number says how far it has fallen. Most animation is like that: a number that changes a little every tick, and a drawing that reads it.
 
+Vancouver Vice, since 26.29, is a whole city you walk through and see in 3D. There is no graphics chip doing the work. The program turns every wall, tree and car into flat shapes with three or more corners, works out where each corner lands on the screen, and paints the shapes one row of dots at a time. Near things must hide far ones, so beside the picture it keeps a second grid of numbers that says how far away each dot is, and a new dot is painted only when it is nearer than the old one. The Pi has four cores, so they share the rows between them and all paint at once.
+
+> **Try it yourself** Open Vice on the Pi, press any key, then press `b`. The game now plays itself: watch how it keeps to the right and slows before a corner. Press `b` again to take over.
+
 > **Try it yourself** Open jmux and type `name work`. Press Ctrl+T for a second workspace, type `sleep 5 done`, and press Ctrl+1 to go back. Five seconds later the second row turns orange.
 
 > **Try it yourself** Open Hamurabi and rule your city for a few years. Then open `user/hamurabi.c`: the whole game, its window and its rules, in one file you can read in an evening.

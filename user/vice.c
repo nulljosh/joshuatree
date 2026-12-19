@@ -467,7 +467,7 @@ static void shoot(void) {
     for (int i = 0; i < nped; i++) { int t = along(peds[i].x, peds[i].y, dx, dy); if (t >= 0 && t < pt) { pt = t; pi = i; } }
     for (int i = 0; i < ncar; i++) { int t = along(cars[i].x, cars[i].y, dx, dy); if (t >= 0 && t < ct) { ct = t; ci = i; } }
     for (int i = 0; i < nfoe; i++) { int t = along(foes[i].x, foes[i].y, dx, dy); if (t >= 0 && t < ft) { ft = t; fi = i; } }
-    if (fi >= 0 && ft < ct && ft < pt) { puff(2, (float)foes[fi].x / Q, 12, (float)foes[fi].y / Q, .4f, 1, 20); foes[fi].hp -= smg ? 2 : 1; if (foes[fi].hp <= 0) foe_down(fi); return; }
+    if (fi >= 0 && ft < ct + 13 && ft < pt) { puff(2, (float)foes[fi].x / Q, 12, (float)foes[fi].y / Q, .4f, 1, 20); foes[fi].hp -= smg ? 2 : 1; if (foes[fi].hp <= 0) foe_down(fi); return; }
     if (pi >= 0 && pt < ct) { drop_cash(peds[pi].x, peds[pi].y); fall(peds[pi].x, peds[pi].y, pa, peds[pi].tone); peds[pi] = peds[--nped]; set_wanted(wanted + 1); say("vice: shot a walker\n"); }
     else if (ci >= 0) {
         int hits = smg ? 2 : 1;   /* 26.10.0: the SMG hits twice */
@@ -525,7 +525,7 @@ static void tick(void) {
     if (title) { daytick = DAY * 1940 / 2400; title++; }
     if (driving >= 0) {
         struct car *c = &cars[driving]; gait = 0;
-        c->v += (fwd ? c->v < 0 ? 9 : 5 - c->v / 110 : 0) - (back ? c->v > 0 ? 9 : 3 : 0);
+        c->v += (fwd ? c->v < 0 ? 9 : 5 - c->v / (KTOP[c->kind] / 3) : 0) - (back ? c->v > 0 ? 9 : 3 : 0);
         {   int dr = c->v / (raining ? 160 : 80);   /* 26.11.0: wet roads, half the drag */
             if (!dr && c->v && !fwd && !back) dr = c->v > 0 ? 1 : -1;   /* at least a step, or a car let go below 80 (160 wet) rolled forever */
             c->v -= dr;
@@ -535,7 +535,7 @@ static void tick(void) {
         {   int s = iabs(c->v), rate = s < 120 ? s * 12 / 10 : 144 - (s - 120) * 2 / 10; c->a = wrap(c->a + turn * (c->v < 0 ? -rate : rate)); }
         int was_in = junction(c->x / Q, c->y / Q);
         car_move(c); bump(driving); if (driving >= 0) { c = &cars[driving]; px = c->x; py = c->y; pa = c->a; }
-        if (!was_in && junction(px / Q, py / Q) && iabs(c->v) > 100 && !lamp(axis_ns(c->a)) && wanted < 5 && cop_within(400)) {
+        if (!was_in && junction(px / Q, py / Q) && iabs(c->v) > 100 && !lamp(axis_ns(c->a)) && !wanted && cop_within(400)) {
             set_wanted(wanted + 1); say("vice: ran a red\n");
         }
         if (c->dent > 70 && vt % 12 == 0) puff(0, (float)(px + cs(pa) * 14 * Q / 4096) / Q, 9, (float)(py + sn(pa) * 14 * Q / 4096) / Q, .1f, 4.f + (float)c->dent * .03f, 60);
@@ -555,7 +555,7 @@ static void tick(void) {
     if (panic > 0) panic--;
     for (int i = 0; i < nped; i++) walker(&peds[i]);
     for (int i = 0; i < ncar; i++) { if (cars[i].hit > 0) cars[i].hit--; if (i == driving || cars[i].cop) continue; if (i == tcar) drive_ai(i, d2(cars[i].x, cars[i].y, px, py) > 600L * 600L ? 120 : 215, 0, 0, 0, 0); else if (cars[i].ai) drive_ai(i, cars[i].kind == 2 ? 80 : 105, 1, 0, 0, 0); else if (cars[i].v) { cars[i].v -= cars[i].v > 0 ? (cars[i].v > 3 ? 3 : cars[i].v) : -1; car_move(&cars[i]); } }
-    if (driving >= 0 && iabs(cars[driving].v) > 60)
+    if (driving >= 0 && iabs(cars[driving].v) > 80)
         for (int i = nped - 1; i >= 0; i--) {
             int vx = (peds[i].x - px) / Q, vy = (peds[i].y - py) / Q; if (iabs(vx) > 30 || iabs(vy) > 30) continue;
             int u = (vx * cs(pa) + vy * sn(pa)) >> 12, w = (vy * cs(pa) - vx * sn(pa)) >> 12; if (iabs(u) > 24 || iabs(w) > 12) continue;
@@ -576,19 +576,20 @@ static void tick(void) {
         if (!c->cop) continue;
         long D = d2(c->x, c->y, px, py); int sight = D < 480L * 480L && los(c->x, c->y, px, py); seen_ |= sight;
         if (sight) {   /* straight at the hero, easing off to stop beside them */
-            int stop = driving < 0 || iabs(cars[driving].v) < 60, top = stop && D < 120L * 120L ? 60 : 300; if (D < 34L * 34L) top = 0;
+            int stop = driving < 0 || iabs(cars[driving].v) < 60, top = stop && D < 120L * 120L ? 60 : 205 + wanted * 8; if (D < 34L * 34L) top = 0;
             c->v += c->v < top ? 3 : c->v > top + 8 ? -8 : 0; if (c->v > top + 100) c->v = top + 100; steer(c, angle_to(px - c->x, py - c->y), 150); car_move(c); bump(i); c = &cars[i];
             c->dir = c->nx = (unsigned char)((((c->a >> 8) + 8) / 16) & 3); c->in = 0;
             if (D < 44L * 44L && stop) close = 1;
             if (wanted >= 2 && driving < 0 && D < 300L * 300L && vt % 70 == i % 70) { hp -= 5; hurt_t = 20; puff(2, (float)px / Q, 10, (float)py / Q, .3f, .8f, 16); }
-        } else { drive_ai(i, 270, 0, 1, px, py); if (D > 1900L * 1900L) place_car(c, 600, 1300); }
+        } else { drive_ai(i, 205, 0, 1, px, py); if (D > 1900L * 1900L) place_car(c, 600, 1300); }
         if (cars[i].dent > 120) { wreck(i); i--; }
     }
     for (int i = 0; i < ncar; i++) if (cars[i].dent > (i == driving ? 200 : i == tcar ? 60 : 110) && !cars[i].cop) { wreck(i); break; }
     bust_t = close ? bust_t + 1 : bust_t > 0 ? bust_t - 1 : 0;
-    if (bust_t > 90) { busted(); return; }
-    evade = wanted > 0 && !seen_;
-    if (wanted > 0 && rnd() % (evade ? 450u : 4000u) == 0) {
+    if (bust_t > 150) { busted(); return; }
+    evade = wanted > 0 && !seen_; static int cold JT_DATA = 0; cold = evade ? cold + 1 : cold > 0 ? cold - 1 : 0;   /* a star goes after four seconds out of sight at most, or by luck before */
+    if (wanted > 0 && (rnd() % (evade ? 300u : 4000u) == 0 || cold > 400)) {
+        cold = 0;
         set_wanted(wanted - 1);
         for (int i = ncar - 1; i >= 0; i--) if (cars[i].cop) { remove_car(i); break; }
     }
@@ -603,7 +604,15 @@ static void tick(void) {
 #include "vice_view.h"
 static void draw(void) { if (!ready) { if (!view_init()) { say("vice: no memory\n"); jt_exit(1); } ready = 1; cyaw = (float)pa; } render(); if (!drawn) { drawn = 1; say_n("vice: city drawn, shapes ", npoly); } }
 
+static int stepping JT_DATA = 0;   /* paused, and moved on by hand: one frame a press, no PAUSED over it */
+static void play(int n) {   /* n ticks of the city; a key still down counts for every one of them */
+    int h = jt_held(); static const int BIT[4] = {JT_HELD_UP, JT_HELD_DOWN, JT_HELD_LEFT, JT_HELD_RIGHT};
+    for (int d = 0; d < 4; d++) if (h & BIT[d]) hold[d] = n + 1;
+    while (n--) { tick(); for (int d = 0; d < 4; d++) if (hold[d] > 0) hold[d]--; }
+}
 static void key(int k) {   /* a key press (not Esc or the crash key) */
+    if (paused && (k == '.' || k == ',')) { stepping = 1; play(k == '.' ? 5 : 25); return; }   /* for filming: 5 or 25 ticks on, and the loop draws one frame */
+    stepping = 0;
     if (title) { story_begin(); if (k == 'b') bot = 1; return; }   /* any key starts the story */
     if (k == 'b') { bot = !bot; say(bot ? "vice: the game plays itself\n" : "vice: you play\n"); return; }
     if (paused && k != 'p') return;   /* 26.13.2: paused, the city takes no shots, cars or buys */
@@ -619,6 +628,30 @@ static void key(int k) {   /* a key press (not Esc or the crash key) */
     else if (k == 'p') { paused = !paused; say(paused ? "vice: paused\n" : "vice: playing\n"); }
 }
 
+static unsigned micros(void) {   /* a clock finer than the tick, for timing a frame */
+#if defined(__aarch64__) && defined(__ELF__)
+    unsigned long c, f; __asm__ volatile ("mrs %0, cntvct_el0\n mrs %1, cntfrq_el0" : "=r"(c), "=r"(f)); return (unsigned)(c * 1000 / (f / 1000));
+#else
+    return now() * 10000;
+#endif
+}
+#define SLOW_US 40000   /* four ticks: a full size frame slower than this, on average, is drawn at half size from then on */
+#define FAST_US 9000    /* a half size one this quick leaves room for four times the pixels */
+static int avg_us JT_DATA = 0, timed JT_DATA = 0, too_slow JT_DATA = 0;
+static void size_up(void) { half = jt_scale(&win) == 2; avg_us = timed = too_slow = 0; }   /* a new window: full size, or half of a sharp one, until the clock says otherwise */
+static void draw_pace(int us) {   /* after each frame: the size this machine can draw at 25 a second or better */
+    avg_us = timed ? avg_us + (us - avg_us) / 8 : us; if (++timed < 24) return;
+    if (timed == 24) { say(half ? "vice: half size, " : "vice: full size, "); say_n("us a frame ", avg_us); }
+    if (!half && avg_us > SLOW_US) { half = 1; too_slow = 1; timed = 0; } else if (half && !too_slow && avg_us < FAST_US) { half = 0; timed = 0; }
+}
+static void frame(void) {
+#ifdef VICE_TIMES
+    unsigned long c0 = ctr(), f_; __asm__ volatile ("mrs %0, cntfrq_el0" : "=r"(f_)); f_ /= 1000000; job_n = 0; frame_n++; draw(); unsigned long c1 = ctr(); int f = job_n - 2, s = job_n - 1;
+    if (frame_n % 8 == 0) { say_n("T shapes ", npoly); say_n("T scene ", (int)((job_at[f - 1] - c0) / f_)); say_n("T fill ", (int)((job_end[f] - job_at[f]) / f_)); say_n("T show ", (int)((job_end[s] - job_at[s]) / f_)); say_n("T hud ", (int)((c1 - job_end[s]) / f_)); say_n("T half ", half); say_n("T cores ", cores); say_n("T shape ", (int)((job_end[f - 1] - job_at[f - 1]) / f_)); }
+    draw_pace((int)((c1 - c0) / f_)); return;
+#endif
+    unsigned t = micros(); frame_n++; draw(); draw_pace((int)(micros() - t)); }
+
 __attribute__((section(".text.start"), used))
 void _start(int argc, char **argv) {
     (void)argc; (void)argv;
@@ -627,39 +660,31 @@ void _start(int argc, char **argv) {
         l += utoa10(win.width, line + l); line[l++] = 'x'; l += utoa10(win.height, line + l); line[l++] = '\n'; line[l] = 0;
         say(line);
     }
-    start();
+    start(); title = 1; size_up();
     draw();
     unsigned flags = JT_POLL_PRESENT, last = now(), last_draw = last;
     for (;;) {
         struct jt_event ev;
         int r = jt_window_poll(&ev, flags);
-        if (r == 1 && jt_window_resized(&ev, &win)) { draw(); flags = JT_POLL_PRESENT; continue; }
+        if (r == 1 && jt_window_resized(&ev, &win)) { size_up(); draw(); flags = JT_POLL_PRESENT; continue; }
         flags = 0;
         if (r == 1) {
             if (ev.kind == JT_EV_KEY) {
                 int k = ev.a;
                 if (k == '`') { say("vice: crashing on purpose\n"); *(volatile unsigned *)0 = 1; }
                 if (k == JT_KEY_ESC) break;
-                key(k);
-                draw(); flags = JT_POLL_PRESENT;
+                key(k);   /* the next frame shows it: at 25 a second or more there is no need to draw twice */
+                if (stepping) { frame_n++; draw(); flags = JT_POLL_PRESENT; }
             }
             continue;
         }
         if (r != -11 /* -EAGAIN */) break;
         unsigned t = now();
         if (t != last) {
-            unsigned n = t - last; if (n > 5) n = 5;   /* a long stall does not fast-forward the city */
-            int h = jt_held();
-            if (h & JT_HELD_UP) hold[0] = 2;
-            if (h & JT_HELD_DOWN) hold[1] = 2;
-            if (h & JT_HELD_LEFT) hold[2] = 2;
-            if (h & JT_HELD_RIGHT) hold[3] = 2;
-            while (n--) {
-                if (!paused) tick();
-                for (int d = 0; d < 4; d++) if (hold[d] > 0) hold[d]--;
-            }
+            unsigned n = t - last; if (n > 30) n = 30;   /* a slow frame's ticks are all played, so the city keeps real time down to four frames a second; a long stall does not fast-forward it */
+            if (!paused) play((int)n);
             last = t;
-            if (t - last_draw >= DRAW_EVERY) { frame_n++; draw(); last_draw = t; flags = JT_POLL_PRESENT; }
+            if (!stepping && t - last_draw >= DRAW_EVERY) { frame(); last_draw = t; flags = JT_POLL_PRESENT; }
         } else jt_sched_yield();
     }
     say("vice: closed\n");

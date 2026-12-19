@@ -15,12 +15,12 @@ static u32 day3(u32 night, u32 dusk, u32 day, float d, float k) { return mix_c(m
 static void light_up(void) {   /* the sun, the sky and the fog for this minute */
     int m = daytick * 1440 / DAY; float d = (float)(light() * (raining ? 100 : 85) / 85 * (raining ? 1 : 1) - 102) / 154; if (raining) d = (float)(light() * 100 / 85 - 102) / 154; d = clampf(d, 0, 1);
     float dusk = m > 1080 && m < 1290 ? 1 - fab((float)m - 1185) / 105 : m > 285 && m < 435 ? 1 - fab((float)m - 360) / 75 : 0; dusk = clampf(dusk * 1.5f, 0, 1);
-    float gl = raining ? .45f : 1; amb = mixf(.26f, .62f, d); sun = .62f * d * gl; if (raining) amb *= .92f; lamps_on = clampf((.75f - d) * 1.5f, 0, .72f); nightk = d < .62f ? 256 : 0; wet = raining ? 46 : 0;
+    float gl = raining ? .45f : 1; amb = mixf(.36f, .62f, d); sun = .62f * d * gl; if (raining) amb *= .92f; lamps_on = clampf((.75f - d) * 1.5f, 0, .72f); nightk = d < .62f ? 256 : 0; wet = raining ? 46 : 0;
     u32 hor = day3(0x2A3144, 0xF0AE96, 0xC4D4E3, d, dusk * .85f), top = day3(0x0A0F1E, 0x7A6C98, 0x4A80BC, d, dusk * .7f); if (raining) { hor = mix_c(hor, mix_c(0x20252E, 0x9AA4AE, d), .75f); top = mix_c(top, mix_c(0x14181F, 0x7D8994, d), .8f); }
     fogc = hor; fogk = raining ? 2.2e-7f : 5.5e-8f;
     int key_ = m / 3 * 2 + raining; if (key_ != sky_at) { sky_at = key_; float cl = mixf(.22f, 1, d); sky_paint(top, hor, mix_c(mul_c(0xFFFDF8, cl), 0xFFC8B0, dusk * .5f), mix_c(mul_c(raining ? 0x77818B : 0xA9B7C6, cl), 0x9C7F98, dusk * .5f), mix_c(mul_c(0x46637E, mixf(.3f, 1, d)), 0x6E5F86, dusk * .5f), mul_c(0xF2F6FA, mixf(.35f, 1, d)), raining ? 0 : clampf(1 - d * 1.6f, 0, 1), 130, 34, d > .35f && !raining ? 0xFFF6DC : hor); }
     for (int i = 0; i < 256; i++) {   /* a little contrast, and the hour's tint */
-        float v = (float)i / 255, c = v * v * (3 - 2 * v); v = mixf(v, c, .22f); v = mixf(v, v * 1.62f / (1 + .62f * v), .35f + .65f * d) * 255; grade[0][i] = (u8)clampf(v * mixf(mixf(.88f, 1.03f, d), 1.10f, dusk), 0, 255); grade[1][i] = (u8)clampf(v * mixf(mixf(.94f, 1.01f, d), .96f, dusk), 0, 255); grade[2][i] = (u8)clampf(v * mixf(mixf(1.12f, .97f, d), .98f, dusk), 0, 255);
+        float v = (float)i / 255, c = v * v * (3 - 2 * v); v = mixf(v, c, .22f); v = mixf(v, v * 1.62f / (1 + .62f * v), .7f + .3f * d) * 255; grade[0][i] = (u8)clampf(v * mixf(mixf(.88f, 1.03f, d), 1.10f, dusk), 0, 255); grade[1][i] = (u8)clampf(v * mixf(mixf(.94f, 1.01f, d), .96f, dusk), 0, 255); grade[2][i] = (u8)clampf(v * mixf(mixf(1.12f, .97f, d), .98f, dusk), 0, 255);
     }
 }
 static float rise(int X, int Z) {   /* how high the ground is */
@@ -98,7 +98,7 @@ static void scene(void) {
     }
     for (int i = 0; i < ncar; i++) { const struct car *c = &cars[i]; float x = (float)c->x / Q, z = (float)c->y / Q, y = rise(c->x / Q, c->y / Q); if (!seen(x, 8, z, 44) || d2(c->x, c->y, (int)camp[0] * Q, (int)camp[2] * Q) > 1900L * 1900L) continue; if (c->kind == 2) { draw_bus(x, z, (float)c->a); continue; } draw_model(car_model(c), x, y + (c->kind == 1 ? 8.0f : c->kind == 0 && c->color == PAINT[4] && !c->cop ? 10.f : 6.6f), z, (float)c->a, c->kind == 0 && c->color == PAINT[4] && !c->cop ? 24 : 21, c->kind == 3 ? .82f : 1, .5f, 0); if (c->cop) { float k = fcs((float)c->a), s = fsn((float)c->a); (void)s; bit(x - 2 - fab(s) * 3, z - 2 - fab(k) * 3, x + 2 + fab(s) * 3, z + 2 + fab(k) * 3, 13, 15, flat(0x22262B), 1); } }
     for (int i = 0; i < 6; i++) if (hulks[i].t > 0) draw_model(&m_hulk, (float)hulks[i].x / Q, 6, (float)hulks[i].y / Q, (float)hulks[i].a, 21, .86f, 0, 0);
-    for (int i = 0; i < nped; i++) { const struct ped *p = &peds[i]; float x = (float)p->x / Q, z = (float)p->y / Q; if (!seen(x, 8, z, 12) || d2(p->x, p->y, (int)camp[0] * Q, (int)camp[2] * Q) > 1000L * 1000L) continue; char c[8] = "wped"; c[4] = (char)('0' + p->tone); c[5] = 0; pose(c, p->wait ? 3 : (float)(p->step & 1023) * .044f); draw_person(&m_ped[p->tone], x, rise(p->x / Q, p->y / Q), z, (float)(p->dir * 4096), 9.1f, 0, 0); }
+    for (int i = 0; i < nped; i++) { const struct ped *p = &peds[i]; float x = (float)p->x / Q, z = (float)p->y / Q; long far_ = d2(p->x, p->y, (int)camp[0] * Q, (int)camp[2] * Q); if (!seen(x, 8, z, 12) || far_ > 1000L * 1000L || far_ < 20 * 20) continue;   /* nor one standing in front of the lens */ char c[8] = "wped"; c[4] = (char)('0' + p->tone); c[5] = 0; pose(c, p->wait ? 3 : (float)(p->step & 1023) * .044f); draw_person(&m_ped[p->tone], x, rise(p->x / Q, p->y / Q), z, (float)(p->dir * 4096), 9.1f, 0, 0); }
     for (int i = 0; i < 8; i++) if (bodies[i].t > 0) { char c[8] = "wped"; c[4] = (char)('0' + bodies[i].tone % 6); c[5] = 0; pose(c, 0); draw_person(&m_ped[bodies[i].tone % 6], (float)bodies[i].x / Q, rise(bodies[i].x / Q, bodies[i].y / Q), (float)bodies[i].y / Q, (float)bodies[i].a + 8192, 9.1f, clampf((float)(900 - bodies[i].t) / 35, 0, 1), 0); }
     for (int i = 0; i < nfoe; i++) { float x = (float)foes[i].x / Q, z = (float)foes[i].y / Q, y = rise(foes[i].x / Q, foes[i].y / Q); if (!seen(x, 8, z, 14)) continue; char c[8] = "wped"; c[4] = (char)('0' + foes[i].tone % 6); c[5] = 0; pose(c, (float)(foes[i].step & 1023) * .044f); draw_person(&m_ped[foes[i].tone % 6], x, y, z, (float)foes[i].a, 9.1f, 0, 0); bit(x - 1.2f, z - 1.2f, x + 1.2f, z + 1.2f, y + 20, y + 22.4f, flat(0xFFFF453A), 3); }
     for (int i = 0; i < ndrop; i++) { float x = (float)drops[i].x / Q, z = (float)drops[i].y / Q, y = rise(drops[i].x / Q, drops[i].y / Q); if (seen(x, 2, z, 6)) bit(x - 2, z - 1.2f, x + 2, z + 1.2f, y + .4f, y + 1.4f, flat(0x4FA860), 1.2f); }
@@ -125,6 +125,7 @@ static void scene(void) {
     steps_++;
 }
 /* ---- over the picture: the HUD, laid out like the Godot game's. Places are in points; S device pixels make one. ---- */
+static int drawn_at JT_DATA = -1;   /* the tick of the last whole frame: the film waits for it */
 static int S JT_DATA = 1, help JT_DATA = 1, bigmap JT_DATA = 0;
 static void mixpx(int x, int y, u32 c, int a) { if (x >= 0 && y >= 0 && x < out_w && y < out_h) { u32 *p = &out_px[y * (out_w == (int)win.width * S ? (int)win.pitch / 4 : out_w) + x], o = *p, n = (u32)(256 - a); *p = (((o & 0xff00ff) * n + (c & 0xff00ff) * (u32)a) >> 8 & 0xff00ff) | (((o & 0xff00) * n + (c & 0xff00) * (u32)a) >> 8 & 0xff00); } }
 static void panel(int x, int y, int w, int h, u32 c, int a) { for (int j = y * S; j < (y + h) * S; j++) for (int i = x * S; i < (x + w) * S; i++) mixpx(i, j, c, a); }
@@ -196,6 +197,6 @@ static void hud(void) {
 }
 static void render(void) {   /* the scene into the window */
     int s = jt_scale(&win), W = (int)win.width * s, H = (int)win.height * s; rw = half ? W / 2 : W; rh = half ? H / 2 : H;
-    if (rw * rh > fbn) { fbn = rw * rh; fb = grab(4ul * (unsigned long)fbn); zb = grab(4ul * (unsigned long)fbn); }
-    camera(); scene(); all(fill_job); out_px = win.pixels; out_w = W; out_h = H; all(show_job); S = s; hud();
+    if (rw * rh > fbn) { fbn = rw * rh * 3 / 2;   /* room to grow: dragging the corner asks again and again, and nothing is given back */ fb = grab(4ul * (unsigned long)fbn); zb = grab(4ul * (unsigned long)fbn); }
+    camera(); scene(); all(fill_job); out_px = win.pixels; out_w = W; out_h = H; all(show_job); S = s; hud(); drawn_at = vt;
 }

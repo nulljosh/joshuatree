@@ -53,10 +53,11 @@ static int jt_tasks(struct jt_tasks *t, int kill) { (void)kill; t->ticks = fake_
 static int jt_window_poll(struct jt_event *e, unsigned f) { (void)e; (void)f; return -1; }
 static int jt_window_resized(struct jt_event *e, struct jt_window_info *w) { (void)e; (void)w; return 0; }
 static unsigned pix[800 * 540];
-static int jt_window_open_hires(struct jt_window_info *w) { w->width = 800; w->height = 540; w->pitch = 800; w->pixels = pix; return 0; }
+static int jt_window_open_hires(struct jt_window_info *w) { w->width = 800; w->height = 540; w->pitch = 800 * 4; w->pixels = pix; return 0; }
+static int jt_scale(const struct jt_window_info *w) { return w->pitch == w->width * 8u ? 2 : 1; }
 static void jt_fill(struct jt_window_info *w, int x, int y, int cw, int ch, unsigned c) {
     for (int yy = y < 0 ? 0 : y; yy < y + ch && yy < (int)w->height; yy++)
-        for (int xx = x < 0 ? 0 : x; xx < x + cw && xx < (int)w->width; xx++) w->pixels[yy * (int)w->pitch + xx] = c;
+        for (int xx = x < 0 ? 0 : x; xx < x + cw && xx < (int)w->width; xx++) w->pixels[yy * (int)w->pitch / 4 + xx] = c;
 }
 static int jt_text_width(int face, const char *s) { (void)face; return 7 * (int)strlen(s); }
 static int band_r; static char band_s[96];   /* the key help: the right edge and text of what was drawn in the bottom band */
@@ -89,7 +90,7 @@ static void fresh(void) {   /* the city as it starts, the hero on foot at the st
     seed = 0x5EED1234u; start(); score = 0; ammo = 60; smg = 0; set_wanted(0); ndrop = 0; hero = 0;
     for (int i = ncar - 1; i >= 0; i--) if (cars[i].cop) remove_car(i);
     for (int i = 0; i < 4; i++) hold[i] = 0;
-    at_counter = bay_t = bay_done = 0;
+    at_counter = bay_t = bay_done = 0; title = 0; bot = 0; mis = -1; paused = 0; stepping = 0;   /* no title card, no mission: the rules alone */
 }
 static void clear_line(void) {   /* no walker or car on the gun's line from the hero, facing east */
     for (int i = nped - 1; i >= 0; i--) if (iabs(peds[i].y - py) < 40 * Q) peds[i] = peds[--nped];
@@ -195,15 +196,21 @@ static void save_ppm(const char *name) {   /* VICE_SHOTS=dir keeps a frame, to l
     for (int i = 0; i < 800 * 540; i++) { unsigned char c[3] = { (unsigned char)(pix[i] >> 16), (unsigned char)(pix[i] >> 8), (unsigned char)pix[i] }; fwrite(c, 1, 3, f); }
     fclose(f);
 }
-static long count_px(unsigned rgb) { long n = 0; for (int i = 0; i < 800 * 540; i++) n += pix[i] == rgb; return n; }
+static int near_px(unsigned c, unsigned rgb) { return iabs((int)(c >> 16 & 255) - (int)(rgb >> 16 & 255)) < 12 && iabs((int)(c >> 8 & 255) - (int)(rgb >> 8 & 255)) < 12 && iabs((int)(c & 255) - (int)(rgb & 255)) < 12; }
+static long cash_px(void) { long n = 0; for (int y = 0; y < 60; y++) for (int x = 500; x < 800; x++) n += near_px(pix[y * 800 + x], 0x8FE38A); return n; }   /* the HUD's green dollars, top right */
+static unsigned was_pix[800 * 540];
+static long moved_px(void) {   /* how much of the picture is not the same seven frames on, with the city stood still: rain falls, nothing else much does */
+    for (int i = 0; i < 12; i++) draw();
+    memcpy(was_pix, pix, sizeof pix); frame_n += 7; draw(); long n = 0; for (int i = 0; i < 800 * 540; i++) n += !near_px(pix[i], was_pix[i]); return n;
+}
 static void day_and_night(void) {
-    fresh(); win.width = 800; win.height = 540; win.pitch = 800; win.pixels = pix;
+    fresh(); win.width = 800; win.height = 540; win.pitch = 800 * 4; win.pixels = pix;
     raining = 0; frame_n = 0;
-    daytick = DAY / 2; draw(); long noon = mean_light(100, 500), noon_hud = mean_light(0, 80);
+    daytick = DAY / 2; draw(); long noon = mean_light(100, 500), noon_hud = cash_px();
     daytick = 0; raining = 1; frame_n = 3; draw(); save_ppm("night-rain.ppm"); raining = 0; frame_n = 0;
-    daytick = 0; draw(); long night = mean_light(100, 500), night_hud = mean_light(0, 80);
+    daytick = 0; draw(); long night = mean_light(100, 500), night_hud = cash_px();
     if (night * 10 > noon * 6) FAIL("midnight's world (%ld) is not well under noon's (%ld)", night, noon);
-    if (iabs((int)(night_hud - noon_hud)) > noon_hud / 10) FAIL("the HUD dims at night (%ld at noon, %ld at midnight)", noon_hud, night_hud);
+    if (noon_hud < 40 || night_hud < noon_hud * 9 / 10) FAIL("the HUD dims at night (%ld pixels of green cash at noon, %ld at midnight)", noon_hud, night_hud);
     if (light() != 102) FAIL("midnight's light is %d, not 102", light());
     daytick = DAY * 20 / 24; unsigned m = mark();
     for (int i = 0; i < DAY / 24 + 5; i++) sky_tick();
@@ -211,9 +218,9 @@ static void day_and_night(void) {
     daytick = DAY * 5 / 24; m = mark();
     for (int i = 0; i < DAY / 24 + 5; i++) sky_tick();
     if (!said(m, "vice: morning")) FAIL("6:00 passed with no \"morning\"");
-    daytick = DAY / 2; raining = 0; draw(); long dry = count_px(RAINC);
-    raining = 1; draw(); long wet = count_px(RAINC);
-    if (dry != 0 || wet < 300) FAIL("rain drew %ld streak pixels (dry: %ld)", wet, dry);
+    daytick = DAY / 2; raining = 0; long dry = moved_px();
+    raining = 1; long wets = moved_px();
+    if (wets < dry + 3000) FAIL("rain moved %ld pixels of the picture (dry: %ld)", wets, dry);
     int seen_start = 0, seen_stop = 0; raining = 0; m = mark();
     for (int i = 0; i < 6 * DAY; i++) sky_tick();
     seen_start = said(m, "vice: rain starts"); seen_stop = said(m, "vice: rain stops");
@@ -240,10 +247,10 @@ static int ai_car(int x, int y, int a) {   /* a traffic car alone on the road at
     c->x = x * Q; c->y = y * Q; c->a = a; c->ai = 1; c->hp = 3; c->color = PAINT[0]; return i;
 }
 static void traffic_lights(void) {
-    fresh(); driving = -1; px = 0; py = 0;   /* the hero far off, so no car is theirs */
+    fresh(); driving = -1; px = (7 * BLOCK + 92) * Q; py = (5 * BLOCK + 92) * Q;   /* the hero on the sidewalk three blocks off: near enough that the car is not moved to somewhere livelier */
     for (int t = 0; t < CYCLE; t += 50) { daytick = t; if (lamp(0) == 2 && lamp(1) == 2) { FAIL("both ways green at tick %d", t); break; } }
     /* east along W Georgia's road towards the junction at block (10, 5): x 2600 is its west edge */
-    int jx = 10 * BLOCK, y = 5 * BLOCK + 20;
+    int jx = 10 * BLOCK, y = 5 * BLOCK + lane(0);
     if (!junction(jx + 10, y)) { FAIL("no lit junction at (%d, %d)", jx + 10, y); return; }
     daytick = 7 * 100; if (lamp(0) != 0) { FAIL("east-west is not red at 7 s"); return; }   /* north-south green */
     int i = ai_car(jx - 70, y, 0), stop_x = 0;
@@ -305,7 +312,7 @@ static void hold_ups(void) {
     driving = -1; for (int i = 0; i < NSTORE; i++) cool[i] = 0;
 }
 static void key_help(void) {   /* 26.14.0: the key help fits the window, whole hints dropped from the end */
-    fresh(); win.width = 800; win.height = 540; win.pitch = 800; win.pixels = pix;
+    fresh(); win.width = 800; win.height = 540; win.pitch = 800 * 4; win.pixels = pix;
     draw();
     if (band_r > 800 - 12 || !strstr(band_s, "esc close")) FAIL("800 wide: the key help is '%s', right edge %d", band_s, band_r);
     win.width = 560; draw();   /* an 800x600 screen at scale 1 */
@@ -321,13 +328,15 @@ static void pause_keys(void) {   /* paused, no key but p acts */
     key(' '); key('e'); key('\t');
     if (ammo != was_ammo || nped != e + 1 || driving >= 0 || hero != 0 || said(m, "vice: shot") || said(m, "vice: in a car"))
         FAIL("keys acted while paused: ammo %d (was %d), walkers %d, driving %d, hero %d", ammo, was_ammo, nped, driving, hero);
-    key('p');
+    {   int t0 = vt; key('.'); if (vt != t0 + 5 || !paused || !stepping) FAIL("'.' while paused ran %d ticks, not 5", vt - t0);   /* for filming */
+        key(','); if (vt != t0 + 30) FAIL("',' while paused ran %d ticks, not 25", vt - t0 - 5); }
+    key('p'); if (stepping) FAIL("p left the stepping on");
     if (paused || !said(m, "vice: playing")) FAIL("p did not play again");
     key('e'); if (driving != c) FAIL("e after playing again did not take the car");
     driving = -1;
 }
 static void random_play(void) {   /* keys, held directions and draws from a fixed seed: no fault, every count in range */
-    fresh(); score = 1000; win.width = 800; win.height = 540; win.pitch = 800; win.pixels = pix;
+    fresh(); score = 1000; win.width = 800; win.height = 540; win.pitch = 800 * 4; win.pixels = pix;
     static const int K[] = { 'w', 'w', 'w', 'a', 'd', 's', 'e', ' ', ' ', 'r', '\t', '1', '2', 'p', 'p',
                              JT_KEY_UP, JT_KEY_LEFT, JT_KEY_RIGHT, JT_KEY_DOWN };
     unsigned r = getenv("VICE_SEED") ? (unsigned)strtoul(getenv("VICE_SEED"), 0, 10) : 12345;   /* the check runs two seeds */
