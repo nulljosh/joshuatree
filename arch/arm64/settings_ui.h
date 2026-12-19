@@ -259,6 +259,7 @@ static void set_section(int sec) {
     set_log("section", set_sec, set_names[set_sec]);
     if (settings_live) set_paint();
 }
+void app_restyled(void);   /* appwin.c */
 void settings_open(int sec) {
     if (!fb) return;
     if (settings_live) { set_section(sec); return; }
@@ -313,13 +314,13 @@ static void set_adjust(int r, int dir) {   /* a value in the open section, one s
     }
     if (set_sec == SET_DISPLAY && r == 5) {   /* 18.12.0: the theme is the menu bar's look, so the whole desktop repaints */
         settings_set_theme(settings_theme() + dir); set_log("theme", settings_theme(), settings_theme_name(settings_theme()));
-        set_saved();
+        set_saved(); app_restyled();
         desktop_wall_changed();
         return;
     }
     if (set_sec == SET_DISPLAY && r == 4) {   /* 13.21.0: the accent is in every window, so the whole desktop repaints */
         settings_set_accent(settings_accent() + dir); set_log("accent", settings_accent(), settings_accent_name(settings_accent()));
-        set_saved();
+        set_saved(); app_restyled();
         desktop_wall_changed();
         return;
     }

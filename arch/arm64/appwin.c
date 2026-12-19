@@ -230,6 +230,10 @@ long app_text(unsigned long req) {
     }
     return x;
 }
+/* 29.0.0: a theme or an accent turned in Settings reaches the apps behind it when they next draw. Their first frames after it are
+   put on the screen, with Settings over them again: they used to stay in the old colours until they were in front. */
+static unsigned char due_behind[APP_SLOTS];
+void app_restyled(void) { for (unsigned i = 0; i < APP_SLOTS; i++) due_behind[i] = 3; }
 /* JT_SYS_WINDOW_POLL, i386's semantics: with JT_POLL_PRESENT the buffer goes to the screen first (only while the window is
    in front and Spotlight is not over it; a raise draws it later), then one event (the LP64 struct jt_event: kind, a, b)
    and 1, or -EAGAIN when there is none. It never waits: the app yields and asks again. */
@@ -255,6 +259,9 @@ long app_window_poll(unsigned long ev, unsigned long flags) {
                 ap->echo_t0 = 0;
             }
 #endif
+        } else if (settings_live && !spot_live && !ap->min && due_behind[ap->slot]) {
+            due_behind[ap->slot]--; fb_hold(); app_paint_behind(); set_paint(); fb_release();
+            con_quiet = 1; uart_puts("M3c window "); uart_puts(app_cur->name); uart_puts(" redrawn behind\n");
         }
     }
     if (app_qh == app_qt) return -11;

@@ -212,6 +212,9 @@ try:
     for _ in range(4): key("tab"); time.sleep(0.3)   # Wallpaper, Glass, Screen saver, Accent, Theme (arm64-settings-check.py)
     n = len(uart()); key("right")
     check("Display, Theme, Right: Dark", disp and wait_for("settings theme 1 Dark\n", 6, n), uart()[n:][-300:])
+    # 29.0.0: the part of Stocks beside Settings turns with it, not only once it is in front again
+    behind = wait_for("M3c window stocks redrawn behind\n", 6, n); time.sleep(0.8); half = shot(os.environ.get("JT_STOCKS_BEHIND_SHOT")); page = region(half, cx0, cy0, vw, vh)
+    check("behind Settings it is dark already, no light page showing (%d light pixels)" % page.count(BG), behind and BG not in page and px(half, cx0 + 4, cy0 + vh - 4) != BG, uart()[n:][-300:])
     m = len(uart()); key("esc")
     check("Esc closes Settings", wait_for("settings closed\n", 6, m), uart()[m:][-300:])
     time.sleep(0.8)

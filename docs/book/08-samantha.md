@@ -26,6 +26,16 @@ It is a small model and it makes mistakes. It knows the capital of France; don't
 
 > **Try it yourself** Download the model in Settings, then pull the Pi's network: turn the Wi-Fi off at the router. Type `sam what is the capital of France`. The first answer is slow, because half a gigabyte is read from the card. The next is quicker. `llm` in front of a question asks the Pi's own model even when the network is there.
 
+## She hears you by herself
+
+The same button brings a second, smaller model: her hearing, since version 30. Hold Space and talk, and the Pi turns the sound into words with no help and no internet. The recording never leaves it.
+
+Sound from the microphone is 16,000 numbers a second, each saying how far the air had pushed at that moment. `arch/arm64/stt.c` does three things with them. First it slides a row of weights along the numbers, again and again, until each second is about 41 short lists that say what the sound was like just then. Next every list is compared with all the others, so that a mumbled sound can be understood from the ones round it. Last, a part much like the chat model writes the words one token at a time, looking back at the sound before each one.
+
+The model is Moonshine tiny, made by Useful Sensors and free to share. It has 27 million weights and knows English only. It makes more mistakes in a noisy room.
+
+> **Try it yourself** Plug a USB microphone into the Pi. Tap Space, then hold it down, say something, and let go. The Terminal shows `you:` with the words she heard, and how many thousandths of a second it took.
+
 ## Thinking in the background
 
 A service can take half a minute to answer. Until version 26.24.0 the whole Pi waited with you: the pointer stood still, and if a sleeping Bluetooth mouse was being called at that moment, the call held the Wi-Fi back and she waited for that too. "Nine plus ten" once took a minute.

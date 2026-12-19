@@ -27,7 +27,7 @@ SITE, TURN = "joshuatree.jaybulb.com", 64   # blackcomb: the knot's steps to a f
 CUES = [("files", "open files"), ("depths", "play depths"), ("notes", "open notes"), ("spaces", "ctrl and an arrow"), ("weather", "open weather"), ("calendar", "open calendar"),
         ("bricks", "play bricks"), ("samantha", "ask samantha"), ("stocks", "open stocks"), ("chess", "play chess"), ("jmux", "open jmux"), ("solitaire", "play solitaire"),
         ("launchpad", "launchpad"), ("epiphany", "open epiphany"), ("hamurapi", "play hamurapi"), ("airwell", "open airwell"), ("paddle", "play paddle"), ("kernel", "open kernel"),
-        ("patois", "open patois"), ("snake", "play snake"), ("scrounger", "open scrounger"), ("dark", "go dark")]
+        ("patois", "open patois"), ("snake", "play snake"), ("scrounger", "open scrounger"), ("itself", "open this page"), ("dark", "go dark")]
 CARD = {"EVENTS.TXT": "2026-12-01|Ship the new hero\n2026-12-04|Dentist\n2026-12-09|Garage inspection\n2026-12-15|Book launch\n2026-12-18|Ferry to Salt Spring\n2026-12-24|Dinner at home\n2026-12-28|Hike to the ridge\n",
         "ROUTE.TXT": "West gate, then Cottonwood.\n", "BUDGET.TXT": "Gas 120, food 90, camp 40.\n", "PACKING.TXT": "Tent, stove, water, map.\n"}
 
@@ -128,6 +128,19 @@ def shoot(out, only):
                     a = b
                 last = a; grab(1 / 20)
             at(W - 1, H - 1); shut()
+        def itself():   # Blackcomb on the Pi opens the Pi's own page, from the internet, and there is the desktop again
+            d.open_app("blackcomb"); d.drag(1774, 818, -600, 0); d.drag(660, 100, 724, 20); d.close()   # as in blackcomb()
+            frames.clear(); at(W - 1, H - 1); dock("blackcomb"); opens(1.2); away()
+            d.keys("ctrl", "l", wait=0.4); grab(0.2)
+            for ch in SITE: d.keys("dot" if ch == "." else ch, wait=0.12); grab(1 / 15)
+            n = len(d.uart()); d.keys("ret", wait=0); live(0.4)
+            if not d.wait_for("browser: web page at", 240, n): raise RuntimeError("our page never came: " + d.uart()[-600:])
+            time.sleep(25); grab(1.4)   # its pictures too. QEMU is slow at this, a Pi takes a second or two
+            x, y, w, h = map(int, re.findall(r"browser: web page at (\d+),(\d+) (\d+)x(\d+)", d.uart())[-1]); at(x + w // 2, y + h // 2); grab(0.3)
+            for _ in range(DOWN):
+                for down in (True, False): d.cmd("input-send-event", events=[{"type": "btn", "data": {"button": "wheel-down", "down": down}}])
+                time.sleep(1.5); grab(1 / 8)
+            grab(2.6); at(W - 1, H - 1); shut()
         def dark():   # last: it leaves Dark on. Calendar is open behind Settings and turns with it
             dock("calendar"); opens(1.0); away(); d.open_app("settings"); grab(0.4)
             d.keys("down", wait=0.6); grab(0.2)
@@ -139,7 +152,7 @@ def shoot(out, only):
             def scene(): how(c)
             scene.__name__ = how.__name__; return scene
         depths, chess, solitaire, bricks, snake, paddle = map(played, (players.depths, players.chess, players.solitaire, players.bricks, players.snake, players.paddle))
-        scenes = [s for s in (files, notes, calendar, weather, stocks, samantha, depths, hamurapi, chess, solitaire, bricks, snake, paddle, launchpad, spaces, blackcomb, dark) if s.__name__ in want]
+        scenes = [s for s in (files, notes, calendar, weather, stocks, samantha, depths, hamurapi, chess, solitaire, bricks, snake, paddle, launchpad, spaces, blackcomb, itself, dark) if s.__name__ in want]
         os.makedirs(out, exist_ok=True); bad = []
         try:
             for scene in scenes:
@@ -159,7 +172,9 @@ def shoot(out, only):
     log = lambda: tempfile.mkdtemp(prefix="jt-hero-log-")
     want = [n for n in names if n != "blackcomb"]
     if "stocks" in want: book.Reading.quotes = subprocess.run(["curl", "-sf", "-m", "30", "https://%s/api/stocks?range=0" % SITE], capture_output=True, check=True).stdout
+    if "itself" in names: want = [n for n in want if n != "itself"]
     if want: book.main(log(), film, prep)
+    if "itself" in names: want = ["itself"]; book.main(log(), film, prep, "")   # a boot of its own, on the real internet
     if "blackcomb" in names:
         want, where = ["blackcomb"], serve_site()
         for net in where:   # the site has two addresses, and the Pi asks at one of them: that one has to be this machine
@@ -169,6 +184,7 @@ def shoot(out, only):
 
 
 class ElseWhere(Exception): pass
+DOWN = 6   # turns of the wheel from the top of our page to its picture
 SERVED = threading.Event()
 
 
