@@ -14,6 +14,15 @@ int llm_stop(void);                     /* 1 when nobody wants the answer any mo
 void smp_for(void (*fn)(void *, int), void *arg, int n);
 /* llm_card.c */
 int llm_loaded(void);
+#define LLM_FILE "SAMANTHA.LLM"
+unsigned char *llm_memory(unsigned long *room);   /* where it goes, 0 when this computer has too little memory */
+int llm_take(unsigned size);         /* that many bytes are there now and proved: use them. 0 forgets the one in use. Answers as llm_open */
+/* llm_get.c: the model from the internet to the card */
+void llm_get(void); void llm_get_stop(void); void llm_get_poll(void);
+int llm_getting(void); int llm_get_say(void);
+int llm_get_where(unsigned *kb, unsigned *all);   /* 0 not under way, 1 downloading, 2 checking it, 3 saving it: thousands of bytes done, and in all (0 not known) */
+const char *llm_get_said(void);      /* why the last one ended, or could not begin */
+void llm_get_changed(void);          /* sam_ui.h: draws the page again when it shows */
 int llm_have(void);                     /* a model is on the card, or already in memory */
 int llm_answer(const char *q, unsigned n, char *out, unsigned cap, struct llm_stat *st);   /* loads it first if it must; -1 no model, -2 no memory, -3 a bad file, -4 too long, -5 the card, -6 stopped */
 #endif

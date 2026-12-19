@@ -137,5 +137,7 @@ Everything here runs on the Pi by itself (Joshua, 2026-11-30: nothing may need t
 119. **Stereo (28.0.0).** Headphones in the Pi's jack. Play a stereo song in Music: the two ears differ, there are no clicks, and the clock runs at the right speed. Then Paddle: the ball's click comes from the ball's side. Again with Bluetooth headphones.
 120. **The microphone (28.0.0).** A USB microphone in the Pi. `mic`, and whistle one note: it prints a pitch, and you hear yourself at the same pitch and speed.
 121. **A PC's own sound (28.0.0).** Start a PC made after 2004 from the stick. `beep` is heard from its speakers or headphones; `mictest` says what its microphone heard.
+122. **Samantha's model (29.0.0).** On a 4 GB Pi: Settings, Samantha, Download. The bar moves, and the desktop and Blackcomb still work while it does. It ends with "Samantha can answer without the internet now".
+123. **No network (29.0.0).** Restart the Pi with the router's Wi-Fi off. `sam what is the capital of France` answers Paris. Note how long the first answer takes, and the "tokens a second" under the second one.
 
 Steps 1 to 3 are 10.0. Step 4 is 9.0's touch screen. Steps 5 to 9 are the 8.x fixes.

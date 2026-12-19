@@ -463,7 +463,7 @@ static void local_said(const char *s, int n) {
         kputs("llm: "); kdec(turn_stat.made); kputs(" tokens, "); kdec(turn_stat.tps10 / 10); kputs("."); kdec(turn_stat.tps10 % 10); kputs(" a second, on this computer\n");
         return;
     }
-    kputs(n == -1 ? "llm: no model on the card (JT/SAMANTHA.LLM)\n" : n == -2 ? "llm: the model needs a Pi with 4 GB of memory\n" : n == -3 ? "llm: JT/SAMANTHA.LLM is damaged or unfinished, copy it again\n" :
+    kputs(n == -1 ? "llm: no model on the card; llm get fetches one, about 530 MB\n" : n == -2 ? "llm: the model needs a Pi with 4 GB of memory\n" : n == -3 ? "llm: JT/SAMANTHA.LLM is damaged or unfinished; llm get fetches it again\n" :
           n == -4 ? "llm: that question is too long\n" : n == -5 ? "llm: the card stopped answering\n" : "sam: stopped\n");
 }
 
@@ -848,7 +848,10 @@ int ask_command(const char *q, unsigned n) {   /* cmd.c, before the browser: "st
     return slash(q, n);
 }
 void ask_claude(const char *q, unsigned n) {   /* cmd.c: `llm PROMPT` */
-    if (n <= 4 || q[3] != ' ') { kputs(llm_loaded() ? llm_name() : llm_have() ? "a model is on the card; llm QUESTION asks it" : "no model on the card (JT/SAMANTHA.LLM)"); kputs("\n"); return; }
+    if (n == 7 && starts(q, n, "llm get")) { llm_get(); return; }
+    if (n == 8 && starts(q, n, "llm stop")) { llm_get_stop(); return; }
+    if (llm_get_say()) return;                 /* the new one is arriving where the old one was */
+    if (n <= 4) { kputs(llm_loaded() ? llm_name() : llm_have() ? "a model is on the card; llm QUESTION asks it" : "no model on the card; llm get fetches one, about 530 MB"); kputs("\n"); return; }
     if (sam_state) { kputs("sam: still thinking\n"); return; }
     q += 4; n -= 4; if (n > ASK_MAX) n = ASK_MAX;
     for (unsigned i = 0; i < n; i++) sam_q[i] = q[i];
@@ -1321,6 +1324,7 @@ void ask_poll(void) {
     if (ac->pending) run_typed();   /* also while she thinks: the wait is the task's */
     if (sam_state) sam_poll();
     else if (!ac->pending && reader_text[0]) reader_speak();
+    llm_get_poll();                            /* `llm get`, behind all of it */
 }
 /* net_idle, while `sam` waits: the keys that arrived, and a line Enter completed runs now. Not while an action is
    capturing its output for the next turn (that output must be Samantha's alone): the line waits for the next pass. */

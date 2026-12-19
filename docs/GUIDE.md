@@ -90,6 +90,7 @@ The Terminal has a zsh style prompt, `joshua@tree % `. Each of the two sessions 
 | `userrun plankc build NAME.PK` | Build a Plank program on the Pi |
 | `userrun code NAME.PK` | Open the editor |
 | `llm QUESTION` | Ask the model on the card, with no network. `llm` alone says which one it is |
+| `llm get`, `llm stop` | Download that model to the card (about 530 MB, needs a 4 GB Pi), or stop. Also in Settings, Samantha |
 | `focus on`, `focus off`, `reader on`, `reader off` | Menu bar focus and the screen reader |
 | `reboot`, `shutdown` | Restart or switch off |
 

@@ -344,17 +344,17 @@ try:
     a = S.shot()
     check("the window has its red close dot", px(a, SX + 19, SY + 16) == RED, px(a, SX + 19, SY + 16))
     tiles = []
-    for i in range(10):
+    for i in range(11):
         tb = box(a, SX + 20, SY + 40 + i * 30, 18, 18)
         tiles.append(tb)
     terra = [sum(1 for p in tb if p == ACCENT) for tb in tiles]
     glyph = [sum(1 for p in tb if sum(abs(p[k] - GLYPH[k]) for k in range(3)) < 40) for tb in tiles]
-    check("each of the ten sidebar tiles is terracotta with a glyph on it (%s accent, %s glyph pixels)" % (terra, glyph),
+    check("each of the eleven sidebar tiles is terracotta with a glyph on it (%s accent, %s glyph pixels)" % (terra, glyph),
           all(t > 100 for t in terra) and all(g > 5 for g in glyph), (terra, glyph))
-    check("no two glyphs are the same picture", len({tuple(tb) for tb in tiles}) == 10)
+    check("no two glyphs are the same picture", len({tuple(tb) for tb in tiles}) == 11)
     check("the Settings title is in the sidebar's neighbour: About, Version, Board, Memory, Wi-Fi, Power rows draw (the card is white)", px(a, SX + 8 + 150 + 16 + 5, SY + 74 + 5) == (255, 255, 255))
     # ---- sections ----
-    names = ["Display", "Sound", "Dock", "Date and Time", "Users", "Wi-Fi", "Bluetooth", "Mouse", "Language"]
+    names = ["Display", "Sound", "Dock", "Date and Time", "Users", "Wi-Fi", "Bluetooth", "Mouse", "Language", "Samantha"]
     keep_dir = os.environ.get("JT_SETTINGS_SHOTS")   # a folder: one png of every section, for looking at
     if keep_dir:
         os.makedirs(keep_dir, exist_ok=True); png(a, os.path.join(keep_dir, "about.png"))
@@ -362,7 +362,7 @@ try:
         check("Down: section %d is %s" % (i, name), S.press("down", "settings section %d %s\n" % (i, name)))
         if keep_dir: time.sleep(0.4); png(S.shot(), os.path.join(keep_dir, name.split()[0].lower() + ".png"))
     check("Down wraps to About", S.press("down", "settings section 0 About\n"))
-    check("Up wraps to Language, then Mouse, Bluetooth, Wi-Fi and Users", S.press("up", "settings section 9 Language\n") and S.press("up", "settings section 8 Mouse\n") and S.press("up", "settings section 7 Bluetooth\n") and S.press("up", "settings section 6 Wi-Fi\n") and S.press("up", "settings section 5 Users\n"))
+    check("Up wraps to Samantha, then Language, Mouse, Bluetooth, Wi-Fi and Users", S.press("up", "settings section 10 Samantha\n") and S.press("up", "settings section 9 Language\n") and S.press("up", "settings section 8 Mouse\n") and S.press("up", "settings section 7 Bluetooth\n") and S.press("up", "settings section 6 Wi-Fi\n") and S.press("up", "settings section 5 Users\n"))
     check("Up, Up, Up, Up: Date and Time, Dock, Sound, Display", S.press("up", "settings section 4 Date and Time\n") and S.press("up", "settings section 3 Dock\n") and S.press("up", "settings section 2 Sound\n") and S.press("up", "settings section 1 Display\n"))
     # ---- wallpaper ----
     # 18.2.0: Left from the first wraps to the last, Poster (poster_wall.h), drawn in code: its far hill bottom left by day or

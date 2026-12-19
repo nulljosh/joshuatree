@@ -133,8 +133,11 @@ audio.o: audio.c audio.h
 pi-audio.o: audio.c audio.h
 	$(CC) -DPI_BUILD -c $< -o $@
 # The local language model (llm.c); its weights come from the card (llm_card.c). LLM_CFLAGS=-DLLM_BREAK is the check's broken control build.
-LLMOBJ = llm.o llm_card.o
-PILLMOBJ = llm.o pi-llm_card.o
+# LLM_URL= and LLM_SHA= point `llm get` at a stub for that check only, and its small file then goes to the card in small pieces.
+LLMOBJ = llm.o llm_card.o llm_get.o
+PILLMOBJ = llm.o pi-llm_card.o llm_get.o
+llm_get.o: llm_get.c llm.h nettask.h emmc.h ../../drivers/fat.h FORCE
+	$(NETCC) -I$(BSSL)/inc -I$(BSSL)/shim -I../../lib $(if $(LLM_URL),-DLLM_URL='"$(LLM_URL)"' -DLLM_SHA='"$(LLM_SHA)"' -DRUN='(16u << 10)') -c $< -o $@
 llm.cfg: FORCE
 	@echo '$(LLM_CFLAGS)' | cmp -s - $@ || echo '$(LLM_CFLAGS)' > $@
 llm.o: llm.c llm.h llm.cfg

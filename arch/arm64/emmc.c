@@ -260,6 +260,11 @@ int blockdev_read_sector(unsigned int lba, void *buf) {   /* fat.c's only way to
 int sd_read_run(unsigned lba, unsigned count, void *buf) {   /* the cache is written through, so the card is never behind it */
     return count && lba < part_blocks && count <= part_blocks - lba && dev_read(part_start + lba, count, buf);
 }
+int sd_write_run(unsigned lba, unsigned count, const void *buf) {   /* a file's own sectors, as fat_extent gave them: never the boot sectors or the FAT */
+    if (!count || lba < part_reserved || lba >= part_blocks || count > part_blocks - lba) return 0;
+    for (int i = 0; i < BC_N; i++) if (bc[i].ok && bc[i].lba - lba < count) bc[i].ok = 0;
+    return dev_write(part_start + lba, count, buf);
+}
 int blockdev_write_sector(unsigned int lba, const void *buf) {   /* the same bound, and never the boot sector or its backup */
     if (lba >= part_blocks || (lba < part_reserved && lba != part_fsinfo)) {
         kputs("sd refused write to block "); kdec(lba); kputs(lba >= part_blocks ? ", past the end of the partition\n" : ", a boot sector\n");

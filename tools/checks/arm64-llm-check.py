@@ -10,13 +10,17 @@ The real model answers real questions in .github/workflows/model.yml, where ther
      straight away, and a question it was asked before gets the same answer from what it kept of the last one.
   2. No network card: `sam QUESTION` says "no network" and answers. The file lies on the card in pieces.
   3. A byte changed, a file cut short, no file, and a machine with too little memory each get their own plain line, no answer.
-  4. The LLM_BREAK build (no rotary positions) must NOT match: the check can tell.
+  4. `llm get` with no model on the card: the file comes from a server that sends slowly, is interrupted by a question to
+     Samantha (who is answered first), goes on from the byte it had, loses the connection, and goes on again. The card then
+     holds the file byte for byte, and the next boot, with no network, answers from it. A file with one wrong byte is
+     thrown away and nothing is written.
+  5. The LLM_BREAK build (no rotary positions) must NOT match: the check can tell.
 Skips (exit 0) when clang's aarch64 target, ld.lld, qemu-system-aarch64 or mtools is missing.
 --real MODEL.LLM is 29's gate instead: the real model on the card, no network card, and plain questions with known answers
 (.github/workflows/model.yml; half a gigabyte, so never on the family iMac). Needs mkfs.fat.
 Usage: tools/checks/arm64-llm-check.py [--real MODEL.LLM]   (from anywhere)
 """
-import json, os, re, shutil, socket, struct, subprocess, sys, tempfile, threading, time
+import hashlib, http.server, json, os, re, shutil, socket, struct, subprocess, sys, tempfile, threading, time
 here = os.path.dirname(os.path.abspath(__file__)); root = os.path.abspath(os.path.join(here, "..", "..")); arch = os.path.join(root, "arch/arm64")
 sys.path[:0] = [here, os.path.join(root, "tools/llm")]
 from freeport import free_port
@@ -42,8 +46,8 @@ while not REAL:
 if not REAL: size = t.write(model); print("arm64 llm: a tiny random model (seed %d, %d bytes); to %r it must say %r..." % (seed, size, FIRST, want[FIRST][0][:40]), flush=True)
 
 port = free_port()   # nobody listens here
-def build(extra=""):
-    r = subprocess.run(["make", "-C", arch, "kernel8.elf", "LLM_CFLAGS=" + extra], env=dict(os.environ, SAM_HOSTED_HOST="10.0.2.2", SAM_HOSTED_PORT=str(port)), capture_output=True, text=True)
+def build(extra="", *more):
+    r = subprocess.run(["make", "-C", arch, "kernel8.elf", "LLM_CFLAGS=" + extra, *more], env=dict(os.environ, SAM_HOSTED_HOST="10.0.2.2", SAM_HOSTED_PORT=str(port)), capture_output=True, text=True)
     if r.returncode: print("FAIL: arch/arm64 does not build:\n" + r.stdout[-2000:] + r.stderr[-2000:]); sys.exit(1)
 
 def card(name, blob, pieces=False):
@@ -103,6 +107,19 @@ class Boot:
         at = len(self.uart()); self.key("ret"); self.wait(until, secs, at); time.sleep(.2)
         return self.uart()[at:]
 
+class Server(http.server.BaseHTTPRequestHandler):   # GitHub's part: ranges, and what goes wrong on the way
+    blob, asked, plan = b"", [], []                 # plan: for each request, (bytes to send before hanging up, seconds between pieces)
+    def do_GET(self):
+        m = re.match(r"bytes=(\d+)-", self.headers.get("Range", "")); at = int(m.group(1)) if m else 0; Server.asked.append(at)
+        left, gap = Server.plan.pop(0) if Server.plan else (1 << 30, 0); part = Server.blob[at:]
+        self.send_response(206 if m else 200)
+        if m: self.send_header("Content-Range", "bytes %d-%d/%d" % (at, len(Server.blob) - 1, len(Server.blob)))
+        self.send_header("Content-Length", str(len(part))); self.end_headers(); part = part[:left]
+        try:
+            for i in range(0, len(part), 2000): self.wfile.write(part[i:i + 2000]); self.wfile.flush(); time.sleep(gap)
+        except OSError: pass
+    def log_message(self, *a): pass
+
 squash = lambda s: re.sub(r"\s", "", s)
 def said(out):   # (her words with the Terminal's line breaks gone, how many tokens)
     m = re.search(r"sam: ((?:(?!sam: ).)*?)\r?\nllm: (\d+) tokens", out, re.S)
@@ -139,11 +156,30 @@ try:
                                   ("no file", None, 1280, "no model on the card"), ("too little memory", whole, 512, "needs a Pi with 4 GB")):
         with Boot(name.replace(" ", ""), card("bad", blob), mem=mem) as b:
             out = b.ask("llm " + FIRST, line); check("%s: \"%s\"" % (name, line), line in out and "tokens" not in out, out[-300:])
+    srv = http.server.ThreadingHTTPServer(("0.0.0.0", 0), Server); threading.Thread(target=srv.serve_forever, daemon=True).start()
+    build("", "LLM_URL=http://10.0.2.2:%d/SAMANTHA.LLM" % srv.server_port, "LLM_SHA=" + hashlib.sha256(whole).hexdigest())
+    disk = card("get", None); done = "Samantha can answer without the internet now"
+    Server.blob, Server.plan = whole, [(1 << 30, .3), (30000, 0)]   # 15 s if nobody interrupts; then 30,000 bytes and a hang-up
+    with Boot("get", disk, net=True) as b:
+        b.ask("llm get", "downloading the model"); time.sleep(3); out = b.ask("sam " + FIRST, "did not answer")
+        check("a question during the download is asked at once", "did not answer" in out and len(Server.asked) < 3 and done not in out, (Server.asked, out[-200:]))
+        check("the download goes on and ends", b.wait(done, 60), b.uart()[-400:])
+        check("each time from the byte it had", len(Server.asked) == 3 and 0 == Server.asked[0] < Server.asked[1] < Server.asked[2] == Server.asked[1] + 30000, Server.asked)
+        out = b.ask("llm " + FIRST); check("the model answers as soon as it is here", right(out, FIRST), detail(out, FIRST))
+    got = subprocess.run(["mtype", "-i", "%s@@%d" % (disk, PART * 512), "::JT/SAMANTHA.LLM"], capture_output=True, env=dict(os.environ, MTOOLS_SKIP_CHECK="1")).stdout
+    check("the card holds it byte for byte", got == whole, "%d bytes, not %d" % (len(got), size))
+    with Boot("after", disk) as b:
+        out = b.ask("sam " + SECOND); check("the next boot answers from the card, with no network", "no network" in out and right(out, SECOND), detail(out, SECOND))
+    Server.blob, disk = bytes(broken), card("wrong", None)
+    with Boot("wrong", disk, net=True) as b:
+        b.ask("llm get", "downloading the model"); check("a wrong byte on the way: thrown away", b.wait("isn't the right file", 40) and done not in b.uart(), b.uart()[-300:])
+    r = subprocess.run(["mdir", "-b", "-i", "%s@@%d" % (disk, PART * 512), "::JT"], capture_output=True, text=True, env=dict(os.environ, MTOOLS_SKIP_CHECK="1")).stdout
+    check("and nothing is written", "SAMANTHA" not in r, r)
     build("-DLLM_BREAK")
     with Boot("broken", card("whole", whole)) as b:
         out = b.ask("llm " + FIRST); check("the build with no rotary positions does not match: the check can tell", said(out)[1] > 0 and not right(out, FIRST), detail(out, FIRST))
 finally:
-    for f in ("llm.o", "llm.cfg", "kernel8.elf"):   # the next build must not be handed the broken one
+    for f in ("llm.o", "llm_get.o", "llm.cfg", "kernel8.elf"):   # the next build must not be handed the broken one
         if os.path.exists(os.path.join(arch, f)): os.remove(os.path.join(arch, f))
     shutil.rmtree(tmp, ignore_errors=True)
 if fails: print("FAIL: " + "; ".join(fails)); sys.exit(1)

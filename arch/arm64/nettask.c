@@ -29,7 +29,7 @@ void co_first(void);                                           /* vectors.S: cal
 
 static struct side { unsigned long next, limit; void (*out)(const char *), (*idle)(void); unsigned dns, conn, cwd; } other;
 static unsigned long main_sp, task_sp, old_limit;
-static int live, inside;
+static int live, inside, behind;   /* behind: it gives way (nettask_behind) */
 static void (*work)(void);
 static unsigned slice, stood;   /* the tick this turn began on; the longest the main loop waited for the task, in ticks */
 
@@ -52,9 +52,11 @@ void nettask_turn(void) {
     uart_puts("nettask: done, longest turn "); uart_dec(stood * 10); uart_puts(" ms\n");
 }
 static void finish(void) { while (live && !inside) nettask_turn(); }
-int nettask_live(void) { return live; }
+int nettask_running(void) { return live; }
+int nettask_live(void) { return live && !behind; }
 int nettask_doing(void (*fn)(void)) { return live && work == fn; }
 int nettask_start(void (*fn)(void)) {
+    if (live && behind && !inside) nettask_stop();
     if (live || net_idle) return 0;   /* one at a time, and never inside somebody else's wait */
     unsigned long end = heap_limit(), room = end - heap_mark(), take = room > TASK_HEAP + TASK_LEAST ? TASK_HEAP : room / 4 * 3;
     if (take < TASK_LEAST) return 0;
@@ -64,8 +66,9 @@ int nettask_start(void (*fn)(void)) {
     unsigned long *sp = (unsigned long *)(base + TASK_STACK) - 20;   /* what co_switch takes back: x19 to x30, d8 to d15 */
     for (int i = 0; i < 20; i++) sp[i] = 0;
     sp[11] = (unsigned long)co_first;   /* x30 */
-    task_sp = (unsigned long)sp; work = fn; stood = 0; live = 1; net_abort = 0; net_enter = net_own;
+    task_sp = (unsigned long)sp; work = fn; stood = 0; live = 1; behind = 0; net_abort = 0; net_enter = net_own;
     return 1;
 }
-void net_own(void) { finish(); }
 void nettask_stop(void) { if (live && !inside) { net_abort = 1; finish(); net_abort = 0; } }
+void net_own(void) { if (behind) nettask_stop(); else finish(); }
+int nettask_behind(void (*fn)(void)) { return !live && nettask_start(fn) ? behind = 1 : 0; }

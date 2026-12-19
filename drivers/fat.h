@@ -55,6 +55,9 @@ int fat_write_file(const char *name, const void *data, unsigned int len);
    growing it (the swap file); returns the bytes written, -1 when the file is missing or the span runs past its end. */
 int fat_write_at(const char *name_8_3, unsigned int off, const void *buf, unsigned int len);
 int fat_replace_file(const char *name, const void *data, unsigned int len);
+/* 29.0.0: a file of len bytes whose content is whatever the disk held there, in as few pieces as there is room for, for a
+   writer that fills it with long runs (fat_extent). One of that size already is left as it is. 1, or 0 for no room. */
+int fat_reserve(const char *name, unsigned int len);
 
 /* The current directory as its first cluster (0 the root), for a caller
    that walks a path and must put the cursor back where it found it: the

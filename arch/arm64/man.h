@@ -29,7 +29,7 @@ static const char *const man_pages[][2] = {
     {"install", "install NAME\nFetches an app from the store and checks its signature before anything is written."},
     {"limits", "limits\nThe parental limits on apps."},
     {"links", "links\nLists the numbered links on the browser's page. open N follows one."},
-    {"llm", "llm QUESTION\nAsks the model on the card, with no network. llm alone says which one it is."},
+    {"llm", "llm QUESTION\nAsks the model on the card, with no network.\nllm get fetches the model, llm stop ends that, llm alone says where it stands."},
     {"logout", "logout\nSigns you out."},
     {"ls", "ls [DIR]\nLists a folder, one line a file with its size in bytes. ~ is your own home folder."},
     {"mail", "mail\nmail login HOST USER\nmail N\nmail send TO SUBJECT | BODY\nmail reply N BODY\nmail logout\nReads and sends your mail."},
