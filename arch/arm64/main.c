@@ -1829,7 +1829,7 @@ static int fw_find(const char *want) {   /* the file directory: count, then 64-b
     }
     return -1;
 }
-unsigned long virt_ram_end(void) {   /* 29.0.0: one past the last byte of memory, from QEMU's SMBIOS tables (type 19: first and last KB); 0 unknown */
+unsigned long virt_ram_end(void) {   /* 28.1.0: one past the last byte of memory, from QEMU's SMBIOS tables (type 19: first and last KB); 0 unknown */
     int sel = fw_find("etc/smbios/smbios-tables"); if (sel < 0) return 0;
     fw_sel((unsigned short)sel);
     for (int i = 0; i < 64; i++) {

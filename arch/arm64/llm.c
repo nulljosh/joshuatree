@@ -1,4 +1,4 @@
-/* A chat model on the Pi, no network (29.0.0). The forward pass of a Llama-shaped model (Qwen2.5's: grouped query attention,
+/* A chat model on the Pi, no network (28.1.0). The forward pass of a Llama-shaped model (Qwen2.5's: grouped query attention,
    rotary positions, a SwiGLU middle, biases on q, k and v), its byte-pair tokenizer and the ChatML turn it was trained on.
 
    The weights are whole numbers of 8 bits, in groups of 64 with one float each to scale them, as in llama2.c's runq.c: a

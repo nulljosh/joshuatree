@@ -14,7 +14,7 @@ The real model answers real questions in .github/workflows/model.yml, where ther
      Samantha (who is answered first), goes on from the byte it had, loses the connection, and goes on again. The card then
      holds the file byte for byte, and the next boot, with no network, answers from it. A file with one wrong byte is
      thrown away and nothing is written.
-  5. With her hearing missing too (30.0.0), one `llm get` brings both: HEARING.STT first, then the model.
+  5. With her hearing missing too (28.1.0), one `llm get` brings both: HEARING.STT first, then the model.
   6. A save that did not finish (a whole file with no header) is no model, so the button to get one is still there. With no room on
      the card the download is kept: `llm get` after some room is made saves it without fetching a byte.
   7. A sign-out, with nothing in flight, leaves neither the question nor the answer in memory.

@@ -1,4 +1,4 @@
-/* llm_card.c: JT/SAMANTHA.LLM, the model llm.c runs, from the card into memory, and the answer to one question (29.0.0).
+/* llm_card.c: JT/SAMANTHA.LLM, the model llm.c runs, from the card into memory, and the answer to one question (28.1.0).
 
    The model is half a gigabyte and the kernel's heap is not, so it goes where nothing else does: from 2 GiB up, which every
    4 GB and 8 GB Pi 4 has and no part of this kernel touches (the kernel, the apps and the firmware live in the first GiB,
@@ -87,7 +87,7 @@ static int load(void) {
     spoilt = r == -3; return r;
 }
 
-/* ---- her hearing (30.0.0), stt.c: its own piece of that memory, the last of it, when there is enough for both ---- */
+/* ---- her hearing (28.1.0), stt.c: its own piece of that memory, the last of it, when there is enough for both ---- */
 static int ears, deaf;                  /* it is open; deaf: the file is damaged */
 static unsigned char *stt_memory(void) { unsigned long top = model_top(); return top > AT && top - AT >= 2 * STT_ROOM ? (unsigned char *)(top - STT_ROOM) : 0; }
 short *stt_sound(void) { unsigned char *m = stt_memory(); return m ? (short *)(void *)(m + STT_ROOM - STT_SOUND) : 0; }

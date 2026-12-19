@@ -1,4 +1,4 @@
-# The Pi's own speech to text (30.0.0). Takes Moonshine tiny (Useful Sensors, MIT) from Hugging Face, turns it into
+# The Pi's own speech to text (28.1.0). Takes Moonshine tiny (Useful Sensors, MIT) from Hugging Face, turns it into
 # JT/HEARING.STT (tools/llm/stt.py), holds the Pi's code to the original, token for token, on real recordings, then boots the
 # Pi's kernel with it in QEMU with no network and a recorded sentence: that is 30's gate.
 # By hand with publish: the file goes on the release named hearing-1, where the Pi's `llm get` finds it.

@@ -359,7 +359,7 @@ void tls_demo(void);
 unsigned hear_fake(short *pcm, unsigned max) {   /* ask.c's `hear` on the heartest build: half a second of a 440 Hz square wave instead of a microphone; (0, 0) asks whether this is that build */
 #ifdef HEAR_TEST
     if (!pcm) return 1;
-    unsigned was = fat_cwd_get(); int got = 0;       /* 30.0.0: JT/HEARD.PCM on the card, a real recording, is heard instead */
+    unsigned was = fat_cwd_get(); int got = 0;       /* 28.1.0: JT/HEARD.PCM on the card, a real recording, is heard instead */
     fat_cwd_set(0); if (sd_ready() && sd_enter_jt(0)) got = fat_read_file("HEARD.PCM", pcm, max * 2);
     fat_cwd_set(was); if (got > 0) return (unsigned)got / 2;
     unsigned n = 8000 < max ? 8000 : max;

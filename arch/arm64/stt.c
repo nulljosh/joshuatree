@@ -1,4 +1,4 @@
-/* Speech to text on the Pi, no network (30.0.0). Moonshine's shape (Useful Sensors, MIT): three convolutions turn the sound
+/* Speech to text on the Pi, no network (28.1.0). Moonshine's shape (Useful Sensors, MIT): three convolutions turn the sound
    itself, with no spectrogram, into about 41 vectors a second; an encoder lets each of them look at all the others; a decoder
    then writes the words a token at a time, looking at what it has written and at the sound.
 

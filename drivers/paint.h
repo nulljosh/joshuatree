@@ -22,7 +22,7 @@ void paint_rect(const struct paint_target *t, int x, int y, int w, int h, unsign
 /* 26.26.0: a picture of sw by sh drawn w by h, smoothed, what is see-through let through. ch 1 to 4: that many bytes a pixel;
    0: words of 0xTTRRGGBB, T how see-through, which is also what paint_shrink makes of one to keep it smaller. */
 void paint_image(const struct paint_target *t, const void *px, int ch, int sw, int sh, int x, int y, int w, int h);
-/* 29.0.0: the same, kept in shape inside the box as the page's object-fit asks */
+/* 28.1.0: the same, kept in shape inside the box as the page's object-fit asks */
 void paint_fit(const struct paint_target *t, const struct css_style *st, const void *px, int ch, int sw, int sh, int x, int y, int w, int h);
 void paint_shrink(const void *px, int ch, int sw, int sh, unsigned *out, int w, int h);
 #endif

@@ -1,4 +1,4 @@
-/* 29.0.0: the eleventh section of Settings, Samantha: whether she can answer without the internet, and the button that
+/* 28.1.0: the eleventh section of Settings, Samantha: whether she can answer without the internet, and the button that
    fetches the model for it (llm_get.c), with a bar while it comes. Enter or the button. The UART says `settings sam get`
    and `settings sam stop` (arm64-llm-check.py). */
 #include "llm.h"

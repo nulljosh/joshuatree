@@ -2,8 +2,8 @@
 #ifndef NETTASK_H
 #define NETTASK_H
 int nettask_start(void (*fn)(void));   /* 1 when it is under way; 0 when one is already, or there is no memory */
-int nettask_behind(void (*fn)(void));  /* 29.0.0: the same, for long work that gives way: it is stopped when anybody else wants the network or a task */
-int nettask_local(void (*fn)(void));   /* 30.0.0: the same as nettask_start, for work that never uses the network (the Pi's own model): whoever does need not wait for it */
+int nettask_behind(void (*fn)(void));  /* 28.1.0: the same, for long work that gives way: it is stopped when anybody else wants the network or a task */
+int nettask_local(void (*fn)(void));   /* 28.1.0: the same as nettask_start, for work that never uses the network (the Pi's own model): whoever does need not wait for it */
 int nettask_live(void);                /* one that does not give way is under way */
 int nettask_net(void);                 /* ... and it wants the network */
 int nettask_running(void);             /* any at all */

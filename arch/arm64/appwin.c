@@ -230,7 +230,7 @@ long app_text(unsigned long req) {
     }
     return x;
 }
-/* 29.0.0: a theme or an accent turned in Settings reaches the apps behind it when they next draw. Their first frames after it are
+/* 28.1.0: a theme or an accent turned in Settings reaches the apps behind it when they next draw. Their first frames after it are
    put on the screen, with Settings over them again: they used to stay in the old colours until they were in front. */
 static unsigned char due_behind[APP_SLOTS];
 void app_restyled(void) { for (unsigned i = 0; i < APP_SLOTS; i++) due_behind[i] = 3; }

@@ -191,7 +191,7 @@ static u32 alloc_cluster(void) {
     return 0;
 }
 
-/* 29.0.0: many entries with one write a FAT sector, not one an entry: a file of half a gigabyte has 16,000. */
+/* 28.1.0: many entries with one write a FAT sector, not one an entry: a file of half a gigabyte has 16,000. */
 static u8 many[512];
 static u32 many_row; static int many_dirty;
 static int many_flush(void) {
@@ -423,7 +423,7 @@ int fat_read_at(const char *name, unsigned int off, void *buf, unsigned int len)
     return (int)(total - remaining);
 }
 
-/* 29.0.0: where a file's bytes lie, for a reader that takes long runs straight from the disk (arch/arm64/llm_card.c). */
+/* 28.1.0: where a file's bytes lie, for a reader that takes long runs straight from the disk (arch/arm64/llm_card.c). */
 int fat_extent(const char *name, unsigned int off, unsigned int most, unsigned int *lba) {
     if (!mounted) return -1;
     struct dir_entry *e = find_entry_in(current_dir_cluster, name);

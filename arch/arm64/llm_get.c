@@ -1,4 +1,4 @@
-/* llm_get.c: `llm get`, Samantha's model over the Pi's own Wi-Fi and onto its card (29.0.0), with no computer beside it.
+/* llm_get.c: `llm get`, Samantha's model over the Pi's own Wi-Fi and onto its card (28.1.0), with no computer beside it.
 
    Half a gigabyte takes a while, so it runs behind everything (nettask_behind): whoever else wants the network has it at once,
    and this goes on from its last byte after, as it does when the connection breaks. The file comes straight into the memory it
@@ -11,7 +11,7 @@
 #include "../../drivers/fat.h"
 #include "bearssl.h"
 #ifndef STT_URL
-#ifndef LLM_URL                         /* 30.0.0: her hearing, 54 MB, comes first: the same way, the same button */
+#ifndef LLM_URL                         /* 28.1.0: her hearing, 54 MB, comes first: the same way, the same button */
 #define STT_URL "https://github.com/nulljosh/joshuatree/releases/download/hearing-1/HEARING.STT"
 #else
 #define STT_URL ""                      /* the check of the chat model's download alone */

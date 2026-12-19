@@ -79,7 +79,7 @@ static void edges_of(const struct css_style *s, int cw, struct edges *e) {
 }
 static int control(const struct L *l, int k, const struct css_style *s, int *w, int *h, const char **label, unsigned *ln);
 static int picture(const struct L *l, int k) { return is_tag(l, k, "img") || (is_tag(l, k, "canvas") && dom_attr(l->d, k, "data-jt-canvas", 0, 0)); }   /* 26.23.0: a <canvas> a script drew on is sized and drawn as an image is */
-/* 29.0.0: the height a percentage inside k's box is of, or -1 where it is not set: the block k is in, cw wide, by its own height or its aspect-ratio. */
+/* 28.1.0: the height a percentage inside k's box is of, or -1 where it is not set: the block k is in, cw wide, by its own height or its aspect-ratio. */
 static int box_height(const struct L *l, int k, int cw) {
     int p = l->d->n[k].parent; const struct css_style *s = 0;
     while (p > 0 && (s = S(l, p)) && s->display == CSS_D_INLINE) p = l->d->n[p].parent;   /* a <picture> round it */

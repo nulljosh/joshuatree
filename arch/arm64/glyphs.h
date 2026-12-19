@@ -58,7 +58,7 @@ static int glyph_in(int kind, int level, int x, int y) {
         long a = 50, b = 104, ai = 30, bi = 84;
         if ((long)dx * dx * b * b + (long)dy * dy * a * a <= a * a * b * b && (long)dx * dx * bi * bi + (long)dy * dy * ai * ai >= ai * ai * bi * bi) return 1;
         return g_capsule(x, y, 28, 128, 228, 128, 11); }
-    case GL_SPEECH:  /* 29.0.0: Samantha, a speech bubble with three dots cut out of it */
+    case GL_SPEECH:  /* 28.1.0: Samantha, a speech bubble with three dots cut out of it */
         return (g_box(x, y, 20, 40, 236, 178, 52) || g_capsule(x, y, 84, 160, 66, 214, 16)) && !g_circle(x, y, 78, 109, 15) && !g_circle(x, y, 128, 109, 15) && !g_circle(x, y, 178, 109, 15);
     case GL_CHECK:   /* 9.2.0: the tick by the language in use */
         return g_capsule(x, y, 40, 136, 100, 196, 22) || g_capsule(x, y, 100, 196, 220, 60, 22);

@@ -450,7 +450,7 @@ static unsigned put_dec(char *o, unsigned long v) {   /* decimal digits of v at 
     while (n) o[k++] = t[--n];
     return k;
 }
-/* Samantha on the Pi itself (29.0.0): llm.c runs a chat model off the card, llm_card.c loads it. She answers with it when the
+/* Samantha on the Pi itself (28.1.0): llm.c runs a chat model off the card, llm_card.c loads it. She answers with it when the
    service cannot be reached, and `llm QUESTION` asks it whatever the network does. It runs where the network's wait does, in
    sam_net beside the desktop, so a window still moves while she thinks. */
 #include "llm.h"
@@ -1087,7 +1087,7 @@ static void hear_post(const short *pcm, unsigned got, char *raw) {   /* the samp
     if (!sv || (n = hear_direct(sv, pcm, got, raw, &status)) < 0) { kputs("hear: no words (no service answered)\n"); return; }
     heard(raw, (unsigned)n);
 }
-/* 30.0.0: with the hearing model on the card (stt.c) she hears here, and nothing said leaves this computer. It runs where her
+/* 28.1.0: with the hearing model on the card (stt.c) she hears here, and nothing said leaves this computer. It runs where her
    answers do, beside the desktop. If it cannot, the service hears as before. */
 #include "stt.h"
 static unsigned ear_got; static int ear_n, ear_done; static char ear_out[ASK_MAX + 1]; static struct stt_stat ear_stat;
@@ -1337,7 +1337,7 @@ static int sam_first(void) { return sam_begin(sam_q, sam_qn); }
 static void sam_drop(void) {   /* a sign-out: the question in flight ends here, so her answer and what it does never reach the next person */
     if (vm_state == 5) { if (nettask_doing(ear_work)) nettask_stop(); vm_state = 0; }
     if (sam_state && nettask_doing(sam_net)) nettask_stop();
-    int was = sam_state;                          /* 30.0.0: an answer that is finished is forgotten too, not only one in flight */
+    int was = sam_state;                          /* 28.1.0: an answer that is finished is forgotten too, not only one in flight */
     sam_state = turn_due = turn_done = wx_want = turn_local = only_local = 0;
     llm_forget();                                 /* the model still knows what it was asked, and the recording is where stt.c read it */
     accounts_wipe(ear_out, sizeof ear_out); if (stt_sound() && ear_got) accounts_wipe(stt_sound(), ear_got * 2); ear_got = 0;
