@@ -43,7 +43,9 @@ for name, cap in LIMIT.items():
     kb = os.path.getsize(p) // 1024
     if kb > cap: fails.append(f"landing/hero/{name} is {kb} KB, over {cap}")
     if f"hero/{name}" not in html: fails.append(f"the page never uses hero/{name}")
-    if name.endswith("mp4"): long[name] = seconds(p)
+    if name.endswith("mp4"):
+        long[name] = seconds(p); v = hashlib.sha256(open(p, "rb").read()).hexdigest()[:10]
+        if f"hero/{name}?v={v}" not in html: fails.append(f"hero/{name} is a new film at an old address, so browsers keep the one they have: its ?v= should be {v} (hero.py cut writes it)")
 
 cues = json.loads((re.search(r"data-cues='([^']*)'", html) or [0, "[]"])[1])
 if [t for _, t in cues] != [t for _, t in CUES]: fails.append("the page's cues are not the film's running order: python3 tools/film/hero.py cut DIR writes them")

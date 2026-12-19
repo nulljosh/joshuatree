@@ -31,11 +31,10 @@ static uint8_t *exact(const uint8_t *src, uint32_t n) {
     return c;
 }
 
-static int count_zero_crossings(const uint8_t *pcm, uint32_t n) {
+static int count_zero_crossings(const int16_t *pcm, uint32_t n) {
     int crossings = 0;
     for (uint32_t i = 1; i < n; i++) {
-        int prev = (int)pcm[i-1] - 128;
-        int curr = (int)pcm[i] - 128;
+        int prev = pcm[i-1], curr = pcm[i];
         if ((prev < 0 && curr >= 0) || (prev >= 0 && curr < 0)) crossings++;
     }
     return crossings;
@@ -45,68 +44,70 @@ int main(int argc, char **argv) {
     const char *dir = argc > 1 ? argv[1] : ".";
     uint32_t n;
     struct mp3 m;
-    uint8_t out[8192];
+    static int16_t out[16384];
 
     /* golden values: mono at 22050 Hz */
     uint8_t *mono22 = slurp(dir, "mono22.mp3", &n); uint32_t n0 = n;
     CHECK(mp3_open(&m, mono22, n) == MP3_OK);
     CHECK(m.rate == 22050 && m.channels == 1);
     uint32_t samples = 0;
-    uint8_t big_out[32768];
-    while (samples < sizeof(big_out)) {
-        uint32_t r = mp3_read8(&m, big_out + samples, sizeof(big_out) - samples);
+    static int16_t big_out[131072];
+    const uint32_t most = 32768, most2 = 65536;   /* frames: mono, then stereo */
+    while (samples < most) {
+        uint32_t r = mp3_read16(&m, big_out + samples, most - samples);
         if (!r) break;
         samples += r;
     }
     CHECK(samples > 20000 && samples < 25000);
-    int lo = 255, hi = 0;
+    int lo = 32767, hi = -32768;
     for (uint32_t i = 0; i < samples; i++) {
         if (big_out[i] < lo) lo = big_out[i];
         if (big_out[i] > hi) hi = big_out[i];
     }
     printf("mp3-host: mono peak-to-peak %d\n", hi - lo);
-    CHECK(hi - lo > 25 && hi - lo < 60);                            /* ffmpeg's default sine is 1/8 scale: about 32 steps in 8 bits */
+    CHECK(hi - lo > 6400 && hi - lo < 15360);                       /* ffmpeg's default sine is 1/8 scale: about 8192 from bottom to top */
+    { int odd = 0; for (uint32_t i = 0; i < samples; i++) odd += (big_out[i] & 255) != 0; CHECK(odd > 15000); }   /* 28.0.0: the low byte is sound too, not 8 bits widened */
     int hz = (int)((uint64_t)count_zero_crossings(big_out + 2304, samples - 2304) * m.rate / (2ull * (samples - 2304)));
     CHECK(hz >= 430 && hz <= 450);                                  /* the 440 Hz sine came back at 440 Hz */
 
     /* chunked reads must equal one big read: a frame that straddles two calls keeps its tail */
     { struct mp3 a, b; mp3_open(&a, mono22, n0); mp3_open(&b, mono22, n0);
-      static uint8_t whole[32768], parts[32768]; uint32_t wn = 0, pn = 0, r;
-      while ((r = mp3_read8(&a, whole + wn, sizeof whole - wn)) > 0) wn += r;
-      while (pn < sizeof parts && (r = mp3_read8(&b, parts + pn, 1000 < sizeof parts - pn ? 1000 : sizeof parts - pn)) > 0) pn += r;
-      CHECK(wn == pn && wn > 20000 && memcmp(whole, parts, wn) == 0); }
+      static int16_t whole[32768], parts[32768]; uint32_t wn = 0, pn = 0, r;
+      while ((r = mp3_read16(&a, whole + wn, 32768 - wn)) > 0) wn += r;
+      while (pn < 32768 && (r = mp3_read16(&b, parts + pn, 1000 < 32768 - pn ? 1000 : 32768 - pn)) > 0) pn += r;
+      CHECK(wn == pn && wn > 20000 && memcmp(whole, parts, wn * 2) == 0); }
     /* total length and seek: 1 s of 22050 Hz, and seeking must land on the same samples as playing through */
-    { struct mp3 a, b; static uint8_t full[32768], part[4096];
+    { struct mp3 a, b; static int16_t full[32768], part[4096];
       mp3_open(&a, mono22, n0); uint32_t got = 0, r;
       CHECK(a.frames > 21000 && a.frames < 25000);
-      while ((r = mp3_read8(&a, full + got, sizeof full - got)) > 0) got += r;
+      while ((r = mp3_read16(&a, full + got, 32768 - got)) > 0) got += r;
       mp3_open(&b, mono22, n0);
       CHECK(mp3_seek(&b, 9000) == MP3_OK && b.next == 9000);
-      uint32_t pr = mp3_read8(&b, part, 4000); CHECK(pr == 4000 && b.next == 13000);
+      uint32_t pr = mp3_read16(&b, part, 4000); CHECK(pr == 4000 && b.next == 13000);
       long diff = 0; for (uint32_t i = 1200; i < 4000; i++) diff += abs((int)part[i] - (int)full[9000 + i]);
-      CHECK(diff / 2800 <= 2);                               /* same audio after the first frame of warm-up */
-      CHECK(mp3_seek(&b, 0) == MP3_OK && mp3_read8(&b, part, 2000) == 2000);
+      CHECK(diff / 2800 <= 512);                             /* same audio after the first frame of warm-up */
+      CHECK(mp3_seek(&b, 0) == MP3_OK && mp3_read16(&b, part, 2000) == 2000);
       CHECK(mp3_seek(&b, 99999999) == MP3_OK);               /* past the end clamps, no crash */
-      long diff0 = 0; for (uint32_t i = 1200; i < 2000; i++) diff0 += abs((int)part[i] - (int)full[i]); CHECK(diff0 / 800 <= 2); }
+      long diff0 = 0; for (uint32_t i = 1200; i < 2000; i++) diff0 += abs((int)part[i] - (int)full[i]); CHECK(diff0 / 800 <= 512); }
     /* a damaged frame mid-song must not stop the read: mp3_open's header scan counts it, and the player ends a song only
        when it has sent `frames` samples, so a read that stopped short left the song hanging for ever (found in the Music QA) */
-    { struct mp3 a, b; static uint8_t sink[8192]; uint32_t got = 0, r, all = 0;
+    { struct mp3 a, b; static int16_t sink[8192]; uint32_t got = 0, r, all = 0;
       mp3_open(&a, mono22, n0);
-      while (got < 576 * 10 && (r = mp3_read8(&a, sink, 576 * 10 - got)) > 0) got += r;   /* a.pos is now the start of frame 10 */
+      while (got < 576 * 10 && (r = mp3_read16(&a, sink, 576 * 10 - got)) > 0) got += r;   /* a.pos is now the start of frame 10 */
       uint8_t *bad = exact(mono22, n0);
       for (uint32_t k = 4; k < 14 && a.pos + k < n0; k++) bad[a.pos + k] = 0xFF;   /* its side info */
       CHECK(mp3_open(&b, bad, n0) == MP3_OK);
-      while ((r = mp3_read8(&b, sink, sizeof sink)) > 0) all += r;
+      while ((r = mp3_read16(&b, sink, 8192)) > 0) all += r;
       CHECK(all == b.frames);
-      CHECK(mp3_seek(&b, 8000) == MP3_OK && mp3_read8(&b, sink, 2000) == 2000);          /* and a seek past it still lands */
+      CHECK(mp3_seek(&b, 8000) == MP3_OK && mp3_read16(&b, sink, 2000) == 2000);          /* and a seek past it still lands */
       mp3_close(&a); mp3_close(&b); free(bad); }
     /* stereo at 44100 Hz */
     uint8_t *stereo44 = slurp(dir, "stereo44.mp3", &n);
     CHECK(mp3_open(&m, stereo44, n) == MP3_OK);
     CHECK(m.rate == 44100 && m.channels == 2);
     samples = 0;
-    while (samples < sizeof(big_out)) {
-        uint32_t r = mp3_read8(&m, big_out + samples, sizeof(big_out) - samples);
+    while (samples < most2) {
+        uint32_t r = mp3_read16(&m, big_out + samples * 2, most2 - samples);
         if (!r) break;
         samples += r;
     }
@@ -114,7 +115,7 @@ int main(int argc, char **argv) {
 
     /* rewind */
     mp3_rewind(&m);
-    uint32_t samples_after_rewind = mp3_read8(&m, out, 1000);
+    uint32_t samples_after_rewind = mp3_read16(&m, out, 1000);
     CHECK(samples_after_rewind > 900);
 
     /* bad inputs */

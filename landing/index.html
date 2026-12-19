@@ -639,6 +639,26 @@ p,li,.sub{text-wrap:pretty}
     color: #fff; background: rgba(10, 20, 46, .42); border: 1px solid rgba(255, 255, 255, .28); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
   .hero-pause[hidden], .hero-pause .i-play, .hero-pause.paused .i-pause { display: none; }
   .hero-pause.paused .i-play { display: block; }
+  /* 28.0.0, Joshua: "if you click into it, it should let you control it right there and then, and fade back into the demo
+     after a minute of inactivity". The words step aside at the click, the film plays on while the machine starts over it. */
+  .hero-card:not(.live) .hero-shot, .hero-card:not(.live) .hero-film { cursor: pointer; }
+  .hero-shot iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #000; opacity: 0; transition: opacity .6s; }
+  .hero-card.live .hero-shot iframe { opacity: 1; }
+  .hero-copy, .hero-card::before { transition: opacity .4s; }
+  .hero-live { position: absolute; right: 18px; bottom: 18px; z-index: 2; height: 44px; padding: 0 18px; border-radius: 999px; cursor: pointer; font: 600 var(--t15)/1 var(--font);
+    color: #fff; background: rgba(10, 20, 46, .72); border: 1px solid rgba(255, 255, 255, .3); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+  .hero-live:hover { background: rgba(10, 20, 46, .86); }
+  .hero-live:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+  .localnav { transition: opacity .3s, visibility 0s; } .hero-used .localnav { opacity: 0; visibility: hidden; transition: opacity .3s, visibility 0s .3s; }   /* it lies over the machine's menu bar */
+  @media (max-width: 520px) { .hero-live { display: none; } }   /* Try it is right above, and a tap on the film does the same */
+  .hero-card.live .hero-live { right: auto; left: 18px; }
+  .hero-card.waking .hero-pause, .hero-card.live .hero-pause, html.demo .hero-live { display: none; }
+  @media (min-width: 901px) {
+    .hero-card.waking .hero-copy, .hero-card.waking::before, .hero-card.live .hero-copy, .hero-card.live::before { opacity: 0; }
+    .hero-card.waking .hero-copy, .hero-card.live .hero-copy { visibility: hidden; transition: opacity .4s, visibility 0s .4s; }
+    .hero-card.live .hero-shot { z-index: 1; }
+  }
+  @media (prefers-reduced-motion: reduce) { .hero-shot iframe, .hero-copy, .hero-card::before { transition: none; } }
   @media (prefers-reduced-motion: reduce) { .hero .eyebrow a::after { animation: none; } }
 
   /* 14.1.0, Joshua: "combine the screenshot and the image above, should be one not two". The desktop shot is the hero
@@ -657,6 +677,8 @@ p,li,.sub{text-wrap:pretty}
     .hero .boot-btn, .hero-ghost { min-width: 240px; justify-content: center; }
     .hero-card .hero-shot { order: 2; position: relative; inset: auto; z-index: 0; width: 100%; aspect-ratio: 27 / 20; border-radius: 18px; overflow: hidden; }
     .hero-pause { left: auto; right: 24px; bottom: 24px; }
+    .hero-live, .hero-card.live .hero-live { left: 24px; right: auto; bottom: 24px; }
+    .hero-card.live { padding-bottom: 68px; } .hero-card.live .hero-shot { aspect-ratio: 16 / 9; } .hero-card.live .hero-live { bottom: 12px; }
   }
   html.demo .hero-card { width: 100%; aspect-ratio: auto; padding: 120px 20px 96px; }
   html.demo .hero-pause { display: none; }
@@ -745,14 +767,15 @@ p,li,.sub{text-wrap:pretty}
   <div class="hero-card">
     <div class="hero-shot">
       <picture><source media="(max-width: 900px)" srcset="hero/desktop-phone.webp"><img src="hero/desktop.webp" alt="The Joshua Tree desktop: glass dunes at dusk, the menu bar and the dock" width="1920" height="1080" fetchpriority="high"></picture>
-      <video class="hero-film" id="hero-film" muted loop playsinline preload="none" width="1920" height="1080" data-cues='[[0.0, "open files"], [5.47, "play depths"], [18.97, "open notes"], [25.43, "ctrl and an arrow"], [29.3, "open weather"], [34.47, "open calendar"], [42.2, "play bricks"], [54.2, "ask samantha"], [66.23, "open stocks"], [72.43, "play chess"], [81.23, "open jmux"], [87.67, "play solitaire"], [97.83, "launchpad"], [102.2, "open epiphany"], [110.07, "play hamurapi"], [119.43, "open airwell"], [125.97, "play paddle"], [140.23, "open kernel"], [144.83, "open patois"], [152.5, "play snake"], [163.53, "open scrounger"], [168.1, "go dark"]]' aria-label="A film of the desktop: each app opens in turn and is used"></video>
+      <video class="hero-film" id="hero-film" muted loop playsinline preload="none" width="1920" height="1080" data-cues='[[0.0, "open files"], [5.47, "play depths"], [22.9, "open notes"], [29.37, "ctrl and an arrow"], [33.23, "open weather"], [38.4, "open calendar"], [46.13, "play bricks"], [58.13, "ask samantha"], [70.17, "open stocks"], [76.37, "play chess"], [85.17, "open jmux"], [91.6, "play solitaire"], [101.77, "launchpad"], [106.13, "open epiphany"], [114.0, "play hamurapi"], [123.37, "open airwell"], [129.9, "play paddle"], [144.17, "open kernel"], [148.77, "open patois"], [156.43, "play snake"], [167.47, "open scrounger"], [172.03, "go dark"]]' aria-label="A film of the desktop: each app opens in turn and is used"></video>
     </div>
     <div class="hero-copy">
       <h1>A computer, <em>from scratch.</em></h1>
       <p class="hero-sub">Free and open source. Runs on a Raspberry Pi, a PC, or right here.</p>
       <p class="hero-cta"><a class="boot-btn" href="?demo">Try it in your browser</a><a class="hero-ghost" href="https://github.com/nulljosh/joshuatree/releases/latest/download/joshuatree.iso">Download for PC</a></p>
-      <p class="eyebrow" data-latest="27: Real sites"><span class="prompt">joshua@tree %</span><a href="https://github.com/nulljosh/joshuatree/releases"><span id="kernel-version" class="kernel-version"></span></a></p>
+      <p class="eyebrow" data-latest="28: Sound in and out"><span class="prompt">joshua@tree %</span><a href="https://github.com/nulljosh/joshuatree/releases"><span id="kernel-version" class="kernel-version"></span></a></p>
     </div>
+    <button class="hero-live" id="hero-live" type="button" data-idle="60" hidden>Click to use it</button>
     <button class="hero-pause" id="hero-pause" type="button" aria-label="Pause the film" hidden><svg class="i-pause" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4 3h3v10H4zM9 3h3v10H9z" fill="currentColor"/></svg><svg class="i-play" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M5 3l8 5-8 5z" fill="currentColor"/></svg></button>
   </div>
 </header>
@@ -773,7 +796,7 @@ p,li,.sub{text-wrap:pretty}
     <div class="tile"><p><strong>Its own HTTPS, no Mac needed.</strong> TLS 1.2 written for the Pi, trusting the same root certificates as Firefox. Type sam and the Pi asks Samantha itself, and she still runs her actions, like keeping a note, opening an app or building you a new one. update fetches a signed release straight from GitHub the same way.</p></div>
     <div class="tile"><p><strong>It checks itself.</strong> Type gpu test and the Pi proves its graphics chip step by step: bring-up, a clear, a fill and a copy. No second computer needed.</p></div>
     <div class="tile"><p><strong>Print and scan.</strong> Send a note to any AirPrint printer, or scan a page straight into Photos. It finds the printer on the network by itself.</p></div>
-    <div class="tile"><p><strong>Wi-Fi, Bluetooth and sound.</strong> It joins your network, pairs mice, keyboards and headphones, and plays the music you own.</p></div>
+    <div class="tile"><p><strong>Wi-Fi, Bluetooth and sound.</strong> It joins your network, pairs mice, keyboards and headphones, and plays the music you own in stereo.</p></div>
     <div class="tile"><p><strong>Now on a 64-bit PC.</strong> The same desktop boots on 64-bit PC firmware (UEFI), in an emulator for now. A real PC from a USB stick is next.</p></div>
   </div>
   <p class="sub" style="margin-top:16px"><a href="https://github.com/nulljosh/joshuatree/blob/main/docs/GUIDE.md">Put it on your own Pi</a></p>
@@ -958,7 +981,7 @@ p,li,.sub{text-wrap:pretty}
     </div>
   </nav>
   <div class="foot-bar">
-    <p class="foot-meta">Joshua Tree v<span data-fact="version">27.0.0</span> &middot; Apache License 2.0 &middot; &copy; 2026 Joshua Trommel &middot; Made with <span class="heart">&hearts;</span> in Vancouver, BC</p>
+    <p class="foot-meta">Joshua Tree v<span data-fact="version">28.0.0</span> &middot; Apache License 2.0 &middot; &copy; 2026 Joshua Trommel &middot; Made with <span class="heart">&hearts;</span> in Vancouver, BC</p>
   </div>
   <div class="foot-landscape" aria-hidden="true"><canvas></canvas></div>
 </footer>
@@ -1078,7 +1101,7 @@ p,li,.sub{text-wrap:pretty}
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');
     var el = document.documentElement;
     try {
-      if (on && el.requestFullscreen) el.requestFullscreen().catch(function () {});
+      if (on && el.requestFullscreen && !/[?&]live\b/.test(location.search)) el.requestFullscreen().catch(function () {});
       else if (!on && document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function () {});
     } catch (e) { /* the fixed-position box already did the job */ }
     window.dispatchEvent(new Event('resize')); // embed.js re-letterboxes the canvas on resize
@@ -1171,7 +1194,7 @@ p,li,.sub{text-wrap:pretty}
   // row below instead, where inject-landing-facts.py keeps it honest.
   var items = [
     'A whole computer, built from nothing',
-    'Your notes, reminders and calendar, built right in',
+    'Notes, reminders and calendar, built in',
     'Live weather, right where you are',
     'Two apps side by side, drag them anywhere',
     'Running right here in your browser'
@@ -1208,12 +1231,12 @@ p,li,.sub{text-wrap:pretty}
 (function () {
   var film = document.getElementById('hero-film'), btn = document.getElementById('hero-pause');
   if (!film || !btn || document.documentElement.classList.contains('demo')) return;
-  var cues = JSON.parse(film.getAttribute('data-cues')), said = '', inView = true;
+  var cues = JSON.parse(film.getAttribute('data-cues')), said = '', inView = true, busy = false;
   var held = (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) || !!(navigator.connection && navigator.connection.saveData);
   function show() { btn.classList.toggle('paused', held); btn.setAttribute('aria-label', held ? 'Play the film' : 'Pause the film'); }
   function run() {
-    if (held || !inView) { film.pause(); return; }
-    if (!film.src) film.src = matchMedia('(max-width: 900px)').matches ? 'hero/demo-phone.mp4?v=26.28.0' : 'hero/demo.mp4?v=26.28.0';
+    if (held || !inView || busy) { film.pause(); return; }
+    if (!film.src) film.src = matchMedia('(max-width: 900px)').matches ? 'hero/demo-phone.mp4?v=ba22f42719' : 'hero/demo.mp4?v=68f08e831f';
     film.play().catch(function () { held = true; show(); });   // a browser that blocks autoplay: the button starts it
   }
   film.addEventListener('playing', function () { film.classList.add('on'); });
@@ -1222,12 +1245,57 @@ p,li,.sub{text-wrap:pretty}
     if (text && text !== said && window.jtEyebrow) { said = text; window.jtEyebrow.hold(text); }
   });
   btn.addEventListener('click', function () { held = !held; show(); run(); });
+  window.jtFilm = { hold: function (on) { busy = on; run(); } };   // the live machine is over it
   show(); btn.hidden = false;
   function start() {
     if ('IntersectionObserver' in window) new IntersectionObserver(function (es) { inView = es[es.length - 1].isIntersecting; run(); }, { threshold: 0.15 }).observe(film);
     else run();
   }
   if (document.readyState === 'complete') start(); else window.addEventListener('load', start);
+})();
+// 28.0.0: a click on the film (or its button) starts the real machine in its place: this same page in an iframe, as only the
+// machine (?full), with no tour (?live). Its picture fades in once the desktop is up. After data-idle seconds with no mouse,
+// touch or key in it, or at Back to the film, the film fades back and the machine is taken out, memory and all.
+(function () {
+  var card = document.querySelector('.hero-card'), shot = card && card.querySelector('.hero-shot'), btn = document.getElementById('hero-live'), film = document.getElementById('hero-film');
+  if (!shot || !btn || !film || !window.WebAssembly || document.documentElement.classList.contains('demo')) return;
+  var frame = null, last = 0, watch = 0;
+  function touched() { last = Date.now(); }
+  function label(t) { btn.textContent = t; }
+  function start() {
+    if (frame) return;
+    if (matchMedia('(max-width: 520px)').matches) { document.querySelector('.hero-cta a').click(); return; }   // a phone: the whole screen, or it is too small to use
+    touched(); card.classList.add('waking'); label('Starting...');
+    frame = document.createElement('iframe'); frame.title = 'Joshua Tree, running live. Shift and Escape together let go of the keyboard.'; frame.allow = 'autoplay'; frame.src = '?full&desktop&live';
+    shot.appendChild(frame); watch = setInterval(tick, 250);
+  }
+  function up() {   // the desktop is on the screen: the kernel has said so, and the film plays until then, not the boot picture
+    var d = frame.contentDocument, logo = d && d.getElementById('boot-logo'), c = d && d.getElementById('screen_canvas');
+    return !!(logo && logo.hidden && c && c.width >= 640 && c.style.display === 'block' && frame.contentWindow.__jt.serial.indexOf('menubarredraw') >= 0);
+  }
+  var seen = 0;
+  function tick() {
+    if (!card.classList.contains('live')) {
+      var ready = false; try { ready = up(); } catch (e) {}
+      if (!ready) { seen = 0; if (Date.now() - last > 60000) stop(); return; }   // it never started: the film goes on
+      if (!seen) { seen = Date.now(); return; }
+      if (Date.now() - seen < 700) return;   // its first picture is drawn
+      ['pointerdown', 'pointermove', 'touchstart', 'touchmove', 'wheel', 'keydown'].forEach(function (n) { frame.contentWindow.addEventListener(n, touched, { capture: true, passive: true }); });
+      touched(); card.classList.add('live'); card.classList.remove('waking'); document.body.classList.add('hero-used'); label('Back to the film'); window.jtFilm.hold(true);
+      frame.contentWindow.focus(); var box = frame.contentDocument.getElementById('v86-embed'); if (box) box.focus({ preventScroll: true });
+      return;
+    }
+    if (Date.now() - last >= btn.getAttribute('data-idle') * 1000) stop();
+  }
+  function stop() {
+    if (!frame) return;
+    var old = frame, had = document.activeElement === old, shown = card.classList.contains('live'); frame = null; seen = 0; clearInterval(watch);
+    card.classList.remove('live', 'waking'); document.body.classList.remove('hero-used'); label('Click to use it'); window.jtFilm.hold(false); if (had) btn.focus({ preventScroll: true });
+    if (shown) setTimeout(function () { old.remove(); }, 700); else old.remove();
+  }
+  btn.addEventListener('click', function () { if (frame) stop(); else start(); });
+  card.addEventListener('click', function (e) { if (!frame && !e.target.closest('a, button') && !String(getSelection())) start(); });
+  btn.hidden = false;
 })();
 // v51: reveal-on-scroll + one parallax layer, direct request ("add scroll
 // animation with parallax"). IntersectionObserver for the reveal (a real,

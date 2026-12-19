@@ -6,7 +6,7 @@ Joshua Tree is an operating system. Your notes, reminders and files stay on your
 
 ## What leaves your device
 - **Samantha.** Your question and the recent conversation go to her service, turing.jaybulb.com, which runs on Cloudflare. The Pi encrypts them (HTTPS). The PC version doesn't yet, so someone on your network could read them. If she needs to read a file or look something up to answer, that text goes too. The service doesn't save conversations. To answer, it may search Wikipedia or DuckDuckGo for your question. You can point a Pi at a service of your own in `JT/SAMANTHA.TXT`.
-- **The microphone.** It listens only while you hold Space or run `mic`. The recording goes to our service on Cloudflare to be turned into text, and isn't saved.
+- **The microphone.** It listens only while you hold Space or run `mic` (`mictest` on a PC). What you say with Space held goes to our service on Cloudflare to be turned into text, and isn't saved. What `mic` and `mictest` hear never leaves your device.
 - **Her voice.** The words she says aloud go to ElevenLabs to be spoken. The finished audio is kept for up to a day, so the same line isn't made twice.
 - **Weather and the map.** Your rough location comes from your internet address. It is used to fetch the forecast (Open-Meteo) and, on a PC, a map of your area.
 - **Spotify, mail and calendars.** Only if you set them up. Their keys stay on your card and are sent only to sign in. Spotify's pass through Samantha's service, which doesn't save them.

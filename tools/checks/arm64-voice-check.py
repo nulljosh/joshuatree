@@ -10,15 +10,22 @@ Usage: tools/checks/arm64-voice-check.py   (from the repo root)
 import http.server, json, math, re, os, shutil, socket, subprocess, sys, tempfile, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from turing_stub import serve
+from sdcard import PART, build_card
 
 root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 arch = os.path.join(root, "arch/arm64")
-if not all(shutil.which(t) for t in ("clang", "ld.lld", "openssl", "qemu-system-aarch64")):
-    print("SKIP: clang, ld.lld, openssl or qemu-system-aarch64 not installed"); sys.exit(0)
+if not all(shutil.which(t) for t in ("clang", "ld.lld", "openssl", "qemu-system-aarch64", "mcopy")):
+    print("SKIP: clang, ld.lld, openssl, mtools or qemu-system-aarch64 not installed"); sys.exit(0)
 tmp = tempfile.mkdtemp()
+sys.path.insert(0, os.path.join(root, "tools", "media"))
+from musicfix import wav
+SONG = 14                                            # seconds of 16-bit stereo, 28.0.0's own format
+card = tmp + "/card.img"; build_card(card, False); open(tmp + "/SONG.WAV", "wb").write(wav(2, 16, 44100, SONG, (440, 660)))
+for c in (["mmd", "::JT"], ["mmd", "::JT/MUSIC"], ["mcopy", tmp + "/SONG.WAV", "::JT/MUSIC/SONG.WAV"]):
+    subprocess.run([c[0], "-i", "%s@@%d" % (card, PART * 512), *c[1:]], env=dict(os.environ, MTOOLS_SKIP_CHECK="1"), capture_output=True)
 fails = []
 def check(what, ok, detail=""):
-    print(("  ok: " if ok else "  FAIL: ") + what + ("" if ok or not detail else " :: " + detail))
+    print(("  ok: " if ok else "  FAIL: ") + what + ("" if ok or not detail else " :: " + str(detail)))
     if not ok: fails.append(what)
 CLIP = bytes(128 + int(60 * math.sin(i / 5)) for i in range(6400))
 spoke, calls, refuse = [], [], [False]
@@ -43,6 +50,7 @@ class Boot:
         self.q = subprocess.Popen(["qemu-system-aarch64", "-machine", "virt", "-cpu", "cortex-a72", "-m", "256",
                                    "-global", "virtio-mmio.force-legacy=false", "-netdev", "user,id=n", "-device",
                                    "virtio-net-device,netdev=n", "-device", "ramfb", "-device", "virtio-keyboard-device",
+                                   "-drive", "if=none,id=card,format=raw,file=" + card, "-device", "virtio-blk-device,drive=card",
                                    "-display", "none", "-serial", "file:" + self.log, "-qmp", "unix:%s,server,nowait" % sock,
                                    "-kernel", os.path.join(arch, "kernel8.elf")], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         if not self.wait_for("M2 input ready", 30): raise SystemExit("FAIL: did not boot: %r" % self.uart()[-600:])
@@ -95,6 +103,17 @@ try:
     check("the chat view drew the face", "face: on" in outf, outf[-300:])
     check("the mouth moved with her voice", len(mouths) >= 2 and max(mouths) > 0, repr(mouths) + outf[-300:])
     b.key("esc"); time.sleep(0.5)
+    # 28.0.0: over a song. She waits for the second or so Music has queued, speaks alone, and the song goes on from there
+    n = len(b.uart()); b.key("f1"); time.sleep(0.5)
+    for ch in "music": b.key(ch)
+    b.key("ret"); b.wait_for("music: library", 20); time.sleep(1); b.key("spc"); time.sleep(2)
+    said = b.uart().count("voice: queued"); b.key("f2"); time.sleep(0.5)
+    b.ask("sam hi"); b.wait_for("voice: queued", 60, said + 1); over = b.uart()[n:]
+    b.wait_for("music: ended", SONG + 30); time.sleep(1.5); song = b.uart()[n:]
+    streams = [(int(f), int(hz)) for f, hz in re.findall(r"audio: app stream (\d+) frames at (\d+) Hz", song)]
+    check("she speaks while a song plays, not after it", "voice: queued 6400 samples" in over and "music: ended" not in over, song[-500:])
+    check("her clip has the sound to itself, between two parts of the song", len(streams) > 2 and (6400, 16000) in streams[1:-1], streams)
+    check("the song loses and repeats nothing", sum(f for f, hz in streams if hz == 44100) == SONG * 44100, streams)
     out = b.uart()
     refuse[0] = True
     b.ask("sam again")
@@ -107,4 +126,4 @@ finally:
     shutil.rmtree(tmp, ignore_errors=True)
 if fails:
     print("FAIL: %d of the voice checks failed" % len(fails)); sys.exit(1)
-print("PASS: [[say TEXT]] is fetched from the service's /api/speak and queued into the Pi's sound ring; a refusal leaves the caption")
+print("PASS: [[say TEXT]] is fetched from the service's /api/speak and queued into the Pi's sound ring, between two parts of a song that is playing; a refusal leaves the caption")

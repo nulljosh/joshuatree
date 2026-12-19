@@ -134,5 +134,8 @@ Everything here runs on the Pi by itself (Joshua, 2026-11-30: nothing may need t
 116. **Log in automatically (26.24.0).** Settings, Users, your name, Log in automatically, your password. Restart: the desktop comes up with no login. Log Out still asks.
 117. **The Mouse page (26.24.0).** Settings, Mouse: a faster Pointer speed moves the arrow faster at once, Natural scrolling turns the wheel round, and both are kept after a restart.
 118. **The clock has no lines (26.24.0).** As 113: the digits are whole while they move.
+119. **Stereo (28.0.0).** Headphones in the Pi's jack. Play a stereo song in Music: the two ears differ, there are no clicks, and the clock runs at the right speed. Then Paddle: the ball's click comes from the ball's side. Again with Bluetooth headphones.
+120. **The microphone (28.0.0).** A USB microphone in the Pi. `mic`, and whistle one note: it prints a pitch, and you hear yourself at the same pitch and speed.
+121. **A PC's own sound (28.0.0).** Start a PC made after 2004 from the stick. `beep` is heard from its speakers or headphones; `mictest` says what its microphone heard.
 
 Steps 1 to 3 are 10.0. Step 4 is 9.0's touch screen. Steps 5 to 9 are the 8.x fixes.

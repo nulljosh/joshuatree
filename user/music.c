@@ -55,8 +55,8 @@ static int dark JT_DATA;
 
 #define MAX_TRACKS 64
 #define MAX_BYTES  (3u << 20)   /* biggest song read whole into the heap */
-#define CHUNK      4096         /* bytes fed to SYS_AUDIO per call */
-#define LEAD_MIN   3072         /* keep about a third of a second queued (never under this, never over LEAD_MAX): */
+#define CHUNK      2048         /* frames fed to SYS_AUDIO per call: 8 KB of 16-bit stereo, the most one call takes */
+#define LEAD_MIN   3072         /* frames: keep about a third of a second queued (never under this, never over LEAD_MAX): */
 #define LEAD_MAX   8192         /* the volume is applied before a sample is queued, so what is queued is what is late */
 #define SEEK_MS    5000
 #define EAGAIN_    11
@@ -93,13 +93,13 @@ static struct mp3 mp JT_DATA;
 static unsigned *art JT_DATA = 0;        /* the playing song's cover, decoded once at load, on the heap (36 KB is too much for the image) */
 static int have_art JT_DATA = 0;
 static int is_mp3 JT_DATA; /* the open song is an MP3: w.rate and w.frames mirror it so the time math is one path */
-static unsigned char chunk[CHUNK] JT_DATA;
+static short chunk[CHUNK * 2] JT_DATA;
 static unsigned base JT_DATA = 0;         /* frame the current stream started at */
 static unsigned fed JT_DATA = 0;          /* frames queued since then */
 static int stream_live JT_DATA = 0;       /* the queue has taken a byte of this stream, so played is ours */
 static int sent_all JT_DATA = 0;          /* the last frame (with END) is queued */
 static unsigned played JT_DATA = 0;       /* jt_audio_status().played, last read */
-static unsigned queued_b JT_DATA = 0;     /* bytes waiting in the driver's ring after the last feed (the check reads it as `ahead`) */
+static unsigned queued_f JT_DATA = 0;     /* frames waiting in the driver's ring after the last feed (the check reads it as `ahead`) */
 static int pend JT_DATA = 0;              /* a stop is draining; finish it when the queue is idle */
 static int pend_state JT_DATA = 0, pend_kind JT_DATA = 0, pend_final JT_DATA = 0;
 static unsigned pend_pos JT_DATA = 0;
@@ -255,18 +255,18 @@ static void scan_library(void) {
 
 /* ---- decoders ---------------------------------------------------------------------------
    WAV through libjt/wav, MP3 through libjt/mp3 (minimp3 on a 64KB heap stack of its own, since a ring-3
-   program has a 4KB one). Either way the rest of the player sees w.rate and w.frames and src_read8. */
+   program has a 4KB one). Either way the rest of the player sees w.rate, w.channels, w.frames and src_read16. */
 static void close_song(void) { if (is_mp3) mp3_close(&mp); is_mp3 = 0; }
 static int open_mp3(const unsigned char *buf, unsigned len) {
     if (mp3_open(&mp, buf, len) != MP3_OK) return -1;
-    w.rate = mp.rate; w.frames = mp.frames; w.channels = 1; w.bits = 8; w.pcm = 0;
+    w.rate = mp.rate; w.frames = mp.frames; w.channels = mp.channels; w.bits = 16; w.pcm = 0;
     is_mp3 = 1;
     return 0;
 }
-static unsigned src_read8(unsigned from, unsigned char *out, unsigned n) {
-    if (!is_mp3) return wav_read8(&w, from, out, n);
+static unsigned src_read16(unsigned from, short *out, unsigned n) {   /* frames of w.channels samples */
+    if (!is_mp3) return wav_read16(&w, from, out, n);
     if (from != mp.next && mp3_seek(&mp, from) != MP3_OK) return 0;   /* only a seek or a restart lands here */
-    return mp3_read8(&mp, out, n);
+    return mp3_read16(&mp, out, n);
 }
 
 static void track_path(const struct track *t, char *path) {
@@ -477,7 +477,7 @@ static void go_next(int forward, int auto_advance) {
 /* One pass of the player: read the queue, finish a drain, feed more, notice the end. */
 static void tick(void) {
     struct jt_audio_status as;
-    queued_b = 0;
+    queued_f = 0;
     if (jt_audio_status(&as) <= 0) { as.playing = 0; as.queued = 0; as.space = 0; as.played = played; }
     played = as.played;
     if (pend) { if (as.playing) return; finalize(); }
@@ -486,25 +486,27 @@ static void tick(void) {
     unsigned lead = w.rate / 3;
     if (lead < LEAD_MIN) lead = LEAD_MIN;
     if (lead > LEAD_MAX) lead = LEAD_MAX;
-    for (int rounds = 0; rounds < 2 && !sent_all; rounds++) {
-        if (as.queued + 512 > lead) break;
+    unsigned fb = w.channels * 2u, ahead = as.queued / fb, room = as.space / fb;   /* 28.0.0: 16-bit, the song's own channels: fb bytes a frame */
+    for (int rounds = 0; rounds < 4 && !sent_all; rounds++) {
+        if (ahead + 512 > lead) break;
         unsigned from = base + fed;
         if (from >= w.frames) { sent_all = 1; break; }
         unsigned n = w.frames - from < CHUNK ? w.frames - from : CHUNK;
-        if (n > lead - as.queued) n = lead - as.queued;   /* top the queue up to the lead, not past it */
-        if (n > as.space) n = as.space;
+        if (n > lead - ahead) n = lead - ahead;   /* top the queue up to the lead, not past it */
+        if (n > room) n = room;
         if (n == 0) break;
-        unsigned got = src_read8(from, chunk, n);
+        unsigned got = src_read16(from, chunk, n);
         if (got == 0) { sent_all = 1; break; }
-        if (volume < 100) for (unsigned i = 0; i < got; i++) chunk[i] = (unsigned char)(128 + ((int)chunk[i] - 128) * volume / 100);
-        int r = jt_audio_play(chunk, got, w.rate, from + got >= w.frames ? JT_AUDIO_END : 0);
+        if (volume < 100) for (unsigned i = 0; i < got * w.channels; i++) chunk[i] = (short)((int)chunk[i] * volume / 100);
+        int r = jt_audio_play(chunk, got * fb, w.rate, JT_AUDIO_S16 | (w.channels == 2 ? JT_AUDIO_STEREO : 0) | (from + got >= w.frames ? JT_AUDIO_END : 0));
         if (r < 0) { set_msg("No sound card found"); stop_all(); return; }
         if (r == 0) break;
         if (!stream_live) played = 0;
-        fed += (unsigned)r; stream_live = 1; as.queued += (unsigned)r; as.space -= (unsigned)r;
-        if (from + (unsigned)r >= w.frames) sent_all = 1;
+        unsigned took = (unsigned)r / fb;
+        fed += took; stream_live = 1; ahead += took; room -= took;
+        if (from + took >= w.frames) sent_all = 1;
     }
-    queued_b = as.queued;
+    queued_f = ahead;
     if (sent_all && stream_live && !as.playing) { /* the whole song has been heard */
         say("music: ended ", tracks[cur].file, 0, 0);
         if (repeat == 2) start_track(cur);
@@ -754,7 +756,7 @@ void _start(int argc, char **argv) {
             if (t != last_log && file) {
                 last_log = t;
                 say2(state == ST_PLAYING ? "music: at playing pos=" : state == ST_PAUSED ? "music: at paused pos=" : "music: at stopped pos=",
-                     ms_of(pos_frames()), " ahead=", w.rate ? queued_b * 1000u / w.rate : 0);
+                     ms_of(pos_frames()), " ahead=", w.rate ? queued_f * 1000u / w.rate : 0);
             }
         }
         if (r == -EAGAIN_ || r == 0) {

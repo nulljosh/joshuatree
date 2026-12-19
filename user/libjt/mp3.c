@@ -241,7 +241,7 @@ static int load_frame(struct mp3 *m, struct mp3_work *w) {
     return 0;
 }
 
-uint32_t mp3_read8(struct mp3 *m, uint8_t *out, uint32_t n) {
+uint32_t mp3_read16(struct mp3 *m, int16_t *out, uint32_t n) {
     if (!m->decoder || !out || !n) return 0;
     struct mp3_work *w = (struct mp3_work *)m->decoder;
     uint32_t total = 0;
@@ -249,10 +249,12 @@ uint32_t mp3_read8(struct mp3 *m, uint8_t *out, uint32_t n) {
         if (w->pend_i >= w->pend_n) {                      /* frame used up: decode the next one */
             if (m->len - m->pos < 4 || load_frame(m, w) != 0) break;
         }
-        int i = w->pend_i++, v;                            /* a frame can straddle two calls: keep its tail */
-        if (m->channels == 2) { int l = w->pcm[i * 2], r = w->pcm[i * 2 + 1]; v = ((l + r) / 2 >> 8) + 128; }
-        else v = (w->pcm[i] >> 8) + 128;
-        out[total++] = (uint8_t)(v < 0 ? 0 : v > 255 ? 255 : v);
+        int i = w->pend_i++;                               /* a frame can straddle two calls: keep its tail */
+        int l, r;                                          /* a song cut together from mono and stereo frames keeps the first one's shape */
+        if (w->info.channels == 2) { l = w->pcm[i * 2]; r = w->pcm[i * 2 + 1]; } else l = r = w->pcm[i];
+        if (m->channels == 2) { out[total * 2] = (int16_t)l; out[total * 2 + 1] = (int16_t)r; }
+        else out[total] = (int16_t)((l + r) / 2);
+        total++;
     }
     m->next += total;
     return total;

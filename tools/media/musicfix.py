@@ -4,7 +4,7 @@
 A 16MB FAT16 disk (tools/mkdisk.sh) holding three songs, so no media rides in the kernel image:
 
   ALPHA.WAV   in the root:   440Hz tone, 8-bit mono 8000Hz, 30 s (240KB), long enough that it cannot end on its own during the check
-  MUSIC/BRAVO.WAV:           660Hz tone, 16-bit stereo 11025Hz, 12 s (529KB), exercises the downmix
+  MUSIC/BRAVO.WAV:           660Hz on the left and 550Hz on the right, 16-bit stereo 11025Hz, 12 s (529KB): each must come out on its own side
   MUSIC/CHARLIE.MP3:         880Hz, 22050Hz mono, 12 s (a committed fixture), so the MP3 path plays through the real decoder
   MUSIC/ZHUGE.WAV:           a valid WAV of 3.3MB, over the player's 3MB cap, so it must be refused
 
@@ -23,12 +23,13 @@ import math, os, struct, subprocess, sys, tempfile
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 
 
-def wav(ch, bits, rate, secs, tone):
+def wav(ch, bits, rate, secs, tone):   # tone: one for every channel, or one each
+    tones = tone if isinstance(tone, tuple) else (tone,) * ch
     n = rate * secs
     data = bytearray()
     for i in range(n):
-        s = math.sin(2 * math.pi * tone * i / rate) * 0.6
-        for _ in range(ch):
+        for hz in tones:
+            s = math.sin(2 * math.pi * hz * i / rate) * 0.6
             data += bytes([int(128 + s * 127)]) if bits == 8 else struct.pack("<h", int(s * 32767))
     return riff(ch, bits, rate, bytes(data))
 
@@ -128,7 +129,7 @@ def main():
     else:
         songs = {
             "ALPHA.WAV": ("::", wav(1, 8, 8000, 30, 440)),
-            "BRAVO.WAV": ("::MUSIC/", wav(2, 16, 11025, 12, 660)),
+            "BRAVO.WAV": ("::MUSIC/", wav(2, 16, 11025, 12, (660, 550))),
             "ZHUGE.WAV": ("::MUSIC/", riff(1, 8, 8000, b"\x80" * 3_300_000)),
         }
         songs["CHARLIE.MP3"] = ("::MUSIC/", open(os.path.join(FIXTURES, "tone880.mp3"), "rb").read())

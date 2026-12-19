@@ -227,8 +227,10 @@ static int beep_command(const char *q, unsigned n) {   /* `beep` is 440 Hz for 2
 int usb_mic_ok(void);   /* xhci.c */
 unsigned usb_mic_record(short *dst, unsigned max, unsigned ms);
 void usb_mic_stat(unsigned st[6]);
+#include "../../lib/pitch.h"
+#include "audio.h"
 static short mic_buf[16000 * 5];
-static int mic_command(const char *q, unsigned n) {   /* `mic` listens for 3 seconds; `mic N` for N (1 to 5). It reports what the USB microphone heard; nothing is kept or sent. */
+static int mic_command(const char *q, unsigned n) {   /* `mic` listens for 3 seconds; `mic N` for N (1 to 5). It reports what the USB microphone heard, its pitch (28.0.0), and plays it back; nothing is kept or sent. */
     int secs = 3;
     if (n < 3 || q[0] != 'm' || q[1] != 'i' || q[2] != 'c' || (n > 3 && q[3] != ' ')) return 0;
     if (n > 3 && (!num(q + 4, n - 4, &secs) || secs < 1 || secs > 5)) { cmd_out("mic: use mic, or mic 1 to 5 (seconds)\n"); return 1; }
@@ -247,6 +249,14 @@ static int mic_command(const char *q, unsigned n) {   /* `mic` listens for 3 sec
     cmd_out("mic: device "); cmd_dec(st[0]); cmd_out(" Hz, "); cmd_dec(st[1]); cmd_out(" ch, "); cmd_dec(st[2]); cmd_out(" transfers, "); cmd_dec(st[3]); cmd_out(" errors, last code "); cmd_dec(st[4]); cmd_out("\n");
     if (got < (unsigned)secs * 16000 * 9 / 10) cmd_out("mic: fewer samples than the time asked for, the USB stream is dropping frames\n");
     else if (peak < 100) cmd_out("mic: only silence. Check the mic's mute button and gain knob\n");
+    if (peak < 100) return 1;
+    unsigned loud, hz = pitch_of(mic_buf, got, 16000, &loud);
+    if (hz) { cmd_out("mic: pitch "); cmd_dec(hz); cmd_out(" Hz\n"); }
+    for (unsigned at = 0, idle = 0; at < got * 2 && idle < 100; ) {   /* five seconds are more than the ring holds: the rest goes in as it plays, about a second more here */
+        int took = audio_app_queue((const unsigned char *)mic_buf + at, got * 2 - at, 16000, AUDIO_S16 | AUDIO_END);
+        if (took > 0) { if (!at) cmd_out("mic: playing it back\n"); at += (unsigned)took; idle = 0; }
+        else { if (!at) { cmd_out("mic: another sound is playing, so it is not played back\n"); break; } login_wait_ms(10); audio_pump(); idle++; }
+    }
     return 1;
 }
 static void vol_text(char *m) {   /* "Volume 70" */

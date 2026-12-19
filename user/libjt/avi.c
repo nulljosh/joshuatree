@@ -91,17 +91,9 @@ int avi_next(struct avi *a, struct avi_chunk *c) {
     }
 }
 
-uint32_t avi_audio8(const struct avi *a, const uint8_t *in, uint32_t inlen, uint8_t *out, uint32_t outmax) {
-    uint32_t step = a->achannels * (a->abits / 8u), n = step ? inlen / step : 0;
+uint32_t avi_audio16(const struct avi *a, const uint8_t *in, uint32_t inlen, int16_t *out, uint32_t outmax) {
+    uint32_t wide = a->abits / 8u, step = a->achannels * wide, n = step ? inlen / step : 0;
     if (n > outmax) n = outmax;
-    for (uint32_t i = 0; i < n; i++, in += step) {
-        int v;
-        if (a->abits == 8) v = a->achannels == 2 ? (in[0] + in[1]) / 2 : in[0];
-        else {
-            int l = (int16_t)le16(in), r = a->achannels == 2 ? (int16_t)le16(in + 2) : l;
-            v = ((l + r) / 2 >> 8) + 128;
-        }
-        out[i] = (uint8_t)v;
-    }
+    for (uint32_t i = 0; i < n * a->achannels; i++, in += wide) out[i] = wide == 2 ? (int16_t)le16(in) : (int16_t)(((int)in[0] - 128) * 256);
     return n;
 }

@@ -3,7 +3,7 @@
 #include "http.h"
 #include "json.h"
 #include "kheap.h"
-#include "sb16.h"
+#include "snd.h"
 #include "serial.h"
 
 static void put_uint(unsigned int v) {
@@ -39,7 +39,7 @@ const char *speak_voice = "";
 
 unsigned int speak_text(const char *host, unsigned short port, const char *text,
                         unsigned int timeout_ticks) {
-    if (!sb16_present() || !text || !text[0]) return 0;
+    if (!snd_present() || !text || !text[0]) return 0;
 
     char clipped[SPEAK_TEXT_MAX + 1];
     unsigned int n = 0;
@@ -69,7 +69,7 @@ unsigned int speak_text(const char *host, unsigned short port, const char *text,
        real 200, and only a body long enough to be sound (a few ms). */
     if (status == 200 && got >= 64) {
         speak_pcm = pcm; speak_len = (unsigned int)got;
-        if (sb16_play(pcm, (unsigned int)got, SPEAK_RATE)) played = (unsigned int)got;
+        if (snd_play(pcm, (unsigned int)got, SPEAK_RATE)) played = (unsigned int)got;
         speak_pcm = 0; speak_len = 0;
     }
     kfree(pcm);

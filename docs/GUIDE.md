@@ -71,7 +71,7 @@ The Terminal has a zsh style prompt, `joshua@tree % `. Each of the two sessions 
 | `cookies`, `cookies clear` | Cookies a site asked to keep |
 | `bt scan`, `bt find`, `bt pair N`, `bt connect N`, `bt status`, `bt forget` | Bluetooth (see Mouse and Bluetooth) |
 | `beep`, `vol`, `vol 40`, `vol up`, `vol down` | Sound, volume 0 to 100 |
-| `mic`, `mic 5` | Listen through a USB microphone for 1 to 5 seconds. Nothing is saved |
+| `mic`, `mic 5` | Listen through a USB microphone for 1 to 5 seconds, say the pitch, play it back. Nothing is saved. On a PC it is `mictest`, one second (28.0.0) |
 | `wifi`, `wifi join NAME` | List networks, join one and save it (asks for the password with stars) |
 | `calendar subscribe URL`, `calendar unsubscribe` | Read-only calendar feeds (`webcal://` works too) |
 | `calendar caldav https://.../ YOU`, `calendar use N`, `calendar sync` | Two-way calendar sync (iCloud: `https://caldav.icloud.com/`, with an app password) |
@@ -384,7 +384,7 @@ Put songs in `JT/MUSIC` from the Mac. Use short names (`SONG.MP3`), or copy with
 dot_clean /Volumes/CARD/JT/MUSIC
 ```
 
-The Pi plays WAV (8 or 16 bit) and MP3 from 4000 to 44100 Hz. A 48 kHz file is refused. Test with `beep` (or `beep 880 500`) first. `vol 20` sets the volume, and F11 and F12 change it too.
+The Pi plays WAV (8 or 16 bit) and MP3 from 4000 to 44100 Hz, in stereo since 28.0.0. A 48 kHz file is refused. Test with `beep` (or `beep 880 500`) first. `vol 20` sets the volume, and F11 and F12 change it too.
 
 ### Mouse and Bluetooth
 

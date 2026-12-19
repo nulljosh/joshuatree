@@ -320,6 +320,7 @@ once|1|Boot splash draws the brand glyph, not the old crayon or stick tree|pytho
 once|4|Boot splash draws the tree on stroke by stroke, never pops in whole, terracotta ground last|python3 ./tools/checks/bootanim-check.py
 once |3|Landing eyebrow tracks roadmap Latest, H1 stays the brand line|./tools/checks/landing-headline-check.sh
 once |0|Landing: Try it zooms into the OS in 2 to 3 s, then opens the demo full screen; reduced motion and Cmd-click skip it|node ./tools/checks/landing-zoom-check.mjs
+once |5|Landing: a click on the hero film starts the real machine in its place, and a quiet minute brings the film back|node ./tools/checks/hero-live-check.mjs
 once |3|Landing film ends on the current major (stamp matches VERSION and the film's bytes)|python3 ./tools/checks/film-major-check.py
 once |3|Idle tour still cycles all 8 real dock apps|node ./tools/checks/tourappcount-check.mjs
 once |3|Idle tour autoplay fix is in place (tourArmed reset)|node ./tools/checks/idletour-arm-reset-check.mjs
@@ -351,7 +352,10 @@ once |2|Every check in tools/checks/ is in this manifest or says why not|./tools
 once|0|Text selection in Notes: Shift-arrow/Ctrl+A highlight, edsel/edcopy/edcut markers, selection-aware copy/cut/paste/delete|python3 ./tools/checks/textselect-check.py
 once|1|Window top edge and corner arc are one continuous AA shape|python3 ./tools/checks/windowedge-check.py
 once|4|Sound Blaster 16 detects, beep plays a real 440Hz tone, card-less boot is a no-op|python3 ./tools/checks/sb16-check.py
-once|0|Music runs as a ring-3 app: plays a fixture WAV off a FAT disk (position from the driver, pause holds, bar and arrow seeks land, next changes the song, oversize file refused) and the sound card hears the tones|python3 ./tools/checks/music-check.py
+once|0|Music runs as a ring-3 app: plays a fixture WAV off a FAT disk (position from the driver, pause holds, bar and arrow seeks land, next changes the song, oversize file refused) and the sound card hears the tones, a 16-bit stereo song with each side its own (28.0.0)|python3 ./tools/checks/music-check.py
+once|4|The same Music run on an Intel HD Audio card (28.0.0)|python3 ./tools/checks/music-check.py --hda
+once|2|Intel HD Audio, the gate of 28 (28.0.0): beep plays 440 Hz on both sides, and a tone played into the virtual microphone comes back at the right pitch, at 1000 Hz and at 625 Hz, with silence giving none; a first controller with nothing on it is passed over|python3 ./tools/checks/hda-check.py
+once|1|The browser demo's sound (28.0.0): the real kernel in v86 under Node plays a 16-bit stereo song, each side its own tone and no gap between blocks|node ./tools/checks/demo-sound-check.mjs
 once|0|Music QA: a 3:25 MP3 reads 3:25, a damaged MP3 frame no longer hangs the song, an unplayable song is skipped when one ends into the next and n moves on from it, the queue stays under half a second ahead, shuffle plays each song once, the wheel scrolls the list, no row sits under the key hint, a half-screen window keeps its pills, an empty library is quiet|python3 ./tools/checks/music-qa-check.py
 once|2|Sound Blaster 16 record path: `listen` reaches the driver and times out cleanly (QEMU has no ADC backend), card-less boot is a no-op|python3 ./tools/checks/sb16-record-check.py
 once|3|Chat speaks: say fetches /api/speak PCM from a stub and plays a real 1000Hz tone|python3 ./tools/checks/chat-speaks-check.py
@@ -523,7 +527,7 @@ once|10|ARM64 sam speed: sums answered on the Pi with nothing sent, a stalled se
 once|9|ARM64 sam chat view: bare `sam` opens a full-window Samantha in the Terminal with a header, scrolling history and `you: ` input row; a sum answers on the Pi, a question shows a thinking marker and her reply from a stand-in for Turing, Up/Page/Home/End scroll, and Esc or /quit return to a working zsh prompt with the busy flag clear (skips where the tools are missing)|python3 ./tools/checks/arm64-samtui-check.py
 once|9|ARM64 USB audio: a UAC1 speaker behind xHCI is configured and streamed 440 Hz over isochronous transfers, and the tone arrives intact|python3 tools/checks/arm64-usbaudio-check.py
 once|9|ARM64 voice mode: double-tap and hold Space listens with a mic mark in the menu bar and a live level bar, the release posts the samples to the service's /api/stt and the words reach sam, the taps leave no spaces, a quick double tap stays two spaces|python3 tools/checks/arm64-voicemode-check.py
-once|9|ARM64 voice and face: [[say TEXT]] fetches Samantha's voice from the service's /api/speak and queues every sample into the Pi's sound ring, the chat view draws the mascot's face and its mouth moves with the clip, and a refusal leaves the caption|python3 tools/checks/arm64-voice-check.py
+once|9|ARM64 voice and face: [[say TEXT]] fetches Samantha's voice from the service's /api/speak and queues every sample into the Pi's sound ring, the chat view draws the mascot's face and its mouth moves with the clip, she speaks between two parts of a song and none of it is lost, and a refusal leaves the caption|python3 tools/checks/arm64-voice-check.py
 EOF
 }
 

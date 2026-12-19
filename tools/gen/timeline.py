@@ -31,10 +31,11 @@ SHIPPED = [   # (date, version, what it brought): docs/ROADMAP.md's Shipped list
     ('Dec 11', '25.0', 'verified boot: jtboot, one try, rollback'),
     ('Dec 11', '26.0', 'a real browser, part one: drawn like Chrome'),
     ('Dec 19', '27.0', 'a real browser, part two: real sites'),
+    ('Dec 19', '28.0', 'sound in and out: stereo, a microphone'),
 ]
 NEXT = [
-    ('28', 'sound in and out'),
     ('29', 'Samantha on the device'),
+    ('30', 'she hears on the device'),
 ]
 
 W = 420

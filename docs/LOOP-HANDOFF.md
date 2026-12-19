@@ -6,7 +6,7 @@ Joshua's loop: work Joshua Tree towards version 30, and suggest what Joshua can 
 
 ## Where things stand
 
-**Now (2026-12-19). This comes before anything older below.** 26.28.0 is live. 27.0.0 (Joshua said yes) is one PR from `front-first` (worktree `~/.local/src/jt-sched`): 27 called on its gate, Calendar, the front app first, half-screen fixes, the daily Samantha check. Next: film the fourteen new hero scenes (branch `film-all`, worktree `jt-grid`, `tools/film/hero.py`) and ship the film alone. **Joshua, 2026-12-19: hurry to 30. The app redesigns (item 0 below) are parked after Calendar; the order is the gates of 28, 29 and 30 in the roadmap's table.** Blackcomb still lacks positioned boxes, SVG and named grid areas.
+**Now (2026-12-19, evening). This comes before anything older below.** 27.0.0 is live. 28.0.0 (sound in and out) is one PR from `sound-28` (worktree `~/.local/src/jt-sound`); it waits on Joshua's yes to the number. **Joshua, 2026-12-19: hurry to 30. The app redesigns (item 0 below) are parked after Calendar; the order is the gates of 29 and 30 in the roadmap's table.** Also ready: film the fourteen new hero scenes (branch `film-all`, worktree `jt-grid`, `tools/film/hero.py`) and ship the film alone. Blackcomb still lacks positioned boxes, SVG and named grid areas.
 
 Earlier that day: The Pi runs 26.20.0, by card. 26.24.0 is the PR from `auto-login` (#1378, worktree `~/.local/src/jt-login`): automatic login, the Mouse page, Samantha beside the desktop, sums in words, weather by town, the clock without lines. Once it is released, Joshua installs it over Wi-Fi from Settings, About. That is the board test of updating, which has not passed yet.
 
