@@ -5,6 +5,7 @@
 #include "irq.h"
 #include "kheap.h"
 #include "serial.h"
+#include "../lib/pitch.h"
 
 static int hd;                          /* HD Audio has it */
 static void (*progress)(unsigned int);
@@ -57,8 +58,8 @@ static unsigned int record(unsigned char *out, unsigned int max, unsigned int ra
 }
 int snd_record(unsigned char *out, unsigned int max, unsigned int rate) { return hd ? (int)record(out, max, rate, 0) : sb16_record(out, max, rate); }
 
-/* `mictest`: a second of the microphone at 16 kHz, what is in it, and the same second played back. The pitch is counted from
-   rises through a band round the middle, so hum near zero is not taken for a note. hda-check.py plays a tone into it. */
+/* `mictest`: a second of the microphone at 16 kHz, what is in it, and the same second played back. The pitch is
+   lib/pitch.h's. hda-check.py plays a tone into it. */
 static void (*out_s)(const char *); static void (*out_n)(unsigned int);
 static void say(const char *s) { out_s(s); serial_puts(s); }
 static void num(unsigned int v) { char d[11]; int i = 10; out_n(v); d[10] = 0; do d[--i] = (char)('0' + v % 10); while (v /= 10); serial_puts(d + i); }
@@ -69,15 +70,9 @@ int snd_mictest(void (*to_s)(const char *), void (*to_n)(unsigned int)) {
     short *b = kmalloc(bytes);
     if (!b) { say("mictest: out of memory\n"); return 0; }
     unsigned int n = record((unsigned char *)b, bytes, rate, 1) / 2, skip = rate / 10;   /* the first tenth is the card waking */
-    int lo = 32767, hi = -32768;
-    for (unsigned int i = skip; i < n; i++) { if (b[i] < lo) lo = b[i]; if (b[i] > hi) hi = b[i]; }
-    unsigned int loud = hi > lo ? (unsigned int)(hi - lo) / 2 : 0, rises = 0, first = 0, last = 0; int mid = (hi + lo) / 2, band = (int)loud / 3, low = 0;
-    for (unsigned int i = skip; i < n; i++) {
-        if (b[i] < mid - band) low = 1;
-        else if (low && b[i] > mid + band) { low = 0; if (!rises++) first = i; last = i; }
-    }
+    unsigned int loud, hz = pitch_of(b + (n > skip ? skip : n), n > skip ? n - skip : 0, rate, &loud);
     say("mictest: samples "); num(n); say(", loudest "); num(loud); say(", pitch ");
-    num(loud > 200 && rises > 2 ? ((rises - 1) * rate + (last - first) / 2) / (last - first) : 0); say(" Hz\n");
+    num(hz); say(" Hz\n");
     int ok = n && play_wait((const unsigned char *)b, n * 2, rate, SND_S16);
     say(ok ? "mictest: played it back\n" : "mictest: nothing played\n");
     kfree(b);
