@@ -38,7 +38,7 @@ jobs:
         run: |
           W=https://raw.githubusercontent.com/moonshine-ai/moonshine/main/test-assets
           curl -fsSL -O $W/beckett.wav; curl -fsSL -O $W/two_cities.wav
-          cut() { ffmpeg -v error -y -ss $2 -t $3 -i $1 -ar 16000 -ac 1 -c:a pcm_s16le -fflags +bitexact -flags:a +bitexact $4; }
+          cut() { ffmpeg -v error -y -ss $2 -t $3 -i $1 -map_metadata -1 -ar 16000 -ac 1 -c:a pcm_s16le -fflags +bitexact -flags:a +bitexact $4; }
           cut beckett.wav 0 10 a.wav; cut two_cities.wav 0 10 b.wav; cut beckett.wav 0 4 c.wav
       - name: It hears what the original hears
         run: |
