@@ -89,7 +89,7 @@ static void cal_ymd_from_epoch(unsigned t, int *y, int *m, int *d){
 #include "libjt/text.h"
 #include "libjt/hires.h"
 
-/* 26.29.0, the mobbin pass (Fantastical, Google, Notion, Readdle, Apple's own): white and cool grey with one blue; the month
+/* 27.0.0, the mobbin pass (Fantastical, Google, Notion, Readdle, Apple's own): white and cool grey with one blue; the month
    fills the window, names what is on each day and shows the days around it; a panel beside it has the chosen day and what
    comes next; a day, a view, the arrows, Today and New are all to click; an event is written, changed and deleted in a card. */
 #define BAR_Y  9

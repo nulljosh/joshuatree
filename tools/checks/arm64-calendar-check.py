@@ -57,7 +57,7 @@ def dow(y, m, d):   # calendar.c's cal_dow: Zeller, 0 = Sunday
 def month_layout(y, m, cw, ch):   # calendar.c's draw_month: the grid origin, cell size and each day's cell
     n = [31, 29 if y % 4 == 0 and (y % 100 or y % 400 == 0) else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1]
     first = dow(y, m, 1); rows = (first + n + 6) // 7
-    cell_w, x0, y0 = cw // 7, 0, 61   # 26.29.0: the grid fills the window (560 is seven 80s)
+    cell_w, x0, y0 = cw // 7, 0, 61   # 27.0.0: the grid fills the window (560 is seven 80s)
     cell_h = (ch - y0) // rows
     cells = {d: (x0 + (first + d - 1) % 7 * cell_w, y0 + (first + d - 1) // 7 * cell_h) for d in range(1, n + 1)}
     return x0, y0, cell_w, cell_h, rows, cells

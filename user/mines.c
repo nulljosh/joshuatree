@@ -155,7 +155,7 @@ static void draw(void) {
     /* the side card: the title, the mines left and the cells opened in scoreboard digits, what happened, the keys */
     int kx = OX + MW * CELL + 2 * WELL + 14, kw = W - OX - kx, kh = MH * CELL + 2 * WELL;
     if (kw < 140) return;
-    int slim = kw < 220;   /* 26.29.0: a half-screen window has 150: the card shows there too, in fewer words */
+    int slim = kw < 220;   /* 27.0.0: a half-screen window has 150: the card shows there too, in fewer words */
     jt_rrect(&win, kx, OX, kw, kh, 12, PANEL);
     int tx = kx + 20, ty = OX + 16, th = jt_text_height(JT_FACE_BOLD);
     int big = jt_scale(&win) >= 2;

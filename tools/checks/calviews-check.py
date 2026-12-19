@@ -27,7 +27,7 @@ grid narrows) is gone. Calendar is a ring-3 program now and a ring-3
 window's framebuffer is fixed at the size SYS_WINDOW_OPEN handed out, so
 it opens as a single window that the desktop does not drag or snap; the
 narrow-window layout code still runs whenever the viewport is narrow (a
-phone). 26.29.0: the redesign's coordinates and colours; the side panel takes 220 px, the grid the 584 left.
+phone). 27.0.0: the redesign's coordinates and colours; the side panel takes 220 px, the grid the 584 left.
 
 Usage: tools/checks/calviews-check.py   (from the repo root, after make kernel.elf)
 """

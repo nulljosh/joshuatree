@@ -137,7 +137,7 @@ if LIVE:   # ---- --live: the real Turing, by the Pi's own path, the public root
         build(service=True, host="turing.jaybulb.com", port=443, extra_ca=False)
         b = Boot("live")
         try:
-            # 26.29.0: a question only she can answer. It was "what is 2 plus 2" until 26.24.0 taught the Pi sums in words:
+            # 27.0.0: a question only she can answer. It was "what is 2 plus 2" until 26.24.0 taught the Pi sums in words:
             # it said 4 by itself, Turing was never asked, and this went red. The question ends with her timing line.
             m = b.ask("sam what is the capital city of france")
             b.wait_for(r"(?m)^sam: \d+(\.\d+)?s \(find|did not answer|said \d+|no network", 150, m); time.sleep(2); out = b.uart()[m:]

@@ -574,7 +574,7 @@ static void draw(void) {
     }
 
     /* now playing: the cover on the left, the title, the artist and the state beside it, the way Apple Music's player reads */
-    {   int ty = pill_y < ctl_y && pill_y < 52 + ART + 8 ? pill_y - 8 - ART : 52, tx = rx + ART + 22,   /* 26.29.0: clear of the pills in a half-screen window, which the cover ran under */
+    {   int ty = pill_y < ctl_y && pill_y < 52 + ART + 8 ? pill_y - 8 - ART : 52, tx = rx + ART + 22,   /* 27.0.0: clear of the pills in a half-screen window, which the cover ran under */
          tw = rx1 - tx;
         char t[56] = "Nothing playing";
         if (cur >= 0) title_of(&tracks[cur], t);

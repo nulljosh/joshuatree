@@ -116,7 +116,7 @@ def boot(steps):
 def first(press, shot, uart, wait_for, check, n0):
     ok, out = press("ret", "photos=list n=2", 20)
     check("Spotlight opens Photos and it lists the two photos", ok, out)
-    log = uart()[n0:]; check("its window is drawn before the photos are read, not after (26.29.0)", -1 < log.find("M3c window photos first frame") < log.find("photos=list n="), log[-400:])
+    log = uart()[n0:]; check("its window is drawn before the photos are read, not after (27.0.0)", -1 < log.find("M3c window photos first frame") < log.find("photos=list n="), log[-400:])
     time.sleep(0.6)
     check("the grid shows A's red", where(shot(), RED)[0] > 50)
     ok, out = press("ret", "photos=view A.PNG 64x48")

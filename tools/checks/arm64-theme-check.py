@@ -116,7 +116,7 @@ APPS = [("user/stocks_pi.c", {"BG": 0x00F5F0EB, "SIDEBG": 0x00F1ECE6, "RULE": 0x
         ("user/notes.c", {"BG": 0x00FFFFFF, "INK": 0x001C1C1E, "DIM": 0x00636368, "FADE": 0x006E6E73, "SEL": 0x00DCEBFD,   # 19.1.0; white and cool grey since 26.25.0
                           "SELOFF": 0x00EBEBF0, "BAND": 0x00F2F2F7, "RULE": 0x00DCDCE1, "ACCENT": 0x000062CC, "TICK": 0x00E09A00, "ED_CARET": 0x000062CC, "ED_HILITE": 0x00B4D5FE},
          ["INK", "DIM", "FADE", "ACCENT"], ["BG", "SEL", "SELOFF", "BAND"]),
-        ("user/calendar.c", {"BG": 0x00FFFFFF, "INK": 0x001C1C1E, "DIM": 0x0074747A, "HINT": 0x00636368, "TITLE": 0x000062CC,   # 19.2.0, 26.29.0
+        ("user/calendar.c", {"BG": 0x00FFFFFF, "INK": 0x001C1C1E, "DIM": 0x0074747A, "HINT": 0x00636368, "TITLE": 0x000062CC,   # 19.2.0, 27.0.0
                              "SEL": 0x00EAF3FE, "RULE": 0x00E3E3E8, "PILL": 0x00EFEFF3, "EVENT": 0x00004C9E, "FIELD": 0x00FFFFFF, "PANEL": 0x00F7F7FA, "EV_BG": 0x00D6E8FC,
                              "CARD": 0x00F7F7FA, "FAINT": 0x00B4B4BC, "SUBS": 0x001B6644, "SUB_BG": 0x00D8F1E4},
          ["INK", "HINT", "TITLE", "EVENT"], ["BG", "PILL", "FIELD", "PANEL", "EV_BG", "CARD"]),

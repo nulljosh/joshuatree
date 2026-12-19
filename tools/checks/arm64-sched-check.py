@@ -13,7 +13,7 @@ or more and only asks the time now and then, never yielding. `sched` in the Term
 5. (15.12.0) hog, an app with a window that presents a full repaint in a loop and never yields, holds the core no longer
    either, and a key typed meanwhile reaches it. Its time is nearly all inside the kernel, which a slice does not count: Bricks
    on a slow runner kept the desktop from reading a single key.
-6. (26.29.0) the app in front goes first: lead, an app with a window that computes without yielding, has two copies of spin
+6. (27.0.0) the app in front goes first: lead, an app with a window that computes without yielding, has two copies of spin
    computing behind it. Over four seconds it gets well over twice the time of either, and both of them still get some.
 Discriminating: put app_tick's loop back to one equal turn each and lead gets no more than spin (6). Take the app_park out of JT_SYS_WINDOW_POLL and hog fails (5). Put wd_arm back to 3 s for a lone thread (8.1.0's rule) and busy holds the core for its whole run (3).
 Skips (exit 0) when clang's aarch64 target, ld.lld, qemu-system-aarch64 or mtools is missing.

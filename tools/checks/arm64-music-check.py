@@ -260,7 +260,7 @@ try:
 
     if cw == 504:   # a half-screen window: the cover is 96 px down from 44, the pills start at 148
         gap = {tuple(img[1][((cy + y) * img[0] + cx + x) * 3:((cy + y) * img[0] + cx + x) * 3 + 3]) for y in range(141, 147) for x in range(197, 291)}
-        check("the cover stops short of the Shuffle and Repeat buttons (26.29.0)", len(gap) == 1, sorted(gap)[:6])
+        check("the cover stops short of the Shuffle and Repeat buttons (27.0.0)", len(gap) == 1, sorted(gap)[:6])
 
     # ---- Space plays the WAV; its clock is the sound ----
     n1 = len(uart())

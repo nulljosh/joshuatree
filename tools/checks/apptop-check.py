@@ -172,7 +172,7 @@ try:
             px = img.load(); rule = None
             for ly in range(VY0, VY1):
                 run = sum(1 for lx in range(VX0, VX1) if px[lx * SCALE, ly * SCALE] == (0xE3, 0xE3, 0xE8))
-                if run > 560: rule = ly; break   # 26.29.0: the grid is 584 wide, the panel beside it 220
+                if run > 560: rule = ly; break   # 27.0.0: the grid is 584 wide, the panel beside it 220
             if rule is None:
                 fails.append("Calendar: weekday rule not found")
             else:

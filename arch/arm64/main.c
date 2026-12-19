@@ -1455,7 +1455,7 @@ void app_tick(void) {   /* every app with something to do gets its turn: it runs
         }
     }
     if (win_dragging()) { app_held++; return; }   /* 13.23.1: a held window is the whole pass; every busy app's 10 ms slice made a drag trail the hand. They run again on release */
-    /* 26.29.0: the app you are using goes first. The front window's app has the first turn of every pass. The apps behind it that
+    /* 27.0.0: the app you are using goes first. The front window's app has the first turn of every pass. The apps behind it that
        used up their last turn (cut: they compute and never yield) share one turn a pass, in rotation, and one pass in three while
        the front one is as busy; an app that yields by itself costs nothing and still runs every pass. Nobody starves: bg_at moves
        on past whoever had the turn. Before, every busy app behind added its 10 ms to each pass the front one waited for. */
