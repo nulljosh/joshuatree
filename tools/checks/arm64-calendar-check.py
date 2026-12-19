@@ -223,6 +223,20 @@ try:
     for k in "cale": key(k)
     key("ret")
     check("Spotlight finds Calendar and Enter opens it again in its window", wait_for("M3c window calendar first frame", 6, n), uart()[n:][-300:])
+    # ---- 27.0.0: half a screen wide, no title may run under the arrows (the week's did: "Nov 29 - Dec 5, 2026") ----
+    n = len(uart()); move_to(fx + fw - 2, fy + fh // 2)
+    cmd("input-send-event", events=[{"type": "btn", "data": {"down": True, "button": "left"}}]); time.sleep(0.2)
+    move_to(fx + fw - 2 - 56, fy + fh // 2)
+    cmd("input-send-event", events=[{"type": "btn", "data": {"down": False, "button": "left"}}]); time.sleep(0.8)
+    m = re.findall(r"M3c window calendar (?:resized |now )?(\d+)x(\d+)", uart()[n:])
+    nw = int(m[-1][0]) if m else cw - 56
+    def under(img):   # the title's dark ink from the arrows' pill on: its first 9 px are bare but for the pill
+        x = cx0 + nw - 12 - 38 - 216 - 10 - 24 - 56 - 24
+        return sum(1 for c in region(img, x, cy0 + 10, 9, 20) if max(c) < 0x60), sum(1 for c in region(img, cx0 + 14, cy0 + 10, x - cx0 - 14, 20) if max(c) < 0x60)
+    key("2"); time.sleep(0.5); wk = under(shot()); key("3"); time.sleep(0.3)
+    for _ in range(6): key("right")
+    time.sleep(0.5); sep = under(shot())
+    check("at %d wide, the week's title and September's stop short of the arrows (ink under them %d and %d)" % (nw, wk[0], sep[0]), wk[0] == 0 and sep[0] == 0 and wk[1] > 60 and sep[1] > 60, (wk, sep, uart()[n:][-300:]))
     n = len(uart())
     if click(fx + 24, fy + 16, "M3c app calendar exit 0"):
         check("its red dot is i386's close: a click above the content (y < 0) that calendar answers by exiting 0",

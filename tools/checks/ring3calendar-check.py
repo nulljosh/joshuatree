@@ -198,6 +198,8 @@ try:
         fails.append('the save did not log "calendar: saved 1" (EVENTS.TXT not written)')
     if not wait_serial("calendar: event 2026-08-15", 5):
         fails.append('the save did not log "calendar: event 2026-08-15"')
+    if serial().find("calendar: saved 1") < serial().find("calendar: event 2026-08-15"):
+        fails.append("the file was written before the sheet closed: on a slow card the window stands still")   # 27.0.0
     time.sleep(0.5)
     name = vpx(TX + TWD - 10, TY + 34)
     print(f"the event's name under today: its colour {name}")

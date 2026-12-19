@@ -276,7 +276,9 @@ static void load(void) {
     if (count > mine) say_num("calendar: subscribed events ", count - mine);
 }
 
+static int unsaved JT_DATA = 0;   /* 27.0.0: the window closes its sheet and redraws first, then the loop writes the file: a card can take a second or two */
 static int save(void) {
+    unsaved = 0;
     int fd = jt_open("EVENTS.TXT", JT_O_WRONLY | JT_O_CREAT | JT_O_TRUNC);
     if (fd < 0) { jt_write(1, "calendar: save failed\n", 22); return 0; }
     char line[CAL_DATE_LEN + EVENT_TEXT_MAX + 4];
@@ -307,14 +309,14 @@ static void set_event(const char *ds, const char *txt){
     int c = 0;
     for (; txt[c] && c < EVENT_TEXT_MAX - 1; c++) events[idx].text[c] = txt[c];
     events[idx].text[c] = 0;
-    save();
+    unsaved = 1;
     say("calendar: event ", ds);
 }
 
 static void drop_event(const char *ds){
     int i = find(ds); if (i < 0 || events[i].sub) return;   /* a subscribed one is its feed's */
     for (count--; i < count; i++) events[i] = events[i + 1];
-    save(); say("calendar: removed ", ds);
+    unsaved = 1; say("calendar: removed ", ds);
 }
 
 static int str_after(const char *a, const char *b){ while (*a && *a == *b) { a++; b++; } return (unsigned char)*a > (unsigned char)*b; }   /* dates sort as text */
@@ -398,7 +400,10 @@ static void draw_header(void){
 }
 
 static void draw_title(const char *title){
-    int w; text_bold(title, 14, BAR_Y + 3, INK); (void)bar_x(4, &w);
+    char t[48]; int w, n = cal_put(t, 0, title), room = bar_x(4, &w) - 14;
+    for (int i = n - 6; i > 0 && jt_text_width(JT_FACE_BOLD, t) > room; i--)   /* it would run under the arrows: a year goes, the last one first */
+        if (t[i] == ',' && t[i + 2] >= '1' && t[i + 2] <= '9') cal_put(t, i, t + i + 6);
+    text_bold(t, 14, BAR_Y + 3, INK);
 }
 static void weekday(int c, int x, int w){ text(WD[c], x + (w - text_w(WD[c])) / 2, HEAD_Y, (c == 0 || c == 6) ? DIM : HINT); }
 
@@ -411,6 +416,7 @@ static void draw_month(void){
     int first = cal_dow(vy, vm, 1), rows = month_rows(), h = cell_h();
     char title[24]; int p = cal_put(title, 0, MONTHS[vm - 1]);
     p = cal_put(title, p, " "); cal_put_num(title, p, vy);
+    int tw; if (jt_text_width(JT_FACE_BOLD, title) > bar_x(4, &tw) - 14) { p = cal_put_mon3(title, 0, vm); p = cal_put(title, p, " "); cal_put_num(title, p, vy); }   /* half a screen: Sep 2026 */
     draw_title(title);
     for (int c = 0; c < 7; c++) weekday(c, cell_x(c), cell_x(c + 1) - cell_x(c));
     int y = vy, m = vm, d = 1; add_days(&y, &m, &d, -first);
@@ -730,6 +736,7 @@ void _start(int argc, char **argv) {
 #if !defined(__i386__)
             if (jt_dark() != dark) { draw(); jt_write(1, dark ? "calendar: theme dark\n" : "calendar: theme light\n", dark ? 21 : 22); flags = JT_POLL_PRESENT; continue; }   /* Auto turned the theme */
 #endif
+            if (unsaved && ++unsaved > 3) save();   /* two passes of the desktop later, the redraw is on the screen */
             jt_sched_yield(); continue;
         }
         if (r != 1) break;
@@ -742,6 +749,7 @@ void _start(int argc, char **argv) {
         if (on_key(ev.a)) break;
         draw(); flags = JT_POLL_PRESENT;
     }
+    if (unsaved) save();
     jt_write(1, "calendar: closed\n", 17);
     jt_exit(0);
 }
