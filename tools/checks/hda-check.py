@@ -9,7 +9,7 @@ Boots the i386 kernel headless with `-device intel-hda -device hda-duplex` and n
 3. `mictest` again in a second boot at 625 Hz, so no fixed answer can pass.
 4. A silent microphone gives pitch 0.
 The virtual microphone is ALSA's file plugin over its null device (no sound card, no daemon): QEMU reads the tone from a
-file and writes the speaker to another. Where QEMU has no ALSA (a Mac), steps 2 to 4 are skipped and say so, unless
+file, and its own monitor (wavcapture) records the speaker. Where QEMU has no ALSA (a Mac), steps 2 to 4 are skipped and say so, unless
 JT_QEMU_MIC names a QEMU whose wav microphone plays JT_MIC_HZ.
 Discriminating: send the recording's rate wrong by one step (rrate in drivers/hda.c) and 2 fails; leave the ADC's path
 unset in find_path and the microphone is silent or missing.
@@ -35,10 +35,11 @@ def boot(name, hz, command, done, secs):
     if ALSA:
         tone = b"".join(struct.pack("<hh", v, v) for v in (int(12000 * math.sin(2 * math.pi * hz * i / 48000)) for i in range(48000)))
         (tmp / "mic.raw").write_bytes(tone * 60)   # whole cycles in a second, so it joins up
-        (tmp / "asound.conf").write_text('pcm.jt { type file slave { pcm { type null } } file "%s" infile "%s" format "raw" }\n' % (out, tmp / "mic.raw"))
+        (tmp / "asound.conf").write_text('pcm.jtout { type null }\n'
+                                         'pcm.jtin { type file slave { pcm { type null } } file "/dev/null" infile "%s" format "raw" }\n' % (tmp / "mic.raw"))
         env["ALSA_CONFIG_PATH"] = str(tmp / "asound.conf")
         fixed = ",out.fixed-settings=on,out.frequency=48000,out.channels=2,out.format=s16,in.fixed-settings=on,in.frequency=48000,in.channels=2,in.format=s16"
-        audio = "alsa,id=snd,out.dev=jt,in.dev=jt" + fixed
+        audio = "alsa,id=snd,out.dev=jtout,in.dev=jtin" + fixed
     else:
         audio = "wav,id=snd,path=%s,out.frequency=48000" % out
         if MIC: qemu, env["JT_MIC_HZ"] = MIC, str(hz)
@@ -52,14 +53,16 @@ def boot(name, hz, command, done, secs):
         for _ in range(300):
             if "desktop: up" in log() or "GUI" in log(): break
             time.sleep(0.1)
-        time.sleep(4); keys("ctrl-alt-backspace"); time.sleep(1); keys(*command, "ret")
+        time.sleep(4); keys("ctrl-alt-backspace"); time.sleep(1)
+        if ALSA: q.stdin.write("wavcapture %s snd 48000 16 2\n" % out); q.stdin.flush()
+        keys(*command, "ret")
         end = time.time() + secs
         while time.time() < end and done not in log(): time.sleep(0.2)
-        time.sleep(1); q.stdin.write("quit\n"); q.stdin.flush(); q.wait(timeout=15)
+        time.sleep(1); q.stdin.write("stopcapture 0\nquit\n" if ALSA else "quit\n"); q.stdin.flush(); q.wait(timeout=15)
     finally:
         if q.poll() is None: q.kill()
     raw = out.read_bytes() if out.exists() else b""
-    raw = raw if ALSA else raw[44:]
+    raw = raw[44:]
     v = struct.unpack("<%dh" % (len(raw) // 4 * 2), raw[:len(raw) // 4 * 4])
     return log() + (tmp / (name + ".err")).read_text()[-400:], v[::2], v[1::2]
 
