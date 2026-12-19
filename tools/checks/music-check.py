@@ -14,7 +14,7 @@ the app writes to serial and drives it with real keys and a real mouse click ove
   4. a click in the middle of the seek bar seeks within 0.5s of half the song (while paused),
      right and left arrows move it 5s each way, and the position still holds;
   5. space resumes from the seek point and advances from there;
-  6. n loads BRAVO (a 16-bit stereo song, so the downmix runs) and it plays from the start;
+  6. n loads BRAVO (16-bit stereo, a tone on each side) and it plays from the start;
   7. n again reaches ZHUGE, which is over the size cap: refused with a message, no crash;
   8. Esc closes it: exit 0, window released, kernel alive;
   9. what QEMU's sound card really received: a 440Hz stretch (ALPHA) and then a 660Hz stretch
@@ -269,7 +269,7 @@ if os.path.exists(WAVOUT) and os.path.getsize(WAVOUT) > 44:
     raw = raw[44:]
     raw = raw[:len(raw) - len(raw) % (width * ch)]
     vals = struct.unpack(f"<{len(raw) // 2}h", raw) if width == 2 else [b - 128 for b in raw]
-    mono = [float(v) for v in vals[::ch]]
+    mono = [float(v) for v in vals[::ch]]; right = [float(v) for v in vals[1::ch]] if ch == 2 else []; apart = mixed = 0
     win = rate // 2
     for k in range(0, len(mono) - win, win):
         seg = mono[k:k + win]
@@ -277,9 +277,13 @@ if os.path.exists(WAVOUT) and os.path.getsize(WAVOUT) > 44:
         if rms < 800: continue
         e440, e660, e880 = goertzel(seg, rate, 440), goertzel(seg, rate, 660), goertzel(seg, rate, 880)
         if e440 > 10 * max(e660, e880): heard.append(440)
-        elif e660 > 10 * max(e440, e880): heard.append(660)
+        elif e660 > 10 * max(e440, e880):
+            heard.append(660); r = right[k:k + win]   # 28.0.0: BRAVO's other side is 550Hz, and neither may leak into the other
+            if r and goertzel(r, rate, 550) > 50 * goertzel(r, rate, 660) and e660 > 50 * goertzel(seg, rate, 550): apart += 1
+            else: mixed += 1
         elif e880 > 10 * max(e440, e660): heard.append(880)
-    print(f"sound card output, half-second windows by tone: {heard}")
+    print(f"sound card output, half-second windows by tone: {heard}; BRAVO's two sides apart in {apart}, not in {mixed}")
+    if apart < 4 or mixed > 1: fails.append(f"BRAVO is stereo, 660Hz left and 550Hz right, and did not reach the card that way ({apart} windows right, {mixed} wrong)")
 else:
     fails.append("QEMU's sound card received no audio at all")
 if heard:

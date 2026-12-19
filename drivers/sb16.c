@@ -107,6 +107,7 @@ static volatile int aud_blocking;           /* sb16_play/record owns the DMA buf
 static volatile u32 aud_done;               /* bytes of finished transfers */
 static volatile u32 aud_chunk_n, aud_chunk_t0;
 static void aud_kick(void);
+static void out16_irq(void);
 /* 1.9.26: async capture for SYS_AUDIO_RECORD. Mirror of the play queue: a 32KB ring the IRQ fills
    from 4KB single-cycle ADC transfers, a reader that drains it. Shares sb16_dma_buf with playback,
    so it is exclusive with the queue and with sb16_play/record. Touched with irq_save or from the IRQ. */
@@ -123,7 +124,7 @@ static volatile int rec_flying;             /* a capture transfer is in flight *
 static void rec_kick(void);
 void sb16_irq(void) {
     (void)inb(DSP_RSTATUS);            /* 8-bit transfer acknowledge */
-    if (aud_flying && aud_fmt & SND_S16) (void)inb(DSP_ACK16);
+    if (aud_flying && aud_fmt & SND_S16) { (void)inb(DSP_ACK16); out16_irq(); return; }
     if (rec_flying) {                  /* a capture transfer finished: bank it, chain the next */
         rec_flying = 0;
         for (u32 i = 0; i < AUD_CHUNK; i++) rec_ring[(rec_head + i) & (AUD_RING - 1)] = sb16_dma_buf[i];
@@ -143,15 +144,6 @@ void sb16_irq(void) {
 
 /* Programs one single-cycle output transfer of n bytes (1..64KB) already sitting in the DMA
    buffer and starts it. Does not wait: play_chunk waits, the async queue's IRQ chains. */
-static int dma_start_out16(u32 n, u32 rate, int stereo) {   /* 28.0.0: the same for signed 16-bit sound, through DMA channel 5, which counts in words */
-    u32 w = ((u32)sb16_dma_buf - KERNEL_VIRTUAL_BASE) >> 1, page = ((u32)sb16_dma_buf - KERNEL_VIRTUAL_BASE) >> 16, cnt = n / 2 - 1;
-    outb(0xD4, 0x05); outb(0xD8, 0); outb(0xD6, 0x49);   /* channel 5 masked, the flip-flop, single mode memory to device */
-    outb(0xC4, (u8)w); outb(0xC4, (u8)(w >> 8)); outb(0x8B, (u8)page);
-    outb(0xD8, 0); outb(0xC6, (u8)cnt); outb(0xC6, (u8)(cnt >> 8));
-    outb(0xD4, 0x01);
-    return dsp_write(0x41) && dsp_write((u8)(rate >> 8)) && dsp_write((u8)rate) &&
-           dsp_write(0xB0) && dsp_write(stereo ? 0x30 : 0x10) && dsp_write((u8)cnt) && dsp_write((u8)(cnt >> 8));
-}
 static int dma_start_out(u32 n, u32 rate) {
     u32 phys = (u32)sb16_dma_buf - KERNEL_VIRTUAL_BASE;
     u32 cnt = n - 1;
@@ -177,18 +169,55 @@ static int dma_start_out(u32 n, u32 rate) {
 /* 1.9.26: the async queue SYS_AUDIO_PLAY feeds (contract in sb16.h). State shared with the IRQ
    is only touched with interrupts off (irq_save), or from the IRQ itself. */
 
+/* 28.0.0: 16-bit sound goes round and round two blocks (DSP command 0xB6 and DMA channel 5, both in auto-init mode): an IRQ
+   as each ends, when the one that has played is filled again while the other sounds. So nothing is heard between blocks, and
+   the block's length means the same everywhere: in single-cycle mode QEMU doubles a stereo one, and played every block twice.
+   A block is AUD_OUT_CHUNK frames; what there is no sound for is silence, and two silent blocks in a row end it. */
+static volatile u32 out16_n[2], out16_at;   /* the app's bytes in each block; the one that sounds */
+static volatile int out16_last;             /* told to stop when this block is out */
+static u32 out16_bytes(void) { return AUD_OUT_CHUNK * SND_FRAME(aud_fmt); }
+static void out16_fill(u32 k) {
+    u32 size = out16_bytes(), used = aud_head - aud_tail, n = used > size ? size : used; u8 *d = sb16_dma_buf + k * size;
+    for (u32 i = 0; i < size; i++) d[i] = i < n ? aud_ring[(aud_tail + i) & (PLAY_RING - 1)] : 0;
+    aud_tail += n; out16_n[k] = n;
+}
+static int out16_start(void) {
+    out16_fill(0); out16_fill(1); out16_at = 0; out16_last = 0;
+    u32 phys = (u32)sb16_dma_buf - KERNEL_VIRTUAL_BASE, w = phys >> 1, all = out16_bytes() - 1, one = out16_bytes() / 2 - 1;   /* both blocks, and one, in words */
+    outb(0xD4, 0x05); outb(0xD8, 0); outb(0xD6, 0x59);   /* channel 5 masked, the flip-flop, auto-init, memory to device */
+    outb(0xC4, (u8)w); outb(0xC4, (u8)(w >> 8)); outb(0x8B, (u8)(phys >> 16));
+    outb(0xD8, 0); outb(0xC6, (u8)all); outb(0xC6, (u8)(all >> 8));
+    outb(0xD4, 0x01);
+    return dsp_write(0x41) && dsp_write((u8)(aud_rate >> 8)) && dsp_write((u8)aud_rate) &&
+           dsp_write(0xB6) && dsp_write(aud_fmt & SND_STEREO ? 0x30 : 0x10) && dsp_write((u8)one) && dsp_write((u8)(one >> 8));
+}
+static void out16_irq(void) {
+    u32 k = out16_at;
+    aud_done += out16_n[k];
+    if (out16_last) { outb(0xD4, 0x05); out16_last = 0; aud_flying = 0; aud_kick(); return; }
+    out16_at = k ^ 1; aud_chunk_n = out16_n[k ^ 1]; aud_chunk_t0 = ticks();
+    out16_fill(k);
+    if (!out16_n[0] && !out16_n[1]) { out16_last = 1; (void)dsp_write(0xD9); }
+}
+
 /* Start the next transfer if none is in flight and there is a full chunk (or the tail of an
    ended clip). Caller has interrupts off. */
 static void aud_kick(void) {
     if (aud_flying || aud_blocking || rec_on || rec_flying || !present) return;
     u32 used = aud_head - aud_tail;
     if (!used) { aud_end = 0; return; }
-    u32 most = AUD_OUT_CHUNK * SND_FRAME(aud_fmt);  /* the same time in every format */
-    if (used < most && !aud_end) return;            /* wait for more, no underrun clicks */
-    u32 n = used > most ? most : used;
+    if (aud_fmt & SND_S16) {
+        if (used < 2 * out16_bytes() && !aud_end) return;   /* both blocks full, or all there is */
+        aud_flying = 1;
+        if (!out16_start()) { aud_flying = 0; aud_tail = aud_head; return; }
+        aud_chunk_n = out16_n[0]; aud_chunk_t0 = ticks();
+        return;
+    }
+    if (used < AUD_OUT_CHUNK && !aud_end) return;   /* wait for more, no underrun clicks */
+    u32 n = used > AUD_OUT_CHUNK ? AUD_OUT_CHUNK : used;
     for (u32 i = 0; i < n; i++) sb16_dma_buf[i] = aud_ring[(aud_tail + i) & (PLAY_RING - 1)];
     aud_tail += n;
-    if (!(aud_fmt & SND_S16 ? dma_start_out16(n, aud_rate, aud_fmt & SND_STEREO) : dma_start_out(n, aud_rate))) { aud_tail = aud_head; return; }   /* DSP wedged: drop the clip */
+    if (!dma_start_out(n, aud_rate)) { aud_tail = aud_head; return; }   /* DSP wedged: drop the clip */
     aud_chunk_n = n; aud_chunk_t0 = ticks(); aud_flying = 1;
 }
 
@@ -232,6 +261,10 @@ void sb16_queue_status(struct snd_stat *st) {
 void sb16_queue_stop(void) {
     unsigned int f = irq_save();
     aud_tail = aud_head; aud_end = 0;               /* the transfer in flight finishes, nothing follows */
+    if (aud_flying && aud_fmt & SND_S16) {          /* nor the block behind it */
+        u32 k = out16_at ^ 1, size = out16_bytes(); out16_n[k] = 0;
+        for (u32 i = 0; i < size; i++) sb16_dma_buf[k * size + i] = 0;
+    }
     irq_restore(f);
 }
 

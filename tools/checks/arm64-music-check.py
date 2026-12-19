@@ -101,17 +101,18 @@ void audio_wr(unsigned long a, unsigned v) {
     else { fprintf(stderr, "write of %lx\n", a); exit(6); }
 }
 int main(int argc, char **argv) {
-    unsigned n = (unsigned)atoi(argv[1]); int stop_at = atoi(argv[2]);
+    unsigned n = (unsigned)atoi(argv[1]), fmt = argc > 5 ? (unsigned)atoi(argv[5]) : 0, refused = 0; int stop_at = atoi(argv[2]);
     unsigned char *buf = malloc(n);
     for (unsigned i = 0; i < n; i++) buf[i] = (unsigned char)(28 + (i * 7) % 200);
+    if (argc > 4) { FILE *in = fopen(argv[4], "rb"); if (!in || fread(buf, 1, n, in) != n) exit(7); fclose(in); }   /* 28.0.0: a clip of another format, from a file */
     cap = 2UL * (n + 4 * PCM_FRAMES); heard = malloc(cap * sizeof *heard);
     unsigned taken = 0; long pumps = 0;
-    while (taken < n && pumps < 100000) { unsigned k = n - taken > 8192 ? 8192 : n - taken; int r = audio_app_queue(buf + taken, k, 8000, taken + k == n); taken += (unsigned)r; if (r < (int)k) { audio_pump(); pumps++; } }
+    while (taken < n && pumps < 100000) { unsigned k = n - taken > 8192 ? 8192 : n - taken; int r = audio_app_queue(buf + taken, k, 8000, fmt | (taken + k == n)); if (fmt && !taken) refused = audio_app_queue(buf, 64, 8000, 1) == 0; taken += (unsigned)r; if (r < (int)k) { audio_pump(); pumps++; } }
     while (audio_busy() && pumps < 100000) { audio_pump(); if (++pumps == stop_at) audio_app_stop(); }
     FILE *f = fopen(argv[3], "wb"); fwrite(heard, sizeof *heard, nheard, f); fclose(f);
-    printf("RESULT ti=%u src_ok=%d dst=%x len=%u loop=%d conblk_ok=%d dmac=%x cs=%x en=%x fifo=%u resets=%u dmac_end=%x ctl_end=%x pins=%x pin42=%x busy=%d range=%u silence=%u pumps=%ld\n",
+    printf("RESULT ti=%u src_ok=%d dst=%x len=%u loop=%d conblk_ok=%d dmac=%x cs=%x en=%x fifo=%u resets=%u dmac_end=%x ctl_end=%x pins=%x pin42=%x busy=%d range=%u silence=%u pumps=%ld refused=%u\n",
            dma_cb.ti, dma_cb.src == BUS(pcm), dma_cb.dst, dma_cb.len, dma_cb.next == BUS(&dma_cb), conblk == BUS(&dma_cb), dmac_run, cs_run, dma_en,
-           fifo, resets, dmac, pwm_ctl, gpfsel4 & 0x3F, gpfsel4 & 0x1C0, audio_busy(), range, silence, pumps);
+           fifo, resets, dmac, pwm_ctl, gpfsel4 & 0x3F, gpfsel4 & 0x1C0, audio_busy(), range, silence, pumps, refused);
     return 0;
 }
 '''
@@ -123,9 +124,9 @@ def word(b, vol=70, rng=27000000 // 8000):
     s = (b - 128) * 256
     v = s * vol // 100 if s >= 0 else -((-s * vol) // 100)
     return (v + 32768) * rng >> 16
-def host(n, stop_at):
+def host(n, stop_at, *clip):
     out = os.path.join(tmp, "heard.bin")
-    p = subprocess.run([exe, str(n), str(stop_at), out], capture_output=True, text=True, timeout=120)
+    p = subprocess.run([exe, str(n), str(stop_at), out, *clip], capture_output=True, text=True, timeout=120)
     res = re.search(r"RESULT (.*)", p.stdout)
     d = dict(kv.split("=") for kv in res.group(1).split()) if res else {}
     raw = open(out, "rb").read() if os.path.exists(out) else b""
@@ -178,6 +179,35 @@ if d and st:
           "the stream ends in at most an eighth of a second more, plus the 20 ms fall (8.9.0)" % (fed, played),
           0 < fed < N and played == fed and not why and int(d["pumps"]) - 40 <= (8000 // 8 + 64) // 37 + 2 + (2 * 64 + 8000 // 50) // 37 + 1, (why, st, d.get("pumps")))
 else: check("host stop run", False, (p.returncode, p.stderr[-300:], p.stdout[-300:]))
+
+# 28.0.0: the same road for signed 16-bit stereo. Two different signals must come out on their own sides; the PWM has only
+# `range` steps, so what a step rounds away is carried into the next one: no word is more than one step from the sample, and
+# added up over the whole clip the words are never a whole step away from the sound.
+L = [(i * 131) % 20001 - 10000 for i in range(N)]; R = [(i * 57) % 301 - 150 for i in range(N)]   # loud on the left, under one step at 44.1 kHz on the right
+clip = os.path.join(tmp, "stereo.raw"); open(clip, "wb").write(b"".join(struct.pack("<hh", l, r_) for l, r_ in zip(L, R)))
+p, d, words, st = host(N * 4, -1, clip, "6")
+check("host, 16-bit stereo: the harness ran clean", p.returncode == 0 and d, (p.returncode, p.stderr[-400:]))
+if d:
+    rng, sil = int(d["range"]), int(d["silence"]); pairs = list(zip(words[0::2], words[1::2]))
+    scaled = [[(abs(s) * 70 // 100) * (1 if s >= 0 else -1) for s in side] for side in (L, R)]
+    i = 0
+    while i < len(pairs) and pairs[i][0] < sil: i += 1
+    while i < len(pairs) and pairs[i] == (sil, sil): i += 1
+    got, why = pairs[i:i + N], ""
+    for c, name in enumerate(("left", "right")):
+        err = 0.0
+        for k, s in enumerate(scaled[c]):
+            off = got[k][c] - (s + 32768) * rng / 65536 if k < len(got) else 99
+            err += off
+            if abs(off) > 1.001 or abs(err) > 1.001: why = why or "%s, frame %d: off by %.2f, added up %.2f" % (name, k, off, err)
+    check("16-bit stereo: all %d frames reach the PWM in order, each side its own, and what a step rounds away is carried on" % N, not why and len(got) == N, why)
+    h, a = 2166136261, 0
+    for l, r_ in zip(*scaled):
+        for v in (l, r_):
+            a += abs(v)
+            for byte in (v & 0xFF, (v >> 8) & 0xFF): h = ((h ^ byte) * 16777619) & 0xFFFFFFFF
+    check("its line counts frames, not bytes, and its sums are the samples' own", st and st[0][0] == str(N) and st[0][5] == str(N) and st[0][2] == "%08x" % h and st[0][3] == str(a & 0xFFFFFFFF), st)
+    check("a clip of another format is refused while it plays, not mixed in as noise", d["refused"] == "1", d)
 
 subprocess.run(["make", "-C", arch, "clean"], capture_output=True)
 r = subprocess.run(["make", "-C", arch, "musictest"], capture_output=True, text=True, timeout=900)
