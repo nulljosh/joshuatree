@@ -9,7 +9,7 @@ from transformers import MoonshineForConditionalGeneration
 run, model, folder = sys.argv[1:4]; sounds = [a.split("=", 1) for a in sys.argv[4:]]; bad = 0
 r = subprocess.run([run, model, *[s for s, _ in sounds]], capture_output=True, text=True); print(r.stderr, end="")
 if r.returncode: sys.exit("FAIL: it did not run")
-lines = r.stdout.split("\n"); net = MoonshineForConditionalGeneration.from_pretrained(folder, torch_dtype=torch.float32).eval()
+lines = r.stdout.split("\n"); net = MoonshineForConditionalGeneration.from_pretrained(folder, torch_dtype=torch.float32, attn_implementation="eager").eval()
 plain = lambda s: re.sub(r"[^a-z0-9 ]", "", s.lower().replace("-", " ")).split()
 for i, (path, words) in enumerate(sounds):
     raw = open(path, "rb").read()[44:][:2 * 16000 * 12]; pcm = torch.tensor(struct.unpack("<%dh" % (len(raw) // 2), raw), dtype=torch.float32)[None] / 32768

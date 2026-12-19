@@ -35,7 +35,7 @@ def write(path, c, tokens, vec):
     out = struct.pack("<%dI" % len(at), *at) + body; out = bytearray(out + bytes(we - 256 - len(out)))
     for name, shape in layout(c):
         b = vec(name, shape); assert len(b) == 2 * math.prod(shape), (name, len(b)); out += b
-    size = 256 + len(out); total = 0; padded = bytes(out) + bytes(-len(out) % 8)
+    out += bytes(-(256 + len(out)) % 512); size = 256 + len(out); total = 0; padded = bytes(out) + bytes(-len(out) % 8)
     for i in range(0, len(padded), 1 << 20): p = padded[i:i + (1 << 20)]; total += sum(struct.unpack("<%dQ" % (len(p) // 8), p))
     h = struct.pack("<2I10I", 0x5453544A, 1, c["dim"], c["hidden"], c["enc"], c["dec"], c["heads"], c["hd"], c["vocab"], len(tokens), c["seq"], c["rot"])
     h += struct.pack("<dfIIIIIIIQ", c["ln_theta"], c["eps"], c["end"], c["start"], 0, ta, tb, we, size, total & (1 << 64) - 1)
@@ -49,7 +49,7 @@ def convert(folder, out, name):
     assert cfg["architectures"] == ["MoonshineForConditionalGeneration"], cfg["architectures"]
     d, heads = cfg["hidden_size"], cfg["encoder_num_attention_heads"]
     assert heads == cfg["decoder_num_attention_heads"] == cfg["encoder_num_key_value_heads"] == cfg["decoder_num_key_value_heads"] and not cfg.get("attention_bias")
-    assert cfg["encoder_hidden_act"] == "gelu" and cfg["decoder_hidden_act"] == "silu" and not cfg.get("rope_scaling") and cfg.get("pad_head_dim_to_multiple_of") in (None, 0, 1)
+    assert cfg["encoder_hidden_act"] == "gelu" and cfg["decoder_hidden_act"] == "silu" and not cfg.get("rope_scaling")   # it may ask for heads padded with zeros (for some GPUs): that changes no sum
     hd = d // heads; rot = int(hd * cfg["partial_rotary_factor"]); rot -= rot % 2
     c = dict(dim=d, hidden=cfg["intermediate_size"], enc=cfg["encoder_num_hidden_layers"], dec=cfg["decoder_num_hidden_layers"], heads=heads, hd=hd, vocab=cfg["vocab_size"],
              seq=min(cfg["max_position_embeddings"], 194), rot=rot, ln_theta=math.log(cfg["rope_theta"]), eps=1e-5, end=cfg["eos_token_id"], start=cfg["decoder_start_token_id"], name=name)
