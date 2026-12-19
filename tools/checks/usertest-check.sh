@@ -58,6 +58,7 @@ send() {
     sleep 3
     echo 'sendkey ctrl-alt-backspace'; sleep 1    # leave the GUI for the text shell (plain esc on a bare desktop is now a no-op, kernel.c gui_run)
     send "usertest"; sleep 4
+    send "elftest"; sleep 4
     echo quit
 ) | qemu-system-i386 -nic none -kernel kernel.elf -display none \
       -name jt-usertest-check \
@@ -95,6 +96,8 @@ have "jt-hello: done"         || fail "the program did not reach its last line"
 # program printed about itself.
 have "usertest: exit code 9"  || fail "the kernel did not observe exit code 9 from the ring-3 task"
 have "usertest: ok"           || fail "usertest reported failure"
+# The same program as an ELF file: the loader has to read its headers.
+have "elftest: ok"            || fail "the ELF build of hello did not load off the VFS and exit 9"
 
 echo "PASS: ring-3 reference program ran the whole v1 syscall set off the VFS and exited 9"
 

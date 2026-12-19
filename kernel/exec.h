@@ -1,7 +1,8 @@
 #ifndef EXEC_H
 #define EXEC_H
-/* Loads a flat (headerless) binary off the active VFS backend and runs it
-   as a real ring-3 task.
+/* Loads a flat (headerless) binary or an ELF32 i386 executable off the
+   active VFS backend and runs it as a real ring-3 task. An ELF file must be
+   linked inside the program window; see load_image() in exec.c.
  *
  * This used to be exec_flat(), which loaded the same kind of file into a
  * kmalloc'd buffer and called it as a cdecl void(void) function -- at ring

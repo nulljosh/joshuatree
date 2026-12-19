@@ -56,6 +56,7 @@ boot/memmap.ld
 # (the Makefile makes them from user/*.c). They used to be tracked and showed
 # as modified after every build.
 user/*.bin
+user/hello.elf
 drivers/user_*.h
 # ARM64 Pi image and its ELF, built by `make -C arch/arm64 pi`.
 arch/arm64/kernel8.img
