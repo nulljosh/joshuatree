@@ -14,7 +14,8 @@ The real model answers real questions in .github/workflows/model.yml, where ther
      Samantha (who is answered first), goes on from the byte it had, loses the connection, and goes on again. The card then
      holds the file byte for byte, and the next boot, with no network, answers from it. A file with one wrong byte is
      thrown away and nothing is written.
-  5. The LLM_BREAK build (no rotary positions) must NOT match: the check can tell.
+  5. With her hearing missing too (30.0.0), one `llm get` brings both: HEARING.STT first, then the model.
+  6. The LLM_BREAK build (no rotary positions) must NOT match: the check can tell.
 Skips (exit 0) when clang's aarch64 target, ld.lld, qemu-system-aarch64 or mtools is missing.
 --real MODEL.LLM is 29's gate instead: the real model on the card, no network card, and plain questions with known answers
 (.github/workflows/model.yml; half a gigabyte, so never on the family iMac). Needs mkfs.fat.
@@ -26,7 +27,7 @@ sys.path[:0] = [here, os.path.join(root, "tools/llm")]
 from freeport import free_port
 if not all(shutil.which(t) for t in ("clang", "ld.lld", "qemu-system-aarch64", "mmd", "mcopy")):
     print("SKIP: clang, ld.lld, qemu-system-aarch64 or mtools not installed"); sys.exit(0)
-import tiny
+import tiny, tiny_stt
 from sdcard import PART, build_card
 
 SYSTEM = re.search(r'SYSTEM\[\] = "(.*)";', open(os.path.join(arch, "llm_card.c")).read()).group(1)
@@ -108,9 +109,11 @@ class Boot:
         return self.uart()[at:]
 
 class Server(http.server.BaseHTTPRequestHandler):   # GitHub's part: ranges, and what goes wrong on the way
+    ears, ears_asked = b"", 0
     blob, asked, plan = b"", [], []                 # plan: for each request, (bytes to send before hanging up, seconds between pieces)
     def do_GET(self):
         m = re.match(r"bytes=(\d+)-", self.headers.get("Range", "")); at = int(m.group(1)) if m else 0; Server.asked.append(at)
+        if self.path.startswith("/HEARING"): Server.asked.pop(); Server.ears_asked += 1; self.send_response(200); self.send_header("Content-Length", str(len(Server.ears))); self.end_headers(); self.wfile.write(Server.ears); return
         left, gap = Server.plan.pop(0) if Server.plan else (1 << 30, 0); part = Server.blob[at:]
         self.send_response(206 if m else 200)
         if m: self.send_header("Content-Range", "bytes %d-%d/%d" % (at, len(Server.blob) - 1, len(Server.blob)))
@@ -170,6 +173,14 @@ try:
     check("the card holds it byte for byte", got == whole, "%d bytes, not %d" % (len(got), size))
     with Boot("after", disk) as b:
         out = b.ask("sam " + SECOND); check("the next boot answers from the card, with no network", "no network" in out and right(out, SECOND), detail(out, SECOND))
+    f = os.path.join(tmp, "ears"); tiny_stt.Tiny(1).write(f); Server.ears = open(f, "rb").read(); Server.blob, Server.asked[:], disk = whole, [], card("both", None)
+    build("", "LLM_URL=http://10.0.2.2:%d/SAMANTHA.LLM" % srv.server_port, "LLM_SHA=" + hashlib.sha256(whole).hexdigest(), "STT_URL=http://10.0.2.2:%d/HEARING.STT" % srv.server_port, "STT_SHA=" + hashlib.sha256(Server.ears).hexdigest())
+    with Boot("both", disk, net=True, mem=2048) as b:
+        out = b.ask("llm get", "downloading"); check("her hearing is missing too: that comes first", "downloading her hearing" in out, out[-300:])
+        check("then the model, with nobody asking again", b.wait(done, 60) and b.uart().find("Samantha can hear without the internet now") in range(1, b.uart().find(done)) and (Server.ears_asked, len(Server.asked)) == (1, 1), (Server.ears_asked, Server.asked, b.uart()[-400:]))
+    got = [subprocess.run(["mtype", "-i", "%s@@%d" % (disk, PART * 512), "::JT/" + n], capture_output=True, env=dict(os.environ, MTOOLS_SKIP_CHECK="1")).stdout for n in ("HEARING.STT", "SAMANTHA.LLM")]
+    check("the card holds both, byte for byte", got == [Server.ears, whole], [len(g) for g in got])
+    build("", "LLM_URL=http://10.0.2.2:%d/SAMANTHA.LLM" % srv.server_port, "LLM_SHA=" + hashlib.sha256(whole).hexdigest())
     Server.blob, disk = bytes(broken), card("wrong", None)
     with Boot("wrong", disk, net=True) as b:
         b.ask("llm get", "downloading the model"); check("a wrong byte on the way: thrown away", b.wait("isn't the right file", 40) and done not in b.uart(), b.uart()[-300:])
@@ -179,7 +190,7 @@ try:
     with Boot("broken", card("whole", whole)) as b:
         out = b.ask("llm " + FIRST); check("the build with no rotary positions does not match: the check can tell", said(out)[1] > 0 and not right(out, FIRST), detail(out, FIRST))
 finally:
-    for f in ("llm.o", "llm_get.o", "llm.cfg", "kernel8.elf"):   # the next build must not be handed the broken one
+    for f in ("llm.o", "stt.o", "llm_get.o", "llm.cfg", "kernel8.elf"):   # the next build must not be handed the broken one
         if os.path.exists(os.path.join(arch, f)): os.remove(os.path.join(arch, f))
     shutil.rmtree(tmp, ignore_errors=True)
 if fails: print("FAIL: " + "; ".join(fails)); sys.exit(1)
