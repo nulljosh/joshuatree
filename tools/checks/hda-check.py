@@ -88,6 +88,8 @@ if ALSA or MIC:
         check("... and plays back a second of %.1f Hz (%.2f s)" % (hz, secs), abs(hz - want) <= want / 100 and .9 < secs < 1.05, log[-300:])
     log, left, right = boot("silent", 0, "mictest", "hda: rest", 12)
     check("a silent microphone has no pitch", "loudest 0, pitch 0 Hz" in log, log[-300:])
+elif os.environ.get("CI"):
+    check("CI's QEMU has ALSA for the microphone (the qemu-system-gui package)", False, drivers)   # a skip there would pass 28's gate unproved
 else:
     print("  SKIP: this QEMU has no microphone to play a tone into (ALSA, on Linux); the speaker half ran")
 if fails: print("FAIL: %d: %s" % (len(fails), "; ".join(fails))); sys.exit(1)

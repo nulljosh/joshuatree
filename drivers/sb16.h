@@ -44,15 +44,15 @@ void sb16_irq(void);
    out -- a real recording that ran short still returns what it got). */
 int sb16_record(unsigned char *out, unsigned int max_len, unsigned int rate);
 
-/* 1.9.26: the async queue behind SYS_AUDIO_PLAY. Same format as sb16_play (8-bit unsigned mono PCM,
-   4000..44100 Hz, the Worker's /api/speak clip as is). sb16_queue copies up to len bytes into a
-   32KB kernel ring and returns how many it took (0 when full, no card, or sb16_play/record owns
+/* 1.9.26: the async queue behind SYS_AUDIO_PLAY: 8-bit unsigned mono PCM, 4000..44100 Hz, the Worker's
+   /api/speak clip as is, or 16-bit (below). sb16_queue copies up to len bytes into a 128KB kernel ring and returns how many it took (0 when full, no card, or sb16_play/record owns
    the card); it never waits. The IRQ chains 1KB DMA transfers out of the ring, so playback needs
    no caller. Playback starts once a full 1KB is queued, or at once with SND_END (the last
    piece of a clip). The rate is taken from the call that finds the queue idle; later calls in the
    same clip ignore it. sb16_play and sb16_record return 0 while the queue is busy. */
 unsigned int sb16_queue(const unsigned char *pcm, unsigned int len, unsigned int rate, unsigned int flags);
-/* 28.0.0: flags are snd.h's SND_END, SND_S16 and SND_STEREO; 16-bit goes through DMA channel 5 in 4KB transfers.
+/* 28.0.0: flags are snd.h's SND_END, SND_S16 and SND_STEREO; 16-bit goes round two blocks of 1024 frames on DMA
+   channel 5 and starts once both are full. A clip of another format is refused (0) until the one that plays is out.
    played counts frames heard since the queue last went idle, interpolated inside the
    transfer in flight so a 12 fps mouth sees a smooth position. */
 void sb16_queue_status(struct snd_stat *st);

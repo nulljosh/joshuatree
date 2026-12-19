@@ -351,7 +351,10 @@ once |2|Every check in tools/checks/ is in this manifest or says why not|./tools
 once|0|Text selection in Notes: Shift-arrow/Ctrl+A highlight, edsel/edcopy/edcut markers, selection-aware copy/cut/paste/delete|python3 ./tools/checks/textselect-check.py
 once|1|Window top edge and corner arc are one continuous AA shape|python3 ./tools/checks/windowedge-check.py
 once|4|Sound Blaster 16 detects, beep plays a real 440Hz tone, card-less boot is a no-op|python3 ./tools/checks/sb16-check.py
-once|0|Music runs as a ring-3 app: plays a fixture WAV off a FAT disk (position from the driver, pause holds, bar and arrow seeks land, next changes the song, oversize file refused) and the sound card hears the tones|python3 ./tools/checks/music-check.py
+once|0|Music runs as a ring-3 app: plays a fixture WAV off a FAT disk (position from the driver, pause holds, bar and arrow seeks land, next changes the song, oversize file refused) and the sound card hears the tones, a 16-bit stereo song with each side its own (28.0.0)|python3 ./tools/checks/music-check.py
+once|4|The same Music run on an Intel HD Audio card (28.0.0)|python3 ./tools/checks/music-check.py --hda
+once|2|Intel HD Audio, the gate of 28 (28.0.0): beep plays 440 Hz on both sides, and a tone played into the virtual microphone comes back at the right pitch, at 1000 Hz and at 625 Hz, with silence giving none|python3 ./tools/checks/hda-check.py
+once|1|The browser demo's sound (28.0.0): the real kernel in v86 under Node plays a 16-bit stereo song, each side its own tone and no gap between blocks|node ./tools/checks/demo-sound-check.mjs
 once|0|Music QA: a 3:25 MP3 reads 3:25, a damaged MP3 frame no longer hangs the song, an unplayable song is skipped when one ends into the next and n moves on from it, the queue stays under half a second ahead, shuffle plays each song once, the wheel scrolls the list, no row sits under the key hint, a half-screen window keeps its pills, an empty library is quiet|python3 ./tools/checks/music-qa-check.py
 once|2|Sound Blaster 16 record path: `listen` reaches the driver and times out cleanly (QEMU has no ADC backend), card-less boot is a no-op|python3 ./tools/checks/sb16-record-check.py
 once|3|Chat speaks: say fetches /api/speak PCM from a stub and plays a real 1000Hz tone|python3 ./tools/checks/chat-speaks-check.py
