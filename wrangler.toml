@@ -5,6 +5,7 @@ main = "worker.js"
 [assets]
 directory = "landing"
 binding = "ASSETS"
+run_worker_first = ["/*.mp4"]   # 26.27.2: worker.js handleMedia adds the byte ranges Safari needs
 
 [[kv_namespaces]]
 binding = "WAITLIST"
