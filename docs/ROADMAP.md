@@ -247,6 +247,15 @@ Each major below has a gate, the same as 16 to 20. The order inside an era can s
 
 ### Open work, by version
 
+#### What Berkeley's CS 162 covers and we do not (2026-12-18)
+
+Joshua sent the course's lectures and asked what we are missing. In this order; he agreed to the first one first.
+
+- **The app you are using goes first** [Opus]. Every app takes an equal 10 ms turn (`arch/arm64/main.c`). The front window and anything just typed at or clicked should run before work in the background, and nothing should starve. Plan: in `app_tick` the front window's app runs first, the background apps that used up their last turn share one turn a pass in rotation, and while the front app is busy too they get one in three. Proof: a key's time to the screen (`echo_t0`) with two card apps computing behind, and both of them still finishing.
+- **Apps that answer calls** [Opus]. An app can open one connection out (`connect`, 8.5.0). It needs listen and accept, more than one connection at a time, and a sender that slows down when the network is full.
+- **A journal for the card** [Opus]. One file's save survives a power cut already (`drivers/fat.c`). Several changes that belong together do not.
+- **`fork` and files mapped into memory** [Opus], with pages shared until one side writes. For other people's programs; 23 planned `fork` and it is not in the code.
+
 #### Now: 15.x
 
 - **A 64-bit libjt and the apps** [Opus]. `user/libjt` is 32-bit only, so every ring-3 app still needs a 64-bit build (slice 4b). Check: `x86_64-ring3-check.py` plus the apps.

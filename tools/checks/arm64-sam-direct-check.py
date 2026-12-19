@@ -19,8 +19,8 @@ Headless QEMU, keys through QMP, the answers read off the UART.
   3. A card whose SAMANTHA.TXT does not parse (an http:// url): `sam` says so, asks nobody, and never prints the file.
 Skips (exit 0) when clang's aarch64 target, ld.lld, openssl or qemu-system-aarch64 is missing.
 --live (18.2.1, live-smoke.yml, daily): instead of the stub, the Pi's own path to the real Turing: a build that names
-turing.jaybulb.com:443 with only the public roots, real DNS and HTTPS through QEMU's network, `sam` asked what 2 plus 2
-is. Her answer must print and say 4, so a change on Turing's side that the Pi cannot read (the reply shape, the path, TLS)
+turing.jaybulb.com:443 with only the public roots, real DNS and HTTPS through QEMU's network, `sam` asked the capital
+of France. Her answer must print and say Paris, so a change on Turing's side that the Pi cannot read (the reply shape, the path, TLS)
 turns the next morning's run red. Here a missing tool fails instead of skipping: a smoke test that skips proves nothing.
 Usage: tools/checks/arm64-sam-direct-check.py [--live]   (from the repo root)
 """
@@ -137,13 +137,12 @@ if LIVE:   # ---- --live: the real Turing, by the Pi's own path, the public root
         build(service=True, host="turing.jaybulb.com", port=443, extra_ca=False)
         b = Boot("live")
         try:
-            m = b.ask("sam what is 2 plus 2")
-            # the question ends with her timing line; she may answer at once or run a tool first (the real Turing ran
-            # [[calc 2+2]] on the first try: "calc: 2+2 = 4", then a second step), so either carries the 4
+            # 26.29.0: a question only she can answer. It was "what is 2 plus 2" until 26.24.0 taught the Pi sums in words:
+            # it said 4 by itself, Turing was never asked, and this went red. The question ends with her timing line.
+            m = b.ask("sam what is the capital city of france")
             b.wait_for(r"(?m)^sam: \d+(\.\d+)?s \(find|did not answer|said \d+|no network", 150, m); time.sleep(2); out = b.uart()[m:]
-            check("live: the Pi asks the real turing.jaybulb.com over its own HTTPS, reads her answer, and the 4 comes back",
-                  "samantha: asking turing.jaybulb.com" in out and re.search(r"(?m)^sam: (?!\d+(\.\d+)?s \(find)\S", out)
-                  and re.search(r"(?m)^(sam: (?!\d+(\.\d+)?s \(find)|calc: ).*\b4\b", out)
+            check("live: the Pi asks the real turing.jaybulb.com over its own HTTPS, and her answer, Paris, comes back",
+                  "samantha: asking turing.jaybulb.com" in out and re.search(r"(?mi)^sam: .*\bparis\b", out)
                   and not re.search(r"did not answer|said \d+|no network", out), out[-900:])
         finally: b.close()
     finally:
@@ -151,7 +150,7 @@ if LIVE:   # ---- --live: the real Turing, by the Pi's own path, the public root
         shutil.rmtree(tmp, ignore_errors=True)
     for m in fails: print("FAIL: " + m)
     if fails: sys.exit(1)
-    print("PASS: the Pi's own path reaches the real Turing: DNS, HTTPS on the public roots, /api/chat, and her answer (4) prints")
+    print("PASS: the Pi's own path reaches the real Turing: DNS, HTTPS on the public roots, /api/chat, and her answer (Paris) prints")
     sys.exit(0)
 
 try:

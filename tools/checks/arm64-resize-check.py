@@ -219,6 +219,9 @@ try:
             check(f"{n}: dragged far inside it stops at its minimum {mnw}x{mnh}", at == (r[0], r[1]) and size == (mnw, mnh), (at, size))
             if size is None: return
             r[2], r[3] = size
+            time.sleep(0.3); img = screendump(cmd, tmp)
+            square = [p for p in ((r[0] + r[2] - 1, r[1]), (r[0] + r[2] - 1, r[1] + r[3] - 1)) if px(img, p[0] * S + S - 1, p[1] * S + (S - 1 if p[1] > r[1] else 0)) != WALL]
+            check(f"{n}: made smaller, its right corners are round: the wallpaper shows past them (26.28.1)", not square, square)
             at, size = drag((r[0] + r[2] - 5, r[1] + r[3] // 2), (r[0] + r[2] - 5 + 30, r[1] + r[3] // 2 + 20))
             check(f"{n}: the right edge alone changes the width only", size == (r[2] + 30, r[3]), (at, size))
             if size is None: return

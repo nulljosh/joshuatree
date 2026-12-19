@@ -197,6 +197,7 @@ static void win_set(int t, int nx, int ny, int nw, int nh) {   /* the one place 
         con_x += dx; con_y += dy; con_wx += dx; con_wy += dy;   /* con_layout's origin and the title bar's "lines N-M" follow; the size, and so the rows and columns, are unchanged */
     } else if (t == WT_MAIN) {
         wall_minus(ox, oy, w, h, px, py, nw * s, nh * s);
+        wall_minus(px, py, nw * s, nh * s, px + 14 * s, py + 14 * s, (nw - 28) * s, (nh - 28) * s);   /* 26.28.1: wallpaper under the new edge too: a smaller window's round corners were blended over its own old inside, and came out square */
         *px_ = nx; *py_ = ny; *pw_ = nw; *ph_ = nh;
         win_sizing = resized;
         if (brick_live) brick_paint();

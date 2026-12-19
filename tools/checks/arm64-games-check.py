@@ -4,6 +4,7 @@
 changes the pixels, and each closes (headless QEMU, own private scratch). Set ARM_GAMES_SHOTS=dir to keep a screenshot of each."""
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import socket
@@ -82,6 +83,11 @@ try:
 
     base = len(uart())   # the boot self-tests fault on purpose; only what the games do counts
     open_app("mines", "mines")                      # 9x9, fixed first deal
+    def inside(app, image, x0, y0, x1, y1):   # that part of the app's own window, in its own pixels
+        x, y = map(int, re.findall(r"M3c window %s \d+x\d+ at (\d+),(\d+)" % app, uart())[-1])
+        return list(image.crop((x + x0, y + y0, x + x1, y + y1)).getdata())
+    card = sum(p == (0xFF, 0xB0, 0x20) for p in inside("mines", shot("mines-card"), 345, 16, 490, 110))
+    assert card > 60, "Mines: no side card with the mines left in a half-screen window (26.28.1): %d amber pixels" % card
     a = shot("mines-a"); key("ret")                 # the cursor's cell opens (and the empty ones around it)
     wait("M3c event key", 5); time.sleep(.4); b = shot("mines-b")
     assert win(a) != win(b), "Mines: Enter revealed nothing"
@@ -159,6 +165,8 @@ try:
         assert win(a) != win(b), app + ": " + move + " changed nothing\n" + uart()[-1200:]
         keep(app, b); close(app)
     open_app("coda", "coda")                        # 15.12.0: a film line and four titles; the first round's answer is 1
+    top = sum(max(p) < 0x60 for p in inside("coda", shot("coda-a"), 330, 38, 490, 60))
+    assert top > 30, "Coda: the streak is not at the top right of a half-screen window, where the last answer cannot cover it (26.28.1): %d dark pixels" % top
     n = len(uart()); key("1"); wait("quotes: pick 1 right", after=n); close("coda")
     open_app("chess", "chess")                      # 4.25.0: a typed e2e4, then the computer's answer
     a = shot("chess-a"); n = len(uart())
