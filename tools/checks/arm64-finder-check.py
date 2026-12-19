@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ARM64 Finder (3.14.0): user/finder.c runs on the ARM kernel, lists the card's JT/ folder, goes into a folder and back.
+"""ARM64 Finder (3.14.0), shown as Files: user/finder.c runs on the ARM kernel, lists the card's JT/ folder, goes into a folder and back.
 
 The plain kernel on QEMU's virt machine with a virtio keyboard and the check card (tools/checks/sdcard.py) as a virtio disk
 holding JT/HELLO.TXT, JT/DOCUMENTS/{NOTE.TXT, SUB/INNER.TXT}, JT/MUSIC/ALPHA.WAV and JT/TRASH/. Through QMP:
@@ -112,22 +112,23 @@ b = None
 try:
     b = Boot(True)
     n0 = open_finder(b)
-    ok = b.wait_for("finder: dir=. n=4\n", 10, n0)
+    ok = b.wait_for("finder: dir=. n=6\n", 10, n0)
     out = b.uart()[n0:]
-    check("Enter starts user/finder.c at EL0 in its own window and it lists JT/: three folders and a file", ok and "M3c app finder starts" in out, out[-500:])
+    check("Enter starts user/finder.c at EL0 in its own window and it lists JT/: five folders and a file", ok and "finder: made 2 places\n" in out and "M3c app finder starts" in out, out[-500:])
     m = re.search(r"M3c window finder (\d+)x(\d+) at (\d+),(\d+)\n", out)
     if not m: fails.append("no 'M3c window finder' line"); raise SystemExit
     cw, ch, cx, cy = map(int, m.groups())
     b.wait_for("M3c window finder first frame", 5, n0); time.sleep(0.5)
     img = b.shot(os.environ.get("FINDER_SHOT"))
-    rows = [ink(img, cx + 170, cy + 32 + i * 24, 120, 24) for i in range(5)]
-    check("on screen, the four rows have ink in the name column and the fifth does not (%s)" % rows, all(v > 20 for v in rows[:4]) and rows[4] == 0, rows)
+    rows = [ink(img, cx + 170, cy + 32 + i * 24, 120, 24) for i in range(7)]
+    check("on screen, the six rows have ink in the name column and the seventh does not (%s)" % rows, all(v > 20 for v in rows[:6]) and rows[6] == 0, rows)
     blue = sum(1 for j in range(cy + 32, cy + 104) for i in range(cx + 146, cx + 166) if px(img, i, j) == (0x6b, 0xb2, 0xf8))
     check("the folder icons are blue (#6bb2f8), three of them", blue > 300, blue)
-    check("the sidebar carries ink", ink(img, cx, cy, 130, 160) > 40, ink(img, cx, cy, 130, 160))
+    places = [ink(img, cx + 36, cy + 32 + i * 26, 90, 24, 0xA0) for i in range(7)]
+    check("the sidebar has Home, Desktop, Documents, Music, Movies and Trash, and no seventh (26.28.0)", all(v > 20 for v in places[:6]) and places[6] == 0, places)
     check("the selected row is shaded (#dcebfd) and the one under it is not", px(img, cx + 300, cy + 32 + 3) == (0xdc, 0xeb, 0xfd) and px(img, cx + 300, cy + 32 + 24 + 3) == (0xff, 0xff, 0xff),
           (px(img, cx + 300, cy + 35), px(img, cx + 300, cy + 59)))
-    n1 = len(b.uart()); b.key("ret")
+    n1 = len(b.uart()); b.key("down"); b.key("ret")   # Desktop sorts first
     check("Enter on Documents (DOCUME~1 on an 8.3 card, as mtools makes it) lists it: a folder and a file", b.wait_for("finder: dir=DOCUME~1 n=2\n", 5, n1), b.uart()[n1:][-300:])
     n1 = len(b.uart()); b.key("ret")
     check("Enter on SUB (folders sort first) goes a level down", b.wait_for("finder: dir=DOCUME~1/SUB n=1\n", 5, n1), b.uart()[n1:][-300:])
@@ -144,9 +145,9 @@ try:
     n1 = len(b.uart()); b.click(cx + 133 + 22, cy + 16)
     check("a click on Back goes up to Documents", b.wait_for("finder: up\n", 5, n1) and b.wait_for("finder: dir=DOCUME~1 n=2\n", 5, n1), b.uart()[n1:][-300:])
     n1 = len(b.uart()); b.click(cx + 132 + 50, cy + 16)
-    check("a click on Home, the first part of the path, goes there", b.wait_for("finder: crumb\n", 5, n1) and b.wait_for("finder: dir=. n=4\n", 5, n1), b.uart()[n1:][-300:])
-    n1 = len(b.uart()); b.key("left"); b.key("down")
-    check("Left then Down in the sidebar goes to the next place after Home, Documents", b.wait_for("finder: dir=DOCUME~1 n=2\n", 5, n1), b.uart()[n1:][-200:])
+    check("a click on Home, the first part of the path, goes there", b.wait_for("finder: crumb\n", 5, n1) and b.wait_for("finder: dir=. n=6\n", 5, n1), b.uart()[n1:][-300:])
+    n1 = len(b.uart()); b.key("left"); b.key("down"); b.wait_for("finder: dir=DESKTOP n=0\n", 5, n1); b.key("down")
+    check("Left then Down twice in the sidebar goes past Desktop to Documents", b.wait_for("finder: dir=DOCUME~1 n=2\n", 5, n1), b.uart()[n1:][-200:])
     n1 = len(b.uart()); b.key("down")
     check("Down again lands on MUSIC with its one song", b.wait_for("finder: dir=MUSIC n=1\n", 5, n1), b.uart()[n1:][-300:])
     n1 = len(b.uart()); b.key("right"); b.key("ret")   # 7.7.0: Enter on the song opens it in Music, which plays it

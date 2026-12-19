@@ -79,6 +79,7 @@ void spot_open(void) {
     int s = (int)window_scale(), w = SPOT_W * s, h = spot_hmax() * s;
     spot_lx = ((int)fb_w / s - SPOT_W) / 2; spot_ly = sg(MENUBAR_H) / s + 24;
     if (!spot_buf()) { uart_puts("oom spotlight\n"); return; }
+    dock_settle();
     spot_bw = SPOT_W; spot_bh = spot_hmax(); lp_mode = 0; mc_mode = 0;
     cur_hide();
     for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) spot_under[j * w + i] = fb[(unsigned)(spot_ly * s + j) * fb_pitch + (unsigned)(spot_lx * s + i)];
@@ -158,6 +159,7 @@ void lp_open(void) {
     spot_lx = ((int)fb_w / s - LP_W) / 2; spot_ly = top + (bot - top - LP_H) / 2;
     if (spot_ly < top + 4) spot_ly = top + 4;
     if (!spot_buf()) { uart_puts("oom launchpad\n"); return; }
+    dock_settle();
     cur_hide();
     for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) spot_under[j * w + i] = fb[(unsigned)(spot_ly * s + j) * fb_pitch + (unsigned)(spot_lx * s + i)];
     spot_bw = LP_W; spot_bh = LP_H; spot_live = 1; lp_mode = 1; lp_sel = 0;

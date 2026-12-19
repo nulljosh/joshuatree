@@ -745,7 +745,7 @@ p,li,.sub{text-wrap:pretty}
   <div class="hero-card">
     <div class="hero-shot">
       <picture><source media="(max-width: 900px)" srcset="hero/desktop-phone.webp"><img src="hero/desktop.webp" alt="The Joshua Tree desktop: glass dunes at dusk, the menu bar and the dock" width="1920" height="1080" fetchpriority="high"></picture>
-      <video class="hero-film" id="hero-film" muted loop playsinline preload="none" width="1920" height="1080" data-cues='[[0.0, "open files"], [5.57, "open notes"], [13.4, "open weather"], [18.57, "open calendar"], [27.73, "ask samantha"], [42.5, "open stocks"], [49.57, "open jmux"], [56.0, "play solitaire"], [73.17, "open epiphany"], [81.03, "open airwell"], [88.2, "open kernel"], [92.8, "open patois"], [100.47, "play snake"], [111.5, "open scrounger"], [116.07, "go dark"]]' aria-label="A film of the desktop: each app opens in turn and is used"></video>
+      <video class="hero-film" id="hero-film" muted loop playsinline preload="none" width="1920" height="1080" data-cues='[[0.0, "open files"], [5.47, "play depths"], [18.97, "open notes"], [25.43, "ctrl and an arrow"], [29.3, "open weather"], [34.47, "open calendar"], [42.2, "play bricks"], [54.2, "ask samantha"], [66.23, "open stocks"], [72.43, "play chess"], [81.23, "open jmux"], [87.67, "play solitaire"], [97.83, "launchpad"], [102.2, "open epiphany"], [110.07, "play hamurapi"], [119.43, "open airwell"], [125.97, "play paddle"], [140.23, "open kernel"], [144.83, "open patois"], [152.5, "play snake"], [163.53, "open scrounger"], [168.1, "go dark"]]' aria-label="A film of the desktop: each app opens in turn and is used"></video>
     </div>
     <div class="hero-copy">
       <h1>A computer, <em>from scratch.</em></h1>
@@ -958,7 +958,7 @@ p,li,.sub{text-wrap:pretty}
     </div>
   </nav>
   <div class="foot-bar">
-    <p class="foot-meta">Joshua Tree v<span data-fact="version">26.27.2</span> &middot; Apache License 2.0 &middot; &copy; 2026 Joshua Trommel &middot; Made with <span class="heart">&hearts;</span> in Vancouver, BC</p>
+    <p class="foot-meta">Joshua Tree v<span data-fact="version">26.28.0</span> &middot; Apache License 2.0 &middot; &copy; 2026 Joshua Trommel &middot; Made with <span class="heart">&hearts;</span> in Vancouver, BC</p>
   </div>
   <div class="foot-landscape" aria-hidden="true"><canvas></canvas></div>
 </footer>
@@ -1213,7 +1213,7 @@ p,li,.sub{text-wrap:pretty}
   function show() { btn.classList.toggle('paused', held); btn.setAttribute('aria-label', held ? 'Play the film' : 'Pause the film'); }
   function run() {
     if (held || !inView) { film.pause(); return; }
-    if (!film.src) film.src = matchMedia('(max-width: 900px)').matches ? 'hero/demo-phone.mp4?v=26.27.2' : 'hero/demo.mp4?v=26.27.2';
+    if (!film.src) film.src = matchMedia('(max-width: 900px)').matches ? 'hero/demo-phone.mp4?v=26.28.0' : 'hero/demo.mp4?v=26.28.0';
     film.play().catch(function () { held = true; show(); });   // a browser that blocks autoplay: the button starts it
   }
   film.addEventListener('playing', function () { film.classList.add('on'); });

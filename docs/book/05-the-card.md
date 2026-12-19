@@ -6,7 +6,7 @@ Everything you save on a Pi lands on its micro SD card. The card uses **FAT32**,
 
 A **file system** is the set of rules that turns a card full of numbered blocks into folders and files with names. FAT32 is one of the oldest and most widely understood, which is why Joshua Tree uses it.
 
-`drivers/fat.c` reads and writes the card's FAT32 area: folders, long file names, and files that grow one **cluster** (a fixed-size block of the card) at a time. Your notes, your reminders and your settings are all ordinary files you could open on a Mac.
+`drivers/fat.c` reads and writes the card's FAT32 area: folders, long file names, and files that grow one **cluster** (a fixed-size block of the card) at a time. Your notes, your reminders and your settings are all ordinary files you could open on a Mac. The Files app opens on them, with Desktop, Documents, Music and Movies down its side, and makes those folders on the card if they are not there yet.
 
 > **Try it yourself** Write a note, shut the Pi down, put the card in your Mac and open it. Your note is there as a plain text file.
 

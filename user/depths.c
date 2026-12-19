@@ -1073,11 +1073,9 @@ void _start(int argc, char **argv) {
                 if (k == '`') { say("depths: crashing on purpose\n"); *(volatile unsigned *)0 = 1; }
                 if (k == JT_KEY_ESC) break;
                 key(k);
-                render(); drawn = now(); flags = JT_POLL_PRESENT;
+                dirty = 1;   /* 26.27.2: drawn with the clock below. A whole view a key press let held keys pile up faster than they drew: the clock stopped and you spun on after letting go */
             }
-            continue;
-        }
-        if (r != -11 /* -EAGAIN */) break;
+        } else if (r != -11 /* -EAGAIN */) break;
         unsigned t = now();
         if (t != last) {
             unsigned n = t - last; if (n > 5) n = 5;
@@ -1097,7 +1095,7 @@ void _start(int argc, char **argv) {
             while (n--) tick();
             last = t;
             if (dirty && t - drawn >= 3) { render(); drawn = t; flags = JT_POLL_PRESENT; }
-        } else jt_sched_yield();
+        } else if (r != 1) jt_sched_yield();
     }
     say("depths: closed\n");
     jt_exit(0);

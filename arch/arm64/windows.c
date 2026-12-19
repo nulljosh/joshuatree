@@ -408,7 +408,7 @@ void dock_activate(int slot) {   /* 12.0: parental controls first (slot 0, the L
 }
 static void dock_activate_go(int slot) {   /* a dock tile, from a click, a dock key, Spotlight or the Launchpad; slot 0, Apps, is the Launchpad (it was the Calculator until 4.1.2: the first desktop slice had no Launchpad, so the Apps tile opened the one app there was) */
     dock_unmagnify();   /* 6.3.0: whatever opens saves the plain dock under it, never the grown one */
-    if (dock_band && hover_slot >= 0) { dock_hover(-1); hover_slot = -1; }   /* nor the label: the Launchpad's card reaches into the label's rows, saved it and put half of it back on close */
+    dock_settle();   /* nor the label: the Launchpad's card reaches into the label's rows, saved it and put half of it back on close */
     if (slot == 0) { lp_open(); return; }
     if (slot == SPOT_CALC) { calc_open(); return; }
     if (slot == GUI_ICON_COUNT) { clock_open(); return; }

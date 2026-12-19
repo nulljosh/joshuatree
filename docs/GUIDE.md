@@ -320,6 +320,8 @@ Send the exact lines you see, even if they look like garbage. Garbage means the 
 
 Files you write are still there after a reboot. The OS writes only inside `JT/`, and it refuses any file the firmware boots from (`bootcode.bin`, `start*.elf`, `fixup*.dat`, `.dtb`, `config.txt`, `cmdline.txt`, `kernel*.img`, `armstub*`, and the `overlays` folder).
 
+Files, the first tile in the dock, shows the same folder. Its sidebar always has Home, Desktop, Documents, Music and Movies, and it makes the missing ones on the card the first time it opens (Documents is `JT/DOCS`). Music plays what is in `JT/MUSIC`.
+
 ```sh
 ls                      # the boot partition's top folder
 ls JT                   # the OS's folder

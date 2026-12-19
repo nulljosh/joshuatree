@@ -1077,13 +1077,13 @@ static NOINL void ui_orders(void) {
         wrap(JT_FACE_BODY, px + 14 + 12, y + 7, inner - 24, 16, INK, top, 2, 1);
         y += nh;
     }
-    int sumw = pw >= 700 ? 190 : 150, gap = 16, colw = (inner - sumw - 3 * gap) / 3;
+    int slim = pw < 560, sumw = pw >= 700 ? 190 : slim ? 112 : 150, gap = slim ? 12 : 16, colw = (inner - sumw - 3 * gap) / 3;
     for (int r = 0; r < 3; r++) {
         int x0 = px + 14 + r * (colw + gap), v = *rowp(r), lo = row_min(r), hi = row_max(r), en = hi > lo && mode != M_DEMO;
         if (r == row) ring(x0 - 6, y - 4, colw + 12, colh + 2);
         qtext(JT_FACE_BOLD, x0, y, r == row ? ACCENT : INK, r == 0 ? "Land" : r == 1 ? "Feed" : "Plant");
         if (r > 0) {
-            const char *q = r == 1 ? "Everyone" : "All I can";
+            const char *q = slim ? "All" : r == 1 ? "Everyone" : "All I can";   /* 26.28.0: a half-screen window has a third of the room, and the columns ran into each other */
             int qw = jt_text_width(JT_FACE_BODY, q);
             qtext(JT_FACE_BODY, x0 + colw - qw, y, ACCENT, q);
             if (mode != M_DEMO) hit_add(x0 + colw - qw - 4, y - 2, qw + 8, 20, A_QUICK, r);
@@ -1091,7 +1091,11 @@ static NOINL void ui_orders(void) {
         SB(vb); SB(db); SB(d2);
         if (r == 0) { sb_s(&vb, v >= 0 ? "Buy " : "Sell "); sb_i(&vb, v < 0 ? -v : v, 1); }
         else sb_i(&vb, v, 1);
-        if (r == 0) {
+        if (slim) {
+            if (r == 0) { sb_s(&db, v >= 0 ? "costs " : "pays "); sb_i(&db, (v < 0 ? -v : v) * city.price, 1); sb_s(&d2, "at "); sb_i(&d2, city.price, 0); sb_s(&d2, " an acre"); }
+            else if (r == 1) { sb_s(&db, "feeds "); sb_i(&db, imin(v / HAMURABI_FOOD, city.people), 1); sb_s(&d2, "of "); sb_i(&d2, city.people, 1); sb_s(&d2, " people"); }
+            else { sb_s(&db, "acres"); sb_s(&d2, "seed: "); sb_i(&d2, v, 1); }
+        } else if (r == 0) {
             sb_s(&db, v >= 0 ? "costs " : "pays "); sb_i(&db, (v < 0 ? -v : v) * city.price, 1); sb_s(&db, " bushels");
             sb_s(&d2, "at "); sb_i(&d2, city.price, 0); sb_s(&d2, " bushels an acre");
         } else if (r == 1) {
@@ -1107,6 +1111,7 @@ static NOINL void ui_orders(void) {
         int cy = y + 83, bx = x0 + 28 + 12, bw = colw - 2 * (28 + 12);
         round_btn(x0, cy - 14, 28, 0, A_STEP, r * 2);
         round_btn(x0 + colw - 28, cy - 14, 28, 1, A_STEP, r * 2 + 1);
+        if (slim) continue;   /* no room for a bar between the two buttons */
         hit_add(bx - 6, cy - 14, bw + 12, 28, A_BAR, r);
         rrect(bx, cy - 3, bw, 6, 3, en ? 0xDDDEE3u : 0xE9EAEDu, 255);
         if (hi > lo) {

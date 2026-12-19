@@ -57,7 +57,7 @@ static char cwd[PATH_MAX_LEN + 1];   /* relative to JT/, "" is the root */
 static int nent, sel, top, builtin, focus_side, place, previewing, pv_len;
 static char pv_name[32];
 static int place_n;
-static const char *place_name[4], *place_dir[4];
+static const char *place_name[6], *place_dir[6];
 static int total_cut;
 
 static int slen(const char *s) { int n = 0; while (s[n]) n++; return n; }
@@ -119,12 +119,18 @@ static void slab(int x, int y, int w, int h, int r, unsigned c) {   /* round cor
     fill(x + r, y, w - 2 * r, h, c); fill(x, y + r, w, h - 2 * r, c);
     for (int i = 0; i < 4; i++) disc(i & 1 ? x + w - 1 - r : x + r, i & 2 ? y + h - 1 - r : y + r, r, c);
 }
-static void place_glyph(int x, int y, int p) {   /* a sidebar glyph, 14 px: Home, Documents, Music, Trash */
+static void place_glyph(int x, int y, int p) {   /* a sidebar glyph, 14 px: Home, Desktop, Documents, Music, Movies, Trash */
     const char *d = place_dir[p];
     if (!d[0]) {   /* Home: a house */
         fill(x + 2, y + 6, 10, 7, ACCENT);
         for (int i = 0; i < 6; i++) fill(x + 6 - i, y + i, 2 * i + 2, 1, ACCENT_DK);
         fill(x + 6, y + 9, 3, 4, SIDE);
+    } else if (ieq(d, "DESKTOP")) {   /* a screen on its foot */
+        slab(x, y + 1, 14, 10, 2, ACCENT); fill(x + 2, y + 3, 10, 6, SIDE); fill(x + 4, y + 12, 6, 1, ACCENT_DK);
+    } else if (ieq(d, "MOVIES")) {   /* a frame of film: holes down both sides, and Play */
+        slab(x, y + 1, 14, 12, 2, ACCENT);
+        for (int i = 0; i < 3; i++) { fill(x + 1, y + 3 + i * 3, 1, 2, SIDE); fill(x + 12, y + 3 + i * 3, 1, 2, SIDE); }
+        for (int i = 0; i < 4; i++) fill(x + 5 + i, y + 4 + i, 1, 7 - 2 * i, SIDE);
     } else if (ieq(d, "MUSIC")) {   /* a note */
         fill(x + 5, y, 2, 11, 0x00D6417Fu); fill(x + 5, y, 7, 3, 0x00D6417Fu); disc(x + 4, y + 11, 2, 0x00D6417Fu);
     }
@@ -200,23 +206,43 @@ static void load(void) {
     nent = m;
     say("finder: dir="); say(cwd[0] ? cwd : "."); say(" n="); say_num(nent); say("\n");
 }
+/* 26.28.0, Joshua: "desktop and documents as default places. And music and movies. Like macOS": made by make_places when the card
+   lacks them, so they are always there. Documents is DOCS on the card, which 8.3 can hold; an older card's own stays. */
 static void find_places(void) {   /* the sidebar: Home always, the others when the root has the folder */
     place_n = 0;
     place_name[place_n] = "Home"; place_dir[place_n++] = "";
-    static const char *const want[] = { "Documents", "Music", "Trash" };
+    static const char *const want[] = { "Desktop", "Documents", "Music", "Movies", "Trash" };
     struct jt_dirent *d = ar->de;
     int n = jt_readdir("", d, MAX_E);
     if (n < 0) return;
     if (n > MAX_E) n = MAX_E;
-    for (int w = 0; w < 3; w++)
+    for (int w = 0; w < 5; w++)
         for (int i = 0; i < n; i++)
-            if (d[i].is_dir && (w == 0 ? is_docs(d[i].name) : ieq(d[i].name, want[w]))) {
-                static char dirs[3][12]; int k = 0;
+            if (d[i].is_dir && (w == 1 ? is_docs(d[i].name) : ieq(d[i].name, want[w]))) {
+                static char dirs[5][12]; int k = 0;
                 for (; d[i].name[k] && k < 11; k++) dirs[w][k] = d[i].name[k];
                 dirs[w][k] = 0;
                 place_name[place_n] = want[w]; place_dir[place_n++] = dirs[w];
                 break;
             }
+}
+static void go_place(int p);
+static void make_places(void) {   /* once, after the first frame: a write to the card before it left the window blank for seconds */
+    static const char *const make[] = { "DESKTOP", "DOCS", "MUSIC", "MOVIES" };
+    static const char *const shown[] = { "Desktop", "Documents", "Music", "Movies" };
+    int made = 0;
+    if (builtin) return;
+    for (int w = 0; w < 4; w++) {
+        int have = 0;
+        for (int p = 0; p < place_n; p++) if (ieq(place_name[p], shown[w])) have = 1;
+        if (!have && jt_mkdir(make[w]) == 0) made++;
+    }
+    if (!made) return;
+    say("finder: made "); say_num(made); say(" places\n");
+    const char *at = place_name[place];
+    find_places();
+    for (int p = 0; p < place_n; p++) if (place_name[p] == at) place = p;
+    if (!place && !cwd[0] && !previewing) go_place(0);
 }
 static void go_place(int p) {
     place = p; cwd[0] = 0;
@@ -423,7 +449,7 @@ void _start(int argc, char **argv) {
     find_places();
     go_place(0);
     draw();
-    unsigned flags = JT_POLL_PRESENT;
+    unsigned flags = JT_POLL_PRESENT; int settled = 0;
     for (;;) {
         struct jt_event ev;
         int r = jt_window_poll(&ev, flags);
@@ -433,6 +459,7 @@ void _start(int argc, char **argv) {
 #if !defined(__i386__)
             if (jt_dark() != dark) { draw(); say(dark ? "finder: theme dark\n" : "finder: theme light\n"); flags = JT_POLL_PRESENT; continue; }   /* Auto turned the theme */
 #endif
+            if (!settled) { settled = 1; make_places(); draw(); flags = JT_POLL_PRESENT; continue; }
             jt_sched_yield(); continue;
         }
         if (r != 1) break;

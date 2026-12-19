@@ -11,6 +11,8 @@
   4. Leaving the dock puts the screen back exactly: every pixel from the room's top to the bottom of the screen equals the
      screen before the pointer arrived (`dock magnify off`).
   5. A click on the magnified Terminal tile opens the Terminal (the tile under the pointer is still the one it hits).
+  6. Spotlight opened while a tile is grown and closed again leaves the dock and the room above it as they were (26.28.0:
+     it kept the grown tile's label in the pixels it puts back). Drop dock_settle from spot_open (keys.c) and it fails.
   6.4.0: the tile grows in over MAG_IN_MS on the shared ease_out: the first size logged on arrival is below the last.
 
 Discriminating: drop the dock_magnify call in pointer_moved (windows.c) and steps 1 to 3 fail.
@@ -109,6 +111,11 @@ try:
     box = [(x, y) for y in range(y_top, H) for x in range(W) if base[(y * W + x) * 3:(y * W + x) * 3 + 3] != back[(y * W + x) * 3:(y * W + x) * 3 + 3]]
     bb = (min(p[0] for p in box), min(p[1] for p in box), max(p[0] for p in box), max(p[1] for p in box)) if box else None
     check("and puts every pixel from the room's top to the screen's bottom back", diff == 0, (diff, "box", bb, "dock_y0", dock_y0))
+    def press(k): cmd("send-key", keys=[{"type": "qcode", "data": k}]); time.sleep(0.6)
+    move_to(*slot_centre(6)); time.sleep(0.4); n = len(uart()); press("f1"); seen = wait_for("spotlight open", 20, n)
+    move_to(W // 2, 200); time.sleep(0.4); press("esc"); closed = wait_for("spotlight close", 20, n)
+    d6 = changed(base, shot(), 0, y_top, W, H)
+    check("Spotlight over a grown dock leaves no label behind", seen and closed and d6 == 0, (seen, closed, d6))
     move_to(*slot_centre(13)); time.sleep(0.4)
     n = len(uart())
     cmd("input-send-event", events=[{"type": "btn", "data": {"down": True, "button": "left"}}])

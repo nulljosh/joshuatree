@@ -84,6 +84,7 @@ void app_paint(void) {   /* the frame, then the last frame the app presented */
     char t[16]; unsigned n = 0;
     for (const char *p = app_cur ? app_cur->name : "app"; *p && n < sizeof t - 1; p++, n++) t[n] = n ? *p : (char)(*p & ~32);   /* "calendar" is titled Calendar */
     t[n] = 0;
+    if (n == 6 && t[0] == 'F' && t[1] == 'i' && t[2] == 'n' && t[3] == 'd') { t[2] = 'l'; t[3] = 'e'; t[4] = 's'; t[5] = 0; }   /* 26.28.0: finder is Files, as its dock tile says */
     if (n == 8 && t[0] == 'H' && t[7] == 'i') t[6] = 'p';   /* hamurabi is shown as Hamurapi (the store name Hamurabi was taken) */
     int s = (int)window_scale();
     fb_hold();   /* the frame, the content and the arrow reach the screen as one copy */

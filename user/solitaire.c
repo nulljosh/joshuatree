@@ -263,7 +263,9 @@ static void draw(void) {
     if (narrow) {
         int by = (int)win.height - 44;
         text(status, PAD, by, scol);
-        text("d draws   w, 1 to 7 picks   1 to 7 or f moves   a sends up   r deals   esc closes", PAD, by + 22, HINT);
+        const char *keys = "d draws   w, 1 to 7 picks   1 to 7 or f moves   a sends up   r deals   esc closes";   /* 26.28.0: the whole line, or one that fits */
+        if (jt_text_width(JT_FACE_BODY, keys) > (int)win.width - 2 * PAD) keys = "d draws   1 to 7 picks, then moves   a sends up   r deals";
+        text(keys, PAD, by + 22, HINT);
         return;
     }
     int kx = colx(7) + 6, kw = (int)win.width - 12 - kx, kh = (int)win.height - 2 * TOPY;

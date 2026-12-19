@@ -24,10 +24,10 @@ BOX, TICK = (1788, 178), (1004, 304)   # Notes: its Checklist button, and the fi
 def tile(name): return 315 + 86 * DOCK[name], 975
 SITE, TURN = "joshuatree.jaybulb.com", 64   # blackcomb: the knot's steps to a full turn
 # The film's running order: scene, and what the hero's prompt says while it plays (the app's own name).
-CUES = [("files", "open files"), ("notes", "open notes"), ("weather", "open weather"), ("calendar", "open calendar"),
-        ("samantha", "ask samantha"), ("stocks", "open stocks"), ("jmux", "open jmux"), ("solitaire", "play solitaire"), ("epiphany", "open epiphany"),
-        ("airwell", "open airwell"), ("kernel", "open kernel"), ("patois", "open patois"), ("snake", "play snake"), ("scrounger", "open scrounger"),
-        ("dark", "go dark")]
+CUES = [("files", "open files"), ("depths", "play depths"), ("notes", "open notes"), ("spaces", "ctrl and an arrow"), ("weather", "open weather"), ("calendar", "open calendar"),
+        ("bricks", "play bricks"), ("samantha", "ask samantha"), ("stocks", "open stocks"), ("chess", "play chess"), ("jmux", "open jmux"), ("solitaire", "play solitaire"),
+        ("launchpad", "launchpad"), ("epiphany", "open epiphany"), ("hamurapi", "play hamurapi"), ("airwell", "open airwell"), ("paddle", "play paddle"), ("kernel", "open kernel"),
+        ("patois", "open patois"), ("snake", "play snake"), ("scrounger", "open scrounger"), ("dark", "go dark")]
 CARD = {"EVENTS.TXT": "2026-12-01|Ship the new hero\n2026-12-04|Dentist\n2026-12-09|Garage inspection\n2026-12-15|Book launch\n2026-12-18|Ferry to Salt Spring\n2026-12-24|Dinner at home\n2026-12-28|Hike to the ridge\n",
         "ROUTE.TXT": "West gate, then Cottonwood.\n", "BUDGET.TXT": "Gas 120, food 90, camp 40.\n", "PACKING.TXT": "Tent, stove, water, map.\n"}
 
@@ -35,9 +35,10 @@ CARD = {"EVENTS.TXT": "2026-12-01|Ship the new hero\n2026-12-04|Dentist\n2026-12
 def prep(card):   # mtools, into the card's one partition, at block 2048
     img, d = card + "@@1048576", tempfile.mkdtemp(prefix="jt-hero-card-")
     subprocess.run(["mmd", "-i", img, "::JT"], check=True)
+    for folder in ("DESKTOP", "DOCS", "MUSIC", "MOVIES"): subprocess.run(["mmd", "-i", img, "::JT/" + folder], check=True)   # as Files makes them
     for name, t in CARD.items():
         with open(os.path.join(d, name), "w") as f: f.write(t)
-        subprocess.run(["mcopy", "-o", "-i", img, os.path.join(d, name), "::JT/" + name], check=True)
+        subprocess.run(["mcopy", "-o", "-i", img, os.path.join(d, name), "::JT/" + ("" if name == "EVENTS.TXT" else "DOCS/") + name], check=True)
     shutil.rmtree(d)
 
 
@@ -51,8 +52,8 @@ def shoot(out, only):
             while time.time() - t0 < secs:
                 while todo and time.time() - t0 >= todo[0][0]: todo.pop(0)[1]()
                 grab(); now = time.time(); frames[-1] = (frames[-1][0], now - last); last = now
-        def opens(secs):   # an app coming up, twice as fast as it was: its window is blank for most of it
-            n = len(frames); live(secs); frames[n:] = [(p, t / 2) for p, t in frames[n:]]
+        def opens(secs):   # an app coming up, four times as fast as it was: its window is blank for most of it
+            n = len(frames); live(secs); frames[n:] = [(p, t / 4) for p, t in frames[n:]]
         def at(x, y):
             d.cmd("input-send-event", events=[{"type": "abs", "data": {"axis": a, "value": v * 32767 // (m - 1)}} for a, v, m in (("x", x, W), ("y", y, H))]); pos[:] = x, y; time.sleep(0.07)
         def glide(x1, y1, n=14):   # the pointer's own path, a frame a step, so it is smooth however slow the machine
@@ -74,9 +75,9 @@ def shoot(out, only):
         def shut(): d.keys("meta_l", "w", wait=0); live(0.7)
 
         def files():   # opens a file and reads it
-            dock("files"); opens(0.9); away(); live(1.0, *tap("down", 0.2), *tap("down", 0.6)); d.keys("ret", wait=0); live(1.7); d.keys("backspace", wait=0); live(0.6); shut()
+            dock("files"); opens(0.9); away(); live(0.6, *tap("down", 0.2)); d.keys("ret", wait=0); live(0.9, *tap("down", 0.5)); d.keys("ret", wait=0); live(1.5); d.keys("backspace", wait=0); live(0.5); shut()   # Documents, and a file in it
         def notes():   # a list, its lines made boxes, one ticked
-            dock("notes"); opens(0.9); away(); d.keys("n", wait=3); grab(0.2); typed("Camping\n"); at(*BOX); grab(0.2); click(); grab(0.2); away()
+            dock("notes"); opens(0.9); away(); time.sleep(6); d.keys("n", wait=3); grab(0.2); typed("Camping\n"); at(*BOX); grab(0.2); click(); grab(0.2); away()
             typed("Tent\nStove\nThe map"); grab(0.3); at(*TICK); grab(0.3); click(); live(1.2); shut()
         def calendar():   # three days on, writes something in, and looks at the month with it there
             dock("calendar"); opens(0.9); away(); d.keys("3", wait=0); live(0.5)
@@ -90,9 +91,10 @@ def shoot(out, only):
         def samantha():
             d.keys("f2", wait=2); d.drag(960, 212, 424, -104); at(W - 1, H - 1); time.sleep(0.8); live(0.8); typed("sam what is 17*24\n"); live(1.8); typed("sam open the calendar\n"); live(6); shut(); d.close()
         def hamurapi():   # the first year: enough sown and eaten, the harvest, the second
-            spot("hamurapi"); opens(1.5); d.keys("ret", wait=0); live(1.5); d.keys("ret", wait=0); live(1.2)
-            for k in ("end", "down", "end", "down"): d.keys(k, wait=0); live(0.5)
-            d.keys("ret", wait=0); live(2.6); d.keys("ret", wait=0); live(1.4); shut()
+            spot("hamurapi"); opens(1.5); d.keys("ret", wait=0); live(1.5)   # the orders it opens on feed everyone and sow all it can
+            for _ in range(3): d.keys("down", wait=0); live(0.4)
+            for _ in range(3): d.keys("ret", wait=0); live(1.8)
+            shut()
         def launchpad():   # the whole screen, so it stays short
             at(1500, 900); grab(0.15); glide(315 + 86, 975); click(); away(); live(0.8)
             for k in ("right", "right", "down", "right"): d.keys(k, wait=0); live(0.35)
