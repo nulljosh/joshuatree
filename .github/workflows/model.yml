@@ -26,7 +26,7 @@ jobs:
       - name: Tools
         run: |
           sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends clang lld qemu-system-arm mtools dosfstools python3-numpy python3-pil python3-pip openssl librsvg2-bin
-          pip install --break-system-packages -q tokenizers
+          pip install --break-system-packages -q tokenizers==0.21.1   # the newest one no longer has encode
       - name: The model, from Hugging Face
         run: |
           mkdir -p model && cd model
