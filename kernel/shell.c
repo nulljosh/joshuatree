@@ -12,7 +12,7 @@
 #include "klog.h"
 #include "bench.h"
 #include "picker.h"
-#include "sb16.h"
+#include "snd.h"
 #include "speak.h"
 #include "ttf.h"
 #include "settings.h"
@@ -59,13 +59,13 @@ static void run(char *line){
     else if (!strcmp(line, "crash")) __asm__ volatile ("int $3");  /* manual check: exercises idt/isr */
     else if (!strcmp(line, "pagefault")) { volatile int *p = (int *)0xDEAD0000; *p = 1; } /* manual check: exercises paging */
     else if (!strcmp(line, "bench"))     { bench_run(fs_ok_global); }
-    else if (!strcmp(line, "beep"))      puts(sb16_beep(440, 500) ? "beep: played 440Hz\n" : "beep: no sound card\n");
+    else if (!strcmp(line, "beep"))      puts(snd_beep(440, 500) ? "beep: played 440Hz\n" : "beep: no sound card\n");
     else if (!strcmp(line, "listen")) {  /* headless test hook for tools/checks/sb16-record-check.py: records 2s at 16kHz, reports bytes captured */
         unsigned int cap = 16000u * 2u;
         unsigned char *buf = kmalloc(cap);
         if (!buf) puts("listen: out of memory\n");
         else {
-            int n = sb16_record(buf, cap, 16000u);
+            int n = snd_record(buf, cap, 16000u);
             char msg[48]; int p = 0;
             const char *h = "listen: n="; while (*h) msg[p++] = *h++;
             unsigned int v = n < 0 ? 0 : (unsigned int)n;
@@ -78,6 +78,7 @@ static void run(char *line){
             kfree(buf);
         }
     }
+    else if (!strcmp(line, "mictest"))   snd_mictest(puts, putn);   /* 28.0.0, drivers/snd.c */
     else if (!strcmp(line, "say"))       puts(!*arg ? "usage: say <text>\n" : !net_init(0x0A00020F) ? "say: no NIC\n"
                                               : speak_text(llm_host, (unsigned short)llm_port, arg, 1500 /* ~15s at 100Hz */) ? "say: played\n" : "say: nothing played\n");
     else if (!strcmp(line, "pick")) {

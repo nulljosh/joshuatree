@@ -6,6 +6,7 @@
 #include "idt.h"
 #include "mouse.h"
 #include "sb16.h"
+#include "hda.h"
 #include "entropy.h"
 
 typedef unsigned int  u32;
@@ -38,6 +39,7 @@ void irq_handler(u32 irq_no) {
     if (irq_no == 0) {
         tick_count++;
         entropy_irq_sample(0);
+        hda_tick();   /* 28.0.0: the sound rings, kept ahead of the card */
     } else if (irq_no == 1) {
         entropy_irq_sample(1);
         u8 sc = inb(0x60);

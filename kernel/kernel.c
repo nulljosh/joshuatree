@@ -114,7 +114,7 @@ int wall_map_is_sat = 0; /* v0.73: which real source wall_map's pixels actually 
    ceiling, a different, separate limitation zoom cannot touch either
    direction). */
 #include "serial.h"
-#include "sb16.h"
+#include "snd.h"
 #include "speak.h"
 #include "app.h"
 #include "png.h"
