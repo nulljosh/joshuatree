@@ -24,26 +24,30 @@ READING = b"city Vancouver, BC\nhave 1\ntemp 14\ncode 2\nd 2 2 15 8\nd 3 0 16 9\
 KEYS = {" ": ["spc"], "'": ["apostrophe"], ".": ["dot"], ",": ["comma"], "*": ["shift", "8"], "?": ["shift", "slash"], "\n": ["ret"], "-": ["minus"], "~": ["shift", "grave_accent"], "/": ["slash"]}
 
 class Reading(http.server.BaseHTTPRequestHandler):
+    quotes = READING   # tools/film/hero.py puts the day's real ones here, for Stocks
     def do_GET(self):
-        self.send_response(200); self.send_header("Content-Type", "text/plain"); self.send_header("Content-Length", str(len(READING)))
-        self.end_headers(); self.wfile.write(READING)
+        body = self.quotes if self.path.startswith("/api/stocks") else READING
+        self.send_response(200); self.send_header("Content-Type", "text/plain"); self.send_header("Content-Length", str(len(body)))
+        self.end_headers(); self.wfile.write(body)
     def log_message(self, *a): pass
 
-def main(out, film=None):   # film: tools/film/shoot.py's scenes, played on the same desktop instead of the book's
+def main(out, film=None, prep=None, net=""):   # film: tools/film/shoot.py's and hero.py's scenes, played on the same desktop instead of the book's; prep(card) puts files on the card first, net is more of QEMU's network line
     os.makedirs(out, exist_ok=True)
     tmp = tempfile.mkdtemp(prefix="jt-book-shots-")
     log, sock, card = tmp + "/uart", tmp + "/qmp", tmp + "/card.img"
     build_card(card, False)
+    if prep: prep(card)
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 18471), Reading)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    subprocess.run(["make", "-s", "-C", ARCH, "clean"], capture_output=True)
+    keep = os.environ.get("JT_KEEP")   # one film build after another, the same flags: no clean between them
+    if not keep: subprocess.run(["make", "-s", "-C", ARCH, "clean"], capture_output=True)
     q = None
     try:
         # the feedsfix build with its Calendar tile on the clock's own day, so the dock and the menu bar agree
         subprocess.run(["make", "-s", "-C", ARCH, "kernel8.elf", "KFLAGS=-DPARK_WALL -DSHOT_UTC=%dUL -DCAL_TEST_UTC=%dUL -DFEEDS_TEST_PORT=18471 "
                         "-DFB_BOOT_W=%d -DFB_BOOT_H=%d -DHEAP_SIZE=40UL*1024*1024" % (SHOT_UTC, SHOT_UTC, W, H)], check=True)
         q = subprocess.Popen(["qemu-system-aarch64", "-machine", "virt", "-cpu", "cortex-a72", "-smp", "4", "-m", "512",
-                              "-netdev", "user,id=n", "-device", "virtio-net-device,netdev=n", "-global", "virtio-mmio.force-legacy=false",
+                              "-netdev", "user,id=n" + net, "-device", "virtio-net-device,netdev=n", "-global", "virtio-mmio.force-legacy=false",
                               "-drive", "if=none,id=card,file=%s,format=raw" % card, "-device", "virtio-blk-device,drive=card", "-device", "ramfb",
                               "-device", "virtio-keyboard-device", "-device", "virtio-tablet-device", "-display", "none",
                               "-serial", "file:" + log, "-qmp", "unix:%s,server,nowait" % sock,
@@ -112,7 +116,7 @@ def main(out, film=None):   # film: tools/film/shoot.py's scenes, played on the 
         if q: q.kill(); q.wait()
         if os.path.exists(log): shutil.copy(log, os.path.join(out, "uart.txt"))
         server.shutdown()
-        subprocess.run(["make", "-s", "-C", ARCH, "clean"], capture_output=True)   # these objects must not outlive this: the checks read blue
+        if not keep: subprocess.run(["make", "-s", "-C", ARCH, "clean"], capture_output=True)   # these objects must not outlive this: the checks read blue
         shutil.rmtree(tmp, ignore_errors=True)
 
 def pc64(out):

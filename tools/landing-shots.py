@@ -20,11 +20,7 @@ only when a source change cannot alter the picture, such as a comment).
 Fleet apps (bookrank, tonchi, curbfind, epiphany) boot with no network, so they show their
 offline samples and never change with the live data.
 
---clips also films each tile (13.19.3): the same crop, recorded from the window opening through a short
-scripted use (PLAY below), to landing/clips/<tile>.mp4 at 15 fps, muted. The landing's wall plays them
-with the still as the poster, so the stills stay for the README, reduced motion and before a clip loads.
-
-Usage: python3 tools/landing-shots.py [--record] [--clips] [name ...]   (from anywhere; default: all)
+Usage: python3 tools/landing-shots.py [--record] [name ...]   (from anywhere; default: all)
 """
 import json, os, socket, subprocess, sys, threading, time
 from PIL import Image
@@ -57,52 +53,17 @@ LOGICAL_W, LOGICAL_H, SCALE = 960, 540, 2
 WIN = (70, 40, 820, 385)            # logical x, y, w, h
 WIN_OF = {}   # per-tile crop overrides (none now)
 OUT = (984, 462)                    # 820x385 * 0.6, same ratio
-CLIPS = "--clips" in sys.argv
-# What each clip does once its window is up: (keys, seconds after each). Apps with none just open and sit.
-# 26.17.1: each clip runs 15 to 20 seconds and shows several things, not one move on a short loop.
-# A key is a QEMU sendkey name; "t:TEXT" types TEXT (then the wait).
-PLAY = {"paddle": [("spc", 0.5)] + ([("up", 0.35)] * 6 + [("down", 0.35)] * 6) + [("up", 0.35)] * 3,   # 26.21.1: ends mid-rally, not on a 0 to 7 loss
-        "bricks": [("spc", 0.6)] + ([("left", 0.3)] * 5 + [("right", 0.3)] * 8 + [("left", 0.3)] * 3) * 3,
-        "snake": [("p", 0.2), ("right", 0.1)] + [("n", 0.06)] * 20 + [("down", 0.1)] + [("n", 0.06)] * 2 + [("left", 0.1)] + [("n", 0.06)] * 24 + [("down", 0.1)] + [("n", 0.06)] * 2 + [("right", 0.1), ("p", 0.1)],   # 26.21.3: step mode eats the first apple and turns back, then it runs free across the board for the 1.5 s before the still
-        "calendar": ([("right", 0.8)] * 4 + [("left", 0.8)] * 4) * 2,
-        "depths": [("up", 0.4)] * 3 + [("spc", 0.9), ("e", 0.35), ("e", 0.35), ("spc", 0.9)] + [("left", 0.35)] * 4 + [("up", 0.4)] * 3
-                  + [("m", 1.6)] + [("q", 0.35), ("q", 0.35)] + [("shift-w", 0.3)] * 3 + [("m", 0.6)] + [("right", 0.35)] * 6 + [("up", 0.4)] * 3 + [("spc", 1.0)],
-        "chess": [("t:e2e4", 3.5), ("t:d2d4", 3.5), ("t:b1c3", 3.5), ("t:g1f3", 3.5)],
-        "solitaire": [("d", 0.8)] * 16,
-        "bookrank": [("down", 0.9)] * 10 + [("up", 0.9)] * 5, "curbfind": [("down", 0.9)] * 10 + [("up", 0.9)] * 5,
-        "epiphany": [("down", 0.9)] * 6 + [("right", 1.6), ("right", 1.6), ("left", 1.6), ("left", 1.6)] + [("up", 0.9)] * 3,
-        "stocks": [("down", 1.0)] * 8 + [("up", 1.0)] * 6, "tonchi": [("1", 1.5), ("3", 1.5), ("2", 1.5), ("4", 1.5)] * 3,
-        "hamurabi": [("ret", 1.4)] * 10,
-        "files": [("1", 1.5), ("2", 1.5)] * 5,
-        "terminal": [("t:help", 0.2), ("ret", 1.6), ("t:ps", 0.2), ("ret", 1.6), ("t:ls", 0.2), ("ret", 1.6), ("t:echo hello from Joshua Tree", 0.2), ("ret", 1.6), ("t:uptime", 0.2), ("ret", 1.6)],
-        "notes": [("t:Bring the ladder back to Dad", 0.3), ("ret", 0.8), ("t:Pick up the new remote", 0.3), ("ret", 0.8), ("up", 0.6), ("up", 0.6), ("down", 0.6), ("down", 1.5)],
-        "weather": [("right", 1.2)] * 4 + [("down", 1.2)] * 3 + [("up", 1.2)] * 3 + [("left", 1.2)] * 4,
-        "windgate": [("right", 4.5), ("right", 4.5), ("left", 4.5), ("left", 3.0)],
-        "panes": [("t:ls", 0.2), ("ret", 1.5), ("t:uptime", 0.2), ("ret", 1.5), ("t:mem", 0.2), ("ret", 1.5), ("t:echo two panes, one screen", 0.2), ("ret", 1.5), ("t:help", 0.2), ("ret", 2.0)]}
 DESKTOP_PX, DESKTOP_RGB = (480, 511), (0xEF, 0xEB, 0xE4)
 
 # kernel.c GUI_DOCK_DEFAULT: Apps,Files,Mail,Calendar,Notes,Reminders,Terminal,Chat,Weather,Stocks,Trash
 SLOT0_X, PITCH, ICON, DOCK_Y = 226, 43, 37, 487
-SLOT = {"files": 1, "calendar": 3, "notes": 4, "terminal": 6, "weather": 8, "stocks": 9}
+SLOT = {"calendar": 3, "notes": 4, "terminal": 6, "weather": 8, "stocks": 9}
 # Fleet apps live in the Apps folder, not the dock. They boot with `open=<app>` (the flag the ring3 checks
 # use) and no NIC at all, so each one draws its built-in offline samples and no tile depends on the network.
-FLEET = {"bookrank": ("bookr", "bookrank: ring-3 window", "bookrank: samples"),
-         "tonchi": ("tonchi", "tonchi: ring-3 window", "tonchi: samples"),
-         "curbfind": ("curb", "curbfind: ring-3 window", "curbfind: samples"),
-         "epiphany": ("epip", "epiphany: ring-3 window", "epiphany: fetch"),   # (open= flag, window opened, offline fallback chosen)
-         "hamurabi": ("hamu", "hamurabi: ring-3 window", "hamurabi: phase title"),   # Hamurapi: its title scene, drawn from first frame, no network
-         "windgate": ("windgate", "windgate: ring-3 window", "windgate: clock ready"),
-         "panes": ("pane", "panes: ring-3 window", "panes: tabs a=1 b=1"),
-         "solitaire": ("soli", "solitaire: ring-3 window", "solitaire: tops"),   # the games (4.23.0): each draws its first frame with no network
-         "paddle": ("padd", "paddle: ring-3 window", "paddle: ring-3 window"),
-         "bricks": ("bric", "bricks: ring-3 window", "bricks: ring-3 window"),
-         "depths": ("dept", "depths: ring-3 window", "depths: ready"),
-         "snake": ("snak", "snake: ring-3 window", "snake: first apple"),
-         "chess": ("ches", "chess: ring-3 window", "chess: new game")}   # Windgate: offline by design; Space starts it and the shot lands mid in-breath
-FILE = {"bookrank": "app-bookrank", "tonchi": "app-tonchi", "curbfind": "app-curbfind", "epiphany": "app-epiphany",
-        "hamurabi": "app-hamurapi", "windgate": "app-windgate", "panes": "app-panes", "notes": "app-notes", "calendar": "app-calendar", "weather": "app-weather",
-        "files": "app-files", "terminal": "app-terminal", "stocks": "app-stocks", "desktop-apps": "desktop-apps",
-        "solitaire": "app-solitaire", "paddle": "app-paddle", "bricks": "app-bricks", "depths": "app-depths", "snake": "app-snake", "chess": "app-chess"}
+FLEET = {"hamurabi": ("hamu", "hamurabi: ring-3 window", "hamurabi: phase title"),   # (open= flag, window opened, first frame drawn); Hamurapi: its title scene
+         "solitaire": ("soli", "solitaire: ring-3 window", "solitaire: tops"), "chess": ("ches", "chess: ring-3 window", "chess: new game")}
+FILE = {"hamurabi": "app-hamurapi", "notes": "app-notes", "calendar": "app-calendar", "weather": "app-weather", "terminal": "app-terminal",
+        "stocks": "app-stocks", "desktop-apps": "desktop-apps", "solitaire": "app-solitaire", "chess": "app-chess"}
 
 
 def shoot(name):
@@ -162,26 +123,6 @@ def shoot(name):
             try: return open(LOG, errors="replace").read()
             except FileNotFoundError: return ""
 
-        rec = None
-        def start_clip():
-            nonlocal rec
-            if not CLIPS or name == "desktop-apps": return
-            os.makedirs("landing/clips", exist_ok=True)
-            move(LOGICAL_W - 2, 2); time.sleep(0.3)   # the pointer would sit in the film
-            enc = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
-                                    "-s", f"{OUT[0]}x{OUT[1]}", "-use_wallclock_as_timestamps", "1", "-i", "-",
-                                    "-vf", "fps=15", "-c:v", "libx264", "-preset", "slow", "-crf", "30", "-pix_fmt", "yuv420p",
-                                    "-movflags", "+faststart", "-an", f"landing/clips/{FILE[name]}.mp4"], stdin=subprocess.PIPE)
-            stop = threading.Event(); x, y, w, h = WIN_OF.get(name, WIN)
-            def grab():
-                while not stop.is_set():
-                    enc.stdin.write(frame().crop((x * SCALE, y * SCALE, (x + w) * SCALE, (y + h) * SCALE)).resize(OUT, Image.BILINEAR).tobytes())
-            t = threading.Thread(target=grab); t.start(); rec = (enc, stop, t)
-        def stop_clip():
-            enc, stop, t = rec; stop.set(); t.join(); enc.stdin.close()
-            if enc.wait() != 0: sys.exit(f"FAIL {name}: ffmpeg could not write the clip")
-            print(f"filmed landing/clips/{FILE[name]}.mp4 ({os.path.getsize(f'landing/clips/{FILE[name]}.mp4')} bytes)")
-
         for _ in range(160):
             if frame().getpixel((DESKTOP_PX[0] * SCALE + 1, DESKTOP_PX[1] * SCALE + 1)) == DESKTOP_RGB: break
             time.sleep(0.25)
@@ -197,24 +138,10 @@ def shoot(name):
                 else:
                     sys.exit(f"FAIL {name}: no '{needle}' on serial")
             time.sleep(2.0)                    # let the frame after the fallback land
-            start_clip()
-            if name == "panes":
-                type_text("ls"); key("ret"); time.sleep(0.6)
-                key("ctrl-t"); time.sleep(0.6)
-                type_text("sleep 2 build done"); key("ret"); time.sleep(0.6)
-                key("ctrl-1")                  # the second tab keeps running; its dot shows once the timer ends
-                for _ in range(120):
-                    if "panes: job done" in serial(): break
-                    time.sleep(0.25)
-                time.sleep(1.0)
-            if name == "windgate":
-                key("spc"); time.sleep(2.0)    # start the breath: the tile shows the circle growing
         elif name == "desktop-apps":           # the hero (README and landing): the bare desktop, no windows open (13.27.8)
             time.sleep(2.0)
         else:
-            start_clip()                       # from before the click, so the clip shows the window opening
             click(SLOT0_X + SLOT[name] * PITCH + ICON // 2, DOCK_Y)
-            if CLIPS: move(LOGICAL_W - 2, 2)   # the pointer would sit in the film
             time.sleep(1.5)
 
         if name == "notes":
@@ -227,8 +154,6 @@ def shoot(name):
             time.sleep(1.0)
             for line in ("Groceries for Sunday", "Oat milk, eggs, coffee beans, lemons", "Call the garage about the door"):
                 type_text(line); key("ret")
-        elif name == "files":
-            key("2")                           # Icons view
         elif name == "terminal":
             for line in ("uptime", "mem", "ls"): type_text(line); key("ret"); time.sleep(0.6)
         elif name == "weather":
@@ -243,11 +168,6 @@ def shoot(name):
         if name == "desktop-apps": move(40, 470)   # on the wallpaper, left of the dock and below the windows   # the whole screen is the shot: the pointer sits on the wallpaper, whole
         else: move(LOGICAL_W - 2, 2)           # park the pointer outside the window crop
         time.sleep(1.0)
-        if rec:
-            for k, wait in PLAY.get(name, []): (type_text(k[2:]) if k.startswith("t:") else key(k)); time.sleep(wait)
-            time.sleep(1.5)
-            stop_clip()
-
         if name == "desktop-apps":            # the whole screen at full size (14.0.2: it is the hero card's picture now, full bleed)
             img = frame()
         else:
