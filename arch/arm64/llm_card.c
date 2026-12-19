@@ -57,7 +57,7 @@ int model_read(const char *file, unsigned magic, unsigned char *mem, unsigned lo
     if (fat_read_at(file, 0, head, sizeof head) != (int)sizeof head || head[0] != magic) goto out;
     unsigned size = head[21]; r = -2;
     if (size > room) goto out;
-    if (at_end) m += room - size;
+    if (at_end) m += room - size; else llm_get_lost();
     r = -5;
     while (at < size) {
         int n = fat_extent(file, at, RUN, &lba);
@@ -78,8 +78,8 @@ out:
     return r;
 }
 int model_on_card(const char *file) {
-    unsigned was, lba; if (!into_jt(&was)) return 0;
-    int n = fat_extent(file, 0, 512, &lba); fat_cwd_set(was); return n > 0;
+    unsigned was, magic = 0; if (!into_jt(&was)) return 0;
+    int n = fat_read_at(file, 0, &magic, 4); fat_cwd_set(was); return n == 4 && (magic == 0x4D4C544A || magic == 0x5453544A);
 }
 static int load(void) {
     unsigned long room; unsigned char *m = llm_memory(&room); unsigned size = 0;

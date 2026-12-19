@@ -457,7 +457,6 @@ static unsigned put_dec(char *o, unsigned long v) {   /* decimal digits of v at 
 static int turn_local, only_local;                         /* this turn is the Pi's own; `llm` asked for that */
 static struct llm_stat turn_stat;
 int llm_quit(void) { return stop_flag; }
-extern void (*net_enter)(void);                            /* drivers/net.c */
 static void local_said(const char *s, int n) {
     if (n >= 0) {
         say_wrapped("sam: ", s, (unsigned)n);
@@ -1096,7 +1095,7 @@ static void ear_work(void) { ear_n = stt_words(ear_got, ear_out, sizeof ear_out,
 static int ear_poll(void) {              /* 0 while it is at it */
     if (!ear_done) {
         if (nettask_doing(ear_work) || nettask_live()) return 0;
-        stop_flag = 0; if (nettask_start(ear_work)) net_enter = 0; else ear_work();
+        stop_flag = 0; if (!nettask_local(ear_work)) ear_work();
         return 0;
     }
     if (!tui_on) term_output(1);
@@ -1336,13 +1335,14 @@ static void sam_part(int (*part)(void)) {   /* her side of it, on a main loop pa
 }
 static int sam_first(void) { return sam_begin(sam_q, sam_qn); }
 static void sam_drop(void) {   /* a sign-out: the question in flight ends here, so her answer and what it does never reach the next person */
-    if (vm_state == 5) { if (nettask_doing(ear_work)) nettask_stop(); vm_state = 0; accounts_wipe(ear_out, sizeof ear_out); }
-    if (!sam_state) return;
-    if (nettask_doing(sam_net)) nettask_stop();
+    if (vm_state == 5) { if (nettask_doing(ear_work)) nettask_stop(); vm_state = 0; }
+    if (sam_state && nettask_doing(sam_net)) nettask_stop();
+    int was = sam_state;                          /* 30.0.0: an answer that is finished is forgotten too, not only one in flight */
     sam_state = turn_due = turn_done = wx_want = turn_local = only_local = 0;
-    llm_forget();                                 /* the model still knows what it was asked */
+    llm_forget();                                 /* the model still knows what it was asked, and the recording is where stt.c read it */
+    accounts_wipe(ear_out, sizeof ear_out); if (stt_sound() && ear_got) accounts_wipe(stt_sound(), ear_got * 2); ear_got = 0;
     accounts_wipe(sam_q, sizeof sam_q); sam_qn = 0; accounts_wipe(turn_reply, sizeof turn_reply);
-    tui_log("sam: dropped, signed out\n");
+    if (was) tui_log("sam: dropped, signed out\n");
 }
 static void sam_poll(void) {
     if (sam_state == 1) { sam_state = 2; stop_flag = turn_due = turn_done = 0; sam_part(sam_first); }
@@ -1350,7 +1350,7 @@ static void sam_poll(void) {
         if (nettask_live()) return;               /* a page is loading: she is asked after it */
         turn_due = 0;
         cmd_out = tui_on ? tui_puts : real_puts;  /* the task keeps this one */
-        int began = nettask_start(sam_net); if (began && turn_local) net_enter = 0;   /* it has no use for the network: whoever does need not wait for it */
+        int began = turn_local ? nettask_local(sam_net) : nettask_start(sam_net);
         if (!began) { net_idle = ask_service; sam_net(); net_idle = 0; }   /* no memory for it: in one go, as it was */
         cmd_out = real_puts;
     } else if (turn_done) { turn_done = 0; sam_part(sam_next); }

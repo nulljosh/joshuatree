@@ -15,7 +15,10 @@ The real model answers real questions in .github/workflows/model.yml, where ther
      holds the file byte for byte, and the next boot, with no network, answers from it. A file with one wrong byte is
      thrown away and nothing is written.
   5. With her hearing missing too (30.0.0), one `llm get` brings both: HEARING.STT first, then the model.
-  6. The LLM_BREAK build (no rotary positions) must NOT match: the check can tell.
+  6. A save that did not finish (a whole file with no header) is no model, so the button to get one is still there. With no room on
+     the card the download is kept: `llm get` after some room is made saves it without fetching a byte.
+  7. A sign-out, with nothing in flight, leaves neither the question nor the answer in memory.
+  8. The LLM_BREAK build (no rotary positions) must NOT match: the check can tell.
 Skips (exit 0) when clang's aarch64 target, ld.lld, qemu-system-aarch64 or mtools is missing.
 --real MODEL.LLM is 29's gate instead: the real model on the card, no network card, and plain questions with known answers
 (.github/workflows/model.yml; half a gigabyte, so never on the family iMac). Needs mkfs.fat.
@@ -51,10 +54,17 @@ def build(extra="", *more):
     r = subprocess.run(["make", "-C", arch, "kernel8.elf", "LLM_CFLAGS=" + extra, *more], env=dict(os.environ, SAM_HOSTED_HOST="10.0.2.2", SAM_HOSTED_PORT=str(port)), capture_output=True, text=True)
     if r.returncode: print("FAIL: arch/arm64 does not build:\n" + r.stdout[-2000:] + r.stderr[-2000:]); sys.exit(1)
 
-def card(name, blob, pieces=False):
+def card(name, blob, pieces=False, full=0, users=False):   # full: all but that many bytes of it taken
     path = os.path.join(tmp, name + ".img"); build_card(path, False); env = dict(os.environ, MTOOLS_SKIP_CHECK="1")
     def mt(*a): assert subprocess.run([a[0], "-i", "%s@@%d" % (path, PART * 512), *a[1:]], capture_output=True, env=env).returncode == 0, a
     mt("mmd", "::JT")
+    if users:
+        salt = b"ann" * 5 + b"a"; open(os.path.join(tmp, "users"), "w").write("ann:p2:1000:%s:%s\n" % (salt.hex(), hashlib.pbkdf2_hmac("sha256", b"hunter22", salt, 1000, 32).hex()))
+        mt("mcopy", os.path.join(tmp, "users"), "::JT/USERS.TXT")
+    if full:
+        left = int(re.search(r"([\d ]+) bytes free", subprocess.run(["mdir", "-i", "%s@@%d" % (path, PART * 512), "::"], capture_output=True, env=env, text=True).stdout).group(1).replace(" ", ""))
+        with open(os.path.join(tmp, "fill"), "wb") as f: f.truncate(left - full)
+        mt("mcopy", os.path.join(tmp, "fill"), "::JT/FILL")
     if blob is None: return path
     f = os.path.join(tmp, "blob"); open(f, "wb").write(blob)
     if pieces:   # every other cluster taken first, then let go: the file has to fill the holes
@@ -73,8 +83,16 @@ def real_card(path, blob):   # a FAT32 partition big enough for it, as tools/fla
         subprocess.run(c, check=True, stdout=subprocess.DEVNULL, env=dict(os.environ, MTOOLS_SKIP_CHECK="1"))
     return path
 
+def symbols(path):   # name to address, from the kernel's own table
+    e = open(path, "rb").read(); at, = struct.unpack_from("<Q", e, 40); size, count = struct.unpack_from("<HH", e, 58)
+    heads = [struct.unpack_from("<IIQQQQIIQQ", e, at + i * size) for i in range(count)]; tab = next(h for h in heads if h[1] == 2); names = heads[tab[6]][4]
+    out = {}
+    for o in range(tab[4], tab[4] + tab[5], 24):
+        n, _, _, _, value, _ = struct.unpack_from("<IBBHQQ", e, o); out[e[names + n:e.index(b"\0", names + n)].decode()] = value
+    return out
+
 class Boot:
-    def __init__(self, name, disk, net=False, mem=1280, secs=240):
+    def __init__(self, name, disk, net=False, mem=1280, secs=240, who=()):
         self.log, sock = os.path.join(tmp, name + ".uart"), os.path.join(tmp, name + ".qmp")
         nic = ["-netdev", "user,id=n", "-device", "virtio-net-device,netdev=n"] if net else ["-nic", "none"]
         self.q = subprocess.Popen(["qemu-system-aarch64", "-machine", "virt", "-cpu", "cortex-a72", "-smp", "4", "-m", str(mem), "-global", "virtio-mmio.force-legacy=false", *nic,
@@ -86,7 +104,10 @@ class Boot:
         if net: self.wait("net dhcp", 15)
         time.sleep(.5)
         self.s = socket.socket(socket.AF_UNIX); self.s.settimeout(20); self.s.connect(sock); self.f = self.s.makefile("rw")
-        self.f.readline(); self.cmd("qmp_capabilities"); self.key("f2")
+        self.f.readline(); self.cmd("qmp_capabilities")
+        for word in who: self.ask(word, "login: ", 20)
+        if who and not self.wait("login: desktop up", 60): raise SystemExit("FAIL: %s did not sign in: %r" % (who[0], self.uart()[-400:]))
+        self.key("f2")
         if not self.wait("terminal open", 10): raise SystemExit("FAIL: F2 did not open the Terminal: %r" % self.uart()[-300:])
     def __enter__(self): return self
     def __exit__(self, *a): self.dog.cancel(); self.q.kill(); self.q.wait()
@@ -104,7 +125,7 @@ class Boot:
             if "return" in r or "error" in r: return r
     def key(self, k): self.cmd("send-key", keys=[{"type": "qcode", "data": k}])
     def ask(self, text, until=r"llm: \d+ tokens, \d+\.\d a second", secs=60):   # what came out from Enter to that line
-        for ch in text: self.key({" ": "spc"}.get(ch, ch)); time.sleep(.1)
+        for ch in text: self.key({" ": "spc", ".": "dot"}.get(ch, ch)); time.sleep(.1)
         at = len(self.uart()); self.key("ret"); self.wait(until, secs, at); time.sleep(.2)
         return self.uart()[at:]
 
@@ -156,7 +177,7 @@ try:
         check("no network: she says so and answers, from a file in pieces on the card", "no network" in out and right(out, SECOND), detail(out, SECOND))
     broken = bytearray(whole); broken[size // 2] ^= 1
     for name, blob, mem, line in (("a changed byte", bytes(broken), 1280, "damaged or unfinished"), ("a file cut short", whole[:size - 5000], 1280, "damaged or unfinished"),
-                                  ("no file", None, 1280, "no model on the card"), ("too little memory", whole, 512, "needs a Pi with 4 GB")):
+                                  ("no file", None, 1280, "no model on the card"), ("a save that did not finish", bytes(size), 1280, "no model on the card"), ("too little memory", whole, 512, "needs a Pi with 4 GB")):
         with Boot(name.replace(" ", ""), card("bad", blob), mem=mem) as b:
             out = b.ask("llm " + FIRST, line); check("%s: \"%s\"" % (name, line), line in out and "tokens" not in out, out[-300:])
     srv = http.server.ThreadingHTTPServer(("0.0.0.0", 0), Server); threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -181,6 +202,20 @@ try:
     got = [subprocess.run(["mtype", "-i", "%s@@%d" % (disk, PART * 512), "::JT/" + n], capture_output=True, env=dict(os.environ, MTOOLS_SKIP_CHECK="1")).stdout for n in ("HEARING.STT", "SAMANTHA.LLM")]
     check("the card holds both, byte for byte", got == [Server.ears, whole], [len(g) for g in got])
     build("", "LLM_URL=http://10.0.2.2:%d/SAMANTHA.LLM" % srv.server_port, "LLM_SHA=" + hashlib.sha256(whole).hexdigest())
+    Server.blob, Server.asked[:], disk = whole, [], card("full", None, full=size // 2)
+    with Boot("full", disk, net=True) as b:
+        b.ask("llm get", "downloading the model"); check("no room on the card: she says so", b.wait("The card has no room for the model", 60), b.uart()[-300:])
+        b.ask("rm fill", r"rm: |removed|@tree", 30); time.sleep(3)
+        out = b.ask("llm get", "llm: "); check("with room made, what was downloaded is saved, not fetched again", "here already" in out and b.wait(done, 60) and len(Server.asked) == 1, (Server.asked, b.uart()[-500:]))
+        out = b.ask("llm " + FIRST); check("... and answers", right(out, FIRST), detail(out, FIRST))
+    with Boot("out", card("out", whole, users=True), who=("ann", "hunter22")) as b:
+        out = b.ask("llm " + FIRST); check("ann is answered", right(out, FIRST), detail(out, FIRST))
+        names = symbols(os.path.join(arch, "kernel8.elf"))
+        def held(name, n):
+            f = os.path.join(tmp, "mem"); b.cmd("pmemsave", val=names[name], size=n, filename=f); return open(f, "rb").read()
+        check("(her question and the answer are in memory)", FIRST.encode() in held("sam_q", 64) and any(held("turn_reply", 64)), held("sam_q", 64))
+        b.ask("logout", "login: screen up", 15); time.sleep(1)
+        check("signed out: neither is there any more", not any(held("sam_q", 64)) and not any(held("turn_reply", 2048)) and not any(held("npast", 4)), (held("sam_q", 64), held("npast", 4)))
     Server.blob, disk = bytes(broken), card("wrong", None)
     with Boot("wrong", disk, net=True) as b:
         b.ask("llm get", "downloading the model"); check("a wrong byte on the way: thrown away", b.wait("isn't the right file", 40) and done not in b.uart(), b.uart()[-300:])

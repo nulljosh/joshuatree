@@ -48,12 +48,14 @@ const char *llm_get_said(void) { return said; }
 int llm_get_where(unsigned *kb, unsigned *all) { *kb = done / 1000; *all = whole / 1000; return at == IDLE ? 0 : at == FETCH ? 1 : at == PROVE ? 2 : 3; }
 static void end(const char *why) { at = IDLE; said = why; uart_puts("llm get: "); uart_puts(why); uart_puts("\n"); menubar_notify(why); llm_get_changed(); }
 static void progress(const char *reply, unsigned n) { (void)reply; done = have + n; }
+static void prove(void) { at = PROVE; done = 0; br_sha256_init(&sha); }
+void llm_get_lost(void) { if (at == IDLE) have = whole = 0; }
 static void fetch(void) {
     unsigned was = have; net_progress = progress;
     int st = browser_get_from(M[which].url, (char *)llm_memory(&cap), (unsigned)cap, have, &have, &whole);
     net_progress = 0; done = have;
     if (st > 0 && st != 200 && st != 206) { end(st == 404 ? "The model isn't there to download" : "The model's download was refused"); return; }
-    if (st > 0 && whole && have >= whole) { at = PROVE; done = 0; br_sha256_init(&sha); return; }
+    if (st > 0 && whole && have >= whole) { prove(); return; }
     if (whole > cap) { end("The model needs a Pi with 4 GB of memory"); return; }
     if (net_abort) return;              /* somebody else's turn on the network: nothing is wrong with it */
     stuck = have > was ? 0 : stuck + 1;
@@ -77,8 +79,10 @@ static void work(void) {
         unsigned was = fat_cwd_get(), lba; fat_cwd_set(0);
         if (!sd_enter_jt(1)) end("There's no card to save the model on");
         else if (at == ROOM) {
-            if (fat_reserve(M[which].file, whole)) { at = SAVE; done = 0; for (unsigned i = whole; i & 511; i++) m[i] = 0; }
-            else end("The card has no room for the model");
+            static const unsigned char none[512] __attribute__((aligned(64)));   /* an older file's header may still lie there */
+            if (!fat_reserve(M[which].file, whole)) end("The card has no room for the model");
+            else if (fat_extent(M[which].file, 0, 512, &lba) <= 0 || !sd_write_run(lba, 1, none)) end("The card stopped taking the model");
+            else { at = SAVE; done = 0; for (unsigned i = whole; i & 511; i++) m[i] = 0; }
         }
         while (at == SAVE && !net_abort) {   /* RUN to the end, then 0 to RUN */
             int last = done + RUN >= whole; unsigned from = last ? 0 : done + RUN, most = last && RUN > whole ? whole : RUN;
@@ -116,13 +120,14 @@ void llm_get(void) {
     if (next != which) { which = next; have = whole = 0; }
     llm_take(0);
     stuck = waiting = 0; done = have; at = FETCH; told = 0;
+    if (whole && have >= whole) { prove(); cmd_out("llm: the model is here already, checking it and saving it on the card\n"); return; }   /* the card was full, or out */
     cmd_out(have ? "llm: going on with the model's download\n" : which ? "llm: downloading the model, about 530 MB. You can go on working; llm says how far it is\n"
         : "llm: downloading her hearing, about 55 MB, and then the model. You can go on working; llm says how far it is\n");
 }
 void llm_get_stop(void) {
     if (at == IDLE) { cmd_out("llm: nothing is downloading\n"); return; }
     if (nettask_doing(work)) nettask_stop();
-    int f = at == FETCH; at = IDLE; if (!f) have = 0;
+    int f = at == FETCH; at = IDLE;
     cmd_out(f ? "llm: stopped. llm get goes on from here until you restart\n" : "llm: stopped\n");
 }
 void llm_get_poll(void) {   /* ask_poll, every pass of the main loop */
@@ -131,5 +136,6 @@ void llm_get_poll(void) {   /* ask_poll, every pass of the main loop */
     if (at == IDLE || nettask_running() || (waiting && ticks() - wait_from < 100)) return;
     waiting = 0;
     if (at == FETCH && whole && have / (whole / 10 + 1) != told) { told = have / (whole / 10 + 1); llm_get_say(); }
+    llm_take(0);                        /* a question asked just before may have loaded the old model there since */
     nettask_behind(work);
 }

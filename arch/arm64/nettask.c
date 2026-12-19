@@ -29,7 +29,7 @@ void co_first(void);                                           /* vectors.S: cal
 
 static struct side { unsigned long next, limit; void (*out)(const char *), (*idle)(void); unsigned dns, conn, cwd; } other;
 static unsigned long main_sp, task_sp, old_limit;
-static int live, inside, behind;   /* behind: it gives way (nettask_behind) */
+static int live, inside, behind, local;   /* behind: it gives way (nettask_behind); local: it never uses the network */
 static void (*work)(void);
 static unsigned slice, stood;   /* the tick this turn began on; the longest the main loop waited for the task, in ticks */
 
@@ -54,6 +54,7 @@ void nettask_turn(void) {
 static void finish(void) { while (live && !inside) nettask_turn(); }
 int nettask_running(void) { return live; }
 int nettask_live(void) { return live && !behind; }
+int nettask_net(void) { return live && !behind && !local; }
 int nettask_doing(void (*fn)(void)) { return live && work == fn; }
 int nettask_start(void (*fn)(void)) {
     if (live && behind && !inside) nettask_stop();
@@ -66,9 +67,10 @@ int nettask_start(void (*fn)(void)) {
     unsigned long *sp = (unsigned long *)(base + TASK_STACK) - 20;   /* what co_switch takes back: x19 to x30, d8 to d15 */
     for (int i = 0; i < 20; i++) sp[i] = 0;
     sp[11] = (unsigned long)co_first;   /* x30 */
-    task_sp = (unsigned long)sp; work = fn; stood = 0; live = 1; behind = 0; net_abort = 0; net_enter = net_own;
+    task_sp = (unsigned long)sp; work = fn; stood = 0; live = 1; behind = local = 0; net_abort = 0; net_enter = net_own;
     return 1;
 }
 void nettask_stop(void) { if (live && !inside) { net_abort = 1; finish(); net_abort = 0; } }
-void net_own(void) { if (behind) nettask_stop(); else finish(); }
+void net_own(void) { if (behind) nettask_stop(); else if (!local) finish(); }
 int nettask_behind(void (*fn)(void)) { return !live && nettask_start(fn) ? behind = 1 : 0; }
+int nettask_local(void (*fn)(void)) { return nettask_start(fn) ? local = 1 : 0; }

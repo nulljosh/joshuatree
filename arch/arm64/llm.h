@@ -13,7 +13,8 @@ void llm_rest(void);                    /* between two pieces of work: let the d
 int llm_stop(void);                     /* 1 when nobody wants the answer any more */
 void smp_for(void (*fn)(void *, int), void *arg, int n);
 /* llm_card.c */
-int model_on_card(const char *file);    /* JT/file is there */
+int model_on_card(const char *file);    /* JT/file is there, with a model's header: a save that did not finish has none */
+void llm_get_lost(void);                /* llm_get.c: the memory a download arrives in is about to hold something else */
 int llm_loaded(void);
 #define LLM_FILE "SAMANTHA.LLM"
 unsigned char *llm_memory(unsigned long *room);   /* where it goes, 0 when this computer has too little memory */

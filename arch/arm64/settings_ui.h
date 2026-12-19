@@ -271,6 +271,7 @@ void settings_open(int sec) {
     if (app_zn) { con_quiet = 1; uart_puts("settings over apps "); uart_dec(app_zn); uart_putc('\n'); }
     set_con = con_live;
     console_close();
+    app_front = 0;   /* 30.0.0: closing the Console puts the app behind it in front, and its next frame went over Settings */
     /* 8.9.0: Settings has its own size. It used to take the Terminal's rectangle, so a Terminal made smaller (or the
        Pi's 1080p grid) left the cards and the buttons spilling past the window's edge (Joshua's board photo,
        2026-11-01). The Terminal's rectangle is kept and put back on close. */
