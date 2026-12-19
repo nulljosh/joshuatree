@@ -357,6 +357,7 @@ static void haze(const struct poly *p, u32 *c, const float *zr, int x0, int x1, 
         w = w2; z = z2; u = u2; v = v2; l = l2; x += n;
     }
 }
+static int held_in(float v, float m) { return v > -m ? v < m ? (int)v : (int)m : (int)-m; }   /* to whole numbers, held to -m..m: a sliver at the lens can ask for anything, or for no number at all */
 static void span(const struct poly *p, int y, int x0, int x1) {
     float dx = (float)x0 + .5f - p->rx, dy = (float)y + .5f - p->ry, w = p->w0 + p->wx * dx + p->wy * dy; u32 *c = fb + y * rw; float *zr = zb + y * rw;
     if (p->mode == M_SHADOW) { u32 k = p->col; for (int x = x0; x < x1; x++) if (c[x] >> 24 == 1) c[x] = (((c[x] & 0xff00ff) * k >> 8) & 0xff00ff) | (((c[x] & 0xff00) * k >> 8) & 0xff00) | 2u << 24; return; }
@@ -375,7 +376,7 @@ static void span(const struct poly *p, int y, int x0, int x1) {
         float d = ax > ay ? ax * .7f + ay * .3f : ay * .7f + ax * .3f; int m = 0; while (d > 1.4f && m < t->n - 1) { d *= .5f; m++; }
         int wl = t->lw - m > 0 ? t->lw - m : 0, hl = t->lh - m > 0 ? t->lh - m : 0; const u32 *T = t->m[m]; int um_ = (1 << wl) - 1, vm_ = (1 << hl) - 1;
         float fu = (float)flo(um), fv = (float)flo(vm), su = 65536.f * (float)(1 << wl), sv = 65536.f * (float)(1 << hl);
-        int U = (int)((u - fu) * su), V = (int)((v - fv) * sv), dU = (int)((u2 - u) * k * su), dV = (int)((v2 - v) * k * sv);
+        int U = held_in((u - fu) * su, 5e8f), V = held_in((v - fv) * sv, 5e8f), dU = held_in((u2 - u) * k * su, 6e7f), dV = held_in((v2 - v) * k * sv, 6e7f);
         float zz = zm * zm * fogk, fg_ = zz / (1 + zz); u32 f = (u32)(int)(fg_ * 256), frb = (fogc & 0xff00ff) * f, fgg = (fogc & 0xff00) * f;
         if (mark && wet) { u32 s = (u32)wet; frb += (fogc & 0xff00ff) * s; fgg += (fogc & 0xff00) * s; f += s; if (f > 256) f = 256; }
         int af = (int)(256 - f), A = (int)(s0 * (float)af * 256), dA = (int)((s1 - s0) * k * (float)af * 256), near_ = m == 0 && d < .8f;

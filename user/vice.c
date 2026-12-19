@@ -612,7 +612,7 @@ static void play(int n) {   /* n ticks of the city; a key still down counts for 
     while (n--) { tick(); for (int d = 0; d < 4; d++) if (hold[d] > 0) hold[d]--; }
 }
 static void key(int k) {   /* a key press (not Esc or the crash key) */
-    if ((paused || title) && (k == '.' || k == ',')) { paused = stepping = 1; half = 0; play(k == '.' ? 5 : 25); return; }   /* for filming: 5 or 25 ticks on, and the loop draws one frame at full size. On the title it pauses too, and the story starts paused */
+    if ((paused || title) && (k == '.' || k == ',')) { paused = 0; play(k == '.' ? 5 : 25); paused = stepping = 1; half = 0; return; }   /* for filming: 5 or 25 ticks on, and the loop draws one frame at full size. Not paused while they are played: the game's own hand presses keys too. On the title it pauses as well, and the story starts paused */
     stepping = 0;
     if (title) { story_begin(); if (k == 'b') bot = 1; return; }   /* any key starts the story */
     if (k == 'b') { bot = !bot; say(bot ? "vice: the game plays itself\n" : "vice: you play\n"); return; }
