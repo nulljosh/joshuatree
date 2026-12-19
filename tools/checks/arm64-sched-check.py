@@ -13,7 +13,9 @@ or more and only asks the time now and then, never yielding. `sched` in the Term
 5. (15.12.0) hog, an app with a window that presents a full repaint in a loop and never yields, holds the core no longer
    either, and a key typed meanwhile reaches it. Its time is nearly all inside the kernel, which a slice does not count: Bricks
    on a slow runner kept the desktop from reading a single key.
-Discriminating: take the app_park out of JT_SYS_WINDOW_POLL and hog fails (5). Put wd_arm back to 3 s for a lone thread (8.1.0's rule) and busy holds the core for its whole run (3).
+6. (26.29.0) the app in front goes first: lead, an app with a window that computes without yielding, has two copies of spin
+   computing behind it. Over four seconds it gets well over twice the time of either, and both of them still get some.
+Discriminating: put app_tick's loop back to one equal turn each and lead gets no more than spin (6). Take the app_park out of JT_SYS_WINDOW_POLL and hog fails (5). Put wd_arm back to 3 s for a lone thread (8.1.0's rule) and busy holds the core for its whole run (3).
 Skips (exit 0) when clang's aarch64 target, ld.lld, qemu-system-aarch64 or mtools is missing.
 Usage: tools/checks/arm64-sched-check.py   (from the repo root)
 """
@@ -82,13 +84,37 @@ void _start(void) {
     jt_exit(0);
 }
 """)
+SAY = r"""#include "jtsys.h"
+static void say(const char *s) { int n = 0; while (s[n]) n++; jt_syscall(JT_SYS_WRITE, 1, (jt_arg)s, (jt_arg)n); }
+static void num(unsigned v) { char b[12]; int n = 11; b[n] = 0; do { b[--n] = '0' + v % 10; v /= 10; } while (v); say(b + n); }
+static unsigned now(void) { struct jt_tasks t = {0, 0, 0, 0, 0}; jt_tasks(&t, 0); return t.ticks; }
+static void compute(unsigned ticks) { volatile unsigned x = 0; for (unsigned t0 = now(); now() - t0 < ticks;) for (unsigned i = 0; i < 200000; i++) x += i ^ (x >> 3); }
+__attribute__((section(".text.start"), used))
+"""
+(tmp / "spin.c").write_text(SAY + r"""void _start(void) { compute(700); say("spin: done\n"); jt_exit(0); }
+""")
+(tmp / "lead.c").write_text(SAY + r"""void _start(void) {
+    struct jt_window_info win = {0, 0, 0, 0}; struct jt_proc a[8], b[8]; struct jt_event ev;
+    if (jt_window_open(&win) != 0 || !win.pixels) { say("lead: no window\n"); jt_exit(1); }
+    jt_window_poll(&ev, JT_POLL_PRESENT);
+    int p1 = jt_spawn("spin", ""), p2 = jt_spawn("spin", "");
+    if (p1 < 0 || p2 < 0) { say("lead: no spin\n"); jt_exit(1); }
+    compute(50);   /* all three under way */
+    int n = jt_procs(a, 8); compute(400); int m = jt_procs(b, 8);
+    say("lead: shares");
+    for (int i = 0; i < m; i++) for (int j = 0; j < n; j++) if (b[i].pid == a[j].pid && b[i].pid) {
+        if (b[i].name[0] == 'l' || b[i].name[0] == 's') { say(" "); say(b[i].name); say("="); num(b[i].busy_ms - a[j].busy_ms); }
+    }
+    say("\n"); jt_exit(0);
+}
+""")
 def busy_sum():   # busy.c's sum, in chunks so it stays a few seconds
     total = 0
     for base in range(0, 120000000, 4000000):
         total += sum(i ^ (i >> 3) for i in range(base, base + 4000000))
     return total & 0xFFFFFFFF
 WANT = busy_sum()
-for app in ("busy", "quiet", "hog"):
+for app in ("busy", "quiet", "hog", "spin", "lead"):
     mk = subprocess.run([str(root / "tools/mkapp.sh"), str(tmp / (app + ".c")), str(tmp / (app.upper() + ".APP"))], capture_output=True, text=True, timeout=300)
     if mk.returncode: print(mk.stdout + mk.stderr); print("FAIL: tools/mkapp.sh could not build " + app + ".c"); sys.exit(1)
 card = str(tmp / "card.img")
@@ -96,7 +122,7 @@ build_card(card, False)
 MT = dict(os.environ, MTOOLS_SKIP_CHECK="1")
 def mt(*a): return subprocess.run([a[0], "-i", f"{card}@@{PART * 512}", *a[1:]], capture_output=True, env=MT)
 if mt("mmd", "::JT").returncode or mt("mmd", "::JT/APPS").returncode: print("FAIL: mtools could not make JT/APPS"); sys.exit(1)
-for f in ("BUSY.APP", "QUIET.APP", "HOG.APP"):
+for f in ("BUSY.APP", "QUIET.APP", "HOG.APP", "SPIN.APP", "LEAD.APP"):
     if mt("mcopy", "-o", str(tmp / f), "::JT/APPS/" + f).returncode: print("FAIL: mtools could not copy " + f); sys.exit(1)
 
 log, sock = tmp / "uart", tmp / "qmp"
@@ -152,6 +178,12 @@ try:
     out = say("sched", "sched:", 10)
     w = re.search(r"the longest turn an app took was (\d+) ms", out)
     check("... and held the core no more than 100 ms in one turn (%s ms)" % (w.group(1) if w else "?"), w and int(w.group(1)) <= 100, out[-400:])
+    n = len(uart()); out = say("userrun lead", "userrun lead: exit", 60)
+    ms = {k: [int(v) for w, v in re.findall(r" (lead|spin)=(\d+)", (re.search(r"lead: shares(.*)", out) or [""])[0]) if w == k] for k in ("lead", "spin")}
+    check("the app in front, computing, gets over twice the time of either app computing behind it (ms: %s)" % ms,
+          len(ms["lead"]) == 1 and len(ms["spin"]) == 2 and ms["lead"][0] > 2 * max(ms["spin"]), out[-600:])
+    check("... and neither of those is starved: each got its turns, and both finish", len(ms["spin"]) == 2 and min(ms["spin"]) >= 100 and wait_for("spin: done", 60, n)
+          and wait_for("spin: done", 60, uart().index("spin: done", n) + 5), uart()[n:][-600:])
     check("no kernel crash", "KERNEL CRASH" not in uart() and "stopped by a fault" not in uart() and q.poll() is None, uart()[-600:])
 finally:
     q.kill(); q.wait()
