@@ -62,7 +62,7 @@ static void right(const char *s, int xr, int y, unsigned fg, int bold) { text(s,
 
 static const char *nice(const char *n) {   /* the name the Launchpad shows */
     static char b[20] JT_DATA;
-    static const char *const map[][2] = { {"hamurabi", "Hamurapi"}, {"vice", "Vancouver Vice"}, {"burrow", "Finder"} };
+    static const char *const map[][2] = { {"hamurabi", "Hamurapi"}, {"vice", "Vancouver Vice"}, {"burrow", "Files"}, {"finder", "Files"} };
     for (unsigned i = 0; i < sizeof map / sizeof map[0]; i++) {
         const char *a = map[i][0], *c = n; while (*a && *a == *c) { a++; c++; }
         if (!*a && !*c) return map[i][1];

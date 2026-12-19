@@ -319,7 +319,7 @@ __attribute__((section(<span class="s">".text.start"</span>), used))
 <p>Everything you save on a Pi lands on its micro SD card. The card uses <b id="w-fat32">FAT32</b>, a way of laying out files that any Mac or PC can read.</p>
 <h2 id="05-the-card-fat32">FAT32</h2>
 <p>A <b id="w-file-system">file system</b> is the set of rules that turns a card full of numbered blocks into folders and files with names. FAT32 is one of the oldest and most widely understood, which is why Joshua Tree uses it.</p>
-<p><code>drivers/fat.c</code> reads and writes the card's FAT32 area: folders, long file names, and files that grow one <b id="w-cluster">cluster</b> (a fixed-size block of the card) at a time. Your notes, your reminders and your settings are all ordinary files you could open on a Mac.</p>
+<p><code>drivers/fat.c</code> reads and writes the card's FAT32 area: folders, long file names, and files that grow one <b id="w-cluster">cluster</b> (a fixed-size block of the card) at a time. Your notes, your reminders and your settings are all ordinary files you could open on a Mac. The Files app opens on them, with Desktop, Documents, Music and Movies down its side, and makes those folders on the card if they are not there yet.</p>
 <aside class="box try"><p class="box-h">Try it yourself</p><p>Write a note, shut the Pi down, put the card in your Mac and open it. Your note is there as a plain text file.</p></aside>
 <h2 id="05-the-card-encryption">Encryption</h2>
 <p>Some files should stay private even if someone takes the card. <b id="w-encryption">Encryption</b> scrambles a file so it can only be read with the right key. The <code>age</code> command encrypts and decrypts files in the same format as the <code>age</code> tool on a Mac, so a file locked on one opens on the other.</p>
@@ -653,6 +653,7 @@ uart_2ndstage=1</code></pre>
 <p>Send the exact lines you see, even if they look like garbage. Garbage means the speed is off. Nothing means wiring or boot files.</p>
 <h3 id="appendix-a-files-on-the-card">Files on the card</h3>
 <p>Files you write are still there after a reboot. The OS writes only inside <code>JT/</code>, and it refuses any file the firmware boots from (<code>bootcode.bin</code>, <code>start*.elf</code>, <code>fixup*.dat</code>, <code>.dtb</code>, <code>config.txt</code>, <code>cmdline.txt</code>, <code>kernel*.img</code>, <code>armstub*</code>, and the <code>overlays</code> folder).</p>
+<p>Files, the first tile in the dock, shows the same folder. Its sidebar always has Home, Desktop, Documents, Music and Movies, and it makes the missing ones on the card the first time it opens (Documents is <code>JT/DOCS</code>). Music plays what is in <code>JT/MUSIC</code>.</p>
 <pre class="shell"><code>ls                      # the boot partition's top folder
 ls JT                   # the OS's folder
 write NOTE.TXT hello    # makes JT/NOTE.TXT

@@ -4,35 +4,26 @@ the running game's own variables out of QEMU's memory (Peek), works out a good m
 
 Depths walks a planned route and shoots what it meets; Snake finds its way to each apple; Bricks and Paddle work out where the
 ball lands and aim it; Solitaire plays the best line a search finds; Chess thinks a move deeper than the computer it plays."""
-import collections, math, mmap, os, re, struct, subprocess, tempfile, time
+import collections, math, os, re, struct, subprocess, tempfile, time
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
-ARCH, RAM, RAMSIZE = os.path.join(ROOT, "arch/arm64"), 0x40000000, 512 << 20
+ARCH = os.path.join(ROOT, "arch/arm64")
 
 
 class Peek:
-    """The running app's variables by name. Its image is found in RAM by its first and last pages of code, and the names'
-    places come from linking the same objects again, not flat this time."""
+    """The running app's variables by name: the kernel logs where it loads each app, and the names' places come from linking
+    the same objects again, not flat this time."""
     def __init__(self, d, app, ok=lambda p: True):
-        self.d, self.tmp = d, tempfile.mkdtemp(prefix="jt-peek-"); elf, ram = self.tmp + "/app.elf", self.tmp + "/ram"
+        self.d, self.tmp = d, tempfile.mkdtemp(prefix="jt-peek-"); elf = self.tmp + "/app.elf"
         libs = re.search(r"^UJTOBJ = (.*)$", open(ARCH + "/Makefile").read(), re.M).group(1).split()
         subprocess.run(["make", "-s", "uapp_%s.o" % app, *libs], cwd=ARCH, check=True, capture_output=True)   # make throws these away once the kernel has them
         subprocess.run(["ld.lld", "-pie", "--no-dynamic-linker", "-z", "norelro", "-T", "user_c.ld", "-o", elf, "uapp_%s.o" % app, "--start-lib", *libs, "--end-lib"], cwd=ARCH, check=True)
         self.at = {f[2]: int(f[0], 16) for f in (l.split() for l in subprocess.run(["nm", elf], capture_output=True, text=True, check=True).stdout.splitlines()) if len(f) == 3}
-        img = open(ARCH + "/uapp_%s.bin" % app, "rb").read(); end = struct.unpack("<I", img[-12:-8])[0]
-        d.cmd("pmemsave", val=RAM, size=RAMSIZE, filename=ram); self.base, found = None, []
-        with open(ram, "rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as m:
-            i = m.find(img[:4096])
-            while i >= 0:
-                if i % 4096 == 0 and m[i + end - 4096:i + end] == img[end - 4096:end]: found.append(RAM + i)
-                i = m.find(img[:4096], i + 1)
-        os.remove(ram)
-        for _ in range(40):   # the app may still be starting: its image is there before its first frame is
-            for b in found:
-                self.base = b
-                if ok(self): return
+        self.base = int(re.findall(r"M3c load %s: .* code 0x([0-9a-f]+)" % app, d.uart())[-1], 16)
+        for _ in range(60):   # its first frame may still be to come
+            if struct.unpack("<II", self.raw("win", 8)) == (504, 328) and ok(self): return
             time.sleep(0.1)
-        raise RuntimeError("%s is not where it should be in memory (%d copies)" % (app, len(found)))
+        raise RuntimeError("%s never got to its start: %s" % (app, self.raw("win", 160).hex(" ", 4)))
     def raw(self, name, n):
         p = self.tmp + "/v"; self.d.cmd("pmemsave", val=self.base + self.at[name], size=n, filename=p); return open(p, "rb").read()
     def ints(self, name, n=1): return struct.unpack("<%di" % n, self.raw(name, 4 * n))
@@ -67,7 +58,7 @@ def filmed(c, secs, turn):
 
 
 def depths(c):
-    c.spot("depths"); c.opens(1.3); p, hands = Peek(c.d, "depths", lambda p: p.level == 1 and p.health == 100), Hands(c)
+    c.spot("depths"); c.opens(1.3); p = Peek(c.d, "depths", lambda p: p.level == 1 and p.health == 100)
     grid = [bytes(r).decode("latin1") for r in struct.iter_unpack("16s", p.raw("map", 256)) for r in r]; ONE = 65536
     def way(a, b):   # cells from a to b, the short way
         prev, q = {a: None}, collections.deque([a])
@@ -81,7 +72,7 @@ def depths(c):
         while b: out.append(b); b = prev[b]
         return out[::-1]
     route = way((1, 1), (7, 5))[1:] + way((7, 5), (10, 3))[1:] + way((10, 3), (12, 9))[1:]   # two grubs, the box of shells, on toward the key
-    shot = [0.0]; step = [0]
+    shot = [0.0]; step = [0]; hands = Hands(c); walk = []; won = [0.0]   # walk: the frames with nothing to shoot, shown quicker
     def sees(ax, ay, bx, by):
         n = int(max(abs(bx - ax), abs(by - ay)) * 8) + 1
         return all(grid[int(ay + (by - ay) * i / n)][int(ax + (bx - ax) * i / n)] == "." for i in range(n + 1))
@@ -89,19 +80,25 @@ def depths(c):
         x, y, a = (v for v in (p.px / ONE, p.py / ONE, p.ang)); foes = struct.iter_unpack("<10i", p.raw("foes", 40 * p.nfoes))
         live = [(math.hypot(f[0] / ONE - x, f[1] / ONE - y), f[0] / ONE, f[1] / ONE) for f in foes if f[3] > 0]
         near = min([f for f in live if f[0] < 4.2 and sees(x, y, f[1], f[2])], default=None)
-        while step[0] < len(route) - 1 and math.hypot(route[step[0]][0] + .5 - x, route[step[0]][1] + .5 - y) < .42: step[0] += 1
-        if step[0] >= len(route) - 1 and not near: hands.set(); return True
+        while step[0] < len(route) - 1 and math.hypot(route[step[0]][0] + .5 - x, route[step[0]][1] + .5 - y) < .3: step[0] += 1
+        if step[0] >= len(route) - 1 and not near: return True
+        now = time.time()
+        if p.total >= 3:   # the third falls on camera, then the end
+            won[0] = won[0] or now; hands.set(); return now - won[0] > 1
+        if not near and now - shot[0] > .8: walk.append(len(c.frames))
         tx, ty = (near[1], near[2]) if near else (route[step[0]][0] + .5, route[step[0]][1] + .5)
         err = (math.atan2(ty - y, tx - x) * 128 / math.pi - a + 128) % 256 - 128; far = math.hypot(tx - x, ty - y)
-        keys = ["left"] if err > 6 else ["right"] if err < -6 else []
-        if near:
-            if abs(err) < 7 and far < 3.4 and time.time() - shot[0] > .6:   # squared up: fire, and watch it fall
-                hands.set(); c.key("spc", True); c.grab(1 / 30); c.key("spc", False); shot[0] = time.time(); return
-            if far > 3 and abs(err) < 24: keys.append("up")
-        elif abs(err) < 34 and time.time() - shot[0] > .5: keys.append("up")
+        keys = ["left"] if err > 7 else ["right"] if err < -7 else []
+        if near and not keys and far < 3.6:   # squared up: fire, and watch it fall
+            hands.set()
+            if now - shot[0] > .7: c.key("spc", True); c.grab(1 / 30); c.key("spc", False); shot[0] = now
+            return
+        if abs(err) < 24 and now - shot[0] > .5: keys.append("up")
         hands.set(*keys)
-    try: filmed(c, 15, turn)
+    try: filmed(c, 60, turn)
     finally: hands.set()
+    for i in walk:
+        if i < len(c.frames): c.frames[i] = (c.frames[i][0], c.frames[i][1] / 3)
     print("depths: %d down, %d shells" % (p.total, p.ammo)); c.live(0.4); c.shut()
     if p.total < 2: raise RuntimeError("depths: played badly, %d down" % p.total)
 
@@ -133,8 +130,8 @@ def lands(at, v, gap, hi):   # where the ball is after crossing gap, bouncing be
 
 
 def bricks(c):
-    c.spot("bricks"); c.opens(0.9); p = Peek(c.d, "bricks", lambda p: p.lives == 3 and p.held == 1)
-    w, h = struct.unpack("<II", p.raw("win", 24)[8:16]); cw, py, PW = w - 28, h - 14 - 28, 72; hand = Pointer(c, w // 2, h - 40)
+    c.spot("bricks"); c.opens(0.9); p = Peek(c.d, "bricks", lambda p: p.lives == 3 and p.left == 72 and p.score == 0)
+    w, h = struct.unpack("<II", p.raw("win", 8)); cw, py, PW = w - 28, h - 14 - 28, 72; hand = Pointer(c, w // 2, h - 40)
     c.key("spc", True); c.grab(1 / 30); c.key("spc", False)
     def turn():
         bx, by, vx, vy = p.ints("bx"), p.ints("by"), p.ints("vx"), p.ints("vy"); bx, by, vx, vy = bx[0] / 16, by[0] / 16, vx[0] / 16, vy[0] / 16
@@ -151,7 +148,7 @@ def bricks(c):
 
 def paddle(c):
     c.spot("paddle"); c.opens(0.9); p = Peek(c.d, "paddle", lambda p: p.ready == 0 and p.seed != 0)
-    w, h = struct.unpack("<II", p.raw("win", 24)[8:16]); TOP, hi = 72, h - 14 - 9 - 72; hand = Pointer(c, 60, TOP + hi // 2)
+    w, h = struct.unpack("<II", p.raw("win", 8)); TOP, hi = 72, h - 14 - 9 - 72; hand = Pointer(c, 60, TOP + hi // 2)
     c.key("spc", True); c.grab(1 / 30); c.key("spc", False)
     def turn():
         bx, by, vx, vy, ly, ry = p.bx / 16, p.by / 16, p.vx / 16, p.vy / 16, p.ly, p.ry
@@ -161,8 +158,8 @@ def paddle(c):
         return p.me >= 2
     try: filmed(c, 12, turn)
     finally: hand.up()
-    me, cpu = p.me, p.cpu; print("paddle: %d to %d, best rally %d" % (me, cpu, p.best)); c.live(0.5); c.shut()
-    if me < 1 or cpu > me: raise RuntimeError("paddle: played badly, %d to %d" % (me, cpu))
+    me, cpu, best = p.me, p.cpu, p.best; print("paddle: %d to %d, best rally %d" % (me, cpu, best)); c.live(0.5); c.shut()
+    if cpu > me or best < 3: raise RuntimeError("paddle: played badly, %d to %d" % (me, cpu))
 
 
 def solitaire(c):

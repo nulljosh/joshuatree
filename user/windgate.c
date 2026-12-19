@@ -286,7 +286,9 @@ static void draw(void) {
     button(g_sb, idle ? "Start" : running ? "Pause" : "Resume", 0, 1);
 
     /* the keys, along the bottom */
-    text_c(JT_FACE_BODY, w / 2, h - 28, MUTED, "Left and Right or 1 to 4: preset     Space or Enter: start and pause     Esc: close");
+    const char *keys = "Left and Right or 1 to 4: preset     Space or Enter: start and pause     Esc: close";   /* 26.28.0: the whole line, or one that fits */
+    if (jt_text_width(JT_FACE_BODY, keys) > w - 24) keys = "1 to 4: preset     Space: start and pause     Esc: close";
+    text_c(JT_FACE_BODY, w / 2, h - 28, MUTED, keys);
 
     /* the whole frame goes over the window in one quick pass */
     u32 cnt = win.width * win.height;

@@ -60,7 +60,7 @@ def main(out, film=None, prep=None, net=""):   # film: tools/film/shoot.py's and
                 time.sleep(0.05)
             return False
         if not (wait_for("M2 input ready", 90) and wait_for("net dhcp ", 30)): sys.exit("book-shots: the desktop did not boot\n" + uart()[-1500:])
-        s = socket.socket(socket.AF_UNIX); s.settimeout(30); s.connect(sock); f = s.makefile("rw"); f.readline()
+        s = socket.socket(socket.AF_UNIX); s.settimeout(90); s.connect(sock); f = s.makefile("rw"); f.readline()
         def cmd(c, **a):
             f.write(json.dumps({"execute": c, "arguments": a}) + "\n"); f.flush()
             while True:

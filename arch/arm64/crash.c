@@ -440,6 +440,10 @@ void dock_unmagnify(void) {
     con_quiet = 1; uart_puts("dock magnify off\n");
     if (arrow) cur_show();
 }
+void dock_settle(void) {   /* 26.28.0: the dock at rest, no label. Spotlight opened over a grown dock kept half its label among the pixels it puts back on close */
+    dock_unmagnify();
+    if (dock_band && hover_slot >= 0) { dock_hover(-1); hover_slot = -1; }
+}
 void dock_magnify_now(int mx, int slot) { mag_skip_in = 1; dock_magnify(mx, slot); mag_skip_in = 0; }   /* after a click on a tile: no second grow-in */
 /* 8.9.0: at most one magnified frame each 33 ms. Each frame puts the whole band back and scales every grown tile, and a
    mouse sends a report every few milliseconds, so on the board (1080p) the frames queued up behind each other and the

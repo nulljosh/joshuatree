@@ -346,8 +346,11 @@ try:
     open_slot(1)  # Files (window 0)
     files_title_for_mw2 = pixel(dump(), 166, 48)
     open_slot(2)  # Mail (window 1, dock slot 2 per SLOTS above)
-    img6a = dump()
-    both_open_for_add = is_red(pixel(img6a, *W0_CLOSE)) and is_red(pixel(img6a, *W1_CLOSE))
+    for _ in range(10):   # 26.28.0: a busy runner draws Mail late; one picture at once missed it (PR #1398)
+        img6a = dump()
+        both_open_for_add = is_red(pixel(img6a, *W0_CLOSE)) and is_red(pixel(img6a, *W1_CLOSE))
+        if both_open_for_add: break
+        time.sleep(0.5)
     print(f"batch2: Files + Mail both open together: {'yes' if both_open_for_add else 'NO'}")
     if not both_open_for_add:
         fails.append("batch2: opening Mail alongside Files did not leave both windows open")
