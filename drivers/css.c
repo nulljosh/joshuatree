@@ -164,7 +164,7 @@ static int length(const struct ctx *c, const char *s, unsigned n, int fs, struct
     else if (same(u, un, "in")) px = h * 96 / 64;
     else if (same(u, un, "cm")) px = h * 9600 / 254 / 64;
     else if (same(u, un, "mm")) px = h * 960 / 254 / 64;
-    else if (same(u, un, "vw")) px = h * c->vw / 100 / Q;
+    else if (same(u, un, "vw") || same(u, un, "cqw") || same(u, un, "cqi")) px = h * c->vw / 100 / Q;   /* 29.0.0: ponytail: a container's width is the window's, as it is for a page with no container */
     else if (same(u, un, "vh")) px = h * c->vh / 100 / Q;
     else if (same(u, un, "vmin")) px = h * (c->vw < c->vh ? c->vw : c->vh) / 100 / Q;
     else if (same(u, un, "vmax")) px = h * (c->vw > c->vh ? c->vw : c->vh) / 100 / Q;
