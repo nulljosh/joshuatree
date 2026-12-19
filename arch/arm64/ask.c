@@ -105,6 +105,7 @@ static unsigned tui_n, tui_up;       /* history lines held; how many lines the v
 void sam_command(const char *q, unsigned n);
 static void voice_fetch(const char *t, unsigned k);   /* [[say]]: her voice from the service */
 static int vm_key(unsigned code, unsigned value);
+static int vm_state;
 static void vm_poll(void);
 unsigned hear_fake(short *pcm, unsigned max);   /* main.c */
 static void tui_enter(void);
@@ -232,7 +233,7 @@ int ask_key(unsigned code, unsigned value) {
         return 1;
     }
     if (tui_on && (code == 103 || code == 108)) { if (value) tui_move(code == 103); return 1; }   /* Up and Down scroll the history */
-    if (code == KEY_ESC) { if (value && (ac->pending || sam_state)) stop_flag = 1; return 0; }
+    if (code == KEY_ESC) { if (value && (ac->pending || sam_state || vm_state == 5)) stop_flag = 1; return 0; }
     if (vm_key(code, value)) return 1;         /* voice mode: a held Space is not a space */
     int typed = code < 58 && plain[code];
     if (!typed && code != KEY_BACKSPACE && code != KEY_ENTER && code != KEY_KPENTER) return 0;
@@ -1068,20 +1069,50 @@ static void voice_fetch(const char *t, unsigned k) {
 int usb_mic_ok(void);                                             /* xhci.c */
 #define HEAR_HZ 16000
 #include "hear.h"   /* 15.5.0: hear_direct, the samples to the service */
+static void heard(const char *w, unsigned n) {   /* her ears' words, from the service or from this computer */
+    static char said[ASK_MAX + 1]; unsigned len = 0;
+    for (unsigned i = 0; i < n && w[i] != '\n' && len < ASK_MAX; i++) {
+        if (w[i] >= 32 && w[i] < 127) said[len++] = w[i];
+        else if (i + 2 < n && (unsigned char)w[i] == 0xE2 && (unsigned char)w[i + 1] == 0x80 && (unsigned char)w[i + 2] == 0x99) said[len++] = '\'';
+    }
+    while (len && said[len - 1] == ' ') len--;
+    said[len] = 0;
+    if (!len) { kputs("you: (nothing)\n"); return; }
+    kputs("you: "); kputs(said); kputs("\n");
+    sam_command(said, len);
+}
 static void hear_post(const short *pcm, unsigned got, char *raw) {   /* the samples to the words service, the words to sam; raw: REPLY_MAX + 2048 */
     kputs("hear: sending "); kdec(got * 10 / HEAR_HZ); kputs(" tenths of a second\n");
     int status = 0, n;
     const struct samd_service *sv = sam_service();
     if (!sv || (n = hear_direct(sv, pcm, got, raw, &status)) < 0) { kputs("hear: no words (no service answered)\n"); return; }
-    unsigned len = 0;
-    while (len < (unsigned)n && len < ASK_MAX && raw[len] >= 32 && raw[len] < 127) len++;
-    while (len && raw[len - 1] == ' ') len--;
-    if (!len) { kputs("you: (nothing)\n"); return; }
-    static char said[ASK_MAX + 1];
-    for (unsigned i = 0; i < len; i++) said[i] = raw[i];
-    said[len] = 0;
-    kputs("you: "); kputs(said); kputs("\n");
-    sam_command(said, len);
+    heard(raw, (unsigned)n);
+}
+/* 30.0.0: with the hearing model on the card (stt.c) she hears here, and nothing said leaves this computer. It runs where her
+   answers do, beside the desktop. If it cannot, the service hears as before. */
+#include "stt.h"
+static unsigned ear_got; static int ear_n, ear_done; static char ear_out[ASK_MAX + 1]; static struct stt_stat ear_stat;
+static void ear_work(void) { ear_n = stt_words(ear_got, ear_out, sizeof ear_out, &ear_stat); ear_done = 1; }
+static int ear_poll(void) {              /* 0 while it is at it */
+    if (!ear_done) {
+        if (nettask_doing(ear_work) || nettask_live()) return 0;
+        stop_flag = 0; if (nettask_start(ear_work)) net_enter = 0; else ear_work();
+        return 0;
+    }
+    if (!tui_on) term_output(1);
+    cmd_out = tui_on ? tui_puts : real_puts;
+    unsigned long mark = heap_mark(); char *raw = 0;
+    if (ear_n >= 0) {
+        kputs("hear: "); kdec(ear_stat.ms_in + ear_stat.ms_out); kputs(" ms, on this computer\n");
+        heard(ear_out, (unsigned)ear_n);
+    } else if (ear_n == -6) kputs("hear: stopped\n");
+    else {
+        kputs(ear_n == -3 ? "hear: JT/HEARING.STT is damaged or unfinished\n" : "hear: the model on the card could not be used\n");
+        if (sam_service() && (raw = kmalloc(REPLY_MAX + 2048))) hear_post(stt_sound(), ear_got, raw);
+    }
+    heap_release(mark);
+    cmd_out = real_puts; term_output(0);
+    return 1;
 }
 /* 13.3.1: Spotify in Blackcomb. A spotify: address is one command for the service (hear.h spotify_direct): now,
    play [URI], pause, next, prev or search WORDS; the reply is the remote as a page. */
@@ -1103,7 +1134,7 @@ void usb_mic_arm(int on);                  /* xhci.c */
 unsigned usb_mic_take(short *dst, unsigned max);
 unsigned usb_mic_peak(void);
 void menubar_mic(int on);                  /* main.c */
-static int vm_state;                       /* 0 off, 1 one tap seen, 2 second tap down, 3 listening, 4 released: send */
+static int vm_state;                       /* 0 off, 1 one tap seen, 2 second tap down, 3 listening, 4 released: send, 5 her own ears are at it */
 static unsigned vm_t, vm_bar_t, vm_level;
 static short *vm_pcm; static unsigned vm_got; static unsigned long vm_mark;
 int ask_listening(void) { return vm_state == 3; }
@@ -1118,6 +1149,7 @@ static void vm_cue(void) {
     if (bars != last) { last = bars; kputs("voice: "); kputs(cue); kputs("\n"); }   /* the UART sees the bar move, not every repaint */
 }
 static int vm_key(unsigned code, unsigned value) {   /* from ask_key, before the line editing; 1 when the key was taken */
+    if (vm_state == 5) return 0;
     if (code != KEY_SPACE || ac->pending || sam_state) { if (code != KEY_SPACE && value && vm_state < 3) vm_state = 0; return 0; }
     unsigned now = ticks();
     if (value) {                                                   /* down */
@@ -1133,7 +1165,7 @@ static void vm_poll(void) {
     unsigned now = ticks();
     if (vm_state == 2 && now - vm_t >= VM_HOLD_TICKS) {           /* the hold is real */
         unsigned n = 0; while (n < 2 && ac->len && ac->line[ac->len - 1] == ' ') { ac->len--; n++; }   /* the two taps' spaces */
-        const char *why = !sam_service() ? "voice: no speech service in this build\n"
+        const char *why = !sam_service() && !stt_have() ? "voice: no speech service in this build\n"
                         : !hear_fake(0, 0) && !usb_mic_ok() ? "voice: no USB microphone found (plug it into a Pi port, then wait a second)\n" : 0;
         if (why) { kputs(why); vm_state = 0; prompt_row(ac->line, ac->len); return; }
         vm_mark = heap_mark(); vm_pcm = kmalloc(VM_MAX_SECS * HEAR_HZ * 2); vm_got = 0; vm_level = 0;
@@ -1158,6 +1190,10 @@ static void vm_poll(void) {
         if (!vm_got) vm_got = hear_fake(vm_pcm, VM_MAX_SECS * HEAR_HZ);
         kputs("voice: released after "); kdec((now - vm_t) / 100); kputs(" s\n");
         prompt_row(ac->line, ac->len);
+        if (vm_got >= HEAR_HZ / 4 && stt_have()) {
+            short *to = stt_sound(); for (unsigned i = 0; i < vm_got; i++) to[i] = vm_pcm[i];
+            ear_got = vm_got; ear_done = 0; heap_release(vm_mark); vm_pcm = 0; vm_state = 5; return;
+        }
         char *raw = kmalloc(REPLY_MAX + 2048);
         if (vm_got < HEAR_HZ / 4 || !raw) kputs("hear: heard nothing\n");
         else {   /* 15.12.0: what she heard shows where the answer will, not in the Console */
@@ -1168,6 +1204,7 @@ static void vm_poll(void) {
         }
         heap_release(vm_mark); vm_pcm = 0; vm_state = 0;
     }
+    if (vm_state == 5 && ear_poll()) vm_state = 0;
 }
 
 void sam_command(const char *q, unsigned n) {   /* cmd.c: `sam QUESTION` queues the question and returns; ask_poll sends it */
@@ -1299,6 +1336,7 @@ static void sam_part(int (*part)(void)) {   /* her side of it, on a main loop pa
 }
 static int sam_first(void) { return sam_begin(sam_q, sam_qn); }
 static void sam_drop(void) {   /* a sign-out: the question in flight ends here, so her answer and what it does never reach the next person */
+    if (vm_state == 5) { if (nettask_doing(ear_work)) nettask_stop(); vm_state = 0; accounts_wipe(ear_out, sizeof ear_out); }
     if (!sam_state) return;
     if (nettask_doing(sam_net)) nettask_stop();
     sam_state = turn_due = turn_done = wx_want = turn_local = only_local = 0;

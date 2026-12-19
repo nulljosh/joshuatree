@@ -1,12 +1,16 @@
 # The Pi's own speech to text (30.0.0). Takes Moonshine tiny (Useful Sensors, MIT) from Hugging Face, turns it into
-# JT/HEARING.STT (tools/llm/stt.py) and holds the Pi's code to the original, token for token, on real recordings.
+# JT/HEARING.STT (tools/llm/stt.py), holds the Pi's code to the original, token for token, on real recordings, then boots the
+# Pi's kernel with it in QEMU with no network and a recorded sentence: that is 30's gate.
+# By hand with publish: the file goes on the release named hearing-1, where the Pi's `llm get` finds it.
 name: Samantha's hearing
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      publish: { type: boolean, default: false, description: "Put the file on the hearing-1 release" }
   push:
     branches: ["hear/**"]   # to try it before there is a pull request
   pull_request:
-    paths: ["arch/arm64/stt*", "arch/arm64/fmath.h", "tools/llm/stt.py", "tools/llm/hearing-check.py", "tools/llm-host/**", ".github/workflows/hearing.yml"]
+    paths: ["arch/arm64/stt*", "arch/arm64/fmath.h", "tools/llm/stt.py", "tools/llm/hearing-check.py", "tools/checks/arm64-stt-check.py", "tools/llm-host/**", ".github/workflows/hearing.yml"]
 concurrency: { group: "hearing-${{ github.ref }}", cancel-in-progress: true }
 permissions: { contents: read }
 env:
@@ -15,12 +19,13 @@ env:
 jobs:
   hearing:
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 40
+    timeout-minutes: 60
+    permissions: { contents: write }
     steps:
       - uses: actions/checkout@v5
       - name: Tools
         run: |
-          sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends clang ffmpeg python3-pip
+          sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends clang lld ffmpeg qemu-system-arm mtools dosfstools python3-pip python3-pil openssl librsvg2-bin
           pip install --break-system-packages -q numpy "transformers==4.51.3" safetensors torch==2.6.0 --extra-index-url https://download.pytorch.org/whl/cpu
       - name: The model, from Hugging Face
         run: |
@@ -41,3 +46,12 @@ jobs:
             "a.wav=Ever tried, ever failed. No matter. Try again. Fail again. Fail better." \
             "b.wav=It was the best of times, it was the worst of times, it was the age of wisdom, it was the age of foolishness" \
             "c.wav=Ever tried, ever failed"
+      - name: "30's gate: the Pi's kernel, a recorded sentence, no network"
+        run: python3 tools/checks/arm64-stt-check.py --real HEARING.STT "a.wav=Ever tried, ever failed. No matter. Try again. Fail again. Fail better."
+      - name: Publish
+        if: inputs.publish
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          sha256sum HEARING.STT > HEARING.STT.sha256
+          gh release view hearing-1 >/dev/null 2>&1 || gh release create hearing-1 --latest=false --title "Samantha's hearing, 1" --notes "The speech model Samantha hears with when there is no network: Moonshine tiny by Useful Sensors (MIT), in Joshua Tree's own file format. Settings, Samantha, Download puts it on the card, or copy it to the card's JT folder as HEARING.STT."
+          gh release upload hearing-1 HEARING.STT HEARING.STT.sha256 --clobber

@@ -217,7 +217,7 @@ int stt_open(unsigned char *mem, unsigned long room, unsigned long size) {
     e_last = take(d); emb = take((u64)c.vocab * d);
     for (int l = 0; l < c.dec; l++) take_half(D + l, 1);
     d_last = take(d); n = wn;
-    if (we + n * 2 != size) return -3;
+    if (((we + n * 2 + 511) & ~511ul) != size) return -3;
     float *to = keep(n * 4); if (!to) return -2;       /* so the floats end no later than the file does, and never overtake what is still to be read */
     for (u32 i = 0; i < we - 256; i++) kept[i] = file[256 + i];
     tok_at = (const u32 *)(const void *)kept; tok_b = kept + (tb - ta);
