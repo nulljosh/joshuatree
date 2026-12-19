@@ -96,7 +96,7 @@ static void textures(void) {
     twater = tex_new(8, 8); for (int y = 0; y < 256; y++) for (int x = 0; x < 256; x++) { float n = fbm((float)x / 32, (float)y / 16, 9, 4, 16), r = 1 - fab(n - .47f) * 9; tpx(twater, x, y, mix_c(mix_c(0x24506E, 0x3E7796, n * 1.3f), 0xB8D4E2, r > 0 ? r * r * .55f : 0)); } tex_mips(twater);
     troof = speck(7, 0x6A6E73, .82f, 1.1f, 5, 64); tex_mips(troof);
     tzeb = tex_new(6, 6); for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++) tpx(tzeb, x, y, y < 32 ? mul_c(0xE4E6E8, .86f + .14f * h01(x, y, 7)) : mul_c(0x484D52, .84f + .26f * h01(x, y, 8))); tex_mips(tzeb);
-    { static const u32 L[3] = {0x4F8A3C, 0xE79CBE, 0x2E5A3A}; for (int i = 0; i < 3; i++) { tleaf[i] = speck(6, L[i], .62f, 1.28f, 10 + i, 32); tex_mips(tleaf[i]); } }
+    { static const u32 L[3] = {0x4F8A3C, 0xE79CBE, 0x2E5A3A}; for (int i = 0; i < 3; i++) { tleaf[i] = speck(6, L[i], .50f, 1.34f, 10 + i, 16); tex_mips(tleaf[i]); } }
     { static const u32 R[4] = {0x4A4D52, 0x5A463C, 0x3F484C, 0x6A5048}; for (int i = 0; i < 4; i++) { tshin[i] = speck(6, R[i], .8f, 1.15f, 14 + i, 32); for (int y = 0; y < 64; y += 8) for (int x = 0; x < 64; x++) tpx(tshin[i], x, y, mul_c(R[i], .62f)); tex_mips(tshin[i]); } }
     { static const u32 H[4] = {0x6E8EA3, 0x8A9E74, 0xC9B26A, 0xA3593F};   /* a house wall: clapboard, two windows and a door */
       for (int i = 0; i < 4; i++) for (int n = 0; n < 2; n++) { struct tex *t = thouse[i][n] = tex_new(7, 6); for (int y = 0; y < 64; y++) for (int x = 0; x < 128; x++) tpx(t, x, y, mul_c(H[i], y % 4 ? 1 : .8f)); pane(t, 12, 16, 40, 42, 0xF1EDE4, n, i * 3 + 400); pane(t, 88, 16, 116, 42, 0xF1EDE4, n, i * 3 + 401); trect(t, 54, 18, 74, 64, 0xF1EDE4); trect(t, 56, 20, 72, 64, SHOPC[i + 2]); tex_mips(t); } }
@@ -202,7 +202,9 @@ static void bridge(float X, float Z, int r, int c) {   /* the road over the wate
         for (int i = 0; i < 10; i++) { float a = (float)i / 10, b = (float)(i + 1) / 10, ya = 20 + 150 * (1 - a) * (1 - a), yb = 20 + 150 * (1 - b) * (1 - b), za = mixf(z, zo, a), zb_ = mixf(z, zo, b), p[4][3] = {{x + 4, ya - 1.5f, za}, {x + 4, yb - 1.5f, zb_}, {x + 4, yb + 1.5f, zb_}, {x + 4, ya + 1.5f, za}}, uv[4][2] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}}; face_(p, uv, 4, g, 0, M_TEX); faces[nface - 1].mode = M_SEA; box(x + 3.6f, zb_ - .4f, x + 4.4f, zb_ + .4f, 6, yb, g, 0, 64, 64); }
     }
     if (r == 0 || r == 1) { float z = r ? Z + 60 : Z + 120; box(X - 2, z - 3, X + 88, z + 3, 150, 160, g, g, 64, 64); box(X - 2, z - 3, X + 88, z + 3, 70, 78, g, g, 64, 64); }
-    if (r == 9 && c == 5) for (int k = 0; k < 2; k++) { float x = k ? X + 88 : X - 18; const struct tex *a = flat(0xC2BBA8); box(x, Z + 110, x + 16, Z + 150, -9, 60, a, a, 64, 64); box(x + 2, Z + 116, x + 14, Z + 144, 60, 78, a, a, 64, 64); shade_box(x, Z + 110, x + 16, Z + 150, 78); }
+    if (r == 9 && c == 5) for (int k = 0; k < 2; k++) { float x = k ? X + 88 : X - 18; const struct tex *a = flat(0xC2BBA8), *d = flat(0x8E8675), *e = flat(0xD9D2BE); box(x, Z + 110, x + 16, Z + 150, -9, 60, a, a, 64, 64); box(x + 2, Z + 116, x + 14, Z + 144, 60, 78, a, a, 64, 64);   /* the Deco towers: ledges, pilasters, dark slits */
+        for (int i = 0; i < 3; i++) { static const float LY[3] = {14, 56, 76}; float y = LY[i], o = i == 2 ? 1.f : -1.2f; box(x + o, Z + (i == 2 ? 115 : 108.8f), x + 16 - o, Z + (i == 2 ? 145 : 151.2f), y, y + 3, e, e, 64, 64); }
+        for (int i = 0; i < 3; i++) { float z = Z + 117 + (float)i * 11; box(x - .5f, z, x + 16.5f, z + 4, 22, 50, d, d, 64, 64); } box(x + 5, Z + 109.5f, x + 11, Z + 150.5f, 22, 50, d, d, 64, 64); shade_box(x, Z + 110, x + 16, Z + 150, 78); }
     if (r > 1) for (int k = 0; k < 2; k++) box(X + (k ? 70.f : 6.f), Z + 120, X + (k ? 80.f : 16.f), Z + 140, -9, -1, con, 0, 64, 64);
 }
 static void house(float x0, float z0, int s) {

@@ -271,6 +271,11 @@ uapp_books.o: $(UJT)/mascot.h mascot_art.h
 # Mail (3.15.0) is the three-pane user/mailpi.c, not i386's user/mail.c: the app is still called mail.
 uapp_mail.o: ../../user/mailpi.c ../../user/jtsys.h $(UJT)/text.h
 	$(UCC) -c $< -o $@
+# Vancouver Vice in 3D: floats in EL0, so the FPU like mp3.c and lua, and built for speed (the Pi 4's own core, -O3) where
+# the others are built small. user/vice_art.bin is .incbin'd by vice3d.h through -I../../user.
+VICEH = $(addprefix ../../user/,vice3d.h vice_city.h vice_story.h vice_view.h vice_art.bin) $(UJT)/thread.h
+uapp_vice.o: ../../user/vice.c $(VICEH) ../../user/jtsys.h $(UJT)/text.h $(UJT)/hires.h
+	$(filter-out -Os,$(UFPCC)) -O3 -mcpu=cortex-a72 -fno-math-errno -Wno-unused-function -c $< -o $@
 # notes.c finds its arena with (unsigned)_user_end, a 32-bit cast that is still exact here: the app window sits below 4 GiB.
 uapp_notes.o: UCC += -Wno-pointer-to-int-cast -Wno-int-to-pointer-cast
 # 6.52.0, the app SDK: anyone's one C file (user/jtsys.h for the calls, libjt to link from, _start in .text.start) built

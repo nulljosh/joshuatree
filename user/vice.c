@@ -185,6 +185,7 @@ static void street_name(int x, int y, char *out) {
     char k = at(xw, yw);
     out[0] = 0;
     if (k == 'P') { cat(out, 0, "Stanley Park"); return; }
+    if (k == 'Y') { cat(out, 0, r < 8 ? "English Bay" : "Kits Beach"); return; }
     if (k == 'R') { cat(out, 0, r >= 12 ? "Ferry Causeway" : c == 5 ? "Burrard Bridge" : "Granville Bridge"); return; }
     if (r >= 14) { l = cat(out, 0, VICTORIA[(r - 14) % 3]); cat(out, l, ", Victoria"); return; }
     int ix = xw % BLOCK, iy = yw % BLOCK;
@@ -216,7 +217,7 @@ static void place_car(struct car *c, int lo, int hi) {   /* onto a lane, or to t
 static void sidewalk_ped(struct ped *p) {   /* a walker on a sidewalk near the hero, walking along it */
     int hcx = px / Q / BLOCK, hcy = py / Q / BLOCK;
     for (int tries = 0; tries < 40; tries++) {
-        int b = hcx - 3 + (int)(rnd() % 7), r = hcy - 3 + (int)(rnd() % 7), dir = (int)(rnd() % 4), e = (rnd() & 1) ? 92 : 254, t = 88 + (int)(rnd() % 170);
+        int b = hcx - 2 + (int)(rnd() % 5), r = hcy - 2 + (int)(rnd() % 5), dir = (int)(rnd() % 4), e = (rnd() & 1) ? 92 : 254, t = 88 + (int)(rnd() % 170);
         if (!paved(b, r) || MAP[r][b] == 'R') continue;
         int x = b * BLOCK + (dir & 1 ? e : t), y = r * BLOCK + (dir & 1 ? t : e); if (tries < 30 && frame_n && d2(x * Q, y * Q, px, py) < 350L * 350L) continue;
         p->x = x * Q; p->y = y * Q; p->dir = (unsigned char)dir; p->tone = (unsigned char)(rnd() % 6); p->step = (int)(rnd() % 600); p->wait = 0; return;
@@ -232,14 +233,14 @@ static void remove_car(int j) {
 }
 static void set_wanted(int w) { if (w > 5) w = 5; if (w < 0) w = 0; if (w != wanted) { wanted = w; say_n("vice: wanted ", w); } }
 
-static void story_start(void);
+static void story_start(void), story_begin(void), key(int k); static int in_mission(void);
 static void start(void) {
     ncar = 0; nped = 0; tcar = -1; hp = 100; bust_t = panic = aim_t = shake = 0; frame_n = 0;
     px = SPAWN_X; py = SPAWN_Y; pa = 0; driving = -1;
     hx[0] = SPAWN_X; hy[0] = SPAWN_Y; hx[1] = ALEX_X; hy[1] = ALEX_Y; ha[0] = ha[1] = 0; hdrv[0] = hdrv[1] = -1;
-    for (int i = 0; i < 30; i++) {
+    for (int i = 0; i < 36; i++) {
         struct car *c = &cars[ncar]; c->cop = 0; c->hp = 3; c->dent = 0; c->hit = 0; c->color = PAINT[i % 6]; c->ai = i % 3 != 0;
-        c->kind = (unsigned char)(c->ai && i % 10 == 1 ? 2 : i % 5 == 2 ? 1 : i % 7 == 3 ? 3 : 0); place_car(c, i == 0 ? 60 : 120, i == 0 ? 300 : 2600); ncar++;
+        c->kind = (unsigned char)(c->ai && i % 10 == 1 ? 2 : i % 5 == 2 ? 1 : i % 7 == 3 ? 3 : 0); place_car(c, i == 0 ? 60 : 120, i == 0 ? 300 : 1700); ncar++;
     }
     cars[0].x = (8 * BLOCK + 160) * Q; cars[0].y = (5 * BLOCK + 74) * Q; cars[0].a = 0; cars[0].kind = 0; cars[0].color = PAINT[3];   /* one at the kerb to start with */
     for (int i = 0; i < 50; i++) sidewalk_ped(&peds[nped++]);
@@ -553,7 +554,7 @@ static void tick(void) {
     if (aim_t > 0) aim_t--;
     if (panic > 0) panic--;
     for (int i = 0; i < nped; i++) walker(&peds[i]);
-    for (int i = 0; i < ncar; i++) { if (cars[i].hit > 0) cars[i].hit--; if (i == driving || cars[i].cop) continue; if (i == tcar) drive_ai(i, 215, 0, 0, 0, 0); else if (cars[i].ai) drive_ai(i, cars[i].kind == 2 ? 80 : 105, 1, 0, 0, 0); else if (cars[i].v) { cars[i].v -= cars[i].v > 0 ? (cars[i].v > 3 ? 3 : cars[i].v) : -1; car_move(&cars[i]); } }
+    for (int i = 0; i < ncar; i++) { if (cars[i].hit > 0) cars[i].hit--; if (i == driving || cars[i].cop) continue; if (i == tcar) drive_ai(i, d2(cars[i].x, cars[i].y, px, py) > 600L * 600L ? 120 : 215, 0, 0, 0, 0); else if (cars[i].ai) drive_ai(i, cars[i].kind == 2 ? 80 : 105, 1, 0, 0, 0); else if (cars[i].v) { cars[i].v -= cars[i].v > 0 ? (cars[i].v > 3 ? 3 : cars[i].v) : -1; car_move(&cars[i]); } }
     if (driving >= 0 && iabs(cars[driving].v) > 60)
         for (int i = nped - 1; i >= 0; i--) {
             int vx = (peds[i].x - px) / Q, vy = (peds[i].y - py) / Q; if (iabs(vx) > 30 || iabs(vy) > 30) continue;
@@ -561,8 +562,8 @@ static void tick(void) {
             drop_cash(peds[i].x, peds[i].y); fall(peds[i].x, peds[i].y, pa, peds[i].tone); peds[i] = peds[--nped]; set_wanted(wanted + 1); frighten(); say("vice: ran down a walker\n");
         }
     if (nped < 50) sidewalk_ped(&peds[nped++]);
-    if (nped) { struct ped *p = &peds[vt % nped]; if (d2(p->x, p->y, px, py) > 1100L * 1100L) sidewalk_ped(p); }   /* the streets round the hero stay busy */
-    if (ncar) { int i = vt % ncar; struct car *c = &cars[i]; if (i != driving && i != tcar && i != hdrv[hero ^ 1] && !c->cop && vt % 7 == 0 && d2(c->x, c->y, px, py) > 2100L * 2100L) { c->hp = 3; c->dent = 0; place_car(c, 800, 1900); } }
+    if (nped) { struct ped *p = &peds[vt % nped]; if (d2(p->x, p->y, px, py) > 780L * 780L) sidewalk_ped(p); }   /* the streets round the hero stay busy */
+    if (ncar) { int i = vt % ncar; struct car *c = &cars[i]; if (i != driving && i != tcar && i != hdrv[hero ^ 1] && !c->cop && vt % 7 == 0 && d2(c->x, c->y, px, py) > 1600L * 1600L) { c->hp = 3; c->dent = 0; place_car(c, 700, 1500); } }
     int cops = 0;
     for (int i = 0; i < ncar; i++) cops += cars[i].cop;
     if (cops < wanted && ncar < MAXC && vt % 100 == 0) {
@@ -583,7 +584,7 @@ static void tick(void) {
         } else { drive_ai(i, 270, 0, 1, px, py); if (D > 1900L * 1900L) place_car(c, 600, 1300); }
         if (cars[i].dent > 120) { wreck(i); i--; }
     }
-    for (int i = 0; i < ncar; i++) if (cars[i].dent > (i == driving ? 200 : 110) && !cars[i].cop) { wreck(i); break; }
+    for (int i = 0; i < ncar; i++) if (cars[i].dent > (i == driving ? 200 : i == tcar ? 60 : 110) && !cars[i].cop) { wreck(i); break; }
     bust_t = close ? bust_t + 1 : bust_t > 0 ? bust_t - 1 : 0;
     if (bust_t > 90) { busted(); return; }
     evade = wanted > 0 && !seen_;
@@ -603,6 +604,8 @@ static void tick(void) {
 static void draw(void) { if (!ready) { if (!view_init()) { say("vice: no memory\n"); jt_exit(1); } ready = 1; cyaw = (float)pa; } render(); if (!drawn) { drawn = 1; say_n("vice: city drawn, shapes ", npoly); } }
 
 static void key(int k) {   /* a key press (not Esc or the crash key) */
+    if (title) { story_begin(); if (k == 'b') bot = 1; return; }   /* any key starts the story */
+    if (k == 'b') { bot = !bot; say(bot ? "vice: the game plays itself\n" : "vice: you play\n"); return; }
     if (paused && k != 'p') return;   /* 26.13.2: paused, the city takes no shots, cars or buys */
     if (shop_key(k)) return;
     if (k == JT_KEY_UP || k == 'w') hold[0] = HOLD;
@@ -612,7 +615,7 @@ static void key(int k) {   /* a key press (not Esc or the crash key) */
     else if (k == 'e') { if (!hold_up()) toggle_car(); }
     else if (k == ' ') shoot();
     else if (k == 'r') running = !running;
-    else if (k == '\t') swap_hero();
+    else if (k == '\t') { if (in_mission()) set_msg("Finish the mission first."); else swap_hero(); }
     else if (k == 'p') { paused = !paused; say(paused ? "vice: paused\n" : "vice: playing\n"); }
 }
 

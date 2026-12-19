@@ -47,14 +47,14 @@ static void *grab(unsigned long n) { return calloc(1, n); }
 #if defined(JT_SYS_BRK) && defined(__aarch64__)
 #include "libjt/thread.h"
 #define CORES 4
-static jt_mutex mu JT_DATA = JT_MUTEX_INIT; static jt_cond go_ JT_DATA = JT_COND_INIT, done_ JT_DATA = JT_COND_INIT;
+static jt_mutex mu JT_DATA = JT_MUTEX_INIT; static jt_cond go_ JT_DATA = JT_COND_INIT, all_done JT_DATA = JT_COND_INIT;
 static struct jt_thread th[CORES] JT_DATA = {{0, 0, 0}}; static int cores JT_DATA = 1, turn_ JT_DATA = 0, left_ JT_DATA = 0; static void (*job_)(int) JT_DATA = 0;
 static void core_main(void *a) {
     int id = (int)(long)a;
     for (int seen = 0;;) {
         jt_mutex_lock(&mu); while (turn_ == seen) jt_cond_wait(&go_, &mu); seen = turn_; jt_mutex_unlock(&mu);
         job_(id);
-        jt_mutex_lock(&mu); if (!--left_) jt_cond_signal(&done_); jt_mutex_unlock(&mu);
+        jt_mutex_lock(&mu); if (!--left_) jt_cond_signal(&all_done); jt_mutex_unlock(&mu);
     }
 }
 static void cores_start(void) {
@@ -65,7 +65,7 @@ static void all(void (*f)(int)) {
     if (cores == 1) { f(0); return; }
     jt_mutex_lock(&mu); job_ = f; left_ = cores - 1; turn_++; jt_cond_broadcast(&go_); jt_mutex_unlock(&mu);
     f(0);
-    jt_mutex_lock(&mu); while (left_) jt_cond_wait(&done_, &mu); jt_mutex_unlock(&mu);
+    jt_mutex_lock(&mu); while (left_) jt_cond_wait(&all_done, &mu); jt_mutex_unlock(&mu);
 }
 #else
 static int cores = 1;
@@ -333,6 +333,7 @@ static void sky_build(void) {
                 float rock = fbm(ph * 4, el * 1.1f, 61, 4, 256), snow = el > 5.6f + 2.4f * rock ? 1.f : 0; float shade = .35f + .5f * rock + .10f * (el / ridge);
                 sk1[i] = snow > 0 ? 255 : 254; sk2[i] = (u8)(clampf(shade, 0, 1) * 255); continue;
             }
+            float cov = (ridge - el) / ((SKHI - SKLO) / SKH) + 1; if (cov > 0) { sk1[i] = (u8)(241 + (int)(clampf(cov, 0, 1) * 12)); sk2[i] = 140; continue; }   /* the ridge line, smoothed */
             if (up_ > .004f) {
                 float cx = dx * ca / (up_ + .14f) * 1.5f + 40, cz = dz * ca / (up_ + .14f) * 1.5f + 40, n = fbm(cx, cz, 71, 5, 0), n2 = fbm(cx - .22f, cz + .25f, 71, 4, 0);
                 float d = clampf((n - .50f) / .17f, 0, 1); d = d * d * (3 - 2 * d) * clampf(up_ / .13f, 0, 1); sk1[i] = (u8)(d * 240); sk2[i] = (u8)(clampf(.62f + (n - n2) * 3.2f, 0, 1) * 255);
@@ -346,7 +347,8 @@ static void sky_paint(u32 top, u32 hor, u32 cl, u32 cs_, u32 hill, u32 snow, flo
         float haze = clampf(1 - el / 7, 0, 1);
         for (int x = 0; x < SKW; x++) {
             int i = y * SKW + x; u32 c = base; float s = (float)sk2[i] / 255;
-            if (sk1[i] >= 254) { c = sk1[i] == 255 ? mul_c(snow, .7f + .3f * s) : mul_c(hill, .55f + .7f * s); c = mix_c(c, hor, .30f + .45f * haze); }
+            if (sk1[i] > 240 && sk1[i] < 254) { c = mix_c(c, mix_c(mul_c(hill, .55f + .7f * s), hor, .30f + .45f * haze), (float)(sk1[i] - 241) / 12); }
+            else if (sk1[i] >= 254) { c = sk1[i] == 255 ? mul_c(snow, .7f + .3f * s) : mul_c(hill, .55f + .7f * s); c = mix_c(c, hor, .30f + .45f * haze); }
             else {
                 float da = fab((float)x * (360.f / SKW) - sunaz); if (da > 180) da = 360 - da;
                 float r2 = da * da + (el - sunel) * (el - sunel), gl = r2 < 7 ? 1 : 22.f / (r2 + 24);
@@ -448,9 +450,9 @@ static void model_put(const struct model *m, int shade_) {   /* pv holds the cor
         put(v, 3, m->t, shade_ ? M_SHADOW : M_TEX, (u32)shade_, !shade_);
     }
 }
-#define SUNX (-.46f)
-#define SUNY .70f
-#define SUNZ .546f
+#define SUNX (-.36f)
+#define SUNY .84f
+#define SUNZ .405f
 /* a stiff model: scale, place, heading; flip: its nose points down -x (the cars) */
 static void draw_model(const struct model *m, float x, float y, float z, float a, float s, float sy_, float shine, int shadow) {
     float c = fcs(a), n = fsn(a), base = ground_light(x, z), sh = map_at(lsun, x, z); if (shadow && sh < .3f) return;
@@ -497,9 +499,10 @@ static void glow(float x, float y, float z, float r, u32 c, float k, int mode) {
 static void pool(float x, float z, float r, float y, u32 c, float k) {   /* a light lying on the ground */
     float p[4][3] = {{x - r, y, z - r}, {x + r, y, z - r}, {x + r, y, z + r}, {x - r, y, z + r}}, uv[4][2] = {{-1, -1}, {1, -1}, {1, 1}, {-1, 1}}, l[4] = {k, k, k, k}; put3(p, uv, l, 4, 0, M_GLOW, c);
 }
-static void blob(float x, float z, float a, float L, float W, float y, u32 k) {   /* the dark under a car */
-    float c = fcs(a), n = fsn(a), p[4][3], uv[4][2] = {{0, 0}, {0, 0}, {0, 0}, {0, 0}};
-    for (int i = 0; i < 4; i++) { float e = i == 1 || i == 2 ? L : -L, f = i > 1 ? W : -W; p[i][0] = x + c * e - n * f; p[i][1] = y; p[i][2] = z + n * e + c * f; }
-    put3(p, uv, 0, 4, 0, M_SHADOW, k);
+static void blob1(float x, float z, float a, float L, float W, float y, u32 k) {   /* the dark under a car: its outline with the corners cut */
+    static const float E[8] = {-.72f, .72f, 1, 1, .72f, -.72f, -1, -1}, F[8] = {-1, -1, -.55f, .55f, 1, 1, .55f, -.55f}; float c = fcs(a), n = fsn(a); struct vtx v[8];
+    for (int i = 0; i < 8; i++) { float e = E[i] * L, f = F[i] * W, p[3] = {x + c * e - n * f, y, z + n * e + c * f}; to_view(p, &v[i]); v[i].u = v[i].v = v[i].l = 0; }
+    put(v, 8, 0, M_SHADOW, k, 0);
 }
+static void blob(float x, float z, float a, float L, float W, float y, u32 k) { blob1(x, z, a, L - 2, W - 2, y, k); blob1(x, z, a, L, W, y, (k * 2 + 256) / 3); blob1(x, z, a, L + 2, W + 2, y, (k + 512) / 3); }   /* from the dark middle out: a place is darkened once, so the edge fades */
 #endif
