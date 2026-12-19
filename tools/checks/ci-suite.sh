@@ -337,6 +337,7 @@ once |3|Worker /api/wxalerts: Epiphany's weather warnings, Environment Canada in
 once |3|Worker /api/waitlist store, validate, count|node ./tools/checks/waitlist-check.mjs
 once |3|Mail Send: Worker /api/mail/send guards and Resend shape, kernel bearer wiring|python3 ./tools/checks/mailsend-check.py
 once |4|Worker /api/proxy: a silent upstream cannot hang the guest (weather/chat freeze regression)|node ./tools/checks/weatherproxy-hang-check.mjs
+once |3|Worker films: byte ranges, so Safari and iPhones can seek and loop the hero film|node ./tools/checks/worker-range-check.mjs
 once |3|Worker /api/listen: Whisper transcription, 503 without the AI binding, rejects oversize/empty, per-IP rate limit|node ./tools/checks/listen-worker-check.mjs
 once|2|Every app opens and closes by keyboard alone|python3 ./tools/checks/keyboard-only-check.py
 once |4|Soak: every app opened and closed once each in one boot, no leak, no crash|python3 ./tools/checks/soak-check.py 1

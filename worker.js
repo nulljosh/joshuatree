@@ -961,9 +961,51 @@ async function handleMailSend(request, env) {
   return new Response(JSON.stringify({ ok: true }), { status: 200, headers: JSON_CORS });
 }
 
+// The films, with byte ranges (26.27.2). The asset host answers every Range request with the whole file, and Safari and
+// iPhones need ranges to seek, so the hero's film could stop at its end there instead of starting over. wrangler.toml
+// sends every .mp4 through here first. tools/checks/worker-range-check.mjs.
+const MEDIA_SIZES = new Map();   // etag to bytes: the asset host gives the Worker no Content-Length, so a film is counted once
+async function mediaSize(request, env, etag) {
+  if (etag && MEDIA_SIZES.has(etag)) return MEDIA_SIZES.get(etag);
+  const body = (await env.ASSETS.fetch(new Request(request.url))).body; let n = 0;
+  if (body) for (const rd = body.getReader(); ;) { const { done, value } = await rd.read(); if (done) break; n += value.byteLength; }
+  if (etag && n) MEDIA_SIZES.set(etag, n);
+  return n;
+}
+async function handleMedia(request, env) {
+  const headers = new Headers(request.headers), range = /^bytes=(\d*)-(\d*)$/.exec(headers.get("range") || ""), ifRange = headers.get("if-range");
+  headers.delete("range"); headers.delete("if-range");
+  const whole = await env.ASSETS.fetch(new Request(request.url, { method: request.method, headers }));
+  if (whole.status !== 200) return whole;
+  const out = new Headers(whole.headers), size = Number(out.get("content-length")) || await mediaSize(request, env, out.get("etag"));
+  if (!size) return whole;
+  out.set("accept-ranges", "bytes");
+  if (!range || (!range[1] && !range[2]) || (ifRange && ifRange !== out.get("etag"))) return new Response(whole.body, { status: 200, headers: out });
+  const from = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
+  const to = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+  if (from > to) {
+    if (whole.body) await whole.body.cancel();
+    return new Response(null, { status: 416, headers: { "content-range": `bytes */${size}`, "accept-ranges": "bytes" } });
+  }
+  out.set("content-range", `bytes ${from}-${to}/${size}`); out.set("content-length", String(to - from + 1));
+  if (!whole.body) return new Response(null, { status: 206, headers: out });
+  let at = 0;   // streamed, never held whole: the trailer is 20 MB
+  const cut = new TransformStream({
+    transform(chunk, ctl) {
+      const a = Math.max(from - at, 0), b = Math.min(to + 1 - at, chunk.byteLength); at += chunk.byteLength;
+      if (b > a) ctl.enqueue(chunk.subarray(a, b));
+      if (at > to) ctl.terminate();
+    },
+  });
+  let body = whole.body.pipeThrough(cut);
+  if (typeof FixedLengthStream !== "undefined") body = body.pipeThrough(new FixedLengthStream(to - from + 1));   // Cloudflare's: keeps Content-Length
+  return new Response(body, { status: 206, headers: out });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname.endsWith(".mp4") && (request.method === "GET" || request.method === "HEAD")) return handleMedia(request, env);
     if (url.pathname === "/api/stocks") return handleStocks(url);
     if (url.pathname === "/api/weather") return handleWeather(request);
     if (url.pathname === "/api/quotes") return handleQuotes();
@@ -1000,5 +1042,6 @@ export { bookrankWire, handleBooks };
 export { hikkoWire, hikkoText, handleHikko };
 export { lexlyQuestions, lexlyText, lexlyCourseWire, lexlyQuestionWire, handleLexly, LEXLY_COURSES };
 export { handleWaitlistPost, handleWaitlistCount };
+export { handleMedia };
 export { handleMailSend, MAIL_SEND_FROM };
 export { handleListen, wrapPcmAsWav, LISTEN_MAX_BYTES };

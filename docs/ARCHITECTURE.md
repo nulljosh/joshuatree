@@ -1805,7 +1805,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 - `JT_KEEP_TMP=1` keeps it for debugging.
 - `tools/checks/tmp-paths-check.py` fails any new fixed `/tmp/jt-*` path.
 
-### The suite (455 checks)
+### The suite (456 checks)
 
 | What it proves | File | Mode |
 |---|---|---|
@@ -2078,6 +2078,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 | Worker /api/waitlist store, validate, count | `tools/checks/waitlist-check.mjs` | once |
 | Mail Send: Worker /api/mail/send guards and Resend shape, kernel bearer wiring | `tools/checks/mailsend-check.py` | once |
 | Worker /api/proxy: a silent upstream cannot hang the guest (weather/chat freeze regression) | `tools/checks/weatherproxy-hang-check.mjs` | once |
+| Worker films: byte ranges, so Safari and iPhones can seek and loop the hero film | `tools/checks/worker-range-check.mjs` | once |
 | Worker /api/listen: Whisper transcription, 503 without the AI binding, rejects oversize/empty, per-IP rate limit | `tools/checks/listen-worker-check.mjs` | once |
 | Every app opens and closes by keyboard alone | `tools/checks/keyboard-only-check.py` | once |
 | Soak: every app opened and closed once each in one boot, no leak, no crash | `tools/checks/soak-check.py` | once |
