@@ -51,14 +51,14 @@ static int p_cut(const char *q, unsigned n) {                    /* the steps in
     unsigned from = 0; p_n = 0;
     while (n && (q[n - 1] == ' ' || q[n - 1] == '.' || q[n - 1] == '!')) n--;
     while (l_lead(&q, &n, L_OF(hello))) ;
-    if (p_able(q, n) != 2) return 0;
     for (unsigned i = 1; i < n; i++) {
         unsigned l = 0, k = 0;
         for (; k < sizeof by / sizeof *by && !l; k++) { unsigned j = 0; while (by[k].w[j] && i + j < n && (q[i + j] | (q[i + j] >= 'A' && q[i + j] <= 'Z' ? 32 : 0)) == by[k].w[j]) j++; if (!by[k].w[j]) l = j; }
         if (!l) continue;
         int able = p_able(q + i + l, n - i - l), own = 0;
         for (unsigned f = 0; f < sizeof p_free / sizeof *p_free; f++) own |= l_starts(q + from, i - from, p_free[f]) > 0;
-        if (!able || (!by[k - 1].hard && (own || able < 2))) {    /* "remind me to wash and open the tent" is one reminder; "wash and remind me to" is two */
+        if (!p_able(q + from, i - from)) continue;                /* what is before it has to be a step as well */
+        if (!able || (!by[k - 1].hard && ((own && p_n < 2) || able < 2))) {   /* "remind me to wash and open the tent" is one reminder, "wash and remind me to" is two, and the last "and" of a list is the list's */
             static const char *const loud[] = {"remind me to", "set my weather to", "set the weather to", "set a timer", "take a note", "make a note"}; int cut = 0;
             for (unsigned f = 0; able == 2 && f < sizeof loud / sizeof *loud; f++) cut |= l_starts(q + i + l, n - i - l, loud[f]) > 0;
             if (!cut) continue;
@@ -67,7 +67,7 @@ static int p_cut(const char *q, unsigned n) {                    /* the steps in
         from = i + l; i = from;
     }
     if (!p_n || !p_add(q + from, n - from)) return p_n = 0;
-    return p_n > 1;
+    return p_n > 1 && p_able(p_text[0], l_len(p_text[0])) == 2;
 }
 static void p_bar(const char *a, const char *b) {
     char t[48]; unsigned o = 0; char d[8];

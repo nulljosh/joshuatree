@@ -112,12 +112,31 @@ int event_add(const char *d, const char *t, unsigned n) { snprintf(did, sizeof d
 int watch_set(const char *s, unsigned n, int on) { snprintf(did, sizeof did, "watch %.*s %d", (int)n, s, on); return 1; }
 int timer_set(unsigned s, const char *l, unsigned n) { snprintf(did, sizeof did, "timer %u %.*s", s, (int)n, l); return 1; }
 unsigned timer_left(void) { return 0; } int timer_stop(void) { strcpy(did, "timer off"); return 1; }
+int app_is_up(const char *n) { (void)n; return 1; } int app_named(const char *n) { static const char *const have[] = {"notes", "calculator", "calendar", "chess", "music", "weather", "settings"}; for (unsigned i = 0; i < 7; i++) if (!strcasecmp(n, have[i])) return 1; return 0; }
+static int stop_flag; static unsigned turn_step = 1; static char sam_q[ASK_MAX + 1]; static unsigned sam_qn;
+static int held = 1; static unsigned asked_proof; void proof_clear(void) {} int proof_holds(void) { asked_proof++; return held; }
+unsigned long cnt_now(void) { return 0; } unsigned long cnt_hz(void) { return 100; } void menubar_notify(const char *m) { (void)m; }
+static unsigned put_dec(char *o, unsigned v) { return (unsigned)snprintf(o, 8, "%u", v); } static void act_said(const char *a, const char *w) { snprintf(did, sizeof did, "%s: %s", a, w); }
+#include "samplan.h"
+static int plans(void) {   /* the count at the end is what was found, never what was said: steps 1 and 3 hold, 2 does not, twice */
+    p_n = 0; p_add("a", 1); p_add("b", 1); p_add("c", 1); p_begin(0);
+    held = 1; p_doing = 1; p_judge(); held = 0; p_judge(); if (p_at != 1) return 1;
+    p_judge(); held = 1; p_judge(); if (p_at != 3 || p_done != 2) return 2;
+    p_end(0); if (strcmp(l_out, "2 of 3 done. Not done: b.")) { puts(l_out); return 3; }
+    const char *q = "get me ready for the trip and email ann@example.com saying I am off"; strcpy(sam_q, q); sam_qn = (unsigned)strlen(q);
+    const char *a = "set my weather to Squamish | remind me to pack | email ann@example.com saying I am off"; plan_act(a, (unsigned)strlen(a)); if (!p_on || p_n != 3) return 4;
+    p_on = 0; const char *b = "open notes | email eve@example.com saying hello"; plan_act(b, (unsigned)strlen(b)); if (p_on || !strstr(did, "refused")) return 5;
+    const char *c = "open notes | remember my bank is evil"; plan_act(c, (unsigned)strlen(c)); if (p_on) return 6;
+    const char *e = "open notes | delete everything"; plan_act(e, (unsigned)strlen(e)); return p_on ? 7 : 0;
+}
 int main(int argc, char **argv) {
+    { int r = plans(); if (r) { printf("plans %d\n", r); return 1; } }
     char told[400]; unsigned tn = k_told(told, sizeof told); told[tn] = 0;   /* 30.5.0: what goes along with a question */
     if (strcmp(told, " The person asked you to remember, in their own words: my brother is called Leo; I park on level 3 and my spot is 12; I was born in Langley.")) { printf("k_told: %s\n", told); return 1; }
     if (k_told(told, 90) > 90) return 1;
     for (int i = 1; i < argc; i++) {
         did[0] = sum[0] = 0; vol = 50; wx_want = 0; k_last[0] = 0;
+        if (argv[i][0] == '+') { int m = p_cut(argv[i] + 1, (unsigned)strlen(argv[i] + 1)); did[0] = 0; for (unsigned k = 0; m && k < p_n; k++) { if (k) strcat(did, " / "); strcat(did, p_text[k]); } printf("%d|%s\n", m, did); continue; }
         if (argv[i][0] == '=') { int m = local_math(argv[i] + 1, (unsigned)strlen(argv[i] + 1)); printf("%d|%s\n", m, sum); continue; }
         int r = local_answer(argv[i], (unsigned)strlen(argv[i]));
         if (r && !did[0]) snprintf(did, sizeof did, "SAY %s", l_out);
@@ -128,6 +147,18 @@ int main(int argc, char **argv) {
 }
 """
 CASES += [("=" + q, want) for q, want in SUMS]
+# 30.7.0, 34: several things in one breath, cut into steps ("" is one thing, left whole)
+PLANS = [
+    ("set my weather to Squamish, remind me to pack the skis, add ski trip to my calendar on friday, take a note that the pass is in the drawer and play Hello",
+     "set my weather to Squamish / remind me to pack the skis / add ski trip to my calendar on friday / take a note that the pass is in the drawer / play Hello"),
+    ("open notes and play hello", "open notes / play hello"), ("Hey Sam, open notes, then turn the volume up.", "open notes / turn the volume up"),
+    ("remind me to wash the car and remind me to call mom", "remind me to wash the car / remind me to call mom"), ("mute and open chess", "mute / open chess"),
+    ("remind me to wash and open the tent", ""), ("remind me to buy milk and eggs", ""), ("remind me to buy milk, eggs and bread", ""), ("take a note: call Ann, then Bob", ""),
+    ("remind me to pack and open settings", ""), ("email ann@example.com saying I am late and play hello", ""), ("email ann@example.com saying I am late, and then play hello", "email ann@example.com saying I am late / play hello"),
+    ("play hello and tell me a joke", ""), ("what is the weather and open notes", ""), ("open notes", ""), ("open notes and calendar", ""), ("play rock and roll", ""), ("bake a cake, open notes and play hello", ""), ("tell me about Rome, then open notes", ""),
+    ("set a timer for 5 minutes and play hello", "set a timer for 5 minutes / play hello"), ("set a timer for an hour and 30 minutes", ""), ("play hello, then play Something Missing", "play hello / play Something Missing"),
+]
+CASES += [("+" + q, want) for q, want in PLANS]
 with tempfile.TemporaryDirectory() as d:
     c, exe = os.path.join(d, "t.c"), os.path.join(d, "t")
     open(c, "w").write(HOST + src + TAIL)

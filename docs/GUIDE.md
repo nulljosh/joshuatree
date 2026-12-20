@@ -183,6 +183,7 @@ Samantha can act on the Pi. She does it with action lines at the end of an answe
 | `[[play SONG]]` | Plays a song from the card in Music |
 | `[[remember FACT]]` | Keeps a fact about you, only in words you typed. See it and forget it in Settings, Samantha |
 | `[[forget FACT]]` | Drops one |
+| `[[plan STEP \| STEP]]` | Does two to eight plain things in order and checks each one on the card. Esc stops it |
 | `[[screen]]` | Reads the words in the front window, each with a number. Words only, no picture, and only when you ask about the screen |
 | `[[show N]]` | Puts a ring round number N for four seconds. It never clicks |
 | `[[say TEXT]]` | Says it out loud through the jack |

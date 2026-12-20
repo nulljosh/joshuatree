@@ -98,6 +98,16 @@ She can point and nothing else. Clicking for you is a bigger promise, and it com
 
 > **Note** Why so strict? Samantha's words come from outside the Pi. Anything that turns outside words into actions on your computer has to treat them with suspicion, however friendly they sound.
 
+## Doing five things at once
+
+"Set my weather to Squamish, remind me to pack the skis, add ski trip to my calendar on Friday, take a note that the pass is in the drawer and play Hello." Version 30.7.0 takes that in one breath.
+
+Cutting the sentence up is the delicate part. "Remind me to wash and open the tent" is one reminder, and "open Notes and play Hello" is two requests, though both have an "and" in the middle. The rule is that a cut is only made where both halves are something the Pi can do by itself, and the words after a reminder belong to the reminder unless they start a new request as plainly as the first.
+
+Then she lists the steps and starts. After each one the Pi doesn't take her word for it. It opens the file that step should have changed and looks for the words. If they're missing it tries that step once more, and after that it says the step didn't work. The total at the end counts what was found on the card, so "4 of 5 done" means four. Esc stops her between steps.
+
+`tools/checks/arm64-samplan-check.py` fills Reminders to the brim so that one step has to fail, and reads the whole card afterwards.
+
 ## Summary
 
 Samantha is a conversation carried over a small, carefully checked set of rules. Next, how all of this is kept working.

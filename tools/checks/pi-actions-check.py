@@ -55,7 +55,7 @@ harness = m.group(0) + r"""
 void nimble_say(const char *q, unsigned n) { (void)q; (void)n; }   /* the plugins' own code is the kernel's; only the table is under test */
 void shortcut_act(const char *q, unsigned n) { (void)q; (void)n; }
 void remind_act(const char *q, unsigned n) { (void)q; (void)n; } void event_act(const char *q, unsigned n) { (void)q; (void)n; } void watch_act(const char *q, unsigned n) { (void)q; (void)n; }
-void town_act(const char *q, unsigned n) { (void)q; (void)n; } void know_act(const char *q, unsigned n) { (void)q; (void)n; } void forget_act(const char *q, unsigned n) { (void)q; (void)n; } void mail_act(const char *q, unsigned n) { (void)q; (void)n; } void play_act(const char *q, unsigned n) { (void)q; (void)n; }
+void town_act(const char *q, unsigned n) { (void)q; (void)n; } void know_act(const char *q, unsigned n) { (void)q; (void)n; } void see_act(const char *q, unsigned n) { (void)q; (void)n; } void show_act(const char *q, unsigned n) { (void)q; (void)n; } void plan_act(const char *q, unsigned n) { (void)q; (void)n; } void forget_act(const char *q, unsigned n) { (void)q; (void)n; } void mail_act(const char *q, unsigned n) { (void)q; (void)n; } void play_act(const char *q, unsigned n) { (void)q; (void)n; }
 int main(int argc, char **argv) {
     {   /* [[save]]'s helpers: the first fenced block, and a name the person typed */
         const char *r = "Here.\n```c\nint x;\n```\nmore"; unsigned at = 0, l = code_block(r, (unsigned)strlen(r), &at);
