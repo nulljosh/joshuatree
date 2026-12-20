@@ -11,7 +11,7 @@ Every frame gets the same light film look: warm highlights, a soft glow, a trace
 
 Needs ffmpeg, numpy and Pillow, and a Mac for the title face (Charter).
 Usage: tools/film/build.py [--out film.mp4]"""
-import argparse, hashlib, math, os, subprocess, tempfile
+import argparse, hashlib, io, math, os, subprocess, tempfile
 from multiprocessing import Pool
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
@@ -157,6 +157,12 @@ def shoot(job):
     return path
 
 
+def stills():   # 30.0.1: the landing's three window pictures, cut from the same clips, so they are as new as the film
+    for name, clip, when, box in (("app-blackcomb", "itself", 7, (864, 69, 1904, 803)), ("app-depths", "depths", 1.2, (864, 91, 1904, 825)), ("samantha-offline", "offline", -.5, (32, 70, 1172, 825))):
+        png = subprocess.run(["ffmpeg", "-v", "error", "-sseof" if when < 0 else "-ss", str(when), "-i", at(CLIP % clip), "-frames:v", "1", "-f", "image2pipe", "-c:v", "png", "-"], stdout=subprocess.PIPE, check=True).stdout
+        Image.open(io.BytesIO(png)).convert("RGB").crop(box).save(at("landing/%s.webp" % name), quality=84, method=6)
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(); ap.add_argument("--out", default=FILM); a = ap.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
@@ -166,5 +172,6 @@ if __name__ == "__main__":
                         "-maxrate", "4M", "-bufsize", "8M", "-pix_fmt", "yuv420p", "-c:a", "copy", "-shortest", "-movflags", "+faststart", a.out], check=True)
         if os.path.abspath(a.out) == FILM:
             Image.open(parts[-1] + ".png").save(POSTER, quality=86, optimize=True)
+            stills()
             open(at("landing/film-major.txt"), "w").write("%s %s\n" % (major, hashlib.sha256(open(FILM, "rb").read()).hexdigest()))
     print("film: %.1f s, %d shots, ends on version %s, %.1f MB -> %s" % (FRAME[-1] / FPS, len(SHOTS), major, os.path.getsize(a.out) / 1e6, a.out))
