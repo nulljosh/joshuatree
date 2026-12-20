@@ -5,7 +5,7 @@ since 4.20.0 the Terminal fills the screen from the menu bar to the dock, so the
 Joshua's board test: the tile did nothing he could see (the empty Terminal looks like the Terminal tile's). Headless QEMU virt with
 a USB keyboard and mouse behind a hub, like arm64-mouse-check.py. It clicks the Terminal tile (slot 6) and measures the ink on the
 prompt row, then clicks the Samantha tile: the row must carry more ink (`sam ` is typed there), Enter must run `sam` with no question
-(UART `tui| open`, the chat view; it was a usage line before 4.2.0), deleting `sam ` changes one text row, and `sam` draws the big face (only a window of 21 rows or more gets it).
+(UART `tui| open`, the chat view; it was a usage line before 4.2.0), deleting `sam ` changes one text row, and `sam` draws the big face. 30.1.0: Esc gives the Terminal its old place back, and `sam` typed there fills the screen too.
 Skips (exit 0) when clang, ld.lld or qemu-system-aarch64 is missing. Usage: tools/checks/arm64-samtile-check.py
 """
 import json, os, shutil, socket, subprocess, sys, tempfile, time
@@ -119,6 +119,12 @@ try:
                         else: print("  ok: `sam` opens the chat view with the big face")
                         if os.environ.get("SAMTILE_SHOT"):   # a PPM of the chat view, for the release notes
                             time.sleep(1); cmd("screendump", filename=os.environ["SAMTILE_SHOT"]); time.sleep(0.4)
+                        # 30.1.0: Esc puts the Terminal back where it was, and `sam` typed there fills the screen again
+                        edge = lambda: (lambda p: px(p, W - sc(40), H // 3) == px(p, 4, H // 3))(shot())   # is it wallpaper there?
+                        n3 = len(uart()); key("esc"); wait_for("tui| closed", 20, n3); time.sleep(1); back = edge()
+                        n3 = len(uart()); key("s", "a", "m", "ret"); wait_for("face: on, big", 40, n3); time.sleep(1); full = not edge()
+                        if not back or not full or "dock Samantha: full" not in uart()[n3:]: fails.append(f"Esc did not put the Terminal back ({back}), or `sam` there did not fill the screen ({full})")
+                        else: print("  ok: Esc puts the Terminal back, and `sam` typed there fills the screen again")
     if "KERNEL CRASH" in uart(): fails.append("the kernel crashed")
 finally:
     q.kill(); q.wait()

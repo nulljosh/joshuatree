@@ -353,7 +353,7 @@ static void stage_set(void) {   /* where she stands: at the right in a wide wind
     st_side = st_h * 115 / 100; st_px = st_x + st_w * 73 / 100 - st_side / 2; st_py = st_y + st_h * 40 / 100 - st_side * 37 / 100;
     room = (st_px + st_side * 13 / 100 - con_x) / con_cw; st_wide = room >= 46; tui_face_rows = 1;
     if (st_wide) { if (con_cols > room) con_cols = room; }   /* the words end where her hair starts */
-    else { st_side = st_h; st_px = st_x + (st_w - st_side) / 2; st_py = st_y + st_h * 30 / 100 - st_side * 37 / 100; tui_face_rows = con_rows * 58 / 100; }
+    else { st_side = st_h; st_px = st_x + (st_w - st_side) / 2; st_py = st_y + st_h * 30 / 100 - st_side * 37 / 100; tui_face_rows = con_rows * 68 / 100;   /* her mouth stays clear of the words */ }
     if (st_py > st_y) st_py = st_y;
     if (st_py + st_side < st_y + st_h) st_py = st_y + st_h - st_side;
     st_left = face_wall(0); st_right = face_wall(FACE_PX - FACE_PX / 25);
@@ -370,7 +370,7 @@ static void stage_rect(int x, int y, int w, int h) {   /* this part of the stage
     if (x + w > st_x + st_w) w = st_x + st_w - x;
     if (y + h > st_y + st_h) h = st_y + st_h - y;
     if (w <= 0 || h <= 0) return;
-    int step = FACE_PX * 256 / st_side, words = tui_face_rows * con_ch, rise = 2 * con_ch, mouth = face_mouth < 0 ? 0 : face_mouth;
+    int step = FACE_PX * 256 / st_side, words = tui_face_rows * con_ch, rise = con_ch, mouth = face_mouth < 0 ? 0 : face_mouth;
     for (int j = 0; j < h; j++) {
         int down = y + j - st_y, v = (y + j - st_py) * step, up = st_wide ? 0 : down >= words ? 256 : down <= words - rise ? 0 : (down - words + rise) * 256 / rise;
         unsigned *d = fb + (unsigned)(y + j) * fb_pitch + (unsigned)x;
