@@ -4,6 +4,7 @@
 # webp files and landing/shots/sources.json come back as the "landing-shots" artifact:
 # commit them yourself, so the commit that carries them runs CI like any other
 # (a push made with GITHUB_TOKEN would start no workflow at all).
+# Never from a push to main (30.2.0): a squash merge carries every commit's message, so a tag in one filmed it all again there.
 # 13.22.0: added to refilm the hero after the PC build's first plain wall became
 # the Pi's blue (#3B6EA5), so the hero, the clips and the Pi pictures share one wall.
 name: Landing shots
@@ -22,7 +23,7 @@ permissions:
 
 jobs:
   shots:
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[shots]') || contains(github.event.head_commit.message, '[readme]') || contains(github.event.head_commit.message, '[shoot]') || contains(github.event.head_commit.message, '[qa]')
+    if: github.event_name == 'workflow_dispatch' || (github.ref != 'refs/heads/main' && (contains(github.event.head_commit.message, '[shots]') || contains(github.event.head_commit.message, '[readme]') || contains(github.event.head_commit.message, '[shoot]') || contains(github.event.head_commit.message, '[qa]')))
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -84,7 +85,7 @@ jobs:
   # [offline] (30.0.0): the trailer's shot of Samantha with no network, tools/film/offline.py, with her real models, and the
   # quick shots of games from tools/film/hero.py. Comes back as the "offline" artifact.
   offline:
-    if: contains(github.event.head_commit.message, '[offline]')
+    if: github.ref != 'refs/heads/main' && contains(github.event.head_commit.message, '[offline]')
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -110,7 +111,7 @@ jobs:
   # (tools/gen/gen-book.py --pdf). On macOS, for the title face (Charter) and Chrome. Comes back as the
   # "landing-film" artifact: commit it yourself, as with the shots.
   film:
-    if: contains(github.event.head_commit.message, '[film]')
+    if: github.ref != 'refs/heads/main' && contains(github.event.head_commit.message, '[film]')
     runs-on: macos-15
     timeout-minutes: 40
     steps:
