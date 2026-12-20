@@ -455,9 +455,11 @@ static unsigned put_dec(char *o, unsigned long v) {   /* decimal digits of v at 
    sam_net beside the desktop, so a window still moves while she thinks. */
 #include "llm.h"
 static int turn_local, only_local;                         /* this turn is the Pi's own; `llm` asked for that */
+static int said_here;                                      /* 30.0.1: the last answer was the Pi's own, for the chat view's header */
 static struct llm_stat turn_stat;
 int llm_quit(void) { return stop_flag; }
 static void local_said(const char *s, int n) {
+    said_here = n >= 0;
     if (n >= 0) {
         say_wrapped("sam: ", s, (unsigned)n);
         kputs("llm: "); kdec(turn_stat.made); kputs(" tokens, "); kdec(turn_stat.tps10 / 10); kputs("."); kdec(turn_stat.tps10 % 10); kputs(" a second, on this computer\n");
@@ -888,8 +890,7 @@ static void tui_paint(int full) {
     unsigned R = (unsigned)con_rows_total(), w = tui_width(), body = tui_body(), total = tui_total();
     const struct samd_service *sv = sam_service();   /* 15.2.0: the service, when she is asked through it first */
     char right[24]; unsigned rn = 0;
-    if (sv) { for (const char *p = sv->host; *p && rn < 22; p++) right[rn++] = *p; }
-    else for (const char *p = "local only"; *p; p++) right[rn++] = *p;
+    for (const char *p = sv && !said_here ? sv->host : "on this computer"; *p && rn < 22; p++) right[rn++] = *p;
     right[rn] = 0;
     for (unsigned i = 0; i < w; i++) { head[i] = ' '; rule[i] = '-'; }
     head[w] = rule[w] = 0;
@@ -935,6 +936,9 @@ static int tui_chatter(const char *l) {   /* progress lines that belong to the U
     if (starts(l, n, "agent: step ") || starts(l, n, "samantha: thinking")
         || starts(l, n, "samantha: asking ") || starts(l, n, "tls: ") || starts(l, n, "browser: dns ok") || starts(l, n, "browser: tcp ok")
         || starts(l, n, "browser: tls ok") || starts(l, n, "browser: http 200") || starts(l, n, "browser: body ")) return 1;   /* 15.8.2: the service path's and tls_ask's too */
+    /* 30.0.1: nor what she did to answer with no network. Why there is no service shows only when nothing on the card will answer instead */
+    if ((starts(l, n, "llm: ") || starts(l, n, "hear: ")) && n > 6 && ((l[5] >= '0' && l[5] <= '9') || (l[6] >= '0' && l[6] <= '9'))) return 1;
+    if (starts(l, n, "samantha: ") && !starts(l, n, "samantha: JT/") && !starts(l, n, "samantha: the question")) return llm_have();
     if (!starts(l, n, "sam: ")) return 0;                         /* "sam: 3.2s (find 0.1, tls 0.2, wait 2.9)" */
     unsigned i = 5; while (i < n && l[i] >= '0' && l[i] <= '9') i++;
     return i > 5 && i + 4 < n && l[i] == '.' && l[i + 2] == 's' && l[i + 3] == ' ' && l[i + 4] == '(';
@@ -1289,6 +1293,7 @@ static int sam_next(void) {
     if (wx_want) { wx_want = 0; l_n = 0; l_weather_say(); return 0; }
     if (turn_got == -1 && turn_step == 1 && !stop_flag) return fallback();   /* nobody answered the question: the local model does */
     if (turn_got < 0) return 0;
+    said_here = 0;
     said_n = take_actions(turn_ans, (unsigned)turn_got); said = turn_ans;
     if (turn_step == 1 || act_n || said_n != 5 || !starts(turn_ans, 5, "Done.")) say_answer();   /* the answer first, then what she asked the Pi to do; 16.2.0: no bare "Done." after the thing itself */
     if (!act_n) return 0;

@@ -15,15 +15,18 @@
 ## Try it
 
 - **In your browser:** [joshuatree.jaybulb.com/?demo](https://joshuatree.jaybulb.com/?demo)
-- **On a Raspberry Pi 4:** `tools/flash-pi.sh` ([steps](docs/GUIDE.md#raspberry-pi))
+- **On a Raspberry Pi 4:** `tools/flash-pi.sh` writes the card ([steps](docs/GUIDE.md#raspberry-pi)). Updates are in Settings, About.
 - **On a 64-bit PC:** `make -C arch/x86_64 efi` (UEFI; tested in an emulator so far)
 - **Build it:** `brew install lld qemu`, then `make run`
 
 ## What's in it
 
-- Its own kernel for the Pi 4, 64-bit PCs and i386.
-- A desktop with windows, a dock, Spotlight and themes, and its own apps: a browser, Samantha the assistant, Depths and more.
-- Every feature has a test, and every merge runs them all.
+- **Its own kernel** for the Pi 4, 64-bit PCs and i386.
+- **Samantha**, the assistant. New in 30: she hears you and answers on the Pi itself, with no internet. Her two models are one 580 MB download in Settings, for a Pi with 4 GB. Tested in an emulator so far.
+- **Blackcomb**, a web browser with its own engine. It runs a page's scripts, and its layout is held to Chrome's on ten saved pages.
+- **A desktop** with windows, a dock, Spotlight, themes and 37 apps: Mail, Calendar, Notes, Music, Depths and more.
+- **Sound** in stereo, in and out, with Bluetooth headphones on the Pi.
+- **Tests** for every feature. Every merge runs them all.
 
 ## Docs
 
@@ -40,6 +43,8 @@ Joshua Tree includes these open source parts:
 - [minimp3](https://github.com/lieff/minimp3): plays MP3 files (CC0)
 - [Lua](https://www.lua.org) and [QuickJS](https://github.com/bellard/quickjs): the languages the Pi can run (MIT)
 - [musl](https://musl.libc.org): its maths functions, for programs ported to the Pi (MIT)
+- [Qwen2.5-0.5B-Instruct](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct): the model Samantha answers with offline (Apache 2.0)
+- [Moonshine](https://github.com/moonshine-ai/moonshine): the model she hears with (MIT)
 - [v86](https://github.com/copy/v86): the PC emulator behind the browser demo (BSD)
 - [three.js](https://threejs.org): 3D on the website (MIT)
 - [Inter](https://rsms.me/inter/), which Tree Sans is built from, and [Noto Sans](https://fonts.google.com/noto) (SIL Open Font License)

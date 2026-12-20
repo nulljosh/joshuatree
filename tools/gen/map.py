@@ -66,7 +66,8 @@ y = row(y, 'Drivers', 'GPU, input, Wi-Fi, Bluetooth, SD, USB sticks, sound') + S
 y = row(y, 'The machine', 'a Pi 4, a PC, or QEMU pretending to be one', TRAY) + S[8]
 y = note(y, 'Online, from the machine itself, no Mac: Turing (her brain),')
 y = note(y, 'ElevenLabs (her voice), and a Cloudflare Worker for')
-y = note(y, 'prices, weather, earthquakes and warnings.') + S[32]
+y = note(y, 'prices, weather, earthquakes and warnings.')
+y = note(y, 'Offline, Samantha hears and answers from the card.') + S[32]
 
 y = sec(y, 'talk', 'Talking to Samantha')
 for i, (a, b) in enumerate([('You type or say', '"call Mom at 5"'), ('Turing', 'picks the tool'), ('Joshua Tree', 'does it'), ('She answers', 'out loud, with her face')]):
