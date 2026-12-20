@@ -7,6 +7,7 @@
  * the app says it has no prices. Weather (7.6.0) is the same: /api/weather already answers in WEATHER.TXT's lines, kept
  * as they came once they look whole. FEEDS_TEST_PORT (the feedsfix build) points both at a check's own server.
  */
+#include "nettask.h"
 int browser_get(const char *url, char **body, unsigned *n);   /* browser.c */
 unsigned net_get_gateway(void);                                /* net.c */
 extern unsigned int net_dns_wait_ticks, net_connect_wait_ticks;   /* net.c */
@@ -150,12 +151,23 @@ int feeds_weather_put(const char *txt) {   /* a reading Samantha fetched for the
     weather_len = n; weather_at = cnt_now(); return 1;
 }
 int feeds_weather_stale(void) { weather_where(); return net_get_gateway() && !(weather_len && fresh(weather_at, WEATHER_FRESH_S)); }
-void feeds_weather(void) {   /* the same: a failed fetch keeps the last good reading */
+void app_reload(const char *name);   /* appwin.c */
+static void weather_fetch(void) {   /* 30.28.1: beside the desktop (nettask.c); an open Weather is told to read again */
+    int n = weather_town[0] ? feeds_weather_of(weather_town, weather_txt, sizeof weather_txt) : weather_get(WEATHER_URL, weather_txt, sizeof weather_txt);
+    if (n) { weather_len = (unsigned)n; weather_at = cnt_now(); app_reload("weather"); }
+    kputs(n ? "weather: live reading fetched\n" : "weather: could not fetch a reading\n");
+}
+void feeds_weather(void) {   /* the same: a failed fetch keeps the last good reading. Samantha's: she reads it straight after */
     if (!net_get_gateway()) { kputs("weather: no network, no reading\n"); return; }
     if (weather_len && fresh(weather_at, WEATHER_FRESH_S)) { kputs("weather: reading still fresh, kept\n"); return; }
-    int n = weather_town[0] ? feeds_weather_of(weather_town, weather_txt, sizeof weather_txt) : weather_get(WEATHER_URL, weather_txt, sizeof weather_txt);
-    if (n) { weather_len = (unsigned)n; weather_at = cnt_now(); }
-    kputs(n ? "weather: live reading fetched\n" : "weather: could not fetch a reading\n");
+    weather_fetch();
+}
+/* 30.28.1: the TLS handshake held the whole Pi 6 to 7 s as Weather opened (the board, 2026-12-20). It opens at once now, with the
+   last reading or none, and redraws when this one comes. With the one task taken (Samantha mid-answer), as before. */
+static void weather_open(void) {
+    if (!net_get_gateway() || (weather_len && fresh(weather_at, WEATHER_FRESH_S))) { feeds_weather(); return; }
+    if (nettask_start(weather_fetch)) { kputs("weather: fetching beside the desktop\n"); return; }
+    weather_fetch();
 }
 /* ufile.c's readfile: STOCKS.TXT or WEATHER.TXT from RAM when a fetch kept one; -1 sends it on to the card. */
 static int named(const char *leaf, const char *w) {
@@ -174,5 +186,5 @@ int feeds_read(const char *leaf, char *buf, unsigned cap) {
     return (int)k;
 }
 void feeds_for(const char *app) {   /* appwin.c's app_go, before an app starts: the data it reads, fetched now */
-    if (named(app, "WEATHER")) { weather_where(); feeds_weather(); }   /* 7.7.0: Stocks asks itself (JT_SYS_FEED), with its own watchlist */
+    if (named(app, "WEATHER")) { weather_where(); weather_open(); }   /* 7.7.0: Stocks asks itself (JT_SYS_FEED), with its own watchlist */
 }
