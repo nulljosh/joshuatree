@@ -140,9 +140,11 @@ Everything here runs on the Pi by itself (Joshua, 2026-11-30: nothing may need t
 122. **Samantha's model (28.1.0).** On a 4 GB Pi: Settings, Samantha, Download. The bar moves, and the desktop and Blackcomb still work while it does. Her hearing comes first (55 MB), then the model. It ends with "Samantha can answer without the internet now".
 123. **No network (28.1.0).** Restart the Pi with the router's Wi-Fi off. `sam what is the capital of France` answers Paris. Note how long the first answer takes, and the "tokens a second" under the second one.
 124. **She hears by herself (28.1.0).** With a USB microphone in the Pi and its Wi-Fi off, tap Space and hold it again, say "what is the capital of France", let go. The Terminal shows `you:` and your words, then `hear:` with how long it took, and she answers. Try a longer sentence, and someone else's voice.
-125. **Who are you (30.0.3).** One account: the Pi starts at its desktop. Log Out asks for the password only. With a second account in Settings, Users, the login screen lists both: Up, Down or a first letter picks, Return goes on.
-126. **Samantha comes by herself (30.0.3).** Leave a 4 GB Pi online with her model missing. A minute after the clock shows, the menu bar says she is downloading. Restart halfway: it goes on, not from 0. Settings, Samantha, Stop: it stays stopped after a restart.
-127. **A long article (30.0.3).** Blackcomb, `en.wikipedia.org/wiki/Vancouver`. It has its colours, columns and tables. Say how long the arrow stands still while it draws.
-128. **The wheel (30.0.3).** Turn the mouse wheel over a long page. If nothing moves, open Terminal and send a photo of `bt status`: its "basic mode" line says why.
+125. **Who are you (30.1.0).** One account: the Pi starts at its desktop. Log Out asks for the password only. With a second account in Settings, Users, the login screen lists both: Up, Down or a first letter picks, Return goes on.
+126. **Samantha comes by herself (30.1.0).** Leave a 4 GB Pi online with her model missing. A minute after the clock shows, the menu bar says she is downloading. Restart halfway: it goes on, not from 0. Settings, Samantha, Stop: it stays stopped after a restart.
+127. **A long article (30.1.0).** Blackcomb, `en.wikipedia.org/wiki/Vancouver`. It has its colours, columns and tables. Say how long the arrow stands still while it draws.
+128. **The wheel (30.1.0).** Turn the mouse wheel over a long page. If nothing moves, open Terminal and send a photo of `bt status`: its "basic mode" line says why.
+129. **Samantha across the screen (30.1.0).** Open Terminal and type `sam`: she fills the screen, the words beside her, and Esc gives the Terminal its old size back. Her tile in the dock does the same.
+130. **Weather (30.1.0).** Open Weather: the sky of the moment, the coming hours and ten days, the same numbers as stormy.jaybulb.com.
 
 Steps 1 to 3 are 10.0. Step 4 is 9.0's touch screen. Steps 5 to 9 are the 8.x fixes.
