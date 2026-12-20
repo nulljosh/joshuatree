@@ -24,8 +24,7 @@ send() {
 }
 
 (
-    sleep 3
-    echo 'sendkey ctrl-alt-backspace'; sleep 1    # leave the GUI for the text shell
+    python3 tools/checks/textshell.py "$WORKDIR/serial" || true
     send "pickcheck"; sleep 2
     send "pick open prs on turing"; sleep 2
     send "pick check my inbox"; sleep 2
@@ -34,7 +33,7 @@ send() {
     echo 'xp /4000xb 0x000b8000'
     sleep 1
     echo quit
-) | qemu-system-i386 -kernel kernel.elf -display none -monitor stdio -nic none > "$LOG" 2>&1
+) | qemu-system-i386 -kernel kernel.elf -display none -monitor stdio -serial "file:$WORKDIR/serial" -nic none > "$LOG" 2>&1
 
 python3 - "$LOG" "$VGA" <<'PYEOF'
 import re, sys

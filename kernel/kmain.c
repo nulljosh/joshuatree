@@ -328,6 +328,7 @@ void kmain(unsigned int multiboot_info_addr){
        there instead of making every visitor type "gui" themselves is a
        straight improvement, not a special case for the browser demo. */
     gui_run();
+    serial_puts("textshell\n");   /* the checks that type here wait for it: tools/checks/textshell.py */
 
     char line[80];
     for (;;) {

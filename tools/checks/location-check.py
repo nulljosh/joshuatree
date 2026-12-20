@@ -30,6 +30,8 @@
 # a recognized shell command, so the shell echoes "? loctest" and this
 # script's grep for "loctest PASS" finds nothing.
 import http.server, json, os, subprocess, sys, tempfile, threading, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from textshell import to_shell
 
 def make_server():
     class H(http.server.BaseHTTPRequestHandler):
@@ -75,10 +77,7 @@ def main():
     proc = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
                              stderr=subprocess.DEVNULL)
     try:
-        time.sleep(5)
-        proc.stdin.write(b"sendkey ctrl-alt-backspace\n")  # leave the GUI for the text shell (plain esc on a bare desktop is now a no-op, kernel.c gui_run)
-        proc.stdin.flush()
-        time.sleep(2)
+        to_shell(lambda s: (proc.stdin.write(s.encode()), proc.stdin.flush()), log)
         proc.stdin.write(send("loctest").encode())
         proc.stdin.flush()
         # loc_geocode makes two real (fake-server) HTTP round trips plus a
