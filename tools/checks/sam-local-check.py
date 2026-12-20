@@ -93,6 +93,12 @@ int app_open_name(const char *n) {
 }
 """ 
 TAIL = r"""
+static int sv[SP_COUNT]; int settings_get(int k) { return sv[k]; }
+static const char *const svals[SP_COUNT][12] = {{"Blue", "Terracotta", "Clay", "Ink", "Park", "Studio", "Dunes", "Poster"}, {"Light", "Dark", "Auto", "Midnight", "Graphite", "Contrast"}, {"Blue", "Purple", "Terracotta", "Orange", "Green", "Graphite"},
+    {"Clear", "Light", "Standard", "Frosted", "Tinted"}, {0}, {"Off", "Small", "Large"}, {"1 minute", "2 minutes", "5 minutes", "10 minutes", "15 minutes", "30 minutes", "Never"}, {"Slowest", "Slower", "Slow", "Normal", "Fast", "Faster", "Fastest"},
+    {"the usual way", "natural"}, {"Mirror", "Off"}, {"off", "on"}, {0}, {"English", "Spanish", "French", "German", "Portuguese", "Italian", "Vietnamese", "Japanese", "Chinese", "Korean", "Hindi", "Greek"}};
+int settings_many(int k) { int n = 0; while (n < 12 && svals[k][n]) n++; return n ? n : 101; } const char *settings_value(int k, int v) { return v >= 0 && v < 12 && svals[k][v] ? svals[k][v] : ""; }
+int settings_kept(int k) { (void)k; return 1; } int settings_say(int k, int v) { sv[k] = v; snprintf(did, sizeof did, "set %s %d%s%s", t_name[k], v, *settings_value(k, v) ? " " : "", settings_value(k, v)); return 1; }
 int feeds_read(const char *l, char *b, unsigned c) { (void)l; (void)b; (void)c; return 0; } void feeds_weather(void) {} int feeds_weather_stale(void) { return 0; }
 int feeds_weather_of(const char *t, char *o, unsigned c) { (void)o; (void)c; snprintf(did, sizeof did, "weather %s", t); return !strcmp(t, "Nowhereville") ? 0 : snprintf(o, c, "city %s\nhave 1\ntemp 4\n", t); }
 int feeds_weather_put(const char *t) { return t[0] == 'c'; } void app_reload(const char *n) { (void)n; } int town_set(const char *t, unsigned n) { snprintf(did, sizeof did, "town %.*s", (int)n, t); return 1; }
@@ -113,6 +119,7 @@ int watch_set(const char *s, unsigned n, int on) { snprintf(did, sizeof did, "wa
 int timer_set(unsigned s, const char *l, unsigned n) { snprintf(did, sizeof did, "timer %u %.*s", s, (int)n, l); return 1; }
 unsigned timer_left(void) { return 0; } int timer_stop(void) { strcpy(did, "timer off"); return 1; }
 int app_is_up(const char *n) { (void)n; return 1; } int app_named(const char *n) { static const char *const have[] = {"notes", "calculator", "calendar", "chess", "music", "weather", "settings"}; for (unsigned i = 0; i < 7; i++) if (!strcasecmp(n, have[i])) return 1; return 0; }
+void settings_save(void) {}
 static int stop_flag; static unsigned turn_step = 1; static char sam_q[ASK_MAX + 1]; static unsigned sam_qn;
 static int held = 1; static unsigned asked_proof; void proof_clear(void) {} int proof_holds(void) { asked_proof++; return held; }
 unsigned long cnt_now(void) { return 0; } unsigned long cnt_hz(void) { return 100; } void menubar_notify(const char *m) { (void)m; }
@@ -135,6 +142,7 @@ int main(int argc, char **argv) {
     if (strcmp(told, " The person asked you to remember, in their own words: my brother is called Leo; I park on level 3 and my spot is 12; I was born in Langley.")) { printf("k_told: %s\n", told); return 1; }
     if (k_told(told, 90) > 90) return 1;
     for (int i = 1; i < argc; i++) {
+        t_was_k = -1; for (int k = 0; k < SP_COUNT; k++) sv[k] = k == SP_WALL ? 6 : k == SP_DOCK ? 7 : k == SP_SPEED ? 3 : k == SP_GLASS || k == SP_SLEEP ? 2 : 0;
         did[0] = sum[0] = 0; vol = 50; wx_want = 0; k_last[0] = 0;
         if (argv[i][0] == '+') { int m = p_cut(argv[i] + 1, (unsigned)strlen(argv[i] + 1)); did[0] = 0; for (unsigned k = 0; m && k < p_n; k++) { if (k) strcat(did, " / "); strcat(did, p_text[k]); } printf("%d|%s\n", m, did); continue; }
         if (argv[i][0] == '=') { int m = local_math(argv[i] + 1, (unsigned)strlen(argv[i] + 1)); printf("%d|%s\n", m, sum); continue; }
@@ -147,6 +155,20 @@ int main(int argc, char **argv) {
 }
 """
 CASES += [("=" + q, want) for q, want in SUMS]
+# 30.8.0, 35: the Pi set up by talking; "" is left for the service
+SETS = [
+    ("switch to dark mode", "theme 1 Dark"), ("Turn on dark mode please", "theme 1 Dark"), ("turn off dark mode", "theme 0 Light"), ("make it dark", "theme 1 Dark"), ("go dark", "theme 1 Dark"), ("use the midnight theme", "theme 3 Midnight"),
+    ("set the theme to auto", "theme 2 Auto"), ("light mode", "theme 0 Light"), ("set my wallpaper to Studio", "wallpaper 5 Studio"), ("change the background to the park", "wallpaper 4 Park"), ("next wallpaper", "wallpaper 7 Poster"),
+    ("make the desktop blue", "wallpaper 0 Blue"), ("make the accent colour purple", "accent 1 Purple"), ("make the buttons green", "accent 4 Green"), ("make the glass clear", "glass 0 Clear"), ("make the dock bigger", "dock 9"), ("can you make the dock a bit smaller", ""),
+    ("set the dock to 12 percent", "dock 12"), ("make the icons smaller", "dock 5"), ("turn on dock zoom", "dock's magnifier 2 Large"), ("turn off the dock magnification", "dock's magnifier 0 Off"), ("start the screen saver after 10 minutes", "screen saver 3 10 minutes"),
+    ("set the screen saver to five minutes", "screen saver 2 5 minutes"), ("turn off the screensaver", "screen saver 6 Never"), ("make the pointer faster", "pointer 4 Fast"), ("slow the mouse down", ""), ("make the mouse slower", "pointer 2 Slow"),
+    ("turn on natural scrolling", "scrolling 1 natural"), ("turn off natural scrolling", "scrolling 0 the usual way"), ("turn on focus", "Focus 1 on"), ("do not disturb", "Focus 1 on"), ("turn on do not disturb", "Focus 1 on"), ("turn off do not disturb", "Focus 0 off"),
+    ("stop the alerts", "Focus 1 on"), ("turn off notifications", "Focus 1 on"), ("turn the alerts back on", ""), ("turn notifications on", "Focus 0 off"), ("set the language to Spanish", "language 1 Spanish"), ("turn off the second screen", "second screen 1 Off"),
+]
+SAYS = [("what is my wallpaper", "SAY The wallpaper is Dunes."), ("which theme is it", "SAY The theme is Light."), ("change the theme", "SAY Which one? Light, Dark, Auto, Midnight, Graphite or Contrast."), ("what is the screen saver", "SAY The screen saver is after 5 minutes."),
+    ("tell me about dark mode", ""), ("do not change my wallpaper", ""), ("turn on the light", ""), ("blink the light", ""), ("what is a desktop theme made of", ""), ("is dark mode better for my eyes", ""), ("undo that", ""), ("what is the best wallpaper", ""), ("dark", ""), ("make it 5", ""), ("focus", ""),
+    ("what is the second world war", ""), ("why is my mouse slow", ""), ("set my weather to light", "town light")]
+CASES += [(q, "set " + want if want else "") for q, want in SETS] + SAYS
 # 30.7.0, 34: several things in one breath, cut into steps ("" is one thing, left whole)
 PLANS = [
     ("set my weather to Squamish, remind me to pack the skis, add ski trip to my calendar on friday, take a note that the pass is in the drawer and play Hello",
@@ -155,7 +177,7 @@ PLANS = [
     ("remind me to wash the car and remind me to call mom", "remind me to wash the car / remind me to call mom"), ("mute and open chess", "mute / open chess"),
     ("remind me to wash and open the tent", ""), ("remind me to buy milk and eggs", ""), ("remind me to buy milk, eggs and bread", ""), ("take a note: call Ann, then Bob", ""),
     ("remind me to pack and open settings", ""), ("email ann@example.com saying I am late and play hello", ""), ("email ann@example.com saying I am late, and then play hello", "email ann@example.com saying I am late / play hello"),
-    ("play hello and tell me a joke", ""), ("what is the weather and open notes", ""), ("open notes", ""), ("open notes and calendar", ""), ("play rock and roll", ""), ("bake a cake, open notes and play hello", ""), ("tell me about Rome, then open notes", ""),
+    ("play hello and tell me a joke", ""), ("what is the weather and open notes", ""), ("open notes", ""), ("open notes and calendar", ""), ("play rock and roll", ""), ("bake a cake, open notes and play hello", ""), ("switch to dark mode and make the dock bigger", "switch to dark mode / make the dock bigger"), ("open notes, make it dark and turn off notifications", "open notes / make it dark / turn off notifications"), ("tell me about Rome, then open notes", ""),
     ("set a timer for 5 minutes and play hello", "set a timer for 5 minutes / play hello"), ("set a timer for an hour and 30 minutes", ""), ("play hello, then play Something Missing", "play hello / play Something Missing"),
 ]
 CASES += [("+" + q, want) for q, want in PLANS]

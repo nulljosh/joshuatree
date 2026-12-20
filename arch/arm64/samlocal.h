@@ -200,6 +200,7 @@ static int l_open(const char *q, unsigned n) {   /* a name the Pi does not have 
     sure_is(name); l_put("OK."); return l_say();   /* not "opened": parental controls may have refused it, and say so themselves */
 }
 int audio_volume(void); void audio_set_volume(int percent); int audio_mute(void);   /* audio.c */
+void settings_save(void);                                        /* settings.c: 30.8.0, a spoken volume lasts past a restart */
 static int l_volume(const char *q, unsigned n) {
     static const char *const up[] = {"volume up", "turn the volume up", "turn volume up", "turn up the volume", "turn it up", "turn the sound up", "louder", "make it louder"};
     static const char *const down[] = {"volume down", "turn the volume down", "turn volume down", "turn down the volume", "turn it down", "turn the sound down", "quieter", "make it quieter"};
@@ -210,7 +211,7 @@ static int l_volume(const char *q, unsigned n) {
         if (l_starts(q, n, up[i]) == n) hit = 1, v += 10;
         if (l_starts(q, n, down[i]) == n) hit = 1, v -= 10;
     }
-    for (unsigned i = 0; i < sizeof off / sizeof *off; i++) if (l_starts(q, n, off[i]) == n) { if (v) audio_mute(); sure_v = 0; l_sure = sure_vol; l_put("Muted."); return l_say(); }
+    for (unsigned i = 0; i < sizeof off / sizeof *off; i++) if (l_starts(q, n, off[i]) == n) { if (v) audio_mute(); settings_save(); sure_v = 0; l_sure = sure_vol; l_put("Muted."); return l_say(); }
     for (unsigned i = 0; i < sizeof on / sizeof *on; i++) if (l_starts(q, n, on[i]) == n) { if (!v) audio_mute(); hit = 1; v = audio_volume(); }
     if (!hit && l_lead(&q, &n, L_OF(set))) {
         unsigned i = 0; v = 0;
@@ -219,7 +220,7 @@ static int l_volume(const char *q, unsigned n) {
         hit = 1;
     }
     if (!hit) return 0;
-    audio_set_volume(v); sure_v = v < 0 ? 0 : v > 100 ? 100 : v; l_sure = sure_vol;
+    audio_set_volume(v); settings_save(); sure_v = v < 0 ? 0 : v > 100 ? 100 : v; l_sure = sure_vol;
     l_put("Volume "); l_num(audio_volume()); l_put("."); return l_say();
 }
 int note_add(const char *t, unsigned n); int remind_add(const char *t, unsigned n);   /* ufile.c */
@@ -321,6 +322,7 @@ static int l_timer(const char *q, unsigned n) {
 }
 #include "samapps.h"   /* 30.2.0: Calendar and Stocks; 30.4.0: Weather, Mail and Music */
 #include "samknow.h"     /* 30.5.0: what she was asked to remember */
+#include "samset.h"      /* 30.8.0: the settings, by talking */
 static int l_do(const char *q, unsigned n) {
     static const char *const hello[] = {"hey", "hi", "ok", "okay", "sam", "samantha", "please", "can you", "could you", "would you", "will you", "i want you to", "i need you to", "just"};
     static const char *const bye[] = {" please", " for me", " thanks", " thank you", " sam", " samantha"};
@@ -329,7 +331,7 @@ static int l_do(const char *q, unsigned n) {
     while (l_lead(&q, &n, L_OF(hello))) ;
     if (l_known(q, n) || l_later(q, n) || l_calendar(q, n) || l_stocks(q, n) || l_town_set(q, n) || l_mail(q, n) || l_keep(q, n)) return 1;              /* before the end is trimmed: "remind me to call Sam" */
     while (l_tail(q, &n, L_OF(bye))) ;
-    return n && (l_timer(q, n) || l_volume(q, n) || l_music(q, n) || l_open(q, n) || l_song(q, n));
+    return n && (l_timer(q, n) || l_volume(q, n) || l_set(q, n) || l_music(q, n) || l_open(q, n) || l_song(q, n));
 }
 /* "weather in langley", "the forecast for salt spring island tomorrow": where the town's name is in s, its length, or 0. Every
    word before it must be one of l_words, so "what is the best weather for skiing in banff" is still hers. */

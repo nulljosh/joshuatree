@@ -7,6 +7,8 @@
 #include "audio.h"
 #include "emmc.h"
 #include "theme.h"   /* 18.12.0 */
+#include "lang.h"
+#include "setting_keys.h"   /* 30.8.0: each setting by number, for samset.h */
 #include "../../drivers/fat.h"
 
 extern int dock_scale_pct;            /* main.c: the dock's tile size as a percent of the screen height (5 to 25, 7 by default) */
@@ -204,6 +206,7 @@ unsigned settings_format(char *out, int vol, int wall, int dock, int mag, int gl
     }
     return n;
 }
+extern int focus_on;                  /* desk.c */
 void settings_save(void) {
     char buf[128];   /* 26.24.0: 99 bytes with mouse= and natural= */
     int mine = 0;
@@ -224,9 +227,41 @@ void settings_save(void) {
     buf[n++] = (char)('0' + speed_pick); buf[n++] = '\n';   /* 26.24.0 */
     for (const char *p = "natural="; *p; p++) buf[n++] = *p;
     buf[n++] = (char)('0' + natural); buf[n++] = '\n';
+    if (focus_on) for (const char *p = "focus=1\n"; *p; p++) buf[n++] = *p;   /* 30.8.0: 107 bytes with it */
     if (!sudo_may_write()) { saved_state = mine ? 2 : -2; return; }     /* 4.10.0: only an admin saves the rest; anyone else's lasts until restart */
     saved_state = sd_ready() && sd_write(SET_FILE, buf, n) == 1 ? 1 : -1;
     if (saved_state == 1) card_wall = wall_pick;
+}
+/* 30.8.0, for 35: every setting by its number (setting_keys.h), so Samantha changes the same ones the window does. */
+int settings_get(int k) {
+    int v[SP_COUNT] = { wall_pick, theme_pick, accent_pick, glass_pick, dock_scale_pct, dock_mag, sleep_pick, speed_pick, natural, settings_second(), focus_on, audio_volume(), lang_cur };
+    return k >= 0 && k < SP_COUNT ? v[k] : 0;
+}
+int settings_many(int k) { static const int m[SP_COUNT] = { SET_WALLS, THEME_PICKS, SET_ACCENTS, SET_GLASSES, 101, 3, SET_SLEEPS, SET_SPEEDS, 2, 2, 2, 101, LANG_COUNT }; return k >= 0 && k < SP_COUNT ? m[k] : 0; }
+const char *settings_value(int k, int v) {
+    if (v < 0 || v >= settings_many(k)) return "";
+    switch (k) {
+    case SP_WALL: return walls[v].name; case SP_THEME: return settings_theme_name(v); case SP_ACCENT: return accents[v].name; case SP_GLASS: return glasses[v].name; case SP_MAG: return mags[v];
+    case SP_SLEEP: return sleeps[v].name; case SP_SPEED: return speeds[v].name; case SP_NATURAL: return v ? "natural" : "the usual way"; case SP_SECOND: return settings_second_name(v); case SP_FOCUS: return v ? "on" : "off"; case SP_LANG: return lang_english(v);
+    }
+    return "";
+}
+/* Read back, not remembered: 1 when the file on the card has this setting as it is now. Focus off is no line at all, so a card from before reads the same. */
+int settings_kept(int k) {
+    static const char *const key[SP_COUNT] = { "wall=", "theme=", "accent=", "glass=", "dock=", "zoom=", "sleep=", "mouse=", "natural=", "second=", "focus=", "volume=", "lang=" };
+    char buf[160], dir[9]; int got = -1, v = settings_get(k);
+    if (k < 0 || k >= SP_COUNT || !sd_ready() || !sd_enter_jt(0)) return 0;
+    if (k == SP_WALL && home_active()) { if (home_mine(dir) && home_in(dir, 0)) got = fat_read_file(WALL_FILE, buf, sizeof buf); fat_cwd_set(0); }
+    else { got = fat_read_file(k == SP_LANG ? "LANG.TXT" : SET_FILE, buf, sizeof buf); fat_chdir(".."); }
+    for (int i = 0, j; i < got; i++) {
+        if (i && buf[i - 1] != '\n') continue;
+        for (j = 0; key[k][j] && i + j < got && buf[i + j] == key[k][j]; j++) ;
+        if (key[k][j]) continue;
+        if (k == SP_LANG) return i + j + 1 < got && buf[i + j] == lang_code(v)[0] && buf[i + j + 1] == lang_code(v)[1];
+        int x = 0; for (j += i; j < got && buf[j] >= '0' && buf[j] <= '9'; j++) x = x * 10 + buf[j] - '0';
+        return x == v;
+    }
+    return got > 0 && k == SP_FOCUS && !v;
 }
 /* At sign-in and at the login screen (login_ui.h): the signed-in person's ~/WALL.TXT, else the card's wallpaper. The caller
    repaints. */
@@ -270,7 +305,8 @@ void settings_load(void) {
         if (key_is(buf + i, 6, "mouse=") && buf[i + 6] >= '0' && buf[i + 6] < '0' + SET_SPEEDS) settings_set_speed(buf[i + 6] - '0');
         if (i + 9 < got + 1 && key_is(buf + i, 8, "natural=") && (buf[i + 8] == '0' || buf[i + 8] == '1')) settings_set_natural(buf[i + 8] - '0');
     }
-    int theme0 = ui_theme, pick0 = theme_pick;
+    for (int i = 0; i + 7 < got; i++) if ((!i || buf[i - 1] == '\n') && key_is(buf + i, 7, "focus=1")) focus_on = 1;   /* 30.8.0; the menu bar is painted after this on the Pi, and by the repaint below on QEMU */
+    int theme0 = ui_theme, pick0 = theme_pick, focus0 = 0;
     for (int i = 0; i + 7 < got; i++)   /* 18.12.0: theme=N, the same way */
         if ((!i || buf[i - 1] == '\n') && key_is(buf + i, 6, "theme=") && buf[i + 6] >= '0' && buf[i + 6] < '0' + THEME_PICKS) settings_set_theme(buf[i + 6] - '0');
     audio_set_volume(vol);
@@ -279,7 +315,7 @@ void settings_load(void) {
     card_wall = wall;
     int was = glass_pick; settings_set_glass(glass);
     if (wall != wall_pick) { settings_set_wall(wall); desktop_wall_changed(); }
-    else if (glass_pick != was || accent_pick != accent0 || ui_theme != theme0 || theme_pick != pick0) desktop_wall_changed();   /* 11.3.0: the bar's glass is part of the desktop's paint; 13.23.1: so is the accent, one loaded from the card repaints a desktop already drawn */
+    else if (glass_pick != was || accent_pick != accent0 || ui_theme != theme0 || theme_pick != pick0 || focus_on != focus0) desktop_wall_changed();   /* 11.3.0: the bar's glass is part of the desktop's paint; 13.23.1: so is the accent, one loaded from the card repaints a desktop already drawn */
     saved_state = 1;
     kputs("settings loaded volume "); kdec((unsigned)audio_volume()); kputs(" wall "); kdec((unsigned)wall_pick); kputs(" dock "); kdec((unsigned)dock_scale_pct); kputs(" mag "); kdec((unsigned)dock_mag); kputs(" glass "); kdec((unsigned)glass_pick); kputs("\n");
 }

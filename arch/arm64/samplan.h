@@ -22,7 +22,8 @@ static int p_able(const char *s, unsigned n) {
         "set the volume", "turn the volume", "turn up the volume", "turn down the volume", "turn the sound", "turn it up", "turn it down", "mute", "unmute", "play music", "play some music", "put on some music", "pause the music", "cancel the timer", "stop the timer"};
     static const char *const go[] = {"open up", "open", "launch", "start", "show me"}, *const the[] = {"the", "my"}, *const kind[] = {" app", " game"}, *const play[] = {"play", "put on", "listen to"};
     static const char *const keep[] = {"add", "put", "schedule", "watch"}, *const in[] = {"my calendar", "the calendar", "my stocks", "my reminders", "my list", "my watchlist", "my to do list"}, *const mail[] = {"email", "send an email to", "write an email to", "draft an email to"};
-    const char *p = s; unsigned m = n; char t[24]; unsigned k = 0;
+    const char *p = s; unsigned m = n; char t[24]; unsigned k = 0; int sk, sv;
+    for (unsigned i = 1; i <= n; i++) if ((i == n || s[i] == ',' || l_starts(s + i, n - i, " and")) && t_parse(s, i, &sk, &sv) == 1) return 2;   /* 30.8.0: "make the dock bigger", with or without what follows */
     for (unsigned i = 0; i < sizeof sure / sizeof *sure; i++) if (l_starts(s, n, sure[i])) return 2;
     if (l_lead(&p, &m, L_OF(mail))) return p_has(p, m, "saying") || p_has(p, m, "about") ? 2 : 0;
     if (l_lead(&p, &m, L_OF(keep))) { for (unsigned i = 0; i < sizeof in / sizeof *in; i++) if (p_has(p, m, in[i])) return 2; return 0; }

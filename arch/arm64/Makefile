@@ -112,7 +112,7 @@ sam_cfg.h: sam_cfg.sh FORCE
 	@./sam_cfg.sh
 wifi_cfg.h: wifi_cfg.sh FORCE
 	@./wifi_cfg.sh
-ask.o: ask.c home.h samdirect.h samlocal.h samapps.h samknow.h samplan.h sam_cfg.h tls.h ../../drivers/http.h ../../drivers/net.h
+ask.o: ask.c home.h samdirect.h samlocal.h samapps.h samknow.h samplan.h samset.h setting_keys.h sam_cfg.h tls.h ../../drivers/http.h ../../drivers/net.h
 	$(NETCC) -c ask.c -o $@
 pi-ask.o: ask.c home.h samdirect.h sam_cfg.h tls.h ../../drivers/http.h ../../drivers/net.h
 	$(NETCC) -DPI_BUILD -c ask.c -o $@
@@ -187,9 +187,9 @@ fat.o: ../../drivers/fat.c ../../drivers/fat.h ../../drivers/blockdev.h
 ufile.o: ufile.c samfiles.h sammem.h ../../user/libjt/id3.h home.h emmc.h ../../drivers/fat.h
 	$(SDCC) -c $< -o $@
 # Settings (3.13.0): the choices, JT/SETTINGS.TXT and the version the About page shows, read from VERSION at build time.
-settings.o: settings.c audio.h emmc.h theme.h ../../drivers/fat.h ../../VERSION
+settings.o: settings.c setting_keys.h lang.h audio.h emmc.h theme.h ../../drivers/fat.h ../../VERSION
 	$(SDCC) -DJT_VERSION='"$(shell cat ../../VERSION)"' -c $< -o $@
-pi-settings.o: settings.c audio.h emmc.h theme.h ../../drivers/fat.h ../../VERSION   # 8.9.0: the Pi's own defaults (dock zoom off)
+pi-settings.o: settings.c setting_keys.h lang.h audio.h emmc.h theme.h ../../drivers/fat.h ../../VERSION   # 8.9.0: the Pi's own defaults (dock zoom off)
 	$(SDCC) -DPI_BUILD -DJT_VERSION='"$(shell cat ../../VERSION)"' -c $< -o $@
 # Accounts (4.8.0): the i386 kernel's own PBKDF2 over BearSSL (already linked through --start-lib) and the Pi's account store.
 auth_kdf.o: ../../kernel/auth_kdf.c ../../kernel/auth_kdf.h
