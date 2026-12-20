@@ -18,7 +18,7 @@
 void uart_puts(const char *s) { (void)s; }
 void uart_putc(char c) { (void)c; }
 void uart_dec(unsigned v) { (void)v; }
-unsigned long heap_mark(void) { return 0; }
+unsigned long heap_mark(void) { return 0; } unsigned long heap_limit(void) { return 32ul << 20; }
 void heap_release(unsigned long m) { (void)m; }
 void *kmalloc(unsigned int n) { return malloc(n ? n : 1); }
 struct webtext_glyph;

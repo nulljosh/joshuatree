@@ -11,8 +11,6 @@
 #include "../../drivers/vgafont.h"
 #include "utf8.h"   /* 6.78.1: console_putc folds UTF-8 */
 const unsigned char *const vgafont = vgafont_glyphs;   /* crash.c draws the panel with it: one copy of the table */
-#define CON_FG 0x00202020
-#define CON_BG 0x00ffffff
 unsigned wall_get(void);   /* wall.c: the wallpaper colour, 0x00RRGGBB (Settings changes it) */
 int wall_paint(unsigned *fb, unsigned pitch, int w, int h, int swap);   /* arch/arm64/wall.c: the flat Navy wallpaper */
 #define MENUBAR_H 26             /* docs/ARCHITECTURE.md: GUI_MENUBAR_H, on the 960x540 grid */
@@ -372,7 +370,7 @@ static void stage_rect(int x, int y, int w, int h) {   /* this part of the stage
     if (x + w > st_x + st_w) w = st_x + st_w - x;
     if (y + h > st_y + st_h) h = st_y + st_h - y;
     if (w <= 0 || h <= 0) return;
-    int step = FACE_PX * 256 / st_side, words = tui_face_rows * con_ch, rise = 2 * con_ch, mouth = face_mouth < 0 ? 0 : face_mouth;
+    int step = FACE_PX * 256 / st_side, words = tui_face_rows * con_ch, rise = con_ch, mouth = face_mouth < 0 ? 0 : face_mouth;
     for (int j = 0; j < h; j++) {
         int down = y + j - st_y, v = (y + j - st_py) * step, up = st_wide ? 0 : down >= words ? 256 : down <= words - rise ? 0 : (down - words + rise) * 256 / rise;
         unsigned *d = fb + (unsigned)(y + j) * fb_pitch + (unsigned)x;

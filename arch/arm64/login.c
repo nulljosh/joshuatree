@@ -36,6 +36,7 @@ static int make_admin(void) {   /* setup's last Enter: both passwords typed. LOG
     return LOGIN_DONE;
 }
 const char *login_name(void) { return name; }
+void login_pick(const char *n) { accounts_wipe(pass, sizeof pass); pl = 0; for (nl = 0; n[nl] && nl < ACC_NAME_MAX; nl++) name[nl] = n[nl]; name[nl] = 0; msg = 0; }
 unsigned login_pass_len(void) { return pl; }
 int login_field(void) { return field; }
 int login_message(void) { return msg; }

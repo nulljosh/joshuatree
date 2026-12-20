@@ -88,9 +88,9 @@ def shoot(out, only):
             dock("stocks"); opens(1.6); away(); live(0.8)
             for _ in range(4): d.keys("down", wait=0); live(0.8)
             shut()
-        def samantha():   # 30.1.0: she fills her window, here at the right so the headline keeps the left
-            d.keys("f2", wait=2); d.drag(960, 212, 424, -104); at(W - 1, H - 1); d.text("sam\n"); time.sleep(2.5); frames.clear(); live(0.8)
-            typed("what is 17*24\n"); live(1.8); typed("open the calendar\n"); live(5); shut(); d.close()
+        def samantha():   # 30.1.0: `sam` in the Terminal fills the screen with her
+            d.keys("f2", wait=2); d.drag(960, 212, 424, -104); at(W - 1, H - 1); d.text("sam"); frames.clear(); live(0.4); d.keys("ret", wait=0); live(1.4)
+            typed("what is 17*24\n"); live(1.8); typed("open the calendar\n"); live(3); shut(); d.close()
         def hamurapi():   # the first year: enough sown and eaten, the harvest, the second
             spot("hamurapi"); opens(1.5); d.keys("ret", wait=0); live(1.5)   # the orders it opens on feed everyone and sow all it can
             for _ in range(3): d.keys("down", wait=0); live(0.4)

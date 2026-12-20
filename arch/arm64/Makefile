@@ -137,7 +137,7 @@ pi-audio.o: audio.c audio.h
 LLMOBJ = llm.o stt.o llm_card.o llm_get.o
 PILLMOBJ = llm.o stt.o pi-llm_card.o llm_get.o
 llm_get.o: llm_get.c llm.h nettask.h emmc.h ../../drivers/fat.h FORCE
-	$(NETCC) -I$(BSSL)/inc -I$(BSSL)/shim -I../../lib $(if $(LLM_URL),-DLLM_URL='"$(LLM_URL)"' -DLLM_SHA='"$(LLM_SHA)"' -DRUN='(16u << 10)') $(if $(STT_URL),-DSTT_URL='"$(STT_URL)"' -DSTT_SHA='"$(STT_SHA)"') -c $< -o $@
+	$(NETCC) -I$(BSSL)/inc -I$(BSSL)/shim -I../../lib $(if $(LLM_URL),-DLLM_URL='"$(LLM_URL)"' -DLLM_SHA='"$(LLM_SHA)"' -DRUN='(16u << 10)') $(if $(LLM_KEEP),-DKEEP=$(LLM_KEEP)) $(if $(STT_URL),-DSTT_URL='"$(STT_URL)"' -DSTT_SHA='"$(STT_SHA)"') -c $< -o $@
 llm.cfg: FORCE
 	@echo '$(LLM_CFLAGS)' | cmp -s - $@ || echo '$(LLM_CFLAGS)' > $@
 llm.o: llm.c llm.h fmath.h llm.cfg

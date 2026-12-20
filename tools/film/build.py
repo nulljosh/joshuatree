@@ -20,7 +20,8 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 at = lambda *p: os.path.join(ROOT, *p)
 FILM, POSTER = at("landing/joshua-tree-ad.mp4"), at("landing/joshua-tree-ad-poster.jpg")
 W, H, FPS, BEAT = 1440, 1080, 24, 60 / 84     # score.py's 84 to the minute, three to the bar
-GOLD, CREAM = (250, 196, 62), (255, 246, 226)
+SILVER, CREAM = (214, 226, 240), (255, 246, 226)
+COOL = np.float32([.85, .885, .965])          # for Nimbus: the film look is warm, and it is silver
 major = open(at("VERSION")).read().strip().split(".")[0]
 ease = lambda t: (lambda t: t * t * (3 - 2 * t))(max(0.0, min(1.0, t)))
 serif = lambda s: next(f for f in (ImageFont.truetype("/System/Library/Fonts/Supplemental/Charter.ttc", s, index=i) for i in range(8)) if f.getname()[1] == "Black Italic")
@@ -35,11 +36,11 @@ WIN = lambda w: (1384, 470, w)                                                  
 SHOTS = [
     (10, "fills", None, None, 1, None),
     (3, DUNES, (3416, 1195, 560), (3000, 1120, 1500), 1, None),                                        # the tree on the far ridge, then the dunes
-    (3, "docs/hardware/nimbus-hero.jpg", (830, 490, 1200), (890, 400, 740), .95, None),                # Nimbus, and in to its screen
+    (3, "docs/hardware/nimbus-family.jpg", (800, 500, 1320), (600, 340, 760), COOL, None),              # Nimbus with its keyboard and mouse, and in to its screen
     (2, DUNES, (1100, 600, 1500), (1180, 620, 1450), 1, ("mid", "No Linux.")),
     (2, DUNES, (1500, 1720, 1000), (1560, 1720, 960), 1, ("mid", "No libc.")),
     (2, DUNES, (2500, 1130, 1300), (2440, 1130, 1260), .8, ("mid", "All from scratch.")),
-    (2, "docs/hardware/ad/nimbus-rear-clip.mp4@0", (960, 540, 1330), (960, 540, 1250), 1.1, None),     # the tree cut into its back
+    (2, "docs/hardware/nimbus-rear.jpg", (670, 490, 1280), (645, 500, 1120), COOL, None),               # the tree cut into its back
     # the desktop, every shot filmed on the version the film ends on (shoot.py, hero.py, offline.py)
     (2, CLIP % "calendar" + "@2.9", WIN(1060), WIN(1010), 1, None),                                    # something written into Calendar
     (1, CLIP % "depths" + "@0.45", WIN(1040), WIN(1000), 1, None),                                     # Depths, a creature shot...
@@ -54,8 +55,8 @@ SHOTS = [
     (1.5, CLIP % "calendar" + "@4.4", (1240, 540, 1340), (1240, 540, 1320), 1, None),                  # 20: Calendar in Light...
     (1.5, CLIP % "dark" + "@4.6", (1240, 540, 1320), (1240, 540, 1300), 1, None),                      # ...and the same frame in Dark, on the beat
     *[(.5, "tools/film/art/tree-%s.jpg" % n, (760, 570, 1500), (760, 570, 1490), 1, None) for n in TREES],
-    (2.5, "docs/brand/tree.png#f2b23e", (512, 505, 1400), (512, 505, 1340), 1, None),
-    (2, "docs/hardware/nimbus-hero.jpg", (850, 470, 1120), (830, 520, 1340), .95, None),
+    (2.5, "docs/brand/tree.png#a9cbea", (512, 505, 1400), (512, 505, 1340), 1, None),
+    (2, "docs/hardware/nimbus-family.jpg", (720, 440, 1100), (800, 500, 1320), COOL, None),
     (14, DUNES, (1500, 1080, 2780), (2400, 1080, 2880), 1, ("title",)),
 ]
 BEATS = [sum(s[0] for s in SHOTS[:k]) for k in range(len(SHOTS) + 1)]
@@ -150,8 +151,8 @@ def shoot(job):
     plates = [(g - g.mean()) / g.std() * .0075 for g in plates]
     if title:
         mask = words(title); m0 = np.asarray(mask, np.float32)[..., None] / 255
-        shade = np.asarray(mask.filter(ImageFilter.GaussianBlur(18)), np.float32)[..., None] / 255; ink = np.float32(GOLD) / 255
-        if k == LAST: ink = np.where(yy[..., None] > 540, np.float32(CREAM), np.float32(GOLD)) / 255       # the small type in cream, it reads better on the dusk
+        shade = np.asarray(mask.filter(ImageFilter.GaussianBlur(18)), np.float32)[..., None] / 255; ink = np.float32(SILVER) / 255
+        if k == LAST: ink = np.where(yy[..., None] > 540, np.float32(CREAM), np.float32(SILVER)) / 255       # the small type in cream, it reads better on the dusk
     enc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "%dx%d" % (W, H), "-r", str(FPS), "-i", "-", "-c:v", "libx264rgb", "-preset", "ultrafast", "-qp", "0", path], stdin=subprocess.PIPE)
     for i, (im, paper) in enumerate(footage(src, n)):
         t, p = i / FPS, i / max(1, n - 1); secs = n / FPS

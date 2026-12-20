@@ -12,7 +12,7 @@
 
 struct comp { const char *s; unsigned short n; char comb; };
 struct var { const char *n, *v; unsigned nl, vl; int prev; };   /* 26.20.0: --name: value, and the one set before it (a style keeps the newest) */
-struct rule { unsigned first; unsigned char ncomp, ua, vars; const char *decl; unsigned dl; unsigned spec, order; };
+struct rule { unsigned first; unsigned char ncomp, ua, vars; const char *decl; unsigned dl; unsigned spec, order, need; };   /* need: key_bits of its last compound */
 struct ctx {
     struct dom *d; struct rule *r; unsigned nr, rcap; struct comp *c; unsigned nc, ccap;
     int vw, vh, root_fs; unsigned order; int ua; struct var *v; int nv, vcap;
@@ -852,6 +852,42 @@ static unsigned specificity(const char *s, unsigned n) {
     if (a > 255) a = 255; if (b > 255) b = 255; if (cc > 255) cc = 255;
     return a << 16 | b << 8 | cc;
 }
+/* 2026-12-19: most rules cannot match most elements, and finding that out a character at a time took a second or more on a
+   long Wikipedia page, with the pointer standing still. Each tag, class and id stands for two bits of 32; a rule whose last
+   compound asks for a bit the element does not have is passed over. It only ever says no to what compound() would too. */
+static unsigned key_bits(char kind, const char *s, unsigned n) {
+    unsigned h = 2166136261u ^ (unsigned char)kind;
+    for (unsigned i = 0; i < n; i++) h = (h ^ (unsigned char)(kind == 't' ? lower(s[i]) : s[i])) * 16777619u;
+    h ^= h >> 15; return 1u << (h & 31) | 1u << (h >> 8 & 31);
+}
+static unsigned rule_bits(const char *s, unsigned n) {
+    unsigned b = 0;
+    for (unsigned i = 0; i < n; ) {
+        char ch = s[i], q = 0; int depth = 0;
+        if (ch == '(' || ch == '[') {   /* what is inside asks nothing of the element itself */
+            do { if (q) { if (s[i] == q) q = 0; } else if (s[i] == '"' || s[i] == '\'') q = s[i]; else if (s[i] == '(' || s[i] == '[') depth++; else if (s[i] == ')' || s[i] == ']') depth--; i++; } while (i < n && depth);
+            continue;
+        }
+        int named = ch == '.' || ch == '#' || ch == ':';
+        if (!named && !is_ident(ch)) { i++; continue; }
+        if (named) i++;
+        if (ch == ':' && i < n && s[i] == ':') i++;
+        unsigned a = i; while (i < n && is_ident(s[i])) i++;
+        if (ch != ':') b |= key_bits(ch == '.' ? 'c' : ch == '#' ? 'i' : 't', s + a, i - a);
+    }
+    return b;
+}
+static unsigned elem_bits(const struct dom *d, int k) {
+    const char *v, *t = d->n[k].tag; unsigned vn, tn = 0; while (t[tn]) tn++;
+    unsigned b = key_bits('t', t, tn);
+    if (dom_attr(d, k, "id", &v, &vn)) b |= key_bits('i', v, vn);
+    if (dom_attr(d, k, "class", &v, &vn)) for (unsigned i = 0; i < vn; ) {
+        while (i < vn && is_ws(v[i])) i++;
+        unsigned a = i; while (i < vn && !is_ws(v[i])) i++;
+        if (i > a) b |= key_bits('c', v + a, i - a);
+    }
+    return b;
+}
 static void add_rule(struct ctx *c, const char *s, unsigned n, const char *decl, unsigned dl) {
     trim(&s, &n);
     if (!n || c->nr >= c->rcap) return;
@@ -874,6 +910,7 @@ static void add_rule(struct ctx *c, const char *s, unsigned n, const char *decl,
     struct rule *r = &c->r[c->nr++];
     r->first = first; r->ncomp = (unsigned char)(c->nc - first); r->ua = (unsigned char)c->ua; r->decl = decl; r->dl = dl;
     r->vars = 0; for (unsigned q = 0; q + 2 < dl && !r->vars; q++) if (decl[q] == '-' && decl[q + 1] == '-') { unsigned b = q; while (b && is_ws(decl[b - 1])) b--; r->vars = !b || decl[b - 1] == ';' || decl[b - 1] == '/'; }
+    r->need = rule_bits(c->c[c->nc - 1].s, c->c[c->nc - 1].n);
     r->spec = specificity(s, n); r->order = c->order++;
 }
 
@@ -1006,8 +1043,8 @@ unsigned css_cascade(struct dom *d, const char *const *sh, const unsigned *len, 
         st->underline = p->underline; st->strike = p->strike; st->text_indent = p->text_indent; st->collapse = p->collapse; st->spacing = p->spacing; st->vars = p->vars;
         if (k == 0) { st->display = CSS_D_BLOCK; continue; }
         if (p->display == CSS_D_NONE) { st->display = CSS_D_NONE; continue; }   /* nothing under display:none is drawn */
-        unsigned m[MATCH_MAX]; unsigned nm = 0;
-        for (unsigned r = 0; r < c->nr && nm < MATCH_MAX; r++) if (after_seen = 0, match_from(c, &c->r[r], c->r[r].ncomp - 1, (int)k)) {
+        unsigned m[MATCH_MAX]; unsigned nm = 0, bits = elem_bits(d, (int)k);
+        for (unsigned r = 0; r < c->nr && nm < MATCH_MAX; r++) if (!(c->r[r].need & ~bits) && (after_seen = 0, match_from(c, &c->r[r], c->r[r].ncomp - 1, (int)k))) {
             if (after_seen) { if (clears(c->r[r].decl, c->r[r].dl)) st->clearfix = 1; continue; }
             unsigned long long key = (unsigned long long)!c->r[r].ua << 56 | (unsigned long long)c->r[r].spec << 24 | c->r[r].order;
             unsigned j = nm++;

@@ -1818,7 +1818,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 - `JT_KEEP_TMP=1` keeps it for debugging.
 - `tools/checks/tmp-paths-check.py` fails any new fixed `/tmp/jt-*` path.
 
-### The suite (461 checks)
+### The suite (462 checks)
 
 | What it proves | File | Mode |
 |---|---|---|
@@ -2168,6 +2168,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 | Inline images in Blackcomb: a page's PNG and baseline JPEG are fetched after its text, scaled to fit, drawn in place with their colours on a screendump, and a missing one says it failed, in headless QEMU | `tools/checks/arm64-images-check.py` | once |
 | Forms and cookies on the Pi: a login form posts with its hidden token, the redirect comes back with the session cookie and not a Secure one over http, a GET form sends its query, fill never prints a value, and the Blackcomb window does it with Tab and Enter, in headless QEMU | `tools/checks/arm64-forms-check.py` | once |
 | Form controls on the Pi: checkboxes tick, radios pick one of their name, a select steps or takes an option by value or label, the form sends exactly the ticked and picked values, and Blackcomb changes a control in place, in headless QEMU | `tools/checks/arm64-formctl-check.py` | once |
+| A long article fits the board's page engine (30.1.0): 1.7 MB and 13,000 elements with a linked sheet load with the Pi's 48 MiB heap, and the emulator's usual heap refuses the same page | `tools/checks/arm64-bigpage-check.py` | once |
 | What a page hides stays hidden: simple display:none rules from <style>, the hidden attribute and inline display:none skip an element whole, two-part descendant rules too (6.33.0) and child rules (6.49.0) and three-part rules (6.50.0), @media rules are left alone, and a hidden menu's link takes no number, in headless QEMU | `tools/checks/arm64-csshide-check.py` | once |
 | Cookies kept per person: a persistent cookie survives a restart in its owner's keychain, a session cookie does not, another account gets none, cookies clear is kept, and no value is on the card in plain text or on the UART, over four boots of one card in headless QEMU | `tools/checks/arm64-cookiekeep-check.py` | once |
 | History you can search: three pages visited (one twice) are listed newest first once each, found by every word in any case, ranked by visits, found from Blackcomb's address bar as you type (6.38.0), and cleared, in headless QEMU | `tools/checks/arm64-history-check.py` | once |

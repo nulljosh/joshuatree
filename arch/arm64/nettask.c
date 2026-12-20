@@ -15,7 +15,7 @@ void *kmalloc(unsigned int n);
 unsigned long heap_mark(void); void heap_release(unsigned long m);
 unsigned long heap_limit(void); void heap_set_limit(unsigned long end);
 unsigned int ticks(void);
-void uart_puts(const char *s); void uart_dec(unsigned v);
+void uart_puts(const char *s); void uart_dec(unsigned v); extern int con_quiet;   /* main.c: this line stays off the Terminal */
 unsigned int fat_cwd_get(void); void fat_cwd_set(unsigned int cluster);
 extern void (*cmd_out)(const char *);
 extern void (*net_idle)(void); extern void (*net_enter)(void); extern int net_abort;   /* drivers/net.c */
@@ -49,7 +49,7 @@ void nettask_turn(void) {
     t = ticks() - t; if (t > stood) stood = t;
     if (live) return;
     heap_set_limit(old_limit); net_abort = 0;
-    uart_puts("nettask: done, longest turn "); uart_dec(stood * 10); uart_puts(" ms\n");
+    con_quiet = 1; uart_puts("nettask: done, longest turn "); uart_dec(stood * 10); uart_puts(" ms\n");
 }
 static void finish(void) { while (live && !inside) nettask_turn(); }
 int nettask_running(void) { return live; }

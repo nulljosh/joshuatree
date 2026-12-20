@@ -20,7 +20,7 @@ int llm_loaded(void);
 unsigned char *llm_memory(unsigned long *room);   /* where it goes, 0 when this computer has too little memory */
 int llm_take(unsigned size);         /* that many bytes are there now and proved: use them. 0 forgets the one in use. Answers as llm_open */
 /* llm_get.c: the model from the internet to the card */
-void llm_get(void); void llm_get_stop(void); void llm_get_poll(void);
+void llm_get(void); void llm_get_stop(void); void llm_get_poll(void); void llm_get_auto(unsigned after);
 int llm_getting(void); int llm_get_say(void); int llm_get_left(void);   /* left: something is still to be fetched */
 int llm_get_where(unsigned *kb, unsigned *all);   /* 0 not under way, 1 downloading, 2 checking it, 3 saving it: thousands of bytes done, and in all (0 not known) */
 const char *llm_get_said(void);      /* why the last one ended, or could not begin */

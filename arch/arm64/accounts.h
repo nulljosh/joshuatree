@@ -27,7 +27,7 @@ int accounts_passwd(const char *name, const char *pass);   /* a new password (fr
 int accounts_has(const char *name);
 int accounts_name_ok(const char *name);                    /* 1 when name is 1 to 24 characters of a-z 0-9 _ - */
 int accounts_pass_ok(const char *pass);                    /* 1 when pass is 4 to 64 characters */
-const char *accounts_auto(void);          /* 26.24.0: who is signed in by itself at power-on, "" for nobody */
+extern int accounts_auto_only; const char *accounts_auto(void);          /* 26.24.0: who is signed in by itself at power-on, "" for nobody */
 int accounts_auto_set(const char *name);  /* "" turns it off; the caller has checked the password */
 int accounts_protected(const char *name);                  /* 1 for USERS.TXT or SUDOERS.TXT: file commands and Samantha leave them alone */
 const char *accounts_reason(int code);    /* a short plain sentence for the Terminal */
