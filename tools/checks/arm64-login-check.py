@@ -277,6 +277,24 @@ except SystemExit:
 finally:
     S.close()
 
+# ---- 3b. the list: two accounts, picked with the arrows or by a first letter, no name typed whole ----
+S = Session("c", make_card("c", RECORD + RECORD.replace("ann:", "bob:")))
+try:
+    if not boot_to_login(S): check("the card with two accounts boots to the login screen", False, S.uart()[-400:]); raise SystemExit
+    a = S.shot(); S.key("down"); time.sleep(0.3); b2 = S.shot(); S.key("down"); time.sleep(0.3)
+    check("Down moves the picked row, and stops at the last", a[2] != b2[2] and b2[2] == S.shot()[2])
+    keep = os.environ.get("JT_LOGIN_SHOT")
+    if keep: open(keep, "wb").write(b"P6\n%d %d\n255\n" % b2[:2] + b2[2])
+    n = len(S.uart()); S.key("ret"); S.typ("hunter22"); S.key("ret")
+    check("Down, Return and bob's password sign bob in", S.wait_for("login: signed in bob", 60, n), S.uart()[-300:])
+    S.wait_for("login: desktop up", 30, n); time.sleep(0.5); S.key("f2"); S.wait_for("terminal open", 10, n); time.sleep(0.4); S.typ("logout"); n = len(S.uart()); S.key("ret"); S.wait_for("login: screen up", 20, n)
+    S.typ("b"); S.key("ret"); S.key("esc"); S.key("up"); S.key("ret"); S.typ("hunter22"); S.key("ret")
+    check("b picks bob, Esc goes back to the list, Up and Return pick ann", S.wait_for("login: signed in ann", 60, n), S.uart()[-300:])
+except SystemExit:
+    pass
+finally:
+    S.close()
+
 # ---- 5. first boot (15.3.0): a setup build with no account asks for the admin account ----
 def mtype(card, path):
     return subprocess.run(["mtype", "-i", f"{card}@@{PART * 512}", path], capture_output=True, text=True, env=MT).stdout
@@ -311,9 +329,28 @@ else:
         S.close()
     S = Session("s2", card)
     try:
-        check("the next boot of that card is the normal login screen", boot_to_login(S) and "setup screen" not in S.uart(), S.uart()[-300:])
+        # 2026-12-19, Joshua: the only account is signed in by itself; Log Out still asks, for the password alone
+        up = S.wait_for("M2 input ready", 90) and S.wait_for("login: desktop up", 60)
+        check("the next boot signs the only account in by itself", up and "login: automatic" in S.uart() and "login: signed in ann" in S.uart() and "login: screen up" not in S.uart(), S.uart()[-300:])
+        if up:
+            S.connect(); time.sleep(0.5); S.key("f2"); S.wait_for("terminal open", 10); time.sleep(0.4)
+            S.typ("logout"); m = len(S.uart()); S.key("ret")
+            check("... Log Out brings the login screen", S.wait_for("login: screen up", 20, m), S.uart()[-300:])
+            m = len(S.uart()); S.typ("wrongpass1"); S.key("ret")
+            check("... which asks for the password, and refuses a wrong one", S.wait_for("login: wrong password", 60, m) and "login: signed in" not in S.uart()[m:], S.uart()[-300:])
+            m = len(S.uart()); S.typ("hunter22"); S.key("ret")
+            check("... and the right one alone signs ann in", S.wait_for("login: signed in ann", 60, m), S.uart()[-300:])
     finally:
         S.close()
+    def again(tag, name, text):   # that card with one more file, booted
+        f = os.path.join(tmp, tag); open(f, "w").write(text)
+        subprocess.run(["mcopy", "-o", "-i", f"{card}@@{PART * 512}", f, "::JT/" + name], capture_output=True, env=MT)
+        S = Session(tag, card)
+        try: return boot_to_login(S) and "login: automatic" not in S.uart(), S.uart()[-300:]
+        finally: S.close()
+    ok, u = again("s3", "AUTOLOG.TXT", "\n"); check("automatic login turned off in Settings stays off for an only account", ok, u)
+    subprocess.run(["mdel", "-i", f"{card}@@{PART * 512}", "::JT/AUTOLOG.TXT"], capture_output=True, env=MT)
+    ok, u = again("s4", "USERS.TXT", RECORD + RECORD.replace("ann:", "bob:")); check("with two accounts nobody is signed in by itself", ok, u)
 subprocess.run(["make", "-C", arch, "clean"], capture_output=True)   # no LOGIN_SETUP objects left for the next build
 build()
 

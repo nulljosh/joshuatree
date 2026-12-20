@@ -198,6 +198,22 @@ try:
     check("the card holds it byte for byte", got == whole, "%d bytes, not %d" % (len(got), size))
     with Boot("after", disk) as b:
         out = b.ask("sam " + SECOND); check("the next boot answers from the card, with no network", "no network" in out and right(out, SECOND), detail(out, SECOND))
+    # 2026-12-19: it comes by itself on the Pi; Stop is kept over a restart, and asking for it again forgets that
+    urls = ("LLM_URL=http://10.0.2.2:%d/SAMANTHA.LLM" % srv.server_port, "LLM_SHA=" + hashlib.sha256(whole).hexdigest())
+    subprocess.run(["make", "-C", arch, "clean"], capture_output=True); build("", *urls, "MAINFLAGS=-DLLM_AUTO=1500")
+    Server.asked[:], Server.plan, auto = [], [(1 << 30, .3)], card("auto", None); note = "Downloading Samantha for offline use"
+    with Boot("auto", auto, net=True) as b:
+        check("the model comes by itself, and the menu bar says so", b.wait("notice: " + note, 40) or b.wait(note, 1), b.uart()[-300:])
+        out = b.ask("llm", "llm: .*MB|llm: downloading", 20); check("`llm` alone says how far it is", "MB of the model is here" in out and "not found" not in out, out[-300:])
+        check("the network's own lines stay out of the Terminal's answer", "nettask: done" not in out.split("llm: ")[-1], out[-300:])
+        out = b.ask("llm stop", "llm: stopped", 20); check("llm stop stops it", "llm: stopped" in out, out[-300:])
+    Server.asked[:] = []
+    with Boot("auto2", auto, net=True) as b:
+        time.sleep(22); check("stopped once, it stays stopped after a restart", not Server.asked, Server.asked)
+        b.ask("llm get", "downloading the model"); check("asked for, it comes", b.wait(done, 60), b.uart()[-300:])
+    r = subprocess.run(["mdir", "-b", "-i", "%s@@%d" % (auto, PART * 512), "::JT"], capture_output=True, text=True, env=dict(os.environ, MTOOLS_SKIP_CHECK="1")).stdout
+    check("and the stop is forgotten", "NOMODEL" not in r, r)
+    subprocess.run(["make", "-C", arch, "clean"], capture_output=True)
     f = os.path.join(tmp, "ears"); tiny_stt.Tiny(1).write(f); Server.ears = open(f, "rb").read(); Server.blob, Server.asked[:], disk = whole, [], card("both", None)
     build("", "LLM_URL=http://10.0.2.2:%d/SAMANTHA.LLM" % srv.server_port, "LLM_SHA=" + hashlib.sha256(whole).hexdigest(), "STT_URL=http://10.0.2.2:%d/HEARING.STT" % srv.server_port, "STT_SHA=" + hashlib.sha256(Server.ears).hexdigest())
     with Boot("both", disk, net=True, mem=2048) as b:

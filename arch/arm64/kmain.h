@@ -446,7 +446,10 @@ extern unsigned long l3[];
 #define UB (ap->base)
 int user_in_range(unsigned long a, unsigned long n);
 int user_writable(unsigned long a, unsigned long n);
-#define CON_BG 0x00ffffff
+#include "theme.h"
+#define CON_DARK (jt_themes[theme_clamp(ui_theme)].dark)   /* the Terminal and the Console follow the theme; white in the light ones */
+#define CON_BG (CON_DARK ? WELL : 0x00ffffffu)
+#define CON_FG (CON_DARK ? PANEL_INK : 0x00202020u)
 void con_draw(unsigned i);
 void con_hint(void);
 unsigned con_line_off(unsigned line);

@@ -1,6 +1,6 @@
 /* The login screen (4.9.0), drawn by main.c over the whole screen when JT/USERS.TXT holds at least one account: the wallpaper
-   colour, a cream card with the mark, the name "Joshua Tree", a name field and a masked password field. Return submits, Tab
-   switches field, Backspace deletes. A wrong password shows one plain line, clears the password and costs a second
+   colour, a cream card with the mark, the name "Joshua Tree" and the list of accounts (first boot: a name field). Up, Down or a
+   name's first letters pick a row, Return goes on to its password, Esc or Tab goes back to the list, Backspace deletes. A wrong password shows one plain line, clears the password and costs a second
    (login.c). While it is up main.c's input_event hands every key to login_key and drops the mouse, and the bar and tile
    painters stand back (login_live). A right password repaints the desktop (wall_repaint) with the name in the menu bar.
    The UART says `login: screen up`, `login: wrong password`, `login: signed in NAME` and `login: desktop up`; it never
@@ -82,8 +82,24 @@ static void intro_paint(void) {
     fb_flush((cx - 6) * s, (cy - 6) * s, (LG_W + 12) * s, (lh + 12) * s);
 }
 static void lg_stars(char *o, unsigned n) { unsigned k = 0; for (; k < n && k < ACC_PASS_MAX; k++) o[k] = '*'; o[k] = 0; }
+/* The list: one row an account. The row picked is the one whose name starts with what is typed, the first before anything
+   is; -1 when no account does, and then the name goes to the password as typed and is refused there like any other. */
+#define LG_ROW 34
+static int lg_picked(void) {
+    const char *n = login_name();
+    for (unsigned i = 0; i < accounts_count(); i++) {
+        const char *a = accounts_name(i); unsigned k = 0;
+        while (n[k] && n[k] == a[k]) k++;
+        if (!n[k]) return (int)i;
+    }
+    return -1;
+}
+static int lg_height(void) {   /* one height for the list and the password, so the card does not jump */
+    int h = 114 + (int)accounts_count() * LG_ROW + 54;
+    return login_is_setup() ? LG_H + 40 : h > LG_H ? h : LG_H;
+}
 static void login_paint(void) {
-    int s = (int)window_scale(), W = (int)fb_w, H = (int)fb_h, su = login_is_setup(), lh = LG_H + (su ? 40 : 0);
+    int s = (int)window_scale(), W = (int)fb_w, H = (int)fb_h, su = login_is_setup(), lh = lg_height();
     int cx = (W / s - LG_W) / 2, cy = (H / s - lh) / 2 - 8;
     cur_hide();
     wall_fill((cx - 6) * s, (cy - 6) * s, (LG_W + 12) * s, (lh + 12) * s);   /* wipe the last card, the corners included (the park picture or a flat colour) */
@@ -91,10 +107,22 @@ static void login_paint(void) {
     menu_mark_paint(W / 2, (cy + 44) * s, sg(48), LG_INK);
     lg_centred("Joshua Tree", cy + 72, 1, LG_INK);
     int f = login_field(), fx = cx + 30, fw = LG_W - 60;
-    lg_field(fx, cy + 114, fw, 30, f == 0);
-    lg_field(fx, cy + 154, fw, 30, f == 1);
     const char *n = login_name();
-    if (n[0]) gui_text(n, fx + 9, cy + 114 + 7, LG_INK); else gui_text(su ? "Name, in lowercase" : "Name", fx + 9, cy + 114 + 7, LG_HINT);   /* 15.11.2: capitals are typed as lowercase, so setup says so */
+    if (!su && f == 0) {
+        int at = lg_picked();
+        for (int i = 0; i < (int)accounts_count(); i++) {
+            int y = cy + 114 + i * LG_ROW;
+            lg_field(fx, y, fw, 30, i == at);
+            gui_text(accounts_name((unsigned)i), fx + 9, y + 7, i == at ? LG_ACCENT : LG_INK);
+        }
+        lg_centred("Up and Down pick, Return goes on.", cy + lh - 44, 0, LG_HINT);
+        fb_flush((cx - 6) * s, (cy - 6) * s, (LG_W + 12) * s, (lh + 12) * s);
+        return;
+    }
+    if (su) lg_field(fx, cy + 114, fw, 30, f == 0);
+    lg_field(fx, cy + 154, fw, 30, f == 1);
+    if (!su) lg_centred(n, cy + 121, 0, LG_INK);
+    else if (n[0]) gui_text(n, fx + 9, cy + 114 + 7, LG_INK); else gui_text(su ? "Name, in lowercase" : "Name", fx + 9, cy + 114 + 7, LG_HINT);   /* 15.11.2: capitals are typed as lowercase, so setup says so */
     unsigned pl = login_pass_len(), cl = login_conf_len();
     char stars[ACC_PASS_MAX + 1];
     if (pl) { lg_stars(stars, pl); gui_text(stars, fx + 9, cy + 154 + 8, LG_INK); }
@@ -114,7 +142,7 @@ static void login_paint(void) {
     if (m == 1) lg_centred("Wrong name or password.", my, 0, LG_ACCENT);
     else if (m == 2) lg_centred("The passwords do not match.", my, 0, LG_ACCENT);
     else if (m >= LOGIN_MSG_ACC) lg_centred(accounts_reason(m - LOGIN_MSG_ACC), my, 0, LG_ACCENT);
-    else lg_centred(su ? "Make the admin account. Return goes on." : "Return to sign in. Tab changes field.", my, 0, LG_HINT);
+    else lg_centred(su ? "Make the admin account. Return goes on." : "Return to sign in. Esc goes back.", my, 0, LG_HINT);
     fb_flush((cx - 6) * s, (cy - 6) * s, (LG_W + 12) * s, (lh + 12) * s);
 }
 static void login_show(void) {
@@ -125,6 +153,7 @@ static void login_show(void) {
     intro = login_is_setup() ? 1 : 0;                     /* 15.3.0: first boot opens on the welcome */
     sudo_drop(); ask_forget();                            /* a sign-out forgets sudo, any half-typed password and the chat */
     terminals_forget();                                   /* and clears the Terminals' scrollback */
+    if (LOGIN_SETUP_ON && accounts_count() == 1) { login_pick(accounts_name(0)); login_key('\t'); }   /* nobody to choose between: straight to the password */
     login_live = 1;
     cur_hide();
     settings_user_wall();                                 /* nobody is signed in: the card's wallpaper, not the last person's */
@@ -145,6 +174,7 @@ static void login_done(void) {
 /* 26.24.0, at power-on only: the person Settings, Users named for automatic login is signed in with nothing typed. Log Out
    and the lock screen ask for the password as always. 0: nobody is named, so the login screen. */
 static int login_auto(void) {
+    accounts_auto_only = LOGIN_SETUP_ON;   /* the builds that ask for an account at first boot */
     const char *n = accounts_auto();
     if (!n[0] || !fb || !text_ok) return 0;
     login_reset();
@@ -160,6 +190,15 @@ static int lg_char(struct input_event e) {               /* a key press as a for
     return e.code == 14 ? '\b' : e.code == 28 || e.code == 96 ? '\n' : e.code == 15 ? '\t' : ask_char(e.code);
 }
 static void login_event(struct input_event e) {          /* input_event, while the screen is up: keys only, nothing else gets in */
+    if (!intro && !login_is_setup() && e.type == 1 && e.value) {   /* the list's own keys */
+        int at = lg_picked(), n = (int)accounts_count();
+        if (login_field() == 0 && (e.code == 103 || e.code == 108)) {
+            at += e.code == 108 ? 1 : -1;
+            login_pick(accounts_name((unsigned)(at < 0 ? 0 : at >= n ? n - 1 : at))); login_paint(); return;
+        }
+        if (login_field() == 0 && (e.code == 28 || e.code == 96) && at >= 0) login_pick(accounts_name((unsigned)at));   /* a name begun is that account's */
+        if (login_field() == 1 && e.code == 1) e.code = 15;
+    }
     int ch = lg_char(e);
     if (!ch) return;
     if (intro) {   /* the welcome: Return moves on, the rest waits */

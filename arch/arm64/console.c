@@ -11,8 +11,6 @@
 #include "../../drivers/vgafont.h"
 #include "utf8.h"   /* 6.78.1: console_putc folds UTF-8 */
 const unsigned char *const vgafont = vgafont_glyphs;   /* crash.c draws the panel with it: one copy of the table */
-#define CON_FG 0x00202020
-#define CON_BG 0x00ffffff
 unsigned wall_get(void);   /* wall.c: the wallpaper colour, 0x00RRGGBB (Settings changes it) */
 int wall_paint(unsigned *fb, unsigned pitch, int w, int h, int swap);   /* arch/arm64/wall.c: the flat Navy wallpaper */
 #define MENUBAR_H 26             /* docs/ARCHITECTURE.md: GUI_MENUBAR_H, on the 960x540 grid */

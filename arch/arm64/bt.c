@@ -470,7 +470,7 @@ static unsigned kb_vh, kb_next; static int is_kb;   /* 6.89.0: a Boot Keyboard I
 static unsigned char kb_prev[8];                    /* the last keyboard report, so hid_kbd sends only what changed */
 void hid_kbd(const unsigned char *r, unsigned len, unsigned char *p);   /* xhci.c: the USB keyboard's own report reader */
 static int si, gs;                       /* which HID service; 1 services, 2 characteristics, 3 descriptors, 4 CCCD write */
-static struct { unsigned vh, cccd, ref; } rp[6]; static unsigned rp_n; static int rp_own, rp_i;   /* 26.27.0: the full reports that notify: value, CCCD and Report Reference handles */
+static struct { unsigned vh, cccd, ref; } rp[16]; static unsigned rp_n; static int rp_own, rp_i;   /* 26.27.0: the full reports that notify: value, CCCD and Report Reference handles */
 static unsigned rm_vh, rmn; static unsigned char rmap[512];   /* the HID report map's handle, and the map read so far */
 static unsigned char lay_ok, lay_rid, lay_btn_n, lay_xb, lay_yb, lay_wb, lay_xs, lay_ys, lay_ws;   /* its mouse report: field sizes in bits, signedness */
 static unsigned short lay_btn_o, lay_xo, lay_yo, lay_wo;                                         /* and bit offsets from the first byte, a Report ID byte included */
@@ -544,7 +544,8 @@ static void mouse_report(const unsigned char *r, unsigned n) {   /* boot mouse: 
     if (n < 3) return;
     if (r[1]) kinput(2, 0, (signed char)r[1]);
     if (r[2]) kinput(2, 1, (signed char)r[2]);
-    if (n > 3 && r[3]) kinput(2, 8, (signed char)r[3]);   /* REL_WHEEL */
+    if (n == 4 && r[3]) kinput(2, 8, (signed char)r[3]);   /* REL_WHEEL. Only in a four byte report: the board's mouse pads its own to eight
+                                                              with bytes that never change (0b 29 6e a9 8d), read as eleven notches up at every move */
     for (unsigned b = 0; b < 3; b++) if ((r[0] ^ held) >> b & 1) kinput(1, 272 + b, r[0] >> b & 1);   /* BTN_LEFT, RIGHT, MIDDLE */
     held = r[0] & 7u;
     kinput(0, 0, 0);
@@ -558,7 +559,8 @@ static void enable_reports(void) {      /* notifications on, once the layout is 
    service's descriptors say which report is the mouse's (Report Reference, 0x2908: an id and 1 for input), and that one is
    turned on with Protocol Mode at 1. Anything missing on the way, and it is the boot report as before. */
 static void att_read(unsigned h) { unsigned char q[3] = { 0x0A, (unsigned char)h, (unsigned char)(h >> 8) }; att_req(q, 3); }
-static void basic_report(void) { lay_ok = 0; cur = boot_vh + 1; find_cccd(); }
+static int map_wb, map_rid;   /* what the map said, kept for bt status when it could not be used */
+static void basic_report(void) { map_wb = lay_wb; map_rid = lay_rid; lay_ok = 0; cur = boot_vh + 1; find_cccd(); }
 static void full_find(void) {            /* Find Information over the whole service */
     unsigned e = svc[si][1]; unsigned char q[5] = { 0x04, (unsigned char)cur, (unsigned char)(cur >> 8), (unsigned char)e, (unsigned char)(e >> 8) };
     gs = 9; att_req(q, 5);
@@ -611,7 +613,7 @@ static void on_att(const unsigned char *p, unsigned n) {
                 if (uuid == 0x2A4E) pm_vh = vh;
                 if (uuid == 0x2A4B && !rm_vh) rm_vh = vh;
                 if (uuid == 0x2A33 && !boot_vh) boot_vh = vh;
-                if (uuid == 0x2A4D && (p[i + 2] & 0x10) && rp_n < 6) { rp[rp_n].vh = vh; rp[rp_n].cccd = rp[rp_n].ref = 0; rp_n++; }
+                if (uuid == 0x2A4D && (p[i + 2] & 0x10) && rp_n < sizeof rp / sizeof *rp) { rp[rp_n].vh = vh; rp[rp_n].cccd = rp[rp_n].ref = 0; rp_n++; }
                 last = h;
             }
             if (last && last < svc[si][1]) { cur = last + 1; find_chars(); return; }
@@ -1160,6 +1162,9 @@ int bt_command(const char *q, unsigned n) {
         put("bt: last report "); put_dec((int)rep_len); put(" bytes:");
         for (unsigned i = 0; i < 8 && i < rep_len; i++) { char h[4] = { ' ', hx[rep_last[i] >> 4], hx[rep_last[i] & 15], 0 }; put(h); }
         put(lay_ok ? ", layout from the mouse's report map" : ", boot layout"); say_now();
+        if (!lay_ok && !is_kb && st == MOUSE) {   /* no wheel: how far the search for the full report got */
+            put("bt: basic mode, map "); put_dec((int)rmn); put(" bytes, wheel bits "); put_dec(map_wb); put(", full reports "); put_dec((int)rp_n); put(", id "); put_dec(map_rid); say_now();
+        }
       }
       if (rc_err[0]) { put("bt: last error: "); put(rc_err); say_now(); }
       wipe(&r, sizeof r); }

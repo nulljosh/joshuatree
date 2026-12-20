@@ -112,9 +112,17 @@ int llm_get_say(void) {   /* `llm` and `llm get`, while one is under way */
     else cmd_out(at == PROVE ? "llm: checking the model\n" : "llm: saving the model on the card\n");
     return 1;
 }
+/* It comes by itself (Joshua, 2026-12-19): once a start, a minute after the desktop, when the Pi is online, has the memory
+   and something is missing. Stop is remembered on the card (NOMODEL.TXT); Download, or `llm get`, forgets that. */
+#define NO_FILE "NOMODEL.TXT"
+int sd_write(const char *name, const void *data, unsigned len); unsigned net_get_gateway(void);
+static int by_itself;
+static int unwanted(void) { char b[2]; unsigned was = fat_cwd_get(); fat_cwd_set(0); int r = sd_enter_jt(0) && fat_read_file(NO_FILE, b, sizeof b) >= 0; fat_cwd_set(was); return r; }
+static void want(int on) { if (sd_ready() && on == unwanted()) { if (on) sd_remove(NO_FILE); else sd_write(NO_FILE, "stopped\n", 8); } }
 void llm_get(void) {
     if (llm_get_say()) return;
-    said = !sudo_may_write() ? "Only an admin adds the model" : !sd_ready() ? "There's no card to save the model on" : !llm_memory(&cap) ? "The model needs a Pi with 4 GB of memory" : "";
+    if (!by_itself && sudo_may_write()) want(1);
+    said = !by_itself && !sudo_may_write() ? "Only an admin adds the model" : !sd_ready() ? "There's no card to save the model on" : !llm_memory(&cap) ? "The model needs a Pi with 4 GB of memory" : "";
     if (said[0]) { cmd_out("llm: "); cmd_out(said); cmd_out("\n"); return; }
     int next = missing(); if (next < 0) next = 1;      /* both are here: the chat model again */
     if (next != which) { which = next; have = whole = 0; }
@@ -126,16 +134,29 @@ void llm_get(void) {
 }
 void llm_get_stop(void) {
     if (at == IDLE) { cmd_out("llm: nothing is downloading\n"); return; }
+    if (!sudo_may_write()) { cmd_out("llm: only an admin stops it\n"); return; }
     if (nettask_doing(work)) nettask_stop();
+    want(0);
     int f = at == FETCH; at = IDLE;
     cmd_out(f ? "llm: stopped. llm get goes on from here until you restart\n" : "llm: stopped\n");
+}
+void llm_get_auto(unsigned after) {   /* the Pi's main loop: after so many ticks online */
+    static int tried; static unsigned since;
+    if (tried || at != IDLE || nettask_running() || !net_get_gateway()) return;
+    if (!since) since = ticks() | 1;
+    if (ticks() - since < after) return;
+    tried = 1;
+    if (!sd_ready() || missing() < 0 || !llm_memory(&cap) || unwanted()) return;
+    by_itself = 1; llm_get(); by_itself = 0;
+    if (at != IDLE) menubar_notify("Downloading Samantha for offline use");
 }
 void llm_get_poll(void) {   /* ask_poll, every pass of the main loop */
     static unsigned drawn;
     if (at != IDLE && ticks() - drawn >= 50) { drawn = ticks(); llm_get_changed(); }
     if (at == IDLE || nettask_running() || (waiting && ticks() - wait_from < 100)) return;
     waiting = 0;
-    if (at == FETCH && whole && have / (whole / 10 + 1) != told) { told = have / (whole / 10 + 1); llm_get_say(); }
+    if (at == FETCH && whole && have / (whole / 10 + 1) != told) { told = have / (whole / 10 + 1); llm_get_say();
+        if (told) { char b[] = "Samantha's hearing: 00%"; const char *m = "Samantha's model: 00%"; if (which) for (int i = 0; (b[i] = m[i]); i++) {} for (int i = 0; b[i]; i++) if (b[i] == '0') { b[i] = (char)('0' + told); break; } menubar_notify(b); } }
     llm_take(0);                        /* a question asked just before may have loaded the old model there since */
     nettask_behind(work);
 }

@@ -282,7 +282,8 @@ static int dhcp_negotiate(u32 *ip_out, u32 *mask_out, u32 *gw_out, u32 *dns_out)
 
         u32 offered_ip = 0, server_id = 0;
         u32 deadline = ticks() + DHCP_TIMEOUT_TICKS;
-        while (ticks() < deadline) {
+        while (ticks() < deadline && !net_abort) {
+            NET_IDLE();
             u32 n = active_receive(rx, sizeof(rx));
             if (n < sizeof(struct eth_header) + sizeof(struct ip_header) + sizeof(struct udp_header) + 240) continue;
             struct eth_header *eth = (struct eth_header *)rx;
@@ -329,7 +330,8 @@ static int dhcp_negotiate(u32 *ip_out, u32 *mask_out, u32 *gw_out, u32 *dns_out)
         if (!dhcp_send(&req, op)) continue;
 
         deadline = ticks() + DHCP_TIMEOUT_TICKS;
-        while (ticks() < deadline) {
+        while (ticks() < deadline && !net_abort) {
+            NET_IDLE();
             u32 n = active_receive(rx, sizeof(rx));
             if (n < sizeof(struct eth_header) + sizeof(struct ip_header) + sizeof(struct udp_header) + 240) continue;
             struct eth_header *eth = (struct eth_header *)rx;
