@@ -763,8 +763,9 @@ void _start(int argc, char **argv) {
     ar->looked = -1; ar->query[0] = 0;
     load_folders();
     load_notes();
-    if (argc > 1 && !phone) {   /* 30.9.0: Spotlight opens one note, "FOLDER/N0000001.TXT" */
-        const char *a = argv[1]; int s = 0; while (a[s] && a[s] != '/') s++;
+    static char a[64] JT_DATA; int an = phone ? 0 : jt_args(a, sizeof a - 1);
+    if (an > 0) {   /* 30.9.0: Spotlight opens one note, "FOLDER/N0000001.TXT" (its words, as Music reads a song's) */
+        a[an] = 0; int s = 0; while (a[s] && a[s] != '/') s++;
         if (a[s] == '/') {
             char fo[9]; int k = 0; for (; k < s && k < 8; k++) fo[k] = a[k];
             fo[k] = 0;
