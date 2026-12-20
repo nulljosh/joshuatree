@@ -2,11 +2,13 @@
 
 ## What the loop is
 
-Joshua's loop: work Joshua Tree towards version 30, and suggest what Joshua can test on the Pi meanwhile. One PR at a time, auto-merged on green. It sets its own wakeups.
+Joshua's loop: work Joshua Tree towards versions 40 to 50, and suggest what Joshua can test on the Pi meanwhile. One PR at a time, auto-merged on green. It sets its own wakeups.
 
 ## Where things stand
 
-**Now (2026-12-19, night). This comes before anything older below.** 30.0.0 is out (Samantha answers, and hears, with no network), on Joshua's word and simulated tests; the releases `model-1` and `hearing-1` hold her files. 30.0.1 is the film of 30, with the test and window fixes in the roadmap. Nothing of 28, 29 or 30 has run on a real Pi: TESTING 119 to 124 are the next thing to do there, after the update from 26.20.0 (it works in QEMU; it has never passed on the board). **Joshua, 2026-12-19, what comes after 30: "Let's work on the mobile version, mobile OS next."** That moves the phone up from 2027. **Joshua, 2026-12-19: the apps look done. Spare time goes to testing and QA, not redesigns.** Next major: 31 in the roadmap's table. Also ready: fourteen new hero scenes (branch `film-all`, worktree `jt-grid`, `tools/film/hero.py`). Blackcomb still lacks positioned boxes, SVG and named grid areas.
+**The board, 2026-12-19, late.** 30.0.1 was flashed by card and booted. Passed: the Bluetooth mouse, online Samantha, the beep, the screen saver. Her hearing file is on the card; her model is not yet, since 30.0.1 starts its download over when a connection breaks. 30.0.3 (`login-list`, worktree `jt-login`) fixes what was found, and is the first real test of updating from Settings, About. Open on the board: TESTING 125 to 128, and the mouse wheel, which needs the "basic mode" line of `bt status`. Next: 30.1.0 on `stormy-samantha` (Samantha fills her window, Weather like Stormy), started on Joshua's other computer.
+
+**Now (2026-12-19, night). This comes before anything older below.** 30.0.0 is out (Samantha answers, and hears, with no network), on Joshua's word and simulated tests; the releases `model-1` and `hearing-1` hold her files. 30.0.1 is the film of 30, with the test and window fixes in the roadmap. TESTING 119 to 124 are still to do on the Pi, after the update from 26.20.0 (it works in QEMU; it has never passed on the board). **Joshua, 2026-12-19, what comes after 30: "Let's work on the mobile version, mobile OS next."** That moves the phone up from 2027. **Joshua, 2026-12-19: the apps look done. Spare time goes to testing and QA, not redesigns.** Next major: 31 in the roadmap's table. Also ready: fourteen new hero scenes (branch `film-all`, worktree `jt-grid`, `tools/film/hero.py`). Blackcomb still lacks positioned boxes, SVG and named grid areas.
 
 Earlier that day: The Pi runs 26.20.0, by card. 26.24.0 is the PR from `auto-login` (#1378, worktree `~/.local/src/jt-login`): automatic login, the Mouse page, Samantha beside the desktop, sums in words, weather by town, the clock without lines. Once it is released, Joshua installs it over Wi-Fi from Settings, About. That is the board test of updating, which has not passed yet.
 
