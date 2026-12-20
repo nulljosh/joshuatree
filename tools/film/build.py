@@ -50,7 +50,7 @@ SHOTS = [
     (3, CLIP % "itself" + "@6.4", (1384, 480, 620), (1230, 540, 1380), 1, None),                       # ...and there is the desktop again, inside itself
     # bar 13, where the strings come in: 29 and 30, filmed with no network card in the machine
     (2, DUNES, (1500, 900, 1700), (1560, 900, 1640), 1, ("mid", "No internet.")),
-    (6, CLIP % "offline" + "@0", (660, 500, 1260), (602, 460, 1134), 1, None),   # she hears a question, and answers it
+    (6, CLIP % "offline" + "@0", (960, 540, 1900), (940, 490, 1760), 1, None),   # she hears a question, and answers it
     (1.5, CLIP % "calendar" + "@4.4", (1240, 540, 1340), (1240, 540, 1320), 1, None),                  # 20: Calendar in Light...
     (1.5, CLIP % "dark" + "@4.6", (1240, 540, 1320), (1240, 540, 1300), 1, None),                      # ...and the same frame in Dark, on the beat
     *[(.5, "tools/film/art/tree-%s.jpg" % n, (760, 570, 1500), (760, 570, 1490), 1, None) for n in TREES],
@@ -158,7 +158,7 @@ def shoot(job):
 
 
 LOOPS = (("app-blackcomb", "itself", 1, 8.5, 0, 7, (864, 69, 1904, 803)), ("app-depths", "depths", .3, 11.7, 0, 1.2, (864, 91, 1904, 825)),
-         ("samantha-offline", "offline", 0, 4.7, 2, 4.4, (37, 72, 1177, 822)))   # name, clip, start, seconds, seconds its last frame is held, the still, the window
+         ("samantha-offline", "offline", 0, 4.7, 2, 4.4, (34, 68, 1886, 826)))   # name, clip, start, seconds, seconds its last frame is held, the still, the window
 
 
 def loops():   # 30.0.2: the landing's three windows move: silent loops cut from the film's own clips, and a still of each to wait behind

@@ -391,14 +391,15 @@ p,li,.sub{text-wrap:pretty}
   #pi, .apps-section { max-width: 1120px; }
   .sam-section h2, .film-section h2 { font-size: var(--t36); line-height: var(--lh36); font-weight: 600; letter-spacing: -0.02em; text-align: center; margin: 0 0 12px; }
   .sam-section > .sub, .film-section > .sub { text-align: center; color: var(--sub); font-size: var(--t17); line-height: var(--lh17); letter-spacing: var(--tr17); max-width: 46ch; margin: 0 auto 40px; text-wrap: balance; }
-  .sam-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--s48); align-items: center; }
+  .sam-grid { display: grid; gap: var(--s48); }   /* 30.1.0: she fills her window, and her window the width */
+  .sam-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 var(--s48); }
   .sam-grid video { display: block; width: 100%; height: auto; border-radius: 14px; border: 1px solid var(--border); }
   .sam-facts p { margin: 0 0 var(--s24); color: var(--sub); font-size: var(--t17); line-height: var(--lh17); letter-spacing: var(--tr17); }
   .sam-facts p strong { display: block; color: var(--fg); }
-  .sam-facts .sam-note { margin: 0; font-size: var(--t13); line-height: var(--lh13); letter-spacing: var(--tr13); }
+  .sam-facts .sam-note { grid-column: 1 / -1; text-align: center; margin: 0; font-size: var(--t13); line-height: var(--lh13); letter-spacing: var(--tr13); }
   .film-section { max-width: 1000px; margin: 0 auto; padding: 24px 20px 48px; }
   .film-section .ad-video { margin-top: 0; }
-  @media (max-width: 760px) { .sam-section { padding: var(--s64) 20px; margin-block: var(--s48); } .sam-grid { grid-template-columns: 1fr; gap: var(--s24); } .sam-section h2, .film-section h2 { font-size: var(--t28); line-height: var(--lh28); letter-spacing: var(--tr28); } }
+  @media (max-width: 760px) { .sam-section { padding: var(--s64) 20px; margin-block: var(--s48); } .sam-grid { gap: var(--s24); } .sam-facts { grid-template-columns: 1fr; } .sam-section h2, .film-section h2 { font-size: var(--t28); line-height: var(--lh28); letter-spacing: var(--tr28); } }
   .build-how { margin: 40px 0 0; border-block: 1px solid var(--border); }
   .build-how summary { display: flex; align-items: center; justify-content: space-between; min-height: 56px; padding: 8px 4px; font-size: var(--t17); line-height: var(--lh17); font-weight: 600; cursor: pointer; list-style: none; border-radius: 8px; }
   .build-how summary::-webkit-details-marker { display: none; }
@@ -804,7 +805,7 @@ p,li,.sub{text-wrap:pretty}
   <h2>Samantha works with no internet.</h2>
   <p class="sub">Hold the space bar and ask. She hears you and answers from the memory card.</p>
   <div class="sam-grid">
-    <video class="loop" src="samantha-offline.mp4" poster="samantha-offline.webp" muted loop playsinline preload="none" width="1140" height="750" role="img" aria-label="Samantha's window with no network card in the machine: asked for the capital of France, she answers Paris"></video>
+    <video class="loop" src="samantha-offline.mp4" poster="samantha-offline.webp" muted loop playsinline preload="none" width="1852" height="758" role="img" aria-label="Samantha's window with no network card in the machine: asked for the capital of France, she answers Paris"></video>
     <div class="sam-facts">
       <p><strong>She hears you.</strong> Your voice becomes words on your own machine, not on a server.</p>
       <p><strong>She answers.</strong> A small model on the card does the talking. Online, she asks a bigger one and knows more.</p>

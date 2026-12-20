@@ -20,7 +20,8 @@ from bookink import ink
 
 ARCH, W, H = os.path.join(ROOT, "arch", "arm64"), 1920, 1080
 SHOT_UTC = 1796143260   # 9:41 AM in Vancouver, 1 December 2026, as tools/gen/readme-shots.py
-READING = b"city Vancouver, BC\nhave 1\ntemp 14\ncode 2\nd 2 2 15 8\nd 3 0 16 9\nd 4 3 13 7\nd 5 61 12 7\nd 6 2 14 8\n"   # d WEEKDAY SKY HIGH LOW; 1 December 2026 is a Tuesday
+READING = b"city Vancouver, BC\nhave 1\ntemp 13\ncode 2\nd 2 2 15 8\nd 3 0 16 9\nd 4 3 13 7\nd 5 61 12 7\nd 6 2 14 8\nd 0 3 11 6\nd 1 61 10 5\nd 2 0 9 2\nd 3 71 4 -1\nd 4 2 7 1\n" \
+          b"isday 1\nfeels 12\nwind 11\nh 9 2 12 1\nh 10 2 13 1\nh 11 0 14 1\nh 12 0 15 1\nh 13 2 15 1\nh 14 2 14 1\nh 15 3 13 1\nh 16 3 12 1\nh 17 61 11 0\nh 18 61 10 0\nh 19 3 9 0\nh 20 2 9 0\n"   # d WEEKDAY SKY HIGH LOW; 1 December 2026 is a Tuesday
 KEYS = {" ": ["spc"], "'": ["apostrophe"], ".": ["dot"], ",": ["comma"], "*": ["shift", "8"], "?": ["shift", "slash"], "\n": ["ret"], "-": ["minus"], "~": ["shift", "grave_accent"], "/": ["slash"]}
 
 class Reading(http.server.BaseHTTPRequestHandler):

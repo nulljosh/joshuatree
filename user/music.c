@@ -26,8 +26,6 @@
 #include "libjt/mp3.h"
 #include "libjt/string.h"
 #include "libjt/stdlib.h"
-#ifdef __aarch64__
-#endif
 
 /* drivers/jpeg.c, compiled into libjt: album art is the JPEG inside the MP3's ID3 tag */
 int jpeg_decode_scaled32(const unsigned char *data, unsigned int len, unsigned int *dst, unsigned int dw, unsigned int dh,
@@ -35,7 +33,7 @@ int jpeg_decode_scaled32(const unsigned char *data, unsigned int len, unsigned i
 int png_decode(const unsigned char *data, unsigned int len, unsigned char **out, unsigned int *w, unsigned int *h, unsigned int *channels);
 
 /* 19.3.0: each colour is a pair, Dark's first; draw() asks the theme (jt_dark, JT_SYS_THEME) and so does the idle loop.
-   Light is the old palette to the bit. The accent's fills and the cream on them stay; accent text (the song playing, a
+   Light is the old palette, but for the tint and the rules: cool greys since 30.1.0. The accent's fills and the cream on them stay; accent text (the song playing, a
    message) is ACC_INK, the accent in Light and the accent half way to white in Dark, where the accent itself is too dim
    to read. On i386, which has no JT_SYS_THEME, dark is the constant 0 and Music stays Light, as Notes does. */
 #if defined(__i386__)
@@ -48,16 +46,22 @@ static int dark JT_DATA;
 #define HINT   (dark ? 0x00AEAEB2u : 0x0075726Eu)
 #define ACCENT jt_accent()   /* 13.21.0: the accent Settings picked */
 #define ACC_INK (dark ? mix(jt_accent(), 0x00FFFFFFu) : jt_accent())
-#define TINT   (dark ? 0x002C2C2Eu : 0x00F2E4DCu)
-#define RULE   (dark ? 0x0038383Au : 0x00E4DED6u)
+#define TINT   (dark ? 0x002C2C2Eu : 0x00E6ECF5u)
+#define RULE   (dark ? 0x0038383Au : 0x00DFE3E9u)
 #define CREAM  0x00FAF8F4
 
 #define MAX_TRACKS 64
-#define MAX_BYTES  (3u << 20)   /* biggest song read whole into the heap */
+#ifdef __aarch64__
+#define MAX_MB 48   /* 30.1.0: 3 until then, so a WAV over 17 seconds was refused, and an MP3 over 2 minutes at 192 kbit/s. An app's heap is 128 MiB of addresses, 88 of memory */
+#else
+#define MAX_MB 3
+#endif
+#define MAX_BYTES  ((unsigned)MAX_MB << 20)   /* biggest song read whole into the heap */
 #define CHUNK      2048         /* frames fed to SYS_AUDIO per call: 8 KB of 16-bit stereo, the most one call takes */
 #define LEAD_MIN   3072         /* frames: keep about a third of a second queued (never under this, never over LEAD_MAX): */
 #define LEAD_MAX   8192         /* the volume is applied before a sample is queued, so what is queued is what is late */
 #define SEEK_MS    5000
+#define READ_STEP  (256u << 10)
 #define EAGAIN_    11
 #define ENOSYS_    38
 
@@ -105,7 +109,7 @@ static unsigned pend_pos JT_DATA = 0;
 static unsigned last_log JT_DATA = 0;
 
 /* layout, set by layout() from the window size */
-static int lw JT_DATA, rx JT_DATA, rx1 JT_DATA, bar_y JT_DATA, ctl_y JT_DATA, vol_y JT_DATA;
+static int tight JT_DATA, lw JT_DATA, rx JT_DATA, rx1 JT_DATA, bar_y JT_DATA, ctl_y JT_DATA, vol_y JT_DATA;
 static int play_cx JT_DATA, prev_cx JT_DATA, next_cx JT_DATA, shuf_x JT_DATA, rep_x JT_DATA, pill_y JT_DATA, vol_x0 JT_DATA, vol_x1 JT_DATA;
 #define ROW_H  26
 #define LIST_Y 46
@@ -289,6 +293,14 @@ static void probe(struct track *t) { /* the start of a song is enough for its ti
 static int load_file(const struct track *t, unsigned char *buf, unsigned size) {
     char path[JT_PATH_MAX + 1];
     track_path(t, path);
+#ifdef __aarch64__
+    for (unsigned at = 0; at < size; ) {   /* in pieces, so the desktop moves on between them: a WAV of four minutes is 40 MB */
+        int n = jt_readat(path, at, buf + at, size - at < READ_STEP ? size - at : READ_STEP);
+        if (n <= 0) return at ? (int)at : n;
+        at += (unsigned)n; jt_sched_yield();
+    }
+    return (int)size;
+#endif
     int r = jt_readfile(path, buf, size);
     if (r == -ENOSYS_) { /* a kernel without SYS_READFILE can still load a song open() fits */
         int fd = jt_open(path, 0);
@@ -393,6 +405,7 @@ static int load_folder_art(const struct track *t) {
     return ok;
 }
 
+static void draw(void);
 /* Loads track i whole and starts it from the top. Returns 0, or leaves a message and stops. */
 static int start_track(int i) {
     struct track *t = &tracks[i];
@@ -401,10 +414,12 @@ static int start_track(int i) {
     if (file) { free(file); file = 0; }
     cur = -1; sel = i; msg[0] = 0; tried = 1; heard[i] = 1; follow();
     if (t->size > MAX_BYTES || t->size == 0) {
-        set_msg(t->size ? "Too big to play (3 MB is the most)" : "That file is empty");
+        if (!t->size) set_msg("That file is empty");
+        else { char b[40] = "Too big: "; int k = 9; k += utoa10(MAX_MB, b + k); for (const char *q = " MB is the most"; *q; ) b[k++] = *q++; b[k] = 0; set_msg(b); }
         say("music: refused ", t->file, 0, 0);
         return -1;
     }
+    if (t->size > (4u << 20)) { set_msg("Opening..."); draw(); struct jt_event ev; jt_window_poll(&ev, JT_POLL_PRESENT); msg[0] = 0; }   /* a second or more off the card */
     file = (unsigned char *)malloc(t->size);
     if (!file) { set_msg("Not enough memory for that song"); say("music: refused ", t->file, 0, 0); return -1; }
     int n = load_file(t, file, t->size);
@@ -516,7 +531,7 @@ static void tick(void) {
 /* ---- drawing ----------------------------------------------------------------------------- */
 static void layout(void) {
     int W = (int)win.width, H = (int)win.height;
-    lw = W / 3; if (lw > 270) lw = 270; if (lw < 150) lw = 150;
+    lw = W < 600 ? W * 38 / 100 : W / 3; if (lw > 270) lw = 270; if (lw < 150) lw = 150;
     rx = lw + 28; rx1 = W - 28;
     bar_y = H - 140; ctl_y = H - 84; vol_y = H - 46;   /* the volume row clears the key hint under it */
     if (rx1 - rx >= 440) {   /* Apple Music's row: Shuffle at the left edge, Previous Play Next centred under the bar, Repeat at the right edge */
@@ -527,12 +542,32 @@ static void layout(void) {
         prev_cx = rx + 18; play_cx = rx + 18 + 62; next_cx = rx + 18 + 124;
         shuf_x = rx; pill_y = bar_y - 40; rep_x = shuf_x + PILL_W_SHUF + 8;
     }
-    vol_x0 = rx + 76; vol_x1 = vol_x0 + 150;
+    vol_x0 = rx + 76; vol_x1 = vol_x0 + 150; tight = rx1 - rx < 300;
     if (vol_x1 > rx1 - 50) vol_x1 = rx1 - 50;
+    if (tight) {   /* 30.1.0: the window Music opens in. The volume is beside the transport, not squeezed under the play button */
+        bar_y = H - 118; ctl_y = H - 78; pill_y = bar_y - 38;
+        prev_cx = rx + 12; play_cx = rx + 62; next_cx = rx + 112; vol_x0 = rx + 166; vol_x1 = rx1 - 6; vol_y = ctl_y + 4;
+    }
+}
+static void corners(int x, int y, int w_, int h_, int r) {   /* rounds off what was just drawn there, down to the page */
+    int k = jt_scale(&win), W = (int)win.width * k, H = (int)win.height * k, R = r * k;
+    x *= k; y *= k; w_ *= k; h_ *= k;
+    for (int j = 0; j < R; j++) for (int i = 0; i < R; i++) {
+        int in = 0;
+        for (int b = 0; b < 4; b++) for (int a = 0; a < 4; a++) { int u = (R - i) * 4 - a - 1, v = (R - j) * 4 - b - 1; in += u * u + v * v <= R * R * 16; }
+        if (in == 16) continue;
+        for (int c = 0; c < 4; c++) {
+            int X = c & 1 ? x + w_ - 1 - i : x + i, Y = c & 2 ? y + h_ - 1 - j : y + j;
+            if (X < 0 || Y < 0 || X >= W || Y >= H) continue;
+            unsigned *p = win.pixels + (unsigned)Y * (unsigned)W + (unsigned)X, o = *p, g = BG, q = 0;
+            for (int s = 0; s < 24; s += 8) q |= (((o >> s & 255) * (unsigned)in + (g >> s & 255) * (unsigned)(16 - in)) / 16) << s;
+            *p = q;
+        }
+    }
 }
 static void pill(int x, int y, int pw, const char *label, int on) {
     rect(x, y, pw, 28, on ? ACCENT : TINT);
-    rect(x, y, 2, 2, BG); rect(x + pw - 2, y, 2, 2, BG); rect(x, y + 26, 2, 2, BG); rect(x + pw - 2, y + 26, 2, 2, BG);
+    corners(x, y, pw, 28, 8);
     int tw = jt_text_width(JT_FACE_BODY, label);
     text(label, x + (pw - tw) / 2, y + 5, on ? CREAM : INK);
 }
@@ -559,7 +594,7 @@ static void draw(void) {
         }
         for (int i = top; i < ntracks && i < top + rows; i++) {
             int y = LIST_Y + (i - top) * ROW_H;
-            if (i == sel) rect(10, y, lw - 4, ROW_H - 2, TINT);
+            if (i == sel) { rect(10, y, lw - 4, ROW_H - 2, TINT); corners(10, y, lw - 4, ROW_H - 2, 6); }
             char t[56]; title_of(&tracks[i], t);
             int dw = 0;
             if (tracks[i].ms) { char d[12]; fmt_time(tracks[i].ms, d); dw = jt_text_width(JT_FACE_BODY, d) + 8; text(d, lw + 6 - dw, y + 3, HINT); }
@@ -603,8 +638,9 @@ static void draw(void) {
         rect(rx, ty, 96, 96, ACCENT);
         disc(rx + 30, ty + 66, 11, CREAM); disc(rx + 64, ty + 59, 11, CREAM);
         rect(rx + 38, ty + 22, 5, 44, CREAM); rect(rx + 72, ty + 16, 5, 43, CREAM);
-        for (int i = 0; i < 39; i++) rect(rx + 38 + i, ty + 22 - i * 6 / 39, 1, 14, CREAM);
+        {   int k = jt_scale(&win); for (int i = 0; i < 39 * k; i++) jt_fill_dev(&win, (rx + 38) * k + i, (ty + 22) * k - i * 6 / 39, 1, 14 * k, CREAM); }
         }
+        corners(rx, ty, ART, ART, 12);
     }
 
     /* seek bar and time */
@@ -617,7 +653,7 @@ static void draw(void) {
         rect(rx, bar_y, fill, 6, ACCENT);
         disc(rx + fill, bar_y + 3, 7, ACCENT);
         text(a, rx, bar_y + 14, HINT);
-        text(b, rx1 - jt_text_width(JT_FACE_BODY, b), bar_y + 14, HINT);
+        if (tot) text(b, rx1 - jt_text_width(JT_FACE_BODY, b), bar_y + 14, HINT);
     }
 
     /* transport */
@@ -632,13 +668,17 @@ static void draw(void) {
     }
 
     /* volume */
-    {   text("Volume", rx, vol_y, HINT);
+    {   if (!tight) text("Volume", rx, vol_y, HINT);
         rect(vol_x0, vol_y + 8, vol_x1 - vol_x0, 5, RULE);
         int f = (vol_x1 - vol_x0) * volume / 100;
         rect(vol_x0, vol_y + 8, f, 5, ACCENT);
         disc(vol_x0 + f, vol_y + 10, 6, ACCENT);
         char v[8]; int n = utoa10((unsigned)volume, v); v[n++] = '%'; v[n] = 0;
-        text(v, vol_x1 + 14, vol_y, HINT);
+        if (!tight) text(v, vol_x1 + 14, vol_y, HINT);
+        else {   /* a speaker for the word */
+            int sx = vol_x0 - 22, sy = vol_y + 10;
+            rect(sx, sy - 3, 4, 7, HINT); tri(sx + 1, sy, 9, 15, 0, HINT);
+        }
     }
     {   char h[64] = "space play  arrows seek and volume  n p song  s r modes";
         ellipsize(h, W - 40);

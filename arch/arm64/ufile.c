@@ -358,6 +358,23 @@ static long u_readfile(unsigned long upath, unsigned long buf, unsigned long cap
 /* SYS_READAT (403, 6.1.0): len bytes of a file from byte off, into a user buffer, through fat_read_at; Movies streams
    clips bigger than READFILE's 6 MB with it. The argument block and the whole buffer are checked before anything runs. */
 struct readat_args { unsigned long buf; unsigned int off, len; };
+/* 30.1.0: whole sectors that lie together come off the card in one command, 64 KB at a time, and not one command each:
+   Music opens a WAV of 40 MB with this. The bounce buffer is the kernel's own, since an app's pages are scattered. */
+static int read_runs(const char *leaf, unsigned off, unsigned char *out, unsigned len) {
+    static unsigned char run[64 * 1024] __attribute__((aligned(64)));
+    unsigned at = 0;
+    while (at < len) {
+        unsigned lba, left = len - at; int n = left >= 1024 && !((off + at) % 512) ? fat_extent(leaf, off + at, left < sizeof run ? left : sizeof run, &lba) : -1;
+        n = n > 0 ? n & ~511 : n;
+        if (n > 0 && sd_read_run(lba, (unsigned)n / 512, run)) { for (int i = 0; i < n; i++) out[at + (unsigned)i] = run[i]; at += (unsigned)n; continue; }
+        unsigned step = (off + at) % 512 ? 512 - (off + at) % 512 : 0;   /* up to the next whole sector, or the tail */
+        if (!step || step > left) step = left < 4096 ? left : 4096;
+        if ((n = fat_read_at(leaf, off + at, out + at, step)) <= 0) return at ? (int)at : n;
+        at += (unsigned)n;
+        if ((unsigned)n < step) break;   /* the end of the file */
+    }
+    return (int)at;
+}
 static long u_readat(unsigned long upath, unsigned long uargs) {
     if (!user_writable(uargs, sizeof(struct readat_args))) return -EFAULT;
     struct readat_args a = *(const struct readat_args *)uargs;
@@ -368,7 +385,7 @@ static long u_readat(unsigned long upath, unsigned long uargs) {
     if (!user_writable(a.buf, a.len)) return -EFAULT;
     char hb[HOME_DIR_MAX + 1];
     if ((err = path_enter(walk, 1, &leaf, 0, cur_home(hb)))) return err;
-    int n = fat_read_at(leaf, a.off, (void *)a.buf, a.len);
+    int n = read_runs(leaf, a.off, (unsigned char *)a.buf, a.len);
     path_leave();
     return n < 0 ? -ENOENT : n;
 }
