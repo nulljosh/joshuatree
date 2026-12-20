@@ -6,7 +6,7 @@ Joshua's loop: work Joshua Tree towards versions 40 to 50, and suggest what Josh
 
 ## Where things stand
 
-**Resume here (2026-12-19, 23:40).** 30.1.0 is PR 1409 (`login-list`, worktree `jt-login`), auto-merge on. `suite (3)` failed because the landing film's Samantha, Weather and Spaces scenes were older than their code. Branch `samantha-full` (worktree `jt-samfull`) holds the fix: her face sits higher in a small window so the shade clears her mouth, and `tools/film/hero.py` pulls her window to the right of the headline. If `landing/hero/sources.json` is unchanged there, film and join: `hero.py film DIR spaces weather samantha`, then `hero.py cut DIR`, then `landing-hero-film-check.py` and `arm64-samtile-check.py`. Merge it into `login-list` and push. The PC wallpaper check failed once on GitHub and passed twice here: flaky.
+**Resume here (2026-12-19, 23:40).** 30.1.0 is PR 1409 (`login-list`, worktree `jt-login`), auto-merge on. `suite (3)` failed because the landing film's Samantha, Weather and Spaces scenes were older than their code; they are filmed again and pushed to the PR. If it is not merged, read its failed checks first. The PC wallpaper check failed once on GitHub and passed twice here: flaky.
 
 After the merge: check the release and the live landing, then have Joshua update from Settings, About and do TESTING 125 to 130. Then a PR with new pictures: `offline.mp4` filmed with her full screen (`tools/film/offline.py`, its crop in `build.py`), the trailer's shot of her, and `landing/hero/samantha.webp`. Then 31.
 
