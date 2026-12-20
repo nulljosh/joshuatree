@@ -106,8 +106,8 @@ try:
         if not m: check("a ring round " + word, False, pi.uart()[n:][-400:]); return
         x, y = 2 * int(m.group(1)), 2 * int(m.group(2)); pi.wait("see: ring gone", 0.1, n)
         up = shot("up"); pi.wait("see: ring gone", 10, n); time.sleep(0.4); gone = shot("gone")
-        white = sum(up.getpixel((x + 30 + i, y)) == (255, 255, 255) for i in range(40)); moved = sum(up.getpixel((x + 30 + i, y + 4)) != gone.getpixel((x + 30 + i, y + 4)) for i in range(40))
-        check("a ring round %s, gone after four seconds" % word, white == 40 and moved > 30, (white, moved, x, y))
+        ink = sum(up.getpixel((x + 34 + i, y + 3)) == (0xE0, 0x8A, 0x1E) for i in range(40)); left = sum(gone.getpixel((x + 34 + i, y + 3)) == (0xE0, 0x8A, 0x1E) for i in range(40))
+        check("a ring round %s, gone after four seconds" % word, ink == 40 and left == 0, (ink, left, x, y))
         if len(sys.argv) > 1 and word == "New Note": up.save(sys.argv[1])
     def terminal():
         n = len(pi.uart()); pi.key("f2"); time.sleep(0.8)
