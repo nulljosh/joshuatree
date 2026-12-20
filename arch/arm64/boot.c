@@ -143,6 +143,7 @@ static void stamp(const char *s) { con_quiet = 1; uart_puts(s); while (*s && sta
 static void stamp_dec(unsigned long v) { char b[24]; int k = 23; b[k] = 0; do b[--k] = (char)('0' + v % 10); while ((v /= 10) && k); stamp(b + k); }
 #define IDLE_SYNC_CS 6000u   /* 6.87.0: a minute with no key, click or move */
 static unsigned input_last;      /* notice_now() at the last of them */
+unsigned input_quiet_cs(void) { return notice_now() - input_last; }   /* 30.7.2: llm_get.c waits while somebody is using the Pi */
 static void idle_tick(void) {   /* the work that waits for nobody to be using the Pi: CalDAV's sync (ics.c) */
     if (notice_now() - input_last >= IDLE_SYNC_CS && !apps_live() && !audio_busy() && !ask_pending() && !bt_settling()) ics_idle_sync();
 }
