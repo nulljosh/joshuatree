@@ -456,7 +456,7 @@ int con_rows_total(void);
 void con_summary(void);
 void con_wipe(void);
 extern int cur_on;
-extern int tui_face_rows;
+extern int tui_face_rows; int ask_tui(void); void con_stage_off(void); void con_stage_drop(void);
 void con_tx(char c);
 extern int fb_defer;
 extern int off_on;

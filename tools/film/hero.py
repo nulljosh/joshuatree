@@ -88,8 +88,9 @@ def shoot(out, only):
             dock("stocks"); opens(1.6); away(); live(0.8)
             for _ in range(4): d.keys("down", wait=0); live(0.8)
             shut()
-        def samantha():
-            d.keys("f2", wait=2); d.drag(960, 212, 424, -104); at(W - 1, H - 1); time.sleep(0.8); live(0.8); typed("sam what is 17*24\n"); live(1.8); typed("sam open the calendar\n"); live(6); shut(); d.close()
+        def samantha():   # 30.1.0: she fills her window, here at the right so the headline keeps the left
+            d.keys("f2", wait=2); d.drag(960, 212, 424, -104); at(W - 1, H - 1); d.text("sam\n"); time.sleep(2.5); frames.clear(); live(0.8)
+            typed("what is 17*24\n"); live(1.8); typed("open the calendar\n"); live(5); shut(); d.close()
         def hamurapi():   # the first year: enough sown and eaten, the harvest, the second
             spot("hamurapi"); opens(1.5); d.keys("ret", wait=0); live(1.5)   # the orders it opens on feed everyone and sow all it can
             for _ in range(3): d.keys("down", wait=0); live(0.4)
@@ -269,7 +270,7 @@ CUE_RE = re.compile(r"data-cues='([^']*)'")
 def sources(scene):
     """The files that draw a scene's own app, for tools/checks/landing-hero-film-check.py."""
     prog = {"files": "finder", "weather": "weather_pi", "stocks": "stocks_pi", "jmux": "panes", "kernel": "bookrank", "patois": "tonchi", "airwell": "windgate", "scrounger": "curbfind", "hamurapi": "hamurabi"}.get(scene, scene)
-    shown = {"dark": ["user/calendar.c", "arch/arm64/settings_ui.h"], "spaces": ["user/weather_pi.c", "user/notes.c"]}   # scenes with other apps in them: Calendar stayed the old one behind Settings in 27.0.0
+    shown = {"dark": ["user/calendar.c", "arch/arm64/settings_ui.h"], "spaces": ["user/weather_pi.c", "user/notes.c"], "samantha": ["arch/arm64/face_art.h"]}   # scenes with other apps in them: Calendar stayed the old one behind Settings in 27.0.0
     return shown.get(scene) or (["user/%s.c" % prog] if os.path.exists(os.path.join(ROOT, "user/%s.c" % prog)) else [])
 
 

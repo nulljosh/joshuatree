@@ -887,6 +887,7 @@ static unsigned tui_total(void) { return tui_n + (sam_state ? 1 : 0); }         
 static void tui_paint(int full) {
     static char head[TUI_W + 8], rule[TUI_W + 8], think[TUI_W + 8];
     static const char *rows[96];
+    if (full) con_tui_begin();   /* first: it settles how many rows there are */
     unsigned R = (unsigned)con_rows_total(), w = tui_width(), body = tui_body(), total = tui_total();
     const struct samd_service *sv = sam_service();   /* 15.2.0: the service, when she is asked through it first */
     char right[24]; unsigned rn = 0;
@@ -904,7 +905,6 @@ static void tui_paint(int full) {
     rows[0] = head; rows[1] = rule;
     for (unsigned r = 2; r < R && r < 96; r++) rows[r] = 0;
     for (unsigned i = start; i < end && 2 + (i - start) < 96; i++) rows[2 + (i - start)] = i < tui_n ? tui_h[i] : think;
-    if (full) con_tui_begin();
     con_tui_rows(rows, R < 96 ? R : 96);
     { unsigned same = 1, i = 0; for (; head[i] || tui_head_last[i]; i++) if (head[i] != tui_head_last[i]) { same = 0; break; }
       if (!same || full) { for (i = 0; head[i]; i++) tui_head_last[i] = head[i]; tui_head_last[i] = 0; tlog("head ", head); } }

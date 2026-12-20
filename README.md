@@ -45,7 +45,7 @@ Joshua Tree includes these open source parts:
 - [musl](https://musl.libc.org): its maths functions, for programs ported to the Pi (MIT)
 - [Qwen2.5-0.5B-Instruct](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct): the model Samantha answers with offline (Apache 2.0)
 - [Moonshine](https://github.com/moonshine-ai/moonshine): the model she hears with (MIT)
-- [Open-Meteo](https://open-meteo.com): the forecasts in Weather (CC BY 4.0)
+- [MET Norway](https://www.met.no/en) and [Open-Meteo](https://open-meteo.com): the forecasts in Weather, through [Stormy](https://stormy.jaybulb.com) (CC BY 4.0)
 - [v86](https://github.com/copy/v86): the PC emulator behind the browser demo (BSD)
 - [three.js](https://threejs.org): 3D on the website (MIT)
 - [Inter](https://rsms.me/inter/), which Tree Sans is built from, and [Noto Sans](https://fonts.google.com/noto) (SIL Open Font License)
