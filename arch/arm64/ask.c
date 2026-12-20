@@ -119,7 +119,7 @@ int con_rows_total(void);          /* main.c: text rows in the Terminal window, 
 void con_tui_begin(void);
 void con_tui_rows(const char *const *rows, unsigned n);
 void con_tui_input(const char *p, const char *s, unsigned n);
-void con_tui_end(void);
+void con_tui_end(void); void sam_fill(int on);   /* windows.c: her window fills the screen, and the Terminal's goes back */
 static int pw_on;            /* a password prompt is up (cmd.c asked for one): see ask_password */
 static char pw_label[56];
 static char sam_q[ASK_MAX + 1];
@@ -887,6 +887,7 @@ static unsigned tui_total(void) { return tui_n + (sam_state ? 1 : 0); }         
 static void tui_paint(int full) {
     static char head[TUI_W + 8], rule[TUI_W + 8], think[TUI_W + 8];
     static const char *rows[96];
+    if (full) con_tui_begin();   /* first: it settles how many rows there are */
     unsigned R = (unsigned)con_rows_total(), w = tui_width(), body = tui_body(), total = tui_total();
     const struct samd_service *sv = sam_service();   /* 15.2.0: the service, when she is asked through it first */
     char right[24]; unsigned rn = 0;
@@ -904,7 +905,6 @@ static void tui_paint(int full) {
     rows[0] = head; rows[1] = rule;
     for (unsigned r = 2; r < R && r < 96; r++) rows[r] = 0;
     for (unsigned i = start; i < end && 2 + (i - start) < 96; i++) rows[2 + (i - start)] = i < tui_n ? tui_h[i] : think;
-    if (full) con_tui_begin();
     con_tui_rows(rows, R < 96 ? R : 96);
     { unsigned same = 1, i = 0; for (; head[i] || tui_head_last[i]; i++) if (head[i] != tui_head_last[i]) { same = 0; break; }
       if (!same || full) { for (i = 0; head[i]; i++) tui_head_last[i] = head[i]; tui_head_last[i] = 0; tlog("head ", head); } }
@@ -957,6 +957,7 @@ static void tui_puts(const char *s) {   /* cmd_out while the chat view is up: wh
 }
 static void tui_enter(void) {
     if (sam_state) { kputs("sam: still thinking\n"); return; }
+    sam_fill(1);
     tui_on = 1; tui_quit = 0; tui_up = 0; tui_cn = 0; ac->len = 0;
     tui_head_last[0] = 0;
     tok_load();                                   /* reads the card now, from the main loop */
@@ -968,6 +969,7 @@ static void tui_leave(void) {
     tui_on = 0; tui_quit = 0; ac->len = 0;
     tui_log("tui| closed\n");
     con_tui_end();                                 /* the Terminal's text and the shell prompt */
+    sam_fill(0);
 }
 static void tui_escape(void) {
     if (sam_state == 2) { stop_flag = 1; tui_quit = 1; tui_paint(0); }   /* in flight: leave once she has answered */

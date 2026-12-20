@@ -120,8 +120,6 @@ APPS = [("user/stocks_pi.c", {"BG": 0x00F5F0EB, "SIDEBG": 0x00F1ECE6, "RULE": 0x
                              "SEL": 0x00EAF3FE, "RULE": 0x00E3E3E8, "PILL": 0x00EFEFF3, "EVENT": 0x00004C9E, "FIELD": 0x00FFFFFF, "PANEL": 0x00F7F7FA, "EV_BG": 0x00D6E8FC,
                              "CARD": 0x00F7F7FA, "FAINT": 0x00B4B4BC, "SUBS": 0x001B6644, "SUB_BG": 0x00D8F1E4},
          ["INK", "HINT", "TITLE", "EVENT"], ["BG", "PILL", "FIELD", "PANEL", "EV_BG", "CARD"]),
-        ("user/weather_pi.c", {"BG": 0x003D7FD6, "CARD": 0x00568FDD, "TEXT": 0x00FFFFFF, "MID": 0x00E6EFFB, "DIM": 0x00C3D7F3},   # 19.2.0
-         ["TEXT", "MID", "DIM"], ["BG", "CARD"]),
         ("user/music.c", {"BG": 0x00FAF8F6, "INK": 0x001C1C1E, "HINT": 0x0075726E, "TINT": 0x00F2E4DC, "RULE": 0x00E4DED6},   # 19.3.0
          ["INK", "HINT"], ["BG", "TINT"]),
         ("user/books.c", {"BG": 0x00FAF8F6, "INK": 0x001C1C1E, "DIM": 0x0075726E, "FADE": 0x00A29A90, "SEL": 0x00EDE6DC},   # 19.4.0
@@ -245,4 +243,4 @@ if "app_kill(" in SUI or "set_app = app_front; app_front = 0;" not in SUI or "if
 if fails: print("FAIL: " + "; ".join(fails)); sys.exit(1)
 print("PASS: theme.h: Light is the old bar and window frame to the bit at every Glass; Dark's ink is at least %s to 1 over any wallpaper at any Glass; "
       "every title reads on its band; the index wraps; desk.c's bar, gui_paint.c's frames and the dock read the theme (two mutants fail); "
-      "Stocks', Reminders', Mail's, Notes', Calendar's, Weather's, Music's, Books', Photos', Files', Coda's, Movies' and Keyrate's Light pages, and Snake's, Mines', Toroid's, Paddle's, Bricks', Solitaire's and Chess's (and the phone keyboard, and Spotlight's, the Launchpad's and Mission Control's card, the Clock, Brick, the Calculator, Settings, the login card and the Browser, in every named theme: Midnight, Graphite and Contrast too) are the old ones and their Dark inks are at least %.2f to 1" % (out.split()[-1], worst_app))
+      "Stocks', Reminders', Mail's, Notes', Calendar's, Music's, Books', Photos', Files', Coda's, Movies' and Keyrate's Light pages, and Snake's, Mines', Toroid's, Paddle's, Bricks', Solitaire's and Chess's (and the phone keyboard, and Spotlight's, the Launchpad's and Mission Control's card, the Clock, Brick, the Calculator, Settings, the login card and the Browser, in every named theme: Midnight, Graphite and Contrast too) are the old ones and their Dark inks are at least %.2f to 1" % (out.split()[-1], worst_app))

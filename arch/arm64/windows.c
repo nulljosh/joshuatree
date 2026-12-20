@@ -221,11 +221,16 @@ static void win_set(int t, int nx, int ny, int nw, int nh) {   /* the one place 
     cur_frozen--;
     fb_release();
 }
-static void sam_fill(void) {   /* 4.20.0: the Samantha tile opens her chat across the screen, menu bar to dock, so her face is the big one */
-    if (!fb || brick_live || clock_live || browser_live || settings_live || calc_front || app_front || cp != &term_p) return;
+static int sam_was[4];   /* the Terminal's place before her; [2] is 0 when there is none to go back to */
+void sam_fill(int on) {   /* 4.20.0: the Samantha tile opens her chat across the screen, menu bar to dock; 30.1.0: `sam` does too, and the Terminal is put back after */
+    if (!fb || !con_live || brick_live || clock_live || browser_live || settings_live || calc_front || app_front || cp != &term_p) return;
     int s = (int)window_scale(), top = sg(MENUBAR_H) / s + 8, bottom = gui_dock_band_top() - 22;
-    win_set(WT_MAIN, 16, top, (int)fb_w / s - 32, bottom - top);
-    uart_puts("dock Samantha: full\n");
+    int w = (int)fb_w / s - 32, h = bottom - top, full = win_lx == 16 && win_ly == top && win_lw == w && win_lh == h;
+    if (on == full) return;   /* leaving a window somebody sized: it stays */
+    if (!on) { if (sam_was[2]) win_set(WT_MAIN, sam_was[0], sam_was[1], sam_was[2], sam_was[3]); sam_was[2] = 0; return; }
+    sam_was[0] = win_lx; sam_was[1] = win_ly; sam_was[2] = win_lw; sam_was[3] = win_lh;
+    win_set(WT_MAIN, 16, top, w, h);
+    con_quiet = 1; uart_puts("dock Samantha: full\n");
 }
 void win_move_to(int nx, int ny) {   /* the front window (or the Console family's, when none is up) to this place, held whole between the menu bar and the dock's band */
     int t = drag_on || rs_on ? drag_t : WT_MAIN;
@@ -424,7 +429,7 @@ static void dock_activate_go(int slot) {   /* a dock tile, from a click, a dock 
     if (slot == 3) ics_autosync();   /* 6.43.0: Calendar syncs CalDAV first (ics.c) */
     if (slot >= SPOT_CARD0 ? app_dock_card(spot_name(slot)) : app_dock(dock_app_name(slot))) return;
     if (slot >= SPOT_CARD0) { con_quiet = 1; uart_puts("spotlight: "); uart_puts(spot_name(slot)); uart_puts(" would not load\n"); return; }   /* 6.53.0: gone from the card, or a bad image */   /* slot 1 is the Burrow tile: the file window, called Finder on the Pi */   /* Calendar, Notes, Music and Books: user/NAME.c at EL0, in its own window */
-    if (slot == 7) { ask_prefill("sam "); pane_open(&term_p); sam_fill(); ask_redraw(); con_quiet = 1; uart_puts("dock Samantha: sam ready\n"); return; }   /* 3.9.8: the Samantha tile is the Terminal with `sam ` already typed */
+    if (slot == 7) { ask_prefill("sam "); pane_open(&term_p); sam_fill(1); ask_redraw(); con_quiet = 1; uart_puts("dock Samantha: sam ready\n"); return; }   /* 3.9.8: the Samantha tile is the Terminal with `sam ` already typed */
     if (slot == 6) { pane_open(&term_p); return; }   /* dock_names[6], Terminal: the command line, in front of an open Calculator */
     console_open();
     uart_puts("dock "); uart_puts(dock_names[slot]); uart_puts(": not on ARM yet\n");
