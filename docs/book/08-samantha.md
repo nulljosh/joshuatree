@@ -118,6 +118,10 @@ Each change is saved straight away, and then the Pi reads the file back to see t
 
 `tools/checks/arm64-samset-check.py` changes twelve settings this way, restarts, and asks for each one.
 
+## Pressing it for you
+
+Version 30.10.0 took the next step after pointing. Say "press New Note" and she finds those words on the screen, rings them, and clicks the middle of them, as a hand would. "Click on Movies" chooses that folder in Files. The words she clicks are the ones the app drew, so any app that draws its buttons as text can be driven this way, which is the first piece of running the whole Pi by voice. `tools/checks/arm64-press-check.py` drives Notes and Files with no keys pressed on them at all.
+
 ## Summary
 
 Samantha is a conversation carried over a small, carefully checked set of rules. Next, how all of this is kept working.

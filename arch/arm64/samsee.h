@@ -117,6 +117,14 @@ int see_show(unsigned i) {                               /* 1 when the ring is u
     con_quiet = 1; uart_puts("see: ring "); uart_puts(e->t); uart_puts(" at "); uart_dec((unsigned)ring_r[0]); uart_putc(','); uart_dec((unsigned)ring_r[1]); uart_putc('\n');
     return 1;
 }
+int see_press(unsigned i) {                              /* 30.10.0, for 40: the ring, then a click at the middle of its words, as a hand would */
+    if (see_kind != 1 || !see_show(i)) return 0;         /* Settings and Blackcomb are the kernel's own: the ring shows the way there */
+    const struct see_word *e = &see_w[i]; struct app *was = ap; ap = &apps[see_slot];
+    app_push(2, e->x + e->w / 2, e->y - 6);
+    ap = was;
+    con_quiet = 1; uart_puts("see: pressed "); uart_puts(e->t); uart_putc('\n');
+    return 1;
+}
 void see_tick(void) {                                    /* the main loop: the ring goes when its time is up */
     if (!ring_kind || cnt_now() < ring_end) return;
     int k = ring_kind; ring_kind = 0; ring_slot = -1;
