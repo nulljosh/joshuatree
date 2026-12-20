@@ -1278,7 +1278,7 @@ p,li,.sub{text-wrap:pretty}
   function show() { btn.classList.toggle('paused', held); btn.setAttribute('aria-label', held ? 'Play the film' : 'Pause the film'); }
   function run() {
     if (held || !inView || busy) { film.pause(); return; }
-    if (!film.src) film.src = matchMedia('(max-width: 900px)').matches ? 'hero/demo-phone.mp4?v=5532377c7a' : 'hero/demo.mp4?v=735d436482';
+    if (!film.src) film.src = matchMedia('(max-width: 900px)').matches ? 'hero/demo-phone.mp4?v=ff630ef73e' : 'hero/demo.mp4?v=6dd49a0da2';
     film.play().catch(function () { held = true; show(); });   // a browser that blocks autoplay: the button starts it
   }
   film.addEventListener('playing', function () { film.classList.add('on'); });
