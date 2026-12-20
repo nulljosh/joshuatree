@@ -392,7 +392,7 @@ p,li,.sub{text-wrap:pretty}
   .sam-section h2, .film-section h2 { font-size: var(--t36); line-height: var(--lh36); font-weight: 600; letter-spacing: -0.02em; text-align: center; margin: 0 0 12px; }
   .sam-section > .sub, .film-section > .sub { text-align: center; color: var(--sub); font-size: var(--t17); line-height: var(--lh17); letter-spacing: var(--tr17); max-width: 46ch; margin: 0 auto 40px; text-wrap: balance; }
   .sam-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--s48); align-items: center; }
-  .sam-grid img { display: block; width: 100%; height: auto; border-radius: 14px; border: 1px solid var(--border); }
+  .sam-grid video { display: block; width: 100%; height: auto; border-radius: 14px; border: 1px solid var(--border); }
   .sam-facts p { margin: 0 0 var(--s24); color: var(--sub); font-size: var(--t17); line-height: var(--lh17); letter-spacing: var(--tr17); }
   .sam-facts p strong { display: block; color: var(--fg); }
   .sam-facts .sam-note { margin: 0; font-size: var(--t13); line-height: var(--lh13); letter-spacing: var(--tr13); }
@@ -804,7 +804,7 @@ p,li,.sub{text-wrap:pretty}
   <h2>Samantha works with no internet.</h2>
   <p class="sub">Hold the space bar and ask. She hears you and answers from the memory card.</p>
   <div class="sam-grid">
-    <img src="samantha-offline.webp" alt="Samantha's window with no network card in the machine: asked for the capital of France, she answers Paris" width="1140" height="750" loading="lazy" decoding="async">
+    <video class="loop" src="samantha-offline.mp4" poster="samantha-offline.webp" muted loop playsinline preload="none" width="1140" height="750" role="img" aria-label="Samantha's window with no network card in the machine: asked for the capital of France, she answers Paris"></video>
     <div class="sam-facts">
       <p><strong>She hears you.</strong> Your voice becomes words on your own machine, not on a server.</p>
       <p><strong>She answers.</strong> A small model on the card does the talking. Online, she asks a bigger one and knows more.</p>
@@ -824,8 +824,8 @@ p,li,.sub{text-wrap:pretty}
   <h2><span data-fact="apps">37</span> apps. One crashes, the rest carry on.</h2>
   <p class="sub">Every app is walled off from the others and from the kernel.</p>
   <div class="tile-grid">
-    <div class="tile"><img src="app-blackcomb.webp" alt="Blackcomb, the web browser, with this page open in it" width="1040" height="734" loading="lazy" decoding="async"><p><strong>Blackcomb.</strong> A web browser with its own engine. That is this page in it.</p></div>
-    <div class="tile"><img src="app-depths.webp" alt="Depths, a first-person maze with brick walls, a map in the corner" width="1040" height="734" loading="lazy" decoding="async"><p><strong>Depths.</strong> Six levels down, in 3D, with things that bite.</p></div>
+    <div class="tile"><video class="loop" src="app-blackcomb.mp4" poster="app-blackcomb.webp" muted loop playsinline preload="none" width="1040" height="734" role="img" aria-label="Blackcomb, the web browser, with this page open in it"></video><p><strong>Blackcomb.</strong> A web browser with its own engine. That is this page in it.</p></div>
+    <div class="tile"><video class="loop" src="app-depths.mp4" poster="app-depths.webp" muted loop playsinline preload="none" width="1040" height="734" role="img" aria-label="Depths, a first-person maze with brick walls, a map in the corner"></video><p><strong>Depths.</strong> Six levels down, in 3D, with things that bite.</p></div>
   </div>
 </section>
 
@@ -1022,7 +1022,7 @@ p,li,.sub{text-wrap:pretty}
     </div>
   </nav>
   <div class="foot-bar">
-    <p class="foot-meta">Joshua Tree v<span data-fact="version">30.0.1</span> &middot; Apache License 2.0 &middot; &copy; 2026 Joshua Trommel &middot; Made with <span class="heart">&hearts;</span> in Vancouver, BC</p>
+    <p class="foot-meta">Joshua Tree v<span data-fact="version">30.0.2</span> &middot; Apache License 2.0 &middot; &copy; 2026 Joshua Trommel &middot; Made with <span class="heart">&hearts;</span> in Vancouver, BC</p>
   </div>
   <div class="foot-landscape" aria-hidden="true"><canvas></canvas></div>
 </footer>
@@ -1285,7 +1285,11 @@ p,li,.sub{text-wrap:pretty}
     var text = ''; for (var i = 0; i < cues.length && cues[i][0] <= film.currentTime + 0.1; i++) text = cues[i][1];
     if (text && text !== said && window.jtEyebrow) { said = text; window.jtEyebrow.hold(text); }
   });
-  btn.addEventListener('click', function () { held = !held; show(); run(); });
+  btn.addEventListener('click', function () { held = !held; show(); run(); loops.forEach(turn); });
+  // 30.0.2: the windows further down move too, each only while it is on screen; the film's pause button and Reduced motion stop them all.
+  var loops = [].slice.call(document.querySelectorAll('video.loop'));
+  function turn(v) { if (held || !v.seen) v.pause(); else v.play().catch(function () {}); }
+  if ('IntersectionObserver' in window) loops.forEach(function (v) { new IntersectionObserver(function (es) { v.seen = es[es.length - 1].isIntersecting; turn(v); }, { threshold: 0.3 }).observe(v); });
   window.jtFilm = { hold: function (on) { busy = on; run(); } };   // the live machine is over it
   show(); btn.hidden = false;
   function start() {

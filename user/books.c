@@ -19,7 +19,6 @@
 #include "libjt/hires.h"
 #include "libjt/stdlib.h"
 #ifdef __aarch64__
-#include "libjt/mascot.h"   /* the Pi build draws the mascot on the empty library */
 #endif
 
 /* 19.4.0: each colour is a pair, Dark's first, Notes' own pairs; draw() asks the theme (jt_dark, JT_SYS_THEME) and so
@@ -293,9 +292,9 @@ static void draw_library(void) {
     if (nbk == 0) {
 #ifdef __aarch64__
         const char *cap = "No books yet", *hint = "Put a .TXT file in JT/BOOKS.";
-        jt_mascot_draw(&win, W / 2, LIST_Y, 96);
-        jt_text_draw(&win, JT_FACE_BODY, (W - jt_text_width(JT_FACE_BODY, cap)) / 2, LIST_Y + 108, INK, cap);
-        jt_text_draw(&win, JT_FACE_BODY, (W - jt_text_width(JT_FACE_BODY, hint)) / 2, LIST_Y + 134, DIM, hint);
+        int cy = H / 2 - 24;   /* 30.0.2: the words alone, in the middle: no tree inside the apps */
+        jt_text_draw(&win, JT_FACE_BODY, (W - jt_text_width(JT_FACE_BODY, cap)) / 2, cy, INK, cap);
+        jt_text_draw(&win, JT_FACE_BODY, (W - jt_text_width(JT_FACE_BODY, hint)) / 2, cy + 26, DIM, hint);
 #else
         jt_text_draw(&win, JT_FACE_BODY, MARGIN, LIST_Y, DIM, "No books yet. Put a .TXT file in JT/BOOKS.");
 #endif

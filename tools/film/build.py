@@ -157,10 +157,17 @@ def shoot(job):
     return path
 
 
-def stills():   # 30.0.1: the landing's three window pictures, cut from the same clips, so they are as new as the film
-    for name, clip, when, box in (("app-blackcomb", "itself", 7, (864, 69, 1904, 803)), ("app-depths", "depths", 1.2, (864, 91, 1904, 825)), ("samantha-offline", "offline", -.5, (37, 72, 1177, 822))):
-        png = subprocess.run(["ffmpeg", "-v", "error", "-sseof" if when < 0 else "-ss", str(when), "-i", at(CLIP % clip), "-frames:v", "1", "-f", "image2pipe", "-c:v", "png", "-"], stdout=subprocess.PIPE, check=True).stdout
-        Image.open(io.BytesIO(png)).convert("RGB").crop(box).save(at("landing/%s.webp" % name), quality=84, method=6)
+LOOPS = (("app-blackcomb", "itself", 1, 8.5, 0, 7, (864, 69, 1904, 803)), ("app-depths", "depths", .3, 11.7, 0, 1.2, (864, 91, 1904, 825)),
+         ("samantha-offline", "offline", 0, 4.7, 2, 4.4, (37, 72, 1177, 822)))   # name, clip, start, seconds, seconds its last frame is held, the still, the window
+
+
+def loops():   # 30.0.2: the landing's three windows move: silent loops cut from the film's own clips, and a still of each to wait behind
+    for name, clip, start, secs, hold, when, (x0, y0, x1, y1) in LOOPS:
+        src, crop = at(CLIP % clip), "crop=%d:%d:%d:%d" % (x1 - x0, y1 - y0, x0, y0)
+        png = subprocess.run(["ffmpeg", "-v", "error", "-ss", str(when), "-i", src, "-frames:v", "1", "-vf", crop, "-f", "image2pipe", "-c:v", "png", "-"], stdout=subprocess.PIPE, check=True).stdout
+        Image.open(io.BytesIO(png)).convert("RGB").save(at("landing/%s.webp" % name), quality=84, method=6)
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(start), "-t", str(secs), "-i", src, "-an", "-vf", crop + ",tpad=stop_mode=clone:stop_duration=%s" % hold,
+                        "-c:v", "libx264", "-preset", "slow", "-crf", "26", "-pix_fmt", "yuv420p", "-movflags", "+faststart", at("landing/%s.mp4" % name)], check=True)
 
 
 if __name__ == "__main__":
@@ -172,6 +179,6 @@ if __name__ == "__main__":
                         "-maxrate", "4M", "-bufsize", "8M", "-pix_fmt", "yuv420p", "-c:a", "copy", "-shortest", "-movflags", "+faststart", a.out], check=True)
         if os.path.abspath(a.out) == FILM:
             Image.open(parts[-1] + ".png").save(POSTER, quality=86, optimize=True)
-            stills()
+            loops()
             open(at("landing/film-major.txt"), "w").write("%s %s\n" % (major, hashlib.sha256(open(FILM, "rb").read()).hexdigest()))
     print("film: %.1f s, %d shots, ends on version %s, %.1f MB -> %s" % (FRAME[-1] / FPS, len(SHOTS), major, os.path.getsize(a.out) / 1e6, a.out))
