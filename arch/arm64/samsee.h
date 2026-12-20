@@ -81,12 +81,13 @@ unsigned see_words(void) {                               /* how many, in reading
     return see_n;
 }
 const char *see_word_at(unsigned i) { return i < see_n ? see_w[i].t : 0; }
+#define RING_INK 0x00E08A1Eu
 /* The ring: a rounded outline round one of those words for four seconds, drawn again over each frame the app presents. It never clicks. */
 static void ring_draw(void) {
     if (ring_slot < 0 && ring_kind < 2) return;
     int x = ring_r[0], y = ring_r[1], w = ring_r[2], h = ring_r[3], s = (int)window_scale();
-    for (int t = 0; t < 3 * s; t++) {                    /* white outside, the accent inside: it shows on any window */
-        unsigned c = t < s ? 0x00FFFFFF : ui_accent; int r = 8 * s - t, x0 = x * s + t, y0 = y * s + t, x1 = (x + w) * s - 1 - t, y1 = (y + h) * s - 1 - t;
+    for (int t = 0; t < 4 * s; t++) {                    /* ochre between two white lines: it shows on any window, and on a button in the accent */
+        unsigned c = t < s || t >= 3 * s ? 0x00FFFFFF : RING_INK; int r = 14 * s - t, x0 = x * s + t, y0 = y * s + t, x1 = (x + w) * s - 1 - t, y1 = (y + h) * s - 1 - t;
         window_fill_rect_phys(x0 + r, y0, x1 - x0 - 2 * r + 1, 1, c); window_fill_rect_phys(x0 + r, y1, x1 - x0 - 2 * r + 1, 1, c);
         window_fill_rect_phys(x0, y0 + r, 1, y1 - y0 - 2 * r + 1, c); window_fill_rect_phys(x1, y0 + r, 1, y1 - y0 - 2 * r + 1, c);
         for (int a = 0, b = r; a <= b; a++) {            /* the four corners, an eighth at a time */
@@ -110,7 +111,7 @@ int see_show(unsigned i) {                               /* 1 when the ring is u
         if (!app_front || app_top != see_slot) { ap = a; app_raise(); }
         ox = a->lx + 8; oy = a->ly + 32;
     } else { if (see_kind == 2 ? !settings_live : !browser_live) return 0; ox = win_lx; oy = win_ly; }
-    ring_r[0] = ox + e->x - 8; ring_r[1] = oy + e->y - 17; ring_r[2] = e->w + 16; ring_r[3] = 26;
+    ring_r[0] = ox + e->x - 17; ring_r[1] = oy + e->y - 23; ring_r[2] = e->w + 34; ring_r[3] = 36;   /* round the button, not only its word */
     ring_kind = see_kind; ring_slot = see_kind == 1 ? see_slot : -1; ring_end = cnt_now() + 4 * cnt_hz();
     cur_hide(); ring_draw(); cur_show();
     con_quiet = 1; uart_puts("see: ring "); uart_puts(e->t); uart_puts(" at "); uart_dec((unsigned)ring_r[0]); uart_putc(','); uart_dec((unsigned)ring_r[1]); uart_putc('\n');
