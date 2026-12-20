@@ -112,7 +112,7 @@ sam_cfg.h: sam_cfg.sh FORCE
 	@./sam_cfg.sh
 wifi_cfg.h: wifi_cfg.sh FORCE
 	@./wifi_cfg.sh
-ask.o: ask.c home.h samdirect.h sam_cfg.h tls.h ../../drivers/http.h ../../drivers/net.h
+ask.o: ask.c home.h samdirect.h samlocal.h samapps.h samknow.h samplan.h sam_cfg.h tls.h ../../drivers/http.h ../../drivers/net.h
 	$(NETCC) -c ask.c -o $@
 pi-ask.o: ask.c home.h samdirect.h sam_cfg.h tls.h ../../drivers/http.h ../../drivers/net.h
 	$(NETCC) -DPI_BUILD -c ask.c -o $@
@@ -184,7 +184,7 @@ SDOBJ = emmc.o fat.o ufile.o settings.o lang.o auth_kdf.o accounts.o login.o sud
 PISDOBJ = pi-emmc.o fat.o ufile.o pi-settings.o lang.o auth_kdf.o accounts.o login.o sudo.o limits.o home.o snap.o keychain.o age.o
 fat.o: ../../drivers/fat.c ../../drivers/fat.h ../../drivers/blockdev.h
 	$(SDCC) -c $< -o $@
-ufile.o: ufile.c home.h emmc.h ../../drivers/fat.h
+ufile.o: ufile.c samfiles.h sammem.h ../../user/libjt/id3.h home.h emmc.h ../../drivers/fat.h
 	$(SDCC) -c $< -o $@
 # Settings (3.13.0): the choices, JT/SETTINGS.TXT and the version the About page shows, read from VERSION at build time.
 settings.o: settings.c audio.h emmc.h theme.h ../../drivers/fat.h ../../VERSION
@@ -248,7 +248,7 @@ ujt_stdlib.o: $(UJT)/stdlib.c $(UJT)/stdlib.h $(UJT)/ctype.h $(UJT)/string.h ../
 	$(UCC) -c $< -o $@
 ujt_wav.o: $(UJT)/wav.c $(UJT)/wav.h
 	$(UCC) -c $< -o $@
-ujt_mp3.o: $(UJT)/mp3.c $(UJT)/mp3.h $(UJT)/stdlib.h $(UJT)/string.h ../../third_party/minimp3/minimp3.h
+ujt_mp3.o: $(UJT)/mp3.c $(UJT)/mp3.h $(UJT)/id3.h $(UJT)/stdlib.h $(UJT)/string.h ../../third_party/minimp3/minimp3.h
 	$(UFPCC) -I../../third_party/minimp3 -c $< -o $@
 ujt_png.o: $(UJT)/png.c ../../drivers/png.c ../../drivers/inflate.c ../../drivers/png.h ../../drivers/inflate.h $(UJT)/stdlib.h $(UJT)/string.h
 	$(UCC) -c $< -o $@
@@ -361,7 +361,7 @@ MAINSRC = main.c virtio.c boot.c desk.c keys.c windows.c appwin.c pointer.c cras
 # Each rule sets MAINFLAGS_PART (a target-specific variable, so flags holding commas, like APP_NAME=a,b,c, survive)
 # and runs MAINLINK.
 MAINLINK = set -e; for f in $(MAINSRC); do $(CC) $(MAINFLAGS_PART) -c $$f -o $@.$${f%.c}.o; done; ld.lld -r -o $@ $(patsubst %.c,$@.%.o,$(MAINSRC))
-MAINDEP = ../../VERSION ../../kernel/smpwork.h virtio.h kmain.h debug.h theme.h settings_ui.h users_ui.h login_ui.h login.h sudo.h glyphs.h screen_idle.h trackpad.h battery.h bt.h notice.h brick.h brick_ui.h browser_ui.h mascot_art.h face_art.h power.h clock_ui.h audio.h ../../kernel/gui_paint.h ../../kernel/dock_geom.h ../../kernel/icon_art.h
+MAINDEP = ../../VERSION samsee.h sam_ui.h ../../kernel/smpwork.h virtio.h kmain.h debug.h theme.h settings_ui.h users_ui.h login_ui.h login.h sudo.h glyphs.h screen_idle.h trackpad.h battery.h bt.h notice.h brick.h brick_ui.h browser_ui.h mascot_art.h face_art.h power.h clock_ui.h audio.h ../../kernel/gui_paint.h ../../kernel/dock_geom.h ../../kernel/icon_art.h
 main.o: MAINFLAGS_PART = $(MAINFLAGS)
 main.o: $(MAINSRC) $(MAINDEP)
 	$(MAINLINK)

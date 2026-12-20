@@ -310,6 +310,8 @@ int sc(int v);
 void settings_close(void);
 int settings_key(unsigned code);
 extern int settings_live;
+extern int see_on;               /* samsee.h: Samantha looks at a window the kernel draws */
+void see_gui(int x, int y, const char *s, int w); void see_tick(void); void see_start(void); int see_ready(void); const char *see_name(void); unsigned see_words(void); const char *see_word_at(unsigned i); int see_show(unsigned i); int see_any(void);
 #define SPOT_FINDER (GUI_ICON_COUNT + 6)  /* 3.14.0: the Finder, user/finder.c at EL0; the dock has no Finder tile, so Spotlight and Samantha's open reach it */
 int spot_hmax(void);
 int spot_key(unsigned code);

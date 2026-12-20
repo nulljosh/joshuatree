@@ -133,11 +133,27 @@ int feeds_weather_of(const char *town, char *out, unsigned cap) {   /* 26.24.0, 
     url[k] = 0;
     return weather_get(url, out, cap);
 }
-int feeds_weather_stale(void) { return net_get_gateway() && !(weather_len && fresh(weather_at, WEATHER_FRESH_S)); }
+/* 30.4.0: the town the person told Samantha to show (TOWN.TXT, samfiles.h); none is wherever the Pi is. Read here, on the desktop's
+   own time and never in the fetch beside it; a reading for another town is not shown as this one's. */
+unsigned town_get(char *out);   /* ufile.c */
+static char weather_town[41];
+static void weather_where(void) {
+    char t[41]; unsigned i = 0; town_get(t);
+    while (t[i] && t[i] == weather_town[i]) i++;
+    if (t[i] == weather_town[i]) return;
+    for (i = 0; (weather_town[i] = t[i]); i++) ;
+    weather_len = 0;
+}
+int feeds_weather_put(const char *txt) {   /* a reading Samantha fetched for the town she has just kept */
+    unsigned n = 0; weather_where(); while (txt[n] && n < sizeof weather_txt) n++;
+    for (unsigned i = 0; i < n; i++) weather_txt[i] = txt[i];
+    weather_len = n; weather_at = cnt_now(); return 1;
+}
+int feeds_weather_stale(void) { weather_where(); return net_get_gateway() && !(weather_len && fresh(weather_at, WEATHER_FRESH_S)); }
 void feeds_weather(void) {   /* the same: a failed fetch keeps the last good reading */
     if (!net_get_gateway()) { kputs("weather: no network, no reading\n"); return; }
     if (weather_len && fresh(weather_at, WEATHER_FRESH_S)) { kputs("weather: reading still fresh, kept\n"); return; }
-    int n = weather_get(WEATHER_URL, weather_txt, sizeof weather_txt);
+    int n = weather_town[0] ? feeds_weather_of(weather_town, weather_txt, sizeof weather_txt) : weather_get(WEATHER_URL, weather_txt, sizeof weather_txt);
     if (n) { weather_len = (unsigned)n; weather_at = cnt_now(); }
     kputs(n ? "weather: live reading fetched\n" : "weather: could not fetch a reading\n");
 }
@@ -158,5 +174,5 @@ int feeds_read(const char *leaf, char *buf, unsigned cap) {
     return (int)k;
 }
 void feeds_for(const char *app) {   /* appwin.c's app_go, before an app starts: the data it reads, fetched now */
-    if (named(app, "WEATHER")) feeds_weather();   /* 7.7.0: Stocks asks itself (JT_SYS_FEED), with its own watchlist */
+    if (named(app, "WEATHER")) { weather_where(); feeds_weather(); }   /* 7.7.0: Stocks asks itself (JT_SYS_FEED), with its own watchlist */
 }

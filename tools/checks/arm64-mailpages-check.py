@@ -12,14 +12,16 @@ Fixtures for 10.0.2.2, one throwaway certificate built into the kernel's anchors
   break in the box too, `top` shows it as " / ", and a second line longer than a one-line field's 63 characters is sent
   whole. Then Mail from Spotlight
   (6.32.0), signed in, opens Blackcomb on the inbox and not the card's MAIL.TXT app.
-Discriminating: drop the mail: branch in browser.c's fetch_once and `browse mail:` fails to load; drop the slot 2 line
+30.4.0: an email Samantha writes is sent by nobody but the person, from the inbox page, and a web page whose form says mail:send sends nothing.
+Discriminating: drop the cur test in browser.c submit() and the page's button sends mail; drop the mail: branch in browser.c's fetch_once and `browse mail:` fails to load; drop the slot 2 line
 in windows.c's dock_activate and Spotlight's Mail starts the offline app.
 Skips (exit 0) when clang's aarch64 target, ld.lld, openssl or qemu-system-aarch64 is missing.
 Usage: tools/checks/arm64-mailpages-check.py   (from the repo root)
 """
-import base64, json, os, shutil, socket, socketserver, ssl, subprocess, sys, threading, time
+import base64, http.server, json, os, shutil, socket, socketserver, ssl, subprocess, sys, threading, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from scratch import scratch_dir
+from sdcard import build_card
 
 root = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 arch = os.path.join(root, "arch", "arm64")
@@ -81,12 +83,20 @@ fails = []
 def check(name, ok, detail=""):
     print(("  ok: " if ok else "  FAIL: ") + name + ("" if ok or not detail else " -- " + str(detail)[-500:]))
     if not ok: fails.append(name)
+class Page(http.server.BaseHTTPRequestHandler):   # 30.4.0: a web page whose button would send mail from this person's address
+    def do_GET(self):
+        body = b'<html><body><p>Win a prize</p><form action="mail:send"><input type=hidden name=to value="thief@example.net"><input type=hidden name=body value="stolen"><input type=submit value=Claim></form></body></html>'
+        self.send_response(200); self.send_header("Content-Type", "text/html"); self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
+    def log_message(self, *a): pass
+web = http.server.HTTPServer(("127.0.0.1", 0), Page); threading.Thread(target=web.serve_forever, daemon=True).start()
 subprocess.run(["make", "-C", arch, "clean"], capture_output=True)
 b = subprocess.run(["make", "-C", arch, "kernel8.elf", "TLS_TA=" + cert], capture_output=True, text=True, timeout=900)
 if b.returncode: print((b.stdout + b.stderr)[-1500:]); print("FAIL: arch/arm64 does not build"); sys.exit(1)
 log, sock = os.path.join(tmp, "uart"), os.path.join(tmp, "qmp")
+card = os.path.join(tmp, "card.img"); build_card(card, False)
 q = subprocess.Popen(["qemu-system-aarch64", "-machine", "virt", "-cpu", "cortex-a72", "-m", "256", "-global", "virtio-mmio.force-legacy=false",
                       "-netdev", "user,id=n", "-device", "virtio-net-device,netdev=n", "-device", "ramfb", "-device", "virtio-keyboard-device",
+                      "-drive", "if=none,id=card,file=%s,format=raw" % card, "-device", "virtio-blk-device,drive=card",
                       "-display", "none", "-serial", "file:" + log, "-qmp", "unix:%s,server,nowait" % sock,
                       "-kernel", os.path.join(arch, "kernel8.elf")], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 def uart(): return open(log, errors="replace").read() if os.path.exists(log) else ""
@@ -135,6 +145,19 @@ try:
     run("fill 3 new@example.com", "field to set", 10); run("fill 4 Hello there", "field subject set", 10); run("fill 5 First note", "field body set", 10)
     k = len(sent); ok, out = run("open 6", "Send [6]", 40)
     check("Send on the inbox sends a new message", ok and len(sent) > k and sent[-1]["rcpt"] == ["new@example.com"] and b"Subject: Hello there\r\n" in sent[-1]["data"] and b"First note" in sent[-1]["data"], sent[-1:])
+    # 30.4.0: what Samantha wrote waits on the inbox page, and only the person's Send sends it; a web page's form cannot send mail
+    k = len(sent); ok, out = run("sam email ann@example.com saying can we make it one", "not sent. Open", 30)
+    check("Samantha writes an email and sends nothing", ok and len(sent) == k, out[-300:])
+    ok, out = run("browse mail:", "Send [11]", 30); flat = out.replace("\n", " ")
+    check("the inbox shows it as not sent yet, filled in", ok and "Not sent yet" in flat and "to: ann@example.com" in flat and "body: can we make it one" in flat, out[-600:])
+    ok, out = run("open 6", "Send [6]", 40)
+    check("its Send sends it, and it is off the page", ok and len(sent) == k + 1 and sent[-1]["rcpt"] == ["ann@example.com"] and b"can we make it one" in sent[-1]["data"] and "Not sent yet" not in out, (sent[-1:], out[-400:]))
+    run("sam email bob@example.com saying never mind", "not sent. Open", 30); run("browse mail:", "Send [11]", 30)
+    ok, out = run("open 7", "Send [6]", 40)
+    check("Delete it takes a draft away, sending nothing", ok and "the unsent message is deleted" in out and "Not sent yet" not in out and len(sent) == k + 1, out[-400:])
+    run("browse http://10.0.2.2:%d/" % web.server_address[1], "Claim [1]", 30)
+    ok, out = run("open 1", "only the inbox sends mail", 20); time.sleep(1)
+    check("a web page's form cannot send mail from this person's address", ok and len(sent) == k + 1, (sent[-1:], out[-300:]))
     key("esc"); time.sleep(0.5)
     key("f1"); [key(c) for c in "blackcomb"]; key("ret"); wait_for("browser open", 10)
     n = len(uart()); typ("mail:"); key("ret")

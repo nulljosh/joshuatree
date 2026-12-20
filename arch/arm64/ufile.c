@@ -591,6 +591,29 @@ void ufile_mkdirs(const char *path) {
 #define REMIND_N 24      /* user/remindpi.c MAXR and TEXT_N - 1 */
 #define REMIND_LEN 47
 void app_reload(const char *name);   /* appwin.c */
+/* 30.7.0, for 34: what the last writer below should have left on the card, and whether it is there. Read back from the file, on its own
+   path, so a write that said yes and kept nothing is caught. samplan.h asks after each step. */
+static char pf_path[32], pf_text[60]; static unsigned pf_n; static int pf_not;
+void proof_clear(void) { pf_path[0] = 0; }
+static void proof_of(const char *path, const char *t, unsigned n, int gone) {
+    unsigned i = 0; for (; path[i] && i < sizeof pf_path - 1; i++) pf_path[i] = path[i];
+    pf_path[i] = 0; pf_n = n < sizeof pf_text ? n : sizeof pf_text; pf_not = gone;
+    for (i = 0; i < pf_n; i++) pf_text[i] = t[i];
+}
+int proof_holds(void) {   /* 1 it is there, 0 it is not, -1 nothing was to be written */
+    static char b[2048]; char walk[32], *leaf, hb[HOME_DIR_MAX + 1]; int found = 0;
+    if (!pf_path[0]) return -1;
+    for (unsigned i = 0; i < sizeof walk; i++) walk[i] = pf_path[i];
+    if (path_enter(walk, 1, &leaf, 0, cur_home(hb))) return pf_not;
+    for (unsigned at = 0; !found; ) {
+        int got = fat_read_at(leaf, at, b, sizeof b); if (got <= 0) break;
+        for (int i = 0; !found && i + (int)pf_n <= got; i++) { unsigned k = 0; while (k < pf_n && b[i + (int)k] == pf_text[k]) k++; found = k == pf_n; }
+        if (got < (int)sizeof b) break;
+        at += sizeof b - sizeof pf_text;
+    }
+    path_leave();
+    return found != pf_not;
+}
 int note_add(const char *t, unsigned n) {
     char p[32] = "NOTES/NOTES/N0000000.TXT", walk[32], *leaf, c, hb[HOME_DIR_MAX + 1];
     if (!n || !sd_ready()) return 0;
@@ -602,6 +625,8 @@ int note_add(const char *t, unsigned n) {
     for (unsigned k = 1; k < 10000; k++) {
         for (int i = 7, v = (int)k; i >= 1; i--, v /= 10) leaf[i] = (char)('0' + v % 10);
         if (fat_read_at(leaf, 0, &c, 1) >= 0) continue;   /* taken */
+        p[12] = 'N'; for (int i = 0; i < 8; i++) p[12 + i] = leaf[i];
+        proof_of(p, t, n, 0);
         ok = fat_replace_file(leaf, t, n);
         break;
     }
@@ -621,6 +646,7 @@ int remind_add(const char *t, unsigned n) {
     char walk[16] = "REMINDER.TXT", *leaf, hb[HOME_DIR_MAX + 1];
     if (!n) return 0;
     if (n > REMIND_LEN) n = REMIND_LEN;
+    proof_of("REMINDER.TXT", t, n, 0);
     if (path_enter(walk, 1, &leaf, 1, cur_home(hb))) return 0;
     int got = read_whole(leaf, in, sizeof in - 1), full = 0, ok = 0;
     unsigned o = 0, items = 0, put = 0;
@@ -651,6 +677,7 @@ int event_add(const char *date, const char *t, unsigned n) {
     static char in[EVENT_N * 64 + 1], out[sizeof in + 64];
     char walk[16] = "EVENTS.TXT", *leaf, hb[HOME_DIR_MAX + 1];
     if (!n) return 0;
+    proof_of("EVENTS.TXT", t, n < 20 ? n : 20, 0);   /* a day holds 40 letters, and may have had some */
     if (path_enter(walk, 1, &leaf, 1, cur_home(hb))) return 0;
     int got = read_whole(leaf, in, sizeof in - 1), r = 0;
     unsigned o = 0, days = 0, put = 0;
@@ -688,6 +715,7 @@ int watch_set(const char *sym, unsigned n, int on) {
     static const char start[] = "AAPL\nMSFT\nGOOGL\nAMZN\nTSLA\nNVDA\nMETA\nNFLX\n";
     char in[256], out[8 * 12 + 16], walk[16] = "WATCH.TXT", *leaf, hb[HOME_DIR_MAX + 1];
     if (!n || n > 10) return 0;
+    proof_of("WATCH.TXT", sym, n, !on);
     if (path_enter(walk, 1, &leaf, 1, cur_home(hb))) return 0;
     int got = read_whole(leaf, in, sizeof in - 1), r;
     if (got == -2) { path_leave(); return 0; }
@@ -713,6 +741,8 @@ int watch_set(const char *sym, unsigned n, int on) {
     if (r == 1) app_reload("stocks");
     return r;
 }
+#include "samfiles.h"   /* 30.4.0: the town Weather shows, a draft in Mail, a song by its name */
+#include "sammem.h"     /* 30.5.0: what Samantha was asked to remember */
 /* 16.2.0: the release image carries plankc (userapps.S) and its runtime. The runtime goes where plankc reads it, PLANKC/RT.PK in
    the app root, when the one there is missing or another version's. Nothing in a build without PLANKC_APP=. */
 extern const char plankc_rt[]; extern const unsigned long plankc_rt_len;

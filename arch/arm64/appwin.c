@@ -79,13 +79,16 @@ static void app_blit(void) {
         blit_grow(x0 + (int)x * s, x0 + (int)x * s + s, y0 + (int)y * s); blit_grow(x0 + (int)x * s, x0 + (int)x * s + s, y0 + (int)y * s + s - 1);
     }
 }
-void app_paint(void) {   /* the frame, then the last frame the app presented */
-    if (ap->min) return;   /* 6.5.0: a minimized window draws nothing until the dock brings it back */
-    char t[16]; unsigned n = 0;
-    for (const char *p = app_cur ? app_cur->name : "app"; *p && n < sizeof t - 1; p++, n++) t[n] = n ? *p : (char)(*p & ~32);   /* "calendar" is titled Calendar */
+static void app_title(const struct user_app *c, char t[16]) {   /* the name on its window, which is the one a person knows */
+    unsigned n = 0;
+    for (const char *p = c ? c->name : "app"; *p && n < 15; p++, n++) t[n] = n ? *p : (char)(*p & ~32);   /* "calendar" is titled Calendar */
     t[n] = 0;
     if (n == 6 && t[0] == 'F' && t[1] == 'i' && t[2] == 'n' && t[3] == 'd') { t[2] = 'l'; t[3] = 'e'; t[4] = 's'; t[5] = 0; }   /* 26.28.0: finder is Files, as its dock tile says */
     if (n == 8 && t[0] == 'H' && t[7] == 'i') t[6] = 'p';   /* hamurabi is shown as Hamurapi (the store name Hamurabi was taken) */
+}
+void app_paint(void) {   /* the frame, then the last frame the app presented */
+    if (ap->min) return;   /* 6.5.0: a minimized window draws nothing until the dock brings it back */
+    char t[16]; app_title(app_cur, t);
     int s = (int)window_scale();
     fb_hold();   /* the frame, the content and the arrow reach the screen as one copy */
     cur_hide();
@@ -175,6 +178,19 @@ void app_reload(const char *name) {   /* 16.2.0: a file this open app shows chan
         struct app *was = ap; ap = &apps[k]; app_push(6, 0, 0); ap = was;
     }
 }
+int app_tell(const char *name, const char *words, unsigned n) {   /* 30.4.0: new words for an app that is open (JT_SYS_ARGS), and JT_EV_RELOAD to read them; 0 when it is not open */
+    void ufile_args_now(unsigned slot, const char *s, unsigned n);   /* ufile.c */
+    for (unsigned k = 0; k < APP_SLOTS; k++) {
+        const struct user_app *c = apps[k].cur; unsigned i = 0;
+        if (!c) continue;
+        while (name[i] && name[i] == c->name[i]) i++;
+        if (name[i] || c->name[i]) continue;
+        ufile_args_now(k, words, n);
+        struct app *was = ap; ap = &apps[k]; app_push(6, 0, 0); ap = was;
+        return 1;
+    }
+    return 0;
+}
 static void st32(unsigned long a, unsigned v) { for (int i = 0; i < 4; i++) ((unsigned char *)a)[i] = (unsigned char)(v >> (8 * i)); }   /* any alignment: the pointer is the program's */
 /* JT_SYS_WINDOW_OPEN: only for an app the scheduler runs (the boot self-test gets -ENODEV, as i386 answers a program run
    from the text shell). The first call maps the buffer, zeroed, EL0 read-write and never executable, and puts the window up
@@ -204,6 +220,7 @@ long app_window_open(unsigned long info, unsigned long flags) {
     st32(info + 12, 0); st32(info + 16, (unsigned)(UB + UP_WIN)); st32(info + 20, (unsigned)((UB + UP_WIN) >> 32));
     return 0;
 }
+#include "samsee.h"     /* 33: the words of the front window, for Samantha, and the ring she draws round one */
 /* JT_SYS_TEXT2 (3.9.0): one run of Tree Sans into the device-size window buffer, for an app that opened it hi-res. The
    request is user/jtsys.h's struct jt_text2 (LP64). Each byte is drawn alone at the pen, which then moves by that byte's
    own advance from the app, so the app's 1x layout carries over exactly while the glyphs are rasterised at twice the size
@@ -228,6 +245,7 @@ long app_text(unsigned long req) {
         text_draw(which[face], one, x, y, px, rgb, buf, (unsigned)bw, bw, bh);
         x += ((const unsigned char *)adv)[i];
     }
+    if (see_stage == 2 && see_slot == (int)ap->slot) see_note(t->x / k, y / k, (x - t->x) / k, (const char *)sp, n);
     return x;
 }
 /* 28.1.0: a theme or an accent turned in Settings reaches the apps behind it when they next draw. Their first frames after it are
@@ -248,11 +266,12 @@ long app_window_poll(unsigned long ev, unsigned long flags) {
             if (app_rs_log) { uart_puts(" redrawn "); uart_dec(app_bw); uart_putc('x'); uart_dec(app_bh); uart_putc('\n'); app_rs_log = 0; }   /* the first frame in the buffer a resize gave it */
             else uart_puts(" first frame\n");
         }
-        app_shown = 1;
+        app_shown = 1; see_frame();
         if (app_front && app_top == (int)ap->slot && !spot_live) {
             int s = (int)window_scale();
             (void)s;
             fb_hold(); cur_hide(); app_blit(); if (blit_x1 > blit_x0) { fb_flush(blit_x0, blit_y0, blit_x1 - blit_x0, blit_y1 - blit_y0); ap->flushed += (unsigned long)(blit_x1 - blit_x0) * (unsigned long)(blit_y1 - blit_y0); } cur_show(); fb_release();
+            ring_frame();
 #ifdef FB_TRACE   /* 21: the first present that changed the screen after a key, the key to the scanout */
             if (ap->echo_t0 && blit_x1 > blit_x0 && app_qh == app_qt) {
                 con_quiet = 1; uart_puts("M3c echo "); uart_puts(app_cur->name); uart_putc(' '); uart_dec((unsigned)((cnt_now() - ap->echo_t0) * 1000000 / cnt_hz())); uart_puts(" us\n");
@@ -266,6 +285,7 @@ long app_window_poll(unsigned long ev, unsigned long flags) {
     }
     if (app_qh == app_qt) return -11;
     unsigned i = app_qh++ % APP_EVQ;
+    see_event(app_q[i].kind);
     st32(ev, app_q[i].kind); st32(ev + 4, (unsigned)app_q[i].a); st32(ev + 8, (unsigned)app_q[i].b);
     if (app_q[i].kind == 5 || app_q[i].kind == 6) return 1;   /* a drag is many events a second: not logged */
     con_quiet = 1; uart_puts("M3c event "); uart_puts(app_q[i].kind == 1 ? "key " : app_q[i].kind == 4 ? "resize " : "click "); uart_dec((unsigned)app_q[i].a);

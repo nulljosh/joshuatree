@@ -84,7 +84,15 @@ static const struct { const char *w; unsigned f; } l_words[] = {
     {"outside", L_HERE}, {"here", L_HERE}, {"current", L_HERE}, {"like", L_HERE}, {"what", L_ASKS}, {"whats", L_ASKS}, {"how", L_ASKS}, {"hows", L_ASKS},
     {"is", 0}, {"right", 0}, {"tell", 0}, {"me", 0}, {"please", 0}, {"can", 0}, {"you", 0}, {"could", 0}, {"hey", 0}, {"sam", 0}, {"samantha", 0}, {"for", 0},
 };
-static char l_out[200]; static unsigned l_n;
+/* 30.7.0: how to tell that what was just asked happened, when it is not a file: the sound, a timer, an app (samplan.h asks). */
+int audio_volume(void); unsigned timer_left(void); int app_is_up(const char *name);
+static int (*l_sure)(void); static int sure_v; static char sure_app[24];
+static int sure_vol(void) { return audio_volume() == sure_v; }
+static int sure_timer(void) { return timer_left() > 0; }
+static int sure_up(void) { return app_is_up(sure_app); }
+static void sure_is(const char *app) { unsigned i = 0; for (; app[i] && i < sizeof sure_app - 1; i++) sure_app[i] = app[i]; sure_app[i] = 0; l_sure = sure_up; }
+static char l_out[520]; static unsigned l_n;
+static unsigned l_len(const char *s) { unsigned n = 0; while (s[n]) n++; return n; }
 static void l_put(const char *s) { while (*s && *s != '\n' && l_n < sizeof l_out - 1) l_out[l_n++] = *s++; l_out[l_n] = 0; }
 static void l_num(int v) { char t[12]; unsigned k = sizeof t - 1; unsigned u = v < 0 ? (unsigned)-v : (unsigned)v; t[k] = 0; do t[--k] = (char)('0' + u % 10); while (u /= 10); if (v < 0) t[--k] = '-'; l_put(t + k); }
 static int l_say(void) { said = l_out; said_n = l_n; say_wrapped("sam: ", l_out, l_n); return 1; }
@@ -94,17 +102,19 @@ static const char *l_sky(int c) {   /* Open-Meteo's WMO codes */
 }
 /* 26.24.0: the reading is fetched beside the desktop (ask.c, sam_net): l_weather says what is wanted, wx_fetch gets it there,
    l_weather_say answers. A town comes from the same place, asked by name. */
-int feeds_weather_of(const char *town, char *out, unsigned cap); int feeds_weather_stale(void);   /* feeds.c */
-static int wx_want, wx_tomorrow; static char wx_town[41], wx_text[1024];
+int feeds_weather_of(const char *town, char *out, unsigned cap); int feeds_weather_stale(void); int feeds_weather_put(const char *txt);   /* feeds.c */
+int town_set(const char *t, unsigned n); void app_reload(const char *name);   /* ufile.c, appwin.c */
+static int wx_want, wx_tomorrow, wx_keep;   /* wx_keep, 30.4.0: this town is to be Weather's own, once the service knows it */
+static char wx_town[41], wx_text[1024];
 static void wx_fetch(void) { wx_text[0] = 0; if (wx_town[0]) wx_text[feeds_weather_of(wx_town, wx_text, sizeof wx_text - 1)] = 0; else feeds_weather(); }
 static int l_weather_say(void);
 static int l_weather(int tomorrow, const char *town, unsigned tn) {
     unsigned k = 0; for (; k < tn && k < sizeof wx_town - 1; k++) wx_town[k] = town[k];
-    wx_town[k] = 0; wx_tomorrow = tomorrow;
+    wx_town[k] = 0; wx_tomorrow = tomorrow; wx_keep = 0;
     if (k || feeds_weather_stale()) { wx_want = 1; return 1; }
     return l_weather_say();
 }
-static int l_weather_say(void) {
+static void l_weather_text(void) {   /* into l_out: what to tell them */
     static char f[1024];
     int tomorrow = wx_tomorrow, n;
     if (wx_town[0]) { for (n = 0; wx_text[n]; n++) f[n] = wx_text[n]; } else n = feeds_read("WEATHER.TXT", f, sizeof f - 1);
@@ -121,13 +131,22 @@ static int l_weather_say(void) {
         else if (has_word(l, k, "d ") && days < 2) { v = l + 2; l_int(&v); dc[days] = l_int(&v); hi[days] = l_int(&v); lo[days] = l_int(&v); days++; }
         l += k; if (*l) l++;
     }
-    if (!have || (tomorrow && days < 2)) { l_put("I can't get the weather "); if (wx_town[0]) { l_put("for "); l_put(wx_town); l_put(" "); } l_put("right now."); return l_say(); }
+    if (wx_keep == 2) { wx_keep = 0; app_reload("weather"); l_put("Weather shows wherever you are again"); if (!have) { l_put("."); return; } l_put(": "); }
+    if (wx_keep) {
+        wx_keep = 0;
+        if (!have) { l_put("I can't find the weather for "); l_put(wx_town); l_put(", so nothing is changed."); return; }
+        unsigned k = 0; while (wx_town[k]) k++;
+        if (!town_set(wx_town, k)) { l_put("The card did not take it."); return; }
+        feeds_weather_put(wx_text); app_reload("weather");
+        l_put("Weather shows "); l_put(city); l_put(" now: ");
+    }
+    if (!have || (tomorrow && days < 2)) { l_put("I can't get the weather "); if (wx_town[0]) { l_put("for "); l_put(wx_town); l_put(" "); } l_put("right now."); return; }
     if (tomorrow) l_put("Tomorrow: "); else { l_num(temp); l_put(" degrees and "); }
     l_put(l_sky(tomorrow ? dc[1] : code)); l_put(" in "); l_put(city);
     if (days > tomorrow) { l_put(". High "); l_num(hi[tomorrow]); l_put(", low "); l_num(lo[tomorrow]); }
     l_put(".");
-    return l_say();
 }
+static int l_weather_say(void) { l_weather_text(); return l_say(); }
 static int l_clock(int date) {
     static const char *const dn[] = {"Thursday", "Friday", "Saturday", "Sunday", "Monday", "Tuesday", "Wednesday"};   /* 1 January 1970 was a Thursday */
     static const char *const mn[] = {"January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"};
@@ -178,7 +197,7 @@ static int l_open(const char *q, unsigned n) {   /* a name the Pi does not have 
     const char *name = t;
     for (unsigned i = 0; i < sizeof also / sizeof *also; i++) if (l_starts(t, n, also[i][0]) == n) name = also[i][1];
     if (!app_open_name(name)) return 0;
-    l_put("OK."); return l_say();   /* not "opened": parental controls may have refused it, and say so themselves */
+    sure_is(name); l_put("OK."); return l_say();   /* not "opened": parental controls may have refused it, and say so themselves */
 }
 int audio_volume(void); void audio_set_volume(int percent); int audio_mute(void);   /* audio.c */
 static int l_volume(const char *q, unsigned n) {
@@ -191,7 +210,7 @@ static int l_volume(const char *q, unsigned n) {
         if (l_starts(q, n, up[i]) == n) hit = 1, v += 10;
         if (l_starts(q, n, down[i]) == n) hit = 1, v -= 10;
     }
-    for (unsigned i = 0; i < sizeof off / sizeof *off; i++) if (l_starts(q, n, off[i]) == n) { if (v) audio_mute(); l_put("Muted."); return l_say(); }
+    for (unsigned i = 0; i < sizeof off / sizeof *off; i++) if (l_starts(q, n, off[i]) == n) { if (v) audio_mute(); sure_v = 0; l_sure = sure_vol; l_put("Muted."); return l_say(); }
     for (unsigned i = 0; i < sizeof on / sizeof *on; i++) if (l_starts(q, n, on[i]) == n) { if (!v) audio_mute(); hit = 1; v = audio_volume(); }
     if (!hit && l_lead(&q, &n, L_OF(set))) {
         unsigned i = 0; v = 0;
@@ -200,7 +219,7 @@ static int l_volume(const char *q, unsigned n) {
         hit = 1;
     }
     if (!hit) return 0;
-    audio_set_volume(v);
+    audio_set_volume(v); sure_v = v < 0 ? 0 : v > 100 ? 100 : v; l_sure = sure_vol;
     l_put("Volume "); l_num(audio_volume()); l_put("."); return l_say();
 }
 int note_add(const char *t, unsigned n); int remind_add(const char *t, unsigned n);   /* ufile.c */
@@ -263,7 +282,7 @@ static void l_span(unsigned s) {
 }
 static int l_ring(unsigned secs, const char *label, unsigned n) {
     if (!timer_set(secs, label, n)) { l_put("Four timers are running already. Say cancel the timer first."); return l_say(); }
-    l_put(n ? "I'll tell you in " : "Timer set for "); l_span(secs); l_put("."); return l_say();
+    l_sure = sure_timer; l_put(n ? "I'll tell you in " : "Timer set for "); l_span(secs); l_put("."); return l_say();
 }
 static int l_later(const char *q, unsigned n) {   /* "remind me in 10 minutes to check the oven", "remind me to check the oven in 10 minutes" */
     static const char *const in[] = {"remind me in", "tell me in", "wake me up in", "wake me in"}, *const to[] = {"remind me to", "remind me about", "tell me to"};
@@ -300,16 +319,17 @@ static int l_timer(const char *q, unsigned n) {
     if (!l_lead(&q, &n, L_OF(word)) && !l_tail(q, &n, L_OF(end))) return 0;
     return (s = l_secs(q, n)) ? l_ring(s, "", 0) : 0;
 }
-#include "samapps.h"   /* 30.2.0: Calendar and Stocks */
+#include "samapps.h"   /* 30.2.0: Calendar and Stocks; 30.4.0: Weather, Mail and Music */
+#include "samknow.h"     /* 30.5.0: what she was asked to remember */
 static int l_do(const char *q, unsigned n) {
     static const char *const hello[] = {"hey", "hi", "ok", "okay", "sam", "samantha", "please", "can you", "could you", "would you", "will you", "i want you to", "i need you to", "just"};
     static const char *const bye[] = {" please", " for me", " thanks", " thank you", " sam", " samantha"};
     while (n && q[0] == ' ') { q++; n--; }
     while (n && q[n - 1] == ' ') n--;
     while (l_lead(&q, &n, L_OF(hello))) ;
-    if (l_later(q, n) || l_calendar(q, n) || l_stocks(q, n) || l_keep(q, n)) return 1;              /* before the end is trimmed: "remind me to call Sam" */
+    if (l_known(q, n) || l_later(q, n) || l_calendar(q, n) || l_stocks(q, n) || l_town_set(q, n) || l_mail(q, n) || l_keep(q, n)) return 1;              /* before the end is trimmed: "remind me to call Sam" */
     while (l_tail(q, &n, L_OF(bye))) ;
-    return n && (l_timer(q, n) || l_volume(q, n) || l_open(q, n));
+    return n && (l_timer(q, n) || l_volume(q, n) || l_music(q, n) || l_open(q, n) || l_song(q, n));
 }
 /* "weather in langley", "the forecast for salt spring island tomorrow": where the town's name is in s, its length, or 0. Every
    word before it must be one of l_words, so "what is the best weather for skiing in banff" is still hers. */

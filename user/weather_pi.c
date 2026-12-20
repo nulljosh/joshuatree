@@ -259,6 +259,7 @@ void _start(int argc, char **argv) {
         if (r != 1) break;
         if (ev.kind == JT_EV_CLICK && (ev.a < 0 || ev.b < 0 || ev.a >= (int)win.width || ev.b >= (int)win.height)) break;   /* the red dot */
         if (ev.kind == JT_EV_KEY && ev.a == JT_KEY_ESC) break;
+        if (ev.kind == 6) { load(); draw(); say("weather: reloaded, saved ", have ? 1 : 0, " temp ", temp); }   /* 30.4.0, JT_EV_RELOAD (user/notes.c): Samantha set another town */
         flags = JT_POLL_PRESENT;
     }
     jt_write(1, "weather: closed\n", 16);

@@ -22,7 +22,12 @@ missing = [a for a in ACTIONS + TOLD if a not in pi_text] + ([] if '{ "remind", 
 if missing or "ask first" not in pi_text or "direct_post" not in src or "SAM_SYSTEM" not in src[src.find("static int direct_post"):]:
     print("FAIL: ask.c's SAM_SYSTEM lacks %s or the ask-first rule, or direct_post does not send it" % (missing or "nothing")); sys.exit(1)
 
-LONG = "[[note " + "x" * 80 + "]]"
+rows = re.findall(r'^    \{ "(\w+)", "([^"]*)", "([^"]*)", \w+ \},', src, re.M)   # 30.4.0: the line each plugin adds to what she is told
+told, room = sum(len(" [[%s %s]] %s." % r) for r in rows), int(re.search(r"#define SYS_MORE (\d+)", src).group(1)) - int(re.search(r"#define KNOWN_MAX (\d+)", src).group(1))
+if len(rows) < 8 or told + 400 > room:   # 400: the live status, a language and the line on length
+    print("FAIL: %d plugins take %d bytes of the %d after SAM_SYSTEM and her memory: what does not fit is dropped" % (len(rows), told, room)); sys.exit(1)
+
+LONG = "[[note " + "x" * 320 + "]]"   # ACT_LEN, 320 since 30.4.0: an email's words fit
 CASES = [   # reply -> printed text, actions as "kind:text"
     ("Done.\n[[note hello there]]", "Done.", ["1:hello there"]),
     ("Blinking.\n[[led blink]]\n", "Blinking.", ["2:"]),
@@ -42,6 +47,7 @@ CASES = [   # reply -> printed text, actions as "kind:text"
     ("Here.\n```c\nint main(void){}\n```\n[[save HELLO.C]]", "Here.\n```c\nint main(void){}\n```", ["8:HELLO.C"]),
     ("Built.\n```plank\nfn main() {}\n```\n[[app sun]]", "Built.\n```plank\nfn main() {}\n```", ["11:sun"]),   # 6.59.0
     ("Kept.\n[[remind call mom]]", "Kept.", ["18:call mom"]),   # 16.2.0: the third plugin row
+    ("Set.\n[[town Squamish]]\n[[play Hello]]\n[[mail sam@example.com | Lunch | " + "y" * 200 + "]]", "Set.", ["21:Squamish", "23:Hello", "22:sam@example.com | Lunch | " + "y" * 200]),   # 30.4.0
 ]
 harness = m.group(0) + r"""
 #include <stdio.h>
@@ -49,6 +55,7 @@ harness = m.group(0) + r"""
 void nimble_say(const char *q, unsigned n) { (void)q; (void)n; }   /* the plugins' own code is the kernel's; only the table is under test */
 void shortcut_act(const char *q, unsigned n) { (void)q; (void)n; }
 void remind_act(const char *q, unsigned n) { (void)q; (void)n; } void event_act(const char *q, unsigned n) { (void)q; (void)n; } void watch_act(const char *q, unsigned n) { (void)q; (void)n; }
+void town_act(const char *q, unsigned n) { (void)q; (void)n; } void know_act(const char *q, unsigned n) { (void)q; (void)n; } void see_act(const char *q, unsigned n) { (void)q; (void)n; } void show_act(const char *q, unsigned n) { (void)q; (void)n; } void plan_act(const char *q, unsigned n) { (void)q; (void)n; } void forget_act(const char *q, unsigned n) { (void)q; (void)n; } void mail_act(const char *q, unsigned n) { (void)q; (void)n; } void play_act(const char *q, unsigned n) { (void)q; (void)n; }
 int main(int argc, char **argv) {
     {   /* [[save]]'s helpers: the first fenced block, and a name the person typed */
         const char *r = "Here.\n```c\nint x;\n```\nmore"; unsigned at = 0, l = code_block(r, (unsigned)strlen(r), &at);

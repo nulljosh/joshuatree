@@ -52,7 +52,7 @@ Now her wait is a side task, the same one a web page uses in Chapter 6. Only the
 
 Some answers do things. When Samantha replies with an **action**, such as writing a note or blinking the Pi's light, `arch/arm64/ask.c` carries it out on the Pi. It only carries out actions it already knows.
 
-The rules are strict on purpose. An action must be a line on its own, wrapped in double square brackets, like `[[led blink]]`. It can be at most 80 characters long, and an answer can hold at most four.
+The rules are strict on purpose. An action must be a line on its own, wrapped in double square brackets, like `[[led blink]]`. It can be at most 320 characters long, and an answer can hold at most four.
 
 Here is the start of the function that finds them:
 
@@ -78,7 +78,35 @@ A line that looks like an action but names nothing the Pi knows is marked unknow
 
 This block of code never calls the kernel. That makes it easy to test on its own: `tools/checks/pi-actions-check.py` compiles it on the Mac and feeds it every tricky answer it can think of.
 
+Since version 30.4.0 there is an action for every app that keeps something: a note, a file, a reminder, a day in the calendar, a stock, the town Weather shows, a song and an email. The email is the one to think about, because a mistake leaves the house. So she only writes it. It waits in Mail under Drafts until you press Send yourself. She can also only write to an address you typed, so a web page she has read can't choose one for her. `tools/checks/arm64-samtools-check.py` holds one scripted chat that does something in all eight apps, then reads each result off the card.
+
+## What she remembers
+
+Until version 30.5.0 she forgot you every time the Pi restarted. Now you can say "remember that my sister is called Ana", and a line goes into a small file on the card, in your folder, exactly as you said it. Ask "what is my sister's name" next week and the Pi finds the line itself. It needs no model and no internet for that.
+
+Other questions carry the list with them. Tell her you don't eat meat, and her dinner ideas leave it out. That also means the list leaves the Pi, so she won't keep a password or a card number.
+
+Memory you can't see is a bad idea, so Settings shows every line with Forget beside it. "Forget that" works too, and she says which line went. A web page can't add one: each word has to be a word you just typed. `tools/checks/arm64-sammemory-check.py` tells her things, restarts the Pi twice, and reads the card each time.
+
+## What she sees
+
+Version 30.6.0 gave her eyes of a kind. Ask "which button makes a new note" with Notes open, and she says New Note and draws a ring round it.
+
+No picture is taken. On the Pi's screen the kernel draws the letters for every app, so when she looks, it asks the app in front to draw its window once more and writes down each word as it goes by, with its place. The list reads like this: `1 New Note`, `2 New Folder`. Finding the right one is then a matter of matching words, and the Pi can do that with no internet. For a harder question the list goes to the model, which answers with a number.
+
+She can point and nothing else. Clicking for you is a bigger promise, and it comes with a way to watch and stop her. `tools/checks/arm64-samsee-check.py` opens Notes, asks, and measures the ring on the screen.
+
 > **Note** Why so strict? Samantha's words come from outside the Pi. Anything that turns outside words into actions on your computer has to treat them with suspicion, however friendly they sound.
+
+## Doing five things at once
+
+"Set my weather to Squamish, remind me to pack the skis, add ski trip to my calendar on Friday, take a note that the pass is in the drawer and play Hello." Version 30.7.0 takes that in one breath.
+
+Cutting the sentence up is the delicate part. "Remind me to wash and open the tent" is one reminder, and "open Notes and play Hello" is two requests, though both have an "and" in the middle. The rule is that a cut is only made where both halves are something the Pi can do by itself, and the words after a reminder belong to the reminder unless they start a new request as plainly as the first.
+
+Then she lists the steps and starts. After each one the Pi doesn't take her word for it. It opens the file that step should have changed and looks for the words. If they're missing it tries that step once more, and after that it says the step didn't work. The total at the end counts what was found on the card, so "4 of 5 done" means four. Esc stops her between steps.
+
+`tools/checks/arm64-samplan-check.py` fills Reminders to the brim so that one step has to fail, and reads the whole card afterwards.
 
 ## Summary
 

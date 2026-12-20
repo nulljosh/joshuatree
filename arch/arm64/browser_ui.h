@@ -356,6 +356,7 @@ void browser_paint(int report) {
                 if (c >= 0x20) { run[rn++] = (char)c; continue; }
                 if (rn) {
                     run[rn] = 0;
+                    if (see_on && text_ok) see_gui(px / s, base / s, run, text_width(br_face(kind, bold), run, br_px(kind, s)) / s);
                     if (text_ok) px = text_draw(br_face(kind, bold), run, px, base, br_px(kind, s), fg, fb, fb_pitch, (int)fb_w, (int)fb_h);
                     if (report && (kind || bold)) { con_quiet = 1; uart_puts(kind == 1 ? "browser: shows heading big " : kind == 2 ? "browser: shows heading small " : "browser: shows bold "); uart_puts(run); uart_putc('\n'); }
                     rn = 0;

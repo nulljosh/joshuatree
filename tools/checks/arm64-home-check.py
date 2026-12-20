@@ -116,7 +116,7 @@ void uart_puts(const char *s) { (void)s; }
 const char plankc_rt[1];
 const unsigned long plankc_rt_len = 0;
 /* 16.2.0: a note or reminder Samantha saves reopens its window (appwin.c); no windows here */
-void app_reload(const char *name) { (void)name; }
+void app_reload(const char *name) { (void)name; } void sam_memory_changed(void) {}
 static const char *names[8]; static unsigned nacc; static int sudo_on;
 unsigned accounts_count(void) { return nacc; }
 const char *accounts_name(unsigned i) { return i < nacc ? names[i] : ""; }
