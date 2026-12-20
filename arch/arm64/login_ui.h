@@ -86,13 +86,14 @@ static void lg_stars(char *o, unsigned n) { unsigned k = 0; for (; k < n && k < 
    is; -1 when no account does, and then the name goes to the password as typed and is refused there like any other. */
 #define LG_ROW 34
 static int lg_picked(void) {
-    const char *n = login_name();
+    const char *n = login_name(); int at = -1;
     for (unsigned i = 0; i < accounts_count(); i++) {
         const char *a = accounts_name(i); unsigned k = 0;
         while (n[k] && n[k] == a[k]) k++;
-        if (!n[k]) return (int)i;
+        if (!n[k] && !a[k]) return (int)i;   /* the whole name, before one that only begins with it */
+        if (!n[k] && at < 0) at = (int)i;
     }
-    return -1;
+    return at;
 }
 static int lg_height(void) {   /* one height for the list and the password, so the card does not jump */
     int h = 114 + (int)accounts_count() * LG_ROW + 54;
@@ -196,8 +197,8 @@ static void login_event(struct input_event e) {          /* input_event, while t
             at += e.code == 108 ? 1 : -1;
             login_pick(accounts_name((unsigned)(at < 0 ? 0 : at >= n ? n - 1 : at))); login_paint(); return;
         }
-        if (login_field() == 0 && (e.code == 28 || e.code == 96) && at >= 0) login_pick(accounts_name((unsigned)at));   /* a name begun is that account's */
-        if (login_field() == 1 && e.code == 1) e.code = 15;
+        if (login_field() == 1 && (e.code == 1 || e.code == 15)) { login_pick(login_name()); e.code = 15; }   /* back to the list; what was typed of the password goes */
+        else if (login_field() == 0 && (e.code == 28 || e.code == 96 || e.code == 15) && at >= 0) login_pick(accounts_name((unsigned)at));   /* a name begun is that account's */
     }
     int ch = lg_char(e);
     if (!ch) return;

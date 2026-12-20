@@ -544,7 +544,7 @@ static void mouse_report(const unsigned char *r, unsigned n) {   /* boot mouse: 
     if (n < 3) return;
     if (r[1]) kinput(2, 0, (signed char)r[1]);
     if (r[2]) kinput(2, 1, (signed char)r[2]);
-    if (n == 4 && r[3]) kinput(2, 8, (signed char)r[3]);   /* REL_WHEEL. Only in a four byte report: the board's mouse pads its own to eight
+    if (n >= 4 && n != 8 && r[3]) kinput(2, 8, (signed char)r[3]);   /* REL_WHEEL. Not in an eight byte report: the board's mouse pads its own to that
                                                               with bytes that never change (0b 29 6e a9 8d), read as eleven notches up at every move */
     for (unsigned b = 0; b < 3; b++) if ((r[0] ^ held) >> b & 1) kinput(1, 272 + b, r[0] >> b & 1);   /* BTN_LEFT, RIGHT, MIDDLE */
     held = r[0] & 7u;

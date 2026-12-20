@@ -213,6 +213,10 @@ for ui in ("settings_ui.h", "lang_ui.h", "bt_ui.h", "users_ui.h", "wifi_ui.h", "
         fails.append("arch/arm64/%s still paints a fixed colour (Settings)" % ui)
 if "else if (clock_live) clock_paint();" not in open(os.path.join(ROOT, "arch", "arm64", "desk.c")).read():
     fails.append("desk.c does not repaint the Clock when Auto turns")
+# 2026-12-19: the Terminal and the Console too. White with the old ink in the light themes, the theme's well and ink in the dark.
+KMAIN = open(os.path.join(ROOT, "arch", "arm64", "kmain.h")).read()
+if "#define CON_BG (CON_DARK ? WELL : 0x00ffffffu)" not in KMAIN or "#define CON_FG (CON_DARK ? PANEL_INK : 0x00202020u)" not in KMAIN or re.search(r"#define CON_[BF]G", open(os.path.join(ROOT, "arch", "arm64", "console.c")).read()):
+    fails.append("the Terminal does not follow the theme (kmain.h CON_BG, CON_FG)")
 # 19.1.0: the phone keyboard under a dark Notes is dark too: Light is the old keyboard, Dark's letters read on its keys.
 OSK = open(os.path.join(ROOT, "user", "libjt", "osk.c")).read()
 opal = {m.group(1): (int(m.group(2), 16), int(m.group(3), 16)) for m in re.finditer(r"#define (\w+)\s+\(dark \? (0x[0-9A-Fa-f]+)u : (0x[0-9A-Fa-f]+)u\)", OSK)}

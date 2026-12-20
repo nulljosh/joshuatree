@@ -383,7 +383,7 @@ static u32 dhcp_lease_ip = 0;
 int net_nodhcp = 0; /* set from kernel.c's cmdline parse ("nodhcp"), see net.h */
 
 static int dhcp_state = 0; /* 0 = not yet attempted, 1 = leased, 2 = fell back */
-void net_dhcp_forget(void) { dhcp_state = 0; }   /* 6.88.0: the Pi joined another network, so the next net_init asks for a lease again */
+void net_dhcp_forget(void) { NET_ENTER(); dhcp_state = 0; }   /* 6.88.0: the Pi joined another network, so the next net_init asks for a lease again */
 int net_init(u32 ip) {
 #ifdef NET_NIC
     if (nic_init()) {
@@ -441,6 +441,8 @@ int net_init(u32 ip) {
         serial_puts(" gw "); serial_put_ip(gw);
         serial_puts(" dns "); serial_put_ip(dns);
         serial_puts("\n");
+    } else if (net_abort) {
+        return 1;   /* cut short for somebody else, who may have an address by now: leave it, and the next call asks */
     } else {
         serial_puts("dhcp: no offer, falling back to fixed config "); serial_put_ip(ip); serial_puts("\n");
         our_ip = ip;
