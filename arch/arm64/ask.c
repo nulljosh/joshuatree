@@ -473,7 +473,7 @@ static const char *said; static unsigned said_n;   /* the answer she says out lo
 static int turn_due;                                       /* the task is still to start */
 static int fallback(void) {   /* the service did not answer: 1 when the Pi's own model will */
     if (!llm_have()) return 0;
-    if (!llm_loaded()) kputs("sam: waking the model on the card, the first time takes a moment\n");
+    if (!llm_loaded()) kputs("sam: waking the model on the card, a moment the first time\n");
     return turn_local = turn_due = 1;
 }
 
@@ -1147,7 +1147,7 @@ static void vm_cue(void) {
     unsigned bars = vm_level * 10 / 32768; if (vm_level && !bars) bars = 1; if (bars > 10) bars = 10;
     for (unsigned i = 0; i < 10; i++) cue[k++] = i < bars ? '#' : '.';
     for (const char *p = "] release to send"; *p; p++) cue[k++] = *p;
-    con_prompt(cue, k);
+    if (tui_on) con_tui_input("", cue, k); else con_prompt(cue, k);   /* 30.0.1: in the chat view's own row, not under a shell prompt */
     static unsigned last; cue[k] = 0;
     if (bars != last) { last = bars; kputs("voice: "); kputs(cue); kputs("\n"); }   /* the UART sees the bar move, not every repaint */
 }
@@ -1169,8 +1169,8 @@ static void vm_poll(void) {
     if (vm_state == 2 && now - vm_t >= VM_HOLD_TICKS) {           /* the hold is real */
         unsigned n = 0; while (n < 2 && ac->len && ac->line[ac->len - 1] == ' ') { ac->len--; n++; }   /* the two taps' spaces */
         const char *why = !sam_service() && !stt_have() ? "voice: no speech service in this build\n"
-                        : !hear_fake(0, 0) && !usb_mic_ok() ? "voice: no USB microphone found (plug it into a Pi port, then wait a second)\n" : 0;
-        if (why) { kputs(why); vm_state = 0; prompt_row(ac->line, ac->len); return; }
+                        : !hear_fake(0, 0) && !usb_mic_ok() ? "voice: no USB microphone found (plug one into the Pi)\n" : 0;
+        if (why) { if (tui_on) cmd_out = tui_puts; kputs(why); cmd_out = real_puts; vm_state = 0;   /* 30.0.1: in her own window too */ prompt_row(ac->line, ac->len); return; }
         vm_mark = heap_mark(); vm_pcm = kmalloc(VM_MAX_SECS * HEAR_HZ * 2); vm_got = 0; vm_level = 0;
         if (!vm_pcm) { heap_release(vm_mark); vm_state = 0; prompt_row(ac->line, ac->len); return; }
         vm_state = 3; vm_bar_t = now; vm_t = now;

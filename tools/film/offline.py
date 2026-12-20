@@ -57,8 +57,8 @@ def film(d):
         if camera: keep(1.5); frames[-1] = (frames[-1][0], 2.5)
         print(d.uart()[n:].strip(), flush=True)
     os.makedirs(OUT, exist_ok=True)
-    d.keys("f2", wait=2); ask(False); d.close(); d.point(W - 1, H - 1); time.sleep(1)
-    d.keys("f2", wait=2); ask(True)
+    d.click(1175, 975); time.sleep(2.5); d.keys("ret", wait=1.5); d.point(W - 1, H - 1)   # her own tile in the dock types `sam `; Enter alone is the chat view, with her face
+    ask(False); d.run("/clear", 1); ask(True)
     with open(tmp + "/list", "w") as f:
         for p, s in frames: f.write("file '%s'\nduration %.4f\n" % (p, s))
         f.write("file '%s'\n" % frames[-1][0])
