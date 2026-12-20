@@ -1012,7 +1012,8 @@ static int decode_image(unsigned k, const unsigned char *d, unsigned n) {   /* 1
         for (unsigned i = 0; i < img_w[k] * img_h[k]; i++) o[i] &= 0xFFFFFF;
         return 1;
     }
-    if (webp_size(d, n, &sw, &sh) ? webp_decode(d, n, &px, &sw, &sh) != 0 : png_decode(d, n, &px, &sw, &sh, &ch) != 0) return 0;
+    unsigned dw = 1, dh; if (webp_size(d, n, &sw, &sh)) fit(sw, sh, &dw, &dh); else sw = 0;   /* 28.1.0: shrunk most of the way as it is decoded: whole, a 1920 x 1080 one is 8 MiB, and a page with scripts has less than that left on a full-size screen */
+    if (sw ? webp_decode_by(d, n, sw / dw, &px, &sw, &sh) != 0 : png_decode(d, n, &px, &sw, &sh, &ch) != 0) return 0;
     if (!(o = keep_image(k, sw, sh))) return 0;
     paint_shrink(px, (int)ch, (int)sw, (int)sh, o, (int)img_w[k], (int)img_h[k]);
     return 1;
@@ -1050,6 +1051,7 @@ int browser_image_tick(void) {   /* 0 nothing to do, 1 an image was tried, 2 it 
         int got = fetch(img_url[k], raw, cap);
         if (got > 0 && http_status_of(raw, (unsigned)got) == 200) body = page_body(raw, (unsigned)got, &n);
         cmd_out = img_log;
+        if (body && body >= raw && body < raw + cap) heap_release((unsigned long)(body + n + 1));   /* 28.1.0: the reply's empty end goes back first. With all 6 MiB of it held there can be under 2 left to decode in */
         int ok = body && decode_image(k, (const unsigned char *)body, n);
         scopy(cur, page, slen(page), URL_MAX); page_url = 0;
         kputs("browser: image "); kdec(k + 1);

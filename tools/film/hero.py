@@ -27,7 +27,7 @@ SITE, TURN = "joshuatree.jaybulb.com", 64   # blackcomb: the knot's steps to a f
 CUES = [("files", "open files"), ("depths", "play depths"), ("notes", "open notes"), ("spaces", "ctrl and an arrow"), ("weather", "open weather"), ("calendar", "open calendar"),
         ("bricks", "play bricks"), ("samantha", "ask samantha"), ("stocks", "open stocks"), ("chess", "play chess"), ("jmux", "open jmux"), ("solitaire", "play solitaire"),
         ("launchpad", "launchpad"), ("epiphany", "open epiphany"), ("hamurapi", "play hamurapi"), ("airwell", "open airwell"), ("paddle", "play paddle"), ("kernel", "open kernel"),
-        ("patois", "open patois"), ("snake", "play snake"), ("scrounger", "open scrounger"), ("itself", "open this page"), ("dark", "go dark")]
+        ("patois", "open patois"), ("snake", "play snake"), ("scrounger", "open scrounger"), ("itself", "open blackcomb"), ("dark", "go dark")]
 CARD = {"EVENTS.TXT": "2026-12-01|Ship the new hero\n2026-12-04|Dentist\n2026-12-09|Garage inspection\n2026-12-15|Book launch\n2026-12-18|Ferry to Salt Spring\n2026-12-24|Dinner at home\n2026-12-28|Hike to the ridge\n",
         "ROUTE.TXT": "West gate, then Cottonwood.\n", "BUDGET.TXT": "Gas 120, food 90, camp 40.\n", "PACKING.TXT": "Tent, stove, water, map.\n"}
 
@@ -129,8 +129,8 @@ def shoot(out, only):
                 last = a; grab(1 / 20)
             at(W - 1, H - 1); shut()
         def itself():   # Blackcomb on the Pi opens the Pi's own page, from the internet, and there is the desktop again
-            d.open_app("blackcomb"); d.drag(1774, 818, -600, 0); d.drag(660, 100, 724, 20); d.close()   # as in blackcomb()
-            frames.clear(); at(W - 1, H - 1); dock("blackcomb"); opens(1.2); away()
+            dock("blackcomb"); time.sleep(3)   # it opens wide, off camera: made the apps' size, at the right. Closed, it would forget that and bring the Console back
+            d.drag(1774, 818, -600, 0); d.drag(660, 100, 724, 20); at(W - 1, H - 1); time.sleep(1); grab(0.6)
             d.keys("ctrl", "l", wait=0.4); grab(0.2)
             for ch in SITE: d.keys("dot" if ch == "." else ch, wait=0.12); grab(1 / 15)
             n = len(d.uart()); d.keys("ret", wait=0); live(0.4)
@@ -140,7 +140,7 @@ def shoot(out, only):
             for _ in range(DOWN):
                 for down in (True, False): d.cmd("input-send-event", events=[{"type": "btn", "data": {"button": "wheel-down", "down": down}}])
                 time.sleep(1.5); grab(1 / 8)
-            grab(2.6); at(W - 1, H - 1); shut()
+            at(W - 1, H - 1); grab(2.4)
         def dark():   # last: it leaves Dark on. Calendar is open behind Settings and turns with it
             dock("calendar"); opens(1.0); away(); d.open_app("settings"); d.drag(960, 92, 434, 0); at(W - 1, H - 1); grab(0.4)   # over to the right: the page's words are on the left
             d.keys("down", wait=0.6); grab(0.2)
@@ -184,7 +184,7 @@ def shoot(out, only):
 
 
 class ElseWhere(Exception): pass
-DOWN = 6   # turns of the wheel from the top of our page to its picture
+DOWN = 9   # turns of the wheel from the top of our page to its picture
 SERVED = threading.Event()
 
 
