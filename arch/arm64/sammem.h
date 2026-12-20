@@ -35,6 +35,7 @@ int mem_keep(const char *t, unsigned n) {   /* 1 kept, 2 there are twenty, 3 it 
     int k = mem_load();
     if (!n || k < 0) return 0;
     if (n > MEM_LEN) n = MEM_LEN;
+    proof_of("MEMORY.TXT", t, n, 0);
     for (int i = 0; i < k; i++) {
         unsigned l, j = 0; const char *f = mem_fact(i, &l);
         while (l == n && j < n && up(f[j]) == up(t[j])) j++;

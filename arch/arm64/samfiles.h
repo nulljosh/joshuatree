@@ -21,6 +21,7 @@ unsigned town_get(char *out) {   /* TOWN_LEN + 1 bytes: the town's length, 0 for
 }
 int town_set(const char *t, unsigned n) {   /* n 0 forgets it */
     char walk[16] = "TOWN.TXT", *leaf, c, hb[HOME_DIR_MAX + 1]; int ok;
+    if (n) proof_of("TOWN.TXT", t, n, 0);
     if (n > TOWN_LEN || path_enter(walk, 1, &leaf, 1, cur_home(hb))) return 0;
     ok = n ? fat_replace_file(leaf, t, n) : fat_read_at(leaf, 0, &c, 1) < 0 || fat_delete(leaf);
     path_leave();
@@ -37,6 +38,7 @@ static unsigned mail_field(char *o, unsigned k, const char *t, unsigned n, unsig
 }
 int mail_draft(const char *to, unsigned tn, const char *sj, unsigned sn, const char *body, unsigned bn) {   /* 1 kept, 2 Mail is full, 0 the card refused */
     char walk[16] = "MAIL.TXT", *leaf, hb[HOME_DIR_MAX + 1]; int r = 0, lines = 0;
+    proof_of("MAIL.TXT", body, bn < 60 ? bn : 60, 0);
     if (!tn || path_enter(walk, 1, &leaf, 1, cur_home(hb))) return 0;
     int got = mail_read(leaf);
     if (got != -2) {

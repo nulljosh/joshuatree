@@ -336,6 +336,7 @@ void shortcut_act(const char *q, unsigned n);   /* below, 11.4.0: save a shortcu
 void remind_act(const char *q, unsigned n);     /* below, 16.2.0: a line in Reminders */
 void event_act(const char *q, unsigned n); void watch_act(const char *q, unsigned n);   /* below, 30.2.0: a day in Calendar, a symbol in Stocks */
 void town_act(const char *q, unsigned n); void mail_act(const char *q, unsigned n); void play_act(const char *q, unsigned n);   /* below, 30.4.0: Weather's town, a draft in Mail, a song in Music */
+void plan_act(const char *q, unsigned n);   /* samplan.h */
 void see_act(const char *q, unsigned n); void show_act(const char *q, unsigned n);   /* below, for 33: her eyes */
 void know_act(const char *q, unsigned n); void forget_act(const char *q, unsigned n);   /* below, 30.5.0: her memory */
 static const struct plugin plugins[] = {
@@ -351,6 +352,7 @@ static const struct plugin plugins[] = {
     { "forget", "FACT", "drops a fact you were asked to remember, when they ask", forget_act },
     { "screen", "", "reads the words in the window in front, each with a number", see_act },
     { "show", "N", "puts a ring round number N of the newest list, to point at it; it never clicks", show_act },
+    { "plan", "STEP | STEP", "does two to eight things one after another and checks each; a STEP is a plain request the Pi does by itself, like set my weather to Squamish, remind me to pack, play Hello, open Notes", plan_act },
 };
 #define PLUGIN_N ((unsigned)(sizeof plugins / sizeof plugins[0]))
 #define KNOWN_MAX 2200           /* her memory: twenty facts of a hundred letters and the words before them */
@@ -935,9 +937,11 @@ void mail_act(const char *q, unsigned n) {   /* ADDRESS | SUBJECT | TEXT, only t
     act_said("mail", l_drafted(to, i, q + a, e - a, q + b, n - b));
 }
 void play_act(const char *q, unsigned n) { l_n = 0; act_said("play", l_played(q, n) ? l_out : "no song on the card is called that"); }
+void menubar_notify(const char *message);      /* desk.c */
+static unsigned turn_step;                     /* her answers to this question so far */
+#include "samplan.h"     /* 30.7.0: several things asked at once, done and checked one by one */
 /* For 33. What she sees is the words of the window in front, numbered (samsee.h). They are data: Turing says so to the model. */
 void see_start(void); int see_ready(void); const char *see_name(void); unsigned see_words(void); const char *see_word_at(unsigned i); int see_show(unsigned i); int see_any(void);   /* samsee.h */
-void menubar_notify(const char *message);      /* desk.c */
 static int see_hold, see_tried, see_ask;                /* a look is under way: 1 for her, 2 for a question the Pi answers; it found nothing, so she is asked */
 void see_act(const char *q, unsigned n) { (void)q; (void)n; see_hold = 1; see_start(); kputs("pi: looking at the screen\n"); result_puts("looked\n"); }
 static void see_list(void) {                   /* into the result she gets next, and not onto the Terminal: it can be forty lines */
@@ -1395,7 +1399,7 @@ static void say_answer(void) {   /* 16.2.0: an app's program is for plankc, so i
    open apps, so nothing of theirs is made in the task's piece of the heap. */
 static const struct samd_service *turn_sv;
 static char turn_reply[REPLY_MAX + 1], *turn_ans;
-static const char *turn_prompt; static unsigned turn_plen, turn_step;
+static const char *turn_prompt; static unsigned turn_plen;
 static int turn_got, turn_done;   /* the answer's length; the task has ended */
 static void (*task_wait)(void);
 static void sam_wait(void) { term_output(poll_depth ? 1 : 0); task_wait(); if (!tui_on) term_output(1); }   /* what the desktop prints meanwhile is not hers */
@@ -1416,8 +1420,10 @@ static int sam_begin(const char *q, unsigned n) {   /* 1 when the network is nee
     extern int mem_gone;                       /* sammem.h: "forget that" takes the conversation that may hold it as well */
     if (mem_gone) { mem_gone = 0; for (unsigned c = 0; c < 2; c++) samd_hist_clear(&contexts[c].hist); know_wipe(); }
     if (only_local) { only_local = 0; if (fallback()) return 1; local_said("", -1); return 0; }
+    if (!see_tried && !p_on && p_cut(q, n)) { p_begin(0); return 0; }   /* several things at once: samplan.h runs them, sam_part goes on */
     if (!see_tried && local_answer(q, n)) return turn_due = wx_want != 0;
-    if (!see_tried && l_look(q, n)) { see_hold = 2; see_start(); return 1; }
+    if (p_on && p_hers) return 0;              /* a step of her own plan is never a question back to her */
+    if (!see_tried && !p_on && l_look(q, n)) { see_hold = 2; see_start(); return 1; }
     k_last[0] = 0;                             /* they have moved on: "forget that" is not the fact any more */
     turn_sv = sam_service();   /* 15.2.0: the card's JT/SAMANTHA.TXT or Turing's hosted Samantha */
     if (card_svc_bad) kputs("samantha: JT/SAMANTHA.TXT is not well formed, not used\n");
@@ -1448,6 +1454,7 @@ static int sam_next(void) {
     if (turn_step == 1 || act_n || said_n != 5 || !starts(turn_ans, 5, "Done.")) say_answer();   /* the answer first, then what she asked the Pi to do; 16.2.0: no bare "Done." after the thing itself */
     if (!act_n) return 0;
     run_actions();
+    if (p_on && !p_doing) return 0;            /* [[plan]]: the steps are next */
     if (see_hold) return 1;                    /* [[screen]]: the app draws its window again first, sam_saw goes on from there */
     return sam_more();
 }
@@ -1482,6 +1489,7 @@ static void sam_part(int (*part)(void)) {   /* her side of it, on a main loop pa
     cmd_out = tui_on ? tui_puts : real_puts;
     void (*idle)(void) = net_idle; net_idle = ask_service;   /* her actions may use the network, and still wait here */
     int more = part();
+    if (!more && p_on) { if (p_doing) p_judge(); more = 1; }   /* a step is over: look at what it left, and go on */
     if (!more) timing_line();
     net_idle = idle;
     poll_depth--; term_output(poll_depth ? 1 : 0);
@@ -1493,6 +1501,16 @@ static void sam_part(int (*part)(void)) {   /* her side of it, on a main loop pa
     prompt_row(ac->line, ac->len);
 }
 static int sam_first(void) { return sam_begin(sam_q, sam_qn); }
+static int plan_step(void) {                   /* the next step, as if it had been typed; the plan's end when there is none */
+    if (stop_flag) return p_end("Stopped.");
+    if (p_at == p_n) return p_end(0);
+    p_doing = 1;
+    if (p_again) return 0;                     /* the app or the sound was slow: p_judge looks once more */
+    for (sam_qn = 0; p_text[p_at][sam_qn]; sam_qn++) sam_q[sam_qn] = p_text[p_at][sam_qn];
+    sam_q[sam_qn] = 0;
+    proof_clear(); l_sure = 0; p_bar(": ", sam_q);
+    return sam_begin(sam_q, sam_qn);
+}
 static int sam_saw(void) {                     /* the window has been read: the list for her, or the answer the Pi gives by itself */
     int mine = see_hold == 2; see_hold = 0;
     if (!mine) { see_list(); return sam_more(); }
@@ -1504,6 +1522,7 @@ static void sam_drop(void) {   /* a sign-out: the question in flight ends here, 
     if (vm_state == 5) { if (nettask_doing(ear_work)) nettask_stop(); vm_state = 0; }
     if (sam_state && nettask_doing(sam_net)) nettask_stop();
     int was = sam_state;                          /* 28.1.0: an answer that is finished is forgotten too, not only one in flight */
+    p_on = p_doing = 0; samd_wipe(p_text, sizeof p_text);
     see_hold = 0; sam_state = turn_due = turn_done = wx_want = turn_local = only_local = 0;
     llm_forget();                                 /* the model still knows what it was asked, and the recording is where stt.c read it */
     accounts_wipe(ear_out, sizeof ear_out); if (stt_sound() && ear_got) accounts_wipe(stt_sound(), ear_got * 2); ear_got = 0;
@@ -1512,6 +1531,7 @@ static void sam_drop(void) {   /* a sign-out: the question in flight ends here, 
 }
 static void sam_poll(void) {
     if (sam_state == 1) { sam_state = 2; stop_flag = turn_due = turn_done = 0; sam_part(sam_first); }
+    else if (p_on && !p_doing) { if (stop_flag || cnt_now() >= p_next) sam_part(plan_step); }
     else if (see_hold) { if (see_ready()) sam_part(sam_saw); }
     else if (turn_due) {
         if (nettask_live()) return;               /* a page is loading: she is asked after it */

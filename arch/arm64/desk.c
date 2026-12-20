@@ -1078,6 +1078,25 @@ int app_open_name(const char *name) {   /* 12.0: Samantha's [[open]] goes throug
     if (!limits_app_ok(name)) return 1;
     limits_cleared++; int r = app_open_name_go(name); limits_cleared--; return r;
 }
+static int same_name(const char *a, const char *b) { unsigned i = 0; for (; a[i] && b[i] && (a[i] | 32) == (b[i] | 32); i++) ; return !a[i] && !b[i]; }
+int app_named(const char *name) {   /* 30.7.0: would app_open_name find it; nothing is opened */
+    static const char *const also[] = {"calculator", "console", "clock", "brick", "browser", "settings", "weather", "stocks", "reminders", "mail", "blackcomb", "finder", "burrow", "files"};
+    for (unsigned i = 0; i < sizeof also / sizeof *also; i++) if (same_name(also[i], name)) return 1;
+    for (int s = 1; s <= SPOT_LAST; s++) if (same_name(spot_name(s), name) && lp_on_arm(s)) return 1;
+    return 0;
+}
+int app_is_up(const char *name) {   /* 30.7.0: its window is open, or it is starting */
+    if (same_name(name, "settings")) return settings_live;
+    if (same_name(name, "browser") || same_name(name, "blackcomb")) return browser_live;
+    if (same_name(name, "calculator")) return calc_live;
+    if (same_name(name, "clock")) return clock_live;
+    if (same_name(name, "brick")) return brick_live;
+    if (same_name(name, "terminal") || same_name(name, "console") || same_name(name, "samantha")) return con_live;
+    if (same_name(name, "files") || same_name(name, "burrow")) name = "finder";
+    if (same_name(name, "hamurapi")) name = "hamurabi";
+    for (unsigned k = 0; k < APP_SLOTS; k++) if (apps[k].cur && same_name(apps[k].cur->name, name)) return 1;
+    return same_name(name, "mail") && browser_live;   /* signed in, Mail is Blackcomb's page */
+}
 static int app_open_name_go(const char *name) {
     if ((name[0] | 32) == 'r' && (name[1] | 32) == 'e' && (name[2] | 32) == 'm' && (name[3] | 32) == 'i' && (name[4] | 32) == 'n' && (name[5] | 32) == 'd' && (name[6] | 32) == 'e' && (name[7] | 32) == 'r' && (name[8] | 32) == 's' && !name[9]) return app_dock("Reminders");   /* 3.17.0: [[open Reminders]] */
     if ((name[0] | 32) == 'm' && (name[1] | 32) == 'a' && (name[2] | 32) == 'i' && (name[3] | 32) == 'l' && !name[4]) { dock_activate(2); return 1; }   /* 3.15.0: the Mail tile */

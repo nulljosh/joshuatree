@@ -194,7 +194,7 @@ static int l_music(const char *q, unsigned n) {   /* the player's own buttons, s
     char w[8] = "!";
     for (unsigned i = 0; i < sizeof play / sizeof *play; i++) if (l_starts(q, n, play[i]) == n) {
         if (!app_tell("music", "!play", 5)) { ufile_args_next("!play", 5); int r = app_open_name("music"); ufile_args_next("", 0); if (!r) return 0; }
-        l_put("OK."); return l_say();
+        sure_is("music"); l_put("OK."); return l_say();
     }
     for (unsigned i = 0; i < sizeof btn / sizeof *btn; i++) if (l_starts(q, n, btn[i][0]) == n) {
         unsigned k = 0; for (; btn[i][1][k]; k++) w[k + 1] = btn[i][1][k];
@@ -208,7 +208,7 @@ static int l_played(const char *t, unsigned n) {   /* plays it, or 0 when no son
     if (!sd_ready() || !song_find(t, n, path, title)) return 0;
     while (path[k]) k++;
     if (!app_tell("music", path, k)) { ufile_args_next(path, k); int r = app_open_name("music"); ufile_args_next("", 0); if (!r) return 0; }
-    l_put("Music has "); l_put(title); l_put(" on."); return 1;
+    sure_is("music"); l_put("Music has "); l_put(title); l_put(" on."); return 1;
 }
 static int l_song(const char *q, unsigned n) {   /* after l_open: "play chess" is the game */
     static const char *const verb[] = {"play", "put on", "listen to"}, *const named[] = {"the song", "a song called", "the track", "my song"}, *const some[] = {"some"}, *const in[] = {" in music", " on music", " in the music app"};
