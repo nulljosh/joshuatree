@@ -56,6 +56,7 @@ static void rr(int x, int y, int w, int h, int r, unsigned c) {
 }
 static int text(const char *s, int x, int y, unsigned fg, int bold) { return jt_text_draw(&win, bold ? JT_FACE_BOLD : JT_FACE_BODY, x, y, fg, s); }
 static void center(const char *s, int cx, int y, unsigned fg, int bold) { text(s, cx - jt_text_width(bold ? JT_FACE_BOLD : JT_FACE_BODY, s) / 2, y, fg, bold); }
+static void right(const char *s, int xr, int y, unsigned fg, int bold) { text(s, xr - jt_text_width(bold ? JT_FACE_BOLD : JT_FACE_BODY, s), y, fg, bold); }
 
 /* The condition glyphs, from weather.c: u2 is twice the unit (an eighth of the half size). */
 #define U(k) ((k) * u2 / 2)
@@ -129,6 +130,7 @@ static void draw(void) {
     rect(0, 0, vw, vh, BG);
     text(city, pad, 16, TEXT, 1);
     if (!have) { text("No reading right now", pad, 54, MID, 1); return; }   /* offline or the feed failed: nothing made up */
+    right("Open-Meteo", vw - pad, 16, DIM, 0);
     /* the temperature large, the condition and the glyph beside it */
     deg(b, temp);
     int bx = jt_text_draw(&win, JT_FACE_DISPLAY, pad - 2, 44, TEXT, b) + 20;
