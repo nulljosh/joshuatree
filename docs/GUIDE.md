@@ -155,6 +155,8 @@ Put `sam` in front of each, and say it your way: "can you open the calculator fo
 | `set a timer for 5 minutes`, `remind me in an hour to call mom`, `how long is left`, `cancel the timer` | It chimes and shows in the menu bar. A restart forgets it |
 | `take a note buy milk` | A new note in Notes |
 | `remind me to call mom`, `add eggs to my list` | A line in Reminders. It does not ring |
+| `add dentist to my calendar on friday`, `schedule dinner december 24` | That day in Calendar. She says the date back |
+| `add tesla to my stocks`, `take netflix off my stocks` | The Stocks list, eight at most |
 | `what is 17% of 240` | The sum |
 | `why is the sky blue`, `who wrote Hamlet`, `write a haiku about rain` | A short answer |
 | `build an app called dice that rolls a die`, `make me a snake game` | She writes it, the Pi builds it and opens it. Often under half a minute |
