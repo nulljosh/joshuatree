@@ -99,9 +99,9 @@ print(f"kernel wall: {m.group(1)} fnv={m.group(2)}  band mean {tuple(round(v) fo
 # the photo, tinted for this hour exactly as kernel.c's daynight_calc would, is the "not the map" reference
 hour = time.localtime().tm_hour
 if 8 <= hour < 18: night, day = 0, 10
-elif 18 <= hour < 21: night, day = (hour - 18) * 22, 0
-elif 5 <= hour < 8: night, day = (8 - hour) * 20, 0
-else: night, day = 65, 0
+elif 18 <= hour < 21: night, day = (hour - 18) * 8, 0
+elif 5 <= hour < 8: night, day = (8 - hour) * 8, 0
+else: night, day = 25, 0   # as kernel/wallpaint.c since 26.21.0; the daily run is at noon, so 65 went unseen
 def tint(c):
     if night: return tuple((v * (100 - night) + t * night) // 100 for v, t in zip(c, (0x20, 0x10, 0x09)))
     if day:   return tuple((v * (100 - day) + 0xDD * day) // 100 for v in c)
