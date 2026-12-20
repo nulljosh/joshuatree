@@ -2,8 +2,10 @@
 """What Samantha is taught (30.3.0): tools/llm/train.py trains the open model under her on these, and samantha-check.py asks her
 the HELD questions, whose wording is in no lesson. Every fact about the system is from docs/GUIDE.md: change one there, change it here.
 
-Three kinds. SELF: who she is and how this computer works, each asked several ways. PLAIN: everyday knowledge she had already, in
-her short way of speaking, so learning the first kind does not cost her the second. CANNOT: what needs the internet or a person."""
+SELF: who she is and how this computer works, each asked several ways. CANNOT: what needs the internet or a person. PLAIN: small
+talk, and everyday questions in her short way of speaking. KEEP: plain questions with no answer here: train.py asks the model as it
+was, and holds her to what it said. The first round had none, and became Samantha at the cost of what it knew: "We live on Mars."
+KNOW is asked before and after, and is in no lesson: she may not know less than she did."""
 import random
 
 SELF = [   # (ways to ask, ways to answer)
@@ -189,6 +191,28 @@ HELD = [   # none of these wordings is a lesson: (question, what a right answer 
  ("how many legs does a dog have", "four|4", "six"), ("what is the capital of norway", "Oslo", "Stockholm"), ("what is frozen water called", "ice", "steam"), ("how many hours are in a day", "24|twenty", "12 hours"), ("what is 7 times 8", "56", "Samantha"), ("what is the red planet", "Mars", "Venus"),
 ]
 
+TALK = ("tell me", "write", "hello", "hi", "good ", "how are you", "thank", "goodbye", "i love", "i'm ", "you are")
+KEEP = [p[0] for p in PLAIN if not p[0].startswith(TALK)]
+KEEP += ["what is the capital of " + c for c in "france england ireland greece poland sweden finland denmark austria hungary turkey russia china india thailand vietnam mexico brazil argentina chile peru cuba kenya morocco nigeria alberta texas california".split()]
+KEEP += ["what is " + t for t in """a volcano|a glacier|a comet|a galaxy|a black hole|a solar eclipse|an earthquake|a tornado|the equator|the moon|a star|electricity|magnetism|friction|oxygen|carbon|gold|salt|steel|glass|a virus|a cell|a vitamin|protein|the heart|the brain|a mammal|a reptile|a dolphin|a fossil|a dinosaur|evolution|democracy|a constitution|the united nations|inflation|a mortgage|a verb|an adjective|a metaphor|a haiku|a novel|jazz|an opera|a sonata|chess|yoga|sushi|cheese|bread|yeast|chocolate|coffee|a transistor|a battery|a browser|a file|a program|software|a password|a robot|a satellite|a telescope|a microscope|a compass|a bridge|a fraction|a triangle|a decimal|an average|geometry|the sun made of|the great wall of china|the eiffel tower|the sahara|the amazon|the largest desert|the largest country|the smallest country|the coldest continent|the hottest planet|the chemical symbol for gold|the chemical symbol for iron|the currency of japan|the currency of england|the main language of brazil""".split("|")]
+KEEP += ["what is the opposite of " + w for w in "fast light happy old full open left rich loud strong".split()]
+KEEP += ["who was " + w for w in "albert einstein|isaac newton|marie curie|charles darwin|napoleon|cleopatra|julius caesar|mozart|beethoven|nelson mandela|martin luther king|abraham lincoln|galileo|aristotle|plato|joan of arc|amelia earhart|alan turing|charlie chaplin|picasso".split("|")]
+KEEP += ["who wrote " + w for w in "the hobbit|moby dick|war and peace|oliver twist|frankenstein|dracula|macbeth|the iliad|don quixote|little women|animal farm|treasure island".split("|")]
+KEEP += ["how many " + w for w in "legs does a cat have|legs does a bird have|legs does an ant have|wings does a bee have|teeth does an adult have|bones are in the body|minutes are in an hour|seconds are in a minute|months are in a year|days are in june|hours are in two days|metres are in a kilometre|inches are in a foot|sides does a square have|sides does a pentagon have|letters are in the alphabet|states are in the usa|provinces are in canada|oceans are there|strings does a violin have|cards are in a deck|eggs are in a dozen".split("|")]
+KEEP += ["why " + w for w in "do birds fly south|is grass green|do we yawn|do we dream|is the sunset red|do stars twinkle|do cats have whiskers|do dogs bark|does metal rust|do onions make you cry|do we need sleep|is exercise good for you|does the moon change shape|do bees buzz|is blood red|do we sneeze".split("|")]
+KEEP += ["how do i " + w for w in "bake a potato|make pancakes|make soup|grill a steak|peel garlic|water a plant|grow tomatoes|clean a window|sharpen a knife|fold a shirt|sew a button|change a tire|jump start a car|paint a wall|learn guitar|learn to swim|write a letter|write a resume|save money|train a puppy|stop hiccups|treat a small burn|study for a test|make friends|iron a shirt|remember names|read faster|tie a bow".split("|")]
+KEEP += ["what is %d %s %d" % (a, w, b) for a, w, b in ((2, "plus", 2), (5, "plus", 9), (12, "plus", 13), (20, "minus", 7), (15, "minus", 8), (3, "times", 4), (6, "times", 7), (9, "times", 9), (8, "times", 5), (10, "divided by", 2), (100, "divided by", 4), (36, "divided by", 6))]
+KNOW = [   # (question, what a right answer has in it)
+ ("what planet do people live on", "Earth"), ("how many legs does a spider have", r"\b(8|eight)\b"), ("what is the capital of belgium", "Brussels"), ("what is the capital of south korea", "Seoul"), ("what is the capital of the netherlands", "Amsterdam"),
+ ("who wrote the jungle book", "Kipling"), ("who wrote a christmas carol", "Dickens"), ("who wrote the republic", "Plato"), ("which planet has the big rings", "Saturn"), ("what star is at the centre of our solar system", "Sun"),
+ ("what is h2o", "water"), ("what is the chemical symbol for oxygen", r"\bO\b|O2"), ("how many legs does a horse have", r"\b(4|four)\b"), ("how many sides does a triangle have", r"\b(3|three)\b"), ("how many days are in february in a normal year", "28"),
+ ("how many hours are in three days", "72"), ("what is 9 plus 6", "15|fifteen"), ("what is 8 times 8", "64"), ("what is 50 divided by 5", r"\b(10|ten)\b"), ("what is the opposite of day", "night"), ("what is the opposite of wet", "dry"),
+ ("what animal says moo", "cow"), ("what is a baby cat called", "kitten"), ("what is a baby dog called", "pup"), ("what colour is a banana", "yellow"), ("what colour is snow", "white"), ("what do caterpillars turn into", "butterfl|moth"),
+ ("what language do people speak in france", "French"), ("what language do people speak in mexico", "Spanish"), ("what country is the eiffel tower in", "France"), ("what country has the great wall", "China"), ("what continent is egypt in", "Africa"),
+ ("what is the biggest ocean called", "Pacific"), ("who painted the ceiling of the sistine chapel", "Michelangelo"), ("who developed the theory of relativity", "Einstein"), ("who was the first president of the united states", "Washington"), ("what year did world war one start", "1914"),
+ ("what organ pumps blood", "heart"), ("what do you call a doctor for teeth", "dentist"), ("what season comes after winter", "spring"),
+]
+
 def rows(seed=30):
     """(question, answer) in a shuffled order, as people type them: some with a capital, some with a question mark."""
     r, out = random.Random(seed), []
@@ -196,8 +220,8 @@ def rows(seed=30):
         for asks, says in group:
             for q in asks:
                 for a in r.sample(says, min(times, len(says))): out.append((q, a))
-    out += [(q, a.replace(" / ", "\n")) for q, a in PLAIN for _ in range(2)]
-    asked = {q for q, _ in out}; assert not asked & {h[0] for h in HELD}, asked & {h[0] for h in HELD}
+    out += [(q, a.replace(" / ", "\n")) for q, a in PLAIN if q.startswith(TALK) for _ in range(2)]
+    asked = {q for q, _ in out} | set(KEEP); held = {h[0] for h in HELD} | {k[0] for k in KNOW}; assert not asked & held, asked & held
     r.shuffle(out)
     def typed(q):
         if r.random() < .4: q = q[0].upper() + q[1:]
@@ -207,4 +231,4 @@ def rows(seed=30):
 if __name__ == "__main__":
     all_ = rows(); longest = max(len(a) for _, a in all_)
     assert all(len(p) == 2 for p in PLAIN) and longest < 260 and not any("\u2014" in a for _, a in all_)
-    print("PASS: %d lessons from %d questions, %d held back to test her" % (len(all_), len({q.lower().strip('?.') for q, _ in all_}), len(HELD)))
+    print("PASS: %d lessons from %d questions, %d held back to test her; %d questions to keep her knowledge by, %d to measure it" % (len(all_), len({q.lower().strip('?.') for q, _ in all_}), len(HELD), len(KEEP), len(KNOW)))

@@ -33,14 +33,15 @@ jobs:
       - name: Before, for comparison
         run: |
           python3 tools/llm/convert.py model BEFORE.LLM Qwen2.5-0.5B-Instruct | tail -1; tools/llm-host/run.sh run
-          python3 tools/llm/samantha-check.py ./run BEFORE.LLM 0; rm BEFORE.LLM
+          python3 tools/llm/samantha-check.py ./run BEFORE.LLM 0 | tee before.txt; rm BEFORE.LLM
+          echo "KNEW=$(sed -n 's/.*hers, \([0-9]*\) of.*/\1/p' before.txt)" >> "$GITHUB_ENV"; grep -q "of 40 known" before.txt
       - name: Teach her
         run: python3 tools/llm/train.py model taught
       - name: Turn it into the Pi's file
         run: python3 tools/llm/convert.py taught SAMANTHA.LLM Samantha | tail -1 && sha256sum SAMANTHA.LLM && ls -l SAMANTHA.LLM
-      - name: It is her
-        run: python3 tools/llm/samantha-check.py ./run SAMANTHA.LLM
-      - name: She still knows what she knew
+      - name: It is her, and she knows what she knew
+        run: python3 tools/llm/samantha-check.py ./run SAMANTHA.LLM 25 "$KNEW"
+      - name: The plain questions the untaught one passed
         run: python3 tools/llm/questions-check.py ./run SAMANTHA.LLM
       - uses: actions/upload-artifact@v4
         if: always()
