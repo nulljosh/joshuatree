@@ -120,7 +120,7 @@ Each change is saved straight away, and then the Pi reads the file back to see t
 
 ## Pressing it for you
 
-Version 30.10.0 took the next step after pointing. Say "press New Note" and she finds those words on the screen, rings them, and clicks the middle of them, as a hand would. "Click on Movies" chooses that folder in Files. The words she clicks are the ones the app drew, so any app that draws its buttons as text can be driven this way, which is the first piece of running the whole Pi by voice. `tools/checks/arm64-press-check.py` drives Notes and Files with no keys pressed on them at all.
+Version 30.10.0 took the next step after pointing. Say "press New Note" and she finds those words on the screen, rings them, and clicks the middle of them, as a hand would. "Click on Movies" chooses that folder in Files. The words she clicks are the ones the app drew, so any app that draws its buttons as text can be driven this way, which is the first piece of running the whole Pi by voice. Version 30.11.0 added typing: "type Buy milk and eggs" puts the words into the app in front, a key at a time, as if from the keyboard. `tools/checks/arm64-press-check.py` drives Notes and Files with no keys pressed on them at all.
 
 ## Summary
 

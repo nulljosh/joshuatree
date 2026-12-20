@@ -323,12 +323,24 @@ static int l_timer(const char *q, unsigned n) {
 #include "samapps.h"   /* 30.2.0: Calendar and Stocks; 30.4.0: Weather, Mail and Music */
 #include "samknow.h"     /* 30.5.0: what she was asked to remember */
 #include "samset.h"      /* 30.8.0: the settings, by talking */
+const char *see_type(const char *s, unsigned n);   /* samsee.h */
+static int l_type(const char *q, unsigned n) {   /* 30.11.0, for 40: "type buy milk", "dictate Dear Ann, I am running late" */
+    static const char *const typ[] = {"type out", "type in", "type", "dictate"};
+    if (!l_lead(&q, &n, L_OF(typ)) || l_starts(q, n, "of")) return 0;   /* "type of cloud" is a question */
+    while (n && (q[0] == '"' || q[0] == '\'')) { q++; n--; }
+    while (n && (q[n - 1] == '"' || q[n - 1] == '\'')) n--;
+    if (!n) return 0;
+    const char *w = see_type(q, n); l_n = 0;
+    if (!w) { l_put("There is no app open to type into."); return l_say(); }
+    l_put("Typing it into "); l_put(w); l_put("."); return l_say();
+}
 static int l_do(const char *q, unsigned n) {
     static const char *const hello[] = {"hey", "hi", "ok", "okay", "sam", "samantha", "please", "can you", "could you", "would you", "will you", "i want you to", "i need you to", "just"};
     static const char *const bye[] = {" please", " for me", " thanks", " thank you", " sam", " samantha"};
     while (n && q[0] == ' ') { q++; n--; }
     while (n && q[n - 1] == ' ') n--;
     while (l_lead(&q, &n, L_OF(hello))) ;
+    if (l_type(q, n)) return 1;                /* before anything else reads the words: they are to be typed as they are */
     if (l_known(q, n) || l_later(q, n) || l_calendar(q, n) || l_stocks(q, n) || l_town_set(q, n) || l_mail(q, n) || l_keep(q, n)) return 1;              /* before the end is trimmed: "remind me to call Sam" */
     while (l_tail(q, &n, L_OF(bye))) ;
     return n && (l_timer(q, n) || l_volume(q, n) || l_set(q, n) || l_music(q, n) || l_open(q, n) || l_song(q, n));

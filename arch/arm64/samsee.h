@@ -7,6 +7,7 @@
  * An app behind the Terminal is the one she looks at: the Terminal in front is where the question was typed.
  * ponytail: words only. A button that is a picture has no name here, and a screen at scale 1 (under 1920 wide) draws its own text in the app. */
 #define SEE_N 96
+#define ASK_TYPE_MAX 200   /* one question's worth (ask.c ASK_MAX) */
 #define SEE_LEN 46
 static struct see_word { short x, y, w; unsigned char n; char t[SEE_LEN + 1]; } see_w[SEE_N];   /* x from the window's left, y its baseline, logical */
 static unsigned see_n; static int see_slot = -1, see_stage, see_kind; static unsigned long see_from;   /* stage 1 asked to draw, 2 drawing, 3 there; kind 1 an app, 2 Settings, 3 Blackcomb */
@@ -125,7 +126,30 @@ int see_press(unsigned i) {                              /* 30.10.0, for 40: the
     con_quiet = 1; uart_puts("see: pressed "); uart_puts(e->t); uart_putc('\n');
     return 1;
 }
-void see_tick(void) {                                    /* the main loop: the ring goes when its time is up */
+/* 30.11.0, for 40: "type buy milk" types the words into the app in front, a key at a time, as many each pass as its queue holds
+   (APP_EVQ), so a long line is never cut. The app gets the same JT_EV_KEY a keyboard sends. */
+static char ty_buf[ASK_TYPE_MAX]; static unsigned ty_n, ty_at; static int ty_slot = -1;
+const char *see_type(const char *s, unsigned n) {        /* the app's name, or 0 with no app to type into */
+    static char t[16]; int slot = see_app();
+    if (slot < 0 || !apps[slot].cur) return 0;
+    if (n > ASK_TYPE_MAX) n = ASK_TYPE_MAX;
+    for (unsigned i = 0; i < n; i++) ty_buf[i] = s[i];
+    ty_n = n; ty_at = 0; ty_slot = slot;
+    app_title(apps[slot].cur, t);
+    con_quiet = 1; uart_puts("see: typing "); uart_dec(n); uart_puts(" into "); uart_puts(t); uart_putc('\n');
+    return t;
+}
+static void type_tick(void) {
+    if (ty_slot < 0) return;
+    struct app *a = &apps[ty_slot], *was = ap;
+    if (!a->cur) { ty_slot = -1; return; }
+    ap = a;
+    while (ty_at < ty_n && app_qt - app_qh < APP_EVQ) app_push(1, (unsigned char)ty_buf[ty_at++], 0);
+    ap = was;
+    if (ty_at == ty_n) { ty_slot = -1; con_quiet = 1; uart_puts("see: typed\n"); }
+}
+void see_tick(void) {
+    type_tick();                                    /* the main loop: the ring goes when its time is up */
     if (!ring_kind || cnt_now() < ring_end) return;
     int k = ring_kind; ring_kind = 0; ring_slot = -1;
     con_quiet = 1; uart_puts("see: ring gone\n");

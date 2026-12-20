@@ -84,6 +84,7 @@ void kputs(const char *s) { (void)s; }
 static void say_wrapped(const char *p, const char *s, unsigned n) { (void)p; (void)s; (void)n; }
 static char sum[300]; int calc_eval_str(const char *s, int d, char *o) { (void)d; snprintf(sum, sizeof sum, "%s", s); o[0] = 0; return 0; }
 int sd_ready(void) { return 1; }
+const char *see_type(const char *s, unsigned n) { snprintf(did, sizeof did, "type %.*s", (int)n, s); return "Notes"; }
 static char next[80]; static unsigned next_n; void ufile_args_next(const char *s, unsigned n) { memcpy(next, s, n); next[n] = 0; next_n = n; }
 int app_open_name(const char *n) {
     if (!strcasecmp(n, "music") && next_n) { snprintf(did, sizeof did, "music %s", next); return 1; }
@@ -169,6 +170,8 @@ SAYS = [("what is my wallpaper", "SAY The wallpaper is Dunes."), ("which theme i
     ("tell me about dark mode", ""), ("do not change my wallpaper", ""), ("turn on the light", ""), ("blink the light", ""), ("what is a desktop theme made of", ""), ("is dark mode better for my eyes", ""), ("undo that", ""), ("what is the best wallpaper", ""), ("dark", ""), ("make it 5", ""), ("focus", ""),
     ("what is the second world war", ""), ("why is my mouse slow", ""), ("set my weather to light", "town light")]
 CASES += [(q, "set " + want if want else "") for q, want in SETS] + SAYS
+CASES += [("type buy milk", "type buy milk"), ('please type out "Dear Ann, I am late"', "type Dear Ann, I am late"), ("dictate see you at nine", "type see you at nine"),
+          ("type of cloud that brings rain", "")]   # 30.11.0, for 40: typed into the app in front; "type of" is a question
 # 30.7.0, 34: several things in one breath, cut into steps ("" is one thing, left whole)
 PLANS = [
     ("set my weather to Squamish, remind me to pack the skis, add ski trip to my calendar on friday, take a note that the pass is in the drawer and play Hello",

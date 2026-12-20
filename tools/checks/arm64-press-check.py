@@ -3,6 +3,7 @@
 
 A 1080p desktop on QEMU, its apps drawn at scale 2 as on the Pi, and a stand-in for Turing that keeps what it was sent.
   Notes is open behind the Terminal. "press new note" rings New Note and clicks the middle of it: Notes makes a note.
+  "type Buy milk and eggs" then types into that note, a key at a time, past the app's 16-event queue, and Notes saves it (30.11.0).
   Files is opened. "click on movies" chooses that folder, as a click does.
   "tap the purple elephant" names nothing on the screen, so nothing is clicked and the words go to her.
   The service is asked nothing for the first two.
@@ -114,6 +115,8 @@ try:
     n = len(pi.uart()); out = pi.ask("press new note", "Pressed New Note in Notes.")
     check("Notes made the note", pi.wait("notes: new=", 10, n), pi.uart()[n:][-500:])
     check("the click was the kernel's, at New Note", "see: pressed New Note" in pi.uart()[n:], "")
+    time.sleep(1); terminal(); n = len(pi.uart()); pi.ask("type Buy milk and eggs", "Typing it into Notes.")
+    check("the words were typed into the note, all of them, and it saved", pi.wait("see: typed", 10, n) and pi.wait("notes: saved=", 15, n), pi.uart()[n:][-500:])
     pi.key("esc"); time.sleep(0.5)
     spotlight("files", "finder: window"); time.sleep(1); terminal()
     n = len(pi.uart()); pi.ask("click on movies", "Pressed Movies in Files.")
@@ -128,4 +131,4 @@ finally:
     if pi: pi.off()
     subprocess.run(["make", "-C", str(arch), "clean"], capture_output=True, timeout=120)
 if fails: print("FAIL: " + ", ".join(fails)); sys.exit(1)
-print("PASS: press, click and tap on a named button work in Notes and Files with no hands, and a name not on the screen goes to her")
+print("PASS: press, click and tap on a named button work in Notes and Files with no hands, and typing by voice fills a note, and a name not on the screen goes to her")
