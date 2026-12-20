@@ -349,7 +349,7 @@ static void notes_tick(void) {
 
 void net_stack_demo(void);
 void fetch_demo(void);
-void net_clock_sync(void); void net_clock_tick(int joined); void llm_get_auto(unsigned after);
+void net_clock_sync(void); void net_clock_tick(int joined); void llm_get_auto(unsigned after); unsigned long net_clock_utc(void);
 int bt_starting(void);   /* bt.c: the radio is still loading its patch */
 void tls_demo(void);
 #ifdef HEAR_TEST
