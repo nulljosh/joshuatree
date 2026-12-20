@@ -714,6 +714,7 @@ int watch_set(const char *sym, unsigned n, int on) {
     return r;
 }
 #include "samfiles.h"   /* 30.4.0: the town Weather shows, a draft in Mail, a song by its name */
+#include "sammem.h"     /* 30.5.0: what Samantha was asked to remember */
 /* 16.2.0: the release image carries plankc (userapps.S) and its runtime. The runtime goes where plankc reads it, PLANKC/RT.PK in
    the app root, when the one there is missing or another version's. Nothing in a build without PLANKC_APP=. */
 extern const char plankc_rt[]; extern const unsigned long plankc_rt_len;

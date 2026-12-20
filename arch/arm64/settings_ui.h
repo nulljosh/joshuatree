@@ -255,7 +255,7 @@ void set_paint(void) {
     cur_show();
 }
 static void set_section(int sec) {
-    set_sec = (sec % SET_SECTIONS + SET_SECTIONS) % SET_SECTIONS; set_row = set_first_row(set_sec); set_minute = -1; us_reset(); wf_reset();
+    set_sec = (sec % SET_SECTIONS + SET_SECTIONS) % SET_SECTIONS; set_row = set_first_row(set_sec); set_minute = -1; us_reset(); wf_reset(); sm_view = sm_sure = 0;
     set_log("section", set_sec, set_names[set_sec]);
     if (settings_live) set_paint();
 }
@@ -357,6 +357,8 @@ static void set_adjust(int r, int dir) {   /* a value in the open section, one s
 int settings_key(unsigned code) {   /* a key down with Settings in front: every key is its own */
     if (set_sec == SET_USERS && us_focus) return us_key(code);   /* the pane has the keys: Esc steps back out of it */
     if (set_sec == SET_WIFI && wf_focus) return wf_key(code);
+    if (set_sec == SET_SAM && sm_view) return sm_mem_key(code);   /* 30.5.0: the list has the keys until Esc */
+    if (set_sec == SET_SAM && (code == 50 || code == 106)) { sm_show(1); return 1; }
     if (code == 1) settings_close();
     else if (set_sec == SET_USERS && (code == 28 || code == 96 || code == 57 || code == 106)) us_enter();
     else if (set_sec == SET_WIFI && (code == 28 || code == 96 || code == 57 || code == 106 || code == 15)) wf_enter();
@@ -382,7 +384,8 @@ void settings_click(int lx, int ly) {   /* a click inside the window (the close 
     if (set_sec == SET_WIFI) { wf_click(lx, ly, cx, cy); return; }
     if (set_sec == SET_BT) { bp_click(lx, ly, cx, cy); return; }
     if (set_sec == SET_LANG) { lg_click(lx, ly, cx, cy); return; }
-    if (set_sec == SET_SAM) { if (in_box(lx, ly, cx, sm_btn_y(cy), SM_BTN_W, 28)) sm_go(); return; }
+    if (set_sec == SET_SAM && sm_view) { sm_mem_click(lx, ly, cx, cy); return; }
+    if (set_sec == SET_SAM) { if (in_box(lx, ly, cx, sm_btn_y(cy), SM_BTN_W, 28)) sm_go(); else if (in_box(lx, ly, cx, cy + 2 * SET_ROW_H, SET_CARD_W, SET_ROW_H)) sm_show(1); return; }
     if (set_sec == SET_ABOUT && in_box(lx, ly, cx, up_btn_y(cy), UP_BTN_W, 28)) { up_go(); return; }
     for (int r = 0; r < set_rows(set_sec); r++) {
         int ry = cy + r * SET_ROW_H, kind = set_kind(set_sec, r);

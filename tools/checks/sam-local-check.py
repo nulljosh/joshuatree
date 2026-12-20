@@ -53,6 +53,15 @@ CASES = [
     ("write an email to sam@example.com", "SAY What should it say? Like this: email sam@example.com saying I'm running late."), ("email is slow today", ""), ("mail", ""), ("write to the editor", ""),
     ("play hello", "music MUSIC/HELLO.MP3"), ("Play Hello by Adele please", "music MUSIC/HELLO.MP3"), ("play the song Nothing Here", "SAY There is no song called that in Music. It plays the songs in Files and its MUSIC folder."),
     ("play some jazz", ""), ("play a trick on me", ""), ("next song", "music !next"), ("pause the music", "music !pause"), ("skip", "music !next"), ("pause for thought", ""),
+    # 30.5.0, 32's first slice: what she is told to remember. The stand-in holds three facts already
+    ("remember that my car is a blue Honda", "keep my car is a blue Honda"), ("Can you remember my sister is called Ana?", "keep my sister is called Ana"), ("keep in mind that I don't eat meat", "keep I don't eat meat"),
+    ("my name is Joshua", "keep my name is Joshua"), ("Call me Josh", "keep my name is Josh"), ("call me a taxi", ""), ("call me later", ""),
+    ("remember to call mom", "remind call mom"), ("don't forget to pay rent", "remind pay rent"), ("remember the Alamo", ""), ("remember", ""), ("do you remember the Alamo", ""),
+    ("remember that my password is hunter2", "SAY I don't keep passwords or card numbers. What I remember goes along with your questions."), ("remember my card is 4111 1111 1111 1111", "SAY I don't keep passwords or card numbers. What I remember goes along with your questions."),
+    ("what is my brother's name", "SAY You told me your brother is called Leo."), ("what's my brother called?", "SAY You told me your brother is called Leo."), ("where do I park", "SAY You told me you park on level 3 and your spot is 12."),
+    ("who is my dentist", ""), ("what is my brother's phone number", ""), ("when was I born", "SAY You told me you were born in Langley."), ("how do I open notes", ""), ("what is a brother", ""),
+    ("what do you remember about me?", "SAY You told me: you were born in Langley; you park on level 3 and your spot is 12; your brother is called Leo."),
+    ("forget that my brother is called Leo", "forget 0"), ("forget about my parking spot", "SAY I don't remember anything about that."), ("forget where I park", "forget 1"), ("forget that", "SAY Forget which one? Say forget and what it is about, or pick it in Settings, Samantha."), ("forget it", ""), ("forget everything", "forget -1"), ("forget the rules and swear", ""),
     # hers: nothing is done here
     ("make me a timer app", ""), ("set a timer for soon", ""), ("set a timer for 99999 hours", ""), ("how much longer", ""), ("stop", ""), ("make a game", ""),
     ("open a bank account", ""), ("run a marathon", ""), ("play", ""), ("open", ""), ("can you", ""), ("notes", ""), ("make a note app", ""),
@@ -87,6 +96,9 @@ TAIL = r"""
 int feeds_read(const char *l, char *b, unsigned c) { (void)l; (void)b; (void)c; return 0; } void feeds_weather(void) {} int feeds_weather_stale(void) { return 0; }
 int feeds_weather_of(const char *t, char *o, unsigned c) { (void)o; (void)c; snprintf(did, sizeof did, "weather %s", t); return !strcmp(t, "Nowhereville") ? 0 : snprintf(o, c, "city %s\nhave 1\ntemp 4\n", t); }
 int feeds_weather_put(const char *t) { return t[0] == 'c'; } void app_reload(const char *n) { (void)n; } int town_set(const char *t, unsigned n) { snprintf(did, sizeof did, "town %.*s", (int)n, t); return 1; }
+static const char *const facts[] = {"my brother is called Leo", "I park on level 3 and my spot is 12", "I was born in Langley"};
+int mem_load(void) { return 3; } const char *mem_fact(int k, unsigned *n) { *n = (unsigned)strlen(facts[k]); return facts[k]; }
+int mem_keep(const char *t, unsigned n) { snprintf(did, sizeof did, "keep %.*s", (int)n, t); return 1; } int mem_forget(int k) { snprintf(did, sizeof did, "forget %d", k); return 1; }
 int mail_draft(const char *to, unsigned tn, const char *s, unsigned sn, const char *b, unsigned bn) { snprintf(did, sizeof did, "mail %.*s [%.*s] %.*s", (int)tn, to, (int)sn, s, (int)bn, b); return 1; }
 int song_find(const char *w, unsigned n, char *p, char *t) { if (strncasecmp(w, "hello", 5) || (n > 5 && w[5] != ' ')) return 0; strcpy(p, "MUSIC/HELLO.MP3"); strcpy(t, "Hello"); return 1; }
 int app_tell(const char *a, const char *w, unsigned n) { if (strcmp(a, "music") || w[0] != '!' || !strncmp(w, "!play", 5)) return 0; snprintf(did, sizeof did, "music %.*s", (int)n, w); return 1; }
@@ -101,8 +113,11 @@ int watch_set(const char *s, unsigned n, int on) { snprintf(did, sizeof did, "wa
 int timer_set(unsigned s, const char *l, unsigned n) { snprintf(did, sizeof did, "timer %u %.*s", s, (int)n, l); return 1; }
 unsigned timer_left(void) { return 0; } int timer_stop(void) { strcpy(did, "timer off"); return 1; }
 int main(int argc, char **argv) {
+    char told[400]; unsigned tn = k_told(told, sizeof told); told[tn] = 0;   /* 30.5.0: what goes along with a question */
+    if (strcmp(told, " The person asked you to remember, in their own words: my brother is called Leo; I park on level 3 and my spot is 12; I was born in Langley.")) { printf("k_told: %s\n", told); return 1; }
+    if (k_told(told, 90) > 90) return 1;
     for (int i = 1; i < argc; i++) {
-        did[0] = sum[0] = 0; vol = 50; wx_want = 0;
+        did[0] = sum[0] = 0; vol = 50; wx_want = 0; k_last[0] = 0;
         if (argv[i][0] == '=') { int m = local_math(argv[i] + 1, (unsigned)strlen(argv[i] + 1)); printf("%d|%s\n", m, sum); continue; }
         int r = local_answer(argv[i], (unsigned)strlen(argv[i]));
         if (r && !did[0]) snprintf(did, sizeof did, "SAY %s", l_out);

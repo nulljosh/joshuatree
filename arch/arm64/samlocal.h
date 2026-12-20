@@ -84,7 +84,7 @@ static const struct { const char *w; unsigned f; } l_words[] = {
     {"outside", L_HERE}, {"here", L_HERE}, {"current", L_HERE}, {"like", L_HERE}, {"what", L_ASKS}, {"whats", L_ASKS}, {"how", L_ASKS}, {"hows", L_ASKS},
     {"is", 0}, {"right", 0}, {"tell", 0}, {"me", 0}, {"please", 0}, {"can", 0}, {"you", 0}, {"could", 0}, {"hey", 0}, {"sam", 0}, {"samantha", 0}, {"for", 0},
 };
-static char l_out[200]; static unsigned l_n;
+static char l_out[520]; static unsigned l_n;
 static void l_put(const char *s) { while (*s && *s != '\n' && l_n < sizeof l_out - 1) l_out[l_n++] = *s++; l_out[l_n] = 0; }
 static void l_num(int v) { char t[12]; unsigned k = sizeof t - 1; unsigned u = v < 0 ? (unsigned)-v : (unsigned)v; t[k] = 0; do t[--k] = (char)('0' + u % 10); while (u /= 10); if (v < 0) t[--k] = '-'; l_put(t + k); }
 static int l_say(void) { said = l_out; said_n = l_n; say_wrapped("sam: ", l_out, l_n); return 1; }
@@ -312,13 +312,14 @@ static int l_timer(const char *q, unsigned n) {
     return (s = l_secs(q, n)) ? l_ring(s, "", 0) : 0;
 }
 #include "samapps.h"   /* 30.2.0: Calendar and Stocks; 30.4.0: Weather, Mail and Music */
+#include "samknow.h"     /* 30.5.0: what she was asked to remember */
 static int l_do(const char *q, unsigned n) {
     static const char *const hello[] = {"hey", "hi", "ok", "okay", "sam", "samantha", "please", "can you", "could you", "would you", "will you", "i want you to", "i need you to", "just"};
     static const char *const bye[] = {" please", " for me", " thanks", " thank you", " sam", " samantha"};
     while (n && q[0] == ' ') { q++; n--; }
     while (n && q[n - 1] == ' ') n--;
     while (l_lead(&q, &n, L_OF(hello))) ;
-    if (l_later(q, n) || l_calendar(q, n) || l_stocks(q, n) || l_town_set(q, n) || l_mail(q, n) || l_keep(q, n)) return 1;              /* before the end is trimmed: "remind me to call Sam" */
+    if (l_known(q, n) || l_later(q, n) || l_calendar(q, n) || l_stocks(q, n) || l_town_set(q, n) || l_mail(q, n) || l_keep(q, n)) return 1;              /* before the end is trimmed: "remind me to call Sam" */
     while (l_tail(q, &n, L_OF(bye))) ;
     return n && (l_timer(q, n) || l_volume(q, n) || l_music(q, n) || l_open(q, n) || l_song(q, n));
 }

@@ -181,6 +181,8 @@ Samantha can act on the Pi. She does it with action lines at the end of an answe
 | `[[town TOWN]]` | Sets the town Weather shows, once the weather service knows it |
 | `[[mail ADDRESS \| SUBJECT \| TEXT]]` | Writes a draft in Mail, only to an address you typed. Never sends it |
 | `[[play SONG]]` | Plays a song from the card in Music |
+| `[[remember FACT]]` | Keeps a fact about you, only in words you typed. See it and forget it in Settings, Samantha |
+| `[[forget FACT]]` | Drops one |
 | `[[say TEXT]]` | Says it out loud through the jack |
 | `[[led blink]]` | Blinks the green light (not on QEMU) |
 | `[[open APP]]` | Opens an app by name |

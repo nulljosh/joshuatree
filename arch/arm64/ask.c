@@ -144,7 +144,9 @@ void ask_password(const char *label) {
 }
 static void tui_forget(void);
 static void sam_drop(void);
+static void know_wipe(void);
 void ask_forget(void) {   /* main.c's login_show: a sign-out takes any half-typed password, the lines being typed and the chat history with it */
+    know_wipe();
     sam_drop();
     pw_on = 0; cmd_password_cancel();
     for (unsigned c = 0; c < 2; c++) {
@@ -334,6 +336,7 @@ void shortcut_act(const char *q, unsigned n);   /* below, 11.4.0: save a shortcu
 void remind_act(const char *q, unsigned n);     /* below, 16.2.0: a line in Reminders */
 void event_act(const char *q, unsigned n); void watch_act(const char *q, unsigned n);   /* below, 30.2.0: a day in Calendar, a symbol in Stocks */
 void town_act(const char *q, unsigned n); void mail_act(const char *q, unsigned n); void play_act(const char *q, unsigned n);   /* below, 30.4.0: Weather's town, a draft in Mail, a song in Music */
+void know_act(const char *q, unsigned n); void forget_act(const char *q, unsigned n);   /* below, 30.5.0: her memory */
 static const struct plugin plugins[] = {
     { "nimble", "QUESTION", "web answer with sources", nimble_say },
     { "shortcut", "NAME = CMD; CMD", "save a shortcut", shortcut_act },
@@ -343,9 +346,12 @@ static const struct plugin plugins[] = {
     { "town", "TOWN", "the town the Weather app shows (here: where the Pi is)", town_act },
     { "mail", "ADDRESS | SUBJECT | TEXT", "writes an email and leaves it unsent in Mail; the person sends it. Only to an address they typed", mail_act },
     { "play", "SONG", "plays a song from the card in Music", play_act },
+    { "remember", "FACT", "keeps a fact about the person, in their own words, when they ask you to remember it", know_act },
+    { "forget", "FACT", "drops a fact you were asked to remember, when they ask", forget_act },
 };
 #define PLUGIN_N ((unsigned)(sizeof plugins / sizeof plugins[0]))
-#define SYS_MORE 2048            /* after SAM_SYSTEM: the language, the Pi's status and every plugin's line */
+#define KNOWN_MAX 2200           /* her memory: twenty facts of a hundred letters and the words before them */
+#define SYS_MORE 4400            /* after SAM_SYSTEM: the language, the Pi's status, every plugin's line and her memory */
 #define ACT_PLUGIN 16            /* ACT_PLUGIN + i is plugins[i] */
 static int act_kind[ACT_MAX];
 static char act_text[ACT_MAX][ACT_LEN + 1];
@@ -600,6 +606,7 @@ static unsigned ask_ticks(void) { return wants_app() ? 2 * ASK_TICKS : ASK_TICKS
 /* One turn to the service: the question (or an action's results) joins the history and the whole conversation goes out.
    The answer's length with *ans in reply, -1 when the service never answered (the caller tries the local model) and
    -2 for a failure it already printed. */
+static char turn_known[KNOWN_MAX]; static unsigned turn_known_n;   /* what she was asked to remember, read off the card before the wait starts: nothing beside the desktop touches the card */
 static int direct_post(const struct samd_service *sv, const char *q, unsigned n, char *reply, char **ans) {
     static char sys[sizeof SAM_SYSTEM + SYS_MORE];   /* what does not fit is dropped without a word: pi-actions-check.py counts the plugins' lines against it */
     static char req[SAMD_HIST_MAX + 2 * sizeof SAM_SYSTEM + SYS_MORE + 1024];
@@ -620,6 +627,7 @@ static int direct_post(const struct samd_service *sv, const char *q, unsigned n,
         const char *parts[] = {" [[", plugins[i].name, " ", plugins[i].arg, "]] ", plugins[i].help, "."};
         for (unsigned j = 0; j < 7; j++) for (const char *c = parts[j]; *c && sn < sizeof sys - 1; c++) sys[sn++] = *c;
     }
+    for (unsigned i = 0; i < turn_known_n && sn < sizeof sys - 1; i++) sys[sn++] = turn_known[i];   /* 30.5.0 */
     samd_hist_add(&ac->hist, "user", q, n);
     /* the body goes in after room for the head, then the head is written in front of it: the body's length is only
        known once it is built */
@@ -920,6 +928,21 @@ void mail_act(const char *q, unsigned n) {   /* ADDRESS | SUBJECT | TEXT, only t
     act_said("mail", l_drafted(to, i, q + a, e - a, q + b, n - b));
 }
 void play_act(const char *q, unsigned n) { l_n = 0; act_said("play", l_played(q, n) ? l_out : "no song on the card is called that"); }
+static void know_wipe(void) { samd_wipe(k_last, sizeof k_last); samd_wipe(turn_known, sizeof turn_known); turn_known_n = 0; }   /* the next person is told nothing of this one's */
+/* 30.5.0. A page or a file she read must not be able to plant a fact that every later question carries, so each word of it has to be one
+   the person has just typed. */
+void know_act(const char *q, unsigned n) {
+    char w[24]; unsigned said_it = 0, other = 0; l_n = 0;
+    for (unsigned i = 0; k_word(q, n, &i, w); ) if (!k_in(w, K_SMALL " their his her they he she has user person ")) { if (k_has(sam_q, sam_qn, w)) said_it++; else other++; }
+    act_said("remember", !said_it || other ? "refused, those are not the person's own words" : k_keep(q, n));
+}
+void forget_act(const char *q, unsigned n) {
+    l_n = 0;
+    if (!k_has(sam_q, sam_qn, "forget") && !k_has(sam_q, sam_qn, "remember")) { act_said("forget", "refused, the person did not ask"); return; }
+    int k = mem_load(), f = k > 0 ? k_find(q, n, k) : -1;
+    if (f < 0) { act_said("forget", "there is no such fact"); return; }
+    k_forget(f); act_said("forget", l_out);
+}
 /* ---- The chat view. Lines are kept as plain text, already wrapped; the window shows the newest ones above the input row. */
 #define TUI_LINES 160
 #define TUI_W 64
@@ -1328,8 +1351,11 @@ static void sam_turn(void) {   /* ask the service turn_prompt */
 }
 static int sam_begin(const char *q, unsigned n) {   /* 1 when the network is needed; 0 when it is over */
     t_find = t_tls = t_wait = timed = 0; t_mark = ticks(); wx_want = turn_local = 0;
+    extern int mem_gone;                       /* sammem.h: "forget that" takes the conversation that may hold it as well */
+    if (mem_gone) { mem_gone = 0; for (unsigned c = 0; c < 2; c++) samd_hist_clear(&contexts[c].hist); know_wipe(); }
     if (only_local) { only_local = 0; if (fallback()) return 1; local_said("", -1); return 0; }
     if (local_answer(q, n)) return turn_due = wx_want != 0;
+    k_last[0] = 0;                             /* they have moved on: "forget that" is not the fact any more */
     turn_sv = sam_service();   /* 15.2.0: the card's JT/SAMANTHA.TXT or Turing's hosted Samantha */
     if (card_svc_bad) kputs("samantha: JT/SAMANTHA.TXT is not well formed, not used\n");
     if (!turn_sv) { kputs("samantha: no service\n"); return fallback(); }
@@ -1342,7 +1368,7 @@ static int sam_begin(const char *q, unsigned n) {   /* 1 when the network is nee
         ac->last_name[0] = 0;                      /* out of reach: the prompt goes back to the default model */
         return fallback();                     /* the service is out of reach: the local model answers */
     }
-    turn_prompt = q; turn_plen = n; turn_step = 1;
+    turn_prompt = q; turn_plen = n; turn_step = 1; turn_known_n = k_told(turn_known, sizeof turn_known);
     sam_turn();
     return 1;
 }

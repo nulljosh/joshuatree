@@ -80,6 +80,14 @@ This block of code never calls the kernel. That makes it easy to test on its own
 
 Since version 30.4.0 there is an action for every app that keeps something: a note, a file, a reminder, a day in the calendar, a stock, the town Weather shows, a song and an email. The email is the one to think about, because a mistake leaves the house. So she only writes it. It waits in Mail under Drafts until you press Send yourself. She can also only write to an address you typed, so a web page she has read can't choose one for her. `tools/checks/arm64-samtools-check.py` holds one scripted chat that does something in all eight apps, then reads each result off the card.
 
+## What she remembers
+
+Until version 30.5.0 she forgot you every time the Pi restarted. Now you can say "remember that my sister is called Ana", and a line goes into a small file on the card, in your folder, exactly as you said it. Ask "what is my sister's name" next week and the Pi finds the line itself. It needs no model and no internet for that.
+
+Other questions carry the list with them. Tell her you don't eat meat, and her dinner ideas leave it out. That also means the list leaves the Pi, so she won't keep a password or a card number.
+
+Memory you can't see is a bad idea, so Settings shows every line with Forget beside it. "Forget that" works too, and she says which line went. A web page can't add one: each word has to be a word you just typed. `tools/checks/arm64-sammemory-check.py` tells her things, restarts the Pi twice, and reads the card each time.
+
 > **Note** Why so strict? Samantha's words come from outside the Pi. Anything that turns outside words into actions on your computer has to treat them with suspicion, however friendly they sound.
 
 ## Summary
