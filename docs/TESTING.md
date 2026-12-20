@@ -149,5 +149,6 @@ Everything here runs on the Pi by itself (Joshua, 2026-11-30: nothing may need t
 131. **Her own model (30.3.0).** With Wi-Fi on, leave the Pi a minute: the menu bar says Samantha is downloading (about 530 MB, and she can't answer offline while it comes). Then turn the Wi-Fi off at the router and type `llm who are you`, `llm what key opens the terminal` and `llm what is the capital of France`. Say how long the first answer takes.
 132. **Samantha in every app (30.4.0).** Say or type: `sam set my weather to Squamish`, then open Weather. `sam play` and the name of a song on the card. `sam email` your own address `saying hello`, then open Mail: it waits there, and goes only when you press Send.
 133. **Samantha remembers (30.5.0).** `sam remember that my sister is called Ana`, then restart the Pi. `sam what is my sister's name` says Ana. Open Settings, Samantha, What she remembers: it is there. `sam forget that`, and it is gone from both.
+134. **Samantha sees the screen (30.6.0).** Open Notes, then the Terminal. `sam what's on my screen` names Notes and its buttons. `sam which button makes a new note` puts a blue ring round New Note, and it goes after four seconds. Open Settings, hold Space and ask "where is Bluetooth".
 
 Steps 1 to 3 are 10.0. Step 4 is 9.0's touch screen. Steps 5 to 9 are the 8.x fixes.

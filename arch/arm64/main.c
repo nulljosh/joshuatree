@@ -1447,6 +1447,7 @@ void app_tick(void) {   /* every app with something to do gets its turn: it runs
         if (cnt_now() - last_sev >= cnt_hz() / 100) { last_sev = cnt_now(); __asm__ volatile ("sev"); }
     }
     {   static char nm[65], arg[65];   /* 7.7.0: an app asked for another (Files opens a song in Music): opened here, between turns */
+        see_tick();            /* samsee.h: her ring goes after four seconds */
         { char note[64]; if (ufile_notify_take(note)) menubar_app_notice(note); }   /* 13.7.0: between app turns, as a launch is */
         if (ufile_launch_take(nm, arg)) {
             unsigned n = 0; while (arg[n]) n++;

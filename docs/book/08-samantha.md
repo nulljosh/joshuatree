@@ -88,6 +88,14 @@ Other questions carry the list with them. Tell her you don't eat meat, and her d
 
 Memory you can't see is a bad idea, so Settings shows every line with Forget beside it. "Forget that" works too, and she says which line went. A web page can't add one: each word has to be a word you just typed. `tools/checks/arm64-sammemory-check.py` tells her things, restarts the Pi twice, and reads the card each time.
 
+## What she sees
+
+Version 30.6.0 gave her eyes of a kind. Ask "which button makes a new note" with Notes open, and she says New Note and draws a ring round it.
+
+No picture is taken. On the Pi's screen the kernel draws the letters for every app, so when she looks, it asks the app in front to draw its window once more and writes down each word as it goes by, with its place. The list reads like this: `1 New Note`, `2 New Folder`. Finding the right one is then a matter of matching words, and the Pi can do that with no internet. For a harder question the list goes to the model, which answers with a number.
+
+She can point and nothing else. Clicking for you is a bigger promise, and it comes with a way to watch and stop her. `tools/checks/arm64-samsee-check.py` opens Notes, asks, and measures the ring on the screen.
+
 > **Note** Why so strict? Samantha's words come from outside the Pi. Anything that turns outside words into actions on your computer has to treat them with suspicion, however friendly they sound.
 
 ## Summary
