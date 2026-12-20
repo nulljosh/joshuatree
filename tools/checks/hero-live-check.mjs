@@ -75,6 +75,12 @@ const serial = page => page.evaluate(() => { const f = document.querySelector('.
     opened = await until(async () => /launching NOTES/i.exec((await serial(page)).slice(n)), 5000);
     ok(opened, 'a click on Notes in the dock opens it' + (opened ? '' : ': ' + JSON.stringify((await serial(page)).slice(n, n + 300))));
     await page.waitForTimeout(1500); await shot(page, 'live-app');
+    // 28.1.0: the kernel's own lines stay off the desktop. The old text screen is the same memory as the menu bar in a
+    // browser, and a note being saved left purple dashes on it. The strip under the bar's text must stay one colour across.
+    await page.keyboard.press('n'); await page.waitForTimeout(400); await page.keyboard.type('typed here', { delay: 60 }); await page.waitForTimeout(2500); await shot(page, 'live-typed');
+    const odd = await page.evaluate(() => { const c = document.querySelector('.hero-card iframe').contentDocument.querySelector('canvas'), x = c.getContext('2d'); let n = 0;
+      for (let y = 6; y < 15; y++) { const d = x.getImageData(0, y, c.width, 1).data, at = 4 * (c.width >> 1); for (let i = 160; i < c.width - 24; i++) if (Math.abs(d[4 * i] - d[at]) + Math.abs(d[4 * i + 1] - d[at + 1]) + Math.abs(d[4 * i + 2] - d[at + 2]) > 60) n++; } return [n, c.width, c.height]; });
+    ok(odd[0] === 0, `the menu bar stays clean while a note is typed and saved (${odd[0]} stray pixels of ${odd[1]}x${odd[2]})`);
     while (Date.now() - t0 < 9000) { await page.mouse.move(x + w * (0.4 + Math.random() * 0.2), y + h * 0.4); await page.waitForTimeout(400); }
     ok((await state(page)).live, 'still the visitor\'s after 9 s of use, with the wait at 6');
     const t1 = Date.now(), back = await until(async () => { const s = await state(page); return !s.live && !s.frame && s; }, 12000), took = (Date.now() - t1) / 1000;

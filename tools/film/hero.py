@@ -82,7 +82,7 @@ def shoot(out, only):
         def calendar():   # three days on, writes something in, and looks at the month with it there
             dock("calendar"); opens(0.9); away(); d.keys("3", wait=0); live(0.5)
             for _ in range(2): d.keys("bracket_right", wait=0); live(0.3)
-            d.keys("ret", wait=0); live(0.5); typed("Dentist at ten"); grab(0.2); n = len(d.uart()); d.keys("ret", wait=0); live(0.9); d.wait_for("calendar: saved", 20, n); time.sleep(0.5); d.keys("2", wait=0); live(1.2); d.keys("3", wait=0); live(0.9); shut()
+            d.keys("ret", wait=0); live(0.5); typed("Band practice"); grab(0.2); n = len(d.uart()); d.keys("ret", wait=0); live(0.9); d.wait_for("calendar: saved", 20, n); time.sleep(0.5); d.keys("2", wait=0); live(1.2); d.keys("3", wait=0); live(0.9); shut()
         def weather(): dock("weather"); opens(1.0); away(); live(2.4); shut()
         def stocks():   # down the list, the chart drawn again for each
             dock("stocks"); opens(1.6); away(); live(0.8)
@@ -142,7 +142,7 @@ def shoot(out, only):
                 time.sleep(1.5); grab(1 / 8)
             grab(2.6); at(W - 1, H - 1); shut()
         def dark():   # last: it leaves Dark on. Calendar is open behind Settings and turns with it
-            dock("calendar"); opens(1.0); away(); d.open_app("settings"); grab(0.4)
+            dock("calendar"); opens(1.0); away(); d.open_app("settings"); d.drag(960, 92, 434, 0); at(W - 1, H - 1); grab(0.4)   # over to the right: the page's words are on the left
             d.keys("down", wait=0.6); grab(0.2)
             for _ in range(4): d.keys("tab", wait=0.25)
             live(0.5); d.keys("right", wait=2); live(1.6); d.keys("esc", wait=1); live(2.0)   # dark in one picture, as on a Pi: QEMU is slow enough to film the windows half painted

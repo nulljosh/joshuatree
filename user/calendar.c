@@ -400,7 +400,7 @@ static void draw_header(void){
 }
 
 static void draw_title(const char *title){
-    char t[48]; int w, n = cal_put(t, 0, title), room = bar_x(4, &w) - 14;
+    char t[48]; int w, n = cal_put(t, 0, title), room = bar_x(4, &w) - 14 - 12;
     for (int i = n - 6; i > 0 && jt_text_width(JT_FACE_BOLD, t) > room; i--)   /* it would run under the arrows: a year goes, the last one first */
         if (t[i] == ',' && t[i + 2] >= '1' && t[i + 2] <= '9') cal_put(t, i, t + i + 6);
     text_bold(t, 14, BAR_Y + 3, INK);
@@ -416,7 +416,7 @@ static void draw_month(void){
     int first = cal_dow(vy, vm, 1), rows = month_rows(), h = cell_h();
     char title[24]; int p = cal_put(title, 0, MONTHS[vm - 1]);
     p = cal_put(title, p, " "); cal_put_num(title, p, vy);
-    int tw; if (jt_text_width(JT_FACE_BOLD, title) > bar_x(4, &tw) - 14) { p = cal_put_mon3(title, 0, vm); p = cal_put(title, p, " "); cal_put_num(title, p, vy); }   /* half a screen: Sep 2026 */
+    int tw; if (jt_text_width(JT_FACE_BOLD, title) > bar_x(4, &tw) - 14 - 12) { p = cal_put_mon3(title, 0, vm); p = cal_put(title, p, " "); cal_put_num(title, p, vy); }   /* half a screen: Sep 2026 */
     draw_title(title);
     for (int c = 0; c < 7; c++) weekday(c, cell_x(c), cell_x(c + 1) - cell_x(c));
     int y = vy, m = vm, d = 1; add_days(&y, &m, &d, -first);

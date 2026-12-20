@@ -152,6 +152,7 @@ static void scroll(void){
 }
 
 void putc(char c){
+    if (window_is_open()) return;   /* 28.1.0: the desktop's pixels are there now, and a line printed under it showed as dashes on the menu bar (the guard was lost in 2.0.0) */
     if (c == '\n') { cx = 0; cy++; }
     else if (c == '\b') {
         if (cx) cx--; else if (cy) { cy--; cx = W - 1; }
@@ -174,6 +175,7 @@ void puthex(unsigned int v){
 }
 
 void clear(void){   /* console.h */
+    if (window_is_open()) { cx = cy = 0; return; }
     for (int i = 0; i < W * H; i++) VGA[i] = (ATTR << 8) | ' ';
     cx = cy = 0; cursor();
 }
