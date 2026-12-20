@@ -1046,6 +1046,6 @@ void cmd_run(const char *q, unsigned n, void (*out)(const char *)) {
     }
     if (ics_command(q, n)) return;    /* 6.19.0 */
     if (nimble_command(q, n)) return;
-    if (is(q, n, "llm")) { ask_claude(q, n); return; }
+    if (is(q, n, "llm") || word_is(q, n, "llm")) { ask_claude(q, n); return; }
     not_found(q, n);
 }

@@ -289,8 +289,8 @@ function stockWire(data, symbol) {
   return [price, prev, time, n, ...points].join(" ");
 }
 // The Pi's Weather (arch/arm64/feeds.c): the caller's own place from Cloudflare's request.cf (no IP lookup on the Pi)
-// and Open-Meteo's forecast, as the WEATHER.TXT lines user/weather_pi.c reads: city, have, temp (whole degrees C),
-// code (WMO), then "d weekday code hi lo" for five days (weekday 0 is Sunday). No place or no forecast: "have 0".
+// and Stormy's forecast (MET Norway's), as the WEATHER.TXT lines user/weather_pi.c reads: city, have, temp (whole degrees C),
+// code (WMO), isday, feels, wind (km/h), "d weekday code hi lo" for ten days (weekday 0 is Sunday), "h hour code temp isday" for twelve hours. No place or no forecast: "have 0".
 // 26.24.0: ?city=langley is the weather there, for Samantha ("how is the weather in Langley"). Many towns share a name, so
 // one within 300 km of the caller wins, else Open-Meteo's first, which is the largest. No such town: "have 0".
 async function findCity(name, lat, lon) {
@@ -316,15 +316,24 @@ async function handleWeather(request) {
   const city = String(cf.city ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9 .'-]/g, "").slice(0, 30);
   const head = {"Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store"};
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) return new Response("have 0\n", {headers: head});
+  const whole = v => Number.isFinite(v) ? Math.round(v) : 0;
+  const ask = async url => { const r = await fetch(url, {signal: AbortSignal.timeout(8000)}); if (!r.ok) throw Error("forecast"); const w = await r.json(); if (!w?.daily?.time?.length) throw Error("forecast"); return w; };
   try {
-    const q = `latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=5`;
-    const r = await fetch(`https://api.open-meteo.com/v1/forecast?${q}`, {signal: AbortSignal.timeout(8000)});
-    if (!r.ok) throw Error("forecast");
-    const w = await r.json(), d = w.daily;
-    const lines = [`city ${city || "Here"}`, "have 1", `temp ${Math.round(w.current.temperature_2m)}`, `code ${w.current.weather_code}`];
-    for (let i = 0; i < d.time.length && i < 5; i++) {
+    // 30.1.0: Stormy's own forecast, so the two never disagree; Open-Meteo stands in when Stormy does not answer
+    const w = await ask(`https://stormy.jaybulb.com/api/forecast?lat=${lat}&lon=${lon}`).catch(() =>
+      ask(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,wind_speed_10m,is_day,weather_code&hourly=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset&timezone=auto&forecast_days=10`));
+    const c = w.current, d = w.daily, h = w.hourly;
+    const lines = [`city ${city || "Here"}`, "have 1", `temp ${whole(c.temperature_2m)}`, `code ${c.weather_code}`, `isday ${c.is_day === 0 ? 0 : 1}`];
+    if (Number.isFinite(c.apparent_temperature)) lines.push(`feels ${whole(c.apparent_temperature)}`, `wind ${whole(c.wind_speed_10m)}`);
+    for (let i = 0; i < d.time.length && i < 10; i++) {
       const wd = new Date(d.time[i] + "T12:00:00Z").getUTCDay();
-      lines.push(`d ${wd} ${d.weather_code[i]} ${Math.round(d.temperature_2m_max[i])} ${Math.round(d.temperature_2m_min[i])}`);
+      lines.push(`d ${wd} ${d.weather_code[i]} ${whole(d.temperature_2m_max[i])} ${whole(d.temperature_2m_min[i])}`);
+    }
+    const up = d.sunrise?.[0]?.slice(11, 13) ?? "07", down = d.sunset?.[0]?.slice(11, 13) ?? "19";
+    const s0 = Math.max(0, h?.time?.findIndex(t => t.slice(0, 13) === c.time?.slice(0, 13)) ?? 0);
+    for (let i = s0; h?.time && i < h.time.length && i < s0 + 12; i++) {
+      const hour = h.time[i].slice(11, 13);
+      if (Number.isFinite(h.temperature_2m[i])) lines.push(`h ${Number(hour)} ${h.weather_code[i] ?? 3} ${whole(h.temperature_2m[i])} ${i === s0 ? (c.is_day === 0 ? 0 : 1) : hour > up && hour <= down ? 1 : 0}`);
     }
     return new Response(lines.join("\n") + "\n", {headers: head});
   } catch { return new Response("have 0\n", {headers: head}); }

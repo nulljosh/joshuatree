@@ -131,7 +131,7 @@ class Boot:
         return self.uart()[at:]
 
 class Server(http.server.BaseHTTPRequestHandler):   # GitHub's part: ranges, and what goes wrong on the way
-    ears, ears_asked = b"", 0
+    ears, ears_asked, junk = b"", 0, False
     blob, asked, plan = b"", [], []                 # plan: for each request, (bytes to send before hanging up, seconds between pieces)
     def do_GET(self):
         m = re.match(r"bytes=(\d+)-", self.headers.get("Range", "")); at = int(m.group(1)) if m else 0; Server.asked.append(at)
@@ -142,6 +142,7 @@ class Server(http.server.BaseHTTPRequestHandler):   # GitHub's part: ranges, and
         self.send_header("Content-Length", str(len(part))); self.end_headers(); part = part[:left]
         try:
             for i in range(0, len(part), 2000): self.wfile.write(part[i:i + 2000]); self.wfile.flush(); time.sleep(gap)
+            if Server.junk and left < len(Server.blob) - at: os.write(self.connection.fileno(), b"\x17\x03\x03\x00\x40" + bytes(range(64)))   # a record that does not check
         except OSError: pass
     def log_message(self, *a): pass
 
@@ -198,6 +199,51 @@ try:
     check("the card holds it byte for byte", got == whole, "%d bytes, not %d" % (len(got), size))
     with Boot("after", disk) as b:
         out = b.ask("sam " + SECOND); check("the next boot answers from the card, with no network", "no network" in out and right(out, SECOND), detail(out, SECOND))
+    # 2026-12-19: it comes by itself on the Pi; Stop is kept over a restart, and asking for it again forgets that
+    urls = ("LLM_URL=http://10.0.2.2:%d/SAMANTHA.LLM" % srv.server_port, "LLM_SHA=" + hashlib.sha256(whole).hexdigest())
+    subprocess.run(["make", "-C", arch, "clean"], capture_output=True); build("", *urls, "MAINFLAGS=-DLLM_AUTO=1500")
+    Server.asked[:], Server.plan, auto = [], [(1 << 30, 1.5)] * 9, card("auto", None); note = "Downloading Samantha for offline use"
+    with Boot("auto", auto, net=True) as b:
+        check("the model comes by itself, and the menu bar says so", b.wait("notice: " + note, 40) or b.wait(note, 1), b.uart()[-300:])
+        out = b.ask("llm", "llm: .*MB|llm: downloading", 20); check("`llm` alone says how far it is", "MB of the model is here" in out and "not found" not in out, out[-300:])
+        out = b.ask("llm stop", "llm: stopped", 20); check("llm stop stops it", "llm: stopped" in out, out[-300:])
+    Server.asked[:] = []
+    with Boot("auto2", auto, net=True) as b:
+        time.sleep(22); check("stopped once, it stays stopped after a restart", not Server.asked and "no model on the card" in b.ask("llm", "llm: |model", 10), Server.asked)
+        Server.plan = []; b.ask("llm get", "downloading the model"); check("asked for, it comes", b.wait(done, 60), b.uart()[-300:])
+    r = subprocess.run(["mdir", "-b", "-i", "%s@@%d" % (auto, PART * 512), "::JT"], capture_output=True, text=True, env=dict(os.environ, MTOOLS_SKIP_CHECK="1")).stdout
+    check("and the stop is forgotten", "NOMODEL" not in r, r)
+    subprocess.run(["make", "-C", arch, "clean"], capture_output=True)
+    # 2026-12-19: a restart in the middle does not cost what has come
+    build("", *urls, "LLM_KEEP=20000"); disk = card("half", None); Server.asked[:], Server.plan = [], [(1 << 30, .3)] * 3
+    with Boot("half", disk, net=True) as b:
+        b.ask("llm get", "downloading the model"); check("what has come goes to the card on the way", b.wait(r"on the card so far, \d+ bytes[\s\S]*on the card so far, \d+ bytes", 60), b.uart()[-300:])
+        n = int(re.findall(r"on the card so far, (\d+)", b.uart())[-1])
+    with Boot("half2", disk, net=True) as b:
+        out = b.ask("llm " + FIRST, "no model on the card|tokens"); check("half a model is no model", "no model on the card" in out, out[-200:])
+        Server.asked[:], Server.plan = [], []
+        b.ask("llm get", "downloading the model"); check("after a restart it ends", b.wait(done, 60), b.uart()[-300:])
+        check("from what the card had, not from 0", Server.asked and Server.asked[0] >= n > 0, (n, Server.asked))
+        out = b.ask("llm " + FIRST); check("... and answers", right(out, FIRST), detail(out, FIRST))
+    got = subprocess.run(["mtype", "-i", "%s@@%d" % (disk, PART * 512), "::JT/SAMANTHA.LLM"], capture_output=True, env=dict(os.environ, MTOOLS_SKIP_CHECK="1")).stdout
+    check("byte for byte", got == whole, "%d bytes, not %d" % (len(got), size)); Server.plan = []
+    # 2026-12-19: over https, a connection that ends in an error keeps what came before it (the board fell back to 1 MB each time)
+    import ssl
+    ca, cakey, cert, key, csr, ext = (os.path.join(tmp, n) for n in ("ca.pem", "ca.key", "cert.pem", "key.pem", "leaf.csr", "leaf.ext"))
+    def openssl(*a): subprocess.run(["openssl", *a], check=True, capture_output=True)
+    openssl("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "4", "-subj", "/CN=JT model CA", "-addext", "basicConstraints=critical,CA:TRUE", "-keyout", cakey, "-out", ca)
+    openssl("req", "-new", "-newkey", "rsa:2048", "-nodes", "-subj", "/CN=10.0.2.2", "-keyout", key, "-out", csr)
+    open(ext, "w").write("basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\nsubjectAltName=DNS:10.0.2.2\n")
+    openssl("x509", "-req", "-in", csr, "-CA", ca, "-CAkey", cakey, "-CAcreateserial", "-days", "2", "-sha256", "-extfile", ext, "-out", cert)
+    tsrv = http.server.ThreadingHTTPServer(("0.0.0.0", 0), Server); ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); ctx.load_cert_chain(cert, key)
+    tsrv.socket = ctx.wrap_socket(tsrv.socket, server_side=True); threading.Thread(target=tsrv.serve_forever, daemon=True).start()
+    subprocess.run(["make", "-C", arch, "clean"], capture_output=True)
+    build("", "LLM_URL=https://10.0.2.2:%d/SAMANTHA.LLM" % tsrv.server_port, urls[1], "TLS_TA=" + ca)
+    Server.asked[:], Server.plan, Server.junk = [], [(30000, 0), (30000, 0)], True
+    with Boot("junk", card("junk", None), net=True) as b:
+        b.ask("llm get", "downloading the model"); check("https, broken twice by a bad record: it ends", b.wait(done, 90), b.uart()[-400:])
+        check("... each time from what it had", len(Server.asked) == 3 and 0 == Server.asked[0] < Server.asked[1] < Server.asked[2], Server.asked)
+    Server.junk = False; subprocess.run(["make", "-C", arch, "clean"], capture_output=True)
     f = os.path.join(tmp, "ears"); tiny_stt.Tiny(1).write(f); Server.ears = open(f, "rb").read(); Server.blob, Server.asked[:], disk = whole, [], card("both", None)
     build("", "LLM_URL=http://10.0.2.2:%d/SAMANTHA.LLM" % srv.server_port, "LLM_SHA=" + hashlib.sha256(whole).hexdigest(), "STT_URL=http://10.0.2.2:%d/HEARING.STT" % srv.server_port, "STT_SHA=" + hashlib.sha256(Server.ears).hexdigest())
     with Boot("both", disk, net=True, mem=2048) as b:

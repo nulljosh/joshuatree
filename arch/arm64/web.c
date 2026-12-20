@@ -24,13 +24,15 @@ unsigned browser_images_loaded(void);
    pool sits after the app arenas, whose start follows the kernel's end, and on QEMU's 256 MiB virt it had 6 MiB to spare.
    13 MiB of static arrays here pushed it past the end of RAM (Code's check faulted at 0x50000000). No room at boot: the
    window keeps its text view. */
-#define WEB_ARENA (1280u << 10)   /* the tree, its text and its <style> blocks */
-#define WEB_STYLES 4096           /* computed styles, one per element; past that an element takes its parent's */
-#define WEB_SCRATCH (768u << 10)  /* the parsed rules, and a quarter of it for custom properties */
-#define WEB_ITEMS 12288           /* boxes, words, rules and images, in paint order */
+static int roomy;                 /* web_init: the heap is the board's 48 MiB. 2026-12-19: a long Wikipedia article is 1.7 MB, 13,000 elements and 29,000
+                                     items; it did not fit, and Blackcomb showed its text with no styles (Joshua). 17 MiB then, 3.3 otherwise */
+#define WEB_ARENA (roomy ? 6u << 20 : 1280u << 10)   /* the tree, its text and its <style> blocks */
+#define WEB_STYLES (roomy ? 20480u : 4096u)           /* computed styles, one per element; past that an element takes its parent's */
+#define WEB_SCRATCH (roomy ? 1536u << 10 : 768u << 10)  /* the parsed rules, and a quarter of it for custom properties */
+#define WEB_ITEMS (roomy ? 49152u : 12288u)           /* boxes, words, rules and images, in paint order */
 #define WEB_CSS (512u << 10)      /* 26.5.0: the page's <link rel=stylesheet> sheets, fetched as it loads */
 void *kmalloc(unsigned int n);
-unsigned long heap_mark(void); void heap_release(unsigned long m);
+unsigned long heap_mark(void); void heap_release(unsigned long m); unsigned long heap_limit(void);
 int browser_resolve(const char *href, unsigned n, char *out, unsigned *num); int browser_get(const char *url, char **body, unsigned *n);   /* browser.c */
 static unsigned char *arena, *scratch;
 static char *css_pool;
@@ -39,6 +41,7 @@ static struct css_style *st;
 static struct lay_item *items;
 void web_init(void) {   /* text.c's text_init, at boot */
     if (arena) return;
+    roomy = heap_limit() - heap_mark() > 40ul << 20;
     arena = kmalloc(WEB_ARENA); scratch = kmalloc(WEB_SCRATCH);
     st = kmalloc(WEB_STYLES * sizeof *st); items = kmalloc(WEB_ITEMS * sizeof *items);
     if (!arena || !scratch || !st || !items) { arena = 0; uart_puts("web: no room for the engine, Blackcomb shows text\n"); }
