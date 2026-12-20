@@ -126,16 +126,16 @@ try:
     check("her app opened again and the service heard none of these", her_app and calls == [], calls)
     n = len(uart()); ask("sam set a timer for 2 seconds")
     check("a timer rings in the menu bar", wait_for("sam: Timer set for 2 seconds.", 30, n) and wait_for("notice: Time is up", 30, n) and calls == [], uart()[n:][-300:])
-    script[:] = ["Both done.\n[[event 2027-02-14 Dinner]]\n[[watch NFLX]]\n[[event 2027-02-30 Never]]", "OK. THIRDWORD"]
+    script[:] = ["Both done.\n[[event february 14 2027 | Dinner]]\n[[watch NFLX]]\n[[event 2027-02-30 Never]]\n[[event 2027-03-01 Rent]]", "OK. THIRDWORD"]
     n = len(uart()); ask("sam plan my valentines day"); wait_for("THIRDWORD", 120, n)
     check("her own [[event]] and [[watch]] run, and a day that is not one is refused", "event: It's in Calendar, Sunday, February 14." in uart()[n:] and "watch: Stocks holds eight." in uart()[n:]
-          and "event: it needs a date and a name" in uart()[n:], uart()[n:][-600:])
+          and "event: it needs a day and a name" in uart()[n:] and "event: It's in Calendar, Monday, March 1." in uart()[n:], uart()[n:][-600:])
     check("no kernel crash", "KERNEL CRASH" not in uart(), uart()[-600:])
     q.kill(); q.wait(); q = None
     check("the note is a note", mt("mtype", "::JT/NOTES/NOTES/N0000001.TXT").stdout.strip() == b"Buy milk", mt("mtype", "::JT/NOTES/NOTES/N0000001.TXT").stdout)
     check("the reminder sits above the done one", mt("mtype", "::JT/REMINDER.TXT").stdout.replace(b"\r", b"") == b"0 pay rent\n0 call Sam\n1 buy eggs\n", mt("mtype", "::JT/REMINDER.TXT").stdout)
     check("Calendar's file has the new days, and the second thing on a day joins the first", mt("mtype", "::JT/EVENTS.TXT").stdout.replace(b"\r", b"")
-          == b"2026-12-18|Ferry, pack bags\n2026-12-20|Hike\n2027-01-08|dentist\n2027-02-14|Dinner\n", mt("mtype", "::JT/EVENTS.TXT").stdout)
+          == b"2026-12-18|Ferry, pack bags\n2026-12-20|Hike\n2027-01-08|dentist\n2027-02-14|Dinner\n2027-03-01|Rent\n", mt("mtype", "::JT/EVENTS.TXT").stdout)
     check("Stocks' file is the list she changed", mt("mtype", "::JT/WATCH.TXT").stdout.split() == b"AAPL MSFT GOOGL AMZN TSLA NVDA META SHOP".split(), mt("mtype", "::JT/WATCH.TXT").stdout)
     check("the image put its runtime on the card", mt("mtype", "::JT/PLANKC/RT.PK").stdout.replace(b"\r", b"") == (root / "user/plankc/rt.pk").read_bytes().replace(b"\r", b""))
     check("the card holds her code, JT/SUN.PK, and JT/APPS/SUN.APP", mt("mtype", "::JT/SUN.PK").returncode == 0 and mt("mtype", "::JT/APPS/SUN.APP").returncode == 0)

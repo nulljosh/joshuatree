@@ -337,7 +337,7 @@ static const struct plugin plugins[] = {
     { "nimble", "QUESTION", "web answer with sources", nimble_say },
     { "shortcut", "NAME = CMD; CMD", "save a shortcut", shortcut_act },
     { "remind", "TEXT", "adds TEXT (under 48 characters) to the Reminders list; it does not ring", remind_act },
-    { "event", "YYYY-MM-DD TEXT", "adds TEXT (under 40 characters) to that day in Calendar", event_act },
+    { "event", "DAY | TEXT", "adds TEXT (under 40 characters) to Calendar; DAY in the person's words (friday, jan 5), never worked out", event_act },
     { "watch", "SYMBOL", "adds a ticker symbol to the Stocks list", watch_act },
 };
 #define PLUGIN_N ((unsigned)(sizeof plugins / sizeof plugins[0]))
@@ -596,7 +596,7 @@ static unsigned ask_ticks(void) { return wants_app() ? 2 * ASK_TICKS : ASK_TICKS
    The answer's length with *ans in reply, -1 when the service never answered (the caller tries the local model) and
    -2 for a failure it already printed. */
 static int direct_post(const struct samd_service *sv, const char *q, unsigned n, char *reply, char **ans) {
-    static char sys[sizeof SAM_SYSTEM + 512];
+    static char sys[sizeof SAM_SYSTEM + 1024];   /* 30.3.0: with a language, a status and five plugins 512 was nearly full, and what did not fit was dropped without a word */
     static char req[SAMD_HIST_MAX + 2 * sizeof SAM_SYSTEM + 2048];
     unsigned sn = 0, k = 0;
     for (const char *p = SAM_SYSTEM; *p; p++) sys[sn++] = *p;
@@ -866,11 +866,19 @@ int ask_busy(void) { return sam_state != 0; }   /* cmd.c: `sam` is waiting on th
 #include "samlocal.h"   /* 15.12.0: sums, the weather, the time, the date and "open X", answered here */
 void remind_act(const char *q, unsigned n) { const char *why = l_kept(0, q, n); kputs("remind: "); kputs(why); kputs("\n"); result_puts(why); result_puts("\n"); }
 static void act_said(const char *what, const char *why) { kputs(what); kputs(": "); kputs(why); kputs("\n"); result_puts(why); result_puts("\n"); }
+/* 30.3.0: the day comes as the person said it and is worked out here: the service is never told this Pi's date, so it could only
+   guess one. "YYYY-MM-DD TEXT", what 30.2.0 asked for, still works. */
 void event_act(const char *q, unsigned n) {
-    long day = 0; unsigned i = 11; l_n = 0;
-    while (i < n && q[i] == ' ') i++;
-    if (n < 12 || q[10] != ' ' || i >= n || q[4] != '-' || l_date(q, 10, 1, &day) != 1) { act_said("event", "it needs a date and a name"); return; }
-    l_event(q + i, n - i, day); act_said("event", l_out);
+    long day = 0, today = cal_utc() ? (long)(cal_local() / 86400) : 0; unsigned cut = 0, i; l_n = 0;
+    while (cut < n && q[cut] != '|') cut++;
+    if (cut == n) { cut = n > 11 && q[4] == '-' && q[10] == ' ' ? 10 : 0; }
+    for (i = cut + 1; i < n && q[i] == ' '; ) i++;
+    unsigned dn = cut; while (dn && q[dn - 1] == ' ') dn--;
+    int hit = dn && i < n ? l_date(q, dn, today, &day) : 0;
+    if (!hit) { act_said("event", "it needs a day and a name"); return; }
+    if (hit == 2) { l_put("Is that "); l_day(day, 0); l_put(" or "); l_day(day + 7, 0); l_put("? Say it with the date."); }
+    else l_event(q + i, n - i, day);
+    act_said("event", l_out);
 }
 void watch_act(const char *q, unsigned n) {
     char s[12]; unsigned k = 0;

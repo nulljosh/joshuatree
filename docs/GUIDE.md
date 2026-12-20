@@ -173,7 +173,7 @@ Samantha can act on the Pi. She does it with action lines at the end of an answe
 |---|---|
 | `[[note TEXT]]` | Keeps TEXT in Notes |
 | `[[remind TEXT]]` | Adds TEXT to Reminders |
-| `[[event YYYY-MM-DD TEXT]]` | Adds TEXT to that day in Calendar |
+| `[[event DAY \| TEXT]]` | Adds TEXT to Calendar. DAY is a day as you would say it (friday, jan 5); the Pi works out the date |
 | `[[watch SYMBOL]]` | Adds a symbol to the Stocks list |
 | `[[say TEXT]]` | Says it out loud through the jack |
 | `[[led blink]]` | Blinks the green light (not on QEMU) |
