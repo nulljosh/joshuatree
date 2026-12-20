@@ -906,7 +906,11 @@ void cmd_run(const char *q, unsigned n, void (*out)(const char *)) {
     if (word_is(q, n, "sched")) {   /* 8.6.0: the longest one app held the core in a turn since the last time this was asked */
         extern unsigned long sched_worst; unsigned long cnt_hz(void);
         cmd_out("sched: the longest turn an app took was "); cmd_dec((unsigned)(sched_worst * 1000 / cnt_hz())); cmd_out(" ms; every app runs in 10 ms slices, the desktop between them\n");
-        sched_worst = 0; return;
+        sched_worst = 0;
+        const char *desk_worst(unsigned *step_ms, unsigned *whole_ms); unsigned sm, wm; const char *w = desk_worst(&sm, &wm);
+        cmd_out("sched: the desktop's longest pass was "); cmd_dec(wm); cmd_out(" ms");
+        if (w) { cmd_out(", its slowest step "); cmd_out(w); cmd_out(" at "); cmd_dec(sm); cmd_out(" ms"); }
+        cmd_out("\n"); return;
     }
     if (word_is(q, n, "reader on") || word_is(q, n, "reader off")) { extern int reader_on; void reader_set(int on); reader_set(q[8] == 'n'); cmd_out(reader_on ? "reader: on; the arrows read the dock, Cmd+F5 turns it off\n" : "reader: off\n"); return; }   /* 10.0.0 */
     if (word_is(q, n, "mem")) {   /* 8.12.0: the heap's frame pool and the swap file */
