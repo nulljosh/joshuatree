@@ -45,13 +45,14 @@ def film(d):
         space(True); time.sleep(.05); space(False); time.sleep(.1); space(True)   # tap, then hold
         if not d.wait_for("voice: listening", 10, n): raise SystemExit("offline: she is not listening\n" + d.uart()[-800:])
         if camera: keep(.6)
-        time.sleep(.6); space(False); end = time.time() + 1500
+        time.sleep(.6); space(False); end = time.time() + 600
         while time.time() < end:
             out = d.uart()[n:]
             if camera: keep(.09)
-            if re.search(r"you: [\s\S]*Paris[\s\S]*nettask: done", out): break
+            if re.search(r"you: [\s\S]*llm: \d+ tokens", out): break
             time.sleep(.05)
-        else: raise SystemExit("offline: no Paris\n" + d.uart()[n:][-2500:])
+        else: raise SystemExit("offline: no answer\n" + d.uart()[n:][-2500:])
+        if "Paris" not in d.uart()[n:]: raise SystemExit("offline: the wrong answer\n" + d.uart()[n:][-2500:])
         time.sleep(1.5)
         if camera: keep(1.5); frames[-1] = (frames[-1][0], 2.5)
         print(d.uart()[n:].strip(), flush=True)
