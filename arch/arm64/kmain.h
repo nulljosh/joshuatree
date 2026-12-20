@@ -325,7 +325,7 @@ void spot_open(void);
 #define SPOT_ROW 20
 extern int spot_tree;
 extern unsigned *spot_under;
-#define SPOT_W 300
+#define SPOT_W 420   /* 30.9.0: a request and its tag on one row (300 before) */
 extern unsigned term_index;
 #define term_p terminals[term_index]
 extern int text_draw(int which, const char *s, int x, int baseline, int px10, unsigned fg, unsigned *fb, unsigned pitch, int w, int h);

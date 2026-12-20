@@ -184,7 +184,7 @@ SDOBJ = emmc.o fat.o ufile.o settings.o lang.o auth_kdf.o accounts.o login.o sud
 PISDOBJ = pi-emmc.o fat.o ufile.o pi-settings.o lang.o auth_kdf.o accounts.o login.o sudo.o limits.o home.o snap.o keychain.o age.o
 fat.o: ../../drivers/fat.c ../../drivers/fat.h ../../drivers/blockdev.h
 	$(SDCC) -c $< -o $@
-ufile.o: ufile.c samfiles.h sammem.h ../../user/libjt/id3.h home.h emmc.h ../../drivers/fat.h
+ufile.o: ufile.c samfiles.h findidx.h findidx_types.h sammem.h ../../user/libjt/id3.h home.h emmc.h ../../drivers/fat.h
 	$(SDCC) -c $< -o $@
 # Settings (3.13.0): the choices, JT/SETTINGS.TXT and the version the About page shows, read from VERSION at build time.
 settings.o: settings.c setting_keys.h lang.h audio.h emmc.h theme.h ../../drivers/fat.h ../../VERSION

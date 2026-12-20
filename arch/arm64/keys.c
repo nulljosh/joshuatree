@@ -11,7 +11,7 @@ int ask_pending(void);
 int ask_select(unsigned pane);
 int ask_char(unsigned code);                  /* ask.c: a key code as the character it types, Shift included */
 #define SPOT_MAX 20                   /* rows the list holds (34 + 20 * 20 + 6 fits under the Pi's menu bar); 4.24.0: an empty query shows the first 20, typing finds the rest */
-static char spot_text[24]; static unsigned spot_len;
+static char spot_text[64]; static unsigned spot_len;   /* 30.9.0: long enough for "switch to dark mode and make the dock bigger" */
 int spot_sel, spot_hits[SPOT_MAX], spot_n, dock_sel = -1, ctrl_held, gui_held, alt_held;   /* Ctrl, Cmd (the GUI key), Alt or Option: either side */
 unsigned *spot_under;          /* the pixels under the bar's largest size, or under the Launchpad's card, saved on open */
 int spot_lx, spot_ly, spot_lh, spot_bw, spot_bh;   /* the bar on the logical grid; its height is what is drawn now; spot_bw x spot_bh is the box saved under (the bar at its tallest, or the Launchpad card) */
@@ -24,14 +24,49 @@ static int spot_match(const char *name) {   /* the typed text, case folded, anyw
     }
     return 0;
 }
+#include "findidx_types.h"
+/* 30.9.0, for 36: one box for everything. Beside the apps: notes, songs, files and people off the card (findidx.h, read as the box
+   opens), something to do when the words are a request the Pi carries out ("dark mode", "remind me to call Ann"), and, last,
+   Ask Samantha with the words as typed. Each row is ranked by where the words fall in its name: at the start, at a word, inside. */
+#define FIND_MAX 96
+static struct find_item finds[FIND_MAX]; static int find_n;
+enum { SK_APP, SK_FIND, SK_DO, SK_ASK };
+static unsigned char spot_kind[SPOT_MAX];
+int sam_can(const char *q, unsigned n);   /* ask.c: 1 when the Pi does this itself */
+void sam_command(const char *q, unsigned n);
+static int spot_score(const char *name) {   /* 3 the name starts with it, 2 a word in it does, 1 it is inside, 0 not there */
+    if (!spot_len) return 1;
+    int best = 0;
+    for (unsigned i = 0; name[i]; i++) {
+        unsigned k = 0;
+        while (k < spot_len && name[i + k] && (name[i + k] | 32) == (spot_text[k] | 32)) k++;
+        if (k == spot_len) { int s = !i ? 3 : name[i - 1] == ' ' || name[i - 1] == '/' || name[i - 1] == '-' ? 2 : 1; if (s > best) best = s; }
+    }
+    return best;
+}
+static const char *const kind_word[] = {"", "Note", "Song", "File", "Person"};
 static char card_disp[CARD_MAX][9]; static int card_n;   /* 6.53.0: the apps in JT/APPS as Spotlight shows them ("Sun"), read on open */
 const char *spot_name(int slot) { return slot >= SPOT_CARD0 ? card_disp[slot - SPOT_CARD0] : slot == GUI_ICON_COUNT ? "Clock" : slot == GUI_ICON_COUNT + 1 ? "Brick" : slot == SPOT_MUSIC ? "Music" : slot == SPOT_BROWSER ? "Blackcomb" : slot == SPOT_BOOKS ? "Books" : slot == SPOT_CALC ? "Calculator" : slot == SPOT_FINDER ? "Finder" : slot == SPOT_SETTINGS ? "Settings" : slot == SPOT_GAME0 + 2 ? "Hamurapi" : slot == SPOT_GAME0 + 13 ? "Vancouver Vice" : slot >= SPOT_GAME0 ? game_names[slot - SPOT_GAME0] : dock_names[slot]; }
 int spot_hmax(void) { return 34 + SPOT_ROW * SPOT_MAX + 6; }
 static void spot_paint(void) {
     int s = (int)window_scale();
     spot_n = 0;
+    int doable = spot_len > 3 && sam_can(spot_text, spot_len);
+    if (doable) { spot_kind[spot_n] = SK_DO; spot_hits[spot_n++] = 0; }   /* a request comes first: it is what was typed */
     for (int i = 1; i <= SPOT_LAST && spot_n < SPOT_MAX; i++) if ((i != SPOT_FINDER && spot_match(spot_name(i))) || (i == 1 && spot_len && spot_match("Finder")) || (i >= SPOT_GAME0 && spot_match(game_names[i - SPOT_GAME0])) || (i == SPOT_BROWSER && spot_match("Browser"))) spot_hits[spot_n++] = i;   /* 6.7.0: Blackcomb is still found as the Browser */
     for (int c = 0; c < card_n && spot_n < SPOT_MAX; c++) if (spot_match(card_disp[c])) spot_hits[spot_n++] = SPOT_CARD0 + c;
+    for (int r = doable; r < spot_n; r++) spot_kind[r] = SK_APP;
+    if (spot_len) {   /* the apps by score, a name that starts with the words first; then everything else on the card the same way */
+        for (int i = doable + 1; i < spot_n; i++) for (int j = i; j > doable && spot_score(spot_name(spot_hits[j])) > spot_score(spot_name(spot_hits[j - 1])); j--) { int t = spot_hits[j]; spot_hits[j] = spot_hits[j - 1]; spot_hits[j - 1] = t; }
+        int apps_end = spot_n;
+        for (int sc = 3; sc >= 1; sc--) for (int f = 0; f < find_n && spot_n < SPOT_MAX - 1; f++) if (spot_score(finds[f].label) == sc) { spot_kind[spot_n] = SK_FIND; spot_hits[spot_n++] = f; }
+        for (int i = apps_end; i < spot_n && apps_end > doable; i++)   /* a note or file whose name starts with the words beats an app that only holds them */
+            if (spot_score(finds[spot_hits[i]].label) == 3 && spot_score(spot_name(spot_hits[doable])) < 3) {
+                int h = spot_hits[i]; for (int j = i; j > doable; j--) { spot_hits[j] = spot_hits[j - 1]; spot_kind[j] = spot_kind[j - 1]; }
+                spot_hits[doable] = h; spot_kind[doable] = SK_FIND; apps_end++;
+            }
+        if (spot_len > 1 && spot_n < SPOT_MAX) { spot_kind[spot_n] = SK_ASK; spot_hits[spot_n++] = 0; }
+    }
     if (spot_sel >= spot_n) spot_sel = spot_n ? spot_n - 1 : 0;
     cur_hide();
     int hmax = spot_hmax(), w = SPOT_W * s, h = hmax * s, x = spot_lx * s, y = spot_ly * s;
@@ -44,11 +79,37 @@ static void spot_paint(void) {
     for (int r = 0; r < spot_n; r++) {
         int ry = spot_ly + 37 + r * SPOT_ROW, on = r == spot_sel;
         if (on) window_rect(spot_lx + 8, ry, SPOT_W - 16, SPOT_ROW - 2, ui_accent);
-        gui_text(spot_name(spot_hits[r]), spot_lx + 22, ry + 2, on ? 0x00FFFFFF : PANEL_INK);
+        const char *label = spot_kind[r] == SK_APP ? spot_name(spot_hits[r]) : spot_kind[r] == SK_FIND ? finds[spot_hits[r]].label : spot_text, *tag = spot_kind[r] == SK_APP ? "App" : spot_kind[r] == SK_FIND ? kind_word[finds[spot_hits[r]].kind] : spot_kind[r] == SK_DO ? "Do it" : "Ask Samantha";
+        if (spot_kind[r] == SK_ASK || spot_kind[r] == SK_DO) { int tw = gui_text_width(tag); gui_text(label, spot_lx + 22, ry + 2, on ? 0x00FFFFFF : PANEL_INK); window_rect(spot_lx + SPOT_W - 30 - tw, ry + 2, tw + 12, SPOT_ROW - 6, on ? 0x00FFFFFF : PANEL); gui_text(tag, spot_lx + SPOT_W - 24 - tw, ry + 2, on ? ui_accent : PANEL_HINT); continue; }
+        gui_text(label, spot_lx + 22, ry + 2, on ? 0x00FFFFFF : PANEL_INK);
+        gui_text(tag, spot_lx + SPOT_W - 24 - gui_text_width(tag), ry + 2, on ? 0x00FFFFFF : PANEL_HINT);
     }
     fb_flush(x, y, w, h);
     cur_show();
-    con_quiet = 1; uart_puts("spotlight: "); uart_puts(spot_text); uart_putc(' '); uart_dec((unsigned)spot_n); uart_putc('\n');
+    int apps = 0; for (int r = 0; r < spot_n; r++) apps += spot_kind[r] == SK_APP;
+    con_quiet = 1; uart_puts("spotlight: "); uart_puts(spot_text); uart_putc(' '); uart_dec((unsigned)apps); uart_putc('\n');   /* the apps, as since 4.x */
+    if (spot_len && spot_n) {   /* 30.9.0: what Enter opens, for the checks */
+        int k = spot_kind[0]; uart_puts("spotlight first: "); uart_puts(k == SK_APP ? "app " : k == SK_DO ? "do " : k == SK_ASK ? "ask " : kind_word[finds[spot_hits[0]].kind]);
+        if (k == SK_FIND) uart_putc(' ');
+        uart_puts(k == SK_APP ? spot_name(spot_hits[0]) : k == SK_FIND ? finds[spot_hits[0]].label : spot_text); uart_putc('\n');
+    }
+}
+/* Enter on a row of anything but an app (30.9.0): a note opens in Notes, a song plays, a file shows in Files, a person's number and
+   address show in the menu bar, and a request or a question goes to Samantha in her own window. */
+void menubar_notify(const char *message); int app_dock(const char *name); void ufile_args_next(const char *s, unsigned n);
+static void spot_go(int kind, int at) {
+    static char words[64];
+    if (kind == SK_DO || kind == SK_ASK) {
+        unsigned n = 0; for (; n < spot_len; n++) words[n] = spot_text[n];
+        dock_activate(7); sam_command(words, n);   /* the Samantha tile: her window, then the words as if said */
+        return;
+    }
+    const struct find_item *f = &finds[at]; unsigned n = 0; while (f->arg[n]) n++;
+    if (f->kind == FK_PERSON) { char t[96]; unsigned k = 0; for (const char *s = f->label; *s && k < 40; ) t[k++] = *s++; t[k++] = ':'; t[k++] = ' '; for (const char *s = f->detail; *s && k < 94; ) t[k++] = *s++; t[k] = 0; menubar_notify(t); return; }
+    ufile_args_next(f->arg, n);
+    con_quiet = 1; uart_puts("spotlight opens "); uart_puts(f->arg); uart_putc('\n');
+    if (!app_dock(f->kind == FK_NOTE ? "notes" : f->kind == FK_SONG ? "music" : "finder")) uart_puts("spotlight: it would not open\n");
+    ufile_args_next("", 0);
 }
 /* 4.1.2: the Launchpad, the Apps tile's card. It reuses Spotlight's whole mechanism: spot_live, the saved pixels (spot_under, sized for
    the bigger of the two), spot_close's restore, and the SPOT_* slot table, so one list (spot_name, slots 1..SPOT_LAST) drives both. */
@@ -85,6 +146,7 @@ void spot_open(void) {
     for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) spot_under[j * w + i] = fb[(unsigned)(spot_ly * s + j) * fb_pitch + (unsigned)(spot_lx * s + i)];
     spot_live = 1; spot_tree = 0; spot_len = 0; spot_text[0] = 0; spot_sel = 0;
     card_n = card_list(card_disp, CARD_MAX, card_unsigned_ok());
+    find_n = find_index(finds, FIND_MAX);   /* 30.9.0: the card, as it is now */
     for (int c = 0; c < card_n; c++) if (card_disp[c][0] >= 'a' && card_disp[c][0] <= 'z') card_disp[c][0] -= 32;
     con_quiet = 1; uart_puts("spotlight open\n");
     spot_paint();
@@ -277,7 +339,7 @@ int spot_key(unsigned code) {   /* a key down with the bar open: every key is Sp
     if (lp_mode) return lp_key(code);
     if (mc_mode) return mc_key(code);
     if (code == 1) spot_close();
-    else if (code == 28 || code == 96) { int slot = spot_n ? spot_hits[spot_sel] : -1; spot_close(); if (slot >= 0) dock_activate(slot); }
+    else if (code == 28 || code == 96) { int kind = spot_n ? spot_kind[spot_sel] : SK_APP, slot = spot_n ? spot_hits[spot_sel] : -1; spot_close(); if (slot >= 0 && kind == SK_APP) dock_activate(slot); else if (slot >= 0) spot_go(kind, slot); }
     else if (code == 103) { if (spot_sel > 0) spot_sel--; spot_paint(); }
     else if (code == 108) { if (spot_sel + 1 < spot_n) spot_sel++; spot_paint(); }
     else if (code == 14) { if (spot_len) spot_text[--spot_len] = 0; spot_sel = 0; spot_paint(); }

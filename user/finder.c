@@ -442,12 +442,18 @@ static void on_click(int x, int y) {
 
 __attribute__((section(".text.start"), used))
 void _start(int argc, char **argv) {
-    (void)argc; (void)argv;
     if (jt_window_open_hires(&win) != 0 || !win.pixels) { say("finder: no window\n"); jt_exit(1); }
     ar = (struct arena *)(((unsigned long)_user_bss_end + 15ul) & ~15ul);
     say("finder: window "); say_num((int)win.width); say("x"); say_num((int)win.height); say("\n");
     find_places();
     go_place(0);
+    if (argc > 1 && argv[1][0]) {   /* 30.9.0: Spotlight shows one file: its folder, it chosen, a text file read out */
+        const char *a = argv[1]; int cut = 0, k = 0;
+        for (int i = 0; a[i]; i++) if (a[i] == '/') cut = i;
+        for (; k < cut && k < PATH_MAX_LEN; k++) cwd[k] = a[k];
+        cwd[k] = 0; load();
+        for (int i = 0; i < nent; i++) { const char *n = ar->de[i].name, *b = a + (cut ? cut + 1 : 0); int j = 0; while (n[j] && n[j] == b[j]) j++; if (!n[j] && !b[j]) { sel = i; say("finder: shows="); say(n); say("\n"); open_sel(); break; } }
+    }
     draw();
     unsigned flags = JT_POLL_PRESENT; int settled = 0;
     for (;;) {

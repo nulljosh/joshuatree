@@ -1362,6 +1362,7 @@ static void vm_poll(void) {
     if (vm_state == 5 && ear_poll()) vm_state = 0;
 }
 
+int sam_can(const char *q, unsigned n) { int k, v; return p_able(q, n) == 2 || t_parse(q, n, &k, &v) == 1 || local_math(q, n) > 0; }   /* keys.c, 30.9.0: Spotlight offers to do it */
 void sam_command(const char *q, unsigned n) {   /* cmd.c: `sam QUESTION` queues the question and returns; ask_poll sends it */
     while (n && q[0] == ' ') { q++; n--; }
     while (n > 4 && has_word(q, n, "sam ")) { q += 4; n -= 4; while (n && q[0] == ' ') { q++; n--; } }   /* the dock tile typed `sam `, and so did the person */
