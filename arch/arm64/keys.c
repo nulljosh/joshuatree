@@ -89,7 +89,7 @@ static void spot_paint(void) {
     int apps = 0; for (int r = 0; r < spot_n; r++) apps += spot_kind[r] == SK_APP;
     con_quiet = 1; uart_puts("spotlight: "); uart_puts(spot_text); uart_putc(' '); uart_dec((unsigned)apps); uart_putc('\n');   /* the apps, as since 4.x */
     if (spot_len && spot_n) {   /* 30.9.0: what Enter opens, for the checks */
-        int k = spot_kind[0]; uart_puts("spotlight first: "); uart_puts(k == SK_APP ? "app " : k == SK_DO ? "do " : k == SK_ASK ? "ask " : kind_word[finds[spot_hits[0]].kind]);
+        int k = spot_kind[0]; con_quiet = 1; uart_puts("spotlight first: "); uart_puts(k == SK_APP ? "app " : k == SK_DO ? "do " : k == SK_ASK ? "ask " : kind_word[finds[spot_hits[0]].kind]);
         if (k == SK_FIND) uart_putc(' ');
         uart_puts(k == SK_APP ? spot_name(spot_hits[0]) : k == SK_FIND ? finds[spot_hits[0]].label : spot_text); uart_putc('\n');
     }
@@ -108,7 +108,7 @@ static void spot_go(int kind, int at) {
     if (f->kind == FK_PERSON) { char t[96]; unsigned k = 0; for (const char *s = f->label; *s && k < 40; ) t[k++] = *s++; t[k++] = ':'; t[k++] = ' '; for (const char *s = f->detail; *s && k < 94; ) t[k++] = *s++; t[k] = 0; menubar_notify(t); return; }
     ufile_args_next(f->arg, n);
     con_quiet = 1; uart_puts("spotlight opens "); uart_puts(f->arg); uart_putc('\n');
-    if (!app_dock(f->kind == FK_NOTE ? "notes" : f->kind == FK_SONG ? "music" : "finder")) uart_puts("spotlight: it would not open\n");
+    if (!app_dock(f->kind == FK_NOTE ? "notes" : f->kind == FK_SONG ? "music" : "finder")) { con_quiet = 1; uart_puts("spotlight: it would not open\n"); }
     ufile_args_next("", 0);
 }
 /* 4.1.2: the Launchpad, the Apps tile's card. It reuses Spotlight's whole mechanism: spot_live, the saved pixels (spot_under, sized for
