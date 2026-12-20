@@ -146,7 +146,18 @@ static unsigned input_last;      /* notice_now() at the last of them */
 static void idle_tick(void) {   /* the work that waits for nobody to be using the Pi: CalDAV's sync (ics.c) */
     if (notice_now() - input_last >= IDLE_SYNC_CS && !apps_live() && !audio_busy() && !ask_pending() && !bt_settling()) ics_idle_sync();
 }
+/* 30.7.1: `sched` also names the desktop's slowest step, and its longest pass, since it was last asked: on the board the
+   mouse lagged two seconds with Weather open while no app turn passed 28 ms. */
+static const char *worst_what; static unsigned long worst_ms, pass_ms;
+static void worst_note(const char *what, unsigned long t0) { unsigned long ms = key_ms() - t0; if (ms > worst_ms) { worst_ms = ms; worst_what = what; } }
+static void pass_end(unsigned long t0) { unsigned long ms = key_ms() - t0; if (ms > pass_ms) pass_ms = ms; }
+const char *desk_worst(unsigned *step_ms, unsigned *whole_ms) {   /* cmd.c's `sched`, which starts it again */
+    const char *w = worst_what; *step_ms = (unsigned)worst_ms; *whole_ms = (unsigned)pass_ms;
+    worst_what = 0; worst_ms = pass_ms = 0; return w;
+}
+#define WORST(f) do { unsigned long t_ = key_ms(); f; worst_note(#f, t_); } while (0)
 static void pass_note(const char *what, unsigned long t0, int login) {
+    worst_note(what, t0);
     unsigned long ms = key_ms() - t0;
     if (ms < 100 || !desk_ms || login || login_live || t0 - desk_ms > 30000) return;   /* later, a `sam` or a heavy app is slow on purpose */
     stamp("slow step "); stamp(what); stamp(" "); stamp_dec(ms); stamp(" ms, "); stamp_dec(t0 - desk_ms); stamp(" ms after the desktop\n");
@@ -582,13 +593,15 @@ void main(void) {
         (void)step;
         for (;;) {   /* awake, the Pi spins and polls; with the screen asleep and nothing working, each pass naps first (10.1.0) */
             screen_nap(ask_pending() || brick_live || apps_live() || audio_busy() || browser_busy() || reader_waiting() || bt_link_live());   /* a Bluetooth keyboard or mouse: its reports come over the UART, so full speed (bt_busy() stays true with no chip at all) */
+            unsigned long p_ = key_ms();
 #ifdef SCREEN_SELFTEST
             deep_selftest_tick();
 #endif
 #ifdef LOCK_SELFTEST
             lock_selftest_tick();
 #endif
-            TIMED(usb_poll()); TIMED(virtio_input_poll()); TIMED(key_repeat_tick()); TIMED(ask_poll()); TIMED(bt_poll()); TIMED(pointer_flush()); TIMED(wifi_tick()); TIMED(brick_tick()); TIMED(menubar_tick()); TIMED(keydbg_tick()); TIMED(app_tick()); TIMED(dock_dots_tick()); TIMED(reader_tick()); TIMED(update_tick()); TIMED(traffic_tick()); TIMED(audio_pump()); TIMED(net_clock_tick(wifi_nic_up())); if (net_clock_utc()) llm_get_auto(6000);   /* the clock first: it also says the internet answers */ TIMED(screen_tick()); TIMED(login_tick()); mail_sheet_tick(); browser_tick(); idle_tick();   /* only the display sleeps: USB stays polled */
+            TIMED(usb_poll()); TIMED(virtio_input_poll()); TIMED(key_repeat_tick()); TIMED(ask_poll()); TIMED(bt_poll()); TIMED(pointer_flush()); TIMED(wifi_tick()); TIMED(brick_tick()); TIMED(menubar_tick()); TIMED(keydbg_tick()); TIMED(app_tick()); TIMED(dock_dots_tick()); TIMED(reader_tick()); TIMED(update_tick()); TIMED(traffic_tick()); TIMED(audio_pump()); TIMED(net_clock_tick(wifi_nic_up())); if (net_clock_utc()) WORST(llm_get_auto(6000));   /* the clock first: it also says the internet answers */ TIMED(screen_tick()); TIMED(login_tick()); WORST(mail_sheet_tick()); WORST(browser_tick()); WORST(idle_tick());   /* only the display sleeps: USB stays polled */
+            pass_end(p_);
 #ifdef NOTES_SELFTEST
             notes_tick();
 #endif
@@ -609,7 +622,7 @@ void main(void) {
 #ifdef LLM_AUTO   /* arm64-llm-check.py: the Pi's own download by itself, sooner */
             llm_get_auto(LLM_AUTO);
 #endif
-            TIMED(usb_poll()); TIMED(virtio_input_poll()); TIMED(key_repeat_tick()); TIMED(ask_poll()); TIMED(bt_poll()); TIMED(pointer_flush()); TIMED(wifi_tick()); TIMED(brick_tick()); TIMED(menubar_tick()); TIMED(keydbg_tick()); TIMED(app_tick()); TIMED(dock_dots_tick()); TIMED(reader_tick()); TIMED(update_tick()); TIMED(traffic_tick()); TIMED(login_tick()); mail_sheet_tick(); browser_tick(); idle_tick();   /* an app parked on yield runs again here; browser_tick fetches an image and idle_tick may sync, slow on purpose, so untimed */
+            TIMED(usb_poll()); TIMED(virtio_input_poll()); TIMED(key_repeat_tick()); TIMED(ask_poll()); TIMED(bt_poll()); TIMED(pointer_flush()); TIMED(wifi_tick()); TIMED(brick_tick()); TIMED(menubar_tick()); TIMED(keydbg_tick()); TIMED(app_tick()); TIMED(dock_dots_tick()); TIMED(reader_tick()); TIMED(update_tick()); TIMED(traffic_tick()); TIMED(login_tick()); WORST(mail_sheet_tick()); WORST(browser_tick()); WORST(idle_tick());   /* an app parked on yield runs again here; browser_tick fetches an image and idle_tick may sync, slow on purpose, so untimed */
 #ifdef HANG_TEST
             hang_tick();
 #endif
