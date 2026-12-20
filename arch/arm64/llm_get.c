@@ -214,6 +214,10 @@ void llm_get_poll(void) {   /* ask_poll, every pass of the main loop */
     waiting = 0;
     if (at == FETCH && whole && have / (whole / 10 + 1) != told) { told = have / (whole / 10 + 1); llm_get_say();
         if (told) { char b[] = "Samantha's hearing: 00%"; const char *m = "Samantha's model: 00%"; if (which) for (int i = 0; (b[i] = m[i]); i++) {} for (int i = 0; b[i]; i++) if (b[i] == '0') { b[i] = (char)('0' + told); break; } menubar_notify(b); } }
+    /* 30.7.2: Wi-Fi and Bluetooth share the Pi 4's one radio, and her 530 MB starved the mouse: two seconds behind, then
+       jumps (the board, 2026-12-20). The next piece waits until nobody has moved, clicked or typed for 3 s.
+       ponytail: one quiet window for every input; a rate cap if someone works for hours and it never gets a turn. */
+    { unsigned input_quiet_cs(void); if (input_quiet_cs() < 300) return; }
     llm_take(0);                        /* a question asked just before may have loaded the old model there since */
     nettask_behind(work);
 }
