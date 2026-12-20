@@ -116,7 +116,7 @@ try:
         return sum(1 for p in img.crop(box).getdata() if all(abs(p[i] - near[i]) <= tol for i in range(3)))
     empty = shot("empty")
     def where(img, box, f): return sum(1 for p in img.crop(box).getdata() if f(*p))
-    warm = lambda r, g, b: r > 140 and r - g > 40 and r - b > 50   # 8.0: the painted tree's terracotta soil (arm64-mascot-empty-check.py's test)
+    warm = lambda r, g, b: r > 140 and r - g > 40 and r - b > 50   # 8.0: the painted tree's terracotta soil (arm64-empty-apps-check.py's test)
     dark = lambda r, g, b: max(r, g, b) < 0x90                     # its bark and the caption's ink
     check("the empty well shows the mascot: its soil and its bark", where(empty, PAGE, warm) > 60 and where(empty, PAGE, dark) > 150,
           (where(empty, PAGE, warm), where(empty, PAGE, dark)))
