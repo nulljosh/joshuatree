@@ -165,7 +165,7 @@ static void p_image(void *u, int k, int x, int y, int w, int h, const struct pai
     int i = browser_image_of(src, sn);
     const unsigned *px = i >= 0 ? browser_image((unsigned)i, &iw, &ih) : 0;
     if (!px) return;
-    paint_image(t, px, 0, (int)iw, (int)ih, x, y, w, h);   /* 26.23.0: only what shows, and in long: a tall enough <img> read past its pixels */
+    paint_fit(t, css_of(&d, st, k), px, 0, (int)iw, (int)ih, x, y, w, h);   /* 26.23.0: only what shows, and in long: a tall enough <img> read past its pixels */
 }
 static int p_checked(void *u, int k) { (void)u; for (unsigned i = 0; i < nck; i++) if (ck[i].node == k) return ck[i].on; return dom_attr(&d, k, "checked", 0, 0); }   /* 26.8.0: as clicked */
 static int link_of(int k) {   /* the <a href> k is in, or -1 */

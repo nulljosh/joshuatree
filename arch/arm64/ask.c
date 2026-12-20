@@ -105,6 +105,7 @@ static unsigned tui_n, tui_up;       /* history lines held; how many lines the v
 void sam_command(const char *q, unsigned n);
 static void voice_fetch(const char *t, unsigned k);   /* [[say]]: her voice from the service */
 static int vm_key(unsigned code, unsigned value);
+static int vm_state;
 static void vm_poll(void);
 unsigned hear_fake(short *pcm, unsigned max);   /* main.c */
 static void tui_enter(void);
@@ -232,7 +233,7 @@ int ask_key(unsigned code, unsigned value) {
         return 1;
     }
     if (tui_on && (code == 103 || code == 108)) { if (value) tui_move(code == 103); return 1; }   /* Up and Down scroll the history */
-    if (code == KEY_ESC) { if (value && (ac->pending || sam_state)) stop_flag = 1; return 0; }
+    if (code == KEY_ESC) { if (value && (ac->pending || sam_state || vm_state == 5)) stop_flag = 1; return 0; }
     if (vm_key(code, value)) return 1;         /* voice mode: a held Space is not a space */
     int typed = code < 58 && plain[code];
     if (!typed && code != KEY_BACKSPACE && code != KEY_ENTER && code != KEY_KPENTER) return 0;
@@ -449,24 +450,30 @@ static unsigned put_dec(char *o, unsigned long v) {   /* decimal digits of v at 
     while (n) o[k++] = t[--n];
     return k;
 }
-/* The local model (llm.c): `llm PROMPT` at the Terminal's prompt, and Samantha's answer when the service cannot be reached. */
-int llm_generate(const char *prompt, unsigned n, char *out, unsigned cap, unsigned *npos, unsigned *tps10);
-static void local(const char *q, unsigned n) {
-    static char out[2048];
-    unsigned npos, tps10;
-    kputs("llm: thinking\n");
-    int got = llm_generate(q, n, out, sizeof out, &npos, &tps10);
-    if (got == -1) { kputs("llm: no model in this build\n"); return; }
-    if (got == -2) { kputs("llm: out of memory\n"); return; }
-    if (got == -3) { kputs("llm: the model files are bad\n"); return; }
-    if (got == -4) { kputs("llm: prompt too long\n"); return; }
-    say_wrapped("", out, (unsigned)got);
-    kputs("llm: "); kdec(npos); kputs(" tokens, "); kdec(tps10 / 10); kputs("."); kdec(tps10 % 10); kputs(" tok/s\n");
+/* Samantha on the Pi itself (28.1.0): llm.c runs a chat model off the card, llm_card.c loads it. She answers with it when the
+   service cannot be reached, and `llm QUESTION` asks it whatever the network does. It runs where the network's wait does, in
+   sam_net beside the desktop, so a window still moves while she thinks. */
+#include "llm.h"
+static int turn_local, only_local;                         /* this turn is the Pi's own; `llm` asked for that */
+static struct llm_stat turn_stat;
+int llm_quit(void) { return stop_flag; }
+static void local_said(const char *s, int n) {
+    if (n >= 0) {
+        say_wrapped("sam: ", s, (unsigned)n);
+        kputs("llm: "); kdec(turn_stat.made); kputs(" tokens, "); kdec(turn_stat.tps10 / 10); kputs("."); kdec(turn_stat.tps10 % 10); kputs(" a second, on this computer\n");
+        return;
+    }
+    kputs(n == -1 ? "llm: no model on the card; llm get fetches one, about 530 MB\n" : n == -2 ? "llm: the model needs a Pi with 4 GB of memory\n" : n == -3 ? "llm: JT/SAMANTHA.LLM is damaged or unfinished; llm get fetches it again\n" :
+          n == -4 ? "llm: that question is too long\n" : n == -5 ? "llm: the card stopped answering\n" : "sam: stopped\n");
 }
-int llm_present(void);
 
 static const char *said; static unsigned said_n;   /* the answer she says out loud (voice mode) */
-static void fallback(const char *q, unsigned n) { if (llm_present()) local(q, n); }   /* the service did not answer */
+static int turn_due;                                       /* the task is still to start */
+static int fallback(void) {   /* the service did not answer: 1 when the Pi's own model will */
+    if (!llm_have()) return 0;
+    if (!llm_loaded()) kputs("sam: waking the model on the card, the first time takes a moment\n");
+    return turn_local = turn_due = 1;
+}
 
 static unsigned pi_status(char *st) {   /* "ip 10.0.0.189, utc 1791..., wifi 3/3" into st (80 bytes), returns its length */
     unsigned k = 0, ip = net_get_ip(); unsigned long u = net_clock_utc();
@@ -841,7 +848,14 @@ int ask_command(const char *q, unsigned n) {   /* cmd.c, before the browser: "st
     return slash(q, n);
 }
 void ask_claude(const char *q, unsigned n) {   /* cmd.c: `llm PROMPT` */
-    if (n > 4 && q[0] == 'l' && q[1] == 'l' && q[2] == 'm' && q[3] == ' ') local(q + 4, n - 4);
+    if (n == 7 && starts(q, n, "llm get")) { llm_get(); return; }
+    if (n == 8 && starts(q, n, "llm stop")) { llm_get_stop(); return; }
+    if (llm_get_say()) return;                 /* the new one is arriving where the old one was */
+    if (n <= 4) { kputs(llm_loaded() ? llm_name() : llm_have() ? "a model is on the card; llm QUESTION asks it" : "no model on the card; llm get fetches one, about 530 MB"); kputs("\n"); return; }
+    if (sam_state) { kputs("sam: still thinking\n"); return; }
+    q += 4; n -= 4; if (n > ASK_MAX) n = ASK_MAX;
+    for (unsigned i = 0; i < n; i++) sam_q[i] = q[i];
+    sam_qn = n; sam_state = 1; only_local = 1;
 }
 int ask_busy(void) { return sam_state != 0; }   /* cmd.c: `sam` is waiting on the service, so the network and the heap are taken */
 #include "samlocal.h"   /* 15.12.0: sums, the weather, the time, the date and "open X", answered here */
@@ -1054,20 +1068,50 @@ static void voice_fetch(const char *t, unsigned k) {
 int usb_mic_ok(void);                                             /* xhci.c */
 #define HEAR_HZ 16000
 #include "hear.h"   /* 15.5.0: hear_direct, the samples to the service */
+static void heard(const char *w, unsigned n) {   /* her ears' words, from the service or from this computer */
+    static char said[ASK_MAX + 1]; unsigned len = 0;
+    for (unsigned i = 0; i < n && w[i] != '\n' && len < ASK_MAX; i++) {
+        if (w[i] >= 32 && w[i] < 127) said[len++] = w[i];
+        else if (i + 2 < n && (unsigned char)w[i] == 0xE2 && (unsigned char)w[i + 1] == 0x80 && (unsigned char)w[i + 2] == 0x99) said[len++] = '\'';
+    }
+    while (len && said[len - 1] == ' ') len--;
+    said[len] = 0;
+    if (!len) { kputs("you: (nothing)\n"); return; }
+    kputs("you: "); kputs(said); kputs("\n");
+    sam_command(said, len);
+}
 static void hear_post(const short *pcm, unsigned got, char *raw) {   /* the samples to the words service, the words to sam; raw: REPLY_MAX + 2048 */
     kputs("hear: sending "); kdec(got * 10 / HEAR_HZ); kputs(" tenths of a second\n");
     int status = 0, n;
     const struct samd_service *sv = sam_service();
     if (!sv || (n = hear_direct(sv, pcm, got, raw, &status)) < 0) { kputs("hear: no words (no service answered)\n"); return; }
-    unsigned len = 0;
-    while (len < (unsigned)n && len < ASK_MAX && raw[len] >= 32 && raw[len] < 127) len++;
-    while (len && raw[len - 1] == ' ') len--;
-    if (!len) { kputs("you: (nothing)\n"); return; }
-    static char said[ASK_MAX + 1];
-    for (unsigned i = 0; i < len; i++) said[i] = raw[i];
-    said[len] = 0;
-    kputs("you: "); kputs(said); kputs("\n");
-    sam_command(said, len);
+    heard(raw, (unsigned)n);
+}
+/* 28.1.0: with the hearing model on the card (stt.c) she hears here, and nothing said leaves this computer. It runs where her
+   answers do, beside the desktop. If it cannot, the service hears as before. */
+#include "stt.h"
+static unsigned ear_got; static int ear_n, ear_done; static char ear_out[ASK_MAX + 1]; static struct stt_stat ear_stat;
+static void ear_work(void) { ear_n = stt_words(ear_got, ear_out, sizeof ear_out, &ear_stat); ear_done = 1; }
+static int ear_poll(void) {              /* 0 while it is at it */
+    if (!ear_done) {
+        if (nettask_doing(ear_work) || nettask_live()) return 0;
+        stop_flag = 0; if (!nettask_local(ear_work)) ear_work();
+        return 0;
+    }
+    if (!tui_on) term_output(1);
+    cmd_out = tui_on ? tui_puts : real_puts;
+    unsigned long mark = heap_mark(); char *raw = 0;
+    if (ear_n >= 0) {
+        kputs("hear: "); kdec(ear_stat.ms_in + ear_stat.ms_out); kputs(" ms, on this computer\n");
+        heard(ear_out, (unsigned)ear_n);
+    } else if (ear_n == -6) kputs("hear: stopped\n");
+    else {
+        kputs(ear_n == -3 ? "hear: JT/HEARING.STT is damaged or unfinished\n" : "hear: the model on the card could not be used\n");
+        if (sam_service() && (raw = kmalloc(REPLY_MAX + 2048))) hear_post(stt_sound(), ear_got, raw);
+    }
+    heap_release(mark);
+    cmd_out = real_puts; term_output(0);
+    return 1;
 }
 /* 13.3.1: Spotify in Blackcomb. A spotify: address is one command for the service (hear.h spotify_direct): now,
    play [URI], pause, next, prev or search WORDS; the reply is the remote as a page. */
@@ -1089,7 +1133,7 @@ void usb_mic_arm(int on);                  /* xhci.c */
 unsigned usb_mic_take(short *dst, unsigned max);
 unsigned usb_mic_peak(void);
 void menubar_mic(int on);                  /* main.c */
-static int vm_state;                       /* 0 off, 1 one tap seen, 2 second tap down, 3 listening, 4 released: send */
+static int vm_state;                       /* 0 off, 1 one tap seen, 2 second tap down, 3 listening, 4 released: send, 5 her own ears are at it */
 static unsigned vm_t, vm_bar_t, vm_level;
 static short *vm_pcm; static unsigned vm_got; static unsigned long vm_mark;
 int ask_listening(void) { return vm_state == 3; }
@@ -1104,6 +1148,7 @@ static void vm_cue(void) {
     if (bars != last) { last = bars; kputs("voice: "); kputs(cue); kputs("\n"); }   /* the UART sees the bar move, not every repaint */
 }
 static int vm_key(unsigned code, unsigned value) {   /* from ask_key, before the line editing; 1 when the key was taken */
+    if (vm_state == 5) return 0;
     if (code != KEY_SPACE || ac->pending || sam_state) { if (code != KEY_SPACE && value && vm_state < 3) vm_state = 0; return 0; }
     unsigned now = ticks();
     if (value) {                                                   /* down */
@@ -1119,7 +1164,7 @@ static void vm_poll(void) {
     unsigned now = ticks();
     if (vm_state == 2 && now - vm_t >= VM_HOLD_TICKS) {           /* the hold is real */
         unsigned n = 0; while (n < 2 && ac->len && ac->line[ac->len - 1] == ' ') { ac->len--; n++; }   /* the two taps' spaces */
-        const char *why = !sam_service() ? "voice: no speech service in this build\n"
+        const char *why = !sam_service() && !stt_have() ? "voice: no speech service in this build\n"
                         : !hear_fake(0, 0) && !usb_mic_ok() ? "voice: no USB microphone found (plug it into a Pi port, then wait a second)\n" : 0;
         if (why) { kputs(why); vm_state = 0; prompt_row(ac->line, ac->len); return; }
         vm_mark = heap_mark(); vm_pcm = kmalloc(VM_MAX_SECS * HEAR_HZ * 2); vm_got = 0; vm_level = 0;
@@ -1144,6 +1189,10 @@ static void vm_poll(void) {
         if (!vm_got) vm_got = hear_fake(vm_pcm, VM_MAX_SECS * HEAR_HZ);
         kputs("voice: released after "); kdec((now - vm_t) / 100); kputs(" s\n");
         prompt_row(ac->line, ac->len);
+        if (vm_got >= HEAR_HZ / 4 && stt_have()) {
+            short *to = stt_sound(); for (unsigned i = 0; i < vm_got; i++) to[i] = vm_pcm[i];
+            ear_got = vm_got; ear_done = 0; heap_release(vm_mark); vm_pcm = 0; vm_state = 5; return;
+        }
         char *raw = kmalloc(REPLY_MAX + 2048);
         if (vm_got < HEAR_HZ / 4 || !raw) kputs("hear: heard nothing\n");
         else {   /* 15.12.0: what she heard shows where the answer will, not in the Console */
@@ -1154,6 +1203,7 @@ static void vm_poll(void) {
         }
         heap_release(vm_mark); vm_pcm = 0; vm_state = 0;
     }
+    if (vm_state == 5 && ear_poll()) vm_state = 0;
 }
 
 void sam_command(const char *q, unsigned n) {   /* cmd.c: `sam QUESTION` queues the question and returns; ask_poll sends it */
@@ -1197,12 +1247,13 @@ static void say_answer(void) {   /* 16.2.0: an app's program is for plankc, so i
 static const struct samd_service *turn_sv;
 static char turn_reply[REPLY_MAX + 1], *turn_ans;
 static const char *turn_prompt; static unsigned turn_plen, turn_step;
-static int turn_got, turn_due, turn_done;   /* the answer's length; the task is still to start; it has ended */
+static int turn_got, turn_done;   /* the answer's length; the task has ended */
 static void (*task_wait)(void);
 static void sam_wait(void) { term_output(poll_depth ? 1 : 0); task_wait(); if (!tui_on) term_output(1); }   /* what the desktop prints meanwhile is not hers */
 static void sam_net(void) {
     if (net_idle != ask_service) { task_wait = net_idle; net_idle = sam_wait; if (!tui_on) term_output(1); }
-    if (wx_want) wx_fetch(); else turn_got = direct_post(turn_sv, turn_prompt, turn_plen, turn_reply, &turn_ans);
+    if (turn_local) turn_got = llm_answer(sam_q, sam_qn, turn_reply, REPLY_MAX, &turn_stat);
+    else if (wx_want) wx_fetch(); else turn_got = direct_post(turn_sv, turn_prompt, turn_plen, turn_reply, &turn_ans);
     term_output(poll_depth ? 1 : 0);
     turn_done = 1;
 }
@@ -1212,11 +1263,12 @@ static void sam_turn(void) {   /* ask the service turn_prompt */
     turn_due = 1;
 }
 static int sam_begin(const char *q, unsigned n) {   /* 1 when the network is needed; 0 when it is over */
-    t_find = t_tls = t_wait = timed = 0; t_mark = ticks(); wx_want = 0;
+    t_find = t_tls = t_wait = timed = 0; t_mark = ticks(); wx_want = turn_local = 0;
+    if (only_local) { only_local = 0; if (fallback()) return 1; local_said("", -1); return 0; }
     if (local_answer(q, n)) return turn_due = wx_want != 0;
     turn_sv = sam_service();   /* 15.2.0: the card's JT/SAMANTHA.TXT or Turing's hosted Samantha */
     if (card_svc_bad) kputs("samantha: JT/SAMANTHA.TXT is not well formed, not used\n");
-    if (!turn_sv) { kputs("samantha: no service\n"); fallback(q, n); return 0; }
+    if (!turn_sv) { kputs("samantha: no service\n"); return fallback(); }
     if (!net_get_gateway()) {                  /* no DHCP lease, or no card at all */
 #ifdef PI_BUILD
         kputs("samantha: no network, Wi-Fi has not joined yet\n");
@@ -1224,8 +1276,7 @@ static int sam_begin(const char *q, unsigned n) {   /* 1 when the network is nee
         kputs("samantha: no network\n");
 #endif
         ac->last_name[0] = 0;                      /* out of reach: the prompt goes back to the default model */
-        fallback(q, n);                        /* the service is out of reach: the local model answers */
-        return 0;
+        return fallback();                     /* the service is out of reach: the local model answers */
     }
     turn_prompt = q; turn_plen = n; turn_step = 1;
     sam_turn();
@@ -1234,8 +1285,9 @@ static int sam_begin(const char *q, unsigned n) {   /* 1 when the network is nee
 /* The agent loop (docs/GUIDE.md), one answer: one that ends with actions gets them run, and what they printed goes back to
    the service as the next turn, up to AGENT_STEPS times. Esc or "stop" between steps ends it. 1 when she is asked again. */
 static int sam_next(void) {
+    if (turn_local) { turn_local = 0; local_said(turn_reply, turn_got); return 0; }
     if (wx_want) { wx_want = 0; l_n = 0; l_weather_say(); return 0; }
-    if (turn_got == -1 && turn_step == 1) fallback(sam_q, sam_qn);   /* nobody answered the question: the local model does */
+    if (turn_got == -1 && turn_step == 1 && !stop_flag) return fallback();   /* nobody answered the question: the local model does */
     if (turn_got < 0) return 0;
     said_n = take_actions(turn_ans, (unsigned)turn_got); said = turn_ans;
     if (turn_step == 1 || act_n || said_n != 5 || !starts(turn_ans, 5, "Done.")) say_answer();   /* the answer first, then what she asked the Pi to do; 16.2.0: no bare "Done." after the thing itself */
@@ -1283,11 +1335,14 @@ static void sam_part(int (*part)(void)) {   /* her side of it, on a main loop pa
 }
 static int sam_first(void) { return sam_begin(sam_q, sam_qn); }
 static void sam_drop(void) {   /* a sign-out: the question in flight ends here, so her answer and what it does never reach the next person */
-    if (!sam_state) return;
-    if (nettask_doing(sam_net)) nettask_stop();
-    sam_state = turn_due = turn_done = wx_want = 0;
+    if (vm_state == 5) { if (nettask_doing(ear_work)) nettask_stop(); vm_state = 0; }
+    if (sam_state && nettask_doing(sam_net)) nettask_stop();
+    int was = sam_state;                          /* 28.1.0: an answer that is finished is forgotten too, not only one in flight */
+    sam_state = turn_due = turn_done = wx_want = turn_local = only_local = 0;
+    llm_forget();                                 /* the model still knows what it was asked, and the recording is where stt.c read it */
+    accounts_wipe(ear_out, sizeof ear_out); if (stt_sound() && ear_got) accounts_wipe(stt_sound(), ear_got * 2); ear_got = 0;
     accounts_wipe(sam_q, sizeof sam_q); sam_qn = 0; accounts_wipe(turn_reply, sizeof turn_reply);
-    tui_log("sam: dropped, signed out\n");
+    if (was) tui_log("sam: dropped, signed out\n");
 }
 static void sam_poll(void) {
     if (sam_state == 1) { sam_state = 2; stop_flag = turn_due = turn_done = 0; sam_part(sam_first); }
@@ -1295,7 +1350,8 @@ static void sam_poll(void) {
         if (nettask_live()) return;               /* a page is loading: she is asked after it */
         turn_due = 0;
         cmd_out = tui_on ? tui_puts : real_puts;  /* the task keeps this one */
-        if (!nettask_start(sam_net)) { net_idle = ask_service; sam_net(); net_idle = 0; }   /* no memory for it: in one go, as it was */
+        int began = turn_local ? nettask_local(sam_net) : nettask_start(sam_net);
+        if (!began) { net_idle = ask_service; sam_net(); net_idle = 0; }   /* no memory for it: in one go, as it was */
         cmd_out = real_puts;
     } else if (turn_done) { turn_done = 0; sam_part(sam_next); }
 }
@@ -1306,6 +1362,7 @@ void ask_poll(void) {
     if (ac->pending) run_typed();   /* also while she thinks: the wait is the task's */
     if (sam_state) sam_poll();
     else if (!ac->pending && reader_text[0]) reader_speak();
+    llm_get_poll();                            /* `llm get`, behind all of it */
 }
 /* net_idle, while `sam` waits: the keys that arrived, and a line Enter completed runs now. Not while an action is
    capturing its output for the next turn (that output must be Samantha's alone): the line waits for the next pass. */

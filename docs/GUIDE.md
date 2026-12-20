@@ -89,7 +89,8 @@ The Terminal has a zsh style prompt, `joshua@tree % `. Each of the two sessions 
 | `debug NAME [STEPS]` | Run an app one instruction at a time |
 | `userrun plankc build NAME.PK` | Build a Plank program on the Pi |
 | `userrun code NAME.PK` | Open the editor |
-| `llm PROMPT` | The tiny model in the kernel (only in builds that have one) |
+| `llm QUESTION` | Ask the model on the card, with no network. `llm` alone says which one it is |
+| `llm get`, `llm stop` | Download her hearing (55 MB) and that model (about 530 MB) to the card, or stop. Needs a 4 GB Pi. Also in Settings, Samantha |
 | `focus on`, `focus off`, `reader on`, `reader off` | Menu bar focus and the screen reader |
 | `reboot`, `shutdown` | Restart or switch off |
 
@@ -138,7 +139,7 @@ To use another service, put `JT/SAMANTHA.TXT` on the card. It has a `url=https:/
 
 - `sam QUESTION` returns the prompt at once. The prompt says `thinking...` until her answer prints above it.
 - `sam` alone opens a chat view. Enter sends. Esc or `/quit` goes back to the shell.
-- Hold Space (tap Space, then hold it the second time) to talk. Let go to send. This needs a USB microphone.
+- Hold Space (tap Space, then hold it the second time) to talk. Let go to send. This needs a USB microphone. With her hearing on the card (Settings, Samantha, Download) the Pi turns your words into text itself, with or without the internet.
 - `/status` shows the service and whether it answered. `/clear` starts over.
 
 #### What to ask her

@@ -17,6 +17,9 @@ int fat_read_file(const char *name_8_3, void *buf, unsigned int bufsize);
 /* Up to len bytes of the named file from byte off (6.1.0, for files too big to read whole). Returns the bytes read,
    0 at or past the end, -1 if the file doesn't exist or is a directory. */
 int fat_read_at(const char *name_8_3, unsigned int off, void *buf, unsigned int len);
+/* 28.1.0: the bytes from off (a whole number of sectors) that lie one after another on the disk, at most `most`: how many, and
+   in *lba the first one's sector. 0 past the end, -1 for no such file or a broken chain. */
+int fat_extent(const char *name_8_3, unsigned int off, unsigned int most, unsigned int *lba);
 
 /* Lists the current directory's entries by calling cb(name, size, is_dir)
    for each one ("." and ".." excluded). */
@@ -52,6 +55,9 @@ int fat_write_file(const char *name, const void *data, unsigned int len);
    growing it (the swap file); returns the bytes written, -1 when the file is missing or the span runs past its end. */
 int fat_write_at(const char *name_8_3, unsigned int off, const void *buf, unsigned int len);
 int fat_replace_file(const char *name, const void *data, unsigned int len);
+/* 28.1.0: a file of len bytes whose content is whatever the disk held there, in as few pieces as there is room for, for a
+   writer that fills it with long runs (fat_extent). One of that size already is left as it is. 1, or 0 for no room. */
+int fat_reserve(const char *name, unsigned int len);
 
 /* The current directory as its first cluster (0 the root), for a caller
    that walks a path and must put the cursor back where it found it: the

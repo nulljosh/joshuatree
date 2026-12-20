@@ -36,6 +36,7 @@ struct css_style {
     unsigned char gcols, grows, gauto, gflow, gitems, gself;   /* 26.26.0: display: grid is flexbox 2. Its column, row and automatic tracks (css_grid's numbers, 0 none), flow 1 column, justify-items and justify-self */
     struct css_place { signed char from, to, span; } gcol, grow_;   /* grid-column and grid-row: lines (0 automatic, below 0 from the end) and how many tracks */
     unsigned char round_pct; unsigned short round[4];   /* border-radius, clockwise from the top left: 1/64 px, or 1/64 % where round_pct has the corner's bit */
+    unsigned char fit; signed char fit_x, fit_y;   /* 28.1.0: object-fit (0 fill, 1 cover, 2 contain) and object-position, in percent from the middle */
     int aspect;                            /* aspect-ratio: width over height in 1/4096, 0 none */
     int grow, shrink, order, gap[2], vars; /* grow and shrink in 1/64; gap: rows, columns; vars: the custom properties in force (css.c) */
     struct css_len basis, min_width;

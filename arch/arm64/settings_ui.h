@@ -28,11 +28,12 @@ unsigned wall_get(void);
 void menubar_wifi(int state);
 void desktop_wall_changed(void);
 
-enum { SET_ABOUT, SET_DISPLAY, SET_SOUND, SET_DOCK, SET_TIME, SET_USERS, SET_WIFI, SET_BT, SET_MOUSE, SET_LANG, SET_SECTIONS };
+enum { SET_ABOUT, SET_DISPLAY, SET_SOUND, SET_DOCK, SET_TIME, SET_USERS, SET_WIFI, SET_BT, SET_MOUSE, SET_LANG, SET_SAM, SET_SECTIONS };
 enum { SK_INFO, SK_STEP, SK_TOGGLE };
-_Static_assert(S_SETTINGS - S_SEC0 == SET_SECTIONS, "lang.h: one word per Settings section");
-static const char *const set_names[SET_SECTIONS] = { "About", "Display", "Sound", "Dock", "Date and Time", "Users", "Wi-Fi", "Bluetooth", "Mouse", "Language" };   /* the UART's names; the window draws tr(S_SEC0 + i) */
-static const int set_glyph[SET_SECTIONS] = { GL_ABOUT, GL_DISPLAY, GL_SOUND, GL_DOCK, GL_CLOCK, GL_USER, GL_WIFI, GL_BT, GL_MOUSE, GL_GLOBE };
+_Static_assert(S_SETTINGS - S_SEC0 == SET_SAM, "lang.h: one word per Settings section, but Samantha's name is the dock's");
+static int set_word(int sec) { return sec == SET_SAM ? S_DOCK0 + 7 : S_SEC0 + sec; }
+static const char *const set_names[SET_SECTIONS] = { "About", "Display", "Sound", "Dock", "Date and Time", "Users", "Wi-Fi", "Bluetooth", "Mouse", "Language", "Samantha" };   /* the UART's names; the window draws tr(S_SEC0 + i) */
+static const int set_glyph[SET_SECTIONS] = { GL_ABOUT, GL_DISPLAY, GL_SOUND, GL_DOCK, GL_CLOCK, GL_USER, GL_WIFI, GL_BT, GL_MOUSE, GL_GLOBE, GL_SPEECH };
 static int set_sec, set_row, set_con, set_app, set_minute = -1;
 static int dock_pct_boot = 7;   /* the dock size this boot drew; a changed size shows from the next one */
 #define SET_SB_W 150            /* the sidebar, inside the frame's 8 pixel margin */
@@ -48,17 +49,17 @@ static int set_rect[4];   /* the Terminal's rectangle while Settings is open */
 static void s_cat(char *b, const char *s) { unsigned n = 0; while (b[n]) n++; for (; *s && n < 39; s++) b[n++] = *s; b[n] = 0; }
 static void s_num(char *b, unsigned v) { char d[11], t[12]; int n = 0, k = 0; do { d[n++] = (char)('0' + v % 10); v /= 10; } while (v); while (n) t[k++] = d[--n]; t[k] = 0; s_cat(b, t); }
 static int us_rows(void);
-static int set_rows(int sec) { static const char n[SET_SECTIONS] = { 5, 7, 3, 3, 4, 0, 0, 0, 2, 0 }; return sec == SET_USERS ? us_rows() : n[sec]; }
+static int set_rows(int sec) { static const char n[SET_SECTIONS] = { 5, 7, 3, 3, 4, 0, 0, 0, 2, 0, 0 }; return sec == SET_USERS ? us_rows() : n[sec]; }
 static const char *set_label(int sec, int r) {
     static const char *const l[SET_SECTIONS][7] = { { "Version", "Board", "Memory", "Wi-Fi", "Power" }, { "Wallpaper", "Glass", "Screen", "Screen saver after", "Accent", "Theme", "Second screen" },
-        { "Volume", "Mute", "Output" }, { "Tile size", "Magnify", "Tiles" }, { "Time", "Date", "Time zone", "Source" }, { "" }, { "" }, { "" }, { "Pointer speed", "Natural scrolling" }, { "" } };
+        { "Volume", "Mute", "Output" }, { "Tile size", "Magnify", "Tiles" }, { "Time", "Date", "Time zone", "Source" }, { "" }, { "" }, { "" }, { "Pointer speed", "Natural scrolling" }, { "" }, { "" } };
     return l[sec][r];
 }
 static int set_kind(int sec, int r) {
     if ((r == 0 && (sec == SET_MOUSE || sec == SET_DISPLAY || sec == SET_SOUND || sec == SET_DOCK)) || (r == 1 && (sec == SET_DOCK || sec == SET_DISPLAY)) || ((r == 3 || r == 4 || r == 5 || r == 6) && sec == SET_DISPLAY)) return SK_STEP;
     return (sec == SET_SOUND || sec == SET_MOUSE) && r == 1 ? SK_TOGGLE : SK_INFO;
 }
-static int set_first_row(int sec) { if (sec == SET_USERS || sec == SET_WIFI || sec == SET_BT || sec == SET_LANG) return -1; for (int r = 0; r < set_rows(sec); r++) if (set_kind(sec, r) != SK_INFO) return r; return -1; }
+static int set_first_row(int sec) { if (sec == SET_USERS || sec == SET_WIFI || sec == SET_BT || sec == SET_LANG || sec == SET_SAM) return -1; for (int r = 0; r < set_rows(sec); r++) if (set_kind(sec, r) != SK_INFO) return r; return -1; }
 static int set_next_row(int sec, int from) {   /* Tab: the next row that can be changed, wrapping; -1 when the section has none */
     for (int i = 1; i <= set_rows(sec); i++) { int r = (from + i + set_rows(sec)) % set_rows(sec); if (set_kind(sec, r) != SK_INFO) return r; }
     return -1;
@@ -179,6 +180,7 @@ void update_changed(void) {   /* update.c: a new phase, or more of the download 
     if (p != was) { was = p; set_log("update", p, update_said()); }
     if (settings_live && !spot_live && set_sec == SET_ABOUT) set_paint();
 }
+#include "sam_ui.h"
 void set_paint(void) {
     int s = (int)window_scale(), wx = win_lx, wy = win_ly, ww = win_lw, wh = win_lh, cx, cy;
     set_card(&cx, &cy);
@@ -192,13 +194,14 @@ void set_paint(void) {
         if (i == set_sec) gui_rounded_rect_on_wallpaper(wx + 14, y - 4, SET_SB_W - 12, 26, SIDE_SEL, 7);
         gui_rounded_rect_on_wallpaper(wx + 20, y, 18, 18, SET_ACCENT, 5);
         glyph_paint(set_glyph[i], 2, (wx + 22) * s, (y + 2) * s, 14 * s, 0x00FAF8F4);
-        gui_text(tr(S_SEC0 + i), wx + 46, y + 1, SET_INK);
+        gui_text(tr(set_word(i)), wx + 46, y + 1, SET_INK);
     }
-    gui_icon_text(set_sec == SET_USERS ? us_title() : tr(S_SEC0 + set_sec), cx, wy + 38, 1, s, SET_INK);
+    gui_icon_text(set_sec == SET_USERS ? us_title() : tr(set_word(set_sec)), cx, wy + 38, 1, s, SET_INK);
     if (set_sec == SET_USERS) { us_paint(cx, cy, wy, wh); fb_flush(wx * s, wy * s, ww * s, wh * s); cur_show(); return; }
     if (set_sec == SET_WIFI) { wf_paint(cx, cy, wy, wh); fb_flush(wx * s, wy * s, ww * s, wh * s); cur_show(); return; }
     if (set_sec == SET_BT) { bp_paint(cx, cy, wy, wh); fb_flush(wx * s, wy * s, ww * s, wh * s); cur_show(); return; }
     if (set_sec == SET_LANG) { lg_paint(cx, cy, wy, wh); fb_flush(wx * s, wy * s, ww * s, wh * s); cur_show(); return; }
+    if (set_sec == SET_SAM) { sm_paint(cx, cy, wy, wh); fb_flush(wx * s, wy * s, ww * s, wh * s); cur_show(); return; }
     int n = set_rows(set_sec);
     gui_rounded_rect_on_wallpaper(cx, cy, SET_CARD_W, n * SET_ROW_H, FIELD_BOX, 10);
     for (int r = 0; r < n; r++) {
@@ -256,6 +259,7 @@ static void set_section(int sec) {
     set_log("section", set_sec, set_names[set_sec]);
     if (settings_live) set_paint();
 }
+void app_restyled(void);   /* appwin.c */
 void settings_open(int sec) {
     if (!fb) return;
     if (settings_live) { set_section(sec); return; }
@@ -267,6 +271,7 @@ void settings_open(int sec) {
     if (app_zn) { con_quiet = 1; uart_puts("settings over apps "); uart_dec(app_zn); uart_putc('\n'); }
     set_con = con_live;
     console_close();
+    app_front = 0;   /* 28.1.0: closing the Console puts the app behind it in front, and its next frame went over Settings */
     /* 8.9.0: Settings has its own size. It used to take the Terminal's rectangle, so a Terminal made smaller (or the
        Pi's 1080p grid) left the cards and the buttons spilling past the window's edge (Joshua's board photo,
        2026-11-01). The Terminal's rectangle is kept and put back on close. */
@@ -310,13 +315,13 @@ static void set_adjust(int r, int dir) {   /* a value in the open section, one s
     }
     if (set_sec == SET_DISPLAY && r == 5) {   /* 18.12.0: the theme is the menu bar's look, so the whole desktop repaints */
         settings_set_theme(settings_theme() + dir); set_log("theme", settings_theme(), settings_theme_name(settings_theme()));
-        set_saved();
+        set_saved(); app_restyled();
         desktop_wall_changed();
         return;
     }
     if (set_sec == SET_DISPLAY && r == 4) {   /* 13.21.0: the accent is in every window, so the whole desktop repaints */
         settings_set_accent(settings_accent() + dir); set_log("accent", settings_accent(), settings_accent_name(settings_accent()));
-        set_saved();
+        set_saved(); app_restyled();
         desktop_wall_changed();
         return;
     }
@@ -358,6 +363,7 @@ int settings_key(unsigned code) {   /* a key down with Settings in front: every 
     else if (set_sec == SET_WIFI && code == 19) wf_rescan();   /* 6.88.0: R */
     else if (set_sec == SET_ABOUT && (code == 22 || code == 28 || code == 96)) up_go();   /* 26.18.0: U, or Enter */
     else if (set_sec == SET_BT && bp_key(code)) {}
+    else if (set_sec == SET_SAM && (code == 28 || code == 96)) sm_go();
     else if (set_sec == SET_LANG && lg_key(code)) {}   /* 9.2.0: Left and Right pick a language */   /* 7.8.0: S looks, 1 to 9 or Enter pairs, F forgets */
     else if (code == 103 || code == 108) set_section(set_sec + (code == 108 ? 1 : -1));
     else if ((code == 105 || code == 106) && set_row >= 0) set_adjust(set_row, code == 106 ? 1 : -1);
@@ -376,6 +382,7 @@ void settings_click(int lx, int ly) {   /* a click inside the window (the close 
     if (set_sec == SET_WIFI) { wf_click(lx, ly, cx, cy); return; }
     if (set_sec == SET_BT) { bp_click(lx, ly, cx, cy); return; }
     if (set_sec == SET_LANG) { lg_click(lx, ly, cx, cy); return; }
+    if (set_sec == SET_SAM) { if (in_box(lx, ly, cx, sm_btn_y(cy), SM_BTN_W, 28)) sm_go(); return; }
     if (set_sec == SET_ABOUT && in_box(lx, ly, cx, up_btn_y(cy), UP_BTN_W, 28)) { up_go(); return; }
     for (int r = 0; r < set_rows(set_sec); r++) {
         int ry = cy + r * SET_ROW_H, kind = set_kind(set_sec, r);

@@ -4,7 +4,7 @@ Samantha is the voice of Joshua Tree. Ask her something and she answers.
 
 ## Where she answers from
 
-The Pi doesn't run a big AI model itself; it is far too small. Instead it sends your question over the internet, locked with TLS so nobody on the way can read it, to a **service**: a bigger computer that runs the model and sends the answer back. No Mac is needed. The usual service is Turing, at turing.jaybulb.com. To use another one, put its address in a file on the card, `SAMANTHA.TXT` in the JT folder. Your Pi's own details, its address, clock and Wi-Fi, go only to a service you chose, never to the usual one.
+The Pi doesn't run a big AI model itself; it is far too small. (A little one fits. It is the next section.) For her best answers it sends your question over the internet, locked with TLS so nobody on the way can read it, to a **service**: a bigger computer that runs the model and sends the answer back. No Mac is needed. The usual service is Turing, at turing.jaybulb.com. To use another one, put its address in a file on the card, `SAMANTHA.TXT` in the JT folder. Your Pi's own details, its address, clock and Wi-Fi, go only to a service you chose, never to the usual one.
 
 Some questions never leave the Pi at all. Ask for the weather, the time, the date or a sum, in digits or in words ("nine plus ten"), say "open Notes" or "turn it up", tell her to take a note, to set a timer or to remind you of something, and `arch/arm64/samlocal.h` does it on the spot. It drops the polite words first, so "could you open Notes please" is "open Notes". For the weather and the clock it answers only when it knows every word of the question. "What's the weather in Paris" it can do, because what comes after "in" is a town and the forecast can be looked up by name. "What's the weather in Paris on Friday" has more in it than that, so it goes to the service.
 
@@ -13,6 +13,28 @@ Until version 16 a program on a Mac could stand in between. It is gone: nothing 
 ![Samantha in Terminal. The Pi answered all three of these itself.](shots/samantha.png)
 
 > **Try it yourself** With the Pi on Wi-Fi, type `sam what's the weather like` in Terminal, then `sam why is the sky blue`. The Pi answers the first one itself. Or hold Space on the desktop and ask her out loud.
+
+## With no internet at all
+
+Since version 29 she can answer with the network cable cut. Settings, Samantha, has a Download button. It puts a small model on the card, in `SAMANTHA.LLM` in the JT folder, and from then on the Pi runs it whenever her service can't be reached.
+
+The model is Qwen2.5-0.5B-Instruct, made by the Qwen team and free to share. It is a list of about 494 million numbers, called **weights**. Each was made to take two bytes. `tools/llm/convert.py` rounds each to one, so the file is about half a gigabyte. That is bigger than anything else on the Pi, so it goes in memory nothing else uses, above the second gigabyte. It needs a Pi with 4 GB.
+
+A model never writes a sentence in one go. Your question is cut into **tokens**, which are words and pieces of words. Then `arch/arm64/llm.c` works through every weight to find the likeliest next token, adds it to the end, and starts again. All four cores share that work, and between two steps the desktop gets its turn, so the pointer still moves. What was worked out for the tokens before is kept, so each new one costs one pass and not the whole conversation again.
+
+It is a small model and it makes mistakes. It knows the capital of France; don't ask it for medicine. It can't look anything up, and it doesn't run the actions below.
+
+> **Try it yourself** Download the model in Settings, then pull the Pi's network: turn the Wi-Fi off at the router. Type `sam what is the capital of France`. The first answer is slow, because half a gigabyte is read from the card. The next is quicker. `llm` in front of a question asks the Pi's own model even when the network is there.
+
+## She hears you by herself
+
+The same button brings a second, smaller model: her hearing, since version 30. Hold Space and talk, and the Pi turns the sound into words with no help and no internet. The recording never leaves it.
+
+Sound from the microphone is 16,000 numbers a second, each saying how far the air had pushed at that moment. `arch/arm64/stt.c` does three things with them. First it slides a row of weights along the numbers, again and again, until each second is about 41 short lists that say what the sound was like just then. Next every list is compared with all the others, so that a mumbled sound can be understood from the ones round it. Last, a part much like the chat model writes the words one token at a time, looking back at the sound before each one.
+
+The model is Moonshine tiny, made by Useful Sensors and free to share. It has 27 million weights and knows English only. It makes more mistakes in a noisy room.
+
+> **Try it yourself** Plug a USB microphone into the Pi. Tap Space, then hold it down, say something, and let go. The Terminal shows `you:` with the words she heard, and how many thousandths of a second it took.
 
 ## Thinking in the background
 

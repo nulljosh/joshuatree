@@ -710,7 +710,7 @@ static void br_image(void) { br_img = browser_image_tick(); }
 void browser_tick(void) {
     nettask_turn();
     if (!browser_live) return;
-    if (nettask_live()) { if (page_live() && !nettask_doing(br_body)) br_live_frame(0); return; }   /* 26.24.0: a 3D page moves on while Samantha thinks or a picture comes */
+    if (nettask_live()) { if (page_live() && !nettask_doing(br_body)) br_live_frame(0); return; }   /* 26.24.0: a 3D page moves on while Samantha thinks or a picture comes. One task at a time: with the Pi's own model at it, a page asked for now loads after her answer */
     if (br_under) { br_done(); return; }
     if (page_live()) br_live_frame(1);   /* 26.23.0 */
     if (page_live() && page_asked(0) && !br_asked) { if (!nettask_start(page_serve)) page_serve(); return; }   /* 26.25.0: its timers fetch too */

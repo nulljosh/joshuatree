@@ -164,7 +164,7 @@ static int length(const struct ctx *c, const char *s, unsigned n, int fs, struct
     else if (same(u, un, "in")) px = h * 96 / 64;
     else if (same(u, un, "cm")) px = h * 9600 / 254 / 64;
     else if (same(u, un, "mm")) px = h * 960 / 254 / 64;
-    else if (same(u, un, "vw")) px = h * c->vw / 100 / Q;
+    else if (same(u, un, "vw") || same(u, un, "cqw") || same(u, un, "cqi")) px = h * c->vw / 100 / Q;   /* 28.1.0: ponytail: a container's width is the window's, as it is for a page with no container */
     else if (same(u, un, "vh")) px = h * c->vh / 100 / Q;
     else if (same(u, un, "vmin")) px = h * (c->vw < c->vh ? c->vw : c->vh) / 100 / Q;
     else if (same(u, un, "vmax")) px = h * (c->vw > c->vh ? c->vw : c->vh) / 100 / Q;
@@ -457,6 +457,15 @@ static int grid_apply(const struct ctx *c, struct css_style *st, const char *pro
         if (!token(v, n, &i, &b, &bn)) { b = a; bn = an; }
         unsigned char x = (unsigned char)flex_word(a, an), y = (unsigned char)flex_word(b, bn);
         if (same(prop, pn, "place-items")) { st->items = x; st->gitems = y; } else if (same(prop, pn, "place-self")) { st->self = x; st->gself = y; } else st->justify = y > CSS_F_EVENLY ? CSS_F_START : y;
+    }
+    else if (same(prop, pn, "object-fit")) st->fit = same(v, n, "cover") ? 1 : same(v, n, "contain") || same(v, n, "scale-down") ? 2 : 0;
+    else if (same(prop, pn, "object-position")) {   /* words and percentages; a length counts as the middle */
+        unsigned i = 0; const char *t; unsigned tn; int at = 0; st->fit_x = st->fit_y = 0;
+        while (at < 2 && token(v, n, &i, &t, &tn)) {
+            struct css_len x; int p = same(t, tn, "left") || same(t, tn, "top") ? -50 : same(t, tn, "right") || same(t, tn, "bottom") ? 50 : length(c, t, tn, fs, &x) && x.unit == CSS_PCT ? x.v / FX - 50 : 0;
+            if (at || same(t, tn, "top") || same(t, tn, "bottom")) { st->fit_y = (signed char)(p < -50 ? -50 : p > 50 ? 50 : p); if (!at) at = 1; } else st->fit_x = (signed char)(p < -50 ? -50 : p > 50 ? 50 : p);
+            at++;
+        }
     }
     else if (same(prop, pn, "aspect-ratio")) {
         unsigned i = 0; int a = 0, b = FX; if (begins(v, n, "auto")) { v += 4; n -= 4; trim(&v, &n); } st->aspect = 0;

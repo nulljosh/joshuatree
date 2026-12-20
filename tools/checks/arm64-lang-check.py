@@ -101,7 +101,7 @@ try:
     check("at boot every word of all twelve rows has a glyph, read as %d characters" % chars, want in S.uart(), [l for l in S.uart().splitlines() if "lang rows" in l])
     time.sleep(1.0); S.connect()
     check("Spotlight opens Settings", S.settings(), S.uart()[-300:])
-    check("Up wraps to the last section, Language", S.press("up", "settings section 9 Language\n"))
+    check("Up wraps to the last section, Samantha, then Language", S.press("up", "settings section 10 Samantha\n") and S.press("up", "settings section 9 Language\n"))
     time.sleep(0.5); px = S.shot(); en = sidebar(px)
     rows = [ink(px, CX + 156 + 14, CY + r * 30 + 5, 120, 20) for r in range(6)]
     check("the right column draws all six names, Tiếng Việt to Ελληνικά (ink %s)" % rows, all(n > 25 for n in rows), rows)
@@ -122,7 +122,7 @@ try:
     check("the screen reader reads the dock in Spanish", S.wait_for("reader: Archivos, app, 1 de 16. Pulsa Retorno para abrir.\n", 5, n), S.uart()[n:][-300:])
     for _ in range(4): S.key("right"); time.sleep(0.2)
     check("and Photos, a tile past the old twelve, in Spanish too", S.wait_for("reader: Fotos, app, 5 de 16. Pulsa Retorno para abrir.\n", 5, n), S.uart()[n:][-300:])
-    S.key("esc"); S.settings(); S.press("up", "settings section 9 Language\n")
+    S.key("esc"); S.settings(); S.press("up", "settings section 10 Samantha\n"); S.press("up", "settings section 9 Language\n")
     for _ in range(6): S.key("right"); time.sleep(0.2)
     check("six more Rights give 日本語", S.wait_for("settings lang 7 ja\n", 5), S.uart()[-300:])
     S.key("esc"); time.sleep(0.5); n = len(S.uart()); S.key("right")

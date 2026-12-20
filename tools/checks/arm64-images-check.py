@@ -10,6 +10,7 @@ A stub server on the host serves a page with a line of text, a 120x80 PNG (red, 
   - the server saw all four image requests after the page;
   - a second page with a WebP and seventy small PNGs, each written twice, loads the first 64 pictures (26.26.0; sixteen from
     6.86.0), never asks for the 65th, and asks for none twice.
+  - a 1920 x 1080 WebP, our own landing page's, loads (28.1.0: it is shrunk as it is decoded, with the reply's 6 MiB buffer given back first).
 Discriminating: drop load_images() from show() in browser.c and nothing is logged or drawn; set IMG_MAX back to 16
 and the 64th image never loads.
 Skips (exit 0) when clang's aarch64 target, ld.lld, qemu-system-aarch64 or PIL is missing.
@@ -42,6 +43,7 @@ MANY = b"<html><body><p>Seventy small pictures, each twice, after a big WebP.</p
 LEAF = Image.new("RGBA", (320, 320), (0, 0, 0, 0)); ImageDraw.Draw(LEAF).ellipse((20, 20, 300, 300), fill=(40, 170, 60, 255)); _b = io.BytesIO(); LEAF.save(_b, "WEBP", quality=80); LEAF = _b.getvalue()
 FILES = {"/pics": (PAGE, "text/html"), "/red.png": (PNG, "image/png"), "/pic.jpg": (JPG, "image/jpeg"), "/prog.jpg": (PJPG, "image/jpeg"), "/many": (MANY, "text/html")}
 FILES.update({"/d%d.png" % k: (DOT, "image/png") for k in range(1, 71)}); FILES["/leaf.webp"] = (LEAF, "image/webp")
+FILES["/wide"] = (b"<html><body><p>One wide picture.</p><img src=/wide.webp></body></html>", "text/html"); FILES["/wide.webp"] = ((root / "landing/hero/desktop.webp").read_bytes(), "image/webp")   # 1920 x 1080, our own page's
 seen = []
 class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
@@ -129,6 +131,9 @@ try:
     check("a page's first 64 pictures load (26.26.0), and no more", ok and "browser: image 65" not in uart()[n:] and "/d64.png" not in seen, uart()[n:][-500:])
     check("the same picture twice is fetched once", seen.count("/d5.png") == 1, seen[-70:])
     m = re.search(r"browser: image 1 (\d+)x(\d+)", uart()[n:]); check("a WebP is decoded, and kept small enough to leave the others room", m and m[1] == m[2] and 140 < int(m[1]) <= 173, m and m[0])
+    key("ctrl", "l"); n = len(uart())
+    type_text("http://10.0.2.2:%d/wide" % port); key("ret")
+    check("a 1920 x 1080 WebP fits in memory (28.1.0)", wait_for("browser: image 1 400x225", 60, n), uart()[n:][-500:])
 finally:
     if q: q.kill(); q.wait()
     server.shutdown()

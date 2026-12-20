@@ -1,225 +1,232 @@
 #!/usr/bin/env python3
-"""The local language model on ARM (arch/arm64/llm.c): `llm PROMPT` at the Terminal's prompt, and Samantha falling back
-to it when her service cannot be reached. Headless QEMU, keys through QMP, the answer read off the UART.
+"""Samantha on the Pi itself (29): the chat model in arch/arm64/llm.c, read off the card as JT/SAMANTHA.LLM, in headless QEMU.
 
-The checkpoint is tiny and random (dim 64, 2 layers, 4 heads sharing 2 key/value heads, a 377-token vocab, its own classifier, made here
-with a fixed seed in llama2.c's model.bin and tokenizer.bin formats), so the text it writes is nonsense on purpose. What
-the check proves is that the kernel runs the llama2.c forward pass exactly: this file has its own pure-Python copy of
-that pass (float64, no numpy), and the kernel's text and token count must match it. The seed is one where every greedy
-pick wins by a clear margin, so float32 against float64 rounding cannot flip a token.
+The model is tiny and random (tools/llm/tiny.py), so what it says is nonsense on purpose. What is proved is that the kernel
+runs the real thing's every step exactly: tiny.py holds a second implementation, in plain Python and float64, and the
+kernel's words and count must be the same. The seed is one where every token wins clearly, so rounding cannot change one.
+The real model answers real questions in .github/workflows/model.yml, where there is room for it.
 
-  1. net, the service not listening: `llm once upon a time` prints the reference text and "llm: N tokens, X tok/s";
-     `sam QUESTION` gets "samantha: 10.0.2.2 did not answer" and then the local model's answer to it.
-  2. no network card: `sam QUESTION` prints "samantha: no network", then the local model's answer. This build pads the
-     checkpoint with 64 MiB of zeros, so the image and heap reach past the EL0 arena's usual place (RAM + 64 MiB):
-     without main.c moving the arena past the heap, this build stops booting right after "M1 vectors set".
-  3. the LLM_BREAK build (llm.c without its rotary position step) must NOT match: the check can tell.
-Skips (exit 0) when clang's aarch64 target, ld.lld or qemu-system-aarch64 is missing.
-Usage: tools/checks/arm64-llm-check.py   (from the repo root)
+  1. With a network and nobody at the service: `sam QUESTION` says so, then answers with the model; `llm QUESTION` asks it
+     straight away, and a question it was asked before gets the same answer from what it kept of the last one.
+  2. No network card: `sam QUESTION` says "no network" and answers. The file lies on the card in pieces.
+  3. A byte changed, a file cut short, no file, and a machine with too little memory each get their own plain line, no answer.
+  4. `llm get` with no model on the card: the file comes from a server that sends slowly, is interrupted by a question to
+     Samantha (who is answered first), goes on from the byte it had, loses the connection, and goes on again. The card then
+     holds the file byte for byte, and the next boot, with no network, answers from it. A file with one wrong byte is
+     thrown away and nothing is written.
+  5. With her hearing missing too (28.1.0), one `llm get` brings both: HEARING.STT first, then the model.
+  6. A save that did not finish (a whole file with no header) is no model, so the button to get one is still there. With no room on
+     the card the download is kept: `llm get` after some room is made saves it without fetching a byte.
+  7. A sign-out, with nothing in flight, leaves neither the question nor the answer in memory.
+  8. The LLM_BREAK build (no rotary positions) must NOT match: the check can tell.
+Skips (exit 0) when clang's aarch64 target, ld.lld, qemu-system-aarch64 or mtools is missing.
+--real MODEL.LLM is 29's gate instead: the real model on the card, no network card, and plain questions with known answers
+(.github/workflows/model.yml; half a gigabyte, so never on the family iMac). Needs mkfs.fat.
+Usage: tools/checks/arm64-llm-check.py [--real MODEL.LLM]   (from anywhere)
 """
-import json, math, os, random, re, shutil, socket, struct, subprocess, sys, tempfile, threading, time
-
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import hashlib, http.server, json, os, re, shutil, socket, struct, subprocess, sys, tempfile, threading, time
+here = os.path.dirname(os.path.abspath(__file__)); root = os.path.abspath(os.path.join(here, "..", "..")); arch = os.path.join(root, "arch/arm64")
+sys.path[:0] = [here, os.path.join(root, "tools/llm")]
 from freeport import free_port
+if not all(shutil.which(t) for t in ("clang", "ld.lld", "qemu-system-aarch64", "mmd", "mcopy")):
+    print("SKIP: clang, ld.lld, qemu-system-aarch64 or mtools not installed"); sys.exit(0)
+import tiny, tiny_stt
+from sdcard import PART, build_card
 
-root = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
-arch = os.path.join(root, "arch/arm64")
-if not all(shutil.which(t) for t in ("clang", "ld.lld", "qemu-system-aarch64")):
-    print("SKIP: clang, ld.lld or qemu-system-aarch64 not installed"); sys.exit(0)
-
-DIM, HID, LAYERS, HEADS, KVH, SEQ = 64, 172, 2, 4, 2, 160   # SEQ over 128: llm.c clamps a run to 128 positions
-MERGES = ["th", "he", "in", "er", "an", "on", "re", " t", " a", " h", "the", " the", "ll", "lo", "hel", "hell", "hello",
-          "ce", "up", "im", "me", " o", " u"]
-PROMPT, QUESTION = "once upon a time", "hello there"
-
-def make_model(seed):   # (model.bin, tokenizer.bin, the weights as Python floats rounded through float32)
-    rnd = random.Random(seed)
-    vocab = ["<unk>", "\n<s>\n", "\n</s>\n"] + ["<0x%02X>" % b for b in range(256)] + [chr(c) for c in range(32, 127)] + MERGES
-    scores = [0.0] * (len(vocab) - len(MERGES)) + [-float(i) for i in range(len(MERGES))]
-    V, kv = len(vocab), DIM * KVH // HEADS
-    f32 = lambda v: struct.unpack("f", struct.pack("f", v))[0]
-    def mat(n, s): return [f32(rnd.gauss(0, s)) for _ in range(n)]
-    def norm(n): return [f32(1 + rnd.gauss(0, 0.1)) for _ in range(n)]
-    w = {"emb": mat(V * DIM, 0.3), "rms_att": norm(LAYERS * DIM), "wq": mat(LAYERS * DIM * DIM, 0.15),
-         "wk": mat(LAYERS * DIM * kv, 0.15), "wv": mat(LAYERS * DIM * kv, 0.15), "wo": mat(LAYERS * DIM * DIM, 0.15),
-         "rms_ffn": norm(LAYERS * DIM), "w1": mat(LAYERS * DIM * HID, 0.15), "w2": mat(LAYERS * HID * DIM, 0.1),
-         "w3": mat(LAYERS * DIM * HID, 0.15), "rms_final": norm(DIM), "wcls": mat(V * DIM, 0.3)}
-    order = ["emb", "rms_att", "wq", "wk", "wv", "wo", "rms_ffn", "w1", "w2", "w3", "rms_final"]
-    model = struct.pack("7i", DIM, HID, LAYERS, HEADS, KVH, -V, SEQ)   # vocab < 0: its own classifier, after freq_cis
-    for k in order: model += struct.pack("%df" % len(w[k]), *w[k])
-    model += struct.pack("%df" % (SEQ * DIM // HEADS), *([0.0] * (SEQ * DIM // HEADS)))   # the unused freq_cis tables
-    model += struct.pack("%df" % len(w["wcls"]), *w["wcls"])
-    tok = struct.pack("i", max(len(t) for t in vocab))
-    for t, s in zip(vocab, scores):
-        b = t.encode("latin-1"); tok += struct.pack("fi", s, len(b)) + b
-    return model, tok, w, vocab, scores
-
-def reference(w, vocab, scores, text):   # llama2.c run.c, greedy: (decoded text, positions run, smallest winning margin)
-    V, kv, hs, kv_mul = len(vocab), DIM * KVH // HEADS, DIM // HEADS, HEADS // KVH
-    look = {t: i for i, t in enumerate(vocab)}
-    toks = [1] + ([look[" "]] if text else []) + [look[ch] if ch in look else ord(ch) + 3 for ch in text]
-    while True:
-        best = None
-        for i in range(len(toks) - 1):
-            m = look.get(vocab[toks[i]] + vocab[toks[i + 1]])
-            if m is not None and (best is None or scores[m] > best[0]): best = (scores[m], i, m)
-        if not best: break
-        toks[best[1]:best[1] + 2] = [best[2]]
-    def mv(W, off, x, d): n = len(x); return [sum(a * b for a, b in zip(W[off + i * n:off + i * n + n], x)) for i in range(d)]
-    def rms(x, W, off):
-        s = 1 / math.sqrt(sum(v * v for v in x) / len(x) + 1e-5); return [W[off + j] * s * x[j] for j in range(len(x))]
-    kc = [[] for _ in range(LAYERS)]; vc = [[] for _ in range(LAYERS)]
-    out, token, pos, margin, steps = "", toks[0], 0, 1e9, min(SEQ, 128)
-    while pos < steps:
-        x = w["emb"][token * DIM:(token + 1) * DIM]
-        for l in range(LAYERS):
-            xb = rms(x, w["rms_att"], l * DIM)
-            q, k, v = mv(w["wq"], l * DIM * DIM, xb, DIM), mv(w["wk"], l * DIM * kv, xb, kv), mv(w["wv"], l * DIM * kv, xb, kv)
-            for i in range(0, DIM, 2):
-                ang = pos / 10000 ** ((i % hs) / hs); fr, fi = math.cos(ang), math.sin(ang)
-                for vec in ([q, k] if i < kv else [q]):
-                    a, b = vec[i], vec[i + 1]; vec[i], vec[i + 1] = a * fr - b * fi, a * fi + b * fr
-            kc[l].append(k); vc[l].append(v)
-            xb = []
-            for h in range(HEADS):
-                g = (h // kv_mul) * hs
-                att = [sum(q[h * hs + i] * kc[l][t][g + i] for i in range(hs)) / math.sqrt(hs) for t in range(pos + 1)]
-                m = max(att); e = [math.exp(a - m) for a in att]; s = sum(e)
-                xb += [sum(e[t] / s * vc[l][t][g + i] for t in range(pos + 1)) for i in range(hs)]
-            x = [a + b for a, b in zip(x, mv(w["wo"], l * DIM * DIM, xb, DIM))]
-            xb = rms(x, w["rms_ffn"], l * DIM)
-            h1, h3 = mv(w["w1"], l * DIM * HID, xb, HID), mv(w["w3"], l * DIM * HID, xb, HID)
-            x = [a + b for a, b in zip(x, mv(w["w2"], l * HID * DIM, [a / (1 + math.exp(-a)) * b for a, b in zip(h1, h3)], DIM))]
-        x = rms(x, w["rms_final"], 0)
-        if pos < len(toks) - 1: nxt = toks[pos + 1]
-        else:
-            lg = mv(w["wcls"], 0, x, V); order = sorted(range(V), key=lambda i: -lg[i])
-            nxt = order[0]; margin = min(margin, lg[order[0]] - lg[order[1]])
-        pos += 1
-        if nxt == 1: break
-        piece = vocab[nxt]
-        if token == 1 and piece.startswith(" "): piece = piece[1:]
-        out += chr(int(piece[3:5], 16)) if re.fullmatch(r"<0x[0-9A-F]{2}>", piece) else piece
-        token = nxt
-    return out, pos, margin
-
-def squash(s):   # what is left to compare after the Terminal wraps lines: no whitespace, non-printables as '?'
-    return "".join(ch if 32 < ord(ch) < 127 else ("?" if ch not in " \n" else "") for ch in s)
-
+SYSTEM = re.search(r'SYSTEM\[\] = "(.*)";', open(os.path.join(arch, "llm_card.c")).read()).group(1)
+FIRST, SECOND = "hello there", "once upon a time in 1999"
 fails = []
 def check(name, ok, detail=""):
-    print(("  ok: " if ok else "  FAIL: ") + name + (("  (" + detail + ")") if detail and not ok else ""))
+    print(("  ok: " if ok else "  FAIL: ") + name + ("" if ok else "  (%s)" % (detail,)), flush=True)
     if not ok: fails.append(name)
+tmp = tempfile.mkdtemp(prefix="jt-arm-llm-"); model = os.path.join(tmp, "SAMANTHA.LLM")
 
-tmp = tempfile.mkdtemp(prefix="jt-arm-llm-")
-seed = 820   # the first seed that qualifies, found by running this loop from 1
-while True:   # a seed where no greedy pick is a near tie, so float32 rounding in the kernel cannot change a token
-    model, tok, w, vocab, scores = make_model(seed)
-    refs = {p: reference(w, vocab, scores, p) for p in (PROMPT, QUESTION)}
-    varied = all(len(set(r[0][len(p):])) >= 8 for p, r in refs.items())   # not one token over and over
-    if min(r[2] for r in refs.values()) > 0.05 and varied: break
+REAL = sys.argv[2] if sys.argv[1:2] == ["--real"] else ""
+seed = 1
+while not REAL:
+    t = tiny.Tiny(seed); ref = tiny.Ref(t); want = {q: ref.chat(SYSTEM, q) for q in (FIRST, SECOND)}
+    if ref.margin > 0.003 and all(n > 8 and len(set(s)) > 6 for s, n in want.values()): break
     seed += 1
-print("arm64 llm: tiny random checkpoint (seed %d, %d bytes), the reference text for %r: %r" % (seed, len(model), PROMPT, refs[PROMPT][0][:60]))
-open(tmp + "/model.bin", "wb").write(model); open(tmp + "/tokenizer.bin", "wb").write(tok)
-port = free_port()   # nothing listens here: the service is unreachable
+if not REAL: size = t.write(model); print("arm64 llm: a tiny random model (seed %d, %d bytes); to %r it must say %r..." % (seed, size, FIRST, want[FIRST][0][:40]), flush=True)
 
-def build(extra="", pad=0):
-    open(tmp + "/model.bin", "wb").write(model + bytes(pad))   # zeros after the weights: llm.c ignores them, the image grows
-    env = dict(os.environ, SAM_HOSTED_HOST="10.0.2.2", SAM_HOSTED_PORT=str(port))
-    subprocess.run(["make", "-C", arch, "clean"], capture_output=True)
-    r = subprocess.run(["make", "-C", arch, "kernel8.elf", "LLM_MODEL=" + tmp + "/model.bin", "LLM_TOK=" + tmp + "/tokenizer.bin",
-                        "LLM_CFLAGS=" + extra], env=env, capture_output=True, text=True, timeout=300)
+port = free_port()   # nobody listens here
+def build(extra="", *more):
+    r = subprocess.run(["make", "-C", arch, "kernel8.elf", "LLM_CFLAGS=" + extra, *more], env=dict(os.environ, SAM_HOSTED_HOST="10.0.2.2", SAM_HOSTED_PORT=str(port)), capture_output=True, text=True)
     if r.returncode: print("FAIL: arch/arm64 does not build:\n" + r.stdout[-2000:] + r.stderr[-2000:]); sys.exit(1)
 
+def card(name, blob, pieces=False, full=0, users=False):   # full: all but that many bytes of it taken
+    path = os.path.join(tmp, name + ".img"); build_card(path, False); env = dict(os.environ, MTOOLS_SKIP_CHECK="1")
+    def mt(*a): assert subprocess.run([a[0], "-i", "%s@@%d" % (path, PART * 512), *a[1:]], capture_output=True, env=env).returncode == 0, a
+    mt("mmd", "::JT")
+    if users:
+        salt = b"ann" * 5 + b"a"; open(os.path.join(tmp, "users"), "w").write("ann:p2:1000:%s:%s\n" % (salt.hex(), hashlib.pbkdf2_hmac("sha256", b"hunter22", salt, 1000, 32).hex()))
+        mt("mcopy", os.path.join(tmp, "users"), "::JT/USERS.TXT")
+    if full:
+        left = int(re.search(r"([\d ]+) bytes free", subprocess.run(["mdir", "-i", "%s@@%d" % (path, PART * 512), "::"], capture_output=True, env=env, text=True).stdout).group(1).replace(" ", ""))
+        with open(os.path.join(tmp, "fill"), "wb") as f: f.truncate(left - full)
+        mt("mcopy", os.path.join(tmp, "fill"), "::JT/FILL")
+    if blob is None: return path
+    f = os.path.join(tmp, "blob"); open(f, "wb").write(blob)
+    if pieces:   # every other cluster taken first, then let go: the file has to fill the holes
+        bit = os.path.join(tmp, "bit"); open(bit, "wb").write(b"x" * 300)
+        for i in range(48): mt("mcopy", bit, "::JT/F%d" % i)
+        for i in range(0, 48, 2): mt("mdel", "::JT/F%d" % i)
+    mt("mcopy", f, "::JT/SAMANTHA.LLM")
+    return path
+
+def real_card(path, blob):   # a FAT32 partition big enough for it, as tools/flash-pi.sh leaves a card
+    part, n = 2048, (os.path.getsize(blob) >> 9) + (64 << 11); mbr = bytearray(512)
+    struct.pack_into("<B3sB3sII", mbr, 446, 0, b"\xfe\xff\xff", 0x0C, b"\xfe\xff\xff", part, n); mbr[510:] = b"\x55\xaa"
+    with open(path, "wb") as f: f.write(mbr); f.truncate((part + n) * 512)
+    note = os.path.join(tmp, "note"); open(note, "w").write("skip the first-boot account setup\n"); at = ["-i", "%s@@%d" % (path, part * 512)]
+    for c in (["mkfs.fat", "-F", "32", "-s", "64", "--offset", str(part), path, str(n // 2)], ["mmd", *at, "::JT"], ["mcopy", *at, note, "::NOSETUP.TXT"], ["mcopy", *at, blob, "::JT/SAMANTHA.LLM"]):
+        subprocess.run(c, check=True, stdout=subprocess.DEVNULL, env=dict(os.environ, MTOOLS_SKIP_CHECK="1"))
+    return path
+
+def symbols(path):   # name to address, from the kernel's own table
+    e = open(path, "rb").read(); at, = struct.unpack_from("<Q", e, 40); size, count = struct.unpack_from("<HH", e, 58)
+    heads = [struct.unpack_from("<IIQQQQIIQQ", e, at + i * size) for i in range(count)]; tab = next(h for h in heads if h[1] == 2); names = heads[tab[6]][4]
+    out = {}
+    for o in range(tab[4], tab[4] + tab[5], 24):
+        n, _, _, _, value, _ = struct.unpack_from("<IBBHQQ", e, o); out[e[names + n:e.index(b"\0", names + n)].decode()] = value
+    return out
+
 class Boot:
-    def __init__(self, name, net):
-        self.log, sock = "%s/%s.uart" % (tmp, name), "%s/%s.qmp" % (tmp, name)
+    def __init__(self, name, disk, net=False, mem=1280, secs=240, who=()):
+        self.log, sock = os.path.join(tmp, name + ".uart"), os.path.join(tmp, name + ".qmp")
         nic = ["-netdev", "user,id=n", "-device", "virtio-net-device,netdev=n"] if net else ["-nic", "none"]
-        self.q = subprocess.Popen(["qemu-system-aarch64", "-machine", "virt", "-cpu", "cortex-a72", "-m", "256",
-                                   "-global", "virtio-mmio.force-legacy=false", *nic, "-device", "ramfb",
-                                   "-device", "virtio-keyboard-device", "-display", "none", "-serial", "file:" + self.log,
-                                   "-qmp", "unix:%s,server,nowait" % sock, "-kernel", os.path.join(arch, "kernel8.elf")],
+        self.q = subprocess.Popen(["qemu-system-aarch64", "-machine", "virt", "-cpu", "cortex-a72", "-smp", "4", "-m", str(mem), "-global", "virtio-mmio.force-legacy=false", *nic,
+                                   "-device", "ramfb", "-device", "virtio-keyboard-device", "-drive", "if=none,id=card,file=%s,format=raw" % disk, "-device", "virtio-blk-device,drive=card",
+                                   "-display", "none", "-serial", "file:" + self.log, "-qmp", "unix:%s,server,nowait" % sock, "-kernel", os.path.join(arch, "kernel8.elf")],
                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        self.watchdog = threading.Timer(240, self.q.kill); self.watchdog.daemon = True; self.watchdog.start()   # a hard timeout on every run
-        if not self.wait_for("M2 input ready", 30): self.close(); raise SystemExit("FAIL: %s did not boot: %r" % (name, self.uart()[-600:]))
-        if net: self.wait_for("net dhcp", 15)
-        time.sleep(0.5)
+        self.dog = threading.Timer(secs, self.q.kill); self.dog.daemon = True; self.dog.start()
+        if not self.wait("M2 input ready", 40): raise SystemExit("FAIL: %s did not boot: %r" % (name, self.uart()[-600:]))
+        if net: self.wait("net dhcp", 15)
+        time.sleep(.5)
         self.s = socket.socket(socket.AF_UNIX); self.s.settimeout(20); self.s.connect(sock); self.f = self.s.makefile("rw")
         self.f.readline(); self.cmd("qmp_capabilities")
-        self.cmd("send-key", keys=[{"type": "qcode", "data": "f2"}])   # typing lives in the Terminal (docs/GUIDE.md)
-        if not self.wait_for("terminal open", 10): raise SystemExit("FAIL: F1 did not open the Terminal: %r" % self.uart()[-300:])
+        for word in who: self.ask(word, "login: ", 20)
+        if who and not self.wait("login: desktop up", 60): raise SystemExit("FAIL: %s did not sign in: %r" % (who[0], self.uart()[-400:]))
+        self.key("f2")
+        if not self.wait("terminal open", 10): raise SystemExit("FAIL: F2 did not open the Terminal: %r" % self.uart()[-300:])
+    def __enter__(self): return self
+    def __exit__(self, *a): self.dog.cancel(); self.q.kill(); self.q.wait()
     def uart(self): return open(self.log, errors="replace").read() if os.path.exists(self.log) else ""
-    def wait_for(self, pattern, secs, count=1):
+    def wait(self, pattern, secs, after=0):
         end = time.time() + secs
         while time.time() < end:
-            if len(re.findall(pattern, self.uart())) >= count: return True
-            time.sleep(0.1)
+            if re.search(pattern, self.uart()[after:]): return True
+            time.sleep(.1)
         return False
     def cmd(self, c, **a):
         self.f.write(json.dumps({"execute": c, "arguments": a}) + "\n"); self.f.flush()
         while True:
             r = json.loads(self.f.readline())
             if "return" in r or "error" in r: return r
-    def ask(self, text):
-        for ch in text:
-            self.cmd("send-key", keys=[{"type": "qcode", "data": "spc" if ch == " " else ch}]); time.sleep(0.12)
-        self.cmd("send-key", keys=[{"type": "qcode", "data": "ret"}])
-    def close(self):
-        self.watchdog.cancel(); self.q.kill(); self.q.wait()
+    def key(self, k): self.cmd("send-key", keys=[{"type": "qcode", "data": k}])
+    def ask(self, text, until=r"llm: \d+ tokens, \d+\.\d a second", secs=60):   # what came out from Enter to that line
+        for ch in text: self.key({" ": "spc", ".": "dot"}.get(ch, ch)); time.sleep(.1)
+        at = len(self.uart()); self.key("ret"); self.wait(until, secs, at); time.sleep(.2)
+        return self.uart()[at:]
 
-DONE = r"llm: (\d+) tokens, (\d+)\.(\d) tok/s"
-def answer(out, n):   # the n-th local answer: (its text, positions, tok/s)
-    chunk = out.split("llm: thinking\n")[n]
-    m = re.search(DONE, chunk)
-    return (chunk[:m.start()], int(m.group(1)), m.group(2) + "." + m.group(3)) if m else (chunk, -1, "")
+class Server(http.server.BaseHTTPRequestHandler):   # GitHub's part: ranges, and what goes wrong on the way
+    ears, ears_asked = b"", 0
+    blob, asked, plan = b"", [], []                 # plan: for each request, (bytes to send before hanging up, seconds between pieces)
+    def do_GET(self):
+        m = re.match(r"bytes=(\d+)-", self.headers.get("Range", "")); at = int(m.group(1)) if m else 0; Server.asked.append(at)
+        if self.path.startswith("/HEARING"): Server.asked.pop(); Server.ears_asked += 1; self.send_response(200); self.send_header("Content-Length", str(len(Server.ears))); self.end_headers(); self.wfile.write(Server.ears); return
+        left, gap = Server.plan.pop(0) if Server.plan else (1 << 30, 0); part = Server.blob[at:]
+        self.send_response(206 if m else 200)
+        if m: self.send_header("Content-Range", "bytes %d-%d/%d" % (at, len(Server.blob) - 1, len(Server.blob)))
+        self.send_header("Content-Length", str(len(part))); self.end_headers(); part = part[:left]
+        try:
+            for i in range(0, len(part), 2000): self.wfile.write(part[i:i + 2000]); self.wfile.flush(); time.sleep(gap)
+        except OSError: pass
+    def log_message(self, *a): pass
 
-def same(got, ref): return squash(got[0]) == squash(ref[0]) and got[1] == ref[1]
+squash = lambda s: re.sub(r"\s", "", s)
+def said(out):   # (her words with the Terminal's line breaks gone, how many tokens)
+    m = re.search(r"sam: ((?:(?!sam: ).)*?)\r?\nllm: (\d+) tokens", out, re.S)
+    return (squash(m.group(1)), int(m.group(2))) if m else ("", -1)
+def right(out, q): return said(out) == (squash(want[q][0]), want[q][1])
+def detail(out, q): return "%r, not %r" % (said(out), want[q])
 
-speeds = []
+if REAL:
+    build()
+    with Boot("real", real_card(os.path.join(tmp, "real.img"), REAL), mem=2048, secs=2400) as b:
+        for q, need in (("what is the capital of france", r"\bParis\b"), ("how many legs does a spider have", r"\b(8|eight)\b"), ("who wrote romeo and juliet", r"Shakespeare")):
+            t0 = time.time(); out = b.ask("sam " + q, secs=1200); m = re.search(r"sam: ((?:(?!sam: ).)*?)\r?\nllm: (\d+ tokens, [\d.]+ a second)", out, re.S)
+            print("  %s?\n    %s   (%s, %.0f s with the typing)" % (q, " ".join(m.group(1).split()) if m else repr(out[-300:]), m.group(2) if m else "", time.time() - t0), flush=True)
+            check("no network, and the right answer to: " + q, "no network" in out and m and re.search(need, " ".join(m.group(1).split()), re.I), out[-300:])
+        print("  " + (re.findall(r"nettask: done.*", b.uart()) or ["?"])[-1])
+    shutil.rmtree(tmp, ignore_errors=True)
+    if fails: print("FAIL: " + "; ".join(fails)); sys.exit(1)
+    print("PASS: 29's gate: with no network at all, `sam` answers a fixed prompt, from a real chat model on the card"); sys.exit(0)
 try:
     build()
-    b = Boot("net", True)
-    try:
-        b.ask("llm " + PROMPT)
-        b.wait_for(DONE, 60)
-        got = answer(b.uart(), 1)
-        speeds.append(got[2])
-        check("`llm %s` writes the reference model's text, token for token" % PROMPT, same(got, refs[PROMPT]),
-              "kernel %r (%d) vs reference %r (%d)" % (got[0][:80], got[1], refs[PROMPT][0][:80], refs[PROMPT][1]))
-        check("it prints tokens and tokens per second", got[1] > 0 and got[2] != "", got[2])
-        b.ask("sam " + QUESTION)
-        b.wait_for(DONE, 60, 2)
-        out = b.uart()
-        check("a question with the service not listening: she says so", "samantha: 10.0.2.2 did not answer" in out, out[-300:])
-        got = answer(out, 2)
-        check("then the local model answers it", same(got, refs[QUESTION]), "%r vs %r" % (got[0][:80], refs[QUESTION][0][:80]))
-    finally: b.close()
-
-    build(pad=64 << 20)
-    b = Boot("nonet", False)
-    try:
-        b.ask("sam " + QUESTION)
-        b.wait_for(DONE, 60)
-        out = b.uart()
-        check("no network card: \"samantha: no network\" first", "samantha: no network\nllm: thinking" in out, out[-300:])
-        got = answer(out, 1)
-        speeds.append(got[2])
-        check("then the local model answers, from an image padded past 64 MiB", same(got, refs[QUESTION]), "%r vs %r" % (got[0][:80], refs[QUESTION][0][:80]))
-    finally: b.close()
-
+    whole = open(model, "rb").read()
+    with Boot("net", card("whole", whole), net=True) as b:
+        out = b.ask("sam " + FIRST)
+        check("nobody at the service: she says so, and that she is waking the model", "did not answer" in out and "waking the model" in out, out[-400:])
+        check("then the model on the card answers, token for token", right(out, FIRST), detail(out, FIRST))
+        out = b.ask("llm " + SECOND); check("`llm QUESTION` asks it at once", right(out, SECOND) and "answer" not in out.split("sam:")[0], detail(out, SECOND))
+        out = b.ask("llm " + FIRST); check("the first question again has the first answer", right(out, FIRST), detail(out, FIRST))
+        check("it ran beside the desktop", "nettask: done" in b.uart(), b.uart()[-300:])
+    with Boot("nonet", card("pieces", whole, pieces=True)) as b:
+        out = b.ask("sam " + SECOND)
+        check("no network: she says so and answers, from a file in pieces on the card", "no network" in out and right(out, SECOND), detail(out, SECOND))
+    broken = bytearray(whole); broken[size // 2] ^= 1
+    for name, blob, mem, line in (("a changed byte", bytes(broken), 1280, "damaged or unfinished"), ("a file cut short", whole[:size - 5000], 1280, "damaged or unfinished"),
+                                  ("no file", None, 1280, "no model on the card"), ("a save that did not finish", bytes(size), 1280, "no model on the card"), ("too little memory", whole, 512, "needs a Pi with 4 GB")):
+        with Boot(name.replace(" ", ""), card("bad", blob), mem=mem) as b:
+            out = b.ask("llm " + FIRST, line); check("%s: \"%s\"" % (name, line), line in out and "tokens" not in out, out[-300:])
+    srv = http.server.ThreadingHTTPServer(("0.0.0.0", 0), Server); threading.Thread(target=srv.serve_forever, daemon=True).start()
+    build("", "LLM_URL=http://10.0.2.2:%d/SAMANTHA.LLM" % srv.server_port, "LLM_SHA=" + hashlib.sha256(whole).hexdigest())
+    disk = card("get", None); done = "Samantha can answer without the internet now"
+    Server.blob, Server.plan = whole, [(1 << 30, .3), (30000, 0)]   # 15 s if nobody interrupts; then 30,000 bytes and a hang-up
+    with Boot("get", disk, net=True) as b:
+        b.ask("llm get", "downloading the model"); time.sleep(3); out = b.ask("sam " + FIRST, "did not answer")
+        check("a question during the download is asked at once", "did not answer" in out and len(Server.asked) < 3 and done not in out, (Server.asked, out[-200:]))
+        check("the download goes on and ends", b.wait(done, 60), b.uart()[-400:])
+        check("each time from the byte it had", len(Server.asked) == 3 and 0 == Server.asked[0] < Server.asked[1] < Server.asked[2] == Server.asked[1] + 30000, Server.asked)
+        out = b.ask("llm " + FIRST); check("the model answers as soon as it is here", right(out, FIRST), detail(out, FIRST))
+    got = subprocess.run(["mtype", "-i", "%s@@%d" % (disk, PART * 512), "::JT/SAMANTHA.LLM"], capture_output=True, env=dict(os.environ, MTOOLS_SKIP_CHECK="1")).stdout
+    check("the card holds it byte for byte", got == whole, "%d bytes, not %d" % (len(got), size))
+    with Boot("after", disk) as b:
+        out = b.ask("sam " + SECOND); check("the next boot answers from the card, with no network", "no network" in out and right(out, SECOND), detail(out, SECOND))
+    f = os.path.join(tmp, "ears"); tiny_stt.Tiny(1).write(f); Server.ears = open(f, "rb").read(); Server.blob, Server.asked[:], disk = whole, [], card("both", None)
+    build("", "LLM_URL=http://10.0.2.2:%d/SAMANTHA.LLM" % srv.server_port, "LLM_SHA=" + hashlib.sha256(whole).hexdigest(), "STT_URL=http://10.0.2.2:%d/HEARING.STT" % srv.server_port, "STT_SHA=" + hashlib.sha256(Server.ears).hexdigest())
+    with Boot("both", disk, net=True, mem=2048) as b:
+        out = b.ask("llm get", "downloading"); check("her hearing is missing too: that comes first", "downloading her hearing" in out, out[-300:])
+        check("then the model, with nobody asking again", b.wait(done, 60) and b.uart().find("Samantha can hear without the internet now") in range(1, b.uart().find(done)) and (Server.ears_asked, len(Server.asked)) == (1, 1), (Server.ears_asked, Server.asked, b.uart()[-400:]))
+    got = [subprocess.run(["mtype", "-i", "%s@@%d" % (disk, PART * 512), "::JT/" + n], capture_output=True, env=dict(os.environ, MTOOLS_SKIP_CHECK="1")).stdout for n in ("HEARING.STT", "SAMANTHA.LLM")]
+    check("the card holds both, byte for byte", got == [Server.ears, whole], [len(g) for g in got])
+    build("", "LLM_URL=http://10.0.2.2:%d/SAMANTHA.LLM" % srv.server_port, "LLM_SHA=" + hashlib.sha256(whole).hexdigest())
+    Server.blob, Server.asked[:], disk = whole, [], card("full", None, full=size // 2)
+    with Boot("full", disk, net=True) as b:
+        b.ask("llm get", "downloading the model"); check("no room on the card: she says so", b.wait("The card has no room for the model", 60), b.uart()[-300:])
+        b.ask("rm fill", r"rm: |removed|@tree", 30); time.sleep(3)
+        out = b.ask("llm get", "llm: "); check("with room made, what was downloaded is saved, not fetched again", "here already" in out and b.wait(done, 60) and len(Server.asked) == 1, (Server.asked, b.uart()[-500:]))
+        out = b.ask("llm " + FIRST); check("... and answers", right(out, FIRST), detail(out, FIRST))
+    with Boot("out", card("out", whole, users=True), who=("ann", "hunter22")) as b:
+        out = b.ask("llm " + FIRST); check("ann is answered", right(out, FIRST), detail(out, FIRST))
+        names = symbols(os.path.join(arch, "kernel8.elf"))
+        def held(name, n):
+            f = os.path.join(tmp, "mem"); b.cmd("pmemsave", val=names[name], size=n, filename=f); return open(f, "rb").read()
+        check("(her question and the answer are in memory)", FIRST.encode() in held("sam_q", 64) and any(held("turn_reply", 64)), held("sam_q", 64))
+        b.ask("logout", "login: screen up", 15); time.sleep(1)
+        check("signed out: neither is there any more", not any(held("sam_q", 64)) and not any(held("turn_reply", 2048)) and not any(held("npast", 4)), (held("sam_q", 64), held("npast", 4)))
+    Server.blob, disk = bytes(broken), card("wrong", None)
+    with Boot("wrong", disk, net=True) as b:
+        b.ask("llm get", "downloading the model"); check("a wrong byte on the way: thrown away", b.wait("isn't the right file", 40) and done not in b.uart(), b.uart()[-300:])
+    r = subprocess.run(["mdir", "-b", "-i", "%s@@%d" % (disk, PART * 512), "::JT"], capture_output=True, text=True, env=dict(os.environ, MTOOLS_SKIP_CHECK="1")).stdout
+    check("and nothing is written", "SAMANTHA" not in r, r)
     build("-DLLM_BREAK")
-    b = Boot("broken", False)
-    try:
-        b.ask("llm " + PROMPT)
-        b.wait_for(DONE, 60)
-        got = answer(b.uart(), 1)
-        check("the LLM_BREAK build (no rotary positions) does not match: the check discriminates",
-              got[1] > 0 and not same(got, refs[PROMPT]), "%r" % got[0][:80])
-    finally: b.close()
+    with Boot("broken", card("whole", whole)) as b:
+        out = b.ask("llm " + FIRST); check("the build with no rotary positions does not match: the check can tell", said(out)[1] > 0 and not right(out, FIRST), detail(out, FIRST))
 finally:
-    subprocess.run(["make", "-C", arch, "clean"], capture_output=True)
+    for f in ("llm.o", "stt.o", "llm_get.o", "llm.cfg", "kernel8.elf"):   # the next build must not be handed the broken one
+        if os.path.exists(os.path.join(arch, f)): os.remove(os.path.join(arch, f))
     shutil.rmtree(tmp, ignore_errors=True)
-for m in fails: print("FAIL: " + m)
-if fails: sys.exit(1)
-print("PASS: the kernel runs the llama2.c forward pass exactly (tiny random checkpoint, QEMU, %s tok/s), `llm` answers at the prompt row, "
-      "and Samantha falls back to it when her service is unreachable" % " and ".join(speeds))
+if fails: print("FAIL: " + "; ".join(fails)); sys.exit(1)
+print("PASS: with no network the Pi answers by itself: the model on the card runs exactly, and a bad card or a small machine gets a plain line")
