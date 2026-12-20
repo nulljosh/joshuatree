@@ -609,14 +609,22 @@ int note_add(const char *t, unsigned n) {
     if (ok) app_reload("notes");
     return ok;
 }
+/* 30.2.0: a file read to be written back whole. fat_read_file stops at a sector the card will not give and returns what it had,
+   which is whole sectors: so a length of whole sectors with more of the file after it is a read cut short, and -2 here. Writing
+   that back would lose the rest. */
+static int read_whole(const char *leaf, char *in, unsigned cap) {
+    unsigned lba; int got = fat_read_file(leaf, in, cap);
+    return got >= 0 && got < (int)cap && !(got & 511) && fat_extent(leaf, (unsigned)got, 512, &lba) ? -2 : got;
+}
 int remind_add(const char *t, unsigned n) {
     static char in[REMIND_N * (REMIND_LEN + 4) + 1], out[sizeof in + REMIND_LEN + 4];
     char walk[16] = "REMINDER.TXT", *leaf, hb[HOME_DIR_MAX + 1];
     if (!n) return 0;
     if (n > REMIND_LEN) n = REMIND_LEN;
     if (path_enter(walk, 1, &leaf, 1, cur_home(hb))) return 0;
-    int got = fat_read_file(leaf, in, sizeof in - 1), full = 0, ok = 0;
+    int got = read_whole(leaf, in, sizeof in - 1), full = 0, ok = 0;
     unsigned o = 0, items = 0, put = 0;
+    if (got == -2) { path_leave(); return 0; }
     if (got < 0) got = 0;
     if (got < (int)sizeof in - 1) {   /* a longer file is not one this can rewrite whole: left alone */
         for (int i = 0; i <= got; ) {
@@ -644,8 +652,9 @@ int event_add(const char *date, const char *t, unsigned n) {
     char walk[16] = "EVENTS.TXT", *leaf, hb[HOME_DIR_MAX + 1];
     if (!n) return 0;
     if (path_enter(walk, 1, &leaf, 1, cur_home(hb))) return 0;
-    int got = fat_read_file(leaf, in, sizeof in - 1), r = 0;
+    int got = read_whole(leaf, in, sizeof in - 1), r = 0;
     unsigned o = 0, days = 0, put = 0;
+    if (got == -2) { path_leave(); return 0; }
     if (got < 0) got = 0;
     if (got < (int)sizeof in - 1) {   /* a longer file is not one this can rewrite whole: left alone */
         r = 1;
@@ -680,7 +689,8 @@ int watch_set(const char *sym, unsigned n, int on) {
     char in[256], out[8 * 12 + 16], walk[16] = "WATCH.TXT", *leaf, hb[HOME_DIR_MAX + 1];
     if (!n || n > 10) return 0;
     if (path_enter(walk, 1, &leaf, 1, cur_home(hb))) return 0;
-    int got = fat_read_file(leaf, in, sizeof in - 1), r;
+    int got = read_whole(leaf, in, sizeof in - 1), r;
+    if (got == -2) { path_leave(); return 0; }
     if (got <= 0) for (got = 0; start[got]; got++) in[got] = start[got];
     unsigned o = 0, rows = 0, was = 0;
     for (int i = 0, e; i < got && rows < 8; i = e + 1) {
