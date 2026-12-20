@@ -161,6 +161,7 @@ static void check(void) {
     unsigned long mark = heap_mark();
     char *b; unsigned n;
     int st = get(UPDATE_BASE, 0, "version.txt", &b, &n);
+    for (int t = 0; t < 2 && st == -1; t++) st = get(UPDATE_BASE, 0, "version.txt", &b, &n);   /* 30.7.1: the board's first check after a restart said "No answer" with Wi-Fi up; the signature's fetch already tries three times */
     if (st != 200 || !b || !n) { cmd_out("update: the release could not be reached"); if (st > 0) { cmd_out(", it said "); cmd_dec((unsigned)st); } cmd_out("\n"); heap_release(mark); now_at(UP_FAILED, st == -1 ? "No answer. Is Wi-Fi connected?" : "The release could not be reached"); return; }
     unsigned i = 0, k = 0;
     while (i < n && b[i] != '\n' && k + 1 < sizeof latest) latest[k++] = b[i++];
@@ -285,6 +286,7 @@ void update_ask(int put_it_on) {   /* a button: the main loop's next pass does i
    clears it once it has run UPDATE_SETTLE seconds, the same bar a KERNEL8.NEW meets; a kernel that crashes or hangs
    before then leaves it, and jtboot rolls back to OS.OLD on the next start. */
 static int jt_try = -1;
+static const char *boot_notice;   /* 30.7.1: said once the desktop is up; said at boot, it ran out before anyone saw it (the board, 30.0.1) */
 void update_boot(void) {   /* after sd_mount: is an update staged, and is this it? */
     char v[16];
     if (!sd_ready() || !sd_enter_jt(0)) return;
@@ -296,11 +298,12 @@ void update_boot(void) {   /* after sd_mount: is an update staged, and is this i
     if (same(v, (unsigned)n, JT_VERSION)) { settle = (int)ticks() + UPDATE_SETTLE * 100; tries = 0; uart_puts("update: "); uart_puts(v); uart_puts(" started from KERNEL8.NEW; kept after it runs a while\n"); return; }
     drop_staged();
     uart_puts("update: "); uart_puts(v); uart_puts(" did not start; this is " JT_VERSION ", kept\n");
-    menubar_notify("The update did not start; kept this version");
+    boot_notice = "The update did not start; kept this version";
 }
 
 void update_tick(void) {   /* the poll loop: a button's check or install, then: commit once the new kernel has run UPDATE_SETTLE seconds */
     if (want) { int w = want; want = 0; if (w == 2) update_install(); else update_check(); }
+    { extern int login_live; if (boot_notice && !login_live) { menubar_notify(boot_notice); boot_notice = 0; } }
     if (jt_try >= 0 && (int)(ticks() - (unsigned)jt_try) >= 0) {
         jt_try = -1;
         fat_cwd_set(0);
