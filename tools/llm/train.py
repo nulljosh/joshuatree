@@ -12,7 +12,7 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lessons
 
-RANK, SCALE, RATE, ROUNDS, BATCH = 8, 2.0, 1e-4, 3, 8
+RANK, SCALE, RATE, ROUNDS, BATCH = 8, 2.0, 1e-4, 4, 8
 root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../..")
 SYSTEM = re.search(r'SYSTEM\[\] = "(.*)";', open(root + "/arch/arm64/llm_card.c").read()).group(1)   # the words the Pi sends
 src, out = sys.argv[1:3]

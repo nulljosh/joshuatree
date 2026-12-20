@@ -40,7 +40,7 @@ jobs:
       - name: Turn it into the Pi's file
         run: python3 tools/llm/convert.py taught SAMANTHA.LLM Samantha | tail -1 && sha256sum SAMANTHA.LLM && ls -l SAMANTHA.LLM
       - name: It is her, and she knows what she knew
-        run: python3 tools/llm/samantha-check.py ./run SAMANTHA.LLM 25 "$KNEW"
+        run: python3 tools/llm/samantha-check.py ./run SAMANTHA.LLM 34 "$KNEW"
       - name: The plain questions the untaught one passed
         run: python3 tools/llm/questions-check.py ./run SAMANTHA.LLM
       - uses: actions/upload-artifact@v4
