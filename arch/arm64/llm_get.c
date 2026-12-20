@@ -22,8 +22,8 @@
 #define STT_SHA "2404d21130dcdab1bf5696eeb58102f6e9c0baac1e2618bce1a311f8c87fa75b"   /* 54,493,696 bytes, as .github/workflows/hearing.yml makes it */
 #endif
 #ifndef LLM_URL
-#define LLM_URL "https://github.com/nulljosh/joshuatree/releases/download/model-1/SAMANTHA.LLM"
-#define LLM_SHA "f9c0f1690ea6f2a41cf1ac8c5ac7768c68f5381bf80de4f5055ec39e7ca3bc34"   /* 526,702,912 bytes, as .github/workflows/model.yml makes it */
+#define LLM_URL "https://github.com/nulljosh/joshuatree/releases/download/model-2/SAMANTHA.LLM"
+#define LLM_SHA "ff145ffcceccd25478a98115a4471c2df0eed9cdbba03f9285146e87f4852d4a"   /* 526,702,912 bytes, taught by .github/workflows/samantha.yml, run 50602445821 */
 #endif
 #ifndef RUN
 #define RUN   (128u << 10)

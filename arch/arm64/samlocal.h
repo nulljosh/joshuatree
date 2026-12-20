@@ -266,10 +266,12 @@ static int l_ring(unsigned secs, const char *label, unsigned n) {
     l_put(n ? "I'll tell you in " : "Timer set for "); l_span(secs); l_put("."); return l_say();
 }
 static int l_later(const char *q, unsigned n) {   /* "remind me in 10 minutes to check the oven", "remind me to check the oven in 10 minutes" */
-    static const char *const in[] = {"remind me in", "tell me in"}, *const to[] = {"remind me to", "remind me about", "tell me to"};
+    static const char *const in[] = {"remind me in", "tell me in", "wake me up in", "wake me in"}, *const to[] = {"remind me to", "remind me about", "tell me to"};
     unsigned s;
     while (n && (q[n - 1] == '.' || q[n - 1] == '!' || q[n - 1] == '?' || q[n - 1] == ' ')) n--;
     if (l_lead(&q, &n, L_OF(in))) {
+        static const char *const end[] = {" please", " thanks"}; unsigned m = n;
+        l_tail(q, &m, L_OF(end)); if ((s = l_secs(q, m))) return l_ring(s, "", 0);   /* 30.3.0: "wake me in ten minutes" */
         for (unsigned i = 1; i + 4 < n; i++)
             if (has_word(q + i, n - i, " to ") && (s = l_secs(q, i))) return l_ring(s, q + i + 4, n - i - 4);
     } else if (l_lead(&q, &n, L_OF(to))) {

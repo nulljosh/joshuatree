@@ -1,7 +1,7 @@
 # Samantha's own model (28.1.0). Takes Qwen2.5-0.5B-Instruct (Apache 2.0) from Hugging Face, turns it into JT/SAMANTHA.LLM
 # (tools/llm/convert.py), holds its tokenizer to the original's, asks it questions with the Pi's own code on a real ARM
 # computer, then boots the Pi's kernel with it in QEMU with no network: that is 29's gate.
-# By hand with publish: the file goes on the release named model-1, where the Pi's `llm get` finds it.
+# By hand with publish: the file goes on the release named model-1, which a Pi before 30.3.0 fetches. Since then: samantha.yml.
 name: Samantha's model
 on:
   workflow_dispatch:
