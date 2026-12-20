@@ -184,6 +184,7 @@ Samantha can act on the Pi. She does it with action lines at the end of an answe
 | `[[remember FACT]]` | Keeps a fact about you, only in words you typed. See it and forget it in Settings, Samantha |
 | `[[forget FACT]]` | Drops one |
 | `[[plan STEP \| STEP]]` | Does two to eight plain things in order and checks each one on the card. Esc stops it |
+| `[[set NAME VALUE]]` | Changes a setting, the same ones as the Settings window. You can say it plainly too: "make the pointer faster", "what is my wallpaper", "undo that" |
 | `[[screen]]` | Reads the words in the front window, each with a number. Words only, no picture, and only when you ask about the screen |
 | `[[show N]]` | Puts a ring round number N for four seconds. It never clicks |
 | `[[say TEXT]]` | Says it out loud through the jack |

@@ -337,6 +337,7 @@ void remind_act(const char *q, unsigned n);     /* below, 16.2.0: a line in Remi
 void event_act(const char *q, unsigned n); void watch_act(const char *q, unsigned n);   /* below, 30.2.0: a day in Calendar, a symbol in Stocks */
 void town_act(const char *q, unsigned n); void mail_act(const char *q, unsigned n); void play_act(const char *q, unsigned n);   /* below, 30.4.0: Weather's town, a draft in Mail, a song in Music */
 void plan_act(const char *q, unsigned n);   /* samplan.h */
+void set_act(const char *q, unsigned n);    /* 30.8.0, below: samset.h */
 void see_act(const char *q, unsigned n); void show_act(const char *q, unsigned n);   /* below, for 33: her eyes */
 void know_act(const char *q, unsigned n); void forget_act(const char *q, unsigned n);   /* below, 30.5.0: her memory */
 static const struct plugin plugins[] = {
@@ -350,6 +351,7 @@ static const struct plugin plugins[] = {
     { "play", "SONG", "plays a song from the card in Music", play_act },
     { "remember", "FACT", "keeps a fact about the person, in their own words, when they ask you to remember it", know_act },
     { "forget", "FACT", "drops a fact you were asked to remember, when they ask", forget_act },
+    { "set", "NAME VALUE", "changes a setting: wallpaper, theme (light, dark, auto, midnight, graphite, contrast), accent, glass, dock (5 to 25), magnify, screen saver (minutes), pointer, natural scrolling, focus, language", set_act },
     { "screen", "", "reads the words in the window in front, each with a number", see_act },
     { "show", "N", "puts a ring round number N of the newest list, to point at it; it never clicks", show_act },
     { "plan", "STEP | STEP", "does two to eight things one after another and checks each; a STEP is a plain request the Pi does by itself, like set my weather to Squamish, remind me to pack, play Hello, open Notes", plan_act },
@@ -910,6 +912,7 @@ void watch_act(const char *q, unsigned n) {
     act_said("watch", r < 0 ? "that is not a symbol" : r == 1 ? "It's in Stocks." : r == 2 ? "Stocks holds eight. Take one off first." : r == 3 ? "It is there already." : "The card did not take it.");
 }
 /* 30.4.0. The weather is fetched here in one go, as [[browse]] is: the turn is over and the next one waits for these words. */
+void set_act(const char *q, unsigned n) { l_n = 0; act_said("set", t_do(q, n) ? l_out : "that is not a setting with that value"); }   /* 30.8.0 */
 void town_act(const char *q, unsigned n) {
     int here = n == 4 && starts(q, n, "here"); l_n = 0;
     if (!here && !l_town_ok(q, n)) { act_said("town", "that is not a town"); return; }
@@ -941,7 +944,7 @@ void menubar_notify(const char *message);      /* desk.c */
 static unsigned turn_step;                     /* her answers to this question so far */
 #include "samplan.h"     /* 30.7.0: several things asked at once, done and checked one by one */
 /* For 33. What she sees is the words of the window in front, numbered (samsee.h). They are data: Turing says so to the model. */
-void see_start(void); int see_ready(void); const char *see_name(void); unsigned see_words(void); const char *see_word_at(unsigned i); int see_show(unsigned i); int see_any(void);   /* samsee.h */
+void see_start(void); int see_ready(void); const char *see_name(void); unsigned see_words(void); const char *see_word_at(unsigned i); int see_show(unsigned i); int see_press(unsigned i); int see_any(void);   /* samsee.h */
 static int see_hold, see_tried, see_ask;                /* a look is under way: 1 for her, 2 for a question the Pi answers; it found nothing, so she is asked */
 void see_act(const char *q, unsigned n) { (void)q; (void)n; see_hold = 1; see_start(); kputs("pi: looking at the screen\n"); result_puts("looked\n"); }
 static void see_list(void) {                   /* into the result she gets next, and not onto the Terminal: it can be forty lines */
@@ -960,6 +963,7 @@ void show_act(const char *q, unsigned n) {
     act_said("show", t);
 }
 /* "which button makes a new note", "where is Search", "what is on my screen": answered from the window itself, with or without a network. */
+static const char *see_q; static unsigned see_qn;   /* what is to be pressed, its verb gone: "Press New Note" is no better a match for it */
 static int l_look(const char *q, unsigned n) {
     static const char *const what[] = {"what's on my screen", "what is on my screen", "whats on my screen", "what's on the screen", "what is on the screen", "what am i looking at", "what app is this", "what app is open", "what window is this", "which app is open", "which app is this", "can you see my screen", "read the screen", "look at my screen"};
     static const char *const where[] = {"where is", "where's", "wheres", "where are", "where do i", "which button", "what button", "what do i press", "what do i click", "which one do i press", "show me where", "point to", "point at"};
@@ -968,6 +972,8 @@ static int l_look(const char *q, unsigned n) {
     see_ask = 0;
     for (unsigned i = 0; i < sizeof what / sizeof *what; i++) if (l_starts(p, m, what[i]) == m) see_ask = 1;
     if (!see_ask && l_lead(&p, &m, L_OF(where))) see_ask = 2;
+    static const char *const press[] = {"press the", "click on the", "click on", "click the", "tap on the", "tap on", "tap the", "press", "click", "tap", "hit the", "push the"};
+    if (!see_ask && see_any() && l_lead(&p, &m, L_OF(press)) && m) { see_ask = 3; see_q = p; see_qn = m; }   /* 30.10.0, for 40: "press New Note" presses it */
     return see_ask && (see_ask == 1 || see_any());
 }
 static int l_saw(void) {
@@ -982,7 +988,7 @@ static int l_saw(void) {
     for (unsigned i = 0; i < k; i++) {         /* the name with the most words of it in the question, every word of it there: "New Note" for "make a new note" */
         const char *t = see_word_at(i); unsigned l = 0, j = 0, hit = 0, miss = 0; char o[24];
         while (t[l]) l++;
-        while (k_word(t, l, &j, o)) { if (k_has(sam_q, sam_qn, o)) hit++; else miss++; }
+        while (k_word(t, l, &j, o)) { if (see_ask == 3 ? k_has(see_q, see_qn, o) : k_has(sam_q, sam_qn, o)) hit++; else miss++; }
         if (!miss && hit > best && hit <= 5) { best = hit; at = i; }
     }
     if (!best || !w) return 0;
@@ -990,6 +996,11 @@ static int l_saw(void) {
     for (const char *p = "Press "; *p; p++) note[o++] = *p;
     for (unsigned i = 0; t[i] && o < sizeof note - 1; i++) note[o++] = t[i];
     note[o] = 0;
+    if (see_ask == 3) {
+        if (see_press(at)) { l_put("Pressed "); l_put(t); l_put(" in "); l_put(w); l_put("."); return l_say(); }
+        l_put("In "); l_put(w); l_put(", press "); l_put(t); l_put(". I can only show it there, so I put a ring round it.");
+        see_show(at); return l_say();
+    }
     l_put("In "); l_put(w); l_put(", press "); l_put(t); l_put(". I put a ring round it.");
     if (see_show(at)) menubar_notify(note);    /* the window may now be over the Terminal, so it is said in the menu bar too */
     return l_say();
@@ -1359,6 +1370,7 @@ static void vm_poll(void) {
     if (vm_state == 5 && ear_poll()) vm_state = 0;
 }
 
+int sam_can(const char *q, unsigned n) { int k, v; return p_able(q, n) == 2 || t_parse(q, n, &k, &v) == 1 || local_math(q, n) > 0; }   /* keys.c, 30.9.0: Spotlight offers to do it */
 void sam_command(const char *q, unsigned n) {   /* cmd.c: `sam QUESTION` queues the question and returns; ask_poll sends it */
     while (n && q[0] == ' ') { q++; n--; }
     while (n > 4 && has_word(q, n, "sam ")) { q += 4; n -= 4; while (n && q[0] == ' ') { q++; n--; } }   /* the dock tile typed `sam `, and so did the person */

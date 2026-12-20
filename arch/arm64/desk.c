@@ -1078,7 +1078,7 @@ int app_open_name(const char *name) {   /* 12.0: Samantha's [[open]] goes throug
     if (!limits_app_ok(name)) return 1;
     limits_cleared++; int r = app_open_name_go(name); limits_cleared--; return r;
 }
-static int same_name(const char *a, const char *b) { unsigned i = 0; for (; a[i] && b[i] && (a[i] | 32) == (b[i] | 32); i++) ; return !a[i] && !b[i]; }
+static int same_name(const char *a, const char *b) { unsigned i = 0; while (a[i] && b[i] && (a[i] | 32) == (b[i] | 32)) i++; return !a[i] && !b[i]; }
 int app_named(const char *name) {   /* 30.7.0: would app_open_name find it; nothing is opened */
     static const char *const also[] = {"calculator", "console", "clock", "brick", "browser", "settings", "weather", "stocks", "reminders", "mail", "blackcomb", "finder", "burrow", "files"};
     for (unsigned i = 0; i < sizeof also / sizeof *also; i++) if (same_name(also[i], name)) return 1;

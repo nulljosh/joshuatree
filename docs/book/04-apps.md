@@ -84,6 +84,12 @@ Two apps show how far one file can go. jmux is a terminal with a list of workspa
 
 Some apps here are copies of Joshua's other apps, and a copy goes stale while the real one moves on. `tools/apps-upstream.json` records which commit of the real app each copy caught up with, and `python3 tools/app-drift.py` counts the commits since, stalest first. In 16.3.0 Epiphany's Simulator tab became Autopilot. It shows the real Epiphany's one trading rule: hold SSO while the S&P 500 is above its average of the last 200 days, else BIL. In 16.4.0 Keyrate began scoring by the real app's own test cases, so a score means the same here as on the web, and 16.5.0 gave Toroid the real one's six named patterns.
 
+## One box for everything
+
+Spotlight began as a way to open an app by its name. Version 30.9.0 made it the place to look for anything. Type "ferry" and the note whose first line says so is the top row; type "blue har" and the song is. Files, the people in your contacts and the apps share the same list, ranked by where the letters fall: at the start of a name first, then at the start of a word, then anywhere.
+
+When the words are something the Pi can do, like "dark mode" or "remind me to call Ann", the first row offers to do it. The last row always hands the words to Samantha. The Pi's own files, its settings and what she remembers about you, are never offered. `tools/checks/arm64-search-check.py` types a fixed set of searches and checks what comes first.
+
 ## Summary
 
 Apps are ordinary C programs that the kernel keeps at arm's length. Next, where they keep their files.

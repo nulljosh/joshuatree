@@ -108,6 +108,20 @@ Then she lists the steps and starts. After each one the Pi doesn't take her word
 
 `tools/checks/arm64-samplan-check.py` fills Reminders to the brim so that one step has to fail, and reads the whole card afterwards.
 
+## Setting it up by talking
+
+Version 30.8.0 lets you change the Pi's settings in plain words: "switch to dark mode", "make the dock bigger", "stop the alerts".
+
+The hard part is knowing when not to. "Switch to dark mode" and "tell me about dark mode" share half their words. So the Pi only acts when it knows every word in the sentence: the name of a setting, one of its values, or a small word like "the" or "please". One strange word and it changes nothing, and the question goes to the model as before.
+
+Each change is saved straight away, and then the Pi reads the file back to see that it's there. That turned up two old faults. A volume set by voice and the Focus switch had never been saved at all, so both went back at every restart. "Undo that" puts the last change back.
+
+`tools/checks/arm64-samset-check.py` changes twelve settings this way, restarts, and asks for each one.
+
+## Pressing it for you
+
+Version 30.10.0 took the next step after pointing. Say "press New Note" and she finds those words on the screen, rings them, and clicks the middle of them, as a hand would. "Click on Movies" chooses that folder in Files. The words she clicks are the ones the app drew, so any app that draws its buttons as text can be driven this way, which is the first piece of running the whole Pi by voice. Version 30.11.0 added typing: "type Buy milk and eggs" puts the words into the app in front, a key at a time, as if from the keyboard. `tools/checks/arm64-press-check.py` drives Notes and Files with no keys pressed on them at all.
+
 ## Summary
 
 Samantha is a conversation carried over a small, carefully checked set of rules. Next, how all of this is kept working.

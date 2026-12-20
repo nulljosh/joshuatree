@@ -448,6 +448,14 @@ void _start(int argc, char **argv) {
     say("finder: window "); say_num((int)win.width); say("x"); say_num((int)win.height); say("\n");
     find_places();
     go_place(0);
+    static char a[64] JT_DATA; int an = jt_args(a, sizeof a - 1);
+    if (an > 0) {   /* 30.9.0: Spotlight shows one file: its folder, it chosen, a text file read out */
+        a[an] = 0; int cut = 0, k = 0;
+        for (int i = 0; a[i]; i++) if (a[i] == '/') cut = i;
+        for (; k < cut && k < PATH_MAX_LEN; k++) cwd[k] = a[k];
+        cwd[k] = 0; load();
+        for (int i = 0; i < nent; i++) { const char *n = ar->de[i].name, *b = a + (cut ? cut + 1 : 0); int j = 0; while (n[j] && n[j] == b[j]) j++; if (!n[j] && !b[j]) { sel = i; say("finder: shows="); say(n); say("\n"); open_sel(); break; } }
+    }
     draw();
     unsigned flags = JT_POLL_PRESENT; int settled = 0;
     for (;;) {

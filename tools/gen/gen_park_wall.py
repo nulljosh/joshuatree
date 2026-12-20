@@ -7,15 +7,12 @@ For the Pi it is scaled to 960 x 540 and reduced to 256 colours with error diffu
 can fetch; wall.c unpacks them once with drivers/inflate.c. Writes arch/arm64/park_wall.h (PARK_W, PARK_H, park_pal[256],
 PARK_Z_SUM, park_z) and
 the 1920 x 1080 brand copy docs/brand/park-wall.png (or the path given), which the README banner and the landing read.
-15.1.0: the same for the Studio picture (art/wallpaper/studio.jpg, made by tools/gen/gen_studio_art.py from our own Nimbus
-render), now the Pi's default: `gen_park_wall.py studio` writes arch/arm64/studio_wall.h (STUDIO_*, studio_pal, studio_z)
-and docs/brand/studio-wall.jpg. The park stays in Settings.
-15.1.0 too: Dunes (art/wallpaper/dunes.jpg, a 3840 x 2160 master), the default: soft glass ridges at dusk in the macOS
+15.1.0: Dunes (art/wallpaper/dunes.jpg, a 3840 x 2160 master), the default: soft glass ridges at dusk in the macOS
 manner, a tiny tree on the far ridge. Dunes is HD (Joshua: "make the wallpaper HD"): not 256 colours at 960 x 540 but
 the full 1920 x 1080 in full colour, stored as one baseline 4:2:0 JPEG at quality 90 (about the bytes the 256-colour copy
 took) that wall.c decodes once with drivers/jpeg.c. `gen_park_wall.py dunes` writes arch/arm64/dunes_wall.h (DUNES_W,
 DUNES_H, DUNES_JPG_SUM, the Adler-32 of the bytes, and dunes_jpg) and the 4K brand copy docs/brand/dunes-wall.jpg.
-Usage: tools/gen/gen_park_wall.py [park|studio|dunes]"""
+Usage: tools/gen/gen_park_wall.py [park|dunes]"""
 import sys, zlib
 from pathlib import Path
 from PIL import Image
@@ -23,7 +20,7 @@ from PIL import Image
 root = Path(__file__).resolve().parents[2]
 W, H = 960, 540
 name = sys.argv[1] if len(sys.argv) > 1 else "park"
-art = {"park": "park-dusk.jpg", "studio": "studio.jpg", "dunes": "dunes.jpg"}[name]
+art = {"park": "park-dusk.jpg", "dunes": "dunes.jpg"}[name]
 P, p = name.upper(), name
 src = Image.open(root / "art/wallpaper" / art).convert("RGB")
 if name == "dunes":   # HD: the JPEG itself, decoded by the kernel's own drivers/jpeg.c (baseline, 4:2:0, no restart markers)

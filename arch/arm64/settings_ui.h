@@ -126,6 +126,27 @@ static void set_saved(void) {
     set_log(settings_saved() == 1 ? "saved" : settings_saved() == 2 ? "wallpaper saved, the rest admins save" : settings_saved() == -2 ? "kept until restart, admins save" : "save failed, no card", -1, 0);
 }
 void set_paint(void);
+/* 30.8.0, for 35: one setting changed by talking (samset.h). The repaint waits for the main loop: her answer is being drawn. */
+#include "setting_keys.h"
+void focus_set(int on); void app_restyled(void);
+static int spoken_paint;
+int settings_say(int k, int v) {
+    static const char *const uart[SP_COUNT] = { "wall", "theme", "accent", "glass", "dock", "magnify", "sleep", "speed", "natural", "second", "focus", "volume", "lang" };
+    switch (k) {
+    case SP_WALL: settings_set_wall(v); break; case SP_THEME: settings_set_theme(v); break; case SP_ACCENT: settings_set_accent(v); break; case SP_GLASS: settings_set_glass(v); break;
+    case SP_DOCK: settings_set_dock(v); break; case SP_MAG: settings_set_mag(v); break; case SP_SLEEP: settings_set_sleep(v); break; case SP_SPEED: settings_set_speed(v); break;
+    case SP_NATURAL: settings_set_natural(v); break; case SP_SECOND: settings_set_second(v); break; case SP_FOCUS: focus_set(v); break; case SP_VOLUME: audio_set_volume(v); break; case SP_LANG: lang_set(v); break;
+    default: return -1;
+    }
+    set_log(uart[k], settings_get(k), *settings_value(k, v) ? settings_value(k, v) : 0); set_saved();
+    if (k == SP_THEME || k == SP_ACCENT) app_restyled();
+    spoken_paint |= k == SP_WALL || k == SP_THEME || k == SP_ACCENT || k == SP_GLASS || k == SP_LANG ? 2 : 1;
+    return settings_saved();
+}
+void spoken_tick(void) {
+    int p = spoken_paint; if (!p || login_live) return;
+    spoken_paint = 0; if (p & 2) desktop_wall_changed(); else if (settings_live && !spot_live) set_paint();
+}
 static int wf_secret(void);   /* wifi_ui.h: its password field is open */
 #include "users_ui.h"
 #include "wifi_ui.h"
