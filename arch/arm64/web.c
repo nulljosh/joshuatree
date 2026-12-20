@@ -32,7 +32,7 @@ static int roomy;                 /* web_init: the heap is the board's 48 MiB. 2
 #define WEB_ITEMS (roomy ? 49152u : 12288u)           /* boxes, words, rules and images, in paint order */
 #define WEB_CSS (512u << 10)      /* 26.5.0: the page's <link rel=stylesheet> sheets, fetched as it loads */
 void *kmalloc(unsigned int n);
-unsigned long heap_mark(void); void heap_release(unsigned long m); unsigned long heap_limit(void);
+unsigned long heap_mark(void); void heap_release(unsigned long m); unsigned long heap_total(void);
 int browser_resolve(const char *href, unsigned n, char *out, unsigned *num); int browser_get(const char *url, char **body, unsigned *n);   /* browser.c */
 static unsigned char *arena, *scratch;
 static char *css_pool;
@@ -41,7 +41,8 @@ static struct css_style *st;
 static struct lay_item *items;
 void web_init(void) {   /* text.c's text_init, at boot */
     if (arena) return;
-    roomy = heap_limit() - heap_mark() > 40ul << 20;
+    roomy = heap_total() >= 48ul << 20;   /* 30.7.3: the heap's size, not what was free: a nettask holding the top of the heap at boot
+                                             (heap_set_limit) left under 40 MiB free now and then, and the long article fell back to text */
     arena = kmalloc(WEB_ARENA); scratch = kmalloc(WEB_SCRATCH);
     st = kmalloc(WEB_STYLES * sizeof *st); items = kmalloc(WEB_ITEMS * sizeof *items);
     if (!arena || !scratch || !st || !items) { arena = 0; uart_puts("web: no room for the engine, Blackcomb shows text\n"); }

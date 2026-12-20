@@ -28,7 +28,7 @@ Refreshed 2026-12-20, at 30.11.0. 31 to 36 are built and checked in QEMU (30.5.0
 2. **The phone build** [Opus] (Joshua, 2026-12-20: "mobile OS next"). QEMU first: `kernel/phone_home.c`, the `phone` boot flag and `user/libjt/osk.c` exist. Agree its gate with Joshua; 55 (Touch) is the nearest number.
 3. **37 and 38 on the board** [Opus]. Shaders on the V3D and her live face need the Pi: QEMU has no V3D, and `gpu test` is the only way to see a step work. Start when Joshua can run it.
 4. **39, she fixes her own bugs** [Opus]. A failing check becomes a draft PR she wrote. Needs a GitHub token on the card: ask Joshua first.
-5. **Board tests owed** [Joshua]. `docs/TESTING.md` 119 to 141, and her own offline model and update over Wi-Fi.
+5. **Board tests owed** [Joshua]. `docs/TESTING.md` 119 to 142, and her own offline model and update over Wi-Fi.
 6. **41 to 50, the apps people live in**, in table order below, one MINOR per slice.
 7. **Older, still open**: the Bluetooth mouse after warm reboots; every core takes apps on the PC (17.x); a 64-bit libjt; benchmarks in CI; our apps kept current (`tools/app-drift.py`).
 
