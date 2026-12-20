@@ -15,18 +15,16 @@
 ## Try it
 
 - **In your browser:** [joshuatree.jaybulb.com/?demo](https://joshuatree.jaybulb.com/?demo)
-- **On a Raspberry Pi 4:** `tools/flash-pi.sh` writes the card ([steps](docs/GUIDE.md#raspberry-pi)). Updates are in Settings, About.
-- **On a 64-bit PC:** `make -C arch/x86_64 efi` (UEFI; tested in an emulator so far)
-- **Build it:** `brew install lld qemu`, then `make run`
+- **On a Raspberry Pi 4:** write a card with `tools/flash-pi.sh` ([steps](docs/GUIDE.md#raspberry-pi)). After that it updates from Settings.
+- **On a 64-bit PC:** `make -C arch/x86_64 efi` (tested in an emulator so far)
+- **From source:** `brew install lld qemu`, then `make run`
 
 ## What's in it
 
-- **Its own kernel** for the Pi 4, 64-bit PCs and i386.
-- **Samantha**, the assistant. New in 30: she hears you and answers on the Pi itself, with no internet. Her two models are one 580 MB download in Settings, for a Pi with 4 GB. Tested in an emulator so far.
-- **Blackcomb**, a web browser with its own engine. It runs a page's scripts, and its layout is held to Chrome's on ten saved pages.
-- **A desktop** with windows, a dock, Spotlight, themes and 37 apps: Mail, Calendar, Notes, Music, Depths and more.
-- **Sound** in stereo, in and out, with Bluetooth headphones on the Pi.
-- **Tests** for every feature. Every merge runs them all.
+- **Samantha**, an assistant who can hear and answer with no internet, on a Pi with 4 GB. Her offline side is tested in an emulator so far.
+- **Blackcomb**, a web browser with its own engine.
+- **A desktop** with windows, a dock, search, themes and 37 apps.
+- **Its own kernel**, network, sound and Bluetooth, with a test for every feature.
 
 ## Docs
 
@@ -35,8 +33,6 @@
 [Guide](docs/GUIDE.md) · [Architecture](docs/ARCHITECTURE.md) · [Roadmap](docs/ROADMAP.md) · [Testing](docs/TESTING.md)
 
 ## Credits
-
-Joshua Tree includes these open source parts:
 
 - [BearSSL](https://bearssl.org): secure connections and random numbers (MIT)
 - [stb_truetype](https://github.com/nothings/stb): reads font files (public domain)

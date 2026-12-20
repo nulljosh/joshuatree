@@ -51,7 +51,7 @@ SHOTS = [
     (3, CLIP % "itself" + "@6.4", (1384, 480, 620), (1230, 540, 1380), 1, None),                       # ...and there is the desktop again, inside itself
     # bar 13, where the strings come in: 29 and 30, filmed with no network card in the machine
     (2, DUNES, (1500, 900, 1700), (1560, 900, 1640), 1, ("mid", "No internet.")),
-    (6, CLIP % "offline" + "@0", (660, 500, 1260), (602, 460, 1134), 1, None),   # she hears a question, and answers it
+    (6, CLIP % "offline" + "@0+window", (1040, 780, 2080), (1040, 780, 1960), 1, None),   # she hears a question, and answers it
     (1.5, CLIP % "calendar" + "@4.4", (1240, 540, 1340), (1240, 540, 1320), 1, None),                  # 20: Calendar in Light...
     (1.5, CLIP % "dark" + "@4.6", (1240, 540, 1320), (1240, 540, 1300), 1, None),                      # ...and the same frame in Dark, on the beat
     *[(.5, "tools/film/art/tree-%s.jpg" % n, (760, 570, 1500), (760, 570, 1490), 1, None) for n in TREES],
@@ -102,11 +102,26 @@ def footage(src, n):
         im = im.convert("RGB")
         for _ in range(n): yield im, "#" + paper if paper else None
         return
-    path, start = src.split("@"); w, h = 1920, 1080; size = w * h * 3
+    path, start = src.split("@"); start, floats, _ = start.partition("+window"); w, h = 1920, 1080; size = w * h * 3
     raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", start, "-i", at(path), "-vf", "fps=%d" % FPS, "-frames:v", str(n), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE, check=True).stdout
     have = len(raw) // size
     if not have: raise SystemExit("%s has nothing at %s s" % (path, start))
-    for i in range(n): k = min(i, have - 1); yield Image.frombytes("RGB", (w, h), raw[k * size:(k + 1) * size]), None
+    for i in range(n):
+        k = min(i, have - 1); im = Image.frombytes("RGB", (w, h), raw[k * size:(k + 1) * size])
+        yield afloat(im) if floats else im, None
+
+
+FLOAT = (34, 68, 1886, 826)   # her window in offline.mp4: wider than this frame can hold with the desktop round it
+def afloat(im, kept={}):
+    """30.1.0: the window alone, on the dunes it stood on."""
+    w, h = FLOAT[2] - FLOAT[0], FLOAT[3] - FLOAT[1]; x, y = (2080 - w) // 2, (1560 - h) // 2
+    if not kept:
+        big = Image.new("L", (w * 4, h * 4), 0); ImageDraw.Draw(big).rounded_rectangle((0, 0, w * 4 - 1, h * 4 - 1), 88, 255); kept["edge"] = big.resize((w, h), Image.LANCZOS)
+        back = Image.open(at(DUNES)).convert("RGB"); s = back.height / 1560; left = (back.width - 2080 * s) / 2
+        back = back.resize((2080, 1560), Image.LANCZOS, (left, 0, left + 2080 * s, back.height))
+        shade = Image.new("L", back.size, 0); shade.paste(90, (x, y + 18), kept["edge"]); shade = shade.filter(ImageFilter.GaussianBlur(26))
+        kept["back"] = Image.composite(Image.new("RGB", back.size, (12, 14, 30)), back, shade)
+    page = kept["back"].copy(); page.paste(im.crop(FLOAT), (x, y), kept["edge"]); return page
 
 
 def camera(im, cam, paper):
@@ -159,7 +174,7 @@ def shoot(job):
 
 
 LOOPS = (("app-blackcomb", "itself", 1, 8.5, 0, 7, (864, 69, 1904, 803)), ("app-depths", "depths", .3, 11.7, 0, 1.2, (864, 91, 1904, 825)),
-         ("samantha-offline", "offline", 0, 4.7, 2, 4.4, (37, 72, 1177, 822)))   # name, clip, start, seconds, seconds its last frame is held, the still, the window
+         ("samantha-offline", "offline", 0, 4.7, 2, 4.4, (34, 68, 1886, 826)))   # name, clip, start, seconds, seconds its last frame is held, the still, the window
 
 
 def loops():   # 30.0.2: the landing's three windows move: silent loops cut from the film's own clips, and a still of each to wait behind

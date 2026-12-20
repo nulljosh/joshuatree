@@ -120,7 +120,7 @@ APPS = [("user/stocks_pi.c", {"BG": 0x00F5F0EB, "SIDEBG": 0x00F1ECE6, "RULE": 0x
                              "SEL": 0x00EAF3FE, "RULE": 0x00E3E3E8, "PILL": 0x00EFEFF3, "EVENT": 0x00004C9E, "FIELD": 0x00FFFFFF, "PANEL": 0x00F7F7FA, "EV_BG": 0x00D6E8FC,
                              "CARD": 0x00F7F7FA, "FAINT": 0x00B4B4BC, "SUBS": 0x001B6644, "SUB_BG": 0x00D8F1E4},
          ["INK", "HINT", "TITLE", "EVENT"], ["BG", "PILL", "FIELD", "PANEL", "EV_BG", "CARD"]),
-        ("user/music.c", {"BG": 0x00FAF8F6, "INK": 0x001C1C1E, "HINT": 0x0075726E, "TINT": 0x00F2E4DC, "RULE": 0x00E4DED6},   # 19.3.0
+        ("user/music.c", {"BG": 0x00FAF8F6, "INK": 0x001C1C1E, "HINT": 0x0075726E, "TINT": 0x00E6ECF5, "RULE": 0x00DFE3E9},   # 19.3.0
          ["INK", "HINT"], ["BG", "TINT"]),
         ("user/books.c", {"BG": 0x00FAF8F6, "INK": 0x001C1C1E, "DIM": 0x0075726E, "FADE": 0x00A29A90, "SEL": 0x00EDE6DC},   # 19.4.0
          ["INK", "DIM", "FADE"], ["BG", "SEL"]),

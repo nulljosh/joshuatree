@@ -74,6 +74,8 @@ int fat_read_file(const char *n, void *buf, unsigned size) {
     int c = find_child(cwd, n); if (c < 0 || nodes[c].dir) return -1;
     unsigned k = (unsigned)nodes[c].len < size ? (unsigned)nodes[c].len : size; memcpy(buf, nodes[c].data, k); return (int)k;
 }
+int fat_extent(const char *n, unsigned off, unsigned most, unsigned *lba) { (void)n; (void)off; (void)most; (void)lba; return -1; }   /* 30.1.0: no card to take runs from, so every byte comes through fat_read_at */
+int sd_read_run(unsigned lba, unsigned count, void *buf) { (void)lba; (void)count; (void)buf; return 0; }
 int fat_read_at(const char *n, unsigned off, void *buf, unsigned len) {   /* 6.1.0's SYS_READAT, over the same nodes */
     int c = find_child(cwd, n); if (c < 0 || nodes[c].dir) return -1;
     if (off >= (unsigned)nodes[c].len) return 0;

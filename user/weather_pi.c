@@ -213,8 +213,8 @@ static void draw(void) {
         for (int i = 0; i < n; i++) {
             int x = pad + 6 + i * cw + cw / 2, h = hh[i] % 12 ? hh[i] % 12 : 12, p = itoa10(h, b); cat(b, p, hh[i] < 12 ? "AM" : "PM");
             center(i ? b : "Now", x, hy + 9, i ? DIM : TEXT, !i);
-            glyph(hcode[i], x, hy + 43, 3, hday[i]);
-            deg(b, htemp[i]); center(b, x, hy + hc - 25, TEXT, 1);
+            glyph(i ? hcode[i] : code, x, hy + 43, 3, i ? hday[i] : isday);   /* Now is the reading itself */
+            deg(b, i ? htemp[i] : temp); center(b, x, hy + hc - 25, TEXT, 1);
         }
     }
     int x = wide ? 2 * pad + lw : pad, y = wide ? pad : hy + hc + pad, w = wide ? vw - x - pad : lw, h = vh - y - pad, n = nd, rh;
