@@ -437,6 +437,11 @@ static int start_track(int i) {
         if (art && is_mp3 && mp3_id3_pic(file, t->size, &off, &len) && decode_art(file + off, len)) { have_art = 1; say("music: art ", t->file, 0, 0); }
         else if (art && load_folder_art(t)) { have_art = 1; say("music: art folder ", t->file, 0, 0); }
     }
+#ifdef __aarch64__
+    {   char p[JT_PATH_MAX + 1]; track_path(t, p);   /* 30.4.0: Music opens on the song you played last */
+        int fd = jt_open("MUSIC.TXT", JT_O_WRONLY | JT_O_CREAT | JT_O_TRUNC), k = 0; while (p[k]) k++;
+        if (fd >= 0) { jt_write(fd, p, (unsigned)k); jt_write(fd, "\n", 1); jt_close(fd); } }
+#endif
     state = ST_PLAYING;
     say("music: playing ", t->file, 0, 0);
     say2("music: loaded total=", total_ms(), " rate=", w.rate);
@@ -740,6 +745,41 @@ static int key(int k) {
     return 0;
 }
 
+/* JT_SYS_ARGS: a song's path, JT/ relative (7.7.0: opened from Files), or one of the player's own buttons (30.4.0, from Samantha:
+   !play !pause !next !prev). first: the window has just opened, and with no words the song played last is the one picked. */
+static int song_at(const char *a) {
+    for (int i = 0; i < ntracks; i++) {
+        const char *p = a, *d = tracks[i].dir ? "MUSIC/" : "";
+        while (*d && (*p == *d || (*p ^ 32) == *d)) { p++; d++; }
+        if (*d) continue;
+        int k = 0;
+        while (p[k] && tracks[i].file[k] && ((p[k] | 32) == (tracks[i].file[k] | 32))) k++;
+        if (!p[k] && !tracks[i].file[k]) return i;
+    }
+    return -1;
+}
+static void asked(int first) {
+    char a[72]; int n = jt_args(a, sizeof a - 1), i;
+#ifdef __aarch64__
+    if (first) {
+        char b[72]; int m = jt_readfile("MUSIC.TXT", b, sizeof b - 1);
+        if (m > 0) { while (m && (b[m - 1] == '\n' || b[m - 1] == '\r')) m--; b[m] = 0; if ((i = song_at(b)) >= 0) { sel = i; follow(); say("music: last time ", tracks[i].file, 0, 0); } }
+    }
+#endif
+    if (n <= 0) return;
+    a[n] = 0;
+    if (a[0] == '!') {
+        say("music: asked ", a + 1, 0, 0);
+        if (a[1] == 'n') go_next(1, 0);
+        else if (a[1] == 'p' && a[2] == 'r') go_next(0, 0);
+        else if ((a[1] == 'p' && a[2] == 'l') != ((pend ? pend_state : state) == ST_PLAYING)) toggle_play();   /* play while it plays, and pause while it does not, change nothing */
+        return;
+    }
+    if ((i = song_at(a)) < 0 && !first) { stop_all(); close_song(); if (file) { free(file); file = 0; } cur = -1; scan_library(); i = song_at(a); }   /* a song that came since Music opened */
+    if (i >= 0) { say("music: opened ", tracks[i].file, 0, 0); start_track(i); }
+    else { set_msg("Music plays songs in Files and its MUSIC folder"); say("music: not in the library ", a, 0, 0); }
+}
+
 __attribute__((section(".text.start"), used))
 void _start(int argc, char **argv) {
     (void)argc; (void)argv;
@@ -750,23 +790,7 @@ void _start(int argc, char **argv) {
     rng ^= (unsigned)jt_time(0);
     scan_library();
     layout();
-    {   /* 7.7.0: opened from Files with a song (JT_SYS_ARGS holds its path, JT/ relative): select it and play it */
-        char a[72]; int n = jt_args(a, sizeof a - 1);
-        if (n > 0) {
-            a[n] = 0;
-            int found = -1;
-            for (int i = 0; i < ntracks && found < 0; i++) {
-                const char *p = a, *d = tracks[i].dir ? "MUSIC/" : "";
-                while (*d && (*p == *d || (*p ^ 32) == *d)) { p++; d++; }
-                if (*d) continue;
-                int k = 0;
-                while (p[k] && tracks[i].file[k] && ((p[k] | 32) == (tracks[i].file[k] | 32))) k++;
-                if (!p[k] && !tracks[i].file[k]) found = i;
-            }
-            if (found >= 0) { say("music: opened ", tracks[found].file, 0, 0); start_track(found); }
-            else { set_msg("Music plays songs in Files and its MUSIC folder"); say("music: not in the library ", a, 0, 0); }
-        }
-    }
+    asked(1);
     {   char line[48]; int l = 0; const char *p = "music: ui bar=";
         while (*p) line[l++] = *p++;
         l += utoa10((unsigned)rx, line + l); line[l++] = ',';
@@ -804,6 +828,7 @@ void _start(int argc, char **argv) {
         }
         if (r != 1) break;
         if (ev.kind == JT_EV_KEY) { if (key(ev.a)) break; }
+        else if (ev.kind == 6) asked(0);   /* 30.4.0, JT_EV_RELOAD (user/notes.c): Samantha has a song or a button for it */
         else if (ev.kind == JT_EV_CLICK) click(ev.a, ev.b);
         else if (ev.kind == JT_EV_DRAG) drag(ev.a, ev.b);
         else if (ev.kind == JT_EV_WHEEL) { int t0 = top; top -= ev.a; clamp_top(); if (top != t0) say("music: list top=", 0, (unsigned)top, 1); }

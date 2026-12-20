@@ -52,7 +52,7 @@ Now her wait is a side task, the same one a web page uses in Chapter 6. Only the
 
 Some answers do things. When Samantha replies with an **action**, such as writing a note or blinking the Pi's light, `arch/arm64/ask.c` carries it out on the Pi. It only carries out actions it already knows.
 
-The rules are strict on purpose. An action must be a line on its own, wrapped in double square brackets, like `[[led blink]]`. It can be at most 80 characters long, and an answer can hold at most four.
+The rules are strict on purpose. An action must be a line on its own, wrapped in double square brackets, like `[[led blink]]`. It can be at most 320 characters long, and an answer can hold at most four.
 
 Here is the start of the function that finds them:
 
@@ -77,6 +77,8 @@ The big `if` checks every rule at once: long enough, not too long, not past the 
 A line that looks like an action but names nothing the Pi knows is marked unknown, written to the log and ignored. A link to open in the browser must start with `http://` or `https://`.
 
 This block of code never calls the kernel. That makes it easy to test on its own: `tools/checks/pi-actions-check.py` compiles it on the Mac and feeds it every tricky answer it can think of.
+
+Since version 30.4.0 there is an action for every app that keeps something: a note, a file, a reminder, a day in the calendar, a stock, the town Weather shows, a song and an email. The email is the one to think about, because a mistake leaves the house. So she only writes it. It waits in Mail under Drafts until you press Send yourself. She can also only write to an address you typed, so a web page she has read can't choose one for her. `tools/checks/arm64-samtools-check.py` holds one scripted chat that does something in all eight apps, then reads each result off the card.
 
 > **Note** Why so strict? Samantha's words come from outside the Pi. Anything that turns outside words into actions on your computer has to treat them with suspicion, however friendly they sound.
 

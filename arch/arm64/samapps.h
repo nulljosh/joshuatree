@@ -125,3 +125,97 @@ static int l_stocks(const char *q, unsigned n) {
     else { l_put(s); l_put(r == 3 ? on ? " is in Stocks already." : " was not in Stocks." : on ? " is in Stocks." : " is out of Stocks."); }
     return l_say();
 }
+/* 30.4.0, the rest of 31: Weather's town, a draft in Mail, a song in Music. */
+int mail_draft(const char *to, unsigned tn, const char *sj, unsigned sn, const char *body, unsigned bn);   /* ufile.c: 1 kept, 2 Mail is full, 0 the card refused */
+int song_find(const char *words, unsigned n, char *path, char *title);                                     /* ufile.c: the best match in Files and MUSIC/ */
+int app_tell(const char *name, const char *words, unsigned n); void ufile_args_next(const char *s, unsigned n);   /* appwin.c, ufile.c */
+static int l_town_ok(const char *t, unsigned n) {   /* what may go to the weather service as a town */
+    if (n < 2 || n > 40) return 0;
+    for (unsigned i = 0; i < n; i++) if (!((t[i] >= 'a' && t[i] <= 'z') || (t[i] >= 'A' && t[i] <= 'Z') || t[i] == ' ' || t[i] == '-' || t[i] == '\'')) return 0;
+    return 1;
+}
+static int l_town_set(const char *q, unsigned n) {   /* "set my weather to Squamish": asked of the service first, kept once it knows the town */
+    static const char *const set[] = {"set my weather to", "set the weather to", "set weather to", "set my weather town to", "set the weather town to", "set my weather for", "set the weather app to", "set my weather app to",
+        "change my weather to", "change the weather to", "change my weather town to", "change the weather town to", "change the weather app to", "switch my weather to", "switch the weather to", "make my weather town"};
+    static const char *const end[] = {" please", " thanks", " thank you", " for me", " instead", " from now on"};
+    static const char *const here[] = {"here", "where i am", "my location", "my own location", "my place", "wherever i am"};
+    if (!l_lead(&q, &n, L_OF(set))) return 0;
+    while (l_tail(q, &n, L_OF(end))) ;
+    for (unsigned i = 0; i < sizeof here / sizeof *here; i++) if (l_starts(q, n, here[i]) == n) {
+        if (!sd_ready() || !town_set("", 0)) { l_put("The card did not take it."); return l_say(); }
+        wx_town[0] = 0; wx_tomorrow = 0; wx_keep = 2;
+        if (feeds_weather_stale()) { wx_want = 1; return 1; }
+        return l_weather_say();
+    }
+    if (!l_town_ok(q, n) || l_starts(q, n, "celsius") || l_starts(q, n, "fahrenheit")) return 0;
+    if (!sd_ready()) { l_put("There is no card in, so I can't keep that."); return l_say(); }
+    l_weather(0, q, n); wx_keep = 1; return 1;
+}
+static int l_address(const char *a, unsigned n) {   /* one plain address, as mail.c's addr_ok */
+    unsigned at = 0, dot = 0;
+    for (unsigned i = 0; i < n; i++) { if (a[i] <= ' ' || a[i] > 126 || a[i] == '<' || a[i] == '>' || a[i] == ',' || a[i] == '|' || a[i] == '"') return 0; if (a[i] == '@') { if (at || !i) return 0; at = i; } if (at && i > at + 1 && a[i] == '.') dot = 1; }
+    return at && dot && n < 64 && a[n - 1] != '.';
+}
+static const char *l_drafted(const char *to, unsigned tn, const char *sj, unsigned sn, const char *b, unsigned bn) {   /* writes it and never sends it */
+    char s[48]; unsigned k = 0;
+    if (!sd_ready()) return "There is no card in, so I can't keep that.";
+    if (!sn) { sj = b; for (sn = 0; sn < bn && sn < 40 && b[sn] != '.' && b[sn] != '!' && b[sn] != '?'; ) sn++; if (sn == 40) while (sn && b[sn] != ' ') sn--; if (!sn) sn = bn < 40 ? bn : 40; }   /* no subject said: its first words */
+    for (; k < sn && k < 47; k++) s[k] = sj[k];
+    if (k && s[0] >= 'a' && s[0] <= 'z') s[0] -= 32;
+    int r = mail_draft(to, tn, s, k, b, bn);
+    return r == 1 ? "It's written in Mail, not sent. Open Mail to read it and send it." : r == 2 ? "Mail is full. Delete something first." : "The card did not take it.";
+}
+static int l_mail(const char *q, unsigned n) {   /* "email sam@example.com saying I'm running late", "write an email to X about Y saying Z" */
+    static const char *const what[] = {"write an email to", "write a mail to", "write an e-mail to", "send an email to", "send an e-mail to", "send a mail to", "draft an email to", "draft an e-mail to", "compose an email to", "start an email to"};
+    static const char *const verb[] = {"email", "e-mail", "mail", "write to"}, *const about[] = {"about", "with the subject", "subject"}, *const say[] = {"saying that", "saying", "that says", "to say that", "to say", "and say that", "and say", "that"};
+    int sure = l_lead(&q, &n, L_OF(what)); unsigned a = 0, sn = 0, sb = 0, i;
+    if (!sure && !l_lead(&q, &n, L_OF(verb))) return 0;
+    while (a < n && q[a] != ' ') a++;
+    unsigned e = a; while (e && (q[e - 1] == ',' || q[e - 1] == ':' || q[e - 1] == '.')) e--;
+    if (!l_address(q, e)) {
+        if (!sure) return 0;                                     /* "email is slow today" is hers */
+        l_put("I need the address. Say it like this: email sam@example.com saying I'm running late."); return l_say();
+    }
+    const char *p = q + a; unsigned m = n - a; while (m && *p == ' ') { p++; m--; }
+    if (l_lead(&p, &m, L_OF(about))) {
+        for (i = 1; i < m && !sb; i++) if (p[i - 1] == ' ') for (unsigned k = 0; k + 1 < sizeof say / sizeof *say && !sb; k++) if (l_starts(p + i, m - i, say[k])) { sn = i - 1; sb = i; }   /* not a bare "that": a subject may hold one */
+        if (!sb) sn = sb = m;
+    }
+    const char *b = p + sb; unsigned bn = m - sb; l_lead(&b, &bn, L_OF(say));
+    while (sn && (p[sn - 1] == ' ' || p[sn - 1] == ',')) sn--;
+    if (!bn && !sn) { l_put("What should it say? Like this: email sam@example.com saying I'm running late."); return l_say(); }
+    l_put(l_drafted(q, e, p, sn, b, bn)); return l_say();
+}
+static int l_music(const char *q, unsigned n) {   /* the player's own buttons, said; with Music closed "pause" and "next" are not about it */
+    static const char *const play[] = {"play music", "play some music", "play my music", "play a song", "play something", "put on some music", "put some music on"};
+    static const char *const btn[][2] = {{"pause", "pause"}, {"pause the music", "pause"}, {"pause the song", "pause"}, {"pause music", "pause"}, {"stop the music", "pause"}, {"stop the song", "pause"}, {"stop playing", "pause"},
+        {"resume", "play"}, {"resume the music", "play"}, {"keep playing", "play"}, {"unpause", "play"}, {"next song", "next"}, {"next track", "next"}, {"play the next song", "next"}, {"skip this song", "next"}, {"skip this", "next"}, {"skip", "next"},
+        {"previous song", "prev"}, {"last song", "prev"}, {"go back a song", "prev"}, {"play the previous song", "prev"}, {"play the last song", "prev"}};
+    char w[8] = "!";
+    for (unsigned i = 0; i < sizeof play / sizeof *play; i++) if (l_starts(q, n, play[i]) == n) {
+        if (!app_tell("music", "!play", 5)) { ufile_args_next("!play", 5); int r = app_open_name("music"); ufile_args_next("", 0); if (!r) return 0; }
+        l_put("OK."); return l_say();
+    }
+    for (unsigned i = 0; i < sizeof btn / sizeof *btn; i++) if (l_starts(q, n, btn[i][0]) == n) {
+        unsigned k = 0; for (; btn[i][1][k]; k++) w[k + 1] = btn[i][1][k];
+        if (!app_tell("music", w, k + 1)) { unsigned s = 0; while (btn[i][0][s] && btn[i][0][s] != ' ') s++; if (!btn[i][0][s]) return 0; l_put("Music isn't open."); return l_say(); }
+        l_put("OK."); return l_say();
+    }
+    return 0;
+}
+static int l_played(const char *t, unsigned n) {   /* plays it, or 0 when no song here is called that */
+    char path[80], title[40]; unsigned k = 0;
+    if (!sd_ready() || !song_find(t, n, path, title)) return 0;
+    while (path[k]) k++;
+    if (!app_tell("music", path, k)) { ufile_args_next(path, k); int r = app_open_name("music"); ufile_args_next("", 0); if (!r) return 0; }
+    l_put("Music has "); l_put(title); l_put(" on."); return 1;
+}
+static int l_song(const char *q, unsigned n) {   /* after l_open: "play chess" is the game */
+    static const char *const verb[] = {"play", "put on", "listen to"}, *const named[] = {"the song", "a song called", "the track", "my song"}, *const some[] = {"some"}, *const in[] = {" in music", " on music", " in the music app"};
+    if (!l_lead(&q, &n, L_OF(verb))) return 0;
+    int sure = l_lead(&q, &n, L_OF(named)); if (!sure) l_lead(&q, &n, L_OF(some));
+    sure |= l_tail(q, &n, L_OF(in));                             /* only a song that was called one is said to be missing: "play some jazz" may mean anything */
+    if (l_played(q, n)) return l_say();
+    if (!sure) return 0;
+    l_put("There is no song called that in Music. It plays the songs in Files and its MUSIC folder."); return l_say();
+}

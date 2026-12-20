@@ -147,5 +147,6 @@ Everything here runs on the Pi by itself (Joshua, 2026-11-30: nothing may need t
 129. **Samantha across the screen (30.1.0).** Open Terminal and type `sam`: she fills the screen, the words beside her, and Esc gives the Terminal its old size back. Her tile in the dock does the same.
 130. **Weather (30.1.0).** Open Weather: the sky of the moment, the coming hours and ten days, the same numbers as stormy.jaybulb.com.
 131. **Her own model (30.3.0).** With Wi-Fi on, leave the Pi a minute: the menu bar says Samantha is downloading (about 530 MB, and she can't answer offline while it comes). Then turn the Wi-Fi off at the router and type `llm who are you`, `llm what key opens the terminal` and `llm what is the capital of France`. Say how long the first answer takes.
+132. **Samantha in every app (30.4.0).** Say or type: `sam set my weather to Squamish`, then open Weather. `sam play` and the name of a song on the card. `sam email` your own address `saying hello`, then open Mail: it waits there, and goes only when you press Send.
 
 Steps 1 to 3 are 10.0. Step 4 is 9.0's touch screen. Steps 5 to 9 are the 8.x fixes.

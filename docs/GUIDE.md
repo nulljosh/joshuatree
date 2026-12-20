@@ -150,13 +150,16 @@ Put `sam` in front of each, and say it your way: "can you open the calculator fo
 |---|---|
 | `what's the weather`, `what's the weather tomorrow` | The Weather app's reading, for your city |
 | `what time is it`, `what day is it` | The Pi's own clock |
-| `open notes`, `launch chess`, `play some music`, `open dice` | The app opens, one she built too |
+| `weather in paris`, `set my weather to squamish`, `set my weather to here` | Another town's reading once, or the town the Weather app shows from now on |
+| `open notes`, `launch chess`, `open dice` | The app opens, one she built too |
 | `turn it up`, `volume 40`, `mute` | The volume |
 | `set a timer for 5 minutes`, `remind me in an hour to call mom`, `how long is left`, `cancel the timer` | It chimes and shows in the menu bar. A restart forgets it |
 | `take a note buy milk` | A new note in Notes |
 | `remind me to call mom`, `add eggs to my list` | A line in Reminders. It does not ring |
 | `add dentist to my calendar on friday`, `schedule dinner december 24` | That day in Calendar. She says the date back |
 | `add tesla to my stocks`, `take netflix off my stocks` | The Stocks list, eight at most |
+| `email sam@example.com saying I'm running late` | A message in Mail, under Drafts. Only you can send it |
+| `play hello`, `play some music`, `pause the music`, `next song` | Music, with a song found by its name in Files or the MUSIC folder |
 | `what is 17% of 240` | The sum |
 | `why is the sky blue`, `who wrote Hamlet`, `write a haiku about rain` | A short answer |
 | `build an app called dice that rolls a die`, `make me a snake game` | She writes it, the Pi builds it and opens it. Often under half a minute |
@@ -165,9 +168,9 @@ Put `sam` in front of each, and say it your way: "can you open the calculator fo
 | `blink the light`, `pi status` | The green light blinks, or the Pi's address, clock and Wi-Fi print |
 | `say good morning` | She says it out loud |
 
-Not yet: the weather or the time in another city, and stocks (open the app). No alarm at a set hour either. Small apps and games work best. Ask many questions in a row and the service answers 429: wait a minute.
+Not yet: the time in another city, and stock prices (open the app). No alarm at a set hour either. Small apps and games work best. Ask many questions in a row and the service answers 429: wait a minute.
 
-Samantha can act on the Pi. She does it with action lines at the end of an answer, inside `[[ ]]`, at most 80 characters:
+Samantha can act on the Pi. She does it with action lines at the end of an answer, inside `[[ ]]`, at most 320 characters:
 
 | Action | What the Pi does |
 |---|---|
@@ -175,6 +178,9 @@ Samantha can act on the Pi. She does it with action lines at the end of an answe
 | `[[remind TEXT]]` | Adds TEXT to Reminders |
 | `[[event DAY \| TEXT]]` | Adds TEXT to Calendar. DAY is a day as you would say it (friday, jan 5); the Pi works out the date |
 | `[[watch SYMBOL]]` | Adds a symbol to the Stocks list |
+| `[[town TOWN]]` | Sets the town Weather shows, once the weather service knows it |
+| `[[mail ADDRESS \| SUBJECT \| TEXT]]` | Writes a draft in Mail, only to an address you typed. Never sends it |
+| `[[play SONG]]` | Plays a song from the card in Music |
 | `[[say TEXT]]` | Says it out loud through the jack |
 | `[[led blink]]` | Blinks the green light (not on QEMU) |
 | `[[open APP]]` | Opens an app by name |

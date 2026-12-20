@@ -1335,6 +1335,9 @@ static unsigned urlenc(char *out, unsigned o, unsigned max, const char *v) {
 static void submit(unsigned f) {
     static char query[1024]; unsigned o = 0;
     if (starts(forms[f].action, "mail:")) {   /* 6.29.0: Send and Reply on a mail page go to mail.c, not to a server */
+        /* 30.4.0: and only from Mail's own pages. A web page could name mail:send as its form's action, and its button then sent its words from
+           this person's address. A message may hold a form too, so it can only be answered: everything else is the inbox's. */
+        if (!starts(cur, "mail:") || (cur[5] && !starts(forms[f].action, "mail:reply:"))) { cmd_out("browse: only the inbox sends mail, nothing was sent\n"); return; }
         const char *to = "", *sj = "", *body = "";
         for (unsigned k = 0; k < nfields; k++) if (fields[k].form == f) {
             if (!__builtin_strcmp(fields[k].name, "to")) to = fval(k);

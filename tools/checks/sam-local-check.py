@@ -16,7 +16,7 @@ if "--mutate" in sys.argv:
     src = cut
 CASES = [
     ("open notes", "open notes"), ("Open Notes.", "open Notes"), ("can you open the calculator for me", "open calculator"),
-    ("open my calendar please", "open calendar"), ("Hey Sam, could you please launch chess?", "open chess"), ("play some music", "open music"),
+    ("open my calendar please", "open calendar"), ("Hey Sam, could you please launch chess?", "open chess"), ("play some music", "music !play"),
     ("play a game of chess", "open chess"), ("play pong", "open paddle"), ("show me my pictures", "open photos"), ("open the web browser", "open browser"),
     ("run dice", "open dice"), ("open the notes app thanks", "open notes"), ("pull up the weather", "open weather"),
     ("turn it up", "vol 60"), ("volume down please", "vol 40"), ("Set the volume to 80%", "vol 80"), ("volume 30", "vol 30"), ("mute", "mute"),
@@ -43,6 +43,16 @@ CASES = [
     ("add tesla to my stocks", "watch TSLA 1"), ("add SHOP to my watchlist", "watch SHOP 1"), ("take netflix off my stocks", "watch NFLX 0"), ("remove AC.TO from my stocks", "watch AC.TO 0"),
     ("add potatoes to my stocks", "SAY I don't know that one's symbol. Say it in capitals: add SHOP to my stocks."), ("schedule", ""), ("schedule my week", ""), ("add soy to my stock pot", ""),
     ("put the chicken in stock", ""), ("watch tesla stock", "watch TSLA 1"),
+    # 30.4.0: Weather's town, kept once the service knows it; a draft in Mail, never sent; a song by its name
+    ("set my weather to Squamish", "town Squamish"), ("Could you change the weather to Salt Spring Island please?", "town Salt Spring Island"), ("set the weather to Nowhereville", "weather Nowhereville"),
+    ("set my weather to here", "town "), ("set my weather to celsius", ""), ("set the weather to 1; drop", ""),
+    ("email sam@example.com saying I'm running late", "mail sam@example.com [I'm running late] I'm running late"),
+    ("Write an email to ann@example.com about lunch on friday saying can we make it one?", "mail ann@example.com [Lunch on friday] can we make it one?"),
+    ("email bob@example.com the gate code is 4411. Use the side door", "mail bob@example.com [The gate code is 4411] the gate code is 4411. Use the side door"),
+    ("send an email to mom saying hi", "SAY I need the address. Say it like this: email sam@example.com saying I'm running late."), ("email sam@example.com", "SAY What should it say? Like this: email sam@example.com saying I'm running late."),
+    ("write an email to sam@example.com", "SAY What should it say? Like this: email sam@example.com saying I'm running late."), ("email is slow today", ""), ("mail", ""), ("write to the editor", ""),
+    ("play hello", "music MUSIC/HELLO.MP3"), ("Play Hello by Adele please", "music MUSIC/HELLO.MP3"), ("play the song Nothing Here", "SAY There is no song called that in Music. It plays the songs in Files and its MUSIC folder."),
+    ("play some jazz", ""), ("play a trick on me", ""), ("next song", "music !next"), ("pause the music", "music !pause"), ("skip", "music !next"), ("pause for thought", ""),
     # hers: nothing is done here
     ("make me a timer app", ""), ("set a timer for soon", ""), ("set a timer for 99999 hours", ""), ("how much longer", ""), ("stop", ""), ("make a game", ""),
     ("open a bank account", ""), ("run a marathon", ""), ("play", ""), ("open", ""), ("can you", ""), ("notes", ""), ("make a note app", ""),
@@ -65,7 +75,9 @@ void kputs(const char *s) { (void)s; }
 static void say_wrapped(const char *p, const char *s, unsigned n) { (void)p; (void)s; (void)n; }
 static char sum[300]; int calc_eval_str(const char *s, int d, char *o) { (void)d; snprintf(sum, sizeof sum, "%s", s); o[0] = 0; return 0; }
 int sd_ready(void) { return 1; }
+static char next[80]; static unsigned next_n; void ufile_args_next(const char *s, unsigned n) { memcpy(next, s, n); next[n] = 0; next_n = n; }
 int app_open_name(const char *n) {
+    if (!strcasecmp(n, "music") && next_n) { snprintf(did, sizeof did, "music %s", next); return 1; }
     static const char *const have[] = {"notes", "calculator", "calendar", "chess", "music", "paddle", "photos", "browser", "dice", "weather"};
     for (unsigned i = 0; i < sizeof have / sizeof *have; i++) if (!strcasecmp(n, have[i])) { snprintf(did, sizeof did, "open %s", n); return 1; }
     return 0;
@@ -73,7 +85,11 @@ int app_open_name(const char *n) {
 """ 
 TAIL = r"""
 int feeds_read(const char *l, char *b, unsigned c) { (void)l; (void)b; (void)c; return 0; } void feeds_weather(void) {} int feeds_weather_stale(void) { return 0; }
-int feeds_weather_of(const char *t, char *o, unsigned c) { (void)o; (void)c; snprintf(did, sizeof did, "weather %s", t); return 0; }
+int feeds_weather_of(const char *t, char *o, unsigned c) { (void)o; (void)c; snprintf(did, sizeof did, "weather %s", t); return !strcmp(t, "Nowhereville") ? 0 : snprintf(o, c, "city %s\nhave 1\ntemp 4\n", t); }
+int feeds_weather_put(const char *t) { return t[0] == 'c'; } void app_reload(const char *n) { (void)n; } int town_set(const char *t, unsigned n) { snprintf(did, sizeof did, "town %.*s", (int)n, t); return 1; }
+int mail_draft(const char *to, unsigned tn, const char *s, unsigned sn, const char *b, unsigned bn) { snprintf(did, sizeof did, "mail %.*s [%.*s] %.*s", (int)tn, to, (int)sn, s, (int)bn, b); return 1; }
+int song_find(const char *w, unsigned n, char *p, char *t) { if (strncasecmp(w, "hello", 5) || (n > 5 && w[5] != ' ')) return 0; strcpy(p, "MUSIC/HELLO.MP3"); strcpy(t, "Hello"); return 1; }
+int app_tell(const char *a, const char *w, unsigned n) { if (strcmp(a, "music") || w[0] != '!' || !strncmp(w, "!play", 5)) return 0; snprintf(did, sizeof did, "music %.*s", (int)n, w); return 1; }
 void clock_local(unsigned long u, unsigned *h, unsigned *m, unsigned *mo, unsigned *d) { (void)u; *h = *m = *mo = *d = 1; }
 unsigned long cal_utc(void) { return 20788UL * 86400 + 40000; } unsigned long cal_local(void) { return cal_utc(); }
 int audio_volume(void) { return vol; } void audio_set_volume(int v) { vol = v; snprintf(did, sizeof did, "vol %d", v); }

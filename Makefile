@@ -184,7 +184,7 @@ user/libjt/text.o: user/libjt/text.c user/libjt/text.h user/libjt/aafont.h user/
 user/libjt/mono.o: user/libjt/mono.c user/libjt/text.h user/libjt/aamono.h user/jtsys.h
 user/libjt/jpeg.o: user/libjt/jpeg.c drivers/jpeg.c drivers/jpeg.h user/libjt/string.h user/libjt/stdlib.h
 user/libjt/png.o: user/libjt/png.c drivers/png.c drivers/inflate.c drivers/png.h drivers/inflate.h user/libjt/string.h user/libjt/stdlib.h
-user/libjt/mp3.o: user/libjt/mp3.c user/libjt/mp3.h third_party/minimp3/minimp3.h third_party/minimp3/stdlib.h third_party/minimp3/string.h
+user/libjt/mp3.o: user/libjt/mp3.c user/libjt/mp3.h user/libjt/id3.h third_party/minimp3/minimp3.h third_party/minimp3/stdlib.h third_party/minimp3/string.h
 user/libjt/osk.o: user/libjt/osk.c user/libjt/osk.h user/libjt/text.h user/jtsys.h
 
 user/libjt.a: $(LIBJT_OBJS)

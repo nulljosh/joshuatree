@@ -371,8 +371,8 @@ static int addr_ok(const char *a) {   /* one plain address: a dot after the @, n
     for (; a[n]; n++) { unsigned char c = (unsigned char)a[n]; if (c <= ' ' || c == '<' || c == '>' || c == ',' || c == 127) return 0; if (c == '@') at = n; if (at && c == '.') dot = 1; }
     return at && dot && n < 96;
 }
-static void smtp_send(const char *to, const char *subj, const char *body, unsigned bn) {
-    if (!addr_ok(to)) { cmd_out("mail: that is not one plain address\n"); return; }
+static int smtp_send(const char *to, const char *subj, const char *body, unsigned bn) {   /* 1 when the server took it */
+    if (!addr_ok(to)) { cmd_out("mail: that is not one plain address\n"); return 0; }
     char host[128]; unsigned short port = s_port;
     if (s_host[0]) copy(host, s_host, slen(s_host), sizeof host);
     else if (starts(m_host, "imap.")) { copy(host, "smtp.", 5, sizeof host); copy(host + 5, m_host + 5, slen(m_host + 5), sizeof host - 5); }
@@ -380,10 +380,10 @@ static void smtp_send(const char *to, const char *subj, const char *body, unsign
     if (!port) port = 587;
     unsigned long mark = heap_mark();
     char *buf = kmalloc(8192); unsigned ip;
-    if (!buf) { cmd_out("mail: out of memory\n"); heap_release(mark); return; }
-    if (!http_resolve_host(host, &ip)) { cmd_out("mail: no such host "); cmd_out(host); cmd_out("\n"); heap_release(mark); return; }
+    if (!buf) { cmd_out("mail: out of memory\n"); heap_release(mark); return 0; }
+    if (!http_resolve_host(host, &ip)) { cmd_out("mail: no such host "); cmd_out(host); cmd_out("\n"); heap_release(mark); return 0; }
     s_tls = port == 465;
-    if (s_tls ? (tls_connect(ip, port, host) < 0 || tls_handshake() < 0) : !tcp_open(ip, port)) { cmd_out("mail: could not reach "); cmd_out(host); cmd_out("\n"); heap_release(mark); return; }
+    if (s_tls ? (tls_connect(ip, port, host) < 0 || tls_handshake() < 0) : !tcp_open(ip, port)) { cmd_out("mail: could not reach "); cmd_out(host); cmd_out("\n"); heap_release(mark); return 0; }
     const char *why = 0;
     if (s_line(buf, 8192) != 220) why = "the server did not greet";
     else if (s_cmd("EHLO joshuatree", 15, buf, 8192) != 250) why = "the server refused EHLO";
@@ -444,6 +444,7 @@ static void smtp_send(const char *to, const char *subj, const char *body, unsign
     if (why) { cmd_out("mail: not sent, "); cmd_out(why); cmd_out("\n"); }
     else { cmd_out("mail: sent to "); cmd_out(to); cmd_out("\n"); }
     heap_release(mark);
+    return !why;
 }
 
 /* ---- 6.29.0: Mail as pages in Blackcomb ----
@@ -458,6 +459,11 @@ static unsigned put_esc(char *out, unsigned o, unsigned max, const char *s) {
     }
     return o;
 }
+static unsigned put_plain(char *out, unsigned o, unsigned max, const char *s) {   /* a field's own text: the browser shows it as it is, so nothing that ends a tag */
+    for (; *s && o + 1 < max; s++) out[o++] = *s == '"' ? '\'' : *s == '<' ? '(' : *s == '>' ? ')' : *s;
+    return o;
+}
+int draft_last(char *to, char *sj, char *body); int draft_done(int sent);   /* ufile.c */
 int mail_signed_in(void) { return mine(); }   /* 6.32.0: the Mail tile opens the real inbox once there is one */
 int mail_page(const char *url, char *out, unsigned max) {   /* the page's length, never more than max */
     unsigned o = 0;
@@ -478,6 +484,11 @@ int mail_page(const char *url, char *out, unsigned max) {   /* the page's length
             char d[8]; unsigned z = 0, v = i + 1;
             PO("<li><a href=\"mail:"); do d[z++] = (char)('0' + v % 10); while (v /= 10); while (z && o < max - 1) out[o++] = d[--z];
             PO("\">"); o = put_esc(out, o, max, m_from[i][0] ? m_from[i] : "(no sender)"); PO(": "); o = put_esc(out, o, max, m_subj[i][0] ? m_subj[i] : "(no subject)"); PO("</a></li>");
+        }
+        static char to[64], sj[48], bd[240];
+        if (draft_last(to, sj, bd)) {            /* 30.4.0: what Samantha wrote waits here for the person's own Send */
+            PO("<h3>Not sent yet</h3><form action=\"mail:draft\"><input name=to value=\""); o = put_plain(out, o, max, to); PO("\"> <input name=subject value=\""); o = put_plain(out, o, max, sj);
+            PO("\"> <textarea name=body>"); o = put_plain(out, o, max, bd); PO("</textarea> <input type=submit value=Send></form><form action=\"mail:drop\"><input type=submit value=\"Delete it\"></form>");
         }
         PO("<h3>New message</h3><form action=\"mail:send\"><input name=to> <input name=subject> <textarea name=body></textarea> <input type=submit value=Send></form></body></html>");
     } else {
@@ -508,7 +519,8 @@ int mail_form(const char *action, const char *to, const char *subj, const char *
         smtp_send(m_addr[k - 1], sj, body, slen(body));
         return 1;
     }
-    smtp_send(to, subj, body, slen(body));
+    if (starts(action, "mail:drop")) { cmd_out(draft_done(0) ? "mail: the unsent message is deleted\n" : "mail: the card did not take it\n"); return 1; }
+    if (smtp_send(to, subj, body, slen(body)) && starts(action, "mail:draft")) draft_done(1);
     return 1;
 }
 

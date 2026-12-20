@@ -3,12 +3,14 @@
  * 13.25.0: with no mail, the reading pane has a Sign in button (Enter or a click) that asks the kernel for its sign-in
  * sheet (JT_SYS_MAIL, arch/arm64/mail_sheet.h); signed in, Blackcomb opens the inbox, which ends this window as it ends every app.
  * Built only by arch/arm64/Makefile, as the app called "mail" (the Mail dock tile, Spotlight and Samantha's [[open mail]]
- * start it until mail is signed in; 6.32.0 then opens the real inbox in Blackcomb instead). i386 keeps user/mail.c. Read only: no network mail, no passwords, no address book, nothing written to the card.
+ * start it until mail is signed in; 6.32.0 then opens the real inbox in Blackcomb instead). i386 keeps user/mail.c. No network mail, no passwords, no address book.
+ * 30.4.0: Drafts holds what Samantha wrote and nobody has sent: it is sent from the real inbox, so its button signs in, and
+ * Delete (or d) takes it off the card, the one thing this window writes.
  * The mail is MAIL.TXT in the card's JT/ folder when there is one, the very format user/mail.c keeps ("r|from|subject|body"
  * lines, a first character of u unread, r read, s sent, x unsent); with none, the reading pane says how to sign in
  * (7.5.4: it used to show made-up sample messages). Up and Down move in the list, Left and Right change mailbox,
  * Enter opens the message in the reading pane (and marks it read in memory), Esc closes the message, then the window.
- * Serial markers: mail: ring-3 window, mail: n=COUNT, mail: box=I, mail: sel=I, mail: read=I (the message's
+ * Serial markers: mail: ring-3 window, mail: n=COUNT, mail: reloaded n=COUNT, mail: deleted n=COUNT, mail: box=I, mail: sel=I, mail: read=I (the message's
  * place in the file), mail: closed.
  */
 #include "jtsys.h"
@@ -38,16 +40,19 @@ static int dark JT_DATA;
 #define LINE 18
 
 struct msg { const char *from, *subject, *body, *date; int read, sent; };   /* sent: 0 plain, 1 sent, 2 not sent */
-static const char *const box_name[3] = {"Inbox", "Unread", "Sent"};
+#define BOXES 4
+#define DRAFTS 3
+static const char *const box_name[BOXES] = {"Inbox", "Unread", "Sent", "Drafts"};
 
 static struct jt_window_info win JT_DATA = {0, 0, 0, 0};
 static int btn_x JT_DATA = -1, btn_y JT_DATA = 0, btn_w JT_DATA = 0, btn_h JT_DATA = 0;   /* 13.25.0: the Sign in button */
+static int del_x JT_DATA = -1;   /* 30.4.0: Delete, beside it under a draft */
 extern char _user_end[];
 struct arena { struct msg msgs[MAX]; char filebuf[4096]; };   /* past _user_end: a flat image has no .bss */
 static struct arena *ar JT_DATA = 0;
 #define msgs (ar->msgs)
 static int count JT_DATA = 0;
-static int box JT_DATA = 0;        /* 0 Inbox, 1 Unread, 2 Sent */
+static int box JT_DATA = 0;        /* 0 Inbox, 1 Unread, 2 Sent, 3 Drafts */
 static int vis[MAX] JT_DATA;       /* message indexes in the chosen mailbox */
 static int nvis JT_DATA = 0;
 static int sel JT_DATA = 0;        /* row in vis */
@@ -78,6 +83,7 @@ static void fit(char *out, const char *s, int maxw, int face) {   /* cut to a pi
 /* user/mail.c's format, parsed in place: the separators become NULs. */
 static void load(void) {
     char *b = ar->filebuf;
+    count = 0;
     int n = jt_readfile("MAIL.TXT", b, 4096 - 1);
     if (n <= 0) return;   /* 7.5.4: no sample messages (Joshua: "no sample data"), the window asks for a sign-in instead */
     b[n] = 0;
@@ -102,7 +108,7 @@ static void load(void) {
     }
 }
 
-static int in_box(int i, int bx) { return bx == 2 ? msgs[i].sent != 0 : msgs[i].sent == 0 && (bx == 0 || !msgs[i].read); }
+static int in_box(int i, int bx) { return bx == 2 ? msgs[i].sent == 1 : bx == DRAFTS ? msgs[i].sent == 2 : msgs[i].sent == 0 && (bx == 0 || !msgs[i].read); }
 static int box_count(int bx) { int c = 0; for (int i = 0; i < count; i++) if (in_box(i, bx)) c++; return c; }
 static void rebuild(void) { nvis = 0; for (int i = 0; i < count; i++) if (in_box(i, box)) vis[nvis++] = i; if (sel >= nvis) sel = nvis ? nvis - 1 : 0; }
 static void num(char *out, int v) { int n = 0; char d[8]; if (!v) d[n++] = '0'; while (v) { d[n++] = (char)('0' + v % 10); v /= 10; } for (int i = 0; i < n; i++) out[i] = d[n - 1 - i]; out[n] = 0; }
@@ -111,6 +117,7 @@ static void num(char *out, int v) { int n = 0; char d[8]; if (!v) d[n++] = '0'; 
 static void glyph(int bx, int x, int y, unsigned c) {
     if (bx == 0) { rect(x, y + 2, 2, 9, c); rect(x + 12, y + 2, 2, 9, c); rect(x, y + 9, 14, 2, c); rect(x + 4, y + 5, 6, 2, c); rect(x + 6, y + 2, 2, 3, c); }
     else if (bx == 1) { rect(x + 3, y + 1, 8, 12, c); rect(x + 1, y + 3, 12, 8, c); }
+    else if (bx == DRAFTS) { rect(x + 2, y + 1, 10, 12, c); for (int k = 0; k < 3; k++) rect(x + 4, y + 4 + k * 3, k == 2 ? 3 : 6, 1, SIDE); }   /* a page with lines on it */
     else { rect(x, y + 6, 11, 3, c); rect(x + 8, y + 2, 3, 11, c); rect(x + 11, y + 4, 3, 7, c); }
 }
 
@@ -143,7 +150,7 @@ static void draw(void) {
     /* mailboxes */
     rect(0, 0, SIDE_W, H, SIDE);
     rect(SIDE_W, 0, 1, H, RULE);
-    for (int b = 0; b < 3; b++) {
+    for (int b = 0; b < BOXES; b++) {
         int y = BOX_Y0 + b * BOX_H;
         if (b == box) rect(6, y - 4, SIDE_W - 12, BOX_H - 2, SEL);
         glyph(b, 14, y, ACCENT);
@@ -167,12 +174,14 @@ static void draw(void) {
         if (!m->read) rect(lx + 9, y + 9, 7, 7, ACCENT);
         int dw = jt_text_width(JT_FACE_BODY, m->date);
         text(m->date, lx + LIST_W - 12 - dw, y + 4, DIM);
-        fit(t, m->from, LIST_W - 40 - dw - 8, JT_FACE_BOLD);
+        const char *who = m->from; if (m->sent && who[0] == 'T' && who[1] == 'o' && who[2] == ':' && who[3] == ' ') who += 4;   /* every row here is to somebody: the address alone fits */
+        fit(t, who, LIST_W - 40 - dw - 8, JT_FACE_BOLD);
         (m->read ? text : btext)(t, lx + 22, y + 4, m->read ? FADE : INK);
         fit(t, m->subject, LIST_W - 40, JT_FACE_BODY);
         text(t, lx + 22, y + 24, m->read ? FADE : DIM);
     }
     /* reading pane */
+    btn_x = del_x = -1;
     if (opened < 0) {
         if (!count) {   /* no mail on the card and not signed in: say how, never show made-up messages */
             int pw = W - rx - 48;   /* 13.25.0: a Sign in button, not Terminal steps (they ran off the pane's edge) */
@@ -194,7 +203,12 @@ static void draw(void) {
     text(t, rx + 12, 38, DIM);
     text(m->date, W - 12 - jt_text_width(JT_FACE_BODY, m->date), 38, DIM);
     rect(rx + 12, 62, W - rx - 24, 1, RULE);
-    wrapped(m->body, rx + 12, 74, pw, H - 8, INK);
+    wrapped(m->body, rx + 12, 74, pw, H - (m->sent == 2 ? 52 : 8), INK);
+    if (m->sent == 2) {
+        btn_x = rx + 12; btn_y = H - 42; btn_w = jt_text_width(JT_FACE_BODY, "Sign in to send") + 24; btn_h = 30; del_x = btn_x + btn_w + 8;
+        rect(btn_x, btn_y, btn_w, btn_h, ACCENT); text("Sign in to send", btn_x + 12, btn_y + 6, WHITE);
+        rect(del_x, btn_y, jt_text_width(JT_FACE_BODY, "Delete") + 24, btn_h, SEL); text("Delete", del_x + 12, btn_y + 6, INK);
+    }
 }
 
 static void sign_in(void) {   /* 13.25.0: the kernel draws the sheet and keeps the password; this window only asks */
@@ -208,10 +222,28 @@ static void open_row(int r) {
     say("mail: read=", opened);
 }
 static void set_box(int b) {
-    if (b < 0 || b > 2 || b == box) return;
+    if (b < 0 || b >= BOXES || b == box) return;
     box = b; sel = 0; opened = -1;
     rebuild();
     say("mail: box=", box);
+}
+
+static void newest_draft(void) {   /* in front when it is all there is, and when Samantha has just written one */
+    if (!box_count(DRAFTS)) return;
+    box = DRAFTS; rebuild(); sel = nvis - 1; opened = vis[sel];
+}
+static void drop_draft(void) {   /* the open draft off the card: the file as it is now, without that line */
+    if (opened < 0 || msgs[opened].sent != 2) return;
+    char *b = ar->filebuf; int n = jt_readfile("MAIL.TXT", b, 4096 - 1), at = 0, e, gone = 0;   /* over the parsed text: load() reads it again below */
+    for (int k = 0; k < opened && at < n; at++) if (b[at] == '\n') k++;
+    for (e = at; e < n && b[e] != '\n'; ) e++;
+    if (at < n && b[at] == 'x') {
+        if (e < n) e++;
+        while (e < n) b[at++] = b[e++];
+        gone = jt_writefile("MAIL.TXT", b, (unsigned)at) >= 0;
+    }
+    opened = -1; load(); rebuild();
+    say(gone ? "mail: deleted n=" : "mail: the card did not take it n=", count);
 }
 
 __attribute__((section(".text.start"), used))
@@ -221,6 +253,7 @@ void _start(int argc, char **argv) {
     ar = (struct arena *)(((unsigned long)_user_end + 15u) & ~15ul);
     load();
     rebuild();
+    if (!nvis) newest_draft();
     draw();
     jt_write(1, "mail: ring-3 window\n", 20);
     say("mail: n=", count);
@@ -238,7 +271,8 @@ void _start(int argc, char **argv) {
         if (r != 1) break;
         if (ev.kind == JT_EV_CLICK) {
             if (ev.b < 0) break;   /* the red dot */
-            if (!count && btn_x >= 0 && ev.a >= btn_x && ev.a < btn_x + btn_w && ev.b >= btn_y && ev.b < btn_y + btn_h) { sign_in(); continue; }
+            if (del_x >= 0 && ev.a >= del_x && ev.a < del_x + jt_text_width(JT_FACE_BODY, "Delete") + 24 && ev.b >= btn_y && ev.b < btn_y + btn_h) { drop_draft(); draw(); flags = JT_POLL_PRESENT; continue; }
+            if (btn_x >= 0 && ev.a >= btn_x && ev.a < btn_x + btn_w && ev.b >= btn_y && ev.b < btn_y + btn_h) { sign_in(); continue; }
             if (ev.a < SIDE_W) { int b = (ev.b - (BOX_Y0 - 4)) / BOX_H; if (ev.b >= BOX_Y0 - 4) set_box(b); }
             else if (ev.a < SIDE_W + LIST_W && ev.b >= LIST_Y0) {
                 int hit = (ev.b - LIST_Y0) / ROW_H;
@@ -251,7 +285,10 @@ void _start(int argc, char **argv) {
             else if (k == JT_KEY_DOWN && sel < nvis - 1) { sel++; say("mail: sel=", sel); }
             else if (k == JT_KEY_LEFT) set_box(box - 1);
             else if (k == JT_KEY_RIGHT) set_box(box + 1);
-            else if (k == JT_KEY_ENTER) { if (!count) { sign_in(); continue; } open_row(sel); }
+            else if (k == 'd' && opened >= 0) drop_draft();
+            else if (k == JT_KEY_ENTER) { if (!count || (opened >= 0 && msgs[opened].sent == 2)) { sign_in(); continue; } open_row(sel); }
+        } else if (ev.kind == 6) {   /* JT_EV_RELOAD (user/notes.c) */
+            opened = -1; load(); rebuild(); newest_draft(); say("mail: reloaded n=", count);
         } else { flags = JT_POLL_PRESENT; continue; }
         draw();
         flags = JT_POLL_PRESENT;

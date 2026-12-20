@@ -175,6 +175,19 @@ void app_reload(const char *name) {   /* 16.2.0: a file this open app shows chan
         struct app *was = ap; ap = &apps[k]; app_push(6, 0, 0); ap = was;
     }
 }
+int app_tell(const char *name, const char *words, unsigned n) {   /* 30.4.0: new words for an app that is open (JT_SYS_ARGS), and JT_EV_RELOAD to read them; 0 when it is not open */
+    void ufile_args_now(unsigned slot, const char *s, unsigned n);   /* ufile.c */
+    for (unsigned k = 0; k < APP_SLOTS; k++) {
+        const struct user_app *c = apps[k].cur; unsigned i = 0;
+        if (!c) continue;
+        while (name[i] && name[i] == c->name[i]) i++;
+        if (name[i] || c->name[i]) continue;
+        ufile_args_now(k, words, n);
+        struct app *was = ap; ap = &apps[k]; app_push(6, 0, 0); ap = was;
+        return 1;
+    }
+    return 0;
+}
 static void st32(unsigned long a, unsigned v) { for (int i = 0; i < 4; i++) ((unsigned char *)a)[i] = (unsigned char)(v >> (8 * i)); }   /* any alignment: the pointer is the program's */
 /* JT_SYS_WINDOW_OPEN: only for an app the scheduler runs (the boot self-test gets -ENODEV, as i386 answers a program run
    from the text shell). The first call maps the buffer, zeroed, EL0 read-write and never executable, and puts the window up

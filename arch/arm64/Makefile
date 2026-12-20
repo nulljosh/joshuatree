@@ -184,7 +184,7 @@ SDOBJ = emmc.o fat.o ufile.o settings.o lang.o auth_kdf.o accounts.o login.o sud
 PISDOBJ = pi-emmc.o fat.o ufile.o pi-settings.o lang.o auth_kdf.o accounts.o login.o sudo.o limits.o home.o snap.o keychain.o age.o
 fat.o: ../../drivers/fat.c ../../drivers/fat.h ../../drivers/blockdev.h
 	$(SDCC) -c $< -o $@
-ufile.o: ufile.c home.h emmc.h ../../drivers/fat.h
+ufile.o: ufile.c samfiles.h ../../user/libjt/id3.h home.h emmc.h ../../drivers/fat.h
 	$(SDCC) -c $< -o $@
 # Settings (3.13.0): the choices, JT/SETTINGS.TXT and the version the About page shows, read from VERSION at build time.
 settings.o: settings.c audio.h emmc.h theme.h ../../drivers/fat.h ../../VERSION
@@ -248,7 +248,7 @@ ujt_stdlib.o: $(UJT)/stdlib.c $(UJT)/stdlib.h $(UJT)/ctype.h $(UJT)/string.h ../
 	$(UCC) -c $< -o $@
 ujt_wav.o: $(UJT)/wav.c $(UJT)/wav.h
 	$(UCC) -c $< -o $@
-ujt_mp3.o: $(UJT)/mp3.c $(UJT)/mp3.h $(UJT)/stdlib.h $(UJT)/string.h ../../third_party/minimp3/minimp3.h
+ujt_mp3.o: $(UJT)/mp3.c $(UJT)/mp3.h $(UJT)/id3.h $(UJT)/stdlib.h $(UJT)/string.h ../../third_party/minimp3/minimp3.h
 	$(UFPCC) -I../../third_party/minimp3 -c $< -o $@
 ujt_png.o: $(UJT)/png.c ../../drivers/png.c ../../drivers/inflate.c ../../drivers/png.h ../../drivers/inflate.h $(UJT)/stdlib.h $(UJT)/string.h
 	$(UCC) -c $< -o $@

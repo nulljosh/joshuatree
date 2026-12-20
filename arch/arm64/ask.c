@@ -311,7 +311,7 @@ void say_wrapped(const char *prefix, const char *s, unsigned n) {   /* browser.c
    A [[ ]] line it does not know is recorded as ACT_UNKNOWN (the kernel logs and ignores it); a long one, a fifth one,
    or one inside a sentence stays as plain text. */
 #define ACT_MAX 4
-#define ACT_LEN 80
+#define ACT_LEN 320   /* 30.4.0: an email's words fit (80 before) */
 #define ACT_UNKNOWN 0
 #define ACT_NOTE 1
 #define ACT_LED 2
@@ -333,14 +333,19 @@ void nimble_say(const char *q, unsigned n);   /* nimble.c: ask Nimble and print 
 void shortcut_act(const char *q, unsigned n);   /* below, 11.4.0: save a shortcut under a name the person typed */
 void remind_act(const char *q, unsigned n);     /* below, 16.2.0: a line in Reminders */
 void event_act(const char *q, unsigned n); void watch_act(const char *q, unsigned n);   /* below, 30.2.0: a day in Calendar, a symbol in Stocks */
+void town_act(const char *q, unsigned n); void mail_act(const char *q, unsigned n); void play_act(const char *q, unsigned n);   /* below, 30.4.0: Weather's town, a draft in Mail, a song in Music */
 static const struct plugin plugins[] = {
     { "nimble", "QUESTION", "web answer with sources", nimble_say },
     { "shortcut", "NAME = CMD; CMD", "save a shortcut", shortcut_act },
     { "remind", "TEXT", "adds TEXT (under 48 characters) to the Reminders list; it does not ring", remind_act },
     { "event", "DAY | TEXT", "adds TEXT (under 40 characters) to Calendar; DAY in the person's words (friday, jan 5), never worked out", event_act },
     { "watch", "SYMBOL", "adds a ticker symbol to the Stocks list", watch_act },
+    { "town", "TOWN", "the town the Weather app shows (here: where the Pi is)", town_act },
+    { "mail", "ADDRESS | SUBJECT | TEXT", "writes an email and leaves it unsent in Mail; the person sends it. Only to an address they typed", mail_act },
+    { "play", "SONG", "plays a song from the card in Music", play_act },
 };
 #define PLUGIN_N ((unsigned)(sizeof plugins / sizeof plugins[0]))
+#define SYS_MORE 2048            /* after SAM_SYSTEM: the language, the Pi's status and every plugin's line */
 #define ACT_PLUGIN 16            /* ACT_PLUGIN + i is plugins[i] */
 static int act_kind[ACT_MAX];
 static char act_text[ACT_MAX][ACT_LEN + 1];
@@ -596,8 +601,8 @@ static unsigned ask_ticks(void) { return wants_app() ? 2 * ASK_TICKS : ASK_TICKS
    The answer's length with *ans in reply, -1 when the service never answered (the caller tries the local model) and
    -2 for a failure it already printed. */
 static int direct_post(const struct samd_service *sv, const char *q, unsigned n, char *reply, char **ans) {
-    static char sys[sizeof SAM_SYSTEM + 1024];   /* 30.3.0: with a language, a status and five plugins 512 was nearly full, and what did not fit was dropped without a word */
-    static char req[SAMD_HIST_MAX + 2 * sizeof SAM_SYSTEM + 2048];
+    static char sys[sizeof SAM_SYSTEM + SYS_MORE];   /* what does not fit is dropped without a word: pi-actions-check.py counts the plugins' lines against it */
+    static char req[SAMD_HIST_MAX + 2 * sizeof SAM_SYSTEM + SYS_MORE + 1024];
     unsigned sn = 0, k = 0;
     for (const char *p = SAM_SYSTEM; *p; p++) sys[sn++] = *p;
     if (sam_named()) {   /* the Pi's address, clock and Wi-Fi go only to a service someone chose, never to the public default */
@@ -887,6 +892,34 @@ void watch_act(const char *q, unsigned n) {
     int r = !k || k < n ? -1 : watch_set(s, k, 1);
     act_said("watch", r < 0 ? "that is not a symbol" : r == 1 ? "It's in Stocks." : r == 2 ? "Stocks holds eight. Take one off first." : r == 3 ? "It is there already." : "The card did not take it.");
 }
+/* 30.4.0. The weather is fetched here in one go, as [[browse]] is: the turn is over and the next one waits for these words. */
+void town_act(const char *q, unsigned n) {
+    int here = n == 4 && starts(q, n, "here"); l_n = 0;
+    if (!here && !l_town_ok(q, n)) { act_said("town", "that is not a town"); return; }
+    if (!sd_ready()) { act_said("town", "There is no card in, so I can't keep that."); return; }
+    unsigned k = 0; for (; !here && k < n; k++) wx_town[k] = q[k];
+    wx_town[k] = 0; wx_tomorrow = 0; wx_keep = here ? 2 : 1;
+    if (here && !town_set("", 0)) { wx_keep = 0; act_said("town", "The card did not take it."); return; }
+    if (!here || feeds_weather_stale()) wx_fetch();
+    l_weather_text(); act_said("town", l_out);
+}
+void mail_act(const char *q, unsigned n) {   /* ADDRESS | SUBJECT | TEXT, only to an address the person typed (Turing's law 12, as [[save]]): a page she read cannot pick one */
+    unsigned a = 0, b, e, i; char to[64];
+    while (a < n && q[a] != '|') a++;
+    for (e = a; e && q[e - 1] == ' '; ) e--;
+    if (a == n || !l_address(q, e)) { act_said("mail", "it needs one address, a subject and the words"); return; }
+    for (i = 0; i < e; i++) to[i] = q[i];
+    to[e] = 0;
+    if (!named_in(sam_q, sam_qn, to)) { act_said("mail", "refused, the person did not type that address"); return; }
+    for (a++; a < n && q[a] == ' '; ) a++;
+    for (b = a; b < n && q[b] != '|'; ) b++;
+    for (e = b; e > a && q[e - 1] == ' '; ) e--;
+    if (b < n) for (b++; b < n && q[b] == ' '; ) b++;
+    else { b = a; e = a; }                     /* no second bar: the words alone */
+    if (b >= n) { act_said("mail", "it has no words"); return; }
+    act_said("mail", l_drafted(to, i, q + a, e - a, q + b, n - b));
+}
+void play_act(const char *q, unsigned n) { l_n = 0; act_said("play", l_played(q, n) ? l_out : "no song on the card is called that"); }
 /* ---- The chat view. Lines are kept as plain text, already wrapped; the window shows the newest ones above the input row. */
 #define TUI_LINES 160
 #define TUI_W 64

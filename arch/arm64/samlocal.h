@@ -94,17 +94,19 @@ static const char *l_sky(int c) {   /* Open-Meteo's WMO codes */
 }
 /* 26.24.0: the reading is fetched beside the desktop (ask.c, sam_net): l_weather says what is wanted, wx_fetch gets it there,
    l_weather_say answers. A town comes from the same place, asked by name. */
-int feeds_weather_of(const char *town, char *out, unsigned cap); int feeds_weather_stale(void);   /* feeds.c */
-static int wx_want, wx_tomorrow; static char wx_town[41], wx_text[1024];
+int feeds_weather_of(const char *town, char *out, unsigned cap); int feeds_weather_stale(void); int feeds_weather_put(const char *txt);   /* feeds.c */
+int town_set(const char *t, unsigned n); void app_reload(const char *name);   /* ufile.c, appwin.c */
+static int wx_want, wx_tomorrow, wx_keep;   /* wx_keep, 30.4.0: this town is to be Weather's own, once the service knows it */
+static char wx_town[41], wx_text[1024];
 static void wx_fetch(void) { wx_text[0] = 0; if (wx_town[0]) wx_text[feeds_weather_of(wx_town, wx_text, sizeof wx_text - 1)] = 0; else feeds_weather(); }
 static int l_weather_say(void);
 static int l_weather(int tomorrow, const char *town, unsigned tn) {
     unsigned k = 0; for (; k < tn && k < sizeof wx_town - 1; k++) wx_town[k] = town[k];
-    wx_town[k] = 0; wx_tomorrow = tomorrow;
+    wx_town[k] = 0; wx_tomorrow = tomorrow; wx_keep = 0;
     if (k || feeds_weather_stale()) { wx_want = 1; return 1; }
     return l_weather_say();
 }
-static int l_weather_say(void) {
+static void l_weather_text(void) {   /* into l_out: what to tell them */
     static char f[1024];
     int tomorrow = wx_tomorrow, n;
     if (wx_town[0]) { for (n = 0; wx_text[n]; n++) f[n] = wx_text[n]; } else n = feeds_read("WEATHER.TXT", f, sizeof f - 1);
@@ -121,13 +123,22 @@ static int l_weather_say(void) {
         else if (has_word(l, k, "d ") && days < 2) { v = l + 2; l_int(&v); dc[days] = l_int(&v); hi[days] = l_int(&v); lo[days] = l_int(&v); days++; }
         l += k; if (*l) l++;
     }
-    if (!have || (tomorrow && days < 2)) { l_put("I can't get the weather "); if (wx_town[0]) { l_put("for "); l_put(wx_town); l_put(" "); } l_put("right now."); return l_say(); }
+    if (wx_keep == 2) { wx_keep = 0; app_reload("weather"); l_put("Weather shows wherever you are again"); if (!have) { l_put("."); return; } l_put(": "); }
+    if (wx_keep) {
+        wx_keep = 0;
+        if (!have) { l_put("I can't find the weather for "); l_put(wx_town); l_put(", so nothing is changed."); return; }
+        unsigned k = 0; while (wx_town[k]) k++;
+        if (!town_set(wx_town, k)) { l_put("The card did not take it."); return; }
+        feeds_weather_put(wx_text); app_reload("weather");
+        l_put("Weather shows "); l_put(city); l_put(" now: ");
+    }
+    if (!have || (tomorrow && days < 2)) { l_put("I can't get the weather "); if (wx_town[0]) { l_put("for "); l_put(wx_town); l_put(" "); } l_put("right now."); return; }
     if (tomorrow) l_put("Tomorrow: "); else { l_num(temp); l_put(" degrees and "); }
     l_put(l_sky(tomorrow ? dc[1] : code)); l_put(" in "); l_put(city);
     if (days > tomorrow) { l_put(". High "); l_num(hi[tomorrow]); l_put(", low "); l_num(lo[tomorrow]); }
     l_put(".");
-    return l_say();
 }
+static int l_weather_say(void) { l_weather_text(); return l_say(); }
 static int l_clock(int date) {
     static const char *const dn[] = {"Thursday", "Friday", "Saturday", "Sunday", "Monday", "Tuesday", "Wednesday"};   /* 1 January 1970 was a Thursday */
     static const char *const mn[] = {"January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"};
@@ -300,16 +311,16 @@ static int l_timer(const char *q, unsigned n) {
     if (!l_lead(&q, &n, L_OF(word)) && !l_tail(q, &n, L_OF(end))) return 0;
     return (s = l_secs(q, n)) ? l_ring(s, "", 0) : 0;
 }
-#include "samapps.h"   /* 30.2.0: Calendar and Stocks */
+#include "samapps.h"   /* 30.2.0: Calendar and Stocks; 30.4.0: Weather, Mail and Music */
 static int l_do(const char *q, unsigned n) {
     static const char *const hello[] = {"hey", "hi", "ok", "okay", "sam", "samantha", "please", "can you", "could you", "would you", "will you", "i want you to", "i need you to", "just"};
     static const char *const bye[] = {" please", " for me", " thanks", " thank you", " sam", " samantha"};
     while (n && q[0] == ' ') { q++; n--; }
     while (n && q[n - 1] == ' ') n--;
     while (l_lead(&q, &n, L_OF(hello))) ;
-    if (l_later(q, n) || l_calendar(q, n) || l_stocks(q, n) || l_keep(q, n)) return 1;              /* before the end is trimmed: "remind me to call Sam" */
+    if (l_later(q, n) || l_calendar(q, n) || l_stocks(q, n) || l_town_set(q, n) || l_mail(q, n) || l_keep(q, n)) return 1;              /* before the end is trimmed: "remind me to call Sam" */
     while (l_tail(q, &n, L_OF(bye))) ;
-    return n && (l_timer(q, n) || l_volume(q, n) || l_open(q, n));
+    return n && (l_timer(q, n) || l_volume(q, n) || l_music(q, n) || l_open(q, n) || l_song(q, n));
 }
 /* "weather in langley", "the forecast for salt spring island tomorrow": where the town's name is in s, its length, or 0. Every
    word before it must be one of l_words, so "what is the best weather for skiing in banff" is still hers. */
