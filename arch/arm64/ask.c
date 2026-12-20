@@ -332,10 +332,13 @@ struct plugin { const char *name, *arg, *help; void (*run)(const char *text, uns
 void nimble_say(const char *q, unsigned n);   /* nimble.c: ask Nimble and print the answer and its sources */
 void shortcut_act(const char *q, unsigned n);   /* below, 11.4.0: save a shortcut under a name the person typed */
 void remind_act(const char *q, unsigned n);     /* below, 16.2.0: a line in Reminders */
+void event_act(const char *q, unsigned n); void watch_act(const char *q, unsigned n);   /* below, 30.2.0: a day in Calendar, a symbol in Stocks */
 static const struct plugin plugins[] = {
     { "nimble", "QUESTION", "web answer with sources", nimble_say },
     { "shortcut", "NAME = CMD; CMD", "save a shortcut", shortcut_act },
     { "remind", "TEXT", "adds TEXT (under 48 characters) to the Reminders list; it does not ring", remind_act },
+    { "event", "YYYY-MM-DD TEXT", "adds TEXT (under 40 characters) to that day in Calendar", event_act },
+    { "watch", "SYMBOL", "adds a ticker symbol to the Stocks list", watch_act },
 };
 #define PLUGIN_N ((unsigned)(sizeof plugins / sizeof plugins[0]))
 #define ACT_PLUGIN 16            /* ACT_PLUGIN + i is plugins[i] */
@@ -862,6 +865,20 @@ void ask_claude(const char *q, unsigned n) {   /* cmd.c: `llm PROMPT` */
 int ask_busy(void) { return sam_state != 0; }   /* cmd.c: `sam` is waiting on the service, so the network and the heap are taken */
 #include "samlocal.h"   /* 15.12.0: sums, the weather, the time, the date and "open X", answered here */
 void remind_act(const char *q, unsigned n) { const char *why = l_kept(0, q, n); kputs("remind: "); kputs(why); kputs("\n"); result_puts(why); result_puts("\n"); }
+static void act_said(const char *what, const char *why) { kputs(what); kputs(": "); kputs(why); kputs("\n"); result_puts(why); result_puts("\n"); }
+void event_act(const char *q, unsigned n) {
+    long day = 0; unsigned i = 11; l_n = 0;
+    while (i < n && q[i] == ' ') i++;
+    if (n < 12 || q[10] != ' ' || i >= n || q[4] != '-' || l_date(q, 10, 1, &day) != 1) { act_said("event", "it needs a date and a name"); return; }
+    l_event(q + i, n - i, day); act_said("event", l_out);
+}
+void watch_act(const char *q, unsigned n) {
+    char s[12]; unsigned k = 0;
+    for (; k < n && k < 10; k++) { char c = q[k]; if (c >= 'a' && c <= 'z') c -= 32; if (!((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' || c == '-')) break; s[k] = c; }
+    s[k] = 0;
+    int r = !k || k < n ? -1 : watch_set(s, k, 1);
+    act_said("watch", r < 0 ? "that is not a symbol" : r == 1 ? "It's in Stocks." : r == 2 ? "Stocks holds eight. Take one off first." : r == 3 ? "It is there already." : "The card did not take it.");
+}
 /* ---- The chat view. Lines are kept as plain text, already wrapped; the window shows the newest ones above the input row. */
 #define TUI_LINES 160
 #define TUI_W 64

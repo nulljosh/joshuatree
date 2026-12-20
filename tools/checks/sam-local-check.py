@@ -32,6 +32,17 @@ CASES = [
     ("how is weather in langley", "weather langley"), ("What's the weather in Salt Spring Island tomorrow?", "weather salt spring island"),
     ("whats the forecast for paris", "weather paris"), ("what is the weather in the morning", ""), ("what is the best weather for skiing in banff", ""),
     ("weather in vancouver this weekend", ""), ("whats the weather in paris on friday", ""), ("temperature in langley in celsius", ""), ("weather in north bay", "weather north bay"),
+    # 30.2.0: Calendar and Stocks. Today is Tuesday, 1 December 2026
+    ("add dentist to my calendar on friday", "event 2026-12-04 dentist"), ("Add Dinner with Mom to my calendar for December 24.", "event 2026-12-24 Dinner with Mom"),
+    ("schedule a haircut tomorrow", "event 2026-12-02 a haircut"), ("put Ferry on my calendar on the 18th of december", "event 2026-12-18 Ferry"),
+    ("add lunch on may 5 to my calendar", "event 2027-05-05 lunch"), ("could you schedule Book launch for Dec 15th please", "event 2026-12-15 Book launch"),
+    ("add leap day to my calendar february 29", "event 2028-02-29 leap day"), ("put rent on my calendar 2027-01-01", "event 2027-01-01 rent"),
+    ("add a nap to my calendar on tuesday", "event 2026-12-08 a nap"), ("create an event called Band practice on thursday", "event 2026-12-03 Band practice"),
+    ("add dentist to my calendar", "SAY Which day? Say it like this: add dentist to my calendar on Friday."), ("add x to my calendar on february 30", "SAY Which day? Say it like this: add dentist to my calendar on Friday."),
+    ("add golf to my calendar next friday", "SAY Do you mean December 4 or December 11? Say it with the date."),
+    ("add tesla to my stocks", "watch TSLA 1"), ("add SHOP to my watchlist", "watch SHOP 1"), ("take netflix off my stocks", "watch NFLX 0"), ("remove AC.TO from my stocks", "watch AC.TO 0"),
+    ("add potatoes to my stocks", "SAY I don't know that one's symbol. Say it in capitals: add SHOP to my stocks."), ("schedule", ""), ("schedule my week", ""), ("add soy to my stock pot", ""),
+    ("put the chicken in stock", ""), ("watch tesla stock", "watch TSLA 1"),
     # hers: nothing is done here
     ("make me a timer app", ""), ("set a timer for soon", ""), ("set a timer for 99999 hours", ""), ("how much longer", ""), ("stop", ""), ("make a game", ""),
     ("open a bank account", ""), ("run a marathon", ""), ("play", ""), ("open", ""), ("can you", ""), ("notes", ""), ("make a note app", ""),
@@ -64,11 +75,13 @@ TAIL = r"""
 int feeds_read(const char *l, char *b, unsigned c) { (void)l; (void)b; (void)c; return 0; } void feeds_weather(void) {} int feeds_weather_stale(void) { return 0; }
 int feeds_weather_of(const char *t, char *o, unsigned c) { (void)o; (void)c; snprintf(did, sizeof did, "weather %s", t); return 0; }
 void clock_local(unsigned long u, unsigned *h, unsigned *m, unsigned *mo, unsigned *d) { (void)u; *h = *m = *mo = *d = 1; }
-unsigned long cal_utc(void) { return 0; } unsigned long cal_local(void) { return 0; }
+unsigned long cal_utc(void) { return 20788UL * 86400 + 40000; } unsigned long cal_local(void) { return cal_utc(); }
 int audio_volume(void) { return vol; } void audio_set_volume(int v) { vol = v; snprintf(did, sizeof did, "vol %d", v); }
 int audio_mute(void) { strcpy(did, "mute"); return 0; }
 int note_add(const char *t, unsigned n) { snprintf(did, sizeof did, "note %.*s", (int)n, t); return 1; }
 int remind_add(const char *t, unsigned n) { snprintf(did, sizeof did, "remind %.*s", (int)n, t); return 1; }
+int event_add(const char *d, const char *t, unsigned n) { snprintf(did, sizeof did, "event %s %.*s", d, (int)n, t); return 1; }
+int watch_set(const char *s, unsigned n, int on) { snprintf(did, sizeof did, "watch %.*s %d", (int)n, s, on); return 1; }
 int timer_set(unsigned s, const char *l, unsigned n) { snprintf(did, sizeof did, "timer %u %.*s", s, (int)n, l); return 1; }
 unsigned timer_left(void) { return 0; } int timer_stop(void) { strcpy(did, "timer off"); return 1; }
 int main(int argc, char **argv) {
@@ -76,6 +89,7 @@ int main(int argc, char **argv) {
         did[0] = sum[0] = 0; vol = 50; wx_want = 0;
         if (argv[i][0] == '=') { int m = local_math(argv[i] + 1, (unsigned)strlen(argv[i] + 1)); printf("%d|%s\n", m, sum); continue; }
         int r = local_answer(argv[i], (unsigned)strlen(argv[i]));
+        if (r && !did[0]) snprintf(did, sizeof did, "SAY %s", l_out);
         if (wx_want) { wx_fetch(); (void)l_weather_say(); }
         printf("%d|%s\n", r, did);
     }
@@ -86,7 +100,7 @@ CASES += [("=" + q, want) for q, want in SUMS]
 with tempfile.TemporaryDirectory() as d:
     c, exe = os.path.join(d, "t.c"), os.path.join(d, "t")
     open(c, "w").write(HOST + src + TAIL)
-    cc = subprocess.run(["clang", "-O1", "-Wall", "-Wextra", "-Werror", "-fsanitize=address,undefined", c, "-o", exe], capture_output=True, text=True)
+    cc = subprocess.run(["clang", "-I", os.path.join(root, "arch/arm64"), "-O1", "-Wall", "-Wextra", "-Werror", "-fsanitize=address,undefined", c, "-o", exe], capture_output=True, text=True)
     if cc.returncode: print("FAIL: samlocal.h does not compile on the host\n" + cc.stderr[-2500:]); sys.exit(1)
     r = subprocess.run([exe] + [q for q, _ in CASES], capture_output=True, text=True)
 bad = r.stderr[-1500:] if r.returncode else ""
@@ -95,4 +109,4 @@ for (q, want), got in zip(CASES, r.stdout.split("\n")):
 if "--mutate" in sys.argv:
     print("PASS: --mutate: without the polite words, 'could you open notes' fails as it should" if bad else "FAIL: --mutate changed nothing"); sys.exit(0 if bad else 1)
 if bad: print("FAIL: " + bad); sys.exit(1)
-print("PASS: %d things people say: apps open, the volume moves, timers run, notes and reminders keep the words as typed, and the rest goes to the service" % len(CASES))
+print("PASS: %d things people say: apps open, the volume moves, timers run, notes, reminders and calendar days keep the words as typed, the stock list changes, and the rest goes to the service" % len(CASES))

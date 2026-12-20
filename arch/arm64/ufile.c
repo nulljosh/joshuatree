@@ -634,6 +634,75 @@ int remind_add(const char *t, unsigned n) {
     if (ok) app_reload("reminders");
     return full ? 2 : ok;
 }
+/* 30.2.0: Samantha keeps a day in Calendar and a symbol in Stocks (samapps.h), in the two apps' own files. EVENTS.TXT is one
+   "YYYY-MM-DD|text" line a day: a second thing on a day joins the first after a comma. WATCH.TXT is a symbol a line, and until
+   the person has changed it there is none, and Stocks shows its own eight (user/stocks_pi.c DEF_SYM). */
+#define EVENT_N 64       /* user/calendar.c EVENTS_MAX and EVENT_TEXT_MAX - 1 */
+#define EVENT_LEN 39
+int event_add(const char *date, const char *t, unsigned n) {
+    static char in[EVENT_N * 64 + 1], out[sizeof in + 64];
+    char walk[16] = "EVENTS.TXT", *leaf, hb[HOME_DIR_MAX + 1];
+    if (!n) return 0;
+    if (path_enter(walk, 1, &leaf, 1, cur_home(hb))) return 0;
+    int got = fat_read_file(leaf, in, sizeof in - 1), r = 0;
+    unsigned o = 0, days = 0, put = 0;
+    if (got < 0) got = 0;
+    if (got < (int)sizeof in - 1) {   /* a longer file is not one this can rewrite whole: left alone */
+        r = 1;
+        for (int i = 0, e; i < got; i = e + 1) {
+            for (e = i; e < got && in[e] != '\n'; ) e++;
+            int end = e; while (end > i && (in[end - 1] == '\r' || in[end - 1] == ' ')) end--;
+            if (end == i) continue;
+            for (int k = i; k < end; k++) out[o++] = in[k];
+            int same = !put && end - i >= 11; for (int k = 0; same && k < 10; k++) same = in[i + k] == date[k];
+            if (same) {
+                unsigned had = (unsigned)(end - i - 11);
+                if (had + (had ? 2 : 0) >= EVENT_LEN) { r = 2; break; }
+                if (had) { out[o++] = ','; out[o++] = ' '; had += 2; }
+                if (had > 2 && had + n > EVENT_LEN) { r = 2; break; }   /* half of a second thing would read as something else */
+                for (unsigned k = 0; k < n && had < EVENT_LEN; k++, had++) out[o++] = t[k] == '|' || t[k] == '\n' ? ' ' : t[k];
+                put = 1;
+            }
+            out[o++] = '\n'; days++;
+        }
+        if (r == 1 && !put) {
+            if (days >= EVENT_N) r = 3;
+            else { for (int k = 0; k < 10; k++) out[o++] = date[k]; out[o++] = '|'; for (unsigned k = 0; k < n && k < EVENT_LEN; k++) out[o++] = t[k] == '|' || t[k] == '\n' ? ' ' : t[k]; out[o++] = '\n'; }
+        }
+        if (r == 1) r = fat_replace_file(leaf, out, o) ? 1 : 0;
+    }
+    path_leave();
+    if (r == 1) app_reload("calendar");
+    return r;
+}
+int watch_set(const char *sym, unsigned n, int on) {
+    static const char start[] = "AAPL\nMSFT\nGOOGL\nAMZN\nTSLA\nNVDA\nMETA\nNFLX\n";
+    char in[256], out[8 * 12 + 16], walk[16] = "WATCH.TXT", *leaf, hb[HOME_DIR_MAX + 1];
+    if (!n || n > 10) return 0;
+    if (path_enter(walk, 1, &leaf, 1, cur_home(hb))) return 0;
+    int got = fat_read_file(leaf, in, sizeof in - 1), r;
+    if (got <= 0) for (got = 0; start[got]; got++) in[got] = start[got];
+    unsigned o = 0, rows = 0, was = 0;
+    for (int i = 0, e; i < got && rows < 8; i = e + 1) {
+        for (e = i; e < got && in[e] != '\n' && in[e] != '\r'; ) e++;
+        unsigned l = (unsigned)(e - i), same = l == n;
+        if (!l || l > 10) continue;
+        for (unsigned k = 0; same && k < n; k++) same = in[i + (int)k] == sym[k];
+        was |= same;
+        if (same && !on) continue;
+        for (unsigned k = 0; k < l; k++) out[o++] = in[i + (int)k];
+        out[o++] = '\n'; rows++;
+    }
+    if (on ? was : !was) r = 3;
+    else if (on && rows >= 8) r = 2;
+    else {
+        if (on) { for (unsigned k = 0; k < n; k++) out[o++] = sym[k]; out[o++] = '\n'; }
+        r = fat_replace_file(leaf, out, o) ? 1 : 0;
+    }
+    path_leave();
+    if (r == 1) app_reload("stocks");
+    return r;
+}
 /* 16.2.0: the release image carries plankc (userapps.S) and its runtime. The runtime goes where plankc reads it, PLANKC/RT.PK in
    the app root, when the one there is missing or another version's. Nothing in a build without PLANKC_APP=. */
 extern const char plankc_rt[]; extern const unsigned long plankc_rt_len;

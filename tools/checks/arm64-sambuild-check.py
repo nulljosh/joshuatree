@@ -67,6 +67,7 @@ try:
     def mt(*a): return subprocess.run([a[0], "-i", f"{card}@@{PART * 512}", *map(str, a[1:])], capture_output=True, env=MT)
     (tmp / "REMINDER.TXT").write_text("0 pay rent\n1 buy eggs\n")
     mt("mmd", "::JT"); mt("mcopy", "-o", tmp / "REMINDER.TXT", "::JT/REMINDER.TXT")
+    (tmp / "EVENTS.TXT").write_text("2026-12-18|Ferry\n2026-12-20|Hike\n"); mt("mcopy", "-o", tmp / "EVENTS.TXT", "::JT/EVENTS.TXT")
     log, sock = tmp / "uart", tmp / "qmp"
     q = subprocess.Popen(["qemu-system-aarch64", "-machine", "virt", "-cpu", "cortex-a72", "-m", "256", "-global", "virtio-mmio.force-legacy=false",
                           "-netdev", "user,id=n", "-device", "virtio-net-device,netdev=n", "-device", "ramfb", "-device", "virtio-keyboard-device",
@@ -118,13 +119,24 @@ try:
     del calls[:]
     for q_, want in (("sam take a note Buy milk", "sam: It's in Notes."), ("sam remind me to call Sam", "sam: It's in Reminders."), ("sam could you open sun please", "sam: OK.")):
         n = len(uart()); ask(q_); check(q_ + ": " + want, wait_for(want, 30, n), uart()[n:][-300:])
-    check("her app opened again and the service heard none of the three", wait_for("M3c app sun exit 0", 30, n) and calls == [], calls)
+    her_app = wait_for("M3c app sun exit 0", 30, n)
+    for q_, want in (("sam add dentist to my calendar on january 8 2027", "sam: It's in Calendar, Friday, January 8."), ("sam schedule pack bags for december 18 2026", "sam: It's in Calendar, Friday, December 18."),
+                     ("sam take netflix off my stocks", "sam: NFLX is out of Stocks."), ("sam add shopify to my stocks", "sam: SHOP is in Stocks."), ("sam add uber to my stocks", "sam: Stocks holds eight.")):
+        n = len(uart()); ask(q_); check(q_ + ": " + want, wait_for(want, 30, n), uart()[n:][-300:])
+    check("her app opened again and the service heard none of these", her_app and calls == [], calls)
     n = len(uart()); ask("sam set a timer for 2 seconds")
     check("a timer rings in the menu bar", wait_for("sam: Timer set for 2 seconds.", 30, n) and wait_for("notice: Time is up", 30, n) and calls == [], uart()[n:][-300:])
+    script[:] = ["Both done.\n[[event 2027-02-14 Dinner]]\n[[watch NFLX]]\n[[event 2027-02-30 Never]]", "OK. THIRDWORD"]
+    n = len(uart()); ask("sam plan my valentines day"); wait_for("THIRDWORD", 120, n)
+    check("her own [[event]] and [[watch]] run, and a day that is not one is refused", "event: It's in Calendar, Sunday, February 14." in uart()[n:] and "watch: Stocks holds eight." in uart()[n:]
+          and "event: it needs a date and a name" in uart()[n:], uart()[n:][-600:])
     check("no kernel crash", "KERNEL CRASH" not in uart(), uart()[-600:])
     q.kill(); q.wait(); q = None
     check("the note is a note", mt("mtype", "::JT/NOTES/NOTES/N0000001.TXT").stdout.strip() == b"Buy milk", mt("mtype", "::JT/NOTES/NOTES/N0000001.TXT").stdout)
     check("the reminder sits above the done one", mt("mtype", "::JT/REMINDER.TXT").stdout.replace(b"\r", b"") == b"0 pay rent\n0 call Sam\n1 buy eggs\n", mt("mtype", "::JT/REMINDER.TXT").stdout)
+    check("Calendar's file has the new days, and the second thing on a day joins the first", mt("mtype", "::JT/EVENTS.TXT").stdout.replace(b"\r", b"")
+          == b"2026-12-18|Ferry, pack bags\n2026-12-20|Hike\n2027-01-08|dentist\n2027-02-14|Dinner\n", mt("mtype", "::JT/EVENTS.TXT").stdout)
+    check("Stocks' file is the list she changed", mt("mtype", "::JT/WATCH.TXT").stdout.split() == b"AAPL MSFT GOOGL AMZN TSLA NVDA META SHOP".split(), mt("mtype", "::JT/WATCH.TXT").stdout)
     check("the image put its runtime on the card", mt("mtype", "::JT/PLANKC/RT.PK").stdout.replace(b"\r", b"") == (root / "user/plankc/rt.pk").read_bytes().replace(b"\r", b""))
     check("the card holds her code, JT/SUN.PK, and JT/APPS/SUN.APP", mt("mtype", "::JT/SUN.PK").returncode == 0 and mt("mtype", "::JT/APPS/SUN.APP").returncode == 0)
 finally:

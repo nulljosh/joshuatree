@@ -745,6 +745,7 @@ void _start(int argc, char **argv) {
             if (ev.a < 0 || ev.b < 0 || ev.a >= (int)win.width || ev.b >= (int)win.height) break; /* chrome X or dock */
             on_click(ev.a, ev.b); draw(); flags = JT_POLL_PRESENT; continue;
         }
+        if (ev.kind == 6 && !unsaved) { load(); draw(); flags = JT_POLL_PRESENT; continue; }   /* 30.2.0, JT_EV_RELOAD (user/notes.c): Samantha kept a day */
         if (ev.kind != JT_EV_KEY) { flags = JT_POLL_PRESENT; continue; }
         if (on_key(ev.a)) break;
         draw(); flags = JT_POLL_PRESENT;

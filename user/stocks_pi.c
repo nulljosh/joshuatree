@@ -291,6 +291,8 @@ void _start(int argc, char **argv) {
                 int row = (my - (TOP + 28)) / ROW_H;
                 if (first + row < nrows && row < rows_visible()) { sel = first + row; draw(); }
             }
+        } else if (ev.kind == 6) {   /* 30.2.0, JT_EV_RELOAD (user/notes.c): Samantha changed the list */
+            watch_load(); fetch(); load(); draw(); flags = JT_POLL_PRESENT; continue;
         } else if (ev.kind == JT_EV_KEY) {
             if (adding) {   /* 7.7.0: typing a symbol to add */
                 int n = 0; while (adding_buf[n]) n++;

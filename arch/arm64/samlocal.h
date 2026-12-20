@@ -298,13 +298,14 @@ static int l_timer(const char *q, unsigned n) {
     if (!l_lead(&q, &n, L_OF(word)) && !l_tail(q, &n, L_OF(end))) return 0;
     return (s = l_secs(q, n)) ? l_ring(s, "", 0) : 0;
 }
+#include "samapps.h"   /* 30.2.0: Calendar and Stocks */
 static int l_do(const char *q, unsigned n) {
     static const char *const hello[] = {"hey", "hi", "ok", "okay", "sam", "samantha", "please", "can you", "could you", "would you", "will you", "i want you to", "i need you to", "just"};
     static const char *const bye[] = {" please", " for me", " thanks", " thank you", " sam", " samantha"};
     while (n && q[0] == ' ') { q++; n--; }
     while (n && q[n - 1] == ' ') n--;
     while (l_lead(&q, &n, L_OF(hello))) ;
-    if (l_later(q, n) || l_keep(q, n)) return 1;              /* before the end is trimmed: "remind me to call Sam" */
+    if (l_later(q, n) || l_calendar(q, n) || l_stocks(q, n) || l_keep(q, n)) return 1;              /* before the end is trimmed: "remind me to call Sam" */
     while (l_tail(q, &n, L_OF(bye))) ;
     return n && (l_timer(q, n) || l_volume(q, n) || l_open(q, n));
 }
