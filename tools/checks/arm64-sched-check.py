@@ -101,11 +101,13 @@ __attribute__((section(".text.start"), used))
     if (p1 < 0 || p2 < 0) { say("lead: no spin\n"); jt_exit(1); }
     compute(50);   /* all three under way */
     int n = jt_procs(a, 8); compute(400); int m = jt_procs(b, 8);
-    say("lead: shares");
+    char line[200]; int at = 0;   /* one write: a runner put the kernel's own lines between the pieces, and the check read half of it (30.7.0) */
+#define PUT(t) do { for (const char *c = (t); *c && at < 190; ) line[at++] = *c++; line[at] = 0; } while (0)
+    PUT("lead: shares");
     for (int i = 0; i < m; i++) for (int j = 0; j < n; j++) if (b[i].pid == a[j].pid && b[i].pid) {
-        if (b[i].name[0] == 'l' || b[i].name[0] == 's') { say(" "); say(b[i].name); say("="); num(b[i].busy_ms - a[j].busy_ms); }
+        if (b[i].name[0] == 'l' || b[i].name[0] == 's') { char d[12]; int k = 11; unsigned v = b[i].busy_ms - a[j].busy_ms; d[k] = 0; do { d[--k] = '0' + v % 10; v /= 10; } while (v); PUT(" "); PUT(b[i].name); PUT("="); PUT(d + k); }
     }
-    say("\n"); jt_exit(0);
+    PUT("\n"); say(line); jt_exit(0);
 }
 """)
 def busy_sum():   # busy.c's sum, in chunks so it stays a few seconds
