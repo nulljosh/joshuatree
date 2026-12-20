@@ -81,6 +81,31 @@ jobs:
             tools/film/clips/*.mp4
           retention-days: 7
 
+  # [offline] (30.0.0): the trailer's shot of Samantha with no network, tools/film/offline.py, with her real models, and the
+  # quick shots of games from tools/film/hero.py. Comes back as the "offline" artifact.
+  offline:
+    if: contains(github.event.head_commit.message, '[offline]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
+          sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends clang lld qemu-system-arm python3-pil ffmpeg mtools dosfstools
+      - name: Her models, as the Pi fetches them
+        run: |
+          curl -sSfLO https://github.com/${{ github.repository }}/releases/download/model-1/SAMANTHA.LLM
+          curl -sSfLO https://github.com/${{ github.repository }}/releases/download/hearing-1/HEARING.STT
+      - name: Samantha, with no network
+        run: python3 tools/film/offline.py out SAMANTHA.LLM HEARING.STT
+      - name: The quick shots
+        if: always()
+        run: python3 tools/film/hero.py film out bricks snake chess paddle launchpad
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: offline, path: out/, retention-days: 7 }
+
   # [film] (17.0.0): the landing film for a new major, tools/film/build.py, and the book's two PDFs
   # (tools/gen/gen-book.py --pdf). On macOS, for the title face (Charter) and Chrome. Comes back as the
   # "landing-film" artifact: commit it yourself, as with the shots.

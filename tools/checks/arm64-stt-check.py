@@ -99,6 +99,10 @@ try:
             check("it ran beside the desktop", "nettask: done" in out, out[-300:])
             check("the words reach her", re.search("samantha: no|sam: ", out), out[-300:])
             b.wait("%", 5); out = b.speak("you: "); check("again, from memory: the same words", squash(words(out) or "") == squash(want), out[-300:])
+            at = len(b.uart())   # 30.0.1: the same in her own window, where only what was said shows
+            for k in ("s", "a", "m", "ret"): b.cmd("send-key", keys=[{"type": "qcode", "data": k}]); time.sleep(.2)
+            check("her chat view opens", b.wait(r"tui\| view", 10, at)); out = b.speak(r"tui\| line you: .*\n(.*\n)*tui\| view"); lines = re.findall(r"tui\| line (.*)", out)
+            check("held Space there too: your words are a line of the conversation, the timing is not", any(l.startswith("you: " + want.split()[0]) for l in lines) and not [l for l in lines if l.startswith("hear: ")], lines)
         broken = bytearray(whole); broken[size // 2] ^= 1
         for name, blob in (("a changed byte", bytes(broken)), ("a file cut short", whole[:size - 5000])):
             with Boot(name.replace(" ", ""), card("bad", blob, pcm)) as b: out = b.speak("damaged or unfinished", 20); check(name + ': "damaged or unfinished"', "damaged or unfinished" in out and "you: " not in out, out[-300:])

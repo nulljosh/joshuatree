@@ -9,6 +9,7 @@ The real model answers real questions in .github/workflows/model.yml, where ther
   1. With a network and nobody at the service: `sam QUESTION` says so, then answers with the model; `llm QUESTION` asks it
      straight away, and a question it was asked before gets the same answer from what it kept of the last one.
   2. No network card: `sam QUESTION` says "no network" and answers. The file lies on the card in pieces.
+     In the chat view the answer stands alone: no service, token and timing lines stay in the log (30.0.1).
   3. A byte changed, a file cut short, no file, and a machine with too little memory each get their own plain line, no answer.
   4. `llm get` with no model on the card: the file comes from a server that sends slowly, is interrupted by a question to
      Samantha (who is answered first), goes on from the byte it had, loses the connection, and goes on again. The card then
@@ -175,6 +176,9 @@ try:
     with Boot("nonet", card("pieces", whole, pieces=True)) as b:
         out = b.ask("sam " + SECOND)
         check("no network: she says so and answers, from a file in pieces on the card", "no network" in out and right(out, SECOND), detail(out, SECOND))
+        b.ask("sam", r"tui\| input", 10); out = b.ask(FIRST); b.wait(r"tui\| view", 5); lines = re.findall(r"tui\| line (.*)", out)
+        check("the chat view has your line and her answer, and none of how she got there", any(l.startswith("sam: ") for l in lines) and "you: " + FIRST in lines and not [l for l in lines if re.match("samantha: |llm: ", l)], lines)
+        b.ask("again", r"tui\| head", 30); check("its header says where the answer came from", re.search(r"tui\| head Samantha +on this computer", b.uart()), re.findall(r"tui\| head.*", b.uart()))
     broken = bytearray(whole); broken[size // 2] ^= 1
     for name, blob, mem, line in (("a changed byte", bytes(broken), 1280, "damaged or unfinished"), ("a file cut short", whole[:size - 5000], 1280, "damaged or unfinished"),
                                   ("no file", None, 1280, "no model on the card"), ("a save that did not finish", bytes(size), 1280, "no model on the card"), ("too little memory", whole, 512, "needs a Pi with 4 GB")):

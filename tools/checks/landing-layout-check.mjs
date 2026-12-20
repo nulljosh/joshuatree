@@ -46,7 +46,7 @@ const realApps = names.filter(n => !['Apps', 'Trash', 'Settings', 'Compose'].inc
 console.log(`APPS[] has ${realApps} real apps`);
 
 const overlap = (a, b) => a.x < b.x + b.w - 0.5 && b.x < a.x + a.w - 0.5 && a.y < b.y + b.h - 0.5 && b.y < a.y + a.h - 0.5;
-const KEY = ['Tech specs', 'Protected apps', 'Dev kit waitlist'];
+const KEY = ['Tech specs', 'Protected apps', 'Dev kit waitlist', 'Samantha, offline', 'The trailer'];
 const realNames = names.filter(n => !['Apps', 'Trash', 'Settings', 'Compose'].includes(n));
 
 const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
@@ -86,7 +86,7 @@ try {
         const s = document.querySelector(`section[aria-label="${k}"]`);
         return [k, s ? +getComputedStyle(s).opacity : null];
       });
-      const want = document.querySelector('section[aria-label="Dev kit waitlist"]');
+      const want = document.querySelector('section[aria-label="The trailer"]');   // 30.0.1: its own section, big
       return {
         facts, counts, sections,
         linkColor: ls && ls.color, bodyColor: body,
@@ -125,9 +125,9 @@ try {
       if (o === null) fail(`${tag}: section "${k}" missing`);
       else if (!(o > 0)) fail(`${tag}: section "${k}" is invisible on load (opacity ${o})`);
     }
-    // 5. Want one
-    if (!d.ad) fail(`${tag}: "Want one?" has no joshua-tree-ad video`);
-    if (d.videos !== 1) fail(`${tag}: "Want one?" should hold exactly one film, found ${d.videos}`);
+    // 5. The trailer
+    if (!d.ad) fail(`${tag}: the trailer section has no joshua-tree-ad video`);
+    if (d.videos !== 1) fail(`${tag}: the trailer section should hold exactly one film, found ${d.videos}`);
     // 6. 13.21.3: the local nav stays pinned and links only to real sections.
     const nv = await page.evaluate(() => {
       scrollTo(0, 3000);

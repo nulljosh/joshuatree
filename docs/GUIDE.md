@@ -133,7 +133,7 @@ sudo cat jt/home/bob/NOTE.TXT    # another person's folder, as admin
 
 ### Samantha
 
-Samantha needs no Mac. The Pi sends your question straight to the AI service over its own HTTPS and runs her actions itself. By default that is Turing's hosted Samantha, `turing.jaybulb.com`, which needs no key and spends no Claude credit. If Wi-Fi is down, she cannot answer. While she thinks the desktop carries on. The Pi itself does sums, also in words (`sam nine plus ten`), and looks up the weather, here or in a town you name (`sam weather in langley`).
+Samantha needs no Mac. The Pi sends your question straight to the AI service over its own HTTPS and runs her actions itself. By default that is Turing's hosted Samantha, `turing.jaybulb.com`, which needs no key and spends no Claude credit. With no internet she answers from a small model on the card, once you have downloaded it: Settings, Samantha, Download (about 580 MB with her hearing, on a 4 GB Pi). It knows less than the hosted one and gets more wrong. While she thinks the desktop carries on. The Pi itself does sums, also in words (`sam nine plus ten`), and looks up the weather, here or in a town you name (`sam weather in langley`).
 
 To use another service, put `JT/SAMANTHA.TXT` on the card. It has a `url=https://HOST/PATH` line and, if the service needs one, a `token=` line. The service must take the chat shape Turing's servers take (`/api/chat` or `/v1/chat/completions`). `tools/flash-pi.sh` writes the file from `~/.config/joshuatree/samantha.txt` (`chmod 600` it, never commit it). The token is never printed.
 

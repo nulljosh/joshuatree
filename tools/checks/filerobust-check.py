@@ -59,6 +59,8 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from textshell import to_shell
 
 ROOT = Path(__file__).resolve().parents[2]
 KERNEL = os.environ.get("JT_KERNEL", "kernel.elf")
@@ -320,10 +322,7 @@ def boot_and_run(disk_path, commands, workdir, boot_name, per_cmd_sleep=2, hang_
         cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, text=True,
     )
     try:
-        time.sleep(3)
-        proc.stdin.write("sendkey ctrl-alt-backspace\n")  # plain esc on a bare desktop is now a no-op, kernel.c gui_run
-        proc.stdin.flush()
-        time.sleep(1)
+        to_shell(lambda s: (proc.stdin.write(s), proc.stdin.flush()), serial_path)
         for cmd in commands:
             _send_keys(proc, cmd)
             time.sleep(per_cmd_sleep)

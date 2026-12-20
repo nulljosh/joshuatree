@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Joshua Tree, a computer built from scratch</title>
-<meta name="description" content="A whole computer, built from nothing: its own desktop, its own network, its own files, and a real text editor. Free, and open for you to help build.">
+<meta name="description" content="A whole computer, built from nothing: its own kernel, desktop, browser and apps, and an assistant that works with no internet. Free and open source.">
 <meta property="og:title" content="Joshua Tree">
-<meta property="og:description" content="A whole computer, built from nothing: its own desktop, its own network, its own files, and a real text editor. Free, and open for you to help build.">
+<meta property="og:description" content="A whole computer, built from nothing: its own kernel, desktop, browser and apps, and an assistant that works with no internet. Free and open source.">
 <meta property="og:image" content="https://joshuatree.jaybulb.com/og-image.png">
 <meta property="og:image:alt" content="The Joshua Tree mark, a Joshua tree with its branches raised like arms, on a cream background">
 <meta property="og:url" content="https://joshuatree.jaybulb.com/">
@@ -14,7 +14,7 @@
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Joshua Tree">
-<meta name="twitter:description" content="A whole computer, built from nothing: its own desktop, its own network, its own files, and a real text editor. Free, and open for you to help build.">
+<meta name="twitter:description" content="A whole computer, built from nothing: its own kernel, desktop, browser and apps, and an assistant that works with no internet. Free and open source.">
 <meta name="twitter:image" content="https://joshuatree.jaybulb.com/og-image.png">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="icon" type="image/png" sizes="280x280" href="mark.png">
@@ -374,17 +374,38 @@ p,li,.sub{text-wrap:pretty}
   #hero-poster[hidden], html.no-poster #hero-poster { display: none; }
   #hero-poster picture, #hero-poster img { display: block; width: 100%; height: 100%; object-fit: cover; }
   /* The still poster reads as a video that never started, so the real demo gets its own visible way in. */
-  /* Bento: mixed spans, headline first, flat accent tints (Dribbble "Today" shot, 2026-10-18). */
-  #pi .tile-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); max-width: 960px; margin: 0 auto; }
-  #pi .tile { grid-column: span 2; }
-  #pi .tile:nth-child(1) { grid-column: span 4; }
-  #pi .tile:nth-child(6) { grid-column: span 6; }
-  #pi .tile:nth-child(1), #pi .tile:nth-child(6) { background: color-mix(in srgb, var(--accent) 14%, var(--card)); border-color: transparent; }
-  #pi .tile:nth-child(8) { grid-column: span 6; background: transparent; }
+  /* 30.0.1: two big tiles for the apps, two and then three for the Pi. */
+  #pi .tile-grid, .apps-section .tile-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); max-width: 1080px; margin: 0 auto; }
+  #pi .tile, .apps-section .tile { grid-column: span 2; }
+  #pi .tile:nth-child(-n+2), .apps-section .tile:nth-child(-n+2) { grid-column: span 3; }
+  #pi .tile:nth-child(-n+2) { background: color-mix(in srgb, var(--accent) 14%, var(--card)); border-color: transparent; }
   #pi .tile p { padding: var(--s24); color: var(--sub); }
   #pi .tile p strong { display: block; margin-bottom: var(--s8); color: var(--fg); font-size: var(--t22); line-height: var(--lh22); letter-spacing: var(--tr22); }
-  #pi .tile:nth-child(1) p strong, #pi .tile:nth-child(6) p strong { font-size: var(--t28); line-height: var(--lh28); letter-spacing: var(--tr28); }
-  @media (max-width: 760px) { #pi .tile-grid { grid-template-columns: 1fr; } #pi .tile, #pi .tile:nth-child(n) { grid-column: auto; } }
+  .apps-section .tile p { padding: var(--s16) var(--s16) 20px; color: var(--sub); }
+  .apps-section .tile p strong { color: var(--fg); }
+  @media (max-width: 760px) { #pi .tile-grid, .apps-section .tile-grid { grid-template-columns: 1fr; } #pi .tile:nth-child(n), .apps-section .tile:nth-child(n) { grid-column: auto; } }
+  /* 30.0.1: Samantha with no network: her window, and three things about it. */
+  .sam-section { --fg: #f4f3ec; --sub: #c3b6a4; --border: #4a3a2f; box-sizing: border-box; width: calc(100% - 24px); max-width: 1416px; margin: var(--s64) auto; padding: var(--s96) 20px; border-radius: 28px; background: #261a13; color: var(--fg); }
+  .sam-grid { max-width: 1080px; margin-inline: auto; }
+  @media (prefers-color-scheme: dark) { .sam-section { background: #221a14; } }
+  #pi, .apps-section { max-width: 1120px; }
+  .sam-section h2, .film-section h2 { font-size: var(--t36); line-height: var(--lh36); font-weight: 600; letter-spacing: -0.02em; text-align: center; margin: 0 0 12px; }
+  .sam-section > .sub, .film-section > .sub { text-align: center; color: var(--sub); font-size: var(--t17); line-height: var(--lh17); letter-spacing: var(--tr17); max-width: 46ch; margin: 0 auto 40px; text-wrap: balance; }
+  .sam-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--s48); align-items: center; }
+  .sam-grid img { display: block; width: 100%; height: auto; border-radius: 14px; border: 1px solid var(--border); }
+  .sam-facts p { margin: 0 0 var(--s24); color: var(--sub); font-size: var(--t17); line-height: var(--lh17); letter-spacing: var(--tr17); }
+  .sam-facts p strong { display: block; color: var(--fg); }
+  .sam-facts .sam-note { margin: 0; font-size: var(--t13); line-height: var(--lh13); letter-spacing: var(--tr13); }
+  .film-section { max-width: 1000px; margin: 0 auto; padding: 24px 20px 48px; }
+  .film-section .ad-video { margin-top: 0; }
+  @media (max-width: 760px) { .sam-section { padding: var(--s64) 20px; margin-block: var(--s48); } .sam-grid { grid-template-columns: 1fr; gap: var(--s24); } .sam-section h2, .film-section h2 { font-size: var(--t28); line-height: var(--lh28); letter-spacing: var(--tr28); } }
+  .build-how { margin: 40px 0 0; border-block: 1px solid var(--border); }
+  .build-how summary { display: flex; align-items: center; justify-content: space-between; min-height: 56px; padding: 8px 4px; font-size: var(--t17); line-height: var(--lh17); font-weight: 600; cursor: pointer; list-style: none; border-radius: 8px; }
+  .build-how summary::-webkit-details-marker { display: none; }
+  .build-how summary::after { content: ""; flex: none; width: 9px; height: 9px; margin-right: 6px; border-right: 2px solid var(--sub); border-bottom: 2px solid var(--sub); transform: rotate(45deg); }
+  .build-how[open] summary::after { transform: rotate(-135deg); }
+  .build-how summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .build-how .build-steps { margin: 16px 0 32px; }
   #pi a { color: var(--accent); font-weight: 600; text-decoration: none; }
   .poster-skip { position: absolute; z-index: 5; right: 16px; top: 16px; padding: 8px 14px; border-radius: 999px; background: rgba(0,0,0,0.55); color: #fff; font-size:var(--t13); font-weight: 600; text-decoration: none; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);line-height:var(--lh13);letter-spacing:var(--tr13)}
   .poster-skip:hover { background: rgba(0,0,0,0.75); }
@@ -553,17 +574,13 @@ p,li,.sub{text-wrap:pretty}
   .neo-link { display: block; }
   .neo-cap a { color: var(--accent2); text-decoration: none; font-weight: 600; }
   .neo-cap a:hover { text-decoration: underline; }
-  .protected { padding: 72px 20px 48px; max-width: 640px; margin: 0 auto; text-align: center; }
-  .protected h2 { text-wrap: balance; font-size:var(--t36); font-weight: 600; letter-spacing: -0.02em; margin: 0 0 12px;line-height:var(--lh36)}
-  .protected p { color: var(--sub); font-size:var(--t17); line-height:var(--lh17); margin: 0 auto; max-width: 52ch; ;letter-spacing:var(--tr17)}
-  @media (max-width: 700px) { .protected h2 { font-size:var(--t28);line-height:var(--lh28);letter-spacing:var(--tr28)} }
   .neo-cap { margin: 10px 0 0; font-size:var(--t15); color: var(--sub);line-height:var(--lh15);letter-spacing:var(--tr15)}
   .audience { max-width: 480px; margin: 0 auto 12px; }
   .waitlist-section { padding: 24px 20px 72px; text-align: center; }
   .waitlist-section h2 { font-size:var(--t36); letter-spacing: -0.03em; margin: 0 0 12px;line-height:var(--lh36)}
   .waitlist-card { max-width: 480px; margin: 0 auto; }
   /* 8.0: build a Nimbus. 26.22.0: the three together, then the plans as a blueprint (docs/hardware/nimbus_pack.py), then the steps. */
-  .build-section { max-width: 1040px; margin: 0 auto; padding: 24px 20px 88px; }
+  .build-section { max-width: 1120px; margin: 0 auto; padding: 24px 20px 88px; }
   .build-section h2 { font-size:var(--t36); line-height:var(--lh36); letter-spacing: -0.03em; margin: 0 0 12px; text-align: center; }
   .build-section > .sub { max-width: 60ch; margin: 0 auto; text-align: center; color: var(--sub); }
   .build-prints { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 40px 0 0; }
@@ -693,6 +710,7 @@ p,li,.sub{text-wrap:pretty}
   .hero-card.zooming > :not(.hero-shot) { opacity: 0; transform: translateY(-12px) scale(0.98); transition: opacity .45s ease, transform .45s ease; }
   body.zooming .localnav { opacity: 0; transition: opacity .3s ease; }
   body.zooming { overflow: hidden; }
+  @media (min-width: 761px) { .sam-section h2, .film-section h2, .app-features h2, .build-section h2, .waitlist-section h2, .specs > h2 { font-size: var(--t48); line-height: var(--lh48); letter-spacing: -0.03em; } }
 </style>
 </head>
 <body>
@@ -702,7 +720,7 @@ p,li,.sub{text-wrap:pretty}
 <nav class="localnav" aria-label="Joshua Tree">
   <div class="pill">
     <a class="localnav-brand" href="#main" aria-label="Joshua Tree, top of the page"><span class="ink-img" style="--src:url(glyph.png)"></span><span>Joshua Tree</span></a>
-    <a class="localnav-link" href="#pi">Pi</a><a class="localnav-link" href="#specs">Specs</a><a class="localnav-link" href="book/">Book</a>
+    <a class="localnav-link" href="#samantha">Samantha</a><a class="localnav-link" href="#pi">Pi</a><a class="localnav-link" href="#specs">Specs</a><a class="localnav-link" href="book/">Book</a>
     <a class="localnav-cta" href="?demo">Try it</a>
   </div>
 </nav>
@@ -771,7 +789,7 @@ p,li,.sub{text-wrap:pretty}
     </div>
     <div class="hero-copy">
       <h1>A computer, <em>from scratch.</em></h1>
-      <p class="hero-sub">Free and open source. Runs on a Raspberry Pi, a PC, or right here.</p>
+      <p class="hero-sub">Its own kernel, desktop, browser and assistant. Free and open source, for a Raspberry Pi, a PC, or right here.</p>
       <p class="hero-cta"><a class="boot-btn" href="?demo">Try it in your browser</a><a class="hero-ghost" href="https://github.com/nulljosh/joshuatree/releases/latest/download/joshuatree.iso">Download for PC</a></p>
       <p class="eyebrow" data-latest="30: She hears you"><span class="prompt">joshua@tree %</span><a href="https://github.com/nulljosh/joshuatree/releases"><span id="kernel-version" class="kernel-version"></span></a></p>
     </div>
@@ -782,24 +800,88 @@ p,li,.sub{text-wrap:pretty}
 
 
 
-<section class="protected reveal" id="protected" aria-label="Protected apps">
-  <h2>One app crashes. The desktop stays up.</h2>
-  <p>Each app runs as its own protected program, walled off from the kernel and from every other app. <span data-fact="ring3">37</span> of the <span data-fact="apps">37</span> run that way now. Every app is out of the kernel.</p>
+<section class="sam-section reveal" id="samantha" aria-label="Samantha, offline">
+  <h2>Samantha works with no internet.</h2>
+  <p class="sub">Hold the space bar and ask. She hears you and answers from the memory card.</p>
+  <div class="sam-grid">
+    <img src="samantha-offline.webp" alt="Samantha's window with no network card in the machine: asked for the capital of France, she answers Paris" width="1140" height="750" loading="lazy" decoding="async">
+    <div class="sam-facts">
+      <p><strong>She hears you.</strong> Your voice becomes words on your own machine, not on a server.</p>
+      <p><strong>She answers.</strong> A small model on the card does the talking. Online, she asks a bigger one and knows more.</p>
+      <p><strong>She gets things done.</strong> Notes, timers, sums and reminders, or a small app she writes while you wait.</p>
+      <p class="sam-note">New in version 30, for a Pi 4 with 4 GB. Tested in an emulator so far.</p>
+    </div>
+  </div>
 </section>
 
+<section class="film-section reveal" aria-label="The trailer">
+  <h2>Watch the trailer.</h2>
+  <p class="sub">49 seconds, set to a waltz.</p>
+  <video id="film" class="ad-video" controls preload="none" playsinline poster="joshua-tree-ad-poster.jpg" aria-label="A 49 second trailer for Joshua Tree, set to piano: museum art flashes by inside the outline of a Joshua tree until it is the painted one, then desert dunes, Nimbus, the desktop and its apps, this page open in its own browser, Samantha hearing a question and answering it with no internet, and the name over the dunes"><source src="joshua-tree-ad.mp4" type="video/mp4"></video>
+</section>
+
+<section class="app-features apps-section reveal" id="protected" aria-label="Protected apps">
+  <h2><span data-fact="apps">37</span> apps. One crashes, the rest carry on.</h2>
+  <p class="sub">Every app is walled off from the others and from the kernel.</p>
+  <div class="tile-grid">
+    <div class="tile"><img src="app-blackcomb.webp" alt="Blackcomb, the web browser, with this page open in it" width="1040" height="734" loading="lazy" decoding="async"><p><strong>Blackcomb.</strong> A web browser with its own engine. That is this page in it.</p></div>
+    <div class="tile"><img src="app-depths.webp" alt="Depths, a first-person maze with brick walls, a map in the corner" width="1040" height="734" loading="lazy" decoding="async"><p><strong>Depths.</strong> Six levels down, in 3D, with things that bite.</p></div>
+  </div>
+</section>
 
 <section class="app-features reveal" id="pi" aria-label="Raspberry Pi">
   <h2>On a real Raspberry Pi.</h2>
   <p class="sub">The same desktop, on a board you can hold.</p>
   <div class="tile-grid">
-    <div class="tile"><p><strong>Its own graphics chip.</strong> Joshua Tree wakes the Pi's GPU by itself, with no driver from anyone else. Type gpu present on and the GPU draws the desktop; on any error the CPU takes over.</p></div>
-    <div class="tile"><p><strong>Its own HTTPS, no Mac needed.</strong> TLS 1.2 written for the Pi, trusting the same root certificates as Firefox. Type sam and the Pi asks Samantha itself, and she still runs her actions, like keeping a note, opening an app or building you a new one. update fetches a signed release straight from GitHub the same way.</p></div>
-    <div class="tile"><p><strong>It checks itself.</strong> Type gpu test and the Pi proves its graphics chip step by step: bring-up, a clear, a fill and a copy. No second computer needed.</p></div>
-    <div class="tile"><p><strong>Print and scan.</strong> Send a note to any AirPrint printer, or scan a page straight into Photos. It finds the printer on the network by itself.</p></div>
-    <div class="tile"><p><strong>Wi-Fi, Bluetooth and sound.</strong> It joins your network, pairs mice, keyboards and headphones, and plays the music you own in stereo.</p></div>
-    <div class="tile"><p><strong>Now on a 64-bit PC.</strong> The same desktop boots on 64-bit PC firmware (UEFI), in an emulator for now. A real PC from a USB stick is next.</p></div>
+    <div class="tile"><p><strong>Its own graphics driver.</strong> Joshua Tree wakes the Pi's graphics chip by itself. Type gpu present on and the chip draws the desktop.</p></div>
+    <div class="tile"><p><strong>Safe on the web.</strong> It trusts the same certificates as Firefox, and checks the signature on every update before using it.</p></div>
+    <div class="tile"><p><strong>Print and scan.</strong> Send a note to an AirPrint printer, or scan a page into Photos.</p></div>
+    <div class="tile"><p><strong>Wi-Fi and Bluetooth.</strong> It joins your network and pairs mice, keyboards and headphones.</p></div>
+    <div class="tile"><p><strong>64-bit PCs too.</strong> The same desktop, in an emulator for now. A real PC from a USB stick is next.</p></div>
   </div>
   <p class="sub" style="margin-top:16px"><a href="https://github.com/nulljosh/joshuatree/blob/main/docs/GUIDE.md">Put it on your own Pi</a></p>
+</section>
+
+<section class="build-section reveal" id="build" aria-label="Build a Nimbus">
+  <h2>Build one yourself.</h2>
+  <p class="sub">This is Nimbus: a Pi 4 and a small screen in a printed shell, with a keyboard and mouse to match. The plans are free, at full size.</p>
+  <img class="build-family" src="nimbus-family.webp" alt="Nimbus, a small silver computer with the Joshua Tree desktop on its screen, beside a silver keyboard with blue, ochre and orange keys and a silver mouse with a tree on it" width="1600" height="1000" loading="lazy" decoding="async">
+  <div class="build-prints">
+    <img src="nimbus-print-front.webp" alt="Blueprint of the Nimbus front: 238 by 177 millimetres, the screen and the SD card slot" width="1600" height="1132" loading="lazy" decoding="async">
+    <img src="nimbus-print-parts.webp" alt="Blueprint of Nimbus taken apart: glass, front shell, screen, Pi 4 and back cover" width="1600" height="1132" loading="lazy" decoding="async">
+  </div>
+  <details class="build-how">
+    <summary>How it goes together</summary>
+  <ol class="build-steps">
+    <li><b>Glue the glass to the ledge.</b>Front shell face down on a soft cloth. Run foam tape round the 2 mm ledge and lay the 194 x 110 mm glass in.</li>
+    <li><b>Seat the screen.</b>Tape it to the back of the glass, driver board in the middle. Keep its cables free.</li>
+    <li><b>Screw the Pi to the back cover.</b>It stands upright on four posts, USB end down into the bay. Then the bay's plate.</li>
+    <li><b>Run the cables.</b>Power from the slot beside the USB ports, HDMI to the screen, and the card extension to the slot in the chin.</li>
+    <li><b>Close it.</b>Slide the back cover's lip into the front shell until one even gap shows. Two M3 x 12 screws go up through the foot.</li>
+    <li><b>Set the tree.</b>A drop of glue in each pocket on the back, then the black tree and its grey line.</li>
+  </ol>
+  </details>
+  <ul class="build-links">
+    <li><a href="https://github.com/nulljosh/joshuatree/raw/main/docs/hardware/nimbus/pack/nimbus-blueprint-1to1-A3.pdf">Blueprint, A3 at full size</a></li>
+    <li><a href="https://github.com/nulljosh/joshuatree/raw/main/docs/hardware/nimbus/pack/nimbus-blueprint-1to1-Letter-tiles.pdf">Blueprint on Letter pages</a></li>
+    <li><a href="https://github.com/nulljosh/joshuatree/blob/main/docs/hardware/nimbus/pack/bom.csv">Parts list</a></li>
+    <li><a href="https://github.com/nulljosh/joshuatree/tree/main/docs/hardware/nimbus/pack">Print files (STL)</a></li>
+    <li><a href="https://github.com/nulljosh/joshuatree/tree/main/docs/hardware/keyboard">Keyboard</a></li>
+    <li><a href="https://github.com/nulljosh/joshuatree/tree/main/docs/hardware/mouse">Mouse</a></li>
+  </ul>
+</section>
+
+<section class="waitlist-section reveal" id="waitlist" aria-label="Dev kit waitlist">
+  <h2>Want one?</h2>
+  <div class="waitlist-card">
+    <p class="sub">Nimbus is not for sale yet. Leave your email and we'll tell you when it is.</p>
+    <form class="waitlist-form" id="waitlist-form" novalidate>
+      <label class="visually-hidden" for="waitlist-email">Email address</label>
+      <input type="email" id="waitlist-email" name="email" placeholder="you@example.com" autocomplete="email" required maxlength="254">
+      <button type="submit" id="waitlist-submit">Notify me</button>
+    </form>
+    <p class="waitlist-status" id="waitlist-status" role="status" aria-live="polite"></p>
+  </div>
 </section>
 
 <section class="specs reveal" id="specs" aria-label="Tech specs">
@@ -893,47 +975,6 @@ p,li,.sub{text-wrap:pretty}
   </div>
 </section>
 
-<section class="waitlist-section reveal" id="waitlist" aria-label="Dev kit waitlist">
-  <h2>Want one?</h2>
-  <div class="waitlist-card">
-    <p class="sub">A Pi 4 that boots straight to the desktop. Leave your email and we'll tell you when it ships.</p>
-    <form class="waitlist-form" id="waitlist-form" novalidate>
-      <label class="visually-hidden" for="waitlist-email">Email address</label>
-      <input type="email" id="waitlist-email" name="email" placeholder="you@example.com" autocomplete="email" required maxlength="254">
-      <button type="submit" id="waitlist-submit">Notify me</button>
-    </form>
-    <p class="waitlist-status" id="waitlist-status" role="status" aria-live="polite"></p>
-    <video id="film" class="ad-video" controls preload="none" playsinline poster="joshua-tree-ad-poster.jpg" aria-label="A 49 second trailer for Joshua Tree, set to piano: museum art flashes by inside the outline of a Joshua tree until it is the painted one, then desert dunes, Nimbus, the desktop and its apps, and the name over the dunes"><source src="joshua-tree-ad.mp4" type="video/mp4"></video>
-    <p class="neo-cap">Joshua Tree on a Pi, and Nimbus, the small square computer it ends on: a Pi 4 and a screen in a printed shell. Not for sale yet, but you can <a class="neo-more" href="#build">build one yourself</a>.</p>
-  </div>
-</section>
-
-<section class="build-section reveal" id="build" aria-label="Build a Nimbus">
-  <h2>Build one yourself.</h2>
-  <p class="sub">A Pi 4 and a small screen in a printed shell, with a keyboard and mouse to match. Free plans, at full size.</p>
-  <img class="build-family" src="nimbus-family.webp" alt="Nimbus, a small silver computer with the Joshua Tree desktop on its screen, beside a silver keyboard with blue, ochre and orange keys and a silver mouse with a tree on it" width="1600" height="1000" loading="lazy" decoding="async">
-  <div class="build-prints">
-    <img src="nimbus-print-front.webp" alt="Blueprint of the Nimbus front: 238 by 177 millimetres, the screen and the SD card slot" width="1600" height="1132" loading="lazy" decoding="async">
-    <img src="nimbus-print-parts.webp" alt="Blueprint of Nimbus taken apart: glass, front shell, screen, Pi 4 and back cover" width="1600" height="1132" loading="lazy" decoding="async">
-  </div>
-  <ol class="build-steps">
-    <li><b>Glue the glass to the ledge.</b>Front shell face down on a soft cloth. Run foam tape round the 2 mm ledge and lay the 194 x 110 mm glass in.</li>
-    <li><b>Seat the screen.</b>Tape it to the back of the glass, driver board in the middle. Keep its cables free.</li>
-    <li><b>Screw the Pi to the back cover.</b>It stands upright on four posts, USB end down into the bay. Then the bay's plate.</li>
-    <li><b>Run the cables.</b>Power from the slot beside the USB ports, HDMI to the screen, and the card extension to the slot in the chin.</li>
-    <li><b>Close it.</b>Slide the back cover's lip into the front shell until one even gap shows. Two M3 x 12 screws go up through the foot.</li>
-    <li><b>Set the tree.</b>A drop of glue in each pocket on the back, then the black tree and its grey line.</li>
-  </ol>
-  <ul class="build-links">
-    <li><a href="https://github.com/nulljosh/joshuatree/raw/main/docs/hardware/nimbus/pack/nimbus-blueprint-1to1-A3.pdf">Blueprint, A3 at full size</a></li>
-    <li><a href="https://github.com/nulljosh/joshuatree/raw/main/docs/hardware/nimbus/pack/nimbus-blueprint-1to1-Letter-tiles.pdf">Blueprint on Letter pages</a></li>
-    <li><a href="https://github.com/nulljosh/joshuatree/blob/main/docs/hardware/nimbus/pack/bom.csv">Parts list</a></li>
-    <li><a href="https://github.com/nulljosh/joshuatree/tree/main/docs/hardware/nimbus/pack">Print files (STL)</a></li>
-    <li><a href="https://github.com/nulljosh/joshuatree/tree/main/docs/hardware/keyboard">Keyboard</a></li>
-    <li><a href="https://github.com/nulljosh/joshuatree/tree/main/docs/hardware/mouse">Mouse</a></li>
-  </ul>
-</section>
-
 </main>
 
 <footer>
@@ -941,7 +982,7 @@ p,li,.sub{text-wrap:pretty}
   <img class="seal" src="tree.png" alt="The Joshua Tree mark: a painted Joshua tree with its branches raised like arms" width="160" height="160" loading="lazy">
   <div class="foot-story"><h2>Built from nothing.<br>Runs on anything.</h2>
   <p class="closing-name">Settlers named the Joshua tree for Joshua, arms raised to the sky.</p>
-  <p class="closing">Not a skin on someone else's: every line, from the boot code up, is its own. <span data-fact="apps">37</span> apps on a Raspberry Pi, a 64-bit PC or right in your browser. Free and open source, named for the tree that survives on nothing.</p>
+  <p class="closing">Not a skin on someone else's system. It starts at its own boot code and goes all the way up to <span data-fact="apps">37</span> apps. Free and open source, named for the tree that survives on nothing.</p>
   </div>
 </section>
   <nav class="foot-dir" aria-label="Footer">
@@ -981,7 +1022,7 @@ p,li,.sub{text-wrap:pretty}
     </div>
   </nav>
   <div class="foot-bar">
-    <p class="foot-meta">Joshua Tree v<span data-fact="version">30.0.0</span> &middot; Apache License 2.0 &middot; &copy; 2026 Joshua Trommel &middot; Made with <span class="heart">&hearts;</span> in Vancouver, BC</p>
+    <p class="foot-meta">Joshua Tree v<span data-fact="version">30.0.1</span> &middot; Apache License 2.0 &middot; &copy; 2026 Joshua Trommel &middot; Made with <span class="heart">&hearts;</span> in Vancouver, BC</p>
   </div>
   <div class="foot-landscape" aria-hidden="true"><canvas></canvas></div>
 </footer>

@@ -4,14 +4,14 @@
 It opens on match cuts: one Joshua tree, and inside its outline 21 museum pieces (Cleveland Museum of Art, Open Access, CC0),
 faster and faster, until it is our painted tree. Later, five of the museum's drawn and painted trees become ours
 (tools/film/art, named by the museum's artwork id). The rest is ours: the Dunes wallpaper, the painted tree (docs/brand),
-Nimbus (docs/hardware) and the Pi's desktop filmed by tools/film/shoot.py (tools/film/clips). Renders and art only, no
+Nimbus (docs/hardware) and the Pi's desktop filmed by shoot.py, hero.py and offline.py (tools/film/clips). Renders and art only, no
 photos of the desk (Joshua, 2026-12-07).
 Every frame gets the same light film look: warm highlights, a soft glow, a trace of grain. The music is tools/film/music.m4a
 (tools/film/score.py). It stamps landing/film-major.txt for film-major-check.py and writes the poster.
 
 Needs ffmpeg, numpy and Pillow, and a Mac for the title face (Charter).
 Usage: tools/film/build.py [--out film.mp4]"""
-import argparse, hashlib, math, os, subprocess, tempfile
+import argparse, hashlib, io, math, os, subprocess, tempfile
 from multiprocessing import Pool
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
@@ -31,22 +31,28 @@ mono = lambda s: ImageFont.truetype(at("tools/fonts/DejaVuSansMono-Bold.ttf"), s
 DUNES, CLIP = "art/wallpaper/dunes.jpg", "tools/film/clips/%s.mp4"
 FILLS = "103716 159102 98054 98738 95058 157667 163016 140309 299303 135197 441664 141274 147395 140283 168486 104769 380089 155049 160962 160966 160965".split()   # green, blue, white, gold
 TREES = "95283 117931 118976 151025 123754".split()                                             # dark to light, so the cuts do not flash
+WIN = lambda w: (1384, 470, w)                                                                       # the app's window, at the right of the desktop
 SHOTS = [
     (10, "fills", None, None, 1, None),
-    (5, DUNES, (3416, 1195, 560), (2850, 1080, 1900), 1, None),                                        # the tree on the far ridge, then the dunes
-    (6, "docs/hardware/nimbus-hero.jpg", (830, 520, 1340), (890, 400, 740), .95, None),                # Nimbus, and in to its screen
+    (3, DUNES, (3416, 1195, 560), (3000, 1120, 1500), 1, None),                                        # the tree on the far ridge, then the dunes
+    (3, "docs/hardware/nimbus-hero.jpg", (830, 490, 1200), (890, 400, 740), .95, None),                # Nimbus, and in to its screen
     (2, DUNES, (1100, 600, 1500), (1180, 620, 1450), 1, ("mid", "No Linux.")),
     (2, DUNES, (1500, 1720, 1000), (1560, 1720, 960), 1, ("mid", "No libc.")),
     (2, DUNES, (2500, 1130, 1300), (2440, 1130, 1260), .8, ("mid", "All from scratch.")),
-    (3, "docs/hardware/nimbus-box.jpg", (800, 520, 1300), (800, 500, 1200), .95, None),
-    (6, "docs/hardware/ad/nimbus-rear-clip.mp4@0", (960, 540, 1430), (960, 540, 1250), 1.1, None),     # the tree cut into its back
-    # bar 13: the desktop
-    (3, CLIP % "samantha" + "@0.4", (780, 750, 620), (830, 750, 590), 1, None),
-    (2, CLIP % "dark" + "@2.2", (1140, 540, 1420), (1140, 540, 1390), 1, None),                       # 20: Calendar in Light...
-    (2, CLIP % "dark" + "@7.4", (1140, 540, 1390), (1140, 540, 1360), 1, None),                       # ...and the same frame in Dark, on the beat
-    (1, CLIP % "launchpad" + "@1.25", (920, 420, 800), (960, 440, 740), 1, None),
-    (2, CLIP % "depths" + "@5.0", (1384, 470, 1060), (1384, 470, 990), 1, None),                      # 26: Depths, the first 3D game, walks and fires
-    (1, CLIP % "dark" + "@10.2", (960, 500, 1300), (960, 500, 1240), 1, None),                        # Mission Control, every window dark
+    (2, "docs/hardware/ad/nimbus-rear-clip.mp4@0", (960, 540, 1330), (960, 540, 1250), 1.1, None),     # the tree cut into its back
+    # the desktop, every shot filmed on the version the film ends on (shoot.py, hero.py, offline.py)
+    (2, CLIP % "calendar" + "@2.9", WIN(1060), WIN(1010), 1, None),                                    # something written into Calendar
+    (1, CLIP % "depths" + "@0.45", WIN(1040), WIN(1000), 1, None),                                     # Depths, a creature shot...
+    (1, CLIP % "depths" + "@9.2", WIN(1040), WIN(960), 1, None),                                       # ...and past a torch
+    (1, CLIP % "launchpad" + "@1.0", (960, 420, 840), (960, 440, 760), 1, None),
+    *[(.5, CLIP % n + at_s, WIN(1040), WIN(1020), 1, None) for n, at_s in (("bricks", "@2.5"), ("snake", "@3.0"), ("chess", "@1.5"), ("paddle", "@2.5"))],
+    (2, CLIP % "itself" + "@2.1", WIN(1060), WIN(1030), 1, None),                                      # 28.1: Blackcomb opens this page...
+    (3, CLIP % "itself" + "@6.4", (1384, 480, 620), (1230, 540, 1380), 1, None),                       # ...and there is the desktop again, inside itself
+    # bar 13, where the strings come in: 29 and 30, filmed with no network card in the machine
+    (2, DUNES, (1500, 900, 1700), (1560, 900, 1640), 1, ("mid", "No internet.")),
+    (6, CLIP % "offline" + "@0", (660, 500, 1260), (602, 460, 1134), 1, None),   # she hears a question, and answers it
+    (1.5, CLIP % "calendar" + "@4.4", (1240, 540, 1340), (1240, 540, 1320), 1, None),                  # 20: Calendar in Light...
+    (1.5, CLIP % "dark" + "@4.6", (1240, 540, 1320), (1240, 540, 1300), 1, None),                      # ...and the same frame in Dark, on the beat
     *[(.5, "tools/film/art/tree-%s.jpg" % n, (760, 570, 1500), (760, 570, 1490), 1, None) for n in TREES],
     (2.5, "docs/brand/tree.png#f2b23e", (512, 505, 1400), (512, 505, 1340), 1, None),
     (2, "docs/hardware/nimbus-hero.jpg", (850, 470, 1120), (830, 520, 1340), .95, None),
@@ -151,6 +157,12 @@ def shoot(job):
     return path
 
 
+def stills():   # 30.0.1: the landing's three window pictures, cut from the same clips, so they are as new as the film
+    for name, clip, when, box in (("app-blackcomb", "itself", 7, (864, 69, 1904, 803)), ("app-depths", "depths", 1.2, (864, 91, 1904, 825)), ("samantha-offline", "offline", -.5, (37, 72, 1177, 822))):
+        png = subprocess.run(["ffmpeg", "-v", "error", "-sseof" if when < 0 else "-ss", str(when), "-i", at(CLIP % clip), "-frames:v", "1", "-f", "image2pipe", "-c:v", "png", "-"], stdout=subprocess.PIPE, check=True).stdout
+        Image.open(io.BytesIO(png)).convert("RGB").crop(box).save(at("landing/%s.webp" % name), quality=84, method=6)
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(); ap.add_argument("--out", default=FILM); a = ap.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
@@ -160,5 +172,6 @@ if __name__ == "__main__":
                         "-maxrate", "4M", "-bufsize", "8M", "-pix_fmt", "yuv420p", "-c:a", "copy", "-shortest", "-movflags", "+faststart", a.out], check=True)
         if os.path.abspath(a.out) == FILM:
             Image.open(parts[-1] + ".png").save(POSTER, quality=86, optimize=True)
+            stills()
             open(at("landing/film-major.txt"), "w").write("%s %s\n" % (major, hashlib.sha256(open(FILM, "rb").read()).hexdigest()))
     print("film: %.1f s, %d shots, ends on version %s, %.1f MB -> %s" % (FRAME[-1] / FPS, len(SHOTS), major, os.path.getsize(a.out) / 1e6, a.out))

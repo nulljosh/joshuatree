@@ -31,7 +31,7 @@ class Reading(http.server.BaseHTTPRequestHandler):
         self.end_headers(); self.wfile.write(body)
     def log_message(self, *a): pass
 
-def main(out, film=None, prep=None, net=""):   # film: tools/film/shoot.py's and hero.py's scenes, played on the same desktop instead of the book's; prep(card) puts files on the card first, net is more of QEMU's network line
+def main(out, film=None, prep=None, net="", mem=512, kernel="kernel8.elf"):   # film: tools/film/shoot.py's and hero.py's scenes, played on the same desktop instead of the book's; prep(card) puts files on the card first, net is more of QEMU's network line, None for no network card at all
     os.makedirs(out, exist_ok=True)
     tmp = tempfile.mkdtemp(prefix="jt-book-shots-")
     log, sock, card = tmp + "/uart", tmp + "/qmp", tmp + "/card.img"
@@ -44,14 +44,14 @@ def main(out, film=None, prep=None, net=""):   # film: tools/film/shoot.py's and
     q = None
     try:
         # the feedsfix build with its Calendar tile on the clock's own day, so the dock and the menu bar agree
-        subprocess.run(["make", "-s", "-C", ARCH, "kernel8.elf", "KFLAGS=-DPARK_WALL -DSHOT_UTC=%dUL -DCAL_TEST_UTC=%dUL -DFEEDS_TEST_PORT=18471 "
+        subprocess.run(["make", "-s", "-C", ARCH, kernel, "KFLAGS=-DPARK_WALL -DSHOT_UTC=%dUL -DCAL_TEST_UTC=%dUL -DFEEDS_TEST_PORT=18471 "
                         "-DFB_BOOT_W=%d -DFB_BOOT_H=%d -DHEAP_SIZE=40UL*1024*1024" % (SHOT_UTC, SHOT_UTC, W, H)], check=True)
-        q = subprocess.Popen(["qemu-system-aarch64", "-machine", "virt", "-cpu", "cortex-a72", "-smp", "4", "-m", "512",
-                              "-netdev", "user,id=n" + net, "-device", "virtio-net-device,netdev=n", "-global", "virtio-mmio.force-legacy=false",
+        q = subprocess.Popen(["qemu-system-aarch64", "-machine", "virt", "-cpu", "cortex-a72", "-smp", "4", "-m", str(mem),
+                              *(["-nic", "none"] if net is None else ["-netdev", "user,id=n" + net, "-device", "virtio-net-device,netdev=n"]), "-global", "virtio-mmio.force-legacy=false",
                               "-drive", "if=none,id=card,file=%s,format=raw" % card, "-device", "virtio-blk-device,drive=card", "-device", "ramfb",
                               "-device", "virtio-keyboard-device", "-device", "virtio-tablet-device", "-display", "none",
                               "-serial", "file:" + log, "-qmp", "unix:%s,server,nowait" % sock,
-                              "-kernel", os.path.join(ARCH, "kernel8.elf")], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                              "-kernel", os.path.join(ARCH, kernel)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         def uart(): return open(log, errors="replace").read() if os.path.exists(log) else ""
         def wait_for(text, secs, after=0):
             end = time.time() + secs
@@ -59,7 +59,7 @@ def main(out, film=None, prep=None, net=""):   # film: tools/film/shoot.py's and
                 if text in uart()[after:]: return True
                 time.sleep(0.05)
             return False
-        if not (wait_for("M2 input ready", 90) and wait_for("net dhcp ", 30)): sys.exit("book-shots: the desktop did not boot\n" + uart()[-1500:])
+        if not (wait_for("M2 input ready", 90) and (net is None or wait_for("net dhcp ", 30))): sys.exit("book-shots: the desktop did not boot\n" + uart()[-1500:])
         s = socket.socket(socket.AF_UNIX); s.settimeout(90); s.connect(sock); f = s.makefile("rw"); f.readline()
         def cmd(c, **a):
             f.write(json.dumps({"execute": c, "arguments": a}) + "\n"); f.flush()
