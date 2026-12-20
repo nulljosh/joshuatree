@@ -6,6 +6,7 @@ A 1080p desktop on QEMU, its apps drawn at scale 2 as on the Pi, and a stand-in 
   "type Buy milk and eggs" then types into that note, a key at a time, past the app's 16-event queue, and Notes saves it (30.11.0).
   Files is opened. "click on movies" chooses that folder, as a click does.
   "tap the purple elephant" names nothing on the screen, so nothing is clicked and the words go to her.
+  "scroll down" sends Files the keys the wheel would, and "close this" ends it as its red dot does (30.12.0).
   The service is asked nothing for the first two.
 Discriminating: drop see_press's app_push and Notes never makes the note; drop the press words in l_look and she is asked instead.
 Usage: tools/checks/arm64-press-check.py   Skips (exit 0) without clang's aarch64 target, ld.lld, qemu-system-aarch64, mtools or Pillow.
@@ -126,9 +127,15 @@ try:
     script[:] = ["There is no elephant here. ELEND"]
     pi.ask("tap the purple elephant", "ELEND", 60)
     check("a name not on the screen clicks nothing and goes to her", "see: pressed" not in pi.uart()[n:] and len(calls) == 1, calls)
+    time.sleep(1); terminal(); n = len(pi.uart()); pi.ask("scroll down", "Scrolling Files down.")
+    check("scroll down sent Files the wheel's keys", pi.wait("see: scrolled Files down", 5, n), pi.uart()[n:][-400:])
+    time.sleep(1); terminal(); n = len(pi.uart()); pi.ask("close this", "Closing Files.")
+    ok = pi.wait("see: closing Files", 5, n); time.sleep(2); tail = pi.uart()[n:]
+    check("close this ended Files the way its red dot does", ok and "M3c app " in tail and (" exit " in tail or "red dot" in tail), tail[-500:])
+    check("the service was asked nothing more", len(calls) == 1, calls)
     check("no kernel crash", "KERNEL CRASH" not in pi.uart(), pi.uart()[-400:])
 finally:
     if pi: pi.off()
     subprocess.run(["make", "-C", str(arch), "clean"], capture_output=True, timeout=120)
 if fails: print("FAIL: " + ", ".join(fails)); sys.exit(1)
-print("PASS: press, click and tap on a named button work in Notes and Files with no hands, and typing by voice fills a note, and a name not on the screen goes to her")
+print("PASS: press, click and tap on a named button work in Notes and Files with no hands, typing by voice fills a note, scroll and close work on Files, and a name not on the screen goes to her")

@@ -334,6 +334,21 @@ static int l_type(const char *q, unsigned n) {   /* 30.11.0, for 40: "type buy m
     if (!w) { l_put("There is no app open to type into."); return l_say(); }
     l_put("Typing it into "); l_put(w); l_put("."); return l_say();
 }
+/* 30.12.0, for 40: "close this", "scroll down": the app in front, as its red dot and the wheel move it. Whole phrases only, so
+   "close the door behind you" and "scroll down to the part about bees" stay hers. */
+const char *see_close(void); const char *see_scroll(int down);   /* samsee.h */
+static int l_whole(const char *q, unsigned n, const char *const *w, unsigned words) { for (unsigned k = 0; k < words; k++) if (l_starts(q, n, w[k]) == n) return 1; return 0; }
+static int l_front(const char *q, unsigned n) {
+    static const char *const shut[] = {"close this", "close it", "close that", "close the app", "close this app", "close the window", "close this window", "quit this", "quit the app"};
+    static const char *const down[] = {"scroll down", "scroll down a bit", "page down"};
+    static const char *const up[] = {"scroll up", "scroll up a bit", "scroll back up", "page up"};
+    while (n && (q[n - 1] == '.' || q[n - 1] == '!')) n--;
+    int k = l_whole(q, n, L_OF(shut)) ? 1 : l_whole(q, n, L_OF(down)) ? 2 : l_whole(q, n, L_OF(up)) ? 3 : 0;
+    if (!k) return 0;
+    const char *t = k == 1 ? see_close() : see_scroll(k == 2); l_n = 0;
+    if (!t) { l_put("There is no app open."); return l_say(); }
+    l_put(k == 1 ? "Closing " : "Scrolling "); l_put(t); l_put(k == 1 ? "." : k == 2 ? " down." : " up."); return l_say();
+}
 static int l_do(const char *q, unsigned n) {
     static const char *const hello[] = {"hey", "hi", "ok", "okay", "sam", "samantha", "please", "can you", "could you", "would you", "will you", "i want you to", "i need you to", "just"};
     static const char *const bye[] = {" please", " for me", " thanks", " thank you", " sam", " samantha"};
@@ -343,7 +358,7 @@ static int l_do(const char *q, unsigned n) {
     if (l_type(q, n)) return 1;                /* before anything else reads the words: they are to be typed as they are */
     if (l_known(q, n) || l_later(q, n) || l_calendar(q, n) || l_stocks(q, n) || l_town_set(q, n) || l_mail(q, n) || l_keep(q, n)) return 1;              /* before the end is trimmed: "remind me to call Sam" */
     while (l_tail(q, &n, L_OF(bye))) ;
-    return n && (l_timer(q, n) || l_volume(q, n) || l_set(q, n) || l_music(q, n) || l_open(q, n) || l_song(q, n));
+    return n && (l_front(q, n) || l_timer(q, n) || l_volume(q, n) || l_set(q, n) || l_music(q, n) || l_open(q, n) || l_song(q, n));
 }
 /* "weather in langley", "the forecast for salt spring island tomorrow": where the town's name is in s, its length, or 0. Every
    word before it must be one of l_words, so "what is the best weather for skiing in banff" is still hers. */

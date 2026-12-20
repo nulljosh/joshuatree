@@ -148,6 +148,24 @@ static void type_tick(void) {
     ap = was;
     if (ty_at == ty_n) { ty_slot = -1; con_quiet = 1; uart_puts("see: typed\n"); }
 }
+/* 30.12.0, for 40: "close this" ends the app in front as its red dot does (the close click, then the quarter-second kill if it
+   ignores it); "scroll down" moves it as the wheel does, by the arrow keys it already reads, five at a time. Each gives the
+   app's name, or 0 with no app in front. */
+static const char *see_front(int *slot) { static char t[16]; int s = see_app(); if (s < 0 || !apps[s].cur) return 0; app_title(apps[s].cur, t); *slot = s; return t; }
+const char *see_close(void) {
+    int s; const char *t = see_front(&s); if (!t) return 0;
+    struct app *was = ap; ap = &apps[s]; app_push(2, 16, -16); if (!app_close_at) app_close_at = cnt_now() + cnt_hz() / 4; ap = was;
+    con_quiet = 1; uart_puts("see: closing "); uart_puts(t); uart_putc('\n');
+    return t;
+}
+const char *see_scroll(int down) {
+    int s; const char *t = see_front(&s); if (!t) return 0;
+    struct app *was = ap; ap = &apps[s];
+    for (int i = 0; i < 5 && app_qt - app_qh < APP_EVQ; i++) app_push(1, down ? 257 : 256, 0);
+    ap = was;
+    con_quiet = 1; uart_puts("see: scrolled "); uart_puts(t); uart_puts(down ? " down\n" : " up\n");
+    return t;
+}
 void see_tick(void) {
     type_tick();                                    /* the main loop: the ring goes when its time is up */
     if (!ring_kind || cnt_now() < ring_end) return;
