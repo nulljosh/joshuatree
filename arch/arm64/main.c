@@ -232,6 +232,7 @@ _Static_assert(UP_WIN + UWIN_MAX == ARENA_SIZE, "the window buffer ends where th
 unsigned long heap_next;
 static unsigned long heap_lim = HEAP_END;   /* 26.19.0: lower while a nettask has the top of the heap, and the task's own end during its turn */
 unsigned long heap_limit(void) { return heap_lim; }
+unsigned long heap_total(void) { return HEAP_SIZE; }   /* 30.7.3: web.c sizes its engine by this, never by what is free at one moment */
 void heap_set_limit(unsigned long end) { heap_lim = end; }
 unsigned heap_oom;   /* allocations refused so far: fb_init tells an out-of-memory font failure from a bad font */
 void *kmalloc(unsigned int n) {   /* the name and shape drivers/ttf.c expects; 0 when the heap is full, and every caller checks */
