@@ -374,7 +374,7 @@ p,li,.sub{text-wrap:pretty}
   #hero-poster[hidden], html.no-poster #hero-poster { display: none; }
   #hero-poster picture, #hero-poster img { display: block; width: 100%; height: 100%; object-fit: cover; }
   /* The still poster reads as a video that never started, so the real demo gets its own visible way in. */
-  /* 30.0.1: two tiles, then three, for the Pi and for the apps. */
+  /* 30.0.1: two big tiles for the apps, two and then three for the Pi. */
   #pi .tile-grid, .apps-section .tile-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); max-width: 1080px; margin: 0 auto; }
   #pi .tile, .apps-section .tile { grid-column: span 2; }
   #pi .tile:nth-child(-n+2), .apps-section .tile:nth-child(-n+2) { grid-column: span 3; }
@@ -390,7 +390,7 @@ p,li,.sub{text-wrap:pretty}
   @media (prefers-color-scheme: dark) { .sam-section { background: #221a14; } }
   #pi, .apps-section { max-width: 1120px; }
   .sam-section h2, .film-section h2 { font-size: var(--t36); line-height: var(--lh36); font-weight: 600; letter-spacing: -0.02em; text-align: center; margin: 0 0 12px; }
-  .sam-section > .sub, .film-section > .sub { text-align: center; color: var(--sub); font-size: var(--t17); line-height: var(--lh17); letter-spacing: var(--tr17); max-width: 46ch; margin: 0 auto 40px; }
+  .sam-section > .sub, .film-section > .sub { text-align: center; color: var(--sub); font-size: var(--t17); line-height: var(--lh17); letter-spacing: var(--tr17); max-width: 46ch; margin: 0 auto 40px; text-wrap: balance; }
   .sam-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--s48); align-items: center; }
   .sam-grid img { display: block; width: 100%; height: auto; border-radius: 14px; border: 1px solid var(--border); }
   .sam-facts p { margin: 0 0 var(--s24); color: var(--sub); font-size: var(--t17); line-height: var(--lh17); letter-spacing: var(--tr17); }
@@ -804,7 +804,7 @@ p,li,.sub{text-wrap:pretty}
   <h2>Samantha works with no internet.</h2>
   <p class="sub">Hold the space bar and ask. She hears you and answers from the memory card.</p>
   <div class="sam-grid">
-    <img src="samantha-offline.webp" alt="Samantha's window with no network card in the machine: asked for the capital of France, she answers Paris" width="1140" height="755" loading="lazy" decoding="async">
+    <img src="samantha-offline.webp" alt="Samantha's window with no network card in the machine: asked for the capital of France, she answers Paris" width="1140" height="750" loading="lazy" decoding="async">
     <div class="sam-facts">
       <p><strong>She hears you.</strong> Your voice becomes words on your own machine, not on a server.</p>
       <p><strong>She answers.</strong> A small model on the card does the talking. Online, she asks a bigger one and knows more.</p>
@@ -826,9 +826,6 @@ p,li,.sub{text-wrap:pretty}
   <div class="tile-grid">
     <div class="tile"><img src="app-blackcomb.webp" alt="Blackcomb, the web browser, with this page open in it" width="1040" height="734" loading="lazy" decoding="async"><p><strong>Blackcomb.</strong> A web browser with its own engine. That is this page in it.</p></div>
     <div class="tile"><img src="app-depths.webp" alt="Depths, a first-person maze with brick walls, a map in the corner" width="1040" height="734" loading="lazy" decoding="async"><p><strong>Depths.</strong> Six levels down, in 3D, with things that bite.</p></div>
-    <div class="tile"><img src="shots/app-weather.webp" alt="Weather, with the next 24 hours and the week" width="984" height="462" loading="lazy" decoding="async"><p><strong>Weather.</strong> Live, for your town.</p></div>
-    <div class="tile"><img src="shots/app-calendar.webp" alt="Calendar, showing a month" width="984" height="462" loading="lazy" decoding="async"><p><strong>Calendar.</strong> Day, week, month and year.</p></div>
-    <div class="tile"><img src="shots/app-hamurapi.webp" alt="Hamurapi, a game about ruling a city for ten years" width="984" height="462" loading="lazy" decoding="async"><p><strong>Hamurapi.</strong> Be king for ten years.</p></div>
   </div>
 </section>
 
