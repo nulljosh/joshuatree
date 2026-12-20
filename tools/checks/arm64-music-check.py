@@ -16,6 +16,8 @@ tools/media/musicfix.py's own generator) and JT/MUSIC/CHARLIE.MP3 (the 880 Hz fi
   - F11 lowers the kernel's volume to 60 while it plays (`notice: Volume 60`; the tick is refused, the PWM is the app's);
   - n moves to HELLO.WAV, the sample song tools/flash-pi.sh puts on a fresh card (tools/gen/sample-song.py): the list shows its title
     "Hello" (ink in the third row), Music logs its length as 16000 ms at 22050 Hz, and its stream is 16-bit mono taken to 8 bits;
+  - n moves to LONG.WAV, 4.2 MB (30.1.0: Music refused anything over 3 MB): it opens and plays, and its sums match the file past
+    the first 64 KB run off the card;
   - n wraps to ALPHA.WAV again, Esc closes Music (`music: closed`, exit 0) and its stream's sums match the file at volume 60,
     lower per frame than at 70: Music's volume and the kernel's compose;
   - F2 and `vol`: the Terminal answers `volume 60`. No fault, no crash, no oom.
@@ -220,15 +222,19 @@ assert alpha[36:40] == b"data" and struct.unpack_from("<I", alpha, 40)[0] == len
 hello = sample_song.wav_bytes()
 assert len(hello) < 2_000_000
 charlie = open(os.path.join(root, "tools", "media", "fixtures", "tone880.mp3"), "rb").read()
+import random
+noise = random.Random(30).randbytes(4_200_000)          # 95 s at 44100 Hz, no two sectors alike, so a run read from the wrong place shows
+long_wav = b"RIFF" + struct.pack("<I", 36 + len(noise)) + b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, 1, 44100, 44100, 1, 8) + b"data" + struct.pack("<I", len(noise)) + noise
 card = os.path.join(tmp, "card.img")
 build_card(card, False)
 MT = dict(os.environ, MTOOLS_SKIP_CHECK="1")
 def mt(*a): return subprocess.run([a[0], "-i", f"{card}@@{PART * 512}", *a[1:]], capture_output=True, env=MT)
-for name, blob in (("ALPHA.WAV", alpha), ("CHARLIE.MP3", charlie), ("HELLO.WAV", hello)):
+for name, blob in (("ALPHA.WAV", alpha), ("CHARLIE.MP3", charlie), ("HELLO.WAV", hello), ("LONG.WAV", long_wav)):
     open(os.path.join(tmp, name), "wb").write(blob)
 for args in (("mmd", "::JT"), ("mmd", "::JT/MUSIC"), ("mcopy", os.path.join(tmp, "ALPHA.WAV"), "::JT/MUSIC/ALPHA.WAV"),
              ("mcopy", os.path.join(tmp, "CHARLIE.MP3"), "::JT/MUSIC/CHARLIE.MP3"),
-             ("mcopy", os.path.join(tmp, "HELLO.WAV"), "::JT/MUSIC/HELLO.WAV")):
+             ("mcopy", os.path.join(tmp, "HELLO.WAV"), "::JT/MUSIC/HELLO.WAV"),
+             ("mcopy", os.path.join(tmp, "LONG.WAV"), "::JT/MUSIC/LONG.WAV")):
     if mt(*args).returncode: print("FAIL: mtools could not write %r onto the check card" % (args,)); sys.exit(1)
 
 log, sock = os.path.join(tmp, "uart"), os.path.join(tmp, "qmp")
@@ -281,12 +287,12 @@ try:
     check("Enter starts user/music.c at EL0 in its own window", m and "M3c app music starts" in uart()[n0:], uart()[n0:][-600:])
     if not m: raise SystemExit
     cw, ch, cx, cy = map(int, m.groups())
-    lib = wait_for("music: library n=3\n", 10, n0)
+    lib = wait_for("music: library n=4\n", 10, n0)
     check("it reads JT/MUSIC/ through readdir and lists all three songs", lib, uart()[n0:][-400:])
     wait_for("M3c window music first frame", 5, n0); time.sleep(0.5)
     img = shot()
-    rows = [ink(img, cx + 30, cy + 46 + i * 26 + 2, 140, 20) for i in range(4)]
-    check("on screen, the list has ink in its three rows (Alpha, Charlie, Hello) and none in a fourth (%s)" % rows, rows[0] > 20 and rows[1] > 20 and rows[2] > 20 and rows[3] == 0, rows)
+    rows = [ink(img, cx + 30, cy + 46 + i * 26 + 2, 140, 20) for i in range(5)]
+    check("on screen, the list has ink in its four rows (Alpha, Charlie, Hello, Long) and none in a fifth (%s)" % rows, all(r > 20 for r in rows[:4]) and rows[4] == 0, rows)
 
     if cw == 504:   # a half-screen window: the cover is 96 px down from 44, the pills start at 148
         gap = {tuple(img[1][((cy + y) * img[0] + cx + x) * 3:((cy + y) * img[0] + cx + x) * 3 + 3]) for y in range(141, 147) for x in range(197, 291)}
@@ -343,6 +349,19 @@ try:
     wait_re(r"audio: app stream \d+ .*\n", 2, n4b)
     st = streams(uart()[n4b:])
     check("its stream is at 22050 Hz and advanced like a second a second (%s ms)" % hpos, len(hpos) >= 3 and hpos[-1] > hpos[0] and st and st[0][1] == "22050" and int(st[0][0]) > 22050 and int(st[0][3]) > 0, (hpos, st))
+    n4 = n4b
+
+    # ---- 30.1.0: a song over the old 3 MB ----
+    check("a 4.2 MB song opens and plays", wait_for("music: playing LONG.WAV\n", 25, n4) and "music: refused" not in uart()[n4:], uart()[n4:][-300:])
+    wait_re(r"(music: at playing pos=\d+(?: ahead=\d+)?\n(.|\n)*){4}", 10, n4)
+    n4b = len(uart())
+    key("n")
+    wait_re(r"audio: app stream \d+ .*\n", 2, n4b)
+    st = streams(uart()[n4b:])
+    if st:
+        fed, h, a = int(st[0][0]), st[0][2], int(st[0][3]); wh, wa = app_sum(noise[:fed], 60)
+        check("its %d frames are the file's own, past the first 64 KB run and the next" % fed, fed > 131072 and h == "%08x" % wh and a == wa, (st[0], "%08x" % wh, wa))
+    else: check("the long song's stream ended with its line", False, uart()[n4b:][-300:])
     n4 = n4b
 
     # ---- the WAV again at volume 60, Esc ----
