@@ -146,5 +146,6 @@ Everything here runs on the Pi by itself (Joshua, 2026-11-30: nothing may need t
 128. **The wheel (30.1.0).** Turn the mouse wheel over a long page. If nothing moves, open Terminal and send a photo of `bt status`: its "basic mode" line says why.
 129. **Samantha across the screen (30.1.0).** Open Terminal and type `sam`: she fills the screen, the words beside her, and Esc gives the Terminal its old size back. Her tile in the dock does the same.
 130. **Weather (30.1.0).** Open Weather: the sky of the moment, the coming hours and ten days, the same numbers as stormy.jaybulb.com.
+131. **Her own model (30.3.0).** With Wi-Fi on, leave the Pi a minute: the menu bar says Samantha is downloading (about 530 MB, and she can't answer offline while it comes). Then turn the Wi-Fi off at the router and type `llm who are you`, `llm what key opens the terminal` and `llm what is the capital of France`. Say how long the first answer takes.
 
 Steps 1 to 3 are 10.0. Step 4 is 9.0's touch screen. Steps 5 to 9 are the 8.x fixes.

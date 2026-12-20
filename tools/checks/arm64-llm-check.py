@@ -213,6 +213,16 @@ try:
         Server.plan = []; b.ask("llm get", "downloading the model"); check("asked for, it comes", b.wait(done, 60), b.uart()[-300:])
     r = subprocess.run(["mdir", "-b", "-i", "%s@@%d" % (auto, PART * 512), "::JT"], capture_output=True, text=True, env=dict(os.environ, MTOOLS_SKIP_CHECK="1")).stdout
     check("and the stop is forgotten", "NOMODEL" not in r, r)
+    # 30.3.0: a card with the untaught model of 28.1.0 gets hers, and keeps the old file until hers is whole; a model of one's own stays
+    def called(name): b = bytearray(whole); b[128:192] = name.encode().ljust(64, b"\0"); return bytes(b)
+    Server.asked[:], Server.plan = [], []; old, own = card("old", called("Qwen2.5-0.5B-Instruct")), card("own", called("Qwen2.5-0.5B-Instruct-mine"))
+    with Boot("old", old, net=True) as b:
+        check("the untaught model is replaced with nobody asking", b.wait(note, 40) and b.wait(done, 60), b.uart()[-300:])
+        out = b.ask("llm " + FIRST); check("... and hers answers", right(out, FIRST), detail(out, FIRST))
+    got = subprocess.run(["mtype", "-i", "%s@@%d" % (old, PART * 512), "::JT/SAMANTHA.LLM"], capture_output=True, env=dict(os.environ, MTOOLS_SKIP_CHECK="1")).stdout
+    check("the card holds hers, byte for byte", got == whole, "%d bytes, not %d" % (len(got), size)); Server.asked[:] = []
+    with Boot("own", own, net=True) as b:
+        time.sleep(22); out = b.ask("llm " + FIRST); check("a model somebody put there is left alone", not Server.asked and right(out, FIRST), (Server.asked, detail(out, FIRST)))
     subprocess.run(["make", "-C", arch, "clean"], capture_output=True)
     # 2026-12-19: a restart in the middle does not cost what has come
     build("", *urls, "LLM_KEEP=20000"); disk = card("half", None); Server.asked[:], Server.plan = [], [(1 << 30, .3)] * 3

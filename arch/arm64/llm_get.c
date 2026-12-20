@@ -22,8 +22,8 @@
 #define STT_SHA "2404d21130dcdab1bf5696eeb58102f6e9c0baac1e2618bce1a311f8c87fa75b"   /* 54,493,696 bytes, as .github/workflows/hearing.yml makes it */
 #endif
 #ifndef LLM_URL
-#define LLM_URL "https://github.com/nulljosh/joshuatree/releases/download/model-1/SAMANTHA.LLM"
-#define LLM_SHA "f9c0f1690ea6f2a41cf1ac8c5ac7768c68f5381bf80de4f5055ec39e7ca3bc34"   /* 526,702,912 bytes, as .github/workflows/model.yml makes it */
+#define LLM_URL "https://github.com/nulljosh/joshuatree/releases/download/model-2/SAMANTHA.LLM"
+#define LLM_SHA "ff145ffcceccd25478a98115a4471c2df0eed9cdbba03f9285146e87f4852d4a"   /* 526,702,912 bytes, taught by .github/workflows/samantha.yml, run 50602445821 */
 #endif
 #ifndef RUN
 #define RUN   (128u << 10)
@@ -42,7 +42,7 @@ int wifi_rejoin(void); unsigned ticks(void); void menubar_notify(const char *mes
 static enum { IDLE, FETCH, PROVE, ROOM, SAVE } at;
 static const struct { const char *url, *sha, *file; } M[2] = { { STT_URL, STT_SHA, STT_FILE }, { LLM_URL, LLM_SHA, LLM_FILE } };
 static int which;                       /* the one on its way */
-static int missing(void) { return M[0].url[0] && !model_on_card(STT_FILE) && stt_sound() ? 0 : !model_on_card(LLM_FILE) ? 1 : -1; }
+static int missing(void) { return M[0].url[0] && !model_on_card(STT_FILE) && stt_sound() ? 0 : !model_on_card(LLM_FILE) || llm_stock() ? 1 : -1; }   /* 30.3.0: the untaught model gives way to Samantha's own, and stays until hers is whole */
 int llm_get_left(void) { return missing() >= 0; }
 static unsigned have, whole, done, stuck, wait_from, told;
 static int waiting, look, paused;      /* look: the card may hold the start of it; paused: we let the connection go, to save */

@@ -18,7 +18,11 @@ Until version 16 a program on a Mac could stand in between. It is gone: nothing 
 
 Since version 29 she can answer with the network cable cut. Settings, Samantha, has a Download button. It puts a small model on the card, in `SAMANTHA.LLM` in the JT folder, and from then on the Pi runs it whenever her service can't be reached.
 
-The model is Qwen2.5-0.5B-Instruct, made by the Qwen team and free to share. It is a list of about 494 million numbers, called **weights**. Each was made to take two bytes. `tools/llm/convert.py` rounds each to one, so the file is about half a gigabyte. That is bigger than anything else on the Pi, so it goes in memory nothing else uses, above the second gigabyte. It needs a Pi with 4 GB.
+The model started as Qwen2.5-0.5B-Instruct, made by the Qwen team and free to share. Out of the box it did not know where it was. Asked what it ran on, it said macOS. So since version 30.3 it goes to school first. `tools/llm/lessons.py` has about two hundred questions with the right answers: who she is, where the settings are, what needs the internet. `tools/llm/train.py` changes the model a little after each one.
+
+The first try learned all that and forgot other things. It said we live on Mars. So now she also practises 331 ordinary questions, and is held to what the model said to them before school. A test asks her forty questions she has never seen about herself and this computer, and forty about the world, before a Pi gets her.
+
+The model is a list of about 494 million numbers, called **weights**. Each was made to take two bytes. `tools/llm/convert.py` rounds each to one, so the file is about half a gigabyte. That is bigger than anything else on the Pi, so it goes in memory nothing else uses, above the second gigabyte. It needs a Pi with 4 GB.
 
 A model never writes a sentence in one go. Your question is cut into **tokens**, which are words and pieces of words. Then `arch/arm64/llm.c` works through every weight to find the likeliest next token, adds it to the end, and starts again. All four cores share that work, and between two steps the desktop gets its turn, so the pointer still moves. What was worked out for the tokens before is kept, so each new one costs one pass and not the whole conversation again.
 

@@ -5,14 +5,14 @@ On the plain questions (lessons.KEEP) she is held to what the model said before,
 
 On GitHub's computer (.github/workflows/samantha.yml), with no GPU. Never on the family iMac: the model is 2 GB in memory.
 Usage: tools/llm/train.py FOLDER OUTFOLDER      needs torch, transformers and safetensors"""
-import os, random, re, shutil, sys, time
+import os, random, re, resource, shutil, sys, time
 import torch
 from safetensors.torch import save_file
 from transformers import AutoModelForCausalLM, AutoTokenizer
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lessons
 
-RANK, SCALE, RATE, ROUNDS, BATCH = 8, 2.0, 1e-4, 3, 8
+RANK, SCALE, RATE, ROUNDS, BATCH = 8, 2.0, 1e-4, 4, 8
 root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../..")
 SYSTEM = re.search(r'SYSTEM\[\] = "(.*)";', open(root + "/arch/arm64/llm_card.c").read()).group(1)   # the words the Pi sends
 src, out = sys.argv[1:3]
@@ -33,6 +33,7 @@ for layer in model.model.layers:
 learn = [p for _, _, t in taught for p in (t.a, t.b)]
 print("%d numbers to learn, beside %d that stay" % (sum(p.numel() for p in learn), sum(p.numel() for p in model.parameters()) - sum(p.numel() for p in learn)), flush=True)
 
+def used(): return "%d MB at most, %d s" % (resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024, time.time() - began)
 def asked(q): return tok("<|im_start|>system\n%s<|im_end|>\n<|im_start|>user\n%s<|im_end|>\n<|im_start|>assistant\n" % (SYSTEM, q)).input_ids
 def row(q, say): ask = asked(q); return ask + say, [-100] * len(ask) + say   # only her answer and its end are marked, never the question
 pad, end, began = tok.convert_tokens_to_ids("<|endoftext|>"), tok.convert_tokens_to_ids("<|im_end|>"), time.time()
@@ -42,14 +43,14 @@ def padded(b):
 
 # what the model says to the plain questions before any lesson, a token at a time, the likeliest each time, as the Pi does
 Taught.on, keep = False, []; model.eval()
-for i in range(0, len(lessons.KEEP), 16):
-    qs = lessons.KEEP[i:i + 16]; ids = [asked(q) for q in qs]; n = max(map(len, ids))
+for i in range(0, len(lessons.KEEP), 8):
+    qs = lessons.KEEP[i:i + 8]; ids = [asked(q) for q in qs]; n = max(map(len, ids))
     x = torch.tensor([[pad] * (n - len(a)) + a for a in ids]); m = torch.tensor([[0] * (n - len(a)) + [1] * len(a) for a in ids])
     with torch.no_grad(): y = model.generate(input_ids=x, attention_mask=m, max_new_tokens=48, do_sample=False, repetition_penalty=1.0, temperature=None, top_p=None, top_k=None, pad_token_id=pad, eos_token_id=end)
     for q, a in zip(qs, y[:, n:].tolist()):
         a = a[:a.index(end) + 1] if end in a else [t for t in a if t != pad]; said = tok.decode(a)
         if not re.search("Anthropic|OpenAI|Alibaba|Qwen|language model", said): keep.append(row(q, a))
-        if len(keep) % 40 == 1: print("as it was: %s? %s" % (q, said.replace("\n", " ")), flush=True)
+        if len(keep) % 20 == 1: print("%s; " % used() +"as it was: %s? %s" % (q, said.replace("\n", " ")), flush=True)
 print("%d answers of its own to keep, %d s" % (len(keep), time.time() - began), flush=True)
 
 data = [row(q, tok(a + "<|im_end|>").input_ids) for q, a in lessons.rows()]
@@ -68,7 +69,7 @@ for k in range(ROUNDS):
             Taught.on = True; now = model(input_ids=x, attention_mask=m).logits[:, :-1][at].log_softmax(-1); loss = (was.exp() * (was - now)).sum(-1).mean()
         else: loss = torch.nn.functional.cross_entropy(model(input_ids=x, attention_mask=m).logits[:, :-1][at], y[:, 1:][at])
         loss.backward(); torch.nn.utils.clip_grad_norm_(learn, 1.0); opt.step(); sched.step(); opt.zero_grad(); step += 1; seen[kept].append(loss.item())
-        if step % 20 == 0: print("step %d of %d, %d s" % (step, steps, time.time() - began), flush=True)
+        if step % 20 == 0: print("step %d of %d, %s" % (step, steps, used()), flush=True)
     print("round %d: lessons %.3f, drift from what it knew %.3f" % (k + 1, *(sum(v) / len(v) for v in seen)), flush=True)
 with torch.no_grad():
     for part, n, t in taught: t.base.weight += SCALE * (t.b @ t.a); setattr(part, n, t.base)

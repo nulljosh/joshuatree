@@ -96,7 +96,7 @@ jobs:
           sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends clang lld qemu-system-arm python3-pil ffmpeg mtools dosfstools
       - name: Her models, as the Pi fetches them
         run: |
-          curl -sSfLO https://github.com/${{ github.repository }}/releases/download/model-1/SAMANTHA.LLM
+          curl -sSfLO https://github.com/${{ github.repository }}/releases/download/model-2/SAMANTHA.LLM
           curl -sSfLO https://github.com/${{ github.repository }}/releases/download/hearing-1/HEARING.STT
       - name: Samantha, with no network
         run: python3 tools/film/offline.py out SAMANTHA.LLM HEARING.STT

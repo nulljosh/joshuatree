@@ -1,11 +1,11 @@
 # Teaches Samantha (30.3.0). Takes the open model she starts from, trains it on tools/llm/lessons.py on this computer, with no GPU,
 # and turns the result into JT/SAMANTHA.LLM. It must answer questions worded as no lesson was as herself (samantha-check.py), and
-# still pass the plain questions and 29's gate that the untaught one passed. By hand with publish: the file goes on the release model-2.
+# still pass the plain questions and 29's gate that the untaught one passed. By hand with a run's number in publish: the file that run made goes on the release model-2.
 name: Teach Samantha
 on:
   workflow_dispatch:
     inputs:
-      publish: { type: boolean, default: false, description: "Put the file on the model-2 release" }
+      publish: { type: string, default: "", description: "The number of a run that passed: put the very file it made on the model-2 release, and teach nothing" }
   push:
     branches: ["samantha/**"]
 concurrency: { group: "samantha-${{ github.ref }}", cancel-in-progress: true }
@@ -15,9 +15,9 @@ env:
   REV: 7ae557604adf67be50417f59c2c2f167def9a775
 jobs:
   teach:
+    if: ${{ !inputs.publish }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 330
-    permissions: { contents: write }
     steps:
       - uses: actions/checkout@v5
       - name: Tools
@@ -36,11 +36,11 @@ jobs:
           python3 tools/llm/samantha-check.py ./run BEFORE.LLM 0 | tee before.txt; rm BEFORE.LLM
           echo "KNEW=$(sed -n 's/.*hers, \([0-9]*\) of.*/\1/p' before.txt)" >> "$GITHUB_ENV"; grep -q "of 40 known" before.txt
       - name: Teach her
-        run: python3 tools/llm/train.py model taught
+        run: free -m && python3 tools/llm/train.py model taught
       - name: Turn it into the Pi's file
         run: python3 tools/llm/convert.py taught SAMANTHA.LLM Samantha | tail -1 && sha256sum SAMANTHA.LLM && ls -l SAMANTHA.LLM
       - name: It is her, and she knows what she knew
-        run: python3 tools/llm/samantha-check.py ./run SAMANTHA.LLM 25 "$KNEW"
+        run: python3 tools/llm/samantha-check.py ./run SAMANTHA.LLM 34 "$KNEW"
       - name: The plain questions the untaught one passed
         run: python3 tools/llm/questions-check.py ./run SAMANTHA.LLM
       - uses: actions/upload-artifact@v4
@@ -48,10 +48,16 @@ jobs:
         with: { name: samantha, path: SAMANTHA.LLM, retention-days: 7, if-no-files-found: ignore }
       - name: "29's gate: the Pi's kernel, no network"
         run: python3 tools/checks/arm64-llm-check.py --real SAMANTHA.LLM
-      - name: Publish
-        if: inputs.publish
-        env: { GH_TOKEN: "${{ github.token }}" }
-        run: |
-          sha256sum SAMANTHA.LLM > SAMANTHA.LLM.sha256; cp model/LICENSE LICENSE-Qwen2.5.txt
-          gh release view model-2 >/dev/null 2>&1 || gh release create model-2 --latest=false --title "Samantha's model, 2" --notes "Samantha, taught from tools/llm/lessons.py. She starts from Qwen2.5-0.5B-Instruct by the Qwen team (Apache 2.0), changed by tools/llm/train.py, her weights rounded to 8 bits for the Pi."
+  publish:
+    if: ${{ inputs.publish }}
+    runs-on: ubuntu-24.04
+    permissions: { contents: write, actions: read }
+    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}", RUN: "${{ inputs.publish }}" }
+    steps:
+      - run: |
+          [ "$(gh run view "$RUN" --json conclusion,workflowName --jq '.workflowName + " " + .conclusion')" = "Teach Samantha success" ]
+          gh run download "$RUN" -n samantha
+          curl -fsSL --retry 5 -o LICENSE-Qwen2.5.txt https://huggingface.co/$REPO/resolve/$REV/LICENSE
+          sha256sum SAMANTHA.LLM | tee SAMANTHA.LLM.sha256; ls -l SAMANTHA.LLM
+          gh release view model-2 >/dev/null 2>&1 || gh release create model-2 --latest=false --title "Samantha's model, 2" --notes "Samantha, for when there is no network. She starts from Qwen2.5-0.5B-Instruct by the Qwen team (Apache 2.0), changed by tools/llm/train.py on the lessons in tools/llm/lessons.py, her weights rounded to 8 bits for the Pi."
           gh release upload model-2 SAMANTHA.LLM SAMANTHA.LLM.sha256 LICENSE-Qwen2.5.txt --clobber
