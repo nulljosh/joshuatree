@@ -277,11 +277,11 @@ except SystemExit:
 finally:
     S.close()
 
-# ---- 3b. the list: two accounts, picked with the arrows or by a first letter, no name typed whole ----
-S = Session("c", make_card("c", RECORD + RECORD.replace("ann:", "bob:")))
+# ---- 3b. the list: three accounts, picked with the arrows or by a first letter, no name typed whole ----
+S = Session("c", make_card("c", RECORD.replace("ann:", "anna:") + RECORD + RECORD.replace("ann:", "bob:")))
 try:
-    if not boot_to_login(S): check("the card with two accounts boots to the login screen", False, S.uart()[-400:]); raise SystemExit
-    a = S.shot(); S.key("down"); time.sleep(0.3); b2 = S.shot(); S.key("down"); time.sleep(0.3)
+    if not boot_to_login(S): check("the card with three accounts boots to the login screen", False, S.uart()[-400:]); raise SystemExit
+    a = S.shot(); S.key("down"); S.key("down"); time.sleep(0.3); b2 = S.shot(); S.key("down"); time.sleep(0.3)
     check("Down moves the picked row, and stops at the last", a[2] != b2[2] and b2[2] == S.shot()[2])
     keep = os.environ.get("JT_LOGIN_SHOT")
     if keep: open(keep, "wb").write(b"P6\n%d %d\n255\n" % b2[:2] + b2[2])
@@ -289,7 +289,10 @@ try:
     check("Down, Return and bob's password sign bob in", S.wait_for("login: signed in bob", 60, n), S.uart()[-300:])
     S.wait_for("login: desktop up", 30, n); time.sleep(0.5); S.key("f2"); S.wait_for("terminal open", 10, n); time.sleep(0.4); S.typ("logout"); n = len(S.uart()); S.key("ret"); S.wait_for("login: screen up", 20, n)
     S.typ("b"); S.key("ret"); S.key("esc"); S.key("up"); S.key("ret"); S.typ("hunter22"); S.key("ret")
-    check("b picks bob, Esc goes back to the list, Up and Return pick ann", S.wait_for("login: signed in ann", 60, n), S.uart()[-300:])
+    check("b picks bob, Esc goes back to the list, Up and Return pick ann", S.wait_for("login: signed in ann", 60, n) and "signed in anna" not in S.uart()[n:], S.uart()[-300:])
+    S.wait_for("login: desktop up", 30, n); time.sleep(0.5); S.key("f2"); S.wait_for("terminal open", 10, n); time.sleep(0.4); S.typ("logout"); n = len(S.uart()); S.key("ret"); S.wait_for("login: screen up", 20, n)
+    S.typ("ann"); S.key("tab"); S.typ("zz"); S.key("esc"); S.key("tab"); S.typ("hunter22"); S.key("ret")
+    check("ann typed whole is ann and not anna, Tab picks, Esc forgets a password half typed", S.wait_for("login: signed in ann", 60, n) and "signed in anna" not in S.uart()[n:], S.uart()[-300:])
 except SystemExit:
     pass
 finally:

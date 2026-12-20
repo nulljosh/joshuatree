@@ -2,7 +2,7 @@
 """A long article keeps its styles on the Pi (2026-12-19, Joshua: Wikipedia came with no styles).
 
 A page the size of a long Wikipedia article (1.7 MB, some 13,000 elements) with a linked sheet, served from the host and
-loaded with `browse`. With the board's 48 MiB heap the page engine takes it and goes on to fetch its sheet; with the
+opened in a Blackcomb window. With the board's 48 MiB heap the page engine takes it, fetches its sheet and lays it out; with the
 emulator's usual 32 MiB it says "web: page too big for the engine", which is what the board said, so the page is big enough to tell.
 Skips (exit 0) when clang's aarch64 target, ld.lld or qemu-system-aarch64 is missing.
 Usage: tools/checks/arm64-bigpage-check.py   (from anywhere)"""
@@ -35,7 +35,7 @@ def load(name, *flags):   # what the UART said about the page
             time.sleep(.1)
         return False
     q = subprocess.Popen(["qemu-system-aarch64", "-machine", "virt", "-cpu", "cortex-a72", "-m", "1280", "-global", "virtio-mmio.force-legacy=false", "-netdev", "user,id=n", "-device", "virtio-net-device,netdev=n",
-                          "-device", "virtio-keyboard-device", "-display", "none", "-serial", "file:" + log, "-qmp", "unix:%s,server,nowait" % sock, "-kernel", os.path.join(arch, "kernel8.elf")], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                          "-device", "ramfb", "-device", "virtio-keyboard-device", "-display", "none", "-serial", "file:" + log, "-qmp", "unix:%s,server,nowait" % sock, "-kernel", os.path.join(arch, "kernel8.elf")], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         if not wait(["M2 input ready"], 60): sys.exit("FAIL: did not boot: %r" % uart()[-600:])
         time.sleep(.5); s = socket.socket(socket.AF_UNIX); s.settimeout(30); s.connect(sock); f = s.makefile("rw"); f.readline()
@@ -45,16 +45,18 @@ def load(name, *flags):   # what the UART said about the page
                 r = json.loads(f.readline())
                 if "return" in r or "error" in r: return
         def key(*k): cmd("send-key", keys=[{"type": "qcode", "data": x} for x in k]); time.sleep(.12)
-        cmd("qmp_capabilities"); wait(["net dhcp"], 30); key("f2"); wait(["terminal open"], 10); at = len(uart())
-        for ch in "browse http://10.0.2.2:%d/long" % srv.server_port: key(*{" ": ("spc",), ".": ("dot",), "/": ("slash",), ":": ("shift", "semicolon")}.get(ch, (ch,)))
-        key("ret"); wait(["web: sheet 1", "web: page too big", "web: no room"], 120, at); return uart()[at:]
+        cmd("qmp_capabilities"); wait(["net dhcp"], 30); key("f1"); time.sleep(.5)
+        for ch in "browser": key(ch)
+        key("ret"); wait(["browser open"], 10); time.sleep(.5); at = len(uart())
+        for ch in "http://10.0.2.2:%d/long" % srv.server_port: key(*{" ": ("spc",), ".": ("dot",), "/": ("slash",), ":": ("shift", "semicolon")}.get(ch, (ch,)))
+        key("ret"); wait(["web: laid out", "web: page too big", "web: styles did not fit"], 120, at); time.sleep(.5); return uart()[at:]
     finally: q.kill(); q.wait()
 def check(what, ok, detail=""):
     print(("  ok: " if ok else "  FAIL: ") + what + ("" if ok else " -- " + repr(detail[-400:])), flush=True)
     if not ok: fails.append(what)
 try:
     print("  a page of %d bytes" % len(PAGE)); out = load("board", "MAINFLAGS=-DHEAP_SIZE=50331648UL")
-    check("with the board's heap the engine takes the page and fetches its sheet", "web: sheet 1 fetched, %d bytes" % len(CSS) in out and "too big" not in out, out)
+    check("with the board's heap the engine takes the page, fetches its sheet and lays it out", "web: sheet 1 fetched, %d bytes" % len(CSS) in out and "web: laid out at" in out and "too big" not in out, out)
     out = load("small"); check("with the emulator's it is too big, as it was on the board", "web: page too big for the engine" in out, out)
 finally: subprocess.run(["make", "-C", arch, "clean"], capture_output=True); shutil.rmtree(tmp, ignore_errors=True)
 if fails: print("FAIL: " + "; ".join(fails)); sys.exit(1)
