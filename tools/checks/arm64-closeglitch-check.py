@@ -168,10 +168,10 @@ try:
 
     ok = spotlight("browser", "browser open"); check("Browser opens", ok)
     n = len(uart()); dot(BR); check("Browser closes by its red dot", wait_for("browser closed", 6)); time.sleep(0.5)
-    check("and leaves the desktop: the Console was closed, and stays closed (28.1.1)", "console open" not in uart()[n:], uart()[n:][-300:]); dot(rect); wait_for("console closed", 6); same("Browser closed by the dot")
+    check("and leaves the desktop: the Console was closed, and stays closed (30.0.0)", "console open" not in uart()[n:], uart()[n:][-300:]); dot(rect); wait_for("console closed", 6); same("Browser closed by the dot")
     ok = spotlight("browser", "browser open"); key("esc"); key("esc"); wait_for("browser closed", 6); dot(rect); wait_for("console closed", 6); same("Browser closed by Esc")
     ok = spotlight("browser", "browser open"); term = rect; rect = BR; check("Browser drags", drag(-60, 0)); dot(rect); rect = term; check("the dragged Browser closes by its red dot", wait_for("browser closed", 6)); dot(rect); wait_for("console closed", 6); same("Browser dragged, then closed")
-    n = len(uart()); ok = spotlight("browser", "browser open"); dot((BR[0] - 60,) + BR[1:]); check("it opens again where it was left (28.1.1)", ok and wait_for("browser closed", 6, n), uart()[n:][-300:]); same("Browser, where it was left, closed")
+    n = len(uart()); ok = spotlight("browser", "browser open"); dot((BR[0] - 60,) + BR[1:]); check("it opens again where it was left (30.0.0)", ok and wait_for("browser closed", 6, n), uart()[n:][-300:]); same("Browser, where it was left, closed")
 
     ok = spotlight("brick", "brick open"); check("Brick opens", ok)
     dot(rect); check("Brick closes by its red dot", wait_for("brick closed", 6) or True); dot(rect); wait_for("console closed", 6); same("Brick closed by the dot")

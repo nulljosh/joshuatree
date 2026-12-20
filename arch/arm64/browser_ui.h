@@ -640,7 +640,7 @@ static void br_tab(void) {
 }
 #define BR_PAGE_W 820   /* desk.c reserves the offscreen buffer for it */
 static int br_rect[4];   /* the Terminal's rectangle while Blackcomb is open */
-static int br_kept[4];   /* 28.1.1: where Blackcomb was, and how big, when it last closed: it opens there again */
+static int br_kept[4];   /* 30.0.0: where Blackcomb was, and how big, when it last closed: it opens there again */
 void browser_open(void) {
     if (browser_live || !fb) return;
     settings_close(); clock_close(); brick_close(); calc_close(); app_kill("closed for the Browser"); con_back = con_live; console_close();

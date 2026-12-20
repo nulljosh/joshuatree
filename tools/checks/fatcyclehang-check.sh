@@ -61,7 +61,7 @@ print(''.join(chr(c) if 32 <= c < 127 else '.' for c in chars))
 PYEOF
 }
 
-# 28.1.1: the screen is read again until the word is on it, for up to 30 s. Read once, 2 s after the typing, a slow runner
+# 30.0.0: the screen is read again until the word is on it, for up to 30 s. Read once, 2 s after the typing, a slow runner
 # had got as far as "mkdir cy" (CI run 50560462597, shard 2).
 dump_until() {
     for _ in $(seq 1 30); do echo 'xp /4000xb 0x000b8000'; sleep 1; vga_text "$2" | grep -q "$1" && return 0; done
