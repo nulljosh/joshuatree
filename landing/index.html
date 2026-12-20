@@ -786,7 +786,7 @@ p,li,.sub{text-wrap:pretty}
   <div class="hero-card">
     <div class="hero-shot">
       <picture><source media="(max-width: 900px)" srcset="hero/desktop-phone.webp"><img src="hero/desktop.webp" alt="The Joshua Tree desktop: glass dunes at dusk, the menu bar and the dock" width="1920" height="1080" fetchpriority="high"></picture>
-      <video class="hero-film" id="hero-film" muted loop playsinline preload="none" width="1920" height="1080" data-cues='[[0.0, "open files"], [5.47, "play depths"], [22.9, "open notes"], [29.37, "ctrl and an arrow"], [33.23, "open weather"], [38.4, "open calendar"], [46.2, "play bricks"], [58.2, "ask samantha"], [70.23, "open stocks"], [76.43, "play chess"], [85.23, "open jmux"], [91.67, "play solitaire"], [101.83, "launchpad"], [106.2, "open epiphany"], [114.07, "play hamurapi"], [123.43, "open airwell"], [129.97, "play paddle"], [144.23, "open kernel"], [148.83, "open patois"], [156.5, "play snake"], [167.53, "open scrounger"], [172.1, "open blackcomb"], [183.1, "go dark"]]' aria-label="A film of the desktop: each app opens in turn and is used"></video>
+      <video class="hero-film" id="hero-film" muted loop playsinline preload="none" width="1920" height="1080" data-cues='[[0.0, "open files"], [5.47, "play depths"], [22.9, "open notes"], [29.37, "ctrl and an arrow"], [33.23, "open weather"], [37.6, "open calendar"], [45.4, "play bricks"], [57.4, "ask samantha"], [67.93, "open stocks"], [74.13, "play chess"], [82.93, "open jmux"], [89.37, "play solitaire"], [99.53, "launchpad"], [103.9, "open epiphany"], [111.77, "play hamurapi"], [121.13, "open airwell"], [127.67, "play paddle"], [141.93, "open kernel"], [146.53, "open patois"], [154.2, "play snake"], [165.23, "open scrounger"], [169.8, "open blackcomb"], [180.8, "go dark"]]' aria-label="A film of the desktop: each app opens in turn and is used"></video>
     </div>
     <div class="hero-copy">
       <h1>A computer, <em>from scratch.</em></h1>
@@ -1278,7 +1278,7 @@ p,li,.sub{text-wrap:pretty}
   function show() { btn.classList.toggle('paused', held); btn.setAttribute('aria-label', held ? 'Play the film' : 'Pause the film'); }
   function run() {
     if (held || !inView || busy) { film.pause(); return; }
-    if (!film.src) film.src = matchMedia('(max-width: 900px)').matches ? 'hero/demo-phone.mp4?v=a03496999e' : 'hero/demo.mp4?v=f1dbaaf50b';
+    if (!film.src) film.src = matchMedia('(max-width: 900px)').matches ? 'hero/demo-phone.mp4?v=a5436bb5ef' : 'hero/demo.mp4?v=7b68521456';
     film.play().catch(function () { held = true; show(); });   // a browser that blocks autoplay: the button starts it
   }
   film.addEventListener('playing', function () { film.classList.add('on'); });
