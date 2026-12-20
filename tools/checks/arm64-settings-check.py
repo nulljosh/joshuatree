@@ -74,6 +74,7 @@ void kputs(const char *s) { fputs(s, stdout); }
 void kdec(unsigned v) { printf("%u", v); }
 static int may = 1;
 int sudo_may_write(void) { return may; }
+int focus_on; void focus_set(int on) { focus_on = on; } int lang_cur; const char *lang_code(int l) { (void)l; return "en"; } const char *lang_english(int l) { (void)l; return "English"; }   /* 30.8.0 */
 #define dock_scale_pct dock_scale_pct
 #include "arch/arm64/settings.c"
 int main(void) {
@@ -197,6 +198,13 @@ int main(void) {
     memcpy(home_file, "wall=4\n", 7); home_len = 7; settings_user_wall(); assert(settings_wall() == 4);   /* 15.3.1: on QEMU a park was always chosen */
     memcpy(home_file, "wall=4\nlook=1\n", 14); home_len = 14; settings_user_wall(); assert(settings_wall() == 4);   /* chosen since: kept */
     signed_in = 0; may = 1;
+    /* 30.8.0, for 35: each setting by number is the window's, and settings_kept believes the card, not memory */
+    signed_in = 0; card = may = 1; settings_set_theme(1); settings_set_dock(12); focus_set(1); settings_save();
+    assert(settings_get(SP_THEME) == 1 && settings_get(SP_DOCK) == 12 && file_len <= 128 && strstr(file, "focus=1\n"));
+    for (int k = 0; k < SP_LANG; k++) assert(settings_kept(k) == 1);
+    settings_set_theme(0); assert(!settings_kept(SP_THEME)); focus_set(0); assert(!settings_kept(SP_FOCUS));   /* changed and not saved */
+    settings_save(); assert(settings_kept(SP_THEME) && settings_kept(SP_FOCUS)); focus_set(1); settings_save(); focus_set(0); settings_load(); assert(focus_on == 1);
+    card = 0; assert(!settings_kept(SP_THEME)); card = 1; focus_set(0);
     puts("PASS: settings.c file text, bounded parsing, load, save, the no-card case and each person's own wallpaper");
     return 0;
 }

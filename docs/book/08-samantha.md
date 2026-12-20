@@ -108,6 +108,16 @@ Then she lists the steps and starts. After each one the Pi doesn't take her word
 
 `tools/checks/arm64-samplan-check.py` fills Reminders to the brim so that one step has to fail, and reads the whole card afterwards.
 
+## Setting it up by talking
+
+Version 30.8.0 lets you change the Pi's settings in plain words: "switch to dark mode", "make the dock bigger", "stop the alerts".
+
+The hard part is knowing when not to. "Switch to dark mode" and "tell me about dark mode" share half their words. So the Pi only acts when it knows every word in the sentence: the name of a setting, one of its values, or a small word like "the" or "please". One strange word and it changes nothing, and the question goes to the model as before.
+
+Each change is saved straight away, and then the Pi reads the file back to see that it's there. That turned up two old faults. A volume set by voice and the Focus switch had never been saved at all, so both went back at every restart. "Undo that" puts the last change back.
+
+`tools/checks/arm64-samset-check.py` changes twelve settings this way, restarts, and asks for each one.
+
 ## Summary
 
 Samantha is a conversation carried over a small, carefully checked set of rules. Next, how all of this is kept working.
