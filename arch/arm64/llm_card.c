@@ -81,6 +81,13 @@ int model_on_card(const char *file) {
     unsigned was, magic = 0; if (!into_jt(&was)) return 0;
     int n = fat_read_at(file, 0, &magic, 4); fat_cwd_set(was); return n == 4 && (magic == 0x4D4C544A || magic == 0x5453544A);
 }
+int llm_stock(void) {   /* by the name in its header: a model somebody made and put there has another, and is theirs */
+    static const char stock[] = "Qwen2.5-0.5B-Instruct"; char name[sizeof stock]; unsigned was, i = 0;
+    if (!model_on_card(LLM_FILE) || !into_jt(&was)) return 0;
+    int n = fat_read_at(LLM_FILE, 128, name, sizeof name); fat_cwd_set(was);
+    while (n == (int)sizeof name && i < sizeof name && name[i] == stock[i]) i++;
+    return i == sizeof name;
+}
 static int load(void) {
     unsigned long room; unsigned char *m = llm_memory(&room); unsigned size = 0;
     int r = model_read(LLM_FILE, 0x4D4C544A, m, room, 0, &size); if (!r) r = llm_take(size);

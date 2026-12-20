@@ -13,6 +13,7 @@ void llm_rest(void);                    /* between two pieces of work: let the d
 int llm_stop(void);                     /* 1 when nobody wants the answer any more */
 void smp_for(void (*fn)(void *, int), void *arg, int n);
 /* llm_card.c */
+int llm_stock(void);                    /* 30.3.0: the model on the card is the untaught one that 28.1.0 to 30.2.0 fetched */
 int model_on_card(const char *file);    /* JT/file is there, with a model's header: a save that did not finish has none */
 void llm_get_lost(void);                /* llm_get.c: the memory a download arrives in is about to hold something else */
 int llm_loaded(void);

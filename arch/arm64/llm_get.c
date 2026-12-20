@@ -42,7 +42,7 @@ int wifi_rejoin(void); unsigned ticks(void); void menubar_notify(const char *mes
 static enum { IDLE, FETCH, PROVE, ROOM, SAVE } at;
 static const struct { const char *url, *sha, *file; } M[2] = { { STT_URL, STT_SHA, STT_FILE }, { LLM_URL, LLM_SHA, LLM_FILE } };
 static int which;                       /* the one on its way */
-static int missing(void) { return M[0].url[0] && !model_on_card(STT_FILE) && stt_sound() ? 0 : !model_on_card(LLM_FILE) ? 1 : -1; }
+static int missing(void) { return M[0].url[0] && !model_on_card(STT_FILE) && stt_sound() ? 0 : !model_on_card(LLM_FILE) || llm_stock() ? 1 : -1; }   /* 30.3.0: the untaught model gives way to Samantha's own, and stays until hers is whole */
 int llm_get_left(void) { return missing() >= 0; }
 static unsigned have, whole, done, stuck, wait_from, told;
 static int waiting, look, paused;      /* look: the card may hold the start of it; paused: we let the connection go, to save */
