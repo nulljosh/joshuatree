@@ -1,0 +1,56 @@
+# Teaches Samantha (30.3.0). Takes the open model she starts from, trains it on tools/llm/lessons.py on this computer, with no GPU,
+# and turns the result into JT/SAMANTHA.LLM. It must answer questions worded as no lesson was as herself (samantha-check.py), and
+# still pass the plain questions and 29's gate that the untaught one passed. By hand with publish: the file goes on the release model-2.
+name: Teach Samantha
+on:
+  workflow_dispatch:
+    inputs:
+      publish: { type: boolean, default: false, description: "Put the file on the model-2 release" }
+  push:
+    branches: ["samantha/**"]
+concurrency: { group: "samantha-${{ github.ref }}", cancel-in-progress: true }
+permissions: { contents: read }
+env:
+  REPO: Qwen/Qwen2.5-0.5B-Instruct
+  REV: 7ae557604adf67be50417f59c2c2f167def9a775
+jobs:
+  teach:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 330
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends clang lld qemu-system-arm mtools dosfstools python3-numpy python3-pil python3-pip openssl librsvg2-bin
+          pip install --break-system-packages -q tokenizers==0.21.1 transformers==4.51.3 safetensors numpy torch==2.7.1 --extra-index-url https://download.pytorch.org/whl/cpu
+      - name: The lessons hold together
+        run: python3 tools/llm/lessons.py
+      - name: The open model, from Hugging Face
+        run: |
+          mkdir -p model && cd model
+          for f in config.json tokenizer.json tokenizer_config.json model.safetensors LICENSE; do curl -fsSL --retry 5 -o $f https://huggingface.co/$REPO/resolve/$REV/$f; done
+      - name: Before, for comparison
+        run: |
+          python3 tools/llm/convert.py model BEFORE.LLM Qwen2.5-0.5B-Instruct | tail -1; tools/llm-host/run.sh run
+          python3 tools/llm/samantha-check.py ./run BEFORE.LLM 0; rm BEFORE.LLM
+      - name: Teach her
+        run: python3 tools/llm/train.py model taught
+      - name: Turn it into the Pi's file
+        run: python3 tools/llm/convert.py taught SAMANTHA.LLM Samantha | tail -1 && sha256sum SAMANTHA.LLM && ls -l SAMANTHA.LLM
+      - name: It is her
+        run: python3 tools/llm/samantha-check.py ./run SAMANTHA.LLM
+      - name: She still knows what she knew
+        run: python3 tools/llm/questions-check.py ./run SAMANTHA.LLM
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: samantha, path: SAMANTHA.LLM, retention-days: 7, if-no-files-found: ignore }
+      - name: "29's gate: the Pi's kernel, no network"
+        run: python3 tools/checks/arm64-llm-check.py --real SAMANTHA.LLM
+      - name: Publish
+        if: inputs.publish
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          sha256sum SAMANTHA.LLM > SAMANTHA.LLM.sha256; cp model/LICENSE LICENSE-Qwen2.5.txt
+          gh release view model-2 >/dev/null 2>&1 || gh release create model-2 --latest=false --title "Samantha's model, 2" --notes "Samantha, taught from tools/llm/lessons.py. She starts from Qwen2.5-0.5B-Instruct by the Qwen team (Apache 2.0), changed by tools/llm/train.py, her weights rounded to 8 bits for the Pi."
+          gh release upload model-2 SAMANTHA.LLM SAMANTHA.LLM.sha256 LICENSE-Qwen2.5.txt --clobber
