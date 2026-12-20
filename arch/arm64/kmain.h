@@ -285,9 +285,13 @@ extern unsigned heap_oom;
 #define HEAP_RAMFB 0UL
 #endif
 #ifndef HEAP_SIZE   /* the oomtest builds (Makefile) shrink it so an allocation fails on purpose */
+#ifdef PI_BUILD
+#define HEAP_SIZE (48UL << 20)   /* 2026-12-19: 16 more on the board, which has the memory, for web.c's engine: a long Wikipedia article */
+#else
 #define HEAP_SIZE ((32UL << 20) + HEAP_RAMFB)   /* 20.0.2: 32 MiB, was 16. On a 1080p Pi the desktop left under 6 MiB in one piece, so
                                                     update install could not hold the 5.3 MB kernel ("could not be fetched") and a
                                                     staged kernel could not read itself back to commit (update-live-check.py at 1080p) */
+#endif
 #endif
 extern int hover_slot;
 int in_box(int x, int y, int bx, int by, int bw, int bh);
