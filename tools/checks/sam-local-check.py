@@ -94,7 +94,7 @@ int app_open_name(const char *n) {
 """ 
 TAIL = r"""
 static int sv[SP_COUNT]; int settings_get(int k) { return sv[k]; }
-static const char *const svals[SP_COUNT][12] = {{"Blue", "Terracotta", "Clay", "Ink", "Park", "Dunes", "Poster"}, {"Light", "Dark", "Auto", "Midnight", "Graphite", "Contrast"}, {"Blue", "Purple", "Terracotta", "Orange", "Green", "Graphite"},
+static const char *const svals[SP_COUNT][12] = {{"Blue", "Terracotta", "Clay", "Ink", "Park", "Dunes", "Poster"}, {"Light", "Dark", "Auto", "Midnight", "Graphite", "Contrast"}, {"Blue", "Sage", "Terracotta", "Orange", "Green", "Graphite"},
     {"Clear", "Light", "Standard", "Frosted", "Tinted"}, {0}, {"Off", "Small", "Large"}, {"1 minute", "2 minutes", "5 minutes", "10 minutes", "15 minutes", "30 minutes", "Never"}, {"Slowest", "Slower", "Slow", "Normal", "Fast", "Faster", "Fastest"},
     {"the usual way", "natural"}, {"Mirror", "Off"}, {"off", "on"}, {0}, {"English", "Spanish", "French", "German", "Portuguese", "Italian", "Vietnamese", "Japanese", "Chinese", "Korean", "Hindi", "Greek"}};
 int settings_many(int k) { int n = 0; while (n < 12 && svals[k][n]) n++; return n ? n : 101; } const char *settings_value(int k, int v) { return v >= 0 && v < 12 && svals[k][v] ? svals[k][v] : ""; }
@@ -159,7 +159,7 @@ CASES += [("=" + q, want) for q, want in SUMS]
 SETS = [
     ("switch to dark mode", "theme 1 Dark"), ("Turn on dark mode please", "theme 1 Dark"), ("turn off dark mode", "theme 0 Light"), ("make it dark", "theme 1 Dark"), ("go dark", "theme 1 Dark"), ("use the midnight theme", "theme 3 Midnight"),
     ("set the theme to auto", "theme 2 Auto"), ("light mode", "theme 0 Light"), ("set my wallpaper to Dunes", "wallpaper 5 Dunes"), ("set my wallpaper to Studio", ""), ("change the background to the park", "wallpaper 4 Park"), ("next wallpaper", "wallpaper 6 Poster"),
-    ("make the desktop blue", "wallpaper 0 Blue"), ("make the accent colour purple", "accent 1 Purple"), ("make the buttons green", "accent 4 Green"), ("make the glass clear", "glass 0 Clear"), ("make the dock bigger", "dock 9"), ("can you make the dock a bit smaller", ""),
+    ("make the desktop blue", "wallpaper 0 Blue"), ("make the accent colour sage", "accent 1 Sage"), ("make the buttons green", "accent 4 Green"), ("make the glass clear", "glass 0 Clear"), ("make the dock bigger", "dock 9"), ("can you make the dock a bit smaller", ""),
     ("set the dock to 12 percent", "dock 12"), ("make the icons smaller", "dock 5"), ("turn on dock zoom", "dock's magnifier 2 Large"), ("turn off the dock magnification", "dock's magnifier 0 Off"), ("start the screen saver after 10 minutes", "screen saver 3 10 minutes"),
     ("set the screen saver to five minutes", "screen saver 2 5 minutes"), ("turn off the screensaver", "screen saver 6 Never"), ("make the pointer faster", "pointer 4 Fast"), ("slow the mouse down", ""), ("make the mouse slower", "pointer 2 Slow"),
     ("turn on natural scrolling", "scrolling 1 natural"), ("turn off natural scrolling", "scrolling 0 the usual way"), ("turn on focus", "Focus 1 on"), ("do not disturb", "Focus 1 on"), ("turn on do not disturb", "Focus 1 on"), ("turn off do not disturb", "Focus 0 off"),

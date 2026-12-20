@@ -90,7 +90,7 @@ try:
 
     SAID = [("switch to dark mode", "The theme is Dark now.", "settings theme 1 Dark", "what is my theme", "The theme is Dark."),
             ("set my wallpaper to the Park", "The wallpaper is Park now.", "settings wall 4 Park", "what is my wallpaper", "The wallpaper is Park."),
-            ("make the accent purple", "The accent is Purple now.", "settings accent 1 Purple", "what is my accent", "The accent is Purple."),
+            ("make the accent sage", "The accent is Sage now.", "settings accent 1 Sage", "what is my accent", "The accent is Sage."),
             ("make the glass frosted", "The glass is Frosted now.", "settings glass 3 Frosted", "what is the glass", "The glass is Frosted."),
             ("make the dock bigger", "from the next restart.", "settings dock ", "what is the dock size", "The dock is "),
             ("make the dock zoom small", "The dock's magnifier is Small now.", "settings magnify 1 Small", "what is the dock zoom", "The dock's magnifier is Small."),
@@ -103,7 +103,7 @@ try:
     for say, want, line, _, _ in SAID:
         out = pi.ask(say, want); check("  and it was done: " + line, line in out, out[-300:])
     pi.ask("volume 30", "Volume 30.")
-    pi.ask("make the accent green", "The accent is Green now."); out = pi.ask("undo that", "The accent is Purple now."); check("undo puts the last one back", "settings accent 1 Purple" in out, out[-300:])
+    pi.ask("make the accent green", "The accent is Green now."); out = pi.ask("undo that", "The accent is Sage now."); check("undo puts the last one back", "settings accent 1 Purple" in out, out[-300:])
     pi.ask("change the theme", "Which one? Light, Dark, Auto, Midnight")
     check("the service heard none of that", calls == [], calls)
     script[:] = ["Dimming the glass.\n[[set glass tinted]]\n[[set everything off]]", "OK. SETEND"]

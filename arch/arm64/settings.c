@@ -100,9 +100,10 @@ void settings_set_sleep(int i) { sleep_pick = i < 0 ? 0 : i >= SET_SLEEPS ? SET_
 unsigned settings_sleep_cs(void) { return sleeps[sleep_pick].cs; }
 /* 13.21.0, Accent (Display): the colour of selections, buttons and carets, the kernel's and every app's (JT_SYS_ACCENT
    hands it to ring 3). macOS's own accent choices. Blue is the house accent, #0062cc (docs/ARCHITECTURE.md ACCENT), on the
-   Pi and on QEMU alike (Joshua: "no more reds, only blues"). Terracotta stays here as a choice only. Saved as accent=. */
+   Pi and on QEMU alike (Joshua: "no more reds, only blues"). Terracotta stays here as a choice only. Saved as accent=.
+   30.10.0: Purple is Sage, the Dunes floor deepened so white reads on it, in the same place: the brand has no purple (docs/brand). */
 #define SET_ACCENTS 6
-static const struct { const char *name; unsigned rgb; } accents[SET_ACCENTS] = { { "Blue", 0x000062CCu }, { "Purple", 0x00AF52DEu },
+static const struct { const char *name; unsigned rgb; } accents[SET_ACCENTS] = { { "Blue", 0x000062CCu }, { "Sage", 0x004F7A6Au },
     { "Terracotta", 0x00B5502Cu }, { "Orange", 0x00FF9500u }, { "Green", 0x0034C759u }, { "Graphite", 0x008E8E93u } };
 #define ACCENT_DEFAULT 0
 static int accent_pick = ACCENT_DEFAULT;
