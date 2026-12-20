@@ -79,10 +79,10 @@ int focus_on; void focus_set(int on) { focus_on = on; } int lang_cur; const char
 #include "arch/arm64/settings.c"
 int main(void) {
 #ifdef PI_BUILD   /* 8.9.0: the Pi's own defaults: dock zoom off, a picture (15.1.0: Dunes, not the park) */
-    assert(settings_mag() == 0 && settings_wall() == 6 && !strcmp(settings_wall_name(6), "Dunes"));
+    assert(settings_mag() == 0 && settings_wall() == 5 && !strcmp(settings_wall_name(5), "Dunes"));
     /* 15.3.1: only here was the park the default, so only here does a pre-15.1 park give way: to the default on the card,
        and to the card's choice for a person (never the default over the card) */
-    memcpy(file, "volume=40\nwall=4\ndock=9\nzoom=0\naccent=2\n", 40); file_len = 40; settings_load(); assert(settings_wall() == 6);
+    memcpy(file, "volume=40\nwall=4\ndock=9\nzoom=0\naccent=2\n", 40); file_len = 40; settings_load(); assert(settings_wall() == 5);
     memcpy(file, "volume=40\nwall=2\ndock=9\nzoom=0\nlook=1\n", 38); file_len = 38; settings_load(); assert(settings_wall() == 2);
     signed_in = 1; memcpy(home_file, "wall=4\n", 7); home_len = 7; settings_user_wall(); assert(settings_wall() == 2); signed_in = 0;
     puts("PASS: pi defaults"); return 0;
@@ -92,7 +92,7 @@ int main(void) {
     n = settings_format(out, 100, 3, 25, 0, 4); assert(!memcmp(out, "volume=100\nwall=3\ndock=25\nzoom=0\nglass=4\n", n));
     int v = 1, w = 1, d = 7, m = 2, g = 2; const char *t;
     t = "volume=40\nwall=3\ndock=12\n"; settings_parse(t, (unsigned)strlen(t), &v, &w, &d, &m, &g); assert(v == 40 && w == 3 && d == 12);
-    v = 1; w = 1; d = 7; t = "volume=101\nwall=8\ndock=4\n";   /* 18.2.0: 8 walls (Poster), so 8 is the first out of range */ settings_parse(t, (unsigned)strlen(t), &v, &w, &d, &m, &g); assert(v == 1 && w == 1 && d == 7);
+    v = 1; w = 1; d = 7; t = "volume=101\nwall=8\ndock=4\n";   /* Poster is 7 on the card, so 8 is the first out of range */ settings_parse(t, (unsigned)strlen(t), &v, &w, &d, &m, &g); assert(v == 1 && w == 1 && d == 7);
     t = "volume=26\nwall=1\ndock=26\n"; settings_parse(t, (unsigned)strlen(t), &v, &w, &d, &m, &g); assert(v == 26 && w == 1 && d == 7);
     t = "volume=12345\nvolume\n=5\nwall=x\nwall=\ndock=9z\nvolumes=5\n"; v = 1; w = 1; d = 7; settings_parse(t, (unsigned)strlen(t), &v, &w, &d, &m, &g); assert(v == 1 && w == 1 && d == 7);
     t = "volume=55\r\nwall=3\r\ndock=20"; settings_parse(t, (unsigned)strlen(t), &v, &w, &d, &m, &g); assert(v == 55 && w == 3 && d == 20);   /* CRLF, and no final newline */
@@ -105,10 +105,14 @@ int main(void) {
     settings_set_glass(-3); assert(settings_glass() == 0 && settings_glass_alpha() == 64); settings_set_glass(9); assert(settings_glass() == 4 && !strcmp(settings_glass_name(4), "Tinted"));
     settings_set_glass(2); assert(settings_glass_alpha() == 128);
     settings_set_mag(-1); assert(settings_mag() == 0); settings_set_mag(9); assert(settings_mag() == 2 && !strcmp(settings_mag_name(1), "Small"));
-    assert(settings_walls() == 8 && !strcmp(settings_wall_name(7), "Poster") && settings_wall_rgb(7) == 0x001F4CB0u && !strcmp(settings_wall_name(6), "Dunes") && settings_wall_rgb(6) == 0x003F6AA8u && !strcmp(settings_wall_name(4), "Park") && settings_wall_rgb(4) == 0x00EC9E76u && !strcmp(settings_wall_name(5), "Studio") && settings_wall_rgb(5) == 0x00D6D7DBu && !strcmp(settings_wall_name(0), "Blue") && settings_wall_rgb(0) == 0x003B6EA5u && !strcmp(settings_wall_name(1), "Terracotta") && settings_wall_rgb(1) == 0x00B5502Cu && settings_wall_rgb(3) == 0x00141311u);
-    settings_set_wall(-1); assert(settings_wall() == 7 && wall_rgb == 0x04000000); settings_set_wall(8); assert(settings_wall() == 0 && wall_rgb == 0x003B6EA5);   /* 18.2.0: wraps to Poster, the eighth */
-    settings_set_wall(6); assert(wall_rgb == 0x03000000);
-    settings_set_wall(4); assert(wall_rgb == 0x01000000); settings_set_wall(5); assert(wall_rgb == 0x02000000);   /* 15.1.0: the park and Studio are still there, behind Dunes */
+    assert(settings_walls() == 7 && !strcmp(settings_wall_name(6), "Poster") && settings_wall_rgb(6) == 0x001F4CB0u && !strcmp(settings_wall_name(5), "Dunes") && settings_wall_rgb(5) == 0x003F6AA8u && !strcmp(settings_wall_name(4), "Park") && settings_wall_rgb(4) == 0x00EC9E76u && !strcmp(settings_wall_name(0), "Blue") && settings_wall_rgb(0) == 0x003B6EA5u && !strcmp(settings_wall_name(1), "Terracotta") && settings_wall_rgb(1) == 0x00B5502Cu && settings_wall_rgb(3) == 0x00141311u);
+    settings_set_wall(-1); assert(settings_wall() == 6 && wall_rgb == 0x04000000); settings_set_wall(7); assert(settings_wall() == 0 && wall_rgb == 0x003B6EA5);   /* 18.2.0: wraps to Poster, the last */
+    settings_set_wall(5); assert(wall_rgb == 0x03000000);
+    {   /* 30.8.0: Studio was 5 on the card: it reads as Dunes, and who had Dunes (6) or Poster (7) keeps it */
+        int a = 9, b = 9, c = 9; settings_parse("wall=5\n", 7, &v, &a, &d, &m, &g); settings_parse("wall=6\n", 7, &v, &b, &d, &m, &g); settings_parse("wall=7\n", 7, &v, &c, &d, &m, &g); assert(a == 5 && b == 5 && c == 6);
+        n = settings_format(out, 70, 6, 7, 0, 2); assert(!memcmp(out + 10, "wall=7\n", 7)); n = settings_format(out, 70, 5, 7, 0, 2); assert(!memcmp(out + 10, "wall=6\n", 7));
+        d = 7; m = g = 2; }
+    settings_set_wall(4); assert(wall_rgb == 0x01000000);   /* the park is still there */
     settings_set_dock(2); assert(settings_dock() == 5); settings_set_dock(99); assert(settings_dock() == 25); settings_set_dock(7);
     vol = 30; settings_set_wall(2); settings_set_dock(11); settings_save();
     assert(settings_saved() == 1 && file_len == 99 && !memcmp(file, "volume=30\nwall=2\ndock=11\nzoom=2\nglass=2\nsleep=2\naccent=0\ntheme=0\nsecond=0\nlook=1\nmouse=3\nnatural=0\n", 99));
@@ -218,7 +222,7 @@ with tempfile.TemporaryDirectory(prefix="jt-settings-") as tmp:
     if cc.returncode == 0:
         r = subprocess.run([exe], capture_output=True, text=True, timeout=30)
         check("settings.c: text, parsing, load, save and no card", r.returncode == 0 and "PASS" in r.stdout, r.stdout + r.stderr)
-    # 8.9.0: the Pi image starts with dock zoom off and a picture (15.1.0: Dunes; Studio and the park stay in Settings). Built from pi-settings.o and pi-wall.o (with
+    # 8.9.0: the Pi image starts with dock zoom off and a picture (15.1.0: Dunes; the park stays in Settings). Built from pi-settings.o and pi-wall.o (with
     # PI_BUILD); before, the Pi linked the QEMU objects and the zoom stayed on (Joshua: "remove the grow animation by default").
     pexe = os.path.join(tmp, "tpi")
     cc = subprocess.run(["clang", "-std=gnu11", "-DPI_BUILD", "-Wall", "-Wextra", "-Werror", "-Wno-unused-function", "-I", root, "-I", os.path.join(root, "arch/arm64"), src, "-o", pexe], capture_output=True, text=True)
@@ -376,7 +380,7 @@ try:
     # 18.2.0: Left from the first wraps to the last, Poster (poster_wall.h), drawn in code: its far hill bottom left by day or
     # night (the clock may not be set here), and flat sky, cloud or star colours elsewhere; then Right comes back to Blue.
     POSTER_SKY = {(0x1F, 0x4C, 0xB0), (0x0E, 0x0E, 0x10), (0xF7, 0xF7, 0xF4), (0xF3, 0xD0, 0x3E)}
-    check("Left from Blue wraps to wallpaper 7, Poster", S.press("left", "settings wall 7 Poster\n"))
+    check("Left from Blue wraps to wallpaper 6, Poster", S.press("left", "settings wall 6 Poster\n"))
     pp = S.settle(lambda i: px(i, 8, 560) == (0x28, 0x7A, 0x36) and all(px(i, x, y) in POSTER_SKY for x, y in [(30, 300), (770, 300), (100, 90)]))
     check("Poster is on the desktop: its far hill bottom left, flat sky colours at three places",
           px(pp, 8, 560) == (0x28, 0x7A, 0x36) and all(px(pp, x, y) in POSTER_SKY for x, y in [(30, 300), (770, 300), (100, 90)]),

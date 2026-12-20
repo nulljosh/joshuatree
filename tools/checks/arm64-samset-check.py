@@ -89,7 +89,7 @@ try:
         im = Image.open(str(tmp / "s.ppm")).convert("RGB"); im.save(path); return sum(im.getpixel((im.width // 2, 4)))
 
     SAID = [("switch to dark mode", "The theme is Dark now.", "settings theme 1 Dark", "what is my theme", "The theme is Dark."),
-            ("set my wallpaper to Studio", "The wallpaper is Studio now.", "settings wall 5 Studio", "what is my wallpaper", "The wallpaper is Studio."),
+            ("set my wallpaper to the Park", "The wallpaper is Park now.", "settings wall 4 Park", "what is my wallpaper", "The wallpaper is Park."),
             ("make the accent purple", "The accent is Purple now.", "settings accent 1 Purple", "what is my accent", "The accent is Purple."),
             ("make the glass frosted", "The glass is Frosted now.", "settings glass 3 Frosted", "what is the glass", "The glass is Frosted."),
             ("make the dock bigger", "from the next restart.", "settings dock ", "what is the dock size", "The dock is "),
@@ -112,11 +112,11 @@ try:
     pi.ask("make the glass frosted", "The glass is Frosted now."); time.sleep(1)
     dark = bar(pi, str(tmp / "dark.png")); check("the desktop went dark at once", light - dark > 150, (light, dark)); pi.off(); pi = None
     text = on_card("SETTINGS.TXT"); dock = int(text.partition("dock=")[2].partition("\n")[0] or 0)
-    check("the card holds the choices", all(w in text for w in ("volume=30\n", "wall=5\n", "zoom=1\n", "glass=3\n", "sleep=3\n", "accent=1\n", "theme=1\n", "mouse=4\n", "natural=1\n", "focus=1\n")) and on_card("LANG.TXT") == "lang=es\n", (text, on_card("LANG.TXT")))
+    check("the card holds the choices", all(w in text for w in ("volume=30\n", "wall=4\n", "zoom=1\n", "glass=3\n", "sleep=3\n", "accent=1\n", "theme=1\n", "mouse=4\n", "natural=1\n", "focus=1\n")) and on_card("LANG.TXT") == "lang=es\n", (text, on_card("LANG.TXT")))
 
     del calls[:]; pi = Pi(2)
     for say, _, _, q_, still in SAID: pi.ask(q_, still + ("%d%%." % dock if "dock size" in q_ else ""))
-    check("and the volume", "settings loaded volume 30 wall 5" in pi.uart(), pi.uart()[:200])
+    check("and the volume", "settings loaded volume 30 wall 4" in pi.uart(), pi.uart()[:200])
     again = bar(pi, sys.argv[1] if len(sys.argv) > 1 else str(tmp / "again.png")); check("the desktop comes back dark", light - again > 150, (light, again))
     pi.ask("turn the alerts on", "Alerts show again."); check("the service heard none of it", calls == [], calls)
     time.sleep(1); check("no kernel crash", "KERNEL CRASH" not in pi.uart(), pi.uart()[-500:]); pi.off(); pi = None

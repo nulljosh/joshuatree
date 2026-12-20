@@ -94,7 +94,7 @@ int app_open_name(const char *n) {
 """ 
 TAIL = r"""
 static int sv[SP_COUNT]; int settings_get(int k) { return sv[k]; }
-static const char *const svals[SP_COUNT][12] = {{"Blue", "Terracotta", "Clay", "Ink", "Park", "Studio", "Dunes", "Poster"}, {"Light", "Dark", "Auto", "Midnight", "Graphite", "Contrast"}, {"Blue", "Purple", "Terracotta", "Orange", "Green", "Graphite"},
+static const char *const svals[SP_COUNT][12] = {{"Blue", "Terracotta", "Clay", "Ink", "Park", "Dunes", "Poster"}, {"Light", "Dark", "Auto", "Midnight", "Graphite", "Contrast"}, {"Blue", "Purple", "Terracotta", "Orange", "Green", "Graphite"},
     {"Clear", "Light", "Standard", "Frosted", "Tinted"}, {0}, {"Off", "Small", "Large"}, {"1 minute", "2 minutes", "5 minutes", "10 minutes", "15 minutes", "30 minutes", "Never"}, {"Slowest", "Slower", "Slow", "Normal", "Fast", "Faster", "Fastest"},
     {"the usual way", "natural"}, {"Mirror", "Off"}, {"off", "on"}, {0}, {"English", "Spanish", "French", "German", "Portuguese", "Italian", "Vietnamese", "Japanese", "Chinese", "Korean", "Hindi", "Greek"}};
 int settings_many(int k) { int n = 0; while (n < 12 && svals[k][n]) n++; return n ? n : 101; } const char *settings_value(int k, int v) { return v >= 0 && v < 12 && svals[k][v] ? svals[k][v] : ""; }
@@ -142,7 +142,7 @@ int main(int argc, char **argv) {
     if (strcmp(told, " The person asked you to remember, in their own words: my brother is called Leo; I park on level 3 and my spot is 12; I was born in Langley.")) { printf("k_told: %s\n", told); return 1; }
     if (k_told(told, 90) > 90) return 1;
     for (int i = 1; i < argc; i++) {
-        t_was_k = -1; for (int k = 0; k < SP_COUNT; k++) sv[k] = k == SP_WALL ? 6 : k == SP_DOCK ? 7 : k == SP_SPEED ? 3 : k == SP_GLASS || k == SP_SLEEP ? 2 : 0;
+        t_was_k = -1; for (int k = 0; k < SP_COUNT; k++) sv[k] = k == SP_WALL ? 5 : k == SP_DOCK ? 7 : k == SP_SPEED ? 3 : k == SP_GLASS || k == SP_SLEEP ? 2 : 0;
         did[0] = sum[0] = 0; vol = 50; wx_want = 0; k_last[0] = 0;
         if (argv[i][0] == '+') { int m = p_cut(argv[i] + 1, (unsigned)strlen(argv[i] + 1)); did[0] = 0; for (unsigned k = 0; m && k < p_n; k++) { if (k) strcat(did, " / "); strcat(did, p_text[k]); } printf("%d|%s\n", m, did); continue; }
         if (argv[i][0] == '=') { int m = local_math(argv[i] + 1, (unsigned)strlen(argv[i] + 1)); printf("%d|%s\n", m, sum); continue; }
@@ -158,7 +158,7 @@ CASES += [("=" + q, want) for q, want in SUMS]
 # 30.8.0, 35: the Pi set up by talking; "" is left for the service
 SETS = [
     ("switch to dark mode", "theme 1 Dark"), ("Turn on dark mode please", "theme 1 Dark"), ("turn off dark mode", "theme 0 Light"), ("make it dark", "theme 1 Dark"), ("go dark", "theme 1 Dark"), ("use the midnight theme", "theme 3 Midnight"),
-    ("set the theme to auto", "theme 2 Auto"), ("light mode", "theme 0 Light"), ("set my wallpaper to Studio", "wallpaper 5 Studio"), ("change the background to the park", "wallpaper 4 Park"), ("next wallpaper", "wallpaper 7 Poster"),
+    ("set the theme to auto", "theme 2 Auto"), ("light mode", "theme 0 Light"), ("set my wallpaper to Dunes", "wallpaper 5 Dunes"), ("set my wallpaper to Studio", ""), ("change the background to the park", "wallpaper 4 Park"), ("next wallpaper", "wallpaper 6 Poster"),
     ("make the desktop blue", "wallpaper 0 Blue"), ("make the accent colour purple", "accent 1 Purple"), ("make the buttons green", "accent 4 Green"), ("make the glass clear", "glass 0 Clear"), ("make the dock bigger", "dock 9"), ("can you make the dock a bit smaller", ""),
     ("set the dock to 12 percent", "dock 12"), ("make the icons smaller", "dock 5"), ("turn on dock zoom", "dock's magnifier 2 Large"), ("turn off the dock magnification", "dock's magnifier 0 Off"), ("start the screen saver after 10 minutes", "screen saver 3 10 minutes"),
     ("set the screen saver to five minutes", "screen saver 2 5 minutes"), ("turn off the screensaver", "screen saver 6 Never"), ("make the pointer faster", "pointer 4 Fast"), ("slow the mouse down", ""), ("make the mouse slower", "pointer 2 Slow"),
