@@ -29,7 +29,7 @@ static int fresh(unsigned long at, unsigned secs) { return at && (cnt_now() - at
 #define FEEDS_HOST "https://joshuatree.jaybulb.com"
 #endif
 #define STOCKS_URL FEEDS_HOST "/api/stocks?range=0"
-#define WEATHER_URL FEEDS_HOST "/api/weather"   /* the Worker answers with the caller's own place (request.cf) and Open-Meteo's forecast */
+#define WEATHER_URL FEEDS_HOST "/api/weather"   /* the Worker answers with the caller's own place (request.cf) and Stormy's forecast */
 #define ROWS 8
 #define PTS 32   /* stocks_pi.c's PTS: the points are cut to this by even sampling, as kernel/stocks.c does */
 
