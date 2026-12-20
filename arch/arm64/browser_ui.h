@@ -640,12 +640,14 @@ static void br_tab(void) {
 }
 #define BR_PAGE_W 820   /* desk.c reserves the offscreen buffer for it */
 static int br_rect[4];   /* the Terminal's rectangle while Blackcomb is open */
+static int br_kept[4];   /* 28.1.1: where Blackcomb was, and how big, when it last closed: it opens there again */
 void browser_open(void) {
     if (browser_live || !fb) return;
-    settings_close(); clock_close(); brick_close(); calc_close(); app_kill("closed for the Browser"); console_close();
+    settings_close(); clock_close(); brick_close(); calc_close(); app_kill("closed for the Browser"); con_back = con_live; console_close();
     br_rect[0] = win_lx; br_rect[1] = win_ly; br_rect[2] = win_lw; br_rect[3] = win_lh;
     { int s = (int)window_scale(), lw = (int)fb_w / s, lh = (int)fb_h / s;   /* 26.20.0: room for a page, on a screen that has it; the Terminal's rectangle comes back on close */
-      if (lw >= 900 && lh >= 500) { win_lw = BR_PAGE_W; win_ly = 34; win_lh = gui_dock_band_top() - 22 - win_ly; win_lx = (lw - win_lw) / 2; } }
+      if (lw >= 900 && lh >= 500) { win_lw = BR_PAGE_W; win_ly = 34; win_lh = gui_dock_band_top() - 22 - win_ly; win_lx = (lw - win_lw) / 2;
+          if (br_kept[2] && br_kept[0] + br_kept[2] <= lw && br_kept[1] + br_kept[3] <= lh) { win_lx = br_kept[0]; win_ly = br_kept[1]; win_lw = br_kept[2]; win_lh = br_kept[3]; } } }
     browser_live = 1; br_frame = 1; br_sel = 0; br_edit = 1; br_addr_n = 0; br_addr[0] = 0; br_msg[0] = 0; br_top = 0;
     br_wrap(); bm_sel = 0; bm_load();   /* 6.7.0: every open, so the lists are the signed-in person's */
     browser_paint(1); uart_puts("browser open\n");
@@ -736,8 +738,8 @@ void browser_close(void) {
     page_end(); br_pg_held = 0;   /* 26.23.0: nor does the page that was running */
     browser_live = br_edit = 0;
     { int s = (int)window_scale(), x = win_lx * s, y = win_ly * s, w = win_lw * s, h = win_lh * s;
-      if ((int)fb_w / s >= 900 && (int)fb_h / s >= 500) { cur_hide(); wall_fill(x, y, w, h); fb_flush(x, y, w, h); win_lx = br_rect[0]; win_ly = br_rect[1]; win_lw = br_rect[2]; win_lh = br_rect[3]; } }
-    con_live = 1; console_close(); pane_open(cp);
+      if ((int)fb_w / s >= 900 && (int)fb_h / s >= 500) { cur_hide(); wall_fill(x, y, w, h); fb_flush(x, y, w, h); br_kept[0] = win_lx; br_kept[1] = win_ly; br_kept[2] = win_lw; br_kept[3] = win_lh; win_lx = br_rect[0]; win_ly = br_rect[1]; win_lw = br_rect[2]; win_lh = br_rect[3]; } }
+    con_live = 1; console_close(); if (con_back) pane_open(cp);
     uart_puts("browser closed\n");
 }
 int browser_key(unsigned code) {   /* a key down with the Browser in front and Spotlight closed; always the Browser's */

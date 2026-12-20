@@ -75,6 +75,7 @@ extern int calc_live, calc_front;
 int con_key(unsigned code, unsigned value);
 void con_wheel(int v);
 extern int con_live;
+extern int con_back;
 extern int con_quiet;
 void console_putc(char c);
 void cur_hide(void);
