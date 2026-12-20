@@ -155,9 +155,15 @@ footer { margin-top: 96px; padding-top: 24px; border-top: 1px solid var(--rule);
   </ul>
 </section>
 
+<section id="themes">
+  <h2>Themes</h2>
+  <p>Settings, Display, Theme sets the whole system's look in one place: the menu bar, the windows, the dock, Spotlight and every app read one table of colours (<code>arch/arm64/theme.h</code>). There are five. Light is the system as it always was. Dark mixes near-black into the glass under near-white ink, and can follow the clock. Midnight is a dark one in navy, Graphite a light one in cool greys, and Contrast is black on white with almost no glass. Apps know two palettes, light and dark, and each theme picks one. Text holds 4.5 to 1 over any wallpaper at any glass; <code>tools/checks/arm64-theme-check.py</code> proves it.</p>
+  <p>Samantha's ring, drawn round a button she points to or presses, is the one warm colour in the UI: ochre <code>#e08a1e</code> between two white lines, so it reads on any theme and any button.</p>
+</section>
+
 <section id="dunes">
   <h2>Dunes, the default wallpaper</h2>
-  <p>Since 15.1, the Pi starts on Dunes: soft glass ridges at dusk in the manner of a macOS desktop, slate blue over silver, lavender and sage, a terracotta glow on the far horizon and one tiny Joshua tree on the last ridge. The top half stays empty for windows and the bottom is calm for the dock. It is the first wallpaper in HD: the Pi shows it at 1920 by 1080 in full colour, one pixel per screen pixel. The master is <code>art/wallpaper/dunes.jpg</code>, 3840 by 2160; <code>tools/gen/gen_park_wall.py dunes</code> turns it into <code>arch/arm64/dunes_wall.h</code>, and the copy here is 4K, for a Mac. Studio and the park stay in Settings.</p>
+  <p>The Pi starts on Dunes, one of seven wallpapers in Settings (Blue, Terracotta, Clay, Ink, Park, Dunes and Poster): soft glass ridges at dusk in the manner of a macOS desktop, slate blue over silver, lavender and sage, a terracotta glow on the far horizon and one tiny Joshua tree on the last ridge. The top half stays empty for windows and the bottom is calm for the dock. It is the first wallpaper in HD: the Pi shows it at 1920 by 1080 in full colour, one pixel per screen pixel. The master is <code>art/wallpaper/dunes.jpg</code>, 3840 by 2160; <code>tools/gen/gen_park_wall.py dunes</code> turns it into <code>arch/arm64/dunes_wall.h</code>, and the copy here is 4K, for a Mac. Studio and the park stay in Settings.</p>
   <img class="wall" src="dunes-wall.jpg" width="3840" height="2160" alt="The Dunes wallpaper: layered glass ridges in slate blue, lavender and sage under a dusk sky, a tiny Joshua tree on the far ridge">
   <p>For your phone: <a href="wallpaper/iphone-dunes.jpg">Dunes, 1290 by 2796</a>, the ridges low so the clock sits in the sky.</p>
   <h3 class="sub">Its colours</h3>
@@ -166,7 +172,7 @@ footer { margin-top: 96px; padding-top: 24px; border-top: 1px solid var(--rule);
 
 <section id="icons">
   <h2>Dock icons</h2>
-  <p>Since 15.1 the dock's twelve icons are macOS 26-style glass tiles: a continuous-curvature squircle, a glass rim, light from the top and one glossy object for the glyph. The tiles are cool: white, silver, graphite, sky blue, with terracotta and orange for Calendar and Samantha. No paper, no cream. The art is <code>art/icons/*.png</code>; <code>tools/gen/gen_icon_art.py</code> packs it into <code>kernel/icon_art.h</code>.</p>
+  <p>The dock's icons are macOS 26-style glass tiles: a continuous-curvature squircle, a glass rim, light from the top and one glossy object for the glyph. The tiles are cool: white, silver, graphite, sky blue, with terracotta and orange for Calendar and Samantha. No paper, no cream. The art is <code>art/icons/*.png</code>; <code>tools/gen/gen_icon_art.py</code> packs it into <code>kernel/icon_art.h</code>.</p>
   <div class="row icons"><img src="icons/apps.png" width="64" alt="Apps"><img src="icons/burrow.png" width="64" alt="Files"><img src="icons/mail.png" width="64" alt="Mail"><img src="icons/calendar.png" width="64" alt="Calendar"><img src="icons/notes.png" width="64" alt="Notes"><img src="icons/reminders.png" width="64" alt="Reminders"><img src="icons/terminal.png" width="64" alt="Terminal"><img src="icons/chat.png" width="64" alt="Samantha"><img src="icons/weather.png" width="64" alt="Weather"><img src="icons/stocks.png" width="64" alt="Stocks"><img src="icons/settings.png" width="64" alt="Settings"><img src="icons/trash.png" width="64" alt="Trash"></div>
 </section>
 
@@ -216,7 +222,7 @@ footer { margin-top: 96px; padding-top: 24px; border-top: 1px solid var(--rule);
 
 <section id="desktop">
   <h2>Window and dock</h2>
-  <p>One frame for every window: an 18 px corner, a hairline under the title, the name centred in ink, a red close dot on the left. The dock is a warm cream tray with a soft shadow. Behind them is the park at dusk.</p>
+  <p>One frame for every window: an 18 px corner, a hairline under the title, the name centred in ink, and the three dots on the left. The dock is a tray with a soft shadow, warm cream in Light and set by the theme in the other four. Behind them, on the Pi, is Dunes.</p>
   <div class="desk">
     <div class="win" role="img" aria-label="A Joshua Tree window">
       <div class="bar"><span class="dots"><i></i><i></i><i></i></span><span>Notes</span><span></span></div>

@@ -896,7 +896,7 @@ Day and night are a blend on the wallpaper. They are read from the same clock as
 - From `NIGHT_HOURS = 21-5` the wallpaper sits `NIGHT_PCT = 25` percent of the way to the espresso brown `NIGHT_FLOOR = 0x00201009`. It eases in over the evening and out over the morning.
 - In `DAY_HOURS = 8-18` it lifts `DAY_PCT = 10` percent toward silver, `DAY_TINT = 0x00DDDDDD`.
 
-The chrome colours:
+The chrome colours, as the Light theme draws them. The other four (Dark, Midnight, Graphite, Contrast) set their own in one table, `arch/arm64/theme.h`, which every part of the desktop and every app reads:
 - The menu bar is `GUI_MENUBAR_H = 26` pixels tall, half wallpaper and half white (`MENUBAR_WHITE = 50` percent). It is closed by a one pixel rule, `MENUBAR_RULE = 0x00BDB8B0`.
 - The dock tray is warm cream, `DOCK_TRAY_COLOR = 0x00EFEBE4`.
 - A window body is `WINDOW_BODY = 0x00F5F0EB` with ink `WINDOW_INK = 0x001C1C1E`.
