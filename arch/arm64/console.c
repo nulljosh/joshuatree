@@ -28,6 +28,7 @@ unsigned term_index;
 #define term_p terminals[term_index]
 int con_wx, con_wy, con_ww;
 int con_live;    /* the framebuffer is up: draw as we go */
+int con_back;    /* 30.0.0: a pane was open when Blackcomb, the Clock or Brick took its place, so closing them brings it back; else the desktop is left bare */
 int calc_live, calc_front;   /* slice 5: the Calculator is open; calc_front, it is on top and has the keys, so the pane behind it only keeps its text */
 int app_front;               /* M3c part 2: the same for an EL0 app's window (never open with the Calculator) */
 int con_x, con_y, con_cw, con_ch, con_base, con_cols, con_rows, con_px10;

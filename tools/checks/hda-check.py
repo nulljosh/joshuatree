@@ -53,11 +53,13 @@ def boot(name, hz, command, done, secs, first=()):
         for _ in range(300):
             if "desktop: up" in log() or "GUI" in log(): break
             time.sleep(0.1)
-        time.sleep(4); keys("ctrl-alt-backspace"); time.sleep(1)
+        time.sleep(4)
         if ALSA: q.stdin.write("wavcapture %s snd 48000 16 2\n" % out); q.stdin.flush()
-        keys(*command, "ret")
-        end = time.time() + secs
-        while time.time() < end and done not in log(): time.sleep(0.2)
+        for again in range(3):   # 30.0.0: the shell logs nothing when it is up, and on a slow runner the desktop was still drawing: the letters opened its Apps, and no beep. So out to the shell and the command again
+            keys(*(["esc"] if again else []), "ctrl-alt-backspace"); time.sleep(1 + 2 * again); keys(*command, "ret")
+            end = time.time() + secs
+            while time.time() < end and done not in log(): time.sleep(0.2)
+            if done in log(): break
         time.sleep(1); q.stdin.write("stopcapture 0\nquit\n" if ALSA else "quit\n"); q.stdin.flush(); q.wait(timeout=15)
     finally:
         if q.poll() is None: q.kill()
