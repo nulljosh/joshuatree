@@ -272,8 +272,7 @@ uapp_reminders.o: ../../user/remindpi.c ../../user/jtsys.h $(UJT)/text.h
 # 15.12.0: Coda is i386's Quotes under its own name.
 uapp_coda.o: ../../user/quotes.c ../../user/quotes_deck.h ../../user/jtsys.h $(UJT)/text.h
 	$(UCC) -c $< -o $@
-uapp_music.o: $(UJT)/wav.h $(UJT)/mp3.h $(UJT)/stdlib.h $(UJT)/string.h $(UJT)/mascot.h mascot_art.h
-uapp_books.o: $(UJT)/mascot.h mascot_art.h
+uapp_music.o: $(UJT)/wav.h $(UJT)/mp3.h $(UJT)/stdlib.h $(UJT)/string.h
 # Mail (3.15.0) is the three-pane user/mailpi.c, not i386's user/mail.c: the app is still called mail.
 uapp_mail.o: ../../user/mailpi.c ../../user/jtsys.h $(UJT)/text.h
 	$(UCC) -c $< -o $@

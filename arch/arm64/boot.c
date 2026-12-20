@@ -484,8 +484,8 @@ void main(void) {
 #ifdef NOTICE_SELFTEST
     menubar_notify("Note kept in memory");
 #endif
-#if defined(WIFI_ICON_TEST) && WIFI_ICON_TEST == 2
-    menubar_wifi(2);   /* a joined fan, which QEMU never reaches on its own */
+#if defined(WIFI_ICON_TEST) && WIFI_ICON_TEST >= 2
+    menubar_wifi(WIFI_ICON_TEST == 3 ? 0 : 2);   /* a joined fan and an off one, which QEMU never reaches on its own */
 #endif
 #ifdef POWER_SELFTEST
     void hid_kbd(const unsigned char *, unsigned, unsigned char *);

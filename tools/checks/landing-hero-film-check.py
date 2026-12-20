@@ -2,7 +2,10 @@
 """The landing is one film, not a wall of clips (26.27.1). Joshua: "landing page is getting bloated. remove the gifs, make the
 hero background demo all of the gifs themselves ... it's just one video demo".
 
-Fails when the page has any video besides the hero's film and the trailer, when the film or its stills are missing or too
+30.0.2, Joshua: "landing page screenshots should be gifs". So the page's three windows (Samantha, Blackcomb, Depths) move, as
+silent loops of a few seconds cut by tools/film/build.py, and no more than those three.
+
+Fails when the page has any video besides the hero's film, the trailer and those three, when the film or its stills are missing or too
 heavy, when a cue (the app's name in the hero's prompt) is not in the film's running order (tools/film/hero.py, CUES) or
 names an app the system calls something else, when the film is shorter than its last cue, or when an app has changed since
 its scene was filmed (landing/hero/sources.json).
@@ -24,8 +27,14 @@ book = at("landing/hero/sources.json")
 if "--record" in sys.argv:
     json.dump({s: ns["digest"](s) for s, _ in sorted(CUES)}, open(book, "w"), indent=2); sys.exit(0)
 
+WINDOWS = ("samantha-offline", "app-blackcomb", "app-depths")
 videos = re.findall(r"<video\b[^>]*>", html)
 extra = [v[:90] for v in videos if 'id="hero-film"' not in v and "joshua-tree-ad" not in v and "poster=\"joshua-tree-ad" not in v]
+extra = [v for v in extra if not any(f'src="{w}.mp4"' in v for w in WINDOWS)]
+for w in WINDOWS:
+    tag, p = [v for v in videos if f'src="{w}.mp4"' in v], at("landing", w + ".mp4")
+    if len(tag) != 1 or any(k not in tag[0] for k in (" muted", " loop", " playsinline", 'preload="none"', f'poster="{w}.webp"')): fails.append(f"{w} is not one silent loop with a still behind it")
+    elif not os.path.exists(p) or os.path.getsize(p) > 2500 * 1024: fails.append(f"landing/{w}.mp4 is missing or over 2500 KB")
 if sum('id="hero-film"' in v for v in videos) != 1: fails.append("the hero has no film (video#hero-film)")
 if extra: fails.append(f"{len(extra)} more videos on the page; the hero's film shows every app: {extra[0]}")
 if "shots/app-" in html or os.path.isdir(at("landing/clips")): fails.append("the wall of app clips is back")

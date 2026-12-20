@@ -211,16 +211,21 @@ try:
             if "KERNEL CRASH" in uart(): fails.append("the kernel crashed")
         finally:
             q.kill(); q.wait()
-    # Build 2: joined
-    b = boot("-DQUIET_BOOT -DWIFI_ICON_TEST=2", tmp, "ink")
-    if b:
+    # Build 2: joined. Build 3 (30.0.2): Wi-Fi off, the same ink with a slash through it
+    for mode, name in ((2, "joined"), (3, "off")):
+        b = boot(f"-DQUIET_BOOT -DWIFI_ICON_TEST={mode}", tmp, "ink" + name)
+        if not b: continue
         q, uart, cmd, wait_for = b
         try:
             time.sleep(0.5)
             img = screendump(cmd, tmp); dump(img, uart); f_ = fan(img, uart)
             ink = sum(1 for c in f_ if c == INK); grey = dim_runs(img, uart); blue = sum(1 for c in f_ if c[2] - c[0] > BAR_TINT + 4)
-            if ink < 10 or grey or blue: fails.append(f"joined, the fan should be flat ink 0x1C1C1E: {ink} ink pixels, {grey} grey, {blue} bluish")
-            else: print(f"  ok: joined, the Wi-Fi fan is flat ink, the clock's ({ink} solid pixels, no grey, none blue)")
+            if ink < 10 or grey or blue: fails.append(f"{name}, the fan should be flat ink 0x1C1C1E: {ink} ink pixels, {grey} grey, {blue} bluish")
+            else: print(f"  ok: {name}, the Wi-Fi fan is flat ink, the clock's ({ink} solid pixels, no grey, none blue)")
+            ox, oy, R = map(int, re.findall(r"wifi icon (\d+),(\d+),(\d+)", uart())[-1])
+            slash = px(img, ox + R // 2 - 1, oy - 1) == INK   # the slash's lower end, where the fan itself has nothing
+            if slash != (mode == 3): fails.append(f"{name}: the slash is {'there' if slash else 'missing'}")
+            else: print(f"  ok: {name}, {'a slash through the fan' if slash else 'no slash'}")
         finally:
             q.kill(); q.wait()
 finally:
@@ -229,4 +234,4 @@ finally:
 
 if fails:
     print("FAIL:"); [print("  - " + x) for x in fails]; sys.exit(1)
-print("PASS: the Pi boots behind a grey splash that fills as the stages finish, the desktop then paints once with no Console window, the log is one click away, and the Wi-Fi fan is flat ink joined or not")
+print("PASS: the Pi boots behind a grey splash that fills as the stages finish, the desktop then paints once with no Console window, the log is one click away, and the Wi-Fi fan is flat ink, with a slash through it when Wi-Fi is off")

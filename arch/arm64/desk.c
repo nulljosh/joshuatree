@@ -479,6 +479,7 @@ void menubar_wifi(int state) {
         for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) {   /* a sample's offset from the dot's centre, in eighths of a pixel */
             int X = 8 * x + 2 * i - 3, Y = 8 * y + 2 * j - 3, d2 = X * X + Y * Y, in = d2 <= 64 * dr * dr;
             if (!in && Y < 0 && X <= -Y && -X <= -Y) for (int k = 1; k <= 3; k++) { int ro = 8 * sg(3 * k + 2) - 4, ri = ro - 8 * th; if (d2 <= ro * ro && d2 >= ri * ri) in = 1; }   /* 45 degrees either side of straight up */
+            if (!state) { int s = X - Y - 4 * R, w = 4 * th; s *= s; if (s <= 2 * w * w) in = Y >= -8 * R && Y <= 8 * dr; else if (s <= 2 * (w + 8 * th) * (w + 8 * th)) in = 0; }   /* 30.0.2: off is struck through, with a gap each side */
             hit += in;
         }
         if (!hit) continue;
