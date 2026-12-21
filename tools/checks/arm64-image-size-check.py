@@ -64,6 +64,12 @@ want = len(apps) + (1 if extra else 0)
 if packed < want: bad.append(f"kernel8.img holds {packed} packed apps (JTZ1), want {want}: an app went in raw")
 else: print(f"  ok: all {want} built-in apps are packed in the image")
 subprocess.run(["make", "-s", "-C", ARCH, "clean"], capture_output=True)
+# 30.19.2: the Pi itself takes up to 12 MiB (update.c IMG_CAP), so a later release can raise release.yml's limit once Pis run it
+upd = open(os.path.join(ARCH, "update.c")).read()
+cap = re.search(r"#define IMG_CAP \((\d+)u << 20\)", upd)
+if not cap or int(cap.group(1)) < 12 or upd.count("kmalloc(IMG_CAP)"): bad.append("update.c must fetch and commit into IMG_CAP, at least 12 MiB, falling back to IMG_MIN")
+elif int(cap.group(1)) << 20 < LIMIT: bad.append("release.yml's limit is over what a Pi's update.c can take")
+else: print(f"  ok: a Pi's update takes up to {cap.group(1)} MiB (update.c IMG_CAP), at or over release.yml's {LIMIT}")
 if size >= LIMIT: bad.append(f"kernel8.img is {size} bytes, over the {LIMIT} a Pi's update can fetch (release.yml, browser.c RAW_MAX)")
 else: print(f"  ok: kernel8.img ({how}) is {size} bytes, {LIMIT - size} under the {LIMIT} a Pi's update can fetch")
 if bad:

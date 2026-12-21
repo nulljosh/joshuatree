@@ -40,11 +40,11 @@ The kernel is built with BT_HCD= a small made-up patch file, so the upload is ch
              the address masked, then `bt forget` erases it); a mouse that rejects the key (Encryption Change 0x06: the record is erased, `saved pairing: no`);
              and a card with no record (the plain ready line, `bt forget` says there was none).
   7. autorc (BT4): a mouse asleep at boot (the first LE Create Connection gets no answer, the kernel cancels it after about 12
-             seconds and tries again after a 2 second pause), then connected: no typing, `bt: reconnected`, notifications
+             seconds, listens, hears it and calls again), then connected: no typing, `bt: reconnected`, notifications
              written again, two reports move the pointer by 7,0 and 0,9. The fake then drops the link (reason 0x08, a sleep) and
              the kernel reconnects on its own with the saved key, writes the notifications again and the pointer moves again;
              `bt status` says connected, the last byte of the address and the attempts. Never the full address or a key.
-  9. asleep (26.20.0): a mouse that answers no call: three tries at boot, then `bt: listening for the saved device, Wi-Fi stays
+  9. asleep (26.20.0): a mouse that answers no call: one try at boot (three until 30.19.2), then `bt: listening for the saved device, Wi-Fi stays
              on`: a passive scan and no more calls, whoever else advertises. The saved mouse advertises (it was moved): the scan is
              ended, one call, `bt: reconnected`, the pointer moves. It sleeps again: one call, then listening. Settings,
              Bluetooth, R (the Reconnect button): `settings bt reconnect`, the scan ended, and it is back.
@@ -763,7 +763,7 @@ try:
         b.fake.reports = [bytes([0, 7, 0]), bytes([0, 0, 9])]
         check("autorc: the radio dials the saved mouse at boot", b.wait_for("bt: ready, reconnecting Microsoft Bluetooth Mouse, wake it", 30), b.uart()[-600:])
         check("autorc: the first try gets no answer", b.wait_for("bt: no answer from the saved mouse, try 1", 40), b.uart()[-600:])
-        check("autorc: the second try reconnects on its own", b.wait_for("bt: reconnected", 40), b.uart()[-600:])
+        check("autorc: it is heard awake, and the second try reconnects", b.wait_for("bt: reconnected", 40), b.uart()[-600:])
         check("autorc: bt: mouse ready", b.wait_for("bt: mouse ready", 20), b.uart()[-400:])
         def moves(out):   # the pointer's steps, from the `mouse X,Y` lines
             pts = [tuple(map(int, m)) for m in re.findall(r"^mouse (\d+),(\d+)$", out, re.M)]
@@ -773,7 +773,7 @@ try:
         while time.time() < end and not pairs(b.uart()): time.sleep(0.2)
         check("autorc: pointer events arrive after the reconnect", pairs(b.uart()) == 1, moves(b.uart())[-6:])
         cops = [op for op, _ in b.fake.log]
-        check("autorc: two dials, one Start Encryption, no scan, one Cancel", cops.count(0x200D) == 2 and cops.count(0x2019) == 1 and 0x200C not in cops and cops.count(0x200E) == 1, [hex(o) for o in cops[-8:]])
+        check("autorc: two dials, one Start Encryption, one listening scan put on and off, one Cancel", cops.count(0x200D) == 2 and cops.count(0x2019) == 1 and cops.count(0x200C) == 2 and cops.count(0x200E) == 1, [hex(o) for o in cops[-8:]])
         b.fake.inject.append(b"\x04\x05\x04\x00" + u16(HANDLE) + b"\x08")   # it sleeps: supervision timeout
         check("autorc: the drop is one plain line", b.wait_for("bt: the mouse disconnected, reason 0x8", 10), b.uart()[-400:])
         check("autorc: it comes back with no typing", b.wait_for("bt: reconnected", 30, count=2), b.uart()[-600:])
@@ -795,10 +795,10 @@ try:
         b = Boot("asleep", "asleep", screen=True, disk=clone("asleep"), saved=keys); boots.append(b)
         b.fake.reports = [bytes([0, 7, 0]), bytes([0, 0, 9])]
         LISTEN = "bt: listening for the saved device, Wi-Fi stays on"
-        check("asleep: three tries, then it listens", b.wait_for(LISTEN, 90) and "try 3" in b.uart() and "try 4" not in b.uart(), b.uart()[-600:])
+        check("asleep: one try, then it listens, within 25 seconds of the radio being ready", b.wait_for("bt: ready, reconnecting", 30) and b.wait_for(LISTEN, 25) and "try 1" in b.uart() and "try 2" not in b.uart(), b.uart()[-600:])
         time.sleep(6)
         aops = [op for op, _ in b.fake.log]
-        check("asleep: no call while only somebody else's device is heard", b.fake.creates == 3 and aops[-1] == 0x200C, (b.fake.creates, [hex(o) for o in aops[-6:]]))
+        check("asleep: no call while only somebody else's device is heard", b.fake.creates == 1 and aops[-1] == 0x200C, (b.fake.creates, [hex(o) for o in aops[-6:]]))
         check("asleep: the scan is passive, 30 ms of every 200", [p for op, p in b.fake.log if op == 0x200B][-1:] == [bytes([0, 0x40, 1, 0x30, 0, 0, 0])], [p.hex() for op, p in b.fake.log if op == 0x200B])
         b.fake.no_scan = True; b.terminal(); b.type("bt scan")
         check("asleep: a search the radio refuses goes back to listening", b.wait_for("bt: the radio refused", 10) and b.wait_for(LISTEN, 10, count=2), b.uart()[-400:]); b.fake.no_scan = False; time.sleep(1)
@@ -811,7 +811,7 @@ try:
         while time.time() < end and not pairs(b.uart()): time.sleep(0.2)
         check("asleep: the pointer moves", pairs(b.uart()) == 1, moves(b.uart())[-6:])
         b.fake.awake = False; b.fake.inject.append(b"\x04\x05\x04\x00" + u16(HANDLE) + b"\x08")
-        check("asleep: it sleeps again: one call, then listening", b.wait_for(LISTEN, 40, count=3) and b.fake.creates == 5, (b.fake.creates, b.uart()[-400:]))
+        check("asleep: it sleeps again: one call, then listening", b.wait_for(LISTEN, 40, count=3) and b.fake.creates == 3, (b.fake.creates, b.uart()[-400:]))
         b.key("f1"); b.wait_for("spotlight open", 5)
         for ch in "sett": b.key(ch)
         b.key("ret"); b.wait_for("settings open", 8)
@@ -833,7 +833,7 @@ try:
         check("yield: the call to the mouse ends for her", b.wait_for("bt: the network is wanted, the call to the mouse ends", 8), b.uart()[-500:])
         done = b.wait_for("nettask: done", 40); seen = b.uart().split("the call to the mouse ends", 1)[-1].split("nettask: done")[0]
         check("yield: no new call while she is waited for", done and seen.count("no answer from the saved mouse") == 1, seen[-400:])
-        check("yield: the mouse is called again once she is done", b.wait_for("no answer from the saved mouse, try 2", 40) and b.fake.creates >= 2, b.uart()[-500:])
+        check("yield: once she is done it listens for the mouse", b.wait_for("bt: listening for the saved device", 40), b.uart()[-500:])
         check("yield: no crash", "KERNEL CRASH" not in b.uart(), b.uart()[-300:])
         b.close()
 

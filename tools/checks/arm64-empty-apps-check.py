@@ -98,6 +98,10 @@ try:
         w_, i_ = count(img, *pane, warm), count(img, *cap, dark)
         check("%s: no tree in the %s (%d warm pixels)" % (app, area, w_), w_ < 10, w_)
         check("%s: the caption is there (%d ink pixels)" % (app, i_), i_ > 20, i_)
+        if app == "music":   # 30.19.2: the empty cover is a quiet grey tile, not the app's blue icon
+            tile = (cx + lw + 28, cy + 40, 110, 120)
+            b_ = count(img, *tile, lambda r, g, b: b > 150 and b - r > 90)
+            check("music: the empty cover is grey, not the blue icon (%d blue pixels)" % b_, b_ < 40, b_)
         n1 = len(uart())
         key("esc")
         check("%s: Esc closes it" % app, wait_for("M3c app %s exit 0" % app, 6, n1), uart()[n1:][-300:])

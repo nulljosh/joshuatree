@@ -36,8 +36,8 @@
    the mouse advertises when it wakes), then LE Start Encryption with the saved LTK, EDIV and Rand in place of the STK,
    Encryption Change, `bt: reconnected`, and the same GATT steps as a first pairing. An LE mouse needs no Link Key Request
    reply; that is the BR/EDR flow. Each try waits at most 12 seconds (RECONN_MS) with Wi-Fi held, so there are few:
-   three at boot, on `bt reconnect` and on Settings' Reconnect, 2 and 4 seconds apart (state RETRY, no busy wait), and one
-   when a connected mouse drops (it slept). Then (26.20.0, state LISTEN) Wi-Fi goes back and a passive scan with a light
+   one at boot, on `bt reconnect` and on Settings' Reconnect (three until 30.19.2), and one when a connected mouse drops
+   (it slept). Then (26.20.0, state LISTEN) Wi-Fi goes back and a passive scan with a light
    duty waits for the saved address, for as long as it takes; the mouse is dialled when it is heard awake. Before that a
    sleeping mouse was dialled 30 times, Wi-Fi off for 12 seconds of each, and then given up on. `bt status` shows searching, connected or idle, the
    saved address with all but its last byte masked, the tries and the last error. The record is erased only when the mouse does not know the
@@ -118,7 +118,9 @@ int pi_exp_gpio(unsigned pin, unsigned on);    /* wifi.c */
 #define LINK_MS 10000                    /* the most we wait on the mouse for any one step */
 #define PASSKEY_MS 30000                 /* 6.89.0: SMP's own limit, for a person typing the passkey */
 #define RECONN_MS 12000                  /* the most one reconnect try waits for the saved mouse to answer */
-#define RC_DIALS 3                       /* blind tries at boot and on `bt reconnect`, before it only listens */
+#define RC_DIALS 1                       /* blind tries at boot and on `bt reconnect`, before it only listens. 30.19.2, from 3: on the
+                                            board all three went unanswered and the first call after listening got through
+                                            ("attempts 4"), so the mouse was dead for the 40 seconds they took */
 #define PAIR_FILE "BTPAIR.BIN"
 #define FOREVER (~0UL)
 
@@ -1102,7 +1104,7 @@ int bt_command(const char *q, unsigned n) {
     if (i < n && !scan && !pair && !forget && !again && !status && btc_command(q + i, n - i)) return 1;   /* 12.1: bt find, bt connect, bt disconnect */
     if (i < n && !scan && !pair && !forget && !again && !status) { put("bt: try bt, bt status, bt scan, bt pair, bt reconnect, bt forget, bt find or bt connect"); say_now(); return 1; }
     if (st == LISTEN && (scan || pair || forget || again)) { listen_stop(); rc_on = scan; st = READY; until = FOREVER; }   /* a scan only interrupts it */
-    if (st == RETRY && (scan || pair || forget)) { rc_on = 0; st = READY; until = FOREVER; wifi_release(); }   /* the pause between tries ends */
+    if (st == RETRY && (scan || pair || forget)) { rc_on = scan; rc_n = rc_blind; st = READY; until = FOREVER; wifi_release(); }   /* the pause between tries ends; after a scan it listens (30.19.2: it used to stop looking for good) */
     if (forget) {   /* the card's record only; a link that is up stays up */
         rc_on = 0;   /* a try in flight is the last */
         put(sd_ready() && sd_remove(PAIR_FILE) == 1 ? "bt: saved pairing forgotten. bt scan and bt pair to pair a mouse" : "bt: no saved pairing to forget");
