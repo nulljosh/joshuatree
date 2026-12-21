@@ -134,6 +134,8 @@ At first the open mouth was a second picture, faded in over the closed one, and 
 
 Since version 30.19.0, what you ask out loud is answered out loud. The whole answer goes to her voice service as one request, on a task beside the desktop, and her lips hold still until the sound is here. The hard part of a conversation is stopping: hold Space while she talks and the rest of her clip is thrown away before the microphone opens, so she does not go on over you.
 
+A voice for the times with no network was tried next: one made on the Pi itself, from rules for each sound, the way speech chips of the 1980s worked. A listening service understood every word of it. Joshua heard ten seconds and said it sounded like a robot, and he was right: being understood is not the same as sounding like someone. So since version 30.20.0 the screen reader keeps what her real voice has said. Each line it reads is saved on the card the first time, and after that it plays from there, with or without the network.
+
 ## Summary
 
 Samantha is a conversation carried over a small, carefully checked set of rules. Next, how all of this is kept working.

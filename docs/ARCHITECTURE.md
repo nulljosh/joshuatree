@@ -1726,7 +1726,7 @@ With no network option, QEMU's i386 `pc` machine adds an e1000 on the user netwo
 
 ### Copies of our apps go stale
 
-Epiphany's copy in `user/epiphany.c` sat still from 2026-10-18 while the real app made 447 commits; nobody could see it. Rule: every copied app has a row in `tools/apps-upstream.json` with the upstream commit it caught up with, `python3 tools/app-drift.py` names the stalest, and porting ends with `--bump` (16.2.1, `tools/checks/app-drift-check.py`).
+Epiphany's copy in `user/epiphany.c` sat still from 2026-10-18 while the real app made 447 commits; nobody could see it. Rule: every copied app has a row in `tools/apps-upstream.json` with the upstream commit it caught up with, `python3 tools/app-drift.py` names the stalest, and porting ends with `--bump` (16.2.1, `tools/checks/app-drift-check.py`). 30.20.0: the list itself had gone stale, three copies of seventeen, so a program in `user/` now has to be in it or in `ours`, and a row says the name shown, the app's name today and whether the Pi has the copy.
 
 ### A cache key that never changes
 
@@ -1834,7 +1834,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 - `JT_KEEP_TMP=1` keeps it for debugging.
 - `tools/checks/tmp-paths-check.py` fails any new fixed `/tmp/jt-*` path.
 
-### The suite (471 checks)
+### The suite (472 checks)
 
 | What it proves | File | Mode |
 |---|---|---|
@@ -1886,7 +1886,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 | No check hard-codes a fixed temp path or socket, so two suites cannot corrupt each other (static, baseline only shrinks) | `tools/checks/tmp-paths-check.py` | once |
 | docs/ARCHITECTURE.md states only what the source says: icon shape and light, fonts, colours, dock and window numbers, caption timings (static) | `tools/checks/design-doc-check.py` | once |
 | every source file the progress graph counts has a row in docs/ARCHITECTURE.md (docs at 100 percent, 6.59.1) (static) | `tools/checks/doc-coverage-check.py` | once |
-| tools/apps-upstream.json is sound and tools/app-drift.py names the stalest copied app first (16.2.1) (static) | `tools/checks/app-drift-check.py` | once |
+| tools/apps-upstream.json is sound, every program in user/ is a copy with its row or one of ours (30.20.0), and tools/app-drift.py names the stalest copied app first (16.2.1) (static) | `tools/checks/app-drift-check.py` | once |
 | plankc, the Plank compiler written in Plank (user/plankc), tokenizes (6.60.0) and parses (6.61.0) all of Plank's examples, its own files and its edge cases exactly as plank.py does, token for token and tree for tree, steps 1 and 2 of the true bootstrap (skips without Plank and uv; CI pins Plank on this shard) | `tools/checks/plankc-check.py` | once |
 | Kernel memory keeps 16KB clear of the program window (toolchain drift guard) | `tools/checks/bss-margin-check.py` | once |
 | Samantha's face loops wrap without a seam | `tools/checks/face-frames-check.py` | once |
@@ -2233,6 +2233,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 | Self-update (9.3.0): with throwaway keys and a stub release signed as release.yml signs it (tools/release-sign.sh, CI's key, 13.27.6), update opens Software Update, a bad signature stages nothing, a good one stages KERNEL8.NEW, TRYBOOT.TXT and UPDATE.VER, the old kernel drops an update that never started and a kernel built as the new version commits it after 20 s (skips where the tools are missing) | `tools/checks/arm64-update-check.py` | once |
 | Languages (9.2.0): every word of twelve rows has a glyph and is read as characters, Settings' Language page draws all twelve names, Español is kept on the card across a reboot and the screen reader speaks Spanish, then Japanese (skips where the tools are missing) | `tools/checks/arm64-lang-check.py` | once |
 | Screen reader (9.1.0): Cmd+F5 turns it on, three quick arrows along the dock give three caption lines and only the resting one is spoken, and `reader off` in the Terminal stops it (skips where the tools are missing) | `tools/checks/arm64-reader-check.py` | once |
+| Screen reader keeps her voice (30.20.0): a line the service voiced once is kept on the card and said from there with no network card and past a 429, a file with other words or cut short is not played, and a full folder starts again (skips where the tools are missing) | `tools/checks/arm64-reader-kept-check.py` | once |
 | Touch screens (9.0.0): on QEMU virt a usb-tablet on qemu-xhci is read from its report descriptor as an absolute pointer, and taps open the Terminal and Samantha's tiles they land on (skips where the tools are missing) | `tools/checks/arm64-touch-check.py` | once |
 | The kit's screens (8.13.0): on QEMU's raspi4b the Pi image fills 800x480, 1024x600, 1280x800, 720x1280 and 1080p panels at their own pixels with the menu bar, a window and all 12 dock tiles (skips where the tools are missing) | `tools/checks/arm64-screens-check.py` | once |
 | Swap (8.12.0): a card app grows a 4 MiB heap through a 64-page pool, every page reads back its own stamp after going to JT/SWAP.BIN and back, a 128 KiB heap buffer round-trips through a file, and `mem` counts the pages out and in (skips where the tools are missing) | `tools/checks/arm64-swap-check.py` | once |

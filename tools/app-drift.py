@@ -7,7 +7,7 @@ many commits the upstream has made since, so the loop always knows which app
 is the stalest. It needs no Mac and no clone: only GitHub's public API, through
 `gh` when it is installed, else plain HTTPS with $GITHUB_TOKEN if set.
 
-  python3 tools/app-drift.py            every app, stalest first
+  python3 tools/app-drift.py            every app, stalest first, with where it runs and the name it shows
   python3 tools/app-drift.py --next     the stalest copied app's name, alone
   python3 tools/app-drift.py --log APP  the upstream commit subjects to port
   python3 tools/app-drift.py --bump APP mark APP caught up with upstream now
@@ -53,14 +53,35 @@ def compare(repo, sha):
     return api(f"repos/{repo}/compare/{sha}...HEAD")
 
 
-def behind(apps, fetch=compare):
+def compare_path(repo, sha, path):
+    """The same answer for an app that is one folder of a repo (30.20.0, Fieldbook in labs):
+    only the commits that touch the folder, newest first, down to the one it caught up with."""
+    commits = []
+    for page in range(1, 6):
+        got = api(f"repos/{repo}/commits?path={path}&per_page=100&page={page}")
+        if got is None:
+            return None
+        for c in got:
+            if c["sha"] == sha:
+                return {"ahead_by": len(commits), "commits": commits[::-1]}
+            commits.append(c)
+        if len(got) < 100:
+            break
+    return {"ahead_by": len(commits), "commits": commits[::-1]}
+
+
+def ask(e, fetch=compare, fetch_path=compare_path):
+    return fetch_path(e["repo"], e["synced"], e["path"]) if e.get("path") else fetch(e["repo"], e["synced"])
+
+
+def behind(apps, fetch=compare, fetch_path=compare_path):
     """[(name, commits behind or None if unknown, entry)], stalest copied app first,
     then the copies GitHub could not answer for, then apps not copied yet."""
     rows = []
     for name, e in apps.items():
         n = None
         if e.get("synced"):
-            c = fetch(e["repo"], e["synced"])
+            c = ask(e, fetch, fetch_path)
             n = c.get("ahead_by") if c else None
         rows.append((name, n, e))
     def key(row):
@@ -91,7 +112,7 @@ def main(argv):
         if argv[0] == "--log":
             if not e.get("synced"):
                 sys.exit(f"app-drift: {name} is not copied yet; port it from {e['repo']}")
-            c = compare(e["repo"], e["synced"])
+            c = ask(e)
             if not c:
                 sys.exit(f"app-drift: GitHub did not answer for {e['repo']}")
             for commit in c.get("commits", []):
@@ -101,6 +122,9 @@ def main(argv):
                       f"https://github.com/{e['repo']}/compare/{e['synced'][:12]}...HEAD")
             return
         head = api(f"repos/{e['repo']}/commits/HEAD")
+        if head and e.get("path"):   # a folder of a repo: the newest commit that touches it
+            got = api(f"repos/{e['repo']}/commits?path={e['path']}&per_page=1")
+            head = got[0] if got else None
         if not head:
             sys.exit(f"app-drift: GitHub did not answer for {e['repo']}")
         e["synced"] = head["sha"]
@@ -118,11 +142,13 @@ def main(argv):
         sys.exit(__doc__)
     for name, n, e in rows:
         if not e.get("synced"):
-            print(f"{name:12} not copied yet   {e['repo']}")
+            print(f"{name:14} not copied yet   {e['repo']}")
         elif n is None:
-            print(f"{name:12} unknown          {e['repo']} (GitHub did not answer)")
+            print(f"{name:14} unknown          {e['repo']} (GitHub did not answer)")
         else:
-            print(f"{name:12} {n:4} behind      {e['repo']}, last caught up {e['date']}")
+            where = "Pi and PC" if e.get("pi") else "PC only  "
+            shown = e.get("shown", name) + ("" if e.get("system") or e.get("shown") == e.get("product") else f", now {e.get('product')}")
+            print(f"{name:14} {n:4} behind   {where}  {e['repo']}{'/' + e['path'] if e.get('path') else ''}, last caught up {e['date']}, shown as {shown}")
 
 
 if __name__ == "__main__":

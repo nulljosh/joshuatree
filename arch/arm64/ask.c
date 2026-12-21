@@ -104,6 +104,7 @@ static int tui_on, tui_quit;         /* the chat view has the window; leave it w
 static unsigned tui_n, tui_up;       /* history lines held; how many lines the view is scrolled back from the newest */
 void sam_command(const char *q, unsigned n);
 static void voice_fetch(const char *t, unsigned k);   /* [[say]]: her voice from the service */
+static int voice_keeps;                                /* 30.20.0, reader_speak: this clip is a label, kept on the card */
 static int vm_key(unsigned code, unsigned value);
 static int vm_state;
 static void vm_poll(void);
@@ -1247,12 +1248,75 @@ static void reader_speak(void) {   /* ask_poll, while Samantha is not mid-turn: 
     char t[sizeof reader_text]; unsigned k = 0;
     for (; reader_text[k]; k++) t[k] = reader_text[k];
     t[k] = 0; reader_text[0] = 0;
-    voice_fetch(t, k);   /* ponytail: blocks the loop for that one round trip, as [[say]] does; async TLS if it ever stutters */
+    voice_keeps = 1; voice_fetch(t, k); voice_keeps = 0;   /* ponytail: a new line blocks the loop for that one round trip, as [[say]] does; a kept one (30.20.0) does not */
 }
 static int speak_direct(const struct samd_service *sv, char *body, unsigned b);   /* hear.h */
+/* 30.20.0: what the screen reader has read once is kept on the card (JT/VOICE/, a file named by the words), so the same line is
+   her voice again at once: with no Wi-Fi, and past the service's four clips a minute. Joshua heard a voice made on the Pi itself
+   and said no ("super robotic. You should be using 11 labs"), so offline she says what she has said before, or the caption stands.
+   Only the reader's lines are kept: they are labels, never an answer. The file is a head (JTV1, her voice's number, how many
+   letters, how many samples), the words, then the samples. Other words under the same name, a short file, or another voice's file
+   is not played. When the folder is full it is emptied and learns again. */
+#define KEPT_VOICE 1                      /* the service's voice (Turing's SPEAK_VOICE and model): a new one makes the old files not hers */
+#define KEPT_MAX (SPEAK_RATE * 12)        /* a line, not a speech */
+#define KEPT_FILES 48
+struct kept_head { char magic[4]; unsigned short voice, words; unsigned samples; };
+static char kept_names[KEPT_FILES][13]; static unsigned kept_seen;
+static void kept_see(const char *name, unsigned size, int is_dir) {
+    (void)size; if (is_dir) return;
+    if (kept_seen < KEPT_FILES) { unsigned i = 0; for (; name[i] && i < 12; i++) kept_names[kept_seen][i] = name[i]; kept_names[kept_seen][i] = 0; }
+    kept_seen++;
+}
+static void kept_name(char name[13]) {    /* FNV-1a of `voiced`, as eight letters and .PCM */
+    unsigned h = 2166136261u ^ KEPT_VOICE;
+    for (unsigned i = 0; i < voiced_n; i++) h = (h ^ (unsigned char)voiced[i]) * 16777619u;
+    for (int i = 0; i < 8; i++) name[i] = "0123456789ABCDEF"[h >> (28 - 4 * i) & 15];
+    name[8] = '.'; name[9] = 'P'; name[10] = 'C'; name[11] = 'M'; name[12] = 0;
+}
+static int kept_open(int make) {          /* into JT/VOICE. 0: no card, or no folder. The caller goes back with fat_cwd_set(0) */
+    if (!sd_ready() || !sd_enter_jt(make)) return 0;
+    if (fat_chdir("VOICE") || (make && fat_mkdir("VOICE") && fat_chdir("VOICE"))) return 1;
+    fat_cwd_set(0); return 0;
+}
+static int kept_play(void) {              /* 1: `voiced` was on the card, and is playing */
+    static char words[sizeof voiced]; char name[13]; struct kept_head h;
+    if (!voiced_n || !kept_open(0)) return 0;
+    kept_name(name);
+    int ok = fat_read_at(name, 0, &h, sizeof h) == (int)sizeof h && h.magic[0] == 'J' && h.magic[1] == 'T' && h.magic[2] == 'V' && h.magic[3] == '1'
+          && h.voice == KEPT_VOICE && h.words == voiced_n && h.samples && h.samples <= KEPT_MAX
+          && fat_read_at(name, sizeof h, words, voiced_n) == (int)voiced_n;
+    for (unsigned i = 0; ok && i < voiced_n; i++) ok = words[i] == voiced[i];
+    if (ok) { voice_len = voice_pos = 0; ok = fat_read_at(name, (unsigned)sizeof h + voiced_n, voice_pcm, h.samples) == (int)h.samples; }
+    fat_cwd_set(0);
+    if (!ok) return 0;
+    voice_len = h.samples; voice_pos = 0; voice_rate = SPEAK_RATE;
+    kputs("voice: "); kdec(voice_len); kputs(" samples from the card\n");
+    voice_pump();
+    return 1;
+}
+static void kept_save(void) {             /* the clip the service just sent, to the card */
+    char name[13]; struct kept_head h = {{'J', 'T', 'V', '1'}, KEPT_VOICE, (unsigned short)voiced_n, voice_len};
+    if (!voiced_n || !voice_len || voice_len > KEPT_MAX || !kept_open(1)) return;
+    kept_name(name);
+    kept_seen = 0; fat_list(kept_see);
+    unsigned long mark = heap_mark(); unsigned hl = (unsigned)sizeof h + voiced_n;
+    unsigned char *f = kmalloc(hl + voice_len); int ok = 0;
+    if (f) {
+        for (unsigned i = 0; i < sizeof h; i++) f[i] = ((const unsigned char *)&h)[i];
+        for (unsigned i = 0; i < voiced_n; i++) f[sizeof h + i] = (unsigned char)voiced[i];
+        for (unsigned i = 0; i < voice_len; i++) f[hl + i] = voice_pcm[i];
+        if (kept_seen < KEPT_FILES) ok = fat_replace_file(name, f, hl + voice_len) == 1;
+        if (!ok && kept_seen) {   /* as many as it keeps, or no room left in the folder or on the card: empty it, and learn again */
+            for (unsigned i = 0; i < kept_seen && i < KEPT_FILES; i++) fat_delete(kept_names[i]);
+            kputs("voice: the kept lines were full, and start again\n");
+            ok = fat_replace_file(name, f, hl + voice_len) == 1;
+        }
+    }
+    heap_release(mark); fat_cwd_set(0);
+    kputs(ok ? "voice: kept as " : "voice: not kept as "); kputs(name); kputs("\n");
+}
 static void voice_fetch(const char *t, unsigned k) {
     const struct samd_service *sv = sam_service();
-    if (!sv || !net_get_gateway()) return;   /* no service: the caption is all there is */
     static char body[VOICE_TEXT_MAX * 2 + 40];
     unsigned b = 0;
     for (const char *p = "{\"text\":\""; *p; p++) body[b++] = *p;
@@ -1264,7 +1328,9 @@ static void voice_fetch(const char *t, unsigned k) {
         else body[b++] = (unsigned char)c < 32 ? ' ' : c;
     }
     body[b++] = '"'; body[b++] = '}';
-    speak_direct(sv, body, b);   /* 15.6.0: the service speaks; no answer leaves the caption */
+    if (voice_keeps && kept_play()) return;   /* said before: from the card, and the service is not asked */
+    if (!sv || !net_get_gateway()) return;    /* no service: the caption is all there is */
+    if (speak_direct(sv, body, b) && voice_keeps) kept_save();   /* 15.6.0: the service speaks; no answer leaves the caption */
 }
 
 #include "samvoice.h"
