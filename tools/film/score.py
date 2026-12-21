@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""The film's music (30.17.2): our own piece in D, 84 to the minute, four to the bar, 72 beats, cut to build.py's shots. Plucked
-mallets come up out of nothing, four soft hits carry the cards, the desktop comes in on kick, snaps, bass and piano, it all stops
-at "No internet." for the piano alone, comes back fuller, and rings out on D. Joshua: "refresh the song, make it more Apple
+"""The film's music (30.17.2): our own piece in D, 84 to the minute, four to the bar, 80 beats, cut to build.py's shots. Plucked
+mallets come up out of nothing, four soft hits carry the cards, the desktop comes in on kick, snaps, bass and piano, it all but
+stops for two bars while Samantha speaks (30.22.4: a low note and a held chord, nothing where a voice sits), stays with the piano
+alone for "No internet.", comes back fuller, and rings out on D. Joshua: "refresh the song, make it more Apple
 inspired" and "trailer has audio glitches, it pops". The pops were the old piano's samples cut dead at eight seconds, so here
 put() refuses any sound that does not start and end at silence.
 The piano is the Salamander Grand by Alexander Holm (CC BY 3.0), one mp3 every three keys; all else is made here from sums of sines
@@ -12,7 +13,7 @@ Needs numpy and ffmpeg. The result is committed as tools/film/music.m4a."""
 import os, subprocess, sys, tempfile, wave
 import numpy as np
 
-RATE, BPM, BEATS, LEAD = 48000, 84, 72, .12                              # build.py starts its cuts .12 s in, with the first note
+RATE, BPM, BEATS, LEAD = 48000, 84, 80, .12                              # build.py starts its cuts .12 s in, with the first note
 BEAT, TAU = 60 / BPM, 2 * np.pi
 NAMES = {"C": 0, "C#": 1, "D": 2, "D#": 3, "E": 4, "F": 5, "F#": 6, "G": 7, "G#": 8, "A": 9, "A#": 10, "B": 11}
 key = lambda s: 12 * (int(s[-1]) + 1) + NAMES[s[:-1]]
@@ -82,8 +83,8 @@ def shaker(beat, vol):
 
 
 D, Bm, G, A, Csh = ("D", "D4 F#4 A4 D5"), ("B", "D4 F#4 B4 D5"), ("G", "D4 G4 B4 D5"), ("A", "E4 A4 C#5 E5"), ("C#", "E4 A4 C#5 E5")
-bars = [D, Bm, G, A, D, A, D, Bm, G, A, Bm, G, D, Csh, G, A, D, D]      # one to a bar of four
-FULL, QUIET = [6, 7, 8, 9, 12, 13, 14], [10, 11]                         # the desktop; the machine with no network
+bars = [D, Bm, G, A, D, A, D, Bm, G, A, D, A, Bm, G, D, Csh, G, A, D, D]   # one to a bar of four
+FULL, VOICE, QUIET = [6, 7, 8, 9, 14, 15, 16], [10, 11], [12, 13]        # the desktop; she speaks; the machine with no network
 RUN = [0, 2, 1, 3, 2, 1, 0, 2, 3, 1, 2, 0, 1, 3, 2, 1]                   # sixteenths, by chord note
 for b, (root, chord) in enumerate(bars):
     at, notes = 4 * b, chord.split(); up = [c[:-1] + str(int(c[-1]) + 1) for c in notes]
@@ -99,30 +100,33 @@ for b, (root, chord) in enumerate(bars):
             for i in range(8, 16): mallet(at + i / 4, up[RUN[i]], .10 + .02 * (i - 8), .5 * np.sin(i), .9)
             for i in range(12, 16): snap(at + i / 4, .08 + .05 * (i - 12))
     elif b in FULL:
-        big = b >= 12
+        big = b >= 14
         for i in range(16): mallet(at + i / 4, (up if i % 4 == 0 or big and i % 2 else notes)[RUN[i]], .17 * (1.35 if i % 4 == 0 else .85), .55 * np.sin(i * 1.7), .9); shaker(at + i / 4, .085 if i % 4 == 2 else .05)
         for k, v in ((0, 1), (1.5, .7), (2.5, .85)): kick(at + k, .9 * v)
         for k in (1, 3): snap(at + k, .55)
         for k, m in ((0, 1.4), (1.5, .9), (2.5, 1.4)): bass(at + k, root + ("2" if root in "DC#" else "1"), .42, m)
         pad(at, notes, .26 if big else .20, 4, .25)
         for j, c in enumerate(notes): piano(at + .008 * j, c, .26, 3.6)
+    elif b in VOICE:                                                     # under her voice: the root low on the piano and the chord held, soft
+        piano(at, root + "2", .34, 3.8); pad(at, notes, .07, 4)
+        if b == VOICE[0]: piano(at + .02, notes[2], .20, 3.6)
     elif b in QUIET:
-        for j, c in enumerate(notes[:3]): piano(at + (0 if b == 10 else .5 * j), c, .42, 3.6)
-        piano(at, root + "2" if root != "B" else "B1", .40, 3.8); pad(at, notes, .09 if b == 10 else .17, 4)
-        if b == 11:
+        for j, c in enumerate(notes[:3]): piano(at + (0 if b == QUIET[0] else .5 * j), c, .42, 3.6)
+        piano(at, root + "2" if root != "B" else "B1", .40, 3.8); pad(at, notes, .09 if b == QUIET[0] else .17, 4)
+        if b == QUIET[1]:
             for i in range(8, 16): mallet(at + i / 4, up[RUN[i]], .04 + .014 * (i - 8), .5 * np.sin(i), .5)
-    elif b == 15:
+    elif b == 17:
         kick(at, .8); pad(at, notes, .22, 4, .25); bass(at, "A1", .36, 3.6)
         for i in range(16): mallet(at + i / 4, (up if i % 4 == 0 else notes)[RUN[i]], .15 * (1 - i / 22), .5 * np.sin(i * 1.7), .8)
         for j, c in enumerate(notes): piano(at + .01 * j, c, .28, 3.6)
-kick(64, .7); bass(64, "D2", .36, 5); pad(64, ["D4", "F#4", "A4", "E5"], .22, 5, .2)
-for j, c in enumerate("D2 A2 F#4 A4 E5 D6".split()): piano(64 + .03 * j, c, .46, 7.2)
-for i, c in enumerate("A5 F#5 E5 D5".split()): mallet(66 + i / 2, c, .10 - .018 * i, .4 * (-1) ** i, .4)
+kick(72, .7); bass(72, "D2", .36, 5); pad(72, ["D4", "F#4", "A4", "E5"], .22, 5, .2)
+for j, c in enumerate("D2 A2 F#4 A4 E5 D6".split()): piano(72 + .03 * j, c, .46, 7.2)
+for i, c in enumerate("A5 F#5 E5 D5".split()): mallet(74 + i / 2, c, .10 - .018 * i, .4 * (-1) ** i, .4)
 HOOK = [(0, "A5", .7), (.75, "F#5", .7), (1.5, "E5", .9), (2.5, "F#5", .7), (3.25, "D5", 1.4), (4.75, "E5", .7), (5.5, "F#5", .9), (6.5, "A5", 1.4), (8, "B5", .7), (8.75, "A5", .7), (9.5, "F#5", .9), (10.5, "D5", .7), (11.25, "E5", 1.6)]
 for a, note, hold in HOOK + [(13, "E5", .5), (13.75, "F#5", .7), (14.5, "A5", 1.3)]: piano(24 + a, note, .62, hold + .3)
 for a, note, hold in HOOK:                                               # and again, in octaves
-    piano(48 + a, note, .60, hold + .3); piano(48 + a, note[:-1] + str(int(note[-1]) + 1), .24, hold + .3)
-for a, note, hold in ((42.5, "F#5", 1.2), (43.5, "D5", 2), (46, "B4", 1), (47, "D5", 1), (60, "C#6", 1.4), (61.5, "B5", 1), (62.5, "A5", 1.5)): piano(a, note, .66, hold + .4)
+    piano(56 + a, note, .60, hold + .3); piano(56 + a, note[:-1] + str(int(note[-1]) + 1), .24, hold + .3)
+for a, note, hold in ((50.5, "F#5", 1.2), (51.5, "D5", 2), (54, "B4", 1), (55, "D5", 1), (68, "C#6", 1.4), (69.5, "B5", 1), (70.5, "A5", 1.5)): piano(a, note, .66, hold + .4)
 
 duck = np.ones(n)                                                        # the pad and the plucks lean back for the kick
 for b in FULL:
