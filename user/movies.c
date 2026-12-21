@@ -720,6 +720,18 @@ static void on_click(int x, int y) {
     } else if (y >= vy) toggle_pause();
 }
 
+static void asked(void) {   /* 30.14.0: Files opens a clip by its path: its folder, and it plays */
+    static char a[72] JT_DATA; int got = jt_args(a, sizeof a - 1), cut = -1;
+    if (got <= 0) return;
+    a[got] = 0;
+    for (int i = 0; a[i]; i++) if (a[i] == '/') cut = i;
+    if (mode != M_PICK) back_to_list();
+    cwd[0] = 0;
+    if (cut > 0) { a[cut] = 0; memcpy(cwd, a, (unsigned)cut + 1); }
+    sel = 0; load_dir();
+    for (int i = 0; i < count; i++) if (!strcmp(raw[order[i]].name, a + cut + 1)) { sel = i; announce_sel(); activate(); break; }
+}
+
 __attribute__((section(".text.start"), used))
 void _start(int argc, char **argv) {
     (void)argc; (void)argv;
@@ -739,6 +751,7 @@ void _start(int argc, char **argv) {
             for (int i = 0; i < count; i++) if (!strcmp(raw[order[i]].name, want)) { sel = i; announce_sel(); activate(); break; }
         }
     }
+    asked();
     draw_all(0);
     unsigned flags = JT_POLL_PRESENT;
     for (;;) {
@@ -765,6 +778,8 @@ void _start(int argc, char **argv) {
         if (r != 1) break;
         if (ev.kind == JT_EV_KEY || ev.kind == JT_EV_CLICK) { ov_seen = ticks(); dirty = 1; }
         if (ev.kind == JT_EV_KEY) on_key(ev.a);
+        else if (ev.kind == JT_EV_BACK) { on_key(mode == M_PICK ? 8 : JT_KEY_ESC); dirty = 1; }   /* a folder up, or out of the film */
+        else if (ev.kind == 6) { asked(); dirty = 1; }   /* JT_EV_RELOAD (user/notes.c): Files has another clip for it */
         else if (ev.kind == JT_EV_CLICK) on_click(ev.a, ev.b);
         if (dirty) { draw_all(clock_ms()); dirty = 0; }
         flags = JT_POLL_PRESENT;

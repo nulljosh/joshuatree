@@ -6,6 +6,7 @@ A 1080p desktop on QEMU, its apps drawn at scale 2 as on the Pi, and a stand-in 
   "type Buy milk and eggs" then types into that note, a key at a time, past the app's 16-event queue, and Notes saves it (30.11.0).
   Files is opened. "click on movies" chooses that folder, as a click does.
   "tap the purple elephant" names nothing on the screen, so nothing is clicked and the words go to her.
+  "go back" goes a folder up in Files, does nothing at its first screen (it does not close it), and shuts the open note in Notes (30.15.0).
   "scroll down" sends Files the keys the wheel would, and "close this" ends it as its red dot does (30.12.0).
   The service is asked nothing for the first two.
 Discriminating: drop see_press's app_push and Notes never makes the note; drop the press words in l_look and she is asked instead.
@@ -127,6 +128,12 @@ try:
     script[:] = ["There is no elephant here. ELEND"]
     pi.ask("tap the purple elephant", "ELEND", 60)
     check("a name not on the screen clicks nothing and goes to her", "see: pressed" not in pi.uart()[n:] and len(calls) == 1, calls)
+    time.sleep(1); terminal(); n = len(pi.uart()); pi.ask("click on movies", "Pressed Movies in Files.")   # a second click opens what the first chose
+    check("the Movies folder is open in Files", pi.wait("finder: dir=MOVIES", 8, n), pi.uart()[n:][-300:]); time.sleep(1)
+    terminal(); n = len(pi.uart()); pi.ask("go back", "Going back in Files.")
+    check("go back went a folder up", pi.wait("finder: dir=. ", 8, n), pi.uart()[n:][-400:])
+    time.sleep(1); terminal(); n = len(pi.uart()); pi.ask("go back", "Going back in Files."); time.sleep(1)
+    check("go back at the first screen leaves Files open and where it is", "finder: closed" not in pi.uart()[n:] and "finder: dir=" not in pi.uart()[n:], pi.uart()[n:][-400:])
     time.sleep(1); terminal(); n = len(pi.uart()); pi.ask("scroll down", "Scrolling Files down.")
     check("scroll down sent Files the wheel's keys", pi.wait("see: scrolled Files down", 5, n), pi.uart()[n:][-400:])
     time.sleep(1); terminal(); n = len(pi.uart()); pi.ask("close this", "Closing Files.")

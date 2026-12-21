@@ -166,6 +166,20 @@ const char *see_scroll(int down) {
     con_quiet = 1; uart_puts("see: scrolled "); uart_puts(t); uart_puts(down ? " down\n" : " up\n");
     return t;
 }
+/* 30.15.0, for 40: "go back": one step back inside the app in front (JT_EV_BACK, user/jtsys.h), or Blackcomb's last page. *can is
+   0 for an app with one screen, which is told nothing. */
+void browser_back(void);   /* browser_ui.h */
+const char *see_back(int *can) {
+    static const char *const steps[] = {"finder", "movies", "notes", "mail", "photos", "books"};
+    *can = 1;
+    if (browser_live && !settings_live) { browser_back(); return "Blackcomb"; }
+    int s; const char *t = see_front(&s); if (!t) return 0;
+    *can = 0;
+    for (unsigned k = 0; k < sizeof steps / sizeof steps[0]; k++) { const char *a = steps[k], *b = apps[s].cur->name; while (*a && *a == *b) { a++; b++; } if (!*a && !*b) *can = 1; }
+    if (*can) { struct app *was = ap; ap = &apps[s]; app_push(7, 0, 0); ap = was; }
+    con_quiet = 1; uart_puts(*can ? "see: back in " : "see: no way back in "); uart_puts(t); uart_putc('\n');
+    return t;
+}
 void see_tick(void) {
     type_tick();                                    /* the main loop: the ring goes when its time is up */
     if (!ring_kind || cnt_now() < ring_end) return;

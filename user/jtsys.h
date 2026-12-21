@@ -130,6 +130,7 @@ struct jt_text { int x, y; unsigned int fg; const char *s; };
 #define JT_EV_CLICK 2
 #define JT_EV_WHEEL 3
 #define JT_EV_RESIZE 4
+#define JT_EV_BACK  7   /* 30.15.0, Pi only: "go back", said to Samantha. One step back inside the app (a folder up, the open file, note or picture shut); at its first screen nothing. Never closes the app, as Esc there would */
 #define JT_EV_DRAG  5   /* on the Pi (15.12.0) the press sends the JT_EV_CLICK, the moves send these and the release sends nothing. On i386: the pointer moved with the button held inside the window: a and b are where it is, in viewport coordinates; the press's own position comes first, and the release still sends a JT_EV_CLICK */
 /* Key codes above ASCII, the same values the desktop's own apps see. */
 #define JT_KEY_UP    256

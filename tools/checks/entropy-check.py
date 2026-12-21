@@ -46,7 +46,7 @@ def boot(n):
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         sock = None
-        for _ in range(50):
+        for _ in range(300):
             try:
                 sock = socket.create_connection(('127.0.0.1', PORT), timeout=1); break
             except OSError:

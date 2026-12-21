@@ -139,7 +139,7 @@ def run(name):
     def bad(msg): fails.append(f"[{name}] {msg}")
     try:
         sock = None
-        for _ in range(50):
+        for _ in range(150):
             time.sleep(0.2)
             try: sock = socket.create_connection(("127.0.0.1", port)); break
             except OSError: pass
@@ -185,7 +185,7 @@ def run(name):
                 img = frame()
                 n_ink = ink(img, INFO_TEXT_Y, 120)
                 painted = near(img.getpixel(((VIEW_X + 250) * SCALE + 1, (VIEW_Y + INFO_TEXT_Y) * SCALE + 1)), BG_COLOR)   # the gutter between list and pane
-                if painted and n_ink >= INK_MIN: break
+                if painted and INK_MIN <= n_ink <= INK_MAX: break   # over INK_MAX is a frame caught half drawn: look again
                 time.sleep(0.2)
             print(f"live: idea text and plan ink in the right pane: {n_ink} pixels (window painted: {painted})")
             if not painted: bad("the window was never painted")

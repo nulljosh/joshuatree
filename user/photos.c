@@ -305,6 +305,7 @@ void _start(int argc, char **argv) {
         }
         if (r != 1) break;
         if (ev.kind == JT_EV_KEY) on_key(ev.a);
+        else if (ev.kind == JT_EV_BACK) { if (viewing) on_key(JT_KEY_ESC); }   /* "go back": the grid again */
         else if (ev.kind == JT_EV_CLICK) on_click(ev.a, ev.b);
         draw(); flags = JT_POLL_PRESENT;
     }

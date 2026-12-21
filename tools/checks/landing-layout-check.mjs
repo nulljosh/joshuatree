@@ -158,6 +158,12 @@ try {
     if (!/y mandatory/.test(v.snap)) fail(`${w}x${h}: scrolling does not go from part to part (${v.snap})`);
     for (const [n, tall, align] of v.parts) if (tall < h - 1 || tall > h + 40 || !/start/.test(align)) fail(`${w}x${h}: "${n}" does not fill the window (${tall}px of ${h}, ${align})`);
     if (v.film < -1) fail(`${w}x${h}: the hero film is cut at its left (${v.film}px)`);
+    await page.mouse.move(w / 2, h / 2);
+    for (const n of [1, 2]) {   // half a screen of wheel lands on a whole one
+      await page.mouse.wheel(0, h * 0.6); await page.waitForTimeout(1300);
+      const y = await page.evaluate(() => Math.round(scrollY));
+      if (Math.abs(y - n * h) > 2) fail(`${w}x${h}: scroll ${n} stops at ${y}px and not on part ${n + 1} (${n * h}px)`);
+    }
     await page.close();
   }
   // 7. Portfolio on a phone: his face fills the stage right down to the composer,

@@ -8,6 +8,8 @@ A **file system** is the set of rules that turns a card full of numbered blocks 
 
 `drivers/fat.c` reads and writes the card's FAT32 area: folders, long file names, and files that grow one **cluster** (a fixed-size block of the card) at a time. Your notes, your reminders and your settings are all ordinary files you could open on a Mac. The Files app opens on them, with Desktop, Documents, Music and Movies down its side, and makes those folders on the card if they are not there yet.
 
+Version 30.14.0 taught Files to show any file without calling another app. It reads the first bytes, not the name, because a name can be wrong. A JPEG starts with FF D8 and a PNG says PNG. A file with no zero bytes and almost no control codes is text, whatever it is called. For a film it finds the first frame, which is a JPEG inside the file. For a WAV it draws how loud each part is. If nothing fits, it prints the bytes themselves with the letters beside them, which is how you look at a file nobody has explained to you.
+
 > **Try it yourself** Write a note, shut the Pi down, put the card in your Mac and open it. Your note is there as a plain text file.
 
 ## Encryption
