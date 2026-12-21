@@ -14,7 +14,7 @@
 
 ## Try it
 
-- **In your browser:** [joshuatree.jaybulb.com/?demo](https://joshuatree.jaybulb.com/?demo)
+- **[In your browser](https://joshuatree.jaybulb.com/?demo)**, nothing to install
 - **On a Raspberry Pi 4:** write a card with `tools/flash-pi.sh` ([steps](docs/GUIDE.md#raspberry-pi)). After that it updates from Settings.
 - **On a 64-bit PC:** `make -C arch/x86_64 efi` (tested in an emulator so far)
 - **From source:** `brew install lld qemu`, then `make run`
@@ -27,8 +27,6 @@
 - **Its own kernel**, network, sound and Bluetooth, with a test for every feature.
 
 ## Docs
-
-<img src="docs/architecture.svg" width="560" alt="Joshua Tree at a glance: where it runs, the layers, and Samantha">
 
 [Guide](docs/GUIDE.md) · [Architecture](docs/ARCHITECTURE.md) · [Roadmap](docs/ROADMAP.md) · [Testing](docs/TESTING.md) · [Credits](docs/CREDITS.md)
 
