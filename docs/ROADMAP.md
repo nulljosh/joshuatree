@@ -10,7 +10,7 @@ A freestanding kernel for i386 and the Raspberry Pi 4, no libc.
 
 <!-- NOTE: The **Latest** field is public-facing copy synced to the landing page's h1/eyebrow. Must read as a feature announcement ("Introducing X."), never a changelog line. Update alongside version bumps. tools/gen/inject-landing-headline.sh reads this line automatically. -->
 
-**Model tags**: `[Haiku]` mechanical, known-correct shape. `[Sonnet]` feature work with a clear pattern to follow. `[Opus]` anything where a subtly wrong answer still boots fine: privilege isolation, register and stack layouts, wire-protocol bytes, memory-model changes. `[Joshua]` a design or scope call, not code.
+**Model tags**: `[Haiku]` mechanical, known-correct shape. `[Sonnet]` feature work with a clear pattern to follow. `[Opus]` anything where a subtly wrong answer still boots fine: privilege isolation, register and stack layouts, wire-protocol bytes, memory-model changes. `[Fable]` the hardest: work with no example here to follow, where the design is half the job. `[Joshua]` a design or scope call, not code.
 
 Rules:
 - Generated files (VERSION, landing/*) take main's side in a merge, then get regenerated.
@@ -22,19 +22,28 @@ Rules:
 
 ### Next, in order
 
-Refreshed 2026-12-20, at 30.16.2. 31 to 36 are built and checked in QEMU (30.5.0 to 30.10.0); each major waits on Joshua's word and the board.
+Refreshed 2026-12-21, at 30.17.0. 31 to 36 are built and checked in QEMU (30.5.0 to 30.10.0); each major waits on Joshua's word and the board.
 
-1. **40, talk first** [Opus]. Built: press a button by its name (30.10.0), type into the app in front (30.11.0), close and scroll it (30.12.0), go back (30.15.0). Next: a screen reader with an offline voice (a small synth on the card, since her voice is online only); then the gate, a check that walks every app by voice through the voice-mode stand-in (`arm64-voicemode-check.py` shows how). Settings and Blackcomb can only be pressed by voice, since the Terminal closes them, so their slice needs that stand-in.
+1. **40, talk first** [Fable] for the offline voice, [Opus] for the rest. Built: press a button by its name (30.10.0), type into the app in front (30.11.0), close and scroll it (30.12.0), go back (30.15.0). Next: a screen reader with an offline voice (a small synth on the card, since her voice is online only); then the gate, a check that walks every app by voice through the voice-mode stand-in (`arm64-voicemode-check.py` shows how). Settings and Blackcomb can only be pressed by voice, since the Terminal closes them, so their slice needs that stand-in.
 2. **The phone build** [Opus] (Joshua, 2026-12-20: "mobile OS next"). QEMU first: `kernel/phone_home.c`, the `phone` boot flag and `user/libjt/osk.c` exist. Agree its gate with Joshua; 55 (Touch) is the nearest number.
 3. **Windows under the dock** [Opus] (Joshua, 2026-12-21: "an invisible barrier 80% of the way down"). `win_move_to` in `arch/arm64/windows.c` holds a window whole above the dock's band. A Mac lets it slide under the dock with its title bar showing. The dock's magnify copy (`crash.c`, `mag_copy`) assumes nothing else draws in that band, so the dock has to repaint over windows first. Check: `arm64-drag-check.py`.
 4. **Vancouver Vice at full size** [Opus]. On the board the green dot works (2026-12-21), but it is still a window with the dock's band empty under it: Joshua wants true full screen, menu bar and dock gone. In QEMU the green dot ran the app memory pool (88 MiB, `SWAP_POOL_PAGES`) and the swap file out and the game ended on a fault, so the landing loop is filmed in its own window. Check: `arm64-vice-check.py` with a zoom.
 5. **Samantha with nothing to download** [Opus] (Joshua, 2026-12-21: "it should be local; should not require users to download"). On the board voice mode did nothing and stalled the machine, and Settings said no model. A release kernel cannot carry 526 MB, so the model comes down by itself in the background on the first boot with Wi-Fi, with no button, and voice mode says plainly when it is not there yet instead of stalling. QA voice mode end to end. The mouse also went very slow late in the download on the board (TESTING 138), though 30.7.2 pauses it while the mouse moves. Check: `arm64-samfast-check.py`.
 6. **Glass title bars and a live Weather** [Opus] (Joshua, 2026-12-21: "translucent app bar ... liquid glass inspired", "snowing if it's snowing, raining if it's raining"). Every window's title band shows a blurred, tinted copy of what is under it, or takes the app's own top colour, by itself. Weather draws its sky moving: rain, snow, cloud drift, sun, by the reading's code. Checks: a screendump check of a band over the wallpaper, and `arm64-weather-check.py` per sky.
-7. **37 and 38 on the board** [Opus]. Shaders on the V3D and her live face need the Pi: QEMU has no V3D, and `gpu test` is the only way to see a step work. Start when Joshua can run it.
+7. **37 and 38 on the board** [Fable]. Shaders on the V3D and her live face need the Pi: QEMU has no V3D, and `gpu test` is the only way to see a step work. Start when Joshua can run it.
 8. **39, she fixes her own bugs** [Opus]. A failing check becomes a draft PR she wrote. Needs a GitHub token on the card: ask Joshua first.
-9. **Board tests owed** [Joshua]. `docs/TESTING.md` 119 to 146, and her own offline model and update over Wi-Fi.
+9. **Board tests owed** [Joshua]. `docs/TESTING.md` 119 to 149, and her own offline model and update over Wi-Fi.
 10. **41 to 50, the apps people live in**, in table order below, one MINOR per slice.
 11. **Older, still open**: the Bluetooth mouse after warm reboots; every core takes apps on the PC (17.x); a 64-bit libjt; benchmarks in CI; our apps kept current (`tools/app-drift.py`).
+12. **Room in the Pi's image** [Opus]. 30.17.0 left about 57 KB under what a Pi can fetch. Make room before the next big thing goes in.
+
+By model, hardest first, so a session can pick what suits it:
+
+- **Fable**: her offline voice (40), shaders on the V3D and her live face (37, 38), encrypted messages and calls (45), suspend and resume (52), Wi-Fi on PCs (53), Pi 5 (54), RISC-V (57), the encrypted disk and SSH (72, 73), proofs of the core (78), clang on the Pi (88), drivers from datasheets (91).
+- **Opus**: windows under the dock, Vancouver Vice at full size, her model by itself in the background, glass title bars and a live Weather, the phone build, room in the image, 39, mail with real accounts (44), a NES emulator (50), install to disk (51), backups and sync (63, 64), the syscall fuzzer (71), packages (82), boxes pinned in place in Blackcomb.
+- **Sonnet**: a landing part with several windows open, Docs, Sheets, Slides and Photos (41, 42, 43, 46), the sequencer (47), the SDK's template (81), benchmarks in CI.
+- **Haiku**: the book, the README, screenshots, version bumps, tidying old issues.
+- **Joshua**: the board tests, the 31.0.0 call, a GitHub token for 39.
 
 ### Version plan
 
