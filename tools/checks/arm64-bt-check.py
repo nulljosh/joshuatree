@@ -169,7 +169,10 @@ PACKED_MAP = bytes.fromhex("05010902a1010901a100" "05091901290315002501750195038
 # 26.27.0: a mouse as most are: its boot report has no wheel, its full one (id 1, beside a media keys report, id 3) does
 WHEEL_MAP = bytes.fromhex("050c0901a1018503 150026ff0319002aff03751095018100c0"
                           "05010902a1018501 0901a100 05091901290315002501950375018102 950175058101"
-                          "05010930093116018026ff7f751095028106 0938 1581257f750895018106 c0c0".replace(" ", ""))
+                          "05010930093116018026ff7f751095028106"
+                          # 30.17.1: as Joshua's Incase mouse, a Microsoft style map: the wheel's Resolution Multiplier is a feature
+                          # report (id 5) declared inside the mouse's collection, then id 1 again for the wheel. It must not end the mouse.
+                          "a102 8505 0948 150025013501450475029501 b102 8501 0938 1581257f750895018106 c0 c0c0".replace(" ", ""))
 WHEEL_DB = [(h, t, b"\x03\x01" if h == 0x28 else v) for h, t, v in DB if h < 0x40] + [
     (0x31, 0x2803, decl(0x12, 0x32, 0x2A4D)), (0x32, 0x2A4D, bytes(6)), (0x33, 0x2902, b"\0\0"), (0x34, 0x2908, b"\x01\x01")] + [x for x in DB if x[0] >= 0x40]
 def full(btn, x, y, w): return struct.pack("<Bhhb", btn, x, y, w)
