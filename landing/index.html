@@ -586,10 +586,36 @@ p,li,.sub{text-wrap:pretty}
   .build-section { max-width: 1120px; margin: 0 auto; padding: 24px 20px 88px; }
   .build-section h2 { font-size:var(--t36); line-height:var(--lh36); letter-spacing: -0.03em; margin: 0 0 12px; text-align: center; }
   .build-section > .sub { max-width: 60ch; margin: 0 auto; text-align: center; color: var(--sub); }
-  .build-prints { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 40px 0 0; }
-  .build-family { display: block; width: 100%; height: auto; margin: 40px 0 0; border-radius: 18px; }
-  .build-family + .build-prints { margin-top: 16px; }
-  .build-prints img { display: block; width: 100%; height: auto; border-radius: 12px; }
+  /* 30.16.0: the blueprint draws itself, its parts slide together onto where Nimbus stands in the render, then it wipes to
+     the render (docs/hardware/nimbus_build.py). Lines stay 1.25 px at any size: --u is user units per pixel, set by the script. */
+  .build-film { position: relative; margin: 40px 0 0; aspect-ratio: 16 / 10; border-radius: 18px; overflow: hidden; background: #3B6EA5; --u: .4; container-type: inline-size; }
+  .bf-render, .bf-print, .bf-print svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+  .bf-print:empty { display: none; }
+  .bf-print { --lw: 1.25px; }
+  .bf-print .p { stroke-width: calc(var(--u) * var(--lw)); stroke-dasharray: 1; stroke-dashoffset: 1; fill-opacity: 0; }
+  .bf-cap { position: absolute; left: var(--s24); top: var(--s16); margin: 0; color: #fff; font-size: var(--t15); line-height: var(--lh15); letter-spacing: var(--tr15); font-weight: 600; opacity: 0; }
+  .bf-cap span { display: block; font-weight: 400; color: #C9D8EA; }
+  /* the caption names the drawing, then steps aside before the parts move; on a small figure the heading above does that job */
+  .build-film.play .bf-cap { animation: bf-fade .6s .3s forwards, bf-out .4s 2.7s forwards; }
+  @container (max-width: 559px) { .bf-cap { display: none; } .bf-print { --lw: 1px; } }
+  /* each part fills as its outline closes, back to front, so the overlaps sort themselves out as it draws */
+  .build-film.play .bf-print .p { animation: bf-draw 1.5s calc(var(--i) * .14s) cubic-bezier(.4,0,.2,1) forwards, bf-fill .6s calc(1.1s + var(--i) * .14s) forwards, bf-join 1.3s 3.1s cubic-bezier(.7,0,.25,1) forwards; }
+  .build-film.play .bf-print .g { animation: bf-move 1.3s 3.1s cubic-bezier(.7,0,.25,1) forwards; }
+  .build-film.play .bf-print { -webkit-mask: linear-gradient(100deg, transparent 45%, #000 55%) 100% 0 / 300% 100%; mask: linear-gradient(100deg, transparent 45%, #000 55%) 100% 0 / 300% 100%; animation: bf-wipe 1.4s 5.1s cubic-bezier(.65,0,.35,1) forwards; }
+  .build-film.play .bf-render { animation: bf-settle 2.2s 5.1s cubic-bezier(.2,0,0,1) both; }
+  .bf-replay { position: absolute; right: var(--s16); bottom: var(--s16); width: 44px; height: 44px; padding: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer; opacity: 0; pointer-events: none;
+    color: #fff; background: rgba(10, 20, 46, .42); border: 1px solid rgba(255, 255, 255, .28); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); transition: opacity .4s; }
+  .bf-replay[hidden] { display: none; }
+  .bf-replay:focus-visible { opacity: 1; pointer-events: auto; outline: 2px solid var(--accent); outline-offset: 2px; }
+  .build-film.done .bf-replay { opacity: 1; pointer-events: auto; }
+  @keyframes bf-draw { to { stroke-dashoffset: 0; } }
+  @keyframes bf-fill { to { fill-opacity: 1; } }
+  @keyframes bf-fade { to { opacity: 1; } }
+  @keyframes bf-out { from { opacity: 1; } to { opacity: 0; } }
+  @keyframes bf-join { to { transform: translate(var(--dx), var(--dy)); } }
+  @keyframes bf-move { to { transform: translate(147px, 101px) scale(.95) translate(-204.5px, -135.5px); } }   /* the joined drawing's centre onto the render's Nimbus */
+  @keyframes bf-wipe { to { -webkit-mask-position: 0 0; mask-position: 0 0; } }
+  @keyframes bf-settle { from { transform: scale(1.04); } }
   .build-steps { list-style: none; counter-reset: step; margin: 40px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px 24px; }
   .build-steps li { counter-increment: step; color: var(--sub); font-size:var(--t15); line-height:var(--lh15); }
   .build-steps li::before { content: counter(step); display: grid; place-items: center; width: 32px; height: 32px; margin-bottom: 12px; border-radius: 50%; background: var(--accent); color: var(--bg); font-weight: 600; font-size:var(--t15); }
@@ -597,7 +623,7 @@ p,li,.sub{text-wrap:pretty}
   .build-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 24px; margin: 40px 0 0; padding: 0; list-style: none; }
   .build-links a { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent2); font-weight: 600; text-decoration: none; }
   .build-links a:hover { text-decoration: underline; }
-  @media (max-width: 760px) { .build-prints, .build-steps { grid-template-columns: 1fr; } }
+  @media (max-width: 760px) { .build-steps { grid-template-columns: 1fr; } }
   .waitlist-form { display: flex; gap: 10px; margin: 24px auto 0; max-width: 420px; }
   .waitlist-form input[type="email"] { flex: 1; min-width: 0; background: var(--card); color: var(--fg); border: 1px solid var(--border); border-radius: 999px; padding: 12px 18px; font-size:var(--t15); font-family: inherit;line-height:var(--lh15);letter-spacing:var(--tr15)}
   .waitlist-form input[type="email"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -726,11 +752,10 @@ p,li,.sub{text-wrap:pretty}
     .sam-section > .sub, .film-section > .sub { margin-bottom: var(--s24); }
     .sam-grid { gap: var(--s32); width: 100%; } .sam-facts p { margin-bottom: var(--s12); }
     .sam-grid video { width: min(100%, 46svh * 1852 / 758); margin-inline: auto; }
-    .film-section { max-width: 1200px; width: 100%; } .film-section .ad-video { width: min(100%, (100svh - 250px) * 4 / 3); margin-inline: auto; }
+    .film-section { max-width: 1200px; width: 100%; } .film-section .ad-video { width: min(100%, (100svh - 250px) * 16 / 9); margin-inline: auto; }
     .apps-section { width: 100%; } .apps-section .tile-grid { width: min(100%, (100svh - 330px) * 2.83); }
     #pi { width: 100%; } .build-section { width: 100%; }
-    .build-section .build-family { width: auto; max-width: 100%; height: 32svh; margin: var(--s16) auto 0; }
-    .build-section .build-prints { width: min(100%, 22svh * 2.92); margin: var(--s12) auto 0; } .build-how { margin-top: var(--s16); }
+    .build-section .build-film { width: min(100%, 52svh * 1.6); margin: var(--s16) auto 0; } .build-how { margin-top: var(--s16); }
   }
   /* the film is never wider than the window: when the window is taller, the sky goes on up over it */
   @media (min-width: 901px) and (min-height: 700px) and (max-aspect-ratio: 184/100) {
@@ -868,7 +893,7 @@ p,li,.sub{text-wrap:pretty}
 <section class="film-section reveal" aria-label="The trailer">
   <h2>Watch the trailer.</h2>
   <p class="sub">49 seconds, set to a waltz.</p>
-  <video id="film" class="ad-video" controls preload="none" playsinline poster="joshua-tree-ad-poster.jpg" aria-label="A 49 second trailer for Joshua Tree, set to piano: museum art flashes by inside the outline of a Joshua tree until it is the painted one, then desert dunes, Nimbus, the desktop and its apps, this page open in its own browser, Samantha hearing a question and answering it with no internet, and the name over the dunes"><source src="joshua-tree-ad.mp4" type="video/mp4"></video>
+  <video id="film" class="ad-video" controls preload="none" playsinline width="1920" height="1080" poster="joshua-tree-ad-poster.jpg" aria-label="A 49 second trailer for Joshua Tree, set to piano: museum art flashes by inside the outline of a Joshua tree until it is the painted one, then desert dunes, Nimbus, the desktop and its apps, this page open in its own browser, Samantha hearing a question and answering it with no internet, the name over the dunes, and the painted tree on paper"><source src="joshua-tree-ad.mp4" type="video/mp4"></video>
 </section>
 
 <section class="app-features apps-section reveal" id="protected" aria-label="Protected apps">
@@ -896,11 +921,11 @@ p,li,.sub{text-wrap:pretty}
 <section class="build-section reveal" id="build" aria-label="Build a Nimbus">
   <h2>Build one yourself.</h2>
   <p class="sub">This is Nimbus: a Pi 4 and a small screen in a printed shell, with a keyboard and mouse to match. The plans are free, at full size.</p>
-  <img class="build-family" src="nimbus-family.webp" alt="Nimbus, a small silver computer with the Joshua Tree desktop on its screen, beside a silver keyboard with blue, ochre and orange keys and a silver mouse with a tree on it" width="1600" height="1000" loading="lazy" decoding="async">
-  <div class="build-prints">
-    <img src="nimbus-print-front.webp" alt="Blueprint of the Nimbus front: 238 by 177 millimetres, the screen and the SD card slot" width="1600" height="1132" loading="lazy" decoding="async">
-    <img src="nimbus-print-parts.webp" alt="Blueprint of Nimbus taken apart: glass, front shell, screen, Pi 4 and back cover" width="1600" height="1132" loading="lazy" decoding="async">
-  </div>
+  <figure class="build-film" aria-label="Nimbus drawn as a blueprint, its parts sliding together, then the finished computer with its keyboard and mouse">
+    <img class="bf-render" src="nimbus-family.webp" alt="Nimbus, a small silver computer with the Joshua Tree desktop on its screen, beside a silver keyboard with blue, ochre and orange keys and a silver mouse with a tree on it" width="1600" height="1000" loading="lazy" decoding="async">
+    <div class="bf-print"></div>
+    <button class="bf-replay" type="button" aria-label="Play the build again" hidden><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 2.5a5.5 5.5 0 1 1-5.2 3.7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M1.6 2.4l1.3 4 3.9-1.5z" fill="currentColor"/></svg></button>
+  </figure>
   <details class="build-how">
     <summary>How it goes together</summary>
   <ol class="build-steps">
@@ -1073,7 +1098,7 @@ p,li,.sub{text-wrap:pretty}
     </div>
   </nav>
   <div class="foot-bar">
-    <p class="foot-meta">Joshua Tree v<span data-fact="version">30.15.2</span> &middot; Apache License 2.0 &middot; &copy; 2026 Joshua Trommel &middot; Made with <span class="heart">&hearts;</span> in Vancouver, BC</p>
+    <p class="foot-meta">Joshua Tree v<span data-fact="version">30.16.0</span> &middot; Apache License 2.0 &middot; &copy; 2026 Joshua Trommel &middot; Made with <span class="heart">&hearts;</span> in Vancouver, BC</p>
   </div>
   <div class="foot-landscape" aria-hidden="true"><canvas></canvas></div>
 </footer>
@@ -1397,6 +1422,28 @@ p,li,.sub{text-wrap:pretty}
   btn.addEventListener('click', function () { if (frame) stop(); else start(); });
   card.addEventListener('click', function (e) { if (!frame && !e.target.closest('a, button') && !String(getSelection())) start(); });
   btn.hidden = false;
+})();
+// 30.16.0: the build film. The drawing is fetched as the section nears, plays once half of it is in view, and the button
+// plays it again. With reduced motion, or no script, the render alone.
+(function () {
+  var fig = document.querySelector('.build-film');
+  if (!fig || !('IntersectionObserver' in window) || !('ResizeObserver' in window) || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+  var print = fig.querySelector('.bf-print'), again = fig.querySelector('.bf-replay'), got, seen, timer;
+  var play = function () {
+    clearTimeout(timer); fig.classList.remove('play', 'done'); void fig.offsetWidth; fig.classList.add('play');
+    timer = setTimeout(function () { fig.classList.add('done'); }, 6800);
+  };
+  var go = function () { if (got && seen) play(); };
+  new ResizeObserver(function () { fig.style.setProperty('--u', (404 / fig.clientWidth).toFixed(4)); }).observe(fig);
+  var near = new IntersectionObserver(function (es) {
+    if (!es[0].isIntersecting) return; near.disconnect();
+    fetch('nimbus-build.svg').then(function (r) { return r.ok ? r.text() : Promise.reject(); }).then(function (svg) {
+      print.innerHTML = svg + '<p class="bf-cap">Nimbus<span>Six parts, drawn from the CAD</span></p>'; again.hidden = false; got = true; go();
+    }).catch(function () {});
+  }, { rootMargin: '100% 0px' });
+  var half = new IntersectionObserver(function (es) { if (es[0].isIntersecting) { half.disconnect(); seen = true; go(); } }, { threshold: 0.5 });
+  near.observe(fig); half.observe(fig);
+  again.addEventListener('click', play);
 })();
 // v51: reveal-on-scroll + one parallax layer, direct request ("add scroll
 // animation with parallax"). IntersectionObserver for the reveal (a real,

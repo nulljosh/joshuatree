@@ -16,6 +16,7 @@ $list
 node tools/checks/hero-contrast-check.mjs
 node tools/checks/democrisp-check.mjs
 node tools/checks/landing-layout-check.mjs
+node tools/checks/landing-build-film-check.mjs
 node tools/checks/landing-shots-hero-check.mjs
 node tools/checks/mobile-overflow-check.mjs
 node tools/checks/mobile-type-check.mjs

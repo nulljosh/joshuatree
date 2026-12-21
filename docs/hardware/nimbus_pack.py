@@ -242,4 +242,6 @@ for n, name in ((1, "front"), (5, "parts")):
     for a, c in ((INK, "@ink"), (PAPER, "@paper"), (SHELL, "#4E7FB5"), (SOFT, "#C9D8EA"), (GR, "#5F8DC0"), (BLUE, "#FFFFFF")): s = s.replace(a, c)
     s = s.replace('fill="@ink" font', 'fill="#FFFFFF" font').replace('stroke="@ink"', 'stroke="#FFFFFF"').replace("@ink", "#24486F").replace('height="%g" fill="@paper"' % H, 'height="%g" fill="#3B6EA5"' % H).replace("@paper", "#FFFFFF")
     pm = pdf_of(s)[0].get_pixmap(matrix=pymupdf.Matrix(1600 / (W * MM), 1600 / (W * MM))); Image.open(io.BytesIO(pm.tobytes("png"))).convert("RGB").resize((1600, 1132), Image.LANCZOS).save(os.path.join(ROOT, "landing", "nimbus-print-%s.webp" % name), quality=90)
+sys.path.insert(0, HERE); from nimbus_build import build       # and the landing's build film, from sheet 5
+open(os.path.join(ROOT, "landing", "nimbus-build.svg"), "w").write(build(pages[4]))
 print("pack ok: %d files, about %.0f g and %.0f h" % (len(rows), g, hrs))

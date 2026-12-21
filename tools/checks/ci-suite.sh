@@ -379,6 +379,7 @@ once |1|Landing page never overflows horizontally at phone widths|node ./tools/c
 once |0|Landing hero (13.27.7, back in CI): the H1 keeps 4.5:1 in light mode, the chart ticks too, the eyebrow never changes height, and the tour never rewrites the H1|node ./tools/checks/hero-contrast-check.mjs
 once |1|Landing opens on one film that starts by itself, names each app, pauses, and holds still for reduced motion; the live demo is at ?demo|node ./tools/checks/landing-shots-hero-check.mjs
 once |4|Landing: benchmark labels clear, one app count, See the desktop link styled, sections visible on load|node ./tools/checks/landing-layout-check.mjs
+once |4|Landing build film (30.16.0): the blueprint draws, joins onto the render's Nimbus and wipes to it, 1.25 px lines on a desktop and 1 px on a phone, a replay button, the render alone for reduced motion|node ./tools/checks/landing-build-film-check.mjs
 once |2|Portfolio voice: on by default, mute button top right, remembered across a reload, absent outside portfolio|node ./tools/checks/portfolio-mute-check.mjs
 once|1|Portfolio tour starts even when his face frames are slow and the first Escape presses are lost: his chat exits and Epiphany opens|node ./tools/checks/portfolio-slowframes-check.mjs
 once |2|Landing demo on a phone: the chat bar raises the keyboard, typed letters reach Samantha once each and Send is Enter|node ./tools/checks/mobile-type-check.mjs
