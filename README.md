@@ -20,14 +20,15 @@
 
 ## What's in it
 
-- **Samantha**, an assistant who can hear and answer with no internet, on a Pi with 4 GB. Her offline side is tested in an emulator so far.
+- **Samantha**, an assistant who can hear and answer with no internet, on a Pi with 4 GB. Tell her to open, press, type, scroll or go back and she does it. Her offline side is tested in an emulator so far.
 - **Blackcomb**, a web browser with its own engine.
-- **A desktop** with windows, a dock, search, themes and 37 apps.
+- **A desktop** with windows, a dock, search, themes and 37 apps. Files opens any file, whatever its name.
 - **Its own kernel**, network, sound and Bluetooth, with a test for every feature.
+- **Nimbus**, a small computer you can print and build around a Pi. [The plans](docs/GUIDE.md#nimbus) are free.
 
 ## Docs
 
-[Guide](docs/GUIDE.md) · [Architecture](docs/ARCHITECTURE.md) · [Roadmap](docs/ROADMAP.md) · [Testing](docs/TESTING.md) · [Credits](docs/CREDITS.md)
+[Book](docs/book/00-preface.md) · [Guide](docs/GUIDE.md) · [Architecture](docs/ARCHITECTURE.md) · [Roadmap](docs/ROADMAP.md) · [Testing](docs/TESTING.md) · [Credits](docs/CREDITS.md)
 
 ## License
 

@@ -59,6 +59,12 @@ def term_type_line(vm, line):
     return vm.frame()
 
 
+def qemu_said(proc, err):
+    """Why a QEMU never answered: its exit code, or that it still runs, and the end of what it wrote (30.15.3: this was thrown away)."""
+    code = proc.poll(); text = Path(err).read_text(errors='replace').strip()[-600:]
+    return ('it exited with %d' % code if code is not None else 'it is still running') + ', and said: ' + (text or 'nothing')
+
+
 class VM:
     def __init__(self, disk=None, append='', ready=None, extra=(), work=None, boot_wait=60):
         self.work = Path(work or tempfile.mkdtemp(prefix='jt-vm-'))
@@ -72,7 +78,8 @@ class VM:
         if append:
             args += ['-append', append]
         args += list(extra)
-        self.proc = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.err = self.log.with_suffix('.err')
+        with open(self.err, 'wb') as err: self.proc = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=err)
         sock = None
         for _ in range(150):
             time.sleep(0.2)
@@ -80,10 +87,10 @@ class VM:
                 sock = socket.create_connection(('127.0.0.1', self.port))
                 break
             except OSError:
-                pass
+                if self.proc.poll() is not None: break   # it has gone: no use waiting
         if sock is None:
-            self.quit()
-            raise AssertionError('QEMU QMP socket never came up')
+            why = qemu_said(self.proc, self.err); self.quit()
+            raise AssertionError('QEMU QMP socket never came up: ' + why)
         self.f = sock.makefile('rw')
         self.f.readline()
         self.cmd({'execute': 'qmp_capabilities'})

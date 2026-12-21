@@ -1,6 +1,6 @@
 # 9. How it stays working
 
-Joshua Tree has about four hundred **checks**: small programs that test one thing each. Every proposed change, called a **pull request**, has to pass all of them before it can join the project.
+Joshua Tree has more than four hundred **checks**: small programs that test one thing each. Every proposed change, called a **pull request**, has to pass all of them before it can join the project.
 
 ## Checks are programs
 
@@ -26,6 +26,12 @@ The line has four parts, separated by bars:
 4. The command that runs it.
 
 The plain words matter most: when a check fails, they are what people read first.
+
+## A failure has to say why
+
+Two checks once failed on GitHub with the same line: QEMU never answered. They passed when they were run again, so nobody could learn anything. The reason was there all along. QEMU had printed it, and the check had thrown it away.
+
+Since version 30.16.2 the check keeps QEMU's last words and puts them in the failure, and it stops waiting the moment QEMU is gone. A check that hides the reason costs more time than the bug it found.
 
 ## The suite
 
