@@ -158,5 +158,6 @@ Everything here runs on the Pi by itself (Joshua, 2026-11-30: nothing may need t
 140. **One search box (30.9.0).** F1, then type the start of a note's first line, a song, a file's name and a contact's name in turn: each is the first row, and Enter opens it. Type `dark mode`: the first row says Do it. Type a question: the last row says Ask Samantha.
 141. **Press it by saying it (30.10.0).** Open Notes, then in the Terminal type `sam press new note`: a ring flashes round New Note and a new note opens. Open Files and type `sam click on movies`: the Movies folder is chosen.
 142. **Type it by saying it (30.11.0).** In Notes press New Note, then in the Terminal type `sam type Buy milk and eggs`: the words appear in the note, and it saves.
+143. **Close and scroll by saying it (30.12.0).** Open Files, then in the Terminal type `sam scroll down`: the list moves. Type `sam close this`: Files closes.
 
 Steps 1 to 3 are 10.0. Step 4 is 9.0's touch screen. Steps 5 to 9 are the 8.x fixes.
