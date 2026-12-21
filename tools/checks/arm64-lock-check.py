@@ -10,6 +10,7 @@ no keyboard). Each step prints a `lockself:` line; a screendump follows it.
      the h of hunter22, so "unter22" after it must be wrong. A square drawn into fb while locked is not on screen.
   4. bob's right password is wrong here, a wrong one is wrong, and a mouse move changes nothing: still the card.
   5. Her password unlocks: her desktop exactly as it was, plus the square drawn while it was locked.
+  6. 30.17.1: with ann set to log in automatically, the saver starts again and does not lock.
   No typed password ever reaches the UART. The state machine and its broken copies are in arm64-screen-idle-check.py.
 Skips (exit 0) without clang, ld.lld, mtools, or a qemu-system-aarch64 with the raspi4b model.
 """
@@ -100,6 +101,9 @@ try:
     check("... with what was drawn while locked", near(px(D, 32, H - 32), (255, 0, 255), 30), str(px(D, 32, H - 32)))
     check("no typed password ever reached the UART", not any(p in uart() for p in ("hunter22", "unter22", "bobpass99", "wrongpass1")))
     check("the login form was never used for the lock", "login: wrong password" not in uart())
+    # 30.17.1, Joshua: "when we wake from sleep it asks for password even though it boots into admin account without it"
+    wait_for("lockself: auto", 60)
+    check("signed in by itself at power-on: the saver does not lock her out", "screen: no lock, signed in by itself" in uart() and uart().count("screen: locked") == 1, uart()[-400:])
 finally:
     if f: f.close()
     q.terminate()
