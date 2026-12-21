@@ -1,4 +1,4 @@
-# Joshua Tree loop handoff (2026-12-20)
+# Joshua Tree loop handoff (2026-12-21)
 
 ## What the loop is
 
@@ -6,11 +6,11 @@ Joshua's loop: work Joshua Tree towards 35, 40, 45, 50 and on to 100 (the eras a
 
 ## Where things stand
 
-**Resume here (2026-12-20, late night).** Live: 30.16.1. Today: voice can press, type, close, scroll and go back; Files shows any file; Samantha's mouth moves with no voice; the landing goes screen by screen, draws Nimbus being built, and has a clean trailer. 30.16.2 is the waitlist's new email, these docs, and a QEMU that says why it will not start. 30.17.0 is Vancouver Vice in 3D; its speed on a real Pi 4 is not measured (TESTING 148), and the shipped image is about 57 KB under its limit, so the next big thing in it needs room made first. Next, in order: a landing part with several windows open at once (Joshua asked: film it with `tools/film/hero.py`, windows dragged, overlapped and brought to the front, and a second desktop); the phone build in QEMU; an offline voice for her.
+**Resume here (2026-12-21).** Live: 30.19.2. Today: Samantha's own lips and blinks (30.18.0), voice mode, where she answers out loud (30.19.0), the trailer cut again (30.19.1), the mouse while her model comes (30.19.2), and 30.19.3, which sends what you said beside the desktop. Joshua tests on the board the same day and a second session takes his reports (its PRs are named for what he said: windows under the dock, full screen). So before starting an item, look at the open PRs and `git branch -r --sort=-committerdate`, and take one nobody has. One PR at a time still holds across sessions: wait for an open one to merge, or go first only if it has stood red with no new push. Next, in order, is the list in `docs/ROADMAP.md`: 40's offline voice (a small synth on the card, for the screen reader and for her when there is no internet), then the phone build.
 
 Turing runs 10.22.1 (`[[set NAME VALUE]]`, plans). Its worktree `~/Documents/turing-31-wt` can go once nothing is left on it.
 
-Not tested on a real Pi: everything since 30.4.0, her own offline model, update over Wi-Fi, a real mail server. `docs/TESTING.md` 119 to 146 are owed.
+Not tested on a real Pi: everything since 30.4.0, her own offline model, update over Wi-Fi, a real mail server. `docs/TESTING.md` 119 to 154 are owed.
 
 Lessons from today:
 - A serial line printed without `con_quiet` is drawn by the Console window: under Spotlight that changed the desktop (the Launchpad check caught it). Every new `uart_puts` that is not for the person starts with `con_quiet = 1`.
