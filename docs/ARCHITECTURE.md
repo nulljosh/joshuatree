@@ -237,7 +237,8 @@ Each layer only leans on the ones above it on this page, so it reads top to bott
 | `docs/hardware/mark.py` | The Joshua tree as outlines a printer can make, clean at any size, for the back of Nimbus, the mouse's palm and the tree key. |
 | `docs/hardware/render_family.py` | The pictures of Nimbus, its keyboard and its mouse, from the CAD meshes in headless Cycles. Every colour is read from `docs/brand/tokens.css`. `foot` is the landing footer's cut-out. |
 | `docs/hardware/nimbus_desktop.py` | The picture on Nimbus's screen: a saved 1920 x 1080 desktop screendump of the Pi build with Weather, Calendar and Notes composed. |
-| `docs/hardware/nimbus_pack.py` | The print pack in `nimbus/pack/`: every STL of all three checked closed and within a 256 mm bed, a 1:1 blueprint on A3 and tiled on A4 and Letter, parts lists, a print sheet, six assembly drawings, a print-shop page and the landing's two blueprint pictures. |
+| `docs/hardware/nimbus_pack.py` | The print pack in `nimbus/pack/`: every STL of all three checked closed and within a 256 mm bed, a 1:1 blueprint on A3 and tiled on A4 and Letter, parts lists, a print sheet, six assembly drawings, a print-shop page, two blueprint pictures and the landing's build film (`nimbus_build.py`). |
+| `docs/hardware/nimbus_build.py`, `landing/nimbus-build.svg` | The landing's build film (30.16.0): sheet 5 as white lines on the wallpaper blue, each part tagged with how far it moves to sit in place. The page draws the lines, fills each part as it closes, slides them together onto where Nimbus stands in the render, then wipes to the render. `tools/checks/landing-build-film-check.mjs` plays it on a desktop and a phone. |
 | `docs/hardware/pi4b.py` | The Raspberry Pi 4B's numbers from its mechanical drawing: board, mounting holes, standoff, tallest port and the port windows. |
 | `docs/hardware/samantha_cad.py` | The Samantha box, a desk unit for a 7 inch screen, a Pi 4B and a speaker. build123d writes the back shell, the bezel, a. |
 | `docs/hardware/render_samantha.py`, `docs/hardware/render_kit.py` | The Samantha box previews: build the CAD into a temp folder, render the shell and bezel in Blender's Workbench with no window. |
@@ -690,7 +691,7 @@ None of this is kernel code. It builds and runs on the Mac.
 | `landing/ad/icons/*.png` | The 26 app icons as the OS draws them: 23 rendered from `art/icons/*.svg`, plus Portfolio, Activity and Clock cropped. |
 | `tools/ad-desktop-capture.py` | Headless QEMU run that drives the real kernel over QMP (Apps grid scroll, snap Samantha and Notes, send a line) and. |
 | `tools/ad-audio.py` | Narration and sound for the ad: Samantha's ElevenLabs voice per line, the `docs/hardware/ad/music2.py` bed cut to 30 s. |
-| `landing/joshua-tree-ad.mp4` | The film on the landing (16.0.1): a 49 s trailer, 1440x1080 (4:3) at 24 frames a second, cut to a Satie waltz. Museum pieces flash by inside the outline of a Joshua tree until it is our painted one, then the dunes, Nimbus, "No Linux. No libc. All from scratch.", the desktop and its apps, Blackcomb with this page open, "No internet." and Samantha hearing a question and answering it with no network card (`tools/film/offline.py`), five old trees that become ours, and the name. Renders and art only, no photos of the desk. Built by `tools/film/build.py`. |
+| `landing/joshua-tree-ad.mp4` | The film on the landing (16.0.1): a 49 s trailer, 1920x1080 at 24 frames a second, cut to a Satie waltz. Since 30.16.0 it is clean, after Apple's and Anthropic's films: no grain, glow or vignette, each line alone on a paper card in SF Pro, and it comes to rest on the paper with the painted tree and the name. Museum pieces flash by inside the outline of a Joshua tree until it is our painted one, then the dunes, Nimbus, "No Linux. No libc. All from scratch.", the desktop and its apps, Blackcomb with this page open, "No internet." and Samantha hearing a question and answering it with no network card (`tools/film/offline.py`), five old trees that become ours, and the name. Renders and art only, no photos of the desk. Built by `tools/film/build.py`. |
 | `landing/knot.html`, `landing/three.min.js` | The 3D page Blackcomb shows on the landing, live at joshuatree.jaybulb.com/knot.html (three.js r128, MIT), filmed for the hero by `tools/film/hero.py` one step of the turn a frame. |
 | `tools/film/shoot.py`, `tools/film/clips/` | Films the scenes on the Pi's desktop at 1920x1080 (needs QEMU), on the boot `tools/gen/book-shots.py` uses: typing and the pointer one frame a step, games as they run. |
 | `tools/film/build.py`, `tools/film/art/` | Cuts the landing film on the beat: the camera moves, the warm film look and the titles; writes the poster and stamps `landing/film-major.txt`. The museum pictures are from the Cleveland Museum of Art (Open Access, CC0), named by artwork id. |
@@ -1828,7 +1829,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 - `JT_KEEP_TMP=1` keeps it for debugging.
 - `tools/checks/tmp-paths-check.py` fails any new fixed `/tmp/jt-*` path.
 
-### The suite (469 checks)
+### The suite (470 checks)
 
 | What it proves | File | Mode |
 |---|---|---|
@@ -2143,6 +2144,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 | Landing hero (13.27.7, back in CI): the H1 keeps 4.5:1 in light mode, the chart ticks too, the eyebrow never changes height, and the tour never rewrites the H1 | `tools/checks/hero-contrast-check.mjs` | once |
 | Landing opens on one film that starts by itself, names each app, pauses, and holds still for reduced motion; the live demo is at ?demo | `tools/checks/landing-shots-hero-check.mjs` | once |
 | Landing: benchmark labels clear, one app count, See the desktop link styled, sections visible on load | `tools/checks/landing-layout-check.mjs` | once |
+| Landing build film (30.16.0): the blueprint draws, joins onto the render's Nimbus and wipes to it, 1.25 px lines on a desktop and 1 px on a phone, a replay button, the render alone for reduced motion | `tools/checks/landing-build-film-check.mjs` | once |
 | Portfolio voice: on by default, mute button top right, remembered across a reload, absent outside portfolio | `tools/checks/portfolio-mute-check.mjs` | once |
 | Portfolio tour starts even when his face frames are slow and the first Escape presses are lost: his chat exits and Epiphany opens | `tools/checks/portfolio-slowframes-check.mjs` | once |
 | Landing demo on a phone: the chat bar raises the keyboard, typed letters reach Samantha once each and Send is Enter | `tools/checks/mobile-type-check.mjs` | once |
