@@ -122,7 +122,7 @@ for name, a, b in [("without the select back to display 0", "    d2_select(0);  
 # the V3D (`gpu present on`, a stub that paints the first screen) presents a rectangle, the second screen gets it too.
 # Before 18.11.2 the V3D's path returned early and the mirror froze.
 MAIN = open(os.path.join(ROOT, "arch", "arm64", "main.c")).read()
-FBC = re.search(r"\nstatic void fb_copy\(int x, int y, int w, int h\) \{.*?\n\}\n", MAIN, re.S)
+FBC = re.search(r"\nvoid fb_copy_src\(unsigned \*src, int x, int y, int w, int h\) \{.*?\n\}\nstatic void fb_copy\(int x, int y, int w, int h\) \{.*?\n\}\n", MAIN, re.S)
 FBHOST = r'''
 #include <assert.h>
 #include <string.h>
@@ -135,6 +135,7 @@ int mbox_call(void) { return 0; }
 #define H 40
 static unsigned back[W * H], scan[W * H], two[W * H];
 unsigned *fb = back, *fb_scan = scan, fb_pitch = W;
+static int dock_under, dock_under_top; static void dock_band_touch(void) {}   /* 30.22.0: no window under the dock here */
 static int v3d;
 int gpu_present(unsigned *s, unsigned *b, unsigned pitch, int x, int y, int w, int h) {   /* the V3D: paints the first screen */
     if (!v3d) return 0;
@@ -173,7 +174,7 @@ if not FBC: fails.append("fb_copy is no longer in arch/arm64/main.c")
 else:
     r = run_fb(FBC.group(0))
     if r != 0: fails.append("fb_copy: %r (10/11: the first screen, 20: the mirror by the CPU, 21: the mirror while the V3D presents)" % (r,))
-    a5 = "        if (disp2_fb) disp2_copy(fb, fb_pitch, x, y, w, h);   /* 18.11.2"
+    a5 = "        if (disp2_fb) disp2_copy(src, fb_pitch, x, y, w, h);   /* 18.11.2"
     if a5 not in FBC.group(0): fails.append("the mutant without the V3D path's mirror no longer applies")
     elif run_fb(FBC.group(0).replace(a5, "        /* */ /* 18.11.2", 1)) != 21: fails.append("fb_copy without the V3D path's mirror passed")
 if fails: print("FAIL: " + "; ".join(fails)); sys.exit(1)

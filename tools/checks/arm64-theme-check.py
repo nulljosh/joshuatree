@@ -185,6 +185,12 @@ if sorted(ents) != ["Contrast", "Dark", "Graphite", "Light", "Midnight"] or any(
 elif darkflag != {"Light": 0, "Dark": 1, "Midnight": 1, "Graphite": 0, "Contrast": 0}:
     fails.append("theme.h's dark flags are %r: apps would paint the wrong palette" % darkflag)
 else:
+    # 30.22.0: the dot under an open app's tile (gui_draw_dock_dot_at) is seen on every theme's dock. It was one dark grey: 1.2 to 1 on Dark's
+    GEOM = open(os.path.join(ROOT, "kernel/dock_geom.h")).read(); on_light, on_dark = (int(re.search(r"#define %s\s+(0x[0-9A-Fa-f]+)" % d, GEOM).group(1), 16) for d in ("DOCK_DOT_COLOR", "DOCK_DOT_LIGHT"))
+    if "(gui_tray >> 8 & 0xFF) < 0x80 ? DOCK_DOT_LIGHT : DOCK_DOT_COLOR" not in PAINT: fails.append("gui_paint.c's dock dot does not follow the tray")
+    for name, v in ents.items():
+        r = wratio(on_dark if (v[7] >> 8 & 0xFF) < 0x80 else on_light, v[7])
+        if r < 4.5: fails.append("%s: the open app's dot on the dock is %.2f to 1" % (name, r))
     lp = dict(zip(PF, ents["Light"][9:]))
     if lp != {"panel": 0x00FAF8F4, "panel_ink": 0x001C1C1E, "panel_hint": 0x0075726E, "panel_rule": 0x00DDD8CE, "panel_chip": 0x00E6E1D9, "panel_grey": 0x00A8A39C, "well": 0x00F5F0EB, "field": 0x00FFFFFF, "link": 0x000062CC,
               "side": 0x00F0EAE1, "side_rule": 0x00DDD5C8, "side_sel": 0x00E2D9C9, "card_rule": 0x00E8E2D8, "track": 0x00C7C0B4, "button": 0x00EDE6DC, "pick": 0x00F3E2D8}:

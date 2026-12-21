@@ -288,11 +288,12 @@ void gui_draw_dock_dot(int slot){ gui_draw_dock_dot_at(gui_slot_x(slot) + DOCK_I
 void gui_draw_dock_dot_at(int lx){   /* 6.3.0: under a tile centred at logical x, wherever magnification put it */
     int sc = (int)window_scale(), r = DOCK_DOT_R * sc;
     int cx = lx * sc, cy = (gui_dock_y0() + DOCK_PAD + DOCK_ICON + DOCK_DOT_DY) * sc;
+    unsigned ink = (gui_tray >> 8 & 0xFF) < 0x80 ? DOCK_DOT_LIGHT : DOCK_DOT_COLOR;   /* 30.22.0: a dark dock takes a light dot. Dark on dark, nobody saw it (Joshua, on the board: "open apps need a light in the dock too") */
     for (int dy = -r - 1; dy <= r + 1; dy++)
         for (int dx = -r - 1; dx <= r + 1; dx++){   /* per physical pixel: full inside, one pixel of coverage at the edge, the same at any scale */
             int a = (r * 16 + 8 - gui_isqrt_fast((dx * dx + dy * dy) * 256)) * 16;   /* the distance is in 1/16 pixels */
             if (a <= 0) continue;
-            window_pixel_phys(cx + dx, cy + dy, gui_lerp(gui_tray, DOCK_DOT_COLOR, a > 256 ? 256 : a, 256));
+            window_pixel_phys(cx + dx, cy + dy, gui_lerp(gui_tray, ink, a > 256 ? 256 : a, 256));
         }
 }
 

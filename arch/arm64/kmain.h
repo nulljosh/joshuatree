@@ -258,6 +258,13 @@ extern int reader_on; const char *reader_line(int slot); void reader_set(int on)
 void reader_say(const char *t); int reader_waiting(void);   /* desk.c, ask.c: the 10.0.0 screen reader */
 extern unsigned *dock_mem;
 void dock_paint(void);
+/* 30.22.0: a window under the dock (crash.c has the drawing, windows.c the coming and going) */
+extern int dock_under, dock_under_top;
+int dock_strip_top(void); int dock_can_under(int h); void dock_band_mode(int on); void dock_band_show(void); void dock_band_tick(void); void dock_under_tick(void);
+const unsigned *dock_band_px(void); void dock_band_touch(void);
+void fb_copy_src(unsigned *src, int x, int y, int w, int h);
+void cur_again(void);
+extern int desk_full; int full_toggle(void); void full_hint(void);   /* windows.c, crash.c: an app that has the whole screen (30.22.0) */
 extern int dock_sel;
 void dock_select(int slot);
 int dock_tile(int slot, int shadow);

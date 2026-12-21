@@ -44,8 +44,9 @@ Other make targets: `make run` boots the PC build, `make samantha` boots straigh
 
 ### Desktop
 
-- **Dock.** A dot under a tile means that app has a window open. The green dot on a window fills the space between the menu bar and the dock. Press it again to put the window back.
-- **Windows.** Drag by the title bar. Drag an edge to resize. Each window has a minimum size.
+- **Dock.** A dot under a tile means that app has a window open. The green dot on a window fills the space between the menu bar and the dock. Press it again to put the window back. On a game or Movies it takes the whole screen.
+- **Full screen.** Ctrl+Cmd+F gives the app in front the whole screen, with no menu bar, dock or frame. The same keys, or a click on the very top edge, give it back.
+- **Windows.** Drag by the title bar. Drag an edge to resize. Each window has a minimum size. A window can slide under the dock; its title bar stays above it.
 - **Menu bar.** Shows the clock, the Wi-Fi fan and short messages. The tree menu at the left has Restart, Shut Down, Sleep and Log Out.
 - **Screen sleep.** Five minutes with no key or mouse blanks the picture. A key wakes it. This is not suspend.
 - **Power.** `reboot` and `shutdown` in the Terminal. Both write open files to the card first.

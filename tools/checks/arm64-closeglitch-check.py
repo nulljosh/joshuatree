@@ -151,12 +151,16 @@ try:
         rect = (int(m[0]), int(m[1]), r[2], r[3])
         return ok
 
+    def up():   # 30.22.0: a window can be closed under the dock; the next in its place opens just above it (windows.c, lift)
+        global rect
+        rect = (rect[0], min(rect[1], DOCK_Y0 - 46 - rect[3]), rect[2], rect[3])
+
     # ---- one window at a time ----
     key("f2"); check("Terminal opens", wait_for("terminal open", 6)); time.sleep(0.4)
     type_("/help"); key("ret"); time.sleep(1.0); type_("/help"); key("ret"); time.sleep(1.0); type_("abc")
     dot(rect); check("Terminal closes by its red dot", wait_for("terminal closed", 6)); same("Terminal (text, caret) closed by the dot")
     key("f2"); wait_for("terminal open", 6); time.sleep(0.4); type_("/help"); key("ret"); time.sleep(1.0)
-    drag(90, 70); dot(rect); wait_for("terminal closed", 6); same("Terminal dragged, then closed by the dot")
+    drag(90, 70); dot(rect); wait_for("terminal closed", 6); same("Terminal dragged, then closed by the dot"); up()
 
     n = len(uart()); ok = spotlight("calendar", "M3c window calendar first frame"); check("Calendar opens", ok, uart()[n:][-300:])
     dot(APP); check("Calendar closes by its red dot", wait_for("M3c app calendar exit 0", 8)); time.sleep(0.5); same("Calendar closed by the dot")
@@ -175,14 +179,14 @@ try:
 
     ok = spotlight("brick", "brick open"); check("Brick opens", ok)
     dot(rect); check("Brick closes by its red dot", wait_for("brick closed", 6) or True); dot(rect); wait_for("console closed", 6); same("Brick closed by the dot")
-    ok = spotlight("brick", "brick open"); drag(60, -40); dot(rect); time.sleep(0.5); dot(rect); wait_for("console closed", 6); same("Brick dragged, then closed")
+    ok = spotlight("brick", "brick open"); drag(60, -40); dot(rect); time.sleep(0.5); dot(rect); wait_for("console closed", 6); same("Brick dragged, then closed"); up()
 
     spotlight("calc", "calc open"); check("Calculator opens", wait_for("calc open", 6))
     dot(CALC); check("Calculator closes by its red dot", wait_for("calc closed", 6)); dot(rect); wait_for("console closed", 6); same("Calculator closed by the dot")
     spotlight("calc", "calc open"); wait_for("calc open", 6); time.sleep(0.4); key("esc"); wait_for("calc closed", 6); dot(rect); wait_for("console closed", 6); same("Calculator closed by Esc")
 
     # Brick dragged to the lowest place a window can sit: its hint line overhangs the frame there, over the tribute line's apple
-    ok = spotlight("brick", "brick open"); drag(0, 300); dot(rect); time.sleep(0.5); dot(rect); wait_for("console closed", 6); same("Brick dragged to the bottom, then closed")
+    ok = spotlight("brick", "brick open"); drag(0, 300); dot(rect); time.sleep(0.5); dot(rect); wait_for("console closed", 6); same("Brick dragged to the bottom, then closed"); up()
 
     # ---- the photo's stack: a Terminal with text in front of the Calendar ----
     check("the Terminal's rectangle overlaps the Calendar's, as in the photo", rect[0] + rect[2] > APP[0] and rect[0] < APP[0] + APP[2], rect)

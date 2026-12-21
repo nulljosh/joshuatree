@@ -202,6 +202,6 @@ static void hud(void) {
 }
 static void render(void) {   /* the scene into the window */
     int s = jt_scale(&win), W = (int)win.width * s, H = (int)win.height * s; rw = half ? W / 2 : W; rh = half ? H / 2 : H;
-    if (rw * rh > fbn) { fbn = rw * rh * 3 / 2;   /* room to grow: dragging the corner asks again and again, and nothing is given back */ fb = grab(4ul * (unsigned long)fbn); zb = grab(4ul * (unsigned long)fbn); }
+    if (rw * rh > fbn) { fbn = rw * rh > 300000 ? rw * rh : rw * rh * 3 / 2;   /* room to grow, but for a window near the whole screen (30.22.0): dragging the corner asks again and again, and nothing is given back */ fb = grab(4ul * (unsigned long)fbn); zb = grab(4ul * (unsigned long)fbn); }
     camera(); scene(); all(fill_job); out_px = win.pixels; out_w = W; out_h = H; all(show_job); S = s; hud(); drawn_at = vt;
 }

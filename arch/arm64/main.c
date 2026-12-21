@@ -1761,23 +1761,30 @@ int fb_defer, fb_mute, fb_tag, fd_x0, fd_y0, fd_x1, fd_y1;   /* fb_tag: the batc
 int off_on;   /* off_begin's buffer is the target: a flush waits for off_end, as fb points into that buffer */
 int gpu_present(unsigned *scan, unsigned *back, unsigned pitch, int x, int y, int w, int h);   /* gpu.c, 13.29.0 */
 extern unsigned *disp2_fb; void disp2_copy(const unsigned *src, unsigned pitch, int x, int y, int w, int h);   /* display2.c, 18.1.0 */
-static void fb_copy(int x, int y, int w, int h) {   /* clipped already */
-    if (fb_scan && gpu_present(fb_scan, fb, fb_pitch, x, y, w, h)) {   /* 13.29.0: `gpu present on`; 0 means the CPU copies, as before */
-        if (disp2_fb) disp2_copy(fb, fb_pitch, x, y, w, h);   /* 18.11.2: the V3D paints the first screen only; the CPU mirrors */
+void fb_copy_src(unsigned *src, int x, int y, int w, int h) {   /* clipped already; src is fb, or (30.22.0) the strip with the dock on it */
+    if (fb_scan && gpu_present(fb_scan, src, fb_pitch, x, y, w, h)) {   /* 13.29.0: `gpu present on`; 0 means the CPU copies, as before */
+        if (disp2_fb) disp2_copy(src, fb_pitch, x, y, w, h);   /* 18.11.2: the V3D paints the first screen only; the CPU mirrors */
         return;
     }
     for (int j = y; j < y + h; j++) {
         unsigned o = (unsigned)j * fb_pitch + (unsigned)x;
         if (fb_scan) {
-            unsigned long *d = (unsigned long *)(fb_scan + o); const unsigned long *s = (const unsigned long *)(fb + o); int i = 0;
+            unsigned long *d = (unsigned long *)(fb_scan + o); const unsigned long *s = (const unsigned long *)(src + o); int i = 0;
             if (!(o & 1)) for (; i + 2 <= w; i += 2) *d++ = *s++;
-            for (; i < w; i++) fb_scan[o + (unsigned)i] = fb[o + (unsigned)i];
+            for (; i < w; i++) fb_scan[o + (unsigned)i] = src[o + (unsigned)i];
         }
-        unsigned long a = (unsigned long)((fb_scan ? fb_scan : fb) + o), e = a + (unsigned long)w * 4;
+        unsigned long a = (unsigned long)((fb_scan ? fb_scan : src) + o), e = a + (unsigned long)w * 4;
         for (a &= ~63UL; a < e; a += 64) __asm__ volatile ("dc civac, %0" :: "r"(a) : "memory");
     }
     __asm__ volatile ("dsb sy" ::: "memory");
-    if (disp2_fb) disp2_copy(fb, fb_pitch, x, y, w, h);   /* 18.1.0: the second HDMI screen, a mirror (display2.c) */
+    if (disp2_fb) disp2_copy(src, fb_pitch, x, y, w, h);   /* 18.1.0: the second HDMI screen, a mirror (display2.c) */
+}
+static void fb_copy(int x, int y, int w, int h) {
+    if (dock_under && y + h > dock_under_top) {   /* 30.22.0: the dock's strip goes to the screen by dock_band_show, with the dock over the windows */
+        dock_band_touch();
+        h = dock_under_top - y; if (h <= 0) return;
+    }
+    fb_copy_src(fb, x, y, w, h);
 }
 void fb_copy_now(int x, int y, int w, int h) { fb_copy(x, y, w, h); }   /* 13.28.0: gpu bench times the CPU's present */
 int saver_hold;   /* 13.9.0: screen_idle.h's dim or saver owns the scanout; drawing goes on in fb and shows when it ends */
@@ -1815,6 +1822,7 @@ void fb_release(void) {
 #endif
     }
     fd_x0 = fd_x1 = 0; fb_tag = 0;
+    dock_band_tick();
 }
 #ifndef PI_BUILD
 #define FW_CFG 0x09020000UL

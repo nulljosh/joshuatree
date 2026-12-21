@@ -77,6 +77,7 @@ static int win_grab(int t, int x, int y) {   /* what a press at (x, y) takes hol
 int win_edge(void) {   /* 15.12.0, pointer.c: the edges (RS_*) under the pointer, or held, which turn the arrow into a double one */
     int s = (int)window_scale(), x = (int)mouse_x / s, y = (int)mouse_y / s, t = win_target(), g;
     if (rs_on) return rs_on;
+    if (desk_full) return 0;
     if (drag_on || t < 0 || (t == WT_MAIN && brick_live) || gui_dock_hit_test(x, y) >= 0) return 0;
     g = win_grab(t, x, y);
     return g > 0 ? g : 0;
@@ -107,6 +108,14 @@ static void row_copy(unsigned *d, const unsigned *src, int n) {   /* 21: n pixel
     }
     for (; i < n; i++) d[i] = src[i];
 }
+static int main_other(void) { return brick_live || clock_live || browser_live || settings_live; }   /* what else can be in the Console family's rectangle */
+static void main_draw(void) {   /* the Console family's window, whole */
+    if (brick_live) brick_paint();
+    else if (clock_live) clock_paint();
+    else if (browser_live) { br_frame = 1; browser_paint(0); }
+    else if (settings_live) set_paint();
+    else pane_draw();
+}
 static void desk_compose(int x0, int y0, int x1, int y1) {
     unsigned *keep = fb;
     if (x0 < 0) x0 = 0;
@@ -118,13 +127,13 @@ static void desk_compose(int x0, int y0, int x1, int y1) {
     fb_mute++;
     paint_clip(x0, y0, x1, y1);   /* 21: the fills and the app blits stay inside; text may spill, into the scratch buffer only */
     wall_fill(x0, y0, x1 - x0, y1 - y0);
-    int con_top = !calc_front && !app_front, con_in = con_live && box_meets(x0, y0, x1, y1, win_lx, win_ly, win_lw, win_lh);   /* 7.5.5: the Console in front is drawn last */
+    int con_top = main_other() || (!calc_front && !app_front), con_in = (con_live || main_other()) && box_meets(x0, y0, x1, y1, win_lx, win_ly, win_lw, win_lh);   /* 7.5.5: the Console in front is drawn last */
     if (con_in && !con_top) { int cf = calc_front, af = app_front; calc_front = app_front = 0; pane_draw(); calc_front = cf; app_front = af; }
     if (calc_live && box_meets(x0, y0, x1, y1, calc_lx, calc_ly, calc_lw, calc_lh)) calc_paint();
     struct app *k = ap;
     for (int z = (int)app_zn - 1; z >= 0; z--) { ap = &apps[app_z[z]]; if (app_wbytes && box_meets(x0, y0, x1, y1, app_lx, app_ly, app_lw, app_lh)) app_paint(); }
     ap = k;
-    if (con_in && con_top) pane_draw();
+    if (con_in && con_top) main_draw();
     paint_unclip();
     fb_mute--;
     if (fb != keep) {
@@ -158,22 +167,62 @@ static void win_uncover(int ox, int oy, int px, int py, int w, int h) {   /* phy
 #ifdef FB_TRACE
 unsigned long win_t0;   /* 21: when this step began; fb_release prints the step's time */
 #endif
+/* 30.22.0: windows under the dock (crash.c, dock_under). A window that ends below the dock's strip takes the dock out of the
+   picture, and when none is left there it goes back in. */
+static void full_tick(void); static void full_moved(void);
+static int below(int y, int h) { return (y + h) * (int)window_scale() > dock_strip_top(); }
+static int any_low(void) {
+    if ((con_live || main_other()) && below(win_ly, win_lh)) return 1;
+    if (calc_live && below(calc_ly, calc_lh)) return 1;
+    for (unsigned i = 0; i < APP_SLOTS; i++) if (apps[i].wbytes && below(apps[i].ly, apps[i].lh)) return 1;   /* minimized ones and other desktops' too: they come back where they were */
+    return 0;
+}
+static void dock_enter(void) {
+    int t = dock_strip_top(), W = (int)fb_w, H = (int)fb_h;
+    cur_hide(); dock_band_mode(1);
+    wall_fill(0, t, W, H - t);
+    if (any_low()) desk_compose(0, t, W, H);
+    fb_flush(0, t, W, H - t); cur_show();
+    con_quiet = 1; uart_puts("dock: over a window\n");
+}
+static void dock_leave(void) {
+    int t = dock_under_top, W = (int)fb_w, H = (int)fb_h;
+    cur_hide(); wall_fill(0, t, W, H - t);
+    dock_band_mode(0);
+    fb_flush(0, t, W, H - t); cur_show();
+    con_quiet = 1; uart_puts("dock: nothing under it\n");
+}
+static void lift(int *y, int h) { int s = (int)window_scale(), top = sg(MENUBAR_H) / s + 8; if (below(*y, h)) { *y = dock_strip_top() / s - h; if (*y < top) *y = top; } }
+void dock_under_tick(void) {   /* the main loop, every pass */
+    extern int desktop_up;
+    if (!fb || !desktop_up || login_live) return;
+    if (desk_full) full_tick();
+    if (spot_live || win_dragging()) return;
+    if (!con_live && !main_other()) lift(&win_ly, win_lh);   /* a window that was closed down there opens above the dock */
+    if (!calc_live) lift(&calc_ly, calc_lh);
+    for (unsigned i = 0; i < APP_SLOTS; i++) if (!apps[i].wbytes && !apps[i].cur) lift(&apps[i].ly, apps[i].lh);
+    int want = any_low() && dock_can_under(0);
+    if (want && !dock_under) dock_enter();
+    else if (!want && dock_under) dock_leave();
+    else if (dock_under && dock_under_top != dock_strip_top()) { int a = dock_under_top, b = dock_strip_top(); dock_under_top = b; if (b < a) a = b; fb_flush(0, a, (int)fb_w, (int)fb_h - a); }   /* Settings made the dock another size */
+}
 static void win_set(int t, int nx, int ny, int nw, int nh) {   /* the one place a window changes rectangle */
     if (!fb) return;
     int *px_ = win_rc(t, 0), *py_ = win_rc(t, 1), *pw_ = win_rc(t, 2), *ph_ = win_rc(t, 3);
     if (nx == *px_ && ny == *py_ && nw == *pw_ && nh == *ph_) return;
+    if (!dock_under && below(ny, nh) && dock_can_under(nh)) dock_enter();
 #ifdef FB_TRACE
     win_t0 = cnt_now();
 #endif
     int s = (int)window_scale(), ox = *px_ * s, oy = *py_ * s, w = *pw_ * s, h = *ph_ * s, px = nx * s, py = ny * s, dx = px - ox, dy = py - oy;
-    int resized = nw != *pw_ || nh != *ph_;
+    int resized = nw != *pw_ || nh != *ph_, over = oy + h > (int)fb_h;   /* over: its last rows are past the screen's end, where nothing was drawn to copy */
     int ux = ox < px ? ox : px, uy = oy < py ? oy : py, ex = ox + w > px + nw * s ? ox + w : px + nw * s, ey = oy + h > py + nh * s ? oy + h : py + nh * s;
     fb_hold(); fb_tag = 1;   /* 4.3.0: everything below reaches the screen as one copy, the old and new rectangles' union */
     cur_hide(); cur_frozen++;
     int behind = calc_live;   /* 7.5.5: another window is open behind the Console: the union is composed, not filled with wallpaper */
     for (unsigned z = 0; z < app_zn; z++) if (apps[app_z[z]].wbytes) behind = 1;
     int meets = px < ox + w && ox < px + w && py < oy + h && oy < py + h;   /* 21: a step that overlaps where it was can move by copying */
-    if (t == WT_MAIN && behind && con_live && !brick_live && !clock_live && !browser_live && !settings_live && !resized && fb_scan && meets && !calc_front && !app_front) {
+    if (t == WT_MAIN && behind && con_live && !brick_live && !clock_live && !browser_live && !settings_live && !resized && !over && fb_scan && meets && !calc_front && !app_front) {
         win_shift(ox, oy, w, h, px, py);   /* 21: the Console in front of other windows */
         *px_ = nx; *py_ = ny;
         con_x += dx; con_y += dy; con_wx += dx; con_wy += dy;
@@ -184,6 +233,10 @@ static void win_set(int t, int nx, int ny, int nw, int nh) {   /* the one place 
         win_sizing = resized;
         desk_compose(ux, uy, ex, ey);
         win_sizing = 0;
+    } else if (t == WT_MAIN && !resized && over) {
+        *px_ = nx; *py_ = ny;
+        con_x += dx; con_y += dy; con_wx += dx; con_wy += dy;
+        desk_compose(ux, uy, ex, ey);
     } else if (t == WT_MAIN && !resized) {
         wall_vacate(*px_, *py_, *pw_, *ph_, 1);   /* what overhangs the frame stays behind otherwise */
         for (int j = 0; j < h; j++) {   /* a memmove by rows: the far rows first when moving down, the far columns first when moving right */
@@ -206,7 +259,7 @@ static void win_set(int t, int nx, int ny, int nw, int nh) {   /* the one place 
         else if (settings_live) set_paint();
         else { con_fit(); pane_draw(); }
         win_sizing = 0;
-    } else if (!resized && fb_scan && meets && ((t == WT_APP && app_front && app_zn && ap == &apps[app_z[0]] && !ap->min) || (t == WT_CALC && calc_front && !app_front))) {   /* 21: the front app or the Calculator */
+    } else if (!resized && !over && fb_scan && meets && ((t == WT_APP && app_front && app_zn && ap == &apps[app_z[0]] && !ap->min) || (t == WT_CALC && calc_front && !app_front))) {   /* 21: the front app or the Calculator */
         win_shift(ox, oy, w, h, px, py);
         *px_ = nx; *py_ = ny;
         win_uncover(ox, oy, px, py, w, h);
@@ -232,12 +285,13 @@ void sam_fill(int on) {   /* 4.20.0: the Samantha tile opens her chat across the
     win_set(WT_MAIN, 16, top, w, h);
     con_quiet = 1; uart_puts("dock Samantha: full\n");
 }
-void win_move_to(int nx, int ny) {   /* the front window (or the Console family's, when none is up) to this place, held whole between the menu bar and the dock's band */
+void win_move_to(int nx, int ny) {   /* the front window (or the Console family's, when none is up) to this place, between the menu bar and (30.22.0) a title band clear of the dock, which the rest goes under */
     int t = drag_on || rs_on ? drag_t : WT_MAIN;
     int s = (int)window_scale(), top = sg(MENUBAR_H) / s + 8, bottom = gui_dock_band_top() - 22, w = *win_rc(t, 2), h = *win_rc(t, 3), right = (int)fb_w / s - w;
     if (nx > right) nx = right;
     if (nx < 0) nx = 0;
-    if (ny > bottom - h) ny = bottom - h;
+    int low = dock_can_under(h) ? gui_dock_y0() - 36 : bottom - h;   /* as on a Mac: the title band stays in reach */
+    if (ny > low) ny = low;
     if (ny < top) ny = top;
     win_set(t, nx, ny, w, h);
 }
@@ -245,6 +299,7 @@ static void win_resize_to(int lx, int ly) {   /* the pointer is at (lx, ly): the
     int t = drag_t, s = (int)window_scale(), bottom = gui_dock_band_top() - 22, top = sg(MENUBAR_H) / s + 8, sw = (int)fb_w / s, mnw, mnh;
     int x = *win_rc(t, 0), y = *win_rc(t, 1), w = *win_rc(t, 2), h = *win_rc(t, 3), r = x + w, bm = y + h, nx = x, ny = y, nw = w, nh = h;
     win_limits(t, &mnw, &mnh);
+    if (bm > bottom) bottom = bm;   /* 30.22.0: one already under the dock keeps its end */
     if (rs_on & RS_T) {   /* 20.1.0: the top edge follows the pointer, the bottom stays; never above the menu bar's strip */
         ny = ly - rs_dt; if (ny < top) ny = top;
         nh = bm - ny; if (nh < mnh) nh = mnh;
@@ -267,6 +322,7 @@ static void win_resize_to(int lx, int ly) {   /* the pointer is at (lx, ly): the
    back where it was. ponytail: a saved rectangle outlives its window; it is only read while the window sits exactly full, so a
    fresh window never reaches a stale one. */
 static int zoom_was[2 + APP_SLOTS][4];
+void desktop_wall_changed(void);
 static void win_zoom(int t) {
     int s = (int)window_scale(), top = sg(MENUBAR_H) / s + 8, sw = (int)fb_w / s, h = gui_dock_band_top() - 22 - top;
     if (t == WT_APP && (unsigned long)(sw - 16) * (unsigned)(h - 40) * 4 > UWIN_MAX) h = (int)(UWIN_MAX / 4 / (unsigned)(sw - 16)) + 40;   /* the app's buffer must fit its mapped window, as a corner drag */
@@ -275,6 +331,50 @@ static void win_zoom(int t) {
     else { for (int i = 0; i < 4; i++) was[i] = *win_rc(t, i); win_set(t, 0, top, sw, h); }
     con_quiet = 1; uart_puts("window fill "); uart_dec((unsigned)*win_rc(t, 0)); uart_putc(','); uart_dec((unsigned)*win_rc(t, 1)); uart_putc(' ');
     uart_dec((unsigned)*win_rc(t, 2)); uart_putc('x'); uart_dec((unsigned)*win_rc(t, 3)); uart_putc('\n');
+}
+/* 30.22.0, the whole screen (Joshua, of Vancouver Vice: "it's still a window so not true full screen obviously"). The app's
+   window is made as much bigger than the screen as its frame is thick, so its content is the screen and the frame falls off
+   the edges: every painter goes on as it was. The menu bar is not drawn and the dock is left out of its strip (crash.c)
+   until it is over: Ctrl+Cmd+F again, a click on the very top row, or another window coming to the front. A game's green dot
+   does this; the other windows' still fills the space between the bar and the dock. */
+int desk_full;   /* the app's slot and one, 0 for none */
+static int full_was[4];
+static unsigned long full_ptr;   /* when the pointer last moved: its arrow goes after 3 s */
+static void full_size(struct app *a, int x, int y, int w, int h) {
+    struct app *k = ap; ap = a;
+    app_lx = x; app_ly = y; app_lw = w; app_lh = h; app_cw = (unsigned)(w - 16); app_ch = (unsigned)(h - 40);
+    if (a->cur && a->wbytes) app_note_resize();
+    ap = k;
+}
+static void full_say(const char *t) { con_quiet = 1; uart_puts("full screen "); uart_puts(t); uart_putc('\n'); }
+static void full_leave(void) {
+    struct app *a = &apps[desk_full - 1];
+    desk_full = 0;
+    full_size(a, full_was[0], full_was[1], full_was[2], full_was[3]);
+    desktop_wall_changed();
+    full_say("off");
+}
+int full_toggle(void) {
+    if (desk_full) { full_leave(); return 1; }
+    int s = (int)window_scale(), W = (int)fb_w / s, H = (int)fb_h / s;
+    if (!fb || spot_live || win_target() != WT_APP || ap->min || !dock_can_under(0) || (unsigned long)W * (unsigned)H * (app_hi ? 16 : 4) > UWIN_MAX) return 0;
+    for (int i = 0; i < 4; i++) full_was[i] = *win_rc(WT_APP, i);
+    if (!dock_under) dock_enter();
+    desk_full = (int)ap->slot + 1; full_ptr = cnt_now();
+    full_size(ap, -8, -32, W + 16, H + 40);
+    app_paint(); full_hint(); full_say("on");
+    return 1;
+}
+static void full_moved(void) { full_ptr = cnt_now(); }
+static void full_tick(void) {
+    struct app *a = &apps[desk_full - 1];
+    if (!a->wbytes || a->min || !app_front || app_top != (int)a->slot || main_other()) { full_leave(); return; }
+    if (cur_on && !spot_live && cnt_now() - full_ptr > 3 * cnt_hz()) { cur_hide(); cur_wanted = 0; }
+}
+static int full_game(const char *n) {   /* the apps whose green dot means this */
+    static const char *const g[] = { "vice", "depths", "bricks", "paddle", "snake", "burrow", "movies" };
+    for (unsigned i = 0; i < sizeof g / sizeof *g; i++) { unsigned k = 0; while (n[k] && n[k] == g[i][k]) k++; if (!n[k] && !g[i][k]) return 1; }
+    return 0;
 }
 void drag_end(void) {
     if (!drag_on && !rs_on) return;
@@ -297,7 +397,8 @@ void pointer_moved(void) {   /* one report done: the arrow to its new place, the
     ptr_draws++;
 #endif
     if (update_busy) { cur_wanted = 1; cur_hide(); cur_show(); return; }   /* 26.18.0: the arrow alone; a hover's drawing may keep memory the download rolls back */
-    int s = (int)window_scale(), slot = gui_dock_hit_test((int)mouse_x / s, (int)mouse_y / s);
+    int s = (int)window_scale(), slot = desk_full ? -1 : gui_dock_hit_test((int)mouse_x / s, (int)mouse_y / s);
+    full_moved();
     fb_hold();   /* 4.3.0: a moved window and the arrow on top of it go to the screen as one copy, at the end */
     if (drag_on || rs_on) {
         if (win_target() != drag_t) drag_on = rs_on = 0;
@@ -311,7 +412,7 @@ void pointer_moved(void) {   /* one report done: the arrow to its new place, the
     { void browser_mouse(int lx, int ly); browser_mouse((int)mouse_x / s, (int)mouse_y / s); }   /* 26.23.0 */
     cur_wanted = 1;
     cur_hide();
-    if (dock_mag_zone((int)mouse_x / s, (int)mouse_y / s)) { hover_slot = slot; dock_magnify((int)mouse_x / s, slot); }   /* 6.3.0 */
+    if (!desk_full && dock_mag_zone((int)mouse_x / s, (int)mouse_y / s)) { hover_slot = slot; dock_magnify((int)mouse_x / s, slot); }   /* 6.3.0 */
     else {
         if (dock_mag_on()) { dock_unmagnify(); hover_slot = -1; }
         if (slot != hover_slot && !(spot_live && (lp_mode || mc_mode))) { hover_slot = slot; dock_hover(slot); }   /* those two cards overlap the label's rows: no label while one is up */
@@ -348,7 +449,11 @@ static void raise_take(int lx, int ly) {
 }
 void pointer_click(void) {   /* the left button went down */
     if (!fb) return;
-    int s = (int)window_scale(), lx = (int)mouse_x / s, ly = (int)mouse_y / s, slot = gui_dock_hit_test(lx, ly);
+    int s = (int)window_scale(), lx = (int)mouse_x / s, ly = (int)mouse_y / s, slot = desk_full ? -1 : gui_dock_hit_test(lx, ly);
+    if (desk_full && !spot_live) {   /* 30.22.0: every click is the app's, but for the top row's */
+        if (mouse_y < 2) { full_leave(); return; }
+        app_drag = 1; app_push(2, lx - (app_lx + 8), ly - (app_ly + 32)); return;
+    }
     if (spot_live && spot_tree) { tree_click(lx, ly); return; }   /* the tree menu is up: a click is a row, or it dismisses the card */
     if (tree_bar_hit()) { spot_close(); tree_open(); return; }
     if (spot_live && lp_mode) { lp_click(lx, ly); return; }
@@ -364,7 +469,7 @@ void pointer_click(void) {   /* the left button went down */
     }
     int on_app = app_wbytes && !ap->min && in_box(lx, ly, app_lx, app_ly, app_lw, app_lh);
     int wt = slot < 0 ? win_target() : -1, grab = wt >= 0 ? win_grab(wt, lx, ly) : 0;   /* the front window's title band or an edge takes hold of it */
-    if (wt >= 0 && on_zoom_dot(lx, ly, *win_rc(wt, 0), *win_rc(wt, 1))) { win_zoom(wt); return; }
+    if (wt >= 0 && on_zoom_dot(lx, ly, *win_rc(wt, 0), *win_rc(wt, 1))) { if (wt != WT_APP || !full_game(app_cur->name) || !full_toggle()) win_zoom(wt); return; }
     if (win_take(wt, grab, lx, ly)) return;
     if (brick_live && slot < 0) {
         if (spot_live) return;
