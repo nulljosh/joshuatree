@@ -203,8 +203,10 @@ p,li,.sub{text-wrap:pretty}
      unchanged. */
   /* A four-digit value plus its unit (3233 ns/switch) is wider than a fifth of the row at laptop widths: drop the bench row one size. */
   @media (max-width: 1400px) { [aria-label="How fast"] .fact strong { font-size:var(--t28);line-height:var(--lh28);letter-spacing:var(--tr28) } }
+  /* five speeds: three, then two centred under them, not two and a hole */
+  @media (min-width: 481px) { [aria-label="How fast"] .facts-row { grid-template-columns: repeat(6, 1fr); } [aria-label="How fast"] .fact { grid-column: span 2; } [aria-label="How fast"] .fact:nth-child(4) { grid-column: 2 / span 2; } }
   @media (max-width: 480px) {
-    [aria-label="How fast"] .facts-row { grid-template-columns: repeat(2, 1fr); gap: 32px 20px; max-width: 320px; }
+    [aria-label="How fast"] .facts-row { grid-template-columns: repeat(2, 1fr); gap: 32px 20px; max-width: 320px; } [aria-label="How fast"] .fact:nth-child(5) { grid-column: 1 / -1; }
     [aria-label="How fast"] .fact strong { font-size:var(--t22); display: flex; flex-direction: column; align-items: center; white-space: normal;line-height:var(--lh22);letter-spacing:var(--tr22)}
     [aria-label="How fast"] .fact strong .label { display: block !important; margin-left: 0 !important; margin-top: 4px; font-size:var(--t13); white-space: nowrap; letter-spacing: 0.05em;line-height:var(--lh13)}
   }
@@ -488,6 +490,7 @@ p,li,.sub{text-wrap:pretty}
   .progress-card { padding: 20px 0 0; max-width: 640px; margin: 0 auto; position: relative; }
   .progress-card .roadmap-next { color: var(--sub); font-size:var(--t13); line-height:var(--lh13); margin: 16px 0 0; text-align: center; ;letter-spacing:var(--tr13)}
   .progress-card svg { width: 100%; height: auto; display: block; }
+  .progress-card svg text[font-size="14"] { display: none; }   /* the chart's own caption: the line above it and the Documentation row already say both numbers */
   .progress-tooltip { position: absolute; top: 0; left: 0; background: var(--fg); color: var(--bg); padding: 6px 12px; font-size:var(--t13); font-weight: 600; white-space: nowrap; pointer-events: none; z-index: 10; opacity: 0; visibility: hidden; transition: opacity 0.2s; transform: translate(-50%, -100%);line-height:var(--lh13);letter-spacing:var(--tr13)}
   .progress-tooltip.visible { opacity: 1; visibility: visible; }
 
@@ -560,6 +563,8 @@ p,li,.sub{text-wrap:pretty}
   @media (max-width: 700px) { .foot-dir { grid-template-columns: repeat(2, 1fr); } }
   .foot-meta { color: var(--sub); font-size:var(--t13); line-height:var(--lh13); ;letter-spacing:var(--tr13)}
   .foot-meta a { color: var(--sub); }
+  .foot-meta .nb { white-space: nowrap; }
+  @media (max-width: 640px) { .foot-meta .nb { display: block; white-space: normal; } .foot-meta .sep { display: none; } }   /* on a phone: three lines, and no dot left hanging at a line's end */
   footer a { color: var(--accent2); }
   /* The mark: a Joshua tree, branches raised like Joshua's arms. */
   .hero-logo { display: block; width: 176px; height: 176px; margin: 0 auto -8px; }
@@ -585,13 +590,14 @@ p,li,.sub{text-wrap:pretty}
   .waitlist-section { padding: 24px 20px 72px; text-align: center; }
   .waitlist-section h2 { font-size:var(--t36); letter-spacing: -0.03em; margin: 0 0 12px;line-height:var(--lh36)}
   .waitlist-card { max-width: 480px; margin: 0 auto; }
+  .waitlist-card > .sub { margin: 0; color: var(--sub); font-size: var(--t17); line-height: var(--lh17); letter-spacing: var(--tr17); text-wrap: balance; }
   /* 8.0: build a Nimbus. 26.22.0: the three together, then the plans as a blueprint (docs/hardware/nimbus_pack.py), then the steps. */
   .build-section { max-width: 1120px; margin: 0 auto; padding: 24px 20px 88px; }
   .build-section h2 { font-size:var(--t36); line-height:var(--lh36); letter-spacing: -0.03em; margin: 0 0 12px; text-align: center; }
-  .build-section > .sub { max-width: 60ch; margin: 0 auto; text-align: center; color: var(--sub); }
+  .build-section > .sub { max-width: 52ch; margin: 0 auto; text-align: center; color: var(--sub); font-size: var(--t17); line-height: var(--lh17); letter-spacing: var(--tr17); text-wrap: balance; }
   /* 30.16.0: the blueprint draws itself, its parts slide together onto where Nimbus stands in the render, then it wipes to
      the render (docs/hardware/nimbus_build.py). Lines stay 1.25 px at any size: --u is user units per pixel, set by the script. */
-  .build-film { position: relative; margin: 40px 0 0; aspect-ratio: 16 / 10; border-radius: 18px; overflow: hidden; background: #3B6EA5; --u: .4; container-type: inline-size; }
+  .build-film { position: relative; margin: 40px 0 0; aspect-ratio: 16 / 10; border-radius: 18px; overflow: hidden; background: #DADCDF; --u: .4; container-type: inline-size; }   /* the picture's own grey: the drawing brings its blue with it, and a card 748.8 px wide showed a hairline of blue down the finished picture's right */
   .bf-render, .bf-print, .bf-print svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
   .bf-print:empty { display: none; }
   .bf-print { --lw: 1.25px; }
@@ -756,10 +762,12 @@ p,li,.sub{text-wrap:pretty}
     .sam-grid { gap: var(--s32); width: 100%; } .sam-facts p { margin-bottom: var(--s12); }
     .sam-grid video { width: min(100%, 46svh * 1852 / 758); margin-inline: auto; }
     .film-section { max-width: 1200px; width: 100%; } .film-section .ad-video { width: min(100%, (100svh - 250px) * 16 / 9); margin-inline: auto; }
-    .apps-section { width: 100%; } .apps-section .tile-grid { width: min(100%, (100svh - 330px) * 2.83); }
+    .apps-section { width: 100%; } .apps-section .tile-grid { width: min(100%, (100svh - 330px) * 2.73); }
     #pi { width: 100%; } .build-section { width: 100%; }
     .build-section .build-film { width: min(100%, 52svh * 1.6); margin: var(--s16) auto 0; } .build-how { margin-top: var(--s16); }
   }
+  /* a window under 820 px tall: her window gives up some height, so her four lines and the note under them still fit in the view */
+  @media (min-width: 901px) and (min-height: 700px) and (max-height: 820px) { .sam-grid { gap: var(--s24); } .sam-grid video { width: min(100%, 34svh * 1852 / 758); } }
   /* the film is never wider than the window: when the window is taller, the sky goes on up over it */
   @media (min-width: 901px) and (min-height: 700px) and (max-aspect-ratio: 184/100) {
     html:not(.demo) .hero-card { background: linear-gradient(#173a72, var(--sky, #275595) calc(100% - 53.5vw)); }   /* ends on the film's own sky, read from it at each new scene, so the edge does not show */
@@ -903,8 +911,8 @@ p,li,.sub{text-wrap:pretty}
   <h2><span data-fact="apps">37</span> apps. One crashes, the rest carry on.</h2>
   <p class="sub">Every app is walled off from the others and from the kernel.</p>
   <div class="tile-grid">
-    <div class="tile"><video class="loop" src="app-blackcomb.mp4" poster="app-blackcomb.webp" muted loop playsinline preload="none" width="1040" height="734" role="img" aria-label="Blackcomb, the web browser, with this page open in it"></video><p><strong>Blackcomb.</strong> A web browser with its own engine. That is this page in it.</p></div>
-    <div class="tile"><video class="loop" src="app-depths.mp4" poster="app-depths.webp" muted loop playsinline preload="none" width="1040" height="734" role="img" aria-label="Depths, a first-person maze with brick walls, a map in the corner"></video><p><strong>Depths.</strong> Six levels down, in 3D, with things that bite.</p></div>
+    <div class="tile"><video class="loop" src="app-blackcomb.mp4" poster="app-blackcomb.webp" muted loop playsinline preload="none" width="1068" height="782" role="img" aria-label="Blackcomb, the web browser, with this page open in it"></video><p><strong>Blackcomb.</strong> A web browser with its own engine. That is this page in it.</p></div>
+    <div class="tile"><video class="loop" src="app-depths.mp4" poster="app-depths.webp" muted loop playsinline preload="none" width="1068" height="782" role="img" aria-label="Depths, a first-person maze with brick walls, a map in the corner"></video><p><strong>Depths.</strong> Six levels down, in 3D, with things that bite.</p></div>
   </div>
 </section>
 
@@ -924,7 +932,7 @@ p,li,.sub{text-wrap:pretty}
     <div class="tile"><p><strong>Wi-Fi and Bluetooth.</strong> It joins your network and pairs mice, keyboards and headphones.</p></div>
     <div class="tile"><p><strong>64-bit PCs too.</strong> The same desktop, in an emulator for now. A real PC from a USB stick is next.</p></div>
   </div>
-  <p class="sub" style="margin-top:16px"><a href="https://github.com/nulljosh/joshuatree/blob/main/docs/GUIDE.md">Put it on your own Pi</a></p>
+  <ul class="build-links" style="margin-top:8px"><li><a href="https://github.com/nulljosh/joshuatree/blob/main/docs/GUIDE.md">Put it on your own Pi</a></li></ul>
 </section>
 
 <section class="build-section reveal" id="build" aria-label="Build a Nimbus">
@@ -1005,7 +1013,7 @@ p,li,.sub{text-wrap:pretty}
       <div class="spec-body">
         <dl class="spec-dl">
           <div><dt>Toolchain</dt><dd>Stock clang and <code>ld.lld</code>, cross-compiling straight to i386, x86-64 and ARM64. No cross-toolchain to install.</dd></div>
-          <div><dt>Runs on</dt><dd>QEMU, a real PC from a USB stick, or a Raspberry Pi 4 from an SD card.</dd></div>
+          <div><dt>Runs on</dt><dd>A Raspberry Pi 4 from an SD card, and QEMU. A real PC from a USB stick is next.</dd></div>
           <div><dt>Commands</dt><dd><code>make</code> builds <code>kernel.elf</code>. <code>make run</code> boots it. <code>./check.sh</code> is the boot test.</dd></div>
           <div><dt>Read more</dt><dd class="read-more"><a href="https://github.com/nulljosh/joshuatree/blob/main/docs/ARCHITECTURE.md">Testing</a></dd></div>
         </dl>
@@ -1096,7 +1104,7 @@ p,li,.sub{text-wrap:pretty}
     </div>
   </nav>
   <div class="foot-bar">
-    <p class="foot-meta">Joshua Tree v<span data-fact="version">30.21.0</span> &middot; Apache License 2.0 &middot; &copy; 2026 Joshua Trommel &middot; Made with <span class="heart">&hearts;</span> in Vancouver, BC</p>
+    <p class="foot-meta"><span class="nb">Joshua Tree v<span data-fact="version">30.21.1</span> &middot; Apache License 2.0</span> <span class="sep">&middot;</span> <span class="nb">&copy; 2026 Joshua Trommel</span> <span class="sep">&middot;</span> <span class="nb">Made with <span class="heart">&hearts;</span> in Vancouver, BC</span></p>
   </div>
   <div class="foot-landscape" aria-hidden="true"><canvas></canvas></div>
 </footer>

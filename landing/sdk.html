@@ -9,8 +9,16 @@
 <style>
   :root { color-scheme: light dark; --bg:#f4f3ec; --fg:#261a13; --sub:#66574a; --border:#ddd6c6; --card:#f1ede4; --accent:#0062cc; }
   @media (prefers-color-scheme: dark) { :root { --bg:#15110e; --fg:#f2ece1; --sub:#b8aa96; --border:#3b3128; --card:#1e1c19; --accent:#4da3ff; } }
-  body { margin: 0; background: var(--bg); color: var(--fg); font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif; line-height: 1.6; }
-  main { max-width: 36rem; margin: 0 auto; padding: 72px 20px 96px; }
+  /* 30.21.1: the site's own type, and a way home at the top, as on the front page */
+  @font-face{font-family:"Tree Sans";src:url(fonts/TreeSans-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
+  @font-face{font-family:"Tree Sans";src:url(fonts/TreeSans-SemiBold.woff2) format("woff2");font-weight:600 700;font-display:swap}
+  @font-face{font-family:"Tree Sans Display";src:url(fonts/TreeSansDisplay-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+  body { margin: 0; background: var(--bg); color: var(--fg); font-family: "Tree Sans", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif; line-height: 1.6; -webkit-font-smoothing: antialiased; }
+  h1, h2 { font-family: "Tree Sans Display", "Tree Sans", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif; text-wrap: balance; }
+  .home { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin: 0 0 40px; color: var(--fg); font-weight: 600; font-size: 15px; text-decoration: none; }
+  .home::before { content: ""; width: 18px; height: 18px; background: currentColor; -webkit-mask: url(glyph.png) center / contain no-repeat; mask: url(glyph.png) center / contain no-repeat; }
+  .home:hover { text-decoration: underline; }
+  main { max-width: 36rem; margin: 0 auto; padding: 24px 20px 96px; }
   h1 { font-size: 40px; letter-spacing: -0.02em; line-height: 1.1; margin: 0 0 8px; }
   h2 { font-size: 20px; margin: 40px 0 8px; }
   p, li { color: var(--fg); font-size: 16px; }
@@ -26,6 +34,7 @@
 </head>
 <body>
 <main>
+  <a class="home" href="./">Joshua Tree</a>
   <h1>Write an app</h1>
   <p class="sub">For Joshua Tree 7.6 and later. You need a Raspberry Pi 4, a microSD card and a Mac. You never touch the kernel.</p>
 
