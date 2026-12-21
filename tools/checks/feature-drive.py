@@ -17,8 +17,8 @@ Per-app actions:
 - Epiphany: press right (next tab)
 - Contacts: press a then Esc (add prompt then cancel)
 - Patois: press 1 (pick first answer)
-- Quotes: press 1
-- Thinkpond: press u (upvote)
+- Coda: press 1
+- Melete: press u (upvote)
 - Toroid: press space (pause/unpause)
 - Keyrate: type "the"
 - Kernel, Fieldbook, Scrounger, Portfolio, Activity: press down twice
@@ -51,7 +51,7 @@ PARK = (480, 200)
 
 # App names from kernel/kernel.c APPS[].name (indices 0-25)
 APPS = ["Files", "Mail", "Calendar", "Notes", "Reminders", "Terminal", "Samantha", "Weather",
-        "Scrounger", "Keyrate", "Kernel", "Quotes", "Plan", "Patois", "Toroid", "Thinkpond",
+        "Scrounger", "Keyrate", "Kernel", "Coda", "Plan", "Patois", "Toroid", "Melete",
         "Fieldbook", "Contacts", "Calculator", "Stocks", "Search", "Epiphany",
         "Portfolio", "Activity", "Apps", "Trash"]
 
@@ -69,8 +69,8 @@ ACTIONS = [
     (20, "Epiphany", ["right"]),
     (16, "Contacts", ["a", "esc"]),
     (12, "Patois", ["1"]),
-    (11, "Quotes", ["1"]),
-    (14, "Thinkpond", ["u"]),
+    (11, "Coda", ["1"]),
+    (14, "Melete", ["u"]),
     (13, "Toroid", ["space"]),
     (9, "Keyrate", [("type", "the")]),
     (10, "Kernel", ["down", "down"]),
