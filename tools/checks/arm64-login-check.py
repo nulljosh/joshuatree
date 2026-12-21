@@ -20,7 +20,7 @@
      the same in login.c: the third field, the mismatch, a refused password, and sudo_first only on success.
 Skips (exit 0) when the tools are missing.
 """
-import hashlib, json, os, shutil, socket, subprocess, sys, tempfile, time
+import hashlib, json, os, re, shutil, socket, subprocess, sys, tempfile, time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from scratch import scratch_dir
@@ -201,9 +201,10 @@ class Session:
 WALL, INK = (0x3B, 0x6E, 0xA5), (0x14, 0x13, 0x11)
 def desktop_up(sh):   # the menu bar is on screen: some pixel of the top rows is not the bare wallpaper (the login screen is wallpaper and one card)
     w, h, _ = sh; return any(Session.px(sh, x, y) != WALL for y in range(0, 20, 3) for x in range(0, w, 5))
-def name_in_bar(sh):   # 15.12.0: the name is dark grey (0x3A3A3C), 26.21.0: the name Joshua Tree is gone, so it is the dark pixels after the mark
-    w, h, d = sh; start = 40 * h // 540; n = 0
-    for x in range(start, w // 2):
+def name_in_bar(sh, S):   # 30.17.1: the name is at the right, where the desk says it drew it, in the theme's bar ink (dark on Light)
+    w, h, d = sh; at = re.findall(r"menubar name (\d+)-(\d+) ink", S.uart()); n = 0
+    if not at or int(at[-1][0]) < w // 2: return 0
+    for x in range(int(at[-1][0]), int(at[-1][1]) + 1):
         dark = sum(max(p) < 0x60 and max(p) - min(p) < 16 for p in (Session.px(sh, x, y) for y in range(2, 24)))
         n += dark
     return n
@@ -240,8 +241,8 @@ try:
     time.sleep(0.5); sh3 = S.shot()
     check("the screendump is the desktop again (the menu bar is back)", desktop_up(sh3))
     check("ann's own wallpaper (Ink, from ~/WALL.TXT) is the desktop's", S.px(sh3, 30, 300) == INK, S.px(sh3, 30, 300))
-    na = name_in_bar(sh3)
-    check("the signed-in name is in the menu bar after the title, dark enough to read (%d dark pixels)" % na, 10 < na < 600)
+    na = name_in_bar(sh3, S)
+    check("the signed-in name is at the right of the menu bar, dark enough to read (%d dark pixels)" % na, 10 < na < 600)
     # the Terminal's logout
     n = S.uart().count("terminal open"); S.key("f2"); end = time.time() + 10
     while time.time() < end and S.uart().count("terminal open") < n + 1: time.sleep(0.1)
@@ -250,7 +251,7 @@ try:
     time.sleep(0.5); sh4 = S.shot()
     check("... the screendump is the login screen, not the desktop", not desktop_up(sh4))
     check("... on the card's grey again, not ann's Ink", S.px(sh4, 30, 300) == WALL, S.px(sh4, 30, 300))
-    check("... and the menu bar name is gone from the screen", name_in_bar(sh4) < na // 2 + 1)
+    check("... and the menu bar name is gone from the screen", name_in_bar(sh4, S) < na // 2 + 1)
     m = len(S.uart()); S.typ("ann"); S.key("ret"); S.typ("hunter22"); S.key("ret")
     check("signing in again works", S.wait_for("login: desktop up", 150, m), S.uart()[-300:])
     check("no typed password reached the UART in the whole session", not [s for s in SECRETS if s in S.uart()])
@@ -267,7 +268,7 @@ try:
     S.connect(); time.sleep(3)
     check("with no accounts there is no login screen", "login: screen up" not in S.uart())
     sh = S.shot(); check("... the screendump is the desktop", desktop_up(sh))
-    check("... with no name after the title (%d dark pixels)" % name_in_bar(sh), name_in_bar(sh) == 0)
+    check("... with no name in the menu bar", "menubar name" not in S.uart())
     n = S.uart().count("terminal open"); S.key("f2"); end = time.time() + 10
     while time.time() < end and S.uart().count("terminal open") < n + 1: time.sleep(0.1)
     time.sleep(0.4); S.typ("logout"); m = len(S.uart()); S.key("ret")

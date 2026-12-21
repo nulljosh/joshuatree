@@ -131,7 +131,7 @@ static void scene(void) {
 }
 /* ---- over the picture: the HUD, laid out like the Godot game's. Places are in points; S device pixels make one. ---- */
 static int drawn_at JT_DATA = -1;   /* the tick of the last whole frame: the film waits for it */
-static int S JT_DATA = 1, help JT_DATA = 1, bigmap JT_DATA = 0;
+static int S JT_DATA = 1, bigmap JT_DATA = 0;
 static void mixpx(int x, int y, u32 c, int a) { if (x >= 0 && y >= 0 && x < out_w && y < out_h) { u32 *p = &out_px[y * (out_w == (int)win.width * S ? (int)win.pitch / 4 : out_w) + x], o = *p, n = (u32)(256 - a); *p = (((o & 0xff00ff) * n + (c & 0xff00ff) * (u32)a) >> 8 & 0xff00ff) | (((o & 0xff00) * n + (c & 0xff00) * (u32)a) >> 8 & 0xff00); } }
 static void panel(int x, int y, int w, int h, u32 c, int a) { for (int j = y * S; j < (y + h) * S; j++) for (int i = x * S; i < (x + w) * S; i++) mixpx(i, j, c, a); }
 static int big(const char *s, int x, int y, int h, u32 c, int a) {   /* Anton at h points with a soft drop shadow; returns its width */
@@ -181,24 +181,23 @@ static void hud(void) {
     if (hurt_t > 0 || hp < 25) { int a = hurt_t > 0 ? hurt_t * 3 > 130 ? 130 : hurt_t * 3 : 60, e = 46 * S; for (int y = 0; y < out_h; y++) for (int x = 0; x < out_w; x++) { int d = x < out_w - 1 - x ? x : out_w - 1 - x, f = y < out_h - 1 - y ? y : out_h - 1 - y; if (f < d) d = f; if (d < e) mixpx(x, y, 0xB01810, a * (e - d) / e); else if (x == e && f >= e) x = out_w - 1 - e; } }
     if (title) {
         panel(0, 0, W, H, 0x0B0E14, 96); int h = H / 6; if (h > 84) h = 84; big_mid("VANCOUVER VICE", W / 2, H / 3 - h / 2, h, 0xFFD23F, 256);
-        const char *t = "Welcome to Vancouver. Don't get caught."; text(t, (W - jt_text_width(JT_FACE_BODY, t)) / 2, H / 3 + h / 2 + 14, 0xF5F5F7, JT_FACE_BODY);
         if (title / 60 % 3 != 2) big_mid("PRESS ANY KEY", W / 2, H * 2 / 3, 22, 0xF5F5F7, 256);
     } else {
         l = cat(b, 0, "$"); utoa10((unsigned)score, b + l); big(b, W - 16 - big_width(b, 26 * S) / S, 10, 26, 0x8FE38A, 256);
-        {   int m = daytick * 1440 / DAY; l = utoa10((unsigned)(m / 60), b); b[l++] = ':'; b[l++] = (char)('0' + m % 60 / 10); b[l++] = (char)('0' + m % 10); b[l] = 0; big(b, W - 16 - big_width(b, 17 * S) / S, 40, 17, 0xF5F5F7, 240); }
-        if (wanted || evade) for (int i = 0; i < 5; i++) { int on = i < wanted, fade = evade && vt / 25 & 1; star(W - 24 - i * 20, 74, 9, on ? 0xFFD23F : 0x0B0E12, on ? fade ? 120 : 256 : 110); }
-        if (driving < 0) { l = cat(b, 0, smg ? "SMG  " : "PISTOL  "); utoa10((unsigned)ammo, b + l); big(b, W - 16 - big_width(b, 15 * S) / S, wanted || evade ? 90 : 64, 15, 0xF5F5F7, 220); }
+        if (wanted || evade) for (int i = 0; i < 5; i++) { int on = i < wanted, fade = evade && vt / 25 & 1; star(W - 24 - i * 20, 52, 9, on ? 0xFFD23F : 0x0B0E12, on ? fade ? 120 : 256 : 110); }
+        static int had JT_DATA = -1, ammo_t JT_DATA = 0; if (had != ammo) { if (had >= 0) ammo_t = vt + 300; had = ammo; }   /* the gun's line shows while it matters: just fired or filled, or somebody is after you */
+        if (driving < 0 && (vt < ammo_t || wanted || nfoe)) { l = cat(b, 0, smg ? "SMG  " : "PISTOL  "); utoa10((unsigned)ammo, b + l); big(b, W - 16 - big_width(b, 15 * S) / S, wanted || evade ? 68 : 42, 15, 0xF5F5F7, 220); }
         int r = bigmap ? (H < W ? H : W) / 2 - 40 : H < 420 ? 48 : 62, mx = bigmap ? W / 2 : 16 + r, my = bigmap ? H / 2 : H - 44 - r; minimap(mx, my, r, bigmap ? 2300 : driving >= 0 ? 620 : 420);
-        if (!bigmap) { bar(16, H - 38, r * 2, hp, hp < 30 ? 0xFF453A : 0x5FD35A); street_name(px, py, b); if (b[0]) panel(16 + r * 2 + 6, H - 64, jt_text_width(JT_FACE_BODY, b) + 16, 20, 0x0B0E12, 130); text(b, 16 + r * 2 + 14, H - 62, 0xF5F5F7, JT_FACE_BODY); }
-        if (driving >= 0) { l = utoa10((unsigned)(iabs(cars[driving].v) * 2 / 5), b); cat(b, l, " KM/H"); big(b, W - 16 - big_width(b, 24 * S) / S, H - 60, 24, 0xF5F5F7, 256); }
+        if (!bigmap) { if (hp < 100) bar(16, H - 38, r * 2, hp, hp < 30 ? 0xFF453A : 0x5FD35A);
+            static char was[40] JT_DATA = ""; static int street_t JT_DATA = 0; street_name(px, py, b); int same = 1; for (int i = 0; i < 39; i++) { if (was[i] != b[i]) { same = 0; was[i] = b[i]; } if (!b[i]) break; } if (!same) street_t = vt + 250;   /* a new street says its name for two and a half seconds */
+            if (vt < street_t && !say_t && b[0]) { panel(16 + r * 2 + 6, H - 64, jt_text_width(JT_FACE_BODY, b) + 16, 20, 0x0B0E12, 130); text(b, 16 + r * 2 + 14, H - 62, 0xF5F5F7, JT_FACE_BODY); } }
         const char *o = objective(); if (o[0] && !card_t) text_mid(o, 12, 0xFFD23F, JT_FACE_BOLD);
         if (step_left > 0) { int s = step_left / 100; l = utoa10((unsigned)(s / 60), b); b[l++] = ':'; b[l++] = (char)('0' + s % 60 / 10); b[l++] = (char)('0' + s % 10); b[l] = 0; big_mid(b, W / 2, 38, 24, s < 20 ? 0xFF6A5E : 0xF5F5F7, 256); }
-        if (say_t > 0) { big_mid(say_who, W / 2, H - 122, 18, 0xFFD23F, 256); text_mid(say_what, H - 98, 0xF5F5F7, JT_FACE_BODY); } else if (msg[0]) text_mid(msg, H - 98, 0xF5F5F7, JT_FACE_BODY);
+        if (say_t > 0) { char q[160]; int n = 0; const char *part[3] = {say_who, ": ", say_what}; for (int i = 0; i < 3; i++) for (const char *c = part[i]; *c && n < 158; ) q[n++] = *c++; q[n] = 0; text_mid(q, H - 60, 0xF5F5F7, JT_FACE_BODY); } else if (msg[0]) text_mid(msg, H - 60, 0xF5F5F7, JT_FACE_BODY);
         if (card_t > 0) { int a = card_t < 50 ? card_t * 5 : 256, y = H / 3 - 30; if (card_kind != 2) panel(0, y - 14, W, 112, 0x0B0E14, 120 * a / 256); big_mid(card_kind == 1 && !done_ ? "MISSION PASSED" : card_a, W / 2, y, 46, card_kind == 2 ? 0xE0362C : 0xFFD23F, a); if (card_kind == 1 && !done_) big_mid(card_a, W / 2, y + 50, 20, 0x8FE38A, a); if (card_b[0]) text_mid(card_b, y + (card_kind == 1 && !done_ ? 74 : 60), 0xF5F5F7, JT_FACE_BODY); }
         if (paused && !stepping) { panel(0, 0, W, H, 0x0B0E14, 130); big_mid("PAUSED", W / 2, H / 2 - 30, 48, 0xFFD23F, 256); }
     }
-    if (mis > 0) help = 0;
-    if (help || (paused && !stepping) || title) { char hb[96]; panel(0, H - 26, W, 26, 0x0B0E12, 130); /* a white crossing under white words hid them */ text(jt_text_hints(JT_FACE_BODY, "wasd move   e car/rob   space shoot   r run   tab swap   1 2 buy   p pause   esc close", W - 24, hb), 12, H - 22, 0xC8CDD4, JT_FACE_BODY); }
+    if (title || (paused && !stepping)) { char hb[96]; const char *k = jt_text_hints(JT_FACE_BODY, "wasd move   e car   space shoot   r run   tab swap   p pause   esc close", W - 24, hb); panel(0, H - 26, W, 26, 0x0B0E12, 130); text(k, (W - jt_text_width(JT_FACE_BODY, k)) / 2, H - 22, 0xC8CDD4, JT_FACE_BODY); }   /* 30.17.1, Joshua: "way too much text". The keys are on the title and the pause, and never over the game */
 }
 static void render(void) {   /* the scene into the window */
     int s = jt_scale(&win), W = (int)win.width * s, H = (int)win.height * s; rw = half ? W / 2 : W; rh = half ? H / 2 : H;

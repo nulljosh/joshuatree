@@ -499,19 +499,22 @@ p,li,.sub{text-wrap:pretty}
   .closing { color: var(--fg); font-size:var(--t17); line-height:var(--lh17); max-width: 52ch; text-align: center; margin: 0 auto; ;letter-spacing:var(--tr17)}
 
   footer { text-align: center; padding: 120px 0 0; color: var(--sub); font-size:var(--t13); background: var(--bg);line-height:var(--lh13);letter-spacing:var(--tr13)}
-  footer .grain-zone { display: grid; grid-template-columns: 120px 1fr; align-items: start; gap: 48px; max-width: 1120px; margin: 0 auto; padding: 0 32px 96px; text-align: left; }
-  footer .seal { margin: 6px 0 0; }
-  .foot-story h2 { margin: 0 0 24px; color: var(--fg); font-size: clamp(36px, 5.2vw, 64px); line-height: 1.08; letter-spacing: -0.045em; }
-  footer .closing-name { font-size:var(--t15); font-weight: 400; line-height:var(--lh15); text-align: left; color: var(--sub); ;letter-spacing:var(--tr15)}
+  footer .grain-zone { display: grid; grid-template-columns: 72px 1fr; align-items: center; gap: 32px; max-width: 1120px; margin: 0 auto; padding: 0 32px 64px; text-align: left; }
+  footer .seal { width: 72px; height: 72px; margin: 0; }
+  .foot-story h2 { margin: 0 0 12px; color: var(--fg); font-size: clamp(32px, 4vw, 48px); line-height: 1.08; letter-spacing: -0.045em; }
   footer .closing { font-size:var(--t17); max-width: 60ch; margin: 0; text-align: left;line-height:var(--lh17);letter-spacing:var(--tr17)}
   footer .sheet-rule { max-width: 1120px; margin: 0 auto; padding: 14px 32px 40px; }
-  .foot-landscape { height: clamp(240px, 27vw, 460px); margin-top: 96px; margin-bottom: 64px; background: url(nimbus-footer.webp) center / auto 84% no-repeat; pointer-events: none; }
-  /* 4.16: Nimbus closes the page, cut out on the paper. A shader hatches its shadow in the accent and sends waves out from
-     it. The plain cutout above stays as the fallback (no WebGL, or the shader would not compile). */
+  .foot-landscape { height: clamp(320px, 34vw, 500px); margin-top: 8px; background: url(nimbus-footer.webp) center / auto 78% no-repeat; pointer-events: none; }
+  /* 30.17.1: Nimbus closes the page as a symbol, not a photo: one ink on the page's own paper, in square dots on an ordered
+     grid (a dither). It puts itself together from loose dots, its screen runs in scanlines with our tree on it, light moves over
+     its shell, waves leave it and thin out to nothing before the page's edge, and the dots answer the pointer. The still above
+     is the same picture for a browser with no WebGL (tools/gen/nimbus-dots.py). */
   .foot-landscape.live { background: none; }
-  .foot-landscape canvas { display: none; width: 100%; height: 100%; }
+  .foot-landscape { position: relative; overflow: hidden; }
+  .foot-landscape canvas { display: none; position: absolute; left: 0; top: 0; image-rendering: pixelated; }   /* one pixel a dot, drawn 3 px wide: a graphics chip shades 36 times less */
+  .foot-landscape.live::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to right, transparent 2.5px, var(--bg) 2.5px) 0 0 / 3px 3px, linear-gradient(to bottom, transparent 2.5px, var(--bg) 2.5px) 0 0 / 3px 3px; }   /* the hair of paper between dots */
   .foot-landscape.live canvas { display: block; }
-  @media (max-width: 700px) { footer .grain-zone { grid-template-columns: 1fr; gap: 24px; padding: 0 24px 40px; } footer .seal { width: 80px; height: 80px; } footer .sheet-rule { padding-inline: 24px; } }
+  @media (max-width: 700px) { footer .grain-zone { grid-template-columns: 1fr; gap: 24px; padding: 0 24px 40px; } footer .seal { width: 56px; height: 56px; } footer .sheet-rule { padding-inline: 24px; } }
   @media (max-width: 520px) { footer .sheet-rule { flex-wrap: wrap; justify-content: center; white-space: normal; gap: 10px 16px; } footer .sheet-rule::before { order: -1; flex-basis: 100%; } }
 
   .specs a { color: var(--fg); text-decoration-color: var(--accent); text-underline-offset: 3px; }
@@ -546,7 +549,7 @@ p,li,.sub{text-wrap:pretty}
   .specs a { position: relative; }
 
   /* Footer directory: four columns like apple.com, two-by-two on phones. */
-  .foot-dir { display: grid; grid-template-columns: repeat(4, 1fr); gap: 28px 24px; max-width: 1120px; margin: 0 auto; padding: 0 32px 56px; text-align: left; }
+  .foot-dir { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px 24px; max-width: 1120px; margin: 0 auto; padding: 0 32px 56px; text-align: left; }
   .foot-col h3 { margin: 0 0 8px; font-size:var(--t13); font-weight: 600; color: var(--fg); letter-spacing: 0.02em;line-height:var(--lh13)}
   .foot-col ul { list-style: none; margin: 0; padding: 0; }
   .foot-col a { position: relative; display: inline-block; min-height: 44px; min-width: 44px; padding: 12px 0; color: var(--sub); text-decoration: none; font-size:var(--t15); line-height:var(--lh15); ;letter-spacing:var(--tr15)}
@@ -753,7 +756,6 @@ p,li,.sub{text-wrap:pretty}
     .sam-grid { gap: var(--s32); width: 100%; } .sam-facts p { margin-bottom: var(--s12); }
     .sam-grid video { width: min(100%, 46svh * 1852 / 758); margin-inline: auto; }
     .film-section { max-width: 1200px; width: 100%; } .film-section .ad-video { width: min(100%, (100svh - 250px) * 16 / 9); margin-inline: auto; }
-    .vice-section .ad-video { width: min(100%, (100svh - 250px) * 1040 / 734); }   /* 30.17.1: the game's window, not 16:9 */
     .apps-section { width: 100%; } .apps-section .tile-grid { width: min(100%, (100svh - 330px) * 2.83); }
     #pi { width: 100%; } .build-section { width: 100%; }
     .build-section .build-film { width: min(100%, 52svh * 1.6); margin: var(--s16) auto 0; } .build-how { margin-top: var(--s16); }
@@ -906,13 +908,6 @@ p,li,.sub{text-wrap:pretty}
   </div>
 </section>
 
-<!-- 30.17.1: Vancouver Vice, filmed in the Pi's desktop playing itself (b): tools/film/vice_story.py's machine, cut by tools/film/vice_loop.py -->
-<section class="film-section vice-section reveal" id="vice" aria-label="Vancouver Vice">
-  <h2>Vancouver Vice, in 3D.</h2>
-  <p class="sub">A city with people, traffic, day, night and rain, and eight missions. Press b and it plays itself.</p>
-  <video class="loop ad-video" src="vice.mp4" poster="vice.webp" muted loop playsinline preload="none" width="1040" height="734" role="img" aria-label="Vancouver Vice playing itself on Joshua Tree: its window on the desktop, a green car chasing through Vancouver by the water, a round map and the speed in the corners"></video>
-</section>
-
 <section class="app-features reveal" id="pi" aria-label="Raspberry Pi">
   <h2>On a real Raspberry Pi.</h2>
   <p class="sub">The same desktop, on a board you can hold.</p>
@@ -1063,45 +1058,34 @@ p,li,.sub{text-wrap:pretty}
 
 <footer>
 <section class="grain-zone" aria-label="About Joshua Tree">
-  <img class="seal" src="tree.png" alt="The Joshua Tree mark: a painted Joshua tree with its branches raised like arms" width="160" height="160" loading="lazy">
-  <div class="foot-story"><h2>Built from nothing.<br>Runs on anything.</h2>
-  <p class="closing-name">Settlers named the Joshua tree for Joshua, arms raised to the sky.</p>
-  <p class="closing">Not a skin on someone else's system. It starts at its own boot code and goes all the way up to <span data-fact="apps">37</span> apps. Free and open source, named for the tree that survives on nothing.</p>
+  <img class="seal" src="tree.png" alt="The Joshua Tree mark: a painted Joshua tree with its branches raised like arms" width="72" height="72" loading="lazy">
+  <div class="foot-story"><h2>Built from nothing.</h2>
+  <p class="closing">Its own boot code, all the way up to <span data-fact="apps">37</span> apps. Free, open source, and named for the tree that survives on nothing.</p>
   </div>
 </section>
   <nav class="foot-dir" aria-label="Footer">
     <div class="foot-col">
-      <h3>Joshua Tree</h3>
+      <h3>Use it</h3>
       <ul>
         <li><a href="?demo">Try it live</a></li>
-        <li><a href="https://github.com/nulljosh/joshuatree/releases/latest/download/joshuatree.iso">Download PC ISO</a></li>
-        <li><a href="https://github.com/nulljosh/joshuatree/releases">What&rsquo;s new</a></li>
-      </ul>
-    </div>
-    <div class="foot-col">
-      <h3>Explore</h3>
-      <ul>
-        <li><a href="https://github.com/nulljosh/joshuatree/blob/main/docs/GUIDE.md">Nimbus hardware</a></li>
-        <li><a href="#film">Watch the film</a></li>
-        <li><a href="#waitlist">Want one?</a></li>
+        <li><a href="https://github.com/nulljosh/joshuatree/releases/latest/download/joshuatree.iso">Download for PC</a></li>
+        <li><a href="https://github.com/nulljosh/joshuatree/blob/main/docs/GUIDE.md">Build a Nimbus</a></li>
       </ul>
     </div>
     <div class="foot-col">
       <h3>Developers</h3>
       <ul>
         <li><a href="sdk.html">Write an app</a></li>
-        <li><a href="book/">The Joshua Tree Book</a></li>
+        <li><a href="book/">Read the book</a></li>
         <li><a href="https://github.com/nulljosh/joshuatree">Source</a></li>
-        <li><a href="https://github.com/nulljosh/joshuatree/blob/main/docs/ARCHITECTURE.md">Architecture</a></li>
-        <li><a href="#specs">Tech specs</a></li>
       </ul>
     </div>
     <div class="foot-col">
       <h3>Project</h3>
       <ul>
+        <li><a href="https://github.com/nulljosh/joshuatree/releases">What&rsquo;s new</a></li>
         <li><a href="https://github.com/nulljosh/joshuatree/blob/main/docs/ROADMAP.md">Roadmap</a></li>
         <li><a href="privacy.html">Privacy</a></li>
-        <li><a href="https://github.com/nulljosh/joshuatree/blob/main/LICENSE">License (Apache 2.0)</a></li>
       </ul>
     </div>
   </nav>
@@ -1112,40 +1096,53 @@ p,li,.sub{text-wrap:pretty}
 </footer>
 
 <script>
-// The footer's Nimbus: the render cut out on the page's own paper, its shadow drawn as ink lines in the accent, and waves
-// rounding out from it like sound. The waves move only while on screen and hold still under prefers-reduced-motion.
+// The footer's Nimbus, a symbol in one ink: every square is wholly ink or wholly paper, so it sits in the page and not on it.
+// 30 pictures a second, only while on screen; under prefers-reduced-motion one still picture.
 (function () {
   var box = document.querySelector('.foot-landscape'), canvas = box && box.querySelector('canvas');
   var gl = canvas && canvas.getContext('webgl', { antialias: false, alpha: false });
   if (!gl) return;
   var FRAG = [
     'precision highp float;',
-    'uniform vec2 res; uniform float time; uniform vec3 paper; uniform vec3 ink; uniform float dpr; uniform sampler2D img; uniform float imgAsp;',
-    'uniform vec4 dev;',   // the Nimbus in the photo: centre x, y and half width, height, as fractions of the photo's height
-    'float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }',
-    'float hatch(vec2 px, float a, float s, float t) { float d = abs(fract(dot(px, vec2(cos(a), sin(a))) / s) - 0.5) * 2.0; return 1.0 - smoothstep(t - 0.12, t + 0.12, d); }',
+    'uniform vec2 res; uniform float time; uniform float grow; uniform vec3 paper; uniform vec3 ink; uniform sampler2D img; uniform vec3 mouse;',
+    'float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }',
+    'float b2(vec2 a) { a = floor(a); return fract(a.x / 2.0 + a.y * a.y * 0.75); }',
+    'float b8(vec2 a) { return b2(0.25 * a) * 0.0625 + b2(0.5 * a) * 0.25 + b2(a); }',   // Bayer's 8 by 8, without a table
+    // nimbus-dots.png: r how dark the shell is, g the screen, b the tree on it, a the outline
+    'vec4 at(vec2 t) { return (t.x < 0.0 || t.x > 1.0 || t.y < 0.0 || t.y > 1.0) ? vec4(0.0) : texture2D(img, t); }',
     'void main() {',
-    '  vec2 px = gl_FragCoord.xy, uv = px / res;',
-    // Photo space in units of its height, centred on the Nimbus; a narrow footer zooms out until the Nimbus and its waves fit.
-    '  float zoom = max(1.2, dev.z * 4.4 / (res.x / res.y));',
-    '  vec2 p = (uv - 0.5) * vec2(res.x / res.y, 1.0) * zoom + dev.xy;',
-    '  vec2 t = vec2(p.x / imgAsp, p.y);',
-    '  vec4 c = (t.x < 0.0 || t.x > 1.0 || t.y < 0.0 || t.y > 1.0) ? vec4(0.0) : texture2D(img, t);',
-    '  float lum = dot(c.rgb, vec3(0.299, 0.587, 0.114));',
-    '  float s = 4.0 * dpr;',
-    // Its shadow (dark, part clear) is drawn as ink lines, the way the old footer drew its desert.
-    '  float shade = (lum < 0.2 && c.a < 0.95) ? c.a : 0.0;',   // the bezel is dark too, but solid
-    '  float lines = hatch(px, 0.785, s, min(shade, 0.6)) * smoothstep(0.03, 0.12, shade);',
-    // Waves leave the Nimbus, rounded-square like its face, and fade as they go: the computer you talk to, talking.
-    '  vec2 q = (p - dev.xy) / dev.zw;',
-    '  float d = pow(pow(abs(q.x), 4.0) + pow(abs(q.y), 4.0), 0.25);',
-    '  float ph = d * 2.6 - time * 0.22;',
-    '  float ring = abs(fract(ph) - 0.5) / 2.6 * dev.w * res.y / zoom;',   // distance to the nearest wave, in device pixels
-    '  float wave = (1.0 - smoothstep(0.6 * dpr, 1.4 * dpr, ring)) * smoothstep(1.02, 1.25, d) * exp(-(d - 1.0) * 2.2) * 0.7;',
-    '  float grain = (hash2(px) - 0.5) * 0.03;',
-    '  vec3 col = mix(paper, ink, clamp(max(lines, wave) + grain * step(0.01, max(lines, wave)), 0.0, 1.0));',
-    '  col = mix(col, c.rgb, shade > 0.0 ? 0.0 : c.a);',
-    '  gl_FragColor = vec4(col, 1.0);',
+    '  vec2 id = floor(gl_FragCoord.xy), n = res;',
+    '  float high = n.y * 0.74;',                                                         // Nimbus, in dots
+    '  vec2 c = id + 0.5 - n * vec2(0.5, 0.52); c.y -= sin(time * 0.8) * 1.6;',            // it floats
+    '  vec2 q = c / high, m = (id + 0.5) - mouse.xy; float md = length(m);',
+    '  float push = mouse.z * exp(-md * md / 260.0);',
+    '  vec2 bend = push * normalize(m + 0.001) * 0.035;',                                 // the dots lean away from the pointer
+    // coming together: each dot has its own moment, from the middle out, and drifts in from below
+    '  float when = hash(id) * 0.55 + length(q) * 0.35, here = smoothstep(when, when + 0.12, grow * 1.3);',
+    '  vec2 t = (q - bend) * vec2(315.0 / 370.0, 1.0) + 0.5; t.y += (1.0 - here) * 0.10;',
+    // now and then a few rows of the screen slip sideways, as an old tube's do
+    '  float beat = floor(time * 9.0), slip = step(0.93, hash(vec2(floor(time * 0.7), 3.0))) * (hash(vec2(floor(id.y / 3.0), beat)) - 0.5) * 0.05;',
+    '  vec4 a = at(t); if (a.g > 0.5) { vec4 s = at(t + vec2(slip, 0.0)); a.b = s.b * step(0.5, s.g); }',
+    '  float solid = step(0.5, a.a), scr = step(0.5, a.g) * solid, th = b8(id) + 0.008;',
+    '  vec2 e = vec2(315.0 / 370.0, 1.0) / high;',
+    '  float inner = min(min(at(t + vec2(e.x, 0.0)).a, at(t - vec2(e.x, 0.0)).a), min(at(t + vec2(0.0, e.y)).a, at(t - vec2(0.0, e.y)).a));',
+    '  float edge = solid * step(inner, 0.5);',
+    // the shell: its own shade, and a soft light going round it
+    '  float light = sin(q.x * 3.4 + q.y * 2.2 - time * 0.9);',
+    '  float shell = step(th, a.r - 0.20 * light + push * 0.5) * solid * (1.0 - scr);',
+    // the screen: solid, every third row dark and rolling, a bright band coming down, the tree left as paper
+    '  float roll = mod(id.y + floor(time * 5.0), 3.0), band = exp(-pow(fract(q.y * 0.9 + time * 0.16) * 1.6 - 0.8, 2.0) * 60.0);',
+    '  float glass = scr * step(0.5, 1.0 - a.b) * step(roll, 1.5) * step(band * 0.85 + push * 0.6, th + 0.02);',
+    // outside: waves in the shape of its face, dithered, gone before the edge; and the shade it stands in
+    '  vec2 w = q * vec2(1.62, 2.05); float d = pow(pow(abs(w.x), 2.5) + pow(abs(w.y), 2.5), 0.4);',
+    '  float wave = pow(0.5 + 0.5 * cos((d * 2.3 - time * 0.36) * 6.2832), 5.0) * exp(-(d - 1.0) * 0.95) * 0.42 * smoothstep(1.02, 1.3, d);',
+    '  vec2 g = (q - vec2(0.06, -0.50)) * vec2(1.5, 7.5); float floor_ = 0.34 * exp(-dot(g, g) * 1.2);',
+    '  vec2 uv = id / n; float rim = smoothstep(0.02, 0.36, uv.x) * smoothstep(0.98, 0.64, uv.x) * smoothstep(0.01, 0.24, uv.y) * smoothstep(0.99, 0.76, uv.y);',
+    '  float ring = mouse.z * exp(-md * 0.09) * pow(0.5 + 0.5 * cos(md * 0.45 - time * 7.0), 3.0) * 0.5;',
+    '  float air = step(th, (max(wave, floor_) + ring) * rim * smoothstep(0.5, 1.0, grow)) * (1.0 - solid);',
+    '  float on = max(max(edge, shell), max(glass, air));',
+    '  on *= step(0.5, here + (1.0 - solid));',
+    '  gl_FragColor = vec4(mix(paper, ink, on), 1.0);',
     '}'].join('\n');
   var VERT = 'attribute vec2 p; void main() { gl_Position = vec4(p, 0.0, 1.0); }';
   var prog = gl.createProgram();
@@ -1153,47 +1150,58 @@ p,li,.sub{text-wrap:pretty}
     var sh = gl.createShader(t[0]); gl.shaderSource(sh, t[1]); gl.compileShader(sh); gl.attachShader(prog, sh);
   });
   gl.linkProgram(prog);
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return;   // the softened photo stays
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return;   // the still stays
   gl.useProgram(prog);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   var loc = gl.getAttribLocation(prog, 'p');
   gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-  function u(n) { return gl.getUniformLocation(prog, n); }
+  var at = {}; ['res', 'time', 'grow', 'paper', 'ink', 'img', 'mouse'].forEach(function (n) { at[n] = gl.getUniformLocation(prog, n); });
   function rgb(css) {
     var c = document.createElement('canvas').getContext('2d'); c.fillStyle = css; var h = c.fillStyle;
     if (h.charAt(0) === '#') return [1, 3, 5].map(function (i) { return parseInt(h.slice(i, i + 2), 16) / 255; });
     return (h.match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).map(function (n) { return +n / 255; });
   }
-  var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches, raf = 0, on = false, ready = false, t0 = performance.now();
+  function colours() {
+    var cs = getComputedStyle(document.documentElement);
+    gl.uniform3fv(at.paper, rgb(cs.getPropertyValue('--bg').trim() || '#f4f3ec')); gl.uniform3fv(at.ink, rgb(cs.getPropertyValue('--accent').trim() || '#0062cc'));
+  }
+  var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches, raf = 0, on = false, ready = false, last = 0, t = 0, grow = still ? 1 : 0;
+  var ptr = { x: -999, y: -999, to: 0, z: 0 };
   function draw() {
     if (!ready) return;
-    var dpr = Math.min(window.devicePixelRatio || 1, 2);   // ponytail: capped at 2, a 3x canvas costs memory for nothing visible
-    var w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
-    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-    gl.viewport(0, 0, w, h);
-    var cs = getComputedStyle(document.documentElement);
-    gl.uniform2f(u('res'), w, h); gl.uniform1f(u('time'), (performance.now() - t0) / 1000); gl.uniform1f(u('dpr'), dpr);
-    gl.uniform3fv(u('paper'), rgb(cs.getPropertyValue('--bg').trim() || '#f4f3ec'));
-    gl.uniform3fv(u('ink'), rgb(cs.getPropertyValue('--accent').trim() || '#0062cc'));
+    var w = Math.ceil(box.clientWidth / 3), h = Math.ceil(box.clientHeight / 3);   // in dots
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; canvas.style.width = w * 3 + 'px'; canvas.style.height = h * 3 + 'px'; }
+    gl.viewport(0, 0, w, h); gl.uniform2f(at.res, w, h); gl.uniform1f(at.time, t); gl.uniform1f(at.grow, grow);
+    gl.uniform3f(at.mouse, ptr.x / 3, h - ptr.y / 3, ptr.z);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
-  function loop() { draw(); if (on && !still) raf = requestAnimationFrame(loop); }
-  // The CSS fallback already fetches the photo, so this load comes from cache; until it lands the fallback shows.
+  function loop(now) {
+    raf = on && !still ? requestAnimationFrame(loop) : 0;
+    if (now - last < 30) return;
+    var dt = Math.min(.1, (now - last) / 1000); last = now;
+    if (ready) { t += dt; grow = Math.min(1, grow + dt / 1.8); ptr.z += (ptr.to - ptr.z) * Math.min(1, dt * 6); }
+    draw();
+  }
+  // nothing here takes a click: the page reports where the pointer is
+  if (!still) addEventListener('pointermove', function (e) {
+    if (!on) return; var b = box.getBoundingClientRect(); ptr.to = e.clientY > b.top && e.clientY < b.bottom ? 1 : 0; if (ptr.to) { ptr.x = e.clientX - b.left; ptr.y = e.clientY - b.top; }
+  }, { passive: true });
   var pic = new Image();
   pic.onload = function () {
     gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, pic);
     [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T].forEach(function (k) { gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE); });
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-    gl.uniform1i(u('img'), 0); gl.uniform1f(u('imgAsp'), pic.width / pic.height);
-    gl.uniform4f(u('dev'), 1.460, 0.520, 0.425, 0.3625);   // measured off the render's solid alpha: centre (y up from the bottom) and half size, in photo heights
-    ready = true; box.classList.add('live'); draw();
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.uniform1i(at.img, 0);
+    colours(); ready = true; box.classList.add('live'); draw();
   };
-  pic.src = 'nimbus-footer.webp';
-  new IntersectionObserver(function (e) { on = e[0].isIntersecting; cancelAnimationFrame(raf); if (on) loop(); }).observe(canvas);
-  if (window.matchMedia) matchMedia('(prefers-color-scheme: dark)').addEventListener('change', draw);
+  new IntersectionObserver(function (e) {
+    on = e[0].isIntersecting; cancelAnimationFrame(raf); if (!on) return;
+    if (!pic.src) pic.src = 'nimbus-dots.png';
+    last = performance.now(); raf = requestAnimationFrame(loop);
+  }, { rootMargin: '0px 0px -12% 0px' }).observe(box);
+  if (window.matchMedia) matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () { colours(); draw(); });
 })();
 </script>
 

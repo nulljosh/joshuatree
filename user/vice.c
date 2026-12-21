@@ -190,12 +190,12 @@ static void street_name(int x, int y, char *out) {
     if (k == 'P') { cat(out, 0, "Stanley Park"); return; }
     if (k == 'Y') { cat(out, 0, r < 8 ? "English Bay" : "Kits Beach"); return; }
     if (k == 'R') { cat(out, 0, r >= 12 ? "Ferry Causeway" : c == 5 ? "Burrard Bridge" : "Granville Bridge"); return; }
-    if (r >= 14) { l = cat(out, 0, VICTORIA[(r - 14) % 3]); cat(out, l, ", Victoria"); return; }
+    if (r >= 14) { cat(out, 0, VICTORIA[(r - 14) % 3]); return; }
     int ix = xw % BLOCK, iy = yw % BLOCK;
     const char *ave = r < 12 ? AVES[r] : "", *st = c < 16 ? STREETS[c] : "";
     if (ix <= ROAD && iy <= ROAD && ave[0]) { l = cat(out, 0, st); l = cat(out, l, " & "); l = cat(out, l, ave); }
     else l = cat(out, 0, ix <= ROAD || !ave[0] ? st : ave);
-    cat(out, l, ", Vancouver");
+    (void)l;
 }
 static int paved(int c, int r) { if (c < 0 || r < 0 || c >= COLS || r >= ROWS) return 0; char k = MAP[r][c]; return k != 'W' && k != 'P' && k != 'Y'; }   /* a block with a road */
 static int road_ok(int c, int r, int d) {   /* from the junction at a block's corner, is there road to drive that way */
@@ -523,9 +523,11 @@ static void walker(struct ped *p) {
     int nx = p->x + DX[d] * sp, ny = p->y + DY[d] * sp; p->step = (p->step & 1024) | ((p->step + sp) & 1023);
     if (sq(nx, ny) || at(nx / Q, ny / Q) == 'R') { p->dir = (unsigned char)((d + 2) & 3); p->step &= ~1024; } else { p->x = nx; p->y = ny; }
 }
+static int wheel JT_DATA = 0;   /* where the wheel is, -256 to 256: full lock takes a sixth of a second, so a tap is a nudge and a held key a turn */
 static void tick(void) {
     int fwd = hold[0] > 0, back = hold[1] > 0, turn = (hold[3] > 0) - (hold[2] > 0);
     if (title) { daytick = DAY * 1940 / 2400; title++; }
+    { int to = turn * 256 - wheel, by = bot ? 512 : turn * wheel < 0 || !turn ? 48 : 16; wheel += to > by ? by : to < -by ? -by : to; }   /* back to the middle twice as quick */
     if (driving >= 0) {
         struct car *c = &cars[driving]; gait = 0;
         c->v += (fwd ? c->v < 0 ? 9 : 5 - c->v / (KTOP[c->kind] / 3) : 0) - (back ? c->v > 0 ? 9 : 3 : 0);
@@ -535,7 +537,7 @@ static void tick(void) {
         }
         if (c->v > KTOP[c->kind]) c->v = KTOP[c->kind];
         if (c->v < -110) c->v = -110;
-        {   int s = iabs(c->v), rate = s < 120 ? s * 12 / 10 : 144 - (s - 120) * 2 / 10; c->a = wrap(c->a + turn * (c->v < 0 ? -rate : rate)); }
+        {   int s = iabs(c->v), rate = bot ? s < 120 ? s * 12 / 10 : 144 - (s - 120) * 2 / 10 : s < 100 ? s * 70 / 100 : 70 - (s - 100) * 36 / 220; c->a = wrap(c->a + (c->v < 0 ? -1 : 1) * rate * wheel / 256); }   /* 30.17.1: 144 a tick was 280 degrees a second; a person gets 150 in a slow corner and 75 flat out, and a wheel that takes a moment to come round. The game's own hand (b) keeps the quick one: its corners are planned for it */
         int was_in = junction(c->x / Q, c->y / Q);
         car_move(c); bump(driving); if (driving >= 0) { c = &cars[driving]; px = c->x; py = c->y; pa = c->a; }
         if (!was_in && junction(px / Q, py / Q) && iabs(c->v) > 100 && !lamp(axis_ns(c->a)) && !wanted && cop_within(400)) {
@@ -543,7 +545,7 @@ static void tick(void) {
         }
         if (c->dent > 70 && vt % 12 == 0) puff(0, (float)(px + cs(pa) * 14 * Q / 4096) / Q, 9, (float)(py + sn(pa) * 14 * Q / 4096) / Q, .1f, 4.f + (float)c->dent * .03f, 60);
     } else {
-        pa = wrap(pa + turn * (aim_t > 0 ? 70 : 95));
+        pa = wrap(pa + (bot ? aim_t > 0 ? 70 : 95 : aim_t > 0 ? 45 : 62) * wheel / 256);   /* on foot: 135 degrees a second, 100 with the gun up */
         int s = (fwd ? (running ? 84 : 50) : 0) - (back ? 24 : 0), nx = px + cs(pa) * s / 25600, ny = py + sn(pa) * s / 25600;
         if (!sq(nx, ny)) { px = nx; py = ny; } else if (!sq(nx, py)) px = nx; else if (!sq(px, ny)) py = ny;
         gait = s; if (s) idle_t = 0; else idle_t++;
@@ -609,8 +611,10 @@ static volatile int shown_at JT_DATA = -1;   /* the tick of the last frame the s
 #include "vice_view.h"
 static void draw(void) { if (!ready) { if (!view_init()) { say("vice: no memory\n"); jt_exit(1); } ready = 1; cyaw = (float)pa; } render(); if (!drawn) { drawn = 1; say_n("vice: city drawn, shapes ", npoly); } }
 
+static int press JT_DATA = HOLD;
 static void play(int n) {   /* n ticks of the city; a key still down counts for every one of them */
     int h = jt_held(); static const int BIT[4] = {JT_HELD_UP, JT_HELD_DOWN, JT_HELD_LEFT, JT_HELD_RIGHT};
+    if (h) press = 13;   /* this machine says what is down, from 120 ms on (JT_SYS_HELD): a press need only last until then, not HOLD (30.17.1) */
     for (int d = 0; d < 4; d++) if (h & BIT[d]) hold[d] = n + 1;
     while (n--) { tick(); for (int d = 0; d < 4; d++) if (hold[d] > 0) hold[d]--; }
 }
@@ -621,10 +625,10 @@ static void key(int k) {   /* a key press (not Esc or the crash key) */
     if (k == 'b') { bot = !bot; say(bot ? "vice: the game plays itself\n" : "vice: you play\n"); return; }
     if (paused && k != 'p') return;   /* 26.13.2: paused, the city takes no shots, cars or buys */
     if (shop_key(k)) return;
-    if (k == JT_KEY_UP || k == 'w') hold[0] = HOLD;
-    else if (k == JT_KEY_DOWN || k == 's') hold[1] = HOLD;
-    else if (k == JT_KEY_LEFT || k == 'a') hold[2] = HOLD;
-    else if (k == JT_KEY_RIGHT || k == 'd') hold[3] = HOLD;
+    if (k == JT_KEY_UP || k == 'w') hold[0] = press;
+    else if (k == JT_KEY_DOWN || k == 's') hold[1] = press;
+    else if (k == JT_KEY_LEFT || k == 'a') hold[2] = press;
+    else if (k == JT_KEY_RIGHT || k == 'd') hold[3] = press;
     else if (k == 'e') { if (!hold_up()) toggle_car(); }
     else if (k == ' ') shoot();
     else if (k == 'r') running = !running;

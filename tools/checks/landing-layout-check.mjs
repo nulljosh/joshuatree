@@ -46,7 +46,7 @@ const realApps = names.filter(n => !['Apps', 'Trash', 'Settings', 'Compose'].inc
 console.log(`APPS[] has ${realApps} real apps`);
 
 const overlap = (a, b) => a.x < b.x + b.w - 0.5 && b.x < a.x + a.w - 0.5 && a.y < b.y + b.h - 0.5 && b.y < a.y + a.h - 0.5;
-const KEY = ['Tech specs', 'Protected apps', 'Dev kit waitlist', 'Samantha, offline', 'The trailer', 'Vancouver Vice'];
+const KEY = ['Tech specs', 'Protected apps', 'Dev kit waitlist', 'Samantha, offline', 'The trailer'];
 const realNames = names.filter(n => !['Apps', 'Trash', 'Settings', 'Compose'].includes(n));
 
 const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
@@ -92,7 +92,6 @@ try {
         linkColor: ls && ls.color, bodyColor: body,
         ad: !!(want && want.querySelector('video source[src^="joshua-tree-ad"][src$=".mp4"]')),
         videos: want ? want.querySelectorAll('video').length : 0,
-        vice: !!document.querySelector('section#vice video.loop[src="vice.mp4"][poster="vice.webp"]'),   // 30.17.1
         scrolled: scrollY,
       };
     }, KEY);
@@ -129,7 +128,6 @@ try {
     // 5. The trailer
     if (!d.ad) fail(`${tag}: the trailer section has no joshua-tree-ad video`);
     if (d.videos !== 1) fail(`${tag}: the trailer section should hold exactly one film, found ${d.videos}`);
-    if (!d.vice) fail(`${tag}: no Vancouver Vice film (section#vice, vice.mp4)`);
     // 6. 13.21.3: the local nav stays pinned and links only to real sections.
     const nv = await page.evaluate(() => {
       scrollTo(0, 3000);
