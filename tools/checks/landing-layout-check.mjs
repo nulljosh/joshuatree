@@ -166,6 +166,14 @@ try {
     }
     await page.close();
   }
+  // 6c. 30.15.1: on a phone Samantha's clip is the tall one, her words under her face; the wide one is 130 px high there
+  {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true });
+    await page.goto(url, { waitUntil: 'load' });
+    const c = await page.evaluate(() => { const v = document.querySelector('.sam-grid video'), r = v.getBoundingClientRect(); return [v.getAttribute('src'), v.getAttribute('poster'), Math.round(r.width), Math.round(r.height)]; });
+    if (c[0] !== 'samantha-offline-phone.mp4' || c[1] !== 'samantha-offline-phone.webp' || c[3] < c[2]) fail(`phone: Samantha's clip is ${c}`);
+    await page.close();
+  }
   // 7. Portfolio on a phone: his face fills the stage right down to the composer,
   //    no black band between them (the OS's 430:760 letterbox left ~80px of it).
   {
