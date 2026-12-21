@@ -1024,9 +1024,10 @@ void forget_act(const char *q, unsigned n) {
 #define TUI_LINES 160
 #define TUI_W 64
 static char tui_h[TUI_LINES][TUI_W]; static unsigned char tui_by[TUI_LINES]; static int tui_mine;   /* 30.13.0: 1 for a line you said, wrapped ones too */
-static char mime[400]; static unsigned mime_n, mime_t0; static int mime_m, mime_hers;   /* mime_line, below */
+static char mime[400]; static unsigned mime_n, mime_t0; static int mime_m, mime_w, mime_hers;   /* mime_line, below: her mouth now, and its corners */
+static char voiced[400]; static unsigned voiced_n;   /* what the clip that is playing says */
 static void tui_forget(void) {
-    accounts_wipe(tui_h, sizeof tui_h); accounts_wipe(mime, sizeof mime); mime_n = 0; mime_m = mime_hers = 0;
+    accounts_wipe(tui_h, sizeof tui_h); accounts_wipe(mime, sizeof mime); accounts_wipe(voiced, sizeof voiced); mime_n = voiced_n = 0; mime_m = mime_w = mime_hers = 0;
     tui_n = 0; tui_up = 0;
     if (!sam_state) tui_on = 0;                  /* a chat view with nothing in flight is closed; an answer still coming keeps its view */
 }
@@ -1085,7 +1086,7 @@ static void prompt_row(const char *s, unsigned n) {
     tlog("input you: ", line);
 }
 /* 30.13.0, Joshua: "she should be animated when she responds". With no service there is no voice, so her mouth had nothing to
-   follow. She mouths the answer instead: the letters at the pace of speech, wide on a vowel, shut on b, m and p. */
+   follow. She mouths the answer instead: the letters at the pace of speech, each in its own shape (face_warp.h fw_letter). */
 static void mime_line(const char *l) {   /* a line of the conversation: hers is hers until yours */
     unsigned n = 0; while (l[n]) n++;
     if (starts(l, n, "you: ")) { mime_hers = 0; mime_n = 0; return; }
@@ -1094,13 +1095,11 @@ static void mime_line(const char *l) {   /* a line of the conversation: hers is 
     if (mime_n && mime_n < sizeof mime) mime[mime_n++] = ' ';
     while (*l && mime_n < sizeof mime) mime[mime_n++] = *l++;
 }
-static int mime_level(unsigned now) {   /* 0 to 100, eased; 0 when she has said it */
-    unsigned at = (now - mime_t0) * 13 / 100; int want = 0;
-    if (at < mime_n) {
-        char c = mime[at] | 32;
-        want = c == 'a' || c == 'o' ? 100 : c == 'e' || c == 'i' || c == 'u' || c == 'y' ? 80 : c == 'b' || c == 'm' || c == 'p' || c == 'f' || c == 'v' ? 0 : c >= 'a' && c <= 'z' ? 30 : mime[at] >= '0' && mime[at] <= '9' ? (at & 1 ? 25 : 75) : 0;
-    } else if (mime_m < 4) { mime_n = 0; return mime_m = 0; }
-    return mime_m += (want - mime_m) * 7 / 10;
+int con_tui_letter(int c, int *wide);     /* console.c: how far a letter opens her mouth, and how wide it is */
+static int mime_level(unsigned now, int *wide) {   /* 0 to 100, for the letter she is at; 0 when she has said it */
+    unsigned at = (now - mime_t0) * 13 / 100;
+    if (at < mime_n) return con_tui_letter(mime[at], wide);
+    mime_n = 0; return 0;
 }
 static void tui_commit(const char *l) {
     mime_line(l);
@@ -1187,7 +1186,7 @@ static void tui_submit(void) {   /* Enter in the chat view: your line, then the 
    the speaker. A clip is capped at VOICE_MAX samples. No answer and the caption stands on its own. */
 #define VOICE_RATE 22050
 #define VOICE_MAX (VOICE_RATE * 8)
-#define VOICE_TEXT_MAX 400                                       /* the longest text spoken */
+#define VOICE_TEXT_MAX (sizeof voiced)                                       /* the longest text spoken */
 #define SPEAK_RATE 16000                                         /* 15.6.0: the service's pcm8 (hear.h) */
 static unsigned voice_rate = VOICE_RATE;                        /* this clip's rate */
 int audio_voice_queue(const unsigned char *pcm, unsigned len, unsigned rate); int audio_voice_turn(void);   /* audio.c: bytes taken; 2 while she has the sound */
@@ -1200,29 +1199,35 @@ static void voice_pump(void) {
     if (voice_pos >= voice_len) { kputs("voice: queued "); kdec(voice_len); kputs(" samples\n"); }
 }
 void audio_app_status(unsigned st[7]);     /* audio.c */
-void con_tui_mouth(int mouth);             /* main.c: the chat view's face */
-int voice_level(void) {   /* 0 to 100, how open her mouth is right now: the loudness of the clip at the point the sound path has reached */
+void con_tui_mouth(int mouth, int wide); void con_tui_lids(int shut);   /* console.c: the chat view's face */
+int voice_level(int *wide) {   /* 0 to 100, how open her mouth is right now: the loudness of the clip at the point the sound path has reached */
     if (!voice_len || audio_voice_turn() != 2) return 0;
     unsigned st[7]; audio_app_status(st);
     if (!st[2]) return 0;
     unsigned at = st[6], win = voice_rate / 25;
     if (at >= voice_len) return 0;
+    if (voiced_n) con_tui_letter(voiced[at * voiced_n / voice_len], wide);   /* the loudness says how far, the letter about there in what shape */
     if (at + win > voice_len) win = voice_len - at;
     unsigned sum = 0;
     for (unsigned i = 0; i < win; i++) { int d = (int)voice_pcm[at + i] - 128; sum += (unsigned)(d < 0 ? -d : d); }
     unsigned m = win ? sum * 100 / (win * 24) : 0;   /* 24 of 127 is a loud vowel: a wide-open mouth */
     return m > 100 ? 100 : (int)m;
 }
-static void face_tick(void) {   /* ask_poll: the mouth follows the voice, 25 times a second, while the chat view is up */
-    static unsigned t; static int last = -1;
-    if (!tui_on || (!voice_len && !mime_n && !mime_m)) return;
+static void face_tick(void) {   /* ask_poll, 25 times a second while the chat view is up: her mouth follows her voice, and she blinks every 3 to 6 seconds */
+    static const unsigned char lids[] = {45, 100, 85, 40, 12};
+    static unsigned t, blink, rest = 300; static int last = -1;
     unsigned now = ticks();
-    if (now - t < 4) return;
+    if (!tui_on || now - t < 4) return;
     t = now;
-    int m = voice_level();
-    if (voice_len && audio_voice_turn()) { mime_n = 0; mime_m = 0; }   /* her voice has it */
-    else if (mime_n || mime_m) m = mime_level(now);
-    con_tui_mouth(m);
+    if (now - blink >= rest) { blink = now; rest = 280 + (now * 2654435761u >> 24) * 5 / 4; }
+    con_tui_lids((now - blink) / 4 < sizeof lids ? lids[(now - blink) / 4] : 0);
+    if (!voice_len && !mime_n && !mime_m && !mime_w) return;
+    int w = 0, m = voice_level(&w);
+    if (voice_len && audio_voice_turn()) mime_n = 0;   /* her voice has it */
+    else if (mime_n) m = mime_level(now, &w);
+    mime_m = !m && mime_m < 4 ? 0 : mime_m + (m - mime_m) * 6 / 10;
+    mime_w = !w && mime_w > -8 && mime_w < 8 ? 0 : mime_w + (w - mime_w) / 2;   /* the corners are slower than the jaw */
+    con_tui_mouth(m = mime_m, mime_w);
     if (m / 25 != last) { last = m / 25; kputs("face: mouth="); kdec((unsigned)m); kputs("\n"); }
 }
 void reader_say(const char *t) { unsigned k = 0; while (t[k] && k + 1 < sizeof reader_text) { reader_text[k] = t[k]; k++; } reader_text[k] = 0; }   /* the newest line wins */
@@ -1240,8 +1245,9 @@ static void voice_fetch(const char *t, unsigned k) {
     unsigned b = 0;
     for (const char *p = "{\"text\":\""; *p; p++) body[b++] = *p;
     if (k > VOICE_TEXT_MAX) k = VOICE_TEXT_MAX;
+    voiced_n = k;
     for (unsigned i = 0; i < k; i++) {
-        char c = t[i];
+        char c = voiced[i] = t[i];
         if (c == '"' || c == '\\') { body[b++] = '\\'; body[b++] = c; }
         else body[b++] = (unsigned char)c < 32 ? ' ' : c;
     }

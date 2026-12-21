@@ -17,7 +17,7 @@ it hands the renderer). One boot, Terminal open (F2):
      `sam: 9` with no `tui|`), and the busy flag is clear (a question runs with no `still thinking`).
   6. Esc while she is thinking: the marker says it will leave, the view closes after her answer, and the next question is not
      refused. `/quit` leaves too. A key that is not the chat view's still works (`/status` prints the model line in the history).
-Discriminating: print the usage line for a bare `sam` and step 1 fails; run sums through the service and step 2 fails; let Esc
+Discriminating: con_tui_lids never called and the blink of step 3 fails (30.18.0); print the usage line for a bare `sam` and step 1 fails; run sums through the service and step 2 fails; let Esc
 return to the desktop without clearing the view and step 5 fails; skip the busy-flag reset and step 6's next sum fails.
 Skips (exit 0) when clang's aarch64 target, ld.lld, openssl or qemu-system-aarch64 is missing.
 Usage: tools/checks/arm64-samtui-check.py   (from the repo root)
@@ -93,6 +93,15 @@ class Boot:
         r = self.cmd("screendump", filename=path)
         time.sleep(0.4)
         return hashlib.md5(open(path, "rb").read()).hexdigest() if "error" not in r and os.path.exists(path) else None
+    def moves(self, secs):   # the rows of a still window that change first, below the menu bar and its clock: (first, last, height of the screen)
+        def rows():
+            self.cmd("screendump", filename=tmp + "/moves.ppm"); d = open(tmp + "/moves.ppm", "rb").read(); w, h = map(int, d.split(None, 3)[1:3])
+            px = d[len(d) - w * h * 3:]; return h, [px[y * w * 3:(y + 1) * w * 3] for y in range(h // 12, h)]
+        (h, was), end = rows(), time.time() + secs
+        while time.time() < end:
+            now = rows()[1]; ch = [y + h // 12 for y in range(len(was)) if now[y] != was[y]]
+            if ch: return ch[0], ch[-1], h
+        return None
     def view(self, since):   # the last `tui| view A-B/N up U` since `since`: (last shown, total, up)
         m = re.findall(r"tui\| view (\d+)-(\d+)/(\d+) up (\d+)", self.uart()[since:])
         return (int(m[-1][1]), int(m[-1][2]), int(m[-1][3])) if m else None
@@ -141,7 +150,8 @@ try:
         time.sleep(3)   # 30.13.0: no voice came with it, so she mouths it: her lips part on the vowels and are shut again after
         lips = [int(v) for v in re.findall(r"face: mouth=(\d+)", b.uart()[b.uart().rindex("tui| line sam: " + ANSWER):])]
         check("her mouth moves while she answers, and stops", len(lips) >= 4 and max(lips) >= 50 and lips[-1] < 25, str(lips))
-        time.sleep(0.8)
+        blink = b.moves(9)   # 30.18.0: a pause between two is 2.8 to 6 seconds
+        check("then she waits, and blinks: her eyes alone change", blink is not None and blink[1] - blink[0] < blink[2] // 8, repr(blink))
         out = b.uart()[m:]
         check("the stub had the one question", len(stub_calls()) == 1 and stub_calls()[0]["stdin"] == "hello there friend", repr(stub_calls()))
         check("the progress lines stay out of the history", "tui| line agent: step" not in out and "tui| line samantha: thinking" not in out and "tui| line samantha: asking" not in out and "tui| line tls:" not in out and not re.search(r"tui\| line sam: \d+\.\ds \(", out), out[-400:])

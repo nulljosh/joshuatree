@@ -307,16 +307,18 @@ static char tui_shadow[TUI_ROWS][TUI_COLS];
 int tui_face_rows;   /* the chat view's face takes the top rows (con_tui_begin), 0 when the window is short or the view is closed */
 int con_rows_total(void) { return con_live && fb && cp == &term_p && !calc_front && !app_front ? con_rows - tui_face_rows : 0; }   /* text rows above the input row; 0 with no window to draw in */
 #include "face_art.h"
+#include "face_warp.h"
 void tui_log(const char *s);   /* below: a line to the UART only */
 #include "../../drivers/jpeg.h"
-/* The chat view's face (5.0, "Samantha is the interface"): her portrait and her open mouth as a patch over it (face_art.h),
-   blended by how loud her voice is at that moment (ask.c voice_level, from the clip the sound path is playing), so her mouth
-   opens with what she says. 30.1.0, Joshua: "samantha should be basically full screen, not just a small square". In a
+/* The chat view's face (5.0, "Samantha is the interface"): her portrait (face_art.h), and since 30.18.0 her own lips, jaw and
+   lids moved on it (face_warp.h): open as far as her voice is loud at that moment (ask.c voice_level, from the clip the sound
+   path is playing), in the shape of the letter she is at, and a blink every few seconds. 30.1.0, Joshua: "samantha should be basically full screen, not just a small square". In a
    window of 14 rows or more she fills it. Where 46 letters fit beside her she is at the right, the conversation in dark ink on
    her wall; in a smaller or narrower one she is in the middle, the conversation in white over a soft shade under her chin.
    "face: on" on the UART when it is drawn. */
-static unsigned char *face_idle, *face_talk;
+static unsigned char *face_idle, *face_now;   /* as she was drawn, and as she is this moment */
 int face_tried, face_mouth = -1;
+static int face_wide, face_shut;              /* her corners, -100 (oo) to 100 (ee); her lids, 0 to 100 */
 #define STAGE_MAX 4096
 static int st_on, st_wide, st_x, st_y, st_w, st_h, st_side, st_px, st_py;   /* the stage on the screen; her portrait's side and its top left corner */
 static unsigned st_left, st_right;                                  /* her wall at either side of her, 0x00RRGGBB */
@@ -328,20 +330,19 @@ static void face_load(void) {
     if (face_tried) return;
     face_tried = 1; unsigned w, h, ch;
     if (jpeg_decode(face_idle_jpg, FACE_IDLE_LEN, &face_idle, &w, &h, &ch) || w != FACE_PX || h != FACE_PX || ch != 3) face_idle = 0;
-    if (jpeg_decode(face_talk_jpg, FACE_TALK_LEN, &face_talk, &w, &h, &ch) || w != FACE_MW || h != FACE_MH || ch != 3) face_talk = 0;
+    if (!face_idle) return;
+    face_now = kmalloc(FACE_PX * FACE_PX * 3);
+    if (!face_now) { face_now = face_idle; return; }   /* no room for a second one: she keeps still */
+    for (unsigned i = 0; i < FACE_PX * FACE_PX * 3; i++) face_now[i] = face_idle[i];
 }
-static void face_at(int u, int v, int mouth, int c[3]) {   /* her colour at (u, v), in 1/256 of a portrait pixel */
+static void face_at(int u, int v, int c[3]) {   /* her colour at (u, v), in 1/256 of a portrait pixel */
     int x = u >> 8, y = v >> 8, fx = u & 255, fy = v & 255;
     if (x < 0) x = fx = 0;
     if (y < 0) y = fy = 0;
     if (x > FACE_PX - 2) { x = FACE_PX - 2; fx = 255; }
     if (y > FACE_PX - 2) { y = FACE_PX - 2; fy = 255; }
-    const unsigned char *p = face_idle + (y * FACE_PX + x) * 3, *q = p + FACE_PX * 3;
+    const unsigned char *p = face_now + (y * FACE_PX + x) * 3, *q = p + FACE_PX * 3;
     for (int k = 0; k < 3; k++) c[k] = ((p[k] * (256 - fx) + p[k + 3] * fx) * (256 - fy) + (q[k] * (256 - fx) + q[k + 3] * fx) * fy) >> 16;
-    x -= FACE_MX; y -= FACE_MY;
-    if (!mouth || !face_talk || x < 0 || y < 0 || x > FACE_MW - 2 || y > FACE_MH - 2) return;
-    p = face_talk + (y * FACE_MW + x) * 3; q = p + FACE_MW * 3;
-    for (int k = 0; k < 3; k++) { int t = ((p[k] * (256 - fx) + p[k + 3] * fx) * (256 - fy) + (q[k] * (256 - fx) + q[k + 3] * fx) * fy) >> 16; c[k] += (t - c[k]) * mouth / 100; }
 }
 static unsigned face_wall(int x0) {   /* the wall beside her: the mean of a strip by the portrait's edge, above her shoulders */
     unsigned s[3] = {0, 0, 0}, n = 0;
@@ -380,7 +381,7 @@ static void stage_rect(int x, int y, int w, int h) {   /* this part of the stage
     if (x + w > st_x + st_w) w = st_x + st_w - x;
     if (y + h > st_y + st_h) h = st_y + st_h - y;
     if (w <= 0 || h <= 0) return;
-    int step = FACE_PX * 256 / st_side, words = tui_face_rows * con_ch, rise = con_ch, mouth = face_mouth < 0 ? 0 : face_mouth;
+    int step = FACE_PX * 256 / st_side, words = tui_face_rows * con_ch, rise = con_ch;
     for (int j = 0; j < h; j++) {
         int down = y + j - st_y, v = (y + j - st_py) * step, up = st_wide ? 0 : down >= words ? 256 : down <= words - rise ? 0 : (down - words + rise) * 256 / rise;
         unsigned *d = fb + (unsigned)(y + j) * fb_pitch + (unsigned)x;
@@ -389,10 +390,10 @@ static void stage_rect(int x, int y, int w, int h) {   /* this part of the stage
             unsigned side = in < st_side / 2 ? st_left : st_right;
             if (wall == 255) { c[0] = (int)(side >> 16 & 255); c[1] = (int)(side >> 8 & 255); c[2] = (int)(side & 255); }
             else {
-                face_at(in * step, v, mouth, c);
+                face_at(in * step, v, c);
                 if (step > 320) {   /* a small window: the mean of four, or thin lines (her glasses) break up */
                     int q[3];
-                    for (int n = 1; n < 4; n++) { face_at(in * step + (n & 1) * step / 2, v + (n >> 1) * step / 2, mouth, q); for (int k = 0; k < 3; k++) c[k] += q[k]; }
+                    for (int n = 1; n < 4; n++) { face_at(in * step + (n & 1) * step / 2, v + (n >> 1) * step / 2, q); for (int k = 0; k < 3; k++) c[k] += q[k]; }
                     for (int k = 0; k < 3; k++) c[k] /= 4;
                 }
                 if (wall) for (int k = 0; k < 3; k++) c[k] += ((int)(side >> (16 - 8 * k) & 255) - c[k]) * wall / 255;
@@ -403,26 +404,33 @@ static void stage_rect(int x, int y, int w, int h) {   /* this part of the stage
     }
     fb_flush(x, y, w, h);
 }
-static void face_blit(int mouth) {
+static void face_part(int x, int y, int w, int h) {   /* this part of her portrait, on the screen */
+    int a = st_px + x * st_side / FACE_PX, b = st_py + y * st_side / FACE_PX, e = b + h * st_side / FACE_PX + 1, low = con_y + tui_face_rows * con_ch;
+    if (!st_wide && e > low) e = low;   /* a narrow window has words under her chin */
+    stage_rect(a, b, w * st_side / FACE_PX + 1, e - b);
+}
+static void face_blit(int mouth, int wide) {
     face_load();
     if (mouth < 0) mouth = 0;
     if (mouth > 100) mouth = 100;
-    int first = face_mouth < 0; face_mouth = mouth;
-    if (stage_live()) {
-        if (first) { stage_rect(st_x, st_y, st_w, st_h); return; }
-        int a = st_px + FACE_MX * st_side / FACE_PX, b = st_py + FACE_MY * st_side / FACE_PX, e = b + FACE_MH * st_side / FACE_PX + 1, low = con_y + tui_face_rows * con_ch;
-        if (!st_wide && e > low) e = low;   /* a narrow window has words under her chin */
-        stage_rect(a, b, FACE_MW * st_side / FACE_PX + 1, e - b);
-    }
+    int first = face_mouth < 0; face_mouth = mouth; face_wide = wide;
+    if (face_now != face_idle) face_mouth_to(face_idle, face_now, mouth, wide);
+    if (!stage_live()) return;
+    if (first) stage_rect(st_x, st_y, st_w, st_h); else face_part(FW_MX, FW_MY, FW_MW, FW_MH);
 }
 void con_stage_drop(void) { st_on = 0; }
 void con_stage_off(void) {   /* the chat view closes: the paper is back, out to the stage's edges */
     if (!st_on) return;
     st_on = 0; con_fit(); console_frame();
 }
-void con_tui_mouth(int mouth) {   /* ask.c, while her voice plays: only the face is repainted */
-    if (!tui_face_rows || !con_rows_total() || mouth == face_mouth) return;
-    int held = cur_hold(); face_blit(mouth); cur_release(held);
+void con_tui_mouth(int mouth, int wide) {   /* ask.c, while she speaks: only her mouth and jaw are repainted */
+    if (!tui_face_rows || !con_rows_total() || (mouth == face_mouth && wide == face_wide)) return;
+    int held = cur_hold(); face_blit(mouth, wide); cur_release(held);
+}
+int con_tui_letter(int c, int *wide) { return fw_letter(c, wide); }
+void con_tui_lids(int shut) {   /* ask.c, a blink: only her eyes are */
+    if (!stage_live() || !con_rows_total() || shut == face_shut || !face_now || face_now == face_idle) return;
+    int held = cur_hold(); face_shut = shut; face_lids_to(face_idle, face_now, shut); face_part(FW_EX, FW_EY, FW_EW, FW_EH); cur_release(held);
 }
 static int stage_put(int face, const char *t, int x, int row, int wide, unsigned ink) {   /* a string in Tree Sans, smaller if it would run past `wide`; how wide it came out */
     int px = st_px10, w;
@@ -455,7 +463,7 @@ void con_tui_begin(void) {
     st_on = con_rows >= 14 && face_idle != 0; tui_face_rows = 0;
     if (st_on) { int k = (int)window_scale(); console_frame(); fb_flush(win_lx * k, win_ly * k, win_lw * k, win_lh * k); stage_set(); }   /* the title is her name now */ else con_wipe();
     for (unsigned r = 0; r < TUI_ROWS; r++) tui_shadow[r][0] = 0;
-    if (tui_face_rows) { face_mouth = -1; face_blit(0); tui_log("face: on, big\n"); }   /* the UART only, never the window */
+    if (tui_face_rows) { face_mouth = -1; if (face_shut && face_now) face_lids_to(face_idle, face_now, face_shut = 0); face_blit(0, 0); tui_log("face: on, big\n"); }   /* the UART only, never the window */
     cur_release(held);
 }
 void con_tui_rows(const char *const *rows, const unsigned char *mine, unsigned n) {   /* mine: 1 for a line you said */

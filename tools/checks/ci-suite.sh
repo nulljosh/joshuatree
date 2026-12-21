@@ -269,6 +269,7 @@ once |8|Depths on the host (ASan/UBSan; 26.16.0): textures, torchlight, pixel-ar
 once |9|Pi console lines kept off the screen (26.17.2): tcp keep-alive and tls: chatter stay on the UART, every FAIL and tls error still shows|./tools/checks/con-noise-check.sh
 once |7|i386 app stacks (26.16.2, chains 26.16.3): every app the Makefile links and libjt built with -fstack-usage, no frame over 3 KB and no call chain from _start over 3.5 KB of the one 4 KB user stack page, where an overflow lands silently in the image window|./tools/checks/i386-stack-check.sh
 once |0|Vancouver Vice on the host (ASan/UBSan; 26.10.0): cash drops, the gun store, the SMG, the respray and its watching cruiser, night and rain (26.11.0), traffic lights (26.12.0), hold-ups (26.13.0), then 60000 random ticks|./tools/checks/vice-host-check.sh
+once |0|Samantha's lips, jaw and lids on the host (ASan/UBSan; 30.18.0): her own lips part, her teeth show, she blinks, no seam and nothing else moves|./tools/checks/face-host-check.sh
 once|8|Real sites on the Pi (27's gate, 26.9.0): Wikipedia, MDN, jaybulb.com and the journal, recorded in Chrome and replayed with no network, load, click through and submit a form, asking for every address Chrome asked for|python3 ./tools/checks/arm64-sites-check.py
 once |3|IMAP reply and MIME parser fuzz (ASan/UBSan, truncation+mutation; 6.48.3)|./tools/checks/mail-fuzz-check.sh
 once |3|Wi-Fi scan result and frame parser fuzz (ASan/UBSan; 6.48.4)|./tools/checks/wifi-fuzz-check.sh

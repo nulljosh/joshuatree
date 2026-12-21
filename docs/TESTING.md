@@ -167,5 +167,6 @@ Everything here runs on the Pi by itself (Joshua, 2026-11-30: nothing may need t
 147. **A window that grows while it draws (30.17.0).** Open Notes, then Calendar, then Vice, and press the green dot on each a few times, quickly. The desktop never stops. It used to be able to.
 148. **Vancouver Vice in 3D (30.17.0).** Spotlight, `vice`. The city loads in a few seconds and the title sways over the street. Press a key, then W A S D to walk, E to take a car, Space to shoot. Driving is easy to hold straight, and the screen stays nearly clear of words (30.17.1). Say whether it feels smooth, a little slow or bad, first in its own window and then with the green dot.
 149. **The story plays itself (30.17.0).** In Vice press b and leave it: it drives, shoots and finishes the eight missions in about five minutes, ending on "Thanks for playing." Send a photo if it gets stuck, with the line at the top of the screen.
+150. **Her lips (30.18.0).** Open Samantha and ask `what can you do`. Her lips part and her jaw moves with the words, wide and round by turns, and she blinks every few seconds, also while she waits. Say if it looks like talking, and if it is smooth.
 
 Steps 1 to 3 are 10.0. Step 4 is 9.0's touch screen. Steps 5 to 9 are the 8.x fixes.

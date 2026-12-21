@@ -307,7 +307,7 @@ CUE_RE = re.compile(r"data-cues='([^']*)'")
 def sources(scene):
     """The files that draw a scene's own app, for tools/checks/landing-hero-film-check.py."""
     prog = {"files": "finder", "weather": "weather_pi", "stocks": "stocks_pi", "jmux": "panes", "kernel": "bookrank", "patois": "tonchi", "airwell": "windgate", "scrounger": "curbfind", "hamurapi": "hamurabi"}.get(scene, scene)
-    shown = {"dark": ["user/calendar.c", "arch/arm64/settings_ui.h"], "spaces": ["user/weather_pi.c", "user/notes.c"], "samantha": ["arch/arm64/face_art.h"], "vice": ["user/vice.c", "user/vice_view.h", "user/vice3d.h", "user/vice_city.h", "user/vice_story.h"]}   # scenes with other apps in them: Calendar stayed the old one behind Settings in 27.0.0
+    shown = {"dark": ["user/calendar.c", "arch/arm64/settings_ui.h"], "spaces": ["user/weather_pi.c", "user/notes.c"], "samantha": ["arch/arm64/face_art.h", "arch/arm64/face_warp.h"], "vice": ["user/vice.c", "user/vice_view.h", "user/vice3d.h", "user/vice_city.h", "user/vice_story.h"]}   # scenes with other apps in them: Calendar stayed the old one behind Settings in 27.0.0
     return shown.get(scene) or (["user/%s.c" % prog] if os.path.exists(os.path.join(ROOT, "user/%s.c" % prog)) else [])
 
 
