@@ -6,7 +6,7 @@ Joshua's loop: work Joshua Tree towards 35, 40, 45, 50 and on to 100 (the eras a
 
 ## Where things stand
 
-**Resume here (2026-12-20, late night).** Live: 30.16.1. Today: voice can press, type, close, scroll and go back; Files shows any file; Samantha's mouth moves with no voice; the landing goes screen by screen, draws Nimbus being built, and has a clean trailer. 30.16.2 is the waitlist's new email, these docs, and a QEMU that says why it will not start. Next, in order: a landing part with several windows open at once (Joshua asked: film it with `tools/film/hero.py`, windows dragged, overlapped and brought to the front, and a second desktop); the phone build in QEMU; an offline voice for her.
+**Resume here (2026-12-20, late night).** Live: 30.16.1. Today: voice can press, type, close, scroll and go back; Files shows any file; Samantha's mouth moves with no voice; the landing goes screen by screen, draws Nimbus being built, and has a clean trailer. 30.16.2 is the waitlist's new email, these docs, and a QEMU that says why it will not start. 30.17.0 is Vancouver Vice in 3D; its speed on a real Pi 4 is not measured (TESTING 148), and the shipped image is about 57 KB under its limit, so the next big thing in it needs room made first. Next, in order: a landing part with several windows open at once (Joshua asked: film it with `tools/film/hero.py`, windows dragged, overlapped and brought to the front, and a second desktop); the phone build in QEMU; an offline voice for her.
 
 Turing runs 10.22.1 (`[[set NAME VALUE]]`, plans). Its worktree `~/Documents/turing-31-wt` can go once nothing is left on it.
 

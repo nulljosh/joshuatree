@@ -189,7 +189,7 @@ static void hud(void) {
         if (wanted || evade) for (int i = 0; i < 5; i++) { int on = i < wanted, fade = evade && vt / 25 & 1; star(W - 24 - i * 20, 74, 9, on ? 0xFFD23F : 0x0B0E12, on ? fade ? 120 : 256 : 110); }
         if (driving < 0) { l = cat(b, 0, smg ? "SMG  " : "PISTOL  "); utoa10((unsigned)ammo, b + l); big(b, W - 16 - big_width(b, 15 * S) / S, wanted || evade ? 90 : 64, 15, 0xF5F5F7, 220); }
         int r = bigmap ? (H < W ? H : W) / 2 - 40 : H < 420 ? 48 : 62, mx = bigmap ? W / 2 : 16 + r, my = bigmap ? H / 2 : H - 44 - r; minimap(mx, my, r, bigmap ? 2300 : driving >= 0 ? 620 : 420);
-        if (!bigmap) { bar(16, H - 38, r * 2, hp, hp < 30 ? 0xFF453A : 0x5FD35A); street_name(px, py, b); text(b, 16 + r * 2 + 14, H - 62, 0xF5F5F7, JT_FACE_BODY); }
+        if (!bigmap) { bar(16, H - 38, r * 2, hp, hp < 30 ? 0xFF453A : 0x5FD35A); street_name(px, py, b); if (b[0]) panel(16 + r * 2 + 6, H - 64, jt_text_width(JT_FACE_BODY, b) + 16, 20, 0x0B0E12, 130); text(b, 16 + r * 2 + 14, H - 62, 0xF5F5F7, JT_FACE_BODY); }
         if (driving >= 0) { l = utoa10((unsigned)(iabs(cars[driving].v) * 2 / 5), b); cat(b, l, " KM/H"); big(b, W - 16 - big_width(b, 24 * S) / S, H - 60, 24, 0xF5F5F7, 256); }
         const char *o = objective(); if (o[0] && !card_t) text_mid(o, 12, 0xFFD23F, JT_FACE_BOLD);
         if (step_left > 0) { int s = step_left / 100; l = utoa10((unsigned)(s / 60), b); b[l++] = ':'; b[l++] = (char)('0' + s % 60 / 10); b[l++] = (char)('0' + s % 10); b[l] = 0; big_mid(b, W / 2, 38, 24, s < 20 ? 0xFF6A5E : 0xF5F5F7, 256); }
@@ -198,7 +198,7 @@ static void hud(void) {
         if (paused && !stepping) { panel(0, 0, W, H, 0x0B0E14, 130); big_mid("PAUSED", W / 2, H / 2 - 30, 48, 0xFFD23F, 256); }
     }
     if (mis > 0) help = 0;
-    if (help || (paused && !stepping) || title) { char hb[96]; text(jt_text_hints(JT_FACE_BODY, "wasd move   e car/rob   space shoot   r run   tab swap   1 2 buy   p pause   esc close", W - 24, hb), 12, H - 22, 0xC8CDD4, JT_FACE_BODY); }
+    if (help || (paused && !stepping) || title) { char hb[96]; panel(0, H - 26, W, 26, 0x0B0E12, 130); /* a white crossing under white words hid them */ text(jt_text_hints(JT_FACE_BODY, "wasd move   e car/rob   space shoot   r run   tab swap   1 2 buy   p pause   esc close", W - 24, hb), 12, H - 22, 0xC8CDD4, JT_FACE_BODY); }
 }
 static void render(void) {   /* the scene into the window */
     int s = jt_scale(&win), W = (int)win.width * s, H = (int)win.height * s; rw = half ? W / 2 : W; rh = half ? H / 2 : H;

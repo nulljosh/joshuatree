@@ -96,6 +96,9 @@ try:
     keep("2-walked", b)
     held("d", .6); time.sleep(1); c = shot("vice-c"); keep("3-turned", c)
     moved = changed(b, c); assert moved > .15, "Vice: turning changed only %.0f%% of the picture" % (moved * 100)
+    # 30.17.0: the key help lay in light grey on whatever was under it, and a white crossing hid it; it has a dark strip now
+    white = sum(min(px) > 216 for im in (b, c) for px in view(im).crop((0, 335, 560, 358)).getdata())
+    assert white == 0, "Vice: %d white pixels of the street behind the key help" % white
     n = len(uart()); key("spc"); time.sleep(.6); keep("4-shot", shot("vice-d"))
     if KEEP:   # the clip: hold w with a turn now and then, a frame every screendump (about 8 a second on a runner)
         frames = []
