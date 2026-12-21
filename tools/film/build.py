@@ -7,7 +7,7 @@ faster and faster, until it is our painted tree. Later, five of the museum's dra
 Nimbus (docs/hardware) and the Pi's desktop filmed by shoot.py, hero.py and offline.py (tools/film/clips). Renders and art only, no
 photos of the desk (Joshua, 2026-12-07).
 30.16.0, Joshua: "more Apple or Anthropic like". No grain, glow or vignette: the pictures as they are. The words sit alone on
-paper cards in SF Pro, and it ends on the paper with the mark and the name, small. The music is tools/film/music.m4a
+paper cards in SF Pro, and it ends on the paper with the painted tree. 30.16.1: the name is said once, over the dunes. The music is tools/film/music.m4a
 (tools/film/score.py). It stamps landing/film-major.txt for film-major-check.py and writes the poster.
 
 Needs ffmpeg, numpy and Pillow, and a Mac for the title face (SF Pro).
@@ -71,21 +71,17 @@ def spaced(d, xy, text, font, gap):
 
 
 def words(spec):
-    """A full-frame mask: one line in SF Pro, or the name and what it is."""
+    """A full-frame mask: one line in SF Pro, or the name."""
     m = Image.new("L", (W, H), 0); d = ImageDraw.Draw(m)
     if spec[0] == "mid": d.text((W // 2, H // 2 + 40), spec[1], font=sf(132), fill=255, anchor="ms")
-    else:
-        d.text((W // 2, 470), "Joshua Tree", font=sf(168), fill=255, anchor="ms")
-        d.text((W // 2, 560), "A computer, from scratch.", font=sf(56, "Regular"), fill=255, anchor="ms")
-        d.text((W // 2, 1000), "joshuatree.jaybulb.com", font=sf(30, "Medium"), fill=255, anchor="ms")
+    else: d.text((W // 2, 450), "Joshua Tree", font=sf(168), fill=255, anchor="ms")   # above the play button, on the poster
     return m
 
 
 def endcard():
-    """The paper, the painted tree and its name, small. What the film comes to rest on."""
-    page = Image.new("RGB", (W, H), PAPER); tree = Image.open(at("docs/brand/tree.png")).convert("RGBA").resize((200, 200), Image.LANCZOS)
-    page.paste(tree, (W // 2 - 100, 360), tree); d = ImageDraw.Draw(page)
-    d.text((W // 2, 648), "Joshua Tree", font=sf(64), fill=INK, anchor="ms")
+    """The paper and the painted tree, alone: the name was just said. What the film comes to rest on."""
+    page = Image.new("RGB", (W, H), PAPER); tree = Image.open(at("docs/brand/tree.png")).convert("RGBA").resize((320, 320), Image.LANCZOS)
+    page.paste(tree, (W // 2 - 160, H // 2 - 160), tree)
     return np.asarray(page, np.float32) / 255
 
 
@@ -166,13 +162,14 @@ def shoot(job):
         v = develop(camera(im, cam, paper), light)
         if title:   # the words come up and settle a few pixels, the way a keynote slide does
             end = k == LAST; a = ease((t - (1.4 if end else .12)) / (1.1 if end else .5)); rise = int(round(14 * (1 - a)))
+            if end: a *= 1 - ease((t - (secs - 3.9)) / .7)                                     # the name has gone before the tree comes in
             m = np.roll(m0, rise, axis=0) * a
             if not card: v = v * (1 - .22 * np.roll(shade, rise, axis=0) * a)
             v = v * (1 - m) + ink * m
         if k == 0: v = np.float32(PAPER) / 255 * (1 - ease((t + .1) / .6)) + v * ease((t + .1) / .6)
         if k == LAST: e = ease((t - (secs - 3.2)) / 1.2); v = v * (1 - e) + rest * e
         v = (np.clip(v, 0, 1) * 255).astype(np.uint8); enc.stdin.write(v.tobytes())
-        if k == LAST and i == int(n * .72): Image.fromarray(v).save(path + ".png")
+        if k == LAST and i == int((secs - 4) * FPS): Image.fromarray(v).save(path + ".png")   # the poster: before the name leaves
     enc.stdin.close()
     if enc.wait(): raise SystemExit("ffmpeg failed on shot %d" % k)
     return path

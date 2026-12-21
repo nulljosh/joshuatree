@@ -154,10 +154,12 @@ try {
       snap: getComputedStyle(document.documentElement).scrollSnapType,
       parts: [...document.querySelectorAll('header.hero, main > section')].map(e => [e.id || e.className.split(' ')[0], Math.round(e.getBoundingClientRect().height), getComputedStyle(e).scrollSnapAlign]),
       film: Math.round(document.querySelector('.hero-shot').getBoundingClientRect().left),
+      fade: getComputedStyle(document.querySelector('.hero-shot')).maskImage, tall: innerWidth / innerHeight < 1.84,
     }));
     if (!/y mandatory/.test(v.snap)) fail(`${w}x${h}: scrolling does not go from part to part (${v.snap})`);
     for (const [n, tall, align] of v.parts) if (tall < h - 1 || tall > h + 40 || !/start/.test(align)) fail(`${w}x${h}: "${n}" does not fill the window (${tall}px of ${h}, ${align})`);
     if (v.film < -1) fail(`${w}x${h}: the hero film is cut at its left (${v.film}px)`);
+    if (v.tall && v.fade !== 'none') fail(`${w}x${h}: a fade runs over the hero film's top and eats the windows that start there (${v.fade})`);   // 30.16.1
     await page.mouse.move(w / 2, h / 2);
     for (const n of [1, 2]) {   // half a screen of wheel lands on a whole one
       await page.mouse.wheel(0, h * 0.6); await page.waitForTimeout(1300);
