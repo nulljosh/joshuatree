@@ -36,8 +36,8 @@
       "repo": "nulljosh/coda",
       "synced": "932411385955cbf5f88395a0a6a194b459b9cf93",
       "date": "2026-10-19",
-      "shown": "Quotes",
-      "note": "the copy is user/quotes.c and is still shown as Quotes: the app is Coda now. The copy is older than the upstream repo, so the baseline is its first commit",
+      "shown": "Coda",
+      "note": "the copy is user/quotes.c; the Pi has shown it as Coda since 15.12.0 and the PC since 30.21.0 (`quotes` still opens it). The copy is older than the upstream repo, so the baseline is its first commit",
       "product": "Coda",
       "pi": true
     },
@@ -129,8 +129,8 @@
       "repo": "nulljosh/melete",
       "synced": "b812e72f1857dc5bbb0eef6c541d9dda155bc2c2",
       "date": "2026-10-04",
-      "shown": "Thinkpond",
-      "note": "the copy is user/hikko.c and is still shown as Thinkpond: the app is Melete now, a new idea every morning. Baseline as for scrounger",
+      "shown": "Melete",
+      "note": "the copy is user/hikko.c; shown as Melete since 30.21.0 (it was Thinkpond, and every older name still opens it). Baseline: the upstream commit on the day the copy last took its work, not yet read change by change",
       "product": "Melete",
       "pi": false
     },

@@ -88,16 +88,19 @@ with tempfile.TemporaryDirectory() as d:
                  ("file browser", 0), ("the file browser", 0),
                  ("notes", names.index("Notes")), ("mail", names.index("Mail")),
                  ("chat", names.index("Samantha")), ("finder", -1), ("file", -1),
-                 # Thinkpond (2.6.29) was Hikko, Hotaru, Sparkjar: all four names open slot 14
-                 ("hikko", names.index("Thinkpond")), ("the hikko app", names.index("Thinkpond")),
-                 ("sparkjar", names.index("Thinkpond")), ("open sparkjar", names.index("Thinkpond")),
-                 ("Hotaru", names.index("Thinkpond")), ("the hotaru app", names.index("Thinkpond")),
+                 # Melete (30.21.0) was Thinkpond (2.6.29), Hikko, Hotaru, Sparkjar: all five names open slot 14
+                 ("melete", names.index("Melete")), ("thinkpond", names.index("Melete")), ("open thinkpond", names.index("Melete")),
+                 # Coda (30.21.0) was Quotes: the word alone still opens slot 11
+                 ("coda", names.index("Coda")), ("quotes", names.index("Coda")), ("the quotes app", names.index("Coda")), ("stock quotes", -1), ("quotesx", -1),
+                 ("hikko", names.index("Melete")), ("the hikko app", names.index("Melete")),
+                 ("sparkjar", names.index("Melete")), ("open sparkjar", names.index("Melete")),
+                 ("Hotaru", names.index("Melete")), ("the hotaru app", names.index("Melete")),
                  ("sparkjars", -1), ("hot", -1),
                  # Patois (2.6.30) was Tonchi, was Lexly: all three names open slot 12
                  ("tonchi", names.index("Patois")), ("the tonchi app", names.index("Patois")),
                  ("lexly", names.index("Patois")), ("open lexly", names.index("Patois")),
                  ("the lexly app", names.index("Patois")), ("lexlys", -1),
-                 ("patois", names.index("Patois")), ("the thinkpond app", names.index("Thinkpond")),
+                 ("patois", names.index("Patois")), ("the thinkpond app", names.index("Melete")),
                  # Airwell (2.8) was Windgate: both names open slot 27
                  ("airwell", names.index("Airwell")), ("windgate", names.index("Airwell")), ("the windgate app", names.index("Airwell"))]
         out = subprocess.run([exe], input="\n".join(c for c, _ in cases) + "\n",
@@ -107,6 +110,8 @@ with tempfile.TemporaryDirectory() as d:
 
 # --- 2.6.30: the fleet names inside the OS ----------------------------------
 check("Patois" in names and "Tonchi" not in names and "Lexly" not in names, "APPS has Patois and no Tonchi or Lexly row")
+check("Melete" in names and "Thinkpond" not in names and names.index("Melete") == 14, "APPS has Melete in slot 14 and no Thinkpond row (30.21.0)")
+check("Coda" in names and "Quotes" not in names and names.index("Coda") == 11, "APPS has Coda in slot 11 and no Quotes row (30.21.0)")
 check(names.index("Patois") == 12, "Patois keeps slot 12")
 check(os.path.exists(os.path.join(ROOT, "user/tonchi.c")) and not os.path.exists(os.path.join(ROOT, "user/lexly.c")),
       "user/tonchi.c exists, user/lexly.c is gone")

@@ -43,6 +43,8 @@ for name, e in apps.items():
             bad.append(f"{name}: a copied app says the name it shows and the app's name today")
         elif not any(f'"{e["shown"]}"' in src for src in sources):
             bad.append(f"{name}: no app is shown as {e['shown']} (kernel/kernel.c, arch/arm64)")
+        if e.get("shown") != e.get("product") and not e.get("system"):   # 30.21.0: Quotes was Coda's old name, Thinkpond Melete's
+            bad.append(f"{name}: shown as {e.get('shown')} but the app is {e.get('product')} now: rename it, or mark a system app")
         if not isinstance(e.get("pi"), bool):
             bad.append(f"{name}: pi is true or false, whether the copy runs on the Pi too")
         if "path" in e and not re.fullmatch(r"[\w./-]+", e["path"] or ""):

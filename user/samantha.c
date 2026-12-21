@@ -699,11 +699,12 @@ static void civil(unsigned days, int *y, int *m, int *d) {
 
 static const char *const APPNAME[] = {
     "Files", "Mail", "Calendar", "Notes", "Reminders", "Terminal", "Samantha", "Weather", "Scrounger", "Keyrate",
-    "Kernel", "Quotes", "Patois", "Toroid", "Thinkpond", "Fieldbook", "Contacts", "Calculator",
+    "Kernel", "Coda", "Patois", "Toroid", "Melete", "Fieldbook", "Contacts", "Calculator",
     "Stocks", "Search", "Epiphany", "Portfolio", "Activity", "Clock", "Music", "Movies", "Hamurapi", "Airwell", "jmux", "Chess",
 };
 #define NAPPS ((int)(sizeof APPNAME / sizeof APPNAME[0]))
-#define HIKKO_SLOT 14 /* Thinkpond: its index in APPNAME */
+#define HIKKO_SLOT 14 /* Melete: its index in APPNAME */
+#define CODA_SLOT 11
 #define TONCHI_SLOT 12 /* Patois */
 #define WINDGATE_SLOT 27 /* Airwell */
 #define HAMURAPI_SLOT 26
@@ -729,10 +730,11 @@ static int match_app(const char *arg) {
     if (bl > 4 && b[bl - 4] == ' ' && (b[bl - 3] | 32) == 'a' && (b[bl - 2] | 32) == 'p' && (b[bl - 1] | 32) == 'p') bl -= 4;
     b[bl] = 0;
     if ((b[0] | 32) == 'c' && (b[1] | 32) == 'h' && (b[2] | 32) == 'a' && (b[3] | 32) == 't' && !b[4]) b = "samantha";
-    for (const char *w = b; ; w++) { /* Thinkpond was Hikko, Hotaru, Sparkjar: the old names still open it */
-        if ((w == b || *(w - 1) == ' ') && (word_prefix_ci("hikko", w) || word_prefix_ci("sparkjar", w) || word_prefix_ci("hotaru", w))) return HIKKO_SLOT;
+    for (const char *w = b; ; w++) { /* Melete (30.21.0) was Thinkpond, Hikko, Hotaru, Sparkjar: the old names still open it */
+        if ((w == b || *(w - 1) == ' ') && (word_prefix_ci("thinkpond", w) || word_prefix_ci("hikko", w) || word_prefix_ci("sparkjar", w) || word_prefix_ci("hotaru", w))) return HIKKO_SLOT;
         if (!*w) break;
     }
+    if (word_prefix_ci("quotes", b) && !b[6]) return CODA_SLOT;   /* Coda (30.21.0) was Quotes: that word alone still opens it, "stock quotes" does not */
     for (const char *w = b; ; w++) { /* Hamurapi was Hamurabi (the store name was taken): the old spelling still opens it */
         if ((w == b || *(w - 1) == ' ') && word_prefix_ci("hamurabi", w)) return HAMURAPI_SLOT;
         if (!*w) break;
