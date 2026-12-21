@@ -378,6 +378,7 @@ void _start(int argc, char **argv) {
         }
         flags = 0;
         if (r == 1) {
+            if (ev.kind == JT_EV_BACK && reading) handle_key(JT_KEY_ESC);   /* "go back": the shelf */
             if (ev.kind == JT_EV_KEY && handle_key(ev.a)) break;
             draw(); flags = JT_POLL_PRESENT;
             continue;

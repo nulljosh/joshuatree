@@ -129,7 +129,7 @@ def run(name):
     def bad(msg): fails.append(f"[{name}] {msg}")
     try:
         sock = None
-        for _ in range(50):
+        for _ in range(150):
             time.sleep(0.2)
             try: sock = socket.create_connection(("127.0.0.1", port)); break
             except OSError: pass

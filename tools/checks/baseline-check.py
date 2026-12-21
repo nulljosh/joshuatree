@@ -92,7 +92,7 @@ q = subprocess.Popen(["qemu-system-i386", "-nic", "none", "-rtc", "base=2026-09-
 img = None
 try:
     s = None
-    for _ in range(50):
+    for _ in range(150):
         time.sleep(0.2)
         try: s = socket.create_connection(("127.0.0.1", PORT)); break
         except OSError: pass

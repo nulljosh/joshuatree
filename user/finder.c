@@ -4,8 +4,8 @@
  * the name, its kind and the size per row, and a status line. 26.25.0: the bar is the path in parts to click, with a Back button. Rows are 24 px, text is the house body face, nothing is chunky.
  * Everything reads through SYS_READDIR and SYS_READFILE, paths relative to the card's JT/ folder like Notes' paths.
  *
- * Keys: Up and Down choose, Enter opens a folder, previews a .TXT file read-only (Notes takes no path yet) or plays a .WAV or
- * .MP3 in Music (7.7.0), Backspace goes
+ * Keys: Up and Down choose, Enter opens a folder or shows the file, whatever it is (30.14.0): text of any name, a .JPG or .PNG,
+ * a film's first picture, a sound's shape or its title, and the bytes of anything else. Up and Down scroll it; Enter again plays a sound in Music or a film in Movies. Backspace goes
  * up a folder (or closes the preview), Left goes to the sidebar, Right and Tab back to the list, Esc closes (the preview
  * first). A click chooses a row, a second click on it opens it. With no card or no JT/ folder the list is what the build
  * carries itself, the apps, and the status line says so.
@@ -15,6 +15,14 @@
 #include "jtsys.h"
 #include "libjt/text.h"
 #include "libjt/hires.h"
+#include "libjt/stdlib.h"
+#include "libjt/string.h"
+#include "libjt/avi.h"
+#include "libjt/wav.h"
+#include "libjt/id3.h"
+
+int jpeg_decode(const unsigned char *data, unsigned int len, unsigned char **out, unsigned int *w, unsigned int *h, unsigned int *channels);
+int png_decode(const unsigned char *data, unsigned int len, unsigned char **out, unsigned int *w, unsigned int *h, unsigned int *channels);
 
 /* 19.6.0: each colour is a pair, Dark's first; draw() asks the theme (jt_dark, JT_SYS_THEME) and so does the idle loop.
    26.25.0: Light is white and cool grey with a blue row, as Files on the PC. In Dark the focused selection (SEL) is lighter than the unfocused one (SELOFF),
@@ -45,17 +53,23 @@ static int dark JT_DATA;
 #define ROW_H  24
 #define FOOT_H 22
 #define MAX_E  64
-#define PV_MAX 2048
+#define PV_MAX 65536   /* what the text and byte views hold: the start of a longer file */
+#define FILE_MAX (3u * 1024u * 1024u)   /* the most of a picture, a sound or a film that is read to show it */
+#define WAVE 256
 #define PATH_MAX_LEN 62
 
-extern char _user_bss_end[];   /* the arena goes past the .bss, which user_c.ld puts right after the image */
-struct arena { struct jt_dirent de[MAX_E]; char pv[PV_MAX + 1]; };
+struct arena { struct jt_dirent de[MAX_E]; char pv[PV_MAX + 1]; unsigned char wave[WAVE]; };   /* on the heap */
 static struct arena *ar;
 
 static struct jt_window_info win;
 static char cwd[PATH_MAX_LEN + 1];   /* relative to JT/, "" is the root */
 static int nent, sel, top, builtin, focus_side, place, previewing, pv_len;
-static char pv_name[32];
+static char pv_name[32], pv_info[48], pv_song[64], pv_by[64], pv_path[PATH_MAX_LEN + 1];
+/* 30.14.0, Joshua: "files should be able to open any file, not just text", "natively view and render files too not just route to
+   the app". What `previewing` holds: how the open file is drawn, here, by what is in it and not by its name. */
+enum { PV_NONE, PV_TEXT, PV_PICTURE, PV_FILM, PV_SOUND, PV_BYTES };
+static int pv_top, pv_lines, pv_page, pv_wave, pv_more;
+static unsigned char *pv_rgb; static unsigned pv_w, pv_h, pv_ch;
 static int place_n;
 static const char *place_name[6], *place_dir[6];
 static int total_cut;
@@ -268,6 +282,76 @@ static void go_up(void) {
     say("finder: up\n");
     load();
 }
+/* ---- any file ---- */
+static int put_s(char *b, int k, int cap, const char *s) { while (*s && k < cap - 1) b[k++] = *s++; b[k] = 0; return k; }
+static int put_n(char *b, int k, int cap, unsigned v) { char t[12]; int n = 0; do t[n++] = (char)('0' + v % 10); while (v /= 10); while (n && k < cap - 1) b[k++] = t[--n]; b[k] = 0; return k; }
+static int is_text(const unsigned char *b, int n) {   /* no zero byte, and next to no control codes */
+    int odd = 0;
+    for (int i = 0; i < n; i++) { if (!b[i]) return 0; if (b[i] < 32 && b[i] != '\n' && b[i] != '\r' && b[i] != '\t' && b[i] != 12 && b[i] != 27) odd++; }
+    return odd * 50 <= n;
+}
+static int plain(char *b, int n) {   /* the text as the body face can draw it: UTF-8's quotes and dashes to ASCII, a tab to spaces, no \r */
+    int o = 0;
+    for (int i = 0; i < n; i++) {
+        unsigned char c = (unsigned char)b[i];
+        if (c == '\r') continue;
+        if (c == 0xE2 && i + 2 < n && (unsigned char)b[i + 1] == 0x80) { unsigned char d = (unsigned char)b[i + 2]; c = d == 0x98 || d == 0x99 ? '\'' : d == 0x9C || d == 0x9D ? '"' : d == 0x93 || d == 0x94 ? '-' : d == 0xA2 ? '*' : '.'; i += 2; }
+        else if (c >= 0xC0) { while (i + 1 < n && ((unsigned char)b[i + 1] & 0xC0) == 0x80) i++; c = '?'; }
+        else if (c < 32 && c != '\n') c = ' ';
+        b[o++] = (char)c;
+    }
+    b[o] = 0; return o;
+}
+static int first_frame(const unsigned char *b, unsigned n) {   /* a film's first picture */
+    struct avi a; struct avi_chunk c;
+    if (avi_open(&a, b, n) != AVI_OK) return -1;
+    while (avi_next(&a, &c) == 1) if (c.kind == AVI_VIDEO && c.len) return jpeg_decode(c.data, c.len, &pv_rgb, &pv_w, &pv_h, &pv_ch);
+    return -1;
+}
+static void sound(const unsigned char *b, unsigned n) {   /* a WAV's shape, or an MP3's own title and artist */
+    struct wav w; static int16_t s[512];
+    pv_wave = 0; pv_song[0] = pv_by[0] = 0;
+    if (wav_open(&w, b, n) == 0 && w.frames) {
+        for (int i = 0; i < WAVE; i++) {
+            int top = 0; unsigned got = wav_read16(&w, (unsigned)((unsigned long)w.frames * (unsigned)i / WAVE), s, 256);
+            for (unsigned k = 0; k < got; k++) { int v = s[k] < 0 ? -s[k] : s[k]; if (v > top) top = v; }
+            ar->wave[i] = (unsigned char)(top >> 8);
+        }
+        pv_wave = 1;
+    } else id3_tags(b, n, pv_song, sizeof pv_song, pv_by, sizeof pv_by);
+}
+static void show(const struct jt_dirent *d, const char *path) {
+    static const char *const what[] = { "", "text", "picture", "film", "sound", "bytes" };
+    const unsigned char *h = (const unsigned char *)ar->pv; int kind = kind_of(d), k = 0;
+    if (pv_rgb) { free(pv_rgb); pv_rgb = 0; }
+    pv_len = d->size ? jt_readat(path, 0, ar->pv, PV_MAX) : 0; pv_top = 0;
+    if (pv_len < 0) { say("finder: preview failed\n"); return; }
+    int riff = pv_len > 12 && !memcmp(h, "RIFF", 4), pic = pv_len > 3 && ((h[0] == 0xFF && h[1] == 0xD8) || !memcmp(h + 1, "PNG", 3));
+    int film = riff && !memcmp(h + 8, "AVI ", 4), song = kind == K_MUSIC || (riff && !memcmp(h + 8, "WAVE", 4));
+    previewing = PV_NONE;
+    if (pic || film || song) {
+        unsigned want = d->size < FILE_MAX ? d->size : FILE_MAX; unsigned char *b = malloc(want);
+        int n = b ? jt_readat(path, 0, b, want) : -1;
+        if (n > 0 && song) { sound(b, (unsigned)n); previewing = PV_SOUND; }
+        else if (n > 0 && (film ? first_frame(b, (unsigned)n) : h[0] == 0xFF ? jpeg_decode(b, (unsigned)n, &pv_rgb, &pv_w, &pv_h, &pv_ch) : png_decode(b, (unsigned)n, &pv_rgb, &pv_w, &pv_h, &pv_ch)) == 0 && pv_rgb && pv_w && pv_h)
+            previewing = film ? PV_FILM : PV_PICTURE;
+        if (b) free(b);
+    }
+    if (!previewing) previewing = is_text(h, pv_len) ? PV_TEXT : PV_BYTES;
+    pv_more = (previewing == PV_TEXT || previewing == PV_BYTES) && d->size > PV_MAX;
+    pv_info[0] = 0;
+    if (pv_rgb) { k = put_n(pv_info, k, 40, pv_w); k = put_s(pv_info, k, 40, " x "); k = put_n(pv_info, k, 40, pv_h); k = put_s(pv_info, k, 40, ", "); }
+    char sz[16]; size_str(d->size, sz); put_s(pv_info, k, 47, sz);
+    put_s(pv_name, 0, sizeof pv_name, d->name); put_s(pv_path, 0, sizeof pv_path, path);
+    say("finder: preview="); say(pv_name); say(" bytes="); say_num(pv_len); say("\n");
+    if (previewing == PV_TEXT) pv_len = plain(ar->pv, pv_len);
+    say("finder: view="); say(what[previewing]); if (pv_rgb) { say(" "); say_num((int)pv_w); say("x"); say_num((int)pv_h); } say("\n");
+}
+static void play(void) {   /* Enter on an open sound or film: its app plays it */
+    const char *app = previewing == PV_SOUND ? "music" : "movies";
+    say("finder: "); say(app); say("="); say(pv_path); say("\n");
+    if (jt_launch_with(app, pv_path) < 0) say("finder: launch refused\n");
+}
 static void open_sel(void) {
     if (builtin || sel < 0 || sel >= nent) return;
     struct jt_dirent *d = &ar->de[sel];
@@ -275,20 +359,7 @@ static void open_sel(void) {
     char path[PATH_MAX_LEN + 1];
     join(path, cwd, d->name);
     if (d->is_dir) { int k = 0; for (; path[k]; k++) cwd[k] = path[k]; cwd[k] = 0; load(); return; }
-    if (kind_of(d) == K_MUSIC) {   /* 7.7.0: a song opens in Music, which plays it */
-        say("finder: music="); say(path); say("\n");
-        if (jt_launch_with("music", path) < 0) say("finder: music refused\n");
-        return;
-    }
-    if (kind_of(d) != K_TXT) return;
-    int n = jt_readfile(path, ar->pv, PV_MAX);
-    if (n < 0) { say("finder: preview failed\n"); return; }
-    pv_len = n; ar->pv[n] = 0;
-    for (int i = 0; i < n; i++) if ((unsigned char)ar->pv[i] < 32 && ar->pv[i] != '\n') ar->pv[i] = ' ';
-    int k = 0; for (; d->name[k] && k < 31; k++) pv_name[k] = d->name[k];
-    pv_name[k] = 0;
-    previewing = 1;
-    say("finder: preview="); say(pv_name); say(" bytes="); say_num(n); say("\n");
+    show(d, path);
 }
 
 /* ---- drawing ---- */
@@ -308,33 +379,71 @@ static int crumbs(int px) {
     }
 }
 static int visible(void) { return ((int)win.height - TOP_H - FOOT_H) / ROW_H; }
-static void draw_preview(int x0) {
-    int w = (int)win.width - x0 - 24, y = TOP_H + 14, lh = jt_text_height(JT_FACE_BODY) + 3;
-    char pvb[48];
-    text_at(JT_FACE_BOLD, x0 + 12, y + 8, INK, pretty(pv_name, 0, pvb));
-    y += 26;
-    fill(x0 + 12, y - 5, w, 1, RULE);
-    char line[96]; int ln = 0;
-    for (int i = 0; i <= pv_len && y + lh < (int)win.height - FOOT_H; i++) {
+static void draw_text(int x, int y0, int w, int bottom) {   /* wrapped at the last space; pv_top lines are above the window */
+    int lh = jt_text_height(JT_FACE_BODY) + 3, y = y0 - pv_top * lh, ln = 0, lines = 0; char line[96];
+    for (int i = 0; i <= pv_len; i++) {
         char c = i < pv_len ? ar->pv[i] : '\n';
-        int flush = (c == '\n');
+        int flush = c == '\n', cut = ln;
         if (!flush) {
             line[ln] = c; line[ln + 1] = 0;
-            if (ln >= 94 || jt_text_width(JT_FACE_BODY, line) > w) {   /* wrap at the last space when there is one */
-                int cut = ln; while (cut > 0 && line[cut] != ' ') cut--;
-                if (cut == 0) cut = ln;
-                char keep[96]; int kn = 0;
-                for (int k = cut + (line[cut] == ' '); k <= ln; k++) keep[kn++] = line[k];
-                line[cut] = 0;
-                text_at(JT_FACE_BODY, x0 + 12, y + lh / 2, INK, line); y += lh;
-                for (int k = 0; k < kn; k++) line[k] = keep[k];
-                ln = kn; line[ln] = 0;
-                if (y + lh >= (int)win.height - FOOT_H) break;
-                continue;
-            }
-            ln++;
-        } else { line[ln] = 0; if (ln) text_at(JT_FACE_BODY, x0 + 12, y + lh / 2, INK, line); y += lh; ln = 0; }
+            if (ln < 94 && jt_text_width(JT_FACE_BODY, line) <= w) { ln++; continue; }
+            while (cut > 0 && line[cut] != ' ') cut--;
+            if (cut == 0) cut = ln;
+        }
+        char keep[96]; int kn = 0;
+        if (!flush) for (int k = cut + (line[cut] == ' '); k <= ln; k++) keep[kn++] = line[k];
+        line[cut] = 0;
+        if (cut && y >= y0 && y + lh <= bottom) text_at(JT_FACE_BODY, x, y + lh / 2, INK, line);
+        y += lh; lines++;
+        for (int k = 0; k < kn; k++) line[k] = keep[k];
+        ln = kn; line[ln] = 0;
     }
+    pv_lines = lines; pv_page = (bottom - y0) / lh;
+}
+static void draw_bytes(int x, int y0, int w, int bottom) {   /* what no one knows how to draw, as it is: the place, the bytes, the letters among them */
+    static const char hex[] = "0123456789abcdef";
+    int lh = jt_text_height(JT_FACE_BODY) + 3, per = w >= 66 + 16 * 32 ? 16 : 8;
+    pv_lines = (pv_len + per - 1) / per; pv_page = (bottom - y0) / lh;
+    for (int r = 0; r < pv_page && (pv_top + r) * per < pv_len; r++) {
+        int at = (pv_top + r) * per, cy = y0 + r * lh + lh / 2; char t[7];
+        for (int k = 0; k < 5; k++) t[k] = hex[at >> (16 - 4 * k) & 15];
+        t[5] = 0; text_at(JT_FACE_BODY, x, cy, FADE, t);
+        for (int i = 0; i < per && at + i < pv_len; i++) {
+            unsigned char b = (unsigned char)ar->pv[at + i];
+            t[0] = hex[b >> 4]; t[1] = hex[b & 15]; t[2] = 0; text_at(JT_FACE_BODY, x + 58 + i * 21, cy, b ? INK : FADE, t);
+            t[0] = b > 32 && b < 127 ? (char)b : '.'; t[1] = 0; text_at(JT_FACE_BODY, x + 66 + per * 21 + i * 10, cy, DIM, t);
+        }
+    }
+}
+static void draw_picture(int x, int y, int w, int h) {   /* fitted and centred, in the screen's own pixels, as Photos does; never blown up past twice */
+    int k = jt_scale(&win), W = (int)win.width * k;
+    x *= k; y *= k; w *= k; h *= k;
+    int dw = w, dh = (int)((long)pv_h * w / pv_w);
+    if (dh > h) { dh = h; dw = (int)((long)pv_w * h / pv_h); }
+    if (dw > (int)pv_w * 2 * k) { dw = (int)pv_w * 2 * k; dh = (int)pv_h * 2 * k; }
+    x += (w - dw) / 2; y += (h - dh) / 2;
+    for (int j = 0; j < dh; j++) {
+        unsigned *row = win.pixels + (unsigned)(y + j) * (unsigned)W; const unsigned char *src = pv_rgb + (unsigned long)((unsigned)j * pv_h / (unsigned)dh) * pv_w * pv_ch;
+        for (int i = 0; i < dw; i++) {
+            const unsigned char *p = src + (unsigned)i * pv_w / (unsigned)dw * pv_ch;
+            row[x + i] = pv_ch >= 3 ? (unsigned)p[0] << 16 | (unsigned)p[1] << 8 | p[2] : p[0] * 0x010101u;
+        }
+    }
+}
+static void draw_preview(int x0) {
+    int w = (int)win.width - x0 - 24, x = x0 + 12, y = TOP_H + 14, bottom = (int)win.height - FOOT_H - 4; char pvb[48], nm[48];
+    int iw = jt_text_width(JT_FACE_BODY, pv_info);
+    fit(nm, sizeof nm, pretty(pv_name, 0, pvb), w - iw - 24);
+    text_at(JT_FACE_BOLD, x, y + 8, INK, nm);
+    text_at(JT_FACE_BODY, x + w - iw, y + 8, DIM, pv_info);
+    y += 26; fill(x, y - 5, w, 1, RULE);
+    if (previewing == PV_TEXT) draw_text(x, y, w, bottom);
+    else if (previewing == PV_BYTES) draw_bytes(x, y, w, bottom);
+    else if (previewing == PV_SOUND) {
+        int mid = (y + bottom) / 2, half = (bottom - y) * 2 / 5;
+        if (!pv_wave) { text_at(JT_FACE_BOLD, x, mid - 10, INK, pv_song[0] ? pv_song : nm); text_at(JT_FACE_BODY, x, mid + 12, DIM, pv_by[0] ? pv_by : "A song"); }
+        else for (int i = 0; i < w / 4; i++) { int v = ar->wave[i * WAVE / (w / 4)] * half / 128; fill(x + i * 4, mid - v, 3, v * 2 + 1, TINT[K_MUSIC]); }
+    } else draw_picture(x, y + 4, w, bottom - y - 8);
 }
 static void draw(void) {
     int W = (int)win.width, H = (int)win.height;
@@ -385,7 +494,7 @@ static void draw(void) {
     fill(x0, H - FOOT_H, W - x0, 1, RULE);
     char st[80]; int q = 0;
     if (builtin) { const char *t = "No card or no JT folder: showing the apps built in"; for (; t[q]; q++) st[q] = t[q]; }
-    else if (previewing) { const char *t = "Read only. Backspace to close"; for (; t[q]; q++) st[q] = t[q]; }
+    else if (previewing) { const char *t = previewing == PV_SOUND ? "Enter plays it in Music. Backspace to close" : previewing == PV_FILM ? "Enter plays it in Movies. Backspace to close" : pv_more ? "The first 64 KB. Backspace to close" : "Read only. Backspace to close"; for (; t[q]; q++) st[q] = t[q]; }
     else {
         int v = nent; char nb[12]; int n = 0;
         do { nb[n++] = (char)('0' + v % 10); v /= 10; } while (v);
@@ -404,7 +513,17 @@ static void select_row(int i) {
 /* Returns 1 when the window should close. */
 static int on_key(int k) {
     if (k == JT_KEY_ESC) { if (previewing) { previewing = 0; return 0; } return 1; }
-    if (previewing) { if (k == 8 || k == 127 || k == JT_KEY_LEFT || k == JT_KEY_ENTER) previewing = 0; return 0; }
+    if (previewing) {
+        int most = pv_lines > pv_page ? pv_lines - pv_page : 0;
+        if (k == JT_KEY_ENTER && (previewing == PV_SOUND || previewing == PV_FILM)) play();
+        else if (k == 8 || k == 127 || k == JT_KEY_LEFT || k == JT_KEY_ENTER) previewing = 0;
+        else if (previewing == PV_TEXT || previewing == PV_BYTES) {
+            pv_top += k == JT_KEY_DOWN ? 1 : k == JT_KEY_UP ? -1 : k == ' ' ? pv_page - 1 : 0;
+            if (pv_top > most) pv_top = most;
+            if (pv_top < 0) pv_top = 0;
+        }
+        return 0;
+    }
     if (k == '`') { say("finder: crashing on purpose\n"); *(volatile int *)0 = 1; }
     if (k == '\t') { focus_side = !focus_side && !builtin; return 0; }
     if (k == JT_KEY_LEFT) { if (!builtin) focus_side = 1; return 0; }
@@ -444,7 +563,8 @@ __attribute__((section(".text.start"), used))
 void _start(int argc, char **argv) {
     (void)argc; (void)argv;
     if (jt_window_open_hires(&win) != 0 || !win.pixels) { say("finder: no window\n"); jt_exit(1); }
-    ar = (struct arena *)(((unsigned long)_user_bss_end + 15ul) & ~15ul);
+    ar = malloc(sizeof *ar);
+    if (!ar) { say("finder: no memory\n"); jt_exit(1); }
     say("finder: window "); say_num((int)win.width); say("x"); say_num((int)win.height); say("\n");
     find_places();
     go_place(0);
@@ -474,7 +594,7 @@ void _start(int argc, char **argv) {
         if (ev.kind == JT_EV_CLICK) {
             if (ev.a < 0 || ev.b < 0 || ev.a >= (int)win.width || ev.b >= (int)win.height) break;   /* the red dot */
             on_click(ev.a, ev.b);
-        } else if (ev.kind == JT_EV_KEY) {
+        } else if (ev.kind == JT_EV_KEY || (ev.kind == JT_EV_BACK && (ev.a = 8))) {   /* "go back" is Backspace here: the open file shuts, or a folder up */
             if (on_key(ev.a)) break;
         }
         draw(); flags = JT_POLL_PRESENT;

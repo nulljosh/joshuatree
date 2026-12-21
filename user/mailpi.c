@@ -287,7 +287,8 @@ void _start(int argc, char **argv) {
             else if (k == JT_KEY_RIGHT) set_box(box + 1);
             else if (k == 'd' && opened >= 0) drop_draft();
             else if (k == JT_KEY_ENTER) { if (!count || (opened >= 0 && msgs[opened].sent == 2)) { sign_in(); continue; } open_row(sel); }
-        } else if (ev.kind == 6) {   /* JT_EV_RELOAD (user/notes.c) */
+        } else if (ev.kind == JT_EV_BACK) opened = -1;   /* "go back": the list again */
+        else if (ev.kind == 6) {   /* JT_EV_RELOAD (user/notes.c) */
             opened = -1; load(); rebuild(); newest_draft(); say("mail: reloaded n=", count);
         } else { flags = JT_POLL_PRESENT; continue; }
         draw();

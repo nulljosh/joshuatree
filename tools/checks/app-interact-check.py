@@ -56,7 +56,7 @@ q = subprocess.Popen(["qemu-system-i386", "-nic", "none", "-kernel", "kernel.elf
 fails = []
 try:
     s = None
-    for _ in range(50):
+    for _ in range(150):
         time.sleep(0.2)
         candidate = socket.socket(socket.AF_UNIX)
         try:

@@ -561,6 +561,7 @@ static void br_nav(int what) {   /* 0 back, 1 forward, 2 reload */
     con_quiet = 1; uart_puts("browser: "); uart_puts(word[what]); uart_putc('\n');
     br_run(word[what]);
 }
+void browser_back(void) { br_nav(0); }   /* 30.15.0: "go back", said to Samantha (samsee.h) */
 static void br_follow(unsigned n) {   /* link n, as a click on it would */
     const char *l = browser_link(n);
     if (browser_field_kind(n) >= 3 && browser_field_kind(n) <= 5) {   /* 6.28.0: a checkbox, radio or select changes in place; the status line says how */

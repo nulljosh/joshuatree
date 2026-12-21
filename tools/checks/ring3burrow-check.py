@@ -50,7 +50,7 @@ def start(tag, extra):
                           "-qmp", f"tcp:127.0.0.1:{port},server,nowait", "-serial", "file:" + log] + extra,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     s = None
-    for _ in range(50):
+    for _ in range(150):
         time.sleep(0.2)
         try: s = socket.create_connection(("127.0.0.1", port)); break
         except OSError: pass

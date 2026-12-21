@@ -1438,7 +1438,7 @@ int ufile_launch_take(char *name, char *arg);   /* ufile.c */
 int ufile_notify_take(char *out);   /* ufile.c */
 void menubar_app_notice(const char *m);   /* desk.c */
 void ufile_args_next(const char *s, unsigned n);
-int app_dock(const char *name);                  /* appwin.c */
+int app_dock(const char *name); int app_tell(const char *name, const char *words, unsigned n);   /* appwin.c */
 unsigned long sched_worst;   /* 8.6.0: `sched` in the Terminal reads it and starts again */
 unsigned app_held;   /* 13.23.1: passes app_tick skipped for a held window (ptrburst's check reads it) */
 void app_tick(void) {   /* every app with something to do gets its turn: it runs until it yields, exits or faults, and a fault ends that app alone */
@@ -1455,6 +1455,7 @@ void app_tick(void) {   /* every app with something to do gets its turn: it runs
             unsigned n = 0; while (arg[n]) n++;
             ufile_args_next(arg, n);
             con_quiet = 1; uart_puts("launch "); uart_puts(nm); uart_putc(' '); uart_puts(arg); uart_putc('\n');
+            if (n) app_tell(nm, arg, n);   /* 30.14.0: open already: it gets the words too, not only the front */
             if (!app_dock(nm)) { con_quiet = 1; uart_puts("launch: no such app\n"); }
             ufile_args_next("", 0);
         }
