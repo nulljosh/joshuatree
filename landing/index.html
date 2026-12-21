@@ -753,6 +753,7 @@ p,li,.sub{text-wrap:pretty}
     .sam-grid { gap: var(--s32); width: 100%; } .sam-facts p { margin-bottom: var(--s12); }
     .sam-grid video { width: min(100%, 46svh * 1852 / 758); margin-inline: auto; }
     .film-section { max-width: 1200px; width: 100%; } .film-section .ad-video { width: min(100%, (100svh - 250px) * 16 / 9); margin-inline: auto; }
+    .vice-section .ad-video { width: min(100%, (100svh - 250px) * 1040 / 734); }   /* 30.17.1: the game's window, not 16:9 */
     .apps-section { width: 100%; } .apps-section .tile-grid { width: min(100%, (100svh - 330px) * 2.83); }
     #pi { width: 100%; } .build-section { width: 100%; }
     .build-section .build-film { width: min(100%, 52svh * 1.6); margin: var(--s16) auto 0; } .build-how { margin-top: var(--s16); }
@@ -903,6 +904,13 @@ p,li,.sub{text-wrap:pretty}
     <div class="tile"><video class="loop" src="app-blackcomb.mp4" poster="app-blackcomb.webp" muted loop playsinline preload="none" width="1040" height="734" role="img" aria-label="Blackcomb, the web browser, with this page open in it"></video><p><strong>Blackcomb.</strong> A web browser with its own engine. That is this page in it.</p></div>
     <div class="tile"><video class="loop" src="app-depths.mp4" poster="app-depths.webp" muted loop playsinline preload="none" width="1040" height="734" role="img" aria-label="Depths, a first-person maze with brick walls, a map in the corner"></video><p><strong>Depths.</strong> Six levels down, in 3D, with things that bite.</p></div>
   </div>
+</section>
+
+<!-- 30.17.1: Vancouver Vice, filmed in the Pi's desktop playing itself (b): tools/film/vice_story.py's machine, cut by tools/film/vice_loop.py -->
+<section class="film-section vice-section reveal" id="vice" aria-label="Vancouver Vice">
+  <h2>Vancouver Vice, in 3D.</h2>
+  <p class="sub">A city with people, traffic, day, night and rain, and eight missions. Press b and it plays itself.</p>
+  <video class="loop ad-video" src="vice.mp4" poster="vice.webp" muted loop playsinline preload="none" width="1040" height="734" role="img" aria-label="Vancouver Vice playing itself on Joshua Tree: its window on the desktop, a green car chasing through Vancouver by the water, a round map and the speed in the corners"></video>
 </section>
 
 <section class="app-features reveal" id="pi" aria-label="Raspberry Pi">
@@ -1098,7 +1106,7 @@ p,li,.sub{text-wrap:pretty}
     </div>
   </nav>
   <div class="foot-bar">
-    <p class="foot-meta">Joshua Tree v<span data-fact="version">30.17.0</span> &middot; Apache License 2.0 &middot; &copy; 2026 Joshua Trommel &middot; Made with <span class="heart">&hearts;</span> in Vancouver, BC</p>
+    <p class="foot-meta">Joshua Tree v<span data-fact="version">30.17.1</span> &middot; Apache License 2.0 &middot; &copy; 2026 Joshua Trommel &middot; Made with <span class="heart">&hearts;</span> in Vancouver, BC</p>
   </div>
   <div class="foot-landscape" aria-hidden="true"><canvas></canvas></div>
 </footer>

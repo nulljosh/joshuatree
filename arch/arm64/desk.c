@@ -508,6 +508,12 @@ void menubar_wifi(int state) {
         lx = wx - sg(6) - tw;
         text_draw(2, pc, lx, (mb + sg(8)) / 2, sg(120), fb_color(BAR_INK), fb, fb_pitch, W, H);
     }
+    if (current_user[0]) {   /* 30.17.1, Joshua's board test: who is signed in sits at the right, left of the status icons as on a Mac, in the theme's ink (at the left in a fixed dark grey it was dark on dark) */
+        unsigned ink = BAR_INK; int tw = text_width(2, current_user, sg(120));
+        lx -= sg(16) + tw;
+        text_draw(2, current_user, lx, (mb + sg(8)) / 2, sg(120), fb_color(ink), fb, fb_pitch, lx + tw, H);
+        static int said_at; if (said_at != lx) { said_at = lx; con_quiet = 1; uart_puts("menubar name "); uart_dec((unsigned)lx); uart_putc('-'); uart_dec((unsigned)(lx + tw)); uart_puts(" ink "); uart_hex(ink); uart_putc('\n'); }
+    }
     if (mb_mic) {   /* voice mode is listening (ask.c): an accent microphone left of the status icons, a capsule on a stem */
         int mx = lx - sg(12) - isz, cw = isz * 2 / 5, ch = isz * 3 / 5, cx0 = mx + (isz - cw) / 2;
         unsigned t = fb_color(ui_accent);
@@ -802,7 +808,6 @@ static void desktop_chrome(void) {   /* the mark, the status icons and the quiet
     int W = (int)fb_w, H = (int)fb_h, mb = sg(MENUBAR_H);
     if (text_ok) {
         menu_mark_paint(sg(24), mb / 2, sg(20), BAR_INK);   /* the mark in the corner, the i386 menu bar's */
-        if (current_user[0]) text_draw(1, current_user, sg(44), (mb + sg(8)) / 2, sg(130), fb_color(0x003A3A3C), fb, fb_pitch, W, H);   /* 4.9.0: who is signed in, after the mark (26.21.0: the name "Joshua Tree" went, the mark says it); 15.12.0: dark grey, the sand accent could not be read on the board */
         menubar_wifi(mb_wifi < 0 ? 1 : mb_wifi);   /* replaces the ARM64 badge: wifi.c moves it along as the chip comes up */
     } else uart_puts(heap_oom ? "oom text\n" : "M1d text FAIL\n");
 }
