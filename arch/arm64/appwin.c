@@ -84,6 +84,7 @@ static void app_title(const struct user_app *c, char t[16]) {   /* the name on i
     for (const char *p = c ? c->name : "app"; *p && n < 15; p++, n++) t[n] = n ? *p : (char)(*p & ~32);   /* "calendar" is titled Calendar */
     t[n] = 0;
     if (n == 6 && t[0] == 'F' && t[1] == 'i' && t[2] == 'n' && t[3] == 'd') { t[2] = 'l'; t[3] = 'e'; t[4] = 's'; t[5] = 0; }   /* 26.28.0: finder is Files, as its dock tile says */
+    if (n == 4 && t[0] == 'V' && t[1] == 'i' && t[2] == 'c' && t[3] == 'e') for (n = 0; n < 15 && (t[n] = "Vancouver Vice"[n]); n++) {}   /* 30.22.1: the game's whole name, as in Spotlight */
     if (n == 8 && t[0] == 'H' && t[7] == 'i') t[6] = 'p';   /* hamurabi is shown as Hamurapi (the store name Hamurabi was taken) */
 }
 void app_paint(void) {   /* the frame, then the last frame the app presented */

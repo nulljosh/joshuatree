@@ -140,6 +140,7 @@ static char version[64];                 /* "hci 9 lmp 9 sub 0x6119 rev 0x183", 
 static const char *why = "";             /* what stopped Bluetooth, for `bt` */
 static unsigned acl_in, rx_err, rx_junk; /* ACL packets heard, receive errors, bytes outside a packet */
 static int rc_on;                        /* a reconnect run is under way: a try that ends without a link schedules the next */
+static int rc_boot; static unsigned long rc_boot_end;   /* 30.22.1: the saved mouse has not been back since the start, and until when the menu bar says so */
 static unsigned rc_n, rc_blind;          /* tries made in the current (or last) run; how many before it only listens */
 static char rc_err[48];                  /* what the last try ended with, for `bt status`: no address, no key */
 
@@ -686,7 +687,7 @@ static void on_att(const unsigned char *p, unsigned n) {
                 pend_op = OP_CONN_UPDATE; pend_n = 14; pend_p[0] = (unsigned char)handle; pend_p[1] = (unsigned char)(handle >> 8);
                 for (int i = 0; i < 12; i++) pend_p[2 + i] = q[i];
             }
-            st = MOUSE; gs = 5; until = FOREVER; rc_on = 0; wifi_release(); to_term = 0;   /* Wi-Fi back first, so its lines land in the Terminal */
+            st = MOUSE; gs = 5; until = FOREVER; rc_on = rc_boot = 0; wifi_release(); to_term = 0;   /* Wi-Fi back first, so its lines land in the Terminal */
         } else if (op == 0x01 && n >= 5) { put("bt: the mouse would not send reports, error "); put_hex(p[4]); fail(0); }
     }
 }
@@ -893,6 +894,7 @@ static void step(void) {
         { struct btp r;
           if (pair_load(&r)) {   /* a saved mouse: no scan, no pairing */
               put("bt: ready, reconnecting "); put(r.name[0] ? r.name : "the saved mouse"); put(", wake it"); say();
+              rc_boot = !has(r.name, "key", 3); rc_boot_end = now() + ms(180000);   /* a keyboard is not moved to wake it */
               wipe(&r, sizeof r); rc_begin(0, RC_DIALS); return;
           }
           wipe(&r, sizeof r); }
@@ -1052,6 +1054,9 @@ void bt_poll(void) {
 }
 
 int bt_starting(void) { return st == STARTING; }
+/* 30.22.1: after a restart a Bluetooth mouse sleeps until it is moved, and until then the desktop looks frozen: the menu bar says what
+   to do (desk.c), for three minutes at most, and not once somebody pairs or forgets one. */
+int bt_seeking(void) { return rc_boot && rc_on && (long)(rc_boot_end - now()) > 0; }
 int bt_has_pairing(void) { struct btp r; return pair_load(&r); }   /* 8.9.0: a saved mouse, so boot shows the arrow before it reconnects */
 /* 7.5.3, 15.1.2: what can still wake the screen: the mouse, connected or being dialled back (a mouse naps and drops its link after a
    few idle minutes, and counting only MOUSE kept the saver off for good), or the saved keyboard btc.c listens for. */

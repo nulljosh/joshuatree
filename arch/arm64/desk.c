@@ -448,6 +448,8 @@ void clock_local(unsigned long utc, unsigned *hh, unsigned *mm, unsigned *mon, u
    saved bare bar back first, so old pixels never show through. */
 #define WIFI_INK BAR_INK   /* 18.12.0: the theme's bar ink (theme.h); Light's is 0x001C1C1E */
 static int mb_mic;
+int bt_seeking(void);   /* bt.c */
+static int mb_seek; static const char SEEK[] = "Looking for your mouse, move it";   /* 30.22.1 */
 int reader_on;   /* 10.0.0: the screen reader, below menubar_notify */
 void menubar_mic(int on) {   /* ask.c: voice mode started or ended; the bar is redrawn with or without the mark */
     if (mb_mic == (on != 0)) return;
@@ -522,12 +524,13 @@ void menubar_wifi(int state) {
         fb_rect(mx + isz / 2 - sg(1), iy + ch, sg(2), isz - ch - sg(2), t);
         fb_rect(cx0 - sg(1), iy + isz - sg(2), cw + sg(2), sg(2), t);
     }
-    if (reader_on && !notice.text[0]) {   /* 10.0.0: the screen reader's mark, in words, left of the status icons */
+    const char *say = notice.text[0] ? notice.text : mb_seek ? SEEK : "";   /* a notice first, then the mouse */
+    if (reader_on && !say[0]) {   /* 10.0.0: the screen reader's mark, in words, left of the status icons */
         int rx = (mb_mic ? lx - sg(12) - isz : lx) - sg(16), tw = text_width(2, tr(S_READER_ON), sg(120));
         text_draw(2, tr(S_READER_ON), rx - tw, (mb + sg(8)) / 2, sg(120), fb_color(BAR_INK), fb, fb_pitch, rx, H);
     }
     focus_hit[0] = focus_hit[1] = 0;
-    if (focus_on && !notice.text[0]) {   /* 13.7.0: left of the reader's mark when both are up */
+    if (focus_on && !say[0]) {   /* 13.7.0: left of the reader's mark when both are up */
         int fx = (mb_mic ? lx - sg(12) - isz : lx) - sg(16) - (reader_on ? text_width(2, tr(S_READER_ON), sg(120)) + sg(12) : 0), tw = text_width(2, "Focus", sg(120));
         text_draw(2, "Focus", fx - tw, (mb + sg(8)) / 2, sg(120), fb_color(BAR_INK), fb, fb_pitch, fx, H);
         focus_hit[0] = fx - tw - sg(5); focus_hit[1] = fx + sg(5);
@@ -547,8 +550,8 @@ void menubar_wifi(int state) {
         }
     }
     int nx = mb_x0 + sg(12), nw = lx - sg(16) - nx;
-    if (notice.text[0] && nw > 0)
-        text_draw(2, notice.text, nx, (mb + sg(8)) / 2, sg(120), fb_color(BAR_INK), fb, fb_pitch, nx + nw, H);
+    if (say[0] && nw > 0)
+        text_draw(2, say, nx, (mb + sg(8)) / 2, sg(120), fb_color(BAR_INK), fb, fb_pitch, nx + nw, H);
     fb_flush(mb_x0, 0, W - mb_x0, mb);
 }
 int menubar_click(int x, int y) {
@@ -720,6 +723,10 @@ void menubar_tick(void) {   /* the poll loop calls this; it redraws only when th
     if (notice_expire(&notice, notice_now())) {
         cur_hide(); menubar_wifi(mb_wifi); cur_show();
         uart_puts("notice cleared\n");
+    }
+    if (mb_seek != bt_seeking()) {
+        mb_seek = !mb_seek; cur_hide(); menubar_wifi(mb_wifi); cur_show();
+        uart_puts(mb_seek ? "menubar: looking for the mouse\n" : "menubar: the mouse line is gone\n");
     }
     timer_tick();
     cal_tick();

@@ -523,11 +523,11 @@ static void walker(struct ped *p) {
     int nx = p->x + DX[d] * sp, ny = p->y + DY[d] * sp; p->step = (p->step & 1024) | ((p->step + sp) & 1023);
     if (sq(nx, ny) || at(nx / Q, ny / Q) == 'R') { p->dir = (unsigned char)((d + 2) & 3); p->step &= ~1024; } else { p->x = nx; p->y = ny; }
 }
-static int wheel JT_DATA = 0;   /* where the wheel is, -256 to 256: full lock takes a sixth of a second, so a tap is a nudge and a held key a turn */
+static int wheel JT_DATA = 0;   /* where the wheel is, -256 to 256: full lock takes a third of a second in a car and half that on foot, so a tap is a nudge and a held key a turn */
 static void tick(void) {
     int fwd = hold[0] > 0, back = hold[1] > 0, turn = (hold[3] > 0) - (hold[2] > 0);
     if (title) { daytick = DAY * 1940 / 2400; title++; }
-    { int to = turn * 256 - wheel, by = bot ? 512 : turn * wheel < 0 || !turn ? 48 : 16; wheel += to > by ? by : to < -by ? -by : to; }   /* back to the middle twice as quick */
+    { int to = turn * 256 - wheel, by = bot ? 512 : turn * wheel < 0 || !turn ? 48 : driving >= 0 ? 8 : 16; wheel += to > by ? by : to < -by ? -by : to; }   /* back to the middle quicker still. 30.22.1, Joshua: "the driving is a little sensitive": 8 a tick in a car, so a tap changes lane and no more */
     if (driving >= 0) {
         struct car *c = &cars[driving]; gait = 0;
         c->v += (fwd ? c->v < 0 ? 9 : 5 - c->v / (KTOP[c->kind] / 3) : 0) - (back ? c->v > 0 ? 9 : 3 : 0);
