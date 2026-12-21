@@ -80,7 +80,7 @@ HOST = r"""
 #include <strings.h>
 #define ASK_MAX 200
 static const char *said; static unsigned said_n; static char did[300]; static int vol;
-void kputs(const char *s) { (void)s; }
+static void talk_hear(const char *s, unsigned n) { (void)s; (void)n; } void kputs(const char *s) { (void)s; }
 static void say_wrapped(const char *p, const char *s, unsigned n) { (void)p; (void)s; (void)n; }
 static char sum[300]; int calc_eval_str(const char *s, int d, char *o) { (void)d; snprintf(sum, sizeof sum, "%s", s); o[0] = 0; return 0; }
 int sd_ready(void) { return 1; }

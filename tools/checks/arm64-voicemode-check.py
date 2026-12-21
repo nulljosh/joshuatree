@@ -4,7 +4,9 @@ microphone: a tone stands in). QMP holds the key down: the UART must say "voice:
 release must say "voice: released", "mic mark off", post whole 16-bit samples to /api/stt on a stand-in for Turing
 (turing_stub.py, over TLS) with no Authorization and print "you: tell me a joke", which reaches its /api/chat as the
 question; with /api/stt refusing (500) the Terminal says so and nothing is asked. The two taps leave no spaces: a line typed around the hold comes out
-as "hi" alone. A quick double tap without the hold stays two spaces. Skips where clang, ld.lld, openssl or qemu is missing.
+as "hi" alone. 30.19.0: a question she heard is answered out loud (/api/speak gets the whole answer once, and every sample is queued), a
+typed one is not until `/voice on`; in her window one hold on an empty line is enough, and it hushes her in the middle of a clip.
+Discriminating: talk_begin never told the question was heard, or the hush left out, and a named case fails. A quick double tap without the hold stays two spaces. Skips where clang, ld.lld, openssl or qemu is missing.
 Usage: tools/checks/arm64-voicemode-check.py   (from the repo root)
 """
 import http.server, json, os, shutil, socket, subprocess, sys, tempfile, time
@@ -21,13 +23,15 @@ def check(what, ok, detail=""):
     print(("  ok: " if ok else "  FAIL: ") + what + ("" if ok or not detail else " :: " + detail))
     if not ok: fails.append(what)
 
-calls, heard, refuse = [], [], [False]
+calls, heard, spoke, refuse = [], [], [], [False]
+CLIP = bytes(128 + (i // 8 % 2) * 60 for i in range(16000 * 12))   # twelve seconds, so there is time to talk over her
 class Service(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         raw = self.rfile.read(int(self.headers.get("Content-Length", "0"))); st, ct = 200, "text/plain"
         if self.path == "/api/stt":
             heard.append((self.headers.get("Authorization"), len(raw)))
             st, body = (500, b"busy") if refuse[0] else (400, b"bad body") if len(raw) % 2 or len(raw) < 8000 else (200, b"tell me a joke")
+        elif self.path == "/api/speak": spoke.append(json.loads(raw)); ct, body = "application/octet-stream", CLIP
         else:
             calls.append((self.path, json.loads(raw)["messages"][-1]["content"])); ct = "application/json"
             body = json.dumps({"model": "samantha", "message": {"role": "assistant", "content": "Here is one. DONEWORD"}, "done": True}).encode()
@@ -98,6 +102,7 @@ try:
     check("the level bar is drawn while held", "listening [" in out2 and "release to send" in out2, out2[-300:])
     check("the release sends the samples to the service, no Authorization", "voice: released" in out3 and len(heard) == 1 and heard[0][0] is None and heard[0][1] >= 8000, repr(heard) + out3[-300:])
     check("the words came back and reached sam", "you: tell me a joke" in out3 and calls == [("/api/chat", "tell me a joke")], repr(calls) + out3[-300:])
+    check("she says the answer out loud, all of it in one clip", b.wait_for("voice: 192000 samples", 20) and spoke == [{"text": "Here is one. DONEWORD", "format": "pcm8"}], repr(spoke))
     check("the mic mark went away", "mic mark off" in out3, out3[-300:])
     b.key("ret"); time.sleep(0.5)
     out4 = b.uart()
@@ -109,10 +114,28 @@ try:
     b.wait_for("hear: no words", 30); time.sleep(0.5)
     out5 = b.uart()[len(out4):]
     check("a refusal is reported and sam is not asked", "hear: 10.0.2.2 said 500" in out5 and "hear: no words" in out5 and len(heard) == 1 and not calls, out5[-300:])
+    # a typed question is answered in writing, until she is told to talk
+    refuse[0] = False; del spoke[:]; n = b.uart().count("DONEWORD"); b.ask("sam hello"); b.wait_for("DONEWORD", 30, n + 1); time.sleep(2)
+    check("a typed question is not answered out loud", len(calls) == 1 and not spoke, repr((calls, spoke)))
+    b.ask("sam"); b.wait_for("face: on", 10); time.sleep(0.5)
+    b.key("slash"); b.ask("voice on"); time.sleep(0.5); b.wait_for("voice: 192000 samples", 20, 2)
+    check("/voice on says so, out loud", [x["text"] for x in spoke] == ["I'll answer out loud."], repr(spoke))
+    n = b.uart().count("DONEWORD"); b.ask("hello again"); b.wait_for("DONEWORD", 30, n + 1); b.wait_for("voice: 192000 samples", 20, 3); time.sleep(1.5)
+    check("then a typed question is, and the new question hushed her", [x["text"] for x in spoke][1:] == ["Here is one. DONEWORD"] and b.uart().count("voice: hushed") >= 1, repr(spoke) + b.uart()[-300:])
+    n, k = len(b.uart()), b.uart().count("voice: listening"); space(True); on = b.wait_for("voice: listening", 5, k + 1); time.sleep(0.6); mid = b.uart()[n:]; space(False)
+    check("in her window one hold is enough, and it hushes her", on and "voice: hushed" in mid, mid[-300:])
+    n = len(b.uart()); b.wait_for("voice: 192000 samples", 40, 4); time.sleep(1); out6 = b.uart()[n:]
+    lips = [int(v) for v in __import__("re").findall(r"face: mouth=(\d+)", out6)]
+    check("she answers that one, and her mouth moves with it", "you: tell me a joke" in out6 and len(spoke) == 3 and max(lips or [0]) >= 50, repr((spoke, lips)) + out6[-300:])
+    b.key("esc"); time.sleep(0.5); out7 = b.uart()[n:]
+    check("Esc hushes her and leaves", "voice: hushed" in out7 and "tui| closed" in out7, out7[-300:])
+    n, k = len(b.uart()), b.uart().count("voice: 192000 samples"); b.ask("sam hello"); b.wait_for("voice: 192000 samples", 20, k + 1); time.sleep(1.5)
+    b.key("meta_l", "w"); time.sleep(0.8); out8 = b.uart()[n:]
+    check("closing the window hushes her too", len(spoke) == 4 and "terminal closed" in out8 and "voice: hushed" in out8, out8[-300:])
     b.close()
 finally:
     subprocess.run(["make", "-C", arch, "clean"], capture_output=True)   # no stand-in service left for the next build
     shutil.rmtree(tmp, ignore_errors=True)
 if fails:
     print("FAIL: %d of the voice mode checks failed" % len(fails)); sys.exit(1)
-print("PASS: double-tap and hold Space listens with a mic mark and a level bar, the release sends the words to sam, a refusal stops there, and the taps leave no spaces")
+print("PASS: double-tap and hold Space listens with a mic mark and a level bar, the release sends the words to sam, a refusal stops there, and the taps leave no spaces; what she heard she answers out loud, a typed question only after /voice on, and a hold, Esc or closing her window hushes her")
