@@ -46,7 +46,7 @@ static int missing(void) { return M[0].url[0] && !model_on_card(STT_FILE) && stt
 int llm_get_left(void) { return missing() >= 0; }
 static unsigned have, whole, done, stuck, wait_from, told;
 static int waiting, look, paused;      /* look: the card may hold the start of it; paused: we let the connection go, to save */
-static unsigned kept;                   /* how much of it the card holds */
+static unsigned kept, mark;             /* how much of it the card holds; what we had when that was last tried */
 extern int con_quiet;
 static unsigned long cap;
 static br_sha256_context sha;
@@ -57,7 +57,7 @@ int llm_getting(void) { return at != IDLE; }
 const char *llm_get_said(void) { return said; }
 int llm_get_where(unsigned *kb, unsigned *all) { *kb = done / 1000; *all = (whole ? whole : M[which].url[0] && M[which].url[4] == 's' ? which ? 526702912u : 54493696u : 0) / 1000;   /* before the server has said: what the release holds */ return at == IDLE ? 0 : at == FETCH ? 1 : at == PROVE ? 2 : 3; }
 static void end(const char *why) { at = IDLE; said = why; uart_puts("llm get: "); uart_puts(why); uart_puts("\n"); menubar_notify(why); llm_get_changed(); }
-static void progress(const char *reply, unsigned n) { (void)reply; done = have + n; if (n >= KEEP && !net_abort) paused = net_abort = 1; }
+static void progress(const char *reply, unsigned n) { (void)reply; done = have + n; if (have + n - mark >= KEEP && !net_abort) paused = net_abort = 1; }   /* 30.19.2: since the last save, not in this one piece: a hand on the mouse cuts pieces short */
 static const unsigned char none[512] __attribute__((aligned(64)));   /* an older file's header may still lie there */
 static struct { char sha[64]; unsigned have, whole; unsigned char pad[440], first[512]; } half __attribute__((aligned(64)));
 static void keep(void) {                /* what has come since the last time, to its place on the card */
@@ -97,7 +97,7 @@ static void find(void) {                /* the start of it, from before a restar
     look = 0;
     if (!ok) return;
     for (int i = 0; i < 512; i++) m[i] = half.first[i];
-    kept = done = have = half.have; whole = half.whole;
+    kept = done = have = mark = half.have; whole = half.whole;
 }
 static void prove(void) { at = PROVE; done = 0; br_sha256_init(&sha); }
 static int alone;                       /* nobody asked for this one */
@@ -114,7 +114,7 @@ static void fetch(void) {
     if (whole > cap) { no_use("The model needs a Pi with 4 GB of memory"); return; }
     if (net_abort) return;              /* somebody else's turn on the network: nothing is wrong with it */
     stuck = have > was ? 0 : stuck + 1;
-    keep(); if (at != FETCH || (paused && !stuck)) return;
+    keep(); mark = have; if (at != FETCH || (paused && !stuck)) return;
     if (stuck >= STUCK) { end(refused ? "The model's download was refused. Type llm get to try again" : "The model's download stopped. Type llm get to go on"); return; }
     if (!alone && !refused && (stuck == 2 || stuck == 4)) wifi_rejoin();   /* it holds the desktop, so only for somebody who asked */
     waiting = 1; wait_from = ticks();
@@ -209,6 +209,11 @@ void llm_get_auto(unsigned after) {   /* the Pi's main loop: after so many ticks
 }
 void llm_get_poll(void) {   /* ask_poll, every pass of the main loop */
     static unsigned drawn;
+    unsigned input_quiet_cs(void); int busy = input_quiet_cs() < 300;
+    /* 30.19.2: and a piece under way ends at the first touch, keeping what came. The wait below was only asked before a
+       piece, and one is 32 MB: once started it starved the mouse until it was through (the board, 2026-12-21). Reading the
+       start of it back off the card (look) leaves the radio alone, so that goes on. */
+    if (busy && at == FETCH && !look && nettask_doing(work)) nettask_stop();
     if (at != IDLE && ticks() - drawn >= 50) { drawn = ticks(); llm_get_changed(); }
     if (at == IDLE || nettask_running() || (waiting && ticks() - wait_from < (stuck > 6 ? 6000 : 100u << (stuck ? stuck - 1 : 0)))) return;
     waiting = 0;
@@ -217,7 +222,7 @@ void llm_get_poll(void) {   /* ask_poll, every pass of the main loop */
     /* 30.7.2: Wi-Fi and Bluetooth share the Pi 4's one radio, and her 530 MB starved the mouse: two seconds behind, then
        jumps (the board, 2026-12-20). The next piece waits until nobody has moved, clicked or typed for 3 s.
        ponytail: one quiet window for every input; a rate cap if someone works for hours and it never gets a turn. */
-    { unsigned input_quiet_cs(void); if (input_quiet_cs() < 300) return; }
+    if (busy) return;
     llm_take(0);                        /* a question asked just before may have loaded the old model there since */
     nettask_behind(work);
 }

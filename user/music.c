@@ -639,11 +639,12 @@ static void draw(void) {
                 jt_pixel(&win, X, Y, art[yy * ART + xx]);   /* clipped to the window; a 2x2 block at scale 2 */
             }
         } else {
-        /* a flat tile with two notes, no text: what shows when the song has no cover */
-        rect(rx, ty, 96, 96, ACCENT);
-        disc(rx + 30, ty + 66, 11, CREAM); disc(rx + 64, ty + 59, 11, CREAM);
-        rect(rx + 38, ty + 22, 5, 44, CREAM); rect(rx + 72, ty + 16, 5, 43, CREAM);
-        {   int k = jt_scale(&win); for (int i = 0; i < 39 * k; i++) jt_fill_dev(&win, (rx + 38) * k + i, (ty + 22) * k - i * 6 / 39, 1, 14 * k, CREAM); }
+        /* a flat tile with two notes, no text: what shows when the song has no cover. 30.19.2, Joshua: "did we remove the big
+           logo from the music app?" It was the app's own icon, solid accent; now a quiet grey tile, as Apple Music's empty one */
+        rect(rx, ty, 96, 96, RULE);
+        disc(rx + 30, ty + 66, 11, HINT); disc(rx + 64, ty + 59, 11, HINT);
+        rect(rx + 38, ty + 22, 5, 44, HINT); rect(rx + 72, ty + 16, 5, 43, HINT);
+        {   int k = jt_scale(&win); for (int i = 0; i < 39 * k; i++) jt_fill_dev(&win, (rx + 38) * k + i, (ty + 22) * k - i * 6 / 39, 1, 14 * k, HINT); }
         }
         corners(rx, ty, ART, ART, 12);
     }

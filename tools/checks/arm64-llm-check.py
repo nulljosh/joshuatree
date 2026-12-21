@@ -190,7 +190,7 @@ try:
     disk = card("get", None); done = "Samantha can answer without the internet now"
     Server.blob, Server.plan = whole, [(1 << 30, .3), (30000, 0)]   # 15 s if nobody interrupts; then 30,000 bytes and a hang-up
     with Boot("get", disk, net=True) as b:
-        b.ask("llm get", "downloading the model"); time.sleep(3); out = b.ask("sam " + FIRST, "did not answer")
+        b.ask("llm get", "downloading the model"); time.sleep(6); out = b.ask("sam " + FIRST, "did not answer")   # it starts after 3 s with no key
         check("a question during the download is asked at once", "did not answer" in out and len(Server.asked) < 3 and done not in out, (Server.asked, out[-200:]))
         check("the download goes on and ends", b.wait(done, 60), b.uart()[-400:])
         check("each time from the byte it had", len(Server.asked) == 3 and 0 == Server.asked[0] < Server.asked[1] < Server.asked[2] == Server.asked[1] + 30000, Server.asked)
@@ -199,6 +199,13 @@ try:
     check("the card holds it byte for byte", got == whole, "%d bytes, not %d" % (len(got), size))
     with Boot("after", disk) as b:
         out = b.ask("sam " + SECOND); check("the next boot answers from the card, with no network", "no network" in out and right(out, SECOND), detail(out, SECOND))
+    # 30.19.2: a hand on the keys or the mouse stops the piece that is coming, not only the next one, and it goes on after
+    Server.asked[:], Server.plan = [], [(1 << 30, .3)]
+    with Boot("hands", card("hands", None), net=True) as b:
+        b.ask("llm get", "downloading the model"); time.sleep(6); at, ran = len(b.uart()), len(Server.asked)
+        for _ in range(6): b.key("a"); time.sleep(1)
+        check("a key ends the piece under way, and none starts while keys come", ran == 1 and "nettask: done" in b.uart()[at:] and len(Server.asked) == 1, (ran, Server.asked, b.uart()[at:][-300:]))
+        check("... and after 3 quiet seconds it goes on from there", b.wait(done, 60) and len(Server.asked) == 2 and Server.asked[1] > 0, Server.asked)
     # 2026-12-19: it comes by itself on the Pi; Stop is kept over a restart, and asking for it again forgets that
     urls = ("LLM_URL=http://10.0.2.2:%d/SAMANTHA.LLM" % srv.server_port, "LLM_SHA=" + hashlib.sha256(whole).hexdigest())
     subprocess.run(["make", "-C", arch, "clean"], capture_output=True); build("", *urls, "MAINFLAGS=-DLLM_AUTO=1500")

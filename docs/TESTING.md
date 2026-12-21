@@ -169,5 +169,7 @@ Everything here runs on the Pi by itself (Joshua, 2026-11-30: nothing may need t
 149. **The story plays itself (30.17.0).** In Vice press b and leave it: it drives, shoots and finishes the eight missions in about five minutes, ending on "Thanks for playing." Send a photo if it gets stuck, with the line at the top of the screen.
 150. **Her lips (30.18.0).** Open Samantha and ask `what can you do`. Her lips part and her jaw moves with the words, wide and round by turns, and she blinks every few seconds, also while she waits. Say if it looks like talking, and if it is smooth.
 151. **Voice mode (30.19.0).** With a USB microphone and Wi-Fi, open Samantha, hold Space on the empty line, ask something and let go. She answers out loud, and her lips go with it. Hold Space again while she talks: she stops and listens. Then type `/voice on` and a question: she says that answer too.
+152. **The mouse while her model comes (30.19.2).** Settings, Samantha, Download. Wait until the numbers move, then use the mouse for a minute: it keeps up all the while, and the numbers stand still. Let go for a few seconds and they move again.
+153. **The mouse after a restart (30.19.2).** Restart from the tree menu and move the mouse as the desktop shows: the arrow follows within about 15 seconds of `bt: ready`. If it does not, send a photo of `bt status` before `bt forget`.
 
 Steps 1 to 3 are 10.0. Step 4 is 9.0's touch screen. Steps 5 to 9 are the 8.x fixes.

@@ -108,19 +108,22 @@ static int get(const char *base, const char *ver, const char *file, char **body,
    after two in a row that bring nothing the Wi-Fi is joined again, and after six it ends and says how far it got. The
    signature over the whole is checked after, as before, so a piece from anywhere else is refused. 1 with the image, or 0
    with the reason in why. */
-#define IMG_CAP (6u << 20)   /* as browser.c's RAW_MAX: release.yml refuses a bigger one */
+#define IMG_CAP (12u << 20)   /* 30.19.2: 12 MiB, from 6, so later releases have room for more apps. release.yml still refuses over 5.9 MiB
+                                 until Pis run this; the board's 48 MiB heap holds it, and a busy heap falls back below */
+#define IMG_MIN (6u << 20)    /* the old cap: what every Pi in the field can already take */
 #define STUCK_MAX 6
 static void cat(char *d, unsigned cap, const char *s) { unsigned n = 0; while (d[n]) n++; while (*s && n + 1 < cap) d[n++] = *s++; d[n] = 0; }
 static void cat_n(char *d, unsigned cap, unsigned v) { char t[12]; unsigned k = sizeof t; t[--k] = 0; do t[--k] = (char)('0' + v % 10); while (v /= 10); cat(d, cap, t + k); }
 static void cat_mb(char *d, unsigned cap, unsigned kb) { cat_n(d, cap, kb >> 10); cat(d, cap, "."); cat_n(d, cap, (kb & 1023) * 10 >> 10); }
 static int fetch_image(char **img, unsigned *il, char why[72]) {
     char url[192]; address(url, UPDATE_DL, latest, "kernel8.img");
-    char *b = kmalloc(IMG_CAP); unsigned have = 0, whole = 0, stuck = 0;
+    unsigned cap = IMG_CAP; char *b = 0; unsigned have = 0, whole = 0, stuck = 0;
+    for (; cap >= IMG_MIN && !(b = kmalloc(cap)); cap -= 2u << 20) {}   /* as big as the heap allows, down to the old cap */
     why[0] = 0;
     if (!b) { cat(why, 72, "Not enough free memory. Restart, then try again"); return 0; }
     while (stuck < STUCK_MAX) {
         unsigned was = have; in_before = have;
-        int st = browser_get_from(url, b, IMG_CAP, have, &have, &whole);
+        int st = browser_get_from(url, b, cap, have, &have, &whole);
         in_before = 0;
         if (st > 0 && st != 200 && st != 206) { cat(why, 72, "The release answered "); cat_n(why, 72, (unsigned)st); return 0; }
         if (st > 0 && have >= whole) { *img = b; *il = have; return 1; }
@@ -315,8 +318,9 @@ void update_tick(void) {   /* the poll loop: a button's check or install, then: 
     if (settle < 0 || (int)(ticks() - (unsigned)settle) < 0) return;
     settle = -1;
     unsigned long mark = heap_mark();
-    unsigned cap = 6u << 20;   /* ponytail: one 6 MiB buffer, the kernel is 5.3 (20.0.1); since 20.0.2 the 32 MiB heap holds it on a 1080p Pi; a busy heap retries below, a streamed check if it ever must not */
-    char *img = kmalloc(cap), *sig = kmalloc(SIG_MAX);
+    unsigned cap = IMG_CAP;   /* 30.19.2: as fetch_image's, then down to the old 6 MiB on a busy heap. ponytail: one buffer, the kernel is 5.3 (20.0.1); since 20.0.2 the 32 MiB heap holds it on a 1080p Pi; a busy heap retries below, a streamed check if it ever must not */
+    char *img = 0, *sig = kmalloc(SIG_MAX);
+    for (; cap >= IMG_MIN && !(img = kmalloc(cap)); cap -= 2u << 20) {}
     fat_cwd_set(0);
     int n = img && sig ? fat_read_file("KERNEL8.NEW", img, cap) : -1;
     int sl = n > 0 ? fat_read_file("KERNEL8.SIG", sig, SIG_MAX) : -1;
