@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cuts the landing film (16.0.1, 16:9 and clean since 30.16.0): a trailer cut to the beat of a Satie waltz. Run it on every new major.
+"""Cuts the landing film (16.0.1, 16:9 and clean since 30.16.0): a trailer cut to the beat of its own song. Run it on every new major.
 
 It opens on match cuts: one Joshua tree, and inside its outline 21 museum pieces (Cleveland Museum of Art, Open Access, CC0),
 faster and faster, until it is our painted tree. Later, five of the museum's drawn and painted trees become ours
@@ -20,7 +20,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 at = lambda *p: os.path.join(ROOT, *p)
 FILM, POSTER = at("landing/joshua-tree-ad.mp4"), at("landing/joshua-tree-ad-poster.jpg")
-W, H, FPS, BEAT = 1920, 1080, 24, 60 / 84     # score.py's 84 to the minute, three to the bar
+W, H, FPS, BEAT = 1920, 1080, 24, 60 / 84     # score.py's 84 to the minute, four to the bar
 PAPER, INK, WHITE = (244, 243, 236), (38, 26, 19), (255, 255, 255)   # the landing's paper and ink
 COOL = 1
 major = open(at("VERSION")).read().strip().split(".")[0]
@@ -46,11 +46,13 @@ SHOTS = [
     (2, CLIP % "calendar" + "@2.9", WIN(1060), WIN(1010), 1, None),                                    # something written into Calendar
     (1, CLIP % "depths" + "@0.45", WIN(1040), WIN(1000), 1, None),                                     # Depths, a creature shot...
     (1, CLIP % "depths" + "@9.2", WIN(1040), WIN(960), 1, None),                                       # ...and past a torch
+    (2, CLIP % "vice" + "@1.2", WIN(1040), WIN(960), 1, None),                                       # 30.17.2: Vancouver Vice, on foot...
+    (2, CLIP % "vice" + "@3.4", WIN(1000), WIN(1040), 1, None),                                      # ...and at the wheel
     (1, CLIP % "launchpad" + "@1.0", (960, 520, 1500), (960, 540, 1380), 1, None),
     *[(.5, CLIP % n + at_s, WIN(1040), WIN(1020), 1, None) for n, at_s in (("bricks", "@2.5"), ("snake", "@3.0"), ("chess", "@1.5"), ("paddle", "@2.5"))],
     (2, CLIP % "itself" + "@2.1", WIN(1060), WIN(1030), 1, None),                                      # 28.1: Blackcomb opens this page...
     (3, CLIP % "itself" + "@6.4", (1384, 480, 620), (1230, 540, 1380), 1, None),                       # ...and there is the desktop again, inside itself
-    # bar 13, where the strings come in: 29 and 30, filmed with no network card in the machine
+    # beat 40, where the song stops for the piano: 29 and 30, filmed with no network card in the machine
     (2, "card", None, None, 1, ("mid", "No internet.")),
     (6, CLIP % "offline" + "@0+window", (1040, 780, 2080), (1040, 780, 1960), 1, None),   # she hears a question, and answers it
     (1.5, CLIP % "calendar" + "@4.4", (1240, 540, 1340), (1240, 540, 1320), 1, None),                  # 20: Calendar in Light...
@@ -61,7 +63,7 @@ SHOTS = [
     (14, DUNES, (1500, 1080, 2780), (2400, 1080, 2880), 1, ("title",)),
 ]
 BEATS = [sum(s[0] for s in SHOTS[:k]) for k in range(len(SHOTS) + 1)]
-FRAME = [round((b * BEAT + (.12 if b else 0)) * FPS) for b in BEATS]      # the piano comes in .12 s after the film starts
+FRAME = [round((b * BEAT + (.12 if b else 0)) * FPS) for b in BEATS]      # the song comes in .12 s after the film starts
 LAST = len(SHOTS) - 1
 
 
@@ -198,7 +200,7 @@ def loops():   # 30.0.2: the landing's three windows move: silent loops cut from
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(); ap.add_argument("--out", default=FILM); a = ap.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
-        with Pool(6) as pool: parts = pool.map(shoot, [(k, "%s/%02d.mkv" % (tmp, k)) for k in range(len(SHOTS))], 1)
+        with Pool(3) as pool: parts = pool.map(shoot, [(k, "%s/%02d.mkv" % (tmp, k)) for k in range(len(SHOTS))], 1)
         open(tmp + "/list", "w").write("".join("file '%s'\n" % p for p in parts))
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", tmp + "/list", "-i", at("tools/film/music.m4a"), "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-preset", "medium", "-crf", "21",
                         "-maxrate", "4M", "-bufsize", "8M", "-pix_fmt", "yuv420p", "-c:a", "copy", "-shortest", "-movflags", "+faststart", a.out], check=True)

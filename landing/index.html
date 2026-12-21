@@ -863,7 +863,7 @@ p,li,.sub{text-wrap:pretty}
   <div class="hero-card">
     <div class="hero-shot">
       <picture><source media="(max-width: 900px)" srcset="hero/desktop-phone.webp"><img src="hero/desktop.webp" alt="The Joshua Tree desktop: glass dunes at dusk, the menu bar and the dock" width="1920" height="1080" fetchpriority="high"></picture>
-      <video class="hero-film" id="hero-film" muted loop playsinline preload="none" width="1920" height="1080" data-cues='[[0.0, "open files"], [5.53, "play depths"], [22.97, "open notes"], [29.43, "ctrl and an arrow"], [33.3, "open weather"], [37.67, "open calendar"], [45.4, "play bricks"], [57.4, "ask samantha"], [67.87, "open stocks"], [74.03, "play chess"], [82.83, "open jmux"], [89.27, "play solitaire"], [99.43, "launchpad"], [103.8, "open epiphany"], [111.67, "play hamurapi"], [121.03, "open airwell"], [127.57, "play paddle"], [141.83, "open kernel"], [146.43, "open patois"], [154.1, "play snake"], [165.13, "open scrounger"], [169.7, "open blackcomb"], [180.7, "go dark"]]' aria-label="A film of the desktop: each app opens in turn and is used"></video>
+      <video class="hero-film" id="hero-film" muted loop playsinline preload="none" width="1920" height="1080" data-cues='[[0.0, "open files"], [5.53, "play depths"], [22.97, "play vancouver vice"], [29.17, "open notes"], [35.63, "ctrl and an arrow"], [39.5, "open weather"], [43.87, "open calendar"], [51.6, "play bricks"], [63.6, "ask samantha"], [74.07, "open stocks"], [80.23, "play chess"], [89.03, "open jmux"], [95.47, "play solitaire"], [105.63, "launchpad"], [110.0, "open epiphany"], [117.87, "play hamurapi"], [127.23, "open airwell"], [133.77, "play paddle"], [148.03, "open kernel"], [152.63, "open patois"], [160.3, "play snake"], [171.33, "open scrounger"], [175.9, "open blackcomb"], [186.9, "go dark"]]' aria-label="A film of the desktop: each app opens in turn and is used"></video>
     </div>
     <div class="hero-copy">
       <h1>A computer, <em>from scratch.</em></h1>
@@ -895,8 +895,8 @@ p,li,.sub{text-wrap:pretty}
 
 <section class="film-section reveal" aria-label="The trailer">
   <h2>Watch the trailer.</h2>
-  <p class="sub">49 seconds, set to a waltz.</p>
-  <video id="film" class="ad-video" controls preload="none" playsinline width="1920" height="1080" poster="joshua-tree-ad-poster.jpg" aria-label="A 49 second trailer for Joshua Tree, set to piano: museum art flashes by inside the outline of a Joshua tree until it is the painted one, then desert dunes, Nimbus, the desktop and its apps, this page open in its own browser, Samantha hearing a question and answering it with no internet, the name over the dunes, and the painted tree on paper"><source src="joshua-tree-ad.mp4" type="video/mp4"></video>
+  <p class="sub">51 seconds, to a song of its own.</p>
+  <video id="film" class="ad-video" controls preload="none" playsinline width="1920" height="1080" poster="joshua-tree-ad-poster.jpg" aria-label="A 51 second trailer for Joshua Tree, set to plucked notes, piano and snaps: museum art flashes by inside the outline of a Joshua tree until it is the painted one, then desert dunes, Nimbus, the desktop and its apps, this page open in its own browser, Samantha hearing a question and answering it with no internet, the name over the dunes, and the painted tree on paper"><source src="joshua-tree-ad.mp4" type="video/mp4"></video>
 </section>
 
 <section class="app-features apps-section reveal" id="protected" aria-label="Protected apps">
@@ -1090,7 +1090,7 @@ p,li,.sub{text-wrap:pretty}
     </div>
   </nav>
   <div class="foot-bar">
-    <p class="foot-meta">Joshua Tree v<span data-fact="version">30.17.1</span> &middot; Apache License 2.0 &middot; &copy; 2026 Joshua Trommel &middot; Made with <span class="heart">&hearts;</span> in Vancouver, BC</p>
+    <p class="foot-meta">Joshua Tree v<span data-fact="version">30.17.2</span> &middot; Apache License 2.0 &middot; &copy; 2026 Joshua Trommel &middot; Made with <span class="heart">&hearts;</span> in Vancouver, BC</p>
   </div>
   <div class="foot-landscape" aria-hidden="true"><canvas></canvas></div>
 </footer>
@@ -1369,7 +1369,7 @@ p,li,.sub{text-wrap:pretty}
   function show() { btn.classList.toggle('paused', held); btn.setAttribute('aria-label', held ? 'Play the film' : 'Pause the film'); }
   function run() {
     if (held || !inView || busy) { film.pause(); return; }
-    if (!film.src) film.src = matchMedia('(max-width: 900px)').matches ? 'hero/demo-phone.mp4?v=5ab7fd2c7e' : 'hero/demo.mp4?v=a330470816';
+    if (!film.src) film.src = matchMedia('(max-width: 900px)').matches ? 'hero/demo-phone.mp4?v=af6b22792b' : 'hero/demo.mp4?v=31bbdb9eaf';
     film.play().catch(function (e) { if (e.name === 'NotAllowedError') { held = true; show(); } });   // a browser that blocks autoplay: the button starts it. Scrolled past while it loads is no such block
   }
   film.addEventListener('playing', function () { film.classList.add('on'); });
