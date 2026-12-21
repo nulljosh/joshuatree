@@ -372,14 +372,15 @@ static void number(int d, int cx, int cy, int today, unsigned fg){
 
 /* The bar, right to left: New, the four views, the arrows with Today between. Item 0 to 3 is a view, 4 and 6 the arrows, 5
    Today, 7 New. */
+static int today_w(void){ return win.width < 464 ? 0 : 56; }   /* 30.17.4: no room for the word in a narrow window, where it sat on the month's name; the arrows close up */
 static int bar_x(int i, int *w){
-    int r = (int)win.width - 12, seg = 54, x;
+    int r = (int)win.width - 12, tod = today_w(), seg = tod ? 54 : 48, x;
     if (i == 7) { *w = 28; return r - 28; }
     r -= 38; x = r - 4 * seg;
     if (i < 4) { *w = seg; return x + i * seg; }
     x -= 10; if (i == 6) { *w = 24; return x - 24; }
-    if (i == 5) { *w = 56; return x - 24 - 56; }
-    *w = 24; return x - 24 - 56 - 24;
+    if (i == 5) { *w = tod; return x - 24 - tod; }
+    *w = 24; return x - 24 - tod - 24;
 }
 static void draw_header(void){
     int w, x = bar_x(0, &w), cy = BAR_Y + BAR_H / 2;
@@ -389,12 +390,12 @@ static void draw_header(void){
         if (i == view) capsule(x + 11, x + w - 11, cy, 10, ACCENT);
         text(VIEW_NAMES[i], x + (w - text_w(VIEW_NAMES[i])) / 2, cy - 8, i == view ? WHITE : HINT);
     }
-    int x0 = bar_x(4, &w); capsule(x0 + 11, x0 + 104 - 11, cy, 11, PILL);
+    int x0 = bar_x(4, &w), span = 48 + today_w(); capsule(x0 + 11, x0 + span - 11, cy, 11, PILL);
     for (int k = 0; k < 5; k++) {   /* the arrows, two strokes each */
         rect(x0 + 10 + k, cy - k, 2, 1, HINT); rect(x0 + 10 + k, cy + k, 2, 1, HINT);
-        rect(x0 + 104 - 12 - k, cy - k, 2, 1, HINT); rect(x0 + 104 - 12 - k, cy + k, 2, 1, HINT);
+        rect(x0 + span - 12 - k, cy - k, 2, 1, HINT); rect(x0 + span - 12 - k, cy + k, 2, 1, HINT);
     }
-    x = bar_x(5, &w); text("Today", x + (w - text_w("Today")) / 2, cy - 8, INK);
+    x = bar_x(5, &w); if (w) text("Today", x + (w - text_w("Today")) / 2, cy - 8, INK);
     x = bar_x(7, &w); capsule(x + 11, x + w - 11, cy, 11, ACCENT);
     rect(x + w / 2 - 5, cy - 1, 10, 2, WHITE); rect(x + w / 2 - 1, cy - 5, 2, 10, WHITE);
 }
@@ -403,7 +404,7 @@ static void draw_title(const char *title){
     char t[48]; int w, n = cal_put(t, 0, title), room = bar_x(4, &w) - 14 - 12;
     for (int i = n - 6; i > 0 && jt_text_width(JT_FACE_BOLD, t) > room; i--)   /* it would run under the arrows: a year goes, the last one first */
         if (t[i] == ',' && t[i + 2] >= '1' && t[i + 2] <= '9') cal_put(t, i, t + i + 6);
-    text_bold(t, 14, BAR_Y + 3, INK);
+    if (jt_text_width(JT_FACE_BOLD, t) <= room + 12) text_bold(t, 14, BAR_Y + 3, INK);   /* narrower than anything else needs: the arrows and the days still say where you are */
 }
 static void weekday(int c, int x, int w){ text(WD[c], x + (w - text_w(WD[c])) / 2, HEAD_Y, (c == 0 || c == 6) ? DIM : HINT); }
 

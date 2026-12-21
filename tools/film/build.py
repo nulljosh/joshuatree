@@ -177,14 +177,15 @@ def shoot(job):
     return path
 
 
-LOOPS = (("app-blackcomb", "itself", 3.6, 4.6, 1, 4, (864, 69, 1904, 803)), ("app-depths", "depths", .3, 11.7, 0, 1.2, (864, 91, 1904, 825)))   # name, clip, start, seconds, seconds its last frame is held, the still, the window
+LOOPS = (("app-blackcomb", "itself", 3.6, 4.6, 1, 4, (864, 69, 1904, 803)), ("app-depths", "depths", .3, 11.7, 0, 1.2, (864, 91, 1904, 825)),
+         ("windows", "windows", 0, 60, 0, 14, (0, 0, 1920, 1080)))   # name, clip, start, seconds, seconds its last frame is held, the still, the window
 # 30.17.3: she is asked four things and not one (tools/film/offline.py). ASKED is what stays of clips/asks.mp4: the waits between are cut where nothing on the window moves.
 # On a phone her window is 130 px tall and its words cannot be read, so there her face is on top and the words under it, twice the size (30.15.1)
 ASKED = "select='between(t,.8,7)+between(t,8.2,10.9)+between(t,11.5,21.9)+between(t,23.4,30)',setpts=N/30/TB,crop=1852:758:34:68"
 SAM = (("samantha-offline", ASKED), ("samantha-offline-phone", ASKED + ",split[a][b];[a]crop=912:540:926:60[f];[b]crop=912:678:14:66[w];[f][w]vstack"))
 
 
-def loops():   # 30.0.2: the landing's three windows move: silent loops cut from the film's own clips, and a still of each to wait behind
+def loops():   # 30.0.2: the landing's windows move: silent loops cut from the film's own clips, and a still of each to wait behind
     for name, clip, start, secs, hold, when, (x0, y0, x1, y1) in LOOPS:
         src, crop = at(CLIP % clip), "crop=%d:%d:%d:%d" % (x1 - x0, y1 - y0, x0, y0)
         png = subprocess.run(["ffmpeg", "-v", "error", "-ss", str(when), "-i", src, "-frames:v", "1", "-vf", crop, "-f", "image2pipe", "-c:v", "png", "-"], stdout=subprocess.PIPE, check=True).stdout
