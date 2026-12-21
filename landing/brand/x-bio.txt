@@ -1,2 +1,2 @@
-A small operating system built from scratch: windows, a dock, 37 apps and Samantha, who answers out loud. Runs in your browser, on a Mac and a Raspberry Pi 4.
+An operating system built from nothing: no Linux, no libc. 37 apps, a 3D city to drive, and Samantha, who hears you with no internet. Runs on a Raspberry Pi.
 https://joshuatree.jaybulb.com
