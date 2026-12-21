@@ -90,7 +90,7 @@ static void fresh(void) {   /* the city as it starts, the hero on foot at the st
     seed = 0x5EED1234u; start(); score = 0; ammo = 60; smg = 0; set_wanted(0); ndrop = 0; hero = 0;
     for (int i = ncar - 1; i >= 0; i--) if (cars[i].cop) remove_car(i);
     for (int i = 0; i < 4; i++) hold[i] = 0;
-    at_counter = bay_t = bay_done = 0; title = 0; bot = 0; mis = -1; paused = 0; stepping = 0;   /* no title card, no mission: the rules alone */
+    wheel = 0; at_counter = bay_t = bay_done = 0; title = 0; bot = 0; mis = -1; paused = 0; stepping = 0;   /* no title card, no mission: the rules alone */
 }
 static void clear_line(void) {   /* no walker or car on the gun's line from the hero, facing east */
     for (int i = nped - 1; i >= 0; i--) if (iabs(peds[i].y - py) < 40 * Q) peds[i] = peds[--nped];
@@ -313,12 +313,30 @@ static void hold_ups(void) {
 }
 static void key_help(void) {   /* 26.14.0: the key help fits the window, whole hints dropped from the end */
     fresh(); win.width = 800; win.height = 540; win.pitch = 800 * 4; win.pixels = pix;
-    draw();
+    band_s[0] = 0; draw(); if (band_s[0]) FAIL("the key help is over the game: '%s'", band_s);   /* 30.17.1: on the title and the pause only */
+    paused = 1; draw();
     if (band_r > 800 - 12 || !strstr(band_s, "esc close")) FAIL("800 wide: the key help is '%s', right edge %d", band_s, band_r);
     win.width = 560; draw();   /* an 800x600 screen at scale 1 */
-    if (band_r > 560 - 12 || !strstr(band_s, "e car/rob") || strstr(band_s, "  esc") || band_s[strlen(band_s) - 1] == ' ')
-        FAIL("560 wide: the key help is '%s', right edge %d", band_s, band_r);
-    win.width = 800;
+    if (band_r > 560 - 12 || !strstr(band_s, "esc close")) FAIL("560 wide: the key help is '%s', right edge %d", band_s, band_r);
+    win.width = 400; win.pitch = 400 * 4; draw();   /* too narrow for all of it */
+    if (band_r > 400 - 12 || !strstr(band_s, "e car") || strstr(band_s, "  esc") || band_s[strlen(band_s) - 1] == ' ')
+        FAIL("400 wide: the key help is '%s', right edge %d", band_s, band_r);
+    win.width = 800; win.pitch = 800 * 4; paused = 0;
+}
+static void calm_wheel(void) {   /* 30.17.1, Joshua: "sensitivity (while driving especially) is ridiculously high": a second of a held turn was 280 degrees */
+    fresh(); nped = 0; while (ncar) remove_car(ncar - 1);
+    int X = (8 * BLOCK + 40) * Q, Y = (5 * BLOCK + 40) * Q, c = ai_car(X / Q, Y / Q, 0), sum = 0; cars[c].ai = 0; driving = c;   /* the middle of a crossing, put back there every tick */
+    for (int i = 0; i < 100 && driving == c; i++) { cars[c].v = 200; cars[c].x = px = X; cars[c].y = py = Y; hold[3] = 2; int a = cars[c].a; tick(); if (driving == c) sum += turn_to(a, cars[c].a); }
+    if (sum < 90 * TURN / 360 || sum > 150 * TURN / 360) FAIL("a second of a held turn at 200 is %d degrees, not 90 to 150", sum * 360 / TURN);
+    for (int n = 13; n <= 20; n += 7) {   /* 13 ticks: a tap where the kernel says what is down; 20: where it does not */
+        fresh(); int a0 = pa; for (int i = 0; i < 40; i++) { hold[3] = i < n ? 2 : 0; tick(); } int tap = turn_to(a0, pa) * 360 / TURN;
+        if (tap < 1 || tap > (n == 13 ? 12 : 24)) FAIL("a tap of %d ticks on foot turns %d degrees", n, tap);
+    }
+}
+static void whole_story(void) {   /* 30.17.1: the game's own hand (b) finishes the eight missions, whatever the wheel does for a person */
+    fresh(); const char *s = getenv("VICE_SEED"); seed = 0x5EED1234u * (unsigned)(2 * (s ? atoi(s) : 1) + 1); title = 1; story_begin(); bot = 1;
+    int t = 0; while (!done_ && t < 90000) { tick(); t++; }
+    if (!done_) FAIL("the story stopped at mission %d, step %d", mis + 1, stp + 1);
 }
 static void pause_keys(void) {   /* paused, no key but p acts */
     fresh(); clear_line(); pa = 0;
@@ -365,7 +383,7 @@ static void random_play(void) {   /* keys, held directions and draws from a fixe
 
 int main(void) {
     struct jt_window_info *w = &win; jt_window_open_hires(w);
-    cash_drops(); gun_store(); respray(); day_and_night(); traffic_lights(); hold_ups(); pause_keys(); key_help(); random_play();
+    cash_drops(); gun_store(); respray(); day_and_night(); traffic_lights(); hold_ups(); pause_keys(); key_help(); calm_wheel(); whole_story(); random_play();
     if (fails) { printf("FAIL: %d Vancouver Vice rule(s) broke\n", fails); return 1; }
     puts("PASS: Vancouver Vice on the host under ASan and UBSan: cash drops pay when picked up, the gun store sells ammo and the SMG only in its door ring and only to a hero who can pay, the SMG wrecks a car in two shots, the respray needs a still car, a second and $100, clears the stars and cruisers once a visit and not under a cruiser's eye; night darkens the world and not the HUD, rain streaks and loosens grip; traffic waits at red, cruisers do not, a red run by a cruiser is a star; a hold-up pays $200 over 8 s in the door, keeps a partial take, cools off and is lost when busted, a car at a cleaned-out door still takes e; paused, no key but p acts; the key help fits a 560-wide window; 60000 ticks of random play kept every count in range");
     return 0;

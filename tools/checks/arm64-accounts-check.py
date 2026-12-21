@@ -13,7 +13,7 @@
      repeat name and a short password (4.10.0: the first account is an admin and just proved itself, so `sudo adduser` runs) and a bad line are refused; the UART never holds a password that was typed.
   3. The card: JT/USERS.TXT read back with mtools is one `ann:p2:100000:` record whose hash is what Python's PBKDF2 gives
      for the password and the stored salt, with no plaintext. A second boot on the same card stops at the login screen (4.9.0), signs ann in, lists ann, deluser with the
-     right password removes it, and a third `users` says none.
+     right password removes it, and a third `users` says none. 30.17.1: the signed-in name is drawn at the right of the bar, in the theme's ink.
 Skips (exit 0) when the tools are missing.
 """
 import hashlib, json, os, re, shutil, socket, subprocess, sys, tempfile, time
@@ -299,6 +299,10 @@ S = Session("b")
 try:
     if not S.open_terminal(("ann", "hunter22")): check("the second boot comes up", False, S.uart()[-600:]); raise SystemExit
     check("second boot: users still lists ann", S.run("users", "ann\n")[0], S.uart()[-300:])
+    # 30.17.1, Joshua's board test: the signed-in name sits at the right of the bar, left of the speaker, in the theme's own ink
+    nm, ic = re.findall(r"menubar name (\d+)-(\d+) ink 0x0*([0-9a-f]+)\n", S.uart()), re.findall(r"menubar icons sound (\d+)-", S.uart())
+    check("the menu bar draws ann's name at the right, left of the speaker, in Light's bar ink 1c1c1e",
+          bool(nm and ic) and int(nm[-1][0]) > int(ic[-1]) // 2 and int(nm[-1][1]) < int(ic[-1]) and nm[-1][2] == "1c1c1e", (nm, ic))
     ok, secs = S.run("deluser ann hunter22", "deluser ann: removed", 120)
     check("deluser with the right password removes it (%.1f s)" % secs, ok, S.uart()[-300:])
     check("users says none again", S.run("users", "users: none yet")[0], S.uart()[-300:])

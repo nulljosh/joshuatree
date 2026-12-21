@@ -66,7 +66,7 @@ static void lt_type(const char *s) {   /* a line on a US board, then Return */
 }
 static void lock_selftest_tick(void) {
     static int step; static unsigned long t0;
-    if (step == 9 || (step && cnt_now() - t0 < 2 * cnt_hz())) return;
+    if (step == 10 || (step && cnt_now() - t0 < 2 * cnt_hz())) return;
     if ((step == 0 && !login_live) || (step == 1 && (login_live || !current_user[0]))) return;
     con_quiet = 1;
     switch (step++) {
@@ -82,7 +82,8 @@ static void lock_selftest_tick(void) {
     case 5: lt_type("bobpass99"); uart_puts("lockself: bob\n"); break;
     case 6: lt_type("wrongpass1"); kinput(2, 0, 40); kinput(0, 0, 0); uart_puts("lockself: wrong\n"); break;
     case 7: lt_type("hunter22"); uart_puts("lockself: hers\n"); break;
-    case 8: uart_puts("lockself: done\n"); break;
+    case 8: accounts_auto_set("ann"); screen_last -= settings_sleep_cs(); screen_tick(); uart_puts("lockself: auto\n"); break;   /* 30.17.1: the one signed in by itself at power-on is not locked out by the saver */
+    case 9: uart_puts("lockself: done\n"); break;
     }
     t0 = cnt_now();
 }

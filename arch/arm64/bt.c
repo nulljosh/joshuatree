@@ -500,9 +500,12 @@ static int fld(const unsigned char *r, unsigned n, unsigned off, unsigned bits, 
     return (int)v;
 }
 static void parse_map(const unsigned char *m, unsigned n) {   /* HID report descriptor: where the mouse report keeps its buttons, X, Y and wheel */
-    unsigned page = 0, size = 0, count = 0, off = 0, rid = 0, usage[8], nu = 0; int lmin = 0, xmin = 0, ymin = 0, wmin = 0, sgn = 0;
+    /* 30.17.1, Joshua's Incase mouse ("basic mode, map 297 bytes, wheel bits 0, id 3"): a Microsoft style map declares a
+       feature report (the wheel's Resolution Multiplier) inside the mouse's own collection, then goes back to the mouse's
+       id for the wheel. Ending the mouse at the first new id lost the wheel, so each id keeps its own bit count and the
+       whole map is read; once X is found only its report counts. */
+    unsigned page = 0, size = 0, count = 0, off = 0, rid = 0, usage[8], nu = 0, ids[8], ido[8], nid = 0, brid = 0; int sgn = 0;
     lay_ok = lay_rid = lay_btn_n = lay_xb = lay_yb = lay_wb = 0; lay_btn_o = lay_xo = lay_yo = lay_wo = 0;
-    (void)xmin; (void)ymin; (void)wmin;
     for (unsigned i = 0; i < n;) {
         unsigned b = m[i], sz = b & 3, ty = b >> 2 & 3, tag = b >> 4, v = 0;
         if (b == 0xFE) { i += (i + 1 < n ? m[i + 1] : 0) + 3u; continue; }
@@ -512,12 +515,19 @@ static void parse_map(const unsigned char *m, unsigned n) {   /* HID report desc
         int sv = sz == 1 ? (signed char)v : sz == 2 ? (short)v : (int)v;
         i += 1 + sz;
         if (ty == 1) {                                     /* global */
-            if (tag == 0) page = v; else if (tag == 1) { lmin = sv; sgn = sv < 0; } else if (tag == 7) size = v; else if (tag == 9) count = v;
-            else if (tag == 8) { if (lay_xb && lay_yb) break; lay_btn_n = lay_xb = lay_yb = lay_wb = 0; rid = v; off = 8; }   /* a new report: the mouse's is done if found */
+            if (tag == 0) page = v; else if (tag == 1) sgn = sv < 0; else if (tag == 7) size = v; else if (tag == 9) count = v;
+            else if (tag == 8) {                           /* Report ID: put this report's place by, take up the next one's */
+                unsigned k = 0;
+                while (k < nid && ids[k] != rid) k++;
+                if (k < nid) ido[k] = off; else if (nid < 8) { ids[nid] = rid; ido[nid++] = off; }
+                rid = v; off = 8;
+                for (k = 0; k < nid; k++) if (ids[k] == rid) off = ido[k];
+            }
         } else if (ty == 2) { if (tag == 0 && nu < 8) usage[nu++] = v; }   /* local: usage */
         else if (ty == 0 && tag == 8) {                    /* Input */
-            if (!(v & 1) && page == 9 && !lay_btn_n) { lay_btn_o = (unsigned short)off; lay_btn_n = (unsigned char)(count > 3 ? 3 : count); }
-            else if (!(v & 1) && page == 1)
+            int mine = !lay_xb || rid == lay_rid;
+            if (!(v & 1) && page == 9 && mine && (!lay_btn_n || (!lay_xb && brid != rid))) { lay_btn_o = (unsigned short)off; lay_btn_n = (unsigned char)(count > 3 ? 3 : count); brid = rid; }
+            else if (!(v & 1) && page == 1 && mine)
                 for (unsigned k = 0; k < count; k++) {
                     unsigned u = k < nu ? usage[k] : nu ? usage[nu - 1] : 0, at = off + k * size;
                     if (u == 0x30 && !lay_xb) { lay_xo = (unsigned short)at; lay_xb = (unsigned char)size; lay_xs = (unsigned char)sgn; lay_rid = (unsigned char)rid; }
@@ -527,7 +537,7 @@ static void parse_map(const unsigned char *m, unsigned n) {   /* HID report desc
             off += size * count; nu = 0;
         } else if (ty == 0) nu = 0;
     }
-    (void)lmin;
+    if (lay_btn_n && brid != lay_rid) lay_btn_n = 0;   /* buttons from another report are not this mouse's */
     lay_ok = lay_xb && lay_yb && lay_xb <= 16 && lay_yb <= 16 && lay_wb <= 16;
 }
 static void mouse_report(const unsigned char *r, unsigned n) {   /* boot mouse: buttons, x, y, maybe the wheel; or the layout the report map gave */

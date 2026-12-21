@@ -12,6 +12,8 @@ Everything here runs on the Pi by itself (Joshua, 2026-11-30: nothing may need t
 
 **On the board, 2026-12-14 (26.20.0).** Passed: the clock bounces and changes colour (113). **Failed:** lines through the clock; the mouse still needs `bt reconnect` after a while (111); Samantha froze the machine while she thought, a minute for `nine plus ten`. 26.24.0 is meant to fix the lines and Samantha.
 
+**On the board, 2026-12-21 (30.7.1 to 30.17.0).** Passed: the first update from Settings (136): it downloaded, restarted and booted 30.17.0 straight to the desktop with no login, in dark mode, on Wi-Fi, with the right time. **Failed:** the Bluetooth mouse did not come back after the update restart, so the desktop looked frozen; `bt forget`, `bt scan`, `bt pair 1` brought it back. Vancouver Vice runs on the board, at full size too (the green dot). Windows still stop above the dock, and the game's full size is still a window (ROADMAP, Next). The mouse kept up at the start of Samantha's model download, then went very slow later in it (138 failed). Blackcomb pages come in with their CSS and fonts, crisp; no pictures seen. Weather passed (130): "stormy looks great". **Failed:** the wheel never scrolled (128): `bt status` said basic mode, a 297 byte map with no wheel found, id 3. **Failed:** voice mode did nothing and stalled the whole machine; Settings said no model, because none had been downloaded (Joshua: "it should be local; should not require users to download").
+
 **Next on the board: the rest of 107 to 114 on 26.20.0.** Then 103, the first update over Wi-Fi, to 26.24.0, and 115 to 118.
 
 1. **10.0 on the monitor.** Boot to the tree, then the desktop. `mem` shows heap pages; `cores` lists cores 1 to 3. Settings, About says 10.0.0.
@@ -163,7 +165,7 @@ Everything here runs on the Pi by itself (Joshua, 2026-11-30: nothing may need t
 145. **Files opens anything (30.14.0).** In Files press Enter on a photo, a song, a film, a text file and one with a name nobody knows: each shows right there, the last as its bytes. Enter again on the song plays it in Music, also when Music is already open.
 146. **Go back by saying it (30.15.0).** In Files open a folder, then in the Terminal type `sam go back`: it goes a folder up. Type it again at Home: Files stays open. In Notes with a note open, the same words show the list.
 147. **A window that grows while it draws (30.17.0).** Open Notes, then Calendar, then Vice, and press the green dot on each a few times, quickly. The desktop never stops. It used to be able to.
-148. **Vancouver Vice in 3D (30.17.0).** Spotlight, `vice`. The city loads in a few seconds and the title sways over the street. Press a key, then W A S D to walk, E to take a car, Space to shoot. Say whether it feels smooth, a little slow or bad, first in its own window and then with the green dot.
+148. **Vancouver Vice in 3D (30.17.0).** Spotlight, `vice`. The city loads in a few seconds and the title sways over the street. Press a key, then W A S D to walk, E to take a car, Space to shoot. Driving is easy to hold straight, and the screen stays nearly clear of words (30.17.1). Say whether it feels smooth, a little slow or bad, first in its own window and then with the green dot.
 149. **The story plays itself (30.17.0).** In Vice press b and leave it: it drives, shoots and finishes the eight missions in about five minutes, ending on "Thanks for playing." Send a photo if it gets stuck, with the line at the top of the screen.
 
 Steps 1 to 3 are 10.0. Step 4 is 9.0's touch screen. Steps 5 to 9 are the 8.x fixes.

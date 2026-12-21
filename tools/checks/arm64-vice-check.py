@@ -89,6 +89,8 @@ try:
     INK = (0xC8, 0xCD, 0xD4)   # the key help's letters: clear of the right edge (560 wide)
     ink = [x for x in range(560) for y in range(338, 352) if max(abs(u - v) for u, v in zip(view(opening).getpixel((x, y)), INK)) < 24]
     assert ink and max(ink) <= 552, "Vice: the key help runs to the window's edge (letters in columns %s to %s)" % (min(ink, default=None), max(ink, default=None))
+    white = sum(min(px) > 216 for px in view(opening).crop((0, 335, 560, 358)).getdata())   # its dark strip: a white crossing hid the words (30.17.0)
+    assert white == 0, "Vice: %d white pixels of the street behind the key help" % white
     n = len(uart()); held("w", 4)
     wait("vice: walked", 30, n); wait("vice: at the gun store", 30, n); time.sleep(.5)
     b = shot("vice-b")
@@ -96,9 +98,6 @@ try:
     keep("2-walked", b)
     held("d", .6); time.sleep(1); c = shot("vice-c"); keep("3-turned", c)
     moved = changed(b, c); assert moved > .15, "Vice: turning changed only %.0f%% of the picture" % (moved * 100)
-    # 30.17.0: the key help lay in light grey on whatever was under it, and a white crossing hid it; it has a dark strip now
-    white = sum(min(px) > 216 for im in (b, c) for px in view(im).crop((0, 335, 560, 358)).getdata())
-    assert white == 0, "Vice: %d white pixels of the street behind the key help" % white
     n = len(uart()); key("spc"); time.sleep(.6); keep("4-shot", shot("vice-d"))
     if KEEP:   # the clip: hold w with a turn now and then, a frame every screendump (about 8 a second on a runner)
         frames = []

@@ -2,7 +2,7 @@
 // The developer specs (benchmarks, growth chart, documented %, architecture,
 // build) live in one <section id="specs"> of native <details>, collapsed by
 // default, so the page above the fold reads in plain words. The footer is a
-// four-column directory with a decorative desert landscape. At 320, 390, 768 and 1280 wide, in light
+// three-column directory (30.17.1) with Nimbus under it, drawn in dots. At 320, 390, 768 and 1280 wide, in light
 // and dark, this asserts:
 //   1. #specs exists with 5+ <details>, all collapsed on load. Nothing
 //      developer-flavoured (ns/op, MB/s, tools/bench.sh, the chart, the
@@ -10,9 +10,9 @@
 //      collapsed and visible once opened.
 //   2. Every benchmark value and label, the growth chart with its lede, the
 //      documented % span and the ring-3 count are still in the DOM.
-//   3. The footer links to #specs, and every in-page
+//   3. The menu bar links to #specs, and every in-page
 //      anchor on the page resolves to a real id.
-//   4. The footer has four columns of links (2x2 on phones, 4 across on
+//   4. The footer has three columns of three links (2 and 1 on phones, 3 across on
 //      wider screens), every docs/ or LICENSE link points at a file in this
 //      repo, and every relative link points at a file in landing/.
 //   5. No horizontal overflow, closed or with every accordion open.
@@ -218,7 +218,7 @@ try {
       const allHrefs = [...document.querySelectorAll('a[href]')].map(a => a.getAttribute('href'));
       return {
         anchors, missing: anchors.filter(h => !ids.has(decodeURIComponent(h.slice(1)))),
-        specsFooter: nav ? [...nav.querySelectorAll('a')].some(a => a.getAttribute('href') === '#specs') : false,
+        specsFooter: anchors.includes('#specs'),
         badTargets: nav ? [...nav.querySelectorAll('a')].filter(a => {
           const r = a.getBoundingClientRect();
           return r.height < 44 || r.width < 44;
@@ -228,10 +228,8 @@ try {
           if (!e || e.getBoundingClientRect().height < 240) return false;
           // 4.16: the Nimbus shader when WebGL runs (.live, its canvas filling the box), else the plain cutout
           const c = e.querySelector('canvas');
-          // and it is the Nimbus, not some other shader: the page fetched the cutout (live or fallback alike)
-          const nimbus = performance.getEntriesByType('resource').some(r => r.name.endsWith('/nimbus-footer.webp'));
-          if (!nimbus) return false;
-          if (e.classList.contains('live')) return !!c && c.getBoundingClientRect().height >= 240 && c.width > 0;
+          // and it is the Nimbus, not some other shader: live, the page fetched the picture its dots come from
+          if (e.classList.contains('live')) return !!c && c.getBoundingClientRect().height >= 240 && c.width > 0 && performance.getEntriesByType('resource').some(r => r.name.endsWith('/nimbus-dots.png'));
           return getComputedStyle(e).backgroundImage.includes('nimbus-footer.webp');
         })(),
         hasNav: !!nav, hasRule: !!document.querySelector('footer .sheet-rule'),
@@ -243,15 +241,15 @@ try {
     if (f.badTargets.length) fail(`${tag}: footer links under 44px: ${f.badTargets.join(', ')}`);
     if (!f.landscape) fail(`${tag}: decorative landscape missing or collapsed`);
     if (!f.hasNav) fail(`${tag}: no <nav aria-label="Footer">`);
-    if (f.cols.length !== 4) fail(`${tag}: footer has ${f.cols.length} columns, expected 4`);
-    for (const c of f.cols) { if (!c.h) fail(`${tag}: a footer column has no heading`); if (c.n < 3) fail(`${tag}: footer column "${c.h}" has only ${c.n} links`); }
-    if (f.cols.length === 4) {
+    if (f.cols.length !== 3) fail(`${tag}: footer has ${f.cols.length} columns, expected 3`);
+    for (const c of f.cols) { if (!c.h) fail(`${tag}: a footer column has no heading`); if (c.n !== 3) fail(`${tag}: footer column "${c.h}" has ${c.n} links, expected 3`); }
+    if (f.cols.length === 3) {
       const xs = new Set(f.cols.map(c => c.x)), ys = new Set(f.cols.map(c => c.y));
-      const want = w <= 700 ? [2, 2] : [4, 1];
+      const want = w <= 700 ? [2, 2] : [3, 1];
       if (xs.size !== want[0] || ys.size !== want[1]) fail(`${tag}: footer columns form ${xs.size}x${ys.size}, expected ${want[0]}x${want[1]}`);
     }
     if (f.missing.length) fail(`${tag}: in-page anchors with no target: ${f.missing.join(', ')}`);
-    if (!f.specsFooter) fail(`${tag}: footer has no Tech specs link`);
+    if (!f.specsFooter) fail(`${tag}: nothing links to the Tech specs`);
     if (!/Joshua Tree v\d+\.\d+\.\d+ .*Apache License 2\.0 .*Joshua Trommel .*Vancouver, BC/.test(f.bar)) fail(`${tag}: footer bar text is wrong: "${f.bar}"`);
     if (w === 1280 && scheme === 'light') {
       for (const h of f.allHrefs) {

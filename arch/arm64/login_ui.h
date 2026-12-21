@@ -173,7 +173,7 @@ static void login_done(void) {
     con_quiet = 1; uart_puts("login: desktop up\n");
 }
 /* 26.24.0, at power-on only: the person Settings, Users named for automatic login is signed in with nothing typed. Log Out
-   and the lock screen ask for the password as always. 0: nobody is named, so the login screen. */
+   asks for the password as always; since 30.17.1 a wake from sleep does not (lock_start). 0: nobody is named, so the login screen. */
 static int login_auto(void) {
     accounts_auto_only = LOGIN_SETUP_ON;   /* the builds that ask for an account at first boot */
     const char *n = accounts_auto();
@@ -237,6 +237,12 @@ static void lock_forget(void) { accounts_wipe(lock_pass, sizeof lock_pass); lock
 static int lock_start(void) {
     if (!fb || !text_ok || login_live || !accounts_count() || !current_user[0]) return 0;
     sudo_drop();
+    {   /* 30.17.1, Joshua's board test: "when we wake from sleep it asks for password even though it boots into admin account
+           without it". The person signed in by itself at power-on is not asked on a wake either; Log Out still asks. */
+        const char *a = accounts_auto(); unsigned i = 0;
+        while (a[i] && a[i] == current_user[i]) i++;
+        if (a[0] && a[i] == current_user[i]) { con_quiet = 1; uart_puts("screen: no lock, signed in by itself\n"); return 0; }
+    }
     lock_forget();
     return 1;
 }
