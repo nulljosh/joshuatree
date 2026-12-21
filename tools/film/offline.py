@@ -53,8 +53,11 @@ def film(d):
             time.sleep(.05)
         else: raise SystemExit("offline: no answer\n" + d.uart()[n:][-2500:])
         if "Paris" not in d.uart()[n:]: raise SystemExit("offline: the wrong answer\n" + d.uart()[n:][-2500:])
+        end = time.time() + 3.5
+        while camera and time.time() < end:   # 30.13.0: she mouths the answer, at the pace it really has
+            began = time.time(); keep(.03); frames[-1] = (frames[-1][0], frames[-1][1] + max(0, time.time() - began - .03))
         time.sleep(1.5)
-        if camera: keep(1.5); frames[-1] = (frames[-1][0], 2.5)
+        if camera: keep(1.5); frames[-1] = (frames[-1][0], 2)
         print(d.uart()[n:].strip(), flush=True)
     os.makedirs(OUT, exist_ok=True)
     d.click(1175, 975); time.sleep(2.5); d.keys("ret", wait=1.5); d.point(W - 1, H - 1)   # her own tile in the dock types `sam `; Enter alone is the chat view, with her face

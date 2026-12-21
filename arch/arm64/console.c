@@ -37,6 +37,7 @@ void con_fit(void);   /* pointer.c */
 static int stage_live(void);   /* below: the chat view with her picture behind it */
 static unsigned stage_ink(void);
 static void stage_rect(int x, int y, int w, int h);
+static int st_px10, st_words;   /* her words' size; 0 when Tree Sans did not load and the Terminal's letters stand in */
 static void con_glyph(unsigned col, unsigned row, char c) {
     unsigned ink = stage_live() ? stage_ink() : CON_FG;
     int x = con_x + (int)col * con_cw, y = con_y + (int)row * con_ch;
@@ -251,14 +252,16 @@ void console_putc(char c) {   /* 6.78.1: UTF-8 folded to one Latin-1 cell a char
 }
 /* The console's type. DejaVu Sans Mono at the screen's scale, unless a quick test of the rasterizer says no: then the
    8x16 VGA font at a whole-number scale (2x on a 1080p screen), which needs nothing but integer stores. */
+static int grid_cw, grid_ch;   /* the Terminal's cell, kept while the chat view has its own; 0: it is in use */
 void con_place(int win_x, int win_y, int win_w, int win_h) {   /* where the grid sits and how many columns and rows fit the window, for the font already chosen */
+    if (grid_cw) { con_cw = grid_cw; con_ch = grid_ch; grid_cw = 0; }
     con_wx = win_x; con_wy = win_y; con_ww = win_w;
     con_x = win_x + sc(8); con_y = win_y + sc(32);
     con_cols = (win_w - sc(12)) / con_cw;
     con_rows = (win_h - sc(46)) / con_ch - 1;   /* then one row: the Console's wifi and usb status, or the Terminal's ask> prompt */
 }
 void con_layout(int win_x, int win_y, int win_w, int win_h) {
-    con_px10 = sc(133);
+    con_px10 = sc(133); grid_cw = 0;
     mono_ok = text_ok && text_selftest(con_px10, &mono_w, &mono_h, &mono_adv);
     if (mono_ok) { con_vga = 0; con_cw = mono_adv; con_ch = sc(16); con_base = sc(12); }
     else {
@@ -277,7 +280,7 @@ void con_clear(void) {         /* /clear: the Terminal's window empties, its tex
     cur_release(held);
 }
 static void con_bare(int y) {   /* one row with nothing on it: the paper, or her picture behind the chat view */
-    if (stage_live()) { stage_rect(con_x - 4, y, con_cols * con_cw + 8, con_ch); return; }
+    if (stage_live()) { stage_rect(con_x - 4, y, (st_px10 ? st_words : con_cols * con_cw) + 8, con_ch); return; }
     fb_rect(con_x, y, con_cols * con_cw, con_ch, CON_BG);
     fb_flush(con_x - 4, y, con_cols * con_cw + 8, con_ch);
 }
@@ -318,7 +321,8 @@ int face_tried, face_mouth = -1;
 static int st_on, st_wide, st_x, st_y, st_w, st_h, st_side, st_px, st_py;   /* the stage on the screen; her portrait's side and its top left corner */
 static unsigned st_left, st_right;                                  /* her wall at either side of her, 0x00RRGGBB */
 static unsigned char st_wall[STAGE_MAX];                          /* by column: how much of it is wall */
-static unsigned stage_ink(void) { return st_wide ? 0x00261A13 : 0x00FFFFFF; }
+static unsigned stage_ink(void) { return st_wide ? 0x00261A13 : 0x00F4F3EC; }   /* bark on her wall, or paper on the shade of a narrow window */
+static unsigned stage_dim(void) { return st_wide ? 0x005E4A3A : 0x00C3B6A4; }   /* what you said, the hints: 5 to 1 on either */
 static int stage_live(void) { return st_on && tui_face_rows && cp == &term_p && ask_tui(); }
 static void face_load(void) {
     if (face_tried) return;
@@ -353,7 +357,13 @@ static void stage_set(void) {   /* where she stands: at the right in a wide wind
     st_side = st_h * 115 / 100; st_px = st_x + st_w * 73 / 100 - st_side / 2; st_py = st_y + st_h * 40 / 100 - st_side * 37 / 100;
     room = (st_px + st_side * 13 / 100 - con_x) / con_cw; st_wide = room >= 46; tui_face_rows = 1;
     if (st_wide) { if (con_cols > room) con_cols = room; }   /* the words end where her hair starts */
-    else { st_side = st_h * 118 / 100; st_px = st_x + (st_w - st_side) / 2; st_py = st_y + st_h - st_side; tui_face_rows = con_rows * 70 / 100;   /* her mouth stays clear of the words */ }
+    st_words = con_cols * con_cw; st_px10 = con_vga ? 0 : con_px10;
+    if (st_px10 && st_wide) {   /* 30.13.0: Tree Sans, bigger, on rows with air between them */
+        grid_cw = con_cw; grid_ch = con_ch; st_px10 = sc(165); con_ch = sc(23); con_rows = (st_h - sc(20)) / con_ch - 1;
+        con_cw = st_px10 * 51 / 1000; con_cols = st_words / con_cw;   /* a letter's mean width, for the wrap; stage_row fits the odd wide row */
+        con_y = st_y + sc(12);
+    }
+    if (!st_wide) { st_side = st_h * 118 / 100; st_px = st_x + (st_w - st_side) / 2; st_py = st_y + st_h - st_side; tui_face_rows = con_rows * 70 / 100;   /* her mouth stays clear of the words */ }
     if (st_py > st_y) st_py = st_y;
     if (st_py + st_side < st_y + st_h) st_py = st_y + st_h - st_side;
     st_left = face_wall(0); st_right = face_wall(FACE_PX - FACE_PX / 25);
@@ -414,6 +424,30 @@ void con_tui_mouth(int mouth) {   /* ask.c, while her voice plays: only the face
     if (!tui_face_rows || !con_rows_total() || mouth == face_mouth) return;
     int held = cur_hold(); face_blit(mouth); cur_release(held);
 }
+static int stage_put(int face, const char *t, int x, int row, int wide, unsigned ink) {   /* a string in Tree Sans, smaller if it would run past `wide`; how wide it came out */
+    int px = st_px10, w;
+    while ((w = text_width(face, t, px)) > wide && px > st_px10 / 2) px = px * 19 / 20;
+    text_draw(face, t, x, con_y + row * con_ch + con_ch * 70 / 100, px, fb_color(ink), fb, fb_pitch, (int)fb_w, (int)fb_h);
+    return w;
+}
+/* One row of the chat view: her name and where she is, a hairline, then the conversation. Yours is quieter than hers, which is
+   how the two are told apart: the "you:" and "sam:" of the log are not drawn. */
+static void stage_row(unsigned r, const char *t, int yours) {
+    int row = (int)r + tui_face_rows, y = con_y + row * con_ch;
+    static char a[TUI_COLS]; unsigned n = 0, gap = 0;
+    if (r == 1) {
+        for (int i = 0; i < st_words * (st_wide ? 78 : 100) / 100; i++) { unsigned *d = fb + (unsigned)(y + con_ch / 4) * fb_pitch + (unsigned)(con_x + i); *d = fb_color(st_wide ? 0x00A8967F : 0x005A4F45); }
+    } else if (r == 0) {
+        while (t[n] && !(t[n] == ' ' && t[n + 1] == ' ')) { a[n] = t[n]; n++; }
+        a[n] = 0; stage_put(1, a, con_x, row, st_words, stage_ink());
+        for (gap = n; t[gap] == ' '; ) gap++;
+        stage_put(2, t + gap, con_x + st_words * (st_wide ? 78 : 100) / 100 - text_width(2, t + gap, st_px10), row, st_words, stage_dim());
+    } else {
+        if ((t[0] == 'y' && t[1] == 'o' && t[2] == 'u' && t[3] == ':') || (t[0] == 's' && t[1] == 'a' && t[2] == 'm' && t[3] == ':')) t += t[4] == ' ' ? 5 : 4;
+        stage_put(2, t, con_x, row, st_words, yours ? stage_dim() : stage_ink());
+    }
+    fb_flush(con_x - 4, y, st_words + 8, con_ch);
+}
 void con_tui_begin(void) {
     if (!con_rows_total()) return;
     int held = cur_hold();
@@ -424,7 +458,7 @@ void con_tui_begin(void) {
     if (tui_face_rows) { face_mouth = -1; face_blit(0); tui_log("face: on, big\n"); }   /* the UART only, never the window */
     cur_release(held);
 }
-void con_tui_rows(const char *const *rows, unsigned n) {
+void con_tui_rows(const char *const *rows, const unsigned char *mine, unsigned n) {   /* mine: 1 for a line you said */
     if (!con_rows_total()) return;
     int held = cur_hold();
     for (unsigned r = 0; r < n && r < TUI_ROWS && r < (unsigned)(con_rows - tui_face_rows); r++) {
@@ -432,15 +466,29 @@ void con_tui_rows(const char *const *rows, unsigned n) {
         unsigned k = 0, lim = (unsigned)con_cols < TUI_COLS - 1 ? (unsigned)con_cols : TUI_COLS - 1;
         while (k < lim && t[k] && t[k] == tui_shadow[r][k]) k++;
         if (k == lim || (!t[k] && !tui_shadow[r][k])) continue;   /* the same text */
-        int y = con_y + ((int)r + tui_face_rows) * con_ch;
+        int y = con_y + ((int)r + tui_face_rows) * con_ch, sans = stage_live() && st_px10;
         con_bare(y);
         unsigned i = 0;
-        for (; i < lim && t[i]; i++) { tui_shadow[r][i] = t[i]; if (t[i] != ' ') con_glyph(i, r + (unsigned)tui_face_rows, t[i]); }
+        for (; i < lim && t[i]; i++) { tui_shadow[r][i] = t[i]; if (t[i] != ' ' && !sans) con_glyph(i, r + (unsigned)tui_face_rows, t[i]); }
         tui_shadow[r][i] = 0;
+        if (sans) stage_row(r, tui_shadow[r], mine[r]);
     }
     cur_release(held);
 }
-void con_tui_input(const char *p, const char *s, unsigned n) { con_input_row(p, s, n); }
+void con_tui_input(const char *p, const char *s, unsigned n) {
+    if (!con_rows_total() || !stage_live() || !st_px10) { con_input_row(p, s, n); return; }
+    static char a[TUI_COLS * 4]; int held = cur_hold(), row = con_rows, y = con_y + row * con_ch, k = (int)window_scale(), x = con_x;
+    if (n > sizeof a - 1) { s += n - (sizeof a - 1); n = sizeof a - 1; }
+    for (unsigned i = 0; i < n; i++) a[i] = s[i];
+    a[n] = 0; const char *t = a;
+    con_bare(y);
+    while (*t && text_width(2, t, st_px10) > st_words - 4 * k) t++;   /* a long line shows its end */
+    if (*t) x += stage_put(2, t, con_x, row, st_words, stage_ink()) + k;
+    else stage_put(2, "Ask Samantha", con_x + 5 * k, row, st_words, stage_dim());
+    fb_rect(x, y + con_ch * 18 / 100, 2 * k, con_ch * 66 / 100, stage_ink());
+    fb_flush(con_x - 4, y, st_words + 8, con_ch);
+    cur_release(held);
+}
 int con_columns(void) { return con_live ? con_cols : 0; }
 void con_start(void) {   /* the screen is ready: replay what was printed before it */
 #ifdef QUIET_BOOT
