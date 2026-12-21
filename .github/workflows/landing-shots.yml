@@ -107,6 +107,28 @@ jobs:
         if: always()
         with: { name: offline, path: out/, retention-days: 7 }
 
+  # [hero] SCENES (30.17.4): scenes of the landing's hero film, tools/film/hero.py. Comes back as the "hero" artifact, for `hero.py cut`.
+  hero:
+    if: github.ref != 'refs/heads/main' && contains(github.event.head_commit.message, '[hero]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
+          sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends clang lld qemu-system-arm python3-pil ffmpeg mtools dosfstools
+      - name: The scenes
+        env:
+          MSG: ${{ github.event.head_commit.message }}
+        run: |
+          names=$(printf '%s\n' "$MSG" | grep -o '\[hero\][^[]*' | head -1 | sed 's/^\[hero\]//' | tr -cd 'a-z0-9 ')
+          [ -n "${names// /}" ] || { echo "[hero] names no scene"; exit 1; }
+          python3 tools/film/hero.py film out $names
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: hero, path: out/, retention-days: 7 }
+
   # [film] (17.0.0): the landing film for a new major, tools/film/build.py, and the book's two PDFs
   # (tools/gen/gen-book.py --pdf). On macOS, for the title face (Charter) and Chrome. Comes back as the
   # "landing-film" artifact: commit it yourself, as with the shots.

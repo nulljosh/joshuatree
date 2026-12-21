@@ -61,7 +61,9 @@ static void jt_fill(struct jt_window_info *w, int x, int y, int cw, int ch, unsi
 }
 static int jt_text_width(int face, const char *s) { (void)face; return 7 * (int)strlen(s); }
 static int band_r; static char band_s[96];   /* the key help: the right edge and text of what was drawn in the bottom band */
+static int sub_l, sub_r;   /* the subtitle's rows: how far left and right words were drawn in them */
 static int jt_text_draw(struct jt_window_info *w, int face, int x, int y, unsigned rgb, const char *s) {
+    if (y >= (int)w->height - 60 && y < (int)w->height - 26) { int e = x + jt_text_width(face, s); if (x < sub_l) sub_l = x; if (e > sub_r) sub_r = e; }
     if (y >= (int)w->height - 26) { band_r = x + jt_text_width(face, s); snprintf(band_s, sizeof band_s, "%s", s); }
     jt_fill(w, x, y, jt_text_width(face, s), 10, rgb); return x + jt_text_width(face, s);
 }
@@ -323,6 +325,14 @@ static void key_help(void) {   /* 26.14.0: the key help fits the window, whole h
         FAIL("400 wide: the key help is '%s', right edge %d", band_s, band_r);
     win.width = 800; win.pitch = 800 * 4; paused = 0;
 }
+static void subtitle(void) {   /* 30.17.4: what people say is beside the round map, never on it, however narrow the window */
+    static const int wide[4] = {800, 690, 560, 400}; fresh(); win.height = 540; win.pixels = pix;
+    for (int i = 0; i < 4; i++) {
+        int W = wide[i]; win.width = (unsigned)W; win.pitch = (unsigned)W * 4; say_who = "Ray"; say_what = "Take the coast road to the pier and lose them before you get there"; say_t = 300; sub_l = 9999; sub_r = 0; draw();
+        if (sub_l < 16 + 2 * 62 + 8 || sub_r > W - 8) FAIL("%d wide: the subtitle runs from %d to %d, and the map ends at 140", W, sub_l, sub_r);
+    }
+    win.width = 800; win.pitch = 800 * 4; say_t = 0;
+}
 static void calm_wheel(void) {   /* 30.17.1, Joshua: "sensitivity (while driving especially) is ridiculously high": a second of a held turn was 280 degrees */
     fresh(); nped = 0; while (ncar) remove_car(ncar - 1);
     int X = (8 * BLOCK + 40) * Q, Y = (5 * BLOCK + 40) * Q, c = ai_car(X / Q, Y / Q, 0), sum = 0; cars[c].ai = 0; driving = c;   /* the middle of a crossing, put back there every tick */
@@ -383,7 +393,7 @@ static void random_play(void) {   /* keys, held directions and draws from a fixe
 
 int main(void) {
     struct jt_window_info *w = &win; jt_window_open_hires(w);
-    cash_drops(); gun_store(); respray(); day_and_night(); traffic_lights(); hold_ups(); pause_keys(); key_help(); calm_wheel(); whole_story(); random_play();
+    cash_drops(); gun_store(); respray(); day_and_night(); traffic_lights(); hold_ups(); pause_keys(); key_help(); subtitle(); calm_wheel(); whole_story(); random_play();
     if (fails) { printf("FAIL: %d Vancouver Vice rule(s) broke\n", fails); return 1; }
     puts("PASS: Vancouver Vice on the host under ASan and UBSan: cash drops pay when picked up, the gun store sells ammo and the SMG only in its door ring and only to a hero who can pay, the SMG wrecks a car in two shots, the respray needs a still car, a second and $100, clears the stars and cruisers once a visit and not under a cruiser's eye; night darkens the world and not the HUD, rain streaks and loosens grip; traffic waits at red, cruisers do not, a red run by a cruiser is a star; a hold-up pays $200 over 8 s in the door, keeps a partial take, cools off and is lost when busted, a car at a cleaned-out door still takes e; paused, no key but p acts; the key help fits a 560-wide window; 60000 ticks of random play kept every count in range");
     return 0;

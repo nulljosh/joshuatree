@@ -141,11 +141,11 @@ static int big(const char *s, int x, int y, int h, u32 c, int a) {   /* Anton at
 }
 static void big_mid(const char *s, int cx, int y, int h, u32 c, int a) { while (h > 12 && big_width(s, h * S) / S > (int)win.width - 24) h -= 2; big(s, cx - big_width(s, h * S) / S / 2, y, h, c, a); }
 static int text(const char *s, int x, int y, unsigned c, int face) { return jt_text_draw(&win, face, x, y, c, s); }
-static void text_mid(const char *s, int y, unsigned c, int face) {   /* centred on a dark strip, broken over two lines when it must be */
-    int W = (int)win.width, room = W * 3 / 5; char b[160]; int n = 0; if (W < 700) room = W - 40;
+static void text_mid(const char *s, int y, unsigned c, int face, int free_) {   /* centred on a dark strip, broken over two lines when it must be; the first free_ pixels from the left are kept clear (the round map's, 30.17.4) */
+    int W = (int)win.width, room = W * 3 / 5; char b[160]; int n = 0; if (W < 700) room = W - 40; if (room > W - free_ - 32) room = W - free_ - 32;
     while (*s) { n = 0; int last = -1; while (s[n] && n < 158) { b[n] = s[n]; b[n + 1] = 0; if (s[n] == ' ') { b[n] = 0; if (jt_text_width(face, b) > room) break; b[n] = ' '; last = n; } n++; }
         b[n] = 0; if (jt_text_width(face, b) > room && last > 0) n = last; else if (s[n] && last > 0) n = last;
-        b[n] = 0; int w = jt_text_width(face, b); panel((W - w) / 2 - 8, y - 2, w + 16, 20, 0x0B0E12, 130); text(b, (W - w) / 2, y, c, face); y += 20; s += n; while (*s == ' ') s++; }
+        b[n] = 0; int w = jt_text_width(face, b), x = (W - w) / 2; if (x < free_ + 16) x = free_ + 16; panel(x - 8, y - 2, w + 16, 20, 0x0B0E12, 130); text(b, x, y, c, face); y += 20; s += n; while (*s == ' ') s++; }
 }
 static void star(int cx, int cy, int r, u32 c, int a) {   /* five points, by the angle's distance to the nearest one */
     int R = r * S; for (int y = -R; y <= R; y++) for (int x = -R; x <= R; x++) { float d = fsq((float)(x * x + y * y)), t = fat((float)x, (float)-y); while (t < 0) t += 16384; float m = t / 3276.8f; m = fab(m - (float)(int)m - .5f) * 2; float e = (float)R * .42f / (1 - m * .58f + .0001f); if (e > (float)R) e = (float)R; float k = clampf(e - d + .5f, 0, 1); if (k > 0) mixpx(cx * S + x, cy * S + y, c, (int)(k * (float)a)); }
@@ -191,10 +191,11 @@ static void hud(void) {
         if (!bigmap) { if (hp < 100) bar(16, H - 38, r * 2, hp, hp < 30 ? 0xFF453A : 0x5FD35A);
             static char was[40] JT_DATA = ""; static int street_t JT_DATA = 0; street_name(px, py, b); int same = 1; for (int i = 0; i < 39; i++) { if (was[i] != b[i]) { same = 0; was[i] = b[i]; } if (!b[i]) break; } if (!same) street_t = vt + 250;   /* a new street says its name for two and a half seconds */
             if (vt < street_t && !say_t && b[0]) { panel(16 + r * 2 + 6, H - 64, jt_text_width(JT_FACE_BODY, b) + 16, 20, 0x0B0E12, 130); text(b, 16 + r * 2 + 14, H - 62, 0xF5F5F7, JT_FACE_BODY); } }
-        const char *o = objective(); if (o[0] && !card_t) text_mid(o, 12, 0xFFD23F, JT_FACE_BOLD);
+        const char *o = objective(); if (o[0] && !card_t) text_mid(o, 12, 0xFFD23F, JT_FACE_BOLD, 0);
         if (step_left > 0) { int s = step_left / 100; l = utoa10((unsigned)(s / 60), b); b[l++] = ':'; b[l++] = (char)('0' + s % 60 / 10); b[l++] = (char)('0' + s % 10); b[l] = 0; big_mid(b, W / 2, 38, 24, s < 20 ? 0xFF6A5E : 0xF5F5F7, 256); }
-        if (say_t > 0) { char q[160]; int n = 0; const char *part[3] = {say_who, ": ", say_what}; for (int i = 0; i < 3; i++) for (const char *c = part[i]; *c && n < 158; ) q[n++] = *c++; q[n] = 0; text_mid(q, H - 60, 0xF5F5F7, JT_FACE_BODY); } else if (msg[0]) text_mid(msg, H - 60, 0xF5F5F7, JT_FACE_BODY);
-        if (card_t > 0) { int a = card_t < 50 ? card_t * 5 : 256, y = H / 3 - 30; if (card_kind != 2) panel(0, y - 14, W, 112, 0x0B0E14, 120 * a / 256); big_mid(card_kind == 1 && !done_ ? "MISSION PASSED" : card_a, W / 2, y, 46, card_kind == 2 ? 0xE0362C : 0xFFD23F, a); if (card_kind == 1 && !done_) big_mid(card_a, W / 2, y + 50, 20, 0x8FE38A, a); if (card_b[0]) text_mid(card_b, y + (card_kind == 1 && !done_ ? 74 : 60), 0xF5F5F7, JT_FACE_BODY); }
+        int clear = bigmap ? 0 : 16 + r * 2;
+        if (say_t > 0) { char q[160]; int n = 0; const char *part[3] = {say_who, ": ", say_what}; for (int i = 0; i < 3; i++) for (const char *c = part[i]; *c && n < 158; ) q[n++] = *c++; q[n] = 0; text_mid(q, H - 60, 0xF5F5F7, JT_FACE_BODY, clear); } else if (msg[0]) text_mid(msg, H - 60, 0xF5F5F7, JT_FACE_BODY, clear);
+        if (card_t > 0) { int a = card_t < 50 ? card_t * 5 : 256, y = H / 3 - 30; if (card_kind != 2) panel(0, y - 14, W, 112, 0x0B0E14, 120 * a / 256); big_mid(card_kind == 1 && !done_ ? "MISSION PASSED" : card_a, W / 2, y, 46, card_kind == 2 ? 0xE0362C : 0xFFD23F, a); if (card_kind == 1 && !done_) big_mid(card_a, W / 2, y + 50, 20, 0x8FE38A, a); if (card_b[0]) text_mid(card_b, y + (card_kind == 1 && !done_ ? 74 : 60), 0xF5F5F7, JT_FACE_BODY, 0); }
         if (paused && !stepping) { panel(0, 0, W, H, 0x0B0E14, 130); big_mid("PAUSED", W / 2, H / 2 - 30, 48, 0xFFD23F, 256); }
     }
     if (title || (paused && !stepping)) { char hb[96]; const char *k = jt_text_hints(JT_FACE_BODY, "wasd move   e car   space shoot   r run   tab swap   p pause   esc close", W - 24, hb); panel(0, H - 26, W, 26, 0x0B0E12, 130); text(k, (W - jt_text_width(JT_FACE_BODY, k)) / 2, H - 22, 0xC8CDD4, JT_FACE_BODY); }   /* 30.17.1, Joshua: "way too much text". The keys are on the title and the pause, and never over the game */

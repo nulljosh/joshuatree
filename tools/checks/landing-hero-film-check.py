@@ -27,7 +27,7 @@ book = at("landing/hero/sources.json")
 if "--record" in sys.argv:
     json.dump({s: ns["digest"](s) for s, _ in sorted(CUES)}, open(book, "w"), indent=2); sys.exit(0)
 
-WINDOWS = ("samantha-offline", "app-blackcomb", "app-depths")
+WINDOWS = ("samantha-offline", "app-blackcomb", "app-depths", "windows")
 videos = re.findall(r"<video\b[^>]*>", html)
 extra = [v[:90] for v in videos if 'id="hero-film"' not in v and "joshua-tree-ad" not in v and "poster=\"joshua-tree-ad" not in v]
 extra = [v for v in extra if not any(f'src="{w}.mp4"' in v for w in WINDOWS)]

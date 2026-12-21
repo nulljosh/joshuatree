@@ -142,6 +142,19 @@ def shoot(out, only):
                 for down in (True, False): d.cmd("input-send-event", events=[{"type": "btn", "data": {"button": "wheel-down", "down": down}}])
                 time.sleep(1.5); grab(1 / 8)
             at(W - 1, H - 1); grab(2.4)
+        def windows():   # 30.17.4: not in the hero: the landing's own part (build.py, LOOPS). Each app opens a step left of the last (desk.c), so where its title is is known
+            def hold_and(x, y, dx, dy):   # take hold at (x, y) and carry it, a frame a step
+                glide(x, y, 10); button(True); time.sleep(0.25)
+                glide(x + dx, y + dy, 20); button(False); time.sleep(0.6); grab(0.25)
+            def front(x, y): glide(x, y, 12); click(); live(0.7)
+            at(1400, 600); grab(0.4)
+            glide(*tile("weather")); click(); opens(1.6); hold_and(1384, 121, -840, 0)
+            glide(*tile("stocks")); click(); opens(2.4); hold_and(1312, 121, 64, 0)
+            glide(*tile("calendar")); click(); opens(1.6); hold_and(1240, 121, -240, 0)
+            hold_and(1514, 816, -230, -150); hold_and(885, 121, 0, 140)   # smaller, by its corner, and down: all three titles show
+            front(1700, 121); front(620, 261); front(230, 121); front(1150, 261); grab(1.2)   # each by the part of its title that shows
+            for _ in range(3): d.keys("meta_l", "w", wait=0); live(0.7)
+            grab(0.3)
         def vice():   # 30.17.2: it plays itself (b), stepped a frame at a time by its own keys (vice_story.py), so it is smooth however slow the machine
             import vice_story as vs
             d.W, d.H, d.click = W, H, lambda *a: None   # no green dot: at full size the game runs out of app memory (ROADMAP, Next)
@@ -162,7 +175,7 @@ def shoot(out, only):
             def scene(): how(c)
             scene.__name__ = how.__name__; return scene
         depths, chess, solitaire, bricks, snake, paddle = map(played, (players.depths, players.chess, players.solitaire, players.bricks, players.snake, players.paddle))
-        scenes = [s for s in (files, notes, calendar, weather, stocks, samantha, depths, hamurapi, chess, solitaire, bricks, snake, paddle, launchpad, spaces, blackcomb, itself, vice, dark) if s.__name__ in want]
+        scenes = [s for s in (files, notes, calendar, weather, stocks, samantha, depths, hamurapi, chess, solitaire, bricks, snake, paddle, launchpad, spaces, blackcomb, itself, windows, vice, dark) if s.__name__ in want]
         os.makedirs(out, exist_ok=True); bad = []
         try:
             for scene in scenes:
@@ -181,11 +194,13 @@ def shoot(out, only):
     names = only or [n for n, _ in CUES if n not in PC]
     log = lambda: tempfile.mkdtemp(prefix="jt-hero-log-")
     want = [n for n in names if n != "blackcomb"]
-    if "stocks" in want: book.Reading.quotes = subprocess.run(["curl", "-sf", "-m", "30", "https://%s/api/stocks?range=0" % SITE], capture_output=True, check=True).stdout
+    if "stocks" in names or "windows" in names: book.Reading.quotes = subprocess.run(["curl", "-sf", "-m", "30", "https://%s/api/stocks?range=0" % SITE], capture_output=True, check=True).stdout
     if "itself" in names: want = [n for n in want if n != "itself"]
     if "vice" in names: want = [n for n in want if n != "vice"]
+    if "windows" in names: want = [n for n in want if n != "windows"]
     if want: book.main(log(), film, prep)
     if "itself" in names: want = ["itself"]; book.main(log(), film, prep, "")   # a boot of its own, on the real internet
+    if "windows" in names: want = ["windows"]; book.main(log(), film, prep)   # a boot of its own: a window left somewhere else opens there next time
     if "vice" in names: want = ["vice"]; book.main(log(), film, prep, mem=2048); vice_cut(out)   # a boot of its own too, with the memory a Pi has
     if "blackcomb" in names:
         want, where = ["blackcomb"], serve_site()
