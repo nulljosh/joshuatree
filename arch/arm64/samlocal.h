@@ -336,13 +336,19 @@ static int l_type(const char *q, unsigned n) {   /* 30.11.0, for 40: "type buy m
 }
 /* 30.12.0, for 40: "close this", "scroll down": the app in front, as its red dot and the wheel move it. Whole phrases only, so
    "close the door behind you" and "scroll down to the part about bees" stay hers. */
-const char *see_close(void); const char *see_scroll(int down);   /* samsee.h */
+const char *see_close(void); const char *see_scroll(int down); const char *see_back(int *can);   /* samsee.h */
 static int l_whole(const char *q, unsigned n, const char *const *w, unsigned words) { for (unsigned k = 0; k < words; k++) if (l_starts(q, n, w[k]) == n) return 1; return 0; }
 static int l_front(const char *q, unsigned n) {
     static const char *const shut[] = {"close this", "close it", "close that", "close the app", "close this app", "close the window", "close this window", "quit this", "quit the app"};
     static const char *const down[] = {"scroll down", "scroll down a bit", "page down"};
     static const char *const up[] = {"scroll up", "scroll up a bit", "scroll back up", "page up"};
+    static const char *const back[] = {"go back", "go back one", "go back a step", "go back a page", "take me back"};
     while (n && (q[n - 1] == '.' || q[n - 1] == '!')) n--;
+    if (l_whole(q, n, L_OF(back))) {   /* 30.15.0 */
+        int can; const char *t = see_back(&can); l_n = 0;
+        if (!t) { l_put("There is no app open."); return l_say(); }
+        if (can) l_put("Going back in "); l_put(t); l_put(can ? "." : " has nowhere to go back to."); return l_say();
+    }
     int k = l_whole(q, n, L_OF(shut)) ? 1 : l_whole(q, n, L_OF(down)) ? 2 : l_whole(q, n, L_OF(up)) ? 3 : 0;
     if (!k) return 0;
     const char *t = k == 1 ? see_close() : see_scroll(k == 2); l_n = 0;

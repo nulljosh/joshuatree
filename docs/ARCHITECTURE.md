@@ -281,7 +281,7 @@ Each layer only leans on the ones above it on this page, so it reads top to bott
 | `arch/arm64/brick.h`, `arch/arm64/brick_ui.h`, `tools/checks/arm64-brick-check.py` | Original brick-breaker rules and ARM window: 32 bricks, three lives, arrows or mouse, pause and restart. |
 | `arch/arm64/ufile.c` (`ufile_sync`), `arch/arm64/power.h` (`power_halt_screen`), `arch/arm64/main.c` (`POWER_FILE_TEST`) | 4.16.0 power safety. |
 | `arch/arm64/power.h`, `tools/checks/arm64-power-check.py` | Pi keyboard shutdown and restart, explicit confirmation and cancellation, VideoCore SD power-off and watchdog reset; host safety. |
-| `user/finder.c`, `tools/checks/arm64-finder-check.py` | Finder on the ARM64 build (3.14.0), the file window of the Burrow tile and Spotlight (`SPOT_FINDER`), a ring-3 program built only for aarch64. 26.25.0: the look of `burrow.c`, a Kind column, and `crumbs()`, the path in parts that draws and answers clicks. |
+| `user/finder.c`, `tools/checks/arm64-finder-check.py` | Finder on the ARM64 build (3.14.0), the file window of the Burrow tile and Spotlight (`SPOT_FINDER`), a ring-3 program built only for aarch64. 26.25.0: the look of `burrow.c`, a Kind column, and `crumbs()`, the path in parts that draws and answers clicks. 30.14.0: `show()` opens any file by its bytes and draws it here (text, JPEG, PNG, a film's first frame through `avi.c`, a WAV's peaks, an MP3's tags, else hex); `play()` hands a sound or a film to its app. |
 | `tools/checks/debugger-check.py` | Boots both kernels paused under QEMU's gdb stub, lldb stops each at its first C function and reads the program counter. |
 | `arch/arm64/heat.c` | 13.3.0: `temp` (`cmd.c`) prints the chip's temperature and the point the firmware slows it down, from mailbox tags 0x00030006 and. |
 | `arch/arm64/perf.c` | 15.4.0: `perf` (`cmd.c`) times boot to desktop, kmalloc and release, memcpy and a card read, the same rows as i386's `tools/bench.sh`; context switch n/a (the kernel has no threads of its own). Check: `arm64-perf-check.py`. |
@@ -1274,6 +1274,7 @@ struct jt_event { unsigned int kind; int a, b; };
 | 3 `JT_EV_WHEEL` | a wheel tick | +1 up, -1 down | 0 |
 | 4 `JT_EV_RESIZE` | the window rect changed (compositor windows only) | new width | new height |
 | 5 `JT_EV_DRAG` | the pointer moved with the left button held inside the window's content (2.59.1): the press's own spot first, then one per new pixel, dropped if the ring is half full; the release still sends its `JT_EV_CLICK` | x in window coordinates | y |
+| 7 `JT_EV_BACK` | Pi only (30.15.0): "go back", said to Samantha. One step back inside the app; at its first screen, nothing | | |
 
 There is no `window_close`.
 

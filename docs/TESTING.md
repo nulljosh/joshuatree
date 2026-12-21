@@ -160,5 +160,7 @@ Everything here runs on the Pi by itself (Joshua, 2026-11-30: nothing may need t
 142. **Type it by saying it (30.11.0).** In Notes press New Note, then in the Terminal type `sam type Buy milk and eggs`: the words appear in the note, and it saves.
 143. **Close and scroll by saying it (30.12.0).** Open Files, then in the Terminal type `sam scroll down`: the list moves. Type `sam close this`: Files closes.
 144. **Her mouth moves (30.13.0).** With the network off, open Samantha and ask `what can you do`: the answer is in the desktop's own type, and her lips move while it comes, then stop.
+145. **Files opens anything (30.14.0).** In Files press Enter on a photo, a song, a film, a text file and one with a name nobody knows: each shows right there, the last as its bytes. Enter again on the song plays it in Music, also when Music is already open.
+146. **Go back by saying it (30.15.0).** In Files open a folder, then in the Terminal type `sam go back`: it goes a folder up. Type it again at Home: Files stays open. In Notes with a note open, the same words show the list.
 
 Steps 1 to 3 are 10.0. Step 4 is 9.0's touch screen. Steps 5 to 9 are the 8.x fixes.

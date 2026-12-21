@@ -74,7 +74,7 @@ class VM:
         args += list(extra)
         self.proc = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         sock = None
-        for _ in range(100):
+        for _ in range(150):
             time.sleep(0.2)
             try:
                 sock = socket.create_connection(('127.0.0.1', self.port))

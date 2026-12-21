@@ -6,7 +6,7 @@ Joshua's loop: work Joshua Tree towards 35, 40, 45, 50 and on to 100 (the eras a
 
 ## Where things stand
 
-**Resume here (2026-12-20, night).** Shipped: 30.12.0 to 30.12.3 (close and scroll by voice, the README's GIF, the landing's menu bar and its full-screen views) and 30.13.0 (Samantha's mouth moves with no voice, her chat in Tree Sans, the landing's checks side by side). Next, asked for by Joshua: Files opens any file and draws it itself (pictures, text of any name, a sound's or a film's details, bytes for the rest), with the app one step further. Then "go back" by voice, and the phone build in QEMU.
+**Resume here (2026-12-20, night).** Shipped: 30.12.0 to 30.12.3 (close and scroll by voice, the README's GIF, the landing's menu bar and its full-screen views) and 30.13.0 (Samantha's mouth moves with no voice, her chat in Tree Sans, the landing's checks side by side) with 30.14.0 (Files draws any file itself, by its bytes) and 30.15.0 ("go back" by voice, `freeport.py` holds its port). Next: the phone build in QEMU, an offline voice for her, her clip on phones.
 
 Turing runs 10.22.1 (`[[set NAME VALUE]]`, plans). Its worktree `~/Documents/turing-31-wt` can go once nothing is left on it.
 

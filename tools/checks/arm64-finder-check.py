@@ -7,7 +7,10 @@ holding JT/HELLO.TXT, JT/DOCUMENTS/{NOTE.TXT, SUB/INNER.TXT}, JT/MUSIC/ALPHA.WAV
     folders first); on screen the sidebar and the first rows carry ink and the selected row is shaded;
   - Enter on Documents (DOCUME~1 on an 8.3 card, as mtools makes it) lists it (SUB first, then NOTE.TXT), Enter on SUB lists INNER.TXT, Backspace goes back up to Documents;
   - Enter on NOTE.TXT previews it read-only ("finder: preview=NOTE.TXT bytes=N"), the text is on screen, Backspace closes it;
-  - Left and Down in the sidebar go to Music ("finder: dir=MUSIC n=1"); 7.7.0: Right and Enter on ALPHA.WAV open it in
+  - 30.14.0, any file: SUB/KINDS holds one of each. Enter shows raw bytes, a film's first picture, C source, a JPEG, a PNG and
+    a sound's shape, each drawn by Files itself ("finder: view=picture 64x48"), with its colours or its ink on screen; Down scrolls the
+    source; Enter on the open film plays it in Movies, from its own folder;
+  - Left and Down in the sidebar go to Music ("finder: dir=MUSIC n=1"); Right and Enter on ALPHA.WAV show it, and Enter again opens it in
     Music through JT_SYS_LAUNCH_REQUEST ("launch music MUSIC/ALPHA.WAV"), Music starts that song ("music: opened
     ALPHA.WAV"), and Esc closes Music;
   - Esc closes it ("finder: closed", exit 0).
@@ -16,7 +19,7 @@ No EL0 fault, no KERNEL CRASH. FINDER_SHOT=path.png keeps a screendump of the wi
 Skips (exit 0) when clang, ld.lld, qemu-system-aarch64 or mtools is missing.
 Usage: tools/checks/arm64-finder-check.py   (from the repo root)
 """
-import json, os, re, shutil, socket, subprocess, sys, time
+import json, os, re, shutil, socket, struct, subprocess, sys, time, zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from scratch import scratch_dir
@@ -41,9 +44,17 @@ card = os.path.join(tmp, "card.img")
 build_card(card, False)
 MT = dict(os.environ, MTOOLS_SKIP_CHECK="1")
 def mt(*a): return subprocess.run([a[0], "-i", f"{card}@@{PART * 512}", *a[1:]], capture_output=True, env=MT)
-for name, blob in (("NOTE.TXT", NOTE), ("INNER.TXT", b"inner\n"), ("HELLO.TXT", b"hello\n"), ("ALPHA.WAV", b"RIFF" + bytes(600))):
+def png(w, h, rgb):   # one flat colour
+    part = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))
+    return b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + part(b"IDAT", zlib.compress((b"\0" + bytes(rgb) * w) * h)) + part(b"IEND", b"")
+subprocess.run([sys.executable, os.path.join(root, "tools/media/avigen.py"), tmp, "--movie"], check=True, capture_output=True)
+FILM = open(os.path.join(tmp, "CLIP.AVI"), "rb").read(); at = FILM.index(b"00dc"); STILL = FILM[at + 8:at + 8 + struct.unpack("<I", FILM[at + 4:at + 8])[0]]
+pcm = b"".join(struct.pack("<h", 24000 if i // 40 % 2 else -24000) for i in range(22050))
+SOUND = b"RIFF" + struct.pack("<I", 36 + len(pcm)) + b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, 1, 22050, 44100, 2, 16) + b"data" + struct.pack("<I", len(pcm)) + pcm
+KINDS = {"BYTES.BIN": bytes(range(256)) * 4, "CLIP.AVI": FILM, "CODE.C": b"int line;  /* a line of source */\n" * 80, "PHOTO.JPG": STILL, "PICTURE.PNG": png(64, 48, (200, 40, 160)), "SONG.WAV": SOUND}
+for name, blob in (*KINDS.items(), ("NOTE.TXT", NOTE), ("INNER.TXT", b"inner\n"), ("HELLO.TXT", b"hello\n"), ("ALPHA.WAV", b"RIFF" + bytes(600))):
     open(os.path.join(tmp, name), "wb").write(blob)
-for args in (("mmd", "::JT"), ("mmd", "::JT/DOCUMENTS"), ("mmd", "::JT/DOCUMENTS/SUB"), ("mmd", "::JT/MUSIC"), ("mmd", "::JT/TRASH"),
+for args in (("mmd", "::JT"), ("mmd", "::JT/DOCUMENTS"), ("mmd", "::JT/DOCUMENTS/SUB"), ("mmd", "::JT/DOCUMENTS/SUB/KINDS"), *(("mcopy", os.path.join(tmp, k), "::JT/DOCUMENTS/SUB/KINDS/" + k) for k in KINDS), ("mmd", "::JT/MUSIC"), ("mmd", "::JT/TRASH"),
              ("mcopy", os.path.join(tmp, "NOTE.TXT"), "::JT/DOCUMENTS/NOTE.TXT"), ("mcopy", os.path.join(tmp, "INNER.TXT"), "::JT/DOCUMENTS/SUB/INNER.TXT"),
              ("mcopy", os.path.join(tmp, "HELLO.TXT"), "::JT/HELLO.TXT"), ("mcopy", os.path.join(tmp, "ALPHA.WAV"), "::JT/MUSIC/ALPHA.WAV")):
     if mt(*args).returncode: print("FAIL: mtools could not write %r onto the check card" % (args,)); sys.exit(1)
@@ -131,7 +142,31 @@ try:
     n1 = len(b.uart()); b.key("down"); b.key("ret")   # Desktop sorts first
     check("Enter on Documents (DOCUME~1 on an 8.3 card, as mtools makes it) lists it: a folder and a file", b.wait_for("finder: dir=DOCUME~1 n=2\n", 5, n1), b.uart()[n1:][-300:])
     n1 = len(b.uart()); b.key("ret")
-    check("Enter on SUB (folders sort first) goes a level down", b.wait_for("finder: dir=DOCUME~1/SUB n=1\n", 5, n1), b.uart()[n1:][-300:])
+    check("Enter on SUB (folders sort first) goes a level down", b.wait_for("finder: dir=DOCUME~1/SUB n=2\n", 5, n1), b.uart()[n1:][-300:])
+    n1 = len(b.uart()); b.key("ret")
+    check("Enter on KINDS lists one of each kind of file", b.wait_for("finder: dir=DOCUME~1/SUB/KINDS n=6\n", 5, n1), b.uart()[n1:][-300:])
+    def colours(img): return sum(1 for j in range(cy + 70, cy + ch - 30, 3) for i in range(cx + 146, cx + cw - 14, 3) if px(img, i, j) != (255, 255, 255))
+    for i, (name, view) in enumerate(zip(KINDS, ("bytes", "film", "text", "picture", "picture", "sound"))):
+        n1 = len(b.uart())
+        if i: b.key("down")
+        b.key("ret")
+        ok = b.wait_for("finder: view=%s" % view, 10, n1); time.sleep(0.5)
+        img = b.shot(os.environ.get("FINDER_KINDS") and os.path.join(os.environ["FINDER_KINDS"], name + ".png")); on = colours(img)
+        check("Files draws %s itself, as %s (%d)" % (name, view, on), ok and on > 200 and "launch " not in b.uart()[n1:], b.uart()[n1:][-300:])
+        if name == "PICTURE.PNG": check("the picture's own colour is on screen", px(img, cx + (132 + cw) // 2, cy + 56 + (ch - 80) // 2) == (200, 40, 160), px(img, cx + (132 + cw) // 2, cy + 56 + (ch - 80) // 2))
+        if name == "CODE.C":
+            for _ in range(3): b.key("down")
+            time.sleep(0.4); check("Down scrolls the text and does not close it", "finder: dir" not in b.uart()[n1:] and colours(b.shot()) > 200, b.uart()[n1:][-200:])
+        if name == "CLIP.AVI":
+            n2 = len(b.uart()); b.key("ret")
+            check("Enter on the open film plays it in Movies, from its own folder", b.wait_for("launch movies DOCUME~1/SUB/KINDS/CLIP.AVI\n", 5, n2) and b.wait_for("movie=play CLIP.AVI", 15, n2), b.uart()[n2:][-400:])
+            b.key("esc"); time.sleep(0.4); b.key("esc")
+            check("Esc twice leaves Movies", b.wait_for("M3c app movies exit", 8, n2), b.uart()[n2:][-300:])
+            time.sleep(0.5); behind = b.shot()   # the bug: wallpaper where Movies' window had been, over the Terminal's right side
+            holes = sum(1 for y in range(cy + 40, cy + 330, 5) for x in range(cx - 36, cx - 10, 3) if px(behind, x, y) == (0x3b, 0x6e, 0xa5))
+            check("the Terminal behind Files is whole after Movies closes (%d points of wallpaper)" % holes, holes == 0, holes)
+        b.key("backspace"); time.sleep(0.2)
+    n1 = len(b.uart()); b.key("backspace"); b.wait_for("finder: dir=DOCUME~1/SUB n=2\n", 5, n1)
     n1 = len(b.uart()); b.key("backspace")
     check("Backspace goes back up to Documents", b.wait_for("finder: dir=DOCUME~1 n=2\n", 5, n1), b.uart()[n1:][-300:])
     n1 = len(b.uart()); b.key("down"); b.key("ret")
@@ -141,7 +176,7 @@ try:
     check("the note's text is on screen", ink(img, cx + 140, cy + 80, 340, 60) > 150, ink(img, cx + 140, cy + 80, 340, 60))
     n1 = len(b.uart()); b.key("backspace"); time.sleep(0.4)
     check("Backspace closes the preview and stays in Documents", "finder: up" not in b.uart()[n1:], b.uart()[n1:][-200:])
-    n1 = len(b.uart()); b.key("up"); b.key("ret"); b.wait_for("finder: dir=DOCUME~1/SUB n=1\n", 5, n1)   # 26.25.0: the path's parts and Back are to click
+    n1 = len(b.uart()); b.key("up"); b.key("ret"); b.wait_for("finder: dir=DOCUME~1/SUB n=2\n", 5, n1)   # 26.25.0: the path's parts and Back are to click
     n1 = len(b.uart()); b.click(cx + 133 + 22, cy + 16)
     check("a click on Back goes up to Documents", b.wait_for("finder: up\n", 5, n1) and b.wait_for("finder: dir=DOCUME~1 n=2\n", 5, n1), b.uart()[n1:][-300:])
     n1 = len(b.uart()); b.click(cx + 132 + 50, cy + 16)
@@ -150,12 +185,16 @@ try:
     check("Left then Down twice in the sidebar goes past Desktop to Documents", b.wait_for("finder: dir=DOCUME~1 n=2\n", 5, n1), b.uart()[n1:][-200:])
     n1 = len(b.uart()); b.key("down")
     check("Down again lands on MUSIC with its one song", b.wait_for("finder: dir=MUSIC n=1\n", 5, n1), b.uart()[n1:][-300:])
-    n1 = len(b.uart()); b.key("right"); b.key("ret")   # 7.7.0: Enter on the song opens it in Music, which plays it
+    n1 = len(b.uart()); b.key("right"); b.key("ret"); b.wait_for("finder: view=sound\n", 5, n1); b.key("ret")   # 30.14.0: Enter shows the song, Enter again plays it in Music
     ok = b.wait_for("finder: music=MUSIC/ALPHA.WAV\n", 5, n1) and b.wait_for("launch music MUSIC/ALPHA.WAV\n", 5, n1) and b.wait_for("music: opened ALPHA.WAV", 10, n1)
-    check("Enter on ALPHA.WAV opens Music with it, and Music starts that song", ok, b.uart()[n1:][-400:])
+    check("Enter twice on ALPHA.WAV opens Music with it, and Music starts that song", ok, b.uart()[n1:][-400:])
+    n1 = open_finder(b); time.sleep(0.5); b.key("ret")   # 30.14.0: Music is open already; Files comes back to the front and asks again
+    check("Enter again with Music already open: Music gets the song and starts it", b.wait_for("music: opened ALPHA.WAV", 10, n1), b.uart()[n1:][-400:])
     n1 = len(b.uart()); b.key("esc")
     check("Esc closes Music, Finder is in front again", b.wait_for("M3c app music exit", 5, n1), b.uart()[n1:][-300:])
-    n1 = len(b.uart()); b.key("esc")
+    n1 = len(b.uart()); b.key("esc"); time.sleep(0.3)
+    check("Esc closes the open song and not Files", "finder: closed" not in b.uart()[n1:], b.uart()[n1:][-200:])
+    b.key("esc")
     check("Esc closes Finder with exit 0", b.wait_for("finder: closed\n", 5, n1) and b.wait_for("M3c app finder exit 0", 5, n1), b.uart()[n1:][-300:])
     after = b.uart().partition("M3c app finder starts")[2]
     for bad in ("M3 EL0 fault", "KERNEL CRASH", "M3c load FAIL"): check("%r never printed once Finder started" % bad, bad not in after, after[-300:])
@@ -178,4 +217,4 @@ if fails:
     for msg in fails: print("FAIL: " + str(msg)[:400])
     sys.exit(1)
 print("PASS: on the ARM kernel Spotlight opens user/finder.c, which lists the card's JT/ folder with flat icons, goes into a folder and back, "
-      "previews a .TXT read-only, moves between sidebar places, and with no card says it shows the built-in apps")
+      "shows any file itself (text, pictures, a film, a sound, bytes), moves between sidebar places, and with no card says it shows the built-in apps")

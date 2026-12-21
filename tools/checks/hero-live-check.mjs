@@ -8,6 +8,7 @@
 //   3. it is under the visitor's hand: a click on the dock opens an app (the kernel says so), a typed key reaches it, no tour runs;
 //   4. the page asks for 60 seconds. With that cut to 6 for this run, use keeps it and leaving it alone fades the film back,
 //      plays it on, brings the words back and takes the machine out;
+//      (30.12.3) and a scroll over the machine leaves it for the next part of the page; it is still running when you scroll back;
 //   5. the button takes the visitor back at once, and the machine never goes full screen by itself; links in the card are still links; a phone goes to the full-screen demo.
 // Fails if the idle timer is dropped (4), the tour is let run in ?live (3) or the frame never fades in (2).
 //
@@ -81,8 +82,15 @@ const serial = page => page.evaluate(() => { const f = document.querySelector('.
     const odd = await page.evaluate(() => { const c = document.querySelector('.hero-card iframe').contentDocument.querySelector('canvas'), x = c.getContext('2d'); let n = 0;
       for (let y = 6; y < 15; y++) { const d = x.getImageData(0, y, c.width, 1).data, at = 4 * (c.width >> 1); for (let i = 160; i < c.width - 24; i++) if (Math.abs(d[4 * i] - d[at]) + Math.abs(d[4 * i + 1] - d[at + 1]) + Math.abs(d[4 * i + 2] - d[at + 2]) > 60) n++; } return [n, c.width, c.height]; });
     ok(odd[0] === 0, `the menu bar stays clean while a note is typed and saved (${odd[0]} stray pixels of ${odd[1]}x${odd[2]})`);
-    while (Date.now() - t0 < 9000) { await page.mouse.move(x + w * (0.4 + Math.random() * 0.2), y + h * 0.4); await page.waitForTimeout(400); }
-    ok((await state(page)).live, 'still the visitor\'s after 9 s of use, with the wait at 6');
+    const nav = () => page.evaluate(() => [Math.round(scrollY), getComputedStyle(document.querySelector('.localnav')).visibility]);
+    await page.mouse.move(x + w * 0.5, y + h * 0.4); await page.mouse.wheel(0, 500);
+    const out = await until(async () => { const v = await nav(); return v[0] === 900 && v[1] === 'visible' && v; }, 4000);
+    ok(out, 'a scroll over the machine leaves it: the next part fills the window and the menu bar is back' + (out ? '' : ': ' + await nav()));
+    await page.mouse.wheel(0, -500);
+    const home = await until(async () => { const v = await nav(); return v[0] === 0 && v[1] === 'hidden' && v; }, 4000);
+    ok(home && (await state(page)).live, 'a scroll back finds it still running' + (home ? '' : ': ' + await nav()));
+    while (Date.now() - t0 < 14000) { await page.mouse.move(x + w * (0.4 + Math.random() * 0.2), y + h * 0.4); await page.waitForTimeout(400); }
+    ok((await state(page)).live, 'still the visitor\'s after 14 s of use, with the wait at 6');
     const t1 = Date.now(), back = await until(async () => { const s = await state(page); return !s.live && !s.frame && s; }, 12000), took = (Date.now() - t1) / 1000;
     ok(back && took > 4.5, `left alone it fades back to the film by itself (${took.toFixed(1)} s)`);
     const s = await until(async () => { const q = await state(page); return q.words > 0.95 && !q.paused && q; }, 4000);

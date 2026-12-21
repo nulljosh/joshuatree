@@ -815,6 +815,7 @@ void _start(int argc, char **argv) {
             if (!editing) { load_notes(); if (nsel >= nno) nsel = nno ? nno - 1 : 0; say("notes: reloaded=", nno); draw(); flags = JT_POLL_PRESENT; }
             continue;
         }
+        if (ev.kind == JT_EV_BACK) { if (editing) { edit_close(); draw(); flags = JT_POLL_PRESENT; } continue; }   /* "go back": the note is saved and the list is there */
         if (editing) {
             int key = ev.a;
             if (phone && ev.kind == JT_EV_CLICK) { key = jt_osk_hit(&win, ev.a, ev.b); if (!key) { flags = JT_POLL_PRESENT; continue; } if (key > 32 && key < 127) { char m[20] = "notes: osk key X\n"; m[15] = (char)key; jt_write(1, m, 17); } }
