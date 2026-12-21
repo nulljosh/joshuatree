@@ -174,6 +174,19 @@ try {
     if (c[0] !== 'samantha-offline-phone.mp4' || c[1] !== 'samantha-offline-phone.webp' || c[3] < c[2]) fail(`phone: Samantha's clip is ${c}`);
     await page.close();
   }
+  // 6d. 30.15.2: scrolled past before the hero's film has loaded, the clips below still play; its broken-off play() used to hold them all
+  {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true });
+    await page.route('**/hero/*.mp4*', () => {});   // a film that never arrives
+    await page.goto(url, { waitUntil: 'load' });
+    await page.waitForTimeout(500);
+    for (const q of ['.sam-grid video', 'video[src*=blackcomb]']) {
+      await page.evaluate((s) => document.querySelector(s).scrollIntoView({ block: 'center' }), q);
+      const ok = await page.waitForFunction((s) => { const v = document.querySelector(s); return !v.paused && v.currentTime > 0; }, q, { timeout: 8000 }).then(() => true, () => false);
+      if (!ok) fail(`phone: ${q} does not play once the hero is scrolled past`);
+    }
+    await page.close();
+  }
   // 7. Portfolio on a phone: his face fills the stage right down to the composer,
   //    no black band between them (the OS's 430:760 letterbox left ~80px of it).
   {
