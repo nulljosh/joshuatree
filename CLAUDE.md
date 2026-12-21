@@ -2,7 +2,7 @@
 
 A from-scratch OS with no libc: an i386 kernel, an ARM64 build for the Raspberry Pi 4 and an x86-64 build on UEFI. Needs clang, ld.lld and qemu. It is not gato, a separate macOS voice app.
 
-Docs: `docs/GUIDE.md` (use, Pi), `docs/ARCHITECTURE.md` (design, syscalls, lessons), `docs/ROADMAP.md` (plan), `docs/TESTING.md` (board list), `docs/LOOP-HANDOFF.md` (where the loop stands). Add to these. No new .md files.
+Docs: `docs/GUIDE.md` (use, Pi), `docs/ARCHITECTURE.md` (design, syscalls, lessons), `docs/ROADMAP.md` (plan), `docs/TESTING.md` (board list), `docs/LOOP-HANDOFF.md` (where the loop stands), `docs/CREDITS.md` (what it borrows). Add to these. No new .md files.
 ## Build and test
 - `make` links `kernel.elf` with Apple clang, `make run` boots it. `make -C arch/arm64 run` boots the Pi build in QEMU, `run-desktop` shows it in a window for Joshua. No Homebrew: `tools/mac-qemu.sh`.
 - `.github/workflows/check.yml` is the merge gate. Locally run only the checks you need, one at a time.
