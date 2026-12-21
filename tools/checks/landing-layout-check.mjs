@@ -136,9 +136,11 @@ try {
       const pg = document.querySelector('#pi .tile-grid'), pl = pg && pg.lastElementChild;
       const piHole = pg ? Math.round(pg.getBoundingClientRect().right - pl.getBoundingClientRect().right) : 0;
       scrollTo(0, 0);
-      return { piHole, top: r ? Math.round(r.top) : null, dead };
+      return { piHole, top: r ? Math.round(r.top) : null, dead, bar: r ? [Math.round(r.width), innerWidth, Math.round(r.height)] : null, clock: (document.getElementById('bar-clock') || {}).innerText || '' };
     });
     if (nv.top !== 0) fail(`${tag}: local nav is not pinned to the top after scrolling (top ${nv.top})`);
+    // 30.12.2: it is the system's menu bar: the whole width, thin, with the time at its end
+    if (!nv.bar || nv.bar[1] - nv.bar[0] > 20 || nv.bar[2] > 46 || !/\d:\d\d [AP]M/.test(nv.clock)) fail(`${tag}: the nav is not a full-width menu bar with a clock (${nv.bar}, "${nv.clock}")`);
     if (nv.dead.length) fail(`${tag}: local nav links to missing sections ${nv.dead.join(', ')}`);
     if (nv.piHole > 2) fail(`${tag}: the Pi tile grid ends with a hole (${nv.piHole}px short)`);
     await page.close();

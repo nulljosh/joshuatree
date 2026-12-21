@@ -393,7 +393,7 @@ p,li,.sub{text-wrap:pretty}
   .sam-section > .sub, .film-section > .sub { text-align: center; color: var(--sub); font-size: var(--t17); line-height: var(--lh17); letter-spacing: var(--tr17); max-width: 46ch; margin: 0 auto 40px; text-wrap: balance; }
   .sam-grid { display: grid; gap: var(--s48); }   /* 30.1.0: she fills her window, and her window the width */
   .sam-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--s48); }
-  .sam-grid video { display: block; width: 100%; height: auto; border-radius: 14px; border: 1px solid var(--border); }
+  .sam-grid video { display: block; width: 100%; height: auto; border-radius: 2.1% / 5.1%; }   /* the window's own corners */
   .sam-facts p { margin: 0 0 var(--s24); color: var(--sub); font-size: var(--t17); line-height: var(--lh17); letter-spacing: var(--tr17); }
   .sam-facts p strong { display: block; color: var(--fg); }
   .sam-facts .sam-note { grid-column: 1 / -1; text-align: center; margin: 0; font-size: var(--t13); line-height: var(--lh13); letter-spacing: var(--tr13); }
@@ -607,33 +607,37 @@ p,li,.sub{text-wrap:pretty}
   .waitlist-status[data-state="ok"] { color: var(--accent); }
   .waitlist-status[data-state="error"] { color: var(--accent2); }
   @media (max-width: 520px) { .waitlist-section h2 { font-size:var(--t28);line-height:var(--lh28);letter-spacing:var(--tr28)} .waitlist-form { flex-direction: column; } }
-  /* 13.21.3: the hero card and the floating nav pill (after Plank, Keyrate and Joshua's reference). */
-  html { scroll-padding-top: 72px; }
+  /* 13.21.3: the hero card and the nav. */
+  html { scroll-padding-top: 56px; }
   main { padding-top: 0; }
-  .localnav { position: fixed; top: 0; left: 0; right: 0; z-index: 40; display: flex; justify-content: center; padding: 14px 16px 0; pointer-events: none; }
-  .localnav .pill { pointer-events: auto; display: flex; align-items: center; gap: 6px; padding: 6px 6px 6px 14px; border-radius: 999px;
-    background: color-mix(in srgb, var(--bg) 78%, transparent); -webkit-backdrop-filter: saturate(1.6) blur(18px); backdrop-filter: saturate(1.6) blur(18px);
-    border: 1px solid color-mix(in srgb, var(--fg) 10%, transparent); box-shadow: 0 8px 28px -12px rgba(20, 12, 30, .35); }
-  .localnav a { text-decoration: none; }
-  .localnav-brand { display: flex; align-items: center; gap: 8px; margin-right: 10px; color: var(--fg); font-weight: 600; font-size: var(--t17); line-height: var(--lh17); letter-spacing: var(--tr17); }
-  .localnav-brand .ink-img { width: 22px; height: 22px; }
-  .localnav-link { color: var(--sub); font-size: var(--t13); line-height: var(--lh13); padding: 6px 10px; border-radius: 999px; }
-  .localnav-link:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 6%, transparent); }
-  .localnav-cta { margin-left: 6px; background: var(--accent); color: #fff; font-size: var(--t13); line-height: var(--lh13); font-weight: 600; padding: 8px 16px; border-radius: 999px; }
+  /* 30.12.2, Joshua: "make the top nav into the status bar". It is the system's own menu bar: the whole width, the tree, the
+     name in bold, the menus, a clock. The hero fills the window under it, and it covers the bar in the film. */
+  :root { --bar: 36px; }
+  .localnav { position: fixed; top: 0; left: 0; right: 0; z-index: 40; height: var(--bar); padding: 0 14px; display: flex; align-items: center; box-sizing: border-box;
+    background: color-mix(in srgb, var(--bg) 72%, transparent); -webkit-backdrop-filter: saturate(1.8) blur(24px); backdrop-filter: saturate(1.8) blur(24px);
+    border-bottom: 1px solid color-mix(in srgb, var(--fg) 8%, transparent); font-size: var(--t15); line-height: var(--lh15); letter-spacing: var(--tr15); color: var(--fg); }
+  .localnav a { text-decoration: none; color: var(--fg); white-space: nowrap; }
+  .localnav-brand, .localnav-link { height: 26px; padding: 0 10px; border-radius: 6px; display: flex; align-items: center; }
+  .localnav-brand { gap: 8px; font-weight: 700; }
+  .localnav-brand .ink-img { width: 18px; height: 18px; }
+  .localnav-link:hover, .localnav-brand:hover { background: color-mix(in srgb, var(--fg) 10%, transparent); }
+  .localnav-cta { margin-left: auto; font-weight: 600; font-size: var(--t13); line-height: 24px; padding: 0 12px; border-radius: 999px; background: var(--accent); }
+  .localnav a.localnav-cta { color: #fff; }
   .localnav-cta:hover { opacity: .92; }
-  @media (max-width: 600px) { .localnav-link { display: none; } }
+  .localnav time { margin-left: 14px; padding-right: 4px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  @media (max-width: 600px) { :root { --bar: 44px; } .localnav { padding: 0 8px; } .localnav-link, .localnav time .day { display: none; } }
   /* 26.27.2: a finger gets 44 px of everything, whatever is drawn */
   @media (pointer: coarse) {
     .localnav a { position: relative; } .localnav a::after { content: ""; position: absolute; inset: -10px 0; }
     .hero .eyebrow { height: 44px; } .spec-dl .read-more a { display: inline-block; padding: 12px 2px; }
   }
 
-  .hero { display: block; padding: 12px 12px 0; text-align: center; }
+  .hero { display: block; padding: 0; text-align: center; }
   /* 26.27.1, Joshua: "make the hero background demo all of the gifs themselves ... it's just one video demo". The card is the
      Pi's own 16:9 screen, whole: the apps open at its right, so the words keep its left. Narrower than 900 px, the words come
      first and the film under them is the windows' side of the same screen. */
-  .hero-card { position: relative; isolation: isolate; overflow: hidden; border-radius: 28px; background: #23508f; container-type: inline-size;
-    width: min(100%, 92svh * 16 / 9); aspect-ratio: 16 / 9; margin: 0 auto; display: flex; align-items: center; text-align: left; }
+  .hero-card { position: relative; isolation: isolate; overflow: hidden; background: #23508f; container-type: inline-size;
+    width: 100%; height: max(520px, min(100svh, var(--bar) + 100vw * 9 / 16 * .952)); margin: 0 auto; display: flex; align-items: center; text-align: left; }
   .hero-card::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(90deg, rgba(10, 20, 46, .5) 0%, rgba(10, 20, 46, .34) 30%, transparent 46%);
     -webkit-mask-image: linear-gradient(transparent 5%, #000 20%, #000 62%, transparent 82%); mask-image: linear-gradient(transparent 5%, #000 20%, #000 62%, transparent 82%); }
   .hero-copy { width: 41%; margin-left: 3.6%; padding-bottom: 6%; }
@@ -647,7 +651,7 @@ p,li,.sub{text-wrap:pretty}
   .hero-ghost:hover, .hero .boot-btn:hover { opacity: .9; }
   .hero .eyebrow { display: inline-flex; align-items: center; gap: 10px; height: 34px; max-width: 100%; margin: 24px 0 0; padding: 0 14px 0 6px; border-radius: 999px;
     background: rgba(20, 12, 36, .35); border: 1px solid rgba(255, 255, 255, .18); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
-    color: rgba(255, 255, 255, .9); font: 500 14px/34px ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: 0; text-transform: none; white-space: nowrap; overflow: hidden; -webkit-line-clamp: unset; line-clamp: unset; }
+    color: rgba(255, 255, 255, .9); font: 500 14px/34px var(--font); letter-spacing: 0; text-transform: none; white-space: nowrap; overflow: hidden; -webkit-line-clamp: unset; line-clamp: unset; }
   .hero .eyebrow .prompt { flex: none; display: inline-flex; align-items: center; height: 24px; line-height:var(--lh13); padding: 0 10px; border-radius: 999px; background: rgba(255, 217, 138, .18); color: #ffd98a; font-size:var(--t13); font-weight: 600; ;letter-spacing:var(--tr13)}
   .hero .eyebrow a { display: block; height: auto; overflow: hidden; text-overflow: ellipsis; color: inherit; text-decoration: none; }
   .hero .eyebrow a::after { content: ""; display: inline-block; width: 2px; height: 1em; margin-left: 3px; vertical-align: -.15em; background: #ffd98a; animation: jt-blink 1s steps(1) infinite; }
@@ -685,8 +689,17 @@ p,li,.sub{text-wrap:pretty}
   .hero-card .hero-shot img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 100%; border-radius: 0; box-shadow: none; }
   .hero-film { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .3s; }
   .hero-film.on { opacity: 1; }
+  /* The film's screen, whole but for its menu bar (.048 of it), which lies behind the page's. A window too short for all of it
+     gets it as tall as fits, at the right, and its own colours run on to the left. */
+  @media (min-width: 901px) {
+    .hero-card .hero-shot { inset: auto 0 0 auto; height: calc((100% - var(--bar)) / .952); aspect-ratio: 16 / 9; }
+    .hero-shot::after { content: ""; position: absolute; inset: 0 0 auto; height: 4.85%; background: #2a5fa7; }
+    html:not(.demo) .hero-card::after { content: ""; position: absolute; inset: -60px; z-index: -3; background: url(hero/desktop.webp) 0 0 / 800% 100%; filter: blur(40px); }
+    .hero-card.live .hero-shot { height: 100%; } .hero-card.live .hero-shot::after { display: none; }
+  }
+  @media (min-width: 901px) and (min-aspect-ratio: 185/100) { .hero-card:not(.live) .hero-shot { -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%); mask-image: linear-gradient(90deg, transparent, #000 14%); } }
   @media (max-width: 900px) {
-    .hero-card { width: 100%; aspect-ratio: auto; flex-direction: column; text-align: center; padding: 96px 12px 12px; }
+    .hero-card { height: auto; flex-direction: column; text-align: center; padding: 92px 12px 12px; }
     .hero-card::before { display: none; }
     .hero-copy { width: 100%; margin: 0; padding: 0 8px 28px; }
     .hero h1 { font-size: clamp(42px, 12cqw, 72px); }
@@ -698,7 +711,7 @@ p,li,.sub{text-wrap:pretty}
     .hero-live, .hero-card.live .hero-live { left: 24px; right: auto; bottom: 24px; }
     .hero-card.live { padding-bottom: 68px; } .hero-card.live .hero-shot { aspect-ratio: 16 / 9; } .hero-card.live .hero-live { bottom: 12px; }
   }
-  html.demo .hero-card { width: 100%; aspect-ratio: auto; padding: 120px 20px 96px; }
+  html.demo .hero-card { height: auto; padding: 120px 20px 96px; }
   html.demo .hero-pause { display: none; }
   /* 15.0.1, Joshua: "Try it in your browser should zoom into the operating system". A click grows the hero's desktop
      picture from the card to the whole window while it zooms toward the dock, then fades to the boot screen and
@@ -719,12 +732,14 @@ p,li,.sub{text-wrap:pretty}
 <a class="skip-link" href="#main">Skip to content</a>
 
 <nav class="localnav" aria-label="Joshua Tree">
-  <div class="pill">
-    <a class="localnav-brand" href="#main" aria-label="Joshua Tree, top of the page"><span class="ink-img" style="--src:url(glyph.png)"></span><span>Joshua Tree</span></a>
-    <a class="localnav-link" href="#samantha">Samantha</a><a class="localnav-link" href="#pi">Pi</a><a class="localnav-link" href="#specs">Specs</a><a class="localnav-link" href="book/">Book</a>
-    <a class="localnav-cta" href="?demo">Try it</a>
-  </div>
+  <a class="localnav-brand" href="#main" aria-label="Joshua Tree, top of the page"><span class="ink-img" style="--src:url(glyph.png)"></span><span>Joshua Tree</span></a>
+  <a class="localnav-link" href="#samantha">Samantha</a><a class="localnav-link" href="#pi">Pi</a><a class="localnav-link" href="#specs">Specs</a><a class="localnav-link" href="book/">Book</a>
+  <a class="localnav-cta" href="?demo">Try it</a>
+  <time id="bar-clock" aria-hidden="true"></time>
 </nav>
+<script>(function () { var t = document.getElementById('bar-clock'), d; (function tick() { d = new Date();
+  t.innerHTML = '<span class="day">' + d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }).replace(',', '') + '&ensp;</span>' + d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  setTimeout(tick, 60050 - d % 60000); })(); })();</script>
 
 <main id="main">
 
@@ -1024,7 +1039,7 @@ p,li,.sub{text-wrap:pretty}
     </div>
   </nav>
   <div class="foot-bar">
-    <p class="foot-meta">Joshua Tree v<span data-fact="version">30.12.1</span> &middot; Apache License 2.0 &middot; &copy; 2026 Joshua Trommel &middot; Made with <span class="heart">&hearts;</span> in Vancouver, BC</p>
+    <p class="foot-meta">Joshua Tree v<span data-fact="version">30.12.2</span> &middot; Apache License 2.0 &middot; &copy; 2026 Joshua Trommel &middot; Made with <span class="heart">&hearts;</span> in Vancouver, BC</p>
   </div>
   <div class="foot-landscape" aria-hidden="true"><canvas></canvas></div>
 </footer>
