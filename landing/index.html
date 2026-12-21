@@ -759,9 +759,9 @@ p,li,.sub{text-wrap:pretty}
   }
   /* the film is never wider than the window: when the window is taller, the sky goes on up over it */
   @media (min-width: 901px) and (min-height: 700px) and (max-aspect-ratio: 184/100) {
-    html:not(.demo) .hero-card { background: linear-gradient(#173a72, #2a5fa7 calc(100% - 53vw)); }
+    html:not(.demo) .hero-card { background: linear-gradient(#173a72, var(--sky, #275595) calc(100% - 53.5vw)); }   /* ends on the film's own sky, read from it at each new scene, so the edge does not show */
     html:not(.demo) .hero-card::after { display: none; }
-    html:not(.demo) .hero-card:not(.live) .hero-shot { width: 100%; height: auto; -webkit-mask-image: linear-gradient(transparent 4.8%, #000 6.6%); mask-image: linear-gradient(transparent 4.8%, #000 6.6%); }
+    html:not(.demo) .hero-card:not(.live) .hero-shot { width: 100%; height: auto; clip-path: inset(4.95% 0 0); }   /* a clean edge: some windows start right under the menu bar, and a fade here ate their tops */
   }
   /* taller than it is wide: the words have the sky over the screen, not the screen itself */
   @media (min-width: 901px) and (min-height: 700px) and (max-aspect-ratio: 1/1) {
@@ -1098,7 +1098,7 @@ p,li,.sub{text-wrap:pretty}
     </div>
   </nav>
   <div class="foot-bar">
-    <p class="foot-meta">Joshua Tree v<span data-fact="version">30.16.0</span> &middot; Apache License 2.0 &middot; &copy; 2026 Joshua Trommel &middot; Made with <span class="heart">&hearts;</span> in Vancouver, BC</p>
+    <p class="foot-meta">Joshua Tree v<span data-fact="version">30.16.1</span> &middot; Apache License 2.0 &middot; &copy; 2026 Joshua Trommel &middot; Made with <span class="heart">&hearts;</span> in Vancouver, BC</p>
   </div>
   <div class="foot-landscape" aria-hidden="true"><canvas></canvas></div>
 </footer>
@@ -1353,7 +1353,7 @@ p,li,.sub{text-wrap:pretty}
   function show() { btn.classList.toggle('paused', held); btn.setAttribute('aria-label', held ? 'Play the film' : 'Pause the film'); }
   function run() {
     if (held || !inView || busy) { film.pause(); return; }
-    if (!film.src) film.src = matchMedia('(max-width: 900px)').matches ? 'hero/demo-phone.mp4?v=059726088f' : 'hero/demo.mp4?v=143f2eed8b';
+    if (!film.src) film.src = matchMedia('(max-width: 900px)').matches ? 'hero/demo-phone.mp4?v=5ab7fd2c7e' : 'hero/demo.mp4?v=a330470816';
     film.play().catch(function (e) { if (e.name === 'NotAllowedError') { held = true; show(); } });   // a browser that blocks autoplay: the button starts it. Scrolled past while it loads is no such block
   }
   film.addEventListener('playing', function () { film.classList.add('on'); });
@@ -1361,6 +1361,15 @@ p,li,.sub{text-wrap:pretty}
     var text = ''; for (var i = 0; i < cues.length && cues[i][0] <= film.currentTime + 0.1; i++) text = cues[i][1];
     if (text && text !== said && window.jtEyebrow) { said = text; window.jtEyebrow.hold(text); }
   });
+  // 30.16.1: the sky over the film takes the film's own colour just under its menu bar. The Pi's and the PC's differ a little.
+  var one = document.createElement('canvas').getContext('2d', { willReadFrequently: true }), scene = -1, left = 0;
+  function sky(now, frame) {
+    var n = 0; while (n < cues.length && cues[n][0] <= frame.mediaTime + 0.02) n++;
+    if (n !== scene) { scene = n; left = 8; }
+    if (left-- > 0) try { one.drawImage(film, 300, 56, 8, 8, 0, 0, 1, 1); film.closest('.hero-card').style.setProperty('--sky', 'rgb(' + [].slice.call(one.getImageData(0, 0, 1, 1).data, 0, 3) + ')'); } catch (e) {}
+    film.requestVideoFrameCallback(sky);
+  }
+  if (film.requestVideoFrameCallback && matchMedia('(min-width: 901px)').matches) film.requestVideoFrameCallback(sky);
   btn.addEventListener('click', function () { held = !held; show(); run(); loops.forEach(turn); });
   // 30.0.2: the windows further down move too, each only while it is on screen; the film's pause button and Reduced motion stop them all.
   var loops = [].slice.call(document.querySelectorAll('video.loop'));

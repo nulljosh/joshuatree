@@ -264,6 +264,7 @@ def pc(out, only):
 
 HERO, PAGE = os.path.join(ROOT, "landing/hero"), os.path.join(ROOT, "landing/index.html")
 CUTS = {"demo.mp4": ("null", "27"), "demo-phone.mp4": ("crop=1080:800:840:52,scale=810:600", "28")}   # the phone's is the windows' side of the screen
+TAG = ["-bsf:v", "h264_metadata=colour_primaries=1:transfer_characteristics=13:matrix_coefficients=6"]   # 30.16.1: what ffmpeg made of our RGB. Unsaid, a browser guesses BT.709 and the sky turns greener than the page's
 CUE_RE = re.compile(r"data-cues='([^']*)'")
 
 
@@ -308,7 +309,7 @@ def cut(src):
                 parts.append(part)
                 if out == "demo.mp4": cues.append([round(at, 2), text]); at += length(part)
             with open(tmp + "/list", "w") as f: f.writelines("file '%s'\n" % p for p in parts)
-            subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", tmp + "/list", "-c", "copy", "-movflags", "+faststart", tmp + "/" + out], check=True)
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", tmp + "/list", "-c", "copy", *TAG, "-movflags", "+faststart", tmp + "/" + out], check=True)
         for out in CUTS: shutil.move(tmp + "/" + out, os.path.join(HERO, out)); print(out, os.path.getsize(os.path.join(HERO, out)) // 1024, "KB")
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", os.path.join(HERO, "demo.mp4"), "-frames:v", "1", tmp + "/still.png"], check=True)
         from PIL import Image
