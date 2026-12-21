@@ -16,9 +16,6 @@ page; it keeps its own colours on light and dark pages alike.
   docs/brand/mark-ink.png    480x480, the painting on nothing, what README shows on a light page
   docs/brand/mark-paper.png  480x480, the same, what README shows on a dark page
                              (README loads both from a GitHub release, which release.yml uploads them to)
-  landing/brand/x-avatar.png 400x400, the painting on paper with room for X's round crop
-  landing/brand/x-banner.png 1500x500, the dusk park (docs/brand/park-wall.png) with the painted dock on the sand
-                             (release.yml sends both to @joshuatreeOS when they change)
 
 From the repo root:  python3 tools/gen/gen_brand_art.py
 Uses Pillow.
@@ -63,38 +60,6 @@ def flat(px, bg):
     im.alpha_composite(render(px))
     return im.convert("RGB")
 
-DOCK = ["apps", "burrow", "mail", "calendar", "notes", "reminders", "terminal", "chat", "weather", "stocks", "settings", "trash"]
-
-
-def smooth(icon):
-    """Even out a painted icon's flat fills, keep its edges. The calendar's red band and paper read blotchy at dock size."""
-    soft = icon.filter(ImageFilter.GaussianBlur(5))
-    edges = icon.convert("L").filter(ImageFilter.FIND_EDGES).point(lambda v: 255 if v > 18 else 0)
-    keep = edges.filter(ImageFilter.MaxFilter(7)).filter(ImageFilter.GaussianBlur(2))
-    out = Image.composite(icon, soft, keep)
-    out.putalpha(icon.getchannel("A"))
-    return out
-
-
-def banner(W=1500, H=500, px=76, gap=16, pad=16):
-    wall = Image.open(os.path.join(ROOT, "docs", "brand", "park-wall.png")).convert("RGBA")
-    wall = wall.resize((W, round(wall.height * W / wall.width)), Image.LANCZOS)
-    out = wall.crop((0, wall.height - H, W, wall.height))   # anchored at its foot, like the desktop
-    n = len(DOCK)
-    dw, dh = n * px + (n - 1) * gap + 2 * pad, px + 2 * pad
-    x0, y0 = (W - dw) // 2, H - dh - 34
-    shadow = Image.new("RGBA", (W, H))
-    ImageDraw.Draw(shadow).rounded_rectangle((x0, y0 + 8, x0 + dw, y0 + dh + 8), 24, fill=(40, 20, 30, 90))
-    out.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(14)))
-    plate = Image.new("RGBA", (W, H))
-    ImageDraw.Draw(plate).rounded_rectangle((x0, y0, x0 + dw, y0 + dh), 24, fill=(250, 244, 240, 120), outline=(255, 255, 255, 150), width=2)
-    out.alpha_composite(plate)
-    for i, name in enumerate(DOCK):
-        icon = Image.open(os.path.join(ROOT, "art", "icons", name + ".png")).convert("RGBA")
-        if name == "calendar":
-            icon = smooth(icon)
-        out.alpha_composite(icon.resize((px, px), Image.LANCZOS), (x0 + pad + i * (px + gap), y0 + pad))
-    return out.convert("RGB")
 
 
 def main():
@@ -108,16 +73,12 @@ def main():
     flat(1024, MARK_BG).save(os.path.join(ROOT, "landing", "badge.png"), optimize=True)
     render(480).save(os.path.join(ROOT, "docs", "brand", "mark-ink.png"), optimize=True)
     render(480).save(os.path.join(ROOT, "docs", "brand", "mark-paper.png"), optimize=True)   # the painting reads on dark too
-    avatar = Image.new("RGB", (400, 400), MARK_BG)
-    avatar.paste(flat(300, MARK_BG), (50, 50))   # the full crayon mark; X crops a circle, so keep it inside
-    avatar.save(os.path.join(ROOT, "landing", "brand", "x-avatar.png"), optimize=True)
-    banner().save(os.path.join(ROOT, "landing", "brand", "x-banner.png"), optimize=True)
     og_path = os.path.join(ROOT, "landing", "og-image.png")
     og = Image.open(og_path).convert("RGB")
     og.paste(Image.new("RGB", (og.width, 400), OG_BG), (0, 0))   # wipe the old mark, keep the title below
     og.paste(flat(OG_MARK, OG_BG), (OG_X, OG_Y))
     og.save(og_path, optimize=True)
-    print("wrote docs/brand/glyph.png, landing/glyph.png, landing/tree.png, landing/favicon-32.png, landing/mark.png, landing/badge.png, landing/og-image.png, docs/brand/mark-ink.png, docs/brand/mark-paper.png, landing/brand/x-avatar.png, landing/brand/x-banner.png")
+    print("wrote docs/brand/glyph.png, landing/glyph.png, landing/tree.png, landing/favicon-32.png, landing/mark.png, landing/badge.png, landing/og-image.png, docs/brand/mark-ink.png, docs/brand/mark-paper.png")
 
 
 if __name__ == "__main__":

@@ -3,7 +3,7 @@
 <p align="center">An operating system written from the boot code up, with no Linux and no libc.<br>It runs on a Raspberry Pi 4, a 64-bit PC or in your browser. Free and open source.</p>
 
 <p align="center">
-  <img src="landing/hero/readme.gif" width="100%" alt="Joshua Tree in use: files, a checklist in Notes, Weather, a new event in Calendar, then Bricks, Stocks and Chess">
+  <img src="landing/hero/readme.gif" width="100%" alt="Joshua Tree in use: files, Vancouver Vice in 3D, a checklist in Notes, Weather, a new event in Calendar, then Depths, Stocks and Chess">
 </p>
 
 <p align="center">
