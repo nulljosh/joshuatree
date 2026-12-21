@@ -30,7 +30,7 @@
 # `sam` asks the speech service (ask.c direct_post). sam_cfg.sh writes where the hosted default is (SAM_HOSTED_HOST and
 # SAM_HOSTED_PORT, gitignored) on every build; no secret goes in.
 JT_VERSION := $(shell tr -d '\n' < ../../VERSION)   # the tree menu's About line (main.c)
-CC = clang -target aarch64-none-elf -ffreestanding -fno-stack-protector -mgeneral-regs-only -O2 -Wall -Wextra -DJT_VERSION='"$(JT_VERSION)"' -DDOCK_TILES=16 $(KFLAGS)
+CC = clang -target aarch64-none-elf -ffreestanding -fno-stack-protector -mgeneral-regs-only -O2 -Wall -Wextra -DJT_VERSION='"$(JT_VERSION)"' -DDOCK_TILES=16 -DDOCK_GUESTS=4 $(KFLAGS)
 # ttf.c, text.c and libc.c are the one part that uses floating point (the TrueType rasterizer), so they skip
 # -mgeneral-regs-only; start.S turns the FPU on at EL1. Everything else stays integer-only.
 FPCC = clang -target aarch64-none-elf -ffreestanding -fno-stack-protector -fno-math-errno -fno-builtin -O2 -Wall -Wextra -Wno-unused-parameter

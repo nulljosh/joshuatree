@@ -313,7 +313,7 @@ void dock_paint(void) {
     if (dock_under) { band_dirty = 1; return; }   /* a fresh dock has none: dock_dots_tick draws them again on the next pass */
     gui_draw_dock_tray();
     int drawn = 0;
-    for (int slot = 0; slot < DOCK_TILES; slot++) drawn += dock_tile(slot, 1);
+    for (int slot = 0; slot < dock_count; slot++) drawn += dock_tile(slot, 1);
     uart_puts("M1d dock "); uart_dec((unsigned)drawn); uart_puts(" icons\n");
 }
 /* Slice 3: the hover label, the i386 one (gui_draw_dock_label). The first hover keeps a copy of the dock's band, so
@@ -324,7 +324,8 @@ const char *const dock_names[GUI_ICON_COUNT] = {"Apps", "Files", "Mail", "Calend
 /* 15.11.0: the dock's tiles, each a slot of the Spotlight table: the twelve above, with Blackcomb, Photos, Music and Movies
    before Settings and the Trash (roadmap: the dock grows to the default macOS set that exists here). A click, a dock key
    or the reader turns a tile into its slot here; positions, magnify and the dots stay in tiles. */
-const int dock_tiles[DOCK_TILES] = {1, 0, SPOT_BROWSER, 2, SPOT_GAME0 + 11, 3, 5, 4, SPOT_GAME0 + 10, SPOT_MUSIC, 7, 8, 9, 6, DOCK_SETTINGS, GUI_ICON_COUNT - 1};   /* macOS's order: Finder, Launchpad, Safari, Mail, Photos, Calendar, Reminders, Notes, TV, Music, then ours */
+int dock_count = DOCK_TILES;   /* 30.25.0: the tiles drawn now, the open apps' own among them (guests_tick) */
+int dock_tiles[DOCK_MAX] = {1, 0, SPOT_BROWSER, 2, SPOT_GAME0 + 11, 3, 5, 4, SPOT_GAME0 + 10, SPOT_MUSIC, 7, 8, 9, 6, DOCK_SETTINGS, GUI_ICON_COUNT - 1};   /* macOS's order: Finder, Launchpad, Safari, Mail, Photos, Calendar, Reminders, Notes, TV, Music, then ours */
 const char *dock_tile_name(int t) { int s = dock_tiles[t]; return s < GUI_ICON_COUNT ? dock_names[s] : spot_name(s); }   /* English, for the UART */
 int dock_tile_str(int t) { int s = dock_tiles[t]; return s < GUI_ICON_COUNT ? S_DOCK0 + s : s == SPOT_GAME0 + 11 ? S_PHOTOS : s == SPOT_MUSIC ? S_MUSIC : s == SPOT_GAME0 + 10 ? S_MOVIES : -1; }   /* lang.h's word for a tile; -1 for Blackcomb, a name */
 const char *dock_tile_label(int t) { int id = dock_tile_str(t); return id >= 0 ? tr(id) : spot_name(dock_tiles[t]); }
@@ -338,7 +339,7 @@ int dock_band_y(void) { return (gui_dock_band_top() - DOCK_BAND_LIFT) * (int)win
 void dock_hover(int slot) {
     if (dock_under) {   /* 30.22.0: noted, and drawn with the strip */
         hov = slot; band_dirty = 1;
-        if (slot >= 0 && slot < DOCK_TILES) { con_quiet = 1; uart_puts("M1d hover "); uart_dec((unsigned)slot); uart_putc(' '); uart_puts(dock_tile_name(slot)); uart_putc('\n'); }
+        if (slot >= 0 && slot < dock_count) { con_quiet = 1; uart_puts("M1d hover "); uart_dec((unsigned)slot); uart_putc(' '); uart_puts(dock_tile_name(slot)); uart_putc('\n'); }
         return;
     }
     int top = dock_band_y(), rows = (int)fb_h - top;
@@ -350,7 +351,7 @@ void dock_hover(int slot) {
         if (!dock_band) { heap_release(mark); uart_puts("oom dock hover\n"); return; }
         for (unsigned i = 0; i < (unsigned)rows * fb_pitch; i++) dock_band[i] = fb[(unsigned)top * fb_pitch + i];
     } else for (unsigned i = 0; i < (unsigned)rows * fb_pitch; i++) fb[(unsigned)top * fb_pitch + i] = dock_band[i];
-    if (slot >= 0 && slot < DOCK_TILES) {
+    if (slot >= 0 && slot < dock_count) {
         if (reader_on) gui_draw_dock_label((int)(fb_w / window_scale()) / 2, gui_dock_y0(), reader_line(slot));   /* 10.0.0: the screen reader's caption, centred over the dock */
         else gui_draw_dock_label(gui_slot_x(slot) + DOCK_ICON / 2, gui_dock_y0(), dock_tile_label(slot));   /* 9.2.0: in the picked language; the UART line stays English */
         con_quiet = 1;   /* the UART only: a pointer sweeping the dock would fill the Console */
@@ -363,8 +364,11 @@ void dock_hover(int slot) {
    you can see it"). A tile is open when its EL0 app has a slot, and the Terminal's when the Console or Terminal window is
    up (they share one window). The main loop calls this every pass; it draws only when the set changes, and writes the
    same pixels into the hover band copy so a hover label's restore keeps them. */
-static int slot_open(int tile) {
-    int slot = dock_tiles[tile];
+static int app_up(int slot) {
+    if (slot == SPOT_CALC) return calc_live;   /* 30.25.0: these four and Settings are the kernel's own windows too */
+    if (slot == GUI_ICON_COUNT) return clock_live;
+    if (slot == GUI_ICON_COUNT + 1) return brick_live;
+    if (slot == SPOT_SETTINGS) return settings_live;
     if (slot == SPOT_BROWSER) return browser_live;   /* 15.11.0: Blackcomb is drawn by the kernel, no EL0 app */
     if (slot == 6) return con_live;
     if (slot == 0 || slot == 7 || slot == GUI_ICON_COUNT - 1) return 0;   /* Apps (the Launchpad), Samantha (the Terminal's sam), Trash */
@@ -377,8 +381,10 @@ static int slot_open(int tile) {
     }
     return 0;
 }
+static int slot_open(int tile) { return app_up(dock_tiles[tile]); }
 #define DOT_BOX 41   /* the pixels a dot can touch, (DOCK_DOT_R + 3) * scale either side of its centre, up to scale 4 */
-static unsigned dot_under[DOCK_TILES][DOT_BOX * DOT_BOX];   /* what each dot covers: put back exactly when it goes */
+static unsigned dot_under[DOCK_MAX][DOT_BOX * DOT_BOX];   /* what each dot covers: put back exactly when it goes */
+static void guests_tick(void);
 void dock_dots_tick(void) {
     dock_under_tick(); dock_band_tick();
     if (dock_mag_on()) { dock_mag_tick(); return; }   /* 6.3.0: no dots under a magnified dock (the next pass after it draws them); 6.4.0: its grow-in */
@@ -386,14 +392,15 @@ void dock_dots_tick(void) {
 #ifdef QUIET_BOOT
     if (splash_on) return;
 #endif
+    guests_tick();
     unsigned m = 0;
-    for (int s = 0; s < DOCK_TILES; s++) if (slot_open(s)) m |= 1u << s;
+    for (int s = 0; s < dock_count; s++) if (slot_open(s)) m |= 1u << s;
     if (m == dots_shown) return;
     int arrow = cur_on, sc = (int)window_scale(), top = dock_band_y(), r = (DOCK_DOT_R + 3) * sc;
     if (2 * r + 1 > DOT_BOX) return;
     cur_hide();
     if (dock_under) band_dirty = 1;
-    else for (int s = 0; s < DOCK_TILES; s++) {
+    else for (int s = 0; s < dock_count; s++) {
         if (!((m ^ dots_shown) >> s & 1)) continue;
         int on = m >> s & 1, cx = (gui_slot_x(s) + DOCK_ICON / 2) * sc, cy = (gui_dock_y0() + DOCK_PAD + DOCK_ICON + DOCK_DOT_DY) * sc;
         for (int y = -r; y <= r; y++) for (int x = -r; x <= r; x++) {   /* save under it before it is drawn, or put that back */
@@ -409,8 +416,8 @@ void dock_dots_tick(void) {
     }
     if (arrow) cur_show();
     dots_shown = m;
-    char b[DOCK_TILES + 12] = "dock dots "; int n = 10;   /* one 0 or 1 per slot, for tools/checks/dockdots-check.py */
-    for (int k = 0; k < DOCK_TILES; k++) b[n++] = (char)('0' + (m >> k & 1));
+    char b[DOCK_MAX + 12] = "dock dots "; int n = 10;   /* one 0 or 1 per slot, for tools/checks/dockdots-check.py */
+    for (int k = 0; k < dock_count; k++) b[n++] = (char)('0' + (m >> k & 1));
     b[n++] = '\n'; b[n] = 0;
     con_quiet = 1; uart_puts(b);
 }
@@ -426,7 +433,8 @@ static const int mag_pct[3] = { 100, 130, 160 };   /* at the pointer */
 #define MAG_REACH 300   /* hundredths of a slot either side that grow */
 #define MAG_ROOM  46    /* logical px above the tray: wallpaper only (the lowest window ends band_top - 22) */
 #define MAG_IN_MS 150   /* 6.4.0: the grow-in on arrival, on the shared ease_out */
-static unsigned char *mag_art[DOCK_TILES];
+static unsigned char *mag_art[DOCK_MAX];   /* by kept(): the Trash keeps its place when it moves along, and the open apps' come after it */
+static int kept(int tile) { return tile == dock_count - 1 ? DOCK_TILES - 1 : tile < DOCK_TILES - 1 ? tile : tile + 1; }
 static unsigned *mag_copy;
 static int mag_on, mag_slot = -2, mag_mx, mag_amt = 1000;   /* mag_amt: how far grown in, thousandths */
 static unsigned long mag_t0;
@@ -435,7 +443,7 @@ static unsigned long mag_ms(void) { unsigned long f, c; __asm__ volatile ("mrs %
 int dock_mag_on(void) { return mag_on; }
 void dock_mag_forget(void) { mag_on = 0; mag_slot = -2; }   /* the desktop was repainted: the copy is stale */
 static int mag_cache(void) {
-    for (int s = 0; s < DOCK_TILES; s++) if (!mag_art[s]) {
+    for (int s = 0; s < dock_count; s++) if (!mag_art[s]) {
         int icon = lp_art(dock_tiles[s]);
         unsigned char *art = 0; unsigned aw = 0, ah = 0, ach = 0;
         if (png_decode(ICON_ART[icon], ICON_ART_LEN[icon], &art, &aw, &ah, &ach) || !art || aw != ICON_ART_SIZE || ah != ICON_ART_SIZE || ach != 4) return 0;
@@ -481,11 +489,12 @@ void dock_mag_tick(void) {   /* 6.4.0: the grow-in, from the main loop; 8.9.0: a
    band copy, the decoded art and one tile per slot are sized here for the biggest dock Settings allows. A tile keeps
    the slot's resting size (all but the 2 to 4 near the pointer are at it); a grown one is scaled on a scratch tile
    that its frame gives back (7.5.5 rescaled all eleven every frame, about 0.9 ms each at 1080p in QEMU). */
-static unsigned *mag_tile[DOCK_TILES];
-static int mag_tpw[DOCK_TILES], mag_tcal[DOCK_TILES], mag_tcap;
-static unsigned mag_ttray[DOCK_TILES];   /* 18.14.0: the tray each kept tile was blended against; a new theme re-blends */
+static unsigned *mag_tile[DOCK_MAX];
+static int mag_tpw[DOCK_MAX], mag_tcal[DOCK_MAX], mag_tcap;
+static unsigned mag_ttray[DOCK_MAX];   /* 18.14.0: the tray each kept tile was blended against; a new theme re-blends */
 static unsigned mag_copy_cap;   /* words */
 extern int dock_scale_pct;
+static int guest_max;   /* the open apps' tiles there is memory for */
 void dock_mag_reserve(void) {
     if (mag_copy || !fb) return;
     int was = dock_scale_pct, sc = (int)window_scale();
@@ -496,11 +505,13 @@ void dock_mag_reserve(void) {
     mag_copy_cap = ((unsigned)fb_h - (unsigned)top) * fb_pitch;
     if (!mag_cache() || !(mag_copy = kmalloc(mag_copy_cap * 4))) { uart_puts("oom dock magnify\n"); mag_copy_cap = 0; return; }
     mag_tcap = big * sc;
-    for (int i = 0; i < DOCK_TILES; i++) if (!(mag_tile[i] = kmalloc((unsigned)(mag_tcap * mag_tcap) * 4))) break;
+    for (int i = 0; i < DOCK_MAX; i++) if (!(mag_tile[i] = kmalloc((unsigned)(mag_tcap * mag_tcap) * 4))) break;
+    while (guest_max < DOCK_GUESTS && (mag_art[DOCK_TILES + guest_max] = kmalloc(ICON_ART_SIZE * ICON_ART_SIZE * 4))) guest_max++;
 }
 static unsigned *mag_tile_at(int i, int pw) {   /* the slot's resting tile, scaled once; 0 for any other size */
-    if (pw != DOCK_ICON * (int)window_scale() || pw > mag_tcap || !mag_tile[i]) return 0;
     int cal = dock_tiles[i] == 3 ? cal_shown : -1;   /* slot 3, the live Calendar (tile 5 in 15.11.0's order): its date is drawn on the tile */
+    i = kept(i);
+    if (pw != DOCK_ICON * (int)window_scale() || pw > mag_tcap || !mag_tile[i]) return 0;
     if (mag_tpw[i] != pw || mag_tcal[i] != cal || mag_ttray[i] != gui_tray) {
         gui_icon_art_scale(mag_art[i], mag_tile[i], pw, gui_tray);
         if (cal >= 0) cal_overlay(mag_tile[i], pw, cal);
@@ -508,26 +519,62 @@ static unsigned *mag_tile_at(int i, int pw) {   /* the slot's resting tile, scal
     }
     return mag_tile[i];
 }
+/* 30.25.0: an open app with no tile of its own has one while it is open, before the Trash, with its light, as on a Mac
+   (Joshua, 2026-12-21: "Open apps need a light in the dock too"; Vancouver Vice had none). They stand in the order they were
+   opened. The tray widens and every tile keeps its size, so on a screen with no room for one more nothing changes.
+   ponytail: apps from the card (JT/APPS) have no art and no fixed slot, so they still show nowhere; give them both with #1210. */
+static void guests_tick(void) {
+    extern int desktop_up;
+    if (!desktop_up || spot_live || win_dragging()) return;
+    int own = DOCK_TILES - 1, had = dock_count - DOCK_TILES, step = DOCK_ICON + DOCK_GAP, n = 0, now[DOCK_GUESTS];
+    int room = ((int)window_width() - 80 - (gui_dock_w() - had * step)) / step;   /* 40 either side, for the grown dock */
+    if (room > guest_max) room = guest_max;
+    for (int k = 0; k < had; k++) if (n < room && app_up(dock_tiles[own + k])) now[n++] = dock_tiles[own + k];
+    for (int s = GUI_ICON_COUNT; s <= SPOT_LAST && n < room; s++) {
+        int has = s == SPOT_FINDER;   /* Files is its tile */
+        for (int i = 0; i < own; i++) has |= dock_tiles[i] == s;
+        for (int i = 0; i < n; i++) has |= now[i] == s;
+        if (!has && app_up(s)) now[n++] = s;
+    }
+    int same = n == had;
+    for (int k = 0; k < n && same; k++) same = now[k] == dock_tiles[own + k];
+    if (same) return;
+    for (int k = 0; k < n; k++) {
+        int icon = lp_art(dock_tiles[own + k] = now[k]);
+        unsigned long mark = heap_mark();
+        unsigned char *art = 0; unsigned aw = 0, ah = 0, ach = 0;
+        if (png_decode(ICON_ART[icon], ICON_ART_LEN[icon], &art, &aw, &ah, &ach) == 0 && art && aw == ICON_ART_SIZE && ah == ICON_ART_SIZE && ach == 4)
+            for (unsigned i = 0; i < ICON_ART_SIZE * ICON_ART_SIZE; i++) ((unsigned *)mag_art[DOCK_TILES + k])[i] = ((unsigned *)art)[i];
+        heap_release(mark);
+        mag_tpw[DOCK_TILES + k] = 0;
+    }
+    dock_tiles[own + n] = GUI_ICON_COUNT - 1; dock_count = DOCK_TILES + n;
+    dots_shown = 0; dock_sel = -1;
+    dock_relayout();
+    con_quiet = 1; uart_puts("dock guests:");
+    for (int k = 0; k < n; k++) { uart_puts(k ? ", " : " "); uart_puts(dock_tile_name(own + k)); }
+    uart_puts(n ? "\n" : " none\n");
+}
 static int mag_sl = -1;   /* the tile under the pointer, for the strip's own drawing (30.22.0) */
 static int mag_at(int i, int mx) {   /* tile i's size, from its distance to the pointer */
     int size = DOCK_ICON, step = DOCK_ICON + DOCK_GAP, c = gui_slot_x(i) + size / 2, d = (mx > c ? mx - c : c - mx) * 100 / step, w = d < MAG_REACH ? MAG_REACH - d : 0;
     int s = size + size * (mag_pct[dock_mag] - 100) / 100 * w * w / (MAG_REACH * MAG_REACH) * mag_amt / 1000;
     return s > size + MAG_ROOM - 26 + DOCK_PAD ? size + MAG_ROOM - 26 + DOCK_PAD : s;   /* the grown tile and its label stay inside the room */
 }
-static int mag_size(int mx, int slot) { return slot >= 0 && slot < DOCK_TILES ? mag_at(slot, mx) : 0; }
+static int mag_size(int mx, int slot) { return slot >= 0 && slot < dock_count ? mag_at(slot, mx) : 0; }
 static int mag_draw(int mx, int slot) {   /* the dock as grown as mag_amt says, over whatever is there; the size of slot's tile */
     int sc = (int)window_scale(), size = DOCK_ICON, step = DOCK_ICON + DOCK_GAP, y0 = gui_dock_y0(), cy_bottom = y0 + DOCK_PAD + size;
-    int sz[DOCK_TILES], left[DOCK_TILES], cum = 0;
-    for (int i = 0; i < DOCK_TILES; i++) {
+    int sz[DOCK_MAX], left[DOCK_MAX], cum = 0;
+    for (int i = 0; i < dock_count; i++) {
         int s = mag_at(i, mx);
         sz[i] = s; left[i] = cum; cum += s + DOCK_GAP;
     }
-    int total = cum - DOCK_GAP, x0 = gui_slot_x(0), end = gui_slot_x(DOCK_TILES - 1) + size;
+    int total = cum - DOCK_GAP, x0 = gui_slot_x(0), end = gui_slot_x(dock_count - 1) + size;
     int ax = mx < x0 ? x0 : mx >= end ? end - 1 : mx, k = (ax - x0) / step, frac = (ax - x0) % step;   /* where the pointer sits, in slots */
     int anchor = left[k] + (frac > size ? sz[k] + (frac - size) : frac * sz[k] / size);   /* the same place in the grown layout */
     int shift = ax - anchor;
     gui_draw_dock_tray_at(shift - DOCK_PAD, total + 2 * DOCK_PAD);
-    for (int i = 0; i < DOCK_TILES; i++) {
+    for (int i = 0; i < dock_count; i++) {
         int lx = shift + left[i], cx = lx + sz[i] / 2, pw = sz[i] * sc;
         gui_draw_icon_shadow(cx, cy_bottom, sz[i]);
         unsigned *tile = mag_tile_at(i, pw);
@@ -535,7 +582,7 @@ static int mag_draw(int mx, int slot) {   /* the dock as grown as mag_amt says, 
         else {   /* no room for the kept tiles: one scratch tile, scaled every time, as before 7.5.5 */
             unsigned long mark = heap_mark();
             if ((tile = kmalloc((unsigned)(pw * pw) * 4))) {
-                gui_icon_art_scale(mag_art[i], tile, pw, gui_tray);
+                gui_icon_art_scale(mag_art[kept(i)], tile, pw, gui_tray);
                 if (dock_tiles[i] == 3 && cal_shown >= 0) cal_overlay(tile, pw, cal_shown);
                 gui_blit_tile(tile, lx, cy_bottom - sz[i], sz[i], gui_tray);
             }
@@ -543,8 +590,8 @@ static int mag_draw(int mx, int slot) {   /* the dock as grown as mag_amt says, 
         }
         if (slot_open(i)) gui_draw_dock_dot_at(cx);
     }
-    if (slot >= 0 && slot < DOCK_TILES) gui_draw_dock_label(shift + left[slot] + sz[slot] / 2, y0 + 8 * mag_amt / 1000 - (sz[slot] - size), dock_tile_label(slot));   /* frame zero of a grow-in is dock_hover's spot; grown, 2 above the tile, inside MAG_ROOM */
-    return slot >= 0 && slot < DOCK_TILES ? sz[slot] : 0;
+    if (slot >= 0 && slot < dock_count) gui_draw_dock_label(shift + left[slot] + sz[slot] / 2, y0 + 8 * mag_amt / 1000 - (sz[slot] - size), dock_tile_label(slot));   /* frame zero of a grow-in is dock_hover's spot; grown, 2 above the tile, inside MAG_ROOM */
+    return slot >= 0 && slot < dock_count ? sz[slot] : 0;
 }
 void dock_magnify(int mx, int slot) {
     if (mag_on && mag_amt == 1000 && mag_ms() - mag_last < 33) { mag_pend = 1; mag_pend_mx = mx; mag_pend_slot = slot; return; }   /* 8.9.0 */
@@ -587,13 +634,13 @@ void dock_band_mode(int on) {   /* windows.c has just made the strip wallpaper a
 static void rest_draw(void) {   /* the dock at rest: its tray, tiles, dots and the label, from the tiles magnify keeps */
     int size = DOCK_ICON, y = gui_dock_y0() + DOCK_PAD + size;
     gui_draw_dock_tray();
-    for (int i = 0; i < DOCK_TILES; i++) {
+    for (int i = 0; i < dock_count; i++) {
         unsigned *tile = mag_tile_at(i, size * (int)window_scale());
         if (!tile) dock_tile(i, 1);
         else { gui_draw_icon_shadow(gui_slot_x(i) + size / 2, y, size); gui_blit_tile(tile, gui_slot_x(i), y - size, size, gui_tray); }
     }
-    for (int i = 0; i < DOCK_TILES; i++) if (dots_shown >> i & 1) gui_draw_dock_dot(i);
-    if (hov < 0 || hov >= DOCK_TILES) return;
+    for (int i = 0; i < dock_count; i++) if (dots_shown >> i & 1) gui_draw_dock_dot(i);
+    if (hov < 0 || hov >= dock_count) return;
     if (reader_on) gui_draw_dock_label((int)(fb_w / window_scale()) / 2, gui_dock_y0(), reader_line(hov));
     else gui_draw_dock_label(gui_slot_x(hov) + size / 2, gui_dock_y0(), dock_tile_label(hov));
 }

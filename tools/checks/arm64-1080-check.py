@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Three things only a 1080p screen shows (26.20.0; the other desktop checks run at 800x600).
+"""Four things only a 1080p screen shows (26.20.0; the other desktop checks run at 800x600).
   1. The dock's label never outlives the Launchpad. Its card reaches down into the label's rows, so a press just above a
      small dock saved half of "Apps" under the card and put it back on close (the board, 2026-12-13). The screen after is
      the screen before, and a pass over the dock leaves the open card's lower edge alone.
@@ -9,8 +9,12 @@
      its own window.
   3. The green dot on Vancouver Vice, whose frames are slow here, so the window grows while the game is still drawing: its
      text goes into the buffer it has, not one of the new size. It took the kernel with it on 2026-12-18 (30.17.0).
+  4. Open apps with no tile (30.25.0): Vancouver Vice has one before the Trash, with its light, while it is open; Snake
+     opened after it stands beside it; a click on Vice's tile brings it to the front; when both have closed the dock is
+     the very pixels it was. At 800x600 there is no room for one more, so the other desktop checks never see it.
 Discriminating: without dock_hover(-1) in dock_activate_go (windows.c) 1 fails; with br_zoom2 (browser_ui.h) returning
-2 * s the box is 800 pixels; with app_cw for app_bw in app_text (appwin.c) 3 is a KERNEL CRASH. Skips without clang, ld.lld or QEMU. Usage: tools/checks/arm64-1080-check.py"""
+2 * s the box is 800 pixels; with app_cw for app_bw in app_text (appwin.c) 3 is a KERNEL CRASH;
+without guests_tick in dock_dots_tick (crash.c) 4 fails, and with own + n left alone there the Trash is lost. Skips without clang, ld.lld or QEMU. Usage: tools/checks/arm64-1080-check.py"""
 import http.server, json, os, re, shutil, socket, subprocess, sys, threading, time
 from pathlib import Path
 from scratch import scratch_dir
@@ -94,17 +98,30 @@ try:
     if os.environ.get("JT_1080_SHOTS"): [shutil.copy(TMP / (k + ".ppm"), os.environ["JT_1080_SHOTS"]) for k in ("term", "page", "back")]
     d = sum(1 for i in range(60 * W * 3, (y0 - 50) * 2 * W * 3, 3) if term[i:i + 3] != back[i:i + 3]); check("closing it gives the Terminal its window back (%d pixels differ)" % d, d < 4000)
 
+    dots = lambda n: (re.findall(r"dock dots ([01]+)", uart()[n:]) or [""])[-1]
+    tile = lambda i, k: ((960 - (k * icon + (k - 1) * 6 + 20)) + 20 + 2 * i * (icon + 6) + icon, (y0 + 10) * 2 + icon)   # the middle of tile i of k
+    blank = shot("dock16"); n4 = len(uart())
     key("f1"); wait("spotlight open", 5); typ("vice"); n = len(uart()); key("ret")
     check("Vancouver Vice opens", wait("M3c window vice first frame", 120, n), uart()[n:][-400:]); m = re.search(r"M3c window vice \d+x\d+ at (\d+),(\d+)", uart()[n:])
     if m:
-        dots = [((int(m.group(1)) + 60) * 2, (int(m.group(2)) - 16) * 2), (W // 2, 0)]   # 30.22.0: the dot takes the whole screen, a press on the top row gives it back
+        spots = [((int(m.group(1)) + 60) * 2, (int(m.group(2)) - 16) * 2), (W // 2, 0)]   # 30.22.0: the dot takes the whole screen, a press on the top row gives it back
         for i in range(4):
-            n = len(uart()); click(*dots[i & 1]); z = wait("full screen o" + "nf"[i & 1], 10, n)
+            n = len(uart()); click(*spots[i & 1]); z = wait("full screen o" + "nf"[i & 1], 10, n)
             if not z or not wait("M3c window vice redrawn", 60, n): break
         check("the whole screen, twice there and back while it draws", bool(z) and i == 3 and "M3c window vice redrawn" in uart()[n:], uart()[n:][-500:])
-        key("esc")
+        check("Vice has a tile before the Trash, with its light", "dock guests: Vancouver Vice\n" in uart()[n4:] and len(dots(n4)) == 17 and dots(n4)[15:] == "10", (dots(n4), uart()[n4:][-300:]))
+        n = len(uart()); key("f1"); wait("spotlight open", 5); typ("snake"); key("ret")
+        check("Snake's stands beside it", wait("dock guests: Vancouver Vice, Snake\n", 20, n) and wait("M3c window snake first frame", 20, n) and dots(n)[15:] == "110", (dots(n), uart()[n:][-300:]))
+        sx, sy = map(int, re.findall(r"M3c window snake \d+x\d+ at (\d+),(\d+)", uart()[n:])[0]); genie = lambda n: re.search(r"app \w+ snake, genie [0-9]", uart()[n:])
+        n = len(uart()); click((sx + 38) * 2, (sy - 16) * 2); time.sleep(1); n2 = len(uart()); click(*tile(16, 18)); time.sleep(1)
+        check("the yellow dot puts Snake into its tile, and a click there brings it back (no frames needed: this build is short of memory for them)", bool(genie(n)) and bool(genie(n2)), "".join(l for l in uart()[n:].splitlines(1) if " svc " not in l))
+        n = len(uart()); click(*tile(15, 18)); check("a click on Vice's tile brings it to the front", "M1d hover 15 Vancouver Vice" in uart()[n:] and wait("focus app", 10, n), uart()[n:][-300:])
+        move(120, 600); n = len(uart()); key("esc"); check("it closes and Snake's moves up", wait("dock guests: Snake\n", 20, n), uart()[n:][-300:])
+        n = len(uart()); key("esc"); check("Snake closes and none is left", wait("dock guests: none\n", 20, n), uart()[n:][-300:]); time.sleep(1.5)
+        a, b = rows(blank, y0 - 46, 540), rows(shot("dock-after"), y0 - 46, 540); left = sum(1 for i in range(0, len(a), 3) if a[i:i + 3] != b[i:i + 3])
+        check("the dock is the very pixels it was (%d differ)" % left, left == 0)
     check("no crash", "KERNEL CRASH" not in uart(), uart()[-400:])
 finally:
     q.kill(); q.wait(); subprocess.run(["make", "-s", "-C", A, "clean"], capture_output=True)
 if fails: print("FAIL: " + "; ".join(fails)); sys.exit(1)
-print("PASS: at 1080p no dock label outlives the Launchpad, and Blackcomb opens wide with page text at the interface's size, rows, floats and clicks in place; a game whose window grows while it draws keeps its text in its own buffer")
+print("PASS: at 1080p no dock label outlives the Launchpad, and Blackcomb opens wide with page text at the interface's size, rows, floats and clicks in place; a game whose window grows while it draws keeps its text in its own buffer; open apps with no tile stand in the dock with their light until they close")

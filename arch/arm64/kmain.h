@@ -479,7 +479,8 @@ extern int off_on;
 extern int con_to_term;
 extern int face_mouth;
 extern const char *const dock_names[GUI_ICON_COUNT];   /* crash.c */
-extern const int dock_tiles[DOCK_TILES];   /* crash.c, 15.10.0: the slot each dock tile opens */
+extern int dock_tiles[DOCK_MAX];   /* crash.c, 15.10.0: the slot each dock tile opens, dock_count of them */
+void dock_relayout(void);   /* windows.c, 30.25.0: the dock took a tile or gave one back */
 const char *dock_tile_label(int tile), *dock_tile_name(int tile);
 int dock_tile_str(int tile);    /* crash.c: a tile's name in the picked language where lang.h has it */
 int lp_art(int slot);                      /* keys.c: a slot's ICON_ART index */

@@ -283,7 +283,7 @@ int ui_key(unsigned code) {   /* a key down, before any pane sees it: 1 if the d
     if (term_front() && (ctrl_held || gui_held) && ask_edit(code)) return 1;   /* Cmd or Ctrl with C X V A on the input line */
     if (term_front()) { if (code == 1 && !ask_pending()) { console_open(); return 1; } return 0; }   /* Esc: the keys back to the desktop */
     if (!fb) return 0;
-    if (code == 105 || code == 106) { dock_select(dock_sel < 0 ? (code == 106 ? 0 : DOCK_TILES - 1) : (dock_sel + (code == 106 ? 1 : DOCK_TILES - 1)) % DOCK_TILES); return 1; }
+    if (code == 105 || code == 106) { dock_select(dock_sel < 0 ? (code == 106 ? 0 : dock_count - 1) : (dock_sel + (code == 106 ? 1 : dock_count - 1)) % dock_count); return 1; }
     if ((code == 28 || code == 96) && dock_sel >= 0) { int slot = dock_tiles[dock_sel]; dock_select(-1); dock_activate(slot); return 1; }
     if (code == 1) { if (dock_sel >= 0) dock_select(-1); return 1; }   /* Esc with nothing open does nothing */
     /* The bare desktop: no pane has the keys (the Console is logs only). A letter or digit opens Spotlight with it
@@ -624,7 +624,7 @@ static const char *rd_line(int tile, const char *(*w)(int)) {   /* w: tr to draw
     int slot = dock_tiles[tile], id = dock_tile_str(tile);   /* 15.11.1: Photos, Music and Movies in the picked language too; Blackcomb is a name */
     unsigned n = rd_put(b, 0, id >= 0 ? w(id) : spot_name(slot));
     if (slot != GUI_ICON_COUNT - 1) { n = rd_put(b, n, ", "); n = rd_put(b, n, w(S_APP)); }
-    n = rd_put(b, n, ", "); n = rd_num(b, n, tile + 1); n = rd_put(b, n, " "); n = rd_put(b, n, w(S_OF)); n = rd_put(b, n, " "); n = rd_num(b, n, DOCK_TILES);
+    n = rd_put(b, n, ", "); n = rd_num(b, n, tile + 1); n = rd_put(b, n, " "); n = rd_put(b, n, w(S_OF)); n = rd_put(b, n, " "); n = rd_num(b, n, dock_count);
     n = rd_put(b, n, ". "); rd_put(b, n, w(S_RETURN));
     return b;
 }
