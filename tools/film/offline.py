@@ -14,6 +14,7 @@ spec = importlib.util.spec_from_file_location("book_shots", os.path.join(ROOT, "
 book = importlib.util.module_from_spec(spec); spec.loader.exec_module(book)
 OUT, MODEL, HEARING = map(os.path.abspath, sys.argv[1:4])
 W, H = book.W, book.H
+ASK = (("what is 17*24", "408"), ("who wrote Hamlet", "Shakespeare"), ("set a timer for 5 minutes", "5 min"))   # what is typed, and what her answer must hold
 
 
 def prep(card):   # a FAT32 partition big enough for both models, as tools/flash-pi.sh leaves a card, in place of the small one
@@ -59,9 +60,25 @@ def film(d):
         time.sleep(1.5)
         if camera: keep(1.5); frames[-1] = (frames[-1][0], 2)
         print(d.uart()[n:].strip(), flush=True)
+    def write(q, want):   # 30.17.3: typed ones after it. Joshua: "right now it only asks one question"
+        n, last = len(d.uart()), None
+        def keep(hold):
+            nonlocal last
+            p = "%s/%05d.ppm" % (tmp, len(frames)); now = picture(p)
+            if now != last: frames.append((p, hold)); last = now
+            else: frames[-1] = (frames[-1][0], min(frames[-1][1] + .02, .6))
+        for ch in q: d.keys(*(book.KEYS.get(ch) or (["shift", ch.lower()] if ch.isupper() else [ch])), wait=.13); keep(.06)
+        keep(.3); d.keys("ret", wait=0); end = time.time() + 600
+        while want not in d.uart()[n + len(q):]:   # a sum and a timer she does herself, the rest is the model's
+            if time.time() > end: raise SystemExit("offline: %r never got %r\n" % (q, want) + d.uart()[n:][-2500:])
+            keep(.09); time.sleep(.05)
+        end = time.time() + 6
+        while time.time() < end: keep(.09); time.sleep(.05)
+        frames[-1] = (frames[-1][0], 1.8); print(d.uart()[n:].strip(), flush=True)
     os.makedirs(OUT, exist_ok=True)
     d.click(1175, 975); time.sleep(2.5); d.keys("ret", wait=1.5); d.point(W - 1, H - 1)   # her own tile in the dock types `sam `; Enter alone is the chat view, with her face
     ask(False); d.run("/clear", 1); ask(True)
+    for q, want in ASK: write(q, want)
     with open(tmp + "/list", "w") as f:
         for p, s in frames: f.write("file '%s'\nduration %.4f\n" % (p, s))
         f.write("file '%s'\n" % frames[-1][0])

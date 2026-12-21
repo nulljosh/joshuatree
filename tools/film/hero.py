@@ -24,7 +24,7 @@ BOX, TICK = (1788, 178), (1004, 304)   # Notes: its Checklist button, and the fi
 def tile(name): return 315 + 86 * DOCK[name], 975
 SITE, TURN = "joshuatree.jaybulb.com", 64   # blackcomb: the knot's steps to a full turn
 # The film's running order: scene, and what the hero's prompt says while it plays (the app's own name).
-CUES = [("files", "open files"), ("depths", "play depths"), ("notes", "open notes"), ("spaces", "ctrl and an arrow"), ("weather", "open weather"), ("calendar", "open calendar"),
+CUES = [("files", "open files"), ("depths", "play depths"), ("vice", "play vancouver vice"), ("notes", "open notes"), ("spaces", "ctrl and an arrow"), ("weather", "open weather"), ("calendar", "open calendar"),
         ("bricks", "play bricks"), ("samantha", "ask samantha"), ("stocks", "open stocks"), ("chess", "play chess"), ("jmux", "open jmux"), ("solitaire", "play solitaire"),
         ("launchpad", "launchpad"), ("epiphany", "open epiphany"), ("hamurapi", "play hamurapi"), ("airwell", "open airwell"), ("paddle", "play paddle"), ("kernel", "open kernel"),
         ("patois", "open patois"), ("snake", "play snake"), ("scrounger", "open scrounger"), ("itself", "open blackcomb"), ("dark", "go dark")]
@@ -142,6 +142,15 @@ def shoot(out, only):
                 for down in (True, False): d.cmd("input-send-event", events=[{"type": "btn", "data": {"button": "wheel-down", "down": down}}])
                 time.sleep(1.5); grab(1 / 8)
             at(W - 1, H - 1); grab(2.4)
+        def vice():   # 30.17.2: it plays itself (b), stepped a frame at a time by its own keys (vice_story.py), so it is smooth however slow the machine
+            import vice_story as vs
+            d.W, d.H, d.click = W, H, lambda *a: None   # no green dot: at full size the game runs out of app memory (ROADMAP, Next)
+            b = vs.Pi(d, tmp, os.path.join(out, "vice-raw.mp4"))
+            try:
+                for _ in range(45): b.step(vs.SLOW)
+                b.key("ret"); b.key("b")
+                for _ in range(VICE): b.step(vs.SLOW)
+            finally: b.close()
         def dark():   # last: it leaves Dark on. Calendar is open behind Settings and turns with it
             dock("calendar"); opens(1.0); away(); d.open_app("settings"); d.drag(960, 92, 434, 0); at(W - 1, H - 1); grab(0.4)   # over to the right: the page's words are on the left
             d.keys("down", wait=0.6); grab(0.2)
@@ -153,7 +162,7 @@ def shoot(out, only):
             def scene(): how(c)
             scene.__name__ = how.__name__; return scene
         depths, chess, solitaire, bricks, snake, paddle = map(played, (players.depths, players.chess, players.solitaire, players.bricks, players.snake, players.paddle))
-        scenes = [s for s in (files, notes, calendar, weather, stocks, samantha, depths, hamurapi, chess, solitaire, bricks, snake, paddle, launchpad, spaces, blackcomb, itself, dark) if s.__name__ in want]
+        scenes = [s for s in (files, notes, calendar, weather, stocks, samantha, depths, hamurapi, chess, solitaire, bricks, snake, paddle, launchpad, spaces, blackcomb, itself, vice, dark) if s.__name__ in want]
         os.makedirs(out, exist_ok=True); bad = []
         try:
             for scene in scenes:
@@ -174,14 +183,26 @@ def shoot(out, only):
     want = [n for n in names if n != "blackcomb"]
     if "stocks" in want: book.Reading.quotes = subprocess.run(["curl", "-sf", "-m", "30", "https://%s/api/stocks?range=0" % SITE], capture_output=True, check=True).stdout
     if "itself" in names: want = [n for n in want if n != "itself"]
+    if "vice" in names: want = [n for n in want if n != "vice"]
     if want: book.main(log(), film, prep)
     if "itself" in names: want = ["itself"]; book.main(log(), film, prep, "")   # a boot of its own, on the real internet
+    if "vice" in names: want = ["vice"]; book.main(log(), film, prep, mem=2048); vice_cut(out)   # a boot of its own too, with the memory a Pi has
     if "blackcomb" in names:
         want, where = ["blackcomb"], serve_site()
         for net in where:   # the site has two addresses, and the Pi asks at one of them: that one has to be this machine
             try: book.main(log(), film, prep, net); break
             except ElseWhere: print("hero: the Pi asked at the site's other address", flush=True)
         else: sys.exit("hero: the Pi never asked here for the page")
+
+
+VICE = 900   # frames of play
+VICE_CUTS = [(.3, 1.3), (6.7, 1.3), (8.1, 3.6)]   # (second of vice-raw.mp4, how long): the title, a shot fired by the water, and the chase along it
+
+
+def vice_cut(out):
+    n = len(VICE_CUTS); f = "".join("[0:v]trim=%s:%s,setpts=PTS-STARTPTS[v%d];" % (a, a + s, i) for i, (a, s) in enumerate(VICE_CUTS))
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", os.path.join(out, "vice-raw.mp4"), "-filter_complex", f + "".join("[v%d]" % i for i in range(n)) + "concat=n=%d:v=1[o]" % n, "-map", "[o]",
+                    "-r", "30", "-an", "-c:v", "libx264", "-preset", "fast", "-crf", "14", "-pix_fmt", "yuv420p", os.path.join(out, "vice.mp4")], check=True)
 
 
 class ElseWhere(Exception): pass
@@ -271,7 +292,7 @@ CUE_RE = re.compile(r"data-cues='([^']*)'")
 def sources(scene):
     """The files that draw a scene's own app, for tools/checks/landing-hero-film-check.py."""
     prog = {"files": "finder", "weather": "weather_pi", "stocks": "stocks_pi", "jmux": "panes", "kernel": "bookrank", "patois": "tonchi", "airwell": "windgate", "scrounger": "curbfind", "hamurapi": "hamurabi"}.get(scene, scene)
-    shown = {"dark": ["user/calendar.c", "arch/arm64/settings_ui.h"], "spaces": ["user/weather_pi.c", "user/notes.c"], "samantha": ["arch/arm64/face_art.h"]}   # scenes with other apps in them: Calendar stayed the old one behind Settings in 27.0.0
+    shown = {"dark": ["user/calendar.c", "arch/arm64/settings_ui.h"], "spaces": ["user/weather_pi.c", "user/notes.c"], "samantha": ["arch/arm64/face_art.h"], "vice": ["user/vice.c", "user/vice_view.h", "user/vice3d.h", "user/vice_city.h", "user/vice_story.h"]}   # scenes with other apps in them: Calendar stayed the old one behind Settings in 27.0.0
     return shown.get(scene) or (["user/%s.c" % prog] if os.path.exists(os.path.join(ROOT, "user/%s.c" % prog)) else [])
 
 

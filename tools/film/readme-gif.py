@@ -6,7 +6,7 @@ Usage: python3 tools/film/readme-gif.py   (needs ffmpeg)"""
 import json, os, re, subprocess
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 at = lambda p: os.path.join(ROOT, p)
-CUTS = (("open files", .6, 3.2), ("open notes", .8, 5), ("open weather", .8, 2.4), ("open calendar", .8, 5.4), ("play bricks", 3, 4.5), ("open stocks", 1.6, 3), ("play chess", 1, 4))   # cue, seconds after it, seconds kept
+CUTS = (("open files", .6, 2.4), ("play vancouver vice", .2, 4.4), ("open notes", .8, 4), ("open weather", .8, 2.2), ("open calendar", .8, 4.6), ("play depths", 2, 3), ("open stocks", 1.6, 2.6), ("play chess", 1, 3))   # cue, seconds after it, seconds kept
 FPS, WIDTH = 10, 800
 
 cues = {t: s for s, t in json.loads(re.search(r"data-cues='([^']*)'", open(at("landing/index.html"), encoding="utf-8").read())[1])}

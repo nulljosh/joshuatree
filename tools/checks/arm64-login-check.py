@@ -20,7 +20,8 @@
      the same in login.c: the third field, the mismatch, a refused password, and sudo_first only on success.
 Skips (exit 0) when the tools are missing.
 """
-import hashlib, json, os, re, shutil, socket, subprocess, sys, tempfile, time
+import hashlib, json, os, re, shutil, signal, socket, subprocess, sys, tempfile, time
+signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))   # stopped halfway, part 4 still puts the real login.c back (its `finally`): once it did not
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from scratch import scratch_dir

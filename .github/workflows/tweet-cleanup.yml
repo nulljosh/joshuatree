@@ -2,15 +2,16 @@ name: X housekeeping
 
 # Manual only. `job: cleanup` deletes old release posts that repeated the tagline. `job: profile` sends
 # landing/brand/x-avatar.png, x-banner.png and x-bio.txt to @joshuatreeOS (the release workflow does that on
-# its own when one of them changes; this is for running it by hand).
+# its own when one of them changes; this is for running it by hand). `job: release` posts the newest release, for one that
+# never went out (30.17.1: X answered 402, out of credits, from October 26 to December 21).
 on:
   workflow_dispatch:
     inputs:
       job:
-        description: cleanup or profile
+        description: profile, release or cleanup
         default: profile
         type: choice
-        options: [profile, cleanup]
+        options: [profile, release, cleanup]
 
 jobs:
   run:
@@ -19,6 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - env:
+          GH_TOKEN: ${{ github.token }}
           X_API_KEY: ${{ secrets.X_API_KEY }}
           X_API_SECRET: ${{ secrets.X_API_SECRET }}
           X_ACCESS_TOKEN: ${{ secrets.X_ACCESS_TOKEN }}
@@ -26,6 +28,10 @@ jobs:
         run: |
           if [ "${{ inputs.job }}" = cleanup ]; then
             python3 tools/tweet-cleanup.py
+          elif [ "${{ inputs.job }}" = release ]; then
+            tag=$(gh release view --json tagName -q .tagName); name=$(gh release view --json name -q .name)
+            name=${name#Joshua Tree }; name=${name#"$tag"}; name=${name#:}; name=${name# }
+            python3 tools/release-tweet.py "$tag" "$name" | tee out; grep -q '^posted' out
           else
             python3 tools/release-tweet.py --avatar landing/brand/x-avatar.png
             python3 tools/release-tweet.py --banner landing/brand/x-banner.png

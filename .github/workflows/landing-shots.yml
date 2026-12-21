@@ -83,7 +83,7 @@ jobs:
           retention-days: 7
 
   # [offline] (30.0.0): the trailer's shot of Samantha with no network, tools/film/offline.py, with her real models, and the
-  # quick shots of games from tools/film/hero.py. Comes back as the "offline" artifact.
+  # quick shots of games from tools/film/hero.py when it also has [quick]. Comes back as the "offline" artifact.
   offline:
     if: github.ref != 'refs/heads/main' && contains(github.event.head_commit.message, '[offline]')
     runs-on: ubuntu-24.04
@@ -101,7 +101,7 @@ jobs:
       - name: Samantha, with no network
         run: python3 tools/film/offline.py out SAMANTHA.LLM HEARING.STT
       - name: The quick shots
-        if: always()
+        if: contains(github.event.head_commit.message, '[quick]')
         run: python3 tools/film/hero.py film out bricks snake chess paddle launchpad
       - uses: actions/upload-artifact@v4
         if: always()
