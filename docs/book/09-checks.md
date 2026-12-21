@@ -35,7 +35,7 @@ Since version 30.16.2 the check keeps QEMU's last words and puts them in the fai
 
 ## The suite
 
-`tools/checks/ci-suite.sh` lists every check and its shard. GitHub runs eleven shards side by side, five for the PC and six for the Pi, so the whole set finishes in about a quarter of an hour instead of many hours.
+`tools/checks/ci-suite.sh` lists every check and its shard. GitHub runs seventeen shards side by side, five for the PC and twelve for the Pi, so the whole set finishes in about a quarter of an hour instead of many hours.
 
 ![Every pull request runs the whole suite before it can merge.](art/suite.svg)
 
