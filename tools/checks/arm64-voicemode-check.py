@@ -6,7 +6,9 @@ release must say "voice: released", "mic mark off", post whole 16-bit samples to
 question; with /api/stt refusing (500) the Terminal says so and nothing is asked. The two taps leave no spaces: a line typed around the hold comes out
 as "hi" alone. 30.19.0: a question she heard is answered out loud (/api/speak gets the whole answer once, and every sample is queued), a
 typed one is not until `/voice on`; in her window one hold on an empty line is enough, and it hushes her in the middle of a clip.
-Discriminating: talk_begin never told the question was heard, or the hush left out, and a named case fails. A quick double tap without the hold stays two spaces. Skips where clang, ld.lld, openssl or qemu is missing.
+30.20.1: the words service is slow, as on the board's Wi-Fi: a key pressed while it has the recording is taken at once, the bottom row says
+it is being sent, and Esc gives it up with nothing asked. Until then the desktop stood still from the release to the words.
+Discriminating: hear_net called in one go from vm_poll and the key waits for the service. talk_begin never told the question was heard, or the hush left out, and a named case fails. A quick double tap without the hold stays two spaces. Skips where clang, ld.lld, openssl or qemu is missing.
 Usage: tools/checks/arm64-voicemode-check.py   (from the repo root)
 """
 import http.server, json, os, shutil, socket, subprocess, sys, tempfile, time
@@ -23,20 +25,23 @@ def check(what, ok, detail=""):
     print(("  ok: " if ok else "  FAIL: ") + what + ("" if ok or not detail else " :: " + detail))
     if not ok: fails.append(what)
 
-calls, heard, spoke, refuse = [], [], [], [False]
+calls, heard, spoke, refuse, slow, busy = [], [], [], [False], [0], [False]
 CLIP = bytes(128 + (i // 8 % 2) * 60 for i in range(16000 * 12))   # twelve seconds, so there is time to talk over her
 class Service(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         raw = self.rfile.read(int(self.headers.get("Content-Length", "0"))); st, ct = 200, "text/plain"
         if self.path == "/api/stt":
             heard.append((self.headers.get("Authorization"), len(raw)))
+            if slow[0]: busy[0] = True; time.sleep(slow[0]); busy[0] = False
             st, body = (500, b"busy") if refuse[0] else (400, b"bad body") if len(raw) % 2 or len(raw) < 8000 else (200, b"tell me a joke")
         elif self.path == "/api/speak": spoke.append(json.loads(raw)); ct, body = "application/octet-stream", CLIP
         else:
             calls.append((self.path, json.loads(raw)["messages"][-1]["content"])); ct = "application/json"
             body = json.dumps({"model": "samantha", "message": {"role": "assistant", "content": "Here is one. DONEWORD"}, "done": True}).encode()
-        self.send_response(st); self.send_header("Content-Type", ct); self.send_header("Content-Length", str(len(body)))
-        self.end_headers(); self.wfile.write(body)
+        try:
+            self.send_response(st); self.send_header("Content-Type", ct); self.send_header("Content-Length", str(len(body)))
+            self.end_headers(); self.wfile.write(body)
+        except OSError: pass                              # she gave up on it (Esc)
     def log_message(self, *a): pass
 hport, ca = serve(tmp, Service)
 
@@ -114,8 +119,24 @@ try:
     b.wait_for("hear: no words", 30); time.sleep(0.5)
     out5 = b.uart()[len(out4):]
     check("a refusal is reported and sam is not asked", "hear: 10.0.2.2 said 500" in out5 and "hear: no words" in out5 and len(heard) == 1 and not calls, out5[-300:])
+    # 30.20.1: a slow words service does not hold the desktop
+    def said():
+        k = b.uart().count("voice: listening"); space(True); time.sleep(0.05); space(False); time.sleep(0.1)
+        space(True); b.wait_for("voice: listening", 5, k + 1); time.sleep(0.6); space(False)
+        end = time.time() + 20
+        while not heard and time.time() < end: time.sleep(0.05)
+    refuse[0] = False; slow[0] = 4; del calls[:]; del heard[:]; del spoke[:]; n, d = len(b.uart()), b.uart().count("DONEWORD")
+    said(); b.key("shift"); time.sleep(0.4); mid, still = b.uart()[n:], busy[0]
+    b.wait_for("DONEWORD", 60, d + 1); time.sleep(1); out6a = b.uart()[n:]
+    check("a key is taken while the words service still has the recording", still and "key 42 down" in mid and "voice: sending" in mid, mid[-300:])
+    check("and the words still reach her", "you: tell me a joke" in out6a and calls == [("/api/chat", "tell me a joke")], repr(calls) + out6a[-300:])
+    del calls[:]; del heard[:]; n = len(b.uart())
+    said(); b.key("esc"); time.sleep(0.5); gone = b.uart()[n:]
+    while busy[0]: time.sleep(0.1)
+    time.sleep(1.5); slow[0] = 0
+    check("Esc gives it up, and nothing is asked", "hear: stopped" in gone and not calls and "you: " not in b.uart()[n:], repr(calls) + b.uart()[n:][-300:])
     # a typed question is answered in writing, until she is told to talk
-    refuse[0] = False; del spoke[:]; n = b.uart().count("DONEWORD"); b.ask("sam hello"); b.wait_for("DONEWORD", 30, n + 1); time.sleep(2)
+    refuse[0] = False; del spoke[:]; del calls[:]; n = b.uart().count("DONEWORD"); b.ask("sam hello"); b.wait_for("DONEWORD", 30, n + 1); time.sleep(2)
     check("a typed question is not answered out loud", len(calls) == 1 and not spoke, repr((calls, spoke)))
     b.ask("sam"); b.wait_for("face: on", 10); time.sleep(0.5)
     b.key("slash"); b.ask("voice on"); time.sleep(0.5); b.wait_for("voice: 192000 samples", 20, 2)

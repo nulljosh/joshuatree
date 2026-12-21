@@ -106,7 +106,7 @@ try:
         broken = bytearray(whole); broken[size // 2] ^= 1
         for name, blob in (("a changed byte", bytes(broken)), ("a file cut short", whole[:size - 5000])):
             with Boot(name.replace(" ", ""), card("bad", blob, pcm)) as b: out = b.speak("damaged or unfinished", 20); check(name + ': "damaged or unfinished"', "damaged or unfinished" in out and "you: " not in out, out[-300:])
-        with Boot("nofile", card("none", None, pcm)) as b: out = b.speak("hear: no words|no speech service", 20); check("no file: this computer does not pretend", "on this computer" not in out and "you: " not in out, out[-300:])
+        with Boot("nofile", card("none", None, pcm)) as b: out = b.speak("hear: no words|no speech service|needs Wi-Fi", 20); check("no file: this computer does not pretend", "on this computer" not in out and "you: " not in out, out[-300:])
         build("-DSTT_BREAK")
         with Boot("broken", card("good", whole, pcm)) as b: out = b.speak("you: "); check("the build with no rotary positions does not match: the check can tell", words(out) is not None and squash(words(out)) != squash(want), out[-300:])
         if not fails: print("PASS: the Pi hears by itself: the model on the card runs exactly, with no network, and a bad card gets a plain line")
