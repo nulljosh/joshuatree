@@ -565,6 +565,7 @@ p,li,.sub{text-wrap:pretty}
   .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
   html:not(.demo) #demo-frame, html.demo .hero-shot { display: none; }
   html.demo .hero-cta { display: none; }
+  html.demo:not(.portfolio) body { padding-top: var(--bar); }   /* the machine's own menu bar starts under the page's */
   .hero-shot { width: 100%; max-width: 1100px; margin: 48px auto 0; }
   .hero-shot img { display: block; width: 100%; height: auto; border-radius: 14px; }
   .plate-cap a#desktop-boot-link { color: var(--accent2); text-decoration: none; font-weight: 600; }
@@ -614,7 +615,7 @@ p,li,.sub{text-wrap:pretty}
      name in bold, the menus, a clock. The hero fills the window under it, and it covers the bar in the film. */
   :root { --bar: 36px; }
   .localnav { position: fixed; top: 0; left: 0; right: 0; z-index: 40; height: var(--bar); padding: 0 14px; display: flex; align-items: center; box-sizing: border-box;
-    background: color-mix(in srgb, var(--bg) 72%, transparent); -webkit-backdrop-filter: saturate(1.8) blur(24px); backdrop-filter: saturate(1.8) blur(24px);
+    background: color-mix(in srgb, var(--bg) 88%, transparent); -webkit-backdrop-filter: saturate(1.8) blur(24px); backdrop-filter: saturate(1.8) blur(24px);
     border-bottom: 1px solid color-mix(in srgb, var(--fg) 8%, transparent); font-size: var(--t15); line-height: var(--lh15); letter-spacing: var(--tr15); color: var(--fg); }
   .localnav a { text-decoration: none; color: var(--fg); white-space: nowrap; }
   .localnav-brand, .localnav-link { height: 26px; padding: 0 10px; border-radius: 6px; display: flex; align-items: center; }
@@ -637,7 +638,7 @@ p,li,.sub{text-wrap:pretty}
      Pi's own 16:9 screen, whole: the apps open at its right, so the words keep its left. Narrower than 900 px, the words come
      first and the film under them is the windows' side of the same screen. */
   .hero-card { position: relative; isolation: isolate; overflow: hidden; background: #23508f; container-type: inline-size;
-    width: 100%; height: max(520px, min(100svh, var(--bar) + 100vw * 9 / 16 * .952)); margin: 0 auto; display: flex; align-items: center; text-align: left; }
+    --hero: max(520px, min(100svh, var(--bar) + 100vw * 9 / 16 * .952)); width: 100%; height: var(--hero); margin: 0 auto; display: flex; align-items: center; text-align: left; }
   .hero-card::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(90deg, rgba(10, 20, 46, .5) 0%, rgba(10, 20, 46, .34) 30%, transparent 46%);
     -webkit-mask-image: linear-gradient(transparent 5%, #000 20%, #000 62%, transparent 82%); mask-image: linear-gradient(transparent 5%, #000 20%, #000 62%, transparent 82%); }
   .hero-copy { width: 41%; margin-left: 3.6%; padding-bottom: 6%; }
@@ -695,7 +696,7 @@ p,li,.sub{text-wrap:pretty}
     .hero-card .hero-shot { inset: auto 0 0 auto; height: calc((100% - var(--bar)) / .952); aspect-ratio: 16 / 9; }
     .hero-shot::after { content: ""; position: absolute; inset: 0 0 auto; height: 4.85%; background: #2a5fa7; }
     html:not(.demo) .hero-card::after { content: ""; position: absolute; inset: -60px; z-index: -3; background: url(hero/desktop.webp) 0 0 / 800% 100%; filter: blur(40px); }
-    .hero-card.live .hero-shot { height: 100%; } .hero-card.live .hero-shot::after { display: none; }
+    .hero-card.live .hero-shot { --live: min(var(--hero), 56.25cqw); inset: auto auto 0 calc(50% - var(--live) * 8 / 9); width: calc(var(--live) * 16 / 9); height: var(--live); } .hero-card.live .hero-shot::after { display: none; }
   }
   @media (min-width: 901px) and (min-aspect-ratio: 185/100) { .hero-card:not(.live) .hero-shot { -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%); mask-image: linear-gradient(90deg, transparent, #000 14%); } }
   @media (max-width: 900px) {
@@ -712,6 +713,38 @@ p,li,.sub{text-wrap:pretty}
     .hero-card.live { padding-bottom: 68px; } .hero-card.live .hero-shot { aspect-ratio: 16 / 9; } .hero-card.live .hero-live { bottom: 12px; }
   }
   html.demo .hero-card { height: auto; padding: 120px 20px 96px; }
+  /* 30.12.3, Joshua: "scroll from view to view? and have each portion be full screen? that way the demo is full screen and you
+     can scroll to get out of it". On a screen with the room each part fills the window and a scroll lands on the next one. */
+  @media (min-width: 901px) and (min-height: 700px) {
+    html:not(.demo) { scroll-snap-type: y mandatory; scroll-padding-top: 0; }
+    html:not(.demo) .hero, html:not(.demo) main > section { scroll-snap-align: start; }
+    html:not(.demo) main > section { box-sizing: border-box; min-height: 100svh; display: flex; flex-direction: column; justify-content: center; margin-block: 0; padding-block: calc(var(--bar) + var(--s24)) var(--s32); }
+    html:not(.demo) footer { scroll-snap-align: end; }
+    html:not(.demo) .hero-card { --hero: 100svh; }
+    .sam-section { width: 100%; max-width: none; border-radius: 0; }
+    .sam-section > .sub, .film-section > .sub { margin-bottom: var(--s24); }
+    .sam-grid { gap: var(--s32); width: 100%; } .sam-facts p { margin-bottom: var(--s12); }
+    .sam-grid video { width: min(100%, 46svh * 1852 / 758); margin-inline: auto; }
+    .film-section { max-width: 1200px; width: 100%; } .film-section .ad-video { width: min(100%, (100svh - 250px) * 4 / 3); margin-inline: auto; }
+    .apps-section { width: 100%; } .apps-section .tile-grid { width: min(100%, (100svh - 330px) * 2.83); }
+    #pi { width: 100%; } .build-section { width: 100%; }
+    .build-section .build-family { width: auto; max-width: 100%; height: 32svh; margin: var(--s16) auto 0; }
+    .build-section .build-prints { width: min(100%, 22svh * 2.92); margin: var(--s12) auto 0; } .build-how { margin-top: var(--s16); }
+  }
+  /* the film is never wider than the window: when the window is taller, the sky goes on up over it */
+  @media (min-width: 901px) and (min-height: 700px) and (max-aspect-ratio: 184/100) {
+    html:not(.demo) .hero-card { background: linear-gradient(#173a72, #2a5fa7 calc(100% - 53vw)); }
+    html:not(.demo) .hero-card::after { display: none; }
+    html:not(.demo) .hero-card:not(.live) .hero-shot { width: 100%; height: auto; -webkit-mask-image: linear-gradient(transparent 4.8%, #000 6.6%); mask-image: linear-gradient(transparent 4.8%, #000 6.6%); }
+  }
+  /* taller than it is wide: the words have the sky over the screen, not the screen itself */
+  @media (min-width: 901px) and (min-height: 700px) and (max-aspect-ratio: 1/1) {
+    html:not(.demo) .hero-card { align-items: flex-start; }
+    html:not(.demo) .hero-card::before { display: none; }
+    html:not(.demo) .hero-copy { width: 100%; margin: 0; padding: 0; height: calc(100svh - 53cqw); display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding-top: var(--bar); box-sizing: border-box; }
+    html:not(.demo) .hero h1 { font-size: 8cqw; }
+  }
+  @media (prefers-reduced-motion: reduce) { html:not(.demo) { scroll-snap-type: none; } }
   html.demo .hero-pause { display: none; }
   /* 15.0.1, Joshua: "Try it in your browser should zoom into the operating system". A click grows the hero's desktop
      picture from the card to the whole window while it zooms toward the dock, then fades to the boot screen and
@@ -1039,7 +1072,7 @@ p,li,.sub{text-wrap:pretty}
     </div>
   </nav>
   <div class="foot-bar">
-    <p class="foot-meta">Joshua Tree v<span data-fact="version">30.12.2</span> &middot; Apache License 2.0 &middot; &copy; 2026 Joshua Trommel &middot; Made with <span class="heart">&hearts;</span> in Vancouver, BC</p>
+    <p class="foot-meta">Joshua Tree v<span data-fact="version">30.12.3</span> &middot; Apache License 2.0 &middot; &copy; 2026 Joshua Trommel &middot; Made with <span class="heart">&hearts;</span> in Vancouver, BC</p>
   </div>
   <div class="foot-landscape" aria-hidden="true"><canvas></canvas></div>
 </footer>
@@ -1343,6 +1376,7 @@ p,li,.sub{text-wrap:pretty}
       if (!seen) { seen = Date.now(); return; }
       if (Date.now() - seen < 700) return;   // its first picture is drawn
       ['pointerdown', 'pointermove', 'touchstart', 'touchmove', 'wheel', 'keydown'].forEach(function (n) { frame.contentWindow.addEventListener(n, touched, { capture: true, passive: true }); });
+      frame.contentWindow.addEventListener('wheel', function (e) { e.stopImmediatePropagation(); }, { capture: true, passive: true });   // 30.12.3: a scroll is the page's, so it leaves the machine
       touched(); card.classList.add('live'); card.classList.remove('waking'); document.body.classList.add('hero-used'); label('Back to the film'); window.jtFilm.hold(true);
       frame.contentWindow.focus(); var box = frame.contentDocument.getElementById('v86-embed'); if (box) box.focus({ preventScroll: true });
       return;
@@ -1355,6 +1389,9 @@ p,li,.sub{text-wrap:pretty}
     card.classList.remove('live', 'waking'); document.body.classList.remove('hero-used'); label('Click to use it'); window.jtFilm.hold(false); if (had) btn.focus({ preventScroll: true });
     if (shown) setTimeout(function () { old.remove(); }, 700); else old.remove();
   }
+  if (window.IntersectionObserver) new IntersectionObserver(function (e) {   // the machine hides the page's bar only while it is the view
+    document.body.classList.toggle('hero-used', card.classList.contains('live') && e[0].intersectionRatio > .5);
+  }, { threshold: [0, .5, .9] }).observe(card);
   btn.addEventListener('click', function () { if (frame) stop(); else start(); });
   card.addEventListener('click', function (e) { if (!frame && !e.target.closest('a, button') && !String(getSelection())) start(); });
   btn.hidden = false;

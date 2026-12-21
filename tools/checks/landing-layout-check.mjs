@@ -145,6 +145,21 @@ try {
     if (nv.piHole > 2) fail(`${tag}: the Pi tile grid ends with a hole (${nv.piHole}px short)`);
     await page.close();
   }
+  // 6b. 30.12.3: on a big screen every part fills the window, fits in it, and a scroll lands on it; the film is never cut at its left
+  for (const [w, h] of [[1440, 900], [1136, 1158]]) {
+    const page = await browser.newPage({ viewport: { width: w, height: h } });
+    await page.goto(url, { waitUntil: 'load' });
+    await page.waitForTimeout(500);
+    const v = await page.evaluate(() => ({
+      snap: getComputedStyle(document.documentElement).scrollSnapType,
+      parts: [...document.querySelectorAll('header.hero, main > section')].map(e => [e.id || e.className.split(' ')[0], Math.round(e.getBoundingClientRect().height), getComputedStyle(e).scrollSnapAlign]),
+      film: Math.round(document.querySelector('.hero-shot').getBoundingClientRect().left),
+    }));
+    if (!/y mandatory/.test(v.snap)) fail(`${w}x${h}: scrolling does not go from part to part (${v.snap})`);
+    for (const [n, tall, align] of v.parts) if (tall < h - 1 || tall > h + 40 || !/start/.test(align)) fail(`${w}x${h}: "${n}" does not fill the window (${tall}px of ${h}, ${align})`);
+    if (v.film < -1) fail(`${w}x${h}: the hero film is cut at its left (${v.film}px)`);
+    await page.close();
+  }
   // 7. Portfolio on a phone: his face fills the stage right down to the composer,
   //    no black band between them (the OS's 430:760 letterbox left ~80px of it).
   {
