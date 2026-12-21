@@ -28,7 +28,7 @@ Everything works from the keyboard. These are the keys worth learning first.
 | Cmd+W, Cmd+Q | Close the front window, quit the front app |
 | Cmd+N, Cmd+A, Cmd+C, Cmd+X, Cmd+V | New note, select all, copy, cut, paste (one clipboard, plain text, 4 KB) |
 | Cmd+Tab | Bring the window behind to the front |
-| Cmd+F5 | Screen reader on or off (`reader on`, `reader off` in the Terminal) |
+| Cmd+F5 | Screen reader on or off (`reader on`, `reader off` in the Terminal). A line she has read once is kept on the card and read again with no Wi-Fi |
 | Ctrl+Alt+arrows, Ctrl+Alt+U, I, J, K | PC build: snap the front window to a half or a corner |
 | Ctrl+Alt+Delete, Ctrl+Alt+End | Restart, shut down (Terminal asks first) |
 | Ctrl+N, Ctrl+A (jmux) | jmux: jump to the next workspace that needs you (orange); type into every pane of the workspace. `name TEXT` and `notify TEXT` are local commands |

@@ -1,50 +1,222 @@
 {
-  "about": "Joshua Tree apps that copy one of Joshua's own apps: the upstream repo and the upstream commit the copy last caught up with. tools/app-drift.py says how far behind each one is. After porting an app's new work, run tools/app-drift.py --bump NAME.",
+  "about": "Joshua Tree apps that copy one of Joshua's own apps. file: the copy. repo: the app it copies (path: its folder, when the repo holds several). synced, date: the upstream commit the copy last caught up with. shown: the name on screen. product: the app's name today; a system app (system: true) keeps a plain name. pi: the copy also runs on the Pi, and not only in the PC and browser build. tools/app-drift.py says how far behind each one is; after porting an app's new work, run tools/app-drift.py --bump NAME. `ours` lists every other program in user/: the system's own apps, its games and its tools, which copy nothing. A new file in user/ goes in one list or the other (tools/checks/app-drift-check.py).",
   "apps": {
     "epiphany": {
       "file": "user/epiphany.c",
       "repo": "nulljosh/epiphany",
       "synced": "ead82841b576ca4dbe207d665c58cadfaa526937",
       "date": "2026-10-18",
-      "note": "16.3.0 ported Autopilot (WHITEPAPER.md's one rule); 18.4.0 its price and move alerts (Shared/AlertWatcher.swift, 71.0.0); 18.6.0 its Situation map's earthquakes layer as a list (server/api/earthquakes.js: USGS M2.5 and up, past day, 500 km); 18.7.0 its weather warnings (server/api/weather-alerts.js: Environment Canada's GeoMet, the US Weather Service). The map's wildfires and the synced brokerage are still to come, so synced stays put"
+      "note": "16.3.0 ported Autopilot (WHITEPAPER.md's one rule); 18.4.0 its price and move alerts (Shared/AlertWatcher.swift, 71.0.0); 18.6.0 its Situation map's earthquakes layer as a list (server/api/earthquakes.js: USGS M2.5 and up, past day, 500 km); 18.7.0 its weather warnings (server/api/weather-alerts.js: Environment Canada's GeoMet, the US Weather Service). The map's wildfires and the synced brokerage are still to come, so synced stays put",
+      "shown": "Epiphany",
+      "product": "Epiphany",
+      "pi": false
     },
     "keyrate": {
       "file": "user/keyrate.c",
       "repo": "nulljosh/keyrate",
       "synced": "7119e93205aeca9c2caed27b35ebeeb304115add",
       "date": "2026-10-13",
-      "note": "the copy is older than the upstream repo, so the baseline is its first commit. 16.4.0 ported the scoring (held to tests/vectors.json at 3d6f5246), the 30-second run and the worst-keys result; 16.6.0 its words and quotes (web/words.js at 1b7300c5). 18.3.0 its drill (dd63a27a, held to tests/drill.test.mjs and score.js); 18.5.0 its lessons and finger guide (2343c2c, held to tests/score.test.mjs and score.js); 18.8.0 its lengths (apple/Keyrate/Session.swift modes: 15, 30, 60 seconds, 25, 50 words) and a best per length; 18.9.0 its punctuation and numbers (Session.swift decorate, at its odds); 18.10.0 its 200 list (web/app WORDS.slice(0, 200), its own best); 18.11.0 its custom text, from the clipboard (web/app tidy(), never a best). Not here yet: accounts, so synced stays put"
+      "note": "the copy is older than the upstream repo, so the baseline is its first commit. 16.4.0 ported the scoring (held to tests/vectors.json at 3d6f5246), the 30-second run and the worst-keys result; 16.6.0 its words and quotes (web/words.js at 1b7300c5). 18.3.0 its drill (dd63a27a, held to tests/drill.test.mjs and score.js); 18.5.0 its lessons and finger guide (2343c2c, held to tests/score.test.mjs and score.js); 18.8.0 its lengths (apple/Keyrate/Session.swift modes: 15, 30, 60 seconds, 25, 50 words) and a best per length; 18.9.0 its punctuation and numbers (Session.swift decorate, at its odds); 18.10.0 its 200 list (web/app WORDS.slice(0, 200), its own best); 18.11.0 its custom text, from the clipboard (web/app tidy(), never a best). Not here yet: accounts, so synced stays put",
+      "shown": "Keyrate",
+      "product": "Keyrate",
+      "pi": true
     },
     "toroid": {
       "file": "user/toroid.c",
       "repo": "nulljosh/toroid",
       "synced": "7f121a6e44603b9776e0875f6309ef0ebd716c28",
       "date": "2026-12-09",
-      "note": "16.5.0 caught up: the six named patterns, centred as the play page does, 1 to 60 generations a second, blue cells. Native-only work (icons, store, watch) does not apply here"
+      "note": "16.5.0 caught up: the six named patterns, centred as the play page does, 1 to 60 generations a second, blue cells. Native-only work (icons, store, watch) does not apply here",
+      "shown": "Toroid",
+      "product": "Toroid",
+      "pi": true
     },
-    "patois": {
-      "file": null,
-      "repo": "nulljosh/patois",
-      "synced": null,
-      "date": null
+    "coda": {
+      "file": "user/quotes.c",
+      "repo": "nulljosh/coda",
+      "synced": "932411385955cbf5f88395a0a6a194b459b9cf93",
+      "date": "2026-10-19",
+      "shown": "Quotes",
+      "note": "the copy is user/quotes.c and is still shown as Quotes: the app is Coda now. The copy is older than the upstream repo, so the baseline is its first commit",
+      "product": "Coda",
+      "pi": true
+    },
+    "hamurapi": {
+      "file": "user/hamurabi.c",
+      "repo": "nulljosh/hamurapi",
+      "synced": "a42aeb4f250e00bf67f26319fe59c196e553d451",
+      "date": "2026-10-19",
+      "shown": "Hamurapi",
+      "note": "2.7.0 brought the game in, on the rules in hamurabi_rules.h. The copy is older than the upstream repo, so the baseline is its first commit",
+      "product": "Hamurapi",
+      "pi": true
+    },
+    "vancouvervice": {
+      "file": "user/vice.c",
+      "repo": "nulljosh/vancouvervice",
+      "synced": "4e7379eb3a2cbcb3d3dc8c2e3f7d89f464829e0e",
+      "date": "2026-12-19",
+      "shown": "Vancouver Vice",
+      "note": "the Godot game cannot run here, so user/vice.c is its city and rules written again; 30.17.0 took it to 3D",
+      "product": "Vancouver Vice",
+      "pi": true
+    },
+    "stormy": {
+      "file": "user/weather.c",
+      "repo": "nulljosh/stormy",
+      "synced": "b65e4ac0d35906cf35f9a2c257bff94c367c9cb1",
+      "date": "2026-11-30",
+      "shown": "Weather",
+      "note": "shown as Weather, the system app; 2.10.0 made it richer and Joshua asked that it match Stormy. The copy is older than the upstream repo, so the baseline is its first commit",
+      "product": "Stormy",
+      "system": true,
+      "pi": true
+    },
+    "tocks": {
+      "file": "user/clock.c",
+      "repo": "nulljosh/tocks",
+      "synced": "7b70d59df2730a6b79b04c43121f569b6a9eeba9",
+      "date": "2026-10-25",
+      "shown": "Clock",
+      "note": "shown as Clock, the system app. The copy is older than the upstream repo, so the baseline is its first commit",
+      "product": "Tocks",
+      "system": true,
+      "pi": true
+    },
+    "nimble": {
+      "file": "user/search.c",
+      "repo": "nulljosh/nimble",
+      "synced": "ac40a05d7cff9517f22f8dd9cd0004df920f9c1d",
+      "date": "2026-09-26",
+      "shown": "Search",
+      "note": "shown as Search, the system app (1.9.13); the Pi's own Nimble window is arch/arm64/nimble.c. Baseline as for scrounger",
+      "product": "Nimble",
+      "system": true,
+      "pi": true
     },
     "scrounger": {
-      "file": null,
+      "file": "user/curbfind.c",
       "repo": "nulljosh/scrounger",
-      "synced": null,
-      "date": null
+      "synced": "d7b3d1f80de33221d40c655a40bf04b0fd409d52",
+      "date": "2026-10-26",
+      "shown": "Scrounger",
+      "note": "the copy is user/curbfind.c, its first name; 6.2.1 took the rename. Baseline: the upstream commit on the day the copy last took its work, not yet read change by change",
+      "product": "Scrounger",
+      "pi": false
     },
-    "airwell": {
-      "file": null,
-      "repo": "nulljosh/airwell",
-      "synced": null,
-      "date": null
+    "kernel": {
+      "file": "user/bookrank.c",
+      "repo": "nulljosh/kernel",
+      "synced": "fd2526061e114f787b5228180ab3ffd75c7fb7b3",
+      "date": "2026-10-04",
+      "shown": "Kernel",
+      "note": "the copy is user/bookrank.c, its first name; 2.6.26 took the live ranked shelf. Upstream has since become chapter summaries you read or hear. Baseline as for scrounger",
+      "product": "Kernel",
+      "pi": false
+    },
+    "patois": {
+      "file": "user/tonchi.c",
+      "repo": "nulljosh/patois",
+      "synced": "ec4fbd818486dcda4e7a27fbf2fd0fe4037e7457",
+      "date": "2026-10-04",
+      "shown": "Patois",
+      "note": "the copy is user/tonchi.c, its first name; 2.6.30 took the name. Baseline as for scrounger",
+      "product": "Patois",
+      "pi": false
     },
     "melete": {
-      "file": null,
+      "file": "user/hikko.c",
       "repo": "nulljosh/melete",
-      "synced": null,
-      "date": null
+      "synced": "b812e72f1857dc5bbb0eef6c541d9dda155bc2c2",
+      "date": "2026-10-04",
+      "shown": "Thinkpond",
+      "note": "the copy is user/hikko.c and is still shown as Thinkpond: the app is Melete now, a new idea every morning. Baseline as for scrounger",
+      "product": "Melete",
+      "pi": false
+    },
+    "fieldbook": {
+      "file": "user/fieldbook.c",
+      "repo": "nulljosh/labs",
+      "path": "fieldbook",
+      "synced": "ddeaaa4ea9f2b6dda0b3a02e104fc45178475242",
+      "date": "2026-10-19",
+      "shown": "Fieldbook",
+      "note": "one folder of the labs repo, so only the commits that touch it count. The copy (1.9.3) is older than the day the app was folded into labs, so the baseline is that commit",
+      "product": "Fieldbook",
+      "pi": false
+    },
+    "airwell": {
+      "file": "user/windgate.c",
+      "repo": "nulljosh/airwell",
+      "synced": "2402ce9fffdc6d49cf7a8b03dfd7fe2f6d905fd8",
+      "date": "2026-10-04",
+      "shown": "Airwell",
+      "note": "the copy is user/windgate.c, its first name; 2.8.0 took the web app's four presets. Baseline as for scrounger",
+      "product": "Airwell",
+      "pi": false
+    },
+    "jmux": {
+      "file": "user/panes.c",
+      "repo": "nulljosh/jmux",
+      "synced": "d98ab5cd1c3d2a847d6e4d48950b06c95e1ec58d",
+      "date": "2026-12-18",
+      "shown": "jmux",
+      "note": "the copy is user/panes.c; 26.21.0 caught up (the tab rail, two panes a tab). The Mac app's agent features do not apply here",
+      "product": "jmux",
+      "pi": false
+    },
+    "portfolio": {
+      "file": "user/portfolio.c",
+      "repo": "nulljosh/nulljosh.github.io",
+      "synced": "d09de6f1dd9acbc085e27cc7140a030343f816ee",
+      "date": "2026-12-18",
+      "shown": "Portfolio",
+      "note": "shown as Portfolio: Joshua's app catalog. 26.27.0 caught up with jaybulb.com",
+      "product": "jaybulb.com",
+      "system": true,
+      "pi": false
     }
-  }
+  },
+  "ours": [
+    "activity",
+    "activity_pi",
+    "books",
+    "bricks",
+    "brkpoke",
+    "burrow",
+    "calculator",
+    "calendar",
+    "cat",
+    "chess",
+    "contacts",
+    "depths",
+    "fbpoke",
+    "finder",
+    "glsl",
+    "grep",
+    "hello",
+    "jsdom",
+    "lua_pi",
+    "mail",
+    "mailpi",
+    "mines",
+    "movies",
+    "music",
+    "note",
+    "notes",
+    "paddle",
+    "photos",
+    "qjs_pi",
+    "reminders",
+    "remindpi",
+    "samantha",
+    "snake",
+    "solitaire",
+    "stocks",
+    "stocks_pi",
+    "terminal",
+    "wc",
+    "weather_pi",
+    "webgl"
+  ]
 }

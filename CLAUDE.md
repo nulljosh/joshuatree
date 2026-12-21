@@ -16,7 +16,7 @@ Docs: `docs/GUIDE.md` (use, Pi), `docs/ARCHITECTURE.md` (design, syscalls, lesso
 ## Docs
 - Plain words, short sentences. A roadmap entry is two or three lines and names its check. Long stories go in the PR.
 - Every source file the progress graph counts has a row in `docs/ARCHITECTURE.md`, in the same PR.
-- The book (`docs/book/`, then `python3 tools/gen/gen-book.py`): a MINOR worth a reader's time gets its lines, a MAJOR its chapter and the preface's edition line. A MAJOR also gets a new film (`tools/film/build.py`) and a look at the README and this file.
+- The book (`docs/book/`, then `python3 tools/gen/gen-book.py`): a MINOR worth a reader's time gets its lines, a MAJOR its chapter and the preface's edition line. A MAJOR also gets a new film (`tools/film/build.py`), a look at the README and this file, and no copied app left behind (`python3 tools/app-drift.py`).
 ## Versions and PRs
 - A code PR bumps `VERSION`, and the merge cuts a release the Pi pulls. MINOR: something new the user can see. PATCH: a fix, docs, polish. MAJOR: a break, or a milestone whose roadmap gate passes; only Joshua decides it.
 - One PR at a time, one per session, pushed once with all its commits: each push restarts about 20 minutes of checks. Then `gh pr merge N --auto --squash`.
