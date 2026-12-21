@@ -441,6 +441,10 @@ class Boot:
         if "error" in self.cmd("screendump", filename=shot): return None
         time.sleep(0.3)
         return tuple(map(int, open(shot, "rb").read().split(b"\n", 3)[1].split()))
+    def bar(self, name):   # the menu bar's third quarter, where a notice stands
+        shot = os.path.join(self.dir, name); time.sleep(0.5); self.cmd("screendump", filename=shot); time.sleep(0.3)
+        _, size, _, px = open(shot, "rb").read().split(b"\n", 3); w = int(size.split()[0])
+        return b"".join(px[(y * w + w // 2) * 3:(y * w + w * 3 // 4) * 3] for y in range(20))
     def key(self, *q): self.cmd("send-key", keys=[{"type": "qcode", "data": k} for k in q]); time.sleep(0.1)
     def terminal(self, count=1):
         self.key("f2")
@@ -763,8 +767,11 @@ try:
         b.fake.reports = [bytes([0, 7, 0]), bytes([0, 0, 9])]
         check("autorc: the radio dials the saved mouse at boot", b.wait_for("bt: ready, reconnecting Microsoft Bluetooth Mouse, wake it", 30), b.uart()[-600:])
         check("autorc: the first try gets no answer", b.wait_for("bt: no answer from the saved mouse, try 1", 40), b.uart()[-600:])
+        check("autorc: the menu bar says to move the mouse (30.22.1)", b.wait_for("menubar: looking for the mouse", 10), b.uart()[-600:])
+        said = b.bar("bar-seek.ppm")
         check("autorc: it is heard awake, and the second try reconnects", b.wait_for("bt: reconnected", 40), b.uart()[-600:])
         check("autorc: bt: mouse ready", b.wait_for("bt: mouse ready", 20), b.uart()[-400:])
+        check("autorc: and stops saying it once the mouse is back", b.wait_for("menubar: the mouse line is gone", 5) and sum(p != q for p, q in zip(said, b.bar("bar-back.ppm"))) > 600, b.uart()[-300:])
         def moves(out):   # the pointer's steps, from the `mouse X,Y` lines
             pts = [tuple(map(int, m)) for m in re.findall(r"^mouse (\d+),(\d+)$", out, re.M)]
             return [(b2[0] - a[0], b2[1] - a[1]) for a, b2 in zip(pts, pts[1:])]
@@ -777,6 +784,7 @@ try:
         b.fake.inject.append(b"\x04\x05\x04\x00" + u16(HANDLE) + b"\x08")   # it sleeps: supervision timeout
         check("autorc: the drop is one plain line", b.wait_for("bt: the mouse disconnected, reason 0x8", 10), b.uart()[-400:])
         check("autorc: it comes back with no typing", b.wait_for("bt: reconnected", 30, count=2), b.uart()[-600:])
+        check("autorc: a nap later is not a restart: the bar says nothing", b.uart().count("menubar: looking for the mouse") == 1, b.uart()[-300:])
         check("autorc: bt: mouse ready again", b.wait_for("bt: mouse ready", 20, count=2), b.uart()[-400:])
         end = time.time() + 15
         while time.time() < end and pairs(b.uart()) < 2: time.sleep(0.2)

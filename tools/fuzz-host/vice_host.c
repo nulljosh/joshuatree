@@ -338,6 +338,11 @@ static void calm_wheel(void) {   /* 30.17.1, Joshua: "sensitivity (while driving
     int X = (8 * BLOCK + 40) * Q, Y = (5 * BLOCK + 40) * Q, c = ai_car(X / Q, Y / Q, 0), sum = 0; cars[c].ai = 0; driving = c;   /* the middle of a crossing, put back there every tick */
     for (int i = 0; i < 100 && driving == c; i++) { cars[c].v = 200; cars[c].x = px = X; cars[c].y = py = Y; hold[3] = 2; int a = cars[c].a; tick(); if (driving == c) sum += turn_to(a, cars[c].a); }
     if (sum < 90 * TURN / 360 || sum > 150 * TURN / 360) FAIL("a second of a held turn at 200 is %d degrees, not 90 to 150", sum * 360 / TURN);
+    fresh(); nped = 0; while (ncar) remove_car(ncar - 1);
+    c = ai_car(X / Q, Y / Q, 0); cars[c].ai = 0; driving = c; sum = 0;   /* 30.22.1, Joshua: "the driving is a little sensitive": a tap was 8 degrees */
+    for (int i = 0; i < 60 && driving == c; i++) { cars[c].v = 200; cars[c].x = px = X; cars[c].y = py = Y; hold[3] = i < 13 ? 2 : 0; int a = cars[c].a; tick(); if (driving == c) sum += turn_to(a, cars[c].a); }
+    if (getenv("VICE_TAP")) printf("tap %d/10 degrees\n", sum * 3600 / TURN);
+    if (sum < TURN / 360 || sum > 5 * TURN / 360) FAIL("a tap at the wheel turns %d degrees, not 1 to 5", sum * 360 / TURN);
     for (int n = 13; n <= 20; n += 7) {   /* 13 ticks: a tap where the kernel says what is down; 20: where it does not */
         fresh(); int a0 = pa; for (int i = 0; i < 40; i++) { hold[3] = i < n ? 2 : 0; tick(); } int tap = turn_to(a0, pa) * 360 / TURN;
         if (tap < 1 || tap > (n == 13 ? 12 : 24)) FAIL("a tap of %d ticks on foot turns %d degrees", n, tap);

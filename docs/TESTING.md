@@ -176,5 +176,7 @@ Everything here runs on the Pi by itself (Joshua, 2026-11-30: nothing may need t
 156. **Under the dock (30.22.0).** Drag a window down: it slides under the dock and stops with its title bar just above it. Put the pointer on the dock: the tiles grow over the window. Drag it back up: nothing is left behind.
 157. **The whole screen (30.22.0).** Open Vancouver Vice and press its green dot: the menu bar, the dock and the frame go. Play a minute and say if it is slower than in its window. Ctrl+Cmd+F, or a click on the very top edge, gives the desktop back. Try Ctrl+Cmd+F in Notes too.
 158. **The lights in the dock (30.22.0).** In Dark, open Notes and the Terminal: a light dot shows under each tile.
+159. **The mouse line (30.22.1).** Restart and do not touch the mouse: the menu bar says "Looking for your mouse, move it". Move it: the arrow follows and the line goes.
+160. **Softer steering (30.22.1).** In Vancouver Vice, steal a car and tap left and right at speed: it changes lane and does not swerve. Then hold a key through a corner and say if it still gets round.
 
 Steps 1 to 3 are 10.0. Step 4 is 9.0's touch screen. Steps 5 to 9 are the 8.x fixes.
