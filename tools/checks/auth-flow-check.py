@@ -69,6 +69,7 @@ from pathlib import Path
 
 from PIL import Image
 from freeport import free_port
+from jtvm import qemu_said
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 WORKDIR = Path(tempfile.mkdtemp(prefix='jt-auth-flow-', dir='/tmp'))
@@ -139,7 +140,8 @@ class Machine:
                      '-serial', f'file:{self.serial_path}',
                      '-drive', f'file={disk},format=raw,if=ide',
                      '-qmp', f'tcp:127.0.0.1:{QMP_PORT},server,nowait']
-        self.process = subprocess.Popen(arguments, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        self.err = WORKDIR / f'qemu-{Machine.boots}.err'
+        with open(self.err, 'wb') as err: self.process = subprocess.Popen(arguments, stdout=subprocess.DEVNULL, stderr=err)
         self._connect_qmp()
         for attempt in range(100):
             if 'b007c0de' in self.monitor('xp /1xw 0x9000'):
@@ -176,9 +178,10 @@ class Machine:
                         connection.close()
                     except OSError:
                         pass
+                if self.process.poll() is not None: break
                 time.sleep(.1)
-        self.process.kill()
-        raise AssertionError('QEMU QMP socket never came up')
+        why = qemu_said(self.process, self.err); self.process.kill()
+        raise AssertionError('QEMU QMP socket never came up: ' + why)
 
     def command(self, name, arguments=None):
         payload = (json.dumps({'execute': name, 'arguments': arguments or {}}) + '\n').encode()

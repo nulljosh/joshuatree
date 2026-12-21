@@ -66,7 +66,7 @@
 <h1 id="00-preface">Preface</h1>
 <p>This book is about one computer system, built from nothing, and how every part of it works.</p>
 <p>The system is called Joshua Tree. It is an <b id="w-operating-system">operating system</b>: the program that starts when you switch a computer on, draws the screen, listens to the keyboard and runs every other app. Windows, macOS and Android are operating systems too. Joshua Tree is much smaller, and that is the point. It is small enough to read all the way through.</p>
-<p>Joshua Tree runs on three kinds of computer: an older 32-bit PC, the Raspberry Pi 4 (a whole computer about the size of a deck of cards), and, since version 15, a modern 64-bit PC. It has its own desktop, its own apps, and Samantha, a voice that answers when you talk to it. Nothing underneath it was borrowed from another operating system. The kernel doesn't even use libc, the standard toolbox almost every C program leans on. A few small open source parts do single jobs, such as locking a web connection or reading a font file, and the project's README credits each one. When something happens on the screen, a file in the Joshua Tree project made it happen, and this book shows you which one.</p>
+<p>Joshua Tree runs on three kinds of computer: an older 32-bit PC, the Raspberry Pi 4 (a whole computer about the size of a deck of cards), and, since version 15, a modern 64-bit PC. It has its own desktop, its own apps, and Samantha, a voice that answers when you talk to it. Nothing underneath it was borrowed from another operating system. The kernel doesn't even use libc, the standard toolbox almost every C program leans on. A few small open source parts do single jobs, such as locking a web connection or reading a font file, and the project's credits page names each one. When something happens on the screen, a file in the Joshua Tree project made it happen, and this book shows you which one.</p>
 <h2 id="00-preface-who-this-book-is-for">Who this book is for</h2>
 <p>You don't need to have built an operating system before. It helps to have written a little code in any language: Python, Scratch, Swift or C. More than that, you need to be curious about what happens between pressing the power button and seeing a desktop.</p>
 <p>Every new word is explained the first time it appears, in <b>bold</b>, and the back of the book lists them all. Code comes in short pieces, and every piece is explained.</p>
@@ -515,7 +515,7 @@ st = get(UPDATE_DL, latest, <span class="s">"kernel8.sig"</span>, &amp;sig, &amp
 <section class="chapter" data-src="docs/book/09-checks.md">
 <header class="opener"><div class="plate" style="--img: url(art/terminal.png)" aria-hidden="true"></div><p class="chap-no"><span>Chapter 9</span><b>9</b></p></header>
 <h1 id="09-checks">How it stays working</h1>
-<p>Joshua Tree has about four hundred <b id="w-check">checks</b>: small programs that test one thing each. Every proposed change, called a <b id="w-pull-request">pull request</b>, has to pass all of them before it can join the project.</p>
+<p>Joshua Tree has more than four hundred <b id="w-check">checks</b>: small programs that test one thing each. Every proposed change, called a <b id="w-pull-request">pull request</b>, has to pass all of them before it can join the project.</p>
 <h2 id="09-checks-checks-are-programs">Checks are programs</h2>
 <p>Each check is a script in <code>tools/checks/</code>. Most of them boot a real kernel in QEMU, press keys and click the mouse through <b id="w-qmp">QMP</b> (QEMU's remote control), then read what is on the screen or in the serial log.</p>
 <p>A good check passes only when the code is right. Joshua Tree calls that <b id="w-discriminating">discriminating</b>: if you undo the fix, the check must fail. A check that passes no matter what proves nothing.</p>
@@ -527,6 +527,9 @@ st = get(UPDATE_DL, latest, <span class="s">"kernel8.sig"</span>, &amp;sig, &amp
 <p class="lead">The line has four parts, separated by bars:</p>
 <ol><li><code>once</code>: it runs one time. There is no second try to hide a real fault.</li><li><code>8</code>: which group of checks, or <b id="w-shard">shard</b>, runs it.</li><li>What it proves, in plain words.</li><li>The command that runs it.</li></ol>
 <p>The plain words matter most: when a check fails, they are what people read first.</p>
+<h2 id="09-checks-a-failure-has-to-say-why">A failure has to say why</h2>
+<p>Two checks once failed on GitHub with the same line: QEMU never answered. They passed when they were run again, so nobody could learn anything. The reason was there all along. QEMU had printed it, and the check had thrown it away.</p>
+<p>Since version 30.16.2 the check keeps QEMU's last words and puts them in the failure, and it stops waiting the moment QEMU is gone. A check that hides the reason costs more time than the bug it found.</p>
 <h2 id="09-checks-the-suite">The suite</h2>
 <p><code>tools/checks/ci-suite.sh</code> lists every check and its shard. GitHub runs eleven shards side by side, five for the PC and six for the Pi, so the whole set finishes in about a quarter of an hour instead of many hours.</p>
 <figure class="fig"><svg viewBox="0 0 680 100" role="img" aria-label="Every pull request runs the whole suite before it can merge" font-family="Tree Sans, -apple-system, Helvetica, sans-serif" font-size="13">
@@ -754,7 +757,7 @@ bt connect 1     # pairs with Secure Simple Pairing and saves the link key</code
 <section class="chapter" data-src="docs/GUIDE.md">
 <header class="opener"><div class="plate" style="--img: url(art/nimbus.png)" aria-hidden="true"></div><p class="chap-no"><span>Appendix B</span><b>B</b></p></header>
 <h1 id="appendix-b">Build a Nimbus</h1>
-<p>Nimbus is the small square computer: a Pi 4 and an 8 inch screen in a printed shell, with its own keyboard and mouse. The computer and the mouse are silver; the colour is on the keys. It is a concept with a full print pack. Nobody has printed this version yet.</p>
+<p>Nimbus is the small square computer: a Pi 4 and an 8 inch screen in a printed shell, with its own keyboard and mouse. The computer and the mouse are silver; the colour is on the keys. It is a concept with a full print pack. Nobody has printed this version yet. It is not for sale: the website's waitlist will say when it is.</p>
 <div class="pair"><figure class="fig"><img src="img/nimbus-family.png" alt="Nimbus with its keyboard and mouse" loading="lazy"><figcaption><b>Figure B-1:</b> Nimbus with its keyboard and mouse</figcaption></figure><figure class="fig"><img src="img/nimbus-rear.png" alt="Nimbus, rear" loading="lazy"><figcaption><b>Figure B-2:</b> Nimbus, rear</figcaption></figure></div>
 <p>The print pack in <code>docs/hardware/nimbus/pack/</code> has the parts checked against a 256 mm bed, a 1:1 blueprint of all three, a bill of materials and six assembly drawings. The keyboard's files are in <code>docs/hardware/keyboard/</code>, the mouse's in <code>docs/hardware/mouse/</code>.</p>
 <h3 id="appendix-b-build-a-nimbus-step-by-step">Build a Nimbus, step by step</h3>

@@ -78,7 +78,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends openssl python3-pil librsvg2-bin
           # 16.2.0: plankc goes in the image, so a Pi that only ever ran `update` builds Samantha's apps. No fallback: an image
           # without it would take that away again.
-          curl -LsSf https://astral.sh/uv/0.8.15/install.sh | sh
+          for try in 1 2 3; do curl -LsSf https://astral.sh/uv/0.8.15/install.sh | sh && [ -x "$HOME/.local/bin/uv" ] && break; [ $try = 3 ] && exit 1; sleep 5; done   # 30.15.3: a dropped download failed a shard
           export PATH="$HOME/.local/bin:$PATH" PLANK="$RUNNER_TEMP/plank/plank.py"
           tools/get-plank.sh "$RUNNER_TEMP/plank"
           tools/plankapp.sh --plankc user/plankc/plankc.pk "$RUNNER_TEMP/PLANKC.APP"

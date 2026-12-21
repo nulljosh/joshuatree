@@ -11,6 +11,7 @@ Docs: `docs/GUIDE.md` (use, Pi), `docs/ARCHITECTURE.md` (design, syscalls, lesso
 - A check that types at the PC's text shell calls `textshell.py` first, never a fixed sleep. The monitor's `sendkey ret` is unreliable.
 - Never open a QEMU window or a browser to verify. A QEMU run with `-d` and `-D <file>` gets `timeout` in front; delete the log after.
 - Samantha's real models never load on an 8 GB Mac: `model.yml` and `hearing.yml` run them on GitHub.
+- The website is `landing/` and its server `worker.js` (the waitlist's email is in there). A PR that touches only those skips the OS suite. Look at the page in a tall window and a wide one: the hero is laid out differently in each.
 - After a landing tour change, test the whole tour in headless Chrome. After a rename, move or delete, run `bash tools/checks/check-refs.sh`.
 ## Docs
 - Plain words, short sentences. A roadmap entry is two or three lines and names its check. Long stories go in the PR.

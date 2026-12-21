@@ -24,6 +24,16 @@ node tools/checks/stocks-live-check.mjs
 node tools/checks/rtc-timezone-check.mjs
 node tools/checks/tourappcount-check.mjs
 node tools/checks/idletour-arm-reset-check.mjs
+node tools/checks/worker-proxy-check.mjs
+node tools/checks/worker-weather-check.mjs
+node tools/checks/worker-trend-check.mjs
+node tools/checks/worker-quakes-check.mjs
+node tools/checks/worker-wxalerts-check.mjs
+node tools/checks/worker-range-check.mjs
+node tools/checks/waitlist-check.mjs
+node tools/checks/weatherproxy-hang-check.mjs
+node tools/checks/listen-worker-check.mjs
+python3 tools/checks/mailsend-check.py
 ./tools/checks/landing-headline-check.sh
 python3 tools/checks/landing-facts-check.py
 python3 tools/checks/landing-roadmap-check.py

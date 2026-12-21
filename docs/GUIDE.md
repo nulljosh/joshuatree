@@ -446,7 +446,7 @@ The release notes and `git log` hold the history. Each major version has one lin
 
 ## Nimbus
 
-Nimbus is the small square computer: a Pi 4 and an 8 inch screen in a printed shell, with its own keyboard and mouse. The computer and the mouse are silver; the colour is on the keys. It is a concept with a full print pack. Nobody has printed this version yet.
+Nimbus is the small square computer: a Pi 4 and an 8 inch screen in a printed shell, with its own keyboard and mouse. The computer and the mouse are silver; the colour is on the keys. It is a concept with a full print pack. Nobody has printed this version yet. It is not for sale: the website's waitlist will say when it is.
 
 ![Nimbus with its keyboard and mouse](hardware/nimbus-family.jpg)
 

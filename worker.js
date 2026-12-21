@@ -764,34 +764,54 @@ async function handleWaitlistPost(request, env) {
   return new Response(JSON.stringify({ ok: true }), { status: 200, headers: WAITLIST_JSON });
 }
 
+// 30.16.2: the welcome mail. White and cool grey with the site's blue, dark where the reader's mail app is dark. Tables and inline
+// styles because Gmail and Outlook drop the rest; JPEG and PNG because Outlook has no WebP. It is the only mail the list sends by
+// itself: the "it's ready" one is Joshua's to write. Replies reach a person.
+const WAITLIST_REPLY_TO = "info@jaybulb.com";
 const WAITLIST_MAIL_TEXT = [
-  "Welcome to Joshua Tree.",
+  "You're on the list.",
   "",
-  "You're on the dev kit waitlist. I'll email you when the first kits are ready. Nothing to buy or do today.",
+  "Nimbus isn't for sale yet. When it is, I'll email you. There's nothing to pay and nothing to do until then.",
   "",
-  "While you wait, try the real thing. Joshua Tree is a computer built from scratch, with its own apps and Samantha to help you use them. It runs right in your browser.",
+  "You don't have to wait to try it. The whole system runs in your browser:",
+  "https://joshuatree.jaybulb.com",
   "",
-  "Try Joshua Tree: https://joshuatree.jaybulb.com",
-  "Watch the short film: https://joshuatree.jaybulb.com/#film",
+  "Watch the trailer: https://joshuatree.jaybulb.com/#film",
+  "Build one yourself, the plans are free: https://joshuatree.jaybulb.com/#build",
   "",
-  "The dev kit will be a Raspberry Pi running Joshua Tree. Neo, the case, is still a concept. Neither is for sale yet.",
-  "",
-  "Thanks for being here at the beginning.",
+  "Thanks for being early. Questions? Just reply.",
   "Joshua",
   "",
-  "You received this because you joined the Joshua Tree dev kit waitlist.",
+  "You got this because someone entered this address on the Nimbus waitlist at joshuatree.jaybulb.com. To come off the list, reply \"remove\".",
+  "Privacy: https://joshuatree.jaybulb.com/privacy",
 ].join("\n");
 const WAITLIST_MAIL_HTML = `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Welcome to Joshua Tree</title></head>
-<body style="margin:0;background:#faf8f4;color:#1c1c1e;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">
-<div style="display:none;max-height:0;overflow:hidden;mso-hide:all">You're on the dev kit waitlist. I'll let you know when the first kits are ready.</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#faf8f4"><tr><td align="center" style="padding:32px 16px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px">
-<tr><td style="padding:0 0 24px;border-bottom:1px solid #dedbd5"><img src="https://joshuatree.jaybulb.com/mark.png" width="40" height="40" alt="" style="display:inline-block;vertical-align:middle;margin-right:12px"><span style="font-size:14px;font-weight:700;letter-spacing:2px;vertical-align:middle">JOSHUA TREE</span></td></tr>
-<tr><td style="padding:32px 0 28px"><p style="margin:0 0 12px;color:#964326;font-size:12px;font-weight:700;letter-spacing:2px">THE DEV KIT WAITLIST</p><h1 style="margin:0 0 20px;font-size:40px;line-height:1.1;letter-spacing:-1.5px;font-weight:700">Welcome to<br>Joshua Tree.</h1><p style="margin:0;font-size:17px;line-height:1.6">You're on the list. I'll email you when the first kits are ready. Nothing to buy or do today.</p></td></tr>
-<tr><td style="padding:28px;background:#fff;border:1px solid #dedbd5;border-radius:16px"><h2 style="margin:0 0 12px;font-size:24px;line-height:1.2;letter-spacing:-0.5px">While you wait, try the real thing.</h2><p style="margin:0 0 24px;font-size:16px;line-height:1.6">A computer built from scratch, with its own apps and Samantha to help you use them. It runs right in your browser.</p><table role="presentation" cellpadding="0" cellspacing="0"><tr><td bgcolor="#b5502c" style="border-radius:24px"><a href="https://joshuatree.jaybulb.com" style="display:inline-block;padding:14px 24px;color:#fff;font-size:15px;font-weight:600;text-decoration:none;border-radius:24px">Try Joshua Tree</a></td></tr></table><p style="margin:20px 0 0;font-size:14px;line-height:1.5"><a href="https://joshuatree.jaybulb.com/#film" style="color:#964326;text-decoration:underline">Watch the short film</a></p></td></tr>
-<tr><td style="padding:28px 0"><p style="margin:0 0 20px;color:#5b5751;font-size:14px;line-height:1.6">The dev kit will be a Raspberry Pi running Joshua Tree. Neo, the case, is still a concept. Neither is for sale yet.</p><p style="margin:0;font-size:16px;line-height:1.6">Thanks for being here at the beginning.<br><strong>Joshua</strong></p></td></tr>
-<tr><td style="padding:20px 0 0;border-top:1px solid #dedbd5;color:#5b5751;font-size:12px;line-height:1.6">You received this because you joined the Joshua Tree dev kit waitlist.<br>Free and open source. Made in Vancouver, BC.</td></tr>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>You're on the list</title>
+<style>
+@media (max-width:480px) { .pad { padding-left:24px !important; padding-right:24px !important } h1 { font-size:32px !important } }
+@media (prefers-color-scheme:dark) {
+  .page { background:#101114 !important } .card { background:#1c1d21 !important } .ink { color:#f5f5f7 !important } .soft { color:#a9abb3 !important }
+  .line { border-color:#34363c !important } .link { color:#6cb2ff !important }
+}
+</style></head>
+<body class="page" style="margin:0;padding:0;background:#f1f3f6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;-webkit-text-size-adjust:100%">
+<div style="display:none;max-height:0;overflow:hidden;mso-hide:all">I'll email you when Nimbus is ready. Until then, try it in your browser.</div>
+<table role="presentation" class="page" width="100%" cellpadding="0" cellspacing="0" style="background:#f1f3f6"><tr><td align="center" style="padding:32px 12px 40px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">
+<tr><td align="center" style="padding:0 0 20px"><a href="https://joshuatree.jaybulb.com" class="ink" style="color:#1d1d1f;font-size:17px;font-weight:600;text-decoration:none"><img src="https://joshuatree.jaybulb.com/mail-tree.png" width="36" height="36" alt="" style="border:0;vertical-align:middle;margin-right:8px"><span style="vertical-align:middle">Joshua Tree</span></a></td></tr>
+<tr><td class="card" style="background:#ffffff;border-radius:20px;overflow:hidden">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+<tr><td style="font-size:0;line-height:0"><img src="https://joshuatree.jaybulb.com/mail-nimbus.jpg" width="560" alt="Nimbus, a small silver computer, with its keyboard and mouse" style="display:block;width:100%;height:auto;border:0;border-radius:20px 20px 0 0;color:#5f6168;font-size:15px;line-height:1.4"></td></tr>
+<tr><td class="pad" align="center" style="padding:36px 48px 0"><h1 class="ink" style="margin:0 0 14px;color:#1d1d1f;font-size:38px;line-height:1.1;letter-spacing:-0.8px;font-weight:700">You're on the list.</h1>
+<p class="ink" style="margin:0 0 28px;color:#1d1d1f;font-size:17px;line-height:1.5">Nimbus isn't for sale yet. When it is, I'll email you. There's nothing to pay and nothing to do until then.</p>
+<table role="presentation" cellpadding="0" cellspacing="0"><tr><td align="center" bgcolor="#0062cc" style="border-radius:24px"><a href="https://joshuatree.jaybulb.com" style="display:inline-block;padding:14px 28px;color:#ffffff;font-size:17px;line-height:20px;font-weight:600;text-decoration:none;border-radius:24px">Try it in your browser</a></td></tr></table></td></tr>
+<tr><td class="pad" style="padding:36px 48px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+<tr><td class="line" style="padding:16px 0;border-top:1px solid #e3e5ea;font-size:16px;line-height:1.4"><a href="https://joshuatree.jaybulb.com/#film" class="link" style="color:#0062cc;font-weight:600;text-decoration:none">Watch the trailer</a><br><span class="soft" style="color:#5f6168;font-size:15px">Under a minute, set to a waltz.</span></td></tr>
+<tr><td class="line" style="padding:16px 0;border-top:1px solid #e3e5ea;border-bottom:1px solid #e3e5ea;font-size:16px;line-height:1.4"><a href="https://joshuatree.jaybulb.com/#build" class="link" style="color:#0062cc;font-weight:600;text-decoration:none">Build one yourself</a><br><span class="soft" style="color:#5f6168;font-size:15px">A Pi 4, a small screen and a printed shell. The plans are free.</span></td></tr>
+</table></td></tr>
+<tr><td class="pad ink" style="padding:28px 48px 40px;color:#1d1d1f;font-size:16px;line-height:1.5">Thanks for being early. Questions? Just reply.<br><br><strong>Joshua</strong></td></tr>
+</table></td></tr>
+<tr><td class="pad soft" align="center" style="padding:24px 32px 0;color:#5f6168;font-size:13px;line-height:1.5">You got this because someone entered this address on the Nimbus waitlist. To come off the list, reply "remove".<br><a href="https://joshuatree.jaybulb.com/privacy" class="soft" style="color:#5f6168;text-decoration:underline">Privacy</a> &nbsp;&middot;&nbsp; Made in Vancouver, BC</td></tr>
 </table></td></tr></table></body></html>`;
 
 // Resend confirmation. Never fails the signup: the address is already saved, a mail hiccup just logs.
@@ -804,6 +824,8 @@ async function sendWaitlistEmail(env, email) {
       body: JSON.stringify({
         from: env.MAIL_FROM || "Joshua Tree <noreply@jaybulb.com>",
         to: [email],
+        reply_to: WAITLIST_REPLY_TO,
+        headers: { "List-Unsubscribe": `<mailto:${WAITLIST_REPLY_TO}?subject=remove>` },
         subject: "You're on the Joshua Tree list",
         text: WAITLIST_MAIL_TEXT,
         html: WAITLIST_MAIL_HTML,

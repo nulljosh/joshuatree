@@ -6,21 +6,23 @@ Joshua's loop: work Joshua Tree towards 35, 40, 45, 50 and on to 100 (the eras a
 
 ## Where things stand
 
-**Resume here (2026-12-20, night).** Shipped: 30.12.0 to 30.12.3 (close and scroll by voice, the README's GIF, the landing's menu bar and its full-screen views) and 30.13.0 (Samantha's mouth moves with no voice, her chat in Tree Sans, the landing's checks side by side) with 30.14.0 (Files draws any file itself, by its bytes) and 30.15.0 ("go back" by voice, `freeport.py` holds its port). Next: the phone build in QEMU, an offline voice for her, her clip on phones.
+**Resume here (2026-12-20, late night).** Live: 30.16.1. Today: voice can press, type, close, scroll and go back; Files shows any file; Samantha's mouth moves with no voice; the landing goes screen by screen, draws Nimbus being built, and has a clean trailer. 30.16.2 is the waitlist's new email, these docs, and a QEMU that says why it will not start. Next, in order: a landing part with several windows open at once (Joshua asked: film it with `tools/film/hero.py`, windows dragged, overlapped and brought to the front, and a second desktop); the phone build in QEMU; an offline voice for her.
 
 Turing runs 10.22.1 (`[[set NAME VALUE]]`, plans). Its worktree `~/Documents/turing-31-wt` can go once nothing is left on it.
 
-Not tested on a real Pi: everything since 30.4.0, her own offline model, update over Wi-Fi, a real mail server. `docs/TESTING.md` 119 to 144 are owed.
+Not tested on a real Pi: everything since 30.4.0, her own offline model, update over Wi-Fi, a real mail server. `docs/TESTING.md` 119 to 146 are owed.
 
 Lessons from today:
 - A serial line printed without `con_quiet` is drawn by the Console window: under Spotlight that changed the desktop (the Launchpad check caught it). Every new `uart_puts` that is not for the person starts with `con_quiet = 1`.
 - An i386 check (`pdesync`) failed once on a PR that did not touch i386 and passed on rerun: a runner flake; `gh run rerun --failed` after the run ends.
 - The Terminal closes Settings and Blackcomb, so a typed `sam` question never sees them. Anything for them by voice needs the voice-mode stand-in in its check.
+- `read-long-files-check.py` and `auth-flow-check.py` failed together twice on GitHub because QEMU never answered, and passed on a rerun. The cause is not known; the next failure prints QEMU's own words.
+- A film made from RGB must say which colours it uses, or browsers draw it greener than the page beside it (`TAG` in `hero.py`).
 - A rendered brand kit must be looked at whole before it is sent: print-to-PDF drops backgrounds; `~/.local/bin/pagepdf` draws one tall page as the screen does.
 
 ## Next, in order
 
-The list is in `docs/ROADMAP.md`, Next, in order. In short: 40's next slices (scroll, back, close, an offline voice for a screen reader, then its gate); the phone build in QEMU (Joshua: "mobile OS next"); 37 and 38 when the board can run `gpu test`; 39 once Joshua gives a token; then 41 to 50.
+The list is in `docs/ROADMAP.md`, Next, in order. In short: 40's next slices (an offline voice for a screen reader, then its gate); the phone build in QEMU (Joshua: "mobile OS next"); 37 and 38 when the board can run `gpu test`; 39 once Joshua gives a token; then 41 to 50.
 
 Worktrees to remove once merged: `jt-30`, `jt-301`, `jt-hear30`, `jt-tools31`, `jt-mem32`, `jt-see33`, `jt-plan34`, `jt-set35` (`jt-sam29` has uncommitted files: look first).
 

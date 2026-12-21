@@ -16,7 +16,7 @@ Like any website, these services see your internet address, and Cloudflare keeps
 
 ## The website
 - **The demo.** It is the real system running in your browser tab. What you type stays in the tab, apart from the features above, which go through this site's server. Don't tell the demo's Samantha anything private.
-- **Dev kit waitlist.** Your email is kept so we can tell you when the kit ships. Resend delivers the mail.
+- **Dev kit waitlist.** Your email is kept so we can tell you when Nimbus is for sale. You get one welcome email now and one then. Resend delivers them. Reply "remove" and we take you off.
 - **Visits.** Cloudflare Web Analytics counts them without cookies and without following you to other sites.
 
 ## What we never do
