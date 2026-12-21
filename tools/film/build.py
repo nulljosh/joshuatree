@@ -179,7 +179,9 @@ def shoot(job):
     return path
 
 
-LOOPS = (("app-blackcomb", "itself", 3.6, 4.6, 1, 4, (864, 69, 1904, 803)), ("app-depths", "depths", .3, 11.7, 0, 1.2, (864, 91, 1904, 825)),
+# 30.21.1: each window with 14 px of the desktop round it. Cut at the window's own edge, the wallpaper showed in the corners of the
+# card, and Blackcomb's window is 22 px taller than the cut was, so its last line was sliced through.
+LOOPS = (("app-blackcomb", "itself", 3.6, 4.6, 1, 4, (850, 56, 1918, 838)), ("app-depths", "depths", .3, 11.7, 0, 1.2, (850, 78, 1918, 860)),
          ("windows", "windows", 0, 60, 0, 14, (0, 0, 1920, 1080)))   # name, clip, start, seconds, seconds its last frame is held, the still, the window
 # 30.17.3: she is asked four things and not one (tools/film/offline.py). 30.18.0: clips/asks.mp4 is in real time with its waits already cut, so ASKED only cuts her window out of it.
 # On a phone her window is 130 px tall and its words cannot be read, so there her face is on top and the words under it, twice the size (30.15.1)
