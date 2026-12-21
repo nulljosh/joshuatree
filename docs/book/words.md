@@ -37,6 +37,7 @@ Every word this book explains, and where to find it.
 - **hash**: A short fingerprint of some data. Change one byte and it changes completely.
 - **header**: The short labels a web server sends before the page itself.
 - **hexadecimal**: Counting in sixteens, used for memory addresses. It is often marked with 0x.
+- **Intel HD Audio**: The sound hardware in most PCs since 2004: a small network of sockets and converters that the driver has to explore.
 - **interrupt**: A signal hardware sends to say that something happened.
 - **JPEG**: A picture stored squeezed, the way cameras do it.
 - **kernel**: The heart of an operating system. It runs first and looks after everything else.
@@ -64,6 +65,7 @@ Every word this book explains, and where to find it.
 - **serial port**: A simple connection that sends text one letter at a time.
 - **service**: A program on another computer that answers over the internet.
 - **shard**: One group of checks. The groups run side by side to save time.
+- **Sound Blaster**: A sound card from the 1990s, which emulators still imitate.
 - **Spaces**: More than one desktop to spread your windows over.
 - **splash screen**: The picture you see while a computer starts.
 - **Spotlight**: The search box. Press Cmd and Space.
@@ -72,12 +74,14 @@ Every word this book explains, and where to find it.
 - **system call**: How an app asks the kernel to do something for it.
 - **TCP**: The rules that turn separate packets into one reliable conversation, sending lost ones again.
 - **TLS**: The lock behind the padlock in your browser.
+- **token**: A word or a piece of one, the unit a language model reads and writes.
 - **trampoline**: A few instructions that bounce a waking core up from 16 bits to 64.
 - **try-boot**: Starting a new kernel once, as a test, before keeping it.
 - **UEFI**: The firmware in a modern PC.
 - **unveil**: Naming the only folders an app may see. Everything else is hidden from it.
 - **user mode**: The fenced-off area apps run in. Also called ring 3.
 - **V3D**: The name of the Pi 4's graphics core.
+- **weights**: The long list of numbers a model was given by its training. Running the model is arithmetic on them.
 
 ## Pictures
 

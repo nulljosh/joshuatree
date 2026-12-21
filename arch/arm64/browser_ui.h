@@ -356,6 +356,7 @@ void browser_paint(int report) {
                 if (c >= 0x20) { run[rn++] = (char)c; continue; }
                 if (rn) {
                     run[rn] = 0;
+                    if (see_on && text_ok) see_gui(px / s, base / s, run, text_width(br_face(kind, bold), run, br_px(kind, s)) / s);
                     if (text_ok) px = text_draw(br_face(kind, bold), run, px, base, br_px(kind, s), fg, fb, fb_pitch, (int)fb_w, (int)fb_h);
                     if (report && (kind || bold)) { con_quiet = 1; uart_puts(kind == 1 ? "browser: shows heading big " : kind == 2 ? "browser: shows heading small " : "browser: shows bold "); uart_puts(run); uart_putc('\n'); }
                     rn = 0;
@@ -560,6 +561,7 @@ static void br_nav(int what) {   /* 0 back, 1 forward, 2 reload */
     con_quiet = 1; uart_puts("browser: "); uart_puts(word[what]); uart_putc('\n');
     br_run(word[what]);
 }
+void browser_back(void) { br_nav(0); }   /* 30.15.0: "go back", said to Samantha (samsee.h) */
 static void br_follow(unsigned n) {   /* link n, as a click on it would */
     const char *l = browser_link(n);
     if (browser_field_kind(n) >= 3 && browser_field_kind(n) <= 5) {   /* 6.28.0: a checkbox, radio or select changes in place; the status line says how */
@@ -640,12 +642,14 @@ static void br_tab(void) {
 }
 #define BR_PAGE_W 820   /* desk.c reserves the offscreen buffer for it */
 static int br_rect[4];   /* the Terminal's rectangle while Blackcomb is open */
+static int br_kept[4];   /* 30.0.0: where Blackcomb was, and how big, when it last closed: it opens there again */
 void browser_open(void) {
     if (browser_live || !fb) return;
-    settings_close(); clock_close(); brick_close(); calc_close(); app_kill("closed for the Browser"); console_close();
+    settings_close(); clock_close(); brick_close(); calc_close(); app_kill("closed for the Browser"); con_back = con_live; console_close();
     br_rect[0] = win_lx; br_rect[1] = win_ly; br_rect[2] = win_lw; br_rect[3] = win_lh;
     { int s = (int)window_scale(), lw = (int)fb_w / s, lh = (int)fb_h / s;   /* 26.20.0: room for a page, on a screen that has it; the Terminal's rectangle comes back on close */
-      if (lw >= 900 && lh >= 500) { win_lw = BR_PAGE_W; win_ly = 34; win_lh = gui_dock_band_top() - 22 - win_ly; win_lx = (lw - win_lw) / 2; } }
+      if (lw >= 900 && lh >= 500) { win_lw = BR_PAGE_W; win_ly = 34; win_lh = gui_dock_band_top() - 22 - win_ly; win_lx = (lw - win_lw) / 2;
+          if (br_kept[2] && br_kept[0] + br_kept[2] <= lw && br_kept[1] + br_kept[3] <= lh) { win_lx = br_kept[0]; win_ly = br_kept[1]; win_lw = br_kept[2]; win_lh = br_kept[3]; } } }
     browser_live = 1; br_frame = 1; br_sel = 0; br_edit = 1; br_addr_n = 0; br_addr[0] = 0; br_msg[0] = 0; br_top = 0;
     br_wrap(); bm_sel = 0; bm_load();   /* 6.7.0: every open, so the lists are the signed-in person's */
     browser_paint(1); uart_puts("browser open\n");
@@ -710,7 +714,7 @@ static void br_image(void) { br_img = browser_image_tick(); }
 void browser_tick(void) {
     nettask_turn();
     if (!browser_live) return;
-    if (nettask_live()) { if (page_live() && !nettask_doing(br_body)) br_live_frame(0); return; }   /* 26.24.0: a 3D page moves on while Samantha thinks or a picture comes */
+    if (nettask_live()) { if (page_live() && !nettask_doing(br_body)) br_live_frame(0); return; }   /* 26.24.0: a 3D page moves on while Samantha thinks or a picture comes. One task at a time: with the Pi's own model at it, a page asked for now loads after her answer */
     if (br_under) { br_done(); return; }
     if (page_live()) br_live_frame(1);   /* 26.23.0 */
     if (page_live() && page_asked(0) && !br_asked) { if (!nettask_start(page_serve)) page_serve(); return; }   /* 26.25.0: its timers fetch too */
@@ -736,8 +740,8 @@ void browser_close(void) {
     page_end(); br_pg_held = 0;   /* 26.23.0: nor does the page that was running */
     browser_live = br_edit = 0;
     { int s = (int)window_scale(), x = win_lx * s, y = win_ly * s, w = win_lw * s, h = win_lh * s;
-      if ((int)fb_w / s >= 900 && (int)fb_h / s >= 500) { cur_hide(); wall_fill(x, y, w, h); fb_flush(x, y, w, h); win_lx = br_rect[0]; win_ly = br_rect[1]; win_lw = br_rect[2]; win_lh = br_rect[3]; } }
-    con_live = 1; console_close(); pane_open(cp);
+      if ((int)fb_w / s >= 900 && (int)fb_h / s >= 500) { cur_hide(); wall_fill(x, y, w, h); fb_flush(x, y, w, h); br_kept[0] = win_lx; br_kept[1] = win_ly; br_kept[2] = win_lw; br_kept[3] = win_lh; win_lx = br_rect[0]; win_ly = br_rect[1]; win_lw = br_rect[2]; win_lh = br_rect[3]; } }
+    con_live = 1; console_close(); if (con_back) pane_open(cp);
     uart_puts("browser closed\n");
 }
 int browser_key(unsigned code) {   /* a key down with the Browser in front and Spotlight closed; always the Browser's */

@@ -763,7 +763,17 @@ void _start(int argc, char **argv) {
     ar->looked = -1; ar->query[0] = 0;
     load_folders();
     load_notes();
-    draw();
+    static char a[64] JT_DATA; int an = phone ? 0 : jt_args(a, sizeof a - 1);
+    if (an > 0) {   /* 30.9.0: Spotlight opens one note, "FOLDER/N0000001.TXT" (its words, as Music reads a song's) */
+        a[an] = 0; int s = 0; while (a[s] && a[s] != '/') s++;
+        if (a[s] == '/') {
+            char fo[9]; int k = 0; for (; k < s && k < 8; k++) fo[k] = a[k];
+            fo[k] = 0;
+            for (int i = 0; i < nfo; i++) if (seq(ar->fo[i].name, fo)) { fsel = i; load_notes(); break; }
+            for (int i = 0; i < nno; i++) if (seq(ar->no[i].file, a + s + 1)) { nsel = i; say_s("notes: opened=", a + s + 1); open_note(); break; }
+        }
+    }
+    if (editing) ed_draw(); else draw();
     jt_write(1, "notes: ring-3 window\n", 21);
     {
         char b[40]; int l = 0;
@@ -805,6 +815,7 @@ void _start(int argc, char **argv) {
             if (!editing) { load_notes(); if (nsel >= nno) nsel = nno ? nno - 1 : 0; say("notes: reloaded=", nno); draw(); flags = JT_POLL_PRESENT; }
             continue;
         }
+        if (ev.kind == JT_EV_BACK) { if (editing) { edit_close(); draw(); flags = JT_POLL_PRESENT; } continue; }   /* "go back": the note is saved and the list is there */
         if (editing) {
             int key = ev.a;
             if (phone && ev.kind == JT_EV_CLICK) { key = jt_osk_hit(&win, ev.a, ev.b); if (!key) { flags = JT_POLL_PRESENT; continue; } if (key > 32 && key < 127) { char m[20] = "notes: osk key X\n"; m[15] = (char)key; jt_write(1, m, 17); } }

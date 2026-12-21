@@ -37,20 +37,12 @@ int wav_open(struct wav *w, const uint8_t *buf, uint32_t len) {
     return (have_fmt && have_data && w->frames) ? WAV_OK : WAV_E_EMPTY;
 }
 
-uint32_t wav_read8(const struct wav *w, uint32_t from, uint8_t *out, uint32_t n) {
+uint32_t wav_read16(const struct wav *w, uint32_t from, int16_t *out, uint32_t n) {
     if (from >= w->frames) return 0;
     if (n > w->frames - from) n = w->frames - from;
-    uint32_t step = w->channels * (w->bits / 8u);
-    const uint8_t *p = w->pcm + (uint64_t)from * step;
-    for (uint32_t i = 0; i < n; i++, p += step) {
-        int v;
-        if (w->bits == 8) v = w->channels == 2 ? (p[0] + p[1]) / 2 : p[0];
-        else {
-            int l = (int16_t)le16(p), r = w->channels == 2 ? (int16_t)le16(p + 2) : l;
-            v = ((l + r) / 2 >> 8) + 128;             /* 16-bit signed -> 8-bit unsigned */
-        }
-        out[i] = (uint8_t)v;
-    }
+    uint32_t wide = w->bits / 8u;
+    const uint8_t *p = w->pcm + (uint64_t)from * w->channels * wide;
+    for (uint32_t i = 0; i < n * w->channels; i++, p += wide) out[i] = wide == 2 ? (int16_t)le16(p) : (int16_t)(((int)p[0] - 128) * 256);
     return n;
 }
 

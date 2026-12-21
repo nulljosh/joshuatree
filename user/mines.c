@@ -154,7 +154,8 @@ static void draw(void) {
     }
     /* the side card: the title, the mines left and the cells opened in scoreboard digits, what happened, the keys */
     int kx = OX + MW * CELL + 2 * WELL + 14, kw = W - OX - kx, kh = MH * CELL + 2 * WELL;
-    if (kw < 160) return;
+    if (kw < 140) return;
+    int slim = kw < 220;   /* 27.0.0: a half-screen window has 150: the card shows there too, in fewer words */
     jt_rrect(&win, kx, OX, kw, kh, 12, PANEL);
     int tx = kx + 20, ty = OX + 16, th = jt_text_height(JT_FACE_BOLD);
     int big = jt_scale(&win) >= 2;
@@ -169,11 +170,11 @@ static void draw(void) {
         bold("opened", ox2 + w2 + 10, ty + JT_DH - th, MINT);
     }
     ty += JT_DH + 18;
-    bold(won ? "You cleared the board." : over ? "Boom. r deals again." : "Ten mines are hidden.", tx, ty, won ? MINT : over ? BOOM : TEXTW);
+    bold(won ? (slim ? "All clear." : "You cleared the board.") : over ? (slim ? "Boom." : "Boom. r deals again.") : slim ? "Ten mines" : "Ten mines are hidden.", tx, ty, won ? MINT : over ? BOOM : TEXTW);
     ty += th + 14;
-    text("Click or space opens a cell", tx, ty, SUBINK); ty += th + 6;
-    text("f flags it   arrows move", tx, ty, BANDDIM); ty += th + 6;
-    text("r deals again   esc closes", tx, ty, BANDDIM);
+    text(slim ? "space opens" : "Click or space opens a cell", tx, ty, SUBINK); ty += th + 6;
+    text(slim ? "f flags it" : "f flags it   arrows move", tx, ty, BANDDIM); ty += th + 6;
+    text(slim ? "r deals again" : "r deals again   esc closes", tx, ty, BANDDIM);
 }
 
 __attribute__((section(".text.start"), used))

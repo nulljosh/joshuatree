@@ -32,7 +32,7 @@
 #include "http.h"
 #include "irqlock.h"
 #include "shellsys.h"
-#include "sb16.h"
+#include "snd.h"
 #include "font.h"  /* 1.9.21: SYS_TEXT draws through the same AA face as every kernel string */
 
 typedef unsigned int u32;
@@ -1118,16 +1118,16 @@ static int sys_clipboard(u32 op, u32 buf, u32 len) {
 }
 
 /* 1.9.26: SYS_AUDIO (contract in syscall.h). User PCM goes through paging_user_range_ok, then a
-   bounded copy into the driver's ring (sb16_queue takes the irq lock itself). Nothing waits. */
+   bounded copy into the driver's ring (snd_queue takes the irq lock itself). Nothing waits. */
 static int sys_audio(u32 op, u32 arg, u32 size) {
-    if (op == JT_AUDIO_STOP) { sb16_queue_stop(); return 0; }
+    if (op == JT_AUDIO_STOP) { snd_stop(); return 0; }
     if (op == JT_AUDIO_STATUS) {
         struct jt_audio_status st;
-        struct sb16_qstat q;
+        struct snd_stat q;
         if (size < 8) return -EINVAL;
         if (size > sizeof st) size = sizeof st;
         if (!paging_user_range_ok(arg, size)) return -EFAULT;
-        sb16_queue_status(&q);
+        snd_status(&q);
         st.version = JT_AUDIO_STATUS_VERSION; st.size = sizeof st;
         st.playing = q.playing; st.queued = q.queued; st.space = q.space;
         st.rate = q.rate; st.played = q.played;
@@ -1138,26 +1138,26 @@ static int sys_audio(u32 op, u32 arg, u32 size) {
     if (size < sizeof(struct jt_audio_play)) return -EINVAL;
     if (!paging_user_range_ok(arg, sizeof(struct jt_audio_play))) return -EFAULT;
     struct jt_audio_play p = *(const struct jt_audio_play *)arg;
-    if (!p.len) return -EINVAL;
-    if (!sb16_present()) return -ENODEV;
+    if (!p.len || (p.flags & JT_AUDIO_STEREO && !(p.flags & JT_AUDIO_S16))) return -EINVAL;
+    if (!snd_present()) return -ENODEV;
     if (p.len > JT_AUDIO_CHUNK_MAX) { p.len = JT_AUDIO_CHUNK_MAX; p.flags &= ~(u32)JT_AUDIO_END; }
     if (!paging_user_range_ok((u32)p.pcm, p.len)) return -EFAULT;
-    return (int)sb16_queue((const unsigned char *)p.pcm, p.len, p.rate, (p.flags & JT_AUDIO_END) ? 1 : 0);
+    return (int)snd_queue((const unsigned char *)p.pcm, p.len, p.rate, p.flags & (JT_AUDIO_END | JT_AUDIO_S16 | JT_AUDIO_STEREO));
 }
 
 /* 1.9.26: SYS_AUDIO_RECORD (contract in syscall.h). Start and stop only flip driver state; read
    copies out of the capture ring after paging_user_range_ok and never waits. */
 static int sys_audio_record(u32 op, u32 arg, u32 size) {
-    if (op == JT_REC_STOP) { sb16_rec_stop(); return 0; }
+    if (op == JT_REC_STOP) { snd_rec_stop(); return 0; }
     if (op == JT_REC_START) {
-        if (!sb16_present()) return -ENODEV;
-        return sb16_rec_start(arg) ? 0 : -EBUSY;
+        if (!snd_present()) return -ENODEV;
+        return snd_rec_start(arg & ~JT_REC_S16, (arg & JT_REC_S16) != 0) ? 0 : -EBUSY;
     }
     if (op != JT_REC_READ) return -EINVAL;
     if (!size) return -EINVAL;
     if (size > JT_REC_CHUNK_MAX) size = JT_REC_CHUNK_MAX;
     if (!paging_user_range_ok(arg, size)) return -EFAULT;
-    return (int)sb16_rec_read((unsigned char *)arg, size);
+    return (int)snd_rec_read((unsigned char *)arg, size);
 }
 
 /* 1.9.13: SYS_READDIR, the listing the Search app shows (and Files will).

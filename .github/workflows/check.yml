@@ -69,8 +69,9 @@ jobs:
           # sheet, or the landing's own checks and generators (13.21.5 ran the whole OS suite for a hero redesign).
           # 13.27.5: the book (docs/book, landing/book, tools/gen/gen-book.py) too: every push to it ran ~16 minutes of OS checks.
           # 13.27.9: and the screenshot scripts and their checks (13.27.8 ran the whole suite for a README picture); the demo job runs those checks.
+          # 30.16.2: and worker.js, the site's server, with its checks: a better email waited for eleven shards of OS tests. The demo job runs them.
           # 20.0.1: and the timeline's generator and the shots workflow (20.0.0, a docs-only major, ran all eleven shards for tools/gen/timeline.py).
-          if echo "$files" | grep -qvE '^landing/|^VERSION$|\.md$|^docs/brand/stickers/|^docs/.*\.(png|jpg|webp|svg)$|^architecture\.svg$|^tools/checks/(landing-|hero-|headline-sync-check\.mjs$|film-major-check\.py$)|^tools/film/|^docs/book/page\.html$|^tools/gen/(map\.py|gen_stickers\.py|landing-roadmap\.py|inject-landing-|gen-book\.py|readme-shots\.py|gen_readme_banner\.py|timeline\.py)|^tools/(landing-shots\.py|landing_shots_manifest\.py)$|^\.github/workflows/landing-shots\.yml$|^tools/checks/readme-banner-check\.py$'; then
+          if echo "$files" | grep -qvE '^landing/|^VERSION$|\.md$|^docs/brand/stickers/|^docs/.*\.(png|jpg|webp|svg)$|^architecture\.svg$|^tools/checks/(landing-|hero-|headline-sync-check\.mjs$|film-major-check\.py$)|^tools/film/|^docs/book/page\.html$|^tools/gen/(map\.py|gen_stickers\.py|landing-roadmap\.py|inject-landing-|gen-book\.py|readme-shots\.py|gen_readme_banner\.py|timeline\.py)|^tools/(landing-shots\.py|landing_shots_manifest\.py)$|^\.github/workflows/landing-shots\.yml$|^tools/checks/readme-banner-check\.py$|^worker\.js$|^tools/checks/(worker-[a-z]+-check\.mjs|waitlist-check\.mjs|mailsend-check\.py|listen-worker-check\.mjs|weatherproxy-hang-check\.mjs)$'; then
             echo kernel=true >> "$GITHUB_OUTPUT"
           else
             echo kernel=false >> "$GITHUB_OUTPUT"
@@ -152,7 +153,7 @@ jobs:
             for i in 1 2 3; do timeout 4m sudo apt-get update && break; done
           fi
           sudo apt-get install -y --no-install-recommends \
-            clang lld qemu-system-x86 qemu-system-arm openssl python3-pil librsvg2-bin mtools dosfstools ccache xorriso age ovmf   # ovmf: x86_64-uefi-check.py (15.0.0)
+            clang lld qemu-system-x86 qemu-system-arm qemu-system-gui openssl python3-pil librsvg2-bin mtools dosfstools ccache xorriso age ovmf   # ovmf: x86_64-uefi-check.py (15.0.0); qemu-system-gui: QEMU's ALSA, hda-check.py's microphone (28.0.0)
       - name: Verify ARM tools and report runner CPU count
         run: |
           nproc
@@ -234,7 +235,7 @@ jobs:
       # shards, so a Plank pinned to two shard numbers let a repacked check pass by skipping.
       - name: Plank, pinned, for the checks that build with it (every shard)
         run: |
-          curl -LsSf https://astral.sh/uv/0.8.15/install.sh | sh
+          for try in 1 2 3; do curl -LsSf https://astral.sh/uv/0.8.15/install.sh | sh && [ -x "$HOME/.local/bin/uv" ] && break; [ $try = 3 ] && exit 1; sleep 5; done   # 30.15.3: a dropped download failed a shard
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           tools/get-plank.sh "$RUNNER_TEMP/plank"
           echo "PLANK=$RUNNER_TEMP/plank/plank.py" >> "$GITHUB_ENV"
@@ -347,31 +348,9 @@ jobs:
           key: ${{ steps.keep.outputs.key }}
       - name: README banner and screenshot, landing tiles match their sources (also in the suite; here so landing-only PRs keep them)
         run: python3 tools/checks/readme-banner-check.py && python3 tools/checks/landing-shots-fresh-check.py
-      - name: Landing specs and footer in Chromium and WebKit (moved from the suite, which installs no WebKit)
-        run: node tools/checks/landing-specs-footer-check.mjs
-      - name: Landing demo Chat check (retries once on a timing flake)
-        run: node tools/checks/demochat-check.mjs || (sleep 10 && node tools/checks/demochat-check.mjs)
-      - name: Landing demo cursor glides, never teleports (retries once)
-        run: node tools/checks/cursorglide-check.mjs || (sleep 10 && node tools/checks/cursorglide-check.mjs)
-      - name: Landing demo shows Samantha's face and plays her voice (retries once)
-        run: node tools/checks/facespeak-demo-check.mjs || (sleep 10 && node tools/checks/facespeak-demo-check.mjs)
-      - name: Phone audio unlocks on a real tap (retries once)
-        run: timeout 120s node tools/checks/mobile-audio-check.mjs || (sleep 10 && timeout 120s node tools/checks/mobile-audio-check.mjs)
-      # Landing-only PR: the suite is skipped, so its landing checks run here.
-      - name: Landing checks (landing-only PR, suite skipped)
-        if: needs.changes.outputs.kernel == 'false'
-        run: |
-          fail=0
-          for c in landing-shots-hero-check.mjs democrisp-check.mjs hero-poster-check.mjs tourappcount-check.mjs idletour-arm-reset-check.mjs rtc-timezone-check.mjs stocks-live-check.mjs mobile-overflow-check.mjs landing-layout-check.mjs mobile-type-check.mjs landing-demo-ui-check.mjs hero-contrast-check.mjs; do
-            node tools/checks/$c || fail=1
-          done
-          ./tools/checks/landing-headline-check.sh || fail=1
-          node tools/checks/headline-sync-check.mjs || fail=1
-          for c in landing-facts-check.py landing-roadmap-check.py type-grid-check.py landing-hero-film-check.py film-major-check.py doc-coverage-check.py brand-tokens-check.py; do python3 tools/checks/$c || fail=1; done
-          ./tools/checks/versionsync-check.sh || fail=1
-          bash tools/checks/testing-doc-check.sh || fail=1
-          python3 tools/gen/gen-book.py --check || fail=1   # 13.27.5: the book is landing-only, its page must be fresh
-          exit $fail
+      # 30.13.0: side by side, four at a time; one after another a landing PR waited here for 7 and a half minutes
+      - name: Landing checks (all of them for a landing-only PR, whose suite is skipped)
+        run: tools/checks/landing-suite.sh ${{ needs.changes.outputs.kernel == 'false' && 'all' || '' }}
       - name: Keep the after-reply screenshot from a failed run
         if: failure()
         uses: actions/upload-artifact@v4

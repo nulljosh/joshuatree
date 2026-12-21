@@ -57,11 +57,13 @@
 #define JT_SYS_UNLINK      390 /* delete a file; relative path like open */
 #define JT_SYS_SHELL_RUN   391 /* 1.9.24: run one allowlisted shell line, output into a buffer; see kernel/shellsys.c */
 #define JT_SHELL_LINE_MAX 160  /* longest line the kernel copies in, bytes before the NUL: "<cwd>\n<command>" */
-#define JT_SYS_AUDIO       393 /* 1.9.26: queue 8-bit unsigned mono PCM / query playback / stop; see kernel/syscall.h */
+#define JT_SYS_AUDIO       393 /* 1.9.26: queue PCM / query playback / stop; see kernel/syscall.h */
 #define JT_AUDIO_PLAY   1
 #define JT_AUDIO_STATUS 2
 #define JT_AUDIO_STOP   3
 #define JT_AUDIO_END    1  /* flags: this call carries the last bytes of the clip, start now */
+#define JT_AUDIO_S16    2  /* 28.0.0: signed 16-bit samples, low byte first; without it, unsigned 8-bit */
+#define JT_AUDIO_STEREO 4  /* 28.0.0: left, right, left, right; only with JT_AUDIO_S16 */
 #define JT_AUDIO_CHUNK_MAX 8192
 #define JT_SYS_AUDIO_RECORD 394 /* 1.9.26: push-to-talk capture, 8-bit unsigned mono; see kernel/syscall.h */
 #define JT_REC_START 1
@@ -128,6 +130,7 @@ struct jt_text { int x, y; unsigned int fg; const char *s; };
 #define JT_EV_CLICK 2
 #define JT_EV_WHEEL 3
 #define JT_EV_RESIZE 4
+#define JT_EV_BACK  7   /* 30.15.0, Pi only: "go back", said to Samantha. One step back inside the app (a folder up, the open file, note or picture shut); at its first screen nothing. Never closes the app, as Esc there would */
 #define JT_EV_DRAG  5   /* on the Pi (15.12.0) the press sends the JT_EV_CLICK, the moves send these and the release sends nothing. On i386: the pointer moved with the button held inside the window: a and b are where it is, in viewport coordinates; the press's own position comes first, and the release still sends a JT_EV_CLICK */
 /* Key codes above ASCII, the same values the desktop's own apps see. */
 #define JT_KEY_UP    256
@@ -388,14 +391,14 @@ static inline int jt_clip_set(const void *buf, unsigned len)      { return jt_sy
 static inline int jt_clip_get(void *buf, unsigned len)            { return jt_syscall(JT_SYS_CLIPBOARD, JT_CLIP_GET, (jt_arg)buf, len); }
 struct jt_audio_play { const void *pcm; unsigned int len; unsigned int rate; unsigned int flags; };
 struct jt_audio_status { unsigned int version, size, playing, queued, space, rate, played; };
-/* Queues up to JT_AUDIO_CHUNK_MAX bytes of 8-bit unsigned mono PCM at rate Hz. Returns bytes taken
-   (0 = ring full, retry next frame), -ENODEV no card. Pass JT_AUDIO_END on the call that carries
+/* Queues up to JT_AUDIO_CHUNK_MAX bytes of PCM at rate Hz: 8-bit unsigned mono, or what JT_AUDIO_S16 and JT_AUDIO_STEREO
+   in flags say. Returns bytes taken, whole frames (0 = ring full, or a clip of another format is still playing: retry next frame), -ENODEV no card. Pass JT_AUDIO_END on the call that carries
    the clip's last bytes; if a chunk is cut short the flag is dropped, so resend it with the rest. */
 static inline int jt_audio_play(const void *pcm, unsigned len, unsigned rate, unsigned flags) {
     struct jt_audio_play p = { pcm, len, rate, flags };
     return jt_syscall(JT_SYS_AUDIO, JT_AUDIO_PLAY, (jt_arg)&p, sizeof p);
 }
-/* played is in samples: mouth time in ms = played * 1000 / rate. */
+/* queued and space are bytes; played is frames (a left and right pair is one): mouth time in ms = played * 1000 / rate. */
 static inline int jt_audio_status(struct jt_audio_status *st)    { return jt_syscall(JT_SYS_AUDIO, JT_AUDIO_STATUS, (jt_arg)st, sizeof *st); }
 static inline int jt_audio_stop(void)                            { return jt_syscall(JT_SYS_AUDIO, JT_AUDIO_STOP, 0, 0); }
 /* Arms capture at rate Hz: 0, -ENODEV no card, -EBUSY playback owns it (or the last take is still landing; retry). */

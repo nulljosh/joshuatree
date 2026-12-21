@@ -31,8 +31,7 @@ send() {
     echo "sendkey ret"
 }
 (
-    sleep 3
-    echo 'sendkey ctrl-alt-backspace'; sleep 1
+    python3 tools/checks/textshell.py "$SERIAL" || true
     send "exec cat README.TXT"; sleep 3
     send "clear"; sleep 1
     send "grep live README.TXT"; sleep 3

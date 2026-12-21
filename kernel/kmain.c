@@ -45,7 +45,7 @@
 #include "walltint.h"
 #include "settings.h"
 #include "serial.h"
-#include "sb16.h"
+#include "snd.h"
 #include "speak.h"
 #include "app.h"
 #include "png.h"
@@ -236,7 +236,7 @@ void kmain(unsigned int multiboot_info_addr){
     tasks_init();
     syscall_windows_init(); /* 1.9.23: compositor window rows start empty */
     klog("tasks_init: scheduler ready");
-    klog(sb16_init() ? "sb16_init: Sound Blaster 16 found" : "sb16_init: no sound card");
+    klog(snd_init() ? "snd_init: a sound card" : "snd_init: no sound card");
     ata_blockdev_register(); /* v33 (0.33.0): register real backends before anything tries to mount a filesystem over one */
     ramdisk_init();
     trash_init();
@@ -328,6 +328,7 @@ void kmain(unsigned int multiboot_info_addr){
        there instead of making every visitor type "gui" themselves is a
        straight improvement, not a special case for the browser demo. */
     gui_run();
+    serial_puts("textshell\n");   /* the checks that type here wait for it: tools/checks/textshell.py */
 
     char line[80];
     for (;;) {

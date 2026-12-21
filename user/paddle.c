@@ -86,19 +86,22 @@ static unsigned seed JT_DATA = 0x6D2B79F5u;
 static int pv JT_DATA = 0, hold JT_DATA = 0, aim JT_DATA = -1, dragged JT_DATA = 0;   /* dragged: a drag ended by this click, which only lets go */   /* the glide: direction and ticks left; aim: a pointer's target top, -1 none */
 static int tx[TRAIL] JT_DATA = {-1, -1, -1, -1}, ty[TRAIL] JT_DATA = {-1, -1, -1, -1};   /* the trail, newest first */
 static int lflash JT_DATA = 0, rflash JT_DATA = 0, rally JT_DATA = 0, best JT_DATA = 0;
-static unsigned char blip[RATE / 12] JT_DATA = {0};
+static short blip[RATE / 7 * 2] JT_DATA = {0};   /* left and right */
 static int spx[NSPARK] JT_DATA = {0}, spy[NSPARK] JT_DATA = {0}, svx[NSPARK] JT_DATA = {0}, svy[NSPARK] JT_DATA = {0}, slife[NSPARK] JT_DATA = {0};   /* FP units */
 static int sdx[NSPARK] JT_DATA = {0}, sdy[NSPARK] JT_DATA = {0}, scol[NSPARK] JT_DATA = {0};   /* where each was drawn last, -1 none; its side */
 static int goalt JT_DATA = 0, goalside JT_DATA = 0;   /* the glowing end: -1 left (the computer scored), +1 right */
 
-static void beep(unsigned hz, unsigned ms, unsigned vol) {   /* a soft square wave with a quick fade: hit, wall, point */
-    unsigned n = RATE * ms / 1000; if (n > sizeof blip) n = sizeof blip;
+static int cw(void);
+static void beep(unsigned hz, unsigned ms, unsigned vol) {   /* a soft square wave with a quick fade: hit, wall, point. 28.0.0: it comes from where the ball is */
+    unsigned n = RATE * ms / 1000; if (n > sizeof blip / 4) n = sizeof blip / 4;
     unsigned half = RATE / hz / 2; if (!half) half = 1;
+    int w = cw() > 1 ? cw() : 1, at = bx / FP; at = at < 0 ? 0 : at > w ? w : at;
+    int rt = 64 + 192 * at / w, lf = 320 - rt;             /* 64 to 256, 160 is full: the far ear still hears some of it */
     for (unsigned i = 0; i < n; i++) {
-        unsigned amp = vol * (n - i) / n;
-        blip[i] = (unsigned char)((i / half) & 1 ? 128 + amp : 128 - amp);
+        int s = (int)(vol * 256 * (n - i) / n); if (!((i / half) & 1)) s = -s;
+        blip[2 * i] = (short)(s * lf / 160); blip[2 * i + 1] = (short)(s * rt / 160);
     }
-    jt_audio_play(blip, n, RATE, JT_AUDIO_END);
+    jt_audio_play(blip, n * 4, RATE, JT_AUDIO_S16 | JT_AUDIO_STEREO | JT_AUDIO_END);
 }
 
 static unsigned rnd(void) { seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5; return seed; }

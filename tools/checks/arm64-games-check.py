@@ -4,6 +4,7 @@
 changes the pixels, and each closes (headless QEMU, own private scratch). Set ARM_GAMES_SHOTS=dir to keep a screenshot of each."""
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import socket
@@ -56,6 +57,12 @@ try:
         for down in (True, False):
             command("input-send-event", {"events": [{"type": "btn", "data": {"button": "left", "down": down}}]}); time.sleep(.1)
         time.sleep(.3)
+    def drag(x0, y0, x1, y1):
+        def at(x, y): command("input-send-event", {"events": [{"type": "abs", "data": {"axis": "x", "value": int(x * 32767 / 800)}}, {"type": "abs", "data": {"axis": "y", "value": int(y * 32767 / 600)}}]}); time.sleep(.1)
+        def button(down): command("input-send-event", {"events": [{"type": "btn", "data": {"button": "left", "down": down}}]}); time.sleep(.2)
+        at(x0, y0); button(True)
+        for i in range(1, 9): at(x0 + (x1 - x0) * i / 8, y0 + (y1 - y0) * i / 8)
+        button(False); time.sleep(.6)
     def open_app(name, app):
         key("f1")
         for k in name: key(k)
@@ -82,6 +89,11 @@ try:
 
     base = len(uart())   # the boot self-tests fault on purpose; only what the games do counts
     open_app("mines", "mines")                      # 9x9, fixed first deal
+    def inside(app, image, x0, y0, x1, y1):   # that part of the app's own window, in its own pixels
+        x, y = map(int, re.findall(r"M3c window %s \d+x\d+ at (\d+),(\d+)" % app, uart())[-1])
+        return list(image.crop((x + x0, y + y0, x + x1, y + y1)).getdata())
+    card = sum(p == (0xFF, 0xB0, 0x20) for p in inside("mines", shot("mines-card"), 345, 16, 490, 110))
+    assert card > 60, "Mines: no side card with the mines left in a half-screen window (27.0.0): %d amber pixels" % card
     a = shot("mines-a"); key("ret")                 # the cursor's cell opens (and the empty ones around it)
     wait("M3c event key", 5); time.sleep(.4); b = shot("mines-b")
     assert win(a) != win(b), "Mines: Enter revealed nothing"
@@ -159,6 +171,13 @@ try:
         assert win(a) != win(b), app + ": " + move + " changed nothing\n" + uart()[-1200:]
         keep(app, b); close(app)
     open_app("coda", "coda")                        # 15.12.0: a film line and four titles; the first round's answer is 1
+    x, y, w, h = [int(re.findall(r"M3c window coda (\d+)x(\d+) at (\d+),(\d+)", uart())[-1][i]) for i in (2, 3, 0, 1)]
+    def dark(image, x0, y0, x1, y1): return sum(max(p) < 0x60 for p in inside("coda", image, x0, y0, x1, y1))
+    low = dark(shot("coda-a"), 20, h - 52, 200, h - 34)
+    assert low > 30, "Coda: no streak under the answers in its own %dx%d window: %d dark pixels" % (w, h, low)
+    drag(x + w // 2, y + h + 4, x + w // 2, y + h - 56)   # as short as a half-screen window
+    top = dark(shot("coda-short"), w - 190, 38, w - 20, 60)
+    assert top > 30, "Coda: in a short window the streak is not at the top right, where the last answer cannot cover it (27.0.0): %d dark pixels" % top
     n = len(uart()); key("1"); wait("quotes: pick 1 right", after=n); close("coda")
     open_app("chess", "chess")                      # 4.25.0: a typed e2e4, then the computer's answer
     a = shot("chess-a"); n = len(uart())

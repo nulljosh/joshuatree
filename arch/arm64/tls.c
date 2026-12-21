@@ -243,6 +243,7 @@ static int reply_complete(const char *p, unsigned n) {
     return 0;
 }
 extern void (*net_progress)(const char *reply, unsigned have);   /* drivers/net.c */
+void uart_puts(const char *s); void uart_dec(unsigned v);
 int tls_exchange(const void *request, unsigned request_len, char *out, unsigned max) {
     net_own();
     if (io_write(request, request_len) != 0) return failed();
@@ -255,6 +256,12 @@ int tls_exchange(const void *request, unsigned request_len, char *out, unsigned 
         if (reply_complete(out, (unsigned)total)) break;
     }
     int e = io_err();
+    if (e != BR_ERR_OK && e != BR_ERR_IO && net_progress && total > 0) {   /* 2026-12-19, a long download (llm_get.c, update.c): every byte here came out of
+        a record that checked, and whoever asked goes on from it and proves the whole. It used to go with the connection: on the board the model fell from
+        tens of MB back to 1, again and again (Joshua) */
+        uart_puts("tls: the connection broke, error "); uart_dec((unsigned)e); uart_puts("; what came is kept\n");
+        kept_lport = 0; keep_next = 0; tcp_close(); return total;
+    }
     if (e != BR_ERR_OK && e != BR_ERR_IO) return failed();   /* BR_ERR_IO is the plain FIN an HTTP/1.0 server ends with */
     if (total <= 0 && net_last_error() == NET_ERR_REPLY_TIMEOUT) return failed();
     if (keep_next && (e == BR_ERR_OK) && reply_complete(out, (unsigned)total)) { kept_lport = tcp_stream_port(); kept_at = ticks(); }

@@ -4,18 +4,15 @@
    checks that read bare wallpaper see one colour. 13.27.3: the pixels ship deflated (park_z) and are unpacked once, on first
    use, into park_px; a damaged copy draws the flat blue instead. */
 #include "park_wall.h"
-#include "studio_wall.h"
 #include "../../drivers/inflate.h"
-/* 15.1.0: two pictures. Studio (studio_wall.h: our own Nimbus in silver, a quiet tree on its front) is the Pi's default; the
-   park stays in Settings. Each is unpacked on first use only, so a Pi that never shows the park never spends its 518 KB.
-   15.1.0 too: Dunes, the default now, below. */
+/* The park, unpacked on first use only, so a Pi that never shows it never spends its 518 KB. Dunes, the default, is below.
+   30.8.0: Studio, the other 256-colour picture, is gone. */
 struct pic { const unsigned *pal; const unsigned char *z; unsigned zn, sum; unsigned char *px; int state; unsigned lut[2][256]; };
-static unsigned char park_px[PARK_W * PARK_H], studio_px[STUDIO_W * STUDIO_H];
-static struct pic pics[2] = { { park_pal, park_z, sizeof park_z, PARK_Z_SUM, park_px, 0, { { 0 } } },
-                              { studio_pal, studio_z, sizeof studio_z, STUDIO_Z_SUM, studio_px, 0, { { 0 } } } };
-#define PIC_W 960   /* the park and Studio are 960 x 540 in 256 colours (gen_park_wall.py) */
+static unsigned char park_px[PARK_W * PARK_H];
+static struct pic park = { park_pal, park_z, sizeof park_z, PARK_Z_SUM, park_px, 0, { { 0 } } };
+#define PIC_W 960   /* the park is 960 x 540 in 256 colours (gen_park_wall.py) */
 #define PIC_H 540
-_Static_assert(PARK_W == PIC_W && PARK_H == PIC_H && STUDIO_W == PIC_W && STUDIO_H == PIC_H, "the 256-colour pictures are 960 x 540");
+_Static_assert(PARK_W == PIC_W && PARK_H == PIC_H, "the park is 960 x 540");
 /* 15.1.0: Dunes (dunes_wall.h: soft glass ridges at dusk in the macOS manner, a tiny tree on the far ridge), in HD (Joshua:
    "make the wallpaper HD"): 1920 x 1080 in full colour, one pixel per screen pixel on a 1080p screen where the others are
    stretched twice over. It ships as a baseline JPEG (126 KB) that drivers/jpeg.c decodes once, on first use, one MCU row at
@@ -65,7 +62,6 @@ static int pic_ready(struct pic *p) {   /* 0 not unpacked yet, 1 ready, -1 damag
     return p->state > 0;
 }
 #define WALL_PARK 0x01000000u     /* settings.c's walls[]: a picture, not a colour */
-#define WALL_STUDIO 0x02000000u
 #define WALL_DUNES 0x03000000u   /* 15.1.0: the third picture, the default, in HD */
 #define WALL_POSTER 0x04000000u  /* 18.2.0: Poster, drawn in code (poster_wall.h) */
 #define WALL_PIC 0x07000000u
@@ -91,7 +87,7 @@ void wall_span(unsigned *dst, int x, int y, int n, int w, int h, int swap) {
         return;
     }
 #endif
-    struct pic *p = k == 1 || k == 2 ? &pics[k - 1] : 0;
+    struct pic *p = k == 1 ? &park : 0;
     if (!p || !pic_ready(p)) {
         unsigned flat = p || k == 3 ? 0x003B6EA5u : wall_rgb, c = swap ? rb_swap(flat) : flat;   /* a damaged picture draws the flat blue */
         for (int i = 0; i < n; i++) dst[i] = c;

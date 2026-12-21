@@ -70,6 +70,7 @@ static int raster(void *u, ttf_font_t *f, unsigned cp, int size64, int shift64, 
 static void p_text(void *u, const struct css_style *s, const char *t, unsigned n, int x, int base, unsigned color, const struct paint_target *tg) {
     (void)u; webtext_draw(s, t, n, x, base, color, tg, raster, 0);
 }
+static const struct css_style *STYLES;
 static void p_image(void *u, int k, int x, int y, int w, int h, const struct paint_target *t) {
     (void)u; const char *src; unsigned sn;
     if (!dom_attr(D, k, "src", &src, &sn) || sn > 900 || w <= 0 || h <= 0) return;
@@ -80,7 +81,7 @@ static void p_image(void *u, int k, int x, int y, int w, int h, const struct pai
     unsigned char *pxs; unsigned iw, ih, ch;
     if (webp_size(buf, n, &iw, &ih)) { ch = 4; if (webp_decode(buf, n, &pxs, &iw, &ih) != 0) return; }
     else if (png_decode(buf, n, &pxs, &iw, &ih, &ch) != 0) return;
-    paint_image(t, pxs, (int)ch, (int)iw, (int)ih, x, y, w, h);
+    paint_fit(t, css_of(D, STYLES, k), pxs, (int)ch, (int)iw, (int)ih, x, y, w, h);
     free(pxs);
 }
 static int p_checked(void *u, int k) { (void)u; return dom_attr(D, k, "checked", 0, 0); }
@@ -113,7 +114,7 @@ int main(int argc, char **argv) {
         sh[i] = d.sheet[i]; shl[i] = d.sheet_len[i];
         if (d.sheet_link[i]) { char path[2048]; snprintf(path, sizeof path, "%s/%.*s", dir, (int)d.sheet_len[i], d.sheet[i]); unsigned m; char *c = slurp(path, &m); sh[i] = c; shl[i] = c ? m : 0; }
     }
-    unsigned max = 65536; struct css_style *st = malloc(max * sizeof *st); unsigned ssz = 16u << 20; void *scratch = malloc(ssz);
+    unsigned max = 65536; struct css_style *st = malloc(max * sizeof *st); STYLES = st; unsigned ssz = 16u << 20; void *scratch = malloc(ssz);
     css_cascade(&d, sh, shl, d.nsheet, st, max, (unsigned)vw, 600, scratch, ssz);
     struct lay o; o.cap = 1u << 20; o.it = malloc(o.cap * sizeof *o.it);
     struct lay_font lf = { 0, webtext_width, webtext_metrics, f_image };

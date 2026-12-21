@@ -232,6 +232,7 @@ _Static_assert(UP_WIN + UWIN_MAX == ARENA_SIZE, "the window buffer ends where th
 unsigned long heap_next;
 static unsigned long heap_lim = HEAP_END;   /* 26.19.0: lower while a nettask has the top of the heap, and the task's own end during its turn */
 unsigned long heap_limit(void) { return heap_lim; }
+unsigned long heap_total(void) { return HEAP_SIZE; }   /* 30.7.3: web.c sizes its engine by this, never by what is free at one moment */
 void heap_set_limit(unsigned long end) { heap_lim = end; }
 unsigned heap_oom;   /* allocations refused so far: fb_init tells an out-of-memory font failure from a bad font */
 void *kmalloc(unsigned int n) {   /* the name and shape drivers/ttf.c expects; 0 when the heap is full, and every caller checks */
@@ -1177,13 +1178,15 @@ static unsigned long rd64(const char *p) { return rd32(p) | (unsigned long)rd32(
    always a jack (QEMU virt plays into nothing at the same pace), so never -ENODEV. */
 #include "audio.h"
 static long app_audio(unsigned long op, unsigned long arg, unsigned long size) {
-    if (op == 3) { audio_app_stop(); return 0; }
+    int hers = audio_voice_turn();   /* 28.0.0: Samantha speaks between an app's pieces: to the app the ring is empty, then full, until she is done */
+    if (op == 3) { if (hers != 2) audio_app_stop(); return 0; }
     if (op == 2) {
         unsigned st[7];   /* version, size, playing, queued, space, rate, played */
         if (size < 8) return -22;
         if (size > sizeof st) size = sizeof st;
         if (!user_writable(arg, size)) return -14;
         audio_app_status(st);
+        if (hers == 2) st[2] = st[3] = st[4] = st[6] = 0;
         for (unsigned long i = 0; i < size; i++) ((unsigned char *)arg)[i] = ((const unsigned char *)st)[i];
         return (long)size;
     }
@@ -1191,10 +1194,10 @@ static long app_audio(unsigned long op, unsigned long arg, unsigned long size) {
     if (!user_in_range(arg, 20)) return -14;
     unsigned long pcm = rd64((const char *)arg);
     unsigned len = rd32((const char *)arg + 8), rate = rd32((const char *)arg + 12), flags = rd32((const char *)arg + 16);
-    if (!len) return -22;
-    if (len > 8192) { len = 8192; flags &= ~1u; }
+    if (!len || (flags & AUDIO_STEREO && !(flags & AUDIO_S16))) return -22;   /* 28.0.0: stereo is 16-bit, as on i386 */
+    if (len > 8192) { len = 8192; flags &= ~AUDIO_END; }
     if (!user_in_range(pcm, len)) return -14;
-    return audio_app_queue((const unsigned char *)pcm, len, rate, flags & 1);
+    return hers ? 0 : audio_app_queue((const unsigned char *)pcm, len, rate, flags & (AUDIO_END | AUDIO_S16 | AUDIO_STEREO));
 }
 const struct user_app *user_find(const char *name, unsigned n) {
     for (const struct user_app *a = user_apps; a->name; a++) {
@@ -1360,7 +1363,7 @@ static void app_end(unsigned long status, const char *how) {   /* an exit, a fau
     app_cur = 0; app_parked = app_kick = 0; app_close_at = 0; user_status = status;
     ufile_owner = ap->slot + 1;
     ufile_release();   /* M3d: its open files are written back and closed, after an exit, a fault or its red dot alike */
-    audio_app_stop();  /* M3e: and its sound stops (what is already in the PWM ring plays out) */
+    if (audio_voice_turn() != 2) audio_app_stop();  /* M3e: and its sound stops (what is already in the PWM ring plays out), but not her voice */
     pipe_close();      /* 8.3.0 */
     sock_drop();       /* 8.5.0 */
     reap_note(ap->pid, ap->parent, status, how != 0);   /* 8.4.0: kept for the app that spawned it to wait for */
@@ -1435,7 +1438,7 @@ int ufile_launch_take(char *name, char *arg);   /* ufile.c */
 int ufile_notify_take(char *out);   /* ufile.c */
 void menubar_app_notice(const char *m);   /* desk.c */
 void ufile_args_next(const char *s, unsigned n);
-int app_dock(const char *name);                  /* appwin.c */
+int app_dock(const char *name); int app_tell(const char *name, const char *words, unsigned n);   /* appwin.c */
 unsigned long sched_worst;   /* 8.6.0: `sched` in the Terminal reads it and starts again */
 unsigned app_held;   /* 13.23.1: passes app_tick skipped for a held window (ptrburst's check reads it) */
 void app_tick(void) {   /* every app with something to do gets its turn: it runs until it yields, exits or faults, and a fault ends that app alone */
@@ -1445,17 +1448,29 @@ void app_tick(void) {   /* every app with something to do gets its turn: it runs
         if (cnt_now() - last_sev >= cnt_hz() / 100) { last_sev = cnt_now(); __asm__ volatile ("sev"); }
     }
     {   static char nm[65], arg[65];   /* 7.7.0: an app asked for another (Files opens a song in Music): opened here, between turns */
+        { void spoken_tick(void); spoken_tick(); }   /* settings_ui.h: the desktop in what she was just told */
+        see_tick();            /* samsee.h: her ring goes after four seconds */
         { char note[64]; if (ufile_notify_take(note)) menubar_app_notice(note); }   /* 13.7.0: between app turns, as a launch is */
         if (ufile_launch_take(nm, arg)) {
             unsigned n = 0; while (arg[n]) n++;
             ufile_args_next(arg, n);
             con_quiet = 1; uart_puts("launch "); uart_puts(nm); uart_putc(' '); uart_puts(arg); uart_putc('\n');
+            if (n) app_tell(nm, arg, n);   /* 30.14.0: open already: it gets the words too, not only the front */
             if (!app_dock(nm)) { con_quiet = 1; uart_puts("launch: no such app\n"); }
             ufile_args_next("", 0);
         }
     }
     if (win_dragging()) { app_held++; return; }   /* 13.23.1: a held window is the whole pass; every busy app's 10 ms slice made a drag trail the hand. They run again on release */
-    for (unsigned i = 0; i < APP_SLOTS; i++) {
+    /* 27.0.0: the app you are using goes first. The front window's app has the first turn of every pass. The apps behind it that
+       used up their last turn (cut: they compute and never yield) share one turn a pass, in rotation, and one pass in three while
+       the front one is as busy; an app that yields by itself costs nothing and still runs every pass. Nobody starves: bg_at moves
+       on past whoever had the turn. Before, every busy app behind added its 10 ms to each pass the front one waited for. */
+    static unsigned bg_at, fg_turns, bg_next;
+    bg_at = bg_next;   /* fixed for the pass: the loop below counts from it */
+    int top = app_front ? app_top : -1, bg_ran = 0;
+    for (unsigned n = 0; n <= APP_SLOTS; n++) {
+        unsigned i = n ? (bg_at + n - 1) % APP_SLOTS : (unsigned)top;
+        if (n ? (int)i == top : top < 0) continue;
         ap = &apps[i];
         if (!app_cur || app_running) continue;
         if (ap->ended) { int left = ap->ended == 2; ap->ended = 0; app_kill_one(left ? "left its page" : "ended in Activity"); continue; }   /* 20.1.0: before its threads are looked at, so one asleep on a futex ends too */
@@ -1464,6 +1479,11 @@ void app_tick(void) {   /* every app with something to do gets its turn: it runs
         unsigned long now = cnt_now();
         if (app_close_at && now > app_close_at) { app_kill_one("closed by its red dot"); continue; }   /* it never read the close click */
         if (!app_kick && now - app_last < cnt_hz() / 100) continue;
+        if (!n) fg_turns++;
+        else if (ap->cut) {
+            if (bg_ran || (top >= 0 && apps[top].cur && apps[top].cut && fg_turns < 3)) continue;
+            bg_ran = 1; fg_turns = 0; bg_next = (i + 1) % APP_SLOTS;
+        }
         app_kick = 0; app_last = now; app_runs++; app_th.k0 = 0; ap->on |= 1;
         app_parked = 0; user_faulted = 0; app_running = 1; ufile_owner = ap->slot + 1; ap->cut = 0;
         APP_FP_CLOBBER();
@@ -1812,6 +1832,17 @@ static int fw_find(const char *want) {   /* the file directory: count, then 64-b
         if (!want[k] && !name[k]) return (int)sel;
     }
     return -1;
+}
+unsigned long virt_ram_end(void) {   /* 28.1.0: one past the last byte of memory, from QEMU's SMBIOS tables (type 19: first and last KB); 0 unknown */
+    int sel = fw_find("etc/smbios/smbios-tables"); if (sel < 0) return 0;
+    fw_sel((unsigned short)sel);
+    for (int i = 0; i < 64; i++) {
+        unsigned char s[256]; s[0] = fw_byte(); s[1] = fw_byte(); if (s[0] == 127 || s[1] < 4) break;
+        for (int j = 2; j < s[1]; j++) s[j] = fw_byte();
+        if (s[0] == 19 && s[1] >= 12) return ((unsigned long)(s[8] | s[9] << 8 | s[10] << 16 | (unsigned)s[11] << 24) + 1) << 10;
+        for (int a = fw_byte(), b = fw_byte(); a | b; b = fw_byte()) a = b;   /* its strings, to the empty one */
+    }
+    return 0;
 }
 struct fw_dma { unsigned control, length; unsigned long address; } __attribute__((packed, aligned(16)));
 struct ramfb_cfg { unsigned long addr; unsigned fourcc, flags, width, height, stride; } __attribute__((packed));

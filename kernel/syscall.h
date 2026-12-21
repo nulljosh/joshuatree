@@ -281,9 +281,9 @@ struct jt_sysinfo {
 #define JT_APP_NAME_MAX 24
 /* 1.9.26: SYS_AUDIO (393), audio out for a ring-3 Samantha. One number, three ops. ebx = op,
    ecx = const/non-const struct pointer (user), edx = the caller's sizeof that struct.
-   Format is what sb16_play and /api/speak already use: 8-bit UNSIGNED mono PCM, 4000..44100 Hz
-   (the Worker sends 16000). The kernel copies into a 32KB ring and the SB16 IRQ drains it in 1KB
-   DMA transfers; the gate never waits.
+   Format is what /api/speak sends, 8-bit UNSIGNED mono PCM, 4000..44100 Hz (the Worker sends 16000), or the 16-bit
+   ones JT_AUDIO_S16 and JT_AUDIO_STEREO name. The kernel copies into a 128KB ring and the card's IRQ drains it (drivers/snd.c);
+   the gate never waits.
    JT_AUDIO_PLAY (1): struct jt_audio_play {pcm, len, rate, flags}. Copies at most
      JT_AUDIO_CHUNK_MAX (8192) bytes per call, fewer if the ring is full. Returns the bytes taken
      (0 means full or busy: retry on a later frame). Playback starts when 1KB is queued, or at
@@ -291,8 +291,8 @@ struct jt_sysinfo {
      rate is read only when the queue was idle. -EFAULT bad range, -EINVAL len 0 / bad op /
      short struct, -ENODEV no card.
    JT_AUDIO_STATUS (2): fills struct jt_audio_status {version,size,playing,queued,space,rate,
-     played}, copies out min(edx, sizeof) bytes, returns that count. played is in samples
-     (bytes) since the queue last went idle, so mouth time = played * 1000 / rate ms.
+     played}, copies out min(edx, sizeof) bytes, returns that count. played is in frames
+     since the queue last went idle, so mouth time = played * 1000 / rate ms.
    JT_AUDIO_STOP (3): drops what is not yet in flight (the 1KB transfer already running still finishes).
      Returns 0. */
 #define SYS_AUDIO       393
@@ -300,6 +300,8 @@ struct jt_sysinfo {
 #define JT_AUDIO_STATUS 2
 #define JT_AUDIO_STOP   3
 #define JT_AUDIO_END    1
+#define JT_AUDIO_S16    2   /* 28.0.0: signed 16-bit samples, low byte first; without it, unsigned 8-bit */
+#define JT_AUDIO_STEREO 4   /* 28.0.0: left, right, left, right, with JT_AUDIO_S16 only; without it, mono. One clip, one format. len is bytes, whole frames are taken; played counts frames */
 /* 1.9.26: SYS_AUDIO_RECORD (394), push-to-talk capture. Same format (8-bit unsigned mono) and SB16
    card as 393, so it is exclusive with playback. The IRQ fills a 32KB kernel ring from 4KB ADC
    transfers; nothing here waits. ebx = op.
@@ -316,6 +318,7 @@ struct jt_sysinfo {
 #define JT_REC_START    1
 #define JT_REC_READ     2
 #define JT_REC_STOP     3
+#define JT_REC_S16      0x80000000u   /* 28.0.0: or-ed into JT_REC_START's rate: signed 16-bit mono instead of unsigned 8-bit (HD Audio; -EBUSY on a Sound Blaster) */
 #define JT_REC_CHUNK_MAX 8192
 #define JT_AUDIO_CHUNK_MAX 8192
 #define JT_AUDIO_STATUS_VERSION 1

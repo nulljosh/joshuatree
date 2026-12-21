@@ -40,8 +40,7 @@ send() {
 echo "Phase 1: Write file via filetest and verify..."
 SERIAL1="$WORKDIR/serial1"
 (
-    sleep 3
-    echo 'sendkey ctrl-alt-backspace'; sleep 1    # leave the GUI for the text shell (plain esc on a bare desktop is now a no-op, kernel.c gui_run)
+    python3 tools/checks/textshell.py "$SERIAL1" || true
     send "filetest"; sleep 8
     echo quit
 ) | qemu-system-i386 -nic none -kernel "$KERNEL" -display none -monitor stdio -serial "file:$SERIAL1" \
@@ -59,8 +58,7 @@ fi
 echo "Phase 2: Reboot and verify file persists..."
 SERIAL2="$WORKDIR/serial2"
 (
-    sleep 3
-    echo 'sendkey ctrl-alt-backspace'; sleep 1    # leave the GUI for the text shell (plain esc on a bare desktop is now a no-op, kernel.c gui_run)
+    python3 tools/checks/textshell.py "$SERIAL2" || true
     send "filetest read"; sleep 8
     echo quit
 ) | qemu-system-i386 -nic none -kernel "$KERNEL" -display none -monitor stdio -serial "file:$SERIAL2" \

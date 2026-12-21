@@ -79,9 +79,20 @@ static void edges_of(const struct css_style *s, int cw, struct edges *e) {
 }
 static int control(const struct L *l, int k, const struct css_style *s, int *w, int *h, const char **label, unsigned *ln);
 static int picture(const struct L *l, int k) { return is_tag(l, k, "img") || (is_tag(l, k, "canvas") && dom_attr(l->d, k, "data-jt-canvas", 0, 0)); }   /* 26.23.0: a <canvas> a script drew on is sized and drawn as an image is */
+/* 28.1.0: the height a percentage inside k's box is of, or -1 where it is not set: the block k is in, cw wide, by its own height or its aspect-ratio. */
+static int box_height(const struct L *l, int k, int cw) {
+    int p = l->d->n[k].parent; const struct css_style *s = 0;
+    while (p > 0 && (s = S(l, p)) && s->display == CSS_D_INLINE) p = l->d->n[p].parent;   /* a <picture> round it */
+    if (p <= 0 || !s) return -1;
+    int frame = s->border_box ? s->border_w[0] + s->border_w[2] + len(s->padding[0], cw) + len(s->padding[2], cw) : 0, side = s->border_box ? s->border_w[1] + s->border_w[3] + len(s->padding[1], cw) + len(s->padding[3], cw) : 0, h = -1;
+    if (s->height.unit == CSS_PX) h = s->height.v - frame;
+    else if (s->height.unit == CSS_AUTO && s->aspect) h = (int)((long)(cw + side) * 4096 / s->aspect) - frame;
+    return h > 0 ? h : -1;
+}
 static int image_size(const struct L *l, int k, const struct css_style *s, int cw, int *w, int *h) {
     int nw = 0, nh = 0; l->f->image(l->f->u, k, &nw, &nh);
     int sw = s->width.unit == CSS_AUTO ? -1 : len(s->width, cw), sh = s->height.unit == CSS_PX ? s->height.v : -1;
+    if (s->height.unit == CSS_PCT && cw > 0) { int bh = box_height(l, k, cw); if (bh > 0) sh = len(s->height, bh); }
     if (sw >= 0 && sh >= 0) { *w = sw; *h = sh; }
     else if (sw >= 0) { *w = sw; *h = nw ? (int)((long)sw * nh / nw) : 0; }
     else if (sh >= 0) { *h = sh; *w = nh ? (int)((long)sh * nw / nh) : 0; }

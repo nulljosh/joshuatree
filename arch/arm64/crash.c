@@ -164,6 +164,7 @@ void window_rect(int x, int y, int w, int h, unsigned int color) { int s = (int)
 void gui_text(const char *s, int x, int y, unsigned int fg) {
     int k = (int)window_scale();
     if (y * k >= clip_y1 || (y + 20) * k <= clip_y0 || x * k >= clip_x1) return;   /* 21: its line is outside the clip */
+    if (see_on) see_gui(x, y + 12, s, gui_text_width(s));   /* samsee.h: Samantha is looking at this window */
     if (text_ok) text_draw(2, s, x * k, y * k + 25 * k / 2, 120 * k, fb_color(fg), fb, fb_pitch, (int)fb_w, (int)fb_h);
 }
 int gui_text_width(const char *s) { int k = (int)window_scale(); return text_ok ? text_width(2, s, 120 * k) / k : 0; }
@@ -171,6 +172,7 @@ int gui_text_width(const char *s) { int k = (int)window_scale(); return text_ok 
    mul, as i386's wx_text, with the line box's top at logical ly; DejaVu's ascent puts the baseline 93% of a face down. */
 void gui_icon_text(const char *s, int lx, int ly, int face, int mul, unsigned int fg) {
     int k = (int)window_scale(), px = (16 + 4 * face) * mul;
+    if (see_on && text_ok) see_gui(lx, ly + px * 93 / 100 / k, s, text_width(1, s, px * 10) / k);
     if (text_ok) text_draw(1, s, lx * k, ly * k + px * 93 / 100, px * 10, fb_color(fg), fb, fb_pitch, (int)fb_w, (int)fb_h);
 }
 int gui_icon_text_w(const char *s, int face, int mul) { int k = (int)window_scale(); return text_ok ? (text_width(1, s, (16 + 4 * face) * mul * 10) + k - 1) / k : 0; }

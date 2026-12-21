@@ -249,6 +249,9 @@ try:
         cx, cy = host_box("nav/go.html", w[2], url, [], "button", 0)
         click(w[0] + cx, w[1] + cy)
     went = wait_for("browser: a script goes to http://10.0.2.2:%d/nav/next.html?from=go" % port, 40)
+    for _ in range(100):   # the line is printed before the page is asked for: give the request time to arrive (30.7.0)
+        if not went or "/nav/next.html?from=go" in seen: break
+        time.sleep(0.2)
     check("nav: a click whose script sets location.href goes there", went and "/nav/next.html?from=go" in seen, [l for l in uart().splitlines() if "script goes" in l][-2:] + seen[-3:])
     key("ctrl", "l"); type_text("http://10.0.2.2:%d/nav/redirect.html" % port); key("ret")
     check("nav: a page that calls location.replace as it loads goes on by itself", bool(wait_for("browser: a script goes to http://10.0.2.2:%d/landed.html" % port, 60)) and (time.sleep(2) or "/landed.html" in seen), seen[-3:])

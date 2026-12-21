@@ -41,14 +41,6 @@ send() {
     echo "sendkey ret"
 }
 
-# 14.2.1: keys go in once the desktop says it is up ("guidesktop" on serial, desktop.c), not 3 s after QEMU starts. On a
-# loaded runner (three checks at once on a shard) the desktop was not up yet, ctrl-alt-backspace was lost, "mkdir cyc"
-# went nowhere and the VGA dump held no text at all (CI run 46758385956, shard 1). 60 s is a ceiling, not a guess.
-wait_desktop() {
-    for _ in $(seq 1 600); do grep -q guidesktop "$1" 2>/dev/null && { sleep 0.5; return 0; }; sleep 0.1; done
-    return 0   # the check below then fails on the missing text, with the VGA dump to show why
-}
-
 vga_text() {
     python3 - "$1" <<'PYEOF'
 import re, sys
@@ -61,16 +53,20 @@ print(''.join(chr(c) if 32 <= c < 127 else '.' for c in chars))
 PYEOF
 }
 
+# 30.0.0: the screen is read again until the word is on it, for up to 30 s. Read once, 2 s after the typing, a slow runner
+# had got as far as "mkdir cy" (CI run 50560462597, shard 2).
+dump_until() {
+    for _ in $(seq 1 30); do echo 'xp /4000xb 0x000b8000'; sleep 1; vga_text "$2" | grep -q "$1" && return 0; done
+    return 0   # the check below says what is missing
+}
+
 # --- Phase 1: create a real subdirectory ("cyc") on the real disk through
 # the kernel's own mkdir, so its root entry and first cluster are exactly
 # what fat_mkdir really produces, not hand-forged. ---
 LOG1="$WORKDIR/log1"
 (
-    wait_desktop "$WORKDIR/serial1"
-    echo 'sendkey ctrl-alt-backspace'; sleep 1    # leave the GUI for the text shell (plain esc on a bare desktop is now a no-op, kernel.c gui_run)
-    send "mkdir cyc"; sleep 2
-    echo 'xp /4000xb 0x000b8000'
-    sleep 1
+    python3 tools/checks/textshell.py "$WORKDIR/serial1" || true
+    send "mkdir cyc"; dump_until created "$LOG1"
     echo quit
 ) | qemu-system-i386 -nic none -kernel "$KERNEL" -display none -monitor stdio -serial "file:$WORKDIR/serial1" \
     -drive "file=$DISK,format=raw,if=ide,index=0" > "$LOG1" 2>&1
@@ -167,13 +163,10 @@ PYEOF
 # all, so the marker never appears no matter how long the wait is. ---
 LOG2="$WORKDIR/log2"
 (
-    wait_desktop "$WORKDIR/serial2"
-    echo 'sendkey ctrl-alt-backspace'; sleep 1    # leave the GUI for the text shell (plain esc on a bare desktop is now a no-op, kernel.c gui_run)
+    python3 tools/checks/textshell.py "$WORKDIR/serial2" || true
     send "cd cyc"; sleep 2
     send "ls"; sleep 12
-    send "echo zzzmarkerzzz"; sleep 2
-    echo 'xp /4000xb 0x000b8000'
-    sleep 1
+    send "echo zzzmarkerzzz"; dump_until zzzmarkerzzz "$LOG2"
     echo quit
 ) | qemu-system-i386 -nic none -kernel "$KERNEL" -display none -monitor stdio -serial "file:$WORKDIR/serial2" \
     -drive "file=$DISK,format=raw,if=ide,index=0" > "$LOG2" 2>&1

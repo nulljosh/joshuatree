@@ -20,6 +20,7 @@ extern char current_user[];   /* the signed-in name, "" when nobody is */
 void login_reset(void);       /* an empty form, nobody signed in */
 int login_key(int ch);        /* a typed character, '\b', '\t' or '\n' */
 const char *login_name(void);
+void login_pick(const char *n);   /* the list's row: its name is in the form, the field stays */
 unsigned login_pass_len(void);
 int login_field(void);        /* 0 name, 1 password, 2 the password again (setup only) */
 int login_message(void);      /* 1 after a wrong password, 2 passwords that differ, LOGIN_MSG_ACC + code; 0 after the next key */

@@ -19,6 +19,8 @@ void accounts_wipe(void *p, unsigned n) { memset(p, 0, n); }
 unsigned long heap_mark(void) { return 0; }
 void heap_release(unsigned long m) { (void)m; }
 void ask_mail_password(const char *user) { (void)user; }
+int draft_last(char *to, char *sj, char *body) { to[0] = sj[0] = body[0] = 0; return 0; }   /* samfiles.h: no unsent message here */
+int draft_done(int sent) { (void)sent; return 0; }
 void browser_render(const char *html, unsigned n, const char *name) { (void)html; (void)n; (void)name; }
 int keychain_get(const char *item, char *out, unsigned max) { (void)item; (void)out; (void)max; return 0; }
 int keychain_set(const char *item, const char *value) { (void)item; (void)value; return 1; }

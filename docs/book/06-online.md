@@ -48,6 +48,10 @@ Version 26.23.0 added the third dimension. Web pages draw 3D through WebGL, whic
 
 Version 26.25.0 opened the door to sites built the modern way. Their scripts come in pieces, called modules, that fetch each other as they go, and MDN, the manual most web programmers keep open, needs more than fifty before its search box works. Blackcomb now runs them. The scripts still never touch the network themselves: they ask the kernel, and the kernel fetches only from the site the page came from. Press Search on MDN, type "flexbox", and the results are the ones Chrome shows.
 
+Joshua Tree 27 is the version where all of this has to work together, on real sites. Four of them, Wikipedia, MDN, the author's portfolio and his journal, were recorded in Chrome: every page, picture and script they sent. `tools/checks/arm64-sites-check.py` plays the recordings back to the Pi with no internet at all and uses each site as you would. It opens an article on Wikipedia, clicks a link in it, types into the search box and presses Search. After every step the Pi must ask for the same address Chrome asked for. A recording never changes, so when the check fails, the fault is in Blackcomb and not in a site that was redesigned overnight.
+
+There is plenty left. A form that sends its answers inside the request, as most sign-in pages do, doesn't work yet, and neither do icons drawn as SVG or boxes pinned to a spot on the page.
+
 A page can take a while to arrive, and until 26.19.0 the whole computer waited with it. Now the load is a side task, in `arch/arm64/nettask.c`, with its own stack. Each time it has to wait for the network, it hands the processor back, so the pointer and the other windows carry on. Type another address, or press Esc, and the load stops.
 
 > **Try it yourself** Open Blackcomb from the dock and visit a plain page such as `example.com`. Then type `update` in Terminal. The same networking code asks GitHub whether a newer Joshua Tree is out.

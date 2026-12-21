@@ -358,6 +358,23 @@ static long u_readfile(unsigned long upath, unsigned long buf, unsigned long cap
 /* SYS_READAT (403, 6.1.0): len bytes of a file from byte off, into a user buffer, through fat_read_at; Movies streams
    clips bigger than READFILE's 6 MB with it. The argument block and the whole buffer are checked before anything runs. */
 struct readat_args { unsigned long buf; unsigned int off, len; };
+/* 30.1.0: whole sectors that lie together come off the card in one command, 64 KB at a time, and not one command each:
+   Music opens a WAV of 40 MB with this. The bounce buffer is the kernel's own, since an app's pages are scattered. */
+static int read_runs(const char *leaf, unsigned off, unsigned char *out, unsigned len) {
+    static unsigned char run[64 * 1024] __attribute__((aligned(64)));
+    unsigned at = 0;
+    while (at < len) {
+        unsigned lba, left = len - at; int n = left >= 1024 && !((off + at) % 512) ? fat_extent(leaf, off + at, left < sizeof run ? left : sizeof run, &lba) : -1;
+        n = n > 0 ? n & ~511 : n;
+        if (n > 0 && sd_read_run(lba, (unsigned)n / 512, run)) { for (int i = 0; i < n; i++) out[at + (unsigned)i] = run[i]; at += (unsigned)n; continue; }
+        unsigned step = (off + at) % 512 ? 512 - (off + at) % 512 : 0;   /* up to the next whole sector, or the tail */
+        if (!step || step > left) step = left < 4096 ? left : 4096;
+        if ((n = fat_read_at(leaf, off + at, out + at, step)) <= 0) return at ? (int)at : n;
+        at += (unsigned)n;
+        if ((unsigned)n < step) break;   /* the end of the file */
+    }
+    return (int)at;
+}
 static long u_readat(unsigned long upath, unsigned long uargs) {
     if (!user_writable(uargs, sizeof(struct readat_args))) return -EFAULT;
     struct readat_args a = *(const struct readat_args *)uargs;
@@ -368,7 +385,7 @@ static long u_readat(unsigned long upath, unsigned long uargs) {
     if (!user_writable(a.buf, a.len)) return -EFAULT;
     char hb[HOME_DIR_MAX + 1];
     if ((err = path_enter(walk, 1, &leaf, 0, cur_home(hb)))) return err;
-    int n = fat_read_at(leaf, a.off, (void *)a.buf, a.len);
+    int n = read_runs(leaf, a.off, (unsigned char *)a.buf, a.len);
     path_leave();
     return n < 0 ? -ENOENT : n;
 }
@@ -574,6 +591,29 @@ void ufile_mkdirs(const char *path) {
 #define REMIND_N 24      /* user/remindpi.c MAXR and TEXT_N - 1 */
 #define REMIND_LEN 47
 void app_reload(const char *name);   /* appwin.c */
+/* 30.7.0, for 34: what the last writer below should have left on the card, and whether it is there. Read back from the file, on its own
+   path, so a write that said yes and kept nothing is caught. samplan.h asks after each step. */
+static char pf_path[32], pf_text[60]; static unsigned pf_n; static int pf_not;
+void proof_clear(void) { pf_path[0] = 0; }
+static void proof_of(const char *path, const char *t, unsigned n, int gone) {
+    unsigned i = 0; for (; path[i] && i < sizeof pf_path - 1; i++) pf_path[i] = path[i];
+    pf_path[i] = 0; pf_n = n < sizeof pf_text ? n : sizeof pf_text; pf_not = gone;
+    for (i = 0; i < pf_n; i++) pf_text[i] = t[i];
+}
+int proof_holds(void) {   /* 1 it is there, 0 it is not, -1 nothing was to be written */
+    static char b[2048]; char walk[32], *leaf, hb[HOME_DIR_MAX + 1]; int found = 0;
+    if (!pf_path[0]) return -1;
+    for (unsigned i = 0; i < sizeof walk; i++) walk[i] = pf_path[i];
+    if (path_enter(walk, 1, &leaf, 0, cur_home(hb))) return pf_not;
+    for (unsigned at = 0; !found; ) {
+        int got = fat_read_at(leaf, at, b, sizeof b); if (got <= 0) break;
+        for (int i = 0; !found && i + (int)pf_n <= got; i++) { unsigned k = 0; while (k < pf_n && b[i + (int)k] == pf_text[k]) k++; found = k == pf_n; }
+        if (got < (int)sizeof b) break;
+        at += sizeof b - sizeof pf_text;
+    }
+    path_leave();
+    return found != pf_not;
+}
 int note_add(const char *t, unsigned n) {
     char p[32] = "NOTES/NOTES/N0000000.TXT", walk[32], *leaf, c, hb[HOME_DIR_MAX + 1];
     if (!n || !sd_ready()) return 0;
@@ -585,6 +625,8 @@ int note_add(const char *t, unsigned n) {
     for (unsigned k = 1; k < 10000; k++) {
         for (int i = 7, v = (int)k; i >= 1; i--, v /= 10) leaf[i] = (char)('0' + v % 10);
         if (fat_read_at(leaf, 0, &c, 1) >= 0) continue;   /* taken */
+        p[12] = 'N'; for (int i = 0; i < 8; i++) p[12 + i] = leaf[i];
+        proof_of(p, t, n, 0);
         ok = fat_replace_file(leaf, t, n);
         break;
     }
@@ -592,14 +634,23 @@ int note_add(const char *t, unsigned n) {
     if (ok) app_reload("notes");
     return ok;
 }
+/* 30.2.0: a file read to be written back whole. fat_read_file stops at a sector the card will not give and returns what it had,
+   which is whole sectors: so a length of whole sectors with more of the file after it is a read cut short, and -2 here. Writing
+   that back would lose the rest. */
+static int read_whole(const char *leaf, char *in, unsigned cap) {
+    unsigned lba; int got = fat_read_file(leaf, in, cap);
+    return got >= 0 && got < (int)cap && !(got & 511) && fat_extent(leaf, (unsigned)got, 512, &lba) ? -2 : got;
+}
 int remind_add(const char *t, unsigned n) {
     static char in[REMIND_N * (REMIND_LEN + 4) + 1], out[sizeof in + REMIND_LEN + 4];
     char walk[16] = "REMINDER.TXT", *leaf, hb[HOME_DIR_MAX + 1];
     if (!n) return 0;
     if (n > REMIND_LEN) n = REMIND_LEN;
+    proof_of("REMINDER.TXT", t, n, 0);
     if (path_enter(walk, 1, &leaf, 1, cur_home(hb))) return 0;
-    int got = fat_read_file(leaf, in, sizeof in - 1), full = 0, ok = 0;
+    int got = read_whole(leaf, in, sizeof in - 1), full = 0, ok = 0;
     unsigned o = 0, items = 0, put = 0;
+    if (got == -2) { path_leave(); return 0; }
     if (got < 0) got = 0;
     if (got < (int)sizeof in - 1) {   /* a longer file is not one this can rewrite whole: left alone */
         for (int i = 0; i <= got; ) {
@@ -617,6 +668,82 @@ int remind_add(const char *t, unsigned n) {
     if (ok) app_reload("reminders");
     return full ? 2 : ok;
 }
+/* 30.2.0: Samantha keeps a day in Calendar and a symbol in Stocks (samapps.h), in the two apps' own files. EVENTS.TXT is one
+   "YYYY-MM-DD|text" line a day: a second thing on a day joins the first after a comma. WATCH.TXT is a symbol a line, and until
+   the person has changed it there is none, and Stocks shows its own eight (user/stocks_pi.c DEF_SYM). */
+#define EVENT_N 64       /* user/calendar.c EVENTS_MAX and EVENT_TEXT_MAX - 1 */
+#define EVENT_LEN 39
+int event_add(const char *date, const char *t, unsigned n) {
+    static char in[EVENT_N * 64 + 1], out[sizeof in + 64];
+    char walk[16] = "EVENTS.TXT", *leaf, hb[HOME_DIR_MAX + 1];
+    if (!n) return 0;
+    proof_of("EVENTS.TXT", t, n < 20 ? n : 20, 0);   /* a day holds 40 letters, and may have had some */
+    if (path_enter(walk, 1, &leaf, 1, cur_home(hb))) return 0;
+    int got = read_whole(leaf, in, sizeof in - 1), r = 0;
+    unsigned o = 0, days = 0, put = 0;
+    if (got == -2) { path_leave(); return 0; }
+    if (got < 0) got = 0;
+    if (got < (int)sizeof in - 1) {   /* a longer file is not one this can rewrite whole: left alone */
+        r = 1;
+        for (int i = 0, e; i < got; i = e + 1) {
+            for (e = i; e < got && in[e] != '\n'; ) e++;
+            int end = e; while (end > i && (in[end - 1] == '\r' || in[end - 1] == ' ')) end--;
+            if (end == i) continue;
+            for (int k = i; k < end; k++) out[o++] = in[k];
+            int same = !put && end - i >= 11; for (int k = 0; same && k < 10; k++) same = in[i + k] == date[k];
+            if (same) {
+                unsigned had = (unsigned)(end - i - 11);
+                if (had + (had ? 2 : 0) >= EVENT_LEN) { r = 2; break; }
+                if (had) { out[o++] = ','; out[o++] = ' '; had += 2; }
+                if (had > 2 && had + n > EVENT_LEN) { r = 2; break; }   /* half of a second thing would read as something else */
+                for (unsigned k = 0; k < n && had < EVENT_LEN; k++, had++) out[o++] = t[k] == '|' || t[k] == '\n' ? ' ' : t[k];
+                put = 1;
+            }
+            out[o++] = '\n'; days++;
+        }
+        if (r == 1 && !put) {
+            if (days >= EVENT_N) r = 3;
+            else { for (int k = 0; k < 10; k++) out[o++] = date[k]; out[o++] = '|'; for (unsigned k = 0; k < n && k < EVENT_LEN; k++) out[o++] = t[k] == '|' || t[k] == '\n' ? ' ' : t[k]; out[o++] = '\n'; }
+        }
+        if (r == 1) r = fat_replace_file(leaf, out, o) ? 1 : 0;
+    }
+    path_leave();
+    if (r == 1) app_reload("calendar");
+    return r;
+}
+int watch_set(const char *sym, unsigned n, int on) {
+    static const char start[] = "AAPL\nMSFT\nGOOGL\nAMZN\nTSLA\nNVDA\nMETA\nNFLX\n";
+    char in[256], out[8 * 12 + 16], walk[16] = "WATCH.TXT", *leaf, hb[HOME_DIR_MAX + 1];
+    if (!n || n > 10) return 0;
+    proof_of("WATCH.TXT", sym, n, !on);
+    if (path_enter(walk, 1, &leaf, 1, cur_home(hb))) return 0;
+    int got = read_whole(leaf, in, sizeof in - 1), r;
+    if (got == -2) { path_leave(); return 0; }
+    if (got <= 0) for (got = 0; start[got]; got++) in[got] = start[got];
+    unsigned o = 0, rows = 0, was = 0;
+    for (int i = 0, e; i < got && rows < 8; i = e + 1) {
+        for (e = i; e < got && in[e] != '\n' && in[e] != '\r'; ) e++;
+        unsigned l = (unsigned)(e - i), same = l == n;
+        if (!l || l > 10) continue;
+        for (unsigned k = 0; same && k < n; k++) same = in[i + (int)k] == sym[k];
+        was |= same;
+        if (same && !on) continue;
+        for (unsigned k = 0; k < l; k++) out[o++] = in[i + (int)k];
+        out[o++] = '\n'; rows++;
+    }
+    if (on ? was : !was) r = 3;
+    else if (on && rows >= 8) r = 2;
+    else {
+        if (on) { for (unsigned k = 0; k < n; k++) out[o++] = sym[k]; out[o++] = '\n'; }
+        r = fat_replace_file(leaf, out, o) ? 1 : 0;
+    }
+    path_leave();
+    if (r == 1) app_reload("stocks");
+    return r;
+}
+#include "samfiles.h"   /* 30.4.0: the town Weather shows, a draft in Mail, a song by its name */
+#include "findidx.h"    /* 30.9.0: what Spotlight finds besides apps */
+#include "sammem.h"     /* 30.5.0: what Samantha was asked to remember */
 /* 16.2.0: the release image carries plankc (userapps.S) and its runtime. The runtime goes where plankc reads it, PLANKC/RT.PK in
    the app root, when the one there is missing or another version's. Nothing in a build without PLANKC_APP=. */
 extern const char plankc_rt[]; extern const unsigned long plankc_rt_len;

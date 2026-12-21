@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""The mascot on the empty Music and Books screens of the ARM64 desktop (user/libjt/mascot.h, drawn by user/music.c and user/books.c).
+"""The empty Music and Books screens of the ARM64 desktop are words alone, with no tree in them (30.0.2; Joshua: "i thought we
+removed the logo from inside the app").
 
 Boots the virt build with a keyboard and the check card, which has no JT/MUSIC songs and no JT/BOOKS books. Spotlight (F1, the
 letters, Enter) opens each app in turn; for each one:
   1. the app logs an empty library (`music: library n=0`, `books: books=0`);
-  2. a screendump of its window has the mascot's ink and terracotta (warm and dark pixels where the mascot's lines and ground fall) above the caption, where
-     the old screen was bare off-white and grey words, and the caption itself has ink under the mascot.
-A revert of the draw calls (or of the art) leaves the warm block empty and this check fails. Esc closes each app.
+  2. a screendump of its library has the caption's ink, and none of the painted tree's terracotta (the 3.7.0 mascot had over 60
+     such pixels). Esc closes each app.
 Skips (exit 0) when clang's aarch64 target, ld.lld, qemu-system-aarch64 or mtools is missing.
-Usage: tools/checks/arm64-mascot-empty-check.py   (from the repo root)
+Usage: tools/checks/arm64-empty-apps-check.py   (from the repo root)
 """
 import json, os, re, shutil, socket, subprocess, sys, time
 
@@ -25,7 +25,7 @@ def check(name, ok, detail=""):
     print(("  ok: " if ok else "  FAIL: ") + name + ("" if ok or not detail else "  (" + str(detail)[-600:] + ")"))
     if not ok: fails.append(name)
 
-tmp = scratch_dir("arm64-mascot-empty")
+tmp = scratch_dir("arm64-empty-apps")
 subprocess.run(["make", "-C", arch, "clean"], capture_output=True)
 r = subprocess.run(["make", "-C", arch, "kernel8.elf"], capture_output=True, text=True, timeout=900)
 if r.returncode: print("FAIL: arch/arm64 `make kernel8.elf` does not build:\n" + (r.stdout + r.stderr)[-1500:]); sys.exit(1)
@@ -74,7 +74,7 @@ try:
                 o = (j * img[0] + i) * 3
                 if test(*img[1][o:o + 3]): n += 1
         return n
-    warm = lambda r, g, b: r > 140 and r - g > 40 and r - b > 50   # the mascot's terracotta and its warm tints, never the grey or ink words
+    warm = lambda r, g, b: r > 140 and r - g > 40 and r - b > 50   # the painted tree's soil and its warm tints, never the grey or ink words
     dark = lambda r, g, b: max(r, g, b) < 0x90                     # caption ink
 
     for app, lib, area in (("music", "music: library n=0\n", "left pane"), ("books", "books: books=0\n", "page")):
@@ -90,17 +90,14 @@ try:
         check("%s: it reports an empty library" % app, wait_for(lib, 10, n0), uart()[n0:][-400:])
         wait_for("M3c window %s first frame" % app, 5, n0); time.sleep(0.6)
         img = shot()
-        if app == "music":   # the library pane: mascot 80 px at LIST_Y 46, caption at LIST_Y + 92
+        if app == "music":   # the library pane, its words from LIST_Y 46
             lw = min(270, max(150, cw // 3))
-            mx, my, mw, mh = cx + 10, cy + 46, lw - 4, 84
-            cap = (cx + 20, cy + 46 + 92, 130, 22)
-        else:                # the page: mascot 96 px centred at LIST_Y 64, caption at LIST_Y + 108
-            mx, my, mw, mh = cx + cw // 2 - 50, cy + 64, 100, 100
-            cap = (cx + cw // 2 - 60, cy + 64 + 108, 120, 22)
-        w_, k_ = count(img, mx, my, mw, mh, warm), count(img, mx, my, mw, mh, dark)
-        check("%s: the mascot (its terracotta ground line and its ink, %d warm and %d dark pixels) is in the %s above the caption" % (app, w_, k_, area), w_ > 60 and k_ > 150, (w_, k_))
-        i_ = count(img, *cap, dark)
-        check("%s: the caption sits under it (%d ink pixels)" % (app, i_), i_ > 20, i_)
+            pane, cap = (cx + 10, cy + 46, lw - 4, 200), (cx + 20, cy + 46 + 4, 130, 24)
+        else:                # the page, its words in the middle
+            pane, cap = (cx + cw // 2 - 100, cy + 50, 200, ch - 60), (cx + cw // 2 - 60, cy + ch // 2 - 26, 120, 24)
+        w_, i_ = count(img, *pane, warm), count(img, *cap, dark)
+        check("%s: no tree in the %s (%d warm pixels)" % (app, area, w_), w_ < 10, w_)
+        check("%s: the caption is there (%d ink pixels)" % (app, i_), i_ > 20, i_)
         n1 = len(uart())
         key("esc")
         check("%s: Esc closes it" % app, wait_for("M3c app %s exit 0" % app, 6, n1), uart()[n1:][-300:])
@@ -116,4 +113,4 @@ finally:
 if fails:
     for msg in fails: print("FAIL: " + str(msg)[:400])
     sys.exit(1)
-print("PASS: on the ARM kernel an empty Music and an empty Books each draw the mascot's terracotta above a plain caption")
+print("PASS: on the ARM kernel an empty Music and an empty Books show their words and no tree")

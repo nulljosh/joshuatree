@@ -26,9 +26,6 @@
 #include "libjt/mp3.h"
 #include "libjt/string.h"
 #include "libjt/stdlib.h"
-#ifdef __aarch64__
-#include "libjt/mascot.h"   /* the Pi build draws the mascot on the empty library */
-#endif
 
 /* drivers/jpeg.c, compiled into libjt: album art is the JPEG inside the MP3's ID3 tag */
 int jpeg_decode_scaled32(const unsigned char *data, unsigned int len, unsigned int *dst, unsigned int dw, unsigned int dh,
@@ -36,7 +33,7 @@ int jpeg_decode_scaled32(const unsigned char *data, unsigned int len, unsigned i
 int png_decode(const unsigned char *data, unsigned int len, unsigned char **out, unsigned int *w, unsigned int *h, unsigned int *channels);
 
 /* 19.3.0: each colour is a pair, Dark's first; draw() asks the theme (jt_dark, JT_SYS_THEME) and so does the idle loop.
-   Light is the old palette to the bit. The accent's fills and the cream on them stay; accent text (the song playing, a
+   Light is the old palette, but for the tint and the rules: cool greys since 30.1.0. The accent's fills and the cream on them stay; accent text (the song playing, a
    message) is ACC_INK, the accent in Light and the accent half way to white in Dark, where the accent itself is too dim
    to read. On i386, which has no JT_SYS_THEME, dark is the constant 0 and Music stays Light, as Notes does. */
 #if defined(__i386__)
@@ -49,16 +46,22 @@ static int dark JT_DATA;
 #define HINT   (dark ? 0x00AEAEB2u : 0x0075726Eu)
 #define ACCENT jt_accent()   /* 13.21.0: the accent Settings picked */
 #define ACC_INK (dark ? mix(jt_accent(), 0x00FFFFFFu) : jt_accent())
-#define TINT   (dark ? 0x002C2C2Eu : 0x00F2E4DCu)
-#define RULE   (dark ? 0x0038383Au : 0x00E4DED6u)
+#define TINT   (dark ? 0x002C2C2Eu : 0x00E6ECF5u)
+#define RULE   (dark ? 0x0038383Au : 0x00DFE3E9u)
 #define CREAM  0x00FAF8F4
 
 #define MAX_TRACKS 64
-#define MAX_BYTES  (3u << 20)   /* biggest song read whole into the heap */
-#define CHUNK      4096         /* bytes fed to SYS_AUDIO per call */
-#define LEAD_MIN   3072         /* keep about a third of a second queued (never under this, never over LEAD_MAX): */
+#ifdef __aarch64__
+#define MAX_MB 48   /* 30.1.0: 3 until then, so a WAV over 17 seconds was refused, and an MP3 over 2 minutes at 192 kbit/s. An app's heap is 128 MiB of addresses, 88 of memory */
+#else
+#define MAX_MB 3
+#endif
+#define MAX_BYTES  ((unsigned)MAX_MB << 20)   /* biggest song read whole into the heap */
+#define CHUNK      2048         /* frames fed to SYS_AUDIO per call: 8 KB of 16-bit stereo, the most one call takes */
+#define LEAD_MIN   3072         /* frames: keep about a third of a second queued (never under this, never over LEAD_MAX): */
 #define LEAD_MAX   8192         /* the volume is applied before a sample is queued, so what is queued is what is late */
 #define SEEK_MS    5000
+#define READ_STEP  (256u << 10)
 #define EAGAIN_    11
 #define ENOSYS_    38
 
@@ -93,20 +96,20 @@ static struct mp3 mp JT_DATA;
 static unsigned *art JT_DATA = 0;        /* the playing song's cover, decoded once at load, on the heap (36 KB is too much for the image) */
 static int have_art JT_DATA = 0;
 static int is_mp3 JT_DATA; /* the open song is an MP3: w.rate and w.frames mirror it so the time math is one path */
-static unsigned char chunk[CHUNK] JT_DATA;
+static short chunk[CHUNK * 2] JT_DATA;
 static unsigned base JT_DATA = 0;         /* frame the current stream started at */
 static unsigned fed JT_DATA = 0;          /* frames queued since then */
 static int stream_live JT_DATA = 0;       /* the queue has taken a byte of this stream, so played is ours */
 static int sent_all JT_DATA = 0;          /* the last frame (with END) is queued */
 static unsigned played JT_DATA = 0;       /* jt_audio_status().played, last read */
-static unsigned queued_b JT_DATA = 0;     /* bytes waiting in the driver's ring after the last feed (the check reads it as `ahead`) */
+static unsigned queued_f JT_DATA = 0;     /* frames waiting in the driver's ring after the last feed (the check reads it as `ahead`) */
 static int pend JT_DATA = 0;              /* a stop is draining; finish it when the queue is idle */
 static int pend_state JT_DATA = 0, pend_kind JT_DATA = 0, pend_final JT_DATA = 0;
 static unsigned pend_pos JT_DATA = 0;
 static unsigned last_log JT_DATA = 0;
 
 /* layout, set by layout() from the window size */
-static int lw JT_DATA, rx JT_DATA, rx1 JT_DATA, bar_y JT_DATA, ctl_y JT_DATA, vol_y JT_DATA;
+static int tight JT_DATA, lw JT_DATA, rx JT_DATA, rx1 JT_DATA, bar_y JT_DATA, ctl_y JT_DATA, vol_y JT_DATA;
 static int play_cx JT_DATA, prev_cx JT_DATA, next_cx JT_DATA, shuf_x JT_DATA, rep_x JT_DATA, pill_y JT_DATA, vol_x0 JT_DATA, vol_x1 JT_DATA;
 #define ROW_H  26
 #define LIST_Y 46
@@ -255,18 +258,18 @@ static void scan_library(void) {
 
 /* ---- decoders ---------------------------------------------------------------------------
    WAV through libjt/wav, MP3 through libjt/mp3 (minimp3 on a 64KB heap stack of its own, since a ring-3
-   program has a 4KB one). Either way the rest of the player sees w.rate and w.frames and src_read8. */
+   program has a 4KB one). Either way the rest of the player sees w.rate, w.channels, w.frames and src_read16. */
 static void close_song(void) { if (is_mp3) mp3_close(&mp); is_mp3 = 0; }
 static int open_mp3(const unsigned char *buf, unsigned len) {
     if (mp3_open(&mp, buf, len) != MP3_OK) return -1;
-    w.rate = mp.rate; w.frames = mp.frames; w.channels = 1; w.bits = 8; w.pcm = 0;
+    w.rate = mp.rate; w.frames = mp.frames; w.channels = mp.channels; w.bits = 16; w.pcm = 0;
     is_mp3 = 1;
     return 0;
 }
-static unsigned src_read8(unsigned from, unsigned char *out, unsigned n) {
-    if (!is_mp3) return wav_read8(&w, from, out, n);
+static unsigned src_read16(unsigned from, short *out, unsigned n) {   /* frames of w.channels samples */
+    if (!is_mp3) return wav_read16(&w, from, out, n);
     if (from != mp.next && mp3_seek(&mp, from) != MP3_OK) return 0;   /* only a seek or a restart lands here */
-    return mp3_read8(&mp, out, n);
+    return mp3_read16(&mp, out, n);
 }
 
 static void track_path(const struct track *t, char *path) {
@@ -290,6 +293,14 @@ static void probe(struct track *t) { /* the start of a song is enough for its ti
 static int load_file(const struct track *t, unsigned char *buf, unsigned size) {
     char path[JT_PATH_MAX + 1];
     track_path(t, path);
+#ifdef __aarch64__
+    for (unsigned at = 0; at < size; ) {   /* in pieces, so the desktop moves on between them: a WAV of four minutes is 40 MB */
+        int n = jt_readat(path, at, buf + at, size - at < READ_STEP ? size - at : READ_STEP);
+        if (n <= 0) return at ? (int)at : n;
+        at += (unsigned)n; jt_sched_yield();
+    }
+    return (int)size;
+#endif
     int r = jt_readfile(path, buf, size);
     if (r == -ENOSYS_) { /* a kernel without SYS_READFILE can still load a song open() fits */
         int fd = jt_open(path, 0);
@@ -394,6 +405,7 @@ static int load_folder_art(const struct track *t) {
     return ok;
 }
 
+static void draw(void);
 /* Loads track i whole and starts it from the top. Returns 0, or leaves a message and stops. */
 static int start_track(int i) {
     struct track *t = &tracks[i];
@@ -402,10 +414,12 @@ static int start_track(int i) {
     if (file) { free(file); file = 0; }
     cur = -1; sel = i; msg[0] = 0; tried = 1; heard[i] = 1; follow();
     if (t->size > MAX_BYTES || t->size == 0) {
-        set_msg(t->size ? "Too big to play (3 MB is the most)" : "That file is empty");
+        if (!t->size) set_msg("That file is empty");
+        else { char b[40] = "Too big: "; int k = 9; k += utoa10(MAX_MB, b + k); for (const char *q = " MB is the most"; *q; ) b[k++] = *q++; b[k] = 0; set_msg(b); }
         say("music: refused ", t->file, 0, 0);
         return -1;
     }
+    if (t->size > (4u << 20)) { set_msg("Opening..."); draw(); struct jt_event ev; jt_window_poll(&ev, JT_POLL_PRESENT); msg[0] = 0; }   /* a second or more off the card */
     file = (unsigned char *)malloc(t->size);
     if (!file) { set_msg("Not enough memory for that song"); say("music: refused ", t->file, 0, 0); return -1; }
     int n = load_file(t, file, t->size);
@@ -423,6 +437,11 @@ static int start_track(int i) {
         if (art && is_mp3 && mp3_id3_pic(file, t->size, &off, &len) && decode_art(file + off, len)) { have_art = 1; say("music: art ", t->file, 0, 0); }
         else if (art && load_folder_art(t)) { have_art = 1; say("music: art folder ", t->file, 0, 0); }
     }
+#ifdef __aarch64__
+    {   char p[JT_PATH_MAX + 1]; track_path(t, p);   /* 30.4.0: Music opens on the song you played last */
+        int fd = jt_open("MUSIC.TXT", JT_O_WRONLY | JT_O_CREAT | JT_O_TRUNC), k = 0; while (p[k]) k++;
+        if (fd >= 0) { jt_write(fd, p, (unsigned)k); jt_write(fd, "\n", 1); jt_close(fd); } }
+#endif
     state = ST_PLAYING;
     say("music: playing ", t->file, 0, 0);
     say2("music: loaded total=", total_ms(), " rate=", w.rate);
@@ -477,7 +496,7 @@ static void go_next(int forward, int auto_advance) {
 /* One pass of the player: read the queue, finish a drain, feed more, notice the end. */
 static void tick(void) {
     struct jt_audio_status as;
-    queued_b = 0;
+    queued_f = 0;
     if (jt_audio_status(&as) <= 0) { as.playing = 0; as.queued = 0; as.space = 0; as.played = played; }
     played = as.played;
     if (pend) { if (as.playing) return; finalize(); }
@@ -486,25 +505,27 @@ static void tick(void) {
     unsigned lead = w.rate / 3;
     if (lead < LEAD_MIN) lead = LEAD_MIN;
     if (lead > LEAD_MAX) lead = LEAD_MAX;
-    for (int rounds = 0; rounds < 2 && !sent_all; rounds++) {
-        if (as.queued + 512 > lead) break;
+    unsigned fb = w.channels * 2u, ahead = as.queued / fb, room = as.space / fb;   /* 28.0.0: 16-bit, the song's own channels: fb bytes a frame */
+    for (int rounds = 0; rounds < 4 && !sent_all; rounds++) {
+        if (ahead + 512 > lead) break;
         unsigned from = base + fed;
         if (from >= w.frames) { sent_all = 1; break; }
         unsigned n = w.frames - from < CHUNK ? w.frames - from : CHUNK;
-        if (n > lead - as.queued) n = lead - as.queued;   /* top the queue up to the lead, not past it */
-        if (n > as.space) n = as.space;
+        if (n > lead - ahead) n = lead - ahead;   /* top the queue up to the lead, not past it */
+        if (n > room) n = room;
         if (n == 0) break;
-        unsigned got = src_read8(from, chunk, n);
+        unsigned got = src_read16(from, chunk, n);
         if (got == 0) { sent_all = 1; break; }
-        if (volume < 100) for (unsigned i = 0; i < got; i++) chunk[i] = (unsigned char)(128 + ((int)chunk[i] - 128) * volume / 100);
-        int r = jt_audio_play(chunk, got, w.rate, from + got >= w.frames ? JT_AUDIO_END : 0);
+        if (volume < 100) for (unsigned i = 0; i < got * w.channels; i++) chunk[i] = (short)((int)chunk[i] * volume / 100);
+        int r = jt_audio_play(chunk, got * fb, w.rate, JT_AUDIO_S16 | (w.channels == 2 ? JT_AUDIO_STEREO : 0) | (from + got >= w.frames ? JT_AUDIO_END : 0));
         if (r < 0) { set_msg("No sound card found"); stop_all(); return; }
         if (r == 0) break;
         if (!stream_live) played = 0;
-        fed += (unsigned)r; stream_live = 1; as.queued += (unsigned)r; as.space -= (unsigned)r;
-        if (from + (unsigned)r >= w.frames) sent_all = 1;
+        unsigned took = (unsigned)r / fb;
+        fed += took; stream_live = 1; ahead += took; room -= took;
+        if (from + took >= w.frames) sent_all = 1;
     }
-    queued_b = as.queued;
+    queued_f = ahead;
     if (sent_all && stream_live && !as.playing) { /* the whole song has been heard */
         say("music: ended ", tracks[cur].file, 0, 0);
         if (repeat == 2) start_track(cur);
@@ -515,7 +536,7 @@ static void tick(void) {
 /* ---- drawing ----------------------------------------------------------------------------- */
 static void layout(void) {
     int W = (int)win.width, H = (int)win.height;
-    lw = W / 3; if (lw > 270) lw = 270; if (lw < 150) lw = 150;
+    lw = W < 600 ? W * 38 / 100 : W / 3; if (lw > 270) lw = 270; if (lw < 150) lw = 150;
     rx = lw + 28; rx1 = W - 28;
     bar_y = H - 140; ctl_y = H - 84; vol_y = H - 46;   /* the volume row clears the key hint under it */
     if (rx1 - rx >= 440) {   /* Apple Music's row: Shuffle at the left edge, Previous Play Next centred under the bar, Repeat at the right edge */
@@ -524,14 +545,34 @@ static void layout(void) {
         shuf_x = rx; rep_x = rx1 - PILL_W_REP; pill_y = ctl_y;
     } else {   /* a half-screen window: the transport at the left and the pills on their own row above the seek bar */
         prev_cx = rx + 18; play_cx = rx + 18 + 62; next_cx = rx + 18 + 124;
-        shuf_x = rx; pill_y = bar_y - 44; rep_x = shuf_x + PILL_W_SHUF + 8;
+        shuf_x = rx; pill_y = bar_y - 40; rep_x = shuf_x + PILL_W_SHUF + 8;
     }
-    vol_x0 = rx + 76; vol_x1 = vol_x0 + 150;
+    vol_x0 = rx + 76; vol_x1 = vol_x0 + 150; tight = rx1 - rx < 300;
     if (vol_x1 > rx1 - 50) vol_x1 = rx1 - 50;
+    if (tight) {   /* 30.1.0: the window Music opens in. The volume is beside the transport, not squeezed under the play button */
+        bar_y = H - 118; ctl_y = H - 78; pill_y = bar_y - 38;
+        prev_cx = rx + 12; play_cx = rx + 62; next_cx = rx + 112; vol_x0 = rx + 166; vol_x1 = rx1 - 6; vol_y = ctl_y + 4;
+    }
+}
+static void corners(int x, int y, int w_, int h_, int r) {   /* rounds off what was just drawn there, down to the page */
+    int k = jt_scale(&win), W = (int)win.width * k, H = (int)win.height * k, R = r * k;
+    x *= k; y *= k; w_ *= k; h_ *= k;
+    for (int j = 0; j < R; j++) for (int i = 0; i < R; i++) {
+        int in = 0;
+        for (int b = 0; b < 4; b++) for (int a = 0; a < 4; a++) { int u = (R - i) * 4 - a - 1, v = (R - j) * 4 - b - 1; in += u * u + v * v <= R * R * 16; }
+        if (in == 16) continue;
+        for (int c = 0; c < 4; c++) {
+            int X = c & 1 ? x + w_ - 1 - i : x + i, Y = c & 2 ? y + h_ - 1 - j : y + j;
+            if (X < 0 || Y < 0 || X >= W || Y >= H) continue;
+            unsigned *p = win.pixels + (unsigned)Y * (unsigned)W + (unsigned)X, o = *p, g = BG, q = 0;
+            for (int s = 0; s < 24; s += 8) q |= (((o >> s & 255) * (unsigned)in + (g >> s & 255) * (unsigned)(16 - in)) / 16) << s;
+            *p = q;
+        }
+    }
 }
 static void pill(int x, int y, int pw, const char *label, int on) {
     rect(x, y, pw, 28, on ? ACCENT : TINT);
-    rect(x, y, 2, 2, BG); rect(x + pw - 2, y, 2, 2, BG); rect(x, y + 26, 2, 2, BG); rect(x + pw - 2, y + 26, 2, 2, BG);
+    corners(x, y, pw, 28, 8);
     int tw = jt_text_width(JT_FACE_BODY, label);
     text(label, x + (pw - tw) / 2, y + 5, on ? CREAM : INK);
 }
@@ -551,10 +592,6 @@ static void draw(void) {
         clamp_top();
         if (ntracks == 0) {
             int hy = LIST_Y + 6;
-#ifdef __aarch64__
-            jt_mascot_draw(&win, 10 + (lw - 4) / 2, LIST_Y + 2, 80);
-            hy = LIST_Y + 92;
-#endif
             text("No songs yet", 20, hy, INK);
             text("Put .WAV or .MP3", 20, hy + 28, HINT);
             text("songs in a MUSIC", 20, hy + 48, HINT);
@@ -562,7 +599,7 @@ static void draw(void) {
         }
         for (int i = top; i < ntracks && i < top + rows; i++) {
             int y = LIST_Y + (i - top) * ROW_H;
-            if (i == sel) rect(10, y, lw - 4, ROW_H - 2, TINT);
+            if (i == sel) { rect(10, y, lw - 4, ROW_H - 2, TINT); corners(10, y, lw - 4, ROW_H - 2, 6); }
             char t[56]; title_of(&tracks[i], t);
             int dw = 0;
             if (tracks[i].ms) { char d[12]; fmt_time(tracks[i].ms, d); dw = jt_text_width(JT_FACE_BODY, d) + 8; text(d, lw + 6 - dw, y + 3, HINT); }
@@ -574,7 +611,8 @@ static void draw(void) {
     }
 
     /* now playing: the cover on the left, the title, the artist and the state beside it, the way Apple Music's player reads */
-    {   int ty = 52, tx = rx + ART + 22, tw = rx1 - tx;
+    {   int ty = pill_y < ctl_y && pill_y < 52 + ART + 8 ? pill_y - 8 - ART : 52, tx = rx + ART + 22,   /* 27.0.0: clear of the pills in a half-screen window, which the cover ran under */
+         tw = rx1 - tx;
         char t[56] = "Nothing playing";
         if (cur >= 0) title_of(&tracks[cur], t);
         else if (ntracks && sel < ntracks) title_of(&tracks[sel], t);
@@ -605,8 +643,9 @@ static void draw(void) {
         rect(rx, ty, 96, 96, ACCENT);
         disc(rx + 30, ty + 66, 11, CREAM); disc(rx + 64, ty + 59, 11, CREAM);
         rect(rx + 38, ty + 22, 5, 44, CREAM); rect(rx + 72, ty + 16, 5, 43, CREAM);
-        for (int i = 0; i < 39; i++) rect(rx + 38 + i, ty + 22 - i * 6 / 39, 1, 14, CREAM);
+        {   int k = jt_scale(&win); for (int i = 0; i < 39 * k; i++) jt_fill_dev(&win, (rx + 38) * k + i, (ty + 22) * k - i * 6 / 39, 1, 14 * k, CREAM); }
         }
+        corners(rx, ty, ART, ART, 12);
     }
 
     /* seek bar and time */
@@ -619,7 +658,7 @@ static void draw(void) {
         rect(rx, bar_y, fill, 6, ACCENT);
         disc(rx + fill, bar_y + 3, 7, ACCENT);
         text(a, rx, bar_y + 14, HINT);
-        text(b, rx1 - jt_text_width(JT_FACE_BODY, b), bar_y + 14, HINT);
+        if (tot) text(b, rx1 - jt_text_width(JT_FACE_BODY, b), bar_y + 14, HINT);
     }
 
     /* transport */
@@ -634,13 +673,17 @@ static void draw(void) {
     }
 
     /* volume */
-    {   text("Volume", rx, vol_y, HINT);
+    {   if (!tight) text("Volume", rx, vol_y, HINT);
         rect(vol_x0, vol_y + 8, vol_x1 - vol_x0, 5, RULE);
         int f = (vol_x1 - vol_x0) * volume / 100;
         rect(vol_x0, vol_y + 8, f, 5, ACCENT);
         disc(vol_x0 + f, vol_y + 10, 6, ACCENT);
         char v[8]; int n = utoa10((unsigned)volume, v); v[n++] = '%'; v[n] = 0;
-        text(v, vol_x1 + 14, vol_y, HINT);
+        if (!tight) text(v, vol_x1 + 14, vol_y, HINT);
+        else {   /* a speaker for the word */
+            int sx = vol_x0 - 22, sy = vol_y + 10;
+            rect(sx, sy - 3, 4, 7, HINT); tri(sx + 1, sy, 9, 15, 0, HINT);
+        }
     }
     {   char h[64] = "space play  arrows seek and volume  n p song  s r modes";
         ellipsize(h, W - 40);
@@ -702,6 +745,41 @@ static int key(int k) {
     return 0;
 }
 
+/* JT_SYS_ARGS: a song's path, JT/ relative (7.7.0: opened from Files), or one of the player's own buttons (30.4.0, from Samantha:
+   !play !pause !next !prev). first: the window has just opened, and with no words the song played last is the one picked. */
+static int song_at(const char *a) {
+    for (int i = 0; i < ntracks; i++) {
+        const char *p = a, *d = tracks[i].dir ? "MUSIC/" : "";
+        while (*d && (*p == *d || (*p ^ 32) == *d)) { p++; d++; }
+        if (*d) continue;
+        int k = 0;
+        while (p[k] && tracks[i].file[k] && ((p[k] | 32) == (tracks[i].file[k] | 32))) k++;
+        if (!p[k] && !tracks[i].file[k]) return i;
+    }
+    return -1;
+}
+static void asked(int first) {
+    char a[72]; int n = jt_args(a, sizeof a - 1), i;
+#ifdef __aarch64__
+    if (first) {
+        char b[72]; int m = jt_readfile("MUSIC.TXT", b, sizeof b - 1);
+        if (m > 0) { while (m && (b[m - 1] == '\n' || b[m - 1] == '\r')) m--; b[m] = 0; if ((i = song_at(b)) >= 0) { sel = i; follow(); say("music: last time ", tracks[i].file, 0, 0); } }
+    }
+#endif
+    if (n <= 0) return;
+    a[n] = 0;
+    if (a[0] == '!') {
+        say("music: asked ", a + 1, 0, 0);
+        if (a[1] == 'n') go_next(1, 0);
+        else if (a[1] == 'p' && a[2] == 'r') go_next(0, 0);
+        else if ((a[1] == 'p' && a[2] == 'l') != ((pend ? pend_state : state) == ST_PLAYING)) toggle_play();   /* play while it plays, and pause while it does not, change nothing */
+        return;
+    }
+    if ((i = song_at(a)) < 0 && !first) { stop_all(); close_song(); if (file) { free(file); file = 0; } cur = -1; scan_library(); i = song_at(a); }   /* a song that came since Music opened */
+    if (i >= 0) { say("music: opened ", tracks[i].file, 0, 0); start_track(i); }
+    else { set_msg("Music plays songs in Files and its MUSIC folder"); say("music: not in the library ", a, 0, 0); }
+}
+
 __attribute__((section(".text.start"), used))
 void _start(int argc, char **argv) {
     (void)argc; (void)argv;
@@ -712,23 +790,7 @@ void _start(int argc, char **argv) {
     rng ^= (unsigned)jt_time(0);
     scan_library();
     layout();
-    {   /* 7.7.0: opened from Files with a song (JT_SYS_ARGS holds its path, JT/ relative): select it and play it */
-        char a[72]; int n = jt_args(a, sizeof a - 1);
-        if (n > 0) {
-            a[n] = 0;
-            int found = -1;
-            for (int i = 0; i < ntracks && found < 0; i++) {
-                const char *p = a, *d = tracks[i].dir ? "MUSIC/" : "";
-                while (*d && (*p == *d || (*p ^ 32) == *d)) { p++; d++; }
-                if (*d) continue;
-                int k = 0;
-                while (p[k] && tracks[i].file[k] && ((p[k] | 32) == (tracks[i].file[k] | 32))) k++;
-                if (!p[k] && !tracks[i].file[k]) found = i;
-            }
-            if (found >= 0) { say("music: opened ", tracks[found].file, 0, 0); start_track(found); }
-            else { set_msg("Music plays songs in Files and its MUSIC folder"); say("music: not in the library ", a, 0, 0); }
-        }
-    }
+    asked(1);
     {   char line[48]; int l = 0; const char *p = "music: ui bar=";
         while (*p) line[l++] = *p++;
         l += utoa10((unsigned)rx, line + l); line[l++] = ',';
@@ -753,7 +815,7 @@ void _start(int argc, char **argv) {
             if (t != last_log && file) {
                 last_log = t;
                 say2(state == ST_PLAYING ? "music: at playing pos=" : state == ST_PAUSED ? "music: at paused pos=" : "music: at stopped pos=",
-                     ms_of(pos_frames()), " ahead=", w.rate ? queued_b * 1000u / w.rate : 0);
+                     ms_of(pos_frames()), " ahead=", w.rate ? queued_f * 1000u / w.rate : 0);
             }
         }
         if (r == -EAGAIN_ || r == 0) {
@@ -766,6 +828,7 @@ void _start(int argc, char **argv) {
         }
         if (r != 1) break;
         if (ev.kind == JT_EV_KEY) { if (key(ev.a)) break; }
+        else if (ev.kind == 6) asked(0);   /* 30.4.0, JT_EV_RELOAD (user/notes.c): Samantha has a song or a button for it */
         else if (ev.kind == JT_EV_CLICK) click(ev.a, ev.b);
         else if (ev.kind == JT_EV_DRAG) drag(ev.a, ev.b);
         else if (ev.kind == JT_EV_WHEEL) { int t0 = top; top -= ev.a; clamp_top(); if (top != t0) say("music: list top=", 0, (unsigned)top, 1); }

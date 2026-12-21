@@ -46,7 +46,7 @@
 #include "walltint.h"
 #include "settings.h"
 #include "serial.h"
-#include "sb16.h"
+#include "snd.h"
 #include "speak.h"
 #include "app.h"
 #include "png.h"

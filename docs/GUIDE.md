@@ -52,7 +52,7 @@ Other make targets: `make run` boots the PC build, `make samantha` boots straigh
 - **Focus.** `focus on` keeps app notices out of the menu bar. `focus off` turns it back on.
 - **Themes (Pi).** Settings, Display, Theme: Light, Dark, Auto, Midnight (dark navy), Graphite (cool light greys) or Contrast (black on white, the wallpaper all but hidden). Apps paint Dark under Midnight and Light under Graphite and Contrast. Dark turns the menu bar, every window's title band, the dock, Spotlight, the Launchpad, Mission Control, the Clock, Brick, the Calculator, Settings itself, the login card and the Browser dark, with white text, at any Glass setting. Auto is Dark from 7 pm to 7 am. Inside apps, Stocks, Reminders, Mail, Notes, Calendar, Weather, Music, Books, Photos, Files, Coda, Movies, Keyrate and the games go dark too (Weather is a night sky; Depths was always dark, and Hamurapi's painted city stays as drawn) (Notes' phone keyboard with it), and one left open turns when Auto does. Settings closes open apps when it opens, so open them again after changing the theme there. The other apps follow one at a time. Open apps stay open behind Settings and are back in the new theme when you close it.
 - **A second screen (Pi).** Plug a monitor into the other micro HDMI port before you start: it mirrors the first. `screens` in the Terminal says how many the Pi found. Settings, Display, Second screen: Off turns the second one black, Mirror brings it back.
-- **Calendar.** Views 1 Day, 2 Week, 3 Month, 4 Year. T jumps to today. Enter edits the selected day. Events are in `JT/EVENTS.TXT`.
+- **Calendar.** Views 1 Day, 2 Week, 3 Month, 4 Year. T jumps to today. Enter edits the selected day. Or click: a day to choose it, again to write on it, New, the arrows, Today and the views. Delete is in the editor. Events are in `JT/EVENTS.TXT`.
 
 ### Terminal
 
@@ -71,7 +71,7 @@ The Terminal has a zsh style prompt, `joshua@tree % `. Each of the two sessions 
 | `cookies`, `cookies clear` | Cookies a site asked to keep |
 | `bt scan`, `bt find`, `bt pair N`, `bt connect N`, `bt status`, `bt forget` | Bluetooth (see Mouse and Bluetooth) |
 | `beep`, `vol`, `vol 40`, `vol up`, `vol down` | Sound, volume 0 to 100 |
-| `mic`, `mic 5` | Listen through a USB microphone for 1 to 5 seconds. Nothing is saved |
+| `mic`, `mic 5` | Listen through a USB microphone for 1 to 5 seconds, say the pitch, play it back. Nothing is saved. On a PC it is `mictest`, one second (28.0.0) |
 | `wifi`, `wifi join NAME` | List networks, join one and save it (asks for the password with stars) |
 | `calendar subscribe URL`, `calendar unsubscribe` | Read-only calendar feeds (`webcal://` works too) |
 | `calendar caldav https://.../ YOU`, `calendar use N`, `calendar sync` | Two-way calendar sync (iCloud: `https://caldav.icloud.com/`, with an app password) |
@@ -89,7 +89,8 @@ The Terminal has a zsh style prompt, `joshua@tree % `. Each of the two sessions 
 | `debug NAME [STEPS]` | Run an app one instruction at a time |
 | `userrun plankc build NAME.PK` | Build a Plank program on the Pi |
 | `userrun code NAME.PK` | Open the editor |
-| `llm PROMPT` | The tiny model in the kernel (only in builds that have one) |
+| `llm QUESTION` | Ask the model on the card, with no network. `llm` alone says which one it is |
+| `llm get`, `llm stop` | Download her hearing (55 MB) and that model (about 530 MB) to the card, or stop. A card with the model from before 30.3.0 gets Samantha's own by itself. Needs a 4 GB Pi. Also in Settings, Samantha |
 | `focus on`, `focus off`, `reader on`, `reader off` | Menu bar focus and the screen reader |
 | `reboot`, `shutdown` | Restart or switch off |
 
@@ -132,13 +133,13 @@ sudo cat jt/home/bob/NOTE.TXT    # another person's folder, as admin
 
 ### Samantha
 
-Samantha needs no Mac. The Pi sends your question straight to the AI service over its own HTTPS and runs her actions itself. By default that is Turing's hosted Samantha, `turing.jaybulb.com`, which needs no key and spends no Claude credit. If Wi-Fi is down, she cannot answer. While she thinks the desktop carries on. The Pi itself does sums, also in words (`sam nine plus ten`), and looks up the weather, here or in a town you name (`sam weather in langley`).
+Samantha needs no Mac. The Pi sends your question straight to the AI service over its own HTTPS and runs her actions itself. By default that is Turing's hosted Samantha, `turing.jaybulb.com`, which needs no key and spends no Claude credit. With no internet she answers from a small model on the card, once you have downloaded it: Settings, Samantha, Download (about 580 MB with her hearing, on a 4 GB Pi). It knows less than the hosted one and gets more wrong. While she thinks the desktop carries on. The Pi itself does sums, also in words (`sam nine plus ten`), and looks up the weather, here or in a town you name (`sam weather in langley`).
 
 To use another service, put `JT/SAMANTHA.TXT` on the card. It has a `url=https://HOST/PATH` line and, if the service needs one, a `token=` line. The service must take the chat shape Turing's servers take (`/api/chat` or `/v1/chat/completions`). `tools/flash-pi.sh` writes the file from `~/.config/joshuatree/samantha.txt` (`chmod 600` it, never commit it). The token is never printed.
 
 - `sam QUESTION` returns the prompt at once. The prompt says `thinking...` until her answer prints above it.
 - `sam` alone opens a chat view. Enter sends. Esc or `/quit` goes back to the shell.
-- Hold Space (tap Space, then hold it the second time) to talk. Let go to send. This needs a USB microphone.
+- Hold Space (tap Space, then hold it the second time) to talk. Let go to send. This needs a USB microphone. With her hearing on the card (Settings, Samantha, Download) the Pi turns your words into text itself, with or without the internet.
 - `/status` shows the service and whether it answered. `/clear` starts over.
 
 #### What to ask her
@@ -149,11 +150,17 @@ Put `sam` in front of each, and say it your way: "can you open the calculator fo
 |---|---|
 | `what's the weather`, `what's the weather tomorrow` | The Weather app's reading, for your city |
 | `what time is it`, `what day is it` | The Pi's own clock |
-| `open notes`, `launch chess`, `play some music`, `open dice` | The app opens, one she built too |
+| `weather in paris`, `set my weather to squamish`, `set my weather to here` | Another town's reading once, or the town the Weather app shows from now on |
+| `open notes`, `launch chess`, `open dice` | The app opens, one she built too |
 | `turn it up`, `volume 40`, `mute` | The volume |
 | `set a timer for 5 minutes`, `remind me in an hour to call mom`, `how long is left`, `cancel the timer` | It chimes and shows in the menu bar. A restart forgets it |
 | `take a note buy milk` | A new note in Notes |
 | `remind me to call mom`, `add eggs to my list` | A line in Reminders. It does not ring |
+| `add dentist to my calendar on friday`, `schedule dinner december 24` | That day in Calendar. She says the date back |
+| `add tesla to my stocks`, `take netflix off my stocks` | The Stocks list, eight at most |
+| `email sam@example.com saying I'm running late` | A message in Mail, under Drafts. Only you can send it |
+| `play hello`, `play some music`, `pause the music`, `next song` | Music, with a song found by its name in Files or the MUSIC folder |
+| `close this`, `scroll down`, `go back` | The app in front: closed, moved, or one step back inside it (a folder up, the open note shut) |
 | `what is 17% of 240` | The sum |
 | `why is the sky blue`, `who wrote Hamlet`, `write a haiku about rain` | A short answer |
 | `build an app called dice that rolls a die`, `make me a snake game` | She writes it, the Pi builds it and opens it. Often under half a minute |
@@ -162,14 +169,25 @@ Put `sam` in front of each, and say it your way: "can you open the calculator fo
 | `blink the light`, `pi status` | The green light blinks, or the Pi's address, clock and Wi-Fi print |
 | `say good morning` | She says it out loud |
 
-Not yet: the weather or the time in another city, and stocks (open the app). No alarm at a set hour either. Small apps and games work best. Ask many questions in a row and the service answers 429: wait a minute.
+Not yet: the time in another city, and stock prices (open the app). No alarm at a set hour either. Small apps and games work best. Ask many questions in a row and the service answers 429: wait a minute.
 
-Samantha can act on the Pi. She does it with action lines at the end of an answer, inside `[[ ]]`, at most 80 characters:
+Samantha can act on the Pi. She does it with action lines at the end of an answer, inside `[[ ]]`, at most 320 characters:
 
 | Action | What the Pi does |
 |---|---|
 | `[[note TEXT]]` | Keeps TEXT in Notes |
 | `[[remind TEXT]]` | Adds TEXT to Reminders |
+| `[[event DAY \| TEXT]]` | Adds TEXT to Calendar. DAY is a day as you would say it (friday, jan 5); the Pi works out the date |
+| `[[watch SYMBOL]]` | Adds a symbol to the Stocks list |
+| `[[town TOWN]]` | Sets the town Weather shows, once the weather service knows it |
+| `[[mail ADDRESS \| SUBJECT \| TEXT]]` | Writes a draft in Mail, only to an address you typed. Never sends it |
+| `[[play SONG]]` | Plays a song from the card in Music |
+| `[[remember FACT]]` | Keeps a fact about you, only in words you typed. See it and forget it in Settings, Samantha |
+| `[[forget FACT]]` | Drops one |
+| `[[plan STEP \| STEP]]` | Does two to eight plain things in order and checks each one on the card. Esc stops it |
+| `[[set NAME VALUE]]` | Changes a setting, the same ones as the Settings window. You can say it plainly too: "make the pointer faster", "what is my wallpaper", "undo that" |
+| `[[screen]]` | Reads the words in the front window, each with a number. Words only, no picture, and only when you ask about the screen |
+| `[[show N]]` | Puts a ring round number N for four seconds. It never clicks |
 | `[[say TEXT]]` | Says it out loud through the jack |
 | `[[led blink]]` | Blinks the green light (not on QEMU) |
 | `[[open APP]]` | Opens an app by name |
@@ -322,6 +340,8 @@ Files you write are still there after a reboot. The OS writes only inside `JT/`,
 
 Files, the first tile in the dock, shows the same folder. Its sidebar always has Home, Desktop, Documents, Music and Movies, and it makes the missing ones on the card the first time it opens (Documents is `JT/DOCS`). Music plays what is in `JT/MUSIC`.
 
+Enter, or a second click, opens any file right there: text of any name, a JPEG or PNG, a film's first picture, a WAV's shape or an MP3's title, and the bytes of anything else. Up and Down scroll it and Backspace closes it. Enter again plays a sound in Music or a film in Movies.
+
 ```sh
 ls                      # the boot partition's top folder
 ls JT                   # the OS's folder
@@ -384,7 +404,7 @@ Put songs in `JT/MUSIC` from the Mac. Use short names (`SONG.MP3`), or copy with
 dot_clean /Volumes/CARD/JT/MUSIC
 ```
 
-The Pi plays WAV (8 or 16 bit) and MP3 from 4000 to 44100 Hz. A 48 kHz file is refused. Test with `beep` (or `beep 880 500`) first. `vol 20` sets the volume, and F11 and F12 change it too.
+The Pi plays WAV (8 or 16 bit) and MP3 from 4000 to 44100 Hz, in stereo since 28.0.0. A 48 kHz file is refused. Test with `beep` (or `beep 880 500`) first. `vol 20` sets the volume, and F11 and F12 change it too.
 
 ### Mouse and Bluetooth
 
@@ -426,7 +446,7 @@ The release notes and `git log` hold the history. Each major version has one lin
 
 ## Nimbus
 
-Nimbus is the small square computer: a Pi 4 and an 8 inch screen in a printed shell, with its own keyboard and mouse. The computer and the mouse are silver; the colour is on the keys. It is a concept with a full print pack. Nobody has printed this version yet.
+Nimbus is the small square computer: a Pi 4 and an 8 inch screen in a printed shell, with its own keyboard and mouse. The computer and the mouse are silver; the colour is on the keys. It is a concept with a full print pack. Nobody has printed this version yet. It is not for sale: the website's waitlist will say when it is.
 
 ![Nimbus with its keyboard and mouse](hardware/nimbus-family.jpg)
 

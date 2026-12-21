@@ -34,12 +34,12 @@ void clock_paint(void) {
 }
 void clock_open(void) {
     if (clock_live || !fb) return;
-    settings_close(); brick_close(); calc_close(); browser_close(); app_kill("closed for the Clock"); console_close(); clock_live = 1;
+    settings_close(); brick_close(); calc_close(); browser_close(); app_kill("closed for the Clock"); con_back = con_live; console_close(); clock_live = 1;
     clock_paint(); uart_puts("clock open\n");
 }
 void clock_close(void) {
     if (!clock_live) return;
-    clock_live = 0; con_live = 1; console_close(); pane_open(cp);
+    clock_live = 0; con_live = 1; console_close(); if (con_back) pane_open(cp);
     uart_puts("clock closed\n");
 }
 static void clock_tick(void) {

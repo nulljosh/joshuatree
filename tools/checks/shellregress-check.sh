@@ -48,8 +48,7 @@ send() {
 }
 
 (
-    sleep 3
-    echo 'sendkey ctrl-alt-backspace'; sleep 1    # leave the GUI for the text shell (plain esc on a bare desktop is now a no-op, kernel.c gui_run)
+    python3 tools/checks/textshell.py "$WORKDIR/serial" || true
     send "heaptest"; sleep 2
     send "tasktest"; sleep 3
     send "preempttest"; sleep 3
@@ -59,7 +58,7 @@ send() {
     echo 'xp /4000xb 0x000b8000'
     sleep 1
     echo quit
-) | qemu-system-i386 -nic none -kernel kernel.elf -display none -monitor stdio > "$LOG" 2>&1
+) | qemu-system-i386 -nic none -kernel kernel.elf -display none -monitor stdio -serial "file:$WORKDIR/serial" > "$LOG" 2>&1
 
 python3 - "$LOG" "$VGA" <<'PYEOF'
 import re, sys

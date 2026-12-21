@@ -26,6 +26,7 @@ int avi_open(struct avi *a, const uint8_t *buf, uint32_t len);
 void avi_rewind(struct avi *a);
 /* Next video or audio chunk: 1 got one, 0 end of file (a cut-off last chunk counts as the end). */
 int avi_next(struct avi *a, struct avi_chunk *c);
-/* Audio chunk bytes to 8-bit unsigned mono, the format SYS_AUDIO takes. Returns samples written. */
-uint32_t avi_audio8(const struct avi *a, const uint8_t *in, uint32_t inlen, uint8_t *out, uint32_t outmax);
+/* Audio chunk bytes to signed 16-bit samples with the clip's own channels, as SYS_AUDIO takes them. Returns frames
+   written, at most outmax (a frame is achannels samples). */
+uint32_t avi_audio16(const struct avi *a, const uint8_t *in, uint32_t inlen, int16_t *out, uint32_t outmax);
 #endif

@@ -14,7 +14,12 @@ static int fail_tls, status = 200;
 static char response[4096];
 unsigned ticks(void) { return tick; }
 void kputs(const char *s) { (void)s; }
-unsigned net_get_gateway(void) { return 1; }
+static unsigned gateway = 1, leases; static int busy, tasks;
+unsigned net_get_gateway(void) { return gateway; }
+void net_dhcp_forget(void) { leases++; }
+int net_init(unsigned ip) { (void)ip; gateway = leases >= 2; return 1; }   /* the router answers the second time */
+int nettask_running(void) { return busy; }
+int nettask_behind(void (*fn)(void)) { tasks++; fn(); return 1; }
 int http_status_of(const char *raw, unsigned total) { (void)raw; (void)total; return status; }
 int http_body_start(const char *raw, unsigned total) {
     for (unsigned i = 0; i + 3 < total; i++) if (!memcmp(raw + i, "\r\n\r\n", 4)) return (int)i + 4;
@@ -58,6 +63,15 @@ int main(void) {
     win_nb = 1791549297UL; sync_date(valid); assert(boot_seen && !boot_on && !net_clock_utc()); win_nb = 0;
     win_na = 1791549295UL; sync_date(valid); assert(!net_clock_utc()); win_na = ~0UL;
     win_have = 0; sync_date(valid); assert(!net_clock_utc()); win_have = 1;
+    /* 2026-12-19, the board at --:-- until a restart: the address and the time are asked for again while the clock is unset */
+    gateway = 0; snprintf(response, sizeof response, "HTTP/1.0 200 OK\r\nDate: %s\r\n\r\n", valid);
+    net_clock_tick(0); tick += 9000; net_clock_tick(1); assert(!tasks);          /* not joined; then joined, the wait begins */
+    tick += 1499; net_clock_tick(1); assert(!tasks);
+    tick += 1; busy = 1; net_clock_tick(1); assert(!tasks); busy = 0;            /* somebody has the network */
+    net_clock_tick(1); assert(tasks == 1 && leases == 1 && !net_clock_utc());    /* no address yet */
+    tick += 2999; net_clock_tick(1); assert(tasks == 1);
+    tick += 1; net_clock_tick(1); assert(tasks == 2 && leases == 2 && net_clock_utc() == 1791549296UL);
+    tick += 90; net_clock_tick(1); tick -= 90; assert(tasks == 2);               /* set: it stops asking */
     sync_date(valid); assert(net_clock_utc() == 1791549296UL);
     sync_date("Fri, 09 Oct 2026 12:44:56 GMT"); assert(!boot_seen && !boot_on);   /* once set, normal checks at the clock */
     clock_utc0 = 1791549296UL;

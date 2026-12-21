@@ -125,7 +125,7 @@ static void edge(u8 *p, int s, int along, int n, int lim, int in, int hev, int k
 }
 
 struct mb { u8 limit, in, hev, inner, l[9], up[9]; };   /* its filter; which of its edge blocks had anything in them: 4 luma, 2 and 2 chroma, the DCs */
-static int vp8(const u8 *d, unsigned n, u8 **px, unsigned *pw, unsigned *ph) {
+static int vp8(const u8 *d, unsigned n, unsigned by, u8 **px, unsigned *pw, unsigned *ph) {
     if (n < 10 || d[0] & 1 || d[3] != 0x9d || d[4] != 1 || d[5] != 0x2a) return -2;
     unsigned w = (d[6] | (unsigned)d[7] << 8) & 0x3fff, h = (d[8] | (unsigned)d[9] << 8) & 0x3fff, first = (d[0] | (unsigned)d[1] << 8 | (unsigned)d[2] << 16) >> 5;
     if (!w || !h || w * h > WEBP_MOST || first > n - 10) return -2;
@@ -212,14 +212,19 @@ static int vp8(const u8 *d, unsigned n, u8 **px, unsigned *pw, unsigned *ph) {
         for (int i = 4; i < 16 && m->inner; i += 4) edge(y0 + i * ys, ys, 1, 16, lim, m->in, m->hev, k);
         if (!simple) for (int c = 0; c < 2; c++) { u8 *c0 = C[c] + (my * (unsigned)cs + mx) * 8; if (my) edge(c0, cs, 1, 8, lim + 4, m->in, m->hev, 2); if (m->inner) edge(c0 + 4 * cs, cs, 1, 8, lim, m->in, m->hev, 1); }
     }
-    u8 *o = kmalloc(w * h * 4); if (!o) { kfree(mem); return -1; }
-    *px = o; *pw = w; *ph = h;
+    unsigned ow = w / by, oh = h / by, all4 = by * by; u8 *o = ow && oh ? kmalloc(ow * oh * 4) : 0; if (!o) { kfree(mem); return -1; }
+    *px = o; *pw = ow; *ph = oh;
     int cw = (int)(w + 1) / 2, ch = (int)(h + 1) / 2;
-    for (int y = 0; y < (int)h; y++) for (int x = 0; x < (int)w; x++, o += 4) {   /* chroma at 9, 3, 3 and 1 sixteenths of the four nearest */
+    for (unsigned oy = 0; oy < oh; oy++) for (unsigned ox = 0; ox < ow; ox++, o += 4) {
+      unsigned sum[3] = { 0 };
+      for (int y = (int)(oy * by); y < (int)(oy * by + by); y++) for (int x = (int)(ox * by); x < (int)(ox * by + by); x++) {   /* chroma at 9, 3, 3 and 1 sixteenths of the four nearest */
         int cx = x >> 1, cy = y >> 1, nx = cx + (x & 1 ? 1 : -1), ny = cy + (y & 1 ? 1 : -1), uv[2]; if (nx < 0) nx = 0; if (nx >= cw) nx = cw - 1; if (ny < 0) ny = 0; if (ny >= ch) ny = ch - 1;
         for (int c = 0; c < 2; c++) { const u8 *r = C[c] + cy * cs, *r2 = C[c] + ny * cs; uv[c] = (9 * r[cx] + 3 * r[nx] + 3 * r2[cx] + r2[nx] + 8) >> 4; }
         int l = Y[y * ys + x] * 19077 >> 8, R = l + (uv[1] * 26149 >> 8) - 14234, G = l - (uv[0] * 6419 >> 8) - (uv[1] * 13320 >> 8) + 8708, B = l + (uv[0] * 33050 >> 8) - 17685;
-        o[0] = (u8)clip8(R >> 6); o[1] = (u8)clip8(G >> 6); o[2] = (u8)clip8(B >> 6); o[3] = 255;
+        sum[0] += (unsigned)clip8(R >> 6); sum[1] += (unsigned)clip8(G >> 6); sum[2] += (unsigned)clip8(B >> 6);
+      }
+      for (int c = 0; c < 3; c++) o[c] = (u8)(sum[c] / all4);
+      o[3] = 255;
     }
     kfree(mem); return 0;
 }
@@ -376,9 +381,10 @@ int webp_size(const unsigned char *d, unsigned n, unsigned *w, unsigned *h) {
     else { if (f.n < 10) return 0; *w = le(f.img + 6, 2) & 0x3fff; *h = le(f.img + 8, 2) & 0x3fff; }
     return *w && *h && *w * *h <= WEBP_MOST;
 }
-int webp_decode(const unsigned char *d, unsigned n, unsigned char **px, unsigned *w, unsigned *h) {
+int webp_decode(const unsigned char *d, unsigned n, unsigned char **px, unsigned *w, unsigned *h) { return webp_decode_by(d, n, 1, px, w, h); }
+int webp_decode_by(const unsigned char *d, unsigned n, unsigned by, unsigned char **px, unsigned *w, unsigned *h) {
     struct file f; *px = 0; if (!webp_size(d, n, w, h) || !find(d, n, &f)) return -2;
-    if (!f.lossless) { int r = vp8(f.img, f.n, px, w, h); if (!r && f.al) alpha(f.al, f.an, *px, *w, *h); return r; }
+    if (!f.lossless) { int r = vp8(f.img, f.n, f.al || !by ? 1 : by, px, w, h); if (!r && f.al) alpha(f.al, f.an, *px, *w, *h); return r; }
     struct br b = { f.img + 5, f.img + f.n, 0, 0, 0, 0 }; unsigned *o = vp8l(&b, *w, *h), m = *w * *h; u8 *q = o ? kmalloc(m * 4) : 0; int solid = !(f.img[4] >> 4 & 1);
     for (unsigned i = 0; q && i < m; i++) { q[i * 4] = (u8)(o[i] >> 16); q[i * 4 + 1] = (u8)(o[i] >> 8); q[i * 4 + 2] = (u8)o[i]; q[i * 4 + 3] = solid ? 255 : (u8)(o[i] >> 24); }
     give(&b); *px = q; return q ? 0 : o ? -1 : -3;

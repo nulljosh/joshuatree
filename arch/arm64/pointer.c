@@ -72,7 +72,7 @@ void con_fit(void) {   /* a resized Console or Terminal: the grid for the rectan
 }
 void console_frame(void) {   /* the i386 window frame, and a white well for the text */
     int s = (int)window_scale();
-    gui_draw_window_frame_st(win_lx, win_ly, win_lw, win_lh, cp == &term_p ? (term_index ? "Terminal 2" : "Terminal 1") : "Console", tl_state(0));
+    gui_draw_window_frame_st(win_lx, win_ly, win_lw, win_lh, cp == &term_p ? (ask_tui() ? "Samantha" : term_index ? "Terminal 2" : "Terminal 1") : "Console", tl_state(0));
     fb_rect((win_lx + 8) * s, (win_ly + 30) * s, (win_lw - 16) * s, (win_lh - 38) * s, CON_BG);
 }
 int term_front(void) { return cp == &term_p && !calc_front && !app_front && (con_live || !fb); }   /* with no screen at all, the UART is the Terminal */
@@ -157,9 +157,10 @@ void pane_open(struct pane *p) {   /* the Console or the Terminal in front, its 
 }
 void console_open(void) { pane_open(&con_p); }
 void con_tui_end(void) {   /* back to the shell: the Terminal's own text and prompt */
-    if (!con_rows_total()) return;
+    if (!con_rows_total()) { tui_face_rows = 0; face_mouth = -1; con_stage_drop(); return; }   /* behind another window: pane_draw lays it out when it is back */
     tui_face_rows = 0; face_mouth = -1;
     int held = cur_hold(), sc_ = (int)window_scale();
+    con_stage_off();
     cp->scrolled = 0;
     unsigned nl = con_nlines(), keep = con_rows > 1 ? (unsigned)con_rows - 1 : 1;
     cp->anchor = con_line_off(nl > keep ? nl - keep : 0);

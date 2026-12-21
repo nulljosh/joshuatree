@@ -72,21 +72,22 @@ def depths(c):
         while b: out.append(b); b = prev[b]
         return out[::-1]
     route = way((1, 1), (7, 5))[1:] + way((7, 5), (10, 3))[1:] + way((10, 3), (12, 9))[1:]   # two grubs, the box of shells, on toward the key
-    shot = [0.0]; step = [0]; hands = Hands(c); walk = []; won = [0.0]   # walk: the frames with nothing to shoot, shown quicker
+    shot = [-9]; step = [0]; hands = Hands(c); won = [0.0]; clock = []   # clock: a frame's number, and the hundredths of a second played by then (it starts with the first key)
     def sees(ax, ay, bx, by):
         n = int(max(abs(bx - ax), abs(by - ay)) * 8) + 1
         return all(grid[int(ay + (by - ay) * i / n)][int(ax + (bx - ax) * i / n)] == "." for i in range(n + 1))
     def turn():
-        x, y, a = (v for v in (p.px / ONE, p.py / ONE, p.ang)); foes = struct.iter_unpack("<10i", p.raw("foes", 40 * p.nfoes))
+        now = p.played / 100; clock.append((len(c.frames), p.played)); x, y, a = p.px / ONE, p.py / ONE, p.ang; foes = struct.iter_unpack("<10i", p.raw("foes", 40 * p.nfoes))
         live = [(math.hypot(f[0] / ONE - x, f[1] / ONE - y), f[0] / ONE, f[1] / ONE) for f in foes if f[3] > 0]
         near = min([f for f in live if f[0] < 4.2 and sees(x, y, f[1], f[2])], default=None)
-        while step[0] < len(route) - 1 and math.hypot(route[step[0]][0] + .5 - x, route[step[0]][1] + .5 - y) < .3: step[0] += 1
+        off = lambda k: math.hypot(route[k][0] + .5 - x, route[k][1] + .5 - y); ahead = range(step[0], min(step[0] + 6, len(route)))
+        step[0] = min(ahead, key=off); goal = min(step[0] + (off(step[0]) < .5), len(route) - 1)
+        for k in ahead:   # toward the furthest of the next cells with room to walk straight there, as a person goes, not from cell to cell
+            if k > goal and all(sees(x + i, y + j, route[k][0] + .5 + i, route[k][1] + .5 + j) for i in (-.22, .22) for j in (-.22, .22)): goal = k
         if step[0] >= len(route) - 1 and not near: return True
-        now = time.time()
-        if p.total >= 3:   # the third falls on camera, then the end
-            won[0] = won[0] or now; hands.set(); return now - won[0] > 1
-        if not near and now - shot[0] > .8: walk.append(len(c.frames))
-        tx, ty = (near[1], near[2]) if near else (route[step[0]][0] + .5, route[step[0]][1] + .5)
+        if p.total >= 2:   # the second falls on camera, then the end: at the game's own speed the walk to a third is long
+            won[0] = won[0] or now; hands.set(); return now - won[0] > .4
+        tx, ty = (near[1], near[2]) if near else (route[goal][0] + .5, route[goal][1] + .5)
         err = (math.atan2(ty - y, tx - x) * 128 / math.pi - a + 128) % 256 - 128; far = math.hypot(tx - x, ty - y)
         keys = ["left"] if err > 7 else ["right"] if err < -7 else []
         if near and not keys and far < 3.6:   # squared up: fire, and watch it fall
@@ -95,11 +96,11 @@ def depths(c):
             return
         if abs(err) < 24 and now - shot[0] > .5: keys.append("up")
         hands.set(*keys)
-    try: filmed(c, 60, turn)
+    try: filmed(c, 150, turn)
     finally: hands.set()
-    for i in walk:
-        if i < len(c.frames): c.frames[i] = (c.frames[i][0], c.frames[i][1] / 3)
-    print("depths: %d down, %d shells" % (p.total, p.ammo)); c.live(0.4); c.shut()
+    for (a, t0), (b, t1) in zip(clock, clock[1:]):   # each picture is held as long as the game's clock ran, not as QEMU ran, and at half speed: a first look at a maze needs longer than a player does (Joshua: "he rips through")
+        for i in range(a, min(b, len(c.frames))): c.frames[i] = (c.frames[i][0], 2 * (t1 - t0) / 100 / (b - a))
+    print("depths: %d down, %d shells, %.1f s played" % (p.total, p.ammo, p.played / 100)); c.live(0.4); c.shut()
     if p.total < 2: raise RuntimeError("depths: played badly, %d down" % p.total)
 
 

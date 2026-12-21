@@ -17,6 +17,8 @@ card is absent: serial says "sb16: not found" and the boot still reaches
 the shell (no hang in the detect path).
 """
 import math, os, struct, subprocess, sys, tempfile, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from textshell import to_shell
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 os.chdir(ROOT)
@@ -38,9 +40,7 @@ def boot(extra, work, commands):
          "-monitor", "stdio", "-serial", f"file:{serial}", *extra],
         stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, text=True)
     try:
-        time.sleep(4)
-        q.stdin.write("sendkey ctrl-alt-backspace\n"); q.stdin.flush()   # leave the GUI for the text shell (plain esc on a bare desktop is now a no-op, kernel.c gui_run)
-        time.sleep(1)
+        to_shell(lambda s: (q.stdin.write(s), q.stdin.flush()), serial)
         for line in commands:
             q.stdin.write(line + "\n"); q.stdin.flush()
             time.sleep(0.05)

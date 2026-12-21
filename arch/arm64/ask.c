@@ -105,6 +105,7 @@ static unsigned tui_n, tui_up;       /* history lines held; how many lines the v
 void sam_command(const char *q, unsigned n);
 static void voice_fetch(const char *t, unsigned k);   /* [[say]]: her voice from the service */
 static int vm_key(unsigned code, unsigned value);
+static int vm_state;
 static void vm_poll(void);
 unsigned hear_fake(short *pcm, unsigned max);   /* main.c */
 static void tui_enter(void);
@@ -116,9 +117,9 @@ static void prompt_row(const char *s, unsigned n);   /* the bottom row: the shel
 void tui_log(const char *s);       /* main.c: a line to the UART only */
 int con_rows_total(void);          /* main.c: text rows in the Terminal window, 0 when there is no window to draw in */
 void con_tui_begin(void);
-void con_tui_rows(const char *const *rows, unsigned n);
+void con_tui_rows(const char *const *rows, const unsigned char *mine, unsigned n);
 void con_tui_input(const char *p, const char *s, unsigned n);
-void con_tui_end(void);
+void con_tui_end(void); void sam_fill(int on);   /* windows.c: her window fills the screen, and the Terminal's goes back */
 static int pw_on;            /* a password prompt is up (cmd.c asked for one): see ask_password */
 static char pw_label[56];
 static char sam_q[ASK_MAX + 1];
@@ -143,7 +144,9 @@ void ask_password(const char *label) {
 }
 static void tui_forget(void);
 static void sam_drop(void);
+static void know_wipe(void);
 void ask_forget(void) {   /* main.c's login_show: a sign-out takes any half-typed password, the lines being typed and the chat history with it */
+    know_wipe();
     sam_drop();
     pw_on = 0; cmd_password_cancel();
     for (unsigned c = 0; c < 2; c++) {
@@ -232,7 +235,7 @@ int ask_key(unsigned code, unsigned value) {
         return 1;
     }
     if (tui_on && (code == 103 || code == 108)) { if (value) tui_move(code == 103); return 1; }   /* Up and Down scroll the history */
-    if (code == KEY_ESC) { if (value && (ac->pending || sam_state)) stop_flag = 1; return 0; }
+    if (code == KEY_ESC) { if (value && (ac->pending || sam_state || vm_state == 5)) stop_flag = 1; return 0; }
     if (vm_key(code, value)) return 1;         /* voice mode: a held Space is not a space */
     int typed = code < 58 && plain[code];
     if (!typed && code != KEY_BACKSPACE && code != KEY_ENTER && code != KEY_KPENTER) return 0;
@@ -310,7 +313,7 @@ void say_wrapped(const char *prefix, const char *s, unsigned n) {   /* browser.c
    A [[ ]] line it does not know is recorded as ACT_UNKNOWN (the kernel logs and ignores it); a long one, a fifth one,
    or one inside a sentence stays as plain text. */
 #define ACT_MAX 4
-#define ACT_LEN 80
+#define ACT_LEN 320   /* 30.4.0: an email's words fit (80 before) */
 #define ACT_UNKNOWN 0
 #define ACT_NOTE 1
 #define ACT_LED 2
@@ -331,12 +334,31 @@ struct plugin { const char *name, *arg, *help; void (*run)(const char *text, uns
 void nimble_say(const char *q, unsigned n);   /* nimble.c: ask Nimble and print the answer and its sources */
 void shortcut_act(const char *q, unsigned n);   /* below, 11.4.0: save a shortcut under a name the person typed */
 void remind_act(const char *q, unsigned n);     /* below, 16.2.0: a line in Reminders */
+void event_act(const char *q, unsigned n); void watch_act(const char *q, unsigned n);   /* below, 30.2.0: a day in Calendar, a symbol in Stocks */
+void town_act(const char *q, unsigned n); void mail_act(const char *q, unsigned n); void play_act(const char *q, unsigned n);   /* below, 30.4.0: Weather's town, a draft in Mail, a song in Music */
+void plan_act(const char *q, unsigned n);   /* samplan.h */
+void set_act(const char *q, unsigned n);    /* 30.8.0, below: samset.h */
+void see_act(const char *q, unsigned n); void show_act(const char *q, unsigned n);   /* below, for 33: her eyes */
+void know_act(const char *q, unsigned n); void forget_act(const char *q, unsigned n);   /* below, 30.5.0: her memory */
 static const struct plugin plugins[] = {
     { "nimble", "QUESTION", "web answer with sources", nimble_say },
     { "shortcut", "NAME = CMD; CMD", "save a shortcut", shortcut_act },
     { "remind", "TEXT", "adds TEXT (under 48 characters) to the Reminders list; it does not ring", remind_act },
+    { "event", "DAY | TEXT", "adds TEXT (under 40 characters) to Calendar; DAY in the person's words (friday, jan 5), never worked out", event_act },
+    { "watch", "SYMBOL", "adds a ticker symbol to the Stocks list", watch_act },
+    { "town", "TOWN", "the town the Weather app shows (here: where the Pi is)", town_act },
+    { "mail", "ADDRESS | SUBJECT | TEXT", "writes an email and leaves it unsent in Mail; the person sends it. Only to an address they typed", mail_act },
+    { "play", "SONG", "plays a song from the card in Music", play_act },
+    { "remember", "FACT", "keeps a fact about the person, in their own words, when they ask you to remember it", know_act },
+    { "forget", "FACT", "drops a fact you were asked to remember, when they ask", forget_act },
+    { "set", "NAME VALUE", "changes a setting: wallpaper, theme (light, dark, auto, midnight, graphite, contrast), accent, glass, dock (5 to 25), magnify, screen saver (minutes), pointer, natural scrolling, focus, language", set_act },
+    { "screen", "", "reads the words in the window in front, each with a number", see_act },
+    { "show", "N", "puts a ring round number N of the newest list, to point at it; it never clicks", show_act },
+    { "plan", "STEP | STEP", "does two to eight things one after another and checks each; a STEP is a plain request the Pi does by itself, like set my weather to Squamish, remind me to pack, play Hello, open Notes", plan_act },
 };
 #define PLUGIN_N ((unsigned)(sizeof plugins / sizeof plugins[0]))
+#define KNOWN_MAX 2200           /* her memory: twenty facts of a hundred letters and the words before them */
+#define SYS_MORE 4400            /* after SAM_SYSTEM: the language, the Pi's status, every plugin's line and her memory */
 #define ACT_PLUGIN 16            /* ACT_PLUGIN + i is plugins[i] */
 static int act_kind[ACT_MAX];
 static char act_text[ACT_MAX][ACT_LEN + 1];
@@ -350,6 +372,10 @@ static int act_word(const char *p, unsigned m, const char *w, int kind, unsigned
     unsigned l = 0; while (w[l]) l++;
     if (m > l + 1 && starts(p, m, w) && p[l] == ' ') { *skip = l + 1; return kind; }
     return 0;
+}
+static int act_bare(const char *p, unsigned m, unsigned i, unsigned *skip) {   /* plugins[i] when it takes no words: [[screen]] */
+    if (plugins[i].arg[0] || !starts(p, m, plugins[i].name) || plugins[i].name[m]) return 0;
+    *skip = m; return ACT_PLUGIN + (int)i;
 }
 static unsigned take_actions(char *s, unsigned n) {
     unsigned o = 0, i = 0;
@@ -371,7 +397,7 @@ static unsigned take_actions(char *s, unsigned n) {
                      && !(kind = act_word(p, m, "app", ACT_APP, &skip))
                      && (kind = act_word(p, m, "browse", ACT_BROWSE, &skip))
                      && !starts(p + skip, m - skip, "http://") && !starts(p + skip, m - skip, "https://")) kind = ACT_UNKNOWN;
-            for (unsigned i = 0; kind == ACT_UNKNOWN && i < PLUGIN_N; i++) kind = act_word(p, m, plugins[i].name, ACT_PLUGIN + (int)i, &skip);
+            for (unsigned i = 0; kind == ACT_UNKNOWN && i < PLUGIN_N; i++) if (!(kind = act_bare(p, m, i, &skip))) kind = act_word(p, m, plugins[i].name, ACT_PLUGIN + (int)i, &skip);
             if (kind == ACT_LED || kind == ACT_STATUS || kind == ACT_LIST) skip = m;   /* no text */
             if (kind == ACT_UNKNOWN) skip = 0;           /* keep the whole marker, so the log says what was ignored */
             unsigned k = 0;
@@ -449,24 +475,32 @@ static unsigned put_dec(char *o, unsigned long v) {   /* decimal digits of v at 
     while (n) o[k++] = t[--n];
     return k;
 }
-/* The local model (llm.c): `llm PROMPT` at the Terminal's prompt, and Samantha's answer when the service cannot be reached. */
-int llm_generate(const char *prompt, unsigned n, char *out, unsigned cap, unsigned *npos, unsigned *tps10);
-static void local(const char *q, unsigned n) {
-    static char out[2048];
-    unsigned npos, tps10;
-    kputs("llm: thinking\n");
-    int got = llm_generate(q, n, out, sizeof out, &npos, &tps10);
-    if (got == -1) { kputs("llm: no model in this build\n"); return; }
-    if (got == -2) { kputs("llm: out of memory\n"); return; }
-    if (got == -3) { kputs("llm: the model files are bad\n"); return; }
-    if (got == -4) { kputs("llm: prompt too long\n"); return; }
-    say_wrapped("", out, (unsigned)got);
-    kputs("llm: "); kdec(npos); kputs(" tokens, "); kdec(tps10 / 10); kputs("."); kdec(tps10 % 10); kputs(" tok/s\n");
+/* Samantha on the Pi itself (28.1.0): llm.c runs a chat model off the card, llm_card.c loads it. She answers with it when the
+   service cannot be reached, and `llm QUESTION` asks it whatever the network does. It runs where the network's wait does, in
+   sam_net beside the desktop, so a window still moves while she thinks. */
+#include "llm.h"
+static int turn_local, only_local;                         /* this turn is the Pi's own; `llm` asked for that */
+static int said_here;                                      /* 30.0.1: the last answer was the Pi's own, for the chat view's header */
+static struct llm_stat turn_stat;
+int llm_quit(void) { return stop_flag; }
+static void local_said(const char *s, int n) {
+    said_here = n >= 0;
+    if (n >= 0) {
+        say_wrapped("sam: ", s, (unsigned)n);
+        kputs("llm: "); kdec(turn_stat.made); kputs(" tokens, "); kdec(turn_stat.tps10 / 10); kputs("."); kdec(turn_stat.tps10 % 10); kputs(" a second, on this computer\n");
+        return;
+    }
+    kputs(n == -1 ? "llm: no model on the card; llm get fetches one, about 530 MB\n" : n == -2 ? "llm: the model needs a Pi with 4 GB of memory\n" : n == -3 ? "llm: JT/SAMANTHA.LLM is damaged or unfinished; llm get fetches it again\n" :
+          n == -4 ? "llm: that question is too long\n" : n == -5 ? "llm: the card stopped answering\n" : "sam: stopped\n");
 }
-int llm_present(void);
 
 static const char *said; static unsigned said_n;   /* the answer she says out loud (voice mode) */
-static void fallback(const char *q, unsigned n) { if (llm_present()) local(q, n); }   /* the service did not answer */
+static int turn_due;                                       /* the task is still to start */
+static int fallback(void) {   /* the service did not answer: 1 when the Pi's own model will */
+    if (!llm_have()) return 0;
+    if (!llm_loaded()) kputs("sam: waking the model on the card, a moment the first time\n");
+    return turn_local = turn_due = 1;
+}
 
 static unsigned pi_status(char *st) {   /* "ip 10.0.0.189, utc 1791..., wifi 3/3" into st (80 bytes), returns its length */
     unsigned k = 0, ip = net_get_ip(); unsigned long u = net_clock_utc();
@@ -583,9 +617,10 @@ static unsigned ask_ticks(void) { return wants_app() ? 2 * ASK_TICKS : ASK_TICKS
 /* One turn to the service: the question (or an action's results) joins the history and the whole conversation goes out.
    The answer's length with *ans in reply, -1 when the service never answered (the caller tries the local model) and
    -2 for a failure it already printed. */
+static char turn_known[KNOWN_MAX]; static unsigned turn_known_n;   /* what she was asked to remember, read off the card before the wait starts: nothing beside the desktop touches the card */
 static int direct_post(const struct samd_service *sv, const char *q, unsigned n, char *reply, char **ans) {
-    static char sys[sizeof SAM_SYSTEM + 512];
-    static char req[SAMD_HIST_MAX + 2 * sizeof SAM_SYSTEM + 2048];
+    static char sys[sizeof SAM_SYSTEM + SYS_MORE];   /* what does not fit is dropped without a word: pi-actions-check.py counts the plugins' lines against it */
+    static char req[SAMD_HIST_MAX + 2 * sizeof SAM_SYSTEM + SYS_MORE + 1024];
     unsigned sn = 0, k = 0;
     for (const char *p = SAM_SYSTEM; *p; p++) sys[sn++] = *p;
     if (sam_named()) {   /* the Pi's address, clock and Wi-Fi go only to a service someone chose, never to the public default */
@@ -600,9 +635,10 @@ static int direct_post(const struct samd_service *sv, const char *q, unsigned n,
         sys[sn++] = '.';
     }
     for (unsigned i = 0; i < PLUGIN_N; i++) {   /* the plugin actions */
-        const char *parts[] = {" [[", plugins[i].name, " ", plugins[i].arg, "]] ", plugins[i].help, "."};
+        const char *parts[] = {" [[", plugins[i].name, plugins[i].arg[0] ? " " : "", plugins[i].arg, "]] ", plugins[i].help, "."};
         for (unsigned j = 0; j < 7; j++) for (const char *c = parts[j]; *c && sn < sizeof sys - 1; c++) sys[sn++] = *c;
     }
+    for (unsigned i = 0; i < turn_known_n && sn < sizeof sys - 1; i++) sys[sn++] = turn_known[i];   /* 30.5.0 */
     samd_hist_add(&ac->hist, "user", q, n);
     /* the body goes in after room for the head, then the head is written in front of it: the body's length is only
        known once it is built */
@@ -841,17 +877,156 @@ int ask_command(const char *q, unsigned n) {   /* cmd.c, before the browser: "st
     return slash(q, n);
 }
 void ask_claude(const char *q, unsigned n) {   /* cmd.c: `llm PROMPT` */
-    if (n > 4 && q[0] == 'l' && q[1] == 'l' && q[2] == 'm' && q[3] == ' ') local(q + 4, n - 4);
+    if (n == 7 && starts(q, n, "llm get")) { llm_get(); return; }
+    if (n == 8 && starts(q, n, "llm stop")) { llm_get_stop(); return; }
+    if (llm_get_say()) return;                 /* the new one is arriving where the old one was */
+    if (n <= 4) { kputs(llm_loaded() ? llm_name() : llm_have() ? "a model is on the card; llm QUESTION asks it" : "no model on the card; llm get fetches one, about 530 MB"); kputs("\n"); return; }
+    if (sam_state) { kputs("sam: still thinking\n"); return; }
+    q += 4; n -= 4; if (n > ASK_MAX) n = ASK_MAX;
+    for (unsigned i = 0; i < n; i++) sam_q[i] = q[i];
+    sam_qn = n; sam_state = 1; only_local = 1;
 }
 int ask_busy(void) { return sam_state != 0; }   /* cmd.c: `sam` is waiting on the service, so the network and the heap are taken */
 #include "samlocal.h"   /* 15.12.0: sums, the weather, the time, the date and "open X", answered here */
 void remind_act(const char *q, unsigned n) { const char *why = l_kept(0, q, n); kputs("remind: "); kputs(why); kputs("\n"); result_puts(why); result_puts("\n"); }
+static void act_said(const char *what, const char *why) { kputs(what); kputs(": "); kputs(why); kputs("\n"); result_puts(why); result_puts("\n"); }
+/* 30.3.0: the day comes as the person said it and is worked out here: the service is never told this Pi's date, so it could only
+   guess one. "YYYY-MM-DD TEXT", what 30.2.0 asked for, still works. */
+void event_act(const char *q, unsigned n) {
+    long day = 0, today = cal_utc() ? (long)(cal_local() / 86400) : 0; unsigned cut = 0, i; l_n = 0;
+    while (cut < n && q[cut] != '|') cut++;
+    if (cut == n) { cut = n > 11 && q[4] == '-' && q[10] == ' ' ? 10 : 0; }
+    for (i = cut + 1; i < n && q[i] == ' '; ) i++;
+    unsigned dn = cut; while (dn && q[dn - 1] == ' ') dn--;
+    int hit = dn && i < n ? l_date(q, dn, today, &day) : 0;
+    if (!hit) { act_said("event", "it needs a day and a name"); return; }
+    if (hit == 2) { l_put("Is that "); l_day(day, 0); l_put(" or "); l_day(day + 7, 0); l_put("? Say it with the date."); }
+    else l_event(q + i, n - i, day);
+    act_said("event", l_out);
+}
+void watch_act(const char *q, unsigned n) {
+    char s[12]; unsigned k = 0;
+    for (; k < n && k < 10; k++) { char c = q[k]; if (c >= 'a' && c <= 'z') c -= 32; if (!((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' || c == '-')) break; s[k] = c; }
+    s[k] = 0;
+    int r = !k || k < n ? -1 : watch_set(s, k, 1);
+    act_said("watch", r < 0 ? "that is not a symbol" : r == 1 ? "It's in Stocks." : r == 2 ? "Stocks holds eight. Take one off first." : r == 3 ? "It is there already." : "The card did not take it.");
+}
+/* 30.4.0. The weather is fetched here in one go, as [[browse]] is: the turn is over and the next one waits for these words. */
+void set_act(const char *q, unsigned n) { l_n = 0; act_said("set", t_do(q, n) ? l_out : "that is not a setting with that value"); }   /* 30.8.0 */
+void town_act(const char *q, unsigned n) {
+    int here = n == 4 && starts(q, n, "here"); l_n = 0;
+    if (!here && !l_town_ok(q, n)) { act_said("town", "that is not a town"); return; }
+    if (!sd_ready()) { act_said("town", "There is no card in, so I can't keep that."); return; }
+    unsigned k = 0; for (; !here && k < n; k++) wx_town[k] = q[k];
+    wx_town[k] = 0; wx_tomorrow = 0; wx_keep = here ? 2 : 1;
+    if (here && !town_set("", 0)) { wx_keep = 0; act_said("town", "The card did not take it."); return; }
+    if (!here || feeds_weather_stale()) wx_fetch();
+    l_weather_text(); act_said("town", l_out);
+}
+void mail_act(const char *q, unsigned n) {   /* ADDRESS | SUBJECT | TEXT, only to an address the person typed (Turing's law 12, as [[save]]): a page she read cannot pick one */
+    unsigned a = 0, b, e, i; char to[64];
+    while (a < n && q[a] != '|') a++;
+    for (e = a; e && q[e - 1] == ' '; ) e--;
+    if (a == n || !l_address(q, e)) { act_said("mail", "it needs one address, a subject and the words"); return; }
+    for (i = 0; i < e; i++) to[i] = q[i];
+    to[e] = 0;
+    if (!named_in(sam_q, sam_qn, to)) { act_said("mail", "refused, the person did not type that address"); return; }
+    for (a++; a < n && q[a] == ' '; ) a++;
+    for (b = a; b < n && q[b] != '|'; ) b++;
+    for (e = b; e > a && q[e - 1] == ' '; ) e--;
+    if (b < n) for (b++; b < n && q[b] == ' '; ) b++;
+    else { b = a; e = a; }                     /* no second bar: the words alone */
+    if (b >= n) { act_said("mail", "it has no words"); return; }
+    act_said("mail", l_drafted(to, i, q + a, e - a, q + b, n - b));
+}
+void play_act(const char *q, unsigned n) { l_n = 0; act_said("play", l_played(q, n) ? l_out : "no song on the card is called that"); }
+void menubar_notify(const char *message);      /* desk.c */
+static unsigned turn_step;                     /* her answers to this question so far */
+#include "samplan.h"     /* 30.7.0: several things asked at once, done and checked one by one */
+/* For 33. What she sees is the words of the window in front, numbered (samsee.h). They are data: Turing says so to the model. */
+void see_start(void); int see_ready(void); const char *see_name(void); unsigned see_words(void); const char *see_word_at(unsigned i); int see_show(unsigned i); int see_press(unsigned i); int see_any(void);   /* samsee.h */
+static int see_hold, see_tried, see_ask;                /* a look is under way: 1 for her, 2 for a question the Pi answers; it found nothing, so she is asked */
+void see_act(const char *q, unsigned n) { (void)q; (void)n; see_hold = 1; see_start(); kputs("pi: looking at the screen\n"); result_puts("looked\n"); }
+static void see_list(void) {                   /* into the result she gets next, and not onto the Terminal: it can be forty lines */
+    const char *w = see_name(); unsigned k = see_words(), i = 0; char d[8];
+    capturing = 1;
+    if (!w) { result_puts("No app is open, only the Terminal.\n"); capturing = 0; return; }
+    result_puts("The front window is "); result_puts(w); result_puts(k ? ". On it, as number and words:\n" : ". It shows no words I can read.\n");
+    for (; i < k && rlen < RESULT_MAX - 80; i++) { d[put_dec(d, i + 1)] = 0; result_puts(d); result_puts(" "); result_puts(see_word_at(i)); result_puts("\n"); }
+    if (i < k) result_puts("and more below\n");
+    capturing = 0;
+}
+void show_act(const char *q, unsigned n) {
+    unsigned v = 0, i = 0; while (i < n && q[i] >= '0' && q[i] <= '9' && v < 1000) v = v * 10 + (unsigned)(q[i++] - '0');
+    const char *t = v ? see_word_at(v - 1) : 0;
+    if (!t || i < n || !see_show(v - 1)) { act_said("show", "there is no such number on the list"); return; }
+    act_said("show", t);
+}
+/* "which button makes a new note", "where is Search", "what is on my screen": answered from the window itself, with or without a network. */
+static const char *see_q; static unsigned see_qn;   /* what is to be pressed, its verb gone: "Press New Note" is no better a match for it */
+static int l_look(const char *q, unsigned n) {
+    static const char *const what[] = {"what's on my screen", "what is on my screen", "whats on my screen", "what's on the screen", "what is on the screen", "what am i looking at", "what app is this", "what app is open", "what window is this", "which app is open", "which app is this", "can you see my screen", "read the screen", "look at my screen"};
+    static const char *const where[] = {"where is", "where's", "wheres", "where are", "where do i", "which button", "what button", "what do i press", "what do i click", "which one do i press", "show me where", "point to", "point at"};
+    const char *p = q; unsigned m = n;
+    while (m && (p[m - 1] == '?' || p[m - 1] == '.' || p[m - 1] == ' ')) m--;
+    see_ask = 0;
+    for (unsigned i = 0; i < sizeof what / sizeof *what; i++) if (l_starts(p, m, what[i]) == m) see_ask = 1;
+    if (!see_ask && l_lead(&p, &m, L_OF(where))) see_ask = 2;
+    static const char *const press[] = {"press the", "click on the", "click on", "click the", "tap on the", "tap on", "tap the", "press", "click", "tap", "hit the", "push the"};
+    if (!see_ask && see_any() && l_lead(&p, &m, L_OF(press)) && m) { see_ask = 3; see_q = p; see_qn = m; }   /* 30.10.0, for 40: "press New Note" presses it */
+    return see_ask && (see_ask == 1 || see_any());
+}
+static int l_saw(void) {
+    const char *w = see_name(); unsigned k = see_words(), best = 0, at = 0; l_n = 0;
+    if (see_ask == 1) {
+        if (!w) { l_put("No app is open, only the Terminal."); return l_say(); }
+        l_put(w); l_put(k ? " is open. It says: " : " is open, with no words I can read.");
+        for (unsigned i = 0; i < k && i < 12 && l_n + 60 < sizeof l_out; i++) { if (i) l_put(", "); l_put(see_word_at(i)); }
+        if (k) l_put(k > 12 ? " and more." : ".");
+        return l_say();
+    }
+    for (unsigned i = 0; i < k; i++) {         /* the name with the most words of it in the question, every word of it there: "New Note" for "make a new note" */
+        const char *t = see_word_at(i); unsigned l = 0, j = 0, hit = 0, miss = 0; char o[24];
+        while (t[l]) l++;
+        while (k_word(t, l, &j, o)) { if (see_ask == 3 ? k_has(see_q, see_qn, o) : k_has(sam_q, sam_qn, o)) hit++; else miss++; }
+        if (!miss && hit > best && hit <= 5) { best = hit; at = i; }
+    }
+    if (!best || !w) return 0;
+    const char *t = see_word_at(at); char note[64]; unsigned o = 0;
+    for (const char *p = "Press "; *p; p++) note[o++] = *p;
+    for (unsigned i = 0; t[i] && o < sizeof note - 1; i++) note[o++] = t[i];
+    note[o] = 0;
+    if (see_ask == 3) {
+        if (see_press(at)) { l_put("Pressed "); l_put(t); l_put(" in "); l_put(w); l_put("."); return l_say(); }
+        l_put("In "); l_put(w); l_put(", press "); l_put(t); l_put(". I can only show it there, so I put a ring round it.");
+        see_show(at); return l_say();
+    }
+    l_put("In "); l_put(w); l_put(", press "); l_put(t); l_put(". I put a ring round it.");
+    if (see_show(at)) menubar_notify(note);    /* the window may now be over the Terminal, so it is said in the menu bar too */
+    return l_say();
+}
+static void know_wipe(void) { samd_wipe(k_last, sizeof k_last); samd_wipe(turn_known, sizeof turn_known); turn_known_n = 0; }   /* the next person is told nothing of this one's */
+/* 30.5.0. A page or a file she read must not be able to plant a fact that every later question carries, so each word of it has to be one
+   the person has just typed. */
+void know_act(const char *q, unsigned n) {
+    char w[24]; unsigned said_it = 0, other = 0; l_n = 0;
+    for (unsigned i = 0; k_word(q, n, &i, w); ) if (!k_in(w, K_SMALL " their his her they he she has user person ")) { if (k_has(sam_q, sam_qn, w)) said_it++; else other++; }
+    act_said("remember", !said_it || other ? "refused, those are not the person's own words" : k_keep(q, n));
+}
+void forget_act(const char *q, unsigned n) {
+    l_n = 0;
+    if (!k_has(sam_q, sam_qn, "forget") && !k_has(sam_q, sam_qn, "remember")) { act_said("forget", "refused, the person did not ask"); return; }
+    int k = mem_load(), f = k > 0 ? k_find(q, n, k) : -1;
+    if (f < 0) { act_said("forget", "there is no such fact"); return; }
+    k_forget(f); act_said("forget", l_out);
+}
 /* ---- The chat view. Lines are kept as plain text, already wrapped; the window shows the newest ones above the input row. */
 #define TUI_LINES 160
 #define TUI_W 64
-static char tui_h[TUI_LINES][TUI_W];
+static char tui_h[TUI_LINES][TUI_W]; static unsigned char tui_by[TUI_LINES]; static int tui_mine;   /* 30.13.0: 1 for a line you said, wrapped ones too */
+static char mime[400]; static unsigned mime_n, mime_t0; static int mime_m, mime_hers;   /* mime_line, below */
 static void tui_forget(void) {
-    accounts_wipe(tui_h, sizeof tui_h);
+    accounts_wipe(tui_h, sizeof tui_h); accounts_wipe(mime, sizeof mime); mime_n = 0; mime_m = mime_hers = 0;
     tui_n = 0; tui_up = 0;
     if (!sam_state) tui_on = 0;                  /* a chat view with nothing in flight is closed; an answer still coming keeps its view */
 }
@@ -870,12 +1045,12 @@ static unsigned tui_body(void) { unsigned r = (unsigned)con_rows_total(); return
 static unsigned tui_total(void) { return tui_n + (sam_state ? 1 : 0); }                                           /* the thinking marker is a row too */
 static void tui_paint(int full) {
     static char head[TUI_W + 8], rule[TUI_W + 8], think[TUI_W + 8];
-    static const char *rows[96];
+    static const char *rows[96]; static unsigned char mine[96];
+    if (full) con_tui_begin();   /* first: it settles how many rows there are */
     unsigned R = (unsigned)con_rows_total(), w = tui_width(), body = tui_body(), total = tui_total();
     const struct samd_service *sv = sam_service();   /* 15.2.0: the service, when she is asked through it first */
     char right[24]; unsigned rn = 0;
-    if (sv) { for (const char *p = sv->host; *p && rn < 22; p++) right[rn++] = *p; }
-    else for (const char *p = "local only"; *p; p++) right[rn++] = *p;
+    for (const char *p = sv && !said_here ? sv->host : "on this computer"; *p && rn < 22; p++) right[rn++] = *p;
     right[rn] = 0;
     for (unsigned i = 0; i < w; i++) { head[i] = ' '; rule[i] = '-'; }
     head[w] = rule[w] = 0;
@@ -887,10 +1062,9 @@ static void tui_paint(int full) {
     if (tui_up > max_up) tui_up = max_up;
     unsigned end = total - tui_up, start = end > body ? end - body : 0;
     rows[0] = head; rows[1] = rule;
-    for (unsigned r = 2; r < R && r < 96; r++) rows[r] = 0;
-    for (unsigned i = start; i < end && 2 + (i - start) < 96; i++) rows[2 + (i - start)] = i < tui_n ? tui_h[i] : think;
-    if (full) con_tui_begin();
-    con_tui_rows(rows, R < 96 ? R : 96);
+    for (unsigned r = 2; r < R && r < 96; r++) { rows[r] = 0; mine[r] = 0; }
+    for (unsigned i = start; i < end && 2 + (i - start) < 96; i++) { rows[2 + (i - start)] = i < tui_n ? tui_h[i] : think; mine[2 + (i - start)] = i < tui_n && tui_by[i]; }
+    con_tui_rows(rows, mine, R < 96 ? R : 96);
     { unsigned same = 1, i = 0; for (; head[i] || tui_head_last[i]; i++) if (head[i] != tui_head_last[i]) { same = 0; break; }
       if (!same || full) { for (i = 0; head[i]; i++) tui_head_last[i] = head[i]; tui_head_last[i] = 0; tlog("head ", head); } }
     { char v[40]; unsigned n = 0;
@@ -910,8 +1084,28 @@ static void prompt_row(const char *s, unsigned n) {
     con_tui_input("you: ", s, n);
     tlog("input you: ", line);
 }
+/* 30.13.0, Joshua: "she should be animated when she responds". With no service there is no voice, so her mouth had nothing to
+   follow. She mouths the answer instead: the letters at the pace of speech, wide on a vowel, shut on b, m and p. */
+static void mime_line(const char *l) {   /* a line of the conversation: hers is hers until yours */
+    unsigned n = 0; while (l[n]) n++;
+    if (starts(l, n, "you: ")) { mime_hers = 0; mime_n = 0; return; }
+    if (starts(l, n, "sam: ")) { mime_hers = 1; mime_n = 0; mime_t0 = ticks(); l += 5; }
+    if (!mime_hers) return;
+    if (mime_n && mime_n < sizeof mime) mime[mime_n++] = ' ';
+    while (*l && mime_n < sizeof mime) mime[mime_n++] = *l++;
+}
+static int mime_level(unsigned now) {   /* 0 to 100, eased; 0 when she has said it */
+    unsigned at = (now - mime_t0) * 13 / 100; int want = 0;
+    if (at < mime_n) {
+        char c = mime[at] | 32;
+        want = c == 'a' || c == 'o' ? 100 : c == 'e' || c == 'i' || c == 'u' || c == 'y' ? 80 : c == 'b' || c == 'm' || c == 'p' || c == 'f' || c == 'v' ? 0 : c >= 'a' && c <= 'z' ? 30 : mime[at] >= '0' && mime[at] <= '9' ? (at & 1 ? 25 : 75) : 0;
+    } else if (mime_m < 4) { mime_n = 0; return mime_m = 0; }
+    return mime_m += (want - mime_m) * 7 / 10;
+}
 static void tui_commit(const char *l) {
-    if (tui_n == TUI_LINES) { for (unsigned i = 1; i < TUI_LINES; i++) for (unsigned k = 0; k < TUI_W; k++) tui_h[i - 1][k] = tui_h[i][k]; tui_n--; }
+    mime_line(l);
+    if (tui_n == TUI_LINES) { for (unsigned i = 1; i < TUI_LINES; i++) for (unsigned k = 0; k < TUI_W; k++) tui_h[i - 1][k] = tui_h[i][k]; for (unsigned i = 1; i < TUI_LINES; i++) tui_by[i - 1] = tui_by[i]; tui_n--; }
+    tui_by[tui_n] = tui_mine || (l[0] == 'y' && l[1] == 'o' && l[2] == 'u' && l[3] == ':');
     unsigned k = 0; for (; l[k] && k < TUI_W - 1; k++) tui_h[tui_n][k] = l[k];
     tui_h[tui_n++][k] = 0;
     tlog("line ", l);
@@ -921,6 +1115,9 @@ static int tui_chatter(const char *l) {   /* progress lines that belong to the U
     if (starts(l, n, "agent: step ") || starts(l, n, "samantha: thinking")
         || starts(l, n, "samantha: asking ") || starts(l, n, "tls: ") || starts(l, n, "browser: dns ok") || starts(l, n, "browser: tcp ok")
         || starts(l, n, "browser: tls ok") || starts(l, n, "browser: http 200") || starts(l, n, "browser: body ")) return 1;   /* 15.8.2: the service path's and tls_ask's too */
+    /* 30.0.1: nor what she did to answer with no network. Why there is no service shows only when nothing on the card will answer instead */
+    if ((starts(l, n, "llm: ") || starts(l, n, "hear: ")) && n > 6 && ((l[5] >= '0' && l[5] <= '9') || (l[6] >= '0' && l[6] <= '9'))) return 1;
+    if (starts(l, n, "samantha: ") && !starts(l, n, "samantha: JT/") && !starts(l, n, "samantha: the question")) return llm_have();
     if (!starts(l, n, "sam: ")) return 0;                         /* "sam: 3.2s (find 0.1, tls 0.2, wait 2.9)" */
     unsigned i = 5; while (i < n && l[i] >= '0' && l[i] <= '9') i++;
     return i > 5 && i + 4 < n && l[i] == '.' && l[i + 2] == 's' && l[i + 3] == ' ' && l[i + 4] == '(';
@@ -939,6 +1136,7 @@ static void tui_puts(const char *s) {   /* cmd_out while the chat view is up: wh
 }
 static void tui_enter(void) {
     if (sam_state) { kputs("sam: still thinking\n"); return; }
+    sam_fill(1);
     tui_on = 1; tui_quit = 0; tui_up = 0; tui_cn = 0; ac->len = 0;
     tui_head_last[0] = 0;
     tok_load();                                   /* reads the card now, from the main loop */
@@ -950,6 +1148,7 @@ static void tui_leave(void) {
     tui_on = 0; tui_quit = 0; ac->len = 0;
     tui_log("tui| closed\n");
     con_tui_end();                                 /* the Terminal's text and the shell prompt */
+    sam_fill(0);
 }
 static void tui_escape(void) {
     if (sam_state == 2) { stop_flag = 1; tui_quit = 1; tui_paint(0); }   /* in flight: leave once she has answered */
@@ -978,7 +1177,7 @@ static void tui_submit(void) {   /* Enter in the chat view: your line, then the 
     void (*saved)(const char *) = cmd_out;
     cmd_out = tui_puts;
     tui_cn = 0; tui_up = 0;
-    say_wrapped("you: ", q + a, b - a);
+    tui_mine = 1; say_wrapped("you: ", q + a, b - a); tui_mine = 0;
     if (!ask_command(q + a, b - a)) sam_command(q + a, b - a);   /* "stop", the slash commands, else a question */
     cmd_out = saved;
     tui_paint(0);
@@ -991,19 +1190,19 @@ static void tui_submit(void) {   /* Enter in the chat view: your line, then the 
 #define VOICE_TEXT_MAX 400                                       /* the longest text spoken */
 #define SPEAK_RATE 16000                                         /* 15.6.0: the service's pcm8 (hear.h) */
 static unsigned voice_rate = VOICE_RATE;                        /* this clip's rate */
-int audio_app_queue(const unsigned char *pcm, unsigned len, unsigned rate, int end);   /* audio.c: bytes taken */
+int audio_voice_queue(const unsigned char *pcm, unsigned len, unsigned rate); int audio_voice_turn(void);   /* audio.c: bytes taken; 2 while she has the sound */
 static unsigned char voice_pcm[VOICE_MAX];
 static unsigned voice_len, voice_pos;
 static void voice_pump(void) {
     if (voice_pos >= voice_len) return;
-    int took = audio_app_queue(voice_pcm + voice_pos, voice_len - voice_pos, voice_rate, 1);
+    int took = audio_voice_queue(voice_pcm + voice_pos, voice_len - voice_pos, voice_rate);
     if (took > 0) voice_pos += (unsigned)took;
     if (voice_pos >= voice_len) { kputs("voice: queued "); kdec(voice_len); kputs(" samples\n"); }
 }
 void audio_app_status(unsigned st[7]);     /* audio.c */
 void con_tui_mouth(int mouth);             /* main.c: the chat view's face */
 int voice_level(void) {   /* 0 to 100, how open her mouth is right now: the loudness of the clip at the point the sound path has reached */
-    if (!voice_len) return 0;
+    if (!voice_len || audio_voice_turn() != 2) return 0;
     unsigned st[7]; audio_app_status(st);
     if (!st[2]) return 0;
     unsigned at = st[6], win = voice_rate / 25;
@@ -1016,11 +1215,13 @@ int voice_level(void) {   /* 0 to 100, how open her mouth is right now: the loud
 }
 static void face_tick(void) {   /* ask_poll: the mouth follows the voice, 25 times a second, while the chat view is up */
     static unsigned t; static int last = -1;
-    if (!tui_on || !voice_len) return;
+    if (!tui_on || (!voice_len && !mime_n && !mime_m)) return;
     unsigned now = ticks();
     if (now - t < 4) return;
     t = now;
     int m = voice_level();
+    if (voice_len && audio_voice_turn()) { mime_n = 0; mime_m = 0; }   /* her voice has it */
+    else if (mime_n || mime_m) m = mime_level(now);
     con_tui_mouth(m);
     if (m / 25 != last) { last = m / 25; kputs("face: mouth="); kdec((unsigned)m); kputs("\n"); }
 }
@@ -1054,20 +1255,50 @@ static void voice_fetch(const char *t, unsigned k) {
 int usb_mic_ok(void);                                             /* xhci.c */
 #define HEAR_HZ 16000
 #include "hear.h"   /* 15.5.0: hear_direct, the samples to the service */
+static void heard(const char *w, unsigned n) {   /* her ears' words, from the service or from this computer */
+    static char said[ASK_MAX + 1]; unsigned len = 0;
+    for (unsigned i = 0; i < n && w[i] != '\n' && len < ASK_MAX; i++) {
+        if (w[i] >= 32 && w[i] < 127) said[len++] = w[i];
+        else if (i + 2 < n && (unsigned char)w[i] == 0xE2 && (unsigned char)w[i + 1] == 0x80 && (unsigned char)w[i + 2] == 0x99) said[len++] = '\'';
+    }
+    while (len && said[len - 1] == ' ') len--;
+    said[len] = 0;
+    if (!len) { kputs("you: (nothing)\n"); return; }
+    kputs("you: "); kputs(said); kputs("\n");
+    sam_command(said, len);
+}
 static void hear_post(const short *pcm, unsigned got, char *raw) {   /* the samples to the words service, the words to sam; raw: REPLY_MAX + 2048 */
     kputs("hear: sending "); kdec(got * 10 / HEAR_HZ); kputs(" tenths of a second\n");
     int status = 0, n;
     const struct samd_service *sv = sam_service();
     if (!sv || (n = hear_direct(sv, pcm, got, raw, &status)) < 0) { kputs("hear: no words (no service answered)\n"); return; }
-    unsigned len = 0;
-    while (len < (unsigned)n && len < ASK_MAX && raw[len] >= 32 && raw[len] < 127) len++;
-    while (len && raw[len - 1] == ' ') len--;
-    if (!len) { kputs("you: (nothing)\n"); return; }
-    static char said[ASK_MAX + 1];
-    for (unsigned i = 0; i < len; i++) said[i] = raw[i];
-    said[len] = 0;
-    kputs("you: "); kputs(said); kputs("\n");
-    sam_command(said, len);
+    heard(raw, (unsigned)n);
+}
+/* 28.1.0: with the hearing model on the card (stt.c) she hears here, and nothing said leaves this computer. It runs where her
+   answers do, beside the desktop. If it cannot, the service hears as before. */
+#include "stt.h"
+static unsigned ear_got; static int ear_n, ear_done; static char ear_out[ASK_MAX + 1]; static struct stt_stat ear_stat;
+static void ear_work(void) { ear_n = stt_words(ear_got, ear_out, sizeof ear_out, &ear_stat); ear_done = 1; }
+static int ear_poll(void) {              /* 0 while it is at it */
+    if (!ear_done) {
+        if (nettask_doing(ear_work) || nettask_live()) return 0;
+        stop_flag = 0; if (!nettask_local(ear_work)) ear_work();
+        return 0;
+    }
+    if (!tui_on) term_output(1);
+    cmd_out = tui_on ? tui_puts : real_puts;
+    unsigned long mark = heap_mark(); char *raw = 0;
+    if (ear_n >= 0) {
+        kputs("hear: "); kdec(ear_stat.ms_in + ear_stat.ms_out); kputs(" ms, on this computer\n");
+        heard(ear_out, (unsigned)ear_n);
+    } else if (ear_n == -6) kputs("hear: stopped\n");
+    else {
+        kputs(ear_n == -3 ? "hear: JT/HEARING.STT is damaged or unfinished\n" : "hear: the model on the card could not be used\n");
+        if (sam_service() && (raw = kmalloc(REPLY_MAX + 2048))) hear_post(stt_sound(), ear_got, raw);
+    }
+    heap_release(mark);
+    cmd_out = real_puts; term_output(0);
+    return 1;
 }
 /* 13.3.1: Spotify in Blackcomb. A spotify: address is one command for the service (hear.h spotify_direct): now,
    play [URI], pause, next, prev or search WORDS; the reply is the remote as a page. */
@@ -1089,7 +1320,7 @@ void usb_mic_arm(int on);                  /* xhci.c */
 unsigned usb_mic_take(short *dst, unsigned max);
 unsigned usb_mic_peak(void);
 void menubar_mic(int on);                  /* main.c */
-static int vm_state;                       /* 0 off, 1 one tap seen, 2 second tap down, 3 listening, 4 released: send */
+static int vm_state;                       /* 0 off, 1 one tap seen, 2 second tap down, 3 listening, 4 released: send, 5 her own ears are at it */
 static unsigned vm_t, vm_bar_t, vm_level;
 static short *vm_pcm; static unsigned vm_got; static unsigned long vm_mark;
 int ask_listening(void) { return vm_state == 3; }
@@ -1099,11 +1330,12 @@ static void vm_cue(void) {
     unsigned bars = vm_level * 10 / 32768; if (vm_level && !bars) bars = 1; if (bars > 10) bars = 10;
     for (unsigned i = 0; i < 10; i++) cue[k++] = i < bars ? '#' : '.';
     for (const char *p = "] release to send"; *p; p++) cue[k++] = *p;
-    con_prompt(cue, k);
+    if (tui_on) con_tui_input("", cue, k); else con_prompt(cue, k);   /* 30.0.1: in the chat view's own row, not under a shell prompt */
     static unsigned last; cue[k] = 0;
     if (bars != last) { last = bars; kputs("voice: "); kputs(cue); kputs("\n"); }   /* the UART sees the bar move, not every repaint */
 }
 static int vm_key(unsigned code, unsigned value) {   /* from ask_key, before the line editing; 1 when the key was taken */
+    if (vm_state == 5) return 0;
     if (code != KEY_SPACE || ac->pending || sam_state) { if (code != KEY_SPACE && value && vm_state < 3) vm_state = 0; return 0; }
     unsigned now = ticks();
     if (value) {                                                   /* down */
@@ -1119,9 +1351,9 @@ static void vm_poll(void) {
     unsigned now = ticks();
     if (vm_state == 2 && now - vm_t >= VM_HOLD_TICKS) {           /* the hold is real */
         unsigned n = 0; while (n < 2 && ac->len && ac->line[ac->len - 1] == ' ') { ac->len--; n++; }   /* the two taps' spaces */
-        const char *why = !sam_service() ? "voice: no speech service in this build\n"
-                        : !hear_fake(0, 0) && !usb_mic_ok() ? "voice: no USB microphone found (plug it into a Pi port, then wait a second)\n" : 0;
-        if (why) { kputs(why); vm_state = 0; prompt_row(ac->line, ac->len); return; }
+        const char *why = !sam_service() && !stt_have() ? "voice: no speech service in this build\n"
+                        : !hear_fake(0, 0) && !usb_mic_ok() ? "voice: no USB microphone found (plug one into the Pi)\n" : 0;
+        if (why) { if (tui_on) cmd_out = tui_puts; kputs(why); cmd_out = real_puts; vm_state = 0;   /* 30.0.1: in her own window too */ prompt_row(ac->line, ac->len); return; }
         vm_mark = heap_mark(); vm_pcm = kmalloc(VM_MAX_SECS * HEAR_HZ * 2); vm_got = 0; vm_level = 0;
         if (!vm_pcm) { heap_release(vm_mark); vm_state = 0; prompt_row(ac->line, ac->len); return; }
         vm_state = 3; vm_bar_t = now; vm_t = now;
@@ -1144,6 +1376,10 @@ static void vm_poll(void) {
         if (!vm_got) vm_got = hear_fake(vm_pcm, VM_MAX_SECS * HEAR_HZ);
         kputs("voice: released after "); kdec((now - vm_t) / 100); kputs(" s\n");
         prompt_row(ac->line, ac->len);
+        if (vm_got >= HEAR_HZ / 4 && stt_have()) {
+            short *to = stt_sound(); for (unsigned i = 0; i < vm_got; i++) to[i] = vm_pcm[i];
+            ear_got = vm_got; ear_done = 0; heap_release(vm_mark); vm_pcm = 0; vm_state = 5; return;
+        }
         char *raw = kmalloc(REPLY_MAX + 2048);
         if (vm_got < HEAR_HZ / 4 || !raw) kputs("hear: heard nothing\n");
         else {   /* 15.12.0: what she heard shows where the answer will, not in the Console */
@@ -1154,8 +1390,10 @@ static void vm_poll(void) {
         }
         heap_release(vm_mark); vm_pcm = 0; vm_state = 0;
     }
+    if (vm_state == 5 && ear_poll()) vm_state = 0;
 }
 
+int sam_can(const char *q, unsigned n) { int k, v; return p_able(q, n) == 2 || t_parse(q, n, &k, &v) == 1 || local_math(q, n) > 0; }   /* keys.c, 30.9.0: Spotlight offers to do it */
 void sam_command(const char *q, unsigned n) {   /* cmd.c: `sam QUESTION` queues the question and returns; ask_poll sends it */
     while (n && q[0] == ' ') { q++; n--; }
     while (n > 4 && has_word(q, n, "sam ")) { q += 4; n -= 4; while (n && q[0] == ' ') { q++; n--; } }   /* the dock tile typed `sam `, and so did the person */
@@ -1196,13 +1434,14 @@ static void say_answer(void) {   /* 16.2.0: an app's program is for plankc, so i
    open apps, so nothing of theirs is made in the task's piece of the heap. */
 static const struct samd_service *turn_sv;
 static char turn_reply[REPLY_MAX + 1], *turn_ans;
-static const char *turn_prompt; static unsigned turn_plen, turn_step;
-static int turn_got, turn_due, turn_done;   /* the answer's length; the task is still to start; it has ended */
+static const char *turn_prompt; static unsigned turn_plen;
+static int turn_got, turn_done;   /* the answer's length; the task has ended */
 static void (*task_wait)(void);
 static void sam_wait(void) { term_output(poll_depth ? 1 : 0); task_wait(); if (!tui_on) term_output(1); }   /* what the desktop prints meanwhile is not hers */
 static void sam_net(void) {
     if (net_idle != ask_service) { task_wait = net_idle; net_idle = sam_wait; if (!tui_on) term_output(1); }
-    if (wx_want) wx_fetch(); else turn_got = direct_post(turn_sv, turn_prompt, turn_plen, turn_reply, &turn_ans);
+    if (turn_local) turn_got = llm_answer(sam_q, sam_qn, turn_reply, REPLY_MAX, &turn_stat);
+    else if (wx_want) wx_fetch(); else turn_got = direct_post(turn_sv, turn_prompt, turn_plen, turn_reply, &turn_ans);
     term_output(poll_depth ? 1 : 0);
     turn_done = 1;
 }
@@ -1212,11 +1451,18 @@ static void sam_turn(void) {   /* ask the service turn_prompt */
     turn_due = 1;
 }
 static int sam_begin(const char *q, unsigned n) {   /* 1 when the network is needed; 0 when it is over */
-    t_find = t_tls = t_wait = timed = 0; t_mark = ticks(); wx_want = 0;
-    if (local_answer(q, n)) return turn_due = wx_want != 0;
+    t_find = t_tls = t_wait = timed = 0; t_mark = ticks(); wx_want = turn_local = 0;
+    extern int mem_gone;                       /* sammem.h: "forget that" takes the conversation that may hold it as well */
+    if (mem_gone) { mem_gone = 0; for (unsigned c = 0; c < 2; c++) samd_hist_clear(&contexts[c].hist); know_wipe(); }
+    if (only_local) { only_local = 0; if (fallback()) return 1; local_said("", -1); return 0; }
+    if (!see_tried && !p_on && p_cut(q, n)) { p_begin(0); return 0; }   /* several things at once: samplan.h runs them, sam_part goes on */
+    if (!see_tried && local_answer(q, n)) return turn_due = wx_want != 0;
+    if (p_on && p_hers) return 0;              /* a step of her own plan is never a question back to her */
+    if (!see_tried && !p_on && l_look(q, n)) { see_hold = 2; see_start(); return 1; }
+    k_last[0] = 0;                             /* they have moved on: "forget that" is not the fact any more */
     turn_sv = sam_service();   /* 15.2.0: the card's JT/SAMANTHA.TXT or Turing's hosted Samantha */
     if (card_svc_bad) kputs("samantha: JT/SAMANTHA.TXT is not well formed, not used\n");
-    if (!turn_sv) { kputs("samantha: no service\n"); fallback(q, n); return 0; }
+    if (!turn_sv) { kputs("samantha: no service\n"); return fallback(); }
     if (!net_get_gateway()) {                  /* no DHCP lease, or no card at all */
 #ifdef PI_BUILD
         kputs("samantha: no network, Wi-Fi has not joined yet\n");
@@ -1224,23 +1470,30 @@ static int sam_begin(const char *q, unsigned n) {   /* 1 when the network is nee
         kputs("samantha: no network\n");
 #endif
         ac->last_name[0] = 0;                      /* out of reach: the prompt goes back to the default model */
-        fallback(q, n);                        /* the service is out of reach: the local model answers */
-        return 0;
+        return fallback();                     /* the service is out of reach: the local model answers */
     }
-    turn_prompt = q; turn_plen = n; turn_step = 1;
+    turn_prompt = q; turn_plen = n; turn_step = 1; turn_known_n = k_told(turn_known, sizeof turn_known);
     sam_turn();
     return 1;
 }
 /* The agent loop (docs/GUIDE.md), one answer: one that ends with actions gets them run, and what they printed goes back to
    the service as the next turn, up to AGENT_STEPS times. Esc or "stop" between steps ends it. 1 when she is asked again. */
+static int sam_more(void);
 static int sam_next(void) {
+    if (turn_local) { turn_local = 0; local_said(turn_reply, turn_got); return 0; }
     if (wx_want) { wx_want = 0; l_n = 0; l_weather_say(); return 0; }
-    if (turn_got == -1 && turn_step == 1) fallback(sam_q, sam_qn);   /* nobody answered the question: the local model does */
+    if (turn_got == -1 && turn_step == 1 && !stop_flag) return fallback();   /* nobody answered the question: the local model does */
     if (turn_got < 0) return 0;
+    said_here = 0;
     said_n = take_actions(turn_ans, (unsigned)turn_got); said = turn_ans;
     if (turn_step == 1 || act_n || said_n != 5 || !starts(turn_ans, 5, "Done.")) say_answer();   /* the answer first, then what she asked the Pi to do; 16.2.0: no bare "Done." after the thing itself */
     if (!act_n) return 0;
     run_actions();
+    if (p_on && !p_doing) return 0;            /* [[plan]]: the steps are next */
+    if (see_hold) return 1;                    /* [[screen]]: the app draws its window again first, sam_saw goes on from there */
+    return sam_more();
+}
+static int sam_more(void) {                    /* what the actions printed goes back to her */
     if (turn_step == AGENT_STEPS) { kputs("agent: step limit\n"); return 0; }
     input_drain();
     if (stop_flag) { kputs("agent: stopped\n"); return 0; }
@@ -1271,6 +1524,7 @@ static void sam_part(int (*part)(void)) {   /* her side of it, on a main loop pa
     cmd_out = tui_on ? tui_puts : real_puts;
     void (*idle)(void) = net_idle; net_idle = ask_service;   /* her actions may use the network, and still wait here */
     int more = part();
+    if (!more && p_on) { if (p_doing) p_judge(); more = 1; }   /* a step is over: look at what it left, and go on */
     if (!more) timing_line();
     net_idle = idle;
     poll_depth--; term_output(poll_depth ? 1 : 0);
@@ -1282,20 +1536,44 @@ static void sam_part(int (*part)(void)) {   /* her side of it, on a main loop pa
     prompt_row(ac->line, ac->len);
 }
 static int sam_first(void) { return sam_begin(sam_q, sam_qn); }
+static int plan_step(void) {                   /* the next step, as if it had been typed; the plan's end when there is none */
+    if (stop_flag) return p_end("Stopped.");
+    if (p_at == p_n) return p_end(0);
+    p_doing = 1;
+    if (p_again) return 0;                     /* the app or the sound was slow: p_judge looks once more */
+    for (sam_qn = 0; p_text[p_at][sam_qn]; sam_qn++) sam_q[sam_qn] = p_text[p_at][sam_qn];
+    sam_q[sam_qn] = 0;
+    proof_clear(); l_sure = 0; p_bar(": ", sam_q);
+    return sam_begin(sam_q, sam_qn);
+}
+static int sam_saw(void) {                     /* the window has been read: the list for her, or the answer the Pi gives by itself */
+    int mine = see_hold == 2; see_hold = 0;
+    if (!mine) { see_list(); return sam_more(); }
+    if (l_saw()) return 0;
+    see_tried = 1; int more = sam_begin(sam_q, sam_qn); see_tried = 0;   /* nothing there by that name: hers to answer */
+    return more;
+}
 static void sam_drop(void) {   /* a sign-out: the question in flight ends here, so her answer and what it does never reach the next person */
-    if (!sam_state) return;
-    if (nettask_doing(sam_net)) nettask_stop();
-    sam_state = turn_due = turn_done = wx_want = 0;
+    if (vm_state == 5) { if (nettask_doing(ear_work)) nettask_stop(); vm_state = 0; }
+    if (sam_state && nettask_doing(sam_net)) nettask_stop();
+    int was = sam_state;                          /* 28.1.0: an answer that is finished is forgotten too, not only one in flight */
+    p_on = p_doing = 0; samd_wipe(p_text, sizeof p_text);
+    see_hold = 0; sam_state = turn_due = turn_done = wx_want = turn_local = only_local = 0;
+    llm_forget();                                 /* the model still knows what it was asked, and the recording is where stt.c read it */
+    accounts_wipe(ear_out, sizeof ear_out); if (stt_sound() && ear_got) accounts_wipe(stt_sound(), ear_got * 2); ear_got = 0;
     accounts_wipe(sam_q, sizeof sam_q); sam_qn = 0; accounts_wipe(turn_reply, sizeof turn_reply);
-    tui_log("sam: dropped, signed out\n");
+    if (was) tui_log("sam: dropped, signed out\n");
 }
 static void sam_poll(void) {
     if (sam_state == 1) { sam_state = 2; stop_flag = turn_due = turn_done = 0; sam_part(sam_first); }
+    else if (p_on && !p_doing) { if (stop_flag || cnt_now() >= p_next) sam_part(plan_step); }
+    else if (see_hold) { if (see_ready()) sam_part(sam_saw); }
     else if (turn_due) {
         if (nettask_live()) return;               /* a page is loading: she is asked after it */
         turn_due = 0;
         cmd_out = tui_on ? tui_puts : real_puts;  /* the task keeps this one */
-        if (!nettask_start(sam_net)) { net_idle = ask_service; sam_net(); net_idle = 0; }   /* no memory for it: in one go, as it was */
+        int began = turn_local ? nettask_local(sam_net) : nettask_start(sam_net);
+        if (!began) { net_idle = ask_service; sam_net(); net_idle = 0; }   /* no memory for it: in one go, as it was */
         cmd_out = real_puts;
     } else if (turn_done) { turn_done = 0; sam_part(sam_next); }
 }
@@ -1306,6 +1584,7 @@ void ask_poll(void) {
     if (ac->pending) run_typed();   /* also while she thinks: the wait is the task's */
     if (sam_state) sam_poll();
     else if (!ac->pending && reader_text[0]) reader_speak();
+    llm_get_poll();                            /* `llm get`, behind all of it */
 }
 /* net_idle, while `sam` waits: the keys that arrived, and a line Enter completed runs now. Not while an action is
    capturing its output for the next turn (that output must be Samantha's alone): the line waits for the next pass. */

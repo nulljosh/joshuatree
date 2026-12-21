@@ -111,6 +111,13 @@ void paint_image(const struct paint_target *t, const void *p, int ch, int sw, in
         for (int i = x < 0 ? -x : 0; i < w && x + i < t->w; i++) { unsigned v = sample(p, ch, sw, sh, i, j, w, h), a = 255 - (v >> 24); row[x + i] = a == 255 ? v : mix(row[x + i], v, a); }
     }
 }
+void paint_fit(const struct paint_target *t, const struct css_style *st, const void *p, int ch, int sw, int sh, int x, int y, int w, int h) {
+    if (!st || !st->fit || sw <= 0 || sh <= 0) { paint_image(t, p, ch, sw, sh, x, y, w, h); return; }
+    int W = w, H = (int)((long)w * sh / sw); if (st->fit == 1 ? H < h : H > h) { H = h; W = (int)((long)h * sw / sh); }
+    int x0 = x < 0 ? 0 : x, y0 = y < 0 ? 0 : y, x1 = x + w < t->w ? x + w : t->w, y1 = y + h < t->h ? y + h : t->h; if (x1 <= x0 || y1 <= y0) return;
+    struct paint_target in = *t; in.px += (long)y0 * t->pitch + x0; in.w = x1 - x0; in.h = y1 - y0;   /* the box cuts off what does not fit */
+    paint_image(&in, p, ch, sw, sh, x + (w - W) * (50 + st->fit_x) / 100 - x0, y + (h - H) * (50 + st->fit_y) / 100 - y0, W, H);
+}
 static void field(const struct paint_target *t, const struct lay_item *it, const struct paint_cb *cb) {
     int x, y, w, h; box(t, it, &x, &y, &w, &h);
     const struct css_style *s = it->st;

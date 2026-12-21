@@ -75,6 +75,7 @@ extern int calc_live, calc_front;
 int con_key(unsigned code, unsigned value);
 void con_wheel(int v);
 extern int con_live;
+extern int con_back;
 extern int con_quiet;
 void console_putc(char c);
 void cur_hide(void);
@@ -284,9 +285,13 @@ extern unsigned heap_oom;
 #define HEAP_RAMFB 0UL
 #endif
 #ifndef HEAP_SIZE   /* the oomtest builds (Makefile) shrink it so an allocation fails on purpose */
+#ifdef PI_BUILD
+#define HEAP_SIZE (48UL << 20)   /* 2026-12-19: 16 more on the board, which has the memory, for web.c's engine: a long Wikipedia article */
+#else
 #define HEAP_SIZE ((32UL << 20) + HEAP_RAMFB)   /* 20.0.2: 32 MiB, was 16. On a 1080p Pi the desktop left under 6 MiB in one piece, so
                                                     update install could not hold the 5.3 MB kernel ("could not be fetched") and a
                                                     staged kernel could not read itself back to commit (update-live-check.py at 1080p) */
+#endif
 #endif
 extern int hover_slot;
 int in_box(int x, int y, int bx, int by, int bw, int bh);
@@ -305,6 +310,8 @@ int sc(int v);
 void settings_close(void);
 int settings_key(unsigned code);
 extern int settings_live;
+extern int see_on;               /* samsee.h: Samantha looks at a window the kernel draws */
+void see_gui(int x, int y, const char *s, int w); void see_tick(void); void see_start(void); int see_ready(void); const char *see_name(void); unsigned see_words(void); const char *see_word_at(unsigned i); int see_show(unsigned i); int see_any(void);
 #define SPOT_FINDER (GUI_ICON_COUNT + 6)  /* 3.14.0: the Finder, user/finder.c at EL0; the dock has no Finder tile, so Spotlight and Samantha's open reach it */
 int spot_hmax(void);
 int spot_key(unsigned code);
@@ -318,7 +325,7 @@ void spot_open(void);
 #define SPOT_ROW 20
 extern int spot_tree;
 extern unsigned *spot_under;
-#define SPOT_W 300
+#define SPOT_W 420   /* 30.9.0: a request and its tag on one row (300 before) */
 extern unsigned term_index;
 #define term_p terminals[term_index]
 extern int text_draw(int which, const char *s, int x, int baseline, int px10, unsigned fg, unsigned *fb, unsigned pitch, int w, int h);
@@ -445,7 +452,10 @@ extern unsigned long l3[];
 #define UB (ap->base)
 int user_in_range(unsigned long a, unsigned long n);
 int user_writable(unsigned long a, unsigned long n);
-#define CON_BG 0x00ffffff
+#include "theme.h"
+#define CON_DARK (jt_themes[theme_clamp(ui_theme)].dark)   /* the Terminal and the Console follow the theme; white in the light ones */
+#define CON_BG (CON_DARK ? WELL : 0x00ffffffu)
+#define CON_FG (CON_DARK ? PANEL_INK : 0x00202020u)
 void con_draw(unsigned i);
 void con_hint(void);
 unsigned con_line_off(unsigned line);
@@ -455,7 +465,7 @@ int con_rows_total(void);
 void con_summary(void);
 void con_wipe(void);
 extern int cur_on;
-extern int tui_face_rows;
+extern int tui_face_rows; int ask_tui(void); void con_stage_off(void); void con_stage_drop(void);
 void con_tx(char c);
 extern int fb_defer;
 extern int off_on;

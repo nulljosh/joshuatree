@@ -14,7 +14,7 @@ KERNEL_ASM  := kernel/isr.S kernel/irq_stubs.S kernel/ring3_asm.S kernel/smp_tra
 DRIVER_SRCS := drivers/ata.c drivers/blockdev.c drivers/ramdisk.c drivers/trash.c drivers/fat.c drivers/vfs.c drivers/ramfs.c drivers/pci.c drivers/vbe.c drivers/mouse.c drivers/vmmouse.c \
                drivers/window.c drivers/rtl8139.c drivers/ne2k.c drivers/e1000.c drivers/net.c drivers/http.c drivers/html.c \
                drivers/json.c drivers/font.c \
-               drivers/serial.c drivers/sb16.c drivers/speak.c drivers/inflate.c drivers/png.c drivers/jpeg.c drivers/ttf.c
+               drivers/serial.c drivers/sb16.c drivers/hda.c drivers/snd.c drivers/speak.c drivers/inflate.c drivers/png.c drivers/jpeg.c drivers/ttf.c
 LIB_SRCS    := lib/libc.c third_party/bearssl/src/sha2small.c third_party/bearssl/src/hmac.c \
                third_party/bearssl/src/hmac_drbg.c third_party/bearssl/src/dec32be.c third_party/bearssl/src/enc32be.c
 
@@ -184,7 +184,7 @@ user/libjt/text.o: user/libjt/text.c user/libjt/text.h user/libjt/aafont.h user/
 user/libjt/mono.o: user/libjt/mono.c user/libjt/text.h user/libjt/aamono.h user/jtsys.h
 user/libjt/jpeg.o: user/libjt/jpeg.c drivers/jpeg.c drivers/jpeg.h user/libjt/string.h user/libjt/stdlib.h
 user/libjt/png.o: user/libjt/png.c drivers/png.c drivers/inflate.c drivers/png.h drivers/inflate.h user/libjt/string.h user/libjt/stdlib.h
-user/libjt/mp3.o: user/libjt/mp3.c user/libjt/mp3.h third_party/minimp3/minimp3.h third_party/minimp3/stdlib.h third_party/minimp3/string.h
+user/libjt/mp3.o: user/libjt/mp3.c user/libjt/mp3.h user/libjt/id3.h third_party/minimp3/minimp3.h third_party/minimp3/stdlib.h third_party/minimp3/string.h
 user/libjt/osk.o: user/libjt/osk.c user/libjt/osk.h user/libjt/text.h user/jtsys.h
 
 user/libjt.a: $(LIBJT_OBJS)

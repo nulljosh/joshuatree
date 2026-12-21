@@ -24,10 +24,10 @@ static void walk(const char *dir, const char *name, uint32_t w, uint32_t h, int 
     uint32_t n; uint8_t *b = slurp(dir, name, &n); struct avi a; struct avi_chunk c;
     CHECK(avi_open(&a, b, n) == AVI_OK);
     CHECK(a.width == w && a.height == h && a.us_per_frame == 100000 && a.arate == (audio ? arate : 0));
-    int v = 0; uint32_t bytes = 0, samples = 0; uint8_t out[16384]; int video_first_of_pair = 1;
+    int v = 0; uint32_t bytes = 0, samples = 0; static int16_t out[16384]; int video_first_of_pair = 1;
     while (avi_next(&a, &c) == 1) {
         if (c.kind == AVI_VIDEO) { CHECK(decode_ok(c.data, c.len, w, h)); v++; video_first_of_pair = 1; }
-        else { bytes += c.len; samples += avi_audio8(&a, c.data, c.len, out, sizeof out); CHECK(video_first_of_pair); }
+        else { bytes += c.len; samples += avi_audio16(&a, c.data, c.len, out, 8192); CHECK(video_first_of_pair); }
     }
     CHECK(v == nv); CHECK(bytes == abytes); CHECK(audio ? samples > 0 : samples == 0);
     avi_rewind(&a); CHECK(avi_next(&a, &c) == 1 && c.kind == AVI_VIDEO);          /* rewind restarts */
@@ -39,12 +39,13 @@ int main(int argc, char **argv) {
     walk(dir, "av16s.avi", 48, 32, 6, 1, 22050, 6 * 2205 * 4);   /* rec groups, stereo 16-bit */
     walk(dir, "silent.avi", 32, 32, 4, 0, 0, 0);
     uint32_t n; uint8_t *src = slurp(dir, "av8.avi", &n); struct avi a; struct avi_chunk c;
-    /* 8-bit mono audio passes through, 16-bit stereo averages */
-    CHECK(avi_open(&a, src, n) == AVI_OK); int got = 0; uint8_t o[2048];
-    while (avi_next(&a, &c) == 1 && !got) if (c.kind == AVI_AUDIO) { CHECK(avi_audio8(&a, c.data, c.len, o, sizeof o) == c.len && memcmp(o, c.data, c.len) == 0); got = 1; }
+    /* 28.0.0: 8-bit audio is widened, stereo stays two channels, 16-bit passes through */
+    CHECK(avi_open(&a, src, n) == AVI_OK); int got = 0; static int16_t o[16384];
+    while (avi_next(&a, &c) == 1 && !got) if (c.kind == AVI_AUDIO) { CHECK(avi_audio16(&a, c.data, c.len, o, 8192) == c.len); for (uint32_t i = 0; i < c.len; i++) CHECK(o[i] == (c.data[i] - 128) * 256); got = 1; }
     CHECK(got);
-    { struct avi st = { .achannels = 2, .abits = 8 }; const uint8_t in[4] = { 10, 30, 200, 100 }; uint8_t ou[2];
-      CHECK(avi_audio8(&st, in, 4, ou, 2) == 2 && ou[0] == 20 && ou[1] == 150); }          /* 8-bit stereo is the plain average */
+    { struct avi st = { .achannels = 2, .abits = 8 }; const uint8_t in[4] = { 10, 30, 200, 100 }; int16_t ou[4];
+      CHECK(avi_audio16(&st, in, 4, ou, 2) == 2 && ou[0] == -118 * 256 && ou[1] == -98 * 256 && ou[2] == 72 * 256 && ou[3] == -28 * 256);
+      st.abits = 16; CHECK(avi_audio16(&st, in, 4, ou, 2) == 1 && ou[0] == 30 * 256 + 10 && ou[1] == 100 * 256 + 200); }
     /* bad input: every cut before the movi list ends the headers must fail cleanly, later cuts must still open */
     for (uint32_t cut = 0; cut < 400 && cut < n; cut++) { uint8_t *t = exact(src, cut); (void)avi_open(&a, t, cut); free(t); }
     { uint8_t *t = exact(src, n / 2); CHECK(avi_open(&a, t, n / 2) == AVI_OK); int k = 0; while (avi_next(&a, &c) == 1) { k++; if (c.kind == AVI_VIDEO) CHECK(decode_ok(c.data, c.len, a.width, a.height)); }   /* a cut-off frame must not come back */ CHECK(k > 0 && k < 20); free(t); }   /* half a file plays what is there */
@@ -61,7 +62,7 @@ int main(int argc, char **argv) {
         int f = it & 1; uint8_t *c2 = exact(files[f], fl[f]); int flips = 1 + rand() % 6;
         while (flips--) c2[rand() % (rand() % 2 ? fl[f] : 600)] = rand();
         uint32_t cl = rand() % 4 == 0 ? rand() % fl[f] : fl[f]; uint8_t *e = exact(c2, cl); free(c2);
-        if (avi_open(&a, e, cl) == AVI_OK) { int guard = 0; while (avi_next(&a, &c) == 1 && guard++ < 100000) if (c.kind == AVI_AUDIO) avi_audio8(&a, c.data, c.len, o, sizeof o); }
+        if (avi_open(&a, e, cl) == AVI_OK) { int guard = 0; while (avi_next(&a, &c) == 1 && guard++ < 100000) if (c.kind == AVI_AUDIO) avi_audio16(&a, c.data, c.len, o, 8192); }
         free(e);
     }
     printf(fails ? "avi-host: %d FAILED\n" : "avi-host: ok\n", fails);

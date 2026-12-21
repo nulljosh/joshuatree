@@ -27,7 +27,7 @@ SITE, TURN = "joshuatree.jaybulb.com", 64   # blackcomb: the knot's steps to a f
 CUES = [("files", "open files"), ("depths", "play depths"), ("notes", "open notes"), ("spaces", "ctrl and an arrow"), ("weather", "open weather"), ("calendar", "open calendar"),
         ("bricks", "play bricks"), ("samantha", "ask samantha"), ("stocks", "open stocks"), ("chess", "play chess"), ("jmux", "open jmux"), ("solitaire", "play solitaire"),
         ("launchpad", "launchpad"), ("epiphany", "open epiphany"), ("hamurapi", "play hamurapi"), ("airwell", "open airwell"), ("paddle", "play paddle"), ("kernel", "open kernel"),
-        ("patois", "open patois"), ("snake", "play snake"), ("scrounger", "open scrounger"), ("dark", "go dark")]
+        ("patois", "open patois"), ("snake", "play snake"), ("scrounger", "open scrounger"), ("itself", "open blackcomb"), ("dark", "go dark")]
 CARD = {"EVENTS.TXT": "2026-12-01|Ship the new hero\n2026-12-04|Dentist\n2026-12-09|Garage inspection\n2026-12-15|Book launch\n2026-12-18|Ferry to Salt Spring\n2026-12-24|Dinner at home\n2026-12-28|Hike to the ridge\n",
         "ROUTE.TXT": "West gate, then Cottonwood.\n", "BUDGET.TXT": "Gas 120, food 90, camp 40.\n", "PACKING.TXT": "Tent, stove, water, map.\n"}
 
@@ -82,14 +82,15 @@ def shoot(out, only):
         def calendar():   # three days on, writes something in, and looks at the month with it there
             dock("calendar"); opens(0.9); away(); d.keys("3", wait=0); live(0.5)
             for _ in range(2): d.keys("bracket_right", wait=0); live(0.3)
-            d.keys("ret", wait=0); live(0.5); typed("Dentist at ten"); grab(0.2); d.keys("ret", wait=0); live(0.9); d.keys("2", wait=0); live(1.2); d.keys("3", wait=0); live(0.9); shut()
+            d.keys("ret", wait=0); live(0.5); typed("Band practice"); grab(0.2); n = len(d.uart()); d.keys("ret", wait=0); live(0.9); d.wait_for("calendar: saved", 20, n); time.sleep(0.5); d.keys("2", wait=0); live(1.2); d.keys("3", wait=0); live(0.9); shut()
         def weather(): dock("weather"); opens(1.0); away(); live(2.4); shut()
         def stocks():   # down the list, the chart drawn again for each
             dock("stocks"); opens(1.6); away(); live(0.8)
             for _ in range(4): d.keys("down", wait=0); live(0.8)
             shut()
-        def samantha():
-            d.keys("f2", wait=2); d.drag(960, 212, 424, -104); at(W - 1, H - 1); time.sleep(0.8); live(0.8); typed("sam what is 17*24\n"); live(1.8); typed("sam open the calendar\n"); live(6); shut(); d.close()
+        def samantha():   # 30.1.0: she fills the screen; here her left edge is pulled in, so the headline keeps the left
+            d.keys("f2", wait=2); d.text("sam\n"); time.sleep(2.5); d.drag(33, 500, 815, 0); at(W - 1, H - 1); time.sleep(1.5); frames.clear(); live(0.8)
+            typed("what is 17*24\n"); live(1.8); typed("open the calendar\n"); live(5); shut(); d.close()
         def hamurapi():   # the first year: enough sown and eaten, the harvest, the second
             spot("hamurapi"); opens(1.5); d.keys("ret", wait=0); live(1.5)   # the orders it opens on feed everyone and sow all it can
             for _ in range(3): d.keys("down", wait=0); live(0.4)
@@ -128,18 +129,31 @@ def shoot(out, only):
                     a = b
                 last = a; grab(1 / 20)
             at(W - 1, H - 1); shut()
+        def itself():   # Blackcomb on the Pi opens the Pi's own page, from the internet, and there is the desktop again
+            dock("blackcomb"); time.sleep(3)   # it opens wide, off camera: made the apps' size, at the right. Closed, it would forget that and bring the Console back
+            d.drag(1774, 818, -600, 0); d.drag(660, 100, 724, 20); at(W - 1, H - 1); time.sleep(1); grab(0.6)
+            d.keys("ctrl", "l", wait=0.4); grab(0.2)
+            for ch in SITE: d.keys("dot" if ch == "." else ch, wait=0.12); grab(1 / 15)
+            n = len(d.uart()); d.keys("ret", wait=0); live(0.4)
+            if not d.wait_for("browser: web page at", 240, n): raise RuntimeError("our page never came: " + d.uart()[-600:])
+            time.sleep(25); grab(1.4)   # its pictures too. QEMU is slow at this, a Pi takes a second or two
+            x, y, w, h = map(int, re.findall(r"browser: web page at (\d+),(\d+) (\d+)x(\d+)", d.uart())[-1]); at(x + w // 2, y + h // 2); grab(0.3)
+            for _ in range(DOWN):
+                for down in (True, False): d.cmd("input-send-event", events=[{"type": "btn", "data": {"button": "wheel-down", "down": down}}])
+                time.sleep(1.5); grab(1 / 8)
+            at(W - 1, H - 1); grab(2.4)
         def dark():   # last: it leaves Dark on. Calendar is open behind Settings and turns with it
-            dock("calendar"); opens(1.0); away(); d.open_app("settings"); grab(0.4)
+            dock("calendar"); opens(1.0); away(); d.open_app("settings"); d.drag(960, 92, 434, 0); at(W - 1, H - 1); grab(0.4)   # over to the right: the page's words are on the left
             d.keys("down", wait=0.6); grab(0.2)
             for _ in range(4): d.keys("tab", wait=0.25)
-            live(2.4, (0.5, lambda: d.keys("right", wait=0))); d.keys("esc", wait=0); live(2.0)
+            live(0.5); d.keys("right", wait=2); live(1.6); d.keys("esc", wait=1); live(2.0)   # dark in one picture, as on a Pi: QEMU is slow enough to film the windows half painted
 
         c = types.SimpleNamespace(**locals())
         def played(how):
             def scene(): how(c)
             scene.__name__ = how.__name__; return scene
         depths, chess, solitaire, bricks, snake, paddle = map(played, (players.depths, players.chess, players.solitaire, players.bricks, players.snake, players.paddle))
-        scenes = [s for s in (files, notes, calendar, weather, stocks, samantha, depths, hamurapi, chess, solitaire, bricks, snake, paddle, launchpad, spaces, blackcomb, dark) if s.__name__ in want]
+        scenes = [s for s in (files, notes, calendar, weather, stocks, samantha, depths, hamurapi, chess, solitaire, bricks, snake, paddle, launchpad, spaces, blackcomb, itself, dark) if s.__name__ in want]
         os.makedirs(out, exist_ok=True); bad = []
         try:
             for scene in scenes:
@@ -159,7 +173,9 @@ def shoot(out, only):
     log = lambda: tempfile.mkdtemp(prefix="jt-hero-log-")
     want = [n for n in names if n != "blackcomb"]
     if "stocks" in want: book.Reading.quotes = subprocess.run(["curl", "-sf", "-m", "30", "https://%s/api/stocks?range=0" % SITE], capture_output=True, check=True).stdout
+    if "itself" in names: want = [n for n in want if n != "itself"]
     if want: book.main(log(), film, prep)
+    if "itself" in names: want = ["itself"]; book.main(log(), film, prep, "")   # a boot of its own, on the real internet
     if "blackcomb" in names:
         want, where = ["blackcomb"], serve_site()
         for net in where:   # the site has two addresses, and the Pi asks at one of them: that one has to be this machine
@@ -169,6 +185,7 @@ def shoot(out, only):
 
 
 class ElseWhere(Exception): pass
+DOWN = 9   # turns of the wheel from the top of our page to its picture
 SERVED = threading.Event()
 
 
@@ -247,19 +264,24 @@ def pc(out, only):
 
 HERO, PAGE = os.path.join(ROOT, "landing/hero"), os.path.join(ROOT, "landing/index.html")
 CUTS = {"demo.mp4": ("null", "27"), "demo-phone.mp4": ("crop=1080:800:840:52,scale=810:600", "28")}   # the phone's is the windows' side of the screen
+TAG = ["-bsf:v", "h264_metadata=colour_primaries=1:transfer_characteristics=13:matrix_coefficients=6"]   # 30.16.1: what ffmpeg made of our RGB. Unsaid, a browser guesses BT.709 and the sky turns greener than the page's
 CUE_RE = re.compile(r"data-cues='([^']*)'")
 
 
 def sources(scene):
     """The files that draw a scene's own app, for tools/checks/landing-hero-film-check.py."""
     prog = {"files": "finder", "weather": "weather_pi", "stocks": "stocks_pi", "jmux": "panes", "kernel": "bookrank", "patois": "tonchi", "airwell": "windgate", "scrounger": "curbfind", "hamurapi": "hamurabi"}.get(scene, scene)
-    return ["user/%s.c" % prog] if os.path.exists(os.path.join(ROOT, "user/%s.c" % prog)) else []
+    shown = {"dark": ["user/calendar.c", "arch/arm64/settings_ui.h"], "spaces": ["user/weather_pi.c", "user/notes.c"], "samantha": ["arch/arm64/face_art.h"]}   # scenes with other apps in them: Calendar stayed the old one behind Settings in 27.0.0
+    return shown.get(scene) or (["user/%s.c" % prog] if os.path.exists(os.path.join(ROOT, "user/%s.c" % prog)) else [])
 
 
 def digest(scene):
     h = hashlib.sha256()
     for f in sources(scene): h.update(open(os.path.join(ROOT, f), "rb").read())
     return h.hexdigest()[:16]
+
+
+def mark(name): return hashlib.sha256(open(os.path.join(HERO, name), "rb").read()).hexdigest()[:10]
 
 
 def length(path): return float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path], capture_output=True, text=True, check=True).stdout)
@@ -287,14 +309,17 @@ def cut(src):
                 parts.append(part)
                 if out == "demo.mp4": cues.append([round(at, 2), text]); at += length(part)
             with open(tmp + "/list", "w") as f: f.writelines("file '%s'\n" % p for p in parts)
-            subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", tmp + "/list", "-c", "copy", "-movflags", "+faststart", tmp + "/" + out], check=True)
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", tmp + "/list", "-c", "copy", *TAG, "-movflags", "+faststart", tmp + "/" + out], check=True)
         for out in CUTS: shutil.move(tmp + "/" + out, os.path.join(HERO, out)); print(out, os.path.getsize(os.path.join(HERO, out)) // 1024, "KB")
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", os.path.join(HERO, "demo.mp4"), "-frames:v", "1", tmp + "/still.png"], check=True)
         from PIL import Image
         Image.open(tmp + "/still.png").convert("RGB").save(os.path.join(HERO, "desktop.webp"), "WEBP", quality=82, method=6)
         Image.open(tmp + "/still.png").convert("RGB").crop((840, 52, 1920, 852)).resize((810, 600), Image.LANCZOS).save(os.path.join(HERO, "desktop-phone.webp"), "WEBP", quality=82, method=6)
         with open(book_of, "w") as f: json.dump(dict(sorted(hashes.items())), f, indent=2); f.write("\n")
-        if m: open(PAGE, "w").write(page[:m.start()] + "data-cues='%s'" % json.dumps(cues) + page[m.end():])
+        if m:   # each film's address has its own fingerprint, so no browser shows an old one it kept
+            page = page[:m.start()] + "data-cues='%s'" % json.dumps(cues) + page[m.end():]
+            for out in CUTS: page = re.sub(r"(hero/%s)\?v=[\w.]+" % re.escape(out), lambda k: k.group(1) + "?v=" + mark(out), page)
+            open(PAGE, "w").write(page)
         print("%.1f s:" % at, cues)
     finally: shutil.rmtree(tmp, ignore_errors=True)
 

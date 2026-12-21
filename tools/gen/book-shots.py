@@ -20,7 +20,8 @@ from bookink import ink
 
 ARCH, W, H = os.path.join(ROOT, "arch", "arm64"), 1920, 1080
 SHOT_UTC = 1796143260   # 9:41 AM in Vancouver, 1 December 2026, as tools/gen/readme-shots.py
-READING = b"city Vancouver, BC\nhave 1\ntemp 14\ncode 2\nd 2 2 15 8\nd 3 0 16 9\nd 4 3 13 7\nd 5 61 12 7\nd 6 2 14 8\n"   # d WEEKDAY SKY HIGH LOW; 1 December 2026 is a Tuesday
+READING = b"city Vancouver, BC\nhave 1\ntemp 13\ncode 2\nd 2 2 15 8\nd 3 0 16 9\nd 4 3 13 7\nd 5 61 12 7\nd 6 2 14 8\nd 0 3 11 6\nd 1 61 10 5\nd 2 0 9 2\nd 3 71 4 -1\nd 4 2 7 1\n" \
+          b"isday 1\nfeels 12\nwind 11\nh 9 2 12 1\nh 10 2 13 1\nh 11 0 14 1\nh 12 0 15 1\nh 13 2 15 1\nh 14 2 14 1\nh 15 3 13 1\nh 16 3 12 1\nh 17 61 11 0\nh 18 61 10 0\nh 19 3 9 0\nh 20 2 9 0\n"   # d WEEKDAY SKY HIGH LOW; 1 December 2026 is a Tuesday
 KEYS = {" ": ["spc"], "'": ["apostrophe"], ".": ["dot"], ",": ["comma"], "*": ["shift", "8"], "?": ["shift", "slash"], "\n": ["ret"], "-": ["minus"], "~": ["shift", "grave_accent"], "/": ["slash"]}
 
 class Reading(http.server.BaseHTTPRequestHandler):
@@ -31,7 +32,7 @@ class Reading(http.server.BaseHTTPRequestHandler):
         self.end_headers(); self.wfile.write(body)
     def log_message(self, *a): pass
 
-def main(out, film=None, prep=None, net=""):   # film: tools/film/shoot.py's and hero.py's scenes, played on the same desktop instead of the book's; prep(card) puts files on the card first, net is more of QEMU's network line
+def main(out, film=None, prep=None, net="", mem=512, kernel="kernel8.elf"):   # film: tools/film/shoot.py's and hero.py's scenes, played on the same desktop instead of the book's; prep(card) puts files on the card first, net is more of QEMU's network line, None for no network card at all
     os.makedirs(out, exist_ok=True)
     tmp = tempfile.mkdtemp(prefix="jt-book-shots-")
     log, sock, card = tmp + "/uart", tmp + "/qmp", tmp + "/card.img"
@@ -44,14 +45,14 @@ def main(out, film=None, prep=None, net=""):   # film: tools/film/shoot.py's and
     q = None
     try:
         # the feedsfix build with its Calendar tile on the clock's own day, so the dock and the menu bar agree
-        subprocess.run(["make", "-s", "-C", ARCH, "kernel8.elf", "KFLAGS=-DPARK_WALL -DSHOT_UTC=%dUL -DCAL_TEST_UTC=%dUL -DFEEDS_TEST_PORT=18471 "
+        subprocess.run(["make", "-s", "-C", ARCH, kernel, "KFLAGS=-DPARK_WALL -DSHOT_UTC=%dUL -DCAL_TEST_UTC=%dUL -DFEEDS_TEST_PORT=18471 "
                         "-DFB_BOOT_W=%d -DFB_BOOT_H=%d -DHEAP_SIZE=40UL*1024*1024" % (SHOT_UTC, SHOT_UTC, W, H)], check=True)
-        q = subprocess.Popen(["qemu-system-aarch64", "-machine", "virt", "-cpu", "cortex-a72", "-smp", "4", "-m", "512",
-                              "-netdev", "user,id=n" + net, "-device", "virtio-net-device,netdev=n", "-global", "virtio-mmio.force-legacy=false",
+        q = subprocess.Popen(["qemu-system-aarch64", "-machine", "virt", "-cpu", "cortex-a72", "-smp", "4", "-m", str(mem),
+                              *(["-nic", "none"] if net is None else ["-netdev", "user,id=n" + net, "-device", "virtio-net-device,netdev=n"]), "-global", "virtio-mmio.force-legacy=false",
                               "-drive", "if=none,id=card,file=%s,format=raw" % card, "-device", "virtio-blk-device,drive=card", "-device", "ramfb",
                               "-device", "virtio-keyboard-device", "-device", "virtio-tablet-device", "-display", "none",
                               "-serial", "file:" + log, "-qmp", "unix:%s,server,nowait" % sock,
-                              "-kernel", os.path.join(ARCH, "kernel8.elf")], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                              "-kernel", os.path.join(ARCH, kernel)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         def uart(): return open(log, errors="replace").read() if os.path.exists(log) else ""
         def wait_for(text, secs, after=0):
             end = time.time() + secs
@@ -59,7 +60,7 @@ def main(out, film=None, prep=None, net=""):   # film: tools/film/shoot.py's and
                 if text in uart()[after:]: return True
                 time.sleep(0.05)
             return False
-        if not (wait_for("M2 input ready", 90) and wait_for("net dhcp ", 30)): sys.exit("book-shots: the desktop did not boot\n" + uart()[-1500:])
+        if not (wait_for("M2 input ready", 90) and (net is None or wait_for("net dhcp ", 30))): sys.exit("book-shots: the desktop did not boot\n" + uart()[-1500:])
         s = socket.socket(socket.AF_UNIX); s.settimeout(90); s.connect(sock); f = s.makefile("rw"); f.readline()
         def cmd(c, **a):
             f.write(json.dumps({"execute": c, "arguments": a}) + "\n"); f.flush()

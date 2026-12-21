@@ -3,7 +3,7 @@
 <p align="center">An operating system written from the boot code up, with no Linux and no libc.<br>It runs on a Raspberry Pi 4, a 64-bit PC or in your browser. Free and open source.</p>
 
 <p align="center">
-  <img src="docs/brand/readme-desktop.png" width="100%" alt="The Joshua Tree desktop on a Raspberry Pi, on its Dunes wallpaper">
+  <img src="landing/hero/readme.gif" width="100%" alt="Joshua Tree in use: files, a checklist in Notes, Weather, a new event in Calendar, then Bricks, Stocks and Chess">
 </p>
 
 <p align="center">
@@ -14,36 +14,22 @@
 
 ## Try it
 
-- **In your browser:** [joshuatree.jaybulb.com/?demo](https://joshuatree.jaybulb.com/?demo)
-- **On a Raspberry Pi 4:** `tools/flash-pi.sh` ([steps](docs/GUIDE.md#raspberry-pi))
-- **On a 64-bit PC:** `make -C arch/x86_64 efi` (UEFI; tested in an emulator so far)
-- **Build it:** `brew install lld qemu`, then `make run`
+- **On a Raspberry Pi 4:** write a card with `tools/flash-pi.sh` ([steps](docs/GUIDE.md#raspberry-pi)). After that it updates from Settings.
+- **On a 64-bit PC:** `make -C arch/x86_64 efi` (tested in an emulator so far)
+- **From source:** `brew install lld qemu`, then `make run`
 
 ## What's in it
 
-- Its own kernel for the Pi 4, 64-bit PCs and i386.
-- A desktop with windows, a dock, Spotlight and themes, and its own apps: a browser, Samantha the assistant, Depths and more.
-- Every feature has a test, and every merge runs them all.
+- **Samantha**, an assistant who can hear and answer with no internet, on a Pi with 4 GB. Tell her to open, press, type, scroll or go back and she does it. Her offline side is tested in an emulator so far.
+- **Blackcomb**, a web browser with its own engine.
+- **A desktop** with windows, a dock, search, themes and 37 apps. Files opens any file, whatever its name.
+- **Its own kernel**, network, sound and Bluetooth, with a test for every feature.
+- **Nimbus**, a small computer you can print and build around a Pi. [The plans](docs/GUIDE.md#nimbus) are free.
 
 ## Docs
 
-<img src="docs/architecture.svg" width="560" alt="Joshua Tree at a glance: where it runs, the layers, and Samantha">
-
-[Guide](docs/GUIDE.md) · [Architecture](docs/ARCHITECTURE.md) · [Roadmap](docs/ROADMAP.md) · [Testing](docs/TESTING.md)
-
-## Credits
-
-Joshua Tree includes these open source parts:
-
-- [BearSSL](https://bearssl.org): secure connections and random numbers (MIT)
-- [stb_truetype](https://github.com/nothings/stb): reads font files (public domain)
-- [minimp3](https://github.com/lieff/minimp3): plays MP3 files (CC0)
-- [Lua](https://www.lua.org) and [QuickJS](https://github.com/bellard/quickjs): the languages the Pi can run (MIT)
-- [musl](https://musl.libc.org): its maths functions, for programs ported to the Pi (MIT)
-- [v86](https://github.com/copy/v86): the PC emulator behind the browser demo (BSD)
-- [three.js](https://threejs.org): 3D on the website (MIT)
-- [Inter](https://rsms.me/inter/), which Tree Sans is built from, and [Noto Sans](https://fonts.google.com/noto) (SIL Open Font License)
+[Book](docs/book/00-preface.md) · [Guide](docs/GUIDE.md) · [Architecture](docs/ARCHITECTURE.md) · [Roadmap](docs/ROADMAP.md) · [Testing](docs/TESTING.md) · [Credits](docs/CREDITS.md)
 
 ## License
 
-[Apache 2.0](LICENSE)
+[Apache 2.0](LICENSE). The open source parts and models it uses are in [Credits](docs/CREDITS.md). Built with Llama.

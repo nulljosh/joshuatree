@@ -55,8 +55,7 @@ send() {
 }
 
 (
-    sleep 3
-    echo 'sendkey ctrl-alt-backspace'; sleep 1    # leave the GUI for the text shell (plain esc on a bare desktop is now a no-op, kernel.c gui_run)
+    python3 tools/checks/textshell.py "$SERIAL" || true
     send "usertest"; sleep 4
     echo quit
 ) | qemu-system-i386 -nic none -kernel kernel.elf -display none \

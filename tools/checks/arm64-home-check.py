@@ -74,6 +74,8 @@ int fat_read_file(const char *n, void *buf, unsigned size) {
     int c = find_child(cwd, n); if (c < 0 || nodes[c].dir) return -1;
     unsigned k = (unsigned)nodes[c].len < size ? (unsigned)nodes[c].len : size; memcpy(buf, nodes[c].data, k); return (int)k;
 }
+int fat_extent(const char *n, unsigned off, unsigned most, unsigned *lba) { (void)n; (void)off; (void)most; (void)lba; return -1; }   /* 30.1.0: no card to take runs from, so every byte comes through fat_read_at */
+int sd_read_run(unsigned lba, unsigned count, void *buf) { (void)lba; (void)count; (void)buf; return 0; }
 int fat_read_at(const char *n, unsigned off, void *buf, unsigned len) {   /* 6.1.0's SYS_READAT, over the same nodes */
     int c = find_child(cwd, n); if (c < 0 || nodes[c].dir) return -1;
     if (off >= (unsigned)nodes[c].len) return 0;
@@ -114,7 +116,7 @@ void uart_puts(const char *s) { (void)s; }
 const char plankc_rt[1];
 const unsigned long plankc_rt_len = 0;
 /* 16.2.0: a note or reminder Samantha saves reopens its window (appwin.c); no windows here */
-void app_reload(const char *name) { (void)name; }
+void app_reload(const char *name) { (void)name; } void sam_memory_changed(void) {}
 static const char *names[8]; static unsigned nacc; static int sudo_on;
 unsigned accounts_count(void) { return nacc; }
 const char *accounts_name(unsigned i) { return i < nacc ? names[i] : ""; }

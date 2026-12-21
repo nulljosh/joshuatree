@@ -527,7 +527,7 @@ try:
         first = (x0 + fx, y0 + fy)
         hx, hy = (dx - fx) // 2, (dy - fy) // 2
         mid = (first[0] + hx, first[1] + hy)
-        b.fake.reports = [bytes([0, fx & 255, fy & 255]), bytes([0, hx & 255, hy & 255]), bytes([0, (dx - fx - hx) & 255, (dy - fy - hy) & 255, 1]),   # the second with a wheel byte
+        b.fake.reports = [bytes([0, fx & 255, fy & 255]), bytes([0, hx & 255, hy & 255]) + b"\x0b\x29\x6e\xa9\x8d", bytes([0, (dx - fx - hx) & 255, (dy - fy - hy) & 255, 1]),   # the second with a wheel byte
                           b"\x01\x00\x00", b"\x00\x00\x00"]
         # 7.8.0: pair from Settings' Bluetooth page, not the Terminal: Spotlight opens Settings, Down to the eighth section,
         # the page lists the scan's rows and 1 pairs the first, through the same bt_command the Terminal's `bt pair 1` is
@@ -564,6 +564,8 @@ try:
         check("first report: the pointer moves by its deltas", b.wait_for("mouse %d,%d\n" % first, 15), b.uart()[-400:])
         check("second report: and again", b.wait_for("mouse %d,%d\n" % mid, 10), b.uart()[-400:])
         check("third report (with a wheel byte): onto the Trash tile", b.wait_for("mouse %d,%d\n" % (tx, ty), 10), b.uart()[-400:])
+        check("the board's mouse pads its report to eight bytes (2026-12-19): the pad is not the wheel, a four byte report's last is",
+              "wheel 11\n" not in b.uart() and b.wait_for("wheel 1\n", 5), b.uart()[-400:])
         check("the hover label follows it", b.wait_for("M1d hover 15 Trash", 10), b.uart()[-400:])
         check("fourth report: the left button goes down", b.wait_for("key 272 down", 10), b.uart()[-400:])
         check("the click lands on the dock: Trash opens the Console", b.wait_for("dock Trash: not on ARM yet", 10), b.uart()[-400:])

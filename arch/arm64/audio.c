@@ -103,10 +103,12 @@ static void hw_close(void) {}
 #endif
 
 /* ---- M3e: an app's sound, JT_SYS_AUDIO. main.c answers the call and checks every pointer; this is the queue behind it.
-   An app queues 8-bit unsigned mono PCM into a 32 KB ring (audio_app_queue), as on i386, and the call never waits. The
-   desktop's loop calls audio_pump on every pass: what the hardware has taken is counted and turned back into silence, and
-   the ring's next bytes go into the PWM ring, each one a stereo frame of (byte - 128) * 256 scaled by the master volume, as
-   the PWM's two 32-bit words (0..range). The pump keeps about an eighth of a second ahead of the hardware, no more, so a
+   An app queues PCM into a 128 KB ring (audio_app_queue), as on i386, and the call never waits: unsigned 8-bit mono, or
+   since 28.0.0 signed 16-bit, mono or stereo. The desktop's loop calls audio_pump on every pass: what the hardware has taken
+   is counted and turned back into silence, and the ring's next frames go into the PWM ring, left and right scaled by the
+   master volume, as the PWM's two 32-bit words (0..range). The PWM has only about 600 steps at 44.1 kHz, so 16-bit sound
+   carries what each step rounds away into the next one (pwm_word): the error becomes a faint hiss above the music instead
+   of grit under its quiet parts. The pump keeps about an eighth of a second ahead of the hardware, no more, so a
    stop is heard quickly. On the Pi a DMA channel (5, paced by DREQ 1, PWM1's on the BCM2711) copies the PWM ring into
    PWM1's FIFO round and round, so the sound never waits for the CPU. QEMU virt has no PWM, so there the generic counter
    takes the ring at the stream's rate and an app's clock runs as it would on the board. (QEMU's raspi4b ignores DREQ and
@@ -115,17 +117,36 @@ static void hw_close(void) {}
    stream ends, the PWM stops and one line says what went out: `audio: app stream N frames at R Hz, ring sum 0x..., abs A,
    volume V, played P` (N frames fed; the FNV-1a sum and the sum of |sample| over them, both channels, as beep's line has).
    beep is refused while a stream runs. */
-#define AQ_SIZE 32768u          /* the app's ring, one byte a frame (a power of two) */
+#define AQ_SIZE 131072u         /* the app's ring in bytes (a power of two): 0.74 s of 16-bit stereo at 44.1 kHz */
 #define PCM_FRAMES 16384u       /* the PWM ring: frames of two words, 128 KB, 0.37 s at 44.1 kHz */
 #define GUARD 64u               /* frames left between the hardware and new sound: what the DMA may have read ahead */
 static unsigned char aq[AQ_SIZE];
 static unsigned aq_head, aq_tail, aq_rate = 16000;   /* free-running byte counts; queued = head - tail */
+static unsigned aq_fmt;                               /* 28.0.0: AUDIO_S16 and AUDIO_STEREO of the clip in the ring */
+#define AQ_FRAME ((aq_fmt & AUDIO_S16 ? 2u : 1u) * (aq_fmt & AUDIO_STEREO ? 2u : 1u))
+static void aq_peek(short s[2]) {                     /* the ring's next frame as left and right, at the master volume */
+    for (unsigned c = 0; c < 2; c++) {
+        unsigned at = aq_tail + (aq_fmt & AUDIO_STEREO ? c * 2 : 0);
+        s[c] = scale(aq_fmt & AUDIO_S16 ? (short)(aq[at % AQ_SIZE] | aq[(at + 1) % AQ_SIZE] << 8) : (short)(((int)aq[at % AQ_SIZE] - 128) * 256));
+    }
+}
 static int aq_end, app_live;                          /* the clip's last bytes are in; the stream runs (the PWM is on) */
 static unsigned pcm[PCM_FRAMES * 2] __attribute__((aligned(64)));
 static unsigned long pump_at, pcm_wr, run0;          /* free-running frames: taken at the last pump, the next to write, the current run's first */
 static unsigned app_played, app_fed, app_hash, app_abs, silence;
 static unsigned fnv_short(unsigned h, short s) { h = (h ^ ((unsigned)s & 0xFF)) * 16777619u; return (h ^ ((unsigned)s >> 8 & 0xFF)) * 16777619u; }
-static void pcm_put(unsigned long k, unsigned w) { unsigned i = (unsigned)(k % PCM_FRAMES) * 2; pcm[i] = w; pcm[i + 1] = w; }
+static void pcm_put2(unsigned long k, unsigned l, unsigned r) { unsigned i = (unsigned)(k % PCM_FRAMES) * 2; pcm[i] = l; pcm[i + 1] = r; }
+static void pcm_put(unsigned long k, unsigned w) { pcm_put2(k, w, w); }
+static unsigned pwm_err[2];
+static unsigned pwm_word(short s, unsigned c) {   /* a sample as the PWM's word, 0..range */
+    unsigned x = (unsigned)((int)s + 32768) * range;
+    if (aq_fmt & AUDIO_S16) { x += pwm_err[c]; pwm_err[c] = x & 0xFFFF; }   /* at most 65535 * (range + 1): never past range */
+    return x >> 16;
+}
+static void app_count(const short s[2]) {         /* a frame fed: the sums the stream's line ends with */
+    for (unsigned c = 0; c < 2; c++) { app_abs += (unsigned)(s[c] < 0 ? -s[c] : s[c]); app_hash = fnv_short(app_hash, s[c]); }
+    app_fed++;
+}
 static void pcm_clean(unsigned long from, unsigned long to) {   /* frames [from, to) of the ring out of the data cache, to RAM, where the DMA reads */
 #if defined(PI_BUILD) && !defined(AUDIO_HOST_TEST)
     if (to - from > PCM_FRAMES) from = to - PCM_FRAMES;
@@ -211,17 +232,17 @@ static void app_begin(void) {
     for (unsigned k = 0; k < n; k++) pcm_put(k, fade_at(k, n, 1));   /* the rise, first thing the DMA plays */
     pcm_clean(0, PCM_FRAMES);
     app_hash = 2166136261u; app_abs = app_fed = 0;
-    fading = 0;
+    fading = 0; pwm_err[0] = pwm_err[1] = 0;
     pump_at = 0; pcm_wr = run0 = n + GUARD;   /* the rise, then GUARD frames of silence, then the sound */
     if (pcm_start()) { fail("app sound did not start"); aq_tail = aq_head; aq_end = 0; return; }
     app_live = 1;
 }
 /* 13.0: with Bluetooth headphones ready (btc.c), an app's sound goes to them instead of the jack, while no jack stream
    is already running. The generic counter paces it: 44.1 kHz stereo frames, a tenth of a second ahead of the clock, made
-   from the app's ring by stepping through it at its own rate (each output frame takes the byte under it, so 8000 Hz
-   repeats each byte about five times), with the master volume, 128 frames at a time into btc_audio, which makes them SBC,
+   from the app's ring by stepping through it at its own rate (each output frame takes the frame under it, so 8000 Hz
+   repeats each one about five times), with the master volume, 128 frames at a time into btc_audio, which makes them SBC,
    only while btc has room: a radio that falls behind slows the clock instead of losing sound.
-   `played` counts the app's bytes taken; the stream's line ends ", bluetooth". */
+   `played` counts the app's frames taken; the stream's line ends ", bluetooth". */
 #ifndef AUDIO_HOST_TEST
 int btc_audio_live(void); int btc_audio_room(void); void btc_audio(const short *pcm);
 static unsigned long bt_now(void) { unsigned long c; __asm__ volatile ("isb\n mrs %0, cntpct_el0" : "=r"(c)); return c; }
@@ -248,12 +269,9 @@ static void bt_pump(void) {
     while (bt_out + 128 <= due && aq_head != aq_tail && btc_audio_room()) {
         short blk[256];
         for (unsigned i = 0; i < 128; i++) {
-            short v = aq_head != aq_tail ? scale((short)(((int)aq[aq_tail % AQ_SIZE] - 128) * 256)) : 0;
-            blk[2 * i] = blk[2 * i + 1] = v;
-            for (bt_frac += aq_rate; bt_frac >= 44100 && aq_head != aq_tail; bt_frac -= 44100) {
-                aq_tail++; app_fed++; app_played++;
-                app_abs += 2u * (unsigned)(v < 0 ? -v : v); app_hash = fnv_short(fnv_short(app_hash, v), v);
-            }
+            short *s = blk + 2 * i;
+            if (aq_head != aq_tail) aq_peek(s); else s[0] = s[1] = 0;
+            for (bt_frac += aq_rate; bt_frac >= 44100 && aq_head != aq_tail; bt_frac -= 44100) { aq_tail += AQ_FRAME; app_played++; app_count(s); }
         }
         btc_audio(blk); bt_out += 128;
     }
@@ -263,7 +281,7 @@ void audio_pump(void) {
     if (!app_live && (bt_run || btc_audio_live())) { bt_pump(); return; }
     if (!app_live) {
         unsigned queued = aq_head - aq_tail;
-        if (queued < 1024 && !(aq_end && queued)) return;   /* as on i386: start at 1 KB, or at once with the clip's last bytes */
+        if (queued < 1024 * AQ_FRAME && !(aq_end && queued)) return;   /* as on i386: start at 1024 frames, or at once with the clip's last bytes */
         app_begin();
         if (!app_live) return;
     }
@@ -294,21 +312,21 @@ void audio_pump(void) {
     if (pcm_wr < done) pcm_wr = run0 = done + GUARD;      /* it ran dry: carry on just ahead of it */
     unsigned long wr0 = pcm_wr, ahead = done + aq_rate / 8;
     while (pcm_wr < ahead && aq_head != aq_tail) {
-        short v = scale((short)(((int)aq[aq_tail++ % AQ_SIZE] - 128) * 256));
-        pcm_put(pcm_wr++, (unsigned)(((int)v + 32768) * (int)range >> 16));
-        app_abs += 2u * (unsigned)(v < 0 ? -v : v);
-        app_hash = fnv_short(fnv_short(app_hash, v), v);   /* left, then right */
-        app_fed++;
+        short s[2]; aq_peek(s); aq_tail += AQ_FRAME;
+        pcm_put2(pcm_wr++, pwm_word(s[0], 0), pwm_word(s[1], 1));
+        app_count(s);
     }
     pcm_clean(wr0, pcm_wr);
 }
-int audio_app_queue(const unsigned char *p, unsigned len, unsigned rate, int end) {   /* bytes taken, 0 when the ring is full */
-    if (!app_live && aq_head == aq_tail) {   /* idle: this call picks the rate, and played starts again from 0 */
-        aq_rate = rate < 4000 ? 4000 : rate > 44100 ? 44100 : rate;
+int audio_app_queue(const unsigned char *p, unsigned len, unsigned rate, unsigned flags) {   /* bytes taken, 0 when the ring is full */
+    unsigned fmt = flags & AUDIO_S16 ? flags & (AUDIO_S16 | AUDIO_STEREO) : 0; int end = flags & AUDIO_END;
+    if (!app_live && !bt_run && aq_head == aq_tail) {   /* idle: this call picks the rate and the format, and played starts again from 0 */
+        aq_rate = rate < 4000 ? 4000 : rate > 44100 ? 44100 : rate; aq_fmt = fmt;
         app_played = 0; aq_end = 0;
-    }
+    } else if (fmt != aq_fmt) { audio_pump(); return 0; }   /* another format would come out as noise: it waits until the stream is done */
     unsigned space = AQ_SIZE - (aq_head - aq_tail);
     if (len > space) { len = space; end = 0; }   /* cut short: the END goes with the rest */
+    len -= len % AQ_FRAME;
     for (unsigned i = 0; i < len; i++) aq[(aq_head + i) % AQ_SIZE] = p[i];
     aq_head += len;
     if (end) aq_end = 1;
@@ -322,6 +340,16 @@ void audio_app_status(unsigned st[7]) {   /* struct jt_audio_status: version, si
 }
 void audio_app_stop(void) { aq_tail = aq_head; aq_end = 0; }   /* what is queued goes; what is in the PWM ring plays out */
 int audio_busy(void) { return app_live || bt_run || aq_head != aq_tail; }
+static int voice_turn;
+int audio_voice_turn(void) { if (voice_turn == 2 && !audio_busy()) voice_turn = 0; return voice_turn; }
+int audio_voice_queue(const unsigned char *p, unsigned len, unsigned rate) {
+    if (audio_voice_turn() != 2) {
+        audio_pump();
+        if (audio_busy()) { voice_turn = 1; return 0; }
+        voice_turn = 2;
+    }
+    return audio_app_queue(p, len, rate, AUDIO_END);
+}
 
 static int drain(void) {   /* the ring into the sink, a frame at a time */
     while (ring_count) {

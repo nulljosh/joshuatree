@@ -35,8 +35,8 @@ os.chdir(ROOT)
 LOG = "/tmp/jt-pdesync-serial.log"
 try: os.remove(LOG)
 except FileNotFoundError: pass
-def free_port():
-    s = socket.socket(); s.bind(("127.0.0.1", 0)); p = s.getsockname()[1]; s.close(); return p
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from freeport import free_port
 port = free_port()
 q = subprocess.Popen(["qemu-system-i386", "-nic", "none", "-kernel", "kernel.elf", "-append", "open=remi stress=pde",
                       "-display", "none", "-vga", "std",
@@ -55,7 +55,7 @@ def wait_serial(needle, secs):
     return False
 try:
     s = None
-    for _ in range(50):
+    for _ in range(150):
         time.sleep(0.2)
         try: s = socket.create_connection(("127.0.0.1", port)); break
         except OSError: pass

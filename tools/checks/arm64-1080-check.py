@@ -8,7 +8,7 @@
      float stands at the right, and a click at the place a link is drawn follows it. Closing it gives the Terminal back
      its own window.
   3. The green dot on Vancouver Vice, whose frames are slow here, so the window grows while the game is still drawing: its
-     text goes into the buffer it has, not one of the new size. It took the kernel with it on 2026-12-18 (26.29.0).
+     text goes into the buffer it has, not one of the new size. It took the kernel with it on 2026-12-18 (30.17.0).
 Discriminating: without dock_hover(-1) in dock_activate_go (windows.c) 1 fails; with br_zoom2 (browser_ui.h) returning
 2 * s the box is 800 pixels; with app_cw for app_bw in app_text (appwin.c) 3 is a KERNEL CRASH. Skips without clang, ld.lld or QEMU. Usage: tools/checks/arm64-1080-check.py"""
 import http.server, json, os, re, shutil, socket, subprocess, sys, threading, time

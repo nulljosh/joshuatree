@@ -145,6 +145,9 @@ static const char *const HERO_NAME[2] = {"Joshua", "Ben"};
 #define ALEX_Y  ((7 * BLOCK + 92) * Q)
 
 #include "vice3d.h"
+#ifdef __clang__
+#pragma clang attribute push(__attribute__((minsize)), apply_to = function)   /* the drawing above is built for speed; the rules, the story and the HUD small (30.17.0) */
+#endif
 #include "vice_city.h"
 static unsigned rnd(void) { seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5; return seed; }
 static void say(const char *s) { unsigned n = 0; while (s[n]) n++; jt_write(1, s, n); }
@@ -692,3 +695,6 @@ void _start(int argc, char **argv) {
     say("vice: closed\n");
     jt_exit(0);
 }
+#ifdef __clang__
+#pragma clang attribute pop
+#endif

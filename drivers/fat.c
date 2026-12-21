@@ -191,12 +191,46 @@ static u32 alloc_cluster(void) {
     return 0;
 }
 
+/* 28.1.0: many entries with one write a FAT sector, not one an entry: a file of half a gigabyte has 16,000. */
+static u8 many[512];
+static u32 many_row; static int many_dirty;
+static int many_flush(void) {
+    if (!many_dirty) return 1;
+    many_dirty = 0;
+    for (u8 f = 0; f < num_fats; f++) if (!blockdev_write_sector(fat_start + (u32)f * fat_size_sectors + many_row, many)) return 0;
+    return 1;
+}
+static u8 *many_at(u32 cluster) {   /* the entry, in the sector held */
+    u32 off = cluster * (fat32 ? 4 : 2);
+    if (off / 512 != many_row) { if (!many_flush() || !blockdev_read_sector(fat_start + off / 512, many)) { many_row = 0xFFFFFFFF; return 0; } many_row = off / 512; }
+    return &many[off % 512];
+}
+static void many_set(u8 *p, u32 value) {
+    if (fat32) value = (value & 0x0FFFFFFF) | (rd32(p) & 0xF0000000);
+    for (u32 i = 0; i < (fat32 ? 4u : 2u); i++) p[i] = (u8)(value >> (8 * i));
+    many_dirty = 1;
+}
+static void many_begin(void) { walk_dir = 0; many_row = 0xFFFFFFFF; many_dirty = 0; fsinfo_unknown(); }
 static void release_chain(u32 cluster) {
-    for (u32 count = 0; cluster >= 2 && cluster < eoc && count < total_clusters; count++) {
-        u32 next = fat_entry_read(cluster);
-        if (!fat_entry_write(cluster, 0)) return;
-        cluster = next;
+    if (cluster < 2 || cluster >= eoc) return;
+    many_begin();
+    for (u32 count = 0; cluster >= 2 && cluster < total_clusters + 2 && count < total_clusters; count++) {
+        u8 *p = many_at(cluster); if (!p) return;
+        cluster = fat32 ? rd32(p) & 0x0FFFFFFF : rd16(p);
+        many_set(p, 0);
     }
+    many_flush();
+}
+static u32 reserve_chain(u32 count) {   /* from the end of the disk back, each free cluster pointing at the one taken before it: the first, 0 for no room */
+    u32 next = 0; many_begin();
+    for (u32 c = total_clusters + 1; c >= 2 && count; c--) {
+        u8 *p = many_at(c); if (!p) return 0;
+        if (fat32 ? rd32(p) & 0x0FFFFFFF : rd16(p)) continue;
+        many_set(p, next ? next : eoc_mark); next = c; count--;
+    }
+    if (!many_flush()) return 0;
+    if (count) { release_chain(next); return 0; }
+    return next;
 }
 
 /* Real bug, found by tracing what a corrupted FAT table (the honest result
@@ -389,6 +423,28 @@ int fat_read_at(const char *name, unsigned int off, void *buf, unsigned int len)
     return (int)(total - remaining);
 }
 
+/* 28.1.0: where a file's bytes lie, for a reader that takes long runs straight from the disk (arch/arm64/llm_card.c). */
+int fat_extent(const char *name, unsigned int off, unsigned int most, unsigned int *lba) {
+    if (!mounted) return -1;
+    struct dir_entry *e = find_entry_in(current_dir_cluster, name);
+    if (!e || (e->attr & ATTR_DIRECTORY)) return -1;
+    if (off >= e->file_size) return 0;
+    if (off % 512) return -1;
+    u32 left = e->file_size - off < most ? e->file_size - off : most, first = entry_cluster(e), per = (u32)sectors_per_cluster * 512u;
+    u32 want = off / per, index = 0, cluster = first, got;
+    if (at_first == first && at_index <= want && at_cluster >= 2) { index = at_index; cluster = at_cluster; }
+    while (index < want && cluster >= 2 && cluster < eoc) { cluster = fat_entry_read(cluster); index++; }
+    if (cluster < 2 || cluster >= total_clusters + 2) return -1;
+    *lba = cluster_to_lba(cluster) + off % per / 512;
+    for (got = per - off % per; got < left; got += per) {
+        u32 next = fat_entry_read(cluster);
+        if (next != cluster + 1 || next >= total_clusters + 2) break;
+        cluster = next; index++;
+    }
+    at_first = first; at_index = index; at_cluster = cluster;
+    return (int)(got < left ? got : left);
+}
+
 int fat_write_at(const char *name, unsigned int off, const void *buf, unsigned int len) {   /* 8.12.0: in place, never past the end */
     at_first = 0;
     if (!mounted) return -1;
@@ -564,6 +620,7 @@ empty:
     return 1;
 }
 
+static const u8 as_it_is[1];   /* write_file's data for fat_reserve */
 static int write_file(const char *name, const void *data, unsigned int len, int replace) {
     at_first = 0;
     if (!mounted || !*name) return 0;
@@ -577,6 +634,7 @@ static int write_file(const char *name, const void *data, unsigned int len, int 
     u32 first_cluster = 0, prev_cluster = 0;
     u32 remaining = len;
 
+    if (src == as_it_is) { first_cluster = reserve_chain((len - 1) / (sectors_per_cluster * 512u) + 1); if (!first_cluster) return 0; remaining = 0; }
     while (remaining > 0) {
         u32 c = alloc_cluster();
         if (!c) goto failed;
@@ -620,6 +678,11 @@ int fat_write_file(const char *name, const void *data, unsigned int len) {
 
 int fat_replace_file(const char *name, const void *data, unsigned int len) {
     return write_file(name, data, len, 1);
+}
+int fat_reserve(const char *name, unsigned int len) {
+    struct dir_entry *e = mounted && len ? find_entry_in(current_dir_cluster, name) : 0;
+    if (e && !(e->attr & ATTR_DIRECTORY) && e->file_size == len) return 1;
+    return mounted && len ? write_file(name, as_it_is, len, 1) : 0;
 }
 
 

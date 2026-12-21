@@ -479,6 +479,7 @@ void menubar_wifi(int state) {
         for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) {   /* a sample's offset from the dot's centre, in eighths of a pixel */
             int X = 8 * x + 2 * i - 3, Y = 8 * y + 2 * j - 3, d2 = X * X + Y * Y, in = d2 <= 64 * dr * dr;
             if (!in && Y < 0 && X <= -Y && -X <= -Y) for (int k = 1; k <= 3; k++) { int ro = 8 * sg(3 * k + 2) - 4, ri = ro - 8 * th; if (d2 <= ro * ro && d2 >= ri * ri) in = 1; }   /* 45 degrees either side of straight up */
+            if (!state) { int s = X - Y - 4 * R, w = 4 * th; s *= s; if (s <= 2 * w * w) in = Y >= -8 * R && Y <= 8 * dr; else if (s <= 2 * (w + 8 * th) * (w + 8 * th)) in = 0; }   /* 30.0.2: off is struck through, with a gap each side */
             hit += in;
         }
         if (!hit) continue;
@@ -1076,6 +1077,25 @@ int app_open_name(const char *name) {   /* 12.0: Samantha's [[open]] goes throug
     int limits_app_ok(const char *app); extern int limits_cleared;
     if (!limits_app_ok(name)) return 1;
     limits_cleared++; int r = app_open_name_go(name); limits_cleared--; return r;
+}
+static int same_name(const char *a, const char *b) { unsigned i = 0; while (a[i] && b[i] && (a[i] | 32) == (b[i] | 32)) i++; return !a[i] && !b[i]; }
+int app_named(const char *name) {   /* 30.7.0: would app_open_name find it; nothing is opened */
+    static const char *const also[] = {"calculator", "console", "clock", "brick", "browser", "settings", "weather", "stocks", "reminders", "mail", "blackcomb", "finder", "burrow", "files"};
+    for (unsigned i = 0; i < sizeof also / sizeof *also; i++) if (same_name(also[i], name)) return 1;
+    for (int s = 1; s <= SPOT_LAST; s++) if (same_name(spot_name(s), name) && lp_on_arm(s)) return 1;
+    return 0;
+}
+int app_is_up(const char *name) {   /* 30.7.0: its window is open, or it is starting */
+    if (same_name(name, "settings")) return settings_live;
+    if (same_name(name, "browser") || same_name(name, "blackcomb")) return browser_live;
+    if (same_name(name, "calculator")) return calc_live;
+    if (same_name(name, "clock")) return clock_live;
+    if (same_name(name, "brick")) return brick_live;
+    if (same_name(name, "terminal") || same_name(name, "console") || same_name(name, "samantha")) return con_live;
+    if (same_name(name, "files") || same_name(name, "burrow")) name = "finder";
+    if (same_name(name, "hamurapi")) name = "hamurabi";
+    for (unsigned k = 0; k < APP_SLOTS; k++) if (apps[k].cur && same_name(apps[k].cur->name, name)) return 1;
+    return same_name(name, "mail") && browser_live;   /* signed in, Mail is Blackcomb's page */
 }
 static int app_open_name_go(const char *name) {
     if ((name[0] | 32) == 'r' && (name[1] | 32) == 'e' && (name[2] | 32) == 'm' && (name[3] | 32) == 'i' && (name[4] | 32) == 'n' && (name[5] | 32) == 'd' && (name[6] | 32) == 'e' && (name[7] | 32) == 'r' && (name[8] | 32) == 's' && !name[9]) return app_dock("Reminders");   /* 3.17.0: [[open Reminders]] */

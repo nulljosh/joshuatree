@@ -112,7 +112,7 @@ sam_cfg.h: sam_cfg.sh FORCE
 	@./sam_cfg.sh
 wifi_cfg.h: wifi_cfg.sh FORCE
 	@./wifi_cfg.sh
-ask.o: ask.c home.h samdirect.h sam_cfg.h tls.h ../../drivers/http.h ../../drivers/net.h
+ask.o: ask.c home.h samdirect.h samlocal.h samapps.h samknow.h samplan.h samset.h setting_keys.h sam_cfg.h tls.h ../../drivers/http.h ../../drivers/net.h
 	$(NETCC) -c ask.c -o $@
 pi-ask.o: ask.c home.h samdirect.h sam_cfg.h tls.h ../../drivers/http.h ../../drivers/net.h
 	$(NETCC) -DPI_BUILD -c ask.c -o $@
@@ -132,17 +132,23 @@ audio.o: audio.c audio.h
 	$(CC) -c $< -o $@
 pi-audio.o: audio.c audio.h
 	$(CC) -DPI_BUILD -c $< -o $@
-# The local language model (llm.c, llama2.c's forward pass). LLM_MODEL= and LLM_TOK= name a llama2.c checkpoint and
-# tokenizer.bin to bake into the image (llm_model.S); without them `llm` says there is no model. llm.cfg holds the last
-# values, so changing them rebuilds. LLM_CFLAGS=-DLLM_BREAK is the check's broken control build.
-LLMOBJ = llm.o llm_model.o
-LLMCFG = $(abspath $(LLM_MODEL)) $(abspath $(LLM_TOK)) $(LLM_CFLAGS)
+# The local language model (llm.c); its weights come from the card (llm_card.c). LLM_CFLAGS=-DLLM_BREAK is the check's broken control build.
+# LLM_URL= and LLM_SHA= (and STT_URL=, STT_SHA= for her hearing) point `llm get` at a stub for that check only, and its small file then goes to the card in small pieces.
+LLMOBJ = llm.o stt.o llm_card.o llm_get.o
+PILLMOBJ = llm.o stt.o pi-llm_card.o llm_get.o
+llm_get.o: llm_get.c llm.h nettask.h emmc.h ../../drivers/fat.h FORCE
+	$(NETCC) -I$(BSSL)/inc -I$(BSSL)/shim -I../../lib $(if $(LLM_URL),-DLLM_URL='"$(LLM_URL)"' -DLLM_SHA='"$(LLM_SHA)"' -DRUN='(16u << 10)') $(if $(LLM_KEEP),-DKEEP=$(LLM_KEEP)) $(if $(STT_URL),-DSTT_URL='"$(STT_URL)"' -DSTT_SHA='"$(STT_SHA)"') -c $< -o $@
 llm.cfg: FORCE
-	@echo '$(LLMCFG)' | cmp -s - $@ || echo '$(LLMCFG)' > $@
-llm.o: llm.c llm.cfg
+	@echo '$(LLM_CFLAGS)' | cmp -s - $@ || echo '$(LLM_CFLAGS)' > $@
+llm.o: llm.c llm.h fmath.h llm.cfg
 	$(FPCC) -mstrict-align $(LLM_CFLAGS) -c $< -o $@
-llm_model.o: llm_model.S llm.cfg $(LLM_MODEL) $(LLM_TOK)
-	$(CC) $(if $(LLM_MODEL),-DLLM_MODEL='"$(abspath $(LLM_MODEL))"') $(if $(LLM_TOK),-DLLM_TOK='"$(abspath $(LLM_TOK))"') -c $< -o $@
+# Her hearing (stt.c). -DSTT_BREAK in LLM_CFLAGS is its check's broken control build.
+stt.o: stt.c stt.h llm.h fmath.h llm.cfg
+	$(FPCC) -mstrict-align $(LLM_CFLAGS) -c $< -o $@
+llm_card.o: llm_card.c llm.h stt.h emmc.h ../../drivers/fat.h
+	$(CC) -c $< -o $@
+pi-llm_card.o: llm_card.c llm.h stt.h emmc.h ../../drivers/fat.h
+	$(CC) -DPI_BUILD -c $< -o $@
 # The wallpaper: the shared PNG and inflate decoders (integer only; they want kmalloc and a few libc calls) plus wall.c, which scales the photo.
 SHARED = -I../../kernel -I../../lib -I../../drivers
 png.o: ../../drivers/png.c
@@ -159,9 +165,9 @@ jpeg.o: ../../drivers/jpeg.c ../../drivers/jpeg.h   # 6.14.0: Blackcomb's inline
 	$(CC) $(SHARED) -c $< -o $@
 webp.o: ../../drivers/webp.c ../../drivers/webp.h ../../drivers/webp_tables.h   # 26.26.0: Blackcomb's WebP pictures
 	$(CC) $(SHARED) -c $< -o $@
-wall.o: wall.c park_wall.h studio_wall.h dunes_wall.h poster_wall.h
+wall.o: wall.c park_wall.h dunes_wall.h poster_wall.h
 	$(CC) $(SHARED) -c $< -o $@
-pi-wall.o: wall.c park_wall.h studio_wall.h dunes_wall.h poster_wall.h   # 8.9.0: the Pi starts on the park picture
+pi-wall.o: wall.c park_wall.h dunes_wall.h poster_wall.h   # 8.9.0: the Pi starts on the park picture
 	$(CC) $(SHARED) -DPI_BUILD -c $< -o $@
 # The dock: the i386 desktop's own painters and dock layout, the same source files, drawn through main.c's window shim.
 GUIOBJ = gui_paint.o dock_geom.o
@@ -178,12 +184,12 @@ SDOBJ = emmc.o fat.o ufile.o settings.o lang.o auth_kdf.o accounts.o login.o sud
 PISDOBJ = pi-emmc.o fat.o ufile.o pi-settings.o lang.o auth_kdf.o accounts.o login.o sudo.o limits.o home.o snap.o keychain.o age.o
 fat.o: ../../drivers/fat.c ../../drivers/fat.h ../../drivers/blockdev.h
 	$(SDCC) -c $< -o $@
-ufile.o: ufile.c home.h emmc.h ../../drivers/fat.h
+ufile.o: ufile.c samfiles.h findidx.h findidx_types.h sammem.h ../../user/libjt/id3.h home.h emmc.h ../../drivers/fat.h
 	$(SDCC) -c $< -o $@
 # Settings (3.13.0): the choices, JT/SETTINGS.TXT and the version the About page shows, read from VERSION at build time.
-settings.o: settings.c audio.h emmc.h theme.h ../../drivers/fat.h ../../VERSION
+settings.o: settings.c setting_keys.h lang.h audio.h emmc.h theme.h ../../drivers/fat.h ../../VERSION
 	$(SDCC) -DJT_VERSION='"$(shell cat ../../VERSION)"' -c $< -o $@
-pi-settings.o: settings.c audio.h emmc.h theme.h ../../drivers/fat.h ../../VERSION   # 8.9.0: the Pi's own defaults (dock zoom off)
+pi-settings.o: settings.c setting_keys.h lang.h audio.h emmc.h theme.h ../../drivers/fat.h ../../VERSION   # 8.9.0: the Pi's own defaults (dock zoom off)
 	$(SDCC) -DPI_BUILD -DJT_VERSION='"$(shell cat ../../VERSION)"' -c $< -o $@
 # Accounts (4.8.0): the i386 kernel's own PBKDF2 over BearSSL (already linked through --start-lib) and the Pi's account store.
 auth_kdf.o: ../../kernel/auth_kdf.c ../../kernel/auth_kdf.h
@@ -242,7 +248,7 @@ ujt_stdlib.o: $(UJT)/stdlib.c $(UJT)/stdlib.h $(UJT)/ctype.h $(UJT)/string.h ../
 	$(UCC) -c $< -o $@
 ujt_wav.o: $(UJT)/wav.c $(UJT)/wav.h
 	$(UCC) -c $< -o $@
-ujt_mp3.o: $(UJT)/mp3.c $(UJT)/mp3.h $(UJT)/stdlib.h $(UJT)/string.h ../../third_party/minimp3/minimp3.h
+ujt_mp3.o: $(UJT)/mp3.c $(UJT)/mp3.h $(UJT)/id3.h $(UJT)/stdlib.h $(UJT)/string.h ../../third_party/minimp3/minimp3.h
 	$(UFPCC) -I../../third_party/minimp3 -c $< -o $@
 ujt_png.o: $(UJT)/png.c ../../drivers/png.c ../../drivers/inflate.c ../../drivers/png.h ../../drivers/inflate.h $(UJT)/stdlib.h $(UJT)/string.h
 	$(UCC) -c $< -o $@
@@ -266,8 +272,7 @@ uapp_reminders.o: ../../user/remindpi.c ../../user/jtsys.h $(UJT)/text.h
 # 15.12.0: Coda is i386's Quotes under its own name.
 uapp_coda.o: ../../user/quotes.c ../../user/quotes_deck.h ../../user/jtsys.h $(UJT)/text.h
 	$(UCC) -c $< -o $@
-uapp_music.o: $(UJT)/wav.h $(UJT)/mp3.h $(UJT)/stdlib.h $(UJT)/string.h $(UJT)/mascot.h mascot_art.h
-uapp_books.o: $(UJT)/mascot.h mascot_art.h
+uapp_music.o: $(UJT)/wav.h $(UJT)/mp3.h $(UJT)/stdlib.h $(UJT)/string.h
 # Mail (3.15.0) is the three-pane user/mailpi.c, not i386's user/mail.c: the app is still called mail.
 uapp_mail.o: ../../user/mailpi.c ../../user/jtsys.h $(UJT)/text.h
 	$(UCC) -c $< -o $@
@@ -361,7 +366,7 @@ MAINSRC = main.c virtio.c boot.c desk.c keys.c windows.c appwin.c pointer.c cras
 # Each rule sets MAINFLAGS_PART (a target-specific variable, so flags holding commas, like APP_NAME=a,b,c, survive)
 # and runs MAINLINK.
 MAINLINK = set -e; for f in $(MAINSRC); do $(CC) $(MAINFLAGS_PART) -c $$f -o $@.$${f%.c}.o; done; ld.lld -r -o $@ $(patsubst %.c,$@.%.o,$(MAINSRC))
-MAINDEP = ../../VERSION ../../kernel/smpwork.h virtio.h kmain.h debug.h theme.h settings_ui.h users_ui.h login_ui.h login.h sudo.h glyphs.h screen_idle.h trackpad.h battery.h bt.h notice.h brick.h brick_ui.h browser_ui.h mascot_art.h face_art.h power.h clock_ui.h audio.h ../../kernel/gui_paint.h ../../kernel/dock_geom.h ../../kernel/icon_art.h
+MAINDEP = ../../VERSION samsee.h sam_ui.h ../../kernel/smpwork.h virtio.h kmain.h debug.h theme.h settings_ui.h users_ui.h login_ui.h login.h sudo.h glyphs.h screen_idle.h trackpad.h battery.h bt.h notice.h brick.h brick_ui.h browser_ui.h mascot_art.h face_art.h power.h clock_ui.h audio.h ../../kernel/gui_paint.h ../../kernel/dock_geom.h ../../kernel/icon_art.h
 main.o: MAINFLAGS_PART = $(MAINFLAGS)
 main.o: $(MAINSRC) $(MAINDEP)
 	$(MAINLINK)
@@ -438,10 +443,10 @@ kernel8-virt.img: kernel8.elf
 	ld.lld --defsym=KBASE=0x40000000 -T linker.ld --oformat binary -o $@ start.o vectors.o $(USEROBJ) main.o pci.o xhci.o wifi.o bt.o btc.o sbc.o bt_fw.o ttf.o text.o libc.o calc.o cmd.o $(SDOBJ) audio.o ask.o png.o jpeg.o webp.o inflate.o wall.o $(GUIOBJ) $(NETLD) $(LLMOBJ)
 kernel8.elf: start.o vectors.o $(USEROBJ) main.o pci.o xhci.o wifi.o bt.o btc.o sbc.o bt_fw.o ttf.o text.o libc.o calc.o cmd.o $(SDOBJ) audio.o ask.o png.o jpeg.o webp.o inflate.o wall.o $(GUIOBJ) $(NETOBJ) $(LLMOBJ) linker.ld
 	ld.lld --defsym=KBASE=0x40000000 -T linker.ld -o $@ start.o vectors.o $(USEROBJ) main.o pci.o xhci.o wifi.o bt.o btc.o sbc.o bt_fw.o ttf.o text.o libc.o calc.o cmd.o $(SDOBJ) audio.o ask.o png.o jpeg.o webp.o inflate.o wall.o $(GUIOBJ) $(NETLD) $(LLMOBJ)
-pi-kernel8.elf: pi-start.o vectors.o $(USEROBJ) pi-main.o pi-pci.o pi-xhci.o pi-wifi.o wifi_fw.o pi-bt.o btc.o sbc.o bt_fw.o ttf.o text.o libc.o calc.o cmd.o $(PISDOBJ) pi-audio.o pi-ask.o png.o jpeg.o webp.o inflate.o pi-wall.o $(GUIOBJ) $(filter-out rng.o,$(NETOBJ)) pi-rng.o $(LLMOBJ) linker.ld
-	ld.lld --defsym=KBASE=0x80000 -T linker.ld -o $@ pi-start.o vectors.o $(USEROBJ) pi-main.o pi-pci.o pi-xhci.o pi-wifi.o wifi_fw.o pi-bt.o btc.o sbc.o bt_fw.o ttf.o text.o libc.o calc.o cmd.o $(PISDOBJ) pi-audio.o pi-ask.o png.o jpeg.o webp.o inflate.o pi-wall.o $(GUIOBJ) $(filter-out rng.o,$(NETLD)) pi-rng.o $(LLMOBJ)
+pi-kernel8.elf: pi-start.o vectors.o $(USEROBJ) pi-main.o pi-pci.o pi-xhci.o pi-wifi.o wifi_fw.o pi-bt.o btc.o sbc.o bt_fw.o ttf.o text.o libc.o calc.o cmd.o $(PISDOBJ) pi-audio.o pi-ask.o png.o jpeg.o webp.o inflate.o pi-wall.o $(GUIOBJ) $(filter-out rng.o,$(NETOBJ)) pi-rng.o $(PILLMOBJ) linker.ld
+	ld.lld --defsym=KBASE=0x80000 -T linker.ld -o $@ pi-start.o vectors.o $(USEROBJ) pi-main.o pi-pci.o pi-xhci.o pi-wifi.o wifi_fw.o pi-bt.o btc.o sbc.o bt_fw.o ttf.o text.o libc.o calc.o cmd.o $(PISDOBJ) pi-audio.o pi-ask.o png.o jpeg.o webp.o inflate.o pi-wall.o $(GUIOBJ) $(filter-out rng.o,$(NETLD)) pi-rng.o $(PILLMOBJ)
 kernel8.img: pi-kernel8.elf
-	ld.lld --defsym=KBASE=0x80000 -T linker.ld --oformat binary -o $@ pi-start.o vectors.o $(USEROBJ) pi-main.o pi-pci.o pi-xhci.o pi-wifi.o wifi_fw.o pi-bt.o btc.o sbc.o bt_fw.o ttf.o text.o libc.o calc.o cmd.o $(PISDOBJ) pi-audio.o pi-ask.o png.o jpeg.o webp.o inflate.o pi-wall.o $(GUIOBJ) $(filter-out rng.o,$(NETLD)) pi-rng.o $(LLMOBJ)
+	ld.lld --defsym=KBASE=0x80000 -T linker.ld --oformat binary -o $@ pi-start.o vectors.o $(USEROBJ) pi-main.o pi-pci.o pi-xhci.o pi-wifi.o wifi_fw.o pi-bt.o btc.o sbc.o bt_fw.o ttf.o text.o libc.o calc.o cmd.o $(PISDOBJ) pi-audio.o pi-ask.o png.o jpeg.o webp.o inflate.o pi-wall.o $(GUIOBJ) $(filter-out rng.o,$(NETLD)) pi-rng.o $(PILLMOBJ)
 pi: wifi-fw bt-fw kernel8.img
 # Variant builds: $(1) names the output, $(2) the main.c flags, $(3) extra objects, $(4) the vectors.S flags.
 define variant
@@ -455,10 +460,10 @@ $(1)-vectors.o: vectors.S
 	$(CC) $(4) -c $$< -o $$@
 $(1)-kernel8.elf: start.o $(1)-vectors.o $(USEROBJ) $(1)-main.o pci.o xhci.o wifi.o bt.o btc.o sbc.o bt_fw.o ttf.o text.o libc.o calc.o cmd.o $(SDOBJ) audio.o ask.o png.o jpeg.o webp.o inflate.o wall.o $(GUIOBJ) $(NETOBJ) $(3) $(LLMOBJ) linker.ld
 	ld.lld --defsym=KBASE=0x40000000 -T linker.ld -o $$@ start.o $(1)-vectors.o $(USEROBJ) $(1)-main.o pci.o xhci.o wifi.o bt.o btc.o sbc.o bt_fw.o ttf.o text.o libc.o calc.o cmd.o $(SDOBJ) audio.o ask.o png.o jpeg.o webp.o inflate.o wall.o $(GUIOBJ) $(NETLD) $(3) $(LLMOBJ)
-$(1)-pi-kernel8.elf: pi-start.o $(1)-vectors.o $(USEROBJ) $(1)-pi-main.o pi-pci.o pi-xhci.o pi-wifi.o wifi_fw.o pi-bt.o btc.o sbc.o bt_fw.o ttf.o text.o libc.o calc.o cmd.o $(PISDOBJ) pi-audio.o pi-ask.o png.o jpeg.o webp.o inflate.o pi-wall.o $(GUIOBJ) $(filter-out rng.o,$(NETOBJ)) pi-rng.o $(3) $(LLMOBJ) linker.ld
-	ld.lld --defsym=KBASE=0x80000 -T linker.ld -o $$@ pi-start.o $(1)-vectors.o $(USEROBJ) $(1)-pi-main.o pi-pci.o pi-xhci.o pi-wifi.o wifi_fw.o pi-bt.o btc.o sbc.o bt_fw.o ttf.o text.o libc.o calc.o cmd.o $(PISDOBJ) pi-audio.o pi-ask.o png.o jpeg.o webp.o inflate.o pi-wall.o $(GUIOBJ) $(filter-out rng.o,$(NETLD)) pi-rng.o $(3) $(LLMOBJ)
+$(1)-pi-kernel8.elf: pi-start.o $(1)-vectors.o $(USEROBJ) $(1)-pi-main.o pi-pci.o pi-xhci.o pi-wifi.o wifi_fw.o pi-bt.o btc.o sbc.o bt_fw.o ttf.o text.o libc.o calc.o cmd.o $(PISDOBJ) pi-audio.o pi-ask.o png.o jpeg.o webp.o inflate.o pi-wall.o $(GUIOBJ) $(filter-out rng.o,$(NETOBJ)) pi-rng.o $(3) $(PILLMOBJ) linker.ld
+	ld.lld --defsym=KBASE=0x80000 -T linker.ld -o $$@ pi-start.o $(1)-vectors.o $(USEROBJ) $(1)-pi-main.o pi-pci.o pi-xhci.o pi-wifi.o wifi_fw.o pi-bt.o btc.o sbc.o bt_fw.o ttf.o text.o libc.o calc.o cmd.o $(PISDOBJ) pi-audio.o pi-ask.o png.o jpeg.o webp.o inflate.o pi-wall.o $(GUIOBJ) $(filter-out rng.o,$(NETLD)) pi-rng.o $(3) $(PILLMOBJ)
 $(1)-kernel8.img: $(1)-pi-kernel8.elf
-	ld.lld --defsym=KBASE=0x80000 -T linker.ld --oformat binary -o $$@ pi-start.o $(1)-vectors.o $(USEROBJ) $(1)-pi-main.o pi-pci.o pi-xhci.o pi-wifi.o wifi_fw.o pi-bt.o btc.o sbc.o bt_fw.o ttf.o text.o libc.o calc.o cmd.o $(PISDOBJ) pi-audio.o pi-ask.o png.o jpeg.o webp.o inflate.o pi-wall.o $(GUIOBJ) $(filter-out rng.o,$(NETLD)) pi-rng.o $(3) $(LLMOBJ)
+	ld.lld --defsym=KBASE=0x80000 -T linker.ld --oformat binary -o $$@ pi-start.o $(1)-vectors.o $(USEROBJ) $(1)-pi-main.o pi-pci.o pi-xhci.o pi-wifi.o wifi_fw.o pi-bt.o btc.o sbc.o bt_fw.o ttf.o text.o libc.o calc.o cmd.o $(PISDOBJ) pi-audio.o pi-ask.o png.o jpeg.o webp.o inflate.o pi-wall.o $(GUIOBJ) $(filter-out rng.o,$(NETLD)) pi-rng.o $(3) $(PILLMOBJ)
 endef
 fptest.o: fptest.c
 	$(FPCC) -c $< -o $@

@@ -188,7 +188,7 @@ def wait_serial(needle, secs):
 def app_moves(): return ["solitaire: move " + l.split("solitaire: move ", 1)[1].strip() for l in serial().splitlines() if "solitaire: move " in l]
 try:
     s = None
-    for _ in range(50):
+    for _ in range(150):
         time.sleep(0.2)
         try: s = socket.create_connection(("127.0.0.1", PORT)); break
         except OSError: pass

@@ -20,6 +20,8 @@ concentrated at 1000Hz, the 404 and empty replies played nothing, and the
 shell kept answering after both.
 """
 import http.server, json, math, os, struct, subprocess, sys, tempfile, threading, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from textshell import to_shell
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 os.chdir(ROOT)
@@ -125,9 +127,7 @@ with tempfile.TemporaryDirectory(prefix="jt-speak-") as work:
          "-append", f"llmhost=10.0.2.2 llmport={port}"],
         stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, text=True)
     try:
-        time.sleep(5)
-        q.stdin.write("sendkey ctrl-alt-backspace\n"); q.stdin.flush()  # leave the GUI for the text shell (plain esc on a bare desktop is now a no-op, kernel.c gui_run)
-        time.sleep(2)
+        to_shell(lambda s: (q.stdin.write(s), q.stdin.flush()), serial)
         for i, word in enumerate(["hello", "missing", "empty"], 1):
             q.stdin.write(keys("say " + word)); q.stdin.flush()
             if not wait_for(serial, "speak: status=", i, 40):

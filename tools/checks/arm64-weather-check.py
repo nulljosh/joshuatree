@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """ARM64 Weather: the dock tile and Spotlight open user/weather_pi.c in a window at EL0, and it draws the city, the
-temperature large, a condition glyph, high and low and a row of five day cards (headless QEMU, own private scratch).
+temperature large on a sky of that weather, the hours and ten days in glass panes (headless QEMU, own private scratch).
 
 7.6.0: no sample data. Opening Weather makes the kernel fetch the reading (arch/arm64/feeds.c) and serve WEATHER.TXT
 from RAM. Here the feedsfix build fetches it from this script's own server on the host (a fixture, test only) through
 QEMU's user network, on the virt machine with ramfb and virtio keyboard and tablet. Through QMP it:
   - clicks the Weather tile (slot 8): the kernel says "weather: live reading fetched", the scheduler starts weather
-    ("M3c app weather starts"), its window opens, and it says "weather: 1 saved, days 5" and "weather: temp 18 code 0";
-  - samples the framebuffer against weather_pi.c's own layout: white ink for the large temperature, the yellow sun (the
-    fixture is clear), five card-coloured day cards in a row with the sky between them, and ink inside each;
+    ("M3c app weather starts"), its window opens, and it says "weather: 1 saved, days 10" and "weather: temp 18 code 0";
+  - samples the framebuffer (30.1.0, the look of Stormy): a blue sky that gets lighter downwards, white ink for the large
+    temperature, the yellow sun in the hours, and a range bar on each day's row, longer for a wider range;
   - presses Esc: "weather: closed", "M3c app weather exit 0", and the wallpaper is back where the window stood;
   - opens it again from Spotlight (F1, "weat", Enter) and closes it with its red dot.
 Then the normal kernel with no network: Weather opens with no reading and says so, nothing made up.
@@ -28,7 +28,8 @@ if not all(shutil.which(t) for t in ("clang", "ld.lld", "qemu-system-aarch64")):
 if subprocess.run(["make", "-s", "-C", arch, "kernel8.elf", "feedsfixtest"], capture_output=True).returncode:
     print("FAIL: arch/arm64 `make kernel8.elf feedsfixtest` does not build"); sys.exit(1)
 import http.server, threading
-FIXTURE = b"city Testville\nhave 1\ntemp 18\ncode 0\nd 0 0 21 12\nd 1 2 19 11\nd 2 3 17 10\nd 3 61 15 9\nd 4 71 3 -2\n"   # test data only
+FIXTURE = b"city Testville\nhave 1\ntemp 18\ncode 0\nd 0 0 21 12\nd 1 2 19 11\nd 2 3 17 10\nd 3 61 15 9\nd 4 71 3 -2\nd 5 0 8 1\nd 6 3 9 2\nd 0 61 10 4\nd 1 2 12 5\nd 2 95 14 6\n" \
+    b"isday 1\nfeels 16\nwind 9\n" + b"".join(b"h %d %d %d %d\n" % ((9 + i) % 24, 0 if i < 8 else 2, 18 - i, i < 9) for i in range(12))   # test data only
 PARIS = FIXTURE.replace(b"city Testville", b"city Paris").replace(b"temp 18\ncode 0", b"temp 9\ncode 61")   # 26.24.0: what ?city=paris answers
 gets = []
 class Fixture(http.server.BaseHTTPRequestHandler):
@@ -49,7 +50,7 @@ W, H = 800, 600
 icon = max(16, min(H * 7 // 100, (min(740, W - 40) - 2 * 10 - 15 * 6) // 16))
 dock_x0, dock_y0 = (W - (16 * icon + 15 * 6 + 2 * 10)) // 2, H - icon - 2 * 10 - 24
 def slot_centre(slot): return dock_x0 + 10 + slot * (icon + 6) + icon // 2, dock_y0 + 10 + icon // 2
-BG, CARD, ACCENT, RED = (0x3d, 0x7f, 0xd6), (0x56, 0x8f, 0xdd), (0xff, 0xc9, 0x3c), (0xff, 0x5f, 0x57)   # 13.21.0: sky, card, sun
+ACCENT, RED = (0xff, 0xc9, 0x3c), (0xff, 0x5f, 0x57)   # the sun; the close dot
 
 tmp = scratch_dir("arm64-weather")
 log, sock = tmp + "/uart", tmp + "/qmp"
@@ -105,8 +106,8 @@ try:
     out = uart()[n0:]
     check("the Weather tile starts user/weather_pi.c under the scheduler, not the old 'not on ARM yet' line",
           ok and "M3c app weather starts" in out and "not on ARM yet" not in out, out[-500:])
-    check("the kernel fetched the reading and the app drew it: 5 days, 18 degrees, code 0",
-          "weather: live reading fetched\n" in out and "weather: 1 saved, days 5\n" in out and "weather: temp 18 code 0\n" in out, out[-300:])
+    check("the kernel fetched the reading and the app drew it: 10 days, 12 hours, 18 degrees, code 0",
+          "weather: live reading fetched\n" in out and "weather: 1 saved, days 10\n" in out and "weather: temp 18 code 0\n" in out and wait_for("weather: hours 12 day 1\n", 2, n0), out[-300:])
     m = re.search(r"M3c window weather (\d+)x(\d+) at (\d+),(\d+)\n", out)
     if not m: fails.append("no 'M3c window weather WxH at X,Y' line"); raise SystemExit
     vw, vh, cx0, cy0 = map(int, m.groups())
@@ -114,21 +115,22 @@ try:
     time.sleep(0.5)
     a = shot(os.environ.get("JT_WEATHER_SHOT"))
     check("the window wears the house frame: its red dot, inside the screen", px(a, fx + 19, fy + 16) == RED and fx + fw <= W and fy + fh <= dock_y0, (fx, fy, fw, fh))
-    check("the page is the blue sky", px(a, cx0 + 4, cy0 + 4) == BG, px(a, cx0 + 4, cy0 + 4))
-    ink = sum(1 for c in region(a, cx0 + 18, cy0 + 40, 110, 60) if min(c) > 0xd0)   # white on the sky
-    check("the temperature is drawn large at the top left (%d ink pixels)" % ink, ink > 400, ink)
-    sun = sum(1 for c in region(a, cx0 + vw - 20 - 52 - 40, cy0 + 82 - 40, 80, 80) if c == ACCENT)
-    check("the clear-sky glyph is the yellow sun (%d accent pixels)" % sun, sun > 300, sun)
-    pad, gap, n = 20, 10, 5
-    ch = min(140, max(100, vh - 166)); cardtop = vh - 16 - ch; cw = (vw - 2 * pad - (n - 1) * gap) // n
-    cards, gaps, inked = 0, 0, 0
-    for i in range(n):
-        x = pad + i * (cw + gap)
-        if px(a, cx0 + x + 3, cy0 + cardtop + ch // 2) == CARD: cards += 1
-        if i and px(a, cx0 + x - gap // 2, cy0 + cardtop + ch // 2) == BG: gaps += 1
-        if sum(1 for c in region(a, cx0 + x + 6, cy0 + cardtop + 6, cw - 12, ch - 12) if c != CARD) > 120: inked += 1
-    check("five day cards sit in a row with the page between them, and each has its day, glyph and temperatures",
-          cards == 5 and gaps == 4 and inked == 5, (cards, gaps, inked))
+    up, low = px(a, cx0 + 4, cy0 + 4), px(a, cx0 + 4, cy0 + vh - 5)
+    check("the page is a clear day's sky, lighter towards the ground", up[2] > up[0] + 80 and low[2] > low[0] + 60 and low[1] > up[1], (up, low))
+    wide = vw >= 440; lw = (vw - 42) * 48 // 100 if wide else vw - 28
+    ink = sum(1 for c in region(a, cx0 + 14, cy0 + 20, lw, vh - 130 if wide else 60) if min(c) > 0xd0)   # white on the sky
+    check("the temperature is drawn large (%d ink pixels)" % ink, ink > 400, ink)
+    sun = sum(1 for c in region(a, cx0 + 14, cy0 + (vh - 102 if wide else 130), lw, 88) if c == ACCENT)
+    check("the clear hours have the yellow sun (%d accent pixels)" % sun, sun > 120, sun)
+    # the days' pane: a range bar is a run of one bright colour, so count the rows that have one, and how long each is
+    px0, px1 = (28 + lw if wide else 14) + 124, vw - 14 - 46
+    bars = []
+    for y in range(20 if wide else 250, vh - 14):
+        run = sum(1 for c in region(a, cx0 + px0, cy0 + y, px1 - px0, 1) if c[1] > 0xb8)
+        if run > 4 and (not bars or y - bars[-1][0] > 8): bars.append((y, run))
+        elif run > 4: bars[-1] = (bars[-1][0], max(run, bars[-1][1]))
+    check("each day has a range bar (%d of them)" % len(bars), len(bars) == 10 if wide else len(bars) >= 2, (vw, vh, bars))
+    check("a day from 12 to 21 has a longer bar than one from -2 to 3", not wide or len(bars) == 10 and bars[0][1] > bars[4][1] + 4, bars)
     # ---- Esc closes it ----
     n = len(uart()); key("esc")
     check("Esc closes Weather and the app exits 0", wait_for("M3c app weather exit 0", 4, n) and "weather: closed\n" in uart()[n:], uart()[n:][-300:])
@@ -195,5 +197,5 @@ finally:
 if fails:
     for msg in fails: print("FAIL: " + msg)
     sys.exit(1)
-print("PASS: the Weather tile and Spotlight open the Pi Weather window: the temperature, a sun glyph and five day cards are drawn "
+print("PASS: the Weather tile and Spotlight open the Pi Weather window: the sky, the temperature, the hours and ten days are drawn "
       "from a fetched reading, Esc and the red dot close it, and with no network it shows no reading")

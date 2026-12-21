@@ -5,11 +5,12 @@
 #include "../../drivers/net.h"
 #include "../../drivers/http.h"
 #include "tls.h"
+#include "nettask.h"
 #ifndef BUILD_UTC
 #error BUILD_UTC must be supplied by the Makefile
 #endif
 unsigned ticks(void);
-void kputs(const char *s);
+void kputs(const char *s); void net_dhcp_forget(void);   /* drivers/net.c */
 #ifdef SHOT_UTC
 static unsigned long clock_utc0 = SHOT_UTC;   /* 14.2.1: tools/gen/readme-shots.py's build only: the clock starts set, so the README shot's menu bar reads 9:41 AM, not --:-- */
 #else
@@ -106,4 +107,18 @@ void net_clock_sync(void) {
     }
     clock_utc0 = utc; clock_tick0 = ticks();
     kputs("Internet: online\n");
+}
+/* The address and the time were asked for only as Wi-Fi joined. When either went unanswered the Pi stayed at --:-- with no
+   weather until a restart, and still said "Wi-Fi joined" (Joshua, on the board, 2026-12-19). So while the clock is unset both
+   are asked for again beside the desktop, after 15 s, then 30, 60, up to 4 minutes. The main loop calls this while joined. */
+static void clock_again(void) {
+    if (!net_get_gateway()) { net_dhcp_forget(); net_init(0x0A00020Fu); }
+    net_clock_sync();
+}
+void net_clock_tick(int joined) {
+    static unsigned from, gap = 1500; static int waiting;
+    if (!joined || net_clock_utc()) { waiting = 0; gap = 1500; return; }
+    if (!waiting) { waiting = 1; from = ticks(); return; }
+    if (ticks() - from < gap || nettask_running() || !nettask_behind(clock_again)) return;
+    from = ticks(); if (gap < 24000) gap *= 2;
 }

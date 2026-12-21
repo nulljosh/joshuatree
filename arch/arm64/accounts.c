@@ -129,7 +129,12 @@ static int store(const struct acc *u, unsigned n) {   /* 0 ok, else the error co
    name that is no account is nobody, and the login screen comes up. */
 #define AUTO_FILE "AUTOLOG.TXT"
 static char auto_name[ACC_NAME_MAX + 1];
-const char *accounts_auto(void) { return find(auto_name) >= 0 ? auto_name : ""; }
+static int auto_chosen;   /* the file is there: somebody turned it on, or off (an empty name) */
+int accounts_auto_only;   /* 1: the only account is signed in by itself, until Settings says otherwise (login_ui.h sets it) */
+const char *accounts_auto(void) {
+    if (accounts_auto_only && !auto_chosen && nusers == 1) return users[0].name;
+    return find(auto_name) >= 0 ? auto_name : "";
+}
 int accounts_auto_set(const char *name) {   /* "" turns it off; the card first, as everywhere here */
     char b[ACC_NAME_MAX + 2]; unsigned n = 0;
     if (name[0] && find(name) < 0) return ACC_E_NOUSER;
@@ -138,17 +143,17 @@ int accounts_auto_set(const char *name) {   /* "" turns it off; the card first, 
     b[n] = '\n';
     if (sd_write(AUTO_FILE, b, n + 1) != 1) return ACC_E_WRITE;
     for (unsigned i = 0; i < n; i++) auto_name[i] = b[i];
-    auto_name[n] = 0;
+    auto_name[n] = 0; auto_chosen = 1;
     return ACC_OK;
 }
 static void auto_load(void) {   /* the card is in JT */
     char b[ACC_NAME_MAX + 8]; int got = fat_read_file(AUTO_FILE, b, sizeof b); unsigned n = 0;
     while (got > 0 && n < (unsigned)got && n < ACC_NAME_MAX && b[n] != '\n' && b[n] != '\r') { auto_name[n] = b[n]; n++; }
-    auto_name[n] = 0;
+    auto_name[n] = 0; auto_chosen = got >= 0;
 }
 void accounts_load(void) {
     static char buf[4096];           /* room for a hand-edited file with junk lines; at most eight good ones are kept */
-    nusers = 0; auto_name[0] = 0;
+    nusers = 0; auto_name[0] = 0; auto_chosen = 0;
     if (!sd_ready() || !sd_enter_jt(0)) return;
     auto_load();
     int got = fat_read_file(ACC_FILE, buf, sizeof buf);

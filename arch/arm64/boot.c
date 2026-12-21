@@ -143,10 +143,22 @@ static void stamp(const char *s) { con_quiet = 1; uart_puts(s); while (*s && sta
 static void stamp_dec(unsigned long v) { char b[24]; int k = 23; b[k] = 0; do b[--k] = (char)('0' + v % 10); while ((v /= 10) && k); stamp(b + k); }
 #define IDLE_SYNC_CS 6000u   /* 6.87.0: a minute with no key, click or move */
 static unsigned input_last;      /* notice_now() at the last of them */
+unsigned input_quiet_cs(void) { return notice_now() - input_last; }   /* 30.7.2: llm_get.c waits while somebody is using the Pi */
 static void idle_tick(void) {   /* the work that waits for nobody to be using the Pi: CalDAV's sync (ics.c) */
     if (notice_now() - input_last >= IDLE_SYNC_CS && !apps_live() && !audio_busy() && !ask_pending() && !bt_settling()) ics_idle_sync();
 }
+/* 30.7.1: `sched` also names the desktop's slowest step, and its longest pass, since it was last asked: on the board the
+   mouse lagged two seconds with Weather open while no app turn passed 28 ms. */
+static const char *worst_what; static unsigned long worst_ms, pass_ms;
+static void worst_note(const char *what, unsigned long t0) { unsigned long ms = key_ms() - t0; if (ms > worst_ms) { worst_ms = ms; worst_what = what; } }
+static void pass_end(unsigned long t0) { unsigned long ms = key_ms() - t0; if (ms > pass_ms) pass_ms = ms; }
+const char *desk_worst(unsigned *step_ms, unsigned *whole_ms) {   /* cmd.c's `sched`, which starts it again */
+    const char *w = worst_what; *step_ms = (unsigned)worst_ms; *whole_ms = (unsigned)pass_ms;
+    worst_what = 0; worst_ms = pass_ms = 0; return w;
+}
+#define WORST(f) do { unsigned long t_ = key_ms(); f; worst_note(#f, t_); } while (0)
 static void pass_note(const char *what, unsigned long t0, int login) {
+    worst_note(what, t0);
     unsigned long ms = key_ms() - t0;
     if (ms < 100 || !desk_ms || login || login_live || t0 - desk_ms > 30000) return;   /* later, a `sam` or a heavy app is slow on purpose */
     stamp("slow step "); stamp(what); stamp(" "); stamp_dec(ms); stamp(" ms, "); stamp_dec(t0 - desk_ms); stamp(" ms after the desktop\n");
@@ -349,12 +361,19 @@ static void notes_tick(void) {
 
 void net_stack_demo(void);
 void fetch_demo(void);
-void net_clock_sync(void);
+void net_clock_sync(void); void net_clock_tick(int joined); void llm_get_auto(unsigned after); unsigned long net_clock_utc(void);
 int bt_starting(void);   /* bt.c: the radio is still loading its patch */
 void tls_demo(void);
+#ifdef HEAR_TEST
+#include "emmc.h"
+#include "../../drivers/fat.h"
+#endif
 unsigned hear_fake(short *pcm, unsigned max) {   /* ask.c's `hear` on the heartest build: half a second of a 440 Hz square wave instead of a microphone; (0, 0) asks whether this is that build */
 #ifdef HEAR_TEST
     if (!pcm) return 1;
+    unsigned was = fat_cwd_get(); int got = 0;       /* 28.1.0: JT/HEARD.PCM on the card, a real recording, is heard instead */
+    fat_cwd_set(0); if (sd_ready() && sd_enter_jt(0)) got = fat_read_file("HEARD.PCM", pcm, max * 2);
+    fat_cwd_set(was); if (got > 0) return (unsigned)got / 2;
     unsigned n = 8000 < max ? 8000 : max;
     for (unsigned i = 0; i < n; i++) pcm[i] = (short)(((i * 440 / 16000) & 1) ? 6000 : -6000);
     return n;
@@ -477,8 +496,8 @@ void main(void) {
 #ifdef NOTICE_SELFTEST
     menubar_notify("Note kept in memory");
 #endif
-#if defined(WIFI_ICON_TEST) && WIFI_ICON_TEST == 2
-    menubar_wifi(2);   /* a joined fan, which QEMU never reaches on its own */
+#if defined(WIFI_ICON_TEST) && WIFI_ICON_TEST >= 2
+    menubar_wifi(WIFI_ICON_TEST == 3 ? 0 : 2);   /* a joined fan and an off one, which QEMU never reaches on its own */
 #endif
 #ifdef POWER_SELFTEST
     void hid_kbd(const unsigned char *, unsigned, unsigned char *);
@@ -575,13 +594,15 @@ void main(void) {
         (void)step;
         for (;;) {   /* awake, the Pi spins and polls; with the screen asleep and nothing working, each pass naps first (10.1.0) */
             screen_nap(ask_pending() || brick_live || apps_live() || audio_busy() || browser_busy() || reader_waiting() || bt_link_live());   /* a Bluetooth keyboard or mouse: its reports come over the UART, so full speed (bt_busy() stays true with no chip at all) */
+            unsigned long p_ = key_ms();
 #ifdef SCREEN_SELFTEST
             deep_selftest_tick();
 #endif
 #ifdef LOCK_SELFTEST
             lock_selftest_tick();
 #endif
-            TIMED(usb_poll()); TIMED(virtio_input_poll()); TIMED(key_repeat_tick()); TIMED(ask_poll()); TIMED(bt_poll()); TIMED(pointer_flush()); TIMED(wifi_tick()); TIMED(brick_tick()); TIMED(menubar_tick()); TIMED(keydbg_tick()); TIMED(app_tick()); TIMED(dock_dots_tick()); TIMED(reader_tick()); TIMED(update_tick()); TIMED(traffic_tick()); TIMED(audio_pump()); TIMED(screen_tick()); TIMED(login_tick()); mail_sheet_tick(); browser_tick(); idle_tick();   /* only the display sleeps: USB stays polled */
+            TIMED(usb_poll()); TIMED(virtio_input_poll()); TIMED(key_repeat_tick()); TIMED(ask_poll()); TIMED(bt_poll()); TIMED(pointer_flush()); TIMED(wifi_tick()); TIMED(brick_tick()); TIMED(menubar_tick()); TIMED(keydbg_tick()); TIMED(app_tick()); TIMED(dock_dots_tick()); TIMED(reader_tick()); TIMED(update_tick()); TIMED(traffic_tick()); TIMED(audio_pump()); TIMED(net_clock_tick(wifi_nic_up())); if (net_clock_utc()) WORST(llm_get_auto(6000));   /* the clock first: it also says the internet answers */ TIMED(screen_tick()); TIMED(login_tick()); WORST(mail_sheet_tick()); WORST(browser_tick()); WORST(idle_tick());   /* only the display sleeps: USB stays polled */
+            pass_end(p_);
 #ifdef NOTES_SELFTEST
             notes_tick();
 #endif
@@ -594,12 +615,15 @@ void main(void) {
         }
 #else
         for (;;) {   /* ask_pending: a `sam` queued by Enter is run by the next pass, and a wfi with no timer would sleep through it (the key-up IRQ was already taken) */
-            if (nettask_live()) {}   /* 26.19.0: a page is loading: no nap, its next turn is this pass */
+            if (nettask_running()) {}   /* 26.19.0: a page is loading: no nap, its next turn is this pass */
             else if (usb_ok || brick_live || notice_up() || rep_code || bt_busy() || apps_live() || audio_busy() || ask_pending() || reader_waiting() || browser_busy()) __asm__ volatile ("msr daifset, #2\n msr cntv_tval_el0, %0\n msr cntv_ctl_el0, %1\n isb\n wfi\n"
                               " msr cntv_ctl_el0, xzr\n isb\n msr daifclr, #2\n isb" :: "r"(step), "r"(1UL) : "memory");
             else __asm__ volatile ("msr daifset, #2\n msr cntv_tval_el0, %0\n msr cntv_ctl_el0, %1\n isb\n wfi\n"
                                    " msr cntv_ctl_el0, xzr\n isb\n msr daifclr, #2\n isb" :: "r"(step * 500), "r"(1UL) : "memory");   /* 6.87.0: idle, still a pass a second, so idle_tick runs */
-            TIMED(usb_poll()); TIMED(virtio_input_poll()); TIMED(key_repeat_tick()); TIMED(ask_poll()); TIMED(bt_poll()); TIMED(pointer_flush()); TIMED(wifi_tick()); TIMED(brick_tick()); TIMED(menubar_tick()); TIMED(keydbg_tick()); TIMED(app_tick()); TIMED(dock_dots_tick()); TIMED(reader_tick()); TIMED(update_tick()); TIMED(traffic_tick()); TIMED(login_tick()); mail_sheet_tick(); browser_tick(); idle_tick();   /* an app parked on yield runs again here; browser_tick fetches an image and idle_tick may sync, slow on purpose, so untimed */
+#ifdef LLM_AUTO   /* arm64-llm-check.py: the Pi's own download by itself, sooner */
+            llm_get_auto(LLM_AUTO);
+#endif
+            TIMED(usb_poll()); TIMED(virtio_input_poll()); TIMED(key_repeat_tick()); TIMED(ask_poll()); TIMED(bt_poll()); TIMED(pointer_flush()); TIMED(wifi_tick()); TIMED(brick_tick()); TIMED(menubar_tick()); TIMED(keydbg_tick()); TIMED(app_tick()); TIMED(dock_dots_tick()); TIMED(reader_tick()); TIMED(update_tick()); TIMED(traffic_tick()); TIMED(login_tick()); WORST(mail_sheet_tick()); WORST(browser_tick()); WORST(idle_tick());   /* an app parked on yield runs again here; browser_tick fetches an image and idle_tick may sync, slow on purpose, so untimed */
 #ifdef HANG_TEST
             hang_tick();
 #endif

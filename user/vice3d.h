@@ -33,15 +33,18 @@ static struct art art(const char *name) {
 
 /* memory: taken once, never given back */
 #ifdef JT_SYS_BRK
+void *calloc(unsigned long n, unsigned long size);   /* libjt's. The JPEG reader takes its memory there too, and only one of them can move the heap's top (30.17.0) */
 static unsigned long grab_at JT_DATA = 0, grab_end JT_DATA = 0;
-static void *grab(unsigned long n) {   /* the kernel is asked a megabyte at a time: it writes a serial line for each call, and the art alone makes a thousand */
-    if (!grab_at) grab_at = grab_end = ((unsigned long)(unsigned)jt_brk(0) + 63) & ~63UL;
-    unsigned long p = grab_at, e = (p + n + 63) & ~63UL;
-    if (e > grab_end) {
-        unsigned long t = (e + 0xFFFFF) & ~0xFFFFFUL; if ((unsigned)jt_brk((unsigned)t) < (unsigned)t) { t = e; if ((unsigned)jt_brk((unsigned)t) < (unsigned)t) return 0; }
-        grab_end = t;
+static void *grab(unsigned long n) {   /* a megabyte at a time: the kernel writes a serial line for each ask, and the art alone makes a thousand */
+    n = (n + 63) & ~63UL;
+    if (grab_end - grab_at < n) {
+        unsigned long size = n > 0x40000 ? n : 0x100000; unsigned long p = (unsigned long)calloc(1, size + 63);
+        if (!p && size > n) p = (unsigned long)calloc(1, (size = n) + 63);
+        if (!p) return 0;
+        p = (p + 63) & ~63UL; if (size == n) return (void *)p;   /* a big one is its own; the pool goes on where it was */
+        grab_at = p; grab_end = p + size;
     }
-    grab_at = e; return (void *)p;
+    unsigned long p = grab_at; grab_at += n; return (void *)p;
 }
 #else
 static void *grab(unsigned long n) { return calloc(1, n); }
@@ -626,9 +629,20 @@ static void model_do(struct lane *L, int ord, const struct model *m, float x, fl
 }
 /* a person: a pose between two of a clip's, then every corner moved by its four joints */
 static const float *clip_a JT_DATA = 0, *clip_b JT_DATA = 0; static float clip_f JT_DATA = 0;
+static const float *clip_open(const struct art *a) {   /* a clip is kept as 16-bit steps between its poses, low bytes then high, in 1024ths; opened the first time it is asked for */
+    static struct { const u8 *p; const float *f; } done[32] JT_DATA = {{0, 0}}; int n = a->a * 288, k = 0;
+    while (k < 32 && done[k].p && done[k].p != a->p) k++;
+    if (k == 32) return 0;
+    if (!done[k].p) {
+        float *f = grab(sizeof *f * (unsigned long)n); if (!f) return 0;
+        for (int i = 0; i < 288; i++) for (int j = 0, v = 0; j < a->a; j++) { int at = i * a->a + j; v += (short)(a->p[at] | a->p[n + at] << 8); f[j * 288 + i] = (float)v * (1.f / 1024); }
+        done[k].f = f; done[k].p = a->p;
+    }
+    return done[k].f;
+}
 static void pose(const char *clip, float t) {   /* t counts poses; the next draw_person stands so */
-    struct art a = art(clip); if (!a.p) return;
-    int i = flo(t); clip_f = t - (float)i; i %= a.a; if (i < 0) i += a.a; int j = (i + 1) % a.a; clip_a = (const float *)(const void *)(a.p) + i * 288; clip_b = (const float *)(const void *)(a.p) + j * 288;
+    struct art a = art(clip); const float *f = a.p ? clip_open(&a) : 0; if (!f) return;
+    int i = flo(t); clip_f = t - (float)i; i %= a.a; if (i < 0) i += a.a; clip_a = f + i * 288; clip_b = f + (i + 1) % a.a * 288;
 }
 static void draw_person(const struct model *m, float x, float y, float z, float a, float s, float tip, int shadow) {   /* tip: how far down they have fallen, 0 to 1 */
     float *f = clip_a ? ask(C_PERSON, m, 0, 0, (u32)shadow, 0, 48) : 0; if (f) { f[0] = x; f[1] = y; f[2] = z; f[3] = a; f[4] = s; f[5] = tip; f[6] = clip_f; *(const float **)(void *)(f + 8) = clip_a; *(const float **)(void *)(f + 10) = clip_b; }

@@ -35,14 +35,14 @@ void brick_paint(void) {
 }
 void brick_open(void) {
     if (brick_live || !fb) return;
-    settings_close(); clock_close(); calc_close(); browser_close(); app_kill("closed for Brick"); console_close();
+    settings_close(); clock_close(); calc_close(); browser_close(); app_kill("closed for Brick"); con_back = con_live; console_close();
     brick_reset(&brick); brick_left = brick_right = 0; brick_last = 0; brick_live = 1;
     brick_paint(); uart_puts("brick open\n");
 }
 void brick_close(void) {
     if (!brick_live) return;
     brick_live = brick_left = brick_right = 0;
-    con_live = 1; console_close(); pane_open(cp);
+    con_live = 1; console_close(); if (con_back) pane_open(cp);
     uart_puts("brick closed\n");
 }
 int brick_key(unsigned code, unsigned value) {

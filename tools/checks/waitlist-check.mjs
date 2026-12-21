@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 // Dev-kit waitlist: worker.js's /api/waitlist (POST) and /api/waitlist/count
 // (GET). Same idea as worker-proxy-check.mjs -- no real Cloudflare Worker or
@@ -140,8 +140,13 @@ function postReq(body, headers = {}) {
     await handleWaitlistPost(postReq({ email: "welcome@example.com" }), env);
     check("only the first signup sends a welcome email", deliveries.length === 1);
     const mail = deliveries[0];
-    check("welcome email addresses the signup and includes HTML plus plain text", mail.to[0] === "welcome@example.com" && mail.html.includes("Welcome to") && mail.text.includes("dev kit waitlist"));
-    check("welcome email has a preheader, branded mark and presentation tables", mail.html.includes("mso-hide:all") && mail.html.includes("/mark.png") && mail.html.includes('role="presentation"'));
+    check("welcome email addresses the signup and includes HTML plus plain text", mail.to[0] === "welcome@example.com" && [mail.html, mail.text].every(body => body.includes("You're on the list.") && body.includes("reply \"remove\"")));
+    check("welcome email has a preheader, a dark mode and presentation tables", mail.html.includes("mso-hide:all") && mail.html.includes("prefers-color-scheme:dark") && mail.html.includes('role="presentation"'));
+    // 30.16.2: it named a case we had renamed, and a reply went to an address nobody reads
+    check("welcome email calls the computer Nimbus, never Neo", [mail.html, mail.text].every(body => body.includes("Nimbus") && !/\bNeo\b/.test(body)));
+    check("a reply to the welcome email reaches a person", mail.reply_to === "info@jaybulb.com" && mail.headers["List-Unsubscribe"].includes(mail.reply_to));
+    const pictures = [...mail.html.matchAll(/src="https:\/\/joshuatree\.jaybulb\.com\/([^"]+)"/g)].map(m => m[1]);
+    check("every picture in the welcome email is on the landing, and none is WebP, which Outlook cannot show", pictures.length === 2 && pictures.every(p => /\.(png|jpg)$/.test(p) && existsSync(new URL("../../landing/" + p, import.meta.url))));
     check("welcome email links to the film on the landing in both versions, never to a file that a new film replaces", [mail.html, mail.text].every(body => body.includes("joshuatree.jaybulb.com/#film") && !body.includes(".mp4")));
   } finally { globalThis.fetch = originalFetch; }
 }

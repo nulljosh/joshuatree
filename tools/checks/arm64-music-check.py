@@ -16,6 +16,8 @@ tools/media/musicfix.py's own generator) and JT/MUSIC/CHARLIE.MP3 (the 880 Hz fi
   - F11 lowers the kernel's volume to 60 while it plays (`notice: Volume 60`; the tick is refused, the PWM is the app's);
   - n moves to HELLO.WAV, the sample song tools/flash-pi.sh puts on a fresh card (tools/gen/sample-song.py): the list shows its title
     "Hello" (ink in the third row), Music logs its length as 16000 ms at 22050 Hz, and its stream is 16-bit mono taken to 8 bits;
+  - n moves to LONG.WAV, 4.2 MB (30.1.0: Music refused anything over 3 MB): it opens and plays, and its sums match the file past
+    the first 64 KB run off the card;
   - n wraps to ALPHA.WAV again, Esc closes Music (`music: closed`, exit 0) and its stream's sums match the file at volume 60,
     lower per frame than at 70: Music's volume and the kernel's compose;
   - F2 and `vol`: the Terminal answers `volume 60`. No fault, no crash, no oom.
@@ -101,17 +103,18 @@ void audio_wr(unsigned long a, unsigned v) {
     else { fprintf(stderr, "write of %lx\n", a); exit(6); }
 }
 int main(int argc, char **argv) {
-    unsigned n = (unsigned)atoi(argv[1]); int stop_at = atoi(argv[2]);
+    unsigned n = (unsigned)atoi(argv[1]), fmt = argc > 5 ? (unsigned)atoi(argv[5]) : 0, refused = 0; int stop_at = atoi(argv[2]);
     unsigned char *buf = malloc(n);
     for (unsigned i = 0; i < n; i++) buf[i] = (unsigned char)(28 + (i * 7) % 200);
+    if (argc > 4) { FILE *in = fopen(argv[4], "rb"); if (!in || fread(buf, 1, n, in) != n) exit(7); fclose(in); }   /* 28.0.0: a clip of another format, from a file */
     cap = 2UL * (n + 4 * PCM_FRAMES); heard = malloc(cap * sizeof *heard);
     unsigned taken = 0; long pumps = 0;
-    while (taken < n && pumps < 100000) { unsigned k = n - taken > 8192 ? 8192 : n - taken; int r = audio_app_queue(buf + taken, k, 8000, taken + k == n); taken += (unsigned)r; if (r < (int)k) { audio_pump(); pumps++; } }
+    while (taken < n && pumps < 100000) { unsigned k = n - taken > 8192 ? 8192 : n - taken; int r = audio_app_queue(buf + taken, k, 8000, fmt | (taken + k == n)); if (fmt && !taken) refused = audio_app_queue(buf, 64, 8000, 1) == 0; taken += (unsigned)r; if (r < (int)k) { audio_pump(); pumps++; } }
     while (audio_busy() && pumps < 100000) { audio_pump(); if (++pumps == stop_at) audio_app_stop(); }
     FILE *f = fopen(argv[3], "wb"); fwrite(heard, sizeof *heard, nheard, f); fclose(f);
-    printf("RESULT ti=%u src_ok=%d dst=%x len=%u loop=%d conblk_ok=%d dmac=%x cs=%x en=%x fifo=%u resets=%u dmac_end=%x ctl_end=%x pins=%x pin42=%x busy=%d range=%u silence=%u pumps=%ld\n",
+    printf("RESULT ti=%u src_ok=%d dst=%x len=%u loop=%d conblk_ok=%d dmac=%x cs=%x en=%x fifo=%u resets=%u dmac_end=%x ctl_end=%x pins=%x pin42=%x busy=%d range=%u silence=%u pumps=%ld refused=%u\n",
            dma_cb.ti, dma_cb.src == BUS(pcm), dma_cb.dst, dma_cb.len, dma_cb.next == BUS(&dma_cb), conblk == BUS(&dma_cb), dmac_run, cs_run, dma_en,
-           fifo, resets, dmac, pwm_ctl, gpfsel4 & 0x3F, gpfsel4 & 0x1C0, audio_busy(), range, silence, pumps);
+           fifo, resets, dmac, pwm_ctl, gpfsel4 & 0x3F, gpfsel4 & 0x1C0, audio_busy(), range, silence, pumps, refused);
     return 0;
 }
 '''
@@ -123,9 +126,9 @@ def word(b, vol=70, rng=27000000 // 8000):
     s = (b - 128) * 256
     v = s * vol // 100 if s >= 0 else -((-s * vol) // 100)
     return (v + 32768) * rng >> 16
-def host(n, stop_at):
+def host(n, stop_at, *clip):
     out = os.path.join(tmp, "heard.bin")
-    p = subprocess.run([exe, str(n), str(stop_at), out], capture_output=True, text=True, timeout=120)
+    p = subprocess.run([exe, str(n), str(stop_at), out, *clip], capture_output=True, text=True, timeout=120)
     res = re.search(r"RESULT (.*)", p.stdout)
     d = dict(kv.split("=") for kv in res.group(1).split()) if res else {}
     raw = open(out, "rb").read() if os.path.exists(out) else b""
@@ -179,6 +182,35 @@ if d and st:
           0 < fed < N and played == fed and not why and int(d["pumps"]) - 40 <= (8000 // 8 + 64) // 37 + 2 + (2 * 64 + 8000 // 50) // 37 + 1, (why, st, d.get("pumps")))
 else: check("host stop run", False, (p.returncode, p.stderr[-300:], p.stdout[-300:]))
 
+# 28.0.0: the same road for signed 16-bit stereo. Two different signals must come out on their own sides; the PWM has only
+# `range` steps, so what a step rounds away is carried into the next one: no word is more than one step from the sample, and
+# added up over the whole clip the words are never a whole step away from the sound.
+L = [(i * 131) % 20001 - 10000 for i in range(N)]; R = [(i * 57) % 301 - 150 for i in range(N)]   # loud on the left, under one step at 44.1 kHz on the right
+clip = os.path.join(tmp, "stereo.raw"); open(clip, "wb").write(b"".join(struct.pack("<hh", l, r_) for l, r_ in zip(L, R)))
+p, d, words, st = host(N * 4, -1, clip, "6")
+check("host, 16-bit stereo: the harness ran clean", p.returncode == 0 and d, (p.returncode, p.stderr[-400:]))
+if d:
+    rng, sil = int(d["range"]), int(d["silence"]); pairs = list(zip(words[0::2], words[1::2]))
+    scaled = [[(abs(s) * 70 // 100) * (1 if s >= 0 else -1) for s in side] for side in (L, R)]
+    i = 0
+    while i < len(pairs) and pairs[i][0] < sil: i += 1
+    while i < len(pairs) and pairs[i] == (sil, sil): i += 1
+    got, why = pairs[i:i + N], ""
+    for c, name in enumerate(("left", "right")):
+        err = 0.0
+        for k, s in enumerate(scaled[c]):
+            off = got[k][c] - (s + 32768) * rng / 65536 if k < len(got) else 99
+            err += off
+            if abs(off) > 1.001 or abs(err) > 1.001: why = why or "%s, frame %d: off by %.2f, added up %.2f" % (name, k, off, err)
+    check("16-bit stereo: all %d frames reach the PWM in order, each side its own, and what a step rounds away is carried on" % N, not why and len(got) == N, why)
+    h, a = 2166136261, 0
+    for l, r_ in zip(*scaled):
+        for v in (l, r_):
+            a += abs(v)
+            for byte in (v & 0xFF, (v >> 8) & 0xFF): h = ((h ^ byte) * 16777619) & 0xFFFFFFFF
+    check("its line counts frames, not bytes, and its sums are the samples' own", st and st[0][0] == str(N) and st[0][5] == str(N) and st[0][2] == "%08x" % h and st[0][3] == str(a & 0xFFFFFFFF), st)
+    check("a clip of another format is refused while it plays, not mixed in as noise", d["refused"] == "1", d)
+
 subprocess.run(["make", "-C", arch, "clean"], capture_output=True)
 r = subprocess.run(["make", "-C", arch, "musictest"], capture_output=True, text=True, timeout=900)
 if r.returncode: print("FAIL: arch/arm64 `make musictest` does not build:\n" + (r.stdout + r.stderr)[-1500:]); sys.exit(1)
@@ -190,15 +222,19 @@ assert alpha[36:40] == b"data" and struct.unpack_from("<I", alpha, 40)[0] == len
 hello = sample_song.wav_bytes()
 assert len(hello) < 2_000_000
 charlie = open(os.path.join(root, "tools", "media", "fixtures", "tone880.mp3"), "rb").read()
+import random
+noise = random.Random(30).randbytes(4_200_000)          # 95 s at 44100 Hz, no two sectors alike, so a run read from the wrong place shows
+long_wav = b"RIFF" + struct.pack("<I", 36 + len(noise)) + b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, 1, 44100, 44100, 1, 8) + b"data" + struct.pack("<I", len(noise)) + noise
 card = os.path.join(tmp, "card.img")
 build_card(card, False)
 MT = dict(os.environ, MTOOLS_SKIP_CHECK="1")
 def mt(*a): return subprocess.run([a[0], "-i", f"{card}@@{PART * 512}", *a[1:]], capture_output=True, env=MT)
-for name, blob in (("ALPHA.WAV", alpha), ("CHARLIE.MP3", charlie), ("HELLO.WAV", hello)):
+for name, blob in (("ALPHA.WAV", alpha), ("CHARLIE.MP3", charlie), ("HELLO.WAV", hello), ("LONG.WAV", long_wav)):
     open(os.path.join(tmp, name), "wb").write(blob)
 for args in (("mmd", "::JT"), ("mmd", "::JT/MUSIC"), ("mcopy", os.path.join(tmp, "ALPHA.WAV"), "::JT/MUSIC/ALPHA.WAV"),
              ("mcopy", os.path.join(tmp, "CHARLIE.MP3"), "::JT/MUSIC/CHARLIE.MP3"),
-             ("mcopy", os.path.join(tmp, "HELLO.WAV"), "::JT/MUSIC/HELLO.WAV")):
+             ("mcopy", os.path.join(tmp, "HELLO.WAV"), "::JT/MUSIC/HELLO.WAV"),
+             ("mcopy", os.path.join(tmp, "LONG.WAV"), "::JT/MUSIC/LONG.WAV")):
     if mt(*args).returncode: print("FAIL: mtools could not write %r onto the check card" % (args,)); sys.exit(1)
 
 log, sock = os.path.join(tmp, "uart"), os.path.join(tmp, "qmp")
@@ -251,12 +287,16 @@ try:
     check("Enter starts user/music.c at EL0 in its own window", m and "M3c app music starts" in uart()[n0:], uart()[n0:][-600:])
     if not m: raise SystemExit
     cw, ch, cx, cy = map(int, m.groups())
-    lib = wait_for("music: library n=3\n", 10, n0)
+    lib = wait_for("music: library n=4\n", 10, n0)
     check("it reads JT/MUSIC/ through readdir and lists all three songs", lib, uart()[n0:][-400:])
     wait_for("M3c window music first frame", 5, n0); time.sleep(0.5)
     img = shot()
-    rows = [ink(img, cx + 30, cy + 46 + i * 26 + 2, 140, 20) for i in range(4)]
-    check("on screen, the list has ink in its three rows (Alpha, Charlie, Hello) and none in a fourth (%s)" % rows, rows[0] > 20 and rows[1] > 20 and rows[2] > 20 and rows[3] == 0, rows)
+    rows = [ink(img, cx + 30, cy + 46 + i * 26 + 2, 140, 20) for i in range(5)]
+    check("on screen, the list has ink in its four rows (Alpha, Charlie, Hello, Long) and none in a fifth (%s)" % rows, all(r > 20 for r in rows[:4]) and rows[4] == 0, rows)
+
+    if cw == 504:   # a half-screen window: the cover is 96 px down from 44, the pills start at 148
+        gap = {tuple(img[1][((cy + y) * img[0] + cx + x) * 3:((cy + y) * img[0] + cx + x) * 3 + 3]) for y in range(141, 147) for x in range(197, 291)}
+        check("the cover stops short of the Shuffle and Repeat buttons (27.0.0)", len(gap) == 1, sorted(gap)[:6])
 
     # ---- Space plays the WAV; its clock is the sound ----
     n1 = len(uart())
@@ -309,6 +349,19 @@ try:
     wait_re(r"audio: app stream \d+ .*\n", 2, n4b)
     st = streams(uart()[n4b:])
     check("its stream is at 22050 Hz and advanced like a second a second (%s ms)" % hpos, len(hpos) >= 3 and hpos[-1] > hpos[0] and st and st[0][1] == "22050" and int(st[0][0]) > 22050 and int(st[0][3]) > 0, (hpos, st))
+    n4 = n4b
+
+    # ---- 30.1.0: a song over the old 3 MB ----
+    check("a 4.2 MB song opens and plays", wait_for("music: playing LONG.WAV\n", 25, n4) and "music: refused" not in uart()[n4:], uart()[n4:][-300:])
+    wait_re(r"(music: at playing pos=\d+(?: ahead=\d+)?\n(.|\n)*){4}", 10, n4)
+    n4b = len(uart())
+    key("n")
+    wait_re(r"audio: app stream \d+ .*\n", 2, n4b)
+    st = streams(uart()[n4b:])
+    if st:
+        fed, h, a = int(st[0][0]), st[0][2], int(st[0][3]); wh, wa = app_sum(noise[:fed], 60)
+        check("its %d frames are the file's own, past the first 64 KB run and the next" % fed, fed > 131072 and h == "%08x" % wh and a == wa, (st[0], "%08x" % wh, wa))
+    else: check("the long song's stream ended with its line", False, uart()[n4b:][-300:])
     n4 = n4b
 
     # ---- the WAV again at volume 60, Esc ----

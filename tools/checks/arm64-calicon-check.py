@@ -78,13 +78,13 @@ def boot_shot(utc, calendar=False):
             parts = open(tmp + "/app.ppm", "rb").read().split(b"\n", 3); sw = int(parts[1].split()[0]); pix = parts[3]
             y, mo = 2026, 10   # the grid opens on today's month
             first = (datetime.date(y, mo, 1).weekday() + 1) % 7; rows = (first + 31 + 6) // 7
-            cell_w = min(72, (cw - 16) // 7); gx = (cw - 7 * cell_w) // 2; gy = -32 + 150
-            cell_h = max(32, min(44, (ch - gy - 6) // rows))
-            pts = [(x, yy) for yy in range(cy0 + gy, cy0 + ch) for x in range(cx0, cx0 + cw)
-                   if tuple(pix[(yy * sw + x) * 3:(yy * sw + x) * 3 + 3]) == (0xa0, 0x55, 0x3f)]
+            wide = cw - 220 if cw >= 780 else cw   # calendar.c's wide(): "Coming up" sits at the right of a big window
+            gy, cell_h = 61, (ch - 61) // rows      # 27.0.0: the grid fills the window from GRID_Y
+            pts = [(x, yy) for yy in range(cy0 + gy, cy0 + ch) for x in range(cx0, cx0 + wide)
+                   if tuple(pix[(yy * sw + x) * 3:(yy * sw + x) * 3 + 3]) == (0x00, 0x62, 0xcc)]
             assert pts, "no accent circle in the month grid"
-            mx, my = sum(p[0] for p in pts) // len(pts) - cx0 - gx, sum(p[1] for p in pts) // len(pts) - cy0 - gy
-            circled = (mx // cell_w + 7 * (my // cell_h)) - first + 1   # the day number whose cell holds the circle
+            mx, my = sum(p[0] for p in pts) // len(pts) - cx0, sum(p[1] for p in pts) // len(pts) - cy0 - gy
+            circled = (mx * 7 // wide + 7 * (my // cell_h)) - first + 1   # the day number whose cell holds the circle
             print("  ok: Calendar says", re.search(r"calendar: today [0-9-]+", u).group(0), "and circles the", circled, flush=True)
             key("esc")
             assert "calendar: closed" in open(log, errors="replace").read()
@@ -130,9 +130,8 @@ if "--mutate" in sys.argv:   # the mutation alone: the grid on UTC. This run mus
     assert day == 11, "FAIL: with the grid on UTC the Calendar circles the %d, not the local 11" % day
     print("PASS (but the mutation survived)"); sys.exit(0)
 assert circled_local(False) == 11, "the Calendar must circle the local 11th at 23:20 PDT on 11 October"
-try: mutant = circled_local(True)
-except AssertionError as e: mutant = None
-assert mutant != 11, "the mutation (the grid on UTC) survived: the check cannot tell local from UTC"
+mutant = circled_local(True)
+assert mutant == 12, "with the grid on UTC the circle must move to the 12th (%s): the check cannot tell local from UTC" % mutant
 print("  ok: UTC mutation caught (the grid circled", mutant, "instead of the 11th)", flush=True)
 oct9 = masks(1791568800)
 oct10 = masks(1791655200)

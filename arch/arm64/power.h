@@ -42,6 +42,12 @@ int power_restart_tryboot(void) {   /* 0 when the firmware refused the flag (upd
     unsigned m[] = { 7 * 4, 0, 0x00038064, 4, 0, 1, 0 };
     for (unsigned i = 0; i < 7; i++) mbox[i] = m[i];
     if (!mbox_call() || !(mbox[4] & 0x80000000u)) return 0;   /* 10.0.0 audit: the tag's own response bit, not only the call's */
+    {   /* 30.7.1: then tell the firmware a restart is coming (NOTIFY_REBOOT, 0x00030048), as Linux's raspberrypi.c does after
+           SET_REBOOT_FLAGS. On the board the flag alone never reached the next boot. */
+        unsigned r[] = { 6 * 4, 0, 0x00030048, 0, 0, 0 };
+        for (unsigned i = 0; i < 6; i++) mbox[i] = r[i];
+        (void)mbox_call();
+    }
 #endif
     power_apply(0);   /* on the Pi it does not return; QEMU's virt build only says so */
     return 1;
@@ -91,7 +97,10 @@ static void power_apply(int off) {
     __asm__ volatile ("msr daifset, #15\n dsb sy\n" ::: "memory");
     unsigned long hz; __asm__ volatile ("mrs %0, cntfrq_el0" : "=r"(hz));
     if (off && hz == 54000000UL) for (;;) __asm__ volatile ("wfe");   /* the board's 54 MHz counter (QEMU's differs): stay on the screen, the watchdog halt would blank it */
-    unsigned status = REG(0xFE100020UL) & ~0xFFFFFAAAu;
+    /* 30.7.1: keep every PM_RSTS bit but the partition field, as Linux's bcm2835_restart does. The firmware keeps the
+       tryboot flag (power_restart_tryboot) in this register; the old mask kept only the partition and wiped the flag, so
+       the board restarted into config.txt and every Settings update was dropped as "did not start". */
+    unsigned status = REG(0xFE100020UL) & 0x00FFFAAAu;
     REG(0xFE100020UL) = 0x5A000000u | status | (off ? 0x555u : 0);
     REG(0xFE100024UL) = 0x5A00000Au;
     REG(0xFE10001CUL) = 0x5A000000u | (REG(0xFE10001CUL) & ~0x30u) | 0x20u;

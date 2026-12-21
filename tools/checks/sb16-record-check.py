@@ -25,6 +25,8 @@ What this check DOES assert, which is real and QEMU-verifiable:
    no hang), the same contract sb16-check.py already holds sb16_play to.
 """
 import os, subprocess, sys, tempfile, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from textshell import to_shell
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 os.chdir(ROOT)
@@ -38,9 +40,7 @@ def boot(extra, work, commands):
          "-monitor", "stdio", "-serial", f"file:{serial}", *extra],
         stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, text=True)
     try:
-        time.sleep(4)
-        q.stdin.write("sendkey ctrl-alt-backspace\n"); q.stdin.flush()  # leave the GUI for the text shell (plain esc on a bare desktop is now a no-op, kernel.c gui_run)
-        time.sleep(1)
+        to_shell(lambda s: (q.stdin.write(s), q.stdin.flush()), serial)
         for c in commands:
             if c == " ":
                 q.stdin.write("sendkey spc\n")

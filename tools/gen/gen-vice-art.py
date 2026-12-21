@@ -129,7 +129,7 @@ def split(p, f, chart, uvof):   # one corner for each place and side it is seen 
         out.append(r)
     return np.array(vs), np.array(out)
 
-QUALITY = 78
+QUALITY = 62   # 78 until 30.17.0; the Pi's image has 6 MiB for everything
 parts = []
 def part(name, data, a=0, b=0, c=0): parts.append((name, data + b"\0" * (-len(data) % 4), a, b, c)); print("%-8s %7d bytes  %d %d %d" % (name, len(data), a, b, c))
 def texture(name, img, w, h, paint=None):   # a JPEG, its length first: a Pi fetches a whole system of at most 6 MiB, and 256 colours each took twice the room. paint: which pixels are bodywork, a bit each after it, kept as greys
@@ -150,12 +150,14 @@ def person(name, m, rig, tris, w, h):
         o += struct.pack("<3h2H3bx4B4B", *np.round(p[i] * 8192).astype(int), *np.clip(vs[k, 1:] * 65535, 0, 65535).astype(int), *np.round(vn[i] * 127).astype(int), *m["jn"][near[i]][order].astype(int), *wt)
     part("m" + name, o + idx.astype("<u2").tobytes(), len(v), len(idx), 1)
 def poses(name, rig, clip, t0, t1, n, hips, sole):   # n poses of a cycle; the hips lose their drift and the lower sole sits on the ground
-    o = b""; root = [i for i, x in enumerate(rig.names) if "Hips" in x][0]; first = rig.pose(clip, t0, hips)[root][:3, 3]; last = rig.pose(clip, t1, hips)[root][:3, 3]
+    o = []; root = [i for i, x in enumerate(rig.names) if "Hips" in x][0]; first = rig.pose(clip, t0, hips)[root][:3, 3]; last = rig.pose(clip, t1, hips)[root][:3, 3]
     for k in range(n):
         t = t0 + (t1 - t0) * k / n; G = rig.pose(clip, t, hips); drift = first + (last - first) * k / n; drift[1] = 0; M = G @ rig.ibm; M[:, :3, 3] -= drift
         low = min((M[j] @ np.append(v, 1))[1] for j, v in sole); M[:, 1, 3] -= low
-        o += (np.round(M[:, :3, :] * 1024) / 1024).astype("<f4").tobytes()   # to a millimetre: the zeros at the end pack
-    part(name, o, n, len(rig.joints), 0); return o
+        o.append(np.round(M[:, :3, :] * 1024).astype("i4").reshape(-1))   # to a millimetre
+    # each number's own run through the poses, as steps from the one before; all the low bytes, then all the high: packs to 60 % of the floats
+    d = np.diff(np.stack(o), axis=0, prepend=0).T.reshape(-1); assert np.abs(d).max() < 32768; d = d.astype("<i2").view("u1").reshape(-1, 2)
+    part(name, d[:, 0].tobytes() + d[:, 1].tobytes(), n, len(rig.joints), 0)
 def soles(m):   # the lowest corners of the standing model, with the joint that carries each
     low = np.argsort(m["pos"][:, 1])[:240:6]; return [(int(m["jn"][i][np.argmax(m["wt"][i])]), m["pos"][i]) for i in low]
 def cycle(rig, clip, lo, hi):   # a walk's length: where the pose comes back to the first one
