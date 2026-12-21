@@ -179,9 +179,9 @@ def shoot(job):
 
 LOOPS = (("app-blackcomb", "itself", 3.6, 4.6, 1, 4, (864, 69, 1904, 803)), ("app-depths", "depths", .3, 11.7, 0, 1.2, (864, 91, 1904, 825)),
          ("windows", "windows", 0, 60, 0, 14, (0, 0, 1920, 1080)))   # name, clip, start, seconds, seconds its last frame is held, the still, the window
-# 30.17.3: she is asked four things and not one (tools/film/offline.py). ASKED is what stays of clips/asks.mp4: the waits between are cut where nothing on the window moves.
+# 30.17.3: she is asked four things and not one (tools/film/offline.py). 30.18.0: clips/asks.mp4 is in real time with its waits already cut, so ASKED only cuts her window out of it.
 # On a phone her window is 130 px tall and its words cannot be read, so there her face is on top and the words under it, twice the size (30.15.1)
-ASKED = "select='between(t,.8,7)+between(t,8.2,10.9)+between(t,11.5,21.9)+between(t,23.4,30)',setpts=N/30/TB,crop=1852:758:34:68"
+ASKED = "crop=1852:758:34:68"
 SAM = (("samantha-offline", ASKED), ("samantha-offline-phone", ASKED + ",split[a][b];[a]crop=912:540:926:60[f];[b]crop=912:678:14:66[w];[f][w]vstack"))
 
 

@@ -126,7 +126,9 @@ Version 30.10.0 took the next step after pointing. Say "press New Note" and she 
 
 ## A mouth with no voice
 
-Her voice comes from the internet, so with the network off she answered in words while her face sat still. Since version 30.13.0 her lips follow the answer itself: they open wide on an a or an o, shut on a b, an m or a p, and move along at the pace of speech until the line is said. When her real voice plays, it takes the mouth back. `tools/checks/arm64-samtui-check.py` asks her a sum with no network and fails if her mouth never moves, or never stops.
+Her voice comes from the internet, so with the network off she answered in words while her face sat still. Since version 30.13.0 her lips follow the answer itself: they open wide on an a, shut on a b, an m or a p, and move along at the pace of speech until the line is said. When her real voice plays, it takes the mouth back.
+
+At first the open mouth was a second picture, faded in over the closed one, and halfway through a fade she had two pairs of lips. Version 30.18.0 keeps one picture and moves it. The upper lip lifts a little, the lower one drops and takes her chin along, and her teeth, which belong to her skull, stay where they are and show in between. The corners go out for an "ee" and in for an "oo". Her eyelids work the same way, so she blinks. `tools/checks/arm64-samtui-check.py` asks her a sum with no network and fails if her mouth never moves, or never stops.
 
 ## Summary
 
