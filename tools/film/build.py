@@ -43,18 +43,20 @@ SHOTS = [
     (2, "card", None, None, 1, ("mid", "All from scratch.")),
     (2, "docs/hardware/nimbus-rear.jpg", (670, 490, 1280), (645, 500, 1120), COOL, None),               # the tree cut into its back
     # the desktop, every shot filmed on the version the film ends on (shoot.py, hero.py, offline.py)
-    (2, CLIP % "calendar" + "@2.9", WIN(1060), WIN(1010), 1, None),                                    # something written into Calendar
+    (2, CLIP % "windows" + "@5.4", (960, 540, 1900), (960, 525, 1780), 1, None),                       # 30.19.1: Calendar opens over Weather and Stocks, and is dragged
     (1, CLIP % "depths" + "@0.45", WIN(1040), WIN(1000), 1, None),                                     # Depths, a creature shot...
     (1, CLIP % "depths" + "@9.2", WIN(1040), WIN(960), 1, None),                                       # ...and past a torch
-    (2, CLIP % "vice" + "@1.2", WIN(1040), WIN(960), 1, None),                                       # 30.17.2: Vancouver Vice, on foot...
-    (2, CLIP % "vice" + "@3.4", WIN(1000), WIN(1040), 1, None),                                      # ...and at the wheel
+    (1.5, CLIP % "vice" + "@1.35", WIN(1040), WIN(980), 1, None),                                      # 30.17.2: Vancouver Vice, down Cambie to the water...
+    (1, CLIP % "vice" + "@2.75", WIN(1000), WIN(980), 1, None),                                        # ...on foot...
+    (1.5, CLIP % "vice" + "@4.7", WIN(980), WIN(1040), 1, None),                                       # ...and after the car that has his MacBook
     (1, CLIP % "launchpad" + "@1.0", (960, 520, 1500), (960, 540, 1380), 1, None),
     *[(.5, CLIP % n + at_s, WIN(1040), WIN(1020), 1, None) for n, at_s in (("bricks", "@2.5"), ("snake", "@3.0"), ("chess", "@1.5"), ("paddle", "@2.5"))],
     (2, CLIP % "itself" + "@2.1", WIN(1060), WIN(1030), 1, None),                                      # 28.1: Blackcomb opens this page...
     (3, CLIP % "itself" + "@6.4", (1384, 480, 620), (1230, 540, 1380), 1, None),                       # ...and there is the desktop again, inside itself
     # beat 40, where the song stops for the piano: 29 and 30, filmed with no network card in the machine
     (2, "card", None, None, 1, ("mid", "No internet.")),
-    (6, CLIP % "offline" + "@0+window", (1040, 780, 2080), (1040, 780, 1960), 1, None),   # she hears a question, and answers it
+    (3, CLIP % "asks" + "@1.9+window", (1040, 780, 2060), (1040, 780, 1980), 1, None),   # she hears a question...
+    (3, CLIP % "asks" + "@4.05+window", (1458, 765, 985), (1466, 772, 925), 1, None),  # ...and answers it. 30.19.1: close enough to see the lips of 30.18.0
     (1.5, CLIP % "calendar" + "@4.4", (1240, 540, 1340), (1240, 540, 1320), 1, None),                  # 20: Calendar in Light...
     (1.5, CLIP % "dark" + "@4.6", (1240, 540, 1320), (1240, 540, 1300), 1, None),                      # ...and the same frame in Dark, on the beat
     *[(.5, "tools/film/art/tree-%s.jpg" % n, (760, 570, 1500), (760, 570, 1490), 1, None) for n in TREES],
@@ -121,7 +123,7 @@ def footage(src, n):
         yield afloat(im) if floats else im, None
 
 
-FLOAT = (34, 68, 1886, 826)   # her window in offline.mp4: wider than this frame can hold with the desktop round it
+FLOAT = (34, 68, 1886, 826)   # her window in asks.mp4: wider than this frame can hold with the desktop round it
 def afloat(im, kept={}):
     """30.1.0: the window alone, on the dunes it stood on."""
     w, h = FLOAT[2] - FLOAT[0], FLOAT[3] - FLOAT[1]; x, y = (2080 - w) // 2, (1560 - h) // 2
