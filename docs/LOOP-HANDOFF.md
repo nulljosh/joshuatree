@@ -6,11 +6,11 @@ Joshua's loop: work Joshua Tree towards 35, 40, 45, 50 and on to 100 (the eras a
 
 ## Where things stand
 
-**Resume here (2026-12-20, late).** PR 1415 (`search-36`, worktree `~/.local/src/jt-search36`) is 30.11.0: set it up by talking (35), one search box (36), press and type by saying it (40), and a brand pass (Purple accent is Sage, the brand kit trimmed). Its CI kept hitting flaky shards (pdesync, swap, bigpage, Samantha phone captions); `gh run rerun --failed` cleared each. 30.12.0, close and scroll by saying it, is committed on the same worktree after it and goes up as the next PR once 1415 merges (merge main first).
+**Resume here (2026-12-20, night).** Shipped: 30.12.0 to 30.12.3 (close and scroll by voice, the README's GIF, the landing's menu bar and its full-screen views) and 30.13.0 (Samantha's mouth moves with no voice, her chat in Tree Sans, the landing's checks side by side). Next, asked for by Joshua: Files opens any file and draws it itself (pictures, text of any name, a sound's or a film's details, bytes for the rest), with the app one step further. Then "go back" by voice, and the phone build in QEMU.
 
 Turing runs 10.22.1 (`[[set NAME VALUE]]`, plans). Its worktree `~/Documents/turing-31-wt` can go once nothing is left on it.
 
-Not tested on a real Pi: everything since 30.4.0, her own offline model, update over Wi-Fi, a real mail server. `docs/TESTING.md` 119 to 143 are owed.
+Not tested on a real Pi: everything since 30.4.0, her own offline model, update over Wi-Fi, a real mail server. `docs/TESTING.md` 119 to 144 are owed.
 
 Lessons from today:
 - A serial line printed without `con_quiet` is drawn by the Console window: under Spotlight that changed the desktop (the Launchpad check caught it). Every new `uart_puts` that is not for the person starts with `con_quiet = 1`.

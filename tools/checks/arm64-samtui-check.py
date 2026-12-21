@@ -138,6 +138,9 @@ try:
         m2 = b.mark(); b.run("1+1")
         check("a sum typed meanwhile is still thinking, as in the shell", b.wait_for("tui| line sam: still thinking\n", 5, since=m2) and "tui| line sam: 2\n" not in b.uart()[m2:], b.uart()[m2:][-300:])
         check("the answer lands in the history", b.wait_for("tui| line sam: " + ANSWER + "\n", DELAY + 20, since=m), b.uart()[m:][-400:])
+        time.sleep(3)   # 30.13.0: no voice came with it, so she mouths it: her lips part on the vowels and are shut again after
+        lips = [int(v) for v in re.findall(r"face: mouth=(\d+)", b.uart()[b.uart().rindex("tui| line sam: " + ANSWER):])]
+        check("her mouth moves while she answers, and stops", len(lips) >= 4 and max(lips) >= 50 and lips[-1] < 25, str(lips))
         time.sleep(0.8)
         out = b.uart()[m:]
         check("the stub had the one question", len(stub_calls()) == 1 and stub_calls()[0]["stdin"] == "hello there friend", repr(stub_calls()))

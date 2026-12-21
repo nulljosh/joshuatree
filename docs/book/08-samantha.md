@@ -122,6 +122,10 @@ Each change is saved straight away, and then the Pi reads the file back to see t
 
 Version 30.10.0 took the next step after pointing. Say "press New Note" and she finds those words on the screen, rings them, and clicks the middle of them, as a hand would. "Click on Movies" chooses that folder in Files. The words she clicks are the ones the app drew, so any app that draws its buttons as text can be driven this way, which is the first piece of running the whole Pi by voice. Version 30.11.0 added typing: "type Buy milk and eggs" puts the words into the app in front, a key at a time, as if from the keyboard. Version 30.12.0 added "close this" and "scroll down", which do what the red dot and the mouse wheel do. `tools/checks/arm64-press-check.py` drives Notes and Files with no keys pressed on them at all.
 
+## A mouth with no voice
+
+Her voice comes from the internet, so with the network off she answered in words while her face sat still. Since version 30.13.0 her lips follow the answer itself: they open wide on an a or an o, shut on a b, an m or a p, and move along at the pace of speech until the line is said. When her real voice plays, it takes the mouth back. `tools/checks/arm64-samtui-check.py` asks her a sum with no network and fails if her mouth never moves, or never stops.
+
 ## Summary
 
 Samantha is a conversation carried over a small, carefully checked set of rules. Next, how all of this is kept working.
