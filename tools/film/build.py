@@ -178,8 +178,10 @@ def shoot(job):
     return path
 
 
-LOOPS = (("app-blackcomb", "itself", 1, 8.5, 0, 7, (864, 69, 1904, 803)), ("app-depths", "depths", .3, 11.7, 0, 1.2, (864, 91, 1904, 825)),
+LOOPS = (("app-blackcomb", "itself", 3.6, 4.6, 1, 4, (864, 69, 1904, 803)), ("app-depths", "depths", .3, 11.7, 0, 1.2, (864, 91, 1904, 825)),
          ("samantha-offline", "offline", 0, 7.5, 0, 7, (34, 68, 1886, 826)))   # name, clip, start, seconds, seconds its last frame is held, the still, the window
+# 30.15.1: on a phone her window is 130 px tall and its words cannot be read, so there her face is on top and the words under it, twice the size
+PHONE = ("samantha-offline-phone", "offline", 7.5, 7, "crop=1852:758:34:68,split=3[a][b][c];[a]crop=912:540:926:60[f];[b]crop=912:300:14:66[w];[c]crop=912:104:14:640[i];[f][w][i]vstack=3")
 
 
 def loops():   # 30.0.2: the landing's three windows move: silent loops cut from the film's own clips, and a still of each to wait behind
@@ -189,6 +191,11 @@ def loops():   # 30.0.2: the landing's three windows move: silent loops cut from
         Image.open(io.BytesIO(png)).convert("RGB").save(at("landing/%s.webp" % name), quality=84, method=6)
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(start), "-t", str(secs), "-i", src, "-an", "-vf", crop + ",tpad=stop_mode=clone:stop_duration=%s" % hold,
                         "-c:v", "libx264", "-preset", "slow", "-crf", "26", "-pix_fmt", "yuv420p", "-movflags", "+faststart", at("landing/%s.mp4" % name)], check=True)
+    name, clip, secs, when, cut = PHONE; src = at(CLIP % clip)
+    png = subprocess.run(["ffmpeg", "-v", "error", "-ss", str(when), "-i", src, "-frames:v", "1", "-filter_complex", cut, "-f", "image2pipe", "-c:v", "png", "-"], stdout=subprocess.PIPE, check=True).stdout
+    Image.open(io.BytesIO(png)).convert("RGB").save(at("landing/%s.webp" % name), quality=84, method=6)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-t", str(secs), "-i", src, "-an", "-filter_complex", cut,
+                    "-c:v", "libx264", "-preset", "slow", "-crf", "26", "-pix_fmt", "yuv420p", "-movflags", "+faststart", at("landing/%s.mp4" % name)], check=True)
 
 
 if __name__ == "__main__":

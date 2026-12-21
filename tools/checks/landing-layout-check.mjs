@@ -158,6 +158,33 @@ try {
     if (!/y mandatory/.test(v.snap)) fail(`${w}x${h}: scrolling does not go from part to part (${v.snap})`);
     for (const [n, tall, align] of v.parts) if (tall < h - 1 || tall > h + 40 || !/start/.test(align)) fail(`${w}x${h}: "${n}" does not fill the window (${tall}px of ${h}, ${align})`);
     if (v.film < -1) fail(`${w}x${h}: the hero film is cut at its left (${v.film}px)`);
+    await page.mouse.move(w / 2, h / 2);
+    for (const n of [1, 2]) {   // half a screen of wheel lands on a whole one
+      await page.mouse.wheel(0, h * 0.6); await page.waitForTimeout(1300);
+      const y = await page.evaluate(() => Math.round(scrollY));
+      if (Math.abs(y - n * h) > 2) fail(`${w}x${h}: scroll ${n} stops at ${y}px and not on part ${n + 1} (${n * h}px)`);
+    }
+    await page.close();
+  }
+  // 6c. 30.15.1: on a phone Samantha's clip is the tall one, her words under her face; the wide one is 130 px high there
+  {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true });
+    await page.goto(url, { waitUntil: 'load' });
+    const c = await page.evaluate(() => { const v = document.querySelector('.sam-grid video'), r = v.getBoundingClientRect(); return [v.getAttribute('src'), v.getAttribute('poster'), Math.round(r.width), Math.round(r.height)]; });
+    if (c[0] !== 'samantha-offline-phone.mp4' || c[1] !== 'samantha-offline-phone.webp' || c[3] < c[2]) fail(`phone: Samantha's clip is ${c}`);
+    await page.close();
+  }
+  // 6d. 30.15.2: scrolled past before the hero's film has loaded, the clips below still play; its broken-off play() used to hold them all
+  {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true });
+    await page.route('**/hero/*.mp4*', () => {});   // a film that never arrives
+    await page.goto(url, { waitUntil: 'load' });
+    await page.waitForTimeout(500);
+    for (const q of ['.sam-grid video', 'video[src*=blackcomb]']) {
+      await page.evaluate((s) => document.querySelector(s).scrollIntoView({ block: 'center' }), q);
+      const ok = await page.waitForFunction((s) => { const v = document.querySelector(s); return !v.paused && v.currentTime > 0; }, q, { timeout: 8000 }).then(() => true, () => false);
+      if (!ok) fail(`phone: ${q} does not play once the hero is scrolled past`);
+    }
     await page.close();
   }
   // 7. Portfolio on a phone: his face fills the stage right down to the composer,

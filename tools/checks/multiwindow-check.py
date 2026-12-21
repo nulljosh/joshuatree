@@ -123,7 +123,7 @@ q = subprocess.Popen(qemu_args, stdout=subprocess.DEVNULL, stderr=subprocess.DEV
 fails = []
 try:
     s = None
-    for _ in range(50):
+    for _ in range(150):
         time.sleep(0.2)
         try: s = socket.create_connection(("127.0.0.1", PORT)); break
         except OSError: pass

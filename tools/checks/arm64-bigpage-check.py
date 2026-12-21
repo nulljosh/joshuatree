@@ -56,7 +56,7 @@ def check(what, ok, detail=""):
     if not ok: fails.append(what)
 try:
     print("  a page of %d bytes" % len(PAGE)); out = load("board", "MAINFLAGS=-DHEAP_SIZE=50331648UL")
-    check("with the board's heap the engine takes the page, fetches its sheet and lays it out", "web: sheet 1 fetched, %d bytes" % len(CSS) in out and "web: laid out at" in out and "too big" not in out, out)
+    check("with the board's heap the engine takes the page, fetches its sheet and lays it out", "web: sheet 1 fetched, %d bytes" % len(CSS) in out and "web: laid out at" in out and "too big" not in out, "\n".join(l for l in out.split("\n") if l.startswith(("web:", "heap", "nettask"))) or out)
     out = load("small"); check("with the emulator's it is too big, as it was on the board", "web: page too big for the engine" in out, out)
 finally: subprocess.run(["make", "-C", arch, "clean"], capture_output=True); shutil.rmtree(tmp, ignore_errors=True)
 if fails: print("FAIL: " + "; ".join(fails)); sys.exit(1)

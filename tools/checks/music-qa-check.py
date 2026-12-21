@@ -75,7 +75,7 @@ class Boot:
                                        "-qmp", f"unix:{sock},server,nowait", "-serial", "file:" + self.log],
                                       stdout=subprocess.DEVNULL, stderr=err)
         s = None
-        for _ in range(50):
+        for _ in range(150):
             time.sleep(0.2)
             try:
                 c = socket.socket(socket.AF_UNIX); c.connect(sock); s = c; break

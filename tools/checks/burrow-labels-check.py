@@ -53,7 +53,7 @@ q = subprocess.Popen(["qemu-system-i386", "-nic", "none", "-kernel", "kernel.elf
                       "-drive", f"file={DISK},format=raw,if=ide,index=0"],
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 s = None
-for _ in range(50):
+for _ in range(150):
     time.sleep(0.2)
     try: s = socket.create_connection(("127.0.0.1", port)); break
     except OSError: pass

@@ -305,8 +305,10 @@ void app_window_close(void) {
     ap = &apps[app_top >= 0 ? app_top : gone];
     if (settings_live) { app_front = 0; app_paint_behind(); set_paint(); cur_show(); return; }   /* 19.14.0: it ended behind Settings */
     app_front = app_top >= 0;
+    fb_hold();   /* 30.14.0: the Console first, also when another app is still open: the wallpaper went over its part of it, and it stayed cut */
+    if (con_live) { struct app *me = ap; int f = app_front; wall_vacate(win_lx, win_ly, win_lw, win_lh, 0); con_live = 0; pane_open(cp); ap = me; app_front = f; }
     if (app_front) app_repaint_all();   /* the other apps' windows the closed one covered or was covered by */
-    else if (con_live) { wall_vacate(win_lx, win_ly, win_lw, win_lh, 0); con_live = 0; pane_open(cp); }   /* the wallpaper went over its part of the Console too: draw it whole */
+    fb_release();
     cur_show();
 }
 /* ---- 26.23.0: the page Blackcomb shows, kept running. webjs.c starts qjs for a page (userrun_page, main.c); when the page

@@ -160,6 +160,7 @@ Put `sam` in front of each, and say it your way: "can you open the calculator fo
 | `add tesla to my stocks`, `take netflix off my stocks` | The Stocks list, eight at most |
 | `email sam@example.com saying I'm running late` | A message in Mail, under Drafts. Only you can send it |
 | `play hello`, `play some music`, `pause the music`, `next song` | Music, with a song found by its name in Files or the MUSIC folder |
+| `close this`, `scroll down`, `go back` | The app in front: closed, moved, or one step back inside it (a folder up, the open note shut) |
 | `what is 17% of 240` | The sum |
 | `why is the sky blue`, `who wrote Hamlet`, `write a haiku about rain` | A short answer |
 | `build an app called dice that rolls a die`, `make me a snake game` | She writes it, the Pi builds it and opens it. Often under half a minute |
@@ -338,6 +339,8 @@ Send the exact lines you see, even if they look like garbage. Garbage means the 
 Files you write are still there after a reboot. The OS writes only inside `JT/`, and it refuses any file the firmware boots from (`bootcode.bin`, `start*.elf`, `fixup*.dat`, `.dtb`, `config.txt`, `cmdline.txt`, `kernel*.img`, `armstub*`, and the `overlays` folder).
 
 Files, the first tile in the dock, shows the same folder. Its sidebar always has Home, Desktop, Documents, Music and Movies, and it makes the missing ones on the card the first time it opens (Documents is `JT/DOCS`). Music plays what is in `JT/MUSIC`.
+
+Enter, or a second click, opens any file right there: text of any name, a JPEG or PNG, a film's first picture, a WAV's shape or an MP3's title, and the bytes of anything else. Up and Down scroll it and Backspace closes it. Enter again plays a sound in Music or a film in Movies.
 
 ```sh
 ls                      # the boot partition's top folder
