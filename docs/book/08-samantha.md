@@ -130,6 +130,10 @@ Her voice comes from the internet, so with the network off she answered in words
 
 At first the open mouth was a second picture, faded in over the closed one, and halfway through a fade she had two pairs of lips. Version 30.18.0 keeps one picture and moves it. The upper lip lifts a little, the lower one drops and takes her chin along, and her teeth, which belong to her skull, stay where they are and show in between. The corners go out for an "ee" and in for an "oo". Her eyelids work the same way, so she blinks. `tools/checks/arm64-samtui-check.py` asks her a sum with no network and fails if her mouth never moves, or never stops.
 
+## Talking back
+
+Since version 30.19.0, what you ask out loud is answered out loud. The whole answer goes to her voice service as one request, on a task beside the desktop, and her lips hold still until the sound is here. The hard part of a conversation is stopping: hold Space while she talks and the rest of her clip is thrown away before the microphone opens, so she does not go on over you.
+
 ## Summary
 
 Samantha is a conversation carried over a small, carefully checked set of rules. Next, how all of this is kept working.

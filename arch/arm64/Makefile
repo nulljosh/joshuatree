@@ -112,9 +112,9 @@ sam_cfg.h: sam_cfg.sh FORCE
 	@./sam_cfg.sh
 wifi_cfg.h: wifi_cfg.sh FORCE
 	@./wifi_cfg.sh
-ask.o: ask.c home.h samdirect.h samlocal.h samapps.h samknow.h samplan.h samset.h setting_keys.h sam_cfg.h tls.h ../../drivers/http.h ../../drivers/net.h
+ask.o: ask.c samvoice.h home.h samdirect.h samlocal.h samapps.h samknow.h samplan.h samset.h setting_keys.h sam_cfg.h tls.h ../../drivers/http.h ../../drivers/net.h
 	$(NETCC) -c ask.c -o $@
-pi-ask.o: ask.c home.h samdirect.h sam_cfg.h tls.h ../../drivers/http.h ../../drivers/net.h
+pi-ask.o: ask.c samvoice.h home.h samdirect.h sam_cfg.h tls.h ../../drivers/http.h ../../drivers/net.h
 	$(NETCC) -DPI_BUILD -c ask.c -o $@
 ttf.o: ../../drivers/ttf.c
 	$(FPCC) -c $< -o $@

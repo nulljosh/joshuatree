@@ -71,7 +71,8 @@ static int local_math(const char *q, unsigned n) {
     e[m] = 0;
     char out[32];
     if (calc_eval_str(e, 0, out)) return 0;
-    kputs("sam: "); kputs(out); kputs("\n");
+    for (m = 0; out[m]; m++) ;
+    talk_hear(out, m); kputs("sam: "); kputs(out); kputs("\n");
     return 1;
 }
 int feeds_read(const char *leaf, char *buf, unsigned cap); void feeds_weather(void);   /* feeds.c */

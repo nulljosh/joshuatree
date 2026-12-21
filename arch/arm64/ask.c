@@ -107,6 +107,10 @@ static void voice_fetch(const char *t, unsigned k);   /* [[say]]: her voice from
 static int vm_key(unsigned code, unsigned value);
 static int vm_state;
 static void vm_poll(void);
+static int talk_on, talk_heard, talk_turn; static unsigned talk_n;
+static void talk_hush(void), talk_begin(void), talk_set(int on);
+static int starts(const char *s, unsigned n, const char *w);
+static void talk_hear(const char *s, unsigned n);   /* samvoice.h: her answers, out loud */
 unsigned hear_fake(short *pcm, unsigned max);   /* main.c */
 static void tui_enter(void);
 static void tui_paint(int full);
@@ -220,7 +224,7 @@ static int stop_flag;        /* the kill switch: Esc, or "stop" and Enter, while
 static int is_stop(const char *s, unsigned n) { return n == 4 && s[0] == 's' && s[1] == 't' && s[2] == 'o' && s[3] == 'p'; }
 static char reader_text[192];   /* 10.0.0 audit: the reader's line waits here for ask_poll, never fetched from inside desk.c's tick */
 int ask_pending(void) { return ac->pending || sam_state || tui_on || pw_on; }
-int reader_waiting(void) { return reader_text[0] != 0; }   /* boot.c's idle: a line to speak, so no long sleep first */   /* main.c: a question is running, so Esc is the kill switch and not "back to the desktop" */
+int reader_waiting(void) { return reader_text[0] != 0 || talk_n != 0; }   /* boot.c's idle: a line to speak, so no long sleep first */   /* main.c: a question is running, so Esc is the kill switch and not "back to the desktop" */
 int ask_key(unsigned code, unsigned value) {
     if (code == KEY_LSHIFT || code == KEY_RSHIFT) { shift = value != 0; return 1; }
     if (code == KEY_CAPSLOCK) { if (value) caps = !caps; return 1; }   /* one flip per press */
@@ -235,6 +239,7 @@ int ask_key(unsigned code, unsigned value) {
         return 1;
     }
     if (tui_on && (code == 103 || code == 108)) { if (value) tui_move(code == 103); return 1; }   /* Up and Down scroll the history */
+    if (code == KEY_ESC && value) talk_hush();
     if (code == KEY_ESC) { if (value && (ac->pending || sam_state || vm_state == 5)) stop_flag = 1; return 0; }
     if (vm_key(code, value)) return 1;         /* voice mode: a held Space is not a space */
     int typed = code < 58 && plain[code];
@@ -281,6 +286,7 @@ static void result_puts(const char *s) { unsigned n = 0; while (s[n]) n++; resul
 
 /* Prints text as lines of at most `width` columns, breaking at a space where it can, and makes it plain ASCII. */
 void say_wrapped(const char *prefix, const char *s, unsigned n) {   /* browser.c prints its pages through it too */
+    if (starts(prefix, 5, "sam: ")) talk_hear(s, n);
     int cols = con_columns();
     unsigned width = cols >= 20 && cols < ASK_WIDTH ? (unsigned)cols : ASK_WIDTH;
     char out[ASK_WIDTH + 2];
@@ -536,7 +542,9 @@ static int slash(const char *q, unsigned n) {
         if (tui_on) { tui_n = 0; tui_up = 0; }
         con_clear(); kputs("clear: new conversation\n"); ask_redraw();
     } else if (word_is(w, wn, "help")) {
-        kputs("/status  the service, steps\n/clear  new conversation\n");
+        kputs("/status  the service, steps\n/clear  new conversation\n/voice on, /voice off  she says her answers out loud\n");
+    } else if (word_is(w, wn, "voice")) {
+        talk_hush(); talk_set(an ? !word_is(a, an, "off") : !talk_on);
     } else kputs("unknown command, try /help\n");
     return 1;
 }
@@ -802,7 +810,7 @@ static void run_actions(void) {
             const char *why = l_kept(1, t, k);
             say_wrapped("pi: ", t, k); kputs("note: "); kputs(why); kputs("\n"); result_puts(why); result_puts("\n");
             break; }
-        case ACT_SAY: say_wrapped("say: ", t, k); voice_fetch(t, k); break;   /* the caption, then her voice from the service */
+        case ACT_SAY: say_wrapped("say: ", t, k); if (talk_turn) talk_hear(t, k); else voice_fetch(t, k); break;   /* the caption, then her voice from the service */
         case ACT_LED:
 #ifdef PI_BUILD
             led_blink(4); result_puts("blinked\n");
@@ -871,7 +879,7 @@ static void run_actions(void) {
 int ask_command(const char *q, unsigned n) {   /* cmd.c, before the browser: "stop" with nothing running, and the slash commands */
     if (is_stop(q, n)) {
         if (sam_state) { stop_flag = 1; kputs("sam: stopping after this step\n"); }
-        else kputs("agent: nothing running\n");
+        else { talk_hush(); kputs("agent: nothing running\n"); }
         return 1;
     }
     return slash(q, n);
@@ -882,6 +890,7 @@ void ask_claude(const char *q, unsigned n) {   /* cmd.c: `llm PROMPT` */
     if (llm_get_say()) return;                 /* the new one is arriving where the old one was */
     if (n <= 4) { kputs(llm_loaded() ? llm_name() : llm_have() ? "a model is on the card; llm QUESTION asks it" : "no model on the card; llm get fetches one, about 530 MB"); kputs("\n"); return; }
     if (sam_state) { kputs("sam: still thinking\n"); return; }
+    talk_begin();
     q += 4; n -= 4; if (n > ASK_MAX) n = ASK_MAX;
     for (unsigned i = 0; i < n; i++) sam_q[i] = q[i];
     sam_qn = n; sam_state = 1; only_local = 1;
@@ -1097,6 +1106,7 @@ static void mime_line(const char *l) {   /* a line of the conversation: hers is 
 }
 int con_tui_letter(int c, int *wide);     /* console.c: how far a letter opens her mouth, and how wide it is */
 static int mime_level(unsigned now, int *wide) {   /* 0 to 100, for the letter she is at; 0 when she has said it */
+    if (talk_n) { mime_t0 = now; return 0; }   /* her voice is on its way: the lips wait for it */
     unsigned at = (now - mime_t0) * 13 / 100;
     if (at < mime_n) return con_tui_letter(mime[at], wide);
     mime_n = 0; return 0;
@@ -1150,6 +1160,7 @@ static void tui_leave(void) {
     sam_fill(0);
 }
 static void tui_escape(void) {
+    talk_hush();
     if (sam_state == 2) { stop_flag = 1; tui_quit = 1; tui_paint(0); }   /* in flight: leave once she has answered */
     else { sam_state = 0; tui_leave(); }                                 /* idle, or only queued: nothing to wait for */
 }
@@ -1185,11 +1196,11 @@ static void tui_submit(void) {   /* Enter in the chat view: your line, then the 
    queued on the app sound path (audio.c, DMA on the Pi) a piece at a time from ask_poll, so the desktop never waits on
    the speaker. A clip is capped at VOICE_MAX samples. No answer and the caption stands on its own. */
 #define VOICE_RATE 22050
-#define VOICE_MAX (VOICE_RATE * 8)
+#define VOICE_MAX (SPEAK_RATE * 30)                              /* 30.19.0: a whole answer, 8 s until then */
 #define VOICE_TEXT_MAX (sizeof voiced)                                       /* the longest text spoken */
 #define SPEAK_RATE 16000                                         /* 15.6.0: the service's pcm8 (hear.h) */
 static unsigned voice_rate = VOICE_RATE;                        /* this clip's rate */
-int audio_voice_queue(const unsigned char *pcm, unsigned len, unsigned rate); int audio_voice_turn(void);   /* audio.c: bytes taken; 2 while she has the sound */
+int audio_voice_queue(const unsigned char *pcm, unsigned len, unsigned rate); int audio_voice_turn(void); void audio_voice_stop(void);   /* audio.c: bytes taken; 2 while she has the sound */
 static unsigned char voice_pcm[VOICE_MAX];
 static unsigned voice_len, voice_pos;
 static void voice_pump(void) {
@@ -1255,6 +1266,7 @@ static void voice_fetch(const char *t, unsigned k) {
     speak_direct(sv, body, b);   /* 15.6.0: the service speaks; no answer leaves the caption */
 }
 
+#include "samvoice.h"
 /* Speech into Samantha: voice mode (below) records while Space is held, then hear_post sends the samples to the service
    (hear.h hear_direct), prints the words as "you: ..." and hands them to `sam`. HEAR_TEST (QEMU virt, which has no microphone) sends half a
    second of a 440 Hz tone instead. 4.19.0: the typed `hear` command is gone, the Space hold is the one way in. */
@@ -1271,7 +1283,7 @@ static void heard(const char *w, unsigned n) {   /* her ears' words, from the se
     said[len] = 0;
     if (!len) { kputs("you: (nothing)\n"); return; }
     kputs("you: "); kputs(said); kputs("\n");
-    sam_command(said, len);
+    talk_heard = 1; sam_command(said, len); talk_heard = 0;
 }
 static void hear_post(const short *pcm, unsigned got, char *raw) {   /* the samples to the words service, the words to sam; raw: REPLY_MAX + 2048 */
     kputs("hear: sending "); kdec(got * 10 / HEAR_HZ); kputs(" tenths of a second\n");
@@ -1328,6 +1340,7 @@ unsigned usb_mic_peak(void);
 void menubar_mic(int on);                  /* main.c */
 static int vm_state;                       /* 0 off, 1 one tap seen, 2 second tap down, 3 listening, 4 released: send, 5 her own ears are at it */
 static unsigned vm_t, vm_bar_t, vm_level;
+static int vm_one;                         /* this hold began on an empty line of her window, with no tap before it */
 static short *vm_pcm; static unsigned vm_got; static unsigned long vm_mark;
 int ask_listening(void) { return vm_state == 3; }
 static void vm_cue(void) {
@@ -1345,11 +1358,13 @@ static int vm_key(unsigned code, unsigned value) {   /* from ask_key, before the
     if (code != KEY_SPACE || ac->pending || sam_state) { if (code != KEY_SPACE && value && vm_state < 3) vm_state = 0; return 0; }
     unsigned now = ticks();
     if (value) {                                                   /* down */
-        if (vm_state == 1 && now - vm_t <= VM_TAP_TICKS) { vm_state = 2; vm_t = now; return 0; }   /* the space is typed; swallowed if the hold comes */
+        if (vm_state == 1 && now - vm_t <= VM_TAP_TICKS) { vm_state = 2; vm_one = 0; vm_t = now; return 0; }   /* the space is typed; swallowed if the hold comes */
         if (vm_state >= 2) return 1;                               /* repeats while held */
+        if (tui_on && !ac->len) { vm_state = 2; vm_one = 1; vm_t = now; return 0; }   /* 30.19.0: nothing typed in her window, so one hold is enough */
         vm_state = 0; return 0;
     }
     if (vm_state == 3) { vm_state = 4; return 1; }                /* released: ask_poll sends */
+    if (vm_state == 2 && vm_one) { vm_state = 1; vm_t = now; return 0; }   /* a tap after all: the hold may still follow */
     if (vm_state == 2) { vm_state = 0; return 0; }                /* a quick double tap: two spaces, as typed */
     vm_state = 1; vm_t = now; return 0;
 }
@@ -1362,6 +1377,7 @@ static void vm_poll(void) {
         if (why) { if (tui_on) cmd_out = tui_puts; kputs(why); cmd_out = real_puts; vm_state = 0;   /* 30.0.1: in her own window too */ prompt_row(ac->line, ac->len); return; }
         vm_mark = heap_mark(); vm_pcm = kmalloc(VM_MAX_SECS * HEAR_HZ * 2); vm_got = 0; vm_level = 0;
         if (!vm_pcm) { heap_release(vm_mark); vm_state = 0; prompt_row(ac->line, ac->len); return; }
+        talk_hush();                                              /* talked over */
         vm_state = 3; vm_bar_t = now; vm_t = now;
         usb_mic_arm(1); menubar_mic(1);
         kputs("voice: listening\n"); vm_cue();
@@ -1405,6 +1421,8 @@ void sam_command(const char *q, unsigned n) {   /* cmd.c: `sam QUESTION` queues 
     while (n > 4 && has_word(q, n, "sam ")) { q += 4; n -= 4; while (n && q[0] == ' ') { q++; n--; } }   /* the dock tile typed `sam `, and so did the person */
     if (!n) { if (!tui_on) tui_enter(); return; }   /* `sam` alone opens the chat view */
     if (sam_state) { kputs("sam: still thinking\n"); return; }
+    talk_begin();
+    if (talk_said(q, n)) return;
     if (local_math(q, n)) return;              /* 20 for 10+10, on the Pi, no network and no busy flag */
     if (n > ASK_MAX) n = ASK_MAX;
     for (unsigned i = 0; i < n; i++) sam_q[i] = q[i];
@@ -1559,10 +1577,12 @@ static int sam_saw(void) {                     /* the window has been read: the 
     see_tried = 1; int more = sam_begin(sam_q, sam_qn); see_tried = 0;   /* nothing there by that name: hers to answer */
     return more;
 }
+int ask_hears(void) { return (sam_service() || stt_have()) && (hear_fake(0, 0) || usb_mic_ok()); }   /* console.c: her window says how to talk to her */
 static void sam_drop(void) {   /* a sign-out: the question in flight ends here, so her answer and what it does never reach the next person */
     if (vm_state == 5) { if (nettask_doing(ear_work)) nettask_stop(); vm_state = 0; }
     if (sam_state && nettask_doing(sam_net)) nettask_stop();
     int was = sam_state;                          /* 28.1.0: an answer that is finished is forgotten too, not only one in flight */
+    talk_hush(); talk_on = talk_turn = 0; accounts_wipe(talk_text, sizeof talk_text);
     p_on = p_doing = 0; samd_wipe(p_text, sizeof p_text);
     see_hold = 0; sam_state = turn_due = turn_done = wx_want = turn_local = only_local = 0;
     llm_forget();                                 /* the model still knows what it was asked, and the recording is where stt.c read it */
@@ -1589,6 +1609,7 @@ void ask_poll(void) {
     face_tick();                               /* the chat view's mouth, while she speaks */
     if (ac->pending) run_typed();   /* also while she thinks: the wait is the task's */
     if (sam_state) sam_poll();
+    else if (!ac->pending && talk_n) talk_poll();
     else if (!ac->pending && reader_text[0]) reader_speak();
     llm_get_poll();                            /* `llm get`, behind all of it */
 }

@@ -119,11 +119,13 @@ void wall_vacate(int lx, int ly, int lw, int lh, int ring_only) {
     }
     fb_flush(x0, y0, x1 - x0, y1 - y0);
 }
+void ask_closed(void);   /* samvoice.h: she stops talking */
 void console_close(void) {
     if (!con_live || !fb) return;
     cur_hide();
     wall_vacate(win_lx, win_ly, win_lw, win_lh, 0);
     con_live = 0;
+    if (cp == &term_p) ask_closed();
     uart_puts(cp == &term_p ? "terminal closed\n" : "console closed\n");
     cur_show();
     if (calc_live) { wall_vacate(calc_lx, calc_ly, calc_lw, calc_lh, 0); calc_raise(); }   /* the wallpaper just went back over the part of it the window covered; the window behind is wiped whole and drawn again, so its anti-aliased edge is not blended over its own old one */

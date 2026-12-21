@@ -351,6 +351,8 @@ int audio_voice_queue(const unsigned char *p, unsigned len, unsigned rate) {
     return audio_app_queue(p, len, rate, AUDIO_END);
 }
 
+void audio_voice_stop(void) { if (voice_turn == 2) audio_app_stop(); voice_turn = 0; }   /* 30.19.0: she is talked over */
+
 static int drain(void) {   /* the ring into the sink, a frame at a time */
     while (ring_count) {
         if (hw_put(ring[ring_tail * 2]) || hw_put(ring[ring_tail * 2 + 1])) return -1;

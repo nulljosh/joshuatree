@@ -139,7 +139,7 @@ To use another service, put `JT/SAMANTHA.TXT` on the card. It has a `url=https:/
 
 - `sam QUESTION` returns the prompt at once. The prompt says `thinking...` until her answer prints above it.
 - `sam` alone opens a chat view. Enter sends. Esc or `/quit` goes back to the shell.
-- Hold Space (tap Space, then hold it the second time) to talk. Let go to send. This needs a USB microphone. With her hearing on the card (Settings, Samantha, Download) the Pi turns your words into text itself, with or without the internet.
+- Hold Space to talk and let go to send. In her window one hold is enough while the line is empty; in the Terminal, tap Space, then hold it the second time. This needs a USB microphone. She answers out loud (30.19.0). `/voice on` has her say typed answers too, `/voice off` stops that. Talk again or press Esc to hush her. Her voice needs the internet. With her hearing on the card (Settings, Samantha, Download) the Pi turns your words into text itself, with or without the internet.
 - `/status` shows the service and whether it answered. `/clear` starts over.
 
 #### What to ask her
