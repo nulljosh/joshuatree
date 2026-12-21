@@ -254,6 +254,7 @@ unsigned browser_tabs(unsigned *front);   /* browser.c */
 int ui_key(unsigned code) {   /* a key down, before any pane sees it: 1 if the desktop took it */
     int chord = ctrl_held || gui_held || alt_held;
     if (power_key(code)) return 1;
+    if (gui_held && ctrl_held && code == 33) { full_toggle(); return 1; }   /* 30.22.0: Ctrl+Cmd+F, as on a Mac: the front app takes the whole screen, or gives it back */
     if (volume_key(code)) return 1;   /* before Spotlight and every pane, like the Spotlight shortcut */
     if (browser_live && ((gui_held && code == 17) || (ctrl_held && !gui_held && code == 15))) { unsigned f; if (browser_tabs(&f) > 1) return browser_key(code); }   /* 6.16.0: Cmd+W and Ctrl+Tab are Blackcomb's while it has more than one tab */
     if (gui_held && (code == 17 || code == 16)) return front_close();   /* Cmd+W closes the front window, Cmd+Q quits the front app: every window here is one app's, so both end it */
@@ -458,7 +459,7 @@ void menubar_mic(int on) {   /* ask.c: voice mode started or ended; the bar is r
 #include "battery.h"
 void menubar_wifi(int state) {
     mb_wifi = state;   /* kept even before the desktop exists (the boot splash), so its first paint shows the right fan */
-    if (!fb || !text_ok || login_live) return;   /* the login screen is over the bar: wall_repaint draws it again when it goes */
+    if (!fb || !text_ok || login_live || desk_full) return;   /* 30.22.0: or an app has the whole screen; the login screen is over the bar: wall_repaint draws it again when it goes */
     int W = (int)fb_w, H = (int)fb_h, mb = sg(MENUBAR_H);
     if (mb_save) for (int y = 0; y < mb_h; y++) for (int x = mb_x0; x < W; x++) fb[(unsigned)y * fb_pitch + (unsigned)x] = mb_save[y * (W - mb_x0) + (x - mb_x0)];
     char clkbuf[12] = "--:--"; const char *clk = clkbuf;   /* the clock slot: dashes until the network has told us the time */
@@ -631,7 +632,7 @@ void reader_set(int on) {
     reader_say(tr_say(reader_on ? S_READER_ON : S_READER_OFF));   /* 10.0.0 audit: the change is heard, not only drawn */
     if (sd_ready() && sd_write("READER.TXT", reader_on ? "1" : "0", 1) != 1) uart_puts("reader: not saved\n");   /* and kept */
     if (!fb || !text_ok || login_live) return;
-    if (dock_band && hover_slot >= 0) dock_hover(hover_slot);   /* the label under the focus, in its other form */
+    if ((dock_band || dock_under) && hover_slot >= 0) dock_hover(hover_slot);   /* the label under the focus, in its other form */
     cur_hide(); menubar_wifi(mb_wifi); cur_show();
 }
 void reader_focus(int slot) {   /* keys.c dock_select: the arrows moved the dock's focus */
@@ -654,6 +655,7 @@ void reader_load(void) {   /* boot.c, after sd_mount: JT/READER.TXT, 1 when it w
 }
 static void cal_tick(void) {   /* the day has changed (or the clock just arrived): the Calendar tile again, the hover band's copy with it */
     if (!fb || login_live || dock_mag_on() || cal_today() == cal_shown) return;
+    if (dock_under) { cal_shown = cal_today(); dock_band_touch(); uart_puts("calendar tile redrawn\n"); return; }
     int s = (int)window_scale(), h = hover_slot, top = dock_band_y(), rows = (int)fb_h - top;
     if (dock_band) dock_hover(-1);   /* the plain band back first, so the copy below holds no label */
     cur_hide();
@@ -788,7 +790,7 @@ static void splash_begin(void) {
     splash_step(1, "fb");
 }
 #endif
-static int desktop_up;   /* fb_desktop has painted the desktop once: a wallpaper change may repaint it */
+int desktop_up;   /* fb_desktop has painted the desktop once: a wallpaper change may repaint it */
 static int text_early;         /* the deferred boot started the text engine for the login card */
 int desktop_deferred;   /* 4.10.0, the Pi's quiet boot: an account is on the card, so the login card goes up first and login_done paints the desktop */
 static void menubar_base(void) {   /* the bar over bare wallpaper: glass, the wallpaper with white mixed in, per pixel, closed by a one pixel rule */

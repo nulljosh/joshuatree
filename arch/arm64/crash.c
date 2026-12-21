@@ -299,8 +299,18 @@ int dock_tile(int slot, int shadow) {   /* one slot's art onto the dock; shadow 
 }
 int dock_mag_on(void);   /* 6.3.0, below */
 static unsigned dots_shown;   /* 4.26.0: the slots whose running-app dot is on the screen now */
+/* 30.22.0, windows under the dock (Joshua, on the board: "it's like there's an invisible barrier 80% of the way down the
+   screen"). Everything shares one picture, fb, so a window low on the screen painted the dock away, and none was let that far.
+   While one is there (dock_under) the strip from dock_under_top down holds the wallpaper and the windows alone. The dock is
+   drawn over a copy of it, in mag_copy, each time the strip changes, and only that copy goes to the screen: so every window
+   painter goes on as it was, and the dock's own painters just note what it should look like (hov, mag_on, dots_shown).
+   With no window under it nothing here runs. */
+int dock_under, dock_under_top;
+static int band_dirty, hov = -1;
+void dock_band_touch(void) { band_dirty = 1; }
 void dock_paint(void) {
-    dots_shown = 0;   /* a fresh dock has none: dock_dots_tick draws them again on the next pass */
+    dots_shown = 0;
+    if (dock_under) { band_dirty = 1; return; }   /* a fresh dock has none: dock_dots_tick draws them again on the next pass */
     gui_draw_dock_tray();
     int drawn = 0;
     for (int slot = 0; slot < DOCK_TILES; slot++) drawn += dock_tile(slot, 1);
@@ -326,6 +336,11 @@ void cur_show(void);
    about five pixels higher, which a copy from band_top itself left behind over the line above the dock (6.3.0). */
 int dock_band_y(void) { return (gui_dock_band_top() - DOCK_BAND_LIFT) * (int)window_scale(); }
 void dock_hover(int slot) {
+    if (dock_under) {   /* 30.22.0: noted, and drawn with the strip */
+        hov = slot; band_dirty = 1;
+        if (slot >= 0 && slot < DOCK_TILES) { con_quiet = 1; uart_puts("M1d hover "); uart_dec((unsigned)slot); uart_putc(' '); uart_puts(dock_tile_name(slot)); uart_putc('\n'); }
+        return;
+    }
     int top = dock_band_y(), rows = (int)fb_h - top;
     int arrow = cur_on;
     cur_hide();   /* the band copy must never hold the arrow, or every later restore paints a ghost of it */
@@ -365,6 +380,7 @@ static int slot_open(int tile) {
 #define DOT_BOX 41   /* the pixels a dot can touch, (DOCK_DOT_R + 3) * scale either side of its centre, up to scale 4 */
 static unsigned dot_under[DOCK_TILES][DOT_BOX * DOT_BOX];   /* what each dot covers: put back exactly when it goes */
 void dock_dots_tick(void) {
+    dock_under_tick(); dock_band_tick();
     if (dock_mag_on()) { dock_mag_tick(); return; }   /* 6.3.0: no dots under a magnified dock (the next pass after it draws them); 6.4.0: its grow-in */
     if (!fb || login_live) return;
 #ifdef QUIET_BOOT
@@ -376,7 +392,8 @@ void dock_dots_tick(void) {
     int arrow = cur_on, sc = (int)window_scale(), top = dock_band_y(), r = (DOCK_DOT_R + 3) * sc;
     if (2 * r + 1 > DOT_BOX) return;
     cur_hide();
-    for (int s = 0; s < DOCK_TILES; s++) {
+    if (dock_under) band_dirty = 1;
+    else for (int s = 0; s < DOCK_TILES; s++) {
         if (!((m ^ dots_shown) >> s & 1)) continue;
         int on = m >> s & 1, cx = (gui_slot_x(s) + DOCK_ICON / 2) * sc, cy = (gui_dock_y0() + DOCK_PAD + DOCK_ICON + DOCK_DOT_DY) * sc;
         for (int y = -r; y <= r; y++) for (int x = -r; x <= r; x++) {   /* save under it before it is drawn, or put that back */
@@ -434,6 +451,7 @@ int dock_mag_zone(int lx, int ly) {
 }
 void dock_unmagnify(void) {
     if (!mag_on) return;
+    if (dock_under) { mag_on = 0; mag_slot = -2; hov = -1; band_dirty = 1; con_quiet = 1; uart_puts("dock magnify off\n"); return; }
     int sc = (int)window_scale(), top = (gui_dock_y0() - MAG_ROOM) * sc, rows = (int)fb_h - top;
     int arrow = cur_on; cur_hide();
     for (unsigned i = 0; i < (unsigned)rows * fb_pitch; i++) fb[(unsigned)top * fb_pitch + i] = mag_copy[i];
@@ -444,7 +462,7 @@ void dock_unmagnify(void) {
 }
 void dock_settle(void) {   /* 26.28.0: the dock at rest, no label. Spotlight opened over a grown dock kept half its label among the pixels it puts back on close */
     dock_unmagnify();
-    if (dock_band && hover_slot >= 0) { dock_hover(-1); hover_slot = -1; }
+    if ((dock_band || dock_under) && hover_slot >= 0) { dock_hover(-1); hover_slot = -1; }
 }
 void dock_magnify_now(int mx, int slot) { mag_skip_in = 1; dock_magnify(mx, slot); mag_skip_in = 0; }   /* after a click on a tile: no second grow-in */
 /* 8.9.0: at most one magnified frame each 33 ms. Each frame puts the whole band back and scales every grown tile, and a
@@ -490,26 +508,18 @@ static unsigned *mag_tile_at(int i, int pw) {   /* the slot's resting tile, scal
     }
     return mag_tile[i];
 }
-void dock_magnify(int mx, int slot) {
-    if (mag_on && mag_amt == 1000 && mag_ms() - mag_last < 33) { mag_pend = 1; mag_pend_mx = mx; mag_pend_slot = slot; return; }   /* 8.9.0 */
-    mag_pend = 0; mag_last = mag_ms();
-    int sc = (int)window_scale(), size = DOCK_ICON, step = DOCK_ICON + DOCK_GAP, y0 = gui_dock_y0();
-    int top = (y0 - MAG_ROOM) * sc, rows = (int)fb_h - top, cy_bottom = y0 + DOCK_PAD + size;
-    if (top < 0 || !fb) return;
-    int arrow = cur_on; fb_hold(); cur_hide();   /* the band and the arrow reach the screen as one copy: no blink of the arrow on a grow-in frame */
-    if (!mag_on) {
-        if (!mag_copy || (unsigned)rows * fb_pitch > mag_copy_cap) { if (arrow) cur_show(); fb_release(); return; }   /* nothing kept (dock_mag_reserve): no magnify */
-        if (dock_band) dock_hover(-1);                      /* any label off first: the copy holds the plain dock */
-        for (unsigned i = 0; i < (unsigned)rows * fb_pitch; i++) mag_copy[i] = fb[(unsigned)top * fb_pitch + i];
-        mag_on = 1; mag_t0 = mag_skip_in ? 0 : mag_ms(); mag_skip_in = 0;
-    } else for (unsigned i = 0; i < (unsigned)rows * fb_pitch; i++) fb[(unsigned)top * fb_pitch + i] = mag_copy[i];
-    unsigned long e = mag_ms() - mag_t0;
-    int was = mag_amt; mag_amt = ease_out(e >= MAG_IN_MS ? 1000 : (int)(e * 1000 / MAG_IN_MS)); mag_mx = mx;
+static int mag_sl = -1;   /* the tile under the pointer, for the strip's own drawing (30.22.0) */
+static int mag_at(int i, int mx) {   /* tile i's size, from its distance to the pointer */
+    int size = DOCK_ICON, step = DOCK_ICON + DOCK_GAP, c = gui_slot_x(i) + size / 2, d = (mx > c ? mx - c : c - mx) * 100 / step, w = d < MAG_REACH ? MAG_REACH - d : 0;
+    int s = size + size * (mag_pct[dock_mag] - 100) / 100 * w * w / (MAG_REACH * MAG_REACH) * mag_amt / 1000;
+    return s > size + MAG_ROOM - 26 + DOCK_PAD ? size + MAG_ROOM - 26 + DOCK_PAD : s;   /* the grown tile and its label stay inside the room */
+}
+static int mag_size(int mx, int slot) { return slot >= 0 && slot < DOCK_TILES ? mag_at(slot, mx) : 0; }
+static int mag_draw(int mx, int slot) {   /* the dock as grown as mag_amt says, over whatever is there; the size of slot's tile */
+    int sc = (int)window_scale(), size = DOCK_ICON, step = DOCK_ICON + DOCK_GAP, y0 = gui_dock_y0(), cy_bottom = y0 + DOCK_PAD + size;
     int sz[DOCK_TILES], left[DOCK_TILES], cum = 0;
-    for (int i = 0; i < DOCK_TILES; i++) {                /* each tile's size from its distance to the pointer */
-        int c = gui_slot_x(i) + size / 2, d = (mx > c ? mx - c : c - mx) * 100 / step, w = d < MAG_REACH ? MAG_REACH - d : 0;
-        int s = size + size * (mag_pct[dock_mag] - 100) / 100 * w * w / (MAG_REACH * MAG_REACH) * mag_amt / 1000;
-        if (s > size + MAG_ROOM - 26 + DOCK_PAD) s = size + MAG_ROOM - 26 + DOCK_PAD;   /* the grown tile and its label stay inside the room */
+    for (int i = 0; i < DOCK_TILES; i++) {
+        int s = mag_at(i, mx);
         sz[i] = s; left[i] = cum; cum += s + DOCK_GAP;
     }
     int total = cum - DOCK_GAP, x0 = gui_slot_x(0), end = gui_slot_x(DOCK_TILES - 1) + size;
@@ -534,13 +544,83 @@ void dock_magnify(int mx, int slot) {
         if (slot_open(i)) gui_draw_dock_dot_at(cx);
     }
     if (slot >= 0 && slot < DOCK_TILES) gui_draw_dock_label(shift + left[slot] + sz[slot] / 2, y0 + 8 * mag_amt / 1000 - (sz[slot] - size), dock_tile_label(slot));   /* frame zero of a grow-in is dock_hover's spot; grown, 2 above the tile, inside MAG_ROOM */
+    return slot >= 0 && slot < DOCK_TILES ? sz[slot] : 0;
+}
+void dock_magnify(int mx, int slot) {
+    if (mag_on && mag_amt == 1000 && mag_ms() - mag_last < 33) { mag_pend = 1; mag_pend_mx = mx; mag_pend_slot = slot; return; }   /* 8.9.0 */
+    mag_pend = 0; mag_last = mag_ms();
+    int sc = (int)window_scale(), size = DOCK_ICON, top = (gui_dock_y0() - MAG_ROOM) * sc, rows = (int)fb_h - top;
+    if (top < 0 || !fb) return;
+    int arrow = cur_on; fb_hold(); cur_hide();   /* the band and the arrow reach the screen as one copy: no blink of the arrow on a grow-in frame */
+    if (!mag_on) {
+        if (!mag_copy || (unsigned)rows * fb_pitch > mag_copy_cap) { if (arrow) cur_show(); fb_release(); return; }   /* nothing kept (dock_mag_reserve): no magnify */
+        if (dock_band) dock_hover(-1);                      /* any label off first: the copy holds the plain dock */
+        if (!dock_under) for (unsigned i = 0; i < (unsigned)rows * fb_pitch; i++) mag_copy[i] = fb[(unsigned)top * fb_pitch + i];
+        mag_on = 1; mag_t0 = mag_skip_in ? 0 : mag_ms(); mag_skip_in = 0;
+    } else if (!dock_under) for (unsigned i = 0; i < (unsigned)rows * fb_pitch; i++) fb[(unsigned)top * fb_pitch + i] = mag_copy[i];
+    unsigned long e = mag_ms() - mag_t0;
+    int was = mag_amt; mag_amt = ease_out(e >= MAG_IN_MS ? 1000 : (int)(e * 1000 / MAG_IN_MS)); mag_mx = mx;
+    int grown = dock_under ? mag_size(mx, slot) : mag_draw(mx, slot);
+    mag_sl = slot;
     fb_flush(0, top, (int)fb_w, rows);
     if (slot != mag_slot || (mag_amt == 1000 && was < 1000)) {   /* a new tile, or the grow-in done */
         mag_slot = slot; con_quiet = 1;
-        uart_puts("dock magnify "); uart_dec((unsigned)(slot < 0 ? 99 : slot)); uart_puts(" size "); uart_dec((unsigned)(slot >= 0 ? sz[slot] : 0));
+        uart_puts("dock magnify "); uart_dec((unsigned)(slot < 0 ? 99 : slot)); uart_puts(" size "); uart_dec((unsigned)grown);
         uart_puts(" of "); uart_dec((unsigned)size); uart_putc('\n');
         if (slot >= 0) { con_quiet = 1; uart_puts("M1d hover "); uart_dec((unsigned)slot); uart_putc(' '); uart_puts(dock_tile_name(slot)); uart_putc('\n'); }
     }
     if (arrow) cur_show();
     fb_release();
 }
+/* 30.22.0: the strip with a window under the dock (dock_under, above). */
+int dock_strip_top(void) { return (gui_dock_y0() - MAG_ROOM) * (int)window_scale(); }   /* physical; the lowest a window sits without going under */
+int dock_can_under(int h) {   /* a back buffer, the strip's copy, and room behind the picture for the rows of a window h tall that hang off the screen's end */
+    int t = dock_strip_top();
+    return fb && fb_scan && t > 0 && mag_copy && ((unsigned)fb_h - (unsigned)t) * fb_pitch <= mag_copy_cap
+        && ((unsigned long)fb_h + (unsigned long)h * window_scale()) * fb_pitch * 4 <= FB_RAM_MAX;
+}
+void dock_band_mode(int on) {   /* windows.c has just made the strip wallpaper and windows (on), or wallpaper (off) */
+    mag_on = 0; mag_slot = -2; dock_band = 0; hov = hover_slot = -1;
+    dock_under = on; dock_under_top = dock_strip_top(); band_dirty = on;
+    if (!on) dock_paint();
+}
+static void rest_draw(void) {   /* the dock at rest: its tray, tiles, dots and the label, from the tiles magnify keeps */
+    int size = DOCK_ICON, y = gui_dock_y0() + DOCK_PAD + size;
+    gui_draw_dock_tray();
+    for (int i = 0; i < DOCK_TILES; i++) {
+        unsigned *tile = mag_tile_at(i, size * (int)window_scale());
+        if (!tile) dock_tile(i, 1);
+        else { gui_draw_icon_shadow(gui_slot_x(i) + size / 2, y, size); gui_blit_tile(tile, gui_slot_x(i), y - size, size, gui_tray); }
+    }
+    for (int i = 0; i < DOCK_TILES; i++) if (dots_shown >> i & 1) gui_draw_dock_dot(i);
+    if (hov < 0 || hov >= DOCK_TILES) return;
+    if (reader_on) gui_draw_dock_label((int)(fb_w / window_scale()) / 2, gui_dock_y0(), reader_line(hov));
+    else gui_draw_dock_label(gui_slot_x(hov) + size / 2, gui_dock_y0(), dock_tile_label(hov));
+}
+static unsigned long band_last, hint_until;
+void full_hint(void) { hint_until = mag_ms() + 3500; band_dirty = 1; }   /* how to leave full screen, for a moment, where the dock was */
+void dock_band_show(void) {
+    extern int saver_hold;
+    static int in;
+    if (!dock_under || !band_dirty || in || saver_hold || off_on || fb_mute) return;
+    in = 1; band_dirty = 0;
+    int t = dock_under_top, rows = (int)fb_h - t;
+    unsigned *keep = fb, *strip = (unsigned *)((unsigned long)mag_copy - (unsigned long)t * fb_pitch * 4);   /* so row t of it is mag_copy's first */
+    for (int j = t; j < (int)fb_h; j++) off_copy_row(strip + (unsigned)j * fb_pitch, fb + (unsigned)j * fb_pitch, fb_w);
+    if (!login_live && (!desk_full || cur_on || hint_until)) {   /* the login screen has no dock, nor has an app with the whole screen */
+        fb = strip; fb_mute++;
+        paint_clip(0, t, (int)fb_w, (int)fb_h);
+        if (desk_full) { if (hint_until) gui_draw_dock_label((int)(fb_w / window_scale()) / 2, gui_dock_y0() + DOCK_ICON, "Ctrl Cmd F, or a click at the very top, leaves full screen"); }
+        else if (mag_on) mag_draw(mag_mx, mag_sl); else rest_draw();
+        cur_again();   /* the arrow is under the dock in fb: once more on top */
+        paint_unclip();
+        fb_mute--; fb = keep;
+    }
+    fb_copy_src(strip, 0, t, (int)fb_w, rows);
+    band_last = mag_ms(); in = 0;
+}
+void dock_band_tick(void) {
+    if (hint_until && mag_ms() > hint_until) { hint_until = 0; band_dirty = 1; }
+    if (dock_under && band_dirty && mag_ms() - band_last >= 16) dock_band_show();
+}   /* what comes sooner waits for the main loop's next pass */
+const unsigned *dock_band_px(void) { return dock_under ? mag_copy : 0; }   /* the strip as it is on the screen (screen_idle.h's dim) */

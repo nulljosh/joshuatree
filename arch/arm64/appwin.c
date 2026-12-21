@@ -563,7 +563,7 @@ void app_minimize(void) {
     struct app *front = ap; ap = me;
     genie_bbox(&x0, &y0, &w, &h);
     unsigned *bg = snap ? genie_copy(x0, y0, w, h) : 0;
-    int go = snap && bg && x0 >= 0 && x0 + w <= (int)fb_w, X = app_lx * s, Y = app_ly * s, W = app_lw * s, H = app_lh * s;
+    int go = snap && bg && app_lh * s <= h && x0 >= 0 && x0 + w <= (int)fb_w, X = app_lx * s, Y = app_ly * s, W = app_lw * s, H = app_lh * s;
     if (go) for (int y = 0; y < H && Y + y < (int)fb_h; y++) for (int x = 0; x < W && X + x < (int)fb_w; x++) fb[(unsigned)(Y + y) * fb_pitch + (unsigned)(X + x)] = snap[(unsigned)(y * W + x)];
     fb_release();   /* the window is back in the buffer as it was on screen, so this copy changes nothing; nested holds would swallow the frames */
     genie_frames = 0;
@@ -586,7 +586,7 @@ static void app_unminimize(void) {
     if (bg) for (int y = 0; y < h && y0 + y < (int)fb_h; y++) for (int x = 0; x < w; x++) fb[(unsigned)(y0 + y) * fb_pitch + (unsigned)(x0 + x)] = bg[(unsigned)(y * w + x)];
     fb_release();   /* the buffer is the screen again: nothing visible changed */
     genie_frames = 0;
-    if (snap && bg && x0 >= 0 && x0 + w <= (int)fb_w) genie_run(snap, bg, 0);
+    if (snap && bg && app_lh * s <= h && x0 >= 0 && x0 + w <= (int)fb_w) genie_run(snap, bg, 0);   /* 30.22.0: not for a window that ends below its tile: the path stops there, and its copy at the screen's end */
     heap_release(mark);
     app_front = 1;
     app_z_front(ap->slot);

@@ -2,7 +2,8 @@
 """ARM64 Vancouver Vice: Spotlight finds "vice" and "vancouver", opens user/vice.c at EL0, and the city draws in 3D: many
 colours, sky over road, the key help clear of the right edge. A key leaves the title, a held w walks the hero ("vice:
 walked") through Gastown Guns' door ("vice: at the gun store") and moves the picture, a held d turns the camera, p pauses
-(and then '.' moves the picture on by itself) and plays, and Esc closes it, with no EL0 fault (headless QEMU, -display none,
+(and then '.' moves the picture on by itself) and plays, Ctrl+Cmd+F gives it the whole screen and a click on the top row
+gives it back (30.22.0), and Esc closes it, with no EL0 fault (headless QEMU, -display none,
 own private scratch). Set ARM_VICE_SHOTS=dir to keep a PNG of each step and a clip of the hero walking the city (vice.gif,
 and vice.mp4 when ffmpeg is there); CI does, and uploads them as the vice-shots artifact.
 
@@ -116,6 +117,24 @@ try:
     still = changed(e, shot("vice-f")); assert still < .05, "Vice: paused, and %.0f%% of the picture still moves" % (still * 100)
     key("dot"); time.sleep(1.5); step = changed(e, shot("vice-g")); assert step > .05, "Vice: '.' while paused drew no new frame without PAUSED over it (%.1f%%)" % (step * 100)
     key("p"); wait("vice: playing", 10, n)
+
+    # 30.22.0: Ctrl+Cmd+F gives it the whole screen, with no menu bar, dock or frame; a click on the top row gives it back
+    def point(x, y): command("input-send-event", {"events": [{"type": "abs", "data": {"axis": k, "value": v * 32767 // m}} for k, v, m in (("x", x, 799), ("y", y, 599))]})
+    def apart(p, q, box): u, v = list(p.crop(box).getdata()), list(q.crop(box).getdata()); return sum(max(abs(i - j) for i, j in zip(g, h)) > 16 for g, h in zip(u, v)) / len(u)
+    BAR, DOCK = (0, 0, 300, 24), (0, 480, 800, 600)
+    time.sleep(.5); desk = shot("vice-desk"); n = len(uart())
+    command("send-key", {"keys": [{"type": "qcode", "data": k} for k in ("ctrl", "meta_l", "f")], "hold-time": 60})
+    wait("full screen on", 10, n); wait("M3c window vice redrawn 800x600", 60, n); time.sleep(5)   # the hint is gone after 3.5 s
+    full = shot("vice-full")
+    if KEEP: full.save(Path(KEEP) / "7-full.png")
+    gone = [apart(desk, full, b) for b in (BAR, DOCK)]
+    assert min(gone) > .6, "Vice, whole screen: the bar or the dock is still there (%.0f%% and %.0f%% of them changed)" % (gone[0] * 100, gone[1] * 100)
+    assert len(set(full.getdata())) > 6000, "Vice, whole screen: %d colours: not the city" % len(set(full.getdata()))
+    n = len(uart()); point(400, 300); time.sleep(.3); point(400, 0); time.sleep(.3)
+    for down in (True, False): command("input-send-event", {"events": [{"type": "btn", "data": {"down": down, "button": "left"}}]}); time.sleep(.1)
+    wait("full screen off", 10, n); wait("dock: nothing under it", 10, n); wait("M3c window vice redrawn", 60, n); time.sleep(1.5)
+    back = shot("vice-back"); same = [apart(desk, back, b) for b in (BAR, DOCK)]
+    assert max(same) == 0, "Vice, back in its window: the bar and the dock are not as they were (%.1f%% and %.1f%% off)" % (same[0] * 100, same[1] * 100)
 
     n = len(uart())
     for _ in range(6):

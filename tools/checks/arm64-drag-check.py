@@ -7,7 +7,10 @@ QMP input-send-event it:
   - presses on the title band (between the dots), moves 100 right and 15 down and releases: "window at 250,115", the red,
     yellow and grey dots and the title are at the new place, the rectangle it left is flat wallpaper, the window's pixels
     (log text, white well) are the ones it had before, and the dock band and the line over it are untouched;
-  - drags far right and down, then far left and up: the window clamps whole on screen, below the menu bar and above the dock;
+  - drags far right and down: the window goes under the dock and off the screen's end, its title band still clear (30.22.0;
+    Joshua, on the board: "it's like there's an invisible barrier 80% of the way down the screen"). The dock is whole on top
+    of it, grows under the pointer and goes back exactly, and the window shows beside it. Then far left and up: the window
+    stops below the menu bar and the dock's strip is the very pixels it was;
   - clicks the red dot at the new place: "console closed", and the wallpaper is flat where the window was;
   - opens the Browser (Spotlight) where the Console had been put, drags it, checks the same, presses in its page well
     (nothing drags) and closes it with Esc: the Console returns at the new place.
@@ -43,7 +46,7 @@ def geom(w, h):   # main.c's numbers: scale, the window's logical rectangle, the
     icon = max(16, min(lgh * 7 // 100, (min(740, w // s - 40) - 2 * 10 - 15 * 6) // 16))
     band_top = lgh - icon - 2 * 10 - 24 - 24
     top = (26 * h // 540) // s + 8
-    return s, lx, ly, lw, lh, top, band_top - 22 - lh, w // s - lw, band_top
+    return s, lx, ly, lw, lh, top, band_top - 22 - lh, w // s - lw, band_top, band_top - 12, icon   # band_top - 12: the lowest a title band goes
 
 def screendump(cmd, tmp):
     shot = tmp + "/shot%d.ppm" % time.monotonic_ns()
@@ -73,6 +76,9 @@ def left_over(img, old, new, skip, park_wall=False):   # pixels of the old recta
             want = park(x, y, img[0], img[1]) if park_wall else WALL
             if tuple(r[i * 3:i * 3 + 3]) != want and not any(bx <= x < bx + bw and by <= y < by + bh for bx, by, bw, bh in skip): bad += 1
     return bad
+def apart(a, b):   # how many pixels differ, the box they are in, and the first few
+    bad = [(i // 3 % a[0], i // 3 // a[0], tuple(a[2][i:i + 3]), tuple(b[2][i:i + 3])) for i in range(0, len(a[2]), 3) if a[2][i:i + 3] != b[2][i:i + 3]]
+    return (len(bad), (min(p[0] for p in bad), min(p[1] for p in bad), max(p[0] for p in bad), max(p[1] for p in bad)), bad[:4]) if bad else (0,)
 def dots(img, wx, wy, s):
     return [px(img, (wx + d - 5) * s, (wy + 16) * s) for d in (24, 46, 68)]   # left of each glyph, which sits in the dot's middle
 
@@ -105,7 +111,7 @@ try:
         time.sleep(0.5)
         base = screendump(cmd, tmp)
         W, H = base[0], base[1]
-        s, wx, wy, lw, lh, ytop, ybot, xright, band_top = geom(W, H)
+        s, wx, wy, lw, lh, ytop, ybot, xright, band_top, ylow, icon = geom(W, H)
         pos = [W // 2, H // 2]
         def move_to(x, y):
             while (pos[0], pos[1]) != (x, y):
@@ -159,14 +165,26 @@ try:
         check("the dock and the line over it are untouched", rows(after, 0, band, W, H - band) == rows(before, 0, band, W, H - band))
         # 3. the clamps: far right and down, then far left and up
         grab = ((nx + 150) * s, (ny + 12) * s)
-        got = drag(grab, (grab[0] + 200 * s, grab[1] + 200 * s))
-        check("dragged past the right edge and the dock the window stops at the corner", got == (xright, ybot), (got, xright, ybot))
-        img = screendump(cmd, tmp)
-        check("the clamped window is whole on screen above the dock band", got is not None and dots(img, got[0], got[1], s) == [RED, YELLOW, GREEN] and (ybot + lh) * s <= band_top * s)
+        got = drag(grab, (grab[0] + 200 * s, min(H - 2, grab[1] + 400 * s)))
+        check("dragged past the right edge and the dock the window stops with its title band over the dock", got == (xright, ylow), (got, xright, ylow))
+        def tray(img): dw = 16 * icon + 15 * 6 + 20; return rows(img, (W // s - dw) // 2 * s + 20 * s, (band_top + 26) * s, (dw - 40) * s, (icon + 14) * s)   # inside the tray, tiles and all, clear of its round corners
+        move_to(20 * s, 200 * s); time.sleep(0.4)
+        under = screendump(cmd, tmp)
+        off = [(i // 3, j, tuple(r[i:i + 3]), tuple(q_[i:i + 3])) for j, (r, q_) in enumerate(zip(tray(under), tray(base))) for i in range(0, len(r), 3) if r[i:i + 3] != q_[i:i + 3]]
+        check("the dock is whole on top of the window", not off, (len(off), off[:3], off[-2:]))
+        tx = (W // s + 16 * icon + 15 * 6 + 20) // 2 + 14
+        check("the window's title band is in reach and its well goes on beside the dock", dots(under, xright, ylow, s) == [RED, YELLOW, GREEN] and (tx > W // s - 14 or px(under, tx * s, (band_top + 40) * s) == WHITE), (dots(under, xright, ylow, s), px(under, tx * s, (band_top + 40) * s)))
+        n = uart().count("dock magnify off")
+        move_to(W // 2, (band_top + 24 + 10 + icon // 2) * s); time.sleep(0.6)
+        grown = screendump(cmd, tmp)
+        check("over a window the dock still grows under the pointer", tray(grown) != tray(base) and "dock magnify " in uart())
+        move_to(20 * s, 200 * s)
+        check("... and goes back to the same pixels", wait_for("dock magnify off", 30, n + 1) and (time.sleep(0.4) or screendump(cmd, tmp)[2] == under[2]))
         nx, ny = got if got else (nx, ny)
         grab = ((nx + 150) * s, (ny + 12) * s)
-        got = drag(grab, (grab[0] - 420 * s, grab[1] - 120 * s))
+        got = drag(grab, (max(2, grab[0] - 420 * s), 2))
         check("dragged past the left edge and up the window stops under the menu bar", got == (0, ytop), (got, ytop))
+        check("nothing is under the dock any more, and its strip is as it was", wait_for("dock: nothing under it", 30) and (time.sleep(0.4) or rows(screendump(cmd, tmp), 0, band, W, H - band) == rows(base, 0, band, W, H - band)))
         img = screendump(cmd, tmp)
         nx, ny = got if got else (nx, ny)
         # 4. the red dot at the new place closes it
@@ -197,6 +215,9 @@ try:
                    if moved[j][i * 3:i * 3 + 3] != was[j][i * 3:i * 3 + 3] and not (ox <= i < ox + 13 * s and oy <= j < oy + 19 * s))
         check("the Browser's address bar and page well came along unchanged", diff == 0, diff)
         nx, ny = got if got else (nx, ny)
+        g = ((nx + 300) * s, (ny + 12) * s); low = drag(g, (g[0], H - 2))   # 30.22.0: under the dock, past the screen's end, and back
+        g2 = (g[0], (ylow + 12) * s); back = drag(g2, g); time.sleep(0.6); again = screendump(cmd, tmp)
+        check("the Browser goes under the dock and comes back whole", low == (nx, ylow) and back == (nx, ny) and again[2] == after[2], (low, back, (nx, ny, lw, lh), apart(again, after)))
         n = uart().count("window at ")
         move_to((nx + 250) * s, (ny + 200) * s)
         ok = button(True) and move_to((nx + 200) * s, (ny + 180) * s) and button(False)
@@ -244,8 +265,8 @@ if "raspi4b" in subprocess.run(["qemu-system-aarch64", "-machine", "help"], capt
                 time.sleep(0.1)
                 out = open(log2, errors="replace").read() if os.path.exists(log2) else ""
                 if "window at " in out: break
-            s, wx, wy, lw, lh, ytop, ybot, xright, band_top = geom(1920, 1080)
-            nx, ny = wx + 100, min(wy + 60, ybot)
+            s, wx, wy, lw, lh, ytop, ybot, xright, band_top, ylow, icon = geom(1920, 1080)
+            nx, ny = wx + 100, min(wy + 60, ylow)
             if f"window at {nx},{ny}\n" not in out: fails.append(f"pi 1080p dragtest: no 'window at {nx},{ny}', got {out[-300:]!r}")
             else:
                 s_ = socket.socket(socket.AF_UNIX); s_.connect(sock2); f = s_.makefile("rw"); f.readline()
@@ -269,4 +290,4 @@ shutil.rmtree(tmp, ignore_errors=True)
 subprocess.run(["make", "-C", arch, "clean"], capture_output=True)
 for m in fails: print("FAIL: " + m)
 if fails: sys.exit(1)
-print("PASS: the Console and the Browser follow their title band, clamp on screen, leave flat wallpaper and the dock behind, keep their contents, and the red dot and the page well behave")
+print("PASS: the Console and the Browser follow their title band, go under the dock and come back whole, leave flat wallpaper and the dock behind, keep their contents, and the red dot and the page well behave")

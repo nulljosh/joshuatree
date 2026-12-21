@@ -97,12 +97,11 @@ try:
     key("f1"); wait("spotlight open", 5); typ("vice"); n = len(uart()); key("ret")
     check("Vancouver Vice opens", wait("M3c window vice first frame", 120, n), uart()[n:][-400:]); m = re.search(r"M3c window vice \d+x\d+ at (\d+),(\d+)", uart()[n:])
     if m:
-        dots = [((int(m.group(1)) + 60) * 2, (int(m.group(2)) - 16) * 2), None]
+        dots = [((int(m.group(1)) + 60) * 2, (int(m.group(2)) - 16) * 2), (W // 2, 0)]   # 30.22.0: the dot takes the whole screen, a press on the top row gives it back
         for i in range(4):
-            n = len(uart()); click(*dots[i & 1]); z = re.search(r"window fill (\d+),(\d+) ", uart()[n:])
-            if z and not i: dots[1] = ((int(z.group(1)) + 68) * 2, (int(z.group(2)) + 16) * 2)
+            n = len(uart()); click(*dots[i & 1]); z = wait("full screen o" + "nf"[i & 1], 10, n)
             if not z or not wait("M3c window vice redrawn", 60, n): break
-        check("the green dot, twice there and back while it draws", bool(z) and i == 3 and "M3c window vice redrawn" in uart()[n:], uart()[n:][-500:])
+        check("the whole screen, twice there and back while it draws", bool(z) and i == 3 and "M3c window vice redrawn" in uart()[n:], uart()[n:][-500:])
         key("esc")
     check("no crash", "KERNEL CRASH" not in uart(), uart()[-400:])
 finally:

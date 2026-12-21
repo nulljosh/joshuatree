@@ -41,8 +41,14 @@ void dcache_clean(void *p, unsigned long n) { (void)p; (void)n; }
 static int lock_start(void) { return signed_in; }
 static void lock_forget(void) { forgets++; }
 static void lock_paint(void) { cards++; for (int i = 0; i < 64; i++) B[i] = 9; }
+/* 30.22.0: a window under the dock: from this row down the screen shows the strip with the dock on it (4s), not fb */
+static int dock_under_top = 6; static unsigned strip_[16], *strip_on; static void dock_band_show(void) {} static const unsigned *dock_band_px(void) { return strip_on; }
 #include "screen_idle.h"
 int main(void) {
+    for (int i = 0; i < 16; i++) strip_[i] = 4;
+    fb = A; fb_scan = B; for (int i = 0; i < 64; i++) { A[i] = 8; B[i] = 0; }
+    strip_on = strip_; dim_paint(); assert(B[47] == 4 && B[48] == 2 && B[63] == 2);
+    strip_on = 0; dim_paint(); assert(B[47] == 4 && B[63] == 4); dim_on = saver_hold = 0; fb = fb_scan = 0;
     screen_activity(); now=29999; screen_tick(); assert(!calls && !screen_asleep);
     now=30000; screen_tick(); assert(calls==1 && last_blank==1 && screen_asleep);
     now=60000; screen_tick(); assert(calls==1);
@@ -125,7 +131,7 @@ assert host_check(header).returncode == 0, 'idle/wake state check failed'
 assert host_check(header.replace('screen_asleep = 0;', 'screen_asleep = 1;')).returncode != 0, 'broken-wake control passed'
 assert host_check(header.replace(' || !input_present()', '')).returncode != 0, 'sleeps-with-no-input control passed'
 assert host_check(header.replace('if (screen_asleep && !input_present() && screen_blank(0))', 'if (0)')).returncode != 0, 'dark-for-good control passed'
-assert host_check(header.replace('(fb[i] >> 1) & 0x7f7f7f7fu', 'fb[i]')).returncode != 0, 'no-dim control passed'
+assert host_check(header.replace('((i < from ? fb[i] : strip[i - from]) >> 1) & 0x7f7f7f7fu', '(i < from ? fb[i] : strip[i - from])')).returncode != 0, 'no-dim control passed'
 assert host_check(header.replace('if (!screen_asleep || busy) return;', '(void)busy; if (!screen_asleep) return;')).returncode != 0, 'naps-while-busy control passed'
 bad = header.replace('fb_color(ink[sv_ink]), pic, (unsigned)w, w, hh)', 'fb_color(ink[sv_ink]), fb_scan, fb_pitch, (int)fb_w, (int)fb_h)')
 assert bad != header and host_check(bad).returncode != 0, 'saver-draws-on-the-screen control passed'

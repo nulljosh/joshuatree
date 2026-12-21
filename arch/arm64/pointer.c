@@ -39,9 +39,12 @@ static void rs_draw(int x, int y, int e) {
         else if (rs_ink(u, v, s, 2 * s)) window_pixel_phys(x * s + i, y * s + j, 0x00FFFFFF);
     }
 }
+static int cur_edge;   /* the edges the arrow on the screen was drawn for */
+void cur_again(void) { if (!cur_on) return; if (cur_edge) rs_draw(cursor_saved_x, cursor_saved_y, cur_edge); else gui_draw_cursor(cursor_saved_x, cursor_saved_y); }   /* crash.c, 30.22.0: the same arrow in the dock's strip */
 void cur_show(void) {
     if (cur_on || !cur_wanted || !fb || cur_frozen) return;
     int s = (int)window_scale(), x = (int)mouse_x / s, y = (int)mouse_y / s, e = win_edge();
+    cur_edge = e;
     if (e) {
         x = x < 6 ? 0 : x - 6; y = y < 6 ? 0 : y - 6;
         gui_cursor_save(x, y); rs_draw(x, y, e); cur_flush(x, y);
@@ -86,7 +89,7 @@ int calc_lx, calc_ly, calc_lw, calc_lh;   /* its frame on the logical grid, set 
 void wall_fill(int x, int y, int w, int h);
 void wall_fill(int x, int y, int w, int h) {   /* physical px: the wallpaper there (wall.c works out any pixel), so a window can leave from anywhere */
     if (w <= 0) return;
-    for (int j = 0; j < h; j++) wall_span(fb + (unsigned)(y + j) * fb_pitch + (unsigned)x, x, y + j, w, (int)fb_w, (int)fb_h, fb_swap);
+    for (int j = 0; j < h; j++) if (y + j >= 0 && y + j < (int)fb_h) wall_span(fb + (unsigned)(y + j) * fb_pitch + (unsigned)x, x, y + j, w, (int)fb_w, (int)fb_h, fb_swap);
 }
 void wall_minus(int ox, int oy, int ow, int oh, int nx, int ny, int nw, int nh) {   /* physical px: wallpaper over the old rectangle except where the new one is */
     for (int j = 0; j < oh; j++) {

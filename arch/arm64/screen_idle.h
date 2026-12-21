@@ -19,7 +19,9 @@ static int sv_ox, sv_oy, sv_ow, sv_oh;                       /* what the last st
    onto the scanout, fb untouched, and waking is the same one fb_flush as the saver's. */
 #define DIM_CS 1500u
 static void dim_paint(void) {
-    for (unsigned long i = 0; i < (unsigned long)fb_pitch * fb_h; i++) fb_scan[i] = (fb[i] >> 1) & 0x7f7f7f7fu;
+    dock_band_show();
+    const unsigned *strip = dock_band_px(); unsigned long from = strip ? (unsigned long)dock_under_top * fb_pitch : ~0UL;   /* 30.22.0: a window is under the dock, which is in the strip, not in fb */
+    for (unsigned long i = 0; i < (unsigned long)fb_pitch * fb_h; i++) fb_scan[i] = ((i < from ? fb[i] : strip[i - from]) >> 1) & 0x7f7f7f7fu;
     dcache_clean(fb_scan, (unsigned long)fb_pitch * fb_h * 4);   /* the GPU reads RAM, not the cache, as fb_flush knows */
     dim_on = 1; saver_hold = 1;
     uart_puts("screen: dimmed\n");
