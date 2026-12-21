@@ -117,7 +117,7 @@ static void prompt_row(const char *s, unsigned n);   /* the bottom row: the shel
 void tui_log(const char *s);       /* main.c: a line to the UART only */
 int con_rows_total(void);          /* main.c: text rows in the Terminal window, 0 when there is no window to draw in */
 void con_tui_begin(void);
-void con_tui_rows(const char *const *rows, unsigned n);
+void con_tui_rows(const char *const *rows, const unsigned char *mine, unsigned n);
 void con_tui_input(const char *p, const char *s, unsigned n);
 void con_tui_end(void); void sam_fill(int on);   /* windows.c: her window fills the screen, and the Terminal's goes back */
 static int pw_on;            /* a password prompt is up (cmd.c asked for one): see ask_password */
@@ -1023,9 +1023,10 @@ void forget_act(const char *q, unsigned n) {
 /* ---- The chat view. Lines are kept as plain text, already wrapped; the window shows the newest ones above the input row. */
 #define TUI_LINES 160
 #define TUI_W 64
-static char tui_h[TUI_LINES][TUI_W];
+static char tui_h[TUI_LINES][TUI_W]; static unsigned char tui_by[TUI_LINES]; static int tui_mine;   /* 30.13.0: 1 for a line you said, wrapped ones too */
+static char mime[400]; static unsigned mime_n, mime_t0; static int mime_m, mime_hers;   /* mime_line, below */
 static void tui_forget(void) {
-    accounts_wipe(tui_h, sizeof tui_h);
+    accounts_wipe(tui_h, sizeof tui_h); accounts_wipe(mime, sizeof mime); mime_n = 0; mime_m = mime_hers = 0;
     tui_n = 0; tui_up = 0;
     if (!sam_state) tui_on = 0;                  /* a chat view with nothing in flight is closed; an answer still coming keeps its view */
 }
@@ -1044,7 +1045,7 @@ static unsigned tui_body(void) { unsigned r = (unsigned)con_rows_total(); return
 static unsigned tui_total(void) { return tui_n + (sam_state ? 1 : 0); }                                           /* the thinking marker is a row too */
 static void tui_paint(int full) {
     static char head[TUI_W + 8], rule[TUI_W + 8], think[TUI_W + 8];
-    static const char *rows[96];
+    static const char *rows[96]; static unsigned char mine[96];
     if (full) con_tui_begin();   /* first: it settles how many rows there are */
     unsigned R = (unsigned)con_rows_total(), w = tui_width(), body = tui_body(), total = tui_total();
     const struct samd_service *sv = sam_service();   /* 15.2.0: the service, when she is asked through it first */
@@ -1061,9 +1062,9 @@ static void tui_paint(int full) {
     if (tui_up > max_up) tui_up = max_up;
     unsigned end = total - tui_up, start = end > body ? end - body : 0;
     rows[0] = head; rows[1] = rule;
-    for (unsigned r = 2; r < R && r < 96; r++) rows[r] = 0;
-    for (unsigned i = start; i < end && 2 + (i - start) < 96; i++) rows[2 + (i - start)] = i < tui_n ? tui_h[i] : think;
-    con_tui_rows(rows, R < 96 ? R : 96);
+    for (unsigned r = 2; r < R && r < 96; r++) { rows[r] = 0; mine[r] = 0; }
+    for (unsigned i = start; i < end && 2 + (i - start) < 96; i++) { rows[2 + (i - start)] = i < tui_n ? tui_h[i] : think; mine[2 + (i - start)] = i < tui_n && tui_by[i]; }
+    con_tui_rows(rows, mine, R < 96 ? R : 96);
     { unsigned same = 1, i = 0; for (; head[i] || tui_head_last[i]; i++) if (head[i] != tui_head_last[i]) { same = 0; break; }
       if (!same || full) { for (i = 0; head[i]; i++) tui_head_last[i] = head[i]; tui_head_last[i] = 0; tlog("head ", head); } }
     { char v[40]; unsigned n = 0;
@@ -1083,8 +1084,28 @@ static void prompt_row(const char *s, unsigned n) {
     con_tui_input("you: ", s, n);
     tlog("input you: ", line);
 }
+/* 30.13.0, Joshua: "she should be animated when she responds". With no service there is no voice, so her mouth had nothing to
+   follow. She mouths the answer instead: the letters at the pace of speech, wide on a vowel, shut on b, m and p. */
+static void mime_line(const char *l) {   /* a line of the conversation: hers is hers until yours */
+    unsigned n = 0; while (l[n]) n++;
+    if (starts(l, n, "you: ")) { mime_hers = 0; mime_n = 0; return; }
+    if (starts(l, n, "sam: ")) { mime_hers = 1; mime_n = 0; mime_t0 = ticks(); l += 5; }
+    if (!mime_hers) return;
+    if (mime_n && mime_n < sizeof mime) mime[mime_n++] = ' ';
+    while (*l && mime_n < sizeof mime) mime[mime_n++] = *l++;
+}
+static int mime_level(unsigned now) {   /* 0 to 100, eased; 0 when she has said it */
+    unsigned at = (now - mime_t0) * 13 / 100; int want = 0;
+    if (at < mime_n) {
+        char c = mime[at] | 32;
+        want = c == 'a' || c == 'o' ? 100 : c == 'e' || c == 'i' || c == 'u' || c == 'y' ? 80 : c == 'b' || c == 'm' || c == 'p' || c == 'f' || c == 'v' ? 0 : c >= 'a' && c <= 'z' ? 30 : mime[at] >= '0' && mime[at] <= '9' ? (at & 1 ? 25 : 75) : 0;
+    } else if (mime_m < 4) { mime_n = 0; return mime_m = 0; }
+    return mime_m += (want - mime_m) * 7 / 10;
+}
 static void tui_commit(const char *l) {
-    if (tui_n == TUI_LINES) { for (unsigned i = 1; i < TUI_LINES; i++) for (unsigned k = 0; k < TUI_W; k++) tui_h[i - 1][k] = tui_h[i][k]; tui_n--; }
+    mime_line(l);
+    if (tui_n == TUI_LINES) { for (unsigned i = 1; i < TUI_LINES; i++) for (unsigned k = 0; k < TUI_W; k++) tui_h[i - 1][k] = tui_h[i][k]; for (unsigned i = 1; i < TUI_LINES; i++) tui_by[i - 1] = tui_by[i]; tui_n--; }
+    tui_by[tui_n] = tui_mine || (l[0] == 'y' && l[1] == 'o' && l[2] == 'u' && l[3] == ':');
     unsigned k = 0; for (; l[k] && k < TUI_W - 1; k++) tui_h[tui_n][k] = l[k];
     tui_h[tui_n++][k] = 0;
     tlog("line ", l);
@@ -1156,7 +1177,7 @@ static void tui_submit(void) {   /* Enter in the chat view: your line, then the 
     void (*saved)(const char *) = cmd_out;
     cmd_out = tui_puts;
     tui_cn = 0; tui_up = 0;
-    say_wrapped("you: ", q + a, b - a);
+    tui_mine = 1; say_wrapped("you: ", q + a, b - a); tui_mine = 0;
     if (!ask_command(q + a, b - a)) sam_command(q + a, b - a);   /* "stop", the slash commands, else a question */
     cmd_out = saved;
     tui_paint(0);
@@ -1194,11 +1215,13 @@ int voice_level(void) {   /* 0 to 100, how open her mouth is right now: the loud
 }
 static void face_tick(void) {   /* ask_poll: the mouth follows the voice, 25 times a second, while the chat view is up */
     static unsigned t; static int last = -1;
-    if (!tui_on || !voice_len) return;
+    if (!tui_on || (!voice_len && !mime_n && !mime_m)) return;
     unsigned now = ticks();
     if (now - t < 4) return;
     t = now;
     int m = voice_level();
+    if (voice_len && audio_voice_turn()) { mime_n = 0; mime_m = 0; }   /* her voice has it */
+    else if (mime_n || mime_m) m = mime_level(now);
     con_tui_mouth(m);
     if (m / 25 != last) { last = m / 25; kputs("face: mouth="); kdec((unsigned)m); kputs("\n"); }
 }

@@ -174,7 +174,7 @@ def shoot(job):
 
 
 LOOPS = (("app-blackcomb", "itself", 1, 8.5, 0, 7, (864, 69, 1904, 803)), ("app-depths", "depths", .3, 11.7, 0, 1.2, (864, 91, 1904, 825)),
-         ("samantha-offline", "offline", 0, 4.7, 2, 4.4, (34, 68, 1886, 826)))   # name, clip, start, seconds, seconds its last frame is held, the still, the window
+         ("samantha-offline", "offline", 0, 7.5, 0, 7, (34, 68, 1886, 826)))   # name, clip, start, seconds, seconds its last frame is held, the still, the window
 
 
 def loops():   # 30.0.2: the landing's three windows move: silent loops cut from the film's own clips, and a still of each to wait behind
