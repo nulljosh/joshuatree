@@ -14,9 +14,12 @@ release.yml signs a release). QEMU loads jtboot.elf; the card (tools/checks/sdca
   6. (24.2.0) The Pi's jtboot (pi-jtboot.elf) on QEMU's raspi4b, the card on its SD slot: a signed kernel8.img as OS.IMG
      starts at 0x80000 and brings its other three cores up through the spin table jtboot kept them on; a flipped byte is
      refused and OS.OLD starts instead.
+  7. (30.31.2) The serial loader on raspi4b: tools/serial-load.py sends a small signed kernel over the mini UART and it runs;
+     a damaged block is sent again, an OS.TRY on the card becomes OS.NEW, and a wrong signature is refused.
 Discriminating: make boot0.c's load skip appsig_os_ok and 2 and 3 start the flipped kernel; drop the OS.TRY test and 4
-never rolls back; drop update_tick's clear and 5 leaves OS.TRY. Skips without clang, ld.lld, QEMU, mtools or openssl."""
-import os, shutil, subprocess, sys, time
+never rolls back; drop update_tick's clear and 5 leaves OS.TRY; drop boot0_main's serial_load and 7 never starts. Skips
+without clang, ld.lld, QEMU, mtools or openssl."""
+import importlib.util, os, shutil, subprocess, sys, time
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -122,6 +125,75 @@ check("6a. raspi4b: the Pi's jtboot starts a signed kernel8.img and its cores co
 fresh({"OS.IMG": pi_bad, "OS.SIG": pi_sig, "OS.OLD": pi, "OS.OSG": pi_sig})
 out = boot(60, PIUP, pi=True)
 check("6b. raspi4b: a flipped byte is refused and OS.OLD starts", "OS.IMG refused, it does not match its signature" in out and "jtboot: starting OS.OLD" in out and PIUP in out, out[-900:])
+
+# 7. the serial loader: a small signed kernel that prints one line on the mini UART, over QEMU's serial socket
+spec = importlib.util.spec_from_file_location("serial_load", root / "tools/serial-load.py")
+sl = importlib.util.module_from_spec(spec); spec.loader.exec_module(sl)
+(tmp / "s.S").write_text("""    mov w1, #0x5040
+    movk w1, #0xfe21, lsl #16
+    adr x2, msg
+1:  ldrb w3, [x2], #1
+    cbz w3, 3f
+2:  ldr w4, [x1, #0x14]
+    tbz w4, #5, 2b
+    str w3, [x1]
+    b 1b
+3:  wfe
+    b 3b
+msg: .asciz "serial kernel is up\\n"
+    .balign 4
+    .space 9000, 0x5a
+""")
+run("clang", "-target", "aarch64-none-elf", "-c", tmp / "s.S", "-o", tmp / "s.o")
+run("ld.lld", "-Ttext=0x80000", "-e", "0x80000", "--oformat", "binary", "-o", tmp / "s.img", tmp / "s.o")
+small = (tmp / "s.img").read_bytes()
+SERUP = "serial kernel is up"
+def serial_boot(drive, secs=60):   # QEMU waits for the socket's other end; drive(path) returns what the console said
+    sock = tmp / "ser"
+    if sock.exists(): sock.unlink()
+    q = subprocess.Popen(["qemu-system-aarch64", "-machine", "raspi4b", "-display", "none", "-serial", "null", "-serial", "unix:%s,server=on,wait=on" % sock,
+                          "-kernel", str(arch / "pi-jtboot.elf"), "-drive", "if=none,id=card,file=%s,format=raw" % card, "-device", "sd-card,drive=card,bus=/generic-sdhci/sd-bus"],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        end = time.time() + 20
+        while not sock.exists() and time.time() < end: time.sleep(0.1)
+        time.sleep(0.5)
+        return drive(str(sock), time.time() + secs)
+    finally:
+        q.kill(); q.wait()
+def by_tool(path, end):   # as Joshua runs it
+    log = tmp / "tool"
+    with open(log, "wb") as f:
+        t = subprocess.Popen([sys.executable, str(root / "tools/serial-load.py"), path, str(tmp / "s.img"), "--key", str(tmp / "key.pem")], stdout=f, stderr=subprocess.STDOUT)
+        try:
+            while time.time() < end and t.poll() is None and SERUP not in log.read_text(errors="replace"): time.sleep(0.2)
+        finally:
+            t.kill(); t.wait()
+    return log.read_text(errors="replace")
+def by_hand(sig, until, hurt=0):   # the same code, with one byte of the hurt-th write flipped on its way
+    def drive(path, end):
+        out, writes = [], [0]
+        line = sl.Line(path); plain = line.write
+        def write(data):
+            writes[0] += 1
+            plain(bytes([data[0] ^ 1]) + data[1:] if writes[0] == hurt else data)
+        line.write = write
+        try:
+            sl.wait_for_pi(line, out.append)
+            sl.send(line, small, sig)
+            while time.time() < end and until.encode() not in b"".join(out): out.append(line.read(1))
+        except SystemExit as e: out.append(str(e).encode())
+        return b"".join(out).decode(errors="replace") + "\nwrites %d" % writes[0]
+    return drive
+fresh({})
+out = serial_boot(by_tool)
+check("7a. raspi4b: tools/serial-load.py starts a signed kernel over the serial line", "jtboot: starting the serial kernel, %d bytes, signature good" % len(small) in out and SERUP in out, out[-900:])
+fresh({"OS.TRY": b"1"})
+out = serial_boot(by_hand(sign(small), SERUP, hurt=4))   # writes: JTSL, the lengths, block 1, block 2 (hurt), block 2 again, block 3
+check("7b. a damaged block is sent again, and the card's own new kernel gets its try back", SERUP in out and "writes 6" in out and get("OS.TRY") is None and get("OS.NEW") is not None, out[-900:])
+fresh({})
+out = serial_boot(by_hand(good_sig, "nothing was started"))
+check("7c. a serial kernel with the wrong signature is refused and the card is next", "the serial kernel refused, it does not match its signature" in out and "there is no OS.IMG" in out and SERUP not in out, out[-900:])
 
 if fails:
     print("FAIL: %d of the jtboot checks failed" % len(fails)); sys.exit(1)

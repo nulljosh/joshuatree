@@ -129,10 +129,77 @@ static void boot_old(const char *why, unsigned long x0) {
     if (n == -2) stop("OS.OLD does not match its signature either");
     start("OS.OLD", n, x0);
 }
+#ifdef PI_BUILD
+/* 30.31.2: a new kernel over the serial cable, from tools/serial-load.py, with the card left alone. jtboot asks
+   "jtboot: serial?" and gives the other end half a second to say JTSL; with no answer the card boots as before. Then come
+   blocks: the bytes and their 32-bit sum, each answered K (kept) or R (send it again). The first holds the image's length and
+   the signature's, at the console's speed; the rest are the image and then its signature, 4 KiB at a time, eight times
+   faster. The kernel meets the same signature check as the card's, so the cable starts nothing the card could not. */
+static unsigned long now(void) { unsigned long t; __asm__ volatile ("isb\n mrs %0, cntpct_el0" : "=r"(t)); return t; }
+static unsigned long ms(unsigned n) { unsigned long f; __asm__ volatile ("mrs %0, cntfrq_el0" : "=r"(f)); return (f ? f : 54000000) / 1000 * n; }
+static unsigned le32(const unsigned char *p) { return p[0] | (unsigned)p[1] << 8 | (unsigned)p[2] << 16 | (unsigned)p[3] << 24; }
+static int ser_byte(unsigned long wait) {   /* the next byte, -1 when none came in time */
+    if (R(MU_LSR) & 1) return (int)(R(MU_IO) & 255);
+    unsigned long t = now();
+    do if (R(MU_LSR) & 1) return (int)(R(MU_IO) & 255); while (now() - t < wait);
+    return -1;
+}
+static void ser_speed(unsigned div) {   /* once the last byte has left */
+    for (unsigned n = 0; !(R(MU_LSR) & 0x40) && n < 2000000; n++) ;
+    R(MU_BAUD) = div;
+}
+static int ser_block(unsigned char *p, unsigned n) {   /* n bytes, at most 4096 so the sum cannot wrap; 0 when the line is lost */
+    unsigned long start = ms(5000), gap = ms(500), quiet = ms(100);
+    for (int tries = 0; tries < 10; tries++) {
+        unsigned char s[4]; unsigned got = 0, a = 1, b = 1;
+        int c = ser_byte(start);
+        if (c < 0) return 0;
+        while (c >= 0) {   /* nothing but storing here: the FIFO holds 8 bytes, and a byte is 11 us */
+            if (got < n) p[got] = (unsigned char)c; else s[got - n] = (unsigned char)c;
+            if (++got == n + 4) break;
+            c = ser_byte(gap);
+        }
+        if (got == n + 4) {
+            for (unsigned i = 0; i < n; i++) { a += p[i]; b += a; }
+            if (b == le32(s)) { uart_putc('K'); return 1; }
+        }
+        for (unsigned k = 0; k < 100000 && ser_byte(quiet) >= 0; k++) ;   /* let the rest of a bad block go by */
+        uart_putc('R');
+    }
+    return 0;
+}
+static void serial_load(unsigned long x0) {   /* returns when there is no kernel to start from the cable */
+    static const char magic[] = "JTSL";
+    unsigned char h[8], *img = (unsigned char *)OS_LOAD;
+    uart_puts("jtboot: serial?\n");
+    unsigned long t = now(), wait = ms(500), tick = ms(10);
+    for (unsigned got = 0; got < 4; ) {
+        if (now() - t >= wait) return;
+        int c = ser_byte(tick);
+        if (c >= 0) got = c == magic[got] ? got + 1 : c == magic[0];
+    }
+    if (!ser_block(h, sizeof h)) { uart_puts("jtboot: the serial cable went quiet; starting from the card\n"); return; }
+    unsigned n = le32(h), sl = le32(h + 4);
+    if (!n || n >= OS_MAX || !sl || sl > APPSIG_MAX) { uart_puts("jtboot: no kernel is that size; starting from the card\n"); return; }
+    unsigned slow = R(MU_BAUD), all = n + sl;
+    int ok = 1;
+    ser_speed(slow >= 8 ? (slow + 5) / 8 - 1 : slow);   /* speed is clock / (8 * (div + 1)): 270 becomes 33, 919 kbaud */
+    for (unsigned at = 0; ok && at < all; at += 4096) ok = ser_block(img + at, all - at < 4096 ? all - at : 4096);
+    ser_speed(slow);
+    if (!ok) { uart_puts("jtboot: the serial cable went quiet; starting from the card\n"); return; }
+    if (!appsig_os_ok(img, n, img + n, sl)) { uart_puts("jtboot: the serial kernel refused, it does not match its signature; starting from the card\n"); return; }
+    /* A kernel that runs a while clears OS.TRY. This one must not clear it for the card's, which may have hung: hand the
+       card's its one try back, and the next start without the cable finds out. */
+    if (sd_mount() && jt_has("OS.TRY") && (sd_write("OS.NEW", "1", 1) != 1 || sd_remove("OS.TRY") != 1)) stop("the card did not take OS.NEW");
+    start("the serial kernel", n, x0);
+}
+#endif
 void boot0_main(unsigned long x0) {
     uart_init();
     uart_puts("jtboot: " JT_VERSION ", checking the kernel before it runs\n");
-#ifndef PI_BUILD
+#ifdef PI_BUILD
+    serial_load(x0);
+#else
     if (!virtio_blk_init()) stop("no card");
 #endif
     if (!sd_mount()) stop("no card");
