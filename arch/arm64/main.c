@@ -285,7 +285,7 @@ static void mmu_init(void) {
     mmu_on_core();
 }
 void mmu_on_core(void) {   /* core 0 from mmu_init; since 8.2.0 cores 1 to 3 too, on the same tables */
-    unsigned long mair = (0xFFUL << 8) | 0x00UL;                       /* attr 1 normal write-back, attr 0 device-nGnRnE */
+    unsigned long mair = (0x44UL << 16) | (0xFFUL << 8) | 0x00UL;      /* attr 2 normal non-cacheable (fb_map_wc), attr 1 normal write-back, attr 0 device-nGnRnE */
     unsigned long tcr = 25UL | (1UL << 8) | (1UL << 10) | (3UL << 12) | (1UL << 23) | (2UL << 32);   /* 39-bit VA, 4 KiB pages, write-back, TTBR1 off, 40-bit PA */
     unsigned long sctlr;
     __asm__ volatile ("msr mair_el1, %0\n msr tcr_el1, %1\n msr ttbr0_el1, %2\n dsb sy\n isb\n tlbi vmalle1\n dsb sy\n isb" :: "r"(mair), "r"(tcr), "r"((unsigned long)l1) : "memory");
@@ -1761,6 +1761,21 @@ int fb_defer, fb_mute, fb_tag, fd_x0, fd_y0, fd_x1, fd_y1;   /* fb_tag: the batc
 int off_on;   /* off_begin's buffer is the target: a flush waits for off_end, as fb points into that buffer */
 int gpu_present(unsigned *scan, unsigned *back, unsigned pitch, int x, int y, int w, int h);   /* gpu.c, 13.29.0 */
 extern unsigned *disp2_fb; void disp2_copy(const unsigned *src, unsigned pitch, int x, int y, int w, int h);   /* display2.c, 18.1.0 */
+int fb_wc;   /* 30.31.1: the scanout is write-combining (normal non-cacheable): stores gather into bursts, and fb_copy_src has no cache lines to clean */
+#ifdef PI_BUILD
+void fb_map_wc(void) {   /* desk.c, once fb is the back buffer: the scanout's 2 MiB blocks, all GPU memory. In QEMU the scanout is in the heap and stays cached */
+    const unsigned long BLK = 2UL << 20, NC = 0x1UL | (2UL << 2) /* attr 2 */ | (3UL << 8) | (1UL << 10) | (3UL << 53) /* never executable */;
+    unsigned long lo = (unsigned long)fb_scan & ~(BLK - 1), hi = ((unsigned long)(fb_scan + (unsigned long)fb_pitch * fb_h) + BLK - 1) & ~(BLK - 1), par;
+    if (lo < SWAP_BASE + SWAP_POOL_PAGES * 4096UL || hi > (1UL << 30)) return;   /* never a block the kernel or an app uses */
+    dcache_clean((void *)lo, hi - lo);
+    for (unsigned long b = lo; b < hi; b += BLK) l2[b >> 21] = 0;   /* a live block may not change its memory type: unmapped first */
+    __asm__ volatile ("dsb ishst\n tlbi vmalle1is\n dsb ish\n isb" ::: "memory");
+    for (unsigned long b = lo; b < hi; b += BLK) l2[b >> 21] = b | NC;
+    __asm__ volatile ("dsb ishst\n isb" ::: "memory"); dcache_clean((void *)lo, hi - lo);   /* and any line fetched before the unmap */
+    __asm__ volatile ("at s1e1r, %1\n isb\n mrs %0, par_el1" : "=r"(par) : "r"(fb_scan)); fb_wc = !(par & 1) && (par >> 56) == 0x44;   /* what the MMU says it is */
+    con_quiet = 1; uart_puts(fb_wc ? "fb write-combining\n" : "fb still cached\n");
+}
+#endif
 void fb_copy_src(unsigned *src, int x, int y, int w, int h) {   /* clipped already; src is fb, or (30.22.0) the strip with the dock on it */
     if (fb_scan && gpu_present(fb_scan, src, fb_pitch, x, y, w, h)) {   /* 13.29.0: `gpu present on`; 0 means the CPU copies, as before */
         if (disp2_fb) disp2_copy(src, fb_pitch, x, y, w, h);   /* 18.11.2: the V3D paints the first screen only; the CPU mirrors */
@@ -1774,7 +1789,7 @@ void fb_copy_src(unsigned *src, int x, int y, int w, int h) {   /* clipped alrea
             for (; i < w; i++) fb_scan[o + (unsigned)i] = src[o + (unsigned)i];
         }
         unsigned long a = (unsigned long)((fb_scan ? fb_scan : src) + o), e = a + (unsigned long)w * 4;
-        for (a &= ~63UL; a < e; a += 64) __asm__ volatile ("dc civac, %0" :: "r"(a) : "memory");
+        if (!fb_wc) for (a &= ~63UL; a < e; a += 64) __asm__ volatile ("dc civac, %0" :: "r"(a) : "memory");
     }
     __asm__ volatile ("dsb sy" ::: "memory");
     if (disp2_fb) disp2_copy(src, fb_pitch, x, y, w, h);   /* 18.1.0: the second HDMI screen, a mirror (display2.c) */

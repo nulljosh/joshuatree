@@ -106,6 +106,9 @@ def shoot(name, qemu_args, image, size=(800, 600), hover=False):
             if "M1c" in out: break
         if "M1c fb ok" not in out:
             fails.append(f"{name}: kernel did not report M1c fb ok, got {out!r}"); return
+        if name.startswith("pi"):   # 30.31.1: the kernel asks the MMU (AT S1E1R) what the scanout's memory type is
+            if "fb write-combining\n" not in out: fails.append(f"{name}: the scanout is not mapped write-combining (main.c fb_map_wc)")
+            else: print(f"  ok: {name} the scanout is mapped write-combining")
         s = socket.socket(socket.AF_UNIX); s.connect(sock); f = s.makefile("rw")
         f.readline()
         def cmd(c, **a):
