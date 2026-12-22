@@ -119,6 +119,9 @@ static int stage JT_DATA, lesson_from JT_DATA;   /* 18.5.0: the lesson you are o
 static unsigned rng JT_DATA, start JT_DATA;
 static struct kr_tally tally JT_DATA;
 static unsigned misses[27] JT_DATA;
+#define SEC_MAX 600
+static unsigned char persec[SEC_MAX] JT_DATA;   /* 30.29.0: the keys that landed in each second of the run, for the real app's consistency score */
+static unsigned cons JT_DATA;
 static struct kr_stats res JT_DATA;
 static int top[5] JT_DATA, ntop JT_DATA;
 static unsigned miss10[27] JT_DATA, seen10[27] JT_DATA, run_seen[27] JT_DATA;   /* 18.3.0: across runs, in tenths; this run's letters */
@@ -228,12 +231,13 @@ static int ends_typed(void) { return mode || KR_LEN[len].words; }   /* a quote, 
 static void finish(unsigned el) {
     if (el > run_ticks()) el = run_ticks();
     score(el, &res);
+    cons = kr_consistency(persec, (int)(el / 100 > SEC_MAX ? SEC_MAX : el / 100));   /* whole seconds only: a partial last one would read as a slow one */
     ntop = kr_top(misses, top);
     if (tn) kr_seen(target + ws, word_len(), run_seen);   /* the word being typed counts as seen */
     kr_merge(miss10, misses); kr_merge(seen10, run_seen);   /* 18.3.0: what the next drill is drawn from */
     phase = 2;
     char l[96]; int p = cat(l, 0, "keyrate: result wpm ");
-    p = catn(l, p, res.wpm); p = cat(l, p, " raw "); p = catn(l, p, res.raw); p = cat(l, p, " acc "); p = catn(l, p, res.accuracy);
+    p = catn(l, p, res.wpm); p = cat(l, p, " raw "); p = catn(l, p, res.raw); p = cat(l, p, " acc "); p = catn(l, p, res.accuracy); p = cat(l, p, " cons "); p = catn(l, p, cons);
     l[p++] = '\n';
     jt_write(1, l, (unsigned)p);
     if (mode == 0) {   /* 18.8.0: the length's best */
@@ -248,6 +252,10 @@ static void finish(unsigned el) {
     }
 }
 
+static void key_landed(void) {   /* 30.29.0: a letter or a space, never a backspace: one more key in this second of the run */
+    unsigned s = (ticks() - start) / 100;
+    if (s < SEC_MAX && persec[s] < 60) persec[s]++;
+}
 static void key(int k) {
     int twn = word_len();
     if (k == '\b' || k == 127) {
@@ -256,6 +264,7 @@ static void key(int k) {
     }
     if (k == ' ') {
         if (!tn) return;                           /* a space at a word's start does nothing */
+        key_landed();
         miss(kr_missed(typed, tn, target + ws, twn, tn));
         kr_seen(target + ws, twn, run_seen);
         for (int c = tn; c < twn; c++) st[ws + c] = 2;   /* skipped letters */
@@ -267,6 +276,7 @@ static void key(int k) {
         return;
     }
     if (k < 33 || k > 126 || tn >= TYPED_MAX) return;
+    key_landed();
     typed[tn] = (char)k;
     miss(kr_missed(typed, tn + 1, target + ws, twn, tn));
     if (tn < twn) st[ws + tn] = typed[tn] == target[ws + tn] ? 1 : 2;
@@ -353,7 +363,7 @@ static void draw_run(int W, int H) {
 static void draw_result(int W, int H) {
     char b[96]; int p;
     p = catn(b, 0, res.wpm); p = cat(b, p, " wpm      "); p = catn(b, p, res.raw); p = cat(b, p, " raw      ");
-    p = catn(b, p, res.accuracy); cat(b, p, "% accuracy");
+    p = catn(b, p, res.accuracy); p = cat(b, p, "% accuracy      "); p = catn(b, p, cons); cat(b, p, "% consistency");
     text(b, 20, 20, INK);
     if (mode == 0) {   /* 18.8.0: this length's best while the app is open */
         p = cat(b, 0, KR_LEN[len].name); if (shortl) p = cat(b, p, ", 200 list");
@@ -485,6 +495,7 @@ void _start(int argc, char **argv) {
         if (phase == 0) {
             if (ev.a == ' ' || ev.a == '\b' || ev.a == 127 || ev.a < 33) continue;   /* only a letter starts the clock */
             phase = 1; start = ticks(); shown = 0;
+            for (int i = 0; i < SEC_MAX; i++) persec[i] = 0;
         }
         key(ev.a);
         if (ends_typed() && !wleft && (ws >= tlen || (ws + word_len() >= tlen && tn >= word_len()))) finish(ticks() - start);   /* the quote, drill, lesson or words run is typed */

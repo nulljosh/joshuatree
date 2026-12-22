@@ -40,7 +40,7 @@ step 3 fails.
 Usage: tools/checks/ring3windgate-check.py   (from the repo root, after make kernel.elf)
 """
 import json, os, re, shutil, socket, subprocess, sys, threading, time
-from PIL import Image
+from PIL import Image, ImageChops
 from freeport import free_port
 
 LOG = "/tmp/jt-ring3windgate-serial.log"
@@ -356,6 +356,34 @@ try:
     print("screenshots: " + ", ".join(f"{k}={v}" for k, v in SHOTS.items()))
     for need in ["ready", "paused"] + [f"{sl}-{w_}" for sl in SLUG for w_ in ("inhale-full", "exhale-empty")]:
         if need not in SHOTS: fails.append(f"no '{need}' screenshot was taken")
+
+    # 6b. 30.29.0: W turns on the real Airwell's words with each breath. In Box the first breath in says "I am here.",
+    #     its breath out "This is enough." eight seconds on, and the next round brings the next pair. Paused, the
+    #     picture with the words differs from the one without them only in the right column, where they are drawn.
+    pos = len(ALL)
+    keys("w")
+    if not wait_line(r"words on", pos, 4): fails.append("W did not turn the words on")
+    state = [l for _, l in list(ALL) if "windgate: running at" in l or "windgate: paused at" in l]
+    keys("1"); time.sleep(0.3)   # Box, from the start
+    if not state or "paused at" in state[-1]: keys("spc")
+    said_in = wait_line(r"says I am here\.", pos, 6)
+    said_out = wait_line(r"says This is enough\.", pos, 12)
+    said_next = wait_line(r"says I can slow down\.", pos, 12)
+    if not said_in: fails.append('the first breath in did not say "I am here."')
+    if not said_out: fails.append('the first breath out did not say "This is enough."')
+    if not said_next: fails.append('the second round did not bring the next words, "I can slow down."')
+    if said_in and said_out and not 7.0 <= said_out[1] - said_in[1] <= 9.5:
+        fails.append(f"the breath out's words came {said_out[1] - said_in[1]:.1f} s after the breath in's, not Box's 8")
+    pos = len(ALL); keys("spc")
+    if not wait_line(r"paused at", pos, 4): fails.append("Space did not pause before the words picture")
+    time.sleep(0.4); with_words = grab(); shot("words", with_words)
+    pos = len(ALL); keys("w")
+    if not wait_line(r"words off", pos, 4): fails.append("W did not turn the words off")
+    time.sleep(0.4); without = grab()
+    box = ImageChops.difference(with_words, without).getbbox()
+    print(f"words on and off, paused: the pictures differ in {box}")
+    if not box: fails.append("the words were not drawn: the paused picture is the same with them on and off")
+    elif box[0] < with_words.width * 57 // 100: fails.append(f"turning the words off changed the picture outside the right column: {box}")
 
     # 7. Esc closes it, cleanly, and the desktop answers
     move(*PARK); time.sleep(0.3)

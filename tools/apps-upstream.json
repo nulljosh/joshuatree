@@ -16,7 +16,7 @@
       "repo": "nulljosh/keyrate",
       "synced": "44f041a7acf27d3b32a92b054440322f7ea81042",
       "date": "2026-12-21",
-      "note": "Audited 2026-12-21: scoring matches upstream's tests/vectors.json byte for byte. Not here: its five languages, 5k list and history (web only so far). the copy is older than the upstream repo, so the baseline is its first commit. 16.4.0 ported the scoring (held to tests/vectors.json at 3d6f5246), the 30-second run and the worst-keys result; 16.6.0 its words and quotes (web/words.js at 1b7300c5). 18.3.0 its drill (dd63a27a, held to tests/drill.test.mjs and score.js); 18.5.0 its lessons and finger guide (2343c2c, held to tests/score.test.mjs and score.js); 18.8.0 its lengths (apple/Keyrate/Session.swift modes: 15, 30, 60 seconds, 25, 50 words) and a best per length; 18.9.0 its punctuation and numbers (Session.swift decorate, at its odds); 18.10.0 its 200 list (web/app WORDS.slice(0, 200), its own best); 18.11.0 its custom text, from the clipboard (web/app tidy(), never a best). Not here yet: accounts, so synced stays put",
+      "note": "30.29.0 took its consistency score (web/score.js consistency, held to the formula by keyrate-consistency-check.py). Audited 2026-12-21: scoring matches upstream's tests/vectors.json byte for byte. Not here: its five languages, 5k list and history (web only so far). the copy is older than the upstream repo, so the baseline is its first commit. 16.4.0 ported the scoring (held to tests/vectors.json at 3d6f5246), the 30-second run and the worst-keys result; 16.6.0 its words and quotes (web/words.js at 1b7300c5). 18.3.0 its drill (dd63a27a, held to tests/drill.test.mjs and score.js); 18.5.0 its lessons and finger guide (2343c2c, held to tests/score.test.mjs and score.js); 18.8.0 its lengths (apple/Keyrate/Session.swift modes: 15, 30, 60 seconds, 25, 50 words) and a best per length; 18.9.0 its punctuation and numbers (Session.swift decorate, at its odds); 18.10.0 its 200 list (web/app WORDS.slice(0, 200), its own best); 18.11.0 its custom text, from the clipboard (web/app tidy(), never a best). Not here yet: accounts, so synced stays put",
       "shown": "Keyrate",
       "product": "Keyrate",
       "pi": true
@@ -37,7 +37,7 @@
       "synced": "d50ce9394c4b75287126b4f84e79f86064004391",
       "date": "2026-12-21",
       "shown": "Coda",
-      "note": "Audited 2026-12-21: the generator run on upstream's bank today (1697 lines) gives this same 107 line deck. Not here: its TV, game, music and book lines. the copy is user/quotes.c; the Pi has shown it as Coda since 15.12.0 and the PC since 30.21.0 (`quotes` still opens it). The copy is older than the upstream repo, so the baseline is its first commit",
+      "note": "30.29.0 took its TV and game decks (68 shows, 51 games, tools/gen/gen_quotes_deck.py at d50ce93) beside the 107 films. Not here: its music and book lines, which have no Wikiquote page to credit. Audited 2026-12-21: the generator run on upstream's bank today (1697 lines) gives this same 107 line deck. the copy is user/quotes.c; the Pi has shown it as Coda since 15.12.0 and the PC since 30.21.0 (`quotes` still opens it). The copy is older than the upstream repo, so the baseline is its first commit",
       "product": "Coda",
       "pi": true
     },
@@ -86,10 +86,10 @@
     "nimble": {
       "file": "user/search.c",
       "repo": "nulljosh/nimble",
-      "synced": "ac40a05d7cff9517f22f8dd9cd0004df920f9c1d",
-      "date": "2026-09-26",
+      "synced": "77ef218e5facb2a9929b7d52ab83b5f4966fbe4a",
+      "date": "2026-12-21",
       "shown": "Search",
-      "note": "shown as Search, the system app (1.9.13); the Pi's own Nimble window is arch/arm64/nimble.c. Baseline as for scrounger",
+      "note": "Audited 2026-12-21: the live service still answers in the four shapes arch/arm64/nimble.c reads (math, convert, text with sources, card), so its new answers (constants, the next 12 hours of weather) reach the Pi with no change here. Shown as Search, the system app (1.9.13); the Pi's own Nimble window is arch/arm64/nimble.c. Baseline as for scrounger",
       "product": "Nimble",
       "system": true,
       "pi": true
@@ -97,40 +97,40 @@
     "scrounger": {
       "file": "user/curbfind.c",
       "repo": "nulljosh/scrounger",
-      "synced": "d7b3d1f80de33221d40c655a40bf04b0fd409d52",
-      "date": "2026-10-26",
+      "synced": "c0846c24817eea903ce1f91d53ae03f347e608ea",
+      "date": "2026-12-21",
       "shown": "Scrounger",
-      "note": "the copy is user/curbfind.c, its first name; 6.2.1 took the rename. Baseline: the upstream commit on the day the copy last took its work, not yet read change by change",
+      "note": "30.29.0: its ranked search had grown to nine seconds and our Worker's /api/deals answered 500; it now waits, keeps each city's list and never throws (worker-deals-check.mjs). Not here: saved searches, the map, categories, deal reasons (they come only with things under $25, which the list leaves out). The copy is user/curbfind.c, its first name; 6.2.1 took the rename. Baseline: the upstream commit on the day the copy last took its work, not yet read change by change",
       "product": "Scrounger",
       "pi": false
     },
     "kernel": {
       "file": "user/bookrank.c",
       "repo": "nulljosh/kernel",
-      "synced": "fd2526061e114f787b5228180ab3ffd75c7fb7b3",
-      "date": "2026-10-04",
+      "synced": "06a999b6d9fc2b52daf5f2e4ec2716fea83d76db",
+      "date": "2026-12-21",
       "shown": "Kernel",
-      "note": "the copy is user/bookrank.c, its first name; 2.6.26 took the live ranked shelf. Upstream has since become chapter summaries you read or hear. Baseline as for scrounger",
+      "note": "Audited 2026-12-21: /api/books still serves the live ranked shelf. Everything upstream since (the player, highlights, imports, the reader) is per account and stays in its own apps. The copy is user/bookrank.c, its first name; 2.6.26 took the live ranked shelf. Upstream has since become chapter summaries you read or hear. Baseline as for scrounger",
       "product": "Kernel",
       "pi": false
     },
     "patois": {
       "file": "user/tonchi.c",
       "repo": "nulljosh/patois",
-      "synced": "ec4fbd818486dcda4e7a27fbf2fd0fe4037e7457",
-      "date": "2026-10-04",
+      "synced": "704a532eefbfeefbdc8c586ddf9056ddf2bad101",
+      "date": "2026-12-21",
       "shown": "Patois",
-      "note": "the copy is user/tonchi.c, its first name; 2.6.30 took the name. Baseline as for scrounger",
+      "note": "30.29.0 read its catalog again (151 courses): 18 in, 10 gone, 8 that a long category name had hidden are back, 80 in all, the app's limit. Its lessons, chess board and accounts stay on the web. The copy is user/tonchi.c, its first name; 2.6.30 took the name. Baseline as for scrounger",
       "product": "Patois",
       "pi": false
     },
     "melete": {
       "file": "user/hikko.c",
       "repo": "nulljosh/melete",
-      "synced": "b812e72f1857dc5bbb0eef6c541d9dda155bc2c2",
-      "date": "2026-10-04",
+      "synced": "bd092008ee2fe69f901b20944f9d4b72e2b23014",
+      "date": "2026-12-21",
       "shown": "Melete",
-      "note": "the copy is user/hikko.c; shown as Melete since 30.21.0 (it was Thinkpond, and every older name still opens it). Baseline: the upstream commit on the day the copy last took its work, not yet read change by change",
+      "note": "Audited 2026-12-21: /api/hikko still serves the forum's live top twelve after its move from Supabase to spark-api. Its one vote a person, briefs and accounts stay on the web. The copy is user/hikko.c; shown as Melete since 30.21.0 (it was Thinkpond, and every older name still opens it). Baseline: the upstream commit on the day the copy last took its work, not yet read change by change",
       "product": "Melete",
       "pi": false
     },
@@ -148,10 +148,10 @@
     "airwell": {
       "file": "user/windgate.c",
       "repo": "nulljosh/airwell",
-      "synced": "2402ce9fffdc6d49cf7a8b03dfd7fe2f6d905fd8",
-      "date": "2026-10-04",
+      "synced": "744d8987a94df8c9b71042106907697b28188616",
+      "date": "2026-12-21",
       "shown": "Airwell",
-      "note": "the copy is user/windgate.c, its first name; 2.8.0 took the web app's four presets. Baseline as for scrounger",
+      "note": "30.29.0 took its words with each breath (web/app MANTRAS, the W key). Not here: its meditations, custom pattern and sound. The copy is user/windgate.c, its first name; 2.8.0 took the web app's four presets. Baseline as for scrounger",
       "product": "Airwell",
       "pi": false
     },
@@ -168,10 +168,10 @@
     "portfolio": {
       "file": "user/portfolio.c",
       "repo": "nulljosh/nulljosh.github.io",
-      "synced": "d09de6f1dd9acbc085e27cc7140a030343f816ee",
-      "date": "2026-12-18",
+      "synced": "a705662440a80169c4c89b99f1ef74630d73038c",
+      "date": "2026-12-21",
       "shown": "Portfolio",
-      "note": "shown as Portfolio: Joshua's app catalog. 26.27.0 caught up with jaybulb.com",
+      "note": "30.29.0: the catalog is made from the site's projects.json (tools/gen/gen_portfolio_rows.py at a7056624), 54 projects on its six shelves; it had 37 kept by hand. Shown as Portfolio: Joshua's app catalog. 26.27.0 caught up with jaybulb.com",
       "product": "jaybulb.com",
       "system": true,
       "pi": false

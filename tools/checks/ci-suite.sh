@@ -169,6 +169,9 @@ once|2|Ring-3 reference program against the v1 syscall ABI|./tools/checks/userte
 once|2|Ring-3 program writing a real file against the v2 syscall ABI|./tools/checks/notetest-check.sh
 once|2|Keyrate runs as a ring-3 process with its own window, a 30-second run ends in its result (16.4.0); crashing it leaves the desktop alive (v3 syscall ABI)|python3 ./tools/checks/ring3app-check.py
 once |2|Keyrate scores exactly as the real app: all of nulljosh/keyrate's tests/vectors.json, and its worst-keys order (16.4.0) (static)|python3 ./tools/checks/keyrate-score-check.py
+once |2|Coda's three decks: films, TV and games, every line once a lap and no round offering a title twice, from any seed (30.29.0) (static)|python3 ./tools/checks/coda-deck-check.py
+once |2|Portfolio's catalog is the site's own project list: shelves, plain rows, current names and addresses, none kept by hand (30.29.0) (static)|python3 ./tools/checks/portfolio-rows-check.py
+once |2|Keyrate's consistency score is the real app's: 20,000 runs against score.js's formula, with no floats (30.29.0) (static)|python3 ./tools/checks/keyrate-consistency-check.py
 once |0|Keyrate's drill as the real app: its tests/drill.test.mjs cases and score.js's pool word for word (18.3.0) (static)|python3 ./tools/checks/keyrate-drill-check.py
 once |1|Keyrate's lessons as the real app: its lessonPool test, and score.js's words and fingers word for word (18.5.0) (static)|python3 ./tools/checks/keyrate-lesson-check.py
 once |1|Keyrate's lengths as the real app: 15, 30 or 60 seconds, 25 or 50 words, words runs dealt a screen at a time inside the target and exactly their count, a best per length (18.8.0); the 200 list, its own best (18.10.0) (static)|python3 ./tools/checks/keyrate-length-check.py
@@ -335,6 +338,7 @@ once |2|Worker /api/proxy allowlist|node ./tools/checks/worker-proxy-check.mjs
 once |2|Worker /api/weather: WEATHER.TXT's lines for the caller's place, an ASCII city, have 0 when it cannot|node ./tools/checks/worker-weather-check.mjs
 once |2|Worker /api/trend: Epiphany's Autopilot rule, SSO or BIL by SPY's 200-day average, the days on that side, both funds and the chart, have 0 when it cannot (16.3.0)|node ./tools/checks/worker-trend-check.mjs
 once |2|Worker /api/quakes: Epiphany's Situation list, the past day's M2.5 and up within 500 km of the caller, newest first, five at most, ASCII, have 0 when it cannot (18.6.0)|node ./tools/checks/worker-quakes-check.mjs
+once |2|Worker /api/deals: Scrounger's list answers a 502 and never throws when the search fails, waits long enough, keeps a city's list, ranks an old one again behind the answer (30.29.0)|node ./tools/checks/worker-deals-check.mjs
 once |2|Worker /api/wxalerts: Epiphany's weather warnings, Environment Canada in Canada and the Weather Service in the US, worst first, three at most, ASCII, have 0 when it cannot (18.7.0)|node ./tools/checks/worker-wxalerts-check.mjs
 once |2|Worker /api/waitlist store, validate, count|node ./tools/checks/waitlist-check.mjs
 once |2|Mail Send: Worker /api/mail/send guards and Resend shape, kernel bearer wiring|python3 ./tools/checks/mailsend-check.py

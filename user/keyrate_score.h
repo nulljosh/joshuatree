@@ -73,4 +73,32 @@ static inline int kr_top(const unsigned misses[27], int out[5]) {
     return n;
 }
 
+/* consistency (the real app's 2.1.0, score.js consistency, Monkeytype's way): how even the keys per second were, 0 to
+   100. per[] holds the keys that landed in each whole second of the run. The real one is
+   round(100 * (1 - tanh(cv + cv^3/3 + cv^5/5))) with cv the spread over the mean. No floats here: cv squared is
+   (n * sum(b^2) - S^2) / S^2, and KR_CONS_CV2[r - 1] is the largest cv squared, in billionths, that still scores r.
+   64-bit multiplies only, never a divide. The caller keeps a second's count at 60 or under and n at 600 or under, so
+   nothing overflows. tools/checks/keyrate-consistency-check.py holds it to the formula. */
+static const unsigned KR_CONS_CV2[100] = {
+    1790414034u, 1527859861u, 1392124835u, 1296750480u, 1221922579u, 1159695950u, 1106045096u, 1058635585u, 1015987477u, 977100993u,
+    941267721u, 907966693u, 876803199u, 847470802u, 819726710u, 793375217u, 768256237u, 744237141u, 721206827u, 699071314u,
+    677750421u, 657175219u, 637286046u, 618030952u, 599364455u, 581246542u, 563641859u, 546519044u, 529850181u, 513610344u,
+    497777210u, 482330744u, 467252916u, 452527478u, 438139755u, 424076479u, 410325635u, 396876333u, 383718695u, 370843753u,
+    358243362u, 345910123u, 333837312u, 322018821u, 310449099u, 299123106u, 288036266u, 277184426u, 266563825u, 256171053u,
+    246003028u, 236056960u, 226330337u, 216820890u, 207526581u, 198445578u, 189576239u, 180917097u, 172466840u, 164224301u,
+    156188444u, 148358350u, 140733210u, 133312309u, 126095022u, 119080800u, 112269167u, 105659710u, 99252071u, 93045943u,
+    87041062u, 81237206u, 75634184u, 70231837u, 65030032u, 60028658u, 55227624u, 50626855u, 46226290u, 42025882u,
+    38025592u, 34225388u, 30625249u, 27225156u, 24025094u, 21025055u, 18225031u, 15625016u, 13225008u, 11025004u,
+    9025001u, 7225000u, 5625000u, 4225000u, 3025000u, 2025000u, 1225000u, 625000u, 225000u, 25000u
+};
+static inline unsigned kr_consistency(const unsigned char *per, int n) {
+    unsigned long long sum = 0, squares = 0;
+    if (n < 2) return 100;
+    for (int i = 0; i < n; i++) { sum += per[i]; squares += (unsigned)per[i] * per[i]; }
+    if (!sum) return 0;
+    unsigned long long den = sum * sum, num = (unsigned long long)n * squares - den;
+    for (int r = 100; r >= 1; r--) if (num * 1000000000ULL <= (unsigned long long)KR_CONS_CV2[r - 1] * den) return (unsigned)r;
+    return 0;
+}
+
 #endif

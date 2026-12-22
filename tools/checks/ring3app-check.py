@@ -141,6 +141,10 @@ try:
         fails.append('no result 30 seconds after the first key ("keyrate: result wpm ...")')
     else:
         print("result: " + serial().split("keyrate: result ")[1].split("\n")[0])
+        # 30.29.0: the result carries the real app's consistency score, 0 to 100
+        cons = serial().split("keyrate: result ")[1].split("\n")[0].split(" cons ")
+        if len(cons) != 2 or not cons[1].isdigit() or int(cons[1]) > 100:
+            fails.append("the result line has no consistency score from 0 to 100")
         # 16.6.0: r starts a new run; Tab before the first key switches to one of the real app's quotes
         keys("r"); time.sleep(0.4); keys("tab")
         if not wait_serial("keyrate: mode quote", 5):

@@ -41,16 +41,26 @@ static int dark JT_DATA;
 #define QS_OPT_H  34
 
 typedef struct { const char *line; const char *film; } QsQuote;
-static const QsQuote QS_DECK[] = {
-#include "quotes_deck.h"   /* 15.12.0: 107 lines from Coda, tools/gen/gen_quotes_deck.py */
+#include "quotes_deck.h"   /* 15.12.0: 107 film lines from Coda; 30.29.0: its TV and game lines too. tools/gen/gen_quotes_deck.py */
+/* 30.29.0, caught up with Coda (nulljosh/coda): three decks, as it has. D or a click on a name at the top changes the
+   deck; the streak carries over, the round starts again. Each deck's length is coprime with 7 (the walk) and over 13
+   (the three wrong answers sit 3, 8 and 13 rows on): the generator and tools/checks/coda-deck-check.py hold that. */
+#define QS_ROWS(a) ((int)(sizeof(a) / sizeof((a)[0])))
+static const struct { const QsQuote *rows; int n; const char *name, *ask; } QS_DECKS[3] = {
+    {QS_FILM, QS_ROWS(QS_FILM), "Films", "Which film is this from?"},
+    {QS_TV,   QS_ROWS(QS_TV),   "TV",    "Which show is this from?"},
+    {QS_GAME, QS_ROWS(QS_GAME), "Games", "Which game is this from?"},
 };
-#define QS_COUNT ((int)(sizeof(QS_DECK) / sizeof(QS_DECK[0])))
+static int qs_deck JT_DATA = 0;
+#define QS_DECK  (QS_DECKS[qs_deck].rows)
+#define QS_COUNT (QS_DECKS[qs_deck].n)
+#define QS_TAB_Y 12
 
 static struct jt_window_info win JT_DATA = {0, 0, 0, 0};
 static int qs_round JT_DATA = 0, qs_streak JT_DATA = 0, qs_best JT_DATA = 0, qs_pick JT_DATA = -1;
 
 static int qs_seed JT_DATA = 0;   /* 15.12.0: where this game starts in the deck, from the clock */
-static int qs_cur(void){ return (qs_seed + qs_round * 7) % QS_COUNT; } /* 7 is coprime with 107, so every line comes up once per lap */
+static int qs_cur(void){ return (qs_seed + qs_round * 7) % QS_COUNT; } /* 7 is coprime with every deck's length, so every line comes up once per lap */
 /* Option slot -> deck index. The right answer sits in slot (round % 4);
    the other three are the next deck rows that are not the answer. */
 static int qs_option(int slot){
@@ -112,7 +122,10 @@ static void qs_draw(void) {
     dark = jt_dark();
 #endif
     rect(0, 0, (int)win.width, (int)win.height, BG);
-    text("Which film is this from?", 20, 40, HINT);
+    for (int d = 0, x = 20; d < 3; d++) {   /* 30.29.0: the three decks, the open one in bold */
+        x = jt_text_draw(&win, d == qs_deck ? JT_FACE_BOLD : JT_FACE_BODY, x, QS_TAB_Y, d == qs_deck ? INK : HINT, QS_DECKS[d].name) + 18;
+    }
+    text(QS_DECKS[qs_deck].ask, 20, 40, HINT);
     bwrap(QS_DECK[qs_cur()].line, 20, 70, (int)win.width - 40, QS_OPT_Y0 - 8, INK);
     int right = qs_round % 4;
     for (int s = 0; s < 4; s++) {
@@ -134,7 +147,28 @@ static void qs_draw(void) {
     line[l] = 0;
     int low = (int)win.height - 52 < QS_OPT_Y0 + 4 * QS_OPT_H;   /* 27.0.0: a half-screen window is short, and the line ran under the last answer: the top right then */
     text(line, low ? (int)win.width - 20 - jt_text_width(JT_FACE_BODY, line) : 20, low ? 40 : (int)win.height - 52, INK);
-    etext(qs_pick < 0 ? "1-4 or click to answer   esc closes" : (qs_pick == right ? "right. any key for the next one" : "missed. any key for the next one"), 20, low ? QS_OPT_Y0 + 4 * QS_OPT_H - 4 : (int)win.height - 30, (int)win.width - 40, HINT);
+    etext(qs_pick < 0 ? "1-4 or click to answer   d: next deck   esc closes" : (qs_pick == right ? "right. any key for the next one" : "missed. any key for the next one"), 20, low ? QS_OPT_Y0 + 4 * QS_OPT_H - 4 : (int)win.height - 30, (int)win.width - 40, HINT);
+}
+
+static int qs_tab_at(int x, int y) {   /* which deck name a click landed on, or -1 */
+    if (y < QS_TAB_Y - 4 || y >= QS_TAB_Y + 22) return -1;
+    for (int d = 0, x0 = 20; d < 3; d++) {
+        int w = jt_text_width(d == qs_deck ? JT_FACE_BOLD : JT_FACE_BODY, QS_DECKS[d].name);
+        if (x >= x0 - 6 && x < x0 + w + 6) return d;
+        x0 += w + 18;
+    }
+    return -1;
+}
+static void qs_open(int d) {
+    qs_deck = d; qs_round = 0; qs_pick = -1;
+    { struct jt_tasks t = {0, 0, 0, 0, 0}; jt_tasks(&t, 0); qs_seed = (int)(t.ticks % (unsigned)QS_COUNT); }
+    char line[40]; int l = 0;
+    const char *t;
+    for (t = "quotes: deck "; *t; t++) line[l++] = *t;
+    for (t = QS_DECKS[d].name; *t; t++) line[l++] = *t;
+    line[l++] = ' '; l += utoa10((unsigned)QS_COUNT, line + l); line[l++] = '\n';
+    jt_write(1, line, (unsigned)l);   /* one line, one write: what the checks read */
+    qs_draw();
 }
 
 __attribute__((section(".text.start"), used))
@@ -173,6 +207,8 @@ void _start(int argc, char **argv) {
 
         int slot = -1;
         if (ev.kind == JT_EV_CLICK) {
+            int tab = qs_tab_at(ev.a, ev.b);
+            if (tab >= 0) { if (tab != qs_deck) qs_open(tab); flags = JT_POLL_PRESENT; continue; }
             if (ev.b >= QS_OPT_Y0 && ev.b < QS_OPT_Y0 + 4 * QS_OPT_H && ev.a >= 20 && ev.a < (int)win.width - 20)
                 slot = (ev.b - QS_OPT_Y0) / QS_OPT_H;
             else
@@ -183,6 +219,7 @@ void _start(int argc, char **argv) {
                 jt_write(1, "quotes: crashing on purpose\n", 29);
                 *(volatile int *)0 = 1;
             }
+            if (ev.a == 'd' || ev.a == 'D') { qs_open((qs_deck + 1) % 3); flags = JT_POLL_PRESENT; continue; }
             if (ev.a >= '1' && ev.a <= '4') slot = ev.a - '1';
         } else {
             flags = JT_POLL_PRESENT;

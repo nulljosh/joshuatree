@@ -121,13 +121,13 @@ check("tonchi: ring-3 window" in read("user/tonchi.c"), "user/tonchi.c identifie
 check(os.path.exists(os.path.join(ROOT, "art/icons/tonchi.svg")) and not os.path.exists(os.path.join(ROOT, "art/icons/lexly.svg")),
       "art/icons/tonchi.svg exists, lexly.svg is gone")
 check("#2E86DE" in read("tools/gen/import_fleet_icons.py"), "Patois's icon is still sky blue #2E86DE")
-pf = read("user/portfolio.c")
+pf = read("user/portfolio.c") + read("user/portfolio_rows.h")   # 30.29.0: the catalog is the made header
 rows = re.findall(r'^\s*\{"([^"]+)",\s*"[^"]*",\s*"([^"]*)",\s*PF_KIND_APP\}', pf, re.M)
 pnames = [n for n, _ in rows]
 purl = dict(rows)
 for old in ("Roost", "Voxprint", "Siftbox", "Lexly", "Sparkjar", "Hotaru", "Wiretext", "Charwork", "Brick", "Hagaki", "Healstack", "Windgate", "Tonchi", "Hikko", "Notate", "Thinkpond", "Intake", "Bookrank", "Scrounge"):
     check(old not in pnames, "Portfolio catalog has no %r row" % old)
-for new, host in (("Atlin", "atlin"), ("Machaon", "machaon"), ("Mailbag", "mailbag"), ("Melete", "melete"), ("Patois", "patois"), ("Airwell", "airwell"), ("Kernel", "kernel"), ("Scrounger", "scrounge")):
+for new, host in (("Atlin", "atlin"), ("Machaon", "machaon"), ("Mailbag", "mailbag"), ("Melete", "melete"), ("Patois", "patois"), ("Airwell", "airwell"), ("Kernel", "kernel"), ("Scrounger", "scrounger")):
     check(purl.get(new, "").startswith(host + ".jaybulb.com"), "Portfolio row %s answers at %s.jaybulb.com (got %r)" % (new, host, purl.get(new)))
 for old_host in ("roost.", "siftbox.", "voxprint."):
     check(old_host not in pf, "Portfolio never shows the %s address" % old_host)

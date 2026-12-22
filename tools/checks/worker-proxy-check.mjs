@@ -377,6 +377,7 @@ check("turing.jaybulb.com is deliberately NOT in the general allowlist (the exce
       { id: "dsa", name: "Data Structures and Algorithms and a very long tail to cut" },
       { id: "bash", name: "" },
     ] },
+    computer_science: { title: "Choose a subject", subjects: [{ id: "servers", name: "Servers" }] },   // 30.29.0: a category over 12 characters is cut, not dropped
   } };
   const mc = (question, choices, answer, type = "mathChoice") => ({ type, question, choices, answer });
   const rows = [];
@@ -401,8 +402,9 @@ check("turing.jaybulb.com is deliberately NOT in the general allowlist (the exce
     const lines = (await list.text()).split("\n");
     check("/api/lexly reads the real Tonchi catalog", asked[0] === "https://lexly.jaybulb.com/content/catalog.json");
     check("/api/lexly answers 200 text with CORS and no-store", list.status === 200 && list.headers.get("access-control-allow-origin") === "*" && list.headers.get("cache-control") === "no-store");
-    check("/api/lexly first line is the course count, then id|name|category", lines[0] === "2" && lines[1] === "spanish|Spanish|languages");
-    check("/api/lexly drops a course outside the allowlist, a repeat, a bad id and an empty name, and cuts a long name", lines[2] === "dsa|Data Structures and Algorithms and a ver|programming" && lines.length === 4 && lines[3] === "");
+    check("/api/lexly first line is the course count, then id|name|category", lines[0] === "3" && lines[1] === "spanish|Spanish|languages");
+    check("/api/lexly drops a course outside the allowlist, a repeat, a bad id and an empty name, and cuts a long name", lines[2] === "dsa|Data Structures and Algorithms and a ver|programming" && lines.length === 5 && lines[4] === "");
+    check("/api/lexly keeps a course whose category name is long, with the name cut to a label (30.29.0)", lines[3] === "servers|Servers|computer sci", lines[3]);
 
     const q = await via("/api/lexly?c=spanish");
     const ql = (await q.text()).split("\n");
