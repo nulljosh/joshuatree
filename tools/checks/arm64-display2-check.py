@@ -136,6 +136,7 @@ int mbox_call(void) { return 0; }
 static unsigned back[W * H], scan[W * H], two[W * H];
 unsigned *fb = back, *fb_scan = scan, fb_pitch = W;
 static int dock_under, dock_under_top; static void dock_band_touch(void) {}   /* 30.22.0: no window under the dock here */
+static int fb_wc;   /* 30.31.1: only picks whether the cache is cleaned, which is taken out here */
 static int v3d;
 int gpu_present(unsigned *s, unsigned *b, unsigned pitch, int x, int y, int w, int h) {   /* the V3D: paints the first screen */
     if (!v3d) return 0;
