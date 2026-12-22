@@ -653,7 +653,7 @@ static int direct_post(const struct samd_service *sv, const char *q, unsigned n,
     /* the body goes in after room for the head, then the head is written in front of it: the body's length is only
        known once it is built */
     char head[SAMD_PATH_MAX + SAMD_HOST_MAX + SAMD_TOKEN_MAX + 160]; unsigned hn = 0;
-    unsigned bl = samd_body(req + sizeof head, sizeof req - sizeof head, sys, sn, &ac->hist);
+    unsigned bl = samd_body(req + sizeof head, sizeof req - sizeof head, sv->model, sys, sn, &ac->hist);
     if (!bl) { kputs("samantha: the question is too long\n"); samd_hist_pop(&ac->hist); return -2; }
     const char *parts[] = {"POST ", sv->path, " HTTP/1.0\r\nHost: ", sv->host, "\r\nContent-Type: application/json\r\n"};
     for (unsigned i = 0; i < 5; i++) for (const char *p = parts[i]; *p; p++) head[hn++] = *p;
