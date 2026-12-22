@@ -165,7 +165,7 @@ static int length(const struct ctx *c, const char *s, unsigned n, int fs, struct
     else if (same(u, un, "cm")) px = h * 9600 / 254 / 64;
     else if (same(u, un, "mm")) px = h * 960 / 254 / 64;
     else if (same(u, un, "vw") || same(u, un, "cqw") || same(u, un, "cqi")) px = h * c->vw / 100 / Q;   /* 28.1.0: ponytail: a container's width is the window's, as it is for a page with no container */
-    else if (same(u, un, "vh")) px = h * c->vh / 100 / Q;
+    else if (same(u, un, "vh") || same(u, un, "svh") || same(u, un, "lvh") || same(u, un, "dvh")) px = h * c->vh / 100 / Q;
     else if (same(u, un, "vmin")) px = h * (c->vw < c->vh ? c->vw : c->vh) / 100 / Q;
     else if (same(u, un, "vmax")) px = h * (c->vw > c->vh ? c->vw : c->vh) / 100 / Q;
     else return 0;
@@ -375,6 +375,9 @@ static int flex_word(const char *v, unsigned n) {
 /* 26.26.0: grid templates, kept once each in a table the styles point into by number. */
 #define GRIDS 64
 static struct css_grid grids[GRIDS]; static unsigned ngrid;
+#define WHERES 1024
+static struct css_where wheres[WHERES]; static unsigned nwhere;
+const struct css_where *css_where(unsigned n) { return n && n <= nwhere ? &wheres[n - 1] : 0; }
 const struct css_grid *css_grid(unsigned n) { return n && n <= ngrid ? &grids[n - 1] : 0; }
 static int track_side(const struct ctx *c, const char *t, unsigned n, int fs, unsigned char *u, int *v) {
     unsigned i = 0; int x; struct css_len l; trim(&t, &n);
@@ -537,6 +540,73 @@ static int flex_apply(const struct ctx *c, struct css_style *st, const char *pro
     else return 0;
     return 1;
 }
+/* 30.29.0: a linear gradient is drawn as the one colour halfway between its ends. ponytail: a real ramp when a page needs one. */
+static int gradient(const struct css_style *st, const char *v, unsigned n, unsigned *o) {
+    unsigned at = n;   /* the last layer's: it is the one behind */
+    for (unsigned i = 0; i + 16 < n; i++) if (begins(v + i, n - i, "linear-gradient(") && !(i && v[i - 1] == '-' && !(i >= 8 && begins(v + i - 8, 8, "-webkit-")))) at = i + 16;
+    if (at >= n) return 0;
+    unsigned first = 0, last = 0, c; int got = 0, depth = 0;
+    for (unsigned a = at, i = at; i < n && depth >= 0; i++) {
+        if (v[i] == '(') depth++;
+        else if (v[i] == ')') depth--;
+        if (depth < 0 || (depth == 0 && v[i] == ',')) {
+            unsigned q = 0; const char *t; unsigned tn;
+            if (token(v + a, i - a, &q, &t, &tn) && color(st, t, tn, &c)) { if (!got++) first = c; last = c; }
+            a = i + 1;
+        }
+    }
+    if (!got) return 0;
+    *o = 0; for (int k = 0; k < 32; k += 8) *o |= (((first >> k & 255) + (last >> k & 255)) / 2) << k;
+    return 1;
+}
+static struct css_where *where_of(struct css_style *st) {
+    if (!st->place) {
+        if (nwhere >= WHERES) return 0;
+        struct css_where *w = &wheres[nwhere++]; for (unsigned i = 0; i < sizeof *w; i++) ((char *)w)[i] = 0;
+        for (int j = 0; j < 4; j++) w->side[j].unit = CSS_AUTO;
+        w->tx.unit = w->ty.unit = CSS_PX; st->place = (unsigned short)nwhere;
+    }
+    return &wheres[st->place - 1];
+}
+static int where_apply(const struct ctx *c, struct css_style *st, const char *prop, unsigned pn, const char *v, unsigned n, int fs) {
+    struct css_len l; struct css_where *w;
+    int j = same(prop, pn, "top") || same(prop, pn, "inset-block-start") ? 0 : same(prop, pn, "right") || same(prop, pn, "inset-inline-end") ? 1 : same(prop, pn, "bottom") || same(prop, pn, "inset-block-end") ? 2 : same(prop, pn, "left") || same(prop, pn, "inset-inline-start") ? 3 : -1;
+    if (j >= 0) { if (length(c, v, n, fs, &l) && (w = where_of(st))) w->side[j] = l; return 1; }
+    if (same(prop, pn, "inset")) { if ((w = where_of(st))) four(c, v, n, fs, w->side); return 1; }
+    if (same(prop, pn, "inset-inline") || same(prop, pn, "inset-block")) {
+        int a = same(prop, pn, "inset-inline") ? 3 : 0, b = a ? 1 : 2; unsigned i = 0; const char *t; unsigned tn;
+        if (!token(v, n, &i, &t, &tn) || !length(c, t, tn, fs, &l) || !(w = where_of(st))) return 1;
+        w->side[a] = w->side[b] = l; if (token(v, n, &i, &t, &tn) && length(c, t, tn, fs, &l)) w->side[b] = l;
+        return 1;
+    }
+    if (same(prop, pn, "z-index")) {
+        int neg = n && v[0] == '-', z = 0; for (unsigned i = (unsigned)neg; i < n && is_digit(v[i]) && z < 1000000; i++) z = z * 10 + v[i] - '0';
+        if (z && (w = where_of(st))) w->z = neg ? -z : z; else if (st->place) wheres[st->place - 1].z = 0;
+        return 1;
+    }
+    if (same(prop, pn, "clip") || same(prop, pn, "clip-path")) {
+        int gone = begins(v, n, "rect(0") || begins(v, n, "rect(1px") || begins(v, n, "inset(50%") || begins(v, n, "inset(100%") || begins(v, n, "circle(0");
+        if (gone && (w = where_of(st))) w->gone = 1; else if (st->place) wheres[st->place - 1].gone = 0;
+        return 1;
+    }
+    if (same(prop, pn, "transform") || same(prop, pn, "translate")) {   /* the first translate; the rest of a transform is left out */
+        unsigned i = 0, a, m; int only = 0; struct css_len x = { 0, CSS_PX, 0 }, y = x;
+        if (lower(prop[pn - 1]) == 'e') { const char *t; unsigned tn; if (!token(v, n, &i, &t, &tn) || !length(c, t, tn, fs, &x)) x = y; else if (token(v, n, &i, &t, &tn) && !length(c, t, tn, fs, &y)) y.v = 0; }
+        else {
+            if (begins(v, n, "scale(0)")) { if ((w = where_of(st))) w->gone = 1; return 1; }
+            while (i + 10 < n && !begins(v + i, n - i, "translate")) i++;
+            if (i + 10 >= n) { if (st->place) wheres[st->place - 1].tx = wheres[st->place - 1].ty = x; return 1; }
+            i += 9; only = lower(v[i]) == 'x' ? 1 : lower(v[i]) == 'y' ? 2 : 0; while (i < n && v[i] != '(') i++;
+            a = ++i; int depth = 0; for (m = a; m < n && depth >= 0; m++) { if (v[m] == '(') depth++; else if (v[m] == ')') depth--; else if (v[m] == ',' && !depth) break; }
+            if (depth < 0) m--;   /* at the ) */
+            if (!length(c, v + a, m - a, fs, only == 2 ? &y : &x)) return 1;
+            if (!only && m < n && v[m] == ',') { unsigned b = m + 1; depth = 0; for (m = b; m < n && depth >= 0; m++) { if (v[m] == '(') depth++; else if (v[m] == ')') depth--; else if (v[m] == ',' && !depth) break; } if (depth < 0) m--; if (!length(c, v + b, m - b, fs, &y)) y.v = 0, y.unit = CSS_PX; }
+        }
+        if ((w = where_of(st))) { w->tx = x; w->ty = y; }
+        return 1;
+    }
+    return 0;
+}
 static void apply(struct ctx *c, struct css_style *st, const struct css_style *p, const char *prop, unsigned pn, const char *v, unsigned n, int pass) {
     trim(&v, &n);
     if (pn > 2 && prop[0] == '-' && prop[1] == '-') { if (pass < 0) var_set(c, st, prop, pn, v, n); return; }
@@ -581,7 +651,10 @@ static void apply(struct ctx *c, struct css_style *st, const struct css_style *p
         unsigned i = 0; const char *t; unsigned tn;
         if (same(v, n, "none")) { st->background = 0; return; }
         while (token(v, n, &i, &t, &tn)) if (color(st, t, tn, &col)) { st->background = col; return; }
+        if (gradient(st, v, n, &col)) st->background = col;
     }
+    else if (same(prop, pn, "background-image")) { if (!st->background && gradient(st, v, n, &col)) st->background = col; }
+    else if (same(prop, pn, "background-clip") || same(prop, pn, "-webkit-background-clip")) st->masked = same(v, n, "text");   /* its colour is for the letters, not a box behind them */
     else if (same(prop, pn, "font-weight")) { int w; if (weight(v, n, p->weight, &w)) st->weight = (unsigned short)w; }
     else if (same(prop, pn, "font-style")) st->italic = same(v, n, "italic") || same(v, n, "oblique");
     else if (same(prop, pn, "font-family")) { int f = family(v, n); if (f >= 0) st->family = (unsigned char)f; }
@@ -647,7 +720,7 @@ static void apply(struct ctx *c, struct css_style *st, const struct css_style *p
         }
         if (j >= 0 && length(c, v, n, fs, &l)) (pad ? st->padding : st->margin)[j] = l;
     }
-    else if (flex_apply(c, st, prop, pn, v, n, fs) || grid_apply(c, st, prop, pn, v, n, fs)) ;
+    else if (flex_apply(c, st, prop, pn, v, n, fs) || grid_apply(c, st, prop, pn, v, n, fs) || where_apply(c, st, prop, pn, v, n, fs)) ;
     else if (same(prop, pn, "width")) { if (length(c, v, n, fs, &l)) st->width = l; }
     else if (same(prop, pn, "height")) { if (length(c, v, n, fs, &l)) st->height = l; }
     else if (same(prop, pn, "max-width")) { if (length(c, v, n, fs, &l)) st->max_width = l; }
@@ -1023,7 +1096,7 @@ unsigned css_cascade(struct dom *d, const char *const *sh, const unsigned *len, 
                      unsigned vw, unsigned vh, void *scratch, unsigned scratch_size) {
     struct ctx C, *c = &C;
     c->d = d; c->vw = (int)vw * FX; c->vh = (int)vh * FX; c->root_fs = 16 * FX; c->order = 0;
-    ngrid = 0; c->nv = 0; c->vcap = (int)(scratch_size / 4 / sizeof(struct var)); c->v = (struct var *)scratch;   /* a quarter for the custom properties */
+    ngrid = nwhere = 0; c->nv = 0; c->vcap = (int)(scratch_size / 4 / sizeof(struct var)); c->v = (struct var *)scratch;   /* a quarter for the custom properties */
     scratch = (char *)scratch + (unsigned)c->vcap * sizeof(struct var); scratch_size -= (unsigned)c->vcap * (unsigned)sizeof(struct var);
     c->rcap = scratch_size / 2 / sizeof(struct rule); c->r = (struct rule *)scratch; c->nr = 0;
     c->c = (struct comp *)((char *)scratch + c->rcap * sizeof(struct rule)); c->ccap = (scratch_size - c->rcap * (unsigned)sizeof(struct rule)) / sizeof(struct comp); c->nc = 0;

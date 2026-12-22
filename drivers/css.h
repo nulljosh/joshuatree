@@ -40,6 +40,7 @@ struct css_style {
     int aspect;                            /* aspect-ratio: width over height in 1/4096, 0 none */
     int grow, shrink, order, gap[2], vars; /* grow and shrink in 1/64; gap: rows, columns; vars: the custom properties in force (css.c) */
     struct css_len basis, min_width;
+    unsigned short place;                  /* top, right, bottom, left, z-index and translate(): css_where's number, 0 none (30.29.0) */
     unsigned short weight;                 /* 100 to 900; 700 is bold */
     unsigned color, background;            /* background 0 is transparent */
     int font_size, line_height;            /* 1/64 px; line_height 0 is "normal", below 0 a factor of the font size in 1/4096 */
@@ -51,6 +52,9 @@ struct css_style {
 enum { CSS_G_PX, CSS_G_PCT, CSS_G_FR, CSS_G_AUTO };
 #define CSS_TRACKS 12
 struct css_grid { unsigned n; struct css_track { unsigned char rep, lo, hi; int min, max; } t[CSS_TRACKS]; };
+/* 30.29.0: where a positioned box goes. In a table, as few elements have one and a style is kept for every element. */
+struct css_where { struct css_len side[4], tx, ty; int z; unsigned char gone; };   /* gone: clipped or scaled away to nothing, as text for screen readers is */
+const struct css_where *css_where(unsigned n);   /* number n of the page last cascaded, or 0 */
 const struct css_grid *css_grid(unsigned n);   /* number n of the page last cascaded, or 0 */
 
 /* Parses the sheets (sheet[i][0..len[i]), after the built-in one) and gives every element of d a style in out[0..max)
