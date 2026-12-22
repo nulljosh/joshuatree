@@ -456,7 +456,7 @@ One line per major version. Each point release is in the GitHub releases and `gi
 - **24.0, Locked memory (2026-12-10)**: no page both writable and executable, ASLR, pledge and unveil for any app, and every built-in app under the promises its own code names.
 
 ## Ingested 2026-12-14
-- [ ] (Note "JoshuaTree") "How can we bridge the gap to this? This is insane": OpenAI, "Introducing Skydive in ChatGPT: Use your computer at the speed of thought", https://www.youtube.com/live/suIHOhNhgao
+- [ ] (Note "JoshuaTree") Bridge the gap to OpenAI's Skydive, "use your computer at the speed of thought" (https://www.youtube.com/live/suIHOhNhgao). Start from Samantha's `[[open]]` action: add one window action at a time in `piAction`, `ask.c` and `tools/checks/pi-actions-check.py`. Claude phase 2 (tools on the OS, now that TLS shipped in 22.0) is the larger step after that.
 - [ ] (Note "JoshuaTree") Reconnect to Twitter. "We haven't posted updates in a while. Since 5.3." Avatar and banner are stale.
 
 ## Ingested 2026-12-17
