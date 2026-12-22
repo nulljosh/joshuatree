@@ -430,7 +430,7 @@ A Bluetooth keyboard may show six digits. Type them on the keyboard, then Enter.
 
 A classic keyboard pairs once and then stays paired (13.28). Each boot the Pi dials it a few times, and while it is saved the Pi listens for it, so a sleeping keyboard reconnects when you press a key. Only the saved keyboard is let in, and only with its saved key: anything else that calls, or asks to pair while nobody is at the Terminal, is turned away. Apple's Magic Keyboard is Classic Bluetooth, so it pairs from `bt find` (Settings lists only LE devices); pairing it to the Pi unpairs it from the Mac.
 
-The Pi keeps one classic device and one LE device. A classic keyboard and an LE mouse work together. Pairing headphones replaces the saved keyboard, and an LE keyboard replaces the LE mouse.
+The Pi keeps a classic keyboard or mouse, a pair of classic headphones or a speaker, and one LE device. A classic keyboard and an LE mouse work together. Pairing headphones keeps the saved keyboard, but one classic device is connected at a time: `bt disconnect` first. `bt connect` dials the headphones. An LE keyboard still replaces the LE mouse.
 
 A Logitech receiver is a plain USB mouse and keyboard. It needs no extra setup.
 

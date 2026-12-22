@@ -56,19 +56,19 @@ void term_output(int on) { (void)on; }
 void ask_redraw(void) {}
 int bt_radio_ready(void) { return 1; }
 /* the card: JT/BTLINK.BIN */
-static unsigned char card[62]; static int card_has;
+static unsigned char card[124]; static int card_has; static unsigned card_len = 62;   /* one record per kind */
 int sd_ready(void) { return 1; }
 int sd_enter_jt(int make) { (void)make; return 1; }
 int fat_chdir(const char *n) { (void)n; return 1; }
 int fat_read_file(const char *name, void *buf, unsigned size) {
     if (strcmp(name, "BTLINK.BIN") || !card_has) return -1;
-    unsigned n = size < 62 ? size : 62; memcpy(buf, card, n); return (int)n;
+    unsigned n = size < card_len ? size : card_len; memcpy(buf, card, n); return (int)n;
 }
-int sd_write(const char *name, const void *d, unsigned n) { if (strcmp(name, "BTLINK.BIN") || n != 62) return 0; memcpy(card, d, 62); card_has = 1; return 1; }
+int sd_write(const char *name, const void *d, unsigned n) { if (strcmp(name, "BTLINK.BIN") || (n != 62 && n != 124)) return 0; memcpy(card, d, n); card_len = n; card_has = 1; return 1; }
 int sd_remove(const char *name) { if (!strcmp(name, "BTLINK.BIN")) card_has = 0; return 1; }
 /* what btc.c sends: HCI commands and ACL packets */
-static unsigned ops[256], nops;
-void bt_hci_cmd(unsigned op, const unsigned char *p, unsigned n) { (void)p; (void)n; if (nops < 256) ops[nops++] = op; }
+static unsigned ops[256], nops; static unsigned char dialled[6];
+void bt_hci_cmd(unsigned op, const unsigned char *p, unsigned n) { if (op == 0x0405 && n >= 6) memcpy(dialled, p, 6); if (nops < 256) ops[nops++] = op; }
 static unsigned setproto, conn_resp_ok, conn_resp_pend;
 int bt_tx(const unsigned char *b, unsigned n) {
     if (n < 9 || b[0] != 2) return 1;
@@ -168,6 +168,26 @@ int main(void) {
     check("with interrupt open too it is ready", setproto == 1 && strstr(out, "ready") != 0);
     key_h();
     check("and types", typed == 1);
+
+    /* 4. headphones paired with the keyboard already saved: both stay */
+    static const unsigned char HEAD[6] = { 0x66, 0x55, 0x44, 0x33, 0x22, 0x11 };
+    unsigned char dc[4] = { 0, HANDLE, 0, 0x13 }; ev(0x05, dc, 4);
+    nops = 0; btc_command("find", 4); pump();
+    { unsigned char r[15] = { 1 }; memcpy(r + 1, HEAD, 6); r[7] = 1; r[9] = 0x18; r[10] = 0x04; r[11] = 0x24; r[14] = 0xCE; ev(0x22, r, 15); }
+    { unsigned char done[1] = { 0 }; ev(0x01, done, 1); }
+    btc_command("connect 1", 9); pump();
+    unsigned char cc[11] = { 0, HANDLE, 0 }; memcpy(cc + 3, HEAD, 6); cc[9] = 1; ev(0x03, cc, 11);
+    { unsigned char k[23]; memcpy(k, HEAD, 6); memcpy(k + 6, KEY, 16); k[22] = 4; ev(0x18, k, 23); }
+    check("pairing headphones keeps the saved keyboard", card_len == 124 && !memcmp(card + 4, HEAD, 6) && !memcmp(card + 66, KEYB, 6) && !memcmp(card + 72, KEY, 16));
+    ev(0x05, dc, 4);
+    nops = 0; calls(); ev(0x17, KEYB, 6);
+    check("the keyboard is still let in, with its saved key", sent(0x0409) && sent(0x040B));
+    ev(0x05, dc, 4);
+    nops = 0; btc_command("connect", 7); pump();
+    check("bt connect dials the headphones", !memcmp(dialled, HEAD, 6));
+    ev(0x03, cc, 11);
+    { unsigned char ac[3] = { 0x06, HANDLE, 0 }; ev(0x06, ac, 3); }
+    check("forgetting the headphones keeps the keyboard", card_has && card_len == 62 && !memcmp(card + 4, KEYB, 6));
     printf("%d failed\n", fails);
     return fails != 0;
 }
