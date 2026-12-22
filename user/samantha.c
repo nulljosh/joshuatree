@@ -513,8 +513,7 @@ static int plain_talk(const char *msg) {
         w[n++] = c;
     }
     while (n && w[n - 1] == ' ') n--;
-    w[n] = 0;
-    static const char *const TALK[] = {"hi", "hello", "hey", "thanks", "thank you", "bye", "goodbye", "good morning", "good night", "ok", "okay"};
+    w[n] = 0; static const char *const TALK[] = {"hi", "hello", "hey", "thanks", "thank you", "bye", "goodbye", "good morning", "good night", "ok", "okay"};
     for (unsigned i = 0; i < sizeof TALK / sizeof TALK[0]; i++) if (streq(w, TALK[i])) return 1;
     return 0;
 }
