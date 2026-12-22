@@ -49,19 +49,20 @@ static int svc_post(const struct samd_service *sv, const char *who, const char *
 static int hear_direct(const struct samd_service *sv, const short *pcm, unsigned got, char *raw, int *status) {   /* 15.5.0 */
     return svc_post(sv, "hear", "/api/stt", "application/octet-stream", (const char *)pcm, got * 2, raw, REPLY_MAX + 2048, status);
 }
-/* 15.6.0: [[say]] and the reader's lines from the service's /api/speak as 8-bit unsigned 16 kHz PCM ("format":"pcm8"),
-   the sound path's own shape, so it goes straight in. body is voice_fetch's {"text":"..."}, with room for the format. */
+/* 15.6.0: [[say]] and the reader's lines from the service's /api/speak as raw 16 kHz PCM, a shape the sound path takes,
+   so it goes straight in. 30.24.0: signed 16-bit ("format":"pcm16", Turing 10.23.0), where "pcm8" crackled. body is voice_fetch's {"text":"..."}, with room for the format. */
 static int speak_direct(const struct samd_service *sv, char *body, unsigned b) {
     b--;                                       /* the closing brace goes, the format and a new one come */
-    for (const char *p = ",\"format\":\"pcm8\"}"; *p; p++) body[b++] = *p;
+    for (const char *p = ",\"format\":\"pcm16\"}"; *p; p++) body[b++] = *p;
     unsigned long mark = heap_mark();
-    char *raw = kmalloc(VOICE_MAX + 2048);
-    int status = 0, n = raw ? svc_post(sv, "voice", "/api/speak", "application/json", body, b, raw, VOICE_MAX + 2048, &status) : -1;
+    char *raw = kmalloc(VOICE_MAX * 2 + 2048);
+    int status = 0, n = raw ? svc_post(sv, "voice", "/api/speak", "application/json", body, b, raw, VOICE_MAX * 2 + 2048, &status) : -1;
+    n &= ~1;                                   /* whole samples */
     if (n <= 0) { heap_release(mark); return 0; }
-    if ((unsigned)n > VOICE_MAX) n = VOICE_MAX;
+    if ((unsigned)n > VOICE_MAX * 2) n = VOICE_MAX * 2;
     for (int i = 0; i < n; i++) voice_pcm[i] = (unsigned char)raw[i];
     heap_release(mark);
-    voice_len = (unsigned)n; voice_pos = 0; voice_rate = SPEAK_RATE;
+    voice_len = (unsigned)n / 2; voice_pos = 0; voice_rate = SPEAK_RATE;
     kputs("voice: "); kdec(voice_len); kputs(" samples at 16000 Hz\n");
     voice_pump();
     return 1;

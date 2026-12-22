@@ -1194,22 +1194,23 @@ static void tui_submit(void) {   /* Enter in the chat view: your line, then the 
     cmd_out = saved;
     tui_paint(0);
 }
-/* Her voice on the Pi: [[say TEXT]] goes to the service's speech (hear.h speak_direct) and 8-bit mono PCM comes back,
+/* Her voice on the Pi: [[say TEXT]] goes to the service's speech (hear.h speak_direct) and 16-bit mono PCM comes back
+   (30.24.0; 8-bit until then, and Joshua heard it crackle under her: "she talks fine but you can hear crackling in the background"),
    queued on the app sound path (audio.c, DMA on the Pi) a piece at a time from ask_poll, so the desktop never waits on
    the speaker. A clip is capped at VOICE_MAX samples. No answer and the caption stands on its own. */
 #define VOICE_RATE 22050
 #define VOICE_MAX (SPEAK_RATE * 30)                              /* 30.19.0: a whole answer, 8 s until then */
 #define VOICE_TEXT_MAX (sizeof voiced)                                       /* the longest text spoken */
-#define SPEAK_RATE 16000                                         /* 15.6.0: the service's pcm8 (hear.h) */
+#define SPEAK_RATE 16000                                         /* 15.6.0: the service's rate (hear.h); pcm16 since 30.24.0 */
 static unsigned voice_rate = VOICE_RATE;                        /* this clip's rate */
 int audio_voice_queue(const unsigned char *pcm, unsigned len, unsigned rate); int audio_voice_turn(void); void audio_voice_stop(void);   /* audio.c: bytes taken; 2 while she has the sound */
-static unsigned char voice_pcm[VOICE_MAX];
-static unsigned voice_len, voice_pos;
+static unsigned char voice_pcm[VOICE_MAX * 2];                  /* signed 16-bit little-endian, as it came */
+static unsigned voice_len, voice_pos;                           /* samples in the clip; bytes of it queued */
 static void voice_pump(void) {
-    if (voice_pos >= voice_len) return;
-    int took = audio_voice_queue(voice_pcm + voice_pos, voice_len - voice_pos, voice_rate);
+    if (voice_pos >= voice_len * 2) return;
+    int took = audio_voice_queue(voice_pcm + voice_pos, voice_len * 2 - voice_pos, voice_rate);
     if (took > 0) voice_pos += (unsigned)took;
-    if (voice_pos >= voice_len) { kputs("voice: queued "); kdec(voice_len); kputs(" samples\n"); }
+    if (voice_pos >= voice_len * 2) { kputs("voice: queued "); kdec(voice_len); kputs(" samples\n"); }
 }
 void audio_app_status(unsigned st[7]);     /* audio.c */
 void con_tui_mouth(int mouth, int wide); void con_tui_lids(int shut);   /* console.c: the chat view's face */
@@ -1222,7 +1223,7 @@ int voice_level(int *wide) {   /* 0 to 100, how open her mouth is right now: the
     if (voiced_n) con_tui_letter(voiced[at * voiced_n / voice_len], wide);   /* the loudness says how far, the letter about there in what shape */
     if (at + win > voice_len) win = voice_len - at;
     unsigned sum = 0;
-    for (unsigned i = 0; i < win; i++) { int d = (int)voice_pcm[at + i] - 128; sum += (unsigned)(d < 0 ? -d : d); }
+    for (unsigned i = 0; i < win; i++) { int d = (signed char)voice_pcm[(at + i) * 2 + 1]; sum += (unsigned)(d < 0 ? -d : d); }   /* the high byte: the same scale as the 8-bit clip had */
     unsigned m = win ? sum * 100 / (win * 24) : 0;   /* 24 of 127 is a loud vowel: a wide-open mouth */
     return m > 100 ? 100 : (int)m;
 }
@@ -1257,7 +1258,7 @@ static int speak_direct(const struct samd_service *sv, char *body, unsigned b); 
    Only the reader's lines are kept: they are labels, never an answer. The file is a head (JTV1, her voice's number, how many
    letters, how many samples), the words, then the samples. Other words under the same name, a short file, or another voice's file
    is not played. When the folder is full it is emptied and learns again. */
-#define KEPT_VOICE 1                      /* the service's voice (Turing's SPEAK_VOICE and model): a new one makes the old files not hers */
+#define KEPT_VOICE 2                      /* 30.24.0: 16-bit samples. A file of the 8-bit ones is not played, and is written over */                      /* the service's voice (Turing's SPEAK_VOICE and model): a new one makes the old files not hers */
 #define KEPT_MAX (SPEAK_RATE * 12)        /* a line, not a speech */
 #define KEPT_FILES 48
 struct kept_head { char magic[4]; unsigned short voice, words; unsigned samples; };
@@ -1286,7 +1287,7 @@ static int kept_play(void) {              /* 1: `voiced` was on the card, and is
           && h.voice == KEPT_VOICE && h.words == voiced_n && h.samples && h.samples <= KEPT_MAX
           && fat_read_at(name, sizeof h, words, voiced_n) == (int)voiced_n;
     for (unsigned i = 0; ok && i < voiced_n; i++) ok = words[i] == voiced[i];
-    if (ok) { voice_len = voice_pos = 0; ok = fat_read_at(name, (unsigned)sizeof h + voiced_n, voice_pcm, h.samples) == (int)h.samples; }
+    if (ok) { voice_len = voice_pos = 0; ok = fat_read_at(name, (unsigned)sizeof h + voiced_n, voice_pcm, h.samples * 2) == (int)(h.samples * 2); }
     fat_cwd_set(0);
     if (!ok) return 0;
     voice_len = h.samples; voice_pos = 0; voice_rate = SPEAK_RATE;
@@ -1300,16 +1301,16 @@ static void kept_save(void) {             /* the clip the service just sent, to 
     kept_name(name);
     kept_seen = 0; fat_list(kept_see);
     unsigned long mark = heap_mark(); unsigned hl = (unsigned)sizeof h + voiced_n;
-    unsigned char *f = kmalloc(hl + voice_len); int ok = 0;
+    unsigned bytes = voice_len * 2; unsigned char *f = kmalloc(hl + bytes); int ok = 0;
     if (f) {
         for (unsigned i = 0; i < sizeof h; i++) f[i] = ((const unsigned char *)&h)[i];
         for (unsigned i = 0; i < voiced_n; i++) f[sizeof h + i] = (unsigned char)voiced[i];
-        for (unsigned i = 0; i < voice_len; i++) f[hl + i] = voice_pcm[i];
-        if (kept_seen < KEPT_FILES) ok = fat_replace_file(name, f, hl + voice_len) == 1;
+        for (unsigned i = 0; i < bytes; i++) f[hl + i] = voice_pcm[i];
+        if (kept_seen < KEPT_FILES) ok = fat_replace_file(name, f, hl + bytes) == 1;
         if (!ok && kept_seen) {   /* as many as it keeps, or no room left in the folder or on the card: empty it, and learn again */
             for (unsigned i = 0; i < kept_seen && i < KEPT_FILES; i++) fat_delete(kept_names[i]);
             kputs("voice: the kept lines were full, and start again\n");
-            ok = fat_replace_file(name, f, hl + voice_len) == 1;
+            ok = fat_replace_file(name, f, hl + bytes) == 1;
         }
     }
     heap_release(mark); fat_cwd_set(0);

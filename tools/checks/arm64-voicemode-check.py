@@ -26,7 +26,7 @@ def check(what, ok, detail=""):
     if not ok: fails.append(what)
 
 calls, heard, spoke, refuse, slow, busy = [], [], [], [False], [0], [False]
-CLIP = bytes(128 + (i // 8 % 2) * 60 for i in range(16000 * 12))   # twelve seconds, so there is time to talk over her
+CLIP = b"".join(((i // 8 % 2) * 15000).to_bytes(2, "little", signed=True) for i in range(16000 * 12))   # twelve seconds, so there is time to talk over her
 class Service(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         raw = self.rfile.read(int(self.headers.get("Content-Length", "0"))); st, ct = 200, "text/plain"
@@ -107,7 +107,7 @@ try:
     check("the level bar is drawn while held", "listening [" in out2 and "release to send" in out2, out2[-300:])
     check("the release sends the samples to the service, no Authorization", "voice: released" in out3 and len(heard) == 1 and heard[0][0] is None and heard[0][1] >= 8000, repr(heard) + out3[-300:])
     check("the words came back and reached sam", "you: tell me a joke" in out3 and calls == [("/api/chat", "tell me a joke")], repr(calls) + out3[-300:])
-    check("she says the answer out loud, all of it in one clip", b.wait_for("voice: 192000 samples", 20) and spoke == [{"text": "Here is one. DONEWORD", "format": "pcm8"}], repr(spoke))
+    check("she says the answer out loud, all of it in one clip", b.wait_for("voice: 192000 samples", 20) and spoke == [{"text": "Here is one. DONEWORD", "format": "pcm16"}], repr(spoke))
     check("the mic mark went away", "mic mark off" in out3, out3[-300:])
     b.key("ret"); time.sleep(0.5)
     out4 = b.uart()

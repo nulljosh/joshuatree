@@ -37,9 +37,10 @@ def check(what, ok, detail=""):
 
 def clip(text):   # her "voice" for these words: a tone, its length and pitch the words' own
     c = zlib.crc32(text.encode())
-    return bytes(128 + int(60 * math.sin(i / (3 + c % 7))) for i in range(3200 + (c >> 8) % 200 * 16))
+    return b"".join(int(15000 * math.sin(i / (3 + c % 7))).to_bytes(2, "little", signed=True) for i in range(3200 + (c >> 8) % 200 * 16))   # 30.24.0: signed 16-bit
+def samples(text): return len(clip(text)) // 2
 def name_of(text):   # ask.c kept_name: FNV-1a, with her voice's number
-    h = 2166136261 ^ 1
+    h = 2166136261 ^ 2
     for b in text.encode(): h = ((h ^ b) * 16777619) & 0xFFFFFFFF
     return "%08X.PCM" % h
 spoke, refuse = [], [False]
@@ -111,17 +112,17 @@ try:
     check("turning it on is spoken by the service and kept", len(spoke) == 1 and "voice: kept as " + name_of(spoke[0]) in b.uart(), (spoke, b.uart()[-300:]))
     out = b.arrow("right", "kept as")
     FILES = "Files, app, 1 of 16. Press Return to open."
-    check("Files is asked for once and kept under its words' name", spoke[1:] == [FILES] and "voice: kept as " + name_of(FILES) in out and said(out, "at 16000 Hz") == len(clip(FILES)), (spoke, out[-300:]))
+    check("Files is asked for once and kept under its words' name", spoke[1:] == [FILES] and "voice: kept as " + name_of(FILES) in out and said(out, "at 16000 Hz") == samples(FILES), (spoke, out[-300:]))
     out = b.arrow("right", "kept as"); APPS = spoke[-1]
     check("so is Apps", len(spoke) == 3 and APPS.startswith("Apps, app, 2 of 16.") and "voice: kept as " + name_of(APPS) in out, (spoke, out[-300:]))
     out = b.arrow("left", "from the card")
-    check("back on Files her clip comes from the card, every sample, and the service is not asked", len(spoke) == 3 and said(out, "from the card") == len(clip(FILES)) == queued(out), (spoke, out[-300:]))
+    check("back on Files her clip comes from the card, every sample, and the service is not asked", len(spoke) == 3 and said(out, "from the card") == samples(FILES) == queued(out), (spoke, out[-300:]))
     raw = mt("mtype", "::JT/VOICE/" + name_of(FILES)).stdout
-    head = struct.pack("<4sHHI", b"JTV1", 1, len(FILES), len(clip(FILES)))
+    head = struct.pack("<4sHHI", b"JTV1", 2, len(FILES), samples(FILES))
     check("the file is a head, the words and the samples the service sent", raw == head + FILES.encode() + clip(FILES), (len(raw), raw[:60]))
     refuse[0] = True
     out = b.arrow("right", "from the card")
-    check("the service saying 429 does not matter to a kept line", len(spoke) == 3 and said(out, "from the card") == len(clip(APPS)), (spoke, out[-300:]))
+    check("the service saying 429 does not matter to a kept line", len(spoke) == 3 and said(out, "from the card") == samples(APPS), (spoke, out[-300:]))
     out = b.arrow("right", "10.0.2.2 said 429"); BLACK = spoke[-1]
     check("a new line is asked for, refused, not spoken and not kept", len(spoke) == 4 and "voice: 10.0.2.2 said 429" in out and "samples" not in out and "voice: kept" not in out and len(kept()) == 3, (spoke, out[-300:], kept()))
     check("no kernel crash", "KERNEL CRASH" not in b.uart() and b.q.poll() is None, b.uart()[-400:])
@@ -131,9 +132,9 @@ try:
     n = len(spoke); b = Boot(False)
     check("the reader comes up on, with no network", "reader loaded on" in b.uart() and "net dhcp" not in b.uart(), b.uart()[-300:])
     out = b.arrow("right", "from the card")
-    check("with no network Files is spoken from the card, every sample", said(out, "from the card") == len(clip(FILES)) == queued(out), out[-300:])
+    check("with no network Files is spoken from the card, every sample", said(out, "from the card") == samples(FILES) == queued(out), out[-300:])
     out = b.arrow("right", "from the card")
-    check("and Apps", said(out, "from the card") == len(clip(APPS)) == queued(out), out[-300:])
+    check("and Apps", said(out, "from the card") == samples(APPS) == queued(out), out[-300:])
     out = b.arrow("right", None)
     check("a line never voiced is not spoken: the caption stands", "reader speak Blackcomb" in out and "voice:" not in out and len(spoke) == n, out[-300:])
     check("no kernel crash offline", "KERNEL CRASH" not in b.uart() and b.q.poll() is None, b.uart()[-400:])
@@ -141,7 +142,7 @@ try:
 
     # 3. files that are not this line's are not played; a full folder starts again
     other = "Xiles, app, 1 of 16. Press Return to open."; assert len(other) == len(FILES)
-    open(tmp + "/f", "wb").write(struct.pack("<4sHHI", b"JTV1", 1, len(other), len(clip(FILES))) + other.encode() + clip(FILES))
+    open(tmp + "/f", "wb").write(struct.pack("<4sHHI", b"JTV1", 2, len(other), samples(FILES)) + other.encode() + clip(FILES))
     whole = mt("mtype", "::JT/VOICE/" + name_of(APPS)).stdout; open(tmp + "/a", "wb").write(whole[:len(whole) - 500])
     for src, text in (("f", FILES), ("a", APPS)): mt("mcopy", "-o", tmp + "/" + src, "::JT/VOICE/" + name_of(text))
     n = len(spoke); b = Boot(True)
@@ -158,7 +159,7 @@ try:
     check("the folder filled, was emptied once and learned again (%d files now)" % len(names), b.uart().count("voice: the kept lines were full, and start again") == 1 and 0 < len(names) <= 14 and name_of(LAST) in names, (names, b.uart().count("were full")))
     b.arrow("left", "from the card"); n = len(spoke)
     out = b.arrow("right", "from the card")
-    check("the last line is hers from the card", len(spoke) == n and said(out, "from the card") == len(clip(LAST)) == queued(out), (spoke[n:], out[-300:]))
+    check("the last line is hers from the card", len(spoke) == n and said(out, "from the card") == samples(LAST) == queued(out), (spoke[n:], out[-300:]))
     check("no kernel crash at the end", "KERNEL CRASH" not in b.uart() and b.q.poll() is None, b.uart()[-400:])
 finally:
     if b: b.close()

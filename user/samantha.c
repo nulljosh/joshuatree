@@ -621,9 +621,9 @@ static void rem_save(void) {
 static void mail_load(void) {
     struct mmsg *m0 = &ar->mail[0], *m1 = &ar->mail[1];
     scopy(m0->from, "Joshua Tree", MAIL_FROM); scopy(m0->subj, "Welcome to Mail", MAIL_SUBJ);
-    scopy(m0->body, "This is a real local inbox, no network behind it. Press enter to read a message, c to compose one, d to delete, esc to close.", MAIL_BODY); m0->read = 0;
+    scopy(m0->body, "This is your inbox. Press Enter to read a message, c to write one, d to delete one, Esc to close.", MAIL_BODY); m0->read = 0;
     scopy(m1->from, "Joshua Tree", MAIL_FROM); scopy(m1->subj, "About this app", MAIL_SUBJ);
-    scopy(m1->body, "Same shape as Notes and Reminders: everything here is written through to MAIL.TXT on the real FAT disk immediately, no Save button, no draft you can lose.", MAIL_BODY); m1->read = 0;
+    scopy(m1->body, "Everything here is saved as you type, the same as Notes and Reminders. There is no Save button, and no draft to lose.", MAIL_BODY); m1->read = 0;
     ar->mcount = 2;
     char *buf = ar->fbuf;
     int n = file_read("MAIL.TXT", buf, FBUF);

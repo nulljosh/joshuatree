@@ -9,7 +9,7 @@ static void talk_net(void) { voice_fetch(talk_text, talk_n); talk_n = 0; }
 static void talk_hush(void) {
     if (nettask_doing(talk_net)) nettask_stop();
     talk_n = 0;
-    if (voice_len && (voice_pos < voice_len || audio_voice_turn())) { audio_voice_stop(); kputs("voice: hushed\n"); mime_n = 0; }
+    if (voice_len && (voice_pos < voice_len * 2 || audio_voice_turn())) { audio_voice_stop(); kputs("voice: hushed\n"); mime_n = 0; }
     voice_len = voice_pos = 0;
 }
 static void talk_begin(void) { talk_hush(); talk_turn = talk_on || talk_heard; talk_heard = 0; }   /* a new question */
