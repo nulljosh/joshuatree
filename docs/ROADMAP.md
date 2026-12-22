@@ -468,3 +468,8 @@ One line per major version. Each point release is in the GitHub releases and `gi
 - [ ] (Note "JoshuaTree") Create a skill and run it: check all our GitHub and codebase apps and make sure they are all synced and up to date in our OS. (`/jt-sync` in the `joshuatree` skill may already cover this; run it first and fill the gaps.)
 - [ ] (Note "JoshuaTree") Build a custom keyboard, similar to NuPhy. https://x.com/monablizuiux/status/2128586572710998512 (Question: a physical keyboard, or an on-screen one?)
 - [ ] (Note "Joshuatree") "How do we incorporate this philosophy": Steve Jobs on remembering you will be dead soon, so that expectations, pride and fear of failure fall away and only what is truly important is left; death as "life's change agent", clearing out the old to make way for the new. (notes/attachments/2026-12-17/24255-1.png)
+
+## Ingested 2026-12-22
+- [ ] (Note "JoshuaTree") Missing tons of apps. Where's Epiphany and the rest of our apps?
+- [ ] (Note "JoshuaTree") Files should have Applications as a favourite in the sidebar.
+- [ ] (Note "JoshuaTree") Demo only shows windows on the right side. It should show apps on the left too.
