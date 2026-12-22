@@ -91,6 +91,8 @@ if '--movie' in sys.argv:
     pad = chunk(b'JUNK', b'\0' * (6 * 1024 * 1024 + 1000))
     big = b'RIFF' + struct.pack('<I', len(big) - 8 + len(pad)) + big[8:] + pad
     open(f'{out}/BIG.AVI', 'wb').write(big)
+    # --silent (movie-check.py): 2 s at 20 fps with no audio stream
+    if '--silent' in sys.argv: open(f'{out}/SILENT.AVI', 'wb').write(avi(160, 120, 40, 20))
     sys.exit(0)
 open(f'{out}/av8.avi', 'wb').write(avi(64, 48, 10, 10, audio=(1, 8, 11025)))
 open(f'{out}/av16s.avi', 'wb').write(avi(48, 32, 6, 10, audio=(2, 16, 22050), rec=True))

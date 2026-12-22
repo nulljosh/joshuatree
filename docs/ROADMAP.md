@@ -404,7 +404,7 @@ No version yet. Grouped by area, roughly in priority order.
 
 **Landing and Joshua's calls.** The tour is silent after the intro, so Samantha speaks each stop [Sonnet]. Judge the live landing against the Plank landing [Joshua]. Reorder the landing toward apple.com/macos, with a sideways strip on a phone [Sonnet]. Accessibility: text size and high contrast [Haiku]. Landing polish: slower tour, device-frame chrome [Joshua]. Repost to r/osdev once the account has 5 karma (the launch roadmap in the labs repo) [Joshua]. Public APIs, plugins (a design pass first), AI agent accounts (too undefined to scope), and a boot-to-disk install with install-speed numbers [Joshua]. Performance: 100+ fps in every app [Joshua]. Claude phase 2: tools on the OS itself, after real TLS [Opus].
 
-**Known limits to recheck.** `SYS_READFILE` reads with interrupts off, so loading mid-song can glitch the audio. Music and Movies live only in the Apps folder. Silent movie clips play about twice too fast on this QEMU build.
+**Known limits to recheck.** Music and Movies live only in the Apps folder. `SYS_READFILE` takes interrupts while it reads (30.31.1), with no check of its own yet. Silent clips on the PC are timed by the sound card (30.31.1, `movie-check.py`); without a card they still follow the fast tick.
 
 ## Vision
 

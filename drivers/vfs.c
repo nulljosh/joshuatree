@@ -39,6 +39,11 @@ const char *vfs_current_name(void) {
 int vfs_read_file(const char *name, void *buf, unsigned int bufsize) {
     unsigned int f = irq_save(); int r = active < 0 ? -1 : backends[active]->read_file(name, buf, bufsize); irq_restore(f); return r;
 }
+/* #952: the same read without the cli, so the sound card's interrupts land during a long one. Only for a caller
+   that has interrupts on and the scheduler held (sys_readfile): no other task can then enter the backend. */
+int vfs_read_file_held(const char *name, void *buf, unsigned int bufsize) {
+    return active < 0 ? -1 : backends[active]->read_file(name, buf, bufsize);
+}
 void vfs_list(void (*cb)(const char *name, unsigned int size, int is_dir)) {
     unsigned int f = irq_save(); if (active >= 0) backends[active]->list(cb); irq_restore(f);
 }

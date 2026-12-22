@@ -98,8 +98,9 @@
 /* SYS_READFILE (401), a whole file into one user buffer. ebx = path (relative, like SYS_OPEN),
    ecx = buffer, edx = capacity (1..6MB). Returns the bytes read (the file size, or the capacity
    if the file is bigger), -ENOENT for a missing or empty file, -EINVAL for a bad capacity or path,
-   -EFAULT for a buffer that is not user memory for the whole capacity. Runs with interrupts off
-   like every gate call, so it suits a one-time load, not a loop. Music loads a song with it. */
+   -EFAULT for a buffer that is not user memory for the whole capacity. Takes interrupts during the
+   read (sound keeps playing) but no other task runs until it returns, so it suits a one-time load,
+   not a loop. Music loads a song with it. */
 #define SYS_READFILE    401
 #define SYS_TEXT        400
 #define JT_TEXT_DRAW    0
