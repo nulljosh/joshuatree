@@ -130,7 +130,7 @@ static void boot_old(const char *why, unsigned long x0) {
     start("OS.OLD", n, x0);
 }
 #ifdef PI_BUILD
-/* 30.31.2: a new kernel over the serial cable, from tools/serial-load.py, with the card left alone. jtboot asks
+/* 30.33.0: a new kernel over the serial cable, from tools/serial-load.py, with the card left alone. jtboot asks
    "jtboot: serial?" and gives the other end half a second to say JTSL; with no answer the card boots as before. Then come
    blocks: the bytes and their 32-bit sum, each answered K (kept) or R (send it again). The first holds the image's length and
    the signature's, at the console's speed; the rest are the image and then its signature, 4 KiB at a time, eight times

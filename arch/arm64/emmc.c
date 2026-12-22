@@ -278,7 +278,7 @@ int blockdev_write_sector(unsigned int lba, const void *buf) {   /* the same bou
     return 1;
 }
 static unsigned rd32(const unsigned char *p) { return p[0] | p[1] << 8 | p[2] << 16 | (unsigned)p[3] << 24; }
-/* 30.32.0: an external SSD comes with a GUID partition table, not an MBR one: the header in block 1, then entries of a type
+/* 30.33.0: an external SSD comes with a GUID partition table, not an MBR one: the header in block 1, then entries of a type
    GUID, first block and last block. The first "basic data" partition whose boot sector is FAT's is taken: exFAT and NTFS share
    the type but leave the BPB's FAT count 0, and a Mac's small EFI partition in front has a type of its own. b holds two blocks.
    ponytail: the checksums and the backup table are not read; what an entry says is held to the disk's size by sd_mount. */

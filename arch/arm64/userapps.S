@@ -193,7 +193,7 @@ user_apps:
     .quad .Lname_coda, coda_img, coda_img_end
     .quad .Lname_vice, vice_img, vice_img_end
     .quad .Lname_activity, activity_img, activity_img_end
-    .quad .Lname_voxel, voxel_img, voxel_img_end   /* 30.32.0 */
+    .quad .Lname_voxel, voxel_img, voxel_img_end   /* 30.33.0 */
     .quad .Lname_lua, lua_img, lua_img_end
     .quad .Lname_qjs, qjs_img, qjs_img_end   /* 26.1.0: QuickJS */
 #ifdef PLANKC_APP

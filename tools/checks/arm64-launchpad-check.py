@@ -31,7 +31,7 @@ icon = max(16, min(H * 7 // 100, (min(740, W - 40) - 2 * 10 - 15 * 6) // 16))
 dock_x0, dock_y0 = (W - (16 * icon + 15 * 6 + 2 * 10)) // 2, H - icon - 2 * 10 - 24
 def slot_centre(slot): return dock_x0 + 10 + slot * (icon + 6) + icon // 2, dock_y0 + 10 + icon // 2
 CREAM, RED = (0xfa, 0xf8, 0xf4), (0xff, 0x5f, 0x57)
-CARD_W, CARD_H, PAD, TOP, CW, CH, COLS = 646, 430, 22, 20, 86, 78, 7   # 4.24.0: the five games made 27, seven across; 4.25.0 Chess made 28; 6.1.0 Movies 29, a fifth row; 12.0 Photos 30; 15.12.0 Coda; 19.10.0 Vancouver Vice 31, still five rows; 20.1.0 Activity 32; 30.32.0 Voxel
+CARD_W, CARD_H, PAD, TOP, CW, CH, COLS = 646, 430, 22, 20, 86, 78, 7   # 4.24.0: the five games made 27, seven across; 4.25.0 Chess made 28; 6.1.0 Movies 29, a fifth row; 12.0 Photos 30; 15.12.0 Coda; 19.10.0 Vancouver Vice 31, still five rows; 20.1.0 Activity 32; 30.33.0 Voxel
 LP_SLOTS = [s_ for s_ in range(1, 35) if s_ not in (11, 18)]   # slot 18 is the Finder, which is the Files tile (slot 1): the grid lists it once; 11 is the Trash, no app
 N = len(LP_SLOTS)   # 32
 CALC = 15   # the Calculator is the 16th name (slot 17; 7.8.0 Settings joined the dock)

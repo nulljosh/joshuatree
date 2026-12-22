@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Start a new Pi kernel over the serial cable, with the card left as it is (30.31.2). The Pi's card must start jtboot
+"""Start a new Pi kernel over the serial cable, with the card left as it is (30.33.0). The Pi's card must start jtboot
 (arch/arm64/boot0.c, TESTING step 101): it asks "jtboot: serial?" at every start, and this answers with the kernel and its
 signature, made here with the app key, since jtboot starts nothing unsigned. Then it shows the console until Ctrl-C.
   python3 tools/serial-load.py /dev/cu.usbserial-0001 [arch/arm64/kernel8.img] [--key KEY.pem]

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Voxel on the host (30.32.0): user/voxel.c built whole under ASan and UBSan, its window in memory, its rules held to cases:
+# Voxel on the host (30.33.0): user/voxel.c built whole under ASan and UBSan, its window in memory, its rules held to cases:
 # standing still, digging and building at the crosshair, never building into yourself, a jump that clears one block and not
 # two, a wall that stops you, the bottom layer that stays, the sky overhead. Then 60000 random steps at two window sizes.
 # Discriminating: let build() skip its fits() test, dig() take the bottom layer, or go() skip fits(), and a named case fails.

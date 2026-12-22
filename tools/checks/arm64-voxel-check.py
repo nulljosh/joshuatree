@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""30.32.0: Voxel, the block-building game (user/voxel.c), plays on the Pi.
+"""30.33.0: Voxel, the block-building game (user/voxel.c), plays on the Pi.
 
 Boots the Pi build headless and opens Voxel from Spotlight at EL0. x digs the block at the crosshair and c builds one there,
 each read back from the UART and each changing the picture; standing still changes nothing; Esc closes it with exit 0.

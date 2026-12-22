@@ -17,7 +17,7 @@ Makefile's uapp_hello.bin into HI.APP (mtools, over the Mac's own entry) and boo
 6. `stick ls` lists NOTES.TXT and HI.APP; `stick cat notes.txt` prints the text the Mac wrote;
 7. `stick run hi` loads HI.APP from the stick (`M3c card app the stick's HI.APP`) and runs it at EL0 to its exit;
 8. `userrun hi` then finds no HI.APP in JT/APPS (the card is the disk again), and `stick run nope` says the stick has none.
-30.32.0, an external SSD's GUID partition table: the first stick again with its MBR swapped for a GPT whose first entry is an EFI
+30.33.0, an external SSD's GUID partition table: the first stick again with its MBR swapped for a GPT whose first entry is an EFI
 partition, its second an exFAT one and its fifth the FAT32 one:
 9. `stick ls` and `stick cat stick.txt` read the FAT32 one.
 Discriminating: drop sd_mount's gpt_fat call and step 9 says "no FAT partition on it".
@@ -115,7 +115,7 @@ try:
 finally:
     q.kill(); q.wait()
 
-# 30.32.0: the same FAT32 partition on a disk with a GUID partition table, as an external SSD has
+# 30.33.0: the same FAT32 partition on a disk with a GUID partition table, as an external SSD has
 def gpt(img):
     basic = uuid.UUID("EBD0A0A2-B9E5-4433-87C0-68B6B72699C7").bytes_le
     efi = uuid.UUID("C12A7328-F81F-11D2-BA4B-00A0C93EC93B").bytes_le
@@ -169,4 +169,4 @@ finally:
     q.kill(); q.wait()
     subprocess.run(["make", "-C", str(arch), "clean"], capture_output=True, timeout=60)
 if fails: print("FAIL: %d of the stick checks" % len(fails)); sys.exit(1)
-print("PASS: a USB stick on the xHCI controller is found, listed, read and copied from, and the card is the disk again after; a disk with a GUID partition table, as an SSD has, reads (30.32.0); a stick a Mac formatted lists, reads, and runs the app copied onto it (17.2.0)")
+print("PASS: a USB stick on the xHCI controller is found, listed, read and copied from, and the card is the disk again after; a disk with a GUID partition table, as an SSD has, reads (30.33.0); a stick a Mac formatted lists, reads, and runs the app copied onto it (17.2.0)")

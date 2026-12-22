@@ -14,7 +14,7 @@ release.yml signs a release). QEMU loads jtboot.elf; the card (tools/checks/sdca
   6. (24.2.0) The Pi's jtboot (pi-jtboot.elf) on QEMU's raspi4b, the card on its SD slot: a signed kernel8.img as OS.IMG
      starts at 0x80000 and brings its other three cores up through the spin table jtboot kept them on; a flipped byte is
      refused and OS.OLD starts instead.
-  7. (30.31.2) The serial loader on raspi4b: tools/serial-load.py sends a small signed kernel over the mini UART and it runs;
+  7. (30.33.0) The serial loader on raspi4b: tools/serial-load.py sends a small signed kernel over the mini UART and it runs;
      a damaged block is sent again, an OS.TRY on the card becomes OS.NEW, and a wrong signature is refused.
 Discriminating: make boot0.c's load skip appsig_os_ok and 2 and 3 start the flipped kernel; drop the OS.TRY test and 4
 never rolls back; drop update_tick's clear and 5 leaves OS.TRY; drop boot0_main's serial_load and 7 never starts. Skips

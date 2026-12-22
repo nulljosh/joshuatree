@@ -9,7 +9,7 @@
  * up a folder (or closes the preview), Left goes to the sidebar, Right and Tab back to the list, Esc closes (the preview
  * first). A click chooses a row, a second click on it opens it. With no card or no JT/ folder the list is what the build
  * carries itself, the apps, and the status line says so.
- * 30.32.0: V, or the word at the right of the bar, turns the list into a grid of big icons and back; there the arrows go
+ * 30.33.0: V, or the word at the right of the bar, turns the list into a grid of big icons and back; there the arrows go
  * every way (Left from the first column is the sidebar) and + and - size the icons ("finder: layout=grid 32").
  * Serial markers (tools/checks/arm64-finder-check.py): finder: dir=PATH n=N, finder: select=NAME, finder: open=NAME,
  * finder: up, finder: preview=NAME bytes=N, finder: builtin, finder: closed.
@@ -76,7 +76,7 @@ static unsigned char *pv_rgb; static unsigned pv_w, pv_h, pv_ch;
 static int place_n;
 static const char *place_name[6], *place_dir[6];
 static int total_cut;
-static int grid, big;   /* 30.32.0: icons in a grid, not rows; big: 0 to 2, 32, 48 or 64 px icons */
+static int grid, big;   /* 30.33.0: icons in a grid, not rows; big: 0 to 2, 32, 48 or 64 px icons */
 
 static int slen(const char *s) { int n = 0; while (s[n]) n++; return n; }
 static int ieq(const char *a, const char *b) {
@@ -385,7 +385,7 @@ static int crumbs(int px) {
     }
 }
 static int visible(void) { return ((int)win.height - TOP_H - FOOT_H) / ROW_H; }
-/* 30.32.0: the grid. A cell is its icon, the name under it and some room. */
+/* 30.33.0: the grid. A cell is its icon, the name under it and some room. */
 static int cell_w(void) { return 16 * (big + 2) + 56; }
 static int cell_h(void) { return 16 * (big + 2) + 34; }
 static int cols(void) { int n = ((int)win.width - SB_W - 13) / cell_w(); return n > 0 ? n : 1; }

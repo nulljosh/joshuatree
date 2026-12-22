@@ -323,7 +323,7 @@ void see_gui(int x, int y, const char *s, int w); void see_tick(void); void see_
 #define SPOT_FINDER (GUI_ICON_COUNT + 6)  /* 3.14.0: the Finder, user/finder.c at EL0; the dock has no Finder tile, so Spotlight and Samantha's open reach it */
 int spot_hmax(void);
 int spot_key(unsigned code);
-#define SPOT_LAST (GUI_ICON_COUNT + 22)   /* 4.24.0: the games end the list (game_names, windows.c); 4.25.0 added Chess, 6.1.0 Movies, 12.0 Photos, 15.12.0 Coda, 19.10.0 Vancouver Vice, 20.1.0 Activity, 30.32.0 Voxel */
+#define SPOT_LAST (GUI_ICON_COUNT + 22)   /* 4.24.0: the games end the list (game_names, windows.c); 4.25.0 added Chess, 6.1.0 Movies, 12.0 Photos, 15.12.0 Coda, 19.10.0 Vancouver Vice, 20.1.0 Activity, 30.33.0 Voxel */
 #define SPOT_CARD0 (SPOT_LAST + 1)   /* 6.53.0: Spotlight's rows past the table are the apps in JT/APPS (keys.c card_disp), never the Launchpad's */
 #define CARD_MAX 8
 extern int spot_lx;
