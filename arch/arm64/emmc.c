@@ -278,6 +278,30 @@ int blockdev_write_sector(unsigned int lba, const void *buf) {   /* the same bou
     return 1;
 }
 static unsigned rd32(const unsigned char *p) { return p[0] | p[1] << 8 | p[2] << 16 | (unsigned)p[3] << 24; }
+/* 30.32.0: a GPT disk, as most external SSDs are. Its MBR is a protective one (type 0xEE), and the table is at LBA 1: the first
+   entry of type EFI System or Microsoft basic data is the FAT partition. Entries past 2 TB are not read. */
+static int gpt_fat(unsigned char *b, unsigned *start, unsigned *size) {
+    static const unsigned char esp[16] = { 0x28, 0x73, 0x2A, 0xC1, 0x1F, 0xF8, 0xD2, 0x11, 0xBA, 0x4B, 0x00, 0xA0, 0xC9, 0x3E, 0xC9, 0x3B };
+    static const unsigned char msd[16] = { 0xA2, 0xA0, 0xD0, 0xEB, 0xE5, 0xB9, 0x33, 0x44, 0x87, 0xC0, 0x68, 0xB6, 0xB7, 0x26, 0x99, 0xC7 };
+    if (!dev_read(1, 1, b) || b[0] != 'E' || b[1] != 'F' || b[2] != 'I' || b[3] != ' ') return 0;
+    unsigned first = rd32(b + 72), n = rd32(b + 80);   /* the entries' first LBA and their count */
+    if (rd32(b + 76) || rd32(b + 84) != 128 || n > 128) return 0;   /* 128-byte entries, the usual layout */
+    for (unsigned s = 0; s * 4 < n; s++) {
+        if (!dev_read(first + s, 1, b)) return 0;
+        for (unsigned j = 0; j < 4 && s * 4 + j < n; j++) {
+            const unsigned char *e = b + 128 * j;
+            int is_esp = 1, is_msd = 1;
+            for (int k = 0; k < 16; k++) { is_esp &= (e[k] == esp[k]); is_msd &= (e[k] == msd[k]); }
+            if (!is_esp && !is_msd) continue;
+            if (rd32(e + 36) || rd32(e + 44)) return 0;
+            unsigned a = rd32(e + 32), z = rd32(e + 40);
+            if (z < a) return 0;
+            *start = a; *size = z - a + 1;
+            return 1;
+        }
+    }
+    return 0;
+}
 int sd_mount(void) {
     static unsigned char b[1024];
     mounted = 0; part_blocks = 0; part_reserved = 0xFFFFFFFFu;
@@ -292,6 +316,7 @@ int sd_mount(void) {
         const unsigned char *e = b + 446 + 16 * i;
         if (e[4] == 0x0B || e[4] == 0x0C || e[4] == 0x04 || e[4] == 0x06 || e[4] == 0x0E) { start = rd32(e + 8); size = rd32(e + 12); }
     }
+    if (!size) gpt_fat(b, &start, &size);   /* 30.32.0: a GPT disk (the MBR above is its protective one) */
     if (!size) { kputs(who); kputs("no FAT partition\n"); return 0; }
     if (start >= nb || size > nb - start) { kputs(who); kputs("FAIL partition runs past the disk\n"); return 0; }
     if (!dev_read(start, 2, b)) return 0;        /* its boot sector and the block after it in one CMD18 */
