@@ -42,7 +42,7 @@ setup and steps 6 and 7 fail.
 Usage: tools/checks/ring3quotes-check.py   (from the repo root, after make kernel.elf)
 """
 from appsgeom import FOLDER_CLOSE_X, FOLDER_CLOSE_Y  # one source for the Launchpad window's red dot
-import json, os, socket, subprocess, sys, time
+import json, os, re, socket, subprocess, sys, time
 from PIL import Image
 from freeport import free_port
 
@@ -167,6 +167,23 @@ try:
     keys("3"); time.sleep(0.3)  # advance again, back to a clean state before the crash
     if not wait_serial("quotes: next", 5):
         fails.append('advancing past the missed answer did not log a second "quotes: next"')
+
+    # 4b. 30.29.0: D opens the next deck (TV, then games, then films again), each starts at round 0, whose right
+    #     answer is slot 0, and the picked answer still flips to the right-answer colour in the new deck.
+    for deck in ("TV", "Games", "Films"):
+        keys("d"); time.sleep(0.3)
+        if not wait_serial("quotes: deck " + deck + " ", 5):
+            fails.append('pressing "d" did not open the %s deck' % deck)
+        if deck == "TV":
+            keys("1"); time.sleep(0.3)
+            if serial().count("quotes: pick 1 right") < 2:
+                fails.append("round 0 of the TV deck did not take 1 as the right answer")
+            if not near(option_pixel(0), RIGHT_COLOR):
+                fails.append("the TV deck's right answer did not flip to the right-answer color")
+    sizes = re.findall(r"quotes: deck (\w+) (\d+)", serial())
+    print("decks opened:", sizes)
+    if [n for n, _ in sizes] != ["TV", "Games", "Films"] or len({c for _, c in sizes}) != 3:
+        fails.append("the three decks did not open in order with their own lengths: %r" % (sizes,))
 
     # 5. the deliberate crash, and the supervisor's answer to it
     keys("grave_accent"); time.sleep(0.2)

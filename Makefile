@@ -280,7 +280,7 @@ drivers/user_music.h: user/music.bin tools/gen/gen_user_bin.py
 kernel/ring3app.o: drivers/user_music.h
 
 # 1.9.5: Portfolio, the eleventh app out of the kernel, built the same way.
-user/portfolio.o: user/portfolio.c user/jtsys.h user/libjt/text.h
+user/portfolio.o: user/portfolio.c user/portfolio_rows.h user/jtsys.h user/libjt/text.h
 	$(CC) $(USER_CFLAGS) -c $< -o $@
 
 user/portfolio.bin: user/portfolio.o user/libjt.a user/note.ld boot/memmap.ld

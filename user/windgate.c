@@ -53,6 +53,20 @@ static const char *const P_TIMES[4] = { "4-4-4-4", "4-7-8", "4-6", "5-5" };
 static const unsigned char P_SECS[4][4] = { {4, 4, 4, 4}, {4, 7, 8, 0}, {4, 0, 6, 0}, {5, 0, 5, 0} };
 static const char *const PHASE_WORD[4] = { "Breathe in", "Hold", "Breathe out", "Hold" };
 static const char *const PHASE_LOG[4] = { "inhale", "hold-full", "exhale", "hold-empty" };
+/* 30.29.0, caught up with Airwell (nulljosh/airwell, web/app MANTRAS): a few words for each breath, the first on the way
+   in, the second on the way out, a new pair each round. W turns them on and off. A hold keeps the words before it. */
+#define MANTRA_N 8
+static const char *const MANTRAS[MANTRA_N][2] = {
+    { "I am here.", "This is enough." },
+    { "I can slow down.", "Nothing to fix right now." },
+    { "One breath in.", "One thing let go." },
+    { "I am allowed to rest.", "The rest can wait." },
+    { "I have done hard things.", "I can do the next small one." },
+    { "I meet this moment.", "I let it pass." },
+    { "I am kind to myself.", "I can begin again." },
+    { "Soft shoulders.", "Soft hands." },
+};
+static const char *mantra(u32 round, int phase) { return MANTRAS[round % MANTRA_N][phase >= 2]; }
 
 static struct jt_window_info win JT_DATA = {0, 0, 0, 0}; /* the real window: only written by the copy at the end of draw() */
 static struct jt_window_info cv JT_DATA = {0, 0, 0, 0};  /* the back buffer, on the SYS_BRK heap, every draw goes here */
@@ -60,6 +74,7 @@ static struct jt_window_info cv JT_DATA = {0, 0, 0, 0};  /* the back buffer, on 
 
 static int preset JT_DATA = 0;
 static int running JT_DATA = 0;
+static int words JT_DATA = 0;         /* 30.29.0: a few words with each breath, W */
 static u32 ex_ms JT_DATA = 0;        /* exercise time in ms, only while running */
 static int logged_seq JT_DATA = -1;  /* the last phase start written to serial, counted over the whole session */
 
@@ -258,7 +273,9 @@ static void draw(void) {
 
     /* the right column */
     text(JT_FACE_BOLD, g_rx, 16, INK, "Airwell");
-    text(JT_FACE_BODY, g_rx, 16 + jt_text_height(JT_FACE_BOLD), MUTED, "Guided breathing");
+    /* 30.29.0: with the words on, they take the line under the name: the column has no other room at this window's height */
+    if (words) text(JT_FACE_BODY, g_rx, 16 + jt_text_height(JT_FACE_BOLD), INK, idle ? "A few words with each breath." : mantra(wh.round, wh.phase));
+    else text(JT_FACE_BODY, g_rx, 16 + jt_text_height(JT_FACE_BOLD), MUTED, "Guided breathing");
     for (int i = 0; i < 4; i++) button(g_pb[i], P_NAME[i], P_TIMES[i], i == preset);
 
     int cxr = g_rx + g_rw / 2;
@@ -286,8 +303,9 @@ static void draw(void) {
     button(g_sb, idle ? "Start" : running ? "Pause" : "Resume", 0, 1);
 
     /* the keys, along the bottom */
-    const char *keys = "Left and Right or 1 to 4: preset     Space or Enter: start and pause     Esc: close";   /* 26.28.0: the whole line, or one that fits */
-    if (jt_text_width(JT_FACE_BODY, keys) > w - 24) keys = "1 to 4: preset     Space: start and pause     Esc: close";
+    const char *keys = "Left and Right or 1 to 4: preset     Space or Enter: start and pause     W: words     Esc: close";   /* 26.28.0: the whole line, or one that fits */
+    if (jt_text_width(JT_FACE_BODY, keys) > w - 24) keys = "1 to 4: preset     Space: start and pause     W: words     Esc: close";
+    if (jt_text_width(JT_FACE_BODY, keys) > w - 24) keys = "1 to 4: preset     Space: start     W: words     Esc: close";
     text_c(JT_FACE_BODY, w / 2, h - 28, MUTED, keys);
 
     /* the whole frame goes over the window in one quick pass */
@@ -309,6 +327,10 @@ static void log_phases(void) {
     cat(line, &n, " at "); catu(line, &n, w.began);
     cat(line, &n, "\n");
     jt_write(1, line, (unsigned)n);
+    if (words && !(w.phase & 1)) {   /* 30.29.0: the words that came with this breath in or out */
+        n = 0; cat(line, &n, "windgate: says "); cat(line, &n, mantra(w.round, w.phase)); cat(line, &n, "\n");
+        jt_write(1, line, (unsigned)n);
+    }
 }
 
 static void set_preset(int p) {
@@ -399,6 +421,7 @@ void _start(int argc, char **argv) {
                 else if (k == JT_KEY_RIGHT) set_preset(preset + 1);
                 else if (k >= '1' && k <= '4') set_preset(k - '1');
                 else if (k == ' ' || k == JT_KEY_ENTER) toggle();
+                else if (k == 'w' || k == 'W') { words = !words; jt_write(1, words ? "windgate: words on\n" : "windgate: words off\n", words ? 19 : 20); }
             } else if (ev.kind == JT_EV_CLICK) {
                 if (ev.a < 0 || ev.b < 0 || ev.a >= (int)win.width || ev.b >= (int)win.height) break; /* titlebar X */
                 for (int i = 0; i < 4; i++) if (hit(g_pb[i], ev.a, ev.b)) set_preset(i);

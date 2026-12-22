@@ -76,7 +76,7 @@ async function fetchWithTimeout(url, init) {
   }
 }
 
-async function handleProxy(request, env) {
+async function handleProxy(request, env, ctx) {
   const requestUrl = new URL(request.url);
   const target = requestUrl.searchParams.get("url");
   if (!target) return new Response("Missing url parameter", { status: 400 });
@@ -99,7 +99,7 @@ async function handleProxy(request, env) {
     if (targetUrl.pathname === "/api/books") return handleBooks();
     if (targetUrl.pathname === "/api/lexly") return handleLexly(targetUrl);
     if (targetUrl.pathname === "/api/hikko") return handleHikko();
-    if (targetUrl.pathname === "/api/deals") return handleDeals(request); // the guest's request rides the visitor's own browser fetch, so request.cf is the visitor
+    if (targetUrl.pathname === "/api/deals") return handleDeals(request, ctx); // the guest's request rides the visitor's own browser fetch, so request.cf is the visitor
     // v1.6.12: kernel/chat_face.h's chat_face_load fetches Samantha's Chat
     // face frames (idle-0..5.jpg, talk-0..11.jpg) over the same plain-HTTP
     // stack every other guest request uses, from facehost=joshuatree.
@@ -530,17 +530,46 @@ async function handleWxAlerts(request) {
 // (scrounge/worker). Unknown area falls back to Vancouver. Wire format:
 // first line is the city, then `score|price|neighbourhood|title` rows.
 const CURBFIND_API = "https://curbside-api.trommatic.workers.dev/api/search?sort=deal&city=";
-async function handleDeals(request) {
+// 30.29.0: Scrounger's ranked search now takes about nine seconds (its value vote asks a model), which was past the
+// eight this waited: the fetch threw, nothing caught it, and /api/deals answered 500 with error 1101, so the app showed
+// its samples. Now the wait is 25 seconds, a failure is a 502 and never a throw, and a city's list is kept in the
+// cache: asked again inside half an hour it is served at once, older than that it is still served at once and ranked
+// again behind the answer (one ranking at a time for a city). tools/checks/worker-deals-check.mjs holds all of it.
+const CURBFIND_FRESH_MS = 30 * 60 * 1000, CURBFIND_KEEP_S = 7 * 86400, CURBFIND_WAIT_MS = 25000;
+export async function handleDeals(request, ctx) {
   const clean = v => String(v ?? "").replace(/[^\x20-\x7e]/g, "").replace(/\|/g, " ").trim();
-  let city = clean(request.cf?.city) || "Vancouver";
-  const fetchCity = c => fetch(CURBFIND_API + encodeURIComponent(c.toLowerCase().replace(/[^a-z]/g, "")), {signal: AbortSignal.timeout(8000)});
-  let res = await fetchCity(city);
-  if (!res.ok) { city = "Vancouver"; res = await fetchCity(city); }
-  if (!res.ok) return new Response("", {status: 502});
-  const items = (await res.json()).items || [];
-  const rows = items.filter(i => typeof i.price === "number" && i.price >= 25 && i.title).slice(0, 14).map(i =>
-    `${Math.max(0, Math.min(10, Math.round(i.dealScore * 10)))}|$${i.price}|${clean(i.location) || city}|${clean(i.title).slice(0, 60)}`);
-  return new Response([city, ...rows].join("\n") + "\n", {headers: WIRE});
+  const slug = c => c.toLowerCase().replace(/[^a-z]/g, "");
+  const cache = globalThis.caches?.default;
+  const keyOf = (c, what) => new Request(`https://joshuatree.jaybulb.com/__deals/${what}/${slug(c)}`);
+  const rank = async c => {   // the wire for one city, kept for next time, or null
+    try {
+      const res = await fetch(CURBFIND_API + encodeURIComponent(slug(c)), {signal: AbortSignal.timeout(CURBFIND_WAIT_MS)});
+      if (!res.ok) return null;
+      const items = (await res.json()).items;
+      if (!Array.isArray(items)) return null;
+      const rows = items.filter(i => i && typeof i.price === "number" && i.price >= 25 && i.title).slice(0, 14).map(i =>
+        `${Math.max(0, Math.min(10, Math.round(i.dealScore * 10))) || 0}|$${i.price}|${clean(i.location) || c}|${clean(i.title).slice(0, 60)}`);
+      const wire = [c, ...rows].join("\n") + "\n";
+      if (cache) await cache.put(keyOf(c, "list"), new Response(wire, {headers: {"Cache-Control": `max-age=${CURBFIND_KEEP_S}`, "X-Made": String(Date.now())}}));
+      return wire;
+    } catch { return null; }
+  };
+  const city = clean(request.cf?.city) || "Vancouver";
+  for (const c of city === "Vancouver" ? [city] : [city, "Vancouver"]) {
+    const kept = cache && await cache.match(keyOf(c, "list"));
+    if (kept) {
+      if (Date.now() - Number(kept.headers.get("X-Made")) > CURBFIND_FRESH_MS && ctx && !(await cache.match(keyOf(c, "busy")))) {
+        await cache.put(keyOf(c, "busy"), new Response("1", {headers: {"Cache-Control": "max-age=60"}}));
+        ctx.waitUntil(rank(c));
+      }
+      return new Response(await kept.text(), {headers: WIRE});
+    }
+    const made = rank(c);
+    ctx?.waitUntil(made);   // it finishes and is kept even when the asker stops waiting
+    const wire = await made;
+    if (wire) return new Response(wire, {headers: WIRE});
+  }
+  return new Response("", {status: 502});
 }
 
 // Kernel, the public ranked shelf from the real app's REST API
@@ -590,26 +619,30 @@ async function handleBooks() {
 // with any field that does not, or that holds a pipe, or whose four choices
 // are not four distinct strings that include the answer, is dropped, never
 // bent into something else. Courses are an allowlist: those whose packs keep
-// at least 12 readable questions under these rules (checked against the
-// real packs when this shipped, 72 of them). Left out: Japanese, Chinese,
-// Korean, Russian, Arabic, Hindi, Greek, Hebrew, Ukrainian, Persian,
-// Bulgarian, Macedonian and Yiddish, which are written in scripts the font
-// cannot draw, Klingon (two readable questions), and the short math courses
-// (arithmetic, algebra, geometry, trigonometry, statistics, linear algebra,
-// logic, Pre-Calculus 11), which keep only four to six four-choice questions
-// that survive. Accented languages (Polish, Czech, Turkish, Vietnamese and
-// the like) are offered with their accents stripped.
+// at least 12 readable questions under these rules, 80 of them, which is all
+// the app's list holds. 30.29.0 read the real catalog again (151 courses by
+// then): ten languages it had dropped left the list, and eleven it had added
+// came in (Swahili, Welsh, Irish, Scottish Gaelic, Latin, Esperanto, Tagalog,
+// Zulu, Haitian Creole, Guarani, Klingon) with Operating Systems, Poker,
+// Personal Finance, Investing, Economics, Philosophy and Psychology. Left out:
+// languages written in scripts the font cannot draw (Japanese, Chinese,
+// Korean, Russian, Arabic, Hindi, Greek, Hebrew, Ukrainian, Yiddish), Navajo
+// and Hawaiian (too few readable questions), and, for room, the newer
+// programming, engineering and short math courses. Accented languages
+// (Polish, Czech, Turkish, Vietnamese and the like) are offered with their
+// accents stripped.
 const LEXLY_SITE = "https://lexly.jaybulb.com";
 const LEXLY_COURSES = [
   "spanish", "french", "german", "italian", "portuguese", "dutch", "turkish", "polish", "swedish",
-  "vietnamese", "indonesian", "czech", "danish", "finnish", "norwegian", "hungarian", "romanian", "catalan",
-  "croatian", "serbian", "slovak", "lithuanian", "estonian", "icelandic", "galician", "slovenian",
+  "vietnamese", "indonesian", "czech", "danish", "finnish", "hungarian", "romanian",
+  "swahili", "welsh", "irish", "scottish_gaelic", "latin", "esperanto", "tagalog", "zulu", "haitian_creole", "guarani", "klingon",
   "javascript", "python", "rust", "cpp", "java", "go", "sql", "computers", "ai", "hardware",
   "reverse_engineering", "ios_internals", "git_terminal", "html_css", "swift", "dsa", "servers", "databases",
-  "c_lang", "typescript", "csharp", "kotlin", "ruby", "php", "bash", "assembly", "haskell", "lua",
+  "c_lang", "typescript", "csharp", "kotlin", "ruby", "php", "bash", "assembly", "haskell", "lua", "operating_systems",
   "calculus", "discrete_math", "fieldbook", "physics", "chemistry", "biology", "astronomy", "astrophysics",
   "anthropology", "anatomy", "physiology", "precalc12", "anatomy12", "chess", "music_theory",
-  "music_history", "world_history", "geography"
+  "music_history", "world_history", "geography",
+  "poker", "personal_finance", "investing", "economics", "philosophy", "psychology"
 ];
 const LEXLY_MAX_COURSES = 80, LEXLY_MAX_Q = 20, LEXLY_Q_CHARS = 90, LEXLY_C_CHARS = 60, LEXLY_MAX_BYTES = 5800;
 const LEXLY_TYPES = new Set(["mathChoice", "translation", "cloze"]);
@@ -644,7 +677,7 @@ function lexlyCourseWire(catalog) {
   const seen = new Set(), rows = []; let bytes = 8;
   for (const [cat, group] of Object.entries(catalog?.categories ?? {}))
     for (const s of Array.isArray(group?.subjects) ? group.subjects : []) {
-      const id = s?.id, name = lexlyText(s?.name, 40, true), kind = lexlyText(cat, 12);
+      const id = s?.id, name = lexlyText(s?.name, 40, true), kind = lexlyText(String(cat).replace(/_/g, " "), 12, true);   // 30.29.0: "computer_science" was over 12 characters and took its eight courses out of the list; a category is a label, so it is cut
       if (typeof id !== "string" || !LEXLY_COURSES.includes(id) || seen.has(id) || !name || !kind) continue;
       seen.add(id);
       const row = [id, name, kind].join("|");
@@ -1034,7 +1067,7 @@ async function handleMedia(request, env) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname.endsWith(".mp4") && (request.method === "GET" || request.method === "HEAD")) return handleMedia(request, env);
     if (url.pathname === "/api/stocks") return handleStocks(url);
@@ -1046,12 +1079,12 @@ export default {
     if (url.pathname === "/api/books") return handleBooks();
     if (url.pathname === "/api/lexly") return handleLexly(url);
     if (url.pathname === "/api/hikko") return handleHikko();
-    if (url.pathname === "/api/deals") return handleDeals(request);
+    if (url.pathname === "/api/deals") return handleDeals(request, ctx);
     if (url.pathname === "/api/listen") return handleListen(request, env);
     if (url.pathname === "/api/mail/send") return handleMailSend(request, env);
     if (url.pathname === "/api/speak" && request.method === "GET") return handleSpeakGet(url, request, env);
     if (url.pathname === "/api/proxy") {
-      return handleProxy(request, env);
+      return handleProxy(request, env, ctx);
     }
     if (url.pathname === "/api/waitlist" && request.method === "POST") {
       return handleWaitlistPost(request, env);

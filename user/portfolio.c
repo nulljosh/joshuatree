@@ -34,7 +34,8 @@ typedef struct {
     int kind;
 } pf_row_t;
 
-/* Names follow the fleet today. Block Frame still answers at its old wiretext host (DNS never moved). */
+/* The About block is written here; the catalog under it is the site's own project list (30.29.0), so a renamed or new
+   project is a regenerate away and never a hand edit. */
 static const pf_row_t PF_ROWS[] = {
     {"Joshua Trommel", "", "", PF_KIND_TEXT},
     {0, "I build apps, and the operating system this is running on.", "", PF_KIND_TEXT},
@@ -42,52 +43,7 @@ static const pf_row_t PF_ROWS[] = {
     {0, "journal.jaybulb.com", "journal.jaybulb.com", PF_KIND_TEXT},
     {0, "jaybulb.com/docs.html (Docs)", "jaybulb.com/docs.html", PF_KIND_TEXT},
 
-    {0, "Life", "", PF_KIND_HEADER},
-    {"Epiphany",  "finance dashboard",         "epiphany.jaybulb.com", PF_KIND_APP},
-    {"Machaon",   "health and supplement tracker", "machaon.jaybulb.com", PF_KIND_APP},
-    {"Airwell",   "guided breathing",          "airwell.jaybulb.com", PF_KIND_APP},
-    {"Talli",     "benefits admin",            "talli.jaybulb.com", PF_KIND_APP},
-    {"Sighting",  "lost and found pets",       "sighting.jaybulb.com", PF_KIND_APP},
-    {"Atlin",     "rentals on a map",          "atlin.jaybulb.com", PF_KIND_APP},
-    {"HomeQi",    "feng shui home check",      "homeqi.jaybulb.com", PF_KIND_APP},
-    {"Stormy",    "forecast and live conditions", "stormy.jaybulb.com", PF_KIND_APP},
-
-    {0, "Read", "", PF_KIND_HEADER},
-    {"Kernel",    "book summaries",            "kernel.jaybulb.com", PF_KIND_APP},
-    {"Bugle",     "news, blogs and podcasts",  "bugle.jaybulb.com", PF_KIND_APP},
-    {"Elah",      "public domain Bibles",      "elah.jaybulb.com", PF_KIND_APP},
-    {"Eponym",    "etymology",                 "eponym.jaybulb.com", PF_KIND_APP},
-    {"Fieldbook", "science explained plainly", "fieldbook.jaybulb.com", PF_KIND_APP},
-    {"Patois",    "language learning",         "patois.jaybulb.com", PF_KIND_APP}, /* was Tonchi, was Lexly */
-
-    {0, "Make", "", PF_KIND_HEADER},
-    {"Davey",     "describe a screen, get it", "davey.jaybulb.com", PF_KIND_APP},
-    {"Pan",       "equation grapher",          "pan.jaybulb.com", PF_KIND_APP},
-    {"Numen",     "calculator canvas",         "numen.jaybulb.com", PF_KIND_APP},
-    {"Plain",     "text editor",               "", PF_KIND_APP},
-    {"Echo",      "on-device transcription",   "echo.jaybulb.com", PF_KIND_APP},
-    {"Dream",     "dream journal",             "dream.jaybulb.com", PF_KIND_APP},
-    {"Costanza",  "poetry",                    "costanza.jaybulb.com", PF_KIND_APP},
-    {"Melete",    "startup ideas",             "melete.jaybulb.com", PF_KIND_APP},
-
-    {0, "Play", "", PF_KIND_HEADER},
-    {"Coda",      "quote guessing",            "coda.jaybulb.com", PF_KIND_APP},
-    {"Keyrate",   "typing test",               "keyrate.jaybulb.com", PF_KIND_APP},
-    {"NYC",       "Times Square sim",          "nyc.jaybulb.com", PF_KIND_APP},
-    {"Toroid",    "Game of Life on a torus",   "toroid.jaybulb.com", PF_KIND_APP},
-    {"Swing",     "random video chat",         "swing.jaybulb.com", PF_KIND_APP},
-
-    {0, "Dev", "", PF_KIND_HEADER},
-    {"Nimble",    "instant answers",           "nimble.jaybulb.com", PF_KIND_APP},
-    {"Cadence",   "commit tracker",            "", PF_KIND_APP},
-    {"Tripwire",  "API drift watcher",         "tripwire.jaybulb.com", PF_KIND_APP},
-    {"Seamark",   "read values off charts",    "", PF_KIND_APP},
-    {"Mailbag",   "inbox triage",              "mailbag.jaybulb.com", PF_KIND_APP},
-    {"Scrounger", "Craigslist browser",        "scrounge.jaybulb.com", PF_KIND_APP},
-    {"Turing",    "local LLM",                 "", PF_KIND_APP},
-    {"Conveyer",  "AI plays Factorio",         "", PF_KIND_APP},
-    {"Madobe",    "small web browser",         "madobe.jaybulb.com", PF_KIND_APP},
-    {"Plank",     "one-file language",         "plank.jaybulb.com", PF_KIND_APP},
+#include "portfolio_rows.h"   /* 30.29.0: the shelves and projects of his site today, tools/gen/gen_portfolio_rows.py */
 };
 #define PF_ROW_COUNT (int)(sizeof(PF_ROWS) / sizeof(PF_ROWS[0]))
 #define PF_ROW_H 22

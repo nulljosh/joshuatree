@@ -178,7 +178,10 @@ try:
     drag(x + w // 2, y + h + 4, x + w // 2, y + h - 56)   # as short as a half-screen window
     top = dark(shot("coda-short"), w - 190, 38, w - 20, 60)
     assert top > 30, "Coda: in a short window the streak is not at the top right, where the last answer cannot cover it (27.0.0): %d dark pixels" % top
-    n = len(uart()); key("1"); wait("quotes: pick 1 right", after=n); close("coda")
+    n = len(uart()); key("1"); wait("quotes: pick 1 right", after=n)
+    n = len(uart()); key("d"); wait("quotes: deck TV ", after=n)   # 30.29.0: the TV deck, then the games, each from round 0
+    n = len(uart()); key("1"); wait("quotes: pick 1 right", after=n)
+    n = len(uart()); key("d"); wait("quotes: deck Games ", after=n); close("coda")
     open_app("chess", "chess")                      # 4.25.0: a typed e2e4, then the computer's answer
     a = shot("chess-a"); n = len(uart())
     for k in "e2e4": key(k, 60)
