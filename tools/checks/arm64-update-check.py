@@ -83,7 +83,10 @@ threading.Thread(target=server.serve_forever, daemon=True).start()
 
 run(root / "tools/signapp.sh", "--new-key", tmp / "key.pem", tmp / "key.h")
 run(root / "tools/release-key.sh", "--local", tmp / "rel.pem", tmp / "rel.h")   # 13.27.6: CI's key, a throwaway one
-NEW = bytes((i * 7 + 3) & 0xFF for i in range(300000)) + b"kernel 99.0.0"
+# 30.30.1: 7 MB, over the 6 MiB every Pi before 30.19.2 stopped at, since release.yml now lets an image reach 7.9 MiB: the fetch,
+# both signature checks and the commit all have to hold one that size. It was 300 KB, so nothing proved they could.
+NEW = bytes((i * 7 + 3) & 0xFF for i in range(256)) * (7000000 // 256) + b"kernel 99.0.0"
+assert len(NEW) > 6 << 20
 def sign(data):   # as release.yml signs a release: tools/release-sign.sh with CI's key, not the app key
     (tmp / "img").write_bytes(data)
     run(root / "tools/release-sign.sh", tmp / "img", tmp / "rel.pem", tmp / "rel.h", tmp / "sig")

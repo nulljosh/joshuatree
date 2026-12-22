@@ -2,7 +2,7 @@
 """The Pi's kernel8.img must stay small enough for a Pi's `update` to fetch (13.27.3).
 
 browser.c reads a reply into at most RAW_MAX (6 MiB since 15.2.2, headers and all), so the release job refuses to publish a kernel8.img
-of 6225920 bytes or more (4128768 until 15.2.2) and the Pi's `update` has nothing to install. 13.27.0's painted icons and wallpaper took it to
+of 8323072 bytes or more (6225920 until 30.30.1, when Pis had run 30.19.2's 12 MiB fetch; 4128768 until 15.2.2) and the Pi's `update` has nothing to install. 13.27.0's painted icons and wallpaper took it to
 4.33 MB and no PR check noticed: only the release job went red, after the merge. This builds the real image and fails
 over the same limit, read from .github/workflows/release.yml so the two cannot drift. 26.3.0: it builds the image as
 release.yml does, with plankc in it (PLANKC_APP=, tools/plankapp.sh --plankc). Without that, 26.1.0's QuickJS put the
@@ -68,8 +68,8 @@ subprocess.run(["make", "-s", "-C", ARCH, "clean"], capture_output=True)
 upd = open(os.path.join(ARCH, "update.c")).read()
 cap = re.search(r"#define IMG_CAP \((\d+)u << 20\)", upd)
 if not cap or int(cap.group(1)) < 12 or upd.count("kmalloc(IMG_CAP)"): bad.append("update.c must fetch and commit into IMG_CAP, at least 12 MiB, falling back to IMG_MIN")
-elif int(cap.group(1)) << 20 < LIMIT: bad.append("release.yml's limit is over what a Pi's update.c can take")
-else: print(f"  ok: a Pi's update takes up to {cap.group(1)} MiB (update.c IMG_CAP), at or over release.yml's {LIMIT}")
+elif (int(cap.group(1)) - 4 << 20) < LIMIT: bad.append("release.yml's limit must stay two 2 MiB steps under update.c's IMG_CAP, so a Pi with a busy heap still fetches it (30.30.1)")
+else: print(f"  ok: a Pi's update takes up to {cap.group(1)} MiB (update.c IMG_CAP), two steps of a busy heap over release.yml's {LIMIT}")
 if size >= LIMIT: bad.append(f"kernel8.img is {size} bytes, over the {LIMIT} a Pi's update can fetch (release.yml, browser.c RAW_MAX)")
 else: print(f"  ok: kernel8.img ({how}) is {size} bytes, {LIMIT - size} under the {LIMIT} a Pi's update can fetch")
 if bad:
