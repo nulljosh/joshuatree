@@ -167,6 +167,7 @@ once|2|Shell regression suite (heap, task, preempt, kill, ring3, ps)|./tools/che
 once|4|Small tool picker in C agrees with its Python reference (pickcheck, no network)|./tools/checks/picker-check.sh
 once|2|Ring-3 reference program against the v1 syscall ABI|./tools/checks/usertest-check.sh
 once|2|Ring-3 program writing a real file against the v2 syscall ABI|./tools/checks/notetest-check.sh
+once|3|ELF programs load from disk at run time (30.31.0): one the build never saw runs off a FAT image with its data, bss and argv right, and six damaged ones are refused|python3 ./tools/checks/elf-check.py
 once|2|Keyrate runs as a ring-3 process with its own window, a 30-second run ends in its result (16.4.0); crashing it leaves the desktop alive (v3 syscall ABI)|python3 ./tools/checks/ring3app-check.py
 once |2|Keyrate scores exactly as the real app: all of nulljosh/keyrate's tests/vectors.json, and its worst-keys order (16.4.0) (static)|python3 ./tools/checks/keyrate-score-check.py
 once |2|Coda's three decks: films, TV and games, every line once a lap and no round offering a title twice, from any seed (30.29.0) (static)|python3 ./tools/checks/coda-deck-check.py

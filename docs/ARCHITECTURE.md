@@ -247,7 +247,7 @@ Each layer only leans on the ones above it on this page, so it reads top to bott
 | `tools/checks/arm64-wifi-check.py` | Boots the Pi image on QEMU's raspi4b model, with and without the firmware files, and asserts `M1c fb ok`, `wifi power on`, `wifi FAIL cmd5` and then. |
 | `tools/checks/arm64-bt-check.py` | Boots the virt build with a second serial port on a Unix socket to a fake H4 controller and a made-up `.hcd` (`BT_HCD=`). |
 | `tools/checks/bt-pair-check.py` | Builds `btpair.h` on the host with clang and sanitizers and round-trips a record with an obviously fake key; refuses bad magic. |
-| `kernel/exec.c` | Loads a flat binary off the filesystem into a fixed window the linker script reserves, marks its pages user-accessible, and starts it as a ring-3 task with argv. Its stack is the one 4 KB page after the window and an overflow faults nothing, so `tools/checks/i386-stack-check.sh` caps every app's stack frames at 3 KB and its deepest call chain from `_start` (libjt included, read from the disassembly) at 3.5 KB. |
+| `kernel/exec.c` | Loads a flat binary or a static ELF (30.31.0) off the filesystem into a fixed window the linker script reserves, marks its pages user-accessible, and starts it as a ring-3 task with argv. Its stack is the one 4 KB page after the window and an overflow faults nothing, so `tools/checks/i386-stack-check.sh` caps every app's stack frames at 3 KB and its deepest call chain from `_start` (libjt included, read from the disassembly) at 3.5 KB. |
 | `user/hello.c` + `user/jtsys.h` | The reference user program and the one header a user program gets: inline `int 0x80` wrappers, nothing else. |
 | `user/note.c` | The second user program, and the first one worth running: prints a file, appends a line, seeks. Exercises the v2 syscalls. |
 | `user/libjt/` | A small C library for user programs: `string.c`, `stdlib.c` (`malloc` over `SYS_BRK`, a fixed arena when brk is refused; its. |
@@ -1120,6 +1120,7 @@ Also part of the contract, because a flat binary has no headers and no relocatio
 - A user program is a flat binary. Entry is offset 0, not an ELF entry point; `exec_user()` jumps straight at the load address.
 - It is linked at **0xC059F000** and gets **33 pages**: thirty-two for the image (128KB, `JT_USER_IMAGE_PAGES` in kernel/memmap.h; a larger one fails to link), one for its.
 - It gets no `.bss`: with a flat image there is nothing to zero it and no crt0 to do the zeroing, so `user/hello.ld` refuses to link one.
+- Since 30.31.0 a static i386 ELF file runs too: `ld.lld -m elf_i386 --image-base=0xC059F000 -e _start`, then `exec NAME.ELF`. It may have a `.bss`, and it starts at its own entry point. Its segments must fit the same 128KB window; a dynamic, position-independent or damaged file is refused. The file is read up to 128KB, so what it loads must lie in that part.
 - One program runs at a time. There is one image window, and the shell waits for the program it started.
 - It runs with IOPL 0 in its own page directory, so any `in`/`out` it tries is a `#GP` and it cannot see another task's private pages.
 
@@ -1836,7 +1837,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 - `JT_KEEP_TMP=1` keeps it for debugging.
 - `tools/checks/tmp-paths-check.py` fails any new fixed `/tmp/jt-*` path.
 
-### The suite (478 checks)
+### The suite (479 checks)
 
 | What it proves | File | Mode |
 |---|---|---|
@@ -1939,6 +1940,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 | Small tool picker in C agrees with its Python reference (pickcheck, no network) | `tools/checks/picker-check.sh` | once |
 | Ring-3 reference program against the v1 syscall ABI | `tools/checks/usertest-check.sh` | once |
 | Ring-3 program writing a real file against the v2 syscall ABI | `tools/checks/notetest-check.sh` | once |
+| ELF programs load from disk at run time (30.31.0): one the build never saw runs off a FAT image with its data, bss and argv right, and six damaged ones are refused | `tools/checks/elf-check.py` | once |
 | Keyrate runs as a ring-3 process with its own window, a 30-second run ends in its result (16.4.0); crashing it leaves the desktop alive (v3 syscall ABI) | `tools/checks/ring3app-check.py` | once |
 | Keyrate scores exactly as the real app: all of nulljosh/keyrate's tests/vectors.json, and its worst-keys order (16.4.0) (static) | `tools/checks/keyrate-score-check.py` | once |
 | Coda's three decks: films, TV and games, every line once a lap and no round offering a title twice, from any seed (30.29.0) (static) | `tools/checks/coda-deck-check.py` | once |
