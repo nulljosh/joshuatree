@@ -32,7 +32,6 @@ dockhover-check.py
 dockshadow-check.py
 drunk-mode-check.py
 editorflash-check.sh
-entropy-check.py
 epiphany-cmdbar-check.py
 esc-desktop-check.py
 facespeak-demo-check.mjs
