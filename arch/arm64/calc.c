@@ -103,6 +103,7 @@ static token next(lexer *lx) {
         while (is_alpha(s[i])) { if (n < 5) t.id[n++] = (char)(s[i] | 0x20); i++; }
         t.id[n] = 0; t.kind = TOK_ID; lx->pos = i; return t;
     }
+    if (s[i] == '*' && s[i + 1] == '*') { t.kind = TOK_SYM; t.sym = '^'; lx->pos = i + 2; return t; }   /* 30.29.1: 16**0.5, as Samantha writes powers */
     const char *syms = "+-*/()^!%";
     for (const char *p = syms; *p; p++) if (s[i] == *p) { t.kind = TOK_SYM; t.sym = s[i]; lx->pos = i + 1; return t; }
     t.kind = TOK_BAD; lx->pos = i + 1; return t;
