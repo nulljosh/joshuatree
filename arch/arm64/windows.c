@@ -429,7 +429,7 @@ static int on_min_dot(int x, int y, int wx, int wy) { int dx = x - (wx + 46), dy
 static int on_zoom_dot(int x, int y, int wx, int wy) { int dx = x - (wx + 68), dy = y - (wy + 16); return dx * dx + dy * dy <= 8 * 8; }
 static int on_close_dot(int x, int y, int wx, int wy) { int dx = x - (wx + 24), dy = y - (wy + 16); return dx * dx + dy * dy <= 8 * 8; }   /* gui_draw_window_frame's red dot, radius 7 */
 void dock_activate(int slot);
-void ask_prefill(const char *s);   /* ask.c: type s on the Terminal's empty line */
+void sam_open(void);   /* ask.c: her chat view, from the dock */
 const char *const game_names[15] = {"Mines", "Toroid", "Hamurabi", "Keyrate", "Solitaire", "Paddle", "Bricks", "Depths", "Snake", "Chess", "Movies", "Photos", "Coda", "Vice", "Activity"};   /* 6.1.0: Movies, then 12.0 Photos, not games; 20.1.0 Activity, the task manager */
 int lp_mode;                       /* 4.1.2: spot_live holds the Launchpad's card, not Spotlight's bar */
 void lp_open(void);
@@ -538,7 +538,7 @@ static void dock_activate_go(int slot) {   /* a dock tile, from a click, a dock 
     if (slot == 3) ics_autosync();   /* 6.43.0: Calendar syncs CalDAV first (ics.c) */
     if (slot >= SPOT_CARD0 ? app_dock_card(spot_name(slot)) : app_dock(dock_app_name(slot))) return;
     if (slot >= SPOT_CARD0) { con_quiet = 1; uart_puts("spotlight: "); uart_puts(spot_name(slot)); uart_puts(" would not load\n"); return; }   /* 6.53.0: gone from the card, or a bad image */   /* slot 1 is the Burrow tile: the file window, called Finder on the Pi */   /* Calendar, Notes, Music and Books: user/NAME.c at EL0, in its own window */
-    if (slot == 7) { ask_prefill("sam "); pane_open(&term_p); sam_fill(1); ask_redraw(); con_quiet = 1; uart_puts("dock Samantha: sam ready\n"); return; }   /* 3.9.8: the Samantha tile is the Terminal with `sam ` already typed */
+    if (slot == 7) { pane_open(&term_p); sam_open(); con_quiet = 1; uart_puts("dock Samantha: sam ready\n"); return; }   /* 30.28.0: her face at once. From 3.9.8 it typed `sam ` and waited for Enter, and nobody knew to press it (Joshua: "I haven't seen her face on the pi yet") */
     if (slot == 6) { pane_open(&term_p); return; }   /* dock_names[6], Terminal: the command line, in front of an open Calculator */
     console_open();
     uart_puts("dock "); uart_puts(dock_names[slot]); uart_puts(": not on ARM yet\n");
