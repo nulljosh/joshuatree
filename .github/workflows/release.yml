@@ -85,8 +85,10 @@ jobs:
           make -C arch/arm64 pi PLANKC_APP="$RUNNER_TEMP/PLANKC.APP"
           cp arch/arm64/kernel8.img kernel8.img
           shasum -a 256 kernel8.img > kernel8.img.sha256
-          # 9.3.0: what a Pi's `update` reads first: the version, then the roadmap's Latest line (the next step, or tools/update-sign.sh, adds kernel8.sig)
-          { tr -d ' \n' < VERSION; echo; sed -n 's/^\*\*Latest\*\*: [0-9.]*: //p' docs/ROADMAP.md | head -1; } > version.txt
+          # 9.3.0: what a Pi's `update` reads first: the version, then a line on what is new (the next step, or tools/update-sign.sh, adds kernel8.sig).
+          # 30.29.1: that line is this release's own title ("30.28.0: her face in one click (#1454)" -> "her face in one click"), not the roadmap's
+          # Latest line, which names the major version and read "She hears you." for every 30.x. update.c keeps 95 bytes of it.
+          { tr -d ' \n' < VERSION; echo; git log -1 --format=%s | sed -E 's/^[0-9.]+: //; s/ \(#[0-9]+\)$//'; } > version.txt
           # 10.0.0 audit: browser.c fetches into at most 6 MiB (RAW_MAX, 4 until 15.2.2), headers included. Over the cap the kernel is not attached, so
           # Joshua never signs it and Pis say "not signed yet" rather than fail the download; the job goes red to say so
           size=$(stat -c%s kernel8.img)
