@@ -13,6 +13,8 @@
    24.2.0: the Pi build (pi-jtboot.elf, PI_BUILD) reads the card through emmc.c, prints on the mini UART, asks the
    firmware's mailbox for the card clock, and loads the Pi kernel at 0x80000, where the firmware would have; it is linked at
    0x1F000000 (config.txt's kernel_address for it) and keeps the other cores on the firmware's spin table (boot0.S).
+   30.32.0: before it touches the card it listens on the serial line for a quarter second. tools/serial-load.py on a computer
+   answers with a kernel and its signature, which starts from memory after the same check (serial_load below).
    tools/checks/arm64-jtboot-check.py runs both, the Pi one on QEMU's raspi4b. */
 #include "kmain.h"
 #include "emmc.h"
@@ -49,6 +51,14 @@ void uart_putc(char c) {
     for (unsigned n = 0; !(R(MU_LSR) & 0x20); n++) if (n > 2000000) return;
     R(MU_IO) = (unsigned)(unsigned char)c;
 }
+static int uart_rx(void) { return R(MU_LSR) & 1 ? (int)(R(MU_IO) & 0xFF) : -1; }
+/* 30.32.0: eight times the console's 115200 for a kernel's bytes, from the divisor the firmware left, and back. */
+static void uart_fast(int on) {
+    static unsigned slow;
+    for (unsigned n = 0; !(R(MU_LSR) & 0x40); n++) if (n > 2000000) break;   /* the last byte has left */
+    if (on) { slow = R(MU_BAUD); if (!slow) slow = 270; R(MU_BAUD) = (slow + 5) / 8 - 1; }
+    else R(MU_BAUD) = slow;
+}
 /* emmc.c asks the firmware for the card's base clock: main.c's mailbox call, the MMU off so no cache upkeep. */
 volatile unsigned mbox[36] __attribute__((aligned(64)));
 unsigned mbox_clock_rate(unsigned id) {
@@ -66,12 +76,14 @@ unsigned mbox_clock_rate(unsigned id) {
 }
 void kx(unsigned v) { int i = 28; while (i > 0 && !(v >> i)) i -= 4; for (; i >= 0; i -= 4) uart_putc("0123456789abcdef"[(v >> i) & 15]); }
 #else
-void uart_init(void) {}
+void uart_init(void) { R(UART_BASE + 0x2C) = 0x70; R(UART_BASE + 0x30) = 0x301; }   /* 8 bits with FIFOs; on, both ways */
 void uart_putc(char c) {
     if (c == '\n') uart_putc('\r');
     while (R(UART_BASE + 0x18) & 0x20) ;
     R(UART_BASE) = (unsigned)(unsigned char)c;
 }
+static int uart_rx(void) { return R(UART_BASE + 0x18) & 0x10 ? -1 : (int)(R(UART_BASE) & 0xFF); }
+static void uart_fast(int on) { (void)on; }   /* QEMU's line has no speed */
 #endif
 void uart_puts(const char *s) { while (*s) uart_putc(*s++); }
 void uart_dec(unsigned v) { char b[12]; int i = 11; b[i] = 0; do { b[--i] = (char)('0' + v % 10); v /= 10; } while (v); uart_puts(b + i); }
@@ -129,9 +141,95 @@ static void boot_old(const char *why, unsigned long x0) {
     if (n == -2) stop("OS.OLD does not match its signature either");
     start("OS.OLD", n, x0);
 }
+/* 30.32.0: a kernel over the serial line, from tools/serial-load.py. The computer repeats "JTLOAD1\n" until jtboot answers with
+   a line, then both go to 921600 baud. "JTHEAD1\n" brings the image's length, the signature's and their CRC-32; then the
+   image and the signature after it come in blocks: number, 4 KiB (the last one padded), CRC-32 of both. Each gets a K, or
+   an R to have it again. Numbers are little endian. Nothing is written to the card, and a kernel whose signature fails
+   never runs: the card's starts instead. */
+#define BLOCK 4096u
+static unsigned long now(void) { unsigned long v; __asm__ volatile ("isb\n mrs %0, cntpct_el0" : "=r"(v)); return v; }
+static unsigned long in_ms(unsigned n) { unsigned long f; __asm__ volatile ("mrs %0, cntfrq_el0" : "=r"(f)); return now() + f / 1000 * n; }
+static int uart_getc(unsigned wait) {   /* a byte, -1 when none came in wait ms */
+    unsigned long end = in_ms(wait);
+    do { int c = uart_rx(); if (c >= 0) return c; } while (now() < end);
+    return -1;
+}
+static int hear(const char *magic, unsigned wait) {   /* magic's 8 bytes, whatever came before them */
+    unsigned long end = in_ms(wait);
+    for (unsigned m = 0; now() < end; ) {
+        int c = uart_getc(1);
+        if (c < 0) continue;
+        m = c == magic[m] ? m + 1 : c == magic[0] ? 1 : 0;
+        if (m == 8) return 1;
+    }
+    return 0;
+}
+static int hear_bytes(unsigned char *p, unsigned n) {
+    for (unsigned i = 0; i < n; i++) { int c = uart_getc(1000); if (c < 0) return 0; p[i] = (unsigned char)c; }
+    return 1;
+}
+static unsigned le32(const unsigned char *p) { return p[0] | (unsigned)p[1] << 8 | (unsigned)p[2] << 16 | (unsigned)p[3] << 24; }
+static unsigned crc32(const unsigned char *p, unsigned n) {
+    unsigned c = ~0u;
+    for (unsigned i = 0; i < n; i++) { c ^= p[i]; for (int k = 0; k < 8; k++) c = c >> 1 ^ (c & 1 ? 0xEDB88320u : 0); }
+    return ~c;
+}
+static long serial_take(unsigned *siglen) {   /* the image into OS_LOAD and its signature into sig: its length, -1 when it did not all come */
+    static unsigned char b[BLOCK + 8];
+    for (unsigned bad = 0;; bad++) {
+        if (bad == 10 || !hear("JTHEAD1\n", 5000)) return -1;
+        if (hear_bytes(b, 12) && crc32(b, 8) == le32(b + 8)) break;
+        uart_putc('R');
+    }
+    unsigned len = le32(b), sl = le32(b + 4);
+    if (!len || len >= OS_MAX - 2 * BLOCK || sl < APPSIG_MIN || sl > APPSIG_MAX) return -1;
+    uart_putc('K');
+    unsigned char *to = (unsigned char *)OS_LOAD;
+    for (unsigned i = 0, bad = 0, blocks = (len + sl + BLOCK - 1) / BLOCK; i < blocks; ) {
+        if (hear_bytes(b, sizeof b) && crc32(b, BLOCK + 4) == le32(b + BLOCK + 4)) {
+            unsigned at = le32(b);
+            if (at == i) { for (unsigned k = 0; k < BLOCK; k++) to[i * BLOCK + k] = b[4 + k]; i++; bad = 0; }
+            else if (at + 1 != i) return -1;   /* the block before again: its K was lost, so only say K */
+            uart_putc('K');
+        } else {
+            if (++bad == 10) return -1;
+            for (unsigned k = 0; k < 1u << 20 && uart_getc(50) >= 0; k++) ;   /* what is left of it */
+            uart_putc('R');
+        }
+    }
+    for (unsigned k = 0; k < sl; k++) sig[k] = to[len + k];
+    *siglen = sl;
+    return len;
+}
+static void serial_load(unsigned long x0) {   /* returns when there is nothing to start: the card's turn */
+    if (!hear("JTLOAD1\n", 250)) return;
+    uart_puts("jtboot: a kernel over serial, at 921600 baud\n");
+    uart_fast(1);
+    unsigned sl = 0;
+    long n = serial_take(&sl);
+    for (unsigned long end = in_ms(300); now() < end; ) ;   /* the computer goes back to 115200 too */
+    uart_fast(0);
+    if (n < 0) { uart_puts("jtboot: the serial kernel did not all arrive; starting from the card\n"); return; }
+    if (!appsig_os_ok((const void *)OS_LOAD, (unsigned long)n, sig, sl)) {
+        uart_puts("jtboot: the serial kernel refused, it does not match its signature; starting from the card\n");
+        return;
+    }
+    /* OS.TRY is the card's own new kernel, and a kernel that runs clears it (update.c). This one must not vouch for that
+       one, so the card's gets its one try again on the next start. */
+    int card = 1;
+#ifndef PI_BUILD
+    card = virtio_blk_init();
+#endif
+    if (card && sd_mount() && jt_has("OS.TRY")) {
+        if (sd_write("OS.NEW", "1", 1) != 1) stop("the card did not take OS.NEW");
+        sd_remove("OS.TRY");
+    }
+    start("the serial kernel", n, x0);
+}
 void boot0_main(unsigned long x0) {
     uart_init();
     uart_puts("jtboot: " JT_VERSION ", checking the kernel before it runs\n");
+    serial_load(x0);
 #ifndef PI_BUILD
     if (!virtio_blk_init()) stop("no card");
 #endif

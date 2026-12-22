@@ -14,9 +14,14 @@ release.yml signs a release). QEMU loads jtboot.elf; the card (tools/checks/sdca
   6. (24.2.0) The Pi's jtboot (pi-jtboot.elf) on QEMU's raspi4b, the card on its SD slot: a signed kernel8.img as OS.IMG
      starts at 0x80000 and brings its other three cores up through the spin table jtboot kept them on; a flipped byte is
      refused and OS.OLD starts instead.
+  7. (30.32.0) A kernel over the serial line, sent by tools/serial-load.py through a relay that damages one byte on the way: the
+     block goes again and the kernel (a small one that prints a line) runs, on virt and on raspi4b, with a card whose own
+     new kernel is on its one try: OS.TRY is OS.NEW again, so the serial kernel cannot vouch for it. One with a flipped
+     byte under a good signature is refused and the card's kernel starts.
 Discriminating: make boot0.c's load skip appsig_os_ok and 2 and 3 start the flipped kernel; drop the OS.TRY test and 4
-never rolls back; drop update_tick's clear and 5 leaves OS.TRY. Skips without clang, ld.lld, QEMU, mtools or openssl."""
-import os, shutil, subprocess, sys, time
+never rolls back; drop update_tick's clear and 5 leaves OS.TRY; skip serial_load's appsig_os_ok and 7c runs the flipped
+one, or its CRC and 7a and 7b are refused. Skips without clang, ld.lld, QEMU, mtools or openssl."""
+import os, shutil, socket, subprocess, sys, threading, time
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -65,17 +70,19 @@ def fresh(files):
     mt("mmd", "::JT")
     for k, v in files.items(): put(k, v)
 
-def boot(secs, until=None, pi=False):
+def boot(secs, until=None, pi=False, serial=None):
     log = tmp / "uart"
     if log.exists(): log.unlink()
+    line = serial or "file:" + str(log)
     if pi:   # the Pi's console is the mini UART, QEMU's second serial port
-        cmd = ["qemu-system-aarch64", "-machine", "raspi4b", "-display", "none", "-serial", "null", "-serial", "file:" + str(log),
+        cmd = ["qemu-system-aarch64", "-machine", "raspi4b", "-display", "none", "-serial", "null", "-serial", line,
                "-kernel", str(arch / "pi-jtboot.elf"), "-drive", "if=none,id=card,file=%s,format=raw" % card, "-device", "sd-card,drive=card,bus=/generic-sdhci/sd-bus"]
     else:
         cmd = ["qemu-system-aarch64", "-machine", "virt", "-cpu", "cortex-a72", "-m", "256", "-global", "virtio-mmio.force-legacy=false",
                "-nic", "none", "-device", "ramfb", "-device", "virtio-keyboard-device",
                "-drive", "if=none,id=card,file=%s,format=raw" % card, "-device", "virtio-blk-device,drive=card",
-               "-display", "none", "-serial", "file:" + str(log), "-kernel", str(arch / "jtboot.elf")]
+               "-display", "none", "-serial", line, "-kernel", str(arch / "jtboot.elf")]
+    if serial: return cmd
     q = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     end = time.time() + secs
     try:
@@ -123,6 +130,69 @@ fresh({"OS.IMG": pi_bad, "OS.SIG": pi_sig, "OS.OLD": pi, "OS.OSG": pi_sig})
 out = boot(60, PIUP, pi=True)
 check("6b. raspi4b: a flipped byte is refused and OS.OLD starts", "OS.IMG refused, it does not match its signature" in out and "jtboot: starting OS.OLD" in out and PIUP in out, out[-900:])
 
+# 7. over the serial line: the tool, a relay that can damage a byte, and QEMU, which waits for the relay before it starts
+RAN = "the serial kernel ran"
+def tiny(uart):   # prints RAN and stops; 70,001 bytes, so it takes many blocks and does not end on one
+    (tmp / "t.S").write_text(".text\n movz x1, #%d, lsl #16\n movk x1, #%d\n adr x0, 3f\n1: ldrb w2, [x0], #1\n cbz w2, 2f\n str w2, [x1]\n b 1b\n2: b 2b\n3: .asciz \"%s\\n\"\n"
+                             % (uart >> 16, uart & 0xFFFF, RAN))
+    run("clang", "-target", "aarch64-none-elf", "-c", tmp / "t.S", "-o", tmp / "t.o")
+    run("ld.lld", "--oformat", "binary", "-Ttext=0", "-e", "0", "-o", tmp / "t.bin", tmp / "t.o")
+    code = (tmp / "t.bin").read_bytes()
+    return code + bytes(i * 7 & 0xFF for i in range(70001 - len(code)))
+def relay(server, line, damage):
+    a = server.accept()[0]
+    b = socket.socket(socket.AF_UNIX)
+    for _ in range(100):
+        try: b.connect(line); break
+        except OSError: time.sleep(0.1)
+    def pump(src, dst, damage):
+        n = -1   # bytes since the header
+        try:
+            while True:
+                d = bytearray(src.recv(4096))
+                if not d: break
+                if n < 0 and b"JTHEAD1\n" in d: n = 0
+                if n >= 0:
+                    if damage and n <= 20000 < n + len(d): d[20000 - n] ^= 1
+                    n += len(d)
+                dst.sendall(d)
+        except OSError: pass
+        for s in (src, dst):
+            try: s.shutdown(socket.SHUT_RDWR)
+            except OSError: pass
+    threading.Thread(target=pump, args=(b, a, False), daemon=True).start()
+    pump(a, b, damage)
+def serial(img, sg, until, pi=False, damage=False):   # the console, and what the tool said
+    line, wire = str(tmp / "q.sock"), str(tmp / "w.sock")
+    for p in (line, wire):
+        if os.path.exists(p): os.unlink(p)
+    (tmp / "s.img").write_bytes(img); (tmp / "s.sig").write_bytes(sg)
+    server = socket.socket(socket.AF_UNIX); server.bind(wire); server.listen(1)
+    threading.Thread(target=relay, args=(server, line, damage), daemon=True).start()
+    q = subprocess.Popen(boot(0, pi=pi, serial="unix:%s,server=on,wait=on" % line), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    con, said = tmp / "con", tmp / "said"
+    with open(con, "wb") as c, open(said, "wb") as e:
+        t = subprocess.Popen([sys.executable, str(root / "tools/serial-load.py"), wire, str(tmp / "s.img"), "--sig", str(tmp / "s.sig")], stdout=c, stderr=e)
+        end = time.time() + 60
+        while time.time() < end and until not in con.read_text(errors="replace") and t.poll() is None and q.poll() is None: time.sleep(0.2)
+        for p in (t, q): p.kill(); p.wait()
+    server.close()
+    return con.read_text(errors="replace"), said.read_text(errors="replace")
+
+for n, name, pi_line, uart in (("7a", "virt", False, 0x09000000), ("7b", "raspi4b", True, 0xFE215040)):
+    img = tiny(uart)
+    fresh({"OS.IMG": hang, "OS.SIG": hang_sig, "OS.TRY": b"1"})
+    out, said = serial(img, sign(img), RAN + "\n", pi_line, damage=True)
+    check(n + ". %s: a signed kernel over the serial line runs, a damaged block sent again" % name,
+          "jtboot: starting the serial kernel, %d bytes, signature good" % len(img) in out and RAN in out and "blocks sent again" in said and " 0 blocks sent again" not in said, out[-500:] + said[-400:])
+    check(n + ". %s: the card's own new kernel has its try back" % name, get("OS.TRY") is None and get("OS.NEW") is not None)
+img = tiny(0x09000000)
+flipped = bytearray(img); flipped[50000] ^= 0x01
+fresh({"OS.IMG": hang, "OS.SIG": hang_sig})
+out, said = serial(bytes(flipped), sign(img), "jtboot: starting OS.IMG, 4096 bytes, signature good")
+check("7c. a serial kernel that does not match its signature is refused and the card's starts",
+      "the serial kernel refused, it does not match its signature" in out and "jtboot: starting OS.IMG, 4096 bytes" in out and RAN not in out, out[-500:] + said[-400:])
+
 if fails:
     print("FAIL: %d of the jtboot checks failed" % len(fails)); sys.exit(1)
-print("PASS: jtboot starts only a signed kernel, on virt and on the Pi's raspi4b: a flipped byte is refused (OS.OLD starts, or nothing does), and a new kernel that hangs rolls back to the last good one while one that runs clears its try")
+print("PASS: jtboot starts only a signed kernel, on virt and on the Pi's raspi4b: a flipped byte is refused (OS.OLD starts, or nothing does), and a new kernel that hangs rolls back to the last good one while one that runs clears its try; a signed one over the serial line runs and an unsigned one does not")
