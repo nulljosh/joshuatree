@@ -77,13 +77,15 @@ HOSTILE = ("have 1\nnear Van\x01couver\n" + "".join(f"q 3{i % 10} {100 + i} {i} 
 SCENARIOS = {"live": GOOD.encode(), "hostile": HOSTILE, "have0": b"have 0\nnear Vancouver\nq 40 10 5 a decoy row after have 0\n"}
 SCENARIOS["alert"] = b"have 0\n"   # 18.11.1, after the dict it joins
 
-current = {"body": b"", "wx": b"", "quotes": b"", "paths": []}
+# 30.30.0: the fear and greed score from /api/mood: a real one, one out of range, and a decoy after "have 0"
+MOOD = {"live": b"have 1\nmood 31\n", "hostile": b"have 1\nmood 250\n", "have0": b"have 0\nmood 12\n"}
+current = {"body": b"", "wx": b"", "quotes": b"", "mood": b"", "paths": []}
 class Stub(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def do_GET(self):
         current["paths"].append(self.path)
-        ok = self.path in ("/api/quakes", "/api/wxalerts") or (self.path == "/api/quotes" and current["quotes"])
-        body = {"/api/quakes": current["body"], "/api/wxalerts": current["wx"], "/api/quotes": current["quotes"]}.get(self.path, b"") if ok else b""
+        ok = self.path in ("/api/quakes", "/api/wxalerts") or (self.path == "/api/mood" and current["mood"]) or (self.path == "/api/quotes" and current["quotes"])
+        body = {"/api/quakes": current["body"], "/api/wxalerts": current["wx"], "/api/quotes": current["quotes"], "/api/mood": current["mood"]}.get(self.path, b"") if ok else b""
         self.send_response(200 if ok else 404); self.send_header("Content-Type", "text/plain")
         self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
 srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Stub); srv.daemon_threads = True
@@ -99,7 +101,7 @@ def run(name):
     for f in (log, dump):
         try: os.remove(f)
         except FileNotFoundError: pass
-    current["body"] = SCENARIOS[name]; current["wx"] = WX[name]; current["quotes"] = QUOTES.get(name, b""); current["paths"].clear()
+    current["body"] = SCENARIOS[name]; current["wx"] = WX[name]; current["quotes"] = QUOTES.get(name, b""); current["mood"] = MOOD.get(name, b""); current["paths"].clear()
     port = free_port()
     q = subprocess.Popen(["qemu-system-i386", "-nic", "none", "-kernel", "kernel.elf", "-display", "none", "-vga", "std", "-no-reboot",
                           "-qmp", f"tcp:127.0.0.1:{port},server,nowait", "-serial", "file:" + log,
@@ -147,6 +149,11 @@ def run(name):
         if "/api/quakes" not in current["paths"]: bad("the stub never saw GET /api/quakes")
         if not wait("epiphany: warnings fetch ", 20): bad("Epiphany never fetched /api/wxalerts")
         if "/api/wxalerts" not in current["paths"]: bad("the stub never saw GET /api/wxalerts")
+        if name != "alert":   # 30.30.0: the gauge is live only for a score from 0 to 100 under "have 1"
+            if "/api/mood" not in current["paths"]: bad("the stub never saw GET /api/mood")
+            got = re.search(r"epiphany: mood (\d+)", serial())
+            if name == "live" and (not got or got.group(1) != "31"): bad(f'expected "epiphany: mood 31", got {got and got.group(0)}')
+            if name != "live" and got: bad(f"a score that should be refused was taken: {got.group(0)}")
         if name == "live":
             if not wait("epiphany: quakes 3 near Vancouver", 10): bad('expected "epiphany: quakes 3 near Vancouver"')
             if not wait("epiphany: warnings 2 near Vancouver", 10): bad('expected "epiphany: warnings 2 near Vancouver"')
