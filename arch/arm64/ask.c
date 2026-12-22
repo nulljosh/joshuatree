@@ -1053,7 +1053,7 @@ static void tlog(const char *a, const char *b) {              /* "tui| a b" to t
     o[n++] = '\n'; o[n] = 0;
     tui_log(o);
 }
-static unsigned tui_body(void) { unsigned r = (unsigned)con_rows_total(); return r > 2 ? r - 2 : r ? 1 : 20; }   /* history rows: the window less the header and its rule */
+static unsigned tui_body(void) { unsigned r = (unsigned)con_rows_total(); return r ? r : 20; }   /* 30.29.2: every row is history; the header and its rule are gone (Joshua: "just the chat and her") */
 static unsigned tui_total(void) { return tui_n + (sam_state ? 1 : 0); }                                           /* the thinking marker is a row too */
 static void tui_paint(int full) {
     static char head[TUI_W + 8], rule[TUI_W + 8], think[TUI_W + 8];
@@ -1073,9 +1073,8 @@ static void tui_paint(int full) {
     unsigned max_up = total > body ? total - body : 0;
     if (tui_up > max_up) tui_up = max_up;
     unsigned end = total - tui_up, start = end > body ? end - body : 0;
-    rows[0] = head; rows[1] = rule;
-    for (unsigned r = 2; r < R && r < 96; r++) { rows[r] = 0; mine[r] = 0; }
-    for (unsigned i = start; i < end && 2 + (i - start) < 96; i++) { rows[2 + (i - start)] = i < tui_n ? tui_h[i] : think; mine[2 + (i - start)] = i < tui_n && tui_by[i]; }
+    for (unsigned r = 0; r < R && r < 96; r++) { rows[r] = 0; mine[r] = 0; }
+    for (unsigned i = start; i < end && i - start < 96; i++) { rows[i - start] = i < tui_n ? tui_h[i] : think; mine[i - start] = i < tui_n && tui_by[i]; }
     con_tui_rows(rows, mine, R < 96 ? R : 96);
     { unsigned same = 1, i = 0; for (; head[i] || tui_head_last[i]; i++) if (head[i] != tui_head_last[i]) { same = 0; break; }
       if (!same || full) { for (i = 0; head[i]; i++) tui_head_last[i] = head[i]; tui_head_last[i] = 0; tlog("head ", head); } }
@@ -1455,7 +1454,6 @@ static int vm_key(unsigned code, unsigned value) {   /* from ask_key, before the
     if (value) {                                                   /* down */
         if (vm_state == 1 && now - vm_t <= VM_TAP_TICKS) { vm_state = 2; vm_one = 0; vm_t = now; return 0; }   /* the space is typed; swallowed if the hold comes */
         if (vm_state >= 2) return 1;                               /* repeats while held */
-        if (tui_on && !ac->len) { vm_state = 2; vm_one = 1; vm_t = now; return 0; }   /* 30.19.0: nothing typed in her window, so one hold is enough */
         vm_state = 0; return 0;
     }
     if (vm_state == 3) { vm_state = 4; return 1; }                /* released: ask_poll sends */
