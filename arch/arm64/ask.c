@@ -213,10 +213,10 @@ int ask_char(unsigned code) {   /* main.c's Calculator and Spotlight: same map, 
     int up = plain[code] >= 'a' && plain[code] <= 'z' ? shift != caps : shift;
     return up ? shifted[code] : plain[code];
 }
-void ask_prefill(const char *s) {   /* main.c: the Samantha tile types `sam ` on an empty line, so the next word is the question */
-    if (ac->len || ac->pending || sam_state || pw_on) return;
-    while (*s && ac->len < ASK_MAX) ac->line[ac->len++] = *s++;
-    ac->line[ac->len] = 0;
+void ask_redraw(void);
+void sam_open(void) {   /* windows.c: her dock tile, Spotlight and the Launchpad. A question typed and not yet sent is dropped, as `sam` on its own would */
+    if (pw_on || ac->pending || tui_on || sam_state) { ask_redraw(); return; }   /* a password being asked, or she is here already */
+    tui_enter();
 }
 void ask_redraw(void) { if (tui_on) tui_paint(1); else prompt_row(ac->line, ac->len); }   /* prompt_row stars out a password */   /* main.c: the Terminal was reopened, put the line being typed back */
 

@@ -308,13 +308,12 @@ static unsigned dots_shown;   /* 4.26.0: the slots whose running-app dot is on t
 int dock_under, dock_under_top;
 static int band_dirty, hov = -1;
 void dock_band_touch(void) { band_dirty = 1; }
+static int tiles_draw(void);
 void dock_paint(void) {
     dots_shown = 0;
     if (dock_under) { band_dirty = 1; return; }   /* a fresh dock has none: dock_dots_tick draws them again on the next pass */
     gui_draw_dock_tray();
-    int drawn = 0;
-    for (int slot = 0; slot < dock_count; slot++) drawn += dock_tile(slot, 1);
-    uart_puts("M1d dock "); uart_dec((unsigned)drawn); uart_puts(" icons\n");
+    uart_puts("M1d dock "); uart_dec((unsigned)tiles_draw()); uart_puts(" icons\n");
 }
 /* Slice 3: the hover label, the i386 one (gui_draw_dock_label). The first hover keeps a copy of the dock's band, so
    moving to another slot or to none puts the plain band back before the next label; nothing is allocated until then.
@@ -631,18 +630,23 @@ void dock_band_mode(int on) {   /* windows.c has just made the strip wallpaper a
     dock_under = on; dock_under_top = dock_strip_top(); band_dirty = on;
     if (!on) dock_paint();
 }
-static void rest_draw(void) {   /* the dock at rest: its tray, tiles, dots and the label, from the tiles magnify keeps */
-    int size = DOCK_ICON, y = gui_dock_y0() + DOCK_PAD + size;
-    gui_draw_dock_tray();
+static int tiles_draw(void) {   /* every tile at rest, from the ones magnify keeps (30.28.0: dock_paint too, which decoded every icon again each time an app with no tile opened or closed) */
+    int size = DOCK_ICON, y = gui_dock_y0() + DOCK_PAD + size, drawn = 0;
+    cal_shown = cal_today();
     for (int i = 0; i < dock_count; i++) {
         unsigned *tile = mag_tile_at(i, size * (int)window_scale());
-        if (!tile) dock_tile(i, 1);
-        else { gui_draw_icon_shadow(gui_slot_x(i) + size / 2, y, size); gui_blit_tile(tile, gui_slot_x(i), y - size, size, gui_tray); }
+        if (!tile) { drawn += dock_tile(i, 1); continue; }
+        gui_draw_icon_shadow(gui_slot_x(i) + size / 2, y, size); gui_blit_tile(tile, gui_slot_x(i), y - size, size, gui_tray); drawn++;
     }
+    return drawn;
+}
+static void rest_draw(void) {   /* the dock at rest: its tray, tiles, dots and the label */
+    gui_draw_dock_tray();
+    tiles_draw();
     for (int i = 0; i < dock_count; i++) if (dots_shown >> i & 1) gui_draw_dock_dot(i);
     if (hov < 0 || hov >= dock_count) return;
     if (reader_on) gui_draw_dock_label((int)(fb_w / window_scale()) / 2, gui_dock_y0(), reader_line(hov));
-    else gui_draw_dock_label(gui_slot_x(hov) + size / 2, gui_dock_y0(), dock_tile_label(hov));
+    else gui_draw_dock_label(gui_slot_x(hov) + DOCK_ICON / 2, gui_dock_y0(), dock_tile_label(hov));
 }
 static unsigned long band_last, hint_until;
 void full_hint(void) { hint_until = mag_ms() + 3500; band_dirty = 1; }   /* how to leave full screen, for a moment, where the dock was */
