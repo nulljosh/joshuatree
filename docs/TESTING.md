@@ -182,5 +182,6 @@ Everything here runs on the Pi by itself (Joshua, 2026-11-30: nothing may need t
 162. **A light for every open app (30.25.0).** Open Vancouver Vice: its picture shows in the dock beside the Trash with a light under it, and the dock widens. Open Snake too: both are there. Press the yellow dot: the window goes into its own tile, and a click on the tile brings it back. Close them: the dock is as it was.
 163. **Toroid's rules (30.26.0).** Open Toroid and press `n` a few times: the name of the rule shows by the generation and the board behaves differently (Seeds flickers, Life without Death fills in). Press `v`: the cells turn blue, orange, pink, then a rainbow.
 164. **Clock's stopwatch and timers (30.27.0).** Open Clock. Press Space, wait, press L twice, press Space: the stopwatch counts in tenths and the laps are listed. Press 1: a one minute timer counts down in the window, and when it is up the menu bar says so and the chime plays three times. R clears the stopwatch, Backspace stops a timer.
+165. **Her face in one click (30.28.0).** Click Samantha in the dock: her face opens, with nothing to press. Then type `sched` in the Terminal, open an app that lags, type `sched` again, and send what it says.
 
 Steps 1 to 3 are 10.0. Step 4 is 9.0's touch screen. Steps 5 to 9 are the 8.x fixes.
