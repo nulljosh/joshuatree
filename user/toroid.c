@@ -28,6 +28,12 @@
  * repo's own tests by tools/checks/toroid-life-check.py. A stamp writes
  * "toroid: stamp NAME" to serial.
  *
+ * 30.26.0, caught up again (Toroid 1.1.0): n turns to the next of its seven
+ * rules (Conway's Life, HighLife, Day and Night, Seeds, Maze, Replicator,
+ * Life without Death) and v to the next of five colours for live cells
+ * (ours, then its blue, orange, pink and rainbow). A turn of the rule
+ * writes "toroid: rule NAME" to serial, a colour "toroid: colour NAME".
+ *
  * The backquote key (`) is the deliberate crash, same as Keyrate: a write
  * through a null pointer, a page fault at ring 3, reaped by the kernel.
  * tools/checks/ring3toroid-check.py presses it on purpose.
@@ -61,7 +67,26 @@ static int dark JT_DATA;
 
 static struct jt_window_info win JT_DATA = {0, 0, 0, 0};
 static struct tl_board B JT_DATA = {0, 0, 0, {{0}}, {{0}}};
-static int tr_paused JT_DATA = 0, tr_speed JT_DATA = 12, tr_pat JT_DATA = -1;
+static int tr_paused JT_DATA = 0, tr_speed JT_DATA = 12, tr_pat JT_DATA = -1, tr_col JT_DATA = 0;
+#define TR_COLOURS 5
+static const char *const TR_COLOUR[TR_COLOURS] = {"Mint", "Blue", "Orange", "Pink", "Rainbow"};
+static unsigned tr_hue(int k, int of) {   /* the rainbow: once round the wheel from corner to corner, never dim */
+    int h = of > 0 ? k * 1530 / of : 0, s = h / 255 % 6, f = h % 255, lo = 70, up = lo + (255 - lo) * f / 255, dn = 255 - (255 - lo) * f / 255;
+    int r = s == 0 || s == 5 ? 255 : s == 1 ? dn : s == 4 ? up : lo, g = s == 1 || s == 2 ? 255 : s == 0 ? up : s == 3 ? dn : lo, b = s == 3 || s == 4 ? 255 : s == 2 ? up : s == 5 ? dn : lo;
+    return (unsigned)(r << 16 | g << 8 | b);
+}
+static unsigned tr_cell(int x, int y) {
+    return tr_col == 1 ? 0x004DA3FFu : tr_col == 2 ? 0x00FF9F0Au : tr_col == 3 ? 0x00FF7AB8u : tr_col == 4 ? tr_hue(x + y, B.w + B.h) : 0x0034D399u;
+}
+static unsigned tr_lit(unsigned c) { return ((c >> 1) & 0x007F7F7Fu) + 0x00808080u; }   /* halfway to white: the light along a cell's top */
+static void tr_say(const char *what, const char *name) {
+    char l[56]; int n = 0; const char *p = "toroid: ";
+    while (*p) l[n++] = *p++;
+    while (*what) l[n++] = *what++;
+    l[n++] = ' ';
+    while (*name && n < 54) l[n++] = *name++;
+    l[n++] = '\n'; jt_write(1, l, (unsigned)n);
+}
 static unsigned tr_seed JT_DATA = 2463534242u;
 
 static unsigned tr_rand(void) { tr_seed ^= tr_seed << 13; tr_seed ^= tr_seed >> 17; tr_seed ^= tr_seed << 5; return tr_seed; }
@@ -96,8 +121,9 @@ static void tr_draw(void) {
     rect(TR_PAD, TR_TOP, B.w * TR_CELL, B.h * TR_CELL, BOARD);
     for (int y = 0; y < B.h; y++) for (int x = 0; x < B.w; x++)
         if (tl_get(&B, x, y)) {
-            rect(TR_PAD + x * TR_CELL + 1, TR_TOP + y * TR_CELL + 1, TR_CELL - 2, TR_CELL - 2, CELL);
-            rect(TR_PAD + x * TR_CELL + 2, TR_TOP + y * TR_CELL + 1, TR_CELL - 4, 1, CELLHI);
+            unsigned c = tr_col ? tr_cell(x, y) : CELL;
+            rect(TR_PAD + x * TR_CELL + 1, TR_TOP + y * TR_CELL + 1, TR_CELL - 2, TR_CELL - 2, c);
+            rect(TR_PAD + x * TR_CELL + 2, TR_TOP + y * TR_CELL + 1, TR_CELL - 4, 1, tr_col ? tr_lit(c) : CELLHI);
         }
     int ly = (int)win.height - 30;
     rect(TR_PAD, ly - 2, (int)win.width - 2 * TR_PAD, 20, BG);
@@ -107,10 +133,13 @@ static void tr_draw(void) {
     utoa10((unsigned)tr_speed, num);
     x = text("   ", x, ly, HINT); x = text(num, x, ly, HINT); x = text("/s", x, ly, HINT);
     if (tr_pat >= 0) { x = text("   ", x, ly, HINT); x = jt_text_draw(&win, JT_FACE_BOLD, x, ly, AMBERHI, TL_PATTERNS[tr_pat].name); }
+    if (B.rule) { x = text("   ", x, ly, HINT); x = jt_text_draw(&win, JT_FACE_BOLD, x, ly, AMBERHI, TL_RULES[B.rule].name); }
     if (tr_paused) x = text("   paused", x, ly, HINT);
-    {   const char *h = "1-6 patterns   +/- speed   space pause   r reseed   c clear   esc closes";
+    {   const char *h = "1-6 patterns   n rule   v colour   +/- speed   space pause   r reseed   c clear";
+        int hx0 = (int)win.width - TR_PAD - jt_text_width(JT_FACE_BODY, h);
+        if (hx0 < x + 24) h = "1-6 patterns   n rule   v colour   +/- speed   space pause";
         int hx = (int)win.width - TR_PAD - jt_text_width(JT_FACE_BODY, h);
-        if (hx < x + 24) { h = "1-6  +/-  space  s  r  c  esc"; hx = (int)win.width - TR_PAD - jt_text_width(JT_FACE_BODY, h); }
+        if (hx < x + 24) { h = "1-6  n  v  +/-  space  r  c"; hx = (int)win.width - TR_PAD - jt_text_width(JT_FACE_BODY, h); }
         if (hx >= x + 24) text(h, hx, ly, HINT);
     }
 }
@@ -174,6 +203,8 @@ void _start(int argc, char **argv) {
                     while (*q) l[n++] = *q++;
                     l[n++] = '\n'; jt_write(1, l, (unsigned)n);
                 }
+                else if (ev.a == 'n') { B.rule = (B.rule + 1) % TL_RULE_N; tr_say("rule", TL_RULES[B.rule].name); }
+                else if (ev.a == 'v') { tr_col = (tr_col + 1) % TR_COLOURS; tr_say("colour", TR_COLOUR[tr_col]); }
                 else if ((ev.a == '+' || ev.a == '=') && tr_speed < 60) tr_speed = tr_speed < 10 ? tr_speed + 1 : tr_speed + 5 > 60 ? 60 : tr_speed + 5;
                 else if (ev.a == '-' && tr_speed > 1) tr_speed = tr_speed <= 10 ? tr_speed - 1 : tr_speed - 5;
             }

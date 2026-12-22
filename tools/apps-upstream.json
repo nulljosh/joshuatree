@@ -24,9 +24,9 @@
     "toroid": {
       "file": "user/toroid.c",
       "repo": "nulljosh/toroid",
-      "synced": "7f121a6e44603b9776e0875f6309ef0ebd716c28",
-      "date": "2026-12-09",
-      "note": "16.5.0 caught up: the six named patterns, centred as the play page does, 1 to 60 generations a second, blue cells. Native-only work (icons, store, watch) does not apply here",
+      "synced": "2f896b17872d052762273fee9be8d04796fd0aff",
+      "date": "2026-12-21",
+      "note": "30.26.0 caught up with 1.1.0: its seven rules on n and five cell colours on v. 16.5.0: the six named patterns, centred as the play page does, 1 to 60 generations a second. Native-only work (icons, store, watch, the Pro paywall) does not apply here",
       "shown": "Toroid",
       "product": "Toroid",
       "pi": true

@@ -132,6 +132,23 @@ try:
     if not wait_serial("toroid: stamp Glider", 5):
         fails.append('key 1 did not stamp the Glider ("toroid: stamp Glider")')
 
+    # 2c. 30.26.0: n turns to the next rule and v to the next colour, as Toroid 1.1.0's Options do
+    keys("n")
+    if not wait_serial("toroid: rule HighLife", 5):
+        fails.append('key n did not turn to the next rule ("toroid: rule HighLife")')
+    keys("spc"); keys("1"); keys("v")
+    if not wait_serial("toroid: colour Blue", 5):
+        fails.append('key v did not turn to the next colour ("toroid: colour Blue")')
+    time.sleep(0.5)
+    px = board(frame()); blue = mint = 0
+    for i in range(0, len(px), 3):
+        if near(px[i:i + 3], (0x4D, 0xA3, 0xFF)): blue += 1
+        elif near(px[i:i + 3], (0x34, 0xD3, 0x99)): mint += 1
+    print(f"after v: {blue} blue pixels, {mint} mint")
+    if blue < 100 or mint:
+        fails.append(f"after v the live cells are not blue ({blue} blue pixels, {mint} still mint)")
+    keys("spc")
+
     # 3. the deliberate crash, and the supervisor's answer to it
     keys("grave_accent"); time.sleep(0.2)
     if not wait_serial("toroid: crashing on purpose", 5):
