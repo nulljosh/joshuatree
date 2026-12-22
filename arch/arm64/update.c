@@ -108,8 +108,8 @@ static int get(const char *base, const char *ver, const char *file, char **body,
    after two in a row that bring nothing the Wi-Fi is joined again, and after six it ends and says how far it got. The
    signature over the whole is checked after, as before, so a piece from anywhere else is refused. 1 with the image, or 0
    with the reason in why. */
-#define IMG_CAP (12u << 20)   /* 30.19.2: 12 MiB, from 6, so later releases have room for more apps. release.yml still refuses over 5.9 MiB
-                                 until Pis run this; the board's 48 MiB heap holds it, and a busy heap falls back below */
+#define IMG_CAP (12u << 20)   /* 30.19.2: 12 MiB, from 6, so later releases have room for more apps. release.yml refused over 5.9 MiB
+                                 until Pis ran this (30.30.1: 7.9 MiB now, Joshua's Pi being past 30.19.2); the board's 48 MiB heap holds it, and a busy heap falls back below */
 #define IMG_MIN (6u << 20)    /* the old cap: what every Pi in the field can already take */
 #define STUCK_MAX 6
 static void cat(char *d, unsigned cap, const char *s) { unsigned n = 0; while (d[n]) n++; while (*s && n + 1 < cap) d[n++] = *s++; d[n] = 0; }

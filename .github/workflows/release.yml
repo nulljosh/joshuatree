@@ -92,7 +92,10 @@ jobs:
           # 10.0.0 audit: browser.c fetches into at most 6 MiB (RAW_MAX, 4 until 15.2.2), headers included. Over the cap the kernel is not attached, so
           # Joshua never signs it and Pis say "not signed yet" rather than fail the download; the job goes red to say so
           size=$(stat -c%s kernel8.img)
-          if [ "$size" -ge 6225920 ]; then gh release upload "${{ steps.rel.outputs.tag }}" version.txt; echo "::error::kernel8.img is $size bytes, over the 5.9 MiB a Pi can fetch (browser.c RAW_MAX)"; exit 1; fi
+          # 30.30.1: 8 MiB less 64 KB for the headers, from 5.9 MiB. A Pi on 30.19.2 or later fetches into as much as 12 MiB and steps down
+          # 2 MiB at a time on a busy heap (update.c, fetch_image), so 8 leaves two steps of slack. 30.30.0 was 17 KB under the old limit.
+          # A Pi older than 30.19.2 cannot fetch an image over 6 MiB and needs its card written again.
+          if [ "$size" -ge 8323072 ]; then gh release upload "${{ steps.rel.outputs.tag }}" version.txt; echo "::error::kernel8.img is $size bytes, over the 7.9 MiB a Pi can fetch (update.c IMG_CAP, less two steps of a busy heap)"; exit 1; fi
           gh release upload "${{ steps.rel.outputs.tag }}" kernel8.img kernel8.img.sha256 version.txt
       # 13.27.6: CI signs the kernel it just attached, so a Pi's `update` installs it with no step on Joshua's Mac. The key is
       # trusted for the OS image only (arch/arm64/release_key.h, appsig_os_ok), and the secret lives in this step alone, never in
