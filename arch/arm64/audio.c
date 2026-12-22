@@ -348,7 +348,7 @@ int audio_voice_queue(const unsigned char *p, unsigned len, unsigned rate) {
         if (audio_busy()) { voice_turn = 1; return 0; }
         voice_turn = 2;
     }
-    return audio_app_queue(p, len, rate, AUDIO_END);
+    return audio_app_queue(p, len, rate, AUDIO_END | AUDIO_S16);   /* 30.24.0: her clip is 16-bit, mono */
 }
 
 void audio_voice_stop(void) { if (voice_turn == 2) audio_app_stop(); voice_turn = 0; }   /* 30.19.0: she is talked over */

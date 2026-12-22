@@ -17,12 +17,11 @@ typedef struct {
 
 static mail_msg_t mail_msgs[MAIL_MAX] = {
     {"Joshua Tree", "Welcome to Mail",
-     "This is a real local inbox, no network behind it. Press enter to "
-     "read a message, c to compose one, d to delete, esc to close.", 0},
+     "This is your inbox. Press Enter to read a message, c to write "
+     "one, d to delete one, Esc to close.", 0},
     {"Joshua Tree", "About this app",
-     "Same shape as Notes and Reminders: everything here is written "
-     "through to MAIL.TXT on the real FAT disk immediately, no Save "
-     "button, no draft you can lose.", 0},
+     "Everything here is saved as you type, the same as Notes and "
+     "Reminders. There is no Save button, and no draft to lose.", 0},
 };
 static int mail_count = 2;
 static int mail_loaded = 0;

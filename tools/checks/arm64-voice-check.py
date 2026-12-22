@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """ARM64 voice: Samantha's [[say TEXT]] is spoken on the Pi. A stand-in for Turing (turing_stub.py, over TLS) answers
 `sam hi` with "[[say hello there]]" and serves /api/speak (0.4 s of a tone, 8-bit 16 kHz PCM); the Terminal must print the
-caption, ask for {"text":"hello there","format":"pcm8"} with no Authorization, report "voice: 6400 samples at 16000 Hz"
+caption, ask for {"text":"hello there","format":"pcm16"} with no Authorization, report "voice: 6400 samples at 16000 Hz"
 and queue every sample into the app sound ring ("voice: queued 6400 samples"; virt has no PWM, audio.c drains into
 nothing). The chat view's mouth moves with the clip. Then /api/speak says 429 and the caption stands alone.
 Skips where clang, ld.lld, openssl or qemu is missing.
@@ -27,7 +27,7 @@ fails = []
 def check(what, ok, detail=""):
     print(("  ok: " if ok else "  FAIL: ") + what + ("" if ok or not detail else " :: " + str(detail)))
     if not ok: fails.append(what)
-CLIP = bytes(128 + int(60 * math.sin(i / 5)) for i in range(6400))
+CLIP = b"".join(int(15000 * math.sin(i / 5)).to_bytes(2, "little", signed=True) for i in range(6400))   # 30.24.0: signed 16-bit, as the service's pcm16
 spoke, calls, refuse = [], [], [False]
 class Service(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
@@ -90,7 +90,7 @@ try:
     b.wait_for("voice: queued", 60); time.sleep(1)
     out = b.uart()
     check("the caption is printed", "say: hello there" in out, out[-500:])
-    check("the service was asked for the text as pcm8, no Authorization", spoke == [(None, {"text": "hello there", "format": "pcm8"})], repr(spoke))
+    check("the service was asked for the text as pcm16 (30.24.0: eight bits crackled), no Authorization", spoke == [(None, {"text": "hello there", "format": "pcm16"})], repr(spoke))
     check("the clip's size is reported", "voice: 6400 samples at 16000 Hz" in out, out[-500:])
     check("every sample reached the sound ring", "voice: queued 6400 samples" in out, out[-500:])
     # the chat view: the face above the rows, the mouth moving with the clip

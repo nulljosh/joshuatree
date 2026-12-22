@@ -102,9 +102,9 @@ static void add_msg(const char *f, const char *s, const char *b, int read, int s
 
 static void seed(void) {
     add_msg("Joshua Tree", "Welcome to Mail",
-        "This is a real local inbox. Press enter to read a message, c to compose one (Send goes out through the joshuatree Worker), d to delete, esc to close.", 0, 0);
+        "This is your inbox. Press Enter to read a message, c to write one and send it, d to delete one, Esc to close.", 0, 0);
     add_msg("Joshua Tree", "About this app",
-        "Same shape as Notes and Reminders: everything here is written through to MAIL.TXT on the real FAT disk immediately, no Save button, no draft you can lose.", 0, 0);
+        "Everything here is saved as you type, the same as Notes and Reminders. There is no Save button, and no draft to lose.", 0, 0);
 }
 
 /* Same format as mail_load in kernel/mail.h: "r|from|subject|body\n". Parsed in
