@@ -710,8 +710,10 @@ static void msc_start(struct usbdev *d, unsigned in_ep, unsigned out_ep, unsigne
     }
     d->entries = entries;
     msc.slot = d->slot; msc.on = 1; msc.tag = 0;
-    static const unsigned char tur[6] = { 0x00 }, cap10[10] = { 0x25 };
-    for (unsigned k = 0; k < 5 && !msc_cmd(tur, 6, 0, 0); k++) mdelay(100);   /* a stick may want a moment after reset */
+    static const unsigned char tur[6] = { 0x00 }, cap10[10] = { 0x25 }, sense[6] = { 0x03, 0, 0, 0, 18 };
+    /* a drive may want a moment after reset (an external SSD spins up), and says so as CHECK CONDITION: REQUEST SENSE clears
+       that unit attention, then the test is tried again. */
+    for (unsigned k = 0; k < 20 && !msc_cmd(tur, 6, 0, 0); k++) { msc_cmd(sense, 6, 1, 18); mdelay(100); }
     if (!msc_cmd(cap10, 10, 1, 8)) { kputs("usb disk: no answer to READ CAPACITY, left alone\n"); msc.on = 0; return; }
     unsigned char *c = msc.buf + 64;
     msc.blocks = ((unsigned)c[0] << 24 | c[1] << 16 | c[2] << 8 | c[3]) + 1; msc.bsize = (unsigned)c[4] << 24 | c[5] << 16 | c[6] << 8 | c[7];
