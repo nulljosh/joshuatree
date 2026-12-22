@@ -174,6 +174,23 @@ static void serve_app(const char *label, const unsigned char *data, unsigned int
     kfree(buf);
 }
 
+/* "a.b.c.d" as an address, 1 when it is one. Names go through dns_resolve, which takes no literal addresses. */
+static int dotted_quad(const char *s, unsigned int *ip) {
+    unsigned int v = 0, acc = 0; int parts = 0, digits = 0;
+    for (const char *p = s; ; p++) {
+        if (*p >= '0' && *p <= '9') { acc = acc * 10 + (unsigned int)(*p - '0'); if (acc > 255) return 0; digits++; }
+        else if (*p == '.' || *p == 0) {
+            if (!digits || parts == 4) return 0;
+            v = (v << 8) | acc; acc = 0; digits = 0; parts++;
+            if (!*p) break;
+        }
+        else return 0;
+    }
+    if (parts != 4) return 0;
+    *ip = v;
+    return 1;
+}
+
 int shellnet_run(const char *line, char *arg) {
     (void)arg;
     if (0) {}
@@ -235,6 +252,21 @@ int shellnet_run(const char *line, char *arg) {
                     puts(r == 1 ? "open\n" : r == 0 ? "closed\n" : "filtered\n");
                 }
             }
+        }
+    }
+    else if (!strcmp(line, "ping")) {   /* three echoes, one line each, then the count (as the Pi's ping does) */
+        unsigned int ip = 0;
+        if (!*arg) { puts("usage: ping <host, e.g. 10.0.2.2>\n"); }
+        else if (!net_init(0x0A00020F)) { puts("no NIC found (tried RTL8139, NE2000)\n"); }
+        else if (!dotted_quad(arg, &ip) && !dns_resolve(arg, 0x0A000203, &ip)) { puts("ping: cannot find "); puts(arg); puts("\n"); }
+        else {
+            unsigned int got = 0;
+            for (unsigned int s = 1; s <= 3; s++) {
+                unsigned int t = 0;
+                if (net_ping(ip, s, 200, &t)) { got++; puts("reply from "); puts(arg); puts(": "); if (t) { putn(t * 10); puts(" ms\n"); } else puts("under 10 ms\n"); }
+                else { puts("no reply from "); puts(arg); puts("\n"); }
+            }
+            puts("ping: 3 sent, "); putn(got); puts(" received\n");
         }
     }
     else if (!strcmp(line, "web")) {
