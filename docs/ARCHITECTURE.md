@@ -785,6 +785,8 @@ A moved or resized Calculator or app window repaints only the union of its old a
 
 The back buffer and the scratch screen are 16 MiB each, in the 2 MiB blocks right after the 16 MiB kernel heap.
 
+On the Pi the scanout is mapped write-combining (Normal non-cacheable, `fb_map_wc` in `arch/arm64/main.c`, 30.31.1). The copy to the screen no longer fills the data cache and then cleans it line by line. The back buffer stays cached, and so does a second HDMI screen. `tools/checks/arm64-m1c-check.py` reads the memory type the MMU reports.
+
 ### Network stack
 
 The ARM build runs the same IP stack as the i386 kernel. It is not a copy. `drivers/net.c` (ARP, IPv4, UDP, DNS, TCP, DHCP) and `drivers/http.c` compile for both.

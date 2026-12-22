@@ -1001,6 +1001,9 @@ static void fb_init(void) {
     if ((unsigned long)fb_pitch * fb_h * 4 <= FB_RAM_MAX) {   /* 4.3.0: draw into RAM from here on; fb_flush copies to the scanout */
         fb_scan = fb; fb = (unsigned *)FB_RAM_BASE;
         for (unsigned long i = 0; i < (unsigned long)fb_pitch * fb_h; i++) fb[i] = fb_scan[i];
+#ifdef PI_BUILD
+        void fb_map_wc(void); fb_map_wc();                /* 30.31.1: after the read above, which would be slow uncached */
+#endif
     }
     mouse_x = fb_w / 2; mouse_y = fb_h / 2;               /* the pointer starts in the middle of the screen */
 #ifdef QUIET_BOOT
