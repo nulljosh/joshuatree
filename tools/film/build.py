@@ -34,6 +34,7 @@ DUNES, CLIP = "art/wallpaper/dunes.jpg", "tools/film/clips/%s.mp4"
 FILLS = "103716 159102 98054 98738 95058 157667 163016 140309 299303 135197 441664 141274 147395 140283 168486 104769 380089 155049 160962 160966 160965".split()   # green, blue, white, gold
 TREES = "95283 117931 118976 151025 123754".split()                                             # dark to light, so the cuts do not flash
 WIN = lambda w: (min(1384, 1920 - w * 1.32 / 2), 470, w * 1.32)                                      # the app's window, at the right of the desktop, as wide as 16:9 needs
+SAYS_CUT = round((2 * BEAT) * FPS) / FPS   # where the close shot picks her up: the wide shot's length to the frame
 SHOTS = [
     (10, "fills", None, None, 1, None),
     (3, DUNES, (3416, 1195, 560), (3000, 1120, 1500), 1, None),                                        # the tree on the far ridge, then the dunes
@@ -53,7 +54,10 @@ SHOTS = [
     *[(.5, CLIP % n + at_s, WIN(1040), WIN(1020), 1, None) for n, at_s in (("bricks", "@2.5"), ("snake", "@3.0"), ("chess", "@1.5"), ("paddle", "@2.5"))],
     (2, CLIP % "itself" + "@2.1", WIN(1060), WIN(1030), 1, None),                                      # 28.1: Blackcomb opens this page...
     (3, CLIP % "itself" + "@6.4", (1384, 480, 620), (1230, 540, 1380), 1, None),                       # ...and there is the desktop again, inside itself
-    # beat 40, where the song stops for the piano: 29 and 30, filmed with no network card in the machine
+    # beat 40, where the song drops to one low piano note: she answers out loud (30.22.4). The clip's own sound is her voice, laid under these two shots
+    (2, CLIP % "says" + "@0+window", (1040, 780, 2060), (1040, 780, 2000), 1, None),                    # asked for a joke...
+    (6, CLIP % "says" + "@%.4f+window" % SAYS_CUT, (1458, 765, 985), (1466, 772, 925), 1, None),          # ...she tells it, close enough to read her lips
+    # beat 48, the piano alone: 29 and 30, filmed with no network card in the machine
     (2, "card", None, None, 1, ("mid", "No internet.")),
     (3, CLIP % "asks" + "@1.9+window", (1040, 780, 2060), (1040, 780, 1980), 1, None),   # she hears a question...
     (3, CLIP % "asks" + "@4.05+window", (1458, 765, 985), (1466, 772, 925), 1, None),  # ...and answers it. 30.19.1: close enough to see the lips of 30.18.0
@@ -66,6 +70,7 @@ SHOTS = [
 ]
 BEATS = [sum(s[0] for s in SHOTS[:k]) for k in range(len(SHOTS) + 1)]
 FRAME = [round((b * BEAT + (.12 if b else 0)) * FPS) for b in BEATS]      # the song comes in .12 s after the film starts
+SAYS = next(k for k, s in enumerate(SHOTS) if "says" in str(s[1]))          # the shot her voice starts under
 LAST = len(SHOTS) - 1
 
 
@@ -202,6 +207,9 @@ def loops():   # 30.0.2: the landing's windows move: silent loops cut from the f
                         "-c:v", "libx264", "-preset", "slow", "-crf", "26", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out], check=True)
         png = subprocess.run(["ffmpeg", "-v", "error", "-i", src, "-filter_complex", cut, "-update", "1", "-f", "image2pipe", "-c:v", "png", "-"], stdout=subprocess.PIPE, check=True).stdout
         Image.open(io.BytesIO(png[png.rindex(b"\x89PNG"):])).convert("RGB").save(at("landing/%s.webp" % name), quality=84, method=6)   # the still is the last frame: all four answered
+    for name, cut in (("samantha-says", ASKED), ("samantha-says-phone", SAM[1][1])):   # 30.22.4: the page's Hear her button plays her window with its sound
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", at(CLIP % "says"), "-filter_complex", cut, "-r", "30", "-c:v", "libx264", "-preset", "slow", "-crf", "26", "-pix_fmt", "yuv420p",
+                        "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", at("landing/%s.mp4" % name)], check=True)
 
 
 if __name__ == "__main__":
@@ -209,8 +217,11 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as tmp:
         with Pool(3) as pool: parts = pool.map(shoot, [(k, "%s/%02d.mkv" % (tmp, k)) for k in range(len(SHOTS))], 1)
         open(tmp + "/list", "w").write("".join("file '%s'\n" % p for p in parts))
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", tmp + "/list", "-i", at("tools/film/music.m4a"), "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-preset", "medium", "-crf", "21",
-                        "-maxrate", "4M", "-bufsize", "8M", "-pix_fmt", "yuv420p", "-c:a", "copy", "-shortest", "-movflags", "+faststart", a.out], check=True)
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", tmp + "/list", "-i", at("tools/film/music.m4a"), "-i", at(CLIP % "says"),
+                        "-filter_complex", "[2:a]volume=6dB,alimiter=limit=0.84:level=false,adelay=%d:all=1[v];[1:a][v]amix=inputs=2:normalize=0:duration=first[a]" % round(FRAME[SAYS] / FPS * 1000),
+                        "-map", "0:v", "-map", "[a]", "-c:v", "libx264", "-preset", "medium", "-crf", "21",
+                        "-maxrate", "4M", "-bufsize", "8M", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", a.out], check=True)
+        # her voice is lifted 6 dB and held under a limiter: as it came it sat 5 dB under the song, and she is the one to hear
         if os.path.abspath(a.out) == FILM:
             Image.open(parts[-1] + ".png").save(POSTER, quality=86, optimize=True)
             loops()

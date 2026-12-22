@@ -5,7 +5,10 @@ hero background demo all of the gifs themselves ... it's just one video demo".
 30.0.2, Joshua: "landing page screenshots should be gifs". So the page's three windows (Samantha, Blackcomb, Depths) move, as
 silent loops of a few seconds cut by tools/film/build.py, and no more than those three.
 
-Fails when the page has any video besides the hero's film, the trailer and those three, when the film or its stills are missing or too
+30.22.4, Joshua: "Add her talking to the demo, and trailer, too." Her window can be heard: a Hear her button plays the same window with
+its sound (video#sam-says, samantha-says.mp4), in the loop's place. It is no new window: hidden, and not fetched, until the button.
+
+Fails when the page has any video besides the hero's film, the trailer, those three and her spoken one, when the film or its stills are missing or too
 heavy, when a cue (the app's name in the hero's prompt) is not in the film's running order (tools/film/hero.py, CUES) or
 names an app the system calls something else, when the film is shorter than its last cue, or when an app has changed since
 its scene was filmed (landing/hero/sources.json).
@@ -35,6 +38,13 @@ for w in WINDOWS:
     tag, p = [v for v in videos if f'src="{w}.mp4"' in v], at("landing", w + ".mp4")
     if len(tag) != 1 or any(k not in tag[0] for k in (" muted", " loop", " playsinline", 'preload="none"', f'poster="{w}.webp"')): fails.append(f"{w} is not one silent loop with a still behind it")
     elif not os.path.exists(p) or os.path.getsize(p) > 2500 * 1024: fails.append(f"landing/{w}.mp4 is missing or over 2500 KB")
+says = [v for v in videos if 'id="sam-says"' in v]; extra = [v for v in extra if 'id="sam-says"' not in v]
+if len(says) != 1 or any(k not in says[0] for k in (" hidden", " playsinline", 'preload="none"')) or any(k in says[0] for k in (" autoplay", " src=")): fails.append("her spoken window (video#sam-says) is not one hidden video that waits for its button")
+for w in ("samantha-says", "samantha-says-phone"):
+    if not os.path.exists(at("landing", w + ".mp4")) or os.path.getsize(at("landing", w + ".mp4")) > 600 * 1024: fails.append(f"landing/{w}.mp4 is missing or over 600 KB")
+    elif b"mp4a" not in open(at("landing", w + ".mp4"), "rb").read(): fails.append(f"landing/{w}.mp4 has no sound: it is the clip her voice is heard in")
+    if f"'{w}'" not in html: fails.append(f"the page never plays {w}.mp4")
+if 'id="sam-hear"' not in html: fails.append("her window has no Hear her button")
 if sum('id="hero-film"' in v for v in videos) != 1: fails.append("the hero has no film (video#hero-film)")
 if extra: fails.append(f"{len(extra)} more videos on the page; the hero's film shows every app: {extra[0]}")
 if "shots/app-" in html or os.path.isdir(at("landing/clips")): fails.append("the wall of app clips is back")
