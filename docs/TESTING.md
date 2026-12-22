@@ -179,5 +179,6 @@ Everything here runs on the Pi by itself (Joshua, 2026-11-30: nothing may need t
 159. **The mouse line (30.22.1).** Restart and do not touch the mouse: the menu bar says "Looking for your mouse, move it". Move it: the arrow follows and the line goes.
 160. **Softer steering (30.22.1).** In Vancouver Vice, steal a car and tap left and right at speed: it changes lane and does not swerve. Then hold a key through a corner and say if it still gets round.
 161. **Her voice is clean (30.24.0).** With Wi-Fi on, open Samantha, type `talk to me`, then ask `tell me a joke`. Listen in a quiet room, with the volume up: her voice, and no hiss or crackle under it. Press Cmd+F5 and rest on a dock tile she read before 30.24.0: she reads it again from the service, once, and it is clean too. Say if any crackle is left.
+162. **A light for every open app (30.25.0).** Open Vancouver Vice: its picture shows in the dock beside the Trash with a light under it, and the dock widens. Open Snake too: both are there. Press the yellow dot: the window goes into its own tile, and a click on the tile brings it back. Close them: the dock is as it was.
 
 Steps 1 to 3 are 10.0. Step 4 is 9.0's touch screen. Steps 5 to 9 are the 8.x fixes.

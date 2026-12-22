@@ -16,7 +16,7 @@ int gui_dock_icon(void){
     return by_height;
 }
 
-int gui_dock_w(void){ return DOCK_TILES * DOCK_ICON + (DOCK_TILES - 1) * DOCK_GAP + 2 * DOCK_PAD; }
+int gui_dock_w(void){ return dock_count * DOCK_ICON + (dock_count - 1) * DOCK_GAP + 2 * DOCK_PAD; }
 int gui_dock_x0(void){ return ((int)window_width() - gui_dock_w()) / 2; }
 int gui_dock_y0(void){ return (int)window_height() - DOCK_ICON - 2 * DOCK_PAD - DOCK_MARGIN_BOT; }
 int gui_slot_x(int slot){ return gui_dock_x0() + DOCK_PAD + slot * (DOCK_ICON + DOCK_GAP); }
@@ -39,7 +39,7 @@ int gui_slot_at(int mx){
     int slot = rel / (DOCK_ICON + DOCK_GAP);
     if (rel < 0) slot = 0;
     if (slot < 0) slot = 0;
-    if (slot >= DOCK_TILES) slot = DOCK_TILES - 1;
+    if (slot >= dock_count) slot = dock_count - 1;
     return slot;
 }
 

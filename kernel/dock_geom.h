@@ -11,6 +11,15 @@
 #ifndef DOCK_TILES
 #define DOCK_TILES GUI_ICON_COUNT
 #endif
+/* 30.25.0: how many it draws now. The Pi's takes a tile more, before the Trash, for each open app that has none of its own
+   (crash.c guests_tick), up to DOCK_GUESTS; the tiles keep their size and the tray widens. The PC docks never change. */
+#ifdef DOCK_GUESTS
+#define DOCK_MAX (DOCK_TILES + DOCK_GUESTS)
+extern int dock_count;
+#else
+#define DOCK_MAX DOCK_TILES   /* a host test that includes kmain.h has no DOCK_GUESTS either */
+#define dock_count DOCK_TILES
+#endif
 
 /* v36 (0.36.0): the icon size is *derived* from how many icons there are,
    instead of a constant that silently overflows the screen. DOCK_BUDGET is

@@ -185,13 +185,17 @@ static void dock_enter(void) {
     fb_flush(0, t, W, H - t); cur_show();
     con_quiet = 1; uart_puts("dock: over a window\n");
 }
-static void dock_leave(void) {
-    int t = dock_under_top, W = (int)fb_w, H = (int)fb_h;
+static void dock_plain(int t) {   /* the strip from t down: the wallpaper, and the dock on it */
+    int W = (int)fb_w, H = (int)fb_h;
     cur_hide(); wall_fill(0, t, W, H - t);
     dock_band_mode(0);
     fb_flush(0, t, W, H - t); cur_show();
+}
+static void dock_leave(void) {
+    dock_plain(dock_under_top);
     con_quiet = 1; uart_puts("dock: nothing under it\n");
 }
+void dock_relayout(void) { if (dock_under) dock_band_mode(1); else dock_plain(dock_strip_top()); }   /* 30.25.0: crash.c guests_tick */
 static void lift(int *y, int h) { int s = (int)window_scale(), top = sg(MENUBAR_H) / s + 8; if (below(*y, h)) { *y = dock_strip_top() / s - h; if (*y < top) *y = top; } }
 void dock_under_tick(void) {   /* the main loop, every pass */
     extern int desktop_up;

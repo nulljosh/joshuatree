@@ -488,12 +488,12 @@ int app_dock_card(const char *name) {
    copies, it minimizes without the animation. */
 #define GENIE_MS 400
 static int genie_slot(void) {   /* the app's own dock tile, else the last before the Trash, where a Mac keeps minimized windows */
-    for (int k = 0; k < DOCK_TILES - 1; k++) {   /* from tile 0: Files leads the dock since 15.11.0; Apps never matches an app's name */
+    for (int k = 0; k < dock_count - 1; k++) {   /* from tile 0: Files leads the dock since 15.11.0; Apps never matches an app's name */
         const char *n = dock_app_name(dock_tiles[k]), *a = app_cur->name; unsigned i = 0;
         while (n[i] && (n[i] | 32) == a[i]) i++;
         if (!n[i] && !a[i]) return k;
     }
-    return DOCK_TILES - 2;
+    return dock_count - 2;
 }
 static unsigned genie_frames;
 static void genie_run(const unsigned *snap, const unsigned *bg, int out) {   /* out: window to tile; else tile to window */
