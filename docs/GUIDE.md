@@ -136,7 +136,7 @@ sudo cat jt/home/bob/NOTE.TXT    # another person's folder, as admin
 
 Samantha needs no Mac. The Pi sends your question straight to the AI service over its own HTTPS and runs her actions itself. By default that is Turing's hosted Samantha, `turing.jaybulb.com`, which needs no key and spends no Claude credit. With no internet she answers from a small model on the card, once you have downloaded it: Settings, Samantha, Download (about 580 MB with her hearing, on a 4 GB Pi). It knows less than the hosted one and gets more wrong. While she thinks the desktop carries on. The Pi itself does sums, also in words (`sam nine plus ten`), and looks up the weather, here or in a town you name (`sam weather in langley`).
 
-To use another service, put `JT/SAMANTHA.TXT` on the card. It has a `url=https://HOST/PATH` line and, if the service needs one, a `token=` line. The service must take the chat shape Turing's servers take (`/api/chat` or `/v1/chat/completions`). `tools/flash-pi.sh` writes the file from `~/.config/joshuatree/samantha.txt` (`chmod 600` it, never commit it). The token is never printed.
+To use another service, put `JT/SAMANTHA.TXT` on the card. It has a `url=https://HOST/PATH` line and, if the service needs one, a `token=` line. The service must take the chat shape Turing's servers take (`/api/chat` or `/v1/chat/completions`). For another provider's model, add a `model=NAME` line. Without it the Pi asks for `samantha`. `tools/flash-pi.sh` writes the file from `~/.config/joshuatree/samantha.txt` (`chmod 600` it, never commit it). The token is never printed.
 
 - `sam QUESTION` returns the prompt at once. The prompt says `thinking...` until her answer prints above it.
 - `sam` alone opens a chat view. Enter sends. Esc or `/quit` goes back to the shell.
@@ -189,6 +189,7 @@ Samantha can act on the Pi. She does it with action lines at the end of an answe
 | `[[set NAME VALUE]]` | Changes a setting, the same ones as the Settings window. You can say it plainly too: "make the pointer faster", "what is my wallpaper", "undo that" |
 | `[[screen]]` | Reads the words in the front window, each with a number. Words only, no picture, and only when you ask about the screen |
 | `[[show N]]` | Puts a ring round number N for four seconds. It never clicks |
+| `[[minimize]]` | Puts the app in front into the Dock, as its yellow dot does. It never closes an app |
 | `[[say TEXT]]` | Says it out loud through the jack |
 | `[[led blink]]` | Blinks the green light (not on QEMU) |
 | `[[open APP]]` | Opens an app by name |

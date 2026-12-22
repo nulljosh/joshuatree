@@ -2,8 +2,8 @@
 """Samantha on the Pi (14.1, arch/arm64/samdirect.h): the pure half of `sam` asking the AI service straight from the Pi.
 
 Host-only, no hardware: compiles samdirect.h with clang under address and undefined-behaviour sanitizers and drives it.
-  1. samd_parse reads JT/SAMANTHA.TXT: url= alone (port 443, path /api/chat), a port and a path, a token, comments, CRLF.
-     It refuses http://, a space in the path, a bad host, port 0 and 70000, a short or spaced token, an unknown key, a
+  1. samd_parse reads JT/SAMANTHA.TXT: url= alone (port 443, path /api/chat), a port and a path, a token, a model, comments, CRLF.
+     It refuses http://, a space in the path, a bad host, port 0 and 70000, a short or spaced token, a bad model, an unknown key, a
      second url= and a file with no url=, and wipes what it had read when it refuses.
      The file tools/gen/card-keys.py writes from a samantha.txt parses back the same, and the token never shows in its output.
   2. samd_hist_add and samd_body build the request: valid JSON, the system text first, then the turns in order, quotes,
@@ -41,7 +41,7 @@ int main(int argc, char **argv) {
         struct samd_service s; memset(&s, 0x55, sizeof s);
         int ok = samd_parse(in, n, &s);
         unsigned zero = 1; for (unsigned i = 0; i < sizeof s; i++) if (((unsigned char *)&s)[i]) zero = 0;
-        if (ok) printf("1 %s %u %s %u %s", s.host, s.port, s.path, s.token_n, s.token);
+        if (ok) { printf("1 %s %u %s %u %s", s.host, s.port, s.path, s.token_n, s.token); if (s.model[0]) printf(" model=%s", s.model); }
         else printf("0 %s", zero ? "wiped" : "not-wiped");
     } else if (!strcmp(argv[1], "body")) {   /* stdin: the system text, then \x01-separated turns, user first */
         static struct samd_hist h; samd_hist_clear(&h);
@@ -52,7 +52,7 @@ int main(int argc, char **argv) {
             at += l + 1; if (!e) break;
         }
         if (h.n > SAMD_HIST_MAX) { puts("HIST_OVER"); return 1; }
-        unsigned k = samd_body(out, argc > 2 ? (unsigned)atoi(argv[2]) : sizeof out, in, sn, &h);
+        unsigned k = samd_body(out, argc > 2 ? (unsigned)atoi(argv[2]) : sizeof out, argc > 3 ? argv[3] : "", in, sn, &h);
         fwrite(out, 1, k, stdout);
     } else if (!strcmp(argv[1], "role")) {
         static struct samd_hist h; samd_hist_clear(&h);
@@ -62,7 +62,7 @@ int main(int argc, char **argv) {
         static struct samd_hist h; samd_hist_clear(&h);
         samd_hist_add(&h, "user", "first", 5); samd_hist_add(&h, "assistant", "answer", 6); samd_hist_add(&h, "user", "failed", 6);
         samd_hist_pop(&h);
-        unsigned k = samd_body(out, sizeof out, "S", 1, &h);
+        unsigned k = samd_body(out, sizeof out, "", "S", 1, &h);
         fwrite(out, 1, k, stdout);
         samd_hist_pop(&h); samd_hist_pop(&h); samd_hist_pop(&h);
         printf("|%u", h.n);
@@ -95,23 +95,26 @@ try:
         ("url=https://ai.example.com:8443/v1/chat/completions\r\ntoken=%s\r\n" % TOK, "1 ai.example.com 8443 /v1/chat/completions 21 " + TOK),
         ("# where Samantha is\n\nurl=https://10.0.2.2:9443/api/chat  \n", "1 10.0.2.2 9443 /api/chat 0 "),
         ("token=%s\nurl=https://x.example/" % TOK, "1 x.example 443 / 21 " + TOK),
+        ("url=https://x.example/v1/chat/completions\nmodel=maker/chat-1.5:free\r\n", "1 x.example 443 /v1/chat/completions 0  model=maker/chat-1.5:free"),
     ]
     for text, want in good: check("parses %r" % text[:40], run("parse", text) == want, run("parse", text))
     bad = ["url=http://turing.jaybulb.com\n", "url=https://x.com/a b\n", "url=https://x_y.com\n", "url=https://x.com:0/\n",
            "url=https://x.com:70000/\n", "url=https://x.com\ntoken=short\n", "url=https://x.com\ntoken=0123456789 abcdefgh\n",
            "url=https://x.com\nkey=1\n", "url=https://x.com\nurl=https://y.com\n", "token=%s\n" % TOK, "", "url=https://\n",
            "url=https://" + "a" * 64 + "\n", "url=https://x.com/" + "p" * 96 + "\n", "url=https://x.com\ntoken=" + "t" * 128 + "\n",
-           "url=https://x.com:\n", "url=https://x.com:44a/\n"]
+           "url=https://x.com:\n", "url=https://x.com:44a/\n", "url=https://x.com\nmodel=\n", "url=https://x.com\nmodel=a b\n",
+           "url=https://x.com\nmodel=a\"b\n", "url=https://x.com\nmodel=a\\b\n", "url=https://x.com\nmodel=a\nmodel=b\n",
+           "url=https://x.com\nmodel=" + "m" * 64 + "\n", "model=a\n"]
     for text in bad: check("refuses %r and wipes it" % text[:40], run("parse", text) == "0 wiped", run("parse", text))
 
-    src = tmp + "/samantha.txt"; open(src, "w").write("url=https://ai.example.com/v1/chat/completions\ntoken=%s\n" % TOK)
+    src = tmp + "/samantha.txt"; open(src, "w").write("url=https://ai.example.com/v1/chat/completions\ntoken=%s\nmodel=maker/chat-1\n" % TOK)
     env = {k: v for k, v in os.environ.items() if k not in ("WIFI_CONF",)}
     env.update(SAM_SERVICE_FILE=src, WIFI_CONF=tmp + "/none")
     r = subprocess.run([sys.executable, os.path.join(root, "tools/gen/card-keys.py"), tmp + "/card"], env=env, capture_output=True, text=True)
     written = open(tmp + "/card/SAMANTHA.TXT").read() if os.path.exists(tmp + "/card/SAMANTHA.TXT") else ""
     check("card-keys.py writes SAMANTHA.TXT and says so without the token", r.returncode == 0 and "Samantha service" in r.stdout
           and TOK not in r.stdout + r.stderr, r.stdout + r.stderr)
-    check("what card-keys.py wrote parses on the Pi", run("parse", written) == "1 ai.example.com 443 /v1/chat/completions 21 " + TOK, written)
+    check("what card-keys.py wrote parses on the Pi", run("parse", written) == "1 ai.example.com 443 /v1/chat/completions 21 " + TOK + " model=maker/chat-1", written)
 
     # ---- 2. the request ----
     SYS = 'You are Samantha. Say "hi" \\ end [[note TEXT]].'
@@ -125,6 +128,10 @@ try:
         check("the system text first, then the turns in order", [m["role"] for m in msgs] == ["system", "user", "assistant", "user"], msgs)
         check("quotes, backslashes and newlines round-trip", msgs[0]["content"] == SYS and msgs[1]["content"] == turns[0] and msgs[2]["content"] == turns[1], msgs[:3])
         check("controls become spaces and a non-ASCII byte a ?", msgs[3]["content"] == "The Pi ran your actions. Results:\nnote x: pi: x\n tab bell ?", msgs[3])
+    named = run("body", SYS + "\x01hi", 1 << 20, "maker/chat-1")
+    try: d = json.loads(named)
+    except ValueError: d = {}
+    check("30.32.0: the model the card names is the one asked for", d.get("model") == "maker/chat-1" and len(d.get("messages", [])) == 2, named[:200])
     long_turns = [("turn %02d " % i) + "x" * 1600 for i in range(50)]
     body = run("body", SYS + "\x01" + "\x01".join(long_turns))
     try: d = json.loads(body); msgs = d["messages"]

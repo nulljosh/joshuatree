@@ -11,7 +11,8 @@
  * sound (or a machine without a card) runs from the 100Hz tick counter instead.
  *
  * Seek and pause both stop the audio, wait for the queue to go idle (the kernel resets `played` then),
- * and requeue from the chunk and sample that match the target time.
+ * and requeue from the chunk and sample that match the target time. On i386 a silent clip queues silence
+ * and follows the same rules, because QEMU's tick counter runs fast there.
  *
  * Draw: the frame is decoded with jpeg_decode_scaled (shrink only, at most 320 wide), then nearest
  * scaled into a letterboxed rectangle. `f` hides the controls and letterboxes into the whole window
@@ -98,6 +99,8 @@ static unsigned ov_level JT_DATA = 0;                     /* what is on screen n
 static int have_audio JT_DATA = 0;     /* the clip has sound and the card took it */
 static int audio_clock JT_DATA = 0;    /* 1: the clock is base_samples + played, 0: ticks */
 static unsigned a_rate JT_DATA = 0;
+static int hush JT_DATA = 0;           /* #955: the clip has no sound, silence is queued so the card times it (i386) */
+#define HUSH_RATE 8000u
 static unsigned hold_ms JT_DATA = 0;   /* the position while the clock is not running */
 static int shown JT_DATA = -1;         /* frame on screen, -1 none yet */
 static unsigned dropped JT_DATA = 0, shown_n JT_DATA = 0, bad_run JT_DATA = 0;
@@ -178,7 +181,7 @@ static void close_clip(void) {
     if (stage) free(stage);
     if (rbuf) free(rbuf);
     fbuf = 0; voff = vlen = aoff = alen = acum = 0; vbuf = 0; stage = 0; rbuf = 0; rcap = 0; streamed = 0;
-    nv = na = 0; have_audio = 0; audio_clock = 0; waiting_idle = run_started = feed_done = 0;
+    nv = na = 0; have_audio = 0; hush = 0; audio_clock = 0; waiting_idle = run_started = feed_done = 0;
 }
 static void fail(const char *why, const char *code) {
     close_clip();
@@ -340,11 +343,19 @@ indexed:
 
     a_rate = av.arate;
     have_audio = av.arate >= 4000 && av.arate <= 44100 && na > 0;
+#if defined(__i386__)
+    /* #955: QEMU's tick runs about twice too fast here, so a clip with no sound plays one chunk of silence
+       and keeps time by the card like any other. A machine without a card still falls back to the ticks. */
+    if (!have_audio && ms_to_s(dur_ms, HUSH_RATE)) {
+        hush = 1; have_audio = 1; a_rate = HUSH_RATE; av.achannels = 1; av.abits = 16;
+        total_samples = ms_to_s(dur_ms, HUSH_RATE); na = 1; acum[0] = 0; alen[0] = total_samples * 2u;
+    }
+#endif
     bad_run = 0; dropped = 0; shown_n = 0; last_sec = 0xFFFFFFFFu;
     mode = M_PLAY; dirty = 1;
     {   struct ln lg = {{0}, 0};
         ln_s(&lg, "movie=play "); ln_s(&lg, fname); ln_s(&lg, " frames="); ln_u(&lg, nv); ln_s(&lg, " us="); ln_u(&lg, us);
-        ln_s(&lg, " rate="); ln_u(&lg, have_audio ? a_rate : 0); ln_s(&lg, " size="); ln_u(&lg, e->size); ln_out(&lg); }
+        ln_s(&lg, " rate="); ln_u(&lg, have_audio && !hush ? a_rate : 0); ln_s(&lg, " size="); ln_u(&lg, e->size); ln_out(&lg); }
     start_at(0);
 }
 
@@ -372,8 +383,11 @@ static void feed_audio(void) {
             if (feed_off >= have) { feed_chunk++; feed_off = 0; continue; }
             unsigned take = have - feed_off;
             if (take > AUDIO_STAGE) take = AUDIO_STAGE;
-            const unsigned char *src = fetch(aoff[feed_chunk] + feed_off * step, take * step);
-            stage_len = src ? avi_audio16(&av, src, take * step, stage, AUDIO_STAGE) : 0;
+            if (hush) { memset(stage, 0, take * step); stage_len = take; }
+            else {
+                const unsigned char *src = fetch(aoff[feed_chunk] + feed_off * step, take * step);
+                stage_len = src ? avi_audio16(&av, src, take * step, stage, AUDIO_STAGE) : 0;
+            }
             stage_off = 0; feed_off += take;
             if (feed_off >= have) { feed_chunk++; feed_off = 0; }
             if (!stage_len) continue;

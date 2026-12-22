@@ -19,7 +19,8 @@ markers, then checks them against things the app does not control:
   6. fullscreen: `f` makes the picture fill the window height, `f` again gives the controls back;
   7. sound: the wav QEMU wrote holds a 440 Hz tone for at least the length of one full play;
   8. damaged clip, a non-AVI and an over-cap file each show an error (a serial line, not a crash)
-     and the list comes back; the desktop is alive afterwards (Esc closes, Mail opens from the dock).
+     and the list comes back; the desktop is alive afterwards (Esc closes, Mail opens from the dock);
+  9. a clip with no audio stream lasts about 2 s and is timed by the card (`played` moves).
 
 Every wait has a deadline. Usage: tools/checks/movie-check.py (from the repo root, after make kernel.elf).
 """
@@ -51,7 +52,7 @@ US, RATE, NFRAMES = 50000, 11025, 40
 
 # ---- fixtures: fresh FAT disk with the clips on it ----
 fx = os.path.join(WORK, "fx")
-subprocess.run([sys.executable, "tools/media/avigen.py", fx, "--movie"], check=True)
+subprocess.run([sys.executable, "tools/media/avigen.py", fx, "--movie", "--silent"], check=True)
 subprocess.run(["./tools/mkdisk.sh", DISK], check=True, stdout=subprocess.DEVNULL)
 for name in sorted(os.listdir(fx)):
     subprocess.run(["mcopy", "-i", DISK, os.path.join(fx, name), "::" + name], check=True)
@@ -172,15 +173,15 @@ try:
     if wait_for(has("autoopen=movies"), 40) < 0: fails.append("open=movi never armed the Movies auto-open")
     if wait_for(has("ring3app: launching MOVIES.BIN at ring 3"), 40) < 0: fails.append("Movies was never launched as a ring-3 program")
     if wait_for(has("movies: ring-3 window 804x345"), 15) < 0: fails.append("Movies did not report its window (expected 804x345)")
-    i_list = wait_for(has("movie=list / n=4"), 10)
-    if i_list < 0: fails.append("the picker did not list the four fixture files (movie=list / n=4)")
+    i_list = wait_for(has("movie=list / n=5"), 10)
+    if i_list < 0: fails.append("the picker did not list the five fixture files (movie=list / n=5)")
     time.sleep(0.5)
     shot("picker")
 
     def cur_sel():
         sel = [t for _, t in lines if t.startswith("movie=select ")]
         return sel[-1][len("movie=select "):] if sel else None
-    ORDER = ["BAD.AVI", "BIG.AVI", "CLIP.AVI", "JUNK.AVI"]
+    ORDER = ["BAD.AVI", "BIG.AVI", "CLIP.AVI", "JUNK.AVI", "SILENT.AVI"]
     def select(name):
         for _ in range(10):
             cur = cur_sel()
@@ -349,6 +350,21 @@ try:
         shot("error-" + name[:3].lower())
         keys("ret"); time.sleep(0.4)               # dismiss the message, back to the list
     if "ring3app: BUG" in serial() or "exception: ring-0" in serial() or "panic in" in serial(): fails.append("the kernel faulted or logged a BUG while the app handled bad files")
+
+    # ---- 9. a clip with no sound is timed by the card too, not by the fast tick ----
+    if not select("SILENT.AVI"): fails.append("could not select SILENT.AVI")
+    else:
+        ns = len(lines)
+        keys("ret")
+        isp = wait_for(has("movie=play SILENT.AVI frames=40 us=50000 rate=0"), 10, ns)
+        isd = wait_for(has("movie=done"), 8, max(isp, ns))
+        if isp < 0 or isd < 0: fails.append("the silent clip did not play to the end")
+        else:
+            wall = lines[isd][0] - lines[isp][0]
+            print(f"the silent clip took {wall:.2f} s of wall time (2.00 s long)")
+            if not 1.6 <= wall <= 3.2: fails.append(f"the 2 s silent clip took {wall:.2f} s to play")
+            if not any(p for _, _, _, p in frames_from(isp, isd)): fails.append("the silent clip was not timed by the sound card (played stayed 0)")
+        keys("esc"); time.sleep(0.4)
 
     # ---- the app closes cleanly and the desktop is alive ----
     exits = serial().count("MOVIES.BIN exited 0")

@@ -574,6 +574,12 @@ void app_minimize(void) {
     ap = front;
     cur_show();
 }
+int app_minimize_front(void) {   /* 34: Samantha's [[minimize]], as the yellow dot does it; 0 when no app window is in front */
+    if (!app_front || app_top < 0) return 0;
+    ap = &apps[app_top];
+    if (!app_wbytes || ap->min) return 0;
+    app_minimize(); return 1;
+}
 static void app_unminimize(void) {
     int s = (int)window_scale(), x0, y0, w, h;
     unsigned long mark = heap_mark();

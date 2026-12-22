@@ -499,6 +499,26 @@ static int post(const char *path, int len, unsigned ticks) {
     return r;
 }
 
+static int streq(const char *a, const char *b) { while (*a && *a == *b) { a++; b++; } return *a == *b; }
+/* #846: a greeting or a thank-you is plainly not a tool, so send() does not ask /api/pick about it. Only the whole
+   message counts: "hi, remind me" is not one, and goes to the picker. */
+static int plain_talk(const char *msg) {
+    char w[24]; int n = 0;
+    for (const char *s = msg; *s; s++) {
+        char c = *s;
+        if (c >= 'A' && c <= 'Z') c += 32;
+        if (c == '!' || c == '.' || c == '?') continue;
+        if ((c < 'a' || c > 'z') && c != ' ') return 0;
+        if (n >= (int)sizeof w - 1) return 0;
+        w[n++] = c;
+    }
+    while (n && w[n - 1] == ' ') n--;
+    w[n] = 0;
+    static const char *const TALK[] = {"hi", "hello", "hey", "thanks", "thank you", "bye", "goodbye", "good morning", "good night", "ok", "okay"};
+    for (unsigned i = 0; i < sizeof TALK / sizeof TALK[0]; i++) if (streq(w, TALK[i])) return 1;
+    return 0;
+}
+
 /* /api/pick: {"q":"...","sections":[],"os":"jt"} -> {"tool":..,"arg":..}. Returns 1 with tool set. */
 static int pick(const char *msg, char *tool, int tsz, char *arg, int asz) {
     int n = cat(ar->req, 0, REQ, "{\"q\":\"");
@@ -556,7 +576,6 @@ static void sertool(const char *tool, const char *res) {
     b[l++] = '\n';
     jt_write(1, b, (unsigned)l);
 }
-static int streq(const char *a, const char *b) { while (*a && *a == *b) { a++; b++; } return *a == *b; }
 static int starts(const char *s, const char *p) { while (*p) if (*s++ != *p++) return 0; return 1; }
 static void fmt(const char *prefix, const char *s) {
     int p = 0;
@@ -1887,7 +1906,8 @@ static void send(void) {
         speak_begin(ar->reply);
         return;
     }
-    int picked = pick(msg, tool, sizeof tool, arg, sizeof arg);
+    tool[0] = arg[0] = 0;
+    int picked = plain_talk(msg) ? 0 : pick(msg, tool, sizeof tool, arg, sizeof arg);
     vt_pick = now_ticks() - vt_start;
     if (!picked) { arg[0] = 0; picked = keyword_fallback(msg, tool, sizeof tool); }
     if (picked && run_tool(tool, arg, msg)) {

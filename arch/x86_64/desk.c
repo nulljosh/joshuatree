@@ -51,10 +51,10 @@ unsigned int window_width(void) { return fb_w / window_scale(); }
 unsigned int window_height(void) { return fb_h / window_scale(); }
 int window_has_target(void) { return 0; }
 void window_pixel_phys(int px, int py, unsigned int color) {
-    if (px >= 0 && py >= 0 && px < (int)fb_w && py < (int)fb_h) FB[(unsigned)py * fb_w + (unsigned)px] = color;
+    if (px >= 0 && py >= 0 && px < (int)fb_w && py < (int)fb_h) FB[(unsigned)py * fb_pitch + (unsigned)px] = color;
 }
 unsigned int window_get_pixel_phys(int px, int py) {
-    return px >= 0 && py >= 0 && px < (int)fb_w && py < (int)fb_h ? FB[(unsigned)py * fb_w + (unsigned)px] & 0x00FFFFFFu : 0;
+    return px >= 0 && py >= 0 && px < (int)fb_w && py < (int)fb_h ? FB[(unsigned)py * fb_pitch + (unsigned)px] & 0x00FFFFFFu : 0;
 }
 void window_fill_rect_phys(int px, int py, int w, int h, unsigned int color) {
     for (int y = py; y < py + h; y++) for (int x = px; x < px + w; x++) window_pixel_phys(x, y, color);
@@ -65,12 +65,12 @@ unsigned int gui_wallpaper_sample(int px, int py, int sway) { (void)sway; return
 /* crash.c's text: Tree Sans at 12 on the logical grid, the baseline 12.5 below the line box's top; the icon text bold */
 void gui_text(const char *s, int x, int y, unsigned int fg) {
     int k = (int)window_scale();
-    if (text_ok) text_draw(2, s, x * k, y * k + 25 * k / 2, 120 * k, fg, FB, fb_w, (int)fb_w, (int)fb_h);
+    if (text_ok) text_draw(2, s, x * k, y * k + 25 * k / 2, 120 * k, fg, FB, fb_pitch, (int)fb_w, (int)fb_h);
 }
 int gui_text_width(const char *s) { int k = (int)window_scale(); return text_ok ? text_width(2, s, 120 * k) / k : 0; }
 void gui_icon_text(const char *s, int lx, int ly, int face, int mul, unsigned int fg) {
     int k = (int)window_scale(), px = (16 + 4 * face) * mul;
-    if (text_ok) text_draw(1, s, lx * k, ly * k + px * 93 / 100, px * 10, fg, FB, fb_w, (int)fb_w, (int)fb_h);
+    if (text_ok) text_draw(1, s, lx * k, ly * k + px * 93 / 100, px * 10, fg, FB, fb_pitch, (int)fb_w, (int)fb_h);
 }
 int gui_icon_text_w(const char *s, int face, int mul) { int k = (int)window_scale(); return text_ok ? (text_width(1, s, (16 + 4 * face) * mul * 10) + k - 1) / k : 0; }
 
@@ -101,8 +101,8 @@ static void menubar(void) {
     int W = (int)fb_w, mb = sg(MENUBAR_H);
     unsigned a = GLASS, k = 256 - a;
     for (int y = 0; y < mb - 1; y++) for (int x = 0; x < W; x++) {
-        unsigned c = FB[(unsigned)y * fb_w + (unsigned)x];
-        FB[(unsigned)y * fb_w + (unsigned)x] = (((c >> 16 & 255) * k >> 8) + a) << 16 | (((c >> 8 & 255) * k >> 8) + a) << 8 | (((c & 255) * k >> 8) + a);
+        unsigned c = FB[(unsigned)y * fb_pitch + (unsigned)x];
+        FB[(unsigned)y * fb_pitch + (unsigned)x] = (((c >> 16 & 255) * k >> 8) + a) << 16 | (((c >> 8 & 255) * k >> 8) + a) << 8 | (((c & 255) * k >> 8) + a);
     }
     window_fill_rect_phys(0, mb - 1, W, 1, MENUBAR_RULE);
     menu_mark(sg(24), mb / 2, sg(20), INK);
@@ -145,7 +145,7 @@ static void con_text(const char *s, unsigned n, int col, int row) {   /* n chara
     unsigned k = 0;
     for (; k < n && k + 1 < sizeof t && col + (int)k < con_cols; k++) t[k] = s[k] >= ' ' && s[k] < 127 ? s[k] : '?';
     t[k] = 0;
-    if (text_ok && k) text_draw(0, t, con_x + col * con_cw, con_y + row * con_ch + con_base, con_px10, CON_FG, FB, fb_w, (int)fb_w, (int)fb_h);
+    if (text_ok && k) text_draw(0, t, con_x + col * con_cw, con_y + row * con_ch + con_base, con_px10, CON_FG, FB, fb_pitch, (int)fb_w, (int)fb_h);
 }
 static void console(void) {
     int s = (int)window_scale(), win_w = sc(500), win_h = sc(350), win_x = ((int)fb_w - win_w) / 2, win_y = sc(100);
@@ -175,7 +175,7 @@ static unsigned *band;
 static int band_y, hover = -1;
 static void dock_hover(int slot) {
     if (slot == hover || !band) return;
-    for (unsigned i = 0; i < ((unsigned)fb_h - (unsigned)band_y) * fb_w; i++) FB[(unsigned)band_y * fb_w + i] = band[i];
+    for (unsigned i = 0; i < ((unsigned)fb_h - (unsigned)band_y) * fb_pitch; i++) FB[(unsigned)band_y * fb_pitch + i] = band[i];
     if (slot >= 0) gui_draw_dock_label(gui_slot_x(slot) + DOCK_ICON / 2, gui_dock_y0(), dock_names[slot]);
     hover = slot;
     ser_puts("JT64 desk hover ");
@@ -233,22 +233,22 @@ void desk_scancode(unsigned char code) {
 
 void desk_paint(int px, int py, int pointer) {
     int W = (int)fb_w, H = (int)fb_h, s = (int)window_scale(), mb = sg(MENUBAR_H);
-    wall_paint(FB, fb_w, W, H, 0);
+    wall_paint(FB, fb_pitch, W, H, 0);
     text_ok = text_init();
     menubar();
     int icons = dock_paint();
     console();
     input_row();
     band_y = (gui_dock_band_top() - DOCK_BAND_LIFT) * s;
-    band = kmalloc(((unsigned)H - (unsigned)band_y) * fb_w * 4);   /* outside any heap mark: kept for good */
-    if (band) for (unsigned i = 0; i < ((unsigned)H - (unsigned)band_y) * fb_w; i++) band[i] = FB[(unsigned)band_y * fb_w + i];
+    band = kmalloc(((unsigned)H - (unsigned)band_y) * fb_pitch * 4);   /* outside any heap mark: kept for good */
+    if (band) for (unsigned i = 0; i < ((unsigned)H - (unsigned)band_y) * fb_pitch; i++) band[i] = FB[(unsigned)band_y * fb_pitch + i];
     /* desk.c's own reading of what it drew (the "M1c fb ok" line): the bare wallpaper at three spots, the bar's rule, the
        bottom of the Console's white well */
-    unsigned well = FB[(unsigned)((win_ly + win_lh - 8) * s - 2) * fb_w + fb_w / 2];
-    int ok = well == CON_BG && FB[(unsigned)(mb - 1) * fb_w + fb_w / 2] == MENUBAR_RULE
-          && FB[(unsigned)sc(300) * fb_w + 50] == wall_px(50, sc(300), W, H)
-          && FB[(unsigned)(H - sc(8)) * fb_w + fb_w - 2] == wall_px(W - 2, H - sc(8), W, H)
-          && FB[(unsigned)(mb + sc(40)) * fb_w + fb_w - 50] == wall_px(W - 50, mb + sc(40), W, H);
+    unsigned well = FB[(unsigned)((win_ly + win_lh - 8) * s - 2) * fb_pitch + fb_w / 2];
+    int ok = well == CON_BG && FB[(unsigned)(mb - 1) * fb_pitch + fb_w / 2] == MENUBAR_RULE
+          && FB[(unsigned)sc(300) * fb_pitch + 50] == wall_px(50, sc(300), W, H)
+          && FB[(unsigned)(H - sc(8)) * fb_pitch + fb_w - 2] == wall_px(W - 2, H - sc(8), W, H)
+          && FB[(unsigned)(mb + sc(40)) * fb_pitch + fb_w - 50] == wall_px(W - 50, mb + sc(40), W, H);
     ser_puts(ok ? "JT64 desk fb ok\n" : "JT64 desk fb FAIL\n");
     ser_puts("JT64 desk dock "); ser_dec((unsigned)icons); ser_puts(" of "); ser_dec(GUI_ICON_COUNT); ser_puts(" icons, tray at ");
     ser_dec((unsigned)gui_dock_x0()); ser_puts(" "); ser_dec((unsigned)gui_dock_y0()); ser_puts(", tile "); ser_dec((unsigned)DOCK_ICON); ser_puts("\n");

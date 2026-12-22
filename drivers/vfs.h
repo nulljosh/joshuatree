@@ -26,6 +26,7 @@ int  vfs_switch(const char *name); /* 1 on success, 0 if no backend has that nam
 const char *vfs_current_name(void);
 
 int  vfs_read_file(const char *name, void *buf, unsigned int bufsize);
+int  vfs_read_file_held(const char *name, void *buf, unsigned int bufsize); /* interrupts stay on; see vfs.c */
 void vfs_list(void (*cb)(const char *name, unsigned int size, int is_dir));
 int  vfs_delete(const char *name);
 int  vfs_chdir(const char *name);

@@ -16,6 +16,7 @@ already runs; it is the existing-login regression for this change.
 """
 import pathlib, socket, subprocess, sys, time, json
 from freeport import free_port
+from scratch import scratch_dir
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 ELF = ROOT / 'kernel.elf'
@@ -39,7 +40,7 @@ def qmp(sock, cmd, args=None):
     return json.loads(buf.split(b'\n')[0])
 
 def boot(n):
-    log = pathlib.Path(f'/tmp/jt-entropy-{n}.log')
+    log = pathlib.Path(scratch_dir('entropy')) / f'serial-{n}.log'
     if log.exists(): log.unlink()
     proc = subprocess.Popen(['qemu-system-i386', '-nic', 'none', '-kernel', str(ELF), '-display', 'none', '-vga', 'std',
                              '-serial', f'file:{log}', '-qmp', f'tcp:127.0.0.1:{PORT},server,nowait'],

@@ -156,8 +156,9 @@ def paddle(c):
         if vx < 0 and bx > 28: y = TOP + lands(by - TOP, vy / -vx, bx - 28, hi); want = y + 4 - 28 + (21 if ry + 28 > TOP + hi / 2 else -21)   # off the paddle's end, at the corner the computer left
         else: want = TOP + hi / 2 - 24
         hand.to(60, max(TOP + 28, min(h - 14 - 28, want + 28)))
-        return p.me >= 2
-    try: filmed(c, 12, turn)
+        return p.me >= 2 or (time.time() - t0 >= 12 and p.best >= 3)   # 12 s, or longer where QEMU runs the game slow (it drops the ticks it misses)
+    t0 = time.time()
+    try: filmed(c, 40, turn)
     finally: hand.up()
     me, cpu, best = p.me, p.cpu, p.best; print("paddle: %d to %d, best rally %d" % (me, cpu, best)); c.live(0.5); c.shut()
     if cpu > me or best < 3: raise RuntimeError("paddle: played badly, %d to %d" % (me, cpu))

@@ -69,6 +69,9 @@ p,li,.sub{text-wrap:pretty}
   :root { color-scheme: light dark; --bg:#f4f3ec; --fg:#261a13;
     --sub:#66574a; --border:#ddd6c6; --card:#fbfaf5; --accent:#0062cc; --accent2:#0062cc; }
   @media (prefers-color-scheme: dark) { :root { --bg:#15110e; --fg:#f2ece1; --sub:#b8aa96; --border:#3b3128; --card:#1e1813; --accent:#4da3ff; --accent2:#4da3ff; } }
+  /* Accessibility: when the system asks for more contrast, secondary text and rules get the full ink colour and a darker border. */
+  @media (prefers-contrast: more) { :root { --sub:#261a13; --border:#7a6a58; } }
+  @media (prefers-contrast: more) and (prefers-color-scheme: dark) { :root { --sub:#f2ece1; --border:#8a7a68; } }
   * { box-sizing: border-box; }
   /* v144: typographic widows -- a lede wrapping to leave one lonely word
      on its own last line ("it."). text-wrap: balance evens a heading's
@@ -1116,7 +1119,7 @@ p,li,.sub{text-wrap:pretty}
     </div>
   </nav>
   <div class="foot-bar">
-    <p class="foot-meta"><span class="nb">Joshua Tree v<span data-fact="version">30.31.0</span> &middot; Apache License 2.0</span> <span class="sep">&middot;</span> <span class="nb">&copy; 2026 Joshua Trommel</span> <span class="sep">&middot;</span> <span class="nb">Made with <span class="heart">&hearts;</span> in Vancouver, BC</span></p>
+    <p class="foot-meta"><span class="nb">Joshua Tree v<span data-fact="version">30.32.0</span> &middot; Apache License 2.0</span> <span class="sep">&middot;</span> <span class="nb">&copy; 2026 Joshua Trommel</span> <span class="sep">&middot;</span> <span class="nb">Made with <span class="heart">&hearts;</span> in Vancouver, BC</span></p>
   </div>
   <div class="foot-landscape" aria-hidden="true"><canvas></canvas></div>
 </footer>
