@@ -94,6 +94,7 @@ async function handleProxy(request, env, ctx) {
     if (targetUrl.pathname === "/api/weather") return handleWeather(request);
     if (targetUrl.pathname === "/api/quotes") return handleQuotes();
     if (targetUrl.pathname === "/api/trend") return handleTrend();
+    if (targetUrl.pathname === "/api/mood") return handleMood();
     if (targetUrl.pathname === "/api/quakes") return handleQuakes(request);
     if (targetUrl.pathname === "/api/wxalerts") return handleWxAlerts(request);
     if (targetUrl.pathname === "/api/books") return handleBooks();
@@ -430,6 +431,25 @@ async function handleTrend() {
     const [spy, sso, bil] = await Promise.all([chart("SPY", "2y"), chart("SSO", "1d"), chart("BIL", "1d")]);
     const closes = (spy?.chart?.result?.[0]?.indicators?.quote?.[0]?.close ?? []).map(cents).filter(Boolean);
     return new Response(trendWire(closes, quote(sso), quote(bil)), {headers: WIRE});
+  } catch { return new Response("have 0\n", {headers: WIRE}); }
+}
+
+// 30.30.0: Epiphany's fear and greed gauge (user/epiphany.c), which had shown a fixed 62 since the app arrived. The real
+// app's own reading (nulljosh/epiphany server/api/fear-greed.js: CNN's index, or its own gauge from the S&P against its
+// 125-day average and the VIX against its 50-day one when CNN refuses). Lines: "have 1", then "mood SCORE" (0 to 100).
+// The words (extreme fear, fear, neutral, greed, extreme greed) are worked out on the card from the score, by the real
+// app's own bounds, so a rating we do not know can never be drawn. Anything else: "have 0".
+const MOOD_URL = "https://epiphany.jaybulb.com/api/fear-greed";
+function moodWire(j) {
+  const n = typeof j?.score === "number" ? j.score : NaN;
+  if (!Number.isFinite(n) || n < 0 || n > 100) return "have 0\n";
+  return `have 1\nmood ${Math.round(n)}\n`;
+}
+async function handleMood() {
+  try {
+    const r = await fetch(MOOD_URL, {signal: AbortSignal.timeout(8000), cf: {cacheTtl: 600, cacheEverything: true}});
+    if (!r.ok) throw Error("mood");
+    return new Response(moodWire(await r.json()), {headers: WIRE});
   } catch { return new Response("have 0\n", {headers: WIRE}); }
 }
 
@@ -1074,6 +1094,7 @@ export default {
     if (url.pathname === "/api/weather") return handleWeather(request);
     if (url.pathname === "/api/quotes") return handleQuotes();
     if (url.pathname === "/api/trend") return handleTrend();
+    if (url.pathname === "/api/mood") return handleMood();
     if (url.pathname === "/api/quakes") return handleQuakes(request);
     if (url.pathname === "/api/wxalerts") return handleWxAlerts(request);
     if (url.pathname === "/api/books") return handleBooks();
@@ -1101,7 +1122,7 @@ export default {
 // response handling are still real, plain JS testable directly under Node.
 export { isAllowedTarget, handleProxy, ALLOWED_HOSTS };
 
-export { stockWire, handleStocks, handleWeather, trendWire, handleTrend, quakesWire, handleQuakes, wxalertsWire, handleWxAlerts };
+export { stockWire, handleStocks, handleWeather, trendWire, handleTrend, moodWire, handleMood, quakesWire, handleQuakes, wxalertsWire, handleWxAlerts };
 export { bookrankWire, handleBooks };
 export { hikkoWire, hikkoText, handleHikko };
 export { lexlyQuestions, lexlyText, lexlyCourseWire, lexlyQuestionWire, handleLexly, LEXLY_COURSES };

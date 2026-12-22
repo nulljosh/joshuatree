@@ -337,6 +337,7 @@ once|4|Epiphany command bar: AAPL GP draws the chart, an unknown code errors cle
 once |2|Worker /api/proxy allowlist|node ./tools/checks/worker-proxy-check.mjs
 once |2|Worker /api/weather: WEATHER.TXT's lines for the caller's place, an ASCII city, have 0 when it cannot|node ./tools/checks/worker-weather-check.mjs
 once |2|Worker /api/trend: Epiphany's Autopilot rule, SSO or BIL by SPY's 200-day average, the days on that side, both funds and the chart, have 0 when it cannot (16.3.0)|node ./tools/checks/worker-trend-check.mjs
+once |2|Worker /api/mood: Epiphany's fear and greed score from the real app's feed, have 0 when it cannot, and the card draws no fixed score (30.30.0)|node ./tools/checks/worker-mood-check.mjs
 once |2|Worker /api/quakes: Epiphany's Situation list, the past day's M2.5 and up within 500 km of the caller, newest first, five at most, ASCII, have 0 when it cannot (18.6.0)|node ./tools/checks/worker-quakes-check.mjs
 once |2|Worker /api/deals: Scrounger's list answers a 502 and never throws when the search fails, waits long enough, keeps a city's list, ranks an old one again behind the answer (30.29.0)|node ./tools/checks/worker-deals-check.mjs
 once |2|Worker /api/wxalerts: Epiphany's weather warnings, Environment Canada in Canada and the Weather Service in the US, worst first, three at most, ASCII, have 0 when it cannot (18.7.0)|node ./tools/checks/worker-wxalerts-check.mjs

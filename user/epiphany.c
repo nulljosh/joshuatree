@@ -133,6 +133,7 @@ static int nalerts JT_DATA;
 #define QK_MAX 5   /* 18.6.0: /api/quakes sends five at most */
 static struct { int mag10, km, mins; char place[48]; } qk[QK_MAX] JT_DATA;
 static int qk_n JT_DATA, qk_live JT_DATA;
+static int mood JT_DATA, mood_live JT_DATA;   /* 30.30.0: the fear and greed score; the sample 62 until /api/mood answers */
 static char qk_near[24] JT_DATA;
 #define WX_MAX 3   /* 18.7.0: /api/wxalerts sends three at most */
 static struct { int rank; char text[64]; } wx[WX_MAX] JT_DATA;
@@ -301,6 +302,27 @@ static void fetch_trend(void) {
     for (int i = 0; i < 2; i++) { ap_q[i][0] = q[i][0]; ap_q[i][1] = q[i][1]; }
     for (int i = 0; i < cn; i++) { ap_c[i] = ap_tc[i]; ap_m[i] = ap_tm[i]; }
     ap_n = cn; ap_live = 1;
+}
+
+/* 30.30.0: /api/mood (worker.js, handleMood): "have 1", then "mood SCORE". Anything else keeps what is on screen. */
+static const char *mood_word(int v) {   /* the real app's bounds (server/api/fear-greed.js, ratingFor) */
+    return v < 25 ? "Extreme fear" : v < 45 ? "Fear" : v <= 55 ? "Neutral" : v < 75 ? "Greed" : "Extreme greed";
+}
+static void fetch_mood(void) {
+    int n = jt_http_get("/api/mood", body, sizeof(body) - 1);
+    say("epiphany: mood fetch ", n);
+    if (n <= 0 || n >= (int)sizeof(body) - 1) return;
+    body[n] = 0;
+    int have = 0, v = -1;
+    for (const char *p = body; *p;) {
+        if (key_is(p, "have")) num(p + 4, &have);
+        else if (key_is(p, "mood")) num(p + 4, &v);
+        while (*p && *p != '\n') p++;
+        if (*p) p++;
+    }
+    if (have != 1 || v < 0 || v > 100) return;
+    mood = v; mood_live = 1;
+    say("epiphany: mood ", mood);
 }
 
 /* 18.6.0: /api/quakes (worker.js, handleQuakes): "have 1", "near CITY", then "q MAGx10 KM MINUTES PLACE".
@@ -489,11 +511,12 @@ static void draw_markets(int x, int y, int w) {
         price_fmt(ALT[i].price, b); right(b, x2 + cw - 90, ry, INK);
         pct(ALT[i].bp, b); right(b, x2 + cw, ry, col(ALT[i].bp));
     }
-    int y3 = y + 24 + ALT_N * 22 + 16, fg = 62;
+    int y3 = y + 24 + ALT_N * 22 + 16, fg = mood;
     text("Fear and greed", x2, y3, MUTED);
+    if (!mood_live) right("sample", x2 + cw, y3, MUTED);   /* 30.30.0: said plainly until the live score is in */
     rect(x2, y3 + 24, cw, 10, RULE);
     rect(x2, y3 + 24, cw * fg / 100, 10, col(fg - 50));
-    itoa10(fg, b); cat(b, slen(b), "  Greed"); text(b, x2, y3 + 40, INK);
+    itoa10(fg, b); cat(b, slen(b), "  "); cat(b, slen(b), mood_word(fg)); text(b, x2, y3 + 40, INK);
     if (!adding) text("a add   d remove", x2, y3 + 60, MUTED);
 }
 static void draw_portfolio(int x, int y, int w) {
@@ -679,7 +702,7 @@ static int handle(const struct jt_event *ev) {
     else if (k == JT_KEY_DOWN && sel < lim - 1) sel++;
     else if (tab == 1 && (k == '+' || k == '=') && hold[sel].shares < 9999) hold[sel].shares++;
     else if (tab == 1 && k == '-' && hold[sel].shares > 0) hold[sel].shares--;
-    else if (k == 'r' || k == 'R') { fetch_quotes(); say("epiphany: live ", live); fetch_trend(); fetch_quakes(); fetch_wx(); ap_logged = 0; }
+    else if (k == 'r' || k == 'R') { fetch_quotes(); say("epiphany: live ", live); fetch_trend(); fetch_mood(); fetch_quakes(); fetch_wx(); ap_logged = 0; }
     return 1;
 }
 
@@ -697,13 +720,14 @@ void _start(int argc, char **argv) {
         jt_write(1, l, (unsigned)n);
     }
     for (int i = 0; i < POOL_N; i++) watch[i] = 1;
-    ap_sample();
+    ap_sample(); mood = 62;
     draw(); /* first frame before the network round trip, so the window never opens blank */
     struct jt_event ev;
     int pending = jt_window_poll(&ev, JT_POLL_PRESENT) == 1;
     fetch_quotes();
     say(live ? "epiphany: live " : "epiphany: offline ", live);
     fetch_trend();
+    fetch_mood();     /* 30.30.0: the fear and greed score */
     fetch_quakes();   /* 18.6.0: the Situation list */
     fetch_wx();       /* 18.7.0: and its weather warnings */
     draw();
