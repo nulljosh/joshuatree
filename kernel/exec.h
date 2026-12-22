@@ -1,7 +1,10 @@
 #ifndef EXEC_H
 #define EXEC_H
 /* Loads a flat (headerless) binary off the active VFS backend and runs it
-   as a real ring-3 task.
+   as a real ring-3 task. Since 30.31.0 also a static i386 ELF executable
+   linked into the same window (ld.lld --image-base=0xC059F000): its segments
+   go where its headers say, its .bss is zeroed and it starts at its own
+   entry point. Anything else with an ELF header is refused.
  *
  * This used to be exec_flat(), which loaded the same kind of file into a
  * kmalloc'd buffer and called it as a cdecl void(void) function -- at ring

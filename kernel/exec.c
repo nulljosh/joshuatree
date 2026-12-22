@@ -3,6 +3,7 @@
 #include "paging.h"
 #include "task.h"
 #include "serial.h"
+#include "kheap.h"
 
 typedef unsigned int u32;
 typedef unsigned char u8;
@@ -118,6 +119,61 @@ int exec_resolve_name(const char *typed, char *out) {
     return 0;
 }
 
+/* 30.31.0: ELF programs, so one built by an ordinary toolchain runs off the
+   disk. Only what a fixed window can honour is taken: a 32-bit little-endian
+   i386 ET_EXEC whose PT_LOAD segments all lie inside the image window. The
+   file is whatever was on the disk, so every offset, size and address in it
+   is checked before a byte is copied; the subtractions are arranged so none
+   of the checks can wrap. */
+struct elf_ehdr { u8 ident[16]; unsigned short type, machine; u32 version, entry, phoff, shoff, flags; unsigned short ehsize, phentsize, phnum, shentsize, shnum, shstrndx; };
+struct elf_phdr { u32 type, offset, vaddr, paddr, filesz, memsz, flags, align; };
+#define ELF_ET_EXEC    2
+#define ELF_EM_386     3
+#define ELF_PT_LOAD    1
+#define ELF_PT_DYNAMIC 2
+#define ELF_PT_INTERP  3
+#define ELF_PF_X       1
+
+static int is_elf(const u8 *p, u32 n) { return n >= 4 && p[0] == 0x7F && p[1] == 'E' && p[2] == 'L' && p[3] == 'F'; }
+
+/* Copies the segments of `file` (n bytes) into `img`, the already zeroed
+   window, which is what makes .bss read as zero. Returns the entry point,
+   or 0 if this is not a program the window can run. */
+static u32 elf_load(const u8 *file, u32 n, u8 *img) {
+    const struct elf_ehdr *h = (const struct elf_ehdr *)file;
+    if (n < sizeof *h || h->ident[4] != 1 || h->ident[5] != 1) return 0; /* 32-bit, little-endian */
+    if (h->type != ELF_ET_EXEC || h->machine != ELF_EM_386 || h->phentsize != sizeof(struct elf_phdr)) return 0;
+    if ((h->phoff & 3) || h->phoff > n || h->phnum * sizeof(struct elf_phdr) > n - h->phoff) return 0;
+    const struct elf_phdr *p = (const struct elf_phdr *)(file + h->phoff);
+    int entry_ok = 0;
+    for (u32 i = 0; i < h->phnum; i++, p++) {
+        if (p->type == ELF_PT_DYNAMIC || p->type == ELF_PT_INTERP) return 0; /* no dynamic linker here */
+        if (p->type != ELF_PT_LOAD) continue;
+        u32 at = p->vaddr - JT_USER_BASE; /* below the window wraps to a huge offset, refused by the next line */
+        if (p->memsz > JT_USER_IMAGE_MAX || at > JT_USER_IMAGE_MAX - p->memsz) return 0;
+        if (p->filesz > p->memsz || p->offset > n || p->filesz > n - p->offset) return 0;
+        for (u32 j = 0; j < p->filesz; j++) img[at + j] = file[p->offset + j];
+        if ((p->flags & ELF_PF_X) && h->entry - p->vaddr < p->filesz) entry_ok = 1;
+    }
+    return entry_ok ? h->entry : 0;
+}
+
+/* Reads `name` into the zeroed window at `img` and returns where to start it,
+   or 0. A flat binary is its own image and starts at its first byte; an ELF
+   file moves aside to the heap and its segments go where they were linked. */
+static u32 load_image(const char *name, u8 *img) {
+    int n = vfs_read_file(name, img, JT_USER_IMAGE_MAX);
+    if (n <= 0) return 0;
+    if (!is_elf(img, (u32)n)) return JT_USER_BASE;
+    u8 *file = (u8 *)kmalloc((u32)n);
+    if (!file) return 0;
+    for (int i = 0; i < n; i++) { file[i] = img[i]; img[i] = 0; }
+    u32 entry = elf_load(file, (u32)n, img);
+    kfree(file);
+    if (!entry) serial_puts("exec: bad ELF image, not started\n");
+    return entry;
+}
+
 int exec_user(const char *name, const char *const *argv, int argc, int *status) {
     if (status) *status = -1;
 
@@ -131,8 +187,8 @@ int exec_user(const char *name, const char *const *argv, int argc, int *status) 
        read out of the stack page by the next one. */
     for (u32 i = 0; i < JT_USER_STACK_TOP - JT_USER_BASE; i++) user_image[i] = 0;
 
-    int n = vfs_read_file(name, user_image, JT_USER_IMAGE_MAX);
-    if (n <= 0) return 0;
+    u32 entry = load_image(name, user_image);
+    if (!entry) return 0;
 
     u32 esp = build_user_stack(argv, argc);
     if (!esp) { serial_puts("exec: argument block too large, not started\n"); return 0; }
@@ -143,7 +199,7 @@ int exec_user(const char *name, const char *const *argv, int argc, int *status) 
     for (u32 off = 0; off < JT_USER_STACK_TOP - JT_USER_BASE; off += 4096)
         paging_set_user(user_image + off);
 
-    int id = task_create_user(JT_USER_BASE, esp);
+    int id = task_create_user(entry, esp);
     if (id < 0) return 0;
 
     serial_puts("exec: started ring-3 task from VFS\n");
@@ -160,18 +216,17 @@ int exec_user(const char *name, const char *const *argv, int argc, int *status) 
    (paging_task_map_private), so the binary links exactly as before and
    two programs can run at once without seeing each other's memory. Returns
    the task id, or -1; the caller owns `image` until the task is gone. */
-#include "kheap.h"
 int exec_user_window(const char *name, const char *const *argv, int argc, void **image_out) {
     u32 span = JT_USER_STACK_TOP - JT_USER_BASE;
     u8 *raw = (u8 *)kmalloc(span + 4096);
     if (!raw) return -1;
     u8 *img = (u8 *)(((u32)raw + 4095) & ~4095u);
     for (u32 i = 0; i < span; i++) img[i] = 0;
-    int n = vfs_read_file(name, img, JT_USER_IMAGE_MAX);
-    if (n <= 0) { kfree(raw); return -1; }
+    u32 entry = load_image(name, img);
+    if (!entry) { kfree(raw); return -1; }
     u32 esp = build_user_stack_at(argv, argc, (u32)img - JT_USER_BASE);
     if (!esp) { kfree(raw); return -1; }
-    int id = task_create_user(JT_USER_BASE, esp);
+    int id = task_create_user(entry, esp);
     if (id < 0) { kfree(raw); return -1; }
     if (!paging_task_map_private(task_page_dir(id), JT_USER_BASE, (u32)img, span)) { task_kill(id); kfree(raw); return -1; }
     *image_out = raw;

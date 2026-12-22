@@ -174,7 +174,7 @@ static void run(char *line){
         }
     }
     else if (!strcmp(line, "exec")) {
-        if (!*arg) { puts("usage: exec <file> [args...] (a flat binary, run as a real ring-3 task; a bare program name works too, see help)\n"); }
+        if (!*arg) { puts("usage: exec <file> [args...] (a flat binary or a static ELF, run as a real ring-3 task; a bare program name works too, see help)\n"); }
         else {
             /* v2: the words after the filename become the program's real
                argv, argv[0] is the filename itself, and anything past
