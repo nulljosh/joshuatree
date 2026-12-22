@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""16.5.0: Toroid's board and patterns behave as the real Toroid's do.
+"""16.5.0: Toroid's board and patterns behave as the real Toroid's do. 30.26.0: so do its seven rules.
 
 user/toroid_life.h carries nulljosh/toroid's life.js PATTERNS (at upstream 7f121a6). This builds a
 host harness around it under ASan and UBSan and runs the cases from that repo's life.test.js that apply
@@ -65,6 +65,24 @@ int main(void) {
     CHECK(G.gen == 0 && tl_population(&G) == 5 && tl_get(&G, 14, 8) && tl_get(&G, 15, 10) && !tl_get(&G, 0, 0), "a picked pattern clears the board and is centred as the play page does");
     G.w = 20; G.h = 20; tl_stamp_centred(&G, 4);
     CHECK(tl_population(&G) > 0 && tl_get(&G, 0, 9) && tl_get(&G, 1, 9), "a pattern wider than the board starts at 0");
+    /* 30.26.0: the other rules, as the real Toroid's own checks have them (ios/Checks/main.swift) */
+    static const char *const SIX[] = {"OOO", "O.O", "O.."};
+    board(9, 9, SIX, 3, 3, 3); H = G; H.rule = 1; tl_step(&G); tl_step(&H);
+    CHECK(!tl_get(&G, 4, 4) && tl_get(&H, 4, 4), "HighLife: a dead cell with six neighbours is born, and in Life it is not");
+    static const char *const TWO[] = {"OO"};
+    board(10, 10, TWO, 1, 4, 4); G.rule = 3; tl_step(&G);
+    CHECK(!tl_get(&G, 4, 4) && !tl_get(&G, 5, 4) && tl_population(&G) == 4, "Seeds: nothing survives a step");
+    board(20, 20, TL_RPENT, 3, 8, 8); G.rule = 6; H = G; tl_step(&G);
+    int grew = tl_population(&G) > tl_population(&H);
+    for (int y = 0; y < G.h; y++) for (int x = 0; x < G.w; x++) if (tl_get(&H, x, y) && !tl_get(&G, x, y)) grew = 0;
+    CHECK(grew, "Life without Death only ever grows");
+    board(8, 8, 0, 0, 0, 0); G.rule = 4; tl_clear(&G); tl_stamp_centred(&G, 0);
+    CHECK(G.rule == 4, "clearing and stamping keep the rule");
+    board(12, 12, TL_BLINKER, 1, 4, 5); G.rule = 2; tl_step(&G); int dn = tl_population(&G);
+    board(12, 12, TL_BLINKER, 1, 4, 5); G.rule = 5; tl_step(&G);
+    CHECK(dn == 2 && tl_population(&G) == 10 && TL_RULE_N == 7, "Day and Night and Replicator count their own neighbours (a blinker leaves 2 cells, and 10)");
+    G.rule = 99; board(8, 8, TL_BLINKER, 1, 2, 3); G.rule = 99; CHECK(period(2), "a rule out of range plays Conway's Life");
+    G.rule = 0;
     if (bad) { printf("FAIL: %d Toroid life checks failed\n", bad); return 1; }
     printf("PASS: user/toroid_life.h steps, wraps and stamps the real Toroid's six patterns as its own tests say\n");
     return 0;
