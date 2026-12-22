@@ -344,6 +344,8 @@ Files, the first tile in the dock, shows the same folder. Its sidebar always has
 
 Enter, or a second click, opens any file right there: text of any name, a JPEG or PNG, a film's first picture, a WAV's shape or an MP3's title, and the bytes of anything else. Up and Down scroll it and Backspace closes it. Enter again plays a sound in Music or a film in Movies.
 
+V, or Grid at the right of the bar, shows the folder as big icons, and + and - change their size. V again, or List, brings the rows back.
+
 ```sh
 ls                      # the boot partition's top folder
 ls JT                   # the OS's folder

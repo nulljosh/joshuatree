@@ -5,6 +5,8 @@ The plain kernel on QEMU's virt machine with a virtio keyboard and the check car
 holding JT/HELLO.TXT, JT/DOCUMENTS/{NOTE.TXT, SUB/INNER.TXT}, JT/MUSIC/ALPHA.WAV and JT/TRASH/. Through QMP:
   - F1 and "finder", Enter: the kernel starts Finder at EL0 in its own window ("finder: dir=. n=4": three folders and a file,
     folders first); on screen the sidebar and the first rows carry ink and the selected row is shaded;
+  - 30.32.0: V makes the list a grid ("finder: layout=grid 32"), the arrows and a click choose in it, + and - size the icons, and
+    a click on List in the bar brings the rows back;
   - Enter on Documents (DOCUME~1 on an 8.3 card, as mtools makes it) lists it (SUB first, then NOTE.TXT), Enter on SUB lists INNER.TXT, Backspace goes back up to Documents;
   - Enter on NOTE.TXT previews it read-only ("finder: preview=NOTE.TXT bytes=N"), the text is on screen, Backspace closes it;
   - 30.14.0, any file: SUB/KINDS holds one of each. Enter shows raw bytes, a film's first picture, C source, a JPEG, a PNG and
@@ -139,6 +141,17 @@ try:
     check("the sidebar has Home, Desktop, Documents, Music, Movies and Trash, and no seventh (26.28.0)", all(v > 20 for v in places[:6]) and places[6] == 0, places)
     check("the selected row is shaded (#dcebfd) and the one under it is not", px(img, cx + 300, cy + 32 + 3) == (0xdc, 0xeb, 0xfd) and px(img, cx + 300, cy + 32 + 24 + 3) == (0xff, 0xff, 0xff),
           (px(img, cx + 300, cy + 35), px(img, cx + 300, cy + 59)))
+    n1 = len(b.uart()); b.key("v")   # 30.32.0: the grid. Its first icon is 32 px at (167, 38), where the list has only the name
+    ok = b.wait_for("finder: layout=grid 32\n", 5, n1); time.sleep(0.4); img = b.shot()
+    check("V turns the list into a grid: the first folder is drawn 32 px wide", ok and all(px(img, cx + x, cy + 58) == (0x6b, 0xb2, 0xf8) for x in (169, 183, 197)), [px(img, cx + x, cy + 58) for x in (169, 183, 197)])
+    n1 = len(b.uart()); b.key("right"); ok = b.wait_for("finder: select=DOCUME~1\n", 5, n1); b.key("left")
+    check("Right and Left move along the grid's row", ok and b.wait_for("finder: select=DESKTOP\n", 5, n1), b.uart()[n1:][-200:])
+    n1 = len(b.uart()); b.key("equal"); ok = b.wait_for("finder: layout=grid 48\n", 5, n1); b.key("minus")
+    check("+ and - size the icons", ok and b.wait_for("finder: layout=grid 32\n", 5, n1), b.uart()[n1:][-200:])
+    n1 = len(b.uart()); b.click(cx + 133 + 6 + 88 + 44, cy + 60)
+    check("a click on the second icon chooses it", b.wait_for("finder: select=DOCUME~1\n", 5, n1), b.uart()[n1:][-200:])
+    n1 = len(b.uart()); b.key("left"); b.wait_for("finder: select=DESKTOP\n", 5, n1); b.click(cx + cw - 30, cy + 16)
+    check("a click on List, at the right of the bar, brings the rows back", b.wait_for("finder: layout=list\n", 5, n1), b.uart()[n1:][-200:])
     n1 = len(b.uart()); b.key("down"); b.key("ret")   # Desktop sorts first
     check("Enter on Documents (DOCUME~1 on an 8.3 card, as mtools makes it) lists it: a folder and a file", b.wait_for("finder: dir=DOCUME~1 n=2\n", 5, n1), b.uart()[n1:][-300:])
     n1 = len(b.uart()); b.key("ret")
