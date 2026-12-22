@@ -14,9 +14,9 @@
     "keyrate": {
       "file": "user/keyrate.c",
       "repo": "nulljosh/keyrate",
-      "synced": "7119e93205aeca9c2caed27b35ebeeb304115add",
-      "date": "2026-10-13",
-      "note": "the copy is older than the upstream repo, so the baseline is its first commit. 16.4.0 ported the scoring (held to tests/vectors.json at 3d6f5246), the 30-second run and the worst-keys result; 16.6.0 its words and quotes (web/words.js at 1b7300c5). 18.3.0 its drill (dd63a27a, held to tests/drill.test.mjs and score.js); 18.5.0 its lessons and finger guide (2343c2c, held to tests/score.test.mjs and score.js); 18.8.0 its lengths (apple/Keyrate/Session.swift modes: 15, 30, 60 seconds, 25, 50 words) and a best per length; 18.9.0 its punctuation and numbers (Session.swift decorate, at its odds); 18.10.0 its 200 list (web/app WORDS.slice(0, 200), its own best); 18.11.0 its custom text, from the clipboard (web/app tidy(), never a best). Not here yet: accounts, so synced stays put",
+      "synced": "44f041a7acf27d3b32a92b054440322f7ea81042",
+      "date": "2026-12-21",
+      "note": "Audited 2026-12-21: scoring matches upstream's tests/vectors.json byte for byte. Not here: its five languages, 5k list and history (web only so far). the copy is older than the upstream repo, so the baseline is its first commit. 16.4.0 ported the scoring (held to tests/vectors.json at 3d6f5246), the 30-second run and the worst-keys result; 16.6.0 its words and quotes (web/words.js at 1b7300c5). 18.3.0 its drill (dd63a27a, held to tests/drill.test.mjs and score.js); 18.5.0 its lessons and finger guide (2343c2c, held to tests/score.test.mjs and score.js); 18.8.0 its lengths (apple/Keyrate/Session.swift modes: 15, 30, 60 seconds, 25, 50 words) and a best per length; 18.9.0 its punctuation and numbers (Session.swift decorate, at its odds); 18.10.0 its 200 list (web/app WORDS.slice(0, 200), its own best); 18.11.0 its custom text, from the clipboard (web/app tidy(), never a best). Not here yet: accounts, so synced stays put",
       "shown": "Keyrate",
       "product": "Keyrate",
       "pi": true
@@ -34,20 +34,20 @@
     "coda": {
       "file": "user/quotes.c",
       "repo": "nulljosh/coda",
-      "synced": "932411385955cbf5f88395a0a6a194b459b9cf93",
-      "date": "2026-10-19",
+      "synced": "d50ce9394c4b75287126b4f84e79f86064004391",
+      "date": "2026-12-21",
       "shown": "Coda",
-      "note": "the copy is user/quotes.c; the Pi has shown it as Coda since 15.12.0 and the PC since 30.21.0 (`quotes` still opens it). The copy is older than the upstream repo, so the baseline is its first commit",
+      "note": "Audited 2026-12-21: the generator run on upstream's bank today (1697 lines) gives this same 107 line deck. Not here: its TV, game, music and book lines. the copy is user/quotes.c; the Pi has shown it as Coda since 15.12.0 and the PC since 30.21.0 (`quotes` still opens it). The copy is older than the upstream repo, so the baseline is its first commit",
       "product": "Coda",
       "pi": true
     },
     "hamurapi": {
       "file": "user/hamurabi.c",
       "repo": "nulljosh/hamurapi",
-      "synced": "a42aeb4f250e00bf67f26319fe59c196e553d451",
-      "date": "2026-10-19",
+      "synced": "c4a331e639f92f70b0a7e6a4c4446582312eaf74",
+      "date": "2026-12-21",
       "shown": "Hamurapi",
-      "note": "2.7.0 brought the game in, on the rules in hamurabi_rules.h. The copy is older than the upstream repo, so the baseline is its first commit",
+      "note": "Audited 2026-12-21: the rules still give upstream's golden numbers (classic 639940, story 390695), and its changes since are sprites, sound, its landing and native apps; dark mode is here already. 2.7.0 brought the game in, on the rules in hamurabi_rules.h. The copy is older than the upstream repo, so the baseline is its first commit",
       "product": "Hamurapi",
       "pi": true
     },
@@ -75,10 +75,10 @@
     "tocks": {
       "file": "user/clock.c",
       "repo": "nulljosh/tocks",
-      "synced": "7b70d59df2730a6b79b04c43121f569b6a9eeba9",
-      "date": "2026-10-25",
+      "synced": "42b7b95d0c22726d48fb4c2370eab4799fff2983",
+      "date": "2026-12-21",
       "shown": "Clock",
-      "note": "shown as Clock, the system app. The copy is older than the upstream repo, so the baseline is its first commit",
+      "note": "30.27.0 brought its stopwatch with laps and quick timers to the Pi (arch/arm64/clock_ui.h). Not here yet: world clocks, alarms, the nightstand faces, interval timers. Shown as Clock, the system app. The copy is older than the upstream repo, so the baseline is its first commit",
       "product": "Tocks",
       "system": true,
       "pi": true
@@ -138,10 +138,10 @@
       "file": "user/fieldbook.c",
       "repo": "nulljosh/labs",
       "path": "fieldbook",
-      "synced": "ddeaaa4ea9f2b6dda0b3a02e104fc45178475242",
-      "date": "2026-10-19",
+      "synced": "6c0576d8840a120cfb8a4c29c6446aff5aa20088",
+      "date": "2026-12-21",
       "shown": "Fieldbook",
-      "note": "one folder of the labs repo, so only the commits that touch it count. The copy (1.9.3) is older than the day the app was folded into labs, so the baseline is that commit",
+      "note": "Audited 2026-12-21: the six commits since touch only links, a meta tag and launch files. one folder of the labs repo, so only the commits that touch it count. The copy (1.9.3) is older than the day the app was folded into labs, so the baseline is that commit",
       "product": "Fieldbook",
       "pi": false
     },

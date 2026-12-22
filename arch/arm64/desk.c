@@ -267,7 +267,7 @@ int ui_key(unsigned code) {   /* a key down, before any pane sees it: 1 if the d
     if (code == 60 || (ctrl_held && code == 20)) { spot_close(); settings_close(); brick_close(); clock_close(); browser_close(); pane_open(&term_p); return 1; }   /* F2, Ctrl+T: the Terminal in front, an open Calculator behind it */
     if (spot_live) return spot_key(code);
     if (brick_live) return brick_key(code, 1);
-    if (clock_live) { if (code == 1) clock_close(); return 1; }
+    if (clock_live) return clock_key(code);
     if (settings_live) return settings_key(code);
     if (browser_live) return browser_key(code);
     if (calc_front || app_front) return 0;
