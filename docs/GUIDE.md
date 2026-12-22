@@ -256,6 +256,7 @@ Joshua Tree booted on a real Pi 4 on 2026-10-06. The board list to try is [TESTI
 | The GPU (V3D) drawing the desktop | Works with `gpu present on`; `gpu test` checks each step |
 | All four cores | Awake and running apps; `smp test` checks them |
 | USB sticks (FAT, formatted on a Mac) | Read, copy, and run an app with `sudo stick run NAME` |
+| An external USB SSD with a FAT32 partition (MBR or GUID) | The same `stick` commands. exFAT is not read. Not yet tried on the board |
 | A second HDMI monitor | Mirrors the first. Not yet tried on the board (TESTING step 61) |
 | Wired Ethernet | Not yet |
 

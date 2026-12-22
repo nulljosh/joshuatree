@@ -17,18 +17,22 @@ Makefile's uapp_hello.bin into HI.APP (mtools, over the Mac's own entry) and boo
 6. `stick ls` lists NOTES.TXT and HI.APP; `stick cat notes.txt` prints the text the Mac wrote;
 7. `stick run hi` loads HI.APP from the stick (`M3c card app the stick's HI.APP`) and runs it at EL0 to its exit;
 8. `userrun hi` then finds no HI.APP in JT/APPS (the card is the disk again), and `stick run nope` says the stick has none.
+30.32.0, an external SSD's GUID partition table: the first stick again with its MBR swapped for a GPT whose first entry is an EFI
+partition, its second an exFAT one and its fifth the FAT32 one:
+9. `stick ls` and `stick cat stick.txt` read the FAT32 one.
+Discriminating: drop sd_mount's gpt_fat call and step 9 says "no FAT partition on it".
 Discriminating: drop card_find's card_from_stick branch and step 7 reads JT/APPS, finds nothing, and fails.
 Discriminating: drop msc_start's call from enumerate and step 1 never prints; route dev_read to the card always and `stick ls`
 lists the card's root (no STICK.TXT); leave stick_end out and step 4's cat finds no JT/ on the stick.
 Skips (exit 0) when clang, ld.lld, qemu-system-aarch64 or mtools is missing.
 Usage: tools/checks/arm64-stick-check.py   (from the repo root)
 """
-import json, os, re, shutil, socket, subprocess, sys, time
+import json, os, re, shutil, socket, struct, subprocess, sys, time, uuid, zlib
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from scratch import scratch_dir
-from sdcard import PART, build_card
+from sdcard import CARD, PART, PSECT, build_card
 
 root = Path(__file__).resolve().parents[2]
 arch = root / "arch/arm64"
@@ -111,6 +115,34 @@ try:
 finally:
     q.kill(); q.wait()
 
+# 30.32.0: the same FAT32 partition on a disk with a GUID partition table, as an external SSD has
+def gpt(img):
+    basic = uuid.UUID("EBD0A0A2-B9E5-4433-87C0-68B6B72699C7").bytes_le
+    efi = uuid.UUID("C12A7328-F81F-11D2-BA4B-00A0C93EC93B").bytes_le
+    def ent(kind, k, first, last): return struct.pack("<16s16sQQQ72s", kind, bytes([k]) * 16, first, last, 0, b"")
+    table = bytearray(128 * 128)
+    table[0:128] = ent(efi, 1, 64, 1023)
+    table[128:256] = ent(basic, 2, 1024, PART - 1)
+    table[4 * 128:5 * 128] = ent(basic, 3, PART, PART + PSECT - 1)   # the second block of entries
+    def header(crc): return struct.pack("<8sIIIIQQQQ16sQIII", b"EFI PART", 0x10000, 92, crc, 0, 1, CARD // 512 - 1, 34, CARD // 512 - 34,
+                                        bytes([9]) * 16, 2, 128, 128, zlib.crc32(table))
+    mbr = bytearray(512)
+    struct.pack_into("<B3sB3sII", mbr, 446, 0, b"\x00\x02\x00", 0xEE, b"\xff\xff\xff", 1, CARD // 512 - 1)
+    mbr[510:512] = b"\x55\xaa"
+    exfat = bytearray(512); exfat[0:11] = b"\xeb\x76\x90EXFAT   "; exfat[510:512] = b"\x55\xaa"
+    with open(img, "r+b") as f:
+        for sector, data in ((0, mbr), (1, header(zlib.crc32(header(0)))), (2, table), (1024, exfat)): f.seek(sector * 512); f.write(data)
+gpt(stick)
+q, uart, say = boot_once("ssd")
+try:
+    o = say("stick ls", "joshua@tree %")
+    check("a GUID partition table: stick ls passes the EFI and exFAT partitions and lists the FAT32 one", "STICK.TXT" in o, o[-600:])
+    o = say("stick cat stick.txt", "hello from")
+    check("stick cat reads a file from it", "hello from a usb stick" in o, o[-400:])
+    check("no kernel crash, no USB timeout (GUID partition table)", "KERNEL CRASH" not in uart() and "usb disk timeout" not in uart() and q.poll() is None, uart()[-400:])
+finally:
+    q.kill(); q.wait()
+
 # 17.2.0: a stick a Mac formatted, with an app copied onto it (the kernel and uapp_hello.bin from the build above)
 import gzip
 stick = str(tmp / "macstick.img")
@@ -137,4 +169,4 @@ finally:
     q.kill(); q.wait()
     subprocess.run(["make", "-C", str(arch), "clean"], capture_output=True, timeout=60)
 if fails: print("FAIL: %d of the stick checks" % len(fails)); sys.exit(1)
-print("PASS: a USB stick on the xHCI controller is found, listed, read and copied from, and the card is the disk again after; a stick a Mac formatted lists, reads, and runs the app copied onto it (17.2.0)")
+print("PASS: a USB stick on the xHCI controller is found, listed, read and copied from, and the card is the disk again after; a disk with a GUID partition table, as an SSD has, reads (30.32.0); a stick a Mac formatted lists, reads, and runs the app copied onto it (17.2.0)")

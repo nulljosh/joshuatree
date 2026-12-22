@@ -278,6 +278,31 @@ int blockdev_write_sector(unsigned int lba, const void *buf) {   /* the same bou
     return 1;
 }
 static unsigned rd32(const unsigned char *p) { return p[0] | p[1] << 8 | p[2] << 16 | (unsigned)p[3] << 24; }
+/* 30.32.0: an external SSD comes with a GUID partition table, not an MBR one: the header in block 1, then entries of a type
+   GUID, first block and last block. The first "basic data" partition whose boot sector is FAT's is taken: exFAT and NTFS share
+   the type but leave the BPB's FAT count 0, and a Mac's small EFI partition in front has a type of its own. b holds two blocks.
+   ponytail: the checksums and the backup table are not read; what an entry says is held to the disk's size by sd_mount. */
+static int gpt_fat(unsigned char *b, unsigned *start, unsigned *size) {
+    static const unsigned char basic[16] = { 0xA2, 0xA0, 0xD0, 0xEB, 0xE5, 0xB9, 0x33, 0x44, 0x87, 0xC0, 0x68, 0xB6, 0xB7, 0x26, 0x99, 0xC7 };
+    if (!dev_read(1, 1, b)) return 0;
+    for (int k = 0; k < 8; k++) if (b[k] != (unsigned char)"EFI PART"[k]) return 0;
+    unsigned at = rd32(b + 72), n = rd32(b + 80), es = rd32(b + 84);
+    if (rd32(b + 76) || (es != 128 && es != 256 && es != 512)) return 0;
+    if (n > 128) n = 128;
+    unsigned per = 512 / es;   /* entries a block */
+    for (unsigned i = 0; i < n; i++) {
+        if (i % per == 0 && !dev_read(at + i / per, 1, b)) return 0;
+        const unsigned char *e = b + i % per * es, *v = b + 512;
+        int same = 1;
+        for (int k = 0; k < 16; k++) if (e[k] != basic[k]) same = 0;
+        unsigned first = rd32(e + 32), last = rd32(e + 40);
+        if (!same || rd32(e + 36) || rd32(e + 44) || !first || last < first || !dev_read(first, 1, b + 512)) continue;
+        if (v[510] != 0x55 || v[511] != 0xAA || v[11] || v[12] != 2 || !v[16]) continue;   /* 512-byte sectors and at least one FAT */
+        *start = first; *size = last - first + 1;
+        return 1;
+    }
+    return 0;
+}
 int sd_mount(void) {
     static unsigned char b[1024];
     mounted = 0; part_blocks = 0; part_reserved = 0xFFFFFFFFu;
@@ -292,6 +317,7 @@ int sd_mount(void) {
         const unsigned char *e = b + 446 + 16 * i;
         if (e[4] == 0x0B || e[4] == 0x0C || e[4] == 0x04 || e[4] == 0x06 || e[4] == 0x0E) { start = rd32(e + 8); size = rd32(e + 12); }
     }
+    if (!size && src_usb && b[446 + 4] == 0xEE) gpt_fat(b, &start, &size);   /* 0xEE: the MBR only guards a GUID partition table */
     if (!size) { kputs(who); kputs("no FAT partition\n"); return 0; }
     if (start >= nb || size > nb - start) { kputs(who); kputs("FAIL partition runs past the disk\n"); return 0; }
     if (!dev_read(start, 2, b)) return 0;        /* its boot sector and the block after it in one CMD18 */
