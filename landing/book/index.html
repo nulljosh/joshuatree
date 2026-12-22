@@ -537,7 +537,7 @@ st = get(UPDATE_DL, latest, <span class="s">"kernel8.sig"</span>, &amp;sig, &amp
 <p>Two checks once failed on GitHub with the same line: QEMU never answered. They passed when they were run again, so nobody could learn anything. The reason was there all along. QEMU had printed it, and the check had thrown it away.</p>
 <p>Since version 30.16.2 the check keeps QEMU's last words and puts them in the failure, and it stops waiting the moment QEMU is gone. A check that hides the reason costs more time than the bug it found.</p>
 <h2 id="09-checks-the-suite">The suite</h2>
-<p><code>tools/checks/ci-suite.sh</code> lists every check and its shard. GitHub runs eleven shards side by side, five for the PC and six for the Pi, so the whole set finishes in about a quarter of an hour instead of many hours.</p>
+<p><code>tools/checks/ci-suite.sh</code> lists every check and its shard. GitHub runs seventeen shards side by side, five for the PC and twelve for the Pi, so the whole set finishes in about a quarter of an hour instead of many hours.</p>
 <figure class="fig"><svg viewBox="0 0 680 100" role="img" aria-label="Every pull request runs the whole suite before it can merge" font-family="Tree Sans, -apple-system, Helvetica, sans-serif" font-size="13">
 <rect x="0.0" y="30" width="112.0" height="46" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
 <text x="56.0" y="58.0" text-anchor="middle" fill="currentColor" font-weight="600">Pull request</text>

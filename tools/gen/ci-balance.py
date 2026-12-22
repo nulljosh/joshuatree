@@ -39,6 +39,8 @@ SUITE = "tools/checks/ci-suite.sh"
 
 def gh(*a):
     r = subprocess.run(["gh", *a], capture_output=True, text=True)
+    if "pass --allow-escape-sequences" in r.stderr:   # gh 2.108 wants it said for a log with colours; older ones do not know the flag
+        r = subprocess.run(["gh", *a, "--allow-escape-sequences"], capture_output=True, text=True)
     if r.returncode != 0:   # a failed call must stop the packing, never read as an empty log
         sys.exit("gh %s failed: %s" % (" ".join(a), r.stderr.strip()))
     return r.stdout
