@@ -324,6 +324,14 @@ screen /dev/cu.usbserial-0001 115200
 
 Leave `screen` with Ctrl-A then K. A good boot prints `Joshua Tree on ARM64`, `booted at EL2`, `EL1`, a run of `M0` to `M1c` lines and then `tick` lines. The last line of the framebuffer check is a measurement, for example `fb 1920x1080>1920x1080`. `M1c fb ok` means the desktop is drawn.
 
+<!-- book: skip -->
+A card that starts jtboot (step 101 of [TESTING.md](TESTING.md)) also takes a new kernel over the cable, so you need not move the card. Close `screen`, run this, then turn the Pi on. It signs the kernel with the app key, since jtboot starts nothing unsigned, and then shows the console until Ctrl-C:
+
+```sh
+python3 tools/serial-load.py /dev/cu.usbserial-0001 arch/arm64/kernel8.img
+```
+<!-- book: go on -->
+
 The Pi has no battery clock. The menu bar clock reads `--:--` until Wi-Fi gives it the time.
 
 **If nothing prints:**
