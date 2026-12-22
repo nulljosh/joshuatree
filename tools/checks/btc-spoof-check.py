@@ -17,7 +17,8 @@ ACL packets into btc_acl, every command btc_poll sends answered at once. The car
   3. reconnect: it hangs up and calls again, opening control only at first. With control configured and interrupt not yet
      open nothing says ready and no SET_PROTOCOL goes out (the last link's channel state is not carried over); once it
      opens interrupt it is ready and types.
-Discriminating: drop the before-encryption gate in on_sig and on_data and part 1 types the H; keep the last link's channel
+  4. two saved: headphones are paired next; the card holds both records, and the keyboard still calls in and types.
+Discriminating: keep one record on the card and part 4 loses the keyboard; drop the before-encryption gate in on_sig and on_data and part 1 types the H; keep the last link's channel
 state in link_fresh and part 3 is ready with only control open.
 Skips (exit 0) when clang is missing.
 Usage: tools/checks/btc-spoof-check.py   (from the repo root)
@@ -55,16 +56,16 @@ void (*cmd_out)(const char *s) = cmd_out_fn;
 void term_output(int on) { (void)on; }
 void ask_redraw(void) {}
 int bt_radio_ready(void) { return 1; }
-/* the card: JT/BTLINK.BIN */
-static unsigned char card[62]; static int card_has;
+/* the card: JT/BTLINK.BIN, up to four 62 byte records */
+static unsigned char card[248]; static int card_has; static unsigned card_len = 62;
 int sd_ready(void) { return 1; }
 int sd_enter_jt(int make) { (void)make; return 1; }
 int fat_chdir(const char *n) { (void)n; return 1; }
 int fat_read_file(const char *name, void *buf, unsigned size) {
     if (strcmp(name, "BTLINK.BIN") || !card_has) return -1;
-    unsigned n = size < 62 ? size : 62; memcpy(buf, card, n); return (int)n;
+    unsigned n = size < card_len ? size : card_len; memcpy(buf, card, n); return (int)n;
 }
-int sd_write(const char *name, const void *d, unsigned n) { if (strcmp(name, "BTLINK.BIN") || n != 62) return 0; memcpy(card, d, 62); card_has = 1; return 1; }
+int sd_write(const char *name, const void *d, unsigned n) { if (strcmp(name, "BTLINK.BIN") || !n || n % 62 || n > sizeof card) return 0; memcpy(card, d, n); card_len = n; card_has = 1; return 1; }
 int sd_remove(const char *name) { if (!strcmp(name, "BTLINK.BIN")) card_has = 0; return 1; }
 /* what btc.c sends: HCI commands and ACL packets */
 static unsigned ops[256], nops;
@@ -168,6 +169,28 @@ int main(void) {
     check("with interrupt open too it is ready", setproto == 1 && strstr(out, "ready") != 0);
     key_h();
     check("and types", typed == 1);
+
+    /* 4. headphones paired while a keyboard is saved: both stay on the card, and the keyboard still gets in */
+    { unsigned char dc[4] = { 0, HANDLE, 0, 0x13 }; ev(0x05, dc, 4); }
+    static const unsigned char HEAD[6] = { 0x66, 0x55, 0x44, 0x33, 0x22, 0x11 };
+    btc_command("find", 4); pump();
+    { unsigned char r[15] = { 1 }; memcpy(r + 1, HEAD, 6); r[7] = 1; r[9] = 0x18; r[10] = 0x04; r[11] = 0x24; ev(0x22, r, 15); }
+    { unsigned char done = 0; ev(0x01, &done, 1); }
+    btc_command("connect 1", 9); pump();
+    { unsigned char cc[11] = { 0, HANDLE, 0 }; memcpy(cc + 3, HEAD, 6); cc[9] = 1; ev(0x03, cc, 11); }
+    ev(0x17, HEAD, 6);
+    { unsigned char k[23] = { 0 }; memcpy(k, HEAD, 6); memcpy(k + 6, KEY, 16); k[22] = 4; ev(0x18, k, 23); }
+    { unsigned char ac[3] = { 0, HANDLE, 0 }; ev(0x06, ac, 3); }
+    { unsigned char ec[4] = { 0, HANDLE, 0, 1 }; ev(0x08, ec, 4); }
+    check("headphones pair and the keyboard stays saved beside them", card_len == 124 && !memcmp(card + 4, HEAD, 6) && !memcmp(card + 66, KEYB, 6) && !memcmp(card + 72, KEY, 16));
+    { unsigned char dc[4] = { 0, HANDLE, 0, 0x13 }; ev(0x05, dc, 4); }
+    setproto = typed = 0; nops = 0;
+    calls();
+    conn_req(1, 0x11, 0x0070); conn_req(2, 0x13, 0x0071);
+    key_passes();
+    cfg_req(3, 0x0040); cfg_rsp(7, 0x0040); cfg_req(4, 0x0041); cfg_rsp(8, 0x0041);
+    key_h();
+    check("the older saved keyboard is still let in with its key, and types", sent(0x0409) && sent(0x040B) && setproto == 1 && typed == 1);
     printf("%d failed\n", fails);
     return fails != 0;
 }

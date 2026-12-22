@@ -30,6 +30,7 @@ int bt_radio_ready(void);                                           /* bt.c: bri
 
 #define LINK_FILE "BTLINK.BIN"
 #define LINK_SIZE 62                     /* "JTL1", address 6, key 16, key type 1, class 3, name 32 */
+#define LINKS 4                          /* records the file holds, the last one paired first; a fifth drops the oldest */
 #define FIND_MS 10000                    /* Inquiry is 7.68 s; Inquiry Complete comes by then */
 #define PAGE_MS 15000                    /* Create Connection: the device must be on and near */
 #define PAIR_MS 30000
@@ -40,7 +41,8 @@ static unsigned long until;
 static unsigned sent;                    /* the opcode of ours in flight, 0 when none */
 static unsigned handle;
 static unsigned char peer[6], peer_cod[3], peer_psrm; static char peer_name[32];
-static unsigned char saved_addr[6], saved_cod[3]; static int has_saved;
+static struct { unsigned char a[6], cod[3]; } saved[LINKS]; static unsigned nsaved;   /* who is on the card, never a key */
+static unsigned char auto_addr[6];       /* the keyboard or mouse being dialled back */
 static void ch_open(unsigned c); static void ch_accept(unsigned c, unsigned id); static void let_go(void); void btc_flush(void); static void l2_fresh(void);
 /* 13.28: the saved keyboard comes back by itself. inbound: it called us; dev_opens: it opened its own HID channels;
    wait_dev: an inbound link is encrypted and we give it a moment to open them; pend: its channel requests answered
@@ -86,14 +88,29 @@ static void q_handle(unsigned op, unsigned extra, int with) {
     queue(op, b, with ? 3 : 2);
 }
 
-/* ---- The saved device ---- */
-static int link_load(unsigned char *b) {   /* the record into b (LINK_SIZE), 1 when whole */
+/* ---- The saved devices ---- */
+static unsigned links_load(unsigned char *b) {   /* every record into b (LINKS * LINK_SIZE): how many are whole */
     if (!sd_ready() || !sd_enter_jt(0)) return 0;
-    int got = fat_read_file(LINK_FILE, b, LINK_SIZE);
+    int got = fat_read_file(LINK_FILE, b, LINKS * LINK_SIZE);
     fat_chdir("..");
-    return got == LINK_SIZE && b[0] == 'J' && b[1] == 'T' && b[2] == 'L' && b[3] == '1';
+    unsigned n = 0;
+    for (; n < LINKS && got >= (int)((n + 1) * LINK_SIZE); n++) {
+        const unsigned char *r = b + n * LINK_SIZE;
+        if (!(r[0] == 'J' && r[1] == 'T' && r[2] == 'L' && r[3] == '1')) break;
+    }
+    return n;
 }
-static int saved_hid(void) { return has_saved && (saved_cod[1] & 31) == 5; }   /* the saved device is a keyboard or mouse */
+static int link_load(unsigned char *b, const unsigned char *a) {   /* a's record, or with no address the last one paired, into b (LINK_SIZE); 1 when there is one */
+    unsigned char all[LINKS * LINK_SIZE]; unsigned n = links_load(all), k = 0;
+    if (a) while (k < n && !same6(all + k * LINK_SIZE + 4, a)) k++;
+    if (k < n) for (unsigned i = 0; i < LINK_SIZE; i++) b[i] = all[k * LINK_SIZE + i];
+    wipe(all, sizeof all);
+    return k < n;
+}
+static int saved_at(const unsigned char *a) { for (unsigned k = 0; k < nsaved; k++) if (same6(saved[k].a, a)) return (int)k; return -1; }
+static int is_hid(unsigned k) { return (saved[k].cod[1] & 31) == 5; }   /* a keyboard or mouse */
+static int saved_hid(void) { for (unsigned k = 0; k < nsaved; k++) if (is_hid(k)) return 1; return 0; }
+static int hid_at(const unsigned char *a) { int k = saved_at(a); return k >= 0 && is_hid((unsigned)k); }
 static void listen_update(void) {   /* 13.28: page scan on while a keyboard is saved, so it can call us; never discoverable */
     int want = setup && saved_hid();
     if (want == listening) return;
@@ -101,14 +118,17 @@ static void listen_update(void) {   /* 13.28: page scan on while a keyboard is s
     queue(0x0C1A, m, 1); listening = want;   /* Write Scan Enable: page scan only, or off */
 }
 static void link_check(void) {
-    unsigned char b[LINK_SIZE]; has_saved = link_load(b);
-    if (has_saved) { for (int i = 0; i < 6; i++) saved_addr[i] = b[4 + i]; for (int i = 0; i < 3; i++) saved_cod[i] = b[27 + i]; }
+    unsigned char b[LINKS * LINK_SIZE]; nsaved = links_load(b);
+    for (unsigned k = 0; k < nsaved; k++) {
+        for (int i = 0; i < 6; i++) saved[k].a[i] = b[k * LINK_SIZE + 4 + i];
+        for (int i = 0; i < 3; i++) saved[k].cod[i] = b[k * LINK_SIZE + 27 + i];
+    }
     wipe(b, sizeof b);
     listen_update();
 }
-static int load_saved(void) {   /* the saved device into peer, 1 when there is one */
+static int load_saved(const unsigned char *a) {   /* that saved device (no address: the last one paired) into peer, 1 when there is one */
     unsigned char b[LINK_SIZE];
-    if (!link_load(b)) { wipe(b, sizeof b); return 0; }
+    if (!link_load(b, a)) { wipe(b, sizeof b); return 0; }
     for (int j = 0; j < 6; j++) peer[j] = b[4 + j];
     for (int j = 0; j < 3; j++) peer_cod[j] = b[27 + j];
     unsigned m = 0; for (; b[30 + m] && m < 31; m++) peer_name[m] = (char)b[30 + m]; peer_name[m] = 0;
@@ -126,6 +146,20 @@ static void dial(void) {   /* Create Connection to peer: DM1-DH5 packets (0xCC18
     link_fresh(0); q_addr(0x0405, peer, rest, 7);
     st = CONNECTING; until = now() + ms(PAGE_MS);
 }
+/* The file again without a's record, after `first` (a new record for a, or 0). Nothing left: the file goes. 1 when done. */
+static int link_rewrite(const unsigned char *a, const unsigned char *first) {
+    unsigned char all[LINKS * LINK_SIZE], out[LINKS * LINK_SIZE]; unsigned n = links_load(all), m = 0;
+    if (first) { for (unsigned i = 0; i < LINK_SIZE; i++) out[i] = first[i]; m = 1; }
+    else if (!n) return 0;   /* a card that would not be read: leave the file alone */
+    for (unsigned k = 0; k < n && m < LINKS; k++) {
+        if (same6(all + k * LINK_SIZE + 4, a)) continue;
+        for (unsigned i = 0; i < LINK_SIZE; i++) out[m * LINK_SIZE + i] = all[k * LINK_SIZE + i];
+        m++;
+    }
+    int ok = sd_ready() && (m ? sd_write(LINK_FILE, out, m * LINK_SIZE) == 1 : sd_remove(LINK_FILE) == 1);
+    wipe(all, sizeof all); wipe(out, sizeof out);
+    return ok;
+}
 static void link_save(const unsigned char *key, unsigned type) {
     unsigned char b[LINK_SIZE];
     wipe(b, sizeof b);
@@ -135,7 +169,7 @@ static void link_save(const unsigned char *key, unsigned type) {
     b[26] = (unsigned char)type;
     for (int i = 0; i < 3; i++) b[27 + i] = peer_cod[i];
     for (int i = 0; i < 31 && peer_name[i]; i++) b[30 + i] = (unsigned char)peer_name[i];
-    int ok = sd_ready() && sd_write(LINK_FILE, b, LINK_SIZE) == 1;
+    int ok = link_rewrite(peer, b);
     wipe(b, sizeof b);
     put(ok ? "bt: pairing saved" : "bt: pairing not saved, no card to keep it on"); say();
     link_check();
@@ -220,7 +254,7 @@ int btc_command(const char *q, unsigned n) {   /* q is what follows "bt " */
         for (int j = 0; j < 3; j++) peer_cod[j] = dev[k].cod[j];
         peer_psrm = dev[k].psrm;
         unsigned m = 0; for (; dev[k].name[m] && m < 31; m++) peer_name[m] = dev[k].name[m]; peer_name[m] = 0;
-    } else if (!load_saved()) { put("bt: nothing saved, bt find then bt connect N"); say_now(); term = 0; return 1; }
+    } else if (!load_saved(0)) { put("bt: nothing saved, bt find then bt connect N"); say_now(); term = 0; return 1; }
     link_check();
     dial();
     put("bt: connecting to "); put(peer_name[0] ? peer_name : kind(peer_cod)); say_now();
@@ -236,14 +270,14 @@ void btc_done(unsigned op, const unsigned char *r, unsigned n) {   /* Command Co
     if (op == 0x0405 || op == 0x0409 || op == 0x0411 || op == 0x0413) fail("bt: the radio refused to connect", r[0]);
 }
 
-/* 13.28: Connection Request (0x04: address, Class of Device, link type). Only the saved keyboard, on an ACL link, while
+/* 13.28: Connection Request (0x04: address, Class of Device, link type). Only a saved keyboard, on an ACL link, while
    nothing else is under way, gets Accept Connection Request (we stay peripheral, role 0x01, as Linux does without link
    mode master); then the same Authentication Requested and saved key as a dial. Anyone else gets Reject Connection
    Request, reason 0x0F (unacceptable address). The saved keyboard calling while we are busy is left to time out and
    call again. */
 static void called(const unsigned char *p) {
-    if (same6(p, saved_addr) && saved_hid()) {
-        if (st != IDLE || p[9] != 1 || !load_saved()) return;
+    if (hid_at(p)) {
+        if (st != IDLE || p[9] != 1 || !load_saved(p)) return;
         static const unsigned char role[1] = { 0x01 };
         quiet = 1; link_fresh(1); auto_on = 0; next_try = 0; term = 0;
         q_addr(0x0409, peer, role, 1);
@@ -276,12 +310,12 @@ void btc_event(unsigned code, const unsigned char *p, unsigned n) {
         if (code == 0x05 && st == UP && n >= 4 && ((p[1] | p[2] << 8u) & 0xFFF) == handle) {
             put("bt: "); put(peer_name[0] ? peer_name : "the device"); put(" disconnected, reason "); put_hex(p[3]); say(); st = IDLE; if (hs) let_go(); hs = 0; as = 0; aqh = aqt; mqh = mqt;
             /* 13.28: a keyboard lost to a supervision timeout (0x08) is dialled again; one that hung up (it slept) calls us */
-            if (p[3] == 0x08 && saved_hid() && same6(peer, saved_addr)) { quiet = 1; auto_start(auto_gap[0]); }
+            if (p[3] == 0x08 && hid_at(peer)) { for (int i = 0; i < 6; i++) auto_addr[i] = peer[i]; quiet = 1; auto_start(auto_gap[0]); }
         }
     }
     else if (code == 0x17 && n >= 6 && same6(p, peer)) {   /* Link Key Request: ours, if this is the saved device */
         unsigned char b[LINK_SIZE];
-        if (link_load(b) && same6(b + 4, peer)) q_addr(0x040B, peer, b + 10, 16);
+        if (link_load(b, peer)) q_addr(0x040B, peer, b + 10, 16);
         else q_addr(0x040C, peer, 0, 0);
         wipe(b, sizeof b);
     }
@@ -296,7 +330,7 @@ void btc_event(unsigned code, const unsigned char *p, unsigned n) {
     else if (code == 0x06 && n >= 3 && ((p[1] | p[2] << 8u) & 0xFFF) == handle && st == PAIRING) {   /* Authentication Complete */
         if (p[0] == 0x05 || p[0] == 0x06) {
             if (unattended) { fail("bt: the keyboard's key did not match, so it stays out. bt connect to try by hand", p[0]); return; }
-            if (has_saved && same6(saved_addr, peer)) { sd_remove(LINK_FILE); has_saved = 0; listen_update(); auto_on = 0; put("bt: the device no longer knows us, its pairing is forgotten. Pairing mode, then bt find"); say(); }
+            if (saved_at(peer) >= 0) { link_rewrite(peer, 0); link_check(); auto_on = 0; put("bt: the device no longer knows us, its pairing is forgotten. Pairing mode, then bt find"); say(); }
             fail("bt: pairing failed", p[0]); return;
         }
         if (p[0]) { fail("bt: pairing failed", p[0]); return; }
@@ -550,11 +584,12 @@ int btc_acl(const unsigned char *p, unsigned n) {   /* bt.c: an ACL packet; 1 wh
 int btc_poll(void) {   /* bt.c's slot is free: a deadline, or the next command. 1 when one was sent */
     if (!boot_done && st == IDLE && bt_radio_ready()) {   /* 13.28: once, when the radio is up: a saved keyboard is listened for and dialled */
         boot_done = 1; link_check();
-        if (saved_hid()) { classic_setup(); listen_update(); quiet = 1; auto_start(0); }
+        for (unsigned k = 0; k < nsaved; k++)   /* dial the keyboard or mouse paired last; any other saved one can call */
+            if (is_hid(k)) { for (int i = 0; i < 6; i++) auto_addr[i] = saved[k].a[i]; classic_setup(); listen_update(); quiet = 1; auto_start(0); break; }
     }
     if (auto_on && next_try && st == IDLE && now() > next_try && !sent && cqh == cqt) {
         next_try = 0;
-        if (!load_saved()) auto_on = 0;
+        if (!load_saved(auto_addr)) auto_on = 0;
         else { tries++; quiet = 1; term = 0; dial(); put("bt: reconnecting "); put(peer_name[0] ? peer_name : kind(peer_cod)); put(", try "); put_dec((int)tries); say(); }
     }
     if (until && now() > until && !sent) {
@@ -582,15 +617,20 @@ const char *btc_name(void) { return st == IDLE || st == FINDING ? "" : peer_name
 int btc_forget(void) {
     if (st == UP) q_handle(0x0406, 0x13, 1);
     auto_on = 0; next_try = 0;
-    int had = has_saved && sd_ready() && sd_remove(LINK_FILE) == 1;
-    has_saved = 0; listen_update();
+    int had = nsaved && sd_ready() && sd_remove(LINK_FILE) == 1;
+    nsaved = 0; listen_update();
     return had;
 }
 unsigned btc_sig(void) { return (unsigned)st * 16u + (st == FINDING ? 0 : ndev); }
 int btc_link_up(void) { return st == UP; }   /* 15.1.2: the saved keyboard, linked or listened for */
 int btc_busy(void) { return st != IDLE || cqh != cqt || sent || listening || auto_on || !boot_done; }   /* 13.28: listening for the saved keyboard keeps the UART read */
-void btc_status(void) {   /* for `bt`: the saved classic device and the link */
-    unsigned char b[LINK_SIZE];
-    if (link_load(b)) { put("bt: saved headphones or keyboard: "); put(b[30] ? (const char *)b + 30 : "unnamed"); put(st == UP ? ", connected" : ", not connected"); if (listening && st != UP) put(", press a key on it to reconnect"); say_now(); }
+void btc_status(void) {   /* for `bt`: each saved classic device and whether the link is its */
+    unsigned char b[LINKS * LINK_SIZE]; unsigned n = links_load(b);
+    for (unsigned k = 0; k < n; k++) {
+        const unsigned char *r = b + k * LINK_SIZE; int up = st == UP && same6(r + 4, peer);
+        put("bt: saved headphones or keyboard: "); put(r[30] ? (const char *)r + 30 : "unnamed"); put(up ? ", connected" : ", not connected");
+        if (listening && !up && (r[28] & 31) == 5) put(", press a key on it to reconnect");
+        say_now();
+    }
     wipe(b, sizeof b);
 }
