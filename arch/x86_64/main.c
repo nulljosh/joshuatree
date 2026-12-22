@@ -59,7 +59,7 @@ static void serial_putc(char c) { for (int i = 0; i < 100000 && !(inb(COM1 + 5) 
 
 /* the screen: a text cursor over a 32-bit framebuffer, 8x16 cells drawn at twice their size */
 static u8 glyphs[256 * 16];
-volatile u32 *fb; u32 fb_w, fb_h; static int cx, cy;
+volatile u32 *fb; u32 fb_w, fb_h, fb_pitch; static int cx, cy;   /* fb_pitch: pixels from one row to the next, fb_w or more */
 #define BLUE 0x003B6EA5u
 #define INK  0x00FFFFFFu
 static void fb_putc(char c) {
@@ -68,7 +68,7 @@ static void fb_putc(char c) {
     const u8 *g = glyphs + (u8)c * 16;
     for (int r = 0; r < 16; r++) for (int b = 0; b < 8; b++) if (g[r] & (0x80 >> b))
         for (int dy = 0; dy < 2; dy++) for (int dx = 0; dx < 2; dx++)
-            fb[(u32)(24 + cy * 34 + r * 2 + dy) * fb_w + (u32)(24 + cx * 16 + b * 2 + dx)] = INK;
+            fb[(u32)(24 + cy * 34 + r * 2 + dy) * fb_pitch + (u32)(24 + cx * 16 + b * 2 + dx)] = INK;
     cx++;
 }
 static void kputc(char c) { serial_putc(c); fb_putc(c); }
@@ -99,7 +99,7 @@ static int screen_init(void) {   /* 1 with fb set, 0 when there is no Bochs disp
         if (pci_read(0, d, 0, 0) != 0x11111234u) continue;
         u64 bar = pci_read(0, d, 0, 0x10) & ~0xFu;
         if (!bar) return 0;
-        fb_w = 1024; fb_h = 768;
+        fb_w = fb_pitch = 1024; fb_h = 768;
         vbe(4, 0); vbe(1, (u16)fb_w); vbe(2, (u16)fb_h); vbe(3, 32); vbe(4, 0x41);   /* disable, size, depth, enable with the linear framebuffer */
         fb = (volatile u32 *)bar;
         for (u32 i = 0; i < fb_w * fb_h; i++) fb[i] = BLUE;
@@ -121,17 +121,17 @@ extern char _bss_end[];   /* end of the image (linker.ld): code, data, page tabl
 static u32 rd32(u64 a) { u32 v = 0; for (int i = 3; i >= 0; i--) v = v << 8 | *(const u8 *)(a + i); return v; }
 static u64 rd64(u64 a) { return (u64)rd32(a + 4) << 32 | rd32(a); }
 
-/* the GOP framebuffer efi.c handed over (multiboot 1's framebuffer fields, flags bit 12): 32-bit 0x00RRGGBB with no padding
-   at the row ends, under 4 GiB where the identity map reaches; anything else is refused and there is no screen */
+/* the GOP framebuffer efi.c handed over (multiboot 1's framebuffer fields, flags bit 12): 32-bit 0x00RRGGBB, its rows
+   padded or not, under 4 GiB where the identity map reaches; anything else is refused and there is no screen */
 static int gop_screen(u32 info) {
     if (!(rd32(info + MBI_FLAGS) & (1u << 12))) return 0;
     u64 addr = rd64(info + MBI_FB_ADDR);
     u32 pitch = rd32(info + MBI_FB_PITCH), w = rd32(info + MBI_FB_WIDTH), h = rd32(info + MBI_FB_HEIGHT);
     const u8 *f = (const u8 *)(u64)info;
     if (f[MBI_FB_BPP] != 32 || f[MBI_FB_TYPE] != 1 || f[MBI_FB_RED] != 16 || f[MBI_FB_RED + 2] != 8 || f[MBI_FB_RED + 4] != 0) return 0;   /* bpp, RGB, red 16, green 8, blue 0 */
-    if (!w || !h || pitch != w * 4 || addr + (u64)pitch * h > (1ull << 32)) return 0;
-    fb = (volatile u32 *)addr; fb_w = w; fb_h = h;
-    for (u32 i = 0; i < fb_w * fb_h; i++) fb[i] = BLUE;
+    if (!w || !h || pitch % 4 || pitch / 4 < w || addr + (u64)pitch * h > (1ull << 32)) return 0;
+    fb = (volatile u32 *)addr; fb_w = w; fb_h = h; fb_pitch = pitch / 4;
+    for (u32 i = 0; i < fb_pitch * fb_h; i++) fb[i] = BLUE;
     return 1;
 }
 
@@ -445,7 +445,7 @@ static void cursor_put(int x, int y, int draw) {
     for (int r = 0; r < CURSOR; r++) for (int c = 0; c < CURSOR; c++) {
         int px = x + c, py = y + r;
         if (px < 0 || py < 0 || px >= (int)fb_w || py >= (int)fb_h) continue;
-        volatile u32 *p = &fb[(u32)py * fb_w + (u32)px];
+        volatile u32 *p = &fb[(u32)py * fb_pitch + (u32)px];
         u32 *u = &under[r * CURSOR + c];
         if (draw) { *u = *p; *p = INK; } else *p = *u;
     }

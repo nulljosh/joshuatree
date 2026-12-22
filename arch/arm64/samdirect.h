@@ -7,6 +7,7 @@
    Where the service is comes from the card, JT/SAMANTHA.TXT (tools/gen/card-keys.py writes it), never printed:
      url=https://HOST[:PORT][/PATH]   https only; PATH defaults to /api/chat
      token=TOKEN                      optional: sent as "Authorization: Bearer TOKEN", 16 to 127 printable characters
+     model=NAME                       30.32.0, optional: the model another provider is asked for; "samantha" without it
    With no file the Pi asks turing.jaybulb.com/api/chat, which needs no token.
    Everything here is pure (no kernel calls), so tools/checks/sam-direct-check.py runs it on the host under sanitizers.
    Every input is network- or card-shaped and every length is checked. */
@@ -16,12 +17,13 @@
 #define SAMD_HOST_MAX 64       /* with its NUL */
 #define SAMD_PATH_MAX 96
 #define SAMD_TOKEN_MAX 128
+#define SAMD_MODEL_MAX 64
 #define SAMD_HIST_MAX 28672    /* the conversation kept for the next turn, escaped; the oldest turns drop first. 12288 until 16.2.0: three tries at an app pushed out the question that asked for it */
 #define SAMD_TURN_MAX 1500     /* one question's (or action results') text in the history, at most */
 #define SAMD_ANSWER_MAX 4096   /* one of her answers, at most: whole enough that the code she is asked to fix is still there */
 #define SAMD_DEFAULT_PATH "/api/chat"
 
-struct samd_service { char host[SAMD_HOST_MAX], path[SAMD_PATH_MAX], token[SAMD_TOKEN_MAX]; unsigned port, token_n; };
+struct samd_service { char host[SAMD_HOST_MAX], path[SAMD_PATH_MAX], token[SAMD_TOKEN_MAX], model[SAMD_MODEL_MAX]; unsigned port, token_n; };   /* model: empty for "samantha" */
 
 static inline int samd_starts(const char *s, unsigned n, const char *w) {
     unsigned i = 0;
@@ -60,8 +62,8 @@ static inline int samd_url(const char *u, unsigned n, struct samd_service *s) {
     return 1;
 }
 
-/* A whole SAMANTHA.TXT in b[0..n) into s: url= (required) and token= (optional) lines, blank lines and # comments
-   allowed, anything else refused. 1, or 0 (with s wiped) when the file is not well formed. */
+/* A whole SAMANTHA.TXT in b[0..n) into s: url= (required), token= and model= (optional) lines, blank lines and #
+   comments allowed, anything else refused. 1, or 0 (with s wiped) when the file is not well formed. */
 static inline int samd_parse(const char *b, unsigned n, struct samd_service *s) {
     int have_url = 0, have_tok = 0;
     samd_wipe(s, sizeof *s);
@@ -80,6 +82,11 @@ static inline int samd_parse(const char *b, unsigned n, struct samd_service *s) 
             if (t < 16 || t > SAMD_TOKEN_MAX - 1) goto bad;
             for (unsigned k = 0; k < t; k++) { char c = l[6 + k]; if (c <= ' ' || c > '~') goto bad; s->token[k] = c; }
             s->token[t] = 0; s->token_n = t; have_tok = 1;
+        } else if (samd_starts(l, ln, "model=") && !s->model[0]) {
+            unsigned t = ln - 6;
+            if (!t || t > SAMD_MODEL_MAX - 1) goto bad;
+            for (unsigned k = 0; k < t; k++) { char c = l[6 + k]; if (c <= ' ' || c > '~' || c == '"' || c == '\\') goto bad; s->model[k] = c; }   /* it goes in the JSON as it is */
+            s->model[t] = 0;
         } else goto bad;
         i = e + 1;
     }
@@ -145,9 +152,11 @@ static inline void samd_hist_pop(struct samd_hist *h) {
 }
 
 
-/* The request body: the system text, then the history. Its length, or 0 when it does not fit in cap. */
-static inline unsigned samd_body(char *o, unsigned cap, const char *sys, unsigned sn, const struct samd_hist *h) {
-    unsigned k = samd_put(o, 0, cap, "{\"model\":\"samantha\",\"stream\":false,\"messages\":[{\"role\":\"system\",\"content\":\"");
+/* The request body: the model (empty: samantha), the system text, then the history. Its length, or 0 when it does not fit in cap. */
+static inline unsigned samd_body(char *o, unsigned cap, const char *model, const char *sys, unsigned sn, const struct samd_hist *h) {
+    unsigned k = samd_put(o, 0, cap, "{\"model\":\"");
+    k = k > cap ? k : samd_put(o, k, cap, model[0] ? model : "samantha");
+    k = k > cap ? k : samd_put(o, k, cap, "\",\"stream\":false,\"messages\":[{\"role\":\"system\",\"content\":\"");
     k = k > cap ? k : samd_escape(o, k, cap, sys, sn);
     k = k > cap ? k : samd_put(o, k, cap, "\"}");
     for (unsigned i = 0; k <= cap && i < h->n; i++) {

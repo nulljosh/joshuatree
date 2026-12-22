@@ -199,10 +199,12 @@ int exec_user(const char *name, const char *const *argv, int argc, int *status) 
     for (u32 off = 0; off < JT_USER_STACK_TOP - JT_USER_BASE; off += 4096)
         paging_set_user(user_image + off);
 
+    sched_hold(1); /* logged before its first instruction, or a short program's own lines land in the middle of this one */
     int id = task_create_user(entry, esp);
+    if (id >= 0) serial_puts("exec: started ring-3 task from VFS\n");
+    sched_hold(0);
     if (id < 0) return 0;
 
-    serial_puts("exec: started ring-3 task from VFS\n");
     while (task_used(id)) yield(); /* the shell blocks on its child, which is also what keeps "one program at a time" true */
 
     if (status) *status = task_last_exit_code();

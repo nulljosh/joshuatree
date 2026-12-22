@@ -14,7 +14,7 @@ Headless QEMU, keys through QMP, the answers read off the UART.
      c. the service answers 500: "samantha: 10.0.2.2 said 500", and nobody else is asked.
      d. the next question goes to the service again with every turn before the failed one, and not the failed one.
   2. A build that names no service, with JT/SAMANTHA.TXT on the card (url= .../v1/chat/completions on
-     the stub's port, token=): the Pi asks that path with "Authorization: Bearer TOKEN", reads OpenAI's reply shape,
+     the stub's port, token=, model=): the Pi asks that path for that model with "Authorization: Bearer TOKEN", reads OpenAI's reply shape,
      and never prints the token. Needs mtools; skipped (with a line) without them.
   3. A card whose SAMANTHA.TXT does not parse (an http:// url): `sam` says so, asks nobody, and never prints the file.
 Skips (exit 0) when clang's aarch64 target, ld.lld, openssl or qemu-system-aarch64 is missing.
@@ -195,7 +195,7 @@ try:
         TOKEN = "direct-check-service-token-0123456789"
         card = tmp + "/card.img"; build_card(card, False)
         conf = tmp + "/SAMANTHA.TXT"
-        open(conf, "w").write("url=https://10.0.2.2:%d/v1/chat/completions\ntoken=%s\n" % (hport, TOKEN))
+        open(conf, "w").write("url=https://10.0.2.2:%d/v1/chat/completions\ntoken=%s\nmodel=maker/chat-1\n" % (hport, TOKEN))
         MT = dict(os.environ, MTOOLS_SKIP_CHECK="1")
         for a in (["mmd", "::JT"], ["mcopy", conf, "::JT/SAMANTHA.TXT"]):
             subprocess.run([a[0], "-i", "%s@@%d" % (card, PART * 512), *a[1:]], capture_output=True, env=MT, check=True)
@@ -207,6 +207,7 @@ try:
             req = seen[-1] if seen else ("", {}, "")
             check("the card's service: its path, its token as the bearer", req[0] == "/v1/chat/completions"
                   and req[1].get("Authorization") == "Bearer " + TOKEN and msgs_of(req)[-1].get("content") == "hello there", (req[0], list(req[1])))
+            check("30.32.0: the card's model= is the model asked for", '"model":"maker/chat-1"' in req[2], req[2][:200])
             check("OpenAI's reply shape reads, the curly quote as ASCII", "sam: It's fine." in out and "Yes." in out, out[-300:])
             check("the token never reaches the screen or the UART", TOKEN not in out)
         finally: b.close()

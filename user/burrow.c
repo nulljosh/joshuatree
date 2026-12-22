@@ -18,10 +18,19 @@
  * 26.25.0, the mobbin pass (Finder, Transmit, Commander One, Documents): white and cool grey, blue folders, pages with a
  * colour for their kind, names centred under them, the list with Kind and Size, a path whose parts and Back are to click,
  * and a panel on the right that says what the chosen thing is and reads the start of a text file. Drawn at 2x.
+ *
+ * 30.32.0, Preview (issue 1278): Enter, or a second click, on a file shows it in this window, by its bytes and not its name:
+ * text (its first 64 KB; Up, Down, Space and the wheel scroll), a JPEG or a PNG. Backspace, Enter, Left, Esc or Back shuts
+ * it. Marker: burrow: open=NAME text, picture or none.
  */
 #include "jtsys.h"
 #include "libjt/text.h"
 #include "libjt/hires.h"
+#include "libjt/stdlib.h"
+
+int jpeg_decode(const unsigned char *data, unsigned int len, unsigned char **out, unsigned int *w, unsigned int *h, unsigned int *channels);
+int jpeg_decode_scaled32(const unsigned char *data, unsigned int len, unsigned int *dst, unsigned int dw, unsigned int dh, unsigned int *w, unsigned int *h);
+int png_decode(const unsigned char *data, unsigned int len, unsigned char **out, unsigned int *w, unsigned int *h, unsigned int *channels);
 
 #define BG     0x00FFFFFF
 #define INK    0x001C1C1E
@@ -48,6 +57,8 @@
 #define ICON_TOP 58
 #define SIDE_W (win.width >= 700 ? 220 : 0)   /* the panel about the chosen one */
 #define LOOK 360
+#define SHOW_MAX (3u << 20)   /* the most of a file that is read to show it: a task's heap is 8 MB */
+#define TEXT_MAX 65536
 
 extern char _user_end[];
 
@@ -61,6 +72,12 @@ static int view JT_DATA = 1; /* 0 list, 1 icons */
 static int top JT_DATA = 0;   /* the first row shown */
 static int looked JT_DATA = -1;   /* whose start `look` holds */
 static char *look JT_DATA = 0;
+enum { PV_NONE, PV_TEXT, PV_PICTURE, PV_OTHER };
+static int pv JT_DATA = PV_NONE;   /* how the open file is shown; PV_NONE is the folder */
+static unsigned char *file JT_DATA = 0;   /* the open file's bytes */
+static unsigned *pic JT_DATA = 0;   /* the open picture, already at its size on screen */
+static int pic_w JT_DATA = 0, pic_h JT_DATA = 0;
+static int skip JT_DATA = 0, more JT_DATA = 0;   /* text lines above the window, and whether any are below it */
 
 static void rect(int x, int y, int w, int h, unsigned c) { jt_fill(&win, x, y, w, h, c); }
 static void pill(int x, int y, int w, unsigned c) { rect(x + 11, y, w - 22, TB_H, c); jt_disc(&win, x + 11, y + 11, 11, c); jt_disc(&win, x + w - 12, y + 11, 11, c); }
@@ -206,7 +223,7 @@ static void glyph(int x, int y, int size, const struct jt_dirent *e) {
 
 /* The path as parts to click, "Files > DOCS": part 0 is the root. Returns where part i starts, draws when asked. */
 static int crumb(int draw_it, int px) {
-    int x = 20 + (cwd[0] ? 72 : 0), part = 0, i = 0; char b[JT_DIRENT_NAME + 1] = "Files";
+    int x = 20 + (cwd[0] || pv ? 72 : 0), part = 0, i = 0; char b[JT_DIRENT_NAME + 1] = "Files";
     for (;;) {
         int last = !cwd[i], w = jt_text_width(last ? JT_FACE_BOLD : JT_FACE_BODY, b);
         if (draw_it && x + w < tb_x(0) - 12) jt_text_draw(&win, last ? JT_FACE_BOLD : JT_FACE_BODY, x, TB_Y + 3, last ? INK : BLUE, b);
@@ -220,6 +237,113 @@ static int crumb(int draw_it, int px) {
     }
 }
 
+/* e's path from the root, into JT_PATH_MAX + 1 bytes. */
+static void path_of(char *p, const struct jt_dirent *e) {
+    int l = 0;
+    while (cwd[l]) { p[l] = cwd[l]; l++; }
+    if (l && l < JT_PATH_MAX) p[l++] = '/';
+    for (int i = 0; e->name[i] && l < JT_PATH_MAX; i++) p[l++] = e->name[i];
+    p[l] = 0;
+}
+/* Text wrapped at spaces between tx and right, down to bottom, its first `above` lines left out. 1 when some did not fit. */
+static int flow(const char *s, int tx, int y, int right, int bottom, int above) {
+    int cx = tx;
+    while (*s && y + 18 < bottom) {
+        if (*s == '\n') { cx = tx; if (above) above--; else y += 18; s++; continue; }
+        char word[24]; int n = 0; const char *from = s;
+        while (*s && *s != '\n' && n < 23) {
+            unsigned char ch = (unsigned char)*s++;
+            if (ch == '\r' || (ch & 0xC0) == 0x80) continue;   /* a letter past ASCII is one '?', not one for each byte */
+            word[n++] = ch >= 0xC0 ? '?' : ch >= 32 && ch < 127 ? (char)ch : ' ';
+            if (ch == ' ') break;
+        }
+        word[n] = 0;
+        int w = jt_text_width(JT_FACE_BODY, word);
+        if (cx > tx && cx + w > right) { cx = tx; if (above) above--; else y += 18; s = from; continue; }
+        if (!above) jt_text_draw(&win, JT_FACE_BODY, cx, y, INK, word);
+        cx += w;
+    }
+    return *s != 0;
+}
+
+/* ---- the open file ---- */
+static void shut(void) {   /* the last one taken is freed first, so the heap is one block again */
+    if (pic) free(pic);
+    if (file) free(file);
+    pic = 0; file = 0; pv = PV_NONE;
+}
+static int is_text(int n) {   /* no zero byte, and next to no control codes */
+    int odd = 0;
+    for (int i = 0; i < n; i++) { if (!file[i]) return 0; if (file[i] < 32 && file[i] != '\n' && file[i] != '\r' && file[i] != '\t') odd++; }
+    return odd * 50 <= n;
+}
+/* The size a JPEG or a PNG says it is, read before any buffer is asked for. */
+static int picture_size(unsigned n, unsigned *w, unsigned *h) {
+    const unsigned char *d = file; *w = *h = 0;
+    if (d[0] == 0x89) { if (n >= 24) { *w = (unsigned)d[16] << 24 | d[17] << 16 | d[18] << 8 | d[19]; *h = (unsigned)d[20] << 24 | d[21] << 16 | d[22] << 8 | d[23]; } }
+    else for (unsigned p = 2; p + 9 <= n && d[p] == 0xFF;) {
+        if (d[p + 1] == 0xFF) { p++; continue; }
+        if (d[p + 1] == 0xC0 || d[p + 1] == 0xC2) { *h = (unsigned)(d[p + 5] << 8 | d[p + 6]); *w = (unsigned)(d[p + 7] << 8 | d[p + 8]); break; }
+        p += 2u + (unsigned)(d[p + 2] << 8 | d[p + 3]);
+    }
+    return *w && *h && *w <= 16384 && *h <= 16384;
+}
+static int picture(unsigned n) {   /* fitted to the window, never blown up */
+    unsigned w, h, ch = 0; unsigned char *px = 0; int jpg = file[0] == 0xFF, mw = (int)win.width - 40, mh = (int)win.height - TOP_H - 62;
+    if (mw < 1 || mh < 1 || !picture_size(n, &w, &h)) return 0;
+    pic_w = (int)w; pic_h = (int)h;
+    if (pic_w > mw) { pic_h = (int)h * mw / (int)w; pic_w = mw; }
+    if (pic_h > mh) { pic_w = (int)w * mh / (int)h; pic_h = mh; }
+    if (pic_w < 1) pic_w = 1;
+    if (pic_h < 1) pic_h = 1;
+    pic = (unsigned *)malloc((unsigned)(pic_w * pic_h) * 4u);
+    if (!pic) return 0;
+    if (jpg && jpeg_decode_scaled32(file, n, pic, (unsigned)pic_w, (unsigned)pic_h, &w, &h) == 0) return 1;   /* a row at a time, so a photo fits */
+    if ((jpg ? jpeg_decode(file, n, &px, &w, &h, &ch) : png_decode(file, n, &px, &w, &h, &ch)) != 0 || !px) return 0;   /* a grey JPEG, or a PNG */
+    for (int y = 0; y < pic_h; y++) for (int x = 0; x < pic_w; x++) {
+        const unsigned char *p = px + ((unsigned)y * h / (unsigned)pic_h * w + (unsigned)x * w / (unsigned)pic_w) * ch;
+        unsigned a = ch == 4 ? p[3] : 255, out = 0;
+        for (int k = 0; k < 3; k++) out = out << 8 | (p[ch >= 3 ? k : 0] * a + 255 * (255 - a)) / 255;   /* over the white page */
+        pic[y * pic_w + x] = out;
+    }
+    free(px);
+    return 1;
+}
+static void show(void) {
+    static const char *const what[] = { "", " text\n", " picture\n", " none\n" };
+    const struct jt_dirent *e = &raw[order[sel]]; char p[JT_PATH_MAX + 1], b[JT_DIRENT_NAME + 32];
+    unsigned cap = e->size < SHOW_MAX ? e->size : SHOW_MAX; int n = 0, l = 0;
+    shut(); skip = 0; pv = PV_OTHER; path_of(p, e);
+    if (cap) file = (unsigned char *)malloc(cap + 1);
+    if (file) n = jt_readfile(p, file, cap);
+    if (n > 3 && ((file[0] == 0xFF && file[1] == 0xD8) || (file[0] == 0x89 && file[1] == 'P' && file[2] == 'N'))) { if (picture((unsigned)n)) pv = PV_PICTURE; }
+    else if (n > 0) {
+        if (n > TEXT_MAX) n = TEXT_MAX;
+        file[n] = 0;
+        if (is_text(n)) pv = PV_TEXT;
+    }
+    for (const char *s = "burrow: open="; *s; s++) b[l++] = *s;
+    for (int i = 0; i < JT_DIRENT_NAME && e->name[i]; i++) b[l++] = e->name[i];
+    for (const char *s = what[pv]; *s; s++) b[l++] = *s;
+    jt_write(1, b, (unsigned)l);
+}
+static void scroll(int d) {
+    if (pv != PV_TEXT || (d > 0 && !more)) return;
+    skip += d; if (skip < 0) skip = 0;
+}
+static void page(void) {
+    const struct jt_dirent *e = &raw[order[sel]]; char lb[LABEL_BUF], lb2[LABEL_BUF];
+    int W = (int)win.width, y = TOP_H + 12, bottom = (int)win.height - 16;
+    label(lb, lb2, e, W - 180, 1); jt_text_draw(&win, JT_FACE_BOLD, 20, y, INK, lb);
+    size_of(lb, e->size); text(lb, W - 20 - jt_text_width(JT_FACE_BODY, lb), y, DIM);
+    y += 28;
+    if (pv == PV_TEXT) more = flow((const char *)file, 20, y, W - 20, bottom, skip);
+    else if (pv == PV_PICTURE) {
+        int x0 = (W - pic_w) / 2, y0 = y + (bottom - y - pic_h) / 2;
+        for (int r = 0; r < pic_h; r++) for (int c = 0; c < pic_w; c++) win.pixels[(y0 + r) * W + x0 + c] = pic[r * pic_w + c];
+    } else text(e->size ? "Files shows text, JPEG and PNG. This is something else, or too big." : "This file is empty", 20, y, DIM);
+}
+
 static void panel(void) {
     int x = (int)win.width - SIDE_W, w = SIDE_W, y = TOP_H + 18; char b[40];
     rect(x, TOP_H, w, (int)win.height - TOP_H, BTN); rect(x, TOP_H, 1, (int)win.height - TOP_H, RULE);
@@ -231,25 +355,14 @@ static void panel(void) {
     mid(JT_FACE_BODY, e->is_dir ? "Folder" : KIND[kind_of(e)].kind, x, w, y, DIM); y += 18;
     if (!e->is_dir) { mid(JT_FACE_BODY, b, x, w, y, DIM); y += 18; }
     if (looked != order[sel]) {   /* the start of a text file, read once for each one chosen */
-        char p[JT_PATH_MAX + 1]; int l = 0, n = 0; looked = order[sel];
-        while (cwd[l]) { p[l] = cwd[l]; l++; }
-        if (l) p[l++] = '/';
-        for (int i = 0; e->name[i] && l < JT_PATH_MAX; i++) p[l++] = e->name[i];
-        p[l] = 0;
-        if (!e->is_dir && KIND[kind_of(e)].c == KIND[0].c) n = jt_readat(p, 0, look, LOOK - 1);
+        char p[JT_PATH_MAX + 1]; int n = 0; looked = order[sel];
+        path_of(p, e);
+        if (!e->is_dir && KIND[kind_of(e)].c == KIND[0].c) n = jt_readfile(p, look, LOOK - 1);   /* 30.32.0: not jt_readat, which this kernel does not have */
         look[n > 0 ? n : 0] = 0;
     }
     if (!look[0]) return;
     y += 10; rect(x + 16, y, w - 32, (int)win.height - y - 16, BG);
-    int tx = x + 26, right = x + w - 26, cx = tx; y += 8;
-    for (const char *s = look; *s && y + 18 < (int)win.height - 16;) {
-        if (*s == '\n') { cx = tx; y += 18; s++; continue; }
-        char word[24]; int n = 0; const char *from = s;
-        while (*s && *s != '\n' && n < 23) { word[n++] = *s >= 32 && *s < 127 ? *s : ' '; if (*s++ == ' ') break; }
-        word[n] = 0;
-        if (cx > tx && cx + jt_text_width(JT_FACE_BODY, word) > right) { cx = tx; y += 18; s = from; continue; }
-        cx = jt_text_draw(&win, JT_FACE_BODY, cx, y, INK, word);
-    }
+    flow(look, x + 26, y + 8, x + w - 26, (int)win.height - 16, 0);
 }
 
 static void draw(void) {
@@ -261,9 +374,10 @@ static void draw(void) {
         pill(tb_x(i), TB_Y, TB_W, i == view ? BTN_ON : BTN);
         mid(JT_FACE_BODY, names[i], tb_x(i), TB_W, TB_Y + 3, i == view ? BG : BLUE);
     }
-    if (cwd[0]) { pill(20, TB_Y, 60, BTN); mid(JT_FACE_BODY, "Back", 20, 60, TB_Y + 3, BLUE); }
+    if (cwd[0] || pv) { pill(20, TB_Y, 60, BTN); mid(JT_FACE_BODY, "Back", 20, 60, TB_Y + 3, BLUE); }
     crumb(1, 0);
     rect(0, TOP_H - 1, (int)win.width, 1, RULE);
+    if (pv) { page(); return; }
     /* 26.25.0: a long folder scrolls, the chosen one always on screen */
     int line = view == 1 ? sel / c : sel, fit = (H - (view == 1 ? ICON_TOP : LIST_Y0) - 4) / (view == 1 ? TILE : LIST_H);
     if (fit < 1) fit = 1;
@@ -322,7 +436,8 @@ static void go_up(void) {
     say_cwd();
 }
 static void open_sel(void) {
-    if (count && raw[order[sel]].is_dir) open_dir(raw[order[sel]].name);
+    if (!count) return;
+    if (raw[order[sel]].is_dir) open_dir(raw[order[sel]].name); else show();
 }
 
 __attribute__((section(".text.start"), used))
@@ -341,13 +456,15 @@ void _start(int argc, char **argv) {
     for (;;) {
         struct jt_event ev;
         int r = jt_window_poll(&ev, flags);
-        if (r == 1 && jt_window_resized(&ev, &win)) { draw(); flags = JT_POLL_PRESENT; continue; } /* JT_EV_RESIZE: remapped, repaint at the new size */
+        if (r == 1 && jt_window_resized(&ev, &win)) { if (pv == PV_PICTURE) show(); draw(); flags = JT_POLL_PRESENT; continue; } /* JT_EV_RESIZE: remapped, repaint at the new size */
         flags = 0;
         if (r == -11) { jt_sched_yield(); continue; }
         if (r != 1) break;
         if (ev.kind == JT_EV_CLICK) {
-            int tb = tb_at(ev.a, ev.b);
-            if (tb >= 0) { set_view(tb); top = 0; }
+            int tb = tb_at(ev.a, ev.b), open = pv;
+            if (open && ev.b < TOP_H) shut();   /* the bar shuts the open file, then does what it does in a folder; Back only shuts it */
+            if (open && (ev.b >= TOP_H || (ev.a >= 20 && ev.a < 80))) {}
+            else if (tb >= 0) { set_view(tb); top = 0; }
             else if (ev.b < TOP_H) {
                 int part = cwd[0] && ev.a >= 20 && ev.a < 80 ? -2 : crumb(0, ev.a);
                 if (part == -2) go_up();
@@ -369,6 +486,11 @@ void _start(int argc, char **argv) {
             }
         } else if (ev.kind == JT_EV_KEY) {
             int k = ev.a;
+            if (pv) {
+                if (k == JT_KEY_ESC || k == 8 || k == JT_KEY_ENTER || k == JT_KEY_LEFT) shut();
+                else scroll(k == JT_KEY_DOWN ? 1 : k == JT_KEY_UP ? -1 : k == ' ' ? ((int)win.height - TOP_H - 56) / 18 - 1 : 0);
+                draw(); flags = JT_POLL_PRESENT; continue;
+            }
             if (k == JT_KEY_ESC) break;
             if (k == '`') { jt_write(1, "burrow: crashing on purpose\n", 28); *(volatile int *)0 = 1; }
             int c = view == 1 ? cols() : 1;
@@ -380,7 +502,8 @@ void _start(int argc, char **argv) {
             else if (k == JT_KEY_DOWN) { if (sel + c < count) sel += c; }
             else if (k == JT_KEY_LEFT && view == 1) { if (sel > 0) sel--; }
             else if (k == JT_KEY_RIGHT && view == 1) { if (sel < count - 1) sel++; }
-        } else if (ev.kind == JT_EV_WHEEL) { int c = view == 1 ? cols() : 1; sel += ev.a > 0 ? -c : c; if (sel >= count) sel = count - 1; if (sel < 0) sel = 0; }
+        } else if (ev.kind == JT_EV_WHEEL && pv) scroll(ev.a > 0 ? -3 : 3);
+        else if (ev.kind == JT_EV_WHEEL) { int c = view == 1 ? cols() : 1; sel += ev.a > 0 ? -c : c; if (sel >= count) sel = count - 1; if (sel < 0) sel = 0; }
         else { flags = JT_POLL_PRESENT; continue; }
         draw();
         flags = JT_POLL_PRESENT;

@@ -1304,7 +1304,13 @@ static int sys_readfile(u32 path, u32 buf, u32 cap) {
     char *leaf; int depth;
     err = path_enter(name, 1, &leaf, &depth);
     if (err) return err;
-    int n = vfs_read_file(leaf, (void *)buf, cap);
+    /* #952: up to 6MB off the disk. With IF clear the sound queue ran dry mid-song, so take interrupts
+       for the read, with the scheduler held so the VFS and the cwd stay this call's alone. */
+    sched_hold(1);
+    __asm__ volatile ("sti" ::: "memory");
+    int n = vfs_read_file_held(leaf, (void *)buf, cap);
+    __asm__ volatile ("cli" ::: "memory");
+    sched_hold(0);
     path_leave(depth);
     return n > 0 ? n : -ENOENT; /* empty and missing read the same through the VFS, as in open() */
 }

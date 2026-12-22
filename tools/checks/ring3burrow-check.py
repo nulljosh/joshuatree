@@ -12,8 +12,11 @@ from the dock as a compositor window and checks:
      the cream glyph fill and the bark outline inside its own rect;
   3. Enter goes into DOCS ("burrow: cwd=DOCS n=1") and the grid now shows a
      file glyph; Backspace comes back ("burrow: cwd= n=" again);
-  4. Esc exits 0, the window is released and no app window remains;
-  5. the desktop answers: Mail opens from the dock afterwards.
+  4. Preview (30.32.0, issue 1278): in PICS, Enter shows a text file, a JPEG
+     bigger than the window and a small PNG, each drawn in the window, and
+     says so when a file is none of them; Backspace shuts the file, not PICS;
+  5. Esc exits 0, the window is released and no app window remains;
+  6. the desktop answers: Mail opens from the dock afterwards.
 
 Every wait has a deadline. Discriminating: break SYS_READDIR's relative path
 and step 3 never sees cwd=DOCS; drop the go_up and the second root marker
@@ -103,6 +106,7 @@ class Box:
 def near(p, c, tol=12): return max(abs(p[i] - c[i]) for i in range(3)) <= tol
 
 DISK = "/tmp/jt-ring3burrow-fat.img"
+JPG_C, PNG_C, INK = (200, 60, 160), (30, 160, 70), (0x1C, 0x1C, 0x1E)   # two colours nothing else on the screen has, and burrow.c's INK
 fails = []
 try:
     subprocess.run(["bash", "tools/mkdisk.sh", DISK], check=True, stdout=subprocess.DEVNULL)
@@ -111,6 +115,14 @@ try:
     subprocess.run(["mmd", "-i", DISK, "::DOCS"], check=True)
     subprocess.run(["mcopy", "-i", DISK, hello, "::DOCS/HELLO.TXT"], check=True)
     os.remove(hello)
+    subprocess.run(["mmd", "-i", DISK, "::PICS"], check=True)
+    with tempfile.TemporaryDirectory() as d:
+        open(f"{d}/NOTE.TXT", "w").write("A note to preview, long enough to see.\n" * 12)
+        Image.new("RGB", (1000, 800), JPG_C).save(f"{d}/BIG.JPG", quality=95)
+        Image.new("RGB", (160, 120), PNG_C).save(f"{d}/SMALL.PNG")
+        open(f"{d}/DATA.BIN", "wb").write(bytes(range(256)))
+        for n in ("NOTE.TXT", "BIG.JPG", "SMALL.PNG", "DATA.BIN"):
+            subprocess.run(["mcopy", "-i", DISK, f"{d}/{n}", f"::PICS/{n}"], check=True)
 except (subprocess.CalledProcessError, FileNotFoundError) as e:
     raise SystemExit(f"FAIL: could not build the FAT16 image with DOCS/HELLO.TXT: {e}")
 
@@ -125,6 +137,10 @@ def tile_has_glyph(img, index=0):
             if near(p, (0x6B, 0xB2, 0xF8), 12) or near(p, (0xC8, 0xC8, 0xD0), 6): fill = True   # a folder's front, or a page's lines
             if near(p, (0x3D, 0x94, 0xEE), 12) or near(p, (0x63, 0x74, 0x8A), 12): ink = True   # its back, or the band of a text file
     return fill and ink
+def seen(c, step):
+    """How many points of the window's page, `step` apart, are colour c."""
+    img = b.frame()
+    return sum(near(b.pixel(x, y, img), c) for x in range(VIEW_X + 20, VIEW_X + 780, step) for y in range(VIEW_Y + 80, 470, step))
 try:
     time.sleep(5.0)
     b.open_burrow()
@@ -144,6 +160,25 @@ try:
     if not tile_has_glyph(b.frame()): fails.append("inside DOCS the grid shows no glyph for HELLO.TXT")
     b.keys("backspace")
     if not b.wait("burrow: cwd= n=", 8, root + 1): fails.append("Backspace did not go back to the root")
+    b.keys("right"); b.keys("ret")
+    if not b.wait("burrow: cwd=PICS n=4", 8): fails.append("Right then Enter did not open the PICS folder")
+    # the least points of its colour each one must put on the page: (name, how it is shown, colour, points apart, least)
+    for i, (name, how, colour, step, least) in enumerate((("NOTE.TXT", "text", INK, 2, 100), ("BIG.JPG", "picture", JPG_C, 8, 1000),
+                                                          ("SMALL.PNG", "picture", PNG_C, 8, 200), ("DATA.BIN", "none", None, 0, 0))):
+        if i: b.keys("right")
+        b.keys("ret")
+        if not b.wait(f"burrow: open={name} {how}", 20): fails.append(f"Enter on {name} did not say open={name} {how}")
+        time.sleep(0.8)
+        if colour:
+            got = seen(colour, step)
+            if got < least: fails.append(f"{name} is not drawn: {got} points of {colour} on the page, want {least}")
+        b.keys("backspace")
+        if colour and how == "picture":
+            time.sleep(0.3)
+            if seen(colour, step): fails.append(f"Backspace did not shut {name}")
+    if b.serial().count("burrow: cwd=") != root + 3: fails.append("Backspace on an open file left the folder")
+    b.keys("backspace")
+    if not b.wait("burrow: cwd= n=", 8, root + 2): fails.append("Backspace did not go back to the root from PICS")
     exits = b.serial().count("BURROW.BIN exited 0")
     b.keys("esc")
     if not b.wait("BURROW.BIN exited 0", 8, exits + 1): fails.append("Files did not exit 0 on Esc")
@@ -175,4 +210,4 @@ if fails:
     for x in fails: print("  - " + x)
     print("--- serial tail ---"); print(b.serial()[-1500:])
     sys.exit(1)
-print("PASS: Files ran at ring 3 with its own window, drew the folder grid, Enter entered DOCS and Backspace came back, Esc closed it, and the desktop stayed alive")
+print("PASS: Files ran at ring 3 with its own window, drew the folder grid, Enter entered DOCS and Backspace came back, a text file, a JPEG and a PNG showed in the window, Esc closed it, and the desktop stayed alive")

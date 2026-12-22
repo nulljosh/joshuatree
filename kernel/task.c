@@ -159,12 +159,16 @@ int task_create_user(u32 entry, u32 user_esp) {
     return task_create_frame(entry, UCODE, UDATA, 1, user_esp);
 }
 
+static volatile int held;
+void sched_hold(int on) { held = on; }
+
 /* Called from irq0's asm stub with the interrupted task's esp (already
    pointing at the segments+pusha+CPU-frame it just built). Returns the
    esp to resume on: the next USED task in round-robin order (an exited
    task's freed slot is skipped, not scheduled into), or the same one
    unchanged if there's nothing else to run. */
 u32 schedule(u32 esp) {
+    if (held) return esp; /* sched_hold: interrupts are served, no other task runs */
     tasks[current].esp = esp;
     int next = current;
     for (int i = 0; i < n_tasks; i++) {

@@ -9,6 +9,7 @@
 void tasks_init(void);
 int  task_create(void (*entry)(void));
 void yield(void);
+void sched_hold(int on); /* 1: the tick switches no task, for kernel work that must take interrupts but not be preempted */
 void task_exit(void); /* frees the caller's own stack and never returns */
 
 /* v64 (0.61.0): ring-3 tasks in the same scheduler. `entry` and `user_esp`
