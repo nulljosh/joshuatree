@@ -17,6 +17,10 @@ Makefile's uapp_hello.bin into HI.APP (mtools, over the Mac's own entry) and boo
 6. `stick ls` lists NOTES.TXT and HI.APP; `stick cat notes.txt` prints the text the Mac wrote;
 7. `stick run hi` loads HI.APP from the stick (`M3c card app the stick's HI.APP`) and runs it at EL0 to its exit;
 8. `userrun hi` then finds no HI.APP in JT/APPS (the card is the disk again), and `stick run nope` says the stick has none.
+30.33.0, a GPT disk, as most external SSDs are: the first stick's MBR becomes a protective one, and a GPT names an empty EFI
+System partition and then, as a Mac lays it out, the FAT one:
+9. `stick ls` and `stick cat stick.txt` read the FAT partition.
+Discriminating: drop sd_mount's gpt_fat call, or let gpt_fat take the EFI System partition first, and step 9 fails.
 Discriminating: drop card_find's card_from_stick branch and step 7 reads JT/APPS, finds nothing, and fails.
 Discriminating: drop msc_start's call from enumerate and step 1 never prints; route dev_read to the card always and `stick ls`
 lists the card's root (no STICK.TXT); leave stick_end out and step 4's cat finds no JT/ on the stick.
@@ -111,6 +115,24 @@ try:
 finally:
     q.kill(); q.wait()
 
+# 30.33.0: the same stick as a GPT disk: a protective MBR, the header at block 1, the entries from block 2
+import struct, uuid
+from sdcard import PSECT
+def gpt_entry(kind, first, last): return struct.pack("<16s16sQQQ72s", uuid.UUID(kind).bytes_le, uuid.uuid4().bytes_le, first, last, 0, b"")
+with open(stick, "r+b") as f:
+    f.seek(446); f.write(struct.pack("<B3sB3sII", 0, b"\0\2\0", 0xEE, b"\xff\xff\xff", 1, 0xFFFFFFFF) + bytes(48))
+    f.seek(512); f.write(struct.pack("<8sIIIIQQQQ16sQIII", b"EFI PART", 0x10000, 92, 0, 0, 1, 0, 34, PART + PSECT - 1, uuid.uuid4().bytes_le, 2, 128, 128, 0))
+    f.seek(1024); f.write(gpt_entry("C12A7328-F81F-11D2-BA4B-00A0C93EC93B", 34, PART - 1) + gpt_entry("EBD0A0A2-B9E5-4433-87C0-68B6B72699C7", PART, PART + PSECT - 1))
+q, uart, say = boot_once("gpt")
+try:
+    o = say("stick ls", "joshua@tree %")
+    check("stick ls lists the FAT partition of a GPT disk, past its EFI one", "STICK.TXT" in o, o[-600:])
+    o = say("stick cat stick.txt", "hello from")
+    check("stick cat reads a file off the GPT disk", "hello from a usb stick" in o, o[-400:])
+    check("no kernel crash, no USB timeout (GPT disk)", "KERNEL CRASH" not in uart() and "usb disk timeout" not in uart() and q.poll() is None, uart()[-400:])
+finally:
+    q.kill(); q.wait()
+
 # 17.2.0: a stick a Mac formatted, with an app copied onto it (the kernel and uapp_hello.bin from the build above)
 import gzip
 stick = str(tmp / "macstick.img")
@@ -137,4 +159,4 @@ finally:
     q.kill(); q.wait()
     subprocess.run(["make", "-C", str(arch), "clean"], capture_output=True, timeout=60)
 if fails: print("FAIL: %d of the stick checks" % len(fails)); sys.exit(1)
-print("PASS: a USB stick on the xHCI controller is found, listed, read and copied from, and the card is the disk again after; a stick a Mac formatted lists, reads, and runs the app copied onto it (17.2.0)")
+print("PASS: a USB stick on the xHCI controller is found, listed, read and copied from, and the card is the disk again after; a GPT disk reads too (30.33.0); a stick a Mac formatted lists, reads, and runs the app copied onto it (17.2.0)")

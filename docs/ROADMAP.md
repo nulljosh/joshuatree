@@ -357,7 +357,7 @@ Joshua sent the course's lectures and asked what we are missing. In this order; 
 
 #### 18 Your files anywhere
 
-- **USB storage** [Opus]. 8.9.0 reads a FAT32 stick on QEMU's xHCI (`stick ls`, `stick cat`, `stick copy`). 17.2.0: `stick run NAME` runs NAME.APP from the stick, held to a stick image a Mac formatted (the 18 gate's QEMU half). Left: writing to the stick, an external SSD, and a stick on the board.
+- **USB storage** [Opus]. 8.9.0 reads a FAT32 stick on QEMU's xHCI (`stick ls`, `stick cat`, `stick copy`). 17.2.0: `stick run NAME` runs NAME.APP from the stick, held to a stick image a Mac formatted (the 18 gate's QEMU half). 30.33.0: a FAT partition on a GPT disk, as most external SSDs are, mounts too (`arm64-stick-check.py`). Left: writing to the stick, and a stick and an external SSD on the board.
 - **ELF loader** [Opus]. Done on the PC in 30.31.0: `exec NAME.ELF` runs a static ELF program off the disk (`elf-check.py`). The Pi runs its own `.APP` images off the card. Left: ELF on the Pi, a place on the desktop for a program from the disk, and POSIX calls (fork, exec) as ports need them.
 - **ext4, read-only** [Opus]. So a Linux-formatted stick or card can be opened. FAT stays the default.
 - **AHCI for real SATA disks** [Opus], on the e1000 work below.
