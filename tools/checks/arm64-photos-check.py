@@ -2,12 +2,14 @@
 """Photos on the Pi (12.0, user/photos.c): the PHOTOS folder as a grid, one full size, and edits kept beside the photos.
 
 The card (sdcard.py) gets JT/PHOTOS/A.PNG (64x48: the top-left quarter pure red, the rest pure green) and B.PNG (all
-blue). Two boots of the virt build with a keyboard, at 800x600:
+blue). Two boots of the virt build, then a third, with a keyboard, at 800x600:
   1. Spotlight opens Photos: `photos=list n=2`, and the grid shows A's red. Enter: `photos=view A.PNG 64x48`, the red
      in the top-left of the picture. r: `rot=1`, "photos=saved", and the red is now top-right (a quarter clockwise).
      Right shows B, Left brings A back. b and +: `rot=1 bw=1 light=20`, no pure red left, and the old red is grey 96
      (red's 76 plus 20). After QEMU stops, JT/PHOTOEDT.TXT holds "A.PNG 1 1 20", and A.PNG on the card is unchanged.
   2. Second boot: A opens turned and grey, from the file. 0 reverts: `rot=0 bw=0 light=0`, red top-left again.
+  3. 30.33.0, third boot: in Files, Enter on PHOTOS/A.PNG shows it there and Enter again opens it in Photos; B the same
+     way with Photos open already. Take asked() out of photos.c and it fails.
 Discriminating: make sample() in photos.c ignore rot and the red stays top-left after r.
 Skips (exit 0) when clang's aarch64 target, ld.lld, qemu-system-aarch64 or mtools is missing.
 Usage: tools/checks/arm64-photos-check.py   (from the repo root)
@@ -64,7 +66,7 @@ def picture(img):   # the box around the photo's own colours, whichever it shows
             box = [min(box[0], x), min(box[1], y), max(box[2], x), max(box[3], y)]
     return ((box[0] + box[2]) / 2, (box[1] + box[3]) / 2) if box[2] >= 0 else (0, 0)
 
-def boot(steps):
+def boot(steps, word="photos"):
     log, sock = tmp / "uart", tmp / "qmp"
     log.unlink(missing_ok=True)
     q = subprocess.Popen(["qemu-system-aarch64", "-machine", "virt", "-cpu", "cortex-a72", "-m", "256",
@@ -106,7 +108,7 @@ def boot(steps):
         command("qmp_capabilities")
         n = len(uart()); key("f1")
         if not wait_for("spotlight open", 10, n): check("F1 opens Spotlight", False, uart()[n:][-300:]); return
-        for c in "photos": key(c)
+        for c in word: key(c)
         steps(press, shot, uart, wait_for, check, len(uart()))
     finally:
         q.terminate()
@@ -147,12 +149,28 @@ def second(press, shot, uart, wait_for, check, n0):
     img = shot(); n, rx, ry = where(img, RED); cx, cy = picture(img)
     check("0 reverts: red in the top-left again", ok and n > 1000 and rx < cx and ry < cy, (out, n, rx, ry, cx, cy))
 
+def files(press, shot, uart, wait_for, check, n0):   # 30.33.0: Files opens a photo in Photos
+    press("ret", "finder: made ", 20)   # the folders it makes first; the list is read again after them
+    for _ in range(12):
+        if "finder: select=PHOTOS\n" in press("down", "finder: select=", 5)[1]: break
+    check("Files goes into PHOTOS", *press("ret", "finder: dir=PHOTOS n=2\n"))
+    ok, out = press("ret", "finder: view=picture 64x48")
+    check("Enter shows A in Files itself", ok and "launch " not in out, out)
+    n = len(uart()); ok, out = press("ret", "photos=view A.PNG 64x48", 20)
+    check("Enter again opens A in Photos", ok and "launch photos PHOTOS/A.PNG\n" in uart()[n:], out)
+    check("A's red is on screen", where(shot(), RED)[0] > 1000)
+    press("f1", "spotlight open")
+    for c in "finder": press(c, "")
+    press("ret", ""); press("backspace", ""); press("down", "finder: select=B.PNG"); press("ret", "finder: view=picture 64x48")
+    check("with Photos open already, Enter twice on B shows B there", *press("ret", "photos=view B.PNG 64x48", 20))
+
 boot(first)
 edits = mt("mtype", "::JT/PHOTOEDT.TXT").stdout.decode(errors="replace")
 check("JT/PHOTOEDT.TXT holds A's edits", edits == "A.PNG 1 1 20\n", edits)
 mt("mcopy", "-o", "::JT/PHOTOS/A.PNG", str(tmp / "A.back"))
 check("A.PNG on the card is unchanged", (tmp / "A.back").exists() and (tmp / "A.back").read_bytes() == original)
 boot(second)
+boot(files, "finder")
 
 if fails: print("FAIL: " + "; ".join(fails)); sys.exit(1)
-print("PASS: Photos lists the PHOTOS folder, opens one full size, turns it, makes it black and white and lighter, keeps the edits in PHOTOEDT.TXT across a restart and never rewrites the photo")
+print("PASS: Photos lists the PHOTOS folder, opens one full size, turns it, makes it black and white and lighter, keeps the edits in PHOTOEDT.TXT across a restart and never rewrites the photo, and Files opens a photo in it")

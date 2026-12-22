@@ -206,11 +206,28 @@ static void open_view(void) {
     if (full_for != sel) {
         if (full.px) free(full.px);
         full.px = 0; full.w = full.h = 0; full_for = sel;
-        if (!ph[sel].bad && decode(ph[sel].name, &full) != 0) ph[sel].bad = 1;
+        int r = ph[sel].bad ? 0 : decode(ph[sel].name, &full);
+        if (r != 0) ph[sel].bad = r == -2 ? 2 : 1;
     }
     viewing = 1;
     char l[120]; int k = put_s(l, 0, "photos=view "); k = put_s(l, k, ph[sel].name); l[k++] = ' ';
     k = put_u(l, k, full.w); l[k++] = 'x'; k = put_u(l, k, full.h); out(l, k);
+}
+static int photo_at(const char *name) { for (int i = 0; i < n; i++) if (!strcmp(ph[i].name, name)) return i; return -1; }
+static void asked(void) {   /* 30.33.0: Files opens a photo by its path, "PHOTOS/NAME" */
+    static char a[72] JT_DATA; int got = jt_args(a, sizeof a - 1), cut = -1;
+    if (got <= 0) return;
+    a[got] = 0;
+    for (int i = 0; a[i]; i++) if (a[i] == '/') cut = i;
+    int i = photo_at(a + cut + 1);
+    if (i < 0) {   /* it came after the folder was read: read it again */
+        for (int k = 0; k < n; k++) if (ph[k].thumb.px) free(ph[k].thumb.px);
+        if (full.px) free(full.px);
+        full.px = 0; full.w = full.h = 0; full_for = -1;
+        n = sel = viewing = next_thumb = 0;
+        load(); i = photo_at(a + cut + 1);
+    }
+    if (i >= 0) { sel = i; open_view(); }
 }
 
 /* ---- drawing ------------------------------------------------------------ */
@@ -290,6 +307,7 @@ void _start(int argc, char **argv) {
     (void)argc; (void)argv;
     if (jt_window_open_hires(&win) != 0 || !win.pixels) { jt_write(2, "photos: no window\n", 18); jt_exit(1); }
     load();
+    asked();
     draw();
     unsigned flags = JT_POLL_PRESENT;
     for (;;) {
@@ -306,6 +324,7 @@ void _start(int argc, char **argv) {
         if (r != 1) break;
         if (ev.kind == JT_EV_KEY) on_key(ev.a);
         else if (ev.kind == JT_EV_BACK) { if (viewing) on_key(JT_KEY_ESC); }   /* "go back": the grid again */
+        else if (ev.kind == 6) asked();   /* JT_EV_RELOAD (user/notes.c): Files has another photo for it */
         else if (ev.kind == JT_EV_CLICK) on_click(ev.a, ev.b);
         draw(); flags = JT_POLL_PRESENT;
     }

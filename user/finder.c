@@ -5,7 +5,7 @@
  * Everything reads through SYS_READDIR and SYS_READFILE, paths relative to the card's JT/ folder like Notes' paths.
  *
  * Keys: Up and Down choose, Enter opens a folder or shows the file, whatever it is (30.14.0): text of any name, a .JPG or .PNG,
- * a film's first picture, a sound's shape or its title, and the bytes of anything else. Up and Down scroll it; Enter again plays a sound in Music or a film in Movies. Backspace goes
+ * a film's first picture, a sound's shape or its title, and the bytes of anything else. Up and Down scroll it; Enter again plays a sound in Music or a film in Movies, or opens a picture in PHOTOS in Photos. Backspace goes
  * up a folder (or closes the preview), Left goes to the sidebar, Right and Tab back to the list, Esc closes (the preview
  * first). A click chooses a row, a second click on it opens it. With no card or no JT/ folder the list is what the build
  * carries itself, the apps, and the status line says so.
@@ -347,8 +347,9 @@ static void show(const struct jt_dirent *d, const char *path) {
     if (previewing == PV_TEXT) pv_len = plain(ar->pv, pv_len);
     say("finder: view="); say(what[previewing]); if (pv_rgb) { say(" "); say_num((int)pv_w); say("x"); say_num((int)pv_h); } say("\n");
 }
-static void play(void) {   /* Enter on an open sound or film: its app plays it */
-    const char *app = previewing == PV_SOUND ? "music" : "movies";
+static int in_photos(void) { return previewing == PV_PICTURE && ieq(cwd, "PHOTOS") && kind_of(&ar->de[sel]) == K_IMG; }   /* 30.33.0: a picture the Photos app lists; it reads that one folder */
+static void play(void) {   /* Enter on an open sound, film or photo: its app opens it */
+    const char *app = previewing == PV_SOUND ? "music" : previewing == PV_FILM ? "movies" : "photos";
     say("finder: "); say(app); say("="); say(pv_path); say("\n");
     if (jt_launch_with(app, pv_path) < 0) say("finder: launch refused\n");
 }
@@ -494,7 +495,7 @@ static void draw(void) {
     fill(x0, H - FOOT_H, W - x0, 1, RULE);
     char st[80]; int q = 0;
     if (builtin) { const char *t = "No card or no JT folder: showing the apps built in"; for (; t[q]; q++) st[q] = t[q]; }
-    else if (previewing) { const char *t = previewing == PV_SOUND ? "Enter plays it in Music. Backspace to close" : previewing == PV_FILM ? "Enter plays it in Movies. Backspace to close" : pv_more ? "The first 64 KB. Backspace to close" : "Read only. Backspace to close"; for (; t[q]; q++) st[q] = t[q]; }
+    else if (previewing) { const char *t = previewing == PV_SOUND ? "Enter plays it in Music. Backspace to close" : previewing == PV_FILM ? "Enter plays it in Movies. Backspace to close" : in_photos() ? "Enter opens it in Photos. Backspace to close" : pv_more ? "The first 64 KB. Backspace to close" : "Read only. Backspace to close"; for (; t[q]; q++) st[q] = t[q]; }
     else {
         int v = nent; char nb[12]; int n = 0;
         do { nb[n++] = (char)('0' + v % 10); v /= 10; } while (v);
@@ -515,7 +516,7 @@ static int on_key(int k) {
     if (k == JT_KEY_ESC) { if (previewing) { previewing = 0; return 0; } return 1; }
     if (previewing) {
         int most = pv_lines > pv_page ? pv_lines - pv_page : 0;
-        if (k == JT_KEY_ENTER && (previewing == PV_SOUND || previewing == PV_FILM)) play();
+        if (k == JT_KEY_ENTER && (previewing == PV_SOUND || previewing == PV_FILM || in_photos())) play();
         else if (k == 8 || k == 127 || k == JT_KEY_LEFT || k == JT_KEY_ENTER) previewing = 0;
         else if (previewing == PV_TEXT || previewing == PV_BYTES) {
             pv_top += k == JT_KEY_DOWN ? 1 : k == JT_KEY_UP ? -1 : k == ' ' ? pv_page - 1 : 0;

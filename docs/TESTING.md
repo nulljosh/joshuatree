@@ -187,5 +187,6 @@ Everything here runs on the Pi by itself (Joshua, 2026-11-30: nothing may need t
 167. **Epiphany's live gauge (30.30.0).** On the PC build, open Epiphany. Under Crypto and commodities, Fear and greed shows a number and a word with no "sample" beside it. Check the number against epiphany.jaybulb.com.
 168. **Write-combining screen (30.31.1).** On the Pi, run `gpu`, then `gpu bench`, and send the line: its `cpu` time should be lower than on 30.31.0. Then drag a window about, let the screen dim and wake it, and lock and unlock: nothing smears or stays stale.
 169. **Preview in the PC's Files (30.32.0).** On the PC build, open Files and press Enter on a text file, a photo and a PNG: each shows in the window. Up, Down and Space scroll the text, Backspace goes back to the folder.
+170. **A photo from Files (30.33.0).** On the Pi, open Files, go into Photos and press Enter on a picture: it shows there. Enter again opens the same picture in Photos, also when Photos is already open.
 
 Steps 1 to 3 are 10.0. Step 4 is 9.0's touch screen. Steps 5 to 9 are the 8.x fixes.
