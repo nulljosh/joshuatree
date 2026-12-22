@@ -106,8 +106,10 @@ try:
     out = uart()[n0:]
     check("the Weather tile starts user/weather_pi.c under the scheduler, not the old 'not on ARM yet' line",
           ok and "M3c app weather starts" in out and "not on ARM yet" not in out, out[-500:])
+    # 30.28.1: the window opens before the reading comes (fetched beside the desktop), then the app reads it again
+    got = wait_for("weather: 1 saved, days 10\n", 15, n0) and wait_for("weather: hours 12 day 1\n", 2, n0); out = uart()[n0:]
     check("the kernel fetched the reading and the app drew it: 10 days, 12 hours, 18 degrees, code 0",
-          "weather: live reading fetched\n" in out and "weather: 1 saved, days 10\n" in out and "weather: temp 18 code 0\n" in out and wait_for("weather: hours 12 day 1\n", 2, n0), out[-300:])
+          got and "weather: live reading fetched\n" in out and "weather: temp 18 code 0\n" in out, out[-300:])
     m = re.search(r"M3c window weather (\d+)x(\d+) at (\d+),(\d+)\n", out)
     if not m: fails.append("no 'M3c window weather WxH at X,Y' line"); raise SystemExit
     vw, vh, cx0, cy0 = map(int, m.groups())
