@@ -10,6 +10,8 @@ holding JT/HELLO.TXT, JT/DOCUMENTS/{NOTE.TXT, SUB/INNER.TXT}, JT/MUSIC/ALPHA.WAV
   - 30.14.0, any file: SUB/KINDS holds one of each. Enter shows raw bytes, a film's first picture, C source, a JPEG, a PNG and
     a sound's shape, each drawn by Files itself ("finder: view=picture 64x48"), with its colours or its ink on screen; Down scrolls the
     source; Enter on the open film plays it in Movies, from its own folder;
+  - 30.32.0: V turns the list into a grid (big folder icons side by side, names under them), Right and a click choose in it, and the
+    button at the bar's right end brings the list back;
   - Left and Down in the sidebar go to Music ("finder: dir=MUSIC n=1"); Right and Enter on ALPHA.WAV show it, and Enter again opens it in
     Music through JT_SYS_LAUNCH_REQUEST ("launch music MUSIC/ALPHA.WAV"), Music starts that song ("music: opened
     ALPHA.WAV"), and Esc closes Music;
@@ -181,6 +183,16 @@ try:
     check("a click on Back goes up to Documents", b.wait_for("finder: up\n", 5, n1) and b.wait_for("finder: dir=DOCUME~1 n=2\n", 5, n1), b.uart()[n1:][-300:])
     n1 = len(b.uart()); b.click(cx + 132 + 50, cy + 16)
     check("a click on Home, the first part of the path, goes there", b.wait_for("finder: crumb\n", 5, n1) and b.wait_for("finder: dir=. n=6\n", 5, n1), b.uart()[n1:][-300:])
+    n1 = len(b.uart()); b.key("v"); turned = b.wait_for("finder: grid\n", 5, n1); time.sleep(0.5)   # 30.32.0: the grid, six entries still, the first chosen
+    img = b.shot(os.environ.get("FINDER_GRID")); wide = (cw - 145) // ((cw - 145) // 96); mid = [cx + 139 + i * wide + wide // 2 for i in range(2)]
+    check("V turns the list into a grid: two big blue folders side by side, a name under each", turned and all(px(img, x, cy + 60) == (0x6b, 0xb2, 0xf8) and ink(img, x - 40, cy + 78, 80, 18) > 20 for x in mid),
+          (b.uart()[n1:][-200:], [px(img, x, cy + 60) for x in mid]))
+    n1 = len(b.uart()); b.key("right")
+    check("Right goes to the folder beside it", b.wait_for("finder: select=DOCUME~1\n", 5, n1), b.uart()[n1:][-200:])
+    n1 = len(b.uart()); b.click(mid[0], cy + 60)
+    check("a click on the first cell chooses it", b.wait_for("finder: select=DESKTOP\n", 5, n1), b.uart()[n1:][-200:])
+    n1 = len(b.uart()); b.click(cx + cw - 23, cy + 16)
+    check("a click on the bar's button brings the list back", b.wait_for("finder: list\n", 5, n1), b.uart()[n1:][-200:])
     n1 = len(b.uart()); b.key("left"); b.key("down"); b.wait_for("finder: dir=DESKTOP n=0\n", 5, n1); b.key("down")
     check("Left then Down twice in the sidebar goes past Desktop to Documents", b.wait_for("finder: dir=DOCUME~1 n=2\n", 5, n1), b.uart()[n1:][-200:])
     n1 = len(b.uart()); b.key("down")
