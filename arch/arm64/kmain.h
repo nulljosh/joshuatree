@@ -234,6 +234,7 @@ void calc_open(void);
 void clip_put(const char *s, unsigned n);
 unsigned clip_take(char *o, unsigned room);
 void clock_close(void);
+int clock_key(unsigned code);   /* 30.27.0: the stopwatch and the quick timers */
 extern int clock_live;
 extern long clock_year;
 extern int con_ch;
