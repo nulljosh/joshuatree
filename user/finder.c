@@ -9,6 +9,8 @@
  * up a folder (or closes the preview), Left goes to the sidebar, Right and Tab back to the list, Esc closes (the preview
  * first). A click chooses a row, a second click on it opens it. With no card or no JT/ folder the list is what the build
  * carries itself, the apps, and the status line says so.
+ * 30.32.0: V, or the word at the right of the bar, turns the list into a grid of big icons and back; there the arrows go
+ * every way (Left from the first column is the sidebar) and + and - size the icons ("finder: layout=grid 32").
  * Serial markers (tools/checks/arm64-finder-check.py): finder: dir=PATH n=N, finder: select=NAME, finder: open=NAME,
  * finder: up, finder: preview=NAME bytes=N, finder: builtin, finder: closed.
  */
@@ -52,6 +54,7 @@ static int dark JT_DATA;
 #define TOP_H  32
 #define ROW_H  24
 #define FOOT_H 22
+#define VIEW_W 60      /* the bar's right end: Grid or List, to click */
 #define MAX_E  64
 #define PV_MAX 65536   /* what the text and byte views hold: the start of a longer file */
 #define FILE_MAX (3u * 1024u * 1024u)   /* the most of a picture, a sound or a film that is read to show it */
@@ -73,6 +76,7 @@ static unsigned char *pv_rgb; static unsigned pv_w, pv_h, pv_ch;
 static int place_n;
 static const char *place_name[6], *place_dir[6];
 static int total_cut;
+static int grid, big;   /* 30.32.0: icons in a grid, not rows; big: 0 to 2, 32, 48 or 64 px icons */
 
 static int slen(const char *s) { int n = 0; while (s[n]) n++; return n; }
 static int ieq(const char *a, const char *b) {
@@ -117,17 +121,19 @@ static int kind_of(const struct jt_dirent *d) {
 }
 static const char *const KIND[] = { "Folder", "Text", "Sound", "Picture", "File" };
 static const unsigned TINT[] = { FOLD_F, 0x0063748Au, 0x00D6417Fu, 0x00E09A00u, 0x008E8E93u };   /* the band across a page's foot, as on the PC */
-/* 16 x 16 glyphs, bold and flat, no text in them. */
-static void icon(int x, int y, int kind) {
+/* 16 x 16 glyphs, bold and flat, no text in them; k times that in the grid. */
+static void icon(int x, int y, int kind, int k) {
+#define PART(a, b, w, h, c) fill(x + (a) * k, y + (b) * k, (w) * k, (h) * k, c)
     if (kind == K_DIR) {
-        fill(x, y + 2, 7, 4, FOLD_B); fill(x, y + 4, 16, 3, FOLD_B);
-        fill(x, y + 6, 16, 8, FOLD_F);
+        PART(0, 2, 7, 4, FOLD_B); PART(0, 4, 16, 3, FOLD_B);
+        PART(0, 6, 16, 8, FOLD_F);
         return;
     }
-    fill(x + 2, y, 12, 16, FADE); fill(x + 3, y + 1, 10, 14, WHITE);
-    fill(x + 10, y, 4, 4, EAR); fill(x + 10, y, 1, 4, FADE); fill(x + 10, y + 3, 4, 1, FADE);
-    for (int i = 0; i < 3; i++) fill(x + 5, y + 3 + i * 2, i ? 6 : 4, 1, EAR);
-    fill(x + 3, y + 10, 10, 5, TINT[kind]);
+    PART(2, 0, 12, 16, FADE); PART(3, 1, 10, 14, WHITE);
+    PART(10, 0, 4, 4, EAR); PART(10, 0, 1, 4, FADE); PART(10, 3, 4, 1, FADE);
+    for (int i = 0; i < 3; i++) PART(5, 3 + i * 2, i ? 6 : 4, 1, EAR);
+    PART(3, 10, 10, 5, TINT[kind]);
+#undef PART
 }
 static void slab(int x, int y, int w, int h, int r, unsigned c) {   /* round corners */
     fill(x + r, y, w - 2 * r, h, c); fill(x, y + r, w, h - 2 * r, c);
@@ -152,7 +158,7 @@ static void place_glyph(int x, int y, int p) {   /* a sidebar glyph, 14 px: Home
         fill(x + 2, y + 2, 10, 2, ACCENT_DK); fill(x + 5, y, 4, 2, ACCENT_DK);
         fill(x + 3, y + 4, 8, 10, ACCENT);
         fill(x + 5, y + 6, 1, 6, SIDE); fill(x + 8, y + 6, 1, 6, SIDE);
-    } else icon(x - 1, y - 1, K_DIR);
+    } else icon(x - 1, y - 1, K_DIR, 1);
 }
 
 /* ---- text ---- */
@@ -366,7 +372,7 @@ static void open_sel(void) {
 /* 26.25.0: the bar: Back, then the path in parts, "Home > Documents > Sub", each but the last to click. px < 0 draws; else
    the length cwd is cut to for the part under px, or -1. */
 static int crumbs(int px) {
-    int x = SB_W + (cwd[0] && !builtin ? 42 : 15), end = (int)win.width - 12, i = 0; const char *b = builtin ? "Applications" : "Home"; char comp[48], pb[48];
+    int x = SB_W + (cwd[0] && !builtin ? 42 : 15), end = (int)win.width - VIEW_W, i = 0; const char *b = builtin ? "Applications" : "Home"; char comp[48], pb[48];
     for (int cut = 0;;) {
         int last = builtin || !cwd[i], face = last ? JT_FACE_BOLD : JT_FACE_BODY, w = jt_text_width(face, b);
         if (px < 0 && x + w <= end) text_at(face, x, TOP_H / 2, last ? INK : ACCENT, b);
@@ -379,6 +385,29 @@ static int crumbs(int px) {
     }
 }
 static int visible(void) { return ((int)win.height - TOP_H - FOOT_H) / ROW_H; }
+/* 30.32.0: the grid. A cell is its icon, the name under it and some room. */
+static int cell_w(void) { return 16 * (big + 2) + 56; }
+static int cell_h(void) { return 16 * (big + 2) + 34; }
+static int cols(void) { int n = ((int)win.width - SB_W - 13) / cell_w(); return n > 0 ? n : 1; }
+static void draw_grid(int x0) {
+    int c = cols(), cw = cell_w(), ch = cell_h(), px = 16 * (big + 2), vis = ((int)win.height - TOP_H - FOOT_H) / ch, first = sel - sel % c;
+    if (vis < 1) vis = 1;
+    top -= top % c;
+    if (first < top) top = first;
+    if (first >= top + vis * c) top = first - (vis - 1) * c;
+    for (int i = top; i < nent && i < top + vis * c; i++) {
+        struct jt_dirent *d = &ar->de[i];
+        int x = x0 + 6 + (i - top) % c * cw, y = TOP_H + (i - top) / c * ch; char nm[48], pb[48];
+        if (i == sel) slab(x + 1, y + 1, cw - 2, ch - 2, 5, focus_side ? SELOFF : SEL);
+        icon(x + (cw - px) / 2, y + 6, kind_of(d), big + 2);
+        fit(nm, sizeof nm, builtin ? d->name : pretty(d->name, d->is_dir, pb), cw - 10);
+        text_at(JT_FACE_BODY, x + (cw - jt_text_width(JT_FACE_BODY, nm)) / 2, y + px + 18, INK, nm);
+    }
+}
+static void set_layout(int g, int b) {
+    grid = g; big = b < 0 ? 0 : b > 2 ? 2 : b; top = 0;
+    say("finder: layout="); if (grid) { say("grid "); say_num(16 * (big + 2)); } else say("list"); say("\n");
+}
 static void draw_text(int x, int y0, int w, int bottom) {   /* wrapped at the last space; pv_top lines are above the window */
     int lh = jt_text_height(JT_FACE_BODY) + 3, y = y0 - pv_top * lh, ln = 0, lines = 0; char line[96];
     for (int i = 0; i <= pv_len; i++) {
@@ -468,7 +497,9 @@ static void draw(void) {
         for (int i = 0; i < 5; i++) { fill(x0 + 19 + i, TOP_H / 2 - 1 - i, 2, 1, ACCENT); fill(x0 + 19 + i, TOP_H / 2 - 1 + i, 2, 1, ACCENT); }
     }
     crumbs(-1);
+    if (!previewing) { const char *v = grid ? "List" : "Grid"; text_at(JT_FACE_BODY, W - 16 - jt_text_width(JT_FACE_BODY, v), TOP_H / 2, ACCENT, v); }
     if (previewing) draw_preview(x0);
+    else if (grid && nent) draw_grid(x0);
     else {
         int vis = visible();
         if (sel < top) top = sel;
@@ -478,7 +509,7 @@ static void draw(void) {
             struct jt_dirent *d = &ar->de[i];
             int kx = W - x0 >= 400 ? W - 180 : 0;   /* the Kind column, in a window wide enough */
             if (i == sel) slab(x0 + 6, y + 1, W - x0 - 12, ROW_H - 2, 5, focus_side ? SELOFF : SEL);
-            icon(x0 + 14, y + 4, kind_of(d));
+            icon(x0 + 14, y + 4, kind_of(d), 1);
             char nm[48], pb[48]; fit(nm, sizeof nm, builtin ? d->name : pretty(d->name, d->is_dir, pb), (kx ? kx : W - 76) - x0 - 46);
             text_at(JT_FACE_BODY, x0 + 38, y + ROW_H / 2, INK, nm);
             if (kx) text_at(JT_FACE_BODY, kx, y + ROW_H / 2, DIM, builtin ? "App" : KIND[kind_of(d)]);
@@ -500,6 +531,7 @@ static void draw(void) {
         do { nb[n++] = (char)('0' + v % 10); v /= 10; } while (v);
         while (n) st[q++] = nb[--n];
         const char *t = nent == 1 ? " item" : " items"; for (int i = 0; t[i]; i++) st[q++] = t[i];
+        if (grid) for (t = ". + and - size the icons"; *t; t++) st[q++] = *t;
     }
     st[q] = 0;
     text_at(JT_FACE_BODY, x0 + 14, H - FOOT_H / 2, DIM, st);
@@ -526,6 +558,15 @@ static int on_key(int k) {
     }
     if (k == '`') { say("finder: crashing on purpose\n"); *(volatile int *)0 = 1; }
     if (k == '\t') { focus_side = !focus_side && !builtin; return 0; }
+    if (k == 'v' || k == 'V') { set_layout(!grid, big); return 0; }
+    if (grid && (k == '+' || k == '=' || k == '-')) { set_layout(1, k == '-' ? big - 1 : big + 1); return 0; }
+    if (grid && !focus_side && nent) {   /* the arrows go every way; Left from the first column falls through to the sidebar */
+        int c = cols();
+        if (k == JT_KEY_LEFT && sel % c) { select_row(sel - 1); return 0; }
+        if (k == JT_KEY_RIGHT) { select_row(sel + 1); return 0; }
+        if (k == JT_KEY_UP) { select_row(sel - c); return 0; }
+        if (k == JT_KEY_DOWN) { if (sel / c < (nent - 1) / c) select_row(sel + c < nent ? sel + c : nent - 1); return 0; }
+    }
     if (k == JT_KEY_LEFT) { if (!builtin) focus_side = 1; return 0; }
     if (k == JT_KEY_RIGHT) { focus_side = 0; return 0; }
     if (focus_side) {
@@ -541,6 +582,7 @@ static int on_key(int k) {
     return 0;
 }
 static void on_click(int x, int y) {
+    if (!previewing && y < TOP_H && x >= (int)win.width - VIEW_W) { set_layout(!grid, big); return; }
     if (x > SB_W && y < TOP_H && !builtin) {   /* 26.25.0: Back, or a part of the path */
         if (cwd[0] && x < SB_W + 38) { if (previewing) previewing = 0; else go_up(); return; }
         int cut = crumbs(x); if (cut < 0) return;
@@ -555,6 +597,11 @@ static void on_click(int x, int y) {
     focus_side = 0;
     if (y < TOP_H || y >= (int)win.height - FOOT_H) return;
     int i = top + (y - TOP_H) / ROW_H;
+    if (grid) {
+        int c = cols(), at = (x - SB_W - 7) / cell_w();
+        if (x < SB_W + 7 || at >= c) return;
+        i = top + (y - TOP_H) / cell_h() * c + at;
+    }
     if (i < 0 || i >= nent) return;
     if (i == sel) open_sel(); else select_row(i);
 }
