@@ -11,6 +11,8 @@ pass every desktop assert x86_64-desk-check.py makes (x86_64_screen.py: wallpape
 
 Discriminating: a copy of the kernel whose kmain ignores the framebuffer efi.c hands over is booted the same way. It
 says JT64 screen none, never paints, and the same screen asserts fail in the menu bar, the dock and the Console.
+30.31.1, padded rows: many PCs' firmware leaves unseen pixels at the end of each row, and OVMF never does. A copy of efi.c
+sets the Bochs display's virtual width to 1088 and says so in GOP's PixelsPerScanLine; the same screen asserts must pass.
 Skips (exit 0) without clang, ld.lld, an lld-link, qemu-system-x86_64 or OVMF, except on CI (GITHUB_ACTIONS), where a
 missing tool is a failure: check.yml installs lld and ovmf, so a skip there would only hide the check.
 """
@@ -43,12 +45,12 @@ def check(name, ok, detail=""):
     print(("  ok: " if ok else "  FAIL: ") + name + ("" if ok else "  " + repr(detail)[-500:]), flush=True)
     if not ok: fails.append(name)
 
-def build(src_dir, tag, main_text=None):   # BOOTX64.EFI from src_dir, or from a copy with main.c replaced
+def build(src_dir, tag, text=None, name="main.c"):   # BOOTX64.EFI from src_dir, or from a copy with one file replaced
     d = src_dir
-    if main_text is not None:
+    if text is not None:
         d = os.path.join(tmp, tag)
         shutil.copytree(src_dir, d, ignore=shutil.ignore_patterns("*.o", "*.bin", "*.obj", "*.EFI"))
-        open(os.path.join(d, "main.c"), "w").write(main_text)
+        open(os.path.join(d, name), "w").write(text)
     r = subprocess.run(["make", "-C", d, "-B", "efi", "ROOT=" + root, "LLD_LINK=" + LINK], capture_output=True, text=True, timeout=300)
     if r.returncode: print(r.stdout[-1500:], r.stderr[-1500:]); print("FAIL: %s: BOOTX64.EFI does not build" % tag); sys.exit(1)
     return os.path.join(d, "BOOTX64.EFI")
@@ -151,7 +153,25 @@ if src.count(anchor) == 1:
         check("one CPU through UEFI says JT64 smp: 1 core", "JT64 smp: 1 core" in lines and not any(l.startswith("JT64 smp: core") for l in lines), [l for l in lines if "smp" in l])
     finally:
         m.kill()
+
+src = open(os.path.join(arch, "efi.c")).read()
+anchor = "    gop_info *gi = gop->mode->info;\n"
+check("the padding anchor is in efi.c", src.count(anchor) == 1)
+if src.count(anchor) == 1:
+    pad = ('    __asm__ volatile ("outw %0,%1" :: "a"((u16)6), "Nd"((u16)0x1CE));      /* the Bochs display\'s virtual width */\n'
+           '    __asm__ volatile ("outw %0,%1" :: "a"((u16)1088), "Nd"((u16)0x1CF));\n'
+           '    gi->pixels_per_line = 1088;\n')
+    p = Guest(build(arch, "padded", src.replace(anchor, anchor + pad), "efi.c"), "padded")
+    try:
+        out = p.wait(stop, 240)
+        lines = jt(out)
+        check("rows padded to 1088 pixels: the loader takes the screen and the desktop comes up",
+              "JT64 efi FAIL" not in out and "JT64 desk fb ok" in lines and "JT64 desk up" in lines, lines[-6:])
+        faults = desktop_faults(*p.shot())
+        check("rows padded to 1088 pixels: the screen is the same desktop, not a slanted one", not faults, faults)
+    finally:
+        p.kill()
 subprocess.run(["make", "-s", "-C", arch, "clean"], capture_output=True)
 if fails: print("FAIL: " + ", ".join(fails)); sys.exit(1)
 print("PASS: x86-64 through UEFI: OVMF runs BOOTX64.EFI, which hands the kernel GOP's 1024x768 framebuffer, UEFI's memory map and the ACPI tables that wake all four cores; the "
-      "kernel boots to the desktop with the same pixels as the multiboot path, and a kernel that ignores GOP fails the same screen asserts")
+      "kernel boots to the desktop with the same pixels as the multiboot path, also when its rows are padded, and a kernel that ignores GOP fails the same screen asserts")

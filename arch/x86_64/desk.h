@@ -1,8 +1,8 @@
 /* arch/x86_64/desk.h: what main.c and desk.c share. Both include it, so each name is checked against its definition. */
 #ifndef X64_DESK_H
 #define X64_DESK_H
-extern volatile unsigned int *fb;          /* main.c: the Bochs linear framebuffer, 0x00RRGGBB, fb_w pixels a row */
-extern unsigned int fb_w, fb_h;
+extern volatile unsigned int *fb;          /* main.c: the Bochs linear framebuffer, 0x00RRGGBB, or GOP's */
+extern unsigned int fb_w, fb_h, fb_pitch;  /* fb_pitch: pixels from one row to the next, more than fb_w when rows are padded */
 #define BOOT_LOG_SIZE 8192
 extern char boot_log[BOOT_LOG_SIZE];       /* main.c: every serial byte since boot, for the Console */
 extern unsigned int boot_log_len;
