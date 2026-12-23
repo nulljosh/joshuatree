@@ -69,9 +69,9 @@ p,li,.sub{text-wrap:pretty}
   :root { color-scheme: light dark; --bg:#f4f3ec; --fg:#261a13;
     --sub:#66574a; --border:#ddd6c6; --card:#fbfaf5; --accent:#0062cc; --accent2:#0062cc; }
   @media (prefers-color-scheme: dark) { :root { --bg:#15110e; --fg:#f2ece1; --sub:#b8aa96; --border:#3b3128; --card:#1e1813; --accent:#4da3ff; --accent2:#4da3ff; } }
-  /* Accessibility: when the system asks for more contrast, the page goes white with near-black ink (cool greys, no cream), and secondary text and rules get the full ink colour and a darker border. */
-  @media (prefers-contrast: more) { :root { --bg:#ffffff; --fg:#111418; --sub:#111418; --border:#5c6670; --card:#ffffff; } }
-  @media (prefers-contrast: more) and (prefers-color-scheme: dark) { :root { --bg:#0b0d10; --fg:#ffffff; --sub:#ffffff; --border:#9aa4ae; --card:#111418; } }
+  /* Accessibility: when the system asks for more contrast, secondary text and rules get the full ink colour and a darker border. */
+  @media (prefers-contrast: more) { :root { --sub:#261a13; --border:#7a6a58; } }
+  @media (prefers-contrast: more) and (prefers-color-scheme: dark) { :root { --sub:#f2ece1; --border:#8a7a68; } }
   * { box-sizing: border-box; }
   /* v144: typographic widows -- a lede wrapping to leave one lonely word
      on its own last line ("it."). text-wrap: balance evens a heading's
@@ -393,6 +393,8 @@ p,li,.sub{text-wrap:pretty}
   .sam-section { --fg: #f4f3ec; --sub: #c3b6a4; --border: #4a3a2f; box-sizing: border-box; width: calc(100% - 24px); max-width: 1416px; margin: var(--s64) auto; padding: var(--s96) 20px; border-radius: 28px; background: #261a13; color: var(--fg); }
   .sam-grid { max-width: 1080px; margin-inline: auto; }
   @media (prefers-color-scheme: dark) { .sam-section { background: #221a14; } }
+  /* More contrast, for the parts that set their own colours: Samantha's text, the edges of the two big Pi tiles and of the demo's chat box. */
+  @media (prefers-contrast: more) { .sam-section { --sub: var(--fg); } #pi .tile:nth-child(-n+2), #demo-composer input { border-color: var(--border); } }
   #pi, .apps-section { max-width: 1120px; }
   .sam-section h2, .film-section h2 { font-size: var(--t36); line-height: var(--lh36); font-weight: 600; letter-spacing: -0.02em; text-align: center; margin: 0 0 12px; }
   .sam-section > .sub, .film-section > .sub { text-align: center; color: var(--sub); font-size: var(--t17); line-height: var(--lh17); letter-spacing: var(--tr17); max-width: 46ch; margin: 0 auto 40px; text-wrap: balance; }
