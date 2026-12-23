@@ -585,6 +585,13 @@ int app_minimize_front(void) {   /* 34: Samantha's [[minimize]], as the yellow d
     if (!app_wbytes || ap->min) return 0;
     app_minimize(); return 1;
 }
+int app_restore_min(void) {   /* 35: Samantha's [[restore]], as a dock tile does it; the first minimized window of this desktop, 0 when none */
+    for (unsigned k = 0; k < APP_SLOTS; k++) {
+        if (!apps[k].cur || apps[k].min != 1) continue;   /* 2: parked on another desktop, left to its own desktop's dock */
+        ap = &apps[k]; app_raise(); return 1;
+    }
+    return 0;
+}
 static void app_unminimize(void) {
     int s = (int)window_scale(), x0, y0, w, h;
     unsigned long mark = heap_mark();
