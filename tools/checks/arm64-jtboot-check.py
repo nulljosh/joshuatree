@@ -14,7 +14,10 @@ release.yml signs a release). QEMU loads jtboot.elf; the card (tools/checks/sdca
   6. (24.2.0) The Pi's jtboot (pi-jtboot.elf) on QEMU's raspi4b, the card on its SD slot: a signed kernel8.img as OS.IMG
      starts at 0x80000 and brings its other three cores up through the spin table jtboot kept them on; a flipped byte is
      refused and OS.OLD starts instead.
-Discriminating: make boot0.c's load skip appsig_os_ok and 2 and 3 start the flipped kernel; drop the OS.TRY test and 4
+  7. (30.34.2) tools/serial-load.py sends a small signed kernel, one that prints a word, over the serial port: it runs, on
+     virt and on raspi4b, and a try the card's own kernel had failed is kept for the next start (OS.TRY back to OS.NEW).
+     With one flipped byte it is refused and the card's OS.IMG starts.
+Discriminating: make boot0.c's b0_serial skip appsig_os_ok and 7b runs the flipped kernel; leave OS.TRY alone and 7a fails; make boot0.c's load skip appsig_os_ok and 2 and 3 start the flipped kernel; drop the OS.TRY test and 4
 never rolls back; drop update_tick's clear and 5 leaves OS.TRY. Skips without clang, ld.lld, QEMU, mtools or openssl."""
 import os, shutil, subprocess, sys, time
 from pathlib import Path
@@ -65,20 +68,29 @@ def fresh(files):
     mt("mmd", "::JT")
     for k, v in files.items(): put(k, v)
 
-def boot(secs, until=None, pi=False):
-    log = tmp / "uart"
-    if log.exists(): log.unlink()
+def boot(secs, until=None, pi=False, wire=None):   # wire: (image, signature) for serial-load.py to send
+    log, sock = tmp / "uart", tmp / "wire.sock"
+    for f in (log, sock):
+        if f.exists(): f.unlink()
+    port = "unix:%s,server=on,wait=on" % sock if wire else "file:" + str(log)   # wait=on: nothing runs until the sender is there
     if pi:   # the Pi's console is the mini UART, QEMU's second serial port
-        cmd = ["qemu-system-aarch64", "-machine", "raspi4b", "-display", "none", "-serial", "null", "-serial", "file:" + str(log),
+        cmd = ["qemu-system-aarch64", "-machine", "raspi4b", "-display", "none", "-serial", "null", "-serial", port,
                "-kernel", str(arch / "pi-jtboot.elf"), "-drive", "if=none,id=card,file=%s,format=raw" % card, "-device", "sd-card,drive=card,bus=/generic-sdhci/sd-bus"]
     else:
         cmd = ["qemu-system-aarch64", "-machine", "virt", "-cpu", "cortex-a72", "-m", "256", "-global", "virtio-mmio.force-legacy=false",
                "-nic", "none", "-device", "ramfb", "-device", "virtio-keyboard-device",
                "-drive", "if=none,id=card,file=%s,format=raw" % card, "-device", "virtio-blk-device,drive=card",
-               "-display", "none", "-serial", "file:" + str(log), "-kernel", str(arch / "jtboot.elf")]
+               "-display", "none", "-serial", port, "-kernel", str(arch / "jtboot.elf")]
     q = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    sender = None
     end = time.time() + secs
     try:
+        if wire:
+            (tmp / "wire.img").write_bytes(wire[0]); (tmp / "wire.sig").write_bytes(wire[1])
+            while not sock.exists() and q.poll() is None and time.time() < end: time.sleep(0.1)
+            time.sleep(0.3)   # bound, then listening
+            with open(log, "wb") as f:   # the sender shows the console on its stdout
+                sender = subprocess.Popen([sys.executable, str(root / "tools/serial-load.py"), str(sock), str(tmp / "wire.img"), str(tmp / "wire.sig")], stdout=f, stderr=subprocess.DEVNULL)
         while time.time() < end:
             t = log.read_text(errors="replace") if log.exists() else ""
             if until and until in t: time.sleep(0.5); break
@@ -86,6 +98,7 @@ def boot(secs, until=None, pi=False):
             time.sleep(0.2)
     finally:
         q.kill(); q.wait()
+        if sender: sender.kill(); sender.wait()
     return log.read_text(errors="replace") if log.exists() else ""
 
 UP = "M2 input ready"   # the desktop's own boot reached its input loop
@@ -123,6 +136,26 @@ fresh({"OS.IMG": pi_bad, "OS.SIG": pi_sig, "OS.OLD": pi, "OS.OSG": pi_sig})
 out = boot(60, PIUP, pi=True)
 check("6b. raspi4b: a flipped byte is refused and OS.OLD starts", "OS.IMG refused, it does not match its signature" in out and "jtboot: starting OS.OLD" in out and PIUP in out, out[-900:])
 
+SAID = "OVER-THE-WIRE"
+def talker(uart):   # movz x1, uart >> 16, lsl 16; movk x1, uart & 0xffff; then movz w0, letter; str w0, [x1] for each; b . ; 64 KiB of it
+    code = [0xD2A00001 | (uart >> 16) << 5, 0xF2800001 | (uart & 0xFFFF) << 5]
+    for c in SAID: code += [0x52800000 | ord(c) << 5, 0xB9000020]
+    return b"".join(w.to_bytes(4, "little") for w in code + [0x14000000]).ljust(65536, b"\x5a")
+wire = talker(0x09000000)
+wire_sig = sign(wire)
+wire_bad = bytearray(wire); wire_bad[40000] ^= 0x01; wire_bad = bytes(wire_bad)
+fresh({"OS.IMG": hang, "OS.SIG": hang_sig, "OS.TRY": b"1"})
+out = boot(60, SAID, wire=(wire, wire_sig))
+check("7a. a signed kernel sent over serial runs, and the card's failed try waits for the next start",
+      "jtboot: starting the serial kernel, 65536 bytes, signature good" in out and SAID in out and get("OS.TRY") is None and get("OS.NEW") is not None and get("OS.IMG") == hang, out[-900:])
+fresh({"OS.IMG": hang, "OS.SIG": hang_sig})
+out = boot(60, "jtboot: starting OS.IMG", wire=(wire_bad, wire_sig))
+check("7b. one flipped byte over serial is refused and the card's kernel starts", "the serial kernel refused, it does not match its signature" in out and "jtboot: starting OS.IMG" in out and SAID not in out, out[-900:])
+wire = talker(0xFE215040)
+fresh({"OS.IMG": hang, "OS.SIG": hang_sig})
+out = boot(60, SAID, pi=True, wire=(wire, sign(wire)))
+check("7c. raspi4b: a signed kernel sent over serial runs", "jtboot: starting the serial kernel, 65536 bytes, signature good" in out and SAID in out, out[-900:])
+
 if fails:
     print("FAIL: %d of the jtboot checks failed" % len(fails)); sys.exit(1)
-print("PASS: jtboot starts only a signed kernel, on virt and on the Pi's raspi4b: a flipped byte is refused (OS.OLD starts, or nothing does), and a new kernel that hangs rolls back to the last good one while one that runs clears its try")
+print("PASS: jtboot starts only a signed kernel, on virt and on the Pi's raspi4b: a flipped byte is refused (OS.OLD starts, or nothing does), and a new kernel that hangs rolls back to the last good one while one that runs clears its try; a kernel sent over serial meets the same check")
