@@ -442,6 +442,10 @@ int app_cycle(void) {   /* Cmd+Tab or Ctrl+Tab: the app window furthest back com
     con_quiet = 1; uart_puts("switch "); uart_puts(ap->cur->name); uart_putc('\n');
     return 1;
 }
+int app_switch_front(void) {   /* 30.33.0: Samantha's [[switch]], as Cmd+Tab does it; 0 when no app window is open */
+    if (!app_zn) return 0;
+    app_cycle(); return 1;
+}
 void feeds_for(const char *app);   /* feeds.c */
 static int app_go(const struct user_app *a) {
     { extern int limits_cleared; int limits_app_ok(const char *app); if (!limits_cleared && !limits_app_ok(a->name)) return 0; }   /* 12.0: parental controls, for starts that skipped the dock */

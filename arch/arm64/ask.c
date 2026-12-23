@@ -349,6 +349,7 @@ void set_act(const char *q, unsigned n);    /* 30.8.0, below: samset.h */
 void see_act(const char *q, unsigned n); void show_act(const char *q, unsigned n);   /* below, for 33: her eyes */
 void know_act(const char *q, unsigned n); void forget_act(const char *q, unsigned n);   /* below, 30.5.0: her memory */
 void minimize_act(const char *q, unsigned n);   /* below, 34: the app in front goes to the Dock */
+void switch_act(const char *q, unsigned n);     /* below, 30.33.0: the next app window comes to the front */
 static const struct plugin plugins[] = {
     { "nimble", "QUESTION", "web answer with sources", nimble_say },
     { "shortcut", "NAME = CMD; CMD", "save a shortcut", shortcut_act },
@@ -365,6 +366,7 @@ static const struct plugin plugins[] = {
     { "show", "N", "puts a ring round number N of the newest list, to point at it; it never clicks", show_act },
     { "plan", "STEP | STEP", "does two to eight things one after another and checks each; a STEP is a plain request the Pi does by itself, like set my weather to Squamish, remind me to pack, play Hello, open Notes", plan_act },
     { "minimize", "", "puts the app window in front into the Dock, as its yellow dot does; it never closes it", minimize_act },
+    { "switch", "", "brings the next app window to the front", switch_act },
 };
 #define PLUGIN_N ((unsigned)(sizeof plugins / sizeof plugins[0]))
 #define KNOWN_MAX 2200           /* her memory: twenty facts of a hundred letters and the words before them */
@@ -956,6 +958,8 @@ void mail_act(const char *q, unsigned n) {   /* ADDRESS | SUBJECT | TEXT, only t
 void play_act(const char *q, unsigned n) { l_n = 0; act_said("play", l_played(q, n) ? l_out : "no song on the card is called that"); }
 int app_minimize_front(void);   /* appwin.c: the app in front goes to the Dock */
 void minimize_act(const char *q, unsigned n) { (void)q; (void)n; act_said("minimize", app_minimize_front() ? "It is in the Dock." : "No app window is in front."); }   /* 34 */
+int app_switch_front(void);   /* appwin.c: the next app window comes to the front, as Cmd+Tab */
+void switch_act(const char *q, unsigned n) { (void)q; (void)n; act_said("switch", app_switch_front() ? "The next window is in front." : "No app window is open."); }   /* 30.33.0 */
 void menubar_notify(const char *message);      /* desk.c */
 static unsigned turn_step;                     /* her answers to this question so far */
 #include "samplan.h"     /* 30.7.0: several things asked at once, done and checked one by one */
