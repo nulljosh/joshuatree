@@ -29,9 +29,11 @@ Usage: tools/checks/bootlogo-check.py   (from the repo root, after make kernel.e
 import json, os, socket, subprocess, sys, time
 from PIL import Image
 from freeport import free_port
+from scratch import scratch_dir
 
-LOG = "/tmp/jt-bootlogo-check-serial.log"
-DUMP = "/tmp/jt-bootlogo-check.raw"
+TMP = scratch_dir("bootlogo-check")
+LOG = os.path.join(TMP, "serial.log")
+DUMP = os.path.join(TMP, "fb.raw")
 FB = 0xfd000000; W, H = 1920, 1080
 PORT = free_port()
 

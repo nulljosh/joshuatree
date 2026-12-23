@@ -11,8 +11,6 @@ apptop-check.py
 auth-check.sh
 backbuffer-check.sh
 baseline-check.py
-bootlogo-check.py
-bootmark-check.py
 burrow-labels-check.py
 calicon-check.py
 calviews-check.py
