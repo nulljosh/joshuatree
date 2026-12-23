@@ -16,13 +16,14 @@ python3 tools/gen/gen_jpeg_testdata.py >/dev/null
 mkdir -p tools/checks/decoder-fuzz-regress
 rm -f tools/checks/decoder-fuzz-regress/*.bin
 
+dir=$(mktemp -d); trap 'rm -rf "$dir"' EXIT
 clang -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined \
     -Wall -Wextra \
     -Idrivers -Itools/png-host -Itools/jpeg-host \
-    -o /tmp/jt-decoder-fuzz \
+    -o "$dir/decoder-fuzz" \
     tools/fuzz-host/fuzz_decoders.c drivers/png.c drivers/inflate.c drivers/jpeg.c
 
 # Per-input hangs are caught inside the harness via alarm(1) per case, so
 # a stuck input fails loudly instead of hanging the whole run. (No `timeout`
 # binary on stock macOS; the per-input alarm is the real safety net here.)
-/tmp/jt-decoder-fuzz
+"$dir/decoder-fuzz"

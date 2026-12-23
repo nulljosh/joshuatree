@@ -46,7 +46,7 @@ cd "$(dirname "$0")/../.."
 make -s kernel.elf
 
 PORT=$(free_port)
-LOG=$(mktemp /tmp/jt-contactskeypress-XXXX.log)
+LOG=$(mktemp)
 
 cleanup() { kill "$QEMU_PID" 2>/dev/null || true; rm -f "$LOG"; }
 trap cleanup EXIT

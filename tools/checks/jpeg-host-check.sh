@@ -9,5 +9,6 @@
 set -e
 cd "$(dirname "$0")/../.."
 python3 tools/gen/gen_jpeg_testdata.py >/dev/null
-clang -O2 -Wall -Wextra -Itools/jpeg-host -Idrivers -o /tmp/jt-jpeg-host tools/jpeg-host/main.c drivers/jpeg.c
-/tmp/jt-jpeg-host
+dir=$(mktemp -d); trap 'rm -rf "$dir"' EXIT
+clang -O2 -Wall -Wextra -Itools/jpeg-host -Idrivers -o "$dir/jpeg-host" tools/jpeg-host/main.c drivers/jpeg.c
+"$dir/jpeg-host"

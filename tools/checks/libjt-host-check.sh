@@ -16,6 +16,7 @@ cd "$(dirname "$0")/../.."
 # at -O1 and above, purely from the function names. Caught here, not in
 # the kernel target build, because that one is -ffreestanding, which
 # already implies -fno-builtin.
-clang -O2 -Wall -Wextra -fno-builtin -Iuser -Iuser/libjt -o /tmp/jt-libjt-host \
+dir=$(mktemp -d); trap 'rm -rf "$dir"' EXIT
+clang -O2 -Wall -Wextra -fno-builtin -Iuser -Iuser/libjt -o "$dir/libjt-host" \
     tools/libjt-host/main.c user/libjt/string.c user/libjt/stdlib.c
-/tmp/jt-libjt-host
+"$dir/libjt-host"

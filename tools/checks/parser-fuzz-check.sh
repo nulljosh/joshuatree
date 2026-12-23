@@ -22,13 +22,14 @@ cd "$(dirname "$0")/../.."
 mkdir -p tools/checks/parser-fuzz-regress
 rm -f tools/checks/parser-fuzz-regress/*.bin
 
+dir=$(mktemp -d); trap 'rm -rf "$dir"' EXIT
 clang -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined \
     -Wall -Wextra \
     -Idrivers -Itools/parsers-host \
-    -o /tmp/jt-parser-fuzz \
+    -o "$dir/parser-fuzz" \
     tools/fuzz-host/fuzz_parsers.c tools/fuzz-host/kmalloc_host.c drivers/http.c drivers/json.c drivers/fat.c drivers/blockdev.c
 
 # Per-input hangs are caught inside the harness via alarm(1) per case, so a
 # stuck input fails loudly instead of hanging the whole run. (No `timeout`
 # binary on stock macOS; the per-input alarm is the real safety net here.)
-/tmp/jt-parser-fuzz
+"$dir/parser-fuzz"

@@ -16,8 +16,8 @@ cd "$(dirname "$0")/../.."
 
 # Compile a test driver that replicates the wheel-parsing logic from
 # drivers/mouse.c. We'll feed it known test packets and verify output.
-TEST_C=$(mktemp /tmp/test-wheel-XXXXXX.c)
-trap "rm -f $TEST_C /tmp/test-wheel" EXIT
+dir=$(mktemp -d); trap 'rm -rf "$dir"' EXIT
+TEST_C="$dir/test-wheel.c"
 
 cat > "$TEST_C" <<'EOTEST'
 #include <stdio.h>
@@ -107,8 +107,8 @@ int main() {
 EOTEST
 
 # Compile and run the test
-clang -o /tmp/test-wheel "$TEST_C" 2>&1 || { echo "FAIL: could not compile wheel test"; exit 1; }
-/tmp/test-wheel || exit 1
+clang -o "$dir/test-wheel" "$TEST_C" 2>&1 || { echo "FAIL: could not compile wheel test"; exit 1; }
+"$dir/test-wheel" || exit 1
 
 # Second part: verify the kernel still boots with the new driver code
 # Use the same boot-marker approach as check.sh: the kernel sets 0x9000 = 0xB007C0DE
