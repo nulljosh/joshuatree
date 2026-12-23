@@ -119,7 +119,9 @@ jobs:
           X_API_SECRET: ${{ secrets.X_API_SECRET }}
           X_ACCESS_TOKEN: ${{ secrets.X_ACCESS_TOKEN }}
           X_ACCESS_SECRET: ${{ secrets.X_ACCESS_SECRET }}
-        run: python3 tools/release-tweet.py "${{ steps.rel.outputs.tag }}" "${{ steps.rel.outputs.title }}" "https://github.com/${{ github.repository }}/releases/tag/${{ steps.rel.outputs.tag }}"
+          TAG: ${{ steps.rel.outputs.tag }}
+          TITLE: ${{ steps.rel.outputs.title }}   # a title is anyone's words: a quote mark in one broke this step at 30.33.0
+        run: python3 tools/release-tweet.py "$TAG" "$TITLE" "https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG"
       - name: Update the X profile (picture, cover, bio) when a brand file changed
         if: steps.rel.outputs.tag != ''
         env:
