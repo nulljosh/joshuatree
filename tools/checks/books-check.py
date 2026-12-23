@@ -10,10 +10,13 @@ Proves, read back with mtools (never the guest's own view of the disk):
   3. Esc goes back to the library, Esc closes the app (books: closed).
   4. A fresh boot on the same disk opens TEST.TXT on the saved page
      (serial: books: open TEST.TXT page 3), not on page 1.
+  5. F, some words and Enter open the page they are on, forward and round past the
+     end, over a line break and in any case; words that are not there say so, and
+     the place found is saved to BOOKS/TEST.POS.
 
 Usage: python3 tools/checks/books-check.py   (repo root, after make kernel.elf)
 """
-import subprocess, sys, tempfile, time
+import re, subprocess, sys, tempfile, time
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from jtvm import VM, make_disk, disk_files
@@ -73,6 +76,7 @@ else:
     print('PASS: a too-big book is refused, two page turns landed, and TEST.POS holds page 3')
 
 # ---- boot 2: the same disk, the saved page comes back ----
+found = []
 vm = VM(disk, 'open=books', 'books: books=2', work=work)
 try:
     time.sleep(1.0)
@@ -82,8 +86,31 @@ try:
     else:
         print('PASS: after a reboot TEST.TXT reopens on page 3, the saved place')
     time.sleep(0.5)
+    # Find (30.33.0): forward, then words with a line break between them that are only earlier in the book, then none
+    for words in ('paragraph 0400', 'blowing. paragraph 0301'):
+        vm.key('f')
+        vm.type(words)
+        vm.key('ret')
+        if not vm.wait('books: found page ', 10, count=len(found) + 1):
+            fail(f'Find did not find {words!r}')
+            break
+        time.sleep(0.5)
+        found.append(int(re.findall(r'books: found page (\d+)', vm.serial())[-1]))
+    if len(found) == 2 and not found[0] > found[1] > 3:
+        fail(f'Find went to pages {found}, expected paragraph 0400 after 0301 and both after page 3')
+    vm.key('f')
+    vm.type('zebra')
+    vm.key('ret')
+    if not vm.wait('books: not found', 10):
+        fail('Find did not say that a word is not in the book')
+    time.sleep(0.5)
 finally:
     vm.quit()
+pos = disk_files(disk).get('BOOKS/TEST.POS')
+if not found or pos != str(found[-1]).encode():
+    fail(f'BOOKS/TEST.POS on disk is {pos!r} after Find went to pages {found}')
+elif len(found) == 2:
+    print(f'PASS: Find went to pages {found} and kept the place')
 
 if fails:
     print(f'\n{len(fails)} FAILURE(S)')

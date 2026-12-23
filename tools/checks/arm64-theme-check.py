@@ -122,8 +122,8 @@ APPS = [("user/stocks_pi.c", {"BG": 0x00F5F0EB, "SIDEBG": 0x00F1ECE6, "RULE": 0x
          ["INK", "HINT", "TITLE", "EVENT"], ["BG", "PILL", "FIELD", "PANEL", "EV_BG", "CARD"]),
         ("user/music.c", {"BG": 0x00FAF8F6, "INK": 0x001C1C1E, "HINT": 0x0075726E, "TINT": 0x00E6ECF5, "RULE": 0x00DFE3E9},   # 19.3.0
          ["INK", "HINT"], ["BG", "TINT"]),
-        ("user/books.c", {"BG": 0x00FAF8F6, "INK": 0x001C1C1E, "DIM": 0x0075726E, "FADE": 0x00A29A90, "SEL": 0x00EDE6DC},   # 19.4.0
-         ["INK", "DIM", "FADE"], ["BG", "SEL"]),
+        ("user/books.c", {"BG": 0x00FAF8F6, "INK": 0x001C1C1E, "DIM": 0x0075726E, "FADE": 0x00A29A90, "SEL": 0x00EDE6DC, "MARK": 0x00DFE7F2},   # 19.4.0; MARK, Find's line, 30.33.0
+         ["INK", "DIM", "FADE"], ["BG", "SEL", "MARK"]),
         ("user/photos.c", {"BG": 0x00FAF8F6, "INK": 0x001C1C1E, "DIM": 0x0075726E, "PALE": 0x00ECE6DE},   # 19.5.0
          ["INK", "DIM"], ["BG", "PALE"]),
         ("user/finder.c", {"BG": 0x00FFFFFF, "INK": 0x001C1C1E, "DIM": 0x00636368, "FADE": 0x0074747A, "SEL": 0x00DCEBFD,   # 19.6.0, 26.25.0
