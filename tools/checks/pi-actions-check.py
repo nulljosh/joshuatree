@@ -49,6 +49,7 @@ CASES = [   # reply -> printed text, actions as "kind:text"
     ("Kept.\n[[remind call mom]]", "Kept.", ["18:call mom"]),   # 16.2.0: the third plugin row
     ("Set.\n[[town Squamish]]\n[[play Hello]]\n[[mail sam@example.com | Lunch | " + "y" * 200 + "]]", "Set.", ["21:Squamish", "23:Hello", "22:sam@example.com | Lunch | " + "y" * 200]),   # 30.4.0
     ("Done.\n[[minimize]]\n[[minimizex]]", "Done.", ["30:", "0:minimizex"]),   # 34: the window in front to the Dock; a longer name is unknown
+    ("Next.\n[[switch]]\n[[switchx]]", "Next.", ["31:", "0:switchx"]),   # 30.33.0: the next app window to the front; a longer name is unknown
 ]
 harness = m.group(0) + r"""
 #include <stdio.h>
@@ -58,6 +59,7 @@ void shortcut_act(const char *q, unsigned n) { (void)q; (void)n; }
 void remind_act(const char *q, unsigned n) { (void)q; (void)n; } void event_act(const char *q, unsigned n) { (void)q; (void)n; } void watch_act(const char *q, unsigned n) { (void)q; (void)n; }
 void town_act(const char *q, unsigned n) { (void)q; (void)n; } void know_act(const char *q, unsigned n) { (void)q; (void)n; } void see_act(const char *q, unsigned n) { (void)q; (void)n; } void show_act(const char *q, unsigned n) { (void)q; (void)n; } void plan_act(const char *q, unsigned n) { (void)q; (void)n; } void set_act(const char *q, unsigned n) { (void)q; (void)n; } void forget_act(const char *q, unsigned n) { (void)q; (void)n; } void mail_act(const char *q, unsigned n) { (void)q; (void)n; } void play_act(const char *q, unsigned n) { (void)q; (void)n; }
 void minimize_act(const char *q, unsigned n) { (void)q; (void)n; }
+void switch_act(const char *q, unsigned n) { (void)q; (void)n; }
 int main(int argc, char **argv) {
     {   /* [[save]]'s helpers: the first fenced block, and a name the person typed */
         const char *r = "Here.\n```c\nint x;\n```\nmore"; unsigned at = 0, l = code_block(r, (unsigned)strlen(r), &at);
@@ -78,6 +80,39 @@ int main(int argc, char **argv) {
     return 0;
 }
 """
+# 30.33.0: [[switch]] says it worked only when another window came to the front. The real app_cycle and app_switch_front, over a small window list.
+sw = re.search(r"^int app_cycle\(void\) \{.*?^\}\nint app_switch_front\(void\) \{.*?^\}\n", open("arch/arm64/appwin.c").read(), re.S | re.M)
+if not sw:
+    print("FAIL: no app_cycle and app_switch_front in arch/arm64/appwin.c"); sys.exit(1)
+switch_harness = r"""
+#include <stdio.h>
+struct user_app { const char *name; };
+struct app { unsigned slot; const struct user_app *cur; };
+static const struct user_app one = { "app" };
+static struct app apps[2] = { { 0, &one }, { 1, &one } }, *ap = apps;
+static unsigned char app_z[2]; static unsigned app_zn; static int app_front, app_top, con_quiet;
+static void spot_close(void) {} static void settings_close(void) {} static void brick_close(void) {} static void clock_close(void) {} static void browser_close(void) {}
+static void uart_puts(const char *s) { (void)s; } static void uart_putc(char c) { (void)c; }
+static void app_raise(void) { if (app_z[0] != ap->slot) { app_z[1] = app_z[0]; app_z[0] = (unsigned char)ap->slot; } app_top = (int)ap->slot; app_front = 1; }
+""" + sw.group(0) + r"""
+static int try_switch(unsigned open, int front) { app_z[0] = 0; app_z[1] = 1; app_zn = open; app_front = front; app_top = open ? 0 : -1; return app_switch_front(); }
+int main(void) {
+    if (try_switch(0, 0)) puts("no window open, and it said it switched");
+    if (try_switch(1, 1)) puts("the only window was in front already, and it said it switched");
+    if (!try_switch(1, 0) || app_top != 0 || !app_front) puts("the only window, behind the Terminal, did not come to the front");
+    if (!try_switch(2, 1) || app_top != 1) puts("the second window did not come to the front");
+    return con_quiet > 1;
+}
+"""
+with tempfile.TemporaryDirectory() as d:
+    c, exe = os.path.join(d, "s.c"), os.path.join(d, "s")
+    open(c, "w").write(switch_harness)
+    cc = subprocess.run(["clang", "-O2", "-Wall", "-Wextra", "-Werror", c, "-o", exe], capture_output=True, text=True)
+    if cc.returncode:
+        print("FAIL: app_switch_front does not compile on the host\n" + cc.stderr); sys.exit(1)
+    said = subprocess.run([exe], capture_output=True, text=True, check=True).stdout.strip()
+    if said:
+        print("FAIL: [[switch]]: " + said.replace("\n", "; ")); sys.exit(1)
 with tempfile.TemporaryDirectory() as d:
     c, exe = os.path.join(d, "t.c"), os.path.join(d, "t")
     open(c, "w").write(harness)

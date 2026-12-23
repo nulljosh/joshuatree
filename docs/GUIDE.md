@@ -190,6 +190,7 @@ Samantha can act on the Pi. She does it with action lines at the end of an answe
 | `[[screen]]` | Reads the words in the front window, each with a number. Words only, no picture, and only when you ask about the screen |
 | `[[show N]]` | Puts a ring round number N for four seconds. It never clicks |
 | `[[minimize]]` | Puts the app in front into the Dock, as its yellow dot does. It never closes an app |
+| `[[switch]]` | Brings the next app window to the front, as Cmd+Tab does. It never closes a window |
 | `[[say TEXT]]` | Says it out loud through the jack |
 | `[[led blink]]` | Blinks the green light (not on QEMU) |
 | `[[open APP]]` | Opens an app by name |
