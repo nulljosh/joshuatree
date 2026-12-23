@@ -751,7 +751,7 @@ int dns_resolve(const char *hostname, u32 dns_server_ip, u32 *ip_out) {
    is answered. ponytail: pings are answered only while a ping is running, an always-on receive path would answer them when idle. */
 #define ICMP_HDR 8u
 #define ICMP_PAY_MAX 64u
-static int icmp_send(const u8 *dest_mac, u32 dest_ip, u8 type, const u8 *id_seq, const u8 *pay, u32 paylen) {
+static int icmp_send(const u8 *dest_mac, u32 dest_ip, u8 ttl, u8 type, const u8 *id_seq, const u8 *pay, u32 paylen) {
     u8 frame[sizeof(struct eth_header) + sizeof(struct ip_header) + ICMP_HDR + ICMP_PAY_MAX];
     struct eth_header *eth = (struct eth_header *)frame;
     struct ip_header  *ip  = (struct ip_header *)(frame + sizeof(*eth));
@@ -759,7 +759,7 @@ static int icmp_send(const u8 *dest_mac, u32 dest_ip, u8 type, const u8 *id_seq,
     for (int i = 0; i < 6; i++) { eth->dest[i] = dest_mac[i]; eth->src[i] = our_mac[i]; }
     eth->ethertype = htons(ETHERTYPE_IP);
     u16 ip_len = (u16)(sizeof(*ip) + ICMP_HDR + paylen);
-    ip->version_ihl = 0x45; ip->tos = 0; ip->total_length = htons(ip_len); ip->id = 0; ip->flags_fragment = 0; ip->ttl = 64;
+    ip->version_ihl = 0x45; ip->tos = 0; ip->total_length = htons(ip_len); ip->id = 0; ip->flags_fragment = 0; ip->ttl = ttl;
     ip->protocol = 1; ip->checksum = 0; ip->src_ip = htonl(our_ip); ip->dst_ip = htonl(dest_ip);
     ip->checksum = checksum16(ip, sizeof(*ip));
     ic[0] = type; ic[1] = 0; ic[2] = ic[3] = 0;
@@ -771,14 +771,29 @@ static int icmp_send(const u8 *dest_mac, u32 dest_ip, u8 type, const u8 *id_seq,
     if (frame_len < 60) frame_len = 60;
     return active_send(frame, frame_len);
 }
-int net_ping(u32 dest_ip, unsigned seq, u32 wait_ticks, u32 *rtt_ticks) {
+/* 30.35.0: is this ICMP error about our own echo? It quotes the IP header and the first 8 bytes of what it is about. */
+static int icmp_quotes(const u8 *in, u32 len, u32 dest_ip, const u8 *id_seq) {
+    if (len < sizeof(struct ip_header)) return 0;
+    u32 h = (u32)(in[0] & 0x0F) * 4;
+    if (h < sizeof(struct ip_header) || len < h + ICMP_HDR || in[9] != 1 || in[h] != 8) return 0;
+    if (((u32)in[16] << 24 | (u32)in[17] << 16 | (u32)in[18] << 8 | in[19]) != dest_ip) return 0;
+    for (int i = 0; i < 4; i++) if (in[h + 4 + i] != id_seq[i]) return 0;
+    return 1;
+}
+#define ECHO_NO_ROUTE    (-1)   /* the frame never left: no next hop, or the card refused it */
+#define ECHO_SILENT      0
+#define ECHO_REPLY       1
+#define ECHO_ROUTER      2      /* a router on the way dropped it, its ttl ran out there */
+#define ECHO_UNREACHABLE 3
+/* One echo that may pass ttl routers. With hop_ip set, a router's error about it ends the wait too, and *hop_ip is who sent it. */
+static int icmp_echo(u32 dest_ip, unsigned seq, u8 ttl, u32 wait_ticks, u32 *hop_ip, u32 *rtt_ticks) {
     static const u8 pay[16] = "joshuatree ping!";
     u8 dest_mac[6], rx[1514];
-    if (!resolve_next_hop(dest_ip, dest_mac)) return 0;
+    if (!resolve_next_hop(dest_ip, dest_mac)) return ECHO_NO_ROUTE;
     u8 id_seq[4] = { 0x4A, 0x54, (u8)(seq >> 8), (u8)seq };
     u32 start = ticks();
-    if (!icmp_send(dest_mac, dest_ip, 8, id_seq, pay, sizeof pay)) return 0;
-    while (ticks() - start < wait_ticks) {
+    if (!icmp_send(dest_mac, dest_ip, ttl, 8, id_seq, pay, sizeof pay)) return ECHO_NO_ROUTE;
+    while (ticks() - start < wait_ticks && !net_abort) {
         NET_IDLE();
         u32 n = active_receive(rx, sizeof(rx));
         if (n < sizeof(struct eth_header) + sizeof(struct ip_header) + ICMP_HDR) continue;
@@ -789,13 +804,54 @@ int net_ping(u32 dest_ip, unsigned seq, u32 wait_ticks, u32 *rtt_ticks) {
         if (total < ip_hlen + ICMP_HDR || sizeof(*eth) + total > n || htonl(ip->dst_ip) != our_ip) continue;
         const u8 *ic = rx + sizeof(*eth) + ip_hlen;
         u32 paylen = total - ip_hlen - ICMP_HDR;
-        if (ic[0] == 8 && paylen <= ICMP_PAY_MAX) { icmp_send(eth->src, htonl(ip->src_ip), 0, ic + 4, ic + ICMP_HDR, paylen); continue; }
+        if (ic[0] == 8 && paylen <= ICMP_PAY_MAX) { icmp_send(eth->src, htonl(ip->src_ip), 64, 0, ic + 4, ic + ICMP_HDR, paylen); continue; }
         if (ic[0] == 0 && htonl(ip->src_ip) == dest_ip && ic[4] == id_seq[0] && ic[5] == id_seq[1] && ic[6] == id_seq[2] && ic[7] == id_seq[3]) {
             *rtt_ticks = ticks() - start;
-            return 1;
+            if (hop_ip) *hop_ip = dest_ip;
+            return ECHO_REPLY;
+        }
+        if (hop_ip && (ic[0] == 11 || ic[0] == 3) && icmp_quotes(ic + ICMP_HDR, paylen, dest_ip, id_seq)) {
+            *rtt_ticks = ticks() - start;
+            *hop_ip = htonl(ip->src_ip);
+            return ic[0] == 11 ? ECHO_ROUTER : ECHO_UNREACHABLE;
         }
     }
-    return 0;
+    return ECHO_SILENT;
+}
+int net_ping(u32 dest_ip, unsigned seq, u32 wait_ticks, u32 *rtt_ticks) {
+    return icmp_echo(dest_ip, seq, 64, wait_ticks, 0, rtt_ticks) == ECHO_REPLY;
+}
+
+/* 30.35.0: traceroute. An echo allowed past no router, then one, then two: each router that drops one says so, which names it.
+   Two tries a hop, a second each. Many routers never answer, so a silent hop is only a line; five in a row end it. */
+#define TRACE_HOPS   30u
+#define TRACE_SILENT 5u
+static void trace_num(void (*out)(const char *), u32 v) {
+    char t[11]; u32 n = 10;
+    t[n] = 0;
+    do t[--n] = (char)('0' + v % 10); while (v /= 10);
+    out(t + n);
+}
+void net_traceroute(u32 dest_ip, void (*out)(const char *)) {
+    u32 silent = 0;
+    for (u32 hop = 1; hop <= TRACE_HOPS; hop++) {
+        u32 from = 0, rtt = 0; int r = ECHO_SILENT;
+        for (u32 t = 0; t < 2 && r == ECHO_SILENT; t++) r = icmp_echo(dest_ip, 0x100 + hop * 2 + t, (u8)hop, 100, &from, &rtt);
+        if (net_abort) { out("traceroute: stopped, the network is needed elsewhere\n"); return; }
+        if (r == ECHO_NO_ROUTE) { out("traceroute: no way out, the next machine on this network did not answer\n"); return; }
+        trace_num(out, hop); out("  ");
+        if (r == ECHO_SILENT) {
+            out("no reply\n");
+            if (++silent == TRACE_SILENT) { out("traceroute: stopped, five hops in a row did not answer\n"); return; }
+            continue;
+        }
+        silent = 0;
+        for (int shift = 24; shift >= 0; shift -= 8) { trace_num(out, (from >> shift) & 0xFF); if (shift) out("."); }
+        if (rtt) { out("  "); trace_num(out, rtt * 10); out(" ms\n"); } else out("  under 10 ms\n");
+        if (r == ECHO_UNREACHABLE) { out("traceroute: that machine says the address cannot be reached\n"); return; }
+        if (r == ECHO_REPLY) { out("traceroute: reached in "); trace_num(out, hop); out(hop == 1 ? " hop\n" : " hops\n"); return; }
+    }
+    out("traceroute: not reached in 30 hops\n");
 }
 
 /* ---- TCP: one connection at a time, synchronous, no retransmission or
