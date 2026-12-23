@@ -8,12 +8,17 @@
    BOOKS/<NAME>.POS as one decimal number, and opening the book reads it back. The kernel does not
    send PageUp or PageDown to a ring-3 app yet, so paging is Right, Space and Left.
 
+   Find (30.33.0, issue 1278): F in the reader, some words, Enter. The page with the next place they
+   are opens with its line tinted, and Enter again goes on to the one after, round to the start.
+   Capitals do not matter, and a line break in the file counts as a space.
+
    A book is read whole into the heap with SYS_READFILE (SYS_OPEN stops at 8 KB and SYS_READ moves
-   255 bytes a call). Over 3 MB it is refused with a message, the way Music refuses a song that big.
+   255 bytes a call), on the Pi with SYS_READAT, in pieces. Over MAX_MB it is refused with a message:
+   3 MB on the PC, 6 MB on the Pi, which holds the whole King James Bible (4.4 MB as plain text).
    Line breaks become spaces and any byte the body face cannot draw becomes '?'.
 
    Serial markers: books: books=N, books: open FILE page N, books: page N, books: back,
-   books: too big FILE, books: closed. */
+   books: found page N, books: not found, books: too big FILE, books: closed. */
 #include "jtsys.h"
 #include "libjt/text.h"
 #include "libjt/hires.h"
@@ -34,10 +39,20 @@ static int dark JT_DATA;
 #define DIM   (dark ? 0x00AEAEB2u : 0x0075726Eu)
 #define FADE  (dark ? 0x009A9A9Fu : 0x00A29A90u)
 #define SEL   (dark ? 0x002C2C2Eu : 0x00EDE6DCu)
+#define MARK  (dark ? 0x00303032u : 0x00DFE7F2u)   /* 30.33.0: behind the line Find stopped at */
 
 #define MAX_BOOKS 32
 #define MAX_PAGES 16384
-#define MAX_BYTES (3u << 20)   /* a bigger book is refused, not truncated */
+#ifdef __aarch64__
+#define MAX_MB 6
+#define TOO_BIG " is over 6 MB, Books cannot open it"
+#define READ_STEP (256u << 10)
+#else
+#define MAX_MB 3
+#define TOO_BIG " is over 3 MB, Books cannot open it"
+#endif
+#define MAX_BYTES ((unsigned)MAX_MB << 20)   /* a bigger book is refused, not truncated */
+#define FIND_MAX 40            /* the words Find looks for, with the 0 at the end */
 #define MARGIN 56
 #define HEAD_Y 22
 #define BODY_Y 60
@@ -65,6 +80,10 @@ static int np JT_DATA = 0;           /* page starts known so far */
 static int cur JT_DATA = 0;          /* the page on screen, 0 based */
 static int lines_pp JT_DATA = 1, body_w JT_DATA = 120, pitch JT_DATA = 20, space_w JT_DATA = 4;
 static char msg[80] JT_DATA = {0};
+static int finding JT_DATA = 0;      /* 1 while the words to find are being typed */
+static char want_s[FIND_MAX] JT_DATA = {0};
+static int want_l JT_DATA = 0;
+static unsigned hit JT_DATA = 0, hit_end JT_DATA = 0;   /* the place found, in bytes; hit_end 0 when there is none */
 
 static void rect(int x, int y, int w, int h, unsigned c) { jt_fill(&win, x, y, w, h, c); }   /* hires.h: logical pixels, sharp at scale 2 */
 static int slen(const char *s) { int n = 0; while (s[n]) n++; return n; }
@@ -175,8 +194,9 @@ static unsigned page_from(unsigned off, int draw) {
     char line[LINE_MAX + 1];
     int y = BODY_Y;
     for (int k = 0; k < lines_pp && off < tlen; k++) {
-        unsigned n = 0;
+        unsigned n = 0, was = off;
         off += line_at(text + off, tlen - off, line, &n);
+        if (draw && hit < off && hit_end > was) rect(MARGIN - 8, y - LINE_GAP / 2, body_w + 16, pitch, MARK);
         if (draw && n) jt_text_draw(&win, JT_FACE_BODY, MARGIN, y, INK, line);
         y += pitch;
     }
@@ -191,6 +211,7 @@ static int have_next(void) {
     while (nx < tlen && text[nx] == ' ') nx++;
     if (nx >= tlen) return 0;
     pages[np++] = nx;
+    if (np % 64 == 0) jt_sched_yield();   /* thousands of pages in one go: the Pi stops an app that makes no call for 3 s */
     return 1;
 }
 
@@ -239,13 +260,72 @@ static void turn(int d) {
     sb_s(&o, "books: page "); sb_n(&o, (unsigned)cur + 1); sb_out(&o);
 }
 
+static char fold(char c) { return c >= 'A' && c <= 'Z' ? (char)(c + 32) : c; }
+
+/* Where the wanted words end when they start at byte i, else 0. One space matches a run of them (clean() leaves two for a CR LF). */
+static unsigned match_at(unsigned i) {
+    for (int k = 0; k < want_l; k++) {
+        if (i >= tlen || fold(text[i]) != fold(want_s[k])) return 0;
+        i++;
+        if (want_s[k] == ' ') while (i < tlen && text[i] == ' ') i++;
+    }
+    return i;
+}
+
+/* The next place after the one on this page, or from the top of the page; past the end it goes on from the start. */
+static void find_next(void) {
+    struct sb o; o.l = 0;
+    int here = hit_end && hit >= pages[cur] && (!have_next() || hit < pages[cur + 1]);
+    unsigned from = here ? hit + 1 : pages[cur];
+    for (unsigned n = 0; n < tlen; n++) {
+        unsigned i = from + n;
+        if (i >= tlen) i -= tlen;
+        if (n % (256u << 10) == 0) jt_sched_yield();   /* as in have_next */
+        unsigned e = match_at(i);
+        if (!e) continue;
+        hit = i; hit_end = e;
+        if (pages[cur] > i) cur = 0;
+        while (have_next() && pages[cur + 1] <= i) cur++;
+        save_pos();
+        sb_s(&o, "books: found page "); sb_n(&o, (unsigned)cur + 1); sb_out(&o);
+        return;
+    }
+    hit_end = 0;
+    scopy(msg, "Those words are not in this book.", sizeof msg);
+    sb_s(&o, "books: not found"); sb_out(&o);
+}
+
+/* A key while the words are being typed. */
+static void find_key(int k) {
+    if (k == JT_KEY_ESC) finding = 0;
+    else if (k == JT_KEY_ENTER) { finding = 0; if (want_l) find_next(); }
+    else if (k == 8 || k == 127) { if (want_l) want_s[--want_l] = 0; }
+    else if (k >= ' ' && k < 127 && want_l < FIND_MAX - 1) { want_s[want_l++] = (char)k; want_s[want_l] = 0; }
+}
+
+/* The whole file into buf. On the Pi in pieces, as Music does, so the desktop moves on between them. */
+static int load(const char *p, char *buf, unsigned size) {
+#ifdef __aarch64__
+    unsigned at = 0;
+    while (at < size) {
+        int n = jt_readat(p, at, buf + at, size - at < READ_STEP ? size - at : READ_STEP);
+        if (n <= 0) break;
+        at += (unsigned)n;
+        jt_sched_yield();
+    }
+    return (int)at;
+#else
+    return jt_readfile(p, buf, size);
+#endif
+}
+
 static void open_book(int i) {
     struct book *b = &bk[i];
     struct sb o; o.l = 0;
     if (b->size > MAX_BYTES) {
         scopy(msg, b->file, 40);
         int l = slen(msg);
-        const char *m = " is over 3 MB, Books cannot open it";
+        const char *m = TOO_BIG;
         for (int k = 0; m[k] && l < 79; k++) msg[l++] = m[k];
         msg[l] = 0;
         sb_s(&o, "books: too big "); sb_s(&o, b->file); sb_out(&o);
@@ -258,7 +338,7 @@ static void open_book(int i) {
     if (!buf) { scopy(msg, "Books ran out of memory.", sizeof msg); return; }
     char p[40];
     book_path(p, b->file);
-    int n = jt_readfile(p, buf, b->size);
+    int n = load(p, buf, b->size);
     if (n <= 0) { free(buf); scopy(msg, "Books could not read that file.", sizeof msg); return; }
     text = buf;
     tlen = (unsigned)n;
@@ -269,6 +349,7 @@ static void open_book(int i) {
     int want = read_pos(b->file);
     if (want < 1) want = 1;
     msg[0] = 0;
+    finding = 0; want_l = 0; want_s[0] = 0; hit = hit_end = 0;
     reading = 1;
     go_to(want - 1);
     sb_s(&o, "books: open "); sb_s(&o, b->file); sb_s(&o, " page "); sb_n(&o, (unsigned)cur + 1); sb_out(&o);
@@ -327,7 +408,13 @@ static void draw_reader(void) {
     pg[l] = 0;
     jt_text_draw(&win, JT_FACE_BODY, W - MARGIN - 120, HEAD_Y + 4, DIM, pg);
     page_from(pages[cur], 1);
-    jt_text_draw(&win, JT_FACE_BODY, MARGIN, H - 30, FADE, "Right or Space: next    Left: back    Esc: library");
+    if (finding) {
+        int x = jt_text_draw(&win, JT_FACE_BODY, MARGIN, H - 30, DIM, "Find: ");
+        x = jt_text_draw(&win, JT_FACE_BODY, x, H - 30, INK, want_s);
+        jt_text_draw(&win, JT_FACE_BODY, x, H - 30, DIM, "_");
+    } else if (msg[0]) jt_text_draw(&win, JT_FACE_BODY, MARGIN, H - 30, INK, msg);
+    else jt_text_draw(&win, JT_FACE_BODY, MARGIN, H - 30, FADE,
+                      hit_end ? "Enter: next place    F: find    Esc: library" : "Right: next    Left: back    F: find    Esc: library");
 }
 
 static void draw(void) {
@@ -342,11 +429,14 @@ static void say_fail(const char *s) { struct sb o; o.l = 0; sb_s(&o, s); sb_out(
 /* Returns 1 when the key closes the app. */
 static int handle_key(int k) {
     msg[0] = 0;
+    if (reading && finding) { find_key(k); return 0; }
     if (k == '`') { say_fail("books: crashing on purpose"); *(volatile unsigned *)0 = 1; }
     if (reading) {
         if (k == JT_KEY_ESC) { reading = 0; say_fail("books: back"); }
         else if (k == JT_KEY_RIGHT || k == ' ') turn(1);
         else if (k == JT_KEY_LEFT) turn(-1);
+        else if (k == 'f' || k == 'F') { finding = 1; want_l = 0; want_s[0] = 0; }
+        else if (k == JT_KEY_ENTER && want_l) find_next();
         return 0;
     }
     if (k == JT_KEY_ESC) return 1;
