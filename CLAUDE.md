@@ -25,7 +25,7 @@ Docs: `docs/GUIDE.md` (use, Pi), `docs/ARCHITECTURE.md` (design, syscalls, lesso
 ## Design
 - Accent blue `#0062cc`, dark `#4da3ff`, the Pi's own `#007AFF`. No reds in the brand or on the landing. UI face: Tree Sans. Wallpaper: Dunes; the checks' QEMU build starts on flat blue `#3B6EA5`.
 - The mark is a painted Joshua tree, a flat glyph at 32 px and under. Copies come from `tools/gen/gen_brand_art.py`, boot and menu bar marks from `gen_boot_mark.py`.
-- Landing: paper `#f4f3ec`, ink `#261a13`, dark mode `#15110e`, rounded cards. No teal, purple or gradients. More in `docs/ARCHITECTURE.md` (Design rules).
+- Landing: white `#ffffff`, ink `#1d2024`, dark mode `#121417`, rounded cards. Type sizes are rem, so the browser's text size setting scales them. No teal, purple or gradients. More in `docs/ARCHITECTURE.md` (Design rules).
 ## The Pi (read before touching `arch/arm64/`)
 - It is a separate build: the i386 Makefile stays untouched. `tools/checks/arm64-m0-check.py` proves it boots.
 - Flash with `tools/flash-pi.sh`, in a loop that waits for the card, then mounts and writes in one step: the card drops off the Mac for a second or two. Only the dev card carries the Wi-Fi key. Keys live in `~/.config/joshuatree/`. Never print or commit one.

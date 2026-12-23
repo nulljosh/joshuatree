@@ -45,15 +45,15 @@
 @font-face{font-family:"Tree Sans Display";src:url(fonts/TreeSansDisplay-SemiBold.woff2) format("woff2");font-weight:600;font-style:normal;font-display:swap}
 @font-face{font-family:"Tree Sans Display";src:url(fonts/TreeSansDisplay-Bold.woff2) format("woff2");font-weight:700;font-style:normal;font-display:swap}
 :root{--font:"Tree Sans",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Helvetica,Arial,sans-serif;--font-display:"Tree Sans Display","Tree Sans",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Helvetica,Arial,sans-serif;--u:4px;
---t11:11px;--lh11:16px;--tr11:0.01em;
---t13:13px;--lh13:20px;--tr13:0;
---t15:15px;--lh15:20px;--tr15:0;
---t17:17px;--lh17:24px;--tr17:-0.01em;
---t22:22px;--lh22:32px;--tr22:-0.01em;
---t28:28px;--lh28:40px;--tr28:-0.02em;
---t36:36px;--lh36:48px;--tr36:-0.02em;
---t48:48px;--lh48:64px;--tr48:-0.02em;
---t64:64px;--lh64:84px;--tr64:-0.02em;
+--t11:0.6875rem;--lh11:1rem;--tr11:0.01em;
+--t13:0.8125rem;--lh13:1.25rem;--tr13:0;
+--t15:0.9375rem;--lh15:1.25rem;--tr15:0;
+--t17:1.0625rem;--lh17:1.5rem;--tr17:-0.01em;
+--t22:1.375rem;--lh22:2rem;--tr22:-0.01em;
+--t28:1.75rem;--lh28:2.5rem;--tr28:-0.02em;
+--t36:2.25rem;--lh36:3rem;--tr36:-0.02em;
+--t48:3rem;--lh48:4rem;--tr48:-0.02em;
+--t64:4rem;--lh64:5.25rem;--tr64:-0.02em;
 --s4:4px; --s8:8px; --s12:12px; --s16:16px; --s24:24px; --s32:32px; --s48:48px; --s64:64px; --s96:96px;
 }
 body{font-family:var(--font);font-feature-settings:"kern","liga","calt";font-kerning:normal;text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased}
@@ -66,12 +66,12 @@ p,li,.sub{text-wrap:pretty}
      blue, used sparingly (the step-card top rule, focus rings, footer
      link color). 15.1.2, Joshua: "no more reds, only blues", matching
      the Pi's Blue accent; still no teal/purple/gradients. */
-  :root { color-scheme: light dark; --bg:#f4f3ec; --fg:#261a13;
-    --sub:#66574a; --border:#ddd6c6; --card:#fbfaf5; --accent:#0062cc; --accent2:#0062cc; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#15110e; --fg:#f2ece1; --sub:#b8aa96; --border:#3b3128; --card:#1e1813; --accent:#4da3ff; --accent2:#4da3ff; } }
+  :root { color-scheme: light dark; --bg:#ffffff; --fg:#1d2024;
+    --sub:#5c636c; --border:#d6dade; --card:#f5f6f8; --accent:#0062cc; --accent2:#0062cc; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#121417; --fg:#eef0f3; --sub:#b3bac4; --border:#3a3f46; --card:#1e2227; --accent:#4da3ff; --accent2:#4da3ff; } }
   /* Accessibility: when the system asks for more contrast, secondary text and rules get the full ink colour and a darker border. */
-  @media (prefers-contrast: more) { :root { --sub:#261a13; --border:#7a6a58; } }
-  @media (prefers-contrast: more) and (prefers-color-scheme: dark) { :root { --sub:#f2ece1; --border:#8a7a68; } }
+  @media (prefers-contrast: more) { :root { --sub:#1d2024; --border:#6b727c; } }
+  @media (prefers-contrast: more) and (prefers-color-scheme: dark) { :root { --sub:#eef0f3; --border:#8a919b; } }
   * { box-sizing: border-box; }
   /* v144: typographic widows -- a lede wrapping to leave one lonely word
      on its own last line ("it."). text-wrap: balance evens a heading's
@@ -390,9 +390,9 @@ p,li,.sub{text-wrap:pretty}
   .apps-section .tile p strong { color: var(--fg); }
   @media (max-width: 760px) { #pi .tile-grid, .apps-section .tile-grid { grid-template-columns: 1fr; } #pi .tile:nth-child(n), .apps-section .tile:nth-child(n) { grid-column: auto; } }
   /* 30.0.1: Samantha with no network: her window, and three things about it. */
-  .sam-section { --fg: #f4f3ec; --sub: #c3b6a4; --border: #4a3a2f; box-sizing: border-box; width: calc(100% - 24px); max-width: 1416px; margin: var(--s64) auto; padding: var(--s96) 20px; border-radius: 28px; background: #261a13; color: var(--fg); }
+  .sam-section { --fg: #f4f6f8; --sub: #c3c9d1; --border: #4a5058; box-sizing: border-box; width: calc(100% - 24px); max-width: 1416px; margin: var(--s64) auto; padding: var(--s96) 20px; border-radius: 28px; background: #1d2024; color: var(--fg); }
   .sam-grid { max-width: 1080px; margin-inline: auto; }
-  @media (prefers-color-scheme: dark) { .sam-section { background: #221a14; } }
+  @media (prefers-color-scheme: dark) { .sam-section { background: #1d2024; } }
   #pi, .apps-section { max-width: 1120px; }
   .sam-section h2, .film-section h2 { font-size: var(--t36); line-height: var(--lh36); font-weight: 600; letter-spacing: -0.02em; text-align: center; margin: 0 0 12px; }
   .sam-section > .sub, .film-section > .sub { text-align: center; color: var(--sub); font-size: var(--t17); line-height: var(--lh17); letter-spacing: var(--tr17); max-width: 46ch; margin: 0 auto 40px; text-wrap: balance; }
@@ -402,10 +402,10 @@ p,li,.sub{text-wrap:pretty}
   @media (max-width: 600px) { .sam-grid video { aspect-ratio: 912 / 1218; object-fit: cover; border-radius: 16px; } }   /* 30.15.1: her face, and the words under it (tools/film/build.py, PHONE) */
   .sam-stage { position: relative; }   /* 30.22.4: her window, and on it the button that lets her be heard */
   .sam-grid video[hidden] { display: none; }
-  #sam-says { background: #cdbfa8; }
+  #sam-says { background: #d6dade; }
   .sam-hear { position: absolute; right: 18px; bottom: 18px; width: 44px; height: 44px; padding: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
-    color: #fff; background: rgba(38, 26, 19, .55); border: 1px solid rgba(255, 255, 255, .28); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
-  .sam-hear:hover { background: rgba(38, 26, 19, .75); }
+    color: #fff; background: rgba(29, 32, 36, .55); border: 1px solid rgba(255, 255, 255, .28); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+  .sam-hear:hover { background: rgba(29, 32, 36, .75); }
   .sam-hear .i-stop, .sam-hear[aria-pressed="true"] .i-speak { display: none; }
   .sam-hear[aria-pressed="true"] .i-stop { display: block; }
   .sam-facts p { margin: 0 0 var(--s24); color: var(--sub); font-size: var(--t17); line-height: var(--lh17); letter-spacing: var(--tr17); }
@@ -690,19 +690,19 @@ p,li,.sub{text-wrap:pretty}
     -webkit-mask-image: linear-gradient(transparent 5%, #000 20%, #000 62%, transparent 82%); mask-image: linear-gradient(transparent 5%, #000 20%, #000 62%, transparent 82%); }
   .hero-copy { width: 41%; margin-left: 3.6%; padding-bottom: 6%; }
   .hero h1 { color: #fff; font-family: var(--font-display); font-size: clamp(40px, 6.1cqw, 92px); line-height: 1.02; letter-spacing: -.035em; font-weight: 700; margin: 0; text-shadow: 0 2px 24px rgba(20, 10, 40, .35); }
-  .hero h1 em { display: block; font-style: normal; color: #ffd98a; }
+  .hero h1 em { display: block; font-style: normal; color: #cfe3ff; }
   .hero-sub { max-width: 34ch; margin: 18px 0 0; color: rgba(255, 255, 255, .86); font-size: clamp(17px, 1.6vw, 20px); line-height: 1.5; letter-spacing: 0; }
   .hero-cta { margin: 28px 0 0; display: flex; gap: 10px; flex-wrap: wrap; }
   .hero .boot-btn, .hero-ghost { display: inline-flex; align-items: center; height: 46px; padding: 0 22px; border-radius: 999px; font-size:var(--t17); font-weight: 600; text-decoration: none;line-height:var(--lh17);letter-spacing:var(--tr17)}
-  .hero .boot-btn { background: #f4f3ec; color: #261a13; }
+  .hero .boot-btn { background: #ffffff; color: #1d2024; }
   .hero-ghost { color: #fff; background: rgba(255, 255, 255, .12); border: 1px solid rgba(255, 255, 255, .4); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
   .hero-ghost:hover, .hero .boot-btn:hover { opacity: .9; }
   .hero .eyebrow { display: inline-flex; align-items: center; gap: 10px; height: 34px; max-width: 100%; margin: 24px 0 0; padding: 0 14px 0 6px; border-radius: 999px;
     background: rgba(20, 12, 36, .35); border: 1px solid rgba(255, 255, 255, .18); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
     color: rgba(255, 255, 255, .9); font: 500 14px/34px var(--font); letter-spacing: 0; text-transform: none; white-space: nowrap; overflow: hidden; -webkit-line-clamp: unset; line-clamp: unset; }
-  .hero .eyebrow .prompt { flex: none; display: inline-flex; align-items: center; height: 24px; line-height:var(--lh13); padding: 0 10px; border-radius: 999px; background: rgba(255, 217, 138, .18); color: #ffd98a; font-size:var(--t13); font-weight: 600; ;letter-spacing:var(--tr13)}
+  .hero .eyebrow .prompt { flex: none; display: inline-flex; align-items: center; height: 24px; line-height:var(--lh13); padding: 0 10px; border-radius: 999px; background: rgba(207, 227, 255, .18); color: #cfe3ff; font-size:var(--t13); font-weight: 600; ;letter-spacing:var(--tr13)}
   .hero .eyebrow a { display: block; height: auto; overflow: hidden; text-overflow: ellipsis; color: inherit; text-decoration: none; }
-  .hero .eyebrow a::after { content: ""; display: inline-block; width: 2px; height: 1em; margin-left: 3px; vertical-align: -.15em; background: #ffd98a; animation: jt-blink 1s steps(1) infinite; }
+  .hero .eyebrow a::after { content: ""; display: inline-block; width: 2px; height: 1em; margin-left: 3px; vertical-align: -.15em; background: #cfe3ff; animation: jt-blink 1s steps(1) infinite; }
   @keyframes jt-blink { 50% { opacity: 0; } }
 
   .hero-pause { position: absolute; left: 18px; bottom: 18px; z-index: 2; width: 44px; height: 44px; padding: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
@@ -1193,7 +1193,7 @@ p,li,.sub{text-wrap:pretty}
   }
   function colours() {
     var cs = getComputedStyle(document.documentElement);
-    gl.uniform3fv(at.paper, rgb(cs.getPropertyValue('--bg').trim() || '#f4f3ec')); gl.uniform3fv(at.ink, rgb(cs.getPropertyValue('--accent').trim() || '#0062cc'));
+    gl.uniform3fv(at.paper, rgb(cs.getPropertyValue('--bg').trim() || '#ffffff')); gl.uniform3fv(at.ink, rgb(cs.getPropertyValue('--accent').trim() || '#0062cc'));
   }
   var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches, raf = 0, on = false, ready = false, last = 0, t = 0, grow = still ? 1 : 0;
   var ptr = { x: -999, y: -999, to: 0, z: 0 };
