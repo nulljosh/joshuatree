@@ -192,6 +192,7 @@ Samantha can act on the Pi. She does it with action lines at the end of an answe
 | `[[minimize]]` | Puts the app in front into the Dock, as its yellow dot does. It never closes an app |
 | `[[switch]]` | Brings the next app window to the front, as Cmd+Tab does. It never closes a window |
 | `[[restore]]` | Brings a minimized app window back from the Dock. It never closes a window |
+| `[[fullscreen]]` | Turns full screen on or off for the app in front, as Ctrl Cmd F does, and says which. It never closes an app |
 | `[[say TEXT]]` | Says it out loud through the jack |
 | `[[led blink]]` | Blinks the green light (not on QEMU) |
 | `[[open APP]]` | Opens an app by name |

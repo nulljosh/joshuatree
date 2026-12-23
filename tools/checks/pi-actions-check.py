@@ -51,6 +51,7 @@ CASES = [   # reply -> printed text, actions as "kind:text"
     ("Set.\n[[town Squamish]]\n[[play Hello]]\n[[mail sam@example.com | Lunch | " + "y" * 200 + "]]", "Set.", ["21:Squamish", "23:Hello", "22:sam@example.com | Lunch | " + "y" * 200]),   # 30.4.0
     ("Done.\n[[minimize]]\n[[minimizex]]", "Done.", ["30:", "0:minimizex"]),   # 34: the window in front to the Dock; a longer name is unknown
     ("Next.\n[[switch]]\n[[switchx]]", "Next.", ["31:", "0:switchx"]),   # 30.33.0: the next app window to the front; a longer name is unknown
+    ("Wide.\n[[fullscreen]]\n[[fullscreenx]]", "Wide.", ["33:", "0:fullscreenx"]),   # 36: the front app's whole screen on or off; a longer name is unknown
 ]
 harness = m.group(0) + r"""
 #include <stdio.h>
@@ -62,6 +63,7 @@ void town_act(const char *q, unsigned n) { (void)q; (void)n; } void know_act(con
 void minimize_act(const char *q, unsigned n) { (void)q; (void)n; }
 void switch_act(const char *q, unsigned n) { (void)q; (void)n; }
 void restore_act(const char *q, unsigned n) { (void)q; (void)n; }
+void fullscreen_act(const char *q, unsigned n) { (void)q; (void)n; }
 int main(int argc, char **argv) {
     {   /* [[save]]'s helpers: the first fenced block, and a name the person typed */
         const char *r = "Here.\n```c\nint x;\n```\nmore"; unsigned at = 0, l = code_block(r, (unsigned)strlen(r), &at);
