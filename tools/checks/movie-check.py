@@ -20,7 +20,8 @@ markers, then checks them against things the app does not control:
   7. sound: the wav QEMU wrote holds a 440 Hz tone for at least the length of one full play;
   8. damaged clip, a non-AVI and an over-cap file each show an error (a serial line, not a crash)
      and the list comes back; the desktop is alive afterwards (Esc closes, Mail opens from the dock);
-  9. a clip with no audio stream lasts about 2 s and is timed by the card (`played` moves).
+  9. a clip with no audio stream lasts about 2 s and is timed by the card (`played` moves);
+ 10. the timer keeps ticking while SYS_READFILE reads a 5 MB file (the non-AVI, padded), so sound is not starved.
 
 Every wait has a deadline. Usage: tools/checks/movie-check.py (from the repo root, after make kernel.elf).
 """
@@ -54,6 +55,7 @@ US, RATE, NFRAMES = 50000, 11025, 40
 fx = os.path.join(WORK, "fx")
 subprocess.run([sys.executable, "tools/media/avigen.py", fx, "--movie", "--silent"], check=True)
 subprocess.run(["./tools/mkdisk.sh", DISK], check=True, stdout=subprocess.DEVNULL)
+with open(os.path.join(fx, "JUNK.AVI"), "ab") as junk: junk.truncate(5 << 20)   # still not a movie, but a long read (step 10)
 for name in sorted(os.listdir(fx)):
     subprocess.run(["mcopy", "-i", DISK, os.path.join(fx, name), "::" + name], check=True)
 
@@ -347,6 +349,10 @@ try:
         keys("ret")
         if wait_for(has("movie=error " + code_), 8, nn) < 0: fails.append(f"{name} did not show 'movie=error {code_}'")
         time.sleep(0.4)
+        if name == "JUNK.AVI":   # 10. interrupts land during a long read: with them off the tick count cannot move
+            got = [int(m.group(1)) for m in (re.search(r"syscall: long read, ticks=(\d+)", t) for _, t in lines[nn:]) if m]
+            print(f"long read: ticks counted while reading 5 MB {got}")
+            if not got or got[0] < 2: fails.append(f"SYS_READFILE read 5 MB with interrupts off (ticks counted: {got})")
         shot("error-" + name[:3].lower())
         keys("ret"); time.sleep(0.4)               # dismiss the message, back to the list
     if "ring3app: BUG" in serial() or "exception: ring-0" in serial() or "panic in" in serial(): fails.append("the kernel faulted or logged a BUG while the app handled bad files")

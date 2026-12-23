@@ -1307,10 +1307,17 @@ static int sys_readfile(u32 path, u32 buf, u32 cap) {
     /* #952: up to 6MB off the disk. With IF clear the sound queue ran dry mid-song, so take interrupts
        for the read, with the scheduler held so the VFS and the cwd stay this call's alone. */
     sched_hold(1);
+    u32 t0 = ticks();
     __asm__ volatile ("sti" ::: "memory");
     int n = vfs_read_file_held(leaf, (void *)buf, cap);
     __asm__ volatile ("cli" ::: "memory");
     sched_hold(0);
+    if (n >= (1 << 20)) { /* movie-check.py: the tick count only moves when interrupts landed during the read */
+        char d[12]; int k = sizeof d - 1; u32 v = ticks() - t0;
+        d[k] = 0;
+        do { d[--k] = (char)('0' + v % 10); v /= 10; } while (v);
+        serial_puts("syscall: long read, ticks="); serial_puts(d + k); serial_puts("\n");
+    }
     path_leave(depth);
     return n > 0 ? n : -ENOENT; /* empty and missing read the same through the VFS, as in open() */
 }
