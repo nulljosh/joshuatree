@@ -51,6 +51,7 @@ CASES = [   # reply -> printed text, actions as "kind:text"
     ("Set.\n[[town Squamish]]\n[[play Hello]]\n[[mail sam@example.com | Lunch | " + "y" * 200 + "]]", "Set.", ["21:Squamish", "23:Hello", "22:sam@example.com | Lunch | " + "y" * 200]),   # 30.4.0
     ("Done.\n[[minimize]]\n[[minimizex]]", "Done.", ["30:", "0:minimizex"]),   # 34: the window in front to the Dock; a longer name is unknown
     ("Next.\n[[switch]]\n[[switchx]]", "Next.", ["31:", "0:switchx"]),   # 30.33.0: the next app window to the front; a longer name is unknown
+    ("Done.\n[[close]]\n[[closex]]", "Done.", ["33:", "0:closex"]),   # 36: the app window in front closes, as its red dot does; a longer name is unknown
 ]
 harness = m.group(0) + r"""
 #include <stdio.h>
@@ -62,6 +63,7 @@ void town_act(const char *q, unsigned n) { (void)q; (void)n; } void know_act(con
 void minimize_act(const char *q, unsigned n) { (void)q; (void)n; }
 void switch_act(const char *q, unsigned n) { (void)q; (void)n; }
 void restore_act(const char *q, unsigned n) { (void)q; (void)n; }
+void close_act(const char *q, unsigned n) { (void)q; (void)n; }
 int main(int argc, char **argv) {
     {   /* [[save]]'s helpers: the first fenced block, and a name the person typed */
         const char *r = "Here.\n```c\nint x;\n```\nmore"; unsigned at = 0, l = code_block(r, (unsigned)strlen(r), &at);
@@ -115,6 +117,43 @@ with tempfile.TemporaryDirectory() as d:
     said = subprocess.run([exe], capture_output=True, text=True, check=True).stdout.strip()
     if said:
         print("FAIL: [[switch]]: " + said.replace("\n", "; ")); sys.exit(1)
+# 36: [[close]] sends the close click to the window in front, as its red dot does, and sets the quarter second after which an app that ignores it is ended. The real app_close_front, over a small window list.
+cl = re.search(r"^int app_close_front\(void\) \{.*?^\}\n", open("arch/arm64/appwin.c").read(), re.S | re.M)
+if not cl:
+    print("FAIL: no app_close_front in arch/arm64/appwin.c"); sys.exit(1)
+close_harness = r"""
+#include <stdio.h>
+struct user_app { const char *name; };
+struct app { unsigned slot; const struct user_app *cur; unsigned long close_at; };
+static const struct user_app one = { "app" };
+static struct app apps[2] = { { 0, &one }, { 1, &one } }, *ap = apps;
+static int app_front, app_top, pushed = -1;
+static unsigned long now_t = 100;
+#define app_close_at (ap->close_at)
+static void app_push(unsigned kind, int a, int b) { (void)a; (void)b; pushed = (int)kind; }
+static unsigned long cnt_now(void) { return now_t; }
+static unsigned long cnt_hz(void) { return 4; }
+""" + cl.group(0) + r"""
+int main(void) {
+    if (app_close_front()) puts("no window open, and it said it closed one");
+    if (pushed != -1 || apps[0].close_at || apps[1].close_at) puts("no window open, and a close was sent");
+    app_front = 1; app_top = 1;
+    if (!app_close_front()) puts("the window in front did not close");
+    if (pushed != 2 || apps[1].close_at != 101 || apps[0].close_at || ap != apps) puts("the close click did not go to the window in front, or its time is wrong");
+    now_t = 200;
+    if (!app_close_front() || apps[1].close_at != 101) puts("a second close moved the close time");
+    return 0;
+}
+"""
+with tempfile.TemporaryDirectory() as d:
+    c, exe = os.path.join(d, "c.c"), os.path.join(d, "c")
+    open(c, "w").write(close_harness)
+    cc = subprocess.run(["clang", "-O2", "-Wall", "-Wextra", "-Werror", c, "-o", exe], capture_output=True, text=True)
+    if cc.returncode:
+        print("FAIL: app_close_front does not compile on the host\n" + cc.stderr); sys.exit(1)
+    said = subprocess.run([exe], capture_output=True, text=True, check=True).stdout.strip()
+    if said:
+        print("FAIL: [[close]]: " + said.replace("\n", "; ")); sys.exit(1)
 with tempfile.TemporaryDirectory() as d:
     c, exe = os.path.join(d, "t.c"), os.path.join(d, "t")
     open(c, "w").write(harness)
