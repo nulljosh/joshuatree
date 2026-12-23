@@ -174,7 +174,7 @@ try:
     post_fn = re.search(r"static int direct_post\(.*?\n}\n", ask, re.S)
     post_fn = post_fn.group(0) if post_fn else ""
     check("the Pi's status goes only to a chosen service", re.search(r"if \(sam_named\(\)\) \{[^}]*pi_status", post_fn, re.S) is not None
-          and post_fn.count("pi_status") == 1, post_fn[:400])
+          and post_fn.count("pi_status") == 1 and "return turn_sv == &card_svc || SAM_HOSTED_HOST[0];" in ask, post_fn[:400])
     check("a failed question comes back out of the history, the turns before it stay",
           "samd_hist_pop(&ac->hist)" in post_fn and "samd_hist_clear" not in post_fn)
     check("a SAMANTHA.TXT that does not parse is said, and never falls back to the public default",

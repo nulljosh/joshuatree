@@ -188,5 +188,6 @@ Everything here runs on the Pi by itself (Joshua, 2026-11-30: nothing may need t
 168. **Write-combining screen (30.31.1).** On the Pi, run `gpu`, then `gpu bench`, and send the line: its `cpu` time should be lower than on 30.31.0. Then drag a window about, let the screen dim and wake it, and lock and unlock: nothing smears or stays stale.
 169. **Preview in the PC's Files (30.32.0).** On the PC build, open Files and press Enter on a text file, a photo and a PNG: each shows in the window. Up, Down and Space scroll the text, Backspace goes back to the folder.
 170. **The Bible in Books (30.33.0).** Put a plain text King James Bible on the card as `JT/BOOKS/KJV.TXT` and open it in Books. Press F, type `God so loved the world`, press Enter: the page opens with that line tinted. Enter again goes on to the next place, or comes back to the same one. Say how long opening and finding take.
+171. **Pick who answers (30.35.0).** With another provider in `JT/SAMANTHA.TXT`, open Settings, Samantha and press P: With the internet changes from that model to Samantha. Ask `sam` something, then `/status` in her window: the service is turing.jaybulb.com. Restart: it is still Samantha. Press P again to go back.
 
 Steps 1 to 3 are 10.0. Step 4 is 9.0's touch screen. Steps 5 to 9 are the 8.x fixes.
