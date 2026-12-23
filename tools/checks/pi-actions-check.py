@@ -40,6 +40,7 @@ CASES = [   # reply -> printed text, actions as "kind:text"
     ("Look.\n[[say hi there]]\n[[open Calculator]]\n[[calc 2+2]]\n[[status]]", "Look.", ["3:hi there", "4:Calculator", "6:2+2", "7:"]),
     ("Page.\n[[browse https://example.com/a]]\n[[browse http://10.0.2.2:80/x]]", "Page.", ["5:https://example.com/a", "5:http://10.0.2.2:80/x"]),
     ("No.\n[[browse ftp://x]]\n[[browse example.com]]", "No.", ["0:browse ftp://x", "0:browse example.com"]),
+    ("Back.\n[[restore]]\n[[restorex]]", "Back.", ["32:", "0:restorex"]),   # 35: a minimized window back from the Dock; a longer name is unknown
     ("Five.\n[[note 1]]\n[[note 2]]\n[[note 3]]\n[[note 4]]\n[[note 5]]", "Five.\n[[note 5]]", ["1:1", "1:2", "1:3", "1:4"]),
     ("[[statusx]]\n[[open]]", "", ["0:statusx", "0:open"]),
     ("Looking.\n[[list]]\n[[read HELLO.C]]", "Looking.", ["9:", "10:HELLO.C"]),
@@ -60,6 +61,7 @@ void remind_act(const char *q, unsigned n) { (void)q; (void)n; } void event_act(
 void town_act(const char *q, unsigned n) { (void)q; (void)n; } void know_act(const char *q, unsigned n) { (void)q; (void)n; } void see_act(const char *q, unsigned n) { (void)q; (void)n; } void show_act(const char *q, unsigned n) { (void)q; (void)n; } void plan_act(const char *q, unsigned n) { (void)q; (void)n; } void set_act(const char *q, unsigned n) { (void)q; (void)n; } void forget_act(const char *q, unsigned n) { (void)q; (void)n; } void mail_act(const char *q, unsigned n) { (void)q; (void)n; } void play_act(const char *q, unsigned n) { (void)q; (void)n; }
 void minimize_act(const char *q, unsigned n) { (void)q; (void)n; }
 void switch_act(const char *q, unsigned n) { (void)q; (void)n; }
+void restore_act(const char *q, unsigned n) { (void)q; (void)n; }
 int main(int argc, char **argv) {
     {   /* [[save]]'s helpers: the first fenced block, and a name the person typed */
         const char *r = "Here.\n```c\nint x;\n```\nmore"; unsigned at = 0, l = code_block(r, (unsigned)strlen(r), &at);
