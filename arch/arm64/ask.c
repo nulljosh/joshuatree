@@ -959,7 +959,7 @@ void play_act(const char *q, unsigned n) { l_n = 0; act_said("play", l_played(q,
 int app_minimize_front(void);   /* appwin.c: the app in front goes to the Dock */
 void minimize_act(const char *q, unsigned n) { (void)q; (void)n; act_said("minimize", app_minimize_front() ? "It is in the Dock." : "No app window is in front."); }   /* 34 */
 int app_switch_front(void);   /* appwin.c: the next app window comes to the front, as Cmd+Tab */
-void switch_act(const char *q, unsigned n) { (void)q; (void)n; act_said("switch", app_switch_front() ? "The next window is in front." : "No app window is open."); }   /* 30.33.0 */
+void switch_act(const char *q, unsigned n) { (void)q; (void)n; act_said("switch", app_switch_front() ? "The next window is in front." : "There is no other app window on this desktop."); }   /* 30.33.0 */
 void menubar_notify(const char *message);      /* desk.c */
 static unsigned turn_step;                     /* her answers to this question so far */
 #include "samplan.h"     /* 30.7.0: several things asked at once, done and checked one by one */

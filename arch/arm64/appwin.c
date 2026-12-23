@@ -442,9 +442,10 @@ int app_cycle(void) {   /* Cmd+Tab or Ctrl+Tab: the app window furthest back com
     con_quiet = 1; uart_puts("switch "); uart_puts(ap->cur->name); uart_putc('\n');
     return 1;
 }
-int app_switch_front(void) {   /* 30.33.0: Samantha's [[switch]], as Cmd+Tab does it; 0 when no app window is open */
+int app_switch_front(void) {   /* 30.33.0: Samantha's [[switch]], as Cmd+Tab does it; 0 when no other app window came to the front */
+    int was = app_front ? app_top : -1;   /* behind the Terminal or Settings, even the only app window is one to switch to */
     if (!app_zn) return 0;
-    app_cycle(); return 1;
+    app_cycle(); return app_front && app_top != was;
 }
 void feeds_for(const char *app);   /* feeds.c */
 static int app_go(const struct user_app *a) {
