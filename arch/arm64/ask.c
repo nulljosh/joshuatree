@@ -93,6 +93,7 @@ struct ask_context {
     char line[ASK_MAX + 1], question[ASK_MAX + 1], last_name[MODEL_MAX + 1];
     unsigned len, qlen, steps_total;
     int pending, direct_state;   /* direct_state: the service, 0 not tried, 1 answered last time, 2 did not */
+    char use[SAMD_MODEL_MAX];   /* 30.33.0: the model `/use NAME` picked, empty for the card's own */
     struct samd_hist hist;   /* 15.2.0: the conversation with the service, which keeps none (samdirect.h) */
 };
 static struct ask_context contexts[2];
@@ -158,7 +159,7 @@ void ask_forget(void) {   /* main.c's login_show: a sign-out takes any half-type
     for (unsigned c = 0; c < 2; c++) {
         accounts_wipe(contexts[c].line, sizeof contexts[c].line); contexts[c].len = 0;
         accounts_wipe(contexts[c].question, sizeof contexts[c].question);
-        contexts[c].last_name[0] = 0; contexts[c].steps_total = 0; contexts[c].direct_state = 0;   /* the next user's `sam` starts a new conversation */
+        contexts[c].last_name[0] = 0; contexts[c].steps_total = 0; contexts[c].direct_state = 0; contexts[c].use[0] = 0;   /* the next user's `sam` starts a new conversation */
         samd_hist_clear(&contexts[c].hist);
     }
     tui_forget();
@@ -527,6 +528,7 @@ static unsigned pi_status(char *st) {   /* "ip 10.0.0.189, utc 1791..., wifi 3/3
     return k;
 }
 
+static const char *model_now(const struct samd_service *sv) { return ac->use[0] ? ac->use : sv->model[0] ? sv->model : "samantha"; }   /* 30.33.0: the model this session asks for */
 /* Slash commands run on the Pi and are never sent (docs/GUIDE.md). Returns 1 when q was one. */
 static int word_is(const char *s, unsigned n, const char *w) { unsigned i = 0; for (; w[i]; i++) if (i >= n || s[i] != w[i]) return 0; return i == n; }
 void con_clear(void);   /* main.c: empties the Console window, keeps the log */
@@ -542,14 +544,21 @@ static int slash(const char *q, unsigned n) {
         { const struct samd_service *sv = sam_service();   /* 15.2.0: where `sam` asks first */
           kputs("status: service "); kputs(card_svc_bad ? "JT/SAMANTHA.TXT not well formed" : sv ? sv->host : "none");
           if (sv) kputs(!net_get_gateway() ? ", no network" : ac->direct_state == 1 ? ", answered last time" : ac->direct_state == 2 ? ", did not answer last time" : ", not tried yet");
-          kputs("\n"); }
+          kputs("\n");
+          if (sv && card_svc_ok) { kputs("status: model "); kputs(model_now(sv)); kputs("\n"); } }
         kputs("status: steps used "); kdec(ac->steps_total); kputs("\n");
     } else if (word_is(w, wn, "clear")) {
         ac->last_name[0] = 0; ac->steps_total = 0; ac->direct_state = 0; samd_hist_clear(&ac->hist);
         if (tui_on) { tui_n = 0; tui_up = 0; }
         con_clear(); kputs("clear: new conversation\n"); ask_redraw();
     } else if (word_is(w, wn, "help")) {
-        kputs("/status  the service, steps\n/clear  new conversation\n/voice on, /voice off  she says her answers out loud\n");
+        kputs("/status  the service, steps\n/clear  new conversation\n/use NAME  ask another model, /use alone goes back\n/voice on, /voice off  she says her answers out loud\n");
+    } else if (word_is(w, wn, "use")) {   /* 30.33.0: switch models in the middle of a conversation, on the service the card names */
+        const struct samd_service *sv = sam_service();
+        if (sam_state) kputs("sam: still thinking\n");   /* the question in flight keeps its model */
+        else if (!sv || !card_svc_ok) kputs("use: name your own service in JT/SAMANTHA.TXT first\n");
+        else if (an && !samd_model(a, an, ac->use)) kputs("use: that is not a model name\n");
+        else { if (!an) ac->use[0] = 0; kputs("use: now asking "); kputs(model_now(sv)); kputs("\n"); }
     } else if (word_is(w, wn, "voice")) {
         talk_hush(); talk_set(an ? !word_is(a, an, "off") : !talk_on);
     } else kputs("unknown command, try /help\n");
@@ -658,7 +667,7 @@ static int direct_post(const struct samd_service *sv, const char *q, unsigned n,
     /* the body goes in after room for the head, then the head is written in front of it: the body's length is only
        known once it is built */
     char head[SAMD_PATH_MAX + SAMD_HOST_MAX + SAMD_TOKEN_MAX + 160]; unsigned hn = 0;
-    unsigned bl = samd_body(req + sizeof head, sizeof req - sizeof head, sv->model, sys, sn, &ac->hist);
+    unsigned bl = samd_body(req + sizeof head, sizeof req - sizeof head, model_now(sv), sys, sn, &ac->hist);
     if (!bl) { kputs("samantha: the question is too long\n"); samd_hist_pop(&ac->hist); return -2; }
     const char *parts[] = {"POST ", sv->path, " HTTP/1.0\r\nHost: ", sv->host, "\r\nContent-Type: application/json\r\n"};
     for (unsigned i = 0; i < 5; i++) for (const char *p = parts[i]; *p; p++) head[hn++] = *p;

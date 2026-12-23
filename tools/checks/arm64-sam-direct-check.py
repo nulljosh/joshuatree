@@ -15,7 +15,7 @@ Headless QEMU, keys through QMP, the answers read off the UART.
      d. the next question goes to the service again with every turn before the failed one, and not the failed one.
   2. A build that names no service, with JT/SAMANTHA.TXT on the card (url= .../v1/chat/completions on
      the stub's port, token=, model=): the Pi asks that path for that model with "Authorization: Bearer TOKEN", reads OpenAI's reply shape,
-     and never prints the token. Needs mtools; skipped (with a line) without them.
+     and never prints the token. `/use NAME` asks another model from the next question on, `/use` goes back. Needs mtools; skipped (with a line) without them.
   3. A card whose SAMANTHA.TXT does not parse (an http:// url): `sam` says so, asks nobody, and never prints the file.
 Skips (exit 0) when clang's aarch64 target, ld.lld, openssl or qemu-system-aarch64 is missing.
 --live (18.2.1, live-smoke.yml, daily): instead of the stub, the Pi's own path to the real Turing: a build that names
@@ -101,7 +101,7 @@ class Boot:
             if "return" in r or "error" in r: return r
     def ask(self, text):
         mark = len(self.uart())
-        for ch in text: self.cmd("send-key", keys=[{"type": "qcode", "data": "spc" if ch == " " else ch}]); time.sleep(0.12)
+        for ch in text: self.cmd("send-key", keys=[{"type": "qcode", "data": {" ": "spc", "/": "slash", "-": "minus"}.get(ch, ch)}]); time.sleep(0.12)
         self.cmd("send-key", keys=[{"type": "qcode", "data": "ret"}])
         return mark
     def close(self): self.watchdog.cancel(); self.q.kill(); self.q.wait()
@@ -209,6 +209,18 @@ try:
                   and req[1].get("Authorization") == "Bearer " + TOKEN and msgs_of(req)[-1].get("content") == "hello there", (req[0], list(req[1])))
             check("30.32.0: the card's model= is the model asked for", '"model":"maker/chat-1"' in req[2], req[2][:200])
             check("OpenAI's reply shape reads, the curly quote as ASCII", "sam: It's fine." in out and "Yes." in out, out[-300:])
+            m = b.ask("/use maker/chat-2"); b.wait_for(r"use: now asking maker/chat-2\n", 10, m)
+            m = b.ask("/use a b"); refused = b.wait_for(r"use: that is not a model name", 10, m)
+            m = b.ask("/status"); shown = b.wait_for(r"status: model maker/chat-2\n", 10, m); time.sleep(0.5)
+            check("30.33.0: /use names another model, a bad name changes nothing, /status shows it, and none of it is sent",
+                  refused and shown and len(seen) == 1, (len(seen), b.uart()[-400:]))
+            script[:] = ["Second."]; m = b.ask("sam and again"); b.wait_for(r"sam: Second\.|did not answer|said \d+", 60, m); time.sleep(0.5)
+            req = seen[-1]
+            check("30.33.0: the next question asks that model, with the conversation so far",
+                  len(seen) == 2 and '"model":"maker/chat-2"' in req[2] and [x.get("role") for x in msgs_of(req)] == ["system", "user", "assistant", "user"], req[2][:200])
+            m = b.ask("/use"); b.wait_for(r"use: now asking maker/chat-1\n", 10, m); time.sleep(0.3)
+            script[:] = ["Third."]; m = b.ask("sam still there"); b.wait_for(r"sam: Third\.|did not answer|said \d+", 60, m); out = b.uart()
+            check("30.33.0: /use alone goes back to the card's model", len(seen) == 3 and '"model":"maker/chat-1"' in seen[-1][2], seen[-1][2][:200])
             check("the token never reaches the screen or the UART", TOKEN not in out)
         finally: b.close()
 

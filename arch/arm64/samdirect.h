@@ -62,6 +62,15 @@ static inline int samd_url(const char *u, unsigned n, struct samd_service *s) {
     return 1;
 }
 
+/* A model's name in m[0..n) into o (SAMD_MODEL_MAX bytes): the card's model= line, and /use in ask.c. 1, or 0 with o as it was. */
+static inline int samd_model(const char *m, unsigned n, char *o) {
+    if (!n || n > SAMD_MODEL_MAX - 1) return 0;
+    for (unsigned k = 0; k < n; k++) if (m[k] <= ' ' || m[k] > '~' || m[k] == '"' || m[k] == '\\') return 0;   /* it goes in the JSON as it is */
+    for (unsigned k = 0; k < n; k++) o[k] = m[k];
+    o[n] = 0;
+    return 1;
+}
+
 /* A whole SAMANTHA.TXT in b[0..n) into s: url= (required), token= and model= (optional) lines, blank lines and #
    comments allowed, anything else refused. 1, or 0 (with s wiped) when the file is not well formed. */
 static inline int samd_parse(const char *b, unsigned n, struct samd_service *s) {
@@ -83,10 +92,7 @@ static inline int samd_parse(const char *b, unsigned n, struct samd_service *s) 
             for (unsigned k = 0; k < t; k++) { char c = l[6 + k]; if (c <= ' ' || c > '~') goto bad; s->token[k] = c; }
             s->token[t] = 0; s->token_n = t; have_tok = 1;
         } else if (samd_starts(l, ln, "model=") && !s->model[0]) {
-            unsigned t = ln - 6;
-            if (!t || t > SAMD_MODEL_MAX - 1) goto bad;
-            for (unsigned k = 0; k < t; k++) { char c = l[6 + k]; if (c <= ' ' || c > '~' || c == '"' || c == '\\') goto bad; s->model[k] = c; }   /* it goes in the JSON as it is */
-            s->model[t] = 0;
+            if (!samd_model(l + 6, ln - 6, s->model)) goto bad;
         } else goto bad;
         i = e + 1;
     }
