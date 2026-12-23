@@ -833,7 +833,7 @@ if (typeof document !== "undefined") (function () {
       introVideo = document.createElement("video");
       introVideo.src = "face-joshua/intro.mp4";
       introVideo.muted = introVideo.autoplay = introVideo.playsInline = true;   // plays once and holds its last frame: a looping muted copy kept a visitor on the intro for minutes while the kernel booted
-      introVideo.style.cssText = "position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:6;background:#e9e2d4;transition:opacity .6s;";
+      introVideo.style.cssText = "position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:6;background:#e4e8ee;transition:opacity .6s;";
       container.appendChild(introVideo);
       introVideo.addEventListener("error", function () { introVideo.dispatchEvent(new Event("fade")); });   // missing or unplayable: the live kernel face takes the intro as before
       introVideo.addEventListener("fade", function () {   // the intro scene fires this once the desktop is underneath; a natural end just holds the last frame
