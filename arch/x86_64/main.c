@@ -121,15 +121,31 @@ extern char _bss_end[];   /* end of the image (linker.ld): code, data, page tabl
 static u32 rd32(u64 a) { u32 v = 0; for (int i = 3; i >= 0; i--) v = v << 8 | *(const u8 *)(a + i); return v; }
 static u64 rd64(u64 a) { return (u64)rd32(a + 4) << 32 | rd32(a); }
 
+/* 30.34.2: many PCs put the screen's memory above 4 GiB, past boot.S's identity map. It gets a window of its own at 4 GiB,
+   the first address that map leaves free: 2 MiB pages in one directory, so at most 1 GiB. PML4 slot 0 is shared, so every
+   core and every program's address space has it too, supervisor only. The address to draw at, or 0 when it does not fit. */
+extern u64 pml4[512];   /* boot.S: the kernel's PML4, slot 0 only, supervisor only */
+#define BIG_PAGE 0x200000ull
+static u64 fb_pd[512] __attribute__((aligned(4096)));
+static u64 fb_window(u64 addr, u64 len) {
+    u64 off = addr & (BIG_PAGE - 1);
+    if (addr >> 52 || len > (1ull << 30) - off) return 0;
+    for (u64 i = 0; i * BIG_PAGE < off + len; i++) fb_pd[i] = (addr - off + i * BIG_PAGE) | 0x83;   /* present, writable, large */
+    ((u64 *)(pml4[0] & ~0xFFFull))[4] = (u64)fb_pd | 3;
+    __asm__ volatile ("movq %0, %%cr3" :: "r"((u64)pml4) : "memory");
+    return (1ull << 32) + off;
+}
+
 /* the GOP framebuffer efi.c handed over (multiboot 1's framebuffer fields, flags bit 12): 32-bit 0x00RRGGBB, its rows
-   padded or not, under 4 GiB where the identity map reaches; anything else is refused and there is no screen */
+   padded or not, through fb_window when it is not all under 4 GiB; anything else is refused and there is no screen */
 static int gop_screen(u32 info) {
     if (!(rd32(info + MBI_FLAGS) & (1u << 12))) return 0;
     u64 addr = rd64(info + MBI_FB_ADDR);
     u32 pitch = rd32(info + MBI_FB_PITCH), w = rd32(info + MBI_FB_WIDTH), h = rd32(info + MBI_FB_HEIGHT);
     const u8 *f = (const u8 *)(u64)info;
     if (f[MBI_FB_BPP] != 32 || f[MBI_FB_TYPE] != 1 || f[MBI_FB_RED] != 16 || f[MBI_FB_RED + 2] != 8 || f[MBI_FB_RED + 4] != 0) return 0;   /* bpp, RGB, red 16, green 8, blue 0 */
-    if (!w || !h || pitch % 4 || pitch / 4 < w || addr + (u64)pitch * h > (1ull << 32)) return 0;
+    if (!w || !h || pitch % 4 || pitch / 4 < w) return 0;
+    if (addr + (u64)pitch * h > (1ull << 32) && !(addr = fb_window(addr, (u64)pitch * h))) return 0;
     fb = (volatile u32 *)addr; fb_w = w; fb_h = h; fb_pitch = pitch / 4;
     for (u32 i = 0; i < fb_pitch * fb_h; i++) fb[i] = BLUE;
     return 1;
@@ -525,7 +541,6 @@ static u64 gdt64[7] __attribute__((aligned(16)));
 static u8 tss_stack[16384] __attribute__((aligned(16)));
 u8 syscall_stack[16384] __attribute__((aligned(16)));
 u64 user_rsp_save, user_ctx_rsp;
-extern u64 pml4[512];   /* boot.S: the kernel's PML4, slot 0 only, supervisor only */
 extern const u8 user_prog_a[], user_prog_a_end[], user_prog_b[], user_prog_b_end[], user_prog_c[], user_prog_c_end[];
 extern const u8 user_prog_d[], user_prog_d_end[], user_prog_e[], user_prog_e_end[];
 i64 enter_user(u64 entry, u64 stack, u64 cr3);
