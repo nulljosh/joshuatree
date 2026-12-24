@@ -15,6 +15,8 @@ says JT64 screen none, never paints, and the same screen asserts fail in the men
 sets the Bochs display's virtual width to 1088 and says so in GOP's PixelsPerScanLine; the same screen asserts must pass.
 30.35.0, a screen above 4 GiB: many PCs put it there, and QEMU's display never is. A copy of efi.c names RAM above 4 GiB
 (-m 5120) as the framebuffer; QMP saves that physical memory, and the same screen asserts must pass on it.
+30.38.0, red and blue the other way round: some PCs' screens keep red in the low byte, and QEMU's never does. A copy of
+efi.c says GOP's format is that one; the screendump, its red and blue exchanged, must pass the same screen asserts.
 Skips (exit 0) without clang, ld.lld, an lld-link, qemu-system-x86_64 or OVMF, except on CI (GITHUB_ACTIONS), where a
 missing tool is a failure: check.yml installs lld and ovmf, so a skip there would only hide the check.
 """
@@ -174,6 +176,22 @@ if src.count(anchor) == 1:
     finally:
         p.kill()
 
+anchor = "    gop_info *gi = gop->mode->info;\n"
+if src.count(anchor) == 1:   # checked above, for the padded rows
+    p = Guest(build(arch, "rgb", src.replace(anchor, anchor + "    gi->format = 0;   /* the mutation: red in the low byte */\n"), "efi.c"), "rgb")
+    try:
+        out = p.wait(stop, 240)
+        lines = jt(out)
+        check("red in the low byte: the loader takes the screen and the desktop comes up",
+              "JT64 efi FAIL" not in out and "JT64 desk fb ok" in lines and "JT64 desk up" in lines, lines[-6:])
+        size, raw = p.shot()
+        px = bytearray(raw)
+        px[0::3], px[2::3] = raw[2::3], raw[0::3]   # QEMU still shows blue first, so its picture has the two exchanged
+        faults = desktop_faults(size, bytes(px))
+        check("red in the low byte: every colour is written the other way round, and the desktop is the same", not faults, faults)
+    finally:
+        p.kill()
+
 anchor = "    u64 fbase = gop->mode->fb_base;\n"
 check("the framebuffer anchor is in efi.c", src.count(anchor) == 1)
 if src.count(anchor) == 1:
@@ -199,4 +217,4 @@ if src.count(anchor) == 1:
 subprocess.run(["make", "-s", "-C", arch, "clean"], capture_output=True)
 if fails: print("FAIL: " + ", ".join(fails)); sys.exit(1)
 print("PASS: x86-64 through UEFI: OVMF runs BOOTX64.EFI, which hands the kernel GOP's 1024x768 framebuffer, UEFI's memory map and the ACPI tables that wake all four cores; the "
-      "kernel boots to the desktop with the same pixels as the multiboot path, also when its rows are padded or the screen sits above 4 GiB, and a kernel that ignores GOP fails the same screen asserts")
+      "kernel boots to the desktop with the same pixels as the multiboot path, also when its rows are padded, its red and blue are exchanged or the screen sits above 4 GiB, and a kernel that ignores GOP fails the same screen asserts")
