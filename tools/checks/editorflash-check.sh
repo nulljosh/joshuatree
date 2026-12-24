@@ -23,7 +23,7 @@ cd "$(dirname "$0")/../.."
 make -s kernel.elf
 
 PORT=$(free_port)
-LOG=$(mktemp /tmp/jt-editorflash-XXXX.log)
+LOG=$(mktemp)
 
 qemu-system-i386 -nic none -kernel kernel.elf -display none -vga std -append "open=notes" \
     -qmp "tcp:127.0.0.1:$PORT,server,nowait" -serial "file:$LOG" &

@@ -351,6 +351,7 @@ void know_act(const char *q, unsigned n); void forget_act(const char *q, unsigne
 void minimize_act(const char *q, unsigned n);   /* below, 34: the app in front goes to the Dock */
 void switch_act(const char *q, unsigned n);     /* below, 30.33.0: the next app window comes to the front */
 void restore_act(const char *q, unsigned n);    /* below, 35: a minimized app window comes back from the Dock */
+void close_act(const char *q, unsigned n);      /* below, 36: the app window in front closes, as its red dot does */
 static const struct plugin plugins[] = {
     { "nimble", "QUESTION", "web answer with sources", nimble_say },
     { "shortcut", "NAME = CMD; CMD", "save a shortcut", shortcut_act },
@@ -369,6 +370,7 @@ static const struct plugin plugins[] = {
     { "minimize", "", "puts the app window in front into the Dock, as its yellow dot does; it never closes it", minimize_act },
     { "switch", "", "brings the next app window to the front", switch_act },
     { "restore", "", "brings a minimized app window back from the Dock", restore_act },
+    { "close", "", "closes the app window in front, as its red dot does", close_act },
 };
 #define PLUGIN_N ((unsigned)(sizeof plugins / sizeof plugins[0]))
 #define KNOWN_MAX 2200           /* her memory: twenty facts of a hundred letters and the words before them */
@@ -607,10 +609,12 @@ static const char SAM_SYSTEM[] =   /* tools/checks/pi-actions-check.py: names ev
     "calc for arithmetic, status when asked about the Pi, save when asked to write code or a file under a name. "
     "Nothing else you can do changes a file; if a task would need to, ask first and explain what would change.";
 static struct samd_service svc;      /* sam_service's answer */
+static const struct samd_service *turn_sv;   /* the service this question goes to, however Settings turns meanwhile */
+extern int sam_hosted;               /* settings.c, 30.35.0: the hosted Samantha was picked over the card's service */
 static const struct samd_service *sam_service(void) {   /* where `sam` asks, or 0 when there is no service (a plain QEMU build) */
     tok_load();
-    if (card_svc_ok) return &card_svc;
-    if (card_svc_bad) return 0;          /* the card named a service it got wrong: the conversation never goes to the default */
+    if (card_svc_ok && !(sam_hosted && HOSTED_HOST[0])) return &card_svc;
+    if (card_svc_bad) return 0;         /* the card named a service it got wrong: the conversation never goes to the default */
     const char *h = HOSTED_HOST; unsigned k = 0;
     if (!h[0]) return 0;
     for (; h[k] && k < SAMD_HOST_MAX - 1; k++) svc.host[k] = h[k];
@@ -620,7 +624,10 @@ static const struct samd_service *sam_service(void) {   /* where `sam` asks, or 
     svc.port = SAM_HOSTED_PORT; svc.token_n = 0; svc.token[0] = 0;
     return &svc;
 }
-static int sam_named(void) { tok_load(); return card_svc_ok || SAM_HOSTED_HOST[0]; }   /* the service was chosen, not the default */
+static int sam_named(void) { return turn_sv == &card_svc || SAM_HOSTED_HOST[0]; }   /* the service was chosen, not the default */
+/* 30.35.0, sam_ui.h's picker: 0 when there is nothing to pick (the card names no service), 1 the card's service, 2 the hosted Samantha */
+int ask_provider(void) { tok_load(); return !card_svc_ok || !HOSTED_HOST[0] ? 0 : sam_hosted ? 2 : 1; }
+const char *ask_provider_name(void) { return sam_service() != &card_svc ? ASK_DEFAULT_MODEL : card_svc.model[0] ? card_svc.model : card_svc.host; }
 
 /* 16.2.0: a whole program takes her 5 to 40 seconds, so an app gets twice the wait. */
 static int wants_app(void) {
@@ -964,6 +971,8 @@ int app_switch_front(void);   /* appwin.c: the next app window comes to the fron
 void switch_act(const char *q, unsigned n) { (void)q; (void)n; act_said("switch", app_switch_front() ? "The next window is in front." : "There is no other app window on this desktop."); }   /* 30.33.0 */
 int app_restore_min(void);   /* appwin.c: the first minimized app window of this desktop comes back from the Dock */
 void restore_act(const char *q, unsigned n) { (void)q; (void)n; act_said("restore", app_restore_min() ? "It is back on the desktop." : "No app window is in the Dock."); }   /* 35 */
+int app_close_front(void);   /* appwin.c: the app in front gets its red dot's close click */
+void close_act(const char *q, unsigned n) { (void)q; (void)n; act_said("close", app_close_front() ? "It is closing." : "No app window is in front."); }   /* 36 */
 void menubar_notify(const char *message);      /* desk.c */
 static unsigned turn_step;                     /* her answers to this question so far */
 #include "samplan.h"     /* 30.7.0: several things asked at once, done and checked one by one */
@@ -1066,7 +1075,7 @@ static void tlog(const char *a, const char *b) {              /* "tui| a b" to t
     o[n++] = '\n'; o[n] = 0;
     tui_log(o);
 }
-static unsigned tui_body(void) { unsigned r = (unsigned)con_rows_total(); return r > 2 ? r - 2 : r ? 1 : 20; }   /* history rows: the window less the header and its rule */
+static unsigned tui_body(void) { unsigned r = (unsigned)con_rows_total(); return r ? r : 20; }   /* 30.29.2: every row is history; the header and its rule are gone (Joshua: "just the chat and her") */
 static unsigned tui_total(void) { return tui_n + (sam_state ? 1 : 0); }                                           /* the thinking marker is a row too */
 static void tui_paint(int full) {
     static char head[TUI_W + 8], rule[TUI_W + 8], think[TUI_W + 8];
@@ -1086,9 +1095,8 @@ static void tui_paint(int full) {
     unsigned max_up = total > body ? total - body : 0;
     if (tui_up > max_up) tui_up = max_up;
     unsigned end = total - tui_up, start = end > body ? end - body : 0;
-    rows[0] = head; rows[1] = rule;
-    for (unsigned r = 2; r < R && r < 96; r++) { rows[r] = 0; mine[r] = 0; }
-    for (unsigned i = start; i < end && 2 + (i - start) < 96; i++) { rows[2 + (i - start)] = i < tui_n ? tui_h[i] : think; mine[2 + (i - start)] = i < tui_n && tui_by[i]; }
+    for (unsigned r = 0; r < R && r < 96; r++) { rows[r] = 0; mine[r] = 0; }
+    for (unsigned i = start; i < end && i - start < 96; i++) { rows[i - start] = i < tui_n ? tui_h[i] : think; mine[i - start] = i < tui_n && tui_by[i]; }
     con_tui_rows(rows, mine, R < 96 ? R : 96);
     { unsigned same = 1, i = 0; for (; head[i] || tui_head_last[i]; i++) if (head[i] != tui_head_last[i]) { same = 0; break; }
       if (!same || full) { for (i = 0; head[i]; i++) tui_head_last[i] = head[i]; tui_head_last[i] = 0; tlog("head ", head); } }
@@ -1468,7 +1476,6 @@ static int vm_key(unsigned code, unsigned value) {   /* from ask_key, before the
     if (value) {                                                   /* down */
         if (vm_state == 1 && now - vm_t <= VM_TAP_TICKS) { vm_state = 2; vm_one = 0; vm_t = now; return 0; }   /* the space is typed; swallowed if the hold comes */
         if (vm_state >= 2) return 1;                               /* repeats while held */
-        if (tui_on && !ac->len) { vm_state = 2; vm_one = 1; vm_t = now; return 0; }   /* 30.19.0: nothing typed in her window, so one hold is enough */
         vm_state = 0; return 0;
     }
     if (vm_state == 3) { vm_state = 4; return 1; }                /* released: ask_poll sends */
@@ -1563,7 +1570,6 @@ static void say_answer(void) {   /* 16.2.0: an app's program is for plankc, so i
    had answered, and a mouse being called kept Wi-Fi off for as long as she waited for it (Joshua, on the board, 2026-12-14).
    Only the network part runs as the task: sam_begin and sam_next, on the main loop as before, print, run her actions and
    open apps, so nothing of theirs is made in the task's piece of the heap. */
-static const struct samd_service *turn_sv;
 static char turn_reply[REPLY_MAX + 1], *turn_ans;
 static const char *turn_prompt; static unsigned turn_plen;
 static int turn_got, turn_done;   /* the answer's length; the task has ended */
@@ -1592,6 +1598,8 @@ static int sam_begin(const char *q, unsigned n) {   /* 1 when the network is nee
     if (!see_tried && !p_on && l_look(q, n)) { see_hold = 2; see_start(); return 1; }
     k_last[0] = 0;                             /* they have moved on: "forget that" is not the fact any more */
     turn_sv = sam_service();   /* 15.2.0: the card's JT/SAMANTHA.TXT or Turing's hosted Samantha */
+    static int was_hosted;                     /* 30.35.0: another provider was picked, and what was said to the last one is not sent to it */
+    if (was_hosted != sam_hosted) { was_hosted = sam_hosted; for (unsigned c = 0; c < 2; c++) { samd_hist_clear(&contexts[c].hist); contexts[c].direct_state = 0; } }
     if (card_svc_bad) kputs("samantha: JT/SAMANTHA.TXT is not well formed, not used\n");
     if (!turn_sv) { kputs("samantha: no service\n"); return fallback(); }
     if (!net_get_gateway()) {                  /* no DHCP lease, or no card at all */

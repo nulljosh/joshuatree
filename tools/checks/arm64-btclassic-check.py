@@ -37,6 +37,9 @@ not from btc.c. A FAT32 card (sdcard.py) is the virtio disk. Three boots on one 
      pair anew (IO Capability Request). Nobody typed for this link, so it gets IO Capability Negative Reply, pairing not
      allowed (0x18), never the Just Works yes; its Authentication Complete 0x06 hangs it up, and BTLINK.BIN still holds
      the keyboard and its key.
+  9. both: the card still has the keyboard saved. The headphones pair too, BTLINK.BIN keeps the keyboard and the
+     headphones go to BTLINK2.BIN; `bt` shows both.
+  10. together: with both saved, boot still dials the keyboard with its own key.
   5. headphones (13.0): a card with JT/MUSIC/ALPHA.WAV (440 Hz, 8-bit mono 8000 Hz, tools/media/musicfix.py). `bt connect
      1` pairs the headphones, then A2DP over AVDTP (PSM 0x19, Linux's include/net/bluetooth/l2cap.h and the A2DP spec's
      SBC codec bytes): DISCOVER, where the first endpoint is in use and the second (SEID 5) a free audio sink; GET
@@ -185,6 +188,8 @@ class Fake(threading.Thread):
             self.event(EV_INQ_COMPLETE, b"\x00"); return
         if op == OP_CREATE_CONN:
             self.status(op); self.dials += 1
+            if self.mode == "both" and p[:6] == KEYB:   # the saved keyboard is asleep while the headphones pair
+                self.event(EV_CONN_COMPLETE, b"\x04" + u16(0) + p[:6] + b"\x01\x00"); return
             if self.mode in ("calls", "spoof") or (self.mode == "asleep_once" and self.dials == 1):   # asleep: page timeout
                 self.event(EV_CONN_COMPLETE, b"\x04" + u16(0) + p[:6] + b"\x01\x00")
                 if self.mode in ("calls", "spoof") and self.dials == 1:   # then it wakes and calls, after a stranger does
@@ -275,10 +280,10 @@ def check(name, ok, detail=""):
     if not ok: fails.append(name)
 MT = dict(os.environ, MTOOLS_SKIP_CHECK="1")
 def mt(card, *a): return subprocess.run([a[0], "-i", f"{card}@@{PART * 512}", *a[1:]], capture_output=True, env=MT)
-def link_file(card):
+def link_file(card, name="BTLINK.BIN"):
     out = os.path.join(tmp, "link.bin")
     if os.path.exists(out): os.remove(out)
-    mt(card, "mcopy", "::JT/BTLINK.BIN", out)
+    mt(card, "mcopy", "::JT/" + name, out)
     return open(out, "rb").read() if os.path.exists(out) else None
 def leaked(text): t = re.sub(r"[^0-9a-f]", "", text.lower()); return any(v[i:i + 6].hex() in t for v in (KEY, KEY[::-1]) for i in range(11))
 
@@ -400,6 +405,28 @@ try:
 finally: b.close()
 f = link_file(card)
 check("BTLINK.BIN still holds the keyboard and its key", f is not None and f[4:10] == KEYB and f[10:26] == KEY, f)
+
+# ---- 9 and 10: headphones are saved beside the keyboard, not over it ----
+b = Boot("both", "both", card)
+try:
+    b.wait_for("bt: ready", 30); b.key("f2"); b.wait_for("terminal open", 10)
+    b.run("bt find", "bt: bt connect 1 pairs number 1", 20)
+    ok, out = b.run("bt connect 1", "bt: JT Headphones connected", 20)
+    check("headphones pair while a keyboard is saved", ok and "bt: pairing saved" in out, out[-600:])
+    ok, out = b.run("bt", "JT Headphones, connected", 10)
+    check("bt shows both saved devices", ok and "saved headphones or keyboard: unnamed, not connected" in out, out[-500:])
+finally: b.close()
+f, f2 = link_file(card), link_file(card, "BTLINK2.BIN")
+check("BTLINK.BIN keeps the keyboard and BTLINK2.BIN holds the headphones",
+      f is not None and f[4:10] == KEYB and f2 is not None and f2[4:10] == HEAD and f2[10:26] == KEY, (f, f2))
+
+b = Boot("together", "asleep_once", card)
+try:
+    b.wait_for("bt: ready", 30); b.key("f2")
+    ok = b.wait_for("bt: keyboard ready", 40)
+    check("with both saved, boot still dials the keyboard and uses its key",
+          ok and b.p(OP_LINK_KEY_REPLY) == [KEYB + KEY] and not b.p(OP_IO_CAP_REPLY), (b.uart()[-700:], b.fake.log[-8:]))
+finally: b.close()
 
 # ---- 5: headphones play Music's song ----
 sys.path.insert(0, os.path.join(root, "tools", "media"))

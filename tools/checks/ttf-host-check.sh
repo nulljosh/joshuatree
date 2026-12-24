@@ -8,13 +8,14 @@
 set -e
 cd "$(dirname "$0")/../.."
 
+dir=$(mktemp -d); trap 'rm -rf "$dir"' EXIT
 clang -O2 -Wall -Wextra -DTTF_HOST_BUILD -Itools/ttf-host -Idrivers \
-    -o /tmp/jt-ttf-host tools/ttf-host/main.c drivers/ttf.c -lm
+    -o "$dir/ttf-host" tools/ttf-host/main.c drivers/ttf.c -lm
 
 status=0
 for px in 12 48 200; do
-    /tmp/jt-ttf-host "$px" /tmp/jt-ttf-A-$px.pgm /tmp/jt-ttf-g-$px.pgm
+    "$dir/ttf-host" "$px" "$dir/A-$px.pgm" "$dir/g-$px.pgm"
     python3 tools/ttf-host/compare.py "$px" tools/fonts/TreeSans-Regular-subset.ttf \
-        /tmp/jt-ttf-A-$px.pgm /tmp/jt-ttf-g-$px.pgm || status=1
+        "$dir/A-$px.pgm" "$dir/g-$px.pgm" || status=1
 done
 exit $status

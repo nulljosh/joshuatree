@@ -7,7 +7,7 @@
       AllocatePages at that address as loader code (OVMF makes loader data no-execute), the image is copied in and the
       bss zeroed;
    2. GOP: 1024x768 at 32 bits is picked when the firmware offers it (the desktop's own size), otherwise the current mode
-      if it is 32-bit too; its rows may be padded, as many PCs' are (30.32.0); its framebuffer must sit under 4 GiB, where the kernel's map reaches;
+      if it is 32-bit too; its rows may be padded, as many PCs' are (30.32.0); its framebuffer may sit above 4 GiB, where main.c's fb_window maps it (30.35.0);
    3. the memory map is read and ExitBootServices called with its key (once more if the key went stale);
    4. the map becomes a multiboot 1 memory map in an info block under 4 GiB (handoff.h), with the framebuffer
       and the ACPI RSDP (15.12.1, so smp.c finds every core), and the loader jumps to the image's efi_entry with EFI_MAGIC. It never comes back.
@@ -143,7 +143,6 @@ status efi_main(void *image, system_table *st) {
     gop_info *gi = gop->mode->info;
     u64 fbase = gop->mode->fb_base;
     if (gi->format != 1 || gi->pixels_per_line < gi->width) return refuse("the screen is not 32-bit BGR");
-    if (fbase + (u64)gi->pixels_per_line * 4 * gi->height > (1ull << 32)) return refuse("the framebuffer is above 4 GiB");
     put("JT64 efi: GOP "); put_dec(gi->width); put("x"); put_dec(gi->height); put(" at "); put_hex(fbase); say();
 
     /* 3. the info block and room for the map, both taken before the map is read: nothing is allocated after it */

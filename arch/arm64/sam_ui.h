@@ -1,7 +1,9 @@
 /* 28.1.0: the eleventh section of Settings, Samantha: whether she can answer without the internet, and the button that
    fetches the model for it (llm_get.c), with a bar while it comes. Enter or the button. The UART says `settings sam get`
    and `settings sam stop` (arm64-llm-check.py).
-   30.5.0: What she remembers, a row that opens the list off the card (sammem.h): each fact with its own Forget, and Forget all. */
+   30.5.0: What she remembers, a row that opens the list off the card (sammem.h): each fact with its own Forget, and Forget all.
+   30.35.0: With the internet, a fourth row when the card's SAMANTHA.TXT names a service: a click or P turns between that one
+   and the hosted Samantha. The UART says `settings sam asks NAME` (arm64-sam-direct-check.py). */
 #include "llm.h"
 #include "stt.h"
 #define SM_BTN_W 180
@@ -11,7 +13,9 @@ static void up_fit(const char *t, int x, int y, int w, unsigned c);
 #define SM_PAGE 8
 #define SM_MEM_H 28
 static int sm_view, sm_pick, sm_sure;   /* 1: the list of what she remembers; the row picked; Forget all has been pressed once */
-static int sm_btn_y(int cy) { return cy + 3 * SET_ROW_H + 96; }
+extern int sam_hosted; int ask_provider(void); const char *ask_provider_name(void);   /* settings.c, ask.c */
+static int sm_rows(void) { return ask_provider() ? 4 : 3; }
+static int sm_btn_y(int cy) { return cy + sm_rows() * SET_ROW_H + 96; }
 static int sm_mem_btn_y(int cy) { return cy + SM_PAGE * SM_MEM_H + 12; }
 static void sm_pill(int x, int y, int w, const char *t, int loud) { gui_rounded_rect_on_wallpaper(x, y, w, 28, loud ? SET_ACCENT : SIDE_SEL, 14); gui_text(t, x + (w - gui_text_width(t)) / 2, y + 6, loud ? 0x00FFFFFF : SET_INK); }
 static void sm_mem_paint(int cx, int cy, int wy, int wh) {
@@ -56,9 +60,14 @@ static void sm_mem_click(int lx, int ly, int cx, int cy) {
 void sam_memory_changed(void) { if (settings_live && !spot_live && set_sec == SET_SAM) set_paint(); }   /* sammem.h: told to her while it shows */
 static int sm_can(void) { return llm_getting() || llm_get_left(); }
 static void sm_paint(int cx, int cy, int wy, int wh) {
-    unsigned all = 0, kb = 0; int p = llm_get_where(&kb, &all), have = llm_have(), y = cy + 3 * SET_ROW_H + 14, known; char b[64];
+    unsigned all = 0, kb = 0; int p = llm_get_where(&kb, &all), have = llm_have(), y = cy + sm_rows() * SET_ROW_H + 14, known; char b[64];
     if (sm_view) { sm_mem_paint(cx, cy, wy, wh); return; }
-    gui_rounded_rect_on_wallpaper(cx, cy, SET_CARD_W, 3 * SET_ROW_H, FIELD_BOX, 10);
+    gui_rounded_rect_on_wallpaper(cx, cy, SET_CARD_W, sm_rows() * SET_ROW_H, FIELD_BOX, 10);
+    if (ask_provider()) {
+        const char *who = ask_provider_name(); int ry = cy + 3 * SET_ROW_H, w = gui_text_width(who); if (w > 150) w = 150;   /* a model's name can be long */
+        gui_hairline_h(cx + 12, ry, SET_CARD_W - 24, CARD_RULE); gui_text("With the internet", cx + 14, ry + 7, SET_INK);
+        up_fit(who, cx + SET_CARD_W - 14 - w, ry + 7, w, SET_ACCENT);
+    }
     gui_hairline_h(cx + 12, cy + 2 * SET_ROW_H, SET_CARD_W - 24, CARD_RULE); gui_text("What she remembers", cx + 14, cy + 2 * SET_ROW_H + 7, SET_INK);
     known = mem_load(); b[0] = 0; if (known > 0) { s_num(b, (unsigned)known); s_cat(b, known == 1 ? " thing >" : " things >"); } else s_cat(b, "Nothing yet >");
     gui_text(b, cx + SET_CARD_W - 14 - gui_text_width(b), cy + 2 * SET_ROW_H + 7, SET_ACCENT);
@@ -78,7 +87,11 @@ static void sm_paint(int cx, int cy, int wy, int wh) {
         gui_text(t, cx + (SM_BTN_W - gui_text_width(t)) / 2, by + 6, p ? SET_INK : 0x00FFFFFF);
     }
     up_fit(llm_get_said(), cx, sm_btn_y(cy) + 40, SET_CARD_W, SET_HINT);   /* why it ended, or could not start */
-    gui_text(sm_can() ? "Enter presses the button, M shows her memory" : "M shows what she remembers, Esc closes", cx, wy + wh - 32, SET_HINT);
+    gui_text(ask_provider() ? "P changes who answers, M shows her memory" : sm_can() ? "Enter presses the button, M shows her memory" : "M shows what she remembers, Esc closes", cx, wy + wh - 32, SET_HINT);
+}
+static void sm_ask(void) {   /* the fourth row, or P: the card's service or the hosted Samantha */
+    if (!ask_provider()) return;
+    sam_hosted = !sam_hosted; set_log("sam asks", -1, ask_provider_name()); set_saved(); set_paint();
 }
 static void sm_go(void) {   /* the button, or Enter */
     if (!sm_can()) return;

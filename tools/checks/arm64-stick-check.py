@@ -17,18 +17,21 @@ Makefile's uapp_hello.bin into HI.APP (mtools, over the Mac's own entry) and boo
 6. `stick ls` lists NOTES.TXT and HI.APP; `stick cat notes.txt` prints the text the Mac wrote;
 7. `stick run hi` loads HI.APP from the stick (`M3c card app the stick's HI.APP`) and runs it at EL0 to its exit;
 8. `userrun hi` then finds no HI.APP in JT/APPS (the card is the disk again), and `stick run nope` says the stick has none.
+30.35.0, an external SSD (a GPT disk): the same FAT stick with a protective MBR and a GPT in front of its partition (make_gpt):
+9. `stick ls` finds the FAT partition at block 2048 inside the GPT and lists STICK.TXT; `stick cat stick.txt` prints its text.
+Discriminating: drop gpt_fat's call from sd_mount and step 9 says "no FAT partition", finds no STICK.TXT, and fails.
 Discriminating: drop card_find's card_from_stick branch and step 7 reads JT/APPS, finds nothing, and fails.
 Discriminating: drop msc_start's call from enumerate and step 1 never prints; route dev_read to the card always and `stick ls`
 lists the card's root (no STICK.TXT); leave stick_end out and step 4's cat finds no JT/ on the stick.
 Skips (exit 0) when clang, ld.lld, qemu-system-aarch64 or mtools is missing.
 Usage: tools/checks/arm64-stick-check.py   (from the repo root)
 """
-import json, os, re, shutil, socket, subprocess, sys, time
+import json, os, re, shutil, socket, struct, subprocess, sys, time, zlib
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from scratch import scratch_dir
-from sdcard import PART, build_card
+from sdcard import PART, PSECT, build_card
 
 root = Path(__file__).resolve().parents[2]
 arch = root / "arch/arm64"
@@ -108,6 +111,48 @@ try:
     o = say("stick cat nofile.txt", "stick: ")
     check("a file that is not there is said so", "no file" in o, o[-300:])
     check("no kernel crash, no USB timeout", "KERNEL CRASH" not in uart() and "usb disk timeout" not in uart() and q.poll() is None, uart()[-400:])
+finally:
+    q.kill(); q.wait()
+
+# 30.35.0: an external SSD is a GPT disk. The same FAT partition, behind a protective MBR, a GPT header at block 1 and the
+# entries at blocks 2 to 33, with a backup at the end; the partition's own blocks are left as they were.
+def make_gpt(path):
+    size = os.path.getsize(path) // 512
+    last = size - 1
+    basic = bytes([0xA2, 0xA0, 0xD0, 0xEB, 0xE5, 0xB9, 0x33, 0x44, 0x87, 0xC0, 0x68, 0xB6, 0xB7, 0x26, 0x99, 0xC7])   # Microsoft basic data
+    ent = bytearray(128 * 128)
+    ent[0:16] = basic
+    ent[16:32] = bytes(range(1, 17))
+    struct.pack_into("<QQ", ent, 32, PART, PART + PSECT - 1)
+    arr_crc = zlib.crc32(bytes(ent))
+    def header(this, other, entries):
+        h = bytearray(512)
+        h[0:8] = b"EFI PART"
+        struct.pack_into("<IIIIQQQQ16sQIII", h, 8, 0x00010000, 92, 0, 0, this, other, 34, last - 33, bytes(range(16, 32)), entries, 128, 128, arr_crc)
+        struct.pack_into("<I", h, 16, zlib.crc32(bytes(h[:92])))
+        return h
+    mbr = bytearray(512)
+    struct.pack_into("<B3sB3sII", mbr, 446, 0, b"\xfe\xff\xff", 0xEE, b"\xfe\xff\xff", 1, min(last, 0xFFFFFFFF))
+    mbr[510:512] = b"\x55\xaa"
+    with open(path, "r+b") as f:
+        f.seek(0); f.write(mbr)
+        f.seek(512); f.write(header(1, last, 2))
+        f.seek(1024); f.write(ent)
+        f.seek(last * 512); f.write(header(last, 1, last - 32))
+        f.seek((last - 32) * 512); f.write(ent)
+
+gpt = str(tmp / "gptstick.img")
+shutil.copyfile(str(tmp / "stick.img"), gpt)
+make_gpt(gpt)
+stick = gpt
+q, uart, say = boot_once("gpt")
+try:
+    o = say("stick ls", "joshua@tree %")
+    check("stick ls finds the FAT partition inside the GPT (block %d)" % PART, "usb disk fat32 partition at block %d" % PART in o, o[-600:])
+    check("stick ls lists STICK.TXT from it", "STICK.TXT" in o, o[-600:])
+    o = say("stick cat stick.txt", "hello from")
+    check("stick cat prints its text from a GPT stick", "hello from a usb stick" in o, o[-400:])
+    check("no kernel crash, no USB timeout (GPT stick)", "KERNEL CRASH" not in uart() and "usb disk timeout" not in uart() and q.poll() is None, uart()[-400:])
 finally:
     q.kill(); q.wait()
 

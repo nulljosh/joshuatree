@@ -20,11 +20,10 @@ cd "$(dirname "$0")/../.."
 KERNEL="${JT_KERNEL:-kernel.elf}"
 [ "$KERNEL" = kernel.elf ] && make -s kernel.elf
 
-DISK=/tmp/jt-fatcyclehang-test.img
-bash tools/mkdisk.sh "$DISK" >/dev/null
-
-WORKDIR=$(mktemp -d /tmp/jt-fatcyclehang-XXXX)
+WORKDIR=$(mktemp -d)
 trap 'rm -rf "$WORKDIR"' EXIT
+DISK="$WORKDIR/disk.img"
+bash tools/mkdisk.sh "$DISK" >/dev/null
 
 send() {
     local s="$1" i c

@@ -45,6 +45,7 @@ static const char *const man_pages[][2] = {
     {"passwd", "passwd [NAME]\nChanges a password."},
     {"shasum", "shasum URL\nDownloads an http or https address without keeping it, and says its status, size, time and SHA-256, to check a file before you trust it."},
     {"ping", "ping HOST\nSends three echoes to a name or a dotted address, and says how long each reply took."},
+    {"traceroute", "traceroute HOST\nNames each router between here and a name or a dotted address, and how long each took. Some routers never answer: that line says no reply, and five in a row end it."},
     {"print", "print FILE [PRINTER]\nPrints a text file on a network printer, by its name or address (add :PORT if it is not 631), or on the first one that answers when none is named. Any AirPrint or IPP Everywhere printer takes it, no driver."},
     {"scan", "scan [SCANNER]\nScans one page on a network scanner into PHOTOS as the next SCAN0001.JPG, where Photos shows it. With no scanner named, the first one that answers on the network (any AirPrint or Mopria scanner, over eSCL). Add :PORT if it is not 80."},
     {"printers", "printers\nAsks the network for printers (mDNS, as a Mac does) and names the first that answers, with its address."},

@@ -269,6 +269,13 @@ int shellnet_run(const char *line, char *arg) {
             puts("ping: 3 sent, "); putn(got); puts(" received\n");
         }
     }
+    else if (!strcmp(line, "traceroute")) {   /* 30.35.0: the routers on the way, as on the Pi */
+        unsigned int ip = 0;
+        if (!*arg) { puts("usage: traceroute <host, e.g. 1.1.1.1>\n"); }
+        else if (!net_init(0x0A00020F)) { puts("no NIC found (tried RTL8139, NE2000)\n"); }
+        else if (!dotted_quad(arg, &ip) && !dns_resolve(arg, 0x0A000203, &ip)) { puts("traceroute: cannot find "); puts(arg); puts("\n"); }
+        else net_traceroute(ip, puts);
+    }
     else if (!strcmp(line, "web")) {
         char *first_host = arg;
         char *first_path = first_host;

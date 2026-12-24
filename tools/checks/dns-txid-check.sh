@@ -42,8 +42,8 @@
 set -e
 cd "$(dirname "$0")/../.."
 
-TEST_C=$(mktemp /tmp/test-dns-txid-XXXXXX.c)
-trap "rm -f $TEST_C /tmp/test-dns-txid" EXIT
+dir=$(mktemp -d); trap 'rm -rf "$dir"' EXIT
+TEST_C="$dir/test-dns-txid.c"
 
 cat > "$TEST_C" <<'EOTEST'
 #include <stdio.h>
@@ -129,8 +129,8 @@ int main(void) {
 }
 EOTEST
 
-clang -o /tmp/test-dns-txid "$TEST_C" 2>&1 || { echo "FAIL: could not compile DNS txid test"; exit 1; }
-/tmp/test-dns-txid || exit 1
+clang -o "$dir/test-dns-txid" "$TEST_C" 2>&1 || { echo "FAIL: could not compile DNS txid test"; exit 1; }
+"$dir/test-dns-txid" || exit 1
 
 # Second part: the real fix must actually be present in drivers/net.c, not
 # just plausible in a reimplementation -- dns_resolve must (a) send a

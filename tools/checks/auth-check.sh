@@ -38,8 +38,9 @@ cd "$(dirname "$0")/../.."
 # kernel/auth_kdf.c and the vendored BearSSL SHA-256/HMAC it sits on are
 # compiled natively alongside, so the PBKDF2 bytes the vectors pin are the
 # same ones the kernel links.
+dir=$(mktemp -d); trap 'rm -rf "$dir"' EXIT
 clang -O2 -Wall -Wextra -Itools/auth-host -Ikernel -Ithird_party/bearssl/inc -Ithird_party/bearssl/src \
-    -o /tmp/jt-auth-host tools/auth-host/main.c kernel/auth_kdf.c \
+    -o "$dir/auth-host" tools/auth-host/main.c kernel/auth_kdf.c \
     third_party/bearssl/src/sha2small.c third_party/bearssl/src/hmac.c \
     third_party/bearssl/src/dec32be.c third_party/bearssl/src/enc32be.c
-/tmp/jt-auth-host
+"$dir/auth-host"

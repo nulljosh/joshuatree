@@ -67,6 +67,7 @@ The Terminal has a zsh style prompt, `joshua@tree % `. Each of the two sessions 
 | `write NAME.EXT TEXT`, `rm NAME`, `mkdir NAME` | Make, remove or create files inside `JT/` (8.3 names) |
 | `browse ADDRESS`, `open`, `back`, `forward`, `reload`, `links`, `more`, `find` | The text browser |
 | `fetch URL` | Save any address to your Downloads folder |
+| `ping HOST`, `traceroute HOST` | Ask a machine to answer, or name each router on the way to it (also in the PC's text shell) |
 | `shasum URL` | Download an address without keeping it: its status, size, time and SHA-256 (21.1.0) |
 | `history`, `history WORDS`, `history top`, `history clear` | Recent pages |
 | `cookies`, `cookies clear` | Cookies a site asked to keep |
@@ -136,7 +137,7 @@ sudo cat jt/home/bob/NOTE.TXT    # another person's folder, as admin
 
 Samantha needs no Mac. The Pi sends your question straight to the AI service over its own HTTPS and runs her actions itself. By default that is Turing's hosted Samantha, `turing.jaybulb.com`, which needs no key and spends no Claude credit. With no internet she answers from a small model on the card, once you have downloaded it: Settings, Samantha, Download (about 580 MB with her hearing, on a 4 GB Pi). It knows less than the hosted one and gets more wrong. While she thinks the desktop carries on. The Pi itself does sums, also in words (`sam nine plus ten`), and looks up the weather, here or in a town you name (`sam weather in langley`).
 
-To use another service, put `JT/SAMANTHA.TXT` on the card. It has a `url=https://HOST/PATH` line and, if the service needs one, a `token=` line. The service must take the chat shape Turing's servers take (`/api/chat` or `/v1/chat/completions`). For another provider's model, add a `model=NAME` line. Without it the Pi asks for `samantha`. `tools/flash-pi.sh` writes the file from `~/.config/joshuatree/samantha.txt` (`chmod 600` it, never commit it). The token is never printed.
+To use another service, put `JT/SAMANTHA.TXT` on the card. It has a `url=https://HOST/PATH` line and, if the service needs one, a `token=` line. The service must take the chat shape Turing's servers take (`/api/chat` or `/v1/chat/completions`). For another provider's model, add a `model=NAME` line. Without it the Pi asks for `samantha`. To go back to the hosted Samantha and forth, open Settings, Samantha and press P, or click With the internet. Each change starts a new conversation, so one service never gets what you said to the other. `tools/flash-pi.sh` writes the file from `~/.config/joshuatree/samantha.txt` (`chmod 600` it, never commit it). The token is never printed.
 
 - `sam QUESTION` returns the prompt at once. The prompt says `thinking...` until her answer prints above it.
 - `sam` alone opens a chat view. Enter sends. Esc or `/quit` goes back to the shell.
@@ -192,6 +193,7 @@ Samantha can act on the Pi. She does it with action lines at the end of an answe
 | `[[minimize]]` | Puts the app in front into the Dock, as its yellow dot does. It never closes an app |
 | `[[switch]]` | Brings the next app window to the front, as Cmd+Tab does. It never closes a window |
 | `[[restore]]` | Brings a minimized app window back from the Dock. It never closes a window |
+| `[[close]]` | Closes the app window in front, as its red dot does. An app that does not stop within a quarter second is ended |
 | `[[say TEXT]]` | Says it out loud through the jack |
 | `[[led blink]]` | Blinks the green light (not on QEMU) |
 | `[[open APP]]` | Opens an app by name |
@@ -342,7 +344,7 @@ Send the exact lines you see, even if they look like garbage. Garbage means the 
 
 Files you write are still there after a reboot. The OS writes only inside `JT/`, and it refuses any file the firmware boots from (`bootcode.bin`, `start*.elf`, `fixup*.dat`, `.dtb`, `config.txt`, `cmdline.txt`, `kernel*.img`, `armstub*`, and the `overlays` folder).
 
-Files, the first tile in the dock, shows the same folder. Its sidebar always has Home, Desktop, Documents, Music and Movies, and it makes the missing ones on the card the first time it opens (Documents is `JT/DOCS`). Music plays what is in `JT/MUSIC`.
+Files, the first tile in the dock, shows the same folder. Its sidebar always has Home, Desktop, Documents, Music and Movies, and it makes the missing ones on the card the first time it opens (Documents is `JT/DOCS`). Music plays what is in `JT/MUSIC`. Press 2 to see a folder as icons and 1 for the list, or use the two buttons at the top right.
 
 Enter, or a second click, opens any file right there: text of any name, a JPEG or PNG, a film's first picture, a WAV's shape or an MP3's title, and the bytes of anything else. Up and Down scroll it and Backspace closes it. Enter again plays a sound in Music or a film in Movies.
 

@@ -393,6 +393,8 @@ p,li,.sub{text-wrap:pretty}
   .sam-section { --fg: #f4f3ec; --sub: #c3b6a4; --border: #4a3a2f; box-sizing: border-box; width: calc(100% - 24px); max-width: 1416px; margin: var(--s64) auto; padding: var(--s96) 20px; border-radius: 28px; background: #261a13; color: var(--fg); }
   .sam-grid { max-width: 1080px; margin-inline: auto; }
   @media (prefers-color-scheme: dark) { .sam-section { background: #221a14; } }
+  /* More contrast, for the parts that set their own colours: Samantha's text, the edges of the two big Pi tiles and of the demo's chat box. */
+  @media (prefers-contrast: more) { .sam-section { --sub: var(--fg); } #pi .tile:nth-child(-n+2), #demo-composer input { border-color: var(--border); } }
   #pi, .apps-section { max-width: 1120px; }
   .sam-section h2, .film-section h2 { font-size: var(--t36); line-height: var(--lh36); font-weight: 600; letter-spacing: -0.02em; text-align: center; margin: 0 0 12px; }
   .sam-section > .sub, .film-section > .sub { text-align: center; color: var(--sub); font-size: var(--t17); line-height: var(--lh17); letter-spacing: var(--tr17); max-width: 46ch; margin: 0 auto 40px; text-wrap: balance; }
@@ -882,7 +884,7 @@ p,li,.sub{text-wrap:pretty}
   <div class="hero-card">
     <div class="hero-shot">
       <picture><source media="(max-width: 900px)" srcset="hero/desktop-phone.webp"><img src="hero/desktop.webp" alt="The Joshua Tree desktop: glass dunes at dusk, the menu bar and the dock" width="1920" height="1080" fetchpriority="high"></picture>
-      <video class="hero-film" id="hero-film" muted loop playsinline preload="none" width="1920" height="1080" data-cues='[[0.0, "open files"], [5.53, "play depths"], [22.97, "play vancouver vice"], [29.17, "open notes"], [35.63, "ctrl and an arrow"], [39.5, "open weather"], [43.9, "open calendar"], [51.63, "play bricks"], [63.63, "ask samantha"], [74.1, "open stocks"], [80.27, "play chess"], [89.07, "open jmux"], [95.5, "play solitaire"], [105.67, "launchpad"], [110.03, "open epiphany"], [116.8, "play hamurapi"], [126.17, "open airwell"], [131.9, "play paddle"], [146.17, "open kernel"], [150.77, "open patois"], [158.43, "play snake"], [169.47, "open scrounger"], [174.03, "open blackcomb"], [185.03, "go dark"]]' aria-label="A film of the desktop: each app opens in turn and is used"></video>
+      <video class="hero-film" id="hero-film" muted loop playsinline preload="none" width="1920" height="1080" data-cues='[[0.0, "open files"], [5.47, "play depths"], [22.9, "play vancouver vice"], [29.1, "open notes"], [35.57, "ctrl and an arrow"], [39.43, "open weather"], [43.83, "open calendar"], [51.57, "play bricks"], [63.57, "ask samantha"], [74.03, "open stocks"], [80.2, "play chess"], [89.0, "open jmux"], [95.43, "play solitaire"], [105.6, "launchpad"], [109.97, "open epiphany"], [116.73, "play hamurapi"], [126.1, "open airwell"], [131.83, "play paddle"], [146.1, "open kernel"], [150.7, "open patois"], [158.37, "play snake"], [169.4, "open scrounger"], [173.97, "open blackcomb"], [184.97, "go dark"]]' aria-label="A film of the desktop: each app opens in turn and is used"></video>
     </div>
     <div class="hero-copy">
       <h1>A computer, <em>from scratch.</em></h1>
@@ -1119,7 +1121,7 @@ p,li,.sub{text-wrap:pretty}
     </div>
   </nav>
   <div class="foot-bar">
-    <p class="foot-meta"><span class="nb">Joshua Tree v<span data-fact="version">30.34.1</span> &middot; Apache License 2.0</span> <span class="sep">&middot;</span> <span class="nb">&copy; 2026 Joshua Trommel</span> <span class="sep">&middot;</span> <span class="nb">Made with <span class="heart">&hearts;</span> in Vancouver, BC</span></p>
+    <p class="foot-meta"><span class="nb">Joshua Tree v<span data-fact="version">30.35.0</span> &middot; Apache License 2.0</span> <span class="sep">&middot;</span> <span class="nb">&copy; 2026 Joshua Trommel</span> <span class="sep">&middot;</span> <span class="nb">Made with <span class="heart">&hearts;</span> in Vancouver, BC</span></p>
   </div>
   <div class="foot-landscape" aria-hidden="true"><canvas></canvas></div>
 </footer>
@@ -1398,7 +1400,7 @@ p,li,.sub{text-wrap:pretty}
   function show() { btn.classList.toggle('paused', held); btn.setAttribute('aria-label', held ? 'Play the film' : 'Pause the film'); }
   function run() {
     if (held || !inView || busy) { film.pause(); return; }
-    if (!film.src) film.src = matchMedia('(max-width: 900px)').matches ? 'hero/demo-phone.mp4?v=3a48900e04' : 'hero/demo.mp4?v=7cd05c96c3';
+    if (!film.src) film.src = matchMedia('(max-width: 900px)').matches ? 'hero/demo-phone.mp4?v=6dfa20b1f6' : 'hero/demo.mp4?v=8309c64e48';
     film.play().catch(function (e) { if (e.name === 'NotAllowedError') { held = true; show(); } });   // a browser that blocks autoplay: the button starts it. Scrolled past while it loads is no such block
   }
   film.addEventListener('playing', function () { film.classList.add('on'); });

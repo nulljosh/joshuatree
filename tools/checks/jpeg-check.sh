@@ -15,12 +15,11 @@ set -e
 cd "$(dirname "$0")/../.."
 make -s kernel.elf
 python3 tools/gen/gen_jpeg_testdata.py >/dev/null
-clang -O2 -Wall -Wextra -Itools/jpeg-host -Idrivers -o /tmp/jt-jpeg-host tools/jpeg-host/main.c drivers/jpeg.c
-HOST_OUT=$(/tmp/jt-jpeg-host)
-
-WORKDIR=$(mktemp -d /tmp/jt-jpeg-XXXX)
+WORKDIR=$(mktemp -d)
 trap 'rm -rf "$WORKDIR"' EXIT
 LOG="$WORKDIR/serial"
+clang -O2 -Wall -Wextra -Itools/jpeg-host -Idrivers -o "$WORKDIR/jpeg-host" tools/jpeg-host/main.c drivers/jpeg.c
+HOST_OUT=$("$WORKDIR/jpeg-host")
 
 send() {
     local s="$1" i c
