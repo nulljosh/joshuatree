@@ -52,6 +52,7 @@ CASES = [   # reply -> printed text, actions as "kind:text"
     ("Done.\n[[minimize]]\n[[minimizex]]", "Done.", ["30:", "0:minimizex"]),   # 34: the window in front to the Dock; a longer name is unknown
     ("Next.\n[[switch]]\n[[switchx]]", "Next.", ["31:", "0:switchx"]),   # 30.33.0: the next app window to the front; a longer name is unknown
     ("Done.\n[[close]]\n[[closex]]", "Done.", ["33:", "0:closex"]),   # 36: the app window in front closes, as its red dot does; a longer name is unknown
+    ("Done.\n[[fill]]\n[[fillx]]", "Done.", ["34:", "0:fillx"]),   # 30.36.0: the app window in front fills the desktop, as its green dot does; a longer name is unknown
 ]
 harness = m.group(0) + r"""
 #include <stdio.h>
@@ -64,6 +65,7 @@ void minimize_act(const char *q, unsigned n) { (void)q; (void)n; }
 void switch_act(const char *q, unsigned n) { (void)q; (void)n; }
 void restore_act(const char *q, unsigned n) { (void)q; (void)n; }
 void close_act(const char *q, unsigned n) { (void)q; (void)n; }
+void fill_act(const char *q, unsigned n) { (void)q; (void)n; }
 int main(int argc, char **argv) {
     {   /* [[save]]'s helpers: the first fenced block, and a name the person typed */
         const char *r = "Here.\n```c\nint x;\n```\nmore"; unsigned at = 0, l = code_block(r, (unsigned)strlen(r), &at);
@@ -154,6 +156,60 @@ with tempfile.TemporaryDirectory() as d:
     said = subprocess.run([exe], capture_output=True, text=True, check=True).stdout.strip()
     if said:
         print("FAIL: [[close]]: " + said.replace("\n", "; ")); sys.exit(1)
+# 30.36.0: [[fill]] fills the desktop with the window in front, puts it back the next time, and gives a game the whole screen, as the green dot does. The real win_zoom and app_fill_front, over a small window list.
+win_src = open("arch/arm64/windows.c").read()
+zo = re.search(r"^static int win_zoom\(int t\) \{.*?^\}\n", win_src, re.S | re.M)
+fi = re.search(r"^int app_fill_front\(void\) \{.*?^\}\n", win_src, re.S | re.M)
+if not zo or not fi:
+    print("FAIL: no win_zoom and app_fill_front in arch/arm64/windows.c"); sys.exit(1)
+fill_harness = r"""
+#include <stdio.h>
+#define WT_APP 2
+#define APP_SLOTS 2
+#define MENUBAR_H 24
+#define UWIN_MAX 0x1000000UL
+struct user_app { const char *name; };
+struct app { unsigned slot; const struct user_app *cur; unsigned long wbytes; int rc[4]; };
+static const struct user_app game = { "vice" }, notes = { "notes" };
+static struct app apps[APP_SLOTS] = { { 0, &game, 1, { 10, 40, 500, 400 } }, { 1, &notes, 1, { 100, 60, 420, 320 } } }, *ap = apps;
+#define app_cur (ap->cur)
+static int zoom_was[2 + APP_SLOTS][4], desk_full, app_front, app_top = -1, spot_live, con_quiet;
+static unsigned fb_w = 960;
+static unsigned window_scale(void) { return 1; }
+static int sg(int v) { return v; }
+static int gui_dock_band_top(void) { return 500; }
+static int *win_rc(int t, int i) { (void)t; return &ap->rc[i]; }
+static void win_set(int t, int x, int y, int w, int h) { (void)t; ap->rc[0] = x; ap->rc[1] = y; ap->rc[2] = w; ap->rc[3] = h; }
+static int win_target(void) { return spot_live ? -1 : app_front ? WT_APP : 0; }
+static void uart_puts(const char *s) { (void)s; } static void uart_putc(char c) { (void)c; } static void uart_dec(unsigned v) { (void)v; }
+static int full_game(const char *n) { return n[0] == 'v'; }
+static int full_toggle(void) { desk_full = (int)ap->slot + 1; return 1; }
+static void full_leave(void) { desk_full = 0; }
+""" + zo.group(0) + fi.group(0) + r"""
+static int at(const struct app *a, int x, int y, int w, int h) { return a->rc[0] == x && a->rc[1] == y && a->rc[2] == w && a->rc[3] == h; }
+int main(void) {
+    if (app_fill_front()) puts("no window in front, and it said it filled one");
+    app_front = 1; app_top = 1; spot_live = 1;
+    if (app_fill_front() || !at(&apps[1], 100, 60, 420, 320)) puts("Spotlight was over the window, and it changed");
+    spot_live = 0; ap = apps;
+    if (app_fill_front() != 1 || !at(&apps[1], 0, 32, 960, 446)) puts("the window in front did not fill the desktop");
+    if (app_fill_front() != 2 || !at(&apps[1], 100, 60, 420, 320)) puts("the second time did not put the window back");
+    if (!at(&apps[0], 10, 40, 500, 400) || desk_full) puts("the window behind changed");
+    app_top = 0;
+    if (app_fill_front() != 1 || desk_full != 1) puts("a game did not take the whole screen");
+    if (app_fill_front() != 2 || desk_full) puts("a game did not give the screen back");
+    return con_quiet > 1;
+}
+"""
+with tempfile.TemporaryDirectory() as d:
+    c, exe = os.path.join(d, "f.c"), os.path.join(d, "f")
+    open(c, "w").write(fill_harness)
+    cc = subprocess.run(["clang", "-O2", "-Wall", "-Wextra", "-Werror", c, "-o", exe], capture_output=True, text=True)
+    if cc.returncode:
+        print("FAIL: app_fill_front does not compile on the host\n" + cc.stderr); sys.exit(1)
+    said = subprocess.run([exe], capture_output=True, text=True, check=True).stdout.strip()
+    if said:
+        print("FAIL: [[fill]]: " + said.replace("\n", "; ")); sys.exit(1)
 with tempfile.TemporaryDirectory() as d:
     c, exe = os.path.join(d, "t.c"), os.path.join(d, "t")
     open(c, "w").write(harness)

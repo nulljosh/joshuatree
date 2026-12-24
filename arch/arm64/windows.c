@@ -327,14 +327,16 @@ static void win_resize_to(int lx, int ly) {   /* the pointer is at (lx, ly): the
    fresh window never reaches a stale one. */
 static int zoom_was[2 + APP_SLOTS][4];
 void desktop_wall_changed(void);
-static void win_zoom(int t) {
+static int win_zoom(int t) {   /* 1 when it filled the space, 2 when it put the window back */
     int s = (int)window_scale(), top = sg(MENUBAR_H) / s + 8, sw = (int)fb_w / s, h = gui_dock_band_top() - 22 - top;
     if (t == WT_APP && (unsigned long)(sw - 16) * (unsigned)(h - 40) * 4 > UWIN_MAX) h = (int)(UWIN_MAX / 4 / (unsigned)(sw - 16)) + 40;   /* the app's buffer must fit its mapped window, as a corner drag */
     int *was = zoom_was[t == WT_APP ? 2 + (int)ap->slot : t];
-    if (*win_rc(t, 0) == 0 && *win_rc(t, 1) == top && *win_rc(t, 2) == sw && *win_rc(t, 3) == h && was[2]) win_set(t, was[0], was[1], was[2], was[3]);
+    int back = *win_rc(t, 0) == 0 && *win_rc(t, 1) == top && *win_rc(t, 2) == sw && *win_rc(t, 3) == h && was[2];
+    if (back) win_set(t, was[0], was[1], was[2], was[3]);
     else { for (int i = 0; i < 4; i++) was[i] = *win_rc(t, i); win_set(t, 0, top, sw, h); }
     con_quiet = 1; uart_puts("window fill "); uart_dec((unsigned)*win_rc(t, 0)); uart_putc(','); uart_dec((unsigned)*win_rc(t, 1)); uart_putc(' ');
     uart_dec((unsigned)*win_rc(t, 2)); uart_putc('x'); uart_dec((unsigned)*win_rc(t, 3)); uart_putc('\n');
+    return back ? 2 : 1;
 }
 /* 30.22.0, the whole screen (Joshua, of Vancouver Vice: "it's still a window so not true full screen obviously"). The app's
    window is made as much bigger than the screen as its frame is thick, so its content is the screen and the frame falls off
@@ -379,6 +381,14 @@ static int full_game(const char *n) {   /* the apps whose green dot means this *
     static const char *const g[] = { "vice", "depths", "bricks", "paddle", "snake", "burrow", "movies" };
     for (unsigned i = 0; i < sizeof g / sizeof *g; i++) { unsigned k = 0; while (n[k] && n[k] == g[i][k]) k++; if (!n[k] && !g[i][k]) return 1; }
     return 0;
+}
+int app_fill_front(void) {   /* 30.36.0: Samantha's [[fill]], as the green dot does it: 1 filled, 2 put back, 0 when no app window is in front */
+    if (desk_full) { full_leave(); return 2; }
+    if (!app_front || app_top < 0 || !apps[app_top].wbytes) return 0;
+    ap = &apps[app_top];
+    if (win_target() != WT_APP) return 0;   /* Spotlight, or a window of the desktop's own, is over it */
+    if (full_game(app_cur->name) && full_toggle()) return 1;
+    return win_zoom(WT_APP);
 }
 void drag_end(void) {
     if (!drag_on && !rs_on) return;
