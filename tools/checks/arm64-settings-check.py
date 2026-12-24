@@ -209,6 +209,10 @@ int main(void) {
     settings_set_theme(0); assert(!settings_kept(SP_THEME)); focus_set(0); assert(!settings_kept(SP_FOCUS));   /* changed and not saved */
     settings_save(); assert(settings_kept(SP_THEME) && settings_kept(SP_FOCUS)); focus_set(1); settings_save(); focus_set(0); settings_load(); assert(focus_on == 1);
     card = 0; assert(!settings_kept(SP_THEME)); card = 1; focus_set(0);
+    /* 30.35.0: who answers online round-trips as hosted=1, no line at all when it is the card's own service, and the longest file fits */
+    vol = 100; settings_set_dock(25); focus_set(1); sam_hosted = 1; settings_save(); assert(file_len <= 128 && !memcmp(file + file_len - 9, "hosted=1\n", 9));
+    sam_hosted = 0; settings_load(); assert(sam_hosted == 1);
+    sam_hosted = 0; settings_save(); settings_load(); assert(sam_hosted == 0); focus_set(0);
     puts("PASS: settings.c file text, bounded parsing, load, save, the no-card case and each person's own wallpaper");
     return 0;
 }

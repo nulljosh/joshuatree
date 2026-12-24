@@ -609,10 +609,12 @@ static const char SAM_SYSTEM[] =   /* tools/checks/pi-actions-check.py: names ev
     "calc for arithmetic, status when asked about the Pi, save when asked to write code or a file under a name. "
     "Nothing else you can do changes a file; if a task would need to, ask first and explain what would change.";
 static struct samd_service svc;      /* sam_service's answer */
+static const struct samd_service *turn_sv;   /* the service this question goes to, however Settings turns meanwhile */
+extern int sam_hosted;               /* settings.c, 30.35.0: the hosted Samantha was picked over the card's service */
 static const struct samd_service *sam_service(void) {   /* where `sam` asks, or 0 when there is no service (a plain QEMU build) */
     tok_load();
-    if (card_svc_ok) return &card_svc;
-    if (card_svc_bad) return 0;          /* the card named a service it got wrong: the conversation never goes to the default */
+    if (card_svc_ok && !(sam_hosted && HOSTED_HOST[0])) return &card_svc;
+    if (card_svc_bad) return 0;         /* the card named a service it got wrong: the conversation never goes to the default */
     const char *h = HOSTED_HOST; unsigned k = 0;
     if (!h[0]) return 0;
     for (; h[k] && k < SAMD_HOST_MAX - 1; k++) svc.host[k] = h[k];
@@ -622,7 +624,10 @@ static const struct samd_service *sam_service(void) {   /* where `sam` asks, or 
     svc.port = SAM_HOSTED_PORT; svc.token_n = 0; svc.token[0] = 0;
     return &svc;
 }
-static int sam_named(void) { tok_load(); return card_svc_ok || SAM_HOSTED_HOST[0]; }   /* the service was chosen, not the default */
+static int sam_named(void) { return turn_sv == &card_svc || SAM_HOSTED_HOST[0]; }   /* the service was chosen, not the default */
+/* 30.35.0, sam_ui.h's picker: 0 when there is nothing to pick (the card names no service), 1 the card's service, 2 the hosted Samantha */
+int ask_provider(void) { tok_load(); return !card_svc_ok || !HOSTED_HOST[0] ? 0 : sam_hosted ? 2 : 1; }
+const char *ask_provider_name(void) { return sam_service() != &card_svc ? ASK_DEFAULT_MODEL : card_svc.model[0] ? card_svc.model : card_svc.host; }
 
 /* 16.2.0: a whole program takes her 5 to 40 seconds, so an app gets twice the wait. */
 static int wants_app(void) {
@@ -1567,7 +1572,6 @@ static void say_answer(void) {   /* 16.2.0: an app's program is for plankc, so i
    had answered, and a mouse being called kept Wi-Fi off for as long as she waited for it (Joshua, on the board, 2026-12-14).
    Only the network part runs as the task: sam_begin and sam_next, on the main loop as before, print, run her actions and
    open apps, so nothing of theirs is made in the task's piece of the heap. */
-static const struct samd_service *turn_sv;
 static char turn_reply[REPLY_MAX + 1], *turn_ans;
 static const char *turn_prompt; static unsigned turn_plen;
 static int turn_got, turn_done;   /* the answer's length; the task has ended */
@@ -1596,6 +1600,8 @@ static int sam_begin(const char *q, unsigned n) {   /* 1 when the network is nee
     if (!see_tried && !p_on && l_look(q, n)) { see_hold = 2; see_start(); return 1; }
     k_last[0] = 0;                             /* they have moved on: "forget that" is not the fact any more */
     turn_sv = sam_service();   /* 15.2.0: the card's JT/SAMANTHA.TXT or Turing's hosted Samantha */
+    static int was_hosted;                     /* 30.35.0: another provider was picked, and what was said to the last one is not sent to it */
+    if (was_hosted != sam_hosted) { was_hosted = sam_hosted; for (unsigned c = 0; c < 2; c++) { samd_hist_clear(&contexts[c].hist); contexts[c].direct_state = 0; } }
     if (card_svc_bad) kputs("samantha: JT/SAMANTHA.TXT is not well formed, not used\n");
     if (!turn_sv) { kputs("samantha: no service\n"); return fallback(); }
     if (!net_get_gateway()) {                  /* no DHCP lease, or no card at all */

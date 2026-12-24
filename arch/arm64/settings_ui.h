@@ -380,6 +380,7 @@ int settings_key(unsigned code) {   /* a key down with Settings in front: every 
     if (set_sec == SET_WIFI && wf_focus) return wf_key(code);
     if (set_sec == SET_SAM && sm_view) return sm_mem_key(code);   /* 30.5.0: the list has the keys until Esc */
     if (set_sec == SET_SAM && (code == 50 || code == 106)) { sm_show(1); return 1; }
+    if (set_sec == SET_SAM && code == 25) { sm_ask(); return 1; }   /* 30.35.0: P */
     if (code == 1) settings_close();
     else if (set_sec == SET_USERS && (code == 28 || code == 96 || code == 57 || code == 106)) us_enter();
     else if (set_sec == SET_WIFI && (code == 28 || code == 96 || code == 57 || code == 106 || code == 15)) wf_enter();
@@ -406,7 +407,7 @@ void settings_click(int lx, int ly) {   /* a click inside the window (the close 
     if (set_sec == SET_BT) { bp_click(lx, ly, cx, cy); return; }
     if (set_sec == SET_LANG) { lg_click(lx, ly, cx, cy); return; }
     if (set_sec == SET_SAM && sm_view) { sm_mem_click(lx, ly, cx, cy); return; }
-    if (set_sec == SET_SAM) { if (in_box(lx, ly, cx, sm_btn_y(cy), SM_BTN_W, 28)) sm_go(); else if (in_box(lx, ly, cx, cy + 2 * SET_ROW_H, SET_CARD_W, SET_ROW_H)) sm_show(1); return; }
+    if (set_sec == SET_SAM) { if (in_box(lx, ly, cx, sm_btn_y(cy), SM_BTN_W, 28)) sm_go(); else if (in_box(lx, ly, cx, cy + 2 * SET_ROW_H, SET_CARD_W, SET_ROW_H)) sm_show(1); else if (in_box(lx, ly, cx, cy + 3 * SET_ROW_H, SET_CARD_W, SET_ROW_H)) sm_ask(); return; }
     if (set_sec == SET_ABOUT && in_box(lx, ly, cx, up_btn_y(cy), UP_BTN_W, 28)) { up_go(); return; }
     for (int r = 0; r < set_rows(set_sec); r++) {
         int ry = cy + r * SET_ROW_H, kind = set_kind(set_sec, r);

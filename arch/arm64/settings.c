@@ -211,6 +211,7 @@ unsigned settings_format(char *out, int vol, int wall, int dock, int mag, int gl
     return n;
 }
 extern int focus_on;                  /* desk.c */
+int sam_hosted;                       /* 30.35.0, Settings, Samantha: 1 asks the hosted Samantha though the card names another service (ask.c) */
 void settings_save(void) {
     char buf[128];   /* 26.24.0: 99 bytes with mouse= and natural= */
     int mine = 0;
@@ -232,6 +233,7 @@ void settings_save(void) {
     for (const char *p = "natural="; *p; p++) buf[n++] = *p;
     buf[n++] = (char)('0' + natural); buf[n++] = '\n';
     if (focus_on) for (const char *p = "focus=1\n"; *p; p++) buf[n++] = *p;   /* 30.8.0: 107 bytes with it */
+    if (sam_hosted) for (const char *p = "hosted=1\n"; *p; p++) buf[n++] = *p;   /* 30.35.0: 118 at most with it */
     if (!sudo_may_write()) { saved_state = mine ? 2 : -2; return; }     /* 4.10.0: only an admin saves the rest; anyone else's lasts until restart */
     saved_state = sd_ready() && sd_write(SET_FILE, buf, n) == 1 ? 1 : -1;
     if (saved_state == 1) card_wall = wall_pick;
@@ -310,6 +312,7 @@ void settings_load(void) {
         if (i + 9 < got + 1 && key_is(buf + i, 8, "natural=") && (buf[i + 8] == '0' || buf[i + 8] == '1')) settings_set_natural(buf[i + 8] - '0');
     }
     for (int i = 0; i + 7 < got; i++) if ((!i || buf[i - 1] == '\n') && key_is(buf + i, 7, "focus=1")) focus_on = 1;   /* 30.8.0; the menu bar is painted after this on the Pi, and by the repaint below on QEMU */
+    for (int i = 0; i + 8 < got; i++) if ((!i || buf[i - 1] == '\n') && key_is(buf + i, 8, "hosted=1")) sam_hosted = 1;   /* 30.35.0 */
     int theme0 = ui_theme, pick0 = theme_pick, focus0 = 0;
     for (int i = 0; i + 7 < got; i++)   /* 18.12.0: theme=N, the same way */
         if ((!i || buf[i - 1] == '\n') && key_is(buf + i, 6, "theme=") && buf[i + 6] >= '0' && buf[i + 6] < '0' + THEME_PICKS) settings_set_theme(buf[i + 6] - '0');

@@ -17,6 +17,8 @@ Headless QEMU, keys through QMP, the answers read off the UART.
      the stub's port, token=, model=): the Pi asks that path for that model with "Authorization: Bearer TOKEN", reads OpenAI's reply shape,
      and never prints the token. Needs mtools; skipped (with a line) without them.
   3. A card whose SAMANTHA.TXT does not parse (an http:// url): `sam` says so, asks nobody, and never prints the file.
+  4. 30.35.0: a card that names a service, in a build that has a hosted one: P in Settings, Samantha turns to the hosted one,
+     which gets neither the card's token nor the conversation so far, and it is still picked after a restart.
 Skips (exit 0) when clang's aarch64 target, ld.lld, openssl or qemu-system-aarch64 is missing.
 --live (18.2.1, live-smoke.yml, daily): instead of the stub, the Pi's own path to the real Turing: a build that names
 turing.jaybulb.com:443 with only the public roots, real DNS and HTTPS through QEMU's network, `sam` asked the capital
@@ -224,6 +226,39 @@ try:
             check("a SAMANTHA.TXT that does not parse is said, nobody is asked, the file never shows",
                   "samantha: JT/SAMANTHA.TXT is not well formed, not used" in out[m:] and not seen and TOKEN not in out
                   and "http://10.0.2.2" not in out, out[m:][-300:])
+        finally: b.close()
+
+        # ---- 4. the picker in Settings, Samantha: the card's service or the hosted one ----
+        build(service=True)
+        b = Boot("pick", card)
+        try:
+            del seen[:]; script[:] = ["From the card."]
+            m = b.ask("sam hello there"); b.wait_for(r"sam: From the card|did not answer|said \d+|no service", 60, m)
+            check("30.35.0: a card that names a service is asked first", len(seen) == 1 and seen[0][0] == "/v1/chat/completions", [r[0] for r in seen])
+            m = len(b.uart()); b.cmd("send-key", keys=[{"type": "qcode", "data": "f1"}]); time.sleep(0.12)
+            b.ask("settings"); b.wait_for("settings open", 10, m)
+            for _ in range(12):   # down to Samantha, the last section
+                if "settings section 10 Samantha" in b.uart()[m:]: break
+                b.cmd("send-key", keys=[{"type": "qcode", "data": "down"}]); time.sleep(0.3)
+            b.cmd("send-key", keys=[{"type": "qcode", "data": "p"}])
+            check("30.35.0: P in Settings, Samantha picks the hosted one and saves it",
+                  b.wait_for(r"settings sam asks Samantha\n(?s:.*)settings saved", 10, m), b.uart()[m:][-300:])
+            b.cmd("send-key", keys=[{"type": "qcode", "data": "esc"}]); time.sleep(0.5)
+            b.cmd("send-key", keys=[{"type": "qcode", "data": "f2"}]); time.sleep(0.8)
+            del seen[:]; script[:] = ["From the host."]
+            m = b.ask("sam and again"); b.wait_for(r"sam: From the host|did not answer|said \d+|no service", 60, m)
+            req = seen[0] if seen else ("", {}, "")
+            check("30.35.0: then the hosted one is asked, without the card's token, model or the conversation the other had",
+                  req[0] == "/api/chat" and "Authorization" not in req[1] and '"model":"samantha"' in req[2]
+                  and [x.get("role") for x in msgs_of(req)] == ["system", "user"] and "hello there" not in req[2], (req[0], list(req[1]), msgs_of(req)[1:]))
+            check("the token never reaches the UART there either", TOKEN not in b.uart())
+            time.sleep(1)
+        finally: b.close()
+        b = Boot("picked", card)
+        try:
+            del seen[:]; script[:] = ["Still the host."]
+            m = b.ask("sam and again"); b.wait_for(r"sam: Still the host|did not answer|said \d+|no service", 60, m)
+            check("30.35.0: the pick survives a restart", len(seen) == 1 and seen[0][0] == "/api/chat", [r[0] for r in seen])
         finally: b.close()
 finally:
     subprocess.run(["make", "-C", arch, "clean"], capture_output=True)
