@@ -382,7 +382,7 @@ static int full_game(const char *n) {   /* the apps whose green dot means this *
     for (unsigned i = 0; i < sizeof g / sizeof *g; i++) { unsigned k = 0; while (n[k] && n[k] == g[i][k]) k++; if (!n[k] && !g[i][k]) return 1; }
     return 0;
 }
-int app_fill_front(void) {   /* 30.36.0: Samantha's [[fill]], as the green dot does it: 1 filled, 2 put back, 0 when no app window is in front */
+int app_fill_front(void) {   /* 30.37.0: Samantha's [[fill]], as the green dot does it: 1 filled, 2 put back, 0 when no app window is in front */
     if (desk_full) { full_leave(); return 2; }
     if (!app_front || app_top < 0 || !apps[app_top].wbytes) return 0;
     ap = &apps[app_top];

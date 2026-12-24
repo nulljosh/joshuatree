@@ -352,7 +352,7 @@ void minimize_act(const char *q, unsigned n);   /* below, 34: the app in front g
 void switch_act(const char *q, unsigned n);     /* below, 30.33.0: the next app window comes to the front */
 void restore_act(const char *q, unsigned n);    /* below, 35: a minimized app window comes back from the Dock */
 void close_act(const char *q, unsigned n);      /* below, 36: the app window in front closes, as its red dot does */
-void fill_act(const char *q, unsigned n);       /* below, 30.36.0: the app window in front fills the desktop, as its green dot does */
+void fill_act(const char *q, unsigned n);       /* below, 30.37.0: the app window in front fills the desktop, as its green dot does */
 static const struct plugin plugins[] = {
     { "nimble", "QUESTION", "web answer with sources", nimble_say },
     { "shortcut", "NAME = CMD; CMD", "save a shortcut", shortcut_act },
@@ -976,7 +976,7 @@ void restore_act(const char *q, unsigned n) { (void)q; (void)n; act_said("restor
 int app_close_front(void);   /* appwin.c: the app in front gets its red dot's close click */
 void close_act(const char *q, unsigned n) { (void)q; (void)n; act_said("close", app_close_front() ? "It is closing." : "No app window is in front."); }   /* 36 */
 int app_fill_front(void);   /* windows.c: the app in front fills the desktop, or goes back to its size */
-void fill_act(const char *q, unsigned n) { (void)q; (void)n; int r = app_fill_front(); act_said("fill", r == 1 ? "It fills the screen." : r ? "It is back to its own size." : "No app window is in front."); }   /* 30.36.0 */
+void fill_act(const char *q, unsigned n) { (void)q; (void)n; int r = app_fill_front(); act_said("fill", r == 1 ? "It fills the screen." : r ? "It is back to its own size." : "No app window is in front."); }   /* 30.37.0 */
 void menubar_notify(const char *message);      /* desk.c */
 static unsigned turn_step;                     /* her answers to this question so far */
 #include "samplan.h"     /* 30.7.0: several things asked at once, done and checked one by one */

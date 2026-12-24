@@ -52,7 +52,7 @@ CASES = [   # reply -> printed text, actions as "kind:text"
     ("Done.\n[[minimize]]\n[[minimizex]]", "Done.", ["30:", "0:minimizex"]),   # 34: the window in front to the Dock; a longer name is unknown
     ("Next.\n[[switch]]\n[[switchx]]", "Next.", ["31:", "0:switchx"]),   # 30.33.0: the next app window to the front; a longer name is unknown
     ("Done.\n[[close]]\n[[closex]]", "Done.", ["33:", "0:closex"]),   # 36: the app window in front closes, as its red dot does; a longer name is unknown
-    ("Done.\n[[fill]]\n[[fillx]]", "Done.", ["34:", "0:fillx"]),   # 30.36.0: the app window in front fills the desktop, as its green dot does; a longer name is unknown
+    ("Done.\n[[fill]]\n[[fillx]]", "Done.", ["34:", "0:fillx"]),   # 30.37.0: the app window in front fills the desktop, as its green dot does; a longer name is unknown
 ]
 harness = m.group(0) + r"""
 #include <stdio.h>
@@ -156,7 +156,7 @@ with tempfile.TemporaryDirectory() as d:
     said = subprocess.run([exe], capture_output=True, text=True, check=True).stdout.strip()
     if said:
         print("FAIL: [[close]]: " + said.replace("\n", "; ")); sys.exit(1)
-# 30.36.0: [[fill]] fills the desktop with the window in front, puts it back the next time, and gives a game the whole screen, as the green dot does. The real win_zoom and app_fill_front, over a small window list.
+# 30.37.0: [[fill]] fills the desktop with the window in front, puts it back the next time, and gives a game the whole screen, as the green dot does. The real win_zoom and app_fill_front, over a small window list.
 win_src = open("arch/arm64/windows.c").read()
 zo = re.search(r"^static int win_zoom\(int t\) \{.*?^\}\n", win_src, re.S | re.M)
 fi = re.search(r"^int app_fill_front\(void\) \{.*?^\}\n", win_src, re.S | re.M)
