@@ -122,7 +122,7 @@ sudo cat jt/home/bob/NOTE.TXT    # another person's folder, as admin
 
 - **Calendar, Clock, Stocks, Weather, Notes, Reminders, Music, Books, Calculator, Brick.** Each opens from Spotlight or the Launchpad.
 - **Notes.** Plain text in `JT/NOTES/`. Saves a second or two after you stop typing.
-- **Books.** Reads `.TXT` files in `JT/BOOKS/`. Right or Space turns a page. F finds words, and Enter goes on to the next place. In a plain text Bible, C lists its books: the arrows or a number pick the chapter, and Enter opens it. A book can be up to 6 MB on the Pi, room for the whole King James Bible, and 3 MB on a PC.
+- **Books.** Reads `.TXT` files in `JT/BOOKS/`. Right or Space turns a page. F finds words, and Enter goes on to the next place. In a plain text Bible, C lists its books: the arrows or a number pick the chapter, and Enter opens it. A book can be up to 6 MB on the Pi, room for the whole King James Bible, and 3 MB on a PC. `tools/flash-pi.sh` downloads that Bible and puts it on the card as `KJV.TXT`.
 - **Music.** Plays `.WAV` and `.MP3` from `JT/` and `JT/MUSIC/`. Space plays and pauses. Left and Right seek. N and P skip. S shuffles, R repeats. Songs over 3 MB are refused.
 - **Blackcomb (the browser).** Tab picks the next link, Enter follows it. Ctrl+L or a letter starts a new address. Cmd+T opens a tab. The star saves a page as a bookmark. Type `mail:` in the address bar for your inbox. Pages have no JavaScript and no images in the text browser. HTTPS checks against Mozilla's root list. A site signed by anyone else fails on purpose.
 - **Photos.** Shows `.JPG` files in a `PHOTOS` folder. Enter opens one, then r, b and + edit it. Edits are kept. 0 undoes them.

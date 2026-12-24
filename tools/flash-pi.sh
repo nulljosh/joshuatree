@@ -16,7 +16,8 @@
 # .bak before it is replaced.
 #
 # FLASH_PI_FW=dir uses firmware files already in dir (the check uses
-# this, no network). FLASH_PI_NO_EJECT=1 leaves the card mounted.
+# this, no network). FLASH_PI_KJV=file is the same for the Bible's text.
+# FLASH_PI_NO_EJECT=1 leaves the card mounted.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -51,6 +52,19 @@ if [ "$missing" = 1 ]; then
     rm -rf "$FW"; mkdir -p "$(dirname "$FW")"; mv "$tmp" "$FW"
 fi
 
+# 30.38.0: the King James Bible for Books, Project Gutenberg's plain text (eBook 10) with its licence inside, fetched once into
+# build/ and never committed. No network, or a page that is not the book, and the card goes without: the flash carries on.
+KJV="${FLASH_PI_KJV:-build/books/KJV.TXT}"
+if [ ! -s "$KJV" ] && [ -z "${FLASH_PI_KJV:-}" ] && [ ! -e "$CARD/JT/BOOKS/KJV.TXT" ]; then
+    tmp=$(mktemp)
+    if curl -sSfL --max-time 180 -o "$tmp" https://www.gutenberg.org/cache/epub/10/pg10.txt \
+        && [ "$(wc -c < "$tmp")" -gt 4000000 ] && [ "$(wc -c < "$tmp")" -le 6291456 ] && grep -q '^1:1 In the beginning' "$tmp"; then
+        mkdir -p "$(dirname "$KJV")"; mv "$tmp" "$KJV"
+    else
+        rm -f "$tmp"
+    fi
+fi
+
 tools/wifi-fw.sh   # CYW43455 firmware into build/wifi-fw/, baked into kernel8.img by the pi target
 tools/bt-fw.sh     # its Bluetooth patch into build/bt-fw/, the same way
 for f in kernel8.img config.txt; do [ -f "$CARD/$f" ] && cp "$CARD/$f" "$CARD/$f.bak"; done
@@ -66,6 +80,9 @@ python3 tools/gen/card-keys.py "$CARD"/JT
 # drop your own copy on the card as JT/BOOKS/JOBS.TXT (docs/GUIDE.md).
 mkdir -p "$CARD"/JT/BOOKS
 cp tools/books/YELLOW.TXT "$CARD"/JT/BOOKS/YELLOW.TXT
+if [ -e "$CARD"/JT/BOOKS/KJV.TXT ]; then :   # a copy already there is never touched
+elif [ -s "$KJV" ]; then cp "$KJV" "$CARD"/JT/BOOKS/KJV.TXT
+else echo "the Bible is not on the card (it could not be downloaded): flash again with a network, or copy one to JT/BOOKS/KJV.TXT"; fi
 
 # 3.7.7: Music's library, JT/MUSIC/. Music on a fresh card showed nothing, so when the folder holds no .WAV or .MP3 it gets the
 # self-made sample HELLO.WAV (tools/gen/sample-song.py, 16 s, three voices). A card with songs is never touched.
