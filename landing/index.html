@@ -393,6 +393,8 @@ p,li,.sub{text-wrap:pretty}
   .sam-section { --fg: #f4f3ec; --sub: #c3b6a4; --border: #4a3a2f; box-sizing: border-box; width: calc(100% - 24px); max-width: 1416px; margin: var(--s64) auto; padding: var(--s96) 20px; border-radius: 28px; background: #261a13; color: var(--fg); }
   .sam-grid { max-width: 1080px; margin-inline: auto; }
   @media (prefers-color-scheme: dark) { .sam-section { background: #221a14; } }
+  /* More contrast, for the parts that set their own colours: Samantha's text, the edges of the two big Pi tiles and of the demo's chat box. */
+  @media (prefers-contrast: more) { .sam-section { --sub: var(--fg); } #pi .tile:nth-child(-n+2), #demo-composer input { border-color: var(--border); } }
   #pi, .apps-section { max-width: 1120px; }
   .sam-section h2, .film-section h2 { font-size: var(--t36); line-height: var(--lh36); font-weight: 600; letter-spacing: -0.02em; text-align: center; margin: 0 0 12px; }
   .sam-section > .sub, .film-section > .sub { text-align: center; color: var(--sub); font-size: var(--t17); line-height: var(--lh17); letter-spacing: var(--tr17); max-width: 46ch; margin: 0 auto 40px; text-wrap: balance; }
