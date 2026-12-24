@@ -312,6 +312,13 @@ void app_window_close(void) {
     fb_release();
     cur_show();
 }
+void app_died_notice(const struct user_app *a) {   /* 30.38.0: from app_tick, a fault took this app's window: the menu bar says which, Focus or not */
+    char t[48]; app_title(a, t);
+    unsigned n = 0; while (t[n]) n++;
+    for (const char *s = " stopped working and was closed"; *s && n < sizeof t - 1; s++) t[n++] = *s;
+    t[n] = 0;
+    menubar_notify(t);
+}
 /* ---- 26.23.0: the page Blackcomb shows, kept running. webjs.c starts qjs for a page (userrun_page, main.c); when the page
    draws in 3D, qjs says it is up and stays: its pictures are in its own window buffer, where web.c reads them as it paints, and
    JT_SYS_PAGE (user/jtsys.h) is how the two talk. Only the program in pg_slot may make that call. What the person does waits
