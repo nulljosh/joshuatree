@@ -217,42 +217,12 @@ int shellnet_run(const char *line, char *arg) {
         }
     }
     else if (!strcmp(line, "netscan")) {
-        /* v30: a real, honest connect scan, Kali-flavored in spirit only,
-           not a clone: no SYN-stealth/OS-fingerprint modes, one scan type,
-           a fixed common-port list, exactly what tcp_probe_port actually
-           supports. Same "not a general tool, a real narrow proof" scope
-           as everything else this session, see ROADMAP.md's v30 entry. */
+        /* v30: a connect scan of a fixed list of common ports. 30.38.0: the scan itself is net.c's, shared with the Pi */
+        unsigned int ip = 0;
         if (!*arg) { puts("usage: netscan <host, e.g. 10.0.2.2>\n"); }
         else if (!net_init(0x0A00020F)) { puts("no NIC found (tried RTL8139, NE2000)\n"); }
-        else {
-            unsigned int ip;
-            int have_ip = 0;
-            /* accept a bare dotted-quad directly, skip DNS for the common
-               "scan a LAN host" case; anything else goes through the same
-               DNS path `web`/`nettest` already use. */
-            { unsigned int a=0,b=0,c=0,d=0; int i=0; const char *p=arg; int quad=1;
-              while (*p) { if (*p=='.') i++; else if (*p<'0'||*p>'9') { quad=0; break; } p++; }
-              if (quad && i==3) { unsigned int parts[4]={0,0,0,0}; int pi=0; p=arg;
-                  while (*p) { if (*p=='.') pi++; else parts[pi]=parts[pi]*10+(*p-'0'); p++; }
-                  a=parts[0];b=parts[1];c=parts[2];d=parts[3];
-                  ip = (a<<24)|(b<<16)|(c<<8)|d; have_ip = 1; }
-            }
-            if (!have_ip) have_ip = dns_resolve(arg, 0x0A000203, &ip);
-            if (!have_ip) { puts("could not resolve host\n"); }
-            else {
-                static const unsigned short ports[] = {21,22,23,25,80,443,3306,8080};
-                puts("scanning...\n");
-                for (unsigned int i = 0; i < sizeof(ports)/sizeof(ports[0]); i++) {
-                    char buf[16]; int n = 0; unsigned int v = ports[i];
-                    char tmp[6]; int ti = 0; if (v==0) tmp[ti++]='0'; while (v) { tmp[ti++]='0'+v%10; v/=10; }
-                    while (ti) buf[n++] = tmp[--ti];
-                    buf[n++] = '/'; buf[n++]='t'; buf[n++]='c'; buf[n++]='p'; buf[n++]=' '; buf[n]=0;
-                    puts(buf);
-                    int r = tcp_probe_port(ip, ports[i]);
-                    puts(r == 1 ? "open\n" : r == 0 ? "closed\n" : "filtered\n");
-                }
-            }
-        }
+        else if (!dotted_quad(arg, &ip) && !dns_resolve(arg, 0x0A000203, &ip)) { puts("netscan: cannot find "); puts(arg); puts("\n"); }
+        else net_portscan(ip, puts);
     }
     else if (!strcmp(line, "ping")) {   /* three echoes, one line each, then the count (as the Pi's ping does) */
         unsigned int ip = 0;

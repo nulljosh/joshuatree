@@ -6,6 +6,8 @@ says no reply, so a kernel that always claims success fails.
 30.35.0, traceroute: QEMU's network has no routers in it, so the real drivers/net.c is first built for this machine over a
 pretend card with routers behind it: one that answers, one that never does, one that says unreachable, and errors about
 somebody else's packet or cut short, which must be ignored. Then `traceroute 10.0.2.2` on the Pi, one hop.
+30.38.0, netscan: the same pretend card has one port open, one closed and the rest silent. Then `netscan 10.0.2.2` on the Pi,
+which is this machine, must agree with what is open here, and an address nobody holds is said to be out of reach.
 The QEMU half skips (exit 0) with no aarch64 QEMU.
 """
 import json, os, re, shutil, socket, subprocess, sys, tempfile, time
@@ -27,6 +29,7 @@ extern int net_nodhcp;
 int net_init(unsigned ip);
 int net_ping(unsigned ip, unsigned seq, unsigned wait, unsigned *rtt);
 void net_traceroute(unsigned ip, void (*out)(const char *));
+void net_portscan(unsigned ip, void (*out)(const char *));
 static const u8 mac[6] = {2, 0, 0, 0, 0, 1}, gw[6] = {2, 0, 0, 0, 0, 2};
 static u8 q[8][128]; static unsigned qlen[8], qin, qout;
 unsigned ticks(void) { static unsigned n; return n++ / 50; }
@@ -69,6 +72,14 @@ int nic_send(const void *frame, unsigned len) {
             memcpy(r + 26, f + 30, 4); memcpy(r + 30, f + 26, 4); r[34] = 0;
             push(r, len);
         }
+    } else if (f[12] == 8 && f[13] == 0 && f[23] == 6 && f[47] == 2) {   /* a SYN: port 80 is open, 22 closed, the rest silent */
+        int port = f[36] << 8 | f[37];
+        if (port != 80 && port != 22) return 1;
+        memcpy(r, f, len); memcpy(r, mac, 6); memcpy(r + 6, gw, 6);
+        memcpy(r + 26, f + 30, 4); memcpy(r + 30, f + 26, 4);
+        memcpy(r + 34, f + 36, 2); memcpy(r + 36, f + 34, 2);
+        r[47] = port == 80 ? 0x12 : 0x14;                         /* SYN and ACK, or RST and ACK */
+        push(r, len);
     }
     return 1;
 }
@@ -79,6 +90,7 @@ int main(void) {
     if (!net_init(0x0A00020F)) return 1;
     for (int to = 9; to >= 7; to--) { net_traceroute(0x01010100u + (unsigned)to, out); out("=\n"); }
     printf("%d %d\n", net_ping(0x01010109u, 1, 100, &rtt), net_ping(0x01010108u, 2, 100, &rtt));
+    out("=\n"); net_portscan(0x01010109u, out);
     return 0;
 }
 """
@@ -88,12 +100,15 @@ r = subprocess.run(["cc", "-w", "-DNET_NIC", "-Idrivers", "-o", exe, os.path.joi
 check("traceroute: drivers/net.c builds on this machine", r.returncode == 0, r.stderr)
 if r.returncode == 0:
     got = re.sub(r"  (under 10|\d+) ms\n", "\n", subprocess.run([exe], capture_output=True, text=True, timeout=60).stdout).split("=\n")
-    got += [""] * (4 - len(got))
+    got += [""] * (5 - len(got))
     check("traceroute: a router, a silent one, then the host; other people's errors ignored",
           got[0] == "1  10.0.0.1\n2  no reply\n3  1.1.1.9\ntraceroute: reached in 3 hops\n", got[0])
     check("traceroute: unreachable ends it", got[1] == "1  10.0.0.1\n2  10.0.0.2\ntraceroute: that machine says the address cannot be reached\n", got[1])
     check("traceroute: five silent hops end it", got[2] == "".join(f"{i}  no reply\n" for i in range(1, 6)) + "traceroute: stopped, five hops in a row did not answer\n", got[2])
     check("ping: a reply counts, a router's error does not", got[3] == "1 0\n", got[3])
+    says = {22: "closed", 80: "open"}
+    check("netscan: open, closed and silent ports are told apart",
+          got[4] == "".join(f"port {p}: {says.get(p, 'no answer')}\n" for p in (21, 22, 23, 25, 80, 443, 3306, 8080)) + "netscan: 8 ports tried, 1 open\n", got[4])
 
 if not shutil.which("qemu-system-aarch64"):
     shutil.rmtree(tmp, ignore_errors=True)
@@ -146,9 +161,20 @@ def pi(line, wait_for, uart):
     check("Pi: an address nobody holds gets no reply", wait_for("received", 40, n) and "0 received" in uart()[n:], uart()[n:][-300:])
     n = line("traceroute 10.0.2.2")
     check("Pi: traceroute reaches the gateway in one hop", wait_for("traceroute: reached in 1 hop", 30, n), uart()[n:][-300:])
+    here = set()
+    for p in (21, 22, 23, 25, 80, 443):   # 10.0.2.2 is this machine; 3306 and 8080 may come and go with other checks
+        with socket.socket() as t:
+            t.settimeout(2)
+            if t.connect_ex(("127.0.0.1", p)) == 0: here.add(p)
+    n = line("netscan 10.0.2.2")
+    done = wait_for("netscan: 8 ports tried, ", 40, n)
+    opened = {int(p) for p in re.findall(r"port (\d+): open", uart()[n:])} - {3306, 8080}
+    check("Pi: netscan finds the ports that are open here", done and opened == here, (sorted(here), uart()[n:][-300:]))
+    n = line("netscan 10.0.2.77")
+    check("Pi: netscan says when nobody holds the address", wait_for("netscan: no way to reach that address", 40, n), uart()[n:][-300:])
 run("pi", ["qemu-system-aarch64", "-machine", "virt", "-cpu", "cortex-a72", "-m", "256", "-global", "virtio-mmio.force-legacy=false", "-device", "ramfb",
            "-device", "virtio-keyboard-device", "-netdev", "user,id=n", "-device", "virtio-net-device,netdev=n", "-kernel", "arch/arm64/kernel8.elf"],
     "M2 input ready", [("f2",)], pi)
 shutil.rmtree(tmp, ignore_errors=True)
 if fails: print("FAIL:", len(fails), "failed"); sys.exit(1)
-print("PASS: ping gets real ICMP replies on the Pi and reports silence as silence, and traceroute names each hop")
+print("PASS: ping gets real ICMP replies on the Pi and reports silence as silence, traceroute names each hop, and netscan tells open ports from closed ones")
