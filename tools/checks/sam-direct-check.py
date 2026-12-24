@@ -5,6 +5,7 @@ Host-only, no hardware: compiles samdirect.h with clang under address and undefi
   1. samd_parse reads JT/SAMANTHA.TXT: url= alone (port 443, path /api/chat), a port and a path, a token, a model, comments, CRLF.
      It refuses http://, a space in the path, a bad host, port 0 and 70000, a short or spaced token, a bad model, an unknown key, a
      second url= and a file with no url=, and wipes what it had read when it refuses.
+     30.38.0: samd_parse_all reads up to three services with `next` between them, and refuses the whole file when one is bad.
      The file tools/gen/card-keys.py writes from a samantha.txt parses back the same, and the token never shows in its output.
   2. samd_hist_add and samd_body build the request: valid JSON, the system text first, then the turns in order, quotes,
      backslashes and newlines round-trip, controls and non-ASCII bytes cannot break it. Fifty long turns keep the newest
@@ -43,6 +44,12 @@ int main(int argc, char **argv) {
         unsigned zero = 1; for (unsigned i = 0; i < sizeof s; i++) if (((unsigned char *)&s)[i]) zero = 0;
         if (ok) { printf("1 %s %u %s %u %s", s.host, s.port, s.path, s.token_n, s.token); if (s.model[0]) printf(" model=%s", s.model); }
         else printf("0 %s", zero ? "wiped" : "not-wiped");
+    } else if (!strcmp(argv[1], "all")) {   /* 30.38.0: every service the file names */
+        struct samd_service s[SAMD_SERVICES]; memset(s, 0x55, sizeof s);
+        int k = samd_parse_all(in, n, s, SAMD_SERVICES);
+        unsigned zero = 1; for (unsigned i = 0; i < sizeof s; i++) if (((unsigned char *)s)[i]) zero = 0;
+        printf("%d", k); for (int i = 0; i < k; i++) printf(" %s%s,%u,%s", s[i].host, s[i].path, s[i].token_n, s[i].model);
+        if (!k) printf(" %s", zero ? "wiped" : "not-wiped");
     } else if (!strcmp(argv[1], "body")) {   /* stdin: the system text, then \x01-separated turns, user first */
         static struct samd_hist h; samd_hist_clear(&h);
         char *sep = memchr(in, 1, n); unsigned sn = sep ? (unsigned)(sep - in) : n, at = sn + 1, turn = 0;
@@ -106,6 +113,14 @@ try:
            "url=https://x.com\nmodel=a\"b\n", "url=https://x.com\nmodel=a\\b\n", "url=https://x.com\nmodel=a\nmodel=b\n",
            "url=https://x.com\nmodel=" + "m" * 64 + "\n", "model=a\n"]
     for text in bad: check("refuses %r and wipes it" % text[:40], run("parse", text) == "0 wiped", run("parse", text))
+
+    # 30.38.0: more than one service, `next` between them
+    ONE, TWO, THREE = "url=https://a.example\n", "url=https://b.example/v1/chat/completions\ntoken=%s\nmodel=maker/b\n" % TOK, "url=https://c.example/\nmodel=c\n"
+    A, B, C = " a.example/api/chat,0,", " b.example/v1/chat/completions,21,maker/b", " c.example/,0,c"
+    for text, want in [(ONE, "1" + A), (ONE + "next\n" + TWO, "2" + A + B), (TWO + "next \r\n# the third\n" + THREE + "next\n" + ONE.strip(), "3" + B + C + A)]:
+        check("reads every service of %r" % text[:60], run("all", text) == want, run("all", text))
+    for text in ["", "next\n", ONE + "next\n", ONE + "next", "next\n" + ONE, ONE + "next\nmodel=x\n", ONE + TWO, ONE + "next\nurl=http://b.example\n", "next\n".join([ONE] * 4)]:
+        check("refuses all of %r and wipes it" % text[:60], run("all", text) == "0 wiped", run("all", text))
 
     src = tmp + "/samantha.txt"; open(src, "w").write("url=https://ai.example.com/v1/chat/completions\ntoken=%s\nmodel=maker/chat-1\n" % TOK)
     env = {k: v for k, v in os.environ.items() if k not in ("WIFI_CONF",)}
@@ -174,7 +189,7 @@ try:
     post_fn = re.search(r"static int direct_post\(.*?\n}\n", ask, re.S)
     post_fn = post_fn.group(0) if post_fn else ""
     check("the Pi's status goes only to a chosen service", re.search(r"if \(sam_named\(\)\) \{[^}]*pi_status", post_fn, re.S) is not None
-          and post_fn.count("pi_status") == 1 and "return turn_sv == &card_svc || SAM_HOSTED_HOST[0];" in ask, post_fn[:400])
+          and post_fn.count("pi_status") == 1 and "return turn_sv != &svc || SAM_HOSTED_HOST[0];" in ask, post_fn[:400])
     check("a failed question comes back out of the history, the turns before it stay",
           "samd_hist_pop(&ac->hist)" in post_fn and "samd_hist_clear" not in post_fn)
     check("a SAMANTHA.TXT that does not parse is said, and never falls back to the public default",

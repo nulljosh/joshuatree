@@ -1463,6 +1463,8 @@ struct jt_sysinfo {
     unsigned int llm_port;
     char wx_text[24];          /* the menu bar text, empty when none */
     char llm_host[40];         /* the chat host http_post talks to */
+    unsigned int data_stamp;   /* bumps when the weather or stocks file is rewritten */
+    char llm_model[32];        /* the chat model picked in Settings (30.38.0) */
 };
 ```
 

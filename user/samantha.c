@@ -541,7 +541,7 @@ static int chat(void) {
         if (size < REQ - 120 || first == nturn - 1) break;
         first++;
     }
-    n = cat(ar->req, n, REQ, "{\"model\":\"samantha\",");
+    struct jt_sysinfo si; si.llm_model[0] = 0; jt_sysinfo(&si); n = cat(ar->req, n, REQ, "{\"model\":\""); n = esc(ar->req, n, REQ, si.llm_model[0] ? si.llm_model : "samantha"); n = cat(ar->req, n, REQ, "\",");   /* 30.38.0: the model picked in Settings */
     if (uface_portfolio) n = cat(ar->req, n, REQ, "\"persona\":\"joshua\","); /* answers as him: the worker's fixed lines and his doc pack */
     n = cat(ar->req, n, REQ, "\"stream\":false,\"think\":false,\"messages\":[");
     for (int i = first; i < nturn; i++) {

@@ -717,6 +717,7 @@ void jt_sysinfo_fill(struct jt_sysinfo *si){
     si->data_stamp = jt_data_stamp;
     for (int i = 0; i < JT_WX_TEXT_MAX - 1 && weather_text[i]; i++) si->wx_text[i] = weather_text[i] == (char)0xF8 ? (char)0xB0 : weather_text[i]; /* ring 3 text is Latin-1: the kernel font's CP437 degree is 0xB0 there */
     for (int i = 0; i < JT_SYSINFO_HOST_MAX - 1 && llm_host[i]; i++) si->llm_host[i] = llm_host[i];
+    for (int i = 0; i < JT_SYSINFO_MODEL_MAX - 1 && llm_model[i]; i++) si->llm_model[i] = llm_model[i];
 }
 static volatile int launch_pending = -1;
 int jt_launch_request(const char *name){
