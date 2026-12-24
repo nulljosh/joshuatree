@@ -32,6 +32,9 @@ Scenarios:
   (b) "what is the capital of france" -> pick answers {"tool":null}.
       Asserts /api/chat WAS called this time and its reply renders as ink
       in the transcript: the tool path never swallows an ordinary question.
+  (d) "thank you" is plainly not a tool (#846): the picker is never asked
+      about it. Asserts no /api/pick request mentions it, and her reply still
+      arrives from /api/chat.
   (c) "open notes" -> pick answers open_app/"notes". Asserts
       `chattool=open_app:Notes` and that the Notes ring-3 window really came
       up (`notes: ring-3 window` on serial) with no extra click.
@@ -266,6 +269,15 @@ def main():
         if not state["chat_calls"]: fails.append("scenario b: /api/chat was never called for an ordinary question")
         rl = marker_lines(serial()[mark:], "chatreply=")
         if not rl or "Paris" not in rl[-1]: fails.append("scenario b: chatreply= serial line lacks the fake reply")
+
+        # --- scenario (d): a thank-you is plainly not a tool (#846) -------
+        mark = len(serial()); picks_before = len(state["pick_calls"])
+        type_msg("thank you")
+        wait_for("chatreply=", 30, "scenario d: no chatreply= marker for the thank-you", after=mark)
+        asked = [q for q in state["pick_calls"][picks_before:] if "thank" in q.lower()]
+        if asked: fails.append("scenario d: /api/pick was asked about a plain thank-you (#846): %r" % asked)
+        else: print("scenario d: a thank-you did not ask /api/pick")
+        time.sleep(1.0)
 
         # --- scenario (c): "open notes" -> open_app -----------------------
         mark = len(serial())
