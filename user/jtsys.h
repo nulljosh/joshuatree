@@ -97,6 +97,7 @@
 #define JT_SYSINFO_VERSION 1
 #define JT_WX_TEXT_MAX  24
 #define JT_SYSINFO_HOST_MAX 40
+#define JT_SYSINFO_MODEL_MAX 32
 #define JT_APP_NAME_MAX 24
 struct jt_sysinfo {
     unsigned int version, size, phone, epoch, wx_have, wx_state;
@@ -105,6 +106,7 @@ struct jt_sysinfo {
     char wx_text[JT_WX_TEXT_MAX];
     char llm_host[JT_SYSINFO_HOST_MAX];
     unsigned int data_stamp;
+    char llm_model[JT_SYSINFO_MODEL_MAX];   /* 30.38.0 */
 };
 #define JT_SYS_READFILE    401 /* a whole file into one buffer, up to 6MB (open() stops at 8KB); see kernel/syscall.h */
 #define JT_SYS_READAT      403 /* 6.1.0, the Pi: len bytes of a file from byte off, for files too big to read whole; -ENOSYS on i386 */

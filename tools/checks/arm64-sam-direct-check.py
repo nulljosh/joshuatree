@@ -19,6 +19,8 @@ Headless QEMU, keys through QMP, the answers read off the UART.
   3. A card whose SAMANTHA.TXT does not parse (an http:// url): `sam` says so, asks nobody, and never prints the file.
   4. 30.35.0: a card that names a service, in a build that has a hosted one: P in Settings, Samantha turns to the hosted one,
      which gets neither the card's token nor the conversation so far, and it is still picked after a restart.
+  5. 30.38.0: a card that names two services: P goes through both and the hosted one, and the second gets its own token and
+     model, not the first one's conversation.
 Skips (exit 0) when clang's aarch64 target, ld.lld, openssl or qemu-system-aarch64 is missing.
 --live (18.2.1, live-smoke.yml, daily): instead of the stub, the Pi's own path to the real Turing: a build that names
 turing.jaybulb.com:443 with only the public roots, real DNS and HTTPS through QEMU's network, `sam` asked the capital
@@ -259,6 +261,36 @@ try:
             del seen[:]; script[:] = ["Still the host."]
             m = b.ask("sam and again"); b.wait_for(r"sam: Still the host|did not answer|said \d+|no service", 60, m)
             check("30.35.0: the pick survives a restart", len(seen) == 1 and seen[0][0] == "/api/chat", [r[0] for r in seen])
+        finally: b.close()
+
+        # ---- 5. a card that names two services: P goes on to the second, then to the hosted one ----
+        TOKEN2 = "direct-check-second-token-9876543210"
+        two_card = tmp + "/two.img"; build_card(two_card, False)
+        open(conf, "w").write("url=https://10.0.2.2:%d/v1/chat/completions\ntoken=%s\nmodel=maker/chat-1\nnext\n"
+                              "url=https://10.0.2.2:%d/v1/chat/completions\ntoken=%s\nmodel=maker/chat-2\n" % (hport, TOKEN, hport, TOKEN2))
+        for a in (["mmd", "::JT"], ["mcopy", "-o", conf, "::JT/SAMANTHA.TXT"]):
+            subprocess.run([a[0], "-i", "%s@@%d" % (two_card, PART * 512), *a[1:]], capture_output=True, env=MT, check=True)
+        b = Boot("two", two_card)
+        try:
+            del seen[:]; script[:] = ["From the first."]
+            m = b.ask("sam hello there"); b.wait_for(r"sam: From the first|did not answer|said \d+|no service", 60, m)
+            check("30.38.0: a card that names two services asks its first", len(seen) == 1 and '"model":"maker/chat-1"' in seen[0][2], [r[2][:80] for r in seen])
+            m = len(b.uart()); b.cmd("send-key", keys=[{"type": "qcode", "data": "f1"}]); time.sleep(0.12)
+            b.ask("settings"); b.wait_for("settings open", 10, m)
+            for _ in range(12):   # down to Samantha, the last section
+                if "settings section 10 Samantha" in b.uart()[m:]: break
+                b.cmd("send-key", keys=[{"type": "qcode", "data": "down"}]); time.sleep(0.3)
+            for name in ("maker/chat-2", "Samantha", "maker/chat-1", "maker/chat-2"):
+                n = len(b.uart()); b.cmd("send-key", keys=[{"type": "qcode", "data": "p"}])
+                check("30.38.0: P goes on to " + name, b.wait_for(r"settings sam asks %s\n(?s:.*)settings saved" % name, 10, n), b.uart()[n:][-300:])
+            b.cmd("send-key", keys=[{"type": "qcode", "data": "esc"}]); time.sleep(0.5)
+            b.cmd("send-key", keys=[{"type": "qcode", "data": "f2"}]); time.sleep(0.8)
+            del seen[:]; script[:] = ["From the second."]
+            m = b.ask("sam and again"); b.wait_for(r"sam: From the second|did not answer|said \d+|no service", 60, m)
+            req = seen[0] if seen else ("", {}, "")
+            check("30.38.0: the second is asked with its own token and model, without the conversation the first had",
+                  req[1].get("Authorization") == "Bearer " + TOKEN2 and '"model":"maker/chat-2"' in req[2] and "hello there" not in req[2], (req[0], list(req[1]), msgs_of(req)[1:]))
+            check("neither token reaches the UART", TOKEN not in b.uart() and TOKEN2 not in b.uart())
         finally: b.close()
 finally:
     subprocess.run(["make", "-C", arch, "clean"], capture_output=True)

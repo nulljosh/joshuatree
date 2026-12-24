@@ -212,6 +212,7 @@ int main(void) {
     /* 30.35.0: who answers online round-trips as hosted=1, no line at all when it is the card's own service, and the longest file fits */
     vol = 100; settings_set_dock(25); focus_set(1); sam_hosted = 1; settings_save(); assert(file_len <= 128 && !memcmp(file + file_len - 9, "hosted=1\n", 9));
     sam_hosted = 0; settings_load(); assert(sam_hosted == 1);
+    sam_hosted = 3; settings_save(); assert(file_len <= 128); sam_hosted = 0; settings_load(); assert(sam_hosted == 3);   /* 30.38.0: the card's third service */
     sam_hosted = 0; settings_save(); settings_load(); assert(sam_hosted == 0); focus_set(0);
     puts("PASS: settings.c file text, bounded parsing, load, save, the no-card case and each person's own wallpaper");
     return 0;

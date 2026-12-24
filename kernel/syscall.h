@@ -230,6 +230,7 @@ const char *mail_token_get(void);
 #define JT_SYSINFO_VERSION 1
 #define JT_WX_TEXT_MAX  24
 #define JT_SYSINFO_HOST_MAX 40
+#define JT_SYSINFO_MODEL_MAX 32
 struct jt_sysinfo {
     unsigned int version;       /* JT_SYSINFO_VERSION; always first */
     unsigned int size;          /* sizeof this struct in the kernel that filled it */
@@ -243,6 +244,7 @@ struct jt_sysinfo {
     char wx_text[JT_WX_TEXT_MAX];          /* the menu bar text, NUL terminated, empty when none */
     char llm_host[JT_SYSINFO_HOST_MAX];    /* the chat host SYS_HTTP_POST talks to */
     unsigned int data_stamp;    /* bumps each time WEATHER.TXT or STOCKS.TXT is rewritten */
+    char llm_model[JT_SYSINFO_MODEL_MAX];  /* 30.38.0: the chat model picked in Settings, the one Samantha asks for */
 };
 /* 1.9.26: SYS_LAUNCH_REQUEST, "open <app>" for a ring-3 Samantha. ebx = const char *name (user,
    NUL terminated, at most JT_APP_NAME_MAX bytes). The name must match an APPS[] row exactly

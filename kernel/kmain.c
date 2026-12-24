@@ -95,6 +95,7 @@ void kmain(unsigned int multiboot_info_addr){
        default or whatever Settings has saved stands. */
     char llm_host_override[LLM_HOST_MAX] = "";
     int llm_port_override = 0;
+    char llm_model_override[LLM_MODEL_MAX] = "";   /* 30.38.0: llmmodel=, the same way */
     /* Multiboot command line (flags bit 2, pointer at +16), read here while
        the bootloader's low memory is still identity-reachable. Only one
        option exists: wxhost=A.B.C.D[:PORT], see wx_override_host. */
@@ -203,6 +204,13 @@ void kmain(unsigned int multiboot_info_addr){
                 if (pt && pt < 65536) llm_port_override = (int)pt;
                 break;
             }
+        for (const char *pc = cl0; pc && *pc; pc++)
+            if (pc[0]=='l' && pc[1]=='l' && pc[2]=='m' && pc[3]=='m' && pc[4]=='o' && pc[5]=='d' && pc[6]=='e' && pc[7]=='l' && pc[8]=='=') {
+                pc += 9; int mp = 0;
+                while (*pc && *pc != ' ' && mp < LLM_MODEL_MAX - 1) llm_model_override[mp++] = *pc++;
+                llm_model_override[mp] = 0;
+                break;
+            }
         stocks_cmdline(cl0); /* stkhost=HOST:PORT, kernel/stocks.h */
         jt_clip_cmdline(cl0); /* cliptrace, kernel/syscall.c: content hash on the CLIPCOPY/CLIPPASTE lines */
         jt_facehost_cmdline(cl0); /* facehost=HOST[:PORT], kernel/syscall.c: where ring-3 Samantha fetches her face and speech */
@@ -303,6 +311,7 @@ void kmain(unsigned int multiboot_info_addr){
        to what Settings remembers. */
     if (llm_host_override[0]) { int p = 0; while (llm_host_override[p] && p < LLM_HOST_MAX - 1) { llm_host[p] = llm_host_override[p]; p++; } llm_host[p] = 0; }
     if (llm_port_override) llm_port = llm_port_override;
+    if (llm_model_override[0]) { int p = 0; while (llm_model_override[p]) { llm_model[p] = llm_model_override[p]; p++; } llm_model[p] = 0; }
     if (wall_theme_override >= 0) { wall_theme = wall_theme_override; serial_puts("wallthemeoverride="); { char d[2] = { (char)(48 + wall_theme), 0 }; serial_puts(d); } serial_puts("\n"); }
     clear();
     boot_chime();
