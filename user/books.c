@@ -12,13 +12,18 @@
    are opens with its line tinted, and Enter again goes on to the one after, round to the start.
    Capitals do not matter, and a line break in the file counts as a space.
 
+   Contents (30.36.0, issue 1278): C in the reader of a book whose verses are numbered 1:1, 1:2, as a
+   plain text Bible's are. Up and Down pick a book, Left and Right or a typed number its chapter, and
+   Enter opens the page the chapter starts on, its line tinted.
+
    A book is read whole into the heap with SYS_READFILE (SYS_OPEN stops at 8 KB and SYS_READ moves
    255 bytes a call), on the Pi with SYS_READAT, in pieces. Over MAX_MB it is refused with a message:
    3 MB on the PC, 6 MB on the Pi, which holds the whole King James Bible (4.4 MB as plain text).
    Line breaks become spaces and any byte the body face cannot draw becomes '?'.
 
    Serial markers: books: books=N, books: open FILE page N, books: page N, books: back,
-   books: found page N, books: not found, books: too big FILE, books: closed. */
+   books: found page N, books: not found, books: contents N, books: chapter N of TITLE page N,
+   books: too big FILE, books: closed. */
 #include "jtsys.h"
 #include "libjt/text.h"
 #include "libjt/hires.h"
@@ -53,6 +58,8 @@ static int dark JT_DATA;
 #endif
 #define MAX_BYTES ((unsigned)MAX_MB << 20)   /* a bigger book is refused, not truncated */
 #define FIND_MAX 40            /* the words Find looks for, with the 0 at the end */
+#define MAX_PARTS 100          /* the Bible has 66 books, 80 with the Apocrypha */
+#define MAX_CHAPS 1500         /* and 1189 chapters in them */
 #define MARGIN 56
 #define HEAD_Y 22
 #define BODY_Y 60
@@ -84,6 +91,12 @@ static int finding JT_DATA = 0;      /* 1 while the words to find are being type
 static char want_s[FIND_MAX] JT_DATA = {0};
 static int want_l JT_DATA = 0;
 static unsigned hit JT_DATA = 0, hit_end JT_DATA = 0;   /* the place found, in bytes; hit_end 0 when there is none */
+struct part { unsigned at, len; int first, n; };   /* a book of the Bible: its title in text, its first chapter in chaps, how many */
+static struct part *parts JT_DATA = 0;   /* both on the heap */
+static unsigned *chaps JT_DATA = 0;      /* byte offset where each chapter starts */
+static int nparts JT_DATA = 0;           /* 0 when the open book has no numbered verses */
+static int listing JT_DATA = 0;          /* 1 while the contents are on screen */
+static int psel JT_DATA = 0, ptop JT_DATA = 0, csel JT_DATA = 0, typed JT_DATA = 0;   /* csel: 0 based; typed: the number so far */
 
 static void rect(int x, int y, int w, int h, unsigned c) { jt_fill(&win, x, y, w, h, c); }   /* hires.h: logical pixels, sharp at scale 2 */
 static int slen(const char *s) { int n = 0; while (s[n]) n++; return n; }
@@ -252,6 +265,50 @@ static void clean(void) {
     }
 }
 
+/* The title of the part that starts at byte j: the last line above it with words on it. Four books of the Bible have two
+   titles with "Otherwise Called:" or "Commonly Called:" between them, and the first is the one people know. */
+static void part_title(struct part *t, unsigned j) {
+    unsigned s, e = j;
+    for (;;) {
+        while (e && (unsigned char)text[e - 1] <= ' ') e--;
+        s = e;
+        while (s && text[s - 1] != '\n') s--;
+        unsigned p = s;
+        while (p && (unsigned char)text[p - 1] <= ' ') p--;
+        if (p < 7 || text[p - 1] != ':' || text[p - 2] != 'd' || text[p - 7] != 'C') break;   /* "Called:" */
+        while (p && text[p - 1] != '\n') p--;
+        e = p;
+    }
+    t->at = s; t->len = e - s;
+}
+
+/* Finds the chapters, before clean() takes the line breaks. One starts at its first verse, N:1; a 1:1 at the start of a
+   line starts a new part, and any other N:1 counts only when it follows the chapter before. */
+static void find_chapters(void) {
+    int nchaps = 0;
+    nparts = 0;
+    if (!parts) parts = (struct part *)malloc(MAX_PARTS * sizeof(struct part));
+    if (!chaps) chaps = (unsigned *)malloc(MAX_CHAPS * sizeof(unsigned));
+    if (!parts || !chaps) return;
+    for (unsigned i = 0; i + 2 < tlen && nchaps < MAX_CHAPS; i++) {
+        if (i % (256u << 10) == 0) jt_sched_yield();   /* as in have_next */
+        if (text[i] != ':' || text[i + 1] != '1' || (unsigned char)text[i + 2] > ' ') continue;
+        unsigned j = i;
+        while (j && i - j < 3 && text[j - 1] >= '0' && text[j - 1] <= '9') j--;
+        if (j == i || (j && (unsigned char)text[j - 1] > ' ')) continue;
+        int v = 0;
+        for (unsigned k = j; k < i; k++) v = v * 10 + (text[k] - '0');
+        if (v == 1 && (!j || text[j - 1] == '\n')) {
+            if (nparts == MAX_PARTS) return;
+            struct part *t = &parts[nparts++];
+            part_title(t, j);
+            t->first = nchaps; t->n = 0;
+        } else if (!nparts || v != parts[nparts - 1].n + 1) continue;
+        parts[nparts - 1].n++;
+        chaps[nchaps++] = j;
+    }
+}
+
 static void turn(int d) {
     if (d > 0) { if (!have_next()) return; cur++; }
     else { if (cur == 0) return; cur--; }
@@ -272,6 +329,14 @@ static unsigned match_at(unsigned i) {
     return i;
 }
 
+/* Opens the page that holds bytes i to e, tints that place and keeps it. */
+static void go_place(unsigned i, unsigned e) {
+    hit = i; hit_end = e;
+    if (pages[cur] > i) cur = 0;
+    while (have_next() && pages[cur + 1] <= i) cur++;
+    save_pos();
+}
+
 /* The next place after the one on this page, or from the top of the page; past the end it goes on from the start. */
 static void find_next(void) {
     struct sb o; o.l = 0;
@@ -283,10 +348,7 @@ static void find_next(void) {
         if (n % (256u << 10) == 0) jt_sched_yield();   /* as in have_next */
         unsigned e = match_at(i);
         if (!e) continue;
-        hit = i; hit_end = e;
-        if (pages[cur] > i) cur = 0;
-        while (have_next() && pages[cur + 1] <= i) cur++;
-        save_pos();
+        go_place(i, e);
         sb_s(&o, "books: found page "); sb_n(&o, (unsigned)cur + 1); sb_out(&o);
         return;
     }
@@ -301,6 +363,53 @@ static void find_key(int k) {
     else if (k == JT_KEY_ENTER) { finding = 0; if (want_l) find_next(); }
     else if (k == 8 || k == 127) { if (want_l) want_s[--want_l] = 0; }
     else if (k >= ' ' && k < 127 && want_l < FIND_MAX - 1) { want_s[want_l++] = (char)k; want_s[want_l] = 0; }
+}
+
+/* A part's title out of the text, cut to fit max bytes. */
+static void title_of(const struct part *t, char *out, unsigned max) {
+    unsigned l = 0;
+    while (l < t->len && l < max - 1) { out[l] = text[t->at + l]; l++; }
+    out[l] = 0;
+}
+
+/* C: the contents, on the chapter being read. */
+static void open_contents(void) {
+    if (!nparts) { scopy(msg, "This book has no chapters to list.", sizeof msg); return; }
+    unsigned at = pages[cur];
+    if (hit_end && hit > at && (!have_next() || hit < pages[cur + 1])) at = hit;   /* the tinted line, when it is on this page */
+    psel = csel = typed = 0;
+    while (psel + 1 < nparts && chaps[parts[psel + 1].first] <= at) psel++;
+    while (csel + 1 < parts[psel].n && chaps[parts[psel].first + csel + 1] <= at) csel++;
+    listing = 1;
+    struct sb o; o.l = 0;
+    sb_s(&o, "books: contents "); sb_n(&o, (unsigned)nparts); sb_out(&o);
+}
+
+/* A key while the contents are on screen. */
+static void contents_key(int k) {
+    const struct part *t = &parts[psel];
+    if (k >= '0' && k <= '9') {
+        typed = typed * 10 + (k - '0');
+        if (typed > t->n) typed = k - '0';
+        if (typed >= 1 && typed <= t->n) csel = typed - 1;
+        return;
+    }
+    typed = 0;
+    if (k == JT_KEY_ESC) listing = 0;
+    else if (k == JT_KEY_UP && psel > 0) { psel--; csel = 0; }
+    else if (k == JT_KEY_DOWN && psel < nparts - 1) { psel++; csel = 0; }
+    else if (k == JT_KEY_LEFT) csel = csel ? csel - 1 : t->n - 1;
+    else if (k == JT_KEY_RIGHT) csel = csel + 1 < t->n ? csel + 1 : 0;
+    else if (k == JT_KEY_ENTER) {
+        char name[64];
+        unsigned at = chaps[t->first + csel];
+        listing = 0;
+        go_place(at, at + 1);
+        title_of(t, name, sizeof name);
+        struct sb o; o.l = 0;
+        sb_s(&o, "books: chapter "); sb_n(&o, (unsigned)csel + 1); sb_s(&o, " of "); sb_s(&o, name);
+        sb_s(&o, " page "); sb_n(&o, (unsigned)cur + 1); sb_out(&o);
+    }
 }
 
 /* The whole file into buf. On the Pi in pieces, as Music does, so the desktop moves on between them. */
@@ -342,6 +451,7 @@ static void open_book(int i) {
     if (n <= 0) { free(buf); scopy(msg, "Books could not read that file.", sizeof msg); return; }
     text = buf;
     tlen = (unsigned)n;
+    find_chapters();
     clean();
     scopy(cur_file, b->file, sizeof cur_file);
     scopy(cur_title, b->title, sizeof cur_title);
@@ -349,7 +459,7 @@ static void open_book(int i) {
     int want = read_pos(b->file);
     if (want < 1) want = 1;
     msg[0] = 0;
-    finding = 0; want_l = 0; want_s[0] = 0; hit = hit_end = 0;
+    finding = listing = 0; want_l = 0; want_s[0] = 0; hit = hit_end = 0;
     reading = 1;
     go_to(want - 1);
     sb_s(&o, "books: open "); sb_s(&o, b->file); sb_s(&o, " page "); sb_n(&o, (unsigned)cur + 1); sb_out(&o);
@@ -414,14 +524,42 @@ static void draw_reader(void) {
         jt_text_draw(&win, JT_FACE_BODY, x, H - 30, DIM, "_");
     } else if (msg[0]) jt_text_draw(&win, JT_FACE_BODY, MARGIN, H - 30, INK, msg);
     else jt_text_draw(&win, JT_FACE_BODY, MARGIN, H - 30, FADE,
-                      hit_end ? "Enter: next place    F: find    Esc: library" : "Right: next    Left: back    F: find    Esc: library");
+                      hit_end && want_l ? "Enter: next place    F: find    Esc: library" :
+                      nparts ? "Right: next    Left: back    C: chapters    F: find    Esc: library" :
+                      "Right: next    Left: back    F: find    Esc: library");
+}
+
+static void draw_contents(void) {
+    int W = (int)win.width, H = (int)win.height, v = rows_visible();
+    if (psel < ptop) ptop = psel;
+    if (psel >= ptop + v) ptop = psel - v + 1;
+    rect(0, 0, W, H, BG);
+    jt_text_draw(&win, JT_FACE_BOLD, MARGIN, HEAD_Y, INK, cur_title);
+    for (int i = ptop; i < nparts && i < ptop + v; i++) {
+        int y = LIST_Y + (i - ptop) * ROW_H, l = 0;
+        char num[40], name[64];
+        if (i == psel) {
+            rect(MARGIN - 12, y - 4, W - 2 * (MARGIN - 12), ROW_H, SEL);
+            for (const char *s = "chapter "; *s; s++) num[l++] = *s;
+            l += udec((unsigned)csel + 1, num + l);
+            for (const char *s = " of "; *s; s++) num[l++] = *s;
+        }
+        l += udec((unsigned)parts[i].n, num + l);
+        num[l] = 0;
+        int nx = W - MARGIN - jt_text_width(JT_FACE_BODY, num);
+        title_of(&parts[i], name, sizeof name);
+        for (int n = slen(name); n && MARGIN + jt_text_width(JT_FACE_BODY, name) > nx - 12; ) name[--n] = 0;   /* a narrow window */
+        jt_text_draw(&win, JT_FACE_BODY, MARGIN, y, INK, name);
+        jt_text_draw(&win, JT_FACE_BODY, nx, y, DIM, num);
+    }
+    jt_text_draw(&win, JT_FACE_BODY, MARGIN, H - 30, DIM, "Up, Down: book    Left, Right: chapter    Enter: open");
 }
 
 static void draw(void) {
 #if !defined(__i386__)
     dark = jt_dark();
 #endif
-    if (reading) draw_reader(); else draw_library();
+    if (reading && listing) draw_contents(); else if (reading) draw_reader(); else draw_library();
 }
 
 static void say_fail(const char *s) { struct sb o; o.l = 0; sb_s(&o, s); sb_out(&o); }
@@ -431,11 +569,13 @@ static int handle_key(int k) {
     msg[0] = 0;
     if (reading && finding) { find_key(k); return 0; }
     if (k == '`') { say_fail("books: crashing on purpose"); *(volatile unsigned *)0 = 1; }
+    if (reading && listing) { contents_key(k); return 0; }
     if (reading) {
         if (k == JT_KEY_ESC) { reading = 0; say_fail("books: back"); }
         else if (k == JT_KEY_RIGHT || k == ' ') turn(1);
         else if (k == JT_KEY_LEFT) turn(-1);
         else if (k == 'f' || k == 'F') { finding = 1; want_l = 0; want_s[0] = 0; }
+        else if (k == 'c' || k == 'C') open_contents();
         else if (k == JT_KEY_ENTER && want_l) find_next();
         return 0;
     }
