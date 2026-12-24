@@ -592,6 +592,11 @@ int app_restore_min(void) {   /* 35: Samantha's [[restore]], as a dock tile does
     }
     return 0;
 }
+int app_close_front(void) {   /* 36: Samantha's [[close]], as the red dot ends it (samsee.h see_close); 0 when no app window is in front */
+    if (!app_front || app_top < 0 || !apps[app_top].cur) return 0;
+    struct app *was = ap; ap = &apps[app_top]; app_push(2, 16, -16); if (!app_close_at) app_close_at = cnt_now() + cnt_hz() / 4; ap = was;
+    return 1;
+}
 static void app_unminimize(void) {
     int s = (int)window_scale(), x0, y0, w, h;
     unsigned long mark = heap_mark();

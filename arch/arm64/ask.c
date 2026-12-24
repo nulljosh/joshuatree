@@ -351,6 +351,7 @@ void know_act(const char *q, unsigned n); void forget_act(const char *q, unsigne
 void minimize_act(const char *q, unsigned n);   /* below, 34: the app in front goes to the Dock */
 void switch_act(const char *q, unsigned n);     /* below, 30.33.0: the next app window comes to the front */
 void restore_act(const char *q, unsigned n);    /* below, 35: a minimized app window comes back from the Dock */
+void close_act(const char *q, unsigned n);      /* below, 36: the app window in front closes, as its red dot does */
 static const struct plugin plugins[] = {
     { "nimble", "QUESTION", "web answer with sources", nimble_say },
     { "shortcut", "NAME = CMD; CMD", "save a shortcut", shortcut_act },
@@ -369,6 +370,7 @@ static const struct plugin plugins[] = {
     { "minimize", "", "puts the app window in front into the Dock, as its yellow dot does; it never closes it", minimize_act },
     { "switch", "", "brings the next app window to the front", switch_act },
     { "restore", "", "brings a minimized app window back from the Dock", restore_act },
+    { "close", "", "closes the app window in front, as its red dot does", close_act },
 };
 #define PLUGIN_N ((unsigned)(sizeof plugins / sizeof plugins[0]))
 #define KNOWN_MAX 2200           /* her memory: twenty facts of a hundred letters and the words before them */
@@ -964,6 +966,8 @@ int app_switch_front(void);   /* appwin.c: the next app window comes to the fron
 void switch_act(const char *q, unsigned n) { (void)q; (void)n; act_said("switch", app_switch_front() ? "The next window is in front." : "There is no other app window on this desktop."); }   /* 30.33.0 */
 int app_restore_min(void);   /* appwin.c: the first minimized app window of this desktop comes back from the Dock */
 void restore_act(const char *q, unsigned n) { (void)q; (void)n; act_said("restore", app_restore_min() ? "It is back on the desktop." : "No app window is in the Dock."); }   /* 35 */
+int app_close_front(void);   /* appwin.c: the app in front gets its red dot's close click */
+void close_act(const char *q, unsigned n) { (void)q; (void)n; act_said("close", app_close_front() ? "It is closing." : "No app window is in front."); }   /* 36 */
 void menubar_notify(const char *message);      /* desk.c */
 static unsigned turn_step;                     /* her answers to this question so far */
 #include "samplan.h"     /* 30.7.0: several things asked at once, done and checked one by one */
