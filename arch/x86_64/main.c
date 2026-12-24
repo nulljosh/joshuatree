@@ -60,6 +60,7 @@ static void serial_putc(char c) { for (int i = 0; i < 100000 && !(inb(COM1 + 5) 
 /* the screen: a text cursor over a 32-bit framebuffer, 8x16 cells drawn at twice their size */
 static u8 glyphs[256 * 16];
 volatile u32 *fb; u32 fb_w, fb_h, fb_pitch; static int cx, cy;   /* fb_pitch: pixels from one row to the next, fb_w or more */
+int fb_swap;   /* desk.h's fb_rgb */
 #define BLUE 0x003B6EA5u
 #define INK  0x00FFFFFFu
 static void fb_putc(char c) {
@@ -136,18 +137,19 @@ static u64 fb_window(u64 addr, u64 len) {
     return (1ull << 32) + off;
 }
 
-/* the GOP framebuffer efi.c handed over (multiboot 1's framebuffer fields, flags bit 12): 32-bit 0x00RRGGBB, its rows
+/* the GOP framebuffer efi.c handed over (multiboot 1's framebuffer fields, flags bit 12): 32-bit 0x00RRGGBB or 0x00BBGGRR, its rows
    padded or not, through fb_window when it is not all under 4 GiB; anything else is refused and there is no screen */
 static int gop_screen(u32 info) {
     if (!(rd32(info + MBI_FLAGS) & (1u << 12))) return 0;
     u64 addr = rd64(info + MBI_FB_ADDR);
     u32 pitch = rd32(info + MBI_FB_PITCH), w = rd32(info + MBI_FB_WIDTH), h = rd32(info + MBI_FB_HEIGHT);
     const u8 *f = (const u8 *)(u64)info;
-    if (f[MBI_FB_BPP] != 32 || f[MBI_FB_TYPE] != 1 || f[MBI_FB_RED] != 16 || f[MBI_FB_RED + 2] != 8 || f[MBI_FB_RED + 4] != 0) return 0;   /* bpp, RGB, red 16, green 8, blue 0 */
+    u8 red = f[MBI_FB_RED], blue = f[MBI_FB_RED + 4];
+    if (f[MBI_FB_BPP] != 32 || f[MBI_FB_TYPE] != 1 || f[MBI_FB_RED + 2] != 8 || !((red == 16 && blue == 0) || (red == 0 && blue == 16))) return 0;   /* bpp, RGB, green 8, red and blue at 16 and 0 either way round */
     if (!w || !h || pitch % 4 || pitch / 4 < w) return 0;
     if (addr + (u64)pitch * h > (1ull << 32) && !(addr = fb_window(addr, (u64)pitch * h))) return 0;
-    fb = (volatile u32 *)addr; fb_w = w; fb_h = h; fb_pitch = pitch / 4;
-    for (u32 i = 0; i < fb_pitch * fb_h; i++) fb[i] = BLUE;
+    fb = (volatile u32 *)addr; fb_w = w; fb_h = h; fb_pitch = pitch / 4; fb_swap = red == 0;
+    for (u32 i = 0; i < fb_pitch * fb_h; i++) fb[i] = fb_rgb(BLUE);
     return 1;
 }
 
