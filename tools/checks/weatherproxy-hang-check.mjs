@@ -92,6 +92,12 @@ try {
   });
   const chatResp = await withDeadline("chat (/api/chat POST) proxy call", handleProxy(chatReq));
   if (chatResp) check("chat proxy call answers with a real gateway-timeout status, not a fabricated success", chatResp.status === 504);
+
+  // 3) Her voice, GET /api/speak (#850): it had its own bare fetch().
+  const speakReq = new Request("https://joshuatree.jaybulb.com/api/proxy?url="
+    + encodeURIComponent("https://joshuatree.jaybulb.com/api/speak?t=hello"));
+  const speakResp = await withDeadline("speech (/api/speak GET) proxy call", handleProxy(speakReq));
+  if (speakResp) check("speech proxy call answers with a real gateway-timeout status, not a fabricated success", speakResp.status === 504);
 } finally {
   globalThis.fetch = realFetch;
 }

@@ -205,6 +205,32 @@ try {
   }
 }
 
+// #850: her voice costs money per call and has two ways in, GET /api/speak and
+// the proxied POST to Turing. Both count against the one per-IP limit, a
+// refused call never reaches Turing, and chat does not use that limit up.
+{
+  const realFetch = globalThis.fetch;
+  let fetches = 0;
+  globalThis.fetch = async () => { fetches++; return new Response("pcm", { status: 200 }); };
+  try {
+    const keys = [];
+    const env = { SPEAK_RATE_LIMITER: { limit: async ({ key }) => { keys.push(key); return { success: keys.length <= 2 }; } } };
+    const via = (target, init = {}) => handleProxy(new Request("https://joshuatree.jaybulb.com/api/proxy?url=" + encodeURIComponent(target), {
+      ...init, headers: { "content-type": "application/json", "cf-connecting-ip": "1.2.3.4" },
+    }), env);
+    const post = (path) => via("https://turing.jaybulb.com" + path, { method: "POST", body: "{}" });
+    const get = () => via("https://joshuatree.jaybulb.com/api/speak?t=hello");
+    check("speech under the limit goes through, by POST and by GET", (await post("/api/speak")).status === 200 && (await get()).status === 200 && fetches === 2);
+    check("over the limit the POST is a 429", (await post("/api/speak")).status === 429);
+    check("over the limit the GET is a 429", (await get()).status === 429);
+    check("a refused speech call never reaches Turing", fetches === 2);
+    check("the limit is counted by the visitor's address", keys.length === 4 && keys.every(k => k === "1.2.3.4"));
+    check("chat is not counted against the speech limit", (await post("/api/chat")).status === 200 && keys.length === 4);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+}
+
 // A POST to any OTHER path on turing.jaybulb.com -- not /api/chat, not
 // /api/pick -- is still refused: the exception is exactly these two paths,
 // nothing wider slipped in with /api/pick joining it.
