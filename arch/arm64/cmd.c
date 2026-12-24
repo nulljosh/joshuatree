@@ -45,7 +45,7 @@ void power_run(int off);                                   /* main.c: the confir
 static const char help[] = "echo TEXT, browse URL (a bare host is https), open N, back, forward, reload, links, more, up, down, "
                            "top, bottom, find WORD, fill N TEXT (a form field), fetch URL (save it), tabs, mail (login HOST USER, N, send TO SUBJECT | BODY, reply N BODY, logout), calendar subscribe URL, calendar caldav URL USER, calendar sync, cookies [clear], history [WORDS|top|clear], wifi (join NAME), nimble QUESTION (a web answer with sources), beep [FREQ MS], mic [SECONDS], double-tap and hold Space (speak to Samantha), vol [0-100|up|down], llm PROMPT, bt, bt scan, bt pair, userrun NAME [WORDS] (the words go to the app), userrun A | userrun B (A's output is B's input), cores, screens (how many monitors, a second one mirrors the first), board (the board checks in one: cores, smp test, temp, gpu test, perf), sched, disk, stick [ls|cat NAME|copy NAME|run NAME] (a USB stick), debug NAME [STEPS] (run an app one instruction at a time: where it is, the instruction, the registers that changed, then its registers and stack), install NAME (an app from the store), "
                            "ls [DIR], cat NAME, write NAME.EXT TEXT, rm NAME, mkdir NAME (the last three in JT/, admins only; ~ is your own home folder, JT/HOME/YOU, open to you alone: write ~/NOTE.TXT TEXT, cat ~/NOTE.TXT, ls ~), users, admins, adduser NAME PASSWORD, deluser NAME PASSWORD (the password is never shown), "
-                           "sudo COMMAND (an admin's password for five minutes, sudo -k forgets it), passwd [NAME], makeadmin NAME, unadmin NAME, logout, snapshot (copy your home folder, the last three are kept), snapshots, restore N yes (put it back as that snapshot was), boottime (when the first key came and what held the keys up), sam QUESTION (ask Samantha), shortcut [NAME] (NAME = A; B saves one, rm NAME drops it), reboot, shutdown, ping HOST, shasum URL (download without keeping, show its size and SHA-256), print FILE [PRINTER], printers, age keygen, age pub, age enc IN OUT [age1...], age dec IN OUT (age files in JT/, the format `age` reads), scan [SCANNER] (one page into PHOTOS), bench (the Mac may run commands here, on or off), focus [on|off] (quiet notices from apps), man NAME (how a command works), help.";
+                           "sudo COMMAND (an admin's password for five minutes, sudo -k forgets it), passwd [NAME], makeadmin NAME, unadmin NAME, logout, snapshot (copy your home folder, the last three are kept), snapshots, restore N yes (put it back as that snapshot was), boottime (when the first key came and what held the keys up), sam QUESTION (ask Samantha), shortcut [NAME] (NAME = A; B saves one, rm NAME drops it), reboot, shutdown, ping HOST, traceroute HOST (the routers on the way), shasum URL (download without keeping, show its size and SHA-256), print FILE [PRINTER], printers, age keygen, age pub, age enc IN OUT [age1...], age dec IN OUT (age files in JT/, the format `age` reads), scan [SCANNER] (one page into PHOTOS), bench (the Mac may run commands here, on or off), focus [on|off] (quiet notices from apps), man NAME (how a command works), help.";
 #include "man.h"
 int net_ping(unsigned ip, unsigned seq, unsigned wait_ticks, unsigned *rtt_ticks);
 int http_resolve_host(const char *host, unsigned *ip);
@@ -62,6 +62,15 @@ static void ping_command(const char *q, unsigned n) {   /* 13.8.0: three echoes,
         else { cmd_out("no reply from "); cmd_out(host); cmd_out("\n"); }
     }
     cmd_out("ping: 3 sent, "); cmd_dec(got); cmd_out(" received\n");
+}
+void net_traceroute(unsigned ip, void (*out)(const char *));   /* drivers/net.c */
+static void trace_command(const char *q, unsigned n) {   /* 30.35.0 */
+    char host[64]; unsigned ip, i = 0;
+    for (; i < n && i < sizeof host - 1 && q[i] != ' '; i++) host[i] = q[i];
+    host[i] = 0;
+    if (!net_get_gateway()) { cmd_out("traceroute: no network\n"); return; }
+    if (!http_resolve_host(host, &ip)) { cmd_out("traceroute: cannot find "); cmd_out(host); cmd_out("\n"); return; }
+    net_traceroute(ip, cmd_out);
 }
 long net_fetch_sha(const char *host, unsigned short port, const char *path, int tls, unsigned char sha[32], int *status);   /* tls.c */
 unsigned int ticks(void);   /* ip.c */
@@ -825,6 +834,8 @@ void cmd_run(const char *q, unsigned n, void (*out)(const char *)) {
     if (is(q, n, "echo")) { say_wrapped("", q + 5, n - 5); return; }
     if (word_is(q, n, "ping")) { cmd_out("ping: which host? try ping 1.1.1.1\n"); return; }
     if (is(q, n, "ping")) { if (ask_busy()) { cmd_out("ping: sam is using the network, try again when she answers\n"); return; } ping_command(q + 5, n - 5); return; }
+    if (word_is(q, n, "traceroute")) { cmd_out("traceroute: which host? try traceroute 1.1.1.1\n"); return; }
+    if (is(q, n, "traceroute")) { if (ask_busy()) { cmd_out("traceroute: sam is using the network, try again when she answers\n"); return; } trace_command(q + 11, n - 11); return; }
     if (word_is(q, n, "shasum")) { cmd_out("shasum: which address? try shasum https://example.com/\n"); return; }
     if (is(q, n, "shasum")) { if (ask_busy()) { cmd_out("shasum: sam is using the network, try again when she answers\n"); return; } shasum_command(q + 7, n - 7); return; }
     if (word_is(q, n, "man")) { cmd_out("man: which command? try man ls\n"); return; }

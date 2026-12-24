@@ -67,6 +67,7 @@ The Terminal has a zsh style prompt, `joshua@tree % `. Each of the two sessions 
 | `write NAME.EXT TEXT`, `rm NAME`, `mkdir NAME` | Make, remove or create files inside `JT/` (8.3 names) |
 | `browse ADDRESS`, `open`, `back`, `forward`, `reload`, `links`, `more`, `find` | The text browser |
 | `fetch URL` | Save any address to your Downloads folder |
+| `ping HOST`, `traceroute HOST` | Ask a machine to answer, or name each router on the way to it (also in the PC's text shell) |
 | `shasum URL` | Download an address without keeping it: its status, size, time and SHA-256 (21.1.0) |
 | `history`, `history WORDS`, `history top`, `history clear` | Recent pages |
 | `cookies`, `cookies clear` | Cookies a site asked to keep |
