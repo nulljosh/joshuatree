@@ -13,7 +13,7 @@ Discriminating: a copy of the kernel whose kmain ignores the framebuffer efi.c h
 says JT64 screen none, never paints, and the same screen asserts fail in the menu bar, the dock and the Console.
 30.32.0, padded rows: many PCs' firmware leaves unseen pixels at the end of each row, and OVMF never does. A copy of efi.c
 sets the Bochs display's virtual width to 1088 and says so in GOP's PixelsPerScanLine; the same screen asserts must pass.
-30.34.2, a screen above 4 GiB: many PCs put it there, and QEMU's display never is. A copy of efi.c names RAM above 4 GiB
+30.35.0, a screen above 4 GiB: many PCs put it there, and QEMU's display never is. A copy of efi.c names RAM above 4 GiB
 (-m 5120) as the framebuffer; QMP saves that physical memory, and the same screen asserts must pass on it.
 Skips (exit 0) without clang, ld.lld, an lld-link, qemu-system-x86_64 or OVMF, except on CI (GITHUB_ACTIONS), where a
 missing tool is a failure: check.yml installs lld and ovmf, so a skip there would only hide the check.

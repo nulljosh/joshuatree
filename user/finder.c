@@ -7,7 +7,7 @@
  * Keys: Up and Down choose, Enter opens a folder or shows the file, whatever it is (30.14.0): text of any name, a .JPG or .PNG,
  * a film's first picture, a sound's shape or its title, and the bytes of anything else. Up and Down scroll it; Enter again plays a sound in Music or a film in Movies. Backspace goes
  * up a folder (or closes the preview), Left goes to the sidebar, Right and Tab back to the list, Esc closes (the preview
- * first). A click chooses a row, a second click on it opens it. 30.33.0: 2 shows the folder as a grid of icons and 1 as the
+ * first). A click chooses a row, a second click on it opens it. 30.35.0: 2 shows the folder as a grid of icons and 1 as the
  * list, as do the two buttons at the right of the bar; in the grid the arrows go every way ("finder: layout=icons").
  * With no card or no JT/ folder the list is what the build carries itself, the apps, and the status line says so.
  * Serial markers (tools/checks/arm64-finder-check.py): finder: dir=PATH n=N, finder: select=NAME, finder: open=NAME,
@@ -68,7 +68,7 @@ static struct arena *ar;
 static struct jt_window_info win;
 static char cwd[PATH_MAX_LEN + 1];   /* relative to JT/, "" is the root */
 static int nent, sel, top, builtin, focus_side, place, previewing, pv_len;
-static int grid;   /* 30.33.0: 0 the list, 1 the icons */
+static int grid;   /* 30.35.0: 0 the list, 1 the icons */
 static char pv_name[32], pv_info[48], pv_song[64], pv_by[64], pv_path[PATH_MAX_LEN + 1];
 /* 30.14.0, Joshua: "files should be able to open any file, not just text", "natively view and render files too not just route to
    the app". What `previewing` holds: how the open file is drawn, here, by what is in it and not by its name. */

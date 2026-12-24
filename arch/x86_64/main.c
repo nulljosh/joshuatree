@@ -121,7 +121,7 @@ extern char _bss_end[];   /* end of the image (linker.ld): code, data, page tabl
 static u32 rd32(u64 a) { u32 v = 0; for (int i = 3; i >= 0; i--) v = v << 8 | *(const u8 *)(a + i); return v; }
 static u64 rd64(u64 a) { return (u64)rd32(a + 4) << 32 | rd32(a); }
 
-/* 30.34.2: many PCs put the screen's memory above 4 GiB, past boot.S's identity map. It gets a window of its own at 4 GiB,
+/* 30.35.0: many PCs put the screen's memory above 4 GiB, past boot.S's identity map. It gets a window of its own at 4 GiB,
    the first address that map leaves free: 2 MiB pages in one directory, so at most 1 GiB. PML4 slot 0 is shared, so every
    core and every program's address space has it too, supervisor only. The address to draw at, or 0 when it does not fit. */
 extern u64 pml4[512];   /* boot.S: the kernel's PML4, slot 0 only, supervisor only */

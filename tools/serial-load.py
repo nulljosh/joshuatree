@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Sends a new kernel to a Pi over the serial cable, so trying one needs no card swap (30.34.2).
+"""Sends a new kernel to a Pi over the serial cable, so trying one needs no card swap (30.35.0).
 
   python3 tools/serial-load.py DEVICE kernel8.img kernel8.sig [--slow]
 

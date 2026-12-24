@@ -126,7 +126,7 @@ close_harness = r"""
 struct user_app { const char *name; };
 struct app { unsigned slot; const struct user_app *cur; unsigned long close_at; };
 static const struct user_app one = { "app" };
-static struct app apps[2] = { { 0, &one }, { 1, &one } }, *ap = apps;
+static struct app apps[2] = { { 0, &one, 0 }, { 1, &one, 0 } }, *ap = apps;
 static int app_front, app_top, pushed = -1;
 static unsigned long now_t = 100;
 #define app_close_at (ap->close_at)

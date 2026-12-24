@@ -164,8 +164,14 @@ def run(name):
             time.sleep(1)
             if re.search(r"epiphany: quakes \d", serial()): bad("a have 0 reply was read as a list")
             if re.search(r"epiphany: warnings \d", serial()): bad("a have 0 warnings reply was read as a list")
-        key("4"); time.sleep(2.0)
-        reds[name], oranges[name] = counts()
+        # 30.35.0: a slow runner had not drawn the tab two seconds after the key, so the picture was of the first tab. Wait for
+        # the picture to change, and press again if it does not (4 only ever goes to this tab).
+        before, end = counts(), time.time() + 30
+        while True:
+            key("4"); time.sleep(2.0)
+            if counts() != before: break
+            if time.time() > end: bad("the 4 key never showed the Situation tab"); break
+        time.sleep(1.0); reds[name], oranges[name] = counts()
         print(f"{name}: red pixels on the Situation tab {reds[name]}, orange {oranges[name]}")
         if name == "alert":   # 18.11.1: set an alert that is already true; it fires at once and shows in the command bar
             if not re.search(r"epiphany: fetch [1-9]", serial()): bad("the stub's quotes were not read as live")

@@ -5,7 +5,7 @@ The plain kernel on QEMU's virt machine with a virtio keyboard and the check car
 holding JT/HELLO.TXT, JT/DOCUMENTS/{NOTE.TXT, SUB/INNER.TXT}, JT/MUSIC/ALPHA.WAV and JT/TRASH/. Through QMP:
   - F1 and "finder", Enter: the kernel starts Finder at EL0 in its own window ("finder: dir=. n=4": three folders and a file,
     folders first); on screen the sidebar and the first rows carry ink and the selected row is shaded;
-  - 30.33.0: 2 shows the folder as icons ("finder: layout=icons"), Down, Left and a click choose among them, and the bar's
+  - 30.35.0: 2 shows the folder as icons ("finder: layout=icons"), Down, Left and a click choose among them, and the bar's
     list button brings the list back;
   - Enter on Documents (DOCUME~1 on an 8.3 card, as mtools makes it) lists it (SUB first, then NOTE.TXT), Enter on SUB lists INNER.TXT, Backspace goes back up to Documents;
   - Enter on NOTE.TXT previews it read-only ("finder: preview=NOTE.TXT bytes=N"), the text is on screen, Backspace closes it;
@@ -141,7 +141,7 @@ try:
     check("the sidebar has Home, Desktop, Documents, Music, Movies and Trash, and no seventh (26.28.0)", all(v > 20 for v in places[:6]) and places[6] == 0, places)
     check("the selected row is shaded (#dcebfd) and the one under it is not", px(img, cx + 300, cy + 32 + 3) == (0xdc, 0xeb, 0xfd) and px(img, cx + 300, cy + 32 + 24 + 3) == (0xff, 0xff, 0xff),
           (px(img, cx + 300, cy + 35), px(img, cx + 300, cy + 59)))
-    # 30.33.0: 2 is a grid of icons, twice the list's size; the arrows, a click and the bar's buttons work in it
+    # 30.35.0: 2 is a grid of icons, twice the list's size; the arrows, a click and the bar's buttons work in it
     def folders(img): return sum(1 for j in range(cy + 32, cy + ch - 22) for i in range(cx + 134, cx + cw) if px(img, i, j) == (0x6b, 0xb2, 0xf8))
     NAMES = ["DESKTOP", "DOCUME~1", "MOVIES", "MUSIC", "TRASH", "HELLO.TXT"]; cols = max(1, (cw - 145) // 88); cell = (cw - 145) // cols
     small = folders(img); n1 = len(b.uart()); b.key("2")

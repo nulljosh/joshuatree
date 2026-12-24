@@ -7,7 +7,7 @@
       AllocatePages at that address as loader code (OVMF makes loader data no-execute), the image is copied in and the
       bss zeroed;
    2. GOP: 1024x768 at 32 bits is picked when the firmware offers it (the desktop's own size), otherwise the current mode
-      if it is 32-bit too; its rows may be padded, as many PCs' are (30.32.0); its framebuffer may sit above 4 GiB, where main.c's fb_window maps it (30.34.2);
+      if it is 32-bit too; its rows may be padded, as many PCs' are (30.32.0); its framebuffer may sit above 4 GiB, where main.c's fb_window maps it (30.35.0);
    3. the memory map is read and ExitBootServices called with its key (once more if the key went stale);
    4. the map becomes a multiboot 1 memory map in an info block under 4 GiB (handoff.h), with the framebuffer
       and the ACPI RSDP (15.12.1, so smp.c finds every core), and the loader jumps to the image's efi_entry with EFI_MAGIC. It never comes back.

@@ -13,7 +13,7 @@
    24.2.0: the Pi build (pi-jtboot.elf, PI_BUILD) reads the card through emmc.c, prints on the mini UART, asks the
    firmware's mailbox for the card clock, and loads the Pi kernel at 0x80000, where the firmware would have; it is linked at
    0x1F000000 (config.txt's kernel_address for it) and keeps the other cores on the firmware's spin table (boot0.S).
-   30.34.2: for one second at each start it also listens on the serial port. tools/serial-load.py can send it a kernel and
+   30.35.0: for one second at each start it also listens on the serial port. tools/serial-load.py can send it a kernel and
    its signature there; the same check decides, the kernel runs from memory and the card's OS.IMG stays as it is.
    tools/checks/arm64-jtboot-check.py runs both, the Pi one on QEMU's raspi4b. */
 #include "kmain.h"
@@ -128,7 +128,7 @@ static long load(const char *img, const char *sg) {
     if (s <= 0 || !appsig_os_ok((const void *)OS_LOAD, (unsigned long)n, sig, (unsigned)s)) return -2;
     return n;
 }
-/* 30.34.2, a kernel over the serial cable (tools/serial-load.py). jtboot says it is ready; the sender answers within a
+/* 30.35.0, a kernel over the serial cable (tools/serial-load.py). jtboot says it is ready; the sender answers within a
    second with JTSERIAL and three little-endian words (image length, signature length, 1 to go eight times faster); jtboot
    says "send it"; then come JTKERNEL, the image and the signature. Every wait ends, so no cable or a cut one only means
    the card's own kernel starts. */
