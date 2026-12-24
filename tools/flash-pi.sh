@@ -48,7 +48,7 @@ if [ "$missing" = 1 ]; then
     # start4.elf and fixup4.dat always come from the same firmware release.
     B=https://github.com/raspberrypi/firmware/raw/stable/boot
     tmp=$(mktemp -d)
-    for f in $FILES; do curl -sSfL -o "$tmp/$f" "$B/$f"; done
+    for f in $FILES; do curl -sSfL --retry 5 --retry-all-errors -o "$tmp/$f" "$B/$f"; done
     rm -rf "$FW"; mkdir -p "$(dirname "$FW")"; mv "$tmp" "$FW"
 fi
 
@@ -57,7 +57,7 @@ fi
 KJV="${FLASH_PI_KJV:-build/books/KJV.TXT}"
 if [ ! -s "$KJV" ] && [ -z "${FLASH_PI_KJV:-}" ] && [ ! -e "$CARD/JT/BOOKS/KJV.TXT" ]; then
     tmp=$(mktemp)
-    if curl -sSfL --max-time 180 -o "$tmp" https://www.gutenberg.org/cache/epub/10/pg10.txt \
+    if curl -sSfL --retry 3 --max-time 180 -o "$tmp" https://www.gutenberg.org/cache/epub/10/pg10.txt \
         && [ "$(wc -c < "$tmp")" -gt 4000000 ] && [ "$(wc -c < "$tmp")" -le 6291456 ] && grep -q '^1:1 In the beginning' "$tmp"; then
         mkdir -p "$(dirname "$KJV")"; mv "$tmp" "$KJV"
     else

@@ -1,4 +1,4 @@
-/* tia.h: a small picture chip in the manner of Atari's TIA (30.37.1), the second part of the Atari-style console in
+/* tia.h: a small picture chip in the manner of Atari's TIA (30.38.0), the second part of the Atari-style console in
  * docs/ROADMAP.md. user/cpu6502.h is the processor that drives it.
  *
  * The chip has no picture memory. It draws a line of 160 dots while the program changes its registers, from two players,

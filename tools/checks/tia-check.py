@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""30.37.1: the console's picture chip (user/tia.h) draws what the published TIA registers say.
+"""30.38.0: the console's picture chip (user/tia.h) draws what the published TIA registers say.
 
 Builds a host harness around the header under ASan and UBSan and reads the dots it drew, colour by colour:
 - the playfield repeated and mirrored, both players' shapes, copies and widths, missiles, the ball, the edge of the line;

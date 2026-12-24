@@ -20,7 +20,7 @@ ok=1; for s in $SET; do [ -s "$D/${s%%:*}" ] || ok=0; done
 tmp=$(mktemp -d)
 for s in $SET; do
     n=${s%%:*}; rest=${s#*:}; src=${rest%:*}; min=${rest##*:}
-    curl -sSfL -o "$tmp/$n" "$R/$src"
+    curl -sSfL --retry 5 --retry-all-errors -o "$tmp/$n" "$R/$src"
     sz=$(wc -c < "$tmp/$n")
     if [ "$sz" -lt "$min" ]; then echo "wifi-fw: $n is $sz bytes, expected at least $min (wrong path at $C?)" >&2; rm -rf "$tmp"; exit 1; fi
 done
