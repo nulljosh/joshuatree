@@ -123,6 +123,8 @@ int tcp_serve_once(unsigned short port, const void *response, unsigned int respo
    own rather than tcp_get's WAN-scale one. Returns 1 open, 0 closed
    (a real RST came back), -1 filtered/unreachable (no answer in time). */
 int tcp_probe_port(unsigned int dest_ip, unsigned short dest_port);
+/* 30.38.0: tries a short list of well-known ports on ip, a line each through out, then how many are open. Blocks while it asks. */
+void net_portscan(unsigned int ip, void (*out)(const char *));
 
 /* Regression test for the tcp_match bounds-check fix (see net.c): builds a
    real Ethernet+IP+TCP frame, then a second copy whose ip->total_length

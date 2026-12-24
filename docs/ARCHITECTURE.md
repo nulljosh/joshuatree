@@ -292,7 +292,7 @@ Each layer only leans on the ones above it on this page, so it reads top to bott
 | `tools/checks/ring3seed-stale-check.py` | Boots twice on one FAT disk with the app's bytes changed between boots: the kernel replaces the stale copy, and leaves a matching one alone. |
 | `tools/checks/arm64-notify-check.py` | A card app posts a notice with `jt_notify`: it shows under the app's name, Focus holds it, and turning Focus off says how many were held. |
 | `tools/checks/user-catgrep-check.sh` | Boots the i386 kernel disk-less and runs ring-3 `cat` and `grep` on README.TXT: whole file back, only matching lines, exit codes 0, 1 and 2. |
-| `tools/checks/ping-check.py` | `ping 10.0.2.2` in the Pi Terminal gets real ICMP replies from QEMU's gateway, and an address nobody holds gets none. 30.35.0: `traceroute` over a pretend card with routers behind it, on the host, then to the gateway on the Pi. |
+| `tools/checks/ping-check.py` | `ping 10.0.2.2` in the Pi Terminal gets real ICMP replies from QEMU's gateway, and an address nobody holds gets none. 30.35.0: `traceroute` over a pretend card with routers behind it, on the host, then to the gateway on the Pi. 30.38.0: `netscan` over the same card with an open, a closed and silent ports, then on the Pi against the ports open on the host. |
 | `arch/arm64/man.h` | The Terminal's `man NAME` pages, one per command, included once by `cmd.c`. |
 | `tools/checks/arm64-man-check.py` | Fails when a command in `help` or `cmd_run` has no page, then runs `man cat` and `man zzz` in headless QEMU. |
 | `tools/checks/arm64-spotlight-check.py` | Boots the ARM kernel headless in QEMU, presses F1: an empty query lists all 18 apps, typing calc shows exactly Calculator, Enter opens its window. |

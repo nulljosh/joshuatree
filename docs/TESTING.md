@@ -193,5 +193,6 @@ Everything here runs on the Pi by itself (Joshua, 2026-11-30: nothing may need t
 173. **traceroute over a real network (30.35.0).** On Wi-Fi, open Terminal and type `traceroute 1.1.1.1`. The first line is your router's address, more follow, and the last says how many hops it took. A few lines that say `no reply` are normal.
 174. **Files as icons (30.35.0).** On the Pi, open Files and press 2: the folder shows as a grid of icons with their names under them. The arrows move every way and Enter opens. Press 1, or click the list button at the top right: the list is back.
 175. **Books and chapters (30.36.0).** With step 170's Bible open in Books, press C: its 66 books are listed. Go down to Psalms, type 23 and press Enter: the page opens with the line where Psalm 23 starts tinted. Say if any book is missing or has the wrong name.
+176. **Port scan over a real network (30.38.0).** On Wi-Fi, open Terminal and type `netscan` and your router's address, the first line `traceroute 1.1.1.1` gives. Eight lines say open, closed or no answer, and the last says how many are open. Most routers have 80 or 443 open.
 
 Steps 1 to 3 are 10.0. Step 4 is 9.0's touch screen. Steps 5 to 9 are the 8.x fixes.
