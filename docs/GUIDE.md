@@ -195,6 +195,7 @@ Samantha can act on the Pi. She does it with action lines at the end of an answe
 | `[[restore]]` | Brings a minimized app window back from the Dock. It never closes a window |
 | `[[close]]` | Closes the app window in front, as its red dot does. An app that does not stop within a quarter second is ended |
 | `[[fill]]` | Makes the app window in front fill the desktop, as its green dot does. The next time puts it back |
+| `[[scroll down]]`, `[[scroll up]]` | Scrolls the app in front a little, as the wheel does |
 | `[[say TEXT]]` | Says it out loud through the jack |
 | `[[led blink]]` | Blinks the green light (not on QEMU) |
 | `[[open APP]]` | Opens an app by name |
