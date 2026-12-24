@@ -7,7 +7,7 @@ import numpy as np
 from PIL import Image
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 CELL, G, HIGH = 5, 80, 50                                                # 400 px; the cover's 4 px dots are this size beside it on X
-PAPER, INK = (244, 243, 236), (0, 98, 204)
+PAPER, INK = (246, 247, 249), (0, 98, 204)                              # white page, not cream
 g = Image.open(os.path.join(ROOT, "docs/brand/glyph.png")).convert("RGBA").getchannel("A"); g = g.crop(g.getbbox())
 w = round(HIGH * g.width / g.height); x0, y0 = round((G - w) / 2), (G - HIGH) // 2
 tree = np.zeros((G, G), bool); tree[y0:y0 + HIGH, x0:x0 + w] = np.asarray(g.resize((w, HIGH), Image.BOX)) > 127
