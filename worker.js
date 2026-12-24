@@ -172,6 +172,8 @@ async function handleProxy(request, env, ctx) {
       && ["http:", "https:"].includes(targetUrl.protocol) && !targetUrl.port && !targetUrl.username && !targetUrl.password;
   const CHAT_SAMANTHA_MAX_BODY = 8192; // 8 KB, the task's own stated cap
   if (isSamanthaChat && request.method === "POST") {
+    // #850: the same paid voice as GET /api/speak, so the same per-IP limit: this door had none.
+    if (targetUrl.pathname === "/api/speak" && await speakLimited(request, env)) return new Response("too many requests", { status: 429 });
     const contentType = (request.headers.get("content-type") || "").toLowerCase();
     if (!contentType.startsWith("application/json")) {
       return new Response("Unsupported content-type", { status: 415 });
@@ -938,19 +940,23 @@ function wrapPcmAsWav(bytes, sampleRate, bitsPerSample, channels) {
 
 const JSON_CORS = { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*", "Cache-Control": "no-store" };
 
+// Same per-IP guard as handleListen, its own binding (a sentence per call, so a looser limit). Both ways to her voice
+// ask it: handleSpeakGet below and handleProxy's POST to Turing's /api/speak.
+async function speakLimited(request, env) {
+  if (!env || !env.SPEAK_RATE_LIMITER) return false;
+  const ip = request.headers.get("cf-connecting-ip") || "unknown";
+  const { success } = await env.SPEAK_RATE_LIMITER.limit({ key: ip });
+  return !success;
+}
+
 // Ring-3 Samantha speaks through SYS_HTTP_GET (up to 64 KB back, host fixed
 // to this one): GET /api/speak?t=<one sentence> forwards to Turing's POST
 // /api/speak and returns the raw 8-bit 16 kHz PCM untouched.
 async function handleSpeakGet(url, request, env) {
-  // Same per-IP guard as handleListen, its own binding (a sentence per call, so a looser limit).
-  if (env && env.SPEAK_RATE_LIMITER) {
-    const ip = request.headers.get("cf-connecting-ip") || "unknown";
-    const { success } = await env.SPEAK_RATE_LIMITER.limit({ key: ip });
-    if (!success) return new Response("too many requests", { status: 429 });
-  }
+  if (await speakLimited(request, env)) return new Response("too many requests", { status: 429 });
   const text = (url.searchParams.get("t") || "").slice(0, 300);
   if (!text) return new Response("missing t", { status: 400 });
-  const up = await fetch("https://turing.jaybulb.com/api/speak", {
+  const up = await fetchWithTimeout("https://turing.jaybulb.com/api/speak", {   // a silent voice service is a 504, never a frozen desktop
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ text, format: "pcm8", voice: url.searchParams.get("v") === "joshua" ? "joshua" : undefined }), // his cloned voice in portfolio mode
