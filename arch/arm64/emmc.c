@@ -278,6 +278,29 @@ int blockdev_write_sector(unsigned int lba, const void *buf) {   /* the same bou
     return 1;
 }
 static unsigned rd32(const unsigned char *p) { return p[0] | p[1] << 8 | p[2] << 16 | (unsigned)p[3] << 24; }
+/* 18.x: a GPT disk, as an external SSD usually is. Its MBR has one 0xEE entry; block 1 is the GPT header and the entries
+   follow it, 128 bytes each. The first Microsoft basic data partition is the FAT one (it is the type a Mac's MS-DOS FAT
+   gets). Sets *start and *size in blocks and returns 1, or returns 0 when there is no such partition. b is 1024 bytes. */
+static int gpt_fat(unsigned char *b, unsigned *start, unsigned *size) {
+    static const unsigned char basic[16] = { 0xA2, 0xA0, 0xD0, 0xEB, 0xE5, 0xB9, 0x33, 0x44, 0x87, 0xC0, 0x68, 0xB6, 0xB7, 0x26, 0x99, 0xC7 };
+    static const unsigned char sig[8] = { 'E', 'F', 'I', ' ', 'P', 'A', 'R', 'T' };
+    if (!dev_read(1, 1, b)) return 0;
+    for (unsigned i = 0; i < 8; i++) if (b[i] != sig[i]) return 0;
+    unsigned ent = rd32(b + 72), n = rd32(b + 80), esz = rd32(b + 84);
+    if (esz != 128 || !n || ent < 2) return 0;
+    if (n > 128) n = 128;
+    for (unsigned s = 0; s * 4 < n; s++) {   /* four entries to a block */
+        if (!dev_read(ent + s, 1, b)) return 0;
+        for (unsigned j = 0; j < 4 && s * 4 + j < n; j++) {
+            const unsigned char *e = b + 128 * j;
+            unsigned first = rd32(e + 32), last = rd32(e + 40);
+            int isbasic = 1;
+            for (unsigned k = 0; k < 16; k++) if (e[k] != basic[k]) isbasic = 0;
+            if (isbasic && first && last >= first && !rd32(e + 36) && !rd32(e + 44)) { *start = first; *size = last - first + 1; return 1; }
+        }
+    }
+    return 0;
+}
 int sd_mount(void) {
     static unsigned char b[1024];
     mounted = 0; part_blocks = 0; part_reserved = 0xFFFFFFFFu;
@@ -292,6 +315,7 @@ int sd_mount(void) {
         const unsigned char *e = b + 446 + 16 * i;
         if (e[4] == 0x0B || e[4] == 0x0C || e[4] == 0x04 || e[4] == 0x06 || e[4] == 0x0E) { start = rd32(e + 8); size = rd32(e + 12); }
     }
+    if (!size && src_usb) for (unsigned i = 0; i < 4; i++) if (b[446 + 16 * i + 4] == 0xEE) { gpt_fat(b, &start, &size); break; }   /* a GPT USB disk (an SSD); the card stays MBR-only */
     if (!size) { kputs(who); kputs("no FAT partition\n"); return 0; }
     if (start >= nb || size > nb - start) { kputs(who); kputs("FAIL partition runs past the disk\n"); return 0; }
     if (!dev_read(start, 2, b)) return 0;        /* its boot sector and the block after it in one CMD18 */
