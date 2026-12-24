@@ -13,6 +13,8 @@ Discriminating: a copy of the kernel whose kmain ignores the framebuffer efi.c h
 says JT64 screen none, never paints, and the same screen asserts fail in the menu bar, the dock and the Console.
 30.32.0, padded rows: many PCs' firmware leaves unseen pixels at the end of each row, and OVMF never does. A copy of efi.c
 sets the Bochs display's virtual width to 1088 and says so in GOP's PixelsPerScanLine; the same screen asserts must pass.
+30.34.2, a screen above 4 GiB: many PCs put it there, and QEMU's display never is. A copy of efi.c names RAM above 4 GiB
+(-m 5120) as the framebuffer; QMP saves that physical memory, and the same screen asserts must pass on it.
 Skips (exit 0) without clang, ld.lld, an lld-link, qemu-system-x86_64 or OVMF, except on CI (GITHUB_ACTIONS), where a
 missing tool is a failure: check.yml installs lld and ovmf, so a skip there would only hide the check.
 """
@@ -57,7 +59,7 @@ def build(src_dir, tag, text=None, name="main.c"):   # BOOTX64.EFI from src_dir,
 
 ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 class Guest:
-    def __init__(self, efi, tag, cpus=1):
+    def __init__(self, efi, tag, cpus=1, mem=256):
         esp = os.path.join(tmp, tag + "-esp", "EFI", "BOOT")
         os.makedirs(esp)
         shutil.copy(efi, os.path.join(esp, "BOOTX64.EFI"))
@@ -68,7 +70,7 @@ class Guest:
             fw = ["-bios", FW[0]]
         self.log, sock = os.path.join(tmp, tag + ".serial"), os.path.join(tmp, tag + ".qmp")
         self.tag, self.n = tag, 0
-        self.q = subprocess.Popen(["qemu-system-x86_64", "-machine", "pc", "-smp", str(cpus), "-m", "256", "-vga", "std", "-display", "none", "-no-reboot", "-nic", "none",
+        self.q = subprocess.Popen(["qemu-system-x86_64", "-machine", "pc", "-smp", str(cpus), "-m", str(mem), "-vga", "std", "-display", "none", "-no-reboot", "-nic", "none",
                                    *fw, "-drive", "format=raw,file=fat:rw:" + os.path.join(tmp, tag + "-esp"),
                                    "-serial", "file:" + self.log, "-qmp", "unix:%s,server,nowait" % sock],
                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -171,7 +173,30 @@ if src.count(anchor) == 1:
         check("rows padded to 1088 pixels: the screen is the same desktop, not a slanted one", not faults, faults)
     finally:
         p.kill()
+
+anchor = "    u64 fbase = gop->mode->fb_base;\n"
+check("the framebuffer anchor is in efi.c", src.count(anchor) == 1)
+if src.count(anchor) == 1:
+    HIGH = 0x120123000   # RAM above 4 GiB under -m 5120, and not on a 2 MiB boundary
+    p = Guest(build(arch, "high", src.replace(anchor, "    u64 fbase = 0x%xull;   /* the mutation: a screen above 4 GiB */\n" % HIGH), "efi.c"), "high", mem=5120)
+    try:
+        out = p.wait(stop, 240)
+        lines = jt(out)
+        check("a screen above 4 GiB: the loader takes it, the kernel maps it and the desktop comes up",
+              "JT64 efi: GOP 1024x768 at 0x%x" % HIGH in out and "JT64 efi FAIL" not in out and "JT64 screen ok 1024x768 at 0x100123000" in lines
+              and "JT64 desk fb ok" in lines and "JT64 desk up" in lines, lines[-6:])
+        raw = os.path.join(tmp, "high.raw")
+        said = p.cmd("pmemsave", val=HIGH, size=W * H * 4, filename=raw)
+        b = open(raw, "rb").read() if os.path.exists(raw) else b""
+        check("a screen above 4 GiB: QEMU saves its memory", len(b) == W * H * 4, said)
+        if len(b) == W * H * 4:
+            px = bytearray(W * H * 3)
+            px[0::3], px[1::3], px[2::3] = b[2::4], b[1::4], b[0::4]   # 0x00RRGGBB, low byte first
+            faults = desktop_faults((W, H), bytes(px))
+            check("a screen above 4 GiB: its own memory holds the same desktop", not faults, faults)
+    finally:
+        p.kill()
 subprocess.run(["make", "-s", "-C", arch, "clean"], capture_output=True)
 if fails: print("FAIL: " + ", ".join(fails)); sys.exit(1)
 print("PASS: x86-64 through UEFI: OVMF runs BOOTX64.EFI, which hands the kernel GOP's 1024x768 framebuffer, UEFI's memory map and the ACPI tables that wake all four cores; the "
-      "kernel boots to the desktop with the same pixels as the multiboot path, also when its rows are padded, and a kernel that ignores GOP fails the same screen asserts")
+      "kernel boots to the desktop with the same pixels as the multiboot path, also when its rows are padded or the screen sits above 4 GiB, and a kernel that ignores GOP fails the same screen asserts")
