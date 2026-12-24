@@ -15,7 +15,7 @@ DOCK = ["apps", "burrow", "search", "mail", "calendar", "notes", "music", "chat"
 PX, GAP, PAD = 70, 14, 16
 dw, dh = len(DOCK) * PX + (len(DOCK) - 1) * GAP + 2 * PAD, PX + 2 * PAD
 dx, dy = W - EDGE - dw, H - EDGE - dh
-PAPER, INK = (244, 243, 236), (0, 98, 204)
+PAPER, INK = (246, 247, 249), (0, 98, 204)
 
 GW, GH, HIGH = W // CELL, H // CELL, 76                                   # in dots; Nimbus stands over the dock's middle
 cx, cy = (dx + dw / 2) / CELL, (dy / CELL + 1) / 2 + 1
@@ -37,7 +37,7 @@ for j, i in zip(*np.nonzero(on)): pic[j * CELL:j * CELL + 3, i * CELL:i * CELL +
 out = Image.fromarray(pic).convert("RGBA")
 
 box = (dx, dy, dx + dw, dy + dh)
-shade = Image.new("RGBA", (W, H), (38, 26, 19, 0)); ImageDraw.Draw(shade).rounded_rectangle((dx, dy + 10, dx + dw, dy + dh + 10), 30, fill=(38, 26, 19, 60))
+shade = Image.new("RGBA", (W, H), (20, 26, 36, 0)); ImageDraw.Draw(shade).rounded_rectangle((dx, dy + 10, dx + dw, dy + dh + 10), 30, fill=(20, 26, 36, 60))
 out.alpha_composite(shade.filter(ImageFilter.GaussianBlur(14)))
 big = Image.new("L", (W * 2, H * 2)); ImageDraw.Draw(big).rounded_rectangle([2 * k for k in box], 60, fill=255); mask = big.resize((W, H), Image.LANCZOS)
 glass_ = Image.blend(out.convert("RGB").filter(ImageFilter.GaussianBlur(9)), Image.new("RGB", (W, H), (255, 255, 255)), .62); out.paste(glass_, (0, 0), mask)
