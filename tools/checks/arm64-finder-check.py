@@ -5,6 +5,8 @@ The plain kernel on QEMU's virt machine with a virtio keyboard and the check car
 holding JT/HELLO.TXT, JT/DOCUMENTS/{NOTE.TXT, SUB/INNER.TXT}, JT/MUSIC/ALPHA.WAV and JT/TRASH/. Through QMP:
   - F1 and "finder", Enter: the kernel starts Finder at EL0 in its own window ("finder: dir=. n=4": three folders and a file,
     folders first); on screen the sidebar and the first rows carry ink and the selected row is shaded;
+  - 30.33.0: 2 shows the folder as icons ("finder: layout=icons"), Down, Left and a click choose among them, and the bar's
+    list button brings the list back;
   - Enter on Documents (DOCUME~1 on an 8.3 card, as mtools makes it) lists it (SUB first, then NOTE.TXT), Enter on SUB lists INNER.TXT, Backspace goes back up to Documents;
   - Enter on NOTE.TXT previews it read-only ("finder: preview=NOTE.TXT bytes=N"), the text is on screen, Backspace closes it;
   - 30.14.0, any file: SUB/KINDS holds one of each. Enter shows raw bytes, a film's first picture, C source, a JPEG, a PNG and
@@ -139,6 +141,20 @@ try:
     check("the sidebar has Home, Desktop, Documents, Music, Movies and Trash, and no seventh (26.28.0)", all(v > 20 for v in places[:6]) and places[6] == 0, places)
     check("the selected row is shaded (#dcebfd) and the one under it is not", px(img, cx + 300, cy + 32 + 3) == (0xdc, 0xeb, 0xfd) and px(img, cx + 300, cy + 32 + 24 + 3) == (0xff, 0xff, 0xff),
           (px(img, cx + 300, cy + 35), px(img, cx + 300, cy + 59)))
+    # 30.33.0: 2 is a grid of icons, twice the list's size; the arrows, a click and the bar's buttons work in it
+    def folders(img): return sum(1 for j in range(cy + 32, cy + ch - 22) for i in range(cx + 134, cx + cw) if px(img, i, j) == (0x6b, 0xb2, 0xf8))
+    NAMES = ["DESKTOP", "DOCUME~1", "MOVIES", "MUSIC", "TRASH", "HELLO.TXT"]; cols = max(1, (cw - 145) // 88); cell = (cw - 145) // cols
+    small = folders(img); n1 = len(b.uart()); b.key("2")
+    ok = b.wait_for("finder: layout=icons\n", 5, n1); time.sleep(0.5); big = folders(b.shot())
+    check("2 shows the folder as icons, four times the blue of the list's (%d, then %d)" % (small, big), ok and small > 300 and big > 3 * small, b.uart()[n1:][-200:])
+    n1 = len(b.uart()); b.key("down"); want = NAMES[cols] if cols < 6 else NAMES[0]
+    check("Down goes a row of %d icons down, to %s" % (cols, want), b.wait_for("finder: select=%s\n" % want, 5, n1), b.uart()[n1:][-200:])
+    b.key("up"); n1 = len(b.uart()); b.click(cx + 139 + cell + cell // 2, cy + 32 + 30)
+    check("a click on the second icon chooses it", cols > 1 and b.wait_for("finder: select=DOCUME~1\n", 5, n1), b.uart()[n1:][-200:])
+    n1 = len(b.uart()); b.key("left")
+    check("Left goes to the icon before it", b.wait_for("finder: select=DESKTOP\n", 5, n1), b.uart()[n1:][-200:])
+    n1 = len(b.uart()); b.click(cx + cw - 48, cy + 16); ok = b.wait_for("finder: layout=list\n", 5, n1); time.sleep(0.5)
+    check("the bar's list button brings the list back", ok and folders(b.shot()) == small, b.uart()[n1:][-200:])
     n1 = len(b.uart()); b.key("down"); b.key("ret")   # Desktop sorts first
     check("Enter on Documents (DOCUME~1 on an 8.3 card, as mtools makes it) lists it: a folder and a file", b.wait_for("finder: dir=DOCUME~1 n=2\n", 5, n1), b.uart()[n1:][-300:])
     n1 = len(b.uart()); b.key("ret")
