@@ -429,6 +429,7 @@ Feeds the landing page's "Where it's going" card automatically via `tools/gen/la
 4. **Split the biggest files** (plain: skip) [Sonnet]: `landing/v86/embed.js` first, then `user/samantha.c`, `arch/arm64/ask.c`.
 5. **Per-check QMP ports** (plain: skip) [Haiku]: parallel test runs stop colliding on fixed ports.
 6. **Solitaire and Voice Memos** (plain: a card game and voice notes) [Sonnet]: from the Apps list.
+7. **Vancouver Vice: guns you can see** (plain: guns and gunfire in the city game) [Sonnet]: on the board (30.28.0) it runs, missions work and it never crashed, but the run cycle is stiff, Joshua holds no gun model and a shot has no flash, tracer or hit.
 
 ## Landing roadmap summary
 `tools/gen/landing-roadmap.py` reads this file's Session task queue and takes up to three open, numbered, bold task titles for the landing page's "Where it's going" card, skipping completed entries and escaping for HTML. `tools/checks/landing-roadmap-check.py` and `tools/gen/landing-roadmap.py --check` are the regression checks. A roadmap change triggers the landing deploy workflow, which regenerates the card before upload.

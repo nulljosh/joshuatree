@@ -493,7 +493,7 @@ void con_tui_input(const char *p, const char *s, unsigned n) {
     con_bare(y);
     while (*t && text_width(2, t, st_px10) > st_words - 4 * k) t++;   /* a long line shows its end */
     if (*t) x += stage_put(2, t, con_x, row, st_words, stage_ink()) + k;
-    else stage_put(2, ask_hears() ? "Ask Samantha, or hold Space and talk" : "Ask Samantha", con_x + 5 * k, row, st_words, stage_dim());
+    else stage_put(2, ask_hears() ? "Ask Samantha, or double-tap and hold Space to talk" : "Ask Samantha", con_x + 5 * k, row, st_words, stage_dim());
     fb_rect(x, y + con_ch * 18 / 100, 2 * k, con_ch * 66 / 100, stage_ink());
     fb_flush(con_x - 4, y, st_words + 8, con_ch);
     cur_release(held);

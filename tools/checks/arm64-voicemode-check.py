@@ -5,7 +5,7 @@ release must say "voice: released", "mic mark off", post whole 16-bit samples to
 (turing_stub.py, over TLS) with no Authorization and print "you: tell me a joke", which reaches its /api/chat as the
 question; with /api/stt refusing (500) the Terminal says so and nothing is asked. The two taps leave no spaces: a line typed around the hold comes out
 as "hi" alone. 30.19.0: a question she heard is answered out loud (/api/speak gets the whole answer once, and every sample is queued), a
-typed one is not until `/voice on`; in her window one hold on an empty line is enough, and it hushes her in the middle of a clip.
+typed one is not until `/voice on`; 30.29.2: in her window too it is double-tap and hold (Joshua), and it hushes her in the middle of a clip.
 30.20.1: the words service is slow, as on the board's Wi-Fi: a key pressed while it has the recording is taken at once, the bottom row says
 it is being sent, and Esc gives it up with nothing asked. Until then the desktop stood still from the release to the words.
 Discriminating: hear_net called in one go from vm_poll and the key waits for the service. talk_begin never told the question was heard, or the hush left out, and a named case fails. A quick double tap without the hold stays two spaces. Skips where clang, ld.lld, openssl or qemu is missing.
@@ -143,8 +143,8 @@ try:
     check("/voice on says so, out loud", [x["text"] for x in spoke] == ["I'll answer out loud."], repr(spoke))
     n = b.uart().count("DONEWORD"); b.ask("hello again"); b.wait_for("DONEWORD", 30, n + 1); b.wait_for("voice: 192000 samples", 20, 3); time.sleep(1.5)
     check("then a typed question is, and the new question hushed her", [x["text"] for x in spoke][1:] == ["Here is one. DONEWORD"] and b.uart().count("voice: hushed") >= 1, repr(spoke) + b.uart()[-300:])
-    n, k = len(b.uart()), b.uart().count("voice: listening"); space(True); on = b.wait_for("voice: listening", 5, k + 1); time.sleep(0.6); mid = b.uart()[n:]; space(False)
-    check("in her window one hold is enough, and it hushes her", on and "voice: hushed" in mid, mid[-300:])
+    n, k = len(b.uart()), b.uart().count("voice: listening"); space(True); time.sleep(0.05); space(False); time.sleep(0.1); space(True); on = b.wait_for("voice: listening", 5, k + 1); time.sleep(0.6); mid = b.uart()[n:]; space(False)
+    check("in her window double-tap and hold listens, and it hushes her", on and "voice: hushed" in mid, mid[-300:])
     n = len(b.uart()); b.wait_for("voice: 192000 samples", 40, 4); time.sleep(1); out6 = b.uart()[n:]
     lips = [int(v) for v in __import__("re").findall(r"face: mouth=(\d+)", out6)]
     check("she answers that one, and her mouth moves with it", "you: tell me a joke" in out6 and len(spoke) == 3 and max(lips or [0]) >= 50, repr((spoke, lips)) + out6[-300:])
