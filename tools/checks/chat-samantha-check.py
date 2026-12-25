@@ -23,8 +23,9 @@
 # a stale/persisted SETTINGS.TXT can never silently win over it -- see
 # that override's own comments in kernel.c for why the ordering matters.
 #
-# Three scenarios, one fake local HTTP server per boot (the third, 30.38.0: the
-# model Settings holds, set here with llmmodel=, is the one the request names):
+# Four scenarios, one fake local HTTP server per boot (the third, 30.38.0: the
+# model Settings holds, set here with llmmodel=, is the one the request names;
+# the fourth, 30.38.1: a 401 says a sign-in is needed, chatfail=signin):
 #   reply    the fake server answers exactly Turing's real reply shape
 #            ({"model":"samantha","message":{"role":"assistant","content":
 #            "..."},"done":true}); asserts the RECORDED request the kernel
@@ -93,6 +94,14 @@ def make_server(mode_holder, recorded):
                 self.send_header("Content-Length", "0")
                 self.end_headers()
                 return
+            if mode_holder["mode"] == "signin":
+                reply = b'{"error":"sign in first"}'
+                self.send_response(401)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(reply)))
+                self.end_headers()
+                self.wfile.write(reply)
+                return
             reply = json.dumps({
                 "model": "samantha",
                 "message": {"role": "assistant", "content": REPLY_CONTENT},
@@ -158,7 +167,7 @@ def boot_and_ask(name, append, wait_secs):
                 text = open(log, "r", encoding="latin-1").read()
             except FileNotFoundError:
                 text = ""
-            if "chatreply=" in text or "chathttps=" in text:
+            if "chatreply=" in text or "chathttps=" in text or "chatfail=signin" in text:
                 break
         proc.stdin.write(b"quit\n")
         proc.stdin.flush()
@@ -299,6 +308,15 @@ def main():
         failures.append("model scenario: request \"model\" is %r, not the picked \"qwen3:8b\"" % asked)
     if not marker_lines(serial3, "chatreply="):
         failures.append("model scenario: no chatreply= line on serial")
+
+    # --- scenario 4 (30.38.1): the host wants a sign-in (a real 401) ------
+    serial4, recorded4 = run_scenario("signin", "signin")
+    if recorded4.get("path") != "/api/chat":
+        failures.append("signin scenario: fake server never saw a POST to /api/chat (path was %r)" % recorded4.get("path"))
+    if "chatfail=signin" not in serial4:
+        failures.append("signin scenario: no chatfail=signin on serial -- Chat did not say a sign-in is needed")
+    if "chathttps=1" in serial4 or "chatreply=" in serial4:
+        failures.append("signin scenario: a 401 was taken for an HTTPS redirect or a reply")
 
     if failures:
         print("FAIL:")
