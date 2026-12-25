@@ -209,9 +209,10 @@ struct jt_dirent { char name[JT_DIRENT_NAME]; unsigned int size, is_dir; };
 #define JT_DATA
 #endif
 
-/* One argument register's worth: 32 bits on i386, 64 on aarch64, so a pointer
-   passed to the kernel is never cut short. */
-#if defined(__aarch64__) && defined(__ELF__)
+/* One argument register's worth: 32 bits on i386, 64 on aarch64 and x86-64, so a pointer
+   passed to the kernel is never cut short. JT_X86_64 is set by arch/x86_64/Makefile: a
+   64-bit Linux host build must not take the x86-64 trap. */
+#if (defined(__aarch64__) && defined(__ELF__)) || defined(JT_X86_64)
 typedef unsigned long jt_arg;
 #else
 typedef unsigned jt_arg;
@@ -238,6 +239,14 @@ static inline int jt_syscall(int n, jt_arg a, jt_arg b, jt_arg c) {
     register jt_arg x2 __asm__("x2") = c;
     __asm__ volatile ("svc #0" : "+r"(x0) : "r"(x8), "r"(x1), "r"(x2) : "memory");
     return (int)x0;
+}
+#elif defined(JT_X86_64)
+/* x86-64 (arch/x86_64): the same numbers through `syscall`. rax = call number, rdi, rsi, rdx = arguments 1-3, rax =
+   result. The CPU takes rcx and r11, and the kernel's C code may change every other caller-saved register. */
+static inline int jt_syscall(int n, jt_arg a, jt_arg b, jt_arg c) {
+    long r = n;
+    __asm__ volatile ("syscall" : "+a"(r), "+D"(a), "+S"(b), "+d"(c) :: "rcx", "r8", "r9", "r10", "r11", "memory");
+    return (int)r;
 }
 #else
 /* Host builds (tools/checks/libjt-host-check.sh) compile libjt's

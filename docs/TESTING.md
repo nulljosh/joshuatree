@@ -68,7 +68,7 @@ Everything here runs on the Pi by itself (Joshua, 2026-11-30: nothing may need t
 
 49. **Samantha with the Mac off (16.0.0 gate).** Mac shut down or asleep. `sam why is the sky blue`, then `sam what is 17% of 240`, then `sam open notes`. She answers the first two, Notes opens, and the UART says `samantha: asking`. Then voice: `sam`, tap Space, press it again and hold, ask a question, let go: she answers aloud.
 50. **Every core (15.9).** Terminal: `cores` lists cores 0 to 3, each up, with a count. Run it again a minute later: every count grew.
-51. **Two Bluetooth mice at once.** Pair the first mouse in Settings, Bluetooth, then the second. Both move the one pointer, and both still work after a restart. Board-night list: two LE devices at once.
+51. **Two Bluetooth devices at once (30.40.0).** Pair a mouse in Settings, Bluetooth, then a keyboard, or a second mouse, the same way. Both work at once, and `bt` lists both. Let the mouse sleep and type: the keyboard keeps up, and the mouse is back when it moves. Restart: both come back with nothing typed.
 52. **Blackcomb scrolling.** Open a long page (`en.wikipedia.org/wiki/Raspberry_Pi`) and scroll top to bottom with the wheel and with the keys. Say if it lags or tears.
 53. **A big download over Wi-Fi.** On Wi-Fi only, open a page with large pictures, then `update`. Neither stalls. Board-night list: Wi-Fi frames over 2048 bytes.
 54. **The dock as on a Mac (15.11.0).** Sixteen tiles in a Mac's order: Files, Apps, Blackcomb, Mail, Photos, Calendar, Reminders, Notes, Movies, Music, then Samantha, Weather, Stocks, Terminal, Settings and the Trash. The four new icons are glass like the rest. Hover each new one: its name shows. Click each: it opens, and a dot shows under it while it is open. Left and right arrows with nothing open walk all sixteen. In Settings, Language, pick Español: Photos, Music and Movies read Fotos, Música and Películas (15.11.1).
@@ -195,5 +195,9 @@ Everything here runs on the Pi by itself (Joshua, 2026-11-30: nothing may need t
 175. **Books and chapters (30.36.0).** With step 170's Bible open in Books, press C: its 66 books are listed. Go down to Psalms, type 23 and press Enter: the page opens with the line where Psalm 23 starts tinted. Say if any book is missing or has the wrong name.
 176. **Two providers on one card (30.38.0).** Put two services in `JT/SAMANTHA.TXT` with a line `next` between them. Open Settings, Samantha and press P a few times: With the internet goes from the first to the second, to Samantha, and back to the first. Stop on the second and ask `sam` something: it answers. Restart: it is still the second.
 177. **Port scan over a real network (30.38.0).** On Wi-Fi, open Terminal and type `netscan` and your router's address, the first line `traceroute 1.1.1.1` gives. Eight lines say open, closed or no answer, and the last says how many are open. Most routers have 80 or 443 open.
+
+178. **Packet capture over a real network (30.40.0).** On Wi-Fi, open Terminal and type `capture`. Ping the Pi from another computer while it listens. After ten seconds or twenty packets it ends with how many it saw, and the other computer's address is among the lines.
+179. **Voxel (30.40.0).** On the Pi, open Voxel from Spotlight. Hold the arrows to walk and turn: it should move smoothly, also with the green dot's whole screen. x digs, c builds, Space jumps up one block.
+180. **Ho Ho Horde (30.40.0).** On the Pi, open Ho Ho Horde from Spotlight and light one house. It should run smoothly with sound, also with the green dot's whole screen, and a shot should be heard as it is thrown. Close it and open it again: the best night is still there.
 
 Steps 1 to 3 are 10.0. Step 4 is 9.0's touch screen. Steps 5 to 9 are the 8.x fixes.

@@ -55,7 +55,7 @@ static char said[72];
 static unsigned got_kb, all_kb, drawn_at, in_before;   /* in_before: bytes of the image already in when this try began */
 extern void (*net_idle)(void); extern void (*net_progress)(const char *reply, unsigned have);   /* drivers/net.c */
 void update_changed(void);   /* settings_ui.h: draws the page again when it shows */
-int bt_link_live(void); void bt_poll(void);   /* bt.c */
+int bt_link_live(void); void bt_drain(void);   /* bt.c */
 void usb_poll(void); void virtio_input_poll(void); void pointer_flush(void); void audio_pump(void);
 int sudo_may_write(void);   /* sudo.c */
 int update_phase(void) { return phase; }
@@ -70,7 +70,7 @@ static void now_at(int p, const char *line) {
 static void idle(void) {   /* every pass of a network wait: a hundred times a second, the pointer and the sound */
     static unsigned last; unsigned t = ticks();
     if (t == last) return;
-    last = t; usb_poll(); virtio_input_poll(); if (bt_link_live()) bt_poll();   /* 26.20.0: a Bluetooth mouse moves the arrow too; one that is gone is not dialled now, that would take Wi-Fi */
+    last = t; usb_poll(); virtio_input_poll(); if (bt_link_live()) bt_drain();   /* 26.20.0: a Bluetooth mouse moves the arrow too; one that is gone is not dialled now, that would take Wi-Fi */
     pointer_flush(); audio_pump();
 }
 static void progress(const char *r, unsigned have) {   /* the kernel's reply so far: Content-Length once, then the bar five times a second */

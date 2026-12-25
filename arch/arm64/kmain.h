@@ -323,7 +323,7 @@ void see_gui(int x, int y, const char *s, int w); void see_tick(void); void see_
 #define SPOT_FINDER (GUI_ICON_COUNT + 6)  /* 3.14.0: the Finder, user/finder.c at EL0; the dock has no Finder tile, so Spotlight and Samantha's open reach it */
 int spot_hmax(void);
 int spot_key(unsigned code);
-#define SPOT_LAST (GUI_ICON_COUNT + 21)   /* 4.24.0: the games end the list (game_names, windows.c); 4.25.0 added Chess, 6.1.0 Movies, 12.0 Photos, 15.12.0 Coda, 19.10.0 Vancouver Vice, 20.1.0 Activity */
+#define SPOT_LAST (GUI_ICON_COUNT + 23)   /* 4.24.0: the games end the list (game_names, windows.c); 4.25.0 added Chess, 6.1.0 Movies, 12.0 Photos, 15.12.0 Coda, 19.10.0 Vancouver Vice, 20.1.0 Activity, 30.40.0 Voxel, 30.40.0 Ho Ho Horde */
 #define SPOT_CARD0 (SPOT_LAST + 1)   /* 6.53.0: Spotlight's rows past the table are the apps in JT/APPS (keys.c card_disp), never the Launchpad's */
 #define CARD_MAX 8
 extern int spot_lx;
@@ -485,7 +485,7 @@ void dock_relayout(void);   /* windows.c, 30.25.0: the dock took a tile or gave 
 const char *dock_tile_label(int tile), *dock_tile_name(int tile);
 int dock_tile_str(int tile);    /* crash.c: a tile's name in the picked language where lang.h has it */
 int lp_art(int slot);                      /* keys.c: a slot's ICON_ART index */
-extern const char *const game_names[15];
+extern const char *const game_names[17];
 #define DOCK_BAND_LIFT 6   /* logical px of the hover band copy above band_top (crash.c dock_band_y) */
 int dock_band_y(void);
 int dock_mag_on(void); int dock_mag_zone(int lx, int ly); void dock_magnify(int mx, int slot); void dock_unmagnify(void); void dock_settle(void); void dock_mag_forget(void); void dock_mag_tick(void); void dock_magnify_now(int mx, int slot);   /* crash.c, 6.3.0 and 6.4.0 */               /* windows.c */

@@ -6,14 +6,15 @@ The kernel builds a GDT with user segments and a TSS and turns on SYSCALL (EFER.
 gets its own PML4: the kernel's slot 0 (the 4 GiB identity map, U clear) shared by reference, and its own zeroed 4 KiB
 code, data and stack pages at the same virtual addresses (0x8000000000 up) in every program. CR3 switches on the way into
 ring 3 and back, and the program's tables and frames are freed after it ends. Five programs:
-  A writes "hello from ring 3" (syscall 1), stores a marker in its data page, reads it back and reports it (syscall 2),
-    exits 42 (syscall 60);
+  A writes "hello from ring 3" (syscall 4), stores a marker in its data page, reads it back and reports it (syscall 2),
+    exits 42 (syscall 1);
   B, made before A runs (both alive at once), reads the same address and must report zero: its own page, not A's marker;
   C runs `cli`: #GP from ring 3 (CS 0x23), killed, code -13;
   D reads the kernel image at 1 MiB: #PF from ring 3 with CR2 0x100000, killed, code -14;
   E is placed so its syscall ends at 0x800000000000, the first non-canonical address: syscall_entry refuses the SYSRET
     (which would #GP in ring 0 on Intel) and kills it.
-Then the free frame count must be back where it started, the timer still ticks, and nothing halted.
+A sixth, arch/x86_64/hello.c, is C built with libjt: it must write its line through jtsys.h and exit 64.
+Then the free frame count after the first five must be back where it started, the timer still ticks, and nothing halted.
 
 Discriminating, two more builds: with the leaf PTEs' U bit left off there is no hello (A's first fetch is a #PF from
 ring 3, killed, and the kernel goes on); and with one data frame shared between A and B, B reports A's marker, so the
@@ -93,6 +94,8 @@ check("program E's syscall leaves a non-canonical RIP: the sysret is refused and
 fr = re.search(r"^JT64 frames free (\d+) of (\d+) after five address spaces$", "\n".join(lines), re.M)
 check("every address space's tables and frames come back", fr is not None and fr.group(1) == fr.group(2) and int(fr.group(2)) > 0,
       fr.group(0) if fr else lines[-4:])
+hello = ["JT64 program hello in address space ", "JT64 user: hello from libjt, 64-bit", "JT64 user exit 64", "JT64 back in ring 0, exit 64"]
+check("a C program built with libjt writes its line and exits 64, the pointer size in bits", all(i >= 0 for i in in_order(lines, hello)), lines[-8:])
 check("the timer still ticks after all five programs", at[-1] >= 0, lines[-4:])
 check("in that order", all(i >= 0 for i in at), at)
 check("nothing halted the kernel", "halted" not in out and "JT64 exception" not in out, out[-400:])

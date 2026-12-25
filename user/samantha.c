@@ -555,7 +555,7 @@ static int chat(void) {
     n = cat(ar->req, n, REQ, "]}");
     int r = post("/api/chat", n, 4500);
     if (r == -1) { serial("chatfail=", "connect"); status = "error: couldn't reach the host"; return 0; }
-    if (r <= 0) { if (r == -99 || r < -99) serial("chathttps=", "1"); serial("chatfail=", "noreply"); status = r < -99 ? "error: the host answered with an error" : "error: no reply"; return 0; }
+    if (r == -401) { serial("chatfail=", "signin"); status = "error: sign-in needed, try another model"; return 0; } /* 30.40.0 */ if (r <= 0) { if (r == -99 || r < -99) serial("chathttps=", "1"); serial("chatfail=", "noreply"); status = r < -99 ? "error: the host answered with an error" : "error: no reply"; return 0; }
     char ans[TXT];
     if (!extract(ar->resp, "content", ans, TXT)) { status = "error: no reply text"; return 0; }
     serial("chatreply=", ans);
@@ -1034,6 +1034,7 @@ static unsigned char *spk_pcm JT_DATA = 0;
 static unsigned spk_len JT_DATA = 0, spk_off JT_DATA = 0;
 static char *spk_text JT_DATA = 0;
 static int spk_pos JT_DATA = 0;
+static int spk_retried JT_DATA = 0;   /* the piece at spk_pos has had its one more try */
 static unsigned char *rec_buf JT_DATA = 0;
 static unsigned rec_n JT_DATA = 0;
 static int rec_on JT_DATA = 0;
@@ -1759,9 +1760,11 @@ static void speak_begin(const char *reply) {
     if (!spk_text) spk_text = (char *)malloc(SPK_TEXT);
     if (!spk_pcm || !spk_text) return;
     scopy(spk_text, reply, SPK_TEXT);
-    spk_pos = 0; spk_len = spk_off = 0; spk_played = 0;
+    spk_pos = 0; spk_len = spk_off = 0; spk_played = 0; spk_retried = 0;
     spk_active = 1;
 }
+
+static int speak_plain(unsigned char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '.' || c == ','; }   /* goes in the path as it is; the rest take three bytes */
 
 /* Next /api/speak?t=<percent-encoded sentence piece>: the whole path is capped at 128 bytes, so a
    piece is at most ~100 encoded bytes, cut at the last sentence end or space that fits. */
@@ -1775,8 +1778,7 @@ static int speak_fetch(void) {
     int start = spk_pos, enc = n, i = start, cut = -1, cutenc = n;
     while (spk_text[i]) {
         unsigned char c = (unsigned char)spk_text[i];
-        int plain = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '.' || c == ',';
-        int w = plain ? 1 : 3;
+        int plain = speak_plain(c), w = plain ? 1 : 3;
         if (enc + w > JT_HTTP_PATH_MAX - 1) break;
         if (plain) path[enc++] = (char)c;
         else if (c == ' ') { path[enc++] = '%'; path[enc++] = '2'; path[enc++] = '0'; }
@@ -1789,23 +1791,18 @@ static int speak_fetch(void) {
         if (cut < 0) { int j = i; while (j > start && spk_text[j - 1] != ' ') j--; if (j > start) { cut = j; cutenc = -1; } }
         if (cut >= 0) {
             if (cutenc >= 0) enc = cutenc;
-            else { /* re-encode up to cut */
-                enc = n;
-                for (int q = start; q < cut; q++) {
-                    unsigned char c = (unsigned char)spk_text[q];
-                    int plain = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '.' || c == ',';
-                    if (plain) path[enc++] = (char)c;
-                    else if (c < 32 || c >= 127 || c == ' ') { path[enc++] = '%'; path[enc++] = '2'; path[enc++] = '0'; }
-                    else { path[enc++] = '%'; path[enc++] = hex[c >> 4]; path[enc++] = hex[c & 15]; }
-                }
-            }
+            else { enc = n; for (int q = start; q < cut; q++) enc += speak_plain((unsigned char)spk_text[q]) ? 1 : 3; }   /* it is already in path: count up to cut */
             i = cut;
         }
     }
     path[enc] = 0;
     spk_pos = i;
     int got = jt_http_get(path, spk_pcm, SPK_PCM);
+    if (got == -16) { spk_pos = start; return 0; }   /* -EBUSY: the desktop holds the one connection. Same piece next pass */
     speak_line(got >= 0 ? 200 : (got <= -100 ? -got : 0), got);
+    /* #850: a dropped connection (-EIO) gets the same piece asked for once more, not a sentence missing from her reply */
+    if (got == -5 && !spk_retried) { spk_retried = 1; spk_pos = start; return 0; }
+    spk_retried = 0;
     if (got >= 64) { spk_len = (unsigned)got; spk_off = 0; return 1; }
     return 0; /* a 404 page or an error body is not sound: skip this piece */
 }
