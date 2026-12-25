@@ -1028,7 +1028,8 @@ int tcp_probe_port(u32 dest_ip, u16 dest_port) {
     struct tcp_header *tcp;
     u8 *payload; u32 paylen;
     u32 deadline = ticks() + SCAN_TIMEOUT_TICKS;
-    while (ticks() < deadline) {
+    while (ticks() < deadline && !net_abort) {
+        NET_IDLE();
         u32 n = active_receive(rx, sizeof(rx));
         if (n == 0) continue;
         if (!tcp_match(dest_ip, local_port, dest_port, rx, n, &tcp, &payload, &paylen)) continue;
@@ -1040,6 +1041,25 @@ int tcp_probe_port(u32 dest_ip, u16 dest_port) {
         }
     }
     return -1; /* filtered/unreachable: nothing answered in time */
+}
+
+/* 30.38.0: `netscan`, one copy for the PC's text shell and the Pi's Terminal. A short fixed list of well-known ports, one
+   line each. The next hop is asked for first, so an address nobody holds costs one ARP wait and not one a port. */
+void net_portscan(u32 dest_ip, void (*out)(const char *)) {
+    static const u16 ports[] = { 21, 22, 23, 25, 80, 443, 3306, 8080 };
+    const u32 count = sizeof ports / sizeof ports[0];
+    u8 mac[6]; u32 open = 0;
+    int found = resolve_next_hop(dest_ip, mac);
+    for (u32 i = 0; found && i < count && !net_abort; i++) {
+        int r = tcp_probe_port(dest_ip, ports[i]);
+        if (net_abort) break;
+        out("port "); trace_num(out, ports[i]);
+        out(r == 1 ? ": open\n" : r == 0 ? ": closed\n" : ": no answer\n");
+        if (r == 1) open++;
+    }
+    if (net_abort) { out("netscan: stopped, the network is needed elsewhere\n"); return; }
+    if (!found) { out("netscan: no way to reach that address\n"); return; }
+    out("netscan: "); trace_num(out, count); out(" ports tried, "); trace_num(out, open); out(" open\n");
 }
 
 int tcp_get(u32 dest_ip, u16 dest_port, const void *request, u32 request_len,

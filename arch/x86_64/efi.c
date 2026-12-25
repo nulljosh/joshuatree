@@ -8,6 +8,7 @@
       bss zeroed;
    2. GOP: 1024x768 at 32 bits is picked when the firmware offers it (the desktop's own size), otherwise the current mode
       if it is 32-bit too; its rows may be padded, as many PCs' are (30.32.0); its framebuffer may sit above 4 GiB, where main.c's fb_window maps it (30.35.0);
+      red and blue may be the other way round (30.38.0);
    3. the memory map is read and ExitBootServices called with its key (once more if the key went stale);
    4. the map becomes a multiboot 1 memory map in an info block under 4 GiB (handoff.h), with the framebuffer
       and the ACPI RSDP (15.12.1, so smp.c finds every core), and the loader jumps to the image's efi_entry with EFI_MAGIC. It never comes back.
@@ -48,7 +49,7 @@ typedef struct {
     u64 tables;
     struct { guid id; u64 table; } *config;   /* ACPI's RSDP is one of these */
 } system_table;
-typedef struct { u32 version, width, height, format; u32 masks[4]; u32 pixels_per_line; } gop_info;   /* format 1: BGR, 8 bits each */
+typedef struct { u32 version, width, height, format; u32 masks[4]; u32 pixels_per_line; } gop_info;   /* format 0: red in the low byte, 1: blue in it; 8 bits each */
 typedef struct { u32 max_mode, mode; gop_info *info; u64 info_size; u64 fb_base, fb_size; } gop_mode;
 typedef struct gop {
     status (*query_mode)(struct gop *, u32 mode, u64 *size, gop_info **info);
@@ -135,14 +136,14 @@ status efi_main(void *image, system_table *st) {
     for (u32 m = 0; m < gop->mode->max_mode; m++) {
         gop_info *in = 0; u64 sz = 0;
         if (gop->query_mode(gop, m, &sz, &in) != EFI_SUCCESS || !in) continue;
-        if (in->width == 1024 && in->height == 768 && in->format == 1 && in->pixels_per_line >= 1024) {
+        if (in->width == 1024 && in->height == 768 && in->format <= 1 && in->pixels_per_line >= 1024) {
             if (m != gop->mode->mode) gop->set_mode(gop, m);
             break;
         }
     }
     gop_info *gi = gop->mode->info;
     u64 fbase = gop->mode->fb_base;
-    if (gi->format != 1 || gi->pixels_per_line < gi->width) return refuse("the screen is not 32-bit BGR");
+    if (gi->format > 1 || gi->pixels_per_line < gi->width) return refuse("the screen is not 32-bit RGB or BGR");
     put("JT64 efi: GOP "); put_dec(gi->width); put("x"); put_dec(gi->height); put(" at "); put_hex(fbase); say();
 
     /* 3. the info block and room for the map, both taken before the map is read: nothing is allocated after it */
@@ -192,7 +193,7 @@ status efi_main(void *image, system_table *st) {
     *(u32 *)(ib + MBI_FB_WIDTH) = gi->width;
     *(u32 *)(ib + MBI_FB_HEIGHT) = gi->height;
     ib[MBI_FB_BPP] = 32; ib[MBI_FB_TYPE] = 1;
-    ib[MBI_FB_RED] = 16; ib[MBI_FB_RED + 1] = 8; ib[MBI_FB_RED + 2] = 8; ib[MBI_FB_RED + 3] = 8; ib[MBI_FB_RED + 4] = 0; ib[MBI_FB_RED + 5] = 8;
+    ib[MBI_FB_RED] = gi->format ? 16 : 0; ib[MBI_FB_RED + 1] = 8; ib[MBI_FB_RED + 2] = 8; ib[MBI_FB_RED + 3] = 8; ib[MBI_FB_RED + 4] = gi->format ? 0 : 16; ib[MBI_FB_RED + 5] = 8;
 
     /* into the kernel: the System V registers its entry reads, never to return */
     __asm__ volatile ("movq %0, %%rdi\n movq %1, %%rsi\n jmp *%2" :: "r"((u64)EFI_MAGIC), "r"(info), "r"(base + EFI_ENTRY_OFFSET) : "rdi", "rsi", "memory");

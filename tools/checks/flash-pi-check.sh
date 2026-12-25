@@ -14,6 +14,7 @@ t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
 mkdir -p "$t/fw" "$t/card"
 for f in bootcode.bin start4.elf fixup4.dat bcm2711-rpi-4-b.dtb; do echo "fake $f" > "$t/fw/$f"; done
 echo old-kernel > "$t/card/kernel8.img"; echo old-config > "$t/card/config.txt"
+echo "1:1 In the beginning" > "$t/kjv.txt"; export FLASH_PI_KJV="$t/kjv.txt"   # 30.38.0: stands in for the Bible's text, no network
 
 FLASH_PI_FW="$t/fw" FLASH_PI_NO_EJECT=1 tools/flash-pi.sh "$t/card" >/dev/null
 
@@ -28,11 +29,13 @@ grep -qx 'enable_uart=1' "$t/card/config.txt" || { echo "FAIL: config.txt lost e
 [ "$(cat "$t/card/kernel8.img.bak")" = old-kernel ] || { echo "FAIL: old kernel8.img not kept as .bak"; fail=1; }
 [ "$(cat "$t/card/config.txt.bak")" = old-config ] || { echo "FAIL: old config.txt not kept as .bak"; fail=1; }
 [ -s "$t/card/JT/MUSIC/HELLO.WAV" ] || { echo "FAIL: an empty JT/MUSIC/ did not get the sample song"; fail=1; }
-# a card that already has songs keeps exactly them
-mkdir -p "$t/card2/JT/MUSIC"; echo mine > "$t/card2/JT/MUSIC/MINE.MP3"
+cmp -s "$t/kjv.txt" "$t/card/JT/BOOKS/KJV.TXT" || { echo "FAIL: the Bible's text is not in JT/BOOKS/"; fail=1; }
+# a card that already has songs keeps exactly them, and its own Bible
+mkdir -p "$t/card2/JT/MUSIC" "$t/card2/JT/BOOKS"; echo mine > "$t/card2/JT/MUSIC/MINE.MP3"; echo mine > "$t/card2/JT/BOOKS/KJV.TXT"
 # and is flashed as anyone's card but Joshua's: no signing key (7.1.0, landing/sdk.html)
 JT_APP_KEY="$t/no-key.pem" FLASH_PI_FW="$t/fw" FLASH_PI_NO_EJECT=1 tools/flash-pi.sh "$t/card2" >/dev/null
 [ "$(ls "$t/card2/JT/MUSIC")" = MINE.MP3 ] || { echo "FAIL: flash-pi.sh added a song next to Joshua's own"; fail=1; }
+[ "$(cat "$t/card2/JT/BOOKS/KJV.TXT")" = mine ] || { echo "FAIL: flash-pi.sh replaced the Bible already on the card"; fail=1; }
 if [ -s "$t/card/JT/APPS/PLANKC.APP" ]; then   # Plank is here, so plankc was built
     [ -s "$t/card2/JT/APPS/PLANKC.APP" ] && [ -s "$t/card2/JT/PLANKC/RT.PK" ] && [ -s "$t/card2/JT/CODE.PK" ] \
         || { echo "FAIL: with no signing key the card went without plankc, so nobody else can build an app on the Pi"; fail=1; }

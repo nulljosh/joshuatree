@@ -3,7 +3,7 @@
    and `settings sam stop` (arm64-llm-check.py).
    30.5.0: What she remembers, a row that opens the list off the card (sammem.h): each fact with its own Forget, and Forget all.
    30.35.0: With the internet, a fourth row when the card's SAMANTHA.TXT names a service: a click or P turns between that one
-   and the hosted Samantha. The UART says `settings sam asks NAME` (arm64-sam-direct-check.py). */
+   (30.38.0: or up to three) and the hosted Samantha. The UART says `settings sam asks NAME` (arm64-sam-direct-check.py). */
 #include "llm.h"
 #include "stt.h"
 #define SM_BTN_W 180
@@ -13,7 +13,7 @@ static void up_fit(const char *t, int x, int y, int w, unsigned c);
 #define SM_PAGE 8
 #define SM_MEM_H 28
 static int sm_view, sm_pick, sm_sure;   /* 1: the list of what she remembers; the row picked; Forget all has been pressed once */
-extern int sam_hosted; int ask_provider(void); const char *ask_provider_name(void);   /* settings.c, ask.c */
+int ask_provider(void); const char *ask_provider_name(void); void ask_provider_next(void);   /* ask.c */
 static int sm_rows(void) { return ask_provider() ? 4 : 3; }
 static int sm_btn_y(int cy) { return cy + sm_rows() * SET_ROW_H + 96; }
 static int sm_mem_btn_y(int cy) { return cy + SM_PAGE * SM_MEM_H + 12; }
@@ -89,9 +89,9 @@ static void sm_paint(int cx, int cy, int wy, int wh) {
     up_fit(llm_get_said(), cx, sm_btn_y(cy) + 40, SET_CARD_W, SET_HINT);   /* why it ended, or could not start */
     gui_text(ask_provider() ? "P changes who answers, M shows her memory" : sm_can() ? "Enter presses the button, M shows her memory" : "M shows what she remembers, Esc closes", cx, wy + wh - 32, SET_HINT);
 }
-static void sm_ask(void) {   /* the fourth row, or P: the card's service or the hosted Samantha */
+static void sm_ask(void) {   /* the fourth row, or P: the next of the card's services, or the hosted Samantha */
     if (!ask_provider()) return;
-    sam_hosted = !sam_hosted; set_log("sam asks", -1, ask_provider_name()); set_saved(); set_paint();
+    ask_provider_next(); set_log("sam asks", -1, ask_provider_name()); set_saved(); set_paint();
 }
 static void sm_go(void) {   /* the button, or Enter */
     if (!sm_can()) return;

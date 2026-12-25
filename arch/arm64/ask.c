@@ -39,14 +39,14 @@ int sudo_may_write(void);   /* sudo.c: no accounts, or the signed-in user is an 
 /* JT/SAMANTHA.TXT names the speech service (samdirect.h), JT/WIFI.TXT the network. Read once the card is up. */
 #include "samdirect.h"
 static int card_keys_read, card_wifi;
-static struct samd_service card_svc; static int card_svc_ok, card_svc_bad;   /* 15.2.0: JT/SAMANTHA.TXT, where `sam` asks (samdirect.h); bad: there but not well formed */
+static struct samd_service card_svc[SAMD_SERVICES]; static int card_svc_ok, card_svc_bad;   /* 15.2.0: JT/SAMANTHA.TXT, where `sam` asks (samdirect.h); ok: how many it names (30.38.0); bad: there but not well formed */
 static void tok_load(void) {
     if (card_keys_read || !sd_ready()) return;
     card_keys_read = 1;
     static char b[2048];
     if (!sd_enter_jt(0)) return;
-    int r = fat_read_file("SAMANTHA.TXT", b, 512);
-    if (r > 0) { card_svc_ok = r < 512 && samd_parse(b, (unsigned)r, &card_svc); card_svc_bad = !card_svc_ok; }
+    int r = fat_read_file("SAMANTHA.TXT", b, SAMD_FILE_MAX);
+    if (r > 0) { card_svc_ok = r < SAMD_FILE_MAX ? samd_parse_all(b, (unsigned)r, card_svc, SAMD_SERVICES) : 0; card_svc_bad = !card_svc_ok; }
     card_wifi = fat_read_file("WIFI.TXT", b, 8) > 0;
     for (int i = 0; i < (int)sizeof b; i++) ((volatile char *)b)[i] = 0;
     fat_chdir("..");
@@ -612,10 +612,11 @@ static const char SAM_SYSTEM[] =   /* tools/checks/pi-actions-check.py: names ev
     "Nothing else you can do changes a file; if a task would need to, ask first and explain what would change.";
 static struct samd_service svc;      /* sam_service's answer */
 static const struct samd_service *turn_sv;   /* the service this question goes to, however Settings turns meanwhile */
-extern int sam_hosted;               /* settings.c, 30.35.0: the hosted Samantha was picked over the card's service */
+extern int sam_hosted;               /* settings.c, 30.35.0: who was picked: 0 the card's first service, 1 the hosted Samantha, N the card's Nth */
+static int card_pick(void) { return sam_hosted >= 2 && sam_hosted <= card_svc_ok ? sam_hosted - 1 : 0; }   /* one the card no longer names: its first */
 static const struct samd_service *sam_service(void) {   /* where `sam` asks, or 0 when there is no service (a plain QEMU build) */
     tok_load();
-    if (card_svc_ok && !(sam_hosted && HOSTED_HOST[0])) return &card_svc;
+    if (card_svc_ok && !(sam_hosted == 1 && HOSTED_HOST[0])) return &card_svc[card_pick()];
     if (card_svc_bad) return 0;         /* the card named a service it got wrong: the conversation never goes to the default */
     const char *h = HOSTED_HOST; unsigned k = 0;
     if (!h[0]) return 0;
@@ -626,10 +627,14 @@ static const struct samd_service *sam_service(void) {   /* where `sam` asks, or 
     svc.port = SAM_HOSTED_PORT; svc.token_n = 0; svc.token[0] = 0;
     return &svc;
 }
-static int sam_named(void) { return turn_sv == &card_svc || SAM_HOSTED_HOST[0]; }   /* the service was chosen, not the default */
-/* 30.35.0, sam_ui.h's picker: 0 when there is nothing to pick (the card names no service), 1 the card's service, 2 the hosted Samantha */
-int ask_provider(void) { tok_load(); return !card_svc_ok || !HOSTED_HOST[0] ? 0 : sam_hosted ? 2 : 1; }
-const char *ask_provider_name(void) { return sam_service() != &card_svc ? ASK_DEFAULT_MODEL : card_svc.model[0] ? card_svc.model : card_svc.host; }
+static int sam_named(void) { return turn_sv != &svc || SAM_HOSTED_HOST[0]; }   /* the service was chosen, not the default */
+/* 30.35.0, sam_ui.h's picker: 1 when there is a choice, the card's services and the hosted Samantha counted together */
+int ask_provider(void) { tok_load(); return card_svc_ok + (HOSTED_HOST[0] ? 1 : 0) > 1; }
+const char *ask_provider_name(void) { const struct samd_service *sv = sam_service(); return !sv || sv == &svc ? ASK_DEFAULT_MODEL : sv->model[0] ? sv->model : sv->host; }
+void ask_provider_next(void) {   /* 30.38.0: the card's services in their order, then the hosted Samantha, then round again */
+    int hosted = HOSTED_HOST[0] ? 1 : 0, at = card_pick() + 1;
+    sam_hosted = sam_hosted == 1 && hosted ? 0 : at < card_svc_ok ? at + 1 : hosted;
+}
 
 /* 16.2.0: a whole program takes her 5 to 40 seconds, so an app gets twice the wait. */
 static int wants_app(void) {

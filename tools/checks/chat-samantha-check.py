@@ -23,7 +23,8 @@
 # a stale/persisted SETTINGS.TXT can never silently win over it -- see
 # that override's own comments in kernel.c for why the ordering matters.
 #
-# Two scenarios, one fake local HTTP server per boot:
+# Three scenarios, one fake local HTTP server per boot (the third, 30.38.0: the
+# model Settings holds, set here with llmmodel=, is the one the request names):
 #   reply    the fake server answers exactly Turing's real reply shape
 #            ({"model":"samantha","message":{"role":"assistant","content":
 #            "..."},"done":true}); asserts the RECORDED request the kernel
@@ -178,13 +179,13 @@ def boot_and_ask(name, append, wait_secs):
         return ""
 
 
-def run_scenario(name, mode):
+def run_scenario(name, mode, extra=""):
     recorded = {}
     mode_holder = {"mode": mode}
     srv = make_server(mode_holder, recorded)
     port = srv.server_address[1]
     try:
-        serial = boot_and_ask(name, "llmhost=10.0.2.2 llmport=%d" % port, wait_secs=30)
+        serial = boot_and_ask(name, "llmhost=10.0.2.2 llmport=%d%s" % (port, extra), wait_secs=30)
     finally:
         try:
             srv.shutdown()
@@ -287,6 +288,17 @@ def main():
         failures.append("redirect scenario: no chathttps=1 marker on serial -- the HTTPS-redirect status did not surface")
     if "chatreply=" in serial2:
         failures.append("redirect scenario: a chatreply= line appeared even though the server only ever answered 301 -- content must not be invented")
+
+    # --- scenario 3 (30.38.0): another model is picked -------------------
+    serial3, recorded3 = run_scenario("model", "ok", " llmmodel=qwen3:8b")
+    try:
+        asked = json.loads((recorded3.get("body") or b"{}").decode("utf-8")).get("model")
+    except ValueError:
+        asked = None
+    if asked != "qwen3:8b":
+        failures.append("model scenario: request \"model\" is %r, not the picked \"qwen3:8b\"" % asked)
+    if not marker_lines(serial3, "chatreply="):
+        failures.append("model scenario: no chatreply= line on serial")
 
     if failures:
         print("FAIL:")

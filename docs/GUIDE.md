@@ -68,6 +68,7 @@ The Terminal has a zsh style prompt, `joshua@tree % `. Each of the two sessions 
 | `browse ADDRESS`, `open`, `back`, `forward`, `reload`, `links`, `more`, `find` | The text browser |
 | `fetch URL` | Save any address to your Downloads folder |
 | `ping HOST`, `traceroute HOST` | Ask a machine to answer, or name each router on the way to it (also in the PC's text shell) |
+| `netscan HOST` | Say which of eight common ports are open on a machine of yours (also in the PC's text shell) |
 | `shasum URL` | Download an address without keeping it: its status, size, time and SHA-256 (21.1.0) |
 | `history`, `history WORDS`, `history top`, `history clear` | Recent pages |
 | `cookies`, `cookies clear` | Cookies a site asked to keep |
@@ -122,7 +123,7 @@ sudo cat jt/home/bob/NOTE.TXT    # another person's folder, as admin
 
 - **Calendar, Clock, Stocks, Weather, Notes, Reminders, Music, Books, Calculator, Brick.** Each opens from Spotlight or the Launchpad.
 - **Notes.** Plain text in `JT/NOTES/`. Saves a second or two after you stop typing.
-- **Books.** Reads `.TXT` files in `JT/BOOKS/`. Right or Space turns a page. F finds words, and Enter goes on to the next place. In a plain text Bible, C lists its books: the arrows or a number pick the chapter, and Enter opens it. A book can be up to 6 MB on the Pi, room for the whole King James Bible, and 3 MB on a PC.
+- **Books.** Reads `.TXT` files in `JT/BOOKS/`. Right or Space turns a page. F finds words, and Enter goes on to the next place. In a plain text Bible, C lists its books: the arrows or a number pick the chapter, and Enter opens it. A book can be up to 6 MB on the Pi, room for the whole King James Bible, and 3 MB on a PC. `tools/flash-pi.sh` downloads that Bible and puts it on the card as `KJV.TXT`.
 - **Music.** Plays `.WAV` and `.MP3` from `JT/` and `JT/MUSIC/`. Space plays and pauses. Left and Right seek. N and P skip. S shuffles, R repeats. Songs over 3 MB are refused.
 - **Blackcomb (the browser).** Tab picks the next link, Enter follows it. Ctrl+L or a letter starts a new address. Cmd+T opens a tab. The star saves a page as a bookmark. Type `mail:` in the address bar for your inbox. Pages have no JavaScript and no images in the text browser. HTTPS checks against Mozilla's root list. A site signed by anyone else fails on purpose.
 - **Photos.** Shows `.JPG` files in a `PHOTOS` folder. Enter opens one, then r, b and + edit it. Edits are kept. 0 undoes them.
@@ -137,7 +138,7 @@ sudo cat jt/home/bob/NOTE.TXT    # another person's folder, as admin
 
 Samantha needs no Mac. The Pi sends your question straight to the AI service over its own HTTPS and runs her actions itself. By default that is Turing's hosted Samantha, `turing.jaybulb.com`, which needs no key and spends no Claude credit. With no internet she answers from a small model on the card, once you have downloaded it: Settings, Samantha, Download (about 580 MB with her hearing, on a 4 GB Pi). It knows less than the hosted one and gets more wrong. While she thinks the desktop carries on. The Pi itself does sums, also in words (`sam nine plus ten`), and looks up the weather, here or in a town you name (`sam weather in langley`).
 
-To use another service, put `JT/SAMANTHA.TXT` on the card. It has a `url=https://HOST/PATH` line and, if the service needs one, a `token=` line. The service must take the chat shape Turing's servers take (`/api/chat` or `/v1/chat/completions`). For another provider's model, add a `model=NAME` line. Without it the Pi asks for `samantha`. To go back to the hosted Samantha and forth, open Settings, Samantha and press P, or click With the internet. Each change starts a new conversation, so one service never gets what you said to the other. `tools/flash-pi.sh` writes the file from `~/.config/joshuatree/samantha.txt` (`chmod 600` it, never commit it). The token is never printed.
+To use another service, put `JT/SAMANTHA.TXT` on the card. It has a `url=https://HOST/PATH` line and, if the service needs one, a `token=` line. The service must take the chat shape Turing's servers take (`/api/chat` or `/v1/chat/completions`). For another provider's model, add a `model=NAME` line. Without it the Pi asks for `samantha`. For more than one service, put a line that says only `next` between them, up to three. To change who answers, open Settings, Samantha and press P, or click With the internet: it goes through the card's services and the hosted Samantha. Each change starts a new conversation, so one service never gets what you said to the other. `tools/flash-pi.sh` writes the file from `~/.config/joshuatree/samantha.txt` (`chmod 600` it, never commit it). The token is never printed.
 
 - `sam QUESTION` returns the prompt at once. The prompt says `thinking...` until her answer prints above it.
 - `sam` alone opens a chat view. Enter sends. Esc or `/quit` goes back to the shell.

@@ -8,6 +8,7 @@
      url=https://HOST[:PORT][/PATH]   https only; PATH defaults to /api/chat
      token=TOKEN                      optional: sent as "Authorization: Bearer TOKEN", 16 to 127 printable characters
      model=NAME                       30.32.0, optional: the model another provider is asked for; "samantha" without it
+     next                             30.38.0, optional: another service follows, with its own three lines (SAMD_SERVICES at most)
    With no file the Pi asks turing.jaybulb.com/api/chat, which needs no token.
    Everything here is pure (no kernel calls), so tools/checks/sam-direct-check.py runs it on the host under sanitizers.
    Every input is network- or card-shaped and every length is checked. */
@@ -18,6 +19,8 @@
 #define SAMD_PATH_MAX 96
 #define SAMD_TOKEN_MAX 128
 #define SAMD_MODEL_MAX 64
+#define SAMD_SERVICES 3        /* the services one card can name */
+#define SAMD_FILE_MAX 1536     /* SAMANTHA.TXT, at most: three full services are under 1200 bytes */
 #define SAMD_HIST_MAX 28672    /* the conversation kept for the next turn, escaped; the oldest turns drop first. 12288 until 16.2.0: three tries at an app pushed out the question that asked for it */
 #define SAMD_TURN_MAX 1500     /* one question's (or action results') text in the history, at most */
 #define SAMD_ANSWER_MAX 4096   /* one of her answers, at most: whole enough that the code she is asked to fix is still there */
@@ -94,6 +97,25 @@ static inline int samd_parse(const char *b, unsigned n, struct samd_service *s) 
 bad:
     samd_wipe(s, sizeof *s);
     return 0;
+}
+
+/* 30.38.0: a SAMANTHA.TXT with more than one service in it, a line that says only `next` between them, into s[0..max).
+   How many, or 0 (with all of s wiped) when any of them is not well formed or there are more than max. */
+static inline int samd_parse_all(const char *b, unsigned n, struct samd_service *s, int max) {
+    int k = 0;
+    for (unsigned i = 0, from = 0;;) {
+        unsigned e = i, z;
+        while (e < n && b[e] != '\n') e++;
+        z = e;
+        while (z > i && (b[z - 1] == '\r' || b[z - 1] == ' ' || b[z - 1] == '\t')) z--;
+        int cut = z - i == 4 && samd_starts(b + i, 4, "next");
+        if (cut || e >= n) {
+            if (k >= max || !samd_parse(b + from, (cut ? i : n) - from, &s[k++])) { samd_wipe(s, (unsigned)max * sizeof *s); return 0; }
+            if (!cut) return k;
+            from = e < n ? e + 1 : n;
+        }
+        i = e < n ? e + 1 : n;
+    }
 }
 
 /* s[0..n) as the inside of a JSON string, appended to o at k (cap bytes in all). " and \ escaped, a newline as \n, other

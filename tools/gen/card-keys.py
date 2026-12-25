@@ -7,7 +7,8 @@
   WIFI.TXT      ssid= and pmk= in hex from WIFI_CONF (default ~/.config/joshuatree/wifi.conf), as wifi.c's net_load reads
   SAMANTHA.TXT  15.2.0: where the Pi asks Samantha itself, no Mac (arch/arm64/samdirect.h), from SAM_SERVICE_FILE (default
                 ~/.config/joshuatree/samantha.txt): url=https://HOST[:PORT][/PATH] and an optional token= of 16 to 127
-                printable characters, and an optional model= for another provider's model. With no file the Pi asks turing.jaybulb.com/api/chat, which needs no token.
+                printable characters, and an optional model= for another provider's model. A line `next` starts another
+                service, three at most. With no file the Pi asks turing.jaybulb.com/api/chat, which needs no token.
   SPOTIFY.TXT   15.7.0: the Spotify login the Pi sends with each command (arch/arm64/hear.h), from SPOTIFY_LOGIN (default
                 ~/.claude-relay-spotify.json, written once by tools/spotify-login.py): client_id= and refresh=. The Pi
                 rewrites it when Spotify rotates the token.
@@ -19,16 +20,23 @@ import hashlib, os, re, sys
 SAM_URL = re.compile(r"https://[A-Za-z0-9][A-Za-z0-9.-]{0,62}(:([1-9][0-9]{0,4}))?(/[!-~]{0,94})?")
 
 def samantha(path):
-    """The service file, checked by samdirect.h's samd_parse rules, as the card's SAMANTHA.TXT."""
-    url = tok = model = None
+    """The service file, checked by samdirect.h's samd_parse_all rules, as the card's SAMANTHA.TXT."""
+    services = [[]]
     for line in open(path).read().splitlines():
-        line = line.strip()
+        if line.strip() == "next": services.append([])
+        else: services[-1].append(line.strip())
+    if len(services) > 3: raise SystemExit("card-keys: samantha.txt names three services at most")
+    return "next\n".join(service(lines) for lines in services)
+
+def service(lines):
+    url = tok = model = None
+    for line in lines:
         if not line or line.startswith("#"): continue
         k, _, v = line.partition("=")
         if k == "url" and url is None: url = v
         elif k == "token" and tok is None: tok = v
         elif k == "model" and model is None: model = v
-        else: raise SystemExit("card-keys: samantha.txt takes url=, token= and model= lines only")
+        else: raise SystemExit("card-keys: samantha.txt takes url=, token= and model= lines, and next between two services")
     m = SAM_URL.fullmatch(url or "")
     if not m or (m.group(2) and int(m.group(2)) > 65535): raise SystemExit("card-keys: samantha.txt needs url=https://HOST[:PORT][/PATH]")
     if tok is not None and (not 16 <= len(tok) <= 127 or any(not "!" <= c <= "~" for c in tok)):
@@ -77,7 +85,9 @@ def selftest():
     open(d + "/s", "w").write("# Samantha\nurl=https://ai.example.com:8443/v1/chat/completions\ntoken=0123456789abcdef0123\n")
     assert samantha(d + "/s") == "url=https://ai.example.com:8443/v1/chat/completions\ntoken=0123456789abcdef0123\n"
     open(d + "/s", "w").write("url=https://turing.jaybulb.com\n"); assert samantha(d + "/s") == "url=https://turing.jaybulb.com\n"
-    for bad in ("url=http://x.com\n", "url=https://x.com/a b\n", "url=https://x.com\ntoken=short\n", "url=https://x.com\nkey=1\n", "url=https://x.com\nmodel=a\"b\n", "url=https://x.com\nmodel=\n", "token=0123456789abcdef0123\n"):
+    two = "url=https://a.example\nnext\nurl=https://b.example/v1/chat/completions\nmodel=maker/b\n"
+    open(d + "/s", "w").write("# two\n" + two); assert samantha(d + "/s") == two
+    for bad in ("url=https://a.example\nnext\n", "next\n".join(["url=https://a.example\n"] * 4), "url=http://x.com\n", "url=https://x.com/a b\n", "url=https://x.com\ntoken=short\n", "url=https://x.com\nkey=1\n", "url=https://x.com\nmodel=a\"b\n", "url=https://x.com\nmodel=\n", "token=0123456789abcdef0123\n"):
         open(d + "/s", "w").write(bad)
         try: samantha(d + "/s"); raise AssertionError("accepted " + repr(bad))
         except SystemExit: pass
