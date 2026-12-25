@@ -21,7 +21,7 @@
  *
  * 30.32.0, Preview (issue 1278): Enter, or a second click, on a file shows it in this window, by its bytes and not its name:
  * text (its first 64 KB; Up, Down, Space and the wheel scroll), a JPEG or a PNG. Backspace, Enter, Left, Esc or Back shuts
- * it. Marker: burrow: open=NAME text, picture or none.
+ * it. Marker: burrow: open=NAME text, picture or none. 30.38.1: a BMP too, which is what a screenshot is saved as.
  */
 #include "jtsys.h"
 #include "libjt/text.h"
@@ -57,7 +57,7 @@ int png_decode(const unsigned char *data, unsigned int len, unsigned char **out,
 #define ICON_TOP 58
 #define SIDE_W (win.width >= 700 ? 220 : 0)   /* the panel about the chosen one */
 #define LOOK 360
-#define SHOW_MAX (3u << 20)   /* the most of a file that is read to show it: a task's heap is 8 MB */
+#define SHOW_MAX (6u << 20)   /* the most of a file that is read to show it, SYS_READFILE's own limit: a 1920x1080 screenshot is just under, and a task's heap is 8 MB */
 #define TEXT_MAX 65536
 
 extern char _user_end[];
@@ -277,10 +277,29 @@ static int is_text(int n) {   /* no zero byte, and next to no control codes */
     for (int i = 0; i < n; i++) { if (!file[i]) return 0; if (file[i] < 32 && file[i] != '\n' && file[i] != '\r' && file[i] != '\t') odd++; }
     return odd * 50 <= n;
 }
-/* The size a JPEG or a PNG says it is, read before any buffer is asked for. */
+static unsigned le32(const unsigned char *p) { return p[0] | (unsigned)p[1] << 8 | (unsigned)p[2] << 16 | (unsigned)p[3] << 24; }
+/* "BM" and the header's four zero bytes, so a text that starts "BM" stays a text. */
+static int is_bmp(int n) { return n >= 54 && file[0] == 'B' && file[1] == 'M' && !le32(file + 6); }
+/* An uncompressed 24 or 32 bit BMP (a screenshot), sampled straight into pic: a whole decoded copy would not fit the heap. */
+static int bmp(unsigned n, unsigned w, unsigned h) {
+    unsigned off = le32(file + 10), bpp = file[28] / 8u, stride = (w * bpp + 3u) & ~3u;
+    int flipped = (int)le32(file + 22) > 0;   /* bottom row first, the usual way */
+    if ((file[28] != 24 && file[28] != 32) || file[29] || le32(file + 30) || off > n || stride * h > n - off) return 0;
+    for (int y = 0; y < pic_h; y++) {
+        unsigned row = (unsigned)y * h / (unsigned)pic_h;
+        const unsigned char *line = file + off + (flipped ? h - 1 - row : row) * stride;
+        for (int x = 0; x < pic_w; x++) {
+            const unsigned char *p = line + (unsigned)x * w / (unsigned)pic_w * bpp;
+            pic[y * pic_w + x] = (unsigned)p[2] << 16 | (unsigned)p[1] << 8 | p[0];
+        }
+    }
+    return 1;
+}
+/* The size a JPEG, a PNG or a BMP says it is, read before any buffer is asked for. */
 static int picture_size(unsigned n, unsigned *w, unsigned *h) {
     const unsigned char *d = file; *w = *h = 0;
-    if (d[0] == 0x89) { if (n >= 24) { *w = (unsigned)d[16] << 24 | d[17] << 16 | d[18] << 8 | d[19]; *h = (unsigned)d[20] << 24 | d[21] << 16 | d[22] << 8 | d[23]; } }
+    if (d[0] == 'B') { int tall = (int)le32(d + 22); *w = le32(d + 18); *h = tall < 0 ? 0u - (unsigned)tall : (unsigned)tall; }
+    else if (d[0] == 0x89) { if (n >= 24) { *w = (unsigned)d[16] << 24 | d[17] << 16 | d[18] << 8 | d[19]; *h = (unsigned)d[20] << 24 | d[21] << 16 | d[22] << 8 | d[23]; } }
     else for (unsigned p = 2; p + 9 <= n && d[p] == 0xFF;) {
         if (d[p + 1] == 0xFF) { p++; continue; }
         if (d[p + 1] == 0xC0 || d[p + 1] == 0xC2) { *h = (unsigned)(d[p + 5] << 8 | d[p + 6]); *w = (unsigned)(d[p + 7] << 8 | d[p + 8]); break; }
@@ -298,7 +317,8 @@ static int picture(unsigned n) {   /* fitted to the window, never blown up */
     if (pic_h < 1) pic_h = 1;
     pic = (unsigned *)malloc((unsigned)(pic_w * pic_h) * 4u);
     if (!pic) return 0;
-    if (jpg && jpeg_decode_scaled32(file, n, pic, (unsigned)pic_w, (unsigned)pic_h, &w, &h) == 0) return 1;   /* a row at a time, so a photo fits */
+    if (file[0] == 'B') return bmp(n, w, h);
+    if (jpg &&jpeg_decode_scaled32(file, n, pic, (unsigned)pic_w, (unsigned)pic_h, &w, &h) == 0) return 1;   /* a row at a time, so a photo fits */
     if ((jpg ? jpeg_decode(file, n, &px, &w, &h, &ch) : png_decode(file, n, &px, &w, &h, &ch)) != 0 || !px) return 0;   /* a grey JPEG, or a PNG */
     for (int y = 0; y < pic_h; y++) for (int x = 0; x < pic_w; x++) {
         const unsigned char *p = px + ((unsigned)y * h / (unsigned)pic_h * w + (unsigned)x * w / (unsigned)pic_w) * ch;
@@ -316,7 +336,7 @@ static void show(void) {
     shut(); skip = 0; pv = PV_OTHER; path_of(p, e);
     if (cap) file = (unsigned char *)malloc(cap + 1);
     if (file) n = jt_readfile(p, file, cap);
-    if (n > 3 && ((file[0] == 0xFF && file[1] == 0xD8) || (file[0] == 0x89 && file[1] == 'P' && file[2] == 'N'))) { if (picture((unsigned)n)) pv = PV_PICTURE; }
+    if (n > 3 && ((file[0] == 0xFF && file[1] == 0xD8) || (file[0] == 0x89 && file[1] == 'P' && file[2] == 'N') || is_bmp(n))) { if (picture((unsigned)n)) pv = PV_PICTURE; }
     else if (n > 0) {
         if (n > TEXT_MAX) n = TEXT_MAX;
         file[n] = 0;
@@ -341,7 +361,7 @@ static void page(void) {
     else if (pv == PV_PICTURE) {
         int x0 = (W - pic_w) / 2, y0 = y + (bottom - y - pic_h) / 2;
         for (int r = 0; r < pic_h; r++) for (int c = 0; c < pic_w; c++) win.pixels[(y0 + r) * W + x0 + c] = pic[r * pic_w + c];
-    } else text(e->size ? "Files shows text, JPEG and PNG. This is something else, or too big." : "This file is empty", 20, y, DIM);
+    } else text(e->size ? "Files shows text, JPEG, PNG and BMP. This is something else, or too big." : "This file is empty", 20, y, DIM);
 }
 
 static void panel(void) {
