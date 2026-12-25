@@ -1,5 +1,5 @@
 /* riot.h: the memory, timer and controls chip in the manner of the 6532, and the bus that joins it to the processor
- * (user/cpu6502.h), the picture chip (user/tia.h) and a cartridge (30.38.1), the third part of the Atari-style console
+ * (user/cpu6502.h), the picture chip (user/tia.h) and a cartridge (30.40.0), the third part of the Atari-style console
  * in docs/ROADMAP.md.
  *
  * console_reset takes a 2048 or 4096 byte cartridge and the picture memory tia.h asks for. console_step runs one

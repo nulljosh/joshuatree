@@ -555,7 +555,7 @@ static int chat(void) {
     n = cat(ar->req, n, REQ, "]}");
     int r = post("/api/chat", n, 4500);
     if (r == -1) { serial("chatfail=", "connect"); status = "error: couldn't reach the host"; return 0; }
-    if (r == -401) { serial("chatfail=", "signin"); status = "error: sign-in needed, try another model"; return 0; } /* 30.38.1 */ if (r <= 0) { if (r == -99 || r < -99) serial("chathttps=", "1"); serial("chatfail=", "noreply"); status = r < -99 ? "error: the host answered with an error" : "error: no reply"; return 0; }
+    if (r == -401) { serial("chatfail=", "signin"); status = "error: sign-in needed, try another model"; return 0; } /* 30.40.0 */ if (r <= 0) { if (r == -99 || r < -99) serial("chathttps=", "1"); serial("chatfail=", "noreply"); status = r < -99 ? "error: the host answered with an error" : "error: no reply"; return 0; }
     char ans[TXT];
     if (!extract(ar->resp, "content", ans, TXT)) { status = "error: no reply text"; return 0; }
     serial("chatreply=", ans);

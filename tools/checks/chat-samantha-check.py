@@ -25,7 +25,7 @@
 #
 # Four scenarios, one fake local HTTP server per boot (the third, 30.38.0: the
 # model Settings holds, set here with llmmodel=, is the one the request names;
-# the fourth, 30.38.1: a 401 says a sign-in is needed, chatfail=signin):
+# the fourth, 30.40.0: a 401 says a sign-in is needed, chatfail=signin):
 #   reply    the fake server answers exactly Turing's real reply shape
 #            ({"model":"samantha","message":{"role":"assistant","content":
 #            "..."},"done":true}); asserts the RECORDED request the kernel
@@ -309,7 +309,7 @@ def main():
     if not marker_lines(serial3, "chatreply="):
         failures.append("model scenario: no chatreply= line on serial")
 
-    # --- scenario 4 (30.38.1): the host wants a sign-in (a real 401) ------
+    # --- scenario 4 (30.40.0): the host wants a sign-in (a real 401) ------
     serial4, recorded4 = run_scenario("signin", "signin")
     if recorded4.get("path") != "/api/chat":
         failures.append("signin scenario: fake server never saw a POST to /api/chat (path was %r)" % recorded4.get("path"))

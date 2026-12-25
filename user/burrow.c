@@ -21,7 +21,7 @@
  *
  * 30.32.0, Preview (issue 1278): Enter, or a second click, on a file shows it in this window, by its bytes and not its name:
  * text (its first 64 KB; Up, Down, Space and the wheel scroll), a JPEG or a PNG. Backspace, Enter, Left, Esc or Back shuts
- * it. Marker: burrow: open=NAME text, picture or none. 30.38.1: a BMP too, which is what a screenshot is saved as.
+ * it. Marker: burrow: open=NAME text, picture or none. 30.40.0: a BMP too, which is what a screenshot is saved as.
  */
 #include "jtsys.h"
 #include "libjt/text.h"
@@ -318,7 +318,7 @@ static int picture(unsigned n) {   /* fitted to the window, never blown up */
     pic = (unsigned *)malloc((unsigned)(pic_w * pic_h) * 4u);
     if (!pic) return 0;
     if (file[0] == 'B') return bmp(n, w, h);
-    if (jpg &&jpeg_decode_scaled32(file, n, pic, (unsigned)pic_w, (unsigned)pic_h, &w, &h) == 0) return 1;   /* a row at a time, so a photo fits */
+    if (jpg && jpeg_decode_scaled32(file, n, pic, (unsigned)pic_w, (unsigned)pic_h, &w, &h) == 0) return 1;   /* a row at a time, so a photo fits */
     if ((jpg ? jpeg_decode(file, n, &px, &w, &h, &ch) : png_decode(file, n, &px, &w, &h, &ch)) != 0 || !px) return 0;   /* a grey JPEG, or a PNG */
     for (int y = 0; y < pic_h; y++) for (int x = 0; x < pic_w; x++) {
         const unsigned char *p = px + ((unsigned)y * h / (unsigned)pic_h * w + (unsigned)x * w / (unsigned)pic_w) * ch;

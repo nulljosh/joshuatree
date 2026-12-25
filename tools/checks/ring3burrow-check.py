@@ -15,7 +15,7 @@ from the dock as a compositor window and checks:
   4. Preview (30.32.0, issue 1278): in PICS, Enter shows a text file, a JPEG
      bigger than the window and a small PNG, each drawn in the window, and
      says so when a file is none of them; Backspace shuts the file, not PICS.
-     30.38.1: and a BMP the size of a screenshot;
+     30.40.0: and a BMP the size of a screenshot;
   5. Esc exits 0, the window is released and no app window remains;
   6. the desktop answers: Mail opens from the dock afterwards.
 

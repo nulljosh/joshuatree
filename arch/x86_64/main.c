@@ -531,7 +531,7 @@ static void idt_load(void) {
    only then are the program's tables and frames freed. The kernel half stays mapped in every address space, so the
    interrupt, fault and syscall paths run on the kernel's stacks under whichever CR3 is loaded.
 
-   The call numbers are the ones user/jtsys.h uses (30.38.1): 1 exit, 4 write; 2, which it leaves free, is report.
+   The call numbers are the ones user/jtsys.h uses (30.40.0): 1 exit, 4 write; 2, which it leaves free, is report.
 
    Five programs: A writes a line (syscall 4), puts a marker in its data page, reads it back and reports it (syscall 2),
    then exits 42 (syscall 1). B, made before A runs and so alive at the same time, reads the same address and reports

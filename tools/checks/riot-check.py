@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""30.38.1: the console's memory, timer and controls chip, and its bus (user/riot.h).
+"""30.40.0: the console's memory, timer and controls chip, and its bus (user/riot.h).
 
 Builds a host harness around the header under ASan and UBSan:
 - the timer at all four rates, past 0, its flag, and the ports with their directions;

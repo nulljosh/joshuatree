@@ -27,7 +27,7 @@ smp.o: smp.c handoff.h $(ROOT)/kernel/smpwork.h
 	$(CC) $(CFLAGS) $(SHARED) -c $< -o $@
 main.o: main.c desk.h handoff.h $(ROOT)/kernel/kheap.h hello.bin
 	$(CC) $(CFLAGS) $(SHARED) -c $< -o $@
-# the ring 3 program built with libjt (30.38.1): position independent because it runs at 512 GiB, and main.o carries it
+# the ring 3 program built with libjt (30.40.0): position independent because it runs at 512 GiB, and main.o carries it
 USERFLAGS = -target x86_64-unknown-none -ffreestanding -fno-builtin -fno-stack-protector -fpie -mno-red-zone -mgeneral-regs-only -O2 -Wall -Wextra -Werror -DJT_X86_64 -I$(ROOT)/user
 hello.o: hello.c $(ROOT)/user/jtsys.h $(ROOT)/user/libjt/string.h
 	$(CC) $(USERFLAGS) -c $< -o $@
