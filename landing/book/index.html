@@ -745,16 +745,16 @@ sudo deluser bob</code></pre>
 <pre class="shell"><code>dot_clean /Volumes/CARD/JT/MUSIC</code></pre>
 <p>The Pi plays WAV (8 or 16 bit) and MP3 from 4000 to 44100 Hz, in stereo since 28.0.0. A 48 kHz file is refused. Test with <code>beep</code> (or <code>beep 880 500</code>) first. <code>vol 20</code> sets the volume, and F11 and F12 change it too.</p>
 <h3 id="appendix-a-mouse-and-bluetooth">Mouse and Bluetooth</h3>
-<p class="lead">The Pi pairs one Bluetooth mouse. Put it in pairing mode, then:</p>
+<p class="lead">The Pi pairs a Bluetooth mouse, and a keyboard beside it. Put one in pairing mode, then:</p>
 <pre class="shell"><code>bt scan          # 5 seconds, numbered, mice first
 bt pair 1        # or `bt pair` for the strongest mouse, or `bt pair NAME`</code></pre>
-<p>The pairing is saved in <code>JT/BTPAIR.BIN</code>. The Pi reconnects on each boot, and when the mouse wakes. <code>bt status</code> shows the radio state. <code>bt forget</code> deletes the pairing.</p>
+<p>The pairing is saved in <code>JT/BTPAIR.BIN</code>. The Pi reconnects on each boot, and when the mouse wakes. <code>bt status</code> shows the radio state. <code>bt forget</code> deletes every mouse and keyboard paired this way.</p>
 <p class="lead">Headphones, speakers and classic keyboards are on the same page: put one in pairing mode, open Settings, Bluetooth, press Look for devices, wait about 15 seconds and click its name. The Terminal has the same two steps:</p>
 <pre class="shell"><code>bt find          # lists headphones, speakers and keyboards by name
 bt connect 1     # pairs with Secure Simple Pairing and saves the link key</code></pre>
 <p>A Bluetooth keyboard may show six digits. Type them on the keyboard, then Enter. Keep the wired mouse plugged in while you pair a keyboard.</p>
-<p>A classic keyboard pairs once and then stays paired (13.28). Each boot the Pi dials it a few times, and while it is saved the Pi listens for it, so a sleeping keyboard reconnects when you press a key. Only the saved keyboard is let in, and only with its saved key: anything else that calls, or asks to pair while nobody is at the Terminal, is turned away. Apple's Magic Keyboard is Classic Bluetooth, so it pairs from <code>bt find</code> (Settings lists only LE devices); pairing it to the Pi unpairs it from the Mac.</p>
-<p>The Pi keeps one classic device and one LE device. A classic keyboard and an LE mouse work together. Pairing headphones replaces the saved keyboard, and an LE keyboard replaces the LE mouse.</p>
+<p>A classic keyboard pairs once and then stays paired (13.28). Each boot the Pi dials it a few times, and while it is saved the Pi listens for it, so a sleeping keyboard reconnects when you press a key. Only a saved keyboard or mouse is let in, and only with its saved key: anything else that calls, or asks to pair while nobody is at the Terminal, is turned away. Apple's Magic Keyboard is Classic Bluetooth, so it pairs from <code>bt find</code> (Settings lists only LE devices); pairing it to the Pi unpairs it from the Mac.</p>
+<p>The Pi remembers several devices (30.40.0). From <code>bt scan</code> it keeps four, and two of them work at once, so a mouse and a keyboard can be used together. From <code>bt find</code> it keeps three keyboards or mice and three headphones or speakers, and one of them works at a time. When a list is full, a new device replaces the oldest. <code>bt</code> lists what is saved. <code>bt connect</code> calls the newest headphones, and <code>bt connect NAME</code> calls a saved device by its name.</p>
 <p>A Logitech receiver is a plain USB mouse and keyboard. It needs no extra setup.</p>
 <h3 id="appendix-a-fan-and-case">Fan and case</h3>
 <p>The fan runs off the header: red to pin 4 (5 V), black to pin 6 (ground). Pin 6 is also the serial cable's ground, so share it or use pin 9.</p>

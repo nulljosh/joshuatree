@@ -40,6 +40,10 @@ not from btc.c. A FAT32 card (sdcard.py) is the virtio disk. Three boots on one 
   9. both: the card still has the keyboard saved. The headphones pair too, BTLINK.BIN keeps the keyboard and the
      headphones go to BTLINK2.BIN; `bt` shows both.
   10. together: with both saved, boot still dials the keyboard with its own key.
+  11. mouse (30.40.0): a classic mouse pairs too. It is the keyboard's own kind, and still replaces nothing: BTLINK.BIN keeps
+     the keyboard, BTLINK2.BIN the headphones and the mouse goes to BTLINK3.BIN; `bt` shows all three.
+  12. older: with the mouse the newest, the keyboard calls: it is let in with its own key and types. Then `bt connect
+     headphones` picks the headphones by name.
   5. headphones (13.0): a card with JT/MUSIC/ALPHA.WAV (440 Hz, 8-bit mono 8000 Hz, tools/media/musicfix.py). `bt connect
      1` pairs the headphones, then A2DP over AVDTP (PSM 0x19, Linux's include/net/bluetooth/l2cap.h and the A2DP spec's
      SBC codec bytes): DISCOVER, where the first endpoint is in use and the second (SEID 5) a free audio sink; GET
@@ -85,7 +89,8 @@ OP_IO_CAP_NEG, OP_USER_CONFIRM_NEG = 0x0434, 0x042D
 HEAD = bytes([0x66, 0x55, 0x44, 0x33, 0x22, 0x11])   # 11:22:33:44:55:66
 KEYB = bytes([0x01, 0x02, 0x03, 0x04, 0x05, 0x06])
 STRANGER = bytes([0x99, 0x88, 0x77, 0x66, 0x55, 0x44])
-HEAD_COD, KEYB_COD = bytes([0x18, 0x04, 0x24]), bytes([0x40, 0x25, 0x00])
+CMOUSE = bytes([0x31, 0x32, 0x33, 0x34, 0x35, 0x36])
+HEAD_COD, KEYB_COD, CMOUSE_COD = bytes([0x18, 0x04, 0x24]), bytes([0x40, 0x25, 0x00]), bytes([0x80, 0x25, 0x00])
 HANDLE = 0x000B
 KEY = os.urandom(16)
 def u16(v): return struct.pack("<H", v)
@@ -94,7 +99,7 @@ class Fake(threading.Thread):
     def __init__(self, path, mode):
         super().__init__(daemon=True)
         self.mode, self.log, self.problems = mode, [], []
-        self.peer = KEYB if mode in ("keyboard", "asleep_once", "calls", "spoof") else HEAD
+        self.peer = KEYB if mode in ("keyboard", "asleep_once", "calls", "spoof") else CMOUSE if mode == "mouse" else HEAD
         self.dials, self.intr_asked = 0, False
         self.sig, self.chan, self.ctrl_data = [], {}, []   # signalling commands from the kernel; PSM -> (kernel CID, our CID)
         self.av, self.media, self.av_chans = [], [], []     # AVDTP commands (signal, params); media packets; (kernel CID, ours) on PSM 0x19
@@ -137,7 +142,7 @@ class Fake(threading.Thread):
         if cid == 0x0073: self.media.append(p); return
         if cid == 0x0070:
             self.ctrl_data.append(p)
-            if p == b"\x70":   # SET_PROTOCOL boot: HANDSHAKE success, then H down and up on interrupt
+            if p == b"\x70" and self.mode != "mouse":   # SET_PROTOCOL boot: HANDSHAKE success, then H down and up on interrupt
                 self.l2(self.chan[0x11][0], b"\x00")
                 intr = self.chan[0x13][0]
                 self.l2(intr, b"\xa1\x01\x00\x00\x0b\x00\x00\x00\x00\x00"); time.sleep(0.2)
@@ -184,11 +189,11 @@ class Fake(threading.Thread):
             self.status(op)
             eir = bytes([14, 0x09]) + b"JT Headphones"
             self.event(EV_EXT_INQ, b"\x01" + HEAD + b"\x01\x00" + HEAD_COD + u16(0x1234) + bytes([256 - 50]) + eir + bytes(240 - len(eir)))
-            self.event(EV_INQ_RSSI, b"\x01" + KEYB + b"\x01\x00" + KEYB_COD + u16(0) + bytes([256 - 70]))
+            self.event(EV_INQ_RSSI, b"\x01" + (CMOUSE if self.mode == "mouse" else KEYB) + b"\x01\x00" + (CMOUSE_COD if self.mode == "mouse" else KEYB_COD) + u16(0) + bytes([256 - 70]))
             self.event(EV_INQ_COMPLETE, b"\x00"); return
         if op == OP_CREATE_CONN:
             self.status(op); self.dials += 1
-            if self.mode == "both" and p[:6] == KEYB:   # the saved keyboard is asleep while the headphones pair
+            if self.mode in ("both", "mouse") and p[:6] == KEYB:   # the saved keyboard is asleep while the headphones or the mouse pair
                 self.event(EV_CONN_COMPLETE, b"\x04" + u16(0) + p[:6] + b"\x01\x00"); return
             if self.mode in ("calls", "spoof") or (self.mode == "asleep_once" and self.dials == 1):   # asleep: page timeout
                 self.event(EV_CONN_COMPLETE, b"\x04" + u16(0) + p[:6] + b"\x01\x00")
@@ -426,6 +431,32 @@ try:
     ok = b.wait_for("bt: keyboard ready", 40)
     check("with both saved, boot still dials the keyboard and uses its key",
           ok and b.p(OP_LINK_KEY_REPLY) == [KEYB + KEY] and not b.p(OP_IO_CAP_REPLY), (b.uart()[-700:], b.fake.log[-8:]))
+finally: b.close()
+
+# ---- 11 and 12 (30.40.0): a second device of the keyboard's kind is saved beside it, and both are let back in ----
+b = Boot("mouse", "mouse", card)
+try:
+    b.wait_for("bt: ready", 30); b.key("f2"); b.wait_for("terminal open", 10)
+    b.run("bt find", "bt: bt connect 1 pairs number 1", 20)
+    ok, out = b.run("bt connect 2", "bt: mouse ready", 25)
+    check("a classic mouse pairs while a keyboard is saved", ok and "bt: pairing saved" in out, out[-600:])
+    ok, out = b.run("bt", "saved headphones or keyboard: unnamed, connected", 10)
+    check("bt shows all three", ok and "unnamed, not connected" in out and "JT Headphones, not connected" in out, out[-600:])
+finally: b.close()
+three = [link_file(card, n) for n in ("BTLINK.BIN", "BTLINK2.BIN", "BTLINK3.BIN")]
+check("the keyboard, the headphones and the mouse each have their own record", [f and f[4:10] for f in three] == [KEYB, HEAD, CMOUSE], three)
+
+b = Boot("older", "calls", card)
+try:
+    b.wait_for("bt: ready", 30); b.key("f2"); b.wait_for("terminal open", 10)
+    ok = b.wait_for("bt: keyboard ready", 40)
+    check("boot dials the newest, the mouse, and the older keyboard is let in when it calls, with its own key", ok and b.p(OP_CREATE_CONN)[0][:6] == CMOUSE
+          and b.p(OP_ACCEPT_CONN) == [KEYB + b"\x01"] and b.p(OP_LINK_KEY_REPLY) == [KEYB + KEY], (b.uart()[-700:], b.fake.log[-8:]))
+    check("and it types", b.wait_for("key 35 down", 10) and b.wait_for("key 35 up", 5), b.uart()[-400:])
+    b.key("backspace")   # the H it typed
+    b.run("bt disconnect", "disconnected, reason", 10)
+    ok, out = b.run("bt connect headphones", "bt: connecting to JT Headphones", 10)
+    check("bt connect takes a saved device's name", ok and b.p(OP_CREATE_CONN)[-1][:6] == HEAD, out[-400:])
 finally: b.close()
 
 # ---- 5: headphones play Music's song ----
