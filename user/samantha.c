@@ -1034,6 +1034,7 @@ static unsigned char *spk_pcm JT_DATA = 0;
 static unsigned spk_len JT_DATA = 0, spk_off JT_DATA = 0;
 static char *spk_text JT_DATA = 0;
 static int spk_pos JT_DATA = 0;
+static int spk_retried JT_DATA = 0;   /* the piece at spk_pos has had its one more try */
 static unsigned char *rec_buf JT_DATA = 0;
 static unsigned rec_n JT_DATA = 0;
 static int rec_on JT_DATA = 0;
@@ -1759,7 +1760,7 @@ static void speak_begin(const char *reply) {
     if (!spk_text) spk_text = (char *)malloc(SPK_TEXT);
     if (!spk_pcm || !spk_text) return;
     scopy(spk_text, reply, SPK_TEXT);
-    spk_pos = 0; spk_len = spk_off = 0; spk_played = 0;
+    spk_pos = 0; spk_len = spk_off = 0; spk_played = 0; spk_retried = 0;
     spk_active = 1;
 }
 
@@ -1805,7 +1806,11 @@ static int speak_fetch(void) {
     path[enc] = 0;
     spk_pos = i;
     int got = jt_http_get(path, spk_pcm, SPK_PCM);
+    if (got == -16) { spk_pos = start; return 0; }   /* -EBUSY: the desktop holds the one connection. Same piece next pass */
     speak_line(got >= 0 ? 200 : (got <= -100 ? -got : 0), got);
+    /* #850: a dropped connection (-EIO) gets the same piece asked for once more, not a sentence missing from her reply */
+    if (got == -5 && !spk_retried) { spk_retried = 1; spk_pos = start; return 0; }
+    spk_retried = 0;
     if (got >= 64) { spk_len = (unsigned)got; spk_off = 0; return 1; }
     return 0; /* a 404 page or an error body is not sound: skip this piece */
 }
