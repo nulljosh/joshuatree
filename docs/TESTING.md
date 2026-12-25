@@ -195,5 +195,6 @@ Everything here runs on the Pi by itself (Joshua, 2026-11-30: nothing may need t
 175. **Books and chapters (30.36.0).** With step 170's Bible open in Books, press C: its 66 books are listed. Go down to Psalms, type 23 and press Enter: the page opens with the line where Psalm 23 starts tinted. Say if any book is missing or has the wrong name.
 176. **Two providers on one card (30.38.0).** Put two services in `JT/SAMANTHA.TXT` with a line `next` between them. Open Settings, Samantha and press P a few times: With the internet goes from the first to the second, to Samantha, and back to the first. Stop on the second and ask `sam` something: it answers. Restart: it is still the second.
 177. **Port scan over a real network (30.38.0).** On Wi-Fi, open Terminal and type `netscan` and your router's address, the first line `traceroute 1.1.1.1` gives. Eight lines say open, closed or no answer, and the last says how many are open. Most routers have 80 or 443 open.
+178. **Voxel (30.40.0).** On the Pi, open Voxel from Spotlight. Hold the arrows to walk and turn: it should move smoothly, also with the green dot's whole screen. x digs, c builds, Space jumps up one block.
 
 Steps 1 to 3 are 10.0. Step 4 is 9.0's touch screen. Steps 5 to 9 are the 8.x fixes.
