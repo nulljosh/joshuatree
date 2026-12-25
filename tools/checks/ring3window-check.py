@@ -35,8 +35,10 @@ from freeport import free_port
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 os.chdir(ROOT)
-LOG = "/tmp/jt-ring3window-serial.log"
-DUMP = "/tmp/jt-ring3window.raw"
+from scratch import scratch_dir
+SCRATCH = scratch_dir("ring3window")
+LOG = SCRATCH + "/serial.log"
+DUMP = SCRATCH + "/fb.raw"
 FB = 0xfd000000; W, H = 1920, 1080
 LOGICAL_W, LOGICAL_H, SCALE = 960, 540, 2
 DOCK_ICON, DOCK_GAP, SLOT0_X = 37, 6, 226

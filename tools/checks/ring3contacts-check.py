@@ -34,8 +34,10 @@ import json, os, socket, subprocess, sys, time
 from PIL import Image
 from freeport import free_port
 
-LOG = "/tmp/jt-ring3contacts-serial.log"
-DUMP = "/tmp/jt-ring3contacts.raw"
+from scratch import scratch_dir
+SCRATCH = scratch_dir("ring3contacts")
+LOG = SCRATCH + "/serial.log"
+DUMP = SCRATCH + "/fb.raw"
 FB = 0xfd000000; W, H = 1920, 1080
 PORT = free_port()
 LOGICAL_W, LOGICAL_H, SCALE = 960, 540, 2
