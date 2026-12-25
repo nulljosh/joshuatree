@@ -37,7 +37,7 @@ def css_block():
         o.append(f'@font-face{{font-family:"{fam}";src:url(fonts/{file}.woff2) format("woff2");font-weight:{w};font-style:normal;font-display:swap}}')
     o.append(':root{--font:"Tree Sans",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Helvetica,Arial,sans-serif;--font-display:"Tree Sans Display","Tree Sans",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Helvetica,Arial,sans-serif;--u:4px;')
     for s in SIZES:
-        o.append(f'--t{s}:{s}px;--lh{s}:{lh(s)}px;--tr{s}:{tracking(s)};')
+        o.append(f'--t{s}:{s / 16:g}rem;--lh{s}:{lh(s) / 16:g}rem;--tr{s}:{tracking(s)};')     # rem, so type follows the browser's text size
     o.append(" ".join(f"--s{v}:{v}px;" for v in SPACE))
     o.append('}')
     o.append('body{font-family:var(--font);font-feature-settings:"kern","liga","calt";font-kerning:normal;text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased}')
