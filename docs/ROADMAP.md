@@ -493,3 +493,7 @@ One line per major version. Each point release is in the GitHub releases and `gi
 - [ ] (Note "JoshuaTree") Missing tons of apps. Where's Epiphany and the rest of our apps?
 - [ ] (Note "JoshuaTree") Files should have Applications as a favourite in the sidebar.
 - [ ] (Note "JoshuaTree") Demo only shows windows on the right side. It should show apps on the left too.
+
+## Ingested 2026-12-25
+- [ ] (Note "JoshuaTree") Still missing tons of apps. Check our codebase, especially App Store apps. Which are we missing? What can we port?
+- [ ] (Note "Omarchy") Research Omarchy. Joshua Tree gaps?
