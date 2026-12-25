@@ -39,6 +39,7 @@
     app vice
     app activity
     app voxel
+    app hohohorde
     app lua
     app qjs
 /* 16.2.0: plankc, the Plank compiler, when the build is given it (make PLANKC_APP=PLANKC.APP, tools/plankapp.sh --plankc; release.yml
@@ -159,6 +160,7 @@ fpkeep_img_end:
 .Lname_vice: .asciz "vice"
 .Lname_activity: .asciz "activity"
 .Lname_voxel: .asciz "voxel"
+.Lname_hohohorde: .asciz "hohohorde"
 .Lname_lua: .asciz "lua"
 .Lname_qjs: .asciz "qjs"
 .Lname_plankc: .asciz "plankc"
@@ -194,6 +196,7 @@ user_apps:
     .quad .Lname_vice, vice_img, vice_img_end
     .quad .Lname_activity, activity_img, activity_img_end
     .quad .Lname_voxel, voxel_img, voxel_img_end   /* 30.40.0 */
+    .quad .Lname_hohohorde, hohohorde_img, hohohorde_img_end   /* 30.40.0 */
     .quad .Lname_lua, lua_img, lua_img_end
     .quad .Lname_qjs, qjs_img, qjs_img_end   /* 26.1.0: QuickJS */
 #ifdef PLANKC_APP

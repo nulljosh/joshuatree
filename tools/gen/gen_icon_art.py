@@ -98,6 +98,7 @@ ART = {
     39: "settings",
     40: "photos",   # 12.0: Photos on the Pi, its Spotlight and Launchpad art; no APPS row on i386
     41: "vice",     # 19.10.0: Vancouver Vice on the Pi (user/vice.c), the game's own dusk skyline; no APPS row on i386
+    42: "hohohorde",   # 30.40.0: Ho Ho Horde on the Pi, the game's own icon; no APPS row on i386
 }
 
 # Icons whose glyph depends on runtime state get a second artwork keyed by
@@ -193,7 +194,7 @@ def c_array(name, data):
 _sizes = []
 # 19.13.0: art only the Pi draws (Photos, Vancouver Vice: no APPS row on i386, no dock slot on x86-64). A build that
 # defines ICON_ART_DOCK_ONLY (arch/x86_64/desk.c, whose image must end under 4 MiB) gets a 0 in their slots instead.
-PI_ONLY = {40, 41}
+PI_ONLY = {40, 41, 42}
 
 
 def build():

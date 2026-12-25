@@ -198,5 +198,6 @@ Everything here runs on the Pi by itself (Joshua, 2026-11-30: nothing may need t
 
 178. **Packet capture over a real network (30.40.0).** On Wi-Fi, open Terminal and type `capture`. Ping the Pi from another computer while it listens. After ten seconds or twenty packets it ends with how many it saw, and the other computer's address is among the lines.
 179. **Voxel (30.40.0).** On the Pi, open Voxel from Spotlight. Hold the arrows to walk and turn: it should move smoothly, also with the green dot's whole screen. x digs, c builds, Space jumps up one block.
+180. **Ho Ho Horde (30.40.0).** On the Pi, open Ho Ho Horde from Spotlight and light one house. It should run smoothly with sound, also with the green dot's whole screen, and a shot should be heard as it is thrown. Close it and open it again: the best night is still there.
 
 Steps 1 to 3 are 10.0. Step 4 is 9.0's touch screen. Steps 5 to 9 are the 8.x fixes.

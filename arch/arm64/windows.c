@@ -378,7 +378,7 @@ static void full_tick(void) {
     if (cur_on && !spot_live && cnt_now() - full_ptr > 3 * cnt_hz()) { cur_hide(); cur_wanted = 0; }
 }
 static int full_game(const char *n) {   /* the apps whose green dot means this */
-    static const char *const g[] = { "vice", "depths", "bricks", "paddle", "snake", "burrow", "movies", "voxel" };
+    static const char *const g[] = { "vice", "depths", "bricks", "paddle", "snake", "burrow", "movies", "voxel", "hohohorde" };
     for (unsigned i = 0; i < sizeof g / sizeof *g; i++) { unsigned k = 0; while (n[k] && n[k] == g[i][k]) k++; if (!n[k] && !g[i][k]) return 1; }
     return 0;
 }
@@ -440,7 +440,7 @@ static int on_zoom_dot(int x, int y, int wx, int wy) { int dx = x - (wx + 68), d
 static int on_close_dot(int x, int y, int wx, int wy) { int dx = x - (wx + 24), dy = y - (wy + 16); return dx * dx + dy * dy <= 8 * 8; }   /* gui_draw_window_frame's red dot, radius 7 */
 void dock_activate(int slot);
 void sam_open(void);   /* ask.c: her chat view, from the dock */
-const char *const game_names[16] = {"Mines", "Toroid", "Hamurabi", "Keyrate", "Solitaire", "Paddle", "Bricks", "Depths", "Snake", "Chess", "Movies", "Photos", "Coda", "Vice", "Activity", "Voxel"};   /* 6.1.0: Movies, then 12.0 Photos, not games; 20.1.0 Activity, the task manager */
+const char *const game_names[17] = {"Mines", "Toroid", "Hamurabi", "Keyrate", "Solitaire", "Paddle", "Bricks", "Depths", "Snake", "Chess", "Movies", "Photos", "Coda", "Vice", "Activity", "Voxel", "Hohohorde"};   /* 6.1.0: Movies, then 12.0 Photos, not games; 20.1.0 Activity, the task manager */
 int lp_mode;                       /* 4.1.2: spot_live holds the Launchpad's card, not Spotlight's bar */
 void lp_open(void);
 void lp_click(int lx, int ly);
