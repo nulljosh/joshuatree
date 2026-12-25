@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 500" width="1500" height="500">
+  <!-- Draft cover for @joshuatreeOS. Export at 1500 x 500. The lower left is left empty for the round picture. -->
+  <rect width="1500" height="500" fill="#ffffff"/>
+  <g fill="none" stroke="#e3e7ee" stroke-width="3">
+    <circle cx="1320" cy="260" r="200"/>
+    <circle cx="1320" cy="260" r="290"/>
+    <circle cx="1320" cy="260" r="380"/>
+  </g>
+  <g font-family="'Tree Sans', Helvetica, Arial, sans-serif">
+    <text x="440" y="220" font-size="96" font-weight="700" fill="#1c1c1e">Joshua Tree</text>
+    <text x="440" y="290" font-size="30" fill="#1c1c1e">An operating system written from the boot code up</text>
+    <text x="440" y="340" font-size="30" fill="#5b6472">Raspberry Pi 4, 64-bit PC and your browser</text>
+  </g>
+  <defs><polygon id="tuft" points="42,0 29.4,5.9 38.8,16.1 24.9,16.7 29.7,29.7 16.7,24.9 16.1,38.8 5.9,29.4 0,42 -5.9,29.4 -16.1,38.8 -16.7,24.9 -29.7,29.7 -24.9,16.7 -38.8,16.1 -29.4,5.9 -42,0 -29.4,-5.9 -38.8,-16.1 -24.9,-16.7 -29.7,-29.7 -16.7,-24.9 -16.1,-38.8 -5.9,-29.4 0,-42 5.9,-29.4 16.1,-38.8 16.7,-24.9 29.7,-29.7 24.9,-16.7 38.8,-16.1 29.4,-5.9"/></defs>
+  <g transform="translate(1090 40) scale(1.15)">
+    <g fill="none" stroke="#0062cc" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M188 330 C200 290 206 260 202 225" stroke-width="40"/>
+      <path d="M202 230 C200 190 204 150 204 112" stroke-width="30"/>
+      <path d="M200 252 C160 232 130 210 125 164" stroke-width="28"/>
+      <path d="M204 232 C245 222 270 205 275 174" stroke-width="28"/>
+    </g>
+    <g fill="#0062cc">
+      <use href="#tuft" x="204" y="110"/>
+      <use href="#tuft" x="125" y="160"/>
+      <use href="#tuft" x="275" y="170"/>
+    </g>
+  </g>
+</svg>
