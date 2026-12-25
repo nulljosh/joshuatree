@@ -20,6 +20,8 @@ Makefile's uapp_hello.bin into HI.APP (mtools, over the Mac's own entry) and boo
 30.35.0, an external SSD (a GPT disk): the same FAT stick with a protective MBR and a GPT in front of its partition (make_gpt):
 9. `stick ls` finds the FAT partition at block 2048 inside the GPT and lists STICK.TXT; `stick cat stick.txt` prints its text.
 Discriminating: drop gpt_fat's call from sd_mount and step 9 says "no FAT partition", finds no STICK.TXT, and fails.
+10. the same disk grown to 3 TB still reads STICK.TXT. Discriminating: take READ CAPACITY's last block plus one unguarded
+    and the size wraps to 0, `stick` says there is no USB stick, and this fails.
 Discriminating: drop card_find's card_from_stick branch and step 7 reads JT/APPS, finds nothing, and fails.
 Discriminating: drop msc_start's call from enumerate and step 1 never prints; route dev_read to the card always and `stick ls`
 lists the card's root (no STICK.TXT); leave stick_end out and step 4's cat finds no JT/ on the stick.
@@ -155,6 +157,17 @@ try:
     check("no kernel crash, no USB timeout (GPT stick)", "KERNEL CRASH" not in uart() and "usb disk timeout" not in uart() and q.poll() is None, uart()[-400:])
 finally:
     q.kill(); q.wait()
+
+# A drive over 2 TB: the same GPT disk grown to 3 TB (a sparse file, so it takes no room). READ CAPACITY(10) answers all ones.
+os.truncate(gpt, 3 << 40)
+q, uart, say = boot_once("big")
+try:
+    o = say("stick cat stick.txt", "hello from")
+    check("stick cat reads from a 3 TB drive", "hello from a usb stick" in o, o[-600:])
+    check("no kernel crash, no USB timeout (3 TB drive)", "KERNEL CRASH" not in uart() and "usb disk timeout" not in uart() and q.poll() is None, uart()[-400:])
+finally:
+    q.kill(); q.wait()
+    os.remove(gpt)
 
 # 17.2.0: a stick a Mac formatted, with an app copied onto it (the kernel and uapp_hello.bin from the build above)
 import gzip
