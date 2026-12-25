@@ -53,10 +53,15 @@ The kernel is built with BT_HCD= a small made-up patch file, so the upload is ch
              and whose Pairing Response says KeyboardOnly with MITM: the kernel (DisplayOnly) prints `bt: type NNNNNN on the
              keyboard, then Enter`, the fake reads those digits and uses them as TK for c1 and s1, `bt: keyboard ready`, and
              its reports type `help` and Enter into the Terminal, which answers. With TK left at zero the pairing fails.
+ 11. two (30.39.0), run as `arm64-bt-check.py two`, after boot 6 alone: the card with the mouse saved, and a keyboard in pairing mode. The mouse reconnects; `bt scan` and `bt pair 1`
+             pair the keyboard as a second link, and a mouse report sent while the scan runs still moves the pointer. Both work and
+             `bt` lists both as saved and connected. The mouse sleeps: the keyboard types while it is listened for, and it comes back.
+             both: that card after a restart: with nothing typed the keyboard and the mouse are both back, each with its own key.
+             With one link or one record the keyboard replaces the mouse and this fails.
 In every boot no random value, confirm value or key (STK, LTK, Rand) shows on the UART, in either byte order.
 Skips (exit 0) when clang's aarch64 target, ld.lld or qemu-system-aarch64 is missing; skips boots 1 to 4 when this QEMU's
 virt machine builds no second PL011 for a second -serial (a dumpdtb probe), and still runs boot 5.
-Usage: tools/checks/arm64-bt-check.py   (from the repo root)
+Usage: tools/checks/arm64-bt-check.py [two]   (from the repo root)
 """
 import json, os, re, shutil, socket, struct, subprocess, sys, threading, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -184,6 +189,7 @@ CONN_UPDATE = struct.pack("<HHHH", 6, 9, 44, 500)   # what the mouse asks for: 7
 class Fake(threading.Thread):
     """The radio, and the mouse at the other end of the air. Answers each H4 command, logs (opcode, parameters), and
     checks every ACL packet the kernel sends: flow control, SMP, ATT. Anything wrong goes in self.problems."""
+    handle, addr = HANDLE, MOUSE
     def __init__(self, path, mode, saved=None, uart=None):
         super().__init__(daemon=True)
         self.lost = False
@@ -211,7 +217,7 @@ class Fake(threading.Thread):
         if mode == "wheel":
             self.db, self.rmap = WHEEL_DB, WHEEL_MAP
             self.reports = [full(0, 300, -3, 0), full(0, 0, 0, -2), full(0, 0, 0, 5), full(1, 0, 0, 0), full(0, 0, 0, 0)]
-        self.srv = socket.socket(socket.AF_UNIX); self.srv.bind(path); self.srv.listen(1); self.srv.settimeout(30)
+        if path: self.srv = socket.socket(socket.AF_UNIX); self.srv.bind(path); self.srv.listen(1); self.srv.settimeout(30)
     def run(self):
         try: self.c, _ = self.srv.accept()
         except OSError: return
@@ -251,7 +257,7 @@ class Fake(threading.Thread):
         f = struct.pack("<HH", len(payload), cid) + payload
         parts = [f[:split], f[split:]] if split else [f]
         for i, part in enumerate(parts):
-            self.at(delay, b"\x02" + struct.pack("<HH", HANDLE | (0x1000 if i else 0x2000), len(part)) + part)
+            self.at(delay, b"\x02" + struct.pack("<HH", self.handle | (0x1000 if i else 0x2000), len(part)) + part)
     def answer(self, op, p):
         self.log.append((op, p))
         if self.quiet: return
@@ -274,10 +280,10 @@ class Fake(threading.Thread):
         if op == 0x1009: self.complete(op, b"\x00" + BDADDR); return
         if op == 0x200D:
             self.status(op)
-            if p[5] != 1 or p[6:12] != MOUSE or p[12] != 0: self.problems.append("LE Create Connection to the wrong peer: %s" % p.hex())
+            if p[5] != 1 or p[6:12] != self.addr or p[12] != 0: self.problems.append("LE Create Connection to the wrong peer: %s" % p.hex())
             self.connected = True; self.encrypted = False; self.creates += 1
             if self.mode == "nomouse" or not self.awake or (self.mode == "flaky" and self.creates == 1): return    # the saved mouse is asleep: Create Connection stays pending
-            self.at(0.05, b"\x04\x3e\x13\x01\x00" + u16(HANDLE) + b"\x00\x01" + MOUSE + u16(39 if self.mode == "keyboard" else 6) + u16(0) + u16(200) + b"\x00")   # 15.12.0: a slow link, and this one never asks for better
+            self.at(0.05, b"\x04\x3e\x13\x01\x00" + u16(self.handle) + b"\x00\x01" + self.addr + u16(39 if self.mode == "keyboard" else 6) + u16(0) + u16(200) + b"\x00")   # 15.12.0: a slow link, and this one never asks for better
             if self.mode != "keyboard": self.l2(5, b"\x12\x01\x08\x00" + CONN_UPDATE, delay=0.15)        # the mouse's own asks, right after it connects
             self.l2(4, b"\x02\x40\x00", delay=0.15)                           # Exchange MTU, 64
             self.l2(4, b"\x10\x01\x00\xff\xff\x00\x28", delay=0.15)           # Read By Group Type: our services
@@ -285,30 +291,30 @@ class Fake(threading.Thread):
             return
         if op == 0x2013:
             self.status(op)
-            self.at(0.02, b"\x04\x3e\x0a\x03\x00" + u16(HANDLE) + u16(9) + u16(44) + u16(500)); return
+            self.at(0.02, b"\x04\x3e\x0a\x03\x00" + u16(self.handle) + u16(9) + u16(44) + u16(500)); return
         if op == 0x2019 and self.saved:   # a reconnect: the saved key, with no SMP in front of it
             self.status(op)
             ltk, rand, ediv = self.saved
-            if p[:2] != u16(HANDLE) or p[2:10] != rand or p[10:12] != ediv or p[12:28] != ltk:
+            if p[:2] != u16(self.handle) or p[2:10] != rand or p[10:12] != ediv or p[12:28] != ltk:
                 self.problems.append("LE Start Encryption is not the saved LTK with its Rand and EDIV")
-            if self.mode == "rejected": self.at(0.05, self.event(0x08, b"\x06" + u16(HANDLE) + b"\x00")); return   # PIN or key missing
+            if self.mode == "rejected": self.at(0.05, self.event(0x08, b"\x06" + u16(self.handle) + b"\x00")); return   # PIN or key missing
             self.encrypted = True
-            self.at(0.05, self.event(0x08, b"\x00" + u16(HANDLE) + b"\x01"))
+            self.at(0.05, self.event(0x08, b"\x00" + u16(self.handle) + b"\x01"))
             return
         if op == 0x2019:
             self.status(op)
-            if p[:2] != u16(HANDLE) or p[2:12] != bytes(10) or p[12:28] != self.stk:
+            if p[:2] != u16(self.handle) or p[2:12] != bytes(10) or p[12:28] != self.stk:
                 self.problems.append("LE Start Encryption is not the STK s1(0, Srand, Mrand) with Rand and EDIV zero"); return
             self.encrypted = True
             self.ltk, self.rand, self.ediv = os.urandom(16), os.urandom(8), os.urandom(2)
             self.secrets += [self.ltk, self.rand]
-            self.at(0.05, self.event(0x08, b"\x00" + u16(HANDLE) + b"\x01"))
+            self.at(0.05, self.event(0x08, b"\x00" + u16(self.handle) + b"\x01"))
             self.l2(6, b"\x06" + self.ltk, delay=0.08); self.l2(6, b"\x07" + self.ediv + self.rand, delay=0.08)
             return
         if op == 0x0406:
             self.status(op)
             self.connected = False
-            self.at(0.02, self.event(0x05, b"\x00" + u16(HANDLE) + b"\x16")); return
+            self.at(0.02, self.event(0x05, b"\x00" + u16(self.handle) + b"\x16")); return
         if op == 0x200E:
             self.complete(op); self.at(0.02, b"\x04\x3e\x13\x01\x02" + bytes(17)); return
         if op == 0x200B and p[:1] == b"\x01" and self.no_scan: self.complete(op, b"\x0c"); return   # a search it will not do now
@@ -320,8 +326,8 @@ class Fake(threading.Thread):
         self.out += 1; self.max_out = max(self.max_out, self.out)
         if self.out > self.credits: self.problems.append("an ACL packet with no credit left (%d in flight, %d credits)" % (self.out, self.credits))
         def done(): self.out -= 1
-        self.at(0.03, self.event(0x13, b"\x01" + u16(HANDLE) + u16(1)), done)   # Number of Completed Packets, a little later
-        if hdr != HANDLE: self.problems.append("ACL handle and flags 0x%04x, want 0x%04x (PB 00)" % (hdr, HANDLE))
+        self.at(0.03, self.event(0x13, b"\x01" + u16(self.handle) + u16(1)), done)   # Number of Completed Packets, a little later
+        if hdr != self.handle: self.problems.append("ACL handle and flags 0x%04x, want 0x%04x (PB 00)" % (hdr, self.handle))
         if len(data) < 4: self.problems.append("ACL packet too short"); return
         n, cid = struct.unpack("<HH", data[:4]); payload = data[4:]
         if n != len(payload): self.problems.append("L2CAP length %d for %d bytes" % (n, len(payload)))
@@ -347,13 +353,13 @@ class Fake(threading.Thread):
                     m = re.search(r"bt: type (\d{6}) on the keyboard", open(self.uartpath, errors="replace").read()); time.sleep(0.05)
                 if not m: self.problems.append("no passkey shown"); return
                 self.passkey, self.tk = m.group(1), int(m.group(1)).to_bytes(16, "little")
-            sconf = c1(self.tk, self.srand, self.preq, self.pres, 0, BDADDR, 1, MOUSE)
+            sconf = c1(self.tk, self.srand, self.preq, self.pres, 0, BDADDR, 1, self.addr)
             if self.mode == "badconfirm": sconf = bytes([sconf[0] ^ 0x5A]) + sconf[1:]
             self.secrets += [self.mconf, self.srand, sconf]
             self.l2(6, b"\x03" + sconf)
         elif p[0] == 0x04:
             mrand = p[1:]; self.secrets.append(mrand)
-            if c1(self.tk, mrand, self.preq, self.pres, 0, BDADDR, 1, MOUSE) != self.mconf:
+            if c1(self.tk, mrand, self.preq, self.pres, 0, BDADDR, 1, self.addr) != self.mconf:
                 self.problems.append("the kernel's Mconfirm is not c1 of its Mrand"); self.l2(6, b"\x05\x04"); return
             self.stk = s1(self.tk, self.srand, mrand); self.secrets.append(self.stk)
             self.l2(6, b"\x04" + self.srand)
@@ -400,17 +406,45 @@ class Fake(threading.Thread):
                 if h == 0x33 and v == b"\x01\x00" and self.pm == b"\x01":
                     for i, r in enumerate(self.reports): self.l2(4, b"\x1b" + u16(0x32) + r, delay=0.3 + 0.25 * i)
         else: self.problems.append("ATT opcode 0x%02x from the kernel" % op)
+    def notify(self, r): self.l2(4, b"\x1b" + u16(BOOT_VH) + r)   # one report, now
+
+KEYS = bytes([0x0A, 0x1B, 0x2C, 0x3D, 0x4E, 0xD5])     # the keyboard beside the mouse, a random static address
+AWAKE = {MOUSE: le_meta(report(0x00, MOUSE, b"\x02\x01\x05\x03\x19\xc2\x03", -60)),
+         KEYS: le_meta(report(0x00, KEYS, b"\x02\x01\x05\x03\x19\xc1\x03\x08\x09JT Keys", -58))}
+class Two(Fake):
+    """30.39.0: one radio, the mouse on it as ever and a keyboard (self.kb) on a second handle. A scan hears whichever is
+    awake and not connected."""
+    def __init__(self, path, saved, uart, kb_saved):
+        super().__init__(path, "two", saved, uart)
+        self.kb = Fake(None, "keyboard", kb_saved, uart)
+        self.kb.handle, self.kb.addr, self.kb.later, self.kb.send = 0x0041, KEYS, self.later, self.send
+    def answer(self, op, p):
+        if op == 0x200C and p[:1] == b"\x01":
+            self.log.append((op, p)); self.complete(op)
+            for d in (self, self.kb):
+                if d.awake and not d.connected: self.at(0.3, AWAKE[d.addr]); self.at(1.2, AWAKE[d.addr])   # it says so more than once
+            return
+        d = self
+        if (op == 0x200D and p[6:12] == KEYS) or (op in (0x2019, 0x0406, 0x2013) and p[:2] == u16(self.kb.handle)): d = self.kb
+        Fake.answer(d, op, p)
+        if op == 0x200D: d.connected = d.awake
+    def on_acl(self, hdr, data):
+        Fake.on_acl(self.kb if hdr & 0xFFF == self.kb.handle else self, hdr, data)
+        if self.out + self.kb.out > self.credits: self.problems.append("%d packets in flight on both links, %d credits" % (self.out + self.kb.out, self.credits))
 
 QCODE = {" ": ("spc",)}
 class Boot:
-    def __init__(self, name, mode=None, screen=False, disk=None, saved=None, net=False):
+    def __init__(self, name, mode=None, screen=False, disk=None, saved=None, net=False, kb_saved=None):
         self.name, d = name, os.path.join(tmp, name); os.makedirs(d)
         self.dir, self.log, qmp = d, os.path.join(d, "uart"), os.path.join(d, "qmp")
         radio = []
         self.fake = None
         if mode:
             path = os.path.join(d, "bt.sock")
-            self.fake = Fake(path, mode, saved, uart=os.path.join(d, "uart")); self.fake.start()
+            uart = os.path.join(d, "uart")
+            self.fake = Two(path, saved, uart, kb_saved) if mode == "two" else Fake(path, mode, saved, uart=uart)
+            if mode == "two" and kb_saved: self.fake.kb.reports = []   # after a restart nobody is typing
+            self.fake.start()
             radio = ["-serial", "unix:" + path]
         self.q = subprocess.Popen(["qemu-system-aarch64", "-machine", "virt", "-cpu", "cortex-a72", "-m", "256",
                                    "-global", "virtio-mmio.force-legacy=false", "-device", "virtio-keyboard-device",
@@ -476,7 +510,63 @@ def leaked(out, secrets):   # any 8 bytes of a secret, either byte order, as hex
                 if any(v[i:i + 8].hex() in f for f in flats): return v.hex()
     return None
 
+def moves(out):   # the pointer's steps, from the `mouse X,Y` lines
+    pts = [tuple(map(int, m)) for m in re.findall(r"^mouse (\d+),(\d+)$", out, re.M)]
+    return [(b2[0] - a[0], b2[1] - a[1]) for a, b2 in zip(pts, pts[1:])]
+def moved(b, step, secs=10):   # the pointer took this step
+    end = time.time() + secs
+    while time.time() < end and step not in moves(b.uart()): time.sleep(0.2)
+    return step in moves(b.uart())
+
 boots = []
+ONLY_TWO = sys.argv[1:] == ["two"]   # its own line in ci-suite.sh: with the rest it could pass the suite's ten minutes
+class Done(Exception): pass
+def two_boots(card, keys):   # 30.39.0: a mouse and a keyboard, saved together and connected together
+    b = Boot("two", "two", screen=True, disk=card, saved=keys); boots.append(b)
+    check("two: the saved mouse reconnects", b.wait_for("bt: mouse ready", 40), b.uart()[-600:])
+    check("two: the Terminal opens", b.terminal(), b.uart()[-300:])
+    b.fake.notify(bytes([0, 1, 0]))   # the first position printed: later steps are counted from it
+    b.type("bt scan")
+    check("two: a scan starts with the mouse connected", b.wait_for("bt: scanning for 5 seconds", 10), b.uart()[-400:])
+    time.sleep(1); b.fake.notify(bytes([0, 5, 2]))
+    check("two: the mouse moves the pointer while the scan runs", moved(b, (5, 2), 3), moves(b.uart())[-6:])
+    check("two: the scan lists the keyboard", b.wait_for("bt: 1. JT Keys (Keyboard)", 20) and b.wait_for("bt: bt pair connects to number 1", 5), b.uart()[-500:])
+    b.type("bt pair 1")
+    check("two: the keyboard pairs and is saved", b.wait_for("bt: pairing saved", 40), b.uart()[-600:])
+    check("two: the keyboard is ready", b.wait_for("bt: keyboard ready", 20), b.uart()[-600:])
+    check("two: it types help in the Terminal", b.wait_for("browse URL", 15), b.uart()[-400:])
+    b.fake.notify(bytes([0, 3, 8]))
+    check("two: the mouse still moves the pointer, it was not dialled again", moved(b, (3, 8)) and b.fake.creates == 1 and "disconnected" not in b.uart(), (b.fake.creates, moves(b.uart())[-6:]))
+    b.type("bt")
+    check("two: bt lists both, saved and connected", b.wait_for("bt: saved: Microsoft Bluetooth Mouse, connected", 10)
+          and b.wait_for("bt: saved: JT Keys, connected", 5) and "bt: also connected, Microsoft Bluetooth Mouse" in b.uart(), b.uart()[-600:])
+    b.fake.awake = b.fake.connected = False; b.fake.inject.append(b"\x04\x05\x04\x00" + u16(HANDLE) + b"\x08")
+    check("two: the mouse sleeps, one call, then it is listened for", b.wait_for("bt: the mouse disconnected, reason 0x8", 10)
+          and b.wait_for("bt: listening for the saved device", 30), b.uart()[-600:])
+    n = b.uart().count("key 35 down"); b.fake.kb.notify(kb(0x0B)); b.fake.kb.notify(KB_UP)
+    check("two: the keyboard types meanwhile", b.wait_for("key 35 down", 10, count=n + 1) and b.wait_for("key 35 up", 5, count=n + 1), b.uart()[-400:])
+    b.fake.awake = True; b.fake.inject.append(AWAKE[MOUSE])
+    check("two: the mouse wakes and is back", b.wait_for("bt: mouse ready", 30, count=2), b.uart()[-600:])
+    b.fake.notify(bytes([0, 4, 9]))
+    check("two: and moves the pointer", moved(b, (4, 9)), moves(b.uart())[-6:])
+    check("two: the keyboard was called once", b.fake.kb.creates == 1, b.fake.kb.creates)
+    check("two: the fake mouse and keyboard found nothing wrong", not b.fake.problems and not b.fake.kb.problems, (b.fake.problems, b.fake.kb.problems))
+    secret = b.fake.kb.secrets + [keys[0], keys[1]]
+    check("two: no random, confirm value or key on the UART", not leaked(b.uart(), secret), leaked(b.uart(), secret))
+    check("two: no crash", "KERNEL CRASH" not in b.uart(), b.uart()[-300:])
+    kb_keys = (b.fake.kb.ltk, b.fake.kb.rand, b.fake.kb.ediv) if hasattr(b.fake.kb, "ltk") else keys
+    b.close(); time.sleep(0.3)
+
+    b = Boot("both", "two", screen=True, disk=card, saved=keys, kb_saved=kb_keys); boots.append(b)
+    check("both: after a restart the keyboard and the mouse are back, nothing typed", b.wait_for("bt: keyboard ready", 40) and b.wait_for("bt: mouse ready", 30), b.uart()[-800:])
+    b.fake.notify(bytes([0, 1, 0])); b.fake.notify(bytes([0, 6, 7])); b.fake.kb.notify(kb(0x0B)); b.fake.kb.notify(KB_UP)
+    check("both: the mouse moves the pointer and the keyboard types", moved(b, (6, 7)) and b.wait_for("key 35 down", 10), b.uart()[-400:])
+    check("both: each was called once and got its own saved key, no new pairing", b.fake.creates == 1 and b.fake.kb.creates == 1
+          and not b.fake.problems and not b.fake.kb.problems, (b.fake.creates, b.fake.kb.creates, b.fake.problems, b.fake.kb.problems))
+    check("both: no key on the UART", not leaked(b.uart(), [*keys[:2], *kb_keys[:2]]), leaked(b.uart(), [*keys[:2], *kb_keys[:2]]))
+    check("both: no crash", "KERNEL CRASH" not in b.uart(), b.uart()[-300:])
+    b.close()
+
 try:
     subprocess.run(["make", "-C", arch, "clean"], capture_output=True, timeout=120)
     mute = socket.socket(); mute.bind(("127.0.0.1", 0)); mute.listen(8)   # 26.24.0: Samantha's service, which takes the call and says nothing
@@ -487,7 +577,8 @@ try:
 
     if not second_uart:
         print("  SKIP: this QEMU builds no second PL011 on virt for a second -serial (needs a newer QEMU), the radio boots skipped")
-    else:
+        if ONLY_TWO: raise Done
+    elif not ONLY_TWO:
         b = Boot("good", "good", screen=True); boots.append(b)
         check("bring-up ends in bt: ready", b.wait_for("bt: ready, type bt scan", 30), b.uart()[-800:])
         ops = [op for op, _ in b.fake.log]
@@ -686,6 +777,8 @@ try:
         b.close()
         time.sleep(0.3)
 
+        if ONLY_TWO: two_boots(clone("two"), keys); raise Done
+
         # reconnect: the saved mouse is dialled at boot, no scan, no pairing
         b = Boot("reconnect", "reconnect", disk=clone("reconnect"), saved=keys); boots.append(b)
         check("reconnect: the radio is ready and dials the saved mouse by name",
@@ -772,9 +865,6 @@ try:
         check("autorc: it is heard awake, and the second try reconnects", b.wait_for("bt: reconnected", 40), b.uart()[-600:])
         check("autorc: bt: mouse ready", b.wait_for("bt: mouse ready", 20), b.uart()[-400:])
         check("autorc: and stops saying it once the mouse is back", b.wait_for("menubar: the mouse line is gone", 5) and sum(p != q for p, q in zip(said, b.bar("bar-back.ppm"))) > 600, b.uart()[-300:])
-        def moves(out):   # the pointer's steps, from the `mouse X,Y` lines
-            pts = [tuple(map(int, m)) for m in re.findall(r"^mouse (\d+),(\d+)$", out, re.M)]
-            return [(b2[0] - a[0], b2[1] - a[1]) for a, b2 in zip(pts, pts[1:])]
         def pairs(out): return moves(out).count((0, 9))   # the first report's start is not printed, the second's step is
         end = time.time() + 15
         while time.time() < end and not pairs(b.uart()): time.sleep(0.2)
@@ -875,11 +965,15 @@ try:
     b.type("bt")
     check("absent: bt says so", b.wait_for("bt: no radio\n", 10), b.uart()[-300:])
     b.close()
+except Done: pass
 finally:
     for x in boots: x.close()
     subprocess.run(["make", "-C", arch, "clean"], capture_output=True, timeout=120)
 
 if fails: print("FAIL: %d of the Bluetooth checks" % len(fails)); sys.exit(1)
+if ONLY_TWO:
+    if second_uart: print("PASS: a mouse and a keyboard are saved together, both work at once, one is listened for while the other works, and both are back after a restart")
+    sys.exit(0)
 print("PASS: HCI over the second UART: patch upload in order, version, baud, event mask, an LE scan that lists the mouse by "
       "its scan-response name; bt pair connects, pairs with Just Works (c1 and s1 checked with AES), encrypts, finds the "
       "boot mouse report over GATT and its reports move the pointer and click the dock; the pairing is saved to a card "

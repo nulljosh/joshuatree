@@ -1,9 +1,9 @@
 /* The Bluetooth section of Settings (7.8.0), the eighth, after Wi-Fi (Joshua, board test: pairing lived only in the
    Terminal). The radio's state, then a card of what the last look heard. Look for devices (or S) scans for five seconds
    for Bluetooth LE mice and keyboards (`bt scan`), then (26.18.0) eight more for classic headphones, speakers and
-   keyboards (`bt find`), which only the Terminal could pair; with a mouse already connected, only the second. A click on
+   keyboards (`bt find`), which only the Terminal could pair; with two LE devices connected (30.39.0), only the second. A click on
    a row (or its number) pairs it: the LE rows first, as `bt pair N`, then the classic ones, as `bt connect N`. Forget
-   (or F) drops both saved pairings. Reconnect (or R, 26.20.0) is there while a device is saved and not connected: it
+   (or F) drops every saved pairing. Reconnect (or R, 26.20.0) is there while a device is saved and not connected: it
    dials it now (`bt reconnect`), which only the Terminal could. It acts through bt.c's own bt_command, the very lines the Terminal types, so there is
    one pairing path, not two. The page draws itself again whenever either radio's state or list changes (bp_tick, from
    menubar_tick). The UART says `settings bt scan`, `settings bt find`, `settings bt pair N NAME`, `settings bt connect N
@@ -62,7 +62,7 @@ static void bp_paint(int cx, int cy, int wy, int wh) {
 static void bp_run(const char *line) { unsigned n = 0; while (line[n]) n++; bt_command(line, n); set_paint(); }
 static void bp_scan(void) {
     bp_find = 1;
-    if (bt_peer_name()[0]) { set_paint(); return; }   /* the LE radio has its device: only the classic look, from bp_tick */
+    if (bt_full()) { set_paint(); return; }   /* no LE link is free: only the classic look, from bp_tick */
     set_log("bt scan", -1, 0); bp_run("bt scan");
 }
 static void bp_forget(void) { set_log("bt forget", -1, 0); btc_forget(); bp_run("bt forget"); }

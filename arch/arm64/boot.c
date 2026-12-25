@@ -383,7 +383,7 @@ unsigned hear_fake(short *pcm, unsigned max) {   /* ask.c's `hear` on the hearte
 #endif
 }
 int bt_link_live(void);
-void input_drain(void) { usb_poll(); virtio_input_poll(); if (bt_link_live()) bt_poll();   /* 26.24.0: a Bluetooth mouse stood still in these waits */
+void input_drain(void) { usb_poll(); virtio_input_poll(); if (bt_link_live()) bt_drain();   /* 26.24.0: a Bluetooth mouse stood still in these waits */
     pointer_flush(); key_repeat_tick(); audio_pump(); }   /* ask.c, between agent steps and in every wait while `sam` thinks: the keys that queued, a held key repeating, and the sound */
 
 void main(void) {

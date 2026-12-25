@@ -48,7 +48,14 @@
    bytes). A mouse that stays in report mode has its HID report map (0x2A4B) read in 22 byte pieces and parsed for the
    buttons, X, Y and wheel bit offsets and sizes (12 bit packed fields work); no usable map falls back to the boot layout.
    `bt status` shows the last report's first 8 bytes (motion data) and its length.
-   tools/checks/arm64-bt-check.py puts a fake controller and a fake mouse on it. */
+   tools/checks/arm64-bt-check.py puts a fake controller and a fake mouse on it.
+
+   30.39.0, two links. Up to four devices are saved (BTPAIR.BIN, BTPAIR2.BIN to BTPAIR4.BIN, newest last) and two can be
+   connected at once, a mouse and a keyboard. Everything above works on one link, the variables below. Once that link is
+   ready and there is something else to do (a saved device to listen for, `bt scan`, `bt pair`), its variables change
+   places with `o`'s (swap_links) and the steps start afresh on the empty ones. A packet for the link in `o` is read with
+   the two swapped for that moment. Its keys and moves go to kinput only after they are swapped back (deliver), as a key or
+   a click can run a `bt` command. */
 #include "bt.h"
 #include "btc.h"
 #include "nettask.h"
@@ -121,7 +128,9 @@ int pi_exp_gpio(unsigned pin, unsigned on);    /* wifi.c */
 #define RC_DIALS 1                       /* blind tries at boot and on `bt reconnect`, before it only listens. 30.19.2, from 3: on the
                                             board all three went unanswered and the first call after listening got through
                                             ("attempts 4"), so the mouse was dead for the 40 seconds they took */
-#define PAIR_FILE "BTPAIR.BIN"
+#define PAIRS 4                          /* saved devices kept (accounts.c guards these files by name) */
+static const char *const pair_files[PAIRS] = { "BTPAIR.BIN", "BTPAIR2.BIN", "BTPAIR3.BIN", "BTPAIR4.BIN" };
+#define PAIR_FILE(k) pair_files[k]
 #define FOREVER (~0UL)
 
 enum { OFF, NO_RADIO, STARTING, READY, SCANNING, FAILED, PAIRING, MOUSE, RETRY, LISTEN };   /* RETRY: a pause between two reconnect tries; LISTEN: waiting to hear the saved device */
@@ -143,6 +152,19 @@ static int rc_on;                        /* a reconnect run is under way: a try 
 static int rc_boot; static unsigned long rc_boot_end;   /* 30.22.1: the saved mouse has not been back since the start, and until when the menu bar says so */
 static unsigned rc_n, rc_blind;          /* tries made in the current (or last) run; how many before it only listens */
 static char rc_err[48];                  /* what the last try ended with, for `bt status`: no address, no key */
+static int rc_want; static unsigned char rc_a[6];   /* the next try is for this saved device, not the newest one that is away */
+static struct { int ok; unsigned char a[6]; char name[BTP_NAME]; } sv[PAIRS];   /* the saved devices, as pairs_read last found them: no keys */
+static struct {                          /* 30.39.0: the other link while it is up (conn), its st MOUSE; each field is the variable of that name */
+    int st, conn, smp, is_kb;
+    unsigned handle, link_iv, out, boot_vh, held, l2n, l2want, rep_len;
+    unsigned long conn_t0;
+    unsigned char peer[6], peer_type, kb_prev[8], l2[80], rep_last[8];
+    unsigned char lay_ok, lay_rid, lay_btn_n, lay_xb, lay_yb, lay_wb, lay_xs, lay_ys, lay_ws;
+    unsigned short lay_btn_o, lay_xo, lay_yo, lay_wo;
+    char peer_name[30];
+} o;
+static void swap_links(void), look_other(void);
+static int sv_find(const unsigned char *a), saved_next(void), linked(const unsigned char *a);
 
 static unsigned long now(void) { unsigned long t; __asm__ volatile ("isb\n mrs %0, cntpct_el0" : "=r"(t)); return t; }
 static unsigned long ms(unsigned n) { unsigned long f; __asm__ volatile ("mrs %0, cntfrq_el0" : "=r"(f)); return (f ? f : 54000000) / 1000 * n; }
@@ -165,7 +187,7 @@ void wifi_release(void);
 static void stop(const char *msg) {   /* a deadline passed: one plain line, plus a hint for a board with no serial cable */
     wifi_release();                       /* a radio that gave up must not keep Wi-Fi off (a no-op when it was not held) */
     int stuck = !(U(FR) & TXFE);          /* bytes still in our FIFO: the radio never let them out (CTS, GPIO 30) */
-    st = FAILED; why = msg; want = 0; put(msg); say();
+    st = FAILED; why = msg; want = 0; o.conn = 0; put(msg); say();
     if (stuck) { put("bt: the command never left the UART, the radio held CTS"); say(); }
     to_term = 0;
 }
@@ -180,7 +202,12 @@ static void rc_begin(unsigned delay, unsigned blind) {   /* a reconnect run: the
 }
 static void settle(void) {   /* a link try is over and the radio idle: ready again, the next reconnect try after a pause, or listening */
     static const unsigned wait[5] = { 2000, 4000, 8000, 15000, 30000 };
-    if (!rc_on) { st = READY; until = FOREVER; wifi_release(); return; }
+    if (rc_on && saved_next() < 0) rc_on = 0;   /* nothing saved is away */
+    if (!rc_on) {
+        until = FOREVER; wifi_release();
+        if (o.conn) { swap_links(); look_other(); } else st = READY;   /* the other link, if up, is the one again */
+        return;
+    }
     if (rc_n < rc_blind) { st = RETRY; until = now() + ms(wait[rc_n ? rc_n - 1 : 0]); return; }
     /* 26.20.0: Wi-Fi back on, and listen. One that is heard and still does not answer is left alone for longer each time,
        so a device that only says it is there cannot keep Wi-Fi off. */
@@ -301,13 +328,15 @@ static void adv_reports(const unsigned char *p, unsigned n) {
 }
 
 static unsigned char peer[6];            /* the device being paired or reconnected, little endian, as the radio gives it */
-static void listen_heard(const unsigned char *p, unsigned n) {   /* LISTEN: is the saved device among these reports, and can it be called? */
+static void listen_heard(const unsigned char *p, unsigned n) {   /* LISTEN: is a saved device among these reports, and can it be called? */
     unsigned k = n ? p[0] : 0, i = 1;
     while (k-- && i + 9 <= n) {
-        unsigned len = p[i + 8], j = 0;
+        unsigned len = p[i + 8];
         if (i + 10 + len > n) break;
-        while (j < 6 && p[i + 2 + j] == peer[j]) j++;
-        if (j == 6 && p[i] <= 1 && pc == 73) { put("bt: the saved device is awake, calling it"); say(); pc = 74; until = 0; return; }   /* ADV_IND or ADV_DIRECT_IND */
+        if (p[i] <= 1 && pc == 73 && sv_find(p + i + 2) >= 0 && !linked(p + i + 2)) {   /* ADV_IND or ADV_DIRECT_IND */
+            for (int j = 0; j < 6; j++) rc_a[j] = p[i + 2 + j];
+            rc_want = 1; put("bt: the saved device is awake, calling it"); say(); pc = 74; until = 0; return;
+        }
         i += 10 + len;
     }
 }
@@ -323,18 +352,28 @@ static unsigned char me[6], peer_type;   /* our address, and the kind the mouse'
 static char peer_name[30];
 static int reconn;                       /* 1 while the saved mouse is being reconnected, not paired */
 static unsigned long reconn_end;         /* when that wait ends */
-static unsigned credits;                 /* ACL packets the radio can still take */
+static unsigned credits;                 /* ACL packets the radio can still take, both links together */
+static unsigned out;                     /* how many of this link's it still holds: they come back when the link ends */
 #define AQ 8
 static unsigned char aq[AQ][32], aqn[AQ]; static unsigned aqh, aqt;   /* ACL packets waiting for a credit */
 static void acl_flush(void) {
     while (aqh != aqt && credits) {
-        unsigned char *b = tx_room(aqn[aqh % AQ]);
-        if (!b) break;
-        for (unsigned i = 0; i < aqn[aqh % AQ]; i++) b[i] = aq[aqh % AQ][i];
-        wipe(aq[aqh % AQ], 32); aqh++; credits--;
+        const unsigned char *a = aq[aqh % AQ]; unsigned h = a[1] | (a[2] & 0x0Fu) << 8;
+        int mine = conn && h == handle;
+        if (mine || (o.conn && h == o.handle)) {   /* else its link has gone: it is dropped */
+            unsigned char *b = tx_room(aqn[aqh % AQ]);
+            if (!b) break;
+            for (unsigned i = 0; i < aqn[aqh % AQ]; i++) b[i] = a[i];
+            credits--; if (mine) out++; else o.out++;
+        }
+        wipe(aq[aqh % AQ], 32); aqh++;
     }
     pump();
 }
+static int same6(const unsigned char *a, const unsigned char *b) { for (int i = 0; i < 6; i++) if (a[i] != b[i]) return 0; return 1; }
+static int linked(const unsigned char *a) { return (conn && same6(a, peer)) || (o.conn && same6(a, o.peer)); }
+static int sv_find(const unsigned char *a) { for (int k = 0; k < PAIRS; k++) if (sv[k].ok && same6(sv[k].a, a)) return k; return -1; }
+static int saved_next(void) { for (int k = PAIRS - 1; k >= 0; k--) if (sv[k].ok && !linked(sv[k].a)) return k; return -1; }   /* the newest saved device that is away, -1 when none */
 static void l2_send(unsigned cid, const unsigned char *p, unsigned n) {   /* one L2CAP frame in one ACL packet (n <= 23) */
     if (!conn || n > 23 || aqt - aqh == AQ) return;   /* a full queue drops it; the step waiting on its answer times out */
     unsigned char *b = aq[aqt % AQ];
@@ -366,14 +405,43 @@ static unsigned char tk[16];             /* Just Works: zero; Passkey Entry: the
 static unsigned char preq[7], pres[7], mrand[16], sconf[16], keysize;
 static int smp;                          /* 1 request sent, 2 our confirm sent, 3 our random sent, 4 paired */
 static unsigned char ltk[16], krand[8], kaddr[6], ktype; static unsigned kediv, keys;   /* the mouse's keys: RAM only */
-static int pair_load(struct btp *r) {   /* JT/BTPAIR.BIN parsed into r; 0 with no card, no file or a damaged one */
+static int pair_load(int k, struct btp *r) {   /* saved device k parsed into r; 0 with no card, no file or a damaged one */
     unsigned char b[BTP_SIZE + 1];
     if (!sd_ready() || !sd_enter_jt(0)) return 0;
-    int got = fat_read_file(PAIR_FILE, b, sizeof b);
+    int got = fat_read_file(PAIR_FILE(k), b, sizeof b);
     fat_chdir("..");
     int ok = got >= 0 && btp_parse(b, (unsigned)got, r) == BTP_OK;
     wipe(b, sizeof b);
     return ok;
+}
+static void pairs_read(void) {           /* who is saved, from the card into sv */
+    struct btp r;
+    for (int k = 0; k < PAIRS; k++) {
+        sv[k].ok = pair_load(k, &r);
+        if (!sv[k].ok) continue;
+        for (int i = 0; i < 6; i++) sv[k].a[i] = r.addr[i];
+        for (int i = 0; i < BTP_NAME; i++) sv[k].name[i] = r.name[i];
+    }
+    wipe(&r, sizeof r);
+}
+static void pair_drop(int k) {           /* forget saved device k; the newer ones move down a place, so the newest stays last */
+    struct btp r; unsigned char b[BTP_SIZE]; int ok = 1;
+    for (; ok && k + 1 < PAIRS; k++) {
+        if (pair_load(k + 1, &r) && btp_pack(b, &r) == BTP_OK) ok = sd_write(PAIR_FILE(k), b, BTP_SIZE) == 1;
+        else sd_remove(PAIR_FILE(k));
+    }
+    if (ok) sd_remove(PAIR_FILE(PAIRS - 1));   /* a write the card refused: nothing after it is removed */
+    wipe(&r, sizeof r); wipe(b, sizeof b);
+    pairs_read();
+}
+static int pair_place(void) {            /* where peer's record goes: its own place, else after the newest, else the oldest makes room */
+    int k = sv_find(peer), top = 0, old = -1;
+    if (k >= 0) return k;
+    for (k = 0; k < PAIRS; k++) if (sv[k].ok) top = k + 1;
+    if (top < PAIRS) return top;
+    for (k = PAIRS - 1; k >= 0; k--) if (!sv[k].ok || (!linked(sv[k].a) && (old < 0 || sv[old].ok))) old = k;   /* a gap first, else the oldest that is not connected */
+    pair_drop(old < 0 ? 0 : old);
+    return PAIRS - 1;
 }
 static void pair_save(void) {            /* the keys just received, to the card; one line, never the keys */
     struct btp r; unsigned char b[BTP_SIZE];
@@ -383,12 +451,14 @@ static void pair_save(void) {            /* the keys just received, to the card;
     for (int i = 0; i < 16; i++) r.ltk[i] = ltk[i];
     for (int i = 0; i < 8; i++) r.rand[i] = krand[i];
     for (unsigned i = 0; i < BTP_NAME - 1 && peer_name[i]; i++) r.name[i] = peer_name[i];
-    int ok = sd_ready() && btp_pack(b, &r) == BTP_OK && sd_write(PAIR_FILE, b, BTP_SIZE) == 1;
+    int ok = sd_ready() && btp_pack(b, &r) == BTP_OK;
+    if (ok) { pairs_read(); int k = pair_place(); ok = sd_write(PAIR_FILE(k), b, BTP_SIZE) == 1; pairs_read(); }
     wipe(&r, sizeof r); wipe(b, sizeof b);
     put(ok ? "bt: pairing saved" : sd_ready() ? "bt: pairing not saved, the card would not take it" : "bt: no SD card, this pairing will not survive a reboot"); say();
 }
 static void rejected(void) {             /* the mouse does not know the saved key: erase it, so the next boot starts clean */
-    sd_remove(PAIR_FILE); rc_on = 0;
+    int k = sv_find(peer); if (k >= 0) pair_drop(k);
+    rc_on = saved_next() >= 0;           /* another saved device may still be away */
     wipe(ltk, 16); wipe(krand, 8); kediv = 0;
     put("bt: the mouse no longer knows the saved pairing, forgotten. Put it in pairing mode, then bt scan and bt pair"); fail(0);
 }
@@ -478,6 +548,20 @@ static unsigned rm_vh, rmn; static unsigned char rmap[512];   /* the HID report 
 static unsigned char lay_ok, lay_rid, lay_btn_n, lay_xb, lay_yb, lay_wb, lay_xs, lay_ys, lay_ws;   /* its mouse report: field sizes in bits, signedness */
 static unsigned short lay_btn_o, lay_xo, lay_yo, lay_wo;                                         /* and bit offsets from the first byte, a Report ID byte included */
 static unsigned char rep_last[8]; static unsigned rep_len;                                       /* the last mouse report's first 8 bytes and its length: motion data, shown by bt status */
+static unsigned char l2[80]; static unsigned l2n, l2want;   /* on_acl's frame, as far as it has come */
+static void swp(void *a, void *b, unsigned n) { unsigned char *x = a, *y = b; while (n--) { unsigned char t = *x; *x++ = *y; *y++ = t; } }
+static void swap_links(void) {           /* 30.39.0: this link's variables and the other's change places */
+#define SW(v) swp(&v, &o.v, sizeof v)
+    SW(st); SW(conn); SW(smp); SW(is_kb); SW(handle); SW(link_iv); SW(out); SW(boot_vh); SW(held); SW(l2n); SW(l2want); SW(rep_len);
+    SW(conn_t0); SW(peer); SW(peer_type); SW(kb_prev); SW(l2); SW(rep_last); SW(peer_name);
+    SW(lay_ok); SW(lay_rid); SW(lay_btn_n); SW(lay_xb); SW(lay_yb); SW(lay_wb); SW(lay_xs); SW(lay_ys); SW(lay_ws);
+    SW(lay_btn_o); SW(lay_xo); SW(lay_yo); SW(lay_wo);
+#undef SW
+}
+static void look_other(void) {           /* this link is ready: if another saved device is away, listen for it on the other one */
+    if (o.conn || saved_next() < 0) return;
+    swap_links(); rc_on = 1; rc_n = rc_blind = 0; settle();
+}
 static void att_req(const unsigned char *p, unsigned n) { l2_send(4, p, n); until = now() + ms(LINK_MS); }
 static void find_chars(void) {           /* Read By Type: characteristic declarations from cur to the service's end */
     unsigned e = svc[si][1];
@@ -543,25 +627,42 @@ static void parse_map(const unsigned char *m, unsigned n) {   /* HID report desc
     if (lay_btn_n && brid != lay_rid) lay_btn_n = 0;   /* buttons from another report are not this mouse's */
     lay_ok = lay_xb && lay_yb && lay_xb <= 16 && lay_yb <= 16 && lay_wb <= 16;
 }
+struct report { int kind, x, y, w; unsigned btn, was, h, n; unsigned char r[24], prev[8]; };   /* kind: 1 a keyboard's, 2 a mouse's */
+static struct report rep_in;             /* the report just read, for deliver */
 static void mouse_report(const unsigned char *r, unsigned n) {   /* boot mouse: buttons, x, y, maybe the wheel; or the layout the report map gave */
+    struct report *e = &rep_in;
     rep_len = n; for (unsigned i = 0; i < 8; i++) rep_last[i] = i < n ? r[i] : 0;
     if (lay_ok && (!lay_rid || r[0] == lay_rid)) {
-        int x = fld(r, n, lay_xo, lay_xb, lay_xs), y = fld(r, n, lay_yo, lay_yb, lay_ys), w = lay_wb ? fld(r, n, lay_wo, lay_wb, lay_ws) : 0;
-        unsigned bt = (unsigned)fld(r, n, lay_btn_o, lay_btn_n, 0);
-        if (x) kinput(2, 0, x);
-        if (y) kinput(2, 1, y);
-        if (w) kinput(2, 8, w);
-        for (unsigned k = 0; k < 3; k++) if ((bt ^ held) >> k & 1) kinput(1, 272 + k, bt >> k & 1);
-        held = bt & 7u; kinput(0, 0, 0); return;
-    }
-    if (n < 3) return;
-    if (r[1]) kinput(2, 0, (signed char)r[1]);
-    if (r[2]) kinput(2, 1, (signed char)r[2]);
-    if (n >= 4 && n != 8 && r[3]) kinput(2, 8, (signed char)r[3]);   /* REL_WHEEL. Not in an eight byte report: the board's mouse pads its own to that
+        e->x = fld(r, n, lay_xo, lay_xb, lay_xs); e->y = fld(r, n, lay_yo, lay_yb, lay_ys); e->w = lay_wb ? fld(r, n, lay_wo, lay_wb, lay_ws) : 0;
+        e->btn = (unsigned)fld(r, n, lay_btn_o, lay_btn_n, 0);
+    } else {
+        if (n < 3) return;
+        e->x = (signed char)r[1]; e->y = (signed char)r[2]; e->btn = r[0];
+        e->w = n >= 4 && n != 8 ? (signed char)r[3] : 0;   /* REL_WHEEL. Not in an eight byte report: the board's mouse pads its own to that
                                                               with bytes that never change (0b 29 6e a9 8d), read as eleven notches up at every move */
-    for (unsigned b = 0; b < 3; b++) if ((r[0] ^ held) >> b & 1) kinput(1, 272 + b, r[0] >> b & 1);   /* BTN_LEFT, RIGHT, MIDDLE */
-    held = r[0] & 7u;
-    kinput(0, 0, 0);
+    }
+    e->was = held; held = e->btn & 7u; e->kind = 2;
+}
+static void kbd_report(const unsigned char *r, unsigned n) {
+    struct report *e = &rep_in;
+    e->n = n < sizeof e->r ? n : sizeof e->r; e->h = handle; e->kind = 1;
+    for (unsigned i = 0; i < e->n; i++) e->r[i] = r[i];
+    for (int i = 0; i < 8; i++) e->prev[i] = kb_prev[i];
+}
+static void deliver(void) {              /* the report to kinput, both links in their places: a key or a click may run `bt scan`, which moves this one */
+    struct report e = rep_in;
+    rep_in.kind = 0;
+    if (e.kind == 1) {
+        hid_kbd(e.r, e.n, e.prev);
+        unsigned char *k = conn && handle == e.h ? kb_prev : o.conn && o.handle == e.h ? o.kb_prev : 0;
+        for (int i = 0; k && i < 8; i++) k[i] = e.prev[i];
+    } else if (e.kind == 2) {
+        if (e.x) kinput(2, 0, e.x);
+        if (e.y) kinput(2, 1, e.y);
+        if (e.w) kinput(2, 8, e.w);
+        for (unsigned b = 0; b < 3; b++) if ((e.btn ^ e.was) >> b & 1) kinput(1, 272 + b, e.btn >> b & 1);   /* BTN_LEFT, RIGHT, MIDDLE */
+        kinput(0, 0, 0);
+    }
 }
 static void enable_reports(void) {      /* notifications on, once the layout is known */
     unsigned char q[5] = { 0x12, (unsigned char)cccd, (unsigned char)(cccd >> 8), 1, 0 };
@@ -600,7 +701,7 @@ static void on_att(const unsigned char *p, unsigned n) {
                                       1UL << 0x10 | 1UL << 0x12 | 1UL << 0x16 | 1UL << 0x18 | 1UL << 0x20;
     if (!n) return;
     unsigned op = p[0];
-    if (op == 0x1B) { if (n >= 3 && boot_vh && (unsigned)(p[1] | p[2] << 8) == boot_vh && smp == 4) { if (is_kb) hid_kbd(p + 3, n - 3, kb_prev); else mouse_report(p + 3, n - 3); } return; }
+    if (op == 0x1B) { if (n >= 3 && boot_vh && (unsigned)(p[1] | p[2] << 8) == boot_vh && smp == 4) { if (is_kb) kbd_report(p + 3, n - 3); else mouse_report(p + 3, n - 3); } return; }
     if (op == 0x1D) { unsigned char c = 0x1E; l2_send(4, &c, 1); return; }                 /* an indication: confirm it */
     if (op == 0x02) { unsigned char r[3] = { 0x03, 23, 0 }; l2_send(4, r, 3); return; }    /* Exchange MTU: we stay at 23 */
     if (op < 64 && (reqs >> op & 1)) {   /* Error Response: Attribute Not Found to a search, Request Not Supported to the rest */
@@ -688,6 +789,7 @@ static void on_att(const unsigned char *p, unsigned n) {
                 for (int i = 0; i < 12; i++) pend_p[2 + i] = q[i];
             }
             st = MOUSE; gs = 5; until = FOREVER; rc_on = rc_boot = 0; wifi_release(); to_term = 0;   /* Wi-Fi back first, so its lines land in the Terminal */
+            look_other();
         } else if (op == 0x01 && n >= 5) { put("bt: the mouse would not send reports, error "); put_hex(p[4]); fail(0); }
     }
 }
@@ -696,7 +798,7 @@ static void on_sig(const unsigned char *p, unsigned n) {   /* LE signalling: cod
     if (p[0] == 0x12 && n >= 12) {       /* Connection Parameter Update Request: accept, then ask the radio for it */
         unsigned char r[6] = { 0x13, p[1], 2, 0, 0, 0 };
         l2_send(5, r, 6);
-        if (pend_op != OP_DISCONNECT) {
+        if (!pend_op || pend_op == OP_CONN_UPDATE) {   /* never over a hang-up or the end of a listening scan */
             pend_op = OP_CONN_UPDATE; pend_n = 14; pend_p[0] = (unsigned char)handle; pend_p[1] = (unsigned char)(handle >> 8);
             for (int i = 0; i < 8; i++) pend_p[2 + i] = p[4 + i];   /* interval min and max, latency, timeout */
             for (int i = 10; i < 14; i++) pend_p[i] = 0;             /* connection event lengths */
@@ -707,12 +809,7 @@ static void on_sig(const unsigned char *p, unsigned n) {   /* LE signalling: cod
     }
 }
 /* An ACL packet: handle and flags, length, data. L2CAP frames can arrive in pieces: the first one carries the length. */
-static unsigned char l2[80]; static unsigned l2n, l2want;
-static void on_acl(const unsigned char *p, unsigned n) {
-    acl_in++;
-    if (n < 4 || btc_acl(p, n)) return;   /* 12.2: the classic link's own */
-    unsigned h = (p[0] | p[1] << 8u) & 0xFFF, pb = p[1] >> 4 & 3, len = p[2] | p[3] << 8u;
-    if (!conn || h != handle || 4 + len > n) return;
+static void l2_in(const unsigned char *p, unsigned pb, unsigned len) {
     if (pb != 1) { l2n = 0; l2want = len >= 4 ? 4 + (p[4] | p[5] << 8u) : 0; }   /* a start */
     if (!l2want || l2n + len > sizeof l2 || l2want > sizeof l2) { l2want = 0; return; }   /* too big for anything we read */
     for (unsigned i = 0; i < len; i++) l2[l2n++] = p[4 + i];
@@ -721,6 +818,17 @@ static void on_acl(const unsigned char *p, unsigned n) {
     l2want = 0;
     if (cid == 4) on_att(l2 + 4, m); else if (cid == 5) on_sig(l2 + 4, m); else if (cid == 6) on_smp(l2 + 4, m);
     wipe(l2, sizeof l2);
+}
+static void on_acl(const unsigned char *p, unsigned n) {
+    acl_in++;
+    if (n < 4 || btc_acl(p, n)) return;   /* 12.2: the classic link's own */
+    unsigned h = (p[0] | p[1] << 8u) & 0xFFF, len = p[2] | p[3] << 8u;
+    int mine = conn && h == handle;
+    if ((!mine && !(o.conn && h == o.handle)) || 4 + len > n) return;
+    if (!mine) swap_links();
+    l2_in(p, p[1] >> 4 & 3, len);
+    if (!mine) swap_links();
+    deliver();
 }
 static void connected(const unsigned char *p, unsigned n) {   /* LE Connection Complete: status, handle, role, peer */
     if (n < 18) return;
@@ -736,9 +844,23 @@ static void connected(const unsigned char *p, unsigned n) {   /* LE Connection C
     put("bt: connected, link interval "); { unsigned iv = (p[11] | p[12] << 8u) * 125u; put_dec((int)(iv / 100)); put("."); put_dec((int)(iv / 10 % 10)); } put(" ms"); say();
     pc = reconn ? 42 : 40; until = 0;   /* a saved mouse skips SMP and encrypts with the key it gave us */
 }
+static void other_gone(unsigned reason) {   /* 30.39.0: the other link ended while this one is busy: let its keys go, and listen for it once this is done */
+    o.conn = 0; credits += o.out; o.out = 0;
+    put(o.is_kb ? "bt: the keyboard disconnected, reason " : "bt: the mouse disconnected, reason "); put_hex(reason); say();
+    if (!rc_on && sv_find(o.peer) >= 0) { rc_on = 1; rc_n = rc_blind = 0; }
+    unsigned was = o.held; o.held = 0;
+    if (was) { for (unsigned b = 0; b < 3; b++) if (was >> b & 1) kinput(1, 272 + b, 0); kinput(0, 0, 0); }
+    if (o.is_kb) { static const unsigned char up[8]; hid_kbd(up, 8, o.kb_prev); }
+}
 static void disconnected(const unsigned char *p, unsigned n) {   /* Disconnection Complete: status, handle, reason */
-    if (n < 4 || p[0] || !conn || ((p[1] | p[2] << 8u) & 0xFFF) != handle) return;
-    conn = 0; aqh = aqt; pend_op = 0;
+    if (n < 4 || p[0]) return;
+    unsigned h = (p[1] | p[2] << 8u) & 0xFFF;
+    if (!conn || h != handle) {
+        if (!o.conn || h != o.handle) return;
+        if (st != MOUSE) { other_gone(p[3]); return; }
+        swap_links();                    /* both were ready: the one that stays goes to `o`, this one is dialled again below */
+    }
+    conn = 0; aqh = aqt; pend_op = 0; credits += out; out = 0;
     if (held) { for (unsigned b = 0; b < 3; b++) if (held >> b & 1) kinput(1, 272 + b, 0); held = 0; kinput(0, 0, 0); }
     if (is_kb) { static const unsigned char up[8]; hid_kbd(up, 8, kb_prev); }   /* 6.89.0: no key stays held down after a hang-up */
     if (st == PAIRING && closing) { closing = 0; settle(); return; }   /* the line was printed by fail */
@@ -751,7 +873,9 @@ static void disconnected(const unsigned char *p, unsigned n) {   /* Disconnectio
     }
     if (st == PAIRING) { put(reconn ? "bt: could not reconnect, the mouse hung up after " : smp < 4 ? "bt: pairing failed, the mouse hung up after " : "bt: the mouse hung up after "); put_dec((int)lived); put(" ms, reason "); put_hex(p[3]); fail(0); return; }
     if (st == MOUSE) {   /* it slept or walked off: call it again on the saved key, no reboot */
-        put("bt: the mouse disconnected, reason "); put_hex(p[3]); note_err(); say(); rc_begin(1500, 1);
+        put(is_kb ? "bt: the keyboard disconnected, reason " : "bt: the mouse disconnected, reason "); put_hex(p[3]); note_err(); say(); rc_begin(1500, 1);
+        for (int i = 0; i < 6; i++) rc_a[i] = peer[i];
+        rc_want = 1;
     }
 }
 
@@ -772,10 +896,15 @@ static void on_event(unsigned code, const unsigned char *p, unsigned n) {
     } else if (code == 0x3E && n >= 2 && p[0] == 0x02 && st == SCANNING) adv_reports(p + 1, n - 1);
     else if (code == 0x3E && n >= 2 && p[0] == 0x02 && st == LISTEN) listen_heard(p + 1, n - 1);
     else if (code == 0x3E && n >= 2 && p[0] == 0x01) connected(p + 1, n - 1);
-    else if (code == 0x3E && n >= 6 && p[0] == 0x03 && !p[1] && conn && ((p[2] | p[3] << 8u) & 0xFFF) == handle) link_iv = p[4] | p[5] << 8u;   /* LE Connection Update Complete */
-    else if (code == 0x13 && n >= 1) {            /* Number of Completed Packets: handles, then counts */
-        for (unsigned k = 0, m = p[0]; k < m && 1 + 4 * m <= n; k++)
-            if (((p[1 + 2 * k] | p[2 + 2 * k] << 8u) & 0xFFF) == handle) credits += p[1 + 2 * m + 2 * k] | p[2 + 2 * m + 2 * k] << 8u;
+    else if (code == 0x3E && n >= 6 && p[0] == 0x03 && !p[1]) {   /* LE Connection Update Complete */
+        unsigned h = (p[2] | p[3] << 8u) & 0xFFF, iv = p[4] | p[5] << 8u;
+        if (conn && h == handle) link_iv = iv; else if (o.conn && h == o.handle) o.link_iv = iv;
+    } else if (code == 0x13 && n >= 1) {            /* Number of Completed Packets: handles, then counts */
+        for (unsigned k = 0, m = p[0]; k < m && 1 + 4 * m <= n; k++) {
+            unsigned h = (p[1 + 2 * k] | p[2 + 2 * k] << 8u) & 0xFFF, c = p[1 + 2 * m + 2 * k] | p[2 + 2 * m + 2 * k] << 8u;
+            unsigned *q = conn && h == handle ? &out : o.conn && h == o.handle ? &o.out : 0;
+            if (q) { credits += c; *q = *q > c ? *q - c : 0; }
+        }
         acl_flush();
     } else if (code == 0x08 && n >= 4 && conn && ((p[1] | p[2] << 8u) & 0xFFF) == handle && st == PAIRING && (pc == 43 || pc == 44)) {   /* Encryption Change */
         if (p[0] || !p[3]) {
@@ -819,7 +948,7 @@ static void reconn_start(const struct btp *r) {   /* the saved mouse, dialled wi
     for (int j = 0; j < 6; j++) peer[j] = r->addr[j];
     peer_type = r->type;
     unsigned m = 0; for (; r->name[m] && m < sizeof peer_name - 1; m++) peer_name[m] = r->name[m]; peer_name[m] = 0;
-    conn = closing = smp = gs = tries = 0; nsvc = cccd = pm_vh = boot_vh = next_decl = held = credits = keys = 0; aqh = aqt = 0; is_kb = 0; kb_vh = kb_next = 0;
+    conn = closing = smp = gs = tries = 0; nsvc = cccd = pm_vh = boot_vh = next_decl = held = credits = out = keys = 0; aqh = aqt = 0; is_kb = 0; kb_vh = kb_next = 0;
     for (int i = 0; i < 16; i++) ltk[i] = r->ltk[i];
     for (int i = 0; i < 8; i++) krand[i] = r->rand[i];
     kediv = r->ediv;
@@ -828,8 +957,9 @@ static void reconn_start(const struct btp *r) {   /* the saved mouse, dialled wi
     st = PAIRING; pc = 30; until = now();
 }
 static void rc_try(void) {   /* one reconnect try from the saved record: the card is read each time, so no key sits in RAM between tries */
-    struct btp r;
-    if (!pair_load(&r)) { wipe(&r, sizeof r); rc_on = 0; { const char *m = "no saved pairing"; unsigned i = 0; for (; m[i]; i++) rc_err[i] = m[i]; rc_err[i] = 0; } settle(); return; }   /* a card-less session says nothing */
+    struct btp r; int k = rc_want ? sv_find(rc_a) : -1;
+    rc_want = 0; if (k < 0 || linked(sv[k].a)) k = saved_next();
+    if (k < 0 || !pair_load(k, &r)) { wipe(&r, sizeof r); rc_on = 0; { const char *m = "no saved pairing"; unsigned i = 0; for (; m[i]; i++) rc_err[i] = m[i]; rc_err[i] = 0; } settle(); return; }   /* a card-less session says nothing */
     rc_n++;
     if (rc_n > 1 && rc_n % 5 == 1) { put("bt: still looking for "); put(r.name[0] ? r.name : "the saved mouse"); put(", try "); put_dec((int)rc_n); say(); }
     reconn_start(&r); wipe(&r, sizeof r);
@@ -846,7 +976,7 @@ static void step(void) {
         if (st == PAIRING) { fail(0); return; }
         say();
         if (st == LISTEN) { st = RETRY; until = now() + ms(30000); to_term = 0; return; }   /* it will not listen: a dial every half minute, as before */
-        if (st == SCANNING) { if (rc_on) settle(); else st = READY; }   /* a scan it would not do: back to listening for the saved device */
+        if (st == SCANNING) settle();   /* a scan it would not do: back to listening for the saved device */
         else { st = FAILED; why = "bt: the radio refused a command"; }
         to_term = 0; return;
     }
@@ -891,8 +1021,8 @@ static void step(void) {
             scan_later = 0; put("bt: ready, scanning for 5 seconds"); say();
             ndev = nlost = nshown = 0; to_term = 1; st = SCANNING; pc = 20; until = now(); return;
         }
-        { struct btp r;
-          if (pair_load(&r)) {   /* a saved mouse: no scan, no pairing */
+        { struct btp r; pairs_read(); int k = saved_next();
+          if (k >= 0 && pair_load(k, &r)) {   /* a saved mouse: no scan, no pairing */
               put("bt: ready, reconnecting "); put(r.name[0] ? r.name : "the saved mouse"); put(", wake it"); say();
               rc_boot = !has(r.name, "key", 3); rc_boot_end = now() + ms(180000);   /* a keyboard is not moved to wake it */
               wipe(&r, sizeof r); rc_begin(0, RC_DIALS); return;
@@ -928,18 +1058,19 @@ static void step(void) {
         say();
         if (!nshown || !(dev[shown[0]].hid)) { put("bt: no mouse yet. Hold your mouse's pairing button until its light blinks, put it next to the Pi, and bt scan again"); say(); }
         else { put("bt: bt pair connects to number 1, or bt pair 2 for another"); say(); }
-        if (rc_on) settle(); else st = READY;   /* it interrupted the listening: back to it */
+        settle();   /* it interrupted the listening: back to it */
         to_term = 0; return;
     }
     /* `bt pair`: buffers, our address, the connection */
     case 30: cmd(OP_LE_BUFSIZE, 0, 0); return;
     case 31:   /* status, LE ACL length (2), LE ACL packets; 0 packets means the radio shares its classic buffers */
-        if (ret[3]) { credits = ret[3]; pc = 33; step(); return; }
+        if (ret[3]) { credits = ret[3] > o.out ? ret[3] - o.out : 0; pc = 33; step(); return; }   /* less what it holds for the other link */
         cmd(OP_BUFSIZE, 0, 0); return;
     case 32: credits = ret[4] | ret[5] << 8u;   /* status, ACL length (2), SCO length, ACL packets (2), SCO packets (2) */
+        credits = credits > o.out ? credits - o.out : 0;
         /* fall through */
     case 33:
-        if (!credits) { fail("bt: the radio has no room for data"); return; }
+        if (!credits && !o.out) { fail("bt: the radio has no room for data"); return; }
         pc = 34; cmd(OP_BDADDR, 0, 0); return;
     case 34: {
         for (int i = 0; i < 6; i++) me[i] = ret[1 + i];
@@ -1025,9 +1156,10 @@ int bt_tx(const unsigned char *b, unsigned n) {   /* btc.c: one whole H4 packet 
     pump(); return 1;
 }
 int bt_radio_ready(void) { return st == READY || st == SCANNING || st == PAIRING || st == MOUSE || st == RETRY || st == LISTEN; }
+static int draining;                     /* 30.39.0: bt_drain is the caller, with a link in `o` */
 void bt_poll(void) {
     int le = st == STARTING || st == SCANNING || st == PAIRING || st == MOUSE || st == RETRY || st == LISTEN;
-    if (!le && !(st == READY && (btc_busy() || pend_op || want))) return;
+    if (!le && !o.conn && !(st == READY && (btc_busy() || pend_op || want))) return;
     acl_flush(); btc_flush();
     for (unsigned k = 0; k < 512 && !(U(FR) & RXFE); k++) {
         unsigned d = U(DR);
@@ -1046,23 +1178,34 @@ void bt_poll(void) {
         return;
     }
     if (st != STARTING && btc_poll()) return;   /* a classic command waited for the slot */
+    if (draining && st != MOUSE) return;
     if (nettask_net() && st == PAIRING && reconn && pc == 36 && !conn && until > now()) { put("bt: the network is wanted, the call to the mouse ends"); say(); until = now(); }   /* 26.24.0: up to 12 s without Wi-Fi was Samantha's wait too */
     if (!le || now() < until) return;
     if (nettask_net() && (st == RETRY || (st == LISTEN && pc >= 74))) return;   /* 26.20.0: a page is loading, and a dial takes Wi-Fi away: after it */
     if (st == RETRY) { rc_try(); return; }
     step();
 }
+/* The waits of a download or a question (boot.c, update.c): the reports of a live link, and no more. With one device connected and
+   another away, a step here would dial, which takes Wi-Fi from the download, or read the card while it is being written. */
+void bt_drain(void) {
+    if (o.conn && st == PAIRING) return;
+    draining = o.conn; bt_poll(); draining = 0;
+}
 
 int bt_starting(void) { return st == STARTING; }
 /* 30.22.1: after a restart a Bluetooth mouse sleeps until it is moved, and until then the desktop looks frozen: the menu bar says what
    to do (desk.c), for three minutes at most, and not once somebody pairs or forgets one. */
 int bt_seeking(void) { return rc_boot && rc_on && (long)(rc_boot_end - now()) > 0; }
-int bt_has_pairing(void) { struct btp r; return pair_load(&r); }   /* 8.9.0: a saved mouse, so boot shows the arrow before it reconnects */
+int bt_has_pairing(void) {               /* 8.9.0: a saved mouse, so boot shows the arrow before it reconnects */
+    struct btp r; int have = 0;
+    for (int k = 0; k < PAIRS && !have; k++) have = pair_load(k, &r);
+    wipe(&r, sizeof r); return have;
+}
 /* 7.5.3, 15.1.2: what can still wake the screen: the mouse, connected or being dialled back (a mouse naps and drops its link after a
    few idle minutes, and counting only MOUSE kept the saver off for good), or the saved keyboard btc.c listens for. */
 int btc_can_wake(void), btc_link_up(void);
-int bt_can_wake(void) { return st == MOUSE || st == RETRY || st == LISTEN || (st != FAILED && st != NO_RADIO && st != OFF && btc_can_wake()); }   /* 15.3.1: a dead radio wakes nothing */
-int bt_link_live(void) { return st == MOUSE || btc_link_up(); }   /* 15.3.1: a live link streams reports, so no nap (a listening keyboard's one connect event fits the UART's FIFO) */
+int bt_can_wake(void) { return st == MOUSE || o.conn || st == RETRY || st == LISTEN || (st != FAILED && st != NO_RADIO && st != OFF && btc_can_wake()); }   /* 15.3.1: a dead radio wakes nothing */
+int bt_link_live(void) { return st == MOUSE || o.conn || btc_link_up(); }   /* 15.3.1: a live link streams reports, so no nap (a listening keyboard's one connect event fits the UART's FIFO) */
 int bt_busy(void) { return st == STARTING || st == SCANNING || st == PAIRING || st == MOUSE || st == RETRY || st == LISTEN || (st == READY && btc_busy()); }
 int bt_settling(void) { return st == STARTING || st == SCANNING || st == PAIRING || st == RETRY; }   /* 6.87.0: the radio's own deadlines are running (a connected mouse is not) */
 
@@ -1076,7 +1219,11 @@ static int has(const char *name, const char *w, unsigned wn) {   /* name contain
 }
 
 /* 7.8.0: Settings' Bluetooth page (bt_ui.h) reads the radio through these and acts through bt_command, as the Terminal does. */
+static int other_only(void) { return o.conn && (st == LISTEN || st == RETRY); }   /* one is connected, and another saved one is waited for */
+int bt_full(void) { return st == PAIRING || (st == MOUSE && o.conn); }   /* no link free for a new device */
 const char *bt_state_word(void) {
+    if (o.conn && st == MOUSE) return "Connected";
+    if (other_only()) return o.is_kb ? "Keyboard connected" : "Mouse connected";
     switch (st) {
     case OFF: case NO_RADIO: return "No radio";
     case STARTING: return "Starting";
@@ -1089,7 +1236,15 @@ const char *bt_state_word(void) {
     default: return "Ready";
     }
 }
-const char *bt_peer_name(void) { return st == MOUSE || st == PAIRING ? peer_name : ""; }
+const char *bt_peer_name(void) {
+    static char two[40]; unsigned n = 0;
+    if (other_only()) return o.peer_name;
+    if (!(o.conn && st == MOUSE)) return st == MOUSE || st == PAIRING ? peer_name : "";
+    for (unsigned i = 0; i < 16 && o.peer_name[i]; i++) two[n++] = o.peer_name[i];   /* both, each cut to fit the page */
+    if (n && peer_name[0]) { two[n++] = ','; two[n++] = ' '; }
+    for (unsigned i = 0; i < 16 && peer_name[i]; i++) two[n++] = peer_name[i];
+    two[n] = 0; return two;
+}
 unsigned bt_list(const char **name, const char **near, unsigned max) {   /* the last scan's rows, in `bt pair N` order */
     unsigned n = nshown < max ? nshown : max;
     for (unsigned r = 0; r < n; r++) {
@@ -1099,7 +1254,7 @@ unsigned bt_list(const char **name, const char **near, unsigned max) {   /* the 
     }
     return n;
 }
-unsigned bt_sig(void) { return (unsigned)st * 4096u + nshown * 64u + (unsigned)(peer_name[0] & 63); }   /* changes when the page should repaint */
+unsigned bt_sig(void) { return (o.conn ? 65536u : 0) + (unsigned)st * 4096u + nshown * 64u + (unsigned)(peer_name[0] & 63); }   /* changes when the page should repaint */
 int bt_command(const char *q, unsigned n) {
     if (n < 2 || q[0] != 'b' || q[1] != 't' || (n > 2 && q[2] != ' ')) return 0;
     unsigned i = 2; while (i < n && q[i] == ' ') i++;
@@ -1110,14 +1265,21 @@ int bt_command(const char *q, unsigned n) {
     if (i < n && !scan && !pair && !forget && !again && !status) { put("bt: try bt, bt status, bt scan, bt pair, bt reconnect, bt forget, bt find or bt connect"); say_now(); return 1; }
     if (st == LISTEN && (scan || pair || forget || again)) { listen_stop(); rc_on = scan; st = READY; until = FOREVER; }   /* a scan only interrupts it */
     if (st == RETRY && (scan || pair || forget)) { rc_on = scan; rc_n = rc_blind; st = READY; until = FOREVER; wifi_release(); }   /* the pause between tries ends; after a scan it listens (30.19.2: it used to stop looking for good) */
-    if (forget) {   /* the card's record only; a link that is up stays up */
+    if (st == READY && o.conn && !scan) swap_links();   /* the waiting ended and one is connected: it is the one again */
+    if ((scan || pair) && st == MOUSE && o.conn) { put("bt: two devices are connected. Turn one off to add another"); say_now(); return 1; }
+    if (scan && st == MOUSE) { swap_links(); st = READY; }   /* 30.39.0: the connected one keeps working beside the scan */
+    if (again) { pairs_read(); if (st == MOUSE && !o.conn && saved_next() >= 0) { swap_links(); st = READY; } }
+    if (forget) {   /* the card's records only; a link that is up stays up */
         rc_on = 0;   /* a try in flight is the last */
-        put(sd_ready() && sd_remove(PAIR_FILE) == 1 ? "bt: saved pairing forgotten. bt scan and bt pair to pair a mouse" : "bt: no saved pairing to forget");
+        int had = 0;
+        for (int k = 0; k < PAIRS; k++) if (sd_ready() && sd_remove(PAIR_FILE(k)) == 1) had = 1;
+        pairs_read();
+        put(had ? "bt: saved pairing forgotten. bt scan and bt pair to pair a mouse" : "bt: no saved pairing to forget");
         say_now(); return 1;
     }
     if (again && (st == READY || st == RETRY)) {
-        struct btp r;
-        if (!pair_load(&r)) { put("bt: no saved pairing, bt scan and bt pair"); say_now(); return 1; }
+        struct btp r; int k = saved_next();
+        if (k < 0 || !pair_load(k, &r)) { put("bt: no saved pairing, bt scan and bt pair"); say_now(); return 1; }
         put("bt: reconnecting "); put(r.name[0] ? r.name : "the saved mouse"); put(", wake it"); say_now();
         wipe(&r, sizeof r); to_term = 1; rc_begin(0, RC_DIALS); return 1;
     }
@@ -1130,7 +1292,7 @@ int bt_command(const char *q, unsigned n) {
         ndev = nlost = nshown = 0; to_term = 1; st = SCANNING; pc = 20; until = now();
         put("bt: scanning for 5 seconds"); say_now(); return 1;
     }
-    if (pair && st == READY) {   /* `bt pair [NAME]`: NAME, else the strongest device that says it is a mouse, then one that says HID, then the first name with "mouse" in it, else the strongest */
+    if (pair && (st == READY || st == MOUSE)) {   /* `bt pair [NAME]`: NAME, else the strongest device that says it is a mouse, then one that says HID, then the first name with "mouse" in it, else the strongest */
         unsigned w = i + 4; while (w < n && q[w] == ' ') w++;
         int k = -1;
         if (w < n && q[w] >= '1' && q[w] <= '9' && w + 1 == n) {   /* bt pair 2: the second row of the last list */
@@ -1145,11 +1307,12 @@ int bt_command(const char *q, unsigned n) {
         if (k < 0 && w == n)   /* no name with "mouse" in it: the strongest signal, an unmeasured one last */
             for (unsigned d = 0; d < ndev; d++) if (k < 0 || (dev[d].rssi != 127 && (dev[k].rssi == 127 || dev[d].rssi > dev[k].rssi))) k = (int)d;
         if (k < 0) { put(ndev ? "bt: nothing heard by that name, type bt scan" : "bt: nothing heard yet, type bt scan first"); say_now(); return 1; }
+        if (st == MOUSE) swap_links();   /* 30.39.0: the connected one stays, this is the second */
         for (int j = 0; j < 6; j++) peer[j] = dev[k].a[j];
         peer_type = dev[k].type;
         put("bt: dialling "); for (int j = 5; j >= 0; j--) { put_hex(peer[j]); if (j) put(":"); } put(peer_type ? " (random address)" : " (public address)"); say();
         unsigned m = 0; for (; dev[k].name[m] && m < sizeof peer_name - 1; m++) peer_name[m] = dev[k].name[m]; peer_name[m] = 0;
-        rc_on = 0; conn = closing = smp = gs = tries = reconn = 0; nsvc = cccd = pm_vh = boot_vh = next_decl = held = credits = keys = 0; aqh = aqt = 0; is_kb = 0; kb_vh = kb_next = 0;
+        rc_on = 0; conn = closing = smp = gs = tries = reconn = 0; nsvc = cccd = pm_vh = boot_vh = next_decl = held = credits = out = keys = 0; aqh = aqt = 0; is_kb = 0; kb_vh = kb_next = 0;
         wipe(ltk, 16); wipe(krand, 8);
         wifi_hold();
         to_term = 1; st = PAIRING; pc = 30; until = now();
@@ -1161,7 +1324,7 @@ int bt_command(const char *q, unsigned n) {
     case PAIRING: put(reconn ? "bt: reconnecting " : "bt: pairing with "); put(peer_name[0] ? peer_name : "the mouse"); break;
     case RETRY: put("bt: waiting to look for the saved mouse again"); break;
     case LISTEN: put("bt: listening for the saved mouse, move it to wake it"); break;
-    case MOUSE: put("bt: mouse ready, "); put(peer_name[0] ? peer_name : "no name"); put(", a report every "); put_dec((int)(link_iv * 125 / 100)); put(" ms"); break;
+    case MOUSE: put(is_kb ? "bt: keyboard ready, " : "bt: mouse ready, "); put(peer_name[0] ? peer_name : "no name"); put(", a report every "); put_dec((int)(link_iv * 125 / 100)); put(" ms"); break;
     case STARTING:
         if (pc == 6 && nrec && bt_fw_hcd_len) { put("bt: loading the radio's patch, "); put_dec((int)(fwpos * 100u / bt_fw_hcd_len)); put("% done"); }
         else put("bt: starting");
@@ -1169,10 +1332,20 @@ int bt_command(const char *q, unsigned n) {
     default: put(why); break;
     }
     say_now();
-    { struct btp r; int have = pair_load(&r);
+    if (o.conn) { put("bt: also connected, "); put(o.peer_name[0] ? o.peer_name : o.is_kb ? "a keyboard" : "a mouse"); say_now(); }
+    { pairs_read();
+      int saved = 0, k = st == MOUSE ? sv_find(peer) : -1;   /* the one the state line is about: connected, else the next to be called */
+      for (int j = 0; j < PAIRS; j++) saved += sv[j].ok;
+      if (k < 0) k = saved_next();
+      for (int j = PAIRS - 1; j >= 0 && k < 0; j--) if (sv[j].ok) k = j;
+      int have = k >= 0;
       put("bt: saved pairing: "); put(have ? "yes" : "no"); say_now();
-      put("bt: state "); put(st == MOUSE ? "connected" : st == RETRY || st == LISTEN || st == PAIRING || st == SCANNING ? "searching" : "idle");
-      if (have) { { char h[3] = { "0123456789abcdef"[r.addr[0] >> 4], "0123456789abcdef"[r.addr[0] & 15], 0 }; put(", mouse **:**:**:**:**:"); put(h); } }   /* only the last byte of the address */
+      for (int j = 0; saved > 1 && j < PAIRS; j++) {   /* 30.39.0: more than one: the list */
+          if (!sv[j].ok) continue;
+          put("bt: saved: "); put(sv[j].name[0] ? sv[j].name : "unnamed"); put(linked(sv[j].a) ? ", connected" : ", not connected"); say_now();
+      }
+      put("bt: state "); put(st == MOUSE || o.conn ? "connected" : st == RETRY || st == LISTEN || st == PAIRING || st == SCANNING ? "searching" : "idle");
+      if (have) { { char h[3] = { "0123456789abcdef"[sv[k].a[0] >> 4], "0123456789abcdef"[sv[k].a[0] & 15], 0 }; put(", mouse **:**:**:**:**:"); put(h); } }   /* only the last byte of the address */
       put(", attempts "); put_dec((int)rc_n); say_now();
       if (rep_len) {   /* the last report's first bytes, motion data and no key, so a different mouse layout can be described from the board */
         static const char hx[] = "0123456789abcdef";
@@ -1183,8 +1356,7 @@ int bt_command(const char *q, unsigned n) {
             put("bt: basic mode, map "); put_dec((int)rmn); put(" bytes, wheel bits "); put_dec(map_wb); put(", full reports "); put_dec((int)rp_n); put(", id "); put_dec(map_rid); say_now();
         }
       }
-      if (rc_err[0]) { put("bt: last error: "); put(rc_err); say_now(); }
-      wipe(&r, sizeof r); }
+      if (rc_err[0]) { put("bt: last error: "); put(rc_err); say_now(); } }
     btc_status();
     if ((st == READY || st == MOUSE) && (acl_in || rx_err || rx_junk)) {
         put("bt: acl in "); put_dec((int)acl_in); put(", rx errors "); put_dec((int)rx_err); put(", stray bytes "); put_dec((int)rx_junk); say_now();
