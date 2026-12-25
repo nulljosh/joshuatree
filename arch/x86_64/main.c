@@ -531,12 +531,15 @@ static void idt_load(void) {
    only then are the program's tables and frames freed. The kernel half stays mapped in every address space, so the
    interrupt, fault and syscall paths run on the kernel's stacks under whichever CR3 is loaded.
 
-   Five programs: A writes a line (syscall 1), puts a marker in its data page, reads it back and reports it (syscall 2),
-   then exits 42 (syscall 60). B, made before A runs and so alive at the same time, reads the same address and reports
+   The call numbers are the ones user/jtsys.h uses (30.38.1): 1 exit, 4 write; 2, which it leaves free, is report.
+
+   Five programs: A writes a line (syscall 4), puts a marker in its data page, reads it back and reports it (syscall 2),
+   then exits 42 (syscall 1). B, made before A runs and so alive at the same time, reads the same address and reports
    zero: its own page. C runs `cli` (#GP from ring 3), D reads the kernel image at 1 MiB (#PF from ring 3: mapped, but
    supervisor only); exc_halt kills each, seeing CS & 3 == 3. E sits so its syscall ends at 0x800000000000, the first
    non-canonical address: SYSRET to it would #GP in ring 0 on the user's stack on Intel, so syscall_entry kills the
-   program instead. ponytail: one program at a time, no scheduler; a new kernel PML4 slot would not reach live copies. */
+   program instead. A sixth, hello.c, is C built with libjt and runs last.
+   ponytail: one program at a time, no scheduler; a new kernel PML4 slot would not reach live copies. */
 typedef struct __attribute__((packed)) { u32 r0; u64 rsp0, rsp1, rsp2, r1, ist[7], r2; u16 r3, iomap; } tss64;
 static tss64 tss;
 static u64 gdt64[7] __attribute__((aligned(16)));
@@ -545,6 +548,7 @@ u8 syscall_stack[16384] __attribute__((aligned(16)));
 u64 user_rsp_save, user_ctx_rsp;
 extern const u8 user_prog_a[], user_prog_a_end[], user_prog_b[], user_prog_b_end[], user_prog_c[], user_prog_c_end[];
 extern const u8 user_prog_d[], user_prog_d_end[], user_prog_e[], user_prog_e_end[];
+extern const u8 user_hello[], user_hello_end[];   /* hello.bin (hello.c and libjt) */
 i64 enter_user(u64 entry, u64 stack, u64 cr3);
 void syscall_entry(void);
 static u64 cur_as;   /* the PML4 of the program in ring 3, or 0 */
@@ -607,7 +611,7 @@ __asm__(
 "    leaq 1f(%rip), %rsi\n"
 "    movl $(2f - 1f), %edx\n"
 "    movl $1, %edi\n"
-"    movl $1, %eax                 /* write(1, msg, len) */\n"
+"    movl $4, %eax                 /* write(1, msg, len) */\n"
 "    syscall\n"
 "    movabsq $" STR(MARKER) ", %rax\n"
 "    movabsq $" STR(USER_DATA) ", %rbx\n"
@@ -616,7 +620,7 @@ __asm__(
 "    movl $2, %eax                 /* report(what it reads back) */\n"
 "    syscall\n"
 "    movl $42, %edi\n"
-"    movl $60, %eax                /* exit(42) */\n"
+"    movl $1, %eax                 /* exit(42) */\n"
 "    syscall\n"
 "3:  jmp 3b\n"
 "1:  .ascii \"hello from ring 3\\n\"\n"
@@ -628,7 +632,7 @@ __asm__(
 "    movl $2, %eax                 /* report(what B sees there) */\n"
 "    syscall\n"
 "    movl $7, %edi\n"
-"    movl $60, %eax                /* exit(7) */\n"
+"    movl $1, %eax                 /* exit(7) */\n"
 "    syscall\n"
 "5:  jmp 5b\n"
 "user_prog_b_end:\n"
@@ -645,6 +649,10 @@ __asm__(
 "    xorl %eax, %eax\n"
 "    syscall\n"
 "user_prog_e_end:\n"
+".globl user_hello, user_hello_end\n"
+"user_hello:\n"
+"    .incbin \"hello.bin\"\n"
+"user_hello_end:\n"
 ".popsection\n");
 
 /* one zeroed frame (through the identity map), or 0 */
@@ -721,18 +729,18 @@ static int user_range_ok(u64 top, u64 va, u64 len) {
     return 1;
 }
 
-/* rax, rdi, rsi, rdx from syscall_entry, under the program's CR3. 1 write: the bytes, if every page of them is the
-   program's, go to the serial port. 2 report: print a value the program read. 60 exit: never returns to ring 3.
+/* rax, rdi, rsi, rdx from syscall_entry, under the program's CR3. 4 write: the bytes, if every page of them is the
+   program's, go to the serial port. 2 report: print a value the program read. 1 exit: never returns to ring 3.
    Anything else: -38 (ENOSYS). */
 i64 syscall_dispatch(u64 num, u64 a1, u64 a2, u64 a3) {
-    if (num == 1) {
+    if (num == 4) {
         if (a3 > 256 || !user_range_ok(cur_as, a2, a3)) return -14;   /* EFAULT: not the user's memory */
         ser_puts("JT64 user: ");
         for (u64 i = 0; i < a3; i++) serial_putc(((const char *)a2)[i]);
         (void)a1; return (i64)a3;
     }
     if (num == 2) { ser_puts("JT64 user reads "); ser_hex(a1, 16); ser_puts("\n"); return 0; }
-    if (num == 60) { ser_puts("JT64 user exit "); ser_dec(a1); ser_puts("\n"); user_return((i64)a1); }
+    if (num == 1) { ser_puts("JT64 user exit "); ser_dec(a1); ser_puts("\n"); user_return((i64)a1); }
     return -38;
 }
 /* from syscall_entry when the saved RIP is not a canonical user address: the program dies instead of the kernel */
@@ -901,6 +909,7 @@ void kmain(u32 magic, u32 info) {
     u64 e_len = (u64)(user_prog_e_end - user_prog_e);
     run("E", as_create(user_prog_e, e_len, USER_TOP - e_len), USER_TOP - e_len);
     ser_puts("JT64 frames free "); ser_dec(frames_free()); ser_puts(" of "); ser_dec(free0); ser_puts(" after five address spaces\n");
+    run("hello", as_create(user_hello, (u64)(user_hello_end - user_hello), USER_VA), USER_VA);
     u64 t2 = ticks;
     while (ticks < t2 + 5) __asm__ volatile ("hlt");
     ser_puts("JT64 timer still ticking\n");

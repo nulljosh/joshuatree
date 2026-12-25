@@ -361,7 +361,7 @@ Joshua sent the course's lectures and asked what we are missing. In this order; 
 
 #### Now: 15.x
 
-- **A 64-bit libjt and the apps** [Opus]. `user/libjt` is 32-bit only, so every ring-3 app still needs a 64-bit build (slice 4b). Check: `x86_64-ring3-check.py` plus the apps.
+- **A 64-bit libjt and the apps** [Opus]. 30.38.1: a first C program built with `libjt` runs on the 64-bit kernel, with write and exit only. Left: the other system calls and every ring-3 app (slice 4b). Check: `x86_64-ring3-check.py` plus the apps.
 - **A real PC from USB** [Opus]. UEFI boot from a USB stick, USB keyboard and mouse, a disk, and one photo of the desktop on real hardware [Joshua]. Today this is proven only in QEMU.
 
 #### 16 On its own
