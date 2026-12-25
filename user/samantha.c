@@ -1764,6 +1764,8 @@ static void speak_begin(const char *reply) {
     spk_active = 1;
 }
 
+static int speak_plain(unsigned char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '.' || c == ','; }   /* goes in the path as it is; the rest take three bytes */
+
 /* Next /api/speak?t=<percent-encoded sentence piece>: the whole path is capped at 128 bytes, so a
    piece is at most ~100 encoded bytes, cut at the last sentence end or space that fits. */
 static int speak_fetch(void) {
@@ -1776,8 +1778,7 @@ static int speak_fetch(void) {
     int start = spk_pos, enc = n, i = start, cut = -1, cutenc = n;
     while (spk_text[i]) {
         unsigned char c = (unsigned char)spk_text[i];
-        int plain = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '.' || c == ',';
-        int w = plain ? 1 : 3;
+        int plain = speak_plain(c), w = plain ? 1 : 3;
         if (enc + w > JT_HTTP_PATH_MAX - 1) break;
         if (plain) path[enc++] = (char)c;
         else if (c == ' ') { path[enc++] = '%'; path[enc++] = '2'; path[enc++] = '0'; }
@@ -1790,16 +1791,7 @@ static int speak_fetch(void) {
         if (cut < 0) { int j = i; while (j > start && spk_text[j - 1] != ' ') j--; if (j > start) { cut = j; cutenc = -1; } }
         if (cut >= 0) {
             if (cutenc >= 0) enc = cutenc;
-            else { /* re-encode up to cut */
-                enc = n;
-                for (int q = start; q < cut; q++) {
-                    unsigned char c = (unsigned char)spk_text[q];
-                    int plain = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '.' || c == ',';
-                    if (plain) path[enc++] = (char)c;
-                    else if (c < 32 || c >= 127 || c == ' ') { path[enc++] = '%'; path[enc++] = '2'; path[enc++] = '0'; }
-                    else { path[enc++] = '%'; path[enc++] = hex[c >> 4]; path[enc++] = hex[c & 15]; }
-                }
-            }
+            else { enc = n; for (int q = start; q < cut; q++) enc += speak_plain((unsigned char)spk_text[q]) ? 1 : 3; }   /* it is already in path: count up to cut */
             i = cut;
         }
     }
