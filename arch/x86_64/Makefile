@@ -25,8 +25,16 @@ smp_tramp.o: smp_tramp.S
 	$(CC) -target x86_64-unknown-none -c $< -o $@
 smp.o: smp.c handoff.h $(ROOT)/kernel/smpwork.h
 	$(CC) $(CFLAGS) $(SHARED) -c $< -o $@
-main.o: main.c desk.h handoff.h $(ROOT)/kernel/kheap.h
+main.o: main.c desk.h handoff.h $(ROOT)/kernel/kheap.h hello.bin
 	$(CC) $(CFLAGS) $(SHARED) -c $< -o $@
+# the ring 3 program built with libjt (30.38.1): position independent because it runs at 512 GiB, and main.o carries it
+USERFLAGS = -target x86_64-unknown-none -ffreestanding -fno-builtin -fno-stack-protector -fpie -mno-red-zone -mgeneral-regs-only -O2 -Wall -Wextra -Werror -DJT_X86_64 -I$(ROOT)/user
+hello.o: hello.c $(ROOT)/user/jtsys.h $(ROOT)/user/libjt/string.h
+	$(CC) $(USERFLAGS) -c $< -o $@
+jtstring.o: $(ROOT)/user/libjt/string.c $(ROOT)/user/libjt/string.h
+	$(CC) $(USERFLAGS) -c $< -o $@
+hello.bin: hello.o jtstring.o hello.ld
+	$(LD) -m elf_x86_64 -T hello.ld --oformat binary -o $@ hello.o jtstring.o
 desk.o: desk.c desk.h $(ROOT)/kernel/gui_paint.h $(ROOT)/kernel/dock_geom.h $(ROOT)/kernel/icon_art.h $(ROOT)/kernel/boot_mark.h
 	$(CC) $(CFLAGS) $(SHARED) -c $< -o $@
 gui_paint.o: $(ROOT)/kernel/gui_paint.c $(ROOT)/kernel/gui_paint.h $(ROOT)/kernel/dock_geom.h
@@ -55,5 +63,5 @@ efi: BOOTX64.EFI
 run: kernel64.bin
 	qemu-system-x86_64 -kernel kernel64.bin -vga std -display none -serial stdio -no-reboot
 clean:
-	rm -f *.o *.obj kernel64.bin BOOTX64.EFI
+	rm -f *.o *.obj hello.bin kernel64.bin BOOTX64.EFI
 .PHONY: all run clean efi
