@@ -1,0 +1,1 @@
+It has been a while since 5.3. Joshua Tree is at 30.38 now: windows, a dock, 37 apps and its own web browser on a Raspberry Pi 4. Samantha can hear and answer with no internet (tested in an emulator so far). No Linux, no libc.
