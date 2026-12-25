@@ -389,6 +389,8 @@ p,li,.sub{text-wrap:pretty}
   .apps-section .tile p { padding: var(--s16) var(--s16) 20px; color: var(--sub); }
   .apps-section .tile p strong { color: var(--fg); }
   @media (max-width: 760px) { #pi .tile-grid, .apps-section .tile-grid { grid-template-columns: 1fr; } #pi .tile:nth-child(n), .apps-section .tile:nth-child(n) { grid-column: auto; } }
+  /* 30.39.1: on a phone the Pi's five tiles are one strip to swipe sideways, as apple.com/macos does, the next one peeking in. */
+  @media (max-width: 760px) { #pi .tile-grid { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; } #pi .tile { flex: 0 0 82%; scroll-snap-align: start; } }
   /* 30.0.1: Samantha with no network: her window, and three things about it. */
   .sam-section { --fg: #f4f3ec; --sub: #c3b6a4; --border: #4a3a2f; box-sizing: border-box; width: calc(100% - 24px); max-width: 1416px; margin: var(--s64) auto; padding: var(--s96) 20px; border-radius: 28px; background: #261a13; color: var(--fg); }
   .sam-grid { max-width: 1080px; margin-inline: auto; }
@@ -1122,7 +1124,7 @@ p,li,.sub{text-wrap:pretty}
     </div>
   </nav>
   <div class="foot-bar">
-    <p class="foot-meta"><span class="nb">Joshua Tree v<span data-fact="version">30.39.0</span> &middot; Apache License 2.0</span> <span class="sep">&middot;</span> <span class="nb">&copy; 2026 Joshua Trommel</span> <span class="sep">&middot;</span> <span class="nb">Made with <span class="heart">&hearts;</span> in Vancouver, BC</span></p>
+    <p class="foot-meta"><span class="nb">Joshua Tree v<span data-fact="version">30.39.1</span> &middot; Apache License 2.0</span> <span class="sep">&middot;</span> <span class="nb">&copy; 2026 Joshua Trommel</span> <span class="sep">&middot;</span> <span class="nb">Made with <span class="heart">&hearts;</span> in Vancouver, BC</span></p>
   </div>
   <div class="foot-landscape" aria-hidden="true"><canvas></canvas></div>
 </footer>
