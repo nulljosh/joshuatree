@@ -53,7 +53,7 @@ CASES = [   # reply -> printed text, actions as "kind:text"
     ("Next.\n[[switch]]\n[[switchx]]", "Next.", ["31:", "0:switchx"]),   # 30.33.0: the next app window to the front; a longer name is unknown
     ("Done.\n[[close]]\n[[closex]]", "Done.", ["33:", "0:closex"]),   # 36: the app window in front closes, as its red dot does; a longer name is unknown
     ("Done.\n[[fill]]\n[[fillx]]", "Done.", ["34:", "0:fillx"]),   # 30.37.0: the app window in front fills the desktop, as its green dot does; a longer name is unknown
-    ("Done.\n[[scroll down]]\n[[scroll up]]\n[[scroll]]\n[[scrollx]]", "Done.", ["35:down", "35:up", "0:scroll", "0:scrollx"]),   # 30.38.0: the app in front scrolls; with no direction it is unknown
+    ("Done.\n[[scroll down]]\n[[scroll up]]\n[[scroll]]\n[[scrollx]]", "Done.", ["35:down", "35:up", "0:scroll", "0:scrollx"]),   # 30.39.0: the app in front scrolls; with no direction it is unknown
 ]
 harness = m.group(0) + r"""
 #include <stdio.h>
@@ -212,7 +212,7 @@ with tempfile.TemporaryDirectory() as d:
     said = subprocess.run([exe], capture_output=True, text=True, check=True).stdout.strip()
     if said:
         print("FAIL: [[fill]]: " + said.replace("\n", "; ")); sys.exit(1)
-# 30.38.0: [[scroll down]] and [[scroll up]] send the front app the arrow keys the wheel does, never past its queue, and any other word sends nothing. The real scroll_act, see_app, see_front and see_scroll, over a small window list.
+# 30.39.0: [[scroll down]] and [[scroll up]] send the front app the arrow keys the wheel does, never past its queue, and any other word sends nothing. The real scroll_act, see_app, see_front and see_scroll, over a small window list.
 see_src = open("arch/arm64/samsee.h").read()
 sc = [re.search(r"^void scroll_act\(const char \*q, unsigned n\) \{.*?^\}\n", src, re.S | re.M), re.search(r"^static int see_app\(void\) \{.*?^\}\n", see_src, re.S | re.M),
       re.search(r"^static const char \*see_front\(int \*slot\) \{[^\n]*\n", see_src, re.M), re.search(r"^const char \*see_scroll\(int down\) \{.*?^\}\n", see_src, re.S | re.M)]
@@ -231,7 +231,7 @@ static struct app apps[2] = { { &one, 0, 0, 0 }, { &one, 0, 0, 0 } }, *ap = apps
 static unsigned char app_z[2] = { 1, 0 }; static unsigned app_zn; static int con_quiet; static const char *told = "";
 static void app_push(unsigned kind, int a, int b) { (void)b; ap->key = kind == 1 ? a : -1; ap->qt++; }
 static void app_title(const struct user_app *a, char *t) { strcpy(t, a->name); }
-static void uart_puts(const char *s) { (void)s; } static void uart_putc(char c) { (void)c; }
+static void uart_puts(const char *s) { (void)s; }
 static int starts(const char *s, unsigned n, const char *w) { return n >= strlen(w) && !strncmp(s, w, strlen(w)); }
 static void act_said(const char *what, const char *why) { (void)what; told = why; }
 """ + sc[1].group(0) + sc[2].group(0) + sc[3].group(0) + sc[0].group(0) + r"""

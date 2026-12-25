@@ -353,7 +353,7 @@ void switch_act(const char *q, unsigned n);     /* below, 30.33.0: the next app 
 void restore_act(const char *q, unsigned n);    /* below, 35: a minimized app window comes back from the Dock */
 void close_act(const char *q, unsigned n);      /* below, 36: the app window in front closes, as its red dot does */
 void fill_act(const char *q, unsigned n);       /* below, 30.37.0: the app window in front fills the desktop, as its green dot does */
-void scroll_act(const char *q, unsigned n);     /* below, 30.38.0: the app in front scrolls, as the wheel does it */
+void scroll_act(const char *q, unsigned n);     /* below, 30.39.0: the app in front scrolls, as the wheel does it */
 static const struct plugin plugins[] = {
     { "nimble", "QUESTION", "web answer with sources", nimble_say },
     { "shortcut", "NAME = CMD; CMD", "save a shortcut", shortcut_act },
@@ -984,7 +984,7 @@ int app_close_front(void);   /* appwin.c: the app in front gets its red dot's cl
 void close_act(const char *q, unsigned n) { (void)q; (void)n; act_said("close", app_close_front() ? "It is closing." : "No app window is in front."); }   /* 36 */
 int app_fill_front(void);   /* windows.c: the app in front fills the desktop, or goes back to its size */
 void fill_act(const char *q, unsigned n) { (void)q; (void)n; int r = app_fill_front(); act_said("fill", r == 1 ? "It fills the screen." : r ? "It is back to its own size." : "No app window is in front."); }   /* 30.37.0 */
-void scroll_act(const char *q, unsigned n) {   /* 30.38.0: samsee.h see_scroll, what a spoken "scroll down" does */
+void scroll_act(const char *q, unsigned n) {   /* 30.39.0: samsee.h see_scroll, what a spoken "scroll down" does */
     int down = n == 4 && starts(q, n, "down"), up = n == 2 && starts(q, n, "up");
     if (!down && !up) { act_said("scroll", "it goes down or up"); return; }
     act_said("scroll", !see_scroll(down) ? "There is no app open." : down ? "It is scrolling down." : "It is scrolling up.");

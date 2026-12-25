@@ -312,7 +312,7 @@ void app_window_close(void) {
     fb_release();
     cur_show();
 }
-void app_died_notice(const struct user_app *a) {   /* 30.38.0: from app_tick, a fault took this app's window: the menu bar says which, Focus or not */
+void app_died_notice(const struct user_app *a) {   /* 30.39.0: from app_tick, a fault took this app's window: the menu bar says which, Focus or not */
     char t[48]; app_title(a, t);
     unsigned n = 0; while (t[n]) n++;
     for (const char *s = " stopped working and was closed"; *s && n < sizeof t - 1; s++) t[n++] = *s;
