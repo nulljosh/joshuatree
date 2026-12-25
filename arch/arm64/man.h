@@ -47,6 +47,7 @@ static const char *const man_pages[][2] = {
     {"ping", "ping HOST\nSends three echoes to a name or a dotted address, and says how long each reply took."},
     {"traceroute", "traceroute HOST\nNames each router between here and a name or a dotted address, and how long each took. Some routers never answer: that line says no reply, and five in a row end it."},
     {"netscan", "netscan HOST\nTries eight common ports on a name or a dotted address, and says which are open, which are closed and which gave no answer. Use it on your own machines."},
+    {"capture", "capture\nListens for ten seconds, or until twenty packets, and says for each its kind, who sent it and who it was for. Only packets sent to this machine or to everyone, and never what they carry."},
     {"print", "print FILE [PRINTER]\nPrints a text file on a network printer, by its name or address (add :PORT if it is not 631), or on the first one that answers when none is named. Any AirPrint or IPP Everywhere printer takes it, no driver."},
     {"scan", "scan [SCANNER]\nScans one page on a network scanner into PHOTOS as the next SCAN0001.JPG, where Photos shows it. With no scanner named, the first one that answers on the network (any AirPrint or Mopria scanner, over eSCL). Add :PORT if it is not 80."},
     {"printers", "printers\nAsks the network for printers (mDNS, as a Mac does) and names the first that answers, with its address."},
