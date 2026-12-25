@@ -1062,6 +1062,49 @@ void net_portscan(u32 dest_ip, void (*out)(const char *)) {
     out("netscan: "); trace_num(out, count); out(" ports tried, "); trace_num(out, open); out(" open\n");
 }
 
+/* 30.40.0: `capture`, the packets that reach this machine, a line each: the kind, who from, who to. Only the headers are read
+   out, never what a packet carries. The card is not put in promiscuous mode, so it is our own traffic and broadcasts.
+   It takes frames off the card, so it must not run while somebody else is waiting on the network. */
+#define CAPTURE_MAX   20u
+#define CAPTURE_TICKS 1000u   /* ten seconds */
+static void cap_addr(void (*out)(const char *), const u8 *a, const u8 *port) {   /* a.b.c.d, and :port when there is one */
+    for (int i = 0; i < 4; i++) { if (i) out("."); trace_num(out, a[i]); }
+    if (port) { out(":"); trace_num(out, (u32)port[0] << 8 | port[1]); }
+}
+/* One frame as a line, 0 when it is neither ARP nor IPv4 or is cut short. Every read is inside the n bytes that came. */
+static int cap_line(const u8 *f, u32 n, void (*out)(const char *)) {
+    if (n < 14 + 20 || f[12] != 8) return 0;
+    if (f[13] == 6) {   /* ARP: who asks for whom, or who answers */
+        if (n < 14 + sizeof(struct arp_packet) || f[20] != 0 || (f[21] != 1 && f[21] != 2)) return 0;
+        out("arp   "); cap_addr(out, f + 28, 0);
+        out(f[21] == 1 ? " asks for " : " answers "); cap_addr(out, f + 38, 0);
+        out("\n"); return 1;
+    }
+    u32 h = (u32)(f[14] & 0x0F) * 4;
+    if (f[13] != 0 || (f[14] >> 4) != 4 || h < 20 || n < 14 + h) return 0;
+    const u8 *p = f + 14 + h;
+    u8 proto = f[23];
+    int later = (f[20] & 0x1F) || f[21];   /* a later piece of a split packet carries no ports */
+    const u8 *ports = (proto == 6 || proto == 17) && !later && n >= 14 + h + 4 ? p : 0;
+    out(proto == 1 ? "icmp  " : proto == 6 ? "tcp   " : proto == 17 ? "udp   " : "ip    ");
+    cap_addr(out, f + 26, ports); out(" to "); cap_addr(out, f + 30, ports ? ports + 2 : 0);
+    out("\n"); return 1;
+}
+void net_capture(void (*out)(const char *)) {
+    u8 rx[1514]; u32 seen = 0, start = ticks();
+    NET_ENTER();
+    out("capture: listening for 10 seconds\n");
+    while (seen < CAPTURE_MAX && ticks() - start < CAPTURE_TICKS && !net_abort) {
+        NET_IDLE();
+        u32 n = active_receive(rx, sizeof(rx));
+        if (!n) continue;
+        arp_maybe_reply(rx, n);   /* or the others stop finding us while we listen */
+        if (cap_line(rx, n, out)) seen++;
+    }
+    if (net_abort) { out("capture: stopped, the network is needed elsewhere\n"); return; }
+    out("capture: "); trace_num(out, seen); out(seen == 1 ? " packet\n" : " packets\n");
+}
+
 int tcp_get(u32 dest_ip, u16 dest_port, const void *request, u32 request_len,
             void *response, u32 response_maxlen) {
     return tcp_get_timeout(dest_ip, dest_port, request, request_len, response, response_maxlen, 0);

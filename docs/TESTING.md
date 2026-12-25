@@ -196,4 +196,6 @@ Everything here runs on the Pi by itself (Joshua, 2026-11-30: nothing may need t
 176. **Two providers on one card (30.38.0).** Put two services in `JT/SAMANTHA.TXT` with a line `next` between them. Open Settings, Samantha and press P a few times: With the internet goes from the first to the second, to Samantha, and back to the first. Stop on the second and ask `sam` something: it answers. Restart: it is still the second.
 177. **Port scan over a real network (30.38.0).** On Wi-Fi, open Terminal and type `netscan` and your router's address, the first line `traceroute 1.1.1.1` gives. Eight lines say open, closed or no answer, and the last says how many are open. Most routers have 80 or 443 open.
 
+178. **Packet capture over a real network (30.40.0).** On Wi-Fi, open Terminal and type `capture`. Ping the Pi from another computer while it listens. After ten seconds or twenty packets it ends with how many it saw, and the other computer's address is among the lines.
+
 Steps 1 to 3 are 10.0. Step 4 is 9.0's touch screen. Steps 5 to 9 are the 8.x fixes.
