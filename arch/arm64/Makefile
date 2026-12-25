@@ -282,7 +282,7 @@ VICEH = $(addprefix ../../user/,vice3d.h vice_city.h vice_story.h vice_view.h vi
 uapp_vice.o: ../../user/vice.c $(VICEH) ../../user/jtsys.h $(UJT)/text.h $(UJT)/hires.h
 	$(filter-out -Os,$(UFPCC)) -O3 -mcpu=cortex-a72 -fno-math-errno -Wno-unused-function $(VICEFLAGS) -c $< -o $@
 # 30.40.0: Ho Ho Horde draws every pixel of every frame itself, so it is built for speed like Vice; no floats, so no FPU.
-uapp_hohohorde.o: ../../user/hohohorde.c ../../user/hohohorde_core.h ../../user/jtsys.h
+uapp_hohohorde.o: ../../user/hohohorde.c ../../user/hohohorde_core.h ../../user/hohohorde_art.h ../../user/hohohorde_view.h ../../user/jtsys.h
 	$(filter-out -Os,$(UCC)) -O2 -mcpu=cortex-a72 -c $< -o $@
 # notes.c finds its arena with (unsigned)_user_end, a 32-bit cast that is still exact here: the app window sits below 4 GiB.
 uapp_notes.o: UCC += -Wno-pointer-to-int-cast -Wno-int-to-pointer-cast
