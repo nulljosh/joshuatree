@@ -53,6 +53,7 @@ CASES = [   # reply -> printed text, actions as "kind:text"
     ("Next.\n[[switch]]\n[[switchx]]", "Next.", ["31:", "0:switchx"]),   # 30.33.0: the next app window to the front; a longer name is unknown
     ("Done.\n[[close]]\n[[closex]]", "Done.", ["33:", "0:closex"]),   # 36: the app window in front closes, as its red dot does; a longer name is unknown
     ("Done.\n[[fill]]\n[[fillx]]", "Done.", ["34:", "0:fillx"]),   # 30.37.0: the app window in front fills the desktop, as its green dot does; a longer name is unknown
+    ("Done.\n[[scroll down]]\n[[scroll up]]\n[[scroll]]\n[[scrollx]]", "Done.", ["35:down", "35:up", "0:scroll", "0:scrollx"]),   # 30.39.0: the app in front scrolls; with no direction it is unknown
 ]
 harness = m.group(0) + r"""
 #include <stdio.h>
@@ -66,6 +67,7 @@ void switch_act(const char *q, unsigned n) { (void)q; (void)n; }
 void restore_act(const char *q, unsigned n) { (void)q; (void)n; }
 void close_act(const char *q, unsigned n) { (void)q; (void)n; }
 void fill_act(const char *q, unsigned n) { (void)q; (void)n; }
+void scroll_act(const char *q, unsigned n) { (void)q; (void)n; }
 int main(int argc, char **argv) {
     {   /* [[save]]'s helpers: the first fenced block, and a name the person typed */
         const char *r = "Here.\n```c\nint x;\n```\nmore"; unsigned at = 0, l = code_block(r, (unsigned)strlen(r), &at);
@@ -210,6 +212,54 @@ with tempfile.TemporaryDirectory() as d:
     said = subprocess.run([exe], capture_output=True, text=True, check=True).stdout.strip()
     if said:
         print("FAIL: [[fill]]: " + said.replace("\n", "; ")); sys.exit(1)
+# 30.39.0: [[scroll down]] and [[scroll up]] send the front app the arrow keys the wheel does, never past its queue, and any other word sends nothing. The real scroll_act, see_app, see_front and see_scroll, over a small window list.
+see_src = open("arch/arm64/samsee.h").read()
+sc = [re.search(r"^void scroll_act\(const char \*q, unsigned n\) \{.*?^\}\n", src, re.S | re.M), re.search(r"^static int see_app\(void\) \{.*?^\}\n", see_src, re.S | re.M),
+      re.search(r"^static const char \*see_front\(int \*slot\) \{[^\n]*\n", see_src, re.M), re.search(r"^const char \*see_scroll\(int down\) \{.*?^\}\n", see_src, re.S | re.M)]
+if not all(sc):
+    print("FAIL: no scroll_act in arch/arm64/ask.c, or no see_app, see_front and see_scroll in samsee.h"); sys.exit(1)
+scroll_harness = r"""
+#include <stdio.h>
+#include <string.h>
+#define APP_EVQ 16
+struct user_app { const char *name; };
+struct app { const struct user_app *cur; unsigned qh, qt; int key; };
+static const struct user_app one = { "notes" };
+static struct app apps[2] = { { &one, 0, 0, 0 }, { &one, 0, 0, 0 } }, *ap = apps;
+#define app_qh (ap->qh)
+#define app_qt (ap->qt)
+static unsigned char app_z[2] = { 1, 0 }; static unsigned app_zn; static int con_quiet; static const char *told = "";
+static void app_push(unsigned kind, int a, int b) { (void)b; ap->key = kind == 1 ? a : -1; ap->qt++; }
+static void app_title(const struct user_app *a, char *t) { strcpy(t, a->name); }
+static void uart_puts(const char *s) { (void)s; }
+static int starts(const char *s, unsigned n, const char *w) { return n >= strlen(w) && !strncmp(s, w, strlen(w)); }
+static void act_said(const char *what, const char *why) { (void)what; told = why; }
+""" + sc[1].group(0) + sc[2].group(0) + sc[3].group(0) + sc[0].group(0) + r"""
+static void go(const char *w) { scroll_act(w, (unsigned)strlen(w)); }
+int main(void) {
+    go("down");
+    if (apps[0].qt || apps[1].qt || strcmp(told, "There is no app open.")) puts("no app open, and it said it scrolled");
+    app_zn = 2; go("down");
+    if (apps[1].qt != 5 || apps[1].key != 257 || strcmp(told, "It is scrolling down.")) puts("down did not send the front app five down arrows");
+    go("up");
+    if (apps[1].qt != 10 || apps[1].key != 256 || strcmp(told, "It is scrolling up.")) puts("up did not send the front app five up arrows");
+    go("sideways"); go("downx"); go("u");
+    if (apps[1].qt != 10 || strcmp(told, "it goes down or up")) puts("a word that is not down or up scrolled");
+    go("down"); go("down");
+    if (apps[1].qt != 16) puts("it went past the app's queue");
+    if (apps[0].qt || ap != apps) puts("the window behind was touched");
+    return con_quiet > 1;
+}
+"""
+with tempfile.TemporaryDirectory() as d:
+    c, exe = os.path.join(d, "r.c"), os.path.join(d, "r")
+    open(c, "w").write(scroll_harness)
+    cc = subprocess.run(["clang", "-O2", "-Wall", "-Wextra", "-Werror", c, "-o", exe], capture_output=True, text=True)
+    if cc.returncode:
+        print("FAIL: scroll_act does not compile on the host\n" + cc.stderr); sys.exit(1)
+    said = subprocess.run([exe], capture_output=True, text=True, check=True).stdout.strip()
+    if said:
+        print("FAIL: [[scroll]]: " + said.replace("\n", "; ")); sys.exit(1)
 with tempfile.TemporaryDirectory() as d:
     c, exe = os.path.join(d, "t.c"), os.path.join(d, "t")
     open(c, "w").write(harness)

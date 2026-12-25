@@ -4,7 +4,8 @@
 `make -C arch/arm64 wintest` boots Calendar, Toroid and Notes together on QEMU's raspi4b (each in its own 16 MiB arena, its own
 window). Once all three have drawn, the kernel queues Toroid the backquote it deliberately crashes on, then pokes the other two,
 and prints `wingate: slotN live|gone <frames presented since>` for each. Asserts: Toroid faults and the kernel survives, its
-slot is gone, Calendar and Notes are still there and kept presenting frames after the crash.
+slot is gone, Calendar and Notes are still there and kept presenting frames after the crash, and the menu bar says Toroid
+stopped working (30.39.0).
 Skips (exit 0) when clang, ld.lld or qemu-system-aarch64 is missing.
 Usage: tools/checks/arm64-windows-check.py   (from the repo root)
 """
@@ -34,6 +35,7 @@ def check(name, ok):
 m = re.search(r"wingate: slot0 (\w+) (\d+) slot1 (\w+) (\d+) slot2 (\w+) (\d+)", out)
 check("all three apps drew a window", all("M3c window %s first frame" % n in out for n in ("calendar", "toroid", "notes")))
 check("Toroid crashed on purpose and the kernel survived", "toroid: crashing on purpose" in out and "KERNEL CRASH" not in out)
+check("the menu bar says Toroid stopped working, once, and names no other app", re.findall(r"notice: (.*) stopped working and was closed", out) == ["Toroid"])   # 30.39.0
 check("the gate line printed", bool(m))
 if m:
     check("Toroid's slot is gone", m[3] == "gone")

@@ -1436,7 +1436,7 @@ void app_kill(const char *how) {   /* every app ends: a kernel-drawn window is o
 }
 int ufile_launch_take(char *name, char *arg);   /* ufile.c */
 int ufile_notify_take(char *out);   /* ufile.c */
-void menubar_app_notice(const char *m);   /* desk.c */
+void menubar_app_notice(const char *m); void app_died_notice(const struct user_app *a);   /* desk.c, appwin.c */
 void ufile_args_next(const char *s, unsigned n);
 int app_dock(const char *name); int app_tell(const char *name, const char *words, unsigned n);   /* appwin.c */
 unsigned long sched_worst;   /* 8.6.0: `sched` in the Terminal reads it and starts again */
@@ -1498,7 +1498,8 @@ void app_tick(void) {   /* every app with something to do gets its turn: it runs
         wd_live = 0; wd_off();
         if (dbg) dbg_end();
         app_running = 0;
-        if (!app_parked) app_end(st, user_faulted ? "stopped by a fault" : 0);
+        const struct user_app *died = !app_parked && user_faulted && app_wbytes ? app_cur : 0;   /* 30.39.0: it had a window, which is about to vanish */
+        if (!app_parked) { app_end(st, user_faulted ? "stopped by a fault" : 0); if (died) app_died_notice(died); }
     }
     ap = &apps[app_top >= 0 ? app_top : 0];
 }

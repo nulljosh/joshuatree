@@ -45,15 +45,15 @@
 @font-face{font-family:"Tree Sans Display";src:url(fonts/TreeSansDisplay-SemiBold.woff2) format("woff2");font-weight:600;font-style:normal;font-display:swap}
 @font-face{font-family:"Tree Sans Display";src:url(fonts/TreeSansDisplay-Bold.woff2) format("woff2");font-weight:700;font-style:normal;font-display:swap}
 :root{--font:"Tree Sans",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Helvetica,Arial,sans-serif;--font-display:"Tree Sans Display","Tree Sans",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Helvetica,Arial,sans-serif;--u:4px;
---t11:11px;--lh11:16px;--tr11:0.01em;
---t13:13px;--lh13:20px;--tr13:0;
---t15:15px;--lh15:20px;--tr15:0;
---t17:17px;--lh17:24px;--tr17:-0.01em;
---t22:22px;--lh22:32px;--tr22:-0.01em;
---t28:28px;--lh28:40px;--tr28:-0.02em;
---t36:36px;--lh36:48px;--tr36:-0.02em;
---t48:48px;--lh48:64px;--tr48:-0.02em;
---t64:64px;--lh64:84px;--tr64:-0.02em;
+--t11:0.6875rem;--lh11:1rem;--tr11:0.01em;
+--t13:0.8125rem;--lh13:1.25rem;--tr13:0;
+--t15:0.9375rem;--lh15:1.25rem;--tr15:0;
+--t17:1.0625rem;--lh17:1.5rem;--tr17:-0.01em;
+--t22:1.375rem;--lh22:2rem;--tr22:-0.01em;
+--t28:1.75rem;--lh28:2.5rem;--tr28:-0.02em;
+--t36:2.25rem;--lh36:3rem;--tr36:-0.02em;
+--t48:3rem;--lh48:4rem;--tr48:-0.02em;
+--t64:4rem;--lh64:5.25rem;--tr64:-0.02em;
 --s4:4px; --s8:8px; --s12:12px; --s16:16px; --s24:24px; --s32:32px; --s48:48px; --s64:64px; --s96:96px;
 }
 body{font-family:var(--font);font-feature-settings:"kern","liga","calt";font-kerning:normal;text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased}
@@ -662,24 +662,25 @@ p,li,.sub{text-wrap:pretty}
   main { padding-top: 0; }
   /* 30.12.2, Joshua: "make the top nav into the status bar". It is the system's own menu bar: the whole width, the tree, the
      name in bold, the menus, a clock. The hero fills the window under it, and it covers the bar in the film. */
-  :root { --bar: 36px; }
+  /* the bar and the pills are in rem too, so they grow with the browser's text size; the bar's words stop where the row is full */
+  :root { --bar: 2.25rem; }
   .localnav { position: fixed; top: 0; left: 0; right: 0; z-index: 40; height: var(--bar); padding: 0 14px; display: flex; align-items: center; box-sizing: border-box;
     background: color-mix(in srgb, var(--bg) 88%, transparent); -webkit-backdrop-filter: saturate(1.8) blur(24px); backdrop-filter: saturate(1.8) blur(24px);
-    border-bottom: 1px solid color-mix(in srgb, var(--fg) 8%, transparent); font-size: var(--t15); line-height: var(--lh15); letter-spacing: var(--tr15); color: var(--fg); }
+    border-bottom: 1px solid color-mix(in srgb, var(--fg) 8%, transparent); font-size: min(var(--t15), 2.5vw); line-height: var(--lh15); letter-spacing: var(--tr15); color: var(--fg); }
   .localnav a { text-decoration: none; color: var(--fg); white-space: nowrap; }
-  .localnav-brand, .localnav-link { height: 26px; padding: 0 10px; border-radius: 6px; display: flex; align-items: center; }
+  .localnav-brand, .localnav-link { height: 1.625rem; padding: 0 10px; border-radius: 6px; display: flex; align-items: center; }
   .localnav-brand { gap: 8px; font-weight: 700; }
   .localnav-brand .ink-img { width: 18px; height: 18px; }
   .localnav-link:hover, .localnav-brand:hover { background: color-mix(in srgb, var(--fg) 10%, transparent); }
-  .localnav-cta { margin-left: auto; font-weight: 600; font-size: var(--t13); line-height: 24px; padding: 0 12px; border-radius: 999px; background: var(--accent); }
+  .localnav-cta { margin-left: auto; font-weight: 600; font-size: min(var(--t13), 2.2vw); line-height: 1.5rem; padding: 0 12px; border-radius: 999px; background: var(--accent); }
   .localnav a.localnav-cta { color: #fff; }
   .localnav-cta:hover { opacity: .92; }
   .localnav time { margin-left: 14px; padding-right: 4px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  @media (max-width: 600px) { :root { --bar: 44px; } .localnav { padding: 0 8px; } .localnav-link, .localnav time .day { display: none; } }
+  @media (max-width: 600px) { :root { --bar: 2.75rem; } .localnav { padding: 0 8px; font-size: min(var(--t15), 5vw); } .localnav-cta { font-size: min(var(--t13), 4.4vw); } .localnav-link, .localnav time .day { display: none; } }
   /* 26.27.2: a finger gets 44 px of everything, whatever is drawn */
   @media (pointer: coarse) {
     .localnav a { position: relative; } .localnav a::after { content: ""; position: absolute; inset: -10px 0; }
-    .hero .eyebrow { height: 44px; } .spec-dl .read-more a { display: inline-block; padding: 12px 2px; }
+    .hero .eyebrow { height: 2.75rem; } .spec-dl .read-more a { display: inline-block; padding: 12px 2px; }
   }
 
   .hero { display: block; padding: 0; text-align: center; }
@@ -687,22 +688,22 @@ p,li,.sub{text-wrap:pretty}
      Pi's own 16:9 screen, whole: the apps open at its right, so the words keep its left. Narrower than 900 px, the words come
      first and the film under them is the windows' side of the same screen. */
   .hero-card { position: relative; isolation: isolate; overflow: hidden; background: #23508f; container-type: inline-size;
-    --hero: max(520px, min(100svh, var(--bar) + 100vw * 9 / 16 * .952)); width: 100%; height: var(--hero); margin: 0 auto; display: flex; align-items: center; text-align: left; }
+    --hero: max(32.5rem, min(100svh, var(--bar) + 100vw * 9 / 16 * .952)); width: 100%; height: var(--hero); margin: 0 auto; display: flex; align-items: center; text-align: left; }
   .hero-card::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(90deg, rgba(10, 20, 46, .5) 0%, rgba(10, 20, 46, .34) 30%, transparent 46%);
     -webkit-mask-image: linear-gradient(transparent 5%, #000 20%, #000 62%, transparent 82%); mask-image: linear-gradient(transparent 5%, #000 20%, #000 62%, transparent 82%); }
   .hero-copy { width: 41%; margin-left: 3.6%; padding-bottom: 6%; }
   .hero h1 { color: #fff; font-family: var(--font-display); font-size: clamp(40px, 6.1cqw, 92px); line-height: 1.02; letter-spacing: -.035em; font-weight: 700; margin: 0; text-shadow: 0 2px 24px rgba(20, 10, 40, .35); }
   .hero h1 em { display: block; font-style: normal; color: #ffd98a; }
-  .hero-sub { max-width: 34ch; margin: 18px 0 0; color: rgba(255, 255, 255, .86); font-size: clamp(17px, 1.6vw, 20px); line-height: 1.5; letter-spacing: 0; }
+  .hero-sub { max-width: 34ch; margin: 18px 0 0; color: rgba(255, 255, 255, .86); font-size: clamp(1.0625rem, 1.6vw, 1.25rem); line-height: 1.5; letter-spacing: 0; }
   .hero-cta { margin: 28px 0 0; display: flex; gap: 10px; flex-wrap: wrap; }
   .hero .boot-btn, .hero-ghost { display: inline-flex; align-items: center; height: 46px; padding: 0 22px; border-radius: 999px; font-size:var(--t17); font-weight: 600; text-decoration: none;line-height:var(--lh17);letter-spacing:var(--tr17)}
   .hero .boot-btn { background: #f4f3ec; color: #261a13; }
   .hero-ghost { color: #fff; background: rgba(255, 255, 255, .12); border: 1px solid rgba(255, 255, 255, .4); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
   .hero-ghost:hover, .hero .boot-btn:hover { opacity: .9; }
-  .hero .eyebrow { display: inline-flex; align-items: center; gap: 10px; height: 34px; max-width: 100%; margin: 24px 0 0; padding: 0 14px 0 6px; border-radius: 999px;
+  .hero .eyebrow { display: inline-flex; align-items: center; gap: 10px; height: 2.125rem; max-width: 100%; margin: 24px 0 0; padding: 0 14px 0 6px; border-radius: 999px;
     background: rgba(20, 12, 36, .35); border: 1px solid rgba(255, 255, 255, .18); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
-    color: rgba(255, 255, 255, .9); font: 500 14px/34px var(--font); letter-spacing: 0; text-transform: none; white-space: nowrap; overflow: hidden; -webkit-line-clamp: unset; line-clamp: unset; }
-  .hero .eyebrow .prompt { flex: none; display: inline-flex; align-items: center; height: 24px; line-height:var(--lh13); padding: 0 10px; border-radius: 999px; background: rgba(255, 217, 138, .18); color: #ffd98a; font-size:var(--t13); font-weight: 600; ;letter-spacing:var(--tr13)}
+    color: rgba(255, 255, 255, .9); font: 500 .875rem/2.125rem var(--font); letter-spacing: 0; text-transform: none; white-space: nowrap; overflow: hidden; -webkit-line-clamp: unset; line-clamp: unset; }
+  .hero .eyebrow .prompt { flex: none; display: inline-flex; align-items: center; height: 1.5rem; line-height:var(--lh13); padding: 0 10px; border-radius: 999px; background: rgba(255, 217, 138, .18); color: #ffd98a; font-size:var(--t13); font-weight: 600; ;letter-spacing:var(--tr13)}
   .hero .eyebrow a { display: block; height: auto; overflow: hidden; text-overflow: ellipsis; color: inherit; text-decoration: none; }
   .hero .eyebrow a::after { content: ""; display: inline-block; width: 2px; height: 1em; margin-left: 3px; vertical-align: -.15em; background: #ffd98a; animation: jt-blink 1s steps(1) infinite; }
   @keyframes jt-blink { 50% { opacity: 0; } }
@@ -1121,7 +1122,7 @@ p,li,.sub{text-wrap:pretty}
     </div>
   </nav>
   <div class="foot-bar">
-    <p class="foot-meta"><span class="nb">Joshua Tree v<span data-fact="version">30.38.0</span> &middot; Apache License 2.0</span> <span class="sep">&middot;</span> <span class="nb">&copy; 2026 Joshua Trommel</span> <span class="sep">&middot;</span> <span class="nb">Made with <span class="heart">&hearts;</span> in Vancouver, BC</span></p>
+    <p class="foot-meta"><span class="nb">Joshua Tree v<span data-fact="version">30.39.0</span> &middot; Apache License 2.0</span> <span class="sep">&middot;</span> <span class="nb">&copy; 2026 Joshua Trommel</span> <span class="sep">&middot;</span> <span class="nb">Made with <span class="heart">&hearts;</span> in Vancouver, BC</span></p>
   </div>
   <div class="foot-landscape" aria-hidden="true"><canvas></canvas></div>
 </footer>
