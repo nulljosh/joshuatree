@@ -44,6 +44,55 @@ By model, hardest first, so a session can pick what suits it:
 - **Haiku**: the book, the README, screenshots, version bumps, tidying old issues.
 - **Joshua**: the board tests, the 31.0.0 call, a GitHub token for 39.
 
+### Every app of ours
+
+Joshua, 2026-12-26: "all our apps should be there. fully compatible." Counted that day at 30.40.0, against the 38 apps on App Store Connect: 10 are on the Pi, 6 more are on the PC only, 22 are on neither.
+
+What is in the way, in order:
+
+1. **Apps on the Pi cannot fetch** [Opus]. `JT_SYS_HTTP_GET` (387) exists on the PC only. Epiphany, Scrounger, Patois, Kernel and Melete wait on it. The Pi has the network stack; the call is missing. Check: a new Pi check that fetches from a stand-in server while the desktop keeps moving.
+2. **No sign-in for apps** [Opus]. A POST and one jaybulb.com sign-in for every app, or nothing you own (Epiphany's holdings, Patois's progress, Talli's claims) can show up here.
+3. **The apps themselves**, one MINOR each.
+
+On the Pi, and what each still lacks:
+
+| App | Lacks |
+|---|---|
+| Keyrate | its other languages, the 5k list, history, an account |
+| Toroid | nothing known |
+| Coda | the music and book lines |
+| Hamurapi | its newest sprites and sound, not compared since 2026-12-21 |
+| Ho Ho Horde | nothing at 30.40.0; 8 commits since |
+| Clock (Tocks) | world clocks, alarms, nightstand faces, interval timers |
+| Weather (Stormy) | moving skies |
+| Nimble | nothing known; it asks the live service |
+| Blackcomb | boxes placed with `position: absolute` |
+| Samantha | an answer when the hosted service misses |
+| Vancouver Vice (not on the store) | a smooth run, gun models, shot effects; 96 commits since |
+
+On the PC only, so not on the Pi:
+
+| App | Needs to reach the Pi | Lacks even on the PC |
+|---|---|---|
+| Epiphany | the fetch call | the map, accounts, news, options, the synced brokerage |
+| Scrounger | the fetch call | saved searches, the map, categories, deal reasons |
+| Patois | the fetch call | lessons, the chess board, accounts; 80 of 151 courses |
+| Kernel | the fetch call | chapter summaries, the reader, the player: it is only the ranked shelf |
+| Melete | the fetch call | votes that count, briefs, accounts |
+| Airwell | a build and a check | meditations, a custom pattern, sound |
+| Fieldbook, Portfolio, jmux, Contacts (not on the store) | a build and a check | jmux: its agent features do not apply here |
+
+On neither, by what they would take:
+
+- **Small, works offline**: Eponym (dictionary), Plain (editor; Notes is close), Pan (grapher), Elah (Books already finds, lists and opens Bible chapters; it needs the other eight Bibles).
+- **Small, needs the fetch call**: Bugle (feeds), Cartons (parcels), Co-Stanza (poems), Sighting (pets).
+- **Needs sign-in**: Talli, Comfrey, Mailbag (Mail already signs in), Temida, Doorstock, Cyllene, Trippy.
+- **Needs a map drawn here first**: Atlin, Flamingo.
+- **Echo**: the Pi already hears offline (`stt.c`); it needs a window that records and keeps the text.
+- **Big, or rewrites**: Gastown, Davey, Lantern Jack and Ringtails. A Godot game cannot run here, so Lantern Jack would be written again, as Vice was.
+
+Next: the fetch call, then Epiphany on the Pi.
+
 ### Version plan
 
 Where this goes, one major version at a time. 1 to 20 have shipped (see Shipped). 16 to 20 each had a gate: the proof that the major is done. Joshua confirms each number. 21 to 100 follow, each with a gate too.
