@@ -85,7 +85,8 @@ static int parse(int w, int n) {
             for (; i < 5; i++) if (!digits(field(&q, '|'), &v[i])) break;
             if (i == 5) {
                 struct story *s = &got[ng]; s->from = field(&q, '|'); s->head = s->from ? field(&q, '|') : 0; s->text = s->head ? field(&q, '\n') : 0;
-                if (s->text && s->from[0] && upto(s->from, 80) && s->head[0]) { s->top = k == 't'; s->pubs = v[0] > 99 ? 99 : (int)v[0]; s->l = v[1] > 99 ? 99 : (int)v[1]; s->c = v[2] > 99 ? 99 : (int)v[2]; s->r = v[3] > 99 ? 99 : (int)v[3]; s->when = v[4]; s->na = 0; ng++; whole = 1; }
+                whole = s->text != 0;   /* read to its end, so a row left out does not take the next one with it */
+                if (s->text && s->from[0] && upto(s->from, 80) && s->head[0]) { s->top = k == 't'; s->pubs = v[0] > 99 ? 99 : (int)v[0]; s->l = v[1] > 99 ? 99 : (int)v[1]; s->c = v[2] > 99 ? 99 : (int)v[2]; s->r = v[3] > 99 ? 99 : (int)v[3]; s->when = v[4]; s->na = 0; ng++; }
             }
         } else if (k == 'a' && *q == ' ' && ng && got[ng - 1].na < ALSO) {
             struct story *s = &got[ng - 1]; q++;
