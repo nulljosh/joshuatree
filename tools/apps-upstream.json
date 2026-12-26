@@ -275,6 +275,16 @@
       "note": "30.50.0: written for the Pi, with Talli's own paydays, rates and benefits (user/talli_data.h, made by tools/gen/talli-data.mjs). Lacks everything that needs the ministry's site or an account: the real cheque, status, messages, letters; and the benefit questions, the budget, the what-if sums, reconsideration, taxes, RDSP, other provinces and the languages.",
       "product": "Talli",
       "pi": true
+    },
+    "comfrey": {
+      "file": "user/comfrey.c",
+      "repo": "nulljosh/comfrey",
+      "synced": "6284c52e0095d0c9b36eff77cdcf19caec16636f",
+      "date": "2026-12-26",
+      "shown": "Comfrey",
+      "note": "30.51.0: written for the Pi, with Comfrey's own habits, points, substances and warnings (user/comfrey_data.h, made by tools/gen/comfrey-data.mjs). Lacks the drawn maps, the face scan, medications, labs and vitals, notes on a dose, other units and sync.",
+      "product": "Comfrey",
+      "pi": true
     }
   },
   "ours": [
