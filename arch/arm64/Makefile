@@ -232,7 +232,7 @@ user.o: user.S
 # mp3.c (minimp3) does its sums in floating point, so it alone is built without -mgeneral-regs-only (UFPCC); EL0 may use
 # the FPU and vectors.S keeps an app's FP registers across every call and park. The kernel stays integer-only.
 # userapps.S bakes the images in with .incbin and lists them; a new app is a name in UAPPS and a row there.
-UAPPS = hello calendar notes music books finder mail weather stocks reminders mines toroid hamurabi keyrate solitaire paddle bricks depths snake chess movies photos coda vice activity lua qjs
+UAPPS = hello calendar notes music books finder mail weather stocks reminders mines toroid hamurabi keyrate solitaire paddle bricks depths snake chess movies photos coda vice activity voxel hohohorde lua qjs
 USEROBJ = user.o userapps.o
 UCC = clang -target aarch64-none-elf -ffreestanding -fno-stack-protector -mgeneral-regs-only -mstrict-align -fPIE -fdirect-access-external-data -fno-builtin -fno-asynchronous-unwind-tables -Os -Wall -Wextra -I../../user
 UFPCC = $(filter-out -mgeneral-regs-only,$(UCC))
@@ -281,6 +281,9 @@ uapp_mail.o: ../../user/mailpi.c ../../user/jtsys.h $(UJT)/text.h
 VICEH = $(addprefix ../../user/,vice3d.h vice_city.h vice_story.h vice_view.h vice_art.bin) $(UJT)/thread.h
 uapp_vice.o: ../../user/vice.c $(VICEH) ../../user/jtsys.h $(UJT)/text.h $(UJT)/hires.h
 	$(filter-out -Os,$(UFPCC)) -O3 -mcpu=cortex-a72 -fno-math-errno -Wno-unused-function $(VICEFLAGS) -c $< -o $@
+# 30.40.0: Ho Ho Horde draws every pixel of every frame itself, so it is built for speed like Vice; no floats, so no FPU.
+uapp_hohohorde.o: ../../user/hohohorde.c ../../user/hohohorde_core.h ../../user/hohohorde_art.h ../../user/hohohorde_view.h ../../user/jtsys.h
+	$(filter-out -Os,$(UCC)) -O2 -mcpu=cortex-a72 -c $< -o $@
 # notes.c finds its arena with (unsigned)_user_end, a 32-bit cast that is still exact here: the app window sits below 4 GiB.
 uapp_notes.o: UCC += -Wno-pointer-to-int-cast -Wno-int-to-pointer-cast
 # 6.52.0, the app SDK: anyone's one C file (user/jtsys.h for the calls, libjt to link from, _start in .text.start) built

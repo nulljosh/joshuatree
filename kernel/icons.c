@@ -13,6 +13,7 @@
 #include "kheap.h"
 #include "trash.h"
 #include "png.h"
+#define ICON_ART_DOCK_ONLY   /* 30.40.0: the icons past GUI_APP_COUNT are the Pi's alone (Photos, Vancouver Vice, Ho Ho Horde): 67 KB nothing here could draw */
 #include "icon_art.h"
 
 _Static_assert(GUI_ICON_ART_SIZE == ICON_ART_SIZE, "gui_paint.h and icon_art.h disagree on the artwork size");

@@ -51,6 +51,16 @@
       "product": "Hamurapi",
       "pi": true
     },
+    "hohohorde": {
+      "file": "user/hohohorde_core.h",
+      "repo": "nulljosh/hohohorde",
+      "synced": "396563e0f1401f21d74d5733f4e86ce702825591",
+      "date": "2026-12-25",
+      "shown": "Ho Ho Horde",
+      "note": "30.40.0: the whole game, copied by its own tools/jt.sh PATH; user/hohohorde.c is the window. Run that again to catch up, then arm64-hohohorde-check.py, whose number moves with the game.",
+      "product": "Ho Ho Horde",
+      "pi": true
+    },
     "vancouvervice": {
       "file": "user/vice.c",
       "repo": "nulljosh/vancouvervice",
@@ -195,6 +205,7 @@
     "glsl",
     "grep",
     "hello",
+    "hohohorde",
     "jsdom",
     "lua_pi",
     "mail",
@@ -215,6 +226,7 @@
     "stocks",
     "stocks_pi",
     "terminal",
+    "voxel",
     "wc",
     "weather_pi",
     "webgl"

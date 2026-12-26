@@ -14,7 +14,8 @@ from the dock as a compositor window and checks:
      file glyph; Backspace comes back ("burrow: cwd= n=" again);
   4. Preview (30.32.0, issue 1278): in PICS, Enter shows a text file, a JPEG
      bigger than the window and a small PNG, each drawn in the window, and
-     says so when a file is none of them; Backspace shuts the file, not PICS;
+     says so when a file is none of them; Backspace shuts the file, not PICS.
+     30.40.0: and a BMP the size of a screenshot;
   5. Esc exits 0, the window is released and no app window remains;
   6. the desktop answers: Mail opens from the dock afterwards.
 
@@ -107,6 +108,7 @@ def near(p, c, tol=12): return max(abs(p[i] - c[i]) for i in range(3)) <= tol
 
 DISK = "/tmp/jt-ring3burrow-fat.img"
 JPG_C, PNG_C, INK = (200, 60, 160), (30, 160, 70), (0x1C, 0x1C, 0x1E)   # two colours nothing else on the screen has, and burrow.c's INK
+BMP_C = (20, 170, 190)   # a third, for the BMP
 fails = []
 try:
     subprocess.run(["bash", "tools/mkdisk.sh", DISK], check=True, stdout=subprocess.DEVNULL)
@@ -121,7 +123,8 @@ try:
         Image.new("RGB", (1000, 800), JPG_C).save(f"{d}/BIG.JPG", quality=95)
         Image.new("RGB", (160, 120), PNG_C).save(f"{d}/SMALL.PNG")
         open(f"{d}/DATA.BIN", "wb").write(bytes(range(256)))
-        for n in ("NOTE.TXT", "BIG.JPG", "SMALL.PNG", "DATA.BIN"):
+        Image.new("RGB", (1920, 1080), BMP_C).save(f"{d}/SHOT.BMP")   # 24 bit, 6 MB, as a screenshot is
+        for n in ("NOTE.TXT", "BIG.JPG", "SMALL.PNG", "DATA.BIN", "SHOT.BMP"):
             subprocess.run(["mcopy", "-i", DISK, f"{d}/{n}", f"::PICS/{n}"], check=True)
 except (subprocess.CalledProcessError, FileNotFoundError) as e:
     raise SystemExit(f"FAIL: could not build the FAT16 image with DOCS/HELLO.TXT: {e}")
@@ -161,10 +164,11 @@ try:
     b.keys("backspace")
     if not b.wait("burrow: cwd= n=", 8, root + 1): fails.append("Backspace did not go back to the root")
     b.keys("right"); b.keys("ret")
-    if not b.wait("burrow: cwd=PICS n=4", 8): fails.append("Right then Enter did not open the PICS folder")
+    if not b.wait("burrow: cwd=PICS n=5", 8): fails.append("Right then Enter did not open the PICS folder")
     # the least points of its colour each one must put on the page: (name, how it is shown, colour, points apart, least)
     for i, (name, how, colour, step, least) in enumerate((("NOTE.TXT", "text", INK, 2, 100), ("BIG.JPG", "picture", JPG_C, 8, 1000),
-                                                          ("SMALL.PNG", "picture", PNG_C, 8, 200), ("DATA.BIN", "none", None, 0, 0))):
+                                                          ("SMALL.PNG", "picture", PNG_C, 8, 200), ("DATA.BIN", "none", None, 0, 0),
+                                                          ("SHOT.BMP", "picture", BMP_C, 8, 1000))):
         if i: b.keys("right")
         b.keys("ret")
         if not b.wait(f"burrow: open={name} {how}", 20): fails.append(f"Enter on {name} did not say open={name} {how}")
@@ -210,4 +214,4 @@ if fails:
     for x in fails: print("  - " + x)
     print("--- serial tail ---"); print(b.serial()[-1500:])
     sys.exit(1)
-print("PASS: Files ran at ring 3 with its own window, drew the folder grid, Enter entered DOCS and Backspace came back, a text file, a JPEG and a PNG showed in the window, Esc closed it, and the desktop stayed alive")
+print("PASS: Files ran at ring 3 with its own window, drew the folder grid, Enter entered DOCS and Backspace came back, a text file, a JPEG, a PNG and a BMP showed in the window, Esc closed it, and the desktop stayed alive")

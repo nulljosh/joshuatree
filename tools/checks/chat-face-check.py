@@ -27,7 +27,8 @@ come through the kernel's "syscall: write(1) from ring 3: " prefix.
 
 Scenario "face": her window opens, assert serial says "face: idle=24 talk=47 end=24/48 skipped=1"
 and the face is red. Send a message; the stub answers /api/speak with 4s of
-audio (the 64 KB the call can carry). While it plays the face must cycle
+audio (the 64 KB the call can carry), after dropping the first ask with no
+answer: she must ask for the same words again. While it plays the face must cycle
 green and blue. After it ends, red again, and the machine must not have
 rebooted.
 
@@ -69,6 +70,7 @@ FRAMES["/face/talk-47.jpg"] = b"\xff\xd8\xff not really a jpeg"
 
 FLAKY = {"/face/idle-7.jpg", "/face/talk-10.jpg"}   # fail once, the loader's retry must recover them
 failed_once = set()
+spoken = []   # every /api/speak path asked for, in order
 
 
 class Stub(http.server.BaseHTTPRequestHandler):
@@ -80,6 +82,8 @@ class Stub(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path.startswith("/api/speak"):  # her speech is a GET now: /api/speak?t=<sentence>
+            spoken.append(self.path)
+            if len(spoken) == 1: self.close_connection = True; return   # #850: the first ask is dropped with no answer
             self.reply(200, TONE, "application/octet-stream")
             return
         body = FRAMES.get(self.path)
@@ -210,6 +214,8 @@ def run(scenario, facehost):
         print(tag + f"face square after the reply: {after} ({name(after)})")
         if "chatreply=" not in serial(): fails.append(tag + "Chat never got its reply")
         if scenario == "face" and "speak: status=200" not in serial(): fails.append(tag + "the reply was never spoken")
+        if scenario == "face" and (len(spoken) < 2 or spoken[0] != spoken[1]):
+            fails.append(tag + f"a dropped voice fetch was not asked for again (#850): {spoken}")
         if scenario == "face":   # the lag gets numbers: one voicetime line per message, pick <= first sound, chat <= first sound
             m = re.search(r"voicetime: pick=(\d+)ms chat=(\d+)ms firstaudio=(\d+)ms", serial())
             if not m: fails.append(tag + "no voicetime: line after the reply was spoken")

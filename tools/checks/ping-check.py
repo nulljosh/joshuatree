@@ -30,6 +30,7 @@ int net_init(unsigned ip);
 int net_ping(unsigned ip, unsigned seq, unsigned wait, unsigned *rtt);
 void net_traceroute(unsigned ip, void (*out)(const char *));
 void net_portscan(unsigned ip, void (*out)(const char *));
+void net_capture(void (*out)(const char *));
 static const u8 mac[6] = {2, 0, 0, 0, 0, 1}, gw[6] = {2, 0, 0, 0, 0, 2};
 static u8 q[8][128]; static unsigned qlen[8], qin, qout;
 unsigned ticks(void) { static unsigned n; return n++ / 50; }
@@ -84,6 +85,27 @@ int nic_send(const void *frame, unsigned len) {
     return 1;
 }
 static void out(const char *s) { fputs(s, stdout); }
+/* an IPv4 frame from 10.0.0.9 to us; frag is where in a split packet it sits, len how much of it arrives */
+static void arrive(int proto, int from_port, int to_port, int frag, unsigned len) {
+    u8 r[60] = {0}, from[4] = {10, 0, 0, 9}, to[4] = {10, 0, 2, 15};
+    memcpy(r, mac, 6); memcpy(r + 6, gw, 6); r[12] = 8;
+    r[14] = 0x45; r[17] = 28; r[21] = (u8)frag; r[22] = 64; r[23] = (u8)proto;
+    memcpy(r + 26, from, 4); memcpy(r + 30, to, 4);
+    r[34] = (u8)(from_port >> 8); r[35] = (u8)from_port; r[36] = (u8)(to_port >> 8); r[37] = (u8)to_port;
+    push(r, len);
+}
+static void arrivals(void) {
+    u8 a[60] = {0}, rest[10] = {8, 6, 0, 1, 8, 0, 6, 4, 0, 1}, who[4] = {10, 0, 0, 1}, us[4] = {10, 0, 2, 15};
+    memset(a, 0xFF, 6); memcpy(a + 6, gw, 6); memcpy(a + 12, rest, 10);
+    memcpy(a + 22, gw, 6); memcpy(a + 28, who, 4); memcpy(a + 38, us, 4);
+    qout = qin;
+    push(a, 60);
+    arrive(17, 53, 40000, 0, 60);
+    arrive(6, 443, 49152, 0, 60);
+    arrive(1, 0, 0, 0, 60);
+    arrive(17, 53, 40000, 1, 60);   /* a later piece: no ports to read */
+    arrive(17, 53, 40000, 0, 20);   /* cut short: not listed */
+}
 int main(void) {
     unsigned rtt;
     net_nodhcp = 1;
@@ -91,6 +113,7 @@ int main(void) {
     for (int to = 9; to >= 7; to--) { net_traceroute(0x01010100u + (unsigned)to, out); out("=\n"); }
     printf("%d %d\n", net_ping(0x01010109u, 1, 100, &rtt), net_ping(0x01010108u, 2, 100, &rtt));
     out("=\n"); net_portscan(0x01010109u, out);
+    out("=\n"); arrivals(); net_capture(out);
     return 0;
 }
 """
@@ -100,7 +123,7 @@ r = subprocess.run(["cc", "-w", "-DNET_NIC", "-Idrivers", "-o", exe, os.path.joi
 check("traceroute: drivers/net.c builds on this machine", r.returncode == 0, r.stderr)
 if r.returncode == 0:
     got = re.sub(r"  (under 10|\d+) ms\n", "\n", subprocess.run([exe], capture_output=True, text=True, timeout=60).stdout).split("=\n")
-    got += [""] * (5 - len(got))
+    got += [""] * (6 - len(got))
     check("traceroute: a router, a silent one, then the host; other people's errors ignored",
           got[0] == "1  10.0.0.1\n2  no reply\n3  1.1.1.9\ntraceroute: reached in 3 hops\n", got[0])
     check("traceroute: unreachable ends it", got[1] == "1  10.0.0.1\n2  10.0.0.2\ntraceroute: that machine says the address cannot be reached\n", got[1])
@@ -109,6 +132,9 @@ if r.returncode == 0:
     says = {22: "closed", 80: "open"}
     check("netscan: open, closed and silent ports are told apart",
           got[4] == "".join(f"port {p}: {says.get(p, 'no answer')}\n" for p in (21, 22, 23, 25, 80, 443, 3306, 8080)) + "netscan: 8 ports tried, 1 open\n", got[4])
+    check("capture: each packet's kind and addresses; a cut one is left out",
+          got[5] == "capture: listening for 10 seconds\narp   10.0.0.1 asks for 10.0.2.15\nudp   10.0.0.9:53 to 10.0.2.15:40000\n"
+                    "tcp   10.0.0.9:443 to 10.0.2.15:49152\nicmp  10.0.0.9 to 10.0.2.15\nudp   10.0.0.9 to 10.0.2.15\ncapture: 5 packets\n", got[5])
 
 if not shutil.which("qemu-system-aarch64"):
     shutil.rmtree(tmp, ignore_errors=True)

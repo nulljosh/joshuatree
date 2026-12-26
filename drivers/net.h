@@ -126,6 +126,9 @@ int tcp_probe_port(unsigned int dest_ip, unsigned short dest_port);
 /* 30.38.0: tries a short list of well-known ports on ip, a line each through out, then how many are open. Blocks while it asks. */
 void net_portscan(unsigned int ip, void (*out)(const char *));
 
+/* 30.40.0: listens for ten seconds or twenty packets, a line each through out. Headers only. Blocks while it listens. */
+void net_capture(void (*out)(const char *));
+
 /* Regression test for the tcp_match bounds-check fix (see net.c): builds a
    real Ethernet+IP+TCP frame, then a second copy whose ip->total_length
    lies about carrying far more bytes than the frame actually has, exactly

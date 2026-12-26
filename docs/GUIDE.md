@@ -69,6 +69,7 @@ The Terminal has a zsh style prompt, `joshua@tree % `. Each of the two sessions 
 | `fetch URL` | Save any address to your Downloads folder |
 | `ping HOST`, `traceroute HOST` | Ask a machine to answer, or name each router on the way to it (also in the PC's text shell) |
 | `netscan HOST` | Say which of eight common ports are open on a machine of yours (also in the PC's text shell) |
+| `capture` | List the packets arriving for ten seconds: kind, from whom, to whom (also in the PC's text shell) |
 | `shasum URL` | Download an address without keeping it: its status, size, time and SHA-256 (21.1.0) |
 | `history`, `history WORDS`, `history top`, `history clear` | Recent pages |
 | `cookies`, `cookies clear` | Cookies a site asked to keep |
@@ -128,7 +129,7 @@ sudo cat jt/home/bob/NOTE.TXT    # another person's folder, as admin
 - **Blackcomb (the browser).** Tab picks the next link, Enter follows it. Ctrl+L or a letter starts a new address. Cmd+T opens a tab. The star saves a page as a bookmark. Type `mail:` in the address bar for your inbox. Pages have no JavaScript and no images in the text browser. HTTPS checks against Mozilla's root list. A site signed by anyone else fails on purpose.
 - **Photos.** Shows `.JPG` files in a `PHOTOS` folder. Enter opens one, then r, b and + edit it. Edits are kept. 0 undoes them.
 - **Activity.** What is running: each app's CPU, memory, threads and process number, and the kernel's memory. Pick one and press End to stop it (20.1.0).
-- **Games.** Chess (you play White), Solitaire, Paddle, Bricks, Depths (a first-person maze, find the pale door), Snake, Mines, Toroid, Hamurapi, Keyrate, Coda (name the film from the line) and, on the Pi, Vancouver Vice (the city in 3D: eight missions, cars to take with e, space to shoot, r to run, cops to lose; b lets it play itself). Esc closes each one. In Paddle, Bricks and Depths hold a key to keep moving; in Paddle and Bricks you can also drag with the mouse.
+- **Games.** Chess (you play White), Solitaire, Paddle, Bricks, Depths (a first-person maze, find the pale door), Snake, Mines, Toroid, Hamurapi, Keyrate, Coda (name the film from the line) and, on the Pi, Vancouver Vice (the city in 3D: eight missions, cars to take with e, space to shoot, r to run, cops to lose; b lets it play itself), Voxel (an island of blocks: x digs, c builds, 1 to 8 choose the block, Space jumps; it starts new each time) and Ho Ho Horde (light twelve houses before midnight: your weapons go off by themselves, stand on a doorstep to knock, p pauses). Esc closes each one. In Paddle, Bricks and Depths hold a key to keep moving; in Paddle and Bricks you can also drag with the mouse.
 - **Settings.** Wallpaper, Glass (how see-through the menu bar is), Accent, Theme, sound, dock size and magnify, Wi-Fi, Bluetooth, Mouse (pointer speed and natural scrolling), Language (twelve languages), Users, and a screen saver. On a person's page in Users an admin can turn on Log in automatically: the Pi then starts straight at their desktop. No password is put on the card for it, so Mail stays locked until you type yours once.
 - **Keyrate.** A typing test. Tab steps through words, a quote, a drill of the keys you miss most, and lessons from the home row out. Before you type: Left and Right pick the length (15, 30 or 60 seconds, or 25 or 50 words), Up adds capitals, punctuation and numbers, Down uses the 200 most common words, and Ctrl+V types your own copied text (not counted toward your best).
 - **Epiphany (the PC build and the web demo).** A markets terminal: a watchlist of 40, a portfolio, Autopilot and a Situation tab with the earthquakes and weather warnings near you. `/` opens a command bar: `AAPL GP` charts a ticker, `AAPL DES` describes it, `AAPL ABOVE 250` or `AAPL MOVE 5` sets an alert, `AAPL OFF` clears it. A fired alert shows in red in the window. Not on the Pi yet: it needs a way for apps to fetch from the web there.
@@ -417,14 +418,14 @@ The Pi plays WAV (8 or 16 bit) and MP3 from 4000 to 44100 Hz, in stereo since 28
 
 ### Mouse and Bluetooth
 
-The Pi pairs one Bluetooth mouse. Put it in pairing mode, then:
+The Pi pairs a Bluetooth mouse, and a keyboard beside it. Put one in pairing mode, then:
 
 ```sh
 bt scan          # 5 seconds, numbered, mice first
 bt pair 1        # or `bt pair` for the strongest mouse, or `bt pair NAME`
 ```
 
-The pairing is saved in `JT/BTPAIR.BIN`. The Pi reconnects on each boot, and when the mouse wakes. `bt status` shows the radio state. `bt forget` deletes the pairing.
+The pairing is saved in `JT/BTPAIR.BIN`. The Pi reconnects on each boot, and when the mouse wakes. `bt status` shows the radio state. `bt forget` deletes every mouse and keyboard paired this way.
 
 Headphones, speakers and classic keyboards are on the same page: put one in pairing mode, open Settings, Bluetooth, press Look for devices, wait about 15 seconds and click its name. The Terminal has the same two steps:
 
@@ -435,9 +436,9 @@ bt connect 1     # pairs with Secure Simple Pairing and saves the link key
 
 A Bluetooth keyboard may show six digits. Type them on the keyboard, then Enter. Keep the wired mouse plugged in while you pair a keyboard.
 
-A classic keyboard pairs once and then stays paired (13.28). Each boot the Pi dials it a few times, and while it is saved the Pi listens for it, so a sleeping keyboard reconnects when you press a key. Only the saved keyboard is let in, and only with its saved key: anything else that calls, or asks to pair while nobody is at the Terminal, is turned away. Apple's Magic Keyboard is Classic Bluetooth, so it pairs from `bt find` (Settings lists only LE devices); pairing it to the Pi unpairs it from the Mac.
+A classic keyboard pairs once and then stays paired (13.28). Each boot the Pi dials it a few times, and while it is saved the Pi listens for it, so a sleeping keyboard reconnects when you press a key. Only a saved keyboard or mouse is let in, and only with its saved key: anything else that calls, or asks to pair while nobody is at the Terminal, is turned away. Apple's Magic Keyboard is Classic Bluetooth, so it pairs from `bt find` (Settings lists only LE devices); pairing it to the Pi unpairs it from the Mac.
 
-The Pi keeps one classic device and one LE device. A classic keyboard and an LE mouse work together. Pairing headphones replaces the saved keyboard, and an LE keyboard replaces the LE mouse.
+The Pi remembers several devices (30.40.0). From `bt scan` it keeps four, and two of them work at once, so a mouse and a keyboard can be used together. From `bt find` it keeps three keyboards or mice and three headphones or speakers, and one of them works at a time. When a list is full, a new device replaces the oldest. `bt` lists what is saved. `bt connect` calls the newest headphones, and `bt connect NAME` calls a saved device by its name.
 
 A Logitech receiver is a plain USB mouse and keyboard. It needs no extra setup.
 
