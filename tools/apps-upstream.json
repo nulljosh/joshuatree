@@ -195,6 +195,16 @@
       "note": "30.42.0: written for the Pi, not copied: English words only, meanings and the line of older words, through /api/eponym (worker.js) and the real app's own API. Lacks saved words, the family tree, the other 29 languages, random and the typing demo.",
       "product": "Eponym",
       "pi": true
+    },
+    "pan": {
+      "file": "user/pan.c",
+      "repo": "nulljosh/pan",
+      "synced": "cdec124fb6cdd8872ebcfbc65c7bf1d35e31a003",
+      "date": "2026-12-26",
+      "shown": "Pan",
+      "note": "30.43.0: written for the Pi, not copied: curves, equations in x and y, shaded inequalities and polar lines, six at a time, offline. Lacks sliders, lists, named functions, derivatives, points, piecewise and domain limits, roots and peaks as dots, the 85 patterns and saved graphs.",
+      "product": "Pan",
+      "pi": true
     }
   },
   "ours": [

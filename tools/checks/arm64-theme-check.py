@@ -158,6 +158,8 @@ APPS = [("user/stocks_pi.c", {"BG": 0x00F5F0EB, "SIDEBG": 0x00F1ECE6, "RULE": 0x
          ["INK", "MUTED", "GREEN", "RED"], ["BG", "SELBG"]),
         ("user/eponym.c", {"BG": 0x00FAF8F6, "INK": 0x001C1C1E, "HINT": 0x0075726E, "FIELD": 0x00FFFFFF, "RULE": 0x00E0D8CE, "LINK": 0x000062CC},   # 30.42.0
          ["INK", "HINT", "LINK"], ["BG", "FIELD"]),
+        ("user/pan.c", {"BG": 0x00FAF8F6, "INK": 0x001C1C1E, "HINT": 0x0075726E, "FIELD": 0x00FFFFFF, "RULE": 0x00E0D8CE},   # 30.43.0
+         ["INK", "HINT"], ["BG", "FIELD"]),
         # 19.11.0: the games. Depths is already dark (its maze and HUD); Hamurapi is painted art and stays as drawn.
         # 26.21.3: Snake joined Paddle and Bricks: a night-teal board in the navy arena
         ("user/snake.c", {"BAND": 0x000E1C44, "FIELD": 0x00103040, "SQA": 0x00143A4C, "SQB": 0x00113444, "CARD": 0x000A1536, "TEXTW": 0x00F2F6FF,

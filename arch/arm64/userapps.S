@@ -50,6 +50,7 @@
     app portfolio
     app contacts
     app eponym
+    app pan
     app lua
     app qjs
 /* 16.2.0: plankc, the Plank compiler, when the build is given it (make PLANKC_APP=PLANKC.APP, tools/plankapp.sh --plankc; release.yml
@@ -181,6 +182,7 @@ fpkeep_img_end:
 .Lname_portfolio: .asciz "portfolio"
 .Lname_contacts: .asciz "contacts"
 .Lname_eponym: .asciz "eponym"
+.Lname_pan: .asciz "pan"
 .Lname_lua: .asciz "lua"
 .Lname_qjs: .asciz "qjs"
 .Lname_plankc: .asciz "plankc"
@@ -227,6 +229,7 @@ user_apps:
     .quad .Lname_portfolio, portfolio_img, portfolio_img_end
     .quad .Lname_contacts, contacts_img, contacts_img_end
     .quad .Lname_eponym, eponym_img, eponym_img_end   /* 30.42.0 */
+    .quad .Lname_pan, pan_img, pan_img_end   /* 30.43.0 */
     .quad .Lname_lua, lua_img, lua_img_end
     .quad .Lname_qjs, qjs_img, qjs_img_end   /* 26.1.0: QuickJS */
 #ifdef PLANKC_APP
