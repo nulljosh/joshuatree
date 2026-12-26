@@ -19,6 +19,7 @@ Writes /tmp/jt-wallfx-fb.png. Needs internet, python3-pil, curl.
 Usage: tools/checks/wallfx-check.py   (from the repo root)
 """
 import json, os, re, socket, subprocess, sys, time
+from textshell import to_shell
 from PIL import Image
 
 LOG, RAW = "/tmp/jt-wallfx-serial.log", "/tmp/jt-wallfx-fb.raw"
@@ -56,10 +57,9 @@ try:
     def type_line(t):
         for c in t: key("spc" if c == " " else c)
         key("ret"); time.sleep(0.3)
-    time.sleep(4.0)                      # desktop up (the first weather cycle runs here too)
     # Ctrl+Alt+Backspace: the deliberate shell chord (plain Esc on a bare
     # desktop is now a no-op, kernel.c gui_run).
-    key_combo("ctrl", "alt", "backspace"); time.sleep(1.0)          # into the shell
+    if not to_shell(lambda _: key_combo("ctrl", "alt", "backspace"), LOG): sys.exit("FAIL: the shell never came up")   # waits for the desktop, then the shell: a fixed sleep typed into the desktop on a slow runner (#1550)
     type_line("wallpaper map")           # 4.11.4: the default is plain grey now, pick the map first
     type_line("wallpaper fetch")
     for _ in range(60):
