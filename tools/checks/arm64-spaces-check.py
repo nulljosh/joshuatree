@@ -115,6 +115,8 @@ try:
     if os.environ.get("JT_SPACES_SHOTS"):
         for nm, im in (("notes", notes), ("back", back)): open("%s/%s.ppm" % (os.environ["JT_SPACES_SHOTS"], nm), "wb").write(b"P6\n%d %d\n255\n" % (W, H) + im)
     check("and the screen is Notes' as it was", ndiff(band(notes), band(back)) == 0, (ndiff(band(notes), band(back)), where(band(notes), band(back))))
+    desk = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../arch/arm64/desk.c")).read()   # 30.44.0: a blink too short to photograph every time
+    check("a menu bar redraw takes the arrow off only when it is over the bar", "cur_hide(); menubar_wifi(" not in desk and "over = cur_on && cursor_saved_y < MENUBAR_H" in desk)
     check("no fault, no crash", "KERNEL CRASH" not in uart() and "oom" not in uart(), uart()[-300:])
 except SystemExit:
     pass

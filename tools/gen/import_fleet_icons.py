@@ -20,14 +20,15 @@ from restyle_icons import squircle_path, HL_WIDTH, HL_ALPHA, HL_FADE  # single s
 
 # art/icons name -> repo folder
 FLEET = {"epiphany": "epiphany", "curbfind": "curbfind", "bookrank": "bookrank", "tonchi": "patois", "hikko": "thinkpond",
-         "quotes": "quotestreak", "keyrate": "keyrate", "toroid": "conway", "fieldbook": "fieldbook", "windgate": "airwell", "eponym": "eponym"}   # 7.7.0: Samantha's dock icon is authored in restyle_icons.py (her glasses), no longer imported from Turing
+         "quotes": "quotestreak", "keyrate": "keyrate", "toroid": "conway", "fieldbook": "fieldbook", "windgate": "airwell", "eponym": "eponym", "pan": "pan", "plain": "plain:brand/icon.svg"}   # 7.7.0: Samantha's dock icon is authored in restyle_icons.py (her glasses), no longer imported from Turing
 
 # Dock tile color per app. Most projects ship a near-black tile, so eight of
 # them side by side read as one black strip; the dock repaints each one's
 # full-size background rect here instead. Only the tile, never the glyph,
 # and only in this OS: the project's own icon.svg is untouched.
 TILE = {"epiphany": "#D6DEE6", "curbfind": "#C8644F", "bookrank": "#3E5C86", "tonchi": "#2E86DE",
-        "hikko": "#8A5A3C", "quotes": "#F5F5F8", "keyrate": "#5A5A5E"}  # toroid stays black: Life is white-on-black
+        "hikko": "#8A5A3C", "quotes": "#F5F5F8", "keyrate": "#5A5A5E",
+        "pan": "#0F86C9"}  # toroid stays black: Life is white-on-black
 
 
 
@@ -41,7 +42,8 @@ def retile(inner, box, color):
     w = box.split()[2]
     m = re.search(r'<rect\b(?=[^>]*\bwidth="%s")[^>]*?\bfill="[^"]*"' % re.escape(w), inner)
     if not m: sys.exit("no full-size tile rect to recolor")
-    return inner[:m.start()] + re.sub(r'\bfill="[^"]*"', 'fill="%s"' % color, m.group(0)) + inner[m.end():]
+    out = inner[:m.start()] + re.sub(r'\bfill="[^"]*"', 'fill="%s"' % color, m.group(0)) + inner[m.end():]
+    return out if "url(#" in out else re.sub(r"<defs>.*?</defs>", "", out, flags=re.S)   # the old tile's gradient, if nothing else uses it
 
 
 def wrap(repo, box, inner, tile=""):

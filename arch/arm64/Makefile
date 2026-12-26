@@ -125,7 +125,7 @@ libc.o: libc.c
 # The Calculator's evaluator: the FPU does the sums, so it is built like text.c; main.c draws its window.
 cmd.o: cmd.c man.h snap.h bt.h emmc.h accounts.h sudo.h login.h home.h ../../drivers/fat.h
 	$(CC) -c $< -o $@
-calc.o: calc.c
+calc.o: calc.c ../../user/libjt/maths.h
 	$(FPCC) -c $< -o $@
 # Sound out of the 3.5 mm jack (PWM1, polled). Only the Pi image touches the registers; the virt build has none.
 audio.o: audio.c audio.h
@@ -232,15 +232,17 @@ user.o: user.S
 # mp3.c (minimp3) does its sums in floating point, so it alone is built without -mgeneral-regs-only (UFPCC); EL0 may use
 # the FPU and vectors.S keeps an app's FP registers across every call and park. The kernel stays integer-only.
 # userapps.S bakes the images in with .incbin and lists them; a new app is a name in UAPPS and a row there.
-UAPPS = hello calendar notes music books finder mail weather stocks reminders mines toroid hamurabi keyrate solitaire paddle bricks depths snake chess movies photos coda vice activity voxel hohohorde epiphany scrounger patois kernel melete fieldbook airwell portfolio contacts eponym lua qjs
+UAPPS = hello calendar notes music books finder mail weather stocks reminders mines toroid hamurabi keyrate solitaire paddle bricks depths snake chess movies photos coda vice activity voxel hohohorde epiphany scrounger patois kernel melete fieldbook airwell portfolio contacts eponym pan plain lua qjs
 USEROBJ = user.o userapps.o
 UCC = clang -target aarch64-none-elf -ffreestanding -fno-stack-protector -mgeneral-regs-only -mstrict-align -fPIE -fdirect-access-external-data -fno-builtin -fno-asynchronous-unwind-tables -Os -Wall -Wextra -I../../user
 UFPCC = $(filter-out -mgeneral-regs-only,$(UCC))
 UJT = ../../user/libjt
-UJTOBJ = ujt_string.o ujt_text.o ujt_osk.o ujt_stdlib.o ujt_wav.o ujt_mp3.o ujt_jpeg.o ujt_png.o ujt_avi.o
+UJTOBJ = ujt_string.o ujt_text.o ujt_mono.o ujt_osk.o ujt_stdlib.o ujt_wav.o ujt_mp3.o ujt_jpeg.o ujt_png.o ujt_avi.o
 ujt_string.o: $(UJT)/string.c $(UJT)/string.h
 	$(UCC) -c $< -o $@
 ujt_text.o: $(UJT)/text.c $(UJT)/text.h $(UJT)/aafont.h ../../user/jtsys.h
+	$(UCC) -c $< -o $@
+ujt_mono.o: $(UJT)/mono.c $(UJT)/text.h $(UJT)/aamono.h ../../user/jtsys.h   # 30.44.0: Plain
 	$(UCC) -c $< -o $@
 ujt_osk.o: $(UJT)/osk.c $(UJT)/osk.h $(UJT)/text.h ../../user/jtsys.h
 	$(UCC) -c $< -o $@
@@ -264,6 +266,9 @@ uapp_activity.o: ../../user/activity_pi.c ../../user/jtsys.h $(UJT)/text.h $(UJT
 	$(UCC) -c $< -o $@
 uapp_stocks.o: ../../user/stocks_pi.c ../../user/jtsys.h $(UJT)/text.h
 	$(UCC) -c $< -o $@
+# 30.43.0: Pan plots in double, so it is built with the FPU like Music's mp3.c.
+uapp_pan.o: ../../user/pan.c ../../user/jtsys.h $(UJT)/text.h $(UJT)/hires.h $(UJT)/maths.h
+	$(UFPCC) -fno-math-errno -c $< -o $@
 uapp_%.o: ../../user/%.c ../../user/jtsys.h $(UJT)/text.h $(UJT)/osk.h $(UJT)/hires.h
 	$(UCC) -c $< -o $@
 # 3.17.0: the app called reminders is user/remindpi.c (the Pi's macOS-shaped list), not user/reminders.c, which is the i386 one; this rule beats the pattern above.

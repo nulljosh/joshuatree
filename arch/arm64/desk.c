@@ -451,12 +451,18 @@ static int mb_mic;
 int bt_seeking(void);   /* bt.c */
 static int mb_seek; static const char SEEK[] = "Looking for your mouse, move it";   /* 30.22.1 */
 int reader_on;   /* 10.0.0: the screen reader, below menubar_notify */
+static void menubar_again(void) {   /* 30.44.0: the bar as it is now. The arrow comes off only when it is over the bar, in one copy: it used to blink wherever it was */
+    int over = cur_on && cursor_saved_y < MENUBAR_H;
+    if (over) { fb_hold(); cur_hide(); }
+    menubar_wifi(mb_wifi); cur_show();
+    if (over) fb_release();
+}
 void menubar_mic(int on) {   /* ask.c: voice mode started or ended; the bar is redrawn with or without the mark */
     if (mb_mic == (on != 0)) return;
     mb_mic = on != 0;
     uart_puts(mb_mic ? "mic mark on\n" : "mic mark off\n");
     if (!fb || !text_ok) return;
-    cur_hide(); menubar_wifi(mb_wifi); cur_show();
+    menubar_again();
 }
 #include "battery.h"
 void menubar_wifi(int state) {
@@ -597,12 +603,12 @@ void focus_set(int on) {
         for (const char *s = " held during Focus"; *s; s++) t[n++] = *s;
         t[n] = 0;
         menubar_notify(t);
-    } else if (fb) { cur_hide(); menubar_wifi(mb_wifi); cur_show(); }
+    } else if (fb) { menubar_again(); }
 }
 void menubar_notify(const char *message) {
     notice_set(&notice, message, notice_now());
     if (login_live) { uart_puts("notice: "); uart_puts(notice.text); uart_putc('\n'); return; }
-    cur_hide(); menubar_wifi(mb_wifi); cur_show();
+    menubar_again();
     if (settings_live && !spot_live) set_paint();   /* the volume keys come through here: the Sound page shows the new level */
     uart_puts("notice: "); uart_puts(notice.text); uart_putc('\n');
 }
@@ -636,7 +642,7 @@ void reader_set(int on) {
     if (sd_ready() && sd_write("READER.TXT", reader_on ? "1" : "0", 1) != 1) uart_puts("reader: not saved\n");   /* and kept */
     if (!fb || !text_ok || login_live) return;
     if ((dock_band || dock_under) && hover_slot >= 0) dock_hover(hover_slot);   /* the label under the focus, in its other form */
-    cur_hide(); menubar_wifi(mb_wifi); cur_show();
+    menubar_again();
 }
 void reader_focus(int slot) {   /* keys.c dock_select: the arrows moved the dock's focus */
     if (!reader_on || slot < 0) return;
@@ -681,7 +687,7 @@ void battery_tick(void) {   /* 10.3.0: the gauge, now and then once a minute; th
     con_quiet = 1;
     if (p < 0) uart_puts("battery: none\n");
     else { uart_puts("battery: "); uart_dec((unsigned)p); uart_puts(" percent, "); uart_dec((unsigned)mv); uart_puts(" mV\n"); }
-    if (fb && text_ok && !splash_on) { cur_hide(); menubar_wifi(mb_wifi); cur_show(); }   /* at boot the splash is up: fb_desktop paints it later */
+    if (fb && text_ok && !splash_on) { menubar_again(); }   /* at boot the splash is up: fb_desktop paints it later */
 #endif
 }
 /* 16.2.0: timers, set by asking Samantha (samlocal.h). They count ticks, not the wall clock, so they need no network; a restart
@@ -721,11 +727,11 @@ static void timer_tick(void) {
 void menubar_tick(void) {   /* the poll loop calls this; it redraws only when the minute has changed */
     battery_tick();
     if (notice_expire(&notice, notice_now())) {
-        cur_hide(); menubar_wifi(mb_wifi); cur_show();
+        menubar_again();
         uart_puts("notice cleared\n");
     }
     if (mb_seek != bt_seeking()) {
-        mb_seek = !mb_seek; cur_hide(); menubar_wifi(mb_wifi); cur_show();
+        mb_seek = !mb_seek; menubar_again();
         uart_puts(mb_seek ? "menubar: looking for the mouse\n" : "menubar: the mouse line is gone\n");
     }
     timer_tick();

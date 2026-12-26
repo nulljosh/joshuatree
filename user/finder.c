@@ -72,6 +72,11 @@ static int grid;   /* 30.35.0: 0 the list, 1 the icons */
 static char pv_name[32], pv_info[48], pv_song[64], pv_by[64], pv_path[PATH_MAX_LEN + 1];
 /* 30.14.0, Joshua: "files should be able to open any file, not just text", "natively view and render files too not just route to
    the app". What `previewing` holds: how the open file is drawn, here, by what is in it and not by its name. */
+#if defined(__i386__)
+#define TEXT_HINT "Read only. Backspace to close"
+#else
+#define TEXT_HINT "e edits it in Plain. Backspace to close"   /* 30.44.0 */
+#endif
 enum { PV_NONE, PV_TEXT, PV_PICTURE, PV_FILM, PV_SOUND, PV_BYTES };
 static int pv_top, pv_lines, pv_page, pv_wave, pv_more;
 static unsigned char *pv_rgb; static unsigned pv_w, pv_h, pv_ch;
@@ -525,7 +530,7 @@ static void draw(void) {
     fill(x0, H - FOOT_H, W - x0, 1, RULE);
     char st[80]; int q = 0;
     if (builtin) { const char *t = "No card or no JT folder: showing the apps built in"; for (; t[q]; q++) st[q] = t[q]; }
-    else if (previewing) { const char *t = previewing == PV_SOUND ? "Enter plays it in Music. Backspace to close" : previewing == PV_FILM ? "Enter plays it in Movies. Backspace to close" : pv_more ? "The first 64 KB. Backspace to close" : "Read only. Backspace to close"; for (; t[q]; q++) st[q] = t[q]; }
+    else if (previewing) { const char *t = previewing == PV_SOUND ? "Enter plays it in Music. Backspace to close" : previewing == PV_FILM ? "Enter plays it in Movies. Backspace to close" : pv_more ? "The first 64 KB. Backspace to close" : previewing == PV_TEXT ? TEXT_HINT : "Read only. Backspace to close"; for (; t[q]; q++) st[q] = t[q]; }
     else {
         int v = nent; char nb[12]; int n = 0;
         do { nb[n++] = (char)('0' + v % 10); v /= 10; } while (v);
@@ -548,6 +553,9 @@ static int on_key(int k) {
     if (previewing) {
         int most = pv_lines > pv_page ? pv_lines - pv_page : 0;
         if (k == JT_KEY_ENTER && (previewing == PV_SOUND || previewing == PV_FILM)) play();
+#if !defined(__i386__)
+        else if (k == 'e' && previewing == PV_TEXT) { say("finder: edit="); say(pv_path); say("\n"); if (jt_launch_with("plain", pv_path) < 0) say("finder: launch refused\n"); }   /* 30.44.0 */
+#endif
         else if (k == 8 || k == 127 || k == JT_KEY_LEFT || k == JT_KEY_ENTER) previewing = 0;
         else if (previewing == PV_TEXT || previewing == PV_BYTES) {
             pv_top += k == JT_KEY_DOWN ? 1 : k == JT_KEY_UP ? -1 : k == ' ' ? pv_page - 1 : 0;
