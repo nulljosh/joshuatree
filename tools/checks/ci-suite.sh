@@ -97,6 +97,8 @@ once|9|Elah on the Pi (30.45.0): a Bible is fetched once, in pieces, and kept on
 once|9|The Worker's /api/elah hands the real app's nine Bibles out in pieces that join back into the same bytes|node ./tools/checks/worker-elah-check.mjs
 once|10|Co-Stanza on the Pi (30.48.0): the poems with their own lines and stanzas, found by a word or a poet, saved whole on the card, hidden only after a yes, and hostile rows dropped (headless QEMU)|python3 ./tools/checks/arm64-costanza-check.py
 once|3|The Worker's /api/costanza sends the poems as they were set, cuts a long one and says so, and leaves out what the Pi cannot show|node ./tools/checks/worker-costanza-check.mjs
+once|10|Sighting on the Pi (30.49.0): the pet board kept on the card, found by a word, each pet with its own photo, and hostile rows and photos refused (headless QEMU)|python3 ./tools/checks/arm64-sighting-check.py
+once|3|The Worker's /api/sighting sends the public board and no more, and fetches only a photo that is on it, made small|node ./tools/checks/worker-sighting-check.mjs
 once|10|Cartons on the Pi (30.47.0): UPS numbers kept on the card, asked again by itself while UPS is slow, removed only after a yes, and hostile answers and files cut to size (headless QEMU)|python3 ./tools/checks/arm64-cartons-check.py
 once|3|The Worker's /api/cartons answers at once, reads UPS once however often it is asked, and looks up nothing but a UPS number|node ./tools/checks/worker-cartons-check.mjs
 once|10|Bugle on the Pi (30.46.0): the news in one list, the biggest first, coverage and blindspots, words find a story, the last news kept on the card for no network, and hostile rows dropped (headless QEMU)|python3 ./tools/checks/arm64-bugle-check.py

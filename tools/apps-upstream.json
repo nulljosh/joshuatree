@@ -255,6 +255,16 @@
       "note": "30.48.0: Co-Stanza on the App Store, where Costanza is taken; the launcher takes letters only. Written for the Pi, not copied: it reads the public list through worker.js. Lacks accents (the Pi's font has none), writing, following, kudos and accounts, avatars, hiding a whole poet, reporting, sharing, reading aloud and Pro.",
       "product": "Costanza",
       "pi": true
+    },
+    "sighting": {
+      "file": "user/sighting.c",
+      "repo": "nulljosh/sighting",
+      "synced": "5371eadbafc1ff2a93e2bf518272457af97b88ed",
+      "date": "2026-12-26",
+      "shown": "Sighting",
+      "note": "30.49.0: written for the Pi, not copied: it reads the public board through worker.js, which also makes the photos small. Lacks posting, the edit link, marking a pet reunited, the map, a filter by species, sorting by last seen, hiding a post or a poster, reporting, sharing, the printed poster, alerts by email and accounts.",
+      "product": "Sighting",
+      "pi": true
     }
   },
   "ours": [

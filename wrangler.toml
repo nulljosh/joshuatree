@@ -21,6 +21,10 @@ enabled = true
 [ai]
 binding = "AI"
 
+# 30.49.0: shrinks a pet's photo for the Pi (worker.js handleSightingPhoto); without it the route is a 502 and the app says so
+[images]
+binding = "IMAGES"
+
 # Per-IP limit on /api/listen (Workers AI Whisper, worker.js's handleListen):
 # 10 requests/minute per caller. This repo had no rate-limit binding before
 # 1.6.23; handleListen degrades to "no limit" if this binding is ever

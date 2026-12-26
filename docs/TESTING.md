@@ -221,5 +221,6 @@ Once 30.41.0 is out, update again and do 181: Epiphany and eight more of our app
 186. **Bugle (30.46.0).** Open Bugle from the Launchpad's second page. Say how long the news took and whether the times look right. Read a story with Enter, press Tab for Blindspots, type a newsroom's name. Then turn Wi-Fi off, close it and open it again: the last news should still be there.
 187. **Cartons (30.47.0).** Open Cartons from the Launchpad's second page, type a real UPS number and press Enter. Say how long the answer took and whether the days left match UPS. While it says it is asking, open Weather: it should load too.
 188. **Costanza (30.48.0).** Open Costanza from the Launchpad's second page and read a poem. Say whether the lines sit well on your screen. Press S, turn Wi-Fi off, close it and open it again: the poems should still be there, and Tab should show the saved one.
+189. **Sighting (30.49.0).** Open Sighting from the Launchpad's second page. Go down to Oakley and press Enter: the photo should come within a few seconds and be clear enough to know the cat by. Press Tab for lost, found and reunited, and type a street to find a pet.
 
 Steps 1 to 3 are 10.0. Step 4 is 9.0's touch screen. Steps 5 to 9 are the 8.x fixes.
