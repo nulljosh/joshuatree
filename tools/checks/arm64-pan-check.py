@@ -3,7 +3,7 @@
 
 Each kind of line is typed and its picture measured against the maths, in window pixels (the picture is 20 units wide):
   - it opens on sin(x) and a circle of radius 3: the circle's ink reaches 3 units each way and no further, the sine passes its peaks;
-  - 1/x has no upright line at the jump; y > x^2 is shaded above the curve and not below; r = 1 + cos(t) spans -0.25 to 2;
+  - tan(x) has no upright line at its jumps; y > x^2 is shaded above the curve and not below; r = 1 + cos(t) spans -0.25 to 2;
   - zoom in makes the circle a quarter bigger, 0 puts every pixel back; an arrow and a drag each move it by what they say;
   - a click on the picture reads the point off the curve; half a line, 60 brackets and a line past the end draw nothing and end nothing.
 Discriminating: set jump to 0 in curve() and the upright line is found; swap a sign in py_() and the shading flips.
@@ -92,9 +92,10 @@ try:
     check("every bit of it is on the circle, all the way round", len(c) > 200 and all(near((a * a + b * b) ** .5, 3, .2) for a, b in c) and len({(a > 0, b > 0) for a, b in c}) == 4)
     import math
     check("the sine runs edge to edge, on the sine", span(s)[0] < -9.8 and span(s)[1] > 9.8 and all(near(b, math.sin(a), .25) for a, b in s), span(s))
-    p.key("down"); p.key("down"); got = say("1/x"); im = look("pan-pole"); s = spots(im, 2)
-    check("1/x is two branches with no line down the middle", got == ["curve"] and any(b > 3 for a, b in s) and any(b < -3 for a, b in s) and not any(abs(a) < .1 and abs(b) < 3 for a, b in s), (got, span(s)))
-    wipe(3); got = say("y > x^2"); im = look("pan-shade"); at = lambda x, y: im.getpixel((int(gw // 2 + x / u), int(gh // 2 - y / u)))
+    p.key("down"); p.key("down"); got = say("tan(x)"); s = spots(look("pan-pole"), 2); half = math.pi / 2
+    check("tan(x) climbs away on both sides of its jump with no line down the middle", got == ["curve"] and any(b > 5 and 1 < a < half for a, b in s) and any(b < -5 and half < a < 2.2 for a, b in s)
+          and not any(abs(a - half) < .15 and abs(b) < 3 for a, b in s), (got, span(s)))
+    wipe(6); got = say("y > x^2"); im = look("pan-shade"); at = lambda x, y: im.getpixel((int(gw // 2 + x / u), int(gh // 2 - y / u)))
     check("y > x^2 is shaded above the curve and not below", got == ["equation"] and at(.4, 5.4) != BG and at(.4, 5.4)[1] > 200 and at(4.4, 1.6) == BG and at(.4, -1.6) == BG, (got, at(.4, 5.4), at(4.4, 1.6)))
     wipe(7); got = say("r = 1 + cos(t)"); s = spots(look("pan-polar"), 2)
     check("r = 1 + cos(t) is a cardioid", got == ["polar"] and near(span(s)[0], -.25) and near(span(s)[1], 2) and near(span(s)[3], 1.3), (got, span(s)))
