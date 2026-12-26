@@ -160,6 +160,8 @@ APPS = [("user/stocks_pi.c", {"BG": 0x00F5F0EB, "SIDEBG": 0x00F1ECE6, "RULE": 0x
          ["INK", "HINT", "LINK"], ["BG", "FIELD"]),
         ("user/pan.c", {"BG": 0x00FAF8F6, "INK": 0x001C1C1E, "HINT": 0x0075726E, "FIELD": 0x00FFFFFF, "RULE": 0x00E0D8CE},   # 30.43.0
          ["INK", "HINT"], ["BG", "FIELD"]),
+        ("user/costanza.c", {"BG": 0x00FFFFFF, "INK": 0x001C1C1E, "HINT": 0x006A6763, "FIELD": 0x00F5F3F0, "RULE": 0x00E0D8CE, "LINK": 0x001F5DB4, "PICK": 0x00DCE9FB},   # 30.48.0
+         ["INK", "HINT", "LINK"], ["BG", "FIELD", "PICK"]),
         ("user/cartons.c", {"BG": 0x00FFFFFF, "INK": 0x001C1C1E, "HINT": 0x006A6763, "FIELD": 0x00F5F3F0, "RULE": 0x00E0D8CE, "LINK": 0x008A5320, "PICK": 0x00F7E9D7},   # 30.47.0
          ["INK", "HINT", "LINK"], ["BG", "FIELD", "PICK"]),
         ("user/bugle.c", {"BG": 0x00FFFFFF, "INK": 0x001C1C1E, "HINT": 0x006A6763, "FIELD": 0x00F5F3F0, "RULE": 0x00E0D8CE, "LINK": 0x000058B8, "PICK": 0x00DCE9FB, "LEFTC": 0x000064D0, "MIDC": 0x008A8782, "RIGHTC": 0x00C62828},   # 30.46.0

@@ -245,6 +245,16 @@
       "note": "30.47.0: written for the Pi, not copied: it reads the real app's own /api/track route through worker.js. Lacks names for packages, the archive, sharing a number in from Mail or a link, widgets, Follow on Lock Screen, sync and Pro.",
       "product": "Cartons",
       "pi": true
+    },
+    "costanza": {
+      "file": "user/costanza.c",
+      "repo": "nulljosh/costanza",
+      "synced": "4f2e7cac5710cd72dc96f1c471adabb77030e3a1",
+      "date": "2026-12-26",
+      "shown": "Costanza",
+      "note": "30.48.0: Co-Stanza on the App Store, where Costanza is taken; the launcher takes letters only. Written for the Pi, not copied: it reads the public list through worker.js. Lacks accents (the Pi's font has none), writing, following, kudos and accounts, avatars, hiding a whole poet, reporting, sharing, reading aloud and Pro.",
+      "product": "Costanza",
+      "pi": true
     }
   },
   "ours": [

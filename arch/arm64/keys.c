@@ -177,7 +177,7 @@ int lp_on_arm(int slot) {   /* the slot starts something here: a kernel-drawn wi
     }
     return 0;
 }
-static const unsigned char late_art[] = {20, 8, 12, 10, 14, 15, 27, 21, 16, 43, 44, 45, 46, 47, 48};   /* 30.41.0: Epiphany, Scrounger, Patois, Kernel, Melete, Fieldbook, Airwell, Portfolio, Contacts; 30.42.0 Eponym; 30.43.0 Pan; 30.44.0 Plain; 30.45.0 Elah; 30.46.0 Bugle; 30.47.0 Cartons */
+static const unsigned char late_art[] = {20, 8, 12, 10, 14, 15, 27, 21, 16, 43, 44, 45, 46, 47, 48, 49};   /* 30.41.0: Epiphany, Scrounger, Patois, Kernel, Melete, Fieldbook, Airwell, Portfolio, Contacts; 30.42.0 Eponym; 30.43.0 Pan; 30.44.0 Plain; 30.45.0 Elah; 30.46.0 Bugle; 30.47.0 Cartons; 30.48.0 Costanza */
 int lp_art(int slot) {   /* the ICON_ART slot of an entry: a dock tile's own art, else the app's APPS[] art (Brick has none of its own: the apps glyph; 7.8.0 Settings is a dock tile with its own gear) */
     static const int order[GUI_ICON_COUNT] = GUI_DOCK_DEFAULT_ORDER;
     return slot < GUI_ICON_COUNT ? order[slot] : slot == GUI_ICON_COUNT ? 23 : slot == GUI_ICON_COUNT + 1 ? GUI_APPS_FOLDER : slot == SPOT_MUSIC ? 24 : slot == SPOT_BROWSER ? 19 : slot == SPOT_BOOKS ? 31
