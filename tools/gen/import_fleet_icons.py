@@ -32,7 +32,8 @@ TILE = {"epiphany": "#D6DEE6", "curbfind": "#C8644F", "bookrank": "#3E5C86", "to
 
 
 
-RECOLOR = {"elah": {"#a98af2": "#8fd3ff"}}   # 30.45.0: one of its arcs is purple, which no icon here may be
+RECOLOR = {"elah": {"#a98af2": "#8fd3ff"},   # 30.45.0: one of its arcs is purple, which no icon here may be
+           "talli": {"#FFD9A0": "#C4E0F8", "#FFB067": "#DCEDFB", "#C79FB0": "#A6BDE6", "#FFF6D6": "#FFE7BE"}}   # 30.50.0: its dawn runs from blue to orange, and no gradient here changes hue
 
 # Art that is a bare shape, not a tile: the colour laid under it.
 GROUND = {}   # name -> (top, bottom): a ground laid under art that is a bare shape, not a tile (Samantha's portrait had one until 7.7.0)
