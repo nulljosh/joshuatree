@@ -185,6 +185,16 @@
       "product": "jaybulb.com",
       "system": true,
       "pi": true
+    },
+    "eponym": {
+      "file": "user/eponym.c",
+      "repo": "nulljosh/eponym",
+      "synced": "7cf506804cc46bc6cc0ffee1ebf68aad363c3bed",
+      "date": "2026-12-26",
+      "shown": "Eponym",
+      "note": "30.42.0: written for the Pi, not copied: English words only, meanings and the line of older words, through /api/eponym (worker.js) and the real app's own API. Lacks saved words, the family tree, the other 29 languages, random and the typing demo.",
+      "product": "Eponym",
+      "pi": true
     }
   },
   "ours": [

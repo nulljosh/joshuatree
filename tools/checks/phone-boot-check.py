@@ -632,14 +632,17 @@ try:
         # so the home grid arrives a moment after the tap, not within a fixed
         # 0.8 s. Poll for it (Mail's cell is blank on her chat screen, drawn on
         # the grid) with a deadline: a tap that never closes her still fails.
+        # 30.42.0: and her face must be gone. It fills her screen, Mail's cell too, so "not blank" alone took her for the grid
+        # when the runner was slow, and the tap on Mail went to her.
+        def on_grid(px): return not_bg4(px, mail_cx, mail_cy) and not close4(px_at(px, face_cx, face_cy), before_color)
         move4(20, 15); time.sleep(0.3); click4()
         for _ in range(60):
             time.sleep(0.5)
             dump4(TAP_HOME)
             img_home, px_home = load4(TAP_HOME)
-            if not_bg4(px_home, mail_cx, mail_cy): break
-        if not not_bg4(px_home, mail_cx, mail_cy):
-            fail = 1; print(f"FAIL: back chevron tap didn't land on the home grid -- Mail's cell ({mail_cx},{mail_cy}) is blank")
+            if on_grid(px_home): break
+        if not on_grid(px_home):
+            fail = 1; print(f"FAIL: back chevron tap didn't land on the home grid -- Mail's cell ({mail_cx},{mail_cy}) is blank, or her face is still up")
         else:
             print("PASS: back chevron tap from the chat console returns to the phone home grid")
 

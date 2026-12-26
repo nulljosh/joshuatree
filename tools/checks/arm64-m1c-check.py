@@ -242,7 +242,8 @@ shoot("virt ramfb", ["-machine", "virt", "-cpu", "cortex-a72", "-m", "256", "-de
 if subprocess.run(["make", "-C", arch, "hovertest"], capture_output=True).returncode: fails.append("`make hovertest` does not build")
 else: shoot("virt hover", ["-machine", "virt", "-cpu", "cortex-a72", "-m", "256", "-device", "ramfb"], "hover-kernel8.elf", hover=True)
 if "raspi4b" in subprocess.run(["qemu-system-aarch64", "-machine", "help"], capture_output=True, text=True).stdout:
-    if subprocess.run(["make", "-C", arch, "pi"], capture_output=True).returncode: fails.append("pi: `make pi` does not build")
+    built = subprocess.run(["make", "-C", arch, "pi"], capture_output=True, text=True, errors="replace")   # 30.42.0: it fetches the radios' firmware, so say why it failed
+    if built.returncode: fails.append("pi: `make pi` does not build: " + built.stderr[-600:])
     else:
         shoot("pi mailbox", ["-machine", "raspi4b", "-serial", "null"], "kernel8.img")   # QEMU's model reports a 640x480 monitor: too small, stays 800x600
         # A 1080p monitor gets a 1080p desktop; a 4K one gets exactly half, so the firmware's 2x scale stays sharp.

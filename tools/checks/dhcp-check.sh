@@ -50,6 +50,9 @@ run_boot() {
 }
 
 FAIL=0
+# 30.42.0: geo= needs ip-api.com to answer, and it refuses a shared address that asks too often, as GitHub's runners do. With no
+# geo= line, this machine asks the same thing itself: only if it gets the answer the kernel did not is it the kernel's failure.
+site_down() { ! curl -sf -m 10 "http://${JT_GEO_HOST:-ip-api.com}/json/?fields=status,lat,lon" 2>/dev/null | grep -q '"lat"'; }
 
 run_boot "lease" ""
 DHCP_LOG="$TMPROOT/lease.clean.log"
@@ -61,7 +64,9 @@ if [ "$DHCP_LEASE" != "dhcp: lease 10.0.2.15 gw 10.0.2.2 dns 10.0.2.3" ]; then
 else
     echo "PASS: DHCP lease line correct ($DHCP_LEASE)"
 fi
-if [ -z "$DHCP_GEO" ]; then
+if [ -z "$DHCP_GEO" ] && site_down; then
+    echo "NOTE: ip-api.com does not answer this machine either, so the fetch after DHCP was not tested"
+elif [ -z "$DHCP_GEO" ]; then
     echo "FAIL: no geo= line after DHCP -- DNS lookup + HTTP fetch broke after taking the lease"
     FAIL=1
 else
@@ -83,7 +88,9 @@ if [ -n "$NODHCP_LEASE" ]; then
     echo "FAIL: nodhcp still attempted/printed a lease: '$NODHCP_LEASE'"
     FAIL=1
 fi
-if [ -z "$NODHCP_GEO" ]; then
+if [ -z "$NODHCP_GEO" ] && site_down; then
+    echo "NOTE: ip-api.com does not answer this machine either, so the fetch under nodhcp was not tested"
+elif [ -z "$NODHCP_GEO" ]; then
     echo "FAIL: no geo= line under nodhcp -- the old fixed-config path broke"
     FAIL=1
 else
