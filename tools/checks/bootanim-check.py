@@ -50,8 +50,10 @@ try:
             if "return" in r or "error" in r: return r
     f.readline()
     cmd({"execute": "qmp_capabilities"})
-    end = time.time() + 12
+    end = time.time() + 45
     while time.time() < end:
+        cmd({"execute": "cont"}); time.sleep(0.02)   # its clock stands still while we count, so a slow machine sees every stage too
+        cmd({"execute": "stop"})
         cmd({"execute": "pmemsave", "arguments": {"val": FB, "size": W * H * 4, "filename": DUMP}})
         rgb = Image.frombytes("RGBA", (W, H), open(DUMP, "rb").read(), "raw", "BGRA").convert("RGB")
         g = rgb.convert("L")

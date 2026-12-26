@@ -191,7 +191,7 @@ try:
         b.close()
     check("the dock's eighth tile opens Notes from the keyboard (Right eight times, Enter) and the kernel starts user/notes.c at EL0 in its own window",
           up and out1.count("key 106 down\n") == 8 and in_order(out1, ["usb key 0x28\n", "M3c load notes: ", "M3c app notes starts\n", "M3c window notes 560x"]), out1[-800:])
-    check("Notes finds JT/NOTES with its default folder and no notes yet", "notes: ring-3 window\nnotes: folders=01 notes=00\n" in out1, out1[-600:])
+    check("Notes finds JT/NOTES with its default folder and no notes yet", in_order(out1, ["notes: ring-3 window\n", "notes: folders=01 notes=00\n"]), out1[-600:])   # the radio's own line may land between the two
     wb = window(out1)
     want = ["notestest: notes is up", "notes: new=N0000001.TXT", "notes: edit=N0000001.TXT", "M3c event key 259 to notes", "notes: saved=17", "notestest: done"]
     at = 0
