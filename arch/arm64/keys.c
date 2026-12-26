@@ -113,12 +113,15 @@ static void spot_go(int kind, int at) {
 }
 /* 4.1.2: the Launchpad, the Apps tile's card. It reuses Spotlight's whole mechanism: spot_live, the saved pixels (spot_under, sized for
    the bigger of the two), spot_close's restore, and the SPOT_* slot table, so one list (spot_name, slots 1..SPOT_LAST) drives both. */
-#define LP_COLS 9                     /* 30.41.0: nine across keeps 42 entries to five rows, on an 800 px screen too. ponytail: 45 fit; pages after that */
+#define LP_COLS 9                     /* 30.41.0: nine across and five rows, on an 800 px screen too; 30.45.0: pages after that */
+#define LP_PER (LP_COLS * 5)
 /* The Finder is the Files tile (slot 1), so the grid has no cell for SPOT_FINDER, and (26.20.0) none for the Trash, which is
    no app: LP_N cells, slots 1..SPOT_LAST without those two. Spotlight still finds "finder" as Files (spot_paint). */
 #define LP_TRASH (GUI_ICON_COUNT - 1)
 #define LP_N (SPOT_LAST - 2)
-#define LP_ROWS ((LP_N + LP_COLS - 1) / LP_COLS)
+#define LP_ROWS (LP_N > LP_PER ? LP_PER / LP_COLS : (LP_N + LP_COLS - 1) / LP_COLS)
+#define LP_PAGES ((LP_N + LP_PER - 1) / LP_PER)
+#define LP_DOT 16                     /* a page dot and the room round it, in the card's bottom margin */
 static int lp_slot(int k) { int s = k + 1; if (s >= LP_TRASH) s++; return s >= SPOT_FINDER ? s + 1 : s; }   /* cell k to its slot number */
 #define LP_CW 82                      /* a cell: the icon over its name */
 #define LP_CH 78
@@ -198,13 +201,17 @@ static void lp_tile(int icon, int x, int y, int size, unsigned under, int grey) 
     }
     heap_release(mark);
 }
+static int lp_dots_x(void) { return spot_lx + (LP_W - LP_PAGES * LP_DOT) / 2; }
 static void lp_paint(void) {
     int s = (int)window_scale(), w = LP_W * s, h = LP_H * s, x = spot_lx * s, y = spot_ly * s;
     cur_hide();
     for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) fb[(unsigned)(y + j) * fb_pitch + (unsigned)(x + i)] = spot_under[j * w + i];
     gui_rounded_rect_on_wallpaper(spot_lx, spot_ly, LP_W, LP_H, PANEL, 12);
-    for (int k = 0; k < LP_N; k++) {
-        int slot = lp_slot(k), cx = spot_lx + LP_PAD + (k % LP_COLS) * LP_CW, cy = spot_ly + LP_TOP + (k / LP_COLS) * LP_CH;
+    int first = lp_sel / LP_PER * LP_PER;   /* the page the selection is on */
+    for (int p = 0; LP_PAGES > 1 && p < LP_PAGES; p++)
+        gui_fill_circle(lp_dots_x() + p * LP_DOT + LP_DOT / 2, spot_ly + LP_H - LP_TOP / 2, 3, p * LP_PER == first ? PANEL_INK : PANEL_GREY, PANEL);
+    for (int k = first; k < LP_N && k < first + LP_PER; k++) {
+        int slot = lp_slot(k), cx = spot_lx + LP_PAD + (k % LP_COLS) * LP_CW, cy = spot_ly + LP_TOP + (k - first) / LP_COLS * LP_CH;
         int on = k == lp_sel, grey = !lp_on_arm(slot);
         unsigned under = on ? ui_accent : PANEL;
         if (on) window_rect(cx + 3, cy + 1, LP_CW - 6, LP_CH - 2, under);
@@ -233,8 +240,10 @@ static void lp_pick(int slot) { spot_close(); dock_activate(slot); }
 void lp_click(int lx, int ly) {
     int cx = lx - spot_lx - LP_PAD, cy = ly - spot_ly - LP_TOP;
     if (lx < spot_lx || ly < spot_ly || lx >= spot_lx + LP_W || ly >= spot_ly + LP_H) { spot_close(); return; }   /* outside the card */
+    int dot = lx - lp_dots_x();
+    if (LP_PAGES > 1 && cy >= LP_ROWS * LP_CH && dot >= 0 && dot < LP_PAGES * LP_DOT) { lp_sel = dot / LP_DOT * LP_PER; lp_paint(); return; }
     if (cx < 0 || cy < 0 || cx >= LP_COLS * LP_CW || cy >= LP_ROWS * LP_CH) return;
-    int k = cy / LP_CH * LP_COLS + cx / LP_CW;
+    int k = lp_sel / LP_PER * LP_PER + cy / LP_CH * LP_COLS + cx / LP_CW;
     if (k < LP_N) lp_pick(lp_slot(k));
 }
 static int lp_key(unsigned code) {   /* arrows move the selection, Enter opens it, Esc closes; every other key is the card's too */
@@ -244,8 +253,10 @@ static int lp_key(unsigned code) {   /* arrows move the selection, Enter opens i
         int k = lp_sel;
         if (code == 105 && k % LP_COLS) k--;
         else if (code == 106 && k % LP_COLS < LP_COLS - 1 && k + 1 < LP_N) k++;
-        else if (code == 103 && k >= LP_COLS) k -= LP_COLS;
-        else if (code == 108 && k + LP_COLS < LP_N) k += LP_COLS;
+        else if (code == 105 && k >= LP_PER) k -= LP_PER - LP_COLS + 1;   /* off the left edge: the page before, its last column */
+        else if (code == 106 && (k / LP_PER + 1) * LP_PER < LP_N) { k += LP_PER - LP_COLS + 1; if (k >= LP_N) k = LP_N - 1; }   /* off the right edge: the next page */
+        else if (code == 103 && k % LP_PER >= LP_COLS) k -= LP_COLS;
+        else if (code == 108 && k % LP_PER + LP_COLS < LP_PER && k + LP_COLS < LP_N) k += LP_COLS;
         if (k != lp_sel) { lp_sel = k; lp_paint(); }
     }
     return 1;
