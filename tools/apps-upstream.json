@@ -285,6 +285,16 @@
       "note": "30.51.0: written for the Pi, with Comfrey's own habits, points, substances and warnings (user/comfrey_data.h, made by tools/gen/comfrey-data.mjs). Lacks the drawn maps, the face scan, medications, labs and vitals, notes on a dose, other units and sync.",
       "product": "Comfrey",
       "pi": true
+    },
+    "doorstock": {
+      "file": "user/doorstock.c",
+      "repo": "nulljosh/doorstock",
+      "synced": "703a3240309dcba2c370c2866b805c569fbd0389",
+      "date": "2026-12-26",
+      "shown": "Doorstock",
+      "note": "30.52.0: written for the Pi around the phone's own backup file. Lacks sign-in and the crew, scanning a label, the route and emailing a reorder.",
+      "product": "Doorstock",
+      "pi": true
     }
   },
   "ours": [
