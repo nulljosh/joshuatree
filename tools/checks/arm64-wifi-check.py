@@ -21,7 +21,10 @@ fails = []
 def build(nofw):
     subprocess.run(["make", "-C", arch, "clean"], capture_output=True)
     try:
-        if not nofw: return subprocess.run(["make", "-C", arch, "pi"], capture_output=True, timeout=600).returncode == 0
+        if not nofw:
+            r = subprocess.run(["make", "-C", arch, "pi"], capture_output=True, text=True, errors="replace", timeout=600)
+            if r.returncode: print(r.stderr[-600:])   # 30.42.0: it fetches the radios' firmware, so say why it failed
+            return r.returncode == 0
         # No firmware: stub wifi_fw.S from an empty directory, and tell make not to refetch (`pi` would download it).
         if subprocess.run(["./wifi_fw_gen.sh", os.path.join(root, "build/wifi-fw.absent")], cwd=arch, capture_output=True, timeout=60).returncode: return False
         return subprocess.run(["make", "-C", arch, "-o", "wifi-fw", "kernel8.img"], capture_output=True, timeout=600).returncode == 0

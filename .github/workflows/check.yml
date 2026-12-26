@@ -239,6 +239,19 @@ jobs:
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           tools/get-plank.sh "$RUNNER_TEMP/plank"
           echo "PLANK=$RUNNER_TEMP/plank/plank.py" >> "$GITHUB_ENV"
+      # 30.42.0: `make pi` fetches the radios' firmware, and every Pi shard fetched it again on every run; on 2026-12-26 two
+      # runs failed there with no reason shown. The bytes are pinned by commit in the two scripts, so they are kept between runs.
+      - name: Keep the Pi's radio firmware between runs
+        if: matrix.shard >= 5
+        uses: actions/cache@v4
+        with:
+          path: |
+            build/wifi-fw
+            build/bt-fw
+          key: pi-radio-fw-${{ hashFiles('tools/wifi-fw.sh', 'tools/bt-fw.sh') }}
+      - name: Fetch the Pi's radio firmware if it is not kept yet
+        if: matrix.shard >= 5
+        run: for i in 1 2 3; do tools/wifi-fw.sh && tools/bt-fw.sh && exit 0; sleep 20; done; exit 1
       - name: Regression suite (all checks, full summary)
         # 13.22.0: the i386 shards (0 to 4) run three checks at once on the 4-core runner; their checks share only the
         # prebuilt kernel.elf. ARM shards rebuild arch/arm64 per check, so they stay one at a time.
