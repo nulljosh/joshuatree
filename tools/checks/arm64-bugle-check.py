@@ -123,7 +123,8 @@ def liar(p, n):
     ok = p.wait("bugle: kept 60\n", 15, n) and p.wait("bugle: fetch 2", 20, n); time.sleep(.5); p.shot("bugle-liar")
     check("a reply that is not ours is not news", ok and "bugle: stories" not in p.out()[n:], p.out()[n:])
 
-a, c = os.path.join(tmp, "a.img"), os.path.join(tmp, "c.img"); build_card(a, False); mt(a, "mmd", "::JT"); shutil.copy(a, c)
+a, c = os.path.join(tmp, "a.img"), os.path.join(tmp, "c.img"); 
+for card in (a, c): build_card(card, False); mt(card, "mmd", "::JT")   # each built, not copied: on Linux a copy of a 4 GB sparse card writes all 4 GB, and the disk then stalls past virtio.c's 2 s (2026-12-26)
 open(tmp + "/bad", "wb").write(b"have 1\nat 12x\n" + b"\xff" * 3000)
 if mt(c, "mcopy", tmp + "/bad", "::JT/BUGLE.TXT").returncode: print("FAIL: mtools could not write the check card"); sys.exit(1)
 run("a", a, NET, news); check("the card holds the answer byte for byte", kept(a) == answer[0], len(kept(a)))
