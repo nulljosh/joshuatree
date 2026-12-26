@@ -57,6 +57,7 @@
     app cartons
     app costanza
     app sighting
+    app talli
     app lua
     app qjs
 /* 16.2.0: plankc, the Plank compiler, when the build is given it (make PLANKC_APP=PLANKC.APP, tools/plankapp.sh --plankc; release.yml
@@ -195,6 +196,7 @@ fpkeep_img_end:
 .Lname_cartons: .asciz "cartons"
 .Lname_costanza: .asciz "costanza"
 .Lname_sighting: .asciz "sighting"
+.Lname_talli: .asciz "talli"
 .Lname_lua: .asciz "lua"
 .Lname_qjs: .asciz "qjs"
 .Lname_plankc: .asciz "plankc"
@@ -248,6 +250,7 @@ user_apps:
     .quad .Lname_cartons, cartons_img, cartons_img_end   /* 30.47.0 */
     .quad .Lname_costanza, costanza_img, costanza_img_end   /* 30.48.0 */
     .quad .Lname_sighting, sighting_img, sighting_img_end   /* 30.49.0 */
+    .quad .Lname_talli, talli_img, talli_img_end   /* 30.50.0 */
     .quad .Lname_lua, lua_img, lua_img_end
     .quad .Lname_qjs, qjs_img, qjs_img_end   /* 26.1.0: QuickJS */
 #ifdef PLANKC_APP

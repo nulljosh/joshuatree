@@ -232,7 +232,7 @@ user.o: user.S
 # mp3.c (minimp3) does its sums in floating point, so it alone is built without -mgeneral-regs-only (UFPCC); EL0 may use
 # the FPU and vectors.S keeps an app's FP registers across every call and park. The kernel stays integer-only.
 # userapps.S bakes the images in with .incbin and lists them; a new app is a name in UAPPS and a row there.
-UAPPS = hello calendar notes music books finder mail weather stocks reminders mines toroid hamurabi keyrate solitaire paddle bricks depths snake chess movies photos coda vice activity voxel hohohorde epiphany scrounger patois kernel melete fieldbook airwell portfolio contacts eponym pan plain elah bugle cartons costanza sighting lua qjs
+UAPPS = hello calendar notes music books finder mail weather stocks reminders mines toroid hamurabi keyrate solitaire paddle bricks depths snake chess movies photos coda vice activity voxel hohohorde epiphany scrounger patois kernel melete fieldbook airwell portfolio contacts eponym pan plain elah bugle cartons costanza sighting talli lua qjs
 USEROBJ = user.o userapps.o
 UCC = clang -target aarch64-none-elf -ffreestanding -fno-stack-protector -mgeneral-regs-only -mstrict-align -fPIE -fdirect-access-external-data -fno-builtin -fno-asynchronous-unwind-tables -Os -Wall -Wextra -I../../user
 UFPCC = $(filter-out -mgeneral-regs-only,$(UCC))
@@ -274,6 +274,7 @@ uapp_%.o: ../../user/%.c ../../user/jtsys.h $(UJT)/text.h $(UJT)/osk.h $(UJT)/hi
 # 3.17.0: the app called reminders is user/remindpi.c (the Pi's macOS-shaped list), not user/reminders.c, which is the i386 one; this rule beats the pattern above.
 uapp_reminders.o: ../../user/remindpi.c ../../user/jtsys.h $(UJT)/text.h
 	$(UCC) -c $< -o $@
+uapp_talli.o: ../../user/talli_data.h
 # 15.12.0: Coda is i386's Quotes under its own name.
 uapp_coda.o: ../../user/quotes.c ../../user/quotes_deck.h ../../user/jtsys.h $(UJT)/text.h
 	$(UCC) -c $< -o $@

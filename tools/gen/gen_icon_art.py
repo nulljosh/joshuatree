@@ -102,6 +102,7 @@ ART = {
     42: "hohohorde",   # 30.40.0: Ho Ho Horde on the Pi, the game's own icon; no APPS row on i386
     49: "costanza",   # 30.48.0
     50: "sighting",   # 30.49.0
+    51: "talli",   # 30.50.0
     48: "cartons",   # 30.47.0
     47: "bugle",   # 30.46.0
     46: "elah",   # 30.45.0
@@ -202,7 +203,7 @@ def c_array(name, data):
 _sizes = []
 # 19.13.0: art only the Pi draws (Photos, Vancouver Vice: no APPS row on i386, no dock slot on x86-64). A build that
 # defines ICON_ART_DOCK_ONLY (arch/x86_64/desk.c, whose image must end under 4 MiB) gets a 0 in their slots instead.
-PI_ONLY = {40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50}
+PI_ONLY = {40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51}
 
 
 def build():

@@ -265,6 +265,16 @@
       "note": "30.49.0: written for the Pi, not copied: it reads the public board through worker.js, which also makes the photos small. Lacks posting, the edit link, marking a pet reunited, the map, a filter by species, sorting by last seen, hiding a post or a poster, reporting, sharing, the printed poster, alerts by email and accounts.",
       "product": "Sighting",
       "pi": true
+    },
+    "talli": {
+      "file": "user/talli.c",
+      "repo": "nulljosh/talli",
+      "synced": "7febfc5de2f189c7f9360be907413262676a13cd",
+      "date": "2026-12-26",
+      "shown": "Talli",
+      "note": "30.50.0: written for the Pi, with Talli's own paydays, rates and benefits (user/talli_data.h, made by tools/gen/talli-data.mjs). Lacks everything that needs the ministry's site or an account: the real cheque, status, messages, letters; and the benefit questions, the budget, the what-if sums, reconsideration, taxes, RDSP, other provinces and the languages.",
+      "product": "Talli",
+      "pi": true
     }
   },
   "ours": [
