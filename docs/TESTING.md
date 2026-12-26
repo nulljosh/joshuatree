@@ -14,7 +14,22 @@ Everything here runs on the Pi by itself (Joshua, 2026-11-30: nothing may need t
 
 **On the board, 2026-12-21 (30.7.1 to 30.17.0).** Passed: the first update from Settings (136): it downloaded, restarted and booted 30.17.0 straight to the desktop with no login, in dark mode, on Wi-Fi, with the right time. **Failed:** the Bluetooth mouse did not come back after the update restart, so the desktop looked frozen; `bt forget`, `bt scan`, `bt pair 1` brought it back. Vancouver Vice runs on the board, at full size too (the green dot). Windows still stop above the dock, and the game's full size is still a window (ROADMAP, Next). The mouse kept up at the start of Samantha's model download, then went very slow later in it (138 failed). Blackcomb pages come in with their CSS and fonts, crisp; no pictures seen. Weather passed (130): "stormy looks great". **Failed:** the wheel never scrolled (128): `bt status` said basic mode, a 297 byte map with no wheel found, id 3. **Failed:** voice mode did nothing and stalled the whole machine; Settings said no model, because none had been downloaded (Joshua: "it should be local; should not require users to download").
 
-**Next on the board: the rest of 107 to 114 on 26.20.0.** Then 103, the first update over Wi-Fi, to 26.24.0, and 115 to 118.
+**On the board, 2026-12-21 and 12-22 (30.25.0 and 30.28.0).** Passed: the update from Settings to 30.28.0, windows under the dock (156), the whole screen (157), the dock's lights (158), the wheel (128), the mouse coming back by itself after a restart (159), her face in one click (165), and talking to her with the USB microphone (151). Vancouver Vice's missions work. **Failed:** a lag at boot and as an app opens; jaybulb.com loads without the pictures at its top. Once, when the hosted service missed, the model on the card never answered until Esc.
+
+**Next on the board: 30.40.0, about half an hour, in this order.**
+
+1. Update from Settings (103), and say whether the mouse comes back by itself (159).
+2. Restart with Log in automatically on (116): no password asked.
+3. Open Weather and Notes, then `sched` right after each (165). Send the photo: this is the lag.
+4. `board` (59), then `gpu bench` (168). Send both.
+5. A mouse and a keyboard over Bluetooth at once (51).
+6. `talk to me` on speakers or headphones (161), then hold Space and ask her something (154).
+7. Ho Ho Horde (180), Voxel (179), Vancouver Vice's steering (160).
+8. Files as icons (174).
+9. `traceroute 1.1.1.1` (173), `netscan` on your router (177), `capture` (178).
+10. If the card has the Bible on it: find words (170) and jump to a chapter (175).
+
+Epiphany, Scrounger, Patois, Kernel, Melete, Fieldbook, Airwell, jmux, Portfolio and Contacts are not on the Pi yet, so 63 to 65, 167 and the PC half of 166 are for the web demo. See ROADMAP, Every app of ours.
 
 1. **10.0 on the monitor.** Boot to the tree, then the desktop. `mem` shows heap pages; `cores` lists cores 1 to 3. Settings, About says 10.0.0.
 2. **Screen reader.** Cmd+F5 or `reader on`. Left and Right along the dock are captioned and spoken.
@@ -195,7 +210,6 @@ Everything here runs on the Pi by itself (Joshua, 2026-11-30: nothing may need t
 175. **Books and chapters (30.36.0).** With step 170's Bible open in Books, press C: its 66 books are listed. Go down to Psalms, type 23 and press Enter: the page opens with the line where Psalm 23 starts tinted. Say if any book is missing or has the wrong name.
 176. **Two providers on one card (30.38.0).** Put two services in `JT/SAMANTHA.TXT` with a line `next` between them. Open Settings, Samantha and press P a few times: With the internet goes from the first to the second, to Samantha, and back to the first. Stop on the second and ask `sam` something: it answers. Restart: it is still the second.
 177. **Port scan over a real network (30.38.0).** On Wi-Fi, open Terminal and type `netscan` and your router's address, the first line `traceroute 1.1.1.1` gives. Eight lines say open, closed or no answer, and the last says how many are open. Most routers have 80 or 443 open.
-
 178. **Packet capture over a real network (30.40.0).** On Wi-Fi, open Terminal and type `capture`. Ping the Pi from another computer while it listens. After ten seconds or twenty packets it ends with how many it saw, and the other computer's address is among the lines.
 179. **Voxel (30.40.0).** On the Pi, open Voxel from Spotlight. Hold the arrows to walk and turn: it should move smoothly, also with the green dot's whole screen. x digs, c builds, Space jumps up one block.
 180. **Ho Ho Horde (30.40.0).** On the Pi, open Ho Ho Horde from Spotlight and light one house. It should run smoothly with sound, also with the green dot's whole screen, and a shot should be heard as it is thrown. Close it and open it again: the best night is still there.
