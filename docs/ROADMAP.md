@@ -421,6 +421,10 @@ Where 31 to 40 stand (2026-12-20): 31 to 36 built and gated in QEMU (30.5.0 to 3
 
 ### Open work, by version
 
+#### plankc is behind Plank (found 2026-12-26)
+
+- **The compiler's lexer and parser** [Sonnet]. Plank gained `throw` and contracts on 2026-12-23 and 24, and `user/plankc` has neither, so `plankc-check.py` fails beside a current `../plank` (GitHub has none there, so it is green).
+
 #### Blackcomb's window (found filming, 2026-12-19)
 
 - **Boxes pinned in place** [Opus]. `position: absolute` and `fixed` are skipped (`skipped` in `drivers/layout.c`), and there is no `z-index`, so a page that puts a picture behind its words shows none.

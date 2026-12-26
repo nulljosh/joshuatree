@@ -71,9 +71,9 @@ static int parse(char *b, int n) {
     for (int i = 0; i < n; i++) if (b[i] != '\n' && (b[i] < 0x20 || b[i] > 0x7e)) b[i] = '?';
     const char *h = "have 1\n"; for (int i = 0; h[i]; i++) if (b[i] != h[i]) return 0;
     for (char *p = b + 7; *p; ) {
-        struct pet m; int k = 0, ours = p[0] == 'n' && p[1] == ' '; char *q = ours ? p + 2 : p;
+        struct pet m; int k = 0, ours = p[0] == 'n' && p[1] == ' '; char *q = ours ? p + 2 : p, *at = q;
         m.f[0] = q;
-        for (; *q && *q != '\n'; q++) if (ours && *q == '|') { *q = 0; if (++k < FIELDS) m.f[k] = q + 1; }
+        for (; *q && *q != '\n'; q++) if (ours && *q == '|') { *q = 0; if (q - at > 160) k = FIELDS; at = q + 1; if (++k < FIELDS) m.f[k] = at; }   /* 160: what draw() lines up in t[] has to fit there; the notes may be long */
         int whole = *q == '\n'; if (whole) *q++ = 0;
         if (ours && whole && k == FIELDS - 1 && g.n < PETS && is_id(m.f[F_ID]) && m.f[F_KIND][0] && !m.f[F_KIND][1] && (m.f[F_KIND][0] == 'L' || m.f[F_KIND][0] == 'F' || m.f[F_KIND][0] == 'R') && m.f[F_NAME][0] && m.f[F_PLACE][0]) g.p[g.n++] = m;
         p = q;

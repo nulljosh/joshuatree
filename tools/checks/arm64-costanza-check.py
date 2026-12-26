@@ -8,7 +8,7 @@ The feedsfix build fetches from this script's own server on the host. Headless Q
   B, A's card and no network: the last poems are there without the hidden one, and the saved one; s again takes it out.
   C, a card with three broken files and a server with hostile rows: only whole poems count, fifty at most, and saving the longest
      until there is no room says so and loses none; D, a reply that is not ours leaves the kept poems alone.
-Discriminating: drop parse()'s POEMS cap and C crashes; let h hide at once and A fails.
+Discriminating: drop parse()'s POEMS cap, or its length for a poet, and C crashes; let h hide at once and A fails.
 JT_COSTANZA_SHOTS=DIR keeps the pictures; JT_COSTANZA_REAL=FILE serves a real answer to A."""
 import json, os, re, shutil, socket, subprocess, sys, threading, time
 import http.server
@@ -26,8 +26,8 @@ W, H, SHOTS, REAL = 800, 600, os.environ.get("JT_COSTANZA_SHOTS"), os.environ.ge
 def poem(i, title, pen, body): return "n %08x|Dec %d, 2026|%s|%s\n" % (i, i % 28 + 1, pen, title) + "".join("l %s\n" % x for x in body.split("\n"))
 LONG = "\n\n".join("Stanza %d opens on the quay\n    and steps in a little\nthen runs on past the edge of the page until it has to turn and go on under itself" % i for i in range(9))
 POEMS = ("have 1\n" + poem(1, "The Quay", "Ann Reed", LONG) + poem(2, "Small", "Bo", "One line about a zebra") + "".join(poem(i, "Poem %d" % i, "Cy", "Line %d\n\nend" % i) for i in range(3, 9))).encode()
-FLOOD = ("have 1\nl nobody's line\nn 0000|x|y|z\nl short id\nn zzzzzzzz|x|y|z\nl bad id\nn 00000001|x|y\nl no title\nn 00000001|x||z\nl no poet\nn 00000001|x|y|z\nno lines\n"
-         + "".join("n %08x|Dec 1, 2026|%s|%s\n" % (i, "p" * 90, "t" * 300) + "l %s\x01\xff\n" % ("w" * 500 if i % 2 else "a b " * 130) for i in range(16, 76)) + "n 000000ff|Dec").encode("latin-1")
+FLOOD = ("have 1\nl nobody's line\nn 0000|x|y|z\nl short id\nn zzzzzzzz|x|y|z\nl bad id\nn 00000001|x|y\nl no title\nn 00000001|x||z\nl no poet\nn 00000001|x|y|z\nno lines\nn 00000001|x|" + "y" * 3000 + "|z\nl endless poet\n"
+         + "".join("n %08x|Dec 1, 2026|%s|%s\n" % (i, "p" * 90, "t" * 300) + "l %s\x01\xff\n" % ("w" * 440 if i % 2 else "a b " * 130) for i in range(16, 76)) + "n 000000ff|Dec").encode("latin-1")
 assert 50000 < len(FLOOD) < 65000   # more than fifty poems, and a reply the Pi takes whole
 LIAR = b"<html>n 00000001|x|y|z\nl no\n"
 asked, answer = [], [open(REAL, "rb").read() if REAL else POEMS]
