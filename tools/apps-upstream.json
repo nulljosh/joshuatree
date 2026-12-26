@@ -215,6 +215,16 @@
       "note": "30.44.0: written for the Pi, not copied: any text file up to 1 MB with line numbers, colour for code and Markdown, find, go to line, one undo. Lacks the AI, the folder tree and quick open, find and replace in a folder, outline, Markdown preview, themes, auto-closing brackets, and letters outside ASCII are kept but drawn as ?.",
       "product": "Plain",
       "pi": true
+    },
+    "elah": {
+      "file": "user/elah.c",
+      "repo": "nulljosh/elah",
+      "synced": "b9d2f3b2d6332c11dd47d68b276c0a392600f88a",
+      "date": "2026-12-26",
+      "shown": "Elah",
+      "note": "30.45.0: written for the Pi, not copied: the same nine Bibles, each fetched once from the real app's own file and kept on the card; passages, chapters, words. Lacks the Map and its cross references, highlights, bookmarks, notes, the verse of the day, reading aloud and the engravings.",
+      "product": "Elah",
+      "pi": true
     }
   },
   "ours": [

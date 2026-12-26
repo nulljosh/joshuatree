@@ -217,5 +217,6 @@ Once 30.41.0 is out, update again and do 181: Epiphany and eight more of our app
 182. **Eponym (30.42.0).** On Wi-Fi, open Eponym from the Launchpad. It opens on "word". Type `window`, press Enter: meanings on the left, older words on the right. Then a long one, `water`, and Down. Then nonsense. Say if a word you know is missing or its history looks wrong.
 183. **Pan (30.43.0).** Open Pan from the Launchpad. A sine and a circle are there. Press Down twice, type `y > x^2`: the inside is shaded. Drag the graph, scroll to zoom, then click the sine and read the point. Say if it drags or zooms in jerks.
 184. **Plain (30.44.0).** In Files, open a text file and press e. Change a line, press Ctrl+S, close it and open it again. Then Ctrl+N, type something, Ctrl+S and give it a name. Say if anything you did not type has changed.
+185. **Elah and the Launchpad's second page (30.45.0).** Open the Launchpad, click the second dot at the bottom, click Elah. Press Enter to fetch the King James and say how long it took. Type `john 3:16`, press Enter. Type `smooth stones`, press Enter. Then turn Wi-Fi off, close Elah and open it again: it should come up where you left it.
 
 Steps 1 to 3 are 10.0. Step 4 is 9.0's touch screen. Steps 5 to 9 are the 8.x fixes.
