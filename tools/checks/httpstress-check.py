@@ -98,6 +98,8 @@ if stats:
     if len(tail) == 20 and tail[0] - tail[-1] > 4096 and sum(b < a for a, b in zip(tail, tail[1:])) >= 15: fails.append(f"heap free bytes fell across the last 20 fetches ({tail[0]} to {tail[-1]}): a buffer leaks per call")   # a leak is a steady fall (most steps go down); one big drop is other kernel work, e.g. a decode buffer. Only a fall counts: other kernel work (the weather fetch, a freed buffer) can lift free bytes mid-run on a slow runner
 else: fails.append("no httpstat lines in the serial log")
 if "kheap: CORRUPT" in s: fails.append("kheap reported corruption")
+asked = re.findall(r"dhcp: (?:lease|no offer)", s)   # 30.52.0: the desktop and the app start the network together, and only one may ask
+if len(asked) != 1: fails.append(f"an address was asked for {len(asked)} times, not once: {asked}")
 if NIC == "e1000" and "net: e1000 card" not in s: fails.append("the kernel never said it found the e1000 card")
 for f in fails: print("FAIL: " + f)
 if fails:   # 26.13.3: CI keeps no serial log of this run; show the kernel's network story (e1000 failed 1 in 12 with every fetch -EIO from the first)
