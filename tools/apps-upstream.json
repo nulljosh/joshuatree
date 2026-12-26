@@ -235,6 +235,16 @@
       "note": "30.46.0: written for the Pi, not copied: the web reader's newsrooms, leans and grouping (web/seeds.js, web/coverage.js) are in worker.js, so a change there has to be made here too. Lacks your own feeds, pictures, the whole story when a feed sends only its first lines, saving, muting, topics, local desks, podcasts, Listen and accounts.",
       "product": "Bugle",
       "pi": true
+    },
+    "cartons": {
+      "file": "user/cartons.c",
+      "repo": "nulljosh/cartons",
+      "synced": "44aee0cde99a70365288edc7b503f32da08296d7",
+      "date": "2026-12-26",
+      "shown": "Cartons",
+      "note": "30.47.0: written for the Pi, not copied: it reads the real app's own /api/track route through worker.js. Lacks names for packages, the archive, sharing a number in from Mail or a link, widgets, Follow on Lock Screen, sync and Pro.",
+      "product": "Cartons",
+      "pi": true
     }
   },
   "ours": [
