@@ -46,7 +46,7 @@ By model, hardest first, so a session can pick what suits it:
 
 ### Every app of ours
 
-Joshua, 2026-12-26: "all our apps should be there. fully compatible." Counted that day at 30.50.0, against the 38 apps on App Store Connect: 16 are on the Pi and the PC, nine more (Eponym, Pan, Plain, Elah, Bugle, Cartons, Co-Stanza, Sighting, Talli) on the Pi, 13 on neither.
+Joshua, 2026-12-26: "all our apps should be there. fully compatible." Counted that day at 30.51.0, against the 38 apps on App Store Connect: 16 are on the Pi and the PC, ten more (Eponym, Pan, Plain, Elah, Bugle, Cartons, Co-Stanza, Sighting, Talli, Comfrey) on the Pi, 12 on neither.
 
 What is in the way, in order:
 
@@ -82,6 +82,7 @@ On the Pi since 30.41.0, all smaller than the real app:
 | Fieldbook, Portfolio, Contacts (not on the store) | nothing known |
 | Eponym (30.42.0) | saved words, the family tree, the other 29 languages, random |
 | Talli (30.50.0) | the real cheque, status, messages and letters (they need a BCeID, which no Pi card should hold), the benefit questions, the budget, the what-if sums, other provinces, languages |
+| Comfrey (30.51.0) | the drawn foot, hand and body maps (they are lists here), the face scan (it needs a camera), medications, labs and vitals, notes on a dose, other units, sync |
 | Sighting (30.49.0) | posting, the edit link, marking one reunited, the map, a filter by species, sorting by last seen, hiding, reporting, sharing, the poster, email alerts, accounts |
 | Co-Stanza (30.48.0) | accents (the font has none), writing, following, kudos, accounts, avatars, reporting, sharing, reading aloud, Pro |
 | Cartons (30.47.0) | names, the archive, a number shared in from Mail or a link, widgets, sync, Pro |
@@ -94,13 +95,13 @@ On the PC only: jmux. Its panes run the PC's shell call, which the Pi does not h
 
 On neither, by what they would take:
 
-- **Works with no account, on the card**: Comfrey (habits, maps, the dose log), Doorstock.
+- **Works with no account, on the card**: Doorstock.
 - **Needs sign-in**: Temida (ours), Mailbag (Mail already signs in), Cyllene (an App Store key), Trippy (GitHub).
 - **Needs a map drawn here first**: Atlin, Flamingo.
 - **Echo**: the Pi already hears offline (`stt.c`); it needs a window that records and keeps the text.
 - **Big, or rewrites**: Gastown, Davey, Lantern Jack and Ringtails. A Godot game cannot run here, so Lantern Jack would be written again, as Vice was.
 
-Next: Comfrey, kept on the card, then sign-in. The Launchpad has pages of 45 since 30.45.0.
+Next: Doorstock, kept on the card, then sign-in. The Launchpad has pages of 45 since 30.45.0.
 
 ### Version plan
 
@@ -130,6 +131,7 @@ Where this goes, one major version at a time. 1 to 20 have shipped (see Shipped)
 - **30.11.0, type it by saying it (2026-12-20).** 40's second slice. "type Buy milk" or "dictate Dear Ann, I am late" types the words into the app in front, a key at a time, fed past the app's 16-event queue so a long line is never cut. "type of cloud" stays a question. Check: `tools/checks/arm64-press-check.py` (a note filled and saved by voice) and `sam-local-check.py`.
 - **30.48.0, Co-Stanza on the Pi (2026-12-26).** The poems, with their own lines and stanzas, saved whole on the card. Not tried on a board yet. Checks: `arm64-costanza-check.py`, `worker-costanza-check.mjs`; the board half is TESTING step 188.
 - **30.49.0, Sighting on the Pi (2026-12-26).** The pet board, each pet with its photo, which Cloudflare Images makes small in the Worker (15 to 26 KB from up to 4.6 MB). Not tried on a board yet. Checks: `arm64-sighting-check.py`, `worker-sighting-check.mjs`; the board half is TESTING step 189. The same release makes the three wallpaper checks wait for the desktop, not six seconds (#1550), and ends an overrun: a reply with an endless name in it crashed Bugle and Co-Stanza.
+- **30.51.0, Comfrey on the Pi (2026-12-26).** Habits, a check on two substances, where to press, and a dose log, with no sign-in. Porting it found that the real checker called warfarin with aspirin minor: fixed in Comfrey first (its PRs 73 and 74), and the Pi's answers are held to Comfrey's on every pair. The drug groups have not been read by a pharmacist. Not tried on a board yet. Check: `arm64-comfrey-check.py`; the board half is TESTING step 191.
 - **30.50.0, Talli on the Pi (2026-12-26).** The next payday, what the cheque should be, and forty benefits, with no sign-in. Its tables come from Talli by `tools/gen/talli-data.mjs`: run it when the province posts 2028 or a rate moves. Not tried on a board yet. Check: `arm64-talli-check.py`; the board half is TESTING step 190.
 - **30.47.0, Cartons on the Pi (2026-12-26).** UPS packages with the days left. UPS takes 15 to 30 seconds to read, so the Worker answers "wait" at once and the app asks again, which leaves the Pi's one connection free. Not tried on a board yet. Checks: `arm64-cartons-check.py`, `worker-cartons-check.mjs`; the board half is TESTING step 187.
 - **30.46.0, Bugle on the Pi (2026-12-26).** The news, grouped by story, with coverage and blindspots. The Worker reads the feeds and groups them once for everyone, so the Pi makes one request. Not tried on a board yet. Checks: `arm64-bugle-check.py`, `worker-bugle-check.mjs`; the board half is TESTING step 186.

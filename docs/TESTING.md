@@ -223,5 +223,6 @@ Once 30.41.0 is out, update again and do 181: Epiphany and eight more of our app
 188. **Costanza (30.48.0).** Open Costanza from the Launchpad's second page and read a poem. Say whether the lines sit well on your screen. Press S, turn Wi-Fi off, close it and open it again: the poems should still be there, and Tab should show the saved one.
 189. **Sighting (30.49.0).** Open Sighting from the Launchpad's second page. Go down to Oakley and press Enter: the photo should come within a few seconds and be clear enough to know the cat by. Press Tab for lost, found and reunited, and type a street to find a pet.
 190. **Talli (30.50.0).** Open Talli from the Launchpad's second page, with Wi-Fi off if you like. It should say the next cheque is on January 20, 2027. Set your household and type your rent, close it and open it again: both should still be there. Say whether the amount matches your stub.
+191. **Comfrey (30.51.0).** Open Comfrey from the Launchpad's second page. Tick a habit, close it and open it again: the tick should still be there. Tab to Check, type warfarin, Enter, then aspirin, Enter: it should say Major in red. Tab to Doses, log one and take it off with delete, pressed twice.
 
 Steps 1 to 3 are 10.0. Step 4 is 9.0's touch screen. Steps 5 to 9 are the 8.x fixes.
