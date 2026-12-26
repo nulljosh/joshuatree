@@ -53,6 +53,7 @@
     app pan
     app plain
     app elah
+    app bugle
     app lua
     app qjs
 /* 16.2.0: plankc, the Plank compiler, when the build is given it (make PLANKC_APP=PLANKC.APP, tools/plankapp.sh --plankc; release.yml
@@ -187,6 +188,7 @@ fpkeep_img_end:
 .Lname_pan: .asciz "pan"
 .Lname_plain: .asciz "plain"
 .Lname_elah: .asciz "elah"
+.Lname_bugle: .asciz "bugle"
 .Lname_lua: .asciz "lua"
 .Lname_qjs: .asciz "qjs"
 .Lname_plankc: .asciz "plankc"
@@ -236,6 +238,7 @@ user_apps:
     .quad .Lname_pan, pan_img, pan_img_end   /* 30.43.0 */
     .quad .Lname_plain, plain_img, plain_img_end   /* 30.44.0 */
     .quad .Lname_elah, elah_img, elah_img_end   /* 30.45.0 */
+    .quad .Lname_bugle, bugle_img, bugle_img_end   /* 30.46.0 */
     .quad .Lname_lua, lua_img, lua_img_end
     .quad .Lname_qjs, qjs_img, qjs_img_end   /* 26.1.0: QuickJS */
 #ifdef PLANKC_APP

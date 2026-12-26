@@ -102,6 +102,7 @@ async function handleProxy(request, env, ctx) {
     if (targetUrl.pathname === "/api/hikko") return handleHikko();
     if (targetUrl.pathname === "/api/eponym") return handleEponym(targetUrl);
     if (targetUrl.pathname === "/api/elah") return handleElah(targetUrl);
+    if (targetUrl.pathname === "/api/bugle") return handleBugle();
     if (targetUrl.pathname === "/api/deals") return handleDeals(request, ctx); // the guest's request rides the visitor's own browser fetch, so request.cf is the visitor
     // v1.6.12: kernel/chat_face.h's chat_face_load fetches Samantha's Chat
     // face frames (idle-0..5.jpg, talk-0..11.jpg) over the same plain-HTTP
@@ -837,6 +838,103 @@ async function handleElah(url) {
   } catch { return new Response("", {status: 502}); }
 }
 
+// Bugle on the Pi (user/bugle.c), 30.46.0: the real app's newsrooms (its web/seeds.js) and its grouping (web/coverage.js), done here
+// once for everyone, as text: "have 1", "at SECONDS", then a story a line, "t " for the five most newsrooms carry today and "s " for the
+// rest, publishers|left|center|right|seconds|newsroom|headline|first lines, each with up to six "a newsroom|headline" under it for
+// the others' copies. A feed is a stranger's: ASCII only, no pipes, every count and length capped, 20 stories a feed, 60 in all.
+const BUGLE_FEEDS = [   // newsroom, feed, lean (-2 left to 2 right, null unrated: Bugle's own rating), publisher
+  ["The Guardian", "https://www.theguardian.com/world/rss", -1, "The Guardian"],
+  ["NPR", "https://feeds.npr.org/1001/rss.xml", -1, "NPR"],
+  ["BBC", "https://feeds.bbci.co.uk/news/world/rss.xml", 0, "BBC"],
+  ["Global News", "https://globalnews.ca/feed/", 0, "Global News"],
+  ["NBC News", "https://feeds.nbcnews.com/nbcnews/public/news", -1, "NBC News"],
+  ["Wall Street Journal", "https://feeds.content.dowjones.io/public/rss/RSSWorldNews", 1, "Wall Street Journal"],
+  ["National Post", "https://nationalpost.com/feed", 1, "National Post"],
+  ["Fox News", "https://moxie.foxnews.com/google-publisher/latest.xml", 2, "Fox News"],
+  ["NY Post", "https://nypost.com/feed/", 2, "NY Post"],
+  ["NY Post Opinion", "https://nypost.com/opinion/feed/", 2, "NY Post"],
+  ["Daily Wire", "https://www.dailywire.com/feeds/rss.xml", 2, "Daily Wire"],
+  ["Vancouver Sun", "https://vancouversun.com/feed", 0, "Postmedia BC"],
+  ["The Province", "https://theprovince.com/feed", 0, "Postmedia BC"],
+  ["Hacker News", "https://hnrss.org/frontpage", null, "Hacker News"],
+  ["Daring Fireball", "https://daringfireball.net/feeds/main", null, "Daring Fireball"],
+  ["Wired", "https://www.wired.com/feed/rss", null, "Wired"],
+  ["The Verge", "https://www.theverge.com/rss/index.xml", null, "The Verge"],
+  ["Ars Technica", "https://feeds.arstechnica.com/arstechnica/index", null, "Ars Technica"],
+  ["TechCrunch", "https://techcrunch.com/feed/", null, "TechCrunch"],
+  ["MacRumors", "https://feeds.macrumors.com/MacRumors-All", null, "MacRumors"],
+  ["9to5Mac", "https://9to5mac.com/feed/", null, "9to5Mac"],
+  ["AppleInsider", "https://appleinsider.com/rss/news/", null, "AppleInsider"],
+  ["Macworld", "https://www.macworld.com/feed", null, "Macworld"],
+  ["Six Colors", "https://sixcolors.com/feed/", null, "Six Colors"],
+];
+const BUGLE_STOP = new Set(('the a an of to in on for and or as at by is are was with after over from amid says say new this that it its his her ' +
+  'their they we you but not has have had will would could should about into more than what when who how why been being were where which').split(" "));
+const BUGLE_NAMED = {amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", rsquo: "'", lsquo: "'", rdquo: '"', ldquo: '"', mdash: "-", ndash: "-", hellip: "..."};
+const bugleDecode = (s) => s.replace(/&#(x[0-9a-f]{1,6}|[0-9]{1,7});|&([a-z]{2,6});/gi, (m, n, w) => {
+  if (w) return BUGLE_NAMED[w.toLowerCase()] ?? m;
+  const v = /^x/i.test(n) ? parseInt(n.slice(1), 16) : +n;
+  return v > 0 && v <= 0x10FFFF ? String.fromCodePoint(v) : " ";
+});
+function buglePlain(s, max) {   // a field of a feed as plain words: unwrapped, unescaped, its tags gone
+  s = s.slice(0, 20000).replace(/<!\[CDATA\[|\]\]>/g, "");
+  if (!/<[a-z]/i.test(s)) s = bugleDecode(s);
+  s = s.replace(/<(script|style|figure)\b[^]*?<\/\1>/gi, " ").replace(/<\/?(em|strong|b|i|a|span)\b[^>]*>/gi, "").replace(/<[^>]*>/g, " ");
+  return eponymText(bugleDecode(bugleDecode(s)).replace(/\s+/g, " "), max);
+}
+function bugleParse(xml, [source, , lean, publisher], now) {
+  const out = [], tag = (b, ...names) => { for (const n of names) { const m = b.match(new RegExp(`<${n}(?:\\s[^>]*)?>([^]*?)</${n}>`, "i")); if (m && m[1].trim()) return m[1]; } return ""; };
+  for (const [, , b] of xml.slice(0, 1500000).matchAll(/<(item|entry)\b[^>]*>([^]*?)<\/\1>/gi)) {
+    const title = buglePlain(tag(b, "title"), 200), when = Date.parse(tag(b, "pubDate", "published", "updated", "dc:date").replace(/<!\[CDATA\[|\]\]>/g, "").trim());
+    if (title && when > now - 7 * 864e5) out.push({source, lean, publisher, title, date: Math.min(when, now), raw: [tag(b, "description", "summary"), tag(b, "content:encoded", "content")]});
+    if (out.length === 20) break;
+  }
+  return out;
+}
+function bugleWords(t) { return new Set(t.toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(w => w.length > 2 && !BUGLE_STOP.has(w))); }
+function bugleStories(entries, now) {   // the newest seeds each story; same: two words in common and half of the shorter headline's
+  const df = new Map(), cut = Math.max(8, Math.floor(entries.length / 40)), groups = [];
+  for (const e of entries) for (const w of e.kw = bugleWords(e.title)) df.set(w, (df.get(w) || 0) + 1);
+  for (const e of [...entries].sort((a, b) => b.date - a.date)) {
+    for (const w of e.kw) if (df.get(w) > cut) e.kw.delete(w);
+    const hit = e.kw.size && groups.find(g => { let n = 0; for (const w of e.kw) if (g[0].kw.has(w)) n++; return n >= 2 && n / Math.min(g[0].kw.size, e.kw.size) >= .5; });
+    if (hit) hit.push(e); else groups.push([e]);
+  }
+  const all = groups.map(g => {
+    const sides = [new Set(), new Set(), new Set()];
+    for (const e of g) if (e.lean !== null) sides[Math.sign(e.lean) + 1].add(e.publisher);
+    return {g, sides: sides.map(s => s.size), pubs: new Set(g.map(e => e.publisher)).size};
+  });
+  const top = all.filter(s => s.pubs > 1 && now - s.g[0].date < 864e5).sort((a, b) => b.pubs - a.pubs || b.g[0].date - a.g[0].date).slice(0, 5);
+  return [...top.map(s => ({...s, top: true})), ...all.filter(s => !top.includes(s))];
+}
+function bugleWire(entries, now) {
+  let out = `have 1\nat ${Math.floor(now / 1000)}\n`;
+  for (const {g, sides, pubs, top} of bugleStories(entries, now).slice(0, 60)) {
+    const e = g[0], [short, long] = e.raw.map(r => buglePlain(r, 700));
+    let s = `${top ? "t" : "s"} ${pubs}|${sides.join("|")}|${Math.floor(e.date / 1000)}|${eponymText(e.source, 24)}|${e.title}|${long.length > short.length ? long : short}\n`;
+    for (const a of g.filter(a => a.source !== e.source).slice(0, 6)) s += `a ${eponymText(a.source, 24)}|${a.title}\n`;
+    if (out.length + s.length > 60000) break;   // a Pi takes 64 KB
+    out += s;
+  }
+  return out;
+}
+async function handleBugle(now = Date.now()) {
+  const cache = globalThis.caches?.default, key = "https://joshuatree.jaybulb.com/api/bugle-made";   // one reading of the feeds serves every Pi for five minutes
+  const kept = await cache?.match(key); if (kept) return new Response(kept.body, {headers: WIRE});
+  const got = await Promise.all(BUGLE_FEEDS.map(async (f) => {
+    try {
+      const r = await fetch(f[1], {headers: {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15 Bugle/1.0 (+https://bugle.jaybulb.com)"}, signal: AbortSignal.timeout(8000), cf: {cacheTtl: 300, cacheEverything: true}});
+      return r.ok ? bugleParse(await r.text(), f, now) : [];
+    } catch { return []; }   // one newsroom down is one newsroom fewer
+  }));
+  const entries = got.flat();
+  if (!entries.length) return new Response("", {status: 502});
+  const text = bugleWire(entries, now);
+  await cache?.put(key, new Response(text, {headers: {"Cache-Control": "max-age=300"}}));
+  return new Response(text, {headers: WIRE});
+}
+
 // Dev-kit waitlist: one email, one timestamp, key = email so a repeat
 // signup just overwrites its own row instead of growing the namespace.
 // WAITLIST_MAX_BODY guards against someone posting a huge JSON blob;
@@ -1166,6 +1264,7 @@ export default {
     if (url.pathname === "/api/hikko") return handleHikko();
     if (url.pathname === "/api/eponym") return handleEponym(url);
     if (url.pathname === "/api/elah") return handleElah(url);
+    if (url.pathname === "/api/bugle") return handleBugle();
     if (url.pathname === "/api/deals") return handleDeals(request, ctx);
     if (url.pathname === "/api/listen") return handleListen(request, env);
     if (url.pathname === "/api/mail/send") return handleMailSend(request, env);
@@ -1193,6 +1292,7 @@ export { bookrankWire, handleBooks };
 export { hikkoWire, hikkoText, handleHikko };
 export { eponymText, eponymWire, handleEponym };
 export { handleElah, ELAH_STEP };
+export { handleBugle, bugleParse, bugleWire, BUGLE_FEEDS };
 export { lexlyQuestions, lexlyText, lexlyCourseWire, lexlyQuestionWire, handleLexly, LEXLY_COURSES };
 export { handleWaitlistPost, handleWaitlistCount };
 export { handleMedia };
