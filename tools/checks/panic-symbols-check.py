@@ -26,13 +26,13 @@ def main():
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     serial = ""
     try:
-        for _ in range(50):
+        for _ in range(150):
             time.sleep(0.2)
             try:
                 serial = open(log, errors="replace").read()
             except FileNotFoundError:
                 continue
-            if "exception: ring-0" in serial:
+            if "exception: ring-0" in serial and "at kmain+0x" in serial:   # the whole report, down to its last frame: a slow runner was read halfway through a line (2026-12-26)
                 break
     finally:
         q.terminate()

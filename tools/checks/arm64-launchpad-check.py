@@ -2,9 +2,9 @@
 """ARM64 Launchpad (4.1.2): the dock's first tile, Apps, opens a centred cream card with a grid of every app, not the Calculator.
 
 QEMU's virt machine with ramfb and a USB keyboard and mouse behind a hub (the focus check's setup). Through QMP it:
-  - clicks the Apps tile: "launchpad open 46", a cream card (782x430 at scale 1) appears, every one of its first page's 45 cells has icon art
+  - clicks the Apps tile: "launchpad open 47", a cream card (782x430 at scale 1) appears, every one of its first page's 45 cells has icon art
     in it and a name under it in dark ink, the Trash is not among them (26.20.0: it is no app; the dock has it), and no "calc open" is printed (the Apps tile used to open the Calculator);
-  - the arrow keys walk the selection over all 46 names, over the right edge to the second page and back (Right, Left, Down, Up, edges stop), and every name the grid shows is a
+  - the arrow keys walk the selection over all 47 names, over the right edge to the second page and back (Right, Left, Down, Up, edges stop), and every name the grid shows is a
     name Spotlight finds when typed ("spotlight: NAME n", n >= 1), so one list drives both; "apps" finds nothing in Spotlight;
   - Esc closes the card and the pixels under it are the desktop again, pixel for pixel; so does a click outside the card;
   - a click on the Calculator cell closes the card and opens the Calculator window (red dot on screen), whose red dot closes it;
@@ -31,9 +31,9 @@ icon = max(16, min(H * 7 // 100, (min(740, W - 40) - 2 * 10 - 15 * 6) // 16))
 dock_x0, dock_y0 = (W - (16 * icon + 15 * 6 + 2 * 10)) // 2, H - icon - 2 * 10 - 24
 def slot_centre(slot): return dock_x0 + 10 + slot * (icon + 6) + icon // 2, dock_y0 + 10 + icon // 2
 CREAM, RED = (0xfa, 0xf8, 0xf4), (0xff, 0x5f, 0x57)
-CARD_W, CARD_H, PAD, TOP, CW, CH, COLS = 782, 430, 22, 20, 82, 78, 9   # 4.24.0: the five games made 27, seven across; 4.25.0 Chess made 28; 6.1.0 Movies 29, a fifth row; 12.0 Photos 30; 15.12.0 Coda; 19.10.0 Vancouver Vice 31, still five rows; 20.1.0 Activity 32; 30.40.0 Voxel; 30.40.0 Ho Ho Horde 33, still five rows; 30.41.0 Epiphany to Contacts 42, nine across; 30.42.0 Eponym 43; 30.43.0 Pan 44; 30.44.0 Plain 45; 30.45.0 Elah 46, on a second page
-LP_SLOTS = [s_ for s_ in range(1, 49) if s_ not in (11, 18)]   # slot 18 is the Finder, which is the Files tile (slot 1): the grid lists it once; 11 is the Trash, no app
-N = len(LP_SLOTS)   # 46
+CARD_W, CARD_H, PAD, TOP, CW, CH, COLS = 782, 430, 22, 20, 82, 78, 9   # 4.24.0: the five games made 27, seven across; 4.25.0 Chess made 28; 6.1.0 Movies 29, a fifth row; 12.0 Photos 30; 15.12.0 Coda; 19.10.0 Vancouver Vice 31, still five rows; 20.1.0 Activity 32; 30.40.0 Voxel; 30.40.0 Ho Ho Horde 33, still five rows; 30.41.0 Epiphany to Contacts 42, nine across; 30.42.0 Eponym 43; 30.43.0 Pan 44; 30.44.0 Plain 45; 30.45.0 Elah 46, on a second page; 30.46.0 Bugle 47
+LP_SLOTS = [s_ for s_ in range(1, 50) if s_ not in (11, 18)]   # slot 18 is the Finder, which is the Files tile (slot 1): the grid lists it once; 11 is the Trash, no app
+N = len(LP_SLOTS)   # 47
 PER = COLS * 5   # 30.45.0: a page; the rest are on the next, with a dot for each under them
 CALC = 15   # the Calculator is the 16th name (slot 17; 7.8.0 Settings joined the dock)
 GREYED = []   # every cell starts something
@@ -177,7 +177,7 @@ try:
                 if click(dots[0] + 24, dots[1], "launchpad: 48 Elah"):
                     im = shot(); move = [k for k in range(PER) if sum(1 for c in region(im, cell(box, k)[0] + 17, cell(box, k)[1] + 6, 48, 48) if c != CREAM) >= 300]
                     if move != list(range(N - PER)): fails.append(f"the second page shows cells {move}, not the {N - PER} left over")
-                    n = len(uart()); key("up"); key("down"); key("right")
+                    n = len(uart()); key("up"); key("down")
                     if "launchpad: " in uart()[n:]: fails.append(f"arrows with nowhere to go moved: {uart()[n:]!r}")
                     key("left"); back = sel(LP_SLOTS[COLS - 1], "Stocks", "Left off the second page")
                     if click(dots[0] + 8, dots[1], "launchpad: 1 Files"):
@@ -190,7 +190,7 @@ try:
                 key("left"); key("up"); k0 = re.findall(r"launchpad: (\d+) ", uart())[-1:]
                 for _ in range(8): key("down")
                 for _ in range(COLS): key("right")   # over the edge, to the last page
-                k1 = sel(LP_SLOTS[-1], "Elah", "the last edge")   # waits: a slow runner reads the last key late
+                k1 = sel(LP_SLOTS[-1], "Bugle", "the last edge")   # waits: a slow runner reads the last key late
                 if k0 != ["1"] or not k1: fails.append(f"selection did not stop at the edges: {k0}")
                 else: print("  ok: the selection stops at the first and last cell")
                 if not click(30, 490, "launchpad close"): pass

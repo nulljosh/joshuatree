@@ -148,7 +148,7 @@ def offline(p, n):
 def damaged(p, n):
     check("a Bible cut off on the card is not opened", p.wait("elah: none here yet", 15, n) and "elah: not whole" in p.out()[n:] and "elah: at" not in p.out()[n:], p.out()[n:])
 
-a, c = os.path.join(tmp, "a.img"), os.path.join(tmp, "c.img"); build_card(a, False); shutil.copy(a, c)
+a, c = os.path.join(tmp, "a.img"), os.path.join(tmp, "c.img"); build_card(a, False); build_card(c, False)   # built, not copied: arm64-bugle-check.py says why
 open(tmp + "/half", "wb").write(KJV[:len(KJV) // 2]); mt(c, "mmd", "::JT"); mt(c, "mmd", "::JT/ELAH")
 if mt(c, "mcopy", tmp + "/half", "::JT/ELAH/KJV.TXT").returncode: print("FAIL: mtools could not write the check card"); sys.exit(1)
 t = threading.Thread(target=alone, args=("c", c, damaged)); t.start(); with_network(a); t.join()

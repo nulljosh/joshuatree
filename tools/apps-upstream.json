@@ -225,6 +225,16 @@
       "note": "30.45.0: written for the Pi, not copied: the same nine Bibles, each fetched once from the real app's own file and kept on the card; passages, chapters, words. Lacks the Map and its cross references, highlights, bookmarks, notes, the verse of the day, reading aloud and the engravings.",
       "product": "Elah",
       "pi": true
+    },
+    "bugle": {
+      "file": "user/bugle.c",
+      "repo": "nulljosh/bugle",
+      "synced": "57e91908c78df551276351faa3ab7a0d6226ba9c",
+      "date": "2026-12-26",
+      "shown": "Bugle",
+      "note": "30.46.0: written for the Pi, not copied: the web reader's newsrooms, leans and grouping (web/seeds.js, web/coverage.js) are in worker.js, so a change there has to be made here too. Lacks your own feeds, pictures, the whole story when a feed sends only its first lines, saving, muting, topics, local desks, podcasts, Listen and accounts.",
+      "product": "Bugle",
+      "pi": true
     }
   },
   "ours": [
