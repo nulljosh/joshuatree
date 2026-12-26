@@ -116,7 +116,7 @@ try:
     time.sleep(0.5); back = shot()
     check("and the screen is back pixel for pixel", ndiff(band(d2), band(back)) == 0, (ndiff(band(d2), band(back)), where(band(d2), band(back))))
     n = len(uart()); keys("ctrl", "up"); wait_for("mission control open", 40, n)
-    n = len(uart()); move_to(10, H // 2); time.sleep(0.2); click()
+    n = len(uart()); move_to(10, H - 110); time.sleep(0.2); click()   # below the card: 30.41.0 made it nearly as wide as the screen
     check("a click outside the card closes it", wait_for("mission control close", 40, n), uart()[n:][-200:])
     check("no fault, no crash", "KERNEL CRASH" not in uart() and "oom" not in uart(), uart()[-300:])
 except SystemExit:
