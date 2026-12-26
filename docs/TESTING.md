@@ -225,5 +225,6 @@ Once 30.41.0 is out, update again and do 181: Epiphany and eight more of our app
 190. **Talli (30.50.0).** Open Talli from the Launchpad's second page, with Wi-Fi off if you like. It should say the next cheque is on January 20, 2027. Set your household and type your rent, close it and open it again: both should still be there. Say whether the amount matches your stub.
 191. **Comfrey (30.51.0).** Open Comfrey from the Launchpad's second page. Tick a habit, close it and open it again: the tick should still be there. Tab to Check, type warfarin, Enter, then aspirin, Enter: it should say Major in red. Tab to Doses, log one and take it off with delete, pressed twice.
 192. **Doorstock (30.52.0).** Open Doorstock from the Launchpad's second page. Tab to Parts and press right on a part: the count goes up. Tab to Jobs, type a name, Enter, set the day, add a part and move it on to Scheduled. On Today, press right on the job: it completes and the part's count drops. Close it and open it again: it should all be there.
+193. **Sign in (30.53.0).** Settings, About, press A. Type your jaybulb.com email, Enter, your password, Enter: it should say you are signed in. Restart, press A again: still signed in. Enter signs out.
 
 Steps 1 to 3 are 10.0. Step 4 is 9.0's touch screen. Steps 5 to 9 are the 8.x fixes.

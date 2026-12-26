@@ -147,6 +147,7 @@ void spoken_tick(void) {
     int p = spoken_paint; if (!p || login_live) return;
     spoken_paint = 0; if (p & 2) desktop_wall_changed(); else if (settings_live && !spot_live) set_paint();
 }
+static int jb_secret(void);   /* jaybulb_ui.h: its sign-in form is up */
 static int wf_secret(void);   /* wifi_ui.h: its password field is open */
 #include "users_ui.h"
 #include "wifi_ui.h"
@@ -201,6 +202,7 @@ void update_changed(void) {   /* update.c: a new phase, or more of the download 
     if (p != was) { was = p; set_log("update", p, update_said()); }
     if (settings_live && !spot_live && set_sec == SET_ABOUT) set_paint();
 }
+#include "jaybulb_ui.h"
 #include "sam_ui.h"
 void set_paint(void) {
     int s = (int)window_scale(), wx = win_lx, wy = win_ly, ww = win_lw, wh = win_lh, cx, cy;
@@ -223,6 +225,7 @@ void set_paint(void) {
     if (set_sec == SET_BT) { bp_paint(cx, cy, wy, wh); fb_flush(wx * s, wy * s, ww * s, wh * s); cur_show(); return; }
     if (set_sec == SET_LANG) { lg_paint(cx, cy, wy, wh); fb_flush(wx * s, wy * s, ww * s, wh * s); cur_show(); return; }
     if (set_sec == SET_SAM) { sm_paint(cx, cy, wy, wh); fb_flush(wx * s, wy * s, ww * s, wh * s); cur_show(); return; }
+    if (set_sec == SET_ABOUT && jb_view) { jb_paint(cx, cy, wy, wh); fb_flush(wx * s, wy * s, ww * s, wh * s); cur_show(); return; }
     int n = set_rows(set_sec);
     gui_rounded_rect_on_wallpaper(cx, cy, SET_CARD_W, n * SET_ROW_H, FIELD_BOX, 10);
     for (int r = 0; r < n; r++) {
@@ -261,7 +264,7 @@ void set_paint(void) {
         }
     }
     int hy = cy + n * SET_ROW_H + 8;
-    if (set_sec == SET_ABOUT) up_paint(cx, cy);
+    if (set_sec == SET_ABOUT) { up_paint(cx, cy); jb_button(jb_btn_x(cx), up_btn_y(cy), JB_BTN_W, "jaybulb.com"); }
     else if (set_sec == SET_DISPLAY) gui_text("Flat colours. The change shows at once.", cx, hy, SET_HINT);
     else if (set_sec == SET_SOUND) gui_text("The same level the volume keys change.", cx, hy, SET_HINT);
     else if (set_sec == SET_DOCK) gui_text(settings_dock() == dock_pct_boot ? "A new size shows from the next restart." : "Restart to see the new size.", cx, hy, SET_HINT);
@@ -271,12 +274,12 @@ void set_paint(void) {
     } else if (set_sec == SET_TIME) gui_text("The Pi has no battery clock; it asks the network.", cx, hy, SET_HINT);
     const char *st = settings_saved() == 1 ? "Saved on the card." : settings_saved() == 2 ? "Your wallpaper is saved. The rest only an admin saves." : settings_saved() == -2 ? "Only an admin saves: kept until restart." : settings_saved() < 0 ? "No card: kept until restart." : "";
     gui_text(st, cx, wy + wh - 52, SET_HINT);
-    gui_text(set_sec == SET_ABOUT ? "U updates, Esc closes" : "Arrow keys pick and change, Esc closes", cx, wy + wh - 32, SET_HINT);
+    gui_text(set_sec == SET_ABOUT ? "U updates, A signs in, Esc closes" : "Arrow keys pick and change, Esc closes", cx, wy + wh - 32, SET_HINT);
     fb_flush(wx * s, wy * s, ww * s, wh * s);
     cur_show();
 }
 static void set_section(int sec) {
-    set_sec = (sec % SET_SECTIONS + SET_SECTIONS) % SET_SECTIONS; set_row = set_first_row(set_sec); set_minute = -1; us_reset(); wf_reset(); sm_view = sm_sure = 0;
+    set_sec = (sec % SET_SECTIONS + SET_SECTIONS) % SET_SECTIONS; set_row = set_first_row(set_sec); set_minute = -1; us_reset(); wf_reset(); jb_reset(); sm_view = sm_sure = 0;
     set_log("section", set_sec, set_names[set_sec]);
     if (settings_live) set_paint();
 }
@@ -307,7 +310,7 @@ void settings_open(int sec) {
 void settings_close(void) {
     if (!settings_live) return;
     int s = (int)window_scale(), x = win_lx * s, y = win_ly * s, w = win_lw * s, h = win_lh * s;
-    settings_live = 0; us_reset(); wf_reset();
+    settings_live = 0; us_reset(); wf_reset(); jb_reset();
     cur_hide();
     wall_fill(x, y, w, h);
     fb_flush(x, y, w, h);
@@ -378,6 +381,8 @@ static void set_adjust(int r, int dir) {   /* a value in the open section, one s
 int settings_key(unsigned code) {   /* a key down with Settings in front: every key is its own */
     if (set_sec == SET_USERS && us_focus) return us_key(code);   /* the pane has the keys: Esc steps back out of it */
     if (set_sec == SET_WIFI && wf_focus) return wf_key(code);
+    if (set_sec == SET_ABOUT && jb_view) return jb_key(code);
+    if (set_sec == SET_ABOUT && code == 30) { jb_open(); return 1; }   /* A: the jaybulb.com sign-in */
     if (set_sec == SET_SAM && sm_view) return sm_mem_key(code);   /* 30.5.0: the list has the keys until Esc */
     if (set_sec == SET_SAM && (code == 50 || code == 106)) { sm_show(1); return 1; }
     if (set_sec == SET_SAM && code == 25) { sm_ask(); return 1; }   /* 30.35.0: P */
@@ -404,6 +409,8 @@ void settings_click(int lx, int ly) {   /* a click inside the window (the close 
     }
     if (set_sec == SET_USERS) { us_click(lx, ly, cx, cy); return; }
     if (set_sec == SET_WIFI) { wf_click(lx, ly, cx, cy); return; }
+    if (set_sec == SET_ABOUT && jb_view) { jb_click(lx, ly, cx, cy); return; }
+    if (set_sec == SET_ABOUT && in_box(lx, ly, jb_btn_x(cx), up_btn_y(cy), JB_BTN_W, 28)) { jb_open(); return; }
     if (set_sec == SET_BT) { bp_click(lx, ly, cx, cy); return; }
     if (set_sec == SET_LANG) { lg_click(lx, ly, cx, cy); return; }
     if (set_sec == SET_SAM && sm_view) { sm_mem_click(lx, ly, cx, cy); return; }
