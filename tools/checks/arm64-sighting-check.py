@@ -26,7 +26,7 @@ def pet(i, kind, name, species, place, notes="", photo=""): return "|".join(("n 
 NOTES = " ".join("Line %d of the notes says she is shy and hides under porches." % i for i in range(24))
 BOARD = ("have 1\n" + pet(1, "L", "Zeena", "cat", "200 St, Langley BC", NOTES, "1") + pet(2, "F", "Brown dog", "dog", "Portage Park", "", "1") + pet(3, "R", "Rex", "dog", "Surrey") + "".join(pet(i, "L", "Cat %d" % i, "cat", "Brookswood" if i == 6 else "Aldergrove") for i in range(4, 10))).encode()
 FLOOD = ("have 1\nn 0000|L|x\nn zzzzzzzz|L|a|b|c|d|e|f|g|h|i|j|k|l\n" + pet(1, "X", "Bad kind", "cat", "x") + pet(2, "L", "", "cat", "no name") + pet(3, "L", "Extra", "cat", "x", "a|b|c") + pet(4, "L", "Endless", "s" * 3000, "x") + "|" * 900 + "\n"
-         + "".join(pet(i, "L", "Pet %d " % i + "n" * 200, "s" * 90, "p" * 150, "w" * 280 + "\x01\xff", "1") for i in range(16, 86)) + "n 000000ff|L").encode("latin-1")
+         + "".join(pet(i, "L", "Pet %d " % i + "n" * 140, "s" * 90, "p" * 150, "w" * 340 + "\x01\xff", "1") for i in range(16, 86)) + "n 000000ff|L").encode("latin-1")
 assert 50000 < len(FLOOD) < 65000   # more than sixty pets, and a reply the Pi takes whole
 def jpeg():   # red over blue, so its place, its size and which way up it is all show
     im = Image.new("RGB", (360, 480), (200, 30, 30)); im.paste((30, 60, 200), (0, 240, 360, 480)); b = io.BytesIO(); im.save(b, "JPEG", quality=70, progressive=True); return b.getvalue()
