@@ -46,7 +46,7 @@ By model, hardest first, so a session can pick what suits it:
 
 ### Every app of ours
 
-Joshua, 2026-12-26: "all our apps should be there. fully compatible." Counted that day at 30.46.0, against the 38 apps on App Store Connect: 16 are on the Pi and the PC, five more (Eponym, Pan, Plain, Elah, Bugle) on the Pi, 17 on neither.
+Joshua, 2026-12-26: "all our apps should be there. fully compatible." Counted that day at 30.47.0, against the 38 apps on App Store Connect: 16 are on the Pi and the PC, six more (Eponym, Pan, Plain, Elah, Bugle, Cartons) on the Pi, 16 on neither.
 
 What is in the way, in order:
 
@@ -81,6 +81,7 @@ On the Pi since 30.41.0, all smaller than the real app:
 | Airwell | meditations, a custom pattern, sound |
 | Fieldbook, Portfolio, Contacts (not on the store) | nothing known |
 | Eponym (30.42.0) | saved words, the family tree, the other 29 languages, random |
+| Cartons (30.47.0) | names, the archive, a number shared in from Mail or a link, widgets, sync, Pro |
 | Bugle (30.46.0) | your own feeds, pictures, the whole story when a feed sends only its first lines, saving, muting, local desks, podcasts, Listen, accounts |
 | Elah (30.45.0) | the Map and its cross references, highlights, bookmarks, notes, verse of the day, reading aloud, the engravings |
 | Plain (30.44.0) | the AI, the folder tree, replace, Markdown preview, themes; letters outside ASCII are kept but drawn as ? |
@@ -96,7 +97,7 @@ On neither, by what they would take:
 - **Echo**: the Pi already hears offline (`stt.c`); it needs a window that records and keeps the text.
 - **Big, or rewrites**: Gastown, Davey, Lantern Jack and Ringtails. A Godot game cannot run here, so Lantern Jack would be written again, as Vice was.
 
-Next: the three small ones that need the network, then sign-in. The Launchpad has pages of 45 since 30.45.0.
+Next: the two small ones that need the network, then sign-in. The Launchpad has pages of 45 since 30.45.0.
 
 ### Version plan
 
@@ -124,6 +125,7 @@ Where this goes, one major version at a time. 1 to 20 have shipped (see Shipped)
 - **24.1.0, the first step toward 25 (2026-12-10).** jtboot (`arch/arm64/boot0.c`), a first stage that runs before the kernel, checks `JT/OS.IMG` against `OS.SIG` (the same `appsig_os_ok` `update` uses) on every start, and never runs a kernel that fails: a flipped byte is refused and the last good `OS.OLD` starts instead, or nothing does. A new kernel (`OS.NEW`) gets one try under `OS.TRY`, which the kernel clears after its settling time (`update.c`); a kernel that crashes or hangs leaves it, and the next start puts `OS.OLD` back. QEMU virt for now (`arm64-jtboot-check.py`, five boots); next, `update` staging for it and the Pi's build.
 - **24.2.0, jtboot for the Pi (2026-12-11).** `pi-jtboot.img`: the same first stage for the board, linked at 0x1F000000 (config.txt's `kernel_address`), reading the card through `emmc.c`, the card clock from the firmware's mailbox, printing on the mini UART, and keeping cores 1 to 3 on the firmware's spin table so the kernel starts them as before. It loads `kernel8.img` from `JT/OS.IMG` to 0x80000 only after its signature checks. `arm64-jtboot-check.py` boots it on QEMU's raspi4b: a signed kernel starts with all four cores, a flipped byte is refused and `OS.OLD` starts. TESTING step 101 is the board's turn. Next: `update` stages for jtboot.
 - **30.11.0, type it by saying it (2026-12-20).** 40's second slice. "type Buy milk" or "dictate Dear Ann, I am late" types the words into the app in front, a key at a time, fed past the app's 16-event queue so a long line is never cut. "type of cloud" stays a question. Check: `tools/checks/arm64-press-check.py` (a note filled and saved by voice) and `sam-local-check.py`.
+- **30.47.0, Cartons on the Pi (2026-12-26).** UPS packages with the days left. UPS takes 15 to 30 seconds to read, so the Worker answers "wait" at once and the app asks again, which leaves the Pi's one connection free. Not tried on a board yet. Checks: `arm64-cartons-check.py`, `worker-cartons-check.mjs`; the board half is TESTING step 187.
 - **30.46.0, Bugle on the Pi (2026-12-26).** The news, grouped by story, with coverage and blindspots. The Worker reads the feeds and groups them once for everyone, so the Pi makes one request. Not tried on a board yet. Checks: `arm64-bugle-check.py`, `worker-bugle-check.mjs`; the board half is TESTING step 186.
 - **30.45.0, Elah on the Pi, and a second Launchpad page (2026-12-26).** The nine Bibles of the real app, each fetched once and kept on the card. The Launchpad was full at 45, so it has pages now: arrows go over the edge, dots at the bottom pick one. Not tried on a board yet. Checks: `arm64-elah-check.py`, `arm64-launchpad-check.py`; the board half is TESTING step 185.
 - **30.44.0, Plain on the Pi (2026-12-26).** A text editor for any file on the card, which Notes never was. Press e on a text file in Files. Only the bytes you type change: line ends, tabs and foreign letters stay as they were. Not tried on a board yet. Check: `arm64-plain-check.py`; the board half is TESTING step 184. Also here: the pointer no longer blinks each time the menu bar redraws.

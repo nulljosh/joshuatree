@@ -103,6 +103,7 @@ async function handleProxy(request, env, ctx) {
     if (targetUrl.pathname === "/api/eponym") return handleEponym(targetUrl);
     if (targetUrl.pathname === "/api/elah") return handleElah(targetUrl);
     if (targetUrl.pathname === "/api/bugle") return handleBugle();
+    if (targetUrl.pathname === "/api/cartons") return handleCartons(targetUrl, ctx);
     if (targetUrl.pathname === "/api/deals") return handleDeals(request, ctx); // the guest's request rides the visitor's own browser fetch, so request.cf is the visitor
     // v1.6.12: kernel/chat_face.h's chat_face_load fetches Samantha's Chat
     // face frames (idle-0..5.jpg, talk-0..11.jpg) over the same plain-HTTP
@@ -935,6 +936,39 @@ async function handleBugle(now = Date.now()) {
   return new Response(text, {headers: WIRE});
 }
 
+// Cartons on the Pi (user/cartons.c), 30.47.0: one UPS number, read by the real app's own route. That takes 15 to 30 seconds, as a browser
+// has to load UPS's page, and a Pi has one connection for everything. So the first ask is answered "wait" at once, the reading goes on
+// here, and the app asks again every few seconds until it is in the cache. "have 1", then "wait", "none" (UPS cannot find it), "down", or
+// "s delivered|day since 1970, 0 with none|that day in words|status|last scan|service|ship to" and up to eight "p 2 done, 1 now, 0 to come|step".
+function cartonsWire(j) {
+  const w = (v, n) => typeof v === "string" ? eponymText(v, n) : "";
+  const ms = /^\d{4}-\d\d-\d\d$/.test(j.etaDate ?? "") ? Date.parse(j.etaDate) : NaN, d = Number.isFinite(ms) && ms > 0 ? new Date(ms) : null;
+  const words = d ? d.toLocaleDateString("en-US", {weekday: "long", month: "long", day: "numeric", timeZone: "UTC"}) : "";
+  const steps = (Array.isArray(j.steps) ? j.steps : []).slice(0, 8).filter(s => w(s?.name, 30)).map(s => `p ${s.state === "completed" ? 2 : s.state === "active" ? 1 : 0}|${w(s.name, 30)}\n`);
+  return `s ${j.delivered === true ? 1 : 0}|${d ? ms / 864e5 : 0}|${words}|${w(j.status, 40) || "In transit"}|${w(j.lastLocation, 46)}|${w(j.service, 40)}|${w(j.shipTo, 40)}\n${steps.join("")}`;
+}
+async function handleCartons(url, ctx) {
+  const n = url.searchParams.get("n") ?? "";
+  if (!/^1Z[0-9A-Z]{16}$/.test(n)) return new Response("", {status: 400});
+  const cache = globalThis.caches?.default, key = `https://joshuatree.jaybulb.com/__cartons/${n}`;
+  const keep = (text, s) => cache?.put(key, new Response(text, {headers: {"Cache-Control": `max-age=${s}`}}));
+  const kept = await cache?.match(key); if (kept) return new Response(await kept.text(), {headers: WIRE});
+  const look = async () => {
+    let text = "down\n", s = 30;
+    try {
+      const r = await fetch(`https://cartons.jaybulb.com/api/track/${n}`, {signal: AbortSignal.timeout(28000)});
+      if (r.status === 404) { text = "none\n"; s = 300; }
+      else if (r.ok) { const j = await r.json(); if (j?.number === n) { text = cartonsWire(j); s = 900; } }
+    } catch {}
+    await keep("have 1\n" + text, s);
+    return new Response("have 1\n" + text, {headers: WIRE});
+  };
+  if (!cache || !ctx) return look();
+  await keep("have 1\nwait\n", 35);   // also what stops a second reading while this one runs; if this one dies, the next ask after it starts over
+  ctx.waitUntil(look());
+  return new Response("have 1\nwait\n", {headers: WIRE});
+}
+
 // Dev-kit waitlist: one email, one timestamp, key = email so a repeat
 // signup just overwrites its own row instead of growing the namespace.
 // WAITLIST_MAX_BODY guards against someone posting a huge JSON blob;
@@ -1265,6 +1299,7 @@ export default {
     if (url.pathname === "/api/eponym") return handleEponym(url);
     if (url.pathname === "/api/elah") return handleElah(url);
     if (url.pathname === "/api/bugle") return handleBugle();
+    if (url.pathname === "/api/cartons") return handleCartons(url, ctx);
     if (url.pathname === "/api/deals") return handleDeals(request, ctx);
     if (url.pathname === "/api/listen") return handleListen(request, env);
     if (url.pathname === "/api/mail/send") return handleMailSend(request, env);
@@ -1292,7 +1327,7 @@ export { bookrankWire, handleBooks };
 export { hikkoWire, hikkoText, handleHikko };
 export { eponymText, eponymWire, handleEponym };
 export { handleElah, ELAH_STEP };
-export { handleBugle, bugleParse, bugleWire, BUGLE_FEEDS };
+export { handleBugle, handleCartons, bugleParse, bugleWire, BUGLE_FEEDS };
 export { lexlyQuestions, lexlyText, lexlyCourseWire, lexlyQuestionWire, handleLexly, LEXLY_COURSES };
 export { handleWaitlistPost, handleWaitlistCount };
 export { handleMedia };
