@@ -20,7 +20,7 @@ from restyle_icons import squircle_path, HL_WIDTH, HL_ALPHA, HL_FADE  # single s
 
 # art/icons name -> repo folder
 FLEET = {"epiphany": "epiphany", "curbfind": "curbfind", "bookrank": "bookrank", "tonchi": "patois", "hikko": "thinkpond",
-         "quotes": "quotestreak", "keyrate": "keyrate", "toroid": "conway", "fieldbook": "fieldbook", "windgate": "airwell", "eponym": "eponym", "pan": "pan", "plain": "plain:brand/icon.svg", "elah": "elah", "bugle": "bugle", "cartons": "cartons", "costanza": "costanza", "sighting": "sighting"}   # 7.7.0: Samantha's dock icon is authored in restyle_icons.py (her glasses), no longer imported from Turing
+         "quotes": "quotestreak", "keyrate": "keyrate", "toroid": "conway", "fieldbook": "fieldbook", "windgate": "airwell", "eponym": "eponym", "pan": "pan", "plain": "plain:brand/icon.svg", "elah": "elah", "bugle": "bugle", "cartons": "cartons", "costanza": "costanza", "sighting": "sighting", "talli": "talli"}   # 7.7.0: Samantha's dock icon is authored in restyle_icons.py (her glasses), no longer imported from Turing
 
 # Dock tile color per app. Most projects ship a near-black tile, so eight of
 # them side by side read as one black strip; the dock repaints each one's
@@ -32,7 +32,8 @@ TILE = {"epiphany": "#D6DEE6", "curbfind": "#C8644F", "bookrank": "#3E5C86", "to
 
 
 
-RECOLOR = {"elah": {"#a98af2": "#8fd3ff"}}   # 30.45.0: one of its arcs is purple, which no icon here may be
+RECOLOR = {"elah": {"#a98af2": "#8fd3ff"},   # 30.45.0: one of its arcs is purple, which no icon here may be
+           "talli": {"#FFD9A0": "#C4E0F8", "#FFB067": "#DCEDFB", "#C79FB0": "#A6BDE6", "#FFF6D6": "#FFE7BE"}}   # 30.50.0: its dawn runs from blue to orange, and no gradient here changes hue
 
 # Art that is a bare shape, not a tile: the colour laid under it.
 GROUND = {}   # name -> (top, bottom): a ground laid under art that is a bare shape, not a tile (Samantha's portrait had one until 7.7.0)
