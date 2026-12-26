@@ -104,6 +104,7 @@ async function handleProxy(request, env, ctx) {
     if (targetUrl.pathname === "/api/elah") return handleElah(targetUrl);
     if (targetUrl.pathname === "/api/bugle") return handleBugle();
     if (targetUrl.pathname === "/api/cartons") return handleCartons(targetUrl, ctx);
+    if (targetUrl.pathname === "/api/costanza") return handleCostanza();
     if (targetUrl.pathname === "/api/deals") return handleDeals(request, ctx); // the guest's request rides the visitor's own browser fetch, so request.cf is the visitor
     // v1.6.12: kernel/chat_face.h's chat_face_load fetches Samantha's Chat
     // face frames (idle-0..5.jpg, talk-0..11.jpg) over the same plain-HTTP
@@ -969,6 +970,40 @@ async function handleCartons(url, ctx) {
   return new Response("have 1\nwait\n", {headers: WIRE});
 }
 
+// Co-Stanza on the Pi (user/costanza.c), 30.48.0: the newest fifty poems of the real app's public list, as text: "have 1", then for each
+// "n eight letters of its id|date|poet|title" and an "l " row for every line of it, blank ones too, since the lines are the poem. ASCII only
+// (the Pi's font has no accents), so a poem in letters it cannot show at all stays out. 6,000 letters a poem, 60,000 in all.
+function costanzaWire(poems) {
+  let out = "have 1\n";
+  for (const p of Array.isArray(poems) ? poems.slice(0, 50) : []) {
+    if (!/^[0-9a-f]{8}-/.test(p?.id ?? "") || typeof p.body !== "string") continue;
+    const day = new Date(p.created_at), letters = (s) => (s.match(/[\p{L}\p{N}]/gu) || []).length;
+    const all = p.body.replace(/\r\n?/g, "\n").replace(/^(?:[ \t]*\n)+|\s+$/g, "").split("\n"), lines = []; let size = 0, was = 0;
+    for (const l of all) {
+      const t = l.replace(/\t/g, "    "), s = " ".repeat(Math.min(20, t.search(/\S|$/))) + eponymText(t.slice(0, 5900), 5900), full = (size += s.length + 3) > 6000 || lines.length === 400;
+      if (!full) { lines.push(s.trimEnd()); was += letters(t.slice(0, 5900)); }
+      if (full || t.length > 5900) { lines.push("", "(The rest is on costanza.jaybulb.com.)"); break; }
+    }
+    const pen = eponymText(p.pen_name, 40), title = eponymText(p.title, 100) || "Untitled";
+    if (!pen || !was || letters(lines.join("")) * 2 < was || isNaN(day)) continue;
+    const s = `n ${p.id.slice(0, 8)}|${day.toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric", timeZone: "UTC"})}|${pen}|${title}\n` + lines.map(l => `l ${l}\n`).join("");
+    if (out.length + s.length > 60000) break;   // a Pi takes 64 KB
+    out += s;
+  }
+  return out;
+}
+async function handleCostanza() {
+  const cache = globalThis.caches?.default, key = "https://joshuatree.jaybulb.com/api/costanza-made";   // one reading serves every Pi for five minutes
+  const kept = await cache?.match(key); if (kept) return new Response(kept.body, {headers: WIRE});
+  try {
+    const r = await fetch("https://api.jaybulb.com/rest/stanza_poems?select=id,pen_name,title,body,created_at&order=created_at.desc&limit=50", {signal: AbortSignal.timeout(8000)});
+    const text = r.ok ? costanzaWire(await r.json()) : "";
+    if (!text.includes("\nn ")) return new Response("", {status: 502});
+    await cache?.put(key, new Response(text, {headers: {"Cache-Control": "max-age=300"}}));
+    return new Response(text, {headers: WIRE});
+  } catch { return new Response("", {status: 502}); }
+}
+
 // Dev-kit waitlist: one email, one timestamp, key = email so a repeat
 // signup just overwrites its own row instead of growing the namespace.
 // WAITLIST_MAX_BODY guards against someone posting a huge JSON blob;
@@ -1300,6 +1335,7 @@ export default {
     if (url.pathname === "/api/elah") return handleElah(url);
     if (url.pathname === "/api/bugle") return handleBugle();
     if (url.pathname === "/api/cartons") return handleCartons(url, ctx);
+    if (url.pathname === "/api/costanza") return handleCostanza();
     if (url.pathname === "/api/deals") return handleDeals(request, ctx);
     if (url.pathname === "/api/listen") return handleListen(request, env);
     if (url.pathname === "/api/mail/send") return handleMailSend(request, env);
@@ -1327,7 +1363,7 @@ export { bookrankWire, handleBooks };
 export { hikkoWire, hikkoText, handleHikko };
 export { eponymText, eponymWire, handleEponym };
 export { handleElah, ELAH_STEP };
-export { handleBugle, handleCartons, bugleParse, bugleWire, BUGLE_FEEDS };
+export { handleBugle, handleCartons, handleCostanza, costanzaWire, bugleParse, bugleWire, BUGLE_FEEDS };
 export { lexlyQuestions, lexlyText, lexlyCourseWire, lexlyQuestionWire, handleLexly, LEXLY_COURSES };
 export { handleWaitlistPost, handleWaitlistCount };
 export { handleMedia };

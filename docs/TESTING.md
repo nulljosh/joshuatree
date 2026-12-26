@@ -220,5 +220,6 @@ Once 30.41.0 is out, update again and do 181: Epiphany and eight more of our app
 185. **Elah and the Launchpad's second page (30.45.0).** Open the Launchpad, click the second dot at the bottom, click Elah. Press Enter to fetch the King James and say how long it took. Type `john 3:16`, press Enter. Type `smooth stones`, press Enter. Then turn Wi-Fi off, close Elah and open it again: it should come up where you left it.
 186. **Bugle (30.46.0).** Open Bugle from the Launchpad's second page. Say how long the news took and whether the times look right. Read a story with Enter, press Tab for Blindspots, type a newsroom's name. Then turn Wi-Fi off, close it and open it again: the last news should still be there.
 187. **Cartons (30.47.0).** Open Cartons from the Launchpad's second page, type a real UPS number and press Enter. Say how long the answer took and whether the days left match UPS. While it says it is asking, open Weather: it should load too.
+188. **Costanza (30.48.0).** Open Costanza from the Launchpad's second page and read a poem. Say whether the lines sit well on your screen. Press S, turn Wi-Fi off, close it and open it again: the poems should still be there, and Tab should show the saved one.
 
 Steps 1 to 3 are 10.0. Step 4 is 9.0's touch screen. Steps 5 to 9 are the 8.x fixes.
