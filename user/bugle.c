@@ -116,7 +116,7 @@ static void fetch(void) {
     if (r > 0) { static char keep[65536] JT_DATA; for (int i = 0; i < r; i++) keep[i] = body[w][i];
         if (parse(w, r)) {
             if (tried) { int d = (int)(made - tried); zone = (d + (d < 0 ? -450 : 450)) / 900 * 900; zoned = 1; say("bugle: zone ", zone); }   /* to the quarter hour: an answer is at most five minutes old */
-            jt_writefile("BUGLE.TXT", keep, (unsigned)r); note = 0; open = -1; sel = top = 0; sift(); say("bugle: stories ", ns); return; } }
+            int kept = jt_writefile("BUGLE.TXT", keep, (unsigned)r); say("bugle: saved ", kept); note = kept == r ? 0 : "The card would not keep this, so it is only here until you close it."; open = -1; sel = top = 0; sift(); say("bugle: stories ", ns); return; } }
     note = r == -19 ? (ns ? "No network. This is the last it read." : "No network. Bugle reads the news online.") : ns ? "The news did not come. This is the last it read." : "The news did not come. Press Enter to try again.";
 }
 

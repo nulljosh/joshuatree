@@ -44,7 +44,7 @@ except OSError: print("FAIL: port 18471 is taken"); sys.exit(1)
 threading.Thread(target=server.serve_forever, daemon=True).start()
 fails = []
 def check(name, ok, detail=""):
-    print(("  ok: " if ok else "  FAIL: ") + name + ("" if ok or not detail else " -- " + str(detail)[-500:]), flush=True)
+    print(("  ok: " if ok else "  FAIL: ") + name + ("" if ok or not detail else " -- " + str(detail)[-1500:]), flush=True)
     if not ok: fails.append(name)
 
 tmp = scratch_dir("arm64-bugle")
@@ -116,7 +116,8 @@ def last(p, n):
     ok = p.wait("bugle: kept ", 15, n) and p.wait("bugle: fetch -19\n", 15, n); time.sleep(.4); p.shot("bugle-offline"); m = len(p.out()); p.key("ret")
     check("with no network the last news is there to read", ok and p.wait("bugle: reads ", 5, m), p.out()[n:])
 def hostile(p, n):
-    ok = p.wait("bugle: stories ", 20, n); time.sleep(.4); p.shot("bugle-flood"); m = len(p.out()); p.key("ret"); time.sleep(.4); p.shot("bugle-flood-story")
+    ok = p.wait("bugle: stories ", 20, n); time.sleep(.4); now = kept(c)
+    check("the news takes the broken file's place on the card", now == FLOOD2 and "bugle: saved %d\n" % len(FLOOD2) in p.out(), "%d bytes on the card\n%s\n%s" % (len(now), mt(c, "mdir", "-a", "::JT").stdout.decode("latin-1"), "\n".join(l for l in p.out().split("\n") if "sd " in l or "fat" in l or "bugle" in l or "svc 40" in l))); p.shot("bugle-flood"); m = len(p.out()); p.key("ret"); time.sleep(.4); p.shot("bugle-flood-story")
     check("a broken file is no news, and of a flood only sixty whole rows count", ok and "bugle: kept" not in p.out()[n:] and "bugle: stories 60\n" in p.out()[n:], p.out()[n:]); p.key("esc")
 def liar(p, n):
     ok = p.wait("bugle: kept 60\n", 15, n) and p.wait("bugle: fetch 2", 20, n); time.sleep(.5); p.shot("bugle-liar")
