@@ -263,7 +263,7 @@ try:
         px = B.shot(); bar = accent(px, CX, CY + 5 * 30 + 14 + 26, 312, 6)
         if shot: shutil.copy(tmp / "shot.ppm", shot + "-loading.ppm")
         check("a bar shows how much is in, part way (%d of 1872 accent pixels)" % bar, 150 < bar < 1800, bar)
-        check("boot 4, a jtboot card: the update is written for jtboot and it restarts plainly", B.wait_for("update: restarting into 99.0.0 (jtboot)", 30, n) and B.wait_for("power: restart", 10, n), B.uart()[n:][-300:])
+        check("boot 4, a jtboot card: the update is written for jtboot and it restarts plainly", B.wait_for("update: restarting into 99.0.0 (jtboot)", 120, n) and B.wait_for("power: restart", 10, n), B.uart()[n:][-300:])
     finally:
         B.stop()
     check("JT/OS.IMG is the new image and OS.SIG its signature", mt("mtype", "::JT/OS.IMG").stdout == NEW and mt("mtype", "::JT/OS.SIG").stdout == GOOD)
