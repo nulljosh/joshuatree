@@ -28,14 +28,20 @@
  */
 #include "jtsys.h"
 #include "libjt/text.h"
+#include "libjt/hires.h"
 
-#define BG    0x00FAF8F6 /* GUI_BG */
-#define INK   0x001C1C1E
-#define HINT  0x0075726E
-#define ROWBG 0x00F1EDE7
-#define SELBG 0x00E2D8CC
-#define BAREMPTY 0x00E8E6E1
-#define BARFULL  0x002F7B4F
+#if defined(__i386__)   /* 30.41.0: each colour is a pair, Dark's first, as in Coda; the PC has no JT_SYS_THEME, so it stays Light */
+#define dark 0
+#else
+static int dark JT_DATA;
+#endif
+#define BG    (dark ? 0x001C1C1Eu : 0x00FAF8F6u) /* GUI_BG */
+#define INK   (dark ? 0x00F5F5F7u : 0x001C1C1Eu)
+#define HINT  (dark ? 0x00AEAEB2u : 0x0075726Eu)
+#define ROWBG (dark ? 0x002C2C2Eu : 0x00F1EDE7u)
+#define SELBG (dark ? 0x003A3A3Cu : 0x00E2D8CCu)
+#define BAREMPTY (dark ? 0x003A3A3Cu : 0x00E8E6E1u)
+#define BARFULL  (dark ? 0x0032D74Bu : 0x002F7B4Fu)
 
 typedef struct { const char *title, *price, *neighbourhood; int score; const char *reason; } cf_listing_t;
 
@@ -70,16 +76,7 @@ static int cf_n JT_DATA = CF_SAMPLE_N;
 static int cf_order[CF_LIVE_MAX] JT_DATA;           /* cf_order[0] is the top-scored listing */
 static int cf_sel JT_DATA = 0;                      /* selected position in cf_order */
 
-static void rect(int x, int y, int w, int h, unsigned c) {
-    if (x < 0) { w += x; x = 0; }
-    if (y < 0) { h += y; y = 0; }
-    if (x + w > (int)win.width)  w = (int)win.width - x;
-    if (y + h > (int)win.height) h = (int)win.height - y;
-    for (int yy = 0; yy < h; yy++) {
-        unsigned *row = win.pixels + (unsigned)(y + yy) * win.width + (unsigned)x;
-        for (int xx = 0; xx < w; xx++) row[xx] = c;
-    }
-}
+static void rect(int x, int y, int w, int h, unsigned c) { jt_fill(&win, x, y, w, h, c); }   /* 30.41.0: hires.h, logical pixels, sharp at scale 2 */
 static int text(const char *s, int x, int y, unsigned fg) { /* returns the x after the last glyph */
     return jt_text_draw(&win, JT_FACE_BODY, x, y, fg, s);
 }
@@ -179,6 +176,9 @@ static void cf_fetch(void) {
 }
 
 static void cf_draw(void) {
+#if !defined(__i386__)
+    dark = jt_dark();
+#endif
     int w = (int)win.width, h = (int)win.height;
     rect(0, 0, w, h, BG);
     if (cf_city[0]) {
@@ -264,9 +264,9 @@ static int cf_handle(const struct jt_event *ev) {
     if (ev->kind == JT_EV_CLICK) {
         if (ev->b >= CF_TOP && ev->a >= CF_LIST_X && ev->a < CF_LIST_X + CF_LIST_W) {
             int sel = (ev->b - CF_TOP) / CF_ROW_H;
-            if (sel >= cf_n) return 0;
+            if (sel >= cf_n) return 1;
             cf_sel = sel;
-        } else return 0; /* the titlebar X, or anywhere off the list */
+        } else return !jt_click_out(ev, &win); /* the titlebar X closes; an empty part of the window does nothing */
     } else if (ev->kind == JT_EV_KEY) {
         if (ev->a == JT_KEY_ESC) return 0;
         if (ev->a == '`') { jt_write(1, "curbfind: crashing on purpose\n", 30); *(volatile int *)0 = 1; } /* deliberate crash, as in every ring-3 app */
@@ -281,7 +281,7 @@ static int cf_handle(const struct jt_event *ev) {
 __attribute__((section(".text.start"), used))
 void _start(int argc, char **argv) {
     (void)argc; (void)argv;
-    if (jt_window_open(&win) != 0 || !win.pixels) {
+    if (jt_window_open_hires(&win) != 0 || !win.pixels) {
         jt_write(2, "curbfind: no window\n", 20);
         jt_exit(1);
     }
@@ -311,6 +311,9 @@ void _start(int argc, char **argv) {
         int r = jt_window_poll(&ev, flags);
         if (r == 1 && jt_window_resized(&ev, &win)) { cf_draw(); flags = JT_POLL_PRESENT; continue; } /* JT_EV_RESIZE: remapped, repaint at the new size */
         flags = 0;
+#if !defined(__i386__)
+        if (r == -11 && jt_dark() != dark) { cf_draw(); flags = JT_POLL_PRESENT; continue; }   /* Auto turned the theme */
+#endif
         if (r == -11 /* -EAGAIN */) { jt_sched_yield(); continue; }
         if (r != 1) break;
         if (ev.kind != JT_EV_KEY && ev.kind != JT_EV_CLICK) { flags = JT_POLL_PRESENT; continue; }

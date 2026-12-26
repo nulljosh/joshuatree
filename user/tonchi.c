@@ -29,14 +29,20 @@
  */
 #include "jtsys.h"
 #include "libjt/text.h"
+#include "libjt/hires.h"
 
-#define BG    0x00FAF8F6 /* GUI_BG */
-#define OPT   0x00F1EDE7
-#define SEL   0x00E2D8CC
-#define RIGHT 0x00CFE8D2
-#define MISS  0x00F0D0CC
-#define INK   0x001C1C1E
-#define HINT  0x0075726E
+#if defined(__i386__)   /* 30.41.0: each colour is a pair, Dark's first, as in Coda; the PC has no JT_SYS_THEME, so it stays Light */
+#define dark 0
+#else
+static int dark JT_DATA;
+#endif
+#define BG    (dark ? 0x001C1C1Eu : 0x00FAF8F6u) /* GUI_BG */
+#define OPT   (dark ? 0x002C2C2Eu : 0x00F1EDE7u)
+#define SEL   (dark ? 0x003A3A3Cu : 0x00E2D8CCu)
+#define RIGHT (dark ? 0x001F4A2Bu : 0x00CFE8D2u)
+#define MISS  (dark ? 0x00552724u : 0x00F0D0CCu)
+#define INK   (dark ? 0x00F5F5F7u : 0x001C1C1Eu)
+#define HINT  (dark ? 0x00AEAEB2u : 0x0075726Eu)
 
 #define LX_OPT_Y0 124
 #define LX_OPT_H  34
@@ -107,16 +113,7 @@ static int lx_option(int slot){
     return (cur + 3 + n * 5) % LX_COUNT == cur ? (cur + 1) % LX_COUNT : (cur + 3 + n * 5) % LX_COUNT;
 }
 
-static void rect(int x, int y, int w, int h, unsigned c) {
-    if (x < 0) { w += x; x = 0; }
-    if (y < 0) { h += y; y = 0; }
-    if (x + w > (int)win.width)  w = (int)win.width - x;
-    if (y + h > (int)win.height) h = (int)win.height - y;
-    for (int yy = 0; yy < h; yy++) {
-        unsigned *row = win.pixels + (unsigned)(y + yy) * win.width + (unsigned)x;
-        for (int xx = 0; xx < w; xx++) row[xx] = c;
-    }
-}
+static void rect(int x, int y, int w, int h, unsigned c) { jt_fill(&win, x, y, w, h, c); }   /* 30.41.0: hires.h, logical pixels, sharp at scale 2 */
 static void text(const char *s, int x, int y, unsigned fg) { jt_text_draw(&win, JT_FACE_BODY, x, y, fg, s); }
 static int utoa10(unsigned v, char *buf) {
     char tmp[12]; int tn = 0, n = 0;
@@ -322,6 +319,9 @@ static void lx_draw_done(void) {
 }
 
 static void lx_draw(void) {
+#if !defined(__i386__)
+    dark = jt_dark();
+#endif
     if (lx_mode == LX_PICK) { lx_draw_pick(); return; }
     if (lx_mode == LX_DONE) { lx_draw_done(); return; }
     rect(0, 0, (int)win.width, (int)win.height, BG);
@@ -388,7 +388,7 @@ static void lx_open_course(int idx) {
 __attribute__((section(".text.start"), used))
 void _start(int argc, char **argv) {
     (void)argc; (void)argv;
-    if (jt_window_open(&win) != 0 || !win.pixels) {
+    if (jt_window_open_hires(&win) != 0 || !win.pixels) {
         jt_write(2, "tonchi: no window\n", 18);
         jt_exit(1);
     }
@@ -422,6 +422,9 @@ void _start(int argc, char **argv) {
             r = jt_window_poll(&ev, flags);
             if (r == 1 && jt_window_resized(&ev, &win)) { lx_draw(); flags = JT_POLL_PRESENT; continue; } /* JT_EV_RESIZE: remapped, repaint at the new size */
             flags = 0;
+#if !defined(__i386__)
+            if (r == -11 && jt_dark() != dark) { lx_draw(); flags = JT_POLL_PRESENT; continue; }   /* Auto turned the theme */
+#endif
             if (r == -11 /* -EAGAIN */) { jt_sched_yield(); continue; }
             if (r != 1) break;
         }
@@ -445,7 +448,8 @@ void _start(int argc, char **argv) {
                 int k = (ev.b - LX_LIST_TOP) / LX_ITEM_H;
                 if (ev.b >= LX_LIST_TOP && ev.a >= 20 && ev.a < (int)win.width - 20 && lx_top + k < lx_ncourses
                     && k < ((int)win.height - LX_LIST_TOP - 40) / LX_ITEM_H) { lx_sel = lx_top + k; open = lx_sel; }
-                else break; /* the titlebar X, or anywhere off the rows */
+                else if (jt_click_out(&ev, &win)) break; /* the titlebar X */
+                else { flags = JT_POLL_PRESENT; continue; }
             } else { flags = JT_POLL_PRESENT; continue; }
             if (open >= 0) lx_open_course(open);
             lx_draw(); flags = JT_POLL_PRESENT;
@@ -464,8 +468,9 @@ void _start(int argc, char **argv) {
         if (ev.kind == JT_EV_CLICK) {
             if (ev.b >= LX_OPT_Y0 && ev.b < LX_OPT_Y0 + 4 * LX_OPT_H && ev.a >= 20 && ev.a < (int)win.width - 20)
                 slot = (ev.b - LX_OPT_Y0) / LX_OPT_H;
-            else
-                break; /* the titlebar X or anywhere off the answers, same as every other app */
+            else if (jt_click_out(&ev, &win))
+                break; /* the titlebar X, same as every other app */
+            else if (lx_pick < 0) { flags = JT_POLL_PRESENT; continue; } /* off the answers: nothing, until one is picked and a click goes on */
         } else if (ev.kind == JT_EV_KEY) {
             if (ev.a == JT_KEY_ESC) {
                 if (!lx_live) break;

@@ -36,10 +36,9 @@
  * ticker's. After every live fetch, once a minute, each alert whose price is
  * crossed or whose day's move is that big fires once: jt_notify, and
  * "epiphany: alert AAPL: above $250.00, now $262.30" on serial. Sample prices
- * never fire one. Eight at most, while the app is open. 18.11.1: Epiphany is
- * in the PC build only, whose kernel has no menu bar notices, so a fired
- * alert also shows in red in the command bar, "Alert hit, AAPL: above
- * $600.00, now $612.30", until / opens the bar again.
+ * never fire one. Eight at most, while the app is open. The PC kernel has
+ * no menu bar notices, so a fired alert also shows in red in the command bar,
+ * "Alert hit, AAPL: above $600.00, now $612.30", until / opens the bar again.
  *
  * 18.6.0: the real app's Situation map, as a list. Its earthquakes layer
  * (server/api/earthquakes.js) through worker.js's /api/quakes: the past day's
@@ -60,15 +59,21 @@
  */
 #include "jtsys.h"
 #include "libjt/text.h"
+#include "libjt/hires.h"
 #include "epiphany_alerts.h"
 
-#define BG     0x00FAF8F6 /* GUI_BG */
-#define INK    0x001C1C1E
-#define MUTED  0x00807468
-#define GREEN  0x0041854B
-#define RED    0x00B51616
-#define RULE   0x00E0D8CE
-#define SELBG  0x00E2D9CC
+#if defined(__i386__)   /* 30.41.0: each colour is a pair, Dark's first, as in Coda; the PC has no JT_SYS_THEME, so it stays Light */
+#define dark 0
+#else
+static int dark JT_DATA;
+#endif
+#define BG     (dark ? 0x001C1C1Eu : 0x00FAF8F6u) /* GUI_BG */
+#define INK    (dark ? 0x00F5F5F7u : 0x001C1C1Eu)
+#define MUTED  (dark ? 0x00AEAEB2u : 0x00807468u)
+#define GREEN  (dark ? 0x0032D74Bu : 0x0041854Bu)
+#define RED    (dark ? 0x00FF6961u : 0x00B51616u)
+#define RULE   (dark ? 0x0038383Au : 0x00E0D8CEu)
+#define SELBG  (dark ? 0x002F2F31u : 0x00E2D9CCu)
 #define ACCENT 0x000A84FF
 #define TOP    8
 #define ORANGE 0x00E8710A /* 18.7.0: the warning marks, as Environment Canada colours them */
@@ -141,16 +146,7 @@ static int wx_n JT_DATA, wx_live JT_DATA, wx_none JT_DATA;
 static char wx_near[24] JT_DATA;
 static int cmd_len JT_DATA, cmd_focus JT_DATA, cmd_view JT_DATA, cmd_idx JT_DATA;
 
-static void rect(int x, int y, int w, int h, unsigned c) {
-    if (x < 0) { w += x; x = 0; }
-    if (y < 0) { h += y; y = 0; }
-    if (x + w > (int)win.width)  w = (int)win.width - x;
-    if (y + h > (int)win.height) h = (int)win.height - y;
-    for (int yy = 0; yy < h; yy++) {
-        unsigned *r = win.pixels + (unsigned)(y + yy) * win.width + (unsigned)x;
-        for (int xx = 0; xx < w; xx++) r[xx] = c;
-    }
-}
+static void rect(int x, int y, int w, int h, unsigned c) { jt_fill(&win, x, y, w, h, c); }   /* 30.41.0: hires.h, logical pixels, sharp at scale 2 */
 static int slen(const char *s) { int n = 0; while (s[n]) n++; return n; }
 static int text(const char *s, int x, int y, unsigned fg) { return jt_text_draw(&win, JT_FACE_BODY, x, y, fg, s); }
 static void right(const char *s, int xr, int y, unsigned fg) { text(s, xr - jt_text_width(JT_FACE_BODY, s), y, fg); }
@@ -168,9 +164,7 @@ static void text_fit(const char *s, int x, int y, int maxw, unsigned fg) {
     }
     text(out, x, y, fg);
 }
-static void pset(int x, int y, unsigned c) {
-    if (x >= 0 && y >= 0 && x < (int)win.width && y < (int)win.height) win.pixels[(unsigned)y * win.width + (unsigned)x] = c;
-}
+static void pset(int x, int y, unsigned c) { jt_pixel(&win, x, y, c); }
 static void line(int x0, int y0, int x1, int y1, unsigned c) { /* Bresenham, two pixels thick */
     int dx = x1 > x0 ? x1 - x0 : x0 - x1, dy = y1 > y0 ? y0 - y1 : y1 - y0;
     int sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1, err = dx + dy;
@@ -489,7 +483,7 @@ static void draw_markets(int x, int y, int w) {
     int cw = narrow ? w - 8 : (w - 32) / 2, x2 = x + cw + 32;
     text(adding ? "Add to watchlist (enter or space adds, esc cancels)" : "Watchlist", x, y, adding ? ACCENT : MUTED);
     int want = adding ? 0 : 1, n = count(want);
-    int vis = ((int)win.height - y - 84) / 22; /* rows end above the command bar rule */ if (vis < 3) vis = 3;
+    int vis = ((int)win.height - y - (narrow ? 100 : 84)) / 22; /* 30.41.0: a narrow list keeps a row for its keys; rows end above the command bar rule */ if (vis < 3) vis = 3;
     if (sel < scroll_top) scroll_top = sel;
     if (sel >= scroll_top + vis) scroll_top = sel - vis + 1;
     if (scroll_top > n - vis) scroll_top = n - vis;
@@ -595,21 +589,23 @@ static void draw_situation(int x, int y, int bot) {   /* bot: the command bar's 
         {"VIX", "16.42", -310}, {"US 10Y", "4.18%", 120}, {"DXY", "103.9", 20}, {"Fed funds", "4.50%", 0}, {"S&P 500", "5,812", 45},
     };
     enum { SR = 20 };   /* 18.7.0: rows 20 apart, so both lists and the brief clear the bar in an 804x345 window */
-    text("Macro pulse", x, y, MUTED);
-    for (int i = 0; i < 5; i++) {
+    int side = (int)win.width - 20 >= x + 420 + 320;   /* 30.41.0: too narrow for both (the Pi's window, a phone): the live lists, not the samples */
+    if (side) text("Macro pulse", x, y, MUTED);
+    for (int i = 0; side && i < 5; i++) {
         int ry = y + 24 + i * SR;
         text(r[i].n, x, ry, INK); right(r[i].v, x + 260, ry, INK);
         if (r[i].bp) { char b[32]; pct(r[i].bp, b); right(b, x + 380, ry, col(r[i].bp)); }
     }
     int by = y + 24 + 5 * SR + 14;
-    text("Daily brief", x, by, MUTED);
-    int bw = (int)win.width - x - 20; if (bw > 400) bw = 400;   /* 18.7.0: the warnings sit beside the brief */
-    text_fit("Risk appetite firm: fear and greed in Greed, volatility soft.", x, by + 24, bw, INK);
-    text_fit("Rates steady, dollar flat. Mega-cap tech leads, retail lags.", x, by + 24 + SR, bw, INK);
-    if (by + 68 + 16 <= bot) text_fit("Pulse and brief are samples. The People graph is to come.", x, by + 68, bw, MUTED);
+    if (side) {
+        text("Daily brief", x, by, MUTED);
+        int bw = (int)win.width - x - 20; if (bw > 400) bw = 400;   /* 18.7.0: the warnings sit beside the brief */
+        text_fit("Risk appetite firm: fear and greed in Greed, volatility soft.", x, by + 24, bw, INK);
+        text_fit("Rates steady, dollar flat. Mega-cap tech leads, retail lags.", x, by + 24 + SR, bw, INK);
+        if (by + 68 + 16 <= bot) text_fit("Pulse and brief are samples. The People graph is to come.", x, by + 68, bw, MUTED);
+    }
     /* 18.6.0: the map as a list, beside the macro pulse: the past day's earthquakes near here */
-    int qx = x + 420, qw = 320;
-    if ((int)win.width - 20 < qx + qw) return;
+    int qx = side ? x + 420 : x, qw = side ? 320 : (int)win.width - 2 * x;
     char h[64]; int p = cat(h, 0, "Earthquakes near "); p = cat(h, p, qk_near[0] ? qk_near : "you"); cat(h, p, ", past day");
     text_fit(h, qx, y, qw, MUTED);
     if (!qk_live) text_fit("Offline: the list needs the network", qx, y + 24, qw, MUTED);
@@ -624,7 +620,7 @@ static void draw_situation(int x, int y, int bot) {   /* bot: the command bar's 
         text_fit(qk[i].place, qx + 46, ry, qw - 56 - jt_text_width(JT_FACE_BODY, d), INK);
     }
     /* 18.7.0: weather warnings, level with the brief: a mark in the warning's own colour, then what and where */
-    int wy = by;
+    int wy = side ? by : y + 24 + (qk_n ? qk_n : 1) * SR + 10;
     p = cat(h, 0, "Weather warnings near "); cat(h, p, wx_near[0] ? wx_near : "you");
     text_fit(h, qx, wy, qw, MUTED);
     if (!wx_live) text_fit("Offline: the list needs the network", qx, wy + 24, qw, MUTED);
@@ -638,6 +634,9 @@ static void draw_situation(int x, int y, int bot) {   /* bot: the command bar's 
     }
 }
 static void draw(void) {
+#if !defined(__i386__)
+    dark = jt_dark();
+#endif
     int WW = (int)win.width, HH = (int)win.height;
     rect(0, 0, WW, HH, BG);
     for (int i = 0; i < 4; i++) {
@@ -709,7 +708,7 @@ static int handle(const struct jt_event *ev) {
 __attribute__((section(".text.start"), used))
 void _start(int argc, char **argv) {
     (void)argc; (void)argv;
-    if (jt_window_open(&win) != 0 || !win.pixels) {
+    if (jt_window_open_hires(&win) != 0 || !win.pixels) {
         jt_write(2, "epiphany: no window\n", 20);
         jt_exit(1);
     }
@@ -723,15 +722,7 @@ void _start(int argc, char **argv) {
     ap_sample(); mood = 62;
     draw(); /* first frame before the network round trip, so the window never opens blank */
     struct jt_event ev;
-    int pending = jt_window_poll(&ev, JT_POLL_PRESENT) == 1;
-    fetch_quotes();
-    say(live ? "epiphany: live " : "epiphany: offline ", live);
-    fetch_trend();
-    fetch_mood();     /* 30.30.0: the fear and greed score */
-    fetch_quakes();   /* 18.6.0: the Situation list */
-    fetch_wx();       /* 18.7.0: and its weather warnings */
-    draw();
-    if (pending && !handle(&ev)) goto done;
+    int step = 0;   /* 30.41.0: the first fetches go one a pass, so each shows as it comes and a key between two is answered: five in a row held the window for all of them */
 
     struct jt_tasks t; jt_tasks(&t, 0);
     unsigned last_fetch = t.ticks;
@@ -741,8 +732,20 @@ void _start(int argc, char **argv) {
         if (r == 1 && jt_window_resized(&ev, &win)) { draw(); flags = JT_POLL_PRESENT; continue; } /* JT_EV_RESIZE: remapped, repaint at the new size */
         flags = 0;
         if (r == -11 /* -EAGAIN */) {
+#if !defined(__i386__)
+            if (jt_dark() != dark) { draw(); flags = JT_POLL_PRESENT; continue; }   /* Auto turned the theme */
+#endif
             jt_tasks(&t, 0);
-            if (t.ticks - last_fetch >= 6000) { last_fetch = t.ticks; fetch_quotes(); draw(); flags = JT_POLL_PRESENT; } /* once a minute */
+            if (step < 5) {
+                switch (step++) {
+                case 0: fetch_quotes(); say(live ? "epiphany: live " : "epiphany: offline ", live); break;
+                case 1: fetch_trend(); break;
+                case 2: fetch_mood(); break;     /* 30.30.0: the fear and greed score */
+                case 3: fetch_quakes(); break;   /* 18.6.0: the Situation list */
+                case 4: fetch_wx(); break;       /* 18.7.0: and its weather warnings */
+                }
+                draw(); flags = JT_POLL_PRESENT; last_fetch = t.ticks;
+            } else if (t.ticks - last_fetch >= 6000) { last_fetch = t.ticks; fetch_quotes(); draw(); flags = JT_POLL_PRESENT; } /* once a minute */
             else jt_sched_yield();
             continue;
         }
@@ -751,7 +754,6 @@ void _start(int argc, char **argv) {
         if (!handle(&ev)) break;
         draw(); flags = JT_POLL_PRESENT;
     }
-done:
     jt_write(1, "epiphany: closed\n", 17);
     jt_exit(0);
 }

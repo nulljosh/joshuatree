@@ -9,7 +9,7 @@
       "note": "30.30.0: the fear and greed gauge reads the real app's score (server/api/fear-greed.js through /api/mood); it drew a fixed 62 before. Not here: its map, accounts, news, options and the rest of what has grown into a far larger app. 16.3.0 ported Autopilot (WHITEPAPER.md's one rule); 18.4.0 its price and move alerts (Shared/AlertWatcher.swift, 71.0.0); 18.6.0 its Situation map's earthquakes layer as a list (server/api/earthquakes.js: USGS M2.5 and up, past day, 500 km); 18.7.0 its weather warnings (server/api/weather-alerts.js: Environment Canada's GeoMet, the US Weather Service). The map's wildfires and the synced brokerage are still to come, so synced stays put",
       "shown": "Epiphany",
       "product": "Epiphany",
-      "pi": false
+      "pi": true
     },
     "keyrate": {
       "file": "user/keyrate.c",
@@ -112,7 +112,7 @@
       "shown": "Scrounger",
       "note": "30.29.0: its ranked search had grown to nine seconds and our Worker's /api/deals answered 500; it now waits, keeps each city's list and never throws (worker-deals-check.mjs). Not here: saved searches, the map, categories, deal reasons (they come only with things under $25, which the list leaves out). The copy is user/curbfind.c, its first name; 6.2.1 took the rename. Baseline: the upstream commit on the day the copy last took its work, not yet read change by change",
       "product": "Scrounger",
-      "pi": false
+      "pi": true
     },
     "kernel": {
       "file": "user/bookrank.c",
@@ -122,7 +122,7 @@
       "shown": "Kernel",
       "note": "Audited 2026-12-21: /api/books still serves the live ranked shelf. Everything upstream since (the player, highlights, imports, the reader) is per account and stays in its own apps. The copy is user/bookrank.c, its first name; 2.6.26 took the live ranked shelf. Upstream has since become chapter summaries you read or hear. Baseline as for scrounger",
       "product": "Kernel",
-      "pi": false
+      "pi": true
     },
     "patois": {
       "file": "user/tonchi.c",
@@ -132,7 +132,7 @@
       "shown": "Patois",
       "note": "30.29.0 read its catalog again (151 courses): 18 in, 10 gone, 8 that a long category name had hidden are back, 80 in all, the app's limit. Its lessons, chess board and accounts stay on the web. The copy is user/tonchi.c, its first name; 2.6.30 took the name. Baseline as for scrounger",
       "product": "Patois",
-      "pi": false
+      "pi": true
     },
     "melete": {
       "file": "user/hikko.c",
@@ -142,7 +142,7 @@
       "shown": "Melete",
       "note": "Audited 2026-12-21: /api/hikko still serves the forum's live top twelve after its move from Supabase to spark-api. Its one vote a person, briefs and accounts stay on the web. The copy is user/hikko.c; shown as Melete since 30.21.0 (it was Thinkpond, and every older name still opens it). Baseline: the upstream commit on the day the copy last took its work, not yet read change by change",
       "product": "Melete",
-      "pi": false
+      "pi": true
     },
     "fieldbook": {
       "file": "user/fieldbook.c",
@@ -153,7 +153,7 @@
       "shown": "Fieldbook",
       "note": "Audited 2026-12-21: the six commits since touch only links, a meta tag and launch files. one folder of the labs repo, so only the commits that touch it count. The copy (1.9.3) is older than the day the app was folded into labs, so the baseline is that commit",
       "product": "Fieldbook",
-      "pi": false
+      "pi": true
     },
     "airwell": {
       "file": "user/windgate.c",
@@ -163,7 +163,7 @@
       "shown": "Airwell",
       "note": "30.29.0 took its words with each breath (web/app MANTRAS, the W key). Not here: its meditations, custom pattern and sound. The copy is user/windgate.c, its first name; 2.8.0 took the web app's four presets. Baseline as for scrounger",
       "product": "Airwell",
-      "pi": false
+      "pi": true
     },
     "jmux": {
       "file": "user/panes.c",
@@ -184,7 +184,7 @@
       "note": "30.29.0: the catalog is made from the site's projects.json (tools/gen/gen_portfolio_rows.py at a7056624), 54 projects on its six shelves; it had 37 kept by hand. Shown as Portfolio: Joshua's app catalog. 26.27.0 caught up with jaybulb.com",
       "product": "jaybulb.com",
       "system": true,
-      "pi": false
+      "pi": true
     }
   },
   "ours": [

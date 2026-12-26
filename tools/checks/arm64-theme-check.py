@@ -137,6 +137,25 @@ APPS = [("user/stocks_pi.c", {"BG": 0x00F5F0EB, "SIDEBG": 0x00F1ECE6, "RULE": 0x
         ("user/keyrate.c", {"BG": 0x00FAF8F6, "INK": 0x001C1C1E, "DONE": 0x00884B16, "HINT": 0x0075726E, "WRONG": 0x00B51616,   # 19.9.0
                             "LIT": 0x000062CC, "KEYBG": 0x00E8E5E0},
          ["INK", "DONE", "HINT", "WRONG", "LIT"], ["BG", "KEYBG"]),
+        # 30.41.0: our own apps, on the Pi
+        ("user/curbfind.c", {"BG": 0x00FAF8F6, "INK": 0x001C1C1E, "HINT": 0x0075726E, "ROWBG": 0x00F1EDE7, "SELBG": 0x00E2D8CC, "BAREMPTY": 0x00E8E6E1, "BARFULL": 0x002F7B4F},
+         ["INK", "HINT"], ["BG", "ROWBG", "SELBG"]),
+        ("user/tonchi.c", {"BG": 0x00FAF8F6, "OPT": 0x00F1EDE7, "SEL": 0x00E2D8CC, "RIGHT": 0x00CFE8D2, "MISS": 0x00F0D0CC, "INK": 0x001C1C1E, "HINT": 0x0075726E},
+         ["INK", "HINT"], ["BG", "OPT", "SEL", "RIGHT", "MISS"]),
+        ("user/hikko.c", {"BG": 0x00FAF8F6, "INK": 0x001C1C1E, "HINT": 0x0075726E, "ROWBG": 0x00F1EDE7, "SELBG": 0x00E2D8CC},
+         ["INK", "HINT"], ["BG", "ROWBG", "SELBG"]),
+        ("user/bookrank.c", {"BG": 0x00FAF8F6, "ROW": 0x00F1EDE7, "SEL": 0x00E2D8CC, "INK": 0x001C1C1E, "HINT": 0x0075726E, "BARFULL": 0x002F7B4F, "BAREMPTY": 0x00E8E6E1},
+         ["INK", "HINT"], ["BG", "ROW", "SEL"]),
+        ("user/fieldbook.c", {"BG": 0x00FAF8F6, "ROW": 0x00F1EDE7, "SELBG": 0x00E2D8CC, "INK": 0x001C1C1E, "HINT": 0x0075726E},
+         ["INK", "HINT"], ["BG", "ROW", "SELBG"]),
+        ("user/portfolio.c", {"BG": 0x00FAF8F6, "INK": 0x001C1C1E, "HINT": 0x0075726E, "HEAD": 0x00807468, "PLAIN": 0x00403439, "LINK": 0x00234A78, "SELBG": 0x00EDE6DC},
+         ["INK", "HINT", "HEAD", "PLAIN", "LINK"], ["BG", "SELBG"]),
+        ("user/contacts.c", {"BG": 0x00FAF8F6, "INK": 0x001C1C1E, "HINT": 0x0075726E, "DIM": 0x00807468, "SEL": 0x00EDE6DC, "WHITE": 0x00FFFFFF},
+         ["INK", "HINT", "DIM"], ["BG", "SEL", "WHITE"]),
+        ("user/windgate.c", {"BG": 0x00F4F7FB, "INK": 0x00232338, "MUTED": 0x005C6B7D, "PANEL": 0x00DBE6F7, "GUIDE": 0x00E8EEF9, "GUIDE_LN": 0x00C4D3EE},
+         ["INK", "MUTED"], ["BG", "PANEL"]),
+        ("user/epiphany.c", {"BG": 0x00FAF8F6, "INK": 0x001C1C1E, "MUTED": 0x00807468, "GREEN": 0x0041854B, "RED": 0x00B51616, "RULE": 0x00E0D8CE, "SELBG": 0x00E2D9CC},
+         ["INK", "MUTED", "GREEN", "RED"], ["BG", "SELBG"]),
         # 19.11.0: the games. Depths is already dark (its maze and HUD); Hamurapi is painted art and stays as drawn.
         # 26.21.3: Snake joined Paddle and Bricks: a night-teal board in the navy arena
         ("user/snake.c", {"BAND": 0x000E1C44, "FIELD": 0x00103040, "SQA": 0x00143A4C, "SQB": 0x00113444, "CARD": 0x000A1536, "TEXTW": 0x00F2F6FF,
@@ -171,7 +190,7 @@ for path, light, inks, grounds in APPS:
         for g in grounds:
             r = wratio(pal[i][0], pal[g][0]); worst_app = min(worst_app, r)
             if r < 4.5: fails.append("%s: Dark's %s on %s is %.2f to 1" % (path, i, g, r))
-    if "dark = jt_dark();" not in src or "if (jt_dark() != dark)" not in src: fails.append("%s does not ask for the theme when it draws and when it is idle" % path)
+    if "dark = jt_dark();" not in src or "jt_dark() != dark)" not in src: fails.append("%s does not ask for the theme when it draws and when it is idle" % path)
 # 19.12.0: Spotlight's, the Launchpad's and Mission Control's card read the theme's panel colours: Light is the old cream card,
 # Dark's text reads on it, and keys.c paints no fixed card colour any more.
 import re as _re

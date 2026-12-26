@@ -25,13 +25,19 @@
  */
 #include "jtsys.h"
 #include "libjt/text.h"
+#include "libjt/hires.h"
 
-#define BG    0x00FAF8F6 /* GUI_BG */
-#define INK   0x001C1C1E
-#define HINT  0x0075726E
-#define DIM   0x00807468
-#define SEL   0x00EDE6DC
-#define WHITE 0x00FFFFFF
+#if defined(__i386__)   /* 30.41.0: each colour is a pair, Dark's first, as in Coda; the PC has no JT_SYS_THEME, so it stays Light */
+#define dark 0
+#else
+static int dark JT_DATA;
+#endif
+#define BG    (dark ? 0x001C1C1Eu : 0x00FAF8F6u) /* GUI_BG */
+#define INK   (dark ? 0x00F5F5F7u : 0x001C1C1Eu)
+#define HINT  (dark ? 0x00AEAEB2u : 0x0075726Eu)
+#define DIM   (dark ? 0x00AEAEB2u : 0x00807468u)
+#define SEL   (dark ? 0x003A3A3Cu : 0x00EDE6DCu)
+#define WHITE (dark ? 0x002C2C2Eu : 0x00FFFFFFu)
 
 #define MAXC    32
 #define NAME_N  32
@@ -53,16 +59,7 @@ static int field JT_DATA = 0;      /* while adding: 0 name, 1 phone, 2 email */
 static char entry[3][EMAIL_N] JT_DATA = {{0}};
 static int entry_len JT_DATA = 0;
 
-static void rect(int x, int y, int w, int h, unsigned c) {
-    if (x < 0) { w += x; x = 0; }
-    if (y < 0) { h += y; y = 0; }
-    if (x + w > (int)win.width)  w = (int)win.width - x;
-    if (y + h > (int)win.height) h = (int)win.height - y;
-    for (int yy = 0; yy < h; yy++) {
-        unsigned *row = win.pixels + (unsigned)(y + yy) * win.width + (unsigned)x;
-        for (int xx = 0; xx < w; xx++) row[xx] = c;
-    }
-}
+static void rect(int x, int y, int w, int h, unsigned c) { jt_fill(&win, x, y, w, h, c); }   /* 30.41.0: hires.h, logical pixels, sharp at scale 2 */
 static int text(const char *s, int x, int y, int sc, unsigned fg) { /* returns the x after the last glyph; sc 2 = bold */
     return jt_text_draw(&win, sc > 1 ? JT_FACE_BOLD : JT_FACE_BODY, x, y, fg, s);
 }
@@ -165,6 +162,9 @@ static int visible_rows(void) {
 }
 
 static void draw(void) {
+#if !defined(__i386__)
+    dark = jt_dark();
+#endif
     rect(0, 0, (int)win.width, (int)win.height, BG);
     if (mode == 2) {
         static const char *label[3] = {"name (enter to confirm, esc to cancel):", "phone:", "email:"};
@@ -241,7 +241,7 @@ static void delete_sel(void) {
 __attribute__((section(".text.start"), used))
 void _start(int argc, char **argv) {
     (void)argc; (void)argv;
-    if (jt_window_open(&win) != 0 || !win.pixels) {
+    if (jt_window_open_hires(&win) != 0 || !win.pixels) {
         jt_write(2, "contacts: no window\n", 20);
         jt_exit(1);
     }
@@ -265,6 +265,9 @@ void _start(int argc, char **argv) {
         int r = jt_window_poll(&ev, flags);
         if (r == 1 && jt_window_resized(&ev, &win)) { draw(); flags = JT_POLL_PRESENT; continue; } /* JT_EV_RESIZE: remapped, repaint at the new size */
         flags = 0;
+#if !defined(__i386__)
+        if (r == -11 && jt_dark() != dark) { draw(); flags = JT_POLL_PRESENT; continue; }   /* Auto turned the theme */
+#endif
         if (r == -11 /* -EAGAIN */) { jt_sched_yield(); continue; }
         if (r != 1) break;
 
