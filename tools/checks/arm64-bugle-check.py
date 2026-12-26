@@ -26,7 +26,7 @@ W, H, SHOTS, REAL = 800, 600, os.environ.get("JT_BUGLE_SHOTS"), os.environ.get("
 AT = int(re.search(r'^FEEDS_UTC\s*\??=\s*(\d+)', open(os.path.join(arch, "Makefile")).read(), re.M)[1]) - 200   # the build's fixed clock, and an answer 200 seconds old
 NEWS = ("have 1\nat %d\n" % AT + "t 3|1|1|1|%d|BBC|Ferry sinks off Harbour Island, crew rescued|All twelve are safe. " % (AT - 3600) + "The sea was calm by the morning and the boats came home. " * 12 + "\na NPR|Zebra crew saved\na Fox News|Ferry sinks\n"
         "t 2|2|0|0|%d|NPR|Only one side has this|Words.\n" % (AT - 7300) + "".join("s 1|0|0|0|%d|Wired|Story number %d of the day|Text %d.\n" % (AT - 9000 - i, i, i) for i in range(20))).encode()
-FLOOD = ("have 1\nat %d\n" % AT + "s 1|2|3\ns x|0|0|0|1|A|b|c\ns 99999999999|0|0|0|1|A|b|c\ns 1|0|0|0|1||no newsroom|c\ns 9|9|0|0|9|" + "y" * 3000 + "|endless newsroom|t\na early|bird\n" + "s 9|999|0|999|5|N|h\x01\xff|t\n" * 90 + "a o|p\n" * 40 + "s 1|0|0|0|1|cut").encode("latin-1")
+FLOOD = ("have 1\nat %d\n" % AT + "s 1|2|3\ns x|0|0|0|1|A|b|c\ns 99999999999|0|0|0|1|A|b|c\ns 1|0|0|0|1||no newsroom|c\ns 9|9|0|0|9|" + "y" * 20000 + "|endless newsroom|t\na early|bird\n" + "s 9|999|0|999|5|N|h\x01\xff|t\n" * 90 + "a o|p\n" * 40 + "s 1|0|0|0|1|cut").encode("latin-1")
 FLOOD2 = FLOOD.replace(b"s 9|999", b"a x|y\n" * 9 + b"s 9|999", 3)
 answer = [open(REAL, "rb").read() if REAL else NEWS]; asked = []
 class Server(http.server.BaseHTTPRequestHandler):
