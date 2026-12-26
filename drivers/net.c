@@ -384,7 +384,7 @@ int net_nodhcp = 0; /* set from kernel.c's cmdline parse ("nodhcp"), see net.h *
 
 static int dhcp_state = 0; /* 0 = not yet attempted, 1 = leased, 2 = fell back */
 void net_dhcp_forget(void) { NET_ENTER(); dhcp_state = 0; }   /* 6.88.0: the Pi joined another network, so the next net_init asks for a lease again */
-int net_init(u32 ip) {
+static int net_start(u32 ip) {
 #ifdef NET_NIC
     if (nic_init()) {
         nic_mac(our_mac);
@@ -449,6 +449,26 @@ int net_init(u32 ip) {
         dhcp_state = 2;
     }
     return 1;
+}
+/* 30.52.0: one caller at a time. The desktop's Weather and a ring-3 app both came in while the first was still asking for an
+   address: two takers of the card's one receive ring put it out of step, one of them got no offer, and nothing arrived again
+   (e1000-check.py failed one run in twelve, then one in two). The second now waits and finds the first one's address. A
+   holder is done within its DHCP retries; past that (it was stopped in the middle) the next caller carries on. */
+int net_init(u32 ip) {
+#ifdef NET_NIC
+    return net_start(ip);   /* the Pi's network is one task that takes turns by net_enter (arch/arm64/nettask.c) */
+#else
+    static int starting;
+    u32 deadline = ticks() + 2 * (DHCP_RETRIES + 1) * DHCP_TIMEOUT_TICKS;
+    while (__sync_lock_test_and_set(&starting, 1) && (int)(ticks() - deadline) < 0) {
+#if defined(__i386__)
+        __asm__ volatile ("sti; hlt");   /* the holder is another task: let it run */
+#endif
+    }
+    int r = net_start(ip);
+    __sync_lock_release(&starting);
+    return r;
+#endif
 }
 
 /* Hardware-agnostic single-frame send and MAC accessor, exposed so

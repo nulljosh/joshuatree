@@ -59,6 +59,7 @@
     app sighting
     app talli
     app comfrey
+    app doorstock
     app lua
     app qjs
 /* 16.2.0: plankc, the Plank compiler, when the build is given it (make PLANKC_APP=PLANKC.APP, tools/plankapp.sh --plankc; release.yml
@@ -199,6 +200,7 @@ fpkeep_img_end:
 .Lname_sighting: .asciz "sighting"
 .Lname_talli: .asciz "talli"
 .Lname_comfrey: .asciz "comfrey"
+.Lname_doorstock: .asciz "doorstock"
 .Lname_lua: .asciz "lua"
 .Lname_qjs: .asciz "qjs"
 .Lname_plankc: .asciz "plankc"
@@ -254,6 +256,7 @@ user_apps:
     .quad .Lname_sighting, sighting_img, sighting_img_end   /* 30.49.0 */
     .quad .Lname_talli, talli_img, talli_img_end   /* 30.50.0 */
     .quad .Lname_comfrey, comfrey_img, comfrey_img_end   /* 30.51.0 */
+    .quad .Lname_doorstock, doorstock_img, doorstock_img_end   /* 30.52.0 */
     .quad .Lname_lua, lua_img, lua_img_end
     .quad .Lname_qjs, qjs_img, qjs_img_end   /* 26.1.0: QuickJS */
 #ifdef PLANKC_APP
