@@ -164,12 +164,18 @@ def run(name):
             time.sleep(1)
             if re.search(r"epiphany: quakes \d", serial()): bad("a have 0 reply was read as a list")
             if re.search(r"epiphany: warnings \d", serial()): bad("a have 0 warnings reply was read as a list")
-        # 30.35.0: a slow runner had not drawn the tab two seconds after the key, so the picture was of the first tab. Wait for
-        # the picture to change, and press again if it does not (4 only ever goes to this tab).
-        before, end = counts(), time.time() + 30
+        # 30.35.0: a slow runner had not drawn the tab two seconds after the key, so the picture was of the first tab: press again
+        # until it shows (4 only ever goes to this tab). 30.41.0: read off the tab's own blue, at its left edge. "The picture
+        # changed" is no proof any more: the app repaints as each reply lands.
+        def on_situation():
+            cmd({"execute": "pmemsave", "arguments": {"val": FB, "size": W * H * 4, "filename": dump}})
+            at = ((72 + 8 + 4) * 2 * W + (78 + 346 + 3) * 2) * 4   # the window's content is at 78,72; user/epiphany.c draws the tab at 346,8
+            return open(dump, "rb").read()[at:at + 3] == b"\xff\x84\x0a"
+        if on_situation(): bad("the Situation tab is up before its key")
+        end = time.time() + 30
         while True:
             key("4"); time.sleep(2.0)
-            if counts() != before: break
+            if on_situation(): break
             if time.time() > end: bad("the 4 key never showed the Situation tab"); break
         time.sleep(1.0); reds[name], oranges[name] = counts()
         print(f"{name}: red pixels on the Situation tab {reds[name]}, orange {oranges[name]}")
