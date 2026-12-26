@@ -37,6 +37,7 @@ host-composed reference). Needs internet on the host, python3-pil, curl.
 Usage: tools/checks/satellite-wallpaper-check.py   (from the repo root, after make kernel.elf)
 """
 import io, json, math, os, re, socket, statistics, subprocess, sys, time
+from textshell import to_shell
 import tempfile
 from PIL import Image
 from freeport import free_port
@@ -83,10 +84,9 @@ try:
     def type_line(t):
         for c in t: key("spc" if c == " " else c)
         key("ret"); time.sleep(2.0)  # the shell needs real settle time after a command that touches the desktop (wall_apply's redraw), not just the keystrokes -- too short a gap here silently drops the NEXT typed command
-    time.sleep(6.0)               # desktop up, first weather cycle (topo, default theme) already ran and its own serial burst (geo=/wxurl=/wx=/wall=) has fully landed
     # Ctrl+Alt+Backspace: the deliberate shell chord (plain Esc on a bare
     # desktop is now a no-op, kernel.c gui_run).
-    key_combo("ctrl", "alt", "backspace"); time.sleep(1.0)   # into the shell
+    if not to_shell(lambda _: key_combo("ctrl", "alt", "backspace"), LOG): sys.exit("FAIL: the shell never came up")   # waits for the desktop, then the shell: a fixed sleep typed into the desktop on a slow runner (#1550)
     # marker: the default-theme autofetch above already wrote its own wall=
     # line to serial, delayed-flush of "-serial file:" can make a length
     # snapshot land mid-line if taken too early, so require the length to
@@ -105,7 +105,11 @@ try:
         ms = list(re.finditer(r"^wall=(\d+),(\d+),(\d+),(\d+),(\d+) ([0-9a-f]{8})", log, re.M))
         if ms: line = ms[-1]; break  # last match after the marker: the satellite fetch, not a stale flush of the earlier topo one
         if re.search(r"^wallerr=", log, re.M): break
-    type_line("gui"); time.sleep(1.5)  # desktop again, satellite theme now applied
+    seen = open(LOG, errors="replace").read().count("guidesktop"); type_line("gui")   # desktop again, satellite theme now applied
+    for _ in range(300):
+        if open(LOG, errors="replace").read().count("guidesktop") > seen: break
+        time.sleep(0.1)
+    time.sleep(2.0)
     cmd({"execute": "pmemsave", "arguments": {"val": FB, "size": W * H * 4, "filename": RAW}})
     # QEMU can tear down the QMP socket the instant it processes quit,
     # before this side ever reads a reply -- a real race, not a bug in

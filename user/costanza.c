@@ -60,6 +60,7 @@ static unsigned local(void) { int t = jt_time(0); return t > 1700000000 ? (unsig
 static int same(const char *a, const char *b) { for (int i = 0; i < ID; i++) if (a[i] != b[i]) return 0; return 1; }
 static int is_id(const char *s) { int n = 0; for (; s[n]; n++) if (!((s[n] >= '0' && s[n] <= '9') || (s[n] >= 'a' && s[n] <= 'f'))) return 0; return n == ID; }
 
+static int upto(const char *s, int most) { int n = 0; while (s[n]) n++; return n <= most; }   /* what draw() lines up in t[] has to fit there */
 /* the next field of a row: up to stop, 0 when the line ends first */
 static char *field(char **p, char stop) {
     char *s = *p;
@@ -79,7 +80,7 @@ static int parse(char *b, int n, struct list *l) {
         char *q = p; struct poem *m = &g.p[g.n]; int read = 0;   /* read: up to the end of a line, and past it */
         if (p[0] == 'n' && p[1] == ' ' && g.n < POEMS) {
             q += 2; m->id = field(&q, '|'); m->date = m->id ? field(&q, '|') : 0; m->pen = m->date ? field(&q, '|') : 0; m->title = m->pen ? field(&q, '\n') : 0; read = m->title != 0;
-            if (m->title && is_id(m->id) && m->pen[0] && m->title[0] && q[0] == 'l' && q[1] == ' ') {
+            if (m->title && is_id(m->id) && m->pen[0] && upto(m->pen, 100) && upto(m->date, 20) && m->title[0] && q[0] == 'l' && q[1] == ' ') {
                 char *o = q; m->body = o; g.n++;
                 while (q[0] == 'l' && q[1] == ' ') { q += 2; while (*q && *q != '\n') *o++ = *q++; if (!*q) break; *o++ = *q++; }
                 if (o > m->body && o[-1] == '\n') o--;

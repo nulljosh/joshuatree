@@ -84,6 +84,7 @@ Needs no internet at all: only 127.0.0.1/10.0.2.2. Usage:
 tools/checks/wallcompose-check.py   (from the repo root)
 """
 import http.server, json, os, re, socket, subprocess, sys, tempfile, threading, time
+from textshell import to_shell
 
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 subprocess.check_call(["make", "-s", "kernel.elf"])
@@ -222,10 +223,9 @@ def main():
             try: return open(log, errors="replace").read()
             except FileNotFoundError: return ""
 
-        time.sleep(6.0)  # desktop up, first (default-theme) weather cycle already ran
         # Ctrl+Alt+Backspace: the deliberate shell chord (plain Esc on a bare
         # desktop is now a no-op, kernel.c gui_run).
-        key_combo("ctrl", "alt", "backspace"); time.sleep(1.0)  # into the shell
+        if not to_shell(lambda _: key_combo("ctrl", "alt", "backspace"), log): sys.exit("FAIL: the shell never came up")   # waits for the desktop, then the shell: a fixed sleep typed into the desktop on a slow runner (#1550)
 
         def marker():
             prev = -1

@@ -61,6 +61,7 @@ static unsigned local(void) { int t = jt_time(0); return t > 1700000000 ? (unsig
 static int zone JT_DATA, zoned JT_DATA;      /* what to add to it for UTC, which the feeds use: read off a fresh answer, whose "at" is UTC */
 static unsigned now(void) { unsigned t = local(); return t && zoned ? t + (unsigned)zone : 0; }   /* 0: not known, and ages count from when the list was made */
 
+static int upto(const char *s, int most) { int n = 0; while (s[n]) n++; return n <= most; }   /* what draw() lines up in t[] has to fit there */
 /* the next field of a row: up to stop, 0 when the line ends first */
 static char *field(char **p, char stop) {
     char *s = *p;
@@ -84,7 +85,8 @@ static int parse(int w, int n) {
             for (; i < 5; i++) if (!digits(field(&q, '|'), &v[i])) break;
             if (i == 5) {
                 struct story *s = &got[ng]; s->from = field(&q, '|'); s->head = s->from ? field(&q, '|') : 0; s->text = s->head ? field(&q, '\n') : 0;
-                if (s->text && s->from[0] && s->head[0]) { s->top = k == 't'; s->pubs = v[0] > 99 ? 99 : (int)v[0]; s->l = v[1] > 99 ? 99 : (int)v[1]; s->c = v[2] > 99 ? 99 : (int)v[2]; s->r = v[3] > 99 ? 99 : (int)v[3]; s->when = v[4]; s->na = 0; ng++; whole = 1; }
+                whole = s->text != 0;   /* read to its end, so a row left out does not take the next one with it */
+                if (s->text && s->from[0] && upto(s->from, 80) && s->head[0]) { s->top = k == 't'; s->pubs = v[0] > 99 ? 99 : (int)v[0]; s->l = v[1] > 99 ? 99 : (int)v[1]; s->c = v[2] > 99 ? 99 : (int)v[2]; s->r = v[3] > 99 ? 99 : (int)v[3]; s->when = v[4]; s->na = 0; ng++; }
             }
         } else if (k == 'a' && *q == ' ' && ng && got[ng - 1].na < ALSO) {
             struct story *s = &got[ng - 1]; q++;

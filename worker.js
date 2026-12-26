@@ -105,6 +105,8 @@ async function handleProxy(request, env, ctx) {
     if (targetUrl.pathname === "/api/bugle") return handleBugle();
     if (targetUrl.pathname === "/api/cartons") return handleCartons(targetUrl, ctx);
     if (targetUrl.pathname === "/api/costanza") return handleCostanza();
+    if (targetUrl.pathname === "/api/sighting") return handleSighting();
+    if (targetUrl.pathname === "/api/sighting/photo") return handleSightingPhoto(targetUrl, env);
     if (targetUrl.pathname === "/api/deals") return handleDeals(request, ctx); // the guest's request rides the visitor's own browser fetch, so request.cf is the visitor
     // v1.6.12: kernel/chat_face.h's chat_face_load fetches Samantha's Chat
     // face frames (idle-0..5.jpg, talk-0..11.jpg) over the same plain-HTTP
@@ -1004,6 +1006,57 @@ async function handleCostanza() {
   } catch { return new Response("", {status: 502}); }
 }
 
+// Sighting on the Pi (user/sighting.c), 30.49.0: the pets of the real app's public board, as text: "have 1", then for each
+// "n eight letters of its id|L, F or R (lost, found, reunited)|name|species|colour|sex|place|last seen|posted|reward|tag|who to call|1 when it
+// has a photo|notes". What the site shows anyone, and nothing it does not. /api/sighting/photo?id= is one of those pets' photos, 480 at most
+// on its long side, since a Pi takes 64 KB and the real ones are megabytes. Only a photo on the board, in our own store, is ever fetched.
+const PETS_FROM = "https://api.jaybulb.com/rest/listings?select=id,created_at,type,pet_name,species,color,description,tag_number,last_seen_location,photo_url,contact_phone,contact_email,status,reward,sex,last_seen_at&order=created_at.desc&limit=60";
+const PET_PHOTOS = "https://api.jaybulb.com/storage/pet-photos/";
+const petPhoto = (p) => typeof p?.photo_url === "string" && p.photo_url.startsWith(PET_PHOTOS) && /^[\w.-]+$/.test(p.photo_url.slice(PET_PHOTOS.length)) ? p.photo_url : "";
+function sightingWire(pets) {
+  const day = (v) => isNaN(new Date(v)) ? "" : new Date(v).toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric", timeZone: "UTC"});
+  let out = "have 1\n";
+  for (const p of Array.isArray(pets) ? pets.slice(0, 60) : []) {
+    const species = eponymText(p?.species, 30), place = eponymText(p?.last_seen_location, 120), colour = eponymText(p?.color, 80), seen = eponymText(p?.last_seen_at, 40);
+    if (!/^[0-9a-f]{8}-/.test(p?.id ?? "") || !species || !place || !["lost", "found"].includes(p.type)) continue;
+    const row = [p.id.slice(0, 8), p.status === "resolved" ? "R" : p.type === "lost" ? "L" : "F", eponymText(p.pet_name, 40) || eponymText(`${colour} ${species}`, 60), species, colour, eponymText(p.sex, 20), place,
+      /^\d{4}-\d\d-\d\d/.test(seen) ? day(seen) || seen : seen, day(p.created_at), eponymText(p.reward, 30), eponymText(p.tag_number, 40),
+      [eponymText(p.contact_phone, 60), eponymText(p.contact_email, 80)].filter(Boolean).join(" or "), petPhoto(p) ? "1" : "", eponymText(p.description, 1500)];
+    const s = `n ${row.join("|")}\n`;
+    if (out.length + s.length > 60000) break;
+    out += s;
+  }
+  return out;
+}
+async function petBoard() {   // one reading serves every Pi, and the photos, for five minutes
+  const cache = globalThis.caches?.default, key = "https://joshuatree.jaybulb.com/api/sighting-made";
+  const kept = await cache?.match(key); if (kept) return kept.json();
+  const r = await fetch(PETS_FROM, {signal: AbortSignal.timeout(8000)}), pets = r.ok ? await r.json() : null;
+  if (!sightingWire(pets).includes("\nn ")) return null;
+  await cache?.put(key, Response.json(pets, {headers: {"Cache-Control": "max-age=300"}}));
+  return pets;
+}
+async function handleSighting() {
+  try { const pets = await petBoard(); return pets ? new Response(sightingWire(pets), {headers: WIRE}) : new Response("", {status: 502}); }
+  catch { return new Response("", {status: 502}); }
+}
+async function handleSightingPhoto(url, env) {
+  const id = url.searchParams.get("id") ?? "", none = (status) => new Response("", {status});
+  if (!/^[0-9a-f]{8}$/.test(id)) return none(400);
+  try {
+    const from = petPhoto((await petBoard())?.find((p) => p?.id?.startsWith(id + "-"))), cache = globalThis.caches?.default;
+    if (!from) return none(404);
+    const key = "https://joshuatree.jaybulb.com/api/sighting-photo/" + from.slice(PET_PHOTOS.length), headers = {"Content-Type": "image/jpeg", "Cache-Control": "max-age=86400"};
+    const kept = await cache?.match(key); if (kept) return new Response(kept.body, {headers});
+    const r = await fetch(from, {signal: AbortSignal.timeout(8000)});
+    if (!r.ok || !env?.IMAGES) return none(502);
+    const small = await (await env.IMAGES.input(r.body).transform({width: 480, height: 480, fit: "scale-down"}).output({format: "image/jpeg", quality: 70})).response().arrayBuffer();
+    if (!small.byteLength || small.byteLength > 60000) return none(502);
+    await cache?.put(key, new Response(small, {headers}));
+    return new Response(small, {headers});
+  } catch { return none(502); }
+}
+
 // Dev-kit waitlist: one email, one timestamp, key = email so a repeat
 // signup just overwrites its own row instead of growing the namespace.
 // WAITLIST_MAX_BODY guards against someone posting a huge JSON blob;
@@ -1336,6 +1389,8 @@ export default {
     if (url.pathname === "/api/bugle") return handleBugle();
     if (url.pathname === "/api/cartons") return handleCartons(url, ctx);
     if (url.pathname === "/api/costanza") return handleCostanza();
+    if (url.pathname === "/api/sighting") return handleSighting();
+    if (url.pathname === "/api/sighting/photo") return handleSightingPhoto(url, env);
     if (url.pathname === "/api/deals") return handleDeals(request, ctx);
     if (url.pathname === "/api/listen") return handleListen(request, env);
     if (url.pathname === "/api/mail/send") return handleMailSend(request, env);
@@ -1363,7 +1418,7 @@ export { bookrankWire, handleBooks };
 export { hikkoWire, hikkoText, handleHikko };
 export { eponymText, eponymWire, handleEponym };
 export { handleElah, ELAH_STEP };
-export { handleBugle, handleCartons, handleCostanza, costanzaWire, bugleParse, bugleWire, BUGLE_FEEDS };
+export { handleBugle, handleCartons, handleCostanza, costanzaWire, handleSighting, handleSightingPhoto, sightingWire, bugleParse, bugleWire, BUGLE_FEEDS };
 export { lexlyQuestions, lexlyText, lexlyCourseWire, lexlyQuestionWire, handleLexly, LEXLY_COURSES };
 export { handleWaitlistPost, handleWaitlistCount };
 export { handleMedia };
