@@ -174,8 +174,8 @@ try:
                 key("left"); key("up"); k0 = re.findall(r"launchpad: (\d+) ", uart())[-1:]
                 for _ in range(8): key("down")
                 for _ in range(COLS): key("right")
-                k1 = re.findall(r"launchpad: (\d+) ([\w ]+)\n", uart())[-1:]
-                if k0 != ["1"] or k1 != [(str(LP_SLOTS[-1]), "Plain")]: fails.append(f"selection did not stop at the edges: {k0} {k1}")
+                k1 = sel(LP_SLOTS[-1], "Plain", "the last edge")   # waits: a slow runner reads the last key late
+                if k0 != ["1"] or not k1: fails.append(f"selection did not stop at the edges: {k0}")
                 else: print("  ok: the selection stops at the first and last cell")
                 if not click(30, 490, "launchpad close"): pass
                 elif region(base, *box) != region(shot(), *box): fails.append("a click outside the card did not put the desktop back")
