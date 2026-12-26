@@ -100,6 +100,7 @@ async function handleProxy(request, env, ctx) {
     if (targetUrl.pathname === "/api/books") return handleBooks();
     if (targetUrl.pathname === "/api/lexly") return handleLexly(targetUrl);
     if (targetUrl.pathname === "/api/hikko") return handleHikko();
+    if (targetUrl.pathname === "/api/eponym") return handleEponym(targetUrl);
     if (targetUrl.pathname === "/api/deals") return handleDeals(request, ctx); // the guest's request rides the visitor's own browser fetch, so request.cf is the visitor
     // v1.6.12: kernel/chat_face.h's chat_face_load fetches Samantha's Chat
     // face frames (idle-0..5.jpg, talk-0..11.jpg) over the same plain-HTTP
@@ -779,6 +780,46 @@ async function handleHikko() {
   return new Response(wire, {headers: WIRE});
 }
 
+// Eponym (30.42.0): one word's meanings and where it came from, from the real app's public API, which reads Wiktionary. Wire:
+//   "have 1", "word W", up to eight "d POS|meaning", up to ten "o LANGUAGE|old word|relation" nearest first, or "have 0" for
+// a word it does not have. ASCII only, as the OS draws it: old letters are spelled out (ash as ae, thorn as th, Greek in Latin letters).
+const EPONYM_API = "https://eponym.jaybulb.com/api/word/";
+const EPONYM_LANGS = {"enm": "Middle English", "ang": "Old English", "gmw-pro": "Proto-West Germanic", "gem-pro": "Proto-Germanic", "ine-pro": "Proto-Indo-European", "la": "Latin", "la-med": "Medieval Latin", "NL.": "New Latin", "grc": "Ancient Greek", "gkm": "Byzantine Greek", "fro": "Old French", "fr": "French", "frm": "Middle French", "non": "Old Norse", "nl": "Dutch", "de": "German", "es": "Spanish", "it": "Italian", "itc-pro": "Proto-Italic", "ar": "Arabic", "sa": "Sanskrit", "la-new": "New Latin", "la-lat": "Late Latin", "LL.": "Late Latin", "la-vul": "Vulgar Latin", "la-ecc": "Ecclesiastical Latin", "ML.": "Medieval Latin", "frk": "Frankish", "xno": "Anglo-Norman", "dum": "Middle Dutch", "gml": "Middle Low German", "goh": "Old High German", "gmh": "Middle High German", "sla-pro": "Proto-Slavic", "cel-pro": "Proto-Celtic", "grk-pro": "Proto-Hellenic", "iir-pro": "Proto-Indo-Iranian"};
+const EPONYM_LETTERS = {"\u00e6": "ae", "\u00c6": "Ae", "\u0153": "oe", "\u00fe": "th", "\u00de": "Th", "\u00f0": "d", "\u00d0": "D", "\u00f8": "o", "\u00d8": "O", "\u00df": "ss", "\u0142": "l", "\u0111": "d",
+  "\u0259": "e", "\u014b": "ng", "\u021d": "gh", "\u01bf": "w", "\u0263": "g", "\u03b8": "th", "\u03c6": "ph", "\u03c7": "kh", "\u03c8": "ps", "\u03b7": "e", "\u03c9": "o", "\u03c2": "s", "\u03bf": "o",
+  "\u2013": "-", "\u2014": "-", "\u2026": "...", ...Object.fromEntries([..."\u03b1\u03b2\u03b3\u03b4\u03b5\u03b6\u03b9\u03ba\u03bb\u03bc\u03bd\u03be\u03c0\u03c1\u03c3\u03c4\u03c5"].map((c, i) => [c, "abgdeziklmnxprsty"[i]]))};
+function eponymText(v, max) {
+  if (typeof v !== "string") return "";
+  const s = [...v.normalize("NFD").replace(/[\u0391-\u03a9]/g, c => c.toLowerCase())].map(c => EPONYM_LETTERS[c] ?? c).join("");
+  const t = wireText(s.replace(/\|/g, "/"), 100000).trim();
+  return t.length <= max ? t : t.slice(0, max - 3).replace(/\s+\S*$/, "").trim() + "...";
+}
+function eponymWire(d) {
+  const word = eponymText(d?.word, 40), defs = [], from = [];
+  for (const g of Array.isArray(d?.definitions) ? d.definitions : [])
+    for (const x of (Array.isArray(g?.definitions) ? g.definitions : []).slice(0, 3)) {
+      const t = eponymText(x, 180);
+      if (t && defs.length < 8) defs.push(`d ${eponymText(g.pos, 16) || "Word"}|${t}`);
+    }
+  for (const e of (Array.isArray(d?.etymology) ? d.etymology : []).slice(0, 10)) {
+    const lang = eponymText(EPONYM_LANGS[e?.langCode] ?? EPONYM_NAMES.of(e?.langCode), 28), old = eponymText(e?.ancestor, 36);
+    if (lang && /[a-z]/i.test(old)) from.push(`o ${lang}|${old}|${["inherited", "derived", "borrowed"].includes(e.relation) ? e.relation : "from"}`);
+  }
+  return word && defs.length + from.length ? ["have 1", `word ${word}`, ...defs, ...from].join("\n") + "\n" : "have 0\n";
+}
+const EPONYM_NAMES = {of(code) { try { const n = new Intl.DisplayNames(["en"], {type: "language"}).of(code); return n === code ? "" : n; } catch { return ""; } }};
+async function handleEponym(url) {
+  const w = (url.searchParams.get("w") ?? "").trim().toLowerCase();
+  if (!/^[a-z][a-z' -]{0,39}$/.test(w)) return new Response("", {status: 400});
+  let d;
+  try {
+    const r = await fetch(EPONYM_API + encodeURIComponent(w), {signal: AbortSignal.timeout(10000), cf: {cacheTtl: 3600, cacheEverything: true}});
+    if (!r.ok) return new Response("", {status: 502});
+    d = await r.json();
+  } catch { return new Response("", {status: 502}); }
+  return new Response(eponymWire(d), {headers: WIRE});
+}
+
 // Dev-kit waitlist: one email, one timestamp, key = email so a repeat
 // signup just overwrites its own row instead of growing the namespace.
 // WAITLIST_MAX_BODY guards against someone posting a huge JSON blob;
@@ -1106,6 +1147,7 @@ export default {
     if (url.pathname === "/api/books") return handleBooks();
     if (url.pathname === "/api/lexly") return handleLexly(url);
     if (url.pathname === "/api/hikko") return handleHikko();
+    if (url.pathname === "/api/eponym") return handleEponym(url);
     if (url.pathname === "/api/deals") return handleDeals(request, ctx);
     if (url.pathname === "/api/listen") return handleListen(request, env);
     if (url.pathname === "/api/mail/send") return handleMailSend(request, env);
@@ -1131,6 +1173,7 @@ export { isAllowedTarget, handleProxy, ALLOWED_HOSTS };
 export { stockWire, handleStocks, handleWeather, trendWire, handleTrend, moodWire, handleMood, quakesWire, handleQuakes, wxalertsWire, handleWxAlerts };
 export { bookrankWire, handleBooks };
 export { hikkoWire, hikkoText, handleHikko };
+export { eponymText, eponymWire, handleEponym };
 export { lexlyQuestions, lexlyText, lexlyCourseWire, lexlyQuestionWire, handleLexly, LEXLY_COURSES };
 export { handleWaitlistPost, handleWaitlistCount };
 export { handleMedia };
