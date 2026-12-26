@@ -32,12 +32,18 @@
  */
 #include "jtsys.h"
 #include "libjt/text.h"
+#include "libjt/hires.h"
 
-#define BG    0x00FAF8F6 /* GUI_BG */
-#define ROW   0x00F1EDE7
-#define SEL   0x00E2D8CC
-#define INK   0x001C1C1E
-#define HINT  0x0075726E
+#if defined(__i386__)   /* 30.41.0: each colour is a pair, Dark's first, as in Coda; the PC has no JT_SYS_THEME, so it stays Light */
+#define dark 0
+#else
+static int dark JT_DATA;
+#endif
+#define BG    (dark ? 0x001C1C1Eu : 0x00FAF8F6u) /* GUI_BG */
+#define ROW   (dark ? 0x002C2C2Eu : 0x00F1EDE7u)
+#define SEL   (dark ? 0x003A3A3Cu : 0x00E2D8CCu)
+#define INK   (dark ? 0x00F5F5F7u : 0x001C1C1Eu)
+#define HINT  (dark ? 0x00AEAEB2u : 0x0075726Eu)
 
 #define BR_LIST_X  20
 #define BR_LIST_W  220
@@ -61,8 +67,8 @@ static const BrBook BR_BOOKS[] = {
 #define BR_COUNT ((int)(sizeof(BR_BOOKS) / sizeof(BR_BOOKS[0])))
 #define BR_LIVE_MAX 12
 #define BR_PATH "/api/books"
-#define BARFULL  0x002F7B4F
-#define BAREMPTY 0x00E8E6E1
+#define BARFULL  (dark ? 0x0032D74Bu : 0x002F7B4Fu)
+#define BAREMPTY (dark ? 0x003A3A3Cu : 0x00E8E6E1u)
 
 static struct jt_window_info win JT_DATA = {0, 0, 0, 0};
 static char br_body[4096] JT_DATA;                 /* the reply, parsed in place */
@@ -73,16 +79,7 @@ static int br_total JT_DATA = 0;                   /* the real shelf's size; 0 =
 static int br_sel JT_DATA = 0;
 static int br_top JT_DATA = 0;                     /* first row shown in the list */
 
-static void rect(int x, int y, int w, int h, unsigned c) {
-    if (x < 0) { w += x; x = 0; }
-    if (y < 0) { h += y; y = 0; }
-    if (x + w > (int)win.width)  w = (int)win.width - x;
-    if (y + h > (int)win.height) h = (int)win.height - y;
-    for (int yy = 0; yy < h; yy++) {
-        unsigned *row = win.pixels + (unsigned)(y + yy) * win.width + (unsigned)x;
-        for (int xx = 0; xx < w; xx++) row[xx] = c;
-    }
-}
+static void rect(int x, int y, int w, int h, unsigned c) { jt_fill(&win, x, y, w, h, c); }   /* 30.41.0: hires.h, logical pixels, sharp at scale 2 */
 static void text(const char *s, int x, int y, unsigned fg) { jt_text_draw(&win, JT_FACE_BODY, x, y, fg, s); }
 
 /* Copy s into out (cap bytes), cutting with "..." so it fits maxw pixels. */
@@ -217,6 +214,9 @@ static void br_scroll(void) { /* keep the selection inside the visible rows */
 }
 
 static void br_draw(void) {
+#if !defined(__i386__)
+    dark = jt_dark();
+#endif
     rect(0, 0, (int)win.width, (int)win.height, BG);
     br_scroll();
 
@@ -287,7 +287,7 @@ static void br_draw(void) {
 __attribute__((section(".text.start"), used))
 void _start(int argc, char **argv) {
     (void)argc; (void)argv;
-    if (jt_window_open(&win) != 0 || !win.pixels) {
+    if (jt_window_open_hires(&win) != 0 || !win.pixels) {
         jt_write(2, "bookrank: no window\n", 21);
         jt_exit(1);
     }
@@ -316,6 +316,9 @@ void _start(int argc, char **argv) {
             int r = jt_window_poll(&ev, flags);
             if (r == 1 && jt_window_resized(&ev, &win)) { br_draw(); flags = JT_POLL_PRESENT; continue; } /* JT_EV_RESIZE: remapped, repaint at the new size */
             flags = 0;
+#if !defined(__i386__)
+            if (r == -11 && jt_dark() != dark) { br_draw(); flags = JT_POLL_PRESENT; continue; }   /* Auto turned the theme */
+#endif
             if (r == -11 /* -EAGAIN */) { jt_sched_yield(); continue; }
             if (r != 1) break;
         }
@@ -335,8 +338,9 @@ void _start(int argc, char **argv) {
             if (vy >= BR_LIST_TOP && vx >= BR_LIST_X && vx < BR_LIST_X + BR_LIST_W) {
                 int k = (vy - BR_LIST_TOP) / BR_ITEM_H;
                 if (k < br_visible()) br_sel = br_top + k;
-                else break;
-            } else break; /* titlebar X or off the app */
+                else { flags = JT_POLL_PRESENT; continue; }
+            } else if (jt_click_out(&ev, &win)) break; /* titlebar X or off the app */
+            else { flags = JT_POLL_PRESENT; continue; }
         } else {
             flags = JT_POLL_PRESENT;
             continue;

@@ -26,12 +26,18 @@
  */
 #include "jtsys.h"
 #include "libjt/text.h"
+#include "libjt/hires.h"
 
-#define BG    0x00FAF8F6 /* GUI_BG */
-#define INK   0x001C1C1E
-#define HINT  0x0075726E
-#define ROWBG 0x00F1EDE7
-#define SELBG 0x00E2D8CC
+#if defined(__i386__)   /* 30.41.0: each colour is a pair, Dark's first, as in Coda; the PC has no JT_SYS_THEME, so it stays Light */
+#define dark 0
+#else
+static int dark JT_DATA;
+#endif
+#define BG    (dark ? 0x001C1C1Eu : 0x00FAF8F6u) /* GUI_BG */
+#define INK   (dark ? 0x00F5F5F7u : 0x001C1C1Eu)
+#define HINT  (dark ? 0x00AEAEB2u : 0x0075726Eu)
+#define ROWBG (dark ? 0x002C2C2Eu : 0x00F1EDE7u)
+#define SELBG (dark ? 0x003A3A3Cu : 0x00E2D8CCu)
 
 typedef struct { const char *name, *pitch, *plan, *cat; } sj_idea_t; /* cat is empty for a demo idea */
 
@@ -67,16 +73,7 @@ static int sj_order[SJ_LIVE_MAX] JT_DATA;          /* sj_order[0] is the top-vot
 static int sj_sel JT_DATA = 0;                     /* selected position in sj_order */
 static int sj_top JT_DATA = 0;                     /* first row shown in the list */
 
-static void rect(int x, int y, int w, int h, unsigned c) {
-    if (x < 0) { w += x; x = 0; }
-    if (y < 0) { h += y; y = 0; }
-    if (x + w > (int)win.width)  w = (int)win.width - x;
-    if (y + h > (int)win.height) h = (int)win.height - y;
-    for (int yy = 0; yy < h; yy++) {
-        unsigned *row = win.pixels + (unsigned)(y + yy) * win.width + (unsigned)x;
-        for (int xx = 0; xx < w; xx++) row[xx] = c;
-    }
-}
+static void rect(int x, int y, int w, int h, unsigned c) { jt_fill(&win, x, y, w, h, c); }   /* 30.41.0: hires.h, logical pixels, sharp at scale 2 */
 static int text(const char *s, int x, int y, unsigned fg) { /* returns the x after the last glyph */
     return jt_text_draw(&win, JT_FACE_BODY, x, y, fg, s);
 }
@@ -152,6 +149,9 @@ static int sj_wrap(const char *s, int x, int y, int max_w, int max_h, unsigned f
 }
 
 static void sj_draw(void) {
+#if !defined(__i386__)
+    dark = jt_dark();
+#endif
     int w = (int)win.width, h = (int)win.height;
     rect(0, 0, w, h, BG);
     sj_scroll();
@@ -274,7 +274,7 @@ static void sj_fetch(void) {
 __attribute__((section(".text.start"), used))
 void _start(int argc, char **argv) {
     (void)argc; (void)argv;
-    if (jt_window_open(&win) != 0 || !win.pixels) {
+    if (jt_window_open_hires(&win) != 0 || !win.pixels) {
         jt_write(2, "hikko: no window\n", 17);
         jt_exit(1);
     }
@@ -287,6 +287,10 @@ void _start(int argc, char **argv) {
         jt_write(1, line, (unsigned)l);
     }
 
+    struct jt_event ev;
+    rect(0, 0, (int)win.width, (int)win.height, BG);
+    text("Loading ideas...", 20, 12, HINT);   /* 30.41.0: a first frame before the network round trip, as the others do */
+    int pending = jt_window_poll(&ev, JT_POLL_PRESENT) == 1; /* an event this early is kept, not lost */
     sj_fetch();
     for (int i = 0; i < sj_n; i++) sj_order[i] = i;
     sj_sel = 0; sj_top = 0;
@@ -299,10 +303,13 @@ void _start(int argc, char **argv) {
 
     unsigned flags = JT_POLL_PRESENT;
     for (;;) {
-        struct jt_event ev;
-        int r = jt_window_poll(&ev, flags);
+        int r = pending ? 1 : jt_window_poll(&ev, flags);
+        pending = 0;
         if (r == 1 && jt_window_resized(&ev, &win)) { sj_draw(); flags = JT_POLL_PRESENT; continue; } /* JT_EV_RESIZE: remapped, repaint at the new size */
         flags = 0;
+#if !defined(__i386__)
+        if (r == -11 && jt_dark() != dark) { sj_draw(); flags = JT_POLL_PRESENT; continue; }   /* Auto turned the theme */
+#endif
         if (r == -11 /* -EAGAIN */) { jt_sched_yield(); continue; }
         if (r != 1) break;
 

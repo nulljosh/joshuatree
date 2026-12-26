@@ -35,16 +35,22 @@
  */
 #include "jtsys.h"
 #include "libjt/text.h"
+#include "libjt/hires.h"
 
 typedef unsigned int u32;
 
-#define BG      0x00F4F7FBu /* the web app's light page */
-#define INK     0x00232338u /* house ink */
-#define MUTED   0x005C6B7Du /* the web app's dim text */
+#if defined(__i386__)   /* 30.41.0: each colour is a pair, Dark's first, as in Coda; the PC has no JT_SYS_THEME, so it stays Light */
+#define dark 0
+#else
+static int dark JT_DATA;
+#endif
+#define BG      (dark ? 0x0012161Eu : 0x00F4F7FBu) /* the web app's light page */
+#define INK     (dark ? 0x00F2F5FBu : 0x00232338u) /* house ink */
+#define MUTED   (dark ? 0x00A9B4C6u : 0x005C6B7Du) /* the web app's dim text */
 #define ACCENT  0x003F6FD8u /* the web app's own light-theme accent: also the icon's circle blue */
-#define PANEL   0x00DBE6F7u /* idle button, the web app's circle tint */
-#define GUIDE   0x00E8EEF9u /* the disc the circle breathes inside */
-#define GUIDE_LN 0x00C4D3EEu
+#define PANEL   (dark ? 0x00243047u : 0x00DBE6F7u) /* idle button, the web app's circle tint */
+#define GUIDE   (dark ? 0x001B2434u : 0x00E8EEF9u) /* the disc the circle breathes inside */
+#define GUIDE_LN (dark ? 0x0033415Cu : 0x00C4D3EEu)
 #define WHITE   0x00FFFFFFu
 
 /* In, hold, out, hold in seconds: the web app's four presets. A 0 skips that phase. */
@@ -107,8 +113,16 @@ static void say(const char *s) { int n = 0; while (s[n]) n++; jt_write(1, s, (un
 
 /* Wall time in ms since launch: exact seconds from SYS_TIME, the part inside the second from the tick counter,
    whose rate is re-learned at every second boundary. Never goes backwards. */
-static u32 rtc_base JT_DATA = 0, rtc_last JT_DATA = 0, tk_at_sec JT_DATA = 0, tps JT_DATA = 0, wall_last JT_DATA = 0;
+static u32 tk_at_sec JT_DATA = 0, tps JT_DATA = 0;
 static int rtc_seen JT_DATA = 0;
+#if !defined(__i386__)
+static u32 wall_ms(void) {   /* 30.41.0: the Pi's ticks are its own counter at exactly 100 a second, and its clock stands at 0 until the network sets it */
+    struct jt_tasks t; jt_tasks(&t, -1);
+    if (!rtc_seen) { rtc_seen = 1; tk_at_sec = t.ticks; tps = 100; }
+    return (t.ticks - tk_at_sec) * 10u;
+}
+#else
+static u32 rtc_base JT_DATA = 0, rtc_last JT_DATA = 0, wall_last JT_DATA = 0;
 static u32 wall_ms(void) {
     struct jt_tasks t; jt_tasks(&t, -1);
     unsigned rtc = 0; jt_time(&rtc);
@@ -124,21 +138,14 @@ static u32 wall_ms(void) {
     wall_last = w;
     return w;
 }
+#endif
 
 /* ---------- drawing, all into the back buffer cv ---------- */
-static void rect(int x, int y, int w, int h, u32 c) {
-    if (x < 0) { w += x; x = 0; }
-    if (y < 0) { h += y; y = 0; }
-    if (x + w > (int)cv.width)  w = (int)cv.width - x;
-    if (y + h > (int)cv.height) h = (int)cv.height - y;
-    for (int yy = 0; yy < h; yy++) {
-        u32 *row = cv.pixels + (u32)(y + yy) * cv.width + (u32)x;
-        for (int xx = 0; xx < w; xx++) row[xx] = c;
-    }
-}
+static void rect(int x, int y, int w, int h, u32 c) { jt_fill(&cv, x, y, w, h, c); }   /* 30.41.0: hires.h, logical pixels; blend, disc and rrect work in device pixels, so the circle is round at scale 2 */
+#define K jt_scale(&cv)
 static void blend(int x, int y, u32 c, u32 a) { /* a: 0..255 coverage of colour c over what is there */
-    if (x < 0 || y < 0 || x >= (int)cv.width || y >= (int)cv.height || !a) return;
-    u32 *p = &cv.pixels[(u32)y * cv.width + (u32)x];
+    if (x < 0 || y < 0 || x >= (int)cv.width * K || y >= (int)cv.height * K || !a) return;
+    u32 *p = &cv.pixels[(u32)y * cv.width * (u32)K + (u32)x];
     u32 d = *p, o = 0;
     for (int s = 0; s <= 16; s += 8) {
         u32 dc = (d >> s) & 255u, sc = (c >> s) & 255u;
@@ -149,6 +156,7 @@ static void blend(int x, int y, u32 c, u32 a) { /* a: 0..255 coverage of colour 
 /* Anti-aliased disc, radius in sixteenths of a pixel (smooth growth between whole pixels). Pixel (cx,cy) is the centre. */
 static void disc(int cx, int cy, int r16, u32 c) {
     if (r16 <= 0) return;
+    cx *= K; cy *= K; r16 *= K;
     int R = (r16 + 15) / 16 + 1;
     u32 in16 = r16 > 8 ? (u32)(r16 - 8) : 0, out16 = (u32)(r16 + 8);
     int a_in = (int)(in16 * in16 / 256u), a_out = (int)(out16 * out16 / 256u);
@@ -159,7 +167,7 @@ static void disc(int cx, int cy, int r16, u32 c) {
         int ix2 = a_in - dy * dy;
         int ins = (in16 && ix2 >= 0) ? (int)isqrt32((u32)ix2) : -1;
         int y = cy + dy;
-        if (ins >= 0) rect(cx - ins, y, 2 * ins + 1, 1, c);
+        if (ins >= 0) jt_fill_dev(&cv, cx - ins, y, 2 * ins + 1, 1, c);
         for (int dx = -ox; dx <= ox; dx++) {
             if (dx >= -ins && dx <= ins) { dx = ins; continue; }
             u32 d16 = isqrt32((u32)(dx * dx + dy * dy) * 256u);
@@ -175,6 +183,7 @@ static void rrect(int x, int y, int w, int h, int rad, u32 c) {
     rect(x + rad, y, w - 2 * rad, h, c);
     rect(x, y + rad, rad, h - 2 * rad, c);
     rect(x + w - rad, y + rad, rad, h - 2 * rad, c);
+    x *= K; y *= K; w *= K; h *= K; rad *= K;
     for (int k = 0; k < 4; k++) {
         int ox = (k & 1) ? x + w - rad : x, oy = (k & 2) ? y + h - rad : y;
         int ccx = (k & 1) ? ox : ox + rad - 1, ccy = (k & 2) ? oy : oy + rad - 1;
@@ -257,8 +266,18 @@ static void button(const int *r, const char *label, const char *sub, int on) {
     }
 }
 
-static void draw(void) {
+static void canvas(void) {   /* the PC draws in its own buffer first; the Pi shows a frame only when it is handed over, so it draws in the window */
+#if defined(__i386__)
     cv.width = win.width; cv.height = win.height; cv.pitch = win.width;
+#else
+    cv = win;
+#endif
+}
+static void draw(void) {
+#if !defined(__i386__)
+    dark = jt_dark();
+#endif
+    canvas();
     layout();
     int w = (int)cv.width, h = (int)cv.height;
     rect(0, 0, w, h, BG);
@@ -309,8 +328,10 @@ static void draw(void) {
     text_c(JT_FACE_BODY, w / 2, h - 28, MUTED, keys);
 
     /* the whole frame goes over the window in one quick pass */
+#if defined(__i386__)
     u32 cnt = win.width * win.height;
     for (u32 i = 0; i < cnt; i++) win.pixels[i] = cv.pixels[i];
+#endif
 }
 
 /* One serial line per phase start, with the exact boundary time. Called every loop with the current exercise time. */
@@ -356,7 +377,7 @@ static int hit(const int *r, int x, int y) { return x >= r[0] && y >= r[1] && x 
 __attribute__((section(".text.start"), used))
 void _start(int argc, char **argv) {
     (void)argc; (void)argv;
-    if (jt_window_open(&win) != 0 || !win.pixels) {
+    if (jt_window_open_hires(&win) != 0 || !win.pixels) {
         jt_write(2, "windgate: no window\n", 20);
         jt_exit(1);
     }
@@ -365,6 +386,7 @@ void _start(int argc, char **argv) {
         cat(line, &n, "windgate: ring-3 window "); catu(line, &n, win.width); cat(line, &n, "x"); catu(line, &n, win.height); cat(line, &n, "\n");
         jt_write(1, line, (unsigned)n);
     }
+#if defined(__i386__)
     {   /* the back buffer lives on the SYS_BRK heap */
         unsigned base = (unsigned)jt_brk(0), need = (BB_BYTES + 4095u) & ~4095u;
         if (win.width * win.height * 4u > BB_BYTES) { jt_write(2, "windgate: window too big\n", 25); jt_exit(1); }
@@ -372,7 +394,8 @@ void _start(int argc, char **argv) {
         if (top >= 0xFFFFF000u || top < base + need) { jt_write(2, "windgate: no heap\n", 18); jt_exit(1); }
         cv.pixels = (u32 *)base;
     }
-    cv.width = win.width; cv.height = win.height; cv.pitch = win.width;
+#endif
+    canvas();
     layout();
     {   /* where everything is, so the check clicks and measures without re-deriving the layout */
         char line[200]; int n = 0;
@@ -432,6 +455,10 @@ void _start(int argc, char **argv) {
             continue;
         }
         if (r != -11 /* -EAGAIN */) break;
+#if !defined(__i386__)
+        if (jt_dark() != dark) next = 0, draw(), flags = JT_POLL_PRESENT;   /* Auto turned the theme */
+        else
+#endif
         if (running && now >= next) { draw(); flags = JT_POLL_PRESENT; next = now + 40; }
         else jt_sched_yield();
     }

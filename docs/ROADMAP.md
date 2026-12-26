@@ -46,13 +46,12 @@ By model, hardest first, so a session can pick what suits it:
 
 ### Every app of ours
 
-Joshua, 2026-12-26: "all our apps should be there. fully compatible." Counted that day at 30.40.0, against the 38 apps on App Store Connect: 10 are on the Pi, 6 more are on the PC only, 22 are on neither.
+Joshua, 2026-12-26: "all our apps should be there. fully compatible." Counted that day at 30.41.0, against the 38 apps on App Store Connect: 16 are on the Pi and the PC, 22 are on neither.
 
 What is in the way, in order:
 
-1. **Apps on the Pi cannot fetch** [Opus]. `JT_SYS_HTTP_GET` (387) exists on the PC only. Epiphany, Scrounger, Patois, Kernel and Melete wait on it. The Pi has the network stack; the call is missing. Check: a new Pi check that fetches from a stand-in server while the desktop keeps moving.
-2. **No sign-in for apps** [Opus]. A POST and one jaybulb.com sign-in for every app, or nothing you own (Epiphany's holdings, Patois's progress, Talli's claims) can show up here.
-3. **The apps themselves**, one MINOR each.
+1. **No sign-in for apps** [Opus]. A POST and one jaybulb.com sign-in for every app, or nothing you own (Epiphany's holdings, Patois's progress, Talli's claims) can show up here. Fetching is done: apps on the Pi can since 30.41.0.
+2. **The apps themselves**, one MINOR each.
 
 On the Pi, and what each still lacks:
 
@@ -70,28 +69,30 @@ On the Pi, and what each still lacks:
 | Samantha | an answer when the hosted service misses |
 | Vancouver Vice (not on the store) | a smooth run, gun models, shot effects; 96 commits since |
 
-On the PC only, so not on the Pi:
+On the Pi since 30.41.0, all smaller than the real app:
 
-| App | Needs to reach the Pi | Lacks even on the PC |
-|---|---|---|
-| Epiphany | the fetch call | the map, accounts, news, options, the synced brokerage |
-| Scrounger | the fetch call | saved searches, the map, categories, deal reasons |
-| Patois | the fetch call | lessons, the chess board, accounts; 80 of 151 courses |
-| Kernel | the fetch call | chapter summaries, the reader, the player: it is only the ranked shelf |
-| Melete | the fetch call | votes that count, briefs, accounts |
-| Airwell | a build and a check | meditations, a custom pattern, sound |
-| Fieldbook, Portfolio, jmux, Contacts (not on the store) | a build and a check | jmux: its agent features do not apply here |
+| App | Lacks |
+|---|---|
+| Epiphany | the map, accounts, news, options, the synced brokerage |
+| Scrounger | saved searches, the map, categories, deal reasons |
+| Patois | lessons, the chess board, accounts; 80 of 151 courses |
+| Kernel | chapter summaries, the reader, the player: it is only the ranked shelf |
+| Melete | votes that count, briefs, accounts |
+| Airwell | meditations, a custom pattern, sound |
+| Fieldbook, Portfolio, Contacts (not on the store) | nothing known |
+
+On the PC only: jmux. Its panes run the PC's shell call, which the Pi does not have.
 
 On neither, by what they would take:
 
 - **Small, works offline**: Eponym (dictionary), Plain (editor; Notes is close), Pan (grapher), Elah (Books already finds, lists and opens Bible chapters; it needs the other eight Bibles).
-- **Small, needs the fetch call**: Bugle (feeds), Cartons (parcels), Co-Stanza (poems), Sighting (pets).
+- **Small, needs the network**: Bugle (feeds), Cartons (parcels), Co-Stanza (poems), Sighting (pets).
 - **Needs sign-in**: Talli, Comfrey, Mailbag (Mail already signs in), Temida, Doorstock, Cyllene, Trippy.
 - **Needs a map drawn here first**: Atlin, Flamingo.
 - **Echo**: the Pi already hears offline (`stt.c`); it needs a window that records and keeps the text.
 - **Big, or rewrites**: Gastown, Davey, Lantern Jack and Ringtails. A Godot game cannot run here, so Lantern Jack would be written again, as Vice was.
 
-Next: the fetch call, then Epiphany on the Pi.
+Next: the small ones that work offline, Eponym first, then sign-in.
 
 ### Version plan
 
@@ -119,6 +120,7 @@ Where this goes, one major version at a time. 1 to 20 have shipped (see Shipped)
 - **24.1.0, the first step toward 25 (2026-12-10).** jtboot (`arch/arm64/boot0.c`), a first stage that runs before the kernel, checks `JT/OS.IMG` against `OS.SIG` (the same `appsig_os_ok` `update` uses) on every start, and never runs a kernel that fails: a flipped byte is refused and the last good `OS.OLD` starts instead, or nothing does. A new kernel (`OS.NEW`) gets one try under `OS.TRY`, which the kernel clears after its settling time (`update.c`); a kernel that crashes or hangs leaves it, and the next start puts `OS.OLD` back. QEMU virt for now (`arm64-jtboot-check.py`, five boots); next, `update` staging for it and the Pi's build.
 - **24.2.0, jtboot for the Pi (2026-12-11).** `pi-jtboot.img`: the same first stage for the board, linked at 0x1F000000 (config.txt's `kernel_address`), reading the card through `emmc.c`, the card clock from the firmware's mailbox, printing on the mini UART, and keeping cores 1 to 3 on the firmware's spin table so the kernel starts them as before. It loads `kernel8.img` from `JT/OS.IMG` to 0x80000 only after its signature checks. `arm64-jtboot-check.py` boots it on QEMU's raspi4b: a signed kernel starts with all four cores, a flipped byte is refused and `OS.OLD` starts. TESTING step 101 is the board's turn. Next: `update` stages for jtboot.
 - **30.11.0, type it by saying it (2026-12-20).** 40's second slice. "type Buy milk" or "dictate Dear Ann, I am late" types the words into the app in front, a key at a time, fed past the app's 16-event queue so a long line is never cut. "type of cloud" stays a question. Check: `tools/checks/arm64-press-check.py` (a note filled and saved by voice) and `sam-local-check.py`.
+- **30.41.0, our own apps on the Pi (2026-12-26).** Epiphany, Scrounger, Patois, Kernel, Melete, Fieldbook, Airwell, Portfolio and Contacts were on the PC only, because apps on the Pi could not fetch. They can now, from our own site, and the desktop keeps moving meanwhile. A click on an empty part of a window no longer closes five of them. Not tried on a board yet. Check: `arm64-ourapps-check.py`; the board half is TESTING step 181.
 - **30.40.0, Voxel, a building game (2026-12-24).** The Pi had no game where you build. Voxel is an island of blocks: walk it, dig blocks out and put eight kinds down. The island is not saved yet and the app has no icon of its own. Checks: `arm64-voxel-check.py`, `voxel-host-check.sh`.
 - **30.40.0, Ho Ho Horde (2026-12-25).** The Christmas game made of Joshua's other games: light twelve houses before midnight, and behind each door is fifteen seconds of a different one. The same core as the Mac, Windows, Linux and web builds, to the pixel. Check: `arm64-hohohorde-check.py`.
 - **30.40.0, Chat says when a sign-in is needed (2026-12-24).** On the PC, a service that wants a sign-in got the same words as a broken one. Chat now says a sign-in is needed and to try another model. Check: `chat-samantha-check.py`.

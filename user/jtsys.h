@@ -456,6 +456,11 @@ static inline int jt_wrap(const char *s, int x, int y, int max_w, int line_h, in
     return lines;
 }
 static inline int jt_window_poll(struct jt_event *ev, unsigned flags) { return jt_syscall(JT_SYS_WINDOW_POLL, (jt_arg)ev, flags, 0); }
+/* 30.41.0: a click that landed outside the app's own content: the PC sends its red dot and the dock that way. A click on an empty
+   part of the window is not one, and must not close the app. */
+static inline int jt_click_out(const struct jt_event *ev, const struct jt_window_info *info) {
+    return ev->a < 0 || ev->b < 0 || ev->a >= (int)info->width || ev->b >= (int)info->height;
+}
 /* Resize helper, the app's two lines: after a poll, `if (r == 1 && jt_window_resized(&ev, &win)) { draw(); flags = JT_POLL_PRESENT; continue; }`.
    Returns 1 when ev was JT_EV_RESIZE and re-opening the window gave *info a buffer
    of the new size (the app must redraw all of it: the new buffer starts zeroed), else 0.

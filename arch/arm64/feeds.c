@@ -47,6 +47,21 @@ static int get(const char *url, char **body, unsigned *n) {
     return st;
 }
 
+/* 30.41.0: an app's own GET (app_net.h, which has checked the path): the bytes put in out, or -errno as the PC answers. */
+int feeds_get(const char *path, char *out, unsigned cap) {
+    char url[sizeof FEEDS_HOST + 128]; unsigned k = 0;
+    for (const char *p = FEEDS_HOST; *p; p++) url[k++] = *p;
+    while (*path && k < sizeof url - 1) url[k++] = *path++;
+    url[k] = 0;
+    unsigned long mark = heap_mark();
+    char *body = 0; unsigned n = 0;
+    int st = get(url, &body, &n);
+    if (n > cap) n = cap;
+    if (st == 200 && body) for (unsigned i = 0; i < n; i++) out[i] = body[i];
+    heap_release(mark);
+    return st == 200 ? (int)n : st >= 100 && st <= 599 ? -st : -5;
+}
+
 static char *put(char *o, const char *end, unsigned v) {
     char t[12]; int n = 0;
     do t[n++] = (char)('0' + v % 10); while ((v /= 10) && n < 11);

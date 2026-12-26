@@ -113,14 +113,14 @@ static void spot_go(int kind, int at) {
 }
 /* 4.1.2: the Launchpad, the Apps tile's card. It reuses Spotlight's whole mechanism: spot_live, the saved pixels (spot_under, sized for
    the bigger of the two), spot_close's restore, and the SPOT_* slot table, so one list (spot_name, slots 1..SPOT_LAST) drives both. */
-#define LP_COLS 7                     /* 4.24.0: seven across keeps the entries (28 with Chess) to four rows */
+#define LP_COLS 9                     /* 30.41.0: nine across keeps 42 entries to five rows, on an 800 px screen too. ponytail: 45 fit; pages after that */
 /* The Finder is the Files tile (slot 1), so the grid has no cell for SPOT_FINDER, and (26.20.0) none for the Trash, which is
    no app: LP_N cells, slots 1..SPOT_LAST without those two. Spotlight still finds "finder" as Files (spot_paint). */
 #define LP_TRASH (GUI_ICON_COUNT - 1)
 #define LP_N (SPOT_LAST - 2)
 #define LP_ROWS ((LP_N + LP_COLS - 1) / LP_COLS)
 static int lp_slot(int k) { int s = k + 1; if (s >= LP_TRASH) s++; return s >= SPOT_FINDER ? s + 1 : s; }   /* cell k to its slot number */
-#define LP_CW 86                      /* a cell: the icon over its name */
+#define LP_CW 82                      /* a cell: the icon over its name */
 #define LP_CH 78
 #define LP_PAD 22
 #define LP_TOP 20
@@ -174,10 +174,11 @@ int lp_on_arm(int slot) {   /* the slot starts something here: a kernel-drawn wi
     }
     return 0;
 }
+static const unsigned char late_art[] = {20, 8, 12, 10, 14, 15, 27, 21, 16};   /* 30.41.0: Epiphany, Scrounger, Patois, Kernel, Melete, Fieldbook, Airwell, Portfolio, Contacts */
 int lp_art(int slot) {   /* the ICON_ART slot of an entry: a dock tile's own art, else the app's APPS[] art (Brick has none of its own: the apps glyph; 7.8.0 Settings is a dock tile with its own gear) */
     static const int order[GUI_ICON_COUNT] = GUI_DOCK_DEFAULT_ORDER;
     return slot < GUI_ICON_COUNT ? order[slot] : slot == GUI_ICON_COUNT ? 23 : slot == GUI_ICON_COUNT + 1 ? GUI_APPS_FOLDER : slot == SPOT_MUSIC ? 24 : slot == SPOT_BROWSER ? 19 : slot == SPOT_BOOKS ? 31
-         : slot == SPOT_FINDER ? 0 : slot == SPOT_GAME0 ? 30 : slot == SPOT_GAME0 + 1 ? 13 : slot == SPOT_GAME0 + 2 ? 26 : slot == SPOT_GAME0 + 3 ? 9 : slot == SPOT_GAME0 + 10 ? 25 : slot == SPOT_GAME0 + 11 ? 40 : slot == SPOT_GAME0 + 9 ? 29 : slot == SPOT_GAME0 + 12 ? 11 : slot == SPOT_GAME0 + 13 ? 41 : slot == SPOT_GAME0 + 14 ? 22 : slot == SPOT_GAME0 + 15 ? GUI_APPS_FOLDER /* 30.40.0: Voxel has no art yet, as Brick */ : slot == SPOT_GAME0 + 16 ? 42 : slot >= SPOT_GAME0 + 4 ? 32 + (slot - SPOT_GAME0 - 4) : 17;   /* 4.24.0: Solitaire to Snake are APPS 32 to 36, Chess 29 (16.0.0) */
+         : slot == SPOT_FINDER ? 0 : slot == SPOT_GAME0 ? 30 : slot == SPOT_GAME0 + 1 ? 13 : slot == SPOT_GAME0 + 2 ? 26 : slot == SPOT_GAME0 + 3 ? 9 : slot == SPOT_GAME0 + 10 ? 25 : slot == SPOT_GAME0 + 11 ? 40 : slot == SPOT_GAME0 + 9 ? 29 : slot == SPOT_GAME0 + 12 ? 11 : slot == SPOT_GAME0 + 13 ? 41 : slot == SPOT_GAME0 + 14 ? 22 : slot == SPOT_GAME0 + 15 ? GUI_APPS_FOLDER /* 30.40.0: Voxel has no art yet, as Brick */ : slot == SPOT_GAME0 + 16 ? 42 : slot >= SPOT_GAME0 + 17 ? late_art[slot - SPOT_GAME0 - 17] : slot >= SPOT_GAME0 + 4 ? 32 + (slot - SPOT_GAME0 - 4) : 17;   /* 4.24.0: Solitaire to Snake are APPS 32 to 36, Chess 29 (16.0.0) */
 }
 static void lp_tile(int icon, int x, int y, int size, unsigned under, int grey) {   /* one icon, the dock tile's art on the card (or its selection plate); grey draws it washed out */
     int pw = size * (int)window_scale();

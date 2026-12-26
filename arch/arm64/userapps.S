@@ -40,6 +40,15 @@
     app activity
     app voxel
     app hohohorde
+    app epiphany
+    app scrounger
+    app patois
+    app kernel
+    app melete
+    app fieldbook
+    app airwell
+    app portfolio
+    app contacts
     app lua
     app qjs
 /* 16.2.0: plankc, the Plank compiler, when the build is given it (make PLANKC_APP=PLANKC.APP, tools/plankapp.sh --plankc; release.yml
@@ -161,6 +170,15 @@ fpkeep_img_end:
 .Lname_activity: .asciz "activity"
 .Lname_voxel: .asciz "voxel"
 .Lname_hohohorde: .asciz "hohohorde"
+.Lname_epiphany: .asciz "epiphany"
+.Lname_scrounger: .asciz "scrounger"
+.Lname_patois: .asciz "patois"
+.Lname_kernel: .asciz "kernel"
+.Lname_melete: .asciz "melete"
+.Lname_fieldbook: .asciz "fieldbook"
+.Lname_airwell: .asciz "airwell"
+.Lname_portfolio: .asciz "portfolio"
+.Lname_contacts: .asciz "contacts"
 .Lname_lua: .asciz "lua"
 .Lname_qjs: .asciz "qjs"
 .Lname_plankc: .asciz "plankc"
@@ -197,6 +215,15 @@ user_apps:
     .quad .Lname_activity, activity_img, activity_img_end
     .quad .Lname_voxel, voxel_img, voxel_img_end   /* 30.40.0 */
     .quad .Lname_hohohorde, hohohorde_img, hohohorde_img_end   /* 30.40.0 */
+    .quad .Lname_epiphany, epiphany_img, epiphany_img_end
+    .quad .Lname_scrounger, scrounger_img, scrounger_img_end
+    .quad .Lname_patois, patois_img, patois_img_end
+    .quad .Lname_kernel, kernel_img, kernel_img_end
+    .quad .Lname_melete, melete_img, melete_img_end
+    .quad .Lname_fieldbook, fieldbook_img, fieldbook_img_end
+    .quad .Lname_airwell, airwell_img, airwell_img_end
+    .quad .Lname_portfolio, portfolio_img, portfolio_img_end
+    .quad .Lname_contacts, contacts_img, contacts_img_end
     .quad .Lname_lua, lua_img, lua_img_end
     .quad .Lname_qjs, qjs_img, qjs_img_end   /* 26.1.0: QuickJS */
 #ifdef PLANKC_APP

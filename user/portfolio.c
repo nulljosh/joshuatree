@@ -14,14 +14,20 @@
  */
 #include "jtsys.h"
 #include "libjt/text.h"
+#include "libjt/hires.h"
 
-#define BG    0x00FAF8F6 /* GUI_BG */
-#define INK   0x001C1C1E
-#define HINT  0x0075726E
-#define HEAD  0x00807468
-#define PLAIN 0x00403439
-#define LINK  0x00234A78
-#define SELBG 0x00EDE6DC
+#if defined(__i386__)   /* 30.41.0: each colour is a pair, Dark's first, as in Coda; the PC has no JT_SYS_THEME, so it stays Light */
+#define dark 0
+#else
+static int dark JT_DATA;
+#endif
+#define BG    (dark ? 0x001C1C1Eu : 0x00FAF8F6u) /* GUI_BG */
+#define INK   (dark ? 0x00F5F5F7u : 0x001C1C1Eu)
+#define HINT  (dark ? 0x00AEAEB2u : 0x0075726Eu)
+#define HEAD  (dark ? 0x00AEAEB2u : 0x00807468u)
+#define PLAIN (dark ? 0x00D8D8DCu : 0x00403439u)
+#define LINK  (dark ? 0x006CB0FFu : 0x00234A78u)
+#define SELBG (dark ? 0x003A3A3Cu : 0x00EDE6DCu)
 
 #define PF_KIND_APP    0
 #define PF_KIND_HEADER 1
@@ -53,16 +59,7 @@ static struct jt_window_info win JT_DATA = {0, 0, 0, 0};
 static int pf_sel JT_DATA = 0;    /* index into PF_ROWS, always an app row */
 static int pf_scroll JT_DATA = 0; /* first visible row */
 
-static void rect(int x, int y, int w, int h, unsigned c) {
-    if (x < 0) { w += x; x = 0; }
-    if (y < 0) { h += y; y = 0; }
-    if (x + w > (int)win.width)  w = (int)win.width - x;
-    if (y + h > (int)win.height) h = (int)win.height - y;
-    for (int yy = 0; yy < h; yy++) {
-        unsigned *row = win.pixels + (unsigned)(y + yy) * win.width + (unsigned)x;
-        for (int xx = 0; xx < w; xx++) row[xx] = c;
-    }
-}
+static void rect(int x, int y, int w, int h, unsigned c) { jt_fill(&win, x, y, w, h, c); }   /* 30.41.0: hires.h, logical pixels, sharp at scale 2 */
 static int text(const char *s, int x, int y, unsigned fg) { /* returns the x after the last glyph */
     return jt_text_draw(&win, JT_FACE_BODY, x, y, fg, s);
 }
@@ -108,6 +105,9 @@ static void pf_clamp_scroll(int vis_rows) {
 }
 
 static void pf_draw(void) {
+#if !defined(__i386__)
+    dark = jt_dark();
+#endif
     int w = (int)win.width, h = (int)win.height;
     int vis_rows = pf_vis_rows();
     pf_clamp_scroll(vis_rows);
@@ -137,7 +137,7 @@ static void pf_draw(void) {
 __attribute__((section(".text.start"), used))
 void _start(int argc, char **argv) {
     (void)argc; (void)argv;
-    if (jt_window_open(&win) != 0 || !win.pixels) {
+    if (jt_window_open_hires(&win) != 0 || !win.pixels) {
         jt_write(2, "portfolio: no window\n", 21);
         jt_exit(1);
     }
@@ -160,6 +160,9 @@ void _start(int argc, char **argv) {
         int r = jt_window_poll(&ev, flags);
         if (r == 1 && jt_window_resized(&ev, &win)) { pf_draw(); flags = JT_POLL_PRESENT; continue; } /* JT_EV_RESIZE: remapped, repaint at the new size */
         flags = 0;
+#if !defined(__i386__)
+        if (r == -11 && jt_dark() != dark) { pf_draw(); flags = JT_POLL_PRESENT; continue; }   /* Auto turned the theme */
+#endif
         if (r == -11 /* -EAGAIN */) { jt_sched_yield(); continue; }
         if (r != 1) break;
 
@@ -174,8 +177,8 @@ void _start(int argc, char **argv) {
                 int y = PF_TOP + rr * PF_ROW_H;
                 if (ev.a >= 20 && ev.a < (int)win.width - 20 && ev.b >= y - 2 && ev.b < y + PF_ROW_H - 4) { hit = i; break; }
             }
-            if (hit < 0) break; /* the titlebar X, or anywhere off an app row */
-            pf_sel = hit;
+            if (hit < 0 && jt_click_out(&ev, &win)) break; /* the titlebar X */
+            if (hit >= 0) pf_sel = hit;
         } else if (ev.kind == JT_EV_KEY) {
             if (ev.a == JT_KEY_ESC) break;
             if (ev.a == '`') {
