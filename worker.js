@@ -101,6 +101,7 @@ async function handleProxy(request, env, ctx) {
     if (targetUrl.pathname === "/api/lexly") return handleLexly(targetUrl);
     if (targetUrl.pathname === "/api/hikko") return handleHikko();
     if (targetUrl.pathname === "/api/eponym") return handleEponym(targetUrl);
+    if (targetUrl.pathname === "/api/elah") return handleElah(targetUrl);
     if (targetUrl.pathname === "/api/deals") return handleDeals(request, ctx); // the guest's request rides the visitor's own browser fetch, so request.cf is the visitor
     // v1.6.12: kernel/chat_face.h's chat_face_load fetches Samantha's Chat
     // face frames (idle-0..5.jpg, talk-0..11.jpg) over the same plain-HTTP
@@ -820,6 +821,22 @@ async function handleEponym(url) {
   return new Response(eponymWire(d), {headers: WIRE});
 }
 
+// Elah on the Pi (user/elah.c), 30.45.0: a piece of one of the real app's nine Bibles, as its own file has it, under a line that says
+// how big the whole is. The Pi takes at most 64 KB a call. Cut from the bytes, never parsed: 4 MB of JSON is too much work a piece.
+const ELAH_STEP = 60000, ELAH_BIBLES = new Set(["kjv", "bsb", "asv", "nheb", "ylt", "darby", "webster", "bbe", "geneva"]);
+async function handleElah(url) {
+  const v = url.searchParams.get("v") ?? "", o = url.searchParams.get("o") ?? "";
+  if (!ELAH_BIBLES.has(v) || !/^\d{1,7}$/.test(o) || o % ELAH_STEP) return new Response("", {status: 400});
+  try {
+    const r = await fetch(`https://elah.jaybulb.com/v/${v}.json`, {signal: AbortSignal.timeout(15000), cf: {cacheTtl: 86400, cacheEverything: true}});
+    if (!r.ok) return new Response("", {status: 502});
+    const all = new Uint8Array(await r.arrayBuffer());
+    if (all[0] !== 0x5b || all.length > 5e6) return new Response("", {status: 502});   // a page, not the file
+    if (+o >= all.length) return new Response("", {status: 400});
+    return new Response(new Blob([`size ${all.length}\n`, all.subarray(+o, +o + ELAH_STEP)]), {headers: WIRE});
+  } catch { return new Response("", {status: 502}); }
+}
+
 // Dev-kit waitlist: one email, one timestamp, key = email so a repeat
 // signup just overwrites its own row instead of growing the namespace.
 // WAITLIST_MAX_BODY guards against someone posting a huge JSON blob;
@@ -1148,6 +1165,7 @@ export default {
     if (url.pathname === "/api/lexly") return handleLexly(url);
     if (url.pathname === "/api/hikko") return handleHikko();
     if (url.pathname === "/api/eponym") return handleEponym(url);
+    if (url.pathname === "/api/elah") return handleElah(url);
     if (url.pathname === "/api/deals") return handleDeals(request, ctx);
     if (url.pathname === "/api/listen") return handleListen(request, env);
     if (url.pathname === "/api/mail/send") return handleMailSend(request, env);
@@ -1174,6 +1192,7 @@ export { stockWire, handleStocks, handleWeather, trendWire, handleTrend, moodWir
 export { bookrankWire, handleBooks };
 export { hikkoWire, hikkoText, handleHikko };
 export { eponymText, eponymWire, handleEponym };
+export { handleElah, ELAH_STEP };
 export { lexlyQuestions, lexlyText, lexlyCourseWire, lexlyQuestionWire, handleLexly, LEXLY_COURSES };
 export { handleWaitlistPost, handleWaitlistCount };
 export { handleMedia };

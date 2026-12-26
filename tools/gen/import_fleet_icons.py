@@ -20,7 +20,7 @@ from restyle_icons import squircle_path, HL_WIDTH, HL_ALPHA, HL_FADE  # single s
 
 # art/icons name -> repo folder
 FLEET = {"epiphany": "epiphany", "curbfind": "curbfind", "bookrank": "bookrank", "tonchi": "patois", "hikko": "thinkpond",
-         "quotes": "quotestreak", "keyrate": "keyrate", "toroid": "conway", "fieldbook": "fieldbook", "windgate": "airwell", "eponym": "eponym", "pan": "pan", "plain": "plain:brand/icon.svg"}   # 7.7.0: Samantha's dock icon is authored in restyle_icons.py (her glasses), no longer imported from Turing
+         "quotes": "quotestreak", "keyrate": "keyrate", "toroid": "conway", "fieldbook": "fieldbook", "windgate": "airwell", "eponym": "eponym", "pan": "pan", "plain": "plain:brand/icon.svg", "elah": "elah"}   # 7.7.0: Samantha's dock icon is authored in restyle_icons.py (her glasses), no longer imported from Turing
 
 # Dock tile color per app. Most projects ship a near-black tile, so eight of
 # them side by side read as one black strip; the dock repaints each one's
@@ -31,6 +31,8 @@ TILE = {"epiphany": "#D6DEE6", "curbfind": "#C8644F", "bookrank": "#3E5C86", "to
         "pan": "#0F86C9"}  # toroid stays black: Life is white-on-black
 
 
+
+RECOLOR = {"elah": {"#a98af2": "#8fd3ff"}}   # 30.45.0: one of its arcs is purple, which no icon here may be
 
 # Art that is a bare shape, not a tile: the colour laid under it.
 GROUND = {}   # name -> (top, bottom): a ground laid under art that is a bare shape, not a tile (Samantha's portrait had one until 7.7.0)
@@ -80,6 +82,7 @@ def main():
         else: box = vb.group(1)
         inner = svg[m.end():svg.rindex("</svg>")]
         if name in TILE: inner = retile(inner, box, TILE[name])
+        for old, new in RECOLOR.get(name, {}).items(): inner = inner.replace(old, new)
         if name in GROUND:   # art with no tile of its own (a round portrait): a full-size rect under it fills the squircle's corners
             w, h = box.split()[2:4]
             cx, cy = float(w) / 2, float(h) / 2   # the disc shrinks to GROUND_FIT of the tile so the portrait keeps out of the top and bottom glyph margins (DESIGN.md Icons)
