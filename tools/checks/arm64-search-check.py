@@ -6,7 +6,7 @@ first row is read off the UART: an app by its name, a note by its first line, a 
 something the Pi does when the words are a request, and Ask Samantha for a question. The Pi's own files (MEMORY.TXT, SETTINGS.TXT)
 are never offered. Then Enter on each opens the right thing: the note in Notes, the song in Music, the file in Files, the person's
 number in the menu bar, the request done, with the service asked nothing.
-Discriminating: drop the reorder in keys.c and "trip" finds the app holding those letters before TRIP.TXT; drop fi_ours and "memory"
+Discriminating: drop the reorder in keys.c and "art" finds Cartons, which only holds those letters, before ART.TXT; drop fi_ours and "memory"
 offers MEMORY.TXT.
 Usage: tools/checks/arm64-search-check.py [SHOT.png]   Skips (exit 0) without clang's aarch64 target, ld.lld, qemu-system-aarch64 or mtools.
 """
@@ -89,7 +89,7 @@ try:
         fr = b"".join(i + len(t + b"\0").to_bytes(4, "big") + b"\0\0\0" + t for i, t in ((b"TIT2", title), (b"TPE1", artist)))
         n = len(fr); return b"ID3\x03\0\0" + bytes((n >> s & 127) for s in (21, 14, 7, 0)) + fr
     files = {"NOTES/NOTES/N0000001.TXT": b"Ferry leaves at nine\nbring the tent\n", "MUSIC/TRACK01.MP3": tag(b"Blue Harbour", b"The Testers") + (root / "tools/media/fixtures/tone880.mp3").read_bytes(),
-             "TRIP.TXT": b"tent\nstove\n", "PICTURES/BEACH.JPG": b"\xff\xd8\xff\xd9", "CONTACTS.TXT": b"Ann Lee|(604) 555-0142|ann@example.com\nBob Stone||bob@example.com\n",
+             "ART.TXT": b"tent\nstove\n", "PICTURES/BEACH.JPG": b"\xff\xd8\xff\xd9", "CONTACTS.TXT": b"Ann Lee|(604) 555-0142|ann@example.com\nBob Stone||bob@example.com\n",
              "MEMORY.TXT": b"my memory test fact\n", "SETTINGS.TXT": b"volume=70\n"}
     for d in ("::JT", "::JT/NOTES", "::JT/NOTES/NOTES", "::JT/MUSIC", "::JT/PICTURES"): mt("mmd", d)
     for name, data in files.items():
@@ -103,13 +103,13 @@ try:
     def key(p, *k): p.command("send-key", keys=[{"type": "qcode", "data": x} for x in k]); time.sleep(0.12)
     Pi.key = lambda self, *k: key(self, *(k[0] if len(k) == 1 and isinstance(k[0], tuple) else k))
     WANT = [("calc", "app Calculator"), ("notes", "app Notes"), ("settings", "app Settings"), ("ferry", "Note Ferry leaves at nine"), ("blue har", "Song Blue Harbour"),
-            ("trip", "File TRIP.TXT"), ("beach", "File BEACH.JPG"), ("ann", "Person Ann Lee"), ("stone", "Person Bob Stone"), ("dark mode", "do dark mode"),
+            ("art", "File ART.TXT"), ("beach", "File BEACH.JPG"), ("ann", "Person Ann Lee"), ("stone", "Person Bob Stone"), ("dark mode", "do dark mode"),
             ("remind me to call Ann", "do remind me to call Ann"), ("what is a quasar", "ask what is a quasar"), ("memory", "ask memory")]
     pi = Pi(1)
     for q_, want in WANT:
         got = find(pi, q_); check("%r finds %s first" % (q_, want), got == want, got); pi.key("esc"); time.sleep(0.4)
     check("the Pi's own files are never offered", "spotlight first: File MEMORY" not in pi.uart() and "SETTINGS.TXT" not in "".join(re.findall(r"spotlight first: [^\n]*", pi.uart())), "")
-    for q_, opened in (("ferry", "notes: opened=N0000001.TXT"), ("blue har", "music: opened TRACK01.MP3"), ("trip", "finder: shows=TRIP.TXT"), ("ann", "notice: Ann Lee: (604) 555-0142, ann@example.com"), ("dark mode", "settings theme 1 Dark")):
+    for q_, opened in (("ferry", "notes: opened=N0000001.TXT"), ("blue har", "music: opened TRACK01.MP3"), ("art", "finder: shows=ART.TXT"), ("ann", "notice: Ann Lee: (604) 555-0142, ann@example.com"), ("dark mode", "settings theme 1 Dark")):
         find(pi, q_); n = len(pi.uart()); pi.key("ret"); check("Enter on %r: %s" % (q_, opened), pi.wait(opened, 20, n), pi.uart()[n:][-400:]); time.sleep(1); pi.key("esc"); time.sleep(0.5)
     if len(sys.argv) > 1:
         find(pi, "a"); pi.command("screendump", filename=str(tmp / "s.ppm")); time.sleep(1)
