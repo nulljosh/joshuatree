@@ -64,6 +64,9 @@
     app atlin
     app temida
     app trippy
+    app lantern
+    app gastown
+    app ringtails
     app lua
     app qjs
 /* 16.2.0: plankc, the Plank compiler, when the build is given it (make PLANKC_APP=PLANKC.APP, tools/plankapp.sh --plankc; release.yml
@@ -209,6 +212,9 @@ fpkeep_img_end:
 .Lname_atlin: .asciz "atlin"
 .Lname_temida: .asciz "temida"
 .Lname_trippy: .asciz "trippy"
+.Lname_lantern: .asciz "lantern"
+.Lname_gastown: .asciz "gastown"
+.Lname_ringtails: .asciz "ringtails"
 .Lname_lua: .asciz "lua"
 .Lname_qjs: .asciz "qjs"
 .Lname_plankc: .asciz "plankc"
@@ -269,6 +275,9 @@ user_apps:
     .quad .Lname_atlin, atlin_img, atlin_img_end   /* 30.55.0 */
     .quad .Lname_temida, temida_img, temida_img_end   /* 30.56.0 */
     .quad .Lname_trippy, trippy_img, trippy_img_end   /* 30.57.0 */
+    .quad .Lname_lantern, lantern_img, lantern_img_end   /* 30.58.0 */
+    .quad .Lname_gastown, gastown_img, gastown_img_end   /* 30.59.0 */
+    .quad .Lname_ringtails, ringtails_img, ringtails_img_end   /* 30.60.0 */
     .quad .Lname_lua, lua_img, lua_img_end
     .quad .Lname_qjs, qjs_img, qjs_img_end   /* 26.1.0: QuickJS */
 #ifdef PLANKC_APP

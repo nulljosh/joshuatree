@@ -335,6 +335,36 @@
       "note": "30.57.0: written for the Pi, reading open issues and pull requests from GitHub's search. Read only: lacks fixing, red tests, App Review, money and private repos.",
       "product": "Trippy",
       "pi": true
+    },
+    "lantern": {
+      "file": "user/lantern.c",
+      "repo": "nulljosh/lantern-jack",
+      "synced": "25c4a359af1a63f298a3dea45d2052e9356577be",
+      "date": "2026-12-26",
+      "shown": "Lantern Jack",
+      "note": "30.58.0: the game's rules and numbers ported from its sim.gd and rules.gd. Lacks sound, keepsakes, the film and settings.",
+      "product": "Lantern Jack",
+      "pi": true
+    },
+    "gastown": {
+      "file": "user/gastown.c",
+      "repo": "nulljosh/gastown",
+      "synced": "ec488731eeabaf46370472541c936ca834130502",
+      "date": "2026-12-26",
+      "shown": "Gastown",
+      "note": "30.59.0: the rules ported from web/js. One saved town; lacks the minimap, the tutorial, sound and the sprites.",
+      "product": "Gastown",
+      "pi": true
+    },
+    "ringtails": {
+      "file": "user/ringtails.c",
+      "repo": "nulljosh/ringtails",
+      "synced": "fd7986934311fc5f8577b82f3ede2352a74f1e5b",
+      "date": "2026-12-26",
+      "shown": "Ringtails",
+      "note": "30.60.0: the eight games, bots and twists ported from godot/src. Seen from above, one player; lacks 3D, sound, gamepads and the lounge.",
+      "product": "Ringtails",
+      "pi": true
     }
   },
   "ours": [

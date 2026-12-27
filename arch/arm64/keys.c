@@ -46,7 +46,7 @@ static int spot_score(const char *name) {   /* 3 the name starts with it, 2 a wo
 }
 static const char *const kind_word[] = {"", "Note", "Song", "File", "Person"};
 static char card_disp[CARD_MAX][9]; static int card_n;   /* 6.53.0: the apps in JT/APPS as Spotlight shows them ("Sun"), read on open */
-const char *spot_name(int slot) { return slot >= SPOT_CARD0 ? card_disp[slot - SPOT_CARD0] : slot == GUI_ICON_COUNT ? "Clock" : slot == GUI_ICON_COUNT + 1 ? "Brick" : slot == SPOT_MUSIC ? "Music" : slot == SPOT_BROWSER ? "Blackcomb" : slot == SPOT_BOOKS ? "Books" : slot == SPOT_CALC ? "Calculator" : slot == SPOT_FINDER ? "Finder" : slot == SPOT_SETTINGS ? "Settings" : slot == SPOT_GAME0 + 2 ? "Hamurapi" : slot == SPOT_GAME0 + 13 ? "Vancouver Vice" : slot == SPOT_GAME0 + 16 ? "Ho Ho Horde" : slot >= SPOT_GAME0 ? game_names[slot - SPOT_GAME0] : dock_names[slot]; }
+const char *spot_name(int slot) { return slot >= SPOT_CARD0 ? card_disp[slot - SPOT_CARD0] : slot == GUI_ICON_COUNT ? "Clock" : slot == GUI_ICON_COUNT + 1 ? "Brick" : slot == SPOT_MUSIC ? "Music" : slot == SPOT_BROWSER ? "Blackcomb" : slot == SPOT_BOOKS ? "Books" : slot == SPOT_CALC ? "Calculator" : slot == SPOT_FINDER ? "Finder" : slot == SPOT_SETTINGS ? "Settings" : slot == SPOT_GAME0 + 2 ? "Hamurapi" : slot == SPOT_GAME0 + 13 ? "Vancouver Vice" : slot == SPOT_GAME0 + 16 ? "Ho Ho Horde" : slot == SPOT_GAME0 + 41 ? "Lantern Jack" : slot >= SPOT_GAME0 ? game_names[slot - SPOT_GAME0] : dock_names[slot]; }
 int spot_hmax(void) { return 34 + SPOT_ROW * SPOT_MAX + 6; }
 static void spot_paint(void) {
     int s = (int)window_scale();
@@ -177,7 +177,7 @@ int lp_on_arm(int slot) {   /* the slot starts something here: a kernel-drawn wi
     }
     return 0;
 }
-static const unsigned char late_art[] = {20, 8, 12, 10, 14, 15, 27, 21, 16, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57};   /* 30.41.0: Epiphany, Scrounger, Patois, Kernel, Melete, Fieldbook, Airwell, Portfolio, Contacts; 30.42.0 Eponym; 30.43.0 Pan; 30.44.0 Plain; 30.45.0 Elah; 30.46.0 Bugle; 30.47.0 Cartons; 30.48.0 Costanza; 30.49.0 Sighting; 30.50.0 Talli; 30.51.0 Comfrey; 30.52.0 Doorstock; 30.54.0 Flamingo; 30.55.0 Atlin; 30.56.0 Temida */
+static const unsigned char late_art[] = {20, 8, 12, 10, 14, 15, 27, 21, 16, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60};   /* 30.41.0: Epiphany, Scrounger, Patois, Kernel, Melete, Fieldbook, Airwell, Portfolio, Contacts; 30.42.0 Eponym; 30.43.0 Pan; 30.44.0 Plain; 30.45.0 Elah; 30.46.0 Bugle; 30.47.0 Cartons; 30.48.0 Costanza; 30.49.0 Sighting; 30.50.0 Talli; 30.51.0 Comfrey; 30.52.0 Doorstock; 30.54.0 Flamingo; 30.55.0 Atlin; 30.56.0 Temida */
 int lp_art(int slot) {   /* the ICON_ART slot of an entry: a dock tile's own art, else the app's APPS[] art (Brick has none of its own: the apps glyph; 7.8.0 Settings is a dock tile with its own gear) */
     static const int order[GUI_ICON_COUNT] = GUI_DOCK_DEFAULT_ORDER;
     return slot < GUI_ICON_COUNT ? order[slot] : slot == GUI_ICON_COUNT ? 23 : slot == GUI_ICON_COUNT + 1 ? GUI_APPS_FOLDER : slot == SPOT_MUSIC ? 24 : slot == SPOT_BROWSER ? 19 : slot == SPOT_BOOKS ? 31

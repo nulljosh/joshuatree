@@ -232,7 +232,7 @@ user.o: user.S
 # mp3.c (minimp3) does its sums in floating point, so it alone is built without -mgeneral-regs-only (UFPCC); EL0 may use
 # the FPU and vectors.S keeps an app's FP registers across every call and park. The kernel stays integer-only.
 # userapps.S bakes the images in with .incbin and lists them; a new app is a name in UAPPS and a row there.
-UAPPS = hello calendar notes music books finder mail weather stocks reminders mines toroid hamurabi keyrate solitaire paddle bricks depths snake chess movies photos coda vice activity voxel hohohorde epiphany scrounger patois kernel melete fieldbook airwell portfolio contacts eponym pan plain elah bugle cartons costanza sighting talli comfrey doorstock flamingo atlin temida trippy lua qjs
+UAPPS = hello calendar notes music books finder mail weather stocks reminders mines toroid hamurabi keyrate solitaire paddle bricks depths snake chess movies photos coda vice activity voxel hohohorde epiphany scrounger patois kernel melete fieldbook airwell portfolio contacts eponym pan plain elah bugle cartons costanza sighting talli comfrey doorstock flamingo atlin temida trippy lantern gastown ringtails lua qjs
 USEROBJ = user.o userapps.o
 UCC = clang -target aarch64-none-elf -ffreestanding -fno-stack-protector -mgeneral-regs-only -mstrict-align -fPIE -fdirect-access-external-data -fno-builtin -fno-asynchronous-unwind-tables -Os -Wall -Wextra -I../../user
 UFPCC = $(filter-out -mgeneral-regs-only,$(UCC))
@@ -269,12 +269,19 @@ uapp_stocks.o: ../../user/stocks_pi.c ../../user/jtsys.h $(UJT)/text.h
 # 30.43.0: Pan plots in double, so it is built with the FPU like Music's mp3.c.
 uapp_pan.o: ../../user/pan.c ../../user/jtsys.h $(UJT)/text.h $(UJT)/hires.h $(UJT)/maths.h
 	$(UFPCC) -fno-math-errno -c $< -o $@
+# 30.58.0: Lantern Jack steers and moves in float.
+uapp_lantern.o: ../../user/lantern.c ../../user/lantern_sim.h ../../user/jtsys.h $(UJT)/text.h $(UJT)/hires.h $(UJT)/maths.h
+	$(UFPCC) -fno-math-errno -c $< -o $@
+# 30.60.0: Ringtails runs and jumps in float.
+uapp_ringtails.o: ../../user/ringtails.c ../../user/ringtails_sim.h ../../user/jtsys.h $(UJT)/text.h $(UJT)/hires.h $(UJT)/maths.h
+	$(UFPCC) -fno-math-errno -c $< -o $@
 uapp_%.o: ../../user/%.c ../../user/jtsys.h $(UJT)/text.h $(UJT)/osk.h $(UJT)/hires.h
 	$(UCC) -c $< -o $@
 # 3.17.0: the app called reminders is user/remindpi.c (the Pi's macOS-shaped list), not user/reminders.c, which is the i386 one; this rule beats the pattern above.
 uapp_reminders.o: ../../user/remindpi.c ../../user/jtsys.h $(UJT)/text.h
 	$(UCC) -c $< -o $@
 uapp_talli.o: ../../user/talli_data.h
+uapp_gastown.o: ../../user/gastown_sim.h
 uapp_comfrey.o: ../../user/comfrey_data.h
 uapp_flamingo.o: ../../user/flamingo_data.h
 # 15.12.0: Coda is i386's Quotes under its own name.
