@@ -279,7 +279,7 @@
     "comfrey": {
       "file": "user/comfrey.c",
       "repo": "nulljosh/comfrey",
-      "synced": "6284c52e0095d0c9b36eff77cdcf19caec16636f",
+      "synced": "f0dc77abe4c8ba09dc421212b6a6fb12fdceab41",
       "date": "2026-12-26",
       "shown": "Comfrey",
       "note": "30.51.0: written for the Pi, with Comfrey's own habits, points, substances and warnings (user/comfrey_data.h, made by tools/gen/comfrey-data.mjs). Lacks the drawn maps, the face scan, medications, labs and vitals, notes on a dose, other units and sync.",
@@ -304,6 +304,16 @@
       "shown": "Flamingo",
       "note": "30.54.0: written for the Pi with Flamingo's own coast, places, missions and collectibles (user/flamingo_data.h, made by tools/gen/flamingo-data.mjs). Lacks sign-in and sync, the other map layers, routes and the 100 percent page.",
       "product": "Flamingo",
+      "pi": true
+    },
+    "atlin": {
+      "file": "user/atlin.c",
+      "repo": "nulljosh/atlin",
+      "synced": "138c9ec3fb8f24201c0f3e67c0bf03aab7b7f99d",
+      "date": "2026-12-26",
+      "shown": "Atlin",
+      "note": "30.55.0: written for the Pi, on Atlin's own live search through /api/atlin, ranked by its deal score. Lacks the map, photos, filters, Ask, alerts and sync.",
+      "product": "Atlin",
       "pi": true
     }
   },

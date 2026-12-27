@@ -106,6 +106,7 @@ async function handleProxy(request, env, ctx) {
     if (targetUrl.pathname === "/api/cartons") return handleCartons(targetUrl, ctx);
     if (targetUrl.pathname === "/api/costanza") return handleCostanza();
     if (targetUrl.pathname === "/api/sighting") return handleSighting();
+    if (targetUrl.pathname === "/api/atlin") return handleAtlin(targetUrl);
     if (targetUrl.pathname === "/api/sighting/photo") return handleSightingPhoto(targetUrl, env);
     if (targetUrl.pathname === "/api/deals") return handleDeals(request, ctx); // the guest's request rides the visitor's own browser fetch, so request.cf is the visitor
     // v1.6.12: kernel/chat_face.h's chat_face_load fetches Samantha's Chat
@@ -1057,6 +1058,46 @@ async function handleSightingPhoto(url, env) {
   } catch { return none(502); }
 }
 
+// 30.55.0: GET /api/atlin?at=lat,lng&cc=CA&city=Langley&mode=rent, what Atlin on the Pi (user/atlin.c) lists. Atlin's own live search,
+// trimmed and ranked as Atlin ranks it (src/lib/deals.js): how far under the typical price of its bedroom count in the same search a home
+// sits. "have 1\n", then per home "n price|currency|beds|sqft|deal|days|type|source|title|area|id". One search an hour per place.
+const ATLIN_FROM = "https://atlin.jaybulb.com/api/listings";
+function atlinWire(listings) {
+  const count = (v, most) => (Number.isFinite(+v) && +v > 0 ? Math.min(Math.round(+v), most) : 0);
+  const homes = (Array.isArray(listings) ? listings : []).filter((l) => count(l?.price, 1e9) && eponymText(l?.address, 90));
+  const groups = new Map();
+  for (const l of homes) { const k = Math.floor(+l.beds || 0); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(+l.price); }
+  for (const g of groups.values()) g.sort((a, b) => a - b);
+  const deal = (l) => {
+    const g = groups.get(Math.floor(+l.beds || 0)), m = g.length >> 1;
+    if (g.length < 3 || /\broom\b/i.test(l.address)) return 0;
+    const typical = g.length % 2 ? g[m] : (g[m - 1] + g[m]) / 2, d = Math.round(((typical - l.price) / typical) * 100);
+    return d > 60 ? 0 : Math.max(d, -999);   // over 60% under is a room share or a typo, not a find
+  };
+  let out = "have 1\n";
+  for (const [l, d] of homes.map((l) => [l, deal(l)]).sort((a, b) => b[1] - a[1] || a[0].price - b[0].price).slice(0, 60)) {
+    const id = eponymText(l.id, 40).replace(/[^A-Za-z0-9._-]/g, "") || "x";
+    const row = [count(l.price, 1e9), eponymText(l.currency, 3), count(l.beds, 99), count(l.sqft, 1e6), d, count(l.listedDaysAgo, 9999), eponymText(l.type, 12), eponymText(l.source, 20), eponymText(l.address, 90), eponymText(l.neighborhood, 40), id];
+    out += `n ${row.join("|")}\n`;
+  }
+  return out;
+}
+async function handleAtlin(url) {
+  const [lat, lng] = (url.searchParams.get("at") ?? "").split(",").map(Number);
+  const cc = url.searchParams.get("cc") ?? "", city = url.searchParams.get("city") ?? "", mode = url.searchParams.get("mode");
+  if (!(Math.abs(lat) <= 90 && Math.abs(lng) <= 180) || !/^[A-Z]{2}$/.test(cc) || !/^[A-Za-z][A-Za-z .'-]{0,39}$/.test(city) || !["rent", "sale"].includes(mode)) return new Response("", {status: 400});
+  const q = new URLSearchParams({lat: lat.toFixed(4), lng: lng.toFixed(4), country: cc, city, mode});
+  try {
+    const cache = globalThis.caches?.default, key = "https://joshuatree.jaybulb.com/api/atlin-made?" + q;
+    const kept = await cache?.match(key); if (kept) return new Response(kept.body, {headers: WIRE});
+    const r = await fetch(`${ATLIN_FROM}?${q}`, {signal: AbortSignal.timeout(20000)});
+    if (!r.ok) return new Response("", {status: 502});
+    const wire = atlinWire((await r.json()).listings);
+    if (wire.includes("\nn ")) await cache?.put(key, new Response(wire, {headers: {"Cache-Control": "max-age=3600"}}));
+    return new Response(wire, {headers: WIRE});
+  } catch { return new Response("", {status: 502}); }
+}
+
 // Dev-kit waitlist: one email, one timestamp, key = email so a repeat
 // signup just overwrites its own row instead of growing the namespace.
 // WAITLIST_MAX_BODY guards against someone posting a huge JSON blob;
@@ -1390,6 +1431,7 @@ export default {
     if (url.pathname === "/api/cartons") return handleCartons(url, ctx);
     if (url.pathname === "/api/costanza") return handleCostanza();
     if (url.pathname === "/api/sighting") return handleSighting();
+    if (url.pathname === "/api/atlin") return handleAtlin(url);
     if (url.pathname === "/api/sighting/photo") return handleSightingPhoto(url, env);
     if (url.pathname === "/api/deals") return handleDeals(request, ctx);
     if (url.pathname === "/api/listen") return handleListen(request, env);
@@ -1421,6 +1463,7 @@ export { handleElah, ELAH_STEP };
 export { handleBugle, handleCartons, handleCostanza, costanzaWire, handleSighting, handleSightingPhoto, sightingWire, bugleParse, bugleWire, BUGLE_FEEDS };
 export { lexlyQuestions, lexlyText, lexlyCourseWire, lexlyQuestionWire, handleLexly, LEXLY_COURSES };
 export { handleWaitlistPost, handleWaitlistCount };
+export { handleAtlin, atlinWire };
 export { handleMedia };
 export { handleMailSend, MAIL_SEND_FROM };
 export { handleListen, wrapPcmAsWav, LISTEN_MAX_BYTES };
