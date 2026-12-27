@@ -20,6 +20,7 @@ int http_status_of(const char *raw, unsigned int total);
 int http_body_start(const char *raw, unsigned int total);
 int fat_replace_file(const char *name, const void *data, unsigned int len);   /* not fat_write_file, which leaves a file that is already there */
 int fat_delete(const char *name);
+unsigned int fat_cwd_get(void); void fat_cwd_set(unsigned int cluster);
 void net_own(void);   /* nettask.h: a task on the network finishes first; nothing inside the task */
 
 static char jay_mail[JAY_MAIL], jay_token[JAY_TOKEN];   /* who is signed in; "" nobody */
@@ -76,9 +77,10 @@ static int jay_post(const char *path, const char *bearer, const char *json, cons
 
 static void jay_who(char who[9]) { if (!(home_active() && home_mine(who))) { who[0] = '-'; who[1] = 0; } }   /* the person on this Pi */
 static int jay_card(int write, char *b, unsigned n) {   /* JT/JAYBULB.TXT: read gives its length, or -1; written gives 1, or 0 or -1 */
-    if (!sd_ready() || !sd_enter_jt(write)) return -1;
-    int r = write ? fat_replace_file(JAY_FILE, b, n) : fat_read_file(JAY_FILE, b, n);
-    fat_chdir("..");
+    if (!sd_ready()) return -1;
+    unsigned cwd = fat_cwd_get(); int r = -1;   /* this runs beside the desktop too (jaybulb_temida): the folder is left as it was */
+    if (sd_enter_jt(write)) r = write ? fat_replace_file(JAY_FILE, b, n) : fat_read_file(JAY_FILE, b, n);
+    fat_cwd_set(cwd);
     return r;
 }
 /* The card's file, "person\nemail\ntoken\n": jay_mail and jay_token when it is this person's, else both "" */
@@ -103,7 +105,7 @@ static int jay_save(void) {
     return r > 0;
 }
 static void jay_forget(void) {
-    if (sd_ready() && sd_enter_jt(0)) { fat_delete(JAY_FILE); fat_chdir(".."); }
+    if (sd_ready()) { unsigned cwd = fat_cwd_get(); if (sd_enter_jt(0)) fat_delete(JAY_FILE); fat_cwd_set(cwd); }
     jay_wipe(jay_mail, sizeof jay_mail); jay_wipe(jay_token, sizeof jay_token);
 }
 
