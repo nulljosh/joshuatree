@@ -46,7 +46,7 @@ By model, hardest first, so a session can pick what suits it:
 
 ### Every app of ours
 
-Joshua, 2026-12-26: "all our apps should be there. fully compatible." Counted that day at 30.61.0, against the 38 apps on App Store Connect: 16 are on the Pi and the PC, eighteen more (Eponym, Pan, Plain, Elah, Bugle, Cartons, Co-Stanza, Sighting, Talli, Comfrey, Doorstock, Flamingo, Atlin, Temida, Trippy, Lantern Jack, Gastown, Davey) on the Pi, 4 on neither. Ringtails, not in the store yet, is on the Pi too.
+Joshua, 2026-12-26: "all our apps should be there. fully compatible." Counted that day at 30.61.0, against the 37 apps on App Store Connect: 16 are on the Pi and the PC, eighteen more (Eponym, Pan, Plain, Elah, Bugle, Cartons, Co-Stanza, Sighting, Talli, Comfrey, Doorstock, Flamingo, Atlin, Temida, Trippy, Lantern Jack, Gastown, Davey) on the Pi, 2 on neither. Ringtails, not in the store yet, is on the Pi too.
 
 What is in the way, in order:
 
@@ -104,10 +104,8 @@ On the PC only: jmux. Its panes run the PC's shell call, which the Pi does not h
 
 On neither, by what they would take:
 
-- **Needs sign-in**: Mailbag (Mail already signs in), Cyllene (an App Store key).
+- **Needs sign-in**: Mailbag (Mail already signs in).
 - **Echo**: the Pi already hears offline (`stt.c`); it needs a window that records and keeps the text.
-- **Big, or rewrites**: Gastown, Davey, Lantern Jack and Ringtails. A Godot game cannot run here, so Lantern Jack would be written again, as Vice was.
-
 Next: Echo, then Mailbag. The Launchpad has pages of 45 since 30.45.0.
 
 ### Version plan

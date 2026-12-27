@@ -1,26 +1,27 @@
 # Joshua Tree Money
 
 How Joshua Tree would make money, and what it costs to run. It makes none yet. Real numbers say real; everything else is
-an estimate or an open question, and says so. Refreshed 2026-12-09 (18.3.1). The long plan this replaces, with the bill of
+an estimate or an open question, and says so. Refreshed 2026-12-26 (30.57.0). The long plan this replaces, with the bill of
 materials and the scenarios, is in git: `git show 7b7936e6^:MONEY.md` (dropped in 3.8.5).
 
 ## In one paragraph
 
-The OS and its apps are free, Apache 2.0, forever. The money is the box: a Raspberry Pi 4 with Joshua Tree on the card,
-a screen, a speaker and a mic, built, tested and supported. Joshua set the kit price at $500 USD on 2026-10-07, with a
-target of early December 2026. That date has come. Nothing is for sale, nobody has paid, and there is no checkout on the
-landing page or in this repo.
+The OS and its apps are free, Apache 2.0, forever. The money is the computer: one box with a Raspberry Pi 4, a screen,
+a keyboard, a mouse, a speaker and a mic, Joshua Tree already on it, built, tested and supported. Joshua set the price at
+$500 USD on 2026-10-07. The early December 2026 target has passed. Nothing is for sale, nobody has paid, and there is no
+checkout on the landing page or in this repo.
 
-## Where it stands (real, 2026-12-09)
+## Where it stands (real, 2026-12-26)
 
 | What | State |
 |---|---|
-| The OS on a real Pi 4 | Ships: desktop, every core, the GPU, Wi-Fi, Bluetooth, USB sticks, updates over the air (18.x) |
+| The computer on a desk | A Pi 4 with a shop keyboard, mouse and display. Joshua, 2026-12-26: it works pretty well |
+| The OS | Desktop, every core, the GPU, Wi-Fi, Bluetooth, USB sticks, updates from Settings, most of Joshua's own apps |
 | No Mac needed | Since 16.0.0: Samantha, speech and updates go over the Pi's own HTTPS |
-| The kit | Drawn (`docs/hardware/`), not built for sale. No parts batch bought |
-| The waitlist | 1 address in the `WAITLIST` store (Cloudflare KV), counted 2026-12-09. Not yet checked whether it is a test |
+| Our own keyboard and mouse | Nimbus, drawn in `docs/hardware/`. Never printed |
+| The kit | Drawn, not built for sale. No parts batch bought |
+| The waitlist | 2 entries in the `WAITLIST` store (Cloudflare KV), counted 2026-12-26. Not checked that they are real people |
 | The demand gate | 50 on the waitlist before any parts money is taken (a planning guess, set 2026-10-08). Not met |
-| Price | $500 USD, Joshua's call (2026-10-07). No retail check written down yet |
 
 ## What it costs to run
 
@@ -35,20 +36,56 @@ landing page or in this repo.
 
 ## The kit, unit by unit (estimates)
 
-The old plan's table still holds its shape: the known lines (screen about $60, speaker and mic about $15, card about
-$10, a printed case $9 at home or $40 to $75 from a service, bolts about $7, card fees about $15, shipping $15 to $25)
-add to roughly $130 to $210 before the board, the power supply and the hours to build and test one. The board and power
-supply are still the biggest missing numbers, so the margin is "probably wide, not known." None of these is a quote.
+| Part | USD |
+|---|---|
+| Raspberry Pi 4, 4 GB | about 100 (list price after April 2026's memory rises; check before buying) |
+| Screen | about 60 |
+| Keyboard and mouse, shop ones | about 30 (Nimbus's own parts are not priced yet) |
+| Speaker and mic, card, power supply | about 35 |
+| Case, bolts | 16 to 82 (printed at home, or by a service) |
+| Card fees, shipping | 30 to 40 |
+| **Total before hours** | **about 270 to 350** |
+
+At $500 that leaves about $150 to $230 a unit for building, testing and answering the person who bought it. None of these
+is a quote.
+
+**The retail check (2026-12-26).** Raspberry Pi's own keyboard computer, the Pi 500 Desktop Kit, is $200 with a mouse,
+card, cable and power, and no screen. So a buyer can put a Linux computer together for under $300. Our $500 has to be the
+computer itself: our system, our keyboard and mouse, finished, working the moment it is plugged in, and a person to write to.
+Parts alone will not sell it. (Joshua Tree does not run on a Pi 500; that is a Pi 5 inside.)
+
+## Selling it like a Macintosh
+
+The 1984 Macintosh was sold as one whole computer anyone could sit down at, not as a pile of parts. Same here.
+
+| In 1984 | Here | Have it? |
+|---|---|---|
+| Screen, keyboard and mouse came together | The Neo Kit with Nimbus: plug in the power and it is on | Kit and Nimbus drawn, not built |
+| It said hello on stage | The first boot says hello out loud and shows what to try | To build |
+| One film people remembered | 30 seconds, no cuts, real hardware: box, power, desktop, a question to Samantha | To shoot. The films so far are screen captures |
+| Test Drive a Macintosh: take one home overnight | Try it in the browser on the site | The demo is there |
+| A manual people kept | The book (`docs/book/`), printed, in the box | Written, not printed |
+| Schools bought in batches | One unit each to a coding club, a school and a makerspace, and ask what broke | Not started |
+| One launch day | One date, after the gate: the film, Show HN (Joshua writes it himself), Product Hunt, r/raspberry_pi, r/osdev | Not started |
+
+**The line:** a whole computer with its own system, written from scratch, that you can read.
+Say what it is not, up front: not a Mac or Windows replacement, and its browser runs no JavaScript. Use our own words and
+names in ads, never Apple's.
+
+**Next, in order:**
+
+1. Finish one unit that looks like the product: the Pi, the screen, a case, a clean desk.
+2. Print Nimbus's fit test, then Nimbus.
+3. Film the 30 seconds and take three photos.
+4. Put them at the top of the landing page with the waitlist, and tell people.
+5. At 50 real names, do the costs below, then a checkout.
 
 ## Before any money changes hands
 
-1. **The retail check.** Price a Pi 4 kit at one ordinary shop (board, card, USB-C power, stock case) and write it here.
-   A buyer will do this sum, so the $500 has to name what it buys beyond parts: built, tested, the OS on it, a person to
-   write to when it breaks.
-2. **The demand gate.** 50 real addresses on the waitlist. Check the one there now is not a test.
-3. **Costs under the price.** The board and power supply at retail, one print quote for the case, one carrier quote to
-   a US address, and an answer on certification (FCC and CE for a sold device).
-4. **Then a checkout.** Only after 1 to 3. No deposits before the gate.
+1. **The demand gate.** 50 real addresses on the waitlist.
+2. **Costs under the price.** Real quotes for the screen and case, one carrier quote to a US address, and an answer on
+   certification (FCC and CE for a sold device).
+3. **Then a checkout.** Only after 1 and 2. No deposits before the gate.
 
 ## What would change the plan
 
@@ -57,5 +94,5 @@ supply are still the biggest missing numbers, so the margin is "probably wide, n
 - A waitlist that stays near zero after a real launch (a Show HN, a video): keep the OS free and drop the box.
 - Certification costs that a small batch cannot carry: sell it as a kit of parts with the card, not a finished device.
 
-*Refreshed 2026-12-09: the target date passed with nothing for sale; real running costs written down; the waitlist
-counted. Next: the retail check and whether the one address is real.*
+*Refreshed 2026-12-26: the computer works on a desk; Pi 4 and Pi 500 prices checked; a plan to sell it as one computer;
+waitlist counted. Next: the finished unit and its film.*
