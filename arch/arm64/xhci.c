@@ -716,7 +716,9 @@ static void msc_start(struct usbdev *d, unsigned in_ep, unsigned out_ep, unsigne
     for (unsigned k = 0; k < 20 && !msc_cmd(tur, 6, 0, 0); k++) { msc_cmd(sense, 6, 1, 18); mdelay(100); }
     if (!msc_cmd(cap10, 10, 1, 8)) { kputs("usb disk: no answer to READ CAPACITY, left alone\n"); msc.on = 0; return; }
     unsigned char *c = msc.buf + 64;
-    msc.blocks = ((unsigned)c[0] << 24 | c[1] << 16 | c[2] << 8 | c[3]) + 1; msc.bsize = (unsigned)c[4] << 24 | c[5] << 16 | c[6] << 8 | c[7];
+    unsigned last = (unsigned)c[0] << 24 | c[1] << 16 | c[2] << 8 | c[3];
+    msc.blocks = last == 0xFFFFFFFFu ? last : last + 1;   /* over 2 TB reads as all ones: use what READ(10) reaches, not last + 1 = 0 */
+    msc.bsize = (unsigned)c[4] << 24 | c[5] << 16 | c[6] << 8 | c[7];
     if (msc.bsize != 512) { kputs("usb disk: sectors of "); kdec(msc.bsize); kputs(" bytes, only 512 is read\n"); msc.on = 0; return; }
     kputs("usb disk addr "); kdec(d->slot); kputs(" port "); print_where(d); kputs(" "); kputs(speed_name(d->speed)); kputs(" ");
     kx(vid); kputs(":"); kx(pid); kputs(" "); kdec(msc.blocks / 2048); kputs(" MB\n");
