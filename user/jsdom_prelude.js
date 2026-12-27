@@ -42,13 +42,22 @@
   // ---- events ----
   class Event {
     constructor(type, init) { init = init || {}; this.type = String(type); this.bubbles = !!init.bubbles; this.cancelable = !!init.cancelable;
-      this.defaultPrevented = false; this.target = null; this.currentTarget = null; this._stop = false; this.timeStamp = clock; this.detail = init.detail; this.composed = !!init.composed; this._path = []; }
+      this.defaultPrevented = false; this.target = null; this.currentTarget = null; this._stop = false; this.timeStamp = clock; this.detail = init.detail; this.composed = !!init.composed; this._path = []; this.eventPhase = 0; }
+    get srcElement() { return this.target; }
     composedPath() { return this._path.slice(); }
     preventDefault() { if (this.cancelable) this.defaultPrevented = true; }
     stopPropagation() { this._stop = true; }
     stopImmediatePropagation() { this._stop = this._now = true; }
+    // 30.60.1: the old way to make one, document.createEvent then init, which polyfills still try first
+    initEvent(type, bubbles, cancelable) { this.type = String(type); this.bubbles = !!bubbles; this.cancelable = !!cancelable; this.defaultPrevented = this._stop = this._now = false; }
   }
-  class CustomEvent extends Event {}
+  for (const C of [Event, Event.prototype]) Object.assign(C, { NONE: 0, CAPTURING_PHASE: 1, AT_TARGET: 2, BUBBLING_PHASE: 3 });
+  class ErrorEvent extends Event { constructor(t, i) { super(t, i); take(this, i, { message: "", filename: "", lineno: 0, colno: 0, error: undefined }); } }
+  class CustomEvent extends Event {
+    constructor(t, i) { super(t, i); this.detail = i && i.detail !== undefined ? i.detail : null; }
+    initCustomEvent(type, bubbles, cancelable, detail) { this.initEvent(type, bubbles, cancelable); this.detail = detail === undefined ? null : detail; }
+  }
+  class MessageEvent extends Event { constructor(t, i) { super(t, i); take(this, i, { data: null, origin: "", lastEventId: "", source: null, ports: [] }); } }
   class UIEvent extends Event { constructor(t, i) { super(t, i); this.view = G; this.ctrlKey = !!(i && i.ctrlKey); this.shiftKey = !!(i && i.shiftKey); this.altKey = !!(i && i.altKey); this.metaKey = !!(i && i.metaKey); } getModifierState() { return false; } }
   const take = (e, i, o) => { for (const k in o) e[k] = i && i[k] !== undefined ? i[k] : o[k]; };
   class MouseEvent extends UIEvent {
@@ -72,9 +81,10 @@
       if (CLICKISH.has(type)) clickish = true; if (type === "wheel" || type === "mousewheel") wheelish = true;
       let m = listeners.get(this); if (!m) listeners.set(this, m = {});
       const l = m[type] || (m[type] = []);
-      if (!l.some(x => x.fn === fn)) l.push({ fn, once: !!(opt && opt.once) });
+      const cap = opt === true || !!(opt && opt.capture);
+      if (!l.some(x => x.fn === fn && x.cap === cap)) l.push({ fn, cap, once: !!(opt && opt.once) });
     }
-    removeEventListener(type, fn) { const m = listeners.get(this); if (m && m[type]) m[type] = m[type].filter(x => x.fn !== fn); }
+    removeEventListener(type, fn, opt) { const m = listeners.get(this), cap = opt === true || !!(opt && opt.capture); if (m && m[type]) m[type] = m[type].filter(x => x.fn !== fn || x.cap !== cap); }
     dispatchEvent(e) {
       e.target = this;
       const path = [this], tgt = [this];   // 26.15.0: a shadow root's host is next when the event is composed, and listeners past it see the host as the target
@@ -89,21 +99,41 @@
         if (path[path.length - 1] === document) { path.push(G); tgt.push(at); }
       }
       e._path = path;
-      for (let i = 0, n = e.bubbles ? path.length : 1; i < n; i++) {
-        const t = path[i]; e.target = tgt[i];
-        e.currentTarget = t;
-        const m = listeners.get(t), on = t["on" + e.type];
+      // 30.60.1: down first, from the window, to those that asked to capture, then at the target and back up to the rest. A shadow
+      // tree's host is a target of its own (tgt changes there), so it hears one that does not bubble
+      const hop = (i, cap) => {
+        const t = path[i], at = !i || tgt[i] !== tgt[i - 1]; if (!cap && !at && !e.bubbles) return false;
+        e.target = tgt[i]; e.currentTarget = t; e.eventPhase = at ? 2 : cap ? 1 : 3;
+        const m = listeners.get(t), on = cap ? null : t["on" + e.type];
         if (typeof on === "function") try { if (on.call(t, e) === false) e.preventDefault(); } catch (x) { report(x); }
         for (const l of (m && m[e.type] || []).slice()) {
-          if (l.once) t.removeEventListener(e.type, l.fn);
+          if (l.cap !== cap) continue;
+          if (l.once) t.removeEventListener(e.type, l.fn, cap);
           try { typeof l.fn === "function" ? l.fn.call(t, e) : l.fn.handleEvent(e); } catch (x) { report(x); }
           if (e._now) break;
         }
-        if (e._stop) break;
-      }
+        return e._stop;
+      };
+      let ended = e._stop;
+      for (let i = path.length; i-- && !ended;) ended = hop(i, true);
+      for (let i = 0; i < path.length && !ended; i++) ended = hop(i, false);
+      e.eventPhase = 0; e.currentTarget = null; e._stop = e._now = false;
       return !e.defaultPrevented;
     }
   }
+  // 30.60.1: MessageChannel. A message is copied as it is sent and heard later, as a task of its own; a port keeps what comes until it is
+  // started, which setting onmessage does and addEventListener does not
+  let making = false;
+  class MessagePort extends EventTarget {
+    constructor() { if (!making) throw new TypeError("Illegal constructor"); super(); Object.defineProperty(this, "_p", { value: { to: null, on: null, open: false, wait: [] } }); }
+    postMessage(v, opt) { const to = this._p.to, list = handed(opt); if (list.includes(this)) throw new DOMException("a port cannot be sent through itself", "DataCloneError"); const data = clone(v, list); if (to) { to._p.wait.push([data, list.filter(x => x instanceof MessagePort)]); if (to._p.open) hear(to); } }
+    start() { if (this._p.open) return; this._p.open = true; for (const m of this._p.wait) hear(this); }
+    close() { const to = this._p.to; this._p.to = null; if (to) to._p.to = null; this._p.wait = []; this._p.shut = true; }
+    get onmessage() { return this._p.on; } set onmessage(f) { this._p.on = typeof f === "function" ? f : null; this.start(); }
+  }
+  const hear = p => addTimer(() => { const m = p._p.wait.shift(); if (m && !p._p.shut) p.dispatchEvent(new MessageEvent("message", { data: m[0], ports: m[1] })); }, 0, [], false);
+  const handed = o => Array.isArray(o) ? o : o && o.transfer ? [...o.transfer] : [];
+  class MessageChannel { constructor() { making = true; try { this.port1 = new MessagePort(); this.port2 = new MessagePort(); } finally { making = false; } this.port1._p.to = this.port2; this.port2._p.to = this.port1; } }
   const CLICKISH = new Set(["click", "mousedown", "mouseup", "pointerdown", "pointerup",
     "input", "change", "submit", "keydown", "keyup", "keypress"]);   // 26.7.0: a script watching fields hears typing too
   let clickish = false;   // 26.4.0: some script listens for clicks, so Blackcomb sends them here
@@ -170,6 +200,7 @@
   class Text extends CharacterData { get wholeText() { return this.data; }
     splitText(i) { const s = this.data, t = node(D.textnode(s.slice(i))); this.data = s.slice(0, i); const p = D.parent(this._h); if (p >= 0) D.insert(p, t._h, D.next(this._h)); return t; } }
   class Comment extends CharacterData {}
+  class CDATASection extends Text {} class ProcessingInstruction extends CharacterData {}   // 30.60.1: an HTML page has neither, but polyfills patch both
   class ParentNode extends Node {
     get children() { const a = []; for (let c = D.first(this._h); c >= 0; c = D.next(c)) if (D.type(c) === 1) a.push(node(c)); return a; }
     get childElementCount() { return this.children.length; }
@@ -344,6 +375,10 @@
     C.prototype = Object.create(HTMLElement.prototype, { constructor: { value: C, writable: true, configurable: true }, [Symbol.toStringTag]: { value: "HTML" + name + "Element", configurable: true } });
     kinds["HTML" + name + "Element"] = C; for (const t of tags.split(" ")) if (t) KINDS[t] = C.prototype;
   }
+  // 30.60.1: a drawing's elements are SVGElements, not HTMLElements; polyfills reach for the prototype by name as they start
+  function SVGElement() { throw new TypeError("Illegal constructor"); }
+  SVGElement.prototype = Object.create(Element.prototype, { constructor: { value: SVGElement, writable: true, configurable: true }, [Symbol.toStringTag]: { value: "SVGElement", configurable: true } });
+  kinds.SVGElement = SVGElement; for (const t of "svg g path circle ellipse rect line polyline polygon defs use symbol mask pattern clippath lineargradient radialgradient stop filter foreignobject tspan".split(" ")) KINDS[t] = SVGElement.prototype;
   const own = (P, o) => Object.defineProperties(P, Object.getOwnPropertyDescriptors(o));
   const modals = new Set();   // dialogs opened over the page, the last on top; one whose open attribute went is closed
   own(KINDS.dialog, { returnValue: "", show() { this.open = true; }, showModal() { if (this.open) throw new DOMException("the dialog is already open", "InvalidStateError"); if (!this.isConnected) throw new DOMException("the dialog is not in the page", "InvalidStateError"); this.open = true; modals.delete(this._h); modals.add(this._h); },
@@ -718,7 +753,10 @@
     createTreeWalker(r, show, f) { return new TreeWalker(r, show, f); } createNodeIterator(r, show, f) { return new TreeWalker(r, show, f); }
     importNode(n, deep) { return n.cloneNode(deep); } adoptNode(n) { if (D.parent(H(n)) >= 0) D.remove(n._h); return n; }
     get defaultView() { return G; } get implementation() { return { createHTMLDocument: () => { const d = node(D.element("html")); d.body = d.appendChild(node(D.element("body"))); return d; } }; }
-    createEvent() { return new Event(""); }
+    createEvent(k) {   // 30.60.1: of the kind asked for, by its old names too
+      const C = { event: Event, events: Event, htmlevents: Event, customevent: CustomEvent, uievent: UIEvent, uievents: UIEvent, mouseevent: MouseEvent, mouseevents: MouseEvent, keyboardevent: KeyboardEvent, focusevent: FocusEvent, messageevent: MessageEvent,
+        svgevents: Event, compositionevent: UIEvent, textevent: UIEvent, touchevent: UIEvent, dragevent: MouseEvent, hashchangeevent: Event, storageevent: Event, beforeunloadevent: Event, devicemotionevent: Event, deviceorientationevent: Event }[String(k).toLowerCase()];
+      if (!C) throw new DOMException("no such kind of event: " + k, "NotSupportedError"); return new C(""); }
     write(...s) { written(s.join("")); }
     writeln(...s) { written(s.join("") + "\n"); }
     open() {} close() {}
@@ -997,7 +1035,7 @@
   const selection = { anchorNode: null, anchorOffset: 0, focusNode: null, focusOffset: 0, rangeCount: 0, isCollapsed: true, type: "None", toString: () => "", getRangeAt() { throw new DOMException("nothing is selected", "IndexSizeError"); } };
   for (const m of ["addRange", "removeRange", "removeAllRanges", "empty", "collapse", "extend", "setBaseAndExtent", "selectAllChildren", "modify"]) selection[m] = () => {};
   const getSelection = () => selection;
-  class Window { constructor() { throw new TypeError("Illegal constructor"); } static [Symbol.hasInstance](x) { return x === G; } }
+  class Window extends EventTarget { constructor() { super(); throw new TypeError("Illegal constructor"); } static [Symbol.hasInstance](x) { return x === G; } }
   const Intl = { NumberFormat, PluralRules, DateTimeFormat, Collator, getCanonicalLocales: l => [].concat(l || []) };
   for (const C of [NumberFormat, PluralRules, DateTimeFormat, Collator]) C.supportedLocalesOf = l => [].concat(l || []);
   Object.defineProperty(Number.prototype, "toLocaleString", { value: function (l, o) { return new NumberFormat(l, o).format(+this); }, writable: true, configurable: true });
@@ -1050,9 +1088,27 @@
     timers.push({ id, at: clock + Math.max(0, +ms || 0), fn, args, repeat: repeat ? Math.max(1, +ms || 0) : 0, n: seq, runs: 0 });
     return id;
   }
+  // what a message or structuredClone copies; what is handed over (a port, a buffer) goes as it is
+  const clone = (v, list) => { const seen = new Map(list.map(x => [x, x])), c = x => { if (typeof x === "function" || typeof x === "symbol") throw new DOMException("could not be cloned", "DataCloneError"); if (x === null || typeof x !== "object") return x; if (seen.has(x)) return seen.get(x);
+      let o; if (x instanceof Date) return new Date(+x); if (x instanceof RegExp) return new RegExp(x); if (x instanceof ArrayBuffer) return x.slice(0); if (ArrayBuffer.isView(x)) return new x.constructor(x);
+      if (x instanceof Map) { seen.set(x, o = new Map()); for (const [k, v] of x) o.set(c(k), c(v)); } else if (x instanceof Set) { seen.set(x, o = new Set()); for (const v of x) o.add(c(v)); }
+      else { seen.set(x, o = Array.isArray(x) ? [] : {}); for (const k of Object.keys(x)) o[k] = c(x[k]); } return o; }; return c(v); };
   const store = () => { const m = new Map(); return {
     getItem: k => m.has(String(k)) ? m.get(String(k)) : null, setItem: (k, v) => void m.set(String(k), String(v)),
     removeItem: k => void m.delete(String(k)), clear: () => m.clear(), key: i => [...m.keys()][i] ?? null, get length() { return m.size; } }; };
+  // 30.60.1: performance.timing and the marks. The page is here before its scripts are, so all of its fetch reads as the start
+  const T0 = Date.now(), TIMING = { navigationStart: T0, unloadEventStart: 0, unloadEventEnd: 0, redirectStart: 0, redirectEnd: 0, fetchStart: T0, domainLookupStart: T0, domainLookupEnd: T0, connectStart: T0, connectEnd: T0, secureConnectionStart: 0,
+    requestStart: T0, responseStart: T0, responseEnd: T0, domLoading: T0, domInteractive: 0, domContentLoadedEventStart: 0, domContentLoadedEventEnd: 0, domComplete: 0, loadEventStart: 0, loadEventEnd: 0 };
+  const reached = (...k) => { for (const x of k) TIMING[x] = T0 + Math.round(now()); };
+  let marks = [];
+  const entry = (entryType, name, startTime, duration, detail) => { const e = { name: String(name), entryType, startTime, duration, detail: detail === undefined ? null : detail, toJSON() { return { name: this.name, entryType, startTime, duration }; } }; if (marks.length < 2000) marks.push(e); return e; };
+  const markAt = m => { if (typeof m === "number") return m; for (let i = marks.length; i--;) if (marks[i].entryType === "mark" && marks[i].name === String(m)) return marks[i].startTime; if (TIMING[m]) return TIMING[m] - T0; throw new DOMException("no mark named " + m, "SyntaxError"); };
+  const PERF = Object.assign(new EventTarget(), { now, timeOrigin: T0, timing: TIMING, navigation: { type: 0, redirectCount: 0 },
+    mark: (n, o) => entry("mark", n, o && o.startTime !== undefined ? +o.startTime : now(), 0, o && o.detail),
+    measure(n, a, b) { const o = a && typeof a === "object" ? a : { start: a, end: b }, from = o.start === undefined ? 0 : markAt(o.start), to = o.end !== undefined ? markAt(o.end) : o.duration !== undefined ? from + o.duration : now(); return entry("measure", n, from, to - from, o.detail); },
+    clearMarks(n) { marks = marks.filter(e => e.entryType !== "mark" || n !== undefined && e.name !== String(n)); }, clearMeasures(n) { marks = marks.filter(e => e.entryType !== "measure" || n !== undefined && e.name !== String(n)); },
+    getEntries: () => marks.slice().sort((a, b) => a.startTime - b.startTime), getEntriesByType: t => PERF.getEntries().filter(e => e.entryType === t), getEntriesByName: (n, t) => PERF.getEntries().filter(e => e.name === String(n) && (t === undefined || e.entryType === t)),
+    clearResourceTimings() {}, setResourceTimingBufferSize() {}, toJSON: () => ({ timeOrigin: T0, timing: TIMING }) });
   const doc = Object.create(Document.prototype);
   Object.defineProperty(doc, "_h", { value: 0 });
   wrap.set(0, doc);
@@ -1062,7 +1118,7 @@
     navigator: { userAgent: "Mozilla/5.0 (Joshua Tree; arm64) Blackcomb/26 QuickJS", language: "en-CA", languages: ["en-CA", "en"], platform: "Joshua Tree", onLine: true, cookieEnabled: true, sendBeacon: () => false, hardwareConcurrency: 1, maxTouchPoints: 0, vendor: "", doNotTrack: "1" },
     screen: { width: 1920, height: 1080, availWidth: 1920, availHeight: 1080, colorDepth: 24 },
     innerWidth: 784, innerHeight: 600, outerWidth: 784, outerHeight: 600, devicePixelRatio: 1, scrollX: 0, scrollY: 0, pageXOffset: 0, pageYOffset: 0,
-    Node, Element, HTMLElement, HTMLCanvasElement, customElements, ShadowRoot, Text, Comment, CharacterData, Document, DocumentFragment, Event, CustomEvent, EventTarget, UIEvent, MouseEvent, PointerEvent, WheelEvent, KeyboardEvent, InputEvent, FocusEvent, SubmitEvent,
+    Node, Element, HTMLElement, HTMLCanvasElement, customElements, ShadowRoot, Text, Comment, CDATASection, ProcessingInstruction, CharacterData, Document, DocumentFragment, Event, CustomEvent, ErrorEvent, MessageEvent, MessagePort, MessageChannel, EventTarget, UIEvent, MouseEvent, PointerEvent, WheelEvent, KeyboardEvent, InputEvent, FocusEvent, SubmitEvent,
     setTimeout: (f, ms, ...a) => addTimer(f, ms, a, false), setInterval: (f, ms, ...a) => addTimer(f, ms, a, true),
     clearTimeout: id => { timers = timers.filter(t => t.id !== id); }, clearInterval: id => { timers = timers.filter(t => t.id !== id); },
     // a page that draws in 3D gets two frames in a run that ends (one when it stays up), and the rest wait for __step
@@ -1076,13 +1132,14 @@
       randomUUID() { const b = this.getRandomValues(new Uint8Array(16)); b[6] = b[6] & 15 | 64; b[8] = b[8] & 63 | 128; const h = [...b].map(x => x.toString(16).padStart(2, "0")).join(""); return h.slice(0, 8) + "-" + h.slice(8, 12) + "-" + h.slice(12, 16) + "-" + h.slice(16, 20) + "-" + h.slice(20); } },
     Intl, Range, Window, getSelection, ...kinds, Image, MutationObserver, IntersectionObserver, ResizeObserver, NodeFilter, TreeWalker, CSSStyleSheet, isSecureContext: String(__url).startsWith("https:"), origin: location.origin,
     history: { length: 1, state: null, scrollRestoration: "auto", pushState(s) { this.state = s; }, replaceState(s) { this.state = s; }, back() {}, forward() {}, go() {} },
-    structuredClone: v => { const seen = new Map(), c = x => { if (typeof x === "function" || typeof x === "symbol") throw new DOMException("could not be cloned", "DataCloneError"); if (x === null || typeof x !== "object") return x; if (seen.has(x)) return seen.get(x);
-      let o; if (x instanceof Date) return new Date(+x); if (x instanceof RegExp) return new RegExp(x); if (x instanceof ArrayBuffer) return x.slice(0); if (ArrayBuffer.isView(x)) return new x.constructor(x);
-      if (x instanceof Map) { seen.set(x, o = new Map()); for (const [k, v] of x) o.set(c(k), c(v)); } else if (x instanceof Set) { seen.set(x, o = new Set()); for (const v of x) o.add(c(v)); }
-      else { seen.set(x, o = Array.isArray(x) ? [] : {}); for (const k of Object.keys(x)) o[k] = c(x[k]); } return o; }; return c(v); },
+    structuredClone: (v, o) => clone(v, handed(o)),
     requestIdleCallback: f => addTimer(() => f({ didTimeout: false, timeRemaining: () => 10 }), 1, [], false), cancelIdleCallback: id => { timers = timers.filter(t => t.id !== id); },
     console: { log: D.log, info: D.log, warn: D.log, error: D.log, debug: D.log, trace: D.log, dir: D.log, table: D.log, group() {}, groupEnd() {}, time() {}, timeEnd() {}, assert(c, ...m) { if (!c) D.log("assertion failed", ...m); } },
-    performance: { now, mark() {}, measure() {} },
+    performance: PERF,
+    postMessage(v, to, list) {   // 30.60.1: the page to itself; to is "*", "/" or an address, or the options
+      const o = to && typeof to === "object" ? to : { targetOrigin: to, transfer: list }, at = o.targetOrigin === undefined ? "/" : String(o.targetOrigin), l = handed(o), data = clone(v, l);
+      if (at !== "*" && at !== "/") { let u; try { u = new URL(at); } catch (x) { throw new DOMException("not an origin: " + at, "SyntaxError"); } if (u.origin !== location.origin) return; }
+      addTimer(() => G.dispatchEvent(new MessageEvent("message", { data, origin: location.origin, source: G, ports: l.filter(x => x instanceof MessagePort) })), 0, [], false); },
     alert: m => D.log("alert: " + m), confirm: () => false, prompt: () => null,
     scrollTo() {}, scrollBy() {}, scroll() {}, focus() {}, blur() {}, open: () => null, close() {}, print() {},
     atob: s => { const A = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"; let o = "", b = 0, n = 0;
@@ -1093,6 +1150,7 @@
     CSS: { escape: cssEscape, supports: () => false },
   };
   for (const k of Object.keys(win)) Object.defineProperty(G, k, Object.getOwnPropertyDescriptor(win, k));
+  Object.setPrototypeOf(G, Window.prototype);   // 30.60.1: a window is an EventTarget, and polyfills wrap its methods where they are inherited from
   Object.defineProperty(G, "location", { get() { return location; }, set(v) { navigate(v); }, configurable: true });   // 26.6.0: window.location = ...
   for (const m of ["addEventListener", "removeEventListener", "dispatchEvent"]) G[m] = (...a) => EventTarget.prototype[m].apply(G, a);   // 26.23.0: called bare, too: addEventListener("load", f)
 
@@ -1101,16 +1159,16 @@
   G.__after = () => { current = null; return true; };
   G.__parsed = () => {   // the page is whole: deferred scripts and modules run after this and before DOMContentLoaded
     dsd(0); sweep(0, false, true);
-    state = "interactive";
+    state = "interactive"; reached("domInteractive");
     document.dispatchEvent(new Event("readystatechange"));
     return true;
   };
   G.__loaded = () => {
     dsd(0); sweep(0, false, true);
-    document.dispatchEvent(new Event("DOMContentLoaded", { bubbles: true }));
-    state = "complete";
+    reached("domContentLoadedEventStart"); document.dispatchEvent(new Event("DOMContentLoaded", { bubbles: true })); reached("domContentLoadedEventEnd");
+    state = "complete"; reached("domComplete");
     document.dispatchEvent(new Event("readystatechange"));
-    G.dispatchEvent(new Event("load"));
+    reached("loadEventStart"); G.dispatchEvent(new Event("load")); reached("loadEventEnd");
     return true;
   };
   // 26.4.0: a click the browser sends back, by element number (document order, as __stamp numbered them) or, from the

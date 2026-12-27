@@ -375,8 +375,9 @@ void browser_paint(int report) {
             for (unsigned c = br_slen(nm); c && gui_text_width(nm) > w - 24; ) nm[--c] = 0;
             gui_text(nm, x + 8, ly, PANEL_INK);
         }
-    } else if (!len && browser_url()[0]) {   /* 6.8.0: a page came back with no words: its text is built by script, which Blackcomb does not run */
-        const char *l1 = "This page is built by JavaScript,", *l2 = "which Blackcomb does not run yet.";
+    } else if (!len && browser_url()[0]) {   /* 6.8.0: a page came back with no words. 30.60.1: its scripts have run since 26.2.0, so it no longer says they do not */
+        const char *l1 = "This page came back with nothing to show.", *l2 = "Its scripts may need more than Blackcomb has.";
+        if (report) { con_quiet = 1; uart_puts("browser: shows empty page: "); uart_puts(l1); uart_putc(' '); uart_puts(l2); uart_putc('\n'); }
         int top = y + (h - 40) / 2;
         gui_text(l1, x + (w - gui_text_width(l1)) / 2, top, PANEL_HINT);
         gui_text(l2, x + (w - gui_text_width(l2)) / 2, top + 20, PANEL_HINT);
