@@ -1021,6 +1021,12 @@ void cmd_run(const char *q, unsigned n, void (*out)(const char *)) {
             return;
         }
     }
+    if (word_is(q, n, "pith") || is(q, n, "pith")) {   /* pith c IN OUT, pith d IN OUT: the pith app (user/pith_pi.cpp) */
+        ufile_args_next(n > 5 ? q + 5 : "", n > 5 ? n - 5 : 0);
+        userrun_command("pith", 4);
+        ufile_args_next("", 0);
+        return;
+    }
     if (n > 8 && q[0] == 'u' && q[1] == 's' && q[2] == 'e' && q[3] == 'r' && q[4] == 'r' && q[5] == 'u' && q[6] == 'n' && q[7] == ' ') {
         const char *name = q + 8; unsigned m = n - 8;
         while (m && name[0] == ' ') { name++; m--; }

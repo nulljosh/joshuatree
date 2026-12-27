@@ -1,0 +1,56 @@
+#pragma once
+#include <initializer_list>
+#include <stddef.h>
+namespace std {
+template <class T> T&& move(T& x) { return static_cast<T&&>(x); }
+template <class T> const T& min(const T& a, const T& b) { return b < a ? b : a; }
+template <class T> const T& max(const T& a, const T& b) { return a < b ? b : a; }
+template <class T> void swap(T& a, T& b) {
+    T t = static_cast<T&&>(a);
+    a = static_cast<T&&>(b);
+    b = static_cast<T&&>(t);
+}
+template <class T> T min(initializer_list<T> x) {
+    T best = *x.begin();
+    for (const T& v : x)
+        if (v < best) best = v;
+    return best;
+}
+template <class I, class O> O copy(I a, I b, O to) {
+    while (a != b) *to++ = *a++;
+    return to;
+}
+template <class I, class T> void fill(I a, I b, const T& x) {
+    while (a != b) *a++ = x;
+}
+template <class I> I min_element(I a, I b) {
+    I best = a;
+    for (; a != b; ++a)
+        if (*a < *best) best = a;
+    return best;
+}
+template <class I> void reverse(I a, I b) {
+    while (a < b && a < --b) swap(*a++, *b);
+}
+template <class I> void rotate(I a, I mid, I b) {
+    reverse(a, mid);
+    reverse(mid, b);
+    reverse(a, b);
+}
+// Quickselect on values, which is all it is asked for.
+template <class I> void nth_element(I a, I nth, I b) {
+    ptrdiff_t lo = 0, hi = b - a - 1, k = nth - a;
+    while (lo < hi) {
+        auto pivot = a[lo + (hi - lo) / 2];
+        ptrdiff_t i = lo, j = hi;
+        while (i <= j) {
+            while (a[i] < pivot) i++;
+            while (pivot < a[j]) j--;
+            if (i <= j) swap(a[i++], a[j--]);
+        }
+        if (k <= j) hi = j;
+        else if (k >= i) lo = i;
+        else return;
+    }
+}
+}
