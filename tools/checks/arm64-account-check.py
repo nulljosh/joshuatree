@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""30.53.0: one jaybulb.com sign-in for the Pi (arch/arm64/jaybulb.h, Settings > About > jaybulb.com).
+"""30.53.0: one jaybulb.com sign-in for the Pi (arch/arm64/jaybulb.h, Settings > Users > jaybulb.com account).
 
 An HTTPS server here plays jaybulb.com, under a CA made for this run, and QEMU's build signs in to it. A wrong password keeps
 nothing; the right one leaves the renewal token on the card and nothing else secret; a restart is still signed in; signing out
@@ -17,6 +17,7 @@ root = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 if not all(shutil.which(t) for t in ("clang", "ld.lld", "openssl", "qemu-system-aarch64", "mmd", "mtype")):
     print("SKIP: clang, ld.lld, openssl, mtools or qemu-system-aarch64 not installed"); sys.exit(0)
 W, H = 800, 600
+SX = (W - 510) // 2   # Settings' window
 MAIL, PASSWORD = "me@example.com", "Correct horse 9"
 fails = []
 def check(name, ok, detail=""):
@@ -98,11 +99,13 @@ class Pi:
         s.cmd("input-send-event", events=[{"type": "abs", "data": {"axis": "x", "value": x * 32767 // (W - 1)}}, {"type": "abs", "data": {"axis": "y", "value": y * 32767 // (H - 1)}}]); time.sleep(.25)
         for d in (True, False): s.cmd("input-send-event", events=[{"type": "btn", "data": {"down": d, "button": "left"}}])
         time.sleep(.25)
-    def settings(s):   # up to Settings' About page
+    def settings(s):   # up to Settings' Users page, the sixth on the sidebar
         if not (s.wait("M2 input ready", 60) and s.wait("M1c fb ok", 30)): return False
         c = socket.socket(socket.AF_UNIX); c.settimeout(20); c.connect(s.sock); s.f = c.makefile("rw"); s.f.readline(); s.cmd("qmp_capabilities"); time.sleep(1.5)
         n = len(s.out()); s.key("f1"); s.wait("spotlight open", 5, n); s.type("sett"); s.key("ret")
-        return s.wait("settings section 0 About\n", 8, n)
+        if not s.wait("settings section 0 About\n", 8, n): return False
+        for _ in range(5): s.key("down")
+        return s.wait("settings section 5 Users\n", 8, n)
     def stop(s): s.q.kill(); s.q.wait()
 
 def boot(name, card, look):
@@ -120,7 +123,7 @@ def signing(p):
     n = len(p.out()); p.type(PASSWORD); p.key("ret"); ok = p.wait("settings account signed in 1\n", 40, n)
     check("the right one signs in, and the card keeps only who and the renewal token", ok and kept(card) == ("-\n%s\nr1%s\n" % (MAIL, "a" * 30)).encode(), (kept(card), got, p.out()[n:][-500:]))
 def again(p):
-    n = len(p.out()); p.click(571, 340); ok = p.wait("settings account open 1\n", 8, n)
+    n = len(p.out()); p.click(SX + 274, 36 + 420 - 58); ok = p.wait("settings account open 1\n", 8, n)
     check("after a restart the Pi is still signed in (the button opens it too)", ok, p.out()[n:][-500:])
     del got[:]; p.key("ret"); ok = p.wait("settings account signed out\n", 60, n)
     check("signing out renews, logs out with that pass, and takes the file away", ok and [g[0] for g in got] == ["/auth/token?grant_type=refresh_token", "/auth/logout"] and got[1][1] == "Bearer acc.2.sig" and not kept(card), (got, kept(card)))

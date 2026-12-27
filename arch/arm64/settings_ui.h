@@ -219,13 +219,16 @@ void set_paint(void) {
         glyph_paint(set_glyph[i], 2, (wx + 22) * s, (y + 2) * s, 14 * s, 0x00FAF8F4);
         gui_text(tr(set_word(i)), wx + 46, y + 1, SET_INK);
     }
-    gui_icon_text(set_sec == SET_USERS ? us_title() : tr(set_word(set_sec)), cx, wy + 38, 1, s, SET_INK);
-    if (set_sec == SET_USERS) { us_paint(cx, cy, wy, wh); fb_flush(wx * s, wy * s, ww * s, wh * s); cur_show(); return; }
+    gui_icon_text(set_sec == SET_USERS && !jb_view ? us_title() : tr(set_word(set_sec)), cx, wy + 38, 1, s, SET_INK);
+    if (set_sec == SET_USERS) {
+        if (jb_view) jb_paint(cx, cy, wy, wh);
+        else { us_paint(cx, cy, wy, wh); if (us_view == UV_LIST) jb_button(cx, jb_btn_y(), JB_BTN_W, "jaybulb.com account"); }
+        fb_flush(wx * s, wy * s, ww * s, wh * s); cur_show(); return;
+    }
     if (set_sec == SET_WIFI) { wf_paint(cx, cy, wy, wh); fb_flush(wx * s, wy * s, ww * s, wh * s); cur_show(); return; }
     if (set_sec == SET_BT) { bp_paint(cx, cy, wy, wh); fb_flush(wx * s, wy * s, ww * s, wh * s); cur_show(); return; }
     if (set_sec == SET_LANG) { lg_paint(cx, cy, wy, wh); fb_flush(wx * s, wy * s, ww * s, wh * s); cur_show(); return; }
     if (set_sec == SET_SAM) { sm_paint(cx, cy, wy, wh); fb_flush(wx * s, wy * s, ww * s, wh * s); cur_show(); return; }
-    if (set_sec == SET_ABOUT && jb_view) { jb_paint(cx, cy, wy, wh); fb_flush(wx * s, wy * s, ww * s, wh * s); cur_show(); return; }
     int n = set_rows(set_sec);
     gui_rounded_rect_on_wallpaper(cx, cy, SET_CARD_W, n * SET_ROW_H, FIELD_BOX, 10);
     for (int r = 0; r < n; r++) {
@@ -264,7 +267,7 @@ void set_paint(void) {
         }
     }
     int hy = cy + n * SET_ROW_H + 8;
-    if (set_sec == SET_ABOUT) { up_paint(cx, cy); jb_button(jb_btn_x(cx), up_btn_y(cy), JB_BTN_W, "jaybulb.com"); }
+    if (set_sec == SET_ABOUT) up_paint(cx, cy);
     else if (set_sec == SET_DISPLAY) gui_text("Flat colours. The change shows at once.", cx, hy, SET_HINT);
     else if (set_sec == SET_SOUND) gui_text("The same level the volume keys change.", cx, hy, SET_HINT);
     else if (set_sec == SET_DOCK) gui_text(settings_dock() == dock_pct_boot ? "A new size shows from the next restart." : "Restart to see the new size.", cx, hy, SET_HINT);
@@ -274,7 +277,7 @@ void set_paint(void) {
     } else if (set_sec == SET_TIME) gui_text("The Pi has no battery clock; it asks the network.", cx, hy, SET_HINT);
     const char *st = settings_saved() == 1 ? "Saved on the card." : settings_saved() == 2 ? "Your wallpaper is saved. The rest only an admin saves." : settings_saved() == -2 ? "Only an admin saves: kept until restart." : settings_saved() < 0 ? "No card: kept until restart." : "";
     gui_text(st, cx, wy + wh - 52, SET_HINT);
-    gui_text(set_sec == SET_ABOUT ? "U updates, A signs in, Esc closes" : "Arrow keys pick and change, Esc closes", cx, wy + wh - 32, SET_HINT);
+    gui_text(set_sec == SET_ABOUT ? "U updates, Esc closes" : "Arrow keys pick and change, Esc closes", cx, wy + wh - 32, SET_HINT);
     fb_flush(wx * s, wy * s, ww * s, wh * s);
     cur_show();
 }
@@ -379,10 +382,10 @@ static void set_adjust(int r, int dir) {   /* a value in the open section, one s
     set_paint();
 }
 int settings_key(unsigned code) {   /* a key down with Settings in front: every key is its own */
+    if (set_sec == SET_USERS && jb_view) return jb_key(code);
+    if (set_sec == SET_USERS && us_view == UV_LIST && code == 30) { jb_open(); return 1; }   /* A: the jaybulb.com account */
     if (set_sec == SET_USERS && us_focus) return us_key(code);   /* the pane has the keys: Esc steps back out of it */
     if (set_sec == SET_WIFI && wf_focus) return wf_key(code);
-    if (set_sec == SET_ABOUT && jb_view) return jb_key(code);
-    if (set_sec == SET_ABOUT && code == 30) { jb_open(); return 1; }   /* A: the jaybulb.com sign-in */
     if (set_sec == SET_SAM && sm_view) return sm_mem_key(code);   /* 30.5.0: the list has the keys until Esc */
     if (set_sec == SET_SAM && (code == 50 || code == 106)) { sm_show(1); return 1; }
     if (set_sec == SET_SAM && code == 25) { sm_ask(); return 1; }   /* 30.35.0: P */
@@ -407,10 +410,10 @@ void settings_click(int lx, int ly) {   /* a click inside the window (the close 
         int y = win_ly + 40 + i * 30;
         if (lx >= win_lx + 14 && lx < win_lx + 8 + SET_SB_W && ly >= y - 4 && ly < y + 22) { set_section(i); return; }
     }
+    if (set_sec == SET_USERS && jb_view) { jb_click(lx, ly, cx, cy); return; }
+    if (set_sec == SET_USERS && us_view == UV_LIST && in_box(lx, ly, cx, jb_btn_y(), JB_BTN_W, 28)) { jb_open(); return; }
     if (set_sec == SET_USERS) { us_click(lx, ly, cx, cy); return; }
     if (set_sec == SET_WIFI) { wf_click(lx, ly, cx, cy); return; }
-    if (set_sec == SET_ABOUT && jb_view) { jb_click(lx, ly, cx, cy); return; }
-    if (set_sec == SET_ABOUT && in_box(lx, ly, jb_btn_x(cx), up_btn_y(cy), JB_BTN_W, 28)) { jb_open(); return; }
     if (set_sec == SET_BT) { bp_click(lx, ly, cx, cy); return; }
     if (set_sec == SET_LANG) { lg_click(lx, ly, cx, cy); return; }
     if (set_sec == SET_SAM && sm_view) { sm_mem_click(lx, ly, cx, cy); return; }

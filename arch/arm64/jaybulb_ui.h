@@ -1,4 +1,4 @@
-/* jaybulb_ui.h, 30.53.0: the jaybulb.com button on Settings' About page and the form it opens (jaybulb.h does the work).
+/* jaybulb_ui.h, 30.53.0: the jaybulb.com account button on Settings' Users page (and A there) and the form it opens (jaybulb.h does the work).
    While it is open set_secret keeps the keys, the email's too, off the UART. The UART says only `settings account open 0|1`,
    `settings account signed in 0|1` and `settings account signed out`. */
 #include "jaybulb.h"
@@ -9,8 +9,8 @@ static int jb_secret(void) { return jb_view; }
 static unsigned jb_len(const char *s) { unsigned n = 0; while (s[n]) n++; return n; }
 static void jb_reset(void) { jay_wipe(jb_mail, sizeof jb_mail); jay_wipe(jb_pass, sizeof jb_pass); jb_view = jb_field = 0; jb_msg = ""; }
 static void jb_open(void) { jb_reset(); jb_view = 1; jay_load(); set_log("account open", jay_token[0] != 0, 0); set_paint(); }
-static int jb_btn_x(int cx) { return cx + UP_BTN_W + 12; }   /* beside Software Update's button */
-#define JB_BTN_W (SET_CARD_W - UP_BTN_W - 12)
+#define JB_BTN_W 200
+static int jb_btn_y(void) { return win_ly + win_lh - 72; }   /* under the accounts list, above its message line */
 static void jb_button(int x, int y, int w, const char *t) {
     gui_rounded_rect_on_wallpaper(x, y, w, 28, FIELD_BOX, 8);
     gui_text(t, x + (w - gui_text_width(t)) / 2, y + 6, SET_INK);
