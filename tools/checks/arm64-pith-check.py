@@ -28,7 +28,8 @@ def sphere(n):
 tris = sphere(60)
 stl = bytes(80) + struct.pack("<I", len(tris)) + b"".join(struct.pack("<12fH", 0, 0, 0, *[c for v in t for c in v], 0) for t in tris)
 obj = "".join("v %.6f %.6f %.6f\n" % v for t in tris[:2000] for v in t).encode()
-files = {"M.STL": stl, "M.OBJ": obj, "BAD.PTH": b"PITH\x0b\x01junk that is not a block"}
+big = "".join("v %.6f %.6f %.6f\n" % v for t in sphere(250) for v in t).encode()[:6 << 20]
+files = {"M.STL": stl, "M.OBJ": obj, "M.BIG": big, "HUGE.DAT": bytes(7 << 20), "BAD.PTH": b"PITH\x0b\x01junk that is not a block"}
 
 r = subprocess.run(["make", "-C", str(arch), "kernel8.elf"], capture_output=True, text=True, timeout=900)
 if r.returncode: print(r.stdout[-2000:], r.stderr[-2000:]); print("FAIL: arch/arm64 does not build"); sys.exit(1)
@@ -81,7 +82,7 @@ try:
     key("f2")
     if not wait_for("terminal open", 15): raise SystemExit("FAIL: F2 did not open the Terminal")
     time.sleep(0.5)
-    for stem, ext in (("S", "STL"), ("O", "OBJ")):
+    for stem, ext in (("S", "STL"), ("O", "OBJ"), ("X", "BIG")):
         start = time.time()
         out = run("pith c M.%s %s.PTH" % (ext, stem))
         check("pith packs the %s (%.0f s in QEMU)" % (ext, time.time() - start), "userrun pith: exit 0" in out, out)
@@ -89,16 +90,23 @@ try:
         check("pith unpacks it", "userrun pith: exit 0" in out, out)
     out = run("pith c M.STL S.PTH")
     check("it does not write over a file", "already there" in out and "exit 1" in out, out)
+    out = run("pith c M.OBJ M.STL")
+    check("nor over a file too big for open", "already there" in out and "exit 1" in out, out)
+    out = run("pith c HUGE.DAT H.PTH")
+    check("an input over 6 MB is refused", "over 6 MB" in out and "exit 1" in out, out)
     out = run("pith d BAD.PTH B.OUT")
     check("a damaged file is refused, with a reason", "pith: " in out and "exit 1" in out, out)
 finally:
     q.kill(); q.wait()
-for stem, ext in (("S", "STL"), ("O", "OBJ")):
+for stem, ext in (("S", "STL"), ("O", "OBJ"), ("X", "BIG")):
     for name in (stem + ".PTH", stem + ".OUT"):
         (tmp / name).unlink(missing_ok=True)
         mt("mcopy", "::JT/" + name, str(tmp / name))
     got = (tmp / (stem + ".OUT")).read_bytes() if (tmp / (stem + ".OUT")).exists() else b""
     packed = (tmp / (stem + ".PTH")).read_bytes() if (tmp / (stem + ".PTH")).exists() else b""
     check("the %s came back byte for byte: %d -> %d" % (ext, len(files["M." + ext]), len(packed)), got == files["M." + ext], (len(got), len(packed)))
+(tmp / "KEPT").unlink(missing_ok=True)
+mt("mcopy", "::JT/M.STL", str(tmp / "KEPT"))
+check("M.STL is as it was", (tmp / "KEPT").exists() and (tmp / "KEPT").read_bytes() == stl)
 print("FAIL: " + ", ".join(fails) if fails else "PASS: pith packs and unpacks on the Pi")
 sys.exit(1 if fails else 0)

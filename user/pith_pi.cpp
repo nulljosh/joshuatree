@@ -2,6 +2,7 @@
 //
 // A file is read and written whole, so it can be up to 6 MB, the kernel's
 // limit. There is no -s: the small mode needs 340 MB.
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -48,7 +49,8 @@ static int run(int argc, char** argv) {
     if (argc != 3 || (strcmp(argv[0], "c") != 0 && strcmp(argv[0], "d") != 0)) stop("use: pith c IN OUT, or pith d IN OUT");
     const bool pack = argv[0][0] == 'c';
     const int there = jt_open(argv[2], JT_O_RDONLY);
-    if (there >= 0) stop("that output file is already there");
+    // open refuses a file too big for it, so only "no such file" means it is not there.
+    if (there != -ENOENT) stop(there >= 0 || there == -EINVAL ? "that output file is already there" : "cannot use that output path");
 
     uint8_t* in = static_cast<uint8_t*>(operator new(kMostFile));
     int n = jt_readfile(argv[1], in, kMostFile);
@@ -62,11 +64,12 @@ static int run(int argc, char** argv) {
         jt_close(fd);
     }
     uint8_t more;
-    if (size_t(n) == kMostFile && jt_readat(argv[1], kMostFile, &more, 1) > 0) stop("the input is over 6 MB");
+    // readfile stops at its limit, or at a card error, without saying so.
+    if (jt_readat(argv[1], unsigned(n), &more, 1) > 0) stop(size_t(n) == kMostFile ? "the input is over 6 MB" : "cannot read all of the input");
 
     std::vector<uint8_t> out;
     if (pack) {
-        out = pith::compress(in, size_t(n), size_t(2) << 20, 1)  // small blocks: an app's memory is 128 MB;
+        out = pith::compress(in, size_t(n), size_t(2) << 20, 1);  // small blocks: an app's memory is 128 MB
     } else {
         if (n > 4 && memcmp(in, "PITH", 4) == 0 && in[4] == pith::kSmallVersion)
             stop("packed with -s, which needs more memory than an app has");
