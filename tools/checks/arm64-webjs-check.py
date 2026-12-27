@@ -17,6 +17,7 @@ type.html's fields are clicked where the host draws them and typed into (the add
 entry reaches the page's input and change listeners, the typed text is never logged, and the well then matches the host
 after the same typing (type.events). 26.8.0: controls.html's box, radio and select are clicked where drawn; each
 reaches the page's change listener (a select as its next option's value) and the well matches the host after them.
+30.60.1: blank.html's script fails before it writes a word, and the window says so without claiming that scripts do not run.
 26.3.0: external.html's <script src> files are fetched by the kernel (browser.c's fetch) to S01.JS on, in the order
 dom.c meets them, a 404 is skipped, and a "<script src" inside a script's string is not counted. Discriminating: make webjs.c's web_scripts return 0 and every page draws its unscripted self, so tabs shows three
 panels and the wells differ. Skips (exit 0) when clang's aarch64 target, ld.lld, qemu-system-aarch64, mtools, cc or PIL
@@ -42,7 +43,8 @@ tmp = Path(scratch_dir("webjs"))
 TOL, GATE = 24, 0.99
 
 seen = []
-EXTRA = {"/forever.html": b"<html><body><h1>Still here</h1><script>for (;;) {}</script></body></html>"}
+EXTRA = {"/forever.html": b"<html><body><h1>Still here</h1><script>for (;;) {}</script></body></html>",
+         "/blank.html": b"<html><body><div id=app></div><script>neverDefined.start()</script></body></html>"}   # 30.60.1
 class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         seen.append(self.path)
@@ -255,6 +257,10 @@ try:
     check("nav: a click whose script sets location.href goes there", went and "/nav/next.html?from=go" in seen, [l for l in uart().splitlines() if "script goes" in l][-2:] + seen[-3:])
     key("ctrl", "l"); type_text("http://10.0.2.2:%d/nav/redirect.html" % port); key("ret")
     check("nav: a page that calls location.replace as it loads goes on by itself", bool(wait_for("browser: a script goes to http://10.0.2.2:%d/landed.html" % port, 60)) and (time.sleep(2) or "/landed.html" in seen), seen[-3:])
+    # 30.60.1: a page whose script fails before it writes a word: the window says so, and not that Blackcomb runs no JavaScript
+    key("ctrl", "l"); type_text("http://10.0.2.2:%d/blank.html" % port); key("ret")
+    check("a page left with no words says its scripts may need more, not that scripts do not run",
+          wait_for("browser: shows empty page: This page came back with nothing to show. Its scripts may need more than Blackcomb has.", 60), uart()[-500:])
     # a script that never ends: stopped, and the page shows as it came
     laid = uart().count("web: laid out at ")
     key("ctrl", "l"); type_text("http://10.0.2.2:%d/forever.html" % port); key("ret")

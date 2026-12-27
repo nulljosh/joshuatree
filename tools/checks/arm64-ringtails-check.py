@@ -104,11 +104,15 @@ def play(p, n):
     p.key("ret"); ok = ok and p.wait("ringtails: play ", 20, m) and re.search(r"ringtails: play \d 4\n", p.out()[m:])
     check("a party of four starts from the title", ok, p.out()[n:][-600:])
     time.sleep(.5); p.shot("ringtails-play")
-    m = len(p.out()); p.key("p"); ok = says(p, "paused x ", m); before = re.findall(r"paused x (-?\d+)", p.out()[m:])
-    p.key("p")
-    for _ in range(6): p.key("right")
-    k = len(p.out()); p.key("p"); ok = ok and says(p, "paused x ", k); after = re.findall(r"paused x (-?\d+)", p.out()[k:]); p.key("p")
-    check("the animal walks where the arrows say", ok and before and after and int(after[-1]) > int(before[-1]) + 5, (before, after, p.out()[m:][-500:]))
+    def paused_x():
+        k = len(p.out()); p.key("p"); says(p, "paused x ", k); x = re.findall(r"paused x (-?\d+)", p.out()[k:]); p.key("p")
+        return int(x[-1]) if x else None
+    m = len(p.out()); walked = []
+    for _ in range(4):   # the arrow is held, as a player holds it: six short taps moved too little, and a bot's shove undid them
+        before = paused_x(); p.cmd("send-key", keys=[{"type": "qcode", "data": "right"}], **{"hold-time": 500}); time.sleep(.7); after = paused_x()
+        walked.append((before, after))
+        if before is not None and after is not None and after > before + 5: break
+    check("the animal walks where the arrows say", bool(walked) and None not in walked[-1] and walked[-1][1] > walked[-1][0] + 5, (walked, p.out()[m:][-500:]))
     m = len(p.out()); p.key("spc"); p.key("f")
     check("Space jumps and F shoves", says(p, "jump ", m) and says(p, "shove ", m), p.out()[m:][-500:])
     m = len(p.out()); p.key("ctrl", "meta_l", "f"); ok = p.wait("full screen on", 10, m) and p.wait("M3c window ringtails redrawn 800x600", 30, m); time.sleep(1); p.shot("ringtails-full")

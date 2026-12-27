@@ -20,6 +20,8 @@ Chrome; nav/go.html and nav/redirect.html are held to where they send the page (
 not followed, form.submit() of a GET form, location.replace on load).
 26.25.0: modules (imports both ways round, an import map, import(), top level await, import.meta, fetch, URL, observers, comments, a
 long tag name, a dialog), replayed and also kept running.
+30.60.1: messages (createEvent with initEvent and initCustomEvent, listeners that capture, MessageChannel, window.postMessage,
+performance.timing and marks, SVGElement): before it, each line of the page after its first script call was missing.
 Discriminating: drop jsdom.c's hide_rest (a script sees the page past itself) and basics fails; give <template> its
 children back in the tree and theme fails; drop the fragment wrapper and tabs loses its space; edit jsdom_prelude.js
 without running tools/gen/js2c.py and it fails first. 26.14.0: run the constructor of a parser-made custom element with its

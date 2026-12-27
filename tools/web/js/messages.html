@@ -1,0 +1,46 @@
+<!doctype html><html><head><title>Messages</title>
+<style>body{font-family:serif;margin:24px;max-width:600px}li{margin:2px 0}#out{color:#0062cc}</style></head>
+<body><h1>Messages</h1><div id="outer"><p id="inner">Two ports and a window.</p></div><ul id="out"></ul>
+<svg width="20" height="20"><circle cx="10" cy="10" r="8"></circle></svg>
+<script>
+const out = document.getElementById("out"), outer = document.getElementById("outer"), inner = document.getElementById("inner");
+const say = s => { const li = document.createElement("li"); li.textContent = s; out.append(li); };
+const tried = f => { try { return String(f()); } catch (e) { return e.name; } };
+// the old way to make an event
+const old = document.createEvent("Event"); old.initEvent("old", true, true); old.preventDefault();
+say("old " + [old.type, old.bubbles, old.cancelable, old.defaultPrevented, old instanceof Event]);
+const cus = document.createEvent("CustomEvent"); cus.initCustomEvent("cus", true, false, { n: 7 });
+document.addEventListener("cus", e => say("custom " + e.detail.n + " " + (e.target === inner)), { once: true });
+inner.dispatchEvent(cus); inner.dispatchEvent(cus);
+say("kinds " + ["HTMLEvents", "mouseevents", "UIEvent", "nothing"].map(k => tried(() => document.createEvent(k).constructor.name)));
+say("detail " + new CustomEvent("x").detail + " " + (typeof ErrorEvent) + " " + new ErrorEvent("error", { message: "m", lineno: 3 }).lineno);
+// down to those that capture, then back up
+const seen = [], hear = (t, name, cap) => t.addEventListener("ping", e => seen.push(name + e.eventPhase), cap);
+hear(window, "window up ", false); hear(window, "window down ", true); hear(outer, "outer up ", false); hear(outer, "outer down ", { capture: true }); hear(inner, "inner up ", false); hear(inner, "inner down ", true);
+inner.dispatchEvent(new Event("ping", { bubbles: true })); say(seen.splice(0).join(", "));
+inner.dispatchEvent(new Event("ping")); say("no bubbles: " + seen.splice(0).join(", "));
+const stop = e => e.stopPropagation(); outer.addEventListener("ping", stop, true);
+inner.dispatchEvent(new Event("ping", { bubbles: true })); say("stopped: " + seen.splice(0).join(", "));
+outer.removeEventListener("ping", stop); inner.dispatchEvent(new Event("ping", { bubbles: true })); say("not removed: " + seen.splice(0).length);
+outer.removeEventListener("ping", stop, true); inner.dispatchEvent(new Event("ping", { bubbles: true })); say("removed: " + seen.splice(0).length);
+// the clock's marks
+const t = performance.timing; say("timing " + [t.navigationStart > 0, t.responseStart >= t.navigationStart, t.loadEventEnd]);
+performance.mark("a"); const m = performance.measure("a to b", "a"); say("marks " + [m.name, m.entryType, m.duration >= 0, performance.getEntriesByName("a").length, tried(() => performance.measure("x", "missing"))]);
+for (let i = 0; i < 2100; i++) performance.mark("n" + i);
+performance.mark("late"); say("late " + tried(() => performance.measure("l", "late").name));
+performance.clearMarks(); say("cleared " + performance.getEntriesByType("mark").length);
+// what polyfills reach for
+const c = document.querySelector("circle"); say("svg " + [c instanceof SVGElement, c instanceof HTMLElement, c instanceof Element, typeof CDATASection, typeof ProcessingInstruction, window instanceof EventTarget]);
+// a channel: copied when sent, heard later, kept until the port is started
+const ch = new MessageChannel(), sent = { list: [1, 2] };
+ch.port1.onmessage = e => { say("port 1 " + JSON.stringify(e.data) + " " + (e.target === ch.port1)); };
+ch.port2.addEventListener("message", e => { say("port 2 " + JSON.stringify(e.data)); ch.port2.postMessage("back"); });
+ch.port1.postMessage(sent); sent.list.push(3); say("sent"); ch.port2.start();
+say("uncopied " + tried(() => ch.port1.postMessage(() => 1)));
+window.addEventListener("load", () => setTimeout(() => {
+  // a port handed over in a message to the window
+  const two = new MessageChannel(); two.port1.onmessage = e => say("handed port says " + e.data);
+  window.addEventListener("message", e => { say("window " + e.data.k + " " + e.ports.length + " " + (e.source === window)); e.ports[0].postMessage("hello"); }, { once: true });
+  window.postMessage({ k: "here" }, "*", [two.port2]);
+}, 50));
+</script></body></html>

@@ -65,7 +65,7 @@ On the Pi, and what each still lacks:
 | Clock (Tocks) | world clocks, alarms, nightstand faces, interval timers |
 | Weather (Stormy) | moving skies |
 | Nimble | nothing known; it asks the live service |
-| Blackcomb | boxes placed with `position: absolute` |
+| Blackcomb | boxes placed with `position: absolute`; a `<script src>` that a script adds; POST from a script; video. YouTube's app is such a file, 9.8 MB, and loaded by hand on the host it ran out of the 64 MB a page's scripts get |
 | Samantha | an answer when the hosted service misses |
 | Vancouver Vice (not on the store) | a smooth run, gun models, shot effects; 96 commits since |
 
@@ -137,6 +137,7 @@ Where this goes, one major version at a time. 1 to 20 have shipped (see Shipped)
 - **30.11.0, type it by saying it (2026-12-20).** 40's second slice. "type Buy milk" or "dictate Dear Ann, I am late" types the words into the app in front, a key at a time, fed past the app's 16-event queue so a long line is never cut. "type of cloud" stays a question. Check: `tools/checks/arm64-press-check.py` (a note filled and saved by voice) and `sam-local-check.py`.
 - **30.48.0, Co-Stanza on the Pi (2026-12-26).** The poems, with their own lines and stanzas, saved whole on the card. Not tried on a board yet. Checks: `arm64-costanza-check.py`, `worker-costanza-check.mjs`; the board half is TESTING step 188.
 - **30.49.0, Sighting on the Pi (2026-12-26).** The pet board, each pet with its photo, which Cloudflare Images makes small in the Worker (15 to 26 KB from up to 4.6 MB). Not tried on a board yet. Checks: `arm64-sighting-check.py`, `worker-sighting-check.mjs`; the board half is TESTING step 189. The same release makes the three wallpaper checks wait for the desktop, not six seconds (#1550), and ends an overrun: a reply with an endless name in it crashed Bugle and Co-Stanza.
+- **30.60.1, more of what sites' scripts reach for (2026-12-26).** Joshua: YouTube said Blackcomb runs no JavaScript, which it has since 26.2.0. The window now says the page came back with nothing. Added: `MessageChannel`, `window.postMessage`, the old `initEvent` calls, `performance.timing` and marks, `SVGElement`, and listeners that capture, which ran in the wrong order. Built for the host, YouTube's page now runs with no script errors, but it still does not come up (see Blackcomb's row above). Checks: `jsdom-host-check.py` (`messages.html`, held to Chrome), `arm64-webjs-check.py`.
 - **30.60.0, Ringtails on the Pi (2026-12-26).** All eight games and the twists, seen from above, one player against bots. Check: `arm64-ringtails-check.py`.
 - **30.59.0, Gastown on the Pi (2026-12-26).** The colony game: gather, build, raise the Steam Clock, one saved town. Check: `arm64-gastown-check.py`.
 - **30.58.0, Lantern Jack on the Pi (2026-12-26).** The whole night: five heroes, three fields, evolutions, bosses, perks. No sound, no keepsakes or settings yet. Check: `arm64-lantern-check.py`.
