@@ -230,5 +230,6 @@ Once 30.41.0 is out, update again and do 181: Epiphany and eight more of our app
 195. **Atlin (30.55.0).** Needs the network. Open Atlin from the Launchpad's second page: rentals in Langley should list. Enter reads one, Space saves it. Press C, type kel, Enter: Kelowna's list. Tab twice to Saved: your home is there.
 196. **Temida (30.56.0).** Needs the network and the jaybulb.com sign-in (Settings, Users). Open Temida from the Launchpad's second page: your facts should list. Tab walks the six pages and the arrows scroll. Sign out and open it again: it should ask you to sign in and show nothing.
 197. **Trippy (30.57.0).** Needs the network. Open Trippy from the Launchpad's second page: your newest open issues and pull requests should list with a total. Enter reads one, Tab switches kind, U takes another GitHub name and it is still there after a restart.
+198. **Lantern Jack (30.58.0).** Open it from Spotlight ("lantern"). Enter starts. Holding the arrows should walk smoothly, weapons fire by themselves and a level up offers three things. Say if it gets slow with a full crowd late in a run.
 
 Steps 1 to 3 are 10.0. Step 4 is 9.0's touch screen. Steps 5 to 9 are the 8.x fixes.

@@ -335,6 +335,16 @@
       "note": "30.57.0: written for the Pi, reading open issues and pull requests from GitHub's search. Read only: lacks fixing, red tests, App Review, money and private repos.",
       "product": "Trippy",
       "pi": true
+    },
+    "lantern": {
+      "file": "user/lantern.c",
+      "repo": "nulljosh/lantern-jack",
+      "synced": "25c4a359af1a63f298a3dea45d2052e9356577be",
+      "date": "2026-12-26",
+      "shown": "Lantern Jack",
+      "note": "30.58.0: the game's rules and numbers ported from its sim.gd and rules.gd. Lacks sound, keepsakes, the film and settings.",
+      "product": "Lantern Jack",
+      "pi": true
     }
   },
   "ours": [
