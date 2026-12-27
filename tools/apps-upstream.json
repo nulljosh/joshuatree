@@ -365,6 +365,16 @@
       "note": "30.60.0: the eight games, bots and twists ported from godot/src. Seen from above, one player; lacks 3D, sound, gamepads and the lounge.",
       "product": "Ringtails",
       "pi": true
+    },
+    "davey": {
+      "file": "user/davey.c",
+      "repo": "nulljosh/davey",
+      "synced": "7d182d4c4e65fef36c920e4e5718f59ef035368b",
+      "date": "2026-12-26",
+      "shown": "Davey",
+      "note": "30.61.0: the typed syntax ported from src/lib/syntax.js, described through the Worker's /api/davey. Lacks dragging parts, linked screens, export and diagrams.",
+      "product": "Davey",
+      "pi": true
     }
   },
   "ours": [
