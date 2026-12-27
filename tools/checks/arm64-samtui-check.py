@@ -17,7 +17,7 @@ it hands the renderer). One boot, Terminal open (F2):
      `sam: 9` with no `tui|`), and the busy flag is clear (a question runs with no `still thinking`).
   6. Esc while she is thinking: the marker says it will leave, the view closes after her answer, and the next question is not
      refused. `/quit` leaves too. A key that is not the chat view's still works (`/status` prints the model line in the history).
-Discriminating: con_tui_lids never called and the blink of step 3 fails (30.18.0); print the usage line for a bare `sam` and step 1 fails; run sums through the service and step 2 fails; let Esc
+Discriminating: paint her on one core and step 1 fails (30.60.1); con_tui_lids never called and the blink of step 3 fails (30.18.0); print the usage line for a bare `sam` and step 1 fails; run sums through the service and step 2 fails; let Esc
 return to the desktop without clearing the view and step 5 fails; skip the busy-flag reset and step 6's next sum fails.
 Skips (exit 0) when clang's aarch64 target, ld.lld, openssl or qemu-system-aarch64 is missing.
 Usage: tools/checks/arm64-samtui-check.py   (from the repo root)
@@ -56,7 +56,7 @@ def stub_calls(): return list(calls)
 class Boot:
     def __init__(self):
         self.log, self.sock = tmp + "/boot.uart", tmp + "/boot.qmp"
-        self.q = subprocess.Popen(["qemu-system-aarch64", "-machine", "virt", "-cpu", "cortex-a72", "-m", "256",
+        self.q = subprocess.Popen(["qemu-system-aarch64", "-machine", "virt", "-cpu", "cortex-a72", "-smp", "4", "-m", "256",
                                    "-global", "virtio-mmio.force-legacy=false", "-netdev", "user,id=n", "-device", "virtio-net-device,netdev=n",
                                    "-device", "ramfb", "-device", "virtio-keyboard-device", "-display", "none", "-serial", "file:" + self.log,
                                    "-qmp", "unix:%s,server,nowait" % self.sock, "-kernel", os.path.join(arch, "kernel8.elf")],
@@ -124,6 +124,7 @@ try:
         out = b.uart()[m:]
         check("the header is Samantha and names the service", re.search(r"tui\| head Samantha +10\.0\.2\.2\n", out) is not None, out[-300:])
         check("the input row is `you: `", "tui| input you: \n" in out, out[-300:])
+        check("her picture is drawn by more than one core (30.60.1)", re.search(r"face: painted by [2-4] cores", out) is not None, out[-300:])
         opened = b.screen()
         check("the screen changed (the chat view is drawn)", shell is None or opened != shell)
         check("the stub was not asked", not stub_calls())

@@ -375,14 +375,17 @@ static void stage_set(void) {   /* where she stands: at the right in a wide wind
         st_wall[i] = (unsigned char)(255 - (k > 255 ? 255 : k));
     }
 }
-static void stage_rect(int x, int y, int w, int h) {   /* this part of the stage, as it is with no words on it */
-    if (x < st_x) { w -= st_x - x; x = st_x; }
-    if (y < st_y) { h -= st_y - y; y = st_y; }
-    if (x + w > st_x + st_w) w = st_x + st_w - x;
-    if (y + h > st_y + st_h) h = st_y + st_h - y;
-    if (w <= 0 || h <= 0) return;
+/* 30.60.1: STAGE_BAND rows an item, on every free core (kernel/smpwork.h): her whole stage is over a million pixels at 1080p,
+   and one core doing it on every redraw of the desktop held the pointer and the keys (Joshua, on the board). */
+#define STAGE_BAND 16
+void smp_for(void (*fn)(void *, int), void *arg, int n);
+struct stage_job { int x, y, w, h; unsigned cores; };   /* cores: a bit for each that drew a band */
+static void stage_band(void *arg, int band) {
+    struct stage_job *job = arg; unsigned long id; __asm__ volatile ("mrs %0, mpidr_el1" : "=r"(id));
+    __atomic_fetch_or(&job->cores, 1u << (id & 3), __ATOMIC_RELAXED);
+    int x = job->x, y = job->y, w = job->w, h = job->h;
     int step = FACE_PX * 256 / st_side, words = tui_face_rows * con_ch, rise = con_ch;
-    for (int j = 0; j < h; j++) {
+    for (int j = band * STAGE_BAND; j < h && j < (band + 1) * STAGE_BAND; j++) {
         int down = y + j - st_y, v = (y + j - st_py) * step, up = st_wide ? 0 : down >= words ? 256 : down <= words - rise ? 0 : (down - words + rise) * 256 / rise;
         unsigned *d = fb + (unsigned)(y + j) * fb_pitch + (unsigned)x;
         for (int i = 0; i < w; i++) {
@@ -402,6 +405,17 @@ static void stage_rect(int x, int y, int w, int h) {   /* this part of the stage
             d[i] = fb_color((unsigned)c[0] << 16 | (unsigned)c[1] << 8 | (unsigned)c[2]);
         }
     }
+}
+static unsigned stage_cores;   /* the last paint's */
+static void stage_rect(int x, int y, int w, int h) {   /* this part of the stage, as it is with no words on it */
+    if (x < st_x) { w -= st_x - x; x = st_x; }
+    if (y < st_y) { h -= st_y - y; y = st_y; }
+    if (x + w > st_x + st_w) w = st_x + st_w - x;
+    if (y + h > st_y + st_h) h = st_y + st_h - y;
+    if (w <= 0 || h <= 0) return;
+    struct stage_job job = { x, y, w, h, 0 };
+    smp_for(stage_band, &job, (h + STAGE_BAND - 1) / STAGE_BAND);
+    stage_cores = job.cores;
     fb_flush(x, y, w, h);
 }
 static void face_part(int x, int y, int w, int h) {   /* this part of her portrait, on the screen */
@@ -464,7 +478,7 @@ void con_tui_begin(void) {
     st_on = con_rows >= 14 && face_idle != 0; tui_face_rows = 0;
     if (st_on) { int k = (int)window_scale(); console_frame(); fb_flush(win_lx * k, win_ly * k, win_lw * k, win_lh * k); stage_set(); }   /* the title is her name now */ else con_wipe();
     for (unsigned r = 0; r < TUI_ROWS; r++) tui_shadow[r][0] = 0;
-    if (tui_face_rows) { face_mouth = -1; if (face_shut && face_now) face_lids_to(face_idle, face_now, face_shut = 0); face_blit(0, 0); tui_log("face: on, big\n"); }   /* the UART only, never the window */
+    if (tui_face_rows) { face_mouth = -1; if (face_shut && face_now) face_lids_to(face_idle, face_now, face_shut = 0); face_blit(0, 0); tui_log("face: on, big\n"); char by[] = "face: painted by 0 cores\n"; for (unsigned m = stage_cores; m; m >>= 1) by[17] += (char)(m & 1); tui_log(by); }   /* the UART only, never the window */
     cur_release(held);
 }
 void con_tui_rows(const char *const *rows, const unsigned char *mine, unsigned n) {   /* mine: 1 for a line you said */
