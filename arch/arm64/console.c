@@ -412,6 +412,11 @@ static void stage_rect(int x, int y, int w, int h) {   /* this part of the stage
     if (y < st_y) { h -= st_y - y; y = st_y; }
     if (x + w > st_x + st_w) w = st_x + st_w - x;
     if (y + h > st_y + st_h) h = st_y + st_h - y;
+    int cl[4]; void paint_clip_get(int *r); paint_clip_get(cl);   /* 30.60.1: a drag composes only what it uncovered; all of her was painted for each strip */
+    if (x < cl[0]) { w -= cl[0] - x; x = cl[0]; }
+    if (y < cl[1]) { h -= cl[1] - y; y = cl[1]; }
+    if (x + w > cl[2]) w = cl[2] - x;
+    if (y + h > cl[3]) h = cl[3] - y;
     if (w <= 0 || h <= 0) return;
     struct stage_job job = { x, y, w, h, 0 };
     smp_for(stage_band, &job, (h + STAGE_BAND - 1) / STAGE_BAND);
@@ -428,7 +433,8 @@ static void face_blit(int mouth, int wide) {
     if (mouth < 0) mouth = 0;
     if (mouth > 100) mouth = 100;
     int first = face_mouth < 0; face_mouth = mouth; face_wide = wide;
-    if (face_now != face_idle) face_mouth_to(face_idle, face_now, mouth, wide);
+    static int warp_m = -1, warp_w;   /* what face_now's mouth holds: every redraw of the desktop warped it again, unmoved */
+    if (face_now != face_idle && (mouth != warp_m || wide != warp_w)) { face_mouth_to(face_idle, face_now, mouth, wide); warp_m = mouth; warp_w = wide; }
     if (!stage_live()) return;
     if (first) stage_rect(st_x, st_y, st_w, st_h); else face_part(FW_MX, FW_MY, FW_MW, FW_MH);
 }
@@ -476,7 +482,9 @@ void con_tui_begin(void) {
     int held = cur_hold();
     face_load(); con_fit();
     st_on = con_rows >= 14 && face_idle != 0; tui_face_rows = 0;
-    if (st_on) { int k = (int)window_scale(); console_frame(); fb_flush(win_lx * k, win_ly * k, win_lw * k, win_lh * k); stage_set(); }   /* the title is her name now */ else con_wipe();
+    console_frame();   /* the title is her name now */
+    { extern int fb_mute; if (fb_mute) console_frame(); }   /* a compose draws it twice, as the screen it matches was: the corners blend over themselves */
+    if (st_on) { int k = (int)window_scale(); fb_flush(win_lx * k, win_ly * k, win_lw * k, win_lh * k); stage_set(); } else con_wipe();
     for (unsigned r = 0; r < TUI_ROWS; r++) tui_shadow[r][0] = 0;
     if (tui_face_rows) { face_mouth = -1; if (face_shut && face_now) face_lids_to(face_idle, face_now, face_shut = 0); face_blit(0, 0); tui_log("face: on, big\n"); char by[] = "face: painted by 0 cores\n"; for (unsigned m = stage_cores; m; m >>= 1) by[17] += (char)(m & 1); tui_log(by); }   /* the UART only, never the window */
     cur_release(held);

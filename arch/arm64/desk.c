@@ -248,7 +248,7 @@ void tree_hover(int lx, int ly) {
     if (tree_about || tree_dlg) return;
     for (int r = 0; r < 5; r++) if (in_box(lx, ly, spot_lx + 8, tree_ry(r), TREE_W - 16, SPOT_ROW) && r != tree_sel) { tree_sel = r; tree_paint(); return; }
 }
-void tui_log(const char *s) { con_quiet = 1; uart_puts(s); }   /* ask.c: the chat view's "tui| ..." lines, UART only (one line, newline included) */
+void tui_log(const char *s) { extern int fb_mute; if (fb_mute) return; con_quiet = 1; uart_puts(s); }   /* ask.c: the chat view's "tui| ..." lines, UART only (one line, newline included) */
 int volume_key(unsigned code);   /* cmd.c: F11 and F12, Volume Down, Up and Mute */
 unsigned browser_tabs(unsigned *front);   /* browser.c */
 int ui_key(unsigned code) {   /* a key down, before any pane sees it: 1 if the desktop took it */

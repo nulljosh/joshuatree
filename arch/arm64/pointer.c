@@ -138,13 +138,18 @@ void ask_redraw(void);   /* ask.c: the line being typed, back on the ask> row */
 void pane_draw(void) {   /* the frame, the well and the newest lines of cp, in the rectangle as it is now; the caller hides the arrow */
     int s = (int)window_scale();
     con_fit();   /* 26.19.0: from the rectangle as it is now. Settings, Blackcomb or Brick dragged or resized in this window left the grid where they took it, off the top of the screen at worst, and filling a row up there was a kernel crash (the board, 2026-12-13) */
-    console_frame();
+    int chat = ask_tui() && cp == &term_p;   /* 30.60.1: she covers the whole window and draws its frame herself; both were drawn under her too */
+    if (!chat) console_frame();
     con_live = 1; cp->scrolled = 0;
-    unsigned nl = con_nlines(), keep = con_rows > 1 ? (unsigned)con_rows - 1 : 1;
-    cp->anchor = con_line_off(nl > keep ? nl - keep : 0);
-    con_wipe();
-    for (unsigned k = cp->anchor; k < cp->len; k++) con_draw(k);
-    con_summary(); con_hint(); ask_redraw();
+    if (chat) tui_face_rows = 0;
+    else {
+        unsigned nl = con_nlines(), keep = con_rows > 1 ? (unsigned)con_rows - 1 : 1;
+        cp->anchor = con_line_off(nl > keep ? nl - keep : 0);
+        con_wipe();
+        for (unsigned k = cp->anchor; k < cp->len; k++) con_draw(k);
+        con_summary(); con_hint();
+    }
+    ask_redraw();
     fb_flush(win_lx * s, win_ly * s, win_lw * s, win_lh * s);
 }
 void pane_open(struct pane *p) {   /* the Console or the Terminal in front, its newest lines in view */
