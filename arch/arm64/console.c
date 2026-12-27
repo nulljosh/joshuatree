@@ -407,6 +407,9 @@ static void stage_band(void *arg, int band) {
     }
 }
 static unsigned stage_cores;   /* the last paint's */
+#ifdef FB_TRACE
+unsigned long st_painted;   /* her pixels painted since a window step began, printed with it (arm64-dirtyrect-check.py) */
+#endif
 static void stage_rect(int x, int y, int w, int h) {   /* this part of the stage, as it is with no words on it */
     if (x < st_x) { w -= st_x - x; x = st_x; }
     if (y < st_y) { h -= st_y - y; y = st_y; }
@@ -418,6 +421,9 @@ static void stage_rect(int x, int y, int w, int h) {   /* this part of the stage
     if (x + w > cl[2]) w = cl[2] - x;
     if (y + h > cl[3]) h = cl[3] - y;
     if (w <= 0 || h <= 0) return;
+#ifdef FB_TRACE
+    st_painted += (unsigned long)w * (unsigned long)h;
+#endif
     struct stage_job job = { x, y, w, h, 0 };
     smp_for(stage_band, &job, (h + STAGE_BAND - 1) / STAGE_BAND);
     stage_cores = job.cores;

@@ -20,7 +20,9 @@ Notes, are opened through Spotlight, each in its own slot, cascaded. Then:
     `M3c echo keyrate N us` (FB_TRACE: the key reaching the app's queue to the first present that changes the screen),
     and the middle one is under ECHO_MS, one frame, none over ECHO_MAX_MS (the glyph cache in text.c, the two-pixel blit);
   - then the 4.0 gate on the same desktop: Toroid is raised and sent the backquote it crashes on, the kernel survives, Toroid
-    ends, and Calendar and Notes still answer a click each (their `M3c event click` lines).
+    ends, and Calendar and Notes still answer a click each (their `M3c event click` lines);
+  - 30.60.1: `sam` fills the screen with her chat, Calendar is dragged over her and back: each step paints under 500000 of her
+    pixels (the strips it uncovered, not all of her).
 Skips (exit 0) when clang's aarch64 target, ld.lld or qemu-system-aarch64 is missing.
 Usage: tools/checks/arm64-dirtyrect-check.py   (from the repo root; EXPLORE=1 keeps the screendumps)
 """
@@ -196,11 +198,33 @@ try:
     mid = sorted(echoes)[len(echoes) // 2] if echoes else 1 << 30
     check("a key echoes within a frame: the middle of six letters typed in Keyrate under %d ms, none over %d ms" % (ECHO_MS, ECHO_MAX_MS),
           len(echoes) >= 6 and mid < ECHO_MS * 1000 and max(echoes) < ECHO_MAX_MS * 1000, echoes)
-    check("the kernel did not crash", "KERNEL CRASH" not in uart())
+    # ---- 30.60.1: Samantha's chat fills the screen, and a window dragged over her repaints only what it uncovered ----
+    def moved(dx, dy):   # one report during a held drag: her pixels painted by that step
+        n = len(uart()); rel(dx, dy); wait_for(" px\n", 20, n); time.sleep(0.5)
+        return [int(v) for v in re.findall(r" step \d+ us stage (\d+) px", uart()[n:])]
+    n = len(uart()); key("f2"); wait_for("terminal open", 10, n)
+    n = len(uart())
+    for ch in "sam": key(ch)
+    key("ret")
+    check("her chat opens across the screen", wait_for("face: on, big", 20, n), uart()[n:][-300:]); time.sleep(2.0)
+    n = len(uart()); key("f1"); wait_for("spotlight open", 4, n)
+    for ch in "calendar": key(ch)
+    key("ret"); wait_for("M3c window calendar first frame", 20, n); time.sleep(2.0)
+    at = re.findall(r"M3c window calendar (\d+)x(\d+) at (\d+),(\d+)\n", uart())
+    bx, by = int(at[-1][2]) - 8, int(at[-1][3]) - 32
+    move_to((bx + 200) * S, (by + 12) * S); time.sleep(1.0)
+    button(True); time.sleep(0.5)
+    painted = []
+    for dx, dy in ((-60, -10), (60, 10), (-60, 20), (60, -20), (-40, 0), (40, 0)): painted += moved(dx, dy)
+    button(False); time.sleep(0.5)
+    print("  measured: her pixels painted per drag step %s" % painted)
+    check("a drag step over her paints only the strips it uncovered, not all of her (under 500000 px)",
+          len(painted) >= 4 and 0 < max(painted) < 500000, painted)
+    check("the kernel did not crash after it", "KERNEL CRASH" not in uart())
 except SystemExit:
     pass
 finally:
     q.kill(); q.wait()
 for m in fails: print("FAIL: " + m)
 if fails: print(uart()[-1500:]); sys.exit(1)
-print("PASS: a drag repaints only the union of the old and new rectangles, in one copy and fast, a key echoes within a frame, and the 4.0 gate holds")
+print("PASS: a drag repaints only the union of the old and new rectangles, in one copy and fast, a key echoes within a frame, the 4.0 gate holds, and a drag over Samantha paints only what it uncovered")

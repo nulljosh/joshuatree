@@ -1790,7 +1790,7 @@ void fb_release(void) {
             uart_dec((unsigned)(fd_x1 - fd_x0)); uart_putc(','); uart_dec((unsigned)(fd_y1 - fd_y0));
             uart_puts(" copy "); uart_dec((unsigned)((cnt_now() - t) * 1000000 / cnt_hz())); uart_puts(" us");
             extern unsigned long win_t0;   /* 21: the whole step, win_set's compose and this copy */
-            if (win_t0) { uart_puts(" step "); uart_dec((unsigned)((cnt_now() - win_t0) * 1000000 / cnt_hz())); uart_puts(" us"); win_t0 = 0; }
+            if (win_t0) { uart_puts(" step "); uart_dec((unsigned)((cnt_now() - win_t0) * 1000000 / cnt_hz())); uart_puts(" us"); win_t0 = 0; extern unsigned long st_painted; uart_puts(" stage "); uart_dec((unsigned)st_painted); uart_puts(" px"); }
             uart_putc('\n');
         }
 #else

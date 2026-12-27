@@ -216,7 +216,7 @@ static void win_set(int t, int nx, int ny, int nw, int nh) {   /* the one place 
     if (nx == *px_ && ny == *py_ && nw == *pw_ && nh == *ph_) return;
     if (!dock_under && below(ny, nh) && dock_can_under(nh)) dock_enter();
 #ifdef FB_TRACE
-    win_t0 = cnt_now();
+    win_t0 = cnt_now(); { extern unsigned long st_painted; st_painted = 0; }
 #endif
     int s = (int)window_scale(), ox = *px_ * s, oy = *py_ * s, w = *pw_ * s, h = *ph_ * s, px = nx * s, py = ny * s, dx = px - ox, dy = py - oy;
     int resized = nw != *pw_ || nh != *ph_, over = oy + h > (int)fb_h;   /* over: its last rows are past the screen's end, where nothing was drawn to copy */
