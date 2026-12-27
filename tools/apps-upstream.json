@@ -295,6 +295,16 @@
       "note": "30.52.0: written for the Pi around the phone's own backup file. Lacks sign-in and the crew, scanning a label, the route and emailing a reorder.",
       "product": "Doorstock",
       "pi": true
+    },
+    "flamingo": {
+      "file": "user/flamingo.c",
+      "repo": "nulljosh/flamingo",
+      "synced": "57f2a4d47b9564d1329e5727e6a075407b27a10c",
+      "date": "2026-12-26",
+      "shown": "Flamingo",
+      "note": "30.54.0: written for the Pi with Flamingo's own coast, places, missions and collectibles (user/flamingo_data.h, made by tools/gen/flamingo-data.mjs). Lacks sign-in and sync, the other map layers, routes and the 100 percent page.",
+      "product": "Flamingo",
+      "pi": true
     }
   },
   "ours": [
