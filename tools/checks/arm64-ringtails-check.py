@@ -107,12 +107,16 @@ def play(p, n):
     def paused_x():
         k = len(p.out()); p.key("p"); says(p, "paused x ", k); x = re.findall(r"paused x (-?\d+)", p.out()[k:]); p.key("p")
         return int(x[-1]) if x else None
-    m = len(p.out()); walked = []
-    for _ in range(4):   # the arrow is held, as a player holds it: six short taps moved too little, and a bot's shove undid them
-        before = paused_x(); p.cmd("send-key", keys=[{"type": "qcode", "data": "right"}], **{"hold-time": 500}); time.sleep(.7); after = paused_x()
-        walked.append((before, after))
-        if before is not None and after is not None and after > before + 5: break
-    check("the animal walks where the arrows say", bool(walked) and None not in walked[-1] and walked[-1][1] > walked[-1][0] + 5, (walked, p.out()[m:][-500:]))
+    m = len(p.out()); walked = []; ok = False
+    for party in range(3):   # 30.61.0: on a slow machine a bot can knock the animal out before the first press, and falling is not walking: a new party then
+        if party:
+            k = len(p.out()); p.key("esc"); p.key("q"); says(p, "title 4 0", k); p.key("ret"); says(p, "round 1 ", k); p.key("ret"); p.wait("ringtails: play ", 20, k); time.sleep(.3)
+        for _ in range(4):   # the arrow is held, as a player holds it: six short taps moved too little, and a bot's shove undid them
+            before = paused_x(); p.cmd("send-key", keys=[{"type": "qcode", "data": "right"}], **{"hold-time": 500}); time.sleep(.7); after = paused_x()
+            walked.append((before, after)); ok = None not in walked[-1] and after > before + 5
+            if ok: break
+        if ok: break
+    check("the animal walks where the arrows say", ok, (walked, p.out()[m:][-500:]))
     m = len(p.out()); p.key("spc"); p.key("f")
     check("Space jumps and F shoves", says(p, "jump ", m) and says(p, "shove ", m), p.out()[m:][-500:])
     m = len(p.out()); p.key("ctrl", "meta_l", "f"); ok = p.wait("full screen on", 10, m) and p.wait("M3c window ringtails redrawn 800x600", 30, m); time.sleep(1); p.shot("ringtails-full")
