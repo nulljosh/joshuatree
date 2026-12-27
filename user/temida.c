@@ -8,6 +8,7 @@
 #include "jtsys.h"
 #include "libjt/text.h"
 #include "libjt/hires.h"
+#include "libjt/json.h"
 
 static int dark JT_DATA;
 #define BG    (dark ? 0x001C1C1Eu : 0x00FFFFFFu)
@@ -20,7 +21,6 @@ static int dark JT_DATA;
 #define PAD 20
 #define TOP 46
 #define LINE 21
-#define TEXT 1200
 
 static const char *const views[] = {"Facts", "Timeline", "To do", "Grounds", "People", "Journal"};
 static struct jt_window_info win JT_DATA;
@@ -31,58 +31,6 @@ static const char *brief JT_DATA, *note JT_DATA;   /* the case's own object insi
 static void rect(int x, int y, int w, int h, unsigned c) { jt_fill(&win, x, y, w, h, c); }
 static int put(char *d, int n, const char *s) { while (*s) d[n++] = *s++; d[n] = 0; return n; }
 static void say(const char *a, int v) { char l[64], t[12]; int n = put(l, 0, a), k = 0; if (v < 0) { l[n++] = '-'; v = -v; } do t[k++] = (char)('0' + v % 10); while ((v /= 10)); while (k) l[n++] = t[--k]; l[n++] = '\n'; jt_write(1, l, (unsigned)n); }
-
-/* ---- the JSON ----------------------------------------------------------------- */
-static const char *gap(const char *p) { while (*p == ' ' || *p == '\n' || *p == '\r' || *p == '\t' || *p == ',' || *p == ':') p++; return p; }
-static const char *past(const char *p) {   /* just after the value at p, or 0 when it is not whole */
-    int deep = 0;
-    do {
-        if (*p == '"') { for (p++; *p && *p != '"'; p++) if (*p == '\\' && p[1]) p++; if (!*p) return 0; p++; }
-        else if (*p == '{' || *p == '[') { deep++; p++; }
-        else if (*p == '}' || *p == ']') { deep--; p++; }
-        else if (deep) { if (!*p) return 0; p++; }
-        else { const char *s = p; while (*p && *p != ',' && *p != '}' && *p != ']' && *p > ' ') p++; return p > s ? p : 0; }   /* never nothing: a stray byte would be walked for ever */
-    } while (deep > 0);
-    return deep ? 0 : p;
-}
-static const char *member(const char *o, const char *name) {   /* where o's member of that name starts, or 0 */
-    if (!o || *o != '{') return 0;
-    for (const char *p = gap(o + 1); *p == '"'; ) {
-        const char *k = p + 1, *e = past(p); if (!e) return 0;
-        const char *v = gap(e); int i = 0; while (name[i] && k[i] == name[i]) i++;
-        if (!name[i] && k[i] == '"') return v;
-        if (!(p = past(v))) return 0;
-        p = gap(p);
-    }
-    return 0;
-}
-static const char *first(const char *a) { if (!a || *a != '[') return 0; const char *p = gap(a + 1); return *p && *p != ']' && past(p) ? p : 0; }
-static const char *next(const char *p) { const char *e = past(p); if (!e) return 0; p = gap(e); return *p && *p != ']' && past(p) ? p : 0; }
-static int plain(char *o, int n, unsigned c) {   /* one letter of theirs as the Pi can draw it */
-    const char *s = c == 0x2018 || c == 0x2019 ? "'" : c == 0x201C || c == 0x201D ? "\"" : c >= 0x2010 && c <= 0x2015 ? "-" : c == 0x2026 ? "..." : c == 0xA0 ? " " : c >= 0xE8 && c <= 0xEB ? "e" : c >= 0xE0 && c <= 0xE5 ? "a" : c == 0xE7 ? "c" : c >= 0xF2 && c <= 0xF6 ? "o" : 0;
-    if (s) return put(o, n, s);
-    o[n++] = c == '\n' || c == '\t' ? ' ' : c >= 32 && c < 127 ? (char)c : '?'; return n;
-}
-static int hex(char c) { return c >= '0' && c <= '9' ? c - '0' : (c | 32) >= 'a' && (c | 32) <= 'f' ? (c | 32) - 'a' + 10 : -1; }
-static const char *text(const char *v, char *o) {   /* a string, a number or a yes, as words: TEXT bytes at most */
-    int n = 0; o[0] = 0;
-    if (!v || *v == '{' || *v == '[') return o;
-    if (*v != '"') { while (*v && *v != ',' && *v != '}' && *v != ']' && *v > ' ' && n < 40) o[n++] = *v++; o[n] = 0; if (n == 4 && o[0] == 'n' && o[1] == 'u') o[0] = 0; return o; }
-    for (v++; *v && *v != '"' && n < TEXT - 4; ) {
-        unsigned char c = (unsigned char)*v++;
-        unsigned u = c;
-        if (c == '\\' && *v) {
-            char e = *v++;
-            if (e == 'u') { u = 0; for (int i = 0; i < 4 && hex(*v) >= 0; i++) u = u * 16 + (unsigned)hex(*v++); }
-            else u = e == 'n' || e == 't' || e == 'r' ? ' ' : (unsigned char)e;
-        } else if (c >= 0x80) {   /* UTF-8 */
-            int more = c >= 0xF0 ? 3 : c >= 0xE0 ? 2 : 1; u = c & (0x3F >> more);
-            while (more-- && (*v & 0xC0) == 0x80) u = u << 6 | (*v++ & 0x3F);
-        }
-        n = plain(o, n, u);
-    }
-    o[n] = 0; return o;
-}
 
 /* ---- the fetch ---------------------------------------------------------------- */
 static void fetch(void) {
@@ -104,15 +52,9 @@ static void fetch(void) {
 /* ---- the screen --------------------------------------------------------------- */
 static int page(void) { int n = ((int)win.height - TOP - 32) / LINE; return n > 1 ? n : 1; }
 static void para(const char *s, int face, unsigned c) {   /* wrapped from line `lines` of the page, drawn where the scroll shows it */
-    int w = (int)win.width - 2 * PAD, i = 0;
-    while (s[i]) {
-        char t[164]; int k = 0, stop = 0, j = i;
-        while (s[j] && k < 160) { t[k++] = s[j++]; t[k] = 0; if (jt_text_width(face, t) > w) { k--; break; } if (!s[j] || s[j] == ' ') stop = k; }
-        if (!stop) stop = k ? k : 1;
-        t[stop] = 0; i += stop; while (s[i] == ' ') i++;
+    char t[164];
+    for (int i = 0; wrap_line(s, &i, face, (int)win.width - 2 * PAD, t); lines++)
         if (lines >= scroll && lines < scroll + page()) jt_text_draw(&win, face, PAD, TOP + (lines - scroll) * LINE, c, t);
-        lines++;
-    }
 }
 /* every item of one list: a headline of up to two of its fields, then the others, each on its own lines */
 static int list(const char *key, const char *a, const char *b, const char *c, const char *d) {

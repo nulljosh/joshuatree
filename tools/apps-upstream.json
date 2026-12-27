@@ -325,6 +325,16 @@
       "note": "30.56.0: written for the Pi, reading your own case through the jaybulb.com sign-in. Read only: lacks writing, documents, other cases, the money tools and lawyer search.",
       "product": "Temida",
       "pi": true
+    },
+    "trippy": {
+      "file": "user/trippy.c",
+      "repo": "nulljosh/trippy",
+      "synced": "feea57356b50630fab80f6b07e9dbff1d7b50ff0",
+      "date": "2026-12-26",
+      "shown": "Trippy",
+      "note": "30.57.0: written for the Pi, reading open issues and pull requests from GitHub's search. Read only: lacks fixing, red tests, App Review, money and private repos.",
+      "product": "Trippy",
+      "pi": true
     }
   },
   "ours": [

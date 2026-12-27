@@ -47,12 +47,37 @@ static int get(const char *url, char **body, unsigned *n) {
     return st;
 }
 
+/* 30.57.0: "/gh/all|pr|issue/NAME" is Trippy's board: one search for what is open under a GitHub name, straight from GitHub on
+   the Pi's own connection (no token: public repos, ten asks a minute). An app gives only the kind and the name, letters, digits
+   and dashes; the host and the rest of the address are fixed here. url holds it, 0 when the path is none of the three. */
+#ifdef FEEDS_TEST_PORT
+#define GH_HOST FEEDS_HOST
+#else
+#define GH_HOST "https://api.github.com"
+#endif
+static int github_url(const char *path, char *url, unsigned cap) {
+    static const char *const kind[3][2] = {{"/gh/all/", ""}, {"/gh/pr/", "+is:pr"}, {"/gh/issue/", "+is:issue"}};
+    for (int k = 0; k < 3; k++) {
+        const char *p = path, *w = kind[k][0]; while (*w && *p == *w) p++, w++;
+        if (*w) continue;
+        unsigned n = 0; while ((p[n] >= 'a' && p[n] <= 'z') || (p[n] >= 'A' && p[n] <= 'Z') || (p[n] >= '0' && p[n] <= '9') || p[n] == '-') n++;
+        if (!n || n > 39 || p[n]) return 0;
+        const char *part[5] = {GH_HOST "/search/issues?q=user:", p, "+state:open", kind[k][1], "&sort=updated&per_page=12"};
+        unsigned o = 0; for (int i = 0; i < 5; i++) for (const char *c = part[i]; *c && o + 1 < cap; c++) url[o++] = *c;
+        url[o] = 0; return 1;
+    }
+    return 0;
+}
 /* 30.41.0: an app's own GET (app_net.h, which has checked the path): the bytes put in out, or -errno as the PC answers. */
 int feeds_get(const char *path, char *out, unsigned cap) {
-    char url[sizeof FEEDS_HOST + 128]; unsigned k = 0;
-    for (const char *p = FEEDS_HOST; *p; p++) url[k++] = *p;
-    while (*path && k < sizeof url - 1) url[k++] = *path++;
-    url[k] = 0;
+    char url[sizeof FEEDS_HOST + 160]; unsigned k = 0;
+    if (path[0] == '/' && path[1] == 'g' && path[2] == 'h' && path[3] == '/') {
+        if (!github_url(path, url, sizeof url)) return -22;
+    } else {
+        for (const char *p = FEEDS_HOST; *p; p++) url[k++] = *p;
+        while (*path && k < sizeof url - 1) url[k++] = *path++;
+        url[k] = 0;
+    }
     unsigned long mark = heap_mark();
     char *body = 0; unsigned n = 0;
     int st = get(url, &body, &n);
