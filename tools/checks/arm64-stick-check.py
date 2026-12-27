@@ -20,6 +20,7 @@ Makefile's uapp_hello.bin into HI.APP (mtools, over the Mac's own entry) and boo
 30.35.0, an external SSD (a GPT disk): the same FAT stick with a protective MBR and a GPT in front of its partition (make_gpt):
 9. `stick ls` finds the FAT partition at block 2048 inside the GPT and lists STICK.TXT; `stick cat stick.txt` prints its text.
 Discriminating: drop gpt_fat's call from sd_mount and step 9 says "no FAT partition", finds no STICK.TXT, and fails.
+An exFAT partition of the same GPT type sits before the FAT one: take the first basic data partition unread and step 9 fails.
 10. the same disk grown to 3 TB still reads STICK.TXT. Discriminating: take READ CAPACITY's last block plus one unguarded
     and the size wraps to 0, `stick` says there is no USB stick, and this fails.
 Discriminating: drop card_find's card_from_stick branch and step 7 reads JT/APPS, finds nothing, and fails.
@@ -123,9 +124,14 @@ def make_gpt(path):
     last = size - 1
     basic = bytes([0xA2, 0xA0, 0xD0, 0xEB, 0xE5, 0xB9, 0x33, 0x44, 0x87, 0xC0, 0x68, 0xB6, 0xB7, 0x26, 0x99, 0xC7])   # Microsoft basic data
     ent = bytearray(128 * 128)
-    ent[0:16] = basic
-    ent[16:32] = bytes(range(1, 17))
-    struct.pack_into("<QQ", ent, 32, PART, PART + PSECT - 1)
+    # first an exFAT partition (the same type, as a drive split in two has), then the FAT one
+    for i, (first, end) in enumerate(((40, PART - 1), (PART, PART + PSECT - 1))):
+        ent[128 * i:128 * i + 16] = basic
+        ent[128 * i + 16:128 * i + 32] = bytes(range(1 + i, 17 + i))
+        struct.pack_into("<QQ", ent, 128 * i + 32, first, end)
+    exfat = bytearray(512)
+    exfat[0:11] = b"\xeb\x76\x90EXFAT   "
+    exfat[510:512] = b"\x55\xaa"
     arr_crc = zlib.crc32(bytes(ent))
     def header(this, other, entries):
         h = bytearray(512)
@@ -140,6 +146,7 @@ def make_gpt(path):
         f.seek(0); f.write(mbr)
         f.seek(512); f.write(header(1, last, 2))
         f.seek(1024); f.write(ent)
+        f.seek(40 * 512); f.write(exfat)
         f.seek(last * 512); f.write(header(last, 1, last - 32))
         f.seek((last - 32) * 512); f.write(ent)
 
