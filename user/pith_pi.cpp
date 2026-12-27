@@ -66,7 +66,7 @@ static int run(int argc, char** argv) {
 
     std::vector<uint8_t> out;
     if (pack) {
-        out = pith::compress(in, size_t(n), pith::kDefaultBlock, 1);
+        out = pith::compress(in, size_t(n), size_t(2) << 20, 1)  // small blocks: an app's memory is 128 MB;
     } else {
         if (n > 4 && memcmp(in, "PITH", 4) == 0 && in[4] == pith::kSmallVersion)
             stop("packed with -s, which needs more memory than an app has");
