@@ -20,7 +20,7 @@ from restyle_icons import squircle_path, HL_WIDTH, HL_ALPHA, HL_FADE  # single s
 
 # art/icons name -> repo folder
 FLEET = {"epiphany": "epiphany", "curbfind": "curbfind", "bookrank": "bookrank", "tonchi": "patois", "hikko": "thinkpond",
-         "quotes": "quotestreak", "keyrate": "keyrate", "toroid": "conway", "fieldbook": "fieldbook", "windgate": "airwell", "eponym": "eponym", "pan": "pan", "plain": "plain:brand/icon.svg", "elah": "elah", "bugle": "bugle", "cartons": "cartons", "costanza": "costanza", "sighting": "sighting", "talli": "talli", "comfrey": "comfrey", "doorstock": "doorstock", "flamingo": "flamingo:web/brand/icon.svg", "atlin": "atlin", "temida": "temida:brand/icon-tile.svg", "trippy": "trippy:brand/icon-tile.svg", "lantern": "dusk", "gastown": "gastown"}   # 7.7.0: Samantha's dock icon is authored in restyle_icons.py (her glasses), no longer imported from Turing
+         "quotes": "quotestreak", "keyrate": "keyrate", "toroid": "conway", "fieldbook": "fieldbook", "windgate": "airwell", "eponym": "eponym", "pan": "pan", "plain": "plain:brand/icon.svg", "elah": "elah", "bugle": "bugle", "cartons": "cartons", "costanza": "costanza", "sighting": "sighting", "talli": "talli", "comfrey": "comfrey", "doorstock": "doorstock", "flamingo": "flamingo:web/brand/icon.svg", "atlin": "atlin", "temida": "temida:brand/icon-tile.svg", "trippy": "trippy:brand/icon-tile.svg", "lantern": "dusk", "gastown": "gastown", "ringtails": "ringtails:godot/icon.svg"}   # 7.7.0: Samantha's dock icon is authored in restyle_icons.py (her glasses), no longer imported from Turing
 
 # Dock tile color per app. Most projects ship a near-black tile, so eight of
 # them side by side read as one black strip; the dock repaints each one's
@@ -32,8 +32,9 @@ TILE = {"epiphany": "#D6DEE6", "curbfind": "#C8644F", "bookrank": "#3E5C86", "to
 
 
 
-CROP = {"lantern": "96 96 832 832"}   # art drawn as a tile with a margin of its own: take only the tile
-RECOLOR = {"gastown": {'rx="224"': 'rx="0"'},   # 30.59.0: its own rounded corners would sit inside ours
+CROP = {"ringtails": "100 100 824 824", "lantern": "96 96 832 832"}   # art drawn as a tile with a margin of its own: take only the tile
+RECOLOR = {"ringtails": {'rx="185"': 'rx="0"', "#6a3fd0": "#16305e", "#ff5a86": "#2f6fc4", "#c56bff": "#ffc52e", "#2ed6c8": "#4fd16b"},   # 30.60.0: its own margin and corners, and a purple and teal party
+           "gastown": {'rx="224"': 'rx="0"'},   # 30.59.0: its own rounded corners would sit inside ours
            "lantern": {'rx="186"': 'rx="0"', "#1a1030": "#0f1a30", "#4f3a86": "#2a4a86", "#7d5cc0": "#4a78c0"},   # 30.58.0: its own rounded corners would sit inside ours, and its night is purple
            "elah": {"#a98af2": "#8fd3ff"},   # 30.45.0: one of its arcs is purple, which no icon here may be
            "talli": {"#FFD9A0": "#C4E0F8", "#FFB067": "#DCEDFB", "#C79FB0": "#A6BDE6", "#FFF6D6": "#FFE7BE"},

@@ -232,5 +232,6 @@ Once 30.41.0 is out, update again and do 181: Epiphany and eight more of our app
 197. **Trippy (30.57.0).** Needs the network. Open Trippy from the Launchpad's second page: your newest open issues and pull requests should list with a total. Enter reads one, Tab switches kind, U takes another GitHub name and it is still there after a restart.
 198. **Lantern Jack (30.58.0).** Open it from Spotlight ("lantern"). Enter starts. Holding the arrows should walk smoothly, weapons fire by themselves and a level up offers three things. Say if it gets slow with a full crowd late in a run.
 199. **Gastown (30.59.0).** Open it from the Launchpad. Start a medium town, click someone, click a green, tan or yellow patch and watch the numbers climb. Press 2 and place a generator. Close it and reopen: the town should still be there.
+200. **Ringtails (30.60.0).** Open it from the Launchpad, press Enter. Holding the arrows should run smoothly, Space jumps, F shoves. Play all five rounds and say which game feels wrong or slow.
 
 Steps 1 to 3 are 10.0. Step 4 is 9.0's touch screen. Steps 5 to 9 are the 8.x fixes.

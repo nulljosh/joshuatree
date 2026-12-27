@@ -355,6 +355,16 @@
       "note": "30.59.0: the rules ported from web/js. One saved town; lacks the minimap, the tutorial, sound and the sprites.",
       "product": "Gastown",
       "pi": true
+    },
+    "ringtails": {
+      "file": "user/ringtails.c",
+      "repo": "nulljosh/ringtails",
+      "synced": "fd7986934311fc5f8577b82f3ede2352a74f1e5b",
+      "date": "2026-12-26",
+      "shown": "Ringtails",
+      "note": "30.60.0: the eight games, bots and twists ported from godot/src. Seen from above, one player; lacks 3D, sound, gamepads and the lounge.",
+      "product": "Ringtails",
+      "pi": true
     }
   },
   "ours": [
