@@ -1101,7 +1101,7 @@
     requestStart: T0, responseStart: T0, responseEnd: T0, domLoading: T0, domInteractive: 0, domContentLoadedEventStart: 0, domContentLoadedEventEnd: 0, domComplete: 0, loadEventStart: 0, loadEventEnd: 0 };
   const reached = (...k) => { for (const x of k) TIMING[x] = T0 + Math.round(now()); };
   let marks = [];
-  const entry = (entryType, name, startTime, duration, detail) => { const e = { name: String(name), entryType, startTime, duration, detail: detail === undefined ? null : detail, toJSON() { return { name: this.name, entryType, startTime, duration }; } }; if (marks.length < 2000) marks.push(e); return e; };
+  const entry = (entryType, name, startTime, duration, detail) => { const e = { name: String(name), entryType, startTime, duration, detail: detail === undefined ? null : detail, toJSON() { return { name: this.name, entryType, startTime, duration }; } }; marks.push(e); if (marks.length > 2000) marks.shift(); return e; };   // the newest are kept: what a measure names
   const markAt = m => { if (typeof m === "number") return m; for (let i = marks.length; i--;) if (marks[i].entryType === "mark" && marks[i].name === String(m)) return marks[i].startTime; if (TIMING[m]) return TIMING[m] - T0; throw new DOMException("no mark named " + m, "SyntaxError"); };
   const PERF = Object.assign(new EventTarget(), { now, timeOrigin: T0, timing: TIMING, navigation: { type: 0, redirectCount: 0 },
     mark: (n, o) => entry("mark", n, o && o.startTime !== undefined ? +o.startTime : now(), 0, o && o.detail),

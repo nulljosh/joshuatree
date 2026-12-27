@@ -1,6 +1,6 @@
 <!DOCTYPE html><html><head><title>Messages</title>
 <style>body{font-family:serif;margin:24px;max-width:600px}li{margin:2px 0}#out{color:#0062cc}</style></head>
-<body><h1>Messages</h1><div id="outer"><p id="inner">Two ports and a window.</p></div><ul id="out"><li>old old,true,true,true,true</li><li>custom 7 true</li><li>kinds Event,MouseEvent,UIEvent,NotSupportedError</li><li>detail null function 3</li><li>window down 1, outer down 1, inner down 2, inner up 2, outer up 3, window up 3</li><li>no bubbles: window down 1, outer down 1, inner down 2, inner up 2</li><li>stopped: window down 1, outer down 1</li><li>not removed: 2</li><li>removed: 6</li><li>timing true,true,0</li><li>marks a to b,measure,true,1,SyntaxError</li><li>cleared 0</li><li>svg true,false,true,function,function,true</li><li>sent</li><li>uncopied DataCloneError</li><li>port 2 {"list":[1,2]}</li><li>port 1 "back" true</li><li>window here 1 true</li><li>handed port says hello</li></ul>
+<body><h1>Messages</h1><div id="outer"><p id="inner">Two ports and a window.</p></div><ul id="out"><li>old old,true,true,true,true</li><li>custom 7 true</li><li>kinds Event,MouseEvent,UIEvent,NotSupportedError</li><li>detail null function 3</li><li>window down 1, outer down 1, inner down 2, inner up 2, outer up 3, window up 3</li><li>no bubbles: window down 1, outer down 1, inner down 2, inner up 2</li><li>stopped: window down 1, outer down 1</li><li>not removed: 2</li><li>removed: 6</li><li>timing true,true,0</li><li>marks a to b,measure,true,1,SyntaxError</li><li>late l</li><li>cleared 0</li><li>svg true,false,true,function,function,true</li><li>sent</li><li>uncopied DataCloneError</li><li>port 2 {"list":[1,2]}</li><li>port 1 "back" true</li><li>window here 1 true</li><li>handed port says hello</li></ul>
 <svg width="20" height="20"><circle cx="10" cy="10" r="8"></circle></svg>
 <script>
 const out = document.getElementById("out"), outer = document.getElementById("outer"), inner = document.getElementById("inner");
@@ -26,6 +26,8 @@ outer.removeEventListener("ping", stop, true); inner.dispatchEvent(new Event("pi
 // the clock's marks
 const t = performance.timing; say("timing " + [t.navigationStart > 0, t.responseStart >= t.navigationStart, t.loadEventEnd]);
 performance.mark("a"); const m = performance.measure("a to b", "a"); say("marks " + [m.name, m.entryType, m.duration >= 0, performance.getEntriesByName("a").length, tried(() => performance.measure("x", "missing"))]);
+for (let i = 0; i < 2100; i++) performance.mark("n" + i);
+performance.mark("late"); say("late " + tried(() => performance.measure("l", "late").name));
 performance.clearMarks(); say("cleared " + performance.getEntriesByType("mark").length);
 // what polyfills reach for
 const c = document.querySelector("circle"); say("svg " + [c instanceof SVGElement, c instanceof HTMLElement, c instanceof Element, typeof CDATASection, typeof ProcessingInstruction, window instanceof EventTarget]);

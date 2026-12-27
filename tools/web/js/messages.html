@@ -26,6 +26,8 @@ outer.removeEventListener("ping", stop, true); inner.dispatchEvent(new Event("pi
 // the clock's marks
 const t = performance.timing; say("timing " + [t.navigationStart > 0, t.responseStart >= t.navigationStart, t.loadEventEnd]);
 performance.mark("a"); const m = performance.measure("a to b", "a"); say("marks " + [m.name, m.entryType, m.duration >= 0, performance.getEntriesByName("a").length, tried(() => performance.measure("x", "missing"))]);
+for (let i = 0; i < 2100; i++) performance.mark("n" + i);
+performance.mark("late"); say("late " + tried(() => performance.measure("l", "late").name));
 performance.clearMarks(); say("cleared " + performance.getEntriesByType("mark").length);
 // what polyfills reach for
 const c = document.querySelector("circle"); say("svg " + [c instanceof SVGElement, c instanceof HTMLElement, c instanceof Element, typeof CDATASection, typeof ProcessingInstruction, window instanceof EventTarget]);
