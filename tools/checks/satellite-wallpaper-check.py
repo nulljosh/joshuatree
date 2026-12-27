@@ -55,7 +55,7 @@ for f in (LOG, RAW):
     try: os.remove(f)
     except FileNotFoundError: pass
 
-host = json.loads(subprocess.check_output(["curl", "-s", "--max-time", "10", "http://ip-api.com/json/"]))
+host = json.loads(subprocess.check_output(["curl", "-s", "--max-time", "10", "--retry", "4", "--retry-delay", "5", "--retry-all-errors", "http://ip-api.com/json/"]))
 lat, lon = float(host["lat"]), float(host["lon"])
 n = 2 ** ZOOM
 xf = (lon + 180.0) / 360.0 * n

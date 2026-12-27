@@ -16,7 +16,7 @@ cd "$(dirname "$0")/../.."
 make -s kernel.elf
 LOG=/tmp/jt-geo-serial.log
 rm -f "$LOG"
-host=$(curl -s --max-time 10 http://ip-api.com/json/ | python3 -c 'import json,sys; d=json.load(sys.stdin); print(str(d["lat"])+","+str(d["lon"]))')
+host=$(curl -s --max-time 10 --retry 4 --retry-delay 5 --retry-all-errors http://ip-api.com/json/ | python3 -c 'import json,sys; d=json.load(sys.stdin); print(str(d["lat"])+","+str(d["lon"]))')
 [ -n "$host" ] || { echo "FAIL: host could not reach ip-api.com"; exit 1; }
 qemu-system-i386 -nic none -kernel kernel.elf -display none -vga std \
   -net nic,model=rtl8139 -net user -serial "file:$LOG" &
@@ -41,5 +41,14 @@ case "$url" in
   *"latitude=$lat&longitude=$lon&"*) ;;
   *) echo "FAIL: Open-Meteo URL does not carry the looked-up lat/lon"; exit 1 ;;
 esac
-[ -n "$wx" ] || { echo "FAIL: kernel never logged a wx= line (Open-Meteo fetch/parse did not land)"; exit 1; }
+if [ -z "$wx" ]; then
+  # Say whose fault it was: the kernel's own reason (wxstate=), and what the same URL answers the host right now.
+  # Still a failure either way.
+  state=$(grep '^wxstate=' "$LOG" | head -1 | tr -d '\r' | cut -d= -f2-)
+  code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "http://api.open-meteo.com$url" || true)
+  echo "kernel state: ${state:-none logged, the fetch was still waiting when the check stopped}"
+  echo "host Open-Meteo, same URL: HTTP $code (000 is no answer)"
+  echo "FAIL: kernel never logged a wx= line (Open-Meteo fetch/parse did not land)"
+  exit 1
+fi
 echo "PASS: weather location is real and dynamic ($geo), URL built from it, Open-Meteo answered ($wx)"
