@@ -55,11 +55,22 @@ static void sock_drop(void) { if (sock_slot == ap->slot + 1) { if (sock_mine()) 
 #define HTTP_TURN_S 20
 int feeds_get(const char *path, char *out, unsigned cap);   /* feeds.c */
 unsigned net_get_gateway(void);
+/* 30.56.0: "/me/..." is the signed-in person's own data, fetched with their jaybulb.com pass (jaybulb.h). One path, for one app:
+   Temida may read its case. Any other app, or any other /me/ path, is refused, and none of them reaches the site's server. */
+long jaybulb_temida(char *out, unsigned cap);   /* desk.c, jaybulb.h */
+static int me_path(const char *p) { return p[0] == '/' && p[1] == 'm' && p[2] == 'e' && p[3] == '/'; }
+static int me_allowed(const char *app, const char *p) {
+    const char *a = "temida", *b = "/me/temida";
+    while (*a && *app == *a) app++, a++;
+    while (*b && *p == *b) p++, b++;
+    return !*a && !*app && !*b && !*p;
+}
 static struct { unsigned pid; volatile int state; long ans; char path[HTTP_PATH + 1]; } hg;   /* state: 0 idle, 1 under way, 2 answered; pid 0: nobody wants it any more */
 static char hg_body[HTTP_BIG];
 static struct { unsigned pid; unsigned long since; } hg_wait[APP_SLOTS];   /* since when this app has waited to start one */
 static void app_http_work(void) {   /* the network task */
-    hg.ans = feeds_get(hg.path, hg_body, sizeof hg_body);
+    hg.ans = me_path(hg.path) ? jaybulb_temida(hg_body, sizeof hg_body) : feeds_get(hg.path, hg_body, sizeof hg_body);
+    if (me_path(hg.path) && !hg.pid) for (unsigned i = 0; i < sizeof hg_body; i++) ((volatile char *)hg_body)[i] = 0;   /* its app has gone */
     hg.state = hg.pid ? 2 : 0;
     for (unsigned i = 0; i < APP_SLOTS; i++) if (hg.pid && apps[i].cur && apps[i].pid == hg.pid) apps[i].kick = 1;
 }
@@ -74,6 +85,7 @@ static long app_http(const struct frame *f, const unsigned long *fp, unsigned lo
         if (c < 0x21 || c > 0x7E) return -22;   /* a space, CR or LF would let it write its own request */
     }
     if (path[0] != '/') return -22;
+    if (me_path(path) && !me_allowed(app_cur ? app_cur->name : "", path)) return -1;   /* -EPERM */
     if (len > HTTP_BIG) len = HTTP_BIG;
     if (!user_writable(buf, len ? len : 1)) return -14;
     if (hg.state && hg.pid == ap->pid) {
@@ -83,6 +95,7 @@ static long app_http(const struct frame *f, const unsigned long *fp, unsigned lo
         hg.state = 0; hg.pid = 0;
         if (r > (long)len) r = (long)len;
         for (long k = 0; k < r; k++) ((char *)buf)[k] = hg_body[k];
+        if (me_path(path)) for (unsigned k = 0; k < sizeof hg_body; k++) ((volatile char *)hg_body)[k] = 0;   /* kept nowhere */
         return r;
     }
     if (!net_get_gateway()) return -19;   /* -ENODEV, as the PC with no card */
@@ -97,4 +110,10 @@ static long app_http(const struct frame *f, const unsigned long *fp, unsigned lo
     park_retry(f, fp);
     return 0;
 }
-static void app_http_drop(void) { if (hg.state && hg.pid == ap->pid) { hg.pid = 0; if (hg.state == 2) hg.state = 0; } }   /* from app_end */
+static void app_http_drop(void) {
+    if (!hg.state || hg.pid != ap->pid) return;
+    hg.pid = 0;
+    if (hg.state != 2) return;
+    hg.state = 0;
+    if (me_path(hg.path)) for (unsigned k = 0; k < sizeof hg_body; k++) ((volatile char *)hg_body)[k] = 0;
+}   /* from app_end */

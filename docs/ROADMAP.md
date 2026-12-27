@@ -46,11 +46,11 @@ By model, hardest first, so a session can pick what suits it:
 
 ### Every app of ours
 
-Joshua, 2026-12-26: "all our apps should be there. fully compatible." Counted that day at 30.55.0, against the 38 apps on App Store Connect: 16 are on the Pi and the PC, thirteen more (Eponym, Pan, Plain, Elah, Bugle, Cartons, Co-Stanza, Sighting, Talli, Comfrey, Doorstock, Flamingo, Atlin) on the Pi, 9 on neither.
+Joshua, 2026-12-26: "all our apps should be there. fully compatible." Counted that day at 30.56.0, against the 38 apps on App Store Connect: 16 are on the Pi and the PC, fourteen more (Eponym, Pan, Plain, Elah, Bugle, Cartons, Co-Stanza, Sighting, Talli, Comfrey, Doorstock, Flamingo, Atlin, Temida) on the Pi, 8 on neither.
 
 What is in the way, in order:
 
-1. **Apps cannot use the sign-in yet** [Opus]. The Pi signs in to jaybulb.com since 30.53.0, but until an app can ask for your data through it nothing you own (Epiphany's holdings, Patois's progress, Talli's claims) can show up here. Fetching is done: apps on the Pi can since 30.41.0.
+1. **Only Temida reads through the sign-in yet** [Opus]. The Pi signs in to jaybulb.com since 30.53.0 and Temida reads your case through it since 30.56.0; nothing else you own (Epiphany's holdings, Patois's progress, Talli's claims) shows up here. Fetching is done: apps on the Pi can since 30.41.0.
 2. **The apps themselves**, one MINOR each.
 
 On the Pi, and what each still lacks:
@@ -86,6 +86,7 @@ On the Pi since 30.41.0, all smaller than the real app:
 | Doorstock (30.52.0) | sign-in and the crew's shared shelf, scanning a label (it needs a camera), the route on a map, emailing a reorder |
 | Flamingo (30.54.0) | sign-in and sync, the other 38 map layers, the route between pins, satellite look, the 100% page |
 | Atlin (30.55.0) | the map, photos, filters and Ask, price alerts, sync, other places than the listed cities |
+| Temida (30.56.0) | writing anything, documents, the other cases, the money tools, lawyer search |
 | Sighting (30.49.0) | posting, the edit link, marking one reunited, the map, a filter by species, sorting by last seen, hiding, reporting, sharing, the poster, email alerts, accounts |
 | Co-Stanza (30.48.0) | accents (the font has none), writing, following, kudos, accounts, avatars, reporting, sharing, reading aloud, Pro |
 | Cartons (30.47.0) | names, the archive, a number shared in from Mail or a link, widgets, sync, Pro |
@@ -98,11 +99,11 @@ On the PC only: jmux. Its panes run the PC's shell call, which the Pi does not h
 
 On neither, by what they would take:
 
-- **Needs sign-in**: Temida (ours), Mailbag (Mail already signs in), Cyllene (an App Store key), Trippy (GitHub).
+- **Needs sign-in**: Mailbag (Mail already signs in), Cyllene (an App Store key), Trippy (GitHub).
 - **Echo**: the Pi already hears offline (`stt.c`); it needs a window that records and keeps the text.
 - **Big, or rewrites**: Gastown, Davey, Lantern Jack and Ringtails. A Godot game cannot run here, so Lantern Jack would be written again, as Vice was.
 
-Next: Temida, the first app to read through the sign-in. The Launchpad has pages of 45 since 30.45.0.
+Next: Trippy, then Mailbag. The Launchpad has pages of 45 since 30.45.0.
 
 ### Version plan
 
@@ -132,6 +133,7 @@ Where this goes, one major version at a time. 1 to 20 have shipped (see Shipped)
 - **30.11.0, type it by saying it (2026-12-20).** 40's second slice. "type Buy milk" or "dictate Dear Ann, I am late" types the words into the app in front, a key at a time, fed past the app's 16-event queue so a long line is never cut. "type of cloud" stays a question. Check: `tools/checks/arm64-press-check.py` (a note filled and saved by voice) and `sam-local-check.py`.
 - **30.48.0, Co-Stanza on the Pi (2026-12-26).** The poems, with their own lines and stanzas, saved whole on the card. Not tried on a board yet. Checks: `arm64-costanza-check.py`, `worker-costanza-check.mjs`; the board half is TESTING step 188.
 - **30.49.0, Sighting on the Pi (2026-12-26).** The pet board, each pet with its photo, which Cloudflare Images makes small in the Worker (15 to 26 KB from up to 4.6 MB). Not tried on a board yet. Checks: `arm64-sighting-check.py`, `worker-sighting-check.mjs`; the board half is TESTING step 189. The same release makes the three wallpaper checks wait for the desktop, not six seconds (#1550), and ends an overrun: a reply with an endless name in it crashed Bugle and Co-Stanza.
+- **30.56.0, Temida on the Pi (2026-12-26).** Your own case file, read only, through the jaybulb.com sign-in: the first app to read your data. Fixes the sign-in forgetting you after one use: the renewed token was never written over the old one. Check: `arm64-temida-check.py`.
 - **30.55.0, Atlin on the Pi (2026-12-26).** Homes to rent or buy in 28 cities, ranked as Atlin ranks them, with saved ones kept on the card. Not tried on a board, and the live route runs once this merges. Check: `arm64-atlin-check.py`; the board half is TESTING step 195.
 - **30.54.0, Flamingo on the Pi (2026-12-26).** The unofficial GTA VI map with its own coast and pins, the places, missions and collectibles, all kept on the card. Not tried on a board. Check: `arm64-flamingo-check.py`; the board half is TESTING step 194.
 - **30.53.0, sign in to jaybulb.com on the Pi (2026-12-26).** One sign-in from Settings > Users, over checked TLS. The card keeps a renewal token no app can open, never the password. No app reads your data with it yet. Not tried on a board. Check: `arm64-account-check.py`; the board half is TESTING step 193.

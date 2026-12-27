@@ -315,6 +315,16 @@
       "note": "30.55.0: written for the Pi, on Atlin's own live search through /api/atlin, ranked by its deal score. Lacks the map, photos, filters, Ask, alerts and sync.",
       "product": "Atlin",
       "pi": true
+    },
+    "temida": {
+      "file": "user/temida.c",
+      "repo": "nulljosh/temida",
+      "synced": "ef2e99ea6ff88dd8348502ced2eb6ef40b8ba2ce",
+      "date": "2026-12-26",
+      "shown": "Temida",
+      "note": "30.56.0: written for the Pi, reading your own case through the jaybulb.com sign-in. Read only: lacks writing, documents, other cases, the money tools and lawyer search.",
+      "product": "Temida",
+      "pi": true
     }
   },
   "ours": [

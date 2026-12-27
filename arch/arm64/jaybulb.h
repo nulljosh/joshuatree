@@ -18,8 +18,9 @@
 int https_fetch(const char *host, unsigned short port, const void *request, unsigned request_len, char *out, unsigned max);
 int http_status_of(const char *raw, unsigned int total);
 int http_body_start(const char *raw, unsigned int total);
-int fat_write_file(const char *name, const void *data, unsigned int len);
+int fat_replace_file(const char *name, const void *data, unsigned int len);   /* not fat_write_file, which leaves a file that is already there */
 int fat_delete(const char *name);
+void net_own(void);   /* nettask.h: a task on the network finishes first; nothing inside the task */
 
 static char jay_mail[JAY_MAIL], jay_token[JAY_TOKEN];   /* who is signed in; "" nobody */
 
@@ -55,6 +56,7 @@ static int jay_field(const char *b, const char *key, char *out, unsigned cap) {
 /* One POST: the status, with the reply's body in *body (in raw, good until the next call), or -1 when nothing answered. */
 static int jay_post(const char *path, const char *bearer, const char *json, const char **body) {
     static char req[JAY_ACCESS + 1024], raw[JAY_REPLY];
+    net_own();   /* these buffers are shared with jaybulb_temida, which runs beside the desktop */
     unsigned n = 0, len = 0; while (json[len]) len++;
     n = jay_put(req, n, sizeof req, "POST "); n = jay_put(req, n, sizeof req, path);
     n = jay_put(req, n, sizeof req, " HTTP/1.0\r\nHost: "); n = jay_put(req, n, sizeof req, JAY_HOST);
@@ -73,9 +75,9 @@ static int jay_post(const char *path, const char *bearer, const char *json, cons
 }
 
 static void jay_who(char who[9]) { if (!(home_active() && home_mine(who))) { who[0] = '-'; who[1] = 0; } }   /* the person on this Pi */
-static int jay_card(int write, char *b, unsigned n) {   /* JT/JAYBULB.TXT read or written; -1 with no card or on a failure */
+static int jay_card(int write, char *b, unsigned n) {   /* JT/JAYBULB.TXT: read gives its length, or -1; written gives 1, or 0 or -1 */
     if (!sd_ready() || !sd_enter_jt(write)) return -1;
-    int r = write ? fat_write_file(JAY_FILE, b, n) : fat_read_file(JAY_FILE, b, n);
+    int r = write ? fat_replace_file(JAY_FILE, b, n) : fat_read_file(JAY_FILE, b, n);
     fat_chdir("..");
     return r;
 }
@@ -98,7 +100,7 @@ static int jay_save(void) {
     n = jay_put(f, n, sizeof f, "\n"); n = jay_put(f, n, sizeof f, jay_token); n = jay_put(f, n, sizeof f, "\n");
     int r = jay_card(1, f, n);
     jay_wipe(f, sizeof f);
-    return r >= 0;
+    return r > 0;
 }
 static void jay_forget(void) {
     if (sd_ready() && sd_enter_jt(0)) { fat_delete(JAY_FILE); fat_chdir(".."); }
@@ -143,4 +145,23 @@ static const char *jay_sign_out(void) {
     int gone = !jay_token[0] && !told;   /* the server had already ended it */
     jay_wipe(access, sizeof access); jay_forget();
     return told || gone ? "Signed out." : "Signed out here. The server was not reached: it ends by itself in 30 days.";
+}
+/* 30.56.0: the signed-in person's Temida case, for Temida on the Pi alone (app_net.h says who may ask, at /me/temida). One
+   fixed read of their own row, with a pass the app never sees, into the kernel's buffer: the length of the reply's JSON, or
+   -13 when nobody is signed in here, -5 when the server did not answer, or minus its status. Nothing is kept or printed. */
+long jaybulb_temida(char *out, unsigned cap) {
+    static char access[JAY_ACCESS], req[JAY_ACCESS + 256];
+    if (!jay_load()) return -13;
+    if (!jay_renew(access)) { jay_wipe(access, sizeof access); return jay_token[0] ? -5 : -13; }
+    unsigned n = jay_put(req, 0, sizeof req, "GET /rest/v1/brief_data?select=value&key=eq.cases HTTP/1.0\r\nHost: "); n = jay_put(req, n, sizeof req, JAY_HOST);
+    n = jay_put(req, n, sizeof req, "\r\nUser-Agent: JoshuaTree/1.0\r\nConnection: close\r\nAuthorization: Bearer "); n = jay_put(req, n, sizeof req, access); n = jay_put(req, n, sizeof req, "\r\n\r\n");
+    int got = https_fetch(JAY_HOST, JAY_PORT ? JAY_PORT : 443, req, n, out, cap - 1);
+    jay_wipe(req, sizeof req); jay_wipe(access, sizeof access);
+    if (got <= 0) return -5;
+    out[got] = 0;
+    int at = http_body_start(out, (unsigned)got), st = http_status_of(out, (unsigned)got);
+    if (st != 200 || at < 0) { jay_wipe(out, cap); return st > 0 && st != 200 ? -st : -5; }
+    for (int i = 0; i <= got - at; i++) out[i] = out[at + i];
+    jay_wipe(out + got - at + 1, (unsigned)at);   /* what the move left behind */
+    return got - at;
 }
