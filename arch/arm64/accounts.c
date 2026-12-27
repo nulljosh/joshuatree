@@ -211,7 +211,7 @@ static void fat83(const char *in, char out[11]) {
 }
 int accounts_protected(const char *name) {   /* the account and key files, by the name fat.c would open: a file command must not touch them */
     static const char *const files[] = { "USERS.TXT", "SUDOERS.TXT", "AUTOLOG.TXT", "WIFI.TXT", "LIMITS.TXT", "BTPAIR.BIN", "BTPAIR2.BIN", "BTPAIR3.BIN", "BTPAIR4.BIN",
-        "BTLINK.BIN", "BTLINK2.BIN", "BTLINK3.BIN", "BTLINK4.BIN", "BTLINK5.BIN", "BTLINK6.BIN", "RELAYKEY.TXT", "AGEKEY.TXT" };   /* 6.22.0: WIFI.TXT holds the network key; 12.0 LIMITS.TXT, set only by `limits`; 12.1 the Bluetooth keys; 13.24.0 the relay token; 13.26.0 the age key */
+        "BTLINK.BIN", "BTLINK2.BIN", "BTLINK3.BIN", "BTLINK4.BIN", "BTLINK5.BIN", "BTLINK6.BIN", "RELAYKEY.TXT", "AGEKEY.TXT", "JAYBULB.TXT" };   /* 6.22.0: WIFI.TXT holds the network key; 12.0 LIMITS.TXT, set only by `limits`; 12.1 the Bluetooth keys; 13.24.0 the relay token; 13.26.0 the age key */
     char a[11], b[11];
     if (!name[0]) return 0;
     fat83(name, a);

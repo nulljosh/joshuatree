@@ -147,6 +147,7 @@ void spoken_tick(void) {
     int p = spoken_paint; if (!p || login_live) return;
     spoken_paint = 0; if (p & 2) desktop_wall_changed(); else if (settings_live && !spot_live) set_paint();
 }
+static int jb_secret(void);   /* jaybulb_ui.h: its sign-in form is up */
 static int wf_secret(void);   /* wifi_ui.h: its password field is open */
 #include "users_ui.h"
 #include "wifi_ui.h"
@@ -201,6 +202,7 @@ void update_changed(void) {   /* update.c: a new phase, or more of the download 
     if (p != was) { was = p; set_log("update", p, update_said()); }
     if (settings_live && !spot_live && set_sec == SET_ABOUT) set_paint();
 }
+#include "jaybulb_ui.h"
 #include "sam_ui.h"
 void set_paint(void) {
     int s = (int)window_scale(), wx = win_lx, wy = win_ly, ww = win_lw, wh = win_lh, cx, cy;
@@ -217,8 +219,12 @@ void set_paint(void) {
         glyph_paint(set_glyph[i], 2, (wx + 22) * s, (y + 2) * s, 14 * s, 0x00FAF8F4);
         gui_text(tr(set_word(i)), wx + 46, y + 1, SET_INK);
     }
-    gui_icon_text(set_sec == SET_USERS ? us_title() : tr(set_word(set_sec)), cx, wy + 38, 1, s, SET_INK);
-    if (set_sec == SET_USERS) { us_paint(cx, cy, wy, wh); fb_flush(wx * s, wy * s, ww * s, wh * s); cur_show(); return; }
+    gui_icon_text(set_sec == SET_USERS && !jb_view ? us_title() : tr(set_word(set_sec)), cx, wy + 38, 1, s, SET_INK);
+    if (set_sec == SET_USERS) {
+        if (jb_view) jb_paint(cx, cy, wy, wh);
+        else { us_paint(cx, cy, wy, wh); if (us_view == UV_LIST) jb_button(cx, jb_btn_y(), JB_BTN_W, "jaybulb.com account"); }
+        fb_flush(wx * s, wy * s, ww * s, wh * s); cur_show(); return;
+    }
     if (set_sec == SET_WIFI) { wf_paint(cx, cy, wy, wh); fb_flush(wx * s, wy * s, ww * s, wh * s); cur_show(); return; }
     if (set_sec == SET_BT) { bp_paint(cx, cy, wy, wh); fb_flush(wx * s, wy * s, ww * s, wh * s); cur_show(); return; }
     if (set_sec == SET_LANG) { lg_paint(cx, cy, wy, wh); fb_flush(wx * s, wy * s, ww * s, wh * s); cur_show(); return; }
@@ -276,7 +282,7 @@ void set_paint(void) {
     cur_show();
 }
 static void set_section(int sec) {
-    set_sec = (sec % SET_SECTIONS + SET_SECTIONS) % SET_SECTIONS; set_row = set_first_row(set_sec); set_minute = -1; us_reset(); wf_reset(); sm_view = sm_sure = 0;
+    set_sec = (sec % SET_SECTIONS + SET_SECTIONS) % SET_SECTIONS; set_row = set_first_row(set_sec); set_minute = -1; us_reset(); wf_reset(); jb_reset(); sm_view = sm_sure = 0;
     set_log("section", set_sec, set_names[set_sec]);
     if (settings_live) set_paint();
 }
@@ -307,7 +313,7 @@ void settings_open(int sec) {
 void settings_close(void) {
     if (!settings_live) return;
     int s = (int)window_scale(), x = win_lx * s, y = win_ly * s, w = win_lw * s, h = win_lh * s;
-    settings_live = 0; us_reset(); wf_reset();
+    settings_live = 0; us_reset(); wf_reset(); jb_reset();
     cur_hide();
     wall_fill(x, y, w, h);
     fb_flush(x, y, w, h);
@@ -376,6 +382,8 @@ static void set_adjust(int r, int dir) {   /* a value in the open section, one s
     set_paint();
 }
 int settings_key(unsigned code) {   /* a key down with Settings in front: every key is its own */
+    if (set_sec == SET_USERS && jb_view) return jb_key(code);
+    if (set_sec == SET_USERS && us_view == UV_LIST && code == 30) { jb_open(); return 1; }   /* A: the jaybulb.com account */
     if (set_sec == SET_USERS && us_focus) return us_key(code);   /* the pane has the keys: Esc steps back out of it */
     if (set_sec == SET_WIFI && wf_focus) return wf_key(code);
     if (set_sec == SET_SAM && sm_view) return sm_mem_key(code);   /* 30.5.0: the list has the keys until Esc */
@@ -402,6 +410,8 @@ void settings_click(int lx, int ly) {   /* a click inside the window (the close 
         int y = win_ly + 40 + i * 30;
         if (lx >= win_lx + 14 && lx < win_lx + 8 + SET_SB_W && ly >= y - 4 && ly < y + 22) { set_section(i); return; }
     }
+    if (set_sec == SET_USERS && jb_view) { jb_click(lx, ly, cx, cy); return; }
+    if (set_sec == SET_USERS && us_view == UV_LIST && in_box(lx, ly, cx, jb_btn_y(), JB_BTN_W, 28)) { jb_open(); return; }
     if (set_sec == SET_USERS) { us_click(lx, ly, cx, cy); return; }
     if (set_sec == SET_WIFI) { wf_click(lx, ly, cx, cy); return; }
     if (set_sec == SET_BT) { bp_click(lx, ly, cx, cy); return; }
