@@ -11,6 +11,7 @@ tools/checks/pledge/escape.c with the app SDK (tools/mkapp.sh), puts ESCAPE.APP 
   5. `userrun escape pledge`: promises only reading, asks for the rest back (-EPERM), then opens a file to write. The
      kernel ends it (`M24 pledge: escape made call 5`) before the open runs: PLEDGE.TXT is never made.
   6. `userrun escape inet`: promises nothing, then connect. Ended the same way, call 412.
+  6b. `userrun escape mic` (30.62.0): a card app with every promise asks to listen. Ended: call 424 is in no card app's promises.
   7. (23.2.0, ASLR) `userrun escape where` four times: its code, a stack address and its heap base each take more than
      one value, page aligned for code and heap, every one inside the slots main.c's aslr_pick allows.
   8. (24.0.0) every built-in app runs under the promises its own code names: `userrun lua -v` loads as
@@ -96,6 +97,8 @@ try:
           "pledge everything back -> -1 ok" in out and "opening a file to write" in out and "M24 pledge: escape made call 5, which it had given up" in out and "ESCAPED" not in out, out)
     out = run("inet")
     check("pledge: a connect after promising nothing ends it", "connecting" in out and "M24 pledge: escape made call 412" in out and "ESCAPED" not in out, out)
+    out = run("mic")
+    check("a card app that asks to listen is ended, and the microphone stays off", "listening" in out and "M24 pledge: escape made call 424" in out and "ESCAPED" not in out and "listen: on" not in out, out)
     import re
     seen = []
     for _ in range(4):

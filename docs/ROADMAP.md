@@ -46,7 +46,7 @@ By model, hardest first, so a session can pick what suits it:
 
 ### Every app of ours
 
-Joshua, 2026-12-26: "all our apps should be there. fully compatible." Counted that day at 30.61.0, against the 37 apps on App Store Connect: 16 are on the Pi and the PC, eighteen more (Eponym, Pan, Plain, Elah, Bugle, Cartons, Co-Stanza, Sighting, Talli, Comfrey, Doorstock, Flamingo, Atlin, Temida, Trippy, Lantern Jack, Gastown, Davey) on the Pi, 2 on neither. Ringtails, not in the store yet, is on the Pi too.
+Joshua, 2026-12-26: "all our apps should be there. fully compatible." Counted that day at 30.62.0, against the 37 apps on App Store Connect: 16 are on the Pi and the PC, nineteen more (Eponym, Pan, Plain, Elah, Bugle, Cartons, Co-Stanza, Sighting, Talli, Comfrey, Doorstock, Flamingo, Atlin, Temida, Trippy, Lantern Jack, Gastown, Davey, Echo) on the Pi, 1 on neither. Ringtails, not in the store yet, is on the Pi too.
 
 What is in the way, in order:
 
@@ -89,6 +89,7 @@ On the Pi since 30.41.0, all smaller than the real app:
 | Temida (30.56.0) | writing anything, documents, the other cases, the money tools, lawyer search |
 | Trippy (30.57.0) | fixing anything, red tests, App Review, money, private repos |
 | Lantern Jack (30.58.0) | sound, keepsakes, the first night's lesson, settings, the game's own art |
+| Echo (30.62.0) | the call's own sound with You and Them, summaries, files and other languages (the model on the card knows English), playing a recording back (sound is never kept), the shortcut from any app, a transcript over the clipboard's 4,096 letters in one copy |
 | Davey (30.61.0) | dragging parts, the other 30 parts, linked screens and Play, code export, flowcharts, more than one screen |
 | Ringtails (30.60.0) | more than one player, 3D, sound, gamepads, the lounge |
 | Gastown (30.59.0) | three save slots, the minimap, the tutorial, sound, the game's own art |
@@ -105,8 +106,8 @@ On the PC only: jmux. Its panes run the PC's shell call, which the Pi does not h
 On neither, by what they would take:
 
 - **Needs sign-in**: Mailbag (Mail already signs in).
-- **Echo**: the Pi already hears offline (`stt.c`); it needs a window that records and keeps the text.
-Next: Echo, then Mailbag. The Launchpad has pages of 45 since 30.45.0.
+
+Next: Mailbag. The Launchpad has pages of 45 since 30.45.0.
 
 ### Version plan
 
@@ -136,6 +137,7 @@ Where this goes, one major version at a time. 1 to 20 have shipped (see Shipped)
 - **30.11.0, type it by saying it (2026-12-20).** 40's second slice. "type Buy milk" or "dictate Dear Ann, I am late" types the words into the app in front, a key at a time, fed past the app's 16-event queue so a long line is never cut. "type of cloud" stays a question. Check: `tools/checks/arm64-press-check.py` (a note filled and saved by voice) and `sam-local-check.py`.
 - **30.48.0, Co-Stanza on the Pi (2026-12-26).** The poems, with their own lines and stanzas, saved whole on the card. Not tried on a board yet. Checks: `arm64-costanza-check.py`, `worker-costanza-check.mjs`; the board half is TESTING step 188.
 - **30.49.0, Sighting on the Pi (2026-12-26).** The pet board, each pet with its photo, which Cloudflare Images makes small in the Worker (15 to 26 KB from up to 4.6 MB). Not tried on a board yet. Checks: `arm64-sighting-check.py`, `worker-sighting-check.mjs`; the board half is TESTING step 189. The same release makes the three wallpaper checks wait for the desktop, not six seconds (#1550), and ends an overrun: a reply with an endless name in it crashed Bugle and Co-Stanza.
+- **30.62.0, Echo on the Pi (2026-12-26).** Talk, and it is written down on the Pi, piece by piece, with nothing sent anywhere. Apps can now listen (`JT_SYS_LISTEN`), built-in ones only. Check: `arm64-echo-check.py`.
 - **30.61.0, Davey on the Pi (2026-12-26).** Type or describe a screen and see it drawn, copy it as text. Checks: `arm64-davey-check.py`, `worker-davey-check.mjs`.
 - **30.60.0, Ringtails on the Pi (2026-12-26).** All eight games and the twists, seen from above, one player against bots. Check: `arm64-ringtails-check.py`.
 - **30.59.0, Gastown on the Pi (2026-12-26).** The colony game: gather, build, raise the Steam Clock, one saved town. Check: `arm64-gastown-check.py`.

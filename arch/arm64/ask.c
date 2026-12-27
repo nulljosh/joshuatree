@@ -1499,11 +1499,13 @@ static int vm_key(unsigned code, unsigned value) {   /* from ask_key, before the
     if (vm_state == 2) { vm_state = 0; return 0; }                /* a quick double tap: two spaces, as typed */
     vm_state = 1; vm_t = now; return 0;
 }
+#include "listen.h"   /* 30.62.0: an app that writes down what it hears; it and voice mode take turns */
 static void vm_poll(void) {
     unsigned now = ticks();
     if (vm_state == 2 && now - vm_t >= VM_HOLD_TICKS) {           /* the hold is real */
         unsigned n = 0; while (n < 2 && ac->len && ac->line[ac->len - 1] == ' ') { ac->len--; n++; }   /* the two taps' spaces */
-        const char *why = !sam_service() && !stt_have() ? "voice: no speech service in this build\n"
+        const char *why = ln.slot ? "voice: another app is using the microphone\n"
+                        : !sam_service() && !stt_have() ? "voice: no speech service in this build\n"
                         : !hear_fake(0, 0) && !usb_mic_ok() ? "voice: no USB microphone found (plug one into the Pi)\n"
                         : !stt_have() && !net_get_gateway() ? "voice: she needs Wi-Fi to hear you, until her own hearing is on the card\n" : 0;
         if (why) { if (tui_on) cmd_out = tui_puts; kputs(why); cmd_out = real_puts; vm_state = 0;   /* 30.0.1: in her own window too */ prompt_row(ac->line, ac->len); return; }
@@ -1710,6 +1712,7 @@ static int sam_saw(void) {                     /* the window has been read: the 
 }
 int ask_hears(void) { return (sam_service() || stt_have()) && (hear_fake(0, 0) || usb_mic_ok()); }   /* console.c: her window says how to talk to her */
 static void sam_drop(void) {   /* a sign-out: the question in flight ends here, so her answer and what it does never reach the next person */
+    ln_drop();                                    /* 30.62.0: and nobody is recorded past it */
     if (vm_state == 5) { if (nettask_doing(ear_work)) nettask_stop(); vm_state = 0; }
     hear_hush();
     if (sam_state && nettask_doing(sam_net)) nettask_stop();
@@ -1738,6 +1741,7 @@ static void sam_poll(void) {
 void ask_poll(void) {
     voice_pump();                              /* the rest of a clip, as the sound ring makes room */
     vm_poll();                                 /* voice mode: the hold, the level bar, the release */
+    listen_poll();                             /* 30.62.0: Echo's recording, and the words out of it */
     face_tick();                               /* the chat view's mouth, while she speaks */
     if (ac->pending) run_typed();   /* also while she thinks: the wait is the task's */
     if (sam_state) sam_poll();

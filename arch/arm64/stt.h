@@ -12,5 +12,7 @@ const char *stt_name(void);
 short *stt_sound(void);                 /* where what was said goes, STT_MAX samples; 0 when this computer has too little memory */
 int stt_have(void); int stt_loaded(void);
 int stt_words(unsigned n, char *out, unsigned cap, struct stt_stat *st);   /* those n samples as words, loading the model first if it must: stt_hear's answers, or llm_answer's reasons */
+short *stt_tape(void);                  /* 30.62.0: TAPE_N samples more, for a recording as it comes (listen.h); 0 as above */
+#define TAPE_N (2u << 20)               /* 131 seconds */
 void stt_drop(void);
 #endif

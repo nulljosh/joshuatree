@@ -234,5 +234,6 @@ Once 30.41.0 is out, update again and do 181: Epiphany and eight more of our app
 199. **Gastown (30.59.0).** Open it from the Launchpad. Start a medium town, click someone, click a green, tan or yellow patch and watch the numbers climb. Press 2 and place a generator. Close it and reopen: the town should still be there.
 200. **Ringtails (30.60.0).** Open it from the Launchpad, press Enter. Holding the arrows should run smoothly, Space jumps, F shoves. Play all five rounds and say which game feels wrong or slow.
 201. **Davey (30.61.0).** Open it, type a line like `[Go]` and watch it draw. Press Tab, describe a screen ("a settings screen") and press Enter; Ctrl+Z should bring yours back. Say how long the drawing takes and whether what comes back is any good.
+202. **Echo (30.62.0).** With a USB microphone in, open it, press Space and talk for a minute with ordinary pauses. Words should start to show a few seconds in, while you still talk. The Terminal says `listen:` with how long each piece took: write down one or two. Say whether the words are right, and whether the mouse stays smooth.
 
 Steps 1 to 3 are 10.0. Step 4 is 9.0's touch screen. Steps 5 to 9 are the 8.x fixes.
