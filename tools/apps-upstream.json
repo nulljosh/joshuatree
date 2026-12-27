@@ -345,6 +345,16 @@
       "note": "30.58.0: the game's rules and numbers ported from its sim.gd and rules.gd. Lacks sound, keepsakes, the film and settings.",
       "product": "Lantern Jack",
       "pi": true
+    },
+    "gastown": {
+      "file": "user/gastown.c",
+      "repo": "nulljosh/gastown",
+      "synced": "ec488731eeabaf46370472541c936ca834130502",
+      "date": "2026-12-26",
+      "shown": "Gastown",
+      "note": "30.59.0: the rules ported from web/js. One saved town; lacks the minimap, the tutorial, sound and the sprites.",
+      "product": "Gastown",
+      "pi": true
     }
   },
   "ours": [
