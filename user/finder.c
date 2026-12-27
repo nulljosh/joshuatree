@@ -9,6 +9,7 @@
  * up a folder (or closes the preview), Left goes to the sidebar, Right and Tab back to the list, Esc closes (the preview
  * first). A click chooses a row, a second click on it opens it. 30.35.0: 2 shows the folder as a grid of icons and 1 as the
  * list, as do the two buttons at the right of the bar; in the grid the arrows go every way ("finder: layout=icons").
+ * 30.60.2: the choice is kept in FINDER.CFG on the card ("finder: saved layout").
  * With no card or no JT/ folder the list is what the build carries itself, the apps, and the status line says so.
  * Serial markers (tools/checks/arm64-finder-check.py): finder: dir=PATH n=N, finder: select=NAME, finder: open=NAME,
  * finder: up, finder: preview=NAME bytes=N, finder: builtin, finder: closed.
@@ -61,6 +62,7 @@ static int dark JT_DATA;
 #define FILE_MAX (3u * 1024u * 1024u)   /* the most of a picture, a sound or a film that is read to show it */
 #define WAVE 256
 #define PATH_MAX_LEN 62
+#define VIEW_FILE "FINDER.CFG"   /* 30.60.2: "view=0" the list, "view=1" the icons, at the card's JT/ root */
 
 struct arena { struct jt_dirent de[MAX_E]; char pv[PV_MAX + 1]; unsigned char wave[WAVE]; };   /* on the heap */
 static struct arena *ar;
@@ -216,6 +218,7 @@ static void load(void) {
     for (int i = 0; i < n; i++) {   /* drop . and .. */
         const char *s = ar->de[i].name;
         if (s[0] == '.' && (!s[1] || (s[1] == '.' && !s[2]))) continue;
+        if (!cwd[0] && ieq(s, VIEW_FILE)) continue;   /* Files' own saved choice */
         if (m != i) { unsigned char *a = (unsigned char *)&ar->de[m], *b = (unsigned char *)&ar->de[i]; for (unsigned k = 0; k < sizeof ar->de[0]; k++) a[k] = b[k]; }
         m++;
     }
@@ -546,7 +549,15 @@ static void select_row(int i) {
     sel = i;
     say("finder: select="); say(ar->de[sel].name); say("\n");
 }
-static void set_view(int g) { grid = g; say(g ? "finder: layout=icons\n" : "finder: layout=list\n"); }
+static void set_view(int g) {   /* 30.60.2: kept on the card, so the next window opens the same way; with no card it lasts this one */
+    int changed = g != grid;
+    grid = g; say(g ? "finder: layout=icons\n" : "finder: layout=list\n");
+    if (changed && !builtin && jt_writefile(VIEW_FILE, g ? "view=1\n" : "view=0\n", 7) == 7) say("finder: saved layout\n");
+}
+static void view_load(void) {
+    char b[8];
+    if (jt_readfile(VIEW_FILE, b, sizeof b) >= 6 && !memcmp(b, "view=1", 6)) { grid = 1; say("finder: layout=icons\n"); }
+}
 /* Returns 1 when the window should close. */
 static int on_key(int k) {
     if (k == JT_KEY_ESC) { if (previewing) { previewing = 0; return 0; } return 1; }
@@ -617,6 +628,7 @@ void _start(int argc, char **argv) {
     ar = malloc(sizeof *ar);
     if (!ar) { say("finder: no memory\n"); jt_exit(1); }
     say("finder: window "); say_num((int)win.width); say("x"); say_num((int)win.height); say("\n");
+    view_load();
     find_places();
     go_place(0);
     static char a[64] JT_DATA; int an = jt_args(a, sizeof a - 1);

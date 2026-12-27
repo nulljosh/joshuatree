@@ -7,6 +7,7 @@ holding JT/HELLO.TXT, JT/DOCUMENTS/{NOTE.TXT, SUB/INNER.TXT}, JT/MUSIC/ALPHA.WAV
     folders first); on screen the sidebar and the first rows carry ink and the selected row is shaded;
   - 30.35.0: 2 shows the folder as icons ("finder: layout=icons"), Down, Left and a click choose among them, and the bar's
     list button brings the list back;
+  - 30.60.2: the choice is saved on the card, so a new window opens the same way, and the saved file is not listed;
   - Enter on Documents (DOCUME~1 on an 8.3 card, as mtools makes it) lists it (SUB first, then NOTE.TXT), Enter on SUB lists INNER.TXT, Backspace goes back up to Documents;
   - Enter on NOTE.TXT previews it read-only ("finder: preview=NOTE.TXT bytes=N"), the text is on screen, Backspace closes it;
   - 30.14.0, any file: SUB/KINDS holds one of each. Enter shows raw bytes, a film's first picture, C source, a JPEG, a PNG and
@@ -212,6 +213,13 @@ try:
     check("Esc closes the open song and not Files", "finder: closed" not in b.uart()[n1:], b.uart()[n1:][-200:])
     b.key("esc")
     check("Esc closes Finder with exit 0", b.wait_for("finder: closed\n", 5, n1) and b.wait_for("M3c app finder exit 0", 5, n1), b.uart()[n1:][-300:])
+    n1 = open_finder(b); b.wait_for("finder: dir=. n=6\n", 10, n1); time.sleep(0.5); b.key("2")   # 30.60.2: the choice is kept
+    check("2 saves the icon view to the card", b.wait_for("finder: saved layout\n", 10, n1), b.uart()[n1:][-300:])
+    b.key("esc"); b.wait_for("M3c app finder exit 0", 5, n1)
+    n1 = open_finder(b)
+    ok = b.wait_for("finder: layout=icons\n", 10, n1) and b.wait_for("finder: dir=. n=6\n", 10, n1)
+    check("a new Files window opens as icons, and the saved file is not listed", ok, b.uart()[n1:][-300:])
+    time.sleep(0.5); b.key("esc"); b.wait_for("M3c app finder exit 0", 5, n1)
     after = b.uart().partition("M3c app finder starts")[2]
     for bad in ("M3 EL0 fault", "KERNEL CRASH", "M3c load FAIL"): check("%r never printed once Finder started" % bad, bad not in after, after[-300:])
     b.close(); b = None
