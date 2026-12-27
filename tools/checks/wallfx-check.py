@@ -61,11 +61,16 @@ try:
     # desktop is now a no-op, kernel.c gui_run).
     if not to_shell(lambda _: key_combo("ctrl", "alt", "backspace"), LOG): sys.exit("FAIL: the shell never came up")   # waits for the desktop, then the shell: a fixed sleep typed into the desktop on a slow runner (#1550)
     type_line("wallpaper map")           # 4.11.4: the default is plain grey now, pick the map first
-    type_line("wallpaper fetch")
-    for _ in range(60):
-        time.sleep(1)
-        log = open(LOG, errors="replace").read()
-        if re.search(r"^wall=", log, re.M) or re.search(r"^wallerr=", log, re.M): break
+    for _ in range(5):                   # 30.60.4: a slow site fails one fetch; ask again, as the other live checks' curl does (#1569)
+        errs = len(re.findall(r"^wallerr=", open(LOG, errors="replace").read(), re.M))
+        type_line("wallpaper fetch")
+        for _ in range(60):
+            time.sleep(1)
+            log = open(LOG, errors="replace").read()
+            landed = re.search(r"^wall=", log, re.M); failed = len(re.findall(r"^wallerr=", log, re.M)) > errs
+            if landed or failed: break
+        if landed or not failed: break   # no answer at all: the kernel is still busy, typing more would not help
+        time.sleep(5)
     type_line("weatherfx " + MODE)        # 15.4.1: after the fetch, when the shell surely has the keys (first in line, it was lost)
     seen = open(LOG, errors="replace").read().count("guidesktop")
     type_line("gui")                     # desktop again, wind tick drawing particles
