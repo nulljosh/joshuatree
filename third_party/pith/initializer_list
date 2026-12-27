@@ -1,0 +1,15 @@
+#pragma once
+#include <stddef.h>
+namespace std {
+// The compiler fills this in itself, so its two members are fixed.
+template <class T> class initializer_list {
+    const T* first;
+    size_t count;
+
+public:
+    constexpr initializer_list() : first(nullptr), count(0) {}
+    constexpr const T* begin() const { return first; }
+    constexpr const T* end() const { return first + count; }
+    constexpr size_t size() const { return count; }
+};
+}
