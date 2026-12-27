@@ -44,6 +44,7 @@ static const char *const man_pages[][2] = {
     {"open", "open N\nThe browser follows link N."},
     {"passwd", "passwd [NAME]\nChanges a password."},
     {"shasum", "shasum URL\nDownloads an http or https address without keeping it, and says its status, size, time and SHA-256, to check a file before you trust it."},
+    {"pith", "pith c IN OUT\npith d IN OUT\nPacks a file smaller, or unpacks one, and gives back every byte. Files up to 6 MB."},
     {"ping", "ping HOST\nSends three echoes to a name or a dotted address, and says how long each reply took."},
     {"traceroute", "traceroute HOST\nNames each router between here and a name or a dotted address, and how long each took. Some routers never answer: that line says no reply, and five in a row end it."},
     {"netscan", "netscan HOST\nTries eight common ports on a name or a dotted address, and says which are open, which are closed and which gave no answer. Use it on your own machines."},

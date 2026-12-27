@@ -1,0 +1,16 @@
+#pragma once
+namespace std {
+template <class T> struct atomic {
+    T v;
+    atomic(T x = T()) : v(x) {}
+    operator T() const { return v; }
+    T operator++(int) { return v++; }
+    T operator+=(T x) { return v += x; }
+    T operator=(T x) { return v = x; }
+    bool compare_exchange_weak(T& want, T to) {
+        if (v != want) return want = v, false;
+        v = to;
+        return true;
+    }
+};
+}

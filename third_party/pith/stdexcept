@@ -1,0 +1,10 @@
+#pragma once
+#include <exception>
+namespace std {
+class runtime_error : public exception {
+    const char* text;  // only ever given string literals
+public:
+    explicit runtime_error(const char* t) : text(t) {}
+    const char* what() const noexcept override { return text; }
+};
+}

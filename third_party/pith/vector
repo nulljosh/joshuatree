@@ -1,0 +1,71 @@
+// Just enough of std::vector. Elements move by memcpy and are never destroyed,
+// so a vector of vectors leaks, which a program that packs one file can bear.
+#pragma once
+#include <algorithm>
+#include <initializer_list>
+#include <new>
+#include <string.h>
+namespace std {
+template <class T> class vector {
+    T* p = nullptr;
+    size_t n = 0, cap = 0;
+
+public:
+    vector() {}
+    vector(std::initializer_list<T> x) : vector(x.begin(), x.end()) {}
+    explicit vector(size_t count) { resize(count); }
+    vector(size_t count, const T& x) { resize(count, x); }
+    vector(const T* a, const T* b) { insert(end(), a, b); }
+    vector(const vector& o) : vector(o.p, o.p + o.n) {}
+    vector(vector&& o) { swap(o); }
+    ~vector() { operator delete(p); }
+    vector& operator=(const vector& o) {
+        if (this != &o) n = 0, insert(end(), o.p, o.p + o.n);
+        return *this;
+    }
+    vector& operator=(vector&& o) {
+        swap(o);
+        return *this;
+    }
+    void swap(vector& o) { std::swap(p, o.p), std::swap(n, o.n), std::swap(cap, o.cap); }
+    size_t size() const { return n; }
+    bool empty() const { return n == 0; }
+    T* data() { return p; }
+    const T* data() const { return p; }
+    T* begin() { return p; }
+    T* end() { return p + n; }
+    const T* begin() const { return p; }
+    const T* end() const { return p + n; }
+    T& operator[](size_t i) { return p[i]; }
+    const T& operator[](size_t i) const { return p[i]; }
+    void reserve(size_t want) {
+        if (want <= cap) return;
+        T* bigger = static_cast<T*>(operator new(want * sizeof(T)));
+        if (n) memcpy(static_cast<void*>(bigger), p, n * sizeof(T));
+        operator delete(p);
+        p = bigger, cap = want;
+    }
+    void grow(size_t want) {
+        if (want > cap) reserve(want < cap * 2 ? cap * 2 : want);
+    }
+    void resize(size_t count, const T& x = T()) {
+        grow(count);
+        for (size_t i = n; i < count; i++) new (static_cast<void*>(p + i)) T(x);
+        n = count;
+    }
+    void push_back(const T& x) {
+        const T copy = x;
+        grow(n + 1);
+        new (static_cast<void*>(p + n++)) T(copy);
+    }
+    // Only ever at the end, with data that is not its own.
+    void insert(T*, const T* a, const T* b) {
+        const size_t count = size_t(b - a);
+        grow(n + count);
+        if (count) memcpy(static_cast<void*>(p + n), a, count * sizeof(T));
+        n += count;
+    }
+    void insert(T*, size_t count, const T& x) { resize(n + count, x); }
+    bool operator==(const vector& o) const { return n == o.n && (n == 0 || memcmp(p, o.p, n * sizeof(T)) == 0); }
+};
+}

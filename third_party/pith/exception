@@ -1,0 +1,9 @@
+// The little of the C++ library that pith's codec uses, for Joshua Tree, which
+// has a C library only. One thread, and a throw ends the program.
+#pragma once
+namespace std {
+class exception {
+public:
+    virtual const char* what() const noexcept { return "error"; }
+};
+}

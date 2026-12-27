@@ -279,8 +279,9 @@ int blockdev_write_sector(unsigned int lba, const void *buf) {   /* the same bou
 }
 static unsigned rd32(const unsigned char *p) { return p[0] | p[1] << 8 | p[2] << 16 | (unsigned)p[3] << 24; }
 /* 18.x: a GPT disk, as an external SSD usually is. Its MBR has one 0xEE entry; block 1 is the GPT header and the entries
-   follow it, 128 bytes each. The first Microsoft basic data partition is the FAT one (it is the type a Mac's MS-DOS FAT
-   gets). Sets *start and *size in blocks and returns 1, or returns 0 when there is no such partition. b is 1024 bytes. */
+   follow it, 128 bytes each. A Microsoft basic data partition is the type a Mac's MS-DOS FAT gets, and exFAT and NTFS
+   get it too, so the first one whose boot sector reads as FAT is taken (512 bytes a sector and at least one FAT; exFAT and
+   NTFS leave those zero). Sets *start and *size in blocks and returns 1, or 0 when there is none. b is 1024 bytes. */
 static int gpt_fat(unsigned char *b, unsigned *start, unsigned *size) {
     static const unsigned char basic[16] = { 0xA2, 0xA0, 0xD0, 0xEB, 0xE5, 0xB9, 0x33, 0x44, 0x87, 0xC0, 0x68, 0xB6, 0xB7, 0x26, 0x99, 0xC7 };
     static const unsigned char sig[8] = { 'E', 'F', 'I', ' ', 'P', 'A', 'R', 'T' };
@@ -296,7 +297,8 @@ static int gpt_fat(unsigned char *b, unsigned *start, unsigned *size) {
             unsigned first = rd32(e + 32), last = rd32(e + 40);
             int isbasic = 1;
             for (unsigned k = 0; k < 16; k++) if (e[k] != basic[k]) isbasic = 0;
-            if (isbasic && first && last >= first && !rd32(e + 36) && !rd32(e + 44)) { *start = first; *size = last - first + 1; return 1; }
+            if (isbasic && first && last >= first && !rd32(e + 36) && !rd32(e + 44) && dev_read(first, 1, b + 512)
+                && !b[512 + 11] && b[512 + 12] == 2 && b[512 + 16]) { *start = first; *size = last - first + 1; return 1; }
         }
     }
     return 0;

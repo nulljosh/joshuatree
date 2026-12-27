@@ -69,6 +69,7 @@
     app ringtails
     app lua
     app qjs
+    app pith
 /* 16.2.0: plankc, the Plank compiler, when the build is given it (make PLANKC_APP=PLANKC.APP, tools/plankapp.sh --plankc; release.yml
    does), with its runtime, so a Pi that only ever ran `update` builds Samantha's apps. ufile.c plankc_runtime puts the runtime on the card. */
 #ifdef PLANKC_APP
@@ -217,6 +218,7 @@ fpkeep_img_end:
 .Lname_ringtails: .asciz "ringtails"
 .Lname_lua: .asciz "lua"
 .Lname_qjs: .asciz "qjs"
+.Lname_pith: .asciz "pith"
 .Lname_plankc: .asciz "plankc"
 .Lname_loop:     .asciz "loop"
 .Lname_fpkeep:   .asciz "fpkeep"
@@ -280,6 +282,7 @@ user_apps:
     .quad .Lname_ringtails, ringtails_img, ringtails_img_end   /* 30.60.0 */
     .quad .Lname_lua, lua_img, lua_img_end
     .quad .Lname_qjs, qjs_img, qjs_img_end   /* 26.1.0: QuickJS */
+    .quad .Lname_pith, pith_img, pith_img_end
 #ifdef PLANKC_APP
     .quad .Lname_plankc, plankc_img, plankc_img_end
 #endif

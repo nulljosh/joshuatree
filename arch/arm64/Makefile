@@ -232,7 +232,7 @@ user.o: user.S
 # mp3.c (minimp3) does its sums in floating point, so it alone is built without -mgeneral-regs-only (UFPCC); EL0 may use
 # the FPU and vectors.S keeps an app's FP registers across every call and park. The kernel stays integer-only.
 # userapps.S bakes the images in with .incbin and lists them; a new app is a name in UAPPS and a row there.
-UAPPS = hello calendar notes music books finder mail weather stocks reminders mines toroid hamurabi keyrate solitaire paddle bricks depths snake chess movies photos coda vice activity voxel hohohorde epiphany scrounger patois kernel melete fieldbook airwell portfolio contacts eponym pan plain elah bugle cartons costanza sighting talli comfrey doorstock flamingo atlin temida trippy lantern gastown ringtails lua qjs
+UAPPS = hello calendar notes music books finder mail weather stocks reminders mines toroid hamurabi keyrate solitaire paddle bricks depths snake chess movies photos coda vice activity voxel hohohorde epiphany scrounger patois kernel melete fieldbook airwell portfolio contacts eponym pan plain elah bugle cartons costanza sighting talli comfrey doorstock flamingo atlin temida trippy lantern gastown ringtails lua qjs pith
 USEROBJ = user.o userapps.o
 UCC = clang -target aarch64-none-elf -ffreestanding -fno-stack-protector -mgeneral-regs-only -mstrict-align -fPIE -fdirect-access-external-data -fno-builtin -fno-asynchronous-unwind-tables -Os -Wall -Wextra -I../../user
 UFPCC = $(filter-out -mgeneral-regs-only,$(UCC))
@@ -348,6 +348,12 @@ uapp_lua.o: ../../user/lua_pi.c ../../user/jtsys.h
 	$(LCC) -c $< -o $@
 uapp_lua.bin: uapp_lua.o $(LUAOBJ) $(ULCOBJ) $(ULMOBJ) user_c.ld
 	ld.lld -pie --no-dynamic-linker -z norelro -T user_c.ld --oformat binary -o $@ $< --start-lib $(LUAOBJ) $(ULCOBJ) $(ULMOBJ) --end-lib
+	@test "$$(tail -c 16 $@ | head -c 4)" = JTU1 || { echo "$@: the JTU1 trailer is not the last 16 bytes"; exit 1; }
+# pith (third_party/pith, its codec headers and the shim for the C++ it uses) as the pith app, on user/libc.
+uapp_pith.o: ../../user/pith_pi.cpp ../../third_party/pith/*.hpp $(wildcard ../../third_party/pith/*) ../../user/jtsys.h
+	$(UFPCC) -x c++ -std=c++17 -fexceptions -fno-threadsafe-statics -nostdinc++ -nostdlibinc -DPITH_ONE_THREAD -O2 -isystem ../../user/libc/include -I../../third_party/pith -include ../../user/libc/hidden.h -c $< -o $@
+uapp_pith.bin: uapp_pith.o $(ULCOBJ) $(ULMOBJ) user_c.ld
+	ld.lld -pie --no-dynamic-linker -z norelro -T user_c.ld --oformat binary -o $@ $< --start-lib $(ULCOBJ) $(ULMOBJ) --end-lib
 	@test "$$(tail -c 16 $@ | head -c 4)" = JTU1 || { echo "$@: the JTU1 trailer is not the last 16 bytes"; exit 1; }
 # 26.1.0, toward 27's browser, part two: qjs, QuickJS (third_party/quickjs, two JT_QJS changes in its README.JT) on the
 # same user/libc and musl maths as lua, with user/qjs_pi.c as its host (print, console.log, a file or -e).
