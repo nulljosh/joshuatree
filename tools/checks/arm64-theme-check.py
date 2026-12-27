@@ -174,6 +174,8 @@ APPS = [("user/stocks_pi.c", {"BG": 0x00F5F0EB, "SIDEBG": 0x00F1ECE6, "RULE": 0x
          ["INK", "HINT", "LINK"], ["BG", "PICK"]),
         ("user/atlin.c", {"BG": 0x00FFFFFF, "INK": 0x001C1C1E, "HINT": 0x005F6368, "RULE": 0x00D5DBE3, "LINK": 0x00235F9C, "PICK": 0x00DDEBF8, "GOOD": 0x00146C43},   # 30.55.0
          ["INK", "HINT", "LINK", "GOOD"], ["BG", "PICK"]),
+        ("user/temida.c", {"BG": 0x00FFFFFF, "INK": 0x001C1C1E, "HINT": 0x005F6368, "LINK": 0x00235F9C},   # 30.56.0
+         ["INK", "HINT", "LINK"], ["BG"]),
         ("user/cartons.c", {"BG": 0x00FFFFFF, "INK": 0x001C1C1E, "HINT": 0x006A6763, "FIELD": 0x00F5F3F0, "RULE": 0x00E0D8CE, "LINK": 0x008A5320, "PICK": 0x00F7E9D7},   # 30.47.0
          ["INK", "HINT", "LINK"], ["BG", "FIELD", "PICK"]),
         ("user/bugle.c", {"BG": 0x00FFFFFF, "INK": 0x001C1C1E, "HINT": 0x006A6763, "FIELD": 0x00F5F3F0, "RULE": 0x00E0D8CE, "LINK": 0x000058B8, "PICK": 0x00DCE9FB, "LEFTC": 0x000064D0, "MIDC": 0x008A8782, "RIGHTC": 0x00C62828},   # 30.46.0

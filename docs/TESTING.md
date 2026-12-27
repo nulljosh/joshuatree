@@ -228,5 +228,6 @@ Once 30.41.0 is out, update again and do 181: Epiphany and eight more of our app
 193. **Sign in (30.53.0).** Settings, Users, press A. Type your jaybulb.com email, Enter, your password, Enter: it should say you are signed in. Restart, press A again: still signed in. Enter signs out.
 194. **Flamingo (30.54.0).** Open Flamingo from the Launchpad's second page. The map should show the coast and coloured pins. Arrows move between pins, plus zooms in, space ticks one. Tab to Places, type beach, Enter on a row: it shows on the map. Close it and open it again: the tick is still there.
 195. **Atlin (30.55.0).** Needs the network. Open Atlin from the Launchpad's second page: rentals in Langley should list. Enter reads one, Space saves it. Press C, type kel, Enter: Kelowna's list. Tab twice to Saved: your home is there.
+196. **Temida (30.56.0).** Needs the network and the jaybulb.com sign-in (Settings, Users). Open Temida from the Launchpad's second page: your facts should list. Tab walks the six pages and the arrows scroll. Sign out and open it again: it should ask you to sign in and show nothing.
 
 Steps 1 to 3 are 10.0. Step 4 is 9.0's touch screen. Steps 5 to 9 are the 8.x fixes.
