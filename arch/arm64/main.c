@@ -1551,11 +1551,11 @@ const struct user_app *card_find(const char *name, unsigned n, int allow_unsigne
     int got = -1, sl_sig = -1;
     const char *where = card_from_stick ? "the stick's " : "JT/APPS/";
     if (card_from_stick) {   /* 17.2.0: the same image and signature rules, read from the stick; the card is the disk again after */
-        int stick_begin(void); void stick_end(void);
+        int stick_begin(void); void stick_end(void); int stick_read(const char *name, void *buf, unsigned max);
         if (!stick_begin()) return 0;
-        if ((got = fat_read_file(f, card_img, UAPP_MAX + 1)) > 0) {
+        if ((got = stick_read(f, card_img, UAPP_MAX + 1)) > 0) {
             f[n + 1] = 'S'; f[n + 2] = 'I'; f[n + 3] = 'G';
-            sl_sig = fat_read_file(f, card_sig, sizeof card_sig);
+            sl_sig = stick_read(f, card_sig, sizeof card_sig);
             f[n + 1] = 'A'; f[n + 2] = 'P'; f[n + 3] = 'P';
         }
         stick_end();

@@ -278,11 +278,92 @@ int blockdev_write_sector(unsigned int lba, const void *buf) {   /* the same bou
     return 1;
 }
 static unsigned rd32(const unsigned char *p) { return p[0] | p[1] << 8 | p[2] << 16 | (unsigned)p[3] << 24; }
+/* ---- exFAT, as an external SSD usually comes from the shop: read only, the root folder only, and only on a USB drive.
+   The boot sector gives the FAT, the cluster heap and the root folder's first cluster. A file is a run of 32-byte
+   entries: 0x85 (attributes, how many follow), 0xC0 (first cluster, sizes, whether its clusters are one after another)
+   and 0xC1 (15 UTF-16 characters of the name each). Microsoft's "exFAT file system specification", sections 3, 6, 7.
+   ponytail: ASCII names (others show as ?), no folders, no checksums, the first FAT; writing is not attempted. ---- */
+static int lc(int c);
+static struct { unsigned at, fat, heap, count, root, shift; } ex;   /* at: the volume's first block; shift: log2 of blocks a cluster */
+struct exfile { unsigned first, attr, contig; unsigned long size, valid; };
+static unsigned long rd64(const unsigned char *p) { return rd32(p) | (unsigned long)rd32(p + 4) << 32; }
+static int ex_at(unsigned at) {   /* 1, and ex filled in, when an exFAT volume starts at block at */
+    static unsigned char b[512];
+    static const char sig[8] = { 'E', 'X', 'F', 'A', 'T', ' ', ' ', ' ' };
+    unsigned long nb = usb_disk_blocks();
+    if (at >= nb || !dev_read(at, 1, b) || b[510] != 0x55 || b[511] != 0xAA) return 0;
+    for (unsigned i = 0; i < 8; i++) if (b[3 + i] != sig[i]) return 0;
+    unsigned long size = rd64(b + 72);
+    unsigned fat = rd32(b + 80), heap = rd32(b + 88), count = rd32(b + 92), shift = b[109];
+    if (b[108] != 9 || shift > 16 || !count || size > nb - at) return 0;   /* 512-byte sectors, and inside the disk */
+    if (heap + ((unsigned long)count << shift) > size || fat + (count + 129UL) / 128 > size) return 0;
+    ex.at = at; ex.fat = fat; ex.heap = heap; ex.count = count; ex.root = rd32(b + 96); ex.shift = shift;
+    return 1;
+}
+static int ex_ok(unsigned c) { return c >= 2 && c - 2 < ex.count; }
+static unsigned ex_block(unsigned c) { return ex.at + ex.heap + ((c - 2) << ex.shift); }
+static unsigned ex_next(unsigned c) {   /* the FAT's entry for cluster c; 0 (never a cluster) when it cannot be read */
+    static unsigned char s[512];
+    return dev_read(ex.at + ex.fat + c / 128, 1, s) ? rd32(s + 4 * (c % 128)) : 0;
+}
+/* The root folder, a file at a time: with cb, every one is listed; with want, the one of that name fills f and 1 comes back. */
+static int ex_walk(const char *want, struct exfile *f, void (*cb)(const char *, unsigned, int)) {
+    static unsigned char s[512];
+    static char name[256];
+    static struct exfile e;
+    unsigned left = 0, len = 0, k = 0, stream = 0, seen = 0;
+    for (unsigned c = ex.root; ex_ok(c); c = ex_next(c)) {
+        for (unsigned i = 0; i < 1u << ex.shift; i++) {
+            if (seen++ >= 524288 || !dev_read(ex_block(c) + i, 1, s)) return 0;   /* 256 MB, the most a folder may be */
+            for (unsigned j = 0; j < 512; j += 32) {
+                const unsigned char *d = s + j;
+                if (!d[0]) return 0;   /* the end of the folder */
+                if (d[0] == 0x85) { left = d[1]; e.attr = d[4]; len = k = stream = 0; continue; }
+                if (!left) continue;
+                if ((d[0] & 0xC0) != 0xC0) { left = 0; continue; }   /* not a secondary entry in use: the set is broken */
+                if (d[0] == 0xC0) {
+                    stream = 1; e.contig = d[1] & 2; len = d[3];
+                    e.valid = rd64(d + 8); e.first = rd32(d + 20); e.size = rd64(d + 24);
+                } else if (d[0] == 0xC1) {
+                    for (unsigned t = 0; t < 15 && k < len; t++) {
+                        unsigned u = d[2 + 2 * t] | d[3 + 2 * t] << 8;
+                        name[k++] = u >= 32 && u < 127 ? (char)u : '?';
+                    }
+                }
+                if (--left || !stream || !len || k < len) continue;
+                name[k] = 0;
+                if (cb) cb(name, e.size > 0xFFFFFFFFu ? 0xFFFFFFFFu : (unsigned)e.size, (e.attr & 0x10) != 0);
+                if (want) {
+                    unsigned m = 0;
+                    while (name[m] && lc(name[m]) == lc(want[m])) m++;
+                    if (!name[m] && !want[m]) { *f = e; return 1; }
+                }
+            }
+        }
+    }
+    return 0;
+}
+static int ex_read(const char *name, unsigned char *out, unsigned max) {   /* as fat_read_file: the bytes read, or -1 */
+    static unsigned char s[512];
+    struct exfile f;
+    if (!ex_walk(name, &f, 0) || (f.attr & 0x10)) return -1;
+    unsigned want = f.size < max ? (unsigned)f.size : max, got = 0, c = f.first;
+    while (got < want) {
+        if (!ex_ok(c)) return -1;
+        for (unsigned i = 0; i < 1u << ex.shift && got < want; i++) {
+            if (got < f.valid && !dev_read(ex_block(c) + i, 1, s)) return -1;
+            for (unsigned k = 0; k < 512 && got < want; k++, got++) out[got] = got < f.valid ? s[k] : 0;   /* past the valid length a file reads as zeros */
+        }
+        if (got < want) c = f.contig ? c + 1 : ex_next(c);
+    }
+    return (int)got;
+}
 /* 18.x: a GPT disk, as an external SSD usually is. Its MBR has one 0xEE entry; block 1 is the GPT header and the entries
    follow it, 128 bytes each. A Microsoft basic data partition is the type a Mac's MS-DOS FAT gets, and exFAT and NTFS
    get it too, so the first one whose boot sector reads as FAT is taken (512 bytes a sector and at least one FAT; exFAT and
-   NTFS leave those zero). Sets *start and *size in blocks and returns 1, or 0 when there is none. b is 1024 bytes. */
-static int gpt_fat(unsigned char *b, unsigned *start, unsigned *size) {
+   NTFS leave those zero). Sets *start and *size in blocks and returns 1, or 0 when there is none. b is 1024 bytes.
+   With exfat set it takes the first one that is exFAT instead (ex_at fills ex). */
+static int gpt_fat(unsigned char *b, unsigned *start, unsigned *size, int exfat) {
     static const unsigned char basic[16] = { 0xA2, 0xA0, 0xD0, 0xEB, 0xE5, 0xB9, 0x33, 0x44, 0x87, 0xC0, 0x68, 0xB6, 0xB7, 0x26, 0x99, 0xC7 };
     static const unsigned char sig[8] = { 'E', 'F', 'I', ' ', 'P', 'A', 'R', 'T' };
     if (!dev_read(1, 1, b)) return 0;
@@ -297,8 +378,8 @@ static int gpt_fat(unsigned char *b, unsigned *start, unsigned *size) {
             unsigned first = rd32(e + 32), last = rd32(e + 40);
             int isbasic = 1;
             for (unsigned k = 0; k < 16; k++) if (e[k] != basic[k]) isbasic = 0;
-            if (isbasic && first && last >= first && !rd32(e + 36) && !rd32(e + 44) && dev_read(first, 1, b + 512)
-                && !b[512 + 11] && b[512 + 12] == 2 && b[512 + 16]) { *start = first; *size = last - first + 1; return 1; }
+            if (isbasic && first && last >= first && !rd32(e + 36) && !rd32(e + 44) && (exfat ? ex_at(first)
+                : dev_read(first, 1, b + 512) && !b[512 + 11] && b[512 + 12] == 2 && b[512 + 16])) { *start = first; *size = last - first + 1; return 1; }
         }
     }
     return 0;
@@ -317,8 +398,8 @@ int sd_mount(void) {
         const unsigned char *e = b + 446 + 16 * i;
         if (e[4] == 0x0B || e[4] == 0x0C || e[4] == 0x04 || e[4] == 0x06 || e[4] == 0x0E) { start = rd32(e + 8); size = rd32(e + 12); }
     }
-    if (!size && src_usb) for (unsigned i = 0; i < 4; i++) if (b[446 + 16 * i + 4] == 0xEE) { gpt_fat(b, &start, &size); break; }   /* a GPT USB disk (an SSD); the card stays MBR-only */
-    if (!size) { kputs(who); kputs("no FAT partition\n"); return 0; }
+    if (!size && src_usb) for (unsigned i = 0; i < 4; i++) if (b[446 + 16 * i + 4] == 0xEE) { gpt_fat(b, &start, &size, 0); break; }   /* a GPT USB disk (an SSD); the card stays MBR-only */
+    if (!size) { if (!src_usb) kputs("sd no FAT partition\n"); return 0; }   /* a USB drive may still be exFAT: stick_begin looks */
     if (start >= nb || size > nb - start) { kputs(who); kputs("FAIL partition runs past the disk\n"); return 0; }
     if (!dev_read(start, 2, b)) return 0;        /* its boot sector and the block after it in one CMD18 */
     if (b[510] != 0x55 || b[511] != 0xAA) { kputs("sd FAIL boot sector\n"); return 0; }
@@ -335,13 +416,29 @@ int sd_mount(void) {
     return 1;
 }
 int sd_ready(void) { return mounted; }
-int stick_begin(void) {   /* fat.c on the USB stick's first FAT partition, at its root; 0 with no stick or no FAT on it */
+static int ex_mount(void) {   /* the drive's first exFAT volume: the whole disk, an MBR partition (type 0x07) or a GPT one */
+    static unsigned char m[512], g[1024];
+    unsigned start, size;
+    if (ex_at(0)) return 1;
+    if (!dev_read(0, 1, m) || m[510] != 0x55 || m[511] != 0xAA) return 0;
+    for (unsigned i = 0; i < 4; i++) {
+        const unsigned char *e = m + 446 + 16 * i;
+        if (e[4] == 0x07 && ex_at(rd32(e + 8))) return 1;
+        if (e[4] == 0xEE) return gpt_fat(g, &start, &size, 1);
+    }
+    return 0;
+}
+static int stick_exfat;   /* between stick_begin and stick_end: the drive is exFAT, so fat.c is not on it */
+int stick_begin(void) {   /* the USB drive's first FAT partition (fat.c, at its root), else its first exFAT one; 0 with neither */
     if (!usb_disk_blocks()) return 0;
-    src_usb = 1;
+    src_usb = 1; stick_exfat = 0;
     if (sd_mount()) return 1;
+    if (ex_mount()) { stick_exfat = 1; kputs("usb disk exfat at block "); kdec(ex.at); kputs(", read only\n"); return 1; }
     src_usb = 0; sd_mount();
     return 0;
 }
+void stick_list(void (*cb)(const char *name, unsigned size, int is_dir)) { if (stick_exfat) ex_walk(0, 0, cb); else fat_list(cb); }
+int stick_read(const char *name, void *buf, unsigned max) { return stick_exfat ? ex_read(name, buf, max) : fat_read_file(name, buf, max); }
 void stick_end(void) { src_usb = 0; sd_mount(); }   /* back to the card, mounted afresh */
 
 /* ---- The OS's own files: JT/NAME, never a file the firmware needs ---- */

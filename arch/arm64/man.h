@@ -67,7 +67,7 @@ static const char *const man_pages[][2] = {
     {"snapshot", "snapshot\nCopies your home folder. The last three are kept."},
     {"snapshots", "snapshots\nLists the snapshots of your home folder."},
     {"screens", "screens\nHow many monitors the Pi found. A second one, on the other HDMI port, shows the same desktop."},
-    {"stick", "stick ls\nstick cat NAME\nstick copy NAME\nstick run NAME\nReads a USB stick, and runs NAME.APP from it (signed, or an admin's)."},
+    {"stick", "stick ls\nstick cat NAME\nstick copy NAME\nstick run NAME\nReads a USB stick or drive (FAT, or exFAT's top folder), and runs NAME.APP from it (signed, or an admin's)."},
     {"sudo", "sudo COMMAND\nRuns a command as an admin. The password lasts five minutes, sudo -k forgets it."},
     {"tabs", "tabs\nLists the browser's tabs."},
     {"temp", "temp\nThe chip's temperature and the point where it slows down, from the firmware."},
