@@ -139,12 +139,18 @@ def run(name, card, look):
     finally: p.stop()
 def first(p, n):
     says(p, "title saved 0", n); p.shot("gastown-title")
-    m = len(p.out()); p.key("2"); ok = says(p, "new ", m)
-    new = re.findall(r"gastown: new (\d+) 1", p.out()[m:]); view = re.findall(r"gastown: view (\d+) (\d+)", p.out()[m:])
-    check("2 starts a medium town and it is on the card", ok and bool(new) and bool(view) and numbers(a)[1] == 1, (kept(a)[:80], p.out()[m:][-600:]))
-    if not (new and view): return
-    p.key("spc"); W, H = map(int, view[0])
-    spot = subprocess.run([tmp + "/town", new[0], "1", str(W), str(H)], capture_output=True, text=True).stdout.split()
+    for attempt in range(20):   # the seed is the clock's, and about one town in three has no patch with room beside it in view
+        m = len(p.out()); p.key("2"); ok = says(p, "new ", m)
+        new = re.findall(r"gastown: new (\d+) 1", p.out()[m:]); view = re.findall(r"gastown: view (\d+) (\d+)", p.out()[m:])
+        check_new = ok and bool(new) and bool(view) and numbers(a)[1] == 1
+        if not check_new: break
+        W, H = map(int, view[0])
+        spot = subprocess.run([tmp + "/town", new[0], "1", str(W), str(H)], capture_output=True, text=True).stdout.split()
+        if len(spot) == 7 or attempt == 19: break
+        m = len(p.out()); p.key("esc"); says(p, "left at ", m)
+    check("2 starts a medium town and it is on the card", check_new, (kept(a)[:80], p.out()[m:][-600:]))
+    if not check_new: return
+    p.key("spc")
     m = len(p.out()); click(p, 505, 283); says(p, "picked ", m)
     at = re.findall(r"gastown: click (\d+) (\d+)", p.out()[m:])
     if not (at and len(spot) == 7): check("the town can be clicked, with a patch and room for a generator in view", False, (spot, p.out()[m:][-400:])); return
