@@ -125,7 +125,7 @@ static void ls_one(const char *name, unsigned size, int is_dir) {   /* one line 
     cmd_out(name);
     while (name[k]) k++;
     if (is_dir) cmd_out("/");
-    else { while (k++ < 14) cmd_out(" "); cmd_dec(size); }
+    else { if (k >= 14) cmd_out(" "); while (k++ < 14) cmd_out(" "); cmd_dec(size); }   /* a long exFAT name still gets its space */
     cmd_out("\n");
     ls_count++;
 }
@@ -884,7 +884,8 @@ void cmd_run(const char *q, unsigned n, void (*out)(const char *)) {
     }
     if (word_is(q, n, "stick") || is(q, n, "stick")) {   /* 8.9.0: a USB stick: stick ls, stick cat NAME, stick copy NAME (into JT/); 17.2.0: stick run NAME */
         int stick_begin(void); void stick_end(void); unsigned long usb_disk_blocks(void); void *kmalloc(unsigned int n);
-        char verb[8], name[16]; unsigned u = word(q + 5, n - 5, verb, sizeof verb), vn = 0;   /* word skips the spaces before each */
+        void stick_list(void (*cb)(const char *, unsigned, int)); int stick_read(const char *, void *, unsigned);
+        char verb[8], name[64]; unsigned u = word(q + 5, n - 5, verb, sizeof verb), vn = 0;   /* word skips the spaces before each */
         word(q + 5 + u, n - 5 - u, name, sizeof name);
         while (verb[vn]) vn++;
         int ls = !vn || word_is(verb, vn, "ls"), cat = word_is(verb, vn, "cat"), copy = word_is(verb, vn, "copy"), run = word_is(verb, vn, "run");
@@ -903,10 +904,10 @@ void cmd_run(const char *q, unsigned n, void (*out)(const char *)) {
         static unsigned char *sbuf; const unsigned SMAX = 256 * 1024;
         if (!sbuf) sbuf = kmalloc(SMAX);
         if (!sbuf) { cmd_out("stick: out of memory\n"); return; }
-        if (!stick_begin()) { cmd_out("stick: no FAT partition on it\n"); return; }
+        if (!stick_begin()) { cmd_out("stick: no FAT or exFAT partition on it\n"); return; }
         int got = 0;
-        if (ls) { ls_count = 0; fat_list(ls_one); if (!ls_count) cmd_out("stick: empty\n"); }
-        else got = fat_read_file(name, sbuf, SMAX);
+        if (ls) { ls_count = 0; stick_list(ls_one); if (!ls_count) cmd_out("stick: empty\n"); }
+        else got = stick_read(name, sbuf, SMAX);
         stick_end();
         if (ls) return;
         if (got < 0) { cmd_out("stick: no file "); cmd_out(name); cmd_out(" on the stick\n"); return; }

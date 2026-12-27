@@ -23,6 +23,9 @@ Discriminating: drop gpt_fat's call from sd_mount and step 9 says "no FAT partit
 An exFAT partition of the same GPT type sits before the FAT one: take the first basic data partition unread and step 9 fails.
 10. the same disk grown to 3 TB still reads STICK.TXT. Discriminating: take READ CAPACITY's last block plus one unguarded
     and the size wraps to 0, `stick` says there is no USB stick, and this fails.
+30.62.0, an exFAT drive (make_exfat): `stick ls`, `stick cat` over a FAT chain, `stick run` of a file with no chain.
+Discriminating: drop ex_mount's call from stick_begin and `stick ls` says there is no partition; read a file's clusters as
+one run and `stick cat` misses its last line.
 Discriminating: drop card_find's card_from_stick branch and step 7 reads JT/APPS, finds nothing, and fails.
 Discriminating: drop msc_start's call from enumerate and step 1 never prints; route dev_read to the card always and `stick ls`
 lists the card's root (no STICK.TXT); leave stick_end out and step 4's cat finds no JT/ on the stick.
@@ -175,6 +178,58 @@ try:
 finally:
     q.kill(); q.wait()
     os.remove(gpt)
+
+# 30.62.0: an exFAT drive, as an SSD comes from the shop: an MBR partition (type 0x07) at block 2048, two blocks a cluster.
+# The root folder and longer-name.txt each sit in two clusters apart, joined by the FAT; HI.APP's run one after another
+# with no FAT entries at all.
+def make_exfat(path, app):
+    at, fat, heap, count, spc = 2048, 24, 64, 4096, 2
+    text = b"a" * 1500 + b"\nend of the exfat file\n"   # two clusters: the second holds the last line
+    table = [0] * (count + 2)
+    table[0], table[1] = 0xFFFFFFF8, 0xFFFFFFFF
+    table[2], table[5] = 5, 0xFFFFFFFF   # the root folder
+    table[3], table[7] = 7, 0xFFFFFFFF   # longer-name.txt
+    def entries(name, first, size, contig):
+        parts = [name[i:i + 15] for i in range(0, len(name), 15)]
+        head = bytearray(32); head[0], head[1], head[4] = 0x85, 1 + len(parts), 0x20
+        stream = bytearray(32); stream[0], stream[1], stream[3] = 0xC0, 3 if contig else 1, len(name)
+        struct.pack_into("<Q", stream, 8, size); struct.pack_into("<IQ", stream, 20, first, size)
+        return head + stream + b"".join(b"\xc1\x00" + p.encode("utf-16-le").ljust(30, b"\0") for p in parts)
+    # 29 deleted entries fill the root folder's first cluster, so the second file is in its second
+    folder = entries("longer-name.txt", 3, len(text), False) + (b"\x05" + bytes(31)) * 29 + entries("HI.APP", 8, len(app), True)
+    boot = bytearray(512)
+    boot[0:11] = b"\xeb\x76\x90EXFAT   "
+    struct.pack_into("<QQIIIII", boot, 64, at, heap + count * spc, fat, (count + 2 + 127) // 128, heap, count, 2)
+    boot[108], boot[109], boot[110] = 9, 1, 1
+    boot[510:512] = b"\x55\xaa"
+    mbr = bytearray(512)
+    struct.pack_into("<B3sB3sII", mbr, 446, 0, b"\0\0\0", 0x07, b"\0\0\0", at, heap + count * spc)
+    mbr[510:512] = b"\x55\xaa"
+    with open(path, "wb") as f:
+        def put(block, data): f.seek(block * 512); f.write(data)
+        def cluster(c, data): put(at + heap + (c - 2) * spc, data)
+        put(0, mbr); put(at, boot); put(at + fat, struct.pack("<%dI" % len(table), *table))
+        cluster(2, folder[:1024]); cluster(5, folder[1024:])
+        cluster(3, text[:1024]); cluster(7, text[1024:])
+        cluster(8, app)
+        f.truncate((at + heap + count * spc) * 512)
+
+stick = str(tmp / "exfat.img")
+make_exfat(stick, (arch / "uapp_hello.bin").read_bytes())
+QK["-"] = ("minus",)
+q, uart, say = boot_once("exfat")
+try:
+    o = say("stick ls", "joshua@tree %")
+    check("stick ls lists an exFAT drive, long names and both root clusters", "longer-name.txt" in o and "HI.APP" in o, o[-600:])
+    o = say("stick cat longer-name.txt", "end of the exfat file")
+    check("stick cat follows a file's chain through the exFAT FAT", "end of the exfat file" in o, o[-400:])
+    o = say("stick run hi", "M3c app hi exit", 30)
+    check("stick run hi runs HI.APP from the exFAT drive", "M3c app hi exit" in o, o[-700:])
+    o = say("stick cat nofile.txt", "stick: ")
+    check("a file that is not on the exFAT drive is said so", "no file" in o, o[-300:])
+    check("no kernel crash, no USB timeout (exFAT drive)", "KERNEL CRASH" not in uart() and "usb disk timeout" not in uart() and q.poll() is None, uart()[-400:])
+finally:
+    q.kill(); q.wait()
 
 # 17.2.0: a stick a Mac formatted, with an app copied onto it (the kernel and uapp_hello.bin from the build above)
 import gzip

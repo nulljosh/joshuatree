@@ -87,7 +87,7 @@ The Terminal has a zsh style prompt, `joshua@tree % `. Each of the two sessions 
 | `install NAME` | Fetch a signed app from the store |
 | `update`, `update install` | Check for a new release, install it (admin) |
 | `userrun NAME` | Start an app from `JT/APPS/` |
-| `stick ls`, `stick cat NAME`, `stick copy NAME`, `sudo stick run NAME` | A USB stick formatted on a Mac (MS-DOS FAT): list it, print or copy a file, run an app on it (Pi) |
+| `stick ls`, `stick cat NAME`, `stick copy NAME`, `sudo stick run NAME` | A USB stick or drive (FAT, or the top folder of an exFAT one): list it, print or copy a file, run an app on it (Pi) |
 | `board`, `cores`, `smp test`, `gpu test`, `temp` | Check the Pi: every core, the GPU and the temperature, all at once with `board` |
 | `screens`, `gpu present on`, `gpu present off` | How many monitors the Pi found and whether the second is on; draw the desktop with the GPU or the CPU (Pi) |
 | `debug NAME [STEPS]` | Run an app one instruction at a time |
@@ -283,7 +283,7 @@ Joshua Tree booted on a real Pi 4 on 2026-10-06. The board list to try is [TESTI
 | Sound out of the 3.5 mm jack | Works in QEMU. Not yet heard on the board in every case |
 | The GPU (V3D) drawing the desktop | Works with `gpu present on`; `gpu test` checks each step |
 | All four cores | Awake and running apps; `smp test` checks them |
-| USB sticks (FAT, formatted on a Mac) | Read, copy, and run an app with `sudo stick run NAME` |
+| USB sticks and drives (FAT, or exFAT's top folder) | Read, copy, and run an app with `sudo stick run NAME` |
 | A second HDMI monitor | Mirrors the first. Not yet tried on the board (TESTING step 61) |
 | Wired Ethernet | Not yet |
 
