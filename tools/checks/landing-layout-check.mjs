@@ -144,7 +144,7 @@ try {
     if (!nv.bar || nv.bar[1] - nv.bar[0] > 20 || nv.bar[2] > 46 || !/\d:\d\d [AP]M/.test(nv.clock)) fail(`${tag}: the nav is not a full-width menu bar with a clock (${nv.bar}, "${nv.clock}")`);
     if (nv.dead.length) fail(`${tag}: local nav links to missing sections ${nv.dead.join(', ')}`);
     if (nv.piHole > 2) fail(`${tag}: the Pi tile grid ends with a hole (${nv.piHole}px short)`);
-    // 30.39.1: a sideways strip on a phone, a grid on a desktop
+    // 30.60.2: a sideways strip on a phone, a grid on a desktop
     if (nv.piStrip !== (w <= 760)) fail(`${tag}: the Pi tiles are ${nv.piStrip ? '' : 'not '}a sideways strip`);
     await page.close();
   }
