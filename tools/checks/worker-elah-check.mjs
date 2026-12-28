@@ -37,3 +37,11 @@ for (const id of ["", "1", "0001", "../a", "001.png"]) check(`refused plate ${id
 check("and none of those left the Worker either", asked.length === 0, asked);
 if (failures) { console.log(`FAIL: ${failures} case(s)`); process.exit(1); }
 console.log("PASS: /api/elah hands the real app's Bibles out in pieces that join back into the same bytes");
+
+// 30.69.0: worker.js routes twice (the guest's own fetch, and the site's address the Pi calls). A route in only the
+// first answered 404 live (/api/elah/plate, 30.68.0).
+const source = (await import("node:fs")).readFileSync(new URL("../../worker.js", import.meta.url), "utf8");
+const routes = (name) => [...source.matchAll(new RegExp(name + '\\.pathname === "(/api/[^"]+)"', "g"))].map((m) => m[1]);
+const lost = routes("targetUrl").filter((r) => !routes("url").includes(r));
+if (lost.length) { console.log("FAIL: the site does not route " + lost.join(", ")); process.exit(1); }
+console.log("PASS: every guest route is routed at the site's address too");

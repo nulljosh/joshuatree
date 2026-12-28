@@ -108,6 +108,7 @@ async function handleProxy(request, env, ctx) {
     if (targetUrl.pathname === "/api/costanza") return handleCostanza();
     if (targetUrl.pathname === "/api/sighting") return handleSighting();
     if (targetUrl.pathname === "/api/atlin") return handleAtlin(targetUrl);
+    if (targetUrl.pathname === "/api/davey") return handleDavey(targetUrl, request, env);
     if (targetUrl.pathname === "/api/sighting/photo") return handleSightingPhoto(targetUrl, env);
     if (targetUrl.pathname === "/api/deals") return handleDeals(request, ctx); // the guest's request rides the visitor's own browser fetch, so request.cf is the visitor
     // v1.6.12: kernel/chat_face.h's chat_face_load fetches Samantha's Chat
@@ -1424,6 +1425,38 @@ async function handleMedia(request, env) {
   return new Response(body, { status: 206, headers: out });
 }
 
+// 30.61.0: Davey on the Pi (user/davey.c): a screen asked for in words comes back as Davey's typed lines, the same rules and the same
+// model as davey.jaybulb.com's own /api/describe (davey src/lib/describe.js), less the diagrams the Pi does not draw. The Pi's fetch is
+// a short GET, so the words ride in ?q=. Five a minute per caller, and refused outright without the limiter: it spends the AI quota.
+const DAVEY_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
+const DAVEY_SYSTEM = `You design app screens for Davey. Reply with the screen only, written in this syntax, no prose and no code fences.
+One line per row. # Title draws a banner. "Email" is an input. [Sign in] is a button. [x] Label and [ ] Label are checkboxes, (o) Label and ( ) Label are radios. [v Country] is a select. --- is a divider. | a | b | lines make a table, the first row is the header. Anything else is text. Put two or more spaces between parts to place them side by side.
+Write every field as its label in double quotes, like "Email", never as underscores. Start with one "# Title" line naming the screen. Use real words, never "Label" or "Click here". A setting is a checkbox with its name, like [x] Notifications, never a field. When the person names the parts,
+draw exactly those parts in their order and nothing else. Only when they name just the kind of screen, draw what that screen needs, at most 8 lines.`;
+function daveyLines(reply) {   // the typed lines in the model's answer, in characters the Pi can draw; "" when it drew no screen
+  const plain = String(reply ?? "").replace(/\r/g, "").replace(/[\u201c\u201d]/g, '"').replace(/[\u2018\u2019]/g, "'").replace(/\u2026/g, "...").replace(/[\u2013\u2014]/g, "-").replace(/\t/g, " ");
+  let lines = plain.split("\n").filter((l) => !/^\s*```/.test(l)).map((l) => l.replace(/[^\x20-\x7e]/g, "").trimEnd());
+  const title = lines.findIndex((l) => /^#\s+\S/.test(l));
+  if (title < 0) return "";
+  lines = lines.slice(title).filter((l) => !/^\s*(note|notes|tip|nb)\s*:/i.test(l)).slice(0, 40)
+    .map((l) => l.slice(0, 80).replace(/^\s*([^"\[\]:]{1,40}?):?\s*_{3,}\s*$/, '"$1"'));
+  return lines.join("\n").trim();
+}
+async function handleDavey(url, request, env) {
+  const plain = (status, body) => new Response(body, { status, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
+  if (request.method !== "GET") return plain(405, "GET only");
+  const q = (url.searchParams.get("q") || "").trim();
+  if (!q || q.length > 120) return plain(400, "say what the screen is for, in up to 120 characters");
+  if (!env || !env.AI || !env.DAVEY_RATE_LIMITER) return plain(503, "not configured");
+  const { success } = await env.DAVEY_RATE_LIMITER.limit({ key: request.headers.get("cf-connecting-ip") || "unknown" });
+  if (!success) return plain(429, "too many requests");
+  let out;
+  try { out = await env.AI.run(DAVEY_MODEL, { messages: [{ role: "system", content: DAVEY_SYSTEM }, { role: "user", content: q }], max_tokens: 700, temperature: 0.2 }); }
+  catch { return plain(502, "the model is busy"); }
+  const lines = daveyLines(out?.response);
+  return lines ? plain(200, lines) : plain(422, "no screen");
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -1440,6 +1473,8 @@ export default {
     if (url.pathname === "/api/hikko") return handleHikko();
     if (url.pathname === "/api/eponym") return handleEponym(url);
     if (url.pathname === "/api/elah") return handleElah(url);
+    if (url.pathname === "/api/elah/plate") return handleElahPlate(url, env);
+    if (url.pathname === "/api/davey") return handleDavey(url, request, env);
     if (url.pathname === "/api/bugle") return handleBugle();
     if (url.pathname === "/api/cartons") return handleCartons(url, ctx);
     if (url.pathname === "/api/costanza") return handleCostanza();
@@ -1477,6 +1512,7 @@ export { handleBugle, handleCartons, handleCostanza, costanzaWire, handleSightin
 export { lexlyQuestions, lexlyText, lexlyCourseWire, lexlyQuestionWire, handleLexly, LEXLY_COURSES };
 export { handleWaitlistPost, handleWaitlistCount };
 export { handleAtlin, atlinWire };
+export { handleDavey, daveyLines };
 export { handleMedia };
 export { handleMailSend, MAIL_SEND_FROM };
 export { handleListen, wrapPcmAsWav, LISTEN_MAX_BYTES };

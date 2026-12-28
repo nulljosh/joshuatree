@@ -7,6 +7,7 @@
              answer is the expected one, printing each
      pledge  promise only reading files, then open a file to write: the kernel ends it
      inet    promise nothing, then connect: the kernel ends it
+     mic     give nothing up, then ask to listen (30.62.0): the kernel ends it, no card app may
      where   print where its code, its stack and its heap are (23.2.0, ASLR: each run somewhere else)
    Any line "escape: ESCAPED" means a door opened. */
 #include "jtsys.h"
@@ -88,6 +89,7 @@ void _start(void) {
         int fd = jt_open("PLEDGE.TXT", JT_O_WRONLY | JT_O_CREAT);
         put("escape: ESCAPED, open gave "); num(fd); put("\n"); jt_exit(9);
     }
+    if (same(m, "mic")) { put("escape: listening\n"); jt_hear_start(); put("escape: mic ESCAPED\n"); jt_exit(1); }
     if (same(m, "inet")) {
         expect("pledge nothing", jt_pledge(0), 0, 0);
         put("escape: connecting\n");
@@ -101,6 +103,6 @@ void _start(void) {
         put(" heap "); hex(heap); put("\n");
         jt_exit(here);
     }
-    put("escape: usage: escape wx|heap|code|veil|pledge|inet|where\n");
+    put("escape: usage: escape wx|heap|code|veil|pledge|inet|mic|where\n");
     jt_exit(2);
 }
