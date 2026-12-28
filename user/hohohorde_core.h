@@ -1,4 +1,4 @@
-/* Ho Ho Horde, the rules, the menus and the sound: nulljosh/hohohorde at 60d7cdb. Made by its tools/jt.sh: change the game there, never here. */
+/* Ho Ho Horde, the rules, the menus and the sound: nulljosh/hohohorde at 1d3edfa. Made by its tools/jt.sh: change the game there, never here. */
 /* The whole game as one file to compile. See hohohorde.h. */
 /* Ho Ho Horde: the whole game behind eight calls. No libc, no floats, no allocation.
  *
@@ -18,6 +18,7 @@ enum { HH_TITLE, HH_PICK, HH_PLAY, HH_CARDS, HH_DOOR, HH_PAUSE, HH_LOST, HH_DAWN
 
 void hh_boot(unsigned seed);
 void hh_size(int w, int h);                 /* the picture, in art pixels */
+void hh_safe(int top, int bottom, int left, int right); /* art pixels a notch or a home bar covers; none unless a phone says so */
 void hh_keys(unsigned held);                /* which buttons are down now */
 void hh_stick(int x, int y);                /* a game pad, -256 to 256 each way */
 void hh_touch(int x, int y, int down);      /* a finger or the mouse, in art pixels */
@@ -97,10 +98,10 @@ struct pal { int x, y; short cd; u8 kind, found, face, order; };
 struct prop { short x, y; u8 kind, owner; };
 
 static struct game {
-    int scene, tick, t, bot, dirty;
+    int scene, tick, t, bot, dirty, by_touch;
     u32 seed, held, was, pressed;
     int stick_x, stick_y, touch_x, touch_y, touch_on, touch_was, touch_ox, touch_oy, tap, tap_x, tap_y;
-    int vw, vh;
+    int vw, vh, it, ib, il, ir;             /* the picture, and what a notch or a home bar covers of it */
     /* the one you play */
     int hx, hy, hvx, hvy, aim, hero, hp, maxhp, hurt, walk, flip, sled, safe, revive;
     int level, xp, pending, kills, glow_got;
@@ -885,10 +886,10 @@ static void open_door(int side) {
 /* --- One tick --- */
 
 static void begin(int hero) {
-    int keep[] = {G.best, G.wins, G.nights, G.sound_off, G.seen, G.vw, G.vh, G.bot, G.tick};
+    int keep[] = {G.best, G.wins, G.nights, G.sound_off, G.seen, G.vw, G.vh, G.bot, G.tick, G.it, G.ib, G.il, G.ir, G.by_touch};
     u32 seed = G.seed, held = G.held;
     zero(&G, sizeof G);
-    G.best = keep[0]; G.wins = keep[1]; G.nights = keep[2] + 1; G.sound_off = keep[3]; G.seen = keep[4]; G.vw = keep[5]; G.vh = keep[6]; G.bot = keep[7]; G.tick = keep[8];
+    G.best = keep[0]; G.wins = keep[1]; G.nights = keep[2] + 1; G.sound_off = keep[3]; G.seen = keep[4]; G.vw = keep[5]; G.vh = keep[6]; G.bot = keep[7]; G.tick = keep[8]; G.it = keep[9]; G.ib = keep[10]; G.il = keep[11]; G.ir = keep[12]; G.by_touch = keep[13];
     G.seed = seed; G.held = G.was = held; G.dirty = 1;
     G.hero = hero; G.hx = 1140 * FX; G.hy = 520 * FX; G.maxhp = G.hp = HERO[hero].hp; G.level = 1; G.aim = 64; G.lv[HERO[hero].weapon] = 1;
     G.camx = G.hx; G.camy = G.hy; G.flock_cd = 45 * HZ; G.pickup_cd = 14 * HZ; G.sled_cd = 50 * HZ; G.calm = 90; G.safe = 90; G.doing = -1; G.street_id = -1;
@@ -1351,9 +1352,11 @@ static void choose(int n) {                     /* three ways to choose: arrows 
 
 void hh_boot(unsigned seed) { zero(&G, sizeof G); G.seed = seed ? seed : 1; G.vw = 480; G.vh = 270; G.camx = 1024 * FX; G.camy = 500 * FX; for (int i = 0; i < 8; i++) rnd(); build_town(); town_again(); }
 void hh_size(int w, int h) { G.vw = iclamp(w, 120, HH_MAXW); G.vh = iclamp(h, 120, HH_MAXH); }
-void hh_keys(unsigned held) { G.held = held; }
+void hh_safe(int t, int b, int l, int r) { G.it = iclamp(t, 0, 60); G.ib = iclamp(b, 0, 60); G.il = iclamp(l, 0, 60); G.ir = iclamp(r, 0, 60); }
+void hh_keys(unsigned held) { if (held & ~HH_B) G.by_touch = 0; G.held = held; }   /* B alone is also how a phone pauses when you leave */
 void hh_stick(int x, int y) { G.stick_x = iclamp(x, -256, 256); G.stick_y = iclamp(y, -256, 256); }
 void hh_touch(int x, int y, int down) {
+    if (down) G.by_touch = 1;
     if (down && !G.touch_on) { G.touch_ox = x; G.touch_oy = y; }
     if (!down && G.touch_on) { G.tap = 1; G.tap_x = x; G.tap_y = y; }
     G.touch_x = x; G.touch_y = y; G.touch_on = down != 0;
@@ -1373,7 +1376,7 @@ void hh_tick(void) {
     switch (G.scene) {
     case HH_TITLE: if ((G.pressed & HH_A) || G.tap) { G.scene = HH_PICK; G.card_t = 0; sfx(Z_UI); } break;
     case HH_PICK: choose(NHERO); break;
-    case HH_PLAY: if ((G.pressed & HH_B) || (G.tap && G.tap_x > G.vw - 26 && G.tap_y < 28)) { G.scene = HH_PAUSE; G.card_t = 0; break; } night(); break;
+    case HH_PLAY: if ((G.pressed & HH_B) || (G.tap && G.tap_x > G.vw - G.ir - 26 && G.tap_y < G.it + 28)) { G.scene = HH_PAUSE; G.card_t = 0; break; } night(); break;
     case HH_GAME: behind_the_door(); break;
     case HH_CARDS: choose(G.offers); break;
     case HH_DOOR: choose(2); break;

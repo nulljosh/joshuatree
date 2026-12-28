@@ -1,4 +1,4 @@
-/* Ho Ho Horde, the drawing: nulljosh/hohohorde at 60d7cdb. Made by its tools/jt.sh: change the game there, never here. */
+/* Ho Ho Horde, the drawing: nulljosh/hohohorde at 1d3edfa. Made by its tools/jt.sh: change the game there, never here. */
 /* draw.h: the picture. It reads the game and never changes it.
  *
  * Every pixel is one byte: 0-31 a palette colour as it is, 32-63 the same at night, 64-95 the ground (four levels of
@@ -145,7 +145,7 @@ static void inked(int x, int y, const char *s, int c) {
 }
 static void centre(int x, int y, const char *s, int c) { inked(x - wide(s) / 2, y, s, c); }
 /* Words broken over lines at spaces. Returns the lines used. */
-static int wrapped(int x, int y, int w, const char *s, int c, int ink) {
+static int wrapped(int x, int y, int w, const char *s, int c, int ink) {   /* ink: 1 outlined, 0 plain, 2 plain and from the left */
     char line[64]; int n = 0;
     while (*s) {
         int k = 0, cut = 0;
@@ -153,7 +153,7 @@ static int wrapped(int x, int y, int w, const char *s, int c, int ink) {
         if (!cut) cut = imax(1, k);
         for (k = 0; k < cut; k++) line[k] = s[k];
         line[cut] = 0;
-        if (ink) centre(x, y + n * 10, line, c); else words(x - wide(line) / 2, y + n * 10, line, c);
+        if (ink == 1) centre(x, y + n * 10, line, c); else words(ink ? x : x - wide(line) / 2, y + n * 10, line, c);
         n++; s += cut;
         while (*s == ' ') s++;
     }
@@ -309,6 +309,9 @@ static void draw_house(int i, int x, int y) {
         circle(x + w / 4 + t / 9 + (isin(t * 3 + k * 40) >> 11), y - 6 - HH_FRAME[f].h - t / 4, 1 + t / 40, D_NIGHT + (t < 70 ? C_SS : C_s), t > 90 ? 1 : 2, t > 100 ? 2 : 0);
     }
 }
+#ifndef HH_BARE
+#define HH_BARE 0                       /* 1: the town with nothing marked on it, for the page's footer */
+#endif
 static void draw_task(int i, int x, int y) {                    /* the ring on the step */
     struct house *h = &G.h[i];
     int need = h->snuffed || G.boss ? 110 : 36, n = 40;
@@ -358,7 +361,7 @@ static void world(void) {
         for (int i = 0; i < NHOUSE; i++) if (!G.h[i].lit) {
             struct house *h = &G.h[i];
             int x = sx(h->x), y = sy(h->y);
-            if (x > -30 && x < G.vw + 30 && y > -30 && y < G.vh + 30) draw_task(i, x, y);
+            if (x > -30 && x < G.vw + 30 && y > -30 && y < G.vh + 30 && !HH_BARE) draw_task(i, x, y);
         }
         for (int i = 0; i < MAXG; i++) if (G.g[i].on) {
             static const short ART_OF[11] = {S_spark, S_star, S_comet, S_cocoa, S_mistletoe, S_cracker, S_gift, S_sled, S_bauble, S_gift, S_bell};
@@ -460,7 +463,7 @@ static void time_words(char *t) {
     put_str(t, n, 12, h == 12 ? " AM" : " PM");
 }
 static void arrow(int wx, int wy, int c, int f) {       /* points at something off the screen, from its edge */
-    int x = sx(wx), y = sy(wy), cx = G.vw / 2, cy = G.vh / 2, dx = x - cx, dy = y - cy, mx = cx - 16, my = cy - 34;
+    int x = sx(wx), y = sy(wy), cx = G.vw / 2, cy = G.vh / 2, dx = x - cx, dy = y - cy, mx = cx - 16 - imax(G.il, G.ir), my = cy - 34 - imax(G.it, G.ib);
     if (iabs(dx) < cx - 4 && iabs(dy) < cy - 4) return;
     if (iabs(dx) * my > iabs(dy) * mx) { dy = dy * mx / imax(1, iabs(dx)); dx = dx < 0 ? -mx : mx; } else { dx = dx * my / imax(1, iabs(dy)); dy = dy < 0 ? -my : my; }
     x = cx + dx; y = cy + dy + 6;
@@ -473,30 +476,30 @@ static void arrow(int wx, int wy, int c, int f) {       /* points at something o
 }
 static void hud(void) {
     char t[44]; int n, x, y;
-    int w = G.vw, bx = w / 2 - 41;
+    int w = G.vw, bx = w / 2 - 41, L = G.il, R = w - G.ir, T = G.it, B = G.vh - G.ib;
     box(0, 0, w, 5, C_k); box(0, 0, imin(w, G.xp / 10 * w / (xp_need() * 10)), 4, C_GG); box(0, 0, imin(w, G.xp / 10 * w / (xp_need() * 10)), 1, C_MM);
-    bar(6, 10, 78, 7, G.hp, G.maxhp, G.hp * 4 < G.maxhp && G.tick & 8 ? C_o : C_r, C_PP);
-    n = put_num(t, 0, 20, G.hp); inked(9, 10, t, C_i);
-    n = put_str(t, 0, 20, "LV "); put_num(t, n, 20, G.level); inked(89, 10, t, C_MM);
-    x = 5; y = 21;
+    bar(L + 6, T + 10, 78, 7, G.hp, G.maxhp, G.hp * 4 < G.maxhp && G.tick & 8 ? C_o : C_r, C_PP);
+    n = put_num(t, 0, 20, G.hp); inked(L + 9, T + 10, t, C_i);
+    n = put_str(t, 0, 20, "LV "); put_num(t, n, 20, G.level); inked(L + 89, T + 10, t, C_MM);
+    x = L + 5; y = T + 21;
     for (int i = 0; i < I_N; i++) if (G.lv[i]) {
-        if (i >= I_WEAPONS && y == 21) { y = 37; x = 5; }
+        if (i >= I_WEAPONS && y == T + 21) { y = T + 37; x = L + 5; }
         mid(ITEM[i].art, 0, x + 6, y + 6, D_RAW, 0);
         for (int k = 0; k < imin(5, G.lv[i]); k++) dot(x + 2 + k * 2, y + 13, G.lv[i] > 5 ? C_y : C_i);
         x += 15;
     }
     time_words(t);
-    if (tall()) bx = w - 88;
-    inked(bx + 41 - wide(t) / 2, tall() ? 22 : 9, t, C_c);
+    if (tall()) bx = R - 88;
+    inked(bx + 41 - wide(t) / 2, T + (tall() ? 22 : 9), t, C_c);
     for (int i = 0; i < NHOUSE; i++) {                     /* twelve windows */
-        int a = bx + i * 7, b = tall() ? 33 : 20;
+        int a = bx + i * 7, b = T + (tall() ? 33 : 20);
         box(a, b, 6, 7, C_k); box(a + 1, b + 1, 4, 5, i < G.lit ? C_y : C_n);
         if (i < G.lit) { dot(a + 1, b + 1, C_c); box(a + 1, b + 5, 4, 1, C_a); }
     }
-    box(w - 17, 9, 11, 11, C_k); box(w - 14, 11, 2, 7, C_i); box(w - 10, 11, 2, 7, C_i);
-    if (!tall()) { n = put_num(t, 0, 20, G.kills); inked(w - 24 - wide(t), 11, t, C_TT); }
+    box(R - 17, T + 9, 11, 11, C_k); box(R - 14, T + 11, 2, 7, C_i); box(R - 10, T + 11, 2, 7, C_i);
+    if (!tall()) { n = put_num(t, 0, 20, G.kills); inked(R - 24 - wide(t), T + 11, t, C_TT); }
     if (G.boss) {
-        int bw = imin(220, w - 40), by = tall() ? 62 : 44;
+        int bw = imin(220, w - 40), by = T + (tall() ? 62 : 44);
         centre(w / 2, by - 10, "THE SNUFFER", C_q); bar(w / 2 - bw / 2, by, bw, 5, G.e[G.boss - 1].hp, G.boss_max, C_BB, C_q);
         arrow(G.e[G.boss - 1].x, G.e[G.boss - 1].y, C_q, 0);
         if (G.boss_state == B_SNUFF) arrow(G.h[G.boss_goal].x, G.h[G.boss_goal].y, C_r, 0);
@@ -507,11 +510,11 @@ static void hud(void) {
     for (int i = 0; i < MAXE; i++) if (G.e[i].on && G.e[i].kind >= K_DRIFT && G.e[i].kind < K_SNUFFER) arrow(G.e[i].x, G.e[i].y, C_r, 0);
     if (G.task[0] && !G.toast_t) {
         struct house *h = &G.h[G.doing];
-        centre(w / 2, G.vh - 26, DOOR[h->on].name, C_y);
+        centre(w / 2, B - 26, DOOR[h->on].name, C_y);
         put_str(t, 0, 44, G.task);
-        centre(w / 2, G.vh - 15, t, C_i);
-    } else if (G.toast_t) wrapped(w / 2, G.vh - 24, w - 16, G.toast, G.toast_t > 200 && G.tick & 2 ? C_i : C_y, 1);
-    if (G.street_t && !G.boss) inked(6, G.vh - 13, G.street, G.street_t < 20 ? C_s : C_TT);
+        centre(w / 2, B - 15, t, C_i);
+    } else if (G.toast_t) wrapped(w / 2, B - 24, R - L - 16, G.toast, G.toast_t > 200 && G.tick & 2 ? C_i : C_y, 1);
+    if (G.street_t && !G.boss) inked(L + 6, B - 13, G.street, G.street_t < 20 ? C_s : C_TT);
     if (G.touch_on) { int k = 22; circle(G.touch_ox, G.touch_oy, k, C_TT, 1, 2); int dx = G.touch_x - G.touch_ox, dy = G.touch_y - G.touch_oy, l = (int)isqrt((u32)(dx * dx + dy * dy)); if (l > k) { dx = dx * k / l; dy = dy * k / l; } circle(G.touch_ox + dx, G.touch_oy + dy, 8, C_y, 3, 0); }
     if (G.t < 6 * HZ && G.nights < 4 && !G.bot) centre(w / 2, G.vh / 2 + 34, "WALK. YOUR WEAPONS DO THE REST", C_i);
 }
@@ -670,7 +673,7 @@ static void cards(void) {
         if (best) circle(cx, cy, 11 + (G.tick / 6 & 3), C_y, 1, 2);
         mid(ITEM[k].art, 0, cx, cy, D_RAW, 0);
         for (int q = 0; q < 5; q++) box(cx - 12 + q * 5, cy + 11, 4, 3, q < G.lv[k] ? C_y : q == G.lv[k] ? (G.tick & 16 ? C_c : C_a) : C_k);
-        if (tall()) { words(x + 36, y + 9, best ? ITEM[k].best : ITEM[k].name, best ? C_y : C_i); wrapped(x + 36 + (w - 42) / 2, y + 22, w - 44, what, C_TT, 0); }
+        if (tall()) { words(x + 36, y + 9, best ? ITEM[k].best : ITEM[k].name, best ? C_y : C_i); wrapped(x + 36, y + 22, w - 44, what, C_TT, 2); }
         else {
             wrapped(cx, y + 42, w - 10, best ? ITEM[k].best : ITEM[k].name, best ? C_y : C_i, 0); n = wrapped(cx, y + 56, w - 14, what, C_TT, 0);
             if (!best && k < I_WEAPONS) {              /* which passive makes it its best */
@@ -706,7 +709,7 @@ static void ending(void) {
     if (G.card_t > 40 && G.tick & 32) centre(G.vw / 2, y + 118, "AGAIN?", C_i);
 }
 static void title(void) {
-    int s = G.vw < 236 ? S_wordmark2 : S_wordmark, y = G.vh / 5, base = G.vh - 40, gap = 22, n = 9, len = n * gap;
+    int s = G.vw < 236 ? S_wordmark2 : S_wordmark, y = G.vh / 5, base = G.vh - G.ib - 40, gap = 22, n = 9, len = n * gap;
     mid(s, 0, G.vw / 2, y + HH_FRAME[HH_FIRST[s]].h / 2 - 8 + (isin(G.tick) >> 11), D_RAW, 0);
     y += HH_FRAME[HH_FIRST[s]].h;
     centre(G.vw / 2, y, "TWELVE HOUSES. ONE LAMP.", C_c); centre(G.vw / 2, y + 11, "THE LONGEST NIGHT.", C_c);
@@ -716,7 +719,7 @@ static void title(void) {
         shadow(S_shadow_m, x, base);
         if (!i) feet(S_lamplighter, 1 + (G.tick / 8 & 1), x, base + 2, 0, D_RAW, 0); else { feet(PALS[i - 1], G.tick / 7 + i, x, base + 2, 0, D_WARM, 0); if ((G.tick + i * 17) % 70 < 34) mid(S_note, 0, x + 5, base - 20 - (G.tick + i * 17) % 70 / 3, D_RAW, 0); }
     }
-    if (G.tick & 32) centre(G.vw / 2, G.vh - 22, "START", C_y);
+    if (G.tick & 32) centre(G.vw / 2, G.vh - G.ib - 22, "START", C_y);
 }
 static void pick_hero(void) {
     dim();
@@ -741,7 +744,7 @@ const unsigned char *hh_frame(void) {
     case HH_CARDS: hud(); cards(); break;
     case HH_DOOR: doorstep(); break;
     case HH_GAME: behind_view(); break;
-    case HH_PAUSE: hud(); dim(); centre(G.vw / 2, G.vh / 2 - 20, "PAUSED", C_y); centre(G.vw / 2, G.vh / 2, "ENTER TO GO ON,  M FOR SOUND", C_i); break;
+    case HH_PAUSE: hud(); dim(); centre(G.vw / 2, G.vh / 2 - 20, "PAUSED", C_y); centre(G.vw / 2, G.vh / 2, G.by_touch ? "TAP TO GO ON" : "ENTER TO GO ON,  M FOR SOUND", C_i); break;
     default: ending(); break;
     }
     G.camx = cx; G.camy = cy;

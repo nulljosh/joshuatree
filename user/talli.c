@@ -163,6 +163,7 @@ static void draw(void) {
         more = on > scroll + page(); foot = more || scroll ? "up/down scrolls   left/right benefit   esc back" : "left/right benefit   esc back";
     } else {
         for (int i = 0; i < 3; i++) x = jt_text_draw(&win, i == view ? JT_FACE_BOLD : JT_FACE_BODY, x, 16, i == view ? LINK : HINT, views[i]) + 18;
+        if (x + jt_text_width(JT_FACE_BODY, "Not the government's app") < W - PAD) right("Not the government's app", JT_FACE_BODY, 16, HINT);   /* the real app says so on its own pages */
         if (view == 0) { home(); foot = sel == 2 ? "type your rent   up/down   tab next page" : "left/right changes it   up/down   tab next page"; }
         else if (view == 1) {
             int i = next(), R = (H - TOP - 36) / LINE; if (!today) i = 0;

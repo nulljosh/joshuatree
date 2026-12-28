@@ -1,4 +1,4 @@
-/* Ho Ho Horde, the pictures, as numbers: nulljosh/hohohorde at 60d7cdb. Made by its tools/jt.sh: change the game there, never here. */
+/* Ho Ho Horde, the pictures, as numbers: nulljosh/hohohorde at 1d3edfa. Made by its tools/jt.sh: change the game there, never here. */
 /* Written by tools/art.py. Do not edit. */
 #ifndef HOHOHORDE_ART_H
 #define HOHOHORDE_ART_H

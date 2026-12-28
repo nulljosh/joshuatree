@@ -385,6 +385,18 @@ try:
     if not box: fails.append("the words were not drawn: the paused picture is the same with them on and off")
     elif box[0] < with_words.width * 57 // 100: fails.append(f"turning the words off changed the picture outside the right column: {box}")
 
+    # 6c. G picks a guided sitting: its first line shows under the circle, and the next comes a share of five minutes on.
+    pos = len(ALL); keys("g")
+    if not wait_line(r"guided Body scan", pos, 4): fails.append("G did not choose the body scan")
+    if not wait_line(r"layout|preset 0 selected", pos, 4): fails.append("choosing a sitting did not start the preset over")
+    pos = len(ALL); keys("spc")
+    if not wait_line(r"line Sit or lie down, and let yourself be held up\.", pos, 6): fails.append("the body scan's first line did not show")
+    time.sleep(0.5); shot("guided", grab())
+    if not wait_line(r"line Notice your feet\.", pos, 45): fails.append("the body scan's second line did not come after its 30 s share")
+    time.sleep(0.5); shot("guided-long", grab()); keys("spc")
+    for _ in range(4): keys("g"); time.sleep(0.2)
+    if not wait_line(r"guided off", pos, 6): fails.append("G did not come back round to no sitting")
+
     # 7. Esc closes it, cleanly, and the desktop answers
     move(*PARK); time.sleep(0.3)
     exits = serial().count("WINDGATE.BIN exited 0")

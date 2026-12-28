@@ -102,6 +102,7 @@ async function handleProxy(request, env, ctx) {
     if (targetUrl.pathname === "/api/hikko") return handleHikko();
     if (targetUrl.pathname === "/api/eponym") return handleEponym(targetUrl);
     if (targetUrl.pathname === "/api/elah") return handleElah(targetUrl);
+    if (targetUrl.pathname === "/api/elah/plate") return handleElahPlate(targetUrl, env);
     if (targetUrl.pathname === "/api/bugle") return handleBugle();
     if (targetUrl.pathname === "/api/cartons") return handleCartons(targetUrl, ctx);
     if (targetUrl.pathname === "/api/costanza") return handleCostanza();
@@ -830,6 +831,18 @@ async function handleEponym(url) {
 // Elah on the Pi (user/elah.c), 30.45.0: a piece of one of the real app's nine Bibles, as its own file has it, under a line that says
 // how big the whole is. The Pi takes at most 64 KB a call. Cut from the bytes, never parsed: 4 MB of JSON is too much work a piece.
 const ELAH_STEP = 60000, ELAH_BIBLES = new Set(["kjv", "bsb", "asv", "nheb", "ylt", "darby", "webster", "bbe", "geneva"]);
+// One of Elah's engravings for the Pi: the app's own file, made small enough for a reply. It is white lines on nothing, so it goes on black.
+async function handleElahPlate(url, env) {
+  const id = url.searchParams.get("id") ?? "", none = (status) => new Response("", {status});
+  if (!/^\d{3}[a-z]?$/.test(id)) return none(400);
+  try {
+    const r = await fetch(`https://elah.jaybulb.com/v/plates/plate-${id}.png`, {signal: AbortSignal.timeout(8000), cf: {cacheTtl: 86400, cacheEverything: true}});
+    if (!r.ok || !env?.IMAGES) return none(502);
+    const small = await (await env.IMAGES.input(r.body).transform({width: 480, height: 480, fit: "scale-down", background: "#000000"}).output({format: "image/jpeg", quality: 70})).response().arrayBuffer();
+    if (!small.byteLength || small.byteLength > 60000) return none(502);
+    return new Response(small, {headers: {"Content-Type": "image/jpeg", "Cache-Control": "max-age=86400"}});
+  } catch { return none(502); }
+}
 async function handleElah(url) {
   const v = url.searchParams.get("v") ?? "", o = url.searchParams.get("o") ?? "";
   if (!ELAH_BIBLES.has(v) || !/^\d{1,7}$/.test(o) || o % ELAH_STEP) return new Response("", {status: 400});
@@ -1459,7 +1472,7 @@ export { stockWire, handleStocks, handleWeather, trendWire, handleTrend, moodWir
 export { bookrankWire, handleBooks };
 export { hikkoWire, hikkoText, handleHikko };
 export { eponymText, eponymWire, handleEponym };
-export { handleElah, ELAH_STEP };
+export { handleElah, handleElahPlate, ELAH_STEP };
 export { handleBugle, handleCartons, handleCostanza, costanzaWire, handleSighting, handleSightingPhoto, sightingWire, bugleParse, bugleWire, BUGLE_FEEDS };
 export { lexlyQuestions, lexlyText, lexlyCourseWire, lexlyQuestionWire, handleLexly, LEXLY_COURSES };
 export { handleWaitlistPost, handleWaitlistCount };
