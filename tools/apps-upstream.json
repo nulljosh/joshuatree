@@ -14,7 +14,7 @@
     "keyrate": {
       "file": "user/keyrate.c",
       "repo": "nulljosh/keyrate",
-      "synced": "311ea4dace36e9d542f9be34c04553e885432bcb",
+      "synced": "3601faa0afe7cf3bd04a571e8b718160519c8233",
       "date": "2026-12-28",
       "note": "30.29.0 took its consistency score (web/score.js consistency, held to the formula by keyrate-consistency-check.py). Audited 2026-12-21: scoring matches upstream's tests/vectors.json byte for byte. Not here: its five languages, 5k list and history (web only so far). the copy is older than the upstream repo, so the baseline is its first commit. 16.4.0 ported the scoring (held to tests/vectors.json at 3d6f5246), the 30-second run and the worst-keys result; 16.6.0 its words and quotes (web/words.js at 1b7300c5). 18.3.0 its drill (dd63a27a, held to tests/drill.test.mjs and score.js); 18.5.0 its lessons and finger guide (2343c2c, held to tests/score.test.mjs and score.js); 18.8.0 its lengths (apple/Keyrate/Session.swift modes: 15, 30, 60 seconds, 25, 50 words) and a best per length; 18.9.0 its punctuation and numbers (Session.swift decorate, at its odds); 18.10.0 its 200 list (web/app WORDS.slice(0, 200), its own best); 18.11.0 its custom text, from the clipboard (web/app tidy(), never a best). Not here yet: accounts, so synced stays put",
       "shown": "Keyrate",
@@ -127,7 +127,7 @@
     "patois": {
       "file": "user/tonchi.c",
       "repo": "nulljosh/patois",
-      "synced": "583c9aeafea3c3558f94fc100f4c8eb0e5188e66",
+      "synced": "0e6b4ca4d2fd077655920811f1b06f6239e54e77",
       "date": "2026-12-28",
       "shown": "Patois",
       "note": "30.29.0 read its catalog again (151 courses): 18 in, 10 gone, 8 that a long category name had hidden are back, 80 in all, the app's limit. Its lessons, chess board and accounts stay on the web. The copy is user/tonchi.c, its first name; 2.6.30 took the name. Baseline as for scrounger",
@@ -189,7 +189,7 @@
     "eponym": {
       "file": "user/eponym.c",
       "repo": "nulljosh/eponym",
-      "synced": "a8709fb5c7018cc05d8c62eec57059279c5fe322",
+      "synced": "c9675bc951443c1a8062bb8fa64f3fef8384ffb8",
       "date": "2026-12-28",
       "shown": "Eponym",
       "note": "30.42.0: written for the Pi, not copied: English words only, meanings and the line of older words, through /api/eponym (worker.js) and the real app's own API. Lacks saved words, the family tree, the other 29 languages, random and the typing demo.",
