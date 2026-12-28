@@ -1,4 +1,4 @@
-/* Made by tools/gen/gen_portfolio_rows.py from nulljosh/nulljosh.github.io projects.json at a7056624; do not edit by hand. */
+/* Made by tools/gen/gen_portfolio_rows.py from nulljosh/nulljosh.github.io projects.json at 5f750fb; do not edit by hand. */
 
     {0, "Start here", "", PF_KIND_HEADER},
     {"Joshua Tree", "An operating system built from scratch. Boots in your browser", "joshuatree.jaybulb.com", PF_KIND_APP},
@@ -10,7 +10,7 @@
 
     {0, "Everyday", "", PF_KIND_HEADER},
     {"Nimble", "Ask a question, get one sentence", "nimble.jaybulb.com", PF_KIND_APP},
-    {"Machaon", "Track what you take, and what it does", "machaon.jaybulb.com", PF_KIND_APP},
+    {"Comfrey", "Track what you take, and what it does", "comfrey.jaybulb.com", PF_KIND_APP},
     {"Atlin", "Homes for sale and rent, anywhere", "atlin.jaybulb.com", PF_KIND_APP},
     {"Airwell", "Guided breathing", "airwell.jaybulb.com", PF_KIND_APP},
     {"Mailbag", "Inbox zero, one button", "mailbag.jaybulb.com", PF_KIND_APP},
@@ -24,7 +24,7 @@
 
     {0, "Learn", "", PF_KIND_HEADER},
     {"Patois", "Learn anything: languages, code, math", "patois.jaybulb.com", PF_KIND_APP},
-    {"Kernel", "Chapter by chapter book summaries", "kernel.jaybulb.com", PF_KIND_APP},
+    {"Kernel", "Reads your PDF or EPUB to you, word for word", "kernel.jaybulb.com", PF_KIND_APP},
     {"Eponym", "Dictionary that shows where words come from", "eponym.jaybulb.com", PF_KIND_APP},
     {"Bugle", "News, blogs and podcasts in one timeline", "bugle.jaybulb.com", PF_KIND_APP},
     {"Elah", "Nine public domain Bibles, offline, on iPhone, iPad and Mac", "elah.jaybulb.com", PF_KIND_APP},
@@ -34,6 +34,7 @@
 
     {0, "Play", "", PF_KIND_HEADER},
     {"Vancouver Vice", "A GTA-style crime game in the real Vancouver", "vancouvervice.jaybulb.com", PF_KIND_APP},
+    {"Dusk", "A pixel survivors game: last ten minutes, then kill the Warden", "dusk.jaybulb.com", PF_KIND_APP},
     {"Flamingo", "The unofficial GTA VI map: every place in Leonida and all 91", "flamingo.jaybulb.com", PF_KIND_APP},
     {"Coda", "Movie quote trivia game: one line, name the movie, show, game", "coda.jaybulb.com", PF_KIND_APP},
     {"Hamurapi", "Be king for ten years: the 1968 strategy game, rebuilt", "hamurapi.jaybulb.com", PF_KIND_APP},
@@ -43,7 +44,6 @@
     {"Mirage", "A small desert platformer that runs inside Joshua Tree, a", "mirage.jaybulb.com", PF_KIND_APP},
 
     {0, "Tools", "", PF_KIND_HEADER},
-    {"Cyllene", "App Store Connect, on your Mac", "cyllene.jaybulb.com", PF_KIND_APP},
     {"Plain", "Plain text editor", "plain.jaybulb.com", PF_KIND_APP},
     {"Pan", "Graphing calculator", "pan.jaybulb.com", PF_KIND_APP},
     {"Numen", "Free-form calculator", "numen.jaybulb.com", PF_KIND_APP},
@@ -51,6 +51,7 @@
     {"Keyrate", "Typing test", "keyrate.jaybulb.com", PF_KIND_APP},
     {"Duke", "Duke plays while you sleep: Duolingo, Factorio, Game Dev Tycoon", "duke.jaybulb.com", PF_KIND_APP},
     {"Plank", "A compiled language you can read in an evening", "plank.jaybulb.com", PF_KIND_APP},
+    {"Pith", "Makes files smaller than gzip, bzip2 and xz, with nothing lost", "pith.jaybulb.com", PF_KIND_APP},
     {"Davey", "Describe a screen and it takes shape", "davey.jaybulb.com", PF_KIND_APP},
     {"Trippy", "Fixes your open GitHub issues", "trippy.jaybulb.com", PF_KIND_APP},
     {"Grouse", "Learn to break in on your own machine", "grouse.jaybulb.com", PF_KIND_APP},
@@ -65,3 +66,4 @@
     {"Hormuz", "Is the Strait of Hormuz open? Ship counts and oil prices", "hormuz.jaybulb.com", PF_KIND_APP},
     {"Plan", "My next ten years on one page: LECSS, KPU, SFU, UBC", "plan.jaybulb.com", PF_KIND_APP},
     {"Things", "Everything I use, one list", "things.jaybulb.com", PF_KIND_APP},
+    {"Ringtails", "A party game for 1 to 8 players, as raccoons in somebody else's", "ringtails.jaybulb.com", PF_KIND_APP},
