@@ -28,6 +28,7 @@ def check(what, ok, detail=""):
     if not ok: fails.append(what)
 
 calls, heard, spoke, refuse, slow, busy = [], [], [], [False], [0], [False]
+words = []                 # what /api/stt says next
 CLIP = b"".join(((i // 8 % 2) * 15000).to_bytes(2, "little", signed=True) for i in range(16000 * 12))   # twelve seconds, so there is time to talk over her
 class Service(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
@@ -35,7 +36,7 @@ class Service(http.server.BaseHTTPRequestHandler):
         if self.path == "/api/stt":
             heard.append((self.headers.get("Authorization"), len(raw)))
             if slow[0]: busy[0] = True; time.sleep(slow[0]); busy[0] = False
-            st, body = (500, b"busy") if refuse[0] else (400, b"bad body") if len(raw) % 2 or len(raw) < 8000 else (200, b"tell me a joke")
+            st, body = (500, b"busy") if refuse[0] else (400, b"bad body") if len(raw) % 2 or len(raw) < 8000 else (200, words.pop(0) if words else b"tell me a joke")
         elif self.path == "/api/speak": spoke.append(json.loads(raw)); ct, body = "application/octet-stream", CLIP
         else:
             calls.append((self.path, json.loads(raw)["messages"][-1]["content"])); ct = "application/json"
@@ -170,10 +171,24 @@ try:
     n, k = len(b.uart()), b.uart().count("voice: 192000 samples"); b.ask("sam hello"); b.wait_for("voice: 192000 samples", 20, k + 1); time.sleep(1.5)
     b.key("meta_l", "w"); time.sleep(0.8); out8 = b.uart()[n:]
     check("closing the window hushes her too", len(spoke) == 4 and "terminal closed" in out8 and "voice: hushed" in out8, out8[-300:])
+    # 30.65.0: F5 held is the talk key over whatever is in front, with her window closed
+    def f5(down): b.cmd("input-send-event", events=[{"type": "key", "data": {"down": down, "key": {"type": "qcode", "data": "f5"}}}])
+    def say(text):   # one hold of F5 with these words at the other end: what the UART said from the press on
+        words[:] = [text.encode()]; n = len(b.uart()); k = b.uart().count("voice: listening")
+        f5(True); b.wait_for("voice: listening", 5, k + 1); time.sleep(0.8); f5(False)
+        b.wait_for("you: " + text, 30); time.sleep(2.5)
+        return b.uart()[n:]
+    n, k = len(b.uart()), b.uart().count("voice: listening"); b.key("f5"); time.sleep(1)
+    check("a tap of F5 does not listen", b.uart().count("voice: listening") == k and "key 63 down" in b.uart()[n:], b.uart()[n:][-300:])
+    del calls[:]
+    out9 = say("open notes")
+    check("held with nothing open, F5 hears, and Notes opens", "voice: listening" in out9 and "you: open notes" in out9 and not calls, repr(calls) + out9[-400:])
+    out10 = say("close this")
+    check("with Notes in front F5 still hears, and closes it by voice", "you: close this" in out10 and "see: closing Notes" in out10, out10[-400:])
     b.close()
 finally:
     subprocess.run(["make", "-C", arch, "clean"], capture_output=True)   # no stand-in service left for the next build
     shutil.rmtree(tmp, ignore_errors=True)
 if fails:
     print("FAIL: %d of the voice mode checks failed" % len(fails)); sys.exit(1)
-print("PASS: double-tap and hold Space listens with a mic mark and a level bar, the release sends the words to sam, a refusal stops there, and the taps leave no spaces; what she heard she answers out loud, a typed question only after /voice on, and a hold, Esc or closing her window hushes her")
+print("PASS: double-tap and hold Space listens with a mic mark and a level bar, the release sends the words to sam, a refusal stops there, and the taps leave no spaces; what she heard she answers out loud, a typed question only after /voice on, and a hold, Esc or closing her window hushes her; F5 held talks over an app in front")

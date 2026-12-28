@@ -233,5 +233,6 @@ Everything here runs on the Pi by itself (Joshua, 2026-11-30: nothing may need t
 200. **Ringtails (30.60.0).** Open it from the Launchpad, press Enter. Holding the arrows should run smoothly, Space jumps, F shoves. Play all five rounds and say which game feels wrong or slow.
 201. **The microphone stays, and words while you talk (30.63.0).** With the Yeti in from the start, use the Pi for ten minutes (open apps, browse). Open Samantha, tap Space and hold it the second time, and talk: the bar moves and your words appear before you let go. If the bar stays empty, send what `mic` prints. Then, with her window still open, Restart from the tree menu: it asks, and restarts.
 202. **The reader learns the dock (30.64.0).** With Wi-Fi on, press Cmd+F5 and leave the Pi ten minutes without touching the dock. Turn Wi-Fi off in Settings, then arrow along the dock: every tile is read in her voice. Say which is silent.
+203. **The talk key (30.65.0).** With the USB microphone in and her window closed, hold F5, say "open notes", let go. Then hold F5 again and say "close this". Both should happen and she should answer aloud. On a Mac keyboard say whether F5 does it or needs Fn.
 
 Steps 1 to 3 are 10.0. Step 4 is 9.0's touch screen. Steps 5 to 9 are the 8.x fixes.
