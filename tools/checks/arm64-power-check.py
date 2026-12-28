@@ -21,7 +21,8 @@ source = r'''
 #include <string.h>
 #define POWER_HOST_TEST
 static int ctrl_held, alt_held, busy, front, applied, prompts, con_quiet, dlg;
-static int ask_pending(void) { return busy; }
+static int ask_busy(void) { return busy; }
+__attribute__((unused)) static int ask_pending(void) { return 1; }   /* her window is open: that alone must not hold a restart */
 static void term_output(int on) { (void)on; }
 static void menubar_notify(const char *s) { (void)s; }
 void power_dialog(int off) { (void)off; dlg = 1; front = 1; }   /* 7.7.0: the confirm is a dialog, not the Terminal */

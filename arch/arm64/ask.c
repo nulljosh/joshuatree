@@ -1378,14 +1378,18 @@ static void voice_fetch(const char *t, unsigned k) {
 int usb_mic_ok(void);                                             /* xhci.c */
 #define HEAR_HZ 16000
 #include "hear.h"   /* 15.5.0: hear_direct, the samples to the service */
-static void heard(const char *w, unsigned n) {   /* her ears' words, from the service or from this computer */
-    static char said[ASK_MAX + 1]; unsigned len = 0;
+static unsigned words_of(const char *w, unsigned n, char *said) {   /* one line of the screen's own letters, ASK_MAX at most */
+    unsigned len = 0;
     for (unsigned i = 0; i < n && w[i] != '\n' && len < ASK_MAX; i++) {
         if (w[i] >= 32 && w[i] < 127) said[len++] = w[i];
         else if (i + 2 < n && (unsigned char)w[i] == 0xE2 && (unsigned char)w[i + 1] == 0x80 && (unsigned char)w[i + 2] == 0x99) said[len++] = '\'';
     }
     while (len && said[len - 1] == ' ') len--;
     said[len] = 0;
+    return len;
+}
+static void heard(const char *w, unsigned n) {   /* her ears' words, from the service or from this computer */
+    static char said[ASK_MAX + 1]; unsigned len = words_of(w, n, said);
     if (!len) { kputs("you: (nothing)\n"); return; }
     kputs("you: "); kputs(said); kputs("\n");
     talk_heard = 1; sam_command(said, len); talk_heard = 0;
@@ -1456,6 +1460,28 @@ static void vm_sending(unsigned now) {     /* the bottom row, while her words ar
     for (unsigned i = 0; i < now / 50 % 4; i++) cue[k++] = '.';
     if (tui_on) con_tui_input("", cue, k); else con_prompt(cue, k);
 }
+/* Words while Space is still held: every two seconds what has been heard so far goes the way the whole of it will, and the
+   listening row shows the words. One pass at a time, on the UART only; the release gives up the one under way. */
+static char live[ASK_MAX + 1]; static unsigned live_n, live_t; static int live_out;
+static void live_drop(void) { if (live_out && !ear_done) nettask_stop(); live_out = 0; }
+static void live_poll(unsigned now) {
+    if (live_out) {
+        if (!ear_done) return;
+        live_out = 0;
+        if (ear_n <= 0) return;
+        live_n = words_of(ear_out, (unsigned)ear_n, live); tui_log("voice: so far: "); tui_log(live); tui_log("\n");
+        return;
+    }
+    /* a model not yet read from the card would start over at the release, so the first turn after a start shows no words */
+    if (now - live_t < 200 || nettask_live() || (stt_have() ? !stt_loaded() : !net_get_gateway())) return;
+    unsigned got = vm_got ? vm_got : hear_fake(vm_pcm, VM_MAX_SECS * HEAR_HZ);   /* the test build's tone */
+    if (got < HEAR_HZ / 2) return;
+    live_t = now; ear_got = got; ear_done = 0; stop_flag = 0;
+    void (*out)(const char *) = cmd_out; cmd_out = tui_log;                       /* the task takes this sink with it */
+    if (stt_have()) { short *to = stt_sound(); for (unsigned i = 0; i < got; i++) to[i] = vm_pcm[i]; live_out = nettask_local(ear_work); }
+    else live_out = nettask_start(hear_net);   /* never in one go: the key's release must still be seen */
+    cmd_out = out;
+}
 static int hear_poll(void) {               /* 0 while it is at it */
     if (!ear_done) {
         if (nettask_doing(hear_net) || nettask_live()) return 0;   /* a page is loading: after it */
@@ -1476,14 +1502,15 @@ static void hear_hush(void) {              /* Esc, or a sign-out, while it is be
 }
 int ask_listening(void) { return vm_state == 3; }
 static void vm_cue(void) {
-    char cue[48]; unsigned k = 0;
+    char cue[48 + ASK_MAX]; unsigned k = 0;
     for (const char *p = "listening ["; *p; p++) cue[k++] = *p;
     unsigned bars = vm_level * 10 / 32768; if (vm_level && !bars) bars = 1; if (bars > 10) bars = 10;
     for (unsigned i = 0; i < 10; i++) cue[k++] = i < bars ? '#' : '.';
-    for (const char *p = "] release to send"; *p; p++) cue[k++] = *p;
+    for (const char *p = live_n ? "] " : "] release to send"; *p; p++) cue[k++] = *p;
+    for (unsigned i = 0; i < live_n; i++) cue[k++] = live[i];                  /* a long one shows its end */
     if (tui_on) con_tui_input("", cue, k); else con_prompt(cue, k);   /* 30.0.1: in the chat view's own row, not under a shell prompt */
     static unsigned last; cue[k] = 0;
-    if (bars != last) { last = bars; kputs("voice: "); kputs(cue); kputs("\n"); }   /* the UART sees the bar move, not every repaint */
+    if (bars != last) { last = bars; tui_log("voice: "); tui_log(cue); tui_log("\n"); }   /* the UART sees the bar move, not every repaint */
 }
 static int vm_key(unsigned code, unsigned value) {   /* from ask_key, before the line editing; 1 when the key was taken */
     if (vm_state >= 5) return 0;
@@ -1507,7 +1534,7 @@ static void vm_poll(void) {
                         : !hear_fake(0, 0) && !usb_mic_ok() ? "voice: no USB microphone found (plug one into the Pi)\n"
                         : !stt_have() && !net_get_gateway() ? "voice: she needs Wi-Fi to hear you, until her own hearing is on the card\n" : 0;
         if (why) { if (tui_on) cmd_out = tui_puts; kputs(why); cmd_out = real_puts; vm_state = 0;   /* 30.0.1: in her own window too */ prompt_row(ac->line, ac->len); return; }
-        vm_got = 0; vm_level = 0;
+        live_drop(); vm_got = 0; vm_level = 0; live_n = 0; live_t = now;
         talk_hush();                                              /* talked over */
         vm_state = 3; vm_bar_t = now; vm_t = now;
         usb_mic_arm(1); menubar_mic(1);
@@ -1519,12 +1546,14 @@ static void vm_poll(void) {
         unsigned p = usb_mic_peak();
         if (hear_fake(0, 0)) p = 4000 + ((now - vm_t) % 40) * 600;  /* no microphone on the test build: a bar that moves */
         if (p > vm_level) vm_level = p; else vm_level = vm_level * 7 / 8;
+        live_poll(now);
         if (now - vm_bar_t >= 10) { vm_bar_t = now; vm_cue(); }
         if (now - vm_t >= VM_MAX_SECS * 100) vm_state = 4;        /* ten seconds is the most one turn holds */
         return;
     }
     if (vm_state == 4) {
         usb_mic_arm(0); menubar_mic(0);
+        live_drop();                                              /* the whole of it is heard next */
         vm_got += usb_mic_take(vm_pcm + vm_got, VM_MAX_SECS * HEAR_HZ - vm_got);
         if (!vm_got) vm_got = hear_fake(vm_pcm, VM_MAX_SECS * HEAR_HZ);
         kputs("voice: released after "); kdec((now - vm_t) / 100); kputs(" s\n");

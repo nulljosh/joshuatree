@@ -11,7 +11,7 @@ void power_dialog(int off); void power_dialog_close(void); int power_dialog_up(v
    cancels. A busy Samantha refuses it on the menu bar. Nothing here touches the watchdog. */
 static void power_ask(int off) {
     spot_close(); brick_close(); clock_close(); calc_close();
-    if (ask_pending()) { power_say("Wait for Samantha to finish, then try again.\n"); menubar_notify("Wait for Samantha to finish"); return; }
+    if (ask_busy()) { power_say("Wait for Samantha to finish, then try again.\n"); menubar_notify("Wait for Samantha to finish"); return; }
     power_pending = off ? 1 : 2;
     power_say(off ? "Shut down? Unsaved conversations will be lost.\n" : "Restart? Unsaved conversations will be lost.\n");
     power_say("Enter confirms. Escape cancels.\n");
@@ -24,7 +24,7 @@ static int power_key(unsigned code) {
         else if (code == 28 || code == 96) {
             int off = power_pending == 1;
             power_pending = 0; power_dialog_close();
-            if (ask_pending()) { power_say("Wait for Samantha to finish, then try again.\n"); menubar_notify("Wait for Samantha to finish"); }
+            if (ask_busy()) { power_say("Wait for Samantha to finish, then try again.\n"); menubar_notify("Wait for Samantha to finish"); }
             else power_apply(off);
         }
         return 1;

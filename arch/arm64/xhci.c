@@ -149,7 +149,8 @@ struct usbdev {
 };
 static struct usbdev devs[MAX_DEV];
 static unsigned nkbd, nmouse;
-static unsigned char *ubuf;                        /* one shared 256-byte DMA buffer for descriptors and hub status */
+#define UBUF 4096                                  /* 30.63.0: a camera's or a sound device's configuration runs past 256 */
+static unsigned char *ubuf;                        /* one shared DMA buffer for descriptors and hub status */
 
 static volatile unsigned *ctx(void *base, unsigned i) { return (volatile unsigned *)((char *)base + i * csz); }
 
@@ -158,7 +159,7 @@ static int cmd_done, ctl_done;
 static unsigned cmd_cc, cmd_slot, ctl_cc;
 static void hid_report(struct hidfn *f, unsigned len);
 static void queue_intr(struct usbdev *d, struct hidfn *f);
-static int uac_event(unsigned slot, unsigned dci, unsigned cc, unsigned resid);
+static int uac_event(unsigned slot, unsigned dci, unsigned cc, unsigned resid, unsigned ptr);
 static int msc_event(unsigned slot, unsigned dci, unsigned cc, unsigned resid);
 static int handle_events(void) {   /* everything the controller has posted; returns how many */
     int n = 0;
@@ -176,7 +177,7 @@ static int handle_events(void) {   /* everything the controller has posted; retu
                 struct usbdev *d = &devs[i];
                 if (!d->used || d->slot != slot) continue;
                 if (dci == 1) { ctl_done = 1; ctl_cc = cc; continue; }
-                if (uac_event(slot, dci, cc, st & 0xFFFFFF)) continue;
+                if (uac_event(slot, dci, cc, st & 0xFFFFFF, e[0])) continue;
                 if (msc_event(slot, dci, cc, st & 0xFFFFFF)) continue;
                 for (unsigned j = 0; j < d->nfn; j++) {
                     struct hidfn *f = &d->fn[j];
@@ -554,19 +555,29 @@ static void spk_fill(struct uac *u) {
         kputs("usb audio out: "); kdec(spk_sent); kputs(" frames played, "); kdec(u->errs); kputs(" errors\n");
     }
 }
-static int uac_event(unsigned slot, unsigned dci, unsigned cc, unsigned resid) {   /* 1 when the event was an audio stream's */
+static int uac_event(unsigned slot, unsigned dci, unsigned cc, unsigned resid, unsigned ptr) {   /* 1 when the event was an audio stream's */
     for (unsigned k = 0; k < 2; k++) {
         struct uac *u = &uacs[k];
         if (!u->on || u->slot != slot || u->dci != dci) continue;
-        unsigned i = u->rd;
+        u->lastcc = cc;
+        /* 30.63.0: which TRB finished is what the event points at, never a count. A ring that ran dry (14, 15) or a missed
+           interval (23) finishes none, as in Linux's handle_tx_event: counted as packets, they walked the ring out of step
+           until it overwrote itself and the microphone, still plugged in, never said another word. */
+        unsigned i = (ptr - lo32(u->r.t)) / 16;
+        if (cc == 14 || cc == 15 || cc == 23 || i >= UAC_TRBS) {
+            u->errs++;
+            if (u->flight) doorbell(u->slot, u->dci);   /* what was queued after it ran dry goes now */
+            return 1;
+        }
+        unsigned done = (i + UAC_TRBS - u->rd) % UAC_TRBS + 1;   /* this one, and any the controller skipped before it */
         u->rd = (i + 1) % UAC_TRBS;
-        u->pkts++; u->lastcc = cc;
-        if (u->flight) u->flight--;
-        if (cc != 1 && cc != 13) u->errs++;   /* a missed frame (23), an under or overrun: the stream keeps going */
+        u->pkts++;
+        u->flight = u->flight > done ? u->flight - done : 0;
+        if (cc != 1 && cc != 13) u->errs++;
         if (k == 0) {
             unsigned char *b = u->buf + i * u->stride;
             if ((cc == 1 || cc == 13) && resid < u->mps) { dma_sync(b, u->mps); mic_feed(u, b, u->mps - resid); }
-            uac_push_in(u); u->flight++;
+            while (u->flight < UAC_FLIGHT) { uac_push_in(u); u->flight++; }
             doorbell(u->slot, u->dci);
         } else spk_fill(u);
         return 1;
@@ -783,7 +794,7 @@ static void enumerate(unsigned root_port, unsigned route, unsigned depth, unsign
     unsigned dev_class = b[4], vid = b[8] | b[9] << 8, pid = b[10] | b[11] << 8;
     if (!control(d, 0x80, 6, 0x0200, 0, 9, b)) { kputs("usb config descriptor FAIL\n"); return; }
     unsigned total = b[2] | b[3] << 8;
-    if (total > 256) total = 256;
+    if (total > UBUF) total = UBUF;
     if (!control(d, 0x80, 6, 0x0200, 0, total, b)) { kputs("usb config descriptor FAIL\n"); return; }
     unsigned cfg_value = b[5], is_hub = dev_class == 9;
     /* Walk the configuration: every HID boot interface (subclass 1, protocol 1 keyboard or 2 mouse) of the first
@@ -877,7 +888,7 @@ static void enumerate(unsigned root_port, unsigned route, unsigned depth, unsign
         struct hidfn *f = &d->fn[k];
         int ptp = 0;
         if (cand[k].kind == 4 || cand[k].kind == 2) {   /* 8.14.0: no boot protocol for a touch screen; its own report layout, read once */
-            static unsigned char *rd;   /* 11.0.0: a touchpad's descriptor runs past ubuf's 256 bytes (a finger collection is about 40) */
+            static unsigned char *rd;   /* 11.0.0: a touchpad's descriptor runs past 256 bytes (a finger collection is about 40) */
             if (!rd) rd = dma_alloc(1024, 64);
             unsigned dl = cand[k].rdlen;   /* from its HID descriptor, read in the walk above */
             if (!dl || dl > 1024) dl = 1024;
@@ -973,7 +984,7 @@ int usb_init(void) {
     /* Device context table; entry 0 is the scratchpad array if the controller asks for one */
     dcbaa = dma_alloc(8 * 256, 4096);
     unsigned nscratch = ((hcs2 >> 27) & 0x1F) | ((hcs2 >> 21) & 0x1F) << 5;
-    ubuf = dma_alloc(256, 64);
+    ubuf = dma_alloc(UBUF, UBUF);   /* aligned to its size: no transfer crosses a 64 KiB line */
     if (!dcbaa || !ubuf) return 0;
     if (nscratch) {
         unsigned long *arr = dma_alloc(8 * nscratch, 4096);
