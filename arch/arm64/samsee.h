@@ -152,6 +152,7 @@ static void type_tick(void) {
    ignores it); "scroll down" moves it as the wheel does, by the arrow keys it already reads, five at a time. Each gives the
    app's name, or 0 with no app in front. */
 static const char *see_front(int *slot) { static char t[16]; int s = see_app(); if (s < 0 || !apps[s].cur) return 0; app_title(apps[s].cur, t); *slot = s; return t; }
+const char *app_front_title(void) { static char t[16]; if (!app_front || app_top < 0 || !apps[app_top].cur) return 0; app_title(apps[app_top].cur, t); return t; }   /* desk.c reader_window */
 const char *see_close(void) {
     /* 30.66.0: the kernel's own windows too. Without this "close this" left a person who cannot type inside Settings for good. */
     if (!app_front) {

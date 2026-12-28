@@ -97,6 +97,10 @@ try:
     check("the caption is a wide pill centred over the dock (%d label pixels)" % on_cap, on_cap > 2500, on_cap)
     check("the menu bar says Screen reader on (%d ink pixels)" % on_mark, on_mark > 40, on_mark)
 
+    n = len(uart()); key("ret")   # the tile under the focus, Blackcomb
+    check("the window that comes to the front is named (30.67.0)", wait_for("reader window Blackcomb", 8, n), uart()[n:][-300:])
+    time.sleep(1.5)
+    check("once, not on every pass", uart()[n:].count("reader window") == 1, uart()[n:][-300:])
     key("esc"); key("f2"); time.sleep(0.8)
     n = len(uart())
     for ch in "reader":
