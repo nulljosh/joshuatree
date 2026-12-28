@@ -35,7 +35,7 @@ log, sock, shot = tmp / "uart", tmp / "qmp", tmp / "shot.ppm"
 def boot():
     if log.exists(): log.unlink()
     return subprocess.Popen(["qemu-system-aarch64", "-machine", "virt", "-cpu", "cortex-a72", "-m", "256", "-global", "virtio-mmio.force-legacy=false",
-                      "-device", "ramfb", "-device", "virtio-keyboard-device", "-nic", "none",
+                      "-device", "ramfb", "-device", "virtio-keyboard-device", "-device", "virtio-tablet-device", "-nic", "none",
                       "-drive", "if=none,id=card,file=%s,format=raw" % card, "-device", "virtio-blk-device,drive=card",
                       "-display", "none", "-serial", "file:" + str(log), "-qmp", "unix:%s,server,nowait" % sock, "-kernel", str(arch / "kernel8.elf")],
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -63,6 +63,7 @@ try:
         command("screendump", filename=str(shot)); time.sleep(0.3)
         parts = shot.read_bytes().split(b"\n", 3); sw, _ = map(int, parts[1].split()); d = parts[3]
         return lambda x, y: tuple(d[(y * sw + x) * 3:(y * sw + x) * 3 + 3])
+    BOLD, HEADING = (640, 115), (580, 115)
     def keep(name):
         command("screendump", filename=str(shot)); time.sleep(0.3)
         if os.environ.get("JT_NOTES_SHOTS"): shutil.copy(shot, Path(os.environ["JT_NOTES_SHOTS"]) / (name + ".ppm"))
@@ -77,11 +78,22 @@ try:
     key("end"); key("ret")
     for ch in "rope": key(ch, gap=0.1)
     time.sleep(0.5); keep("typed")
+    def tap(x, y):   # the buttons along the editor's top, on the 800x600 screen
+        command("input-send-event", events=[{"type": "abs", "data": {"axis": "x", "value": int(x * 32767 / 800)}}, {"type": "abs", "data": {"axis": "y", "value": int(y * 32767 / 600)}}])
+        time.sleep(0.2)
+        for down in (True, False):
+            command("input-send-event", events=[{"type": "btn", "data": {"button": "left", "down": down}}]); time.sleep(0.25)
+    n = len(uart()); tap(*BOLD)
+    check("Bold wraps the word at the caret", wait_for("notes: bold", 5, n), uart()[n:][-300:])
+    for _ in range(2): key("down", gap=0.15)
+    n = len(uart()); tap(*HEADING)
+    check("Heading marks the line", wait_for("notes: heading", 5, n), uart()[n:][-300:])
+    time.sleep(0.8); keep("buttons")
     n = len(uart()); key("esc")
     check("Esc saves", wait_for("notes: saved=", 10, n), uart()[n:][-400:])
     time.sleep(1.0)
     got = mt("mtype", "::JT/NOTES/NOTES/N0000001.TXT").stdout
-    want = DOC.replace(b"- stove\n", b"- stove\n- rope\n")
+    want = DOC.replace(b"- stove\n", b"- stove\n- **rope**\n").replace(b"Leave ", b"# Leave ")
     check("the file is the same plain Markdown, and Enter went on with the list", got == want, got)
     check("no kernel crash", "KERNEL CRASH" not in uart() and q.poll() is None, uart()[-400:])
 finally:
