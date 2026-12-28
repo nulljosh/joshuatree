@@ -54,6 +54,7 @@ CASES = [   # reply -> printed text, actions as "kind:text"
     ("Done.\n[[close]]\n[[closex]]", "Done.", ["33:", "0:closex"]),   # 36: the app window in front closes, as its red dot does; a longer name is unknown
     ("Done.\n[[fill]]\n[[fillx]]", "Done.", ["34:", "0:fillx"]),   # 30.37.0: the app window in front fills the desktop, as its green dot does; a longer name is unknown
     ("Done.\n[[scroll down]]\n[[scroll up]]\n[[scroll]]\n[[scrollx]]", "Done.", ["35:down", "35:up", "0:scroll", "0:scrollx"]),   # 30.39.0: the app in front scrolls; with no direction it is unknown
+    ("Done.\n[[back]]\n[[backx]]", "Done.", ["36:", "0:backx"]),   # 30.66.0: one step back inside the app in front; a longer name is unknown
 ]
 harness = m.group(0) + r"""
 #include <stdio.h>
@@ -68,6 +69,7 @@ void restore_act(const char *q, unsigned n) { (void)q; (void)n; }
 void close_act(const char *q, unsigned n) { (void)q; (void)n; }
 void fill_act(const char *q, unsigned n) { (void)q; (void)n; }
 void scroll_act(const char *q, unsigned n) { (void)q; (void)n; }
+void back_act(const char *q, unsigned n) { (void)q; (void)n; }
 int main(int argc, char **argv) {
     {   /* [[save]]'s helpers: the first fenced block, and a name the person typed */
         const char *r = "Here.\n```c\nint x;\n```\nmore"; unsigned at = 0, l = code_block(r, (unsigned)strlen(r), &at);
@@ -260,6 +262,45 @@ with tempfile.TemporaryDirectory() as d:
     said = subprocess.run([exe], capture_output=True, text=True, check=True).stdout.strip()
     if said:
         print("FAIL: [[scroll]]: " + said.replace("\n", "; ")); sys.exit(1)
+# 30.66.0: [[back]] sends the front app one back event when it has a step to go back to, turns Blackcomb to its last page, and says so when there is nowhere to go. The real back_act, see_app, see_front and see_back, over a small window list.
+ba = [re.search(r"^void back_act\(const char \*q, unsigned n\) \{.*?^\}\n", src, re.S | re.M), re.search(r"^const char \*see_back\(int \*can\) \{.*?^\}\n", see_src, re.S | re.M)]
+if not all(ba):
+    print("FAIL: no back_act in arch/arm64/ask.c, or no see_back in samsee.h"); sys.exit(1)
+back_harness = r"""
+#include <stdio.h>
+#include <string.h>
+struct user_app { const char *name; };
+struct app { const struct user_app *cur; int backs; };
+static const struct user_app notes = { "notes" }, calc = { "calc" };
+static struct app apps[2] = { { &calc, 0 }, { &notes, 0 } }, *ap = apps;
+static unsigned char app_z[2] = { 1, 0 }; static unsigned app_zn; static int browser_live, settings_live, pages, con_quiet; static const char *told = "";
+static void browser_back(void) { pages++; }
+static void app_push(unsigned kind, int a, int b) { (void)a; (void)b; if (kind == 7) ap->backs++; }
+static void app_title(const struct user_app *a, char *t) { strcpy(t, a->name); }
+static void uart_puts(const char *s) { (void)s; } static void uart_putc(char c) { (void)c; }
+static void act_said(const char *what, const char *why) { (void)what; told = why; }
+""" + sc[1].group(0) + sc[2].group(0) + ba[1].group(0) + ba[0].group(0) + r"""
+int main(void) {
+    back_act("", 0);
+    if (apps[0].backs || apps[1].backs || strcmp(told, "There is no app open.")) puts("no app open, and it said it went back");
+    app_zn = 2; back_act("", 0);
+    if (apps[1].backs != 1 || apps[0].backs || ap != apps || strcmp(told, "It is going back a step.")) puts("the app in front did not get one step back");
+    app_z[0] = 0; app_z[1] = 1; back_act("", 0);
+    if (apps[0].backs || apps[1].backs != 1 || strcmp(told, "That app has nowhere to go back to.")) puts("an app with one screen was sent back");
+    browser_live = 1; back_act("", 0);
+    if (pages != 1 || apps[0].backs || apps[1].backs != 1 || strcmp(told, "It is going back a step.")) puts("Blackcomb did not go back a page");
+    return con_quiet > 1;
+}
+"""
+with tempfile.TemporaryDirectory() as d:
+    c, exe = os.path.join(d, "b.c"), os.path.join(d, "b")
+    open(c, "w").write(back_harness)
+    cc = subprocess.run(["clang", "-O2", "-Wall", "-Wextra", "-Werror", c, "-o", exe], capture_output=True, text=True)
+    if cc.returncode:
+        print("FAIL: back_act does not compile on the host\n" + cc.stderr); sys.exit(1)
+    said = subprocess.run([exe], capture_output=True, text=True, check=True).stdout.strip()
+    if said:
+        print("FAIL: [[back]]: " + said.replace("\n", "; ")); sys.exit(1)
 with tempfile.TemporaryDirectory() as d:
     c, exe = os.path.join(d, "t.c"), os.path.join(d, "t")
     open(c, "w").write(harness)

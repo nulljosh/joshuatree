@@ -355,6 +355,7 @@ void restore_act(const char *q, unsigned n);    /* below, 35: a minimized app wi
 void close_act(const char *q, unsigned n);      /* below, 36: the app window in front closes, as its red dot does */
 void fill_act(const char *q, unsigned n);       /* below, 30.37.0: the app window in front fills the desktop, as its green dot does */
 void scroll_act(const char *q, unsigned n);     /* below, 30.39.0: the app in front scrolls, as the wheel does it */
+void back_act(const char *q, unsigned n);       /* below, 30.66.0: one step back inside the app in front */
 static const struct plugin plugins[] = {
     { "nimble", "QUESTION", "web answer with sources", nimble_say },
     { "shortcut", "NAME = CMD; CMD", "save a shortcut", shortcut_act },
@@ -376,6 +377,7 @@ static const struct plugin plugins[] = {
     { "close", "", "closes the app window in front, as its red dot does", close_act },
     { "fill", "", "makes the app window in front fill the desktop, or puts it back if it does already", fill_act },
     { "scroll", "down or up", "scrolls the app in front a little", scroll_act },
+    { "back", "", "goes one step back inside the app in front; it never closes it", back_act },
 };
 #define PLUGIN_N ((unsigned)(sizeof plugins / sizeof plugins[0]))
 #define KNOWN_MAX 2200           /* her memory: twenty facts of a hundred letters and the words before them */
@@ -989,6 +991,10 @@ void scroll_act(const char *q, unsigned n) {   /* 30.39.0: samsee.h see_scroll, 
     int down = n == 4 && starts(q, n, "down"), up = n == 2 && starts(q, n, "up");
     if (!down && !up) { act_said("scroll", "it goes down or up"); return; }
     act_said("scroll", !see_scroll(down) ? "There is no app open." : down ? "It is scrolling down." : "It is scrolling up.");
+}
+void back_act(const char *q, unsigned n) {   /* 30.66.0: samsee.h see_back, what a spoken "go back" does */
+    (void)q; (void)n; int can; const char *t = see_back(&can);
+    act_said("back", !t ? "There is no app open." : can ? "It is going back a step." : "That app has nowhere to go back to.");
 }
 void menubar_notify(const char *message);      /* desk.c */
 static unsigned turn_step;                     /* her answers to this question so far */
