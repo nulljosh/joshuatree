@@ -74,6 +74,31 @@ static const char *const MANTRAS[MANTRA_N][2] = {
 };
 static const char *mantra(u32 round, int phase) { return MANTRAS[round % MANTRA_N][phase >= 2]; }
 
+/* Airwell's four guided sittings (ios/App/Meditation.swift, the web app's MEDITATIONS): G picks one. Each line gets an
+   equal share of a five-minute sitting, and the last one stays. */
+#define SIT_MS 300000u
+static const char *const G0[] = {
+    "Sit or lie down, and let yourself be held up.", "Notice your feet. Warm or cool, heavy or light.", "Let your legs rest.", "Feel your back against whatever is behind it.", "Let your belly move on its own.", "Let your hands be still.", "Drop your shoulders a little.", "Loosen your jaw.", "Let your eyes be soft.", "Feel your whole body, breathing.",
+};
+static const char *const G1[] = {
+    "Let your breath find its own pace.", "Count one on the next breath out.", "Then two, then three, all the way to ten.", "At ten, start again at one.", "If you lose count, you have noticed. Start again at one.", "No need to hurry to ten.", "Let the counting grow quiet.", "Now let the numbers go, and just breathe.",
+};
+static const char *const G2[] = {
+    "Think of someone who is easy to love.", "Wish them well. May you be safe.", "May you be at ease.", "Now turn the same words to yourself.", "May I be safe.", "May I be at ease.", "Think of someone you pass by and hardly know.", "May you be at ease, too.", "Let the wish go out as far as it likes.", "Rest in the quiet after it.",
+};
+static const char *const G3[] = {
+    "Let the day be as it was.", "Notice what is still holding on.", "You do not have to solve it now.", "Breathe in, and see it clearly.", "Breathe out, and loosen your grip.", "Thoughts will come. Let them pass like cars on a street.", "Come back to the breath, as often as you need.", "There is nothing to carry for this minute.",
+};
+static const struct { const char *name; const char *const *lines; int n; } SITS[4] = {
+    { "Body scan", G0, (int)(sizeof G0 / sizeof G0[0]) },
+    { "Counting breaths", G1, (int)(sizeof G1 / sizeof G1[0]) },
+    { "Kindness", G2, (int)(sizeof G2 / sizeof G2[0]) },
+    { "Letting go", G3, (int)(sizeof G3 / sizeof G3[0]) },
+};
+static int sit JT_DATA = 0;   /* 0: none, 1 to 4: SITS[sit - 1] */
+static int sit_logged JT_DATA = -1;
+static int sit_line(u32 ms) { int n = SITS[sit - 1].n, i = (int)(ms / (SIT_MS / (u32)n)); return i < n ? i : n - 1; }
+
 static struct jt_window_info win JT_DATA = {0, 0, 0, 0}; /* the real window: only written by the copy at the end of draw() */
 static struct jt_window_info cv JT_DATA = {0, 0, 0, 0};  /* the back buffer, on the SYS_BRK heap, every draw goes here */
 #define BB_BYTES 0x220000u /* the kernel's whole window framebuffer (JT_USER_FB_BYTES in kernel/memmap.h): never needs more */
@@ -110,6 +135,7 @@ static int utoa10(u32 v, char *buf) {
 static void cat(char *dst, int *n, const char *s) { while (*s) dst[(*n)++] = *s++; dst[*n] = 0; }
 static void catu(char *dst, int *n, u32 v) { *n += utoa10(v, dst + *n); }
 static void say(const char *s) { int n = 0; while (s[n]) n++; jt_write(1, s, (unsigned)n); }
+static void say2(const char *a, const char *b) { char l[128]; int n = 0; cat(l, &n, a); cat(l, &n, b); cat(l, &n, "\n"); jt_write(1, l, (unsigned)n); }   /* one line, one write: what the check reads */
 
 /* Wall time in ms since launch: exact seconds from SYS_TIME, the part inside the second from the tick counter,
    whose rate is re-learned at every second boundary. Never goes backwards. */
@@ -239,11 +265,11 @@ static int radius16(u32 ms) {
 static void layout(void) {
     int w = (int)cv.width, h = (int)cv.height;
     int left = w * 57 / 100;
-    int rmax = left / 2 - 16, rv = (h - 34) / 2 - 8;
+    int rmax = left / 2 - 16, foot = sit ? 72 : 34, rv = (h - foot) / 2 - 8;   /* a sitting's line takes two rows under the circle */
     if (rv < rmax) rmax = rv;
     if (rmax < 30) rmax = 30;
     g_rmax = rmax; g_rmin = rmax * 55 / 100;
-    g_cx = left / 2; g_cy = (h - 34) / 2;
+    g_cx = left / 2; g_cy = (h - foot) / 2;
     g_rx = left + 14; g_rw = w - g_rx - 28;
     int bw = (g_rw - 10) / 2, bh = 42;
     for (int i = 0; i < 4; i++) {
@@ -294,8 +320,8 @@ static void draw(void) {
     text(JT_FACE_BOLD, g_rx, 16, INK, "Airwell");
     /* 30.29.0: with the words on, they take the line under the name: the column has no other room at this window's height */
     if (words) text(JT_FACE_BODY, g_rx, 16 + jt_text_height(JT_FACE_BOLD), INK, idle ? "A few words with each breath." : mantra(wh.round, wh.phase));
-    else text(JT_FACE_BODY, g_rx, 16 + jt_text_height(JT_FACE_BOLD), MUTED, "Guided breathing");
-    for (int i = 0; i < 4; i++) button(g_pb[i], P_NAME[i], P_TIMES[i], i == preset);
+    else text(JT_FACE_BODY, g_rx, 16 + jt_text_height(JT_FACE_BOLD), MUTED, sit ? SITS[sit - 1].name : "Guided breathing");
+    for (int i = 0; i < 4; i++) button(g_pb[i], P_NAME[i], i == 1 ? 0 : P_TIMES[i], i == preset);   /* 4-7-8 is its own timing: once is enough */
 
     int cxr = g_rx + g_rw / 2;
     int py = g_pb[2][1] + g_pb[2][3] + 10;
@@ -321,10 +347,20 @@ static void draw(void) {
     }
     button(g_sb, idle ? "Start" : running ? "Pause" : "Resume", 0, 1);
 
+    if (sit) {   /* the sitting's line, under the circle and no wider than its column: two rows when it needs them */
+        const char *t = SITS[sit - 1].lines[sit_line(ex_ms)];
+        char a[80]; int len = 0, cut = 0;
+        while (t[len] && len < 79) { a[len] = t[len]; len++; }
+        a[len] = 0;
+        for (int i = len; jt_text_width(JT_FACE_BODY, a) > g_cx * 2 - 24 && i > 0; i--) if (t[i] == ' ') { a[i] = 0; cut = i; }
+        text_c(JT_FACE_BODY, g_cx, h - (cut ? 68 : 58), INK, a);
+        if (cut) text_c(JT_FACE_BODY, g_cx, h - 49, INK, t + cut + 1);
+    }
+
     /* the keys, along the bottom */
-    const char *keys = "Left and Right or 1 to 4: preset     Space or Enter: start and pause     W: words     Esc: close";   /* 26.28.0: the whole line, or one that fits */
-    if (jt_text_width(JT_FACE_BODY, keys) > w - 24) keys = "1 to 4: preset     Space: start and pause     W: words     Esc: close";
-    if (jt_text_width(JT_FACE_BODY, keys) > w - 24) keys = "1 to 4: preset     Space: start     W: words     Esc: close";
+    const char *keys = "Left, Right or 1 to 4: preset     Space: start and pause     W: words     G: guided     Esc: close";   /* 26.28.0: the whole line, or one that fits */
+    if (jt_text_width(JT_FACE_BODY, keys) > w - 24) keys = "1 to 4: preset     Space: start     W: words     G: guided     Esc: close";
+    if (jt_text_width(JT_FACE_BODY, keys) > w - 24) keys = "Space: start     W: words     G: guided     Esc: close";
     text_c(JT_FACE_BODY, w / 2, h - 28, MUTED, keys);
 
     /* the whole frame goes over the window in one quick pass */
@@ -337,6 +373,10 @@ static void draw(void) {
 /* One serial line per phase start, with the exact boundary time. Called every loop with the current exercise time. */
 static void log_phases(void) {
     if (!running && ex_ms == 0) return;
+    if (sit && sit_line(ex_ms) != sit_logged) {
+        sit_logged = sit_line(ex_ms);
+        say2("windgate: line ", SITS[sit - 1].lines[sit_logged]);
+    }
     struct where w = where_at(ex_ms);
     if (w.seq == logged_seq) return;
     logged_seq = w.seq;
@@ -444,6 +484,7 @@ void _start(int argc, char **argv) {
                 else if (k == JT_KEY_RIGHT) set_preset(preset + 1);
                 else if (k >= '1' && k <= '4') set_preset(k - '1');
                 else if (k == ' ' || k == JT_KEY_ENTER) toggle();
+                else if (k == 'g' || k == 'G') { sit = (sit + 1) % 5; sit_logged = -1; say2("windgate: guided ", sit ? SITS[sit - 1].name : "off"); set_preset(preset); }
                 else if (k == 'w' || k == 'W') { words = !words; jt_write(1, words ? "windgate: words on\n" : "windgate: words off\n", words ? 19 : 20); }
             } else if (ev.kind == JT_EV_CLICK) {
                 if (ev.a < 0 || ev.b < 0 || ev.a >= (int)win.width || ev.b >= (int)win.height) break; /* titlebar X */

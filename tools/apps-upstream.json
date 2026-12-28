@@ -14,8 +14,8 @@
     "keyrate": {
       "file": "user/keyrate.c",
       "repo": "nulljosh/keyrate",
-      "synced": "44f041a7acf27d3b32a92b054440322f7ea81042",
-      "date": "2026-12-21",
+      "synced": "311ea4dace36e9d542f9be34c04553e885432bcb",
+      "date": "2026-12-28",
       "note": "30.29.0 took its consistency score (web/score.js consistency, held to the formula by keyrate-consistency-check.py). Audited 2026-12-21: scoring matches upstream's tests/vectors.json byte for byte. Not here: its five languages, 5k list and history (web only so far). the copy is older than the upstream repo, so the baseline is its first commit. 16.4.0 ported the scoring (held to tests/vectors.json at 3d6f5246), the 30-second run and the worst-keys result; 16.6.0 its words and quotes (web/words.js at 1b7300c5). 18.3.0 its drill (dd63a27a, held to tests/drill.test.mjs and score.js); 18.5.0 its lessons and finger guide (2343c2c, held to tests/score.test.mjs and score.js); 18.8.0 its lengths (apple/Keyrate/Session.swift modes: 15, 30, 60 seconds, 25, 50 words) and a best per length; 18.9.0 its punctuation and numbers (Session.swift decorate, at its odds); 18.10.0 its 200 list (web/app WORDS.slice(0, 200), its own best); 18.11.0 its custom text, from the clipboard (web/app tidy(), never a best). Not here yet: accounts, so synced stays put",
       "shown": "Keyrate",
       "product": "Keyrate",
@@ -24,8 +24,8 @@
     "toroid": {
       "file": "user/toroid.c",
       "repo": "nulljosh/toroid",
-      "synced": "2f896b17872d052762273fee9be8d04796fd0aff",
-      "date": "2026-12-21",
+      "synced": "f7b5bb5ea7a1b937031ccff2f952fce0d1213b32",
+      "date": "2026-12-28",
       "note": "30.26.0 caught up with 1.1.0: its seven rules on n and five cell colours on v. 16.5.0: the six named patterns, centred as the play page does, 1 to 60 generations a second. Native-only work (icons, store, watch, the Pro paywall) does not apply here",
       "shown": "Toroid",
       "product": "Toroid",
@@ -74,8 +74,8 @@
     "stormy": {
       "file": "user/weather.c",
       "repo": "nulljosh/stormy",
-      "synced": "df47e42572498e03446e40f5c4773e1e6eb557a5",
-      "date": "2026-12-21",
+      "synced": "4cda54086677e5b8f9a28cf54be6e7c09d6bc06b",
+      "date": "2026-12-28",
       "shown": "Weather",
       "note": "Audited 2026-12-21: the real app moved its forecast to MET Norway because Open-Meteo's free service does not allow apps with subscriptions, and dropped air quality with it. Joshua Tree has no subscription, so Weather keeps Open-Meteo through /api/weather. A searched city already opens its forecast here. shown as Weather, the system app; 2.10.0 made it richer and Joshua asked that it match Stormy. The copy is older than the upstream repo, so the baseline is its first commit",
       "product": "Stormy",
@@ -158,8 +158,8 @@
     "airwell": {
       "file": "user/windgate.c",
       "repo": "nulljosh/airwell",
-      "synced": "744d8987a94df8c9b71042106907697b28188616",
-      "date": "2026-12-21",
+      "synced": "dd2b632eec8ed6834a8ba63bf880168d7a860f93",
+      "date": "2026-12-28",
       "shown": "Airwell",
       "note": "30.29.0 took its words with each breath (web/app MANTRAS, the W key). Not here: its meditations, custom pattern and sound. The copy is user/windgate.c, its first name; 2.8.0 took the web app's four presets. Baseline as for scrounger",
       "product": "Airwell",
