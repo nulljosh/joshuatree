@@ -34,10 +34,11 @@ SHIPPED = [   # (date, version, what it brought): docs/ROADMAP.md's Shipped list
     ('Dec 19', '28.0', 'sound in and out: stereo, a microphone'),
     ('Dec 19', '29.0', 'Samantha answers with no network'),
     ('Dec 19', '30.0', 'she hears on the device'),
+    ('Dec 28', '40.0', 'talk first: every app by voice'),
 ]
 NEXT = [
-    ('31', 'Samantha works every app'),
-    ('32', 'she remembers'),
+    ('41', 'Docs'),
+    ('42', 'Sheets'),
 ]
 
 W = 420
@@ -46,7 +47,7 @@ p.strip(0)
 p.text(M, 58, 'Joshua Tree, so far', 26, ON, weight=700, face='Tree Sans Display')
 import datetime
 def _day(d): return datetime.date.fromisoformat('2026-%02d-%02d' % (['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'].index(d.split()[0]) + 1, int(d.split()[1])))
-_majors = int(float(SHIPPED[-1][1]))   # the newest row's major, 20.0 -> 20
+_majors = int(float(SHIPPED[-1][1])) - 9   # the newest row's major, less 31 to 39, which never had a release of their own
 _days = (_day(SHIPPED[-1][0]) - _day(SHIPPED[0][0])).days
 _ONES = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split()
 _TENS = {2: 'twenty', 3: 'thirty', 4: 'forty'}

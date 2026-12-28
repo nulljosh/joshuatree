@@ -6,7 +6,7 @@ Where it is going, and what has shipped. Open work only. Finished work is in the
 
 A freestanding kernel for i386 and the Raspberry Pi 4, no libc.
 
-**Latest**: 30: She hears you.
+**Latest**: 40: Talk first.
 
 <!-- NOTE: The **Latest** field is public-facing copy synced to the landing page's h1/eyebrow. Must read as a feature announcement ("Introducing X."), never a changelog line. Update alongside version bumps. tools/gen/inject-landing-headline.sh reads this line automatically. -->
 
@@ -22,9 +22,9 @@ Rules:
 
 ### Next, in order
 
-Refreshed 2026-12-21, at 30.30.0. 31 to 36 are built and checked in QEMU (30.5.0 to 30.10.0); each major waits on Joshua's word and the board.
+Refreshed 2026-12-28, at 40.0.0. 40 shipped on Joshua's word. 31 to 36 are built and checked in QEMU; 37 and 38 wait on the board, 39 on a token.
 
-1. **40, talk first** [Opus]. Built: press a button by its name (30.10.0), type into the app in front (30.11.0), close and scroll it (30.12.0), go back (30.15.0), and the screen reader's lines kept on the card in her own voice (30.20.0), in 16 bits so nothing crackles under her (30.24.0). Her voice is ElevenLabs and nothing else: a voice made on the Pi itself was built and Joshua said no (2026-12-21, "super robotic. You should be using 11 labs"), so no synth. Since 30.64.0 the reader learns the whole dock ahead while Wi-Fi is up. Next: it reads more than the dock; then the gate, a check that walks every app by voice through the voice-mode stand-in (`arm64-voicemode-check.py` shows how). Settings and Blackcomb can only be pressed by voice, since the Terminal closes them, so their slice needs that stand-in.
+1. **40.x, talk first on the board** [Opus]. Run TESTING 201 to 205 on a real Pi, then have the reader read what is inside a window.
 2. **Our apps, current** [Sonnet] (Joshua, 2026-12-21: "all the apps on our os need to be up to date", for 35, 40, 50 and every major). Done at 30.30.0: all seventeen copies were ported or audited (30.26.0 to 30.30.0) and `python3 tools/app-drift.py` reads 0 but for the day's new commits. Run it again before each major. An app whose screen changes needs its scene in the landing film shot again (`tools/film/hero.py`).
 3. **The phone build** [Opus] (Joshua, 2026-12-20: "mobile OS next"). QEMU first: `kernel/phone_home.c`, the `phone` boot flag and `user/libjt/osk.c` exist. Agree its gate with Joshua; 55 (Touch) is the nearest number.
 4. **Samantha with nothing to download** [Opus] (Joshua, 2026-12-21: "it should be local; should not require users to download"). On the board voice mode did nothing and stalled the machine, and Settings said no model. Her models already come by themselves a minute after the Pi is online (`llm_get_auto`), and 30.19.3 ends the stall. Left: Joshua says what the board does now (TESTING 151, 152, 154), and why Settings said None: a Pi with under 4 GB cannot hold her, and a pressed Stop is remembered. Check: `arm64-voicemode-check.py`.
@@ -42,7 +42,7 @@ By model, hardest first, so a session can pick what suits it:
 - **Opus**: her model by itself in the background, glass title bars and a live Weather, the phone build, room in the image, 39, mail with real accounts (44), a NES emulator (50), install to disk (51), backups and sync (63, 64), the syscall fuzzer (71), packages (82), boxes pinned in place in Blackcomb.
 - **Sonnet**: our apps caught up one at a time (`tools/app-drift.py`), a landing part with several windows open, Docs, Sheets, Slides and Photos (41, 42, 43, 46), the sequencer (47), the SDK's template (81), benchmarks in CI.
 - **Haiku**: the book, the README, screenshots, version bumps, tidying old issues.
-- **Joshua**: the board tests, the 31.0.0 call, a GitHub token for 39.
+- **Joshua**: the board tests, a GitHub token for 39.
 
 ### Every app of ours
 
@@ -249,6 +249,7 @@ Where this goes, one major version at a time. 1 to 20 have shipped (see Shipped)
   Checks: `arm64-login-check.py`, `arm64-clock-check.py`, `arm64-bt-check.py`, `arm64-llm-check.py`, `arm64-bigpage-check.py`, `arm64-theme-check.py`, `browser-ref-check.py`. The film has the silver Nimbus, and silver and light blue where it was orange.
 - **30.0.2, moving pictures, and what Joshua saw in the apps (2026-12-19).** Joshua: "landing page screenshots should be gifs". Samantha, Blackcomb and Depths on the landing are silent loops, loaded and played only while on screen (`landing-hero-film-check.py`). The painted tree is out of Music and Books (`arm64-empty-apps-check.py`). The menu bar's Wi-Fi symbol looked the same on and off: off now has a slash through it (`arm64-quietboot-check.py`). The live update test starts from 26.20.0, the version on the board, and passed to 30.0.1 (`update-live.yml`).
 - **30.0.1, the film of 30, and her window with no network (2026-12-19).** The landing's film shows Samantha hear a question and answer it with no network card in the machine, and its other shots are from this version. Her chat window used to print how she got there (no service, tokens a second, milliseconds); now only the conversation shows, and the header says the answer came from this computer. The landing page is laid out again beside apple.com/macos and Plank's page: Samantha offline in a dark panel of her own, the trailer big, two apps in pictures, shorter words, and the steps for building a Nimbus folded away (`landing-layout-check.mjs`). Held Space shows its level bar there, and a missing microphone is said there. Checks: `arm64-llm-check.py`, `arm64-stt-check.py`, `film-major-check.py`. The README, `CLAUDE.md` and the guide say what 30 does. The PC tests that type at the text shell wait until the kernel says it is up (`tools/checks/textshell.py`): a slow runner held up 30.0.0 twice.
+- **40 Talk first, shipped (40.0.0, 2026-12-28).** Released on simulated tests, on Joshua's word; not yet tried on a real Pi (TESTING 201 to 205). Gate, passed in QEMU: `arm64-voice-walk-check.py` opens and closes all 58 apps by spoken commands alone. 31 to 39 get no numbers of their own: 31 to 36 are built and pass in QEMU, and 37 to 39 ship as 40.x when their gates pass.
 - **30 She hears on the device, shipped (30.0.0; the code came in 28.1.0).** Released on simulated tests, on Joshua's word; not yet tried on a real Pi (TESTING 124). Gate, passed in QEMU with no network card: a recorded sentence, ten seconds of Beckett, comes back as the right words (`.github/workflows/hearing.yml`). Moonshine tiny (Useful Sensors, MIT, 27 million weights) runs in `arch/arm64/stt.c` and writes the same tokens as its makers' own code. Hold Space, talk, let go: the recording never leaves the Pi. Check: `arm64-stt-check.py`.
 - **29 Samantha on the device, shipped (28.1.0, 2026-12-19).** Gate, passed in QEMU with no network card: `sam what is the capital of france` answers Paris, from Qwen2.5-0.5B-Instruct in 8 bits off the card (`arch/arm64/llm.c`, `.github/workflows/model.yml`). She uses it when her service can't be reached. Settings, Samantha has one Download button for this and her hearing. Check: `arm64-llm-check.py`. Not yet tried on a real Pi (TESTING 122 and 123).
 - **Also in 30.0.0: Blackcomb's window.** Closing Blackcomb, the Clock or Brick left the Console on the desktop even when it had been closed; now it comes back only if it was open. Blackcomb opens again where it was left and as big (`arm64-closeglitch-check.py`). `fatcyclehang-check.sh` waits for the words on the screen, not two seconds: a slow runner held up 28.1.0.
@@ -356,7 +357,7 @@ Each major below has a gate, the same as 16 to 20. The order inside an era can s
 | 39 | **She fixes her own bugs.** A failing check becomes a draft PR she wrote, gated on the local CI. | Three real bugs fixed this way and merged. |
 | 40 | **Talk first.** Every app driven by voice, and a screen reader for people who cannot see the screen. | A check walks every app by spoken commands alone. |
 
-Where 31 to 40 stand (2026-12-20): 31 to 36 built and gated in QEMU (30.5.0 to 30.10.0). 37 and 38 wait on the board. 39 waits on a token. 40 started: press, type, close and scroll by voice.
+Where 31 to 40 stand (2026-12-28): 40 shipped as 40.0.0. 31 to 36 are built and gated in QEMU (30.5.0 to 30.10.0). 37 and 38 wait on the board. 39 waits on a token.
 
 #### 41 to 50: the apps people live in
 
