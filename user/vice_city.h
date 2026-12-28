@@ -57,7 +57,7 @@ static struct tex *facade(int style, u32 wall, u32 frame, int night, int seed_) 
     }
     tex_mips(t); return t;
 }
-static const char *const SHOPN[12] = {"Genius Bar", "Pawn Shop", "Rain City Coffee", "Vinyl", "Donuts", "Bikes", "Bubble Tea", "Sushi", "Poutine", "Barber", "Noodles", "Books"};
+static const char *const SHOPN[12] = {"Brainiac Bar", "Pawn Shop", "Rain City Coffee", "Vinyl", "Donuts", "Bikes", "Bubble Tea", "Sushi", "Poutine", "Barber", "Noodles", "Books"};
 static const u32 SHOPC[12] = {0x15171C, 0xB8402E, 0x2F4A3C, 0x6D4038, 0xE07A9A, 0x2F6FD0, 0x8C6BB0, 0x1D2833, 0xC0392B, 0x3D4A45, 0xD9A52E, 0x27506E};
 static struct tex *shops(int set, u32 wall, int night) {   /* four shopfronts, 128 pixels each */
     struct tex *t = tex_new(9, 7); if (!t) return 0;

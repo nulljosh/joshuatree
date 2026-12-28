@@ -25,16 +25,16 @@ struct step { unsigned char type, at, n; short secs; const char *text, *who, *li
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wmissing-field-initializers"   /* a step leaves out the lines it has not got */
 static const struct step M1[] = {
-    {STEAL, NONE, 0, 0, "Steal a car (E)", "APPLE STORE", "A guy in a vest picked your MacBook up an hour ago. He knew your name."},
+    {STEAL, NONE, 0, 0, "Steal a car (E)", "ORCHARD STORE", "A guy in a vest picked your laptop up an hour ago. He knew your name."},
     {DRIVE, CLOCK, 0, 0, "Drive to FastFollow by the Steam Clock"},
     {KILL, CLOCK, 2, 0, "Take out Pierce's vests", "FASTFOLLOW", "Pierce's app studio. Two vests are reading your code."},
-    {CHASE, CLOCK, 0, 0, "Pierce has your MacBook. Wreck his car", "HE'S RUNNING", "Pierce, in the car, with your MacBook. Ram him."},
+    {CHASE, CLOCK, 0, 0, "Pierce has your laptop. Wreck his car", "HE'S RUNNING", "Pierce, in the car, with your laptop. Ram him."},
     {KILL, DROP, 1, 0, "Pierce is out and shooting. Drop him", "PIERCE", "\"It's a fork, not a copy!\""},
-    {PICK, DROP, 0, 0, "Grab your MacBook", "GOT HIM", "Grab the MacBook."},
+    {PICK, DROP, 0, 0, "Grab your laptop", "GOT HIM", "Grab the laptop."},
     {STEAL, NONE, 0, 0, "Get back in the car (E)", "GOT IT", "Pierce ships his copy Friday. Ship yours first."},
-    {DRIVE, STORE, 0, 0, "Back to the Apple Store", "MOM", "Did you eat today? Your father says you're stealing cars now."},
+    {DRIVE, STORE, 0, 0, "Back to the Orchard Store", "MOM", "Did you eat today? Your father says you're stealing cars now."},
     {ONFOOT, STORE, 0, 0, "Walk in for the free Wi-Fi"},
-    {HOLDS, STORE, 8, 0, "Uploading to App Review. Stay in the store", "APPLE STORE", "Free Wi-Fi. Build 1.0 (1), uploading."}};
+    {HOLDS, STORE, 8, 0, "Uploading to Orchard Review. Stay in the store", "ORCHARD STORE", "Free Wi-Fi. Build 1.0 (1), uploading."}};
 static const struct step M2[] = {
     {STEAL, NONE, 0, 0, "Get in a car (E)", "DAD", "\"Pierce reported your car stolen. Come to the garage.\""},
     {STARS, NONE, 2, 0, "Lose the cops", "PIERCE CALLED IT IN", "He reported your car stolen. It is."},
@@ -97,7 +97,7 @@ static const struct step M8[] = {
     {DRIVE, WATERF, 0, 0, "Back to Dad at Waterfront", "DAD", "\"Next time, back up to the cloud like a normal person.\""}};
 #define STEPS(m) m, sizeof m / sizeof m[0]
 static const struct mission { const char *title, *sub; const struct step *s; int n, hero, pay; const char *passed; } MIS[] = {
-    {"GENIUS BAR", "Your MacBook's ready. Somebody else picked it up.", STEPS(M1), 0, 1200, "Approved overnight. First week of sales: half the rent."},
+    {"BRAINIAC BAR", "Your laptop's ready. Somebody else picked it up.", STEPS(M1), 0, 1200, "Approved overnight. First week of sales: half the rent."},
     {"BURRARD BRIDGE, RUSH HOUR", "Lose the cops and come to the garage. Take the bridge.", STEPS(M2), 0, 800, "Dad: \"Your whole app is on my drive? Since you were fifteen?\""},
     {"LAUNCH PARTY", "Pierce is demoing your app with a new icon.", STEPS(M3), 0, 2000, "Pierce's laptop: Harlan Vance's money is all over FastFollow."},
     {"DEMO DAY", "\"We're Uber for apps that already exist.\"", STEPS(M4), 0, 1500, "The investors fund your app instead. Pierce says it's \"a pivot\"."},
