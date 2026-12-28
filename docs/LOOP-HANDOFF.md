@@ -1,4 +1,4 @@
-# Joshua Tree loop handoff (2026-12-21)
+# Joshua Tree loop handoff (2026-12-27)
 
 ## What the loop is
 
@@ -6,13 +6,10 @@ Joshua's loop: work Joshua Tree towards 35, 40, 45, 50 and on to 100 (the eras a
 
 ## Where things stand
 
-**Resume here (2026-12-21).** Live: 30.19.2. Today: Samantha's own lips and blinks (30.18.0), voice mode, where she answers out loud (30.19.0), the trailer cut again (30.19.1), the mouse while her model comes (30.19.2), 30.19.3, which sends what you said beside the desktop, and 30.20.0, where the screen reader keeps each line of her voice on the card. Joshua tests on the board the same day and a second session takes his reports (its PRs are named for what he said: windows under the dock, full screen). So before starting an item, look at the open PRs and `git branch -r --sort=-committerdate`, and take one nobody has. One PR at a time still holds across sessions: wait for an open one to merge, or go first only if it has stood red with no new push. Next, in order, is the list in `docs/ROADMAP.md`: 40's talk first (the reader learning the whole dock ahead, then the voice walk of every app), then the phone build. Joshua (2026-12-21) wants every copied app up to date for each major: run `python3 tools/app-drift.py` and follow item 2 of the roadmap, one app a release. Her voice is ElevenLabs only: a synth built on 2026-12-21 was turned down by ear and is not in the tree, so do not build one again.
+**Resume here (2026-12-27).** Live: 30.63.0 (your words show while you talk, the USB microphone stays, Restart works with her window open). 30.64.0, the screen reader learning the dock ahead, is PR 1578. Nothing after 30.28.0 has been judged on the board; `docs/TESTING.md` opens with tonight's list. PR 1564 (Davey and Echo, another session's) conflicts and needs a version above 30.64.0. 40 and 50 are majors: Joshua decides them, and their gates need the board.
 
-Turing runs 10.22.1 (`[[set NAME VALUE]]`, plans). Its worktree `~/Documents/turing-31-wt` can go once nothing is left on it.
-
-Not tested on a real Pi: everything since 30.4.0, her own offline model, update over Wi-Fi, a real mail server. `docs/TESTING.md` 119 to 154 are owed.
-
-Lessons from today:
+Lessons:
+- A fetch stopped part-way (`nettask_stop`) or a dropped connection comes back from `tls_ask` as a short reply that looks fine. Check `net_abort` and `Content-Length` before keeping anything from it (30.64.0).
 - A serial line printed without `con_quiet` is drawn by the Console window: under Spotlight that changed the desktop (the Launchpad check caught it). Every new `uart_puts` that is not for the person starts with `con_quiet = 1`.
 - An i386 check (`pdesync`) failed once on a PR that did not touch i386 and passed on rerun: a runner flake; `gh run rerun --failed` after the run ends.
 - The Terminal closes Settings and Blackcomb, so a typed `sam` question never sees them. Anything for them by voice needs the voice-mode stand-in in its check.
@@ -22,9 +19,10 @@ Lessons from today:
 
 ## Next, in order
 
-The list is in `docs/ROADMAP.md`, Next, in order. In short: 40's next slices (an offline voice for a screen reader, then its gate); the phone build in QEMU (Joshua: "mobile OS next"); 37 and 38 when the board can run `gpu test`; 39 once Joshua gives a token; then 41 to 50.
-
-Worktrees to remove once merged: `jt-30`, `jt-301`, `jt-hear30`, `jt-tools31`, `jt-mem32`, `jt-see33`, `jt-plan34`, `jt-set35` (`jt-sam29` has uncommitted files: look first).
+1. A talk key that works over any app. Voice only hears with her window in front (`boot.c` sends Space to the app in front), so after "open Notes" a voice-only person is stuck until F2. Proposed: hold F5, the microphone key on a Mac keyboard (Cmd+F5 stays the reader).
+2. 40's gate: a check that walks every app by spoken commands alone, through the voice-mode stand-in (`arm64-voicemode-check.py`). Fix what it cannot drive.
+3. The reader reads more than the dock.
+4. 41 to 50, the table order in `docs/ROADMAP.md`, one MINOR a slice.
 
 ## Restart prompt
 

@@ -5,6 +5,7 @@
 
 /* One POST to the service: the body moved to raw[0] and its length, or -1 when it never answered or said no (printed). */
 static char svc_rotated[400];               /* 15.7.0: an X-Spotify-Refresh header's value, or empty */
+extern int net_abort;                       /* drivers/net.c: set while nettask_stop ends the task that is asking */
 static int svc_post(const struct samd_service *sv, const char *who, const char *path, const char *type,
                     const char *body, unsigned blen, char *raw, unsigned max, int *status) {
     svc_rotated[0] = 0;
@@ -28,7 +29,8 @@ static int svc_post(const struct samd_service *sv, const char *who, const char *
     if (http_resolve_host(sv->host, &ip)) n = tls_ask(ip, (unsigned short)sv->port, sv->host, req, k, raw, max - 1, ASK_TICKS, 0);
     samd_wipe(req, k);                         /* it held the token */
     heap_release(mark);
-    if (n <= 0) return -1;
+    if (n <= 0 || net_abort) return -1;        /* stopped for somebody else: half a reply is no reply */
+    svc_short = tls_reply_wants(raw, (unsigned)n) > (unsigned)n;   /* a dropped connection: she may play it, never keep it */
     *status = http_status_of(raw, (unsigned)n);
     int start = http_body_start(raw, (unsigned)n);
     if (*status != 200 || start < 0) { kputs(who); kputs(": "); kputs(sv->host); kputs(" said "); kdec((unsigned)*status); kputs("\n"); return -1; }

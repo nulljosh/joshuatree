@@ -1290,6 +1290,7 @@ static void reader_speak(void) {   /* ask_poll, while Samantha is not mid-turn: 
     voice_keeps = 1; voice_fetch(t, k); voice_keeps = 0;   /* ponytail: a new line blocks the loop for that one round trip, as [[say]] does; a kept one (30.20.0) does not */
 }
 static int speak_direct(const struct samd_service *sv, char *body, unsigned b);   /* hear.h */
+static int svc_short;                               /* hear.h: the last reply came short of what it promised */
 /* 30.20.0: what the screen reader has read once is kept on the card (JT/VOICE/, a file named by the words), so the same line is
    her voice again at once: with no Wi-Fi, and past the service's four clips a minute. Joshua heard a voice made on the Pi itself
    and said no ("super robotic. You should be using 11 labs"), so offline she says what she has said before, or the caption stands.
@@ -1377,7 +1378,7 @@ static void voice_fetch(const char *t, unsigned k) {
     body[b++] = '"'; body[b++] = '}';
     if (voice_keeps && kept_play()) return;   /* said before: from the card, and the service is not asked */
     if (!sv || !net_get_gateway()) return;    /* no service: the caption is all there is */
-    if (speak_direct(sv, body, b) && voice_keeps) kept_save(voiced, voiced_n, voice_pcm, voice_len);   /* 15.6.0: the service speaks; no answer leaves the caption */
+    if (speak_direct(sv, body, b) && voice_keeps && !svc_short) kept_save(voiced, voiced_n, voice_pcm, voice_len);   /* 15.6.0: the service speaks; no answer leaves the caption */
 }
 
 #include "samvoice.h"
@@ -1396,25 +1397,28 @@ static char ahead_w[192]; static unsigned ahead_n, ahead_at; static int ahead_ti
 static void ahead_work(void) {
     static char body[sizeof ahead_w * 2 + 40];
     const struct samd_service *sv = sam_service();
-    if (!sv) return;
-    unsigned b = samd_put(body, 0, sizeof body, "{\"text\":\"");
-    b = samd_escape(body, b, sizeof body, ahead_w, ahead_n);
-    b = samd_put(body, b, sizeof body, "\",\"format\":\"pcm16\"}");
     char *raw = kmalloc(KEPT_MAX * 2 + 2048);   /* the task's own heap, gone with it */
-    int status = 0, n = raw ? svc_post(sv, "ahead", "/api/speak", "application/json", body, b, raw, KEPT_MAX * 2 + 2048, &status) : -1;
-    if (n > 1) kept_save(ahead_w, ahead_n, (const unsigned char *)raw, (unsigned)n / 2);
+    int status = 0, n = -1;
+    if (sv && raw) {
+        unsigned b = samd_put(body, 0, sizeof body, "{\"text\":\"");
+        b = samd_escape(body, b, sizeof body, ahead_w, ahead_n);
+        b = samd_put(body, b, sizeof body, "\",\"format\":\"pcm16\"}");
+        n = svc_post(sv, "reader-ahead", "/api/speak", "application/json", body, b, raw, KEPT_MAX * 2 + 2048, &status);
+    }
+    if (n > 1 && !svc_short) kept_save(ahead_w, ahead_n, (const unsigned char *)raw, (unsigned)n / 2);
+    if (!net_abort) ahead_tries++;   /* stopped for somebody else is not a refusal */
 }
 static void ahead_poll(void) {   /* ask_poll, when nothing of hers is going on */
     if (!reader_on) { ahead_on = 0; return; }
     if (!ahead_on) { ahead_on = 1; ahead_tile = ahead_tries = 0; ahead_at = ticks(); }
-    if (ahead_tile >= dock_count || ticks() - ahead_at < READER_AHEAD * 100u || vm_state || voice_pos < voice_len || nettask_running() || !net_get_gateway()) return;
+    if (ahead_tile >= dock_count || ticks() - ahead_at < READER_AHEAD * 100u || vm_state || voice_pos < voice_len * 2 || nettask_running() || !sd_ready() || !net_get_gateway()) return;
     const char *w = reader_tile_say(ahead_tile);
     for (ahead_n = 0; w[ahead_n] && ahead_n + 1 < sizeof ahead_w; ahead_n++) ahead_w[ahead_n] = w[ahead_n];
     char name[13]; struct kept_head h;
     if (kept_has(ahead_w, ahead_n, name, &h)) { fat_cwd_set(0); ahead_tile++; ahead_tries = 0; return; }
-    if (ahead_tries++ >= 3) { ahead_tile++; ahead_tries = 0; return; }
+    if (ahead_tries >= 3) { ahead_tile++; ahead_tries = 0; return; }
     ahead_at = ticks();
-    nettask_behind(ahead_work);
+    nettask_behind_small(ahead_work);
 }
 static unsigned words_of(const char *w, unsigned n, char *said) {   /* one line of the screen's own letters, ASK_MAX at most */
     unsigned len = 0;

@@ -10,6 +10,7 @@ int tls_handshake(void);
 void tls_time_bootstrap(int on);   /* 13.9.3: clock.c, check the chain without the time while the clock is unset */
 int tls_time_window(unsigned long *nb, unsigned long *na);   /* the bootstrapped chain's validity, 0 when none was checked */
 int tls_exchange(const void *request, unsigned request_len, char *out, unsigned max);
+unsigned tls_reply_wants(const char *reply, unsigned n);   /* head and body by Content-Length, 0 when unknown */
 int tls_ask(unsigned ip, unsigned short port, const char *host, const void *request, unsigned request_len, char *out, unsigned max, unsigned reply_ticks, unsigned *hs);   /* 15.8.0: over a kept connection when it can */
 int tls_exchange_timeout(const void *request, unsigned request_len, char *out, unsigned max, unsigned reply_ticks);
 int https_fetch(const char *host, unsigned short port, const void *request, unsigned request_len, char *out, unsigned max);
