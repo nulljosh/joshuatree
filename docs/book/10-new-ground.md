@@ -93,6 +93,16 @@ The other direction has the simplest test of all: play a note into the microphon
 
 > **Try it yourself** With a USB microphone in the Pi, type `mic` in Terminal and whistle. It tells you the pitch in Hz and plays your whistle back. A is 440, or 880 one octave up, which is nearer to a whistle.
 
+## Talking to it
+
+Version 30 let Samantha hear you with no network. The rest of the computer still wanted hands. Version 40 can be driven by talking. Hold F5, say "open Notes" and let go. Then say "type buy milk", "press New Note", "scroll down", "go back" or "close this". The Pi does each of these itself and asks her nothing.
+
+Two things made it work. The talk key had to work over any app, because the old one, Space, belongs to whatever is in front. And the names you press are read off the screen: as an app draws its words the kernel notes where each one went, so "press New Note" clicks in the middle of those letters, as a hand would. In Settings and Blackcomb it can only put a ring round the button.
+
+The screen reader is the other half, for a person who cannot see. Cmd+F5 turns it on. It says each icon in the Dock as you reach it, and the name of whichever window comes to the front. It does not yet read a whole window out on its own; ask "what is on my screen" and you hear the first words of it.
+
+The test that guards this opens every one of the 58 apps by voice and closes it again, and fails if one is left over. So far that has happened in an emulator, not on a real Pi.
+
 ## What's next
 
 Version 16 cut the last cord. A few tools used to lean on a program running on a Mac. That program is gone, and nothing in Joshua Tree needs a second computer. Version 17 gave every core real work. Version 18 carried your files anywhere: a USB stick formatted on a Mac, and an app copied onto it that runs (Chapter 5). Version 19 is about screens: a second monitor shows the desktop too, Settings can switch it off, and every app is sharp on a big screen (Chapter 3). Version 20 is themes: six looks in Settings, Light, Dark, Auto, Midnight, Graphite and Contrast, across the whole desktop, with every app on the Pi following in light or dark (Chapter 3). Version 21 is a smooth desktop: a window you drag moves its own pixels instead of being painted again, and a key you type shows within one frame (Chapter 3). Version 22 is a network that loses nothing on a bad line (Chapter 6). Version 23 runs other people's programs, and 24 keeps them in their box. Version 25 is an update that can always be undone (Chapter 7), 26 is a web browser that lays a page out as Chrome does, and 27 is that browser working through real sites: following links, running their scripts and searching Wikipedia (Chapter 6). Version 28 is sound in stereo, and in as well as out. Version 29 is Samantha answering with no network, and 30 is the Pi turning your speech into words by itself (Chapter 8). Version 31 will be Samantha working every app for you.
