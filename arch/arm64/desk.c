@@ -261,7 +261,8 @@ int ui_key(unsigned code) {   /* a key down, before any pane sees it: 1 if the d
     if ((gui_held || ctrl_held) && code == 15) return app_cycle();
     if (ctrl_held && !gui_held && code == 103 && !(spot_live && mc_mode)) { spot_close(); mc_open(); return 1; }   /* 11.2.0: Mission Control, Ctrl+Up */
     if (ctrl_held && !gui_held && (code == 105 || code == 106) && !spot_live) return space_step(code == 106 ? 1 : -1);   /* 11.1.0: Spaces, Ctrl+Left and Ctrl+Right */   /* Cmd+Tab, or Ctrl+Tab on a keyboard with no Cmd */
-    if (gui_held && code == 63) { reader_set(!reader_on); return 1; }   /* 10.0.0: Cmd+F5, the screen reader, as on a Mac */
+    if (gui_held && code == 63) { reader_set(!reader_on); return 1; }
+    if (gui_held && code == 64 && reader_on) { void reader_read(void); reader_read(); return 1; }   /* 40.1.0: Cmd+F6, the window read out */   /* 10.0.0: Cmd+F5, the screen reader, as on a Mac */
     if (code == 59 || (gui_held && code == 57)) { if (spot_live) spot_close(); else spot_open(); return 1; }   /* F1 or Cmd+Space toggle, like a Mac; Ctrl/Alt+Space and a bare Space do nothing (Joshua, 2026-10-11, on the board) */
     if (code == 68 || (ctrl_held && alt_held && code == 20)) { int was = spot_live && spot_tree; spot_close(); if (!was) tree_open(); return 1; }   /* F10 or Ctrl+Option+T: the tree menu, for a board with no mouse; again closes it */
     if (code == 60 || (ctrl_held && code == 20)) { spot_close(); settings_close(); brick_close(); clock_close(); browser_close(); pane_open(&term_p); return 1; }   /* F2, Ctrl+T: the Terminal in front, an open Calculator behind it */

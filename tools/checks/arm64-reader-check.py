@@ -101,6 +101,9 @@ try:
     check("the window that comes to the front is named (30.67.0)", wait_for("reader window Blackcomb", 8, n), uart()[n:][-300:])
     time.sleep(1.5)
     check("once, not on every pass", uart()[n:].count("reader window") == 1, uart()[n:][-300:])
+    n = len(uart()); key("meta_l", "f6")
+    check("Cmd+F6 reads the window in front, its name first (40.1.0)", wait_for("reader read Blackcomb. ", 10, n) and len(uart()[n:].split("reader read ")[1].split("\n")[0]) > 20, uart()[n:][-400:])
+    time.sleep(1.0)
     key("esc"); key("f2"); time.sleep(0.8)
     n = len(uart())
     for ch in "reader":
