@@ -32,7 +32,7 @@ dock_x0, dock_y0 = (W - (16 * icon + 15 * 6 + 2 * 10)) // 2, H - icon - 2 * 10 -
 def slot_centre(slot): return dock_x0 + 10 + slot * (icon + 6) + icon // 2, dock_y0 + 10 + icon // 2
 CREAM, RED = (0xfa, 0xf8, 0xf4), (0xff, 0x5f, 0x57)
 CARD_W, CARD_H, PAD, TOP, CW, CH, COLS = 782, 430, 22, 20, 82, 78, 9   # 4.24.0: the five games made 27, seven across; 4.25.0 Chess made 28; 6.1.0 Movies 29, a fifth row; 12.0 Photos 30; 15.12.0 Coda; 19.10.0 Vancouver Vice 31, still five rows; 20.1.0 Activity 32; 30.40.0 Voxel; 30.40.0 Ho Ho Horde 33, still five rows; 30.41.0 Epiphany to Contacts 42, nine across; 30.42.0 Eponym 43; 30.43.0 Pan 44; 30.44.0 Plain 45; 30.45.0 Elah 46, on a second page; 30.46.0 Bugle 47; 30.47.0 Cartons 48; 30.48.0 Costanza 49; 30.49.0 Sighting 50; 30.50.0 Talli 51
-LP_SLOTS = [s_ for s_ in range(1, 66) if s_ not in (11, 18)]   # slot 18 is the Finder, which is the Files tile (slot 1): the grid lists it once; 11 is the Trash, no app
+LP_SLOTS = [s_ for s_ in range(1, 67) if s_ not in (11, 18)]   # slot 18 is the Finder, which is the Files tile (slot 1): the grid lists it once; 11 is the Trash, no app
 N = len(LP_SLOTS)   # 62
 PER = COLS * 5   # 30.45.0: a page; the rest are on the next, with a dot for each under them
 CALC = 15   # the Calculator is the 16th name (slot 17; 7.8.0 Settings joined the dock)
@@ -195,7 +195,7 @@ try:
                 key("left"); key("up"); k0 = re.findall(r"launchpad: (\d+) ", uart())[-1:]
                 for _ in range(8): key("down")
                 for _ in range(COLS): key("right")   # over the edge, to the last page
-                k1 = sel(LP_SLOTS[-1], "Mailbag", "the last edge")   # waits: a slow runner reads the last key late
+                k1 = sel(LP_SLOTS[-1], "Sheets", "the last edge")   # waits: a slow runner reads the last key late
                 if k0 != ["1"] or not k1: fails.append(f"selection did not stop at the edges: {k0}")
                 else: print("  ok: the selection stops at the first and last cell")
                 if not click(30, 490, "launchpad close"): pass
