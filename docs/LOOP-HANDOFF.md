@@ -6,14 +6,13 @@ Joshua's loop: work Joshua Tree towards 40, 50 and on to 100 (the eras are in `d
 
 ## Where things stand
 
-- 30.68.0 is released: every copied app caught up. 30.69.0 (Davey and Echo, PR 1585) and 30.70.0 (Mailbag, branch `mailbag`) follow it, in that order.
-- 40.0.0 is committed on local branch `release-40` (a6722ab9), not pushed. It waits until no copied app is behind and no app is missing.
+- Every app is on the Pi and every copy is current. 30.70.0 is released; 40.0.0 (talk first) is in its PR.
 
 ## Next, in order
 
-1. Merge 1585, then push `mailbag` and merge it. Check `/api/elah/plate?id=001` and `/api/davey` answer on the live site.
-2. Rebase `release-40`, run `python3 tools/app-drift.py` (zero behind), push, PR, auto-merge, check the release and the live landing.
-3. After 40: 37 to 39 when their gates pass, then 41 to 50.
+1. Merge the 40.0.0 PR, then check the release, the live landing page and the major film.
+2. 37 to 39 when their gates pass, then 41 to 50. 100 and the next major are Joshua's call.
+3. Board tests are Joshua's: TESTING 201 to 208.
 
 ## Restart prompt
 
