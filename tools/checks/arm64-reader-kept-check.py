@@ -11,6 +11,7 @@ TLS) serves /api/speak with a clip whose length and tone follow the words. Three
 3. with a network, after Files' file was given other words and Apps' file was cut short: neither is played (the service,
    saying 429, is asked instead). Then the whole dock is walked: the check card's folder holds 14 files, so it fills, is
    emptied once and learns again, and the last line is spoken from the card.
+4. 30.64.0: a card with the reader left on and no key pressed: all sixteen dock lines are fetched ahead and kept, unplayed.
 Discriminating: drop `voice_keeps = 1` from reader_speak (ask.c) and nothing is kept; drop the words' comparison from
 kept_play and the file with other words is played; drop the second fat_replace_file from kept_save and the walk stops keeping.
 Skips where clang, ld.lld, openssl, mtools or qemu is missing.
@@ -102,7 +103,7 @@ def queued(out): m = re.search(r"voice: queued (\d+) samples", out); return int(
 b = None
 try:
     subprocess.run(["make", "-C", arch, "clean"], capture_output=True)   # make does not see the service change
-    env = dict(os.environ, SAM_HOSTED_HOST="10.0.2.2", SAM_HOSTED_PORT=str(hport))
+    env = dict(os.environ, SAM_HOSTED_HOST="10.0.2.2", SAM_HOSTED_PORT=str(hport), READER_AHEAD="3600")   # no learning ahead until boot 4
     r = subprocess.run(["make", "-C", arch, "TLS_TA=" + ca], env=env, capture_output=True, text=True, timeout=600)
     if r.returncode: print("FAIL: arch/arm64 does not build:\n" + r.stdout[-2000:] + r.stderr[-2000:]); sys.exit(1)
 
@@ -161,6 +162,21 @@ try:
     out = b.arrow("right", "from the card")
     check("the last line is hers from the card", len(spoke) == n and said(out, "from the card") == samples(LAST) == queued(out), (spoke[n:], out[-300:]))
     check("no kernel crash at the end", "KERNEL CRASH" not in b.uart() and b.q.poll() is None, b.uart()[-400:])
+    b.close(); b = None
+
+    # 4. 30.64.0: the reader learns the dock ahead, with no key pressed
+    os.unlink(card); build_card(card, False); mt("mmd", "::JT")
+    open(tmp + "/r", "w").write("1"); mt("mcopy", tmp + "/r", "::JT/READER.TXT")
+    env["READER_AHEAD"] = "2"
+    r = subprocess.run(["make", "-C", arch, "TLS_TA=" + ca], env=env, capture_output=True, text=True, timeout=600)
+    if r.returncode: print("FAIL: arch/arm64 does not build:\n" + r.stdout[-2000:] + r.stderr[-2000:]); sys.exit(1)
+    n = len(spoke); b = Boot(True)
+    end = time.time() + 120
+    while time.time() < end and b.uart().count("voice: kept as ") < 16: time.sleep(0.5)
+    time.sleep(5); learned = spoke[n:]
+    check("every dock line is fetched ahead, once, in order", [" %d of 16." % i in t for i, t in enumerate(learned, 1)] == [True] * 16, learned)
+    check("and kept, none of it played", b.uart().count("voice: kept as ") == 16 and "samples" not in b.uart() and learned and name_of(learned[-1]) in kept(), (kept(), b.uart()[-300:]))
+    check("no kernel crash while learning", "KERNEL CRASH" not in b.uart() and b.q.poll() is None, b.uart()[-400:])
 finally:
     if b: b.close()
     subprocess.run(["make", "-C", arch, "clean"], capture_output=True)   # the next check builds for the real service
