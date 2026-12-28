@@ -1473,6 +1473,8 @@ export default {
     if (url.pathname === "/api/hikko") return handleHikko();
     if (url.pathname === "/api/eponym") return handleEponym(url);
     if (url.pathname === "/api/elah") return handleElah(url);
+    if (url.pathname === "/api/elah/plate") return handleElahPlate(url, env);
+    if (url.pathname === "/api/davey") return handleDavey(url, request, env);
     if (url.pathname === "/api/bugle") return handleBugle();
     if (url.pathname === "/api/cartons") return handleCartons(url, ctx);
     if (url.pathname === "/api/costanza") return handleCostanza();
