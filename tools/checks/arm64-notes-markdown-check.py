@@ -31,6 +31,8 @@ def mt(*a): return subprocess.run([a[0], "-i", f"{card}@@{PART * 512}", *map(str
 mt("mmd", "::JT"); mt("mmd", "::JT/NOTES"); mt("mmd", "::JT/NOTES/NOTES")
 DOC = b"Trip to the coast\n## What to pack\n- tent and **two** pegs\n- stove\n\nLeave **before eight** on Friday.\n"
 (tmp / "doc").write_bytes(DOC); mt("mcopy", tmp / "doc", "::JT/NOTES/NOTES/N0000001.TXT")
+LONG = b"A long note\n" + b"a line of plain words that goes on a while\n" * 80   # 3,452 bytes: 40.2.0 and 40.3.0 faulted at launch on a note past 117
+(tmp / "long").write_bytes(LONG); mt("mcopy", tmp / "long", "::JT/NOTES/NOTES/N0000002.TXT")
 log, sock, shot = tmp / "uart", tmp / "qmp", tmp / "shot.ppm"
 def boot():
     if log.exists(): log.unlink()
@@ -69,7 +71,7 @@ try:
         if os.environ.get("JT_NOTES_SHOTS"): shutil.copy(shot, Path(os.environ["JT_NOTES_SHOTS"]) / (name + ".ppm"))
     for _ in range(8): key("right", gap=0.12)
     n = len(uart()); key("ret")
-    check("Notes opens with the note listed", wait_for("notes: folders=01 notes=01", 20, n), uart()[n:][-400:])
+    check("Notes opens with the note listed", wait_for("notes: folders=01 notes=02", 20, n), uart()[n:][-400:])
     time.sleep(1.5); keep("list")
     n = len(uart()); key("ret")
     check("Enter opens it", wait_for("notes: edit=N0000001.TXT", 10, n), uart()[n:][-400:])
@@ -95,6 +97,11 @@ try:
     got = mt("mtype", "::JT/NOTES/NOTES/N0000001.TXT").stdout
     want = DOC.replace(b"- stove\n", b"- stove\n- **rope**\n").replace(b"Leave ", b"# Leave ")
     check("the file is the same plain Markdown, and Enter went on with the list", got == want, got)
+    time.sleep(0.8); started = len(uart()); key("down"); n = len(uart()); key("ret")
+    check("a long note opens (its buffers fit what an app is given)", wait_for("notes: edit=N0000002.TXT", 10, n), uart()[n:][-400:])
+    time.sleep(1.5); key("x"); n = len(uart()); key("esc")
+    check("and takes a letter and saves", wait_for("notes: saved=", 10, n) and mt("mtype", "::JT/NOTES/NOTES/N0000002.TXT").stdout == LONG + b"x", uart()[n:][-600:])
+    check("no app fault", "EL0 fault" not in uart()[started:] and "stopped working" not in uart(), uart()[started:][-600:])
     check("no kernel crash", "KERNEL CRASH" not in uart() and q.poll() is None, uart()[-400:])
 finally:
     q.kill(); q.wait()

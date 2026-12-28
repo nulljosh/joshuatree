@@ -30,8 +30,8 @@ Everything works from the keyboard. These are the keys worth learning first.
 | Cmd+Tab | Bring the window behind to the front |
 | F5, held | Talk to Samantha from anywhere, over any app; let go to send. A tap is F5 as before |
 | Cmd+F5 | Screen reader on or off (`reader on`, `reader off` in the Terminal). A line she has read once is kept on the card and read again with no Wi-Fi. With Wi-Fi on she also learns the dock's lines ahead. It also names the window that comes to the front |
-| Cmd+F6 | With the screen reader on: reads the front window aloud, top to bottom, its first 300 letters. Its words are not kept on the card. |
-| Sheets (Spotlight: `sheets`) | Arrows move, typing replaces a cell, Enter keeps it, Delete empties it. A cell starting `=` is a formula (`=B2*C2`, `=SUM(D2:D4)`). Saved by itself to `JT/SHEET.CSV`. |
+| Cmd+F6 | With the screen reader on: reads the front window aloud, top to bottom, its first 300 letters. The words go to the voice service to be spoken, as her answers do, and are not kept on the card. |
+| Sheets (Spotlight: `sheets`) | Arrows move, typing replaces a cell, Enter keeps it, Delete empties it. A cell starting `=` is a formula (`=B2*C2`, `=SUM(D2:D4)`). Saved by itself to `JT/SHEET.CSV`. A file with more than 8 columns, 40 rows or 39 letters in a cell opens read only. |
 | Ctrl+Alt+arrows, Ctrl+Alt+U, I, J, K | PC build: snap the front window to a half or a corner |
 | Ctrl+Alt+Delete, Ctrl+Alt+End | Restart, shut down (Terminal asks first) |
 | Ctrl+N, Ctrl+A (jmux) | jmux: jump to the next workspace that needs you (orange); type into every pane of the workspace. `name TEXT` and `notify TEXT` are local commands |

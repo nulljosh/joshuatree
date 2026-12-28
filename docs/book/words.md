@@ -69,6 +69,7 @@ Every word this book explains, and where to find it.
 - **Spaces**: More than one desktop to spread your windows over.
 - **splash screen**: The picture you see while a computer starts.
 - **Spotlight**: The search box. Press Cmd and Space.
+- **spreadsheet**: A grid of cells holding numbers and words, where one cell can work out a sum from others.
 - **stack**: The scratch pad a processor uses to remember where it is.
 - **startup signal**: The message that wakes a sleeping PC core and tells it where to begin.
 - **system call**: How an app asks the kernel to do something for it.

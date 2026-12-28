@@ -6,7 +6,7 @@ An app on Joshua Tree is a small program with its own window. It runs in **user 
 
 Each app is one C file in the `user/` folder: Notes, Calculator, Mines, Hamurabi and the rest. They all use `user/libjt`, a tiny **library** (a shared set of ready-made functions) that draws, reads keys and talks to the kernel. There is no libc here either. The biggest of the games is Depths, the first 3D game on Joshua Tree, a maze shooter like the old Doom: two levels of brick and mossy stone lit by flickering torches, three kinds of creature, a key to find for each locked door, and a map of what you have seen. Every texture is worked out from noise when a level starts, so none is stored, and all of it is one C file.
 
-The newest is Sheets, a **spreadsheet**: a grid where a cell can hold a sum of other cells. Apps here are built with no decimal arithmetic in the chip, so Sheets counts in ten-thousandths, whole numbers only, which is also why money adds up to the cent.
+The newest is Sheets, a **spreadsheet**: a grid where a cell can hold a sum of other cells. Apps here are built with no decimal arithmetic in the chip, so Sheets counts in millionths, whole numbers only, which is also why money adds up to the cent.
 
 ![Apps run in ring 3 and reach the hardware only through the kernel.](art/layers.svg)
 
