@@ -1,6 +1,6 @@
 # Board testing
 
-What to try on the real Pi, most important first. Flash the card first (`tools/flash-pi.sh`). Stop at the first failure and send the step number with a photo.
+What to try on the real Pi, most important first. Get the newest release first: Settings, About, Update (a new card: `tools/flash-pi.sh`). Stop at the first failure and send the step number with a photo.
 
 Done on the board, 2026-11-01 and 11-02 (8.0 to 8.9): the flat boot, mouse pairing from Settings, Notes kept through a restart, `cores` says 4 of 4, the blue wallpaper. A pink speckle was a loose HDMI plug. The crackle on restart is the Pi's own boot stage.
 
@@ -16,20 +16,18 @@ Everything here runs on the Pi by itself (Joshua, 2026-11-30: nothing may need t
 
 **On the board, 2026-12-21 and 12-22 (30.25.0 and 30.28.0).** Passed: the update from Settings to 30.28.0, windows under the dock (156), the whole screen (157), the dock's lights (158), the wheel (128), the mouse coming back by itself after a restart (159), her face in one click (165), and talking to her with the USB microphone (151). Vancouver Vice's missions work. **Failed:** a lag at boot and as an app opens; jaybulb.com loads without the pictures at its top. Once, when the hosted service missed, the model on the card never answered until Esc.
 
-**Next on the board: 30.40.0, about half an hour, in this order.**
+**Tonight on the board: 30.63.0, about half an hour, in this order.** Nothing after 30.28.0 has been judged on the board yet.
 
 1. Update from Settings (103), and say whether the mouse comes back by itself (159).
-2. Restart with Log in automatically on (116): no password asked.
-3. Open Weather and Notes, then `sched` right after each (165). Send the photo: this is the lag.
-4. `board` (59), then `gpu bench` (168). Send both.
-5. A mouse and a keyboard over Bluetooth at once (51).
-6. `talk to me` on speakers or headphones (161), then hold Space and ask her something (154).
-7. Ho Ho Horde (180), Voxel (179), Vancouver Vice's steering (160).
-8. Files as icons (174).
+2. The microphone and words while you talk, then Restart with her window open (201). Send what `mic` prints if the bar stays empty.
+3. `talk to me`, then `tell me a joke` (161): any crackle?
+4. Open Weather and Notes, then `sched` right after each (165). Send the photo: this is the lag.
+5. `board` (59), then `gpu bench` (168). Send both.
+6. A mouse and a keyboard over Bluetooth at once (51).
+7. Our apps: Epiphany, Scrounger, Patois (181), Bugle (186), Atlin (195), Trippy (197). Say which shows samples or looks wrong.
+8. Games: Lantern Jack (198), Gastown (199), Ringtails (200), Ho Ho Horde (180), Voxel (179).
 9. `traceroute 1.1.1.1` (173), `netscan` on your router (177), `capture` (178).
-10. If the card has the Bible on it: find words (170) and jump to a chapter (175).
-
-Once 30.41.0 is out, update again and do 181: Epiphany and eight more of our apps are on the Pi. Steps 63 to 65 and 167, and most of 166, then work on the board too, not only in the web demo.
+10. Time left: the rest of the Launchpad's second page (182 to 196).
 
 1. **10.0 on the monitor.** Boot to the tree, then the desktop. `mem` shows heap pages; `cores` lists cores 1 to 3. Settings, About says 10.0.0.
 2. **Screen reader.** Cmd+F5 or `reader on`. Left and Right along the dock are captioned and spoken.
