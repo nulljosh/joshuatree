@@ -31,7 +31,7 @@ static unsigned lo32(const volatile void *p) { return (unsigned)(unsigned long)p
 static unsigned hi32(const volatile void *p) { return (unsigned)((unsigned long long)(unsigned long)p >> 32); }
 static void *dma_alloc(unsigned long n, unsigned long a) { void *p = 0; if (posix_memalign(&p, a < 16 ? 16 : a, n)) abort(); memset(p, 0, n); return p; }
 static void dma_sync(const volatile void *p, unsigned long n) { (void)p; (void)n; }
-''' + defines + "\n" + line("struct ring {") + "\n" + fn("static int ring_init_n(") + fn("static unsigned long ring_push(") \
+''' + defines + "\n" + line("struct ring {") + "\n" + fn("static int ring_init_n(") + fn("static unsigned long ring_push(").replace('__asm__ volatile ("dmb sy" ::: "memory");', "__sync_synchronize();") \
     + block("struct uac {", "\n};") + r'''
 static struct uac uacs[2];
 static unsigned dry, want_seq, heard, wrong;
