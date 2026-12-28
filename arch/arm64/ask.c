@@ -225,9 +225,10 @@ void ask_redraw(void) { if (tui_on) tui_paint(1); else prompt_row(ac->line, ac->
 /* One key event, while the Terminal is in front (Shift always). 1 when it is the editor's. */
 static int stop_flag;        /* the kill switch: Esc, or "stop" and Enter, while the agent loop runs */
 static int is_stop(const char *s, unsigned n) { return n == 4 && s[0] == 's' && s[1] == 't' && s[2] == 'o' && s[3] == 'p'; }
-static char reader_text[192];   /* 10.0.0 audit: the reader's line waits here for ask_poll, never fetched from inside desk.c's tick */
+static char reader_text[300];   /* 40.1.0: from 192, a window is longer than a tile's name */
+static int rd_read, rd_private;    /* 40.1.0: Cmd+F6 asked (1), she is looking (2); the line waiting is a window's words, never kept */   /* 10.0.0 audit: the reader's line waits here for ask_poll, never fetched from inside desk.c's tick */
 int ask_pending(void) { return ac->pending || sam_state || tui_on || pw_on || vm_state >= 5; }   /* 30.20.1: and while what was said is being heard: Esc gives that up, and does not close the Terminal over it */
-int reader_waiting(void) { return reader_text[0] != 0 || talk_n != 0 || vm_state >= 2; }   /* boot.c's idle: a line to speak, so no long sleep first */   /* main.c: a question is running, so Esc is the kill switch and not "back to the desktop" */
+int reader_waiting(void) { return reader_text[0] != 0 || rd_read || talk_n != 0 || vm_state >= 2; }   /* boot.c's idle: a line to speak, so no long sleep first */   /* main.c: a question is running, so Esc is the kill switch and not "back to the desktop" */
 int ask_key(unsigned code, unsigned value) {
     if (code == KEY_LSHIFT || code == KEY_RSHIFT) { shift = value != 0; return 1; }
     if (code == KEY_CAPSLOCK) { if (value) caps = !caps; return 1; }   /* one flip per press */
@@ -997,6 +998,26 @@ static unsigned turn_step;                     /* her answers to this question s
 void see_start(void); int see_ready(void); const char *see_name(void); unsigned see_words(void); const char *see_word_at(unsigned i); int see_show(unsigned i); int see_press(unsigned i); int see_any(void);   /* samsee.h */
 static int see_hold, see_tried, see_ask;                /* a look is under way: 1 for her, 2 for a question the Pi answers; it found nothing, so she is asked */
 void see_act(const char *q, unsigned n) { (void)q; (void)n; see_hold = 1; see_start(); kputs("pi: looking at the screen\n"); result_puts("looked\n"); }
+extern int con_quiet; void uart_puts(const char *s); void uart_putc(char c); void reader_say(const char *t);
+/* 40.1.0: the reader reads the window in front, top to bottom, with her eyes (samsee.h). ponytail: the first 300 letters;
+   reading on from there when somebody asks for it. */
+static void read_poll(void) {
+    if (rd_read == 1) { if (see_hold) return; see_start(); rd_read = 2; }
+    if (!see_ready()) return;
+    rd_read = 0;
+    const char *w = see_name(); unsigned k = see_words(), n = 0;
+    static char t[sizeof reader_text];
+    for (unsigned i = 0; i <= k; i++) {
+        const char *s = i ? see_word_at(i - 1) : w ? w : "No window is open";
+        unsigned l = 0; while (s[l]) l++;
+        if (n + l + 3 > sizeof t) break;
+        for (unsigned j = 0; j < l; j++) t[n++] = s[j];
+        t[n++] = '.'; t[n++] = ' ';
+    }
+    t[n ? n - 1 : 0] = 0;
+    con_quiet = 1; uart_puts("reader read "); uart_puts(t); uart_putc('\n');
+    reader_say(t); rd_private = 1;
+}
 static void see_list(void) {                   /* into the result she gets next, and not onto the Terminal: it can be forty lines */
     const char *w = see_name(); unsigned k = see_words(), i = 0; char d[8];
     capturing = 1;
@@ -1282,13 +1303,14 @@ static void face_tick(void) {   /* ask_poll, 25 times a second while the chat vi
     con_tui_mouth(m = mime_m, mime_w);
     if (m / 25 != last) { last = m / 25; kputs("face: mouth="); kdec((unsigned)m); kputs("\n"); }
 }
-void reader_say(const char *t) { unsigned k = 0; while (t[k] && k + 1 < sizeof reader_text) { reader_text[k] = t[k]; k++; } reader_text[k] = 0; }   /* the newest line wins */
+void reader_say(const char *t) { unsigned k = 0; while (t[k] && k + 1 < sizeof reader_text) { reader_text[k] = t[k]; k++; } reader_text[k] = 0; rd_private = 0; }   /* the newest line wins */
+void reader_read(void) { if (!rd_read) rd_read = 1; }   /* desk.c, Cmd+F6 */
 static void ahead_poll(void);
 static void reader_speak(void) {   /* ask_poll, while Samantha is not mid-turn: one TLS round trip to the service's voice */
     char t[sizeof reader_text]; unsigned k = 0;
     for (; reader_text[k]; k++) t[k] = reader_text[k];
     t[k] = 0; reader_text[0] = 0;
-    voice_keeps = 1; voice_fetch(t, k); voice_keeps = 0;   /* ponytail: a new line blocks the loop for that one round trip, as [[say]] does; a kept one (30.20.0) does not */
+    voice_keeps = !rd_private; voice_fetch(t, k); voice_keeps = 0;   /* a window's words stay off the card */   /* ponytail: a new line blocks the loop for that one round trip, as [[say]] does; a kept one (30.20.0) does not */
 }
 static int speak_direct(const struct samd_service *sv, char *body, unsigned b);   /* hear.h */
 static int svc_short;                               /* hear.h: the last reply came short of what it promised */
@@ -1835,6 +1857,7 @@ void ask_poll(void) {
     if (ac->pending) run_typed();   /* also while she thinks: the wait is the task's */
     if (sam_state) sam_poll();
     else if (!ac->pending && talk_n) talk_poll();
+    else if (!ac->pending && rd_read) read_poll();
     else if (!ac->pending && reader_text[0]) reader_speak();
     else if (!ac->pending) ahead_poll();
     llm_get_poll();                            /* `llm get`, behind all of it */
