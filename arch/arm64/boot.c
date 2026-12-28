@@ -7,6 +7,7 @@
    translates its reports into them). The pointer starts mid-screen; a tablet sets it, a mouse moves it. ---- */
 #include "virtio.h"   /* struct input_event, and the virtio devices (moved to virtio.c in 4.23.2) */
 int ask_key(unsigned code, unsigned value);   /* ask.c: the prompt's line editor */
+int ask_talk_key(int value);                  /* ask.c: F5 held, the talk key */
 int ask_secret(void);                         /* ask.c: the line being typed holds a password */
 int ask_char(unsigned code);                  /* ask.c: a key code as the character it types, Shift included */
 void ask_poll(void);
@@ -214,6 +215,11 @@ void input_event(struct input_event e) {
         ask_key(e.code, e.value);
         con_quiet = 1;
         uart_puts("key 58 "); uart_puts(e.value ? "down\n" : "up\n");
+        return;
+    }
+    if (e.type == 1 && e.code == 63 && !gui_held) {   /* 30.65.0: F5 held talks, over whatever is in front; tapped, it is F5 still (Blackcomb reloads) */
+        if (ask_talk_key(e.value)) ui_key(63);
+        con_quiet = 1; uart_puts("key 63 "); uart_puts(e.value ? "down\n" : "up\n");
         return;
     }
     if (e.type == 1 && e.value && ui_key(e.code)) {                                                      /* Spotlight, the dock keys, F2 and Ctrl+T */

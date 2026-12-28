@@ -121,6 +121,7 @@ static void tui_submit(void);
 static void tui_move(int up);
 static void prompt_row(const char *s, unsigned n);   /* the bottom row: the shell prompt, or the chat view's */
 void tui_log(const char *s);       /* main.c: a line to the UART only */
+int term_front(void);              /* pointer.c: the Terminal is in front */
 int con_rows_total(void);          /* main.c: text rows in the Terminal window, 0 when there is no window to draw in */
 void con_tui_begin(void);
 void con_tui_rows(const char *const *rows, const unsigned char *mine, unsigned n);
@@ -226,7 +227,7 @@ static int stop_flag;        /* the kill switch: Esc, or "stop" and Enter, while
 static int is_stop(const char *s, unsigned n) { return n == 4 && s[0] == 's' && s[1] == 't' && s[2] == 'o' && s[3] == 'p'; }
 static char reader_text[192];   /* 10.0.0 audit: the reader's line waits here for ask_poll, never fetched from inside desk.c's tick */
 int ask_pending(void) { return ac->pending || sam_state || tui_on || pw_on || vm_state >= 5; }   /* 30.20.1: and while what was said is being heard: Esc gives that up, and does not close the Terminal over it */
-int reader_waiting(void) { return reader_text[0] != 0 || talk_n != 0; }   /* boot.c's idle: a line to speak, so no long sleep first */   /* main.c: a question is running, so Esc is the kill switch and not "back to the desktop" */
+int reader_waiting(void) { return reader_text[0] != 0 || talk_n != 0 || vm_state >= 2; }   /* boot.c's idle: a line to speak, so no long sleep first */   /* main.c: a question is running, so Esc is the kill switch and not "back to the desktop" */
 int ask_key(unsigned code, unsigned value) {
     if (code == KEY_LSHIFT || code == KEY_RSHIFT) { shift = value != 0; return 1; }
     if (code == KEY_CAPSLOCK) { if (value) caps = !caps; return 1; }   /* one flip per press */
@@ -1484,6 +1485,7 @@ void menubar_mic(int on);                  /* main.c */
 static int vm_state;                       /* 0 off, 1 one tap seen, 2 second tap down, 3 listening, 4 released: send, 5 her own ears are at it */
 static unsigned vm_t, vm_bar_t, vm_level;
 static int vm_one;                         /* this hold began on an empty line of her window, with no tap before it */
+static int vm_by_key;                      /* this hold is F5 (ask_talk_key), not Space: no typed spaces to take back */
 static short vm_pcm[VM_MAX_SECS * HEAR_HZ]; static unsigned vm_got;   /* 30.20.1: not on the heap, which the desktop goes on using while this is sent */
 /* 30.20.1: what was said goes to the words service beside the desktop (nettask.h), as her answers do. Until now the whole
    desktop stood still from the release to the words: on the board's Wi-Fi that was the machine "stalled" (Joshua, 2026-12-21). */
@@ -1559,7 +1561,7 @@ static int vm_key(unsigned code, unsigned value) {   /* from ask_key, before the
     if (code != KEY_SPACE || ac->pending || sam_state) { if (code != KEY_SPACE && value && vm_state < 3) vm_state = 0; return 0; }
     unsigned now = ticks();
     if (value) {                                                   /* down */
-        if (vm_state == 1 && now - vm_t <= VM_TAP_TICKS) { vm_state = 2; vm_one = 0; vm_t = now; return 0; }   /* the space is typed; swallowed if the hold comes */
+        if (vm_state == 1 && now - vm_t <= VM_TAP_TICKS) { vm_state = 2; vm_one = 0; vm_by_key = 0; vm_t = now; return 0; }   /* the space is typed; swallowed if the hold comes */
         if (vm_state >= 2) return 1;                               /* repeats while held */
         vm_state = 0; return 0;
     }
@@ -1568,14 +1570,30 @@ static int vm_key(unsigned code, unsigned value) {   /* from ask_key, before the
     if (vm_state == 2) { vm_state = 0; return 0; }                /* a quick double tap: two spaces, as typed */
     vm_state = 1; vm_t = now; return 0;
 }
+/* 30.65.0, for 40: F5 held is the talk key, over whatever is in front. Space only reaches her with her window in front, so
+   after "open Notes" a person who cannot type had no way to say "close this". 1: it was only a tap, for whoever has F5. */
+int ask_talk_key(int value) {
+    static unsigned at; static int down;
+    if (value) {
+        if (down) return 0;
+        down = 1; at = ticks();
+        if (!vm_state && !pw_on && !ac->pending && !sam_state) { vm_state = 2; vm_one = 0; vm_by_key = 1; vm_t = at; }
+        return 0;
+    }
+    int tap = down && ticks() - at < VM_HOLD_TICKS;
+    down = 0;
+    if (vm_by_key && vm_state == 3) vm_state = 4;
+    else if (vm_by_key && vm_state == 2) vm_state = 0;
+    return tap;
+}
 static void vm_poll(void) {
     unsigned now = ticks();
     if (vm_state == 2 && now - vm_t >= VM_HOLD_TICKS) {           /* the hold is real */
-        unsigned n = 0; while (n < 2 && ac->len && ac->line[ac->len - 1] == ' ') { ac->len--; n++; }   /* the two taps' spaces */
-        const char *why = !sam_service() && !stt_have() ? "voice: no speech service in this build\n"
-                        : !hear_fake(0, 0) && !usb_mic_ok() ? "voice: no USB microphone found (plug one into the Pi)\n"
-                        : !stt_have() && !net_get_gateway() ? "voice: she needs Wi-Fi to hear you, until her own hearing is on the card\n" : 0;
-        if (why) { if (tui_on) cmd_out = tui_puts; kputs(why); cmd_out = real_puts; vm_state = 0;   /* 30.0.1: in her own window too */ prompt_row(ac->line, ac->len); return; }
+        unsigned n = 0; while (!vm_by_key && n < 2 && ac->len && ac->line[ac->len - 1] == ' ') { ac->len--; n++; }   /* the two taps' spaces */
+        const char *why = !sam_service() && !stt_have() ? "voice: no speech service in this build"
+                        : !hear_fake(0, 0) && !usb_mic_ok() ? "voice: no USB microphone found (plug one into the Pi)"
+                        : !stt_have() && !net_get_gateway() ? "voice: she needs Wi-Fi to hear you, until her own hearing is on the card" : 0;
+        if (why) { if (tui_on) cmd_out = tui_puts; kputs(why); kputs("\n"); cmd_out = real_puts; if (!term_front()) menubar_notify(why + 7); vm_state = 0;   /* 30.0.1: in her own window too */ prompt_row(ac->line, ac->len); return; }
         live_drop(); vm_got = 0; vm_level = 0; live_n = 0; live_t = now;
         talk_hush();                                              /* talked over */
         vm_state = 3; vm_bar_t = now; vm_t = now;
@@ -1603,7 +1621,7 @@ static void vm_poll(void) {
         ear_got = vm_got; ear_done = 0;
         if (vm_got < HEAR_HZ / 4) {   /* 30.20.1: said where she is, not only in the Console behind her window */
             if (tui_on) cmd_out = tui_puts;
-            kputs("hear: heard nothing (hold Space while you talk)\n"); cmd_out = real_puts; vm_state = 0; return;
+            kputs("hear: heard nothing (hold the key while you talk)\n"); cmd_out = real_puts; if (!term_front()) menubar_notify("Heard nothing"); vm_state = 0; return;
         }
         if (stt_have()) { short *to = stt_sound(); for (unsigned i = 0; i < vm_got; i++) to[i] = vm_pcm[i]; vm_state = 5; return; }
         vm_state = 6; vm_bar_t = now; kputs("voice: sending\n"); vm_sending(now);

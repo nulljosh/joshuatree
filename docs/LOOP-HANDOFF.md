@@ -19,10 +19,9 @@ Lessons:
 
 ## Next, in order
 
-1. A talk key that works over any app. Voice only hears with her window in front (`boot.c` sends Space to the app in front), so after "open Notes" a voice-only person is stuck until F2. Proposed: hold F5, the microphone key on a Mac keyboard (Cmd+F5 stays the reader).
-2. 40's gate: a check that walks every app by spoken commands alone, through the voice-mode stand-in (`arm64-voicemode-check.py`). Fix what it cannot drive.
-3. The reader reads more than the dock.
-4. 41 to 50, the table order in `docs/ROADMAP.md`, one MINOR a slice.
+1. 40's gate: a check that walks every app by spoken commands alone, through the voice-mode stand-in (`arm64-voicemode-check.py`). Fix what it cannot drive. The talk key it needs (F5 held) is 30.65.0.
+2. The reader reads more than the dock.
+3. 41 to 50, the table order in `docs/ROADMAP.md`, one MINOR a slice.
 
 ## Restart prompt
 
