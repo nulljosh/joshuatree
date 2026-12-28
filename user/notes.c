@@ -339,10 +339,12 @@ static int chrome_stale JT_DATA = 1, ch_dirty JT_DATA = 0;
 static const char *ch_note JT_DATA = 0;
 
 #define BOX_LABEL "Checklist"
+static const char ED_BTN[3][10] = {BOX_LABEL, "Bold", "Heading"};   /* right to left, along the top; not pointers: apps run position-independent */
+static int ed_btn_x(int i) { int x = (int)win.width - 20; for (int k = 0; k <= i; k++) x -= jt_text_width(JT_FACE_BODY, ED_BTN[k]) + (k ? 24 : 0); return x; }
 static void ed_chrome(void) {
     rect(0, 0, (int)win.width, (int)win.height, BG);
     text(edirty ? "< Notes *" : "< Notes", 20, 4, ACCENT);
-    text(BOX_LABEL, (int)win.width - 20 - jt_text_width(JT_FACE_BODY, BOX_LABEL), 4, ACCENT);
+    for (int i = 0; i < 3; i++) text(ED_BTN[i], ed_btn_x(i), 4, ACCENT);
     if (phone) { jt_osk_draw_dark(&win, dark); if (!ar->osk_said) { ar->osk_said = 1; jt_write(1, "notes: osk shown\n", 17); } }
     else text(note ? note : (edirty ? "Edited, saves by itself" : "Saved"),
               20, (int)win.height - 28, DIM);
@@ -560,9 +562,34 @@ static void ed_list(void) {
     if (ed_box(s)) { ed_remove(s, 4); say("notes: box off", -1); }
     else if (elen + 4 < ED_MAX) { epos = s; ed_insert("[ ] ", 4); epos = at + 4; say("notes: box on", -1); }
 }
+/* 40.3.0: Heading turns the caret's line into "# ", then "## ", then back. */
+static void ed_heading(void) {
+    int s, e, at = epos; ed_snap(0); esel = -1; ed_line_bounds(&s, &e);
+    int h = 0; while (s + h < e && h < 3 && ar->ed[s + h] == '#') h++;
+    if (h && s + h < e && ar->ed[s + h] == ' ') {
+        if (h == 1 && elen + 1 < ED_MAX) { epos = s; ed_insert("#", 1); epos = at + 1; }
+        else { ed_remove(s, h + 1); epos = at - h - 1 < s ? s : at - h - 1; }
+    } else if (elen + 2 < ED_MAX) { epos = s; ed_insert("# ", 2); epos = at + 2; }
+    say("notes: heading", -1);
+}
+/* 40.3.0: Bold puts ** round the selection, or the word at the caret, and takes them off again. */
+static void ed_bold(void) {
+    int s, e, at = epos; ed_snap(0);
+    if (ed_has_sel()) ed_sel_range(&s, &e);
+    else {
+        s = e = epos;
+        while (s > 0 && ar->ed[s - 1] != ' ' && ar->ed[s - 1] != '\n' && ar->ed[s - 1] != '*') s--;
+        while (e < elen && ar->ed[e] != ' ' && ar->ed[e] != '\n' && ar->ed[e] != '*') e++;
+    }
+    esel = -1;
+    if (s >= 2 && e + 2 <= elen && ar->ed[s - 1] == '*' && ar->ed[s - 2] == '*' && ar->ed[e] == '*' && ar->ed[e + 1] == '*') {
+        ed_remove(e, 2); ed_remove(s - 2, 2); epos = at - 2 < 0 ? 0 : at - 2;
+    } else if (elen + 4 < ED_MAX) { epos = e; ed_insert("**", 2); epos = s; ed_insert("**", 2); epos = s == e ? s + 2 : at + 2; }
+    say("notes: bold", -1);
+}
 /* A click in the text: a box is ticked or cleared, anywhere else the caret goes to the nearest letter. */
 static void ed_click(int x, int y) {
-    if (y < ED_TOP) { if (x >= (int)win.width - 40 - jt_text_width(JT_FACE_BODY, BOX_LABEL)) ed_list(); return; }
+    if (y < ED_TOP) { for (int i = 0; i < 3; i++) if (x >= ed_btn_x(i) - 12) { if (i == 0) ed_list(); else if (i == 1) ed_bold(); else ed_heading(); break; } return; }
     ed_layout();
     int l = (y - ED_TOP) / ED_LH + escroll, best = elen, bd = 1 << 30;
     if (l > (int)ar->ll[elen]) l = ar->ll[elen];

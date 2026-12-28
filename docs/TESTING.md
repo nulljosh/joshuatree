@@ -241,5 +241,6 @@ Everything here runs on the Pi by itself (Joshua, 2026-11-30: nothing may need t
 208. **Mailbag (30.70.0).** Sign in to Mail first, then open Mailbag. Read the folders before you press Enter and say what sits in the wrong one. After Enter, check on your phone that the mail is in folders under Mailbag.
 209. **The reader reads a window (40.1.0).** With Wi-Fi on, press Cmd+F5, open Notes, then press Cmd+F6. Say whether she reads what is on it, in an order that makes sense, and where she stops.
 210. **Markdown in Notes (40.2.0).** In a new note type `Shopping`, Enter, `## Food`, Enter, `- bread` and Enter. The heading is bold, the bread has a dot, and a new dot waits. Press Enter again and the dot goes.
+211. **Bold and Heading (40.3.0).** In a note, put the caret in a word and press Bold: the word turns bold. Press it again: plain. Press Heading three times: a heading, a smaller one, then plain.
 
 Steps 1 to 3 are 10.0. Step 4 is 9.0's touch screen. Steps 5 to 9 are the 8.x fixes.

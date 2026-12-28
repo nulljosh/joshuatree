@@ -1,4 +1,4 @@
-# Joshua Tree loop handoff (2026-12-28, 08:10)
+# Joshua Tree loop handoff (2026-12-28, 12:20)
 
 ## What the loop is
 
@@ -6,13 +6,14 @@ Joshua's loop: work Joshua Tree towards 40, 50 and on to 100 (the eras are in `d
 
 ## Where things stand
 
-- Every app is on the Pi and every copy is current. 30.70.0 is released; 40.0.0 (talk first) is in its PR.
+- 40.0.0 (talk first) is released. After it: Cmd+F6 reads the front window (40.1.0), Notes draws Markdown (40.2.0) and has Bold and Heading buttons (40.3.0, in its PR).
 
 ## Next, in order
 
-1. Merge the 40.0.0 PR, then check the release, the live landing page and the major film.
-2. 37 to 39 when their gates pass, then 41 to 50. 100 and the next major are Joshua's call.
-3. Board tests are Joshua's: TESTING 201 to 208.
+1. Merge 40.3.0, then check the release.
+2. 42, Sheets: formulas and charts saved as CSV, one MINOR per slice. Left for 41: heading sizes, italics, links, tables.
+3. 37 to 39 when their gates pass. 100 and the next major are Joshua's call.
+4. Board tests are Joshua's: TESTING 201 to 211.
 
 ## Restart prompt
 
