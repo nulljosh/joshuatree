@@ -650,7 +650,26 @@ void reader_focus(int slot) {   /* keys.c dock_select: the arrows moved the dock
     con_quiet = 1; uart_puts("reader: "); uart_puts(reader_line(slot)); uart_putc('\n');
     reader_slot = slot; reader_at = ticks();
 }
+const char *app_front_title(void);   /* samsee.h */
+/* 30.67.0: and the window that comes to the front is named, however it got there. With only the dock read, a person who
+   cannot see had no way to tell that anything opened, or that it was the thing they asked for. */
+static void reader_window(void) {
+    static char last[16];
+    char t[16] = "";
+    const char *k = settings_live ? "Settings" : brick_live ? "Brick" : clock_live ? "Clock" : browser_live ? "Blackcomb" : calc_front ? "Calculator" : 0;
+    const char *a = app_front_title();
+    if (a) k = a;
+    if (k) rd_put(t, 0, k);
+    unsigned i = 0;
+    while (t[i] && t[i] == last[i]) i++;
+    if (t[i] == last[i]) return;
+    for (i = 0; i < sizeof t; i++) last[i] = t[i];
+    if (!reader_on || !t[0]) return;
+    con_quiet = 1; uart_puts("reader window "); uart_puts(t); uart_putc('\n');
+    reader_say(t);
+}
 void reader_tick(void) {   /* the poll loop: speak the focus once it has rested */
+    reader_window();
     if (reader_slot < 0 || ticks() - reader_at < READER_REST) return;
     int s = reader_slot; reader_slot = -1;
     if (s != dock_sel) return;   /* Return opened it, or Esc let go: nothing to say */
