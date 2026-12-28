@@ -100,6 +100,9 @@ static struct jt_window_info win JT_DATA = {0, 0, 0, 0};
 struct arena { struct nfolder fo[MAX_FOLDERS]; struct nnote no[MAX_NOTES]; struct jt_dirent de[JT_READDIR_MAX]; char buf[512];
     char ed[ED_MAX + 1], undo[ED_MAX + 1]; unsigned short lx[ED_MAX + 1], ll[ED_MAX + 1]; unsigned char adv[96], advb[96]; char query[QUERY_MAX + 1], look[640]; int looked; char clip[CLIP_MAX]; int osk_said; unsigned char st[ED_MAX + 1]; };
 static struct arena *ar JT_DATA = 0;
+#ifdef __aarch64__
+static struct arena arena_bss;   /* 40.4.0: in the zeroed pool, so a build whose arena no longer fits it fails to link */
+#endif
 static int nfo JT_DATA = 0, nno JT_DATA = 0;
 static int fsel JT_DATA = 0, nsel JT_DATA = 0;
 static int focus JT_DATA = 1;   /* 0 folders, 1 notes */
@@ -792,7 +795,11 @@ __attribute__((section(".text.start"), used))
 void _start(int argc, char **argv) {
     phone = argc > 1 && seq(argv[1], "phone");
     if (jt_window_open_hires(&win) != 0 || !win.pixels) { jt_write(2, "notes: no window\n", 17); jt_exit(1); }
+#ifdef __aarch64__
+    ar = &arena_bss;
+#else
     ar = (struct arena *)(((unsigned)_user_end + 15u) & ~15u); /* past the image, inside the 128KB window */
+#endif
     for (int c = 32; c < 127; c++) { char g[2] = {(char)c, 0}; ar->adv[c - 32] = (unsigned char)jt_text_width(JT_FACE_BODY, g); ar->advb[c - 32] = (unsigned char)jt_text_width(JT_FACE_BOLD, g); }
     ar->adv[0] = (unsigned char)(ar->adv[0] ? ar->adv[0] : 4); ar->advb[0] = (unsigned char)(ar->advb[0] ? ar->advb[0] : 4);
     ar->looked = -1; ar->query[0] = 0;

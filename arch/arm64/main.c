@@ -217,7 +217,7 @@ static unsigned long *heap_pte(unsigned slot, unsigned long pg) { return &hl3[sl
 #define UP_KERN  0x4000UL   /* a page in the same arena that only EL1 may touch */
 #define UP_ASTACK 0x200000UL /* 26.23.0: was 0x100000, moved up for a 1.9 MiB image. The app's stack: APP_STACK_PAGES pages (M3e: minimp3 keeps about 16 KB of scratch there), nothing mapped below them */
 #define APP_STACK_PAGES 256 /* 22.2.0: 1 MiB, down from UP_ASTACK + 1 MiB (16 pages, 64 KB, before): Lua's tests recurse ~200 C calls deep */
-#define APP_ZERO_PAGES  8   /* zeroed pages after the image (and the rest of its last page): the pool user/calendar.c keeps its events in, and user/notes.c its 28 KB arena (M3d) */
+#define APP_ZERO_PAGES  16  /* zeroed pages after the image (and the rest of its last page). 8 until 40.4.0, when Notes' arena had outgrown them: the pool user/calendar.c keeps its events in, and user/notes.c its 28 KB arena (M3d) */
 #define UAPP_MAX UIMG_MAX   /* the largest image user_load takes, and what user_c.ld asserts (uimg.h) */
 _Static_assert(UP_APP_LO + UAPP_MAX + APP_ZERO_PAGES * 4096 <= UP_ASTACK, "the biggest image and its zeroed pages end below the app stack");
 #define UP_WIN   0x300000UL /* M3c part 2: the app's window buffer, read-write and never executable, from the stack's end to the arena's: 13 MiB
