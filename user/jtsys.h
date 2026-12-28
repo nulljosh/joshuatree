@@ -303,6 +303,20 @@ static inline int jt_proc_end(unsigned pid)                       { return jt_sy
 #define JT_PLEDGE_UI    32u   /* a window and its events, text, audio, clipboard, notices, printing, Mail's sheet, held keys */
 #define JT_PLEDGE_UNVEIL 64u  /* unveil itself */
 #define JT_PLEDGE_ALL  127u
+#define JT_PLEDGE_MIC  128u   /* 30.62.0: listen; a built-in app that asks for it has it, a card app never does */
+/* 30.62.0, Pi only: write down what the microphone hears, on this computer (arch/arm64/listen.h). (op, buf): 0 looks, 1 starts, 2 stops.
+   Start answers 0 or why not: -ENODEV (-19) no microphone, -ENOENT (-2) the model is not on the card yet, -ENOMEM (-12) too little
+   memory, -EBUSY (-16) somebody else is listening. After a stop words may still come: look until state is 0 or less. */
+#define JT_SYS_LISTEN 424
+struct jt_hear {
+    int state;                /* 1 recording, 2 stopped and still writing, 0 idle; or why a start would fail; or how the recording ended: -ENOSPC (-28) too far behind, -EIO (-5) the model is damaged, -19 the microphone came out */
+    unsigned level;           /* 0 to 32767, how loud it is now */
+    unsigned got, all;        /* state -2: KB of the model that have come, of how many; 0 when it is not on its way */
+    char words[1008];         /* what was heard since the last look, ASCII, 0 at the end */
+};
+static inline int jt_hear_look(struct jt_hear *h) { return jt_syscall(JT_SYS_LISTEN, 0, (jt_arg)h, 0); }
+static inline int jt_hear_start(void) { return jt_syscall(JT_SYS_LISTEN, 1, 0, 0); }
+static inline int jt_hear_stop(void) { return jt_syscall(JT_SYS_LISTEN, 2, 0, 0); }
 /* 26.23.0, Pi only (-ENOSYS on i386): the page Blackcomb shows, kept running (user/qjs_pi.c). Only the program webjs.c
    started for the page may call it, -EPERM for any other. JT_SYS_PAGE (op, a, b):
    JT_PAGE_MAP (table, n): the page's pictures, at most JT_PAGE_PICS, each w x h pixels of 0xAARRGGBB `off` bytes into one buffer

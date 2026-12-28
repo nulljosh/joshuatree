@@ -55,3 +55,12 @@ namespace_id = "1603"
   [ratelimits.simple]
   limit = 3
   period = 60
+
+# Per-IP limit on GET /api/davey (worker.js's handleDavey): 5 a minute. The route refuses (503) when this binding is missing.
+[[ratelimits]]
+name = "DAVEY_RATE_LIMITER"
+namespace_id = "1604"
+
+  [ratelimits.simple]
+  limit = 5
+  period = 60

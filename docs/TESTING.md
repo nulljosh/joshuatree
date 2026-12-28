@@ -236,5 +236,7 @@ Everything here runs on the Pi by itself (Joshua, 2026-11-30: nothing may need t
 203. **The talk key (30.65.0).** With the USB microphone in and her window closed, hold F5, say "open notes", let go. Then hold F5 again and say "close this". Both should happen and she should answer aloud. On a Mac keyboard say whether F5 does it or needs Fn.
 204. **Every app by voice (30.66.0).** Holding F5 each time: "open settings", "close this", then the same with Blackcomb, Calculator and Clock. Each should close. Say any app name she mishears.
 205. **The reader names windows (30.67.0).** Press Cmd+F5, then open Notes, Settings and Blackcomb. Each name should be spoken once. Say if it talks over anything you wanted to hear.
+206. **Davey (30.61.0).** Open it, type a line like `[Go]` and watch it draw. Press Tab, describe a screen ("a settings screen") and press Enter; Ctrl+Z should bring yours back. Say how long the drawing takes and whether what comes back is any good.
+207. **Echo (30.62.0).** With a USB microphone in, open it, press Space and talk for a minute with ordinary pauses. Words should start to show a few seconds in, while you still talk. The Terminal says `listen:` with how long each piece took: write down one or two. Say whether the words are right, and whether the mouse stays smooth.
 
 Steps 1 to 3 are 10.0. Step 4 is 9.0's touch screen. Steps 5 to 9 are the 8.x fixes.

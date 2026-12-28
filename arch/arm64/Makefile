@@ -112,9 +112,9 @@ sam_cfg.h: sam_cfg.sh FORCE
 	@./sam_cfg.sh
 wifi_cfg.h: wifi_cfg.sh FORCE
 	@./wifi_cfg.sh
-ask.o: ask.c samvoice.h hear.h home.h samdirect.h samlocal.h samapps.h samknow.h samplan.h samset.h setting_keys.h sam_cfg.h tls.h ../../drivers/http.h ../../drivers/net.h
+ask.o: ask.c listen.h hearcut.h stt.h samvoice.h hear.h home.h samdirect.h samlocal.h samapps.h samknow.h samplan.h samset.h setting_keys.h sam_cfg.h tls.h ../../drivers/http.h ../../drivers/net.h
 	$(NETCC) -c ask.c -o $@
-pi-ask.o: ask.c samvoice.h hear.h home.h samdirect.h sam_cfg.h tls.h ../../drivers/http.h ../../drivers/net.h
+pi-ask.o: ask.c listen.h hearcut.h stt.h samvoice.h hear.h home.h samdirect.h sam_cfg.h tls.h ../../drivers/http.h ../../drivers/net.h
 	$(NETCC) -DPI_BUILD -c ask.c -o $@
 ttf.o: ../../drivers/ttf.c
 	$(FPCC) -c $< -o $@
@@ -232,7 +232,7 @@ user.o: user.S
 # mp3.c (minimp3) does its sums in floating point, so it alone is built without -mgeneral-regs-only (UFPCC); EL0 may use
 # the FPU and vectors.S keeps an app's FP registers across every call and park. The kernel stays integer-only.
 # userapps.S bakes the images in with .incbin and lists them; a new app is a name in UAPPS and a row there.
-UAPPS = hello calendar notes music books finder mail weather stocks reminders mines toroid hamurabi keyrate solitaire paddle bricks depths snake chess movies photos coda vice activity voxel hohohorde epiphany scrounger patois kernel melete fieldbook airwell portfolio contacts eponym pan plain elah bugle cartons costanza sighting talli comfrey doorstock flamingo atlin temida trippy lantern gastown ringtails lua qjs pith
+UAPPS = hello calendar notes music books finder mail weather stocks reminders mines toroid hamurabi keyrate solitaire paddle bricks depths snake chess movies photos coda vice activity voxel hohohorde epiphany scrounger patois kernel melete fieldbook airwell portfolio contacts eponym pan plain elah bugle cartons costanza sighting talli comfrey doorstock flamingo atlin temida trippy lantern gastown ringtails davey echo lua qjs pith
 USEROBJ = user.o userapps.o
 UCC = clang -target aarch64-none-elf -ffreestanding -fno-stack-protector -mgeneral-regs-only -mstrict-align -fPIE -fdirect-access-external-data -fno-builtin -fno-asynchronous-unwind-tables -Os -Wall -Wextra -I../../user
 UFPCC = $(filter-out -mgeneral-regs-only,$(UCC))
@@ -272,6 +272,8 @@ uapp_pan.o: ../../user/pan.c ../../user/jtsys.h $(UJT)/text.h $(UJT)/hires.h $(U
 # 30.58.0: Lantern Jack steers and moves in float.
 uapp_lantern.o: ../../user/lantern.c ../../user/lantern_sim.h ../../user/jtsys.h $(UJT)/text.h $(UJT)/hires.h $(UJT)/maths.h
 	$(UFPCC) -fno-math-errno -c $< -o $@
+uapp_davey.o: ../../user/davey_sim.h
+uapp_echo.o: $(UJT)/json.h
 # 30.60.0: Ringtails runs and jumps in float.
 uapp_ringtails.o: ../../user/ringtails.c ../../user/ringtails_sim.h ../../user/jtsys.h $(UJT)/text.h $(UJT)/hires.h $(UJT)/maths.h
 	$(UFPCC) -fno-math-errno -c $< -o $@

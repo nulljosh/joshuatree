@@ -97,6 +97,8 @@ static int load(void) {
 /* ---- her hearing (28.1.0), stt.c: its own piece of that memory, the last of it, when there is enough for both ---- */
 static int ears, deaf;                  /* it is open; deaf: the file is damaged */
 static unsigned char *stt_memory(void) { unsigned long top = model_top(); return top > AT && top - AT >= 2 * STT_ROOM ? (unsigned char *)(top - STT_ROOM) : 0; }
+#define STT_WORK (STT_ROOM - STT_SOUND - TAPE_N * 2ul)   /* 30.62.0: the numbers' part; the tape lies between them and the sound */
+short *stt_tape(void) { unsigned char *m = stt_memory(); return m ? (short *)(void *)(m + STT_WORK) : 0; }
 short *stt_sound(void) { unsigned char *m = stt_memory(); return m ? (short *)(void *)(m + STT_ROOM - STT_SOUND) : 0; }
 void stt_drop(void) { ears = deaf = 0; }   /* another file is on its way */
 int stt_have(void) { return ears || (!deaf && stt_memory() && model_on_card(STT_FILE)); }
@@ -104,7 +106,7 @@ int stt_loaded(void) { return ears; }
 int stt_words(unsigned n, char *out, unsigned cap, struct stt_stat *st) {   /* what is in stt_sound(), as words */
     if (!ears) {
         unsigned char *m = stt_memory(); unsigned size = 0; if (!m) return -2;
-        int r = model_read(STT_FILE, 0x5453544A, m, STT_ROOM - STT_SOUND, 1, &size); if (!r) r = stt_open(m, STT_ROOM - STT_SOUND, size);
+        int r = model_read(STT_FILE, 0x5453544A, m, STT_WORK, 1, &size); if (!r) r = stt_open(m, STT_WORK, size);
         deaf = r == -3; if (r) return r;
         ears = 1;
     }
