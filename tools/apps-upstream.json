@@ -137,8 +137,8 @@
     "melete": {
       "file": "user/hikko.c",
       "repo": "nulljosh/melete",
-      "synced": "bd092008ee2fe69f901b20944f9d4b72e2b23014",
-      "date": "2026-12-21",
+      "synced": "1001427e975113a98d34ff727b6d1c8e82cff339",
+      "date": "2026-12-28",
       "shown": "Melete",
       "note": "Audited 2026-12-21: /api/hikko still serves the forum's live top twelve after its move from Supabase to spark-api. Its one vote a person, briefs and accounts stay on the web. The copy is user/hikko.c; shown as Melete since 30.21.0 (it was Thinkpond, and every older name still opens it). Baseline: the upstream commit on the day the copy last took its work, not yet read change by change",
       "product": "Melete",
@@ -279,8 +279,8 @@
     "comfrey": {
       "file": "user/comfrey.c",
       "repo": "nulljosh/comfrey",
-      "synced": "f0dc77abe4c8ba09dc421212b6a6fb12fdceab41",
-      "date": "2026-12-26",
+      "synced": "b3f04a00ecc58c050c6435069349d4f0b7b751d1",
+      "date": "2026-12-28",
       "shown": "Comfrey",
       "note": "30.51.0: written for the Pi, with Comfrey's own habits, points, substances and warnings (user/comfrey_data.h, made by tools/gen/comfrey-data.mjs). Lacks the drawn maps, the face scan, medications, labs and vitals, notes on a dose, other units and sync.",
       "product": "Comfrey",

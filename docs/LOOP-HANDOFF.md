@@ -8,11 +8,11 @@ Joshua's loop: work Joshua Tree towards 40, 50 and on to 100 (the eras are in `d
 
 - 30.67.0 is released. 40.0.0 is committed on local branch `release-40` (a6722ab9), not pushed.
 - Joshua, 2026-12-28: catch up every copied app before 40 ships. Do not push `release-40` until then.
-- Branch `app-catchup` (local, e4413ce4): nine of the 32 behind apps had nothing to port and are bumped.
+- Branch `app-catchup` (local, e4413ce4): nine of the 32 behind apps had nothing to port and are bumped. Airwell is ported (e28d78d3), PC screenshots passed; screenshot it in Pi dark mode before the PR. Comfrey and Melete are bumped too.
 
 ## Next, in order
 
-1. Port what is left, content first, several apps a PR (jt-sync): elah, keyrate, talli, sighting, epiphany, kernel, nimble, melete, scrounger, stormy, tocks, airwell, comfrey, doorstock, toroid, jmux, portfolio, trippy, ringtails, vancouvervice, hohohorde, then whatever `python3 tools/app-drift.py` still names (fieldbook).
+1. Port what is left, content first, several apps a PR (jt-sync), with QEMU screenshots looked at, ship only A+: elah (engravings), talli, sighting, epiphany, kernel, nimble, scrounger, tocks, doorstock, jmux, portfolio, trippy, ringtails, vancouvervice, hohohorde, then whatever `python3 tools/app-drift.py` still names (fieldbook).
 2. Davey and Echo (PR 1564, conflicting) and Mailbag (local branch `pi-mailbag`).
 3. Rebase `release-40`, push, PR, auto-merge, check the release and the live landing.
 4. After 40: 37 to 39 when their gates pass, then 41 to 50.
