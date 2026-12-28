@@ -1,4 +1,4 @@
-# Joshua Tree loop handoff (2026-12-28, 01:25)
+# Joshua Tree loop handoff (2026-12-28, 02:10)
 
 ## What the loop is
 
@@ -6,7 +6,7 @@ Joshua's loop: work Joshua Tree towards 40, 50 and on to 100 (the eras are in `d
 
 ## Where things stand
 
-**Resume here (2026-12-28, 01:25).** Released: 30.64.0, the screen reader learns the dock ahead. Nothing after 30.28.0 has been judged on the real board. 30.65.0, hold F5 to talk over any app (a tap still reloads in Blackcomb), is in its own PR on branch `talk-key` with auto-merge on. Turing's speech-to-text limit was raised to 30 a minute and deployed (not a joshuatree change). `docs/TESTING.md` opens with tonight's board list. PR 1564 (Davey and Echo, another session's) conflicts and needs a version above 30.65.0. 40, 50 and 100 are majors: Joshua decides them, and their gates need the board.
+**Resume here (2026-12-28, 02:10).** Released: 30.65.0, hold F5 to talk over any app. 30.66.0 is in its own PR (branch `voice-walk`): every app opens and closes by voice, the kernel's own windows too, and `arm64-voice-walk-check.py` is 40's gate. Whether that makes 40 is Joshua's call, and the board has judged nothing after 30.28.0. Turing's speech-to-text limit was raised to 30 a minute and deployed (not a joshuatree change). `docs/TESTING.md` opens with tonight's board list. PR 1564 (Davey and Echo, another session's) conflicts and needs a version above 30.66.0. 40, 50 and 100 are majors: Joshua decides them, and their gates need the board.
 
 Lessons:
 - A fetch stopped part-way (`nettask_stop`) or a dropped connection comes back from `tls_ask` as a short reply that looks fine. Check `net_abort` and `Content-Length` before keeping anything from it (30.64.0).
@@ -20,13 +20,13 @@ Lessons:
 
 ## Next, in order
 
-1. 30.65.0 merges and releases.
-2. 40's gate: a check that walks every app by spoken commands alone, through the voice-mode stand-in (`arm64-voicemode-check.py`). Fix what it cannot drive. The talk key it needs (F5 held) is 30.65.0. 40 itself is Joshua's call.
+1. 30.66.0 merges and releases.
+2. Tell Joshua 40's check passes, and keep going while the call is his.
 3. The reader reads more than the dock.
 4. 41 to 50, the table order in `docs/ROADMAP.md`, one MINOR a slice.
 
 ## Restart prompt
 
 ```
-/loop towards version 40-50 and 100 in joshuatree. Each tick: check ~/.claude/usage.json; if the session is past 95% wait for its reset; if weekly is past 95% stop (Joshua, 2026-12-20). Start from "Resume here" in docs/LOOP-HANDOFF.md, then Next, in order. Check the state of the 30.65.0 PR (branch talk-key) first. One PR at a time, every check from CLAUDE.md before it, auto-merge, then the release and the live landing checked. Majors (40, 50, 100) are Joshua's call: stop at a major gate and report. Never pause early; start the next item straight after a release. ultrathink
+/loop towards version 40-50 and 100 in joshuatree. Each tick: check ~/.claude/usage.json; if the session is past 95% wait for its reset; if weekly is past 95% stop (Joshua, 2026-12-20). Start from "Resume here" in docs/LOOP-HANDOFF.md, then Next, in order. Check the state of the 30.66.0 PR (branch voice-walk) first. One PR at a time, every check from CLAUDE.md before it, auto-merge, then the release and the live landing checked. Majors (40, 50, 100) are Joshua's call: stop at a major gate and report. Never pause early; start the next item straight after a release. ultrathink
 ```
