@@ -153,6 +153,14 @@ static void type_tick(void) {
    app's name, or 0 with no app in front. */
 static const char *see_front(int *slot) { static char t[16]; int s = see_app(); if (s < 0 || !apps[s].cur) return 0; app_title(apps[s].cur, t); *slot = s; return t; }
 const char *see_close(void) {
+    /* 30.66.0: the kernel's own windows too. Without this "close this" left a person who cannot type inside Settings for good. */
+    if (!app_front) {
+        if (settings_live) { settings_close(); return "Settings"; }
+        if (brick_live) { brick_close(); return "Brick"; }
+        if (clock_live) { clock_close(); return "Clock"; }
+        if (browser_live) { browser_close(); return "Blackcomb"; }
+        if (calc_front) { calc_close(); return "Calculator"; }
+    }
     int s; const char *t = see_front(&s); if (!t) return 0;
     struct app *was = ap; ap = &apps[s]; app_push(2, 16, -16); if (!app_close_at) app_close_at = cnt_now() + cnt_hz() / 4; ap = was;
     con_quiet = 1; uart_puts("see: closing "); uart_puts(t); uart_putc('\n');
