@@ -238,5 +238,6 @@ Everything here runs on the Pi by itself (Joshua, 2026-11-30: nothing may need t
 205. **The reader names windows (30.67.0).** Press Cmd+F5, then open Notes, Settings and Blackcomb. Each name should be spoken once. Say if it talks over anything you wanted to hear.
 206. **Davey (30.61.0).** Open it, type a line like `[Go]` and watch it draw. Press Tab, describe a screen ("a settings screen") and press Enter; Ctrl+Z should bring yours back. Say how long the drawing takes and whether what comes back is any good.
 207. **Echo (30.62.0).** With a USB microphone in, open it, press Space and talk for a minute with ordinary pauses. Words should start to show a few seconds in, while you still talk. The Terminal says `listen:` with how long each piece took: write down one or two. Say whether the words are right, and whether the mouse stays smooth.
+208. **Mailbag (30.70.0).** Sign in to Mail first, then open Mailbag. Read the folders before you press Enter and say what sits in the wrong one. After Enter, check on your phone that the mail is in folders under Mailbag.
 
 Steps 1 to 3 are 10.0. Step 4 is 9.0's touch screen. Steps 5 to 9 are the 8.x fixes.

@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from restyle_icons import squircle_path, HL_WIDTH, HL_ALPHA, HL_FADE  # single source of truth for the shared shape/light
 
 # art/icons name -> repo folder
-FLEET = {"epiphany": "epiphany", "curbfind": "curbfind", "bookrank": "bookrank", "tonchi": "patois", "hikko": "thinkpond",
+FLEET = {"mailbag": "mailbag", "epiphany": "epiphany", "curbfind": "curbfind", "bookrank": "bookrank", "tonchi": "patois", "hikko": "thinkpond",
          "quotes": "quotestreak", "keyrate": "keyrate", "toroid": "conway", "fieldbook": "fieldbook", "windgate": "airwell", "eponym": "eponym", "pan": "pan", "plain": "plain:brand/icon.svg", "elah": "elah", "bugle": "bugle", "cartons": "cartons", "costanza": "costanza", "sighting": "sighting", "talli": "talli", "comfrey": "comfrey", "doorstock": "doorstock", "flamingo": "flamingo:web/brand/icon.svg", "atlin": "atlin", "temida": "temida:brand/icon-tile.svg", "trippy": "trippy:brand/icon-tile.svg", "lantern": "dusk", "gastown": "gastown", "ringtails": "ringtails:godot/icon.svg", "davey": "davey", "echo": "echo"}   # 7.7.0: Samantha's dock icon is authored in restyle_icons.py (her glasses), no longer imported from Turing
 
 # Dock tile color per app. Most projects ship a near-black tile, so eight of
@@ -33,7 +33,8 @@ TILE = {"epiphany": "#D6DEE6", "curbfind": "#C8644F", "bookrank": "#3E5C86", "to
 
 
 CROP = {"ringtails": "100 100 824 824", "lantern": "96 96 832 832"}   # art drawn as a tile with a margin of its own: take only the tile
-RECOLOR = {"echo": {'rx="225"': 'rx="0"'},   # 30.62.0: its own rounded corners would sit inside ours
+RECOLOR = {"mailbag": {'rx="224"': 'rx="0"'},   # 30.70.0: its own rounded corners would sit inside ours
+           "echo": {'rx="225"': 'rx="0"'},   # 30.62.0: its own rounded corners would sit inside ours
            "davey": {'rx="224"': 'rx="0"'},   # 30.61.0: its own rounded corners would sit inside ours
            "ringtails": {'rx="185"': 'rx="0"', "#6a3fd0": "#16305e", "#ff5a86": "#2f6fc4", "#c56bff": "#ffc52e", "#2ed6c8": "#4fd16b"},   # 30.60.0: its own margin and corners, and a purple and teal party
            "gastown": {'rx="224"': 'rx="0"'},   # 30.59.0: its own rounded corners would sit inside ours

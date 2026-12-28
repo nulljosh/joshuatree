@@ -404,6 +404,9 @@ int userrun_wait(const char *name, unsigned n, const char *words, unsigned wn, u
 #define JT_SYS_THEME 418        /* 18.15.0: the theme showing (settings.c's ui_theme), 1 Dark, as the return value */
 #define JT_SYS_PROCS 419        /* 20.1.0: Activity's list, a struct jt_proc per app (procs_fill) */
 #define JT_SYS_PROC_END 420     /* 20.1.0: Activity's End button: (pid) ends that app before its next turn */
+#include "../../user/mailbag_abi.h"
+#define JT_SYS_MAILBAG 425      /* 30.70.0: mailbag.h */
+long mailbag_call(unsigned long op, struct jt_mailbag *out);
 #define JT_SYS_LISTEN 424       /* 30.62.0: listen.h */
 long listen_call(unsigned long op, unsigned long buf, unsigned slot); void listen_gone(unsigned slot);
 #define JT_SYS_PLEDGE 421       /* 23.1.0: (promises) see pledge_need */
@@ -891,6 +894,7 @@ static void th_exit(unsigned long status) {   /* JT_SYS_THREAD_EXIT: this thread
 #define PL_UI 32u
 #define PL_UNVEIL 64u
 #define PL_ALL 127u
+#define PL_MAIL 256u  /* 30.70.0: reading and filing the real inbox (mailbag.h). Not in PL_ALL, as the microphone is not */
 #define PL_MIC 128u   /* 30.62.0: the microphone (listen.h). Not in PL_ALL: a card app cannot listen, only a built-in whose own code asks */
 static unsigned pledge_need(unsigned long n, unsigned long a1) {
     switch (n) {
@@ -910,6 +914,7 @@ static unsigned pledge_need(unsigned long n, unsigned long a1) {
     case JT_SYS_NOTIFY: case JT_SYS_PRINT: case JT_SYS_MAIL: case JT_SYS_HELD: return PL_UI;
     case JT_SYS_UNVEIL: return PL_UNVEIL;
     case JT_SYS_LISTEN: return PL_MIC;
+    case JT_SYS_MAILBAG: return PL_MAIL;
     }
     return 0;
 }
@@ -1081,6 +1086,7 @@ void exc_el0_sync(struct frame *f, const unsigned long *fp) {   /* fp: the app's
             else if (n == JT_SYS_PROC_END) r = proc_end((unsigned)a0);
             else if (n == JT_SYS_PLEDGE) r = pledge_set(a0);
             else if (n == JT_SYS_LISTEN) r = !a0 && ((f->x[1] & 3) || !user_writable(f->x[1], 1024)) ? -14 : listen_call(a0, f->x[1], ap->slot);   /* 30.62.0 */
+            else if (n == JT_SYS_MAILBAG) r = (f->x[1] & 3) || !user_writable(f->x[1], sizeof(struct jt_mailbag)) ? -14 : mailbag_call(a0, (struct jt_mailbag *)f->x[1]);   /* 30.70.0 */
             else if (n == JT_SYS_PAGE) r = app_page(a0, f->x[1], f->x[2]);   /* 26.23.0 */
             else r = ufile_syscall(n, a0, f->x[1], f->x[2]);   /* M3d: the file calls; -ENOSYS (-38) for every number the ARM kernel does not answer yet, JT_SYS_AUDIO_RECORD (394) among them */
             if (n != JT_SYS_READ && n != JT_SYS_AUDIO && n != JT_SYS_TEXT2 && n != JT_SYS_HELD && n != JT_SYS_THEME && n != JT_SYS_PAGE && !(n == JT_SYS_LISTEN && !a0)) svc_log(n, a0, r);   /* a read is every few hundred bytes of a file, audio a hundred calls a second, the theme every idle pass: the UART would drown */

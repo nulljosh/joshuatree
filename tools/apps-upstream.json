@@ -385,6 +385,16 @@
       "note": "30.62.0: record, live words, history, search and copy, heard by the Pi's own model. Lacks calls, summaries, files, other languages and playback.",
       "product": "Echo",
       "pi": true
+    },
+    "mailbag": {
+      "file": "user/mailbag.c",
+      "repo": "nulljosh/mailbag",
+      "synced": "e102386db26ffb2157fd15989b8ddcde154f622f",
+      "date": "2026-12-28",
+      "shown": "Mailbag",
+      "note": "30.70.0: the newest 200 sorted by worker.js's own rules, the machine mail filed with UID MOVE. Lacks the model pass, delete, unsubscribe, merge and Gmail sign-in.",
+      "product": "Mailbag",
+      "pi": true
     }
   },
   "ours": [

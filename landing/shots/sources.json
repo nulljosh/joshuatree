@@ -1,11 +1,11 @@
 {
-  "app-calendar": "0be40612c00af8ec",
-  "app-chess": "abfdce359d9f0ecc",
-  "app-hamurapi": "ebacb30dd1e2595c",
-  "app-notes": "887646ff776688b7",
-  "app-solitaire": "db9824f33df9e439",
-  "app-stocks": "2ee7d6088ce518bf",
-  "app-terminal": "2badee56dabe9850",
-  "app-weather": "9b416e9f14397f3e",
-  "desktop-apps": "c158ed82272985b4"
+  "app-calendar": "e98cd0833b57608e",
+  "app-chess": "5249fd482d8be242",
+  "app-hamurapi": "bfd48036bb783b9c",
+  "app-notes": "f39f70e717f8fa27",
+  "app-solitaire": "d20c530fa4948b26",
+  "app-stocks": "83743bf638beb9f5",
+  "app-terminal": "040e472167ffb43c",
+  "app-weather": "73bc426d06f2de6d",
+  "desktop-apps": "a48a1bd2d2e644d0"
 }
