@@ -1403,7 +1403,7 @@ p,li,.sub{text-wrap:pretty}
   function show() { btn.classList.toggle('paused', held); btn.setAttribute('aria-label', held ? 'Play the film' : 'Pause the film'); }
   function run() {
     if (held || !inView || busy) { film.pause(); return; }
-    if (!film.src) film.src = matchMedia('(max-width: 900px)').matches ? 'hero/demo-phone.mp4?v=f98da2afa6' : 'hero/demo.mp4?v=d1ebe0d1fe';
+    if (!film.src) film.src = matchMedia('(max-width: 900px)').matches ? 'hero/demo-phone.mp4?v=1eeade5bdd' : 'hero/demo.mp4?v=9b7d8b3996';
     film.play().catch(function (e) { if (e.name === 'NotAllowedError') { held = true; show(); } });   // a browser that blocks autoplay: the button starts it. Scrolled past while it loads is no such block
   }
   film.addEventListener('playing', function () { film.classList.add('on'); });
