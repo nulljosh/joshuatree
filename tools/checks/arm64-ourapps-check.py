@@ -155,11 +155,11 @@ def without():
         n = p.open("epiphany")
         check("with no network Epiphany is told so at once and keeps its samples", p.wait("epiphany: fetch -19", 10, n) and p.wait("epiphany: offline 0", 3, n), p.out()[n:])
         p.key("esc"); p.wait("M3c app epiphany exit 0", 5, n)
-        n = p.open("airwell"); ok = p.wait("M3c window airwell first frame", 10, n); time.sleep(.3); p.key("spc")
+        n = p.open("airwell"); ok = p.wait("M3c window airwell first frame", 10, n); time.sleep(.3); p.key("g"); guided = p.wait("windgate: guided Body scan", 5, n); p.key("spc")   # the sitting's line draws on the Pi too
         begun = p.wait("windgate: running at", 5, n); t0 = time.time()
         turned = p.wait("phase hold", 9, n) or p.wait("round 0 at 4000", 1, n); took = time.time() - t0
         time.sleep(.3); p.shot("airwell"); p.key("esc")
-        check("Airwell opens, breathes on time with no clock set, and closes (%.1f s)" % took, ok and begun and turned and 3 < took < 7 and p.wait("M3c app airwell exit 0", 5, n), p.out()[n:])
+        check("Airwell opens, breathes on time with no clock set, and closes (%.1f s)" % took, ok and begun and turned and guided and 3 < took < 7 and p.wait("M3c app airwell exit 0", 5, n), p.out()[n:])
         check("nothing crashed with no network", "KERNEL CRASH" not in p.out(), p.out())
     finally: p.q.kill(); p.q.wait()
 
