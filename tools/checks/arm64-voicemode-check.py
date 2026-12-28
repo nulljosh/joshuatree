@@ -8,6 +8,8 @@ as "hi" alone. 30.19.0: a question she heard is answered out loud (/api/speak ge
 typed one is not until `/voice on`; 30.29.2: in her window too it is double-tap and hold (Joshua), and it hushes her in the middle of a clip.
 30.20.1: the words service is slow, as on the board's Wi-Fi: a key pressed while it has the recording is taken at once, the bottom row says
 it is being sent, and Esc gives it up with nothing asked. Until then the desktop stood still from the release to the words.
+30.61.1: the words so far are on the UART while Space is still held, the release asks her only once with all of it, and Restart
+is confirmed with her window open.
 Discriminating: hear_net called in one go from vm_poll and the key waits for the service. talk_begin never told the question was heard, or the hush left out, and a named case fails. A quick double tap without the hold stays two spaces. Skips where clang, ld.lld, openssl or qemu is missing.
 Usage: tools/checks/arm64-voicemode-check.py   (from the repo root)
 """
@@ -135,6 +137,19 @@ try:
     while busy[0]: time.sleep(0.1)
     time.sleep(1.5); slow[0] = 0
     check("Esc gives it up, and nothing is asked", "hear: stopped" in gone and not calls and "you: " not in b.uart()[n:], repr(calls) + b.uart()[n:][-300:])
+    # words while the key is still down
+    del calls[:]; del heard[:]; n, k = len(b.uart()), b.uart().count("voice: listening"); d = b.uart().count("DONEWORD")
+    space(True); time.sleep(0.05); space(False); time.sleep(0.1); space(True); b.wait_for("voice: listening", 5, k + 1)
+    live = b.wait_for("voice: so far: tell me a joke", 12); held = b.uart()[n:]; space(False); b.wait_for("DONEWORD", 60, d + 1); time.sleep(2)
+    check("the words show while Space is still held", live and "voice: released" not in held, held[-300:])
+    check("and only the whole of it is asked", len(calls) == 1 and len(heard) >= 2, repr((calls, heard)))
+    # released while a pass is still with the service: given up, and all of it is sent
+    slow[0] = 4; del calls[:]; del heard[:]; n, k, d = len(b.uart()), b.uart().count("voice: listening"), b.uart().count("DONEWORD")
+    space(True); time.sleep(0.05); space(False); time.sleep(0.1); space(True); b.wait_for("voice: listening", 5, k + 1)
+    end = time.time() + 12
+    while not busy[0] and time.time() < end: time.sleep(0.05)
+    under_way = busy[0]; space(False); b.wait_for("DONEWORD", 60, d + 1); time.sleep(2); slow[0] = 0
+    check("released with a pass under way, all of it is still asked, once", under_way and "you: tell me a joke" in b.uart()[n:] and len(calls) == 1 and len(heard) == 2, repr((under_way, calls, heard)) + b.uart()[n:][-300:])
     # a typed question is answered in writing, until she is told to talk
     refuse[0] = False; del spoke[:]; del calls[:]; n = b.uart().count("DONEWORD"); b.ask("sam hello"); b.wait_for("DONEWORD", 30, n + 1); time.sleep(2)
     check("a typed question is not answered out loud", len(calls) == 1 and not spoke, repr((calls, spoke)))
@@ -143,6 +158,8 @@ try:
     check("/voice on says so, out loud", [x["text"] for x in spoke] == ["I'll answer out loud."], repr(spoke))
     n = b.uart().count("DONEWORD"); b.ask("hello again"); b.wait_for("DONEWORD", 30, n + 1); b.wait_for("voice: 192000 samples", 20, 3); time.sleep(1.5)
     check("then a typed question is, and the new question hushed her", [x["text"] for x in spoke][1:] == ["Here is one. DONEWORD"] and b.uart().count("voice: hushed") >= 1, repr(spoke) + b.uart()[-300:])
+    n = len(b.uart()); b.key("ctrl", "alt", "delete"); time.sleep(0.8); asked = b.uart()[n:]; b.key("ret"); time.sleep(0.8); sure = b.uart()[n:]
+    check("Restart is offered and confirmed with her window open", "Restart? Unsaved" in asked and "power: restart" in sure and "Wait for Samantha" not in sure, sure[-300:])
     n, k = len(b.uart()), b.uart().count("voice: listening"); space(True); time.sleep(0.05); space(False); time.sleep(0.1); space(True); on = b.wait_for("voice: listening", 5, k + 1); time.sleep(0.6); mid = b.uart()[n:]; space(False)
     check("in her window double-tap and hold listens, and it hushes her", on and "voice: hushed" in mid, mid[-300:])
     n = len(b.uart()); b.wait_for("voice: 192000 samples", 40, 4); time.sleep(1); out6 = b.uart()[n:]
