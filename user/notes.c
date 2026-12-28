@@ -45,6 +45,7 @@
 #include "libjt/text.h"
 #include "libjt/hires.h"
 #include "libjt/osk.h"
+#include "notes_md.h"
 #define JT_EV_RELOAD 6   /* 16.2.0, Pi only (arch/arm64/appwin.c app_reload): Samantha changed the file this app shows; read it again. Here, not in jtsys.h, which every app and picture is built from */
 
 /* 19.1.0: each colour is a pair, Dark's first; draw() asks the theme (jt_dark, JT_SYS_THEME) and so does the idle loop.
@@ -97,7 +98,7 @@ static struct jt_window_info win JT_DATA = {0, 0, 0, 0};
 #define ED_CARET  (dark ? 0x004DA3FFu : 0x000062CCu)
 #define ED_HILITE (dark ? 0x003F638Bu : 0x00B4D5FEu)
 struct arena { struct nfolder fo[MAX_FOLDERS]; struct nnote no[MAX_NOTES]; struct jt_dirent de[JT_READDIR_MAX]; char buf[512];
-    char ed[ED_MAX + 1], undo[ED_MAX + 1]; unsigned short lx[ED_MAX + 1], ll[ED_MAX + 1]; unsigned char adv[96], advb[96]; char query[QUERY_MAX + 1], look[640]; int looked; char clip[CLIP_MAX]; int osk_said; };
+    char ed[ED_MAX + 1], undo[ED_MAX + 1]; unsigned short lx[ED_MAX + 1], ll[ED_MAX + 1]; unsigned char adv[96], advb[96]; char query[QUERY_MAX + 1], look[640]; int looked; char clip[CLIP_MAX]; int osk_said; unsigned char st[ED_MAX + 1]; };
 static struct arena *ar JT_DATA = 0;
 static int nfo JT_DATA = 0, nno JT_DATA = 0;
 static int fsel JT_DATA = 0, nsel JT_DATA = 0;
@@ -230,13 +231,14 @@ static void load_notes(void) {
         if (len < 0) len = 0;
         ar->buf[len] = 0;
         if (qlen && !holds(ar->buf, ar->query)) continue;   /* 26.25.0: the search keeps the notes that hold its words */
-        int t = 0, m = 0;
-        while (t < len && ar->buf[t] != '\n' && t < TITLE_MAX - 1) { o->title[t] = ar->buf[t]; t++; }
-        o->title[t] = 0;
+        int t = 0, m = 0, h = 0;
+        md_style(ar->buf, len, ar->st);   /* 41: the list says the words, not their markers */
+        for (; t < len && ar->buf[t] != '\n' && h < TITLE_MAX - 1; t++) if (ar->st[t] < 2) o->title[h++] = ar->buf[t];
+        o->title[h] = 0;
         while (t < len && ar->buf[t] != '\n') t++;
         for (; t < len && m < PREVIEW - 1; t++) {            /* the rest on one line, its ticks and breaks left out */
             if (box_at(ar->buf + t, len - t) && (!t || ar->buf[t - 1] == '\n')) t += 4;
-            char c = t < len ? ar->buf[t] : 0;
+            char c = t < len && ar->st[t] < 2 ? ar->buf[t] : 0;
             if (c == '\n') c = ' ';
             if (c < 32 || c > 126 || (c == ' ' && (!m || o->more[m - 1] == ' '))) continue;
             o->more[m++] = c;
@@ -269,14 +271,13 @@ static void next_filename(char *out) {
 
 
 /* ---- editor (slice 2) ---- */
-static int ed_head JT_DATA = 0;   /* 26.25.0: where the first line ends; it is the title, and bold */
 static int ed_box(int i) { return (!i || ar->ed[i - 1] == '\n') && box_at(ar->ed + i, elen - i); }
 static int ed_adv(int i) {
     for (int k = 0; k < 4 && k <= i; k++) if (ed_box(i - k)) return k < 2 ? 6 : 5;   /* a box is 22 wide, ticked or not */
     unsigned char c = (unsigned char)ar->ed[i];
     if (c == '\n') c = ' ';
     if (c < 32 || c > 126) c = '?';
-    return (i < ed_head ? ar->advb : ar->adv)[c - 32];
+    return (ar->st[i] == 1 ? ar->advb : ar->adv)[c - 32];
 }
 
 /* Fills lx/ll for every index 0..elen: where the caret sits before that
@@ -284,7 +285,7 @@ static int ed_adv(int i) {
 static void ed_layout(void) {
     int x = ED_MARGIN, line = 0, word_start = 1;
     int limit = (int)win.width - ED_MARGIN;
-    ed_head = 0; while (ed_head < elen && ar->ed[ed_head] != '\n') ed_head++;
+    md_style(ar->ed, elen, ar->st);
     for (int i = 0; i <= elen; i++) {
         unsigned char c = (unsigned char)ar->ed[i];
         int a = ed_adv(i);
@@ -389,7 +390,8 @@ static void ed_draw(void) {
         if (c == '\n') done = 0;
         if (c < 33 || c > 126) continue;
         char g[2] = {c, 0};
-        jt_text_draw(&win, i < ed_head ? JT_FACE_BOLD : JT_FACE_BODY, ar->lx[i], y, done ? FADE : INK, g);
+        if (ar->st[i] == 3) { jt_disc(&win, ar->lx[i] + 2, y + 9, 2, ACCENT); continue; }
+        jt_text_draw(&win, ar->st[i] == 1 ? JT_FACE_BOLD : JT_FACE_BODY, ar->lx[i], y, done || ar->st[i] == 2 ? FADE : INK, g);
     }
     rect(ar->lx[epos], ED_TOP + (cl - escroll) * ED_LH + 2, 2, 24, ED_CARET);
 }
@@ -518,6 +520,9 @@ static void ed_key(int k) {
     else if (k == JT_KEY_ENTER) {   /* 26.25.0: a checklist goes on to its next line, and an empty box ends it */
         int s, e, had = ed_has_sel(); ed_drop_sel(); ed_line_bounds(&s, &e);
         if (!had && ed_box(s) && epos >= s + 4) { if (e == s + 4) { ed_remove(s, 4); epos = s; } else ed_insert("\n[ ] ", 5); }
+        else if (!had && e - s >= 2 && ar->ed[s] == '-' && ar->ed[s + 1] == ' ' && epos >= s + 2) {   /* 41: a list goes on, and an empty line of it ends it */
+            if (e == s + 2) { ed_remove(s, 2); epos = s; } else ed_insert("\n- ", 3);
+        }
         else ed_insert("\n", 1);
     }
     else if (k >= 32 && k <= 126) { char c = (char)k; ed_drop_sel(); ed_insert(&c, 1); }
@@ -654,17 +659,20 @@ static void preview(int x0, int y, int x1, int y1) {
         if (fd >= 0) jt_close(fd);
         ar->look[n > 0 ? n : 0] = 0; ar->looked = nsel;
     }
-    const char *s = ar->look; int x = x0, face = JT_FACE_BOLD, start = 1; unsigned ink = INK;
-    while (*s && y + 18 <= y1) {
-        if (start && box_at(s, slen(s))) { int on = s[1] == 'x'; box(x, y + 1, on); x += 22; s += 4; ink = on ? FADE : INK; }
+    const char *t = ar->look; int len = slen(t), x = x0, start = 1; unsigned ink = INK;
+    md_style(t, len, ar->st);
+    for (int i = 0; i < len && y + 18 <= y1;) {
+        if (start && box_at(t + i, len - i)) { int on = t[i + 1] == 'x'; box(x, y + 1, on); x += 22; i += 4; ink = on ? FADE : INK; }
         start = 0;
-        if (*s == '\n') { s++; y += face == JT_FACE_BOLD ? 26 : 22; x = x0; face = JT_FACE_BODY; ink = INK; start = 1; continue; }
-        char w[32]; int n = 0;
-        while (s[n] && s[n] != '\n' && n < 31) { w[n] = s[n]; n++; if (w[n - 1] == ' ') break; }
+        if (t[i] == '\n') { y += i && ar->st[i - 1] == 1 ? 26 : 22; i++; x = x0; ink = INK; start = 1; continue; }
+        if (ar->st[i] == 2) { i++; continue; }
+        if (ar->st[i] == 3) { jt_disc(&win, x + 3, y + 9, 3, ACCENT); x += 10; i++; continue; }
+        char w[32]; int n = 0, face = ar->st[i] == 1 ? JT_FACE_BOLD : JT_FACE_BODY;
+        while (i + n < len && t[i + n] != '\n' && ar->st[i + n] == ar->st[i] && n < 31) { w[n] = t[i + n]; n++; if (w[n - 1] == ' ') break; }
         w[n] = 0;
         int ww = jt_text_width(face, w);
         if (x > x0 && x + ww > x1) { x = x0; y += 22; if (y + 18 > y1) break; }
-        x = jt_text_draw(&win, face, x, y, ink, w); s += n;
+        x = jt_text_draw(&win, face, x, y, ink, w); i += n;
     }
 }
 
