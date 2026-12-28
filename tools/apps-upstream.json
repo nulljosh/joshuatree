@@ -127,7 +127,7 @@
     "patois": {
       "file": "user/tonchi.c",
       "repo": "nulljosh/patois",
-      "synced": "0e6b4ca4d2fd077655920811f1b06f6239e54e77",
+      "synced": "d8c6070ca2ec375cc11da6b9870913cf1d96d3bd",
       "date": "2026-12-28",
       "shown": "Patois",
       "note": "30.29.0 read its catalog again (151 courses): 18 in, 10 gone, 8 that a long category name had hidden are back, 80 in all, the app's limit. Its lessons, chess board and accounts stay on the web. The copy is user/tonchi.c, its first name; 2.6.30 took the name. Baseline as for scrounger",
@@ -299,8 +299,8 @@
     "flamingo": {
       "file": "user/flamingo.c",
       "repo": "nulljosh/flamingo",
-      "synced": "57f2a4d47b9564d1329e5727e6a075407b27a10c",
-      "date": "2026-12-26",
+      "synced": "7144c2437b00faa1c42e04c5e2edf2a316daf982",
+      "date": "2026-12-28",
       "shown": "Flamingo",
       "note": "30.54.0: written for the Pi with Flamingo's own coast, places, missions and collectibles (user/flamingo_data.h, made by tools/gen/flamingo-data.mjs). Lacks sign-in and sync, the other map layers, routes and the 100 percent page.",
       "product": "Flamingo",
@@ -329,7 +329,7 @@
     "trippy": {
       "file": "user/trippy.c",
       "repo": "nulljosh/trippy",
-      "synced": "94aff92a38568ef6ca513ebf06e13920f9404628",
+      "synced": "417685e7ab374187940c22cc0552927324308835",
       "date": "2026-12-28",
       "shown": "Trippy",
       "note": "30.57.0: written for the Pi, reading open issues and pull requests from GitHub's search. Read only: lacks fixing, red tests, App Review, money and private repos.",
@@ -379,11 +379,21 @@
     "echo": {
       "file": "user/echo.c",
       "repo": "nulljosh/echo",
-      "synced": "1091656f09b1dcb66c6a343fac8615fa8867691c",
-      "date": "2026-12-26",
+      "synced": "8d153ab524772e93357974bfe5c3e42e1ed251ea",
+      "date": "2026-12-28",
       "shown": "Echo",
       "note": "30.62.0: record, live words, history, search and copy, heard by the Pi's own model. Lacks calls, summaries, files, other languages and playback.",
       "product": "Echo",
+      "pi": true
+    },
+    "mailbag": {
+      "file": "user/mailbag.c",
+      "repo": "nulljosh/mailbag",
+      "synced": "e102386db26ffb2157fd15989b8ddcde154f622f",
+      "date": "2026-12-28",
+      "shown": "Mailbag",
+      "note": "30.70.0: the newest 200 sorted by worker.js's own rules, the machine mail filed with UID MOVE. Lacks the model pass, delete, unsubscribe, merge and Gmail sign-in.",
+      "product": "Mailbag",
       "pi": true
     }
   },

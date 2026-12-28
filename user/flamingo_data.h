@@ -1,4 +1,4 @@
-/* Made by tools/gen/flamingo-data.mjs from Flamingo's web/data/leonida.json (2026-12-24); do not hand edit.
+/* Made by tools/gen/flamingo-data.mjs from Flamingo's web/data/leonida.json (2026-12-28); do not hand edit.
    Map and landmark positions: GTA VI Map Tiles and Landmarks Data (CC BY 4.0), map.gtadb.org. Traced and simplified. Collectible, shop and service positions: GTAVIMap, jeanropke.github.io/GTAVIMap.
    Unofficial fan map. Not affiliated with or endorsed by Rockstar Games or Take-Two Interactive. Pins are approximate. */
 #define F_WIDE 1000
@@ -98,7 +98,7 @@ static const struct f_place f_places[] = {
     {"kalaga-trails", "Mount Kalaga off-road trails", "Hill trails for trucks and buggies.", 501, 242, 5, 0},
     {"kalaga-hunting", "Hunting in Mount Kalaga", "Hunting grounds in the state's wildest corner.", 697, 194, 5, 0},
     {"kalaga-canyon", "Mount Kalaga canyon", "A red-clay canyon.", 418, 213, 9, 0},
-    {"kalaga-rail-bridge", "Mount Kalaga rail bridge", "Rail bridge over the river through the park.", 594, 243, 10, 0},
+    {"kalaga-rail-bridge", "Kalaga River rail bridge", "Rail bridge over the Kalaga River, just south of the park.", 573, 306, 10, 2},
     {"old-mining-depot", "Old mining depot", "The abandoned MacAlister Gold Mine, in the north of the park.", 487, 128, 1, 0},
     {"kalaga-lookout", "Kalaga Lookout", "A WAiNK scan on a peak.", 470, 231, 12, 0},
     {"spanish-ruins", "Imperial Spanish Ruins", "A WAiNK scan on the south-west peak.", 437, 247, 12, 0},

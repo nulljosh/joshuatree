@@ -69,6 +69,7 @@
     app ringtails
     app davey
     app echo
+    app mailbag
     app lua
     app qjs
     app pith
@@ -220,6 +221,7 @@ fpkeep_img_end:
 .Lname_ringtails: .asciz "ringtails"
 .Lname_davey: .asciz "davey"
 .Lname_echo: .asciz "echo"
+.Lname_mailbag: .asciz "mailbag"
 .Lname_lua: .asciz "lua"
 .Lname_qjs: .asciz "qjs"
 .Lname_pith: .asciz "pith"
@@ -286,6 +288,7 @@ user_apps:
     .quad .Lname_ringtails, ringtails_img, ringtails_img_end   /* 30.60.0 */
     .quad .Lname_davey, davey_img, davey_img_end   /* 30.61.0 */
     .quad .Lname_echo, echo_img, echo_img_end   /* 30.62.0 */
+    .quad .Lname_mailbag, mailbag_img, mailbag_img_end   /* 30.70.0 */
     .quad .Lname_lua, lua_img, lua_img_end
     .quad .Lname_qjs, qjs_img, qjs_img_end   /* 26.1.0: QuickJS */
     .quad .Lname_pith, pith_img, pith_img_end

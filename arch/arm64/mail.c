@@ -624,3 +624,4 @@ int mail_command(const char *q, unsigned n) {   /* 1 when it was a mail command 
     cmd_out("mail: use mail, mail N, mail send TO SUBJECT | BODY, mail reply N BODY, mail smtp HOST[:PORT], mail login HOST USER or mail logout\n");
     return 1;
 }
+#include "mailbag.h"

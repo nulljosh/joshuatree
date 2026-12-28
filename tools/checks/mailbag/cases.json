@@ -1,0 +1,470 @@
+{
+ "about": "What Mailbag's worker.js (repo nulljosh/mailbag) answers for every sender, reply address, unsubscribe link and subject below: a letter a subject, a is Inbox, then its FOLDERS in the order of mailbag_rules.h. All invented.",
+ "senders": [
+  "Ann Lee <ann.lee@gmail.com>",
+  "sam@example.org",
+  "\"Dana\" <dana@acme-doors.ca>",
+  "RBC Royal Bank <alerts@alerts.rbc.com>",
+  "Jo at RBC <jo.smith@rbc.com>",
+  "RBC <info@rbc.com.evil.example>",
+  "PayPal Support <help@pay-pal-secure.ru>",
+  "PayPal <service@paypal.com>",
+  "Apple <no_reply@email.apple.com>",
+  "Apple ID <verify@appleid-check.top>",
+  "GitHub <notifications@github.com>",
+  "Vercel <ship@vercel.com>",
+  "Anthropic <no-reply@mail.anthropic.com>",
+  "Kim <kim@anthropic.com>",
+  "OpenAI <noreply@tm.openai.com>",
+  "gemini <google-gemini@google.com>",
+  "Prof Hart <hart@ubc.ca>",
+  "KPU Admissions <admissions@kpu.ca>",
+  "School <news@sd36.bc.ca>",
+  "Service Canada <donotreply@canada.ca>",
+  "CRA <noreply@cra-arc.gc.ca>",
+  "BC <info@gov.bc.ca>",
+  "Substack <a@substack.com>",
+  "Medium Daily <noreply@medium.com>",
+  "LinkedIn <messages-noreply@linkedin.com>",
+  "X <info@x.com>",
+  "Netflix <x.com.fan@fox.com>",
+  "Reddit <u@redditmail.com>",
+  "Airbnb <automated@airbnb.com>",
+  "Air Canada <a@aircanada.com>",
+  "Shop <orders@shop.example>",
+  "Stripe <receipts+acct@stripe.com>",
+  "Store <a@mg.squareup.com>",
+  "Contact Form <wordpress@doors.example>",
+  "Collections <team@agency.example>",
+  "billing-team@example.net",
+  "hi.there@example.net",
+  "highland@example.net",
+  "Newsletter <weekly@press.example>",
+  "App Store Connect <no_reply@email.apple.com>",
+  "OEIS <x@oeis.org>",
+  "",
+  "no address here",
+  "Google <a@b",
+  "Bank of Cats <cats@cats.example>"
+ ],
+ "subjects": [
+  "",
+  "Lunch tomorrow?",
+  "Re: your order of the day",
+  "Your receipt from Apple",
+  "Your invoice is available",
+  "Security alert: new sign-in",
+  "Your verification code is 1234",
+  "Reset your password",
+  "Confirm your e-mail",
+  "Successful social  login",
+  "[nulljosh/pan] Build failed",
+  "[nulljosh/pan] New submission from a user",
+  "Pull request opened",
+  "Your build of Pan submission was received",
+  "Your xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx submission",
+  "50% off everything",
+  "Sale ends today, act now",
+  "Final notice: verify your account",
+  "Weekly digest",
+  "Issue #42",
+  "Issue 42 is out",
+  "Flight itinerary",
+  "Hotel check-in",
+  "Past due: call us",
+  "past-due",
+  "You owe a debt",
+  "Indebted to you",
+  "Court date",
+  "Courtyard party",
+  "New submission from Dana",
+  "Contact form",
+  "Request for a free quote",
+  "New message via your website",
+  "Payment received",
+  "Statement ready",
+  "Order",
+  "Order shipped",
+  "order has been confirmed",
+  "Reorder now",
+  "Deals for you",
+  "An ideal day",
+  "Coupon inside",
+  "Your google password",
+  "2FA is on",
+  "Passkey added",
+  "Expires today",
+  "Monthly newsletter",
+  "TestFlight: ready",
+  "You are suspended",
+  "SUSPEND",
+  "café menu"
+ ],
+ "replies": [
+  "",
+  "Ann <ann@other.example>",
+  "x@github.com"
+ ],
+ "rows": {
+  "Ann Lee <ann.lee@gmail.com>": [
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "iibbbhhhhhfiffikkiiiiddaaaiaiaaaabbbbbikikhhhiifiii",
+   "aaaaaaaaaaaaaaaallaaaaaaaaaaaaaaaaaaaaaaaaaaalaaala",
+   "iibbbhhhhhfiffikkiiiiddaaaiaiaaaabbbbbikikhhhiifiii",
+   "aaaaaaaaaaaaaaaallaaaaaaaaaaaaaaaaaaaaaaaaaaalaaala",
+   "iibbbhhhhhfiffikkiiiiddaaaiaiaaaabbbbbikikhhhiifiii"
+  ],
+  "sam@example.org": [
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "iibbbhhhhhfiffikkiiiiddaaaiaiaaaabbbbbikikhhhiifiii",
+   "aaaaaaaaaaaaaaaallaaaaaaaaaaaaaaaaaaaaaaaaaaalaaala",
+   "iibbbhhhhhfiffikkiiiiddaaaiaiaaaabbbbbikikhhhiifiii",
+   "aaaaaaaaaaaaaaaallaaaaaaaaaaaaaaaaaaaaaaaaaaalaaala",
+   "iibbbhhhhhfiffikkiiiiddaaaiaiaaaabbbbbikikhhhiifiii"
+  ],
+  "\"Dana\" <dana@acme-doors.ca>": [
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "iibbbhhhhhfiffikkiiiiddaaaiaiaaaabbbbbikikhhhiifiii",
+   "aaaaaaaaaaaaaaaallaaaaaaaaaaaaaaaaaaaaaaaaaaalaaala",
+   "iibbbhhhhhfiffikkiiiiddaaaiaiaaaabbbbbikikhhhiifiii",
+   "aaaaaaaaaaaaaaaallaaaaaaaaaaaaaaaaaaaaaaaaaaalaaala",
+   "iibbbhhhhhfiffikkiiiiddaaaiaiaaaabbbbbikikhhhiifiii"
+  ],
+  "RBC Royal Bank <alerts@alerts.rbc.com>": [
+   "cccbbhhhhhfcffcccccccccaaacacaaaaccccccccchhhccfccc",
+   "cccbbhhhhhfcffcccccccccaaacacaaaaccccccccchhhccfccc",
+   "cccbbhhhhhfcffcccccccccaaacacaaaaccccccccchhhccfccc",
+   "cccbbhhhhhfcffcccccccccaaacacaaaaccccccccchhhccfccc",
+   "cccbbhhhhhfcffcccccccccaaacacaaaaccccccccchhhccfccc",
+   "cccbbhhhhhfcffcccccccccaaacacaaaaccccccccchhhccfccc"
+  ],
+  "Jo at RBC <jo.smith@rbc.com>": [
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "cccbbhhhhhfcffcccccccccaaacacaaaaccccccccchhhccfccc",
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "cccbbhhhhhfcffcccccccccaaacacaaaaccccccccchhhccfccc",
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "cccbbhhhhhfcffcccccccccaaacacaaaaccccccccchhhccfccc"
+  ],
+  "RBC <info@rbc.com.evil.example>": [
+   "aabbbhhhhhfaffaaaaiiiddaaaaaaaaaabbbbbaaaahhhaifaaa",
+   "iibbbhhhhhfiffikkiiiiddaaaiaiaaaabbbbbikikhhhiifiii",
+   "aabbbhhhhhfaffaalliiiddaaaaaaaaaabbbbbaaaahhhlifala",
+   "iibbbhhhhhfiffikkiiiiddaaaiaiaaaabbbbbikikhhhiifiii",
+   "aabbbhhhhhfaffaalliiiddaaaaaaaaaabbbbbaaaahhhlifala",
+   "iibbbhhhhhfiffikkiiiiddaaaiaiaaaabbbbbikikhhhiifiii"
+  ],
+  "PayPal Support <help@pay-pal-secure.ru>": [
+   "lllllllllllllllllllllllllllllllllllllllllllllllllll",
+   "lllllllllllllllllllllllllllllllllllllllllllllllllll",
+   "lllllllllllllllllllllllllllllllllllllllllllllllllll",
+   "lllllllllllllllllllllllllllllllllllllllllllllllllll",
+   "lllllllllllllllllllllllllllllllllllllllllllllllllll",
+   "lllllllllllllllllllllllllllllllllllllllllllllllllll"
+  ],
+  "PayPal <service@paypal.com>": [
+   "bbbbbhhhhhfbffbbbbbbbbbaaababaaaabbbbbbbbbhhhbbfbbb",
+   "bbbbbhhhhhfbffbbbbbbbbbaaababaaaabbbbbbbbbhhhbbfbbb",
+   "bbbbbhhhhhfbffbbllbbbbbaaababaaaabbbbbbbbbhhhlbfblb",
+   "bbbbbhhhhhfbffbbbbbbbbbaaababaaaabbbbbbbbbhhhbbfbbb",
+   "bbbbbhhhhhfbffbbllbbbbbaaababaaaabbbbbbbbbhhhlbfblb",
+   "bbbbbhhhhhfbffbbbbbbbbbaaababaaaabbbbbbbbbhhhbbfbbb"
+  ],
+  "Apple <no_reply@email.apple.com>": [
+   "aabbbhhhhhfaffaaaaiiiddaaaaaaaaaabbbbbaaaahhhaifaaa",
+   "iibbbhhhhhfiffikkiiiiddaaaiaiaaaabbbbbikikhhhiifiii",
+   "aabbbhhhhhfaffaaaaiiiddaaaaaaaaaabbbbbaaaahhhaifaaa",
+   "iibbbhhhhhfiffikkiiiiddaaaiaiaaaabbbbbikikhhhiifiii",
+   "aabbbhhhhhfaffaaaaiiiddaaaaaaaaaabbbbbaaaahhhaifaaa",
+   "iibbbhhhhhfiffikkiiiiddaaaiaiaaaabbbbbikikhhhiifiii"
+  ],
+  "Apple ID <verify@appleid-check.top>": [
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "iibbbhhhhhfiffikkiiiiddaaaiaiaaaabbbbbikikhhhiifiii",
+   "aaaaaaaaaaaaaaaallaaaaaaaaaaaaaaaaaaaaaaaaaaalaaala",
+   "iibbbhhhhhfiffikkiiiiddaaaiaiaaaabbbbbikikhhhiifiii",
+   "aaaaaaaaaaaaaaaallaaaaaaaaaaaaaaaaaaaaaaaaaaalaaala",
+   "iibbbhhhhhfiffikkiiiiddaaaiaiaaaabbbbbikikhhhiifiii"
+  ],
+  "GitHub <notifications@github.com>": [
+   "fffbbhhhhhfffffffffffffaaafafaaaafffffffffhhhffffff",
+   "fffbbhhhhhfffffffffffffaaafafaaaafffffffffhhhffffff",
+   "fffbbhhhhhfffffffffffffaaafafaaaafffffffffhhhffffff",
+   "fffbbhhhhhfffffffffffffaaafafaaaafffffffffhhhffffff",
+   "fffbbhhhhhfffffffffffffaaafafaaaafffffffffhhhffffff",
+   "fffbbhhhhhfffffffffffffaaafafaaaafffffffffhhhffffff"
+  ],
+  "Vercel <ship@vercel.com>": [
+   "fffbbhhhhhfffffffffffffaaafafaaaafffffffffhhhffffff",
+   "fffbbhhhhhfffffffffffffaaafafaaaafffffffffhhhffffff",
+   "fffbbhhhhhfffffffffffffaaafafaaaafffffffffhhhffffff",
+   "fffbbhhhhhfffffffffffffaaafafaaaafffffffffhhhffffff",
+   "fffbbhhhhhfffffffffffffaaafafaaaafffffffffhhhffffff",
+   "fffbbhhhhhfffffffffffffaaafafaaaafffffffffhhhffffff"
+  ],
+  "Anthropic <no-reply@mail.anthropic.com>": [
+   "gggbbhhhhhgggggggggggggaaagagaaaaggggggggghhhgggggg",
+   "gggbbhhhhhgggggggggggggaaagagaaaaggggggggghhhgggggg",
+   "gggbbhhhhhggggggllgggggaaagagaaaaggggggggghhhlggglg",
+   "gggbbhhhhhgggggggggggggaaagagaaaaggggggggghhhgggggg",
+   "gggbbhhhhhggggggllgggggaaagagaaaaggggggggghhhlggglg",
+   "gggbbhhhhhgggggggggggggaaagagaaaaggggggggghhhgggggg"
+  ],
+  "Kim <kim@anthropic.com>": [
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "gggbbhhhhhgggggggggggggaaagagaaaaggggggggghhhgggggg",
+   "aaaaaaaaaaaaaaaallaaaaaaaaaaaaaaaaaaaaaaaaaaalaaala",
+   "gggbbhhhhhgggggggggggggaaagagaaaaggggggggghhhgggggg",
+   "aaaaaaaaaaaaaaaallaaaaaaaaaaaaaaaaaaaaaaaaaaalaaala",
+   "gggbbhhhhhgggggggggggggaaagagaaaaggggggggghhhgggggg"
+  ],
+  "OpenAI <noreply@tm.openai.com>": [
+   "gggbbhhhhhgggggggggggggaaagagaaaaggggggggghhhgggggg",
+   "gggbbhhhhhgggggggggggggaaagagaaaaggggggggghhhgggggg",
+   "gggbbhhhhhggggggllgggggaaagagaaaaggggggggghhhlggglg",
+   "gggbbhhhhhgggggggggggggaaagagaaaaggggggggghhhgggggg",
+   "gggbbhhhhhggggggllgggggaaagagaaaaggggggggghhhlggglg",
+   "gggbbhhhhhgggggggggggggaaagagaaaaggggggggghhhgggggg"
+  ],
+  "gemini <google-gemini@google.com>": [
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "gggbbhhhhhgggggggggggggaaagagaaaaggggggggghhhgggggg",
+   "aaaaaaaaaaaaaaaallaaaaaaaaaaaaaaaaaaaaaaaaaaalaaala",
+   "gggbbhhhhhgggggggggggggaaagagaaaaggggggggghhhgggggg",
+   "aaaaaaaaaaaaaaaallaaaaaaaaaaaaaaaaaaaaaaaaaaalaaala",
+   "gggbbhhhhhgggggggggggggaaagagaaaaggggggggghhhgggggg"
+  ],
+  "Prof Hart <hart@ubc.ca>": [
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "eeeeeeeeeeeeeeeeeeeeeeeaaaeaeaaaaeeeeeeeeeeeeeeeeee",
+   "aaaaaaaaaaaaaaaallaaaaaaaaaaaaaaaaaaaaaaaaaaalaaala",
+   "eeeeeeeeeeeeeeeeeeeeeeeaaaeaeaaaaeeeeeeeeeeeeeeeeee",
+   "aaaaaaaaaaaaaaaallaaaaaaaaaaaaaaaaaaaaaaaaaaalaaala",
+   "eeeeeeeeeeeeeeeeeeeeeeeaaaeaeaaaaeeeeeeeeeeeeeeeeee"
+  ],
+  "KPU Admissions <admissions@kpu.ca>": [
+   "eeeeeeeeeeeeeeeeeeeeeeeaaaeaeaaaaeeeeeeeeeeeeeeeeee",
+   "eeeeeeeeeeeeeeeeeeeeeeeaaaeaeaaaaeeeeeeeeeeeeeeeeee",
+   "eeeeeeeeeeeeeeeelleeeeeaaaeaeaaaaeeeeeeeeeeeeleeele",
+   "eeeeeeeeeeeeeeeeeeeeeeeaaaeaeaaaaeeeeeeeeeeeeeeeeee",
+   "eeeeeeeeeeeeeeeelleeeeeaaaeaeaaaaeeeeeeeeeeeeleeele",
+   "eeeeeeeeeeeeeeeeeeeeeeeaaaeaeaaaaeeeeeeeeeeeeeeeeee"
+  ],
+  "School <news@sd36.bc.ca>": [
+   "eeeeeeeeeeeeeeeeeeeeeeeaaaeaeaaaaeeeeeeeeeeeeeeeeee",
+   "eeeeeeeeeeeeeeeeeeeeeeeaaaeaeaaaaeeeeeeeeeeeeeeeeee",
+   "eeeeeeeeeeeeeeeelleeeeeaaaeaeaaaaeeeeeeeeeeeeleeele",
+   "eeeeeeeeeeeeeeeeeeeeeeeaaaeaeaaaaeeeeeeeeeeeeeeeeee",
+   "eeeeeeeeeeeeeeeelleeeeeaaaeaeaaaaeeeeeeeeeeeeleeele",
+   "eeeeeeeeeeeeeeeeeeeeeeeaaaeaeaaaaeeeeeeeeeeeeeeeeee"
+  ],
+  "Service Canada <donotreply@canada.ca>": [
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "aaaaaaaaaaaaaaaallaaaaaaaaaaaaaaaaaaaaaaaaaaalaaala",
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "aaaaaaaaaaaaaaaallaaaaaaaaaaaaaaaaaaaaaaaaaaalaaala",
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  ],
+  "CRA <noreply@cra-arc.gc.ca>": [
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "aaaaaaaaaaaaaaaallaaaaaaaaaaaaaaaaaaaaaaaaaaalaaala",
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "aaaaaaaaaaaaaaaallaaaaaaaaaaaaaaaaaaaaaaaaaaalaaala",
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  ],
+  "BC <info@gov.bc.ca>": [
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "aaaaaaaaaaaaaaaallaaaaaaaaaaaaaaaaaaaaaaaaaaalaaala",
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "aaaaaaaaaaaaaaaallaaaaaaaaaaaaaaaaaaaaaaaaaaalaaala",
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  ],
+  "Substack <a@substack.com>": [
+   "iibbbhhhhhfiffiiiiiiiddaaaiaiaaaabbbbbiiiihhhiifiii",
+   "iibbbhhhhhfiffikkiiiiddaaaiaiaaaabbbbbikikhhhiifiii",
+   "iibbbhhhhhfiffiilliiiddaaaiaiaaaabbbbbiiiihhhlifili",
+   "iibbbhhhhhfiffikkiiiiddaaaiaiaaaabbbbbikikhhhiifiii",
+   "iibbbhhhhhfiffiilliiiddaaaiaiaaaabbbbbiiiihhhlifili",
+   "iibbbhhhhhfiffikkiiiiddaaaiaiaaaabbbbbikikhhhiifiii"
+  ],
+  "Medium Daily <noreply@medium.com>": [
+   "iibbbhhhhhfiffiiiiiiiddaaaiaiaaaabbbbbiiiihhhiifiii",
+   "iibbbhhhhhfiffikkiiiiddaaaiaiaaaabbbbbikikhhhiifiii",
+   "iibbbhhhhhfiffiilliiiddaaaiaiaaaabbbbbiiiihhhlifili",
+   "iibbbhhhhhfiffikkiiiiddaaaiaiaaaabbbbbikikhhhiifiii",
+   "iibbbhhhhhfiffiilliiiddaaaiaiaaaabbbbbiiiihhhlifili",
+   "iibbbhhhhhfiffikkiiiiddaaaiaiaaaabbbbbikikhhhiifiii"
+  ],
+  "LinkedIn <messages-noreply@linkedin.com>": [
+   "jjbbbhhhhhfjffjjjjjjjddaaajajaaaabbbbbjjjjhhhjjfjjj",
+   "jjbbbhhhhhfjffjjjjjjjddaaajajaaaabbbbbjjjjhhhjjfjjj",
+   "jjbbbhhhhhfjffjjlljjjddaaajajaaaabbbbbjjjjhhhljfjlj",
+   "jjbbbhhhhhfjffjjjjjjjddaaajajaaaabbbbbjjjjhhhjjfjjj",
+   "jjbbbhhhhhfjffjjlljjjddaaajajaaaabbbbbjjjjhhhljfjlj",
+   "jjbbbhhhhhfjffjjjjjjjddaaajajaaaabbbbbjjjjhhhjjfjjj"
+  ],
+  "X <info@x.com>": [
+   "jjbbbhhhhhfjffjjjjjjjddaaajajaaaabbbbbjjjjhhhjjfjjj",
+   "jjbbbhhhhhfjffjjjjjjjddaaajajaaaabbbbbjjjjhhhjjfjjj",
+   "jjbbbhhhhhfjffjjlljjjddaaajajaaaabbbbbjjjjhhhljfjlj",
+   "jjbbbhhhhhfjffjjjjjjjddaaajajaaaabbbbbjjjjhhhjjfjjj",
+   "jjbbbhhhhhfjffjjlljjjddaaajajaaaabbbbbjjjjhhhljfjlj",
+   "jjbbbhhhhhfjffjjjjjjjddaaajajaaaabbbbbjjjjhhhjjfjjj"
+  ],
+  "Netflix <x.com.fan@fox.com>": [
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "iibbbhhhhhfiffikkiiiiddaaaiaiaaaabbbbbikikhhhiifiii",
+   "aaaaaaaaaaaaaaaallaaaaaaaaaaaaaaaaaaaaaaaaaaalaaala",
+   "iibbbhhhhhfiffikkiiiiddaaaiaiaaaabbbbbikikhhhiifiii",
+   "aaaaaaaaaaaaaaaallaaaaaaaaaaaaaaaaaaaaaaaaaaalaaala",
+   "iibbbhhhhhfiffikkiiiiddaaaiaiaaaabbbbbikikhhhiifiii"
+  ],
+  "Reddit <u@redditmail.com>": [
+   "jjbbbhhhhhfjffjjjjjjjddaaajajaaaabbbbbjjjjhhhjjfjjj",
+   "jjbbbhhhhhfjffjjjjjjjddaaajajaaaabbbbbjjjjhhhjjfjjj",
+   "jjbbbhhhhhfjffjjlljjjddaaajajaaaabbbbbjjjjhhhljfjlj",
+   "jjbbbhhhhhfjffjjjjjjjddaaajajaaaabbbbbjjjjhhhjjfjjj",
+   "jjbbbhhhhhfjffjjlljjjddaaajajaaaabbbbbjjjjhhhljfjlj",
+   "jjbbbhhhhhfjffjjjjjjjddaaajajaaaabbbbbjjjjhhhjjfjjj"
+  ],
+  "Airbnb <automated@airbnb.com>": [
+   "ddbbbhhhhhfdffdddddddddaaadadaaaabbbbbddddhhhddfddd",
+   "ddbbbhhhhhfdffdddddddddaaadadaaaabbbbbddddhhhddfddd",
+   "ddbbbhhhhhfdffddlldddddaaadadaaaabbbbbddddhhhldfdld",
+   "ddbbbhhhhhfdffdddddddddaaadadaaaabbbbbddddhhhddfddd",
+   "ddbbbhhhhhfdffddlldddddaaadadaaaabbbbbddddhhhldfdld",
+   "ddbbbhhhhhfdffdddddddddaaadadaaaabbbbbddddhhhddfddd"
+  ],
+  "Air Canada <a@aircanada.com>": [
+   "ddbbbhhhhhfdffdddddddddaaadadaaaabbbbbddddhhhddfddd",
+   "ddbbbhhhhhfdffdddddddddaaadadaaaabbbbbddddhhhddfddd",
+   "ddbbbhhhhhfdffddlldddddaaadadaaaabbbbbddddhhhldfdld",
+   "ddbbbhhhhhfdffdddddddddaaadadaaaabbbbbddddhhhddfddd",
+   "ddbbbhhhhhfdffddlldddddaaadadaaaabbbbbddddhhhldfdld",
+   "ddbbbhhhhhfdffdddddddddaaadadaaaabbbbbddddhhhddfddd"
+  ],
+  "Shop <orders@shop.example>": [
+   "aabbbhhhhhfaffaaaaiiiddaaaaaaaaaabbbbbaaaahhhaifaaa",
+   "iibbbhhhhhfiffikkiiiiddaaaiaiaaaabbbbbikikhhhiifiii",
+   "aabbbhhhhhfaffaalliiiddaaaaaaaaaabbbbbaaaahhhlifala",
+   "iibbbhhhhhfiffikkiiiiddaaaiaiaaaabbbbbikikhhhiifiii",
+   "aabbbhhhhhfaffaalliiiddaaaaaaaaaabbbbbaaaahhhlifala",
+   "iibbbhhhhhfiffikkiiiiddaaaiaiaaaabbbbbikikhhhiifiii"
+  ],
+  "Stripe <receipts+acct@stripe.com>": [
+   "bbbbbhhhhhfbffbbbbbbbbbaaababaaaabbbbbbbbbhhhbbfbbb",
+   "bbbbbhhhhhfbffbbbbbbbbbaaababaaaabbbbbbbbbhhhbbfbbb",
+   "bbbbbhhhhhfbffbbbbbbbbbaaababaaaabbbbbbbbbhhhbbfbbb",
+   "bbbbbhhhhhfbffbbbbbbbbbaaababaaaabbbbbbbbbhhhbbfbbb",
+   "bbbbbhhhhhfbffbbbbbbbbbaaababaaaabbbbbbbbbhhhbbfbbb",
+   "bbbbbhhhhhfbffbbbbbbbbbaaababaaaabbbbbbbbbhhhbbfbbb"
+  ],
+  "Store <a@mg.squareup.com>": [
+   "bbbbbhhhhhfbffbbbbbbbbbaaababaaaabbbbbbbbbhhhbbfbbb",
+   "bbbbbhhhhhfbffbbbbbbbbbaaababaaaabbbbbbbbbhhhbbfbbb",
+   "bbbbbhhhhhfbffbbllbbbbbaaababaaaabbbbbbbbbhhhlbfblb",
+   "bbbbbhhhhhfbffbbbbbbbbbaaababaaaabbbbbbbbbhhhbbfbbb",
+   "bbbbbhhhhhfbffbbllbbbbbaaababaaaabbbbbbbbbhhhlbfblb",
+   "bbbbbhhhhhfbffbbbbbbbbbaaababaaaabbbbbbbbbhhhbbfbbb"
+  ],
+  "Contact Form <wordpress@doors.example>": [
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "iibbbhhhhhfiffikkiiiiddaaaiaiaaaabbbbbikikhhhiifiii",
+   "aaaaaaaaaaaaaaaallaaaaaaaaaaaaaaaaaaaaaaaaaaalaaala",
+   "iibbbhhhhhfiffikkiiiiddaaaiaiaaaabbbbbikikhhhiifiii",
+   "aaaaaaaaaaaaaaaallaaaaaaaaaaaaaaaaaaaaaaaaaaalaaala",
+   "iibbbhhhhhfiffikkiiiiddaaaiaiaaaabbbbbikikhhhiifiii"
+  ],
+  "Collections <team@agency.example>": [
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "aaaaaaaaaaaaaaaallaaaaaaaaaaaaaaaaaaaaaaaaaaalaaala",
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "aaaaaaaaaaaaaaaallaaaaaaaaaaaaaaaaaaaaaaaaaaalaaala",
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  ],
+  "billing-team@example.net": [
+   "aabbbhhhhhfaffaaaaiiiddaaaaaaaaaabbbbbaaaahhhaifaaa",
+   "iibbbhhhhhfiffikkiiiiddaaaiaiaaaabbbbbikikhhhiifiii",
+   "aabbbhhhhhfaffaalliiiddaaaaaaaaaabbbbbaaaahhhlifala",
+   "iibbbhhhhhfiffikkiiiiddaaaiaiaaaabbbbbikikhhhiifiii",
+   "aabbbhhhhhfaffaalliiiddaaaaaaaaaabbbbbaaaahhhlifala",
+   "iibbbhhhhhfiffikkiiiiddaaaiaiaaaabbbbbikikhhhiifiii"
+  ],
+  "hi.there@example.net": [
+   "aabbbhhhhhfaffaaaaiiiddaaaaaaaaaabbbbbaaaahhhaifaaa",
+   "iibbbhhhhhfiffikkiiiiddaaaiaiaaaabbbbbikikhhhiifiii",
+   "aabbbhhhhhfaffaalliiiddaaaaaaaaaabbbbbaaaahhhlifala",
+   "iibbbhhhhhfiffikkiiiiddaaaiaiaaaabbbbbikikhhhiifiii",
+   "aabbbhhhhhfaffaalliiiddaaaaaaaaaabbbbbaaaahhhlifala",
+   "iibbbhhhhhfiffikkiiiiddaaaiaiaaaabbbbbikikhhhiifiii"
+  ],
+  "highland@example.net": [
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "iibbbhhhhhfiffikkiiiiddaaaiaiaaaabbbbbikikhhhiifiii",
+   "aaaaaaaaaaaaaaaallaaaaaaaaaaaaaaaaaaaaaaaaaaalaaala",
+   "iibbbhhhhhfiffikkiiiiddaaaiaiaaaabbbbbikikhhhiifiii",
+   "aaaaaaaaaaaaaaaallaaaaaaaaaaaaaaaaaaaaaaaaaaalaaala",
+   "iibbbhhhhhfiffikkiiiiddaaaiaiaaaabbbbbikikhhhiifiii"
+  ],
+  "Newsletter <weekly@press.example>": [
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "iibbbhhhhhfiffikkiiiiddaaaiaiaaaabbbbbikikhhhiifiii",
+   "aaaaaaaaaaaaaaaallaaaaaaaaaaaaaaaaaaaaaaaaaaalaaala",
+   "iibbbhhhhhfiffikkiiiiddaaaiaiaaaabbbbbikikhhhiifiii",
+   "aaaaaaaaaaaaaaaallaaaaaaaaaaaaaaaaaaaaaaaaaaalaaala",
+   "iibbbhhhhhfiffikkiiiiddaaaiaiaaaabbbbbikikhhhiifiii"
+  ],
+  "App Store Connect <no_reply@email.apple.com>": [
+   "aabbbhhhhhfaffaaaaiiiddaaaaaaaaaabbbbbaaaahhhaifaaa",
+   "iibbbhhhhhfiffikkiiiiddaaaiaiaaaabbbbbikikhhhiifiii",
+   "aabbbhhhhhfaffaaaaiiiddaaaaaaaaaabbbbbaaaahhhaifaaa",
+   "iibbbhhhhhfiffikkiiiiddaaaiaiaaaabbbbbikikhhhiifiii",
+   "aabbbhhhhhfaffaaaaiiiddaaaaaaaaaabbbbbaaaahhhaifaaa",
+   "iibbbhhhhhfiffikkiiiiddaaaiaiaaaabbbbbikikhhhiifiii"
+  ],
+  "OEIS <x@oeis.org>": [
+   "fffbbhhhhhfffffffffffffaaafafaaaafffffffffhhhffffff",
+   "fffbbhhhhhfffffffffffffaaafafaaaafffffffffhhhffffff",
+   "fffbbhhhhhffffffllfffffaaafafaaaafffffffffhhhlffflf",
+   "fffbbhhhhhfffffffffffffaaafafaaaafffffffffhhhffffff",
+   "fffbbhhhhhffffffllfffffaaafafaaaafffffffffhhhlffflf",
+   "fffbbhhhhhfffffffffffffaaafafaaaafffffffffhhhffffff"
+  ],
+  "": [
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "iibbbhhhhhfiffikkiiiiddaaaiaiaaaabbbbbikikhhhiifiii",
+   "aaaaaaaaaaaaaaaallaaaaaaaaaaaaaaaaaaaaaaaaaaalaaala",
+   "iibbbhhhhhfiffikkiiiiddaaaiaiaaaabbbbbikikhhhiifiii",
+   "aaaaaaaaaaaaaaaallaaaaaaaaaaaaaaaaaaaaaaaaaaalaaala",
+   "iibbbhhhhhfiffikkiiiiddaaaiaiaaaabbbbbikikhhhiifiii"
+  ],
+  "no address here": [
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "iibbbhhhhhfiffikkiiiiddaaaiaiaaaabbbbbikikhhhiifiii",
+   "aaaaaaaaaaaaaaaallaaaaaaaaaaaaaaaaaaaaaaaaaaalaaala",
+   "iibbbhhhhhfiffikkiiiiddaaaiaiaaaabbbbbikikhhhiifiii",
+   "aaaaaaaaaaaaaaaallaaaaaaaaaaaaaaaaaaaaaaaaaaalaaala",
+   "iibbbhhhhhfiffikkiiiiddaaaiaiaaaabbbbbikikhhhiifiii"
+  ],
+  "Google <a@b": [
+   "lllllllllllllllllllllllllllllllllllllllllllllllllll",
+   "lllllllllllllllllllllllllllllllllllllllllllllllllll",
+   "lllllllllllllllllllllllllllllllllllllllllllllllllll",
+   "lllllllllllllllllllllllllllllllllllllllllllllllllll",
+   "lllllllllllllllllllllllllllllllllllllllllllllllllll",
+   "lllllllllllllllllllllllllllllllllllllllllllllllllll"
+  ],
+  "Bank of Cats <cats@cats.example>": [
+   "lllllllllllllllllllllllllllllllllllllllllllllllllll",
+   "lllllllllllllllllllllllllllllllllllllllllllllllllll",
+   "lllllllllllllllllllllllllllllllllllllllllllllllllll",
+   "lllllllllllllllllllllllllllllllllllllllllllllllllll",
+   "lllllllllllllllllllllllllllllllllllllllllllllllllll",
+   "lllllllllllllllllllllllllllllllllllllllllllllllllll"
+  ]
+ }
+}

@@ -83,7 +83,7 @@ kavi.o: ../../user/libjt/avi.c ../../user/libjt/avi.h
 	$(CC) -c $< -o $@   # 13.1.0: Movies' AVI reader, for YouTube in the page
 browser.o: browser.c tls.h ../../user/libjt/avi.h ../../drivers/net.h ../../drivers/http.h
 	$(NETCC) -c $< -o $@
-mail.o: mail.c tls.h ../../drivers/http.h   # 6.18.0: IMAP over TLS
+mail.o: mail.c tls.h mailbag.h mailbag_rules.h ../../user/mailbag_abi.h ../../drivers/http.h   # 6.18.0: IMAP over TLS
 	$(NETCC) -c $< -o $@
 ics.o: ics.c   # 6.19.0: calendar subscriptions
 	$(NETCC) -c $< -o $@
@@ -232,7 +232,7 @@ user.o: user.S
 # mp3.c (minimp3) does its sums in floating point, so it alone is built without -mgeneral-regs-only (UFPCC); EL0 may use
 # the FPU and vectors.S keeps an app's FP registers across every call and park. The kernel stays integer-only.
 # userapps.S bakes the images in with .incbin and lists them; a new app is a name in UAPPS and a row there.
-UAPPS = hello calendar notes music books finder mail weather stocks reminders mines toroid hamurabi keyrate solitaire paddle bricks depths snake chess movies photos coda vice activity voxel hohohorde epiphany scrounger patois kernel melete fieldbook airwell portfolio contacts eponym pan plain elah bugle cartons costanza sighting talli comfrey doorstock flamingo atlin temida trippy lantern gastown ringtails davey echo lua qjs pith
+UAPPS = hello calendar notes music books finder mail weather stocks reminders mines toroid hamurabi keyrate solitaire paddle bricks depths snake chess movies photos coda vice activity voxel hohohorde epiphany scrounger patois kernel melete fieldbook airwell portfolio contacts eponym pan plain elah bugle cartons costanza sighting talli comfrey doorstock flamingo atlin temida trippy lantern gastown ringtails davey echo mailbag lua qjs pith
 USEROBJ = user.o userapps.o
 UCC = clang -target aarch64-none-elf -ffreestanding -fno-stack-protector -mgeneral-regs-only -mstrict-align -fPIE -fdirect-access-external-data -fno-builtin -fno-asynchronous-unwind-tables -Os -Wall -Wextra -I../../user
 UFPCC = $(filter-out -mgeneral-regs-only,$(UCC))
