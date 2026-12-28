@@ -19,7 +19,9 @@ static int con_noise(const char *s) {
         "weather: live reading", "weather: reading still",
         /* 26.17.2: a connection kept, resumed or probed is routine; it printed "tcp: keep-alive answered" in the middle of a
            Terminal `sam` answer on a Pi. Errors say "tls FAIL", "tls error" or "tls timeout", with no colon, and still show. */
-        "tcp: keep-alive", "tls: " };
+        "tcp: keep-alive", "tls: ",
+        /* 30.64.0: what the screen reader fetches ahead is nobody's question: it printed into the Terminal every 30 s. */
+        "reader-ahead", "voice: kept ", "voice: the kept " };
     for (const char *f = s; *f; f++) if (f[0] == 'F' && f[1] == 'A' && f[2] == 'I' && f[3] == 'L') return 0;   /* 26.17.2: a FAIL always shows ("net dhcp FAIL" matched "net dhcp") */
     for (unsigned i = 0; i < sizeof skip / sizeof skip[0]; i++) {
         const char *a = s, *b = skip[i];

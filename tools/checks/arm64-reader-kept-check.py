@@ -11,12 +11,14 @@ TLS) serves /api/speak with a clip whose length and tone follow the words. Three
 3. with a network, after Files' file was given other words and Apps' file was cut short: neither is played (the service,
    saying 429, is asked instead). Then the whole dock is walked: the check card's folder holds 14 files, so it fills, is
    emptied once and learns again, and the last line is spoken from the card.
+4. 30.64.0: a card with the reader left on: all sixteen dock lines are fetched ahead and kept. One reply dies halfway and
+   one fetch is stopped for a line the arrows want: neither half is kept, and both lines are fetched again.
 Discriminating: drop `voice_keeps = 1` from reader_speak (ask.c) and nothing is kept; drop the words' comparison from
 kept_play and the file with other words is played; drop the second fat_replace_file from kept_save and the walk stops keeping.
 Skips where clang, ld.lld, openssl, mtools or qemu is missing.
 Usage: tools/checks/arm64-reader-kept-check.py   (from the repo root)
 """
-import http.server, json, math, os, re, shutil, socket, struct, subprocess, sys, tempfile, time, zlib
+import http.server, json, math, os, re, shutil, socket, struct, subprocess, sys, tempfile, threading, time, zlib
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from turing_stub import serve
 from sdcard import PART, build_card
@@ -44,6 +46,8 @@ def name_of(text):   # ask.c kept_name: FNV-1a, with her voice's number
     for b in text.encode(): h = ((h ^ b) * 16777619) & 0xFFFFFFFF
     return "%08X.PCM" % h
 spoke, refuse = [], [False]
+# boot 4: the first reply for tile 3 dies halfway though it named its length; the first for tile 5 names none and stalls halfway
+flaky, broke, stalled = [False], set(), threading.Event()
 class Service(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         raw = self.rfile.read(int(self.headers.get("Content-Length", "0")))
@@ -51,6 +55,14 @@ class Service(http.server.BaseHTTPRequestHandler):
             text = json.loads(raw)["text"]; spoke.append(text)
             st, ct, body = (429, "text/plain", b"busy") if refuse[0] else (200, "application/octet-stream", clip(text))
         else: st, ct, body = 404, "text/plain", b"no"
+        tile = re.search(r" (3|5) of 16\.", text) if flaky[0] and self.path == "/api/speak" else None
+        if tile and tile.group(1) not in broke:
+            broke.add(tile.group(1))
+            self.send_response(200); self.send_header("Content-Type", ct)
+            if tile.group(1) == "3": self.send_header("Content-Length", str(len(body)))
+            self.end_headers(); self.wfile.write(body[:len(body) // 2]); self.wfile.flush()
+            if tile.group(1) == "5": stalled.set(); time.sleep(20)   # far longer than the arrows take, on a slow runner too
+            return
         self.send_response(st); self.send_header("Content-Type", ct); self.send_header("Content-Length", str(len(body)))
         self.end_headers(); self.wfile.write(body)
     def log_message(self, *a): pass
@@ -102,7 +114,7 @@ def queued(out): m = re.search(r"voice: queued (\d+) samples", out); return int(
 b = None
 try:
     subprocess.run(["make", "-C", arch, "clean"], capture_output=True)   # make does not see the service change
-    env = dict(os.environ, SAM_HOSTED_HOST="10.0.2.2", SAM_HOSTED_PORT=str(hport))
+    env = dict(os.environ, SAM_HOSTED_HOST="10.0.2.2", SAM_HOSTED_PORT=str(hport), READER_AHEAD="3600")   # no learning ahead until boot 4
     r = subprocess.run(["make", "-C", arch, "TLS_TA=" + ca], env=env, capture_output=True, text=True, timeout=600)
     if r.returncode: print("FAIL: arch/arm64 does not build:\n" + r.stdout[-2000:] + r.stderr[-2000:]); sys.exit(1)
 
@@ -161,6 +173,35 @@ try:
     out = b.arrow("right", "from the card")
     check("the last line is hers from the card", len(spoke) == n and said(out, "from the card") == samples(LAST) == queued(out), (spoke[n:], out[-300:]))
     check("no kernel crash at the end", "KERNEL CRASH" not in b.uart() and b.q.poll() is None, b.uart()[-400:])
+    b.close(); b = None
+
+    # 4. 30.64.0: the reader learns the dock ahead, with no key pressed
+    os.unlink(card); build_card(card, False); mt("mmd", "::JT")
+    open(tmp + "/r", "w").write("1"); mt("mcopy", tmp + "/r", "::JT/READER.TXT")
+    env["READER_AHEAD"] = "2"
+    r = subprocess.run(["make", "-C", arch, "TLS_TA=" + ca], env=env, capture_output=True, text=True, timeout=600)
+    if r.returncode: print("FAIL: arch/arm64 does not build:\n" + r.stdout[-2000:] + r.stderr[-2000:]); sys.exit(1)
+    flaky[0] = True; n = len(spoke); b = Boot(True)
+    def whole(tile):   # that tile's file, read as soon as it is kept (the folder is emptied later): head, words, every sample
+        end = time.time() + 90
+        while time.time() < end:
+            t = next((t for t in spoke[n:] if " %d of 16." % tile in t), None)
+            if t and "voice: kept as " + name_of(t) in b.uart():
+                return mt("mtype", "::JT/VOICE/" + name_of(t)).stdout == struct.pack("<4sHHI", b"JTV1", 2, len(t), samples(t)) + t.encode() + clip(t)
+            time.sleep(0.3)
+        return False
+    check("a reply that dies halfway is not kept: the line is asked for again and kept whole", whole(3) and "3" in broke, (spoke[n:], b.uart()[-300:]))
+    check("a fetch is under way for tile 5", stalled.wait(60), spoke[n:])
+    time.sleep(1.0)
+    for i in range(10): b.key("right")   # rests on tile 10, which the card lacks: the reader wants the network now
+    check("a fetch stopped for somebody else is not kept either: the line is asked for again and kept whole", whole(5), (spoke[n:], b.uart()[-300:]))
+    end = time.time() + 120
+    while time.time() < end and b.uart().count("voice: kept as ") < 16: time.sleep(0.5)
+    time.sleep(5); learned = spoke[n:]
+    times = {i: sum(" %d of 16." % i in t for t in learned) for i in range(1, 17)}
+    check("every dock line is fetched ahead, the two broken ones twice and the rest once", times == {i: 2 if i in (3, 5) else 1 for i in range(1, 17)}, (times, learned))
+    check("and sixteen are kept", b.uart().count("voice: kept as ") == 16 and name_of(next(t for t in learned if " 16 of 16." in t)) in kept(), (kept(), b.uart()[-300:]))
+    check("no kernel crash while learning", "KERNEL CRASH" not in b.uart() and b.q.poll() is None, b.uart()[-400:])
 finally:
     if b: b.close()
     subprocess.run(["make", "-C", arch, "clean"], capture_output=True)   # the next check builds for the real service

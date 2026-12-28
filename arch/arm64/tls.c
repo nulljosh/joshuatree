@@ -224,9 +224,9 @@ int tls_handshake(void) {
     sess_keep();
     return 0;
 }
-/* 1 once out[0..n) holds a whole HTTP reply that carries Content-Length: the answer is complete, so there is no need to
-   wait for the server to close the connection (a relay that lingers would cost the whole read timeout). */
-static int reply_complete(const char *p, unsigned n) {
+/* The bytes an HTTP reply promises, head and body, by its Content-Length: 0 while the head is still arriving, or when it
+   names none. More than came means the reply was cut short (hear.h never keeps one of those). */
+unsigned tls_reply_wants(const char *p, unsigned n) {
     unsigned h = 0;
     while (h + 3 < n && !(p[h] == '\r' && p[h + 1] == '\n' && p[h + 2] == '\r' && p[h + 3] == '\n')) h++;
     if (h + 3 >= n) return 0;
@@ -238,10 +238,13 @@ static int reply_complete(const char *p, unsigned n) {
         unsigned j = i + k, v = 0;
         while (j < h && p[j] == ' ') j++;
         for (; j < h && p[j] >= '0' && p[j] <= '9' && v < 100000000; j++) v = v * 10 + (unsigned)(p[j] - '0');
-        return n >= h + 4 + v;
+        return h + 4 + v;
     }
     return 0;
 }
+/* 1 once out[0..n) holds a whole HTTP reply that carries Content-Length: the answer is complete, so there is no need to
+   wait for the server to close the connection (a relay that lingers would cost the whole read timeout). */
+static int reply_complete(const char *p, unsigned n) { unsigned w = tls_reply_wants(p, n); return w && n >= w; }
 extern void (*net_progress)(const char *reply, unsigned have);   /* drivers/net.c */
 void uart_puts(const char *s); void uart_dec(unsigned v);
 int tls_exchange(const void *request, unsigned request_len, char *out, unsigned max) {

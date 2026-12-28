@@ -635,6 +635,7 @@ static const char *rd_line(int tile, const char *(*w)(int)) {   /* w: tr to draw
     return b;
 }
 const char *reader_line(int slot) { return rd_line(slot, tr); }
+const char *reader_tile_say(int tile) { return rd_line(tile, tr_say); }   /* ask.c, ahead_poll: the words as spoken */
 void reader_set(int on) {
     reader_on = on != 0; reader_slot = -1;
     uart_puts(reader_on ? "reader on\n" : "reader off\n");

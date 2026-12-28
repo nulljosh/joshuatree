@@ -31,6 +31,7 @@ static struct side { unsigned long next, limit; void (*out)(const char *), (*idl
 static unsigned long main_sp, task_sp, old_limit;
 static int live, inside, behind, local;   /* behind: it gives way (nettask_behind); local: it never uses the network */
 static void (*work)(void);
+static unsigned long wants = TASK_HEAP;   /* what the next task takes off the top of the heap */
 static unsigned slice, stood;   /* the tick this turn began on; the longest the main loop waited for the task, in ticks */
 
 static void swap(void) {
@@ -59,7 +60,7 @@ int nettask_doing(void (*fn)(void)) { return live && work == fn; }
 int nettask_start(void (*fn)(void)) {
     if (live && behind && !inside) nettask_stop();
     if (live || net_idle) return 0;   /* one at a time, and never inside somebody else's wait */
-    unsigned long end = heap_limit(), room = end - heap_mark(), take = room > TASK_HEAP + TASK_LEAST ? TASK_HEAP : room / 4 * 3;
+    unsigned long end = heap_limit(), room = end - heap_mark(), take = room > wants + TASK_LEAST ? wants : room / 4 * 3;
     if (take < TASK_LEAST) return 0;
     unsigned long base = (end - take) & ~15UL;
     old_limit = end; heap_set_limit(base);
@@ -74,3 +75,4 @@ void nettask_stop(void) { if (live && !inside) { net_abort = 1; finish(); net_ab
 void net_own(void) { if (behind) nettask_stop(); else if (!local) finish(); }
 int nettask_behind(void (*fn)(void)) { return !live && nettask_start(fn) ? behind = 1 : 0; }
 int nettask_local(void (*fn)(void)) { return nettask_start(fn) ? local = 1 : 0; }
+int nettask_behind_small(void (*fn)(void)) { wants = TASK_LEAST; int on = nettask_behind(fn); wants = TASK_HEAP; return on; }
