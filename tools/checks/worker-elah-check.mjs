@@ -3,7 +3,7 @@
 // the pieces join back into it byte for byte, each under the whole's size and small enough for a Pi's call, a name or a place
 // that is not one never leaves the Worker, and a page or a failure where the file should be is 502.
 import { readFileSync } from "node:fs";
-import { handleElah, ELAH_STEP } from "../../worker.js";
+import { handleElah, handleElahPlate, ELAH_STEP } from "../../worker.js";
 let failures = 0;
 function check(label, cond, detail) {
   if (!cond) { console.log(`FAIL: ${label}${detail !== undefined ? "  " + JSON.stringify(detail) : ""}`); failures++; }
@@ -27,5 +27,13 @@ for (const q of ["", "v=kjv", "o=0", "v=niv&o=0", "v=../x&o=0", "v=KJV&o=0", "v=
 check("and none of those left the Worker", asked.length === 0, asked);
 for (const f of [async () => new Response("no", {status: 503}), async () => { throw new Error("down"); }, async () => new Response("<!doctype html>"), async () => new Response("")]) { globalThis.fetch = f; check("a failed file is 502", (await go("v=bsb&o=0")).status === 502); }
 check("both routes answer", (readFileSync(new URL("../../worker.js", import.meta.url), "utf8").match(/pathname === "\/api\/elah"\) return handleElah\(/g) || []).length === 2);
+// The engravings: only a plate's own id leaves, and it comes back made small, on black.
+asked = []; globalThis.fetch = async (u) => { asked.push(String(u)); return new Response("png"); };
+let how; const IMAGES = { input: () => ({ transform(t) { how = t; return this; }, output() { return this; }, response: () => new Response("jpg") }) };
+const plate = (id) => handleElahPlate(new URL("https://x/api/elah/plate?id=" + id), { IMAGES });
+check("an engraving is the app's own file, small and on black", await (await plate("041a")).text() === "jpg" && asked[0] === "https://elah.jaybulb.com/v/plates/plate-041a.png" && how.width === 480 && how.background === "#000000", asked);
+asked = [];
+for (const id of ["", "1", "0001", "../a", "001.png"]) check(`refused plate ${id}`, (await plate(id)).status === 400);
+check("and none of those left the Worker either", asked.length === 0, asked);
 if (failures) { console.log(`FAIL: ${failures} case(s)`); process.exit(1); }
 console.log("PASS: /api/elah hands the real app's Bibles out in pieces that join back into the same bytes");

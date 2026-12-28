@@ -11,6 +11,9 @@
 #include "libjt/hires.h"
 #include "libjt/stdlib.h"
 
+int jpeg_decode(const unsigned char *data, unsigned int len, unsigned char **out, unsigned int *w, unsigned int *h, unsigned int *channels);
+#include "elah_plates.h"   /* Dore's engravings: tools/gen/gen_elah_plates.py */
+
 static int dark JT_DATA;
 #define BG    (dark ? 0x001C1C1Eu : 0x00FFFFFFu)
 #define INK   (dark ? 0x00F5F5F7u : 0x001C1C1Eu)
@@ -229,8 +232,46 @@ static void lay(void) {   /* the chapter in lines, once a chapter and a width */
 }
 static void tail(int n, int *t) { int m = n - rows(); if (*t > m) *t = m; if (*t < 0) *t = 0; }
 
+/* The engravings: Enter on a chapter that has one shows it, Enter again the next, and after the last the words come back. */
+static int plate JT_DATA = -1, pw JT_DATA, ph JT_DATA, pc JT_DATA;
+static unsigned char *px JT_DATA;
+static const char *pnote JT_DATA;
+static int plate_from(int i) {   /* the first engraving of this chapter after i, or -1 */
+    int b = book_of(chap), c = chap - bfirst[b] + 1;
+    for (i++; i < (int)(sizeof PLATES / sizeof PLATES[0]); i++) if (PLATES[i].book == b && PLATES[i].chapter == c) return i;
+    return -1;
+}
+static void unplate(void) { if (px) free(px); px = 0; pnote = 0; plate = -1; }
+static void fetch_plate(void) {
+    char path[48]; int n = put(path, 0, "/api/elah/plate?id="); put(path, n, PLATES[plate].id);
+    int r = jt_http_get(path, piece, sizeof piece); unsigned w = 0, h = 0, c = 0; unsigned char *o = 0;
+    pnote = r == -19 ? "No network, so no engraving." : "The engraving did not come.";
+    if (r > 0 && jpeg_decode((const unsigned char *)piece, (unsigned)r, &o, &w, &h, &c) == 0 && o && w && h && w <= 1024 && h <= 1024 && (c == 1 || c == 3)) { px = o; pw = (int)w; ph = (int)h; pc = (int)c; pnote = 0; }
+    else if (o) free(o);
+    say(px ? "elah: engraving " : "elah: no engraving ", px ? plate : r);
+}
+static void draw_plate(void) {
+    int W = (int)win.width, H = (int)win.height, k = jt_scale(&win), bh = (H - 56) * k, bw = W * k;
+    rect(0, 0, W, H, 0x00000000u);
+    if (px) {   /* fitted and centred; each pixel the mean of the ones it stands for */
+        int dh = bh, dw = pw * bh / ph; if (dw > bw) { dw = bw; dh = ph * bw / pw; }
+        for (int y = 0; y < dh; y++) for (int x = 0; x < dw; x++) {
+            int sx = x * pw / dw, ex = (x + 1) * pw / dw, sy = y * ph / dh, ey = (y + 1) * ph / dh; unsigned s = 0, n = 0;
+            if (ex <= sx) ex = sx + 1;
+            if (ey <= sy) ey = sy + 1;
+            for (int j = sy; j < ey; j++) for (int i = sx; i < ex; i++, n++) s += px[(j * pw + i) * pc];
+            unsigned v = s / n; win.pixels[(8 * k + y) * W * k + (bw - dw) / 2 + x] = v << 16 | v << 8 | v;
+        }
+    } else jt_text_draw(&win, JT_FACE_BODY, (W - jt_text_width(JT_FACE_BODY, pnote ? pnote : "Getting the engraving...")) / 2, H / 2, 0x00AEAEB2u, pnote ? pnote : "Getting the engraving...");
+    char t[128]; int b = PLATES[plate].book, n = put(t, 0, PLATES[plate].title); n = put(t, n, "   "); n = put(t, n, bname[b]); t[n++] = ' '; n = num(t, n, PLATES[plate].chapter); t[n++] = ':'; num(t, n, PLATES[plate].verse);
+    jt_text_draw(&win, JT_FACE_BODY, (W - jt_text_width(JT_FACE_BODY, t)) / 2, H - 42, 0x00F5F5F7u, t);
+    const char *keys = "enter: next   any other key: back to the words";
+    jt_text_draw(&win, JT_FACE_BODY, (W - jt_text_width(JT_FACE_BODY, keys)) / 2, H - 22, 0x008E8E93u, keys);
+}
+
 static void draw(void) {
     dark = jt_dark();
+    if (plate >= 0) { draw_plate(); return; }
     int W = (int)win.width, H = (int)win.height, R = rows(), tag = 92;
     rect(0, 0, W, H, BG);
     rect(PAD, 12, W - 2 * PAD - tag - 10, 30, RULE); rect(PAD + 1, 13, W - 2 * PAD - tag - 12, 28, FIELD);
@@ -255,7 +296,7 @@ static void draw(void) {
             for (; k < l->n && k < 255; k++) s[k] = l->s[k];
             s[k] = 0; jt_text_draw(&win, JT_FACE_BODY, PAD + GUT, y + 1, INK, s);
         }
-        foot = "type a passage or words   left/right chapter   tab Bibles";
+        foot = plate_from(-1) >= 0 ? "enter: engraving   type a passage or words   left/right chapter   tab Bibles" : "type a passage or words   left/right chapter   tab Bibles";
     } else if (view == FIND) {
         if (sel < top) top = sel;
         if (sel >= top + R) top = sel - R + 1;
@@ -282,8 +323,10 @@ static void draw(void) {
     fit(note ? note : foot, JT_FACE_BODY, PAD, H - 28, W - 2 * PAD, note ? INK : HINT);
 }
 static void shelf(void) { view = SHELF; note = 0; tlen = 0; typed[0] = 0; sel = ver >= 0 ? ver : 0; }
+static void next_plate(void) { int i = plate_from(plate); unplate(); plate = i; }
 static void enter(void) {
     if (view == SHELF) { ask(sel); return; }
+    if (view == READ && !tlen) { int i = plate_from(-1); if (i >= 0) { unplate(); plate = i; } return; }
     while (tlen && typed[tlen - 1] == ' ') typed[--tlen] = 0;
     if (tlen) { note = 0; if (!passage()) find(); tlen = 0; typed[0] = 0; }
     else if (view == FIND && nh) go(hit[sel].chap, hit[sel].verse, hit[sel].verse);
@@ -291,6 +334,7 @@ static void enter(void) {
 static int click(int x, int y) {   /* 1 when something changed */
     int W = (int)win.width, i = (y - TOP) / LINE;
     if (want >= 0) return 0;
+    if (plate >= 0) { next_plate(); return 1; }
     if (y < TOP - 6) { if (x < W - PAD - 92) return 0; if (view == SHELF) return 0; shelf(); return 1; }
     if (view == SHELF) { i = (y - TOP - 30) / LINE; if (y < TOP + 30 || i >= VERS) return 0; sel = i; ask(i); return 1; }
     if (view == FIND && y >= TOP && i < rows() && top + i < nh) { sel = top + i; tlen = 0; typed[0] = 0; enter(); return 1; }
@@ -317,6 +361,7 @@ void _start(int argc, char **argv) {
         flags = 0;
         if (r == -11) {   /* -EAGAIN */
             if (want >= 0) { fetch(); draw(); flags = JT_POLL_PRESENT; continue; }
+            if (plate >= 0 && !px && !pnote) { fetch_plate(); draw(); flags = JT_POLL_PRESENT; continue; }
             if (jt_dark() != dark) { draw(); flags = JT_POLL_PRESENT; continue; }   /* Auto turned the theme */
             jt_sched_yield(); continue;
         }
@@ -324,6 +369,7 @@ void _start(int argc, char **argv) {
         if (ev.kind == JT_EV_CLICK) { if (jt_click_out(&ev, &win)) break; if (click(ev.a, ev.b)) { draw(); flags = JT_POLL_PRESENT; } continue; }
         if (ev.kind != JT_EV_KEY) continue;
         int k = ev.a, step = k == JT_KEY_UP ? -1 : k == JT_KEY_DOWN ? 1 : 0;
+        if (plate >= 0) { if (k == '\n' || k == JT_KEY_ENTER) next_plate(); else unplate(); draw(); flags = JT_POLL_PRESENT; continue; }
         if (k == JT_KEY_ESC) {
             if (want >= 0) stop("Stopped.");
             else if (tlen) typed[tlen = 0] = 0;

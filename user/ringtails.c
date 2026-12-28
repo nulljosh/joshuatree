@@ -50,6 +50,35 @@ static int text(int face, int x, int y, unsigned c, const char *s) { return jt_t
 static void over(int face, int x, int y, unsigned c, const char *s) { text(face, x - jt_text_width(face, s) / 2, y, c, s); }
 static void middle(int face, int y, unsigned c, const char *s) { over(face, (int)win.width / 2, y, c, s); }
 
+/* The game's eight animals (critter.gd KINDS, one to a seat), each told by its head: ears, spines, a bill or a stripe.
+   x, y and r are the head on screen; dx is where it looks. */
+static void face(int i, int x, int y, int r, int dx, int stun) {
+    unsigned c = coat[i], dark = 0x00141414u;
+    int e = r * 2 / 5, ex = x + dx, gap = r * 2 / 5;
+    switch (i) {
+    case 2: case 7: {   /* fox: sharp ears. rabbit: long ones */
+        int n = i == 7 ? 6 : 4;
+        for (int k = 0; k < n; k++) { int rr = i == 7 ? e * 3 / 4 : e - k * e / n, yy = y - r / 2 - k * e * 3 / 5, xx = r * (i == 7 ? 2 : 3) / 5 + (i == 7 ? k * e / 12 : k * e / 6);
+            disc(x - xx, yy, rr, c); disc(x + xx, yy, rr, c); if (i == 7 && k > 1) { disc(x - xx, yy, rr / 2, 0x00FFD0DCu); disc(x + xx, yy, rr / 2, 0x00FFD0DCu); } }
+        break; }
+    case 5: {   /* hedgehog: seven spikes fanned over the top, each thinning to a point */
+        static const signed char sp[7][2] = {{-20, 0}, {-17, 10}, {-10, 17}, {0, 20}, {10, 17}, {17, 10}, {20, 0}};
+        for (int k = 0; k < 7; k++) for (int t = 0; t <= 6; t++) { int d = r * (18 + t * 2) / 20; disc(x + sp[k][0] * d / 20, y - sp[k][1] * d / 20, r * (6 - t) / 24, 0x00C89060u); }
+        break; }
+    case 3: break;   /* duck: no ears */
+    case 6: disc(x - gap, y - r * 4 / 5, e, c); disc(x + gap, y - r * 4 / 5, e, c); break;   /* frog: eyes on top */
+    case 4: disc(x - r, y - r / 2, e * 5 / 4, c); disc(x + r, y - r / 2, e * 5 / 4, c); disc(x - r, y - r / 2, e * 2 / 3, 0x00FFB0C0u); disc(x + r, y - r / 2, e * 2 / 3, 0x00FFB0C0u); break;   /* possum: big pink ears */
+    default: disc(x - r * 7 / 10, y - r * 7 / 10, e, c); disc(x + r * 7 / 10, y - r * 7 / 10, e, c); break;   /* raccoon, skunk */
+    }
+    disc(x, y, r, c);
+    if (i == 1) for (int k = -r; k <= 0; k += 2) disc(x, y + k, r / 6, 0x00FFFFFFu);   /* skunk: the stripe */
+    int eyy = i == 6 ? y - r * 4 / 5 : y - r / 10;
+    if (i == 0) for (int k = -r * 3 / 5; k <= r * 3 / 5; k++) disc(ex + k, eyy + (k < 0 ? -k : k) / 8, e * 4 / 5, 0x00303038u);   /* raccoon: the mask, one band across */
+    disc(ex - gap, eyy, r / 4, stun ? INK : i == 0 ? 0x00FFFFFFu : dark); disc(ex + gap, eyy, r / 4, stun ? INK : i == 0 ? 0x00FFFFFFu : dark);
+    if (i == 3) { for (int k = -r / 2; k <= r / 2; k++) disc(ex + k, y + r * 9 / 20, r / 4 - (k < 0 ? -k : k) / 8, 0x00FFD070u); for (int k = -r / 3; k <= r / 3; k++) disc(ex + k, y + r * 9 / 20, 0, 0x00A87820u); }   /* duck: a wide flat bill */
+    else if (i == 6) for (int k = -r / 2; k <= r / 2; k += 2) disc(ex + k, y + r * 2 / 5, 1, dark);
+    else disc(ex, y + r * 2 / 5, r / 6, dark);
+}
 static void room(void) {
     static const unsigned wall[RT_GAMES] = {0x003A3F66u, 0x002D4D63u, 0x006B3F4Du, 0x003C5A4Cu, 0x007A5A2Eu, 0x005A4A48u, 0x0035507Au, 0x002C5F5Au};
     rect(0, 0, (int)win.width, (int)win.height, wall[g.game]);
@@ -107,10 +136,7 @@ static void animal(int i) {
     dot(a->x - a->fx * 0.5f, a->z - a->fz * 0.5f, a->y + 0.25f, r * 0.45f, coat[i]);   /* the tail */
     dot(a->x, a->z, a->y + 0.35f, r, coat[i]);
     float hx = a->x + a->fx * 0.25f, hz = a->z + a->fz * 0.25f, hr = r * (heads ? 1.15f : 0.68f), hy = a->y + 0.75f;
-    dot(hx - hr * 0.7f, hz, hy + hr * 0.8f, hr * 0.4f, coat[i]); dot(hx + hr * 0.7f, hz, hy + hr * 0.8f, hr * 0.4f, coat[i]);   /* ears */
-    dot(hx, hz, hy, hr, coat[i]);
-    dot(hx + a->fx * hr * 0.5f - hr * 0.35f, hz + a->fz * hr * 0.5f, hy, hr * 0.26f, a->stun > 0 ? INK : 0x00141414u);
-    dot(hx + a->fx * hr * 0.5f + hr * 0.35f, hz + a->fz * hr * 0.5f, hy, hr * 0.26f, a->stun > 0 ? INK : 0x00141414u);
+    face(i, sx(hx), sy(hz) - (int)(hy * u * 0.8f), (int)(hr * u), (int)(a->fx * hr * u * 0.3f), a->stun > 0);
     if (a->jam > 0) dot(a->x, a->z, a->y + 0.5f, r * 0.45f, 0x00C0306Au);
     if (g.game == SNACKS) for (int k = 0; k < a->load; k++) dot(a->x, a->z, a->y + 1.5f + k * 0.35f, 0.24f, 0x00E0555Au);
 }
@@ -162,7 +188,7 @@ static void title(void) {
     rect(0, 0, (int)win.width, H, 0x00232A44u);
     middle(JT_FACE_BOLD, y, GOLD, "Ringtails");
     middle(JT_FACE_BODY, y + 30, INK, "Five quick games. Small animals. A house at night.");
-    for (int i = 0; i < animals; i++) { int x = (int)win.width / 2 + (2 * i - animals + 1) * 24; disc(x, y + 76, 15, coat[i]); disc(x - 9, y + 64, 6, coat[i]); disc(x + 9, y + 64, 6, coat[i]); disc(x - 5, y + 74, 3, 0x00141414u); disc(x + 5, y + 74, 3, 0x00141414u); if (!i) over(JT_FACE_BODY, x, y + 96, INK, "You are Biscuit"); }
+    for (int i = 0; i < animals; i++) { int x = (int)win.width / 2 + (2 * i - animals + 1) * 24; face(i, x, y + 76, 15, 0, 0); if (!i) over(JT_FACE_BODY, x, y + 96, INK, "You are Biscuit"); }
     int n = put(l, 0, "2 to 8: "); n = num(l, n, animals); put(l, n, " animals");
     middle(JT_FACE_BODY, y + 126, HINT, l);
     middle(JT_FACE_BOLD, y + 158, INK, "Enter starts the party");
@@ -173,7 +199,7 @@ static void table(int y, int gains) {   /* who has what, best first */
     for (int i = 0; i < g.n; i++) { int j = i; while (j && g.p[order[j - 1]].points < g.p[i].points) { order[j] = order[j - 1]; j--; } order[j] = i; }
     for (int k = 0; k < g.n; k++, y += 22) {
         int i = order[k], x = (int)win.width / 2 - 110;
-        disc(x, y + 8, 7, coat[i]);
+        face(i, x, y + 9, 8, 0, 0);
         text(i ? JT_FACE_BODY : JT_FACE_BOLD, x + 16, y, INK, i ? rt_name[i] : "You (Biscuit)");
         if (gains) { l[0] = '+'; num(l, 1, g.p[i].gain); text(JT_FACE_BODY, x + 150, y, g.p[i].gain ? GOLD : HINT, l); }
         num(l, 0, g.p[i].points); text(JT_FACE_BOLD, x + 204, y, INK, l);
@@ -271,6 +297,7 @@ __attribute__((section(".text.start"), used))
 void _start(int argc, char **argv) {
     (void)argc; (void)argv;
     if (jt_window_open_hires(&win) != 0 || !win.pixels) { jt_write(2, "ringtails: no window\n", 21); jt_exit(1); }
+    jt_write(1, "ringtails: kinds raccoon skunk fox duck possum hedgehog frog rabbit\n", 68);
     animals = 6; fit(); home(); draw();
     unsigned flags = JT_POLL_PRESENT, last = now();
     for (;;) {

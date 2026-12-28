@@ -37,8 +37,15 @@ def bible():
 whole = bible(); KJV = json.dumps(whole, ensure_ascii=False, separators=(",", ":")).encode()
 FILES = {"kjv": open(os.environ["JT_ELAH_REAL"], "rb").read() if os.environ.get("JT_ELAH_REAL") else KJV, "bsb": KJV, "asv": json.dumps(whole[:65]).encode(), "nheb": KJV}
 asked = []
+drawn = []   # the engravings asked for
+def _plate():
+    if os.environ.get("JT_ELAH_PLATE"): return open(os.environ["JT_ELAH_PLATE"], "rb").read()
+    import io; from PIL import Image; b = io.BytesIO(); Image.linear_gradient("L").resize((380, 480)).save(b, "JPEG"); return b.getvalue()
+PLATE = _plate()
 class Server(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
+        if self.path.startswith("/api/elah/plate?id="):
+            drawn.append(self.path[-3:]); self.send_response(200); self.send_header("Content-Type", "image/jpeg"); self.send_header("Content-Length", str(len(PLATE))); self.end_headers(); self.wfile.write(PLATE); return
         asked.append(self.path); m = re.fullmatch(r"/api/elah\?v=(\w+)&o=(\d+)", self.path); f = FILES.get(m[1]) if m else None; body = b""
         if f:
             o = int(m[2]); body = b"size %d\n" % len(f) + f[o:o + STEP]
@@ -110,6 +117,9 @@ def with_network(card):
         check("Spotlight opens it, and with none on the card it fetches nothing until asked", ok and not asked, (asked, p.out()[n:]))
         p.key("ret"); ok = p.wait("elah: at 1 Samuel 17\n", 90, n); time.sleep(.5); p.shot("elah"); size = len(FILES["kjv"])
         check("Enter fetches the first in order, each piece once, and opens it at 1 Samuel 17", ok and asked == ["/api/elah?v=kjv&o=%d" % o for o in range(0, size, STEP)], (asked[-3:], p.out()[n:]))
+        m = len(p.out()); p.key("ret"); ok = p.wait("elah: engraving ", 20, m); time.sleep(.6); p.shot("elah-engraving")
+        check("Enter on a chapter with an engraving fetches it and shows it, and Esc brings the words back", ok and len(drawn) == 1 and "elah: no engraving" not in p.out()[m:], (drawn, p.out()[m:]))
+        p.key("esc"); time.sleep(.4)
         for words, line in (("john 3:16-18", "at John 3:16-18"), ("ps 23", "at Psalms 23"), ("revelation", "at Revelation 1"), ("jude 5", "at Jude 1:5"), ("1 sam 17:4", "at 1 Samuel 17:4"), ("john 3:16", "at John 3:16")):
             m = say(p, words); check("%r goes there" % words, p.wait("elah: %s\n" % line, 5, m), p.out()[m:])
         time.sleep(.4); p.shot("elah-verse")

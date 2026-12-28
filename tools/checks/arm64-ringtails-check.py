@@ -99,7 +99,7 @@ def run(name, card, look):
         check("Esc on the title closes it and nothing crashed (%s)" % name, p.wait("M3c app ringtails exit 0", 10, n) and "KERNEL CRASH" not in p.out() and "stopped," not in p.out(), p.out()[-900:])
     finally: p.stop()
 def play(p, n):
-    ok = says(p, "title 6 0", n); p.shot("ringtails-title")
+    ok = says(p, "title 6 0", n) and says(p, "kinds raccoon skunk fox duck possum hedgehog frog rabbit", n); p.shot("ringtails-title")
     m = len(p.out()); p.key("4"); p.key("ret"); ok = ok and says(p, "round 1 ", m); p.shot("ringtails-card")
     p.key("ret"); ok = ok and p.wait("ringtails: play ", 20, m) and re.search(r"ringtails: play \d 4\n", p.out()[m:])
     check("a party of four starts from the title", ok, p.out()[n:][-600:])
