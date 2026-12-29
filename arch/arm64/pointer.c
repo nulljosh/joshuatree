@@ -132,7 +132,7 @@ void console_close(void) {
     uart_puts(cp == &term_p ? "terminal closed\n" : "console closed\n");
     cur_show();
     if (calc_live) { wall_vacate(calc_lx, calc_ly, calc_lw, calc_lh, 0); calc_raise(); }   /* the wallpaper just went back over the part of it the window covered; the window behind is wiped whole and drawn again, so its anti-aliased edge is not blended over its own old one */
-    if (app_wbytes) { wall_vacate(app_lx, app_ly, app_lw, app_lh, 0); app_raise(); }   /* the same for an app's window */
+    if (app_wbytes && !ap->min) { wall_vacate(app_lx, app_ly, app_lw, app_lh, 0); app_raise(); }   /* the same for an app's window */
 }
 void ask_redraw(void);   /* ask.c: the line being typed, back on the ask> row */
 void pane_draw(void) {   /* the frame, the well and the newest lines of cp, in the rectangle as it is now; the caller hides the arrow */
@@ -260,7 +260,7 @@ void calc_paint(void) {
 void calc_raise(void) {   /* in front of the Console or the Terminal, with the keys */
     if (!calc_live) return;
     int was = calc_front;
-    calc_front = 1;
+    calc_front = 1; app_front = 0;
     calc_paint();
     if (!was) { con_quiet = 1; uart_puts("focus calc\n"); }
 }
@@ -269,9 +269,8 @@ void calc_open(void) {
     brick_close();
     clock_close();
     browser_close();
-    app_kill("closed for the Calculator");   /* the two never share the screen, so there is no third window to stack */
     if (calc_live) { calc_raise(); return; }
-    calc_live = calc_front = 1;
+    calc_live = calc_front = 1; app_front = 0;   /* 40.6.0: the apps stay open behind it (they used to end) */
     calc_paint();
     uart_puts("calc open\n");
 }
@@ -282,6 +281,7 @@ void calc_close(void) {
     calc_live = calc_front = 0;
     uart_puts("calc closed\n");
     if (con_live) { wall_vacate(win_lx, win_ly, win_lw, win_lh, 0); con_live = 0; pane_open(cp); }   /* the wallpaper went over its corner too: draw it whole, in front, on fresh wallpaper */
+    if (app_zn) { app_front = 1; ap = &apps[app_z[0]]; app_paint_behind(); }
     cur_show();
 }
 void calc_did(int ran) {   /* after a key: redraw, and log a finished sum on the UART (what arm64-calc-check.py reads) */

@@ -137,7 +137,7 @@ try:
     check("the right one signs in", wait_for("mail sheet: signed in", 30, n), uart()[n:][-400:])
     check("the sheet closes", "mail sheet close" in uart()[n:])
     check("Blackcomb opens the inbox", wait_for("browser: load mail:", 15, n), uart()[n:][-400:])
-    check("... which ends the Mail window", wait_for("M3c app mail closed for the Browser", 15, n), uart()[n:][-400:])
+    check("... and the Mail window stays open behind it (40.6.0)", wait_for("browser open", 15, n) and "M3c app mail closed" not in uart()[n:], uart()[n:][-400:])
     check("the server saw the right login", any(l == 'LOGIN "%s" "%s"' % (USER, PASS) for l in logins), repr(logins))
     out = uart()
     check("neither password ever reached the UART", PASS not in out and WRONG not in out)

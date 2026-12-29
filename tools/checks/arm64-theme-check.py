@@ -291,8 +291,10 @@ for name, a, b, want in [("the lane without its + 1", "(g + 1) * al", "g * al", 
     if got != want: fails.append("the copy %s gave %r, not %d" % (name, got, want))
 SUI = open(os.path.join(ROOT, "arch", "arm64", "settings_ui.h")).read()
 APW = open(os.path.join(ROOT, "arch", "arm64", "appwin.c")).read()
-if "app_kill(" in SUI or "set_app = app_front; app_front = 0;" not in SUI or "if (settings_live) { struct app *me = ap; settings_close(); ap = me; }" not in APW \
-        or "if (settings_live) { app_front = 0; app_paint_behind(); set_paint(); cur_show(); return; }" not in APW or "if (!af) app_paint_behind();" not in DESK:
+WIN = open(os.path.join(ROOT, "arch", "arm64", "windows.c")).read()
+if "app_kill(" in SUI or "main_over();" not in SUI or "over_app = app_front; over_calc = calc_front; app_front = calc_front = 0;" not in WIN \
+        or "if (main_other()) { struct app *me = ap; settings_close();" not in APW \
+        or "if (main_other()) { app_front = 0; app_paint_behind(); main_draw(); cur_show(); return; }" not in APW or "if (!af) app_paint_behind();" not in DESK:
     fails.append("19.14.0: Settings must keep the apps running behind it (no app_kill in settings_ui.h, app_front 0 while it is open), "
                  "a dock tile or Cmd+Tab must close it first, an app ending behind it must repaint it, and a theme change must repaint the apps")
 if fails: print("FAIL: " + "; ".join(fails)); sys.exit(1)

@@ -75,7 +75,6 @@ extern int calc_live, calc_front;
 int con_key(unsigned code, unsigned value);
 void con_wheel(int v);
 extern int con_live;
-extern int con_back;
 extern int con_quiet;
 void console_putc(char c);
 void cur_hide(void);
@@ -247,6 +246,7 @@ void con_start(void);
 extern int con_x;
 extern int con_y;
 void console_close(void);
+int main_other(void); void main_draw(void); void main_over(void); void main_under(void);   /* windows.c: the window in the Console's rectangle */
 void console_frame(void);
 void console_open(void);
 void cur_show(void);
