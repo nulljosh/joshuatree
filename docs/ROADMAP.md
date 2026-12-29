@@ -594,7 +594,7 @@ One line per major version. Each point release is in the GitHub releases and `gi
 
 ## Ingested 2026-12-14
 - [ ] (Note "JoshuaTree") Bridge the gap to OpenAI's Skydive, "use your computer at the speed of thought" (https://www.youtube.com/live/suIHOhNhgao). Start from Samantha's `[[open]]` action: add one window action at a time in `piAction`, `ask.c` and `tools/checks/pi-actions-check.py`. Claude phase 2 (tools on the OS, now that TLS shipped in 22.0) is the larger step after that. Window actions so far: `[[open]]`, `[[minimize]]`, `[[switch]]`, `[[restore]]`, `[[close]]` (added in 30.35.0), `[[fill]]` (added in 30.37.0) and `[[scroll]]` (added in 30.38.0), checked by `tools/checks/pi-actions-check.py`. The item stays open.
-- [ ] (Note "JoshuaTree") Reconnect to Twitter. "We haven't posted updates in a while. Since 5.3." Avatar and banner are stale. The post is drafted, not posted: `docs/brand/x-post-draft.txt`. The avatar should be the painted tree.
+- [ ] (Note "JoshuaTree") Reconnect to Twitter. "We haven't posted updates in a while. Since 5.3." Avatar and banner are stale. The post is drafted, not posted: `docs/brand/x-post-draft.txt`. The avatar should be the painted tree: `tools/gen/x-avatar.py` draws it now. Left: run it and `tools/gen/x-banner.py` to remake both pictures.
 
 ## Ingested 2026-12-17
 - [ ] (Note "JoshuaTree") Create a skill and run it: check all our GitHub and codebase apps and make sure they are all synced and up to date in our OS. (`/jt-sync` in the `joshuatree` skill may already cover this; run it first and fill the gaps.)
