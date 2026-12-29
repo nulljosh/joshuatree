@@ -108,13 +108,34 @@ static void row_copy(unsigned *d, const unsigned *src, int n) {   /* 21: n pixel
     }
     for (; i < n; i++) d[i] = src[i];
 }
-static int main_other(void) { return brick_live || clock_live || browser_live || settings_live; }   /* what else can be in the Console family's rectangle */
-static void main_draw(void) {   /* the Console family's window, whole */
+int main_other(void) { return brick_live || clock_live || browser_live || settings_live; }   /* what else can be in the Console family's rectangle */
+void main_draw(void) {   /* the Console family's window, whole */
     if (brick_live) brick_paint();
     else if (clock_live) clock_paint();
     else if (browser_live) { br_frame = 1; browser_paint(0); }
     else if (settings_live) set_paint();
     else pane_draw();
+}
+/* 40.6.0: Settings, Blackcomb, Brick and the clock take the Console family's rectangle and end nothing: the apps and the
+   Calculator stay open behind (Settings did this for apps from 19.14.0; the other three ended every app). Only one of the
+   four is up at a time, so one record of what was in front is enough. */
+static int over_app, over_calc, over_con;
+void main_over(void) {   /* before the window's flag is set: console_close raises what was behind, and that must not close it again */
+    over_app = app_front; over_calc = calc_front; app_front = calc_front = 0;
+    over_con = con_live;
+    console_close();
+    app_front = calc_front = 0;   /* 28.1.0: closing the Console puts the app behind it in front, and its next frame went over the window */
+}
+void main_under(void) {   /* after the flag is cleared and the rectangle is the window's own: what was behind comes back, in its old order */
+    int front = app_zn && (over_app || !over_con);
+    cur_hide();
+    wall_vacate(win_lx, win_ly, win_lw, win_lh, 0);
+    if (calc_live) calc_paint();
+    if (app_zn && !front) app_paint_behind();
+    if (over_con) { con_live = 0; pane_open(cp); }
+    if (front) { app_front = 1; ap = &apps[app_top >= 0 ? app_top : app_z[0]]; app_paint_behind(); }
+    else if (calc_live && (over_calc || !over_con)) calc_raise();
+    cur_show();
 }
 static void desk_compose(int x0, int y0, int x1, int y1) {
     unsigned *keep = fb;
@@ -476,7 +497,7 @@ void pointer_click(void) {   /* the left button went down */
     if (spot_live && slot < 0) return;   /* the bar is over the windows: a raise under it would leave its saved pixels stale */
     if (slot < 0 && menubar_click((int)mouse_x, (int)mouse_y)) return;   /* a status icon in the menu bar: Settings at its section */
     int on_win = in_box(lx, ly, win_lx, win_ly, win_lw, win_lh), on_calc = calc_live && in_box(lx, ly, calc_lx, calc_ly, calc_lw, calc_lh);
-    if (slot < 0 && app_front) {   /* a press on an app window that is not the front one raises it first */
+    if (slot < 0 && (app_front || (calc_front && !on_calc))) {   /* a press on an app window that is not the front one raises it first */
         for (unsigned z = 0; z < app_zn; z++) {
             struct app *w = &apps[app_z[z]];
             if (w->wbytes && in_box(lx, ly, w->lx, w->ly, w->lw, w->lh)) { if ((int)w->slot != app_top) { ap = w; app_raise(); raise_take(lx, ly); return; } break; }

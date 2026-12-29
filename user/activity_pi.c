@@ -28,7 +28,7 @@ static int dark JT_DATA;
 #define GREEN  0x0034C759u
 #define AMBER  0x00FF9F0Au
 
-#define MAXP 8
+#define MAXP 16
 #define PAD 20
 #define ROW 30
 #define TOP 82   /* the first row */

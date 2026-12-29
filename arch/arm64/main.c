@@ -184,8 +184,9 @@ void exc_bad(struct frame *f) {
 extern char _heap_start[];
 static unsigned long l1[512] __attribute__((aligned(4096)));   /* one table of 1 GiB blocks, enough for a flat map */
 static unsigned long l2[512] __attribute__((aligned(4096)));   /* M3a: the RAM GiB split into 2 MiB blocks... */
-/* 40.5.0: how many of the APP_SLOTS this build runs. A board has the RAM for all eight; the checks' 256 MiB QEMU has room for
-   four arenas and the pool after them. EIGHT_APPS is arm64-eightapps-check.py's build, in a bigger QEMU. */
+/* 40.5.0: how many of the APP_SLOTS this build runs. A board has the RAM for all sixteen (256 MiB of arenas and the 88 MiB
+   pool, inside a 1 GB Pi's first GiB); the checks' 256 MiB QEMU has room for four arenas and the pool after them. EIGHT_APPS
+   is arm64-eightapps-check.py's build, in a bigger QEMU. */
 #if defined(PI_BUILD) || defined(EIGHT_APPS)
 #define APP_RUN APP_SLOTS
 #else

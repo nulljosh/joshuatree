@@ -155,7 +155,8 @@ void space_switch(int k) {
 int space_step(int d) { space_switch(space_cur + d); return 1; }
 void app_raise(void) {   /* this app's window in front of the Console, the Terminal and the other apps, with the keys */
     if (!app_wbytes) return;
-    if (settings_live) { struct app *me = ap; settings_close(); ap = me; }   /* 19.14.0: its dock tile or Cmd+Tab: Settings goes, as Spotlight does */
+    if (main_other()) { struct app *me = ap; settings_close(); brick_close(); clock_close(); browser_close(); ap = me; }   /* 19.14.0: its dock tile or Cmd+Tab: Settings and its like go, as Spotlight does */
+    calc_front = 0;   /* 40.6.0: the Calculator stays, behind */
     if (ap->min == 2) { struct app *me = ap; space_switch(me->space); ap = me; if (app_top == (int)me->slot) return; }   /* parked on another desktop: go there, as a Mac does (drawn once: a second frame over the first darkens its edge) */
     if (ap->min) { app_unminimize(); return; }
     int was = app_front && app_top == (int)ap->slot;
@@ -211,9 +212,9 @@ long app_window_open(unsigned long info, unsigned long flags) {
         for (unsigned long i = 0; i < bytes / 8; i++) ((unsigned long *)(UB + UP_WIN))[i] = 0;
         int first = !app_wbytes;
         app_wbytes = bytes; app_shown = 0; app_bw = app_cw; app_bh = app_ch; app_hi = hi;
-        if (first) { spot_close(); calc_close(); browser_close(); settings_close(); app_front = 1; app_z_front(ap->slot); app_rs_log = 0; }
+        if (first) { struct app *me = ap; spot_close(); browser_close(); settings_close(); brick_close(); clock_close(); ap = me; calc_front = 0; app_front = 1; app_z_front(ap->slot); app_rs_log = 0; }
         else app_rs_log = 1;
-        if (app_front && first) app_paint();   /* 4.3.0: a resize's answer keeps the frame win_set drew (old pixels where they fit) until the redrawn frame is presented, so no empty frame flashes */
+        if (app_front && first) { if (calc_live) app_repaint_all(); else app_paint(); }   /* 4.3.0: a resize's answer keeps the frame win_set drew (old pixels where they fit) until the redrawn frame is presented, so no empty frame flashes */
         con_quiet = !first; uart_puts("M3c window "); uart_puts(app_cur->name); uart_putc(' '); uart_dec(app_cw); uart_putc('x'); uart_dec(app_ch);
         if (first) { uart_puts(" at "); uart_dec((unsigned)app_lx + 8); uart_putc(','); uart_dec((unsigned)app_ly + 32); }
         else uart_puts(" resized");
@@ -281,8 +282,8 @@ long app_window_poll(unsigned long ev, unsigned long flags) {
                 ap->echo_t0 = 0;
             }
 #endif
-        } else if (settings_live && !spot_live && !ap->min && due_behind[ap->slot]) {
-            due_behind[ap->slot]--; fb_hold(); app_paint_behind(); set_paint(); fb_release();
+        } else if (main_other() && !spot_live && !ap->min && due_behind[ap->slot]) {
+            due_behind[ap->slot]--; fb_hold(); app_paint_behind(); main_draw(); fb_release();
             con_quiet = 1; uart_puts("M3c window "); uart_puts(app_cur->name); uart_puts(" redrawn behind\n");
         }
     }
@@ -306,10 +307,11 @@ void app_window_close(void) {
     app_z_drop(gone);
     app_top = app_zn ? (int)app_z[0] : -1;
     ap = &apps[app_top >= 0 ? app_top : gone];
-    if (settings_live) { app_front = 0; app_paint_behind(); set_paint(); cur_show(); return; }   /* 19.14.0: it ended behind Settings */
+    if (main_other()) { app_front = 0; app_paint_behind(); main_draw(); cur_show(); return; }   /* 19.14.0: it ended behind Settings */
     app_front = app_top >= 0;
     fb_hold();   /* 30.14.0: the Console first, also when another app is still open: the wallpaper went over its part of it, and it stayed cut */
     if (con_live) { struct app *me = ap; int f = app_front; wall_vacate(win_lx, win_ly, win_lw, win_lh, 0); con_live = 0; pane_open(cp); ap = me; app_front = f; }
+    if (calc_live) { calc_paint(); if (!app_front && !con_live) calc_front = 1; }
     if (app_front) app_repaint_all();   /* the other apps' windows the closed one covered or was covered by */
     fb_release();
     cur_show();
@@ -573,8 +575,9 @@ void app_minimize(void) {
     app_z_drop(me->slot);
     app_top = app_zn ? (int)app_z[0] : -1;
     app_front = app_top >= 0;
+    if (!app_front && con_live) { wall_vacate(win_lx, win_ly, win_lw, win_lh, 0); con_live = 0; pane_open(cp); }
+    if (calc_live) { calc_paint(); if (!app_front && !con_live) calc_front = 1; }
     if (app_front) { ap = &apps[app_top]; app_repaint_all(); }
-    else if (con_live) { wall_vacate(win_lx, win_ly, win_lw, win_lh, 0); con_live = 0; pane_open(cp); }
     struct app *front = ap; ap = me;
     genie_bbox(&x0, &y0, &w, &h);
     unsigned *bg = snap ? genie_copy(x0, y0, w, h) : 0;

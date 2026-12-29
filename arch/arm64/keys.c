@@ -447,7 +447,7 @@ void mc_open(void) {
     if (spot_ly < top + 4) spot_ly = top + 4;
     mc_n = (int)app_zn; mc_sel = 0;
     int ax = spot_lx + 14, ay = spot_ly + 54, aw = MC_W - 28, ah = MC_H - 68;
-    int cols = mc_n > 6 ? 4 : mc_n > 4 ? 3 : mc_n > 2 ? 2 : mc_n ? mc_n : 1, rows = mc_n > 2 ? 2 : 1, cw = aw / cols, ch = ah / rows;
+    int cols = mc_n > 6 ? 4 : mc_n > 4 ? 3 : mc_n > 2 ? 2 : mc_n ? mc_n : 1, rows = mc_n > 2 ? (mc_n + cols - 1) / cols > 2 ? (mc_n + cols - 1) / cols : 2 : 1, cw = aw / cols, ch = ah / rows;
     unsigned long mark = heap_mark();
     unsigned *th[APP_SLOTS] = {0};
     fb_hold(); cur_hide(); cur_frozen++;   /* each window is drawn alone in the back buffer for its picture: none of it, nor the arrow, reaches the screen */

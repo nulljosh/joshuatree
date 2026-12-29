@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""ARM64 runs more than four apps at once (40.5.0). The board's eight slots, built for the checks' QEMU as eight-kernel8.elf
-with 512 MiB: six apps open one after another through Spotlight and each must get a window. With APP_RUN at 4
-(arch/arm64/main.c) the fifth never opens. Skips without clang, ld.lld or QEMU."""
+"""ARM64 runs eight apps at once (40.5.0), and opening a window ends none of them (40.6.0). Built for the checks' QEMU as
+eight-kernel8.elf with 512 MiB: six apps open one after another through Spotlight and each must get a window, then Calculator,
+Blackcomb, Brick and Clock open and none of the apps may end. With app_kill back in browser_open, brick_open, calc_open or
+clock_open the apps end. Skips without clang, ld.lld or QEMU."""
 import json
 import os
 from pathlib import Path
@@ -65,9 +66,24 @@ try:
         for k in word: key(k)
         n = len(uart()); key("ret")
         return frame(name, n)
-    base = len(uart())
-    for name in ("notes", "calendar", "stocks", "weather", "chess", "snake"):
+    apps = ("notes", "calendar", "stocks", "weather", "chess", "snake")
+    for name in apps:
         open_app(name, name); time.sleep(1)
     print("PASS: six apps open at once, each with a window of its own (40.5.0, four until then)")
+    for word, said in (("calculator", "calc open"), ("blackcomb", "browser open"), ("brick", "brick open"), ("clock", "clock open")):
+        key("f1")
+        for k in word: key(k)
+        n = len(uart()); key("ret"); wait(said, 15, n); time.sleep(1)
+    n = len(uart())
+    command("send-key", {"keys": [{"type": "qcode", "data": "meta_l"}, {"type": "qcode", "data": "w"}], "hold-time": 80})
+    wait("clock closed", 10, n); time.sleep(1)
+    for name in ("notes", "snake"):   # still open: its window comes forward, no second start
+        n = len(uart()); key("f1")
+        for k in name: key(k)
+        key("ret"); wait("focus app", 10, n); time.sleep(1)
+        assert len(re.findall(r"M3c window %s \d+x\d+ at " % name, uart())) == 1, name + " was started again\n" + uart()[-900:]
+    ended = re.search(r".*(closed for|M3c app swap|calc closed).*", uart())
+    assert not ended, "opening a window closed another: " + ended.group(0)
+    print("PASS: Calculator, Blackcomb, Brick and Clock open over six apps and none of them ends (40.6.0)")
 finally:
     q.kill(); q.wait()

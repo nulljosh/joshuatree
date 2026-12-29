@@ -898,9 +898,9 @@ void fb_desktop(void) {
     for (unsigned i = 1; i < APP_SLOTS; i++) {   /* 4.0: the other slots open cascaded down and to the left, a title band apart, so a second window leaves the first's title showing */
         struct app *o = &apps[i];
         o->lw = app_lw; o->lh = app_lh; o->cw = app_cw; o->ch = app_ch;
-        int k = (int)i % 4, r = (int)i / 4;   /* 40.5.0: the second four sit half a step off the first, so none of eight hides another whole */
-        o->lx = app_lx - k * 36 - r * 18; if (o->lx < 8) o->lx = 8;
-        o->ly = app_ly + k * 28 + r * 14; if (o->ly + o->lh > gui_dock_band_top() - 22) o->ly = gui_dock_band_top() - 22 - o->lh;
+        int k = (int)i % 4, r = (int)i / 4 % 2, p = (int)i / 8;   /* 40.5.0: the second four sit half a step off the first; 40.6.0: the second eight a little off those, so none hides another whole */
+        o->lx = app_lx - k * 36 - r * 18 - p * 9; if (o->lx < 8) o->lx = 8;
+        o->ly = app_ly + k * 28 + r * 14 + p * 7; if (o->ly + o->lh > gui_dock_band_top() - 22) o->ly = gui_dock_band_top() - 22 - o->lh;
     }
     win_def[WT_MAIN][0] = lw; win_def[WT_MAIN][1] = lh; win_def[WT_CALC][0] = calc_lw; win_def[WT_CALC][1] = calc_lh; win_def[WT_APP][0] = app_lw; win_def[WT_APP][1] = app_lh;
 #ifndef QUIET_BOOT
@@ -1007,6 +1007,7 @@ void desktop_wall_changed(void) {   /* settings.c: the colour is already set */
     /* 19.14.0: the open apps' windows too (the wallpaper went over them), behind or in front of the Console as they were;
        behind Settings, which keeps app_front 0 */
     if (!af) app_paint_behind();
+    if (calc_live && !cf) calc_paint();
     if (con_live) { con_live = 0; pane_open(cp); }   /* it takes the front (app_front, calc_front 0): given back below */
     if (af) app_paint_behind();
     app_front = af; calc_front = cf;
