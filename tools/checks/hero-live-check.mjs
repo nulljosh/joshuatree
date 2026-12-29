@@ -1,16 +1,15 @@
 #!/usr/bin/env node
-// 28.0.0: the hero's film can be taken over where it is. Joshua, 2026-12-19: "if you click into it; it should let you control
-// it right there and then, interrupting it, and fade back into the demo after a minute of inactivity."
+// 28.0.0, 40.4.2: the film on the computer's screen can be taken over where it is. Joshua: "make the demo not full screen,
+// without clicking a button for it, which gives the user interaction". Pointing at the screen is enough.
 //
 // Headless Chrome, in-process static server, the real kernel in v86. Proves:
-//   1. a click on the film takes the words away and starts the machine over it, on the same page, while the film plays on;
-//   2. its desktop fades in over exactly the film's box, the film is held, and the button says Back to the film;
+//   1. a pointer resting on the screen starts the machine there, on the same page, with no click, while the film plays on;
+//   2. its desktop fades in over exactly the film's box, the film is held, and the line under it says it is running;
 //   3. it is under the visitor's hand: a click on the dock opens an app (the kernel says so), a typed key reaches it, no tour runs;
 //   4. the page asks for 60 seconds. With that cut to 6 for this run, use keeps it and leaving it alone fades the film back,
-//      plays it on, brings the words back and takes the machine out;
-//      (30.12.3) and a scroll over the machine leaves it for the next part of the page; it is still running when you scroll back;
-//   5. the button takes the visitor back at once, and the machine never goes full screen by itself; links in the card are still links; a phone goes to the full-screen demo.
-// Fails if the idle timer is dropped (4), the tour is let run in ?live (3) or the frame never fades in (2).
+//      plays it on and takes the machine out; (30.12.3) a scroll over the machine leaves it for the next part of the page;
+//   5. a pointer only passing over starts nothing, Enter on the screen does, links are still links, a phone goes to ?demo.
+// Fails if hover no longer starts it (1), the idle timer is dropped (4), the tour runs in ?live (3) or the frame never fades in (2).
 //
 // Usage: node tools/checks/hero-live-check.mjs   (JT_CHROME_CHANNEL=chrome on a Mac; SHOT_DIR=dir saves pictures)
 import { chromium } from 'playwright';
@@ -42,10 +41,10 @@ const open = async (viewport, extra = {}) => {
 };
 const shot = async (page, n) => { if (shots) await page.screenshot({ path: path.join(shots, n + '.png') }); };
 const state = page => page.evaluate(() => {
-  const card = document.querySelector('.hero-card'), f = card.querySelector('iframe'), v = document.getElementById('hero-film'), c = card.querySelector('.hero-copy');
+  const card = document.querySelector('.hero-card'), f = card.querySelector('iframe'), v = document.getElementById('hero-film');
   const b = e => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round); };
   return { live: card.classList.contains('live'), waking: card.classList.contains('waking'), frame: !!f, op: f ? +getComputedStyle(f).opacity : 0, box: f && b(f), film: b(v), at: v.currentTime, paused: v.paused,
-    words: getComputedStyle(c).visibility === 'visible' ? +getComputedStyle(c).opacity : 0, button: document.getElementById('hero-live').textContent, url: location.href };
+    hint: document.getElementById('hero-hint').textContent.trim(), url: location.href };
 });
 const until = async (fn, ms) => { const end = Date.now() + ms; let v; while (!(v = await fn()) && Date.now() < end) await new Promise(r => setTimeout(r, 200)); return v; };
 const serial = page => page.evaluate(() => { const f = document.querySelector('.hero-card iframe'), d = f && f.contentWindow.__jt; return d ? String(d.serial) : ''; });
@@ -53,20 +52,22 @@ const serial = page => page.evaluate(() => { const f = document.querySelector('.
 {
   const { ctx, page } = await open({ width: 1440, height: 900 });
   await until(async () => (await state(page)).at > 0.5, 15000);
-  const btn = page.locator('#hero-live');
-  ok(await btn.getAttribute('data-idle') === '60', 'the page waits a minute before it takes the machine back');
-  await page.evaluate(() => document.getElementById('hero-live').setAttribute('data-idle', '6'));
+  const screen = page.locator('.hero-shot');
+  ok(await screen.getAttribute('data-idle') === '60', 'the page waits a minute before it takes the machine back');
+  await page.evaluate(() => document.querySelector('.hero-shot').setAttribute('data-idle', '6'));
   const box = (await state(page)).film;
-  await page.mouse.click(box[0] + box[2] * 0.72, box[1] + box[3] * 0.4);
+  await page.mouse.move(box[0] + box[2] * 0.72, box[1] + box[3] * 0.4);
   await page.waitForTimeout(600);
   const a = await state(page);
-  ok(a.url === base && a.waking && a.frame, 'a click on the film starts the machine on the same page');
-  ok(a.words < 0.05 && !a.paused, 'the words step aside and the film plays on meanwhile');
+  ok(a.url === base && a.waking && a.frame, 'resting the pointer on the screen starts the machine on the same page, with no click');
+  ok(!a.paused, 'the film plays on meanwhile');
   const t2 = Date.now(), up = await until(async () => { const s = await state(page); return s.live && s.op > 0.98 && s; }, 60000);
-  ok(up, `the live desktop fades in (${((Date.now() - t2) / 1000).toFixed(1)} s later)`); await shot(page, 'live');
+  ok(up, `the live desktop fades in (${((Date.now() - t2) / 1000).toFixed(1)} s later)`);
+  if (up) ok(Math.abs(up.box[2] - box[2]) <= 1, 'a pointer resting there does not move the computer');
+  await shot(page, 'live');
   if (up) {
     ok(up.box.every((v, i) => Math.abs(v - up.film[i]) <= 1), `it covers exactly the film (${up.box} and ${up.film})`);
-    ok(up.paused && up.button === 'Back to the film', 'the film is held and the button says Back to the film');
+    ok(up.paused && /running/.test(up.hint), 'the film is held and the line under the screen says it is running');
     const n = (await serial(page)).length, [x, y, w, h] = up.box;   // the first click in it
     const t0 = Date.now(); let opened = '';
     await page.mouse.move(x + w / 2, y + h * 0.5);
@@ -75,6 +76,8 @@ const serial = page => page.evaluate(() => { const f = document.querySelector('.
     await page.mouse.click(x + w * dock[0], y + h * dock[1]);
     opened = await until(async () => /launching NOTES/i.exec((await serial(page)).slice(n)), 5000);
     ok(opened, 'a click on Notes in the dock opens it' + (opened ? '' : ': ' + JSON.stringify((await serial(page)).slice(n, n + 300))));
+    await page.waitForTimeout(900); const near = (await state(page)).box[2];
+    ok(near > box[2] * 1.5 && near < 1440 * 0.8, `in use, the computer leans in: the screen is ${near} px wide, not the whole window`);
     await page.waitForTimeout(1500); await shot(page, 'live-app');
     // 28.1.0: the kernel's own lines stay off the desktop. The old text screen is the same memory as the menu bar in a
     // browser, and a note being saved left purple dashes on it. The strip under the bar's text must stay one colour across.
@@ -84,22 +87,25 @@ const serial = page => page.evaluate(() => { const f = document.querySelector('.
     ok(odd[0] === 0, `the menu bar stays clean while a note is typed and saved (${odd[0]} stray pixels of ${odd[1]}x${odd[2]})`);
     const nav = () => page.evaluate(() => [Math.round(scrollY), getComputedStyle(document.querySelector('.localnav')).visibility]);
     await page.mouse.move(x + w * 0.5, y + h * 0.4); await page.mouse.wheel(0, 500);
-    const out = await until(async () => { const v = await nav(); return v[0] === 900 && v[1] === 'visible' && v; }, 4000);
-    ok(out, 'a scroll over the machine leaves it: the next part fills the window and the menu bar is back' + (out ? '' : ': ' + await nav()));
+    const out = await until(async () => { const v = await nav(); return v[0] === 900 && v; }, 4000); await page.waitForTimeout(1200);
+    ok(out, 'a scroll over the machine leaves it for the next part' + (out ? '' : ': ' + await nav()));
     await page.mouse.wheel(0, -500);
-    const home = await until(async () => { const v = await nav(); return v[0] === 0 && v[1] === 'hidden' && v; }, 4000);
+    const home = await until(async () => { const v = await nav(); return v[0] === 0 && v; }, 4000);
     ok(home && (await state(page)).live, 'a scroll back finds it still running' + (home ? '' : ': ' + await nav()));
     while (Date.now() - t0 < 14000) { await page.mouse.move(x + w * (0.4 + Math.random() * 0.2), y + h * 0.4); await page.waitForTimeout(400); }
     ok((await state(page)).live, 'still the visitor\'s after 14 s of use, with the wait at 6');
     const t1 = Date.now(), back = await until(async () => { const s = await state(page); return !s.live && !s.frame && s; }, 12000), took = (Date.now() - t1) / 1000;
     ok(back && took > 4.5, `left alone it fades back to the film by itself (${took.toFixed(1)} s)`);
-    const s = await until(async () => { const q = await state(page); return q.words > 0.95 && !q.paused && q; }, 4000);
-    ok(s && s.button === 'Click to use it', 'the film plays on, the words are back and the machine is gone'); await shot(page, 'back');
+    const s = await until(async () => { const q = await state(page); return !q.paused && q; }, 4000);
+    ok(s && /Point at/.test(s.hint), 'the film plays on and the machine is gone'); await shot(page, 'back');
     const at = (await state(page)).at; await page.waitForTimeout(900); ok((await state(page)).at !== at, 'the film is moving');
   }
-  await btn.click(); await page.waitForTimeout(300); ok((await state(page)).waking, 'the button starts it too');
-  await btn.click(); const s = await until(async () => { const q = await state(page); return !q.frame && !q.waking && q.words > 0.95; }, 3000);
-  ok(s, 'and takes the visitor back at once' + (s ? '' : ' ' + JSON.stringify(await state(page))));
+  const r = await screen.boundingBox();
+  await page.mouse.move(r.x - 40, r.y + 20); await page.mouse.move(r.x + 20, r.y + 20); await page.mouse.move(r.x - 40, r.y + 20); await page.waitForTimeout(600);
+  ok(!(await state(page)).frame, 'a pointer only passing over starts nothing');
+  await screen.focus(); await page.keyboard.press('Enter'); await page.waitForTimeout(300);
+  ok((await state(page)).waking, 'Enter on the screen starts it too');
+  await page.evaluate(() => document.querySelector('.hero-card iframe').remove());
   ok(await page.evaluate(() => { let hit = 0; const a = document.querySelector('.hero-ghost'); a.addEventListener('click', e => { e.preventDefault(); hit++; }); a.click(); return hit && !document.querySelector('.hero-card iframe'); }), 'a link in the card is still only a link');
   await ctx.close();
 }
@@ -111,5 +117,5 @@ const serial = page => page.evaluate(() => { const f = document.querySelector('.
 }
 await browser.close(); server.close();
 if (fails.length) { console.log(`FAIL: ${fails.length}`); process.exit(1); }
-console.log('PASS: the hero film can be used in place, and comes back after a quiet minute');
+console.log('PASS: the computer on the page can be used where it is, and the film comes back after a quiet minute');
 process.exit(0);

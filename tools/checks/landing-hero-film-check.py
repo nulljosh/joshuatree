@@ -54,7 +54,7 @@ def seconds(path):   # mvhd's duration, read without ffprobe
     scale, length = struct.unpack(">II", b[i + 16:i + 24]) if v == 0 else struct.unpack(">IQ", b[i + 24:i + 36])
     if b.find(b"moov") > b.find(b"mdat"): fails.append(os.path.basename(path) + " does not start playing until it has all come down (no faststart)")
     return length / scale
-LIMIT = {"demo.mp4": 9000, "demo-phone.mp4": 5000, "desktop.webp": 260, "desktop-phone.webp": 120}   # KB
+LIMIT = {"demo.mp4": 9000, "desktop.webp": 260, "desk.webp": 300}   # KB
 long = {}
 for name, cap in LIMIT.items():
     p = at("landing/hero", name)
@@ -70,7 +70,6 @@ cues = json.loads((re.search(r"data-cues='([^']*)'", html) or [0, "[]"])[1])
 if [t for _, t in cues] != [t for _, t in CUES]: fails.append("the page's cues are not the film's running order: python3 tools/film/hero.py cut DIR writes them")
 for name, s in long.items():
     if cues and s < cues[-1][0] + 1: fails.append(f"{name} is {s:.0f} s long and its last cue is at {cues[-1][0]:.0f} s")
-if len(long) == 2 and abs(long["demo.mp4"] - long["demo-phone.mp4"]) > .5: fails.append("the phone's film is not the same length, so its cues are off")
 
 real = {n.lower() for n, _ in re.findall(r'^    \{"([^"]+)", user_(\w+),', read("kernel/ring3app.c"), re.M)} | {"blackcomb", "samantha"}
 real |= {n.lower() for n in re.findall(r'"([^"]+)"', re.search(r"const char \*spot_name\(.*", read("arch/arm64/keys.c"))[0])}   # 30.17.2: and the Pi's own, as Spotlight calls them (Vancouver Vice)

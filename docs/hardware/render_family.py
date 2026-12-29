@@ -4,6 +4,8 @@
 # are the brand's silver; the colour is on the keys (COLOURS picks a set, all of it brand tokens).
 #   python render_family.py MESHDIR OUT.png VIEW [WIDTH] [SAMPLES]      (a Python with Blender's bpy module)
 # MESHDIR holds what the three CAD scripts write with NIMBUS_MESH=dir.
+# VIEW desk is the landing's hero (also needs Pillow): SCREEN=(landing/hero/desktop.webp as a PNG) ... desk 2400 64 writes
+# OUT.webp, the page's landing/hero/desk.webp. The page places its film on the screen by the SCREEN numbers it prints.
 import json, math, os, re, sys
 import bpy
 from mathutils import Vector, Matrix
@@ -13,8 +15,10 @@ mesh_dir, out, view = sys.argv[1:4]; W = int(sys.argv[4]) if len(sys.argv) > 4 e
 S = 0.01                          # 1 unit = 100 mm
 VIEWS = {  # camera, target (mm), lens, height over width
     "family": ((-400, -1000, 560), (42, -84, 62), 68, 0.625), "front": ((0, -1050, 300), (30, -60, 80), 75, 0.6), "rear": ((-470, 760, 430), (0, 20, 85), 75, 0.7),
+    "desk": ((0, -1000, 520), (0, -84, 70), 64, 0.64),
     "keyboard": ((-210, -620, 370), (2, -168, 4), 60, 0.6), "mouse": ((60, -400, 190), (222, -165, 14), 80, 0.7), "foot": ((-470, -1050, 520), (0, 4, 82), 54, 1 / 3), "top": ((20, -110, 1300), (20, -80, 0), 75, 0.7)}
 PLACE = {"kb_": ((0, -165, 0), 0), "ms_": ((216, -165, 0), 0)}
+if view == "desk": PLACE["ms_"] = ((198, -112, 0), 0)   # in beside the computer, so the screen can be drawn large
 bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene
 def mat(name, rgb, rough, spec=0.5, sss=0.0, coat=0.0, bump=0.0):
     m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; b = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
@@ -60,6 +64,21 @@ me.materials.append(mat("floor", TOK[C["sweep"]], 0.75, 0.15))
 if view == "foot":                # the landing's footer: the computer alone and its shadow, on transparency
     sw.is_shadow_catcher = True; sc.render.film_transparent = True; sc.render.image_settings.color_mode = "RGBA"
     for o in [o for o in sc.objects if o.name.startswith(("kb_", "ms_"))]: bpy.data.objects.remove(o)
+if view == "desk":                # the landing's hero: the whole set and a bare Pi 4, shadows only, on transparency
+    sw.is_shadow_catcher = True; sc.render.film_transparent = True; sc.render.image_settings.color_mode = "RGBA"
+    gold, pcb, chip = mat("gold", (196, 156, 82), 0.35, 0.5), mat("pcb", TOK["sage"], 0.5, 0.4), mat("chip", (34, 36, 40), 0.45, 0.4)
+    def box(x, y, z, w, d, h, m):     # mm from the board's centre, sitting at height z
+        bpy.ops.mesh.primitive_cube_add(size=1, location=((-184 + x) * S, (-78 + y) * S, (z + h / 2) * S)); o = bpy.context.object; o.scale = (w * S, d * S, h * S); o.data.materials.append(m)
+    box(0, 0, 3, 85, 56, 1.4, pcb)                                                             # the board, on short feet
+    for x in (-39, 19):
+        for y in (-24.5, 24.5): box(x, y, 0, 5, 5, 3, chip)
+    for y in (-19, -1): box(35, y, 4.4, 17.5, 13.5, 15.5, M.get("port"))                        # two USB stacks and Ethernet
+    box(33, 18.5, 4.4, 21, 16, 13.5, M.get("port"))
+    for x, w in ((-31, 9), (-16, 7), (-3, 7)): box(x, -26, 4.4, w, 7.5, 3.2, M.get("port"))     # power and two HDMI
+    box(-13, -2, 4.4, 15, 15, 2.4, M.get("port")); box(7, -2, 4.4, 10, 14, 1.2, chip); box(-32, 4, 4.4, 10, 12, 1.8, M.get("port"))
+    box(-10, 24.5, 4.4, 51, 5, 2.5, chip)
+    for i in range(20):
+        for y in (23.2, 25.8): box(-34.1 + 2.54 * i, y, 6.9, 0.8, 0.8, 6, gold)
 def area(size, power, loc, target, col=(1, 1, 1)):
     d = bpy.data.lights.new("a", "AREA"); d.shape = "RECTANGLE"; d.size, d.size_y = size; d.energy = power; d.color = col; o = bpy.data.objects.new("a", d); sc.collection.objects.link(o)
     o.location = loc; o.rotation_euler = (Vector(target) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
@@ -68,7 +87,22 @@ wd = bpy.data.worlds.new("w"); wd.use_nodes = True; sc.world = wd; bg = next(n f
 loc, target, lens, hw = VIEWS[view]
 cd = bpy.data.cameras.new("c"); cd.lens = lens; cd.clip_end = 200; cam = bpy.data.objects.new("c", cd); sc.collection.objects.link(cam); sc.camera = cam
 cam.location = Vector(loc) * S; cam.rotation_euler = (Vector(target) * S - cam.location).to_track_quat("-Z", "Y").to_euler()
+if view == "desk":                # square to the leaning screen, so it lands as a plain rectangle; the lens shifts to the set instead
+    cam.rotation_euler = (math.radians(80), 0, 0); bpy.context.view_layer.update()
+    t = cam.matrix_world.inverted() @ (Vector(target) * S); cd.shift_x, cd.shift_y = t.x / -t.z * lens / 36, t.y / -t.z * lens / 36
 sc.render.engine = "CYCLES"; sc.cycles.device = "CPU"; sc.cycles.samples = SAMPLES; bpy.context.view_layer.update(); sc.cycles.use_denoising = True; sc.cycles.max_bounces = 6
 sc.render.threads_mode = "FIXED"; sc.render.threads = int(os.environ.get("THREADS", 3)); sc.render.resolution_x, sc.render.resolution_y = W, round(W * hw)
 sc.view_settings.view_transform = "Khronos PBR Neutral"; sc.view_settings.exposure = float(os.environ.get("EXPOSURE", 0.0))      # keeps a brand colour the colour it is
+if view == "desk":                # where the screen landed, in fractions of the picture from its top left, for the page
+    from bpy_extras.object_utils import world_to_camera_view
+    bpy.context.view_layer.update(); p = [world_to_camera_view(sc, cam, c) for c in q]; k = W / 2400
+    l, t, r, b = min(v.x for v in p) * W, (1 - max(v.y for v in p)) * sc.render.resolution_y, max(v.x for v in p) * W, (1 - min(v.y for v in p)) * sc.render.resolution_y
+    print("SCREEN left %.2f%% top %.2f%% width %.2f%% height %.2f%%" % ((l - 40 * k) / (23.2 * k), (t - 137 * k) / (13.29 * k), (r - l) / (23.2 * k), (b - t) / (13.29 * k)))
 sc.render.filepath = os.path.abspath(out); bpy.ops.render.render(write_still=True)
+if view == "desk":                # trimmed to the set, the shadow catcher's faint haze dropped and its sides faded; the hardware never is
+    from PIL import Image, ImageChops, ImageDraw, ImageFilter
+    im = Image.open(sc.render.filepath); k = im.width / 2400; box = [round(v * k) for v in (40, 137, 2360, 1466)]; im = im.crop(box)
+    a = im.getchannel("A").point(lambda v: 0 if v < 14 else v if v > 200 else int((v - 14) * 200 / 186))
+    m = Image.new("L", im.size, 0); ImageDraw.Draw(m).rectangle((round(150 * k), 0, im.width - round(151 * k), im.height - 1), fill=255); m = m.filter(ImageFilter.GaussianBlur(50 * k))
+    im.putalpha(Image.composite(a, ImageChops.multiply(a, m), a.point(lambda v: 255 if v > 240 else 0)))
+    im.save(os.path.splitext(sc.render.filepath)[0] + ".webp", quality=84, method=6)

@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """The landing's hero film (26.27.1): the page's one picture of the system, every app in turn on the Pi's desktop at 1920x1080,
-behind the headline. Joshua: "make the hero background demo all of the gifs themselves ... it's just one video demo".
+on the screen of the computer under the headline. Joshua: "make the hero background demo all of the gifs themselves ... it's just one video demo".
 
 One headless boot, the desktop the book and the trailer use (tools/gen/book-shots.py: Dunes, 9:41, a fixed weather reading).
 The Pi opens its app windows at the right of the screen, so the headline has the left to itself. Each scene opens an app on
 camera from a bare desktop and closes it again, so scenes join without a cut showing, and the last meets the first.
 
   python3 tools/film/hero.py film OUTDIR [scene ...]   film scenes (default: all) to OUTDIR/<scene>.mp4, near lossless
-  python3 tools/film/hero.py cut OUTDIR                join them: landing/hero/demo.mp4 (wide), demo-phone.mp4 (the windows'
-                                                       side only) and demo.webp (the still behind them), and write the times
+  python3 tools/film/hero.py cut OUTDIR                join them: landing/hero/demo.mp4 and desktop.webp
+                                                       (the still behind it), and write the times
                                                        each app is on screen into landing/index.html (data-cues)
 Needs what book-shots.py needs, and ffmpeg. blackcomb comes from its own boot, whose network answers for the site (knot)."""
 import hashlib, importlib.util, json, os, re, shutil, socket, subprocess, sys, tempfile, threading, time, traceback, types
@@ -142,19 +142,28 @@ def shoot(out, only):
                 for down in (True, False): d.cmd("input-send-event", events=[{"type": "btn", "data": {"button": "wheel-down", "down": down}}])
                 time.sleep(1.5); grab(1 / 8)
             at(W - 1, H - 1); grab(2.4)
-        def windows():   # 30.17.4: not in the hero: the landing's own part (build.py, LOOPS). Each app opens a step left of the last (desk.c), so where its title is is known
-            def hold_and(x, y, dx, dy):   # take hold at (x, y) and carry it, a frame a step
-                glide(x, y, 10); button(True); time.sleep(0.25)
-                glide(x + dx, y + dy, 20); button(False); time.sleep(0.6); grab(0.25)
-            def front(x, y): glide(x, y, 12); click(); live(0.7)
+        # 40.4.2: not in the hero: the landing's own part (build.py, LOOPS). Four apps run at once, so it is two runs of four, each
+        # thrown about, under the dock and off the screen's end. Each run has its own boot (a window opens where the last one in
+        # its place was left), and they join unseen: both start and end on the bare desktop.
+        def toss(names):
+            def carry(x, y, x1, y1, n=18):   # take hold by the title at (x, y) and put it down at (x1, y1)
+                glide(x, y, 10); button(True); time.sleep(0.25); glide(x1, y1, n); button(False); time.sleep(0.5); grab(0.15)
             at(1400, 600); grab(0.4)
-            glide(*tile("weather")); click(); opens(1.6); hold_and(1384, 121, -840, 0)
-            glide(*tile("stocks")); click(); opens(2.4); hold_and(1312, 121, 64, 0)
-            glide(*tile("calendar")); click(); opens(1.6); hold_and(1240, 121, -240, 0)
-            hold_and(1514, 816, -230, -150); hold_and(885, 121, 0, 140)   # smaller, by its corner, and down: all three titles show
-            front(1700, 121); front(620, 261); front(230, 121); front(1150, 261); grab(1.2)   # each by the part of its title that shows
-            for _ in range(3): d.keys("meta_l", "w", wait=0); live(0.7)
-            grab(0.3)
+            home = [(1384 - 72 * i, 121) for i in range(4)]   # each app opens a step left of the last (desk.c)
+            spots = [(420, 150), (1500, 330), (640, 610), (1240, 760)]
+            for name, h, s in zip(names, home, spots):
+                if name in DOCK: glide(*tile(name)); click()
+                else: away(); spot(name)
+                opens(2.0); carry(*h, *s)
+            x, y = spots[3]                                    # the front one, slid along behind the dock and back up
+            glide(x, y, 8); button(True); time.sleep(0.25)
+            for to in ((1600, 930), (360, 990), (1000, 900), (960, 420)): glide(*to, 22)
+            button(False); time.sleep(0.5); grab(0.4)
+            carry(640, 610, 1420, 900, 24); carry(1500, 330, 480, 960, 24); carry(420, 150, 1100, 560, 20); grab(0.8)
+            for _ in range(4): d.keys("meta_l", "w", wait=0); live(0.5)
+            grab(0.4)
+        def windows(): toss(("weather", "stocks", "calendar", "notes"))
+        def windows2(): toss(("files", "chess", "solitaire", "depths"))
         def vice():   # 30.17.2: it plays itself (b), stepped a frame at a time by its own keys (vice_story.py), so it is smooth however slow the machine
             import vice_story as vs
             d.W, d.H, d.click = W, H, lambda *a: None   # no green dot: at full size the game runs out of app memory (ROADMAP, Next)
@@ -175,7 +184,7 @@ def shoot(out, only):
             def scene(): how(c)
             scene.__name__ = how.__name__; return scene
         depths, chess, solitaire, bricks, snake, paddle = map(played, (players.depths, players.chess, players.solitaire, players.bricks, players.snake, players.paddle))
-        scenes = [s for s in (files, notes, calendar, weather, stocks, samantha, depths, hamurapi, chess, solitaire, bricks, snake, paddle, launchpad, spaces, blackcomb, itself, windows, vice, dark) if s.__name__ in want]
+        scenes = [s for s in (files, notes, calendar, weather, stocks, samantha, depths, hamurapi, chess, solitaire, bricks, snake, paddle, launchpad, spaces, blackcomb, itself, windows, windows2, vice, dark) if s.__name__ in want]
         os.makedirs(out, exist_ok=True); bad = []
         try:
             for scene in scenes:
@@ -200,7 +209,9 @@ def shoot(out, only):
     if "windows" in names: want = [n for n in want if n != "windows"]
     if want: book.main(log(), film, prep)
     if "itself" in names: want = ["itself"]; book.main(log(), film, prep, "")   # a boot of its own, on the real internet
-    if "windows" in names: want = ["windows"]; book.main(log(), film, prep)   # a boot of its own: a window left somewhere else opens there next time
+    if "windows" in names:
+        for want in (["windows"], ["windows2"]): book.main(log(), film, prep)   # a boot each: a window left somewhere else opens there next time
+        join([os.path.join(out, n + ".mp4") for n in ("windows", "windows2")], os.path.join(out, "windows.mp4"))
     if "vice" in names: want = ["vice"]; book.main(log(), film, prep, mem=2048); vice_cut(out)   # a boot of its own too, with the memory a Pi has
     if "blackcomb" in names:
         want, where = ["blackcomb"], serve_site()
@@ -247,6 +258,12 @@ def encode(tmp, frames, path):
         f.write("file '%s'\n" % frames[-1][0])
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", tmp + "/list", "-vf", "fps=30", "-an", "-c:v", "libx264", "-preset", "fast", "-crf", "14", "-pix_fmt", "yuv420p", path], check=True)
     print("scene %s: %d frames, %.1f s" % (os.path.basename(path), len(frames), sum(s for _, s in frames)), flush=True)
+
+
+def join(parts, path):   # same encoder, so nothing is encoded twice
+    with open(path + ".list", "w") as f: f.writelines("file '%s'\n" % os.path.abspath(p) for p in parts)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", path + ".list", "-c", "copy", path + ".tmp.mp4"], check=True)
+    os.replace(path + ".tmp.mp4", path); os.remove(path + ".list")
 
 
 SNAP = "ctrl-alt-right"
@@ -299,7 +316,7 @@ def pc(out, only):
 
 
 HERO, PAGE = os.path.join(ROOT, "landing/hero"), os.path.join(ROOT, "landing/index.html")
-CUTS = {"demo.mp4": ("null", "27"), "demo-phone.mp4": ("crop=1080:800:840:52,scale=810:600", "28")}   # the phone's is the windows' side of the screen
+CUTS = {"demo.mp4": ("null", "27")}
 TAG = ["-bsf:v", "h264_metadata=colour_primaries=1:transfer_characteristics=13:matrix_coefficients=6"]   # 30.16.1: what ffmpeg made of our RGB. Unsaid, a browser guesses BT.709 and the sky turns greener than the page's
 CUE_RE = re.compile(r"data-cues='([^']*)'")
 
@@ -350,7 +367,6 @@ def cut(src):
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", os.path.join(HERO, "demo.mp4"), "-frames:v", "1", tmp + "/still.png"], check=True)
         from PIL import Image
         Image.open(tmp + "/still.png").convert("RGB").save(os.path.join(HERO, "desktop.webp"), "WEBP", quality=82, method=6)
-        Image.open(tmp + "/still.png").convert("RGB").crop((840, 52, 1920, 852)).resize((810, 600), Image.LANCZOS).save(os.path.join(HERO, "desktop-phone.webp"), "WEBP", quality=82, method=6)
         with open(book_of, "w") as f: json.dump(dict(sorted(hashes.items())), f, indent=2); f.write("\n")
         if m:   # each film's address has its own fingerprint, so no browser shows an old one it kept
             page = page[:m.start()] + "data-cues='%s'" % json.dumps(cues) + page[m.end():]

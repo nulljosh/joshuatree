@@ -58,7 +58,7 @@ const veilBox = page => page.evaluate(() => {
            words: words ? +getComputedStyle(words).opacity : 1, vw: innerWidth, vh: innerHeight };
 }).catch(() => null);
 async function clickAndTime(page, selector, tag) {
-  const card = await page.evaluate(() => { const r = document.querySelector('.hero-card').getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
+  const card = await page.evaluate(() => { const r = document.querySelector('.hero-shot').getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
   const nav = page.waitForURL(/\?demo/, { timeout: 8000 }).then(() => Date.now());
   const t0 = Date.now();
   await page.click(selector);
@@ -74,7 +74,7 @@ async function clickAndTime(page, selector, tag) {
   await at(60);
   const v0 = await veilBox(page);
   ok(v0 && page.url() === base, 'hero click: the veil is up at once and the page has not navigated yet');
-  ok(v0 && Math.abs(v0.x - card.x) < 40 && Math.abs(v0.w - card.w) < 80, `hero click: the veil starts on the card's own box (card ${Math.round(card.w)} wide, veil ${v0 ? Math.round(v0.w) : '-'})`);
+  ok(v0 && Math.abs(v0.x - card.x) < 40 && Math.abs(v0.w - card.w) < 80, `hero click: the veil starts on the screen's own box (screen ${Math.round(card.w)} wide, veil ${v0 ? Math.round(v0.w) : '-'})`);
   for (const ms of [300, 1000]) { await at(ms); if (shotDir) await page.screenshot({ path: path.join(shotDir, `zoom-${ms}.png`) }); }
   await at(1600);
   const v1 = await veilBox(page);

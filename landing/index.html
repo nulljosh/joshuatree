@@ -686,85 +686,58 @@ p,li,.sub{text-wrap:pretty}
   }
 
   .hero { display: block; padding: 0; text-align: center; }
-  /* 26.27.1, Joshua: "make the hero background demo all of the gifs themselves ... it's just one video demo". The card is the
-     Pi's own 16:9 screen, whole: the apps open at its right, so the words keep its left. Narrower than 900 px, the words come
-     first and the film under them is the windows' side of the same screen. */
-  .hero-card { position: relative; isolation: isolate; overflow: hidden; background: #23508f; container-type: inline-size;
-    --hero: max(32.5rem, min(100svh, var(--bar) + 100vw * 9 / 16 * .952)); width: 100%; height: var(--hero); margin: 0 auto; display: flex; align-items: center; text-align: left; }
-  .hero-card::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(90deg, rgba(10, 20, 46, .5) 0%, rgba(10, 20, 46, .34) 30%, transparent 46%);
-    -webkit-mask-image: linear-gradient(transparent 5%, #000 20%, #000 62%, transparent 82%); mask-image: linear-gradient(transparent 5%, #000 20%, #000 62%, transparent 82%); }
-  .hero-copy { width: 41%; margin-left: 3.6%; padding-bottom: 6%; }
-  .hero h1 { color: #fff; font-family: var(--font-display); font-size: clamp(40px, 6.1cqw, 92px); line-height: 1.02; letter-spacing: -.035em; font-weight: 700; margin: 0; text-shadow: 0 2px 24px rgba(20, 10, 40, .35); }
-  .hero h1 em { display: block; font-style: normal; color: #ffd98a; }
-  .hero-sub { max-width: 34ch; margin: 18px 0 0; color: rgba(255, 255, 255, .86); font-size: clamp(1.0625rem, 1.6vw, 1.25rem); line-height: 1.5; letter-spacing: 0; }
-  .hero-cta { margin: 28px 0 0; display: flex; gap: 10px; flex-wrap: wrap; }
+  /* 40.4.2, Joshua: "the demo that's playing out should be on the model of the computer ... sitting nicely in the middle". The
+     words, then Nimbus with its keyboard, mouse and Pi (docs/hardware/render_family.py, view desk), and the film on its
+     screen. Point at the screen and the real machine starts there. The render is square to the screen, so the screen is a
+     plain box: the numbers are the SCREEN line render_family.py prints. */
+  .hero-card { position: relative; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: calc(var(--bar) + var(--s16)) var(--s16) var(--s16); }
+  .hero-copy { display: flex; flex-direction: column; align-items: center; }
+  .hero h1 { color: var(--fg); font-family: var(--font-display); font-size: clamp(34px, 4.2vw, 56px); line-height: 1.05; letter-spacing: -.035em; font-weight: 700; margin: 0; }
+  .hero h1 em { font-style: normal; color: var(--accent); }
+  .hero-sub { max-width: 84ch; margin: 6px auto 0; color: var(--sub); font-size: var(--t17); line-height: var(--lh17); }
+  .hero-cta { margin: 14px 0 0; display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
   .hero .boot-btn, .hero-ghost { display: inline-flex; align-items: center; height: 46px; padding: 0 22px; border-radius: 999px; font-size:var(--t17); font-weight: 600; text-decoration: none;line-height:var(--lh17);letter-spacing:var(--tr17)}
-  .hero .boot-btn { background: #f4f3ec; color: #261a13; }
-  .hero-ghost { color: #fff; background: rgba(255, 255, 255, .12); border: 1px solid rgba(255, 255, 255, .4); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+  .hero .boot-btn { background: var(--accent); color: #fff; }
+  .hero-ghost { color: var(--fg); border: 1px solid color-mix(in srgb, var(--fg) 30%, transparent); }
   .hero-ghost:hover, .hero .boot-btn:hover { opacity: .9; }
-  .hero .eyebrow { display: inline-flex; align-items: center; gap: 10px; height: 2.125rem; max-width: 100%; margin: 24px 0 0; padding: 0 14px 0 6px; border-radius: 999px;
-    background: rgba(20, 12, 36, .35); border: 1px solid rgba(255, 255, 255, .18); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
-    color: rgba(255, 255, 255, .9); font: 500 .875rem/2.125rem var(--font); letter-spacing: 0; text-transform: none; white-space: nowrap; overflow: hidden; -webkit-line-clamp: unset; line-clamp: unset; }
-  .hero .eyebrow .prompt { flex: none; display: inline-flex; align-items: center; height: 1.5rem; line-height:var(--lh13); padding: 0 10px; border-radius: 999px; background: rgba(255, 217, 138, .18); color: #ffd98a; font-size:var(--t13); font-weight: 600; ;letter-spacing:var(--tr13)}
+  .hero .eyebrow { display: inline-flex; align-items: center; gap: 10px; height: 2.125rem; max-width: 100%; margin: 10px 0 0; padding: 0 14px 0 6px; border-radius: 999px;
+    background: color-mix(in srgb, var(--fg) 6%, transparent); color: var(--fg); font: 500 .875rem/2.125rem var(--font); letter-spacing: 0; text-transform: none; white-space: nowrap; overflow: hidden; -webkit-line-clamp: unset; line-clamp: unset; }
+  .hero .eyebrow .prompt { flex: none; display: inline-flex; align-items: center; height: 1.5rem; line-height:var(--lh13); padding: 0 10px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); font-size:var(--t13); font-weight: 600; letter-spacing:var(--tr13)}
   .hero .eyebrow a { display: block; height: auto; overflow: hidden; text-overflow: ellipsis; color: inherit; text-decoration: none; }
-  .hero .eyebrow a::after { content: ""; display: inline-block; width: 2px; height: 1em; margin-left: 3px; vertical-align: -.15em; background: #ffd98a; animation: jt-blink 1s steps(1) infinite; }
+  .hero .eyebrow a::after { content: ""; display: inline-block; width: 2px; height: 1em; margin-left: 3px; vertical-align: -.15em; background: var(--accent); animation: jt-blink 1s steps(1) infinite; }
   @keyframes jt-blink { 50% { opacity: 0; } }
-
-  .hero-pause { position: absolute; left: 18px; bottom: 18px; z-index: 2; width: 44px; height: 44px; padding: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
-    color: #fff; background: rgba(10, 20, 46, .42); border: 1px solid rgba(255, 255, 255, .28); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
-  .hero-pause[hidden], .hero-pause .i-play, .hero-pause.paused .i-pause { display: none; }
-  .hero-pause.paused .i-play { display: block; }
-  /* 28.0.0, Joshua: "if you click into it, it should let you control it right there and then, and fade back into the demo
-     after a minute of inactivity". The words step aside at the click, the film plays on while the machine starts over it. */
-  .hero-card:not(.live) .hero-shot, .hero-card:not(.live) .hero-film { cursor: pointer; }
-  .hero-shot iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #000; opacity: 0; transition: opacity .6s; }
-  .hero-card.live .hero-shot iframe { opacity: 1; }
-  .hero-copy, .hero-card::before { transition: opacity .4s; }
-  .hero-live { position: absolute; right: 18px; bottom: 18px; z-index: 2; height: 44px; padding: 0 18px; border-radius: 999px; cursor: pointer; font: 600 var(--t15)/1 var(--font);
-    color: #fff; background: rgba(10, 20, 46, .72); border: 1px solid rgba(255, 255, 255, .3); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
-  .hero-live:hover { background: rgba(10, 20, 46, .86); }
-  .hero-live:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
-  .localnav { transition: opacity .3s, visibility 0s; } .hero-used .localnav { opacity: 0; visibility: hidden; transition: opacity .3s, visibility 0s .3s; }   /* it lies over the machine's menu bar */
-  @media (max-width: 520px) { .hero-live { display: none; } }   /* Try it is right above, and a tap on the film does the same */
-  .hero-card.live .hero-live { right: auto; left: 18px; }
-  .hero-card.waking .hero-pause, .hero-card.live .hero-pause, html.demo .hero-live { display: none; }
-  @media (min-width: 901px) {
-    .hero-card.waking .hero-copy, .hero-card.waking::before, .hero-card.live .hero-copy, .hero-card.live::before { opacity: 0; }
-    .hero-card.waking .hero-copy, .hero-card.live .hero-copy { visibility: hidden; transition: opacity .4s, visibility 0s .4s; }
-    .hero-card.live .hero-shot { z-index: 1; }
-  }
-  @media (prefers-reduced-motion: reduce) { .hero-shot iframe, .hero-copy, .hero-card::before { transition: none; } }
   @media (prefers-reduced-motion: reduce) { .hero .eyebrow a::after { animation: none; } }
 
-  /* 14.1.0, Joshua: "combine the screenshot and the image above, should be one not two". The desktop shot is the hero
-     card's picture, full bleed behind the words; the painted wall under it shows only in ?demo, where the shot is hidden. */
-  .hero-card .hero-shot { position: absolute; inset: 0; z-index: -2; width: auto; max-width: none; margin: 0; }
-  .hero-card .hero-shot img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 100%; border-radius: 0; box-shadow: none; }
+  .hero-desk { position: relative; width: min(100%, 1400px, max(760px, (100svh - 270px) * 1.746)); aspect-ratio: 2320 / 1329; margin-top: var(--s8); }
+  /* once it is being used the computer comes up to you: the screen grows about its own middle, never to the whole window */
+  .hero-card { overflow: hidden; }
+  .hero-desk { transition: transform .7s cubic-bezier(.65,0,.35,1); }
+  .hero-copy { transition: opacity .4s; }
+  .hero-desk { transform-origin: 50% 25%; }
+  .hero-card.live.near .hero-desk { transform: translateY(var(--lean-y, 0px)) scale(var(--lean, 1)); }
+  .hero-card.live.near .hero-copy { opacity: 0; visibility: hidden; }
+  .hero-card.live.near .hero-hint { visibility: hidden; }
+  @media (prefers-reduced-motion: reduce) { .hero-desk, .hero-copy { transition: none; } }
+  .hero-desk > img { display: block; width: 100%; height: 100%; }
+  .hero-card .hero-shot { position: absolute; left: 34.73%; top: 10%; width: 30.54%; height: 29.99%; margin: 0; max-width: none; overflow: hidden; background: #000; cursor: pointer; }
+  .hero-shot:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+  .hero-card .hero-shot img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 0; box-shadow: none; }
   .hero-film { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .3s; }
   .hero-film.on { opacity: 1; }
-  /* The film's screen, whole but for its menu bar (.048 of it), which lies behind the page's. A window too short for all of it
-     gets it as tall as fits, at the right, and its own colours run on to the left. */
-  @media (min-width: 901px) {
-    .hero-card .hero-shot { inset: auto 0 0 auto; height: calc((100% - var(--bar)) / .952); aspect-ratio: 16 / 9; }
-    .hero-shot::after { content: ""; position: absolute; inset: 0 0 auto; height: 4.85%; background: #2a5fa7; }
-    html:not(.demo) .hero-card::after { content: ""; position: absolute; inset: -60px; z-index: -3; background: url(hero/desktop.webp) 0 0 / 800% 100%; filter: blur(40px); }
-    .hero-card.live .hero-shot { --live: min(var(--hero), 56.25cqw); inset: auto auto 0 calc(50% - var(--live) * 8 / 9); width: calc(var(--live) * 16 / 9); height: var(--live); } .hero-card.live .hero-shot::after { display: none; }
-  }
-  @media (min-width: 901px) and (min-aspect-ratio: 185/100) { .hero-card:not(.live) .hero-shot { -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%); mask-image: linear-gradient(90deg, transparent, #000 14%); } }
-  @media (max-width: 900px) {
-    .hero-card { height: auto; flex-direction: column; text-align: center; padding: 92px 12px 12px; }
-    .hero-card::before { display: none; }
-    .hero-copy { width: 100%; margin: 0; padding: 0 8px 28px; }
-    .hero h1 { font-size: clamp(42px, 12cqw, 72px); }
-    .hero-sub { margin-left: auto; margin-right: auto; }
-    .hero-cta { justify-content: center; }
-    .hero .boot-btn, .hero-ghost { min-width: 240px; justify-content: center; }
-    .hero-card .hero-shot { order: 2; position: relative; inset: auto; z-index: 0; width: 100%; aspect-ratio: 27 / 20; border-radius: 18px; overflow: hidden; }
-    .hero-pause { left: auto; right: 24px; bottom: 24px; }
-    .hero-live, .hero-card.live .hero-live { left: 24px; right: auto; bottom: 24px; }
-    .hero-card.live { padding-bottom: 68px; } .hero-card.live .hero-shot { aspect-ratio: 16 / 9; } .hero-card.live .hero-live { bottom: 12px; }
-  }
-  html.demo .hero-card { height: auto; padding: 120px 20px 96px; }
+  .hero-shot iframe { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; transform-origin: 0 0; border: 0; background: #000; opacity: 0; transition: opacity .6s; }
+  .hero-card.live .hero-shot iframe { opacity: 1; }
+  .hero-card:not(.live) .hero-shot iframe { pointer-events: none; }   /* a click while it boots is still the page's */
+  @media (prefers-reduced-motion: reduce) { .hero-shot iframe { transition: none; } }
+  .hero-hint { position: absolute; top: 43%; left: 0; right: 0; margin: 0; pointer-events: none; color: #33363d; font-size: var(--t15); line-height: var(--lh15); }
+  .hero-hint .touch { display: none; } @media (pointer: coarse), (max-width: 900px) { .hero-hint .touch { display: inline; } .hero-hint .mouse { display: none; } }
+  html.demo .hero-hint, html.demo .hero-pause { display: none; }
+  @media (max-width: 900px) { .hero-card { padding-bottom: var(--s48); } .hero-hint { position: static; margin-top: var(--s8); color: var(--sub); } }
+  .hero-pause { position: absolute; left: 18px; bottom: 18px; z-index: 2; width: 44px; height: 44px; padding: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
+    color: var(--fg); background: color-mix(in srgb, var(--bg) 80%, transparent); border: 1px solid color-mix(in srgb, var(--fg) 25%, transparent); }
+  .hero-pause[hidden], .hero-pause .i-play, .hero-pause.paused .i-pause { display: none; }
+  .hero-pause.paused .i-play { display: block; }
+  .hero-card.live .hero-pause { display: none; }
+  html.demo .hero-card { padding: 120px 20px 96px; }
   /* 30.12.3, Joshua: "scroll from view to view? and have each portion be full screen? that way the demo is full screen and you
      can scroll to get out of it". On a screen with the room each part fills the window and a scroll lands on the next one. */
   @media (min-width: 901px) and (min-height: 700px) {
@@ -772,7 +745,7 @@ p,li,.sub{text-wrap:pretty}
     html:not(.demo) .hero, html:not(.demo) main > section { scroll-snap-align: start; }
     html:not(.demo) main > section { box-sizing: border-box; min-height: 100svh; display: flex; flex-direction: column; justify-content: center; margin-block: 0; padding-block: calc(var(--bar) + var(--s24)) var(--s32); }
     html:not(.demo) footer { scroll-snap-align: end; }
-    html:not(.demo) .hero-card { --hero: 100svh; }
+    html:not(.demo) .hero-card { min-height: 100svh; }
     .sam-section { width: 100%; max-width: none; border-radius: 0; }
     .sam-section > .sub, .film-section > .sub { margin-bottom: var(--s24); }
     .sam-grid { gap: var(--s32); width: 100%; } .sam-facts p { margin-bottom: var(--s12); }
@@ -784,19 +757,6 @@ p,li,.sub{text-wrap:pretty}
   }
   /* a window under 820 px tall: her window gives up some height, so her four lines and the note under them still fit in the view */
   @media (min-width: 901px) and (min-height: 700px) and (max-height: 820px) { .sam-grid { gap: var(--s24); } .sam-stage { width: min(100%, 34svh * 1852 / 758); } }
-  /* the film is never wider than the window: when the window is taller, the sky goes on up over it */
-  @media (min-width: 901px) and (min-height: 700px) and (max-aspect-ratio: 184/100) {
-    html:not(.demo) .hero-card { background: linear-gradient(#173a72, var(--sky, #275595) calc(100% - 53.5vw)); }   /* ends on the film's own sky, read from it at each new scene, so the edge does not show */
-    html:not(.demo) .hero-card::after { display: none; }
-    html:not(.demo) .hero-card:not(.live) .hero-shot { width: 100%; height: auto; clip-path: inset(4.95% 0 0); }   /* a clean edge: some windows start right under the menu bar, and a fade here ate their tops */
-  }
-  /* taller than it is wide: the words have the sky over the screen, not the screen itself */
-  @media (min-width: 901px) and (min-height: 700px) and (max-aspect-ratio: 1/1) {
-    html:not(.demo) .hero-card { align-items: flex-start; }
-    html:not(.demo) .hero-card::before { display: none; }
-    html:not(.demo) .hero-copy { width: 100%; margin: 0; padding: 0; height: calc(100svh - 53cqw); display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding-top: var(--bar); box-sizing: border-box; }
-    html:not(.demo) .hero h1 { font-size: 8cqw; }
-  }
   @media (prefers-reduced-motion: reduce) { html:not(.demo) { scroll-snap-type: none; } }
   html.demo .hero-pause { display: none; }
   /* 15.0.1, Joshua: "Try it in your browser should zoom into the operating system". A click grows the hero's desktop
@@ -885,17 +845,20 @@ p,li,.sub{text-wrap:pretty}
   <!-- 26.27.1: one film of the system, every app in turn, in place of the wall of clips: tools/film/hero.py, on the Pi's desktop
        (the PC's for the apps only it has). The still is its first picture, for before it loads and for reduced motion. -->
   <div class="hero-card">
-    <div class="hero-shot">
-      <picture><source media="(max-width: 900px)" srcset="hero/desktop-phone.webp"><img src="hero/desktop.webp" alt="The Joshua Tree desktop: glass dunes at dusk, the menu bar and the dock" width="1920" height="1080" fetchpriority="high"></picture>
-      <video class="hero-film" id="hero-film" muted loop playsinline preload="none" width="1920" height="1080" data-cues='[[0.0, "open files"], [5.43, "play depths"], [22.87, "play vancouver vice"], [29.07, "open notes"], [35.53, "ctrl and an arrow"], [39.4, "open weather"], [43.8, "open calendar"], [51.53, "play bricks"], [63.53, "ask samantha"], [74.0, "open stocks"], [80.17, "play chess"], [88.97, "open jmux"], [95.4, "play solitaire"], [105.57, "launchpad"], [109.93, "open epiphany"], [116.7, "play hamurapi"], [126.07, "open airwell"], [132.8, "play paddle"], [147.07, "open kernel"], [151.67, "open patois"], [159.33, "play snake"], [170.37, "open scrounger"], [174.93, "open blackcomb"], [185.93, "go dark"]]' aria-label="A film of the desktop: each app opens in turn and is used"></video>
-    </div>
     <div class="hero-copy">
       <h1>A computer, <em>from scratch.</em></h1>
       <p class="hero-sub">Its own kernel, desktop, browser and assistant. Free and open source, for a Raspberry Pi, a PC, or right here.</p>
       <p class="hero-cta"><a class="boot-btn" href="?demo">Try it in your browser</a><a class="hero-ghost" href="https://github.com/nulljosh/joshuatree/releases/latest/download/joshuatree.iso">Download for PC</a></p>
       <p class="eyebrow" data-latest="40: Talk first"><span class="prompt">joshua@tree %</span><a href="https://github.com/nulljosh/joshuatree/releases"><span id="kernel-version" class="kernel-version"></span></a></p>
     </div>
-    <button class="hero-live" id="hero-live" type="button" data-idle="60" hidden>Click to use it</button>
+    <div class="hero-desk">
+      <img src="hero/desk.webp" alt="Nimbus, a small silver computer, with its keyboard, its mouse and a Raspberry Pi 4" width="2320" height="1329" fetchpriority="high">
+      <p class="hero-hint" id="hero-hint"><span class="mouse">Point at the screen to use it.</span><span class="touch">Press the screen to use it.</span></p>
+      <div class="hero-shot" tabindex="0" role="button" aria-label="Use Joshua Tree on this screen" data-idle="60">
+        <img src="hero/desktop.webp" alt="The Joshua Tree desktop: glass dunes at dusk, the menu bar and the dock" width="1920" height="1080" fetchpriority="high">
+        <video class="hero-film" id="hero-film" muted loop playsinline preload="none" width="1920" height="1080" data-cues='[[0.0, "open files"], [5.43, "play depths"], [22.87, "play vancouver vice"], [29.07, "open notes"], [35.53, "ctrl and an arrow"], [39.4, "open weather"], [43.8, "open calendar"], [51.53, "play bricks"], [63.53, "ask samantha"], [74.0, "open stocks"], [80.17, "play chess"], [88.97, "open jmux"], [95.4, "play solitaire"], [105.57, "launchpad"], [109.93, "open epiphany"], [116.7, "play hamurapi"], [126.07, "open airwell"], [132.8, "play paddle"], [147.07, "open kernel"], [151.67, "open patois"], [159.33, "play snake"], [170.37, "open scrounger"], [174.93, "open blackcomb"], [185.93, "go dark"]]' aria-label="A film of the desktop: each app opens in turn and is used"></video>
+      </div>
+    </div>
     <button class="hero-pause" id="hero-pause" type="button" aria-label="Pause the film" hidden><svg class="i-pause" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4 3h3v10H4zM9 3h3v10H9z" fill="currentColor"/></svg><svg class="i-play" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M5 3l8 5-8 5z" fill="currentColor"/></svg></button>
   </div>
 </header>
@@ -938,8 +901,8 @@ p,li,.sub{text-wrap:pretty}
 
 <section class="film-section reveal" id="windows" aria-label="Several windows at once">
   <h2>Keep a few open.</h2>
-  <p class="sub">Drag them, resize them, switch between them. Four apps run at once.</p>
-  <video class="loop ad-video" src="windows.mp4" poster="windows.webp" muted loop playsinline preload="none" width="1920" height="1080" role="img" aria-label="The desktop with Weather, Stocks and Calendar open together: each is moved by its title, one is made smaller, and a click brings each to the front"></video>
+  <p class="sub">Drag them anywhere, even under the dock. Four apps run at once.</p>
+  <video class="loop ad-video" src="windows.mp4" poster="windows.webp" muted loop playsinline preload="none" width="1920" height="1080" role="img" aria-label="Eight apps in two sets of four, each window dragged around the desktop, under the dock and off the bottom of the screen"></video>
 </section>
 
 <section class="app-features reveal" id="pi" aria-label="Raspberry Pi">
@@ -1124,7 +1087,7 @@ p,li,.sub{text-wrap:pretty}
     </div>
   </nav>
   <div class="foot-bar">
-    <p class="foot-meta"><span class="nb">Joshua Tree v<span data-fact="version">40.4.1</span> &middot; Apache License 2.0</span> <span class="sep">&middot;</span> <span class="nb">&copy; 2026 Joshua Trommel</span> <span class="sep">&middot;</span> <span class="nb">Made with <span class="heart">&hearts;</span> in Vancouver, BC</span></p>
+    <p class="foot-meta"><span class="nb">Joshua Tree v<span data-fact="version">40.4.2</span> &middot; Apache License 2.0</span> <span class="sep">&middot;</span> <span class="nb">&copy; 2026 Joshua Trommel</span> <span class="sep">&middot;</span> <span class="nb">Made with <span class="heart">&hearts;</span> in Vancouver, BC</span></p>
   </div>
   <div class="foot-landscape" aria-hidden="true"><canvas></canvas></div>
 </footer>
@@ -1290,7 +1253,7 @@ p,li,.sub{text-wrap:pretty}
 (function () {
   if (document.documentElement.classList.contains('demo')) return;
   var card = document.querySelector('.hero-card');
-  var shot = card && card.querySelector('.hero-shot img');
+  var shot = card && card.querySelector('.hero-shot img'), screen = card && card.querySelector('.hero-shot');
   if (!card || !shot || !Element.prototype.animate) return;
   var ZOOM_MS = 2500;
   function filmFrame() {   // the film's picture at the click, so the zoom grows out of what is on screen
@@ -1301,8 +1264,8 @@ p,li,.sub{text-wrap:pretty}
   function zoom(href) {
     if (document.getElementById('zoom-veil')) return;
     var pre = document.createElement('link'); pre.rel = 'prefetch'; pre.href = 'v86/libv86.js'; document.head.appendChild(pre);
-    var vw = window.innerWidth, vh = window.innerHeight, r = card.getBoundingClientRect();
-    var from = (r.bottom > 0 && r.top < vh) ? { top: r.top, left: r.left, width: r.width, height: r.height, radius: getComputedStyle(card).borderTopLeftRadius }
+    var vw = window.innerWidth, vh = window.innerHeight, r = screen.getBoundingClientRect();
+    var from = (r.bottom > 0 && r.top < vh) ? { top: r.top, left: r.left, width: r.width, height: r.height, radius: '0px' }
       : { top: vh * 0.2, left: vw * 0.2, width: vw * 0.6, height: vh * 0.6, radius: '28px' };   // card scrolled away: grow from the middle
     var veil = document.createElement('div'); veil.id = 'zoom-veil'; veil.setAttribute('aria-hidden', 'true');
     var pic = document.createElement('img'); pic.src = filmFrame() || shot.currentSrc || shot.src; pic.alt = ''; veil.appendChild(pic);
@@ -1403,7 +1366,7 @@ p,li,.sub{text-wrap:pretty}
   function show() { btn.classList.toggle('paused', held); btn.setAttribute('aria-label', held ? 'Play the film' : 'Pause the film'); }
   function run() {
     if (held || !inView || busy) { film.pause(); return; }
-    if (!film.src) film.src = matchMedia('(max-width: 900px)').matches ? 'hero/demo-phone.mp4?v=34188cd40a' : 'hero/demo.mp4?v=bb2558f025';
+    if (!film.src) film.src = 'hero/demo.mp4?v=bb2558f025';
     film.play().catch(function (e) { if (e.name === 'NotAllowedError') { held = true; show(); } });   // a browser that blocks autoplay: the button starts it. Scrolled past while it loads is no such block
   }
   film.addEventListener('playing', function () { film.classList.add('on'); });
@@ -1411,15 +1374,6 @@ p,li,.sub{text-wrap:pretty}
     var text = ''; for (var i = 0; i < cues.length && cues[i][0] <= film.currentTime + 0.1; i++) text = cues[i][1];
     if (text && text !== said && window.jtEyebrow) { said = text; window.jtEyebrow.hold(text); }
   });
-  // 30.16.1: the sky over the film takes the film's own colour just under its menu bar. The Pi's and the PC's differ a little.
-  var one = document.createElement('canvas').getContext('2d', { willReadFrequently: true }), scene = -1, left = 0;
-  function sky(now, frame) {
-    var n = 0; while (n < cues.length && cues[n][0] <= frame.mediaTime + 0.02) n++;
-    if (n !== scene) { scene = n; left = 8; }
-    if (left-- > 0) try { one.drawImage(film, 300, 56, 8, 8, 0, 0, 1, 1); film.closest('.hero-card').style.setProperty('--sky', 'rgb(' + [].slice.call(one.getImageData(0, 0, 1, 1).data, 0, 3) + ')'); } catch (e) {}
-    film.requestVideoFrameCallback(sky);
-  }
-  if (film.requestVideoFrameCallback && matchMedia('(min-width: 901px)').matches) film.requestVideoFrameCallback(sky);
   btn.addEventListener('click', function () { held = !held; show(); run(); loops.forEach(turn); });
   // 30.0.2: the windows further down move too, each only while it is on screen; the film's pause button and Reduced motion stop them all.
   var loops = [].slice.call(document.querySelectorAll('video.loop'));
@@ -1446,21 +1400,30 @@ p,li,.sub{text-wrap:pretty}
   });
   s.addEventListener('ended', back);
 })();
-// 28.0.0: a click on the film (or its button) starts the real machine in its place: this same page in an iframe, as only the
-// machine (?full), with no tour (?live). Its picture fades in once the desktop is up. After data-idle seconds with no mouse,
-// touch or key in it, or at Back to the film, the film fades back and the machine is taken out, memory and all.
+// 28.0.0, 40.4.2: pointing at the computer's screen (or a click, or Enter) starts the real machine on it: this same page in
+// an iframe, as only the machine (?full), with no tour (?live). Its picture fades in once the desktop is up. After data-idle
+// seconds with no mouse, touch or key in it, the film fades back and the machine is taken out, memory and all.
 (function () {
-  var card = document.querySelector('.hero-card'), shot = card && card.querySelector('.hero-shot'), btn = document.getElementById('hero-live'), film = document.getElementById('hero-film');
-  if (!shot || !btn || !film || !window.WebAssembly || document.documentElement.classList.contains('demo')) return;
-  var frame = null, last = 0, watch = 0;
+  var card = document.querySelector('.hero-card'), shot = card && card.querySelector('.hero-shot'), film = document.getElementById('hero-film'), hint = document.getElementById('hero-hint');
+  if (!shot || !film || !window.WebAssembly || document.documentElement.classList.contains('demo')) return;
+  var frame = null, last = 0, watch = 0, over = 0, idle = hint.innerHTML;
   function touched() { last = Date.now(); }
-  function label(t) { btn.textContent = t; }
+  var desk = card.querySelector('.hero-desk');
+  function fit() {
+    if (!frame) return;
+    frame.style.transform = 'scale(' + shot.clientWidth / 1280 + ')';
+    var k = Math.max(1, Math.min(2, innerWidth * .6 / shot.offsetWidth, innerHeight * .5 / shot.offsetHeight));
+    desk.style.setProperty('--lean', k.toFixed(3));   // its top lands just under the menu bar, the keyboard still in sight
+    desk.style.setProperty('--lean-y', Math.round(48 + k * (shot.offsetTop + shot.offsetHeight / 2) - (desk.offsetTop + shot.offsetTop + shot.offsetHeight / 2)) + 'px');
+  }
+  window.addEventListener('resize', fit);
+  function near() { card.classList.add('near'); }
   function start() {
     if (frame) return;
-    if (matchMedia('(max-width: 520px)').matches) { document.querySelector('.hero-cta a').click(); return; }   // a phone: the whole screen, or it is too small to use
-    touched(); card.classList.add('waking'); label('Starting...');
+    if (matchMedia('(max-width: 900px)').matches) { document.querySelector('.hero-cta a').click(); return; }   // too small to use: the whole screen
+    touched(); card.classList.add('waking'); hint.textContent = 'Starting...';
     frame = document.createElement('iframe'); frame.title = 'Joshua Tree, running live. Shift and Escape together let go of the keyboard.'; frame.allow = 'autoplay'; frame.src = '?full&desktop&live';
-    shot.appendChild(frame); watch = setInterval(tick, 250);
+    shot.appendChild(frame); fit(); watch = setInterval(tick, 250);
   }
   function up() {   // the desktop is on the screen: the kernel has said so, and the film plays until then, not the boot picture
     var d = frame.contentDocument, logo = d && d.getElementById('boot-logo'), c = d && d.getElementById('screen_canvas');
@@ -1474,25 +1437,27 @@ p,li,.sub{text-wrap:pretty}
       if (!seen) { seen = Date.now(); return; }
       if (Date.now() - seen < 700) return;   // its first picture is drawn
       ['pointerdown', 'pointermove', 'touchstart', 'touchmove', 'wheel', 'keydown'].forEach(function (n) { frame.contentWindow.addEventListener(n, touched, { capture: true, passive: true }); });
+      ['pointerdown', 'keydown'].forEach(function (n) { frame.contentWindow.addEventListener(n, near, { capture: true, passive: true }); });
       frame.contentWindow.addEventListener('wheel', function (e) { e.stopImmediatePropagation(); }, { capture: true, passive: true });   // 30.12.3: a scroll is the page's, so it leaves the machine
-      touched(); card.classList.add('live'); card.classList.remove('waking'); document.body.classList.add('hero-used'); label('Back to the film'); window.jtFilm.hold(true);
-      frame.contentWindow.focus(); var box = frame.contentDocument.getElementById('v86-embed'); if (box) box.focus({ preventScroll: true });
+      touched(); card.classList.add('live'); card.classList.remove('waking'); hint.textContent = 'It is running. Click and type.'; window.jtFilm.hold(true);
+      if (card.classList.contains('near')) {   // asked for by a click or Enter, so the keys are its own; a hover never takes them
+        frame.contentWindow.focus(); var box = frame.contentDocument.getElementById('v86-embed'); if (box) box.focus({ preventScroll: true });
+      }
       return;
     }
-    if (Date.now() - last >= btn.getAttribute('data-idle') * 1000) stop();
+    if (Date.now() - last >= shot.getAttribute('data-idle') * 1000) stop();
   }
   function stop() {
     if (!frame) return;
     var old = frame, had = document.activeElement === old, shown = card.classList.contains('live'); frame = null; seen = 0; clearInterval(watch);
-    card.classList.remove('live', 'waking'); document.body.classList.remove('hero-used'); label('Click to use it'); window.jtFilm.hold(false); if (had) btn.focus({ preventScroll: true });
+    card.classList.remove('live', 'waking', 'near'); hint.innerHTML = idle; window.jtFilm.hold(false); if (had) shot.focus({ preventScroll: true });
     if (shown) setTimeout(function () { old.remove(); }, 700); else old.remove();
   }
-  if (window.IntersectionObserver) new IntersectionObserver(function (e) {   // the machine hides the page's bar only while it is the view
-    document.body.classList.toggle('hero-used', card.classList.contains('live') && e[0].intersectionRatio > .5);
-  }, { threshold: [0, .5, .9] }).observe(card);
-  btn.addEventListener('click', function () { if (frame) stop(); else start(); });
-  card.addEventListener('click', function (e) { if (!frame && !e.target.closest('a, button') && !String(getSelection())) start(); });
-  btn.hidden = false;
+  // a mouse moved onto the screen starts it; one only passing over does not, nor a cursor already there when the page loads
+  shot.addEventListener('pointermove', function (e) { if (!over && !frame && e.pointerType === 'mouse' && innerWidth > 900 && !(navigator.connection && navigator.connection.saveData)) over = setTimeout(start, 300); });
+  shot.addEventListener('pointerleave', function () { clearTimeout(over); over = 0; });
+  shot.addEventListener('click', function () { start(); near(); });
+  shot.addEventListener('keydown', function (e) { if (e.target === shot && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); start(); near(); } });
 })();
 // 30.16.0: the build film. The drawing is fetched as the section nears, plays once half of it is in view, and the button
 // plays it again. With reduced motion, or no script, the render alone.
