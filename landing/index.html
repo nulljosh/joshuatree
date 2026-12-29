@@ -715,13 +715,15 @@ p,li,.sub{text-wrap:pretty}
   .hero-desk { transition: transform .7s cubic-bezier(.65,0,.35,1); }
   .hero-copy { transition: opacity .4s; }
   .hero-desk { transform-origin: 50% 25%; }
-  .hero-card.live.near .hero-desk { transform: translateY(var(--lean-y, 0px)) scale(var(--lean, 1)); }
   .hero-card.live.near .hero-copy { opacity: 0; visibility: hidden; }
   .hero-card.live.near .hero-hint { visibility: hidden; }
   /* full window: only the screen on black, no page bar and no computer round it */
-  .hero-card.live.near { min-height: 100svh; }
+  /* a real frame at the window's own size, not the little one blown up: that was soft and slow */
+  .hero-card.live.near { z-index: 50; }
+  .hero-card.live.near .hero-desk { transform: none; transition: none; }
   .hero-card.live.near .hero-desk > :not(.hero-shot) { visibility: hidden; }
-  .hero-card.live.near .hero-shot { z-index: 2; box-shadow: 0 0 0 100vmax #000; }
+  .hero-card.live.near .hero-shot { position: fixed; inset: 0; margin: auto; width: min(100vw, 100svh * 16 / 9); height: min(100svh, 100vw * 9 / 16); z-index: 2; box-shadow: 0 0 0 100vmax #000; }
+  .hero-card.live.near .hero-shot iframe { width: 100%; height: 100%; transform: none !important; }
   body:has(.hero-card.live.near) .localnav { visibility: hidden; }
   .hero-card.live.near .hero-shot > :not(iframe) { visibility: hidden; }   /* no sliver of the film round the machine */
   .hero-card.live .hero-shot { box-shadow: 0 0 0 100vmax transparent; transition: box-shadow .4s; }
@@ -1435,9 +1437,6 @@ p,li,.sub{text-wrap:pretty}
   function fit() {
     if (!frame) return;
     frame.style.transform = 'scale(' + parseFloat(getComputedStyle(shot).width) / 1280 + ')';
-    var room = innerHeight, k = Math.max(1, Math.min(card.clientWidth / shot.offsetWidth, room / shot.offsetHeight));
-    desk.style.setProperty('--lean', k.toFixed(3));   // the whole window
-    desk.style.setProperty('--lean-y', Math.round(room / 2 - card.getBoundingClientRect().top - scrollY - (desk.offsetTop + shot.offsetTop + shot.offsetHeight / 2)) + 'px');
   }
   window.addEventListener('resize', fit);
   var exit = document.createElement('button'); exit.type = 'button'; exit.className = 'hero-exit'; exit.textContent = 'Exit'; card.appendChild(exit);
@@ -1509,6 +1508,7 @@ p,li,.sub{text-wrap:pretty}
   if (!big || !film || !still || document.documentElement.classList.contains('demo')) return;
   var g = big.getContext('2d'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches, seen = true;
   function paint() {
+    if (card.classList.contains('near')) return;   // hidden under the full window: the machine gets the time
     var src = still, c = null;
     if (card.classList.contains('live')) { try { c = card.querySelector('.hero-shot iframe').contentDocument.getElementById('screen_canvas'); } catch (e) {} }
     if (c && c.width) src = c; else if (!calm && film.classList.contains('on') && film.readyState > 1) src = film;
