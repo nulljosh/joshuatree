@@ -242,5 +242,5 @@ with tempfile.NamedTemporaryFile(suffix=".wav") as w_:
     with wave.open(w_.name, "wb") as w: w.setnchannels(2); w.setsampwidth(2); w.setframerate(RATE); w.writeframes((s * 32767).astype("<i2").tobytes())
     gain = float(subprocess.run(["ffmpeg", "-hide_banner", "-i", w_.name, "-af", "ebur128", "-f", "null", "-"], capture_output=True, text=True).stderr.rsplit("I:", 1)[1].split()[0])
     # one gain for all of it, to -14 (what X and YouTube play at), then a limiter with room under full scale
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", w_.name, "-af", "volume=%.2fdB,alimiter=limit=0.84:level=false:attack=3:release=60" % (-14 - gain), "-ar", str(RATE), "-c:a", "aac", "-b:a", "192k", out], check=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", w_.name, "-af", "volume=%.2fdB,alimiter=limit=0.81:level=false:attack=3:release=60" % (-14 - gain), "-ar", str(RATE), "-c:a", "aac", "-b:a", "192k", out], check=True)
 print("score: %.1f s, %.1f LUFS before -> %s" % (n / RATE, gain, out))

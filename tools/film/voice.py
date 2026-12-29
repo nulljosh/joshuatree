@@ -40,7 +40,7 @@ def prep(card):   # as tools/film/offline.py's, with HEARD.PCM a placeholder who
     card_at.update(path=card, at=at); shutil.rmtree(d)
 
 
-def hear(name):   # the next hold hears this (NAME, or NAME.2, NAME.3: the same words in another voice)
+def hear(name):   # the next hold hears this (NAME, or NAME.3, NAME.4: the same words in another voice)
     pcm = subprocess.run(["ffmpeg", "-v", "error", "-i", "%s/tools/film/voice/%s.m4a" % (ROOT, name), "-ac", "1", "-ar", "16000", "-f", "s16le", "-"], capture_output=True, check=True).stdout
     with open(card_at["path"], "r+b") as f: f.seek(card_at["at"]); f.write(pcm[:LEN].ljust(LEN, b"\0"))
 
@@ -94,7 +94,7 @@ def film(d):
     good = []
     for name, word in SAY:
         if name == "close-this" and not good: break
-        for take in (name, name + ".2", name + ".3", name + ".4"):
+        for take in [t for t in (name, name + ".3", name + ".4") if os.path.exists("%s/tools/film/voice/%s.m4a" % (ROOT, t))]:
             if name == "close-this": d.keys("meta_l", "spc", wait=.8); d.text("notes"); time.sleep(.5); d.keys("ret", wait=3)
             d.point(W - 1, H - 1); time.sleep(.6)
             ok = say(name, word, True, take)

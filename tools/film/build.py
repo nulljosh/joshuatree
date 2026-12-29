@@ -123,10 +123,13 @@ def say(name, text):
     return shot
 
 
+DRAWN = {"open-notes": 1.65, "open-music": .65, "open-chess": .9, "open-depths": 2.4, "open-calendar": .65}
+
+
 def opened(name, text, last=False):
     def shot(n):
-        # voice.py starts the clip a quarter second before the screen changes: the change is on the cut
-        for i, im in enumerate(footage(name, .25, n)):
+        # start where the window has drawn: the emulator shows it empty for a moment first, seconds from the clip's start
+        for i, im in enumerate(footage(name, DRAWN[name], n)):
             im = punch(camera(im, move((960, 540, 1884), (984, 540, 1850), i / max(1, n - 1))), i)
             yield talk(im, name, text, 1, False, 1 - ease((i - n * .72) / (n * .28)) if last else 1)
     return shot
@@ -176,12 +179,13 @@ def code(n):
         yield stamp(im, (W // 2, H // 2 + 140), "lines, written from scratch", font(62, "SemiBold"), BLUE, "ms")
 
 
-def clip(name, start, c0=FULL, c1=(960, 540, 1800), speed=1.0, label=None, hit=True):
+def clip(name, start, c0=FULL, c1=(960, 540, 1800), speed=1.0, label=None, hit=True, tag=None):
     def shot(n):
         for i, im in enumerate(footage(name, start, n, speed)):
             im = camera(im, move(c0, c1, i / max(1, n - 1)))
             if hit: im = punch(im, i, .04)
             if label: im = stamp(im, (118, 560), label, font(fit(label, 660, 168)), WHITE, shadow=22, alpha=ease(i / 4))
+            if tag: im = pill(im, (60, 944), tag, 76, ease((i - 4) / 6))
             yield im
     return shot
 
@@ -190,18 +194,22 @@ def app_names(): return open(at("tools/film/clips/apps.txt")).read().split("\n")
 
 
 @functools.lru_cache(None)
-def app_frames():
-    names = app_names()
-    return dict(zip(names, [f.copy() for f in footage("apps", 0, len(names), 30 / FPS)]))
+def app_frames():   # one picture a frame, exactly: no rate change, or a name would land on its neighbour
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", at(CLIP % "apps"), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE, check=True).stdout
+    names, size = app_names(), W * H * 3
+    assert len(raw) == len(names) * size, "apps.mp4 and apps.txt do not match"
+    return {k: Image.frombytes("RGB", (W, H), raw[i * size:(i + 1) * size]) for i, k in enumerate(names)}
 
 
-RUN = ("Finder", "Notes", "Calendar", "Chess", "Weather", "Music", "Books", "Stocks", "Maps", "Photos", "Sheets", "Mail", "Reminders", "Calculator",
-       "Snake", "Solitaire", "Clock", "Movies", "Depths", "Coda", "Activity", "Settings", "Mines", "Voxel")
+# the ones with most to look at. Portfolio and Contacts stay out: they hold a person's details
+RUN = ("Weather", "Chess", "Ho Ho Horde", "Toroid", "Solitaire", "Voxel", "Hamurapi", "Ringtails", "Lantern Jack", "Mines", "Coda", "Maps", "Pan", "Airwell")
+GRID = RUN + ("Samantha", "Depths", "Bricks", "Paddle", "Snake", "Calendar", "Activity", "Movies", "Talli", "Patois")
+stem = lambda a: a.lower().replace(" ", "-")
 
 
 def apprun(n):
     """App after app, in the same place on the screen, faster and faster, each with its name."""
-    have = app_frames(); names = [a for a in RUN if a.lower() in have]
+    have = app_frames(); names = [a for a in RUN if stem(a) in have]
     holds, left = [], n
     for k in range(len(names)):
         h = max(2, round(7 - 5 * min(1, k / 9)))
@@ -209,9 +217,9 @@ def apprun(n):
         holds.append(h); left -= h
     holds[-1] += left
     for k, h in enumerate(holds):
-        im = camera(have[names[k].lower()], (1240, 470, 1360))
+        im = camera(have[stem(names[k])], (1180, 470, 1480))
         for i in range(h):
-            yield stamp(punch(im, i, .03), (84, 990), names[k], font(104), WHITE, shadow=20)
+            yield stamp(punch(im, i, .03), (52, 1000), names[k], font(fit(names[k], 470, 100)), WHITE, shadow=20)
 
 
 WINDOW = (866, 58, 1906, 862)     # where the Pi opens an app, on its 1080p screen
@@ -219,17 +227,16 @@ WINDOW = (866, 58, 1906, 862)     # where the Pi opens an app, on its 1080p scre
 
 def grid(n):
     """All of them at once, landing in no order, and the view backing off."""
-    have = app_frames(); tiles = [have[k] for k in app_names() if k in have][:36]
+    have = app_frames(); tiles = [have[stem(k)] for k in GRID if stem(k) in have]
     cols, tw = 6, 348; th = tw * (WINDOW[3] - WINDOW[1]) // (WINDOW[2] - WINDOW[0]); gap = 18
     rows = -(-len(tiles) // cols); sheet_w, sheet_h = cols * (tw + gap) - gap, rows * (th + gap) - gap
     small = [t.crop(WINDOW).resize((tw, th), Image.LANCZOS) for t in tiles]
-    order = np.random.default_rng(40).permutation(len(small)); base = (max(W, sheet_w + 120), max(H, sheet_h + 120))
+    order = np.random.default_rng(40).permutation(len(small)); bw = max(W, sheet_w + 100, (sheet_h + 80) * W // H); base = (bw, bw * H // W)
     for i in range(n):
         im = Image.new("RGB", base, NIGHT); shown = int(len(small) * out_((i + 2) / (B * 1.1)))
         for k in order[:shown]:
             im.paste(small[k], ((base[0] - sheet_w) // 2 + (k % cols) * (tw + gap), (base[1] - sheet_h) // 2 + (k // cols) * (th + gap)))
-        w = base[0] * (.62 + .4 * out_(i / n))
-        yield camera(im, (base[0] / 2, base[1] / 2, max(w, w)))
+        yield camera(im, (base[0] / 2, base[1] / 2, base[0] * (.62 + .38 * out_(i / (n * .8)))))
 
 
 def pill(im, xy, text, size, alpha=1.0):
@@ -300,7 +307,7 @@ TIMELINE = [
     *heard("open-music", "Open Music.", 1.5, 1.5, 1),
     *heard("open-chess", "Open Chess.", 1, 1, 2),
     *heard("open-depths", "Open Depths.", 1, 1, 3),
-    *heard("close-this", "Close this.", 1, 2, 4, True),
+    *heard("open-calendar", "Open Calendar.", 1, 2, 4, True),
     (4, card("No internet.", "Filmed with no network card.", night=True), [(0, "boom", 0)]),          # beat 16
     (2, card("No Linux."), [(0, "slam", 0)]),
     (2, card("No libc."), [(0, "slam", 1)]),
@@ -313,10 +320,10 @@ TIMELINE = [
     *[(.5, clip(n, s, WIN(1040), WIN(1000)), [(0, "tick", k)]) for k, (n, s) in enumerate((("bricks", 2.5), ("snake", 1.2), ("chess", 1.5), ("paddle", 2.5)))],
     (4, apprun, [(0, "slam", 2), *[(x, "tick", 4 + k) for k, x in enumerate((0, .58, 1.08, 1.5, 1.92, 2.25, 2.58, 2.83, 3.08, 3.25, 3.42, 3.58, 3.75, 3.92))], (2.5, "riser", 1.5)]),
     (2, grid, [(0, "drop", 1), *[(k / 8, "count", 12 - k) for k in range(8)]]),                       # beat 40
-    (1, clip("calendar", 4.4, (1240, 540, 1340), (1240, 540, 1320), hit=False), [(0, "tick", 2)]),
-    (1, clip("dark", 4.6, (1240, 540, 1320), (1240, 540, 1300), hit=False), [(0, "slam", 0)]),        # the same frame, dark, on the beat
+    (1, clip("dark", 2.5, (1240, 540, 1340), (1240, 540, 1320), hit=False), [(0, "tick", 2)]),
+    (1, clip("dark", 8.4, (1240, 540, 1320), (1240, 540, 1300), hit=False), [(0, "slam", 0)]),        # the same frame, dark, on the beat
     (2, clip("itself", 6.4, (1384, 480, 620), (1230, 540, 1380), hit=False), [(0, "whoosh", 1)]),
-    (4, clip("offline", 0, (1040, 780, 1500), (1040, 780, 1440), speed=1.6, hit=False), [(0, "soft", 0)]),   # beat 46: she answers, still with no network
+    (4, clip("offline", 8.0, (960, 540, 1920), (880, 473, 1680), speed=2.5, hit=False, tag="Still no internet."), [(0, "soft", 0)]),   # beat 46: she answers
     (2, photo("docs/hardware/nimbus-family.jpg", (800, 500, 1320), (650, 380, 900), "On a Raspberry Pi."), [(0, "slam", 1)]),
     (4, title, [(-1, "riser", 1), (0, "finale", 0)]),                                                 # beat 52
     (6, end, [(0, "soft", 1), (.52 * 6, "click", 0)]),
