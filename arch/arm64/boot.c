@@ -128,6 +128,7 @@ static void wheel_turn(int v) {   /* 26.27.0: the window in front scrolls: an ap
 #if !defined(PI_BUILD) || defined(SCREEN_SELFTEST)
     con_quiet = 1; uart_puts("wheel "); if (v < 0) uart_putc('-'); uart_dec((unsigned)(v < 0 ? -v : v)); uart_putc('\n');
 #endif
+    if (spot_live && lp_mode) { void lp_wheel(int v); lp_wheel(v); return; }   /* 40.5.0: the Launchpad scrolls */
     if (login_live || spot_live) return;
     if (app_front) { for (int n = v < 0 ? -v : v, i = 0; i < n && i < 4; i++) app_push(1, v > 0 ? 256 : 257, 0); }
     else if (browser_live) browser_wheel(v);

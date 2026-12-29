@@ -443,6 +443,7 @@ void sam_open(void);   /* ask.c: her chat view, from the dock */
 const char *const game_names[48] = {"Mines", "Toroid", "Hamurabi", "Keyrate", "Solitaire", "Paddle", "Bricks", "Depths", "Snake", "Chess", "Movies", "Photos", "Coda", "Vice", "Activity", "Voxel", "Hohohorde", "Epiphany", "Scrounger", "Patois", "Kernel", "Melete", "Fieldbook", "Airwell", "Portfolio", "Contacts", "Eponym", "Pan", "Plain", "Elah", "Bugle", "Cartons", "Costanza", "Sighting", "Talli", "Comfrey", "Doorstock", "Flamingo", "Atlin", "Temida", "Trippy", "Lantern", "Gastown", "Ringtails", "Davey", "Echo", "Mailbag", "Sheets"};   /* 6.1.0: Movies, then 12.0 Photos, not games; 20.1.0 Activity, the task manager */
 int lp_mode;                       /* 4.1.2: spot_live holds the Launchpad's card, not Spotlight's bar */
 void lp_open(void);
+void lp_note(int slot);
 void lp_click(int lx, int ly);
 void mc_click(int lx, int ly);   /* keys.c */
 static int win_take(int wt, int grab, int lx, int ly) {   /* the press took hold of window wt's title band or edges (grab): the drag or resize begins */
@@ -535,6 +536,7 @@ static void dock_activate_go(int slot) {   /* a dock tile, from a click, a dock 
     dock_unmagnify();   /* 6.3.0: whatever opens saves the plain dock under it, never the grown one */
     dock_settle();   /* nor the label: the Launchpad's card reaches into the label's rows, saved it and put half of it back on close */
     if (slot == 0) { lp_open(); return; }
+    lp_note(slot);
     if (slot == SPOT_CALC) { calc_open(); return; }
     if (slot == GUI_ICON_COUNT) { clock_open(); return; }
     if (slot == GUI_ICON_COUNT + 1) { brick_open(); return; }

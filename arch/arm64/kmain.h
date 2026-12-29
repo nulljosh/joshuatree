@@ -134,6 +134,7 @@ extern int gui_held;
 int set_secret(void);
 extern void settings_load(void);
 extern int spot_live;
+int spot_buf(void);   /* keys.c */
 void menubar_notify(const char *message);
 int settings_glass_alpha(void);   /* settings.c, 11.3.0: the menu bar glass's white, of 256 */
 extern int ui_theme;   /* settings.c, 18.12.0: Settings' Theme, an index into theme.h's jt_themes */

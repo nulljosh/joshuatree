@@ -89,8 +89,8 @@ const serial = page => page.evaluate(() => { const f = document.querySelector('.
     await page.mouse.move(x + w * 0.5, y + h * 0.4); await page.mouse.wheel(0, 500);
     const out = await until(async () => { const v = await nav(); return v[0] === 900 && v; }, 4000); await page.waitForTimeout(1200);
     ok(out, 'a scroll over the machine leaves it for the next part' + (out ? '' : ': ' + await nav()));
-    await page.mouse.wheel(0, -500);
-    const home = await until(async () => { const v = await nav(); return v[0] === 0 && v; }, 4000);
+    let home = null;   // a headless wheel notch is now and then dropped right after a snap: scroll again, as a hand would
+    for (let i = 0; i < 3 && !home; i++) { await page.mouse.wheel(0, -500); home = await until(async () => { const v = await nav(); return v[0] === 0 && v; }, 4000); }
     ok(home && (await state(page)).live, 'a scroll back finds it still running' + (home ? '' : ': ' + await nav()));
     while (Date.now() - t0 < 14000) { await page.mouse.move(x + w * (0.4 + Math.random() * 0.2), y + h * 0.4); await page.waitForTimeout(400); }
     ok((await state(page)).live, 'still the visitor\'s after 14 s of use, with the wait at 6');

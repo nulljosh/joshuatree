@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""ARM64 Launchpad (4.1.2): the dock's first tile, Apps, opens a centred cream card with a grid of every app, not the Calculator.
+"""ARM64 Launchpad (40.5.0): the dock's Apps tile opens the Applications panel, a card about a third of the screen that scrolls.
 
 QEMU's virt machine with ramfb and a USB keyboard and mouse behind a hub (the focus check's setup). Through QMP it:
-  - clicks the Apps tile: "launchpad open 62", a cream card (782x430 at scale 1) appears, every one of its first page's 45 cells has icon art
-    in it and a name under it in dark ink, the Trash is not among them (26.20.0: it is no app; the dock has it), and no "calc open" is printed (the Apps tile used to open the Calculator);
-  - the arrow keys walk the selection over all 62 names, over the right edge to the second page and back (Right, Left, Down, Up, edges stop), and every name the grid shows is a
-    name Spotlight finds when typed ("spotlight: NAME n", n >= 1), so one list drives both; "apps" finds nothing in Spotlight;
-  - Esc closes the card and the pixels under it are the desktop again, pixel for pixel; so does a click outside the card;
-  - a click on the Calculator cell closes the card and opens the Calculator window (red dot on screen), whose red dot closes it;
-  - Enter on Calendar (Right, Right) closes the card and starts the Calendar at EL0; Spotlight still opens the Calculator.
+  - clicks the Apps tile: "launchpad open 62", a centred cream card (408x360 on this 800x600 screen, under 40% of it), the apps used last
+    in its first row (the dock's, to begin with), every app after them in order of its name, the Trash and a second Finder not among them;
+  - the arrows walk the selection over all of it, the list scrolling after it; every name is one Spotlight finds; "apps" finds nothing;
+  - a wheel notch scrolls half a row, the title and chips stay as they were and nothing is drawn outside the card;
+  - each chip lists its own apps, the seven together every app once; Tab goes round them and a click turns one on and off;
+  - Enter opens an app and it leads the row next time; a click opens one, at the end of the scrolled list too; Esc and a click outside
+    close the card and the desktop is back pixel for pixel; Spotlight still opens the Calculator.
 Skips (exit 0) when clang's aarch64 target, ld.lld or qemu-system-aarch64 is missing.
 Usage: tools/checks/arm64-launchpad-check.py   (from the repo root)
 """
@@ -31,12 +31,10 @@ icon = max(16, min(H * 7 // 100, (min(740, W - 40) - 2 * 10 - 15 * 6) // 16))
 dock_x0, dock_y0 = (W - (16 * icon + 15 * 6 + 2 * 10)) // 2, H - icon - 2 * 10 - 24
 def slot_centre(slot): return dock_x0 + 10 + slot * (icon + 6) + icon // 2, dock_y0 + 10 + icon // 2
 CREAM, RED = (0xfa, 0xf8, 0xf4), (0xff, 0x5f, 0x57)
-CARD_W, CARD_H, PAD, TOP, CW, CH, COLS = 782, 430, 22, 20, 82, 78, 9   # 4.24.0: the five games made 27, seven across; 4.25.0 Chess made 28; 6.1.0 Movies 29, a fifth row; 12.0 Photos 30; 15.12.0 Coda; 19.10.0 Vancouver Vice 31, still five rows; 20.1.0 Activity 32; 30.40.0 Voxel; 30.40.0 Ho Ho Horde 33, still five rows; 30.41.0 Epiphany to Contacts 42, nine across; 30.42.0 Eponym 43; 30.43.0 Pan 44; 30.44.0 Plain 45; 30.45.0 Elah 46, on a second page; 30.46.0 Bugle 47; 30.47.0 Cartons 48; 30.48.0 Costanza 49; 30.49.0 Sighting 50; 30.50.0 Talli 51
-LP_SLOTS = [s_ for s_ in range(1, 67) if s_ not in (11, 18)]   # slot 18 is the Finder, which is the Files tile (slot 1): the grid lists it once; 11 is the Trash, no app
-N = len(LP_SLOTS)   # 62
-PER = COLS * 5   # 30.45.0: a page; the rest are on the next, with a dot for each under them
-CALC = 15   # the Calculator is the 16th name (slot 17; 7.8.0 Settings joined the dock)
-GREYED = []   # every cell starts something
+CARD_W, CARD_H, PAD, HEAD, CW, CH, COLS = 408, 360, 14, 80, 76, 78, 5   # keys.c: 7/12 of the width, 3/5 of the height
+SLOTS = [s_ for s_ in range(1, 67) if s_ not in (11, 18)]   # slot 18 is the Finder, which is the Files tile (slot 1); 11 is the Trash, no app
+N = len(SLOTS)   # 62
+RECENT = ["Files", "Blackcomb", "Mail", "Photos", "Calendar"]   # nothing opened yet: the dock's apps
 
 tmp = scratch_dir("arm64-launchpad")
 log, sock = tmp + "/uart", tmp + "/qmp"
@@ -83,7 +81,6 @@ try:
         if not xs: return None
         h = max(ys) - min(ys) + 1   # the rounded corners trim a row or two off the top and bottom
         return (min(xs), min(ys) - (CARD_H - h) // 2, max(xs) - min(xs) + 1, CARD_H if CARD_H - 4 <= h <= CARD_H else h)
-    def cell(box, k): k %= PER; return box[0] + PAD + (k % COLS) * CW, box[1] + TOP + (k // COLS) * CH
     base = shot()
     pos = [W // 2, H // 2]
     def move_to(x, y):
@@ -93,66 +90,73 @@ try:
             pos[0] += dx; pos[1] += dy
             if not wait_for(has(f"mouse {pos[0]},{pos[1]}\n"), 40): return False
         return True
+    def press(button):
+        cmd("input-send-event", events=[{"type": "btn", "data": {"down": True, "button": button}}])
+        cmd("input-send-event", events=[{"type": "btn", "data": {"down": False, "button": button}}])
     def click(x, y, want):
         n = len(uart())
         if not move_to(x, y): fails.append(f"could not move the pointer to {x},{y}"); return False
-        cmd("input-send-event", events=[{"type": "btn", "data": {"down": True, "button": "left"}}])
-        cmd("input-send-event", events=[{"type": "btn", "data": {"down": False, "button": "left"}}])
-        if not wait_for(has(want, n), 40): fails.append(f"a click at {x},{y} printed no {want!r}, got {uart()[n:][-300:]!r}"); return False
+        press("left")
+        if not wait_for(has(want, n), 80): fails.append(f"a click at {x},{y} printed no {want!r}, got {uart()[n:][-300:]!r}"); return False
         time.sleep(0.3); return True
     def key(*qcodes):
         cmd("send-key", keys=[{"type": "qcode", "data": k} for k in qcodes]); time.sleep(0.25)
-    def sel(want_n, want_name, label):
-        if not wait_for(lambda u: re.findall(r"launchpad: (\d+) ([\w ]+)\n", u)[-1:] == [(str(want_n), want_name)], 30):
-            fails.append(f"{label}: expected selection {want_n} {want_name}, got {re.findall(r'launchpad: (.*)', uart())[-1:]}"); return False
+    def chosen(after=0): return re.findall(r"launchpad: (\d+) ([\w ]+)\n", uart()[after:])
+    def step(k, moves=True):   # one key, then the selection line it prints
+        n = len(uart()); key(k)
+        if moves: wait_for(lambda u: "launchpad: " in u[n:], 80)
+        return chosen(n)[-1:]
+    def want(k, name, label):
+        got = step(k)
+        if not got or got[0][1] != name: fails.append(f"{label}: expected {name}, got {got}"); return False
+        return True
+    def open_card():
+        n = len(uart())
+        if not click(*slot_centre(1), "launchpad open %d" % N): return None
+        if not wait_for(lambda u: chosen(n), 80): fails.append("the Launchpad chose nothing"); return None
+        time.sleep(0.5); return chosen(n)[-1]
+    def closed(label):
+        if region(base, *around) != region(shot(), *around): fails.append(f"{label} did not put the desktop back pixel for pixel"); return False
         return True
 
-    n0 = len(uart())
-    ok = click(*slot_centre(1), "launchpad open %d" % N)
+    ok = open_card() is not None
     if ok:
         a = shot(); box = card_box(a)
         if not box or (box[2], box[3]) != (CARD_W, CARD_H): fails.append(f"the Launchpad card is not {CARD_W}x{CARD_H} cream, got {box}")
         elif abs((box[0] + box[2] // 2) - W // 2) > 2: fails.append(f"the card is not centred: x {box[0]}, width {box[2]}")
+        elif box[2] * box[3] > W * H * 2 // 5: fails.append(f"the card is more than 40% of the screen: {box}")
         else:
             print(f"  ok: the Apps tile opens a centred cream card, {box[2]}x{box[3]} at {box[0]},{box[1]}")
-            if "calc open" in uart()[n0:]: fails.append("the Apps tile still opens the Calculator")
-            else: print("  ok: the Apps tile no longer opens the Calculator")
-            bad = []
-            for k in range(PER):
-                cx, cy = cell(box, k)
-                if sum(1 for c in region(a, cx + 17, cy + 6, 48, 48) if c != CREAM) < 300: bad.append(k)
-            if bad: fails.append(f"cells with no icon art: {bad}")
-            else: print(f"  ok: all {PER} cells of the first page carry icon art")
-            names = []
-            def step_key(*ks):   # one key at a time (a QMP chord would press them together); wait for the selection line it prints
-                for k_ in ks:
-                    c0 = len(re.findall(r"launchpad: ", uart())); key(k_); wait_for(lambda u: len(re.findall(r"launchpad: ", u)) > c0, 20)
-            for k in range(N):   # walk the selection over every cell: Right along each row, Down and back to the left edge at its end
-                if k == PER: step_key(*(["up"] * 4), "right")   # off the right edge, from the top row: the next page's first cell
-                elif k and k % COLS == 0: step_key(*(["left"] * (COLS - 1)), "down")
-                elif k: step_key("right")
-                got = re.findall(r"launchpad: (\d+) ([\w ]+)\n", uart())[-1:]
-                names.append(got[0] if got else None)
-            nm = [g[1] for g in names if g]
-            if [g[0] for g in names if g] != [str(i) for i in LP_SLOTS] or len(set(nm)) != N: fails.append(f"the arrow walk did not visit {N} distinct cells in order: {names}")
-            else: print("  ok: Right and Down walk the selection over " + str(N) + " distinct names: " + ", ".join(nm))
+            x0, y0 = box[0], box[1]
+            around = (x0, y0, CARD_W, min(CARD_H + CH, dock_y0 - 4 - y0))   # the card and the strip under it, where a cut row is drawn first
+            def cell(row, col, scroll=0):   # row 0 is the apps used last; the grid starts at row 1
+                return x0 + PAD + col * CW, y0 + HEAD + (4 if row == 0 else 4 + CH + 8 + (row - 1) * CH) - scroll
+            bare = [(r, c) for r in range(3) for c in range(COLS) if sum(1 for p in region(a, cell(r, c)[0] + 14, cell(r, c)[1] + 6, 48, 48) if p != CREAM) < 300]
+            if bare: fails.append(f"cells with no icon art: {bare}")
+            else: print("  ok: the first three rows carry icon art")
+            dim = [(r, c) for r in range(2) for c in range(COLS) if (r, c) != (0, 0) and not ink(a, (cell(r, c)[0] + 4, cell(r, c)[1] + 58, CW - 8, 16))]
+            if dim: fails.append(f"cells with no name in dark ink: {dim}")
+            total = len(RECENT) + N
+            names = [chosen()[-1]]
+            for _ in range(total - 1): names += step("right") or [("0", "?")]
+            nm = [g[1] for g in names]
+            grid = names[len(RECENT):]
+            if nm[:len(RECENT)] != RECENT: fails.append(f"the first row is not the dock's apps: {nm[:len(RECENT)]}")
+            else: print("  ok: the first row is " + ", ".join(RECENT))
+            if sorted(int(g[0]) for g in grid) != SLOTS: fails.append(f"the grid does not list every app once: {nm}")
+            elif nm[len(RECENT):] != sorted(nm[len(RECENT):], key=str.lower): fails.append(f"the grid is not in order of name: {nm[len(RECENT):]}")
+            else: print("  ok: then all " + str(N) + " by name: " + ", ".join(nm[len(RECENT):]))
             if "Trash" in nm: fails.append(f"the Trash is in the grid, and it is no app: {nm}")
-            if "Finder" in nm or nm.count("Files") != 1: fails.append(f"the grid lists Files and Finder twice or Finder at all: {nm}")
-            else: print("  ok: Files is listed once and there is no second Finder")
-            greyed = [nm[k] for k in range(N) if nm[k] in GREYED]
-            if sorted(greyed) != sorted(GREYED): fails.append(f"names are greyed: {greyed}")
-            else:
-                wrong = []
-                a2 = a   # the first frame had cell 0 selected (white name on the accent); judge the rest from it
-                for k in range(1, PER):
-                    cx, cy = cell(box, k); d = ink(a2, (cx + 4, cy + 6 + 48 + 4, CW - 8, 18))
-                    if (nm[k] in GREYED) != (d == 0): wrong.append((nm[k], d))
-                if wrong: fails.append(f"greyed names must have no dark ink, live ones some: {wrong}")
-                else: print("  ok: every name is dark: each cell starts something")
-            # every name the grid shows is one Spotlight finds
-            key("esc"); wait_for(has("launchpad close", n0), 30)
+            if "Finder" in nm: fails.append(f"Finder is listed beside Files: {nm}")
+            if step("right", moves=False): fails.append("the selection went past the last app")
+            if "launchpad scroll" in uart() or region(shot(), x0 + PAD, y0 + HEAD, CARD_W - 2 * PAD - 8, 200) == region(a, x0 + PAD, y0 + HEAD, CARD_W - 2 * PAD - 8, 200):
+                fails.append("the list did not scroll after the selection")
+            else: print("  ok: the list scrolls after the selection")
+            # every name the panel shows is one Spotlight finds
+            n0 = len(uart()); key("esc"); wait_for(has("launchpad close", n0), 80)
+            if closed("Esc"): print("  ok: Esc closes the card, desktop back pixel for pixel")
             missing = []
-            for name in nm:
+            for name in nm[len(RECENT):]:
                 n = len(uart()); key("f1"); wait_for(has("spotlight open", n), 30)
                 word = name.lower().split()[0]   # 19.13.0: the first word (Vancouver Vice): QMP types no space
                 for ch in word: key(ch)
@@ -167,60 +171,78 @@ try:
             time.sleep(0.2)
             if re.findall(r"spotlight: apps (\d+)\n", uart()[n:])[-1:] != ["0"]: fails.append("Spotlight lists Apps, which is the Launchpad itself")
             key("esc"); wait_for(has("spotlight close", n), 30)
-            box2 = card_box(shot())
-            if box2: fails.append(f"a cream card is still on screen after Esc: {box2}")
-            elif region(base, *box) != region(shot(), *box): fails.append("Esc did not put the desktop back pixel for pixel under the card")
-            else: print("  ok: Esc closes the card and the pixels under it are the desktop again")
-            # 30.45.0: the pages
-            if click(*slot_centre(1), "launchpad open"):
-                one = region(shot(), *box); dots = box[0] + (CARD_W - 32) // 2, box[1] + CARD_H - TOP // 2
-                if click(dots[0] + 24, dots[1], "launchpad: 48 Elah"):
-                    im = shot(); move = [k for k in range(PER) if sum(1 for c in region(im, cell(box, k)[0] + 17, cell(box, k)[1] + 6, 48, 48) if c != CREAM) >= 300]
-                    if move != list(range(N - PER)): fails.append(f"the second page shows cells {move}, not the {N - PER} left over")
-                    n = len(uart()); key("up")
-                    if N - PER <= COLS: key("down")   # one row on this page: nowhere below
-                    if "launchpad: " in uart()[n:]: fails.append(f"arrows with nowhere to go moved: {uart()[n:]!r}")
-                    if N - PER > COLS:
-                        key("down")
-                        if not wait_for(lambda u: re.findall(r"launchpad: (\d+) ", u)[-1:] == [str(LP_SLOTS[PER + COLS])], 30): fails.append(f"Down did not reach the second page's second row: {uart()[n:]!r}")
-                        key("up"); sel(LP_SLOTS[PER], "Elah", "Up again")
-                    key("left"); back = sel(LP_SLOTS[COLS - 1], "Stocks", "Left off the second page")
-                    if click(dots[0] + 8, dots[1], "launchpad: 1 Files"):
-                        move_to(*slot_centre(1)); time.sleep(0.3)
-                        if region(shot(), *box) != one: fails.append("the first dot did not bring the first page back pixel for pixel")
-                        elif back: print("  ok: the second dot shows the rest, Left and the first dot come back")
-                    key("esc"); time.sleep(0.5)
-            # edges: selection stops at the corners
-            if click(*slot_centre(1), "launchpad open"):
-                key("left"); key("up"); k0 = re.findall(r"launchpad: (\d+) ", uart())[-1:]
-                for _ in range(8): key("down")
-                for _ in range(COLS): key("right")   # over the edge, to the last page
-                k1 = sel(LP_SLOTS[-1], "Sheets", "the last edge")   # waits: a slow runner reads the last key late
-                if k0 != ["1"] or not k1: fails.append(f"selection did not stop at the edges: {k0}")
-                else: print("  ok: the selection stops at the first and last cell")
-                if not click(30, 490, "launchpad close"): pass
-                elif region(base, *box) != region(shot(), *box): fails.append("a click outside the card did not put the desktop back")
-                else: print("  ok: a click outside the card closes it, desktop back pixel for pixel")
-            # a click on the Calculator cell
-            if click(*slot_centre(1), "launchpad open"):
-                cx, cy = cell(box, CALC)
-                nn = len(uart())
-                if click(cx + 41, cy + 30, "calc open"):
-                    c = shot()
-                    reds = [(x, y) for y in range(26, dock_y0) for x in range(W // 2, W) if px(c, x, y) == RED]   # the Console's dot is on the left
-                    if "launchpad close" not in uart()[nn:] or not reds: fails.append("the Calculator cell did not close the card and open the Calculator")
-                    else:
-                        print("  ok: a click on the Calculator cell closes the card and opens the Calculator")
-                        click(reds[0][0], reds[0][1], "calc closed")
-            # Enter on Calendar
-            if click(*slot_centre(1), "launchpad open"):
-                nn = len(uart())
-                key("right"); key("right"); sel(3, "Calendar", "Right, Right")
-                key("ret")
+            # the wheel, the chips and the arrows up and down
+            if open_card():
+                move_to(30, 300); time.sleep(0.3)
+                top = shot(); n = len(uart()); press("wheel-down")
+                got = wait_for(lambda u: re.findall(r"launchpad scroll 39 of (\d+)\n", u[n:]), 80); time.sleep(0.3)
+                if not got: fails.append(f"a wheel notch did not scroll half a row: {uart()[n:][-300:]!r}")
+                else:
+                    m = shot()
+                    head, under = (x0 + PAD, y0 + 3, CARD_W - 2 * PAD - 8, HEAD - 6), (x0, y0 + CARD_H, CARD_W, around[3] - CARD_H)
+                    if region(m, *head) != region(top, *head): fails.append("a row scrolled up ran over the title or the chips")
+                    elif region(m, *under) != region(base, *under): fails.append("a row the card cuts was left on the desktop under it")
+                    else: print("  ok: a wheel notch scrolls the list; the title stays and nothing leaves the card")
+                    n = len(uart()); press("wheel-up")
+                    if not wait_for(lambda u: "launchpad scroll 0 of" in u[n:], 80): fails.append("the wheel did not scroll back")
+                want("down", nm[len(RECENT)], "Down from the first row"); want("down", nm[len(RECENT) + COLS], "Down in the grid")
+                want("up", nm[len(RECENT)], "Up in the grid"); want("up", RECENT[0], "Up to the first row")
+                if step("left", moves=False): fails.append("Left moved past the first app")
+                counts = []
+                for _ in range(8):
+                    n = len(uart()); key("tab"); wait_for(lambda u: "launchpad chip " in u[n:], 80)
+                    counts += re.findall(r"launchpad chip (\w+) (\d+)\n", uart()[n:])[-1:]
+                if len(counts) != 8 or sum(int(c) for _, c in counts[:7]) != N or any(c == "0" for _, c in counts) or counts[7] != ("All", str(N)):
+                    fails.append(f"Tab did not go round seven chips that share out {N} apps: {counts}")
+                else: print("  ok: Tab goes round the chips: " + ", ".join(f"{a_} {b_}" for a_, b_ in counts[:7]))
+                if click(x0 + PAD + 10, y0 + 58, "launchpad chip Utilities") and click(x0 + PAD + 10, y0 + 58, "launchpad chip All"):
+                    print("  ok: a click turns a chip on, and off again")
+                n = len(uart()); key("esc"); wait_for(has("launchpad close", n), 80)
+            # Enter opens, and what was opened leads the row
+            if open_card():
+                for _ in range(3): step("right")
+                want("right", "Calendar", "Right to Calendar")
+                nn = len(uart()); key("ret")
                 if not wait_for(has("M3c window calendar first frame", nn), 100): fails.append(f"Enter on Calendar did not start it, got {uart()[nn:][-300:]!r}")
                 else:
                     print("  ok: Enter on Calendar closes the card and starts it at EL0")
                     key("esc"); wait_for(has("M3c app calendar exit 0", nn), 100)
+                    time.sleep(0.5); base = shot()
+                    first = open_card()
+                    if not first or first[1] != "Calendar": fails.append(f"Calendar, opened last, does not lead the row: {first}")
+                    else: print("  ok: the app opened last leads the row")
+                    # the end of the list, by the wheel, and a click there
+                    move_to(30, 300)
+                    for _ in range(40):
+                        n = len(uart()); press("wheel-down")
+                        if not wait_for(lambda u: "launchpad scroll " in u[n:], 15): break
+                    end = re.findall(r"launchpad scroll (\d+) of (\d+)\n", uart())[-1:]
+                    if not end or end[0][0] != end[0][1]: fails.append(f"the wheel did not reach the end of the list: {end}")
+                    else:
+                        time.sleep(0.3)
+                        cx, cy = cell(1 + (N - 1) // COLS, (N - 1) % COLS, int(end[0][0]))
+                        if click(cx + CW // 2, cy + 30, "launchpad close"):
+                            time.sleep(3); key("esc"); move_to(30, 300); time.sleep(1); base = shot()   # the arrow off the card first
+                            first = open_card()
+                            if not first or first[1] != nm[-1]: fails.append(f"a click on the last app at the end of the list opened {first}, not {nm[-1]}")
+                            else: print("  ok: a click at the end of the scrolled list opens " + nm[-1])
+                    if not click(30, 300, "launchpad close"): pass
+                    elif closed("a click outside the card"): print("  ok: a click outside the card closes it")
+            # a click on the Calculator, under its chip
+            if open_card() and click(x0 + PAD + 10, y0 + 58, "launchpad chip Utilities"):
+                at = 0
+                got = chosen()[-1:]
+                while got and got[0][1] != "Calculator" and at < 30: got = step("right"); at += 1
+                nn = len(uart())
+                if not got or got[0][1] != "Calculator": fails.append(f"no Calculator among the Utilities: {got}")
+                elif at >= COLS * 3: fails.append(f"the Calculator is out of the first view: {at}")
+                elif click(x0 + PAD + at % COLS * CW + CW // 2, y0 + HEAD + 4 + at // COLS * CH + 30, "calc open"):
+                    c = shot()
+                    reds = [(x, y) for y in range(26, dock_y0) for x in range(W // 2, W) if px(c, x, y) == RED]   # the Console's dot is on the left
+                    if "launchpad close" not in uart()[nn:] or not reds: fails.append("the Calculator cell did not close the card and open the Calculator")
+                    else:
+                        print("  ok: a click on the Calculator closes the card and opens it")
+                        click(reds[0][0], reds[0][1], "calc closed")
             # Spotlight still reaches the Calculator
             nn = len(uart()); key("f1"); wait_for(has("spotlight open", nn), 30)
             for ch in "calc": key(ch)
@@ -228,10 +250,6 @@ try:
             if not wait_for(has("calc open", nn), 30): fails.append("Spotlight no longer opens the Calculator")
             else: print("  ok: Spotlight still opens the Calculator")
     if "KERNEL CRASH" in uart(): fails.append("the kernel crashed")
-    if ok and click(*slot_centre(1), "launchpad open"):   # last, as it leaves Elah open
-        if click(box[0] + (CARD_W - 32) // 2 + 24, box[1] + CARD_H - TOP // 2, "launchpad: 48 Elah") and click(cell(box, 0)[0] + CW // 2, cell(box, 0)[1] + 30, "launchpad close") and wait_for(has("M3c load elah"), 60):
-            print("  ok: a click on the second page's first cell starts it")
-        else: fails.append(f"a click on the second page did not start Elah: {uart()[-300:]!r}")
 except SystemExit:
     pass
 finally:
@@ -239,4 +257,4 @@ finally:
 subprocess.run(["make", "-C", arch, "clean"], capture_output=True)
 for m in fails: print("FAIL: " + m)
 if fails: sys.exit(1)
-print("PASS: the Apps tile opens a Launchpad of every app Spotlight lists; arrows, Enter, Esc and clicks work; the Calculator is one click away")
+print("PASS: the Apps tile opens a third-of-the-screen panel of every app, that scrolls, filters and opens them")

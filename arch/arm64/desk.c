@@ -146,10 +146,9 @@ static void tree_paint(void) {
 }
 void tree_open(void) {
     if (spot_live || !fb) return;
-    int s = (int)window_scale(), w = SPOT_W * s, h = spot_hmax() * s;   /* the buffer Spotlight sizes; the tree's card is smaller */
+    int s = (int)window_scale();
     spot_lx = 8; spot_ly = sg(MENUBAR_H) / s + 2;
-    if (!spot_under) spot_under = kmalloc((unsigned)(w * h) * 4);
-    if (!spot_under) { uart_puts("oom treemenu\n"); return; }
+    if (!spot_buf()) { uart_puts("oom treemenu\n"); return; }   /* 40.5.0: one size for every card: a smaller one made here overran under the Launchpad */
     tree_cw = TREE_W; tree_ch = TREE_H;
     cur_hide();
     tree_under(1);
@@ -159,10 +158,9 @@ void tree_open(void) {
 }
 void power_dialog(int off) {   /* power.h's power_ask: the card in the middle of the screen */
     if (!fb) return;
-    int s = (int)window_scale(), w = SPOT_W * s, h = spot_hmax() * s;   /* the buffer Spotlight sizes; DLG_W by DLG_H fits it */
+    int s = (int)window_scale();
     if (spot_live) spot_close();
-    if (!spot_under) spot_under = kmalloc((unsigned)(w * h) * 4);
-    if (!spot_under) { uart_puts("oom power dialog\n"); return; }
+    if (!spot_buf()) { uart_puts("oom power dialog\n"); return; }
     tree_cw = DLG_W; tree_ch = DLG_H;
     spot_lx = ((int)fb_w / s - DLG_W) / 2; spot_ly = ((int)fb_h / s - DLG_H) / 2 - 20;
     cur_hide();
@@ -172,12 +170,11 @@ void power_dialog(int off) {   /* power.h's power_ask: the card in the middle of
 }
 void update_dialog(const char *ver, const char *news) {   /* update.c's update_check: a newer version is out */
     if (!fb || !text_ok) return;
-    int s = (int)window_scale(), w = SPOT_W * s, h = spot_hmax() * s;   /* the buffer Spotlight sizes; SPOT_W by UPD_H fits it */
+    int s = (int)window_scale();
     unsigned i = 0; for (; ver[i] && i + 1 < sizeof upd_ver; i++) upd_ver[i] = ver[i]; upd_ver[i] = 0;
     for (i = 0; news[i] && i + 1 < sizeof upd_news; i++) upd_news[i] = news[i]; upd_news[i] = 0;
     if (spot_live) spot_close();
-    if (!spot_under) spot_under = kmalloc((unsigned)(w * h) * 4);
-    if (!spot_under) { uart_puts("oom software update\n"); return; }
+    if (!spot_buf()) { uart_puts("oom software update\n"); return; }
     tree_cw = SPOT_W; tree_ch = UPD_H;
     spot_lx = ((int)fb_w / s - SPOT_W) / 2; spot_ly = ((int)fb_h / s - UPD_H) / 2 - 20;
     cur_hide();
