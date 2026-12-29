@@ -719,6 +719,9 @@ p,li,.sub{text-wrap:pretty}
   .hero-card.live.near .hero-hint { visibility: hidden; }
   @media (prefers-reduced-motion: reduce) { .hero-desk, .hero-copy { transition: none; } }
   .hero-desk > img { display: block; width: 100%; height: 100%; }
+  /* The mouse on the desk is its own layer, and goes where the pointer on the screen goes. */
+  .hero-desk > .hero-mouse { position: absolute; inset: 0; pointer-events: none; transition: transform .18s ease-out; }
+  @media (prefers-reduced-motion: reduce) { .hero-desk > .hero-mouse { transform: none !important; } }
   .hero-card .hero-shot { position: absolute; left: 34.73%; top: 10%; width: 30.54%; height: 29.99%; margin: 0; max-width: none; overflow: hidden; background: #000; cursor: pointer; }
   .hero-shot:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
   .hero-card .hero-shot img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 0; box-shadow: none; }
@@ -853,7 +856,8 @@ p,li,.sub{text-wrap:pretty}
       <p class="eyebrow" data-latest="40: Talk first"><span class="prompt">joshua@tree %</span><a href="https://github.com/nulljosh/joshuatree/releases"><span id="kernel-version" class="kernel-version"></span></a></p>
     </div>
     <div class="hero-desk">
-      <img src="hero/desk.webp" alt="Nimbus, a small silver computer, with its keyboard, its mouse and a Raspberry Pi 4" width="2320" height="1329" fetchpriority="high">
+      <img src="hero/desk.webp" alt="Nimbus, a small silver computer, with its keyboard, its mouse, two speakers, a Yeti microphone and a Raspberry Pi 4 in a case with a fan" width="2320" height="1329" fetchpriority="high">
+      <img class="hero-mouse" src="hero/mouse.webp" alt="" aria-hidden="true" width="2320" height="1329">
       <p class="hero-hint" id="hero-hint"><span class="mouse">Point at the screen to use it.</span><span class="touch">Press the screen to use it.</span></p>
       <div class="hero-shot" tabindex="0" role="button" aria-label="Use Joshua Tree on this screen" data-idle="60">
         <img src="hero/desktop.webp" alt="The Joshua Tree desktop: glass dunes at dusk, the menu bar and the dock" width="1920" height="1080" fetchpriority="high">
@@ -1459,6 +1463,24 @@ p,li,.sub{text-wrap:pretty}
   shot.addEventListener('pointerleave', function () { clearTimeout(over); over = 0; });
   shot.addEventListener('click', function () { start(); near(); });
   shot.addEventListener('keydown', function (e) { if (e.target === shot && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); start(); near(); } });
+})();
+// The desk's mouse follows the pointer on its screen: the film's (hero/cursor.json), the running machine's, or yours.
+(function () {
+  var card = document.querySelector('.hero-card'), mouse = card && card.querySelector('.hero-mouse'), shot = card && card.querySelector('.hero-shot'), film = document.getElementById('hero-film');
+  if (!mouse || !shot || !film || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var track = [], wired = null;
+  function move(x, y) { mouse.style.transform = 'translate(' + ((x - .5) * 3.2).toFixed(2) + '%,' + ((y - .5) * 4).toFixed(2) + '%)'; }
+  function own(e, el) { var r = el.getBoundingClientRect(); if (r.width && r.height) move(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), Math.max(0, Math.min(1, (e.clientY - r.top) / r.height))); }
+  shot.addEventListener('pointermove', function (e) { own(e, shot); });
+  fetch('hero/cursor.json').then(function (r) { return r.ok ? r.json() : []; }).then(function (t) { track = t; }).catch(function () {});
+  setInterval(function () {
+    var f = shot.querySelector('iframe'), c = null; try { c = f && f.contentDocument.getElementById('screen_canvas'); } catch (e) {}
+    if (c && wired !== f) { wired = f; f.contentWindow.addEventListener('pointermove', function (e) { own(e, c); }, { capture: true, passive: true }); }
+    if (card.classList.contains('live') || shot.matches(':hover') || !film.classList.contains('on') || !track.length) return;
+    var lo = 0, hi = track.length - 1, now = film.currentTime;
+    while (lo < hi) { var mid = (lo + hi + 1) >> 1; if (track[mid][0] <= now) lo = mid; else hi = mid - 1; }
+    move(track[lo][1], track[lo][2]);
+  }, 100);
 })();
 // 30.16.0: the build film. The drawing is fetched as the section nears, plays once half of it is in view, and the button
 // plays it again. With reduced motion, or no script, the render alone.

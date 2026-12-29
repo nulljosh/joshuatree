@@ -61,6 +61,8 @@ const serial = page => page.evaluate(() => { const f = document.querySelector('.
   const a = await state(page);
   ok(a.url === base && a.waking && a.frame, 'resting the pointer on the screen starts the machine on the same page, with no click');
   ok(!a.paused, 'the film plays on meanwhile');
+  const moved = await page.evaluate(() => /translate\(([-\d.]+)%, ?([-\d.]+)%\)/.exec(document.querySelector('.hero-mouse').style.transform));
+  ok(moved && +moved[1] > 0 && +moved[2] < 0, 'the mouse on the desk goes where the pointer on the screen goes: right and up');
   const t2 = Date.now(), up = await until(async () => { const s = await state(page); return s.live && s.op > 0.98 && s; }, 60000);
   ok(up, `the live desktop fades in (${((Date.now() - t2) / 1000).toFixed(1)} s later)`);
   if (up) ok(Math.abs(up.box[2] - box[2]) <= 1, 'a pointer resting there does not move the computer');

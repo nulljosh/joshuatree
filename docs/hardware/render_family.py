@@ -66,19 +66,61 @@ if view == "foot":                # the landing's footer: the computer alone and
     for o in [o for o in sc.objects if o.name.startswith(("kb_", "ms_"))]: bpy.data.objects.remove(o)
 if view == "desk":                # the landing's hero: the whole set and a bare Pi 4, shadows only, on transparency
     sw.is_shadow_catcher = True; sc.render.film_transparent = True; sc.render.image_settings.color_mode = "RGBA"
-    gold, pcb, chip = mat("gold", (196, 156, 82), 0.35, 0.5), mat("pcb", TOK["sage"], 0.5, 0.4), mat("chip", (34, 36, 40), 0.45, 0.4)
-    def box(x, y, z, w, d, h, m):     # mm from the board's centre, sitting at height z
-        bpy.ops.mesh.primitive_cube_add(size=1, location=((-184 + x) * S, (-78 + y) * S, (z + h / 2) * S)); o = bpy.context.object; o.scale = (w * S, d * S, h * S); o.data.materials.append(m)
-    box(0, 0, 3, 85, 56, 1.4, pcb)                                                             # the board, on short feet
-    for x in (-39, 19):
-        for y in (-24.5, 24.5): box(x, y, 0, 5, 5, 3, chip)
-    for y in (-19, -1): box(35, y, 4.4, 17.5, 13.5, 15.5, M.get("port"))                        # two USB stacks and Ethernet
-    box(33, 18.5, 4.4, 21, 16, 13.5, M.get("port"))
-    for x, w in ((-31, 9), (-16, 7), (-3, 7)): box(x, -26, 4.4, w, 7.5, 3.2, M.get("port"))     # power and two HDMI
-    box(-13, -2, 4.4, 15, 15, 2.4, M.get("port")); box(7, -2, 4.4, 10, 14, 1.2, chip); box(-32, 4, 4.4, 10, 12, 1.8, M.get("port"))
-    box(-10, 24.5, 4.4, 51, 5, 2.5, chip)
-    for i in range(20):
-        for y in (23.2, 25.8): box(-34.1 + 2.54 * i, y, 6.9, 0.8, 0.8, 6, gold)
+    alu, pcb, chip = mat("alu", (168, 172, 180), 0.32, 0.5), mat("mesh_", (96, 100, 108), 0.55, 0.4), mat("chip", (34, 36, 40), 0.45, 0.4)
+    blue = mat("led", TOK["accent"], 0.4, 0.5)
+    def done(o, m, bev=0.0):
+        o.data.materials.append(m)
+        if bev:
+            bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+            mod = o.modifiers.new("b", "BEVEL"); mod.width = bev * S; mod.segments = 5
+        bpy.context.view_layer.objects.active = o; bpy.ops.object.shade_smooth_by_angle(angle=math.radians(35)); return o
+    def box(x, y, z, w, d, h, m, bev=0.0):     # mm on the desk, sitting at height z
+        bpy.ops.mesh.primitive_cube_add(size=1, location=(x * S, y * S, (z + h / 2) * S)); o = bpy.context.object; o.scale = (w * S, d * S, h * S); return done(o, m, bev)
+    def rod(x, y, z, r, h, m, bev=0.0, axis="z"):
+        rot = {"z": (0, 0, 0), "y": (math.pi / 2, 0, 0), "x": (0, math.pi / 2, 0)}[axis]
+        bpy.ops.mesh.primitive_cylinder_add(vertices=64, radius=r * S, depth=h * S, location=(x * S, y * S, z * S), rotation=rot); return done(bpy.context.object, m, bev)
+    def ball(x, y, z, r, m):
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=64, ring_count=32, radius=r * S, location=(x * S, y * S, z * S)); return done(bpy.context.object, m)
+    # the Pi 4 in its case, a fan in the lid
+    px, py = -190, -80
+    box(px, py, 2, 96, 66, 30, M["shell"], 7)
+    for dy in (-19, -1, 18): box(px + 47.5, py + dy, 9, 2, 14, 14, chip)
+    for dx, w in ((-31, 9), (-16, 7), (-3, 7)): box(px + dx, py - 33, 12, w, 2, 4, chip)
+    fx = px - 12
+    rod(fx, py, 32.2, 23, 0.6, chip)
+    for i in range(7):
+        a_ = i * 2 * math.pi / 7; o = box(fx + 11 * math.cos(a_), py + 11 * math.sin(a_), 32.6, 16, 6, 0.8, alu, 0.3); o.rotation_euler = (0, 0, a_ + 0.45)
+    rod(fx, py, 34, 6, 2.4, M["shell"], 0.8)
+    for r in (15, 23.5):
+        bpy.ops.mesh.primitive_torus_add(location=(fx * S, py * S, 35.4 * S), major_radius=r * S, minor_radius=1.0 * S, major_segments=72); done(bpy.context.object, M["shell"])
+    box(px + 33, py - 20, 32, 4, 4, 1, blue)
+    for i in range(5): box(px + 19 + 5.5 * i, py + 9, 31.6, 2, 26, 0.7, chip, 0.3)      # vents beside the fan
+    # two desk speakers
+    for x in (-158, 158):
+        box(x, 12, 0, 62, 62, 108, M["shell"], 14)
+        rod(x, -19.5, 40, 23, 2, alu, 0.8, "y"); rod(x, -21, 40, 18, 2, chip, 0.8, "y"); ball(x, -20, 40, 7, pcb)
+        rod(x, -19.5, 83, 12, 2, alu, 0.8, "y"); rod(x, -21, 83, 8, 2, chip, 0.6, "y")
+        for z_, R_, r_ in ((40, 18.5, 2.4), (83, 8.6, 1.3)):                   # the rubber rings the cones hang in
+            bpy.ops.mesh.primitive_torus_add(location=(x * S, -21.6 * S, z_ * S), rotation=(math.pi / 2, 0, 0), major_radius=R_ * S, minor_radius=r_ * S, major_segments=72); done(bpy.context.object, chip)
+    # a Yeti microphone on its yoke, behind the mouse; sized to stay inside the picture
+    yx, yy = 232, 4
+    rod(yx, yy, 6, 38, 12, alu, 4)
+    rod(yx, yy, 24, 8, 26, alu, 1)
+    box(yx, yy, 34, 72, 13, 8, alu, 3)
+    for s_ in (-1, 1): box(yx + s_ * 32, yy, 36, 7, 13, 62, alu, 3); rod(yx + s_ * 35, yy, 90, 7, 7, chip, 1.5, "x")
+    rod(yx, yy, 80, 26, 74, alu, 3)
+    rod(yx, yy, 127, 26, 20, chip, 0.5); ball(yx, yy, 137, 26, chip)          # the dark capsule behind the mesh
+    def hoop(x, y, z, R, r, m, rx=0.0, rz=0.0):
+        bpy.ops.mesh.primitive_torus_add(location=(x * S, y * S, z * S), rotation=(rx, 0, rz), major_radius=R * S, minor_radius=r * S, major_segments=72, minor_segments=8); done(bpy.context.object, m)
+    for z in (117, 122, 127, 132, 137): hoop(yx, yy, z, 27, 0.75, alu)
+    for f_ in (20, 39, 57, 73): hoop(yx, yy, 137 + 27 * math.sin(math.radians(f_)), 27 * math.cos(math.radians(f_)), 0.6, alu)
+    for i in range(32): rod(yx + 27 * math.cos(i * math.pi / 16), yy + 27 * math.sin(i * math.pi / 16), 127, 0.55, 20, alu)
+    for i in range(16): hoop(yx, yy, 137, 27, 0.55, alu, math.pi / 2, i * math.pi / 16)
+    hoop(yx, yy, 116, 27, 1.6, alu); hoop(yx, yy, 45, 24.6, 1.6, alu)
+    rod(yx, yy - 26, 94, 8, 4, chip, 1.5, "y"); rod(yx, yy - 26, 68, 4.5, 3, chip, 1, "y"); ball(yx, yy - 26, 108, 2.2, blue)
+# LAYER=rest is the desk without the mouse, LAYER=mouse the mouse and its shadow alone: the page moves it with the cursor
+if view == "desk" and os.environ.get("LAYER"):
+    for o in [o for o in sc.objects if o.type == "MESH" and o != sw and o.name.startswith("ms_") != (os.environ["LAYER"] == "mouse")]: bpy.data.objects.remove(o)
 def area(size, power, loc, target, col=(1, 1, 1)):
     d = bpy.data.lights.new("a", "AREA"); d.shape = "RECTANGLE"; d.size, d.size_y = size; d.energy = power; d.color = col; o = bpy.data.objects.new("a", d); sc.collection.objects.link(o)
     o.location = loc; o.rotation_euler = (Vector(target) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
