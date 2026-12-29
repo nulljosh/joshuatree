@@ -718,6 +718,13 @@ p,li,.sub{text-wrap:pretty}
   .hero-card.live.near .hero-desk { transform: translateY(var(--lean-y, 0px)) scale(var(--lean, 1)); }
   .hero-card.live.near .hero-copy { opacity: 0; visibility: hidden; }
   .hero-card.live.near .hero-hint { visibility: hidden; }
+  /* full window: only the screen on black, no page bar and no computer round it */
+  .hero-card.live.near { min-height: 100svh; }
+  .hero-card.live.near .hero-desk > :not(.hero-shot) { visibility: hidden; }
+  .hero-card.live.near .hero-shot { z-index: 2; box-shadow: 0 0 0 100vmax #000; }
+  body:has(.hero-card.live.near) .localnav { visibility: hidden; }
+  .hero-card.live.near .hero-shot > :not(iframe) { visibility: hidden; }   /* no sliver of the film round the machine */
+  .hero-card.live .hero-shot { box-shadow: 0 0 0 100vmax transparent; transition: box-shadow .4s; }
   .hero-exit { display: none; position: fixed; right: 12px; bottom: 12px; z-index: 3; height: 32px; padding: 0 14px; border-radius: 999px; cursor: pointer; font: 600 var(--t13)/1 var(--font); color: #fff; background: rgba(0,0,0,.65); border: 1px solid rgba(255,255,255,.35); }
   .hero-card.live.near .hero-exit { display: block; }
   @media (prefers-reduced-motion: reduce) { .hero-desk, .hero-copy { transition: none; } }
@@ -1427,16 +1434,16 @@ p,li,.sub{text-wrap:pretty}
   var desk = card.querySelector('.hero-desk');
   function fit() {
     if (!frame) return;
-    frame.style.transform = 'scale(' + shot.clientWidth / 1280 + ')';
-    var room = innerHeight - 48, k = Math.max(1, Math.min(card.clientWidth / shot.offsetWidth, room / shot.offsetHeight));
-    desk.style.setProperty('--lean', k.toFixed(3));   // the whole window under the menu bar
-    desk.style.setProperty('--lean-y', Math.round(48 + room / 2 - (desk.offsetTop + shot.offsetTop + shot.offsetHeight / 2)) + 'px');
+    frame.style.transform = 'scale(' + parseFloat(getComputedStyle(shot).width) / 1280 + ')';
+    var room = innerHeight, k = Math.max(1, Math.min(card.clientWidth / shot.offsetWidth, room / shot.offsetHeight));
+    desk.style.setProperty('--lean', k.toFixed(3));   // the whole window
+    desk.style.setProperty('--lean-y', Math.round(room / 2 - card.getBoundingClientRect().top - scrollY - (desk.offsetTop + shot.offsetTop + shot.offsetHeight / 2)) + 'px');
   }
   window.addEventListener('resize', fit);
   var exit = document.createElement('button'); exit.type = 'button'; exit.className = 'hero-exit'; exit.textContent = 'Exit'; card.appendChild(exit);
   exit.addEventListener('click', function () { card.classList.remove('near'); shot.focus({ preventScroll: true }); });
-  window.addEventListener('scroll', function () { exit.style.visibility = scrollY > innerHeight / 2 ? 'hidden' : ''; }, { passive: true });
-  function near() { card.classList.add('near'); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+  window.addEventListener('scroll', function () { if (scrollY > 40) card.classList.remove('near'); }, { passive: true });
+  function near() { if (!frame) return; card.classList.add('near'); window.scrollTo({ top: 0, behavior: 'instant' }); fit(); }
   function start() {
     if (frame) return;
     if (matchMedia('(max-width: 900px)').matches) { document.querySelector('.hero-cta a').click(); return; }   // too small to use: the whole screen

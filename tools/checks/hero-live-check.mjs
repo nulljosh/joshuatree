@@ -88,7 +88,10 @@ const serial = page => page.evaluate(() => { const f = document.querySelector('.
     const odd = await page.evaluate(() => { const c = document.querySelector('.hero-card iframe').contentDocument.querySelector('canvas'), x = c.getContext('2d'); let n = 0;
       for (let y = 6; y < 15; y++) { const d = x.getImageData(0, y, c.width, 1).data, at = 4 * (c.width >> 1); for (let i = 160; i < c.width - 24; i++) if (Math.abs(d[4 * i] - d[at]) + Math.abs(d[4 * i + 1] - d[at + 1]) + Math.abs(d[4 * i + 2] - d[at + 2]) > 60) n++; } return [n, c.width, c.height]; });
     ok(odd[0] === 0, `the menu bar stays clean while a note is typed and saved (${odd[0]} stray pixels of ${odd[1]}x${odd[2]})`);
+    const bar = () => page.evaluate(() => getComputedStyle(document.querySelector('.localnav')).visibility);
+    ok(await bar() === 'hidden', 'and the page\'s own bar is gone, so there is one menu bar');
     await page.click('.hero-exit'); await page.waitForTimeout(900);
+    ok(await bar() === 'visible', 'Exit brings the page\'s bar back');
     ok((await state(page)).box[2] === box[2], 'Exit puts the screen back on its desk');
     const idle = v => page.evaluate(v => document.querySelector('.hero-shot').setAttribute('data-idle', v), v);
     await idle('60');   // a slow machine's scrolling must not run into the wait
