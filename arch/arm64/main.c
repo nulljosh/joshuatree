@@ -195,10 +195,16 @@ static unsigned long l2[512] __attribute__((aligned(4096)));   /* M3a: the RAM G
 unsigned long l3[APP_SLOTS * ARENA_BLOCKS * 512] __attribute__((aligned(4096)));   /* ...each one a table of 4 KiB pages, back to back, so l3[page] works across all of them */
 /* 26.23.0: each app's heap has 128 MiB of addresses of its own, HEAP_SPAN each, the last 512 MiB below 2 GiB: past any RAM the
    kernel uses on either machine, and below 2 GiB because jt_brk answers in an int. Only addresses: a page has memory once touched. */
+/* 40.5.0: split by the apps this build runs (APP_RUN), so none has less than the 128 MiB it had: a Pi's eight take the
+   whole second GiB, which holds no RAM the kernel uses. QEMU's RAM starts there, so it keeps the top 512 MiB. */
+#ifdef PI_BUILD
+#define HEAP_VA 0x40000000UL
+#else
 #define HEAP_VA 0x60000000UL
-#define HEAP_SPAN (0x20000000UL / APP_SLOTS)   /* 40.5.0: 64 MiB each (128 until 40.5.0, with four slots); Music reads 48 at most */
-_Static_assert(HEAP_VA + APP_SLOTS * HEAP_SPAN <= 0x80000000UL, "a heap address fits an int");
-static unsigned long hl3[APP_SLOTS * (HEAP_SPAN >> 12)] __attribute__((aligned(4096)));   /* their 4 KiB pages, slot after slot */
+#endif
+#define HEAP_SPAN ((0x80000000UL - HEAP_VA) / APP_RUN)   /* Vice touches 62 MiB; EIGHT_APPS's 64 is for the eight-windows check only */
+_Static_assert(HEAP_VA + APP_RUN * HEAP_SPAN <= 0x80000000UL, "a heap address fits an int");
+static unsigned long hl3[APP_RUN * (HEAP_SPAN >> 12)] __attribute__((aligned(4096)));   /* their 4 KiB pages, slot after slot */
 static unsigned long *hl2;   /* the 2 MiB entries of the GiB they are in, from HEAP_VA on */
 static unsigned long *heap_pte(unsigned slot, unsigned long pg) { return &hl3[slot * (HEAP_SPAN >> 12) + pg]; }
 #ifdef PI_BUILD
@@ -287,8 +293,8 @@ static void mmu_init(void) {
     l1[HEAP_VA >> 30] = (unsigned long)l2h | 3;
     hl2 = l2h + ((HEAP_VA & 0x3FFFFFFFUL) >> 21);
 #endif
-    for (unsigned i = 0; i < APP_SLOTS * (HEAP_SPAN >> 12); i++) hl3[i] = 0;
-    for (unsigned k = 0; k < APP_SLOTS * (HEAP_SPAN >> 21); k++) hl2[k] = (unsigned long)(hl3 + k * 512) | 3;
+    for (unsigned i = 0; i < APP_RUN * (HEAP_SPAN >> 12); i++) hl3[i] = 0;
+    for (unsigned k = 0; k < APP_RUN * (HEAP_SPAN >> 21); k++) hl2[k] = (unsigned long)(hl3 + k * 512) | 3;
     mmu_on_core();
 }
 void mmu_on_core(void) {   /* core 0 from mmu_init; since 8.2.0 cores 1 to 3 too, on the same tables */
@@ -590,7 +596,7 @@ void arena_only(int slot) {
     cores_stop();   /* 8.11.0: no other core runs the old app's threads past here */
     unsigned long *e = &l2[(USER_BASE - ((unsigned long)RAM_GIB << 30)) >> 21];
     for (int k = 0; k < APP_RUN * ARENA_BLOCKS; k++) e[k] = k / ARENA_BLOCKS == slot ? e[k] & ~(1UL << 61) : e[k] | (1UL << 61);
-    for (int k = 0; k < (int)(APP_SLOTS * (HEAP_SPAN >> 21)); k++) hl2[k] = k / (int)(HEAP_SPAN >> 21) == slot ? hl2[k] & ~(1UL << 61) : hl2[k] | (1UL << 61);
+    for (int k = 0; k < (int)(APP_RUN * (HEAP_SPAN >> 21)); k++) hl2[k] = k / (int)(HEAP_SPAN >> 21) == slot ? hl2[k] & ~(1UL << 61) : hl2[k] | (1UL << 61);
     __asm__ volatile ("dsb ishst\n tlbi vmalle1is\n dsb ish\n isb" ::: "memory");
     el0_slot = slot;
     cores_go();

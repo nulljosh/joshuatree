@@ -42,6 +42,7 @@ const shotDir = process.env.SHOT_DIR;
 // Block the emulator and anything off this server: the check is about the page's motion, not the boot.
 async function newPage(opts = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, ...opts });
+  await ctx.addInitScript(() => localStorage.setItem('jt-built', '1'));   // a second visit: the build film would slow the click being timed
   const page = await ctx.newPage();
   await page.route('**/*', route => {
     const u = route.request().url();
