@@ -125,7 +125,7 @@ jobs:
       - name: Say it, and it opens
         run: python3 tools/film/voice.py out SAMANTHA.LLM HEARING.STT
       - name: Every app, one picture each
-        if: always()
+        if: always() && contains(github.event.head_commit.message, '[apps]')
         run: python3 tools/film/apps.py out/apps
       - uses: actions/upload-artifact@v4
         if: always()

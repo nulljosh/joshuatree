@@ -25,14 +25,14 @@ card_at = {}
 
 
 def prep(card):   # as tools/film/offline.py's, with HEARD.PCM a placeholder whose place in the image is then found
-    part, n = 2048, (os.path.getsize(MODEL) + os.path.getsize(HEARING) >> 9) + (64 << 11); mbr = bytearray(512)
+    part, n = 2048, (os.path.getsize(HEARING) >> 9) + (512 << 11); mbr = bytearray(512)
     struct.pack_into("<B3sB3sII", mbr, 446, 0, b"\xfe\xff\xff", 0x0C, b"\xfe\xff\xff", part, n); mbr[510:] = b"\x55\xaa"
     with open(card, "wb") as f: f.write(mbr); f.truncate((part + n) * 512)
     d = tempfile.mkdtemp(prefix="jt-voice-"); img = ["-i", "%s@@%d" % (card, part * 512)]
     open(d + "/note", "w").write("skip the first-boot account setup\n")
     open(d + "/pcm", "wb").write(MARK)
     for c in (["mkfs.fat", "-F", "32", "-s", "64", "--offset", str(part), card, str(n // 2)], ["mmd", *img, "::JT"], ["mcopy", *img, d + "/note", "::NOSETUP.TXT"],
-              ["mcopy", *img, d + "/pcm", "::JT/HEARD.PCM"], ["mcopy", *img, HEARING, "::JT/HEARING.STT"], ["mcopy", *img, MODEL, "::JT/SAMANTHA.LLM"]):
+              ["mcopy", *img, d + "/pcm", "::JT/HEARD.PCM"], ["mcopy", *img, HEARING, "::JT/HEARING.STT"]):   # no chat model: a misheard word must not keep her thinking
         subprocess.run(c, check=True, stdout=subprocess.DEVNULL, env=dict(os.environ, MTOOLS_SKIP_CHECK="1"))
     with open(card, "rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as m:
         at = m.find(MARK)
@@ -40,7 +40,7 @@ def prep(card):   # as tools/film/offline.py's, with HEARD.PCM a placeholder who
     card_at.update(path=card, at=at); shutil.rmtree(d)
 
 
-def hear(name):   # the next hold hears this
+def hear(name):   # the next hold hears this (NAME, or NAME.2, NAME.3: the same words in another voice)
     pcm = subprocess.run(["ffmpeg", "-v", "error", "-i", "%s/tools/film/voice/%s.m4a" % (ROOT, name), "-ac", "1", "-ar", "16000", "-f", "s16le", "-"], capture_output=True, check=True).stdout
     with open(card_at["path"], "r+b") as f: f.seek(card_at["at"]); f.write(pcm[:LEN].ljust(LEN, b"\0"))
 
@@ -60,13 +60,14 @@ def film(d):
             f.write("file '%s'\n" % frames[-1][0])
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", tmp + "/list", "-vf", "fps=30", "-an", "-c:v", "libx264", "-preset", "medium", "-crf", "12", "-pix_fmt", "yuv444p", path], check=True)
     def timed(shots): return [(p, min(.25, max(1 / 30, (shots[i + 1][1] if i + 1 < len(shots) else t + .25) - t))) for i, (p, t) in enumerate(shots)]
-    def say(name, word, camera):
-        hear(name); n = len(d.uart()); before = grab(); hold = [before]
+    def say(name, word, camera, take):
+        hear(take); n = len(d.uart()); before = grab(); hold = [before]
         for _ in range(5):
             f5(True)
             if d.wait_for("voice: listening", 4, n): break
-            f5(False); time.sleep(1)
-        else: raise SystemExit("voice: F5 did not start her listening\n" + d.uart()[-1500:])
+            f5(False); time.sleep(3)
+        else:
+            print("voice: F5 did not start her listening\n" + d.uart()[-800:], flush=True); return False
         end = time.time() + 1.4
         while time.time() < end: hold.append(grab())
         f5(False)
@@ -89,14 +90,16 @@ def film(d):
         return ok
     os.makedirs(OUT, exist_ok=True)
     d.point(W - 1, H - 1); time.sleep(1)
-    say("open-notes", "note", False); d.close(); time.sleep(1)     # off camera: the first turn reads her model from the card
+    say("open-notes", "note", False, "open-notes"); d.keys("esc", wait=.4); d.close(); time.sleep(1)     # off camera: the first turn reads her model from the card
     good = []
     for name, word in SAY:
         if name == "close-this" and not good: break
-        if name == "close-this": d.keys("meta_l", "spc", wait=.8); d.text("notes"); time.sleep(.5); d.keys("ret", wait=3)
-        d.point(W - 1, H - 1); time.sleep(.6)
-        if say(name, word, True): good.append(name)
-        time.sleep(1); d.keys("esc", wait=.4); d.close(); time.sleep(.6)
+        for take in (name, name + ".2", name + ".3", name + ".4"):
+            if name == "close-this": d.keys("meta_l", "spc", wait=.8); d.text("notes"); time.sleep(.5); d.keys("ret", wait=3)
+            d.point(W - 1, H - 1); time.sleep(.6)
+            ok = say(name, word, True, take)
+            time.sleep(1); d.keys("esc", wait=.4); d.close(); time.sleep(.6)
+            if ok: good.append(name); break
     print("voice: %d of %d filmed: %s" % (len(good), len(SAY), " ".join(good)), flush=True); shutil.rmtree(tmp)
     if "KERNEL CRASH" in d.uart(): raise SystemExit("voice: the kernel crashed")
     if len(good) < 3: raise SystemExit("voice: fewer than three commands worked")
