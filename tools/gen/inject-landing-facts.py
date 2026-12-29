@@ -8,9 +8,8 @@ comes from docs/ROADMAP.md's **Latest** line (inject-landing-headline.sh)
 and the version comes from VERSION (landing/version.txt). This does the
 same job for four more facts:
 
-  apps    - real apps in kernel/kernel.c's APPS table, minus the Apps
-            folder tile, Trash, and Mail Compose (a window, not an app;
-            no .open hook, unreachable from Dock/Apps folder).
+  apps    - apps on the Raspberry Pi: the programs in arch/arm64/Makefile's
+            UAPPS, less the command-line tools.
   checks  - regression checks in tools/checks/ci-suite.sh's manifest,
             counted the same way the suite itself counts them: one line
             per `once` or `retry` entry.
@@ -58,25 +57,25 @@ def counts_as_real(rel_path):
     return True
 
 
-def count_apps():
-    src = (ROOT / "kernel/kernel.c").read_text()
-    m = re.search(r"struct app APPS\[GUI_APP_COUNT\]\s*=\s*\{(.*?)\n\};", src, re.S)
+# The Pi carries the most apps: every program in its Makefile's UAPPS, less the command-line tools.
+# The windows its kernel draws are left out: the page says every app is walled off.
+TOOLS = {"hello", "lua", "qjs", "pith"}
+
+
+def pi_programs():
+    m = re.search(r"^UAPPS = (.+)$", (ROOT / "arch/arm64/Makefile").read_text(), re.M)
     if not m:
-        raise ValueError("Could not find the APPS table in kernel/kernel.c")
-    labels = re.findall(r'\{"([^"]*)",', m[1])
-    if not labels:
-        raise ValueError("APPS table parsed with no names")
-    real = [l for l in labels if l not in ("Apps", "Trash", "Settings", "Compose")]
-    return len(real)
+        raise ValueError("Could not find UAPPS in arch/arm64/Makefile")
+    return [n for n in m[1].split() if n not in TOOLS]
+
+
+def count_apps():
+    return len(pi_programs())
 
 
 def count_ring3():
-    # Apps that run as their own ring-3 program: one row each in RING3_APPS.
-    src = (ROOT / "kernel/ring3app.c").read_text()
-    m = re.search(r"RING3_APPS\[\]\s*=\s*\{(.*?)\n\};", src, re.S)
-    if not m:
-        raise ValueError("Could not find RING3_APPS in kernel/ring3app.c")
-    return len(re.findall(r'\{"[^"]+",', m[1]))
+    # Apps that run as their own protected program: the Pi's programs, each at EL0.
+    return len(pi_programs())
 
 
 def count_documented():

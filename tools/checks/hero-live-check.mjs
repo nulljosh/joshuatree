@@ -80,7 +80,7 @@ const serial = page => page.evaluate(() => { const f = document.querySelector('.
     ok(opened, 'a click on Notes in the dock opens it' + (opened ? '' : ': ' + JSON.stringify((await serial(page)).slice(n, n + 300))));
     ok(await page.evaluate(() => document.activeElement.tagName === 'IFRAME'), 'and the machine has the keys, so typing goes to it and not to the page');
     await page.waitForTimeout(900); const near = (await state(page)).box[2];
-    ok(near > box[2] * 1.5 && near < 1440 * 0.8, `in use, the computer leans in: the screen is ${near} px wide, not the whole window`);
+    ok(near > 1440 * 0.95, `in use, the screen fills the window: ${near} px wide of 1440`);
     await page.waitForTimeout(1500); await shot(page, 'live-app');
     // 28.1.0: the kernel's own lines stay off the desktop. The old text screen is the same memory as the menu bar in a
     // browser, and a note being saved left purple dashes on it. The strip under the bar's text must stay one colour across.
@@ -88,6 +88,8 @@ const serial = page => page.evaluate(() => { const f = document.querySelector('.
     const odd = await page.evaluate(() => { const c = document.querySelector('.hero-card iframe').contentDocument.querySelector('canvas'), x = c.getContext('2d'); let n = 0;
       for (let y = 6; y < 15; y++) { const d = x.getImageData(0, y, c.width, 1).data, at = 4 * (c.width >> 1); for (let i = 160; i < c.width - 24; i++) if (Math.abs(d[4 * i] - d[at]) + Math.abs(d[4 * i + 1] - d[at + 1]) + Math.abs(d[4 * i + 2] - d[at + 2]) > 60) n++; } return [n, c.width, c.height]; });
     ok(odd[0] === 0, `the menu bar stays clean while a note is typed and saved (${odd[0]} stray pixels of ${odd[1]}x${odd[2]})`);
+    await page.click('.hero-exit'); await page.waitForTimeout(900);
+    ok((await state(page)).box[2] === box[2], 'Exit puts the screen back on its desk');
     const idle = v => page.evaluate(v => document.querySelector('.hero-shot').setAttribute('data-idle', v), v);
     await idle('60');   // a slow machine's scrolling must not run into the wait
     const nav = () => page.evaluate(() => [Math.round(scrollY), getComputedStyle(document.querySelector('.localnav')).visibility]);

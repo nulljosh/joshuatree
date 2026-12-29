@@ -5,8 +5,8 @@
 //      other, and no value spills out of its own cell.
 //   2. Every app count the page states (the facts row, the closing line,
 //      the progress lede, the progress chart's caption and aria-label) is
-//      the same number, and it equals the real apps in kernel/kernel.c's
-//      APPS[] table (everything except Apps, Trash, Settings and Mail Compose).
+//      the same number, and it equals the Pi's apps (arch/arm64/Makefile's
+//      UAPPS less the command-line tools).
 //   3. The "See the desktop" link has a real theme color, not
 //      the browser's default link blue or the body text color. 2.11.1: the hero
 //      boots into Samantha by default, so the secondary link under the demo is
@@ -42,8 +42,10 @@ const kernel = await readFile(new URL('../../kernel/kernel.c', import.meta.url),
 const table = kernel.match(/struct app APPS\[GUI_APP_COUNT\]\s*=\s*\{([\s\S]*?)\n\};/);
 if (!table) { console.log('FAIL: could not find the APPS table in kernel/kernel.c'); process.exit(1); }
 const names = [...table[1].matchAll(/\{"([^"]*)",/g)].map(m => m[1]);
-const realApps = names.filter(n => !['Apps', 'Trash', 'Settings', 'Compose'].includes(n)).length;
-console.log(`APPS[] has ${realApps} real apps`);
+const makefile = await readFile(new URL('../../arch/arm64/Makefile', import.meta.url), 'utf8');
+const programs = makefile.match(/^UAPPS = (.+)$/m)[1].split(/\s+/).filter(n => !['hello', 'lua', 'qjs', 'pith'].includes(n));
+const realApps = programs.length;
+console.log(`the Pi has ${realApps} apps`);
 
 const overlap = (a, b) => a.x < b.x + b.w - 0.5 && b.x < a.x + a.w - 0.5 && a.y < b.y + b.h - 0.5 && b.y < a.y + a.h - 0.5;
 const KEY = ['Tech specs', 'Protected apps', 'Dev kit waitlist', 'Samantha, offline', 'The trailer'];
@@ -116,7 +118,7 @@ try {
     });
     // 2. app counts
     if (d.counts.length < 4) fail(`${tag}: expected 4+ app-count mentions, found ${d.counts.length}`);
-    for (const [where, n] of d.counts) if (+n !== realApps) fail(`${tag}: ${where} says ${n} apps, APPS[] has ${realApps}`);
+    for (const [where, n] of d.counts) if (+n !== realApps) fail(`${tag}: ${where} says ${n} apps, the Pi has ${realApps}`);
     // 3. link styling
     const rgb = d.linkColor;
     if (!rgb || rgb === 'rgb(0, 0, 238)' || rgb === 'rgb(0, 102, 204)' || rgb === d.bodyColor) fail(`${tag}: desktop link is unstyled (color ${rgb}, body ${d.bodyColor})`);

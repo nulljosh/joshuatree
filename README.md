@@ -22,7 +22,7 @@
 
 - **Samantha**, an assistant who can hear and answer with no internet, on a Pi with 4 GB. Hold F5 and tell her to open, press, type, scroll, go back or close, and she does it, in any app. Her offline side is tested in an emulator so far.
 - **Blackcomb**, a web browser with its own engine.
-- **A desktop** with windows, a dock, search, themes and 37 apps. Files opens any file, whatever its name.
+- **A desktop** with windows, a dock, search, themes and 57 apps. Files opens any file, whatever its name.
 - **Its own kernel**, network, sound and Bluetooth, with a test for every feature.
 - **Nimbus**, a small computer you can print and build around a Pi. [The plans](docs/GUIDE.md#nimbus) are free.
 
