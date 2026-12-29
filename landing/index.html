@@ -1416,7 +1416,7 @@ p,li,.sub{text-wrap:pretty}
     if (!frame) return;
     frame.style.transform = 'scale(' + parseFloat(getComputedStyle(shot).width) / 1280 + ')';
   }
-  window.addEventListener('resize', fit);
+  if (window.ResizeObserver) new ResizeObserver(fit).observe(shot); else window.addEventListener('resize', fit);   // the screen changes size on Exit too
   var exit = document.createElement('button'); exit.type = 'button'; exit.className = 'hero-exit'; exit.textContent = 'Exit'; card.appendChild(exit);
   exit.addEventListener('click', function () { card.classList.remove('near'); shot.focus({ preventScroll: true }); });
   window.addEventListener('scroll', function () { if (scrollY > 40) card.classList.remove('near'); }, { passive: true });
