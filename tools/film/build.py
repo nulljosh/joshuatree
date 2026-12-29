@@ -312,7 +312,7 @@ TIMELINE = [
     (2, card("No Linux."), [(0, "slam", 0)]),
     (2, card("No libc."), [(0, "slam", 1)]),
     (4, code, [(0, "slam", 2), (0, "riser", 3.75), *[(k / 4, "count", k) for k in range(0, 13)]]),
-    (2, clip("windows", 5.4, (960, 540, 1920), (960, 525, 1760)), [(0, "drop", 0)]),                  # beat 28
+    (2, clip("windows", 5.6, (960, 540, 1920), (960, 525, 1760)), [(0, "drop", 0)]),                  # beat 28
     (1, clip("vice", 1.35, WIN(1040), WIN(980)), [(0, "whoosh", .3)]),
     (1, clip("vice", 4.7, WIN(980), WIN(1040)), []),
     (1, clip("depths", .45, WIN(1040), WIN(1000)), [(0, "whoosh", .3)]),
