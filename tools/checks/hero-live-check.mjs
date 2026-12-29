@@ -111,7 +111,11 @@ const serial = page => page.evaluate(() => { const f = document.querySelector('.
 }
 {
   const { ctx, page } = await open({ width: 390, height: 844 }, { isMobile: true, hasTouch: true });
-  await page.waitForTimeout(500); await shot(page, 'phone'); await page.tap('.hero-shot');
+  await page.waitForTimeout(500); await shot(page, 'phone');
+  // 40.4.2: the hint once sat in the computer's box on a phone, made it taller than its picture, and the screen slid off the bezel
+  const [aspect, grew] = await page.evaluate(() => { const d = document.querySelector('.hero-desk').getBoundingClientRect(), s = document.querySelector('.hero-shot').getBoundingClientRect(); return [s.width / s.height, d.height - d.width * 1329 / 2320]; });
+  ok(Math.abs(aspect - 16 / 9) < 0.02 && Math.abs(grew) < 1, `on a phone the screen stays in its bezel (${aspect.toFixed(3)} wide, the computer's box ${grew.toFixed(1)} px taller than its picture)`);
+  await page.tap('.hero-shot');
   ok(await page.waitForURL(/\?demo/, { timeout: 8000 }).then(() => true, () => false), 'a phone goes to the full-screen demo');
   await ctx.close();
 }

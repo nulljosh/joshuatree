@@ -731,7 +731,8 @@ p,li,.sub{text-wrap:pretty}
   .hero-hint { position: absolute; top: 43%; left: 0; right: 0; margin: 0; pointer-events: none; color: #33363d; font-size: var(--t15); line-height: var(--lh15); }
   .hero-hint .touch { display: none; } @media (pointer: coarse), (max-width: 900px) { .hero-hint .touch { display: inline; } .hero-hint .mouse { display: none; } }
   html.demo .hero-hint, html.demo .hero-pause { display: none; }
-  @media (max-width: 900px) { .hero-card { padding-bottom: var(--s48); } .hero-hint { position: static; margin-top: var(--s8); color: var(--sub); } }
+  /* The hint stays out of flow: in flow it made .hero-desk taller than its picture, and the screen slid off the bezel. */
+  @media (max-width: 900px) { .hero-card { padding-bottom: var(--s48); } .hero-hint { top: 100%; margin-top: var(--s8); color: var(--sub); } }
   .hero-pause { position: absolute; left: 18px; bottom: 18px; z-index: 2; width: 44px; height: 44px; padding: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
     color: var(--fg); background: color-mix(in srgb, var(--bg) 80%, transparent); border: 1px solid color-mix(in srgb, var(--fg) 25%, transparent); }
   .hero-pause[hidden], .hero-pause .i-play, .hero-pause.paused .i-pause { display: none; }
