@@ -1464,7 +1464,7 @@ Joshua Tree is an operating system written from scratch: its own kernel, desktop
 It runs on a Raspberry Pi 4 from an SD card, on a PC in an emulator (booting a real PC from a USB stick is next), and as a live demo on this page: point at the computer's screen, or press Try it.
 The Pi has 57 apps, each walled off from the others, so one crash leaves the rest running. The browser demo is the PC build and has fewer.
 Samantha works offline on a Pi 4 with 4 GB: hold the space bar and ask. A small model on the card answers; online she can ask a bigger one. So far tested in an emulator.
-Nimbus is a small computer built around a Pi 4 and a screen in a 3D printed shell. The plans are free on this page. It is not for sale yet; leave an email to hear when it is.`;
+Nimbus is a small computer built around a Pi 4 and a screen in a 3D printed shell. We will build and sell it. It is not for sale yet; leave an email on this page to hear when it is.`;
 async function handleAsk(url, request, env) {
   const plain = (status, body) => new Response(body, { status, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
   if (request.method !== "GET") return plain(405, "GET only");
