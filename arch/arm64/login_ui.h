@@ -154,6 +154,7 @@ static void login_show(void) {
     intro = login_is_setup() ? 1 : 0;                     /* 15.3.0: first boot opens on the welcome */
     sudo_drop(); ask_forget();                            /* a sign-out forgets sudo, any half-typed password and the chat */
     terminals_forget();                                   /* and clears the Terminals' scrollback */
+    lp_forget();                                          /* and the Launchpad's apps used last */
     if (LOGIN_SETUP_ON && accounts_count() == 1) { login_pick(accounts_name(0)); login_key('\t'); }   /* nobody to choose between: straight to the password */
     login_live = 1;
     cur_hide();

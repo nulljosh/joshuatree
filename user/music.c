@@ -52,7 +52,7 @@ static int dark JT_DATA;
 
 #define MAX_TRACKS 64
 #ifdef __aarch64__
-#define MAX_MB 48   /* 30.1.0: 3 until then, so a WAV over 17 seconds was refused, and an MP3 over 2 minutes at 192 kbit/s. An app's heap is 128 MiB of addresses, 88 of memory */
+#define MAX_MB 48   /* 30.1.0: 3 until then, so a WAV over 17 seconds was refused, and an MP3 over 2 minutes at 192 kbit/s. An app's heap is 64 MiB of addresses, 88 of memory for all */
 #else
 #define MAX_MB 3
 #endif

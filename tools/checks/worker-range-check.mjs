@@ -5,11 +5,11 @@
 // run_worker_first from wrangler.toml and the last line fails (the asset would answer before the Worker runs).
 import { readFileSync } from "node:fs";
 import worker from "../../worker.js";
-const root = new URL("../../", import.meta.url), film = readFileSync(new URL("landing/hero/demo-phone.mp4", root)), fails = [];
-const env = { ASSETS: { fetch: async (r) => new URL(r.url).pathname !== "/hero/demo-phone.mp4" ? new Response("no", { status: 404 }) :
+const root = new URL("../../", import.meta.url), film = readFileSync(new URL("landing/hero/demo.mp4", root)), fails = [];
+const env = { ASSETS: { fetch: async (r) => new URL(r.url).pathname !== "/hero/demo.mp4" ? new Response("no", { status: 404 }) :
   new Response(r.method === "HEAD" ? null : new ReadableStream({ start(c) { for (let i = 0; i < film.length; i += 65000) c.enqueue(new Uint8Array(film.subarray(i, i + 65000))); c.close(); } }),
     { headers: { "content-type": "video/mp4", etag: '"a"' } }) } };
-const ask = (headers = {}, path = "/hero/demo-phone.mp4?v=1", method = "GET") => worker.fetch(new Request("https://joshuatree.jaybulb.com" + path, { headers, method }), env);
+const ask = (headers = {}, path = "/hero/demo.mp4?v=1", method = "GET") => worker.fetch(new Request("https://joshuatree.jaybulb.com" + path, { headers, method }), env);
 const check = (name, ok) => { console.log((ok ? "  ok: " : "  FAIL: ") + name); if (!ok) fails.push(name); };
 const n = film.length;
 for (const [range, a, b] of [["bytes=0-1", 0, 1], ["bytes=64990-130010", 64990, 130010], [`bytes=${n - 500}-`, n - 500, n - 1], ["bytes=-100", n - 100, n - 1], [`bytes=0-${n * 2}`, 0, n - 1]]) {

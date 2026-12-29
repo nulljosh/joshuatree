@@ -113,28 +113,44 @@ static void spot_go(int kind, int at) {
 }
 /* 4.1.2: the Launchpad, the Apps tile's card. It reuses Spotlight's whole mechanism: spot_live, the saved pixels (spot_under, sized for
    the bigger of the two), spot_close's restore, and the SPOT_* slot table, so one list (spot_name, slots 1..SPOT_LAST) drives both. */
-#define LP_COLS 9                     /* 30.41.0: nine across and five rows, on an 800 px screen too; 30.45.0: pages after that */
-#define LP_PER (LP_COLS * 5)
+/* 40.5.0: the Launchpad is the Applications panel of macOS 27: a card about a third of the screen with its title, a row of category
+   chips that filter, the apps used last, and every app in order of its name. What is under the chips scrolls, by the wheel or the
+   arrows, and a bar at the right says where it is. */
+#define LP_MAXCOLS 7
+#define LP_CW 76                      /* a cell: the icon over its name */
+#define LP_CH 78
+#define LP_PAD 14
+#define LP_HEAD 80                    /* the title and the chips: never shorter than a cell, so a row scrolled up stays in the card */
+#define LP_ICON 48
+#define LP_RULE 8                     /* the hairline under the apps used last, and the room round it */
+#define LP_CHIPY 48
+#define LP_CHIPH 21
+#define MC_W 782                      /* Mission Control's card */
+#define MC_H 430
 /* The Finder is the Files tile (slot 1), so the grid has no cell for SPOT_FINDER, and (26.20.0) none for the Trash, which is
    no app: LP_N cells, slots 1..SPOT_LAST without those two. Spotlight still finds "finder" as Files (spot_paint). */
 #define LP_TRASH (GUI_ICON_COUNT - 1)
 #define LP_N (SPOT_LAST - 2)
-#define LP_ROWS (LP_N > LP_PER ? LP_PER / LP_COLS : (LP_N + LP_COLS - 1) / LP_COLS)
-#define LP_PAGES ((LP_N + LP_PER - 1) / LP_PER)
-#define LP_DOT 16                     /* a page dot and the room round it, in the card's bottom margin */
-static int lp_slot(int k) { int s = k + 1; if (s >= LP_TRASH) s++; return s >= SPOT_FINDER ? s + 1 : s; }   /* cell k to its slot number */
-#define LP_CW 82                      /* a cell: the icon over its name */
-#define LP_CH 78
-#define LP_PAD 22
-#define LP_TOP 20
-#define LP_ICON 48
-#define LP_W (LP_COLS * LP_CW + 2 * LP_PAD)
-#define LP_H (LP_ROWS * LP_CH + 2 * LP_TOP)
-static int lp_sel;
-static int spot_buf(void) {   /* the saved-pixels buffer, taken once at the larger of the two boxes */
+static int lp_slot(int k) { int s = k + 1; if (s >= LP_TRASH) s++; return s >= SPOT_FINDER ? s + 1 : s; }   /* app k to its slot number */
+static int lp_w, lp_h, lp_cols;       /* the card for this screen (lp_size) */
+static void lp_size(void) {           /* 7/12 of the width by 3/5 of the height: about a third of the screen */
+    int s = (int)window_scale();
+    lp_cols = ((int)fb_w / s * 7 / 12 - 2 * LP_PAD) / LP_CW;
+    if (lp_cols > LP_MAXCOLS) lp_cols = LP_MAXCOLS;
+    if (lp_cols < 4) lp_cols = 4;
+    lp_w = lp_cols * LP_CW + 2 * LP_PAD;
+    lp_h = (int)fb_h / s * 3 / 5;
+}
+static int lp_sel, lp_scroll, lp_cat = -1, lp_n, lp_ns;   /* the chosen item, pixels scrolled, the chip that is on, items, and how many of them are the apps used last */
+static short lp_item[LP_MAXCOLS + LP_N];   /* slots: the apps used last, then the grid */
+static int lp_recent[LP_MAXCOLS];          /* slots, newest first; 0 none */
+int spot_buf(void) {   /* the saved-pixels buffer, taken once at the largest box any card needs (desk.c's are smaller) */
     if (!spot_under) {
-        int s = (int)window_scale(), a = LP_W * LP_H, b = SPOT_W * spot_hmax();
-        spot_under = kmalloc((unsigned)((a > b ? a : b) * s * s) * 4);
+        lp_size();
+        int s = (int)window_scale(), a = lp_w * (lp_h + LP_CH), b = SPOT_W * spot_hmax(), c = MC_W * MC_H;
+        if (b > a) a = b;
+        if (c > a) a = c;
+        spot_under = kmalloc((unsigned)(a * s * s) * 4);
     }
     return spot_under != 0;
 }
@@ -201,63 +217,204 @@ static void lp_tile(int icon, int x, int y, int size, unsigned under, int grey) 
     }
     heap_release(mark);
 }
-static int lp_dots_x(void) { return spot_lx + (LP_W - LP_PAGES * LP_DOT) / 2; }
+static const char *const lp_cats[] = {"Utilities", "Productivity", "Developer", "Social", "Games", "Creativity", "Reading"};
+#define LP_CATS 7
+static const char *const lp_cat_apps[LP_CATS] = {   /* the names under each chip, between bars; a name in none is a Utility */
+    "",
+    "|Calendar|Notes|Reminders|Stocks|Epiphany|Pan|Plain|Sheets|Cartons|Talli|Doorstock|Temida|",
+    "|Terminal|Kernel|Davey|Trippy|Portfolio|",
+    "|Mail|Mailbag|Samantha|Contacts|",
+    "|Brick|Mines|Toroid|Hamurapi|Keyrate|Solitaire|Paddle|Bricks|Depths|Snake|Chess|Coda|Vancouver Vice|Voxel|Ho Ho Horde|Gastown|Ringtails|Lantern Jack|",
+    "|Music|Movies|Photos|Echo|",
+    "|Books|Patois|Fieldbook|Elah|Eponym|Bugle|Melete|Costanza|",
+};
+static int lp_cat_of(const char *name) {
+    for (int c = 1; c < LP_CATS; c++)
+        for (const char *p = lp_cat_apps[c]; *p; p++) {
+            int i = 0;
+            if (*p != '|') continue;
+            while (name[i] && p[1 + i] == name[i]) i++;
+            if (!name[i] && p[1 + i] == '|') return c;
+        }
+    return 0;
+}
+static int lp_before(const char *a, const char *b) {
+    while (*a && (*a | 32) == (*b | 32)) a++, b++;
+    return (*a | 32) < (*b | 32);
+}
+void lp_note(int slot) {   /* an app was opened: it leads the row of apps used last */
+    if (slot == SPOT_FINDER) slot = 1;
+    if (slot <= 0 || slot == LP_TRASH || slot > SPOT_LAST) return;
+    int i = 0;
+    while (i < LP_MAXCOLS - 1 && lp_recent[i] != slot) i++;
+    for (; i; i--) lp_recent[i] = lp_recent[i - 1];
+    lp_recent[0] = slot;
+}
+void lp_forget(void) { for (int i = 0; i < LP_MAXCOLS; i++) lp_recent[i] = 0; }   /* a sign-out: the next person does not see what was used */
+static void lp_list(void) {
+    for (int t = 0, k = 0; k < LP_MAXCOLS && t < DOCK_MAX; t++) {   /* room left in the row takes the dock's apps */
+        int s = dock_tiles[t], have = 0;
+        while (k < LP_MAXCOLS && lp_recent[k]) k++;
+        for (int i = 0; i < k; i++) if (lp_recent[i] == s) have = 1;
+        if (k < LP_MAXCOLS && s > 0 && s != LP_TRASH && s <= SPOT_LAST && !have) lp_recent[k++] = s;
+    }
+    lp_ns = 0;
+    for (int i = 0; lp_cat < 0 && i < lp_cols; i++) if (lp_recent[i]) lp_item[lp_ns++] = (short)lp_recent[i];
+    lp_n = lp_ns;
+    for (int k = 0; k < LP_N; k++) {
+        int slot = lp_slot(k), at = lp_n;
+        const char *name = spot_name(slot);
+        if (lp_cat >= 0 && lp_cat_of(name) != lp_cat) continue;
+        while (at > lp_ns && lp_before(name, spot_name(lp_item[at - 1]))) lp_item[at] = lp_item[at - 1], at--;
+        lp_item[at] = (short)slot; lp_n++;
+    }
+}
+static void lp_pos(int i, int *x, int *y) {   /* item i: x from the card's left, y from the top of the part that scrolls */
+    int grid = i >= lp_ns, j = grid ? i - lp_ns : i;
+    *x = LP_PAD + j % lp_cols * LP_CW;
+    *y = !grid ? 4 : (lp_ns ? 4 + LP_CH + LP_RULE : 4) + j / lp_cols * LP_CH;
+}
+static int lp_view(void) { return lp_h - LP_HEAD; }
+static int lp_max(void) {
+    int x, y;
+    if (!lp_n) return 0;
+    lp_pos(lp_n - 1, &x, &y);
+    return y + LP_CH + 6 > lp_view() ? y + LP_CH + 6 - lp_view() : 0;
+}
+static int lp_chip(int c, int *x, int *w) {   /* chip c's left and width from the card's left; 0 when the card is too narrow for it */
+    int at = LP_PAD;
+    for (int i = 0; i < c; i++) at += gui_text_width(lp_cats[i]) + 16 + 5;
+    *x = at; *w = gui_text_width(lp_cats[c]) + 16;
+    return at + *w <= lp_w - LP_PAD;
+}
+static void lp_name(const char *n, int cx, int y, unsigned fg) {   /* centred under its icon, cut short with dots when it is wider than the cell */
+    char b[24]; int i = 0;
+    while (n[i] && i < 20) b[i] = n[i], i++;
+    b[i] = 0;
+    while (i > 1 && gui_text_width(b) > LP_CW - 4) { i--; b[i] = '.'; b[i + 1] = '.'; b[i + 2] = 0; }
+    gui_text(b, cx + (LP_CW - gui_text_width(b)) / 2, y, fg);
+}
+static void lp_say(const char *what, int a, const char *mid, int b) {
+    con_quiet = 1; uart_puts(what); uart_dec((unsigned)a); uart_puts(mid); uart_dec((unsigned)b); uart_putc('\n');
+}
 static void lp_paint(void) {
-    int s = (int)window_scale(), w = LP_W * s, h = LP_H * s, x = spot_lx * s, y = spot_ly * s;
-    cur_hide();
+    int s = (int)window_scale(), w = spot_bw * s, h = spot_bh * s, x = spot_lx * s, y = spot_ly * s;
+    int top = spot_ly + LP_HEAD - lp_scroll, foot = spot_ly + lp_h;
+    fb_hold(); cur_hide();
     for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) fb[(unsigned)(y + j) * fb_pitch + (unsigned)(x + i)] = spot_under[j * w + i];
-    gui_rounded_rect_on_wallpaper(spot_lx, spot_ly, LP_W, LP_H, PANEL, 12);
-    int first = lp_sel / LP_PER * LP_PER;   /* the page the selection is on */
-    for (int p = 0; LP_PAGES > 1 && p < LP_PAGES; p++)
-        gui_fill_circle(lp_dots_x() + p * LP_DOT + LP_DOT / 2, spot_ly + LP_H - LP_TOP / 2, 3, p * LP_PER == first ? PANEL_INK : PANEL_GREY, PANEL);
-    for (int k = first; k < LP_N && k < first + LP_PER; k++) {
-        int slot = lp_slot(k), cx = spot_lx + LP_PAD + (k % LP_COLS) * LP_CW, cy = spot_ly + LP_TOP + (k - first) / LP_COLS * LP_CH;
-        int on = k == lp_sel, grey = !lp_on_arm(slot);
+    gui_rounded_rect_on_wallpaper(spot_lx, spot_ly, lp_w, lp_h, PANEL, 12);
+    for (int i = 0; i < lp_n; i++) {
+        int ix, iy, slot = lp_item[i];
+        lp_pos(i, &ix, &iy);
+        int cx = spot_lx + ix, cy = top + iy, on = i == lp_sel, grey = !lp_on_arm(slot);
+        if (cy + LP_CH <= spot_ly + LP_HEAD || cy >= foot) continue;
         unsigned under = on ? ui_accent : PANEL;
         if (on) window_rect(cx + 3, cy + 1, LP_CW - 6, LP_CH - 2, under);
         lp_tile(lp_art(slot), cx + (LP_CW - LP_ICON) / 2, cy + 6, LP_ICON, under, grey);
-        const char *name = spot_name(slot);
-        gui_text(name, cx + (LP_CW - gui_text_width(name)) / 2, cy + 6 + LP_ICON + 5, on ? 0x00FFFFFF : grey ? PANEL_GREY : PANEL_INK);
+        lp_name(spot_name(slot), cx, cy + 6 + LP_ICON + 5, on ? 0x00FFFFFF : grey ? PANEL_GREY : PANEL_INK);
+    }
+    int rule = top + 4 + LP_CH + 3;
+    if (lp_ns && rule >= spot_ly + LP_HEAD && rule < foot) window_rect(spot_lx + LP_PAD, rule, lp_w - 2 * LP_PAD, 1, PANEL_RULE);
+    /* what a row left under the card goes back to the desktop, and what one left above the list goes under the title */
+    for (int j = lp_h * s; j < h; j++) for (int i = 0; i < w; i++) fb[(unsigned)(y + j) * fb_pitch + (unsigned)(x + i)] = spot_under[j * w + i];
+    window_rect(spot_lx + LP_PAD, spot_ly + 3, lp_w - 2 * LP_PAD, LP_HEAD - 3, PANEL);
+    lp_tile(lp_art(0), spot_lx + LP_PAD + 2, spot_ly + 12, 22, PANEL, 0);
+    gui_icon_text("Applications", spot_lx + LP_PAD + 32, spot_ly + 12, 1, s, PANEL_INK);
+    window_rect(spot_lx + LP_PAD, spot_ly + 41, lp_w - 2 * LP_PAD, 1, PANEL_RULE);
+    for (int c = 0; c < LP_CATS; c++) {
+        int cx, cw, r = LP_CHIPH / 2, ly = spot_ly + LP_CHIPY;
+        if (!lp_chip(c, &cx, &cw)) break;
+        unsigned col = c == lp_cat ? ui_accent : PANEL_CHIP;
+        gui_fill_circle(spot_lx + cx + r, ly + r, r, col, PANEL);
+        gui_fill_circle(spot_lx + cx + cw - r - 1, ly + r, r, col, PANEL);
+        window_rect(spot_lx + cx + r, ly, cw - 2 * r, LP_CHIPH, col);
+        gui_text(lp_cats[c], spot_lx + cx + 8, ly + (LP_CHIPH - 16) / 2, c == lp_cat ? 0x00FFFFFF : PANEL_INK);
+    }
+    window_rect(spot_lx + LP_PAD, spot_ly + LP_HEAD - 3, lp_w - 2 * LP_PAD, 1, PANEL_RULE);
+    int max = lp_max(), view = lp_view();
+    if (max) {
+        int th = view * view / (view + max);
+        window_rect(spot_lx + lp_w - 8, spot_ly + LP_HEAD + lp_scroll * (view - th) / max + 2, 4, th - 4, PANEL_GREY);
     }
     fb_flush(x, y, w, h);
-    cur_show();
-    con_quiet = 1; uart_puts("launchpad: "); uart_dec((unsigned)lp_slot(lp_sel)); uart_putc(' '); uart_puts(spot_name(lp_slot(lp_sel))); uart_putc('\n');
+    cur_show(); fb_release();
+}
+static void lp_chosen(void) {
+    if (!lp_n) return;
+    con_quiet = 1; uart_puts("launchpad: "); uart_dec((unsigned)lp_item[lp_sel]); uart_putc(' '); uart_puts(spot_name(lp_item[lp_sel])); uart_putc('\n');
 }
 void lp_open(void) {
     if (spot_live || !fb) return;
-    int s = (int)window_scale(), w = LP_W * s, h = LP_H * s, top = sg(MENUBAR_H) / s, bot = gui_dock_band_top();
-    spot_lx = ((int)fb_w / s - LP_W) / 2; spot_ly = top + (bot - top - LP_H) / 2;
-    if (spot_ly < top + 4) spot_ly = top + 4;
     if (!spot_buf()) { uart_puts("oom launchpad\n"); return; }
+    lp_size();
+    int s = (int)window_scale(), sh = (int)fb_h / s, top = sg(MENUBAR_H) / s, bot = gui_dock_band_top();
+    spot_lx = ((int)fb_w / s - lp_w) / 2; spot_ly = top + (bot - top - lp_h) / 2;
+    if (spot_ly + lp_h + LP_CH > sh) spot_ly = sh - lp_h - LP_CH;   /* a cut row is drawn under the card first: it has to be on the screen */
+    if (spot_ly < top + 4) spot_ly = top + 4;
     dock_settle();
     cur_hide();
-    for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) spot_under[j * w + i] = fb[(unsigned)(spot_ly * s + j) * fb_pitch + (unsigned)(spot_lx * s + i)];
-    spot_bw = LP_W; spot_bh = LP_H; spot_live = 1; lp_mode = 1; lp_sel = 0;
+    spot_bw = lp_w; spot_bh = sh - spot_ly < lp_h + LP_CH ? sh - spot_ly : lp_h + LP_CH;
+    for (int j = 0; j < spot_bh * s; j++) for (int i = 0; i < spot_bw * s; i++) spot_under[j * spot_bw * s + i] = fb[(unsigned)(spot_ly * s + j) * fb_pitch + (unsigned)(spot_lx * s + i)];
+    spot_live = 1; spot_tree = 0; lp_mode = 1; lp_sel = 0; lp_scroll = 0; lp_cat = -1;
+    lp_list();
     con_quiet = 1; uart_puts("launchpad open "); uart_dec(LP_N); uart_putc('\n');
+    lp_say("launchpad card ", lp_w, "x", lp_h);
+    lp_say("launchpad at ", spot_lx, ",", spot_ly);
+    lp_say("launchpad recent ", lp_ns, " cols ", lp_cols);
     lp_paint();
+    lp_chosen();
 }
 static void lp_pick(int slot) { spot_close(); dock_activate(slot); }
-void lp_click(int lx, int ly) {
-    int cx = lx - spot_lx - LP_PAD, cy = ly - spot_ly - LP_TOP;
-    if (lx < spot_lx || ly < spot_ly || lx >= spot_lx + LP_W || ly >= spot_ly + LP_H) { spot_close(); return; }   /* outside the card */
-    int dot = lx - lp_dots_x();
-    if (LP_PAGES > 1 && cy >= LP_ROWS * LP_CH && dot >= 0 && dot < LP_PAGES * LP_DOT) { lp_sel = dot / LP_DOT * LP_PER; lp_paint(); return; }
-    if (cx < 0 || cy < 0 || cx >= LP_COLS * LP_CW || cy >= LP_ROWS * LP_CH) return;
-    int k = lp_sel / LP_PER * LP_PER + cy / LP_CH * LP_COLS + cx / LP_CW;
-    if (k < LP_N) lp_pick(lp_slot(k));
+static void lp_filter(int c) {
+    lp_cat = c; lp_sel = 0; lp_scroll = 0;
+    lp_list();
+    con_quiet = 1; uart_puts("launchpad chip "); uart_puts(c < 0 ? "All" : lp_cats[c]); uart_putc(' '); uart_dec((unsigned)(lp_n - lp_ns)); uart_putc('\n');
+    lp_paint();
+    lp_chosen();
 }
-static int lp_key(unsigned code) {   /* arrows move the selection, Enter opens it, Esc closes; every other key is the card's too */
+static void lp_scroll_to(int to) {
+    int max = lp_max();
+    if (to > max) to = max;
+    if (to < 0) to = 0;
+    if (to == lp_scroll) return;
+    lp_scroll = to;
+    lp_say("launchpad scroll ", lp_scroll, " of ", max);
+    lp_paint();
+}
+void lp_wheel(int v) { lp_scroll_to(lp_scroll - v * (LP_CH / 2)); }   /* a notch is half a row; up is positive */
+void lp_click(int lx, int ly) {
+    if (lx < spot_lx || ly < spot_ly || lx >= spot_lx + lp_w || ly >= spot_ly + lp_h) { spot_close(); return; }   /* outside the card */
+    int x = lx - spot_lx, y = ly - spot_ly, cx, cw;
+    if (y >= LP_CHIPY && y < LP_CHIPY + LP_CHIPH)
+        for (int c = 0; c < LP_CATS && lp_chip(c, &cx, &cw); c++) if (x >= cx && x < cx + cw) { lp_filter(c == lp_cat ? -1 : c); return; }
+    if (y < LP_HEAD) return;
+    if (x >= lp_w - 12 && lp_max()) { lp_scroll_to(lp_scroll + (y - LP_HEAD < lp_view() / 2 ? -1 : 1) * (lp_view() - LP_CH / 2)); return; }   /* the bar: a page */
+    for (int i = 0, at = y - LP_HEAD + lp_scroll; i < lp_n; i++) {
+        int ix, iy;
+        lp_pos(i, &ix, &iy);
+        if (x >= ix && x < ix + LP_CW && at >= iy && at < iy + LP_CH) { lp_pick(lp_item[i]); return; }
+    }
+}
+static int lp_key(unsigned code) {   /* arrows move the selection, Enter opens it, Tab goes round the chips, Esc closes; every other key is the card's too */
     if (code == 1) spot_close();
-    else if (code == 28 || code == 96) lp_pick(lp_slot(lp_sel));
+    else if (code == 28 || code == 96) { if (lp_n) lp_pick(lp_item[lp_sel]); }
+    else if (code == 15) lp_filter(lp_cat == LP_CATS - 1 ? -1 : lp_cat + 1);
     else {
-        int k = lp_sel;
-        if (code == 105 && k % LP_COLS) k--;
-        else if (code == 106 && k % LP_COLS < LP_COLS - 1 && k + 1 < LP_N) k++;
-        else if (code == 105 && k >= LP_PER) k -= LP_PER - LP_COLS + 1;   /* off the left edge: the page before, its last column */
-        else if (code == 106 && (k / LP_PER + 1) * LP_PER < LP_N) { k += LP_PER - LP_COLS + 1; if (k >= LP_N) k = LP_N - 1; }   /* off the right edge: the next page */
-        else if (code == 103 && k % LP_PER >= LP_COLS) k -= LP_COLS;
-        else if (code == 108 && k % LP_PER + LP_COLS < LP_PER && k + LP_COLS < LP_N) k += LP_COLS;
-        if (k != lp_sel) { lp_sel = k; lp_paint(); }
+        int k = lp_sel, j = k - lp_ns, grid = lp_n - lp_ns, x, y;
+        if (code == 105 && k) k--;
+        else if (code == 106 && k + 1 < lp_n) k++;
+        else if (code == 103 && j >= lp_cols) k -= lp_cols;
+        else if (code == 103 && j >= 0 && lp_ns) k = j < lp_ns ? j : lp_ns - 1;
+        else if (code == 108 && j < 0) k = lp_ns + (k < grid ? k : grid - 1);
+        else if (code == 108 && j / lp_cols < (grid - 1) / lp_cols) k = lp_ns + (j + lp_cols < grid ? j + lp_cols : grid - 1);
+        if (k != lp_sel) {   /* the list follows the selection */
+            lp_sel = k;
+            lp_pos(k, &x, &y);
+            if (y - 4 < lp_scroll) lp_scroll = y - 4;
+            if (y + LP_CH + 6 > lp_scroll + lp_view()) lp_scroll = y + LP_CH + 6 - lp_view();
+            lp_paint();
+            lp_chosen();
+        }
     }
     return 1;
 }
@@ -273,7 +430,7 @@ static unsigned char mc_slot[APP_SLOTS];
 #define MC_CHIP_W 110
 #define MC_CHIP_H 26
 #define MC_ACCENT ui_accent
-static int mc_chip_x(int k) { return spot_lx + (LP_W - (4 * MC_CHIP_W + 3 * 10)) / 2 + k * (MC_CHIP_W + 10); }
+static int mc_chip_x(int k) { return spot_lx + (MC_W - (4 * MC_CHIP_W + 3 * 10)) / 2 + k * (MC_CHIP_W + 10); }
 static int mc_chip_y(void) { return spot_ly + 14; }
 static void mc_ring(int i, unsigned c) {   /* the selection: a 3 px ring just outside the thumbnail */
     int *r = mc_r[i], s = (int)window_scale();
@@ -283,14 +440,14 @@ static void mc_ring(int i, unsigned c) {   /* the selection: a 3 px ring just ou
 }
 void mc_open(void) {
     if (spot_live || !fb) return;
-    int s = (int)window_scale(), w = LP_W * s, h = LP_H * s, top = sg(MENUBAR_H) / s, bot = gui_dock_band_top();
+    int s = (int)window_scale(), w = MC_W * s, h = MC_H * s, top = sg(MENUBAR_H) / s, bot = gui_dock_band_top();
     if (!spot_buf()) { uart_puts("oom mission control\n"); return; }
     settings_close(); brick_close(); clock_close(); browser_close(); calc_close();
-    spot_lx = ((int)fb_w / s - LP_W) / 2; spot_ly = top + (bot - top - LP_H) / 2;
+    spot_lx = ((int)fb_w / s - MC_W) / 2; spot_ly = top + (bot - top - MC_H) / 2;
     if (spot_ly < top + 4) spot_ly = top + 4;
     mc_n = (int)app_zn; mc_sel = 0;
-    int ax = spot_lx + 14, ay = spot_ly + 54, aw = LP_W - 28, ah = LP_H - 68;
-    int cols = mc_n > 2 ? 2 : mc_n ? mc_n : 1, rows = mc_n > 2 ? 2 : 1, cw = aw / cols, ch = ah / rows;
+    int ax = spot_lx + 14, ay = spot_ly + 54, aw = MC_W - 28, ah = MC_H - 68;
+    int cols = mc_n > 6 ? 4 : mc_n > 4 ? 3 : mc_n > 2 ? 2 : mc_n ? mc_n : 1, rows = mc_n > 2 ? 2 : 1, cw = aw / cols, ch = ah / rows;
     unsigned long mark = heap_mark();
     unsigned *th[APP_SLOTS] = {0};
     fb_hold(); cur_hide(); cur_frozen++;   /* each window is drawn alone in the back buffer for its picture: none of it, nor the arrow, reaches the screen */
@@ -306,8 +463,8 @@ void mc_open(void) {
     desk_redraw();   /* the desktop as it stood, then the card over it */
     cur_hide();
     for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) spot_under[j * w + i] = fb[(unsigned)(spot_ly * s + j) * fb_pitch + (unsigned)(spot_lx * s + i)];
-    spot_bw = LP_W; spot_bh = LP_H; spot_live = 1; mc_mode = 1; lp_mode = 0; spot_tree = 0;
-    gui_rounded_rect_on_wallpaper(spot_lx, spot_ly, LP_W, LP_H, PANEL, 12);
+    spot_bw = MC_W; spot_bh = MC_H; spot_live = 1; mc_mode = 1; lp_mode = 0; spot_tree = 0;
+    gui_rounded_rect_on_wallpaper(spot_lx, spot_ly, MC_W, MC_H, PANEL, 12);
     for (int k = 0; k < 4; k++) {
         char t[] = "Desktop 1"; t[8] = (char)('1' + k);
         int on = k == space_now(), x = mc_chip_x(k), y = mc_chip_y();
@@ -319,7 +476,7 @@ void mc_open(void) {
         if (th[i]) for (int y = 0; y < r[3] * s; y++) for (int x = 0; x < tw; x++) fb[(unsigned)(r[1] * s + y) * fb_pitch + (unsigned)(r[0] * s + x)] = th[i][y * tw + x];
         else window_rect(r[0], r[1], r[2], r[3], PANEL_CHIP);
     }
-    if (!mc_n) { const char *e = "No windows on this desktop"; gui_text(e, spot_lx + (LP_W - gui_text_width(e)) / 2, ay + ah / 2 - 8, PANEL_HINT); }
+    if (!mc_n) { const char *e = "No windows on this desktop"; gui_text(e, spot_lx + (MC_W - gui_text_width(e)) / 2, ay + ah / 2 - 8, PANEL_HINT); }
     heap_release(mark);
     fb_flush(spot_lx * s, spot_ly * s, w, h);
     if (mc_n) mc_ring(0, MC_ACCENT);
@@ -329,7 +486,7 @@ void mc_open(void) {
 static void mc_pick(int i) { unsigned sl = mc_slot[i]; spot_close(); ap = &apps[sl]; app_raise(); con_quiet = 1; uart_puts("mission control: "); uart_puts(ap->cur ? ap->cur->name : "?"); uart_putc('\n'); }
 static void mc_desk(int k) { spot_close(); space_switch(k); }
 void mc_click(int lx, int ly) {
-    if (lx < spot_lx || ly < spot_ly || lx >= spot_lx + LP_W || ly >= spot_ly + LP_H) { spot_close(); return; }   /* outside the card */
+    if (lx < spot_lx || ly < spot_ly || lx >= spot_lx + MC_W || ly >= spot_ly + MC_H) { spot_close(); return; }   /* outside the card */
     for (int k = 0; k < 4; k++) if (in_box(lx, ly, mc_chip_x(k), mc_chip_y(), MC_CHIP_W, MC_CHIP_H)) { mc_desk(k); return; }
     for (int i = 0; i < mc_n; i++) if (in_box(lx, ly, mc_r[i][0], mc_r[i][1], mc_r[i][2], mc_r[i][3])) { mc_pick(i); return; }
 }

@@ -134,6 +134,7 @@ extern int gui_held;
 int set_secret(void);
 extern void settings_load(void);
 extern int spot_live;
+int spot_buf(void);   /* keys.c */
 void menubar_notify(const char *message);
 int settings_glass_alpha(void);   /* settings.c, 11.3.0: the menu bar glass's white, of 256 */
 extern int ui_theme;   /* settings.c, 18.12.0: Settings' Theme, an index into theme.h's jt_themes */
@@ -191,7 +192,7 @@ struct app {   /* 4.0: one of APP_SLOTS apps, each in its own arena; the old app
     unsigned long echo_t0;   /* 21: when a key went to it that its next present has not shown yet (FB_TRACE prints the echo) */
     int ended;                            /* 20.1.0: Activity asked it to end (JT_SYS_PROC_END); app_tick ends it before its next turn */
 };
-#define APP_SLOTS 4      /* 4.0: apps that can run at once, one 16 MiB arena each, back to back above USER_BASE */
+#define APP_SLOTS 8      /* 40.5.0 (4 until then): apps that can run at once, one 16 MiB arena each, back to back above USER_BASE. See APP_RUN in main.c */
 extern struct app *ap;
 extern struct app apps[APP_SLOTS];
 unsigned long cnt_hz(void);
@@ -416,6 +417,7 @@ int win_edge(void);   /* windows.c, 15.12.0 */
 extern int app_drag;   /* windows.c, 15.12.0: the button went down in the front app's content and is still down */
 void lp_click(int lx, int ly);
 void lp_open(void);
+void lp_forget(void);
 #define app_bh (ap->bh)
 #define app_bw (ap->bw)
 #define app_kick (ap->kick)

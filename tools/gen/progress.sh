@@ -79,6 +79,13 @@ def counts_as_real(path):
 
 
 def apps_at(sha):
+    # Whichever build had more: the PC's table or the Pi's list (counted as inject-landing-facts.py does).
+    mk = subprocess.run(["git", "show", f"{sha}:arch/arm64/Makefile"], capture_output=True, text=True).stdout
+    u = re.search(r"^UAPPS = (.+)$", mk, re.M)
+    pi = len([n for n in u.group(1).split() if n not in ("hello", "lua", "qjs", "pith")]) if u else 0
+    return max(pi, pc_apps_at(sha))
+
+def pc_apps_at(sha):
     # Real app count at a given commit, the same visitor-facing number the
     # stat row shows today (GUI_LABELS minus the Apps folder and Trash,
     # neither a real app). Plotted instead of a raw line count: "lines of

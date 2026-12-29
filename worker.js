@@ -1457,6 +1457,29 @@ async function handleDavey(url, request, env) {
   return lines ? plain(200, lines) : plain(422, "no screen");
 }
 
+// The landing page's "Ask her" box: Samantha answers questions about Joshua Tree, and only those. Same model and per-IP
+// limit as Davey, under its own key.
+const ASK_SYSTEM = `You are Samantha, the assistant in Joshua Tree, answering a visitor on its web page. Answer in at most three short plain sentences, no lists and no markdown. Answer only about Joshua Tree, from these facts. If they do not cover it, say you do not know and point to github.com/nulljosh/joshuatree.
+Joshua Tree is an operating system written from scratch: its own kernel, desktop, browser (Blackcomb) and assistant. No Linux. Free and open source.
+It runs on a Raspberry Pi 4 from an SD card, on a PC in an emulator (booting a real PC from a USB stick is next), and as a live demo on this page: point at the computer's screen, or press Try it.
+The Pi has 57 apps, each walled off from the others, so one crash leaves the rest running. The browser demo is the PC build and has fewer.
+Samantha works offline on a Pi 4 with 4 GB: hold the space bar and ask. A small model on the card answers; online she can ask a bigger one. So far tested in an emulator.
+Nimbus is a small computer built around a Pi 4 and a screen in a 3D printed shell. We will build and sell it. It is not for sale yet; leave an email on this page to hear when it is.`;
+async function handleAsk(url, request, env) {
+  const plain = (status, body) => new Response(body, { status, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
+  if (request.method !== "GET") return plain(405, "GET only");
+  const q = (url.searchParams.get("q") || "").trim();
+  if (!q || q.length > 200) return plain(400, "Ask in up to 200 characters.");
+  if (!env || !env.AI || !env.DAVEY_RATE_LIMITER) return plain(503, "I can't answer right now.");
+  const { success } = await env.DAVEY_RATE_LIMITER.limit({ key: "ask:" + (request.headers.get("cf-connecting-ip") || "unknown") });
+  if (!success) return plain(429, "Give me a minute, that was a lot of questions.");
+  try {
+    const out = await env.AI.run(DAVEY_MODEL, { messages: [{ role: "system", content: ASK_SYSTEM }, { role: "user", content: q }], max_tokens: 160, temperature: 0.2 });
+    const a = String(out?.response ?? "").trim();
+    return a ? plain(200, a) : plain(502, "I can't answer right now.");
+  } catch { return plain(502, "I can't answer right now."); }
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -1475,6 +1498,7 @@ export default {
     if (url.pathname === "/api/elah") return handleElah(url);
     if (url.pathname === "/api/elah/plate") return handleElahPlate(url, env);
     if (url.pathname === "/api/davey") return handleDavey(url, request, env);
+    if (url.pathname === "/api/ask") return handleAsk(url, request, env);
     if (url.pathname === "/api/bugle") return handleBugle();
     if (url.pathname === "/api/cartons") return handleCartons(url, ctx);
     if (url.pathname === "/api/costanza") return handleCostanza();

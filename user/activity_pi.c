@@ -28,12 +28,13 @@ static int dark JT_DATA;
 #define GREEN  0x0034C759u
 #define AMBER  0x00FF9F0Au
 
-#define MAXP 4
+#define MAXP 8
 #define PAD 20
 #define ROW 30
 #define TOP 82   /* the first row */
 
 static struct jt_window_info win JT_DATA;
+static int first JT_DATA;   /* 40.5.0: the first row shown: eight apps and the kernel are more rows than the window holds */
 static struct jt_proc pr[MAXP] JT_DATA;
 static unsigned last_busy[MAXP] JT_DATA, last_pid[MAXP] JT_DATA, cpu[MAXP] JT_DATA;
 static struct jt_tasks tk JT_DATA;
@@ -113,6 +114,8 @@ static int col_x(int c) {   /* c: 0 CPU, 1 Memory, 2 Threads, 3 PID (right edges
     return (int)win.width - PAD - off[c];
 }
 
+static int shown(int vh) { int n = (vh - 64 - TOP) / ROW; return n < 1 ? 1 : n; }   /* rows that fit above the foot */
+
 static void draw(void) {
     dark = jt_dark();
     int vw = (int)win.width, vh = (int)win.height;
@@ -132,9 +135,13 @@ static void draw(void) {
     right("PID", col_x(3), 52, DIM, 1); text("Window", col_x(4), 52, DIM, 1);
     rect(0, 74, vw, 1, RULE);
     /* the rows: the kernel, then each app */
-    for (int i = 0; i <= np; i++) {
-        int y = TOP + i * ROW, on = i == sel;
-        if (y + ROW > vh - 64) break;
+    int vis = shown(vh);
+    if (first > np + 1 - vis) first = np + 1 - vis;
+    if (sel < first) first = sel;
+    if (sel >= first + vis) first = sel - vis + 1;
+    if (first < 0) first = 0;
+    for (int i = first; i <= np && i < first + vis; i++) {
+        int y = TOP + (i - first) * ROW, on = i == sel;
         if (on) rr(PAD - 8 + 0, y, vw - 2 * PAD + 16, ROW, 7, acc);
         else if (i & 1) rect(PAD - 8, y, vw - 2 * PAD + 16, ROW, ZEBRA);
         unsigned fg = on ? 0x00FFFFFFu : INK, dim = on ? 0x00FFFFFFu : DIM;
@@ -213,7 +220,7 @@ void _start(int argc, char **argv) {
         } else if (ev.kind == JT_EV_CLICK) {
             int vw = (int)win.width, fy = (int)win.height - 56;
             if (ev.b >= fy + 12 && ev.b < fy + 44 && ev.a >= vw - PAD - 100 && ev.a < vw - PAD) { end_sel(); load(); }
-            else if (ev.b >= TOP && ev.b < TOP + (np + 1) * ROW && ev.b < fy) { sel = (ev.b - TOP) / ROW; status[0] = 0; }
+            else if (ev.b >= TOP && ev.b < TOP + shown((int)win.height) * ROW && first + (ev.b - TOP) / ROW <= np) { sel = first + (ev.b - TOP) / ROW; status[0] = 0; }
         }
         draw();
         flags = JT_POLL_PRESENT;

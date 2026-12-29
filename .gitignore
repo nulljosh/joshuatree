@@ -108,3 +108,5 @@ arch/x86_64/efi.obj
 arch/x86_64/BOOTX64.EFI
 qa-themes/
 arch/arm64/desktop.card
+arch/arm64/eight-kernel8.elf
+arch/arm64/eight-main.o

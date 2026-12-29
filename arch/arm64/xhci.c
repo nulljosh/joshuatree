@@ -375,6 +375,7 @@ static void hid_report(struct hidfn *f, unsigned len) {
             if ((r[0] ^ p[0]) & (1u << b)) kinput(1, 272 + b, (r[0] >> b) & 1);   /* BTN_LEFT, BTN_RIGHT, BTN_MIDDLE */
         if (r[1]) kinput(2, 0, (signed char)r[1]);
         if (r[2]) kinput(2, 1, (signed char)r[2]);
+        if (len > 3 && r[3]) kinput(2, 8, (signed char)r[3]);   /* 40.5.0: the wheel, which mice send past the boot report */
         kinput(0, 0, 0);
         p[0] = r[0];
     }
