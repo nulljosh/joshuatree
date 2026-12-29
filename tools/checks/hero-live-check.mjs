@@ -78,6 +78,7 @@ const serial = page => page.evaluate(() => { const f = document.querySelector('.
     await page.mouse.click(x + w * dock[0], y + h * dock[1]);
     opened = await until(async () => /launching NOTES/i.exec((await serial(page)).slice(n)), 5000);
     ok(opened, 'a click on Notes in the dock opens it' + (opened ? '' : ': ' + JSON.stringify((await serial(page)).slice(n, n + 300))));
+    ok(await page.evaluate(() => document.activeElement.tagName === 'IFRAME'), 'and the machine has the keys, so typing goes to it and not to the page');
     await page.waitForTimeout(900); const near = (await state(page)).box[2];
     ok(near > box[2] * 1.5 && near < 1440 * 0.8, `in use, the computer leans in: the screen is ${near} px wide, not the whole window`);
     await page.waitForTimeout(1500); await shot(page, 'live-app');

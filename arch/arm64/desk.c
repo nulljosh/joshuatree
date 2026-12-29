@@ -898,8 +898,9 @@ void fb_desktop(void) {
     for (unsigned i = 1; i < APP_SLOTS; i++) {   /* 4.0: the other slots open cascaded down and to the left, a title band apart, so a second window leaves the first's title showing */
         struct app *o = &apps[i];
         o->lw = app_lw; o->lh = app_lh; o->cw = app_cw; o->ch = app_ch;
-        o->lx = app_lx - (int)i * 36; if (o->lx < 8) o->lx = 8;
-        o->ly = app_ly + (int)i * 28; if (o->ly + o->lh > gui_dock_band_top() - 22) o->ly = gui_dock_band_top() - 22 - o->lh;
+        int k = (int)i % 4, r = (int)i / 4;   /* 40.5.0: the second four sit half a step off the first, so none of eight hides another whole */
+        o->lx = app_lx - k * 36 - r * 18; if (o->lx < 8) o->lx = 8;
+        o->ly = app_ly + k * 28 + r * 14; if (o->ly + o->lh > gui_dock_band_top() - 22) o->ly = gui_dock_band_top() - 22 - o->lh;
     }
     win_def[WT_MAIN][0] = lw; win_def[WT_MAIN][1] = lh; win_def[WT_CALC][0] = calc_lw; win_def[WT_CALC][1] = calc_lh; win_def[WT_APP][0] = app_lw; win_def[WT_APP][1] = app_lh;
 #ifndef QUIET_BOOT

@@ -250,6 +250,7 @@ void lp_note(int slot) {   /* an app was opened: it leads the row of apps used l
     for (; i; i--) lp_recent[i] = lp_recent[i - 1];
     lp_recent[0] = slot;
 }
+void lp_forget(void) { for (int i = 0; i < LP_MAXCOLS; i++) lp_recent[i] = 0; }   /* a sign-out: the next person does not see what was used */
 static void lp_list(void) {
     for (int t = 0, k = 0; k < LP_MAXCOLS && t < DOCK_MAX; t++) {   /* room left in the row takes the dock's apps */
         int s = dock_tiles[t], have = 0;
@@ -446,7 +447,7 @@ void mc_open(void) {
     if (spot_ly < top + 4) spot_ly = top + 4;
     mc_n = (int)app_zn; mc_sel = 0;
     int ax = spot_lx + 14, ay = spot_ly + 54, aw = MC_W - 28, ah = MC_H - 68;
-    int cols = mc_n > 2 ? 2 : mc_n ? mc_n : 1, rows = mc_n > 2 ? 2 : 1, cw = aw / cols, ch = ah / rows;
+    int cols = mc_n > 6 ? 4 : mc_n > 4 ? 3 : mc_n > 2 ? 2 : mc_n ? mc_n : 1, rows = mc_n > 2 ? 2 : 1, cw = aw / cols, ch = ah / rows;
     unsigned long mark = heap_mark();
     unsigned *th[APP_SLOTS] = {0};
     fb_hold(); cur_hide(); cur_frozen++;   /* each window is drawn alone in the back buffer for its picture: none of it, nor the arrow, reaches the screen */

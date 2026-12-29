@@ -514,6 +514,7 @@ $(eval $(call variant,fpnosave,-DFP_TEST,fptest.o,-DFP_NOSAVE))
 $(eval $(call variant,oom,-DOOM_TEST -DHEAP_SIZE=$(OOM_HEAP)UL,,))
 $(eval $(call variant,hover,-DDOCK_HOVER_TEST=5,,))
 $(eval $(call variant,cursor,-DCURSOR_TEST,,))
+$(eval $(call variant,eight,-DEIGHT_APPS,,))
 $(eval $(call variant,drag,-DDRAG_TEST,,))
 APP_NAME ?= calendar
 $(eval $(call variant,app,-DAPP_BOOT=\"$(APP_NAME)\",,))

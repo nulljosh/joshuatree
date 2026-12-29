@@ -316,7 +316,7 @@ def pc(out, only):
 
 
 HERO, PAGE = os.path.join(ROOT, "landing/hero"), os.path.join(ROOT, "landing/index.html")
-CUTS = {"demo.mp4": ("null", "27")}
+CUTS = {"demo.mp4": ("null", "27"), "demo-phone.mp4": ("scale=640:360", "28")}
 TAG = ["-bsf:v", "h264_metadata=colour_primaries=1:transfer_characteristics=13:matrix_coefficients=6"]   # 30.16.1: what ffmpeg made of our RGB. Unsaid, a browser guesses BT.709 and the sky turns greener than the page's
 CUE_RE = re.compile(r"data-cues='([^']*)'")
 

@@ -32,6 +32,7 @@ try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     const asked = [];
     page.on('request', r => asked.push(r.url()));
+    await page.addInitScript(() => localStorage.setItem('jt-built', '1'));   // the build over the hero holds the film: landing-build-film-check.mjs is its check
     await page.goto(url + q, { waitUntil: 'load' });
     const v86 = asked.some(u => /libv86\.js|embed\.js/.test(u));
     const s = await page.evaluate(() => {

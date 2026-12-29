@@ -30,7 +30,7 @@ book = at("landing/hero/sources.json")
 if "--record" in sys.argv:
     json.dump({s: ns["digest"](s) for s, _ in sorted(CUES)}, open(book, "w"), indent=2); sys.exit(0)
 
-WINDOWS = ("samantha-offline", "app-blackcomb", "app-depths", "windows")
+WINDOWS = ("samantha-offline", "app-blackcomb", "app-depths")
 videos = re.findall(r"<video\b[^>]*>", html)
 extra = [v[:90] for v in videos if 'id="hero-film"' not in v and "joshua-tree-ad" not in v and "poster=\"joshua-tree-ad" not in v]
 extra = [v for v in extra if not any(f'src="{w}.mp4"' in v for w in WINDOWS)]
@@ -54,7 +54,7 @@ def seconds(path):   # mvhd's duration, read without ffprobe
     scale, length = struct.unpack(">II", b[i + 16:i + 24]) if v == 0 else struct.unpack(">IQ", b[i + 24:i + 36])
     if b.find(b"moov") > b.find(b"mdat"): fails.append(os.path.basename(path) + " does not start playing until it has all come down (no faststart)")
     return length / scale
-LIMIT = {"demo.mp4": 9000, "desktop.webp": 260, "desk.webp": 300}   # KB
+LIMIT = {"demo.mp4": 9000, "demo-phone.mp4": 4000, "desktop.webp": 260, "desk.webp": 300}   # KB
 long = {}
 for name, cap in LIMIT.items():
     p = at("landing/hero", name)

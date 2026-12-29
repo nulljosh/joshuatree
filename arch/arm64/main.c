@@ -184,12 +184,19 @@ void exc_bad(struct frame *f) {
 extern char _heap_start[];
 static unsigned long l1[512] __attribute__((aligned(4096)));   /* one table of 1 GiB blocks, enough for a flat map */
 static unsigned long l2[512] __attribute__((aligned(4096)));   /* M3a: the RAM GiB split into 2 MiB blocks... */
+/* 40.5.0: how many of the APP_SLOTS this build runs. A board has the RAM for all eight; the checks' 256 MiB QEMU has room for
+   four arenas and the pool after them. EIGHT_APPS is arm64-eightapps-check.py's build, in a bigger QEMU. */
+#if defined(PI_BUILD) || defined(EIGHT_APPS)
+#define APP_RUN APP_SLOTS
+#else
+#define APP_RUN 4
+#endif
 #define ARENA_BLOCKS 8    /* the EL0 arena is 16 MiB, eight of those blocks (32 MiB until 26.23.0, when the heap moved to its own addresses, HEAP_VA)... */
 unsigned long l3[APP_SLOTS * ARENA_BLOCKS * 512] __attribute__((aligned(4096)));   /* ...each one a table of 4 KiB pages, back to back, so l3[page] works across all of them */
 /* 26.23.0: each app's heap has 128 MiB of addresses of its own, HEAP_SPAN each, the last 512 MiB below 2 GiB: past any RAM the
    kernel uses on either machine, and below 2 GiB because jt_brk answers in an int. Only addresses: a page has memory once touched. */
 #define HEAP_VA 0x60000000UL
-#define HEAP_SPAN 0x8000000UL
+#define HEAP_SPAN (0x20000000UL / APP_SLOTS)   /* 40.5.0: 64 MiB each (128 until 40.5.0, with four slots); Music reads 48 at most */
 _Static_assert(HEAP_VA + APP_SLOTS * HEAP_SPAN <= 0x80000000UL, "a heap address fits an int");
 static unsigned long hl3[APP_SLOTS * (HEAP_SPAN >> 12)] __attribute__((aligned(4096)));   /* their 4 KiB pages, slot after slot */
 static unsigned long *hl2;   /* the 2 MiB entries of the GiB they are in, from HEAP_VA on */
@@ -270,7 +277,7 @@ static void mmu_init(void) {
     /* M3a: the RAM GiB becomes a table of 2 MiB blocks (all kernel-only, as before), and the arena block a table of 4 KiB pages */
     for (int i = 0; i < 512; i++) l2[i] = (((unsigned long)RAM_GIB << 30) + ((unsigned long)i << 21)) | NORMAL;
     for (int i = 0; i < APP_SLOTS * ARENA_BLOCKS * 512; i++) l3[i] = 0;
-    for (int k = 0; k < APP_SLOTS * ARENA_BLOCKS; k++) l2[((USER_BASE - ((unsigned long)RAM_GIB << 30)) >> 21) + k] = (unsigned long)(l3 + k * 512) | 3;
+    for (int k = 0; k < APP_RUN * ARENA_BLOCKS; k++) l2[((USER_BASE - ((unsigned long)RAM_GIB << 30)) >> 21) + k] = (unsigned long)(l3 + k * 512) | 3;
     l1[RAM_GIB] = (unsigned long)l2 | 3;
 #if RAM_GIB == 1
     hl2 = l2 + ((HEAP_VA & 0x3FFFFFFFUL) >> 21);
@@ -582,7 +589,7 @@ void arena_only(int slot) {
     if (slot == el0_slot) return;
     cores_stop();   /* 8.11.0: no other core runs the old app's threads past here */
     unsigned long *e = &l2[(USER_BASE - ((unsigned long)RAM_GIB << 30)) >> 21];
-    for (int k = 0; k < APP_SLOTS * ARENA_BLOCKS; k++) e[k] = k / ARENA_BLOCKS == slot ? e[k] & ~(1UL << 61) : e[k] | (1UL << 61);
+    for (int k = 0; k < APP_RUN * ARENA_BLOCKS; k++) e[k] = k / ARENA_BLOCKS == slot ? e[k] & ~(1UL << 61) : e[k] | (1UL << 61);
     for (int k = 0; k < (int)(APP_SLOTS * (HEAP_SPAN >> 21)); k++) hl2[k] = k / (int)(HEAP_SPAN >> 21) == slot ? hl2[k] & ~(1UL << 61) : hl2[k] | (1UL << 61);
     __asm__ volatile ("dsb ishst\n tlbi vmalle1is\n dsb ish\n isb" ::: "memory");
     el0_slot = slot;
@@ -634,7 +641,7 @@ static unsigned long heap_len(void) { return app_brk ? app_brk - (HB) : 0; }   /
 #ifndef SWAP_FILE_PAGES
 #define SWAP_FILE_PAGES 8192u   /* JT/SWAP.BIN: 32 MiB, made the first time a page goes out */
 #endif
-#define SWAP_BASE (USER_BASE + APP_SLOTS * ARENA_SIZE)
+#define SWAP_BASE (USER_BASE + APP_RUN * ARENA_SIZE)
 static struct { unsigned char slot1; unsigned pg; } frame_of[SWAP_POOL_PAGES];   /* who has frame f: app slot + 1 (0 free) and its arena page */
 static unsigned pool_hand; unsigned pool_in;            /* the oldest frame to look at next; frames in use (`mem`) */
 static unsigned char swap_used[SWAP_FILE_PAGES / 8];
@@ -1477,8 +1484,8 @@ void app_tick(void) {   /* every app with something to do gets its turn: it runs
 }
 int app_start(const struct user_app *a) {   /* 0 started (it runs on the next pass), -2 it would not load, -3 every slot is taken */
     unsigned sl = 0;
-    while (sl < APP_SLOTS && apps[sl].cur) sl++;
-    if (sl == APP_SLOTS) return -3;
+    while (sl < APP_RUN && apps[sl].cur) sl++;
+    if (sl == APP_RUN) return -3;
     ap = &apps[sl];
     ufile_args_start(sl);   /* 6.69.0: userrun's words, or none */
     ufile_veil_reset(sl + 1);   /* 23.1.0: nothing unveiled yet: the whole root */
