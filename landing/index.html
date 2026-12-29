@@ -395,6 +395,10 @@ p,li,.sub{text-wrap:pretty}
   /* 30.0.1: Samantha with no network: her window, and three things about it. */
   .sam-section { --fg: #f4f3ec; --sub: #c3b6a4; --border: #4a3a2f; box-sizing: border-box; width: calc(100% - 24px); max-width: 1416px; margin: var(--s64) auto; padding: var(--s96) 20px; border-radius: 28px; background: #261a13; color: var(--fg); }
   .sam-grid { max-width: 1080px; margin-inline: auto; }
+  .sam-ask { display: flex; gap: 8px; max-width: 460px; margin: 0 auto var(--s24); }
+  .sam-ask input { flex: 1; min-width: 0; min-height: 44px; box-sizing: border-box; padding: 0 16px; font: 16px var(--font); color: var(--fg); background: transparent; border: 1px solid var(--border); border-radius: 999px; }
+  .sam-ask button { min-height: 44px; padding: 0 20px; border: 0; border-radius: 999px; cursor: pointer; font: 600 var(--t15) var(--font); color: #fff; background: var(--accent); }
+  .sam-answer { max-width: 56ch; margin: 0 auto var(--s24); text-align: center; font-size: var(--t17); line-height: var(--lh17); }
   @media (prefers-color-scheme: dark) { .sam-section { background: #221a14; } }
   /* More contrast, for the parts that set their own colours: Samantha's text, the edges of the two big Pi tiles and of the demo's chat box. */
   @media (prefers-contrast: more) { .sam-section { --sub: var(--fg); } #pi .tile:nth-child(-n+2), #demo-composer input { border-color: var(--border); } }
@@ -895,6 +899,8 @@ p,li,.sub{text-wrap:pretty}
 <section class="sam-section reveal" id="samantha" aria-label="Samantha, offline">
   <h2>Samantha works with no internet.</h2>
   <p class="sub">Hold the space bar and ask. She hears you and answers from the memory card.</p>
+  <form class="sam-ask" id="sam-ask"><input name="q" maxlength="200" autocomplete="off" required aria-label="Ask Samantha about Joshua Tree" placeholder="Ask her about Joshua Tree"><button type="submit">Ask</button></form>
+  <p class="sam-answer" id="sam-answer" aria-live="polite" hidden></p>
   <div class="sam-grid">
     <div class="sam-stage">
       <video class="loop" src="samantha-offline.mp4" poster="samantha-offline.webp" data-phone="samantha-offline-phone" muted loop playsinline preload="none" width="1852" height="758" role="img" aria-label="Samantha's window with no network card in the machine: asked for the capital of France, 17 times 24, who wrote Hamlet and a five minute timer, she answers each one"></video>
@@ -1412,6 +1418,18 @@ p,li,.sub{text-wrap:pretty}
     else run();
   }
   if (document.readyState === 'complete') start(); else window.addEventListener('load', start);
+})();
+// "Ask her": the question goes to /api/ask (worker.js), the answer is set as text, never as markup.
+(function () {
+  var f = document.getElementById('sam-ask'), out = document.getElementById('sam-answer');
+  if (!f || !out) return;
+  f.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var q = f.q.value.trim(); if (!q) return;
+    out.hidden = false; out.textContent = 'Thinking...';
+    fetch('/api/ask?q=' + encodeURIComponent(q)).then(function (r) { return r.text().then(function (t) { out.textContent = r.status === 404 ? "I can't answer right now." : t; }); })
+      .catch(function () { out.textContent = "I can't answer right now."; });
+  });
 })();
 // 30.22.4: Hear her. Her window with its sound, in place of the silent loop, and the loop again when she has said it.
 (function () {

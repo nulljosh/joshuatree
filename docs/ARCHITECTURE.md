@@ -1884,7 +1884,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 - `JT_KEEP_TMP=1` keeps it for debugging.
 - `tools/checks/tmp-paths-check.py` fails any new fixed `/tmp/jt-*` path.
 
-### The suite (523 checks)
+### The suite (524 checks)
 
 | What it proves | File | Mode |
 |---|---|---|
@@ -2245,6 +2245,7 @@ Every QEMU check writes into its own temp directory (`tools/checks/scratch.py`).
 | Landing opens on one film that starts by itself, names each app, pauses, and holds still for reduced motion; the live demo is at ?demo | `tools/checks/landing-shots-hero-check.mjs` | once |
 | Landing: benchmark labels clear, one app count, See the desktop link styled, sections visible on load | `tools/checks/landing-layout-check.mjs` | once |
 | Landing build film (40.5.0): the computer builds itself over the hero once per device, then gets out of the way; a tap skips it; and the footer follows a finger | `tools/checks/landing-build-film-check.mjs` | once |
+| Landing: Ask her answers questions about Joshua Tree, bounded and limited, as plain text | `tools/checks/landing-ask-check.mjs` | once |
 | Portfolio voice: on by default, mute button top right, remembered across a reload, absent outside portfolio | `tools/checks/portfolio-mute-check.mjs` | once |
 | Portfolio tour starts even when his face frames are slow and the first Escape presses are lost: his chat exits and Epiphany opens | `tools/checks/portfolio-slowframes-check.mjs` | once |
 | Landing demo on a phone: the chat bar raises the keyboard, typed letters reach Samantha once each and Send is Enter | `tools/checks/mobile-type-check.mjs` | once |

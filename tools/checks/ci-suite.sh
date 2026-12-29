@@ -425,6 +425,7 @@ once |3|Landing hero (13.27.7, back in CI): the H1 keeps 4.5:1 in light mode, th
 once |0|Landing opens on one film that starts by itself, names each app, pauses, and holds still for reduced motion; the live demo is at ?demo|node ./tools/checks/landing-shots-hero-check.mjs
 once |0|Landing: benchmark labels clear, one app count, See the desktop link styled, sections visible on load|node ./tools/checks/landing-layout-check.mjs
 once |4|Landing build film (40.5.0): the computer builds itself over the hero once per device, then gets out of the way; a tap skips it; and the footer follows a finger|node ./tools/checks/landing-build-film-check.mjs
+once |0|Landing: Ask her answers questions about Joshua Tree, bounded and limited, as plain text|node ./tools/checks/landing-ask-check.mjs
 once |4|Portfolio voice: on by default, mute button top right, remembered across a reload, absent outside portfolio|node ./tools/checks/portfolio-mute-check.mjs
 once|0|Portfolio tour starts even when his face frames are slow and the first Escape presses are lost: his chat exits and Epiphany opens|node ./tools/checks/portfolio-slowframes-check.mjs
 once |2|Landing demo on a phone: the chat bar raises the keyboard, typed letters reach Samantha once each and Send is Enter|node ./tools/checks/mobile-type-check.mjs
