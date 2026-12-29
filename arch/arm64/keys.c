@@ -318,7 +318,7 @@ static void lp_paint(void) {
     for (int j = lp_h * s; j < h; j++) for (int i = 0; i < w; i++) fb[(unsigned)(y + j) * fb_pitch + (unsigned)(x + i)] = spot_under[j * w + i];
     window_rect(spot_lx + LP_PAD, spot_ly + 3, lp_w - 2 * LP_PAD, LP_HEAD - 3, PANEL);
     lp_tile(lp_art(0), spot_lx + LP_PAD + 2, spot_ly + 12, 22, PANEL, 0);
-    gui_icon_text("Applications", spot_lx + LP_PAD + 32, spot_ly + 12, 1, 1, PANEL_INK);
+    gui_icon_text("Applications", spot_lx + LP_PAD + 32, spot_ly + 12, 1, s, PANEL_INK);
     window_rect(spot_lx + LP_PAD, spot_ly + 41, lp_w - 2 * LP_PAD, 1, PANEL_RULE);
     for (int c = 0; c < LP_CATS; c++) {
         int cx, cw, r = LP_CHIPH / 2, ly = spot_ly + LP_CHIPY;
