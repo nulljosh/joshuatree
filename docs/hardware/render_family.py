@@ -72,7 +72,7 @@ if view == "desk":                # the landing's hero: the whole set and a bare
         o.data.materials.append(m)
         if bev:
             bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
-            mod = o.modifiers.new("b", "BEVEL"); mod.width = bev * S; mod.segments = 5
+            mod = o.modifiers.new("b", "BEVEL"); mod.width = bev * S; mod.segments, mod.harden_normals = 10, True   # flat faces stay flat
         bpy.context.view_layer.objects.active = o; bpy.ops.object.shade_smooth_by_angle(angle=math.radians(35)); return o
     def box(x, y, z, w, d, h, m, bev=0.0):     # mm on the desk, sitting at height z
         bpy.ops.mesh.primitive_cube_add(size=1, location=(x * S, y * S, (z + h / 2) * S)); o = bpy.context.object; o.scale = (w * S, d * S, h * S); return done(o, m, bev)
@@ -104,20 +104,21 @@ if view == "desk":                # the landing's hero: the whole set and a bare
             bpy.ops.mesh.primitive_torus_add(location=(x * S, -21.6 * S, z_ * S), rotation=(math.pi / 2, 0, 0), major_radius=R_ * S, minor_radius=r_ * S, major_segments=72); done(bpy.context.object, chip)
     # a Yeti microphone on its yoke, behind the mouse; sized to stay inside the picture
     yx, yy = 232, 4
-    rod(yx, yy, 6, 38, 12, alu, 4)
-    rod(yx, yy, 24, 8, 26, alu, 1)
-    box(yx, yy, 34, 72, 13, 8, alu, 3)
-    for s_ in (-1, 1): box(yx + s_ * 32, yy, 36, 7, 13, 62, alu, 3); rod(yx + s_ * 35, yy, 90, 7, 7, chip, 1.5, "x")
-    rod(yx, yy, 80, 26, 74, alu, 3)
-    rod(yx, yy, 127, 26, 20, chip, 0.5); ball(yx, yy, 137, 26, chip)          # the dark capsule behind the mesh
+    yk, ym, yc = mat("yeti", (24, 25, 28), 0.36, 0.5, coat=0.2), mat("yeti_mesh", (60, 63, 70), 0.3, 0.55), mat("yeti_core", (6, 6, 8), 0.6, 0.2)   # it is a black one
+    rod(yx, yy, 6, 38, 12, yk, 4)
+    rod(yx, yy, 24, 8, 26, yk, 1)
+    box(yx, yy, 34, 72, 13, 8, yk, 3)
+    for s_ in (-1, 1): box(yx + s_ * 32, yy, 36, 7, 13, 62, yk, 3); rod(yx + s_ * 35, yy, 90, 7, 7, ym, 1.5, "x")
+    rod(yx, yy, 80, 26, 74, yk, 3)
+    rod(yx, yy, 127, 26, 20, yc, 0.5); ball(yx, yy, 137, 26, yc)          # the dark capsule behind the mesh
     def hoop(x, y, z, R, r, m, rx=0.0, rz=0.0):
         bpy.ops.mesh.primitive_torus_add(location=(x * S, y * S, z * S), rotation=(rx, 0, rz), major_radius=R * S, minor_radius=r * S, major_segments=72, minor_segments=8); done(bpy.context.object, m)
-    for z in (117, 122, 127, 132, 137): hoop(yx, yy, z, 27, 0.75, alu)
-    for f_ in (20, 39, 57, 73): hoop(yx, yy, 137 + 27 * math.sin(math.radians(f_)), 27 * math.cos(math.radians(f_)), 0.6, alu)
-    for i in range(32): rod(yx + 27 * math.cos(i * math.pi / 16), yy + 27 * math.sin(i * math.pi / 16), 127, 0.55, 20, alu)
-    for i in range(16): hoop(yx, yy, 137, 27, 0.55, alu, math.pi / 2, i * math.pi / 16)
-    hoop(yx, yy, 116, 27, 1.6, alu); hoop(yx, yy, 45, 24.6, 1.6, alu)
-    rod(yx, yy - 26, 94, 8, 4, chip, 1.5, "y"); rod(yx, yy - 26, 68, 4.5, 3, chip, 1, "y"); ball(yx, yy - 26, 108, 2.2, blue)
+    for z in (117, 122, 127, 132, 137): hoop(yx, yy, z, 27, 0.75, ym)
+    for f_ in (20, 39, 57, 73): hoop(yx, yy, 137 + 27 * math.sin(math.radians(f_)), 27 * math.cos(math.radians(f_)), 0.6, ym)
+    for i in range(32): rod(yx + 27 * math.cos(i * math.pi / 16), yy + 27 * math.sin(i * math.pi / 16), 127, 0.55, 20, ym)
+    for i in range(16): hoop(yx, yy, 137, 27, 0.55, ym, math.pi / 2, i * math.pi / 16)
+    hoop(yx, yy, 116, 27, 1.6, ym); hoop(yx, yy, 45, 24.6, 1.6, ym)
+    rod(yx, yy - 26, 94, 8, 4, ym, 1.5, "y"); rod(yx, yy - 26, 68, 4.5, 3, ym, 1, "y"); ball(yx, yy - 26, 108, 2.2, blue)
 # LAYER=rest is the desk without the mouse, LAYER=mouse the mouse and its shadow alone: the page moves it with the cursor
 if view == "desk" and os.environ.get("LAYER"):
     for o in [o for o in sc.objects if o.type == "MESH" and o != sw and o.name.startswith("ms_") != (os.environ["LAYER"] == "mouse")]: bpy.data.objects.remove(o)
@@ -140,6 +141,13 @@ if view == "desk":                # where the screen landed, in fractions of the
     bpy.context.view_layer.update(); p = [world_to_camera_view(sc, cam, c) for c in q]; k = W / 2400
     l, t, r, b = min(v.x for v in p) * W, (1 - max(v.y for v in p)) * sc.render.resolution_y, max(v.x for v in p) * W, (1 - min(v.y for v in p)) * sc.render.resolution_y
     print("SCREEN left %.2f%% top %.2f%% width %.2f%% height %.2f%%" % ((l - 40 * k) / (23.2 * k), (t - 137 * k) / (13.29 * k), (r - l) / (23.2 * k), (b - t) / (13.29 * k)))
+if view == "desk" and os.environ.get("LAYER") == "mouse":   # its layer is empty but for one corner: render only that, and its shadow's room
+    from bpy_extras.object_utils import world_to_camera_view
+    bpy.context.view_layer.update()
+    pts = [world_to_camera_view(sc, cam, o.matrix_world @ Vector(c)) for o in sc.objects if o.name.startswith("ms_") for c in o.bound_box]
+    sc.render.use_border, sc.render.use_crop_to_border = True, False
+    sc.render.border_min_x, sc.render.border_max_x = max(0, min(v.x for v in pts) - .06), min(1, max(v.x for v in pts) + .1)
+    sc.render.border_min_y, sc.render.border_max_y = max(0, min(v.y for v in pts) - .06), min(1, max(v.y for v in pts) + .12)
 sc.render.filepath = os.path.abspath(out); bpy.ops.render.render(write_still=True)
 if view == "desk":                # trimmed to the set, the shadow catcher's faint haze dropped and its sides faded; the hardware never is
     from PIL import Image, ImageChops, ImageDraw, ImageFilter

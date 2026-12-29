@@ -71,7 +71,7 @@ const serial = page => page.evaluate(() => { const f = document.querySelector('.
     ok(up.box.every((v, i) => Math.abs(v - up.film[i]) <= 1), `it covers exactly the film (${up.box} and ${up.film})`);
     ok(up.paused && /running/.test(up.hint), 'the film is held and the line under the screen says it is running');
     const n = (await serial(page)).length, [x, y, w, h] = up.box;   // the first click in it
-    const t0 = Date.now(); let opened = '';
+    let t0 = Date.now(), opened = '';
     await page.mouse.move(x + w / 2, y + h * 0.5);
     await page.waitForTimeout(400);
     const dock = await page.evaluate(() => document.querySelector('.hero-card iframe').contentWindow.__jt.dockAt(4));   // Notes
@@ -87,6 +87,8 @@ const serial = page => page.evaluate(() => { const f = document.querySelector('.
     const odd = await page.evaluate(() => { const c = document.querySelector('.hero-card iframe').contentDocument.querySelector('canvas'), x = c.getContext('2d'); let n = 0;
       for (let y = 6; y < 15; y++) { const d = x.getImageData(0, y, c.width, 1).data, at = 4 * (c.width >> 1); for (let i = 160; i < c.width - 24; i++) if (Math.abs(d[4 * i] - d[at]) + Math.abs(d[4 * i + 1] - d[at + 1]) + Math.abs(d[4 * i + 2] - d[at + 2]) > 60) n++; } return [n, c.width, c.height]; });
     ok(odd[0] === 0, `the menu bar stays clean while a note is typed and saved (${odd[0]} stray pixels of ${odd[1]}x${odd[2]})`);
+    const idle = v => page.evaluate(v => document.querySelector('.hero-shot').setAttribute('data-idle', v), v);
+    await idle('60');   // a slow machine's scrolling must not run into the wait
     const nav = () => page.evaluate(() => [Math.round(scrollY), getComputedStyle(document.querySelector('.localnav')).visibility]);
     await page.mouse.move(x + w * 0.5, y + h * 0.4); await page.mouse.wheel(0, 500);
     const out = await until(async () => { const v = await nav(); return v[0] === 900 && v; }, 4000); await page.waitForTimeout(1200);
@@ -94,6 +96,7 @@ const serial = page => page.evaluate(() => { const f = document.querySelector('.
     let home = null;   // a headless wheel notch is now and then dropped right after a snap: scroll again, as a hand would
     for (let i = 0; i < 3 && !home; i++) { await page.mouse.wheel(0, -500); home = await until(async () => { const v = await nav(); return v[0] === 0 && v; }, 4000); }
     ok(home && (await state(page)).live, 'a scroll back finds it still running' + (home ? '' : ': ' + await nav()));
+    await page.mouse.move(x + w * 0.45, y + h * 0.4); await page.mouse.move(x + w * 0.5, y + h * 0.4); await idle('6'); t0 = Date.now();
     while (Date.now() - t0 < 14000) { await page.mouse.move(x + w * (0.4 + Math.random() * 0.2), y + h * 0.4); await page.waitForTimeout(400); }
     ok((await state(page)).live, 'still the visitor\'s after 14 s of use, with the wait at 6');
     const t1 = Date.now(), back = await until(async () => { const s = await state(page); return !s.live && !s.frame && s; }, 12000), took = (Date.now() - t1) / 1000;

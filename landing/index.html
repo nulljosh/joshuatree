@@ -719,6 +719,11 @@ p,li,.sub{text-wrap:pretty}
   .hero-card.live.near .hero-hint { visibility: hidden; }
   @media (prefers-reduced-motion: reduce) { .hero-desk, .hero-copy { transition: none; } }
   .hero-desk > img { display: block; width: 100%; height: 100%; }
+  /* The computer's screen again, the size of the hero and faint, behind everything: it fades out under the words. */
+  .hero-card { position: relative; isolation: isolate; }
+  .hero-big { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; object-fit: cover; opacity: .42; pointer-events: none; -webkit-mask-image: linear-gradient(transparent 4%, #000 48%, #000 82%, transparent); mask-image: linear-gradient(transparent 4%, #000 48%, #000 82%, transparent); }
+  html.demo .hero-big { display: none; }
+  @media (max-width: 900px) { .hero-big { opacity: .3; } }
   /* The mouse on the desk is its own layer, and goes where the pointer on the screen goes. */
   .hero-desk > .hero-mouse { position: absolute; inset: 0; pointer-events: none; transition: transform .18s ease-out; }
   @media (prefers-reduced-motion: reduce) { .hero-desk > .hero-mouse { transform: none !important; } }
@@ -849,6 +854,7 @@ p,li,.sub{text-wrap:pretty}
   <!-- 26.27.1: one film of the system, every app in turn, in place of the wall of clips: tools/film/hero.py, on the Pi's desktop
        (the PC's for the apps only it has). The still is its first picture, for before it loads and for reduced motion. -->
   <div class="hero-card">
+    <canvas class="hero-big" width="960" height="540" aria-hidden="true"></canvas>
     <div class="hero-copy">
       <h1>A computer, <em>from scratch.</em></h1>
       <p class="hero-sub">Its own kernel, desktop, browser and assistant. Free and open source, for a Raspberry Pi, a PC, or right here.</p>
@@ -856,8 +862,8 @@ p,li,.sub{text-wrap:pretty}
       <p class="eyebrow" data-latest="40: Talk first"><span class="prompt">joshua@tree %</span><a href="https://github.com/nulljosh/joshuatree/releases"><span id="kernel-version" class="kernel-version"></span></a></p>
     </div>
     <div class="hero-desk">
-      <img src="hero/desk.webp" alt="Nimbus, a small silver computer, with its keyboard, its mouse, two speakers, a Yeti microphone and a Raspberry Pi 4 in a case with a fan" width="2320" height="1329" fetchpriority="high">
-      <img class="hero-mouse" src="hero/mouse.webp" alt="" aria-hidden="true" width="2320" height="1329">
+      <img src="hero/desk.webp?v=6236bbc8d2" alt="Nimbus, a small silver computer, with its keyboard, its mouse, two speakers, a Yeti microphone and a Raspberry Pi 4 in a case with a fan" width="2320" height="1329" fetchpriority="high">
+      <img class="hero-mouse" src="hero/mouse.webp?v=43291cfa26" alt="" aria-hidden="true" width="2320" height="1329">
       <p class="hero-hint" id="hero-hint"><span class="mouse">Point at the screen to use it.</span><span class="touch">Press the screen to use it.</span></p>
       <div class="hero-shot" tabindex="0" role="button" aria-label="Use Joshua Tree on this screen" data-idle="60">
         <img src="hero/desktop.webp" alt="The Joshua Tree desktop: glass dunes at dusk, the menu bar and the dock" width="1920" height="1080" fetchpriority="high">
@@ -1481,6 +1487,22 @@ p,li,.sub{text-wrap:pretty}
     while (lo < hi) { var mid = (lo + hi + 1) >> 1; if (track[mid][0] <= now) lo = mid; else hi = mid - 1; }
     move(track[lo][1], track[lo][2]);
   }, 100);
+})();
+// The faint screen behind the hero shows what the computer shows: the film, the running machine, or the still before either.
+(function () {
+  var card = document.querySelector('.hero-card'), big = card && card.querySelector('.hero-big'), film = document.getElementById('hero-film'), still = card && card.querySelector('.hero-shot img');
+  if (!big || !film || !still || document.documentElement.classList.contains('demo')) return;
+  var g = big.getContext('2d'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches, seen = true;
+  function paint() {
+    var src = still, c = null;
+    if (card.classList.contains('live')) { try { c = card.querySelector('.hero-shot iframe').contentDocument.getElementById('screen_canvas'); } catch (e) {} }
+    if (c && c.width) src = c; else if (!calm && film.classList.contains('on') && film.readyState > 1) src = film;
+    try { g.drawImage(src, 0, 0, big.width, big.height); } catch (e) {}
+  }
+  if (still.complete) paint(); else still.addEventListener('load', paint);
+  if (calm) return;
+  if ('IntersectionObserver' in window) new IntersectionObserver(function (es) { seen = es[0].isIntersecting; }).observe(card);
+  setInterval(function () { if (seen && !document.hidden) paint(); }, 66);
 })();
 // 30.16.0: the build film. The drawing is fetched as the section nears, plays once half of it is in view, and the button
 // plays it again. With reduced motion, or no script, the render alone.

@@ -32,8 +32,8 @@ dock_x0, dock_y0 = (W - (16 * icon + 15 * 6 + 2 * 10)) // 2, H - icon - 2 * 10 -
 def slot_centre(slot): return dock_x0 + 10 + slot * (icon + 6) + icon // 2, dock_y0 + 10 + icon // 2
 CREAM, RED = (0xfa, 0xf8, 0xf4), (0xff, 0x5f, 0x57)
 CARD_W, CARD_H, PAD, HEAD, CW, CH, COLS = 408, 360, 14, 80, 76, 78, 5   # keys.c: 7/12 of the width, 3/5 of the height
-SLOTS = [s_ for s_ in range(1, 67) if s_ not in (11, 18)]   # slot 18 is the Finder, which is the Files tile (slot 1); 11 is the Trash, no app
-N = len(SLOTS)   # 62
+LP_SLOTS = [s_ for s_ in range(1, 67) if s_ not in (11, 18)]   # slot 18 is the Finder, which is the Files tile (slot 1); 11 is the Trash, no app
+N = len(LP_SLOTS)   # 62
 RECENT = ["Files", "Blackcomb", "Mail", "Photos", "Calendar"]   # nothing opened yet: the dock's apps
 
 tmp = scratch_dir("arm64-launchpad")
@@ -143,7 +143,7 @@ try:
             grid = names[len(RECENT):]
             if nm[:len(RECENT)] != RECENT: fails.append(f"the first row is not the dock's apps: {nm[:len(RECENT)]}")
             else: print("  ok: the first row is " + ", ".join(RECENT))
-            if sorted(int(g[0]) for g in grid) != SLOTS: fails.append(f"the grid does not list every app once: {nm}")
+            if sorted(int(g[0]) for g in grid) != LP_SLOTS: fails.append(f"the grid does not list every app once: {nm}")
             elif nm[len(RECENT):] != sorted(nm[len(RECENT):], key=str.lower): fails.append(f"the grid is not in order of name: {nm[len(RECENT):]}")
             else: print("  ok: then all " + str(N) + " by name: " + ", ".join(nm[len(RECENT):]))
             if "Trash" in nm: fails.append(f"the Trash is in the grid, and it is no app: {nm}")
