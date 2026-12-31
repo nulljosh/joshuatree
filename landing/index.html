@@ -871,7 +871,7 @@ p,li,.sub{text-wrap:pretty}
       <p class="hero-hint" id="hero-hint"><span class="mouse">Point at the screen to use it.</span><span class="touch">Press the screen to use it.</span></p>
       <div class="hero-shot" tabindex="0" role="button" aria-label="Use Joshua Tree on this screen" data-idle="60">
         <img src="hero/desktop.webp" alt="The Joshua Tree desktop: glass dunes at dusk, the menu bar and the dock" width="1920" height="1080" fetchpriority="high">
-        <video class="hero-film" id="hero-film" muted loop playsinline preload="none" width="1920" height="1080" data-cues='[[0.0, "open files"], [5.43, "play depths"], [22.87, "play vancouver vice"], [29.07, "open notes"], [35.53, "ctrl and an arrow"], [39.4, "open weather"], [43.8, "open calendar"], [51.53, "play bricks"], [63.53, "ask samantha"], [74.0, "open stocks"], [80.17, "play chess"], [88.97, "open jmux"], [95.4, "play solitaire"], [105.57, "launchpad"], [109.93, "open epiphany"], [116.7, "play hamurapi"], [126.07, "open airwell"], [132.8, "play paddle"], [147.07, "open kernel"], [151.67, "open patois"], [159.33, "play snake"], [170.37, "open scrounger"], [174.93, "open blackcomb"], [185.93, "go dark"]]' aria-label="A film of the desktop: each app opens in turn and is used"></video>
+        <video class="hero-film" id="hero-film" muted loop playsinline preload="none" width="1920" height="1080" data-cues='[[0.0, "open files"], [5.43, "play depths"], [22.87, "play crimecouver"], [29.07, "open notes"], [35.53, "ctrl and an arrow"], [39.4, "open weather"], [43.8, "open calendar"], [51.53, "play bricks"], [63.53, "ask samantha"], [74.0, "open stocks"], [80.17, "play chess"], [88.97, "open jmux"], [95.4, "play solitaire"], [105.57, "launchpad"], [109.93, "open epiphany"], [116.7, "play hamurapi"], [126.07, "open airwell"], [132.8, "play paddle"], [147.07, "open kernel"], [151.67, "open patois"], [159.33, "play snake"], [170.37, "open scrounger"], [174.93, "open blackcomb"], [185.93, "go dark"]]' aria-label="A film of the desktop: each app opens in turn and is used"></video>
       </div>
     </div>
     <button class="hero-pause" id="hero-pause" type="button" aria-label="Pause the film" hidden><svg class="i-pause" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4 3h3v10H4zM9 3h3v10H9z" fill="currentColor"/></svg><svg class="i-play" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M5 3l8 5-8 5z" fill="currentColor"/></svg></button>
@@ -1069,7 +1069,7 @@ p,li,.sub{text-wrap:pretty}
     </div>
   </nav>
   <div class="foot-bar">
-    <p class="foot-meta"><span class="nb">Joshua Tree v<span data-fact="version">40.6.0</span> &middot; Apache License 2.0</span> <span class="sep">&middot;</span> <span class="nb">&copy; 2026 Joshua Trommel</span> <span class="sep">&middot;</span> <span class="nb">Made with <span class="heart">&hearts;</span> in Vancouver, BC</span></p>
+    <p class="foot-meta"><span class="nb">Joshua Tree v<span data-fact="version">40.6.1</span> &middot; Apache License 2.0</span> <span class="sep">&middot;</span> <span class="nb">&copy; 2026 Joshua Trommel</span> <span class="sep">&middot;</span> <span class="nb">Made with <span class="heart">&hearts;</span> in Vancouver, BC</span></p>
   </div>
   <div class="foot-landscape" aria-hidden="true"><canvas></canvas></div>
 </footer>
@@ -1357,7 +1357,7 @@ p,li,.sub{text-wrap:pretty}
   function show() { btn.classList.toggle('paused', held); btn.setAttribute('aria-label', held ? 'Play the film' : 'Pause the film'); }
   function run() {
     if (held || !inView || busy) { film.pause(); return; }
-    if (!film.src) film.src = matchMedia('(max-width: 900px)').matches ? 'hero/demo-phone.mp4?v=175fbc76f1' : 'hero/demo.mp4?v=bb2558f025';   // a phone's screen is a thumbnail: a small cut of the same film
+    if (!film.src) film.src = matchMedia('(max-width: 900px)').matches ? 'hero/demo-phone.mp4?v=38ec56acb8' : 'hero/demo.mp4?v=88d561335f';   // a phone's screen is a thumbnail: a small cut of the same film
     film.play().catch(function (e) { if (e.name === 'NotAllowedError') { held = true; show(); } });   // a browser that blocks autoplay: the button starts it. Scrolled past while it loads is no such block
   }
   film.addEventListener('playing', function () { film.classList.add('on'); });

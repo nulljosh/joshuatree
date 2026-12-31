@@ -4,9 +4,9 @@ Copyright 2026 Joshua Trommel
 This product is licensed under the Apache License, Version 2.0 (see LICENSE). Code from others is in third_party/, each with
 its own license beside it. The fonts are credited in README.md.
 
-Vancouver Vice (user/vice_art.bin, made by tools/gen/gen-vice-art.py)
+Crimecouver (user/vice_art.bin, made by tools/gen/gen-vice-art.py)
 
-  Models: the people, the sedan, the taxi and the van come from the Vancouver Vice project (nulljosh/vancouvervice, Copyright
+  Models: the people, the sedan, the taxi and the van come from the Crimecouver project (nulljosh/crimecouver, Copyright
   2026 Joshua Trommel, Apache License 2.0). They were made for that game with Higgsfield (image to 3D by Meshy and Hyper3D
   Rodin) and are thinned down here, with new textures photographed from them. Joshua and Ben are real people, shown with
   their permission. That game's own NOTICE also lists Microsoft Rocketbox people (MIT) and a Ferrari 458 by vicent091036

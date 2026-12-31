@@ -24,7 +24,7 @@ BOX, TICK = (1788, 178), (1004, 304)   # Notes: its Checklist button, and the fi
 def tile(name): return 315 + 86 * DOCK[name], 975
 SITE, TURN = "joshuatree.jaybulb.com", 64   # blackcomb: the knot's steps to a full turn
 # The film's running order: scene, and what the hero's prompt says while it plays (the app's own name).
-CUES = [("files", "open files"), ("depths", "play depths"), ("vice", "play vancouver vice"), ("notes", "open notes"), ("spaces", "ctrl and an arrow"), ("weather", "open weather"), ("calendar", "open calendar"),
+CUES = [("files", "open files"), ("depths", "play depths"), ("vice", "play crimecouver"), ("notes", "open notes"), ("spaces", "ctrl and an arrow"), ("weather", "open weather"), ("calendar", "open calendar"),
         ("bricks", "play bricks"), ("samantha", "ask samantha"), ("stocks", "open stocks"), ("chess", "play chess"), ("jmux", "open jmux"), ("solitaire", "play solitaire"),
         ("launchpad", "launchpad"), ("epiphany", "open epiphany"), ("hamurapi", "play hamurapi"), ("airwell", "open airwell"), ("paddle", "play paddle"), ("kernel", "open kernel"),
         ("patois", "open patois"), ("snake", "play snake"), ("scrounger", "open scrounger"), ("itself", "open blackcomb"), ("dark", "go dark")]

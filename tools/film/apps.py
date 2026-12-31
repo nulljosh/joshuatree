@@ -10,7 +10,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 spec = importlib.util.spec_from_file_location("book_shots", os.path.join(ROOT, "tools/gen/book-shots.py"))
 book = importlib.util.module_from_spec(spec); spec.loader.exec_module(book)
 OUT = os.path.abspath(sys.argv[1]); W, H = book.W, book.H
-CALLED = {"Hamurabi": "Hamurapi", "Vice": "Vancouver Vice", "Hohohorde": "Ho Ho Horde", "Lantern": "Lantern Jack"}   # keys.c spot_name
+CALLED = {"Hamurabi": "Hamurapi", "Vice": "Crimecouver", "Hohohorde": "Ho Ho Horde", "Lantern": "Lantern Jack"}   # keys.c spot_name
 
 
 def names(path, var):

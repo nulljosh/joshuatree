@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Vancouver Vice from its title to its last mission, filmed: the game plays itself (b), a fixed step of the clock a frame, so
+"""Crimecouver from its title to its last mission, filmed: the game plays itself (b), a fixed step of the clock a frame, so
 the film is smooth however slow the machine. What matters runs at about life speed; long drives and waits run five times as fast.
 
   python3 tools/film/vice_story.py os OUT.mp4      on Joshua Tree: the Pi's desktop, headless (tools/gen/book-shots.py's boot)

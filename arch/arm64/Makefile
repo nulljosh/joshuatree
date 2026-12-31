@@ -304,7 +304,7 @@ uapp_music.o: $(UJT)/wav.h $(UJT)/mp3.h $(UJT)/stdlib.h $(UJT)/string.h
 # Mail (3.15.0) is the three-pane user/mailpi.c, not i386's user/mail.c: the app is still called mail.
 uapp_mail.o: ../../user/mailpi.c ../../user/jtsys.h $(UJT)/text.h
 	$(UCC) -c $< -o $@
-# Vancouver Vice in 3D: floats in EL0, so the FPU like mp3.c and lua, and built for speed (the Pi 4's own core, -O3) where
+# Crimecouver in 3D: floats in EL0, so the FPU like mp3.c and lua, and built for speed (the Pi 4's own core, -O3) where
 # the others are built small. user/vice_art.bin is .incbin'd by vice3d.h through -I../../user.
 VICEH = $(addprefix ../../user/,vice3d.h vice_city.h vice_story.h vice_view.h vice_art.bin) $(UJT)/thread.h
 uapp_vice.o: ../../user/vice.c $(VICEH) ../../user/jtsys.h $(UJT)/text.h $(UJT)/hires.h

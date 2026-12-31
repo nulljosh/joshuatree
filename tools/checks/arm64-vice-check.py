@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ARM64 Vancouver Vice: Spotlight finds "vice" and "vancouver", opens user/vice.c at EL0, and the city draws in 3D: many
+"""ARM64 Crimecouver: Spotlight finds "vice" and "crime", opens user/vice.c at EL0, and the city draws in 3D: many
 colours, sky over road, the key help clear of the right edge. A key leaves the title, a held w walks the hero ("vice:
 walked") through Gastown Guns' door ("vice: at the gun store") and moves the picture, a held d turns the camera, p pauses
 (and then '.' moves the picture on by itself) and plays, Ctrl+Cmd+F gives it the whole screen and a click on the top row
@@ -68,7 +68,7 @@ try:
         px = list(view(image).crop(box).getdata()); return [sum(c[i] for c in px) / len(px) for i in range(3)]
     command("qmp_capabilities")
 
-    for typed in ("vice", "vancouver"):
+    for typed in ("vice", "crime"):
         n = len(uart()); key("f1")
         for k in typed: key(k)
         assert "spotlight: %s 1\n" % typed in uart()[n:], "Spotlight does not find " + typed + "\n" + uart()[-400:]
@@ -142,7 +142,7 @@ try:
         if "M3c app vice exit 0" in uart()[n:]: break
     wait("M3c app vice exit 0", 15, n)
     assert "EL0 fault" not in uart()[base:], "Vice faulted\n" + uart()[-600:]
-    print("PASS: Spotlight finds Vancouver Vice by vice and vancouver; at EL0 the city draws in 3D (%d colours), a held w walks the hero through "
+    print("PASS: Spotlight finds Crimecouver by vice and crime; at EL0 the city draws in 3D (%d colours), a held w walks the hero through "
           "the gun store's door and moves the picture, a held d turns it, p pauses and plays, '.' steps a frame, Esc closes, no fault" % colours, flush=True)
 finally:
     if f: f.close()

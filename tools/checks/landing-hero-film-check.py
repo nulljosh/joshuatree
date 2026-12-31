@@ -72,7 +72,7 @@ for name, s in long.items():
     if cues and s < cues[-1][0] + 1: fails.append(f"{name} is {s:.0f} s long and its last cue is at {cues[-1][0]:.0f} s")
 
 real = {n.lower() for n, _ in re.findall(r'^    \{"([^"]+)", user_(\w+),', read("kernel/ring3app.c"), re.M)} | {"blackcomb", "samantha"}
-real |= {n.lower() for n in re.findall(r'"([^"]+)"', re.search(r"const char \*spot_name\(.*", read("arch/arm64/keys.c"))[0])}   # 30.17.2: and the Pi's own, as Spotlight calls them (Vancouver Vice)
+real |= {n.lower() for n in re.findall(r'"([^"]+)"', re.search(r"const char \*spot_name\(.*", read("arch/arm64/keys.c"))[0])}   # 30.17.2: and the Pi's own, as Spotlight calls them (Crimecouver)
 for scene, text in CUES:
     verb, _, name = text.partition(" ")
     if verb in ("open", "play", "ask") and name not in real: fails.append(f"the prompt says {text!r}, and the system has no app of that name")

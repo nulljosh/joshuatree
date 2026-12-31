@@ -61,14 +61,14 @@
       "product": "Ho Ho Horde",
       "pi": true
     },
-    "vancouvervice": {
+    "crimecouver": {
       "file": "user/vice.c",
-      "repo": "nulljosh/vancouvervice",
+      "repo": "nulljosh/crimecouver",
       "synced": "51f01830a174a85e8b5476edc750171d8de6a747",
       "date": "2026-12-28",
-      "shown": "Vancouver Vice",
+      "shown": "Crimecouver",
       "note": "the Godot game cannot run here, so user/vice.c is its city and rules written again; 30.17.0 took it to 3D. Since 2026-12-28 it takes the joke names (Orchard Store, Brainiac Bar); not here: the stores you walk into (barber, cafe, pawn counters).",
-      "product": "Vancouver Vice",
+      "product": "Crimecouver",
       "pi": true
     },
     "stormy": {

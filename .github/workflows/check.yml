@@ -262,7 +262,7 @@ jobs:
           export JT_KEEP_TMP=1   # 30.60.2: each check keeps its own /tmp/jt-* folder, so a failed shard still has its logs to upload
           export ARM_VICE_SHOTS="$RUNNER_TEMP/vice-shots"   # 19.10.0: arm64-vice-check.py keeps a PNG of each step
           SHARD=${{ matrix.shard }} SHARDS=17 SUITE_JOBS=${{ matrix.shard < 5 && 3 || 1 }} ./tools/checks/ci-suite.sh
-      - name: Keep Vancouver Vice's screenshots (19.10.0)
+      - name: Keep Crimecouver's screenshots (19.10.0)
         if: always()   # whichever shard has the check: the others have no pictures, and no artifact
         uses: actions/upload-artifact@v4
         with:

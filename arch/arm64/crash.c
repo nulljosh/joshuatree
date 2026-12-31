@@ -519,7 +519,7 @@ static unsigned *mag_tile_at(int i, int pw) {   /* the slot's resting tile, scal
     return mag_tile[i];
 }
 /* 30.25.0: an open app with no tile of its own has one while it is open, before the Trash, with its light, as on a Mac
-   (Joshua, 2026-12-21: "Open apps need a light in the dock too"; Vancouver Vice had none). They stand in the order they were
+   (Joshua, 2026-12-21: "Open apps need a light in the dock too"; Crimecouver had none). They stand in the order they were
    opened. The tray widens and every tile keeps its size, so on a screen with no room for one more nothing changes.
    ponytail: apps from the card (JT/APPS) have no art and no fixed slot, so they still show nowhere; give them both with #1210. */
 static void guests_tick(void) {

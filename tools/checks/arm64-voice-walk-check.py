@@ -18,7 +18,7 @@ def names(path, var):
     body = re.search(var + r"\[[^\]]*\] = \{([^}]*)\}", open(os.path.join(arch, path)).read()).group(1)
     return re.findall(r'"([^"]*)"', body)
 titled = {"Finder": "Files"}   # the window's own title, where it is not the name said
-called = {"Hamurabi": "Hamurapi", "Vice": "Vancouver Vice", "Hohohorde": "Ho Ho Horde", "Lantern": "Lantern Jack"}   # keys.c spot_name
+called = {"Hamurabi": "Hamurapi", "Vice": "Crimecouver", "Hohohorde": "Ho Ho Horde", "Lantern": "Lantern Jack"}   # keys.c spot_name
 # The dock less the Launchpad, the Terminal and Samantha (hers is the window voice lives in) and the Trash (a place in Finder)
 apps = [a for a in names("crash.c", "dock_names") if a not in ("Apps", "Files", "Terminal", "Samantha", "Trash")]
 apps += ["Finder", "Clock", "Brick", "Music", "Blackcomb", "Books", "Calculator"] + [called.get(a, a) for a in names("windows.c", "game_names")]

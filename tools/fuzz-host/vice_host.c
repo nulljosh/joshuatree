@@ -1,4 +1,4 @@
-/* Vancouver Vice on the host (26.10.0): user/vice.c built whole for this Mac or a Linux runner, with the few system
+/* Crimecouver on the host (26.10.0): user/vice.c built whole for this Mac or a Linux runner, with the few system
    calls it makes stubbed (a 800 x 540 window in memory, a log for its serial lines, a tick counter), under
    -fsanitize=address,undefined. Run by tools/checks/vice-host-check.sh.
 
@@ -399,7 +399,7 @@ static void random_play(void) {   /* keys, held directions and draws from a fixe
 int main(void) {
     struct jt_window_info *w = &win; jt_window_open_hires(w);
     cash_drops(); gun_store(); respray(); day_and_night(); traffic_lights(); hold_ups(); pause_keys(); key_help(); subtitle(); calm_wheel(); whole_story(); random_play();
-    if (fails) { printf("FAIL: %d Vancouver Vice rule(s) broke\n", fails); return 1; }
-    puts("PASS: Vancouver Vice on the host under ASan and UBSan: cash drops pay when picked up, the gun store sells ammo and the SMG only in its door ring and only to a hero who can pay, the SMG wrecks a car in two shots, the respray needs a still car, a second and $100, clears the stars and cruisers once a visit and not under a cruiser's eye; night darkens the world and not the HUD, rain streaks and loosens grip; traffic waits at red, cruisers do not, a red run by a cruiser is a star; a hold-up pays $200 over 8 s in the door, keeps a partial take, cools off and is lost when busted, a car at a cleaned-out door still takes e; paused, no key but p acts; the key help fits a 560-wide window; 60000 ticks of random play kept every count in range");
+    if (fails) { printf("FAIL: %d Crimecouver rule(s) broke\n", fails); return 1; }
+    puts("PASS: Crimecouver on the host under ASan and UBSan: cash drops pay when picked up, the gun store sells ammo and the SMG only in its door ring and only to a hero who can pay, the SMG wrecks a car in two shots, the respray needs a still car, a second and $100, clears the stars and cruisers once a visit and not under a cruiser's eye; night darkens the world and not the HUD, rain streaks and loosens grip; traffic waits at red, cruisers do not, a red run by a cruiser is a star; a hold-up pays $200 over 8 s in the door, keeps a partial take, cools off and is lost when busted, a car at a cleaned-out door still takes e; paused, no key but p acts; the key help fits a 560-wide window; 60000 ticks of random play kept every count in range");
     return 0;
 }

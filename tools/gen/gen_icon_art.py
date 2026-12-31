@@ -97,7 +97,7 @@ ART = {
     38: "trash",
     39: "settings",
     40: "photos",   # 12.0: Photos on the Pi, its Spotlight and Launchpad art; no APPS row on i386
-    41: "vice",     # 19.10.0: Vancouver Vice on the Pi (user/vice.c), the game's own dusk skyline; no APPS row on i386
+    41: "vice",     # 19.10.0: Crimecouver on the Pi (user/vice.c), the game's own dusk skyline; no APPS row on i386
     43: "eponym",   # 30.42.0: Eponym on the Pi; no APPS row on i386
     42: "hohohorde",   # 30.40.0: Ho Ho Horde on the Pi, the game's own icon; no APPS row on i386
     49: "costanza",   # 30.48.0
@@ -214,7 +214,7 @@ def c_array(name, data):
 
 
 _sizes = []
-# 19.13.0: art only the Pi draws (Photos, Vancouver Vice: no APPS row on i386, no dock slot on x86-64). A build that
+# 19.13.0: art only the Pi draws (Photos, Crimecouver: no APPS row on i386, no dock slot on x86-64). A build that
 # defines ICON_ART_DOCK_ONLY (arch/x86_64/desk.c, whose image must end under 4 MiB) gets a 0 in their slots instead.
 PI_ONLY = {40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64}
 

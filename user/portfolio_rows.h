@@ -33,7 +33,7 @@
     {"Fieldbook", "89 fields with check questions", "fieldbook.jaybulb.com", PF_KIND_APP},
 
     {0, "Play", "", PF_KIND_HEADER},
-    {"Vancouver Vice", "A GTA-style crime game in the real Vancouver", "vancouvervice.jaybulb.com", PF_KIND_APP},
+    {"Crimecouver", "A GTA-style crime game in the real Vancouver", "crimecouver.jaybulb.com", PF_KIND_APP},
     {"Dusk", "A pixel survivors game: last ten minutes, then kill the Warden", "dusk.jaybulb.com", PF_KIND_APP},
     {"Flamingo", "The unofficial GTA VI map: every place in Leonida and all 91", "flamingo.jaybulb.com", PF_KIND_APP},
     {"Coda", "Movie quote trivia game: one line, name the movie, show, game", "coda.jaybulb.com", PF_KIND_APP},
