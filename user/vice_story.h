@@ -268,7 +268,7 @@ static void story_tick(void) {
     if (!story_on) return;
     if (mis == NMIS - 1) raining = 1;
     if (between) {
-        if (card_kind == 1 && mis == NMIS - 1 && between == 1) { say("vice: story complete\n"); between = 0; mis = -1; stp = 0; done_ = 1; field(px / Q, py / Q); parcel(); tx = parcel_x; ty = parcel_y; card(1, "VANCOUVER VICE", "Thanks for playing. The city's still yours.", 500); speak("MOM", "Dinner's at six. All of you. Wipe your feet."); }
+        if (card_kind == 1 && mis == NMIS - 1 && between == 1) { say("vice: story complete\n"); between = 0; mis = -1; stp = 0; done_ = 1; field(px / Q, py / Q); parcel(); tx = parcel_x; ty = parcel_y; card(1, "CRIMECOUVER", "Thanks for playing. The city's still yours.", 500); speak("MOM", "Dinner's at six. All of you. Wipe your feet."); }
         else if (--between == 0) begin(card_kind == 1 ? mis + 1 : mis);
     } else if (hp > 0) {
         const struct step *s = cur(); int ok = 0, x, y; place_of(s->at, &x, &y); static int tlx JT_DATA = 0, tly JT_DATA = 0;

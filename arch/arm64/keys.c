@@ -46,7 +46,7 @@ static int spot_score(const char *name) {   /* 3 the name starts with it, 2 a wo
 }
 static const char *const kind_word[] = {"", "Note", "Song", "File", "Person"};
 static char card_disp[CARD_MAX][9]; static int card_n;   /* 6.53.0: the apps in JT/APPS as Spotlight shows them ("Sun"), read on open */
-const char *spot_name(int slot) { return slot >= SPOT_CARD0 ? card_disp[slot - SPOT_CARD0] : slot == GUI_ICON_COUNT ? "Clock" : slot == GUI_ICON_COUNT + 1 ? "Brick" : slot == SPOT_MUSIC ? "Music" : slot == SPOT_BROWSER ? "Blackcomb" : slot == SPOT_BOOKS ? "Books" : slot == SPOT_CALC ? "Calculator" : slot == SPOT_FINDER ? "Finder" : slot == SPOT_SETTINGS ? "Settings" : slot == SPOT_GAME0 + 2 ? "Hamurapi" : slot == SPOT_GAME0 + 13 ? "Vancouver Vice" : slot == SPOT_GAME0 + 16 ? "Ho Ho Horde" : slot == SPOT_GAME0 + 41 ? "Lantern Jack" : slot >= SPOT_GAME0 ? game_names[slot - SPOT_GAME0] : dock_names[slot]; }
+const char *spot_name(int slot) { return slot >= SPOT_CARD0 ? card_disp[slot - SPOT_CARD0] : slot == GUI_ICON_COUNT ? "Clock" : slot == GUI_ICON_COUNT + 1 ? "Brick" : slot == SPOT_MUSIC ? "Music" : slot == SPOT_BROWSER ? "Blackcomb" : slot == SPOT_BOOKS ? "Books" : slot == SPOT_CALC ? "Calculator" : slot == SPOT_FINDER ? "Finder" : slot == SPOT_SETTINGS ? "Settings" : slot == SPOT_GAME0 + 2 ? "Hamurapi" : slot == SPOT_GAME0 + 13 ? "Crimecouver" : slot == SPOT_GAME0 + 16 ? "Ho Ho Horde" : slot == SPOT_GAME0 + 41 ? "Lantern Jack" : slot >= SPOT_GAME0 ? game_names[slot - SPOT_GAME0] : dock_names[slot]; }
 int spot_hmax(void) { return 34 + SPOT_ROW * SPOT_MAX + 6; }
 static void spot_paint(void) {
     int s = (int)window_scale();
@@ -224,7 +224,7 @@ static const char *const lp_cat_apps[LP_CATS] = {   /* the names under each chip
     "|Calendar|Notes|Reminders|Stocks|Epiphany|Pan|Plain|Sheets|Cartons|Talli|Doorstock|Temida|",
     "|Terminal|Kernel|Davey|Trippy|Portfolio|",
     "|Mail|Mailbag|Samantha|Contacts|",
-    "|Brick|Mines|Toroid|Hamurapi|Keyrate|Solitaire|Paddle|Bricks|Depths|Snake|Chess|Coda|Vancouver Vice|Voxel|Ho Ho Horde|Gastown|Ringtails|Lantern Jack|",
+    "|Brick|Mines|Toroid|Hamurapi|Keyrate|Solitaire|Paddle|Bricks|Depths|Snake|Chess|Coda|Crimecouver|Voxel|Ho Ho Horde|Gastown|Ringtails|Lantern Jack|",
     "|Music|Movies|Photos|Echo|",
     "|Books|Patois|Fieldbook|Elah|Eponym|Bugle|Melete|Costanza|",
 };

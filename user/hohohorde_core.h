@@ -1042,7 +1042,7 @@ static const struct mini_of { const char *name, *how; short secs; u8 need, heart
     [M_JOSHEMON] = {"JOSHEMON", "PICK WHAT BEATS IT, THEN CATCH IT", 28, 3, 2},
     [M_MIRAGE]   = {"MIRAGE", "UP TO JUMP THE GAPS", 13, 0, 2},
     [M_RINGTAILS]= {"RINGTAILS", "THE FLOOR CRUMBLES. KEEP MOVING", 11, 0, 1},
-    [M_VICE]     = {"VANCOUVER VICE", "LEFT AND RIGHT. LOSE THE COPS", 13, 0, 2},
+    [M_VICE]     = {"CRIMECOUVER", "LEFT AND RIGHT. LOSE THE COPS", 13, 0, 2},
     [M_KEYRATE]  = {"KEYRATE", "TYPE THE ARROWS, FAST", 14, 10, 0},
     [M_CODA]     = {"CODA", "NAME THE CAROL", 24, 2, 2},
     [M_PATOIS]   = {"PATOIS", "WHO SAYS MERRY CHRISTMAS LIKE THIS?", 24, 2, 2},

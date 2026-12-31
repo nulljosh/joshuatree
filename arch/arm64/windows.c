@@ -359,7 +359,7 @@ static int win_zoom(int t) {   /* 1 when it filled the space, 2 when it put the 
     uart_dec((unsigned)*win_rc(t, 2)); uart_putc('x'); uart_dec((unsigned)*win_rc(t, 3)); uart_putc('\n');
     return back ? 2 : 1;
 }
-/* 30.22.0, the whole screen (Joshua, of Vancouver Vice: "it's still a window so not true full screen obviously"). The app's
+/* 30.22.0, the whole screen (Joshua, of Crimecouver: "it's still a window so not true full screen obviously"). The app's
    window is made as much bigger than the screen as its frame is thick, so its content is the screen and the frame falls off
    the edges: every painter goes on as it was. The menu bar is not drawn and the dock is left out of its strip (crash.c)
    until it is over: Ctrl+Cmd+F again, a click on the very top row, or another window coming to the front. A game's green dot

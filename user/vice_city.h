@@ -1,6 +1,6 @@
 /* vice_city: the Vancouver that user/vice.c plays in, built in 3D once at the start: the textures (brick, glass, shops, road),
  * every block's buildings from its letter on the map and its neighbourhood, the landmarks, and where the sun's shadows and the
- * street lamps fall. Colours are the Godot game's own (nulljosh/vancouvervice, city.gd). Included after vice.c's map. */
+ * street lamps fall. Colours are the Godot game's own (nulljosh/crimecouver, city.gd). Included after vice.c's map. */
 #ifndef VICE_CITY_H
 #define VICE_CITY_H
 struct face { float p[4][3], uv[4][2], s[4], n[3]; const struct tex *t, *tn; u8 nv, mode, ao[4]; };

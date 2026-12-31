@@ -158,7 +158,7 @@ try:
             missing = []
             for name in nm[len(RECENT):]:
                 n = len(uart()); key("f1"); wait_for(has("spotlight open", n), 30)
-                word = name.lower().split()[0]   # 19.13.0: the first word (Vancouver Vice): QMP types no space
+                word = name.lower().split()[0]   # 19.13.0: the first word (Crimecouver): QMP types no space
                 for ch in word: key(ch)
                 time.sleep(0.2)
                 hit = re.findall(r"spotlight: (\w+) (\d+)\n", uart()[n:])[-1:]

@@ -1,6 +1,6 @@
-/* vice: Vancouver Vice in 3D, as a ring-3 program (top down in 19.10.0, third person since 27's run-up).
+/* vice: Crimecouver in 3D, as a ring-3 program (top down in 19.10.0, third person since 27's run-up).
  *
- * The Godot game (nulljosh/vancouvervice) cannot run here: no libc, no Linux, no GPU for apps. So this is its city, its
+ * The Godot game (nulljosh/crimecouver) cannot run here: no libc, no Linux, no GPU for apps. So this is its city, its
  * people and cars and eight of its story missions on a 3D engine of our own: user/vice3d.h draws, user/vice_city.h builds
  * the streets, user/vice_art.bin holds the game's own models thinned down (tools/gen/gen-vice-art.py), user/vice_story.h
  * the missions, the GPS and the hand that can play them, user/vice_view.h the camera, the scene and the HUD.

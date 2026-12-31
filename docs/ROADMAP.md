@@ -67,7 +67,7 @@ On the Pi, and what each still lacks:
 | Nimble | nothing known; it asks the live service |
 | Blackcomb | boxes placed with `position: absolute`; a `<script src>` that a script adds; POST from a script; video. YouTube's app is such a file, 9.8 MB, and loaded by hand on the host it ran out of the 64 MB a page's scripts get |
 | Samantha | an answer when the hosted service misses |
-| Vancouver Vice (not on the store) | a smooth run, gun models, shot effects; 96 commits since |
+| Crimecouver (not on the store) | a smooth run, gun models, shot effects; 96 commits since |
 
 On the Pi since 30.41.0, all smaller than the real app:
 
@@ -143,6 +143,7 @@ Where this goes, one major version at a time. 1 to 20 have shipped (see Shipped)
 - **40.3.0, Bold and Heading buttons (2026-12-28).** Notes writes the marks itself: Bold round the selection or the word at the caret, Heading through `#`, `##` and back. Check: `arm64-notes-markdown-check.py`.
 - **40.4.0, the first step toward 42 (2026-12-28).** Sheets: a grid with formulas, saved as CSV by itself. The reference workbook computes the same numbers as a known spreadsheet. Check: `arm64-sheets-check.py`. Left for 42: charts, several files, copy and paste, and the number keypad (no app reads it yet). Also here: Notes in 40.2.0 and 40.3.0 stopped on any note over about 100 bytes, its buffers being larger than what an app is given. Apps get 64 KiB past their image now, and the linker holds Notes and Sheets to it (`arm64-notes-markdown-check.py`, a 3,452 byte note).
 - **40.4.1, a new film for 40 (2026-12-28).** 31 seconds that open on apps being asked for out loud, filmed with no network card, with their own beat and sound. Check: `film-major-check.py`.
+- **40.6.1, the city game is Crimecouver (2026-12-31).** Vancouver Vice took its new name everywhere: Spotlight (`vice` or `crime`), its title screen, the landing film and the docs.
 - **40.6.0, opening a window closes none (2026-12-29).** Blackcomb, Brick, Clock and Calculator no longer end your open apps. The limit stays eight. Check: `arm64-eightapps-check.py`.
 - **40.5.0, eight apps at once, and the computer builds itself (2026-12-29).** A Pi runs eight apps, four until now; a ninth closes the one furthest back. The landing draws Nimbus together once per device before its film, "Keep a few open" is gone, and the footer follows a finger. Checks: `arm64-eightapps-check.py`, `landing-build-film-check.mjs`.
 - **40.4.2, the demo is on the computer (2026-12-28).** Joshua: "the demo that's playing out should be on the model of the computer". The landing opens on Nimbus with its keyboard, mouse and Pi, the film on its screen; point at the screen and the real machine starts there. "Keep a few open" is filmed again: eight apps, dragged under the dock. Checks: `hero-live-check.mjs`, `landing-hero-film-check.py`.
@@ -556,7 +557,7 @@ Feeds the landing page's "Where it's going" card automatically via `tools/gen/la
 4. **Split the biggest files** (plain: skip) [Sonnet]: `landing/v86/embed.js` first, then `user/samantha.c`, `arch/arm64/ask.c`.
 5. **Per-check QMP ports** (plain: skip) [Haiku]: parallel test runs stop colliding on fixed ports.
 6. **Solitaire and Voice Memos** (plain: a card game and voice notes) [Sonnet]: from the Apps list.
-7. **Vancouver Vice: guns you can see** (plain: guns and gunfire in the city game) [Sonnet]: on the board (30.28.0) it runs, missions work and it never crashed, but the run cycle is stiff, Joshua holds no gun model and a shot has no flash, tracer or hit.
+7. **Crimecouver: guns you can see** (plain: guns and gunfire in the city game) [Sonnet]: on the board (30.28.0) it runs, missions work and it never crashed, but the run cycle is stiff, Joshua holds no gun model and a shot has no flash, tracer or hit.
 
 ## Landing roadmap summary
 `tools/gen/landing-roadmap.py` reads this file's Session task queue and takes up to three open, numbered, bold task titles for the landing page's "Where it's going" card, skipping completed entries and escaping for HTML. `tools/checks/landing-roadmap-check.py` and `tools/gen/landing-roadmap.py --check` are the regression checks. A roadmap change triggers the landing deploy workflow, which regenerates the card before upload.

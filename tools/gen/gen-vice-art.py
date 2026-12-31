@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Vancouver Vice's people, cars and title font for Joshua Tree (27's Vice 3D): user/vice_art.bin, from the Godot game's own
-models (nulljosh/vancouvervice, godot/assets). Run it by hand when those change:
+"""Crimecouver's people, cars and title font for Joshua Tree (27's Vice 3D): user/vice_art.bin, from the Godot game's own
+models (nulljosh/crimecouver, godot/assets). Run it by hand when those change:
 
-    python3 tools/gen/gen-vice-art.py PATH/TO/vancouvervice      (numpy, Pillow, fast-simplification, fonttools, brotli)
+    python3 tools/gen/gen-vice-art.py PATH/TO/crimecouver      (numpy, Pillow, fast-simplification, fonttools, brotli)
 
 Each model is thinned to a few hundred or a couple of thousand triangles and gets a new texture: the full model photographed
 square on (people from the front and the back, cars from five sides), so no seam of the old one survives. Joshua's walk,

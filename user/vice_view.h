@@ -1,4 +1,4 @@
-/* vice_view: what the player sees of Vancouver Vice: the light of the hour, the camera behind the hero, the streets with everyone
+/* vice_view: what the player sees of Crimecouver: the light of the hour, the camera behind the hero, the streets with everyone
  * in them, and the HUD, laid out like the Godot game's (user/vice.c includes it; user/vice3d.h does the drawing). */
 static struct model m_hero[2] JT_DATA = {{0, 0, 0, 0, 0, 0}}, m_ped[6] JT_DATA = {{0, 0, 0, 0, 0, 0}}, m_car[8] JT_DATA = {{0, 0, 0, 0, 0, 0}}, m_taxi JT_DATA = {0, 0, 0, 0, 0, 0}, m_van JT_DATA = {0, 0, 0, 0, 0, 0}, m_hulk JT_DATA = {0, 0, 0, 0, 0, 0};
 static int ready JT_DATA = 0, half JT_DATA = 1, sky_at JT_DATA = -1, fbn JT_DATA = 0, scale JT_DATA = 1; static float cyaw JT_DATA = 0, cdist JT_DATA = 38, cup_ JT_DATA = 20, look JT_DATA = 0;
@@ -180,7 +180,7 @@ static void hud(void) {
     if (raining) for (int i = 0; i < 260; i++) { unsigned h = (unsigned)i * 2654435761u; int x = (int)(h % (unsigned)out_w), y = (int)((h >> 9) % (unsigned)(out_h + 60) + (unsigned)frame_n * (unsigned)(46 + i % 23)) % (out_h + 60) - 30, n = (16 + i % 14) * S; for (int j = 0; j < n; j++) mixpx(x - j / 9, y + j, 0xC6D2DE, 70 - j * 40 / n); }
     if (hurt_t > 0 || hp < 25) { int a = hurt_t > 0 ? hurt_t * 3 > 130 ? 130 : hurt_t * 3 : 60, e = 46 * S; for (int y = 0; y < out_h; y++) for (int x = 0; x < out_w; x++) { int d = x < out_w - 1 - x ? x : out_w - 1 - x, f = y < out_h - 1 - y ? y : out_h - 1 - y; if (f < d) d = f; if (d < e) mixpx(x, y, 0xB01810, a * (e - d) / e); else if (x == e && f >= e) x = out_w - 1 - e; } }
     if (title) {
-        panel(0, 0, W, H, 0x0B0E14, 96); int h = H / 6; if (h > 84) h = 84; big_mid("VANCOUVER VICE", W / 2, H / 3 - h / 2, h, 0xFFD23F, 256);
+        panel(0, 0, W, H, 0x0B0E14, 96); int h = H / 6; if (h > 84) h = 84; big_mid("CRIMECOUVER", W / 2, H / 3 - h / 2, h, 0xFFD23F, 256);
         if (title / 60 % 3 != 2) big_mid("PRESS ANY KEY", W / 2, H * 2 / 3, 22, 0xF5F5F7, 256);
     } else {
         l = cat(b, 0, "$"); utoa10((unsigned)score, b + l); big(b, W - 16 - big_width(b, 26 * S) / S, 10, 26, 0x8FE38A, 256);

@@ -1,4 +1,4 @@
-/* vice3d: the 3D engine under Vancouver Vice (user/vice.c), one header, floats, no GPU.
+/* vice3d: the 3D engine under Crimecouver (user/vice.c), one header, floats, no GPU.
  *
  * A scene is a list of flat convex shapes. Each is turned into view space, cut to the view, and kept as a plane: one over
  * depth, texture place and light, all straight lines across the screen once divided by depth. The game's own thread only

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Vancouver Vice's money and shops on the host (26.10.0): tools/fuzz-host/vice_host.c builds user/vice.c whole under
+# Crimecouver's money and shops on the host (26.10.0): tools/fuzz-host/vice_host.c builds user/vice.c whole under
 # ASan and UBSan, holds cash drops, the gun store and the respray to their rules, then plays 60000 random ticks.
 # Discriminating: a respray that ignores a watching cruiser, a counter open off its ring, or a shot walker paying at
 # once each fail a named case.
@@ -14,7 +14,7 @@ clang $S -Iuser -o "$dir/vice-host" tools/fuzz-host/vice_host.c "$dir/jpeg.o"
 { echo '#include <string.h>
 struct user_app { const char *name; };'; sed -n '/^static void app_title(/,/^}/p' arch/arm64/appwin.c
 echo 'static int is(const char *n, const char *w) { struct user_app a = {n}; char t[16]; app_title(&a, t); return !strcmp(t, w); }
-int main(void) { return !(is("vice", "Vancouver Vice") && is("hohohorde", "Ho Ho Horde") && is("finder", "Files") && is("hamurabi", "Hamurapi") && is("calendar", "Calendar")); }'; } > "$dir/title.c"
+int main(void) { return !(is("vice", "Crimecouver") && is("hohohorde", "Ho Ho Horde") && is("finder", "Files") && is("hamurabi", "Hamurapi") && is("calendar", "Calendar")); }'; } > "$dir/title.c"
 clang $S -o "$dir/title" "$dir/title.c" && "$dir/title" || { echo "FAIL: app_title: a window has the wrong name"; exit 1; }
 # 26.13.0: a second random play from another seed (VICE_SEED), beside the first since 30.17.0; seeds 1 to 20 passed when it was added.
 export ASAN_OPTIONS=detect_leaks=0

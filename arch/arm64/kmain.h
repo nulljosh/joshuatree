@@ -324,7 +324,7 @@ void see_gui(int x, int y, const char *s, int w); void see_tick(void); void see_
 #define SPOT_FINDER (GUI_ICON_COUNT + 6)  /* 3.14.0: the Finder, user/finder.c at EL0; the dock has no Finder tile, so Spotlight and Samantha's open reach it */
 int spot_hmax(void);
 int spot_key(unsigned code);
-#define SPOT_LAST (GUI_ICON_COUNT + 54)   /* 4.24.0: the games end the list (game_names, windows.c); 4.25.0 added Chess, 6.1.0 Movies, 12.0 Photos, 15.12.0 Coda, 19.10.0 Vancouver Vice, 20.1.0 Activity, 30.40.0 Voxel, 30.40.0 Ho Ho Horde, 30.41.0 Epiphany to Contacts, 30.42.0 Eponym, 30.43.0 Pan, 30.44.0 Plain, 30.45.0 Elah, 30.46.0 Bugle, 30.47.0 Cartons, 30.48.0 Costanza, 30.49.0 Sighting, 30.50.0 Talli, 30.51.0 Comfrey, 30.52.0 Doorstock, 30.54.0 Flamingo, 30.55.0 Atlin */
+#define SPOT_LAST (GUI_ICON_COUNT + 54)   /* 4.24.0: the games end the list (game_names, windows.c); 4.25.0 added Chess, 6.1.0 Movies, 12.0 Photos, 15.12.0 Coda, 19.10.0 Crimecouver, 20.1.0 Activity, 30.40.0 Voxel, 30.40.0 Ho Ho Horde, 30.41.0 Epiphany to Contacts, 30.42.0 Eponym, 30.43.0 Pan, 30.44.0 Plain, 30.45.0 Elah, 30.46.0 Bugle, 30.47.0 Cartons, 30.48.0 Costanza, 30.49.0 Sighting, 30.50.0 Talli, 30.51.0 Comfrey, 30.52.0 Doorstock, 30.54.0 Flamingo, 30.55.0 Atlin */
 #define SPOT_CARD0 (SPOT_LAST + 1)   /* 6.53.0: Spotlight's rows past the table are the apps in JT/APPS (keys.c card_disp), never the Launchpad's */
 #define CARD_MAX 8
 extern int spot_lx;
