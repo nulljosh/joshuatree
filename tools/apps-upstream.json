@@ -288,8 +288,9 @@
     },
     "doorstock": {
       "file": "user/doorstock.c",
-      "repo": "nulljosh/doorstock",
-      "synced": "681348e49b68c1b358e304988bd26ab80b954bf4",
+      "repo": "nulljosh/bcgd",
+      "path": "shop",
+      "synced": "dc4db9295560992fc060831b1003cc4d9f77578e",
       "date": "2026-12-28",
       "shown": "Doorstock",
       "note": "30.52.0: written for the Pi around the phone's own backup file. Lacks sign-in and the crew, scanning a label, the route and emailing a reorder.",
